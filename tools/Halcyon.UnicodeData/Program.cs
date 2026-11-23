@@ -5,8 +5,8 @@ using System.Text;
 namespace Halcyon.UnicodeData
 {
     /// <summary>
-    /// <c>Halcyon.UnicodeData --confusables FILE --identifier-status FILE --derived-core-properties FILE [--output FILE] [--check]</c>: parses the three files the Unicode Consortium publishes
-    /// (as text; nothing in them is run) and writes <c>src/Halcyon.Framework/Names/UnicodeNameData.g.cs</c> (or <c>--output</c>). With <c>--check</c> it writes nothing and exits 1 when the file differs.
+    /// <c>Halcyon.UnicodeData --confusables FILE --identifier-status FILE --derived-core-properties FILE --prop-list FILE --identifier-additions FILE [--output FILE] [--check]</c>: parses the four files the Unicode Consortium publishes
+    /// (as text; nothing in them is run), applies the version-controlled additions list (<c>tools/Halcyon.UnicodeData/identifier-additions.txt</c>: what is added to the account-name profile) and writes <c>src/Halcyon.Framework/Names/UnicodeNameData.g.cs</c> (or <c>--output</c>). With <c>--check</c> it writes nothing and exits 1 when the file differs.
     /// Exit code 0 on success, 2 for a bad command line, 1 for anything else (a line it cannot read, files of different Unicode versions, a file that differs). It reads local files only.
     /// </summary>
     public static class Program
@@ -23,6 +23,8 @@ namespace Halcyon.UnicodeData
             string confusables = null;
             string identifier = null;
             string derived = null;
+            string propList = null;
+            string additions = null;
             string target = DefaultOutput;
             bool check = false;
 
@@ -44,6 +46,14 @@ namespace Halcyon.UnicodeData
                 {
                     derived = args[++i];
                 }
+                else if (i + 1 < args.Length && args[i] == "--prop-list")
+                {
+                    propList = args[++i];
+                }
+                else if (i + 1 < args.Length && args[i] == "--identifier-additions")
+                {
+                    additions = args[++i];
+                }
                 else if (i + 1 < args.Length && args[i] == "--output")
                 {
                     target = args[++i];
@@ -54,16 +64,18 @@ namespace Halcyon.UnicodeData
                 }
             }
 
-            if (confusables == null || identifier == null || derived == null)
+            if (confusables == null || identifier == null || derived == null || propList == null || additions == null)
                 return Usage(error);
 
             try
             {
                 UTF8Encoding utf8 = new UTF8Encoding(false, true);
+                string derivedText = File.ReadAllText(derived, utf8);
                 string text = UnicodeDataGenerator.Render(
                     UnicodeDataGenerator.ParseConfusables(File.ReadAllText(confusables, utf8)),
                     UnicodeDataGenerator.ParseIdentifierStatus(File.ReadAllText(identifier, utf8)),
-                    UnicodeDataGenerator.ParseDefaultIgnorable(File.ReadAllText(derived, utf8)));
+                    UnicodeDataGenerator.ParseDefaultIgnorable(derivedText),
+                    UnicodeDataGenerator.ResolveAdditions(File.ReadAllText(additions, utf8), File.ReadAllText(propList, utf8), derivedText));
 
                 if (check)
                 {
@@ -85,7 +97,7 @@ namespace Halcyon.UnicodeData
 
         private static int Usage(TextWriter error)
         {
-            error.WriteLine("Usage: Halcyon.UnicodeData --confusables FILE --identifier-status FILE --derived-core-properties FILE [--output FILE] [--check]");
+            error.WriteLine("Usage: Halcyon.UnicodeData --confusables FILE --identifier-status FILE --derived-core-properties FILE --prop-list FILE --identifier-additions FILE [--output FILE] [--check]");
             return 2;
         }
     }

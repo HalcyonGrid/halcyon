@@ -10,12 +10,14 @@ namespace Halcyon.Framework.Names
     public static class NameCharacters
     {
         /// <summary>
-        /// Whether the profile (<c>Identifier_Status=Allowed</c>) allows the character in an account name. That keeps the letters, marks and digits of the living scripts, the apostrophe, the hyphen-minus and a few
-        /// more (U+002E, U+005F, U+00B7, U+2010, U+2019), and refuses whitespace of every kind, controls, format and invisible characters (direction marks, zero width joiners), symbols and emoji.
+        /// Whether the profile allows the character in an account name: <c>Identifier_Status=Allowed</c> of UTS 39, plus the additions of ADR 0044 decision 1 as amended on 2026-11-22 (every <c>Unified_Ideograph</c>,
+        /// and the letters of the small and historic kana blocks: <c>tools/Halcyon.UnicodeData/identifier-additions.txt</c>). That keeps the letters, marks and digits of the living scripts, the apostrophe, the hyphen-minus
+        /// and a few more (U+002E, U+005F, U+00B7, U+2010, U+2019), and refuses whitespace of every kind, controls, format and invisible characters (direction marks, zero width joiners), symbols and emoji.
+        /// The additions change what can be typed, never what is the same name: the skeleton is the one of confusables.txt, so 𠮷田 (U+20BB7) is the name 吉田 (U+5409) to the grid.
         /// </summary>
         public static bool IsAllowedInAccountName(Rune rune)
         {
-            return InRanges(UnicodeNameData.IdentifierRanges, rune.Value);
+            return InRanges(UnicodeNameData.IdentifierRanges, rune.Value) || InRanges(UnicodeNameData.ProfileAdditionRanges, rune.Value);
         }
 
         /// <summary>Whether the character has the Unicode property Default_Ignorable_Code_Point: it draws nothing, so a name with it looks like the name without it.</summary>

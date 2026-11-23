@@ -16,15 +16,28 @@ namespace Halcyon.UnicodeData
     /// <summary>The ranges of a property, merged and sorted, with the file's version and date.</summary>
     public sealed record ParsedRanges(string Version, string Date, IReadOnlyList<(int First, int Last)> Ranges);
 
+    /// <summary>One rule of the additions list, resolved: its kind (<c>Property</c> or <c>Letters</c>), its argument and how many characters it names.</summary>
+    public sealed record AdditionResult(string Kind, string Argument, int Characters);
+
+    /// <summary>
+    /// What the additions list (<c>identifier-additions.txt</c>) adds to the account-name profile, resolved against PropList.txt and DerivedCoreProperties.txt of one release: the rules with their counts, the merged
+    /// ranges, and the PropList's version and date. <see cref="None"/> adds nothing and needs no PropList.
+    /// </summary>
+    public sealed record ProfileAdditions(string PropListVersion, string PropListDate, IReadOnlyList<AdditionResult> Rules, IReadOnlyList<(int First, int Last)> Ranges)
+    {
+        public static readonly ProfileAdditions None = new ProfileAdditions(null, null, new AdditionResult[0], new (int, int)[0]);
+    }
+
     /// <summary>
     /// Reads the Unicode Consortium's files as text and writes <c>UnicodeNameData.g.cs</c> (handoff brief 62, part B). Nothing in a file is run; a line that does not have the shape the file's
-    /// format documents stops the generator with its number, so a changed format is noticed and never half read. The three files must be of one Unicode version.
+    /// format documents stops the generator with its number, so a changed format is noticed and never half read. The files (the three, and PropList.txt for the additions) must be of one Unicode version.
     /// </summary>
     public static class UnicodeDataGenerator
     {
         private static readonly Regex s_version = new Regex(@"^#\s*Version:\s*(\d+\.\d+\.\d+)\s*$", RegexOptions.CultureInvariant | RegexOptions.Multiline);
         private static readonly Regex s_date = new Regex(@"^#\s*Date:\s*(\d{4}-\d{2}-\d{2})", RegexOptions.CultureInvariant | RegexOptions.Multiline);
         private static readonly Regex s_derivedName = new Regex(@"^#\s*DerivedCoreProperties-(\d+\.\d+\.\d+)\.txt\s*$", RegexOptions.CultureInvariant | RegexOptions.Multiline);
+        private static readonly Regex s_propListName = new Regex(@"^#\s*PropList-(\d+\.\d+\.\d+)\.txt\s*$", RegexOptions.CultureInvariant | RegexOptions.Multiline);
 
         public static ParsedConfusables ParseConfusables(string text)
         {
@@ -63,6 +76,72 @@ namespace Halcyon.UnicodeData
         {
             (string version, string date) = Header(text, s_derivedName);
             return new ParsedRanges(version, date, Ranges(text, "DerivedCoreProperties.txt", property => property == "Default_Ignorable_Code_Point"));
+        }
+
+        /// <summary>
+        /// Resolves the additions list: lines of <c>kind ; argument ; why</c>. <c>Property ; Name ; why</c> adds every range PropList.txt lists for the property; <c>Letters ; FIRST..LAST ; why</c> adds the characters of the range that
+        /// DerivedCoreProperties.txt lists as <c>ID_Start</c> (the assigned letters: no unassigned code point of the block comes in, whatever the release). The reason is required, and is for the reader of the list.
+        /// An empty list, a rule twice, a property the file does not hold and a range with no letter in it stop the generator with the line's number.
+        /// </summary>
+        public static ProfileAdditions ResolveAdditions(string additionsText, string propListText, string derivedCorePropertiesText)
+        {
+            (string version, string date) = Header(propListText, s_propListName);
+            (string derivedVersion, _) = Header(derivedCorePropertiesText, s_derivedName);
+            if (version != derivedVersion)
+                throw new FormatException("PropList.txt and DerivedCoreProperties.txt are not of one Unicode version (" + version + ", " + derivedVersion + "): download them again from one release.");
+
+            List<AdditionResult> results = new List<AdditionResult>();
+            List<(int First, int Last)> all = new List<(int, int)>();
+            HashSet<string> seen = new HashSet<string>(StringComparer.Ordinal);
+            ParsedRanges idStart = null;
+
+            foreach ((int number, string[] fields) in Lines(additionsText))
+            {
+                if (fields.Length != 3 || fields[2].Length == 0)
+                    throw new FormatException("identifier-additions.txt line " + number + ": expected 'kind ; argument ; why' with a reason.");
+                if (!seen.Add(fields[0] + " " + fields[1]))
+                    throw new FormatException("identifier-additions.txt line " + number + ": '" + fields[0] + " " + fields[1] + "' is listed twice.");
+
+                IReadOnlyList<(int First, int Last)> found;
+                try
+                {
+                    if (fields[0] == "Property")
+                    {
+                        found = Ranges(propListText, "PropList.txt", property => property == fields[1]);
+                    }
+                    else if (fields[0] == "Letters")
+                    {
+                        string[] ends = fields[1].Split("..", StringSplitOptions.None);
+                        if (ends.Length != 2)
+                            throw new FormatException("a Letters rule is a range, FIRST..LAST.");
+                        int first = Hex(ends[0].Trim(), number);
+                        int last = Hex(ends[1].Trim(), number);
+                        if (last < first)
+                            throw new FormatException("a range ends before it starts.");
+
+                        idStart ??= new ParsedRanges(derivedVersion, null, Ranges(derivedCorePropertiesText, "DerivedCoreProperties.txt", property => property == "ID_Start"));
+                        found = idStart.Ranges.Where(r => r.Last >= first && r.First <= last).Select(r => (Math.Max(r.First, first), Math.Min(r.Last, last))).ToList();
+                        if (found.Count == 0)
+                            throw new FormatException("no character of " + fields[1] + " is a letter (ID_Start) in this release.");
+                    }
+                    else
+                    {
+                        throw new FormatException("the kind '" + fields[0] + "' is not Property or Letters.");
+                    }
+                }
+                catch (FormatException e)
+                {
+                    throw new FormatException("identifier-additions.txt line " + number + ": " + e.Message);
+                }
+
+                results.Add(new AdditionResult(fields[0], fields[1], found.Sum(r => r.Last - r.First + 1)));
+                all.AddRange(found);
+            }
+
+            if (results.Count == 0)
+                throw new FormatException("identifier-additions.txt holds no rule: an empty list would drop the widening in silence.");
+
+            return new ProfileAdditions(version, date, results, Merge(all));
         }
 
         private static (string Version, string Date) Header(string text, Regex versionLine)
@@ -134,11 +213,17 @@ namespace Halcyon.UnicodeData
             if (found.Count == 0)
                 throw new FormatException(file + " holds no range of the property.");
 
+            return Merge(found);
+        }
+
+        /// <summary>Sorted, with overlapping ranges merged; ranges that merely touch stay as written, so the output reads like the files.</summary>
+        private static IReadOnlyList<(int First, int Last)> Merge(List<(int First, int Last)> found)
+        {
+            found = found.ToList();
             found.Sort();
             List<(int First, int Last)> merged = new List<(int, int)>();
             foreach ((int first, int last) in found)
             {
-                // Overlapping ranges are merged; ranges that merely touch stay as the file wrote them, so the output reads like the file.
                 if (merged.Count > 0 && first <= merged[merged.Count - 1].Last)
                     merged[merged.Count - 1] = (merged[merged.Count - 1].First, Math.Max(merged[merged.Count - 1].Last, last));
                 else
@@ -148,10 +233,10 @@ namespace Halcyon.UnicodeData
             return merged;
         }
 
-        public static string Render(ParsedConfusables confusables, ParsedRanges identifier, ParsedRanges defaultIgnorable)
+        public static string Render(ParsedConfusables confusables, ParsedRanges identifier, ParsedRanges defaultIgnorable, ProfileAdditions additions)
         {
-            if (confusables.Version != identifier.Version || confusables.Version != defaultIgnorable.Version)
-                throw new FormatException("The three files are not of one Unicode version (" + confusables.Version + ", " + identifier.Version + ", " + defaultIgnorable.Version + "): download them again from one release.");
+            if (confusables.Version != identifier.Version || confusables.Version != defaultIgnorable.Version || (additions.PropListVersion != null && additions.PropListVersion != confusables.Version))
+                throw new FormatException("The files are not of one Unicode version (" + confusables.Version + ", " + identifier.Version + ", " + defaultIgnorable.Version + (additions.PropListVersion == null ? string.Empty : ", " + additions.PropListVersion) + "): download them again from one release.");
 
             StringBuilder o = new StringBuilder();
             o.Append("// <auto-generated>\n");
@@ -160,6 +245,17 @@ namespace Halcyon.UnicodeData
             o.Append("//   confusables.txt (UTS 39):        dated ").Append(confusables.Date).Append(", ").Append(confusables.Entries.Count.ToString(CultureInfo.InvariantCulture)).Append(" entries\n");
             o.Append("//   IdentifierStatus.txt (UTS 39):   dated ").Append(identifier.Date).Append(", Identifier_Status=Allowed, ").Append(identifier.Ranges.Count.ToString(CultureInfo.InvariantCulture)).Append(" ranges\n");
             o.Append("//   DerivedCoreProperties.txt (UCD): dated ").Append(defaultIgnorable.Date).Append(", Default_Ignorable_Code_Point, ").Append(defaultIgnorable.Ranges.Count.ToString(CultureInfo.InvariantCulture)).Append(" ranges\n");
+            if (additions.PropListVersion != null)
+            {
+                o.Append("//   PropList.txt (UCD):              dated ").Append(additions.PropListDate).Append(", read for the additions below\n");
+                o.Append("//   Additions to the account-name profile (tools/Halcyon.UnicodeData/identifier-additions.txt; ADR 0044 decision 1, as amended): ")
+                    .Append(additions.Ranges.Count.ToString(CultureInfo.InvariantCulture)).Append(" ranges\n");
+                foreach (AdditionResult rule in additions.Rules)
+                {
+                    o.Append("//     ").Append(rule.Kind).Append(' ').Append(rule.Argument).Append(": ").Append(rule.Characters.ToString(CultureInfo.InvariantCulture)).Append(" characters\n");
+                }
+            }
+
             o.Append("// The files are copyright Unicode, Inc. and are published under the Unicode Terms of Use (https://www.unicode.org/terms_of_use.html), which allow them to be copied and\n");
             o.Append("// redistributed, with the notice, in data and software; this file carries the data and the notice.\n");
             o.Append("// </auto-generated>\n\n");
@@ -169,7 +265,10 @@ namespace Halcyon.UnicodeData
             o.Append("        public const string UnicodeVersion = \"").Append(confusables.Version).Append("\";\n");
             o.Append("        public const string ConfusablesDate = \"").Append(confusables.Date).Append("\";\n");
             o.Append("        public const string IdentifierStatusDate = \"").Append(identifier.Date).Append("\";\n");
-            o.Append("        public const string DerivedCorePropertiesDate = \"").Append(defaultIgnorable.Date).Append("\";\n\n");
+            o.Append("        public const string DerivedCorePropertiesDate = \"").Append(defaultIgnorable.Date).Append("\";\n");
+            if (additions.PropListVersion != null)
+                o.Append("        public const string PropListDate = \"").Append(additions.PropListDate).Append("\";\n");
+            o.Append('\n');
 
             // The sources, sorted, and for each the offset of its prototype in Targets (in UTF-16 units; the last offset is the end).
             StringBuilder targets = new StringBuilder();
@@ -196,6 +295,8 @@ namespace Halcyon.UnicodeData
 
             o.Append("        /// <summary>Identifier_Status=Allowed, as first, last, first, last, ... in increasing order.</summary>\n");
             AppendArray(o, "IdentifierRanges", identifier.Ranges.SelectMany(r => new[] { r.First, r.Last }).ToList());
+            o.Append("\n        /// <summary>What the additions list adds to the profile (every Unified_Ideograph and the small and historic kana), as first, last, first, last, ... in increasing order. A character is allowed in an account name when it is in either table.</summary>\n");
+            AppendArray(o, "ProfileAdditionRanges", additions.Ranges.SelectMany(r => new[] { r.First, r.Last }).ToList());
             o.Append("\n        /// <summary>Default_Ignorable_Code_Point, as first, last, first, last, ... in increasing order.</summary>\n");
             AppendArray(o, "DefaultIgnorableRanges", defaultIgnorable.Ranges.SelectMany(r => new[] { r.First, r.Last }).ToList());
             o.Append("    }\n}\n");

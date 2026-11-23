@@ -138,7 +138,8 @@ namespace Halcyon.Framework.Tests
             Assert.That(NameCharacters.IsAllowedInAccountName(new Rune(codePoint)), Is.True);
         }
 
-        // Characters the file does not list Allowed (restricted, or not listed at all).
+        // Characters neither the file lists Allowed nor the additions list adds (restricted, or not listed at all). The Han and kana characters that were here until the widening of 2026-11-22 (U+3400, U+20000, U+20BB7)
+        // are in the test below on purpose.
         [TestCase(0x0000)]
         [TestCase(0x0020)]
         [TestCase(0x0021)]
@@ -169,11 +170,77 @@ namespace Halcyon.Framework.Tests
         [TestCase(0x1D400)]  // MATHEMATICAL BOLD CAPITAL A
         [TestCase(0x1F600)]  // GRINNING FACE
         [TestCase(0xE0001)]  // LANGUAGE TAG
-        [TestCase(0x20000)]  // CJK EXTENSION B, first: not listed Allowed
-        [TestCase(0x20BB7)]  // the rare Yoshida ideograph: not listed Allowed (docs/unicode.md "What the profile refuses")
-        [TestCase(0x3400)]   // CJK EXTENSION A, first: not listed Allowed
         [TestCase(0x10FFFF)]
         public void ACharacterIdentifierStatusDoesNotListAllowedIsNotAllowed(int codePoint)
+        {
+            Assert.That(NameCharacters.IsAllowedInAccountName(new Rune(codePoint)), Is.False);
+        }
+
+        // The additions (tools/Halcyon.UnicodeData/identifier-additions.txt, ADR 0044 decision 1 as amended 2026-11-22), as the first and last character of each range of PropList.txt's Unified_Ideograph of Unicode 18.0.0 (written out
+        // from the file's lines) and of ID_Start in DerivedCoreProperties.txt for the small and historic kana blocks. The UTS 39 profile lists none of these but U+4E00..9FFF's common part and a few of the extensions.
+        [TestCase(0x3400)]   // 3400..4DBF Unified_Ideograph, Extension A, first
+        [TestCase(0x4DBF)]   // Extension A, last
+        [TestCase(0x4E00)]   // 4E00..9FFF, first
+        [TestCase(0x6FF5)]   // a "hama" variant in the main block that the UTS 39 profile refuses
+        [TestCase(0x9FA6)]   // the first of the 90 characters added after Unicode 1.1
+        [TestCase(0x9FFF)]   // main block, last
+        [TestCase(0xFA0E)]   // FA0E..FA0F Unified_Ideograph: a compatibility ideograph with no decomposition
+        [TestCase(0xFA11)]   // the Sakai and Kanzaki "saki"
+        [TestCase(0xFA29)]   // FA27..FA29, last
+        [TestCase(0x20000)]  // 20000..2A6DF Extension B, first
+        [TestCase(0x20BB7)]  // the rare Yoshida ideograph: its prototype is U+5409, so it is the same name as the common one
+        [TestCase(0x2A6DF)]  // Extension B, last
+        [TestCase(0x2A700)]  // 2A700..2B81E Extension C
+        [TestCase(0x2B81E)]
+        [TestCase(0x2B820)]  // 2B820..2CEAD Extension D and E
+        [TestCase(0x2CEAD)]
+        [TestCase(0x2CEB0)]  // 2CEB0..2EBE0 Extension F
+        [TestCase(0x2EBE0)]
+        [TestCase(0x2EBF0)]  // 2EBF0..2EE5D Extension I
+        [TestCase(0x2EE5D)]
+        [TestCase(0x30000)]  // 30000..3134A Extension G
+        [TestCase(0x3134A)]
+        [TestCase(0x31350)]  // 31350..33479 Extension H and J
+        [TestCase(0x33479)]
+        [TestCase(0x31F0)]   // KATAKANA LETTER SMALL KU, first of the Katakana Phonetic Extensions (31F0..31FF)
+        [TestCase(0x31FF)]   // KATAKANA LETTER SMALL RO
+        [TestCase(0x1B000)]  // KATAKANA LETTER ARCHAIC E, first of the Kana Supplement
+        [TestCase(0x1B001)]  // HIRAGANA LETTER ARCHAIC YE (a hentaigana follows to U+1B0FF)
+        [TestCase(0x1B0FF)]  // Kana Supplement, last
+        [TestCase(0x1B100)]  // Kana Extended-A, first
+        [TestCase(0x1B128)]  // KATAKANA LETTER ALTERNATE WI, the last letter of 1B000..1B128
+        [TestCase(0x1B132)]  // HIRAGANA LETTER SMALL KO (Small Kana Extension)
+        [TestCase(0x1B150)]  // HIRAGANA LETTER SMALL WI
+        [TestCase(0x1B152)]
+        [TestCase(0x1B155)]  // KATAKANA LETTER SMALL KO
+        [TestCase(0x1B164)]  // KATAKANA LETTER SMALL WI
+        [TestCase(0x1B168)]  // KATAKANA LETTER SMALL ARCHAIC YE
+        public void AnAdditionOfTheWideningIsAllowed(int codePoint)
+        {
+            Assert.That(NameCharacters.IsAllowedInAccountName(new Rune(codePoint)), Is.True);
+        }
+
+        // Next to the additions and not in them: unassigned (not Unified_Ideograph, not ID_Start), a compatibility ideograph that is not a Unified_Ideograph (it has a canonical decomposition, so NFC never leaves it in a name),
+        // Kana Extended-B (the Minnan tone letters are not "small or historic kana": not widened), the halfwidth katakana, symbols.
+        [TestCase(0x33AF)]   // squared units
+        [TestCase(0x4DC0)]   // HEXAGRAM FOR THE CREATIVE HEAVEN: a symbol next to Extension A
+        [TestCase(0xFA0D)]   // CJK COMPATIBILITY IDEOGRAPH-FA0D: has a decomposition
+        [TestCase(0xFA10)]   // the same
+        [TestCase(0xF900)]   // the same
+        [TestCase(0x2A6E0)]  // after Extension B
+        [TestCase(0x2B81F)]  // between Extension C and D
+        [TestCase(0x2CEAE)]  // between Extension E and F
+        [TestCase(0x3134B)]  // between Extension G and H
+        [TestCase(0x3347A)]  // after the last Unified_Ideograph of Unicode 18.0.0
+        [TestCase(0x2F800)]  // CJK COMPATIBILITY IDEOGRAPH-2F800: has a decomposition
+        [TestCase(0x1AFF0)]  // KATAKANA LETTER MINNAN TONE-2 (Kana Extended-B)
+        [TestCase(0x1B129)]  // after the last letter of the Kana Extended-A
+        [TestCase(0x1B131)]  // not assigned
+        [TestCase(0x1B170)]  // NUSHU CHARACTER-1B170: a different script
+        [TestCase(0xFF66)]   // HALFWIDTH KATAKANA LETTER WO
+        [TestCase(0x31EF)]   // IDEOGRAPHIC DESCRIPTION CHARACTER SUBTRACTION: a symbol
+        [TestCase(0x2F00)]   // KANGXI RADICAL ONE: a symbol that looks like 4E00 and is not a Unified_Ideograph
+        public void ACharacterNextToTheAdditionsAndNotInThemIsStillNotAllowed(int codePoint)
         {
             Assert.That(NameCharacters.IsAllowedInAccountName(new Rune(codePoint)), Is.False);
         }
