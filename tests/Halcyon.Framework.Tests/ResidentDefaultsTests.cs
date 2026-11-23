@@ -51,6 +51,12 @@ namespace Halcyon.Framework.Tests
         /// </summary>
         private static UserConfig UserServerFile(string libraryName)
         {
+            return UserServerFile(libraryName, "    currency_symbol=\"hal$\"\n");
+        }
+
+        /// <summary><paramref name="currencyLine"/> is the whole attribute line for <c>currency_symbol</c> (or nothing, to leave it out).</summary>
+        private static UserConfig UserServerFile(string libraryName, string currencyLine)
+        {
             string path = Path.Combine(Environment.CurrentDirectory, "UserServer_Config.xml");
             File.WriteAllText(path, "<Root>\n  <Config\n"
                 + "    default_startup_message=\"Welcome somewhere\"\n    default_grid_server=\"http://127.0.0.1:8001/\"\n"
@@ -58,7 +64,7 @@ namespace Halcyon.Framework.Tests
                 + (libraryName == null ? string.Empty : "    library_name=\"" + libraryName + "\"\n")
                 + "    library_location=\"./inventory/Libraries.xml\"\n    database_connect=\"\"\n    http_port=\"8002\"\n    http_ssl=\"False\"\n"
                 + "    default_X=\"1000\"\n    default_Y=\"1000\"\n    map_server_uri=\"\"\n    profile_server_uri=\"\"\n"
-                + "    enable_hg_login=\"False\"\n    default_loginLevel=\"0\"\n    currency_symbol=\"\"\n  />\n</Root>\n");
+                + "    enable_hg_login=\"False\"\n    default_loginLevel=\"0\"\n" + currencyLine + "  />\n</Root>\n");
             return new UserConfig("USER SERVER", path);
         }
 
@@ -102,6 +108,16 @@ namespace Halcyon.Framework.Tests
         {
             Assert.That(UserServerFile(null).LibraryName, Is.EqualTo("Library"), "a viewer translates the name Library; any other name breaks that (the same name as the simulator, the inventory server and the Compose file)");
             Assert.That(UserServerFile("Elsewhere").LibraryName, Is.EqualTo("Elsewhere"), "an operator's name still wins");
+        }
+
+        [Test]
+        public void TheUserServersCurrencySymbolIsHalUnlessTheFileSaysOtherwise()
+        {
+            // Brief 53 D1: the login response tells the viewer the grid's symbol (it showed OS$ when none was sent), and the default is the same text the region's messages use.
+            Assert.That(ConfigSettings.DefaultCurrencySymbol, Is.EqualTo("hal$"));
+            Assert.That(UserServerFile("Library", string.Empty).CurrencySymbol, Is.EqualTo("hal$"), "a file with no currency_symbol");
+            Assert.That(UserServerFile("Library", "    currency_symbol=\"Elsewhere$\"\n").CurrencySymbol, Is.EqualTo("Elsewhere$"), "an operator's symbol wins");
+            Assert.That(UserServerFile("Library", "    currency_symbol=\"\"\n").CurrencySymbol, Is.EqualTo(string.Empty), "an operator who blanks it sends the viewer none (the old generated files did)");
         }
     }
 }

@@ -513,6 +513,8 @@ namespace Halcyon.GridInit
             t.Append('\n');
             t.Append("[GridPages]\n");
             t.Append("public_url = ").Append(Q(PagesUrl(a))).Append("\n\n");
+            t.Append("[Economy]\n");
+            t.Append("CurrencySymbol = ").Append(Q(a.CurrencySymbol)).Append("\n\n");
             t.Append("[GridInfo]\n");
             t.Append("gridname = ").Append(Q(a.GridName)).Append('\n');
             t.Append("gridnick = ").Append(Q(a.GridNick)).Append('\n');
@@ -547,7 +549,7 @@ namespace Halcyon.GridInit
                 + "    profile_server_uri=\"\"\n"
                 + "    enable_hg_login=\"False\"\n"
                 + "    default_loginLevel=\"0\"\n"
-                + "    currency_symbol=\"\"\n"
+                + "    currency_symbol=\"" + X(a.CurrencySymbol) + "\"\n"
                 + "  />\n"
                 + "</Root>\n";
         }

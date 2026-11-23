@@ -33,6 +33,18 @@ The **interface version** a region and the grid server compare when the region r
    It applies the numbered scripts the database has not had, records each one, and is safe to repeat ([database.md](database.md#upgrading-a-database) has the list).
 3. **Read the items below** for the release you are going to, then start the grid servers and the regions.
 
+## The currency symbol is `hal$`, a per-grid setting, and SimulatorFeatures announces each region's prim limits (handoff brief 53)
+
+[configuration.md](configuration.md#the-currency-symbol), [viewer-support.md](viewer-support.md#prim-limits-per-region-handoff-brief-53). No database upgrade. **Do this if your grid ever showed `I'z$` or `OS$`, or sets `[Economy] CurrencySymbol`:**
+
+- **The default symbol is `hal$`, in both places that say it.** The region's `[Economy] CurrencySymbol` defaulted to the InWorldz `I'z$` and the user server's `currency_symbol` to empty, so a grid that set neither showed `I'z$` in chat and the viewer's own `OS$` on the login screen and in every price. Both now default to `hal$`, and the region also announces it to the viewer (`OpenSimExtras.currency` in `SimulatorFeatures`), which the viewer uses in place of `OS$` once it is in a region: every price in world agrees.
+- **A grid that set `[Economy] CurrencySymbol` keeps it in the messages, and must now also set the user server's `currency_symbol` to the same text** (in `UserServer_Config.xml`). Before, the login screen showed `OS$` whatever the region said. The two processes cannot see each other's setting; there is no old-name or fallback shim.
+- **A `UserServer_Config.xml` written by an earlier `grid init`, or copied from the Compose test grid, says `currency_symbol=""`**, which still means "send the viewer no symbol" (it shows `OS$`). Change it to `hal$` or your symbol. A new `halcyon-admin grid init` writes `hal$` to both files (`--currency-symbol` sets another).
+- **The classified-advertisement alert** ("The minimum price for a classified advertisement is ...") named `I'z$` whatever the grid set; it now uses the grid's symbol.
+- **Residents:** scripts that print a symbol themselves are unchanged. Nothing stored changes.
+- **Prim limits are announced, per region.** `SimulatorFeatures` now carries `MinPrimScale` (0.001), `MaxPrimScale` and `MaxPhysPrimScale` (what the region enforces: 256 and 10 for a region made by `grid init`), so a viewer's edit tool stops at the region's maximum instead of an assumed 256. **No limit changes.** What the region really enforces, including that a region definition's `nonphysical_prim_max` is also its prim-count limit and that `[Startup] NonPhysicalPrimMax` and `PhysicalPrimMax` do not take effect, is written down in [viewer-support.md](viewer-support.md#prim-limits-per-region-handoff-brief-53).
+- **`ExportSupported` is documented; the default (true) is unchanged.** What the key does, what a grid that sets it to false changes, and what it cannot protect: [viewer-support.md](viewer-support.md#export-permission-and-exportsupported). It is in the sample, commented.
+
 ## The experimental instant-message bridge is built from source (handoff brief 65, R9)
 
 [in-world-messaging.md](in-world-messaging.md), [containers.md](containers.md#building-locally), [setting-up-a-grid.md](setting-up-a-grid.md). No database upgrade. **Nothing needs doing if the grid does not run the bridge**, and a grid without it is complete: the built-in offline message service is the default.

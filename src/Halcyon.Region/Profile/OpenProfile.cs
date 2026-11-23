@@ -48,7 +48,7 @@ namespace Halcyon.Region.CoreModules.Avatar.Profiles
         private AgentProfileSettings _profileSettings;
         private Halcyon.Framework.Communications.IUserService _userService;
 
-        private string _currencyString = "I'z$";
+        private string _currencyString = ConfigSettings.DefaultCurrencySymbol;
 
         public void Initialize(Scene scene, IConfigSource config)
         {
@@ -277,8 +277,8 @@ namespace Halcyon.Region.CoreModules.Avatar.Profiles
 
             if (queryclassifiedPrice < MIN_CLASSIFIED_PRICE)
             {
-                m_log.ErrorFormat("[CLASSIFIED]: Got a request for invalid price I'z${0} on a classified from {1}.", queryclassifiedPrice.ToString(), remoteClient.AgentId.ToString());
-                remoteClient.SendAgentAlertMessage("Error: The minimum price for a classified advertisement is I'z$" + MIN_CLASSIFIED_PRICE.ToString()+".", true);
+                m_log.ErrorFormat("[CLASSIFIED]: Got a request for invalid price {0}{1} on a classified from {2}.", _currencyString, queryclassifiedPrice.ToString(), remoteClient.AgentId.ToString());
+                remoteClient.SendAgentAlertMessage("Error: The minimum price for a classified advertisement is " + _currencyString + MIN_CLASSIFIED_PRICE.ToString()+".", true);
                 return;
             }
 

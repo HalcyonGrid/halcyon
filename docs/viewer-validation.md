@@ -763,6 +763,18 @@ The eye and the real viewer settle three things:
 - [ ] **The fly boost in Second Life, a question for the owner.** In Second Life itself (the target speed depends on it), fly level in a straight line over a long distance with Always Run **off**, then **on** (and with the Shift key or a double tap held), and time it: does the flying speed change with run on? Halcyon gives a flier 15.36 m/s with or without it
   (a walker 3.84, a runner 7.68). If SL gives a faster flight with run on, say the speed: it is a one-line change in `JoltCharacter.VTargetWithRunAndRamp` and `ScenePresence.AddNewMovement` and a guard.
 
+### Brief 53: the grid's currency, prim limits and export (D1, D2, D6)
+
+Automated: `SimulatorFeaturesTests` (the login response's `currency`, the region's `currency` and the three prim limits for the world's 256 and 10), `SimulatorFeaturesPerRegionTests` (each region of one process announces its own limits and its own money module's symbol), `SimulatorFeaturesModuleTests` (`ExportSupported` default true and the override), `GridPlanTests` (one answer to both processes) and `ResidentDefaultsTests` in the unit tests. What a real viewer shows is the owner's check, with **Firestorm's OpenSim build** and, where it says so, **Cool VL Viewer**; the grid is the Compose test grid or one made by `halcyon-admin grid init` (both say `hal$`).
+
+- [ ] **The login screen and the balance say `hal$`.** Before logging in the balance shows `hal$`, and every price in world (a for-sale object, the upload fee, a classified) shows `hal$`, not `OS$` and not `I'z$`.
+- [ ] **A grid with its own symbol.** Set `currency_symbol` in the user server's file and `[Economy] CurrencySymbol` in the region to the same text, restart, and the login screen, the prices and a payment's chat message all show it. Set only the region's: the login screen shows `OS$` until the user server's is set too.
+- [ ] **The region info floater** (World > Region/Estate) shows the maximum prim sizes 256 and 10 (the physical maximum is displayed only there).
+- [ ] **The edit tool.** Drag a prim's size in Firestorm's edit tool: it stops at 256 m. It does **not** stop a physical prim at 10 m (the viewer reads `MaxPrimScale` only); note what the server then does (a whole-object resize is clamped to 10 m, a single part is not: [viewer-support.md](viewer-support.md#prim-limits-per-region-handoff-brief-53)).
+- [ ] **A second region of the same process.** If a second region in the same simulator process has a different definition, its region info floater shows its own limits.
+- [ ] **The Export checkbox.** With the default, the permissions panel of an object you created and own shows an **Export** checkbox; ticking it makes the everyone mask show `E`. With `[SimulatorFeatures] ExportSupported = false` the checkbox is gone for every object and export works only for what you own and created.
+- [ ] **Cool VL Viewer** reads the same keys or ignores them without an error in its log.
+
 ### Brief 31: TLS in front of the grid (ADR 0030)
 
 Automated: `TlsViewerTests` (the pinned Caddy in `tls internal` mode in the layout of ADR 0030 decision 9, two host names and a route per region process; a headless viewer logs in over

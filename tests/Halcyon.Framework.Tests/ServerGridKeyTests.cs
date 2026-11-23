@@ -41,7 +41,7 @@ namespace Halcyon.Framework.Tests
                 + "    grid_send_key=\"" + send + "\"\n    grid_recv_key=\"" + recv + "\"\n" + extra + "    default_authentication_server=\"http://127.0.0.1:8002/\"\n"
                 + "    library_name=\"Library\"\n    library_location=\"./inventory/Libraries.xml\"\n    database_connect=\"\"\n    http_port=\"8002\"\n    http_ssl=\"False\"\n"
                 + "    default_X=\"1000\"\n    default_Y=\"1000\"\n    map_server_uri=\"\"\n    profile_server_uri=\"\"\n"
-                + "    enable_hg_login=\"False\"\n    default_loginLevel=\"0\"\n    currency_symbol=\"\"\n  />\n</Root>\n"));
+                + "    enable_hg_login=\"False\"\n    default_loginLevel=\"0\"\n    currency_symbol=\"hal$\"\n  />\n</Root>\n"));
         }
 
         private GridConfig GridServer(string assetSend, string assetRecv, string userSend, string userRecv, string simSend, string simRecv, string extra = "")

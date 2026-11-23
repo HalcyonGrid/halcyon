@@ -77,8 +77,8 @@ How the process starts and the settings that belong to no one module.
 | `physical_prim` | `true` | Allow prims to be physical. |
 | `see_into_this_sim_from_neighbor` | `true` | Let avatars in neighbouring regions see into this one. |
 | `MaxRootAgents` | `100` | The most avatars a region admits at once. |
-| `NonPhysicalPrimMax` | `256` | Maximum size on any axis of a non-physical prim. A region file's `nonphysical_prim_max`, when above 0, overrides it. |
-| `PhysicalPrimMax` | `10` | Maximum size on any axis of a physical prim. A region file's `physical_prim_max`, when above 0, overrides it. |
+| `NonPhysicalPrimMax` | `256` | Maximum size on any axis of a non-physical prim. **A region's own definition decides in practice**: see [Prim limits](viewer-support.md#prim-limits-per-region-handoff-brief-53) for what a region enforces and announces. Announced to viewers per region as `OpenSimExtras.MaxPrimScale`. |
+| `PhysicalPrimMax` | `10` | Maximum size on any axis of a physical prim. As above; announced per region as `OpenSimExtras.MaxPhysPrimScale` (a viewer's edit tool does not read it). |
 | `ClampPrimSize` | `false` | Clamp prims to the size maximums (also on for a region whose file sets `clamp_prim_size`). The sample notes this is not applied consistently. |
 | `MinimumTimeBeforePersistenceConsidered` | `60` | Seconds a changed object waits before the next backup sweep considers it. |
 | `MaximumTimeBeforePersistenceConsidered` | `600` | Seconds after which a changed object is written in the next sweep whatever else is happening. |
@@ -538,7 +538,7 @@ Tells scripts the region has finished starting.
 
 ## [SimulatorFeatures]
 
-What the simulator tells viewers it supports (the `SimulatorFeatures` capability).
+What the simulator tells viewers it supports (the `SimulatorFeatures` capability). Besides the keys below, each region announces its own prim limits (`MinPrimScale`, `MaxPrimScale`, `MaxPhysPrimScale`) and its currency symbol (`currency`), read from the region when a viewer asks: see [Prim limits](viewer-support.md#prim-limits-per-region-handoff-brief-53) and [The currency symbol](#the-currency-symbol).
 
 | Key | Default | What it does |
 | --- | --- | --- |
@@ -547,7 +547,7 @@ What the simulator tells viewers it supports (the `SimulatorFeatures` capability
 | `RenderMaterialsCapability` | `1.0` | Version of the render materials capability. Announced only while `[RenderMaterials] Enabled` is not `false`. |
 | `MaxMaterialsPerTransaction` | `50` | Materials per update. Announced with the key above. |
 | `DynamicPathfindingEnabled` | `false` | Advertise dynamic pathfinding. |
-| `ExportSupported` | `true` | Advertise export. |
+| `ExportSupported` | `true` | Whether the grid supports **exporting objects** and so lets a creator allow others to export theirs (the viewer's Export checkbox). Sent as `OpenSimExtras.ExportSupported`, always with a value. **Set `false` to override it for the whole process** (every region of it; set it in each simulator's configuration, or `HALCYON__SIMULATORFEATURES__EXPORTSUPPORTED=false`): the Export checkbox disappears and a viewer lets a user export only what they own and created, as in Second Life. The permission bit itself is stored and kept either way, and the server cannot stop a viewer that ignores the key. What it does and does not change, for creators and for content protection: [Export permission and `ExportSupported`](viewer-support.md#export-permission-and-exportsupported). |
 | `SearchServerURI` | none | The search server (`search-server-url` in the OpenSimExtras). |
 | `DestinationGuideURI` | none | The page of the viewer's Destination Guide (`destination-guide-url`). |
 | `MapImageServerURI` | none | The map image server. |
@@ -650,7 +650,7 @@ The in-world economy (`AvatarCurrency`). Prices are in the grid's currency units
 | Key | Default | What it does |
 | --- | --- | --- |
 | `EconomyConnString` | none | MySQL connection string of the economy tables (`economy_transaction`, `economy_totals`). |
-| `CurrencySymbol` | `I'z$` | The symbol shown beside amounts. |
+| `CurrencySymbol` | `hal$` | The symbol shown beside amounts in the region's messages and announced to viewers as `OpenSimExtras.currency` (the viewer then shows it in place of its own `OS$` for every price in world). **The user server's `currency_symbol` must say the same**: [The currency symbol](#the-currency-symbol). Environment: `HALCYON__ECONOMY__CURRENCYSYMBOL`. |
 | `CurrencyAccount` | `efbfe4e6-95c2-4af3-9d27-25a35c2fd575` | The avatar UUID that receives fees. |
 | `MinDebugMoney` | `Int32.MinValue` | Debt a debug account may run to. |
 | `ObjectCapacity` | `45000` | Default prim limit of a region, used for pricing. |
@@ -669,6 +669,17 @@ The in-world economy (`AvatarCurrency`). Prices are in the grid's currency units
 | `PriceObjectRent` | `1` | Rent of an object. |
 | `PriceObjectScaleFactor` | `10` | Scale factor of object rent. |
 | `PriceParcelRent` | `1` | Rent of a parcel. |
+
+### The currency symbol
+
+A grid has one currency symbol, **`hal$` unless the operator sets another**, and two processes say it, each with its own setting because they cannot see each other's (there is no network call for it):
+
+| Where | Setting | What it shows |
+| --- | --- | --- |
+| The user server | `currency_symbol` in `UserServer_Config.xml` (default `hal$`) | The login response's `currency`: the viewer's login screen and balance before it enters a region |
+| Every region | `[Economy] CurrencySymbol` (default `hal$`) | The region's messages ("You paid hal$10."), the classified-advertisement alerts, and `OpenSimExtras.currency` in `SimulatorFeatures`, which the viewer shows in place of its own `OS$` once it is in a region |
+
+**A grid that sets its own symbol sets both to the same text**, or the login screen and the world disagree. `halcyon-admin grid init --currency-symbol <text>` (default `hal$`, one to 20 characters, not starting with `$`) writes the one answer to both files, and the Compose test grid's files carry `hal$` in both. An empty `currency_symbol` sends the viewer no symbol, so it shows `OS$` (the old generated files wrote exactly that: see [upgrading.md](upgrading.md#the-currency-symbol-is-hal-a-per-grid-setting-and-simulatorfeatures-announces-each-regions-prim-limits-handoff-brief-53)). A value in an `*_Config.xml` file that starts with `$` is read as the name of an environment variable, so a symbol cannot start with one there. Scripts that print a symbol themselves are not affected.
 
 ## [Groups]
 
@@ -901,7 +912,7 @@ older XML form has the same names as attributes of `<Config>`. Defaults apply to
 | `external_host_name` | `127.0.0.1` | The host name viewers and neighbours use to reach it. |
 | `outside_ip` | none | The address viewers send UDP to, when it differs from `external_host_name`: **an IPv4 address or a DNS name**. A name is resolved by the region, once each time it registers with the grid server (at start-up, and when the region is brought online inside its process), and the grid server, neighbours and viewers are only ever sent the address it gave: a viewer is told a region's address as four bytes, so only an IPv4 address can reach it. The name must resolve to **exactly one IPv4 address** (IPv6 records beside it are ignored; none, or two, and the region does not start or come online, with a message that names the key and not the value). Nothing resolves it again while the region runs: an address that changes ends every viewer's circuit anyway, and the region picks it up at its next registration. A name that resolves to a private, loopback, link-local or carrier-grade NAT address is a warning, once for each registration (split-horizon DNS in a container looks like that). The value is checked at start-up whichever form it takes: an IPv6 address, a port, a URL or a name with spaces stops the simulator. Never a viewer-facing URL: that is `[Network] public_url`. |
 | `master_avatar_uuid`, `master_avatar_first`, `master_avatar_last`, `master_avatar_pass` | none, `Test`, `User`, `test` | The region's master avatar; the password is used only when no `master_avatar_uuid` is given. |
-| `nonphysical_prim_max`, `physical_prim_max` | `0` | Largest prim size on any axis for this region; 0 uses `[Startup] NonPhysicalPrimMax` and `PhysicalPrimMax`. |
+| `nonphysical_prim_max`, `physical_prim_max` | `0` | The region's largest prim size on any axis, non-physical and physical (`grid init` writes 256 and 10), announced to viewers as `MaxPrimScale` and `MaxPhysPrimScale`. **Read [Prim limits](viewer-support.md#prim-limits-per-region-handoff-brief-53) before relying on `0` or on `[Startup]`**: `nonphysical_prim_max` is also the region's prim-count limit, and a region that sets none is not held to `[Startup] NonPhysicalPrimMax` and `PhysicalPrimMax`. |
 | `clamp_prim_size` | `false` | Clamp prims to those maximums in this region. |
 | `object_capacity` | `0` | The most objects the region holds; 0 uses the built-in limit. |
 | `region_product` | `0` | Region type: 1 full, 2 ocean or strait, 3 scenic, 4 plus. |
@@ -1040,6 +1051,8 @@ core_connection_string` and `[Inventory]` from `Halcyon.toml`. These files stay 
 read [`[AdminApi]`](#adminapi) from `HALCYON__ADMINAPI__*` environment variables only. All three read `shutdown_drain_seconds` (the time they keep serving after readiness
 turns 503 on a stop, default 0): the user server as `[UserServer]` ([above](#userserver)), the grid server and the messaging server from the environment only,
 `HALCYON__GRIDSERVER__SHUTDOWN_DRAIN_SECONDS` and `HALCYON__MESSAGINGSERVER__SHUTDOWN_DRAIN_SECONDS`.
+
+**`currency_symbol`** (user server only, default `hal$`) is the symbol the login response tells the viewer to show; the regions' `[Economy] CurrencySymbol` must say the same ([The currency symbol](#the-currency-symbol)).
 
 **The keys (handoff brief 64).** The three files hold the grid's root secret, and **a server whose key is empty, the literal `null` or a `$NAME` that no environment variable resolved does not start**: one fatal line names
 the file and each attribute at fault and says how to make a key. Each key is checked on its own. The user server checks `grid_send_key` and `grid_recv_key`; the grid server checks `asset_send_key`,

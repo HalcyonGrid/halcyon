@@ -95,7 +95,7 @@ namespace Halcyon.Region.CoreModules.Avatar.Currency
         private int PriceUpload = 0;
         private int TeleportMinPrice = 0;
         private int MinDebugMoney = Int32.MinValue;
-        private string CurrencySymbol = "I'z$";
+        private string CurrencySymbol = ConfigSettings.DefaultCurrencySymbol;
 
         private float TeleportPriceExponent = 0f;
 

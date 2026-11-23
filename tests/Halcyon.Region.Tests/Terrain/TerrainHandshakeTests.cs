@@ -110,7 +110,7 @@ namespace Halcyon.Region.Tests.Terrain
         private Caps NewCaps(UUID agent)
         {
             Caps caps = new Caps(m_scene.CommsManager.HttpServer, "caps-" + agent, agent, "Handshake Region");
-            m_features.RegisterCaps(agent, caps);
+            m_features.RegisterCaps(m_scene, agent, caps);
             m_seed.RegisterCaps(agent, caps);
             return caps;
         }

@@ -24,3 +24,8 @@ messaging_server_url = "http://127.0.0.1:8006"
 [GridInfo]
 gridname = "Halcyon Test Grid"
 gridnick = "halcyon-test"
+
+# The symbol shown beside amounts: the regions' messages and what they announce to the viewer. The user server's
+# currency_symbol (UserServer_Config.xml, the login screen) must say the same.
+[Economy]
+CurrencySymbol = "hal$"

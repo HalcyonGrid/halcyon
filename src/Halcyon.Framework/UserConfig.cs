@@ -58,7 +58,7 @@ namespace Halcyon.Framework
 
         public string LibraryName = String.Empty;
         public string LibraryXmlfile = String.Empty;
-        public string CurrencySymbol = String.Empty;
+        public string CurrencySymbol = ConfigSettings.DefaultCurrencySymbol;
 
         private Uri m_inventoryUrl;
 
@@ -168,7 +168,7 @@ namespace Halcyon.Framework
 
 
             m_configMember.addConfigurationOption("currency_symbol", ConfigurationOption.ConfigurationTypes.TYPE_STRING,
-                                                "The currency symbol string to show in the viewer in place of L$", String.Empty, true);
+                                                "The currency symbol the login response tells the viewer to show (hal$ by default; an empty value sends none, and the viewer then shows its own). Must match the regions' [Economy] CurrencySymbol", ConfigSettings.DefaultCurrencySymbol, true);
 
             m_configMember.addConfigurationOption(GridKeySettings.AllowInsecureSetting, ConfigurationOption.ConfigurationTypes.TYPE_BOOLEAN,
                                                 "Start with the literal key null (insecure)? true/false", "False", true);

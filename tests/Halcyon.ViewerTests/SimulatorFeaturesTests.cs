@@ -78,5 +78,25 @@ namespace Halcyon.IntegrationTests.Viewer
                 await LoginTests.WaitFor(() => viewer.Client.Network.CurrentSim.Features != null, "LibreMetaverse to read the features");
             }
         }
+
+        [Test]
+        public async Task TheLoginScreenAndTheRegionSayTheSameCurrencyAndTheRegionAnnouncesItsPrimLimits()
+        {
+            // Brief 53 D1 and D2. The two processes have separate settings and the sample sets neither (the world's user server file says hal$, its region the sample's default).
+            ViewerAccount account = await ViewerWorld.Current.CreateAccount();
+            await using (ViewerSession viewer = await ViewerSession.LogIn(ViewerWorld.Current, account))
+            {
+                Assert.That((string)viewer.LoginResponse["currency"], Is.EqualTo("hal$"), "the login screen shows the grid's symbol, not the viewer's own OS$\n" + viewer.RawLoginResponse);
+
+                OSDMap extras = (OSDMap)((OSDMap)(await ViewerSession.GetLlsd(await viewer.Capability("SimulatorFeatures"))).Body)["OpenSimExtras"];
+                Assert.That(extras["currency"].AsString(), Is.EqualTo("hal$"), "the region's own messages use the same symbol");
+
+                // The world's region definition: nonphysical_prim_max 256 and physical_prim_max 10 (SimulatorRunDirectory), the minimum SceneObjectPart.MIN_PART_SCALE.
+                Assert.That(extras["MinPrimScale"].AsReal(), Is.EqualTo(0.001).Within(1e-6));
+                Assert.That(extras["MaxPrimScale"].AsReal(), Is.EqualTo(256));
+                Assert.That(extras["MaxPhysPrimScale"].AsReal(), Is.EqualTo(10));
+                Assert.That(extras["ExportSupported"].AsBoolean(), Is.True, "the default (brief 53 D6); the override is unit-tested");
+            }
+        }
     }
 }
