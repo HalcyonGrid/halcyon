@@ -10,7 +10,7 @@ namespace Halcyon.WireCompare.Signature
     /// </summary>
     internal sealed class SignatureHeader
     {
-        public const int CurrentSchema = 2;
+        public const int CurrentSchema = 3;
 
         public int Schema { get; set; } = CurrentSchema;
 
@@ -61,6 +61,15 @@ namespace Halcyon.WireCompare.Signature
     internal sealed class MarkerRecord : SignatureRecord
     {
         public string Name { get; set; }
+    }
+
+    /// <summary>
+    /// A new origin for the own avatar's positions begins with the next packet: the owner's own position is written relative to the first own position of a stay on one circuit, so two positions are
+    /// comparable only between two of these records. Written when the circuit that carries <c>own</c> changes and when a stay begins again on a circuit (a local teleport, a return).
+    /// </summary>
+    internal sealed class OwnOriginRecord : SignatureRecord
+    {
+        public int Circuit { get; set; }
     }
 
     internal sealed class PacketRecord : SignatureRecord
@@ -188,13 +197,16 @@ namespace Halcyon.WireCompare.Signature
     }
 
     /// <summary>
-    /// The own avatar's terse block, decoded: the only place a position is written, and only for the owner's own avatar, and **relative to the owner's first own position of the run** (the header says so):
-    /// no absolute position is ever written.
+    /// The own avatar's terse block, decoded: the only place a position is written, and only for the owner's own avatar, and **relative to the owner's first own position of the stay on this circuit**
+    /// (the header says so, and an <see cref="OwnOriginRecord"/> marks every new origin): no absolute position is ever written, and positions are comparable only within one circuit index and one origin.
     /// </summary>
     internal sealed class OwnUpdate
     {
-        /// <summary>The position minus the first own position of the run, in metres.</summary>
+        /// <summary>The position minus the first own position of the stay on this circuit, in metres.</summary>
         public float[] Position { get; set; }
+
+        /// <summary>True for the first sample of a stay: the sample is the origin, and an <see cref="OwnOriginRecord"/> goes before its packet. Never written itself.</summary>
+        public bool StartsOrigin { get; set; }
 
         public float[] Velocity { get; set; }
 
@@ -220,6 +232,12 @@ namespace Halcyon.WireCompare.Signature
         public long? StartMicros { get; set; }
 
         public List<SignatureRecord> Records { get; } = new List<SignatureRecord>();
+
+        /// <summary>
+        /// Set by the reader when the header names a schema other than <see cref="SignatureHeader.CurrentSchema"/>: the records are then not read at all (a file of another schema is refused, not
+        /// half understood, so positions of one schema are never compared as another's).
+        /// </summary>
+        public int? UnsupportedSchema { get; set; }
     }
 
     /// <summary>The bounds that keep a crafted capture from growing a signature without limit.</summary>

@@ -102,6 +102,9 @@ namespace Halcyon.WireCompare.Signature
                 case PacketRecord p:
                     output.Write(Packet(p, index));
                     break;
+                case OwnOriginRecord o:
+                    output.Write("{\"k\":\"ownorigin\",\"t\":" + Int(o.T) + ",\"circ\":" + Int(o.Circuit) + "}");
+                    break;
                 case MarkerRecord m:
                     output.Write("{\"k\":\"mark\",\"t\":" + Int(m.T) + ",\"name\":" + Token(m.Name, MarkerPattern, "marker name", index) + "}");
                     break;
@@ -143,8 +146,9 @@ namespace Halcyon.WireCompare.Signature
             b.Append(",\"viewer\":").Append(Token(h.Viewer, ViewerPattern, "viewer build", 0));
             b.Append(",\"halcyon\":").Append(Token(h.HalcyonCommit, CommitPattern, "Halcyon commit", 0));
             b.Append(",\"date\":").Append(Token(h.Date, DatePattern, "date", 0));
-            // Every position in the file is relative to the owner's first own position of the run: no absolute position is written.
-            b.Append(",\"positions\":\"relative\"");
+            // Every position in the file is relative to the owner's first own position of a stay on one circuit (an ownorigin record marks each): no absolute position is written, and positions are
+            // comparable only within one circuit index and one origin.
+            b.Append(",\"positions\":\"relative-per-circuit\"");
             b.Append(",\"packets\":").Append(Int(h.Packets));
             b.Append(",\"skipped\":").Append(Int(h.Skipped));
             b.Append(",\"fragments\":").Append(Int(h.Fragments));
@@ -336,9 +340,18 @@ namespace Halcyon.WireCompare.Signature
                             SignatureHeader h = new SignatureHeader();
                             ReadHeader(root, h);
                             file.Header = h;
+                            if (h.Schema != SignatureHeader.CurrentSchema)
+                            {
+                                file.UnsupportedSchema = h.Schema;
+                                return file;
+                            }
+
                             break;
                         case "pkt":
                             file.Records.Add(ReadPacket(root));
+                            break;
+                        case "ownorigin":
+                            file.Records.Add(new OwnOriginRecord { T = Long(root, "t"), Circuit = (int)Long(root, "circ") });
                             break;
                         case "mark":
                             file.Records.Add(new MarkerRecord { T = Long(root, "t"), Name = Need(Str(root, "name"), SignatureWriter.IsMarkerName) });

@@ -287,7 +287,7 @@ namespace Halcyon.WireCompare.Tests
         {
             PacketRecord own = _signature.Records.OfType<PacketRecord>().Single(p => p.Own != null);
             Assert.That(own.Own.Position, Is.EqualTo(new[] { 0f, 0f, 0f }), "relative to the first own sample, which is itself");
-            Assert.That(_text, Does.Contain("\"positions\":\"relative\""));
+            Assert.That(_text, Does.Contain("\"positions\":\"relative-per-circuit\""));
         }
 
         [Test]

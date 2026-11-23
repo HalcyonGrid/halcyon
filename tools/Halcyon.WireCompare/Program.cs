@@ -297,6 +297,13 @@ NAME and LABEL are lower-case letters, digits, '.', '_' or '-'. See docs/wire-co
             {
                 using StreamReader reader = new StreamReader(a.Positional[0], new UTF8Encoding(false));
                 SignatureFile file = SignatureReader.Read(reader);
+                if (file.UnsupportedSchema != null)
+                {
+                    error.WriteLine("That signature is schema " + file.UnsupportedSchema.Value.ToString(CultureInfo.InvariantCulture) + "; this tool reads schema " + SignatureHeader.CurrentSchema.ToString(CultureInfo.InvariantCulture)
+                        + " only (positions and sequence numbers changed meaning between schemas). Reduce the capture again.");
+                    return 1;
+                }
+
                 if (file.Header.Scenario == null)
                 {
                     error.WriteLine("That file has no signature header.");

@@ -192,6 +192,13 @@ namespace Halcyon.WireCompare.Signature
                     }
                 }
 
+                if (record.Own != null && record.Own.StartsOrigin)
+                {
+                    // The own positions of a stay are relative to its first sample: the stream says where a new origin begins, so two positions are never compared across one.
+                    records++;
+                    sink?.Invoke(new OwnOriginRecord { T = record.T, Circuit = record.Circuit });
+                }
+
                 records++;
                 sink?.Invoke(record);
                 if (marker != null)

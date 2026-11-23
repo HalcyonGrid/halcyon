@@ -38,7 +38,7 @@ namespace Halcyon.WireCompare.Tests
             SessionBuilder s = Login().In(Msg.AgentUpdate(Agent, Session)).Foreign(new byte[] { 1, 2, 3 }).RawIn(new byte[] { 0, 0, 0, 0, 1, 0, 0xC8, 1 });
             SignatureFile f = s.Reduce(o => { o.Scenario = "walk-wall"; o.Grid = "halcyon"; o.Run = 2; o.Commit = "9ca87e85"; o.Viewer = "Firestorm-private 7.3.0"; });
             SignatureHeader h = f.Header;
-            Assert.That(h.Schema, Is.EqualTo(2));
+            Assert.That(h.Schema, Is.EqualTo(3));
             Assert.That(h.Scenario, Is.EqualTo("walk-wall"));
             Assert.That(h.Grid, Is.EqualTo("halcyon"));
             Assert.That(h.Run, Is.EqualTo(2));
@@ -329,11 +329,11 @@ namespace Halcyon.WireCompare.Tests
             foreach (string absolute in new[] { "131.25", "133.75", "120.25", "77.5", "79.5", "24.125", "26.125" })
                 Assert.That(text, Does.Not.Contain(absolute), absolute);
             Assert.That(text, Does.Contain("\"pos\":[2.5,0,2]"));
-            Assert.That(text, Does.Contain("\"positions\":\"relative\""), "the header says so");
+            Assert.That(text, Does.Contain("\"positions\":\"relative-per-circuit\""), "the header says so");
         }
 
         [Test]
-        public void The_origin_is_the_first_own_position_of_the_run_across_circuits()
+        public void The_origin_is_the_first_own_position_of_the_stay_on_each_circuit_and_not_one_for_the_run()
         {
             byte[] one = RegionTerse.AvatarBlock(10, new Vector3(250f, 10f, 22f), Vector3.Zero, Vector3.Zero, Quaternion.Identity, Vector4.UnitW);
             byte[] two = RegionTerse.AvatarBlock(20, new Vector3(2f, 10f, 22f), Vector3.Zero, Vector3.Zero, Quaternion.Identity, Vector4.UnitW);
@@ -344,7 +344,7 @@ namespace Halcyon.WireCompare.Tests
                 .In(Msg.Terse(65535, two), region: 2)
                 .Reduce();
             PacketRecord[] own = Packets(f).Where(p => p.Own != null).ToArray();
-            Assert.That(own.Select(p => p.Own.Position), Is.EqualTo(new[] { new[] { 0f, 0f, 0f }, new[] { -248f, 0f, 0f } }));
+            Assert.That(own.Select(p => p.Own.Position), Is.EqualTo(new[] { new[] { 0f, 0f, 0f }, new[] { 0f, 0f, 0f } }), "a jump of minus 248 would be the region's width");
         }
 
         [Test]

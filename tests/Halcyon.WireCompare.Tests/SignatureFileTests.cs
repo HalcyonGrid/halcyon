@@ -40,12 +40,12 @@ namespace Halcyon.WireCompare.Tests
         {
             string text = SignatureWriter.ToText(Sample());
             string[] lines = text.Split('\n', StringSplitOptions.RemoveEmptyEntries);
-            Assert.That(lines.Length, Is.EqualTo(1 + 6 + 1), "header, six packets and one marker");
+            Assert.That(lines.Length, Is.EqualTo(1 + 6 + 1 + 1), "header, six packets, one marker and the record that says the own positions start an origin");
             foreach (string line in lines)
                 Assert.DoesNotThrow(() => JsonDocument.Parse(line).Dispose(), line);
             using JsonDocument header = JsonDocument.Parse(lines[0]);
             Assert.That(header.RootElement.GetProperty("k").GetString(), Is.EqualTo("header"));
-            Assert.That(header.RootElement.GetProperty("schema").GetInt32(), Is.EqualTo(2));
+            Assert.That(header.RootElement.GetProperty("schema").GetInt32(), Is.EqualTo(3));
             Assert.That(header.RootElement.GetProperty("scenario").GetString(), Is.EqualTo("walk-wall"));
             using JsonDocument first = JsonDocument.Parse(lines[1]);
             Assert.That(first.RootElement.GetProperty("k").GetString(), Is.EqualTo("pkt"));
@@ -101,7 +101,7 @@ namespace Halcyon.WireCompare.Tests
         [Test]
         public void A_hostile_signature_cannot_put_text_on_the_terminal_or_into_a_report()
         {
-            string header = "{\"k\":\"header\",\"schema\":1,\"scenario\":\"s\",\"grid\":\"g\",\"run\":1,\"tool\":\"halcyon-wire\",\"viewer\":\"unknown\",\"halcyon\":\"none\",\"date\":\"2026-11-22\"}";
+            string header = "{\"k\":\"header\",\"schema\":3,\"scenario\":\"s\",\"grid\":\"g\",\"run\":1,\"tool\":\"halcyon-wire\",\"viewer\":\"unknown\",\"halcyon\":\"none\",\"date\":\"2026-11-22\"}";
             string good = "{\"k\":\"pkt\",\"t\":5,\"dir\":\"in\",\"circ\":1,\"seq\":1,\"rel\":false,\"res\":false,\"zc\":false,\"acks\":0,\"size\":10,\"name\":\"AgentUpdate\",\"acked\":[],\"shape\":{}}";
             string[] hostile =
             {
