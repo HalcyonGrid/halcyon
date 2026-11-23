@@ -88,6 +88,12 @@ namespace Halcyon.WireCompare.Tests
         /// <summary>What <c>harness_status</c> says the patch has dropped from the chat since it was turned on.</summary>
         public int DroppedLines { get; set; }
 
+        /// <summary>The first this many touches are accepted (<c>ok</c>) and never reach the script: ObjectGrab goes out over unreliable UDP.</summary>
+        public int IgnoreTouches { get; set; }
+
+        /// <summary>A touch sends the object out of the viewer's view, as a probe that moves its object far away does: its lines are still forwarded, and it cannot be deleted.</summary>
+        public bool MoveOutOfViewOnTouch { get; set; }
+
         /// <summary>Handles of objects <c>harness_status</c> reports as orphans: harness objects nobody holds a handle for any more.</summary>
         public HashSet<int> Orphans { get; } = new HashSet<int>();
 
@@ -674,9 +680,17 @@ namespace Halcyon.WireCompare.Tests
             }
 
             lock (_harnessGate)
+            {
                 o.Touches++;
+                if (MoveOutOfViewOnTouch)
+                    o.InView = false;
+            }
+
             Reply(data, Map(("ok", true)));
-            if (o.Items.Any(i => i.Type == "script" && i.Running))
+            bool lost;
+            lock (_harnessGate)
+                lost = o.Touches <= IgnoreTouches;
+            if (!lost && o.Items.Any(i => i.Type == "script" && i.Running))
                 _ = Task.Run(() => SayLinesAsync(o.Handle, TouchLines.ToList()));
         }
 
@@ -736,11 +750,12 @@ namespace Halcyon.WireCompare.Tests
 
             lock (_harnessGate)
             {
+                // An object that is out of the viewer's view cannot be deleted: it stays in the world.
+                bool deleted = RemoveDeletes && o.InView;
                 _harnessObjects.Remove(o);
-                (RemoveDeletes ? _removed : _leftInWorld).Add(o);
+                (deleted ? _removed : _leftInWorld).Add(o);
+                Reply(data, Map(("ok", true), ("deleted", deleted)));
             }
-
-            Reply(data, Map(("ok", true), ("deleted", RemoveDeletes)));
         }
     }
 }
