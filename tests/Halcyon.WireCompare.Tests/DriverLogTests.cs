@@ -15,6 +15,7 @@ namespace Halcyon.WireCompare.Tests
     /// a value outside the closed sets, the reader refuses a line outside the schema, and both are bounded.
     /// </summary>
     [TestFixture]
+    [System.Runtime.Versioning.UnsupportedOSPlatform("windows")]
     public class DriverLogTests
     {
         private static long _clock;

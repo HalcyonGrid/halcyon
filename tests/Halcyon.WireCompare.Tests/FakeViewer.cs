@@ -69,6 +69,9 @@ namespace Halcyon.WireCompare.Tests
 
         public bool QuitRequested { get; private set; }
 
+        /// <summary>Fields added to every reply: names, ids and chat the driver did not ask for and must not keep.</summary>
+        public Dictionary<string, object> ExtraReplyFields { get; } = new Dictionary<string, object>();
+
         public string WirePump { get; private set; }
 
         public string RecordPump { get; private set; }
@@ -250,6 +253,8 @@ namespace Halcyon.WireCompare.Tests
                 return;
             if (data.TryGetValue("reqid", out object reqid))
                 body["reqid"] = reqid;
+            foreach (KeyValuePair<string, object> extra in ExtraReplyFields)
+                body.TryAdd(extra.Key, extra.Value);
             Send(pump, body);
         }
 

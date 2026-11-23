@@ -1,0 +1,603 @@
+using System;
+using System.Collections.Generic;
+using System.Globalization;
+using System.IO;
+using System.Linq;
+using System.Text;
+using System.Threading;
+using System.Threading.Tasks;
+using Halcyon.WireCompare.Leap;
+using NUnit.Framework;
+
+namespace Halcyon.WireCompare.Tests
+{
+    /// <summary>The driver (<c>halcyon-wire drive</c>) running against the fake viewer, in a private directory of its own, with short waits.</summary>
+    [System.Runtime.Versioning.UnsupportedOSPlatform("windows")]
+    internal sealed class DriverHarness : IAsyncDisposable
+    {
+        public FakeViewer Viewer { get; private set; }
+
+        public string Directory { get; private set; }
+
+        public string LabelsPath { get; private set; }
+
+        public StringWriter ViewerLog { get; } = new StringWriter(CultureInfo.InvariantCulture);
+
+        public Task<int> Exit { get; private set; }
+
+        public CancellationTokenSource Cancel { get; } = new CancellationTokenSource();
+
+        public static async Task<DriverHarness> Start(Action<FakeViewer> configure = null, Func<string, DriverOptions> options = null, string labels = "halcyontest = halcyon\n", string trigger = null)
+        {
+            DriverHarness h = new DriverHarness { Viewer = new FakeViewer() };
+            configure?.Invoke(h.Viewer);
+            h.Directory = Path.Combine(Path.GetTempPath(), "wire-driver-" + Path.GetRandomFileName());
+            System.IO.Directory.CreateDirectory(h.Directory, UnixFileMode.UserRead | UnixFileMode.UserWrite | UnixFileMode.UserExecute);
+            h.LabelsPath = Path.Combine(h.Directory, "grids");
+            File.WriteAllText(h.LabelsPath, labels);
+            DriverOptions o = options != null ? options(h.Directory) : DefaultOptions(h.Directory, h.LabelsPath, h.ViewerLog, trigger);
+            h.Viewer.Start();
+            h.Exit = Task.Run(() => Driver.RunAsync(h.Viewer.DriverInput, h.Viewer.DriverOutput, o, h.Cancel.Token));
+            await Task.CompletedTask;
+            return h;
+        }
+
+        public static DriverOptions DefaultOptions(string directory, string labels, TextWriter log, string trigger = null, bool attended = true, string scenario = null, string gridLabel = "halcyon")
+        {
+            return new DriverOptions
+            {
+                Attended = attended,
+                Scenario = scenario,
+                GridLabel = gridLabel,
+                Directory = directory,
+                GridLabelsPath = labels,
+                TriggerPath = trigger,
+                FirstMessageTimeout = TimeSpan.FromSeconds(5),
+                RequestTimeout = TimeSpan.FromSeconds(5),
+                BetweenRuns = TimeSpan.FromSeconds(1),
+                Delay = (t, c) => Task.Delay(TimeSpan.FromMilliseconds(Math.Max(1, t.TotalMilliseconds / 200)), c),
+                MoveMargin = TimeSpan.FromSeconds(5),
+                WorldPoll = TimeSpan.FromSeconds(1),
+                SitByHand = TimeSpan.FromSeconds(5),
+                Log = log,
+            };
+        }
+
+        public string[] DriverLogs => System.IO.Directory.GetFiles(Directory, "*.driver.jsonl").OrderBy(f => f, StringComparer.Ordinal).ToArray();
+
+        public async Task WaitForNotice(string contains, int milliseconds = 8000)
+        {
+            await Viewer.WaitUntilAsync(() => Viewer.Notices.Any(n => n.Contains(contains, StringComparison.Ordinal)), "the notice '" + contains + "'; got: " + string.Join(" | ", Viewer.Notices), milliseconds);
+        }
+
+        public async ValueTask DisposeAsync()
+        {
+            Cancel.Cancel();
+            Viewer.Exit();
+            try
+            {
+                await Exit.WaitAsync(TimeSpan.FromSeconds(10));
+            }
+            catch (Exception e) when (e is TimeoutException or OperationCanceledException)
+            {
+            }
+
+            await Viewer.DisposeAsync();
+            try
+            {
+                System.IO.Directory.Delete(Directory, true);
+            }
+            catch (IOException)
+            {
+            }
+        }
+    }
+
+    /// <summary>
+    /// The driver's modes and commands (brief 51 stage C), against the fake viewer: attached to a viewer with and without the patch, started on <c>/wire</c> and on an argument, <c>stop</c>, <c>next</c>, <c>list</c> and <c>status</c>,
+    /// a command that is not one, a path where a scenario's name belongs, a viewer on Second Life or on a grid nobody named, and the log it leaves in the closed schema. Nothing here has met a real viewer.
+    /// </summary>
+    [TestFixture]
+    [System.Runtime.Versioning.UnsupportedOSPlatform("windows")]
+    public class DriverTests
+    {
+        [Test]
+        public async Task The_driver_attaches_in_the_order_the_contract_gives_and_says_it_is_ready_once_the_avatar_is_in_the_world()
+        {
+            await using DriverHarness h = await DriverHarness.Start();
+            await h.WaitForNotice("ready:");
+            string[] ops = h.Viewer.Requests.Select(r => r.Pump + "." + r.Op).ToArray();
+            Assert.That(ops.Take(3), Is.EqualTo(new[] { "9a8b-leap.getAPIs", "FSTest.version", "FSTest.status" }));
+            Assert.That(ops, Does.Contain("FSTest.listen"));
+            Assert.That(h.Viewer.Requests.Where(r => r.Op == "newpump").Select(r => r.Data["name"]), Is.EqualTo(new[] { "halcyon-wire.wire", "halcyon-wire.record" }), "the pumps exist before listen and record name them");
+            Assert.That(h.Viewer.WirePump, Is.Not.Null);
+            Assert.That(h.Viewer.Requests.Any(r => r.Pump == "9a8b-leap" && r.Op == "listen" && (string)r.Data["source"] == "StartupState"), Is.True);
+            DriverStatus status = DriverStatus.Read(h.Directory);
+            Assert.That(status.FsTest, Is.EqualTo(1));
+            Assert.That(status.Viewer, Is.EqualTo("Firestorm-private 7.3.0.263231956"));
+            Assert.That(status.Grid, Is.EqualTo("halcyon"), "the viewer's grid id mapped by the grid-label file");
+            await h.Viewer.WaitUntilAsync(() => DriverStatus.Read(h.Directory).InWorld, "the status to say in world");
+        }
+
+        [Test]
+        public async Task The_driver_never_asks_the_viewer_whether_the_chat_bar_is_a_command_line()
+        {
+            // The patch consumes /wire before the chat bar's own command-line setting is looked at, so the driver has nothing to check and does not read the viewer's settings.
+            await using DriverHarness h = await DriverHarness.Start();
+            await h.WaitForNotice("ready:");
+            Assert.That(h.Viewer.Requests.Any(r => r.Pump == "LLViewerControl"), Is.False);
+        }
+
+        [Test]
+        public async Task A_wire_command_runs_the_scenario_as_many_times_as_asked_and_each_run_leaves_a_private_driver_log()
+        {
+            await using DriverHarness h = await DriverHarness.Start(v => v.MoveMilliseconds = 20);
+            await h.WaitForNotice("ready:");
+            h.Viewer.Wire("walk-wall", "2");
+            await h.WaitForNotice("run 2 of 2 complete");
+            Assert.That(h.Viewer.Notices, Does.Contain("starting walk-wall, 2 runs"));
+            Assert.That(h.Viewer.Notices.Any(n => n == "walk-wall on halcyon: run 1 of 2 complete"), Is.True);
+            Assert.That(h.Viewer.Chats.Select(c => c.text), Is.EqualTo(new[] { "mark wall-approach", "mark wall-back", "mark wall-end", "mark wall-approach", "mark wall-back", "mark wall-end" }));
+            string[] logs = h.DriverLogs;
+            Assert.That(logs, Has.Length.EqualTo(2));
+            foreach (string log in logs)
+            {
+                Assert.That(File.GetUnixFileMode(log), Is.EqualTo(UnixFileMode.UserRead | UnixFileMode.UserWrite));
+                DriverLogData data = DriverLogReader.Read(new StringReader(File.ReadAllText(log)));
+                Assert.That(data.Refusal, Is.Null);
+                Assert.That(data.Complete, Is.True);
+                Assert.That(data.Scenario, Is.EqualTo("walk-wall"));
+                Assert.That(data.Grid, Is.EqualTo("halcyon"));
+                Assert.That(data.Marks.Select(m => m.Name), Is.EqualTo(new[] { "wall-approach", "wall-back", "wall-end" }));
+            }
+        }
+
+        [Test]
+        public async Task A_stop_in_the_middle_of_a_step_releases_the_movement_and_marks_the_run_incomplete()
+        {
+            await using DriverHarness h = await DriverHarness.Start(v => v.MoveMilliseconds = 60_000);
+            await h.WaitForNotice("ready:");
+            h.Viewer.Wire("walk-wall");
+            await h.Viewer.WaitForAsync("FSTest", "move");
+            h.Viewer.Wire("stop");
+            await h.WaitForNotice("INCOMPLETE (stopped)");
+            Assert.That(h.Viewer.Requests.Any(r => r.Pump == "FSTest" && r.Op == "stop"), Is.True);
+            Assert.That(h.Viewer.Notices, Does.Contain("stopping: the run will be marked incomplete"));
+            DriverLogData data = DriverLogReader.Read(new StringReader(File.ReadAllText(h.DriverLogs.Single())));
+            Assert.That(data.Reason, Is.EqualTo("stopped"));
+            Assert.That(data.Complete, Is.False);
+            Assert.That(h.Viewer.Chats.Select(c => c.text), Is.EqualTo(new[] { "mark wall-approach" }), "the marker after the stopped step was not sent");
+        }
+
+        [Test]
+        public async Task A_stop_when_nothing_runs_and_a_next_when_nothing_waits_get_a_local_notice_and_do_nothing()
+        {
+            await using DriverHarness h = await DriverHarness.Start();
+            await h.WaitForNotice("ready:");
+            h.Viewer.Wire("stop");
+            await h.WaitForNotice("nothing is running");
+            h.Viewer.Wire("next");
+            await h.WaitForNotice("nothing is waiting for next");
+            Assert.That(h.DriverLogs, Is.Empty);
+        }
+
+        [Test]
+        public async Task A_command_that_is_not_one_gets_a_fixed_notice_that_repeats_none_of_it_and_starts_nothing()
+        {
+            await using DriverHarness h = await DriverHarness.Start();
+            await h.WaitForNotice("ready:");
+            foreach (string bad in new[] { "dance", "../walk-wall", "/etc/passwd", "walk-wall.json", "WALK-WALL", "~", "walk-wall;rm" })
+            {
+                int before = h.Viewer.Notices.Count;
+                h.Viewer.Wire(bad);
+                await h.Viewer.WaitUntilAsync(() => h.Viewer.Notices.Count > before, "a notice for " + bad.Length + " characters");
+                string notice = h.Viewer.Notices[before];
+                Assert.That(notice, Is.EqualTo("no such command or scenario; /wire list shows the scenarios"));
+            }
+
+            Assert.That(h.DriverLogs, Is.Empty);
+            Assert.That(h.Viewer.Chats, Is.Empty);
+            Assert.That(h.Viewer.Notices.Any(n => n.Contains("dance") || n.Contains("passwd") || n.Contains("etc")), Is.False);
+        }
+
+        [Test]
+        public async Task A_scenario_with_too_many_arguments_or_a_bad_number_of_runs_is_refused()
+        {
+            await using DriverHarness h = await DriverHarness.Start();
+            await h.WaitForNotice("ready:");
+            h.Viewer.Wire("walk-wall", "11");
+            await h.WaitForNotice("the number of runs is 1 to 10");
+            h.Viewer.Wire("walk-wall", "0");
+            await h.Viewer.WaitUntilAsync(() => h.Viewer.Notices.Count(n => n == "the number of runs is 1 to 10") == 2, "second refusal");
+            h.Viewer.Wire("walk-wall", "2", "3");
+            await h.Viewer.WaitUntilAsync(() => h.Viewer.Notices.Any(n => n.StartsWith("no such", StringComparison.Ordinal)), "an unknown-command notice");
+            Assert.That(h.DriverLogs, Is.Empty);
+        }
+
+        [Test]
+        public async Task The_viewer_posting_something_that_is_not_a_command_gets_the_same_notice()
+        {
+            await using DriverHarness h = await DriverHarness.Start();
+            await h.WaitForNotice("ready:");
+            h.Viewer.Send(h.Viewer.WirePump, new Dictionary<string, object> { ["command"] = "walk-wall", ["args"] = new List<object> { 5, "x" } });
+            h.Viewer.Send(h.Viewer.WirePump, new Dictionary<string, object> { ["args"] = new List<object>() });
+            h.Viewer.Send(h.Viewer.WirePump, new Dictionary<string, object> { ["command"] = "walk-wall", ["args"] = Enumerable.Repeat((object)"1", 9).ToList() });
+            h.Viewer.Send(h.Viewer.WirePump, new Dictionary<string, object> { ["command"] = new string('x', 40), ["args"] = new List<object>() });
+            await h.Viewer.WaitUntilAsync(() => h.Viewer.Notices.Count(n => n == "that is not a command; /wire list shows the scenarios") == 4, "four refusals");
+            Assert.That(h.DriverLogs, Is.Empty);
+        }
+
+        [Test]
+        public async Task List_and_status_answer_locally()
+        {
+            await using DriverHarness h = await DriverHarness.Start();
+            await h.WaitForNotice("ready:");
+            h.Viewer.Wire("list");
+            await h.WaitForNotice("scenarios:");
+            string listed = string.Join(" ", h.Viewer.Notices.Where(n => n.StartsWith("scenarios:", StringComparison.Ordinal) || n.StartsWith("more:", StringComparison.Ordinal)));
+            foreach (string name in Halcyon.WireCompare.Kit.ScenarioKit.All.Select(s => s.Name))
+                Assert.That(listed, Does.Contain(name));
+            Assert.That(h.Viewer.Notices.All(n => n.Length <= 200), Is.True);
+            h.Viewer.Wire("status");
+            await h.WaitForNotice("idle; viewer build Firestorm-private 7.3.0.263231956, patch found, grid label halcyon");
+        }
+
+        [Test]
+        public async Task A_command_while_a_run_goes_is_told_it_is_busy_and_status_says_what_runs_and_what_it_waits_for()
+        {
+            await using DriverHarness h = await DriverHarness.Start();
+            await h.WaitForNotice("ready:");
+            h.Viewer.Wire("inventory-rez");
+            await h.WaitForNotice("starting inventory-rez");
+            await h.Viewer.WaitUntilAsync(() => h.Viewer.Notices.Any(n => n.StartsWith("Open the inventory", StringComparison.Ordinal)), "the first hand prompt");
+            h.Viewer.Wire("walk-wall");
+            await h.WaitForNotice("busy: a run is going");
+            h.Viewer.Wire("status");
+            await h.WaitForNotice("running inventory-rez, run 1 of 1, waiting for /wire next");
+            h.Viewer.Wire("stop");
+            await h.WaitForNotice("INCOMPLETE (stopped)");
+        }
+
+        [Test]
+        public async Task A_hand_step_is_answered_with_next_and_the_run_goes_on()
+        {
+            await using DriverHarness h = await DriverHarness.Start();
+            await h.WaitForNotice("ready:");
+            h.Viewer.Wire("tp-short");
+            await h.Viewer.WaitUntilAsync(() => h.Viewer.Notices.Any(n => n.StartsWith("Teleport to the landmark", StringComparison.Ordinal)), "the prompt");
+            Assert.That(h.Viewer.Chats.Select(c => c.text), Is.EqualTo(new[] { "mark tp-go" }));
+            h.Viewer.Wire("next");
+            await h.WaitForNotice("tp-short on halcyon: run 1 of 1 complete");
+            Assert.That(h.Viewer.Chats.Select(c => c.text), Is.EqualTo(new[] { "mark tp-go", "mark tp-arrived", "mark tp-end" }));
+        }
+
+        [Test]
+        public async Task A_scenario_named_by_an_argument_runs_as_soon_as_the_driver_is_attached_and_the_viewer_stays_in_an_attended_run()
+        {
+            await using DriverHarness h = await DriverHarness.Start(options: d => DriverHarness.DefaultOptions(d, Path.Combine(d, "grids"), TextWriter.Null, scenario: "idle-60"));
+            await h.WaitForNotice("idle-60 on halcyon: run 1 of 1 complete");
+            Assert.That(h.Viewer.Chats.Select(c => c.text), Is.EqualTo(new[] { "mark idle-start", "mark idle-end" }));
+            Assert.That(h.Viewer.QuitRequested, Is.False, "an attended viewer is the owner's and is never quit by the driver");
+            Assert.That(h.Exit.IsCompleted, Is.False, "it goes on listening");
+        }
+
+        [Test]
+        public async Task A_login_scenario_started_before_the_world_waits_for_it_and_logs_the_start_up_states()
+        {
+            await using DriverHarness h = await DriverHarness.Start(v => v.InWorld = false, d => DriverHarness.DefaultOptions(d, Path.Combine(d, "grids"), TextWriter.Null, scenario: "login-cold"));
+            await h.Viewer.WaitForAsync("FSTest", "status");
+            await Task.Delay(100);
+            Assert.That(h.Viewer.Chats, Is.Empty, "nothing is said before the world is up");
+            h.Viewer.InWorld = true;
+            h.Viewer.Send("StartupState", new Dictionary<string, object> { ["str"] = "STATE_LOGIN_WAIT", ["enum"] = 3 });
+            h.Viewer.Send("StartupState", new Dictionary<string, object> { ["str"] = "Canary Resident", ["enum"] = 4 });
+            await h.Viewer.WaitUntilAsync(() => h.Viewer.Chats.Count >= 1, "the first marker", 20000);
+            await h.WaitForNotice("login-cold on halcyon: run 1 of 1 complete", 20000);
+            string log = File.ReadAllText(h.DriverLogs.Single());
+            Assert.That(log, Does.Contain("\"k\":\"state\"").And.Contain("STATE_LOGIN_WAIT"));
+            Assert.That(log, Does.Not.Contain("Canary"));
+        }
+
+        // ---- A viewer without the patch ----
+
+        [Test]
+        public async Task Without_the_patch_there_is_no_wire_listener_and_the_trigger_pipe_takes_the_same_commands()
+        {
+            string pipe = Path.Combine(Path.GetTempPath(), "wire-trigger-" + Path.GetRandomFileName(), "control");
+            try
+            {
+                await using DriverHarness h = await DriverHarness.Start(v => v.HasFsTest = false, trigger: pipe);
+                await h.Viewer.WaitForAsync("9a8b-leap", "getAPIs");
+                await Task.Delay(300);
+                Assert.That(h.Viewer.Requests.Any(r => r.Pump == "FSTest"), Is.False, "no FSTest request when there is none");
+                Assert.That(h.Viewer.WirePump, Is.Null);
+                Assert.That(File.Exists(pipe), Is.True, "the trigger pipe is made");
+                Assert.That(File.GetUnixFileMode(pipe), Is.EqualTo(UnixFileMode.UserRead | UnixFileMode.UserWrite));
+                Assert.That(File.GetUnixFileMode(Path.GetDirectoryName(pipe)), Is.EqualTo(UnixFileMode.UserRead | UnixFileMode.UserWrite | UnixFileMode.UserExecute));
+                Assert.That(TriggerPipe.Send(pipe, "sit-stand"), Is.Null);
+                await h.Viewer.WaitUntilAsync(() => h.Viewer.Chats.Count == 3, "the three markers of sit-stand through the trigger pipe", 15000);
+                await h.Viewer.WaitUntilAsync(() => h.DriverLogs.Length == 1 && File.ReadAllText(h.DriverLogs[0]).Contains("\"k\":\"outcome\""), "the log's outcome", 15000);
+                Assert.That(DriverLogReader.Read(new StringReader(File.ReadAllText(h.DriverLogs[0]))).Reason, Is.EqualTo("complete"));
+                Assert.That(h.ViewerLog.ToString(), Does.Contain("halcyon-wire: sit-stand on other: run 1 of 1 complete"), "no patch, no local line: the notice goes to the viewer's log");
+                Assert.That(TriggerPipe.Send(pipe, "walk-wall;bad"), Is.Null, "a line is accepted for what it is, and answered by the driver, which looks the scenario up");
+            }
+            finally
+            {
+                Directory.Delete(Path.GetDirectoryName(pipe), true);
+            }
+        }
+
+        [Test]
+        public async Task With_the_patch_there_is_no_trigger_pipe()
+        {
+            string pipe = Path.Combine(Path.GetTempPath(), "wire-trigger-" + Path.GetRandomFileName(), "control");
+            await using DriverHarness h = await DriverHarness.Start(trigger: pipe);
+            await h.WaitForNotice("ready:");
+            Assert.That(File.Exists(pipe), Is.False);
+        }
+
+        [Test]
+        public async Task Without_the_patch_a_scenario_that_needs_it_is_refused_and_says_so_in_the_log_and_the_driver_log()
+        {
+            string pipe = Path.Combine(Path.GetTempPath(), "wire-trigger-" + Path.GetRandomFileName(), "control");
+            try
+            {
+                await using DriverHarness h = await DriverHarness.Start(v => v.HasFsTest = false, trigger: pipe);
+                await h.Viewer.WaitForAsync("9a8b-leap", "getAPIs");
+                await Task.Delay(300);
+                Assert.That(TriggerPipe.Send(pipe, "walk-wall"), Is.Null);
+                await h.Viewer.WaitUntilAsync(() => h.ViewerLog.ToString().Contains("INCOMPLETE (unsupported)"), "the refusal");
+                Assert.That(h.Viewer.Chats, Is.Empty);
+                Assert.That(DriverLogReader.Read(new StringReader(File.ReadAllText(h.DriverLogs.Single()))).Reason, Is.EqualTo("unsupported"));
+            }
+            finally
+            {
+                Directory.Delete(Path.GetDirectoryName(pipe), true);
+            }
+        }
+
+        [Test]
+        public async Task A_viewer_with_another_version_of_the_contract_is_not_driven()
+        {
+            await using DriverHarness h = await DriverHarness.Start(v => v.FsTestVersion = 2);
+            int code = await h.Exit.WaitAsync(TimeSpan.FromSeconds(10));
+            Assert.That(code, Is.EqualTo(Driver.Fault));
+            Assert.That(h.ViewerLog.ToString(), Does.Contain("not version 1"));
+            Assert.That(h.Viewer.Requests.Any(r => r.Op == "listen" || r.Op == "move"), Is.False);
+        }
+
+        [Test]
+        public async Task A_scenario_argument_that_is_not_in_the_catalogue_is_refused_before_the_viewer_is_spoken_to()
+        {
+            foreach (string bad in new[] { "../walk-wall", "/etc/passwd", "nope", "walk-wall.json" })
+            {
+                await using FakeViewer viewer = new FakeViewer();
+                viewer.Start();
+                StringWriter log = new StringWriter();
+                int code = await Driver.RunAsync(viewer.DriverInput, viewer.DriverOutput, new DriverOptions { Scenario = bad, Log = log, FirstMessageTimeout = TimeSpan.FromSeconds(2) }, CancellationToken.None);
+                Assert.That(code, Is.EqualTo(Driver.Fault));
+                Assert.That(log.ToString(), Does.Not.Contain(bad));
+                Assert.That(viewer.Requests, Is.Empty);
+            }
+        }
+
+        // ---- The attended-only rule ----
+
+        [TestCase("agni", "halcyon")]
+        [TestCase("AGNI", "halcyon")]
+        [TestCase("aditi", "halcyon")]
+        [TestCase("Second Life", "halcyon")]
+        [TestCase("secondlife", "halcyon")]
+        [TestCase("halcyontest", "sl")]
+        [TestCase("halcyontest", "secondlife")]
+        [TestCase("halcyontest", "agni")]
+        [TestCase("unknowngrid", "halcyon")]
+        [TestCase("halcyontest", "other")]
+        public async Task An_unattended_run_that_is_on_second_life_or_a_grid_nobody_named_as_the_label_is_refused_before_a_step_and_the_viewer_is_asked_to_quit(string viewerGrid, string label)
+        {
+            await using DriverHarness h = await DriverHarness.Start(v => v.Grid = viewerGrid, d => DriverHarness.DefaultOptions(d, Path.Combine(d, "grids"), TextWriter.Null, attended: false, scenario: "idle-60", gridLabel: label), labels: "halcyontest = halcyon\nsecondlife = sl\n");
+            int code = await h.Exit.WaitAsync(TimeSpan.FromSeconds(10));
+            Assert.That(code, Is.EqualTo(Driver.Refused));
+            Assert.That(h.Viewer.QuitRequested, Is.True, "the viewer the unattended run started is asked to quit");
+            Assert.That(h.Viewer.Chats, Is.Empty, "not a step was taken");
+            Assert.That(h.Viewer.Requests.Any(r => r.Op == "listen" || r.Op == "move" || r.Pump == "LLCommandDispatcher"), Is.False);
+            Assert.That(h.DriverLogs, Is.Empty);
+        }
+
+        [Test]
+        public async Task An_unattended_run_on_a_grid_the_file_names_as_halcyon_runs_its_scenario_and_asks_the_viewer_to_quit_at_the_end()
+        {
+            await using DriverHarness h = await DriverHarness.Start(options: d => DriverHarness.DefaultOptions(d, Path.Combine(d, "grids"), TextWriter.Null, attended: false, scenario: "idle-60"));
+            int code = await h.Exit.WaitAsync(TimeSpan.FromSeconds(10));
+            Assert.That(code, Is.EqualTo(Driver.Done));
+            Assert.That(h.Viewer.Chats.Select(c => c.text), Is.EqualTo(new[] { "mark idle-start", "mark idle-end" }));
+            Assert.That(h.Viewer.QuitRequested, Is.True);
+            Assert.That(DriverLogReader.Read(new StringReader(File.ReadAllText(h.DriverLogs.Single()))).Attended, Is.False);
+        }
+
+        [Test]
+        public async Task An_attended_run_on_second_life_is_what_the_driver_is_for_and_is_not_refused()
+        {
+            await using DriverHarness h = await DriverHarness.Start(v => v.Grid = "agni");
+            await h.WaitForNotice("ready:");
+            h.Viewer.Wire("idle-60");
+            await h.WaitForNotice("idle-60 on sl: run 1 of 1 complete");
+            Assert.That(h.Viewer.QuitRequested, Is.False);
+        }
+
+        [Test]
+        public async Task An_unattended_driver_given_no_patch_is_refused_because_it_cannot_tell_which_grid_it_is_on()
+        {
+            await using DriverHarness h = await DriverHarness.Start(v => v.HasFsTest = false, d => DriverHarness.DefaultOptions(d, Path.Combine(d, "grids"), TextWriter.Null, attended: false, scenario: "idle-60"));
+            Assert.That(await h.Exit.WaitAsync(TimeSpan.FromSeconds(10)), Is.EqualTo(Driver.Refused));
+            Assert.That(h.Viewer.QuitRequested, Is.True);
+            Assert.That(h.Viewer.Chats, Is.Empty);
+        }
+
+        [Test]
+        public void The_guard_reads_every_spelling_of_second_life_and_lets_halcyon_names_through()
+        {
+            foreach (string sl in new[] { "sl", "SL", "agni", "Agni", "aditi", "secondlife", "Second Life", "second-life", "SecondLife.com", "login.agni.lindenlab.com", "my_agni", "s e c o n d l i f e" })
+                Assert.That(GridGuard.IsSecondLife(sl), Is.True, sl);
+            foreach (string ok in new[] { "halcyon", "halcyontest", "local", "other", "", null, "opensim", "grid1" })
+                Assert.That(GridGuard.IsSecondLife(ok), Is.False, ok);
+            Assert.That(GridGuard.RefuseLabel("sl"), Is.Not.Null);
+            Assert.That(GridGuard.RefuseLabel("halcyon"), Is.Null);
+            Assert.That(GridGuard.RefuseReported("halcyon", "halcyontest", "halcyon"), Is.Null);
+            Assert.That(GridGuard.RefuseReported("halcyon", "agni", "halcyon"), Is.Not.Null, "an id that reads as Second Life is refused whatever the file says");
+            Assert.That(GridGuard.RefuseReported("halcyon", "halcyontest", "sl"), Is.Not.Null);
+            Assert.That(GridGuard.RefuseReported("halcyon", "halcyontest", "other"), Is.Not.Null);
+            Assert.That(GridGuard.RefuseReported("sl", "halcyontest", "sl"), Is.Not.Null);
+        }
+
+        [Test]
+        public void The_grid_label_file_maps_ids_to_labels_and_agni_is_sl_without_a_line()
+        {
+            GridLabels labels = GridLabels.Parse("# the owner's grids\nhalcyontest = halcyon\n  local-dev=halcyon  \n\nbad line\nlabel-with Space = x\n", out List<string> problems);
+            Assert.That(problems, Has.Count.EqualTo(2));
+            Assert.That(problems.All(p => p.StartsWith("Line ", StringComparison.Ordinal) && !p.Contains("bad")), Is.True, "a problem names the line and repeats none of it");
+            Assert.That(labels.LabelOf("halcyontest"), Is.EqualTo("halcyon"));
+            Assert.That(labels.LabelOf("HALCYONTEST"), Is.EqualTo("halcyon"));
+            Assert.That(labels.LabelOf("local-dev"), Is.EqualTo("halcyon"));
+            Assert.That(labels.LabelOf("agni"), Is.EqualTo("sl"));
+            Assert.That(labels.LabelOf("never-heard-of"), Is.EqualTo("other"));
+            Assert.That(labels.LabelOf(null), Is.EqualTo("other"));
+            Assert.That(labels.GridIdOf("halcyon"), Is.EqualTo("halcyontest"), "the first id in order that names the label");
+            Assert.That(labels.GridIdOf("sl"), Is.Null, "agni is never offered to start a viewer on");
+            Assert.That(GridLabels.Parse(string.Join("\n", Enumerable.Repeat("a = b", 300)), out List<string> many).LabelOf("a"), Is.EqualTo("other"));
+            Assert.That(many, Is.Not.Empty);
+        }
+
+        // ---- A hostile viewer ----
+
+        [Test]
+        public async Task A_flood_of_wire_commands_is_bounded_and_the_driver_still_answers_afterwards()
+        {
+            await using DriverHarness h = await DriverHarness.Start();
+            await h.WaitForNotice("ready:");
+            for (int i = 0; i < 400; i++)
+                h.Viewer.Wire("dance");
+            await Task.Delay(300);
+            h.Viewer.Wire("status");
+            await h.WaitForNotice("idle; viewer build", 20000);
+            Assert.That(h.Viewer.Notices.Count, Is.LessThanOrEqualTo(402), "at most one notice for each command that was heard");
+            Assert.That(h.DriverLogs, Is.Empty);
+        }
+
+        [Test]
+        public async Task A_frame_beyond_the_limit_ends_the_driver_with_a_fault_and_writes_nothing_more()
+        {
+            await using DriverHarness h = await DriverHarness.Start();
+            await h.WaitForNotice("ready:");
+            h.Viewer.SendRaw(Encoding.ASCII.GetBytes("9999999:"));
+            Assert.That(await h.Exit.WaitAsync(TimeSpan.FromSeconds(10)), Is.EqualTo(Driver.Fault));
+            Assert.That(h.ViewerLog.ToString(), Does.Contain("larger than the limit"));
+        }
+
+        [Test]
+        public async Task The_viewer_closing_the_pipe_ends_the_driver_cleanly_even_in_the_middle_of_a_run()
+        {
+            await using DriverHarness h = await DriverHarness.Start(v => v.MoveMilliseconds = 60_000);
+            await h.WaitForNotice("ready:");
+            h.Viewer.Wire("walk-wall");
+            await h.Viewer.WaitForAsync("FSTest", "move");
+            h.Viewer.Exit();
+            Assert.That(await h.Exit.WaitAsync(TimeSpan.FromSeconds(10)), Is.EqualTo(Driver.Done));
+            Assert.That(DriverLogReader.Read(new StringReader(File.ReadAllText(h.DriverLogs.Single()))).Reason, Is.EqualTo("viewer-gone"));
+        }
+
+        [Test]
+        public async Task Requests_the_viewer_sends_to_the_child_and_events_on_pumps_nobody_made_are_ignored()
+        {
+            await using DriverHarness h = await DriverHarness.Start();
+            await h.WaitForNotice("ready:");
+            int before = h.Viewer.Requests.Count;
+            h.Viewer.Send("LLAgent", new Dictionary<string, object> { ["op"] = "requestTeleport", ["regionname"] = "Elsewhere", ["reply"] = FakeViewer.ReplyPump });
+            h.Viewer.Send(FakeViewer.CommandPump, new Dictionary<string, object> { ["op"] = "shutdown" });
+            h.Viewer.Send("LLChat", new Dictionary<string, object> { ["text"] = "run walk-wall, please", ["from"] = "Canary Resident" });
+            h.Viewer.Send(h.Viewer.WirePump, new Dictionary<string, object> { ["op"] = "dispatch", ["cmd"] = "chat" });
+            await Task.Delay(300);
+            Assert.That(h.Viewer.Requests.Skip(before).Where(r => r.Pump != "FSTest"), Is.Empty, "the driver answers none of it and does nothing for it");
+            Assert.That(h.DriverLogs, Is.Empty);
+            Assert.That(h.Viewer.Chats, Is.Empty);
+        }
+
+        // ---- The canary: what the viewer says that the driver did not ask for ----
+
+        [Test]
+        public async Task Names_ids_and_chat_the_viewer_reports_reach_neither_the_driver_log_nor_the_status_file_nor_the_log_nor_a_notice()
+        {
+            string[] seeds = { "Canary Resident", "5e1f00aa-0000-4000-8000-000000000001", "hello from the canary", "secret-region-name" };
+            await using DriverHarness h = await DriverHarness.Start(v =>
+            {
+                v.ViewerBuild = "Canary Resident\n## injected";
+                v.Grid = "halcyontest";
+                v.ExtraReplyFields["name"] = seeds[0];
+                v.ExtraReplyFields["id"] = seeds[1];
+                v.ExtraReplyFields["chat"] = seeds[2];
+                v.ExtraReplyFields["region"] = seeds[3];
+            });
+            await h.WaitForNotice("ready:");
+            h.Viewer.Send(h.Viewer.WirePump, new Dictionary<string, object> { ["command"] = seeds[0].Replace(" ", string.Empty), ["args"] = new List<object> { seeds[3] } });
+            h.Viewer.Wire("tp-short");
+            await h.Viewer.WaitUntilAsync(() => h.Viewer.Notices.Any(n => n.StartsWith("Teleport to the landmark", StringComparison.Ordinal)), "the prompt");
+            h.Viewer.Send("events", new Dictionary<string, object> { ["name"] = seeds[0], ["id"] = seeds[1], ["chat"] = seeds[2] });
+            h.Viewer.Wire("next");
+            await h.WaitForNotice("tp-short on halcyon: run 1 of 1 complete");
+            List<string> everything = new List<string>();
+            foreach (string path in Directory.GetFiles(h.Directory))
+            {
+                if (Path.GetFileName(path) != "grids")
+                    everything.Add(File.ReadAllText(path));
+            }
+
+            everything.AddRange(h.Viewer.Notices);
+            everything.Add(h.ViewerLog.ToString());
+            string all = string.Join("\n", everything);
+            Assert.That(all, Is.Not.Empty);
+            foreach (string seed in seeds.Append("injected").Append("Canary"))
+                Assert.That(all, Does.Not.Contain(seed), seed);
+            Assert.That(DriverStatus.Read(h.Directory).Viewer, Is.EqualTo("unknown"), "a build outside its alphabet is the build 'unknown'");
+        }
+
+        [Test]
+        public void The_trigger_pipes_directory_must_be_private_and_the_owners_and_a_link_or_a_wide_pipe_is_refused()
+        {
+            string root = Path.Combine(Path.GetTempPath(), "wire-pipe-" + Path.GetRandomFileName());
+            Directory.CreateDirectory(root, UnixFileMode.UserRead | UnixFileMode.UserWrite | UnixFileMode.UserExecute);
+            try
+            {
+                string wide = Path.Combine(root, "wide");
+                Directory.CreateDirectory(wide);
+                File.SetUnixFileMode(wide, UnixFileMode.UserRead | UnixFileMode.UserWrite | UnixFileMode.UserExecute | UnixFileMode.GroupRead | UnixFileMode.GroupExecute);
+                Assert.Throws<PrivatePathException>(() => TriggerPipe.Open(Path.Combine(wide, "control")), "a directory open to the group");
+
+                string real = Path.Combine(root, "real");
+                Directory.CreateDirectory(real, UnixFileMode.UserRead | UnixFileMode.UserWrite | UnixFileMode.UserExecute);
+                string link = Path.Combine(root, "link");
+                Directory.CreateSymbolicLink(link, real);
+                Assert.Throws<PrivatePathException>(() => TriggerPipe.Open(Path.Combine(link, "control")), "a directory that is a link");
+
+                string plain = Path.Combine(real, "control");
+                File.WriteAllText(plain, "not a pipe");
+                File.SetUnixFileMode(plain, UnixFileMode.UserRead | UnixFileMode.UserWrite);
+                Assert.Throws<PrivatePathException>(() => TriggerPipe.Open(plain), "a path that is a regular file");
+                File.Delete(plain);
+
+                string pipe = Path.Combine(real, "control");
+                using (TriggerPipe ok = TriggerPipe.Open(pipe))
+                    Assert.That(File.Exists(pipe), Is.True);
+                File.SetUnixFileMode(pipe, UnixFileMode.UserRead | UnixFileMode.UserWrite | UnixFileMode.OtherWrite);
+                Assert.Throws<PrivatePathException>(() => TriggerPipe.Open(pipe), "a pipe open to others");
+                Assert.That(TriggerPipe.Send(pipe, "walk-wall"), Does.Contain("open to other users"));
+                File.Delete(pipe);
+                Assert.That(TriggerPipe.Send(pipe, "walk-wall"), Does.Contain("No driver is attached"));
+                Assert.That(TriggerPipe.Send(pipe, new string('x', 300)), Does.Contain("not a command"));
+            }
+            finally
+            {
+                Directory.Delete(root, true);
+            }
+        }
+    }
+}
