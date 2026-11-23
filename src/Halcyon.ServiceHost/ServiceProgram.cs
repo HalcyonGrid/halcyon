@@ -106,6 +106,25 @@ namespace Halcyon.ServiceHost
                 return ServiceExitCodes.BadConfiguration;
             }
 
+            // The schema gate (ADR 0047 point 8): before anything is built or listens, the databases the service opens are read once. Exit code 1, like every other reason the operator has to act:
+            // a restart does not help, and it is not the 3 of a hosted service that failed to start.
+            if (definition.SchemaTargets != null)
+            {
+                System.Collections.Generic.List<Halcyon.Data.SchemaTarget> targets;
+                try
+                {
+                    targets = definition.SchemaTargets(settings).ToList();
+                }
+                catch (Exception e)
+                {
+                    m_log.FatalFormat("[{0}]: The databases the service opens could not be listed: {1}. A value is not valid; the message is not logged because it quotes the value.", tag, e.GetType().Name);
+                    return ServiceExitCodes.BadConfiguration;
+                }
+
+                if (!Halcyon.Data.SchemaGate.Passes(tag, targets, Halcyon.VersionInfo.MajorInterfaceVersion, context.ReadSchema ?? Halcyon.Data.SchemaGate.Read))
+                    return ServiceExitCodes.BadConfiguration;
+            }
+
             // Exporting starts here and stops after the drain and the stop of the listeners, so the last values are sent.
             IDisposable export = MetricsExport.Start(metrics, definition.MetricsServiceName, Halcyon.VersionInfo.Version);
             try
@@ -359,5 +378,8 @@ namespace Halcyon.ServiceHost
 
         /// <summary>Whether to turn an unhandled exception on another thread into a logged exit. A test process must not.</summary>
         public bool HandleCrashes { get; init; } = true;
+
+        /// <summary>How the schema gate reads a database (<c>Halcyon.Data.SchemaGate.Read</c> when null): a test replaces it so that no server is needed.</summary>
+        public Func<string, Halcyon.Data.SchemaState> ReadSchema { get; init; }
     }
 }

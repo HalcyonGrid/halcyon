@@ -109,6 +109,15 @@ namespace Halcyon.InventoryServer
                 return 1;
             }
 
+            // The schema gate (ADR 0047 point 8): the inventory database and the core database (worn attachments, group membership; one database when no core string is set) are each read
+            // once before anything is made or listens. Older than this build needs, or made by a newer major, is exit code 1 (this program's code for every reason the operator has to act).
+            if (!Halcyon.Data.SchemaGate.Passes("INVENTORY SERVER", new[]
+                {
+                    Halcyon.Data.SchemaTarget.Core(settings.InventoryConnectionString ?? String.Empty),
+                    Halcyon.Data.SchemaTarget.Core(settings.EffectiveCoreConnectionString ?? String.Empty),
+                }))
+                return Halcyon.Data.SchemaGate.ExitCode;
+
             // ADR 0038: off unless [Metrics] otlp_endpoint is set. Stopped after the drain and the listeners, so the last values are sent.
             IDisposable export = MetricsExport.Start(metrics, "halcyon-inventory", Halcyon.VersionInfo.Version);
 

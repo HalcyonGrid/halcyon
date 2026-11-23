@@ -24,6 +24,8 @@ namespace Halcyon.OfflineMessages
         {
             // The connection string holds the database password: accepted from the environment or a _file key, refused in the settings file like the token.
             SecretKeys = new[] { "core_connection_string" },
+            // The core series (the offlines tables are core upgrades 2 and 6), read once before the service listens (ADR 0047 point 8).
+            SchemaTargets = settings => new[] { Halcyon.Data.SchemaTarget.Core(settings.CoreConnectionString) },
         };
 
         private static void Configure(ServiceAppBuilder builder, OfflineSettings settings)

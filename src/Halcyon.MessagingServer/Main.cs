@@ -205,6 +205,10 @@ namespace Halcyon.Grid.MessagingServer
             if (!GridKeySettings.Enforce(m_log, Cfg.CheckGridKeys()))
                 Environment.Exit(1);
 
+            // The schema gate (ADR 0047 point 8): the database is read once before this server registers or listens; older than this build needs, or made by a newer major, is exit code 1.
+            if (!Halcyon.Data.SchemaGate.Passes("MESSAGING SERVER", new[] { Halcyon.Data.SchemaTarget.Core(Cfg.DatabaseConnect ?? String.Empty) }))
+                Environment.Exit(Halcyon.Data.SchemaGate.ExitCode);
+
             m_userDataBaseService = new UserDataBaseService();
             m_userDataBaseService.AddPlugin(Cfg.DatabaseConnect);
 

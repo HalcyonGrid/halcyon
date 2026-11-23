@@ -50,6 +50,8 @@ namespace Halcyon.ImBridge
             {
                 // Every secret is accepted from the environment or a _file key and refused in the settings file, like the token.
                 SecretKeys = new[] { "core_connection_string", "offline_secret", "xmpp_component_secret", "xmpp_admin_password", "grid_key" },
+                // The core series (the bridge's tables and views are core upgrades 9, 10 and 12), read once before the bridge listens or connects anywhere (ADR 0047 point 8).
+                SchemaTargets = settings => new[] { Halcyon.Data.SchemaTarget.Core(settings.CoreConnectionString) },
             };
         }
 

@@ -14,7 +14,7 @@ namespace Halcyon.ServiceHost
         /// <summary>A clean stop after SIGTERM or SIGINT.</summary>
         public const int Stopped = 0;
 
-        /// <summary>A configuration file that cannot be read, any <see cref="ServiceSettings.Problems"/> sentence, or an admin API that is enabled and cannot start.</summary>
+        /// <summary>A configuration file that cannot be read, any <see cref="ServiceSettings.Problems"/> sentence, an admin API that is enabled and cannot start, or a database the service opens that is older than its build needs or newer in its major (the schema gate, <see cref="ServiceDefinition{TSettings}.SchemaTargets"/>: the operator has to run <c>hc-database --upgrade</c>, a restart does not help, so it is not <see cref="StartFailed"/>).</summary>
         public const int BadConfiguration = 1;
 
         /// <summary>The service cannot listen: the address does not resolve, the port is taken or not allowed, or the admin API cannot listen where it was told to.</summary>

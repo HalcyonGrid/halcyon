@@ -270,7 +270,9 @@ namespace Halcyon.Data
             return Passes(tag, targets, Halcyon.VersionInfo.MajorInterfaceVersion, Read);
         }
 
-        internal static bool Passes(string tag, IEnumerable<SchemaTarget> targets, int productMajor, Func<string, SchemaState> read)
+        /// <param name="productMajor">The process's own major.</param>
+        /// <param name="read">How a database is read: <see cref="Read"/>, or a test's stand-in.</param>
+        public static bool Passes(string tag, IEnumerable<SchemaTarget> targets, int productMajor, Func<string, SchemaState> read)
         {
             string refusal = Refusal(targets, productMajor, read,
                 type => m_log.WarnFormat("[{0}]: The database schema could not be checked ({1}); starting as it would without the check.", tag, type));

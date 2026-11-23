@@ -1,6 +1,7 @@
 using System;
 using System.Collections.Generic;
 using Halcyon.Configuration;
+using Halcyon.Data;
 
 namespace Halcyon.ServiceHost
 {
@@ -47,5 +48,14 @@ namespace Halcyon.ServiceHost
         /// environment. Only for a key that a service wants to refuse in a file; none by default.
         /// </summary>
         public IReadOnlyList<string> SecretKeys { get; init; } = Array.Empty<string>();
+
+        /// <summary>
+        /// The databases the service opens and the series it reads in each (<see cref="SchemaTarget.Core"/>, <see cref="SchemaTarget.Rdb"/>), from its valid settings; null for a service that opens none.
+        /// <see cref="ServiceProgram"/> runs the schema gate over them after the settings are valid and before anything is built or listens (ADR 0047 point 8): a database below the level
+        /// the build needs, one with no <c>schema_version</c>, or one made by a newer major stops the start-up with one <c>Fatal</c> line and exit code <b>1</b> (<see cref="ServiceExitCodes.BadConfiguration"/>:
+        /// the operator has to run <c>hc-database --upgrade</c>; a restart does not help), not the 3 of a hosted service that fails. A database that cannot be reached is one warning and the start goes on
+        /// as it did before the gate. A target with no connection string (a service whose database is optional) is skipped.
+        /// </summary>
+        public Func<TSettings, IEnumerable<SchemaTarget>> SchemaTargets { get; init; }
     }
 }

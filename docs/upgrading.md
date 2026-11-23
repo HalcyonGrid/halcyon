@@ -33,6 +33,24 @@ The **interface version** a region and the grid server compare when the region r
    It applies the numbered scripts the database has not had, records each one, and is safe to repeat ([database.md](database.md#upgrading-a-database) has the list).
 3. **Read the items below** for the release you are going to, then start the grid servers and the regions.
 
+## A process refuses to start on a database that was not upgraded (handoff brief 65 R3, ADR 0047)
+
+[database.md](database.md#the-schema-gate-a-process-does-not-start-on-a-database-it-was-not-built-for), [compatibility.md](compatibility.md) (row 60). **Run `hc-database --upgrade` before you start any process of this release** (step 2 of "Every upgrade" above: that was always the order, and now a process says so).
+
+- **No process of this release starts on a database older than it needs.** The simulator, the user server, the grid server, the messaging server, the inventory service, the offline message service, the grid pages and the instant-message bridge each read `schema_version` once when they start, before they listen and before a region loads. For an `0.9.x` database that has not been upgraded, the line in the log and on the console is, with the numbers of the first series that is behind:
+
+  ```text
+  The core database schema is at upgrade 12 and this program needs upgrade 21. Run: hc-database --upgrade --type core (with an account that may change tables; docs/upgrading.md), then start this program again.
+  ```
+
+  The exit code is **1** (the configuration code), **also for the services on the service host**, where a hosted service that fails to start exits 3: a restart does not help, so a supervisor's restart loop is the sign (`docker ps` shows a rising restart count, `docker logs` shows that line). Run the command it names (`--type rdb` for a region database, with `--schema NAME`), then start the process again. The line never holds the connection string, the host or the schema's name. A database with no `schema_version` table at all is the same line with `upgrade 0`.
+- **A newer schema of the same major never stops a process**: a grid whose databases the next minor upgraded can run the code of the previous minor (the rollback of [ADR 0047](adr/0047-rolling-upgrades-within-a-major.md)).
+- **A database made or upgraded by a newer major stops a process and the upgrade tool.** `hc-database --init` and `--upgrade` now record the product major as a `major` row of `schema_version` (10 in this release; a database with the table and no such row counts as 10), `hc-database --upgrade` refuses a database whose recorded major is higher than its own and changes nothing, and a process refuses one with a line that names both majors.
+- **An unreachable database is as it was**: the check names the exception's type in one warning and the process goes on, so a service that connects to its database lazily still starts and one that connects at start-up fails where it did. The first request or start-up step that needs the database fails as before.
+- **`hc-database --upgrade` gives up on a lock after 10 seconds** (`lock_wait_timeout` for its own session) instead of waiting for a long transaction and queueing the grid behind its `ALTER`. The message says what happened, the script is not recorded, and running the upgrade again is safe.
+- **A region's `estate_connection_string` is checked as a core database** (the estate tables are core's), and it defaults to the `storage_connection_string`: a region whose storage string names a region-only schema and whose estate string is not set did not work before (there are no estate tables there) and now stops at the gate. Set `estate_connection_string` to the core database.
+- For whoever writes upgrade scripts: [database.md](database.md#what-a-minors-script-may-do) (the rules a minor's script keeps and the test that enforces them, `database/upgrades/majors.toml`).
+
 ## The experimental instant-message bridge is built from source (handoff brief 65, R9)
 
 [in-world-messaging.md](in-world-messaging.md), [containers.md](containers.md#building-locally), [setting-up-a-grid.md](setting-up-a-grid.md). No database upgrade. **Nothing needs doing if the grid does not run the bridge**, and a grid without it is complete: the built-in offline message service is the default.
