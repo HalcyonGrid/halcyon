@@ -370,6 +370,16 @@ namespace Halcyon.Grid.UserServer
             settings.InventorySource = inventoryConfig.GetString("legacy_inventory_source", settings.CoreConnectionString);
             settings.InventorySource = inventoryConfig.GetString("inventory_connection_string", settings.InventorySource);
 
+            // The schema gate (ADR 0047 point 8): before this process opens a connection of its own or listens, each database it uses is read once. A database older than this build needs, or made by a
+            // newer major, stops the start (exit code 1, one Fatal line naming the series, the levels and the hc-database command); a newer schema of this major never does.
+            if (!Halcyon.Data.SchemaGate.Passes("USER SERVER", new[]
+                {
+                    Halcyon.Data.SchemaTarget.Core(Cfg.DatabaseConnect ?? String.Empty),
+                    Halcyon.Data.SchemaTarget.Core(settings.InventorySource ?? String.Empty),
+                    Halcyon.Data.SchemaTarget.Core(settings.CoreConnectionString ?? String.Empty),
+                }))
+                Environment.Exit(Halcyon.Data.SchemaGate.ExitCode);
+
             new Halcyon.Data.Inventory.MySQL.MySqlInventoryPlugin().Initialize(settings);
         }
 

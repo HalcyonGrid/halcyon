@@ -55,6 +55,13 @@ namespace Halcyon.IntegrationTests
         public ChildProcess GridServer { get; private set; }
         public ChildProcess MessagingServer { get; private set; }
 
+        /// <summary>A grid with nothing started and free ports chosen, for a test that starts a server itself (one that is meant to refuse to start).</summary>
+        public static TestGrid Unstarted()
+        {
+            int[] ports = ChildProcess.FreeTcpPorts(3);
+            return new TestGrid { Endpoints = new GridEndpoints { UserServerPort = ports[0], GridServerPort = ports[1], MessagingServerPort = ports[2] } };
+        }
+
         /// <summary>The login URI a viewer is given: the user server.</summary>
         public string LoginUri { get { return "http://127.0.0.1:" + Endpoints.UserServerPort + "/"; } }
 
@@ -383,7 +390,7 @@ namespace Halcyon.IntegrationTests
                 "  />\n</Root>\n";
         }
 
-        private static string GridServerConfig(GridEndpoints grid)
+        public static string GridServerConfig(GridEndpoints grid)
         {
             return "<Root>\n  <Config\n" +
                 "    default_asset_server=\"" + Escape(WhipServer.Url) + "\"\n" +
@@ -401,7 +408,7 @@ namespace Halcyon.IntegrationTests
                 "  />\n</Root>\n";
         }
 
-        private static string MessagingServerConfig(GridEndpoints grid)
+        public static string MessagingServerConfig(GridEndpoints grid)
         {
             return "<Root>\n  <Config\n" +
                 "    default_user_server=\"http://127.0.0.1:" + grid.UserServerPort + "/\"\n" +

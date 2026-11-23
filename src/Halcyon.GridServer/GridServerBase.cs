@@ -86,6 +86,10 @@ namespace Halcyon.Grid.GridServer
             if (!GridKeySettings.Enforce(m_log, m_config.CheckGridKeys()))
                 Environment.Exit(1);
 
+            // The schema gate (ADR 0047 point 8): the grid's database is read once before anything listens; older than this build needs, or made by a newer major, is exit code 1.
+            if (!Halcyon.Data.SchemaGate.Passes("GRID SERVER", new[] { Halcyon.Data.SchemaTarget.Core(m_config.DatabaseConnect ?? String.Empty) }))
+                Environment.Exit(Halcyon.Data.SchemaGate.ExitCode);
+
             // Whether regions may register is a row of gridsettings (core upgrade 13) that every copy of the grid server reads on each registration, so an operator who closes it closes it for every copy
             // and a restart keeps it (ADR 0037, brief 43 stage 2); allow_region_registration is what there is while there is no row.
             if (!String.IsNullOrWhiteSpace(m_config.DatabaseConnect))

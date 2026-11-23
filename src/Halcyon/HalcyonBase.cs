@@ -27,6 +27,7 @@
 
 using Halcyon.ApplicationPlugins.ChatLog;
 using Halcyon.ApplicationPlugins.CreateCommsManager;
+using Halcyon.ApplicationPlugins.DatabaseSchema;
 using Halcyon.ApplicationPlugins.LoadRegions;
 using Halcyon.ApplicationPlugins.RegionModulesController;
 using Halcyon.ApplicationPlugins.SeedRegion;
@@ -247,6 +248,8 @@ namespace Halcyon
             LoadRegionsStartup regionLoading = RegionLoading = new LoadRegionsStartup();
             m_startupSteps = new List<IStartupStep>
             {
+                // First, before a module loads or a region is created: a database older than this build needs, or made by a newer major, stops the process here (ADR 0047 point 8).
+                new DatabaseSchemaStartup(),
                 new RegionModulesStartup(),
                 new CommunicationsStartup(),
                 regionLoading,

@@ -111,6 +111,49 @@ to upgrade. `--upgrade` on a database with no tables is refused: that is what `-
 A change to a table is therefore three things in one commit: the base dump, a new numbered script, and a row in this table.
 Run it with an account that may `ALTER` tables (the administrative one, not the limited one that runs Halcyon).
 
+### What a minor's script may do
+
+A script runs on a live grid from 10.1 on (an upgrade of the databases is the first step of a rolling upgrade: [ADR 0047](adr/0047-rolling-upgrades-within-a-major.md), [upgrading.md](upgrading.md#what-a-version-number-promises)),
+so a **minor's script only adds**. A **major's** script (a change to what exists) runs with the grid stopped. [`database/upgrades/majors.toml`](../database/upgrades/majors.toml) records, for each major, the highest script of each series that belongs to that
+major's own upgrade (`[10]`, `core = 21`, `rdb = 4`: every script of 10.0's own, which is every script above); until a major's freeze every new script belongs to it and its commit raises the line, and the freeze fixes it. **Every script numbered above
+the newest major's line is a minor's** and `tests/Halcyon.Database.Tests` (`AdditiveUpgradeRulesTests`) fails the build unless each statement of it is one of these (a list of what is allowed, so a form nobody thought of fails too):
+
+- a **new table**: `CREATE TABLE IF NOT EXISTS`, `utf8mb4` ([AGENTS.md](../AGENTS.md) rule 5), a name no earlier script or dump created, no foreign key;
+- a **column that is nullable or has a default, last in the table** (no `AFTER`, no `FIRST`, not `AUTO_INCREMENT`, no key), with **`ALGORITHM=INSTANT`** written in the statement so that MySQL 8.4 refuses it instead of copying the table;
+- a **non-unique index**, with **`ALGORITHM=INPLACE, LOCK=NONE`** written in the statement for the same reason (never in one `ALTER` with a column);
+- a **new view** (`CREATE OR REPLACE VIEW` of a name no earlier script created);
+- **new rows** with `INSERT IGNORE` (seed data, as core 21);
+- every `ALTER` guarded by a lookup in `information_schema` and run through `SET @halcyon_sql := IF(@halcyon_exists = 0, '<the whole statement>', 'DO 0')`, `PREPARE`, `EXECUTE`, as every script is written (so it is safe to run twice), the statement a string literal and never built with `CONCAT`.
+
+A minor's script **may not**: drop, rename or change the type, length, character set, collation, nullability or default of anything that exists; rebuild a table (`ENGINE=`, `ROW_FORMAT=`, `FORCE`, `OPTIMIZE`, a primary key, `CONVERT TO`); add a unique key, a foreign key or a trigger to an existing table (an
+older writer's statement would start to fail); replace an existing view; update or delete existing rows (a backfill is done by the code, as the user server fills `name_skeletons` after core 20). Where the code writes whole rows (`REPLACE INTO`, or an `INSERT` with no column list) a new
+attribute goes in a table of its own, keyed by the same id, until the writer names its columns. A drop happens in the next major, once the minors between have stopped reading the column.
+
+A script of the **next major** says so on its first line, `-- halcyon-upgrade: major 11`, and is exempt. The test accepts the marker only when 11 is the product major of the build (`VersionInfo.MajorInterfaceVersion`) and is above the newest major in `majors.toml`, so a destructive script cannot
+land in 10.x by being marked. The rules are also run over the scripts at or below the line (`core` 1 to 21, `rdb` 1 to 4), which must be rejected where they were a major's: core 2, 5, 6, 11, 15 and 19 and rdb 1 (a `MODIFY`, a primary key, a `DELETE`); core 1, 3 and 4 and rdb 3 are rejected too, for a lesser reason (they
+only ever added, but they predate the rule that a column states `ALGORITHM=INSTANT`, that DDL is not built with `CONCAT`, and that a new table is `utf8mb4`).
+
+**`hc-database` sets `lock_wait_timeout` to 10 seconds for its own session** (`SchemaUpgrader.LockWaitTimeoutSeconds`), so an `ALTER` that cannot take its metadata lock (a long transaction has the table open) fails after 10 seconds instead of queueing every statement of the grid behind it; MySQL's own
+default is a year. The failure says so, the script is not recorded, and running the upgrade again is safe. Ten seconds is longer than any ordinary transaction of Halcyon's (milliseconds) and shorter than a viewer's request. It is not guarded against two runs at once ([scaling.md](scaling.md)).
+
+### The schema gate: a process does not start on a database it was not built for
+
+**Every process that opens a database reads `schema_version` once at start-up, before it listens and before any region loads** (the simulator as the first step of its start-up, the user, grid and messaging servers, the inventory service, the offline message service, the grid pages and the
+instant-message bridge): the core series through the connections it uses for core tables (the core, inventory and estate connections of a region; the one connection of each service) and the rdb series through the region's storage connection. A schema made with `--type both` is one database, read once. The check is a start-up
+step and nothing else: **no health probe reads the database** (AGENTS.md rule 10), and a region brought online later in a running process opens no database of its own, so it is not checked again. `hc-database` and `halcyon-admin grid init` are the tools that make and upgrade the schema and are not checked.
+
+- **The level of a series is the highest version below the first missing one**: a hole counts as not applied (1 to 5 and 7 is level 5).
+- **A process needs the highest script of each series in its own build** (`Halcyon.Data.SchemaRequirements.Core` and `.Rdb`, held to `database/upgrades` by a test, and never below the line of 10 in `majors.toml`). Below it, the process **does not start**: one `Fatal` line that names the series, the level found and the level needed and the
+  command, for example `The core database schema is at upgrade 18 and this program needs upgrade 21. Run: hc-database --upgrade --type core (with an account that may change tables; docs/upgrading.md), then start this program again.`, and the **exit code is 1**, the configuration code of every Halcyon process (a restart does
+  not help; on the service host it is not the 3 of a hosted service that fails). The line never holds the connection string, the host, the schema's name or SQL.
+- **A newer schema of its own major is never refused**: that is how the code goes back one minor on a database the next minor upgraded.
+- **A database with no `schema_version` table** (an `0.9.x` database that was never upgraded, or one made by something else) is refused with the same line (level 0).
+- **A database of a newer major is refused.** `hc-database --init` and `--upgrade` record the tool's product major as a row of `schema_version` (series `major`, version the major, name the tool's version, for example `10`, `Halcyon 10.0.0`); `--upgrade` refuses a database whose recorded major is above its own (and changes nothing), and a process
+  refuses one too. A database with the table and no `major` row (made before the row, or by a stock dump) counts as 10.
+- **A database that cannot be reached** while the process checks it is handled as the process handled it before the gate: one warning that names the exception's type (never its message) and the start goes on, so a process that opens its database lazily (the offline message service, the grid pages) still starts and one that connects at start-up fails where it always did.
+
+The account a process runs as needs only `SELECT` on `schema_version`, which the grant in [Which account to use](#which-account-to-use) gives.
+
 ## Character sets
 
 A resident's text (the names and descriptions of items, objects, parcels, groups, roles, events, picks and the like, profile text, notes,

@@ -125,7 +125,10 @@ library inventory), not build output; `database/` holds the MySQL schema dumps.
     reads state inside its own process: never the database, another Halcyon
     service or WHIP, so an outage restarts nothing. Checks and the contract are
     in `src/Halcyon.Framework/Health/`; `/simstatus/` is a different thing (the grid
-    server calls it) and stays as it is.
+    server calls it) and stays as it is. Reading `schema_version` is a
+    **start-up step**, finished before `/health/startup` can answer 200: the schema gate
+    (`Halcyon.Data.SchemaGate`, ADR 0047 point 8, [docs/database.md](docs/database.md#the-schema-gate-a-process-does-not-start-on-a-database-it-was-not-built-for)),
+    which stops a process on a database it was not built for (exit 1). A probe never repeats it.
 11. **A process writes only under `Util.dataDir()` and reads its configuration through
     `Util.configDir()`.** The container images run with a read-only root filesystem and a
     read-only `/config`; `HALCYON_DATA_DIR` and `HALCYON_CONFIG_DIR` point those two at the

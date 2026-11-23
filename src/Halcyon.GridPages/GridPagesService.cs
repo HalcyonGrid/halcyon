@@ -45,6 +45,8 @@ namespace Halcyon.GridPages
             {
                 // The connection string holds the database password: accepted from the environment or a _file key, refused in the settings file like the token.
                 SecretKeys = new[] { "core_connection_string" },
+                // The core series, when the pages read the core database at all (no connection string means no database); before the service listens (ADR 0047 point 8).
+                SchemaTargets = settings => new[] { Halcyon.Data.SchemaTarget.Core(settings.CoreConnectionString) },
             };
         }
 

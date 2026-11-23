@@ -107,7 +107,7 @@ namespace Halcyon.IntegrationTests
             Assert.That(stopped.ExitCode, Is.Not.EqualTo(0), stopped.Output);
             Assert.That(stopped.Output, Does.Contain("key was too long"));
             Assert.That(stopped.Output, Does.Contain("ALTER TABLE botappearance ROW_FORMAT=DYNAMIC").And.Contain("ALTER TABLE botattachments ROW_FORMAT=DYNAMIC").And.Contain("ALTER TABLE osgroup ROW_FORMAT=DYNAMIC"));
-            Assert.That(Query("SELECT CONCAT(series, ' ', version) FROM " + schema + ".schema_version ORDER BY version"), Is.EqualTo(new[] { "core 1", "core 2", "core 3", "core 4" }));
+            Assert.That(Query("SELECT CONCAT(series, ' ', version) FROM " + schema + ".schema_version WHERE series <> 'major' ORDER BY version"), Is.EqualTo(new[] { "core 1", "core 2", "core 3", "core 4" }));
 
             foreach (string table in new[] { "botappearance", "botattachments", "osgroup" })
                 Execute("ALTER TABLE " + table + " ROW_FORMAT=DYNAMIC", schema);

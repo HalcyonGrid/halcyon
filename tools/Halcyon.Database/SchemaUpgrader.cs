@@ -53,6 +53,39 @@ namespace Halcyon.Database
     {
         public const string VersionTable = "schema_version";
 
+        /// <summary>The <c>series</c> of the row that records the major of the tool that made or upgraded the database (ADR 0047 point 8; the processes read it as <c>Halcyon.Data.SchemaGate.MajorSeries</c>).</summary>
+        public const string MajorSeries = "major";
+
+        /// <summary>The major of this tool: the product major, which is the interface version (it changes with the major and nothing else).</summary>
+        public static int ToolMajor { get { return Halcyon.VersionInfo.MajorInterfaceVersion; } }
+
+        /// <summary>
+        /// How long a statement of an upgrade waits for a metadata lock before it fails (<c>lock_wait_timeout</c>, for this session only). A minor's script runs on a live grid (ADR 0047
+        /// point 2): an <c>ALTER</c> that cannot take its lock because a long transaction has the table makes every later statement on that table queue behind it, and the grid stalls
+        /// for as long as the transaction lasts. After this long the <c>ALTER</c> fails instead, nothing is recorded for the script, and the operator runs the upgrade again. Ten seconds
+        /// outlasts every ordinary transaction of Halcyon's (milliseconds) and ends the queue before a viewer's request gives up; MySQL's own default is a year.
+        /// </summary>
+        public const int LockWaitTimeoutSeconds = 10;
+
+        /// <summary>The statement that sets <see cref="LockWaitTimeoutSeconds"/> for the session.</summary>
+        public static string LockWaitTimeoutStatement
+        {
+            get { return "SET SESSION lock_wait_timeout = " + LockWaitTimeoutSeconds.ToString(CultureInfo.InvariantCulture); }
+        }
+
+        /// <summary>
+        /// Why a database whose recorded major is <paramref name="databaseMajor"/> is not upgraded by a tool of <paramref name="toolMajor"/>, or null when it is: a tool never upgrades
+        /// a database of a newer major (the 11 scripts are not its to run, and what 10's code did not know it would break).
+        /// </summary>
+        public static string NewerMajorProblem(int databaseMajor, int toolMajor)
+        {
+            if (databaseMajor <= toolMajor)
+                return null;
+
+            return "The database was last upgraded by Halcyon " + databaseMajor + " and this hc-database is Halcyon " + toolMajor
+                + ": it does not upgrade a database of a newer major. Use the hc-database of Halcyon " + databaseMajor + ".";
+        }
+
         /// <summary>The scripts of a series, lowest version first.</summary>
         public static IReadOnlyList<UpgradeScript> Scripts(SchemaKind kind)
         {
@@ -89,6 +122,18 @@ namespace Halcyon.Database
             connection.ChangeDatabase(schema);
             EnsureVersionTable(connection);
 
+            // A database of a newer major is left exactly as it was; one with the table and no major row is 10's.
+            string newer = NewerMajorProblem(DatabaseMajor(connection), ToolMajor);
+            if (newer != null)
+                throw new InvalidOperationException(newer);
+
+            // A script runs on a live grid: it must not queue every other statement behind a lock it cannot take.
+            using (MySqlCommand command = connection.CreateCommand())
+            {
+                command.CommandText = LockWaitTimeoutStatement;
+                command.ExecuteNonQuery();
+            }
+
             HashSet<int> had = Applied(connection, Schemas.SeriesName(kind));
             List<UpgradeScript> applied = new List<UpgradeScript>();
 
@@ -119,7 +164,40 @@ namespace Halcyon.Database
                 applied.Add(script);
             }
 
+            RecordMajor(connection);
             return applied;
+        }
+
+        /// <summary>
+        /// The highest major recorded in <c>schema_version</c>, or 10 for a database with the table and no <c>major</c> row (every database made before the row existed is 10's).
+        /// The table must exist (<see cref="EnsureVersionTable"/>).
+        /// </summary>
+        public static int DatabaseMajor(MySqlConnection connection)
+        {
+            using (MySqlCommand command = connection.CreateCommand())
+            {
+                command.CommandText = "SELECT MAX(`version`) FROM `" + VersionTable + "` WHERE `series` = @series";
+                command.Parameters.AddWithValue("@series", MajorSeries);
+                object highest = command.ExecuteScalar();
+                return highest == null || highest == DBNull.Value ? Halcyon.Data.SchemaGate.AssumedMajor : Convert.ToInt32(highest, CultureInfo.InvariantCulture);
+            }
+        }
+
+        /// <summary>
+        /// Records this tool's major as a row of <c>schema_version</c> (series <c>major</c>, version the major, name the tool's version). <c>--init</c> and <c>--upgrade</c> both do, so that
+        /// a process of a newer major, and a tool of an older one, can tell whose database this is. A major already recorded keeps its first row.
+        /// </summary>
+        public static void RecordMajor(MySqlConnection connection)
+        {
+            using (MySqlCommand command = connection.CreateCommand())
+            {
+                command.CommandText =
+                    "INSERT IGNORE INTO `" + VersionTable + "` (`series`, `version`, `name`, `applied`) VALUES (@series, @version, @name, UTC_TIMESTAMP())";
+                command.Parameters.AddWithValue("@series", MajorSeries);
+                command.Parameters.AddWithValue("@version", ToolMajor);
+                command.Parameters.AddWithValue("@name", Halcyon.VersionInfo.ShortVersion);
+                command.ExecuteNonQuery();
+            }
         }
 
         public static void EnsureVersionTable(MySqlConnection connection)

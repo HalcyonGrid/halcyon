@@ -1,0 +1,14 @@
+# The line of each major: the highest script of each series that belongs to that major's own upgrade, the one that runs with the grid stopped
+# (docs/database.md, "What a minor's script may do"; ADR 0047 point 2).
+#
+# Every script numbered above the newest major's line is a minor's: it is checked by tests/Halcyon.Database.Tests (AdditiveUpgradeRulesTests)
+# and may only create a new table, add a nullable or defaulted column last with ALGORITHM=INSTANT, add a non-unique index with
+# ALGORITHM=INPLACE, LOCK=NONE, create a new view, or insert rows with INSERT IGNORE. A script of the next major says so on its first line
+# (-- halcyon-upgrade: major 11) and is exempt; the test accepts that marker only when the build's product major is that major.
+#
+# Until a major's freeze every new script belongs to that major and its commit raises the line; the freeze commit fixes it, and from then on
+# the line of that major does not move. The next major adds its own [11] table when it freezes.
+
+[10]
+core = 21
+rdb = 4
