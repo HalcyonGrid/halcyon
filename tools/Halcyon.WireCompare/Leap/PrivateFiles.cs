@@ -243,7 +243,7 @@ namespace Halcyon.WireCompare.Leap
     /// of the check runner happens here, so the source guard can hold the runner itself to no file operation of its own.
     /// </summary>
     [UnsupportedOSPlatform("windows")]
-    internal static class PrivateFile
+    internal static class ResultFiles
     {
         private static readonly System.Text.RegularExpressions.Regex NamePattern = new System.Text.RegularExpressions.Regex("^[A-Za-z0-9][A-Za-z0-9._-]{0,127}\\z", System.Text.RegularExpressions.RegexOptions.CultureInvariant);
 
@@ -262,6 +262,26 @@ namespace Halcyon.WireCompare.Leap
                 throw new PrivatePathException("The file name is not a plain name.");
             FileStreamOptions options = new FileStreamOptions { Mode = FileMode.CreateNew, Access = FileAccess.Write, Share = FileShare.Read, BufferSize = 1 << 14, UnixCreateMode = Private };
             return new StreamWriter(new FileStream(Path.Combine(directory, name), options), new UTF8Encoding(false)) { NewLine = "\n" };
+        }
+
+        /// <summary>Whether a file (or a link, or anything) of this plain name is in the directory.</summary>
+        public static bool Exists(string directory, string name)
+        {
+            return IsPlainName(name) && (File.Exists(Path.Combine(directory, name)) || new FileInfo(Path.Combine(directory, name)).LinkTarget != null);
+        }
+
+        /// <summary>The plain names of the files in the directory that end with <paramref name="suffix"/> (a fixed ending such as <c>.bundle.json</c>).</summary>
+        public static IReadOnlyList<string> NamesEndingWith(string directory, string suffix)
+        {
+            List<string> names = new List<string>();
+            foreach (string file in Directory.GetFiles(directory, "*" + suffix))
+            {
+                string name = Path.GetFileName(file);
+                if (IsPlainName(name))
+                    names.Add(name);
+            }
+
+            return names;
         }
 
         /// <summary>The bytes of a file of the directory, or null with a fixed sentence saying why it is not read.</summary>

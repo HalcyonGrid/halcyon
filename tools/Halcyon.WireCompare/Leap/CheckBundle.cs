@@ -77,12 +77,12 @@ namespace Halcyon.WireCompare.Leap
 
         public IReadOnlyList<BundleRun> Runs { get; init; }
 
-        /// <summary>Plan B: the kit object that already holds empty items, rezzed instead of a box when the region has no <c>CreateTaskInventoryItem</c>.</summary>
+        /// <summary>Plan B: the kit object that already holds empty items, rezzed instead of a box when the region has no the region's capability that makes an item in an object's contents.</summary>
         public string PlanBKit { get; init; }
     }
 
     /// <summary>
-    /// The bundle the orchestrator writes for one run of checks (brief 66): <c>&lt;run&gt;.bundle.json</c> in the driver's private results directory. **It is read as input**: only through <see cref="PrivateFile"/> (a regular file, the
+    /// The bundle the orchestrator writes for one run of checks (brief 66): <c>&lt;run&gt;.bundle.json</c> in the driver's private results directory. **It is read as input**: only through <see cref="ResultFiles"/> (a regular file, the
     /// owner's, mode 0600, not a link, at most 4 MiB), parsed with a bounded <c>JsonDocument</c> (depth 16) into a closed shape in which an unknown key, a duplicate key, a wrong type or a value outside its pattern refuses the whole
     /// bundle, and every string is held to the patch's own bounds, so that a bad bundle fails here and never in the viewer. A refusal is a fixed sentence that names the slot and never repeats a value.
     /// </summary>
@@ -105,6 +105,11 @@ namespace Halcyon.WireCompare.Leap
             return run + ".bundle.json";
         }
 
+        public static bool IsCheckId(string id)
+        {
+            return id != null && IdPattern.IsMatch(id);
+        }
+
         public static bool IsRunId(string run)
         {
             return run != null && RunPattern.IsMatch(run);
@@ -120,7 +125,7 @@ namespace Halcyon.WireCompare.Leap
                 return null;
             }
 
-            byte[] bytes = PrivateFile.ReadBounded(directory, FileName(run), MaxBytes, out string why);
+            byte[] bytes = ResultFiles.ReadBounded(directory, FileName(run), MaxBytes, out string why);
             if (bytes == null)
             {
                 refusal = "The bundle is not read: " + why;
@@ -172,9 +177,8 @@ namespace Halcyon.WireCompare.Leap
             string newest = null;
             try
             {
-                foreach (string file in Directory.GetFiles(directory, "*.bundle.json"))
+                foreach (string name in ResultFiles.NamesEndingWith(directory, ".bundle.json"))
                 {
-                    string name = Path.GetFileName(file);
                     string run = name.Substring(0, name.Length - ".bundle.json".Length);
                     if (IsRunId(run) && (newest == null || string.CompareOrdinal(run, newest) > 0))
                         newest = run;
@@ -192,7 +196,7 @@ namespace Halcyon.WireCompare.Leap
                 return null;
             }
 
-            if (File.Exists(Path.Combine(directory, newest + ".check.jsonl")))
+            if (ResultFiles.Exists(directory, newest + ".check.jsonl"))
             {
                 refusal = "That bundle has already been run: make a new one.";
                 return null;

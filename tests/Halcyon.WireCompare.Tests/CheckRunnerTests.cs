@@ -569,14 +569,49 @@ namespace Halcyon.WireCompare.Tests
         }
 
         [Test]
-        public async Task An_orphan_object_the_status_reports_is_removed_first()
+        public async Task The_driver_never_removes_an_object_it_has_no_handle_for_even_when_the_status_counts_strays()
         {
-            await using RunnerHarness h = await RunnerHarness.Create();
-            int orphan = h.Viewer.AddOrphan();
+            await using RunnerHarness h = await RunnerHarness.Create(f => f.StrayCount = 2);
             CheckRunResult result = await h.Run(Bundle());
             Assert.That(result.Outcome, Is.EqualTo("complete"));
-            Assert.That(h.Viewer.HarnessRequests.Where(r => r.Op == "harness_remove").Select(r => (int)r.Data["object"]).First(), Is.EqualTo(orphan));
-            Assert.That(h.Viewer.HarnessObjects, Is.Empty);
+            Assert.That(h.Viewer.HarnessRequests.Count(r => r.Op == "harness_remove"), Is.EqualTo(1), "only the object this run rezzed");
+            Assert.That(h.Notices.Any(n => n.Contains("stray", StringComparison.Ordinal)), Is.False, "a stray count alone says nothing to the owner: no rez of ours is unaccounted for");
+        }
+
+        [Test]
+        public async Task A_rez_that_timed_out_without_a_handle_reads_the_sweep_for_up_to_two_minutes_and_then_tells_the_owner()
+        {
+            await using RunnerHarness h = await RunnerHarness.Create(f =>
+            {
+                f.RezDeferredError = "timed out";
+                f.RezTimeoutWithoutHandle = true;
+                f.StrayCount = 1;
+                f.SweepingForStatusCalls = 4;
+            });
+            DateTime before = h.Clock.Now;
+            CheckRunResult result = await h.Run(Bundle());
+            Assert.That(result.Runs.Single().Outcome, Is.EqualTo("rez-failed"));
+            Assert.That(result.Runs.Single().Code, Is.EqualTo("timed-out"));
+            Assert.That(Ops(h).Count(o => o == "status"), Is.GreaterThanOrEqualTo(3), "the sweep is read until it ends");
+            Assert.That(Ops(h), Does.Not.Contain("remove"), "nothing without a handle is asked to go");
+            Assert.That(h.Notices, Does.Contain("lsl-check: a stray object named Object may stand near you; look for it and delete it by hand"));
+            Assert.That(h.Clock.Now - before, Is.LessThan(TimeSpan.FromSeconds(120)));
+        }
+
+        [Test]
+        public async Task A_sweep_that_never_ends_is_read_for_two_minutes_and_no_longer()
+        {
+            await using RunnerHarness h = await RunnerHarness.Create(f =>
+            {
+                f.RezDeferredError = "timed out";
+                f.RezTimeoutWithoutHandle = true;
+                f.SweepingForStatusCalls = int.MaxValue;
+            });
+            DateTime before = h.Clock.Now;
+            await h.Run(Bundle());
+            Assert.That(h.Clock.Now - before, Is.GreaterThanOrEqualTo(TimeSpan.FromSeconds(120)).And.LessThan(TimeSpan.FromSeconds(135)));
+            Assert.That(h.Notices.Any(n => n.Contains("stray object named Object", StringComparison.Ordinal)), Is.True);
+            Assert.That(Ops(h), Does.Not.Contain("remove"));
         }
 
         [Test]
@@ -683,6 +718,35 @@ namespace Halcyon.WireCompare.Tests
             CheckRunResult result = await h.Run(Bundle());
             Assert.That(result.Runs.Single().Outcome, Is.EqualTo("refused"));
             Assert.That(File.ReadAllText(target), Is.EqualTo("kept"));
+        }
+
+        [TestCase("sl")]
+        [TestCase("other")]
+        [TestCase("agni")]
+        [TestCase("secondlife")]
+        public async Task The_runner_itself_refuses_an_unattended_run_for_anything_but_a_Halcyon_label_and_sends_and_writes_nothing(string grid)
+        {
+            await using RunnerHarness h = await RunnerHarness.Create();
+            CheckRunnerOptions options = new CheckRunnerOptions
+            {
+                Directory = h.Directory,
+                Grid = grid,
+                Attended = false,
+                Delay = h.Clock.Delay,
+                UtcNow = () => h.Clock.Now,
+            };
+            CheckRunResult result = await h.Run(Bundle(), default, options);
+            Assert.That(result.Outcome, Is.EqualTo("refused"));
+            Assert.That(h.Viewer.HarnessRequests, Is.Empty);
+            Assert.That(h.Files, Is.Empty);
+        }
+
+        [Test]
+        public async Task An_unattended_run_for_a_Halcyon_label_is_allowed_by_the_runner()
+        {
+            await using RunnerHarness h = await RunnerHarness.Create();
+            CheckRunnerOptions options = new CheckRunnerOptions { Directory = h.Directory, Grid = "halcyon", Attended = false, Delay = h.Clock.Delay, UtcNow = () => h.Clock.Now };
+            Assert.That((await h.Run(Bundle(), default, options)).Outcome, Is.EqualTo("complete"));
         }
 
         [Test]

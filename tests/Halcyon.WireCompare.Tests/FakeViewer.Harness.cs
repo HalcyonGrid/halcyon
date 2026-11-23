@@ -94,20 +94,14 @@ namespace Halcyon.WireCompare.Tests
         /// <summary>A touch sends the object out of the viewer's view, as a probe that moves its object far away does: its lines are still forwarded, and it cannot be deleted.</summary>
         public bool MoveOutOfViewOnTouch { get; set; }
 
-        /// <summary>Handles of objects <c>harness_status</c> reports as orphans: harness objects nobody holds a handle for any more.</summary>
-        public HashSet<int> Orphans { get; } = new HashSet<int>();
+        /// <summary>What <c>harness_status</c> says of objects the patch may have left standing without a handle: a count only.</summary>
+        public int StrayCount { get; set; }
 
-        /// <summary>An object the viewer has as an orphan of an earlier child; returns its handle.</summary>
-        public int AddOrphan()
-        {
-            lock (_harnessGate)
-            {
-                FakeHarnessObject o = new FakeHarnessObject { Handle = _nextHandle++, Label = "orphan", Kind = "box", Size = new[] { 0.5, 0.5, 0.5 } };
-                _harnessObjects.Add(o);
-                Orphans.Add(o.Handle);
-                return o.Handle;
-            }
-        }
+        /// <summary>The first this many <c>harness_status</c> replies say <c>sweeping: true</c>; int.MaxValue for always.</summary>
+        public int SweepingForStatusCalls { get; set; }
+
+        /// <summary>A deferred rez error of <c>timed out</c> that carries no handle (the object was never seen).</summary>
+        public bool RezTimeoutWithoutHandle { get; set; }
 
         /// <summary>Makes the next <paramref name="times"/> harness_rez requests answer <c>objects still loading</c>.</summary>
         public void ObjectsLoadingFor(int times)
@@ -379,7 +373,7 @@ namespace Halcyon.WireCompare.Tests
             List<object> objects;
             lock (_harnessGate)
             {
-                objects = _harnessObjects.Select(o => (object)Map(("object", o.Handle), ("ready", true), ("busy", o.Busy), ("in_view", o.InView), ("orphan", Orphans.Contains(o.Handle)))).ToList();
+                objects = _harnessObjects.Select(o => (object)Map(("object", o.Handle), ("ready", true), ("busy", o.Busy), ("in_view", o.InView))).ToList();
             }
 
             bool unknown = _statusCalls++ < CapabilitiesUnknownFor;
@@ -393,7 +387,9 @@ namespace Halcyon.WireCompare.Tests
                 ("rezzing", false),
                 ("rezzes_left", 100 - _rezzes),
                 ("chat", ChatOn),
-                ("dropped", DroppedLines)));
+                ("dropped", DroppedLines),
+                ("stray", StrayCount),
+                ("sweeping", _statusCalls <= SweepingForStatusCalls)));
         }
 
         private void Rez(Dictionary<string, object> data)
@@ -505,7 +501,7 @@ namespace Halcyon.WireCompare.Tests
             if (RezDeferredError != null)
             {
                 Dictionary<string, object> failure = Map(("ok", false), ("error", RezDeferredError));
-                if (RezDeferredError == "timed out")
+                if (RezDeferredError == "timed out" && !RezTimeoutWithoutHandle)
                     failure["object"] = created.Handle;
                 ReplyLater(data, failure);
                 return;

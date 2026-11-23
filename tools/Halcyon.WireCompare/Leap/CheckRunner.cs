@@ -42,6 +42,11 @@ namespace Halcyon.WireCompare.Leap
 
         public TimeSpan CleanupLimit { get; init; } = TimeSpan.FromSeconds(10);
 
+        /// <summary>How long the patch's sweep for an object it never saw is waited for after a rez that timed out, and how often it is asked.</summary>
+        public TimeSpan StrayWait { get; init; } = TimeSpan.FromSeconds(120);
+
+        public TimeSpan StrayPoll { get; init; } = TimeSpan.FromSeconds(2);
+
         public int MaxChatLines { get; init; } = 20_000;
 
         public long MaxChatBytes { get; init; } = 25_000_000;
@@ -198,10 +203,14 @@ namespace Halcyon.WireCompare.Leap
                     plan.Add(new Planned(check, run));
             }
 
+            // The attended-only rule again, inside the runner, whoever called it: an unattended run is for a grid of the Halcyon family and never for one that reads as Second Life, and nothing is sent or written before this.
+            if (!_options.Attended && (GridGuard.IsSecondLife(_options.Grid) || !GridGuard.IsHalcyonLabel(_options.Grid)))
+                return new CheckRunResult { Outcome = "refused", Runs = Array.Empty<CheckRunRecord>(), NotRun = plan.Count };
+
             TextWriter logText;
             try
             {
-                logText = PrivateFile.CreateWriter(_options.Directory, bundle.Run + ".check.jsonl");
+                logText = ResultFiles.CreateWriter(_options.Directory, bundle.Run + ".check.jsonl");
             }
             catch (Exception e) when (e is IOException or UnauthorizedAccessException or PrivatePathException)
             {
@@ -257,7 +266,7 @@ namespace Halcyon.WireCompare.Leap
 
         /// <summary>
         /// Before anything is rezzed: the viewer is in the world, every harness object the patch calls an orphan is asked to go, and the region's capabilities are known (waited for a bounded time while the patch has not learned them).
-        /// Returns the outcome that ends the bundle, or null, and whether <c>CreateTaskInventoryItem</c> is offered.
+        /// Returns the outcome that ends the bundle, or null, and whether the region's capability that makes an item in an object's contents is offered.
         /// </summary>
         private async Task<(string outcome, bool? createItem)> PreflightAsync(CancellationToken stop)
         {
@@ -282,13 +291,39 @@ namespace Halcyon.WireCompare.Leap
                 await _options.Delay(_t.CapabilityPoll, stop).ConfigureAwait(false);
             }
 
-            foreach (HarnessObjectState o in status.Objects.Where(x => x.Orphan))
-                await _api.HarnessRemoveAsync(o.Object, stop).ConfigureAwait(false);
             if (status.ScriptTask != true || status.NotecardTask != true)
                 return ("no-capability", null);
             if (status.CreateItem == null)
                 return ("no-capability", null);
             return (null, status.CreateItem);
+        }
+
+        /// <summary>
+        /// A rez that ended with no handle (it timed out before the object was seen, or the owner stopped it) may have left an object standing: the driver never asks to remove anything it has no handle for. After a timeout it reads the
+        /// patch's own sweep (<c>sweeping</c>, <c>stray</c>) for up to two minutes, and then in every case tells the owner, in fixed words, to look for it.
+        /// </summary>
+        private async Task SayStrayAsync(bool wait)
+        {
+            if (wait)
+            {
+                DateTime start = _options.UtcNow();
+                try
+                {
+                    while (!_api.Session.Ended && _options.UtcNow() - start < _t.StrayWait)
+                    {
+                        using CancellationTokenSource limit = new CancellationTokenSource(_t.CleanupLimit);
+                        HarnessReply status = await _api.HarnessStatusAsync(limit.Token).ConfigureAwait(false);
+                        if (status.Ok && !status.Status.Sweeping)
+                            break;
+                        await _options.Delay(_t.StrayPoll, CancellationToken.None).ConfigureAwait(false);
+                    }
+                }
+                catch (Exception e) when (e is OperationCanceledException or LeapClosedException or LeapProtocolException or LeapTimeoutException)
+                {
+                }
+            }
+
+            await NoticeAsync("lsl-check: a stray object named Object may stand near you; look for it and delete it by hand").ConfigureAwait(false);
         }
 
         private static bool IsKit(BundleCheck check, BundleRun run)
@@ -314,7 +349,7 @@ namespace Halcyon.WireCompare.Leap
             RunState s = new RunState { LastLine = runStart };
             try
             {
-                s.Chat = PrivateFile.CreateWriter(_options.Directory, ChatFileName(p));
+                s.Chat = ResultFiles.CreateWriter(_options.Directory, ChatFileName(p));
             }
             catch (Exception e) when (e is IOException or UnauthorizedAccessException or PrivatePathException)
             {
@@ -760,11 +795,6 @@ namespace Halcyon.WireCompare.Leap
                 if (status.Ok)
                 {
                     dropped = status.Status.Dropped;
-                    if (s.InFlightRez && s.Handle == 0)
-                    {
-                        foreach (HarnessObjectState o in status.Status.Objects.Where(x => x.Object > _maxHandle || x.Orphan))
-                            await _api.HarnessRemoveAsync(o.Object, limit.Token).ConfigureAwait(false);
-                    }
                 }
 
                 await _api.HarnessChatAsync(false, null, true, limit.Token).ConfigureAwait(false);
@@ -778,6 +808,8 @@ namespace Halcyon.WireCompare.Leap
             {
             }
 
+            if (s.InFlightRez && s.Handle == 0)
+                await SayStrayAsync(s.Code == "timed-out").ConfigureAwait(false);
             return (deleted, dropped);
         }
     }

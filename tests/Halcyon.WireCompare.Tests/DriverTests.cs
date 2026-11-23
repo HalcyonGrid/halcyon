@@ -43,7 +43,7 @@ namespace Halcyon.WireCompare.Tests
             return h;
         }
 
-        public static DriverOptions DefaultOptions(string directory, string labels, TextWriter log, string trigger = null, bool attended = true, string scenario = null, string gridLabel = "halcyon", TimeSpan? heartbeat = null, Func<TimeSpan, CancellationToken, Task> delay = null, TimeSpan? loginWait = null, Func<string> logSuffix = null, int? maxRecords = null, Func<DateTime> utcNow = null)
+        public static DriverOptions DefaultOptions(string directory, string labels, TextWriter log, string trigger = null, bool attended = true, string scenario = null, string gridLabel = "halcyon", TimeSpan? heartbeat = null, Func<TimeSpan, CancellationToken, Task> delay = null, TimeSpan? loginWait = null, Func<string> logSuffix = null, int? maxRecords = null, Func<DateTime> utcNow = null, CheckTimings check = null)
         {
             return new DriverOptions
             {
@@ -66,6 +66,9 @@ namespace Halcyon.WireCompare.Tests
                 Heartbeat = heartbeat ?? TimeSpan.FromHours(1),
                 LoginWait = loginWait ?? TimeSpan.FromMinutes(2),
                 Log = log,
+                Check = check ?? new CheckTimings(),
+                HarnessRezTimeout = TimeSpan.FromSeconds(5),
+                HarnessPutTimeout = TimeSpan.FromSeconds(5),
             };
         }
 

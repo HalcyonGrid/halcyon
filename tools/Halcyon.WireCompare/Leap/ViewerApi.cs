@@ -29,9 +29,6 @@ namespace Halcyon.WireCompare.Leap
         public bool Busy { get; init; }
 
         public bool InView { get; init; }
-
-        /// <summary>The patch says the object is a harness object nobody holds a handle for any more (a child that died): the driver asks for its removal.</summary>
-        public bool Orphan { get; init; }
     }
 
     /// <summary>The answer of <c>harness_status</c> read into its closed shape.</summary>
@@ -39,7 +36,7 @@ namespace Halcyon.WireCompare.Leap
     {
         public bool InWorld { get; init; }
 
-        /// <summary>Whether the region offers <c>CreateTaskInventoryItem</c>: true, false, or null while the patch has not yet learned it (<c>unknown</c>).</summary>
+        /// <summary>Whether the region offers the region's capability that makes an item in an object's contents: true, false, or null while the patch has not yet learned it (<c>unknown</c>).</summary>
         public bool? CreateItem { get; init; }
 
         public bool? ScriptTask { get; init; }
@@ -58,6 +55,12 @@ namespace Halcyon.WireCompare.Leap
         public bool Chat { get; init; }
 
         public int Dropped { get; init; }
+
+        /// <summary>How many objects the patch thinks it may have left standing without a handle (a rez that timed out before it was seen). A count only: the driver never asks to remove an object it has no handle for.</summary>
+        public int Stray { get; init; }
+
+        /// <summary>The patch is still looking for such an object.</summary>
+        public bool Sweeping { get; init; }
     }
 
     /// <summary>
@@ -428,7 +431,7 @@ namespace Halcyon.WireCompare.Leap
                 foreach (object o in list.Take(16))
                 {
                     if (o is LlsdMap m && m["object"] is int h && h > 0)
-                        objects.Add(new HarnessObjectState { Object = h, Ready = m["ready"] is true, Busy = m["busy"] is true, InView = m["in_view"] is true, Orphan = m["orphan"] is true });
+                        objects.Add(new HarnessObjectState { Object = h, Ready = m["ready"] is true, Busy = m["busy"] is true, InView = m["in_view"] is true });
                 }
             }
 
@@ -449,6 +452,8 @@ namespace Halcyon.WireCompare.Leap
                     RezzesLeft = r.Fields["rezzes_left"] is int left && left >= 0 ? left : 0,
                     Chat = r.Fields["chat"] is true,
                     Dropped = r.Fields["dropped"] is int dropped && dropped >= 0 ? dropped : 0,
+                    Stray = r.Fields["stray"] is int stray && stray >= 0 ? stray : 0,
+                    Sweeping = r.Fields["sweeping"] is true,
                 },
             };
         }
