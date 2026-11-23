@@ -259,9 +259,9 @@ namespace Halcyon.WireCompare.Tests
         }
 
         [Test]
-        public void The_difference_of_the_two_round_trips_is_allowed_on_top_of_a_response_time()
+        public void Each_sides_round_trip_is_taken_off_its_response_time()
         {
-            // B's network is 200 ms slower: every acknowledgement and every response takes 200 ms longer, and that is the network, so neither is a difference.
+            // B's network is 200 ms slower: every acknowledgement and every response takes 200 ms longer, and that is the network, so neither is a difference (the server took 80 ms on both).
             Sig a = Acked(20);
             Sig b = Acked(220);
             for (int i = 0; i < 4; i++)
@@ -273,7 +273,7 @@ namespace Halcyon.WireCompare.Tests
             }
 
             CompareResult r = Cmp.Run(a, b);
-            Assert.That(Cmp.Of(r, "Timing").Single(f => f.Subject == "CompleteAgentMovement -> AgentMovementComplete median").Verdict, Is.EqualTo(Verdict.Tolerable), "300 against 100 ms is beyond the tolerance alone");
+            Assert.That(Cmp.Of(r, "Timing").Where(f => f.Subject == "CompleteAgentMovement -> AgentMovementComplete median"), Is.Empty, "300 against 100 ms is beyond the tolerance alone; 80 against 80 is the same");
             Assert.That(r.Report, Does.Contain("Round trip"));
         }
 

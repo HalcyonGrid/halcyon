@@ -90,7 +90,10 @@ namespace Halcyon.WireCompare.Compare
             SlackMs = Math.Max(0, Math.Max(a.Header.TimeResolutionMs, b.Header.TimeResolutionMs));
             RoundTripA = MedianRoundTrip(a);
             RoundTripB = MedianRoundTrip(b);
-            NetworkAllowanceMs = RoundTripA.HasValue && RoundTripB.HasValue ? Math.Abs(RoundTripA.Value - RoundTripB.Value) : 0;
+            double difference = RoundTripA.HasValue && RoundTripB.HasValue ? Math.Abs(RoundTripA.Value - RoundTripB.Value) : 0;
+            NetworkAllowanceCapped = difference > Thresholds.NetworkAllowanceCapMs;
+            NetworkAllowanceMs = Math.Min(difference, Thresholds.NetworkAllowanceCapMs);
+            RoundTripBeyondCap = (RoundTripA ?? 0) > Thresholds.NetworkAllowanceCapMs || (RoundTripB ?? 0) > Thresholds.NetworkAllowanceCapMs;
         }
 
         public RunData A { get; }
@@ -107,8 +110,17 @@ namespace Halcyon.WireCompare.Compare
 
         public double? RoundTripB { get; }
 
-        /// <summary>The difference of the two round trips, which is added to the tolerance of a response time and of a first occurrence: it is the network's, not the grid's.</summary>
+        /// <summary>The difference of the two round trips, at most <see cref="Thresholds.NetworkAllowanceCapMs"/>, which is added to the tolerance of the first occurrence of a message that arrives: it is the network's, not the grid's.</summary>
         public double NetworkAllowanceMs { get; }
+
+        /// <summary>True when the difference of the round trips was more than the cap: the allowance is the cap, and the report says so.</summary>
+        public bool NetworkAllowanceCapped { get; }
+
+        /// <summary>True when either side's round trip is more than the cap: it is not taken off the response times, which are compared as measured.</summary>
+        public bool RoundTripBeyondCap { get; }
+
+        /// <summary>True when both sides have a round trip and neither is beyond the cap: a response time that holds the network once can be reduced to the server's time.</summary>
+        public bool CanTakeOffRoundTrips => RoundTripA.HasValue && RoundTripB.HasValue && !RoundTripBeyondCap;
 
         private static double? MedianRoundTrip(RunData run)
         {

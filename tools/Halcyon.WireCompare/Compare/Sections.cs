@@ -161,6 +161,23 @@ namespace Halcyon.WireCompare.Compare
             return list;
         }
 
+        /// <summary>The messages whose first occurrence in the phase arrives (is inbound): the time at which the viewer sees one holds the network's delay, and the time of one it sends does not.</summary>
+        private static HashSet<string> FirstArrives(PhaseView view)
+        {
+            HashSet<string> seen = new HashSet<string>(StringComparer.Ordinal);
+            HashSet<string> arrives = new HashSet<string>(StringComparer.Ordinal);
+            foreach (Pk p in view.Packets)
+            {
+                string name = view.Run.Name(p.Name);
+                if (name == "?" || name == Vocabulary.Unrecognised || !seen.Add(name))
+                    continue;
+                if (!p.Outbound)
+                    arrives.Add(name);
+            }
+
+            return arrives;
+        }
+
         public override SectionResult Compare(PhaseView a, PhaseView b, CompareContext context)
         {
             SectionResult result = new SectionResult();
@@ -198,9 +215,12 @@ namespace Halcyon.WireCompare.Compare
             AddCapped(result, order, "order differences");
 
             List<Finding> times = new List<Finding>();
+            HashSet<string> arrivesA = FirstArrives(a);
+            HashSet<string> arrivesB = FirstArrives(b);
             foreach (string name in common)
             {
-                Verdict v = Thresholds.FirstSeen.Classify(ta[name], tb[name], context.SlackMs + context.NetworkAllowanceMs);
+                double network = arrivesA.Contains(name) && arrivesB.Contains(name) ? context.NetworkAllowanceMs : 0;
+                Verdict v = Thresholds.FirstSeen.Classify(ta[name], tb[name], context.SlackMs + network);
                 if (v == Verdict.Same)
                     result.Same++;
                 else
@@ -302,7 +322,6 @@ namespace Halcyon.WireCompare.Compare
                     Record(result, "reliable packets never acknowledged (" + dir + ")", Thresholds.Resends.Classify(ua, ub), Int(ua), Int(ub), "reliable packets with no acknowledgement in the capture");
             }
 
-            double allowance = context.SlackMs + context.NetworkAllowanceMs;
             for (int pair = 0; pair < ResponsePairs.All.Count; pair++)
             {
                 List<RequestEvent> ra = a.Requests.Where(r => r.Pair == pair).ToList();
@@ -310,8 +329,15 @@ namespace Halcyon.WireCompare.Compare
                 if (ra.Count == 0 || rb.Count == 0)
                     continue;
                 string label = ResponsePairs.All[pair].Label;
-                List<double> ma = ra.Where(r => r.Answered).Select(r => r.Milliseconds).OrderBy(v => v).ToList();
-                List<double> mb = rb.Where(r => r.Answered).Select(r => r.Milliseconds).OrderBy(v => v).ToList();
+                // A response to the viewer's request holds the network once, so each side's own round trip is taken off (never below zero) and the two server times are compared; a request the region makes and the viewer
+                // answers never left the viewer, and with no round trip on a side, or one beyond the cap, the times are compared as measured.
+                bool takeOff = ResponsePairs.All[pair].RequestOut && context.CanTakeOffRoundTrips;
+                double offA = takeOff ? context.RoundTripA.Value : 0;
+                double offB = takeOff ? context.RoundTripB.Value : 0;
+                List<double> rawA = ra.Where(r => r.Answered).Select(r => r.Milliseconds).OrderBy(v => v).ToList();
+                List<double> rawB = rb.Where(r => r.Answered).Select(r => r.Milliseconds).OrderBy(v => v).ToList();
+                List<double> ma = rawA.Select(v => Math.Max(0, v - offA)).ToList();
+                List<double> mb = rawB.Select(v => Math.Max(0, v - offB)).ToList();
                 if (ma.Count == 0 && mb.Count == 0)
                     continue;
                 if (ma.Count == 0 || mb.Count == 0)
@@ -320,8 +346,12 @@ namespace Halcyon.WireCompare.Compare
                     continue;
                 }
 
-                Record(result, label + " median", Thresholds.Response.Classify(Analysis.Percentile(ma, 50), Analysis.Percentile(mb, 50), allowance),
-                    Ms(Analysis.Percentile(ma, 50)), Ms(Analysis.Percentile(mb, 50)), Int(ma.Count) + " and " + Int(mb.Count) + " answered of " + Int(ra.Count) + " and " + Int(rb.Count) + " requests");
+                string answered = Int(ma.Count) + " and " + Int(mb.Count) + " answered of " + Int(ra.Count) + " and " + Int(rb.Count) + " requests";
+                string basis = takeOff
+                    ? "; server time: the response time (" + Ms(Analysis.Percentile(rawA, 50)) + " and " + Ms(Analysis.Percentile(rawB, 50)) + ") less the round trip (" + Ms(offA) + " and " + Ms(offB) + ")"
+                    : string.Empty;
+                Record(result, label + " median", Thresholds.Response.Classify(Analysis.Percentile(ma, 50), Analysis.Percentile(mb, 50), context.SlackMs),
+                    Ms(Analysis.Percentile(ma, 50)), Ms(Analysis.Percentile(mb, 50)), answered + basis);
             }
 
             return result;

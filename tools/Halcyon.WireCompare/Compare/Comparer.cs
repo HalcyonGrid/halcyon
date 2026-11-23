@@ -175,6 +175,11 @@ namespace Halcyon.WireCompare.Compare
                     + (context.SlackMs > Thresholds.CoarseTimeMs ? ", and the cadence of the own updates is not compared at that resolution." : "."));
             }
 
+            string cap = context.RoundTripBeyondCap || context.NetworkAllowanceCapped ? Thresholds.NetworkAllowanceCapMs.ToString("0", CultureInfo.InvariantCulture) + " ms" : null;
+            if (context.RoundTripBeyondCap)
+                w.Add("a round trip is more than " + cap + ": it is not taken off the response times, which are compared as measured, and a difference may be the network's.");
+            if (context.NetworkAllowanceCapped)
+                w.Add("the two round trips differ by more than " + cap + ": the allowance for the first occurrence of a message that arrives is capped at " + cap + ", and a difference beyond it may still be the network's.");
             if (ha.HalcyonCommit != "none" && hb.HalcyonCommit != "none" && ha.HalcyonCommit != hb.HalcyonCommit)
                 w.Add("the two Halcyon runs were taken against different commits (A: " + ha.HalcyonCommit + ", B: " + hb.HalcyonCommit + ").");
             Count(w, "A", a);
@@ -292,7 +297,8 @@ namespace Halcyon.WireCompare.Compare
             Row(r, "95th percentile", tail.Item1, tail.Item2);
             Row(r, "acknowledgements", Int(ta.Count), Int(tb.Count));
             r.Append('\n');
-            r.Append("The difference of the two medians, ").Append(context.NetworkAllowanceMs.ToString("0.0", CultureInfo.InvariantCulture)).Append(" ms, is added to the tolerance of every response time and first occurrence: it is the network's, not the grid's.\n\n");
+            r.Append("Each side's median is taken off its response times (the server time is compared, never below zero), except a time that never left the viewer. The difference of the two medians, ").Append(context.NetworkAllowanceMs.ToString("0.0", CultureInfo.InvariantCulture))
+                .Append(" ms (at most ").Append(Thresholds.NetworkAllowanceCapMs.ToString("0", CultureInfo.InvariantCulture)).Append(" ms), is added to the tolerance of the first occurrence of a message that arrives: it is the network's, not the grid's.\n\n");
         }
 
         private static void Phases(StringBuilder r, List<PhasePair> pairs)

@@ -129,15 +129,18 @@ namespace Halcyon.WireCompare.Compare
         /// <summary>The time of a message's first occurrence from the start of the phase.</summary>
         public static readonly Tolerance FirstSeen = new Tolerance(0.5, 100);
 
-        // Round trips and responses. The acknowledgement time is the round trip itself and is compared as it is; the difference of the two median round trips is added to the tolerance of a response time and of a first occurrence (a network is not a grid).
+        // Round trips and responses. The acknowledgement time is the round trip itself and is compared as it is. A response time holds the network once: each side's own median round trip is taken off before the two are compared (the server time). The difference of the two median round trips is added to the tolerance of the first occurrence of a message that arrives (a network is not a grid), and never by more than the cap below.
 
         /// <summary>The median time from a reliable packet's first send to the acknowledgement that names it.</summary>
         public static readonly Tolerance AckMedian = new Tolerance(0.5, 20);
 
         public static readonly Tolerance AckTail = new Tolerance(1.0, 50);
 
-        /// <summary>The median time from a request to its response.</summary>
+        /// <summary>The median server time (the time from a request to its response, less that side's own round trip, never below zero).</summary>
         public static readonly Tolerance Response = new Tolerance(0.5, 50);
+
+        /// <summary>The most the difference of the two round trips may widen a first occurrence by, and the largest round trip that is taken off a response time; beyond it the report says so and the timings are compared as measured.</summary>
+        public const double NetworkAllowanceCapMs = 1000;
 
         // The own avatar.
 
@@ -238,10 +241,11 @@ namespace Halcyon.WireCompare.Compare
                 new ThresholdRow("MeanSize", MeanSize.Describe("bytes"), "a message's size follows its content (object counts, name lengths) and the content of two regions is never equal; a tenth keeps the layout, a different encoding is far beyond it"),
                 new ThresholdRow("BackgroundOneSidedMax", BackgroundOneSidedMax.ToString(CultureInfo.InvariantCulture), "PacketAck, StartPingCheck and CompletePingCheck exist or not by the timing of a run; one to three of them on one side only is noise, more is a difference"),
                 new ThresholdRow("OrderWindowMs", P(OrderWindowMs) + " ms", "two messages that arrive within 50 ms of each other on both sides are one burst, and a region may send a burst in any order"),
-                new ThresholdRow("FirstSeen", FirstSeen.Describe("ms"), "the time of a first occurrence follows the network, the region's load and the owner's hand; half again, or a tenth of a second, is the spread of repeated runs"),
-                new ThresholdRow("AckMedian", AckMedian.Describe("ms"), "the median acknowledgement time is the viewer's own round trip, which measures the network: it is compared as it is, and its difference is what is allowed on top of the other timings"),
+                new ThresholdRow("FirstSeen", FirstSeen.Describe("ms"), "the time of a first occurrence follows the network, the region's load and the owner's hand; half again, or a tenth of a second, is the spread of repeated runs; for a message that arrives, the difference of the two round trips is added (at most NetworkAllowanceCapMs)"),
+                new ThresholdRow("AckMedian", AckMedian.Describe("ms"), "the median acknowledgement time is the viewer's own round trip, which measures the network: it is compared as it is, and each side's round trip is what is taken off its response times"),
                 new ThresholdRow("AckTail", AckTail.Describe("ms"), "the 95th percentile of the acknowledgement time swings with the network far more than the median does"),
-                new ThresholdRow("Response", Response.Describe("ms") + ", plus the round trips' difference", "a region needs time to answer a request (a database read, a lookup), and that time varies by about half from one run to the next"),
+                new ThresholdRow("Response", Response.Describe("ms"), "the server time (the response time less that side's own round trip, never below zero): a region needs time to answer a request (a database read, a lookup), and that time varies by about half from one run to the next"),
+                new ThresholdRow("NetworkAllowanceCapMs", P(NetworkAllowanceCapMs) + " ms", "the most the difference of the round trips may widen a first occurrence by, and the largest round trip taken off a response time; a round trip of a second or more is a broken network and says nothing about the grid, so the report warns and compares as measured"),
                 new ThresholdRow("StallGapMs", P(StallGapMs) + " ms", "a gap of a quarter of a second between two own updates while the avatar moves is visible as a stop; the viewer's extrapolation covers shorter ones"),
                 new ThresholdRow("CorrectionSmall", P(CorrectionSmall) + " m", "a correction of a tenth of a metre or more is visible at the avatar's size"),
                 new ThresholdRow("CorrectionSnap", P(CorrectionSnap) + " m", "the viewer's own snap threshold: it counts a jump above this as a position snap"),
