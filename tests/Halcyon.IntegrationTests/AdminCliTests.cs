@@ -255,7 +255,7 @@ namespace Halcyon.IntegrationTests
                 Assert.That((await Run(Shell(admin), "region", "show", id)).Out, Does.Contain(name).And.Contain("cli.example.org"));
                 Assert.That((await Run(Shell(admin), "region", "create", "--name", name, "--location-x", "1", "--location-y", "2", "--internal-port", "9", "--external-host", "h", "--owner-id", m_adminId.ToString())).Error, Does.Contain("name_taken"));
 
-                (int Exit, string Out, string Error) updated = await Run(Shell(admin), "region", "update", id, "--enabled", "false", "--object-capacity", "5000");
+                (int Exit, string Out, string Error) updated = await Run(Shell(admin), "region", "update", id, "--enabled", "false", "--prim-limit", "5000");
                 Assert.That(updated.Exit, Is.EqualTo(0), updated.Error);
                 Assert.That(updated.Out, Does.Contain("enabled").And.Contain("false"));
 

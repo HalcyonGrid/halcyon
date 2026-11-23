@@ -121,6 +121,8 @@ namespace Halcyon.IntegrationTests
             Dictionary<string, string> environment = MessageServerTestSupport.Environment(valkeyPort);
 
             m_grid = await TestGrid.Start(userServerConsole: true, userServerEnvironment: environment);
+            // A login that reaches a region needs an Aperture instance (it is mandatory); a region refuses a session without one.
+            await m_grid.StartAperture();
             m_copyA = m_grid.UserServer;
             m_urlA = m_grid.LoginUri;
             m_messagingA = m_grid.MessagingServer;

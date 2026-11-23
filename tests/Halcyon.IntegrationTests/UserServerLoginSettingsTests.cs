@@ -57,6 +57,8 @@ namespace Halcyon.IntegrationTests
             int apiPortA = ChildProcess.FreeTcpPort();
             int apiPortB = ChildProcess.FreeTcpPort();
             m_grid = await TestGrid.Start(userServerConsole: true, userServerEnvironment: ApiEnvironment(apiPortA));
+            // The message-of-the-day test logs in to a region, which refuses a session without an Aperture instance (it is mandatory).
+            await m_grid.StartAperture();
             m_urlA = m_grid.LoginUri;
             var second = await m_grid.StartSecondUserServer(environment: ApiEnvironment(apiPortB));
             m_urlB = "http://127.0.0.1:" + second.Port + "/";
