@@ -166,8 +166,6 @@ namespace Halcyon.Testing
 
         public event ChatMessage OnChatFromClient;
 
-        public event TextureRequest OnRequestTexture;
-
         public event RezObject OnRezObject;
         public event RestoreObject OnRestoreObject;
 

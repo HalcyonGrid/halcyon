@@ -1160,7 +1160,6 @@ namespace Halcyon.Region.ClientStack.LindenUDP
         public event ViewerEffectEventHandler OnViewerEffect;
         public event ImprovedInstantMessage OnInstantMessage;
         public event ChatMessage OnChatFromClient;
-        public event TextureRequest OnRequestTexture;
         public event RezObject OnRezObject;
         public event RestoreObject OnRestoreObject;
         public event DeRezObjects OnDeRezObjects;
@@ -9603,25 +9602,22 @@ namespace Halcyon.Region.ClientStack.LindenUDP
 
             for (int i = 0; i < imageRequest.RequestImage.Length; i++)
             {
-                if (OnRequestTexture != null)
-                {
-                    TextureRequestArgs args = new TextureRequestArgs();
-                    RequestImagePacket.RequestImageBlock block = imageRequest.RequestImage[i];
-                    args.RequestedAssetID = block.Image;
-                    args.DiscardLevel = block.DiscardLevel;
-                    args.PacketNumber = block.Packet;
-                    args.Priority = block.DownloadPriority;
-                    args.requestSequence = imageRequest.Header.Sequence;
+                TextureRequestArgs args = new TextureRequestArgs();
+                RequestImagePacket.RequestImageBlock block = imageRequest.RequestImage[i];
+                args.RequestedAssetID = block.Image;
+                args.DiscardLevel = block.DiscardLevel;
+                args.PacketNumber = block.Packet;
+                args.Priority = block.DownloadPriority;
+                args.requestSequence = imageRequest.Header.Sequence;
 
-                    // NOTE: This is not a built in part of the LLUDP protocol, but we double the
-                    // priority of avatar textures to get avatars rezzing in faster than the
-                    // surrounding scene
-                    if ((ImageType)block.Type == ImageType.Baked)
-                        args.Priority *= 2.0f;
+                // NOTE: This is not a built in part of the LLUDP protocol, but we double the
+                // priority of avatar textures to get avatars rezzing in faster than the
+                // surrounding scene
+                if ((ImageType)block.Type == ImageType.Baked)
+                    args.Priority *= 2.0f;
 
-                    if (m_imageManager != null)
-                        m_imageManager.EnqueueReq(args);
-                }
+                if (m_imageManager != null)
+                    m_imageManager.EnqueueReq(args);
             }
             return true;
         }
