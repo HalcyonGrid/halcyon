@@ -264,6 +264,57 @@ namespace Halcyon.WireCompare.Compare
 
         public bool HasMarkers => Phases.Count > 1;
 
+        private readonly Dictionary<string, object> _buckets = new Dictionary<string, object>(StringComparer.Ordinal);
+
+        /// <summary>
+        /// The events of a phase: <paramref name="source"/> cut by the phase of the packet each belongs to, once for the run, so that a signature of many phases does not scan every event for every phase. The whole run
+        /// (<paramref name="phaseIndex"/> below zero) is the list itself.
+        /// </summary>
+        public IReadOnlyList<T> Events<T>(string key, List<T> source, Func<T, int> packetIndex, int phaseIndex)
+        {
+            if (phaseIndex < 0)
+                return source;
+            if (!_buckets.TryGetValue(key, out object cached))
+            {
+                List<T>[] buckets = new List<T>[Phases.Count];
+                for (int i = 0; i < buckets.Length; i++)
+                    buckets[i] = new List<T>();
+                foreach (T e in source)
+                {
+                    int phase = PhaseOf(packetIndex(e));
+                    if (phase >= 0)
+                        buckets[phase].Add(e);
+                }
+
+                _buckets[key] = cached = buckets;
+            }
+
+            return ((List<T>[])cached)[phaseIndex];
+        }
+
+        /// <summary>The phase that holds a packet: the last one that starts at or before it (the phases follow each other, and an empty one is skipped by the next that starts at the same packet).</summary>
+        private int PhaseOf(int packetIndex)
+        {
+            int low = 0;
+            int high = Phases.Count - 1;
+            int found = -1;
+            while (low <= high)
+            {
+                int mid = (low + high) / 2;
+                if (Phases[mid].First <= packetIndex)
+                {
+                    found = mid;
+                    low = mid + 1;
+                }
+                else
+                {
+                    high = mid - 1;
+                }
+            }
+
+            return found >= 0 && Phases[found].Contains(packetIndex) ? found : -1;
+        }
+
         public string Name(int id)
         {
             return Names[id];

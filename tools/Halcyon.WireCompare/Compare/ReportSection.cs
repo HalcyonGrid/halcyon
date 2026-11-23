@@ -40,7 +40,19 @@ namespace Halcyon.WireCompare.Compare
             }
         }
 
-        public List<OwnSample> OwnSamples => _own ??= Run.Own.Where(o => Contains(o.PacketIndex)).ToList();
+        public List<OwnSample> OwnSamples => _own ??= Run.Events("own", Run.Own, o => o.PacketIndex, ShapeIndex).ToList();
+
+        public IReadOnlyList<AckEvent> Acks => Run.Events("acks", Run.Acks, e => e.PacketIndex, ShapeIndex);
+
+        public IReadOnlyList<AckEvent> Unacknowledged => Run.Events("unacked", Run.Unacknowledged, e => e.PacketIndex, ShapeIndex);
+
+        public IReadOnlyList<RequestEvent> Requests => Run.Events("requests", Run.Requests, e => e.PacketIndex, ShapeIndex);
+
+        public IReadOnlyList<FlagSample> Flags => Run.Events("flags", Run.Flags, e => e.PacketIndex, ShapeIndex);
+
+        public IReadOnlyList<ValueEvent> AlwaysRun => Run.Events("alwaysrun", Run.AlwaysRun, e => e.PacketIndex, ShapeIndex);
+
+        public IReadOnlyList<AnimationEvent> Animations => Run.Events("animations", Run.Animations, e => e.PacketIndex, ShapeIndex);
 
         public Dictionary<string, MessageAgg> Shapes()
         {
@@ -75,7 +87,7 @@ namespace Halcyon.WireCompare.Compare
             A = a;
             B = b;
             Options = options;
-            SlackMs = Math.Max(a.Header.TimeResolutionMs, b.Header.TimeResolutionMs);
+            SlackMs = Math.Max(0, Math.Max(a.Header.TimeResolutionMs, b.Header.TimeResolutionMs));
             RoundTripA = MedianRoundTrip(a);
             RoundTripB = MedianRoundTrip(b);
             NetworkAllowanceMs = RoundTripA.HasValue && RoundTripB.HasValue ? Math.Abs(RoundTripA.Value - RoundTripB.Value) : 0;
@@ -173,13 +185,25 @@ namespace Halcyon.WireCompare.Compare
                 result.Add(Make(subject, verdict, a, b, note));
         }
 
+        /// <summary>The order a capped list keeps: differences, then tolerable differences, then what could not be compared.</summary>
+        private static int Severity(Verdict v)
+        {
+            return v switch
+            {
+                Verdict.Different => 3,
+                Verdict.Tolerable => 2,
+                Verdict.NotComparable => 1,
+                _ => 0,
+            };
+        }
+
         /// <summary>
         /// Adds findings to a result, the worst first and at most <see cref="Thresholds.ListCap"/> of them: a list can be as long as the capture is, so the rest is one more finding that says how many and
         /// carries their worst verdict.
         /// </summary>
         protected void AddCapped(SectionResult result, List<Finding> findings, string what)
         {
-            List<Finding> ordered = findings.OrderByDescending(f => (int)f.Verdict).ThenBy(f => f.Subject, StringComparer.Ordinal).ToList();
+            List<Finding> ordered = findings.OrderByDescending(f => Severity(f.Verdict)).ThenBy(f => f.Subject, StringComparer.Ordinal).ToList();
             foreach (Finding f in ordered.Take(Thresholds.ListCap))
                 result.Add(f);
             if (ordered.Count > Thresholds.ListCap)

@@ -101,8 +101,7 @@ namespace Halcyon.WireCompare.Compare
             }
 
             AddCapped(result, oneSided, "messages on one side only");
-            foreach (Finding f in others)
-                result.Add(f);
+            AddCapped(result, others, "message differences");
             return result;
         }
 
@@ -282,8 +281,8 @@ namespace Halcyon.WireCompare.Compare
             foreach (bool outbound in new[] { true, false })
             {
                 string dir = Dir(outbound);
-                List<double> ta = a.Run.Acks.Where(e => e.Outbound == outbound && a.Contains(e.PacketIndex)).Select(e => e.Milliseconds).OrderBy(v => v).ToList();
-                List<double> tb = b.Run.Acks.Where(e => e.Outbound == outbound && b.Contains(e.PacketIndex)).Select(e => e.Milliseconds).OrderBy(v => v).ToList();
+                List<double> ta = a.Acks.Where(e => e.Outbound == outbound).Select(e => e.Milliseconds).OrderBy(v => v).ToList();
+                List<double> tb = b.Acks.Where(e => e.Outbound == outbound).Select(e => e.Milliseconds).OrderBy(v => v).ToList();
                 if (ta.Count > 0 && tb.Count > 0)
                 {
                     Record(result, "acknowledgement time (" + dir + ") median", Thresholds.AckMedian.Classify(Analysis.Percentile(ta, 50), Analysis.Percentile(tb, 50), context.SlackMs),
@@ -297,8 +296,8 @@ namespace Halcyon.WireCompare.Compare
                         "no acknowledgement of a reliable packet on " + (ta.Count == 0 ? "A" : "B")));
                 }
 
-                int ua = a.Run.Unacknowledged.Count(e => e.Outbound == outbound && a.Contains(e.PacketIndex));
-                int ub = b.Run.Unacknowledged.Count(e => e.Outbound == outbound && b.Contains(e.PacketIndex));
+                int ua = a.Unacknowledged.Count(e => e.Outbound == outbound);
+                int ub = b.Unacknowledged.Count(e => e.Outbound == outbound);
                 if (ta.Count + ua + tb.Count + ub > 0)
                     Record(result, "reliable packets never acknowledged (" + dir + ")", Thresholds.Resends.Classify(ua, ub), Int(ua), Int(ub), "reliable packets with no acknowledgement in the capture");
             }
@@ -306,8 +305,8 @@ namespace Halcyon.WireCompare.Compare
             double allowance = context.SlackMs + context.NetworkAllowanceMs;
             for (int pair = 0; pair < ResponsePairs.All.Count; pair++)
             {
-                List<RequestEvent> ra = a.Run.Requests.Where(r => r.Pair == pair && a.Contains(r.PacketIndex)).ToList();
-                List<RequestEvent> rb = b.Run.Requests.Where(r => r.Pair == pair && b.Contains(r.PacketIndex)).ToList();
+                List<RequestEvent> ra = a.Requests.Where(r => r.Pair == pair).ToList();
+                List<RequestEvent> rb = b.Requests.Where(r => r.Pair == pair).ToList();
                 if (ra.Count == 0 || rb.Count == 0)
                     continue;
                 string label = ResponsePairs.All[pair].Label;
@@ -471,7 +470,7 @@ namespace Halcyon.WireCompare.Compare
         {
             List<string> started = new List<string>();
             HashSet<string> previous = new HashSet<string>(StringComparer.Ordinal);
-            foreach (AnimationEvent e in view.Run.Animations.Where(e => view.Contains(e.PacketIndex)))
+            foreach (AnimationEvent e in view.Animations)
             {
                 HashSet<string> now = new HashSet<string>(e.Names, StringComparer.Ordinal);
                 foreach (string name in e.Names.Distinct(StringComparer.Ordinal))
@@ -533,8 +532,8 @@ namespace Halcyon.WireCompare.Compare
         public override SectionResult Compare(PhaseView a, PhaseView b, CompareContext context)
         {
             SectionResult result = new SectionResult();
-            List<FlagSample> fa = a.Run.Flags.Where(f => a.Contains(f.PacketIndex)).ToList();
-            List<FlagSample> fb = b.Run.Flags.Where(f => b.Contains(f.PacketIndex)).ToList();
+            List<FlagSample> fa = a.Flags.ToList();
+            List<FlagSample> fb = b.Flags.ToList();
             bool anyDrops = false;
             if (fa.Count > 0 && fb.Count > 0)
             {
@@ -553,8 +552,8 @@ namespace Halcyon.WireCompare.Compare
             if (anyDrops)
                 result.Lines.Add("A key that goes up and comes down again within " + WholeMs(Thresholds.ShortDropMs) + " is an input stutter (for example a remote desktop's key path), not region behaviour. A run driven by the viewer patch's own movement control shows none.");
 
-            List<ValueEvent> ra = a.Run.AlwaysRun.Where(e => a.Contains(e.PacketIndex)).ToList();
-            List<ValueEvent> rb = b.Run.AlwaysRun.Where(e => b.Contains(e.PacketIndex)).ToList();
+            List<ValueEvent> ra = a.AlwaysRun.ToList();
+            List<ValueEvent> rb = b.AlwaysRun.ToList();
             if (ra.Count + rb.Count > 0)
             {
                 string Text(PhaseView v, List<ValueEvent> events)
