@@ -77,26 +77,39 @@ namespace Halcyon.WireCompare.Signature
         {
             ArgumentNullException.ThrowIfNull(file);
             ArgumentNullException.ThrowIfNull(output);
-            output.Write(Header(file.Header));
-            output.Write('\n');
+            WriteHeader(file.Header, output);
             int index = 0;
             foreach (SignatureRecord record in file.Records)
-            {
-                index++;
-                switch (record)
-                {
-                    case PacketRecord p:
-                        output.Write(Packet(p, index));
-                        break;
-                    case MarkerRecord m:
-                        output.Write("{\"k\":\"mark\",\"t\":" + Int(m.T) + ",\"name\":" + Token(m.Name, MarkerPattern, "marker name", index) + "}");
-                        break;
-                    default:
-                        throw new InvalidOperationException("Record " + index.ToString(CultureInfo.InvariantCulture) + " is of a kind the schema does not have.");
-                }
+                WriteRecord(record, ++index, output);
+        }
 
-                output.Write('\n');
+        /// <summary>The header line. Written first, so the streaming reducer (which knows its counters after reading the capture once) calls it before the records.</summary>
+        public static void WriteHeader(SignatureHeader header, TextWriter output)
+        {
+            ArgumentNullException.ThrowIfNull(header);
+            ArgumentNullException.ThrowIfNull(output);
+            output.Write(Header(header));
+            output.Write('\n');
+        }
+
+        /// <summary>One record's line. <paramref name="index"/> is its place in the file, for the error that names the record and never its text.</summary>
+        public static void WriteRecord(SignatureRecord record, int index, TextWriter output)
+        {
+            ArgumentNullException.ThrowIfNull(record);
+            ArgumentNullException.ThrowIfNull(output);
+            switch (record)
+            {
+                case PacketRecord p:
+                    output.Write(Packet(p, index));
+                    break;
+                case MarkerRecord m:
+                    output.Write("{\"k\":\"mark\",\"t\":" + Int(m.T) + ",\"name\":" + Token(m.Name, MarkerPattern, "marker name", index) + "}");
+                    break;
+                default:
+                    throw new InvalidOperationException("Record " + index.ToString(CultureInfo.InvariantCulture) + " is of a kind the schema does not have.");
             }
+
+            output.Write('\n');
         }
 
         public static string ToText(SignatureFile file)

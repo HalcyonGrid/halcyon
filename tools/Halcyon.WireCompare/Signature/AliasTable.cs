@@ -140,8 +140,34 @@ namespace Halcyon.WireCompare.Signature
                 return null;
             Slot slot = new Slot { Kind = kind };
             slot.Reference = new AliasRef { Slot = _slots.Count };
+            if (_adopted != null)
+            {
+                // The second read of a capture: the slot is the same one the first read made, and its name is already final.
+                if (_slots.Count >= _adopted._slots.Count || _adopted._slots[_slots.Count].Kind != kind)
+                    throw new InvalidOperationException("The two reads of the capture disagree (the file changed while it was reduced).");
+                slot.Reference.Name = _adopted._slots[_slots.Count].Reference.Name;
+            }
+
             _slots.Add(slot);
             return slot;
+        }
+
+        private AliasTable _adopted;
+
+        /// <summary>
+        /// For the second read of a capture: every slot, as it is made, takes the name the same slot had at the end of the first read, so a record can be written as soon as it is made even though a role
+        /// (the owner's own id, learned from a later packet) names an id seen early.
+        /// </summary>
+        public void AdoptNames(AliasTable resolved)
+        {
+            _adopted = resolved;
+            _resolved = true;
+        }
+
+        /// <summary>True when both tables made the same number of slots (a check that two reads of a capture agree).</summary>
+        public bool SameShapeAs(AliasTable other)
+        {
+            return _slots.Count == other._slots.Count;
         }
 
         /// <summary>Fixes every name: roles first, then ordinals in order of first appearance.</summary>

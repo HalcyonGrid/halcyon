@@ -47,19 +47,67 @@ namespace Halcyon.WireCompare.Signature
         // The \z and not $: a line ending in a newline is not a marker. Chat bytes are matched as ASCII, so nothing outside it can match.
         private static readonly Regex Marker = new Regex(@"^mark [a-z0-9-]{1,32}\z", RegexOptions.CultureInvariant | RegexOptions.Compiled);
 
+        /// <summary>What one run over a capture leaves: the header, the first packet's wall-clock time, the alias table and the number of records handed to the sink.</summary>
+        private sealed class RunResult
+        {
+            public SignatureHeader Header;
+            public long? Start;
+            public ReducerState State;
+            public int Records;
+        }
+
+        /// <summary>The whole signature in memory (for the tests and for small captures). <see cref="ReduceTo"/> is the path the tool takes: it never holds the records.</summary>
         public static SignatureFile Reduce(Stream capture, ReduceOptions options)
+        {
+            SignatureFile file = new SignatureFile();
+            RunResult run = Run(capture, options, adopt: null, file.Records.Add);
+            file.Header = run.Header;
+            file.StartMicros = run.Start;
+            return file;
+        }
+
+        /// <summary>
+        /// Reduces a capture and writes the signature to <paramref name="output"/> as the records are produced: the memory it needs does not grow with the capture (a record is about 4 KB of objects, and a
+        /// capture may hold hundreds of thousands). The names of aliases are fixed only when the whole capture has been read ("a role learned late still names an id seen early"), so the capture is read twice: the first
+        /// run learns the header and every alias's name and writes nothing, the second writes each record with those names. The runs are the same walk over the same bytes, so the alias slots come out the same, and the
+        /// second checks that they do. A capture that cannot be read twice (not seekable) is reduced in memory instead. Returns the header and the number of records written.
+        /// </summary>
+        public static (SignatureHeader header, int records) ReduceTo(Stream capture, ReduceOptions options, TextWriter output)
+        {
+            ArgumentNullException.ThrowIfNull(output);
+            if (!capture.CanSeek)
+            {
+                SignatureFile file = Reduce(capture, options);
+                SignatureWriter.Write(file, output);
+                return (file.Header, file.Records.Count);
+            }
+
+            long origin = capture.Position;
+            RunResult first = Run(capture, options, adopt: null, sink: null);
+            capture.Position = origin;
+            SignatureWriter.WriteHeader(first.Header, output);
+            int index = 0;
+            RunResult second = Run(capture, options, adopt: first.State.Aliases, record => SignatureWriter.WriteRecord(record, ++index, output));
+            if (second.Records != first.Records || second.Header.Packets != first.Header.Packets || !second.State.Aliases.SameShapeAs(first.State.Aliases))
+                throw new InvalidOperationException("The two reads of the capture disagree (the file changed while it was reduced).");
+            return (first.Header, second.Records);
+        }
+
+        private static RunResult Run(Stream capture, ReduceOptions options, AliasTable adopt, Action<SignatureRecord> sink)
         {
             ArgumentNullException.ThrowIfNull(capture);
             ArgumentNullException.ThrowIfNull(options);
 
-            SignatureFile file = new SignatureFile();
             ReducerState state = new ReducerState(options.MaxAliasSlots, options.Policy);
+            if (adopt != null)
+                state.Aliases.AdoptNames(adopt);
             Dictionary<Endpoint, int> circuits = new Dictionary<Endpoint, int>();
             long? start = null;
             int decodeFailures = 0;
             int otherTraffic = 0;
             int overLimit = 0;
             int packets = 0;
+            int records = 0;
             int viewerPort = options.Port;
 
             CaptureStats stats = CaptureReader.Read(capture, d =>
@@ -144,30 +192,35 @@ namespace Halcyon.WireCompare.Signature
                     }
                 }
 
-                file.Records.Add(record);
+                records++;
+                sink?.Invoke(record);
                 if (marker != null)
-                    file.Records.Add(marker);
+                {
+                    records++;
+                    sink?.Invoke(marker);
+                }
             }, CaptureLimits.Default);
 
             state.Aliases.Resolve();
 
-            SignatureHeader h = file.Header;
-            h.Scenario = options.Scenario;
-            h.Grid = options.Grid;
-            h.Run = options.Run;
-            h.Tool = options.Tool;
-            h.Viewer = options.Viewer;
-            h.HalcyonCommit = options.HalcyonCommit;
-            file.StartMicros = start;
-            h.Date = start.HasValue ? DateOf(start.Value) : "unknown";
-            h.Packets = packets;
-            h.Skipped = stats.Skipped;
-            h.Fragments = stats.Fragments;
-            h.DecodeFailures = decodeFailures;
-            h.OtherCircuits = Math.Max(0, circuits.Count - 1);
-            h.OtherTraffic = otherTraffic;
-            h.OverLimit = overLimit;
-            return file;
+            SignatureHeader h = new SignatureHeader
+            {
+                Scenario = options.Scenario,
+                Grid = options.Grid,
+                Run = options.Run,
+                Tool = options.Tool,
+                Viewer = options.Viewer,
+                HalcyonCommit = options.HalcyonCommit,
+                Date = start.HasValue ? DateOf(start.Value) : "unknown",
+                Packets = packets,
+                Skipped = stats.Skipped,
+                Fragments = stats.Fragments,
+                DecodeFailures = decodeFailures,
+                OtherCircuits = Math.Max(0, circuits.Count - 1),
+                OtherTraffic = otherTraffic,
+                OverLimit = overLimit,
+            };
+            return new RunResult { Header = h, Start = start, State = state, Records = records };
         }
 
         /// <summary>A marker line: chat from the viewer on the marker channel whose text matches <c>mark [a-z0-9-]{1,32}</c>. Every other chat, on any channel, is only a length.</summary>
