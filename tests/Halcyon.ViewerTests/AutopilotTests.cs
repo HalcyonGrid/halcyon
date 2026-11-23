@@ -103,8 +103,10 @@ namespace Halcyon.IntegrationTests.Viewer
 
                 Assert.That(Horizontal(end, target), Is.LessThan(1.5), "the avatar ends within 1.5 m of the target (the region's tolerance is 0.75 m); ended at " + end);
                 Assert.That(took, Is.GreaterThan(distance / 8.0), "not faster than a run");
-                Assert.That(took, Is.LessThan(distance / 1.5 + 5.0), "in a plausible time for a walk");
-                Assert.That(maxDeviation, Is.LessThan(1.5), "a straight line: the most the path is off it");
+                // The region walks at the speed of a held key (3.84 m/s on the level; this line climbs 18 m): measured 3.6 m/s. The region's earlier handling of the message (the scripted attachment's move-to-target, which steers only when
+                // a viewer update arrives) gave 2.1 m/s and 0.73 m off the line on this same walk, which these two bounds refuse.
+                Assert.That(took, Is.LessThan(distance / 2.8 + 3.0), "in the time of a walk: the average speed is at least 2.8 m/s");
+                Assert.That(maxDeviation, Is.LessThan(0.6), "a straight line: the most the path is off it");
             }
         }
 
