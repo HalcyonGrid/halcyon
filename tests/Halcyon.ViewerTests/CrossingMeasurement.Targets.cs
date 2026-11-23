@@ -63,16 +63,23 @@ namespace Halcyon.IntegrationTests.Viewer
         // Scenarios
         // ---------------------------------------------------------------------------------------------------------------------------------------------------------------
 
+        /// <summary>Where a stop is let go: in open air 15 m before the border, at the border when the viewer's own view has the body 1 m past it, or timed to the crossing (see <see cref="StopScenario"/>).</summary>
+        internal enum StopPlacement { OpenAir, AtTheBorder, TimedToTheCrossing }
+
         /// <summary>
-        /// A stop: a flier (15.36 m/s) or a walker (3.84 m/s) lets go of the forward key (a) in open air, 15 m before the border, or (b) at the border, when the viewer's own extrapolation has it 1 m past it. The harness sends
-        /// every 25 ms while it moves and every 50 ms after the release, so that the release is placed within a few centimetres of the line (a flier covers 0.4 m in 25 ms) and the first update after it is not late by the harness's own pace.
+        /// A stop: a flier (15.36 m/s) or a walker (3.84 m/s) lets go of the forward key (a) in open air, 15 m before the border, (b) at the border, when the viewer's own view has the body 1 m past it, or (c) timed to the crossing: the
+        /// control is meant to reach the region the body is leaving just after the crossing began, which is the longest time the controls can be lost for. The viewer sees the body a one-way delay late and its control takes another to get
+        /// there, so (c) lets go when the viewer's view is twice the body's speed times the delay before the border, plus the 30 ms that the leaving region takes to hand the avatar over. The harness sends every 25 ms while it moves and
+        /// every 50 ms after the release, so that the release is placed within a few centimetres of where it is meant to be (a flier covers 0.4 m in 25 ms) and the first update after it is not late by the harness's own pace.
         /// </summary>
-        internal static Scenario StopScenario(bool fly, bool atBorder)
+        internal Scenario StopScenario(bool fly, StopPlacement placement)
         {
+            double speed = fly ? 15.36 : 3.84;
+            double beyond = placement == StopPlacement.OpenAir ? -15.0 : placement == StopPlacement.AtTheBorder ? 1.0 : -2.0 * speed * m_latency.OneWayMilliseconds / 1000.0 + speed * 0.03;
             return new Scenario
             {
-                Name = (fly ? "fly" : "walk") + " stop " + (atBorder ? "at the border" : "in open air"),
-                Fly = fly, Stop = true, Approach = fly ? 60 : 30, Lane = 122, Height = 27, Beyond = atBorder ? 1.0 : -15.0, Floor = fly ? 24.0 : 23.0,
+                Name = (fly ? "fly" : "walk") + " stop " + (placement == StopPlacement.OpenAir ? "in open air" : placement == StopPlacement.AtTheBorder ? "at the border" : "timed to the crossing"),
+                Fly = fly, Stop = true, Approach = fly ? 60 : 30, Lane = 122, Height = 27, Beyond = beyond, Floor = fly ? 24.0 : 23.0,
                 MoveCadence = 25, ReleaseCadence = 50,
             };
         }
@@ -314,17 +321,19 @@ namespace Halcyon.IntegrationTests.Viewer
             }
 
             text.AppendLine();
-            text.AppendLine("The extra overshoot: the median overshoot of the stop at the border minus that of the same stop in open air (both directions together), and the controls blackout of each (the ADR's \"controls blackout\": from the viewer's change to the region applying it, minus the one-way delay).");
+            text.AppendLine("The extra overshoot: the median overshoot of a stop at the border (b: the viewer's view has the body 1 m past the line) or timed to the crossing (c: the control meant to reach the old region just after the crossing began) minus that of the same stop in open air (both directions together), and the controls blackout of each (the ADR's \"controls blackout\": from the viewer's change to the region applying it, minus the one-way delay).");
             text.AppendLine();
-            text.AppendLine("| body | one-way ms | stop in open air: overshoot m (median) | stop at the border: overshoot m (median) | extra overshoot m | blackout in open air ms (median) | blackout at the border ms (median) | border stops that crossed | load |");
-            text.AppendLine("| --- | --- | --- | --- | --- | --- | --- | --- | --- |");
+            text.AppendLine("| body | one-way ms | open air: overshoot m (median) | (b) at the border: overshoot m | (b) extra overshoot m | (c) timed: overshoot m | (c) extra overshoot m | blackout in open air ms (median) | (b) blackout ms | (c) blackout ms | stops that crossed (b / c) | load |");
+            text.AppendLine("| --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |");
             foreach (IGrouping<(string, double), CrossingRun> cell in all.GroupBy(r => (r.Scenario.Split(' ')[0], r.LatencyMilliseconds)))
             {
                 CrossingRun[] open = cell.Where(r => r.Scenario.Contains("in open air", StringComparison.Ordinal) && Counts(r)).ToArray();
                 CrossingRun[] border = cell.Where(r => r.Scenario.Contains("at the border", StringComparison.Ordinal) && Counts(r)).ToArray();
-                double o = Of(open, r => r.Overshoot).Median, b = Of(border, r => r.Overshoot).Median;
-                text.AppendLine(Row(cell.Key.Item1, F(cell.Key.Item2, "0"), F(o), F(b), double.IsNaN(o) || double.IsNaN(b) ? "-" : F(b - o, "+0.00;-0.00"), F(Of(open, r => r.Blackout).Median, "0"), F(Of(border, r => r.Blackout).Median, "0"),
-                    border.Count(r => r.Outcome == "crossed") + " of " + cell.Count(r => r.Scenario.Contains("at the border", StringComparison.Ordinal)), Loads(cell)));
+                CrossingRun[] timed = cell.Where(r => r.Scenario.Contains("timed to the crossing", StringComparison.Ordinal) && Counts(r)).ToArray();
+                double o = Of(open, r => r.Overshoot).Median, b = Of(border, r => r.Overshoot).Median, t = Of(timed, r => r.Overshoot).Median;
+                text.AppendLine(Row(cell.Key.Item1, F(cell.Key.Item2, "0"), F(o), F(b), double.IsNaN(o) || double.IsNaN(b) ? "-" : F(b - o, "+0.00;-0.00"), F(t), double.IsNaN(o) || double.IsNaN(t) ? "-" : F(t - o, "+0.00;-0.00"),
+                    F(Of(open, r => r.Blackout).Median, "0"), F(Of(border, r => r.Blackout).Median, "0"), F(Of(timed, r => r.Blackout).Median, "0"),
+                    border.Count(r => r.Outcome == "crossed") + " of " + cell.Count(r => r.Scenario.Contains("at the border", StringComparison.Ordinal)) + " / " + timed.Count(r => r.Outcome == "crossed") + " of " + cell.Count(r => r.Scenario.Contains("timed to the crossing", StringComparison.Ordinal)), Loads(cell)));
             }
             return text.ToString();
         }

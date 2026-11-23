@@ -19,26 +19,32 @@ namespace Halcyon.IntegrationTests.Viewer
     {
         /// <summary>
         /// A flier (15.36 m/s) and a walker (3.84 m/s), east and west, let go of the forward key (a) in open air 15 m before the border and (b) at the border, when the viewer's own extrapolation has them 1 m past it, at each delay of
-        /// <c>HALCYON_CROSSING_LATENCY_MS</c> (default <c>0,50,100</c>), <c>HALCYON_CROSSING_LATENCY_REPETITIONS</c> (3) each way. Prints the overshoot (from the release to rest), the extra overshoot of (b) over (a), and the controls
+        /// <c>HALCYON_CROSSING_LATENCY_MS</c> (default <c>0,50,100</c>), <c>HALCYON_CROSSING_LATENCY_REPETITIONS</c> (3) each way, and (c) timed to the crossing: the placements are <c>HALCYON_CROSSING_STOP_PLACEMENTS</c> (default
+        /// <c>open,border,timed</c>) and the bodies <c>HALCYON_CROSSING_STOP_BODIES</c> (<c>fly,walk</c>). Prints the overshoot (from the release to rest), the extra overshoot of (b) over (a), and the controls
         /// blackout (from the viewer's change to the region applying it, minus the one-way delay: the regions log the time they applied a change). A crossing the harness could not make is retried once and said so.
         /// </summary>
         [Test]
         [Explicit("Characterisation, not a guard: a stop in open air and at the border, at 0, 50 and 100 ms one way; prints the tables. About 12 minutes a delay.")]
         public async Task AStopAtTheBorder()
         {
+            string[] bodyNames = (Environment.GetEnvironmentVariable("HALCYON_CROSSING_STOP_BODIES") ?? "fly,walk").Split(',', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries);
+            bool[] bodies = bodyNames.Select(b => b == "fly").ToArray();
+            string[] placementNames = (Environment.GetEnvironmentVariable("HALCYON_CROSSING_STOP_PLACEMENTS") ?? "open,border,timed").Split(',', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries);
+            StopPlacement[] placements = placementNames.Select(p => p == "open" ? StopPlacement.OpenAir : p == "border" ? StopPlacement.AtTheBorder : StopPlacement.TimedToTheCrossing).ToArray();
             List<CrossingRun> all = new List<CrossingRun>();
             try
             {
                 foreach (double delay in LatenciesFromEnvironment("0,50,100"))
                 {
                     m_latency = new CrossingLatency(delay, 0);
-                    foreach (bool fly in new[] { true, false })
+                    foreach (bool fly in bodies)
                     {
-                        foreach (bool atBorder in new[] { false, true })
+                        foreach (StopPlacement placement in placements)
                         {
                             double load = await WaitForQuietMachine();
-                            TestContext.Out.WriteLine("cell: " + (fly ? "fly" : "walk") + (atBorder ? " stop at the border" : " stop in open air") + " at " + delay.ToString("0", CultureInfo.InvariantCulture) + " ms, load " + F(load));
-                            all.AddRange(await Measure(StopScenario(fly, atBorder), CharacterisationRepetitions, retryHarnessFailures: true));
+                            Scenario scenario = StopScenario(fly, placement);
+                            TestContext.Out.WriteLine("cell: " + scenario.Name + " at " + delay.ToString("0", CultureInfo.InvariantCulture) + " ms, load " + F(load));
+                            all.AddRange(await Measure(scenario, CharacterisationRepetitions, retryHarnessFailures: true));
                         }
                     }
                 }
