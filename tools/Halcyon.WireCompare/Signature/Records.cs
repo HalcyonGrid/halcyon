@@ -1,0 +1,218 @@
+using System.Collections.Generic;
+
+namespace Halcyon.WireCompare.Signature
+{
+    /// <summary>
+    /// The closed schema of a signature (ADR 0041, "Security and privacy" point 2). Everything a signature can hold is a member of these types, and none of
+    /// them has a place for a string that came out of a packet: names are LibreMetaverse's own message and field names, aliases are made here, and the one
+    /// piece of text kept (a marker) is checked against its pattern first. <see cref="SignatureWriter"/> checks every string against the pattern of its slot as
+    /// well, so a mistake in the reducer fails loudly instead of writing a secret.
+    /// </summary>
+    internal sealed class SignatureHeader
+    {
+        public const int CurrentSchema = 1;
+
+        public int Schema { get; set; } = CurrentSchema;
+
+        public string Scenario { get; set; }
+
+        public string Grid { get; set; }
+
+        public int Run { get; set; }
+
+        public string Tool { get; set; }
+
+        /// <summary>The viewer build the run used, or "unknown".</summary>
+        public string Viewer { get; set; } = "unknown";
+
+        /// <summary>The Halcyon commit of the grid a Halcyon run was taken against, or "none".</summary>
+        public string HalcyonCommit { get; set; } = "none";
+
+        /// <summary>The capture's start, as a date only (yyyy-MM-dd, UTC).</summary>
+        public string Date { get; set; }
+
+        public int Packets { get; set; }
+
+        /// <summary>Records the reader skipped: corrupt, truncated, or not UDP.</summary>
+        public int Skipped { get; set; }
+
+        public int Fragments { get; set; }
+
+        /// <summary>Packets whose body did not decode (written as name "?").</summary>
+        public int DecodeFailures { get; set; }
+
+        /// <summary>Circuits beyond the first: the neighbour regions the viewer talked to.</summary>
+        public int OtherCircuits { get; set; }
+
+        /// <summary>Datagrams that were neither from nor to the viewer's port.</summary>
+        public int OtherTraffic { get; set; }
+
+        /// <summary>Packets left out because the reducer's packet limit was reached.</summary>
+        public int OverLimit { get; set; }
+    }
+
+    internal abstract class SignatureRecord
+    {
+        /// <summary>Microseconds since the first packet of the capture.</summary>
+        public long T { get; set; }
+    }
+
+    /// <summary>A marker line the owner (or the driver) sent on the marker channel: the only chat text a signature keeps.</summary>
+    internal sealed class MarkerRecord : SignatureRecord
+    {
+        public string Name { get; set; }
+    }
+
+    internal sealed class PacketRecord : SignatureRecord
+    {
+        /// <summary>"in" (to the viewer) or "out".</summary>
+        public string Dir { get; set; }
+
+        public int Circuit { get; set; }
+
+        public uint Sequence { get; set; }
+
+        public bool Reliable { get; set; }
+
+        public bool Resent { get; set; }
+
+        public bool Zerocoded { get; set; }
+
+        /// <summary>The number of acknowledgements appended to the packet.</summary>
+        public int Acks { get; set; }
+
+        /// <summary>Wire bytes (the UDP payload).</summary>
+        public int Size { get; set; }
+
+        /// <summary>The message's name, or "?" when the body did not decode.</summary>
+        public string Name { get; set; }
+
+        /// <summary>The message number as framed (H12, M3, L45, F251), written only when the name is "?".</summary>
+        public string Number { get; set; }
+
+        /// <summary>The sequence numbers this packet acknowledges, appended or in a PacketAck.</summary>
+        public List<uint> Acked { get; } = new List<uint>();
+
+        public List<BlockShape> Shape { get; } = new List<BlockShape>();
+
+        /// <summary>The own avatar's decoded terse update, when the packet carries one.</summary>
+        public OwnUpdate Own { get; set; }
+    }
+
+    internal sealed class BlockShape
+    {
+        public string Name { get; set; }
+
+        public int Count { get; set; }
+
+        public List<FieldShape> Fields { get; } = new List<FieldShape>();
+
+        /// <summary>For the object messages: one entry per block, with only what a block that is not the own avatar's may show.</summary>
+        public List<ObjectEntry> Objects { get; } = new List<ObjectEntry>();
+    }
+
+    internal enum FieldKind
+    {
+        /// <summary>A number kept as it is.</summary>
+        Number,
+
+        /// <summary>An id, written as an alias (or the name of a public constant).</summary>
+        Alias,
+
+        /// <summary>Variable-length (or fixed-size) bytes: only the length.</summary>
+        Bytes,
+
+        /// <summary>A field whose value is never written (a vector, a denied number): whether it is set, and nothing else.</summary>
+        Opaque,
+    }
+
+    internal sealed class FieldShape
+    {
+        public string Name { get; set; }
+
+        public FieldKind Kind { get; set; }
+
+        /// <summary>The number of blocks in which the field is not at its default.</summary>
+        public int Set { get; set; }
+
+        /// <summary>For a number: true when the values are floating point (the integer members are used otherwise).</summary>
+        public bool IsFloat { get; set; }
+
+        /// <summary>How many different values the field took across the blocks (numbers and aliases).</summary>
+        public int Distinct { get; set; }
+
+        public decimal? IntMin { get; set; }
+
+        public decimal? IntMax { get; set; }
+
+        public double? FloatMin { get; set; }
+
+        public double? FloatMax { get; set; }
+
+        /// <summary>For bytes: the shortest and longest length.</summary>
+        public int LengthMin { get; set; }
+
+        public int LengthMax { get; set; }
+
+        /// <summary>For an alias: the distinct aliases, in order of first appearance, at most <see cref="Limits.AliasesPerField"/>.</summary>
+        public List<AliasRef> Aliases { get; } = new List<AliasRef>();
+
+        public bool IsConstant => Distinct == 1;
+    }
+
+    /// <summary>An alias in the making: the slot is fixed when the id is first seen and the name when the whole capture has been read, so a role learned late still names an id seen early.</summary>
+    internal sealed class AliasRef
+    {
+        public int Slot { get; set; }
+
+        /// <summary>self, session, secure-session, region-N, u&lt;n&gt;, o&lt;n&gt;, null, or the name of a public constant (anim:WALK, tex:plywood).</summary>
+        public string Name { get; set; }
+    }
+
+    /// <summary>One block of an object message, reduced to what a block that is not the own avatar's may show: its alias, its kind, its flags and its size.</summary>
+    internal sealed class ObjectEntry
+    {
+        public AliasRef Alias { get; set; }
+
+        public int? Kind { get; set; }
+
+        public uint? Flags { get; set; }
+
+        public int Size { get; set; }
+    }
+
+    /// <summary>The own avatar's terse block, decoded: the only place a position is written, and only for the owner's own avatar.</summary>
+    internal sealed class OwnUpdate
+    {
+        public float[] Position { get; set; }
+
+        public float[] Velocity { get; set; }
+
+        public float[] Acceleration { get; set; }
+
+        public float[] Rotation { get; set; }
+
+        public float[] AngularVelocity { get; set; }
+
+        /// <summary>The packet's time dilation, 0 to 1.</summary>
+        public double TimeDilation { get; set; }
+    }
+
+    /// <summary>A whole signature: its header and its records, in time order.</summary>
+    internal sealed class SignatureFile
+    {
+        public SignatureHeader Header { get; set; } = new SignatureHeader();
+
+        public List<SignatureRecord> Records { get; } = new List<SignatureRecord>();
+    }
+
+    /// <summary>The bounds that keep a crafted capture from growing a signature without limit.</summary>
+    internal static class Limits
+    {
+        public const int AliasesPerField = 8;
+
+        public const int MaxAliasSlots = 200_000;
+
+        public const int MaxPackets = 5_000_000;
+    }
+}
