@@ -31,7 +31,7 @@ namespace Halcyon.IntegrationTests.Viewer
     ///
     /// <para>The guards are <see cref="Guard"/>: thresholds with a margin over the measured baseline, for the scenarios that are clean today. A scenario that is not clean is an <c>[Explicit]</c> characterisation test that prints its numbers and asserts only that it ran.</para>
     /// </summary>
-    public abstract class CrossingMeasurement
+    public abstract partial class CrossingMeasurement
     {
         private static ViewerWorld World { get { return ViewerWorld.Current; } }
 
@@ -156,10 +156,11 @@ namespace Halcyon.IntegrationTests.Viewer
         // ---------------------------------------------------------------------------------------------------------------------------------------------------------------
 
         /// <summary>Records every update of the avatar, and of one object (the vehicle), with the arrival time and the sending region.</summary>
-        private sealed class Recorder : IDisposable
+        internal sealed class Recorder : IDisposable
         {
             private readonly GridClient m_client;
             private readonly Stopwatch m_clock = Stopwatch.StartNew();
+            private readonly long m_unixMillisecondsAtStart = DateTimeOffset.UtcNow.ToUnixTimeMilliseconds();
             private readonly double m_originX, m_originY;
             private readonly List<CrossingSample> m_avatar = new List<CrossingSample>();
             private readonly List<(double T, string Region)> m_avatarTimes = new List<(double, string)>();
@@ -194,6 +195,12 @@ namespace Halcyon.IntegrationTests.Viewer
             }
 
             public double Now { get { return m_clock.Elapsed.TotalSeconds; } }
+
+            /// <summary>The Unix time in milliseconds of a moment on this recorder's clock: the regions' control lines carry the machine's clock, which is the same one.</summary>
+            public double UnixMillisecondsAt(double t) { return m_unixMillisecondsAtStart + t * 1000.0; }
+
+            /// <summary>Set by <see cref="MoveOnFoot"/> when it lets go of the forward key: when (this clock) and where (the viewer's own extrapolation, global x) it decided to.</summary>
+            public double ReleaseT = double.NaN, ReleaseX = double.NaN;
 
             /// <summary>The time a viewer would have an update that has just arrived: now plus the one-way delay, never before the one stamped ahead of it (called with the lock held).</summary>
             private double Stamp()
@@ -289,7 +296,7 @@ namespace Halcyon.IntegrationTests.Viewer
             /// up key FAST_UP with UP_POS (LLAgent::moveAt, ::moveUp), and what the viewer calls running or boosting is not a control flag but the SetAlwaysRun message, which is sent when it changes
             /// (always run, or the Shift key or a double tap as a temporary run). <paramref name="alwaysRun"/> is that state. With a latency the update leaves after the one-way delay, with the controls as they were when it was called.
             /// </summary>
-            public void Send(bool forward, bool fly, bool up, double yaw, bool alwaysRun)
+            public void Send(bool forward, bool fly, bool up, double yaw, bool alwaysRun, bool turnLeft = false)
             {
                 Vector3 camera = m_client.Self.SimPosition + new Vector3(0, 0, 1);
                 m_upstream.Post(() =>
@@ -306,6 +313,7 @@ namespace Halcyon.IntegrationTests.Viewer
                     movement.Fly = fly;
                     movement.UpPos = up;
                     movement.FastUp = up;
+                    movement.YawPos = turnLeft;
                     Simulator target = m_latency.Active ? m_controlSim : null;
                     if (target != null)
                         movement.SendUpdate(false, target);
@@ -345,6 +353,14 @@ namespace Halcyon.IntegrationTests.Viewer
             public double Beyond = 22;
             /// <summary>The lowest height, in metres, below which it has fallen through the world.</summary>
             public double Floor = 23.0;
+            /// <summary>Milliseconds between the harness's updates while it moves, and after it lets go (a viewer sends at most every 8 ms and the default 100 ms keeps a run light; the stop at the border uses 25 and 50 to place the release and the first update after it).</summary>
+            public int MoveCadence = 100, ReleaseCadence = 100;
+            /// <summary>A vehicle whose script takes the driver's turn key (the <c>STEERABLE</c> variant of crossing-vehicle.lsl).</summary>
+            public bool Steerable;
+            /// <summary>The forward key is let go at <see cref="Beyond"/> (negative: that many metres before the border): the body is meant to stop, and may or may not have crossed. See <c>CrossingMeasurement.Targets.cs</c>.</summary>
+            public bool Stop;
+            /// <summary>The avatar wears scripted attachments (an account made by <c>AccountWithAttachments</c>): the run reads when its scripts started in the region entered.</summary>
+            public bool Attachments;
         }
 
         internal static readonly Scenario Walk = new Scenario { Name = "walk", Approach = 20, Height = 27, Beyond = 14 };
@@ -376,6 +392,21 @@ namespace Halcyon.IntegrationTests.Viewer
             public string Outcome;
             public string Notes = "";
             public double Load;
+            /// <summary>The moment the harness changed the controls (let go of the forward key, pressed the turn key): when on the viewer's clock, the same in Unix milliseconds (the regions' control lines), and where the viewer's own extrapolation had the body (global x, y). NaN when it did not.</summary>
+            public double DecisionT = double.NaN, DecisionUnixMilliseconds = double.NaN, DecisionX = double.NaN, DecisionY = double.NaN;
+            /// <summary>What the scenario's own extras recorded, as text for the run's line (<c>CrossingMeasurement.Targets.cs</c>).</summary>
+            public string Extra = "";
+            /// <summary>The ids the regions' lines were looked up by (the avatar, and the vehicle when there is one).</summary>
+            public UUID[] Subjects = Array.Empty<UUID>();
+            /// <summary>A stop at the border: from the viewer's release to where the body came to rest along its direction of travel (m), and from the viewer's change of controls to the region applying it, minus the one-way delay (ms), with the region that applied it.</summary>
+            public double Overshoot = double.NaN, RestX = double.NaN, Blackout = double.NaN;
+            public string AppliedBy = "";
+            /// <summary>An avatar with attachments: for each script the region entered started after the viewer arrived, the milliseconds from its start being requested to its running.</summary>
+            public List<double> ScriptStarts = new List<double>();
+            /// <summary>A turn at the border: the heading of the vehicle before, the change one second (plus the round trip) after the command and at the end (degrees, counter-clockwise), and the sideways offset at that time (m, to the left).</summary>
+            public double HeadingBefore = double.NaN, HeadingChange = double.NaN, HeadingChangeFinal = double.NaN, Lateral = double.NaN;
+            /// <summary>Where the two regions' logs ended when this crossing's session began (region A, region B): what is above it is an earlier session's.</summary>
+            public (int A, int B) LogMarks;
             /// <summary>The one-way delay the viewer was given, in milliseconds (0 for none).</summary>
             public double LatencyMilliseconds;
             public CrossingAnalysis Avatar;
@@ -383,6 +414,12 @@ namespace Halcyon.IntegrationTests.Viewer
             public CrossingSample[] VehicleSeries = Array.Empty<CrossingSample>();
             /// <summary>The server's phases: the line <c>[CROSSING]</c> of the region it left and the region it entered, as (region, kind, phase, milliseconds).</summary>
             public List<(string Region, string Kind, string Phase, double Milliseconds)> Phases = new List<(string, string, string, double)>();
+            /// <summary>The controls this crossing's avatar had applied, as (region, flags, Unix milliseconds) in the order the regions logged them (region A's lines, then B's: sort by the time).</summary>
+            public List<(string Region, uint Flags, long UnixMilliseconds)> ControlApplies = new List<(string, uint, long)>();
+            /// <summary>An object crossing's transit as the region entered logged it: (region, milliseconds from the sender's suspend to its send, milliseconds from the receipt to the add).</summary>
+            public List<(string Region, double SenderMilliseconds, double ReceiverMilliseconds)> ObjectTransits = new List<(string, double, double)>();
+            /// <summary>What the region entered moved the object on by: the milliseconds from its receipt to its physics resuming.</summary>
+            public List<(string Region, double Milliseconds)> Interpolations = new List<(string, double)>();
             /// <summary>The server's end of the crossing: (region, kind, outcome, reason, milliseconds).</summary>
             public List<(string Region, string Kind, string Outcome, string Reason, double Milliseconds)> Ends = new List<(string, string, string, string, double)>();
             public bool Clean { get { return Outcome == "clean"; } }
@@ -404,15 +441,45 @@ namespace Halcyon.IntegrationTests.Viewer
         private static readonly Regex PhaseLine = new Regex(@"\[CROSSING\]: (?<id>[0-9a-f-]{36}) (?<kind>\w+) phase (?<phase>\w+) took (?<ms>[0-9.]+) ms", RegexOptions.Compiled);
         private static readonly Regex EndLine = new Regex(@"\[CROSSING\]: (?<id>[0-9a-f-]{36}) (?<kind>\w+) (?<outcome>\w+) \((?<reason>\w+)\) after (?<ms>[0-9.]+) ms", RegexOptions.Compiled);
 
+        private static readonly Regex ControlLine = new Regex(@"\[CROSSING\]: (?<id>[0-9a-f-]{36}) controls (?<flags>[0-9A-F]+) applied at (?<ms>[0-9]+)", RegexOptions.Compiled);
+        private static readonly Regex TransitLine = new Regex(@"\[CROSSING\]: (?<id>[0-9a-f-]{36}) object transit: (?<sender>[0-9.]+) ms from the suspend to the send, (?<receiver>[0-9.]+) ms from the receipt to the add", RegexOptions.Compiled);
+        private static readonly Regex InterpolatedLine = new Regex(@"\[CROSSING\]: (?<id>[0-9a-f-]{36}) object interpolated for (?<ms>[0-9]+) ms from its receipt", RegexOptions.Compiled);
+
+        /// <summary>The ends of the regions' logs as they are now: where a session that reuses an account starts reading them (the account's earlier sessions are above it).</summary>
+        private (int A, int B) LogMarks() { return (m_regionA.Output().Length, m_regionB.Output().Length); }
+
         private void ReadServerTimings(CrossingRun run, params UUID[] subjects)
         {
-            foreach ((ChildProcess process, string name) in new[] { (m_regionA, m_nameA), (m_regionB, m_nameB) })
+            ReadServerTimings(run, (0, 0), subjects);
+        }
+
+        private void ReadServerTimings(CrossingRun run, (int A, int B) from, params UUID[] subjects)
+        {
+            foreach ((ChildProcess process, string name, int start) in new[] { (m_regionA, m_nameA, from.A), (m_regionB, m_nameB, from.B) })
             {
                 string output = process.Output();
-                foreach (string line in output.Split('\n'))
+                foreach (string line in output.Substring(Math.Min(start, output.Length)).Split('\n'))
                 {
                     if (!line.Contains("[CROSSING]", StringComparison.Ordinal))
                         continue;
+                    Match control = ControlLine.Match(line);
+                    if (control.Success && subjects.Any(s => s.ToString() == control.Groups["id"].Value))
+                    {
+                        run.ControlApplies.Add((name, Convert.ToUInt32(control.Groups["flags"].Value, 16), long.Parse(control.Groups["ms"].Value, CultureInfo.InvariantCulture)));
+                        continue;
+                    }
+                    Match transit = TransitLine.Match(line);
+                    if (transit.Success && subjects.Any(s => s.ToString() == transit.Groups["id"].Value))
+                    {
+                        run.ObjectTransits.Add((name, double.Parse(transit.Groups["sender"].Value, CultureInfo.InvariantCulture), double.Parse(transit.Groups["receiver"].Value, CultureInfo.InvariantCulture)));
+                        continue;
+                    }
+                    Match interpolated = InterpolatedLine.Match(line);
+                    if (interpolated.Success && subjects.Any(s => s.ToString() == interpolated.Groups["id"].Value))
+                    {
+                        run.Interpolations.Add((name, double.Parse(interpolated.Groups["ms"].Value, CultureInfo.InvariantCulture)));
+                        continue;
+                    }
                     Match phase = PhaseLine.Match(line);
                     if (phase.Success && subjects.Any(s => s.ToString() == phase.Groups["id"].Value))
                     {
@@ -450,6 +517,15 @@ namespace Halcyon.IntegrationTests.Viewer
                 return "no updates";
             if (track.LowestZ < scenario.Floor)
                 return "fell through";
+            if (scenario.Stop)
+            {
+                // A stop is a crossing or not by design (the release is before the border or just past it): what matters is that it did not bounce back or leave the viewer behind.
+                if (track.BorderPasses >= 2)
+                    return "bounced back";
+                if (track.BorderPasses == 1 && current != newRegion)
+                    return "left behind (the viewer's own region is " + current + ")";
+                return track.BorderPasses == 1 ? "crossed" : "stopped before the border";
+            }
             if (track.BorderPasses == 0)
                 return "stuck at the border";
             if (track.BorderPasses >= 2)
@@ -482,9 +558,9 @@ namespace Halcyon.IntegrationTests.Viewer
             });
         }
 
-        private async Task<CrossingRun> CrossOnce(Scenario scenario, bool east, int repetition)
+        private async Task<CrossingRun> CrossOnce(Scenario scenario, bool east, int repetition, ViewerAccount reuse = null, Func<Recorder, CrossingRun, Task> during = null)
         {
-            CrossingRun run = new CrossingRun { Scenario = scenario.Name + m_latency.Label, East = east, Repetition = repetition, Load = LoadNow(), LatencyMilliseconds = m_latency.OneWayMilliseconds };
+            CrossingRun run = new CrossingRun { Scenario = scenario.Name + m_latency.Label, East = east, Repetition = repetition, Load = LoadNow(), LatencyMilliseconds = m_latency.OneWayMilliseconds, LogMarks = LogMarks() };
             string home = east ? m_nameA : m_nameB, other = east ? m_nameB : m_nameA;
             double originX = m_blockX * 256.0, originY = 1000 * 256.0;
             double yaw = east ? 0.0 : Math.PI;
@@ -495,7 +571,7 @@ namespace Halcyon.IntegrationTests.Viewer
             if (scenario.Vehicle && scenario.Angle != 0)
                 lane = scenario.Lane - Math.Tan(scenario.Angle * Math.PI / 180.0) * scenario.Approach;
 
-            ViewerAccount account = await World.CreateReturningAccount();
+            ViewerAccount account = reuse ?? await World.CreateReturningAccount();
             string start = string.Format(CultureInfo.InvariantCulture, "{0:0}&{1:0}&{2:0}", startLocalX, lane, scenario.Height);
             GodRezObjectTests.Visitor visitor = await GodRezObjectTests.Visitor.Enter(account, home, start, client =>
             {
@@ -512,9 +588,15 @@ namespace Halcyon.IntegrationTests.Viewer
                 using (Recorder recorder = new Recorder(client, originX, originY, m_latency))
                 {
                     if (scenario.Vehicle)
-                        subjects = await DriveVehicle(scenario, east, visitor, recorder, run);
+                        subjects = await DriveVehicle(scenario, east, visitor, recorder, run, during);
                     else
                         subjects = await MoveOnFoot(scenario, east, yaw, recorder);
+                    if (!double.IsNaN(recorder.ReleaseT))
+                    {
+                        run.DecisionT = recorder.ReleaseT;
+                        run.DecisionUnixMilliseconds = recorder.UnixMillisecondsAt(recorder.ReleaseT);
+                        run.DecisionX = recorder.ReleaseX;
+                    }
 
                     run.AvatarSeries = recorder.Avatar;
                     run.VehicleSeries = recorder.Vehicle;
@@ -535,7 +617,9 @@ namespace Halcyon.IntegrationTests.Viewer
                 }
 
                 await Task.Delay(500);
-                ReadServerTimings(run, subjects);
+                ReadServerTimings(run, run.LogMarks, subjects);
+                run.Subjects = subjects;
+                run.Extra = Interpret(scenario, east, run);
             }
             finally
             {
@@ -566,11 +650,13 @@ namespace Halcyon.IntegrationTests.Viewer
             }
 
             double moving = recorder.Now;
+            double releaseX = double.NaN;
             while (recorder.Now - moving < 60)
             {
                 // The region sends an update when the avatar's motion changes, not while it moves steadily (the viewer extrapolates), so where the avatar is now is its last report plus the time since at the velocity it gave.
                 CrossingSample last = recorder.LastAvatar;
                 double now = last.X + last.Vx * (recorder.Now - last.T);
+                releaseX = now;
                 if (last.Region != null && (east ? now >= target : now <= target))
                     break;
                 bool up = false;
@@ -580,24 +666,26 @@ namespace Halcyon.IntegrationTests.Viewer
                     up = true;
                 }
                 recorder.Send(true, scenario.Fly, up, yaw, scenario.Run || scenario.Fast);
-                await Task.Delay(scenario.Jump && jumped ? 40 : 100);
+                await Task.Delay(scenario.Jump && jumped ? 40 : scenario.MoveCadence);
             }
 
             double released = recorder.Now;
+            recorder.ReleaseT = released;
+            recorder.ReleaseX = releaseX;
             while (recorder.Now - released < 7)
             {
                 recorder.Send(false, scenario.Fly, false, yaw, scenario.Run || scenario.Fast);
                 CrossingSample last = recorder.LastAvatar;
                 if (last.T > released && Math.Abs(last.Vx) < 0.1 && Math.Abs(last.Vy) < 0.1 && Math.Abs(last.Vz) < 0.1)
                     break;
-                await Task.Delay(100);
+                await Task.Delay(scenario.ReleaseCadence);
             }
             await Task.Delay(700);
             return new[] { self };
         }
 
         /// <summary>Rezzes the vehicle with the script, sits on it, and lets it carry the avatar across.</summary>
-        private async Task<UUID[]> DriveVehicle(Scenario scenario, bool east, GodRezObjectTests.Visitor visitor, Recorder recorder, CrossingRun run)
+        private async Task<UUID[]> DriveVehicle(Scenario scenario, bool east, GodRezObjectTests.Visitor visitor, Recorder recorder, CrossingRun run, Func<Recorder, CrossingRun, Task> during = null)
         {
             GridClient client = visitor.Viewer.Client;
             double distance = scenario.Approach + scenario.Beyond;
@@ -605,7 +693,8 @@ namespace Halcyon.IntegrationTests.Viewer
             string text = File.ReadAllText(Path.Combine(HalcyonDatabase.RepositoryRoot, "tests", "Halcyon.ViewerTests", "crossing-vehicle.lsl"))
                 .Replace("float SPEED = 10.0;", "float SPEED = " + scenario.Speed.ToString("0.0###", CultureInfo.InvariantCulture) + ";")
                 .Replace("float HEADING = 0.0;", "float HEADING = " + ((east ? 0.0 : 180.0) + (east ? scenario.Angle : -scenario.Angle)).ToString("0.0###", CultureInfo.InvariantCulture) + ";")
-                .Replace("float LIFE = 20.0;", "float LIFE = " + life.ToString("0.0###", CultureInfo.InvariantCulture) + ";");
+                .Replace("float LIFE = 20.0;", "float LIFE = " + life.ToString("0.0###", CultureInfo.InvariantCulture) + ";")
+                .Replace("integer STEERABLE = 0;", "integer STEERABLE = " + (scenario.Steerable ? "1" : "0") + ";");
 
             LibreMetaverse.Primitive box = await GodRezObjectTests.RezBox(visitor.Viewer, visitor.Account);
             Vector3 place = client.Self.SimPosition + new Vector3(0, 1.5f, 5.0f);
@@ -619,7 +708,16 @@ namespace Halcyon.IntegrationTests.Viewer
             await LoginTests.WaitFor(() => visitor.HasHeard("seated"), "the vehicle's script to see the avatar sit");
             double seated = recorder.Now;
             await LoginTests.WaitFor(() => visitor.HasHeard("driving"), "the vehicle to start");
-            await Task.Delay(TimeSpan.FromSeconds(Math.Max(0.5, life - 1.5 - 1.0)));   // until just before the vehicle removes itself
+            double driving = recorder.Now;
+            if (during != null)
+            {
+                await during(recorder, run);   // the scenario drives the controls itself and says when it is done
+                double remaining = life - 1.5 - 1.0 - (recorder.Now - driving);   // then the vehicle runs on to the end of its life, as it does without
+                if (remaining > 0.2)
+                    await Task.Delay(TimeSpan.FromSeconds(remaining));
+            }
+            else
+                await Task.Delay(TimeSpan.FromSeconds(Math.Max(0.5, life - 1.5 - 1.0)));   // until just before the vehicle removes itself
             run.Notes += "seated at t=" + seated.ToString("0.0", CultureInfo.InvariantCulture) + "; ";
             await Task.Delay(700);
             return new[] { box.ID, client.Self.AgentID };
@@ -629,7 +727,7 @@ namespace Halcyon.IntegrationTests.Viewer
         // The table
         // ---------------------------------------------------------------------------------------------------------------------------------------------------------------
 
-        internal async Task<List<CrossingRun>> Measure(Scenario scenario, int repetitions = 0)
+        internal async Task<List<CrossingRun>> Measure(Scenario scenario, int repetitions = 0, ViewerAccount reuse = null, Func<Scenario, bool, Func<Recorder, CrossingRun, Task>> during = null, bool retryHarnessFailures = false)
         {
             List<CrossingRun> runs = new List<CrossingRun>();
             if (repetitions <= 0)
@@ -638,14 +736,14 @@ namespace Halcyon.IntegrationTests.Viewer
             {
                 foreach (bool east in new[] { true, false })
                 {
-                    CrossingRun run;
-                    try
+                    CrossingRun run = await CrossOrFail(scenario, east, i, reuse, during);
+                    if (retryHarnessFailures && (run.Outcome.StartsWith("harness failed", StringComparison.Ordinal) || run.Outcome == "disconnected" || run.Outcome.StartsWith("refused", StringComparison.Ordinal)))
                     {
-                        run = await CrossOnce(scenario, east, i);
-                    }
-                    catch (Exception e)
-                    {
-                        run = new CrossingRun { Scenario = scenario.Name + m_latency.Label, East = east, Repetition = i, Outcome = "harness failed: " + e.GetType().Name, Notes = e.Message, Load = LoadNow(), LatencyMilliseconds = m_latency.OneWayMilliseconds };
+                        // The harness did not get a viewer to the neighbour, or the session dropped: that is not a number about crossings. Say so, and try the same crossing once more.
+                        TestContext.Out.WriteLine(Line(run));
+                        CrossingRun again = await CrossOrFail(scenario, east, i, reuse, during);
+                        again.Notes = "retried after \"" + run.Outcome + "\"; " + again.Notes;
+                        run = again;
                     }
                     runs.Add(run);
                     lock (m_runs)
@@ -657,6 +755,18 @@ namespace Halcyon.IntegrationTests.Viewer
             TestContext.Out.WriteLine(Table(runs));
             WriteArtifacts();
             return runs;
+        }
+
+        private async Task<CrossingRun> CrossOrFail(Scenario scenario, bool east, int repetition, ViewerAccount reuse, Func<Scenario, bool, Func<Recorder, CrossingRun, Task>> during)
+        {
+            try
+            {
+                return await CrossOnce(scenario, east, repetition, reuse, during?.Invoke(scenario, east));
+            }
+            catch (Exception e)
+            {
+                return new CrossingRun { Scenario = scenario.Name + m_latency.Label, East = east, Repetition = repetition, Outcome = "harness failed: " + e.GetType().Name, Notes = e.Message, Load = LoadNow(), LatencyMilliseconds = m_latency.OneWayMilliseconds };
+            }
         }
 
         internal static string F(double v, string format = "0.00")
@@ -676,6 +786,12 @@ namespace Halcyon.IntegrationTests.Viewer
                 text.AppendFormat(CultureInfo.InvariantCulture, "\n    server {0} {1} phase {2}: {3:0.0} ms", p.Region, p.Kind, p.Phase, p.Milliseconds);
             foreach (var e in r.Ends)
                 text.AppendFormat(CultureInfo.InvariantCulture, "\n    server {0} {1} {2} ({3}) after {4:0.0} ms", e.Region, e.Kind, e.Outcome, e.Reason, e.Milliseconds);
+            foreach (var t in r.ObjectTransits)
+                text.AppendFormat(CultureInfo.InvariantCulture, "\n    server {0} object transit: {1:0.0} ms from the suspend to the send, {2:0.0} ms from the receipt to the add", t.Region, t.SenderMilliseconds, t.ReceiverMilliseconds);
+            foreach (var i in r.Interpolations)
+                text.AppendFormat(CultureInfo.InvariantCulture, "\n    server {0} object interpolated for {1:0} ms from its receipt", i.Region, i.Milliseconds);
+            if (r.Extra.Length > 0)
+                text.Append("\n    ").Append(r.Extra);
             return text.ToString();
         }
 
@@ -718,6 +834,23 @@ namespace Halcyon.IntegrationTests.Viewer
                     text.AppendFormat(CultureInfo.InvariantCulture, "| {0} | {1} {2} | {3} | {4} |\n", scenario.Key, phase.Key.Item1, phase.Key.Item2, phase.Count(), Cell(CrossingAnalysis.Spread(phase.Select(p => p.Ms)), "0.0"));
                 foreach (IGrouping<(string, string), (string Kind, string Outcome, double Ms)> end in scenario.SelectMany(r => r.Ends.Select(e => (e.Kind, e.Outcome, e.Milliseconds))).GroupBy(e => (e.Kind, e.Outcome)))
                     text.AppendFormat(CultureInfo.InvariantCulture, "| {0} | {1} total ({2}) | {3} | {4} |\n", scenario.Key, end.Key.Item1, end.Key.Item2, end.Count(), Cell(CrossingAnalysis.Spread(end.Select(e => e.Ms)), "0.0"));
+            }
+            // The object's transit time (handoff brief 63c-0): what the sender counted from the suspend of the object's physics to its message, the region entered's from the receipt to the add, and what it moved the object on by.
+            IGrouping<string, CrossingRun>[] withTransits = runs.GroupBy(r => r.Scenario).Where(g => g.Any(r => r.ObjectTransits.Count > 0)).ToArray();
+            if (withTransits.Length > 0)
+            {
+                text.AppendLine();
+                text.AppendLine("| scenario | object transit | runs | ms min / median / max |");
+                text.AppendLine("| --- | --- | --- | --- |");
+                foreach (IGrouping<string, CrossingRun> scenario in withTransits)
+                {
+                    (string Region, double Sender, double Receiver)[] transits = scenario.SelectMany(r => r.ObjectTransits.Select(t => (t.Region, t.SenderMilliseconds, t.ReceiverMilliseconds))).ToArray();
+                    text.AppendFormat(CultureInfo.InvariantCulture, "| {0} | sender: from the suspend to the send | {1} | {2} |\n", scenario.Key, transits.Length, Cell(CrossingAnalysis.Spread(transits.Select(t => t.Sender)), "0.0"));
+                    text.AppendFormat(CultureInfo.InvariantCulture, "| {0} | region entered: from the receipt to the add | {1} | {2} |\n", scenario.Key, transits.Length, Cell(CrossingAnalysis.Spread(transits.Select(t => t.Receiver)), "0.0"));
+                    double[] interpolated = scenario.SelectMany(r => r.Interpolations.Select(i => i.Milliseconds)).ToArray();
+                    if (interpolated.Length > 0)
+                        text.AppendFormat(CultureInfo.InvariantCulture, "| {0} | region entered: the interpolation, from the receipt to the physics resuming | {1} | {2} |\n", scenario.Key, interpolated.Length, Cell(CrossingAnalysis.Spread(interpolated), "0.0"));
+                }
             }
             return text.ToString();
         }
