@@ -6,7 +6,7 @@ namespace Halcyon.WireCompare.Leap
 {
     /// <summary>
     /// The closed set of codes a harness operation's error is mapped to (brief 66). The patch words its errors in a few dozen sentences; the driver keeps **a code of this set and never the viewer's words**. A sentence it does not know
-    /// (another version of the patch, or words around one of its own) is <c>other</c>.
+    /// (another version of the patch, or words around one of its own) is <c>refused</c>, so that an unknown error of a put counts toward the stop after two refused puts in a row; <c>other</c> is the code of an error with no words.
     /// </summary>
     internal static class HarnessCodes
     {
