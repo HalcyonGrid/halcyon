@@ -1,10 +1,10 @@
 # 0046. Requests between regions are signed: a secret per region from the grid server, a key per pair, a time and a nonce
 
-- Status: Proposed (2026-11-22; the owner accepts)
+- Status: **Shelved 2026-11-22: the owner runs every region on a grid and accepts no third-party regions, so a region is trusted and the grid key is enough; this design is kept for the day regions are run by other operators. Not to be built unless the owner reopens it.** Proposed (2026-11-22; the owner accepts), not accepted.
 - Date: 2026-11-22
 - Decided by: the owner, on acceptance (handoff brief 64 stage 64c, designed together with ADR 0045; the design is the worker's)
 - Refines: 0032 (the grid server's new duty, and its scaling position)
-- Read with: 0045 (the messages of a smooth crossing are signed only)
+- Read with: 0045 (as first drafted, its messages were to be signed only; ADR 0045 was revised on 2026-11-22 to use the grid-key channel and no longer depends on this record)
 
 ## Context
 

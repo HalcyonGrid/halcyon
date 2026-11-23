@@ -494,7 +494,7 @@ A start-up gate that exits on a failed key check cannot be driven from a test, s
 
 Stage a made the key mandatory and checked it before any body was read. A holder of the real key could still log in as any avatar, rez any object, delete any object and point a region at an address of
 its choosing. Stage b makes the receiving region check **what it can know for itself** instead of believing a message, so that the key is no longer a licence for those things. **It does not replace the key**:
-a region still cannot tell that a message came from the neighbour it names (that is the signature of stage c); what changed is how much a message is believed once it is accepted.
+a region still cannot tell that a message came from the neighbour it names (a signature, stage c, would tell it; stage c is shelved, see the trust model above and the note after the questions below); what changed is how much a message is believed once it is accepted.
 
 **Fixed, by item.**
 
@@ -535,7 +535,7 @@ a region still cannot tell that a message came from the neighbour it names (that
 - **The key is still a bearer secret** that works for every request, in clear text on plain HTTP, and a holder can still send anything the receiving region cannot check for itself. In particular: **who a message
   is from** (a holder of the key can announce itself as any registered neighbour, make a registered neighbour look down for up to a heartbeat (5 minutes) with a down message, and send an update for any avatar
   who has a child agent here); the **owner, creator and permissions** of an object that crosses are the sender's claim (the region checks that the owner exists, not that the object had those permissions when it
-  left; a check against the sender needs a confirmation from the sender, which is stage c's authenticated channel); a script's **state** (its variables and position: data for the compiled script, bounded by the VM's
+  left; a check against the sender needs a confirmation from the sender, which only stage c's authenticated channel would give, and stage c is shelved: a region on the grid is trusted); a script's **state** (its variables and position: data for the compiled script, bounded by the VM's
   own limits) crosses as the sender wrote it; the **appearance** of an update (what the viewer draws) and the avatar's **position, velocity and control flags** are the sender's. `DELETE /agent/<id>/<handle>/` closed
   any agent's connection in a region for a holder of the key (a kick); it now closes child agents only (see the loose ends below).
 - **That an attachment is one the avatar is wearing is still the sender's claim.** The region now checks that the item an attachment names is an object in the avatar's own inventory and is not worn already (below), but
@@ -550,14 +550,14 @@ a region still cannot tell that a message came from the neighbour it names (that
 
 - *Attachments, "worn".* The inventory check that was asked about here is made (the item is the avatar's own, an object, not worn already: below). Checking that the avatar *wears* the item needs the avatar's stored
   appearance, and a teleport saves the appearance before the attachments have all been written to it (the code says so where it saves it again after the crossing), so the check would drop legitimate attachments.
-  **Recommendation: leave it to stage c's signed message**; the remaining forgery is bounded to an object item the avatar owns being overwritten with an object the avatar owns.
-- *Permissions of a crossing object.* Making an object carry only the owner and permissions it left with needs the sender's confirmation (a callback or a signed body). **Recommendation: stage c's signature
-  covers it**; until then the owner must exist and everything else is the sender's claim.
+  **Recommendation: leave it, as a region on the grid is trusted** (stage c's signed message is shelved); the remaining forgery is bounded to an object item the avatar owns being overwritten with an object the avatar owns.
+- *Permissions of a crossing object.* Making an object carry only the owner and permissions it left with needs the sender's confirmation (a callback or a signed body). **Recommendation: leave it, as a region on the grid is trusted** (stage c's
+  signature is shelved, and would cover it if regions were run by other operators): the owner must exist and everything else is the sender's claim.
 - *Compiled scripts on the wire.* They are dropped, so a script is compiled on the receiving region the first time it runs there (the compiled cache is shared by asset id afterwards). If that proves too slow for a
-  vehicle that crosses into a region it has never been in, **the recommendation is to accept bytecode again only when stage c's signature says it came from a region of the grid**, not to add a verifier.
+  vehicle that crosses into a region it has never been in, **the recommendation is to accept bytecode again only if the trust model changes and stage c's signature (shelved) says it came from a region of the grid**, not to add a verifier; on a grid whose regions are all the owner's, the cost is the compile time and nothing more.
 - *The `/object/` route.* Removed. If an older release in your grid still sends to it (none of this repository's senders does), restore it only behind the same checks as `/object2/`.
 
-Stage c, the signed requests that answer "who a message is from", is designed in [ADR 0046](adr/0046-requests-between-regions-are-signed.md) (Proposed, not built): a secret per region from the grid server, a key per pair of regions, a time and a nonce on every request, and a release in which both the signature and the grid key are accepted.
+Stage c, the signed requests that answer "who a message is from", is designed in [ADR 0046](adr/0046-requests-between-regions-are-signed.md) (Proposed and **shelved 2026-11-22**: the owner runs every region on a grid and accepts no third-party regions, so the grid key is enough; the design is the one to start from if the trust model changes, and is not to be built unless the owner reopens it): a secret per region from the grid server, a key per pair of regions, a time and a nonce on every request, and a release in which both the signature and the grid key are accepted.
 
 ### Found in review of stage b, and fixed
 
