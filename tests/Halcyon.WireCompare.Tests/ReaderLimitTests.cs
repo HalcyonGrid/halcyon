@@ -250,6 +250,42 @@ namespace Halcyon.WireCompare.Tests
             }
         }
 
+        /// <summary>The numbers the guide's "Memory of a comparison" states: what the reader keeps of a signature at the reducer's default limit of 500000 packets. Run it by name.</summary>
+        [Test]
+        [Explicit("prints the memory the guide states")]
+        [TestCase(500_000, 5)]
+        [TestCase(1_200_000, 1)]
+        public void Print_the_memory_of_a_signature_at_the_default_packet_limit(int packets, int ownEvery)
+        {
+            IEnumerable<string> Lines()
+            {
+                yield return new Sig().Header(packets);
+                for (int i = 0; i < packets; i++)
+                {
+                    long t = i * 3000L;
+                    if (i % ownEvery == 0)
+                    {
+                        yield return "{\"k\":\"pkt\",\"t\":" + t + ",\"dir\":\"in\",\"circ\":1,\"seq\":" + i + ",\"rel\":false,\"res\":false,\"zc\":false,\"acks\":0,\"name\":\"ImprovedTerseObjectUpdate\",\"acked\":[],\"shape\":{},\"own\":{\"pos\":[1.5,2.5,3.5],\"vel\":[1,0,0],\"acc\":[0,0,0],\"rot\":[0,0,0,1],\"av\":[0,0,0],\"dil\":1}}";
+                    }
+                    else
+                    {
+                        yield return "{\"k\":\"pkt\",\"t\":" + t + ",\"dir\":\"out\",\"circ\":1,\"seq\":" + i + ",\"rel\":" + (i % 3 == 0 ? "true" : "false") + ",\"res\":false,\"zc\":false,\"acks\":0,\"size\":80,\"name\":\"AgentUpdate\",\"acked\":[],\"shape\":{\"AgentData\":{\"n\":1,\"f\":{\"ControlFlags\":{\"set\":1,\"d\":1,\"min\":1,\"max\":1},\"AgentID\":{\"set\":1,\"d\":1,\"a\":[\"self\"]}}}}}";
+                    }
+                }
+            }
+
+            GC.Collect();
+            long before = GC.GetTotalMemory(true);
+            System.Diagnostics.Stopwatch clock = System.Diagnostics.Stopwatch.StartNew();
+            LoadedRun run = SignatureLoader.Load(new GeneratedReader(Lines()), Vocabulary.Default);
+            clock.Stop();
+            long after = GC.GetTotalMemory(true);
+            GC.KeepAlive(run);
+            Assert.That(run.Refusal, Is.Null, run.Refusal);
+            TestContext.Out.WriteLine(packets + " packets (" + (packets / ownEvery) + " own updates): kept " + ((after - before) / 1_000_000).ToString(CultureInfo.InvariantCulture) + " MB, read in " + clock.Elapsed.TotalSeconds.ToString("0.0", CultureInfo.InvariantCulture)
+                + " s, peak working set of the process " + (System.Diagnostics.Process.GetCurrentProcess().PeakWorkingSet64 / 1_000_000).ToString(CultureInfo.InvariantCulture) + " MB");
+        }
+
         [Test]
         public void A_hostile_file_that_pairs_every_block_with_every_field_in_every_phase_is_kept_to_the_messages_real_pairs()
         {

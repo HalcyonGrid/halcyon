@@ -482,9 +482,23 @@ the verdict of a report and never the numbers in it.
 | `SpanCount` | 1 spans | a movement key's number of presses is the scenario's; one more or less is the owner's hand |
 | `ReliableShare` | 0.05 of the packets | the share of reliable packets in a direction is set by which messages are sent and is steady to a few per cent |
 | `Resends` | 25 % or 2 packets | resends follow packet loss, which a network gives and a grid does not |
+| `ListCap` | 25 | rows of one list in the report (a shape list holds 100): a list is as long as the capture is, so the rest is one row that says how many and carries their worst verdict |
+| `LargestCorrections` | 10 | the largest corrections a phase lists, with their time and sequence number: enough to find the event in the capture |
+| `MaxSequenceNames` | 300 | the order of first occurrences lists at most this many messages of a phase (the library has a few hundred; a real phase has dozens); a phase with more says how many were left out |
+| `ZeroSpeed` | 0.01 m/s | a reported horizontal speed at or under a centimetre a second is a standing avatar (the encoded velocity's step is 0.004 m/s): a gap in its updates is not a stall |
+| `EqualWithin` | 0.000000001 | two numbers closer than this are the same (floating-point noise of a quotient), whatever the tolerance |
+| `MaxRecords` | 2000000 | the most records (and lines of a kind the reader does not know) a signature may hold: four times the reducer's default limit of 500000 packets, so a signature the reducer wrote is always read and a file that is only long is not |
+| `MaxLineChars` | 1048576 | the longest line, in characters: a line the reducer writes is a few kilobytes, so this is two orders above it, and a line that never ends cannot fill the memory |
+| `MaxBytes` | 384 MiB | the most characters of a signature the reader takes: about twice the 200 MB a reduce at its default limit writes for a walking scenario. It bounds the time (about a minute for a file this size); the memory is bounded by the record and key limits |
+| `MaxPhases` | 200 | the most phases (markers): a scenario has a dozen, and every phase holds a set of fields of its own |
+| `MaxShapeKeys` | 500000 | the most distinct (phase, message, block and field) keys the comparer keeps of one signature: a few tens of megabytes at the limit, where a file that pairs every block with every field of the library in every phase would need gigabytes (only the pairs a message really has are accepted at all) |
 
-The limits of the reader are in the same block: a signature of more than 2,000,000 records, a line longer than 1,048,576 characters, a file of more than 2 GiB and more than 200 phases are refused. The comparer reads a signature a record at a time and keeps a few words of each packet, so a signature at the reducer's default limit is read in
-modest memory.
+The limits of the reader are in the same block, with their reasons (the last rows of the table): a signature of more than 2,000,000 records (a line of a kind the reader does not know counts as a record), a line longer than 1,048,576 characters, a file of more than 384 MiB, more than 200 phases or more than 500,000 distinct (phase, message, field) keys is refused, with a fixed sentence and without reading further. A damaged line stops the read where it is. The limits are an argument of the reader, and a test reaches each one with a small input and the one just inside it.
+
+### Memory of a comparison
+
+The comparer reads a signature a record at a time and keeps a few words of each packet and, per phase, one small record per field a message really has (a block and a field are accepted only as a pair the message's own class holds, and each key is one shared string), so what a signature costs follows its packets and not its file. Measured (`ReaderLimitTests`, run by name): a signature at the reducer's default limit of 500,000 packets, a fifth of them own updates, is
+kept in **66 MB** (the process peaked near 240 MB while reading it, about nine seconds); the most a file within the limits can cost is about **390 MB** kept (1.2 million records, every one an own update: a 384 MiB file holds no more), and two signatures are held together. A hostile file that pairs every block with every field of the library in twenty phases, 130 MB of it, is kept in one megabyte; before the pair check and the key limit a file of that kind, 300 MB of it, took 1.5 GB for one signature (about five times the file).
 
 ## What is and is not comparable
 
@@ -496,6 +510,7 @@ modest memory.
 - **Viewers.** The report's header carries the viewer-build label of both runs and warns when they differ. See "Calibration" below.
 - **The Halcyon commit** of a Halcyon run is in the header; the report warns when the two Halcyon runs were taken against different commits. It does not look at the repository, so whether a run is of the *current* commit is for you to check against the commit in the header.
 - **HTTP.** A signature holds UDP only (see "What a signature cannot see"): a difference in what arrives over the event queue or a capability is not here.
+- **A file that was cut** is detected when the header counts more packets than the file holds, and not otherwise: a cut at a line boundary that removes only marker or origin lines (which the header does not count) reads as complete, and a signature carries no trailer that would say so. A record that comes before the header is counted and left out, with a warning.
 - **Records of a kind this comparer does not read** (a later schema's) are counted and left out; everything else is compared. A schema other than 3 is refused, because positions and sequence numbers changed meaning between schemas.
 
 ## Privacy of a report

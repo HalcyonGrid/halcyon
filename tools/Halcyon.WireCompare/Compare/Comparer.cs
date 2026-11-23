@@ -233,6 +233,8 @@ namespace Halcyon.WireCompare.Compare
         {
             if (run.UnknownKinds > 0)
                 w.Add(Int(run.UnknownKinds) + " line(s) in " + side + " are records of a kind this comparer does not read: they were left out and everything else was compared.");
+            if (run.BeforeHeader > 0)
+                w.Add(Int(run.BeforeHeader) + " record(s) in " + side + " come before the header and were left out: the header is the first line of a signature the reducer writes, so the file may have been put together by hand.");
             if (run.OutOfOrder > 0)
                 w.Add(Int(run.OutOfOrder) + " record(s) in " + side + " have a time earlier than the one before: timings that depend on order may be off.");
             if (run.UnrecognisedNames > 0)

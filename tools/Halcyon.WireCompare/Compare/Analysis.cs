@@ -67,9 +67,6 @@ namespace Halcyon.WireCompare.Compare
     /// <summary>The plain functions of the comparison, over the records of a run: no state, no input but their arguments.</summary>
     internal static class Analysis
     {
-        /// <summary>A reported speed at or under this is a standing avatar (the encoded velocity's step is 0.004 m/s).</summary>
-        private const double ZeroSpeed = 0.01;
-
         /// <summary>The nearest-rank percentile of a sorted list (the one <c>show</c> uses).</summary>
         public static double Percentile(List<double> sorted, double percent)
         {
@@ -167,7 +164,7 @@ namespace Halcyon.WireCompare.Compare
                 double gapMs = (samples[i].T - samples[i - 1].T) / 1000.0;
                 double[] v = samples[i - 1].Velocity;
                 double speed = Math.Sqrt(v[0] * v[0] + v[1] * v[1] + v[2] * v[2]);
-                if (gapMs > Thresholds.StallGapMs && speed > ZeroSpeed)
+                if (gapMs > Thresholds.StallGapMs && speed > Thresholds.ZeroSpeed)
                     stalls++;
             }
 

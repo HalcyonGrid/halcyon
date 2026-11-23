@@ -64,7 +64,7 @@ namespace Halcyon.WireCompare.Tests
 
             CompareResult circuit = Against(text.Replace("\"circ\":1,", "\"circ\":4294967297,"));
             Assert.That(circuit.ExitCode, Is.EqualTo(2));
-            Assert.That(circuit.Refusal, Does.Contain("truncated"), "the packet lines are refused, and the header counts packets the file does not hold");
+            Assert.That(circuit.Refusal, Does.Contain("damaged"), "the first packet line is refused and the read stops there");
         }
 
         [Test]

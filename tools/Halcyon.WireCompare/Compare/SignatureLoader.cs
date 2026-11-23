@@ -259,6 +259,9 @@ namespace Halcyon.WireCompare.Compare
         /// <summary>Records whose time is earlier than the one before.</summary>
         public int OutOfOrder { get; set; }
 
+        /// <summary>Records that came before the header: they are left out (the header is the first line of a signature the reducer writes).</summary>
+        public int BeforeHeader { get; set; }
+
         /// <summary>Lines of a kind this comparer does not read (a later schema's records).</summary>
         public int UnknownKinds { get; set; }
 
@@ -406,7 +409,7 @@ namespace Halcyon.WireCompare.Compare
             ReadSummary summary;
             try
             {
-                summary = SignatureReader.Stream(new BoundedReader(reader, limits), builder.OnHeader, builder.OnRecord);
+                summary = SignatureReader.Stream(new BoundedReader(reader, limits), builder.OnHeader, builder.OnRecord, builder.OnUnknownKind, stopAtRejected: true);
             }
             catch (LoadLimitException e)
             {
@@ -430,14 +433,14 @@ namespace Halcyon.WireCompare.Compare
             }
 
             builder.Finish();
+            if (summary.Rejected > 0 || builder.Malformed > 0)
+                return Refused("it holds lines that are damaged or outside the closed schema (the lines are not shown; the read stops at the first).");
+            if (builder.Mislabelled > 0)
+                return Refused("its header says it is share-safe, but it holds what a share-safe signature drops (sizes, block counts, fields or object lists of the messages that fingerprint a region): it is mislabelled, and a comparison would take a dropped field for a default. Reduce the capture again with --share-safe.");
             if (run.Packets.Count < run.Header.Packets)
                 return Refused("it is truncated: its header counts more packets than the file holds.");
             if (run.Packets.Count > run.Header.Packets)
                 return Refused("it holds more packets than its header counts.");
-            if (builder.Mislabelled > 0)
-                return Refused("its header says it is share-safe, but it holds what a share-safe signature drops (sizes, block counts, fields or object lists of the messages that fingerprint a region): it is mislabelled, and a comparison would take a dropped field for a default. Reduce the capture again with --share-safe.");
-            if (summary.Rejected > 0 || builder.Malformed > 0)
-                return Refused("it holds lines that are damaged or outside the closed schema (the lines are not shown).");
 
             run.UnknownKinds = summary.UnknownKinds;
             return new LoadedRun { Run = run };
@@ -502,10 +505,21 @@ namespace Halcyon.WireCompare.Compare
                 _run.Shapes.Add(new Dictionary<string, MessageAgg>(StringComparer.Ordinal));
             }
 
+            /// <summary>A line of a kind the reader does not know is a record all the same, as far as the limit goes: a file of them is as long to read as any other.</summary>
+            public void OnUnknownKind()
+            {
+                if (++_records > _limits.MaxRecords)
+                    throw new LoadLimitException("records");
+            }
+
             public void OnRecord(SignatureRecord record)
             {
                 if (_run.Header == null)
+                {
+                    _run.BeforeHeader++;
                     return;
+                }
+
                 if (++_records > _limits.MaxRecords)
                     throw new LoadLimitException("records");
                 if (record.T < _previousT)

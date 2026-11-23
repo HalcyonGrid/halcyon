@@ -141,21 +141,22 @@ namespace Halcyon.WireCompare.Compare
     /// <summary>The order in which the messages first occur, in the phases of a login or a teleport, with the time from the start of the phase.</summary>
     internal sealed class SequenceSection : ReportSection
     {
-        private const int MaxNames = 300;
-
         public override string Name => "Sequence";
 
-        private static List<(string name, double ms)> FirstOccurrences(PhaseView view)
+        private static List<(string name, double ms)> FirstOccurrences(PhaseView view, out int leftOut)
         {
             List<(string, double)> list = new List<(string, double)>();
             HashSet<string> seen = new HashSet<string>(StringComparer.Ordinal);
+            leftOut = 0;
             foreach (Pk p in view.Packets)
             {
                 string name = view.Run.Name(p.Name);
                 if (name == "?" || name == Vocabulary.Unrecognised || !seen.Add(name))
                     continue;
-                if (list.Count < MaxNames)
+                if (list.Count < Thresholds.MaxSequenceNames)
                     list.Add((name, view.SinceStartMs(p.T)));
+                else
+                    leftOut++;
             }
 
             return list;
@@ -184,8 +185,13 @@ namespace Halcyon.WireCompare.Compare
             if (!context.IsSequencePhase(a.Phase.Name))
                 return result;
 
-            List<(string name, double ms)> fa = FirstOccurrences(a);
-            List<(string name, double ms)> fb = FirstOccurrences(b);
+            List<(string name, double ms)> fa = FirstOccurrences(a, out int leftOutA);
+            List<(string name, double ms)> fb = FirstOccurrences(b, out int leftOutB);
+            if (leftOutA + leftOutB > 0)
+            {
+                result.Lines.Add("The list of first occurrences holds the first " + Int(Thresholds.MaxSequenceNames) + " messages of a phase: " + Int(leftOutA) + " more on A and " + Int(leftOutB) + " more on B were left out of the list.");
+            }
+
             Dictionary<string, double> ta = fa.ToDictionary(x => x.name, x => x.ms, StringComparer.Ordinal);
             Dictionary<string, double> tb = fb.ToDictionary(x => x.name, x => x.ms, StringComparer.Ordinal);
             List<string> common = fa.Select(x => x.name).Where(tb.ContainsKey).ToList();

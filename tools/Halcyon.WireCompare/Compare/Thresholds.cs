@@ -64,7 +64,7 @@ namespace Halcyon.WireCompare.Compare
         public Verdict Classify(double a, double b, double slack = 0)
         {
             double difference = Math.Abs(a - b);
-            if (difference <= 1e-9)
+            if (difference <= Thresholds.EqualWithin)
                 return Verdict.Same;
             double allowed = Math.Max(Absolute, Relative * Math.Max(Math.Abs(a), Math.Abs(b))) + slack;
             return difference <= allowed ? Verdict.Tolerable : Verdict.Different;
@@ -210,6 +210,15 @@ namespace Halcyon.WireCompare.Compare
 
         public const int LargestCorrections = 10;
 
+        /// <summary>The most distinct messages the order of first occurrences lists for one phase on one side; the rest are counted in a note.</summary>
+        public const int MaxSequenceNames = 300;
+
+        /// <summary>A reported horizontal speed at or under this (m/s) is a standing avatar (the encoded velocity's step is 0.004 m/s): a gap in its updates is not a stall.</summary>
+        public const double ZeroSpeed = 0.01;
+
+        /// <summary>Two numbers closer than this are equal, whatever the tolerance: the noise of a quotient of floating-point numbers.</summary>
+        public const double EqualWithin = 1e-9;
+
         /// <summary>The most records a signature may hold for the comparer to read it (four times the reducer's default limit).</summary>
         public const int MaxRecords = 2_000_000;
 
@@ -270,6 +279,16 @@ namespace Halcyon.WireCompare.Compare
                 new ThresholdRow("SpanCount", SpanCount.Describe("spans"), "a movement key's number of presses is the scenario's; one more or less is the owner's hand"),
                 new ThresholdRow("ReliableShare", ReliableShare.Describe("of the packets"), "the share of reliable packets in a direction is set by which messages are sent and is steady to a few per cent"),
                 new ThresholdRow("Resends", Resends.Describe("packets"), "resends follow packet loss, which a network gives and a grid does not"),
+                new ThresholdRow("ListCap", ListCap.ToString(CultureInfo.InvariantCulture), "rows of one list in the report (a shape list holds 100): a list is as long as the capture is, so the rest is one row that says how many and carries their worst verdict"),
+                new ThresholdRow("LargestCorrections", LargestCorrections.ToString(CultureInfo.InvariantCulture), "the largest corrections a phase lists, with their time and sequence number: enough to find the event in the capture"),
+                new ThresholdRow("MaxSequenceNames", MaxSequenceNames.ToString(CultureInfo.InvariantCulture), "the order of first occurrences lists at most this many messages of a phase (the library has a few hundred; a real phase has dozens); a phase with more says how many were left out"),
+                new ThresholdRow("ZeroSpeed", P(ZeroSpeed) + " m/s", "a reported horizontal speed at or under a centimetre a second is a standing avatar (the encoded velocity's step is 0.004 m/s): a gap in its updates is not a stall"),
+                new ThresholdRow("EqualWithin", EqualWithin.ToString("0.#########", CultureInfo.InvariantCulture), "two numbers closer than this are the same (floating-point noise of a quotient), whatever the tolerance"),
+                new ThresholdRow("MaxRecords", MaxRecords.ToString(CultureInfo.InvariantCulture), "the most records (and lines of a kind the reader does not know) a signature may hold: four times the reducer's default limit of 500000 packets, so a signature the reducer wrote is always read and a file that is only long is not"),
+                new ThresholdRow("MaxLineChars", MaxLineChars.ToString(CultureInfo.InvariantCulture), "the longest line, in characters: a line the reducer writes is a few kilobytes, so this is two orders above it, and a line that never ends cannot fill the memory"),
+                new ThresholdRow("MaxBytes", (MaxBytes >> 20).ToString(CultureInfo.InvariantCulture) + " MiB", "the most characters of a signature the reader takes: about twice the 200 MB a reduce at its default limit writes for a walking scenario. It bounds the time (about a minute for a file this size); the memory is bounded by the record and key limits"),
+                new ThresholdRow("MaxPhases", MaxPhases.ToString(CultureInfo.InvariantCulture), "the most phases (markers): a scenario has a dozen, and every phase holds a set of fields of its own"),
+                new ThresholdRow("MaxShapeKeys", MaxShapeKeys.ToString(CultureInfo.InvariantCulture), "the most distinct (phase, message, block and field) keys the comparer keeps of one signature: a few tens of megabytes at the limit, where a file that pairs every block with every field of the library in every phase would need gigabytes (only the pairs a message really has are accepted at all)"),
             };
         }
     }

@@ -369,14 +369,14 @@ namespace Halcyon.WireCompare.Signature
         /// Reads the lines one at a time and hands the header (once) and each record to the callbacks, so that a signature of hundreds of thousands of records is never held whole. A header of another
         /// schema is handed over and ends the read.
         /// </summary>
-        public static ReadSummary Stream(TextReader input, Action<SignatureHeader> onHeader, Action<SignatureRecord> onRecord)
+        public static ReadSummary Stream(TextReader input, Action<SignatureHeader> onHeader, Action<SignatureRecord> onRecord, Action onUnknownKind = null, bool stopAtRejected = false)
         {
             ArgumentNullException.ThrowIfNull(input);
             ArgumentNullException.ThrowIfNull(onHeader);
             ArgumentNullException.ThrowIfNull(onRecord);
             ReadSummary summary = new ReadSummary();
             string line;
-            while ((line = input.ReadLine()) != null)
+            while (!(stopAtRejected && summary.Rejected > 0) && (line = input.ReadLine()) != null)
             {
                 if (line.Length == 0)
                     continue;
@@ -424,6 +424,7 @@ namespace Halcyon.WireCompare.Signature
                             break;
                         default:
                             summary.UnknownKinds++;
+                            onUnknownKind?.Invoke();
                             break;
                     }
                 }
