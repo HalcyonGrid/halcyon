@@ -469,6 +469,8 @@ NAME and LABEL are lower-case letters, digits, '.', '_' or '-'. See docs/wire-co
                 return 2;
             }
 
+            foreach (string line in result.ShareWarnings)
+                output.WriteLine(Halcyon.WireCompare.Compare.Comparer.ShareWarningPrefix + line);
             output.WriteLine("comparison: " + result.Summary + " -> " + outputPath);
             return result.ExitCode;
         }

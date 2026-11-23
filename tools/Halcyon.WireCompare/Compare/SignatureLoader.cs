@@ -434,6 +434,8 @@ namespace Halcyon.WireCompare.Compare
                 return Refused("it is truncated: its header counts more packets than the file holds.");
             if (run.Packets.Count > run.Header.Packets)
                 return Refused("it holds more packets than its header counts.");
+            if (builder.Mislabelled > 0)
+                return Refused("its header says it is share-safe, but it holds what a share-safe signature drops (sizes, block counts, fields or object lists of the messages that fingerprint a region): it is mislabelled, and a comparison would take a dropped field for a default. Reduce the capture again with --share-safe.");
             if (summary.Rejected > 0 || builder.Malformed > 0)
                 return Refused("it holds lines that are damaged or outside the closed schema (the lines are not shown).");
 
@@ -482,6 +484,9 @@ namespace Halcyon.WireCompare.Compare
 
             /// <summary>Own updates whose numbers are not the three, three, three finite numbers the reducer writes.</summary>
             public int Malformed { get; private set; }
+
+            /// <summary>Packets of a signature whose header says share-safe that hold what a share-safe reduction drops.</summary>
+            public int Mislabelled { get; private set; }
 
             private static void Add(Dictionary<(string, bool), List<int>> map, (string, bool) key, int pair)
             {
@@ -564,6 +569,8 @@ namespace Halcyon.WireCompare.Compare
             private void Packet(PacketRecord p)
             {
                 int index = _run.Packets.Count;
+                if (_run.Header.ShareSafe && !ShareSafe.IsStripped(p.Name, p))
+                    Mislabelled++;
                 string name = _vocabulary.Message(p.Name);
                 if (name == Vocabulary.Unrecognised)
                     _run.UnrecognisedNames++;

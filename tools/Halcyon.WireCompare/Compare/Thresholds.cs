@@ -185,6 +185,9 @@ namespace Halcyon.WireCompare.Compare
         /// <summary>When the coarser of the two signatures' time resolutions is above this, the cadence of the own updates is not compared: a quantum of this size is most of a frame.</summary>
         public const double CoarseTimeMs = 50;
 
+        /// <summary>A signature is reduced for sharing only when its time resolution is at least this many milliseconds: finer times show the viewer's frame rate and the owner's network path, and the report carries them.</summary>
+        public const double ShareTimeResolutionMs = 10;
+
         // Input and reliability.
 
         /// <summary>A movement key that goes up and comes back down within this long is an input stutter, not a decision of the owner.</summary>
@@ -261,6 +264,7 @@ namespace Halcyon.WireCompare.Compare
                 new ThresholdRow("StallCount", StallCount.Describe("stalls"), "one stall in a run is a hitch of the network; a second is a pattern"),
                 new ThresholdRow("GlideShare", GlideShare.Describe("of the moving pairs"), "a few glides at a start or a stop are in the encoded values, a share beyond that is the region"),
                 new ThresholdRow("CoarseTimeMs", P(CoarseTimeMs) + " ms", "when either signature was reduced with a time resolution of more than 50 ms, a quantum is most of a frame and the cadence cannot be compared"),
+                new ThresholdRow("ShareTimeResolutionMs", P(ShareTimeResolutionMs) + " ms", "a report is shareable only when both signatures were reduced with a time resolution of at least 10 ms: finer times show the viewer's frame rate (the spacing of the own updates) and the owner's network path (the round trips), and the report prints both at 0.1 ms"),
                 new ThresholdRow("ShortDropMs", P(ShortDropMs) + " ms", "a movement key up for under 300 ms between two presses is an input stutter (for example a key path that sends release-and-press pairs), not region behaviour"),
                 new ThresholdRow("DropCount", DropCount.Describe("drops"), "one dropped key press can be the owner's own"),
                 new ThresholdRow("SpanCount", SpanCount.Describe("spans"), "a movement key's number of presses is the scenario's; one more or less is the owner's hand"),

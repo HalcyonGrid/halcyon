@@ -37,6 +37,49 @@ namespace Halcyon.WireCompare.Signature
             return Counted.ContainsKey(message) || LengthsDropped.Contains(message);
         }
 
+        /// <summary>
+        /// True when the record is what <see cref="Apply"/> leaves of a packet of this message: no size, no block count, field or other entry's object where it drops them. A signature whose header says it is share-safe
+        /// and whose records are not is mislabelled, and the comparer would take a stripped field for a default.
+        /// </summary>
+        public static bool IsStripped(string message, PacketRecord record)
+        {
+            bool counted = Counted.TryGetValue(message, out string[] blocks);
+            bool lengths = LengthsDropped.Contains(message);
+            if (!counted && !lengths)
+                return true;
+            if (record.Size != null)
+                return false;
+            if (lengths)
+            {
+                foreach (BlockShape block in record.Shape)
+                {
+                    foreach (FieldShape field in block.Fields)
+                    {
+                        if (field.Kind == FieldKind.Bytes)
+                            return false;
+                    }
+                }
+            }
+
+            if (counted)
+            {
+                foreach (BlockShape block in record.Shape)
+                {
+                    if (blocks != null && Array.IndexOf(blocks, block.Name) < 0)
+                        continue;
+                    if (!block.CountHidden || block.Fields.Count > 0)
+                        return false;
+                    foreach (ObjectEntry o in block.Objects)
+                    {
+                        if (o.Alias == null || o.Alias.Name != "self" || o.Size != null)
+                            return false;
+                    }
+                }
+            }
+
+            return true;
+        }
+
         /// <summary>Drops what a region shows from one packet's record.</summary>
         public static void Apply(string message, PacketRecord record)
         {

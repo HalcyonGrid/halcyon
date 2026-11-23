@@ -17,6 +17,9 @@ namespace Halcyon.WireCompare.Compare
     {
         private const string WholeRun = "(run)";
 
+        /// <summary>The start of each line of the report's header that says the report is not to be shared.</summary>
+        public const string ShareWarningPrefix = "this report is not safe to share: ";
+
         private const string NoPhaseInBoth = "No phase is in both signatures (their markers differ): only the whole run could be compared, and that is not the comparison of a scenario. Compare runs made from the same scenario file.";
 
         /// <summary>The sections of the report, in order. A new kind of record in a signature (stage C: the viewer's own record of each update it applied) adds a section here and a case in <see cref="SignatureLoader"/>.</summary>
@@ -98,7 +101,8 @@ namespace Halcyon.WireCompare.Compare
             int tolerable = findings.Count(f => f.Verdict == Verdict.Tolerable);
             int different = findings.Count(f => f.Verdict == Verdict.Different);
             int notComparable = findings.Count(f => f.Verdict == Verdict.NotComparable);
-            string report = Render(runA, runB, context, warnings, pairs, findings, verdict, tolerable, different, notComparable);
+            List<string> shareWarnings = ShareWarnings(runA, runB);
+            string report = Render(runA, runB, context, warnings, shareWarnings, pairs, findings, verdict, tolerable, different, notComparable);
             return new CompareResult
             {
                 Verdict = verdict,
@@ -107,6 +111,7 @@ namespace Halcyon.WireCompare.Compare
                 Refusal = verdict == Verdict.NotComparable ? (noNamedPhase ? NoPhaseInBoth : "Nothing in the two signatures could be compared.") : null,
                 Findings = findings,
                 Warnings = warnings,
+                ShareWarnings = shareWarnings,
                 Summary = VerdictText.Of(verdict) + " (" + tolerable.ToString(CultureInfo.InvariantCulture) + " tolerable, " + different.ToString(CultureInfo.InvariantCulture) + " differences, "
                     + notComparable.ToString(CultureInfo.InvariantCulture) + " not comparable)",
             };
@@ -199,6 +204,31 @@ namespace Halcyon.WireCompare.Compare
             return w;
         }
 
+        /// <summary>
+        /// Why the report is not safe to share, one line for each reason. A report prints what the signatures hold: the mean sizes of the side that holds them, constants, the round trips and update intervals at 0.1 ms.
+        /// It is as sensitive as its most detailed signature, so both must be share-safe and both must have coarse times; a report of one full and one share-safe signature carries the full one's fingerprint.
+        /// </summary>
+        private static List<string> ShareWarnings(RunData a, RunData b)
+        {
+            List<string> lines = new List<string>();
+            foreach ((string side, SignatureHeader h) in new[] { ("A", a.Header), ("B", b.Header) })
+            {
+                if (!h.ShareSafe)
+                    lines.Add(side + " is not a share-safe signature: the sizes, block counts, object lists and fields that fingerprint a region are in it, and this report carries what it holds of them.");
+            }
+
+            foreach ((string side, SignatureHeader h) in new[] { ("A", a.Header), ("B", b.Header) })
+            {
+                if (h.TimeResolutionMs < Thresholds.ShareTimeResolutionMs)
+                {
+                    string what = h.TimeResolutionMs <= 0 ? side + " has times in microseconds" : side + "'s time resolution is " + Int(h.TimeResolutionMs) + " ms";
+                    lines.Add(what + " (" + Thresholds.ShareTimeResolutionMs.ToString("0", CultureInfo.InvariantCulture) + " ms or coarser is needed): the round trips, update intervals and phase lengths in this report show the viewer's frame rate and the network path.");
+                }
+            }
+
+            return lines;
+        }
+
         private static void Count(List<string> w, string side, RunData run)
         {
             if (run.UnknownKinds > 0)
@@ -221,7 +251,7 @@ namespace Halcyon.WireCompare.Compare
             return v.ToString(CultureInfo.InvariantCulture);
         }
 
-        private static string Render(RunData a, RunData b, CompareContext context, List<string> warnings, List<PhasePair> pairs, List<Finding> findings, Verdict verdict, int tolerable, int different, int notComparable)
+        private static string Render(RunData a, RunData b, CompareContext context, List<string> warnings, List<string> shareWarnings, List<PhasePair> pairs, List<Finding> findings, Verdict verdict, int tolerable, int different, int notComparable)
         {
             StringBuilder r = new StringBuilder();
             SignatureHeader ha = a.Header;
@@ -230,6 +260,12 @@ namespace Halcyon.WireCompare.Compare
             r.Append("Verdict: ").Append(VerdictText.Of(verdict)).Append("\n\n");
             r.Append(Int(tolerable)).Append(" tolerable, ").Append(Int(different)).Append(" differences, ").Append(Int(notComparable)).Append(" not comparable.\n\n");
             r.Append(ha.Scenario == hb.Scenario ? "Scenario: " + ha.Scenario : "Scenarios: A " + ha.Scenario + ", B " + hb.Scenario).Append("\n\n");
+            if (shareWarnings.Count > 0)
+            {
+                foreach (string line in shareWarnings)
+                    r.Append(ShareWarningPrefix).Append(line).Append('\n');
+                r.Append('\n');
+            }
 
             r.Append("## Runs\n\n| | A | B |\n| --- | --- | --- |\n");
             Row(r, "grid", ha.Grid, hb.Grid);

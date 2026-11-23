@@ -105,6 +105,9 @@ namespace Halcyon.WireCompare.Compare
         /// <summary>One line for the terminal: the verdict and the counts.</summary>
         public string Summary { get; init; } = string.Empty;
 
+        /// <summary>The lines <c>this report is not safe to share: ...</c> of the report's header, one for each reason: a signature that is not share-safe, a time resolution finer than <see cref="Thresholds.ShareTimeResolutionMs"/>.</summary>
+        public IReadOnlyList<string> ShareWarnings { get; init; } = Array.Empty<string>();
+
         /// <summary>Warnings the header of the report carries.</summary>
         public IReadOnlyList<string> Warnings { get; init; } = Array.Empty<string>();
     }

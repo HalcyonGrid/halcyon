@@ -142,6 +142,19 @@ namespace Halcyon.WireCompare.Tests
         }
 
         [Test]
+        public void The_guide_says_both_signatures_must_be_reduced_before_a_report_is_shared_and_that_the_report_says_so()
+        {
+            string guide = Guide();
+            foreach (string said in new[]
+            {
+                "as sensitive as its most detailed one", "Both signatures must be reduced with `--share-safe` and with `--time-resolution 10`", "must not be shared", "this report is not safe to share: <why>",
+                "ShareTimeResolutionMs", "mislabelled", "is the reducer's word",
+            })
+                Assert.That(guide, Does.Contain(said), said);
+            Assert.That(Rows("| Threshold | Value | Reason |").Select(r => r[0]), Does.Contain("ShareTimeResolutionMs"));
+        }
+
+        [Test]
         public void The_guide_names_the_course_the_test_space_and_what_the_driver_must_do_for_the_steps_it_cannot_make()
         {
             string guide = Guide();
