@@ -14,6 +14,8 @@ namespace Halcyon.WireCompare.Signature
         /// <summary>The largest magnitude a relative position, velocity or correction may have in a line: a viewer that sent more is not talking about a place a region holds.</summary>
         public const double MaxMagnitude = 1_000_000;
 
+        private static readonly string[] LineKeys = { "k", "t", "tus", "rseq", "pid", "kind", "stale", "org", "snap", "dil", "vel", "acc", "rot", "pos", "pred", "corr" };
+
         public static void Write(StringBuilder b, ViewerUpdateRecord r, int index)
         {
             if (r.RegionSeq < 0 || r.RegionSeq > ViewerUpdateRecord.MaxRegionSeq)
@@ -84,6 +86,13 @@ namespace Halcyon.WireCompare.Signature
         /// <summary>Reads the fields of a record line; throws <see cref="FormatException"/> for anything outside the closed shape, so the whole line is refused.</summary>
         public static ViewerUpdateRecord Read(JsonElement e)
         {
+            // Closed in the strict sense: a key that is not one of the record's (or its line's envelope: the kind, the time) refuses the line, so that nothing in an unknown key is ever carried along.
+            foreach (JsonProperty p in e.EnumerateObject())
+            {
+                if (Array.IndexOf(LineKeys, p.Name) < 0)
+                    throw new FormatException();
+            }
+
             ViewerUpdateRecord r = new ViewerUpdateRecord
             {
                 RegionSeq = (int)Bounded(e, "rseq", 0, ViewerUpdateRecord.MaxRegionSeq),

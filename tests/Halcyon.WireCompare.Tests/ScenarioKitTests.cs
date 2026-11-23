@@ -165,17 +165,21 @@ namespace Halcyon.WireCompare.Tests
         public void The_steps_of_stage_C_are_checked_like_the_others()
         {
             string wait = "{ \"op\": \"wait\", \"seconds\": 5 }";
+            string seat = "{ \"op\": \"hand\", \"text\": \"Is the seat in place?\", \"timeout_seconds\": 60 }, ";
             Assert.That(Problems(wait, "{ \"op\": \"world\", \"timeout_seconds\": 60 }, " + wait), Is.Empty);
             Assert.That(Problems(wait, "{ \"op\": \"world\" }"), Is.Not.Empty, "a world step has a timeout");
             Assert.That(Problems(wait, "{ \"op\": \"world\", \"timeout_seconds\": 601 }"), Is.Not.Empty);
             Assert.That(Problems(wait, "{ \"op\": \"stand\" }, " + wait), Is.Empty);
             Assert.That(Problems(wait, "{ \"op\": \"stand\", \"extra\": 1 }"), Is.Not.Empty);
-            Assert.That(Problems(wait, "{ \"op\": \"sit\", \"forward\": 2, \"left\": 0, \"up\": 0 }, " + wait), Is.Empty);
-            Assert.That(Problems(wait, "{ \"op\": \"sit\", \"forward\": 2 }"), Is.Not.Empty, "a sit step names its place");
-            Assert.That(Problems(wait, "{ \"op\": \"sit\", \"forward\": 11, \"left\": 0, \"up\": 0 }"), Is.Not.Empty, "beyond the test space");
-            Assert.That(Problems(wait, "{ \"op\": \"sit\", \"forward\": 4, \"left\": 4, \"up\": 0 }"), Has.Some.Contain("outside the extent"), "the probe declares a radius of 5 and 4,4 is 5.7 away");
-            Assert.That(Problems(wait, "{ \"op\": \"sit\", \"forward\": 1, \"left\": 0, \"up\": 3 }"), Has.Some.Contain("outside the extent"), "above the declared extent");
-            Assert.That(Problems(wait, "{ \"op\": \"sit\", \"forward\": 1, \"left\": 0, \"up\": -0.5 }"), Has.Some.Contain("outside the extent"), "below the declared extent");
+            Assert.That(Problems(wait, seat + "{ \"op\": \"sit\", \"forward\": 2, \"left\": 0, \"up\": 0 }, " + wait), Is.Empty);
+            Assert.That(Problems(wait, "{ \"op\": \"sit\", \"forward\": 2, \"left\": 0, \"up\": 0 }, " + wait), Has.Some.Contain("preceded by a hand step"), "a sit takes the nearest object in the region: the owner confirms the seat first");
+            Assert.That(Problems(wait, seat + wait + ", { \"op\": \"sit\", \"forward\": 2, \"left\": 0, \"up\": 0 }"), Has.Some.Contain("preceded by a hand step"), "immediately preceded: a wait between does not do");
+            Assert.That(Problems(wait, "{ \"op\": \"sit\", \"forward\": 2, \"left\": 0, \"up\": 0 }, " + seat + "{ \"op\": \"sit\", \"forward\": 2, \"left\": 0, \"up\": 0 }"), Has.Some.Contain("preceded by a hand step"), "each sit has its own hand step");
+            Assert.That(Problems(wait, seat + "{ \"op\": \"sit\", \"forward\": 2 }"), Is.Not.Empty, "a sit step names its place");
+            Assert.That(Problems(wait, seat + "{ \"op\": \"sit\", \"forward\": 11, \"left\": 0, \"up\": 0 }"), Is.Not.Empty, "beyond the test space");
+            Assert.That(Problems(wait, seat + "{ \"op\": \"sit\", \"forward\": 4, \"left\": 4, \"up\": 0 }"), Has.Some.Contain("outside the extent"), "the probe declares a radius of 5 and 4,4 is 5.7 away");
+            Assert.That(Problems(wait, seat + "{ \"op\": \"sit\", \"forward\": 1, \"left\": 0, \"up\": 3 }"), Has.Some.Contain("outside the extent"), "above the declared extent");
+            Assert.That(Problems(wait, seat + "{ \"op\": \"sit\", \"forward\": 1, \"left\": 0, \"up\": -0.5 }"), Has.Some.Contain("outside the extent"), "below the declared extent");
         }
 
         [Test]
@@ -184,7 +188,12 @@ namespace Halcyon.WireCompare.Tests
             Assert.That(ScenarioKit.Find("login-cold").Steps[0].Op, Is.EqualTo("world"));
             Assert.That(ScenarioKit.Find("login-warm").Steps[0].Op, Is.EqualTo("world"));
             Assert.That(ScenarioKit.Find("sit-stand").Steps.Select(x => x.Op), Does.Contain("sit").And.Contain("stand"));
-            Assert.That(ScenarioKit.Find("sit-stand").Steps.Count(x => x.Op == "hand"), Is.Zero);
+            ScenarioFile sitStand = ScenarioKit.Find("sit-stand");
+            Assert.That(sitStand.Steps.Count(x => x.Op == "hand"), Is.EqualTo(1), "the owner confirms that the seat is in place before the sit");
+            Assert.That(sitStand.Steps.Select(x => x.Op).SkipWhile(o => o != "hand").Take(2), Is.EqualTo(new[] { "hand", "sit" }));
+            Assert.That(ScenarioKit.SitWithoutHand(sitStand.Steps), Is.False);
+            foreach (ScenarioFile any in ScenarioKit.All)
+                Assert.That(ScenarioKit.SitWithoutHand(any.Steps), Is.False, any.Name);
         }
 
         [Test]

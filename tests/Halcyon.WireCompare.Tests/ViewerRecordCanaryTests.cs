@@ -22,6 +22,7 @@ namespace Halcyon.WireCompare.Tests
         private SignatureFile _with;
         private SignatureFile _safe;
         private List<long> _wallClocks;
+        private int _recordCount;
 
         [OneTimeSetUp]
         public void Reduce()
@@ -47,6 +48,28 @@ namespace Halcyon.WireCompare.Tests
                 records.Add(new TimedViewerRecord(wall, r));
             }
 
+            // Then the reviewer's case: the avatar stands near the region corner (the seat origin) and sits down; the seat's frame puts its position next to zero while the viewer's prediction is still in the old frame, 33 m away: a "correction"
+            // below the old 50 m snap bound, whose position would have been minus the stay's absolute origin.
+            double[] corner = _canary.SeatOrigin.Select(v => (double)v).ToArray();
+            double[][] seated =
+            {
+                corner,
+                new[] { 0.0, 0.0, 0.0 },
+                new[] { 0.05, 0.0, 0.0 },
+                new[] { 0.1, 0.0, 0.0 },
+                new[] { 0.15, 0.0, 0.0 },
+            };
+            double[][] seatedPredicted = { corner, corner, new[] { 0.0, 0.0, 0.0 }, new[] { 0.05, 0.0, 0.0 }, new[] { 0.1, 0.0, 0.0 } };
+            for (int j = 0; j < seated.Length; j++)
+            {
+                long wall = start + 1_000_000 + (60 + j) * 20_000L;
+                _wallClocks.Add(wall);
+                ViewerUpdateRecord r = tracker.Next(ViewerUpdateTests.Event(seated[j], seatedPredicted[j], packet: 890_000 + j, regionSeq: 2, time: wall));
+                records.Add(new TimedViewerRecord(wall, r));
+            }
+
+            _recordCount = records.Count;
+
             _with = Reducer.Reduce(new MemoryStream(_canary.Bytes), new ReduceOptions { Scenario = "canary", Grid = "halcyon", Run = 1, HalcyonCommit = "abc1234", ViewerRecords = records });
             _safe = Reducer.Reduce(new MemoryStream(_canary.Bytes), new ReduceOptions { Scenario = "canary", Grid = "sl", Run = 1, ShareSafe = true, NoDate = true, TimeResolutionMs = 10, ViewerRecords = records });
         }
@@ -65,8 +88,8 @@ namespace Halcyon.WireCompare.Tests
         [Test]
         public void The_signature_holds_the_records_so_that_the_canary_is_not_vacuous()
         {
-            Assert.That(_with.Records.OfType<ViewerUpdateRecord>().Count(), Is.EqualTo(60));
-            Assert.That(_safe.Records.OfType<ViewerUpdateRecord>().Count(), Is.EqualTo(60), "share-safe keeps the viewer's own record: it is the owner's own avatar's, and relative");
+            Assert.That(_with.Records.OfType<ViewerUpdateRecord>().Count(), Is.EqualTo(_recordCount));
+            Assert.That(_safe.Records.OfType<ViewerUpdateRecord>().Count(), Is.EqualTo(_recordCount), "share-safe keeps the viewer's own record: it is the owner's own avatar's, and relative");
             Assert.That(_with.Records.OfType<ViewerUpdateRecord>().Count(r => r.Position != null), Is.GreaterThan(30), "and numbers are written");
         }
 
@@ -119,6 +142,28 @@ namespace Halcyon.WireCompare.Tests
             Assert.That(first.StartsOrigin, Is.True);
             Assert.That(first.Position, Is.Null);
             Assert.That(records.Where(r => r.Position != null).All(r => Math.Abs(r.Position[0]) < 10 && Math.Abs(r.Position[1]) < 1 && Math.Abs(r.Position[2]) < 1), Is.True, "every written position is a small displacement");
+        }
+
+        [Test]
+        public void A_seat_near_the_region_corner_writes_neither_the_stays_origin_nor_its_distance_from_the_corner()
+        {
+            ViewerUpdateRecord[] records = _with.Records.OfType<ViewerUpdateRecord>().Where(r => r.RegionSeq == 2).ToArray();
+            Assert.That(records[0].StartsOrigin, Is.True);
+            Assert.That(records[1].Snap, Is.True, "the frame change is a snap: no number");
+            Assert.That(records[1].Position, Is.Null);
+            Assert.That(records[1].Correction, Is.Null, "the distance from the corner is the position");
+            Assert.That(records[2].StartsOrigin, Is.True, "the seat's frame begins a stay");
+            Assert.That(records.Where(r => r.Position != null).All(r => Math.Abs(r.Position[0]) < 1 && Math.Abs(r.Position[1]) < 1), Is.True);
+            foreach (SignatureFile file in new[] { _with, _safe })
+            {
+                string text = SignatureWriter.ToText(file);
+                foreach (float v in _canary.SeatOrigin)
+                    Assert.That(CanaryTests.Findings(text, _canary).Where(f => f.Contains(v.ToString("F2", CultureInfo.InvariantCulture), StringComparison.Ordinal)), Is.Empty, v.ToString(CultureInfo.InvariantCulture));
+                Assert.That(CanaryTests.Findings(text, _canary), Is.Empty);
+                Assert.That(text, Does.Not.Contain("32.").Or.Not.Contain("\"corr\":32"), "the distance of the seat from the old position");
+            }
+
+            Assert.That(CanaryTests.Findings(SignatureWriter.ToText(_with) + "\n-21.4375", _canary), Is.Not.Empty, "the checker sees the origin negated, which is what the old tracker wrote");
         }
     }
 }

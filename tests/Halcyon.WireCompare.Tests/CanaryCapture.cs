@@ -58,6 +58,12 @@ namespace Halcyon.WireCompare.Tests
         public List<float> ViewerPositions { get; } = new List<float> { 203.4375f, 118.8125f, 36.6875f };
 
         /// <summary>
+        /// An absolute place near the region's corner where the canary's avatar sits down (the reviewer's case: a seat within 50 m of the corner, whose frame puts the avatar's position next to zero). Not a member of <see cref="ViewerPositions"/>
+        /// so that the first part of the canary is untouched; the canary checks it with them.
+        /// </summary>
+        public float[] SeatOrigin { get; } = { 21.4375f, 17.8125f, 24.6875f };
+
+        /// <summary>
         /// Every numeric field of every message gets a value of its own, recorded here by message, block and field name (the names LibreMetaverse gave them; written without any list of the reducer's). The test
         /// then fails if a value shows up in the signature for a field that is not on the reviewed allowlist, whatever the field is called.
         /// </summary>

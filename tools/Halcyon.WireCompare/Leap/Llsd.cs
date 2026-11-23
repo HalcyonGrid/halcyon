@@ -20,6 +20,7 @@ namespace Halcyon.WireCompare.Leap
     internal sealed class LlsdMap : IEnumerable<KeyValuePair<string, object>>
     {
         private readonly List<KeyValuePair<string, object>> _items = new List<KeyValuePair<string, object>>();
+        private readonly Dictionary<string, int> _index = new Dictionary<string, int>(StringComparer.Ordinal);
 
         public int Count => _items.Count;
 
@@ -28,23 +29,25 @@ namespace Halcyon.WireCompare.Leap
             get => TryGetValue(key, out object v) ? v : null;
             set
             {
-                int i = _items.FindIndex(p => p.Key == key);
-                if (i >= 0)
+                // A hash index: the duplicate check of a map of n keys is linear overall, so one large frame cannot hold the driver for minutes.
+                if (_index.TryGetValue(key, out int i))
+                {
                     _items[i] = new KeyValuePair<string, object>(key, value);
+                }
                 else
+                {
+                    _index[key] = _items.Count;
                     _items.Add(new KeyValuePair<string, object>(key, value));
+                }
             }
         }
 
         public bool TryGetValue(string key, out object value)
         {
-            foreach (KeyValuePair<string, object> p in _items)
+            if (_index.TryGetValue(key, out int i))
             {
-                if (p.Key == key)
-                {
-                    value = p.Value;
-                    return true;
-                }
+                value = _items[i].Value;
+                return true;
             }
 
             value = null;

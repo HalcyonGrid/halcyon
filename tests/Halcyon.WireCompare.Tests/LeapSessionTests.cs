@@ -269,12 +269,65 @@ namespace Halcyon.WireCompare.Tests
             await using (session)
             {
                 byte[] noise = LeapBytes.Frame(FakeViewer.ReplyPump, new Dictionary<string, object> { ["ok"] = true, ["reqid"] = 123456 });
-                for (int i = 0; i < LeapSession.MaxDroppedPerSecond * 3; i++)
+                for (int i = 0; i < LeapSession.MaxUnrequestedPerSecond * 3; i++)
                     viewer.SendRaw(noise);
                 await session.Completion.WaitAsync(TimeSpan.FromSeconds(20));
                 Assert.That(session.Fault, Is.Not.Null);
                 Assert.That(session.Fault.Message, Does.Contain("more unrequested messages"));
-                Assert.That(session.Dropped, Is.LessThan(LeapSession.MaxDroppedPerSecond * 3 + 1));
+                Assert.That(session.Dropped, Is.LessThan(LeapSession.MaxUnrequestedPerSecond * 3 + 1));
+            }
+        }
+
+        [Test]
+        public async Task A_burst_across_the_edge_of_a_fixed_second_is_a_flood_in_the_sliding_one_and_events_the_driver_keeps_count_too()
+        {
+            // 1500 messages at the end of one second and 1500 at the start of the next: under a fixed one-second window each half is below the limit; in the sliding second there are 3000.
+            long clock = 900;
+            FakeViewer viewer = new FakeViewer();
+            viewer.Start();
+            LeapSession session = await LeapSession.StartAsync(viewer.DriverInput, viewer.DriverOutput, Short, CancellationToken.None, () => Interlocked.Read(ref clock));
+            await using (viewer)
+            await using (session)
+            {
+                // Events on a pump the driver listens to, which it keeps: they are unrequested all the same.
+                ChannelReader<LlsdMap> events = session.Subscribe("events", 4096);
+                byte[] one = LeapBytes.Frame("events", new Dictionary<string, object> { ["n"] = 1 });
+                for (int i = 0; i < 1500; i++)
+                    viewer.SendRaw(one);
+                await session.RequestAsync(FakeViewer.CommandPump, "ping", null, Short, CancellationToken.None);
+                Assert.That(session.Ended, Is.False, "1500 in one second is below the limit");
+                Interlocked.Exchange(ref clock, 1100);
+                for (int i = 0; i < 1500; i++)
+                    viewer.SendRaw(one);
+                await session.Completion.WaitAsync(TimeSpan.FromSeconds(20));
+                Assert.That(session.Fault, Is.Not.Null);
+                Assert.That(session.Fault.Message, Does.Contain("more unrequested messages"));
+                _ = events;
+            }
+        }
+
+        [Test]
+        public async Task Messages_a_second_apart_are_never_a_flood_however_many_there_are_in_all()
+        {
+            long clock = 0;
+            FakeViewer viewer = new FakeViewer();
+            viewer.Start();
+            LeapSession session = await LeapSession.StartAsync(viewer.DriverInput, viewer.DriverOutput, Short, CancellationToken.None, () => Interlocked.Read(ref clock));
+            await using (viewer)
+            await using (session)
+            {
+                ChannelReader<LlsdMap> events = session.Subscribe("events", 8192);
+                byte[] one = LeapBytes.Frame("events", new Dictionary<string, object> { ["n"] = 1 });
+                for (int second = 0; second < 4; second++)
+                {
+                    Interlocked.Exchange(ref clock, second * 1500L);
+                    for (int i = 0; i < 1500; i++)
+                        viewer.SendRaw(one);
+                    await session.RequestAsync(FakeViewer.CommandPump, "ping", null, Short, CancellationToken.None);
+                }
+
+                Assert.That(session.Ended, Is.False);
+                _ = events;
             }
         }
 

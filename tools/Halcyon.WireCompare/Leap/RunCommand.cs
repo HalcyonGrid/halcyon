@@ -181,6 +181,9 @@ namespace Halcyon.WireCompare.Leap
     [UnsupportedOSPlatform("windows")]
     internal static class RunCommand
     {
+        /// <summary>The time allowed for the owner to log in at the login screen of a viewer the run started, when the scenario does not wait for the world itself.</summary>
+        private const int LoginSeconds = 600;
+
         private static readonly string[] Flags = { "--start-viewer", "--unattended", "--share-safe", "--no-date", "--keep-driver-log" };
 
         private static readonly string[] Known = { "--grid", "--dir", "--run", "--runs", "--port", "--viewer", "--viewer-grid", "--halcyon-commit", "--sig-dir", "--time-resolution", "--timeout", "--grid-labels", "--iface" };
@@ -225,8 +228,9 @@ namespace Halcyon.WireCompare.Leap
                 return 2;
             }
 
+            // The tool never starts a login (no option of the viewer's that logs in is ever passed): --start-viewer starts the viewer to its login screen and the owner logs in; --unattended only means that the owner is not asked to type /wire.
             bool unattended = a.Get("--unattended") != null;
-            bool startViewer = unattended || a.Get("--start-viewer") != null;
+            bool startViewer = a.Get("--start-viewer") != null;
             int firstRun = 1;
             int runs = 1;
             int port = 13000;
@@ -239,6 +243,12 @@ namespace Halcyon.WireCompare.Leap
             }
 
             double timeout = TimeoutSeconds(scenario);
+            if (startViewer && scenario.Steps[0].Op != "world")
+            {
+                // The owner logs in at the viewer's login screen before the driver can begin: that time is waited for too.
+                timeout = Math.Min(10_800, timeout + LoginSeconds);
+            }
+
             if (a.Get("--timeout") != null)
             {
                 if (!TryInt(a.Get("--timeout"), 10, 36_000, out int t))
@@ -257,20 +267,20 @@ namespace Halcyon.WireCompare.Leap
             string viewerGrid = null;
             if (unattended)
             {
-                string refusal = GridGuard.RefuseLabel(grid);
+                // The label must be a Halcyon one the grid-label file names, and --viewer-grid, when given, is an id of that file mapped to exactly that label: never free text. All of it before anything is created, started or written.
+                string refusal = GridGuard.RefuseLabel(grid, labels);
                 viewerGrid = a.Get("--viewer-grid") ?? labels.GridIdOf(grid);
-                if (refusal == null && viewerGrid == null)
-                {
-                    error.WriteLine("An unattended run names the viewer's grid: --viewer-grid NAME, or a line 'viewer-grid-id = " + grid + "' in the grid-label file.");
-                    return 2;
-                }
-
-                refusal ??= GridGuard.IsSecondLife(viewerGrid) ? "The viewer's grid name reads as Second Life. An unattended run never logs in there." : null;
+                refusal ??= GridGuard.RefuseViewerGrid(grid, viewerGrid, labels);
                 if (refusal != null)
                 {
                     error.WriteLine(refusal);
                     return 3;
                 }
+            }
+            else if (a.Get("--viewer-grid") != null)
+            {
+                error.WriteLine("--viewer-grid is for an unattended run.");
+                return 2;
             }
 
             string viewer = null;
@@ -325,6 +335,19 @@ namespace Halcyon.WireCompare.Leap
                     return 1;
                 }
 
+                // The status is the driver's own word of a minute ago, not a file left by one that has ended (a driver writes it every ten seconds and deletes it when it ends).
+                if (!status.IsFresh(deps.UtcNow(), DriverStatus.MaxAge))
+                {
+                    error.WriteLine("The driver's status file is old: no driver is running in that directory now. Start the viewer (halcyon-wire viewer --dir " + a.Get("--dir") + "), log in, and run again.");
+                    return 1;
+                }
+
+                if (unattended && !status.InWorld)
+                {
+                    error.WriteLine("An unattended run goes on only when you are already logged in: the avatar is not in the world yet. Log in yourself, then run again.");
+                    return 1;
+                }
+
                 bool needsPatch = ScenarioRunner.NeedsPatch(scenario, false).Count > 0;
                 if (needsPatch && status.FsTest != ViewerApi.FsTestVersion)
                 {
@@ -356,7 +379,7 @@ namespace Halcyon.WireCompare.Leap
                     return 1;
                 }
 
-                int code = await OneRunAsync(scenario, grid, runNumber, i + 1, runs, a, directory, signature, signatureDirectory, port, resolution, timeout, commit, status, viewer, viewerGrid, startViewer, unattended, output, error, deps).ConfigureAwait(false);
+                int code = await OneRunAsync(scenario, grid, runNumber, i + 1, runs, a, directory, signature, signatureDirectory, port, resolution, timeout, commit, status, viewer, viewerGrid, labels, startViewer, unattended, output, error, deps).ConfigureAwait(false);
                 if (code == 3 || code == 2)
                     return code;
                 if (code != 0)
@@ -395,7 +418,7 @@ namespace Halcyon.WireCompare.Leap
         }
 
         private static async Task<int> OneRunAsync(ScenarioFile scenario, string grid, int runNumber, int index, int runs, Program.Arguments a, string directory, string signature, string signatureDirectory, int port, int resolution, double timeout,
-            string commit, DriverStatus status, string viewer, string viewerGrid, bool startViewer, bool unattended, TextWriter output, TextWriter error, RunDependencies deps)
+            string commit, DriverStatus status, string viewer, string viewerGrid, GridLabels labels, bool startViewer, bool unattended, TextWriter output, TextWriter error, RunDependencies deps)
         {
             output.WriteLine();
             output.WriteLine("Run " + index.ToString(CultureInfo.InvariantCulture) + " of " + runs.ToString(CultureInfo.InvariantCulture) + ": " + scenario.Name + " on " + grid + " (run number " + runNumber.ToString(CultureInfo.InvariantCulture) + ").");
@@ -441,7 +464,7 @@ namespace Halcyon.WireCompare.Leap
                 {
                     viewerArguments = ViewerLaunch.Arguments(new ViewerLaunchOptions
                     {
-                        Viewer = viewer, Port = port, Directory = directory, Scenario = scenario, Tool = ViewerLaunch.ToolCommand(), Unattended = unattended, GridLabel = grid, ViewerGridName = viewerGrid,
+                        Viewer = viewer, Port = port, Directory = directory, Scenario = scenario, Tool = ViewerLaunch.ToolCommand(), Unattended = unattended, GridLabel = grid, ViewerGridName = viewerGrid, Labels = labels,
                         GridLabelsPath = a.Get("--grid-labels") != null ? Path.GetFullPath(a.Get("--grid-labels")) : null,
                     });
                 }
@@ -455,8 +478,23 @@ namespace Halcyon.WireCompare.Leap
 
                 viewerProcess = deps.StartViewer(viewer, viewerArguments);
                 output.WriteLine(unattended
-                    ? "The viewer is started on the Halcyon test account saved in it. Nothing to do: the driver runs the scenario and the viewer quits."
-                    : "The viewer is started. Log in by hand on the grid you mean to test" + (scenario.Steps[0].Op == "world" ? ": the driver runs " + scenario.Name + " by itself once the avatar is in the world, and the capture has the login." : "."));
+                    ? "The viewer is started at its login screen. This tool never logs in: log in yourself on the Halcyon test account (grid '" + grid + "'). Once you are in the world the driver checks the grid again, runs " + scenario.Name + " by itself and asks the viewer to quit; "
+                        + "on any other grid it takes no step and asks the viewer to quit."
+                    : "The viewer is started at its login screen. Log in by hand on the grid you mean to test" + (scenario.Steps[0].Op == "world" ? ": the driver runs " + scenario.Name + " by itself once the avatar is in the world, and the capture has the login." : ", then type /wire " + scenario.Name + " in the chat bar."));
+            }
+            else if (unattended)
+            {
+                // The viewer is already logged in on a grid the file names (checked above from the driver's own status): the scenario is started through the driver's private trigger pipe, so no /wire is typed. The viewer stays: it is the owner's.
+                string failure = deps.TriggerPath == null ? "no trigger pipe path" : deps.SendTrigger(deps.TriggerPath, scenario.Name);
+                if (failure != null)
+                {
+                    capture.Interrupt();
+                    await capture.WaitForExit(TimeSpan.FromSeconds(10)).ConfigureAwait(false);
+                    error.WriteLine("The scenario could not be started through the trigger pipe (" + failure + "). Nothing was run; the capture is at " + plan.FilePath + ": delete it.");
+                    return 1;
+                }
+
+                output.WriteLine("The scenario was started through the driver's trigger pipe on the viewer you are logged in with; nothing to type.");
             }
             else if (status.FsTest == ViewerApi.FsTestVersion)
             {
@@ -555,8 +593,12 @@ namespace Halcyon.WireCompare.Leap
                 return 1;
             }
 
+            // The driver deletes its status file when it ends, so the viewer's build is the driver log's own (the status file is the fallback for a driver that is still there).
+            DriverLogData data;
+            using (StreamReader reader = new StreamReader(logPath, new UTF8Encoding(false)))
+                data = DriverLogReader.Read(reader);
             DriverStatus finalStatus = DriverStatus.Read(directory);
-            string build = finalStatus != null ? finalStatus.Viewer : status?.Viewer ?? "unknown";
+            string build = data.Viewer != null && SignatureWriter.IsViewerBuild(data.Viewer) ? data.Viewer : finalStatus != null ? finalStatus.Viewer : status?.Viewer ?? "unknown";
             List<string> reduce = new List<string>
             {
                 "reduce", plan.FilePath, "--scenario", scenario.Name, "--grid", grid, "--run", runNumber.ToString(CultureInfo.InvariantCulture), "--port", port.ToString(CultureInfo.InvariantCulture), "--viewer-build", build,
@@ -585,9 +627,6 @@ namespace Halcyon.WireCompare.Leap
                 return 1;
             }
 
-            DriverLogData data;
-            using (StreamReader reader = new StreamReader(logPath, new UTF8Encoding(false)))
-                data = DriverLogReader.Read(reader);
             if (a.Get("--keep-driver-log") == null)
             {
                 // The driver log holds the wall clock the reducer related to the capture's: it goes with the reduce.

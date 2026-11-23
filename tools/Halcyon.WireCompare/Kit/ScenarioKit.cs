@@ -150,11 +150,17 @@ namespace Halcyon.WireCompare.Kit
             new StepInfo("notify", "text (at most 200 characters)", "one local line to the owner in nearby chat, prefixed wire:, never sent to the region", false),
             new StepInfo("hand", "text (at most 200 characters), timeout_seconds (1 to 600)", "the owner does the step by hand (a teleport, a chat line, a sit, an inventory action) at a prompt, and types /wire next when done; no operation of the viewer patch's contract does it", false),
             new StepInfo("world", "timeout_seconds (1 to 600)", "wait until the avatar is in the world (the viewer's start-up reached its last state), at once when it already is; the login of a run that starts before the viewer does", false),
-            new StepInfo("sit", "forward, left, up (metres in the avatar's frame at the start, inside the test space)", "sit on the object nearest that place with the viewer's stock sit request; when the viewer finds none the owner sits by hand at a prompt", false),
+            new StepInfo("sit", "forward, left, up (metres in the avatar's frame at the start, inside the test space)", "sit on the object nearest that place with the viewer's stock sit request (the nearest in the whole region, with no distance or owner check, so it must be preceded by a hand step that asks the owner whether the seat is in place); when the viewer finds none the owner sits by hand at a prompt", false),
             new StepInfo("stand", "none", "stand up with the viewer's stock stand request", false),
         };
 
         private static readonly Regex Printable = new Regex(@"^[\x20-\x7E]*\z", RegexOptions.CultureInvariant);
+        /// <summary>
+        /// The only viewer settings a scenario may set (an allow-list, never a deny-list: a setting the viewer has and this list lacks is refused). The driver passes them on the viewer's command line with <c>--set</c>; a setting that could start or
+        /// change a login (the viewer's auto-login, the saved login info, the remembered password, the last run's version) is never among them, and none is: the tool never starts a login of any kind.
+        /// </summary>
+        public static readonly IReadOnlyDictionary<string, string[]> AllowedViewerSettings = new Dictionary<string, string[]>(StringComparer.Ordinal) { ["AlwaysRun"] = new[] { "0", "1" } };
+
         private static readonly Regex SettingName = new Regex(@"^[A-Za-z0-9_]{1,40}\z", RegexOptions.CultureInvariant);
         private static readonly Regex SettingValue = new Regex(@"^[A-Za-z0-9._-]{0,40}\z", RegexOptions.CultureInvariant);
         private static readonly Regex TypedMarker = new Regex(@"/7041 mark ([a-z0-9-]+)", RegexOptions.CultureInvariant);
@@ -268,6 +274,8 @@ namespace Halcyon.WireCompare.Kit
                 if (lookAt.Count == 0 || lookAt.Any(l => !Comparer.Sections.Any(s => s.Name == l)))
                     problems.Add("The look-at names sections of the report, and at least one.");
 
+                if (SitWithoutHand(steps))
+                    problems.Add("A sit step is immediately preceded by a hand step that asks the owner whether the seat is in place: the viewer's sit request takes the nearest object in the whole region, with no distance and no owner check.");
                 if (space != null && steps.Any(s => s.Op == "sit" && (Math.Sqrt(s.Forward * s.Forward + s.LeftMetres * s.LeftMetres) > space.RadiusMetres || s.UpMetres > space.UpMetres || s.UpMetres < -space.DownMetres)))
                     problems.Add("A sit step names a place outside the extent the scenario declares.");
                 double timed = steps.Where(s => s.Op == "wait" || s.Op == "move").Sum(s => s.Seconds);
@@ -481,6 +489,12 @@ namespace Halcyon.WireCompare.Kit
                     continue;
                 }
 
+                if (!AllowedViewerSettings.TryGetValue(p.Name, out string[] values) || Array.IndexOf(values, value) < 0)
+                {
+                    problems.Add("A viewer setting is one of the allow-list (AlwaysRun, 0 or 1): no setting that could start or change a login is ever passed to the viewer.");
+                    continue;
+                }
+
                 settings[p.Name] = value;
             }
 
@@ -546,6 +560,21 @@ namespace Halcyon.WireCompare.Kit
             ["sit"] = new[] { "op", "forward", "left", "up" },
             ["stand"] = new[] { "op" },
         };
+
+        /// <summary>
+        /// True when a <c>sit</c> step is not immediately preceded by a <c>hand</c> step. The viewer's stock sit request (<c>requestSit</c> with a position) sits on the nearest object in the whole region, starting its search at 10,000 m, with no
+        /// distance cap and no owner check: if the course's seat is missing the avatar would sit on a stranger's object, so the owner confirms that the seat is in place first.
+        /// </summary>
+        public static bool SitWithoutHand(IReadOnlyList<ScenarioStep> steps)
+        {
+            for (int i = 0; i < steps.Count; i++)
+            {
+                if (steps[i].Op == "sit" && (i == 0 || steps[i - 1].Op != "hand"))
+                    return true;
+            }
+
+            return false;
+        }
 
         private static List<ScenarioStep> ReadSteps(JsonElement root, List<string> problems)
         {

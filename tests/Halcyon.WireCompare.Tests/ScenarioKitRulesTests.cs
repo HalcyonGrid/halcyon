@@ -12,7 +12,7 @@ namespace Halcyon.WireCompare.Tests
     [TestFixture]
     public class ScenarioKitRulesTests
     {
-        private static string Probe(string steps, string manual = "\"Type /7041 mark probe-start.\"", string space = "{ \"radius_m\": 5, \"up_m\": 1, \"down_m\": 0 }", string course = "", string settings = "{}")
+        internal static string Probe(string steps, string manual = "\"Type /7041 mark probe-start.\"", string space = "{ \"radius_m\": 5, \"up_m\": 1, \"down_m\": 0 }", string course = "", string settings = "{}")
         {
             return @"{
   ""name"": ""probe"", ""purpose"": ""A probe scenario that is only here to be broken one rule at a time by the tests of the kit's validator."",

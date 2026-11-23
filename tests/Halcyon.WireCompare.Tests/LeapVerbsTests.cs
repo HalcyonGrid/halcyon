@@ -101,6 +101,43 @@ namespace Halcyon.WireCompare.Tests
         }
 
         [Test]
+        public void The_viewer_the_verb_runs_is_never_given_a_login_for_any_scenario_only_the_closed_set_of_arguments()
+        {
+            // The owner's hard rule: the tool never starts a login. The stand-in records what the verb really starts the viewer with, for every shipped scenario, and every argument is held to the closed set.
+            string d = NewDirectory("wire-verb-");
+            try
+            {
+                string record = Path.Combine(d, "args.txt");
+                string viewer = Script(d, record);
+                foreach (string scenario in Halcyon.WireCompare.Kit.ScenarioKit.All.Select(s => s.Name).Prepend(null))
+                {
+                    List<string> args = new List<string> { "viewer", "--viewer", viewer, "--dir", Path.Combine(d, "captures"), "--run" };
+                    if (scenario != null)
+                        args.AddRange(new[] { "--scenario", scenario });
+                    Assert.That(Run(args.ToArray()).code, Is.Zero);
+                    string[] started = File.ReadAllLines(record);
+                    for (int i = 0; i < started.Length - 2; i++)
+                    {
+                        string word = started[i];
+                        if (word.StartsWith("--", StringComparison.Ordinal))
+                            Assert.That(new[] { "--set", "--purge", "--leap" }, Does.Contain(word), scenario + ": a viewer option outside the closed set");
+                        if (word == "--set")
+                            Assert.That(new[] { "ConnectionPortEnabled", "ConnectionPort", "AlwaysRun" }, Does.Contain(started[i + 1]), scenario + ": a setting outside the closed set");
+                    }
+
+                    string joined = string.Join(" ", started.Take(started.Length - 1)).ToLowerInvariant();
+                    foreach (string forbidden in new[] { "autologin", "login", "password", "--grid", "--url", "userlogininfo" })
+                        Assert.That(joined, Does.Not.Contain(forbidden), scenario + ": " + forbidden);
+                    File.Delete(record);
+                }
+            }
+            finally
+            {
+                Directory.Delete(d, true);
+            }
+        }
+
+        [Test]
         public void The_viewer_verb_has_no_unattended_mode_and_refuses_what_is_wrong_before_it_prints()
         {
             string d = NewDirectory("wire-verb-");

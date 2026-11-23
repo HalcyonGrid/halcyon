@@ -53,11 +53,12 @@ namespace Halcyon.WireCompare.Tests
                 System.IO.Directory.CreateDirectory(Directory, UnixFileMode.UserRead | UnixFileMode.UserWrite | UnixFileMode.UserExecute);
                 Labels = Path.Combine(Directory, "grids");
                 File.WriteAllText(Labels, "halcyontest = halcyon\n");
+                File.SetUnixFileMode(Labels, UnixFileMode.UserRead | UnixFileMode.UserWrite);
             }
 
-            public void Status(int fsTest = 1, string grid = "halcyon", bool inWorld = true)
+            public void Status(int fsTest = 1, string grid = "halcyon", bool inWorld = true, int age = 2)
             {
-                DriverStatus.Write(Directory, new DriverStatus { Viewer = "Firestorm-private 7.3.0.263231956", FsTest = fsTest, Grid = grid, InWorld = inWorld });
+                DriverStatus.Write(Directory, new DriverStatus { Viewer = "Firestorm-private 7.3.0.263231956", FsTest = fsTest, Grid = grid, InWorld = inWorld, Instance = "00112233445566ff", Updated = Clock.AddSeconds(-age) });
             }
 
             /// <summary>The synthetic capture: the viewer's packets at T 0 and the two markers an idle-60 run sends.</summary>
@@ -248,9 +249,9 @@ namespace Halcyon.WireCompare.Tests
         {
             using Fixture f = new Fixture();
             f.Status(fsTest: 0);
-            f.WhenWaiting = poll => { if (poll == "2") f.WriteDriverLog("idle-60"); };
-            Assert.That(f.Run(f.Common()), Is.Zero);
-            Assert.That(f.Triggers, Is.EqualTo(new[] { "idle-60" }));
+            f.WhenWaiting = poll => { if (poll == "2") f.WriteDriverLog("tp-short"); };
+            Assert.That(f.Run(f.Common("tp-short")), Is.Zero, f.Error.ToString());
+            Assert.That(f.Triggers, Is.EqualTo(new[] { "tp-short" }));
             Assert.That(f.Output.ToString(), Does.Contain("started through the trigger pipe"));
         }
 
@@ -424,17 +425,95 @@ namespace Halcyon.WireCompare.Tests
         }
 
         [Test]
-        public void An_unattended_run_on_a_halcyon_test_account_starts_the_viewer_with_autologin_and_the_grid_and_waits_for_it_to_quit()
+        public void An_unattended_run_started_with_the_viewer_starts_it_to_its_login_screen_with_no_login_option_and_tells_the_owner_to_log_in_themselves()
         {
             using Fixture f = new Fixture();
             f.WhenWaiting = poll => { if (poll == "2") f.WriteDriverLog("idle-60"); };
             string viewer = ExecutableStandIn(f);
-            Assert.That(f.Run(f.Common().Concat(new[] { "--unattended", "--viewer", viewer }).ToArray()), Is.Zero, f.Error.ToString());
+            Assert.That(f.Run(f.Common().Concat(new[] { "--unattended", "--start-viewer", "--viewer", viewer }).ToArray()), Is.Zero, f.Error.ToString());
             IReadOnlyList<string> args = f.ViewerArguments.Single();
-            Assert.That(args.Take(3), Is.EqualTo(new[] { "--grid", "halcyontest", "--autologin" }), "the viewer grid name comes from the grid-label file");
-            Assert.That(string.Join(" ", args).ToLowerInvariant(), Does.Not.Contain("password"));
+            Assert.That(args.Take(2), Is.EqualTo(new[] { "--grid", "halcyontest" }), "the viewer grid name comes from the grid-label file");
+            string all = string.Join(" ", args.Take(args.Count - 1)).ToLowerInvariant();
+            foreach (string forbidden in new[] { "autologin", "login", "password", "userlogininfo" })
+                Assert.That(all, Does.Not.Contain(forbidden), forbidden);
             Assert.That(ViewerLaunchTests.ViewerTokens(args[^1]), Does.Contain("--unattended").And.Contain("idle-60"));
             Assert.That(f.Calls, Is.EqualTo(new[] { "prepare", "capture", "viewer", "capture-stop" }));
+            Assert.That(f.Output.ToString(), Does.Contain("log in yourself").And.Contain("never logs in"));
+        }
+
+        [Test]
+        public void An_unattended_run_on_a_viewer_the_owner_already_logged_in_on_a_named_grid_starts_the_scenario_through_the_trigger_pipe_and_starts_no_viewer()
+        {
+            using Fixture f = new Fixture();
+            f.Status();
+            f.WhenWaiting = poll => { if (poll == "2") f.WriteDriverLog("idle-60"); };
+            Assert.That(f.Run(f.Common().Concat(new[] { "--unattended" }).ToArray()), Is.Zero, f.Error.ToString());
+            Assert.That(f.Triggers, Is.EqualTo(new[] { "idle-60" }));
+            Assert.That(f.ViewerArguments, Is.Empty, "the tool starts no viewer and so can start no login");
+            Assert.That(f.Calls, Is.EqualTo(new[] { "prepare", "capture", "capture-stop" }));
+        }
+
+        [Test]
+        public void An_unattended_run_needs_a_driver_that_is_there_fresh_logged_in_and_on_the_label()
+        {
+            using (Fixture f = new Fixture())
+            {
+                Assert.That(f.Run(f.Common().Concat(new[] { "--unattended" }).ToArray()), Is.EqualTo(1), "no driver at all");
+                Assert.That(f.Error.ToString(), Does.Contain("No driver is attached"));
+                Assert.That(f.Calls, Is.Empty);
+            }
+
+            using (Fixture f = new Fixture())
+            {
+                f.Status(age: 300);
+                Assert.That(f.Run(f.Common().Concat(new[] { "--unattended" }).ToArray()), Is.EqualTo(1), "a status written five minutes ago is a file left behind");
+                Assert.That(f.Error.ToString(), Does.Contain("old"));
+                Assert.That(f.Calls, Is.Empty);
+                Assert.That(f.Run(f.Common()), Is.EqualTo(1), "an attended run does not trust a stale status either");
+                Assert.That(f.Calls, Is.Empty);
+            }
+
+            using (Fixture f = new Fixture())
+            {
+                f.Status(inWorld: false);
+                Assert.That(f.Run(f.Common().Concat(new[] { "--unattended" }).ToArray()), Is.EqualTo(1));
+                Assert.That(f.Error.ToString(), Does.Contain("already logged in"));
+                Assert.That(f.Calls, Is.Empty);
+            }
+
+            using (Fixture f = new Fixture())
+            {
+                f.Status(grid: "other");
+                Assert.That(f.Run(f.Common().Concat(new[] { "--unattended" }).ToArray()), Is.EqualTo(1));
+                Assert.That(f.Triggers, Is.Empty);
+                Assert.That(f.Calls, Is.Empty);
+            }
+        }
+
+        [TestCase("magnum")]
+        [TestCase("halcyontest.example.com")]
+        [TestCase("local-dev")]
+        public void A_viewer_grid_that_is_free_text_or_an_id_the_file_does_not_map_to_the_label_is_refused_before_anything_starts(string viewerGrid)
+        {
+            using Fixture f = new Fixture();
+            string untouched = Path.Combine(Path.GetTempPath(), "wire-never-" + Path.GetRandomFileName());
+            string[] args = { "idle-60", "--grid", "halcyon", "--dir", untouched, "--sig-dir", f.Signatures, "--grid-labels", f.Labels, "--unattended", "--start-viewer", "--viewer", "/bin/true", "--viewer-grid", viewerGrid };
+            Assert.That(f.Run(args), Is.EqualTo(3), f.Error.ToString());
+            Assert.That(f.Error.ToString(), Does.Contain("not free text"));
+            Assert.That(f.Calls, Is.Empty);
+            Assert.That(System.IO.Directory.Exists(untouched), Is.False);
+        }
+
+        [TestCase("other")]
+        [TestCase("local")]
+        [TestCase("magnum")]
+        [TestCase("sl")]
+        public void An_unattended_label_must_be_a_halcyon_label_the_file_names_and_nothing_else_is_even_asked_about_the_grid(string label)
+        {
+            using Fixture f = new Fixture();
+            File.WriteAllText(f.Labels, "halcyontest = halcyon\nlocal-dev = local\nmagnum = magnum\nsomething = other\n");
+            Assert.That(f.Run("idle-60", "--grid", label, "--dir", f.Directory, "--sig-dir", f.Signatures, "--grid-labels", f.Labels, "--unattended", "--start-viewer", "--viewer", "/bin/true"), Is.EqualTo(3), f.Error.ToString());
+            Assert.That(f.Calls, Is.Empty);
         }
 
         [TestCase("sl")]
@@ -443,6 +522,10 @@ namespace Halcyon.WireCompare.Tests
         [TestCase("secondlife")]
         [TestCase("second-life")]
         [TestCase("aditi")]
+        [TestCase("sl-main")]
+        [TestCase("slmain")]
+        [TestCase("sl2")]
+        [TestCase("linden")]
         public void An_unattended_run_for_second_life_is_refused_by_label_before_anything_is_created_started_or_written(string label)
         {
             using Fixture f = new Fixture();
@@ -461,23 +544,33 @@ namespace Halcyon.WireCompare.Tests
         public void An_unattended_run_whose_viewer_grid_name_reads_as_second_life_is_refused_whatever_the_label_says(string viewerGrid)
         {
             using Fixture f = new Fixture();
-            Assert.That(f.Run(f.Common().Concat(new[] { "--unattended", "--viewer", "/bin/true", "--viewer-grid", viewerGrid }).ToArray()), Is.EqualTo(3));
+            Assert.That(f.Run(f.Common().Concat(new[] { "--unattended", "--start-viewer", "--viewer", "/bin/true", "--viewer-grid", viewerGrid }).ToArray()), Is.EqualTo(3));
             Assert.That(f.Calls, Is.Empty);
             File.WriteAllText(f.Labels, "agni = halcyon\n");
-            Assert.That(f.Run(f.Common().Concat(new[] { "--unattended", "--viewer", "/bin/true" }).ToArray()), Is.EqualTo(2), "a file line that makes agni a Halcyon grid does not make it one: it is ignored, and there is no other grid to start on");
-            Assert.That(f.Error.ToString(), Does.Contain("names Second Life's grid as another label").And.Contain("names the viewer's grid"));
+            Assert.That(f.Run(f.Common().Concat(new[] { "--unattended", "--start-viewer", "--viewer", "/bin/true" }).ToArray()), Is.EqualTo(3), "a file line that makes agni a Halcyon grid does not make it one: it is ignored, and the file then names no grid for the label");
+            Assert.That(f.Error.ToString(), Does.Contain("names Second Life's grid as another label").And.Contain("names no grid"));
             Assert.That(f.Calls, Is.Empty);
         }
 
         [Test]
-        public void An_unattended_run_that_names_no_viewer_grid_is_refused_and_so_is_one_with_no_viewer()
+        public void An_unattended_run_whose_label_file_names_no_grid_for_the_label_is_refused_and_one_with_no_viewer_to_start_is_a_usage_error()
         {
             using Fixture f = new Fixture();
             File.WriteAllText(f.Labels, "# no grids\n");
-            Assert.That(f.Run(f.Common().Concat(new[] { "--unattended", "--viewer", "/bin/true" }).ToArray()), Is.EqualTo(2));
-            Assert.That(f.Error.ToString(), Does.Contain("names the viewer's grid"));
+            Assert.That(f.Run(f.Common().Concat(new[] { "--unattended", "--start-viewer", "--viewer", "/bin/true" }).ToArray()), Is.EqualTo(3));
+            Assert.That(f.Error.ToString(), Does.Contain("names no grid"));
             File.WriteAllText(f.Labels, "halcyontest = halcyon\n");
-            Assert.That(f.Run(f.Common().Concat(new[] { "--unattended" }).ToArray()), Is.EqualTo(2));
+            Assert.That(f.Run(f.Common().Concat(new[] { "--unattended", "--start-viewer" }).ToArray()), Is.EqualTo(2), "no viewer named");
+            Assert.That(f.Calls, Is.Empty);
+        }
+
+        [Test]
+        public void A_label_file_a_stranger_can_write_to_is_not_read_so_no_unattended_run_goes_on()
+        {
+            using Fixture f = new Fixture();
+            File.SetUnixFileMode(f.Labels, UnixFileMode.UserRead | UnixFileMode.UserWrite | UnixFileMode.GroupWrite);
+            Assert.That(f.Run(f.Common().Concat(new[] { "--unattended", "--start-viewer", "--viewer", "/bin/true" }).ToArray()), Is.EqualTo(3));
+            Assert.That(f.Error.ToString(), Does.Contain("not read").And.Contain("written by the group or others"));
             Assert.That(f.Calls, Is.Empty);
         }
 

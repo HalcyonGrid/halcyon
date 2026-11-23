@@ -42,7 +42,10 @@ namespace Halcyon.WireCompare.Tests
             "Leap/Driver.cs", "Leap/ScenarioRunner.cs", "Leap/ViewerApi.cs", "Leap/LeapChannel.cs", "Leap/Llsd.cs", "Leap/DriverLog.cs", "Leap/GridGuard.cs", "Leap/PrivateFiles.cs",
         };
 
-        [TestCaseSource(nameof(DriverFiles))]
+        /// <summary>The driver's files and the three that start a viewer or take the tool's commands: none of them has a socket.</summary>
+        private static readonly string[] NetworkFiles = DriverFiles.Concat(new[] { "Leap/LeapCommands.cs", "Leap/ViewerLaunch.cs", "Leap/RunCommand.cs" }).ToArray();
+
+        [TestCaseSource(nameof(NetworkFiles))]
         public void The_driver_opens_no_network_socket_and_makes_no_http_request(string file)
         {
             string code = Code(file);
@@ -121,7 +124,7 @@ namespace Halcyon.WireCompare.Tests
         [Test]
         public void The_driver_has_no_im_purchase_give_delete_group_or_inventory_operation()
         {
-            foreach (string file in DriverFiles)
+            foreach (string file in NetworkFiles)
             {
                 string source = Source(file);
                 foreach (string forbidden in new[] { "requestIM", "sendIM", "InstantMessage", "purchase", "Purchase", "GiveInventory", "giveInventory", "DeleteObject", "deleteObject", "LLGroup", "joinGroup", "inventory", "Inventory" })
@@ -142,6 +145,79 @@ namespace Halcyon.WireCompare.Tests
                 Assert.That(code, Does.Not.Contain("ToNotation"), file);
                 Assert.That(code, Does.Not.Contain("JsonSerializer"), file);
             }
+        }
+
+        /// <summary>The source with the comments taken out and the string literals kept: the words and names the code actually uses.</summary>
+        private static string CodeWithStrings(string relative)
+        {
+            string text = Source(relative);
+            text = Regex.Replace(text, @"/\*.*?\*/", string.Empty, RegexOptions.Singleline);
+            return Regex.Replace(text, @"(?m)^\s*//[^\n]*$", string.Empty);
+        }
+
+        private static readonly string[] LaunchFiles = { "Leap/ViewerLaunch.cs", "Leap/RunCommand.cs", "Leap/LeapCommands.cs", "Leap/Driver.cs" };
+
+        [Test]
+        public void The_pumps_and_operations_the_driver_posts_are_an_allow_list_and_none_is_named_by_a_variable()
+        {
+            // Every (pump, operation) of a request or a post, as it is written. A name that is not a literal (or the viewer's command pump, or FSTest's own constant) is forbidden: a pump chosen at run time is a pump this list cannot pin.
+            HashSet<string> found = new HashSet<string>(StringComparer.Ordinal);
+            foreach (string file in DriverFiles.Concat(LaunchFiles).Distinct())
+            {
+                string code = CodeWithStrings(file);
+                foreach (Match m in Regex.Matches(code, @"(?<!public async Task<LlsdMap> )(?<!public Task )\b(?:RequestAsync|PostAsync)\(\s*([^,]+?)\s*,\s*([^,]+?)\s*,"))
+                {
+                    string pump = m.Groups[1].Value;
+                    string op = m.Groups[2].Value;
+                    if (pump.StartsWith("string pump", StringComparison.Ordinal))
+                        continue;
+                    if (file == "Leap/ViewerApi.cs" && pump == "FsTestPump" && op == "op")
+                        continue;
+                    Assert.That(Regex.IsMatch(pump, "^\"[A-Za-z]+\"$") || pump == "_session.CommandPump", Is.True, file + ": the pump is not a literal: " + pump);
+                    Assert.That(Regex.IsMatch(op, "^\"[A-Za-z]+\"$"), Is.True, file + ": the operation is not a literal: " + op);
+                    found.Add(pump.Replace("_session.CommandPump", "\"LLLeap\"").Trim('"') + "." + op.Trim('"'));
+                }
+
+                foreach (Match m in Regex.Matches(code, @"\bFsTestAsync\(([^,)]+)"))
+                {
+                    if (m.Groups[1].Value.StartsWith("string op", StringComparison.Ordinal) || (file == "Leap/ViewerApi.cs" && m.Groups[1].Value == "op"))
+                        continue;
+                    Assert.That(Regex.IsMatch(m.Groups[1].Value, "^\"[a-z]+\"$"), Is.True, file + ": the FSTest operation is not a literal: " + m.Groups[1].Value);
+                    found.Add("FSTest." + m.Groups[1].Value.Trim('"'));
+                }
+            }
+
+            Assert.That(found.OrderBy(x => x, StringComparer.Ordinal), Is.EqualTo(new[]
+            {
+                "FSTest.fly", "FSTest.jump", "FSTest.listen", "FSTest.move", "FSTest.notify", "FSTest.record", "FSTest.run", "FSTest.status", "FSTest.stop", "FSTest.version",
+                "LLAgent.getPosition", "LLAgent.requestSit", "LLAgent.requestStand", "LLAppViewer.requestQuit", "LLCommandDispatcher.dispatch", "LLLeap.getAPIs", "LLLeap.listen", "LLLeap.newpump", "LLStartUp.postStartupState",
+            }.OrderBy(x => x, StringComparer.Ordinal)), "a new operation changes this list, where a reviewer sees it (and the guide's)");
+        }
+
+        [Test]
+        public void No_command_line_the_tool_builds_has_a_login_option_a_password_or_a_login_setting()
+        {
+            // Every word that starts with two dashes in the files that build a viewer's command line or take the tool's own, and every literal in them, held against an allow-list of options and a list of words that start or carry a login.
+            string[] allowedOptions =
+            {
+                "--leap", "--set", "--purge", "--grid", "--attended", "--unattended", "--dir", "--scenario", "--grid-labels", "--start-viewer", "--share-safe", "--no-date", "--keep-driver-log", "--run", "--runs", "--port", "--viewer", "--viewer-grid",
+                "--halcyon-commit", "--sig-dir", "--time-resolution", "--timeout", "--iface", "--pipe", "--viewer-build", "--driver-log",
+            };
+            foreach (string file in LaunchFiles)
+            {
+                string code = CodeWithStrings(file);
+                foreach (Match m in Regex.Matches(code, "\"(--[a-z][a-z-]*)\""))
+                    Assert.That(allowedOptions, Does.Contain(m.Groups[1].Value), file + ": an option outside the allow-list");
+                foreach (Match m in Regex.Matches(code, "\"((?:\\\\.|[^\"\\\\\\n])*)\""))
+                {
+                    string literal = m.Groups[1].Value.ToLowerInvariant();
+                    foreach (string forbidden in new[] { "autologin", "--login", "password", "userlogininfo", "lastrunversion", "--url", "slurl", "rememberpassword" })
+                        Assert.That(literal, Does.Not.Contain(forbidden), file + ": " + forbidden);
+                }
+            }
+
+            // The settings the launcher may set by name: the connection port, and the scenario's, which the kit's allow-list holds to AlwaysRun.
+            Assert.That(Regex.Matches(CodeWithStrings("Leap/ViewerLaunch.cs"), "args\\.Add\\(\"([A-Za-z]+)\"\\)").Select(m => m.Groups[1].Value).Where(v => v is not ("ConnectionPortEnabled" or "ConnectionPort")), Is.Empty);
         }
 
         [Test]

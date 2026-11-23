@@ -62,6 +62,11 @@ namespace Halcyon.WireCompare.Tests
             return tokens;
         }
 
+        internal static GridLabels Labels()
+        {
+            return GridLabels.Parse("halcyontest = halcyon\nlocal-dev = halcyon\n", out _);
+        }
+
         private static ViewerLaunchOptions Options(Action<ViewerLaunchOptions> change = null)
         {
             ViewerLaunchOptions o = new ViewerLaunchOptions { Viewer = "/opt/firestorm/firestorm", Port = 13000, Directory = "/home/me/wire-captures", Tool = new[] { "/usr/bin/halcyon-wire" } };
@@ -100,8 +105,9 @@ namespace Halcyon.WireCompare.Tests
         {
             string leap = ViewerLaunch.Arguments(Options(o => o.Scenario = Halcyon.WireCompare.Kit.ScenarioKit.Find("login-cold")))[^1];
             Assert.That(ViewerTokens(leap), Is.EqualTo(new[] { "/usr/bin/halcyon-wire", "drive", "--attended", "--dir", "/home/me/wire-captures", "--scenario", "login-cold" }));
-            IReadOnlyList<string> unattended = ViewerLaunch.Arguments(Options(o => { o.Unattended = true; o.GridLabel = "halcyon"; o.ViewerGridName = "halcyontest"; o.Scenario = Halcyon.WireCompare.Kit.ScenarioKit.Find("idle-60"); }));
-            Assert.That(unattended.Take(3), Is.EqualTo(new[] { "--grid", "halcyontest", "--autologin" }));
+            IReadOnlyList<string> unattended = ViewerLaunch.Arguments(Options(o => { o.Unattended = true; o.GridLabel = "halcyon"; o.ViewerGridName = "halcyontest"; o.Labels = Labels(); o.Scenario = Halcyon.WireCompare.Kit.ScenarioKit.Find("idle-60"); }));
+            Assert.That(unattended.Take(2), Is.EqualTo(new[] { "--grid", "halcyontest" }));
+            Assert.That(unattended, Does.Not.Contain("--autologin"), "the owner logs in: the tool never starts a login");
             Assert.That(ViewerTokens(unattended[^1]), Is.EqualTo(new[] { "/usr/bin/halcyon-wire", "drive", "--unattended", "--dir", "/home/me/wire-captures", "--scenario", "idle-60", "--grid", "halcyon" }));
         }
 
@@ -112,27 +118,67 @@ namespace Halcyon.WireCompare.Tests
             {
                 Options(),
                 Options(x => x.Scenario = Halcyon.WireCompare.Kit.ScenarioKit.Find("login-cold")),
-                Options(x => { x.Unattended = true; x.GridLabel = "halcyon"; x.ViewerGridName = "halcyontest"; x.Scenario = Halcyon.WireCompare.Kit.ScenarioKit.Find("idle-60"); }),
+                Options(x => { x.Unattended = true; x.GridLabel = "halcyon"; x.ViewerGridName = "halcyontest"; x.Labels = Labels(); x.Scenario = Halcyon.WireCompare.Kit.ScenarioKit.Find("idle-60"); }),
             })
             {
-                string all = string.Join(" ", ViewerLaunch.Arguments(o)).ToLowerInvariant();
-                foreach (string forbidden in new[] { "password", "passwd", "--login", "--loginuri", "--first", "--last", "--user", "token", "secret", "credential" })
+                // The --leap value is the driver's own command line (it names the scenario, and login-cold has the word in its name): the viewer's own arguments are checked without it, and the driver's words are held to a closed set.
+                IReadOnlyList<string> args = ViewerLaunch.Arguments(o);
+                string all = string.Join(" ", args.Take(args.Count - 1)).ToLowerInvariant();
+                foreach (string forbidden in new[] { "password", "passwd", "login", "--loginuri", "--first", "--last", "--user", "token", "secret", "credential", "autologin", "userlogininfo", "--url", "slurl", "lastrunversion" })
                     Assert.That(all, Does.Not.Contain(forbidden), forbidden);
-                Assert.That(ViewerLaunch.Arguments(o).Count(a => a.StartsWith("--", StringComparison.Ordinal)), Is.LessThanOrEqualTo(12));
+                Assert.That(args.Count(a => a.StartsWith("--", StringComparison.Ordinal)), Is.LessThanOrEqualTo(12));
+                HashSet<string> driverWords = new HashSet<string> { "drive", "--attended", "--unattended", "--dir", "--scenario", "--grid", "--grid-labels" };
+                foreach (string word in ViewerTokens(args[^1]).Skip(1).Where(w => w.StartsWith("--", StringComparison.Ordinal)))
+                    Assert.That(driverWords, Does.Contain(word));
+                for (int i = 0; i < args.Count; i++)
+                {
+                    if (args[i].StartsWith("--", StringComparison.Ordinal))
+                        Assert.That(new[] { "--set", "--purge", "--grid", "--leap" }, Does.Contain(args[i]), "an option of the closed set");
+                    if (args[i] == "--set")
+                        Assert.That(new[] { "ConnectionPortEnabled", "ConnectionPort", "AlwaysRun" }, Does.Contain(args[i + 1]), "a setting of the closed set");
+                    if (args[i] == "--grid")
+                        Assert.That(o.Labels.Names(args[i + 1]) && o.Labels.LabelOf(args[i + 1]) == o.GridLabel, Is.True, "--grid is an id of the grid-label file that maps to the run's label");
+                }
             }
         }
 
         [Test]
-        public void An_unattended_viewer_line_refuses_second_life_by_label_and_by_the_viewers_grid_name()
+        public void An_unattended_viewer_line_refuses_second_life_by_label_and_by_the_viewers_grid_name_and_free_text_for_a_grid()
         {
-            foreach (string name in new[] { "agni", "Second Life", "secondlife", "aditi" })
+            foreach (string name in new[] { "agni", "Second Life", "secondlife", "aditi", "sl-main", "slmain", "sl2", "linden" })
             {
-                Assert.Throws<InvalidOperationException>(() => ViewerLaunch.Arguments(Options(o => { o.Unattended = true; o.GridLabel = "halcyon"; o.ViewerGridName = name; })), name);
-                Assert.Throws<InvalidOperationException>(() => ViewerLaunch.Arguments(Options(o => { o.Unattended = true; o.GridLabel = name; o.ViewerGridName = "halcyontest"; })), name);
+                Assert.Throws<InvalidOperationException>(() => ViewerLaunch.Arguments(Options(o => { o.Unattended = true; o.GridLabel = "halcyon"; o.ViewerGridName = name; o.Labels = Labels(); })), name);
+                Assert.Throws<InvalidOperationException>(() => ViewerLaunch.Arguments(Options(o => { o.Unattended = true; o.GridLabel = name; o.ViewerGridName = "halcyontest"; o.Labels = Labels(); })), name);
             }
 
-            Assert.Throws<InvalidOperationException>(() => ViewerLaunch.Arguments(Options(o => { o.Unattended = true; o.GridLabel = "halcyon"; o.ViewerGridName = null; })), "an unattended run names its grid");
-            Assert.Throws<InvalidOperationException>(() => ViewerLaunch.Arguments(Options(o => { o.Unattended = true; o.GridLabel = "sl"; o.ViewerGridName = "x"; })));
+            Assert.Throws<InvalidOperationException>(() => ViewerLaunch.Arguments(Options(o => { o.Unattended = true; o.GridLabel = "halcyon"; o.ViewerGridName = null; o.Labels = Labels(); })), "an unattended run names its grid");
+            Assert.Throws<InvalidOperationException>(() => ViewerLaunch.Arguments(Options(o => { o.Unattended = true; o.GridLabel = "sl"; o.ViewerGridName = "x"; o.Labels = Labels(); })));
+            // Free text is never passed on: --grid is a name the viewer looks up as a nick, a label and then as a DNS name, and an invalid one raises a dialog.
+            foreach (string freeText in new[] { "magnum", "halcyontest.example.com", "halcyontest2", "127.0.0.1", "halcyon" })
+                Assert.Throws<InvalidOperationException>(() => ViewerLaunch.Arguments(Options(o => { o.Unattended = true; o.GridLabel = "halcyon"; o.ViewerGridName = freeText; o.Labels = Labels(); })), freeText);
+            Assert.Throws<InvalidOperationException>(() => ViewerLaunch.Arguments(Options(o => { o.Unattended = true; o.GridLabel = "halcyon"; o.ViewerGridName = "halcyontest"; o.Labels = null; })), "no label file, no unattended run");
+            Assert.Throws<InvalidOperationException>(() => ViewerLaunch.Arguments(Options(o => { o.Unattended = true; o.GridLabel = "other"; o.ViewerGridName = "halcyontest"; o.Labels = GridLabels.Parse("halcyontest = other\n", out _); })), "the label other is never an unattended label");
+            Assert.Throws<InvalidOperationException>(() => ViewerLaunch.Arguments(Options(o => { o.Unattended = true; o.GridLabel = "halcyon"; o.ViewerGridName = "halcyontest"; o.Labels = GridLabels.Parse("halcyontest = halcyon-two\n", out _); })), "an id the file maps to another label");
+            Assert.That(ViewerLaunch.Arguments(Options(o => { o.Unattended = true; o.GridLabel = "halcyon"; o.ViewerGridName = "local-dev"; o.Labels = Labels(); })).Take(2), Is.EqualTo(new[] { "--grid", "local-dev" }), "an id of the file that maps to the label is fine");
+        }
+
+        [Test]
+        public void A_scenario_setting_that_is_not_on_the_allow_list_is_refused_and_no_shipped_scenario_has_one()
+        {
+            string[] loginish = { "AutoLogin", "UserLoginInfo", "UserLoginInfoCmdLine", "LastRunVersion", "RememberPassword", "RememberUser", "FSLoginDontSavePassword", "FirstLoginThisInstall", "CmdLineLoginLocation", "CmdLineGridChoice", "LoginAsGod", "ConnectionPort", "CurrentGrid" };
+            string wait = "{ \"op\": \"wait\", \"seconds\": 1 }";
+            foreach (string name in loginish)
+            {
+                Halcyon.WireCompare.Kit.ScenarioFile s = Halcyon.WireCompare.Kit.ScenarioKit.Find("idle-60");
+                Halcyon.WireCompare.Kit.ScenarioFile bad = new Halcyon.WireCompare.Kit.ScenarioFile { Name = s.Name, Steps = s.Steps, Cache = s.Cache, ViewerSettings = new Dictionary<string, string> { [name] = "1" } };
+                Assert.Throws<InvalidOperationException>(() => ViewerLaunch.Arguments(Options(o => o.Scenario = bad)), "the launcher refuses " + name + " even from a scenario the validator did not see");
+                Assert.That(Halcyon.WireCompare.Kit.ScenarioKit.Validate(ScenarioKitRulesTests.Probe(wait, settings: "{ \"" + name + "\": \"1\" }"), out _), Has.Some.Contain("allow-list"), name);
+            }
+
+            Assert.That(Halcyon.WireCompare.Kit.ScenarioKit.Validate(ScenarioKitRulesTests.Probe(wait, settings: "{ \"AlwaysRun\": \"2\" }"), out _), Has.Some.Contain("allow-list"), "a value outside 0 and 1");
+            Assert.That(Halcyon.WireCompare.Kit.ScenarioKit.Validate(ScenarioKitRulesTests.Probe(wait, settings: "{ \"AlwaysRun\": \"1\" }"), out _), Is.Empty);
+            foreach (Halcyon.WireCompare.Kit.ScenarioFile s in Halcyon.WireCompare.Kit.ScenarioKit.All)
+                Assert.That(s.ViewerSettings.Keys, Is.SubsetOf(new[] { "AlwaysRun" }), s.Name + ": today only AlwaysRun is set by a shipped scenario");
         }
 
         [Test]

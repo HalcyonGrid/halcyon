@@ -49,6 +49,18 @@ namespace Halcyon.WireCompare.Leap
 
         public TimeSpan SitByHand { get; init; } = TimeSpan.FromSeconds(60);
 
+        /// <summary>How long an unattended run waits for the owner to log in before it gives up (it takes no step meanwhile).</summary>
+        public TimeSpan LoginWait { get; init; } = TimeSpan.FromMinutes(20);
+
+        /// <summary>The random part of a driver log's name (eight hex digits from the system's random source); only the tests replace it.</summary>
+        public Func<string> LogSuffix { get; init; } = () => Convert.ToHexString(System.Security.Cryptography.RandomNumberGenerator.GetBytes(4)).ToLowerInvariant();
+
+        /// <summary>The most viewer records one run writes to its log before it stops collecting and marks the run incomplete (<c>log-limit</c>).</summary>
+        public int MaxViewerRecords { get; init; } = 200_000;
+
+        /// <summary>How often the status file is rewritten.</summary>
+        public TimeSpan Heartbeat { get; init; } = TimeSpan.FromSeconds(10);
+
         /// <summary>Where a line for the viewer's log goes (the child's standard error). Fixed sentences only.</summary>
         public TextWriter Log { get; init; } = TextWriter.Null;
     }
@@ -93,11 +105,11 @@ namespace Halcyon.WireCompare.Leap
                 {
                     return await driver.RunAsync(cancellation).ConfigureAwait(false);
                 }
-                catch (Exception e) when (e is LeapProtocolException or LeapClosedException)
+                catch (Exception e) when (e is LeapProtocolException or LeapClosedException or LeapTimeoutException)
                 {
-                    // The viewer went away or broke the protocol: nothing more to drive.
-                    options.Log.WriteLine(session.Fault != null ? "halcyon-wire drive: stopped: " + session.Fault.Message : "halcyon-wire drive: the viewer closed the pipe.");
-                    return session.Fault != null ? Fault : Done;
+                    // The viewer went away, broke the protocol or stopped answering: nothing more to drive.
+                    options.Log.WriteLine(session.Fault != null ? "halcyon-wire drive: stopped: " + session.Fault.Message : e is LeapTimeoutException ? "halcyon-wire drive: the viewer did not answer." : "halcyon-wire drive: the viewer closed the pipe.");
+                    return session.Fault != null || e is LeapTimeoutException ? Fault : Done;
                 }
             }
         }
@@ -126,6 +138,8 @@ namespace Halcyon.WireCompare.Leap
         private int _sessionRuns;
         private ScenarioRunner _runner;
         private DriverStatus _status;
+        private GridLabels _labels = GridLabels.Parse(string.Empty, out _);
+        private readonly string _instance = DriverStatus.NewInstance();
 
         public DriverSession(LeapSession session, DriverOptions options)
         {
@@ -150,6 +164,20 @@ namespace Halcyon.WireCompare.Leap
                 await QuitAsync().ConfigureAwait(false);
                 throw;
             }
+            catch (Exception e) when (e is not (OperationCanceledException or LeapClosedException or LeapProtocolException or LeapTimeoutException))
+            {
+                // The last resort: whatever the driver did not foresee ends it with a fixed code and a fixed sentence (never the exception's text, which may hold what the viewer said), and an unattended run still asks its viewer to quit.
+                _options.Log.WriteLine("halcyon-wire drive: stopped by an unexpected fault (" + e.GetType().Name + ").");
+                if (!_options.Attended && !_session.Ended)
+                    await QuitAsync().ConfigureAwait(false);
+                return Driver.Fault;
+            }
+            finally
+            {
+                // A status left behind would say a viewer is in the world long after the driver is gone.
+                if (_options.Directory != null)
+                    DriverStatus.Remove(_options.Directory, _instance);
+            }
 
             if (!_options.Attended && code != Driver.Done && !_session.Ended)
                 await QuitAsync().ConfigureAwait(false);
@@ -173,6 +201,7 @@ namespace Halcyon.WireCompare.Leap
             }
 
             GridLabels labels = GridLabels.Load(_options.GridLabelsPath, out List<string> problems);
+            _labels = labels;
             foreach (string problem in problems)
                 _options.Log.WriteLine("halcyon-wire drive: " + problem);
 
@@ -184,13 +213,27 @@ namespace Halcyon.WireCompare.Leap
                 _gridLabel = labels.LabelOf(gridId);
             }
 
-            // The third check of the attended-only rule: the viewer's own report of the grid. An unattended run goes on only on a grid the owner has named as the label that was asked for.
+            // The third check of the attended-only rule: the viewer's own report of the grid, **after the owner has logged in** (this tool never logs in: the viewer is at its login screen or already in the world when the driver attaches, and the
+            // login is the owner's). An unattended run takes no step before the avatar is in the world, and goes on only on a grid the owner has named as the label that was asked for; anything else asks the viewer to quit.
             if (!_options.Attended)
             {
-                string refusal = _hasFsTest ? GridGuard.RefuseReported(_options.GridLabel, gridId, _gridLabel) : "An unattended run needs the patched viewer to tell which grid it is on.";
-                if (refusal != null)
+                string early = !_hasFsTest ? "An unattended run needs the patched viewer to tell which grid it is on." : GridGuard.RefuseLabel(_options.GridLabel, labels);
+                if (early == null)
                 {
-                    _options.Log.WriteLine("halcyon-wire drive: refused: " + refusal);
+                    FsStatus world = await WaitForLoginAsync(cancellation).ConfigureAwait(false);
+                    if (world == null)
+                        early = "The avatar did not reach the world in the time allowed for the login. An unattended run takes no step before you are logged in.";
+                    else
+                    {
+                        gridId = world.Grid;
+                        _gridLabel = labels.LabelOf(gridId);
+                        early = GridGuard.RefuseReported(_options.GridLabel, gridId, _gridLabel);
+                    }
+                }
+
+                if (early != null)
+                {
+                    _options.Log.WriteLine("halcyon-wire drive: refused: " + early);
                     await QuitAsync().ConfigureAwait(false);
                     return Driver.Refused;
                 }
@@ -222,8 +265,9 @@ namespace Halcyon.WireCompare.Leap
             {
             }
 
+            // The private trigger pipe is the way to start a scenario without typing /wire (a viewer without the patch has no other, and `run --unattended` on a viewer the owner already logged in uses it): the same commands, the same catalogue.
             TriggerPipe pipe = null;
-            if (!_hasFsTest && _options.TriggerPath != null)
+            if (_options.TriggerPath != null)
             {
                 pipe = TriggerPipe.Open(_options.TriggerPath);
                 _ = Task.Run(() => PumpTrigger(pipe, cancellation), CancellationToken.None);
@@ -231,11 +275,16 @@ namespace Halcyon.WireCompare.Leap
 
             using (pipe)
             {
-                _status = new DriverStatus { Viewer = _viewerBuild, FsTest = _hasFsTest ? ViewerApi.FsTestVersion : 0, Grid = _gridLabel, Attended = _options.Attended };
+                _status = new DriverStatus { Viewer = _viewerBuild, FsTest = _hasFsTest ? ViewerApi.FsTestVersion : 0, Grid = _gridLabel, Attended = _options.Attended, Instance = _instance };
                 WriteStatus(false);
                 _ = Task.Run(() => AnnounceWhenInWorld(cancellation), CancellationToken.None);
+                _ = Task.Run(() => HeartbeatAsync(cancellation), CancellationToken.None);
                 if (_options.Scenario != null)
+                {
+                    lock (_gate)
+                        _running = _options.Scenario;
                     _requests.Writer.TryWrite((ScenarioKit.Find(_options.Scenario), 1));
+                }
 
                 Task ended = _session.Completion;
                 while (!_session.Ended && !cancellation.IsCancellationRequested)
@@ -273,18 +322,84 @@ namespace Halcyon.WireCompare.Leap
             }
         }
 
+        private readonly object _statusGate = new object();
+
         private void WriteStatus(bool inWorld)
         {
             if (_options.Directory == null)
                 return;
-            _status.InWorld = inWorld;
+            lock (_statusGate)
+            {
+                _status.InWorld = inWorld;
+                _status.Grid = _gridLabel;
+                DateTime now = _options.UtcNow();
+                _status.Updated = new DateTime(now.Ticks - now.Ticks % TimeSpan.TicksPerSecond, DateTimeKind.Utc);
+                try
+                {
+                    DriverStatus.Write(_options.Directory, _status);
+                }
+                catch (Exception e) when (e is IOException or UnauthorizedAccessException or PrivatePathException)
+                {
+                    _options.Log.WriteLine("halcyon-wire drive: the status file cannot be written.");
+                }
+            }
+        }
+
+        /// <summary>
+        /// An unattended run waits for the owner to log in: the viewer's own report says when the avatar is in the world (the patch's <c>status</c>), and only then is the grid looked at. Returns that report, or null when the time allowed ran out
+        /// or the viewer went. Nothing is said to the viewer but this question.
+        /// </summary>
+        private async Task<FsStatus> WaitForLoginAsync(CancellationToken cancellation)
+        {
+            long polls = Math.Max(1, (long)Math.Ceiling(_options.LoginWait.TotalMilliseconds / Math.Max(1, _options.WorldPoll.TotalMilliseconds)));
+            for (long i = 0; i < polls && !_session.Ended && !cancellation.IsCancellationRequested; i++)
+            {
+                FsStatus status = await _api.StatusAsync(cancellation).ConfigureAwait(false);
+                if (status != null && status.InWorld)
+                    return status;
+                await _options.Delay(_options.WorldPoll, cancellation).ConfigureAwait(false);
+            }
+
+            return null;
+        }
+
+        /// <summary>
+        /// Every few seconds: the status file is rewritten (so that <c>run</c> can tell a driver that is there from a file left behind) with the grid label the viewer reports now, and an unattended run that finds its viewer on a grid it must not be on
+        /// (the owner logged out and in elsewhere) ends its run and asks the viewer to quit.
+        /// </summary>
+        private async Task HeartbeatAsync(CancellationToken cancellation)
+        {
             try
             {
-                DriverStatus.Write(_options.Directory, _status);
+                while (!_session.Ended && !cancellation.IsCancellationRequested)
+                {
+                    await _options.Delay(_options.Heartbeat, cancellation).ConfigureAwait(false);
+                    bool inWorld = false;
+                    if (_hasFsTest)
+                    {
+                        FsStatus status = await _api.StatusAsync(cancellation).ConfigureAwait(false);
+                        if (status != null)
+                        {
+                            inWorld = status.InWorld;
+                            _gridLabel = _labels.LabelOf(status.Grid);
+                            if (!_options.Attended && inWorld && GridGuard.RefuseReported(_options.GridLabel, status.Grid, _gridLabel) != null)
+                            {
+                                _options.Log.WriteLine("halcyon-wire drive: refused: the viewer is no longer on the grid the run is for.");
+                                CancellationTokenSource stop;
+                                lock (_gate)
+                                    stop = _runStop;
+                                stop?.Cancel();
+                                await QuitAsync().ConfigureAwait(false);
+                                return;
+                            }
+                        }
+                    }
+
+                    WriteStatus(inWorld);
+                }
             }
-            catch (Exception e) when (e is IOException or UnauthorizedAccessException or PrivatePathException)
+            catch (Exception e) when (e is LeapClosedException or LeapTimeoutException or LeapProtocolException or OperationCanceledException)
             {
-                _options.Log.WriteLine("halcyon-wire drive: the status file cannot be written.");
             }
         }
 
@@ -433,11 +548,25 @@ namespace Halcyon.WireCompare.Leap
                 return;
             }
 
-            bool busy;
+            // The run is reserved here, under the lock, and not when the loop picks the request up: two quick commands cannot queue a second run behind the first.
+            bool reserved = false;
             lock (_gate)
-                busy = _running != null;
-            if (busy || !_requests.Writer.TryWrite((scenario, runs)))
             {
+                if (_running == null)
+                {
+                    _running = scenario.Name;
+                    reserved = true;
+                }
+            }
+
+            if (!reserved || !_requests.Writer.TryWrite((scenario, runs)))
+            {
+                if (reserved)
+                {
+                    lock (_gate)
+                        _running = null;
+                }
+
                 await SayAsync("busy: a run is going; /wire stop ends it", cancellation).ConfigureAwait(false);
                 return;
             }
@@ -521,8 +650,17 @@ namespace Halcyon.WireCompare.Leap
             StreamWriter writer = null;
             if (directory != null)
             {
-                string name = scenario.Name + "-" + _options.UtcNow().ToString("yyyyMMdd'T'HHmmss'Z'", CultureInfo.InvariantCulture) + "-" + _sessionRuns.ToString(CultureInfo.InvariantCulture) + ".driver.jsonl";
-                writer = new StreamWriter(DriverLogWriter.CreatePrivate(Path.Combine(directory, name)), new UTF8Encoding(false));
+                // The name is made unique with a random part: a second driver in the same second, or a file somebody planted, cannot make the log's creation collide (and the log is created new, never opened over).
+                string name = scenario.Name + "-" + _options.UtcNow().ToString("yyyyMMdd'T'HHmmss'Z'", CultureInfo.InvariantCulture) + "-" + _sessionRuns.ToString(CultureInfo.InvariantCulture) + "-" + _options.LogSuffix() + ".driver.jsonl";
+                try
+                {
+                    writer = new StreamWriter(DriverLogWriter.CreatePrivate(Path.Combine(directory, name)), new UTF8Encoding(false));
+                }
+                catch (Exception e) when (e is IOException or UnauthorizedAccessException or PrivatePathException)
+                {
+                    _options.Log.WriteLine("halcyon-wire drive: the driver log cannot be created (a file of that name is there, or the directory is not writable); the run is not started.");
+                    return new RunOutcome { Reason = "refused" };
+                }
             }
 
             Func<long> now = () => (_options.UtcNow().Ticks - DateTime.UnixEpoch.Ticks) / 10;
@@ -541,6 +679,7 @@ namespace Halcyon.WireCompare.Leap
                     MoveMargin = _options.MoveMargin,
                     WorldPoll = _options.WorldPoll,
                     SitByHand = _options.SitByHand,
+                    MaxViewerRecords = _options.MaxViewerRecords,
                 });
                 RunOutcome outcome = await _runner.RunAsync(scenario, stop).ConfigureAwait(false);
                 log.Outcome(outcome.Reason, outcome.StepsDone, outcome.ViewerRecords, _session.Dropped, outcome.BadEvents);

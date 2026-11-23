@@ -44,7 +44,16 @@ namespace Halcyon.WireCompare.Signature
     {
         private readonly Dictionary<long, long> _packetBases = new Dictionary<long, long>();
         private double[] _origin;
+        private double[] _previous;
         private long _currentSeq = -1;
+
+        // Bounds of what a region holds and an avatar does. An event beyond any of them is not in the contract's shape and is dropped, so that nothing a viewer sends can reach the line writer's limit.
+        private const double PositionLimit = 20_000;
+        private const double VelocityLimit = 2_000;
+        private const double AccelerationLimit = 100_000;
+        private const double RotationLimit = 10;
+        private const double CorrectionLimit = 100_000;
+        private const double MaxTimeDilation = 2;
 
         /// <summary>Events dropped because they were not in the contract's shape.</summary>
         public int Dropped { get; private set; }
@@ -87,21 +96,34 @@ namespace Halcyon.WireCompare.Signature
             if (_origin == null)
             {
                 _origin = e.Position;
+                _previous = e.Position;
                 r.StartsOrigin = true;
                 return r;
             }
 
-            if (e.Correction > ViewerUpdateRecord.SnapMetres)
+            // A correction or a move between two applied updates of more than a walk's worth is a change of frame (a seat, a local teleport, a crossing) and not a correction: it carries no number, because after a frame change the position is the
+            // stay's own origin and the distance is where the avatar was (a seat near the region corner would otherwise write both), and the next update begins a stay.
+            if (e.Correction > ViewerUpdateRecord.SnapMetres || Distance(e.Position, _previous) > ViewerUpdateRecord.SnapMetres)
             {
                 r.Snap = true;
                 _origin = null;
+                _previous = null;
                 return r;
             }
 
+            _previous = e.Position;
             r.Position = Relative(e.Position, _origin);
             r.Predicted = Relative(e.Predicted, _origin);
             r.Correction = e.Correction;
             return r;
+        }
+
+        private static double Distance(double[] a, double[] b)
+        {
+            double dx = a[0] - b[0];
+            double dy = a[1] - b[1];
+            double dz = a[2] - b[2];
+            return Math.Sqrt(dx * dx + dy * dy + dz * dz);
         }
 
         private static float[] Floats(double[] v)
@@ -119,13 +141,12 @@ namespace Halcyon.WireCompare.Signature
 
         private static bool Valid(ViewerEvent e)
         {
-            // Positions of a region are a few hundred metres; the viewer reports a position in a region frame or a parent's, and nothing beyond a million.
-            const double Limit = ViewerUpdateJson.MaxMagnitude;
             return e.RegionSeq >= 0 && e.RegionSeq <= ViewerUpdateRecord.MaxRegionSeq
-                && Math.Abs(e.PacketId) < (1L << 40)
-                && double.IsFinite(e.TimeDilation) && double.IsFinite(e.Correction) && Math.Abs(e.Correction) <= Limit
-                && (e.Stale || (Vector(e.Position, 3, Limit) && Vector(e.Predicted, 3, Limit)))
-                && (e.Stale || (Vector(e.Velocity, 3, Limit) && Vector(e.Acceleration, 3, Limit) && Vector(e.Rotation, 4, Limit)));
+                && e.PacketId >= 0 && e.PacketId < (1L << 40)
+                && double.IsFinite(e.TimeDilation) && e.TimeDilation >= 0 && e.TimeDilation <= MaxTimeDilation
+                && double.IsFinite(e.Correction) && e.Correction >= 0 && e.Correction <= CorrectionLimit
+                && (e.Stale || (Vector(e.Position, 3, PositionLimit) && Vector(e.Predicted, 3, PositionLimit)))
+                && (e.Stale || (Vector(e.Velocity, 3, VelocityLimit) && Vector(e.Acceleration, 3, AccelerationLimit) && Vector(e.Rotation, 4, RotationLimit)));
         }
 
         private static bool Vector(double[] v, int count, double limit)

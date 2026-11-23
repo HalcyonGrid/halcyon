@@ -15,6 +15,7 @@
   ],
   "steps": [
     { "op": "mark", "name": "sit-start" },
+    { "op": "hand", "text": "Is the seat in place 2 metres ahead of you? The next step sits on the nearest object in the region. If it is there, type /wire next; if not, type /wire stop.", "timeout_seconds": 120 },
     { "op": "sit", "forward": 2, "left": 0, "up": 0 },
     { "op": "wait", "seconds": 3 },
     { "op": "mark", "name": "sit-seated" },
@@ -27,7 +28,7 @@
   ],
   "manual": [
     "Rez the seat 2 metres in front of you. Start the capture.",
-    "Type /7041 mark sit-start, then right-click the seat and choose Sit.",
+    "Type /7041 mark sit-start, then right-click the seat and choose Sit. (When the driver runs the steps it first asks whether the seat is in place and waits for /wire next: it sits on the nearest object in the region, so say yes only when the seat is there.)",
     "When the avatar is seated, type /7041 mark sit-seated and wait 5 seconds.",
     "Click Stand. When the avatar is standing again, type /7041 mark sit-stood and wait 4 seconds.",
     "Type /7041 mark sit-end, stop the capture, and take the seat down."

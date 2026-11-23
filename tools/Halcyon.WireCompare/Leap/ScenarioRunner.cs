@@ -104,6 +104,9 @@ namespace Halcyon.WireCompare.Leap
         /// <summary>How often <c>world</c> asks whether the avatar is in the world.</summary>
         public TimeSpan WorldPoll { get; init; } = TimeSpan.FromMilliseconds(500);
 
+        /// <summary>The most viewer records one run writes: past it the collector stops and the run ends as <c>log-limit</c> (a viewer that sends a record for every frame for hours would otherwise grow the log without bound).</summary>
+        public int MaxViewerRecords { get; init; } = 200_000;
+
         /// <summary>How long a sit by hand is waited for when the viewer finds no seat.</summary>
         public TimeSpan SitByHand { get; init; } = TimeSpan.FromSeconds(60);
     }
@@ -125,6 +128,7 @@ namespace Halcyon.WireCompare.Leap
         private int _viewerRecords;
         private int _badEvents;
         private bool _recording;
+        private bool _logLimit;
 
         public ScenarioRunner(ViewerApi api, DriverLogWriter log, RunnerOptions options)
         {
@@ -147,6 +151,8 @@ namespace Halcyon.WireCompare.Leap
 
             // The kit's validator refuses a step outside the closed set when a scenario is loaded; a scenario built any other way is checked again before the first step, and a run with a step outside the set does nothing at all.
             if (scenario.Steps == null || scenario.Steps.Count == 0 || scenario.Steps.Any(s => ScenarioKit.Steps.All(x => x.Op != s.Op)))
+                return new RunOutcome { Reason = "refused" };
+            if (ScenarioKit.SitWithoutHand(scenario.Steps))
                 return new RunOutcome { Reason = "refused" };
             if (NeedsPatch(scenario, _options.HasFsTest).Count > 0)
                 return new RunOutcome { Reason = "unsupported" };
@@ -185,6 +191,8 @@ namespace Halcyon.WireCompare.Leap
                 await CleanUpAsync().ConfigureAwait(false);
             }
 
+            if (_logLimit && reason == "complete")
+                reason = "log-limit";
             return new RunOutcome { Reason = reason, StepsDone = done, FailedStep = failed, ViewerRecords = _viewerRecords, BadEvents = _badEvents };
         }
 
@@ -362,21 +370,39 @@ namespace Halcyon.WireCompare.Leap
         private void Take(LlsdMap e, ViewerUpdateTracker tracker)
         {
             ViewerEvent parsed = ViewerApi.ParseRecord(e);
-            ViewerUpdateRecord record = parsed == null ? null : tracker.Next(parsed);
+            // The wall clock leaves here as a time of the log's own and is gone from the signature: a time that cannot be a clock is dropped with the event, before the tracker sees it.
+            if (parsed == null || !double.IsFinite(parsed.TimeMicros) || parsed.TimeMicros < 0 || parsed.TimeMicros > 9e15)
+            {
+                _badEvents++;
+                return;
+            }
+
+            if (_viewerRecords >= _options.MaxViewerRecords)
+            {
+                // The log's size is bounded per run: collecting stops and the run is marked incomplete.
+                _logLimit = true;
+                return;
+            }
+
+            ViewerUpdateRecord record = tracker.Next(parsed);
             if (record == null)
             {
                 _badEvents++;
                 return;
             }
 
-            // The wall clock leaves here as a time of the log's own and is gone from the signature: a time that cannot be a clock is dropped with the event.
-            if (parsed.TimeMicros < 0 || parsed.TimeMicros > 9e15)
+            try
             {
+                _log.Viewer((long)parsed.TimeMicros, record);
+            }
+            catch (InvalidOperationException)
+            {
+                // The line writer refused a record that is not in the closed shape: the tracker's bounds keep one from getting here, and whatever does is one event dropped, never the end of the run (an exception out of the collector is
+                // rethrown when the run cleans up and would end the driver).
                 _badEvents++;
                 return;
             }
 
-            _log.Viewer((long)parsed.TimeMicros, record);
             _viewerRecords++;
         }
 

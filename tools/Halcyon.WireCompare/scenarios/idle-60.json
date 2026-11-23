@@ -14,12 +14,14 @@
     "No chat, no instant messages, no typing, and the viewer window in front."
   ],
   "steps": [
+    { "op": "record", "on": true },
     { "op": "mark", "name": "idle-start" },
     { "op": "wait", "seconds": 60 },
-    { "op": "mark", "name": "idle-end" }
+    { "op": "mark", "name": "idle-end" },
+    { "op": "record", "on": false }
   ],
   "manual": [
-    "Stand still in the test space. Start the capture.",
+    "Stand still in the test space. Start the capture. The driver switches the viewer patch's per-update record on at the start and off at the end by itself; by hand there is no record and the report's Viewer updates section stays empty.",
     "Type /7041 mark idle-start, then leave the keyboard and the mouse alone for 60 seconds.",
     "Type /7041 mark idle-end, then stop the capture."
   ],

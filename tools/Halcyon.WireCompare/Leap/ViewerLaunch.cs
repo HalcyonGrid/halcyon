@@ -32,16 +32,20 @@ namespace Halcyon.WireCompare.Leap
         /// <summary>The label of the grid (unattended runs).</summary>
         public string GridLabel { get; set; }
 
-        /// <summary>The viewer's own name for the grid (<c>--grid</c>, unattended runs): the one the owner named in the grid-label file or gave on the command line.</summary>
+        /// <summary>The viewer's own name for the grid (<c>--grid</c>, unattended runs): an id the grid-label file maps to exactly <see cref="GridLabel"/>, never free text.</summary>
         public string ViewerGridName { get; set; }
+
+        /// <summary>The grid-label file's content, which an unattended run checks the label and the grid name against.</summary>
+        public GridLabels Labels { get; set; }
 
         /// <summary>The grid-label file the driver reads, when it is not the default.</summary>
         public string GridLabelsPath { get; set; }
     }
 
     /// <summary>
-    /// The command lines of the owner's patched viewer (brief 51 stage C): <c>halcyon-wire viewer</c> prints or runs one, <c>run</c> starts one. **No password, account name or login option is ever on a line**: the owner logs in by hand
-    /// (attended) or the viewer's own saved account does (unattended, Halcyon only, and only after <see cref="GridGuard"/>). The <c>--leap</c> value is one argument that the viewer cuts into words itself (its tokeniser knows a quote and a
+    /// The command lines of the owner's patched viewer (brief 51 stage C): <c>halcyon-wire viewer</c> prints or runs one, <c>run</c> starts one. **No password, account name or login option is ever on a line, in any mode, and no setting
+    /// that could start a login**: the viewer is started to its login screen and the owner logs in (the viewer's saved account too is the owner's click). The arguments are a closed set (the connection port, the allow-listed scenario settings,
+    /// <c>--purge</c>, <c>--grid</c> with an id of the grid-label file for an unattended run, <c>--leap</c>), pinned by a test. The <c>--leap</c> value is one argument that the viewer cuts into words itself (its tokeniser knows a quote and a
     /// backslash), so every word is quoted for that, and the line printed for a shell is quoted for a shell.
     /// </summary>
     internal static class ViewerLaunch
@@ -63,7 +67,7 @@ namespace Halcyon.WireCompare.Leap
             return new[] { Path.GetFullPath(process) };
         }
 
-        /// <summary>The viewer's arguments (not its program): the port, the scenario's settings, <c>--purge</c> for a cold cache, <c>--grid</c> and <c>--autologin</c> for an unattended run, and <c>--leap</c>.</summary>
+        /// <summary>The viewer's arguments (not its program): the port, the scenario's allow-listed settings, <c>--purge</c> for a cold cache, <c>--grid</c> (a grid-label file id) for an unattended run, and <c>--leap</c>. Never a login.</summary>
         public static IReadOnlyList<string> Arguments(ViewerLaunchOptions options)
         {
             ArgumentNullException.ThrowIfNull(options);
@@ -75,17 +79,13 @@ namespace Halcyon.WireCompare.Leap
             List<string> args = new List<string>();
             if (options.Unattended)
             {
-                string refusal = GridGuard.RefuseLabel(options.GridLabel);
+                // The viewer is started to its login screen and the owner logs in. Nothing here can log in: the grid the screen shows first is the one the grid-label file names for the label, which the viewer's own check then confirms
+                // once the owner is in the world. A grid id that is not one the file maps to exactly the label is never passed on (it is free text to the viewer, which looks an unknown name up as a DNS name).
+                string refusal = GridGuard.RefuseViewerGrid(options.GridLabel, options.ViewerGridName, options.Labels);
                 if (refusal != null)
                     throw new InvalidOperationException(refusal);
-                if (string.IsNullOrEmpty(options.ViewerGridName))
-                    throw new InvalidOperationException("An unattended run names the viewer's grid (--viewer-grid, or the grid-label file).");
-                if (GridGuard.IsSecondLife(options.ViewerGridName))
-                    throw new InvalidOperationException("The viewer's grid name reads as Second Life. An unattended run never logs in there.");
                 args.Add("--grid");
                 args.Add(options.ViewerGridName);
-                // The account is the one the viewer has saved with 'remember password': no password passes through this tool.
-                args.Add("--autologin");
             }
 
             if (options.Scenario != null && options.Scenario.Cache == "cold")
@@ -100,6 +100,9 @@ namespace Halcyon.WireCompare.Leap
             {
                 foreach (KeyValuePair<string, string> setting in options.Scenario.ViewerSettings.OrderBy(p => p.Key, StringComparer.Ordinal))
                 {
+                    // A second lock behind the scenario validator: only the allow-listed settings and values ever reach the viewer's command line.
+                    if (!ScenarioKit.AllowedViewerSettings.TryGetValue(setting.Key, out string[] values) || Array.IndexOf(values, setting.Value) < 0)
+                        throw new InvalidOperationException("A scenario's viewer setting is not on the allow-list (AlwaysRun, 0 or 1).");
                     args.Add("--set");
                     args.Add(setting.Key);
                     args.Add(setting.Value);

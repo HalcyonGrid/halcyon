@@ -36,7 +36,7 @@ namespace Halcyon.WireCompare.Compare
             int snapsA = sa.Count(s => s.Snap);
             int snapsB = sb.Count(s => s.Snap);
             Record(result, "viewer snaps", Thresholds.ViewerSnapCount.Classify(snapsA, snapsB), Int(snapsA), Int(snapsB),
-                "a jump of more than " + Number(Halcyon.WireCompare.Signature.ViewerUpdateRecord.SnapMetres, "0") + " m from the prediction: a teleport, a seat, a change of frame");
+                "a jump of more than " + Number(Halcyon.WireCompare.Signature.ViewerUpdateRecord.SnapMetres, "0") + " m from the prediction or from the update before: a teleport, a seat, a change of frame");
             int changesA = Changes(sa);
             int changesB = Changes(sb);
             Record(result, "viewer circuit changes", Thresholds.ViewerSnapCount.Classify(changesA, changesB), Int(changesA), Int(changesB), "the viewer's own count of the times the region carrying the avatar changed");

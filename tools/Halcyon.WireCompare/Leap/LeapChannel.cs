@@ -137,12 +137,12 @@ namespace Halcyon.WireCompare.Leap
     /// A LEAP conversation (brief 51 stage C): the first message names the viewer's reply pump and the LLLeap command pump; after that the driver posts requests (<c>{pump, data: {op, ..., reply, reqid}}</c>), each with a
     /// timeout, and subscribes to event pumps it made with <c>newpump</c>. One task reads the pipe and routes every message: a reply to the request its <c>reqid</c> names, an event to its subscriber's bounded queue, and anything else
     /// is counted and dropped. **A flood is bounded**: an event beyond a subscriber's queue, a reply nobody asked for and a message for a pump nobody listens to are dropped, and more than
-    /// <see cref="MaxDroppedPerSecond"/> of them in one second ends the session.
+    /// <see cref="MaxUnrequestedPerSecond"/> unrequested messages (every message that is not the reply to a request, whether it is kept or dropped) in any sliding second end the session.
     /// </summary>
     internal sealed class LeapSession : IAsyncDisposable
     {
-        /// <summary>Dropped messages (unrequested replies, events beyond a queue, pumps nobody listens to) in one second that end the session as a flood.</summary>
-        public const int MaxDroppedPerSecond = 2000;
+        /// <summary>Unrequested messages (events kept or dropped, replies nobody asked for) in any sliding second that end the session as a flood. The viewer's real events are tens a second; a fixed one-second window would have let twice this through across its edge.</summary>
+        public const int MaxUnrequestedPerSecond = 2000;
 
         private readonly LeapChannel _channel;
         private readonly CancellationTokenSource _stop = new CancellationTokenSource();
@@ -151,8 +151,8 @@ namespace Halcyon.WireCompare.Leap
         private readonly object _gate = new object();
         private Task _reader;
         private long _nextRequest;
-        private long _windowStartTicks;
-        private int _droppedInWindow;
+        private readonly Queue<long> _unrequestedAt = new Queue<long>();
+        private Func<long> _clock = () => Environment.TickCount64;
 
         private LeapSession(LeapChannel channel, string replyPump, string commandPump, LlsdMap features)
         {
@@ -176,7 +176,7 @@ namespace Halcyon.WireCompare.Leap
         /// <summary>Completes when the pipe has ended or the session was stopped; the exception, if any, is the reason.</summary>
         public Task Completion { get; private set; }
 
-        public static async Task<LeapSession> StartAsync(Stream input, Stream output, TimeSpan firstMessageTimeout, CancellationToken cancellation)
+        public static async Task<LeapSession> StartAsync(Stream input, Stream output, TimeSpan firstMessageTimeout, CancellationToken cancellation, Func<long> clockMilliseconds = null)
         {
             LeapChannel channel = new LeapChannel(input, output);
             using CancellationTokenSource timeout = CancellationTokenSource.CreateLinkedTokenSource(cancellation);
@@ -198,7 +198,8 @@ namespace Halcyon.WireCompare.Leap
             if (first["data"] is not LlsdMap data || data["command"] is not string command || reply.Length == 0 || command.Length == 0 || reply.Length > 200 || command.Length > 200)
                 throw new LeapProtocolException("The first message does not name the pumps.");
             LeapSession session = new LeapSession(channel, reply, command, data["features"] as LlsdMap ?? new LlsdMap());
-            session._windowStartTicks = Environment.TickCount64;
+            if (clockMilliseconds != null)
+                session._clock = clockMilliseconds;
             session._reader = session.ReadLoop();
             session.Completion = session._reader;
             return session;
@@ -286,28 +287,27 @@ namespace Halcyon.WireCompare.Leap
                     }
                 }
 
-                Drop();
+                Unrequested();
+                Dropped++;
                 return;
             }
 
+            Unrequested();
             ChannelWriter<LlsdMap> writer;
             lock (_gate)
                 _subscribers.TryGetValue(pump, out writer);
             if (writer == null || data is not LlsdMap body || !writer.TryWrite(body))
-                Drop();
+                Dropped++;
         }
 
-        private void Drop()
+        /// <summary>Counts a message nobody asked for in the sliding second that ends now; over the limit the session ends.</summary>
+        private void Unrequested()
         {
-            Dropped++;
-            long now = Environment.TickCount64;
-            if (now - _windowStartTicks >= 1000)
-            {
-                _windowStartTicks = now;
-                _droppedInWindow = 0;
-            }
-
-            if (++_droppedInWindow > MaxDroppedPerSecond)
+            long now = _clock();
+            _unrequestedAt.Enqueue(now);
+            while (_unrequestedAt.Count > 0 && now - _unrequestedAt.Peek() >= 1000)
+                _unrequestedAt.Dequeue();
+            if (_unrequestedAt.Count > MaxUnrequestedPerSecond && Fault == null)
             {
                 Fault = new LeapProtocolException("The viewer sent more unrequested messages than the limit.");
                 _stop.Cancel();
