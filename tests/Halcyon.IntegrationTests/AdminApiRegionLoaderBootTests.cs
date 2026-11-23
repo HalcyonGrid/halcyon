@@ -121,7 +121,7 @@ namespace Halcyon.IntegrationTests
             await Call(HttpMethod.Post, "/v1/regions", new
             {
                 id, name, locationX = 1000 + (uint)(httpPort % 5000), locationY = 4000 + (uint)(regionPort % 5000), internalAddress = "0.0.0.0", internalPort = regionPort,
-                externalHost = "127.0.0.1", httpPort, nonphysicalPrimMax = 256, physicalPrimMax = 10, enabled, ownerId = m_owner,
+                externalHost = "127.0.0.1", httpPort, physicalPrimMax = 10, enabled, ownerId = m_owner,
             });
             m_created.Add(id);
             JsonElement made = await Call(HttpMethod.Post, "/v1/regions/" + id + "/tokens");

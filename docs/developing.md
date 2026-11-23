@@ -168,6 +168,17 @@ process wins the bind). A test that needs the number reads it back from the serv
 `TestPorts.Free()`; it never names a number. Only a test of a documented port (a configuration default or a launch line) may
 name one, and it must not bind it.
 
+## The grids of the integration tests
+
+`tests/Halcyon.IntegrationTests` starts a grid per fixture with `TestGrid.Start` (the user, grid and messaging servers as child
+processes over the MySQL container; every port is free when picked). **Aperture is mandatory (ADR 0027), so a fixture whose
+test logs a viewer in to a simulator of that grid calls `await grid.StartAperture()` after `TestGrid.Start`**: a region
+refuses a session when no Aperture instance acknowledged its capabilities, and the login reply says "This grid's asset service
+is unavailable". `StartAperture` runs the built `aperture` executable from `bin/aperture.sample.toml` on a free port against
+the WHIP container, and every simulator `TestGrid.StartSimulator` starts afterwards is given that port and token (a test's own
+`configure` runs after and may change them, as the dead-Aperture viewer test does). A fixture that only boots a simulator and
+never logs in needs none. The headless viewer world uses the same method.
+
 ## The headless viewer tests, in shards
 
 `tests/Halcyon.ViewerTests` starts its own grid for the whole run (MySQL, WHIP, the grid servers, Aperture, the inventory and

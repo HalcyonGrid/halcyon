@@ -55,6 +55,15 @@ namespace Halcyon.IntegrationTests
         public ChildProcess GridServer { get; private set; }
         public ChildProcess MessagingServer { get; private set; }
 
+        /// <summary>The token the grid's Aperture is given as its AdminToken, which a simulator it starts is given as <c>aperture_server_caps_token</c>.</summary>
+        public const string ApertureToken = "integration-tests-token";
+
+        /// <summary>The grid's Aperture, once <see cref="StartAperture"/> has started it; null before.</summary>
+        public ChildProcess Aperture { get; private set; }
+
+        /// <summary>The port the grid's Aperture listens on (the loopback address), or 0 before <see cref="StartAperture"/>.</summary>
+        public int AperturePort { get; private set; }
+
         /// <summary>A grid with nothing started and free ports chosen, for a test that starts a server itself (one that is meant to refuse to start).</summary>
         public static TestGrid Unstarted()
         {
@@ -136,7 +145,43 @@ namespace Halcyon.IntegrationTests
             return grid;
         }
 
-        /// <summary>Starts a simulator in grid mode in a run directory of its own.</summary>
+        /// <summary>
+        /// Starts an Aperture instance on a free port, from the sample that ships (bin/aperture.sample.toml) as the operator would edit it, against the WHIP container,
+        /// and returns once it answers. Aperture is mandatory (ADR 0027, docs/security.md): a region refuses a session (a login reply of "This grid's asset service is
+        /// unavailable") when no Aperture instance acknowledged its capabilities, so a test that logs a viewer in to a simulator of this grid calls this first. Every simulator
+        /// <see cref="StartSimulator"/> starts afterwards is given this instance's port and <see cref="ApertureToken"/> (a test's own <c>configure</c> runs after and may change them).
+        /// It is stopped with the grid.
+        /// </summary>
+        public async Task<ChildProcess> StartAperture()
+        {
+            int port = ChildProcess.FreeTcpPort();
+            string directory = NewDirectory("aperture-grid-");
+            string text = File.ReadAllText(Path.Combine(HalcyonDatabase.RepositoryRoot, "bin", "aperture.sample.toml"));
+            text = ReplaceLine(text, "AdminToken = \"\"", "AdminToken = \"" + ApertureToken + "\"");
+            text = ReplaceLine(text, "#Port = 8000", "Port = " + port);
+            text = ReplaceLine(text, "#Servers = \"\"", "Servers = \"AssetWHIP1\"");
+            text = ReplaceLine(text, "#Type = \"WHIP\"", "Type = \"WHIP\"");
+            text = ReplaceLine(text, "#Host = \"\"", "Host = \"" + WhipServer.Host + "\"");
+            text = ReplaceLine(text, "#Port = 32700", "Port = " + WhipServer.MappedPort);
+            text = ReplaceLine(text, "#Password = \"changeme\"", "Password = \"" + WhipServer.Password + "\"");
+            string configPath = Path.Combine(directory, "aperture.toml");
+            File.WriteAllText(configPath, text);
+
+            ChildProcess aperture = Own(new ChildProcess("Halcyon.Aperture", "aperture", directory, new[] { "-config=" + configPath }));
+            await aperture.WaitForHttp("http://127.0.0.1:" + port + "/CAPS/HTT/TEST", TimeSpan.FromSeconds(60));
+            Aperture = aperture;
+            AperturePort = port;
+            return aperture;
+        }
+
+        private static string ReplaceLine(string text, string from, string to)
+        {
+            if (!text.Contains(from, StringComparison.Ordinal))
+                throw new InvalidOperationException("bin/aperture.sample.toml no longer has the line this fixture edits: " + from);
+            return text.Replace(from, to, StringComparison.Ordinal);
+        }
+
+        /// <summary>Starts a simulator in grid mode in a run directory of its own. When <see cref="StartAperture"/> has run, the simulator is given that Aperture's port and token.</summary>
         /// <param name="assetServerUrl">A whip:// URL, or null for assets on local disk.</param>
         /// <param name="configure">Changes to the simulator's configuration before it is written, or null.</param>
         /// <param name="environment">When not null, the simulator's database connection strings are left out of its file and put in this
@@ -147,8 +192,19 @@ namespace Halcyon.IntegrationTests
             int regionX = 1000, int regionY = 1000, string regionName = "Integration Test Region", IDictionary<string, string> environment = null, int regionPort = 0,
             params string[] arguments)
         {
+            Action<ConfigSource> withAperture = configure;
+            if (Aperture != null)
+            {
+                withAperture = config =>
+                {
+                    config.Configs["Startup"].Set("aperture_server_port", AperturePort);
+                    config.Configs["Startup"].Set("aperture_server_caps_token", ApertureToken);
+                    configure?.Invoke(config);
+                };
+            }
+
             string runDirectory = SimulatorRunDirectory.Create(simulatorPort, regionPort == 0 ? ChildProcess.FreeUdpPort() : regionPort, assetServerUrl, Endpoints, regionId,
-                environment, configure, regionX, regionY, regionName);
+                environment, withAperture, regionX, regionY, regionName);
             m_directories.Add(runDirectory);
             ChildProcess simulator = new ChildProcess("Halcyon", "Halcyon", runDirectory, new[] { "-background=true" }.Concat(arguments).ToArray(), environment);
             m_processes.Add(simulator);

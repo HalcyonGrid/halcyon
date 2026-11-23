@@ -55,7 +55,6 @@ namespace Halcyon.IntegrationTests.Viewer
     [SetUpFixture]
     public class ViewerWorld
     {
-        private const string ApertureToken = "viewer-tests-token";
         public const string InventoryToken = "viewer-tests-inventory-token";
         public const string OfflineToken = "viewer-tests-offline-token-0123456789";
 
@@ -102,7 +101,7 @@ namespace Halcyon.IntegrationTests.Viewer
         public int SimulatorPort { get; private set; }
 
         /// <summary>Aperture's port (it listens on the loopback address).</summary>
-        public int AperturePort { get { return m_aperturePort; } }
+        public int AperturePort { get { return m_grid.AperturePort; } }
         public Guid RegionId { get; private set; }
 
         /// <summary>The grid server's address, for a process that calls it as a region does (the instant-message bridge).</summary>
@@ -125,22 +124,9 @@ namespace Halcyon.IntegrationTests.Viewer
 
             m_grid = await TestGrid.Start(userServerConsole: true);
 
-            // Aperture, from the sample that ships (bin/aperture.sample.toml), as the operator would edit it.
-            int aperturePort = ChildProcess.FreeTcpPort();
-            string apertureDirectory = m_grid.NewDirectory("aperture-viewer-");
-            string text = File.ReadAllText(Path.Combine(HalcyonDatabase.RepositoryRoot, "bin", "aperture.sample.toml"));
-            text = Replace(text, "AdminToken = \"\"", "AdminToken = \"" + ApertureToken + "\"");
-            text = Replace(text, "#Port = 8000", "Port = " + aperturePort);
-            text = Replace(text, "#Servers = \"\"", "Servers = \"AssetWHIP1\"");
-            text = Replace(text, "#Type = \"WHIP\"", "Type = \"WHIP\"");
-            text = Replace(text, "#Host = \"\"", "Host = \"" + WhipServer.Host + "\"");
-            text = Replace(text, "#Port = 32700", "Port = " + WhipServer.MappedPort);
-            text = Replace(text, "#Password = \"changeme\"", "Password = \"" + WhipServer.Password + "\"");
-            string configPath = Path.Combine(apertureDirectory, "aperture.toml");
-            File.WriteAllText(configPath, text);
-
-            m_aperture = m_grid.Own(new ChildProcess("Halcyon.Aperture", "aperture", apertureDirectory, new[] { "-config=" + configPath }));
-            await m_aperture.WaitForHttp("http://127.0.0.1:" + aperturePort + "/CAPS/HTT/TEST", TimeSpan.FromSeconds(60));
+            // Aperture, from the sample that ships, as the operator would edit it (TestGrid.StartAperture, shared with the grid tests of the integration project);
+            // every simulator this grid starts is given its port and token.
+            m_aperture = await m_grid.StartAperture();
 
             // The inventory service, from its sample (bin/inventoryserver.sample.toml), run where the library files are. Two copies
             // of it, behind a round-robin proxy that sends each request to the next copy: every inventory test of every
@@ -216,20 +202,13 @@ namespace Halcyon.IntegrationTests.Viewer
 
             SimulatorPort = ChildProcess.FreeTcpPort();
             RegionId = Guid.NewGuid();
-            m_aperturePort = aperturePort;
             Simulator = m_grid.StartSimulator(SimulatorPort, RegionId, WhipServer.Url, ConfigureSimulator);
             await Simulator.WaitForReady(SimulatorPort, TimeSpan.FromSeconds(180));
         }
 
-        private int m_aperturePort;
-
-        /// <summary>What every simulator of this world is given beyond the sample: Aperture and the inventory service.</summary>
+        /// <summary>What every simulator of this world is given beyond the sample (and beyond the grid's Aperture, which TestGrid gives): the inventory service and the rest.</summary>
         private void ConfigureSimulator(ConfigSource config)
         {
-            IConfig startup = config.Configs["Startup"];
-            startup.Set("aperture_server_port", m_aperturePort);
-            startup.Set("aperture_server_caps_token", ApertureToken);
-
             IConfig inventory = config.Configs["InventoryService"] ?? config.AddConfig("InventoryService");
             inventory.Set("public_url", InventoryPublicUrl);
             inventory.Set("control_url", InventoryControlUrl);

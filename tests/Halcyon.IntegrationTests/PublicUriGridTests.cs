@@ -33,6 +33,8 @@ namespace Halcyon.IntegrationTests
         public async Task StartGrid()
         {
             m_grid = await TestGrid.Start();
+            // A region refuses a session without an Aperture instance (it is mandatory): the logins below need one.
+            await m_grid.StartAperture();
         }
 
         [OneTimeTearDown]
