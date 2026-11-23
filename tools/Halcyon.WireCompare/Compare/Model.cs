@@ -81,6 +81,9 @@ namespace Halcyon.WireCompare.Compare
 
         /// <summary>Which message, block and field names may be printed. The names of LibreMetaverse's message classes only; only the test of the vocabulary's own mutant gives another.</summary>
         internal Vocabulary Vocabulary { get; init; } = Vocabulary.Default;
+
+        /// <summary>The limits of the reader. Only the tests give others (a small input that reaches a limit); the tool reads with the defaults.</summary>
+        internal ReaderLimits Limits { get; init; } = ReaderLimits.Default;
     }
 
     internal sealed class CompareResult

@@ -52,10 +52,10 @@ namespace Halcyon.WireCompare.Compare
             if (options.Scenario != null && !SignatureWriter.IsLabel(options.Scenario))
                 return Refuse("The scenario is lower-case letters, digits, '.', '_' or '-' (at most 32 characters, starting with a letter or digit).");
 
-            LoadedRun loadedA = SignatureLoader.Load(a, options.Vocabulary);
+            LoadedRun loadedA = SignatureLoader.Load(a, options.Vocabulary, options.Limits);
             if (loadedA.Refusal != null)
                 return Refuse("The first signature (A) cannot be compared: " + loadedA.Refusal);
-            LoadedRun loadedB = SignatureLoader.Load(b, options.Vocabulary);
+            LoadedRun loadedB = SignatureLoader.Load(b, options.Vocabulary, options.Limits);
             if (loadedB.Refusal != null)
                 return Refuse("The second signature (B) cannot be compared: " + loadedB.Refusal);
             RunData runA = loadedA.Run;

@@ -210,11 +210,14 @@ namespace Halcyon.WireCompare.Compare
         /// <summary>The longest line, in characters.</summary>
         public const int MaxLineChars = 1 << 20;
 
-        /// <summary>The most bytes of a signature the comparer reads.</summary>
-        public const long MaxBytes = 2L << 30;
+        /// <summary>The most bytes of a signature the comparer reads: 384 MiB, about twice the 200 MB a reduce at its default limit of 500000 packets writes for a walking scenario. It bounds the time to read (about a minute for a file this size) more than the memory, which the record and key limits bound.</summary>
+        public const long MaxBytes = 384L << 20;
 
         /// <summary>The most phases (markers) a signature may hold.</summary>
         public const int MaxPhases = 200;
+
+        /// <summary>The most distinct (phase, message, block and field) keys the comparer keeps of one signature. A real signature holds a few thousand per phase; the limit stops a file that spreads its fields over many phases.</summary>
+        public const int MaxShapeKeys = 500_000;
 
         public static IReadOnlyList<ThresholdRow> Table { get; } = BuildTable();
 

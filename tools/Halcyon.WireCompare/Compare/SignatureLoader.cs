@@ -345,11 +345,13 @@ namespace Halcyon.WireCompare.Compare
     internal sealed class BoundedReader : TextReader
     {
         private readonly TextReader _inner;
+        private readonly ReaderLimits _limits;
         private long _read;
 
-        public BoundedReader(TextReader inner)
+        public BoundedReader(TextReader inner, ReaderLimits limits = null)
         {
             _inner = inner;
+            _limits = limits ?? ReaderLimits.Default;
         }
 
         public override int Peek()
@@ -368,12 +370,12 @@ namespace Halcyon.WireCompare.Compare
             int c;
             while ((c = _inner.Read()) >= 0)
             {
-                if (++_read > Thresholds.MaxBytes)
+                if (++_read > _limits.MaxBytes)
                     throw new LoadLimitException("size");
                 if (c == '\n')
                     return Finish(line);
                 line ??= new System.Text.StringBuilder();
-                if (line.Length >= Thresholds.MaxLineChars)
+                if (line.Length >= _limits.MaxLineChars)
                     throw new LoadLimitException("line");
                 line.Append((char)c);
             }
@@ -393,23 +395,25 @@ namespace Halcyon.WireCompare.Compare
 
     internal static class SignatureLoader
     {
-        public static LoadedRun Load(TextReader reader, Vocabulary vocabulary)
+        public static LoadedRun Load(TextReader reader, Vocabulary vocabulary, ReaderLimits limits = null)
         {
             RunData run = new RunData();
-            Builder builder = new Builder(run, vocabulary);
+            limits ??= ReaderLimits.Default;
+            Builder builder = new Builder(run, vocabulary, limits);
             ReadSummary summary;
             try
             {
-                summary = SignatureReader.Stream(new BoundedReader(reader), builder.OnHeader, builder.OnRecord);
+                summary = SignatureReader.Stream(new BoundedReader(reader, limits), builder.OnHeader, builder.OnRecord);
             }
             catch (LoadLimitException e)
             {
                 return Refused(e.Message switch
                 {
-                    "line" => "it holds a line longer than the limit (" + Thresholds.MaxLineChars.ToString(CultureInfo.InvariantCulture) + " characters).",
+                    "line" => "it holds a line longer than the limit (" + limits.MaxLineChars.ToString(CultureInfo.InvariantCulture) + " characters).",
                     "size" => "it is larger than the limit.",
-                    "records" => "it holds more than " + Thresholds.MaxRecords.ToString(CultureInfo.InvariantCulture) + " records.",
-                    "phases" => "it holds more than " + Thresholds.MaxPhases.ToString(CultureInfo.InvariantCulture) + " phases (markers).",
+                    "records" => "it holds more than " + limits.MaxRecords.ToString(CultureInfo.InvariantCulture) + " records.",
+                    "keys" => "it holds more than " + limits.MaxShapeKeys.ToString(CultureInfo.InvariantCulture) + " distinct fields (per phase and message).",
+                    "phases" => "it holds more than " + limits.MaxPhases.ToString(CultureInfo.InvariantCulture) + " phases (markers).",
                     _ => "it is beyond a limit of the reader.",
                 });
             }
@@ -444,6 +448,7 @@ namespace Halcyon.WireCompare.Compare
         {
             private readonly RunData _run;
             private readonly Vocabulary _vocabulary;
+            private readonly ReaderLimits _limits;
             private readonly Dictionary<string, int> _nameIds = new Dictionary<string, int>(StringComparer.Ordinal);
             private readonly Dictionary<(int circuit, bool outbound, long sequence), int> _sends = new Dictionary<(int, bool, long), int>();
             private readonly List<(long t, int index, bool reliable, bool acked, bool outbound)> _sendList = new List<(long, int, bool, bool, bool)>();
@@ -452,16 +457,18 @@ namespace Halcyon.WireCompare.Compare
             private readonly Dictionary<(string name, bool outbound), List<int>> _asResponse = new Dictionary<(string, bool), List<int>>();
             private readonly Dictionary<string, int> _markerCounts = new Dictionary<string, int>(StringComparer.Ordinal);
             private int _records;
+            private int _shapeKeys;
             private int _segment = -1;
             private int _lastOwnCircuit = -1;
             private bool _newOrigin;
             private long _previousT = long.MinValue;
             private HashSet<string> _previousAnimations = new HashSet<string>(StringComparer.Ordinal);
 
-            public Builder(RunData run, Vocabulary vocabulary)
+            public Builder(RunData run, Vocabulary vocabulary, ReaderLimits limits)
             {
                 _run = run;
                 _vocabulary = vocabulary;
+                _limits = limits;
                 for (int i = 0; i < ResponsePairs.All.Count; i++)
                 {
                     ResponsePair p = ResponsePairs.All[i];
@@ -491,7 +498,7 @@ namespace Halcyon.WireCompare.Compare
             {
                 if (_run.Header == null)
                     return;
-                if (++_records > Thresholds.MaxRecords)
+                if (++_records > _limits.MaxRecords)
                     throw new LoadLimitException("records");
                 if (record.T < _previousT)
                     _run.OutOfOrder++;
@@ -515,7 +522,7 @@ namespace Halcyon.WireCompare.Compare
 
             private void NewPhase(MarkerRecord marker)
             {
-                if (_run.Phases.Count >= Thresholds.MaxPhases)
+                if (_run.Phases.Count >= _limits.MaxPhases)
                     throw new LoadLimitException("phases");
                 PhaseInfo current = _run.Phases[^1];
                 current.End = _run.Packets.Count;
@@ -635,15 +642,19 @@ namespace Halcyon.WireCompare.Compare
                 agg.Packets++;
                 foreach (BlockShape block in p.Shape)
                 {
-                    if (!_vocabulary.IsBlock(block.Name))
-                        continue;
                     foreach (FieldShape field in block.Fields)
                     {
-                        if (!_vocabulary.IsField(field.Name))
+                        // Only a block and a field the message's own class has: the names alone would let any block stand with any field, and a record is kept of each key.
+                        string fieldKey = _vocabulary.Pair(name, block.Name, field.Name);
+                        if (fieldKey == null)
                             continue;
-                        string fieldKey = block.Name + "." + field.Name;
                         if (!agg.Fields.TryGetValue(fieldKey, out FieldAgg f))
+                        {
+                            if (++_shapeKeys > _limits.MaxShapeKeys)
+                                throw new LoadLimitException("keys");
                             agg.Fields[fieldKey] = f = new FieldAgg();
+                        }
+
                         f.Add(field);
                     }
                 }
