@@ -16,10 +16,12 @@ namespace Halcyon.AdminApi.Regions
         int? HttpPort { get; }
         bool? AllowAlternatePorts { get; }
         Guid? OwnerId { get; }
+        /// <summary>The old name of <see cref="PrimLimit"/> (the region's prim COUNT limit, in spite of the name); <see cref="PrimLimit"/> wins when both are given.</summary>
         int? NonphysicalPrimMax { get; }
+        /// <summary>The region's prim COUNT limit; 0 is the default, 45000.</summary>
+        int? PrimLimit { get; }
         int? PhysicalPrimMax { get; }
         bool? ClampPrimSize { get; }
-        int? ObjectCapacity { get; }
         int? Product { get; }
         int? Access { get; }
         string OutsideIp { get; }
@@ -44,9 +46,9 @@ namespace Halcyon.AdminApi.Regions
         bool? AllowAlternatePorts,
         Guid? OwnerId,
         int? NonphysicalPrimMax,
+        int? PrimLimit,
         int? PhysicalPrimMax,
         bool? ClampPrimSize,
-        int? ObjectCapacity,
         int? Product,
         int? Access,
         string OutsideIp,
@@ -65,9 +67,9 @@ namespace Halcyon.AdminApi.Regions
         bool? AllowAlternatePorts,
         Guid? OwnerId,
         int? NonphysicalPrimMax,
+        int? PrimLimit,
         int? PhysicalPrimMax,
         bool? ClampPrimSize,
-        int? ObjectCapacity,
         int? Product,
         int? Access,
         string OutsideIp,
@@ -77,7 +79,7 @@ namespace Halcyon.AdminApi.Regions
     /// <summary>The body of <c>POST /v1/regions/{id}/tokens</c> (optional): when the token ends, as a time or as a number of days from now, 1 to 3650 (not both; none of them: when revoked).</summary>
     public sealed record CreateRegionTokenRequest(DateTimeOffset? ExpiresAt, int? ExpiresInDays);
 
-    /// <summary>A region definition as the API shows it.</summary>
+    /// <summary>A region definition as the API shows it. <c>primLimit</c> is the region's prim COUNT limit; <c>nonphysicalPrimMax</c> is the same number under its old name, kept for clients written against it.</summary>
     public sealed record RegionView(
         Guid Id,
         string Name,
@@ -90,9 +92,9 @@ namespace Halcyon.AdminApi.Regions
         bool AllowAlternatePorts,
         Guid OwnerId,
         int NonphysicalPrimMax,
+        int PrimLimit,
         int PhysicalPrimMax,
         bool ClampPrimSize,
-        int ObjectCapacity,
         int Product,
         int Access,
         string OutsideIp,
@@ -103,7 +105,7 @@ namespace Halcyon.AdminApi.Regions
         public static RegionView Of(RegionDefinition region)
         {
             return new RegionView(region.Id, region.Name, region.LocationX, region.LocationY, region.InternalAddress, region.InternalPort, region.ExternalHost, region.HttpPort,
-                region.AllowAlternatePorts, region.OwnerId, region.NonphysicalPrimMax, region.PhysicalPrimMax, region.ClampPrimSize, region.ObjectCapacity, region.Product, region.Access,
+                region.AllowAlternatePorts, region.OwnerId, region.PrimLimit, region.PrimLimit, region.PhysicalPrimMax, region.ClampPrimSize, region.Product, region.Access,
                 region.OutsideIp, region.Enabled, Utc(region.CreatedUtc), Utc(region.UpdatedUtc));
         }
 

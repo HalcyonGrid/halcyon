@@ -137,7 +137,6 @@ namespace Halcyon.IntegrationTests
             definition.Set("lastmap_refresh", "0");
             // No prim limits: the default count (45000) and the built-in sizes (256 m, 10 m), as a region made by grid init has.
             definition.Set("clamp_prim_size", "false");
-            definition.Set("object_capacity", "0");
             definition.Set("region_product", "1");
             definition.Set("region_access", "0");
             definition.Set("outside_ip", "");

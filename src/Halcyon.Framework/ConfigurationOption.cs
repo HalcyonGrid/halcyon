@@ -69,6 +69,11 @@ namespace Halcyon.Framework
 
         public ConfigurationTypes configurationType = ConfigurationTypes.TYPE_STRING;
         public bool configurationUseDefaultNoPrompt = false;
+
+        /// <summary>
+        /// True for a setting that means nothing when it is absent: if the file or XML does not have it, it is not asked for, no default is applied and nothing is written into the file.
+        /// </summary>
+        public bool configurationOptional = false;
         public ConfigurationOptionShouldBeAsked shouldIBeAsked; //Should I be asked now? Based on previous answers
     }
 }

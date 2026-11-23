@@ -149,6 +149,25 @@ namespace Halcyon.Framework
             checkAndAddConfigOption(configOption);
         }
 
+        /// <summary>
+        /// Adds a setting that is read only when the file (or XML) has it: absent, it is not asked for, no default is applied, the result function is not called
+        /// and nothing is written back into the file. For a key that means something only when it is set, such as a newer name that overrides an older one.
+        /// </summary>
+        public void addOptionalConfigurationOption(string configuration_key,
+                                                   ConfigurationOption.ConfigurationTypes configuration_type,
+                                                   string configuration_question)
+        {
+            ConfigurationOption configOption = new ConfigurationOption();
+            configOption.configurationKey = configuration_key;
+            configOption.configurationQuestion = configuration_question;
+            configOption.configurationDefault = String.Empty;
+            configOption.configurationType = configuration_type;
+            configOption.configurationUseDefaultNoPrompt = true;
+            configOption.configurationOptional = true;
+            configOption.shouldIBeAsked = null;
+            checkAndAddConfigOption(configOption);
+        }
+
         // TEMP - REMOVE
         public void performConfigurationRetrieve()
         {
@@ -241,6 +260,12 @@ namespace Halcyon.Framework
                         {
                             ignoreNextFromConfig = false;
                         }
+                    }
+
+                    if (attribute == null && configOption.configurationOptional)
+                    {
+                        // Not in the file: nothing to read, nothing to write back.
+                        break;
                     }
 
                     if (attribute == null)

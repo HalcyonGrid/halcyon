@@ -364,12 +364,12 @@ namespace Halcyon.Framework
         private int m_maxPrimSize = 0;
         private int m_maxPhysPrimSize = 0;
         private bool m_clampPrimSize = false;
-        private int m_objectCapacity = 0;
 
         private ProductRulesUse m_product = ProductRulesUse.UnknownUse;
         private ProductAccessUse m_productAccess = ProductAccessUse.Anyone;
         private int m_primLimit = 0;            // the prim COUNT limit: 0 = default below, read from region file
-        private int m_primLimitDefault = DEFAULT_REGION_PRIM_LIMIT; // the prim COUNT limit saved from region file (nonphysical_prim_max)
+        private int m_primLimitDefault = DEFAULT_REGION_PRIM_LIMIT; // the prim COUNT limit saved from region file (prim_limit, else nonphysical_prim_max)
+        private bool m_primLimitKeyRead = false;  // the region file's prim_limit was above 0, so nonphysical_prim_max (the old name of the same count) is not read
         private int m_primsTotal = 0;           // actual # prims that exist in region
         private ProductRulesWho m_rezzers = ProductRulesWho.Default;
         private bool m_partnerRez = false;
@@ -627,9 +627,9 @@ namespace Halcyon.Framework
 
         /// <summary>
         /// The most prims the region holds (its prim COUNT limit): a parcel's capacity is its share of the region's area times this. Set by the region file's
-        /// <c>nonphysical_prim_max</c> and, for a scenic region, by the product rules. The key's name is misleading, it is a count and not a size, and is kept
-        /// because existing region definitions say <c>nonphysical_prim_max="15000"</c> and mean the count (it will be renamed in 11.0). The sizes are
-        /// <see cref="MaxPrimSize"/> and <see cref="MaxPhysPrimSize"/>.
+        /// <c>prim_limit</c>; where that is absent (or 0) by <c>nonphysical_prim_max</c>, its old name, which is misleading (it is a count and not a size) and is kept because
+        /// existing region definitions, the website toolkit's among them, say <c>nonphysical_prim_max="15000"</c> and mean the count; for a scenic region by the product
+        /// rules. The sizes are <see cref="MaxPrimSize"/> and <see cref="MaxPhysPrimSize"/>.
         /// </summary>
         public int PrimLimit
         {
@@ -758,11 +758,6 @@ namespace Halcyon.Framework
             get { return m_clampPrimSize; }
         }
 
-        public int ObjectCapacity
-        {
-            get { return m_objectCapacity; }
-        }
-
         public byte AccessLevel
         {
             get { return (byte)Util.ConvertMaturityToAccessLevel((uint)RegionSettings.Maturity); }
@@ -878,8 +873,8 @@ namespace Halcyon.Framework
                                                 "(Sandbox Mode Only)Password for Master Avatar account",
                                                 MasterAvatarSandboxPassword, true);
 
-            configMember.addConfigurationOption("nonphysical_prim_max", ConfigurationOption.ConfigurationTypes.TYPE_INT32,
-                                                "Prim COUNT limit of the region (the name is historic: a count, not a size)", PrimLimitDefault.ToString(), true);
+            configMember.addConfigurationOption("prim_limit", ConfigurationOption.ConfigurationTypes.TYPE_INT32,
+                                                "Prim COUNT limit of the region", PrimLimitDefault.ToString(), true);
 
             configMember.addConfigurationOption("max_prim_size", ConfigurationOption.ConfigurationTypes.TYPE_INT32,
                                                 "Maximum size in metres for nonphysical prims (0 = [Startup] NonPhysicalPrimMax)", m_maxPrimSize.ToString(), true);
@@ -890,9 +885,6 @@ namespace Halcyon.Framework
             configMember.addConfigurationOption("clamp_prim_size", ConfigurationOption.ConfigurationTypes.TYPE_BOOLEAN,
                                                 "Clamp prims to max size", m_clampPrimSize.ToString(), true);
             
-            configMember.addConfigurationOption("object_capacity", ConfigurationOption.ConfigurationTypes.TYPE_INT32,
-                                                "Max objects this sim will hold", m_objectCapacity.ToString(), true);
-
             configMember.addConfigurationOption("region_product", ConfigurationOption.ConfigurationTypes.TYPE_INT32,
                                                 "Type of region, 1=full, 2=ocean/strait, 3=scenic, 4=plus", this.m_product.ToString(), true);
 
@@ -944,8 +936,12 @@ namespace Halcyon.Framework
                                                 (ConfigurationOption.ConfigurationOptionShouldBeAsked)
                                                 shouldMasterAvatarDetailsBeAsked);
             
-            configMember.addConfigurationOption("nonphysical_prim_max", ConfigurationOption.ConfigurationTypes.TYPE_INT32,
-                                                "Prim COUNT limit of the region (the name is historic: a count, not a size; 0 = the default, " + DEFAULT_REGION_PRIM_LIMIT + ")", "0", true);
+            // The count has two names and neither is written back when the file lacks it: prim_limit, and nonphysical_prim_max (its old name, still what the website toolkit
+            // writes). prim_limit is read first so that, when it is above 0, it wins; see handleIncomingConfiguration.
+            configMember.addOptionalConfigurationOption("prim_limit", ConfigurationOption.ConfigurationTypes.TYPE_INT32,
+                                                        "Prim COUNT limit of the region (0 = the default, " + DEFAULT_REGION_PRIM_LIMIT + ")");
+            configMember.addOptionalConfigurationOption("nonphysical_prim_max", ConfigurationOption.ConfigurationTypes.TYPE_INT32,
+                                                        "The old name of prim_limit, read when prim_limit is absent: a count, not a size");
 
             configMember.addConfigurationOption("max_prim_size", ConfigurationOption.ConfigurationTypes.TYPE_INT32,
                                                 "Maximum size in metres for nonphysical prims (0 = [Startup] NonPhysicalPrimMax)", "0", true);
@@ -956,9 +952,6 @@ namespace Halcyon.Framework
             configMember.addConfigurationOption("clamp_prim_size", ConfigurationOption.ConfigurationTypes.TYPE_BOOLEAN,
                                                 "Clamp prims to max size", "false", true);
             
-            configMember.addConfigurationOption("object_capacity", ConfigurationOption.ConfigurationTypes.TYPE_INT32,
-                                                "Max objects this sim will hold", "0", true);
-
             configMember.addConfigurationOption("region_product", ConfigurationOption.ConfigurationTypes.TYPE_INT32,
                                                 "Type of region, 1=full, 2=ocean/strait, 3=scenic, 4=plus", "0", true);
 
@@ -1036,8 +1029,18 @@ namespace Halcyon.Framework
                 case "master_avatar_pass":
                     MasterAvatarSandboxPassword = (string)configuration_result;
                     break;
+                case "prim_limit":
+                    // The new name wins when it is set; the options are read in the order they were added, so this comes before nonphysical_prim_max.
+                    if ((int)configuration_result > 0)
+                    {
+                        PrimLimitDefault = (int)configuration_result;
+                        m_primLimitKeyRead = true;
+                    }
+                    break;
                 case "nonphysical_prim_max":
-                    PrimLimitDefault = (int)configuration_result;
+                    // The old name of the same count (never a size, in spite of it), read silently: the website toolkit and the admin API's region XML still write it.
+                    if (!m_primLimitKeyRead)
+                        PrimLimitDefault = (int)configuration_result;
                     break;
                 case "max_prim_size":
                     m_maxPrimSize = (int)configuration_result;
@@ -1047,9 +1050,6 @@ namespace Halcyon.Framework
                     break;
                 case "clamp_prim_size":
                     m_clampPrimSize = (bool)configuration_result;
-                    break;
-                case "object_capacity":
-                    m_objectCapacity = (int)configuration_result;
                     break;
                 case "region_product":
                     switch ((int)configuration_result) 

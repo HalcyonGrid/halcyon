@@ -79,7 +79,6 @@ namespace Halcyon.Region.CoreModules.Avatar.Currency
         private float EnergyEfficiency = 0f;
         //private ObjectPaid handlerOnObjectPaid;
 
-        private int ObjectCapacity = Halcyon.Framework.RegionInfo.DEFAULT_REGION_PRIM_LIMIT;
         private int ObjectCount = 0;
         private int PriceEnergyUnit = 0;
         private int PriceGroupCreate = 0;
@@ -146,7 +145,6 @@ namespace Halcyon.Region.CoreModules.Avatar.Currency
             const int DEFAULT_PRICE_PARCEL_RENT = 1;
             const int DEFAULT_PRICE_GROUP_CREATE = -1;
 
-            ObjectCapacity = economyConfig.GetInt("ObjectCapacity", Halcyon.Framework.RegionInfo.DEFAULT_REGION_PRIM_LIMIT);
             PriceEnergyUnit = economyConfig.GetInt("PriceEnergyUnit", DEFAULT_PRICE_ENERGY_UNIT);
             PriceObjectClaim = economyConfig.GetInt("PriceObjectClaim", DEFAULT_PRICE_OBJECT_CLAIM);
             PricePublicObjectDecay = economyConfig.GetInt("PricePublicObjectDecay", DEFAULT_PRICE_PUBLIC_OBJECT_DECAY);
@@ -312,7 +310,6 @@ namespace Halcyon.Region.CoreModules.Avatar.Currency
         public EconomyData GetEconomyData()
         {
             EconomyData edata = new EconomyData();
-            edata.ObjectCapacity = ObjectCapacity;
             edata.ObjectCount = ObjectCount;
             edata.PriceEnergyUnit = PriceEnergyUnit;
             edata.PriceGroupCreate = PriceGroupCreate;
@@ -342,7 +339,8 @@ namespace Halcyon.Region.CoreModules.Avatar.Currency
 
         private void EconomyDataRequestHandler(IClientAPI client, UUID agentID)
         {
-            client.SendEconomyData(EnergyEfficiency, ObjectCapacity, ObjectCount, PriceEnergyUnit,
+            // The prim capacity is the region's own count limit (the module is shared by every region of the process, so it asks the client's region).
+            client.SendEconomyData(EnergyEfficiency, client.Scene.RegionInfo.PrimLimit, ObjectCount, PriceEnergyUnit,
                     PriceGroupCreate, PriceObjectClaim, PriceObjectRent, PriceObjectScaleFactor,
                     PriceParcelClaim, PriceParcelClaimFactor, PriceParcelRent, PricePublicObjectDecay,
                     PricePublicObjectDelete, PriceRentLight, PriceUpload, TeleportMinPrice, TeleportPriceExponent);

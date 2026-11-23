@@ -62,10 +62,10 @@ namespace Halcyon.AdminApi.Regions
                     xml.WriteAttributeString("master_avatar_uuid", region.OwnerId.ToString("D"));
                     xml.WriteAttributeString("lastmap_uuid", Guid.Empty.ToString("D"));
                     xml.WriteAttributeString("lastmap_refresh", "0");
-                    xml.WriteAttributeString("nonphysical_prim_max", region.NonphysicalPrimMax.ToString(CultureInfo.InvariantCulture));
+                    xml.WriteAttributeString("nonphysical_prim_max", region.PrimLimit.ToString(CultureInfo.InvariantCulture));
                     xml.WriteAttributeString("physical_prim_max", region.PhysicalPrimMax.ToString(CultureInfo.InvariantCulture));
                     xml.WriteAttributeString("clamp_prim_size", Flag(region.ClampPrimSize));
-                    xml.WriteAttributeString("object_capacity", region.ObjectCapacity.ToString(CultureInfo.InvariantCulture));
+                    xml.WriteAttributeString("object_capacity", "0");
                     xml.WriteAttributeString("region_product", region.Product.ToString(CultureInfo.InvariantCulture));
                     xml.WriteAttributeString("region_access", region.Access.ToString(CultureInfo.InvariantCulture));
                     xml.WriteAttributeString("outside_ip", region.OutsideIp ?? String.Empty);
