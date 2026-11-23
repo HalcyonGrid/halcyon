@@ -329,13 +329,46 @@ namespace Halcyon.WireCompare.Signature
         }
     }
 
-    /// <summary>Reads a signature back (for <c>show</c> and, in stage B, the comparer). Lenient: a line that is not JSON, or of a kind it does not know, is skipped.</summary>
+    /// <summary>What a streaming read of a signature left behind: the lines it refused, and the lines of a kind it does not read.</summary>
+    internal sealed class ReadSummary
+    {
+        /// <summary>Lines that were not JSON, not an object, outside the closed schema (a string that does not fit its slot, a number out of range), or a second header. None of their text is kept.</summary>
+        public int Rejected { get; set; }
+
+        /// <summary>Well-formed lines whose kind (<c>k</c>) this reader does not know: a later schema's record kinds are counted here, never half read.</summary>
+        public int UnknownKinds { get; set; }
+
+        /// <summary>The header's schema when it is not the one this tool reads (the records are then not read at all).</summary>
+        public int? UnsupportedSchema { get; set; }
+
+        public bool HeaderSeen { get; set; }
+    }
+
+    /// <summary>
+    /// Reads a signature back (for <c>show</c> and the comparer). Lenient about a damaged line (it is skipped and counted in <see cref="ReadSummary.Rejected"/>), never about its text: a string that does not
+    /// fit its slot's pattern refuses the whole line, so a hostile or damaged file cannot get its text onto a terminal or into a report. The comparer reads with <see cref="Stream"/>, a record at a time.
+    /// </summary>
     internal static class SignatureReader
     {
         public static SignatureFile Read(TextReader input)
         {
             ArgumentNullException.ThrowIfNull(input);
             SignatureFile file = new SignatureFile();
+            ReadSummary summary = Stream(input, h => file.Header = h, file.Records.Add);
+            file.UnsupportedSchema = summary.UnsupportedSchema;
+            return file;
+        }
+
+        /// <summary>
+        /// Reads the lines one at a time and hands the header (once) and each record to the callbacks, so that a signature of hundreds of thousands of records is never held whole. A header of another
+        /// schema is handed over and ends the read.
+        /// </summary>
+        public static ReadSummary Stream(TextReader input, Action<SignatureHeader> onHeader, Action<SignatureRecord> onRecord)
+        {
+            ArgumentNullException.ThrowIfNull(input);
+            ArgumentNullException.ThrowIfNull(onHeader);
+            ArgumentNullException.ThrowIfNull(onRecord);
+            ReadSummary summary = new ReadSummary();
             string line;
             while ((line = input.ReadLine()) != null)
             {
@@ -345,48 +378,54 @@ namespace Halcyon.WireCompare.Signature
                 {
                     using JsonDocument doc = JsonDocument.Parse(line);
                     JsonElement root = doc.RootElement;
-                    if (root.ValueKind != JsonValueKind.Object || !root.TryGetProperty("k", out JsonElement k))
+                    if (root.ValueKind != JsonValueKind.Object || !root.TryGetProperty("k", out JsonElement k) || k.ValueKind != JsonValueKind.String)
+                    {
+                        summary.Rejected++;
                         continue;
+                    }
+
                     switch (k.GetString())
                     {
                         case "header":
+                            if (summary.HeaderSeen)
+                            {
+                                summary.Rejected++;
+                                break;
+                            }
+
                             SignatureHeader h = new SignatureHeader();
                             ReadHeader(root, h);
-                            file.Header = h;
+                            summary.HeaderSeen = true;
+                            onHeader(h);
                             if (h.Schema != SignatureHeader.CurrentSchema)
                             {
-                                file.UnsupportedSchema = h.Schema;
-                                return file;
+                                summary.UnsupportedSchema = h.Schema;
+                                return summary;
                             }
 
                             break;
                         case "pkt":
-                            file.Records.Add(ReadPacket(root));
+                            onRecord(ReadPacket(root));
                             break;
                         case "ownorigin":
-                            file.Records.Add(new OwnOriginRecord { T = Long(root, "t"), Circuit = (int)Long(root, "circ") });
+                            onRecord(new OwnOriginRecord { T = Long(root, "t"), Circuit = (int)Long(root, "circ") });
                             break;
                         case "mark":
-                            file.Records.Add(new MarkerRecord { T = Long(root, "t"), Name = Need(Str(root, "name"), SignatureWriter.IsMarkerName) });
+                            onRecord(new MarkerRecord { T = Long(root, "t"), Name = Need(Str(root, "name"), SignatureWriter.IsMarkerName) });
+                            break;
+                        default:
+                            summary.UnknownKinds++;
                             break;
                     }
                 }
-                catch (JsonException)
+                catch (Exception e) when (e is JsonException or InvalidOperationException or FormatException or KeyNotFoundException or ArgumentException or OverflowException or IndexOutOfRangeException)
                 {
-                }
-                catch (InvalidOperationException)
-                {
-                }
-                catch (FormatException)
-                {
-                    // A line outside the closed schema (a string that does not fit its slot) is not read at all: a hostile or damaged file cannot get its text onto a terminal or into a report.
-                }
-                catch (KeyNotFoundException)
-                {
+                    // A line outside the closed schema (a string that does not fit its slot) is not read at all.
+                    summary.Rejected++;
                 }
             }
 
-            return file;
+            return summary;
         }
 
         /// <summary>The text when it fits its slot's pattern; otherwise the whole line is refused.</summary>

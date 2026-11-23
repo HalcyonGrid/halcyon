@@ -1,0 +1,87 @@
+using System;
+using System.Collections.Generic;
+
+namespace Halcyon.WireCompare.Compare
+{
+    /// <summary>One line of the report that is not "same": what was compared, the two values as text, and the verdict. Everything in it is a number or a name of the closed vocabulary.</summary>
+    internal sealed class Finding
+    {
+        public string Phase { get; init; }
+
+        public string Section { get; init; }
+
+        public string Subject { get; init; }
+
+        public Verdict Verdict { get; init; }
+
+        public string A { get; init; }
+
+        public string B { get; init; }
+
+        public string Note { get; init; } = string.Empty;
+    }
+
+    /// <summary>What one section found in one phase: its listed findings (never the ones that are the same), how many comparisons were the same, and lines of its own to print.</summary>
+    internal sealed class SectionResult
+    {
+        public List<Finding> Findings { get; } = new List<Finding>();
+
+        /// <summary>Comparisons that came out the same (not listed).</summary>
+        public int Same { get; set; }
+
+        /// <summary>Free lines for the report: a diff, a list of the largest corrections. Numbers and names of the closed vocabulary only.</summary>
+        public List<string> Lines { get; } = new List<string>();
+
+        public int Compared { get; set; }
+
+        public void Add(Finding f)
+        {
+            Findings.Add(f);
+        }
+
+        public Verdict Verdict
+        {
+            get
+            {
+                Verdict v = Verdict.NotComparable;
+                foreach (Finding f in Findings)
+                    v = VerdictText.Worse(v, f.Verdict);
+                if (v == Verdict.NotComparable && Same > 0)
+                    return Verdict.Same;
+                if (v == Verdict.Same || v == Verdict.NotComparable)
+                    return v;
+                return v;
+            }
+        }
+    }
+
+    /// <summary>Options of one comparison.</summary>
+    internal sealed class ComparisonOptions
+    {
+        /// <summary>The scenario the owner means (<c>--scenario</c>): both signatures must say it. Null: they need only agree, or the report says they do not.</summary>
+        public string Scenario { get; init; }
+
+        /// <summary>Which message, block and field names may be printed. The names of LibreMetaverse's message classes only; only the test of the vocabulary's own mutant gives another.</summary>
+        internal Vocabulary Vocabulary { get; init; } = Vocabulary.Default;
+    }
+
+    internal sealed class CompareResult
+    {
+        public Verdict Verdict { get; init; }
+
+        /// <summary>The report (markdown, ASCII). Empty when the comparison was refused.</summary>
+        public string Report { get; init; } = string.Empty;
+
+        /// <summary>0 same or tolerable, 1 differences, 2 refused (a signature that cannot be read, another schema, nothing to compare).</summary>
+        public int ExitCode { get; init; }
+
+        /// <summary>Why a comparison was refused: a fixed sentence, never text from a file.</summary>
+        public string Refusal { get; init; }
+
+        /// <summary>Every finding that is not "same", across phases and sections, in report order.</summary>
+        public IReadOnlyList<Finding> Findings { get; init; } = Array.Empty<Finding>();
+
+        /// <summary>Warnings the header of the report carries.</summary>
+        public IReadOnlyList<string> Warnings { get; init; } = Array.Empty<string>();
+    }
+}
