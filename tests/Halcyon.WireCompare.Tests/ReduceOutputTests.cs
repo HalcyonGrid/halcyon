@@ -149,6 +149,7 @@ namespace Halcyon.WireCompare.Tests
         {
             string tree = Path.Combine(_dir, "repo");
             Directory.CreateDirectory(Path.Combine(tree, ".git"));
+            File.WriteAllText(Path.Combine(tree, ".git", "HEAD"), "ref: refs/heads/main\n");
             string output = Path.Combine(tree, "signatures", "sig.jsonl");
             (int code, string o, string e) = Reduce(WriteCapture(), output);
             Assert.That(code, Is.EqualTo(1));

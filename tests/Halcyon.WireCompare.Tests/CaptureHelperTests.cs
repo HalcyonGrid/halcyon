@@ -142,6 +142,7 @@ namespace Halcyon.WireCompare.Tests
             FakeProgram("dumpcap", "exit 0");
             string repo = Path.Combine(_root, "repo");
             Directory.CreateDirectory(Path.Combine(repo, ".git"));
+            File.WriteAllText(Path.Combine(repo, ".git", "HEAD"), "ref: refs/heads/main\n");
             string deep = Path.Combine(repo, "a", "b", "captures");
             CaptureRefusedException e = Assert.Throws<CaptureRefusedException>(() => CaptureHelper.Prepare(Request(deep), _bin, false, DateTime.UtcNow));
             Assert.That(e.Message, Does.Contain("git"));
@@ -156,11 +157,21 @@ namespace Halcyon.WireCompare.Tests
         }
 
         [Test]
+        public void A_stray_dot_git_directory_that_is_not_a_repository_is_not_a_work_tree()
+        {
+            // Git itself ignores a .git directory with no HEAD (an old template folder), so nothing there can be committed.
+            string stray = Path.Combine(_root, "stray");
+            Directory.CreateDirectory(Path.Combine(stray, ".git", "templates"));
+            Assert.That(PrivatePaths.WorkTreeContaining(Path.Combine(stray, "captures")), Is.Null);
+        }
+
+        [Test]
         public void A_symlink_into_a_work_tree_is_followed_before_the_check()
         {
             FakeProgram("dumpcap", "exit 0");
             string repo = Path.Combine(_root, "repo");
             Directory.CreateDirectory(Path.Combine(repo, ".git"));
+            File.WriteAllText(Path.Combine(repo, ".git", "HEAD"), "ref: refs/heads/main\n");
             string link = Path.Combine(_root, "innocent");
             Directory.CreateSymbolicLink(link, repo);
             Assert.Throws<CaptureRefusedException>(() => CaptureHelper.Prepare(Request(Path.Combine(link, "captures")), _bin, false, DateTime.UtcNow));

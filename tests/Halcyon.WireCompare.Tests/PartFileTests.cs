@@ -101,6 +101,7 @@ namespace Halcyon.WireCompare.Tests
             // A dotfiles repository in the home directory: a .git above a folder under it, which is where ~/wire-reports is.
             string home = Path.Combine(_dir, "home");
             Directory.CreateDirectory(Path.Combine(home, ".git"));
+            File.WriteAllText(Path.Combine(home, ".git", "HEAD"), "ref: refs/heads/main\n");
             string a = Signature();
             var (code, error) = Run("compare", a, a, "-o", Path.Combine(home, "wire-reports", "r.md"));
             Assert.That(code, Is.EqualTo(2));

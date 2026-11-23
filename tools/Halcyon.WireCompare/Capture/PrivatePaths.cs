@@ -34,14 +34,17 @@ namespace Halcyon.WireCompare.Capture
             return current;
         }
 
-        /// <summary>The nearest enclosing directory that has a <c>.git</c> (a directory, or the file a linked work tree has), or null.</summary>
+        /// <summary>
+        /// The nearest enclosing directory that has a <c>.git</c> git itself would accept (a file, as a linked work tree has, or a directory with a <c>HEAD</c>), or null. A stray <c>.git</c> directory that is not a repository
+        /// (an old template folder, say) is not a work tree: git ignores it, so nothing there can be committed.
+        /// </summary>
         public static string WorkTreeContaining(string directory)
         {
             string current = directory;
             while (!string.IsNullOrEmpty(current))
             {
                 string git = Path.Combine(current, ".git");
-                if (Directory.Exists(git) || File.Exists(git))
+                if (File.Exists(git) || (Directory.Exists(git) && File.Exists(Path.Combine(git, "HEAD"))))
                     return current;
                 current = Path.GetDirectoryName(current);
             }

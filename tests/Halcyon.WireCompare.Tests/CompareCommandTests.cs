@@ -108,6 +108,7 @@ namespace Halcyon.WireCompare.Tests
         {
             string tree = Path.Combine(_dir, "tree");
             Directory.CreateDirectory(Path.Combine(tree, ".git"));
+            File.WriteAllText(Path.Combine(tree, ".git", "HEAD"), "ref: refs/heads/main\n");
             string a = Write("a.jsonl", ComparerTests.Walk());
             var (code, _, e) = Run("compare", a, a, "-o", Path.Combine(tree, "report.md"));
             Assert.That(code, Is.EqualTo(2));
