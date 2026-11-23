@@ -792,7 +792,7 @@ halcyon-wire lsl-check <id ...|all|new> --grid sl|sl-beta|halcyon[-...] [--check
 | --- | --- |
 | `--grid` | the grid label the viewer will be on (`sl`, `sl-beta`, or a Halcyon label); the driver runs the bundle only when the viewer's own grid maps to exactly this label. A label that reads as Second Life but is neither `sl` nor `sl-beta` is refused (exit 3); any other label is a bad command line (exit 2) |
 | `--checks-dir` | the checks folder (or `HALCYON_SL_CHECKS`); it must hold `sl_checks.py` and `requests/` |
-| `--results-dir` | where results and the register are; default `../sl-results` beside the checks folder; it must exist |
+| `--results-dir` | where results and the register are; default `../sl-results` beside the checks folder; it must exist, and **outside every git work tree** (refused with exit 1, like `--dir`: the results hold what the chat files hold) |
 | `--dir` | the driver's private results directory (0700, outside every work tree), default `~/wire-captures` |
 | `--bundle-only` | prepare and write the bundle, print its path and size, and stop: nothing is started and no state is kept |
 | `--no-register` / `--no-compare` | leave the register alone / skip the comparison with the fixture |
@@ -843,6 +843,8 @@ a header (`run`, `grid`, the viewer build, `attended`), per run a `check` line (
 - `<id><suffix>-<yyyy-mm-dd>.json`, the helper's `parse` of the chat file with the self-test and the case files (`-<label>` after the date for every grid but `sl`, so `...-sl-beta.json` and `...-halcyon.json`; a name that exists gets `-2`, `-3`, and **nothing is ever replaced**: the file is made new and empty first and the helper writes into it);
 - for a probe whose answers are lines of its own (`U|`, `G|`): `<id>-<date>.lines.txt` (the lines as said, the `D|` lines kept) and a stub `<id>-<date>.md` (the environment, the outcome, and the steps still to do by hand);
 - for a Halcyon run: the helper's `diff` against the newest Second Life results of the same check, `<id>-<date>-halcyon.diff.json`.
+
+**Every file the tool makes in the results folder is created new and mode 0600 from its first byte** (the results, the lines file, the stub, the diff), as the chat files are: they hold the region's name and the rest of the chat file. The register itself keeps the mode it has.
 
 **The fixture comparison** reads the check's recorded fixture from the Halcyon work tree and says, with the helper's own rules (floats to six decimals, vectors and rotations to five): **same as recorded**, **changed since recorded** (each listed with what was recorded and what it is now), **not in the fixture**, **missing now**. A change is a finding for the reconcile step (Second Life changed, or the run is wrong); the tool changes no fixture. On the beta grid it says so: `(beta)`.
 **The register** (`--no-register` leaves it alone): for a Second Life run that is complete, whose self-test passed and whose known answers held, the row whose Request cell is exactly the check's `register` value gets two cells changed and nothing else: the Status cell gets `**Run** (<date>, halcyon-wire lsl-check): <answered>/<asked> cases, complete, self-test passed, known answers <p>/<t>` in front (`**Run on sl-beta**` for the beta grid) with the old text kept after `; before: `, and the Results cell gets the file names appended. A row that is not found, two rows that match

@@ -55,10 +55,11 @@ namespace Halcyon.WireCompare.Tests
             return new RunnerHarness { Api = api, Directory = TestBundles.NewDirectory() };
         }
 
-        public CheckRunnerOptions Options(Func<CheckRunnerOptions, CheckRunnerOptions> unused = null, string only = null, CheckTimings timings = null, string grid = "halcyon")
+        public CheckRunnerOptions Options(Func<CheckRunnerOptions, CheckRunnerOptions> unused = null, string only = null, CheckTimings timings = null, string grid = "halcyon", Func<string, string, TextWriter> createChat = null)
         {
             return new CheckRunnerOptions
             {
+                CreateChatWriter = createChat ?? ResultFiles.CreateWriter,
                 Directory = Directory,
                 Grid = grid,
                 Viewer = "Firestorm-private 7.3.0.263231956",
@@ -548,6 +549,43 @@ namespace Halcyon.WireCompare.Tests
                 Assert.That(h.Viewer.HarnessRequests.Count(r => r.Op == "harness_touch"), Is.EqualTo(1), end + ": a probe is never touched again by the runner");
                 Assert.That(result.Runs.Single().Outcome, Is.EqualTo("stalled"), end);
             }
+        }
+
+        /// <summary>A chat file that has no room: every write is an <see cref="IOException"/> (a full disk).</summary>
+        private sealed class FullDiskWriter : TextWriter
+        {
+            public override System.Text.Encoding Encoding => System.Text.Encoding.UTF8;
+
+            public override void Write(char value)
+            {
+                throw new IOException("No space left on device");
+            }
+
+            public override void Write(string value)
+            {
+                throw new IOException("No space left on device");
+            }
+
+            public override void Flush()
+            {
+                throw new IOException("No space left on device");
+            }
+        }
+
+        [Test]
+        public async Task A_chat_file_that_cannot_be_written_ends_the_run_as_a_fault_and_the_object_is_still_removed_and_the_bundle_stops()
+        {
+            await using RunnerHarness h = await RunnerHarness.Create();
+            CheckRunResult result = await h.Run(Bundle(b => ((List<object>)b["checks"]).Add(TestBundles.Check("16-environment"))), default, h.Options(createChat: (_, _) => new FullDiskWriter()));
+            Assert.That(result.Runs.Single().Outcome, Is.EqualTo("fault"));
+            Assert.That(result.NotRun, Is.EqualTo(1), "a disk that is full is full for the next check too");
+            Assert.That(Ops(h), Does.Contain("remove"), "cleanup ran: the object is removed by its handle");
+            Assert.That(h.Viewer.HarnessObjects, Is.Empty);
+            Assert.That(h.Viewer.ChatOn, Is.False);
+            Assert.That(result.Runs.Single().Deleted, Is.True);
+            Assert.That(h.Notices, Has.Some.Contain("08-lsl-json: fault"));
+            Assert.That(h.Log().Last().GetProperty("outcome").GetString(), Is.EqualTo("fault"), "the check log still ends with its outcome line");
+            Assert.That(h.Notices.Concat(File.ReadAllLines(Path.Combine(h.Directory, TestBundles.Run + ".check.jsonl"))), Has.None.Contain("No space left"), "the exception's words are kept nowhere");
         }
 
         // ---- the patch's drops, refusals and orphans ----

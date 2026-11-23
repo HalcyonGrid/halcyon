@@ -77,6 +77,9 @@ namespace Halcyon.WireCompare.Leap
 
         public CheckTimings Timings { get; init; } = new CheckTimings();
 
+        /// <summary>Makes the chat file of a run (the results directory and a plain name): the private, new-file-only writer of <see cref="ResultFiles"/>. Only the tests change it, to give a run a file that cannot be written.</summary>
+        public Func<string, string, TextWriter> CreateChatWriter { get; init; } = ResultFiles.CreateWriter;
+
         /// <summary>Run only the check of this id (<c>/wire check &lt;id&gt;</c>); null runs them all.</summary>
         public string OnlyId { get; init; }
     }
@@ -349,7 +352,7 @@ namespace Halcyon.WireCompare.Leap
             RunState s = new RunState { LastLine = runStart };
             try
             {
-                s.Chat = ResultFiles.CreateWriter(_options.Directory, ChatFileName(p));
+                s.Chat = _options.CreateChatWriter(_options.Directory, ChatFileName(p));
             }
             catch (Exception e) when (e is IOException or UnauthorizedAccessException or PrivatePathException)
             {
@@ -367,15 +370,27 @@ namespace Halcyon.WireCompare.Leap
             {
                 outcome = "stopped";
             }
-            catch (Exception e) when (e is LeapClosedException or LeapProtocolException or LeapTimeoutException or ArgumentException)
+            catch (Exception e) when (e is LeapClosedException or LeapProtocolException or LeapTimeoutException or ArgumentException or IOException or UnauthorizedAccessException)
             {
+                // A chat file that cannot be written (a full disk) ends this run as a fault and the bundle with it; the clean-up below still runs, so the object is removed by its handle and a stray one is said.
                 outcome = "fault";
                 stopBundle = e is not ArgumentException;
             }
 
             (deleted, int patchDropped) = await CleanUpAsync(s).ConfigureAwait(false);
             s.Dropped += patchDropped;
-            s.Chat.Dispose();
+            try
+            {
+                s.Chat.Dispose();
+            }
+            catch (Exception e) when (e is IOException or UnauthorizedAccessException)
+            {
+                // The last buffered bytes could not be written either: the run is already over, and the chat file is what it is.
+                if (outcome == "complete")
+                    outcome = "fault";
+                stopBundle = true;
+            }
+
             if (outcome == "complete" && s.Dropped > 0)
                 outcome = "incomplete";
             if (_api.Session.Ended)
