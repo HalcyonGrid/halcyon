@@ -76,11 +76,6 @@ namespace Halcyon.Region.Tests.CoreModules
             Assert.That(m_state.Apply(UUID.Random(), m_parcel, 3, -1, Body(new OSDMap { ["day_cycle"] = Day("Parcel day") })).Ok, Is.True);
         }
 
-        private static string LegacyFixture([CallerFilePath] string thisFile = "")
-        {
-            return File.ReadAllText(Path.Combine(Path.GetDirectoryName(thisFile), "..", "Fixtures", "windlight-region-row.llsd.xml"));
-        }
-
         // ---- the region
 
         [Test]

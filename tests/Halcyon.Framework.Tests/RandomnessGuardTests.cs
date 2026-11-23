@@ -46,7 +46,6 @@ namespace Halcyon.Framework.Tests
             ("Halcyon.Region/CoreModules/World/Cloud/CloudModule.cs", @"m_rndnums = new Random", "weather"),
             ("Halcyon.Region/CoreModules/World/Wind/Plugins/SimpleRandomWind.cs", @"m_rndnums = new Random", "weather"),
             ("Halcyon.Region/Framework/Scenes/BinBVHAnimation.cs", @"Random rnd = new Random\(\)", "the content of a generated animation"),
-            ("Halcyon.Region/Framework/Scenes/ScenePresence.cs", @"Random rnd = new Random\(\)", "the content of the random animation"),
             ("Halcyon.Region/Framework/Scenes/SurroundingRegionManager.cs", @"Util\.RandomClass\.Next\(NEIGHBOR", "when a region next reconciles with its neighbours (jitter)"),
             ("Halcyon.Region/Framework/Scenes/Scene.cs", @"Random random = new Random\(\)", "where local object ids start: local ids are in every object update the viewer is sent"),
             ("Halcyon.Region/Framework/Scenes/Scene.cs", @"Util\.RandomClass\.Next\(0, telehub", "which spawn point a telehub arrival is given"),

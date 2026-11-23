@@ -42,8 +42,6 @@ namespace Halcyon.Framework.Tests
     [TestFixture]
     class ByteBufferPoolTests
     {
-        private const int IDLE_BUFFER_MAX_AGE = 1;
-
         [SetUp]
         public void Setup()
         {

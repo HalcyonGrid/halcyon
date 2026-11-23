@@ -252,19 +252,5 @@ namespace Halcyon.IntegrationTests
             }
         }
 
-        private static async Task<bool> WaitUntil(Func<bool> condition, TimeSpan timeout, ChildProcess watched)
-        {
-            DateTime deadline = DateTime.UtcNow + timeout;
-            while (DateTime.UtcNow < deadline)
-            {
-                if (condition())
-                    return true;
-                if (watched.HasExited)
-                    return false;
-                await Task.Delay(500);
-            }
-
-            return condition();
-        }
     }
 }

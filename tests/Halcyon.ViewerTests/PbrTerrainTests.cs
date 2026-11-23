@@ -31,7 +31,6 @@ namespace Halcyon.IntegrationTests.Viewer
         private static ViewerWorld World { get { return ViewerWorld.Current; } }
 
         private const string RegionName = "Terrain PBR Region";
-        private const sbyte MaterialInvType = 26;
 
         private ChildProcess m_region;
         private ViewerAccount m_estateOwnerGod, m_manager, m_stranger;

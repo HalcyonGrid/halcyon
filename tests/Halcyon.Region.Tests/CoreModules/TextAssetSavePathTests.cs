@@ -51,11 +51,6 @@ namespace Halcyon.Region.Tests.CoreModules
             return Encoding.UTF8.GetString(asset.Data);
         }
 
-        private static byte[] Notecard(string text)
-        {
-            return Bytes("Linden text version 2\n{\nLLEmbeddedItems version 1\n{\ncount 0\n}\nText length " + Encoding.UTF8.GetByteCount(text) + "\n" + text + "}\n");
-        }
-
         [Test]
         public void AScriptUploadedInOneUdpPacketIsStoredWithLf()
         {
