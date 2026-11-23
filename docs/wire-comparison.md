@@ -8,7 +8,8 @@ the Halcyon code, not a verdict: it may be a defect, a design choice, the viewer
 The tool is `tools/Halcyon.WireCompare`, command name `halcyon-wire`, run with `mise run wire -- <command>`. It runs on the owner's machine against capture files, and changes no Halcyon process.
 
 > **What exists today (brief 51, stages A, B and C):** the capture helper (`capture`), the reader and reducer (`reduce`), a terminal summary of one run (`show`), the **comparer** (`compare`), the **scenario kit** (`scenario`, ten scenarios with a manual procedure)
-> and the **LEAP driver** (`viewer`, `run`, `trigger` and `drive`: "Driving the viewer", below), with the viewer's own record of what it did with each update merged into the signature. **The driver has been tested against a fake viewer and nothing else:
+> and the **LEAP driver** (`viewer`, `run`, `trigger` and `drive`: "Driving the viewer", below), with the viewer's own record of what it did with each update merged into the signature, and **`lsl-check`**, which runs the Second Life LSL checks with the patched viewer
+> ("Running the Second Life LSL checks", below). **The driver has been tested against a fake viewer and nothing else:
 > the patched viewer has not been built or run by anyone yet.** "What is verified, and what is not" says exactly what that leaves open.
 
 ## The rules that keep this safe
@@ -659,7 +660,8 @@ and any other text is `refused`. The **record event** has `t_us` (a real: LLSD h
 chat command `chat` with the parameters `[7041, "mark%20<name>"]` and `trusted: true`: the viewer's chat handler unescapes the text and sends it as ordinary chat on that channel (it accepts channels above 0 and below its debug channel). It is not typed, so it sends no typing messages. The name is checked against the marker alphabet inside the one method that sends it, and no other text can be sent through it.
 **`sit` has no distance or owner check, and `move` is blind.** The stock `requestSit` with a position (`LLAgentListener::requestSit` in the viewer's source) sits on the **nearest object in the whole region**: its search starts at 10,000 m, takes no distance cap and no owner check, and a missing course seat means a request to sit on a stranger's object. So a `sit` step is refused (by the validator, and again by the runner) unless a `hand` step immediately before it asks you whether the seat is in place, and `sit-stand` asks. `move` holds the keys for its seconds and cannot see a region edge, water or an obstacle that is not the course's wall: the test space is the safety, and `/wire stop` ends a move at once.
 
-**Not used, on purpose:** the stock `sendChat` listener (compiled out of this Firestorm), `LLWindow` key presses (the patch's `move` does not depend on the keyboard focus, which is why there is no stock `hold` step), `requestTeleport`, `requestTouch`, the autopilot, animations, nearby-avatar lists, groups and inventory.
+**Not used, on purpose:** the stock `sendChat` listener (compiled out of this Firestorm), `LLWindow` key presses (the patch's `move` does not depend on the keyboard focus, which is why there is no stock `hold` step), `requestTeleport`, the stock `requestTouch` (it touches the object nearest a position with no owner check), the autopilot, animations, nearby-avatar lists, groups and your own inventory (the checks read only the kit folder, through the patch's own operations).
+**The one exception, and its limits:** inside **a check you started** (`/wire check`, typed by you; "Running the Second Life LSL checks"), the driver rezzes a box or a copy of a kit-folder object, puts notecards and a script into it, touches it, hears **its own** `llOwnerSay` lines and deletes it, **only through the patch's six `harness_` operations, only on the objects those operations rezzed (a small handle, never an id), and never from the trigger pipe.** A teleport, a chat line, an instant message, a gift and every object of yours that the patch did not rez stay `hand` steps or untouched.
 
 ## Driving the viewer
 
@@ -668,7 +670,7 @@ chat command `chat` with the parameters `[7041, "mark%20<name>"]` and `trusted: 
 1. **Build the patched viewer** from your patch tree as you build Firestorm (the patch's own README has the commands and the smoke test), and **run its smoke test first** (`--leap` with the smoke tool, `/wire smoke`): the driver adds nothing to what that proves.
 2. **Say where it is:** `export HALCYON_WIRE_VIEWER=/path/to/firestorm` (or `--viewer PATH` each time).
 3. **Name your grids** in `~/.config/halcyon-wire/grids` (or `$XDG_CONFIG_HOME/halcyon-wire/grids`): one line a grid, `viewer-grid-id = label`, for example `halcyontest = halcyon`. The id is what the viewer's grid manager calls the grid (`FSTest` `status` says it; the viewer's grid selector shows the name; the first
-   run's `halcyon-wire run` says what it found if they differ). Second Life's id, `agni`, is the label `sl` without a line, and **a line that names it as anything else is ignored**. A grid that is not in the file is the label `other`.
+   run's `halcyon-wire run` says what it found if they differ). Second Life's id, `agni`, is the label `sl` without a line, and its beta grid's id, `aditi`, is the label `sl-beta` without a line; **a line that names either as anything else is ignored** (a Second Life id may only have its own label: `agni = sl`, `aditi = sl-beta`). `sl-beta` is Second Life for every rule of this tool: attended only, never logged in by the tool, never an unattended label. A grid that is not in the file is the label `other`.
 4. **The results directory** (`--dir`, default `~/wire-captures` for `viewer`): the one place the capture, the driver log and the driver's status file go. It is created 0700 and refused if it is inside a work tree, is a link, is open to others or is not yours. **`viewer` and `run` must be given the same one.**
 
 ### An attended run, end to end
@@ -703,6 +705,7 @@ Typed in the viewer's chat bar as `/wire <command>` (so `/wire stop`, `/wire nex
 | `next` | answers the prompt of a `hand` step; with none waiting, a local notice says so |
 | `list` | the scenarios, as local lines |
 | `status` | idle or running, which run, and whether it waits for `next` |
+| `check [id]` | run the newest fresh bundle that `halcyon-wire lsl-check` made for this grid label (or only the check `id` of it): "Running the Second Life LSL checks". Typed by you in the viewer, never accepted from the trigger pipe; `stop` ends it |
 
 **Login scenarios.** Nothing can be said in chat before the avatar arrives, so the capture must start before the viewer: `run login-cold --grid halcyon --dir ~/wire-captures --start-viewer` starts the capture, then the viewer with `--purge` for a cold cache and `--scenario login-cold`; the viewer starts at its **login screen** and you log in by hand (the tool never logs in: see "Unattended runs"); the driver waits for the world (`world`), sends the markers and ends 30 seconds after arrival, and `run` stops
 the capture. The driver also logs the viewer's start-up states (`STATE_...` names only) in its own log; they are not merged into the signature, where the phases are the markers and the login itself is `start`.
@@ -712,7 +715,7 @@ move the avatar are refused before their first step, the notices go to the viewe
 
 ### What the driver writes
 
-Only its **driver log** (`<scenario>-<UTC time>-<n>-<8 random hex digits>.driver.jsonl`, 0600, in the results directory, created new and never replacing or following anything: a name that is taken, or a directory that cannot be written, is a fixed refusal of that run and the driver goes on; at most 200,000 viewer records, then `log-limit`) and the small **status file** `driver.status.json` that `run` reads (the viewer build, the contract version, the grid label, whether the avatar is in the world, a random name for this driver and the time it was written). The driver rewrites the status every ten seconds and **removes it when it ends**; `run` trusts a status only when it is less than 45 seconds old, so a file left behind by a viewer that has gone is not taken for a viewer that is there. The log is a closed schema of JSON lines: a header (scenario, grid label, viewer build, `attended` or `unattended`), `step` lines
+Apart from the two files of a check you started (the chat file and the check log: "Running the Second Life LSL checks"), only its **driver log** (`<scenario>-<UTC time>-<n>-<8 random hex digits>.driver.jsonl`, 0600, in the results directory, created new and never replacing or following anything: a name that is taken, or a directory that cannot be written, is a fixed refusal of that run and the driver goes on; at most 200,000 viewer records, then `log-limit`) and the small **status file** `driver.status.json` that `run` reads (the viewer build, the contract version, the grid label, whether the avatar is in the world, a random name for this driver and the time it was written). The driver rewrites the status every ten seconds and **removes it when it ends**; `run` trusts a status only when it is less than 45 seconds old, so a file left behind by a viewer that has gone is not taken for a viewer that is there. The log is a closed schema of JSON lines: a header (scenario, grid label, viewer build, `attended` or `unattended`), `step` lines
 (the step's number and kind, start or end, and a code of a closed set), `mark` lines (the marker name and the wall clock it was sent at), `state` lines (a `STATE_` name), `vrec` lines (the viewer's records, **already relative**: "The viewer's own record") and an `outcome` line (`complete`, or the reason). **Never a whole LLSD message, a reply it did not ask for, a name, an id, a chat line, a region or a position.** The wall clock is in
 it, so it is deleted with the capture (`run` does it) and the signature has none.
 
@@ -741,10 +744,121 @@ On the seed world (the current Halcyon build; the commit is stamped) and on your
 `run <scenario> --grid <halcyon|sl> --dir ~/wire-captures --runs 3 --sig-dir ~/wire-signatures/<scenario>`, then `compare` one signature of each grid. Take a Halcyon-against-Halcyon comparison first (two runs of `walk-wall` with the same viewer): the thresholds are provisional until you have seen what two runs of one grid differ by. If a `move` does not move the avatar, say so first: it is the one step
 that depends on the patch's per-frame movement, and the smoke test shows whether it works at all.
 
+## Running the Second Life LSL checks
+
+Halcyon's LSL behaviour is checked against Second Life's by small in-world scripts (a harness script that reads case notecards and says one answer per case, and a few probes of their own). Run by hand that costs about ten steps a check: rez a cube, make a script and
+paste, make a notecard per case file, touch, wait, copy the chat to a file, parse it, mark the register. With the patched viewer, **`halcyon-wire lsl-check`** does all of it but the two things only you can do: **type `/wire check` in the viewer**, and look at the world.
+The scripts, the case files and the register live in **the checks folder**, kept outside the repository (`--checks-dir DIR`, or `HALCYON_SL_CHECKS`), with the results beside it (`--results-dir`, default `../sl-results` of the checks folder; its `README.md` is the register, one Markdown table row a check).
+Each automatic check has a `requests/<NN>-<topic>/check.json` in the checks folder, a closed description (below). A request folder with none is a check that stays by hand.
+
+### What is verified, and what is not (this chapter)
+
+**Verified:** the orchestrator, the bundle, the driver's runner and the patch's operations **as the contract in this guide states them, against a fake viewer and stand-ins** for the checks helper and the driver, in a temporary folder. **Not verified, because nobody has built or run it:** the patched viewer with the harness operations
+(it must be **rebuilt from the patch's current tip** before any of this works, and its smoke test run first); that Second Life offers the region capabilities the puts need (`harness_status` says so on the first run); that anything below works against a real viewer, a real region or the real checks folder's helper. **The first run on Second Life is yours, and it goes on the beta grid first** (`--grid sl-beta`), then on the main grid.
+
+### What you do
+
+**Once.**
+
+1. **Rebuild the patched viewer** from the patch's tip (the patch's own README has the commands) and run its smoke test (`/wire smoke`, then `/wire harness` on a Halcyon grid, then on the beta grid), as for the rest of "Driving the viewer".
+2. **Name the grids.** In `~/.config/halcyon-wire/grids` (`chmod go-w` on it and its folder): `agni = sl` and `aditi = sl-beta` (both are the built-in labels; the lines say it aloud), plus your Halcyon grid's line. Run on the beta grid with the label `sl-beta`: **results made on it are labelled in their file names and in the register's Status text ("Run on sl-beta"), a beta run never counts as a main-grid result, and no fixture is ever changed by either.**
+3. **The kit folder** in Second Life: a folder named exactly `Halcyon LSL checks` directly in My Inventory, holding the objects the checks that need one rez a copy of (each copyable and yours; the checks' `needs` lines in `lsl-check list` say which). Nothing else in the folder is read and nothing outside it. A `plain-kit` is needed only if the smoke test shows Second Life lacks the capability that makes an item in an object's contents (then every check puts into an object that already holds empty items: Plan B, built into the runner).
+4. **Say where things are:** `export HALCYON_SL_CHECKS=<the checks folder>` and `export HALCYON_WIRE_VIEWER=<the patched build's firestorm executable>`.
+
+**Each visit.**
+
+```sh
+# Terminal 1: the patched viewer with the fixed port and the driver as its LEAP child. Log in by hand on your own account, stand on your own parcel.
+mise run wire -- viewer --dir ~/wire-captures --viewer PATH-TO-THE-PATCHED-FIRESTORM --run      # --viewer PATH, or HALCYON_WIRE_VIEWER, is required; without --run it prints the command
+
+# Terminal 2:
+mise run wire -- lsl-check list                                   # every automatic check, its register status, what it needs and what stays by hand
+mise run wire -- lsl-check new --grid sl-beta --dir ~/wire-captures   # prepares the bundle, prints the plan and "In the viewer, type: /wire check"
+#   in the viewer:  /wire check          (/wire stop ends it after the current step)
+```
+
+`new` is every check whose register row is Requested, `all` every check with a description, or name checks (`lsl-check 08-lsl-json 23-scale --grid sl`). **`--dir` must be the directory the viewer was started with** (default `~/wire-captures` for both). The command then waits (ten minutes at most) for the check log of its run to appear; **it never types into the viewer, never starts a viewer and never logs in**, and
+there is no `--unattended` (it is refused, exit 3). The bundle is good for 15 minutes. When each run ends the tool parses its chat file, compares the answers with the recorded fixture, marks the register and prints a summary. `--resume --grid LABEL` (no check names) builds a new bundle of the checks of the last run that did not finish, and says which.
+
+### The command
+
+```
+halcyon-wire lsl-check list [--checks-dir DIR]
+halcyon-wire lsl-check <id ...|all|new> --grid sl|sl-beta|halcyon[-...] [--checks-dir DIR] [--results-dir DIR] [--dir DIR]
+                       [--resume] [--no-register] [--no-compare] [--bundle-only] [--python PATH]
+```
+
+| Option | Meaning |
+| --- | --- |
+| `--grid` | the grid label the viewer will be on (`sl`, `sl-beta`, or a Halcyon label); the driver runs the bundle only when the viewer's own grid maps to exactly this label. A label that reads as Second Life but is neither `sl` nor `sl-beta` is refused (exit 3); any other label is a bad command line (exit 2) |
+| `--checks-dir` | the checks folder (or `HALCYON_SL_CHECKS`); it must hold `sl_checks.py` and `requests/` |
+| `--results-dir` | where results and the register are; default `../sl-results` beside the checks folder; it must exist |
+| `--dir` | the driver's private results directory (0700, outside every work tree), default `~/wire-captures` |
+| `--bundle-only` | prepare and write the bundle, print its path and size, and stop: nothing is started and no state is kept |
+| `--no-register` / `--no-compare` | leave the register alone / skip the comparison with the fixture |
+| `--resume` | run again what the last run did not finish (`lsl-check.state.json` in `--dir`); it needs the same `--grid` |
+| `--python` | the interpreter for the checks helper (default `python3`) |
+
+**Exit codes:** 0 every run complete and its self-test passed; 1 otherwise (a failed or incomplete run, a failed self-test, a helper that failed); 2 a bad command line or a catalogue that is not in the closed form; 3 refused (the attended rules: `--unattended`, or a label that reads as Second Life and is not one of its two); 4 nothing started (no check log in ten minutes, or Ctrl+C before it began).
+
+**The one process the tool starts** is the checks helper: `python3 -I <checks folder>/sl_checks.py ...` as an argument list (no shell), isolated mode (nothing in the folder it runs in is imported), a 60 second limit, its output read and bounded. Nothing else of `lsl-check` starts a process (a source guard test holds it to that file).
+
+### The descriptions: `check.json`
+
+A closed schema, read once; **an unknown or repeated key, a wrong type, a value outside its pattern, or a path that is not a regular file inside the checks folder (a link, a `..`, a folder) refuses the whole catalogue**, naming the file and the key and never repeating the value. Keys: `schema` (1), `id` (the folder's name, `NN[a]-topic`), `title` (printable ASCII, at most 80), `kind` (`harness`: the core and a `suite`, parsed by the helper; or `probe`: its own `probe` script), `cases` (a harness's case files in notecard order, a probe's id files for the parse's coverage),
+`notecards` (extra notecards: name, description, text of at most 1000 bytes), `object` (`box` with three sizes of 0.01 to 3 m, or `kit` with an `item` of the kit folder), `ready` and `end` (the line that says the script started and the line that ends the run, `H|`, `P|`, `E|`, `U|done`, `G|done`), `seconds` (the whole run, 30 to 3600), `stall_seconds` (10 to 600), `order` (lower runs first),
+`runs` (one to four: a `suffix`, and optionally an own `item`, `put_script` false for a kit object that already holds a running script, an own `ready` line (empty: touch a few seconds after the object is ready), and for a probe its own `cases`), `plan_b_kit`, `fixture` (a recorded replay fixture of the Halcyon work tree), `register` (the register row's Request cell, exactly), `manual` (what stays by hand, printed in the summary) and `needs` (printed before the run).
+
+### The bundle
+
+`<run>.bundle.json` in `--dir`, **made new, mode 0600**, the closed shape the driver's reader takes (the writer reads its own bundle back through that reader before it keeps it): `schema`, `run` (`yyyymmddThhmmssZ-` and eight hex digits, the time it was made), `grid`, `created_utc`, and the checks: id, title, the object (kind, size or item, a label of at most 32 of `a-z0-9-` made from the id), the notecards in the order they are put
+(`cases-00` is the self-test, then `cases-01`..., then the description's own), the script (the harness the helper built from the suite, or the probe's file, named `harness` or the probe's file stem), the ready and end lines, the two limits, the runs, and the Plan B kit when there is one. At most 32 checks, 16 notecards of 63,000 bytes, a script of 64,000 bytes, 4 runs, **4 MiB in all**; a bundle outside that is refused before anything is written. The driver refuses a bundle older than 15 minutes, made for another grid label, a link, open to others or not
+the owner's, and one that has been run.
+
+### The harness operations, as the driver speaks them
+
+Six operations on the patch's `FSTest` pump, additive to contract version 1 (`version` says `harness: 1`; a viewer without it is refused before the first step). Every one is refused by the patch unless a LEAP child runs; they act only on **harness objects**, the ones these operations rezzed, known by a small integer handle for the viewer's run, never an id.
+
+| `op` | Arguments | Reply and effect |
+| --- | --- | --- |
+| `harness_status` | | `{ok, in_world, caps: {create_item, script_task, notecard_task}, kit, objects, rezzing, rezzes_left, chat, dropped, ...}`: whether the region offers the capabilities the puts need, the kit folder's state, the harness objects and the counters; no id, name, position or region |
+| `harness_rez` | `label`, `kind` (`box` or `kit`), `size` or `item`, `forward`, `up` | deferred: `{ok, object}` once the object is seen and its contents list has arrived. A box is a plain cube a little in front of the avatar, a kit is a copy of a copyable kit-folder object (the item stays). At most 4 at once, 100 a viewer run, 2 seconds apart |
+| `harness_put` | `object`, `type` (`notecard` or `script`), `name`, `text`, `description`, `running` | deferred: `{ok, created, compiled?, errors?}`: an item of that name and type is replaced, else made and filled; a script is compiled (Mono) and the compiler's verdict is the answer. The driver counts the error lines and writes no word of them |
+| `harness_touch` | `object` | a click on the object (grab and release on face 0), one a second |
+| `harness_chat` | `on`, `pump`, `debug` | while on, each `llOwnerSay` line **of a harness object** that starts with a capital letter and `\|`, and its debug-channel lines, are posted to the pump; at most 20 a second an object, the rest dropped and counted. Nothing from any other object or avatar |
+| `harness_remove` | `object` | the object is deleted to the Trash as the Delete key does; `deleted: false` means nothing could be sent and the object is still in the world |
+
+The viewer's error sentences are mapped to a **closed set of codes**, and the viewer's own words never reach a file, a notice or a log: `no-leap-child`, `not-in-world`, `rlva`, `busy`, `too-many-objects`, `rez-limit`, `too-soon`, `bad-argument`, `kit-folder-missing`, `kit-loading`, `kit-item-missing`, `kit-item-not-copyable`, `outside-region`, `timed-out`, `region-changed`, `object-gone`, `not-in-view`, `removed`, `not-ready`, `put-limit`, `name-taken`,
+`no-capability`, `refused`, `unknown-object`, `touch-limit`, `objects-loading` and `other`.
+
+**What a run does,** for each run of each check, in order: `harness_status` (the capabilities; a missing one ends the run as `no-capability`, and a box check is skipped when the region cannot make items and there is no Plan B kit); `notify` (`lsl-check <i>/<n>: <id>: rezzing`); `harness_rez`; `harness_chat on`; the notecards, then the script (a script that does not compile ends the run as `uncompiled`); the ready line (20 seconds, else `no-start`); `harness_touch`; the lines of that object until the end line, the run's `seconds` (`timeout`),
+`stall_seconds` with no line (`stalled`) or your `/wire stop` (`stopped`; the checks after it are not run); `harness_chat off`; `harness_remove`. A refused upload is never retried (each one raises an alert in your viewer): the second in a row stops the bundle.
+
+### What the driver and the tool write
+
+All in `--dir` (0700), each created new and mode 0600, never replacing or following anything. **The driver** writes two files per bundle: the **chat file** `<run>-<id><suffix>.chat.txt` (one line per forwarded line: an owner line as the script said it, a debug line as `D|` and its text percent-encoded; at most 20,000 lines and 25 MB, then the outcome `log-limit`) and the **check log** `<run>.check.jsonl`, a closed schema of JSON lines that holds **no text of any line, no name, no id and no position**:
+a header (`run`, `grid`, the viewer build, `attended`), per run a `check` line (`id`, `suffix`, `outcome`, counts of `lines`, `debug`, `dropped`, `puts`, `created`, whether it `compiled` and `compile_errors`, `seconds`, whether it was `deleted`) and a last `outcome` line. An outcome is one of `complete`, `uncompiled`, `no-start`, `timeout`, `stalled`, `stopped`, `refused`, `no-capability`, `rez-failed`, `fault`, `log-limit`, `incomplete`
+(the patch dropped lines, or the driver did). A run that never got going has no chat file, or an empty one, and the summary says there was nothing to parse. **The tool** adds its bundle and `lsl-check.state.json` (the run, the grid and each check's outcome, which `--resume` reads), and in the results folder, for each run whose chat can be parsed:
+
+- `<id><suffix>-<yyyy-mm-dd>.json`, the helper's `parse` of the chat file with the self-test and the case files (`-<label>` after the date for every grid but `sl`, so `...-sl-beta.json` and `...-halcyon.json`; a name that exists gets `-2`, `-3`, and **nothing is ever replaced**: the file is made new and empty first and the helper writes into it);
+- for a probe whose answers are lines of its own (`U|`, `G|`): `<id>-<date>.lines.txt` (the lines as said, the `D|` lines kept) and a stub `<id>-<date>.md` (the environment, the outcome, and the steps still to do by hand);
+- for a Halcyon run: the helper's `diff` against the newest Second Life results of the same check, `<id>-<date>-halcyon.diff.json`.
+
+**The fixture comparison** reads the check's recorded fixture from the Halcyon work tree and says, with the helper's own rules (floats to six decimals, vectors and rotations to five): **same as recorded**, **changed since recorded** (each listed with what was recorded and what it is now), **not in the fixture**, **missing now**. A change is a finding for the reconcile step (Second Life changed, or the run is wrong); the tool changes no fixture. On the beta grid it says so: `(beta)`.
+**The register** (`--no-register` leaves it alone): for a Second Life run that is complete, whose self-test passed and whose known answers held, the row whose Request cell is exactly the check's `register` value gets two cells changed and nothing else: the Status cell gets `**Run** (<date>, halcyon-wire lsl-check): <answered>/<asked> cases, complete, self-test passed, known answers <p>/<t>` in front (`**Run on sl-beta**` for the beta grid) with the old text kept after `; before: `, and the Results cell gets the file names appended. A row that is not found, two rows that match
+or a table that does not parse change nothing, and the summary says so. A Halcyon run is not marked.
+
+**The summary** has a line for each run, `<id><suffix>: <outcome>, <answered>/<asked>, self-test <ok|FAILED|none>, known answers <p>/<t>, fixture: <same n, changed m ...|none>, <results file>`, then what is left in the world (an object named `halcyon-check <label>` a removal could not delete: delete it by hand), what is by hand (each description's `manual`, and the register's Requested rows that have no description), and what to do next. A failed self-test is said first (`SETUP FAILED`): the run says nothing about Second Life, and the register is not marked.
+
+### What the tool does in the world, and the attended rules
+
+It creates and deletes **its own objects on your parcel** and nothing else: a box or a copy of a kit-folder object, notecards and a script made in it, a touch, and a delete to the Trash. It types nothing into chat (the checks add no chat at all: the harness object talks to you with `llOwnerSay`, as it does by hand). The attended-only rule is unchanged: **you log in by hand, and you start every check by typing `/wire check`**; the driver refuses a check from the trigger pipe, refuses one unattended on `sl` or `sl-beta`, and looks at the grid every ten seconds and ends the run if it changed.
+Volume for a full run: about fourteen objects (at most four at a time) and thirty or so notecard and script saves, each a new asset, and one Trash item a check. No L$ is spent. Read Linden Lab's current text on third-party viewers and scripted agents before the first run: the plan is a person logged in, watching, building on their own parcel at a person's pace.
+
 ## The attended-only rule
 
 **Runs on Second Life are attended**: the owner logs in by hand on the owner's own account, stands in the cleared test space, and starts each run; the driver acts only on the commands the owner types, and the owner's `/wire stop` ends it at once. **There are no unattended Second Life logins**, by any tool in this repository, no stored credential and no bot: the driver never types text into chat but the marker line, and for a teleport, a chat line, an instant
-message, an inventory action or a rez it **asks you** (`hand`). Unattended runs never log in either (the tool starts no login of any kind; the owner logs in, and an unattended run only means no `/wire` is typed): they are for Halcyon test accounts only, and refuse Second Life as above. The comparer and the kit work on signatures and files and contact nothing.
+message or an inventory action it **asks you** (`hand`). **A rez, a put into an object's contents and a touch are done by the driver only inside a check you started** (you type `/wire check` in the viewer; on Second Life, and on its beta grid `sl-beta`, no other start exists: the trigger pipe never starts one, and there is no unattended check), only on the patch's own harness objects, on your own parcel, at the pace of the patch's limits, and `/wire stop` ends it. `halcyon-wire lsl-check` never logs in, never starts a viewer and never types into one. Unattended runs never log in either (the tool starts no login of any kind; the owner logs in, and an unattended run only means no `/wire` is typed): they are for Halcyon test accounts only, and refuse Second Life as above. The comparer and the kit work on signatures and files and contact nothing.
 
 ## What is verified, and what is not
 

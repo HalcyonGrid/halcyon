@@ -239,6 +239,8 @@ run = "dotnet run --project tools/Halcyon.Admin/Halcyon.Admin.csproj --"
 #   mise run wire -- reduce CAPTURE --scenario walk-wall --grid halcyon --run 1 -o ~/wire-signatures/walk-wall-halcyon-1.jsonl   (-o outside the work tree: the task runs from the repository root)
 #   mise run wire -- viewer --dir ~/wire-captures --run        your patched viewer with the fixed port and the driver as its LEAP child; log in by hand (without --run: prints the command)
 #   mise run wire -- run walk-wall --grid halcyon --dir ~/wire-captures   an attended run end to end: capture, /wire walk-wall, reduce with the driver's log; the capture is yours to delete
+#   mise run wire -- lsl-check list                                   the Second Life LSL checks (HALCYON_SL_CHECKS names the checks folder): what each needs, its register status
+#   mise run wire -- lsl-check new --grid sl-beta --dir ~/wire-captures   prepares a bundle and waits while you type /wire check in the viewer (the only start; never unattended)
 [tasks.wire]
 description = "Run halcyon-wire, the viewer traffic capture, reducer, comparer and LEAP driver: mise run wire -- reduce CAPTURE --scenario NAME --grid LABEL --run N -o SIGNATURE.jsonl"
 run = "dotnet run --project tools/Halcyon.WireCompare/Halcyon.WireCompare.csproj --"

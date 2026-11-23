@@ -118,18 +118,27 @@ namespace Halcyon.WireCompare.Leap
 
     /// <summary>
     /// The grid-label file: which grid id the viewer's grid manager reports (<c>FSTest</c> <c>status</c>, <c>grid</c>) is which label (<c>sl</c>, <c>halcyon</c>, ...). One line a grid, <c>id = label</c>; blank lines and lines starting
-    /// with <c>#</c> are ignored. Second Life's own id, <c>agni</c>, is <c>sl</c> without a line. A grid the file does not name is the label <c>other</c>. The file is small and read as input: bounded lines, and every id and label is
+    /// with <c>#</c> are ignored. Second Life's own id, <c>agni</c>, is <c>sl</c> without a line, and its beta grid's, <c>aditi</c>, is <c>sl-beta</c>. A grid the file does not name is the label <c>other</c>. The file is small and read as input: bounded lines, and every id and label is
     /// checked against its alphabet. **The file decides which grids an unattended run may use, so it is read only when it is the owner's own and nobody else can write to it**: a link, a file or a directory open to the group or to others is not read
     /// (the grids then are the built-in ones and no unattended run goes on).
     /// </summary>
     internal sealed class GridLabels
     {
         public const string Other = "other";
+
+        /// <summary>The label of Second Life's beta grid (its id is <c>aditi</c>). It is Second Life for every rule (the lexical lock reads it as such: it starts with <c>sl</c>): attended only, never logged in by the tool, never an unattended label.</summary>
+        public const string SecondLifeBeta = "sl-beta";
         public const int MaxLines = 200;
 
         private static readonly Regex IdPattern = new Regex(@"^[A-Za-z0-9][A-Za-z0-9._-]{0,63}\z", RegexOptions.CultureInvariant);
 
         private readonly Dictionary<string, string> _labels = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);
+
+        /// <summary>The only label a grid id that reads as Second Life may have: <c>sl-beta</c> for the beta grid's ids (they say aditi), <c>sl</c> for every other.</summary>
+        internal static string SecondLifeLabelOf(string id)
+        {
+            return id.IndexOf("aditi", StringComparison.OrdinalIgnoreCase) >= 0 ? SecondLifeBeta : "sl";
+        }
 
         public static string DefaultPath()
         {
@@ -145,6 +154,7 @@ namespace Halcyon.WireCompare.Leap
             GridLabels labels = new GridLabels();
             problems = new List<string>();
             labels._labels["agni"] = "sl";
+            labels._labels["aditi"] = SecondLifeBeta;
             string[] lines = (text ?? string.Empty).Split('\n');
             if (lines.Length > MaxLines)
             {
@@ -166,9 +176,9 @@ namespace Halcyon.WireCompare.Leap
                     continue;
                 }
 
-                if (GridGuard.IsSecondLife(id) && label != "sl")
+                if (GridGuard.IsSecondLife(id) && label != SecondLifeLabelOf(id))
                 {
-                    // A line cannot make Second Life's grid anything else: the unattended-run rule reads the label, and this keeps a mistaken or planted line from turning Second Life into a Halcyon grid.
+                    // A line cannot make Second Life's grid anything else (its labels are sl, and sl-beta for the beta grid): the unattended-run rule reads the label, and this keeps a mistaken or planted line from turning Second Life into a Halcyon grid.
                     problems.Add("Line " + (i + 1).ToString(System.Globalization.CultureInfo.InvariantCulture) + " of the grid-label file names Second Life's grid as another label and is ignored.");
                     continue;
                 }
@@ -225,7 +235,7 @@ namespace Halcyon.WireCompare.Leap
         /// <summary>The viewer's grid id for a label (the first line in the file that names it), or null: what an unattended run checks the owner's viewer against.</summary>
         public string GridIdOf(string label)
         {
-            return _labels.Where(p => p.Value == label && !string.Equals(p.Key, "agni", StringComparison.OrdinalIgnoreCase)).Select(p => p.Key).OrderBy(k => k, StringComparer.Ordinal).FirstOrDefault();
+            return _labels.Where(p => p.Value == label && !string.Equals(p.Key, "agni", StringComparison.OrdinalIgnoreCase) && !string.Equals(p.Key, "aditi", StringComparison.OrdinalIgnoreCase)).Select(p => p.Key).OrderBy(k => k, StringComparer.Ordinal).FirstOrDefault();
         }
     }
 }

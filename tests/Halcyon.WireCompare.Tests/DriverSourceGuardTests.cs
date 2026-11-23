@@ -43,8 +43,11 @@ namespace Halcyon.WireCompare.Tests
             "Leap/CheckRunner.cs", "Leap/CheckBundle.cs", "Leap/CheckLog.cs", "Leap/HarnessCodes.cs",
         };
 
-        /// <summary>The driver's files and the three that start a viewer or take the tool's commands: none of them has a socket.</summary>
-        private static readonly string[] NetworkFiles = DriverFiles.Concat(new[] { "Leap/LeapCommands.cs", "Leap/ViewerLaunch.cs", "Leap/RunCommand.cs" }).ToArray();
+        /// <summary>The orchestrator of the Second Life LSL checks (brief 66 stage 3) and the parts it is made of. It is an ordinary process, not the driver: it may start the checks helper (and only in LslCheckCommand.cs) and write the owner's files.</summary>
+        private static readonly string[] OrchestratorFiles = { "Leap/LslCheckCommand.cs", "Leap/LslCatalogue.cs", "Leap/LslRegister.cs", "Leap/LslResults.cs", "Leap/LslBundleWriter.cs" };
+
+        /// <summary>The driver's files and the ones that start a viewer or take the tool's commands: none of them has a socket.</summary>
+        private static readonly string[] NetworkFiles = DriverFiles.Concat(new[] { "Leap/LeapCommands.cs", "Leap/ViewerLaunch.cs", "Leap/RunCommand.cs" }).Concat(OrchestratorFiles).ToArray();
 
         [TestCaseSource(nameof(NetworkFiles))]
         public void The_driver_opens_no_network_socket_and_makes_no_http_request(string file)
@@ -63,12 +66,50 @@ namespace Halcyon.WireCompare.Tests
         }
 
         [Test]
-        public void Processes_are_started_in_four_places_only_and_none_of_them_is_the_driver()
+        public void Processes_are_started_in_five_places_only_and_none_of_them_is_the_driver()
         {
             List<string> startsAProcess = Directory.GetFiles(Tool(), "*.cs", SearchOption.AllDirectories)
                 .Where(f => Regex.IsMatch(Code(Path.GetRelativePath(Tool(), f)), @"Process\.Start|new ProcessStartInfo"))
                 .Select(f => Path.GetRelativePath(Tool(), f).Replace('\\', '/')).OrderBy(f => f, StringComparer.Ordinal).ToList();
-            Assert.That(startsAProcess, Is.EqualTo(new[] { "Capture/CaptureHelper.cs", "Leap/LeapCommands.cs", "Leap/RunCommand.cs", "Program.cs" }), "the capture helper (stage A), the viewer verb, the orchestrator's production dependencies and stage A's version-control call (git rev-parse)");
+            Assert.That(startsAProcess, Is.EqualTo(new[] { "Capture/CaptureHelper.cs", "Leap/LeapCommands.cs", "Leap/LslCheckCommand.cs", "Leap/RunCommand.cs", "Program.cs" }), "the capture helper (stage A), the viewer verb, the checks orchestrator's helper start, the run orchestrator's production dependencies and stage A's version-control call (git rev-parse)");
+        }
+
+        [Test]
+        public void The_checks_orchestrator_starts_one_kind_of_process_the_helper_with_an_argument_list_no_shell_a_limit_and_isolated_mode()
+        {
+            string code = Code("Leap/LslCheckCommand.cs");
+            string source = Source("Leap/LslCheckCommand.cs");
+            Assert.That(Regex.Matches(code, @"Process\.Start\(").Count, Is.EqualTo(1));
+            Assert.That(Regex.Matches(code, @"new ProcessStartInfo\(").Count, Is.EqualTo(1));
+            Assert.That(source, Does.Contain("UseShellExecute = false").And.Not.Contain("UseShellExecute = true"));
+            Assert.That(source, Does.Contain("ArgumentList.Add(argument)"));
+            Assert.That(source, Does.Not.Contain("start.Arguments").And.Not.Contain("/bin/sh").And.Not.Contain("bash -c").And.Not.Contain("cmd.exe"));
+            Assert.That(source, Does.Contain("WaitForExit(60_000)"), "the 60 second limit");
+            // Every call of the helper names the isolated mode first (nothing in the folder it runs in is imported).
+            Assert.That(source, Does.Contain("new List<string> { \"-I\", s.Helper, \"parse\""));
+            Assert.That(source, Does.Contain("new[] { \"-I\", helper, \"harness\""));
+            Assert.That(source, Does.Contain("new[] { \"-I\", s.Helper, \"diff\""));
+            Assert.That(Regex.Matches(source, @"RunPython\(").Count, Is.EqualTo(3).Or.GreaterThan(3), "the calls: harness, parse, diff (and the dependency's own declaration)");
+            // The other parts of the orchestrator start nothing.
+            foreach (string file in OrchestratorFiles.Where(f => f != "Leap/LslCheckCommand.cs"))
+                Assert.That(Code(file), Does.Not.Contain("Process").And.Not.Contain("ProcessStartInfo"), file);
+        }
+
+        [Test]
+        public void The_orchestrator_reads_one_environment_variable_through_its_dependencies_and_has_no_login_no_password_and_no_way_into_the_viewer()
+        {
+            foreach (string file in OrchestratorFiles)
+            {
+                Assert.That(Code(file), Does.Not.Contain("GetEnvironmentVariable(\""), file + ": it names no variable but through its dependencies");
+                string lowered = Source(file).ToLowerInvariant();
+                foreach (string forbidden in new[] { "autologin", "--login", "password", "userlogininfo", "credential", "fstest", "sendchat", "llcommanddispatcher", "triggerpipe", "triggerpath" })
+                    Assert.That(lowered, Does.Not.Contain(forbidden), file + ": " + forbidden);
+            }
+
+            Assert.That(Source("Leap/LslCheckCommand.cs"), Does.Contain("ChecksEnvironment = \"HALCYON_SL_CHECKS\""));
+            Assert.That(Source("Leap/LslCheckCommand.cs"), Does.Contain("lsl-check has no --unattended"), "the refusal, and no option of that name is read");
+            Assert.That(Regex.IsMatch(Source("Leap/LslCheckCommand.cs"), "Flags = \\{[^}]*unattended"), Is.False);
+            Assert.That(Regex.IsMatch(Source("Leap/LslCheckCommand.cs"), "Known = \\{[^}]*unattended"), Is.False);
         }
 
         [Test]
@@ -156,7 +197,7 @@ namespace Halcyon.WireCompare.Tests
             return Regex.Replace(text, @"(?m)^\s*//[^\n]*$", string.Empty);
         }
 
-        private static readonly string[] LaunchFiles = { "Leap/ViewerLaunch.cs", "Leap/RunCommand.cs", "Leap/LeapCommands.cs", "Leap/Driver.cs" };
+        private static readonly string[] LaunchFiles = { "Leap/ViewerLaunch.cs", "Leap/RunCommand.cs", "Leap/LeapCommands.cs", "Leap/Driver.cs", "Leap/LslCheckCommand.cs" };
 
         [Test]
         public void The_pumps_and_operations_the_driver_posts_are_an_allow_list_and_none_is_named_by_a_variable()
@@ -253,6 +294,10 @@ namespace Halcyon.WireCompare.Tests
             {
                 "--leap", "--set", "--purge", "--grid", "--attended", "--unattended", "--dir", "--scenario", "--grid-labels", "--start-viewer", "--share-safe", "--no-date", "--keep-driver-log", "--run", "--runs", "--port", "--viewer", "--viewer-grid",
                 "--halcyon-commit", "--sig-dir", "--time-resolution", "--timeout", "--iface", "--pipe", "--viewer-build", "--driver-log",
+                // lsl-check (brief 66 stage 3): where the checks are, where the results go, which interpreter, and what to leave out.
+                "--checks-dir", "--results-dir", "--resume", "--no-register", "--no-compare", "--bundle-only", "--python",
+                // the checks helper's own option for the case files (sl_checks.py parse --cases): it is its argument, not a viewer's.
+                "--cases", "--out",
             };
             foreach (string file in LaunchFiles)
             {
