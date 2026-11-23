@@ -1,6 +1,6 @@
 using System;
 using System.IO;
-using System.Runtime.InteropServices;
+using System.Runtime.Versioning;
 using Halcyon.WireCompare.Capture;
 using NUnit.Framework;
 
@@ -9,6 +9,7 @@ namespace Halcyon.WireCompare.Tests
     /// <summary>The capture helper's rules: where it may write, with which permissions, which program it picks, and that it never runs as root. The capture program itself is never run for real in a test.</summary>
     [TestFixture]
     [Platform("Linux")]
+    [UnsupportedOSPlatform("windows")]
     public class CaptureHelperTests
     {
         private string _root;

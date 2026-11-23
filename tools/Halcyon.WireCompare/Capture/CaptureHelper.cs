@@ -4,6 +4,7 @@ using System.Diagnostics;
 using System.Globalization;
 using System.IO;
 using System.Runtime.InteropServices;
+using System.Runtime.Versioning;
 using System.Text.RegularExpressions;
 using System.Threading;
 using Halcyon.WireCompare.Signature;
@@ -51,6 +52,7 @@ namespace Halcyon.WireCompare.Capture
     /// (ADR 0041, "Security and privacy" point 1). A raw capture is a live credential while the session lasts, so the helper refuses a directory inside a git work tree, makes the directory
     /// 0700 and the file 0600 before the capture program is started, never runs as root, and on stop prints the reduce command and the reminder to delete the capture.
     /// </summary>
+    [UnsupportedOSPlatform("windows")]
     internal static class CaptureHelper
     {
         private static readonly Regex InterfacePattern = new Regex(@"^[A-Za-z0-9][A-Za-z0-9._:-]{0,31}\z", RegexOptions.CultureInvariant);

@@ -3,6 +3,7 @@ using System.Collections.Generic;
 using System.Diagnostics;
 using System.Globalization;
 using System.IO;
+using System.Runtime.Versioning;
 using System.Text;
 using Halcyon.WireCompare.Capture;
 using Halcyon.WireCompare.Show;
@@ -56,6 +57,12 @@ NAME and LABEL are lower-case letters, digits, '.', '_' or '-'. See docs/wire-co
                 case "show":
                     return Show(rest, output, error);
                 case "capture":
+                    if (OperatingSystem.IsWindows())
+                    {
+                        error.WriteLine("capture runs dumpcap or tcpdump with Unix file permissions and is not supported on Windows; reduce and show work anywhere.");
+                        return 2;
+                    }
+
                     return Capture(rest, error, output);
             }
 
@@ -262,6 +269,7 @@ NAME and LABEL are lower-case letters, digits, '.', '_' or '-'. See docs/wire-co
             }
         }
 
+        [UnsupportedOSPlatform("windows")]
         private static int Capture(string[] args, TextWriter error, TextWriter output)
         {
             Arguments a = Arguments.Parse(args, "--scenario", "--grid", "--run", "--dir", "--port", "--iface");
