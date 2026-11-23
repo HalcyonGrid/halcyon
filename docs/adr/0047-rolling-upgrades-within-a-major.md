@@ -1,6 +1,6 @@
 # 0047. Rolling upgrades within a major: the databases, then the grid services one copy at a time, then the regions; a minor only adds
 
-- Status: Proposed (2026-11-22; the owner accepts). The owner's decisions it rests on are not open: the version is 10.0.0 with no date revision, rolling upgrades within a major are wanted, several regions per process stay, and nothing in 10.x may assume one region per process.
+- Status: Accepted (2026-11-23), with every recommended answer to its five questions ("The owner's decisions" below). The owner's decisions it rests on are not open: the version is 10.0.0 with no date revision, rolling upgrades within a major are wanted, several regions per process stay, and nothing in 10.x may assume one region per process.
 - Date: 2026-11-22
 - Decided by: the owner, on acceptance (handoff brief 65 item R2; the design is the worker's)
 - Refines: 0032 (the scaling principle is what lets a grid service be rolled; regions stay exempt), 0028 (readiness and the SIGTERM drain are the rolling step), 0017 (the compatibility contract gains a version promise)
@@ -208,6 +208,18 @@ Not needed: any change to the protobuf, XML-RPC, LLSD and JSON readers listed as
 3. **The readers documented "for one release"** (`aperture.cfg`, the obsolete settings ignored with a warning, the INI reader): keep them through 10.x, as the owner decided for `LegacyIniConfigSource`, or remove them before 10.0? Recommendation: keep them through 10.x for one rule everywhere; each is small and warns.
 4. **A widening (a longer `VARCHAR`, as core 11) in a minor**: forbidden, as point 2 says, or allowed when MySQL does it in place? Recommendation: forbidden; older code may still cut or validate at the old width, so a widening changes behaviour, and it is rare enough to wait for a major or to go in a column of its own.
 5. **The seed archives on the release** (point 6), so that the rolling test can seed the previous grid with its own world? Recommendation: yes; it is a step in `cd.yaml`.
+
+## The owner's decisions (2026-11-23)
+
+All five recommended answers, accepted:
+
+1. **The mixed-window loss is accepted and listed in each minor's release notes** (point 4); no new stored feature is held back until every region is upgraded.
+2. **The Phlox compiler stamp lands before 10.0** (the compile cache keyed by a compiler-output version, the version in the run state, a state of another version starts the script fresh).
+3. **The readers documented "for one release" stay through 10.x** (`aperture.cfg`, the obsolete settings ignored with a warning, the INI reader) and go in 11.0.
+4. **A widening (a longer `VARCHAR`) in a minor is forbidden**; it waits for a major.
+5. **The seed archives are attached to the release** (a step in `cd.yaml`), so the rolling test can seed the previous grid with its own world.
+
+Done before the freeze when this record was accepted: the inventory registration reader's tolerance and the `estate_map` column list (brief 65 R12), the schema gate, the `major` row, `majors.toml`, the additive-script test and the `hc-database` lock wait (R3). Still to do: the Phlox compiler stamp, the seed archives step in `cd.yaml`, "for one release" reworded to "until 11.0" where it is said, and the version promise and the upgrade order in the upgrade guide (R10).
 
 ## Evidence
 
