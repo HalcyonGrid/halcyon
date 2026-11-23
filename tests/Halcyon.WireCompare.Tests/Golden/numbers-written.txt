@@ -28,7 +28,6 @@ PacketAck.Packets.ID UInt32
 ParcelOverlay.ParcelData.SequenceID Int32
 RegionHandshakeReply.RegionInfo.Flags UInt32
 RequestImage.RequestImage.DiscardLevel SByte
-RequestImage.RequestImage.Packet UInt32
 RequestImage.RequestImage.Type Byte
 RequestMultipleObjects.ObjectData.CacheMissType Byte
 SetAlwaysRun.AgentData.AlwaysRun Boolean
@@ -39,15 +38,11 @@ TeleportLocal.Info.TeleportFlags UInt32
 TeleportProgress.Info.TeleportFlags UInt32
 TeleportStart.Info.TeleportFlags UInt32
 ViewerEffect.Effect.Type Byte
-ViewerStats.AgentData.FPS Single
-ViewerStats.AgentData.Ping Single
-ViewerStats.AgentData.SimFPS Single
-ViewerStats.FailStats.Dropped UInt32
-ViewerStats.FailStats.FailedResends UInt32
-ViewerStats.FailStats.Resent UInt32
-ViewerStats.FailStats.SendPacket UInt32
-# The per-object entries of the object messages (the o list: kind and flags)
+# The per-object entries of the object messages (the o list: kind and flags), and the bytes read out of a byte field (Data[n]: the field itself is only a length)
 object-entry ObjectUpdate.ObjectData.PCode Byte
 object-entry ObjectUpdate.ObjectData.UpdateFlags UInt32
 object-entry ObjectUpdateCompressed.ObjectData.UpdateFlags UInt32
 object-entry ObjectUpdateCached.ObjectData.UpdateFlags UInt32
+object-entry ImprovedTerseObjectUpdate.ObjectData.Data[4] Byte[] (one byte)
+object-entry ImprovedTerseObjectUpdate.ObjectData.Data[5] Byte[] (one byte)
+object-entry ObjectUpdateCompressed.ObjectData.Data[20] Byte[] (one byte)

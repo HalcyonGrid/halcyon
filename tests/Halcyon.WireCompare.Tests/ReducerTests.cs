@@ -64,10 +64,10 @@ namespace Halcyon.WireCompare.Tests
             Assert.That(p[0].T, Is.EqualTo(0));
             Assert.That(p[0].Dir, Is.EqualTo("out"));
             Assert.That(p[0].Circuit, Is.EqualTo(1));
-            Assert.That(p[0].Sequence, Is.EqualTo(1u));
+            Assert.That(p[0].Sequence, Is.Zero, "sequence numbers are relative to the first of the circuit and direction");
             Assert.That(p[0].Reliable, Is.True);
             Assert.That(p[0].Acks, Is.EqualTo(2));
-            Assert.That(p[0].Acked, Is.EqualTo(new uint[] { 7, 8 }));
+            Assert.That(p[0].Acked, Is.EqualTo(new long[] { 0, 1 }), "relative to the first number of the other direction seen");
             Assert.That(p[0].Name, Is.EqualTo("AgentUpdate"));
             Assert.That(p[0].Size, Is.GreaterThan(40));
             Assert.That(p[1].T, Is.EqualTo(2500));
@@ -85,7 +85,7 @@ namespace Halcyon.WireCompare.Tests
             SignatureFile f = new SessionBuilder().In(ack, acks: new uint[] { 3 }).Reduce();
             PacketRecord p = Packets(f).Single();
             Assert.That(p.Name, Is.EqualTo("PacketAck"));
-            Assert.That(p.Acked, Is.EquivalentTo(new uint[] { 3, 40, 41 }));
+            Assert.That(p.Acked, Is.EquivalentTo(new long[] { 0, 37, 38 }), "3 is the first number of the other direction, so 40 and 41 are 37 and 38 after it");
             Assert.That(p.Shape.Single(b => b.Name == "Packets").Count, Is.EqualTo(2));
         }
 
@@ -202,6 +202,7 @@ namespace Halcyon.WireCompare.Tests
         [Test]
         public void A_float_on_the_allowlist_is_written_with_its_shortest_form()
         {
+            // No float is on the allowlist any more (the viewer's own statistics were taken off it); the number path for floats is exercised with a policy that allows two.
             ViewerStatsPacket stats = (ViewerStatsPacket)Packet.BuildPacket(PacketType.ViewerStats);
             stats.AgentData.AgentID = Agent;
             stats.AgentData.SessionID = Session;
@@ -210,7 +211,12 @@ namespace Halcyon.WireCompare.Tests
             stats.AgentData.RunTime = 4321.75f;
             stats.AgentData.SysRAM = 31_999_001;
             stats.FailStats = new ViewerStatsPacket.FailStatsBlock { Dropped = 3 };
-            SignatureFile f = Login().Out(stats).Reduce();
+            NumberPolicy policy = new NumberPolicy(FieldPolicy.Allowlist.Concat(new[]
+            {
+                new AllowedNumber("ViewerStats", "AgentData", "FPS", "a test policy"),
+                new AllowedNumber("ViewerStats", "FailStats", "Dropped", "a test policy"),
+            }), FieldPolicy.IsDenied);
+            SignatureFile f = Reducer.Reduce(new System.IO.MemoryStream(Login().Out(stats).ToPcapng()), new ReduceOptions { Scenario = "a", Grid = "halcyon", Run = 1, HalcyonCommit = "abc1234", Policy = policy });
             PacketRecord p = Packets(f)[1];
             FieldShape fps = Field(p, "AgentData", "FPS");
             Assert.That(fps.Kind, Is.EqualTo(FieldKind.Number));
@@ -218,6 +224,11 @@ namespace Halcyon.WireCompare.Tests
             Assert.That(fps.FloatMin, Is.EqualTo(59.5));
             Assert.That(Field(p, "FailStats", "Dropped").IntMin, Is.EqualTo(3m));
             Assert.That(Field(p, "AgentData", "RunTime").Kind, Is.EqualTo(FieldKind.Count), "the session's run time is not on the allowlist");
+
+            // And with the reviewed allowlist the viewer's statistics are counted, never valued.
+            SignatureFile reviewed = Login().Out(stats).Reduce();
+            Assert.That(Field(Packets(reviewed)[1], "AgentData", "FPS").Kind, Is.EqualTo(FieldKind.Count));
+            Assert.That(SignatureWriter.ToText(reviewed), Does.Not.Contain("59.5"));
             string text = SignatureWriter.ToText(f);
             Assert.That(text, Does.Contain("59.5"));
             Assert.That(text, Does.Not.Contain("4321.75"));
@@ -270,11 +281,11 @@ namespace Halcyon.WireCompare.Tests
             ack.Packets = new[] { new PacketAckPacket.PacketsBlock { ID = 40 }, new PacketAckPacket.PacketsBlock { ID = 41 }, new PacketAckPacket.PacketsBlock { ID = 40 } };
             SignatureFile f = new SessionBuilder().In(ack).Reduce();
             FieldShape id = Field(Packets(f).Single(), "Packets", "ID");
-            Assert.That(id.Set, Is.EqualTo(3));
+            Assert.That(id.Set, Is.EqualTo(1), "relative numbers: only the second block is not zero");
             Assert.That(id.Distinct, Is.EqualTo(2));
             Assert.That(id.IsConstant, Is.False);
-            Assert.That(id.IntMin, Is.EqualTo(40m));
-            Assert.That(id.IntMax, Is.EqualTo(41m));
+            Assert.That(id.IntMin, Is.EqualTo(0m), "relative to the first number seen");
+            Assert.That(id.IntMax, Is.EqualTo(1m));
         }
 
         [Test]
@@ -475,6 +486,33 @@ namespace Halcyon.WireCompare.Tests
             Assert.That(theirs.Count, Is.EqualTo(2));
             Assert.That(theirs.Fields, Is.Empty);
             Assert.That(p[2].Shape.Single(b => b.Name == "Sender").Fields.Single(x => x.Name == "ID").Aliases.Single().Name, Does.StartWith("u"));
+        }
+
+        private static AvatarAppearancePacket Appearance(UUID who)
+        {
+            AvatarAppearancePacket a = (AvatarAppearancePacket)Packet.BuildPacket(PacketType.AvatarAppearance);
+            a.Sender.ID = who;
+            a.ObjectData.TextureEntry = new byte[40];
+            a.VisualParam = Enumerable.Range(0, 218).Select(i => new AvatarAppearancePacket.VisualParamBlock { ParamValue = (byte)(i % 7) }).ToArray();
+            a.AppearanceData = new AvatarAppearancePacket.AppearanceDataBlock[0];
+            a.AppearanceHover = new AvatarAppearancePacket.AppearanceHoverBlock[0];
+            a.AttachmentBlock = new AvatarAppearancePacket.AttachmentBlockBlock[0];
+            return a;
+        }
+
+        [Test]
+        public void The_visual_parameters_of_another_avatar_keep_only_their_count()
+        {
+            // One byte per parameter: how many are set and how many differ is a fingerprint of somebody's appearance, so it is the owner's own and nobody else's.
+            SignatureFile f = Login().In(Appearance(UUID.Random())).In(Appearance(Agent)).Reduce();
+            PacketRecord[] p = Packets(f);
+            BlockShape theirs = p[1].Shape.Single(b => b.Name == "VisualParam");
+            Assert.That(theirs.Count, Is.EqualTo(218), "the length is kept");
+            Assert.That(theirs.Fields, Is.Empty, "and neither the non-zero count nor the distinct count");
+            Assert.That(SignatureWriter.ToText(f).Split('\n')[2], Does.Not.Contain("ParamValue"));
+
+            BlockShape mine = p[2].Shape.Single(b => b.Name == "VisualParam");
+            Assert.That(mine.Fields.Single(x => x.Name == "ParamValue").Distinct, Is.EqualTo(7));
         }
 
         [Test]

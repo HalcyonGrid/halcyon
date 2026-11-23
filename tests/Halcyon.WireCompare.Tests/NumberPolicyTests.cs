@@ -43,6 +43,13 @@ namespace Halcyon.WireCompare.Tests
             }
         }
 
+        /// <summary>The field an object entry number is read from: <c>Data[4]</c> is a byte of the field <c>Data</c>.</summary>
+        internal static string BaseField(string field)
+        {
+            int at = field.IndexOf('[', StringComparison.Ordinal);
+            return at < 0 ? field : field.Substring(0, at);
+        }
+
         /// <summary>The text of the golden file as the code computes it.</summary>
         internal static string Computed()
         {
@@ -53,11 +60,11 @@ namespace Halcyon.WireCompare.Tests
             foreach (string line in AllFields().Where(x => FieldPolicy.KindOf(x.message, x.block, x.field, NumberPolicy.Default) == FieldKind.Number)
                 .Select(x => x.message + "." + x.block + "." + x.field.Name + " " + x.field.FieldType.Name).OrderBy(x => x, StringComparer.Ordinal))
                 b.Append(line).Append('\n');
-            b.Append("# The per-object entries of the object messages (the o list: kind and flags)\n");
+            b.Append("# The per-object entries of the object messages (the o list: kind and flags), and the bytes read out of a byte field (Data[n]: the field itself is only a length)\n");
             foreach (AllowedNumber e in FieldPolicy.ObjectEntryNumbers)
             {
-                FieldInfo f = AllFields().Single(x => x.message == e.Message && x.block == e.Block && x.field.Name == e.Field).field;
-                b.Append("object-entry ").Append(e.Key).Append(' ').Append(f.FieldType.Name).Append('\n');
+                FieldInfo f = AllFields().Single(x => x.message == e.Message && x.block == e.Block && x.field.Name == BaseField(e.Field)).field;
+                b.Append("object-entry ").Append(e.Key).Append(' ').Append(f.FieldType.Name).Append(e.Field.Contains('[') ? " (one byte)" : string.Empty).Append('\n');
             }
 
             return b.ToString();
@@ -83,10 +90,13 @@ namespace Halcyon.WireCompare.Tests
             List<(string message, string block, FieldInfo field)> all = AllFields().ToList();
             foreach (AllowedNumber e in FieldPolicy.Allowlist.Concat(FieldPolicy.ObjectEntryNumbers))
             {
-                FieldInfo f = all.Where(x => x.message == e.Message && x.block == e.Block && x.field.Name == e.Field).Select(x => x.field).SingleOrDefault();
+                FieldInfo f = all.Where(x => x.message == e.Message && x.block == e.Block && x.field.Name == BaseField(e.Field)).Select(x => x.field).SingleOrDefault();
                 Assert.That(f, Is.Not.Null, e.Key + " is not a field of LibreMetaverse's messages");
-                Assert.That(FieldPolicy.IsNumeric(f.FieldType), Is.True, e.Key + " is not a number");
-                Assert.That(FieldPolicy.IsDenied(e.Field), Is.False, e.Key + " is on the allowlist and its name is denied");
+                if (e.Field.Contains('['))
+                    Assert.That(f.FieldType, Is.EqualTo(typeof(byte[])), e.Key + " is a byte read out of a byte field");
+                else
+                    Assert.That(FieldPolicy.IsNumeric(f.FieldType), Is.True, e.Key + " is not a number");
+                Assert.That(FieldPolicy.IsDenied(BaseField(e.Field)), Is.False, e.Key + " is on the allowlist and its name is denied");
                 Assert.That(e.Why, Has.Length.GreaterThan(8), e.Key);
             }
 
@@ -125,6 +135,7 @@ namespace Halcyon.WireCompare.Tests
         public void The_allowlist_is_small_enough_to_review()
         {
             Assert.That(FieldPolicy.Allowlist.Count, Is.LessThan(80), "an allowlist that grows past a page is no longer reviewed");
+            Assert.That(FieldPolicy.Allowlist.Count, Is.EqualTo(37), "the allowlist is 37 entries since the second review's re-review took the viewer's statistics and the texture packet number off it: a change is the owner's say");
         }
     }
 }

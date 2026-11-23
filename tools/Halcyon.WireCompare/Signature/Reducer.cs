@@ -153,7 +153,7 @@ namespace Halcyon.WireCompare.Signature
                     T = d.TimeMicros - start.Value,
                     Dir = outbound ? "out" : "in",
                     Circuit = circuit,
-                    Sequence = framed.Sequence,
+                    Sequence = state.Bases.Relative(circuit, outbound, framed.Sequence),
                     Reliable = framed.Reliable,
                     Resent = framed.Resent,
                     Zerocoded = framed.Zerocoded,
@@ -162,7 +162,9 @@ namespace Halcyon.WireCompare.Signature
                     Name = framed.Name,
                     Number = framed.Message == null ? framed.Number : null,
                 };
-                record.Acked.AddRange(framed.AppendedAcks);
+                // Acknowledgements refer to the other direction's numbers.
+                foreach (uint appended in framed.AppendedAcks)
+                    record.Acked.Add(state.Bases.Relative(circuit, !outbound, appended));
 
                 MarkerRecord marker = null;
                 if (framed.Message != null)
@@ -170,7 +172,7 @@ namespace Halcyon.WireCompare.Signature
                     if (framed.Message is PacketAckPacket ack && ack.Packets != null)
                     {
                         foreach (PacketAckPacket.PacketsBlock b in ack.Packets)
-                            record.Acked.Add(b.ID);
+                            record.Acked.Add(state.Bases.Relative(circuit, !outbound, b.ID));
                     }
 
                     try

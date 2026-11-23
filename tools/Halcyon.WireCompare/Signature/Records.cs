@@ -79,7 +79,11 @@ namespace Halcyon.WireCompare.Signature
 
         public int Circuit { get; set; }
 
-        public uint Sequence { get; set; }
+        /// <summary>
+        /// The packet's sequence number relative to the first number seen on this circuit in this direction (a circuit's counters grow with the session's age, and a late-started capture would show it);
+        /// it can be negative when an acknowledgement or a resend refers to a number before the first packet.
+        /// </summary>
+        public long Sequence { get; set; }
 
         public bool Reliable { get; set; }
 
@@ -99,8 +103,8 @@ namespace Halcyon.WireCompare.Signature
         /// <summary>The message number as framed (H12, M3, L45, F251), written only when the name is "?".</summary>
         public string Number { get; set; }
 
-        /// <summary>The sequence numbers this packet acknowledges, appended or in a PacketAck.</summary>
-        public List<uint> Acked { get; } = new List<uint>();
+        /// <summary>The sequence numbers this packet acknowledges, appended or in a PacketAck, relative to the first number of the other direction on this circuit (as <see cref="Sequence"/>).</summary>
+        public List<long> Acked { get; } = new List<long>();
 
         public List<BlockShape> Shape { get; } = new List<BlockShape>();
 

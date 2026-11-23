@@ -8,6 +8,27 @@ using LibreMetaverse.Packets;
 
 namespace Halcyon.WireCompare.Signature
 {
+    /// <summary>
+    /// A circuit's sequence numbers are absolute counters that grow with the session's age, so none is written as it is: each is written relative to the first number seen on the circuit in that direction
+    /// (the first reference counts, whether a packet's own number or an acknowledgement or ping that names one). The base is set by whatever comes first, so the same capture always gives the same output.
+    /// </summary>
+    internal sealed class SequenceBases
+    {
+        private readonly Dictionary<(int circuit, bool outbound), long> _first = new Dictionary<(int, bool), long>();
+
+        /// <summary>The number relative to the first of <paramref name="outbound"/> numbers on the circuit.</summary>
+        public long Relative(int circuit, bool outbound, long absolute)
+        {
+            if (!_first.TryGetValue((circuit, outbound), out long first))
+            {
+                first = absolute;
+                _first[(circuit, outbound)] = first;
+            }
+
+            return absolute - first;
+        }
+    }
+
     /// <summary>What the walk of one packet may learn from and change: the aliases, the owner's agent id and the own avatar's local id on each circuit.</summary>
     internal sealed class ReducerState
     {
@@ -21,6 +42,43 @@ namespace Halcyon.WireCompare.Signature
         public NumberPolicy Policy { get; }
 
         public AliasTable Aliases { get; }
+
+        /// <summary>The first sequence number seen on each circuit and direction: every sequence number is written relative to it.</summary>
+        public SequenceBases Bases { get; } = new SequenceBases();
+
+        /// <summary>The first animation sequence id of each (message, sender): the ids are written relative to it.</summary>
+        public Dictionary<(string message, UUID sender), int> AnimationBases { get; } = new Dictionary<(string, UUID), int>();
+
+        private const int MaxAnimationBases = 100_000;
+
+        private readonly Dictionary<string, long> _counterBases = new Dictionary<string, long>(StringComparer.Ordinal);
+
+        /// <summary>A viewer's own counter (a generation counter, a pause serial number) relative to the first value seen under the same key: an absolute counter is the session's age.</summary>
+        public long RelativeCounter(string key, long value)
+        {
+            if (!_counterBases.TryGetValue(key, out long first))
+            {
+                first = value;
+                _counterBases[key] = first;
+            }
+
+            return value - first;
+        }
+
+        /// <summary>The animation sequence id relative to the first one seen for the same message and sender. Past the bound every new sender shares one base, so a crafted capture cannot grow the table.</summary>
+        public long RelativeAnimation(string message, UUID sender, int value)
+        {
+            (string, UUID) key = (message, sender);
+            if (!AnimationBases.ContainsKey(key) && AnimationBases.Count >= MaxAnimationBases)
+                key = (message, UUID.Zero);
+            if (!AnimationBases.TryGetValue(key, out int first))
+            {
+                first = value;
+                AnimationBases[key] = first;
+            }
+
+            return (long)value - first;
+        }
 
         /// <summary>The owner's agent id: the one the viewer puts in its own messages.</summary>
         public UUID? AgentId { get; set; }
@@ -188,7 +246,7 @@ namespace Halcyon.WireCompare.Signature
                 object[] instances = Instances(block, packet);
                 BlockShape shape = new BlockShape { Name = block.Name, Count = instances.Length };
                 if (!Special(packet, block, instances, circuit, outbound, state, shape, record))
-                    Generic(block, instances, state, shape);
+                    Generic(block, instances, state, shape, Relative(packet, block, circuit, outbound, state));
                 record.Shape.Add(shape);
             }
 
@@ -236,11 +294,47 @@ namespace Halcyon.WireCompare.Signature
             }
         }
 
-        private static void Generic(BlockInfo block, object[] instances, ReducerState state, BlockShape shape)
+        /// <summary>
+        /// The fields of a block that hold a counter of the session (a circuit's own sequence numbers and the animation sequence ids): their values are made relative before they are summarised.
+        /// Null when the block has none.
+        /// </summary>
+        private static Func<FieldInfo, Func<object, object>> Relative(Packet packet, BlockInfo block, int circuit, bool outbound, ReducerState state)
+        {
+            switch (packet)
+            {
+                case PacketAckPacket when block.Name == "Packets":
+                    // The ids are the other direction's sequence numbers.
+                    return f => f.Name == "ID" ? v => state.Bases.Relative(circuit, !outbound, Convert.ToInt64(v)) : null;
+                case StartPingCheckPacket when block.Name == "PingID":
+                    // The sender's own oldest unacknowledged number: the sender's direction.
+                    return f => f.Name == "OldestUnacked" ? v => state.Bases.Relative(circuit, outbound, Convert.ToInt64(v)) : null;
+                case AvatarAnimationPacket a when block.Name == "AnimationList":
+                    return f => f.Name == "AnimSequenceID" ? v => state.RelativeAnimation("AvatarAnimation", a.Sender.ID, Convert.ToInt32(v)) : null;
+                case ObjectAnimationPacket o when block.Name == "AnimationList":
+                    return f => f.Name == "AnimSequenceID" ? v => state.RelativeAnimation("ObjectAnimation", o.Sender.ID, Convert.ToInt32(v)) : null;
+                default:
+                    // The viewer's own counters: a generation counter per settings message, and the serial number that a pause and its resume share.
+                    string message = FieldPolicy.MessageName(packet.GetType());
+                    if (SessionCounters.TryGetValue((message, block.Name), out (string field, string key) counter))
+                        return f => f.Name == counter.field ? v => state.RelativeCounter(counter.key, Convert.ToInt64(v)) : null;
+                    return null;
+            }
+        }
+
+        private static readonly Dictionary<(string message, string block), (string field, string key)> SessionCounters = new Dictionary<(string, string), (string, string)>
+        {
+            [("AgentFOV", "FOVBlock")] = ("GenCounter", "AgentFOV.GenCounter"),
+            [("AgentHeightWidth", "HeightWidthBlock")] = ("GenCounter", "AgentHeightWidth.GenCounter"),
+            [("AgentThrottle", "Throttle")] = ("GenCounter", "AgentThrottle.GenCounter"),
+            [("AgentPause", "AgentData")] = ("SerialNum", "PauseSerial"),
+            [("AgentResume", "AgentData")] = ("SerialNum", "PauseSerial"),
+        };
+
+        private static void Generic(BlockInfo block, object[] instances, ReducerState state, BlockShape shape, Func<FieldInfo, Func<object, object>> relative)
         {
             for (int i = 0; i < block.Fields.Length; i++)
             {
-                FieldAccumulator acc = new FieldAccumulator(block.Fields[i], block.Kinds[i]);
+                FieldAccumulator acc = new FieldAccumulator(block.Fields[i], block.Kinds[i], relative?.Invoke(block.Fields[i]));
                 foreach (object instance in instances)
                     acc.Add(block.Fields[i].GetValue(instance), state);
                 FieldShape field = acc.ToShape();
@@ -351,6 +445,11 @@ namespace Halcyon.WireCompare.Signature
                         return !(state.AgentId != null && animation.Sender.ID == state.AgentId.Value);
                     return false;
 
+                case AvatarAppearancePacket appearance when block.Name == "VisualParam":
+                    // The visual parameters are an avatar's shape, one byte each: how many are set and how many differ is a fingerprint of another person's appearance, so for anybody but the owner only the
+                    // length (the block count) is kept.
+                    return !(state.AgentId != null && appearance.Sender.ID == state.AgentId.Value);
+
                 case CoarseLocationUpdatePacket:
                     return true;
 
@@ -380,6 +479,7 @@ namespace Halcyon.WireCompare.Signature
             private readonly FieldKind _kind;
             private readonly bool _isFloat;
             private readonly bool _isSingle;
+            private readonly Func<object, object> _map;
             private int _set;
             private bool _any;
             private readonly HashSet<decimal> _ints = new HashSet<decimal>();
@@ -392,10 +492,11 @@ namespace Halcyon.WireCompare.Signature
             private int _lengthMin = int.MaxValue;
             private int _lengthMax;
 
-            public FieldAccumulator(FieldInfo field, FieldKind kind)
+            public FieldAccumulator(FieldInfo field, FieldKind kind, Func<object, object> map)
             {
                 _field = field;
                 _kind = kind;
+                _map = map;
                 _isFloat = field.FieldType == typeof(float) || field.FieldType == typeof(double);
                 _isSingle = field.FieldType == typeof(float);
             }
@@ -406,7 +507,7 @@ namespace Halcyon.WireCompare.Signature
                 {
                     case FieldKind.Number:
                     case FieldKind.Count:
-                        AddNumber(value);
+                        AddNumber(_map == null ? value : _map(value));
                         break;
 
                     case FieldKind.Alias:

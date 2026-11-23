@@ -425,7 +425,7 @@ namespace Halcyon.WireCompare.Signature
                 T = Long(e, "t"),
                 Dir = Need(Str(e, "dir"), d => d == "in" || d == "out"),
                 Circuit = (int)Long(e, "circ"),
-                Sequence = (uint)Long(e, "seq"),
+                Sequence = Long(e, "seq"),
                 Reliable = Bool(e, "rel"),
                 Resent = Bool(e, "res"),
                 Zerocoded = Bool(e, "zc"),
@@ -437,7 +437,7 @@ namespace Halcyon.WireCompare.Signature
             if (e.TryGetProperty("acked", out JsonElement acked) && acked.ValueKind == JsonValueKind.Array)
             {
                 foreach (JsonElement a in acked.EnumerateArray())
-                    p.Acked.Add((uint)a.GetInt64());
+                    p.Acked.Add(a.GetInt64());
             }
 
             if (e.TryGetProperty("shape", out JsonElement shape) && shape.ValueKind == JsonValueKind.Object)

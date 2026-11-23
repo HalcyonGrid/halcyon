@@ -245,20 +245,20 @@ only with the owner's say, with its reason written here and in the code. Two thi
 | `ObjectUpdateCompressed.RegionData.TimeDilation` | as ObjectUpdate |
 | `ObjectUpdateCached.RegionData.TimeDilation` | as ObjectUpdate |
 | `StartPingCheck.PingID.PingID` | a one-byte counter that the reply repeats: compared as round trip time |
-| `StartPingCheck.PingID.OldestUnacked` | a sequence number of the sender's own circuit (the packets themselves are written with theirs): compared as how far behind acknowledgements run |
+| `StartPingCheck.PingID.OldestUnacked` | the sender's oldest unacknowledged sequence number, written relative to the first sequence number seen from that sender on the circuit (an absolute number is the session's age): compared as how far behind acknowledgements run |
 | `CompletePingCheck.PingID.PingID` | the repeated ping counter: pairs with StartPingCheck |
-| `PacketAck.Packets.ID` | sequence numbers of the circuit, which the packet record's acked list already holds in full: compared as acknowledgement time |
+| `PacketAck.Packets.ID` | sequence numbers of the circuit, written relative to the first sequence number seen from the other side (the packet record's acked list holds them in full, relative as well): compared as acknowledgement time |
 | `TeleportStart.Info.TeleportFlags` | the kind of teleport as bits (via login, lure, home, ...): the scenario's own action; compared as the teleport sequence |
 | `TeleportProgress.Info.TeleportFlags` | as TeleportStart |
 | `TeleportFinish.Info.TeleportFlags` | as TeleportStart (the destination's address, port, handle and location in the same block are never written) |
 | `TeleportLocal.Info.TeleportFlags` | as TeleportStart |
-| `AvatarAnimation.AnimationList.AnimSequenceID` | the sequence number the region gives a started animation (the animation's id is an alias or a public name): compared as animation start order |
+| `AvatarAnimation.AnimationList.AnimSequenceID` | the sequence number the region gives a started animation, written relative to the first one seen for that message and avatar (an absolute number is the session's age; the animation's id is an alias or a public name): compared as animation start order |
 | `ObjectAnimation.AnimationList.AnimSequenceID` | as AvatarAnimation |
 | `AgentAnimation.AnimationList.StartAnim` | one bit, start or stop an animation: the owner's own action |
-| `AgentFOV.FOVBlock.GenCounter` | a counter of the viewer's own, incremented per message: compared as the viewer's settings traffic |
+| `AgentFOV.FOVBlock.GenCounter` | a counter of the viewer's own, incremented per message, written relative to the first value seen (an absolute counter is the session's age): compared as the viewer's settings traffic |
 | `AgentHeightWidth.HeightWidthBlock.GenCounter` | as AgentFOV (the height and width of the window are never written: a screen is a fingerprint) |
 | `AgentThrottle.Throttle.GenCounter` | as AgentFOV (the throttles are bytes: a length) |
-| `AgentPause.AgentData.SerialNum` | the viewer's own serial number of its pause: pairs with AgentResume; compared as region crossing and window events |
+| `AgentPause.AgentData.SerialNum` | the viewer's own serial number of its pause, written relative to the first one seen (AgentPause and AgentResume share the base): pairs with AgentResume; compared as region crossing and window events |
 | `AgentResume.AgentData.SerialNum` | as AgentPause |
 | `RegionHandshakeReply.RegionInfo.Flags` | the viewer's reply flags (the viewer's own capabilities, such as object cache use); compared as the handshake |
 | `ChatFromViewer.ChatData.Type` | the kind of line (whisper, say, shout, typing start, typing stop), never the channel or the text: compared as the owner's chat actions |
@@ -271,16 +271,8 @@ only with the owner's say, with its reason written here and in the code. Two thi
 | `ParcelOverlay.ParcelData.SequenceID` | which of the few chunks of the overlay this is (0 to 3): compared as the overlay's delivery |
 | `RequestMultipleObjects.ObjectData.CacheMissType` | why the viewer asks (not in its cache, or a full update): compared as the viewer's object cache use (the object ids are aliases) |
 | `RequestImage.RequestImage.DiscardLevel` | the texture detail level the viewer asks for: the viewer's own; compared as texture traffic |
-| `RequestImage.RequestImage.Packet` | the packet number a texture request starts from: compared as texture traffic |
 | `RequestImage.RequestImage.Type` | the kind of image request (normal, avatar bake, ...): compared as texture traffic |
 | `ImageData.ImageID.Codec` | the image codec byte of a texture's first packet (the size and packet count, which identify a texture, are never written) |
-| `ViewerStats.AgentData.SimFPS` | the simulator frame rate as the viewer last saw it: compared as simulator performance |
-| `ViewerStats.AgentData.FPS` | the viewer's own frame rate: compared as client performance of the same run |
-| `ViewerStats.AgentData.Ping` | the viewer's measured round trip to the simulator: compared as latency |
-| `ViewerStats.FailStats.SendPacket` | a count of packets that failed to send: compared as packet trouble |
-| `ViewerStats.FailStats.Dropped` | a count of dropped packets: compared as packet trouble |
-| `ViewerStats.FailStats.Resent` | a count of resent packets: compared as reliability |
-| `ViewerStats.FailStats.FailedResends` | a count of resends that failed: compared as reliability |
 
 The per-object entries of the object messages (`o`: kind and flags) are the one other place a number of a message is written:
 
@@ -290,6 +282,9 @@ The per-object entries of the object messages (`o`: kind and flags) are the one 
 | `ObjectUpdate.ObjectData.UpdateFlags` | the update's flag bits (the viewer's rights over the object, physics, scripts, ...): compared as update kinds |
 | `ObjectUpdateCompressed.ObjectData.UpdateFlags` | as ObjectUpdate |
 | `ObjectUpdateCached.ObjectData.UpdateFlags` | as ObjectUpdate |
+| `ImprovedTerseObjectUpdate.ObjectData.Data[4]` | the state byte of a terse block (the flags of an object entry; of an avatar, its sit and typing state): one byte read out of Data, for every block; compared as update kinds |
+| `ImprovedTerseObjectUpdate.ObjectData.Data[5]` | the agent flag of a terse block, written only as kind 47 (avatar) or nothing: one byte read out of Data, never its value; compared as how many avatars and objects arrive |
+| `ObjectUpdateCompressed.ObjectData.Data[20]` | the PCode of a compressed block (the kind of object, as ObjectUpdate's): one byte read out of Data; compared as how many of each kind arrive |
 
 ## Limits (a capture is untrusted input)
 

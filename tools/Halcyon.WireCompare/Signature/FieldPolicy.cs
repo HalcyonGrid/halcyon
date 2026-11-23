@@ -172,9 +172,9 @@ namespace Halcyon.WireCompare.Signature
 
             // The protocol's own counters: ping and acknowledgement.
             new("StartPingCheck", "PingID", "PingID", "a one-byte counter that the reply repeats: compared as round trip time"),
-            new("StartPingCheck", "PingID", "OldestUnacked", "a sequence number of the sender's own circuit (the packets themselves are written with theirs): compared as how far behind acknowledgements run"),
+            new("StartPingCheck", "PingID", "OldestUnacked", "the sender's oldest unacknowledged sequence number, written relative to the first sequence number seen from that sender on the circuit (an absolute number is the session's age): compared as how far behind acknowledgements run"),
             new("CompletePingCheck", "PingID", "PingID", "the repeated ping counter: pairs with StartPingCheck"),
-            new("PacketAck", "Packets", "ID", "sequence numbers of the circuit, which the packet record's acked list already holds in full: compared as acknowledgement time"),
+            new("PacketAck", "Packets", "ID", "sequence numbers of the circuit, written relative to the first sequence number seen from the other side (the packet record's acked list holds them in full, relative as well): compared as acknowledgement time"),
 
             // The kind of a teleport (login, lure, home, ...): a few flag bits.
             new("TeleportStart", "Info", "TeleportFlags", "the kind of teleport as bits (via login, lure, home, ...): the scenario's own action; compared as the teleport sequence"),
@@ -183,15 +183,15 @@ namespace Halcyon.WireCompare.Signature
             new("TeleportLocal", "Info", "TeleportFlags", "as TeleportStart"),
 
             // Animation.
-            new("AvatarAnimation", "AnimationList", "AnimSequenceID", "the sequence number the region gives a started animation (the animation's id is an alias or a public name): compared as animation start order"),
+            new("AvatarAnimation", "AnimationList", "AnimSequenceID", "the sequence number the region gives a started animation, written relative to the first one seen for that message and avatar (an absolute number is the session's age; the animation's id is an alias or a public name): compared as animation start order"),
             new("ObjectAnimation", "AnimationList", "AnimSequenceID", "as AvatarAnimation"),
             new("AgentAnimation", "AnimationList", "StartAnim", "one bit, start or stop an animation: the owner's own action"),
 
             // The viewer's counters and settings messages: when the viewer sent a new generation.
-            new("AgentFOV", "FOVBlock", "GenCounter", "a counter of the viewer's own, incremented per message: compared as the viewer's settings traffic"),
+            new("AgentFOV", "FOVBlock", "GenCounter", "a counter of the viewer's own, incremented per message, written relative to the first value seen (an absolute counter is the session's age): compared as the viewer's settings traffic"),
             new("AgentHeightWidth", "HeightWidthBlock", "GenCounter", "as AgentFOV (the height and width of the window are never written: a screen is a fingerprint)"),
             new("AgentThrottle", "Throttle", "GenCounter", "as AgentFOV (the throttles are bytes: a length)"),
-            new("AgentPause", "AgentData", "SerialNum", "the viewer's own serial number of its pause: pairs with AgentResume; compared as region crossing and window events"),
+            new("AgentPause", "AgentData", "SerialNum", "the viewer's own serial number of its pause, written relative to the first one seen (AgentPause and AgentResume share the base): pairs with AgentResume; compared as region crossing and window events"),
             new("AgentResume", "AgentData", "SerialNum", "as AgentPause"),
             new("RegionHandshakeReply", "RegionInfo", "Flags", "the viewer's reply flags (the viewer's own capabilities, such as object cache use); compared as the handshake"),
 
@@ -208,23 +208,14 @@ namespace Halcyon.WireCompare.Signature
             new("ParcelOverlay", "ParcelData", "SequenceID", "which of the few chunks of the overlay this is (0 to 3): compared as the overlay's delivery"),
             new("RequestMultipleObjects", "ObjectData", "CacheMissType", "why the viewer asks (not in its cache, or a full update): compared as the viewer's object cache use (the object ids are aliases)"),
             new("RequestImage", "RequestImage", "DiscardLevel", "the texture detail level the viewer asks for: the viewer's own; compared as texture traffic"),
-            new("RequestImage", "RequestImage", "Packet", "the packet number a texture request starts from: compared as texture traffic"),
             new("RequestImage", "RequestImage", "Type", "the kind of image request (normal, avatar bake, ...): compared as texture traffic"),
             new("ImageData", "ImageID", "Codec", "the image codec byte of a texture's first packet (the size and packet count, which identify a texture, are never written)"),
-
-            // What the viewer measures of its own connection: the network, not a place.
-            new("ViewerStats", "AgentData", "SimFPS", "the simulator frame rate as the viewer last saw it: compared as simulator performance"),
-            new("ViewerStats", "AgentData", "FPS", "the viewer's own frame rate: compared as client performance of the same run"),
-            new("ViewerStats", "AgentData", "Ping", "the viewer's measured round trip to the simulator: compared as latency"),
-            new("ViewerStats", "FailStats", "SendPacket", "a count of packets that failed to send: compared as packet trouble"),
-            new("ViewerStats", "FailStats", "Dropped", "a count of dropped packets: compared as packet trouble"),
-            new("ViewerStats", "FailStats", "Resent", "a count of resent packets: compared as reliability"),
-            new("ViewerStats", "FailStats", "FailedResends", "a count of resends that failed: compared as reliability"),
         };
 
         /// <summary>
         /// The numbers the object messages' per-object entries (<c>o</c>) hold: they are made by the walker, not by the generic field path, and are the one other place a number of a message is written. Listed so
-        /// that the golden file, the guide and the canary see them too.
+        /// that the golden file, the guide and the canary see them too. A field written <c>Data[n]</c> is one byte read out of a byte field (the field itself is only a length everywhere else): the state byte
+        /// and the avatar flag of a terse block, and the PCode of a compressed one.
         /// </summary>
         public static IReadOnlyList<AllowedNumber> ObjectEntryNumbers { get; } = new AllowedNumber[]
         {
@@ -232,6 +223,9 @@ namespace Halcyon.WireCompare.Signature
             new("ObjectUpdate", "ObjectData", "UpdateFlags", "the update's flag bits (the viewer's rights over the object, physics, scripts, ...): compared as update kinds"),
             new("ObjectUpdateCompressed", "ObjectData", "UpdateFlags", "as ObjectUpdate"),
             new("ObjectUpdateCached", "ObjectData", "UpdateFlags", "as ObjectUpdate"),
+            new("ImprovedTerseObjectUpdate", "ObjectData", "Data[4]", "the state byte of a terse block (the flags of an object entry; of an avatar, its sit and typing state): one byte read out of Data, for every block; compared as update kinds"),
+            new("ImprovedTerseObjectUpdate", "ObjectData", "Data[5]", "the agent flag of a terse block, written only as kind 47 (avatar) or nothing: one byte read out of Data, never its value; compared as how many avatars and objects arrive"),
+            new("ObjectUpdateCompressed", "ObjectData", "Data[20]", "the PCode of a compressed block (the kind of object, as ObjectUpdate's): one byte read out of Data; compared as how many of each kind arrive"),
         };
 
         private static readonly HashSet<string> DeniedNames = BuildDeniedNames();

@@ -42,6 +42,12 @@ namespace Halcyon.WireCompare.Tests
         /// <summary>Components of another person's position, which must not appear as text at any rounding of two decimals or more.</summary>
         public List<float> OtherPositions { get; } = new List<float>();
 
+        /// <summary>
+        /// The floats the canary put into the byte fields that hold another avatar's motion in the full forms: <c>ObjectUpdate.ObjectData</c> and the bytes of <c>ObjectUpdateCompressed.Data</c>. The canary's other byte
+        /// arrays are ASCII, so a reducer that started decoding these would not be caught by them; these are real floats, and they are also in <see cref="OtherPositions"/>.
+        /// </summary>
+        public List<float> ObjectDataFloats { get; } = new List<float>();
+
         /// <summary>The owner's own absolute position, which is the origin of the relative ones a signature writes and must not appear either.</summary>
         public List<float> OwnPositions { get; } = new List<float> { 131.25f, 77.5f, 24.125f };
 
@@ -154,6 +160,25 @@ namespace Halcyon.WireCompare.Tests
             s.In(Msg.Terse(65535,
                 RegionTerse.AvatarBlock(4242, new Vector3(131.25f, 77.5f, 24.125f), new Vector3(2f, 0f, 0f), Vector3.Zero, Quaternion.Identity, Vector4.UnitW),
                 RegionTerse.AvatarBlock(5151, theirs, new Vector3(1.5f, 1.5f, 0f), new Vector3(0.5f, 0f, 0f), Quaternion.Identity, Vector4.UnitW)));
+
+            // The same other avatar's motion in the two full forms, as the region writes them: floats inside a byte field.
+            // ObjectUpdate.ObjectData of an avatar: collision plane (16), position, velocity, acceleration, rotation, angular velocity (12 each).
+            ObjectUpdatePacket full = Msg.ObjectUpdate(65535, (5252u, NextUuid(), (byte)47, 0x20u));
+            full.ObjectData[0].ObjectData = Blob(new byte[16], 5);
+            s.In(full);
+
+            // ObjectUpdateCompressed.Data: full id, local id, PCode, state, CRC, material, click action, scale, position, rotation.
+            UUID compressedId = NextUuid();
+            byte[] compressed = new byte[96];
+            compressedId.GetBytes().CopyTo(compressed, 0);
+            BitConverter.GetBytes(5353u).CopyTo(compressed, 16);
+            compressed[20] = 47;
+            Blob(null, 3).CopyTo(compressed, 28);
+            ObjectUpdateCompressedPacket oc = (ObjectUpdateCompressedPacket)Packet.BuildPacket(PacketType.ObjectUpdateCompressed);
+            oc.RegionData.RegionHandle = 1099511628032UL;
+            oc.RegionData.TimeDilation = 65535;
+            oc.ObjectData = new[] { new ObjectUpdateCompressedPacket.ObjectDataBlock { UpdateFlags = 0x40, Data = compressed } };
+            s.In(oc);
 
             // The marker on the marker channel, and the same text elsewhere.
             s.Out(Msg.Chat(Agent, Session, "mark canary-on-7041", 7041));
@@ -269,6 +294,20 @@ namespace Halcyon.WireCompare.Tests
             v = (float)Math.Round(v, 4);
             OtherPositions.Add(v);
             return v;
+        }
+
+        /// <summary>The prefix and <paramref name="floats"/> floats of positions and motion of somebody else, little endian, as a region writes them; every one is remembered.</summary>
+        private byte[] Blob(byte[] prefix, int floats)
+        {
+            List<byte> bytes = new List<byte>(prefix ?? Array.Empty<byte>());
+            for (int i = 0; i < floats * 3; i++)
+            {
+                float v = Other();
+                ObjectDataFloats.Add(v);
+                bytes.AddRange(BitConverter.GetBytes(v));
+            }
+
+            return bytes.ToArray();
         }
 
         private string Token(string kind)
