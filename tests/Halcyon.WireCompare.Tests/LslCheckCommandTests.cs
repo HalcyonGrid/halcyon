@@ -759,6 +759,45 @@ namespace Halcyon.WireCompare.Tests
         }
 
         [Test]
+        public void A_bare_interpreter_name_is_looked_up_only_in_the_absolute_directories_of_path_never_in_the_current_directory()
+        {
+            // .NET's own lookup for a bare name tries the program's folder and the current directory before PATH (checked on this runtime): a python3 planted there would be started. The tool looks in PATH only, absolute entries only.
+            string good = Path.Combine(_kit.Root, "bin-good");
+            string plain = Path.Combine(_kit.Root, "bin-plain");
+            string folder = Path.Combine(_kit.Root, "bin-folder");
+            Directory.CreateDirectory(good);
+            Directory.CreateDirectory(plain);
+            Directory.CreateDirectory(Path.Combine(folder, "python3"));
+            File.WriteAllText(Path.Combine(good, "python3"), "#!/bin/sh\n");
+            File.SetUnixFileMode(Path.Combine(good, "python3"), UnixFileMode.UserRead | UnixFileMode.UserWrite | UnixFileMode.UserExecute);
+            File.WriteAllText(Path.Combine(plain, "python3"), "#!/bin/sh\n");
+            File.SetUnixFileMode(Path.Combine(plain, "python3"), UnixFileMode.UserRead | UnixFileMode.UserWrite);
+            string relative = Path.GetRelativePath(Directory.GetCurrentDirectory(), good);
+
+            Assert.That(LslCheckCommand.ResolveInterpreter("python3", ":" + relative + ":.:" + plain + ":" + folder + ":" + good + ":/nonexistent"), Is.EqualTo(Path.Combine(good, "python3")), "empty, relative, non-executable and folder entries are skipped");
+            Assert.That(LslCheckCommand.ResolveInterpreter("python3", ":" + relative + ":."), Is.Null, "a relative entry is never searched, even when it holds the file");
+            Assert.That(LslCheckCommand.ResolveInterpreter("python3", string.Empty), Is.Null);
+            Assert.That(LslCheckCommand.ResolveInterpreter("python3", null), Is.Null);
+            Assert.That(LslCheckCommand.ResolveInterpreter("python3", plain), Is.Null, "a file that is not executable is not an interpreter");
+            Assert.That(LslCheckCommand.ResolveInterpreter(string.Empty, good), Is.Null);
+            Assert.That(LslCheckCommand.ResolveInterpreter("python3", "/nonexistent-a:" + good), Is.EqualTo(Path.Combine(good, "python3")));
+
+            // A name the owner gave with a separator is theirs: made absolute, not searched.
+            Assert.That(LslCheckCommand.ResolveInterpreter(Path.Combine(good, "python3"), string.Empty), Is.EqualTo(Path.Combine(good, "python3")));
+            Assert.That(LslCheckCommand.ResolveInterpreter("./py", good), Is.EqualTo(Path.Combine(Directory.GetCurrentDirectory(), "py")));
+        }
+
+        [Test]
+        public void The_start_refuses_an_argument_list_that_does_not_begin_with_the_isolated_mode_flag()
+        {
+            string dir = Path.Combine(_kit.Root, "py3");
+            Directory.CreateDirectory(dir);
+            Assert.Throws<ArgumentException>(() => LslCheckCommand.StartPython("python3", new[] { "script.py" }, dir));
+            Assert.Throws<ArgumentException>(() => LslCheckCommand.StartPython("python3", new[] { "-c", "-I" }, dir));
+            Assert.Throws<ArgumentException>(() => LslCheckCommand.StartPython("python3", Array.Empty<string>(), dir));
+        }
+
+        [Test]
         public void The_isolated_mode_means_a_file_named_like_a_module_in_the_working_folder_is_not_run()
         {
             string dir = Path.Combine(_kit.Root, "py2");

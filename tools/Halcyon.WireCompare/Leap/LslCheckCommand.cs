@@ -104,7 +104,14 @@ namespace Halcyon.WireCompare.Leap
         /// </summary>
         internal static PythonResult StartPython(string python, IReadOnlyList<string> arguments, string workingDirectory)
         {
-            ProcessStartInfo start = new ProcessStartInfo(python) { UseShellExecute = false, RedirectStandardOutput = true, RedirectStandardError = true, RedirectStandardInput = true, WorkingDirectory = workingDirectory };
+            // Every call of the helper begins with the isolated mode: nothing in the folder it runs in, or in the owner's environment, is imported.
+            if (arguments == null || arguments.Count == 0 || arguments[0] != "-I")
+                throw new ArgumentException("The helper is always started in isolated mode (-I first).", nameof(arguments));
+            // The path the process is started by is absolute: .NET looks for a bare name in the program's folder and the current directory before PATH, so a planted python3 there would run.
+            string executable = ResolveInterpreter(python, Environment.GetEnvironmentVariable(PathVariable));
+            if (executable == null)
+                return new PythonResult { Started = false, ExitCode = -1 };
+            ProcessStartInfo start = new ProcessStartInfo(executable) { UseShellExecute = false, RedirectStandardOutput = true, RedirectStandardError = true, RedirectStandardInput = true, WorkingDirectory = workingDirectory };
             foreach (string argument in arguments)
                 start.ArgumentList.Add(argument);
             try
@@ -147,6 +154,37 @@ namespace Halcyon.WireCompare.Leap
             {
                 return new PythonResult { Started = false, ExitCode = -1 };
             }
+        }
+
+        /// <summary>The variable the interpreter's bare name is looked up in; the only one this file reads.</summary>
+        private const string PathVariable = "PATH";
+
+        /// <summary>
+        /// The absolute path of the interpreter to start. A name with a separator is the owner's own choice (<c>--python</c>) and is made absolute as it is. A bare name is searched for only in the <b>absolute</b> directories of <paramref name="pathVariable"/>
+        /// (an empty entry or a relative one, which both mean the current directory, is skipped), and only an executable regular file counts. Null when there is none.
+        /// </summary>
+        internal static string ResolveInterpreter(string name, string pathVariable)
+        {
+            if (string.IsNullOrEmpty(name))
+                return null;
+            if (name.Contains('/', StringComparison.Ordinal))
+                return Path.GetFullPath(name);
+            foreach (string entry in (pathVariable ?? string.Empty).Split(':'))
+            {
+                if (entry.Length == 0 || !Path.IsPathRooted(entry))
+                    continue;
+                string candidate = Path.Combine(entry, name);
+                try
+                {
+                    if (File.Exists(candidate) && (File.GetUnixFileMode(candidate) & (UnixFileMode.UserExecute | UnixFileMode.GroupExecute | UnixFileMode.OtherExecute)) != 0)
+                        return candidate;
+                }
+                catch (Exception e) when (e is IOException or UnauthorizedAccessException)
+                {
+                }
+            }
+
+            return null;
         }
 
         // ---- the command ----

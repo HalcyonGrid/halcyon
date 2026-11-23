@@ -797,7 +797,7 @@ halcyon-wire lsl-check <id ...|all|new> --grid sl|sl-beta|halcyon[-...] [--check
 | `--bundle-only` | prepare and write the bundle, print its path and size, and stop: nothing is started and no state is kept |
 | `--no-register` / `--no-compare` | leave the register alone / skip the comparison with the fixture |
 | `--resume` | run again what the last run did not finish (`lsl-check.state.json` in `--dir`); it needs the same `--grid` |
-| `--python` | the interpreter for the checks helper (default `python3`) |
+| `--python` | the interpreter for the checks helper (default `python3`). A bare name is looked up only in the **absolute** directories of `PATH` (never the current directory or the tool's own, which .NET would try first), and an executable file there is started by its absolute path; a name with a `/` is used as you typed it |
 
 **Exit codes:** 0 every run complete and its self-test passed; 1 otherwise (a failed or incomplete run, a failed self-test, a helper that failed); 2 a bad command line or a catalogue that is not in the closed form; 3 refused (the attended rules: `--unattended`, or a label that reads as Second Life and is not one of its two); 4 nothing started (no check log in ten minutes, or Ctrl+C before it began).
 

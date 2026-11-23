@@ -85,11 +85,14 @@ namespace Halcyon.WireCompare.Tests
             Assert.That(source, Does.Contain("ArgumentList.Add(argument)"));
             Assert.That(source, Does.Not.Contain("start.Arguments").And.Not.Contain("/bin/sh").And.Not.Contain("bash -c").And.Not.Contain("cmd.exe"));
             Assert.That(source, Does.Contain("WaitForExit(60_000)"), "the 60 second limit");
+            // The start itself refuses an argument list that does not begin with -I, so a call that forgot it cannot run (tested in LslCheckCommandTests), and it starts the interpreter by an absolute path it resolved from PATH.
+            Assert.That(source, Does.Contain("arguments[0] != \"-I\"").And.Contain("throw new ArgumentException"));
+            Assert.That(source, Does.Contain("new ProcessStartInfo(executable)").And.Not.Contain("new ProcessStartInfo(python)"));
             // Every call of the helper names the isolated mode first (nothing in the folder it runs in is imported).
             Assert.That(source, Does.Contain("new List<string> { \"-I\", s.Helper, \"parse\""));
             Assert.That(source, Does.Contain("new[] { \"-I\", helper, \"harness\""));
             Assert.That(source, Does.Contain("new[] { \"-I\", s.Helper, \"diff\""));
-            Assert.That(Regex.Matches(source, @"RunPython\(").Count, Is.EqualTo(3).Or.GreaterThan(3), "the calls: harness, parse, diff (and the dependency's own declaration)");
+            Assert.That(Regex.Matches(source, @"RunPython\(").Count, Is.EqualTo(3), "exactly the calls: harness, parse, diff (the dependency's own declaration is not a call, and a fourth call is a change that shows here)");
             // The other parts of the orchestrator start nothing.
             foreach (string file in OrchestratorFiles.Where(f => f != "Leap/LslCheckCommand.cs"))
                 Assert.That(Code(file), Does.Not.Contain("Process").And.Not.Contain("ProcessStartInfo"), file);
@@ -106,6 +109,10 @@ namespace Halcyon.WireCompare.Tests
                     Assert.That(lowered, Does.Not.Contain(forbidden), file + ": " + forbidden);
             }
 
+            // The one read of the environment that is its own: PATH, for the interpreter's bare name, and by a constant so that no other variable can slip in as a literal.
+            Assert.That(Regex.Matches(Code("Leap/LslCheckCommand.cs"), @"GetEnvironmentVariable\(").Select(m => m.Value).Count(), Is.EqualTo(1));
+            Assert.That(Code("Leap/LslCheckCommand.cs"), Does.Contain("GetEnvironmentVariable(PathVariable)"));
+            Assert.That(Source("Leap/LslCheckCommand.cs"), Does.Contain("PathVariable = \"PATH\""));
             Assert.That(Source("Leap/LslCheckCommand.cs"), Does.Contain("ChecksEnvironment = \"HALCYON_SL_CHECKS\""));
             Assert.That(Source("Leap/LslCheckCommand.cs"), Does.Contain("lsl-check has no --unattended"), "the refusal, and no option of that name is read");
             Assert.That(Regex.IsMatch(Source("Leap/LslCheckCommand.cs"), "Flags = \\{[^}]*unattended"), Is.False);
@@ -290,30 +297,76 @@ namespace Halcyon.WireCompare.Tests
         public void No_command_line_the_tool_builds_has_a_login_option_a_password_or_a_login_setting()
         {
             // Every word that starts with two dashes in the files that build a viewer's command line or take the tool's own, and every literal in them, held against an allow-list of options and a list of words that start or carry a login.
-            string[] allowedOptions =
-            {
-                "--leap", "--set", "--purge", "--grid", "--attended", "--unattended", "--dir", "--scenario", "--grid-labels", "--start-viewer", "--share-safe", "--no-date", "--keep-driver-log", "--run", "--runs", "--port", "--viewer", "--viewer-grid",
-                "--halcyon-commit", "--sig-dir", "--time-resolution", "--timeout", "--iface", "--pipe", "--viewer-build", "--driver-log",
-                // lsl-check (brief 66 stage 3): where the checks are, where the results go, which interpreter, and what to leave out.
-                "--checks-dir", "--results-dir", "--resume", "--no-register", "--no-compare", "--bundle-only", "--python",
-                // the checks helper's own option for the case files (sl_checks.py parse --cases): it is its argument, not a viewer's.
-                "--cases", "--out",
-            };
-            foreach (string file in LaunchFiles)
-            {
-                string code = CodeWithStrings(file);
-                foreach (Match m in Regex.Matches(code, "\"(--[a-z][a-z-]*)\""))
-                    Assert.That(allowedOptions, Does.Contain(m.Groups[1].Value), file + ": an option outside the allow-list");
-                foreach (Match m in Regex.Matches(code, "\"((?:\\\\.|[^\"\\\\\\n])*)\""))
-                {
-                    string literal = m.Groups[1].Value.ToLowerInvariant();
-                    foreach (string forbidden in new[] { "autologin", "--login", "password", "userlogininfo", "lastrunversion", "--url", "slurl", "rememberpassword" })
-                        Assert.That(literal, Does.Not.Contain(forbidden), file + ": " + forbidden);
-                }
-            }
+            // The viewer files share one list; lsl-check has its own (below), so that an option of the one is not quietly allowed in the other.
+            foreach (string file in LaunchFiles.Where(f => f != "Leap/LslCheckCommand.cs"))
+                Assert.That(OptionViolations(CodeWithStrings(file), ViewerOptions), Is.Empty, file);
+            Assert.That(OptionViolations(CodeWithStrings("Leap/LslCheckCommand.cs"), LslCheckOptions), Is.Empty, "Leap/LslCheckCommand.cs");
 
             // The settings the launcher may set by name: the connection port, and the scenario's, which the kit's allow-list holds to AlwaysRun.
             Assert.That(Regex.Matches(CodeWithStrings("Leap/ViewerLaunch.cs"), "args\\.Add\\(\"([A-Za-z]+)\"\\)").Select(m => m.Groups[1].Value).Where(v => v is not ("ConnectionPortEnabled" or "ConnectionPort")), Is.Empty);
+        }
+
+        /// <summary>The options the viewer launcher, <c>run</c>, the viewer verb and the driver take or build: one list for the files that start or steer a viewer.</summary>
+        private static readonly string[] ViewerOptions =
+        {
+            "--leap", "--set", "--purge", "--grid", "--attended", "--unattended", "--dir", "--scenario", "--grid-labels", "--start-viewer", "--share-safe", "--no-date", "--keep-driver-log", "--run", "--runs", "--port", "--viewer", "--viewer-grid",
+            "--halcyon-commit", "--sig-dir", "--time-resolution", "--timeout", "--iface", "--pipe", "--viewer-build", "--driver-log",
+        };
+
+        /// <summary>
+        /// The options of <c>lsl-check</c> (brief 66 stage 3) and nothing else: where the checks are, where the results go, which interpreter, what to leave out, <c>--unattended</c> (named only to be refused) and the checks helper's own two
+        /// (<c>sl_checks.py parse --cases</c>, <c>diff --out</c>). **It is its own list**: <c>--pipe</c> or <c>--port</c> in this file (a way to reach a viewer) fails the guard, though the viewer files may say them.
+        /// </summary>
+        private static readonly string[] LslCheckOptions = { "--unattended", "--grid", "--dir", "--checks-dir", "--results-dir", "--resume", "--no-register", "--no-compare", "--bundle-only", "--python", "--cases", "--out" };
+
+        private static readonly string[] LoginWords = { "autologin", "--login", "password", "userlogininfo", "lastrunversion", "--url", "slurl", "rememberpassword" };
+
+        /// <summary>Every literal of the form <c>"--word"</c> in the code that is not in the list, and every literal that holds a login word.</summary>
+        private static List<string> OptionViolations(string code, string[] allowed)
+        {
+            List<string> found = new List<string>();
+            foreach (Match m in Regex.Matches(code, "\"(--[a-z][a-z-]*)\""))
+            {
+                if (!allowed.Contains(m.Groups[1].Value))
+                    found.Add("an option outside the allow-list: " + m.Groups[1].Value);
+            }
+
+            foreach (Match m in Regex.Matches(code, "\"((?:\\\\.|[^\"\\\\\\n])*)\""))
+            {
+                string literal = m.Groups[1].Value.ToLowerInvariant();
+                foreach (string forbidden in LoginWords.Where(literal.Contains))
+                    found.Add("a login word: " + forbidden);
+            }
+
+            return found;
+        }
+
+        [Test]
+        public void The_option_guard_catches_an_option_a_login_word_and_a_way_to_reach_a_viewer_added_to_the_checks_orchestrator()
+        {
+            // A mutation-style check of the guard itself: the real source plus one more literal must fail it.
+            string clean = CodeWithStrings("Leap/LslCheckCommand.cs");
+            foreach (string added in new[] { "--pipe", "--port", "--leap", "--start-viewer", "--viewer", "--login", "--autologin", "--url" })
+                Assert.That(OptionViolations(clean + " x = \"" + added + "\";", LslCheckOptions), Is.Not.Empty, added);
+            Assert.That(OptionViolations(clean + " x = \"the password is\";", LslCheckOptions), Is.Not.Empty);
+            // And the viewer files' list is not the orchestrator's: an lsl-check option is not allowed in them.
+            foreach (string own in new[] { "--checks-dir", "--results-dir", "--python", "--bundle-only", "--cases", "--out" })
+                Assert.That(ViewerOptions, Does.Not.Contain(own), own);
+        }
+
+        [Test]
+        public void No_source_file_of_the_tool_names_a_file_of_the_handoff_folder_or_a_sibling_repository()
+        {
+            // The checks folder is "the checks folder, kept outside the repository"; the documents that describe its process are not named here, in a comment or anywhere else.
+            string[] forbidden = { "SL-CHECKS", "SL-VISIT", "STATUS.md", "halcyon-modernization", "handoff/", "sl-checks/" };
+            // (The tests that hold the guide to the same rule list these words themselves, so only the tool's own source and its project file are read here.)
+            foreach (string file in Directory.GetFiles(Tool(), "*.cs", SearchOption.AllDirectories).Concat(Directory.GetFiles(Tool(), "*.csproj"))
+                .Where(f => !f.Contains(Path.DirectorySeparatorChar + "obj" + Path.DirectorySeparatorChar) && !f.Contains(Path.DirectorySeparatorChar + "bin" + Path.DirectorySeparatorChar)))
+            {
+                string text = File.ReadAllText(file);
+                foreach (string word in forbidden)
+                    Assert.That(text, Does.Not.Contain(word), file + ": " + word);
+            }
         }
 
         [Test]
