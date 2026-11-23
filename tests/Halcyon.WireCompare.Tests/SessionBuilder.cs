@@ -73,16 +73,7 @@ namespace Halcyon.WireCompare.Tests
             int key = region * 2 + (outbound ? 1 : 0);
             uint seq = sequence ?? (_sequence.TryGetValue(key, out uint last) ? last + 1 : 1);
             _sequence[key] = seq;
-            p.Header.Sequence = seq;
-            p.Header.Reliable = reliable;
-            p.Header.Resent = resent;
-            p.Header.Zerocoded = zerocoded;
-            if (acks != null)
-            {
-                p.Header.AppendedAcks = true;
-                p.Header.AckList = acks;
-            }
-            return AddRaw(p.ToBytes(), region, outbound);
+            return AddRaw(WireBytes.Of(p, seq, reliable, resent, zerocoded, acks), region, outbound);
         }
 
         private SessionBuilder AddRaw(byte[] udpPayload, int region, bool outbound)
@@ -106,6 +97,43 @@ namespace Halcyon.WireCompare.Tests
             ReduceOptionsBuilder o = new ReduceOptionsBuilder();
             configure?.Invoke(o);
             return Reducer.Reduce(new MemoryStream(ToPcapng()), o.Build());
+        }
+    }
+
+    /// <summary>
+    /// A packet as it goes on the wire. <c>Packet.ToBytes</c> only sets the zero-coded flag; the region zero-encodes in <c>LLUDPServer.SendPacketData</c> with <c>Helpers.ZeroEncode</c> and
+    /// appends acknowledgements in <c>SendPacketFinal</c> (after the body, four bytes each and a count byte), and so does this.
+    /// </summary>
+    internal static class WireBytes
+    {
+        public static byte[] Of(Packet p, uint sequence, bool reliable = false, bool resent = false, bool zerocoded = false, uint[] acks = null)
+        {
+            p.Header.Sequence = sequence;
+            p.Header.Reliable = reliable;
+            p.Header.Resent = resent;
+            p.Header.Zerocoded = zerocoded;
+            p.Header.AppendedAcks = false;
+            p.Header.AckList = null;
+            byte[] wire = p.ToBytes();
+            if (zerocoded)
+            {
+                byte[] encoded = new byte[wire.Length * 2 + 16];
+                int n = Helpers.ZeroEncode(wire, wire.Length, encoded);
+                wire = encoded.AsSpan(0, n).ToArray();
+            }
+
+            if (acks != null && acks.Length > 0)
+            {
+                byte[] withAcks = new byte[wire.Length + acks.Length * 4 + 1];
+                Array.Copy(wire, withAcks, wire.Length);
+                for (int i = 0; i < acks.Length; i++)
+                    System.Buffers.Binary.BinaryPrimitives.WriteUInt32BigEndian(withAcks.AsSpan(wire.Length + i * 4), acks[i]);
+                withAcks[^1] = (byte)acks.Length;
+                withAcks[0] |= 0x10;
+                wire = withAcks;
+            }
+
+            return wire;
         }
     }
 

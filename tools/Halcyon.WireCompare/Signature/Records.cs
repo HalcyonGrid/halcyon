@@ -138,6 +138,9 @@ namespace Halcyon.WireCompare.Signature
         /// <summary>For a number: true when the values are floating point (the integer members are used otherwise).</summary>
         public bool IsFloat { get; set; }
 
+        /// <summary>For a floating-point number: true for a 32-bit float (it is written with a float's shortest form), false for a double.</summary>
+        public bool IsSingle { get; set; }
+
         /// <summary>How many different values the field took across the blocks (numbers and aliases).</summary>
         public int Distinct { get; set; }
 

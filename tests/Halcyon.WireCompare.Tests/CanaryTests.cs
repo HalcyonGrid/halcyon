@@ -57,7 +57,7 @@ namespace Halcyon.WireCompare.Tests
                         found.Add("uuid " + hyphen + " as " + form);
                 }
 
-                if (IndexOf(Encoding.UTF8.GetBytes(text), raw) >= 0)
+                if (IndexOf(Encoding.Latin1.GetBytes(text), raw) >= 0)
                     found.Add("uuid " + hyphen + " as raw bytes");
             }
 
@@ -81,7 +81,7 @@ namespace Halcyon.WireCompare.Tests
                 if (text.Contains(ip, StringComparison.Ordinal))
                     found.Add("address " + ip);
                 byte[] octets = System.Net.IPAddress.Parse(ip).GetAddressBytes();
-                if (IndexOf(Encoding.UTF8.GetBytes(text), octets) >= 0)
+                if (IndexOf(Encoding.Latin1.GetBytes(text), octets) >= 0)
                     found.Add("address bytes " + ip);
             }
 
@@ -100,8 +100,9 @@ namespace Halcyon.WireCompare.Tests
                     string truncated = (Math.Truncate((double)position * scale) / scale).ToString("F" + decimals, CultureInfo.InvariantCulture);
                     foreach (string s in new[] { rounded, truncated })
                     {
-                        if (Regex.IsMatch(text, "(?<![0-9])" + Regex.Escape(s) + "(?![0-9])"))
-                            found.Add("position " + s);
+                        Match m = Regex.Match(text, "(?<![0-9])" + Regex.Escape(s) + "(?![0-9])");
+                        if (m.Success)
+                            found.Add("position " + s + " in ..." + text.Substring(Math.Max(0, m.Index - 160), Math.Min(text.Length - Math.Max(0, m.Index - 160), 200)));
                     }
                 }
             }
@@ -118,6 +119,7 @@ namespace Halcyon.WireCompare.Tests
         public void The_capture_holds_one_packet_of_every_message_class()
         {
             int all = Enum.GetValues<PacketType>().Length - 1;
+            TestContext.Out.WriteLine("canary capture: " + _canary.Built + " message classes built, " + _canary.Skipped + " skipped: " + string.Join(", ", _canary.SkippedNames));
             Assert.That(_canary.Built + _canary.Skipped, Is.EqualTo(all));
             Assert.That(_canary.Skipped, Is.LessThanOrEqualTo(all / 50), "too many message classes could not be built: " + string.Join(", ", _canary.SkippedNames));
             Assert.That(_signature.Header.Packets, Is.GreaterThanOrEqualTo(_canary.Built));

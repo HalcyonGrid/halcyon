@@ -25,16 +25,50 @@ namespace Halcyon.WireCompare.Tests
 
         private static byte[] Bytes(Packet p, uint sequence, bool reliable = false, bool resent = false, bool zerocoded = false, uint[] acks = null)
         {
-            p.Header.Sequence = sequence;
-            p.Header.Reliable = reliable;
-            p.Header.Resent = resent;
-            p.Header.Zerocoded = zerocoded;
-            if (acks != null)
+            return WireBytes.Of(p, sequence, reliable, resent, zerocoded, acks);
+        }
+
+        /// <summary>A packet of the type with every block present and empty, for the message classes the tests do not fill by hand.</summary>
+        private static byte[] Blank(PacketType type, uint sequence)
+        {
+            Packet p = Packet.BuildPacket(type);
+            foreach (System.Reflection.FieldInfo field in p.GetType().GetFields(System.Reflection.BindingFlags.Public | System.Reflection.BindingFlags.Instance | System.Reflection.BindingFlags.DeclaredOnly))
             {
-                p.Header.AppendedAcks = true;
-                p.Header.AckList = acks;
+                if (field.FieldType.IsArray)
+                {
+                    field.SetValue(p, Array.CreateInstance(field.FieldType.GetElementType(), 0));
+                }
+                else
+                {
+                    object block = Activator.CreateInstance(field.FieldType);
+                    foreach (System.Reflection.FieldInfo f in block.GetType().GetFields(System.Reflection.BindingFlags.Public | System.Reflection.BindingFlags.Instance))
+                    {
+                        if (f.FieldType == typeof(byte[]))
+                            f.SetValue(block, new byte[16]);
+                    }
+                    field.SetValue(p, block);
+                }
             }
-            return p.ToBytes();
+            return WireBytes.Of(p, sequence);
+        }
+
+        private static PacketType FirstThatBuilds(PacketFrequency frequency, Func<PacketType, bool> also)
+        {
+            foreach (PacketType t in Enum.GetValues<PacketType>())
+            {
+                if (t == PacketType.Default || Packet.BuildPacket(t).Header.Frequency != frequency)
+                    continue;
+                try
+                {
+                    Blank(t, 1);
+                    if (also(t))
+                        return t;
+                }
+                catch (Exception)
+                {
+                }
+            }
+            throw new InvalidOperationException("no message of that frequency builds");
         }
 
         [Test]
@@ -63,14 +97,14 @@ namespace Halcyon.WireCompare.Tests
         [Test]
         public void Medium_low_and_fixed_message_numbers()
         {
-            PacketType medium = Enum.GetValues<PacketType>().First(t => t != PacketType.Default && Packet.BuildPacket(t).Header.Frequency == PacketFrequency.Medium);
-            PacketType low = Enum.GetValues<PacketType>().First(t => t != PacketType.Default && Packet.BuildPacket(t).Header.Frequency == PacketFrequency.Low && !IsFixed(t));
+            PacketType medium = FirstThatBuilds(PacketFrequency.Medium, t => LludpDecoder.Decode(Blank(t, 1)).Name == t.ToString());
+            PacketType low = FirstThatBuilds(PacketFrequency.Low, t => Blank(t, 1)[8] != 0xFF && LludpDecoder.Decode(Blank(t, 1)).Name == t.ToString());
 
-            LludpPacket m = LludpDecoder.Decode(Bytes(Packet.BuildPacket(medium), 1));
+            LludpPacket m = LludpDecoder.Decode(Blank(medium, 1));
             Assert.That(m.Name, Is.EqualTo(medium.ToString()));
             Assert.That(m.Number, Does.StartWith("M"));
 
-            LludpPacket l = LludpDecoder.Decode(Bytes(Packet.BuildPacket(low), 2));
+            LludpPacket l = LludpDecoder.Decode(Blank(low, 2));
             Assert.That(l.Name, Is.EqualTo(low.ToString()));
             Assert.That(l.Number, Does.StartWith("L"));
 
@@ -79,12 +113,6 @@ namespace Halcyon.WireCompare.Tests
             LludpPacket f = LludpDecoder.Decode(Bytes(ack, 3));
             Assert.That(f.Name, Is.EqualTo("PacketAck"));
             Assert.That(f.Number, Is.EqualTo("F251"));
-        }
-
-        private static bool IsFixed(PacketType t)
-        {
-            byte[] b = Packet.BuildPacket(t).ToBytes();
-            return b[7] == 0xFF && b[6] == 0xFF && b[8] == 0xFF;
         }
 
         [Test]

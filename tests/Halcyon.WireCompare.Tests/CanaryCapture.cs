@@ -3,6 +3,7 @@ using System.Collections.Generic;
 using System.Linq;
 using System.Reflection;
 using System.Text;
+using Halcyon.WireCompare;
 using LibreMetaverse;
 using LibreMetaverse.Packets;
 
@@ -168,13 +169,22 @@ namespace Halcyon.WireCompare.Tests
                 {
                     p = Packet.BuildPacket(type);
                     Fill(p);
-                    p.Header.Sequence = (uint)(1000 + index);
-                    wire = p.ToBytes();
+                    // The packet as the region puts it on the wire: zero-encoded when its header says so.
+                    wire = WireBytes.Of(p, (uint)(1000 + index), reliable: p.Header.Reliable, zerocoded: p.Header.Zerocoded);
                 }
                 catch (Exception)
                 {
                     Skipped++;
                     SkippedNames.Add(type.ToString());
+                    continue;
+                }
+
+                string reason = Unfaithful(p, wire);
+                if (reason != null)
+                {
+                    // LibreMetaverse's own codec does not read back what it wrote for this class, so a value seeded in one field would surface in another and say nothing about the reducer.
+                    Skipped++;
+                    SkippedNames.Add(type + " (not faithful: " + reason + ")");
                     continue;
                 }
 
@@ -194,6 +204,42 @@ namespace Halcyon.WireCompare.Tests
             }
 
             Bytes = s.ToPcapng();
+        }
+
+        /// <summary>Null when decoding the bytes gives back the very field values that were written (byte arrays compared on the length the wire kept); otherwise what differed.</summary>
+        private static string Unfaithful(Packet original, byte[] wire)
+        {
+            Packet decoded = Lludp.LludpDecoder.Decode(wire).Message;
+            if (decoded == null || decoded.GetType() != original.GetType())
+                return "decoded as another type";
+            foreach (FieldInfo field in original.GetType().GetFields(BindingFlags.Public | BindingFlags.Instance | BindingFlags.DeclaredOnly))
+            {
+                object a = field.GetValue(original);
+                object b = field.GetValue(decoded);
+                Array[] pair = a is Array aa ? new[] { aa, b as Array } : new[] { new[] { a }, new[] { b } };
+                if (pair[1] == null || pair[0].Length != pair[1].Length)
+                    return field.Name + " block count";
+                for (int i = 0; i < pair[0].Length; i++)
+                {
+                    foreach (FieldInfo f in pair[0].GetValue(i).GetType().GetFields(BindingFlags.Public | BindingFlags.Instance))
+                    {
+                        object x = f.GetValue(pair[0].GetValue(i));
+                        object y = f.GetValue(pair[1].GetValue(i));
+                        if (x is byte[] bx)
+                        {
+                            byte[] by = y as byte[];
+                            if (by == null || by.Length > bx.Length || !bx.AsSpan(0, by.Length).SequenceEqual(by))
+                                return field.Name + "." + f.Name + " bytes";
+                        }
+                        else if (!Equals(x, y))
+                        {
+                            return field.Name + "." + f.Name + " " + x + " != " + y;
+                        }
+                    }
+                }
+            }
+
+            return null;
         }
 
         private static uint IpValue(string dotted)

@@ -1,0 +1,448 @@
+using System;
+using System.Collections.Concurrent;
+using System.Collections.Generic;
+using System.Linq;
+using System.Reflection;
+using LibreMetaverse;
+using LibreMetaverse.Packets;
+
+namespace Halcyon.WireCompare.Signature
+{
+    /// <summary>What the walk of one packet may learn from and change: the aliases, the owner's agent id and the own avatar's local id on each circuit.</summary>
+    internal sealed class ReducerState
+    {
+        public ReducerState(int maxAliasSlots)
+        {
+            Aliases = new AliasTable(maxAliasSlots);
+        }
+
+        public AliasTable Aliases { get; }
+
+        /// <summary>The owner's agent id: the one the viewer puts in its own messages.</summary>
+        public UUID? AgentId { get; set; }
+
+        public UUID? SessionId { get; set; }
+
+        /// <summary>The owner's own avatar's local id on each circuit (learned from the <c>ObjectUpdate</c> whose full id is the agent id).</summary>
+        public Dictionary<int, uint> SelfLocal { get; } = new Dictionary<int, uint>();
+    }
+
+    /// <summary>
+    /// The shape of a message: its blocks and, for each field, what a signature may say about it (<see cref="FieldPolicy"/>). Written once, by reflection over LibreMetaverse's
+    /// message classes (a message is a set of block fields, each a block or an array of blocks, each block a set of public fields), so every message class is covered and none is skipped.
+    /// </summary>
+    internal static class ShapeWalker
+    {
+        private sealed class BlockInfo
+        {
+            public string Name;
+            public FieldInfo PacketField;
+            public bool IsArray;
+            public FieldInfo[] Fields;
+            public FieldKind[] Kinds;
+        }
+
+        private static readonly ConcurrentDictionary<Type, BlockInfo[]> Cache = new ConcurrentDictionary<Type, BlockInfo[]>();
+        private const int DistinctCap = 1024;
+
+        private static BlockInfo[] InfoOf(Type packetType)
+        {
+            return Cache.GetOrAdd(packetType, t =>
+            {
+                List<BlockInfo> blocks = new List<BlockInfo>();
+                foreach (FieldInfo f in t.GetFields(BindingFlags.Public | BindingFlags.Instance | BindingFlags.DeclaredOnly))
+                {
+                    Type blockType = f.FieldType.IsArray ? f.FieldType.GetElementType() : f.FieldType;
+                    FieldInfo[] fields = blockType.GetFields(BindingFlags.Public | BindingFlags.Instance);
+                    blocks.Add(new BlockInfo
+                    {
+                        Name = f.Name,
+                        PacketField = f,
+                        IsArray = f.FieldType.IsArray,
+                        Fields = fields,
+                        Kinds = fields.Select(FieldPolicy.KindOf).ToArray(),
+                    });
+                }
+
+                return blocks.ToArray();
+            });
+        }
+
+        private static object[] Instances(BlockInfo block, Packet packet)
+        {
+            object value = block.PacketField.GetValue(packet);
+            if (value == null)
+                return Array.Empty<object>();
+            if (block.IsArray)
+                return ((Array)value).Cast<object>().Where(o => o != null).ToArray();
+            return new[] { value };
+        }
+
+        /// <summary>
+        /// Learns the owner's roles from a message the viewer sent: <c>UseCircuitCode</c> names the agent and the session, and every other message the viewer sends opens with them in its
+        /// <c>AgentData</c> block.
+        /// </summary>
+        public static void LearnRoles(Packet packet, bool outbound, ReducerState state)
+        {
+            if (!outbound)
+                return;
+
+            UUID agent = UUID.Zero;
+            UUID session = UUID.Zero;
+            if (packet is UseCircuitCodePacket ucc)
+            {
+                agent = ucc.CircuitCode.ID;
+                session = ucc.CircuitCode.SessionID;
+            }
+            else
+            {
+                foreach (BlockInfo block in InfoOf(packet.GetType()))
+                {
+                    if (block.Name != "AgentData" || block.IsArray)
+                        continue;
+                    object data = block.PacketField.GetValue(packet);
+                    if (data == null)
+                        continue;
+                    foreach (FieldInfo f in block.Fields)
+                    {
+                        if (f.FieldType != typeof(UUID))
+                            continue;
+                        if (f.Name == "AgentID")
+                            agent = (UUID)f.GetValue(data);
+                        else if (f.Name == "SessionID")
+                            session = (UUID)f.GetValue(data);
+                    }
+                }
+            }
+
+            if (agent != UUID.Zero && state.AgentId == null)
+            {
+                state.AgentId = agent;
+                state.Aliases.SetRole(agent, "self");
+            }
+
+            if (session != UUID.Zero && state.SessionId == null)
+            {
+                state.SessionId = session;
+                state.Aliases.SetRole(session, "session");
+            }
+        }
+
+        /// <summary>Walks the message and adds its blocks to the record's shape. The own avatar's terse update, when the message carries one, goes into <c>record.Own</c>.</summary>
+        public static void Walk(Packet packet, int circuit, ReducerState state, PacketRecord record)
+        {
+            foreach (BlockInfo block in InfoOf(packet.GetType()))
+            {
+                object[] instances = Instances(block, packet);
+                BlockShape shape = new BlockShape { Name = block.Name, Count = instances.Length };
+                if (!Special(packet, block, instances, circuit, state, shape, record))
+                    Generic(block, instances, state, shape);
+                record.Shape.Add(shape);
+            }
+        }
+
+        private static void Generic(BlockInfo block, object[] instances, ReducerState state, BlockShape shape)
+        {
+            for (int i = 0; i < block.Fields.Length; i++)
+            {
+                FieldAccumulator acc = new FieldAccumulator(block.Fields[i], block.Kinds[i]);
+                foreach (object instance in instances)
+                    acc.Add(block.Fields[i].GetValue(instance), state);
+                FieldShape field = acc.ToShape();
+                if (field != null)
+                    shape.Fields.Add(field);
+            }
+        }
+
+        #region The messages that carry other people
+
+        /// <summary>
+        /// The object messages and the avatar messages keep, for a block that is not the owner's own avatar's, only its alias, its kind, its flags and its size, and the
+        /// coarse locations keep only counts. Returns true when the block was handled here.
+        /// </summary>
+        private static bool Special(Packet packet, BlockInfo block, object[] instances, int circuit, ReducerState state, BlockShape shape, PacketRecord record)
+        {
+            switch (packet)
+            {
+                case ObjectUpdatePacket when block.Name == "ObjectData":
+                    foreach (ObjectUpdatePacket.ObjectDataBlock b in instances)
+                    {
+                        if (state.AgentId != null && b.FullID == state.AgentId.Value)
+                        {
+                            state.SelfLocal[circuit] = b.ID;
+                            state.Aliases.SetSelfLocal(circuit, b.ID);
+                        }
+
+                        shape.Objects.Add(new ObjectEntry { Alias = state.Aliases.LocalAlias(circuit, b.ID), Kind = b.PCode, Flags = b.UpdateFlags, Size = b.ObjectData?.Length ?? 0 });
+                    }
+
+                    return true;
+
+                case ImprovedTerseObjectUpdatePacket terse when block.Name == "ObjectData":
+                    foreach (ImprovedTerseObjectUpdatePacket.ObjectDataBlock b in instances)
+                    {
+                        uint? local = TerseDecoder.LocalId(b.Data);
+                        bool avatar = b.Data != null && b.Data.Length > 5 && b.Data[5] != 0;
+                        shape.Objects.Add(new ObjectEntry
+                        {
+                            Alias = local.HasValue ? state.Aliases.LocalAlias(circuit, local.Value) : state.Aliases.LocalAlias(circuit, 0),
+                            Kind = avatar ? 47 : (int?)null,
+                            Flags = b.Data != null && b.Data.Length > 4 ? (uint?)b.Data[4] : null,
+                            Size = (b.Data?.Length ?? 0) + (b.TextureEntry?.Length ?? 0),
+                        });
+
+                        if (local.HasValue && state.SelfLocal.TryGetValue(circuit, out uint mine) && mine == local.Value)
+                        {
+                            TerseBlock decoded = TerseDecoder.Decode(b.Data);
+                            if (decoded != null)
+                            {
+                                record.Own = new OwnUpdate
+                                {
+                                    Position = decoded.Position,
+                                    Velocity = decoded.Velocity,
+                                    Acceleration = decoded.Acceleration,
+                                    Rotation = decoded.Rotation,
+                                    AngularVelocity = decoded.AngularVelocity,
+                                    TimeDilation = terse.RegionData.TimeDilation / 65535.0,
+                                };
+                            }
+                        }
+                    }
+
+                    return true;
+
+                case ObjectUpdateCompressedPacket when block.Name == "ObjectData":
+                    foreach (ObjectUpdateCompressedPacket.ObjectDataBlock b in instances)
+                    {
+                        // The compressed form opens with the full id (16), the local id (4) and the PCode (1).
+                        byte[] data = b.Data;
+                        uint local = 0;
+                        int? kind = null;
+                        if (data != null && data.Length >= 21)
+                        {
+                            UUID full = new UUID(data, 0);
+                            local = System.Buffers.Binary.BinaryPrimitives.ReadUInt32LittleEndian(data.AsSpan(16));
+                            kind = data[20];
+                            if (state.AgentId != null && full == state.AgentId.Value)
+                            {
+                                state.SelfLocal[circuit] = local;
+                                state.Aliases.SetSelfLocal(circuit, local);
+                            }
+                        }
+
+                        shape.Objects.Add(new ObjectEntry { Alias = state.Aliases.LocalAlias(circuit, local), Kind = kind, Flags = b.UpdateFlags, Size = data?.Length ?? 0 });
+                    }
+
+                    return true;
+
+                case ObjectUpdateCachedPacket when block.Name == "ObjectData":
+                    foreach (ObjectUpdateCachedPacket.ObjectDataBlock b in instances)
+                        shape.Objects.Add(new ObjectEntry { Alias = state.Aliases.LocalAlias(circuit, b.ID), Flags = b.UpdateFlags, Size = 0 });
+                    return true;
+
+                case KillObjectPacket when block.Name == "ObjectData":
+                    foreach (KillObjectPacket.ObjectDataBlock b in instances)
+                        shape.Objects.Add(new ObjectEntry { Alias = state.Aliases.LocalAlias(circuit, b.ID), Size = 0 });
+                    return true;
+
+                case AvatarAnimationPacket animation:
+                    if (block.Name == "AnimationSourceList" || block.Name == "PhysicalAvatarEventList")
+                        return true;
+                    if (block.Name == "AnimationList")
+                        return !(state.AgentId != null && animation.Sender.ID == state.AgentId.Value);
+                    return false;
+
+                case CoarseLocationUpdatePacket:
+                    return true;
+
+                default:
+                    return false;
+            }
+        }
+
+        #endregion
+
+        #region Field summaries
+
+        private sealed class FieldAccumulator
+        {
+            private readonly FieldInfo _field;
+            private readonly FieldKind _kind;
+            private readonly bool _isFloat;
+            private readonly bool _isSingle;
+            private int _set;
+            private bool _any;
+            private readonly HashSet<decimal> _ints = new HashSet<decimal>();
+            private readonly HashSet<double> _floats = new HashSet<double>();
+            private readonly List<AliasRef> _aliases = new List<AliasRef>();
+            private decimal _intMin;
+            private decimal _intMax;
+            private double _floatMin;
+            private double _floatMax;
+            private int _lengthMin = int.MaxValue;
+            private int _lengthMax;
+
+            public FieldAccumulator(FieldInfo field, FieldKind kind)
+            {
+                _field = field;
+                _kind = kind;
+                _isFloat = field.FieldType == typeof(float) || field.FieldType == typeof(double);
+                _isSingle = field.FieldType == typeof(float);
+            }
+
+            public void Add(object value, ReducerState state)
+            {
+                switch (_kind)
+                {
+                    case FieldKind.Number:
+                        AddNumber(value);
+                        break;
+
+                    case FieldKind.Alias:
+                        if (value is UUID id)
+                        {
+                            if (id == UUID.Zero)
+                                break;
+                            _set++;
+                            AddAlias(state.Aliases.Alias(id));
+                        }
+                        else if (value is ulong handle && handle != 0)
+                        {
+                            _set++;
+                            AddAlias(state.Aliases.RegionAlias(handle));
+                        }
+
+                        break;
+
+                    case FieldKind.Bytes:
+                    {
+                        int length = (value as byte[])?.Length ?? 0;
+                        if (length > 0)
+                            _set++;
+                        _lengthMin = Math.Min(_lengthMin, length);
+                        _lengthMax = Math.Max(_lengthMax, length);
+                        break;
+                    }
+
+                    default:
+                        if (IsNonDefault(value))
+                            _set++;
+                        break;
+                }
+            }
+
+            private static bool IsNonDefault(object value)
+            {
+                switch (value)
+                {
+                    case null:
+                        return false;
+                    case bool flag:
+                        return flag;
+                    case float f:
+                        return !float.IsFinite(f) || f != 0;
+                    case double d:
+                        return !double.IsFinite(d) || d != 0;
+                }
+
+                Type t = value.GetType();
+                if (t.IsPrimitive)
+                    return Convert.ToDecimal(value) != 0;
+                return !value.Equals(Activator.CreateInstance(t));
+            }
+
+            private void AddAlias(AliasRef alias)
+            {
+                if (_aliases.Count < DistinctCap && !_aliases.Contains(alias))
+                    _aliases.Add(alias);
+            }
+
+            private void AddNumber(object value)
+            {
+                if (_isFloat)
+                {
+                    double d = Convert.ToDouble(value);
+                    if (!double.IsFinite(d))
+                    {
+                        _set++;
+                        return;
+                    }
+
+                    if (d != 0)
+                        _set++;
+                    if (!_any)
+                    {
+                        _floatMin = _floatMax = d;
+                    }
+                    else
+                    {
+                        _floatMin = Math.Min(_floatMin, d);
+                        _floatMax = Math.Max(_floatMax, d);
+                    }
+
+                    _any = true;
+                    if (_floats.Count < DistinctCap)
+                        _floats.Add(d);
+                    return;
+                }
+
+                decimal v = value is bool flag ? (flag ? 1 : 0) : Convert.ToDecimal(value);
+                if (v != 0)
+                    _set++;
+                if (!_any)
+                {
+                    _intMin = _intMax = v;
+                }
+                else
+                {
+                    _intMin = Math.Min(_intMin, v);
+                    _intMax = Math.Max(_intMax, v);
+                }
+
+                _any = true;
+                if (_ints.Count < DistinctCap)
+                    _ints.Add(v);
+            }
+
+            /// <summary>The field's summary, or null when it was at its default in every block (a field that is absent is at its default).</summary>
+            public FieldShape ToShape()
+            {
+                if (_set == 0)
+                    return null;
+                FieldShape shape = new FieldShape { Name = _field.Name, Kind = _kind, Set = _set, IsFloat = _isFloat, IsSingle = _isSingle };
+                switch (_kind)
+                {
+                    case FieldKind.Number:
+                        if (_isFloat)
+                        {
+                            shape.Distinct = _floats.Count;
+                            shape.FloatMin = _floatMin;
+                            shape.FloatMax = _floatMax;
+                        }
+                        else
+                        {
+                            shape.Distinct = _ints.Count;
+                            shape.IntMin = _intMin;
+                            shape.IntMax = _intMax;
+                        }
+
+                        break;
+
+                    case FieldKind.Alias:
+                        shape.Distinct = _aliases.Count;
+                        shape.Aliases.AddRange(_aliases.Take(Limits.AliasesPerField));
+                        break;
+
+                    case FieldKind.Bytes:
+                        shape.LengthMin = _lengthMin == int.MaxValue ? 0 : _lengthMin;
+                        shape.LengthMax = _lengthMax;
+                        break;
+                }
+
+                return shape;
+            }
+        }
+
+        #endregion
+    }
+}
