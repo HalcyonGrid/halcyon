@@ -208,15 +208,6 @@ namespace Halcyon.Data.Null
                 m_terrainMaterials.Remove(regionID);
         }
 
-#if USE_REGION_ENVIRONMENT_DATA
-        public RegionEnvironmentData LoadRegionEnvironmentData(UUID regionID)
-        {
-            return null;
-        }
-        public void StoreRegionEnvironmentData(RegionEnvironmentData env)
-        {
-        }
-#endif
         #endregion
     }
 }

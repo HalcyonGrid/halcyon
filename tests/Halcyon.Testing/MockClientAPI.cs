@@ -458,7 +458,6 @@ namespace Halcyon.Testing
 
         public event SetScriptRunning OnSetScriptRunning;
 
-        public event TerrainUnacked OnUnackedTerrain;
 
         public event ActivateGestures OnActivateGestures;
 
@@ -494,7 +493,6 @@ namespace Halcyon.Testing
 
         public event TeleportLureRequest OnTeleportLureRequest;
 
-        public event NetworkStats OnNetworkStatsUpdate;
 
         public event ClassifiedInfoRequest OnClassifiedInfoRequest;
 

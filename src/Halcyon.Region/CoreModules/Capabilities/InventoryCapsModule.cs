@@ -175,7 +175,6 @@ namespace Halcyon.Region.CoreModules.Capabilities
             private UUID m_agentID;
             private Caps m_Caps;
             private Scene m_Scene;
-            private IHttpServer m_httpServer;
             private string m_regionName;
             private AssetStore m_assetCache;
             private InventoryProviders m_inventoryProviderSelector;
@@ -186,7 +185,6 @@ namespace Halcyon.Region.CoreModules.Capabilities
                 m_agentID = agentID;
                 m_Caps = caps;
                 m_Scene = scene;
-                m_httpServer = m_Caps.HttpListener;
                 m_regionName = m_Scene.RegionInfo.RegionName;
                 m_assetCache = m_Scene.CommsManager.AssetCache;
                 m_inventoryProviderSelector = ProviderRegistry.Instance.Get<InventoryProviders>();

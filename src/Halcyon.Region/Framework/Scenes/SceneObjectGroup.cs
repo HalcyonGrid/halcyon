@@ -59,7 +59,6 @@ namespace Halcyon.Region.Framework.Scenes
         public int Handle;
     }
 
-    public delegate void PrimCountTaintedDelegate();
 
     /// <summary>
     /// A scene object group is conceptually an object in the scene.  The object is constituted of SceneObjectParts

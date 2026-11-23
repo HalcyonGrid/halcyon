@@ -64,27 +64,13 @@ namespace Halcyon.Region.Framework.Scenes
 
         protected RegionCommsListener regionCommsHost;
 
-        protected List<UUID> m_agentsInTransit;
-
-        public event AgentCrossing OnAvatarCrossingIntoRegion;
         public event ExpectUserDelegate OnExpectUser;
-        public event ExpectPrimDelegate OnExpectPrim;
-        public event CloseAgentConnection OnCloseAgentConnection;
-        public event PrimCrossing OnPrimCrossingIntoRegion;
-        public event RegionUp OnRegionUp;
-        public event ChildAgentUpdate OnChildAgentUpdate;
         //public event RemoveKnownRegionsFromAvatarList OnRemoveKnownRegionFromAvatar;
         public event LogOffUser OnLogOffUser;
         public event GetLandData OnGetLandData;
         public event GetLandDataByID OnGetLandDataByID;
 
-        private AgentCrossing handlerAvatarCrossingIntoRegion = null; // OnAvatarCrossingIntoRegion;
         private ExpectUserDelegate handlerExpectUser = null; // OnExpectUser;
-        private ExpectPrimDelegate handlerExpectPrim = null; // OnExpectPrim;
-        private CloseAgentConnection handlerCloseAgentConnection = null; // OnCloseAgentConnection;
-        private PrimCrossing handlerPrimCrossingIntoRegion = null; // OnPrimCrossingIntoRegion;
-        private RegionUp handlerRegionUp = null; // OnRegionUp;
-        private ChildAgentUpdate handlerChildAgentUpdate = null; // OnChildAgentUpdate;
         //private RemoveKnownRegionsFromAvatarList handlerRemoveKnownRegionFromAvatar = null; // OnRemoveKnownRegionFromAvatar;
         private LogOffUser handlerLogOffUser = null;
         private GetLandData handlerGetLandData = null; // OnGetLandData
@@ -95,7 +81,6 @@ namespace Halcyon.Region.Framework.Scenes
         public SceneCommunicationService(CommunicationsManager commsMan)
         {
             m_commsProvider = commsMan;
-            m_agentsInTransit = new List<UUID>();
         }
 
         public void UnitTest_SetCommsOut(IInterregionCommsOut comms_out)
@@ -121,12 +106,7 @@ namespace Halcyon.Region.Framework.Scenes
                 //m_log.Info("[INTER]: " + debugRegionName + ": SceneCommunicationService: registered with gridservice and got" + regionCommsHost.ToString());
 
                 regionCommsHost.debugRegionName = regionInfos.RegionName;
-                regionCommsHost.OnExpectPrim += IncomingPrimCrossing;
                 regionCommsHost.OnExpectUser += NewUserConnection;
-                regionCommsHost.OnAvatarCrossingIntoRegion += AgentCrossing;
-                regionCommsHost.OnCloseAgentConnection += CloseConnection;
-                regionCommsHost.OnRegionUp += newRegionUp;
-                regionCommsHost.OnChildAgentUpdate += ChildAgentUpdate;
                 regionCommsHost.OnLogOffUser += GridLogOffUser;
                 regionCommsHost.OnGetLandData += FetchLandData;
                 regionCommsHost.OnGetLandDataByID += FetchLandDataByID;
@@ -147,12 +127,7 @@ namespace Halcyon.Region.Framework.Scenes
             if (regionCommsHost != null)
             {
                 regionCommsHost.OnLogOffUser -= GridLogOffUser;
-                regionCommsHost.OnChildAgentUpdate -= ChildAgentUpdate;
-                regionCommsHost.OnRegionUp -= newRegionUp;
                 regionCommsHost.OnExpectUser -= NewUserConnection;
-                regionCommsHost.OnExpectPrim -= IncomingPrimCrossing;
-                regionCommsHost.OnAvatarCrossingIntoRegion -= AgentCrossing;
-                regionCommsHost.OnCloseAgentConnection -= CloseConnection;
                 regionCommsHost.OnGetLandData -= FetchLandData;
                 regionCommsHost.OnGetLandDataByID -= FetchLandDataByID;
                 
@@ -196,72 +171,6 @@ namespace Halcyon.Region.Framework.Scenes
             {
                 handlerLogOffUser(AgentID, RegionSecret, message);
             }
-        }
-
-        protected bool newRegionUp(RegionInfo region)
-        {
-            handlerRegionUp = OnRegionUp;
-            if (handlerRegionUp != null)
-            {
-                //m_log.Info("[INTER]: " + debugRegionName + ": SceneCommunicationService: newRegionUp Fired for User:" + region.RegionName);
-                handlerRegionUp(region);
-            }
-            return true;
-        }
-
-        protected bool ChildAgentUpdate(ChildAgentDataUpdate cAgentData)
-        {
-            handlerChildAgentUpdate = OnChildAgentUpdate;
-            if (handlerChildAgentUpdate != null)
-                handlerChildAgentUpdate(cAgentData);
-
-
-            return true;
-        }
-
-        protected void AgentCrossing(UUID agentID, Vector3 position, bool isFlying)
-        {
-            handlerAvatarCrossingIntoRegion = OnAvatarCrossingIntoRegion;
-            if (handlerAvatarCrossingIntoRegion != null)
-            {
-                handlerAvatarCrossingIntoRegion(agentID, position, isFlying);
-            }
-        }
-
-        protected bool IncomingPrimCrossing(UUID primID, String objXMLData, int XMLMethod)
-        {
-            handlerExpectPrim = OnExpectPrim;
-            if (handlerExpectPrim != null)
-            {
-                return handlerExpectPrim(primID, objXMLData, XMLMethod);
-            }
-            else
-            {
-                return false;
-            }
-
-        }
-
-        protected void PrimCrossing(UUID primID, Vector3 position, bool isPhysical)
-        {
-            handlerPrimCrossingIntoRegion = OnPrimCrossingIntoRegion;
-            if (handlerPrimCrossingIntoRegion != null)
-            {
-                handlerPrimCrossingIntoRegion(primID, position, isPhysical);
-            }
-        }
-
-        protected bool CloseConnection(UUID agentID)
-        {
-            m_log.Debug("[INTERREGION]: Incoming Agent Close Request for agent: " + agentID);
-
-            handlerCloseAgentConnection = OnCloseAgentConnection;
-            if (handlerCloseAgentConnection != null)
-            {
-                return handlerCloseAgentConnection(agentID);
-            }
-            
-            return false;
         }
 
         protected LandData FetchLandData(uint x, uint y)
@@ -400,39 +309,6 @@ namespace Halcyon.Region.Framework.Scenes
         }
 
         
-
-        public bool WaitForCallback(UUID id)
-        {
-//            return false;   // for testing failures
-            int count = 100;
-
-            int now = NextTickCheck(0, String.Empty); 
-            lock (m_agentsInTransit)
-            {
-                now = NextTickCheck(now, "[SCENE COMM]: WaitForCallback - lock (m_agentsInTransit)");
-                while (m_agentsInTransit.Contains(id) && count-- > 0)
-                {
-                    Monitor.Wait(m_agentsInTransit, 100);
-                }
-            }
-            now = NextTickCheck(now, "[SCENE COMM]: WaitForCallback Wait");
-            if (count > 0)
-                return true;
-            else
-                return false;
-        }
-
-        private int NextTickCheck(int then, string msg)
-        {
-            int now = Environment.TickCount;
-            if (then != 0)
-            {
-                int elapsed = now - then;
-                if (elapsed >= 1000)
-                    m_log.WarnFormat("{0} {1}ms", msg, elapsed);
-            }
-            return now;
-        }
 
         public Dictionary<string, string> GetGridSettings()
         {

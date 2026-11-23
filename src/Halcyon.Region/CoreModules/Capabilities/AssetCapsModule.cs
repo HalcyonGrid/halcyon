@@ -56,7 +56,6 @@ namespace Halcyon.Region.CoreModules.Capabilities
             LogManager.GetLogger(MethodBase.GetCurrentMethod().DeclaringType);
 
         private Scene m_Scene;
-        private AssetStore m_AssetCache;
 
         private ApertureRegionSettings m_settings;
         private string[] m_explicitInstances;
@@ -135,7 +134,6 @@ namespace Halcyon.Region.CoreModules.Capabilities
         public void AddRegion(Scene pScene)
         {
             m_Scene = pScene;
-            m_AssetCache = m_Scene.CommsManager.AssetCache;
         }
 
         public void RemoveRegion(Scene scene)
@@ -143,7 +141,6 @@ namespace Halcyon.Region.CoreModules.Capabilities
             m_Scene.EventManager.OnRegisterCaps -= RegisterCaps;
             m_Scene.EventManager.OnDeregisterCaps -= DeregisterCaps;
             m_Scene = null;
-            m_AssetCache = null;
             m_control?.Dispose();
         }
 

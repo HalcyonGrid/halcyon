@@ -2392,9 +2392,6 @@ namespace PrimMesher
             }
         }
 
-#if VERTEX_INDEXER
-#endif
-
         /// <summary>
         /// Scales the mesh
         /// </summary>

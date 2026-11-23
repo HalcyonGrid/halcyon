@@ -33,7 +33,6 @@ using Halcyon.Framework;
 
 namespace Halcyon.Region.Framework.Scenes
 {
-    public delegate bool BoolDelegate();
 
     public abstract class EntityBase : ISceneEntity
     {

@@ -238,7 +238,6 @@ namespace Halcyon.Region.ClientStack.LindenUDP
         private UUIDNameRequest handlerUUIDGroupNameRequest;
 
         private RequestObjectPropertiesFamily handlerObjectGroupRequest;
-        private NetworkStats handlerNetworkStatsUpdate;
 
 
         private readonly IGroupsModule m_GroupsModule;
@@ -777,29 +776,6 @@ namespace Halcyon.Region.ClientStack.LindenUDP
 
         # region Packet Handling
 
-        public void PopulateStats(int inPackets, int outPackets, int unAckedBytes)
-        {
-            handlerNetworkStatsUpdate = OnNetworkStatsUpdate;
-            if (handlerNetworkStatsUpdate != null)
-            {
-                handlerNetworkStatsUpdate(inPackets, outPackets, unAckedBytes);
-            }
-        }
-
-        public static bool AddPacketHandler(PacketType packetType, PacketMethod handler)
-        {
-            bool result = false;
-            lock (PacketHandlers)
-            {
-                if (!PacketHandlers.ContainsKey(packetType))
-                {
-                    PacketHandlers.Add(packetType, handler);
-                    result = true;
-                }
-            }
-            return result;
-        }
-
         public bool AddGenericPacketHandler(string MethodName, GenericMessage handler)
         {
             MethodName = MethodName.ToLowerInvariant().Trim();
@@ -1262,9 +1238,6 @@ namespace Halcyon.Region.ClientStack.LindenUDP
         public event GetScriptRunning OnGetScriptRunning;
         public event SetScriptRunning OnSetScriptRunning;
 
-#pragma warning disable CS0067 // Part of IClientAPI; the region subscribes, but this client never raises it.
-        public event TerrainUnacked OnUnackedTerrain;   // not used
-#pragma warning restore CS0067
 
         public event ActivateGestures OnActivateGestures;
         public event DeactivateGestures OnDeactivateGestures;
@@ -1287,7 +1260,6 @@ namespace Halcyon.Region.ClientStack.LindenUDP
 
         public event StartLure OnStartLure;
         public event TeleportLureRequest OnTeleportLureRequest;
-        public event NetworkStats OnNetworkStatsUpdate;
 
         public event ClassifiedInfoRequest OnClassifiedInfoRequest;
         public event ClassifiedInfoUpdate OnClassifiedInfoUpdate;
@@ -1341,10 +1313,6 @@ namespace Halcyon.Region.ClientStack.LindenUDP
         public event GodlikeMessage OnGodlikeMessage;
 
         public event GodlikeMessage OnEstateTelehubRequest;
-
-        public void ActivateGesture(UUID assetId, UUID gestureId)
-        {
-        }
 
         public void DeactivateGesture(UUID assetId, UUID gestureId)
         {
@@ -4558,63 +4526,6 @@ namespace Halcyon.Region.ClientStack.LindenUDP
         }
 
         /// <summary>
-        ///
-        /// </summary>
-        /// <param name="localID"></param>
-        /// <param name="position"></param>
-        /// <param name="rotation"></param>
-        /// <returns></returns>
-        protected ImprovedTerseObjectUpdatePacket.ObjectDataBlock CreatePrimImprovedBlock(uint localID,
-                                                                                          Vector3 position,
-                                                                                          Quaternion rotation,
-                                                                                          Vector3 velocity,
-                                                                                          Vector3 rotationalvelocity,
-                                                                                          Vector3 acceleration,
-                                                                                          byte state,
-                                                                                          int attachPoint)
-        {
-            byte[] bytes = new byte[44];
-
-            int pos = 0;
-            ImprovedTerseObjectUpdatePacket.ObjectDataBlock dat = PacketPool.GetDataBlock<ImprovedTerseObjectUpdatePacket.ObjectDataBlock>();
-            dat.TextureEntry = new byte[0];
-            Utils.UIntToBytes(localID, bytes, pos);
-            pos += 4;
-
-            bytes[pos++] = (byte)((attachPoint % 16) * 16 + (attachPoint / 16));
-            pos++;
-
-            // Position
-            position.ToBytes(bytes, pos);
-            pos += 12;
-
-            // Velocity
-            Utils.UInt16ToBytes(Utils.FloatToUInt16(velocity.X, -128.0f, 128.0f), bytes, pos); pos += 2;
-            Utils.UInt16ToBytes(Utils.FloatToUInt16(velocity.Y, -128.0f, 128.0f), bytes, pos); pos += 2;
-            Utils.UInt16ToBytes(Utils.FloatToUInt16(velocity.Z, -128.0f, 128.0f), bytes, pos); pos += 2;
-
-            // Linear Acceleration
-            Utils.UInt16ToBytes(Utils.FloatToUInt16(acceleration.X, -64.0f, 64.0f), bytes, pos); pos += 2;
-            Utils.UInt16ToBytes(Utils.FloatToUInt16(acceleration.Y, -64.0f, 64.0f), bytes, pos); pos += 2;
-            Utils.UInt16ToBytes(Utils.FloatToUInt16(acceleration.Z, -64.0f, 64.0f), bytes, pos); pos += 2;
-
-            // Rotation
-            Utils.UInt16ToBytes(Utils.FloatToUInt16(rotation.X, -1.0f, 1.0f), bytes, pos); pos += 2;
-            Utils.UInt16ToBytes(Utils.FloatToUInt16(rotation.Y, -1.0f, 1.0f), bytes, pos); pos += 2;
-            Utils.UInt16ToBytes(Utils.FloatToUInt16(rotation.Z, -1.0f, 1.0f), bytes, pos); pos += 2;
-            Utils.UInt16ToBytes(Utils.FloatToUInt16(rotation.W, -1.0f, 1.0f), bytes, pos); pos += 2;
-
-            //rotation velocity (stored in angular velocity) is the llTargetOmega storage
-            Utils.UInt16ToBytes(Utils.FloatToUInt16(rotationalvelocity.X, -64.0f, 64.0f), bytes, pos); pos += 2;
-            Utils.UInt16ToBytes(Utils.FloatToUInt16(rotationalvelocity.Y, -64.0f, 64.0f), bytes, pos); pos += 2;
-            Utils.UInt16ToBytes(Utils.FloatToUInt16(rotationalvelocity.Z, -64.0f, 64.0f), bytes, pos); pos += 2;
-
-            dat.Data = bytes;
-
-            return dat;
-        }
-
-        /// <summary>
         /// Create the ObjectDataBlock for a ObjectUpdatePacket  (for a Primitive)
         /// </summary>
         /// <param name="primData"></param>
@@ -5662,10 +5573,6 @@ namespace Halcyon.Region.ClientStack.LindenUDP
             mapReply.LayerData[0].ImageID = new UUID("00000000-0000-1111-9999-000000000006");
             mapReply.Header.Zerocoded = true;
             OutPacket(mapReply, ThrottleOutPacketType.Land);
-        }
-
-        public void RequestMapBlocksX(int minX, int minY, int maxX, int maxY)
-        {
         }
 
         /// <summary>

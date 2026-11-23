@@ -380,10 +380,6 @@ namespace Halcyon.Framework
         private bool m_enforcePrimLimits = true;
         private int m_maxAutoReturn = 0;           // seconds, 0 = no limits on autoreturn
 
-#if USE_REGION_ENVIRONMENT_DATA
-        private RegionEnvironmentData m_environment = new RegionEnvironmentData();
-#endif
-
         // Apparently, we're applying the same estatesettings regardless of whether it's local or remote.
 
         // MT: Yes. Estates can't span trust boundaries. Therefore, it can be
@@ -473,23 +469,6 @@ namespace Halcyon.Framework
 
             set { m_regionSettings = value; }
         }
-
-#if USE_REGION_ENVIRONMENT_DATA
-        public RegionEnvironmentData EnvironmentSettings
-        {
-            get
-            {
-                if (m_environment == null)
-                {
-                    m_environment = new RegionEnvironmentData();
-                }
-
-                return m_environment;
-            }
-
-            set { m_environment = value; }
-        }
-#endif
 
         public void ApplyProductRules()
         {

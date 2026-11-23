@@ -63,8 +63,6 @@ namespace MOSES.FreeSwitchVoice
 
         // not sure why vivox module locks.  serialize calls? no shared stucture used in half of requests
 
-        private static Dictionary<string, string> m_parents = new Dictionary<string, string>();
-
         private IConfig m_config;
 
         // Freeswitch Config pieces

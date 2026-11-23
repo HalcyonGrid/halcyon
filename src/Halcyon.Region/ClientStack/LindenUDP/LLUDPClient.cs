@@ -42,16 +42,6 @@ namespace Halcyon.Region.ClientStack.LindenUDP
     #region Delegates
 
     /// <summary>
-    /// Fired when updated networking stats are produced for this client
-    /// </summary>
-    /// <param name="inPackets">Number of incoming packets received since this
-    /// event was last fired</param>
-    /// <param name="outPackets">Number of outgoing packets sent since this
-    /// event was last fired</param>
-    /// <param name="unAckedBytes">Current total number of bytes in packets we
-    /// are waiting on ACKs for</param>
-    public delegate void PacketStats(int inPackets, int outPackets, int unAckedBytes);
-    /// <summary>
     /// Fired when the queue for one or more packet categories is empty. This 
     /// event can be hooked to put more data on the empty queues
     /// </summary>
@@ -83,8 +73,6 @@ namespace Halcyon.Region.ClientStack.LindenUDP
         /// or removed, this number must also change</summary>
         public const int THROTTLE_CATEGORY_COUNT = 8;
 
-        /// <summary>Fired when updated networking stats are produced for this client</summary>
-        public event PacketStats OnPacketStats;
         /// <summary>Fired when the queue for a packet category is empty. This event can be
         /// hooked to put more data on the empty queue</summary>
         public event QueueEmpty OnQueueEmpty;
@@ -126,10 +114,6 @@ namespace Halcyon.Region.ClientStack.LindenUDP
         /// <summary>Number of bytes received since the last acknowledgement was sent out. This is used
         /// to loosely follow the TCP delayed ACK algorithm in RFC 1122 (4.2.3.2)</summary>
         public int BytesSinceLastACK;
-        /// <summary>Number of packets received from this client</summary>
-        public int PacketsReceived;
-        /// <summary>Number of packets sent to this client</summary>
-        public int PacketsSent;
         /// <summary>Total byte count of unacked packets sent to this client</summary>
         public int UnackedBytes;
 
@@ -151,10 +135,6 @@ namespace Halcyon.Region.ClientStack.LindenUDP
             UnackedAccounting.Acked(Measurements, ref UnackedBytes, packet);
         }
 
-        /// <summary>Total number of received packets that we have reported to the OnPacketStats event(s)</summary>
-        private int m_packetsReceivedReported;
-        /// <summary>Total number of sent packets that we have reported to the OnPacketStats event(s)</summary>
-        private int m_packetsSentReported;
         /// <summary>Holds the Environment.TickCount value of when the next OnQueueEmpty can be fired</summary>
         private int m_nextOnQueueEmpty = 1;
 
@@ -275,7 +255,6 @@ namespace Halcyon.Region.ClientStack.LindenUDP
                 m_packetOutboxes[i].Clear();
                 m_nextPackets[i] = null;
             }
-            OnPacketStats = null;
             OnQueueEmpty = null;
         }
 
@@ -290,22 +269,6 @@ namespace Halcyon.Region.ClientStack.LindenUDP
             // idea. On the other hand, letting external code manipulate our ACK accounting is not
             // going to happen
             throw new NotImplementedException();
-        }
-
-        public void SendPacketStats()
-        {
-            PacketStats callback = OnPacketStats;
-            if (callback != null)
-            {
-                int newPacketsReceived = PacketsReceived - m_packetsReceivedReported;
-                int newPacketsSent = PacketsSent - m_packetsSentReported;
-
-                // A client that is shutting down holds int.MinValue there (see RegionMeasurements.CloseUnacked): that must not become the interval's value.
-                callback(newPacketsReceived, newPacketsSent, Math.Max(0, UnackedBytes));
-
-                m_packetsReceivedReported += newPacketsReceived;
-                m_packetsSentReported += newPacketsSent;
-            }
         }
 
         public bool SetThrottles(byte[] throttleData)
@@ -605,7 +568,6 @@ namespace Halcyon.Region.ClientStack.LindenUDP
                         nextPacket.DecRef(m_udpServer.ByteBufferPool);
                         m_nextPackets[i] = null;
                         packetSent = true;
-                        this.PacketsSent++;
                     }
                 }
                 else
@@ -624,7 +586,6 @@ namespace Halcyon.Region.ClientStack.LindenUDP
                             m_udpServer.SendPacketFinal(packet);
                             packet.DecRef(m_udpServer.ByteBufferPool);
                             packetSent = true;
-                            this.PacketsSent++;
                         }
                         else
                         {

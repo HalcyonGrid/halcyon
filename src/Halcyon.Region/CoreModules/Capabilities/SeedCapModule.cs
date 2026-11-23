@@ -114,12 +114,10 @@ namespace Halcyon.Region.CoreModules.Capabilities
         private class SeedCapsHandler
         {
             private Caps m_Caps;
-            private Scene m_Scene;
 
             public SeedCapsHandler(Scene scene, UUID agentID, Caps caps)
             {
                 m_Caps = caps;
-                m_Scene = scene;
             }
 
             /// <summary>

@@ -2243,8 +2243,6 @@ namespace Halcyon.Region.Framework.Scenes
                 PhysActor.OnPhysicsRequestingOBB += PhysActor_OnPhysicsRequestingOBB;
             }
 
-            PhysActor.OnNeedsPersistence -= new JoltPrim.RequestPersistence(PhysActor_OnNeedsPersistence);
-            PhysActor.OnNeedsPersistence += new JoltPrim.RequestPersistence(PhysActor_OnNeedsPersistence);
             PhysActor.OnPositionUpdate -= new PositionUpdate(PhysActor_OnPositionUpdate);
             PhysActor.OnPositionUpdate += new PositionUpdate(PhysActor_OnPositionUpdate);
 
@@ -2277,11 +2275,6 @@ namespace Halcyon.Region.Framework.Scenes
             {
                 m_parentGroup.SetAbsolutePosition(physActor.Position, true);
             }
-        }
-
-        void PhysActor_OnNeedsPersistence()
-        {
-            this.ParentGroup.HasGroupChanged = true;
         }
 
         public void ClearUndoState()
@@ -2448,14 +2441,12 @@ namespace Halcyon.Region.Framework.Scenes
                     if (useDynamics)
                     {
                         physActor.OnRequestTerseUpdate += this.PhysicsRequestingTerseUpdate;
-                        PhysActor.OnNeedsPersistence += new JoltPrim.RequestPersistence(PhysActor_OnNeedsPersistence);
                         PhysActor.OnComplexityError += new JoltPrim.ComplexityError(PhysActor_OnComplexityError);
                         m_parentGroup.Scene.PhysicsScene.AddPhysicsActorTaint(physActor, TaintType.MadeDynamic);
                     }
                     else
                     {
                         physActor.OnRequestTerseUpdate -= this.PhysicsRequestingTerseUpdate;
-                        PhysActor.OnNeedsPersistence -= new JoltPrim.RequestPersistence(PhysActor_OnNeedsPersistence);
                         PhysActor.OnComplexityError -= new JoltPrim.ComplexityError(PhysActor_OnComplexityError);
                         m_parentGroup.Scene.PhysicsScene.AddPhysicsActorTaint(physActor, TaintType.MadeStatic);
                     }

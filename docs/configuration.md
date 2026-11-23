@@ -515,15 +515,6 @@ Commented out in the sample under `#[Sun]`.
 | `Enabled` | `true` | Render materials (normal and specular maps). |
 | `DebugEnabled` | `false` | Log material traffic. |
 
-## [RegionReady]
-
-Tells scripts the region has finished starting.
-
-| Key | Default | What it does |
-| --- | --- | --- |
-| `enabled` | `false` | Send a region-ready message on a channel. |
-| `channel_notify` | `-1000` | The channel it is sent on. |
-
 ## [SimulatorFeatures]
 
 What the simulator tells viewers it supports (the `SimulatorFeatures` capability). Besides the keys below, each region announces its own prim size limits (`MinPrimScale`, `MaxPrimScale`, `MaxPhysPrimScale`) and its currency symbol (`currency`), read from the region when a viewer asks: see [Prim limits](viewer-support.md#prim-limits-per-region-handoff-brief-53) and [The currency symbol](#the-currency-symbol).
@@ -1093,7 +1084,7 @@ Compared on 2026-11-15.
 **Read by the code and absent from the sample**
 
 - Whole sections: `[ClientStack.LindenUDP]` (the throttle rates and UDP tuning), `[Concierge]`,
-  `[PacketPool]`, `[LLClient]`, `[SceneView]`, `[MediaOnAPrim]`, `[RenderMaterials]`, `[RegionReady]`,
+  `[PacketPool]`, `[LLClient]`, `[SceneView]`, `[MediaOnAPrim]`, `[RenderMaterials]`,
   `[AvatarFactory]`, `[BotSettings]` (a commented block now), `[FreeSwitchVoice]`, `[Thoosa]`, `[UserService]`, `[Health]`.
 - Individual keys: in `[Startup]` `AllowScriptCrossing`, `background`, `DefaultScriptEngine`, `emailmodule`, `getemailmodule`,
   `enableflyslow`, `enableprejump`, `estate_connection_string`, `gui`, `LogFile`, `MaxRootAgents`, `propagate_permissions`,

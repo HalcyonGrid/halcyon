@@ -124,13 +124,11 @@ namespace Halcyon.Region.CoreModules.Capabilities
         private class MeshUploadHandler
         {
             private UUID m_agentID;
-            private Caps m_Caps;
             private Scene m_Scene;
 
             public MeshUploadHandler(Scene scene, UUID agentID, Caps caps)
             {
                 m_agentID = agentID;
-                m_Caps = caps;
                 m_Scene = scene;
             }
 

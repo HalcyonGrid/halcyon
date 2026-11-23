@@ -438,7 +438,6 @@ namespace Halcyon.Region.Framework.Scenes
 
             m_sceneGraph = new SceneGraph(this, m_regInfo);
 
-            RegisterDefaultSceneEvents();
 
             m_scripts_enabled = !RegionInfo.RegionSettings.DisableScripts;
 
@@ -868,14 +867,6 @@ namespace Halcyon.Region.Framework.Scenes
         public SceneGraph SceneGraph
         {
             get { return m_sceneGraph; }
-        }
-
-        protected virtual void RegisterDefaultSceneEvents()
-        {
-            IDialogModule dm = RequestModuleInterface<IDialogModule>();
-
-            if (dm != null)
-                m_eventManager.OnPermissionError += dm.SendAlertToUser;
         }
 
         public string GetEnv(string name)
@@ -3443,7 +3434,6 @@ namespace Halcyon.Region.Framework.Scenes
             client.OnGetScriptRunning += GetScriptRunning;
             client.OnSetScriptRunning += SetScriptRunning;
             client.OnRegionHandleRequest += RegionHandleRequest;
-            client.OnUnackedTerrain += TerrainUnAcked;
             client.OnObjectOwner += ObjectOwner;
             client.OnUserInfoRequest += HandleUserInfoRequest;
             client.OnUpdateUserInfo += HandleUpdateUserInfo;
@@ -3452,7 +3442,6 @@ namespace Halcyon.Region.Framework.Scenes
             client.OnGodKickUser += godsModule.KickUser;
             client.OnRequestGodlikePowers += godsModule.RequestGodlikePowers;
 
-            client.OnNetworkStatsUpdate += StatsReporter.AddPacketsStats;
             client.OnViewerEffect += HandleViewerEffect;
 
             // EventManager.TriggerOnNewClient(client);
@@ -3954,8 +3943,6 @@ namespace Halcyon.Region.Framework.Scenes
         public void RegisterCommsEvents()
         {
             m_sceneGridService.OnExpectUser += HandleNewUserConnection;
-            m_sceneGridService.OnAvatarCrossingIntoRegion += AgentCrossing;
-            m_sceneGridService.OnCloseAgentConnection += IncomingCloseAgent;
             //m_sceneGridService.OnChildAgentUpdate += IncomingChildAgentDataUpdate;
             //m_sceneGridService.OnRemoveKnownRegionFromAvatar += HandleRemoveKnownRegionsFromAvatar;
             m_sceneGridService.OnLogOffUser += HandleLogOffUserFromGrid;
@@ -3983,8 +3970,6 @@ namespace Halcyon.Region.Framework.Scenes
             //m_sceneGridService.OnRemoveKnownRegionFromAvatar -= HandleRemoveKnownRegionsFromAvatar;
             //m_sceneGridService.OnChildAgentUpdate -= IncomingChildAgentDataUpdate;
             m_sceneGridService.OnExpectUser -= HandleNewUserConnection;
-            m_sceneGridService.OnAvatarCrossingIntoRegion -= AgentCrossing;
-            m_sceneGridService.OnCloseAgentConnection -= IncomingCloseAgent;
             m_sceneGridService.OnGetLandData -= GetLandData;
             m_sceneGridService.OnGetLandDataByID -= GetLandDataByID;
 
@@ -4685,42 +4670,6 @@ namespace Halcyon.Region.Framework.Scenes
             else
             {
                 m_log.InfoFormat("[USERLOGOFF]: Got a logoff request for {0} but the user isn't here.  The user might already have been logged out", AvatarID.ToString());
-            }
-        }
-
-        /// <summary>
-        /// Triggered when an agent crosses into this sim.  Also happens on initial login.
-        /// </summary>
-        /// <param name="agentID"></param>
-        /// <param name="position"></param>
-        /// <param name="isFlying"></param>
-        public virtual void AgentCrossing(UUID agentID, Vector3 position, bool isFlying)
-        {
-            ScenePresence presence;
-
-            lock (m_scenePresences)
-            {
-                m_scenePresences.TryGetValue(agentID, out presence);
-            }
-
-            if (presence != null)
-            {
-                try
-                {
-                    SceneObjectPart parent = presence.MakeRootAgent(position);
-                    // Release any lock before calling PostProcessMakeRootAgent, it calls functions that use lock
-                    presence.PostProcessMakeRootAgent(parent, isFlying);
-                }
-                catch (Exception e)
-                {
-                    m_log.ErrorFormat("[SCENE]: Unable to do agent crossing, exception {0}", e);
-                }
-            }
-            else
-            {
-                m_log.ErrorFormat(
-                    "[SCENE]: Could not find presence for agent {0} crossing into scene {1}",
-                    agentID, RegionInfo.RegionName);
             }
         }
 
@@ -5834,12 +5783,6 @@ namespace Halcyon.Region.Framework.Scenes
 
             if (info != null)
                 client.SendRegionHandle(regionID, info.RegionHandle);
-        }
-
-        public void TerrainUnAcked(IClientAPI client, int patchX, int patchY)
-        {
-            //m_log.Debug("Terrain packet unacked, resending patch: " + patchX + " , " + patchY);
-            client.SendLayerData(patchX, patchY, Heightmap.GetFloatsSerialized());
         }
 
         public void SetRootAgentScene(UUID agentID)

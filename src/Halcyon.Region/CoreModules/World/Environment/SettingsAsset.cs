@@ -309,7 +309,6 @@ namespace Halcyon.Region.CoreModules.World.LightShare
             "ice_level", "reflection_probe_ambiance", "rayleigh_config", "absorption_config", "mie_config", "legacy_haze",
         };
 
-        private static readonly double[] None = new double[0];
         private static readonly double NaN = double.NaN;
 
         /// <summary>A sky as the viewers' validation list reads it; the atmosphere keys that older viewers' assets lack are filled in with a clear-air default.</summary>

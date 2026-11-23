@@ -44,8 +44,6 @@ namespace Halcyon.Region.Framework.Scenes.Serialization
     /// </summary>
     public class SceneXmlLoader
     {
-        private static readonly ILog m_log = LogManager.GetLogger(MethodBase.GetCurrentMethod().DeclaringType);
-
         public static string SaveGroupToXml2(SceneObjectGroup grp)
         {
             return SceneObjectSerializer.ToXml2Format(grp, false);

@@ -51,7 +51,6 @@ namespace Halcyon.Region.CoreModules.Agent.AssetTransaction
         private string m_description = String.Empty;
         private bool m_finished = false;
         private string m_name = String.Empty;
-        private bool m_storeLocal;
         private bool m_stored;
         private sbyte m_storedType;
         private AgentAssetTransactions m_userTransactions;
@@ -170,7 +169,6 @@ namespace Halcyon.Region.CoreModules.Agent.AssetTransaction
             m_asset.Temporary = tempFile;
 
             TransactionID = transaction;
-            m_storeLocal = storeLocal;
             m_lastAccess = DateTime.Now;
 
             if (m_asset.Data.Length > 2)

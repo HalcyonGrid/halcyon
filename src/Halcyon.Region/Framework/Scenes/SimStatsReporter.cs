@@ -431,13 +431,6 @@ namespace Halcyon.Region.Framework.Scenes
             return lastReportedSimFPS;
         }
 
-        public void AddPacketsStats(int inPackets, int outPackets, int unAckedBytes)
-        {
-            AddInPackets(inPackets);
-            AddOutPackets(outPackets);
-            AddunAckedBytes(unAckedBytes);
-        }
-        
         public void AddAgentTime(int ms)
         {
             addFrameMS(ms);
