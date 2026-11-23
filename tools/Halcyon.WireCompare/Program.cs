@@ -44,6 +44,12 @@ namespace Halcyon.WireCompare
   halcyon-wire run SCENARIO --grid LABEL --dir DIR [--run N] [--runs N] [--port 13000] [--start-viewer] [--viewer PATH] [--halcyon-commit SHA] [--sig-dir DIR] [--share-safe] [--no-date] [--time-resolution MS]
       An attended run end to end: checks, starts the capture, tells you what to do, waits for the driver, stops the capture, reduces it with the driver's log and prints the compare command. --unattended is for Halcyon test accounts only and
       refuses Second Life. The capture is a live credential: it stays in DIR (0700, file 0600) and you delete it.
+  halcyon-wire lsl-check list [--checks-dir DIR]
+  halcyon-wire lsl-check <id ...|all|new> --grid sl|sl-beta|halcyon[-...] [--checks-dir DIR] [--results-dir DIR] [--dir DIR] [--resume] [--no-register] [--no-compare] [--bundle-only] [--python PATH]
+      The Second Life LSL checks, run by the patched viewer: prepares a bundle (the harness script, the case notecards, what each check needs), prints what to do, and waits while YOU type /wire check in the viewer (logged in by hand, started with
+      `viewer --dir` the same DIR); then parses each run's chat file with the checks helper, compares the answers with the recorded fixture, marks the register and prints a summary. The tool never logs in and never types into the viewer, and there is
+      no unattended mode. The checks folder is --checks-dir or HALCYON_SL_CHECKS; --results-dir defaults to ../sl-results beside it; DIR defaults to ~/wire-captures. sl-beta is Second Life's beta grid (attended only, like sl). --bundle-only stops after the
+      bundle is written. Exit 0 every run complete with its self-test passed, 1 otherwise, 2 a bad command line or description, 3 refused, 4 nothing started.
   halcyon-wire drive [--attended|--unattended] [--dir DIR] [--scenario NAME] [--grid LABEL]
       The LEAP child the viewer starts (--leap). Not a command to type.
 
@@ -104,6 +110,14 @@ NAME and LABEL are lower-case letters, digits, '.', '_' or '-'. See docs/wire-co
                     }
 
                     return Halcyon.WireCompare.Leap.LeapCommands.Run(verb, rest, output, error);
+                case "lsl-check":
+                    if (OperatingSystem.IsWindows())
+                    {
+                        error.WriteLine("halcyon-wire lsl-check uses Unix file permissions and is not supported on Windows.");
+                        return 2;
+                    }
+
+                    return Halcyon.WireCompare.Leap.LslCheckCommand.Run(rest, output, error);
                 case "capture":
                     if (OperatingSystem.IsWindows())
                     {
