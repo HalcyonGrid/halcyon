@@ -110,6 +110,13 @@ namespace Halcyon.WireCompare.Leap
                     continue;
                 }
 
+                if (GridGuard.IsSecondLife(id) && label != "sl")
+                {
+                    // A line cannot make Second Life's grid anything else: the unattended-run rule reads the label, and this keeps a mistaken or planted line from turning Second Life into a Halcyon grid.
+                    problems.Add("Line " + (i + 1).ToString(System.Globalization.CultureInfo.InvariantCulture) + " of the grid-label file names Second Life's grid as another label and is ignored.");
+                    continue;
+                }
+
                 labels._labels[id] = label;
             }
 
