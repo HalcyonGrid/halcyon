@@ -701,9 +701,7 @@ namespace Halcyon.Region.Framework.Scenes
 
                     AttachObject(remoteClient, objectLocalID, AttachmentPt, appendMode, false, AttachFlags.FromInWorld);
 
-                    ScenePresence sp = m_parentScene.GetScenePresence(remoteClient.AgentId);
-                    UUID itemID = group.GetFromItemID();
-                    if (sp != null) sp.Appearance.SetAttachment((int)AttachmentPt, appendMode, itemID, UUID.Zero);
+                    m_parentScene.RecordWornAttachment(remoteClient, group, AttachmentPt, appendMode);
                 });
         }
 
@@ -2432,7 +2430,8 @@ namespace Halcyon.Region.Framework.Scenes
                         copy.UpdateGroupRotation(rot, true);
                     }
 
-                    copy.CreateScriptInstances(0, ScriptStartFlags.None, m_parentScene.DefaultScriptEngine, 0, null);
+                    // a script whose Running box is off in the original is off in the copy (issue #69); the copy's items name the original's by OldItemID
+                    copy.CreateScriptInstances(0, ScriptStartFlags.None, m_parentScene.DefaultScriptEngine, 0, null, original.StoppedScriptItems());
                     copy.HasGroupChanged = true;
                     if (remoteClient != null)
                         copy.GetProperties(remoteClient);

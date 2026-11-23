@@ -4638,6 +4638,36 @@ namespace Halcyon.Region.Framework.Scenes
             });
         }
 
+        /// <summary>
+        /// Puts an object that was attached from the world (an ObjectAttach packet: "Attach To" on a rezzed object) in the avatar's list of worn attachments and
+        /// schedules the save of that list. The list is what the next login rezzes: before this saved it, only an attachment worn from the inventory was ever
+        /// written, so an object attached in the world was not worn again after a log out unless something else saved the appearance first (issue #62: of ten
+        /// attachments worn in one session one was worn at the next login). Runs on the avatar's attachment thread.
+        /// </summary>
+        /// <param name="requestedPoint">The point the viewer asked for; 0 is "the object's own last point", so the point it ended on is used.</param>
+        /// <returns>True when the list changed.</returns>
+        internal bool RecordWornAttachment(IClientAPI remoteClient, SceneObjectGroup group, uint requestedPoint, bool appendMode)
+        {
+            ScenePresence presence = GetScenePresence(remoteClient.AgentId);
+            if (presence == null || group == null || !group.IsAttachment || group.IsTempAttachment)
+                return false;
+
+            UUID itemID = group.GetFromItemID();
+            if (itemID == UUID.Zero)
+                return false;
+
+            int point = group.AttachmentPoint != 0 ? (int)group.AttachmentPoint : (int)requestedPoint;
+            // moved from one point to another: the item is in the list once
+            presence.Appearance.DetachAttachment(itemID);
+            if (!presence.Appearance.SetAttachment(point, appendMode, itemID, group.UUID))
+                return false;
+
+            IAvatarFactory ava = RequestModuleInterface<IAvatarFactory>();
+            if (ava != null)
+                ava.UpdateDatabase(remoteClient.AgentId, presence.Appearance, null, null);
+            return true;
+        }
+
         public void AttachObject(IClientAPI controllingClient, uint localID, uint attachPoint, bool append, bool silent,
             AttachFlags flags)
         {

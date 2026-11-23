@@ -543,7 +543,7 @@ namespace Halcyon.Scripting
             _workArrived();
         }
 
-        private bool DoNextStateRequest()
+        internal bool DoNextStateRequest()
         {
             StateDataRequest req;
             lock (_stateDataRequest)
@@ -1582,7 +1582,7 @@ namespace Halcyon.Scripting
             }
         }
 
-        private bool DoEnableDisable()
+        internal bool DoEnableDisable()
         {
             PendingEnableDisable enableDisable;
             lock (_pendingEnableDisableRequests)
@@ -1612,6 +1612,12 @@ namespace Halcyon.Scripting
                         this.DisableScript(script, enableDisable.Flag);
                         break;
                 }
+
+                // The Running box of the script (issue #69): a script that is not running never executes again, so nothing else would mark its state
+                // as changed, and the state the store held (written while it ran, with the flag on) came back after a restart with the script running.
+                if (enableDisable.Flag == EnableDisableFlag.GeneralEnable || enableDisable.Flag == EnableDisableFlag.GeneralDisable)
+                    _stateManager?.ScriptRunFlagChanged(script);
+
                 script.SetScriptEventFlags();
                 return true;
             }
@@ -1773,6 +1779,12 @@ namespace Halcyon.Scripting
 
             req.FireRetrievedCallBack();
             return true;
+        }
+
+        /// <summary>For tests: a script as the scheduler holds it once loaded.</summary>
+        internal void AddLoadedScript(Halcyon.Phlox.VM.Interpreter script)
+        {
+            _allScripts.Add(script.ItemId, script);
         }
 
         internal void ChangeEnabledStatus(UUID itemID, EnableDisableFlag flag)

@@ -104,6 +104,14 @@ Each line is one thing to try and what "works" means.
       - Was able to open and list the personal and library folder and the content, so far as they seem to exist.
 - [!] **Create.** New Folder, New Script, New Notecard, New Clothing: each appears and stays after
       a relog.
+- [ ] **Worn attachments survive a log out (#62).** Rez three boxes, right-click each, Attach To (a different point
+      each), log out at once and log in: all three are worn. Then Wear three items from the inventory, log out and in:
+      all three again. Nothing is in Lost and Found.
+- [ ] **A stopped script stays stopped (#69).** Stop a script in a prim (Running unchecked), Shift-drag the object to copy it:
+      the copy's script is not running either. Restart the region (stopping a script and restarting at once is the
+      case that failed): the script is still not running.
+- [ ] **A mixed linkset keeps its physics shape types (#117).** In a linkset, set one prim to None and another to Convex Hull
+      (Edit, Features, Physics shape type), restart the region: each prim has the type it had.
       - Creating new script in personal inventory starts empty. No matter where a script is created, it should have starter script content so that it parses correctly. A simple llSay on start would be fine.
       - Attempting to save a script with only a comment shows an obscure error: "(0, 14)  required (...)+ loop did not match anything at input '<EOF>'"
       - Creating a new notecard worked fine.

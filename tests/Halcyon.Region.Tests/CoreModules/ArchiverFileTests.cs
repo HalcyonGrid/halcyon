@@ -331,5 +331,60 @@ namespace Halcyon.Region.Tests.CoreModules
             Assert.That(File.Exists(PathOf("last.oar")), Is.True);
             Assert.That(Leftovers(), Is.Empty);
         }
+
+        /// <summary>
+        /// Issue #74 (a save reported done while the file was still growing) with assets, whose requests are asynchronous: when the save says it is done the file holds every object and
+        /// every asset, and it is not touched again. Issue #111: a mesh asset goes in and comes back byte for byte, as a mesh.
+        /// </summary>
+        [Test]
+        public async Task ASaveWithAssetsIsCompleteWhenItReportsDoneAndAMeshSurvivesTheRoundTripByteForByte()
+        {
+            byte[] meshBytes = new byte[40000];
+            new Random(74).NextBytes(meshBytes);
+            UUID mesh = UUID.Random();
+            m_scene.CommsManager.AssetCache.AddAsset(new AssetBase(mesh, "a mesh") { Type = (sbyte)AssetType.Mesh, Data = meshBytes }, AssetRequestInfo.InternalRequest());
+            for (int i = 0; i < 40; i++)
+            {
+                SceneObjectPart part = AddPart("mesh " + i, UUID.Random());
+                part.Shape.SculptEntry = true;
+                part.Shape.SculptType = (byte)SculptType.Mesh;
+                part.Shape.SculptTexture = mesh;
+            }
+
+            ArchiveSaveResult result = await m_archiver.SaveArchiveAsync(PathOf("meshes.oar"), true, null, false, CancellationToken.None);
+            long sizeWhenDone = new FileInfo(PathOf("meshes.oar")).Length;
+
+            Assert.That((result.Objects, result.AssetsFound), Is.EqualTo((40, 1)), "the one asset the store has (the other is the default texture, which no store holds)");
+            int objects = 0;
+            byte[] meshInArchive = null;
+            using (FileStream file = File.OpenRead(PathOf("meshes.oar")))
+            using (System.IO.Compression.GZipStream unzipped = new System.IO.Compression.GZipStream(file, System.IO.Compression.CompressionMode.Decompress))
+            {
+                Halcyon.Framework.Serialization.TarArchiveReader reader = new Halcyon.Framework.Serialization.TarArchiveReader(unzipped);
+                byte[] data;
+                while ((data = reader.ReadEntry(out string path, out Halcyon.Framework.Serialization.TarArchiveReader.TarEntryType type)) != null)
+                {
+                    if (type != Halcyon.Framework.Serialization.TarArchiveReader.TarEntryType.TYPE_NORMAL_FILE)
+                        continue;
+                    if (path.StartsWith(Halcyon.Framework.Serialization.ArchiveConstants.OBJECTS_PATH, StringComparison.Ordinal))
+                        objects++;
+                    if (path == Halcyon.Framework.Serialization.ArchiveConstants.ASSETS_PATH + mesh + "_mesh.llmesh")
+                        meshInArchive = data;
+                }
+            }
+            Assert.That(objects, Is.EqualTo(40), "every object is in the file");
+            Assert.That(meshInArchive, Is.EqualTo(meshBytes), "the mesh, byte for byte, under the name that says it is a mesh");
+
+            await System.Threading.Tasks.Task.Delay(500);
+            Assert.That(new FileInfo(PathOf("meshes.oar")).Length, Is.EqualTo(sizeWhenDone), "the file is not written to after the save said it was done");
+
+            // and it loads: the objects are put back and the mesh is in the store as a mesh with the same bytes
+            ArchiveLoadResult loaded = m_archiver.LoadArchive(PathOf("meshes.oar"), false, false, null, CancellationToken.None, () => true, null, ArchiveLimits.Default);
+            Assert.That((loaded.ObjectsLoaded, loaded.AssetsFailed, loaded.Failed), Is.EqualTo((40, 0, false)));
+            AssetBase stored = m_scene.CommsManager.AssetCache.GetAsset(mesh, AssetRequestInfo.InternalRequest());
+            Assert.That(stored.Type, Is.EqualTo((sbyte)AssetType.Mesh));
+            Assert.That(stored.Data, Is.EqualTo(meshBytes));
+            Assert.That(m_scene.GetSceneObjectPart("mesh 7").Shape.SculptTexture, Is.EqualTo(mesh));
+        }
     }
 }

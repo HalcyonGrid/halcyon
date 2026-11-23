@@ -48,6 +48,13 @@ namespace Halcyon.Region.Framework.Interfaces
         /// </summary>
         IDictionary<UUID, bool> GetScriptsRunning(IEnumerable<UUID> itemIds);
 
+        /// <summary>
+        /// Whether each script's Running box is on, which is not whether it runs now: a parcel that has scripts off, or a crossing in progress, stops it for a while and
+        /// leaves the box as it was. A copy of an object starts its scripts with the boxes the original has (issue #69). A script the engine does not have loaded is
+        /// absent from the answer. Null when the engine cannot answer in a short time.
+        /// </summary>
+        IDictionary<UUID, bool> GetScriptsEnabled(IEnumerable<UUID> itemIds);
+
         bool PostScriptEvent(UUID itemID, string name, Object[] args);
         bool PostObjectEvent(uint localId, string name, Object[] args);
 

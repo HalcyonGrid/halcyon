@@ -320,6 +320,7 @@ namespace Halcyon.Region.Tests.CoreModules
             public string GetXMLState(UUID itemID, StopScriptReason stopScriptReason) { throw new NotImplementedException(); }
             public ScriptRuntimeInformation GetScriptInformation(UUID itemId) { throw new NotImplementedException(); }
             public IDictionary<UUID, bool> GetScriptsRunning(IEnumerable<UUID> itemIds) { throw new NotImplementedException(); }
+            public IDictionary<UUID, bool> GetScriptsEnabled(IEnumerable<UUID> itemIds) { throw new NotImplementedException(); }
             public bool PostObjectEvent(uint localId, string name, object[] args) { throw new NotImplementedException(); }
             public void DisableScriptTraces() { }
             public byte[] GetBinaryStateSnapshot(UUID uUID, StopScriptReason stopScriptReason) { throw new NotImplementedException(); }

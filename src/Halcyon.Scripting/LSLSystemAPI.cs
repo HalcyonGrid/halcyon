@@ -9682,7 +9682,12 @@ namespace Halcyon.Scripting
                                 if (o is SceneObjectPart)
                                 {
                                     var part = o as SceneObjectPart;
-                                    part.Shape.PreferredPhysicsShape = (PhysicsShapeType)pshape_type;
+                                    if (part.Shape.PreferredPhysicsShape != (PhysicsShapeType)pshape_type)
+                                    {
+                                        part.Shape.PreferredPhysicsShape = (PhysicsShapeType)pshape_type;
+                                        // written at the next save, as the viewer's change of it is (issue #117)
+                                        part.ParentGroup.HasGroupChanged = true;
+                                    }
                                     part.PhysicsShapeChanged();
                                 }
                             }

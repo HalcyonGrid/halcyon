@@ -387,5 +387,46 @@ namespace Halcyon.Region.Tests.CoreModules
             Assert.That(object2PartMerged, Is.Not.Null, "object2 was not present after merge");
             Assert.That(object2PartMerged.GroupPosition, Is.EqualTo(part2GroupPosition), "object2 group position not equal after merge");
         }
+
+        /// <summary>
+        /// Issues 92 and 111: an archive made by OpenSim. Its object files carry the physics shape type as an element of the part (Halcyon writes it inside the shape), and a mesh
+        /// object is a shape with a mesh sculpt type and the mesh asset's id. The object loaded keeps its mesh and gets the shape type the archive gave it.
+        /// </summary>
+        [Test]
+        public void AnOpenSimArchivesMeshObjectLoadsWithItsMeshAndItsPhysicsShapeType()
+        {
+            UUID mesh = UUID.Random();
+            PrimitiveBaseShape shape = PrimitiveBaseShape.CreateBox();
+            shape.SculptEntry = true;
+            shape.SculptType = (byte)SculptType.Mesh;
+            shape.SculptTexture = mesh;
+            SceneObjectPart part = new SceneObjectPart(UUID.Zero, shape, new Vector3(90, 80, 70), Quaternion.Identity, Vector3.Zero, false) { Name = "mesh object" };
+            SceneObjectGroup group = new SceneObjectGroup(part);
+            m_scene.AddNewSceneObject(group, false);
+
+            // as OpenSim writes it: the type on the part, no such element inside the shape
+            string xml = SceneObjectSerializer.ToXml2Format(group, false);
+            xml = System.Text.RegularExpressions.Regex.Replace(xml, "<PreferredPhysicsShape>[^<]*</PreferredPhysicsShape>", string.Empty);
+            int end = xml.IndexOf("</SceneObjectPart>", StringComparison.Ordinal);
+            xml = xml.Insert(end, "<PhysicsShapeType>2</PhysicsShapeType>");
+
+            var archive = new MemoryStream();
+            var tar = new TarArchiveWriter(archive);
+            tar.WriteFile(ArchiveConstants.CONTROL_FILE_PATH, "<archive major_version=\"0\" minor_version=\"8\"><assets_included>False</assets_included></archive>");
+            tar.WriteFile(ArchiveConstants.OBJECTS_PATH + ObjectFileName(part), xml);
+            tar.Close();
+            m_scene.DeleteSceneObject(group, false);
+
+            m_scene.EventManager.OnOarFileLoaded += SaveCompleted;
+            m_archiver.DearchiveRegion(new MemoryStream(archive.ToArray()), false, false, null);
+
+            Assert.That(m_done.Wait(20000), Is.True, "The load did not complete");
+            Assert.That(m_lastErrorMessage, Is.Null);
+            SceneObjectPart loaded = m_scene.GetSceneObjectPart("mesh object");
+            Assert.That(loaded, Is.Not.Null);
+            Assert.That(loaded.Shape.SculptType & 0x3F, Is.EqualTo((int)SculptType.Mesh), "still a mesh");
+            Assert.That(loaded.Shape.SculptTexture, Is.EqualTo(mesh), "the same mesh asset");
+            Assert.That(loaded.Shape.PreferredPhysicsShape, Is.EqualTo(PhysicsShapeType.ConvexHull), "the type the archive gave it");
+        }
     }
 }

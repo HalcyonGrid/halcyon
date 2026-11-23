@@ -56,6 +56,9 @@ namespace Halcyon.Region.Interfaces
 
         double[,] GetDoubles();
         bool Tainted(int x, int y);
+
+        /// <summary>Marks every patch as changed: a terrain that was loaded whole has to be sent and put into physics, wherever it happens to equal what an empty channel holds.</summary>
+        void Taint();
         ITerrainChannel MakeCopy();
         string SaveToXmlString();
         void LoadFromXmlString(string data);

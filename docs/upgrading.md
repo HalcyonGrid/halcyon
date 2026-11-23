@@ -84,6 +84,16 @@ The **interface version** a region and the grid server compare when the region r
 - **A region's `estate_connection_string` is checked as a core database** (the estate tables are core's), and it defaults to the `storage_connection_string`: a region whose storage string names a region-only schema and whose estate string is not set did not work before (there are no estate tables there) and now stops at the gate. Set `estate_connection_string` to the core database.
 - For whoever writes upgrade scripts: [database.md](database.md#what-a-minors-script-may-do) (the rules a minor's script keeps and the test that enforces them, `database/upgrades/majors.toml`).
 
+## Content-loss fixes: a physics shape type, the worn list and a script's Running box (handoff brief 65 R8)
+
+Nothing to run, no database upgrade, no setting. Behaviour that lost residents' work is fixed; what it changes for an operator is below.
+
+- **A prim's physics shape type is kept.** The type chosen in the editor (None, Prim, Convex Hull) or by `llSetPrimitiveParams([PRIM_PHYSICS_SHAPE_TYPE, ...])` was written only when something else also changed the object, so a restart reverted it, mostly seen in objects of many prims (issue 117). It is written at the next save now. An object whose type was lost before the upgrade stays as it is; set it once more.
+- **An OpenSim archive's physics shapes are read.** OpenSim writes the type as an element of the part; Halcyon reads it now (it was ignored, so a mesh built to be walked through, or a decorative one set to None, came in solid). Halcyon's own archives are as before. Other differences between OpenSim and Halcyon archives remain ([issue-triage.md](issue-triage.md), issues 92 and 111).
+- **Worn attachments are not forgotten.** An object attached from the world ("Attach To" on a rezzed object) was not saved in the avatar's worn list until something else saved it (only an attachment worn from the inventory was), so a log out soon after, and the next login, showed fewer items worn. And an attachment that could not be rezzed at login (the inventory or asset store slow or away) was dropped from the list by the save that follows the login; it stays now unless the inventory says its item is gone. The item itself was never lost from the inventory; it was found there, not worn.
+- **A script's Running box is kept.** A stopped script stayed stopped until a restart, then ran (its state was not saved when the box changed), and a Shift-copy of an object started every script of the copy. Both keep the box now. A copy taken from the inventory already did.
+- **A terrain tile loaded from a larger file** (the admin API's `terrain:load` with a `tile`) is sent to the viewers and put into physics; it was installed and neither was done until something else changed the terrain.
+
 ## The experimental instant-message bridge is built from source (handoff brief 65, R9)
 
 [in-world-messaging.md](in-world-messaging.md), [containers.md](containers.md#building-locally), [setting-up-a-grid.md](setting-up-a-grid.md). No database upgrade. **Nothing needs doing if the grid does not run the bridge**, and a grid without it is complete: the built-in offline message service is the default.

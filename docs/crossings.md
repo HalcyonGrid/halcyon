@@ -439,7 +439,7 @@ The latency characterisation at 250 ms one way for walking, flying and the 40 m/
 
 ### An avatar wearing 10 attachments, 5 with scripts, arrives
 
-(Walking across, 3 each way, 6 crossings; each in a session of its own that first wears the attachments, because **a login restores only one of the attachments a session wore** (found while building this: 10 attached, 1 came back after a log-out and in: the other nine were not in the avatar's stored appearance; not investigated: the harness does not need it). Every script is a new asset, so each is compiled for the first time in the
+(Walking across, 3 each way, 6 crossings; each in a session of its own that first wears the attachments, because **a login restored only one of the attachments a session wore** (found while building this: 10 attached, 1 came back after a log-out and in: the other nine were not in the avatar's stored appearance). Cause, found and fixed by brief 65 R8 (issue 62): the harness attaches objects from the world (`ObjectAttach`), and the region saved the worn list only for an attachment worn from the inventory, so what a login restored was whatever an unrelated appearance save happened to write (`WornAttachmentsLoginTests`: 0 of 5 before, 5 of 5 after); the harness still wears them in each session, which it does not need to any more. Every script is a new asset, so each is compiled for the first time in the
 region it arrives in; the first crossing east is also the first object crossing into that region process. Load 0.8 to 1.6.)
 
 | crossing | direction | attachments that came | `attachments` phase ms | scripts started | each script's start after its request ms (min / median / max) | the phase plus the longest start ms |

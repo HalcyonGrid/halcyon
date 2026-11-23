@@ -238,6 +238,12 @@ namespace Halcyon.Region.Framework.Scenes
         /// </summary>
         public void CreateScriptInstances(int? startParam, ScriptStartFlags startFlags, string engine, int stateSource, ICompilationListener listener)
         {
+            CreateScriptInstances(startParam, startFlags, engine, stateSource, listener, null);
+        }
+
+        /// <param name="stoppedOriginals">For a copy of an object: the item IDs the original's scripts had (<see cref="TaskInventoryItem.OldItemID"/>) whose Running box was off. Their copies start with it off too.</param>
+        public void CreateScriptInstances(int? startParam, ScriptStartFlags startFlags, string engine, int stateSource, ICompilationListener listener, ICollection<UUID> stoppedOriginals)
+        {
             lock (m_items)
             {
                 foreach (TaskInventoryItem item in Items.Values)
@@ -245,7 +251,8 @@ namespace Halcyon.Region.Framework.Scenes
                     if ((int)InventoryType.LSL == item.InvType)
                     {
                         m_part.AddFlag(PrimFlags.Scripted);
-                        CreateScriptInstance(item, startParam, startFlags, engine, stateSource, listener);
+                        ScriptStartFlags flags = stoppedOriginals != null && stoppedOriginals.Contains(item.OldItemID) ? startFlags | ScriptStartFlags.StartGloballyDisabled : startFlags;
+                        CreateScriptInstance(item, startParam, flags, engine, stateSource, listener);
                     }
                 }
             }
