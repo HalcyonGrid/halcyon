@@ -84,7 +84,7 @@ namespace Halcyon.AdminApi.Regions
                 group.MapPut("/{id}", (string id, UpdateRegionRequest body, HttpContext context) => Update(definitions, names, id, body, context))
                     .RequireScope(Scopes.RegionsWrite)
                     .WithName("updateRegion")
-                    .WithSummary("Changes the fields given (the others keep their value; the id cannot change). Set enabled to false to keep a region offline across a restart. A running region keeps what it loaded. The name is checked only when it changes: a request that sends the stored name back is not checked (a name that exists is never refused), a rename follows the same look-alike and reserved-name rule as create. 409 when the name, the location or the external host and port are taken.")
+                    .WithSummary("Changes the fields given (the others keep their value; the id cannot change). Set enabled to false to keep a region offline across a restart. A running region keeps what it loaded. The name is checked only when it changes: a request that sends the stored name back, or the same name in other case, is not checked (a name that exists is never refused; the new stored name has the casing asked for), a rename follows the same look-alike and reserved-name rule as create. 409 when the name, the location or the external host and port are taken.")
                     .ProducesApiErrors(StatusCodes.Status400BadRequest, StatusCodes.Status401Unauthorized, StatusCodes.Status403Forbidden, StatusCodes.Status404NotFound,
                         StatusCodes.Status409Conflict, StatusCodes.Status503ServiceUnavailable);
 
@@ -164,9 +164,10 @@ namespace Halcyon.AdminApi.Regions
             bool overridden = false;
             if (body.Name != null)
             {
-                // ADR 0044 (acceptance): a name that exists is never affected; the rule governs the choosing of a new name. A request that sends the stored name back (a client that re-sends the whole definition) is no choosing.
+                // ADR 0044 (acceptance): a name that exists is never affected; the rule governs the choosing of a new name. A request that sends the stored name back (a client that re-sends the whole definition) is no choosing,
+                // and neither is one that differs from it only by case (owner's decision, 2026-11-22: a look-alike pair that exists can be re-cased). The name written is the one sent, so the casing asked for is stored.
                 RegionDefinition stored = await Task.Run(() => definitions.Find(regionId));
-                bool unchanged = stored != null && string.Equals(RegionDefinitionRules.NormalizeName(stored.Name), body.Name, StringComparison.Ordinal);
+                bool unchanged = stored != null && RegionDefinitionRules.IsSameName(stored.Name, body.Name);
                 (JsonHttpResult<ApiError> unavailable, bool used) = await NameRefusal(definitions, names, caller, "region.update", regionId, body.Name, body.AllowReservedName, unchanged);
                 if (unavailable != null)
                     return unavailable;
