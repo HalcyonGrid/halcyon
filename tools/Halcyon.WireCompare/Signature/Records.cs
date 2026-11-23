@@ -222,6 +222,6 @@ namespace Halcyon.WireCompare.Signature
 
         public const int MaxAliasSlots = 200_000;
 
-        public const int MaxPackets = 5_000_000;
+        public const int MaxPackets = 500_000;
     }
 }

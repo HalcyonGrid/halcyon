@@ -99,6 +99,28 @@ namespace Halcyon.WireCompare.Tests
         }
 
         [Test]
+        public void A_hostile_signature_cannot_put_text_on_the_terminal_or_into_a_report()
+        {
+            string header = "{\"k\":\"header\",\"schema\":1,\"scenario\":\"s\",\"grid\":\"g\",\"run\":1,\"tool\":\"halcyon-wire\",\"viewer\":\"unknown\",\"halcyon\":\"none\",\"date\":\"2026-11-22\"}";
+            string good = "{\"k\":\"pkt\",\"t\":5,\"dir\":\"in\",\"circ\":1,\"seq\":1,\"rel\":false,\"res\":false,\"zc\":false,\"acks\":0,\"size\":10,\"name\":\"AgentUpdate\",\"acked\":[],\"shape\":{}}";
+            string[] hostile =
+            {
+                "{\"k\":\"pkt\",\"t\":1,\"dir\":\"in\",\"circ\":1,\"seq\":1,\"name\":\"\\u001b[31mRED\"}",
+                "{\"k\":\"pkt\",\"t\":1,\"dir\":\"sideways\",\"circ\":1,\"seq\":1,\"name\":\"AgentUpdate\"}",
+                "{\"k\":\"pkt\",\"t\":1,\"dir\":\"in\",\"circ\":1,\"seq\":1,\"name\":\"AgentUpdate\",\"shape\":{\"Alice Resident\":{\"n\":1}}}",
+                "{\"k\":\"pkt\",\"t\":1,\"dir\":\"in\",\"circ\":1,\"seq\":1,\"name\":\"AgentUpdate\",\"shape\":{\"AgentData\":{\"n\":1,\"f\":{\"AgentID\":{\"set\":1,\"d\":1,\"a\":[\"11111111-2222-3333-4444-555555555555\"]}}}}}",
+                "{\"k\":\"mark\",\"t\":1,\"name\":\"Alice Resident\"}",
+            };
+            SignatureFile read = SignatureReader.Read(new StringReader(header + "\n" + string.Join("\n", hostile) + "\n" + good + "\n"));
+            Assert.That(read.Header.Scenario, Is.EqualTo("s"));
+            Assert.That(read.Records, Has.Count.EqualTo(1), "only the line inside the schema was read");
+            Assert.That(ShowReport.Render(read).Any(c => c < 32 && c != (char)10 && c != (char)13), Is.False, "no control character reaches the terminal");
+
+            SignatureFile evilHeader = SignatureReader.Read(new StringReader("{\"k\":\"header\",\"schema\":1,\"scenario\":\"\\u001b]0;pwned\\u0007\",\"grid\":\"g\",\"run\":1}\n"));
+            Assert.That(evilHeader.Header.Scenario, Is.Null, "a header outside the schema is not read");
+        }
+
+        [Test]
         public void The_writer_refuses_a_string_that_does_not_fit_its_slot()
         {
             SignatureFile Template() => new SignatureFile { Header = { Scenario = "s", Grid = "g", Run = 1, Tool = "halcyon-wire", Date = "2026-11-22" } };

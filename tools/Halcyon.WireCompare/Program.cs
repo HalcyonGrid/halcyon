@@ -19,7 +19,7 @@ namespace Halcyon.WireCompare
 
   halcyon-wire capture --scenario NAME --grid LABEL --run N --dir DIR [--port 13000] [--iface any]
       Runs dumpcap (or tcpdump) with the filter 'udp port PORT' and writes a private capture file in DIR (mode 0600, DIR mode 0700, never inside a git work tree).
-  halcyon-wire reduce CAPTURE --scenario NAME --grid LABEL --run N [--port 13000] [--halcyon-commit SHA] [--viewer-build TEXT] -o SIGNATURE.jsonl
+  halcyon-wire reduce CAPTURE --scenario NAME --grid LABEL --run N [--port 13000] [--halcyon-commit SHA] [--viewer-build TEXT] [--max-packets 500000] -o SIGNATURE.jsonl
       Reads a pcap or pcapng capture and writes the signature: message names, counts, sizes, timings and aliased ids, nothing else. Delete the capture afterwards: it is a live credential.
   halcyon-wire show SIGNATURE.jsonl
       A terminal summary of one run.
@@ -128,7 +128,7 @@ NAME and LABEL are lower-case letters, digits, '.', '_' or '-'. See docs/wire-co
 
         private static int Reduce(string[] args, TextWriter output, TextWriter error)
         {
-            Arguments a = Arguments.Parse(args, "--scenario", "--grid", "--run", "--port", "--halcyon-commit", "--viewer-build", "-o");
+            Arguments a = Arguments.Parse(args, "--scenario", "--grid", "--run", "--port", "--halcyon-commit", "--viewer-build", "--max-packets", "-o");
             if (a.Error != null || a.Positional.Count != 1)
             {
                 error.WriteLine(a.Error ?? "reduce takes exactly one capture file.");
@@ -165,6 +165,13 @@ NAME and LABEL are lower-case letters, digits, '.', '_' or '-'. See docs/wire-co
                 return 2;
             }
 
+            int maxPackets = Limits.MaxPackets;
+            if (a.Get("--max-packets") != null && !TryInt(a.Get("--max-packets"), 1, 20_000_000, out maxPackets))
+            {
+                error.WriteLine("--max-packets is a whole number from 1 to 20000000.");
+                return 2;
+            }
+
             string viewer = a.Get("--viewer-build") ?? "unknown";
             if (!SignatureWriter.IsViewerBuild(viewer))
             {
@@ -192,7 +199,7 @@ NAME and LABEL are lower-case letters, digits, '.', '_' or '-'. See docs/wire-co
             try
             {
                 using FileStream stream = new FileStream(capturePath, FileMode.Open, FileAccess.Read, FileShare.Read, 1 << 16, FileOptions.SequentialScan);
-                signature = Reducer.Reduce(stream, new ReduceOptions { Scenario = scenario, Grid = grid, Run = run, Port = port, HalcyonCommit = commit, Viewer = viewer, Tool = "halcyon-wire" });
+                signature = Reducer.Reduce(stream, new ReduceOptions { Scenario = scenario, Grid = grid, Run = run, Port = port, HalcyonCommit = commit, Viewer = viewer, Tool = "halcyon-wire", MaxPackets = maxPackets });
             }
             catch (InvalidDataException e)
             {

@@ -45,6 +45,10 @@ namespace Halcyon.WireCompare.Lludp
         /// <summary>The room zero-decoding gets. The region allows 4096 and drops a packet that expands past it; a larger bound here only keeps such a packet readable, and is still a bound.</summary>
         private const int ZeroBufferSize = 16384;
 
+        // One buffer per thread, reused: a zero-coded packet is decoded into it and the message copies what it keeps, as in the region (which leases its buffers from a pool).
+        [ThreadStatic]
+        private static byte[] _zeroBuffer;
+
         public static LludpPacket Decode(byte[] datagram)
         {
             if (datagram == null || datagram.Length < 6)
@@ -133,7 +137,7 @@ namespace Halcyon.WireCompare.Lludp
             try
             {
                 int end = datagram.Length - 1;
-                byte[] zeroBuffer = zerocoded ? new byte[ZeroBufferSize] : null;
+                byte[] zeroBuffer = zerocoded ? (_zeroBuffer ??= new byte[ZeroBufferSize]) : null;
                 return Packet.BuildPacket((byte[])datagram.Clone(), ref end, zeroBuffer);
             }
             catch (Exception)

@@ -62,6 +62,8 @@ namespace Halcyon.WireCompare.Signature
             new("TotalCredits", "the owner's money"),
             new("TotalDebits", "the owner's money"),
             new("Savings", "the owner's money"),
+            new("Contribution", "a person's land contribution to a group (group member lists)"),
+            new("Reputation", "a person's reputation score"),
             new("SquareMetersCredit", "the owner's land holdings"),
             new("SquareMetersCommitted", "the owner's land holdings"),
             new("CreationDate", "a wall-clock time"),

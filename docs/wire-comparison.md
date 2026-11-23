@@ -38,7 +38,7 @@ mise run wire -- capture --scenario walk-wall --grid halcyon --run 1 --dir ~/wir
 
 # 2. Reduce. --grid is a label you choose (sl, halcyon, ...); --halcyon-commit defaults to `git rev-parse --short HEAD` for a halcyon grid.
 mise run wire -- reduce ~/wire-captures/walk-wall-halcyon-1-<time>.pcapng --scenario walk-wall --grid halcyon --run 1 \
-    [--port 13000] [--halcyon-commit 9ca87e85] [--viewer-build "Firestorm-private 7.3.0"] -o walk-wall-halcyon-1.jsonl
+    [--port 13000] [--halcyon-commit 9ca87e85] [--viewer-build "Firestorm-private 7.3.0"] [--max-packets 500000] -o walk-wall-halcyon-1.jsonl
 
 # 3. Look at one run.
 mise run wire -- show walk-wall-halcyon-1.jsonl
@@ -156,6 +156,8 @@ is treated the same way. A test fails when a new LibreMetaverse release adds a f
 | `TotalCredits` | the owner's money |
 | `TotalDebits` | the owner's money |
 | `Savings` | the owner's money |
+| `Contribution` | a person's land contribution to a group (group member lists) |
+| `Reputation` | a person's reputation score |
 | `SquareMetersCredit` | the owner's land holdings |
 | `SquareMetersCommitted` | the owner's land holdings |
 | `CreationDate` | a wall-clock time |
@@ -182,7 +184,7 @@ The reader checks every length the file supplies before it allocates anything of
 | most pcapng interfaces in a section | 256 |
 | largest UDP payload handed on | 16384 bytes |
 | room for a zero-coded packet to expand (the region allows 4096) | 16384 bytes |
-| most packets in one signature | 5000000 (the rest are counted in `overlimit`) |
+| most packets in one signature | 500000 by default, `--max-packets` to change it (the rest are counted in `overlimit`) |
 | most distinct ids aliased | 200000 |
 
 The reader supports classic pcap (both byte orders, microsecond and nanosecond stamps) and pcapng (section header, interface description, enhanced and simple packet blocks, several interfaces and sections, the

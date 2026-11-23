@@ -53,6 +53,26 @@ namespace Halcyon.WireCompare.Signature
             return text != null && MarkerPattern.IsMatch(text);
         }
 
+        public static bool IsName(string text)
+        {
+            return text != null && NamePattern.IsMatch(text);
+        }
+
+        public static bool IsNumber(string text)
+        {
+            return text != null && NumberPattern.IsMatch(text);
+        }
+
+        public static bool IsTool(string text)
+        {
+            return text != null && ToolPattern.IsMatch(text);
+        }
+
+        public static bool IsDate(string text)
+        {
+            return text != null && DatePattern.IsMatch(text);
+        }
+
         public static void Write(SignatureFile file, TextWriter output)
         {
             ArgumentNullException.ThrowIfNull(file);
@@ -294,13 +314,15 @@ namespace Halcyon.WireCompare.Signature
                     switch (k.GetString())
                     {
                         case "header":
-                            ReadHeader(root, file.Header);
+                            SignatureHeader h = new SignatureHeader();
+                            ReadHeader(root, h);
+                            file.Header = h;
                             break;
                         case "pkt":
                             file.Records.Add(ReadPacket(root));
                             break;
                         case "mark":
-                            file.Records.Add(new MarkerRecord { T = Long(root, "t"), Name = Str(root, "name") });
+                            file.Records.Add(new MarkerRecord { T = Long(root, "t"), Name = Need(Str(root, "name"), SignatureWriter.IsMarkerName) });
                             break;
                     }
                 }
@@ -310,9 +332,24 @@ namespace Halcyon.WireCompare.Signature
                 catch (InvalidOperationException)
                 {
                 }
+                catch (FormatException)
+                {
+                    // A line outside the closed schema (a string that does not fit its slot) is not read at all: a hostile or damaged file cannot get its text onto a terminal or into a report.
+                }
+                catch (KeyNotFoundException)
+                {
+                }
             }
 
             return file;
+        }
+
+        /// <summary>The text when it fits its slot's pattern; otherwise the whole line is refused.</summary>
+        private static string Need(string text, Func<string, bool> fits)
+        {
+            if (!fits(text))
+                throw new FormatException();
+            return text;
         }
 
         private static long Long(JsonElement e, string name)
@@ -333,13 +370,13 @@ namespace Halcyon.WireCompare.Signature
         private static void ReadHeader(JsonElement e, SignatureHeader h)
         {
             h.Schema = (int)Long(e, "schema");
-            h.Scenario = Str(e, "scenario");
-            h.Grid = Str(e, "grid");
+            h.Scenario = Need(Str(e, "scenario"), SignatureWriter.IsLabel);
+            h.Grid = Need(Str(e, "grid"), SignatureWriter.IsLabel);
             h.Run = (int)Long(e, "run");
-            h.Tool = Str(e, "tool");
-            h.Viewer = Str(e, "viewer") ?? "unknown";
-            h.HalcyonCommit = Str(e, "halcyon") ?? "none";
-            h.Date = Str(e, "date") ?? "unknown";
+            h.Tool = Need(Str(e, "tool") ?? "unknown", SignatureWriter.IsTool);
+            h.Viewer = Need(Str(e, "viewer") ?? "unknown", SignatureWriter.IsViewerBuild);
+            h.HalcyonCommit = Need(Str(e, "halcyon") ?? "none", SignatureWriter.IsCommit);
+            h.Date = Need(Str(e, "date") ?? "unknown", SignatureWriter.IsDate);
             h.Packets = (int)Long(e, "packets");
             h.Skipped = (int)Long(e, "skipped");
             h.Fragments = (int)Long(e, "fragments");
@@ -354,7 +391,7 @@ namespace Halcyon.WireCompare.Signature
             PacketRecord p = new PacketRecord
             {
                 T = Long(e, "t"),
-                Dir = Str(e, "dir"),
+                Dir = Need(Str(e, "dir"), d => d == "in" || d == "out"),
                 Circuit = (int)Long(e, "circ"),
                 Sequence = (uint)Long(e, "seq"),
                 Reliable = Bool(e, "rel"),
@@ -362,8 +399,8 @@ namespace Halcyon.WireCompare.Signature
                 Zerocoded = Bool(e, "zc"),
                 Acks = (int)Long(e, "acks"),
                 Size = (int)Long(e, "size"),
-                Name = Str(e, "name"),
-                Number = Str(e, "num"),
+                Name = Need(Str(e, "name"), SignatureWriter.IsName),
+                Number = Str(e, "num") == null ? null : Need(Str(e, "num"), SignatureWriter.IsNumber),
             };
             if (e.TryGetProperty("acked", out JsonElement acked) && acked.ValueKind == JsonValueKind.Array)
             {
@@ -407,7 +444,7 @@ namespace Halcyon.WireCompare.Signature
 
         private static BlockShape ReadBlock(JsonProperty block)
         {
-            BlockShape shape = new BlockShape { Name = block.Name, Count = (int)Long(block.Value, "n") };
+            BlockShape shape = new BlockShape { Name = Need(block.Name, SignatureWriter.IsName), Count = (int)Long(block.Value, "n") };
             if (block.Value.TryGetProperty("f", out JsonElement fields) && fields.ValueKind == JsonValueKind.Object)
             {
                 foreach (JsonProperty f in fields.EnumerateObject())
@@ -420,7 +457,7 @@ namespace Halcyon.WireCompare.Signature
                 {
                     shape.Objects.Add(new ObjectEntry
                     {
-                        Alias = new AliasRef { Slot = -1, Name = Str(o, "a") },
+                        Alias = new AliasRef { Slot = -1, Name = Need(Str(o, "a"), SignatureWriter.IsAlias) },
                         Kind = o.TryGetProperty("kind", out JsonElement k) ? (int?)k.GetInt32() : null,
                         Flags = o.TryGetProperty("flags", out JsonElement fl) ? (uint?)fl.GetUInt32() : null,
                         Size = (int)Long(o, "size"),
@@ -434,12 +471,12 @@ namespace Halcyon.WireCompare.Signature
         private static FieldShape ReadField(JsonProperty f)
         {
             JsonElement v = f.Value;
-            FieldShape shape = new FieldShape { Name = f.Name, Set = (int)Long(v, "set"), Distinct = (int)Long(v, "d") };
+            FieldShape shape = new FieldShape { Name = Need(f.Name, SignatureWriter.IsName), Set = (int)Long(v, "set"), Distinct = (int)Long(v, "d") };
             if (v.TryGetProperty("a", out JsonElement aliases))
             {
                 shape.Kind = FieldKind.Alias;
                 foreach (JsonElement a in aliases.EnumerateArray())
-                    shape.Aliases.Add(new AliasRef { Slot = -1, Name = a.GetString() });
+                    shape.Aliases.Add(new AliasRef { Slot = -1, Name = Need(a.GetString(), SignatureWriter.IsAlias) });
             }
             else if (v.TryGetProperty("len", out JsonElement len))
             {
