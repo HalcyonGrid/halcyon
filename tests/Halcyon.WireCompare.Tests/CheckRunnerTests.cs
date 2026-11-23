@@ -527,6 +527,29 @@ namespace Halcyon.WireCompare.Tests
             Assert.That(lost.Runs.Single().Outcome, Is.EqualTo("stalled"));
         }
 
+        [Test]
+        public async Task A_probe_is_touched_exactly_once_whatever_its_end_line_so_the_unicode_probes_public_second_touch_stays_the_owners()
+        {
+            foreach ((string end, string endLine) in new[] { ("U|done", "U|done"), ("G|done", "G|done"), ("E|", "E|1|2") })
+            {
+                await using RunnerHarness h = await RunnerHarness.Create(f =>
+                {
+                    f.IgnoreTouches = 1;
+                    f.ScriptStartLines.Clear();
+                    f.ScriptStartLines.Add(("owner", "P|probe 1|ready"));
+                    f.TouchLines.Clear();
+                    f.TouchLines.Add(("owner", endLine));
+                });
+                Dictionary<string, object> probe = TestBundles.Check("62-unicode-lsl");
+                probe["ready"] = "P|";
+                probe["end"] = end;
+                probe["stall_seconds"] = 60;
+                CheckRunResult result = await h.Run(Bundle(null, probe));
+                Assert.That(h.Viewer.HarnessRequests.Count(r => r.Op == "harness_touch"), Is.EqualTo(1), end + ": a probe is never touched again by the runner");
+                Assert.That(result.Runs.Single().Outcome, Is.EqualTo("stalled"), end);
+            }
+        }
+
         // ---- the patch's drops, refusals and orphans ----
 
         [Test]

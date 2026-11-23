@@ -33,7 +33,7 @@ namespace Halcyon.WireCompare.Leap
 
         public TimeSpan TouchRetryLimit { get; init; } = TimeSpan.FromSeconds(20);
 
-        /// <summary>A touch goes out over unreliable UDP and its <c>ok</c> is not delivery: when no line of the object follows it in this time, it is sent once more.</summary>
+        /// <summary>A touch goes out over unreliable UDP and its <c>ok</c> is not delivery: when no line of the object follows it in this time, a harness's touch (never a probe's) is sent once more.</summary>
         public TimeSpan TouchResultWait { get; init; } = TimeSpan.FromSeconds(10);
 
         public TimeSpan CapabilityWait { get; init; } = TimeSpan.FromSeconds(15);
@@ -504,7 +504,8 @@ namespace Halcyon.WireCompare.Leap
             // 5. The lines, until the end line, a bound or the owner's stop.
             DateTime touchedAt = _options.UtcNow();
             s.LastLine = touchedAt;
-            bool retried = false;
+            // Only a harness (its ready line H| and its end line E|) is ever touched again. A probe is touched once: the unicode probe's public-chat lines are its owner's second touch, and a probe that is merely slow must not be run twice.
+            bool retried = check.Ready != "H|" || check.End != "E|";
             while (true)
             {
                 string state = Poll(check, s, ready);
@@ -519,7 +520,7 @@ namespace Halcyon.WireCompare.Leap
                     return "stalled";
                 if (!retried && s.OwnerLinesSinceTouch == 0 && now - touchedAt >= _t.TouchResultWait)
                 {
-                    // ObjectGrab goes out over unreliable UDP and the patch's ok says only that it was sent: a touch nobody answered is sent once more, and never a third time.
+                    // ObjectGrab goes out over unreliable UDP and the patch's ok says only that it was sent: a harness's touch nobody answered is sent once more, and never a third time.
                     retried = true;
                     string again = await TouchAsync(s, stop).ConfigureAwait(false);
                     if (again != null)
