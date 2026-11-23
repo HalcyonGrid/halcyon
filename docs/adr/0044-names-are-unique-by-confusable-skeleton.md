@@ -1,6 +1,6 @@
 # 0044. Names that are unique are unique by confusable skeleton, each within its own set
 
-- Status: Proposed (2026-11-20). The owner decided the policy (account names are Unicode and unique by confusable skeleton, mixed-script and look-alike display names stay allowed, groups, regions and estates are unique within their own sets, the server need not follow today's viewers' ASCII login field); the mechanism below is the worker's and awaits the owner's acceptance
+- Status: Accepted (2026-11-22, the owner, with one condition: a name that exists is never affected by this record; it governs only the choosing of a new name, see "Acceptance"; proposed 2026-11-20). The owner decided the policy (account names are Unicode and unique by confusable skeleton, mixed-script and look-alike display names stay allowed, groups, regions and estates are unique within their own sets, the server need not follow today's viewers' ASCII login field); the mechanism below is the worker's
 - Date: 2026-11-20
 - Decided by: the owner for the policy (handoff brief 62, part B: the questions 2 to 6 and the account-name rule); the mechanism below is the worker's, for the owner's acceptance
 - Refines: 0035 (a resident's text is utf8mb4; the amendment made account and region names utf8mb4)
@@ -41,3 +41,7 @@ invisible and direction characters); the ASCII names already allowed "B0b" besid
 - Decision 2 says a name has two keys; two names are look-alikes **when the sets of their keys intersect**, at whatever position, which is also what the table applies (an earlier in-memory comparison for regions and estates compared the keys position by position).
 - Decision 4: patterns are matched against the user name `first.last`, so the seeds of core upgrade 20 stop the single name "Admin" and not "Admin Smith"; **core upgrade 21** seeds the same words followed by `.*`. `*linden*` and a short `[GridInfo] gridname` refuse real names by design (a warning at start-up for a grid name under 5 characters).
 - Decision 6: the backfill is **resumed at every start** for the names that hold no key of their own (it first ran only while no key of the set existed), and an operator can see the unrecorded and the keys that have no owner (`names status`, `names orphans`) and free one (`names release`).
+
+## Acceptance (2026-11-22)
+
+The owner accepted this record with one condition: **a name that already exists is never affected by it; only the creation of a new name is.** Decision 6 and the start-up and registration paths (warn only) already hold to that, and login never checks an existing account name against the character rule. One path does not: `PUT /v1/regions/{id}` (`RegionRoutes.Update`) checks the name whenever the body carries one, so a request that sends a look-alike region's **unchanged** name back is refused with `409 name_unavailable`. To hold the condition, an update whose name equals the stored one (after `RegionDefinitionRules.NormalizeName`) is not checked; a rename is. This is to be fixed before the release.
