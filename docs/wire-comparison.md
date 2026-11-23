@@ -363,8 +363,9 @@ region already decodes with (LibreMetaverse), and the bounds above are the tool'
 
 ## Comparing two runs
 
-`halcyon-wire compare` puts two **closed signatures** side by side: a Halcyon run with a Second Life run, or any two runs, by scenario. It works on signatures only (never a capture), and **never reads anything but the two files it is given** (and writes
-only the report, when asked). It is a function of the two files: no network, no other file, no process.
+`halcyon-wire compare` puts two **closed signatures** side by side: a Halcyon run with a Second Life run, or any two runs, by scenario. It works on signatures only (never a capture), and **reads the content of no file but the two it is given** and writes
+no file but the report (through `<output>.part`), when asked. It is a function of the two files: no network, no process, no other file's content. What else it does, so that nothing here is a surprise: it asks the file system what kind of file each input is (a regular file; a named pipe, a device or a directory is refused before it is opened, because a pipe would block it), it
+resolves the symbolic links of the input and output paths (so that a link cannot hide the same file, or a work tree), it looks at every directory above the output's folder for a `.git` (to refuse a report inside a work tree), and it creates the output's folder.
 
 ### End to end
 
@@ -383,7 +384,7 @@ mise run wire -- compare ~/wire-signatures/walk-wall-halcyon-1.jsonl ~/wire-sign
 ```
 
 `--scenario NAME` says which scenario you mean: both signatures must say it, or the comparison is refused (exit code 2). Without it the two headers need not agree: the report then warns that they are different scenarios and pairs the phases by marker name.
-The report file is created mode 0600 from its first byte, written to `<output>.part` and renamed when complete, is **refused inside a git work tree**, and never replaces a signature it was given. A signature with another schema, a truncated or damaged one, one with a line outside the closed schema, or one beyond the
+The report file is created mode 0600 from its first byte, written to `<output>.part` (created with `CreateNew`: a name that exists, or a link, is never followed or overwritten, whatever happens between the check and the create) and renamed when complete, is **refused inside a git work tree**, and never replaces a signature it was given. **A `.git` anywhere above the folder makes it a work tree, your home directory included**: with a dotfiles repository in `~`, `~/wire-reports` is refused with the work-tree message, and the answer is a folder outside any git work tree. An `-o` that is a hard link to an input is not detected (it is a second name of the same file), and is harmless: the rename replaces the name `-o` with the new report and leaves the input's content as it was (a test holds it). A signature with another schema, a truncated or damaged one, one with a line outside the closed schema, or one beyond the
 reader's limits (below) is refused with a fixed sentence that does not repeat anything from the file.
 
 The comparer has one signature per side. To compare several runs, compare them in pairs; the report states the run number of each side.

@@ -96,7 +96,7 @@ namespace Halcyon.WireCompare.Capture
             if (tree != null)
             {
                 throw new CaptureRefusedException("The capture directory is inside a git work tree (" + tree + "). A raw capture holds a live session's credentials and must never be near a repository: "
-                    + "choose a directory outside every work tree, such as ~/wire-captures.");
+                    + "choose a directory outside every work tree, such as ~/wire-captures. " + PrivatePaths.OutsideAnyWorkTree);
             }
 
             if (System.IO.Directory.Exists(directory))

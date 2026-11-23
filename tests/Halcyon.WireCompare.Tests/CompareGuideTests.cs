@@ -122,7 +122,7 @@ namespace Halcyon.WireCompare.Tests
             foreach (string said in new[]
             {
                 "halcyon-wire compare", "mise run wire -- compare", "--scenario", "-o", "## Comparing two runs", "## The verdicts", "## The thresholds", "same", "tolerable difference", "not comparable",
-                "Exit code 0", "Exit code 1", "Exit code 2", "Round trip", "closed signatures", "never reads anything but the two", "the viewer builds differ", "7.2.5", "7.3.0", "calibration",
+                "Exit code 0", "Exit code 1", "Exit code 2", "Round trip", "closed signatures", "reads the content of no file but the two", "A `.git` anywhere above the folder makes it a work tree", "hard link to an input is not detected", "resolves the symbolic links", "the viewer builds differ", "7.2.5", "7.3.0", "calibration",
                 "phases", "(run)", "marker", "scenario list", "scenario show", "/7041 mark", "/wire next", "hand", "Sequence", "Timing", "Own avatar", "Input", "Reliability", "Shape", "not comparable",
                 "ownorigin", "origin", "share-safe", "time resolution", "extrapolation", "dt = (t1 - t0)", "unrecognised",
             })

@@ -263,7 +263,7 @@ NAME and LABEL are lower-case letters, digits, '.', '_' or '-'. See docs/wire-co
             if (tree != null)
             {
                 error.WriteLine("The signature would be written inside a git work tree. A signature is kept out of repositories (reference signatures stay with the check results, and under mise run a relative -o "
-                    + "lands in the repository root): choose a folder outside every work tree, such as ~/wire-signatures.");
+                    + "lands in the repository root): choose a folder outside every work tree, such as ~/wire-signatures. " + PrivatePaths.OutsideAnyWorkTree);
                 return 1;
             }
 
@@ -405,7 +405,7 @@ NAME and LABEL are lower-case letters, digits, '.', '_' or '-'. See docs/wire-co
                 string parent = Path.GetDirectoryName(fullOutput);
                 if (PrivatePaths.WorkTreeContaining(OperatingSystem.IsWindows() ? parent : PrivatePaths.RealPath(parent)) != null)
                 {
-                    error.WriteLine("The report would be written inside a git work tree. A report is made of what the signatures hold and stays out of repositories: choose a folder outside every work tree, such as ~/wire-reports.");
+                    error.WriteLine("The report would be written inside a git work tree. A report is made of what the signatures hold and stays out of repositories: choose a folder outside every work tree, such as ~/wire-reports. " + PrivatePaths.OutsideAnyWorkTree);
                     return 2;
                 }
 

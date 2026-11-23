@@ -96,6 +96,42 @@ namespace Halcyon.WireCompare.Tests
         }
 
         [Test]
+        public void The_work_tree_refusal_says_that_a_git_directory_anywhere_above_counts_and_what_to_do()
+        {
+            // A dotfiles repository in the home directory: a .git above a folder under it, which is where ~/wire-reports is.
+            string home = Path.Combine(_dir, "home");
+            Directory.CreateDirectory(Path.Combine(home, ".git"));
+            string a = Signature();
+            var (code, error) = Run("compare", a, a, "-o", Path.Combine(home, "wire-reports", "r.md"));
+            Assert.That(code, Is.EqualTo(2));
+            Assert.That(error, Does.Contain("work tree").And.Contain("anywhere above").And.Contain("home directory").And.Contain("outside any git work tree"));
+            Assert.That(Directory.Exists(Path.Combine(home, "wire-reports")), Is.False, "nothing was made there");
+
+            (code, error) = Run("reduce", Path.Combine(_dir, "none.pcap"), "--scenario", "walk-wall", "--grid", "sl", "--run", "1", "-o", Path.Combine(home, "wire-signatures", "s.jsonl"));
+            Assert.That(code, Is.EqualTo(1));
+            Assert.That(error, Does.Contain("anywhere above").And.Contain("outside any git work tree"));
+        }
+
+        [Test]
+        public void An_output_that_is_a_hard_link_to_an_input_is_not_noticed_and_leaves_the_input_as_it_was()
+        {
+            Assume.That(OperatingSystem.IsLinux());
+            string a = Signature();
+            string before = File.ReadAllText(a);
+            string link = Path.Combine(_dir, "link.md");
+            using (System.Diagnostics.Process ln = System.Diagnostics.Process.Start(new System.Diagnostics.ProcessStartInfo("ln", new[] { a, link }) { UseShellExecute = false }))
+            {
+                ln.WaitForExit();
+                Assume.That(ln.ExitCode, Is.Zero, "ln is available");
+            }
+
+            var (code, error) = Run("compare", a, a, "-o", link);
+            Assert.That(code, Is.Zero, error);
+            Assert.That(File.ReadAllText(a), Is.EqualTo(before), "the rename replaced the name of the link, not the file it shared with the input");
+            Assert.That(File.ReadAllText(link), Does.Contain("Verdict: same"));
+        }
+
+        [Test]
         public void With_no_gap_the_partial_file_is_made_and_replaced_by_the_report()
         {
             string a = Signature();
