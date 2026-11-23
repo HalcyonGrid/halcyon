@@ -460,6 +460,8 @@ default was `false`, so a hand-written configuration that left the key out had n
 
 ## The grid key is the grid's root secret, and there is no default (handoff brief 64)
 
+**The trust model these sections assume.** One grid owner runs every region on a grid. A grid does not accept connections from a third party's grid or from a third party's regions, so **a region on the grid is trusted** and the grid key is the secret that says "this caller is one of ours". The defences below are against anything else that can reach a region's or a server's port: an outside host, a leaked or sniffed key, a misconfigured default. They are not a defence against a region run by someone the owner does not trust. If that ever changes (regions run by other operators), the design in [ADR 0046](adr/0046-requests-between-regions-are-signed.md) is the place to start, and a region's word about its own objects, permissions and attachments would then need confirming; until then those stay trusted.
+
 Fixed: **a region whose configuration never set `[Network] grid_send_key` accepted the header `Authorization: Basic bnVsbDpudWxs` from anyone who could reach its HTTP port**, and the same default was in the user,
 grid and messaging servers' files. The key was the literal text `null`, and nothing refused it. Every call another region, the user server or the messaging server makes to a region carries that header
 (`Basic base64(key:key)`), so **with the default key anyone who could reach a region's HTTP port could log in as any avatar and rez any object**: `/agent/` (pre-register any avatar's circuit under any session
