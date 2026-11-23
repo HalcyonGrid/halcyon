@@ -198,6 +198,7 @@ namespace Halcyon.Region.CoreModules.World.Terrain
                             m_log.DebugFormat("[TERRAIN]: Loaded terrain, wd/ht: {0}/{1}", channel.Width, channel.Height);
                             m_scene.Heightmap = channel;
                             m_channel = channel;
+                            channel.Taint();
                             UpdateRevertMap();
                         }
                         catch (NotImplementedException)
@@ -315,6 +316,7 @@ namespace Halcyon.Region.CoreModules.World.Terrain
                             ITerrainChannel channel = loader.Value.LoadStream(stream);
                             m_scene.Heightmap = channel;
                             m_channel = channel;
+                            channel.Taint();
                             UpdateRevertMap();
                         }
                         catch (NotImplementedException)
@@ -474,8 +476,12 @@ namespace Halcyon.Region.CoreModules.World.Terrain
                                                                             (int) Constants.RegionSize);
                             m_scene.Heightmap = channel;
                             m_channel = channel;
+                            // A loader sets heights into an empty channel, and a height that equals the empty channel's zero marks nothing (issue #89)
+                            channel.Taint();
                             UpdateRevertMap();
                         }
+                        // as the other loads: send it to the viewers and put it into physics (this one did neither)
+                        CheckForTerrainUpdates();
                         return true;
                     }
                 }

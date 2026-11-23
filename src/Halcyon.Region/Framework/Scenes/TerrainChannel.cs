@@ -177,6 +177,13 @@ namespace Halcyon.Region.Framework.Scenes
             }
         }
 
+        public void Taint()
+        {
+            for (int x = 0; x < taint.GetLength(0); x++)
+                for (int y = 0; y < taint.GetLength(1); y++)
+                    taint[x, y] = true;
+        }
+
         public bool Tainted(int x, int y)
         {
             if (taint[x / 16, y / 16])
