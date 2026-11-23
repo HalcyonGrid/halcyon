@@ -95,6 +95,12 @@ namespace Halcyon.WireCompare.Leap
         /// </summary>
         public static string Mark(string text, string request, string status, IReadOnlyList<string> resultFiles, out string problem)
         {
+            return Mark(text, request, status, resultFiles, Clean, out problem);
+        }
+
+        /// <summary>Mark with the cleaning of the new words replaceable, so that a test can hand the read-back text that <see cref="Clean"/> would never let through.</summary>
+        internal static string Mark(string text, string request, string status, IReadOnlyList<string> resultFiles, Func<string, string> clean, out string problem)
+        {
             IReadOnlyList<RegisterRow> rows = Rows(text, out problem);
             if (rows == null)
                 return null;
@@ -114,23 +120,34 @@ namespace Halcyon.WireCompare.Leap
             RegisterRow row = matches[0];
             string[] lines = text.Split('\n');
             string line = lines[row.LineIndex];
-            string newStatus = Clean(status) + (row.Status.Length > 0 ? "; before: " + row.Status : string.Empty);
-            string names = string.Join(", ", resultFiles.Select(f => "`" + Clean(f) + "`"));
+            string newStatus = clean(status) + (row.Status.Length > 0 ? "; before: " + row.Status : string.Empty);
+            string names = string.Join(", ", resultFiles.Select(f => "`" + clean(f) + "`"));
             string newResults = row.Results.Length > 0 ? row.Results + ", " + names : names;
             // The later cell first, so that the earlier span still holds.
             line = Replace(line, row.ResultsSpan, newResults);
             line = Replace(line, row.StatusSpan, newStatus);
             lines[row.LineIndex] = line;
+            string result = string.Join("\n", lines);
+
+            // The register is never written in a form this tool cannot read again: the new text is read back, the same rows must come out and the two cells must say what was meant.
+            IReadOnlyList<RegisterRow> back = Rows(result, out _);
+            int at = rows.ToList().IndexOf(row);
+            if (back == null || back.Count != rows.Count || back[at].Request != request || back[at].Status != newStatus.Trim() || back[at].Results != newResults.Trim())
+            {
+                problem = "The new text would not read back as the register's table, so nothing is written.";
+                return null;
+            }
+
             problem = null;
-            return string.Join("\n", lines);
+            return result;
         }
 
-        /// <summary>The words that go in a cell: a bar or a line break would make another cell or row.</summary>
+        /// <summary>The words that go in a cell: a bar or a line break would make another cell or row, a backtick would open a code span that hides the next bar, and a backslash would escape it.</summary>
         internal static string Clean(string text)
         {
             StringBuilder b = new StringBuilder();
             foreach (char c in text ?? string.Empty)
-                b.Append(c == '|' ? '/' : (c < 0x20 ? ' ' : c));
+                b.Append(c == '|' || c == '\\' ? '/' : c == '`' ? '\'' : (c < 0x20 ? ' ' : c));
             return b.ToString();
         }
 

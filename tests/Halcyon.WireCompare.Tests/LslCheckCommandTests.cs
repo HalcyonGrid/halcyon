@@ -634,6 +634,112 @@ namespace Halcyon.WireCompare.Tests
             Assert.That(Go(Args("--grid", "sl", "--resume")).code, Is.EqualTo(2));
         }
 
+        // ---- the review's fixes: private results, a work tree, and files that vanish ----
+
+        private const UnixFileMode Private = UnixFileMode.UserRead | UnixFileMode.UserWrite;
+
+        [Test]
+        public void Every_file_the_orchestrator_makes_in_the_results_folder_is_mode_0600()
+        {
+            var (code, output, error) = Go(Args("08-lsl-json", "63-lsl-gap", "--grid", "sl"), Json08(final: false), Gap());
+            Assert.That(code, Is.Zero, output + error);
+            string[] made = Directory.GetFiles(_kit.Results).Select(Path.GetFileName).Where(n => n != "README.md").OrderBy(n => n, StringComparer.Ordinal).ToArray();
+            Assert.That(made, Is.EqualTo(new[] { "08-lsl-json-2026-11-23.json", "63-lsl-gap-2026-11-23.lines.txt", "63-lsl-gap-2026-11-23.md" }));
+            foreach (string name in made)
+                Assert.That(File.GetUnixFileMode(Path.Combine(_kit.Results, name)), Is.EqualTo(Private), name);
+        }
+
+        [Test]
+        public void The_halcyon_runs_diff_file_is_mode_0600_too()
+        {
+            File.WriteAllText(Path.Combine(_kit.Results, "08-lsl-json-2026-11-20.json"), "{}");
+            var (code, _, _) = Go(Args("08-lsl-json", "--grid", "halcyon"), Json08(grid: "halcyon"));
+            Assert.That(code, Is.Zero);
+            foreach (string name in new[] { "08-lsl-json-2026-11-23-halcyon.json", "08-lsl-json-2026-11-23-halcyon.diff.json" })
+                Assert.That(File.GetUnixFileMode(Path.Combine(_kit.Results, name)), Is.EqualTo(Private), name);
+        }
+
+        [Test]
+        public void A_lines_file_copied_from_the_private_chat_file_is_private_and_a_name_that_was_taken_is_never_overwritten()
+        {
+            File.WriteAllText(Path.Combine(_kit.Results, "63-lsl-gap-2026-11-23.lines.txt"), "mine");
+            var (code, _, _) = Go(Args("63-lsl-gap", "--grid", "sl"), Gap());
+            Assert.That(code, Is.Zero);
+            Assert.That(File.ReadAllText(Path.Combine(_kit.Results, "63-lsl-gap-2026-11-23.lines.txt")), Is.EqualTo("mine"), "never overwritten");
+            Assert.That(File.GetUnixFileMode(Path.Combine(_kit.Results, "63-lsl-gap-2026-11-23-2.lines.txt")), Is.EqualTo(Private));
+            Assert.That(File.GetUnixFileMode(Path.Combine(_kit.Results, "63-lsl-gap-2026-11-23-2.md")), Is.EqualTo(Private));
+        }
+
+        [Test]
+        public void A_results_directory_inside_a_work_tree_is_refused_with_a_fixed_sentence_and_nothing_is_written()
+        {
+            string tree = Path.Combine(_kit.Root, "worktree");
+            Directory.CreateDirectory(Path.Combine(tree, ".git"));
+            File.WriteAllText(Path.Combine(tree, ".git", "HEAD"), "ref: refs/heads/main\n");
+            string results = Path.Combine(tree, "sl-results");
+            Directory.CreateDirectory(results);
+            File.WriteAllText(Path.Combine(results, "README.md"), LslCheckKit.Register());
+            string link = Path.Combine(_kit.Root, "link-to-results");
+            Directory.CreateSymbolicLink(link, results);
+            foreach (string where in new[] { results, link })
+            {
+                string[] args = new[] { "08-lsl-json", "--grid", "sl", "--checks-dir", _kit.Checks, "--results-dir", where, "--dir", _kit.Driver };
+                var (code, _, error) = Go(args, Json08());
+                Assert.That(code, Is.EqualTo(1), where);
+                Assert.That(error, Does.Contain("results folder is inside a git work tree"), where);
+                Assert.That(Directory.GetFiles(_kit.Driver), Is.Empty, "no bundle, no state: nothing is prepared");
+                Assert.That(Directory.GetFiles(results).Select(Path.GetFileName), Is.EqualTo(new[] { "README.md" }));
+                Assert.That(_kit.Calls, Is.Empty);
+            }
+        }
+
+        [Test]
+        public void A_stray_dot_git_directory_with_no_head_is_not_a_work_tree_for_the_results_folder()
+        {
+            string tree = Path.Combine(_kit.Root, "template");
+            Directory.CreateDirectory(Path.Combine(tree, ".git"));
+            string results = Path.Combine(tree, "sl-results");
+            Directory.CreateDirectory(results);
+            File.WriteAllText(Path.Combine(results, "README.md"), LslCheckKit.Register());
+            var (code, _, error) = Go(new[] { "08-lsl-json", "--grid", "sl", "--checks-dir", _kit.Checks, "--results-dir", results, "--dir", _kit.Driver, "--bundle-only" });
+            Assert.That(code, Is.Zero, error);
+        }
+
+        [Test]
+        public void A_suite_file_that_vanishes_after_the_catalogue_was_read_is_a_fixed_sentence_and_exit_1_not_a_crash()
+        {
+            LslCheckDependencies deps = _kit.Deps(() => _clock, t => _clock += t, random: () =>
+            {
+                File.Delete(Path.Combine(_kit.Checks, "suites", "json.lsl"));
+                return new byte[] { 0xab, 0xcd, 0x01, 0x23, 0, 0, 0, 0 };
+            });
+            StringWriter o = new StringWriter();
+            StringWriter e = new StringWriter();
+            int code = LslCheckCommand.Execute(Args("08-lsl-json", "--grid", "sl"), o, e, deps);
+            Assert.That(code, Is.EqualTo(1));
+            Assert.That(e.ToString(), Does.Contain("08-lsl-json: the suite file cannot be found"));
+            Assert.That(Directory.GetFiles(_kit.Driver), Is.Empty, "no placeholder, no bundle");
+            Assert.That(_kit.Calls, Is.Empty, "the helper was not started with a missing file");
+        }
+
+        [Test]
+        public void A_case_file_that_vanishes_after_the_bundle_was_made_fails_that_check_in_fixed_words_and_the_summary_and_the_state_still_come()
+        {
+            var (code, output, error) = Go(Args("08-lsl-json", "63-lsl-gap", "--grid", "sl"), run =>
+            {
+                File.Delete(Path.Combine(_kit.Checks, "requests", "08-lsl-json", "cases-02.txt"));
+                Json08(final: false)(run);
+                Gap()(run);
+            });
+            Assert.That(code, Is.EqualTo(1), output + error);
+            Assert.That(output, Does.Contain("08-lsl-json: complete, a case file cannot be found any more: nothing to parse"));
+            Assert.That(output, Does.Contain("Summary of"));
+            Assert.That(output, Does.Contain("63-lsl-gap: complete, 4 lines kept as said"), "the other check is still processed");
+            Assert.That(Directory.GetFiles(_kit.Results, "08-*"), Is.Empty, "no empty reserved file is left behind");
+            Assert.That(_kit.Calls.Any(c => c.args[2] == "parse"), Is.False);
+            Assert.That(File.ReadAllText(Path.Combine(_kit.Driver, "lsl-check.state.json")), Does.Contain("\"id\":\"08-lsl-json\",\"outcome\":\"failed\""));
+        }
+
         // ---- the helper process ----
 
         [Test]
@@ -650,6 +756,45 @@ namespace Halcyon.WireCompare.Tests
             Assert.That(r.Output, Does.Contain("'a b'").And.Contain("; touch ").And.Contain("$(id)"));
             Assert.That(File.Exists(Path.Combine(dir, "pwned")), Is.False);
             Assert.That(LslCheckCommand.StartPython("/nonexistent/python", new[] { "-I" }, dir).Started, Is.False);
+        }
+
+        [Test]
+        public void A_bare_interpreter_name_is_looked_up_only_in_the_absolute_directories_of_path_never_in_the_current_directory()
+        {
+            // .NET's own lookup for a bare name tries the program's folder and the current directory before PATH (checked on this runtime): a python3 planted there would be started. The tool looks in PATH only, absolute entries only.
+            string good = Path.Combine(_kit.Root, "bin-good");
+            string plain = Path.Combine(_kit.Root, "bin-plain");
+            string folder = Path.Combine(_kit.Root, "bin-folder");
+            Directory.CreateDirectory(good);
+            Directory.CreateDirectory(plain);
+            Directory.CreateDirectory(Path.Combine(folder, "python3"));
+            File.WriteAllText(Path.Combine(good, "python3"), "#!/bin/sh\n");
+            File.SetUnixFileMode(Path.Combine(good, "python3"), UnixFileMode.UserRead | UnixFileMode.UserWrite | UnixFileMode.UserExecute);
+            File.WriteAllText(Path.Combine(plain, "python3"), "#!/bin/sh\n");
+            File.SetUnixFileMode(Path.Combine(plain, "python3"), UnixFileMode.UserRead | UnixFileMode.UserWrite);
+            string relative = Path.GetRelativePath(Directory.GetCurrentDirectory(), good);
+
+            Assert.That(LslCheckCommand.ResolveInterpreter("python3", ":" + relative + ":.:" + plain + ":" + folder + ":" + good + ":/nonexistent"), Is.EqualTo(Path.Combine(good, "python3")), "empty, relative, non-executable and folder entries are skipped");
+            Assert.That(LslCheckCommand.ResolveInterpreter("python3", ":" + relative + ":."), Is.Null, "a relative entry is never searched, even when it holds the file");
+            Assert.That(LslCheckCommand.ResolveInterpreter("python3", string.Empty), Is.Null);
+            Assert.That(LslCheckCommand.ResolveInterpreter("python3", null), Is.Null);
+            Assert.That(LslCheckCommand.ResolveInterpreter("python3", plain), Is.Null, "a file that is not executable is not an interpreter");
+            Assert.That(LslCheckCommand.ResolveInterpreter(string.Empty, good), Is.Null);
+            Assert.That(LslCheckCommand.ResolveInterpreter("python3", "/nonexistent-a:" + good), Is.EqualTo(Path.Combine(good, "python3")));
+
+            // A name the owner gave with a separator is theirs: made absolute, not searched.
+            Assert.That(LslCheckCommand.ResolveInterpreter(Path.Combine(good, "python3"), string.Empty), Is.EqualTo(Path.Combine(good, "python3")));
+            Assert.That(LslCheckCommand.ResolveInterpreter("./py", good), Is.EqualTo(Path.Combine(Directory.GetCurrentDirectory(), "py")));
+        }
+
+        [Test]
+        public void The_start_refuses_an_argument_list_that_does_not_begin_with_the_isolated_mode_flag()
+        {
+            string dir = Path.Combine(_kit.Root, "py3");
+            Directory.CreateDirectory(dir);
+            Assert.Throws<ArgumentException>(() => LslCheckCommand.StartPython("python3", new[] { "script.py" }, dir));
+            Assert.Throws<ArgumentException>(() => LslCheckCommand.StartPython("python3", new[] { "-c", "-I" }, dir));
+            Assert.Throws<ArgumentException>(() => LslCheckCommand.StartPython("python3", Array.Empty<string>(), dir));
         }
 
         [Test]

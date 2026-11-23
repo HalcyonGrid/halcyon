@@ -94,5 +94,34 @@ namespace Halcyon.WireCompare.Tests
             Assert.That(marked, Does.Contain("| **Run** z | `n.json` |"));
             Assert.That(marked, Does.Not.Contain("before: |"));
         }
+
+        [Test]
+        public void A_backtick_or_a_backslash_in_the_new_text_cannot_open_a_code_span_or_escape_a_bar_and_the_register_still_reads()
+        {
+            foreach (string status in new[] { "**Run** one ` tick", "**Run** two `` ticks `", "**Run** ends with a slash \\", "**Run** `code|bar` and \\| more" })
+            {
+                string marked = LslRegister.Mark(Text, Request, status, new[] { "a`b\\c.json" }, out string problem);
+                Assert.That(problem, Is.Null, status);
+                IReadOnlyList<RegisterRow> rows = LslRegister.Rows(marked, out problem);
+                Assert.That(rows, Is.Not.Null, status + ": " + problem);
+                Assert.That(rows, Has.Count.EqualTo(4));
+                Assert.That(rows[0].Status, Does.StartWith("**Run** "));
+                Assert.That(rows[0].Status, Does.Contain("; before: **Requested**"));
+                Assert.That(rows[0].Results, Does.Not.Contain("\\"));
+                Assert.That(marked.Split('\n').Where(l => l.Contains(Request)).Single(), Does.Not.Contain("\\"));
+            }
+        }
+
+        [Test]
+        public void Mark_reads_back_what_it_wrote_and_refuses_a_form_it_could_not_read_again()
+        {
+            // With the cleaning taken away, an odd backtick opens a code span: the new row cannot be read, so nothing is returned to be written.
+            string marked = LslRegister.Mark(Text, Request, "**Run** one ` tick", new[] { "a.json" }, t => t, out string problem);
+            Assert.That(marked, Is.Null);
+            Assert.That(problem, Does.Contain("would not read back"));
+
+            // And with the real cleaning the same words are written and read.
+            Assert.That(LslRegister.Mark(Text, Request, "**Run** one ` tick", new[] { "a.json" }, out problem), Is.Not.Null);
+        }
     }
 }

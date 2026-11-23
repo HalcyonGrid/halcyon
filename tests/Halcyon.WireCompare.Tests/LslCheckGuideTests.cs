@@ -45,6 +45,16 @@ namespace Halcyon.WireCompare.Tests
         }
 
         [Test]
+        public void The_chapter_says_what_the_code_does_with_a_sentence_it_does_not_know_and_with_an_empty_one()
+        {
+            Assert.That(HarnessCodes.CodeOf("a sentence no patch has ever said"), Is.EqualTo("refused"));
+            Assert.That(HarnessCodes.CodeOf(string.Empty), Is.EqualTo("other"));
+            string chapter = Regex.Replace(Chapter(), @"\s+", " ");
+            Assert.That(chapter, Does.Contain("A sentence the driver does not know (a newer patch, or words around one of its own) is `refused`"));
+            Assert.That(chapter, Does.Contain("`other` is only the code of an error with no words at all"));
+        }
+
+        [Test]
         public void The_chapter_lists_the_codes_and_the_outcomes_of_the_code_and_the_exit_codes()
         {
             string chapter = Chapter();

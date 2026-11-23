@@ -104,7 +104,14 @@ namespace Halcyon.WireCompare.Leap
         /// </summary>
         internal static PythonResult StartPython(string python, IReadOnlyList<string> arguments, string workingDirectory)
         {
-            ProcessStartInfo start = new ProcessStartInfo(python) { UseShellExecute = false, RedirectStandardOutput = true, RedirectStandardError = true, RedirectStandardInput = true, WorkingDirectory = workingDirectory };
+            // Every call of the helper begins with the isolated mode: nothing in the folder it runs in, or in the owner's environment, is imported.
+            if (arguments == null || arguments.Count == 0 || arguments[0] != "-I")
+                throw new ArgumentException("The helper is always started in isolated mode (-I first).", nameof(arguments));
+            // The path the process is started by is absolute: .NET looks for a bare name in the program's folder and the current directory before PATH, so a planted python3 there would run.
+            string executable = ResolveInterpreter(python, Environment.GetEnvironmentVariable(PathVariable));
+            if (executable == null)
+                return new PythonResult { Started = false, ExitCode = -1 };
+            ProcessStartInfo start = new ProcessStartInfo(executable) { UseShellExecute = false, RedirectStandardOutput = true, RedirectStandardError = true, RedirectStandardInput = true, WorkingDirectory = workingDirectory };
             foreach (string argument in arguments)
                 start.ArgumentList.Add(argument);
             try
@@ -147,6 +154,37 @@ namespace Halcyon.WireCompare.Leap
             {
                 return new PythonResult { Started = false, ExitCode = -1 };
             }
+        }
+
+        /// <summary>The variable the interpreter's bare name is looked up in; the only one this file reads.</summary>
+        private const string PathVariable = "PATH";
+
+        /// <summary>
+        /// The absolute path of the interpreter to start. A name with a separator is the owner's own choice (<c>--python</c>) and is made absolute as it is. A bare name is searched for only in the <b>absolute</b> directories of <paramref name="pathVariable"/>
+        /// (an empty entry or a relative one, which both mean the current directory, is skipped), and only an executable regular file counts. Null when there is none.
+        /// </summary>
+        internal static string ResolveInterpreter(string name, string pathVariable)
+        {
+            if (string.IsNullOrEmpty(name))
+                return null;
+            if (name.Contains('/', StringComparison.Ordinal))
+                return Path.GetFullPath(name);
+            foreach (string entry in (pathVariable ?? string.Empty).Split(':'))
+            {
+                if (entry.Length == 0 || !Path.IsPathRooted(entry))
+                    continue;
+                string candidate = Path.Combine(entry, name);
+                try
+                {
+                    if (File.Exists(candidate) && (File.GetUnixFileMode(candidate) & (UnixFileMode.UserExecute | UnixFileMode.GroupExecute | UnixFileMode.OtherExecute)) != 0)
+                        return candidate;
+                }
+                catch (Exception e) when (e is IOException or UnauthorizedAccessException)
+                {
+                }
+            }
+
+            return null;
         }
 
         // ---- the command ----
@@ -336,6 +374,13 @@ namespace Halcyon.WireCompare.Leap
                 return 2;
             }
 
+            // The results files hold what the chat files hold (a region's name among it): like --dir, the results folder is never inside a git work tree, a link into one included.
+            if (PrivatePaths.WorkTreeContaining(PrivatePaths.RealPath(resultsDirectory)) != null)
+            {
+                error.WriteLine("The results folder is inside a git work tree. The results files hold a live session's data and stay out of repositories: choose a --results-dir outside every work tree. " + PrivatePaths.OutsideAnyWorkTree);
+                return 1;
+            }
+
             string directory;
             try
             {
@@ -486,6 +531,14 @@ namespace Halcyon.WireCompare.Leap
             List<BundleNotecard> notecards = new List<BundleNotecard>();
             if (spec.Kind == "harness")
             {
+                // The suite is looked up again here, before anything is made: a file that vanished or became a link since the catalogue was read is a refusal, never a null in an argument list.
+                string suite = LslCatalogue.ResolveFile(catalogue.Directory, spec.Suite);
+                if (suite == null)
+                {
+                    error.WriteLine(spec.Id + ": the suite file cannot be found any more (a regular file inside the checks folder).");
+                    return null;
+                }
+
                 string built = run + "-" + spec.Id + ".lsl";
                 try
                 {
@@ -498,7 +551,6 @@ namespace Halcyon.WireCompare.Leap
                 }
 
                 string builtPath = Path.Combine(directory, built);
-                string suite = LslCatalogue.ResolveFile(catalogue.Directory, spec.Suite);
                 PythonResult result = deps.RunPython(python, new[] { "-I", helper, "harness", suite, builtPath }, catalogue.Directory);
                 byte[] bytes = result.ExitCode == 0 && !result.TimedOut ? ResultFiles.ReadBounded(directory, built, 256 * 1024, out _) : null;
                 try
@@ -874,6 +926,25 @@ namespace Halcyon.WireCompare.Leap
                 return;
             }
 
+            // The case files are looked up again before anything is made: one that vanished or became a link since the catalogue was read fails this check in fixed words (nothing is reserved, nothing is run).
+            List<string> caseFiles = new List<string>();
+            if (r.Spec.Kind == "harness")
+            {
+                caseFiles.Add(LslCatalogue.SelfTestCases);
+                caseFiles.AddRange(r.Spec.Cases);
+            }
+            else
+            {
+                caseFiles.AddRange(r.Spec.Runs.First(x => x.Suffix == r.Suffix).Cases ?? r.Spec.Cases);
+            }
+
+            List<string> casePaths = caseFiles.Select(f => LslCatalogue.ResolveFile(s.Catalogue.Directory, f)).ToList();
+            if (casePaths.Any(p => p == null))
+            {
+                r.Line = label + ": " + r.Outcome + ", a case file cannot be found any more: nothing to parse; the chat file is kept: " + chat;
+                return;
+            }
+
             // The results file: reserved empty and new, so that the helper cannot replace anything.
             string stem = LslResultNames.Stem(r.Spec.Id, r.Suffix, date, s.Grid);
             string name;
@@ -889,21 +960,10 @@ namespace Halcyon.WireCompare.Leap
             }
 
             List<string> arguments = new List<string> { "-I", s.Helper, "parse", chatPath, Path.Combine(s.ResultsDirectory, name) };
-            List<string> caseFiles = new List<string>();
-            if (r.Spec.Kind == "harness")
-            {
-                caseFiles.Add(LslCatalogue.SelfTestCases);
-                caseFiles.AddRange(r.Spec.Cases);
-            }
-            else
-            {
-                caseFiles.AddRange(r.Spec.Runs.First(x => x.Suffix == r.Suffix).Cases ?? r.Spec.Cases);
-            }
-
-            if (caseFiles.Count > 0)
+            if (casePaths.Count > 0)
             {
                 arguments.Add("--cases");
-                arguments.AddRange(caseFiles.Select(f => LslCatalogue.ResolveFile(s.Catalogue.Directory, f)));
+                arguments.AddRange(casePaths);
             }
 
             PythonResult result = s.Deps.RunPython(s.Python, arguments, s.Catalogue.Directory);
@@ -986,7 +1046,7 @@ namespace Halcyon.WireCompare.Leap
             return text == null ? null : FixtureComparison.Compare(text, parsed);
         }
 
-        /// <summary>A Halcyon run is compared with the newest Second Life results of the same check, with the helper's diff (<c>SL-CHECKS.md</c> section 7's way); the diff is written next to the results.</summary>
+        /// <summary>A Halcyon run is compared with the newest Second Life results of the same check, with the checks helper's diff; the diff is written next to the results, mode 0600 and new.</summary>
         private static IEnumerable<string> CompareWithSecondLife(Session s, RunReport r, string name, string chosenStem)
         {
             string other = LslResultNames.NewestSecondLife(s.ResultsDirectory, r.Spec.Id, r.Suffix);
@@ -995,13 +1055,17 @@ namespace Halcyon.WireCompare.Leap
             string diffName = chosenStem + ".diff.json";
             try
             {
-                using (new FileStream(Path.Combine(s.ResultsDirectory, diffName), new FileStreamOptions { Mode = FileMode.CreateNew, Access = FileAccess.Write, Share = FileShare.None, BufferSize = 1 }))
+                using (LslResultNames.CreatePrivateNew(Path.Combine(s.ResultsDirectory, diffName)))
                 {
                 }
             }
             catch (IOException)
             {
                 return new[] { "the diff file exists already and was not replaced" };
+            }
+            catch (UnauthorizedAccessException)
+            {
+                return new[] { "the diff file cannot be made in the results folder" };
             }
 
             PythonResult result = s.Deps.RunPython(s.Python, new[] { "-I", s.Helper, "diff", Path.Combine(s.ResultsDirectory, other), Path.Combine(s.ResultsDirectory, name), "--out", Path.Combine(s.ResultsDirectory, diffName) }, s.Catalogue.Directory);
@@ -1024,7 +1088,9 @@ namespace Halcyon.WireCompare.Leap
                     + "Script part run by halcyon-wire lsl-check: outcome " + r.Outcome + ", " + r.Lines.ToString(CultureInfo.InvariantCulture) + " lines, kept as said in `" + linesName + "` (the `D|` lines are the debug channel's, percent-encoded).\n\n"
                     + "Still to do by hand: " + r.Spec.Manual + "\n";
                 string stubName = LslResultNames.Reserve(s.ResultsDirectory, chosenStem, ".md", out _);
-                File.WriteAllText(Path.Combine(s.ResultsDirectory, stubName), stub, new UTF8Encoding(false));
+                // Written into the file Reserve just made (new, empty, 0600): opened, never created, so its mode stays.
+                using (FileStream stubFile = new FileStream(Path.Combine(s.ResultsDirectory, stubName), FileMode.Open, FileAccess.Write, FileShare.None))
+                    stubFile.Write(new UTF8Encoding(false).GetBytes(stub));
                 r.Files = new[] { linesName, stubName };
                 r.Good = r.Outcome == "complete";
                 r.Line = label + ": " + r.Outcome + ", " + r.Lines.ToString(CultureInfo.InvariantCulture) + " lines kept as said, " + linesName + " and " + stubName + "; the steps by hand are in " + stubName;

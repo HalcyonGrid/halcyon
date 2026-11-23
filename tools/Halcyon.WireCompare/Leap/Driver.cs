@@ -767,6 +767,17 @@ namespace Halcyon.WireCompare.Leap
             catch (Exception e) when (e is LeapClosedException or LeapTimeoutException or LeapProtocolException)
             {
             }
+            catch (Exception e) when (e is IOException or UnauthorizedAccessException)
+            {
+                // A file of the run (the check log) could not be written: the runner has cleaned up what it had rezzed, and the owner is told in fixed words, never with the system's.
+                try
+                {
+                    await SayAsync("lsl-check stopped: a file of the run could not be written in the results directory", cancellation).ConfigureAwait(false);
+                }
+                catch (Exception say) when (say is OperationCanceledException or LeapClosedException or LeapTimeoutException or LeapProtocolException)
+                {
+                }
+            }
             finally
             {
                 lock (_gate)

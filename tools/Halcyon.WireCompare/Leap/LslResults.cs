@@ -256,8 +256,20 @@ namespace Halcyon.WireCompare.Leap
     }
 
     /// <summary>The names of the files the orchestrator makes in the results folder (brief 66), and the rule that none is ever overwritten.</summary>
+    [System.Runtime.Versioning.UnsupportedOSPlatform("windows")]
     internal static class LslResultNames
     {
+        private const UnixFileMode Private = UnixFileMode.UserRead | UnixFileMode.UserWrite;
+
+        /// <summary>
+        /// A new, empty file, **mode 0600 from its first byte** (a results file holds a region's name and the rest of what the owner's chat file held). Created with <c>CreateNew</c>, so an existing file or a link planted under the name is an
+        /// <see cref="IOException"/> and is never replaced or followed.
+        /// </summary>
+        public static FileStream CreatePrivateNew(string path)
+        {
+            return new FileStream(path, new FileStreamOptions { Mode = FileMode.CreateNew, Access = FileAccess.Write, Share = FileShare.None, BufferSize = 1, UnixCreateMode = Private });
+        }
+
         /// <summary>The stem of a results file: <c>&lt;id&gt;&lt;suffix&gt;-&lt;yyyy-mm-dd&gt;</c>, and <c>-&lt;label&gt;</c> after it for every grid but Second Life's own (<c>sl</c>), so a beta or a Halcyon run never sits under the name of a Second Life one.</summary>
         public static string Stem(string id, string suffix, DateTime date, string label)
         {
@@ -276,7 +288,7 @@ namespace Halcyon.WireCompare.Leap
                 string name = candidateStem + extension;
                 try
                 {
-                    using FileStream stream = new FileStream(Path.Combine(directory, name), new FileStreamOptions { Mode = FileMode.CreateNew, Access = FileAccess.Write, Share = FileShare.None, BufferSize = 1 });
+                    using FileStream stream = CreatePrivateNew(Path.Combine(directory, name));
                     chosenStem = candidateStem;
                     return name;
                 }

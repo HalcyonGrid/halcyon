@@ -132,7 +132,7 @@ namespace Halcyon.WireCompare.Tests
             return File.ReadAllText(Path.Combine(Root, relative));
         }
 
-        public LslCheckDependencies Deps(Func<DateTime> now = null, Action<TimeSpan> sleep = null, TimeSpan? startTimeout = null, string home = null)
+        public LslCheckDependencies Deps(Func<DateTime> now = null, Action<TimeSpan> sleep = null, TimeSpan? startTimeout = null, string home = null, Func<byte[]> random = null)
         {
             DateTime clock = new DateTime(2026, 11, 23, 20, 0, 0, DateTimeKind.Utc);
             return new LslCheckDependencies
@@ -141,7 +141,7 @@ namespace Halcyon.WireCompare.Tests
                 LocalNow = () => new DateTime(2026, 11, 23, 12, 0, 0, DateTimeKind.Local),
                 Sleep = sleep ?? (t => clock += t),
                 RunPython = Python,
-                Random = () => new byte[] { 0xab, 0xcd, 0x01, 0x23, 0, 0, 0, 0 },
+                Random = random ?? (() => new byte[] { 0xab, 0xcd, 0x01, 0x23, 0, 0, 0, 0 }),
                 RepositoryRoot = Repo,
                 GetEnvironment = _ => null,
                 Home = Path.Combine(Root, "home"),

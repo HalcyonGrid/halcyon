@@ -100,7 +100,7 @@ namespace Halcyon.WireCompare.Tests
         [Test]
         public void An_error_the_patch_sends_with_other_words_around_it_still_never_leaves_the_viewers_words_behind()
         {
-            // The viewer's LLEventAPI may add its own text to an error: the code is found by the patch's sentence, and a sentence of someone else's words (a name, an id) is `other`.
+            // The viewer's LLEventAPI may add its own text to an error: the code is found by the patch's sentence, and a sentence of someone else's words (a name, an id) is `refused`.
             Assert.That(HarnessCodes.CodeOf("refused by RLVa: honoured only from a LEAP child"), Is.AnyOf("rlva", "no-leap-child"));
             Assert.That(HarnessCodes.CodeOf("the object Chair of Resident X is not yours"), Is.EqualTo("refused"), "a sentence nobody knows is a refusal and never kept");
         }
