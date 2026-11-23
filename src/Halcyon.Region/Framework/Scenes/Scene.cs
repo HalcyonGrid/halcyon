@@ -884,13 +884,13 @@ namespace Halcyon.Region.Framework.Scenes
                 case "sim_channel":     // Get the region's channel string, for example "Halcyon Server" or "Second Life Server". Does not change across grids as this is about the simulator software.
                     ret = VersionInfo.SoftwareChannel;
                     break;
-                case "sim_version":     // Get the region's version.revision number string, for example "0.9.18.9999". Does not change across grids as this is about the simulator software.
+                case "sim_version":     // Get the region's version number string, major.minor.patch, for example "10.0.0" (three fields: it had a fourth, the revision, until 10.0). Does not change across grids as this is about the simulator software.
                     ret = VersionInfo.Version;
                     break;
-                case "short_version":     // Get the region's version text, such as "Halcyon 1.2.3", without revision info.
+                case "short_version":     // Get the region's version text, such as "Halcyon 1.2.3".
                     ret = VersionInfo.ShortVersion;
                     break;
-                case "long_version":     // Get the region's full version text, with revision info, such as "Halcyon 1.2.3 R9999".
+                case "long_version":     // Get the region's full version text, such as "Halcyon 1.2.3" (the same as short_version: the "R9999" revision is gone).
                     ret = VersionInfo.FullVersion;
                     break;
                 case "frame_number":    // (integer) Get the frame number of the simulator, for example "42042".

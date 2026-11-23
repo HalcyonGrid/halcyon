@@ -507,15 +507,18 @@ namespace Halcyon.GridInit
         public static bool IsReleaseBuild => typeof(GridAnswers).Assembly.GetCustomAttributes(typeof(System.Reflection.AssemblyMetadataAttribute), false)
             .Cast<System.Reflection.AssemblyMetadataAttribute>().Any(m => m.Key == "HalcyonRelease" && string.Equals(m.Value, "true", StringComparison.OrdinalIgnoreCase));
 
-        /// <summary>This tool's version, major.minor.patch, which the images are tagged with: null for a build that is not a release.</summary>
+        /// <summary>This tool's version as the release workflow built it (<c>10.0.0</c>, or <c>10.0.0-rc.1</c> for a candidate, without the commit), which the images are tagged with: null for a build that is not a release.</summary>
         public static string DefaultImageTag
         {
             get
             {
-                Version v = typeof(GridAnswers).Assembly.GetName().Version;
-                if (v == null || !IsReleaseBuild)
+                if (!IsReleaseBuild)
                     return null;
-                return v.Major.ToString(CultureInfo.InvariantCulture) + "." + v.Minor.ToString(CultureInfo.InvariantCulture) + "." + v.Build.ToString(CultureInfo.InvariantCulture);
+                string version = System.Reflection.CustomAttributeExtensions.GetCustomAttribute<System.Reflection.AssemblyInformationalVersionAttribute>(typeof(GridAnswers).Assembly)?.InformationalVersion;
+                if (string.IsNullOrEmpty(version))
+                    return null;
+                int plus = version.IndexOf('+');
+                return plus < 0 ? version : version.Substring(0, plus);
             }
         }
 

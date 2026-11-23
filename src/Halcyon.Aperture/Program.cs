@@ -216,7 +216,7 @@ namespace Halcyon.Aperture {
 
 		private static void LogBootMessage() {
 			LOG.Info("* * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * *");
-			LOG.Info($"aperture v{Assembly.GetExecutingAssembly().GetName().Version}");
+			LOG.Info($"aperture v{Assembly.GetExecutingAssembly().GetCustomAttribute<AssemblyInformationalVersionAttribute>()?.InformationalVersion ?? Assembly.GetExecutingAssembly().GetName().Version.ToString(3)}");
 			LOG.Info($"OS: {RuntimeInformation.OSDescription} {RuntimeInformation.OSArchitecture}");
 			LOG.Info($"Commandline: {Environment.CommandLine}");
 			LOG.Info($"CWD: {Environment.CurrentDirectory}");

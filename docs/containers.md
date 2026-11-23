@@ -370,8 +370,8 @@ mise run images:build                      # every image, tagged :dev
 docker buildx bake -f deploy/docker/docker-bake.hcl halcyon-simulator   # one
 ```
 
-`VERSION=1.2.3 REVISION=$(git rev-parse HEAD) REGISTRY=ghcr.io/me docker buildx bake -f deploy/docker/docker-bake.hcl`
-tags the images `ghcr.io/me/halcyon-<name>:1.2.3` and `:sha-<commit>`. The build stage restores NuGet packages into a
+`VERSION=10.0.0 REVISION=$(git rev-parse HEAD) REGISTRY=ghcr.io/me docker buildx bake -f deploy/docker/docker-bake.hcl`
+tags the images `ghcr.io/me/halcyon-<name>:10.0.0` and `:sha-<commit>`, and builds the programs in them as version 10.0.0 (a `VERSION` such as `10.0.0-rc.1` is a release candidate: the part after the first hyphen is the prerelease; with no `VERSION` the programs are `10.0.0-dev`). The build stage restores NuGet packages into a
 BuildKit cache mount, so a second build restores nothing. A cold build of the first six images (the others did not exist yet) took about a minute on the machine this
 was measured on. The release workflow (`cd.yaml`) builds and pushes them on a version tag.
 

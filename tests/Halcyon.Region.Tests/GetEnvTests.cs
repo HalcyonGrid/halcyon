@@ -26,6 +26,31 @@ namespace Halcyon.Region.Tests
                 SceneHelper.TearDownScene(m_scene);
         }
 
+        /// <summary>
+        /// The version rows (handoff brief 65 R1, an LSL behaviour change under AGENTS.md rule 6): <c>sim_version</c> is major.minor.patch, three fields
+        /// where it had four (the fourth was the days since 2000-01-01); <c>short_version</c> and <c>long_version</c> are the same text, and carry no R-revision.
+        /// </summary>
+        [Test]
+        public void TheVersionRowsAreThreeFieldsAndCarryNoRevision()
+        {
+            StartScene(config => config.AddConfig("GridInfo"));
+
+            Assert.That(m_scene.GetEnv("sim_version"), Does.Match(@"^\d+\.\d+\.\d+$"));
+            Assert.That(m_scene.GetEnv("sim_version"), Is.EqualTo(Halcyon.VersionInfo.Version));
+            Assert.That(m_scene.GetEnv("short_version"), Is.EqualTo("Halcyon " + m_scene.GetEnv("sim_version")));
+            Assert.That(m_scene.GetEnv("long_version"), Is.EqualTo("Halcyon " + m_scene.GetEnv("sim_version")), "no trailing R<revision>");
+            Assert.That(m_scene.GetEnv("sim_channel"), Is.EqualTo("Halcyon Server"));
+        }
+
+        /// <summary>The text the viewer is told in <c>AgentMovementComplete</c> (its ChannelVersion) and the release <c>llRequestSimulatorData</c> answers are the same three-field version.</summary>
+        [Test]
+        public void TheSimulatorVersionTheViewerIsToldIsTheSimVersion()
+        {
+            StartScene(config => config.AddConfig("GridInfo"));
+
+            Assert.That(m_scene.GetSimulatorVersion(), Is.EqualTo(m_scene.GetEnv("sim_version")));
+        }
+
         [Test]
         public void AGridThatSetNothingIsNamedHalcyon()
         {

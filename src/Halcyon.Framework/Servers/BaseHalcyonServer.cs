@@ -332,7 +332,7 @@ namespace Halcyon.Framework.Servers
             m_startupFinished.Set();
 
             // Report the version number near the end so you can still see it after startup.
-            m_log.Info("[STARTUP]: Version: " + VersionInfo.Version + "\n");
+            m_log.Info("[STARTUP]: Version: " + VersionInfo.BuildVersion + "\n");
 
             TimeSpan timeTaken = DateTime.Now - m_startuptime;
             m_log.InfoFormat("[STARTUP]: Startup took {0}m {1}s", timeTaken.Minutes, timeTaken.Seconds);
@@ -495,7 +495,7 @@ namespace Halcyon.Framework.Servers
             switch (showParams[0])
             {                       
                 case "info":
-                    Notice("Version: " + VersionInfo.Version);
+                    Notice("Version: " + VersionInfo.BuildVersion);
                     Notice("Startup directory: " + m_startupDirectory);
                     break;
 
@@ -506,7 +506,7 @@ namespace Halcyon.Framework.Servers
                 case "version":
                     Notice(
                         String.Format(
-                            "Version: {0}", VersionInfo.Version));
+                            "Version: {0}", VersionInfo.BuildVersion));
                     break;
             }
         }

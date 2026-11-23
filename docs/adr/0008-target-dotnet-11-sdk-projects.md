@@ -25,3 +25,7 @@ No multi-targeting: .NET Framework and Mono are not supported.
 
 - Commits db93d334 (conversion), 9b198559, d21a1f6a, 7c851804 (port), e09bd4cb (run-time fixes).
 - `Directory.Build.props`, `Directory.Packages.props`, `Halcyon.slnx`.
+
+## Amendment (2026-11-22)
+
+The version is no longer `0.10.0` with a days-since-2000 revision as its fourth field: it is `10.0.0`, three fields and no revision, and the interface version is the product major (handoff brief 65 R1; [upgrading.md](../upgrading.md#what-a-version-number-promises)).

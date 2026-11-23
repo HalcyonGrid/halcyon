@@ -11,11 +11,7 @@
     <RootNamespace>Halcyon.GridInit</RootNamespace>
   </PropertyGroup>
 
-  <PropertyGroup>
-    <!-- Set by the release workflow (cd.yaml, -p:HalcyonRelease=true): only a release build may default the Compose image tag to its own version. -->
-    <HalcyonRelease Condition="'$(HalcyonRelease)' == ''">false</HalcyonRelease>
-  </PropertyGroup>
-
+  <!-- HalcyonRelease (Directory.Build.props, set by the release workflow, cd.yaml): only a release build may default the Compose image tag to its own version. -->
   <ItemGroup>
     <AssemblyMetadata Include="HalcyonRelease" Value="$(HalcyonRelease)" />
     <InternalsVisibleTo Include="Halcyon.GridInit.Tests" />

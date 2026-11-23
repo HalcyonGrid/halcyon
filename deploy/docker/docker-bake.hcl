@@ -1,7 +1,7 @@
 # Builds every Halcyon image (ADR 0028):
 #
 #   docker buildx bake -f deploy/docker/docker-bake.hcl            # tags them :dev, loads them locally
-#   VERSION=1.2.3 REVISION=$(git rev-parse HEAD) REGISTRY=ghcr.io/me PLATFORMS=linux/amd64,linux/arm64 docker buildx bake -f deploy/docker/docker-bake.hcl --push
+#   VERSION=10.0.0 REVISION=$(git rev-parse HEAD) REGISTRY=ghcr.io/me PLATFORMS=linux/amd64,linux/arm64 docker buildx bake -f deploy/docker/docker-bake.hcl --push
 #   docker buildx bake -f deploy/docker/docker-bake.hcl --set '*.platform=linux/arm64'   # arm64 on an amd64 machine, loaded locally
 #
 # Names are REGISTRY/halcyon-<name>. Tags are the version and sha-<commit>, never "latest"; "dev" locally.
@@ -20,7 +20,7 @@ variable "PLATFORMS" {
   default = ""
 }
 
-# "dev" for a local build; a release passes the version (1.2.3, no leading v).
+# "dev" for a local build; a release passes the version (10.0.0 or 10.0.0-rc.1, no leading v).
 variable "VERSION" {
   default = "dev"
 }

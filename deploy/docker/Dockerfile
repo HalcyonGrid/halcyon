@@ -20,7 +20,7 @@ ARG RUNTIME_IMAGE=mcr.microsoft.com/dotnet/aspnet:11.0-resolute-chiseled-extra@s
 # target's runtime identifier, so no emulation (QEMU) is needed to build linux/arm64 on an amd64 machine, or the reverse.
 # The runtime stages only copy files, so they need none either.
 FROM --platform=$BUILDPLATFORM ${SDK_IMAGE} AS build
-# The version of the build ("1.2.3"); empty keeps the one in Directory.Build.props.
+# The version of the build ("10.0.0", or "10.0.0-rc.1" for a release candidate); empty keeps the one in Directory.Build.props, a development build (10.0.0-dev).
 ARG VERSION=
 ARG TARGETARCH
 WORKDIR /src
@@ -35,7 +35,10 @@ RUN --mount=type=cache,target=/root/.nuget/packages \
         *) echo "unsupported TARGETARCH '${TARGETARCH}': the images are built for linux/amd64 and linux/arm64" >&2; exit 1 ;; \
     esac; \
     version_arg=""; \
-    if [ -n "${VERSION}" ]; then version_arg="-p:VersionPrefix=${VERSION}"; fi; \
+    if [ -n "${VERSION}" ]; then \
+        version_arg="-p:VersionPrefix=${VERSION%%-*} -p:HalcyonRelease=true"; \
+        case "${VERSION}" in *-*) version_arg="${version_arg} -p:VersionSuffix=${VERSION#*-}" ;; esac; \
+    fi; \
     for project in \
         simulator:src/Halcyon/Halcyon.csproj \
         userserver:src/Halcyon.UserServer/Halcyon.UserServer.csproj \
