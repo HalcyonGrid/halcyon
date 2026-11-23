@@ -19,6 +19,9 @@ namespace Halcyon.Testing
         /// <summary>When true, a read fails: <c>GetItem</c> answers null (as <c>MysqlStorageImpl.getInventoryItem</c> does after logging), <c>FindItem</c> and <c>GetItems</c> throw <see cref="InventoryStorageException"/>.</summary>
         public bool FailReads { get; set; }
 
+        /// <summary>Called with the item id at the start of every read; a test uses it to do something while a login's rez is between two items (a save timer firing, a client going away).</summary>
+        public Action<UUID> OnRead { get; set; }
+
         /// <summary>The number of item reads made.</summary>
         public int Reads { get; private set; }
 
@@ -47,6 +50,7 @@ namespace Halcyon.Testing
         private InventoryItemBase Read(UUID id)
         {
             Reads++;
+            OnRead?.Invoke(id);
             if (FailReads)
                 throw new InventoryStorageException("The database is down");
             m_items.TryGetValue(id, out InventoryItemBase item);

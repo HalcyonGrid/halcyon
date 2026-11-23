@@ -75,6 +75,7 @@ namespace Halcyon.Framework
         protected Primitive.TextureEntry m_texture;
         protected Dictionary<int, AvatarWearable> m_wearables;
         protected Dictionary<int, List<AvatarAttachment>> m_attachments;
+        private List<AvatarAttachment> m_heldAttachments;   // guarded by the lock on m_attachments; see HoldAttachments
         protected float m_avatarHeight = 0;
         protected float m_hipOffset = 0;
 
@@ -249,7 +250,7 @@ namespace Halcyon.Framework
 
             SetHeight();
 
-            SetAttachments(appearance.GetAttachments());
+            SetAttachments(appearance.GetAttachmentsForSave());
         }
 
         protected virtual void SetDefaultWearables()
@@ -668,6 +669,62 @@ namespace Halcyon.Framework
             return alist;
         }
 
+        /// <summary>
+        /// The attachments to store or send on: what <see cref="GetAttachments"/> returns plus the ones <see cref="HoldAttachments"/> still holds that are not in it.
+        /// </summary>
+        public List<AvatarAttachment> GetAttachmentsForSave()
+        {
+            lock (m_attachments)
+            {
+                List<AvatarAttachment> list = GetAttachments();
+                if (m_heldAttachments != null)
+                {
+                    foreach (AvatarAttachment held in m_heldAttachments)
+                    {
+                        if (!list.Exists(a => a.ItemID == held.ItemID))
+                            list.Add(held);
+                    }
+                }
+                return list;
+            }
+        }
+
+        /// <summary>
+        /// Holds attachments that are not in the live list yet: a login clears the list and rezzes each item of the stored list in turn (<c>InitialAttachmentRez</c>), and a save that
+        /// fell in between (the appearance is saved after a delay, from this object) would write only the items rezzed so far. A held attachment is part of
+        /// <see cref="GetAttachmentsForSave"/> until it is released; the live list (<see cref="GetAttachments"/>, the rez's own checks) is not changed by it.
+        /// </summary>
+        public void HoldAttachments(IEnumerable<AvatarAttachment> attachments)
+        {
+            lock (m_attachments)
+                m_heldAttachments = new List<AvatarAttachment>(attachments);
+        }
+
+        /// <summary>Stops holding the attachment of that item (it is in the live list now, or it is gone).</summary>
+        public void ReleaseHeldAttachment(UUID itemID)
+        {
+            lock (m_attachments)
+                m_heldAttachments?.RemoveAll(a => a.ItemID == itemID);
+        }
+
+        /// <summary>Ends the hold. Items still held (a rez that was cut short) are put back in the live list, so a list that was not finished is not left short.</summary>
+        public void ReleaseHeldAttachments()
+        {
+            lock (m_attachments)
+            {
+                List<AvatarAttachment> left = m_heldAttachments;
+                m_heldAttachments = null;
+                if (left == null)
+                    return;
+
+                foreach (AvatarAttachment attachment in left)
+                {
+                    if (attachment.ItemID != UUID.Zero && GetAttachmentForItem(attachment.ItemID) == null)
+                        AppendAttachment(attachment);
+                }
+            }
+        }
+
         public List<int> GetAttachedPoints()
         {
             lock (m_attachments)
@@ -880,17 +937,11 @@ namespace Halcyon.Framework
         {
             List<string> strings = new List<string>();
 
-            lock (m_attachments)
+            foreach (AvatarAttachment attachment in GetAttachmentsForSave())
             {
-                foreach (KeyValuePair<int, List<AvatarAttachment>> kvp in m_attachments)
-                {
-                    foreach (AvatarAttachment attachment in kvp.Value)
-                    {
-                        strings.Add(attachment.AttachPoint.ToString());
-                        strings.Add(attachment.ItemID.ToString());
-                        strings.Add(attachment.AssetID.ToString());
-                    }
-                }
+                strings.Add(attachment.AttachPoint.ToString());
+                strings.Add(attachment.ItemID.ToString());
+                strings.Add(attachment.AssetID.ToString());
             }
 
             return String.Join(",", strings.ToArray());
@@ -920,7 +971,7 @@ namespace Halcyon.Framework
         /// <summary>The attachments as JSON, or null when none has a source or a name beyond the plain form.</summary>
         string GetExtendedAttachmentsString()
         {
-            List<AvatarAttachment> attachments = GetAttachments();
+            List<AvatarAttachment> attachments = GetAttachmentsForSave();
             if (!attachments.Exists(a => a.Source != AvatarAttachment.SourceOwnerInventory || !String.IsNullOrEmpty(a.Name)))
                 return null;
 
@@ -987,7 +1038,7 @@ namespace Halcyon.Framework
             data["visualparams"] = visualparams;
 
             // Attachments
-            List<AvatarAttachment> attachments = GetAttachments();
+            List<AvatarAttachment> attachments = GetAttachmentsForSave();
             OSDArray attachs = new OSDArray(attachments.Count);
             foreach (AvatarAttachment attach in attachments)
                 attachs.Add(attach.Pack());

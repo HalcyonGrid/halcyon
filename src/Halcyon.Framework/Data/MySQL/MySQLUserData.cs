@@ -1620,7 +1620,7 @@ namespace Halcyon.Data.MySQL
             {
                 appearance.Owner = user;
                 this.insertAppearanceRow(appearance);
-                UpdateUserAttachments(user, appearance.GetAttachments());
+                UpdateUserAttachments(user, appearance.GetAttachmentsForSave());
             }
             catch (Exception e)
             {
