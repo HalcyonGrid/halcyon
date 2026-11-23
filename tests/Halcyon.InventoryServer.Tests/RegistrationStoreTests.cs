@@ -147,6 +147,46 @@ namespace Halcyon.InventoryServer.Tests
         }
     }
 
+    /// <summary>
+    /// ADR 0047: the value under <c>halcyon:invreg:*</c> is read by every copy of a major's minors, so a later minor may add to it. The
+    /// reader accepts <c>&lt;uuid&gt;:&lt;uuid&gt;</c> followed by nothing or by a colon and anything, and ignores the rest.
+    /// </summary>
+    [TestFixture]
+    public sealed class RegistrationValueParsingTests
+    {
+        private const string Agent = "00000000-0000-0000-0000-000000000001";
+        private const string Session = "00000000-0000-0000-0000-000000000002";
+
+        [TestCase("")]
+        [TestCase(":")]
+        [TestCase(":v2")]
+        [TestCase(":v2:and:more:colons")]
+        [TestCase(":{\"flags\":1}")]
+        public void ASuffixAfterTheSecondUuidIsIgnored(string suffix)
+        {
+            Assert.That(RespRegistrationStore.TryParse(Agent + ":" + Session + suffix, out UUID agent, out UUID session), Is.True);
+            Assert.That(agent, Is.EqualTo(new UUID(Agent)));
+            Assert.That(session, Is.EqualTo(new UUID(Session)));
+        }
+
+        [TestCase(null)]
+        [TestCase("")]
+        [TestCase("not a registration")]
+        [TestCase(Agent)]
+        [TestCase(Agent + ":")]
+        [TestCase(Agent + ":00000000-0000-0000-0000-00000000000")]
+        [TestCase(Agent + ":not-a-uuid-not-a-uuid-not-a-uuid-xxxx:extra")]
+        [TestCase(Agent + ":" + Session + "x")]
+        [TestCase(Agent + ";" + Session)]
+        [TestCase(":" + Session)]
+        public void AValueThatIsNotTwoUuidsStillIsNotARegistration(string value)
+        {
+            Assert.That(RespRegistrationStore.TryParse(value, out UUID agent, out UUID session), Is.False);
+            Assert.That(agent, Is.EqualTo(UUID.Zero));
+            Assert.That(session, Is.EqualTo(UUID.Zero));
+        }
+    }
+
     /// <summary>The shared store on a real server, Valkey 9.1 and Garnet 2.2.12 in their default configurations (category Integration).</summary>
     [TestFixture(Valkey)]
     [TestFixture(Garnet)]
@@ -232,7 +272,7 @@ namespace Halcyon.InventoryServer.Tests
         [TestCase("")]
         [TestCase("00000000-0000-0000-0000-000000000001")]
         [TestCase("00000000-0000-0000-0000-000000000001:not-a-uuid")]
-        [TestCase("00000000-0000-0000-0000-000000000001:00000000-0000-0000-0000-000000000002:extra")]
+        [TestCase("00000000-0000-0000-0000-000000000001:00000000-0000-0000-0000-000000000002x")]
         [TestCase(":00000000-0000-0000-0000-000000000002")]
         public async Task AValuePlantedByHandThatIsNotUuidColonUuidReadsAsNotFoundWithOneWarningThatDoesNotQuoteIt(string planted)
         {
@@ -246,6 +286,21 @@ namespace Halcyon.InventoryServer.Tests
             if (planted.Length > 3)
                 Assert.That(log.All, Does.Not.Contain(planted));
             Assert.That(log.All, Does.Not.Contain(cap.ToString()), "no capability id in a log line");
+        }
+
+        [Test]
+        public async Task AValueWithASuffixFromALaterMinorReadsAsRegisteredWithNoWarning()
+        {
+            UUID cap = UUID.Random(), agent = UUID.Random(), session = UUID.Random();
+            await Inspect.StringSetAsync("halcyon:invreg:" + cap.ToString(), agent + ":" + session + ":later:minor", TimeSpan.FromMinutes(5));
+            using LogCapture log = new LogCapture();
+
+            StoredRegistration found = await m_store.GetAsync(cap);
+
+            Assert.That(found, Is.Not.Null);
+            Assert.That(found.AgentId, Is.EqualTo(agent));
+            Assert.That(found.SecureSessionId, Is.EqualTo(session));
+            Assert.That(log.Warnings, Is.Empty);
         }
 
         [Test]

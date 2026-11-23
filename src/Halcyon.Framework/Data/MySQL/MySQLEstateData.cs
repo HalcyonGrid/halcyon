@@ -257,7 +257,7 @@ namespace Halcyon.Data.MySQL
             {
                 using (MySqlCommand cmd = conn.CreateCommand())
                 {
-                    cmd.CommandText = "insert into estate_map values (?RegionID, ?EstateID)";
+                    cmd.CommandText = "insert into estate_map (RegionID, EstateID) values (?RegionID, ?EstateID)";
                     cmd.Parameters.AddValue("?RegionID", regionID.ToString());
                     cmd.Parameters.AddValue("?EstateID", estateID.ToString());
 

@@ -62,12 +62,16 @@ namespace Halcyon.InventoryServer
             await m_connection.DeleteAsync(SharedKeys.Registration.Key(capabilityId.Guid));
         }
 
-        /// <summary>Parses <c>&lt;uuid&gt;:&lt;uuid&gt;</c> strictly: exactly 36 characters each, the "D" form, and nothing else.</summary>
+        /// <summary>
+        /// Parses <c>&lt;uuid&gt;:&lt;uuid&gt;</c>: exactly 36 characters each, the "D" form. Anything after the second UUID is ignored as long as it
+        /// starts with a colon (ADR 0047: every copy of a major reads what any other minor wrote, so a later minor may append
+        /// <c>:&lt;anything&gt;</c>; this writer writes only the two UUIDs).
+        /// </summary>
         internal static bool TryParse(string value, out UUID agent, out UUID session)
         {
             agent = UUID.Zero;
             session = UUID.Zero;
-            if (value == null || value.Length != 73 || value[36] != ':')
+            if (value == null || value.Length < 73 || value[36] != ':' || (value.Length > 73 && value[73] != ':'))
                 return false;
 
             if (!Guid.TryParseExact(value.AsSpan(0, 36), "D", out Guid a) || !Guid.TryParseExact(value.AsSpan(37, 36), "D", out Guid s))

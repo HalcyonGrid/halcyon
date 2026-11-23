@@ -96,6 +96,40 @@ namespace Halcyon.IntegrationTests
             Assert.That(m_store.GetEstateRegions(estate.EstateID), Does.Contain(regionId));
         }
 
+        /// <summary>
+        /// ADR 0047: a later minor may add a defaulted column to a table. The estate map insert names its columns, so a region that is
+        /// given its first estate still lands in the map when the table has one more (the insert used to be <c>values (a, b)</c>, which
+        /// fails on three columns, and the failure is only logged).
+        /// </summary>
+        [Test]
+        public void ARegionIsPlacedInTheEstateMapWhenALaterMinorHasAddedAColumnToIt()
+        {
+            RunSql("ALTER TABLE estate_map ADD COLUMN `FutureColumn` int(11) NOT NULL DEFAULT 7");
+            try
+            {
+                UUID regionId = UUID.Random();
+                EstateSettings estate = m_store.LoadEstateSettings(regionId, "Wider map estate", UUID.Random(), true);
+
+                Assert.That(m_store.RegionKnown(regionId.Guid), Is.True, "it has a place in the estate map");
+                Assert.That(m_store.GetEstateRegions(estate.EstateID), Does.Contain(regionId));
+                Assert.That(m_store.LoadEstateSettings(regionId).EstateID, Is.EqualTo(estate.EstateID));
+            }
+            finally
+            {
+                RunSql("ALTER TABLE estate_map DROP COLUMN `FutureColumn`");
+            }
+        }
+
+        private static void RunSql(string sql)
+        {
+            using (MySqlConnector.MySqlConnection connection = new MySqlConnector.MySqlConnection(HalcyonDatabase.CoreConnectionString))
+            {
+                connection.Open();
+                using (MySqlConnector.MySqlCommand command = new MySqlConnector.MySqlCommand(sql, connection))
+                    command.ExecuteNonQuery();
+            }
+        }
+
         // ---- the admin API's reads and writes (ADR 0037, brief 43 stage 3) ----
 
         [Test]

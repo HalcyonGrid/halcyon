@@ -55,6 +55,10 @@ The **interface version** a region and the grid server compare when the region r
 - **A viewer draws a rare ideograph only with a font that has it**; a name may show as boxes in a viewer without one. That is the viewer's limit, not a rule of the server.
 - **If you regenerate the look-alike data** (`mise run unicode-data:build`): the task now needs `PropList.txt` of the same Unicode release as a fourth file (`--prop-list FILE`) and passes the version-controlled `tools/Halcyon.UnicodeData/identifier-additions.txt` itself ([unicode.md](unicode.md#the-generated-data)). The generated file is committed; nobody running a release has to do this.
 
+## Two stored formats tolerate what a later minor adds (handoff brief 65, R12)
+
+[adr/0047-rolling-upgrades-within-a-major.md](adr/0047-rolling-upgrades-within-a-major.md). No database upgrade, and **nothing to do or to see**: the inventory service reads a registration in the shared store that has something after the two ids and ignores it, and the estate map's insert names its columns, so a later minor can add to either without stopping the processes of this one. Everything Halcyon writes is exactly what it wrote before.
+
 ## The experimental instant-message bridge is built from source (handoff brief 65, R9)
 
 [in-world-messaging.md](in-world-messaging.md), [containers.md](containers.md#building-locally), [setting-up-a-grid.md](setting-up-a-grid.md). No database upgrade. **Nothing needs doing if the grid does not run the bridge**, and a grid without it is complete: the built-in offline message service is the default.
