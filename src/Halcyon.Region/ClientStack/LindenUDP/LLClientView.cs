@@ -238,8 +238,6 @@ namespace Halcyon.Region.ClientStack.LindenUDP
         private UUIDNameRequest handlerUUIDGroupNameRequest;
 
         private RequestObjectPropertiesFamily handlerObjectGroupRequest;
-        private UpdateVector handlerAutoPilotGo;
-        private NetworkStats handlerNetworkStatsUpdate;
 
 
         private readonly IGroupsModule m_GroupsModule;
@@ -778,29 +776,6 @@ namespace Halcyon.Region.ClientStack.LindenUDP
 
         # region Packet Handling
 
-        public void PopulateStats(int inPackets, int outPackets, int unAckedBytes)
-        {
-            handlerNetworkStatsUpdate = OnNetworkStatsUpdate;
-            if (handlerNetworkStatsUpdate != null)
-            {
-                handlerNetworkStatsUpdate(inPackets, outPackets, unAckedBytes);
-            }
-        }
-
-        public static bool AddPacketHandler(PacketType packetType, PacketMethod handler)
-        {
-            bool result = false;
-            lock (PacketHandlers)
-            {
-                if (!PacketHandlers.ContainsKey(packetType))
-                {
-                    PacketHandlers.Add(packetType, handler);
-                    result = true;
-                }
-            }
-            return result;
-        }
-
         public bool AddGenericPacketHandler(string MethodName, GenericMessage handler)
         {
             MethodName = MethodName.ToLowerInvariant().Trim();
@@ -1262,11 +1237,7 @@ namespace Halcyon.Region.ClientStack.LindenUDP
         public event ScriptReset OnScriptReset;
         public event GetScriptRunning OnGetScriptRunning;
         public event SetScriptRunning OnSetScriptRunning;
-        public event UpdateVector OnAutoPilotGo;
 
-#pragma warning disable CS0067 // Part of IClientAPI; the region subscribes, but this client never raises it.
-        public event TerrainUnacked OnUnackedTerrain;   // not used
-#pragma warning restore CS0067
 
         public event ActivateGestures OnActivateGestures;
         public event DeactivateGestures OnDeactivateGestures;
@@ -1289,7 +1260,6 @@ namespace Halcyon.Region.ClientStack.LindenUDP
 
         public event StartLure OnStartLure;
         public event TeleportLureRequest OnTeleportLureRequest;
-        public event NetworkStats OnNetworkStatsUpdate;
 
         public event ClassifiedInfoRequest OnClassifiedInfoRequest;
         public event ClassifiedInfoUpdate OnClassifiedInfoUpdate;
@@ -1343,10 +1313,6 @@ namespace Halcyon.Region.ClientStack.LindenUDP
         public event GodlikeMessage OnGodlikeMessage;
 
         public event GodlikeMessage OnEstateTelehubRequest;
-
-        public void ActivateGesture(UUID assetId, UUID gestureId)
-        {
-        }
 
         public void DeactivateGesture(UUID assetId, UUID gestureId)
         {
@@ -4560,63 +4526,6 @@ namespace Halcyon.Region.ClientStack.LindenUDP
         }
 
         /// <summary>
-        ///
-        /// </summary>
-        /// <param name="localID"></param>
-        /// <param name="position"></param>
-        /// <param name="rotation"></param>
-        /// <returns></returns>
-        protected ImprovedTerseObjectUpdatePacket.ObjectDataBlock CreatePrimImprovedBlock(uint localID,
-                                                                                          Vector3 position,
-                                                                                          Quaternion rotation,
-                                                                                          Vector3 velocity,
-                                                                                          Vector3 rotationalvelocity,
-                                                                                          Vector3 acceleration,
-                                                                                          byte state,
-                                                                                          int attachPoint)
-        {
-            byte[] bytes = new byte[44];
-
-            int pos = 0;
-            ImprovedTerseObjectUpdatePacket.ObjectDataBlock dat = PacketPool.GetDataBlock<ImprovedTerseObjectUpdatePacket.ObjectDataBlock>();
-            dat.TextureEntry = new byte[0];
-            Utils.UIntToBytes(localID, bytes, pos);
-            pos += 4;
-
-            bytes[pos++] = (byte)((attachPoint % 16) * 16 + (attachPoint / 16));
-            pos++;
-
-            // Position
-            position.ToBytes(bytes, pos);
-            pos += 12;
-
-            // Velocity
-            Utils.UInt16ToBytes(Utils.FloatToUInt16(velocity.X, -128.0f, 128.0f), bytes, pos); pos += 2;
-            Utils.UInt16ToBytes(Utils.FloatToUInt16(velocity.Y, -128.0f, 128.0f), bytes, pos); pos += 2;
-            Utils.UInt16ToBytes(Utils.FloatToUInt16(velocity.Z, -128.0f, 128.0f), bytes, pos); pos += 2;
-
-            // Linear Acceleration
-            Utils.UInt16ToBytes(Utils.FloatToUInt16(acceleration.X, -64.0f, 64.0f), bytes, pos); pos += 2;
-            Utils.UInt16ToBytes(Utils.FloatToUInt16(acceleration.Y, -64.0f, 64.0f), bytes, pos); pos += 2;
-            Utils.UInt16ToBytes(Utils.FloatToUInt16(acceleration.Z, -64.0f, 64.0f), bytes, pos); pos += 2;
-
-            // Rotation
-            Utils.UInt16ToBytes(Utils.FloatToUInt16(rotation.X, -1.0f, 1.0f), bytes, pos); pos += 2;
-            Utils.UInt16ToBytes(Utils.FloatToUInt16(rotation.Y, -1.0f, 1.0f), bytes, pos); pos += 2;
-            Utils.UInt16ToBytes(Utils.FloatToUInt16(rotation.Z, -1.0f, 1.0f), bytes, pos); pos += 2;
-            Utils.UInt16ToBytes(Utils.FloatToUInt16(rotation.W, -1.0f, 1.0f), bytes, pos); pos += 2;
-
-            //rotation velocity (stored in angular velocity) is the llTargetOmega storage
-            Utils.UInt16ToBytes(Utils.FloatToUInt16(rotationalvelocity.X, -64.0f, 64.0f), bytes, pos); pos += 2;
-            Utils.UInt16ToBytes(Utils.FloatToUInt16(rotationalvelocity.Y, -64.0f, 64.0f), bytes, pos); pos += 2;
-            Utils.UInt16ToBytes(Utils.FloatToUInt16(rotationalvelocity.Z, -64.0f, 64.0f), bytes, pos); pos += 2;
-
-            dat.Data = bytes;
-
-            return dat;
-        }
-
-        /// <summary>
         /// Create the ObjectDataBlock for a ObjectUpdatePacket  (for a Primitive)
         /// </summary>
         /// <param name="primData"></param>
@@ -5666,10 +5575,6 @@ namespace Halcyon.Region.ClientStack.LindenUDP
             OutPacket(mapReply, ThrottleOutPacketType.Land);
         }
 
-        public void RequestMapBlocksX(int minX, int minY, int maxX, int maxY)
-        {
-        }
-
         /// <summary>
         /// returns a byte array of the client set throttles Gets multiplied by the multiplier
         ///
@@ -5725,57 +5630,6 @@ namespace Halcyon.Region.ClientStack.LindenUDP
         protected void OutPacket(Packet packet, ThrottleOutPacketType throttlePacketType, bool doAutomaticSplitting)
         {
             m_udpServer.SendPacket(m_udpClient, packet, throttlePacketType, doAutomaticSplitting);
-        }
-
-        /// <summary>
-        /// Breaks down the genericMessagePacket into specific events
-        /// </summary>
-        /// <param name="gmMethod"></param>
-        /// <param name="gmInvoice"></param>
-        /// <param name="gmParams"></param>
-        public void DecipherGenericMessage(string gmMethod, UUID gmInvoice, GenericMessagePacket.ParamListBlock[] gmParams)
-        {
-            switch (gmMethod)
-            {
-                case "autopilot":
-                    float locx;
-                    float locy;
-                    float locz;
-
-                    try
-                    {
-                        uint regionX;
-                        uint regionY;
-                        Utils.LongToUInts(Scene.RegionInfo.RegionHandle, out regionX, out regionY);
-                        locx = Convert.ToSingle(Utils.BytesToString(gmParams[0].Parameter)) - regionX;
-                        locy = Convert.ToSingle(Utils.BytesToString(gmParams[1].Parameter)) - regionY;
-                        locz = Convert.ToSingle(Utils.BytesToString(gmParams[2].Parameter));
-                    }
-                    catch (InvalidCastException)
-                    {
-                        m_log.Error("[CLIENT]: Invalid autopilot request");
-                        return;
-                    }
-
-                    handlerAutoPilotGo = OnAutoPilotGo;
-                    if (handlerAutoPilotGo != null)
-                    {
-                        handlerAutoPilotGo(0, new Vector3(locx, locy, locz), this);
-                    }
-                    m_log.InfoFormat("[CLIENT]: Client Requests autopilot to position <{0},{1},{2}>", locx, locy, locz);
-
-
-                    break;
-                default:
-                    m_log.Debug("[CLIENT]: Unknown Generic Message, Method: " + gmMethod + ". Invoice: " + gmInvoice + ".  Dumping Params:");
-                    for (int hi = 0; hi < gmParams.Length; hi++)
-                    {
-                        Console.WriteLine(gmParams[hi].ToString());
-                    }
-                    //gmpack.MethodData.
-                    break;
-
-            }
         }
 
         /// <summary>

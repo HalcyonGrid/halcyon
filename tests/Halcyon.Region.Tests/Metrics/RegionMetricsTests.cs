@@ -352,23 +352,6 @@ namespace Halcyon.Region.Tests.Metrics
         }
 
         [Test]
-        public void AClientThatIsShuttingDownDoesNotReportItsClosedMarkerAsUnackedBytesToTheStatsInterval()
-        {
-            // PopulateStats' callback adds the value to the viewer statistics interval: int.MinValue there would wipe it.
-            LLUDPClient client = (LLUDPClient)System.Runtime.CompilerServices.RuntimeHelpers.GetUninitializedObject(typeof(LLUDPClient));
-            int reported = -1;
-            client.OnPacketStats += (received, sent, unacked) => reported = unacked;
-            int closing = 0;
-            RegionMeasurements.AddUnacked(null, ref closing, 700);
-            RegionMeasurements.CloseUnacked(null, ref closing);
-            client.UnackedBytes = closing;
-
-            client.SendPacketStats();
-
-            Assert.That(reported, Is.EqualTo(0));
-        }
-
-        [Test]
         public void AnUnackedTotalThatCameToBeNegativeIsReportedAsZero()
         {
             UUID id = UUID.Random();
@@ -442,7 +425,6 @@ namespace Halcyon.Region.Tests.Metrics
                 // Warm up: the first call of anything allocates (JIT, static data).
                 for (int i = 0; i < 100; i++)
                 {
-                    scene.StatsReporter.AddPacketsStats(1, 1, 0);
                     region.PacketReceived();
                     region.PacketSent();
                     region.UnackedChanged(1);
@@ -452,7 +434,6 @@ namespace Halcyon.Region.Tests.Metrics
                 long before = GC.GetAllocatedBytesForCurrentThread();
                 for (int i = 0; i < 5000; i++)
                 {
-                    scene.StatsReporter.AddPacketsStats(1, 1, 0);
                     region.PacketReceived();
                     region.PacketSent();
                     region.UnackedChanged(1);

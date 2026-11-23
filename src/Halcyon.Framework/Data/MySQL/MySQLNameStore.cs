@@ -22,8 +22,6 @@ namespace Halcyon.Data.MySQL
         /// <summary>The most rows one batch of the paged reads returns, and the most a backfill statement writes.</summary>
         public const int MaxBatch = 500;
 
-        private static readonly log4net.ILog m_log = log4net.LogManager.GetLogger(System.Reflection.MethodBase.GetCurrentMethod().DeclaringType);
-
         private readonly ConnectionFactory m_connections;
 
         /// <summary>For a test double.</summary>

@@ -137,11 +137,6 @@ namespace Halcyon.Region.Framework.Interfaces
         /// <summary>Deletes the region's row (no set and no override: textures, as before).</summary>
         void ClearTerrainMaterials(UUID regionID);
 
-#if USE_REGION_ENVIRONMENT_DATA
-        RegionEnvironmentData LoadRegionEnvironmentData(UUID regionID);
-        void StoreRegionEnvironmentData(RegionEnvironmentData env);
-#endif
-
         void Shutdown();
 
         void BulkStoreObjectInventories(IEnumerable<KeyValuePair<UUID, IEnumerable<TaskInventoryItem>>> objectInventories,

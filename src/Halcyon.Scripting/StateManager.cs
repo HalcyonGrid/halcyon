@@ -109,19 +109,6 @@ namespace Halcyon.Scripting
         /// <summary>Set by <see cref="Stop"/>, which writes what is pending and closes the state file once.</summary>
         private bool _stopped;
 
-        /// <summary>
-        /// Used by this class to know whether or not the scheduler is alive during shutdown
-        /// </summary>
-        private MasterScheduler _masterScheduler;
-
-        public MasterScheduler MMasterScheduler
-        {
-            set
-            {
-                _masterScheduler = value;
-            }
-        }
-
         private readonly string _stateDirectory;
 
         public StateManager(ExecutionScheduler scheduler) : this(scheduler, PhloxConstants.STATE_SAVE_DIR)

@@ -56,10 +56,6 @@ namespace Halcyon.Region.Framework.Scenes
 
         public event OnTerrainTickDelegate OnTerrainTick;
 
-        public delegate void OnBackupDelegate(IRegionDataStore datastore, bool forceBackup);
-
-        public event OnBackupDelegate OnBackup;
-
         public delegate void OnClientConnectCoreDelegate(IClientCore client);
 
         public event OnClientConnectCoreDelegate OnClientConnect;
@@ -100,8 +96,6 @@ namespace Halcyon.Region.Framework.Scenes
         public delegate void ObjectDeGrabDelegate(uint localID, uint originalID, IClientAPI remoteClient, SurfaceTouchEventArgs surfaceArg);
         public delegate void ScriptResetDelegate(uint localID, UUID itemID);
 
-        public delegate void OnPermissionErrorDelegate(UUID user, string reason);
-
         public delegate void OnSetRootAgentSceneDelegate(UUID agentID, Scene scene);
 
         /// <summary>
@@ -123,8 +117,6 @@ namespace Halcyon.Region.Framework.Scenes
         public event ObjectGrabUpdateDelegate OnObjectGrabUpdate;
 
         public event ScriptResetDelegate OnScriptReset;
-
-        public event OnPermissionErrorDelegate OnPermissionError;
 
         public delegate void NewRezScript(uint localID, TaskInventoryItem item, string script, int? startParam, ScriptStartFlags startFlags, string engine, int stateSource, ICompilationListener compilationListener);
 
@@ -240,21 +232,9 @@ namespace Halcyon.Region.Framework.Scenes
         public delegate void OnCompletedMovementToNewRegion(ScenePresence presence);
         public event OnCompletedMovementToNewRegion OnCompleteMovementToRegion;
 
-        public delegate void NewInventoryItemUploadComplete(UUID avatarID, UUID assetID, string name, int userlevel);
-
-        public event NewInventoryItemUploadComplete OnNewInventoryItemUploadComplete;
-
-        public delegate void RequestChangeWaterHeight(float height);
-
-        public event RequestChangeWaterHeight OnRequestChangeWaterHeight;
-
         public delegate void AvatarKillData(uint KillerLocalID, ScenePresence avatar);
 
         public event AvatarKillData OnAvatarKilled;
-
-        public delegate void ScriptTimerEvent(uint localID, double timerinterval);
-
-        public event ScriptTimerEvent OnScriptTimerEvent;
 
         public delegate void EstateToolsSunUpdate(ulong regionHandle, bool FixedTime, bool EstateSun, float LindenHour);
         public delegate void GetScriptRunning(IClientAPI controllingClient, UUID objectID, UUID itemID);
@@ -283,9 +263,6 @@ namespace Halcyon.Region.Framework.Scenes
 
         public delegate void SetAllowForcefulBan(bool allow);
         public event SetAllowForcefulBan OnSetAllowForcefulBan;
-
-        public delegate void RequestParcelPrimCountUpdate();
-        public event RequestParcelPrimCountUpdate OnRequestParcelPrimCountUpdate;
 
         public delegate void ParcelPrimCountTainted();
         public event ParcelPrimCountTainted OnParcelPrimCountTainted;
@@ -353,13 +330,6 @@ namespace Halcyon.Region.Framework.Scenes
         public event OarFileSaved OnOarFileSaved;        
 
         /// <summary>
-        /// Called when the script compile queue becomes empty
-        /// Returns the number of scripts which failed to start
-        /// </summary>
-        public delegate void EmptyScriptCompileQueue(int numScriptsFailed, string message);
-        public event EmptyScriptCompileQueue OnEmptyScriptCompileQueue;
-
-        /// <summary>
         /// Called when a script is being compiled for syntax checking
         /// </summary>
         /// <param name="scriptSource"></param>
@@ -396,9 +366,6 @@ namespace Halcyon.Region.Framework.Scenes
 
         public delegate void OnCrossedAvatarReadyDelegate(SceneObjectPart sop, UUID agentId);
         public event OnCrossedAvatarReadyDelegate OnCrossedAvatarReady;
-
-        public delegate void OnAllAvatarsFinishedCrossingOnGroupDelegate(SceneObjectGroup sog);
-        public event OnAllAvatarsFinishedCrossingOnGroupDelegate OnAllAvatarsFinishedCrossingOnGroup;
 
         public delegate void AvatarLeavingRegion(ScenePresence presence, SimpleRegionInfo newRegion);
         public event AvatarLeavingRegion OnAvatarLeavingRegion;
@@ -520,14 +487,12 @@ namespace Halcyon.Region.Framework.Scenes
         private ScriptAtTargetEvent handlerScriptAtTargetEvent = null;
         private ScriptNotAtTargetEvent handlerScriptNotAtTargetEvent = null;
         private ClientMovement handlerClientMovement = null; //OnClientMovement;
-        private OnPermissionErrorDelegate handlerPermissionError = null; //OnPermissionError;
         private OnPluginConsoleDelegate handlerPluginConsole = null; //OnPluginConsole;
         private OnFrameDelegate handlerFrame = null; //OnFrame;
         private OnNewClientDelegate handlerNewClient = null; //OnNewClient;
         private OnClientConnectCoreDelegate handlerClientConnect = null; //OnClientConnect
         private OnNewPresenceDelegate handlerNewPresence = null; //OnNewPresence;
         private OnRemovePresenceDelegate handlerRemovePresence = null; //OnRemovePresence;
-        private OnBackupDelegate handlerBackup = null; //OnBackup;
         private OnParcelPrimCountUpdateDelegate handlerParcelPrimCountUpdate = null; //OnParcelPrimCountUpdate;
         private MoneyTransferEvent handlerMoneyTransfer = null; //OnMoneyTransfer;
         private ClassifiedPaymentEvent handlerClassifiedPayment = null; //OnClassifiedPayment;
@@ -559,8 +524,6 @@ namespace Halcyon.Region.Framework.Scenes
         private ChatFromClientEvent handlerChatFromClient = null; // OnChatFromClient;
         private ChatToClientEvent handlerChatToClient = null; // OnChatToClient;
         private ChatBroadcastEvent handlerChatBroadcast = null; // OnChatBroadcast;
-        private NewInventoryItemUploadComplete handlerNewInventoryItemUpdateComplete = null;
-        private RequestChangeWaterHeight handlerRequestChangeWaterHeight = null; //OnRequestChangeWaterHeight
         private ScriptControlEvent handlerScriptControlEvent = null;
         private SignificantClientMovement handlerSignificantClientMovement = null;
 
@@ -571,11 +534,9 @@ namespace Halcyon.Region.Framework.Scenes
         private NoticeNoLandDataFromStorage handlerNoticeNoLandDataFromStorage = null;
         private IncomingLandDataFromStorage handlerIncomingLandDataFromStorage = null;
         private SetAllowForcefulBan handlerSetAllowForcefulBan = null;
-        private RequestParcelPrimCountUpdate handlerRequestParcelPrimCountUpdate = null;
         private ParcelPrimCountTainted handlerParcelPrimCountTainted = null;
         private ObjectBeingRemovedFromScene handlerObjectBeingRemovedFromScene = null;
 
-        private ScriptTimerEvent handlerScriptTimerEvent = null;
         private EstateToolsSunUpdate handlerEstateToolsSunUpdate = null;
 
         private ScriptColliding handlerCollidingStart = null;
@@ -589,7 +550,6 @@ namespace Halcyon.Region.Framework.Scenes
         private OarFileLoaded handlerOarFileLoaded = null;
         private OarFileSaved handlerOarFileSaved = null;
         
-        private EmptyScriptCompileQueue handlerEmptyScriptCompileQueue = null;
 
         public void TriggerGetScriptRunning(IClientAPI controllingClient, UUID objectID, UUID itemID)
         {
@@ -610,13 +570,6 @@ namespace Halcyon.Region.Framework.Scenes
             handlerClientMovement = OnClientMovement;
             if (handlerClientMovement != null)
                 handlerClientMovement(avatar);
-        }
-
-        public void TriggerPermissionError(UUID user, string reason)
-        {
-            handlerPermissionError = OnPermissionError;
-            if (handlerPermissionError != null)
-                handlerPermissionError(user, reason);
         }
 
         public void TriggerOnPluginConsole(string[] args)
@@ -662,15 +615,6 @@ namespace Halcyon.Region.Framework.Scenes
             if (handlerRemovePresence != null)
             {
                 handlerRemovePresence(agentId);
-            }
-        }
-
-        public void TriggerOnBackup(IRegionDataStore dstore)
-        {
-            handlerBackup = OnBackup;
-            if (handlerBackup != null)
-            {
-                handlerBackup(dstore, false);
             }
         }
 
@@ -1088,15 +1032,6 @@ namespace Halcyon.Region.Framework.Scenes
             }
         }
 
-        public void TriggerOnNewInventoryItemUploadComplete(UUID agentID, UUID AssetID, String AssetName, int userlevel)
-        {
-            handlerNewInventoryItemUpdateComplete = OnNewInventoryItemUploadComplete;
-            if (handlerNewInventoryItemUpdateComplete != null)
-            {
-                handlerNewInventoryItemUpdateComplete(agentID, AssetID, AssetName, userlevel);
-            }
-        }
-
         public void TriggerLandBuy(Object sender, LandBuyArgs e)
         {
             handlerLandBuy = OnLandBuy;
@@ -1148,15 +1083,6 @@ namespace Halcyon.Region.Framework.Scenes
             if (handlerScriptNotAtRotTargetEvent != null)
             {
                 handlerScriptNotAtRotTargetEvent(localId);
-            }
-        }
-
-        public void TriggerRequestChangeWaterHeight(float height)
-        {
-            handlerRequestChangeWaterHeight = OnRequestChangeWaterHeight;
-            if (handlerRequestChangeWaterHeight != null)
-            {
-                handlerRequestChangeWaterHeight(height);
             }
         }
 
@@ -1252,31 +1178,12 @@ namespace Halcyon.Region.Framework.Scenes
             }
         }
 
-        public void TriggerRequestParcelPrimCountUpdate()
-        {
-            handlerRequestParcelPrimCountUpdate = OnRequestParcelPrimCountUpdate;
-            if (handlerRequestParcelPrimCountUpdate != null)
-            {
-                handlerRequestParcelPrimCountUpdate();
-            }
-        }
-
         public void TriggerParcelPrimCountTainted()
         {
             handlerParcelPrimCountTainted = OnParcelPrimCountTainted;
             if (handlerParcelPrimCountTainted != null)
             {
                 handlerParcelPrimCountTainted();
-            }
-        }
-
-        // this lets us keep track of nasty script events like timer, etc.
-        public void TriggerTimerEvent(uint objLocalID, double Interval)
-        {
-            handlerScriptTimerEvent = OnScriptTimerEvent;
-            if (handlerScriptTimerEvent != null)
-            {
-                handlerScriptTimerEvent(objLocalID, Interval);
             }
         }
 
@@ -1319,13 +1226,6 @@ namespace Halcyon.Region.Framework.Scenes
             if (handlerOarFileSaved != null)
                 handlerOarFileSaved(requestId, message);
         }        
-
-        public void TriggerEmptyScriptCompileQueue(int numScriptsFailed, string message)
-        {
-            handlerEmptyScriptCompileQueue = OnEmptyScriptCompileQueue;
-            if (handlerEmptyScriptCompileQueue != null)
-                handlerEmptyScriptCompileQueue(numScriptsFailed, message);
-        }
 
         /// <summary>
         /// Whether collision events reach scripts. False while the region's collision events are switched off (the estate's debug tab, the console's <c>debug scene</c>,
@@ -1496,13 +1396,6 @@ namespace Halcyon.Region.Framework.Scenes
             OnCrossedAvatarReadyDelegate handler = OnCrossedAvatarReady;
             if (handler != null)
                 handler(sop, agentId);
-        }
-
-        public void TriggerAllAvatarsFinishedCrossingOnGroup(SceneObjectGroup sog)
-        {
-            OnAllAvatarsFinishedCrossingOnGroupDelegate handler = OnAllAvatarsFinishedCrossingOnGroup;
-            if (handler != null)
-                handler(sog);
         }
 
         public bool TriggerOnAuthorizeUser(UUID agentID, string firstName, string lastName, string clientVersion, ref string reason)

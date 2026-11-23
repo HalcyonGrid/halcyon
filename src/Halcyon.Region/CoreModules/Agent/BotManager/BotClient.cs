@@ -759,9 +759,6 @@ namespace Halcyon.Region.CoreModules.Agent.BotManager
 
         public event SetScriptRunning OnSetScriptRunning;
 
-        public event UpdateVector OnAutoPilotGo;
-
-        public event TerrainUnacked OnUnackedTerrain;
 
         public event ActivateGestures OnActivateGestures;
 
@@ -797,7 +794,6 @@ namespace Halcyon.Region.CoreModules.Agent.BotManager
 
         public event TeleportLureRequest OnTeleportLureRequest;
 
-        public event NetworkStats OnNetworkStatsUpdate;
 
         public event ClassifiedInfoRequest OnClassifiedInfoRequest;
 

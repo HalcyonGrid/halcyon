@@ -113,7 +113,6 @@ namespace Halcyon.Region.CoreModules.World.Land
             m_scene.EventManager.OnNoticeNoLandDataFromStorage += this.NoLandDataFromStorage;
             m_scene.EventManager.OnIncomingLandDataFromStorage += this.IncomingLandObjectsFromStorage;
             m_scene.EventManager.OnSetAllowForcefulBan += this.SetAllowedForcefulBans;
-            m_scene.EventManager.OnRequestParcelPrimCountUpdate += this.PerformParcelPrimCountUpdate;
             m_scene.EventManager.OnParcelPrimCountTainted += this.SetPrimsTainted;
             m_scene.EventManager.OnRegisterCaps += this.OnRegisterCaps;
 
@@ -946,17 +945,6 @@ namespace Halcyon.Region.CoreModules.World.Land
                             }
                     }
                 }
-                FinalizeLandPrimCountUpdate();
-                m_landPrimCountTainted = false;
-            }
-        }
-
-        public void PerformParcelPrimCountUpdate()
-        {
-            lock (m_landList)
-            {
-                ResetAllLandPrimCounts();
-                m_scene.EventManager.TriggerParcelPrimCountUpdate();
                 FinalizeLandPrimCountUpdate();
                 m_landPrimCountTainted = false;
             }

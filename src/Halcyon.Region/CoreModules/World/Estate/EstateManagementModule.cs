@@ -46,8 +46,6 @@ namespace Halcyon.Region.CoreModules.World.Estate
     {
         private static readonly ILog m_log = LogManager.GetLogger(MethodBase.GetCurrentMethod().DeclaringType);
 
-        private delegate void LookupUUIDS(List<UUID> uuidLst);
-
         private Scene m_scene;
 
         private EstateTerrainXferHandler TerrainUploader = null;
@@ -1378,7 +1376,6 @@ namespace Halcyon.Region.CoreModules.World.Estate
             m_scene = scene;
             m_scene.RegisterModuleInterface<IEstateModule>(this);
             m_scene.EventManager.OnNewClient += EventManager_OnNewClient;
-            m_scene.EventManager.OnRequestChangeWaterHeight += changeWaterHeight;
         }
 
 
@@ -1440,21 +1437,6 @@ namespace Halcyon.Region.CoreModules.World.Estate
 
         }
 
-
-        public void changeWaterHeight(float height)
-        {
-            setRegionTerrainSettings(height,
-                    (float)m_scene.RegionInfo.RegionSettings.TerrainRaiseLimit,
-                    (float)m_scene.RegionInfo.RegionSettings.TerrainLowerLimit,
-                    m_scene.RegionInfo.RegionSettings.UseEstateSun,
-                    m_scene.RegionInfo.RegionSettings.FixedSun,
-                    (float)m_scene.RegionInfo.RegionSettings.SunPosition,
-                    m_scene.RegionInfo.EstateSettings.UseGlobalTime,
-                    m_scene.RegionInfo.EstateSettings.FixedSun,
-                    (float)m_scene.RegionInfo.EstateSettings.SunPosition);
-
-            sendRegionInfoPacketToAll();
-        }
 
         #endregion
 

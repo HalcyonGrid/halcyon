@@ -970,11 +970,8 @@ namespace Halcyon.Region.CoreModules.ServiceConnectors.Interregion
 
         protected class RegionToRegionClient : RegionClient
         {
-            Scene m_aScene = null;
-
             public RegionToRegionClient(Scene s, string gridSendKey) : base(gridSendKey)
             {
-                m_aScene = s;
             }
 
             public override ulong GetRegionHandle(ulong handle)

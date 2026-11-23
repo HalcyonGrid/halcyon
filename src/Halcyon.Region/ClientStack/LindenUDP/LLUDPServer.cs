@@ -129,8 +129,6 @@ namespace Halcyon.Region.ClientStack.LindenUDP
         /// whether or not to sleep</summary>
         private bool m_packetSent;
 
-        /// <summary>Environment.TickCount of the last time that packet stats were reported to the scene</summary>
-        private int m_elapsedMSSinceLastStatReport = 0;
         /// <summary>Environment.TickCount of the last time the outgoing packet handler executed</summary>
         private int m_tickLastOutgoingPacketHandler;
         /// <summary>Keeps track of the number of elapsed milliseconds since the last time the outgoing packet handler looped</summary>
@@ -224,7 +222,6 @@ namespace Halcyon.Region.ClientStack.LindenUDP
             // Start the packet processing threads
             Watchdog.StartThread(IncomingPacketHandler, "Incoming Packets (" + m_scene.RegionInfo.RegionName + ")", ThreadPriority.Normal, false);
             Watchdog.StartThread(OutgoingPacketHandler, "Outgoing Packets (" + m_scene.RegionInfo.RegionName + ")", ThreadPriority.Normal, false);
-            m_elapsedMSSinceLastStatReport = Environment.TickCount;
         }
 
         public new void Stop()
@@ -621,7 +618,6 @@ namespace Halcyon.Region.ClientStack.LindenUDP
             #endregion Sequence Number Assignment
 
             // Stats tracking
-            Interlocked.Increment(ref udpClient.PacketsSent);
             udpClient.Measurements?.PacketSent();
             // Once per packet, when it first goes out: an acknowledgement takes the bytes off once, so counting a resend as well
             // would leave them unacknowledged for ever.
@@ -745,7 +741,6 @@ namespace Halcyon.Region.ClientStack.LindenUDP
             #endregion Packet to Client Mapping
 
             // Stats tracking
-            Interlocked.Increment(ref udpClient.PacketsReceived);
             udpClient.Measurements?.PacketReceived();
 
             int now = Environment.TickCount & Int32.MaxValue;
@@ -820,12 +815,6 @@ namespace Halcyon.Region.ClientStack.LindenUDP
                 // We don't need to do anything else with ping checks
                 StartPingCheckPacket startPing = (StartPingCheckPacket)packet;
                 CompletePing(udpClient, startPing.PingID.PingID);
-
-                if ((Environment.TickCount - m_elapsedMSSinceLastStatReport) >= 3000)
-                {
-                    udpClient.SendPacketStats();
-                    m_elapsedMSSinceLastStatReport = Environment.TickCount;
-                }
                 return;
             }
             else if (packet.Type == PacketType.CompletePingCheck)

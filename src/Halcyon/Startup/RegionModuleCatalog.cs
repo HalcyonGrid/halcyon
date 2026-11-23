@@ -142,7 +142,6 @@ namespace Halcyon
             typeof(Halcyon.Region.CoreModules.Scripting.EmailModules.GetEmailModule),
             typeof(Halcyon.Region.CoreModules.Scripting.HttpRequest.HttpRequestModule),
             typeof(Halcyon.Region.CoreModules.Scripting.LoadImageURL.LoadImageURLModule),
-            typeof(Halcyon.Region.CoreModules.Scripting.RegionReady.RegionReady),
             typeof(Halcyon.Region.CoreModules.Scripting.VectorRender.VectorRenderModule),
             typeof(Halcyon.Region.CoreModules.Scripting.WorldComm.WorldCommModule),
             typeof(Halcyon.Region.CoreModules.Scripting.XMLRPC.XMLRPCModule),

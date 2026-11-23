@@ -188,7 +188,6 @@ namespace Halcyon.Scripting
             _scriptLoader.StateManager = _stateManager;
 
             _masterScheduler = new MasterScheduler(_exeScheduler, _scriptLoader, _stateManager);
-            _stateManager.MMasterScheduler = _masterScheduler;
             _eventRouter = new EventRouter(this);
 
             _scene.EventManager.OnRezScript += new EventManager.NewRezScript(EventManager_OnRezScript);

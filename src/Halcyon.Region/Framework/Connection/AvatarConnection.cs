@@ -64,7 +64,6 @@ namespace Halcyon.Region.Framework.Connection
         /// <summary>
         /// Why this connection is established
         /// </summary>
-        private EstablishedBy _establishedReason;
 
         /// <summary>
         /// Our UDP circuit. May be null if not yet set up
@@ -131,7 +130,6 @@ namespace Halcyon.Region.Framework.Connection
         {
             _circuitData = circuitData;
             _state = AvatarConnectionState.UDPCircuitWait;
-            _establishedReason = reason;
         }
 
         /// <summary>

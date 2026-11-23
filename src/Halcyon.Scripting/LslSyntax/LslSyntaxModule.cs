@@ -22,9 +22,6 @@ namespace Halcyon.Scripting.LslSyntax
     /// </summary>
     public class LslSyntaxModule : INonSharedRegionModule
     {
-        private static readonly ILog m_log = LogManager.GetLogger(MethodBase.GetCurrentMethod().DeclaringType);
-
-        private Scene m_scene;
         private readonly AgentRateLimiter m_limiter = new AgentRateLimiter();
 
         public string Name { get { return "LslSyntaxModule"; } }
@@ -33,7 +30,7 @@ namespace Halcyon.Scripting.LslSyntax
 
         public void Initialize(IConfigSource source) { }
 
-        public void AddRegion(Scene scene) { m_scene = scene; }
+        public void AddRegion(Scene scene) { }
 
         public void RegionLoaded(Scene scene)
         {
@@ -46,7 +43,6 @@ namespace Halcyon.Scripting.LslSyntax
         public void RemoveRegion(Scene scene)
         {
             scene.EventManager.OnRegisterCaps -= OnRegisterCaps;
-            m_scene = null;
         }
 
         public void Close() { }

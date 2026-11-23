@@ -39,14 +39,10 @@ namespace Halcyon.Physics
     /// </summary>
     public partial class JoltPrim
     {
-        public delegate void RequestPersistence();
         public delegate void ComplexityError(string errorMessage);
         public delegate CameraData GetCameraData();
         public delegate Halcyon.Framework.Geom.Box RequestOBB();
 
-#pragma warning disable 67 // OnNeedsPersistence is subscribed to but never raised; see RequestPhysicsNeedsPersistence
-        public event RequestPersistence OnNeedsPersistence;
-#pragma warning restore 67
         public event ComplexityError OnComplexityError;
         public event GetCameraData OnPhysicsRequestingCameraData;
         public event RequestOBB OnPhysicsRequestingOBB;
@@ -76,8 +72,6 @@ namespace Halcyon.Physics
 
         public void RequestPhysicsNeedsPersistence()
         {
-            // Kept as it was: this raises the terse update, not OnNeedsPersistence, so nothing has
-            // ever raised OnNeedsPersistence (InWorldz-era code, unchanged by the Jolt port).
             RequestPhysicsTerseUpdate();
         }
 

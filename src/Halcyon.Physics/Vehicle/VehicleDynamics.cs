@@ -2006,7 +2006,6 @@ namespace Halcyon.Physics.Vehicle
         /// They are ephemeral and need not be stored in the persistent vehicle properties.
         /// </summary>
         private float timeStep;
-        private LibreMetaverse.Quaternion vframe;
         private LibreMetaverse.Quaternion rotation;
         private LibreMetaverse.Vector3 worldAngularVel;
         private LibreMetaverse.Vector3 worldLinearVel;
@@ -2026,7 +2025,6 @@ namespace Halcyon.Physics.Vehicle
                            LibreMetaverse.Vector3 localAngularVel, LibreMetaverse.Vector3 localLinearVel)
         {
             this.timeStep = timeStep;
-            this.vframe = vframe;
             this.rotation = rotation;
             this.worldAngularVel = worldAngularVel;
             this.worldLinearVel = worldLinearVel;

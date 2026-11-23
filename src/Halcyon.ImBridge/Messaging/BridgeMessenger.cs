@@ -52,7 +52,6 @@ namespace Halcyon.ImBridge.Messaging
         /// <summary>Messages from one phone that may wait behind the one being handled; one more drops the oldest (<see cref="SerialQueue"/>).</summary>
         private const int MaxQueuedPhoneMessages = 50;
 
-        private readonly ImBridgeSettings m_settings;
         private readonly ImStore m_store;
         private readonly GridClient m_grid;
         private readonly Func<XElement, Task<bool>> m_send;
@@ -76,7 +75,6 @@ namespace Halcyon.ImBridge.Messaging
         public BridgeMessenger(ImBridgeSettings settings, ImStore store, GridClient grid, Func<XElement, Task<bool>> send, TimeProvider time, IRateCounters counters = null,
             InviteClient invites = null, Func<string> nameGenerator = null, OfflineUpstream upstream = null)
         {
-            m_settings = settings;
             m_upstream = upstream;
             m_store = store;
             m_grid = grid;

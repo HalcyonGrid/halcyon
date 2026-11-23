@@ -84,7 +84,6 @@ namespace Halcyon.Framework
         float height, float seconds, byte size, byte action, float north, float west, float south, float east, int localId,
         UUID agentId, float brushSize);
 
-    public delegate void NetworkStats(int inPackets, int outPackets, int unAckedBytes);
 
     public delegate void SetAppearance(byte[] texture, List<byte> visualParamList, WearableCache[] wearables, uint serial);
 
@@ -389,7 +388,6 @@ namespace Halcyon.Framework
 
     public delegate void DeactivateGestures(IClientAPI client, List<UUID> gestureIds);
 
-    public delegate void TerrainUnacked(IClientAPI remoteClient, int patchX, int patchY);
 
     public delegate void ObjectOwner(IClientAPI remoteClient, UUID ownerID, UUID groupID, List<uint> localIDs);
 
@@ -793,9 +791,7 @@ namespace Halcyon.Framework
         event ScriptReset OnScriptReset;
         event GetScriptRunning OnGetScriptRunning;
         event SetScriptRunning OnSetScriptRunning;
-        event UpdateVector OnAutoPilotGo;
 
-        event TerrainUnacked OnUnackedTerrain;
         event ActivateGestures OnActivateGestures;
         event DeactivateGestures OnDeactivateGestures;
         event ObjectOwner OnObjectOwner;
@@ -817,7 +813,6 @@ namespace Halcyon.Framework
 
         event StartLure OnStartLure;
         event TeleportLureRequest OnTeleportLureRequest;
-        event NetworkStats OnNetworkStatsUpdate;
 
         event ClassifiedInfoRequest OnClassifiedInfoRequest;
         event ClassifiedInfoUpdate OnClassifiedInfoUpdate;

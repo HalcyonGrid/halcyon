@@ -36,7 +36,6 @@ namespace Halcyon.Region.CoreModules.Avatar.Friends
         }
 
         private readonly UUID m_agentId;
-        private readonly FriendSettings m_settings;
         private readonly AgentRateLimiter m_limiter;
         private readonly int m_perMinute;
         private readonly Func<UUID, UUID, Answer> m_accept;
@@ -47,7 +46,6 @@ namespace Halcyon.Region.CoreModules.Avatar.Friends
         public FriendshipCaps(UUID agentId, FriendSettings settings, AgentRateLimiter limiter, int perMinute, Func<UUID, UUID, Answer> accept, Func<UUID, UUID, Answer> decline)
         {
             m_agentId = agentId;
-            m_settings = settings;
             m_limiter = limiter;
             m_perMinute = perMinute;
             m_accept = accept;
