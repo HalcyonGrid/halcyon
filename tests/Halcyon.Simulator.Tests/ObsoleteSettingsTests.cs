@@ -118,6 +118,7 @@ namespace Halcyon.Simulator.Tests
         [TestCase("Modules", "UserServices", "RemoteUserServicesConnector")]
         [TestCase("Environment", "Enabled", "false")]
         [TestCase("Environment", "Enabled", "true")]
+        [TestCase("Economy", "ObjectCapacity", "45000")]
         public void AnObsoleteKeyIsIgnoredWithOneWarningNamingIt(string section, string key, string value)
         {
             Load("[" + section + "]\n" + key + " = \"" + value + "\"\n");

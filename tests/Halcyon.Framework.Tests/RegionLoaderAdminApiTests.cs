@@ -160,6 +160,32 @@ namespace Halcyon.Framework.Tests
         }
 
         [Test]
+        public void ANewPrimLimitFieldIsTheCountAndWinsOverTheOldOne()
+        {
+            // Brief 65: the API gives the same count as primLimit and, for clients that know only the old name, nonphysicalPrimMax. A server that sends only the old one is read as before.
+            string both = Definition().Replace("\"nonphysicalPrimMax\":15000,", "\"nonphysicalPrimMax\":15000,\"primLimit\":20000,");
+            using (Api api = new Api(n => (200, Answer(9100, both))))
+                Assert.That(LoaderFor(api.Url).LoadRegions()[0].PrimLimit, Is.EqualTo(20000));
+
+            using (Api api = new Api(n => (200, Answer(9100, Definition()))))
+                Assert.That(LoaderFor(api.Url).LoadRegions()[0].PrimLimit, Is.EqualTo(15000));
+        }
+
+        [Test]
+        public void ADefinitionWithoutObjectCapacityLoadsAndOneWithItIsStillRead()
+        {
+            // objectCapacity limited nothing and is gone from the API (brief 65); a definition that still carries it (an older user server) loads all the same.
+            string without = Definition().Replace("\"objectCapacity\":0,", String.Empty);
+            Assert.That(without, Does.Not.Contain("objectCapacity"));
+            using (Api api = new Api(n => (200, Answer(9100, without))))
+                Assert.That(LoaderFor(api.Url).LoadRegions(), Has.Length.EqualTo(1));
+
+            string with = Definition().Replace("\"objectCapacity\":0,", "\"objectCapacity\":100000,");
+            using (Api api = new Api(n => (200, Answer(9100, with))))
+                Assert.That(LoaderFor(api.Url).LoadRegions()[0].PrimLimit, Is.EqualTo(15000));
+        }
+
+        [Test]
         public void LoadsTheRegionTheDefinitionDescribesAskingByThePortWithTheTokenAndNothingElse()
         {
             using (Api api = new Api(n => (200, Answer(9100, Definition()))))

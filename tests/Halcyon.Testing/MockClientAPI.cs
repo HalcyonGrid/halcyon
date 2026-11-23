@@ -884,7 +884,19 @@ namespace Halcyon.Testing
 
         public void SendEconomyData(float EnergyEfficiency, int ObjectCapacity, int ObjectCount, int PriceEnergyUnit, int PriceGroupCreate, int PriceObjectClaim, float PriceObjectRent, float PriceObjectScaleFactor, int PriceParcelClaim, float PriceParcelClaimFactor, int PriceParcelRent, int PricePublicObjectDecay, int PricePublicObjectDelete, int PriceRentLight, int PriceUpload, int TeleportMinPrice, float TeleportPriceExponent)
         {
-            
+            EconomyDataSent = true;
+            EconomyObjectCapacity = ObjectCapacity;
+        }
+
+        /// <summary>True once <see cref="SendEconomyData"/> was called, with the capacity of the last call in <see cref="EconomyObjectCapacity"/>.</summary>
+        public bool EconomyDataSent { get; private set; }
+
+        public int EconomyObjectCapacity { get; private set; }
+
+        /// <summary>Raises <c>OnEconomyDataRequest</c> as the viewer's request does.</summary>
+        public void RaiseEconomyDataRequest(LibreMetaverse.UUID agentId)
+        {
+            OnEconomyDataRequest?.Invoke(this, agentId);
         }
 
         public void SendAvatarPickerReply(AvatarPickerReplyAgentDataArgs AgentData, List<AvatarPickerReplyDataArgs> Data)
