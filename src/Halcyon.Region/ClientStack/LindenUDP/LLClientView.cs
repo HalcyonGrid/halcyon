@@ -88,6 +88,7 @@ namespace Halcyon.Region.ClientStack.LindenUDP
 
         private readonly AssetStore m_assetCache;
         private RetiredPacketNotices m_retiredNotices;
+        private NonBakeImageNotice m_nonBakeImageNotice;
         private int m_cachedTextureSerial;
 
         private object m_primUpdatesLock = new object();
@@ -4978,6 +4979,7 @@ namespace Halcyon.Region.ClientStack.LindenUDP
             // Debug line per type and one alert per circuit instead of the generic unhandled-packet warning for every packet. The type is bound here, not read from the packet, which is back
             // in the pool when an async handler runs.
             m_retiredNotices = new RetiredPacketNotices(() => Name + " (" + AgentId + ")", line => m_log.Debug("[CLIENT]: " + line), alert => SendAgentAlertMessage(alert, false));
+            m_nonBakeImageNotice = new NonBakeImageNotice(() => Name + " (" + AgentId + ")", line => m_log.Debug("[CLIENT]: " + line));
             foreach (PacketType retired in new[]
             {
                 PacketType.FetchInventoryDescendents, PacketType.FetchInventory, PacketType.LinkInventoryItem, PacketType.RemoveInventoryObjects,
@@ -9615,6 +9617,16 @@ namespace Halcyon.Region.ClientStack.LindenUDP
                 // surrounding scene
                 if ((ImageType)block.Type == ImageType.Baked)
                     args.Priority *= 2.0f;
+
+                // Only a baked texture is sent over UDP (docs/legacy-viewer-paths.md item 1); every other texture comes from the viewer asset capability. A cancel goes through
+                // as it always did: it ends a queued bake and is dropped for anything else.
+                bool cancel = args.DiscardLevel == -1 && args.Priority == 0f;
+                if (!cancel && !((Scene)m_scene).IsServableBake(block.Image))
+                {
+                    m_nonBakeImageNotice.Refused();
+                    SendImageNotFound(block.Image);
+                    continue;
+                }
 
                 if (m_imageManager != null)
                     m_imageManager.EnqueueReq(args);

@@ -306,7 +306,7 @@ namespace Halcyon.Region.CoreModules.Capabilities
                 {
                     AssetStore assetCache = m_Scene.CommsManager.AssetCache;
                     IJ2KDecoder layerDecoder = m_Scene.RequestModuleInterface<IJ2KDecoder>();
-                    BakedTextureUploader uploader = new BakedTextureUploader(m_Caps, assetCache, layerDecoder);
+                    BakedTextureUploader uploader = new BakedTextureUploader(m_Scene, m_Caps, assetCache, layerDecoder);
 
                     LLSDAssetUploadResponse uploadResponse = new LLSDAssetUploadResponse();
                     uploadResponse.uploader = m_Caps.RegisterUploader(uploader.BakedTextureUploaded, Caps.MaxUploadBytes);
@@ -323,12 +323,14 @@ namespace Halcyon.Region.CoreModules.Capabilities
 
             protected class BakedTextureUploader
             {
+                private Scene m_Scene;
                 private Caps m_Caps;
                 private AssetStore m_assetCache;
                 private IJ2KDecoder m_layerDecoder;
 
-                public BakedTextureUploader(Caps caps, AssetStore assetCache, IJ2KDecoder layerDecoder)
+                public BakedTextureUploader(Scene scene, Caps caps, AssetStore assetCache, IJ2KDecoder layerDecoder)
                 {
+                    m_Scene = scene;
                     m_Caps = caps;
                     m_assetCache = assetCache;
                     m_layerDecoder = layerDecoder;
@@ -370,6 +372,11 @@ namespace Halcyon.Region.CoreModules.Capabilities
                         //asset.Temporary = true;
                         asset.Local = true;
                         m_assetCache.AddAsset(asset, AssetRequestInfo.GenericNetRequest());
+
+                        // The viewer asks for its new bake over UDP as soon as this answers, possibly before the AgentSetAppearance that puts the ID in its appearance reaches the
+                        // region: the UDP texture path serves it (docs/legacy-viewer-paths.md item 1). Only for an agent now in the scene.
+                        if (m_Scene.GetScenePresence(m_Caps.AgentID) != null)
+                            m_Scene.BakeUploads.RecordUpload(m_Caps.AgentID, newAssetID);
 
                         LLSDAssetUploadComplete uploadComplete = new LLSDAssetUploadComplete();
                         uploadComplete.new_asset = newAssetID.ToString();

@@ -3829,6 +3829,7 @@ namespace Halcyon.Region.Framework.Scenes
             }
 
             m_eventManager.TriggerOnRemovePresence(agentID);
+            BakeUploads.Forget(agentID);
 
             if (avatar != null && !avatar.IsChildAgent)
             {
@@ -5663,6 +5664,37 @@ namespace Halcyon.Region.Framework.Scenes
         public List<ScenePresence> GetAvatars()
         {
             return m_sceneGraph.GetAvatars();
+        }
+
+        /// <summary>The baked textures the agents now in this scene uploaded or were told of by the bake cache (docs/legacy-viewer-paths.md item 1).</summary>
+        public readonly BakeUploads BakeUploads = new BakeUploads();
+
+        /// <summary>Whether a texture may be sent over UDP (<c>RequestImage</c>): only a baked texture of this scene is.</summary>
+        public bool IsServableBake(UUID textureID)
+        {
+            if (textureID == UUID.Zero)
+                return false;
+
+            // An ID an agent now here uploaded or was told by the bake cache, before its appearance reached the region.
+            if (BakeUploads.Contains(textureID))
+                return true;
+
+            // Else an ID in a bake slot of the current appearance of any presence, root or child: read now, no cache to invalidate.
+            return m_sceneGraph.AnyScenePresence(presence => WearsBake(presence, textureID));
+        }
+
+        private static bool WearsBake(ScenePresence presence, UUID textureID)
+        {
+            Primitive.TextureEntryFace[] faces = presence.Appearance?.Texture?.FaceTextures;
+            if (faces == null)
+                return false;
+
+            foreach (byte slot in AvatarAppearance.BAKE_INDICES)
+            {
+                if (slot < faces.Length && faces[slot] != null && faces[slot].TextureID == textureID)
+                    return true;
+            }
+            return false;
         }
 
         /// <summary>

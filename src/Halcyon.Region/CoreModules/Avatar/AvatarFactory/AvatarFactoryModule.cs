@@ -158,6 +158,10 @@ namespace Halcyon.Region.CoreModules.Avatar.AvatarFactory
                 cachedTextures.Add(new CachedAgentArgs() { ID = hit != null ? hit.ID : UUID.Zero, TextureIndex = arg.TextureIndex });
             }
 
+            // The viewer asks for a bake the cache named over UDP at once, before the AgentSetAppearance that holds it reaches the region (docs/legacy-viewer-paths.md item 1).
+            foreach (CachedAgentArgs cached in cachedTextures)
+                m_scene.BakeUploads.RecordCacheHit(client.AgentId, cached.ID);
+
             client.SendAgentCachedTexture(cachedTextures);
         }
 
