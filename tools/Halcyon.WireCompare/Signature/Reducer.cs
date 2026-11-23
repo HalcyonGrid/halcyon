@@ -31,6 +31,15 @@ namespace Halcyon.WireCompare.Signature
 
         public int MaxAliasSlots { get; init; } = Limits.MaxAliasSlots;
 
+        /// <summary>Drop what fingerprints a region: sizes, lengths, object lists and avatar counts (<see cref="Signature.ShareSafe"/>). Off by default: the comparer wants them.</summary>
+        public bool ShareSafe { get; init; }
+
+        /// <summary>Write no date in the header (it says which day the owner was online).</summary>
+        public bool NoDate { get; init; }
+
+        /// <summary>Quantise every <c>t</c> to a multiple of this many milliseconds (0: microseconds). Microsecond stamps show the owner's frame rate and network path.</summary>
+        public int TimeResolutionMs { get; init; }
+
         /// <summary>Which numbers are written as values. The reviewed allowlist; only the tests that check the checks give another.</summary>
         internal NumberPolicy Policy { get; init; } = NumberPolicy.Default;
     }
@@ -98,7 +107,8 @@ namespace Halcyon.WireCompare.Signature
             ArgumentNullException.ThrowIfNull(capture);
             ArgumentNullException.ThrowIfNull(options);
 
-            ReducerState state = new ReducerState(options.MaxAliasSlots, options.Policy);
+            ReducerState state = new ReducerState(options.MaxAliasSlots, options.Policy) { ShareSafe = options.ShareSafe };
+            long quantum = options.TimeResolutionMs * 1000L;
             if (adopt != null)
                 state.Aliases.AdoptNames(adopt);
             Dictionary<Endpoint, int> circuits = new Dictionary<Endpoint, int>();
@@ -150,7 +160,7 @@ namespace Halcyon.WireCompare.Signature
 
                 PacketRecord record = new PacketRecord
                 {
-                    T = d.TimeMicros - start.Value,
+                    T = quantum > 0 ? (d.TimeMicros - start.Value) / quantum * quantum : d.TimeMicros - start.Value,
                     Dir = outbound ? "out" : "in",
                     Circuit = circuit,
                     Sequence = state.Bases.Relative(circuit, outbound, framed.Sequence),
@@ -220,7 +230,9 @@ namespace Halcyon.WireCompare.Signature
                 Tool = options.Tool,
                 Viewer = options.Viewer,
                 HalcyonCommit = options.HalcyonCommit,
-                Date = start.HasValue ? DateOf(start.Value) : "unknown",
+                Date = start.HasValue && !options.NoDate ? DateOf(start.Value) : "unknown",
+                ShareSafe = options.ShareSafe,
+                TimeResolutionMs = options.TimeResolutionMs,
                 Packets = packets,
                 Skipped = stats.Skipped,
                 Fragments = stats.Fragments,

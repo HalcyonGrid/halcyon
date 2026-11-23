@@ -31,6 +31,12 @@ namespace Halcyon.WireCompare.Signature
         /// <summary>The capture's start, as a date only (yyyy-MM-dd, UTC).</summary>
         public string Date { get; set; }
 
+        /// <summary>True for a signature reduced with <c>--share-safe</c>: the sizes, lengths, object lists and avatar counts that fingerprint a region are not in it.</summary>
+        public bool ShareSafe { get; set; }
+
+        /// <summary>The resolution of every <c>t</c> in milliseconds, 0 for microseconds (<c>--time-resolution</c>).</summary>
+        public int TimeResolutionMs { get; set; }
+
         public int Packets { get; set; }
 
         /// <summary>Records the reader skipped: corrupt, truncated, or not UDP.</summary>
@@ -94,8 +100,8 @@ namespace Halcyon.WireCompare.Signature
         /// <summary>The number of acknowledgements appended to the packet.</summary>
         public int Acks { get; set; }
 
-        /// <summary>Wire bytes (the UDP payload).</summary>
-        public int Size { get; set; }
+        /// <summary>Wire bytes (the UDP payload); null in a share-safe signature for the messages whose size says what a region holds.</summary>
+        public int? Size { get; set; }
 
         /// <summary>The message's name, or "?" when the body did not decode.</summary>
         public string Name { get; set; }
@@ -117,6 +123,9 @@ namespace Halcyon.WireCompare.Signature
         public string Name { get; set; }
 
         public int Count { get; set; }
+
+        /// <summary>True in a share-safe signature for a block whose count says how many avatars or objects there are: <c>n</c> is not written.</summary>
+        public bool CountHidden { get; set; }
 
         public List<FieldShape> Fields { get; } = new List<FieldShape>();
 
@@ -197,7 +206,10 @@ namespace Halcyon.WireCompare.Signature
 
         public uint? Flags { get; set; }
 
-        public int Size { get; set; }
+        public int? Size { get; set; }
+
+        /// <summary>True for the owner's own avatar's entry. Never written; share-safe keeps this entry and drops the others.</summary>
+        public bool IsSelf { get; set; }
     }
 
     /// <summary>

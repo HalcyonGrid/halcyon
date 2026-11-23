@@ -269,6 +269,19 @@ namespace Halcyon.WireCompare.Tests
         }
 
         [Test]
+        public void A_share_safe_signature_of_the_canary_holds_none_of_it_either_and_drops_the_lengths_and_counts()
+        {
+            SignatureFile safe = Reducer.Reduce(new MemoryStream(_canary.Bytes), new ReduceOptions { Scenario = "canary", Grid = "halcyon", Run = 1, HalcyonCommit = "abc1234", ShareSafe = true, NoDate = true, TimeResolutionMs = 10 });
+            string text = SignatureWriter.ToText(safe);
+            Assert.That(Findings(text, _canary), Is.Empty);
+            Assert.That(Findings(ShowReport.Render(safe), _canary), Is.Empty);
+            Assert.That(text.Length, Is.LessThan(_text.Length));
+            foreach (PacketRecord p in safe.Records.OfType<PacketRecord>().Where(p => p.Name is "LayerData" or "ParcelOverlay" or "RegionHandshake" or "CoarseLocationUpdate" or "OnlineNotification" or "ObjectUpdateCached"))
+                Assert.That(p.Size, Is.Null, p.Name);
+            Assert.That(SignatureReader.Read(new StringReader(text)).Header.ShareSafe, Is.True);
+        }
+
+        [Test]
         public void The_signature_is_plain_ascii()
         {
             Assert.That(_text.All(c => c < 128), Is.True);

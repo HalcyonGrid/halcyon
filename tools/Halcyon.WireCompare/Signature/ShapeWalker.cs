@@ -85,6 +85,9 @@ namespace Halcyon.WireCompare.Signature
 
         public UUID? SessionId { get; set; }
 
+        /// <summary>True for <c>reduce --share-safe</c>: the walk drops what a region shows (see <see cref="Signature.ShareSafe"/>).</summary>
+        public bool ShareSafe { get; set; }
+
         /// <summary>
         /// The origin of the own positions, per circuit: the owner's first own position of the stay on that circuit. The first sample of a stay is a home or a landing point, a sky platform's height names a
         /// place, and across a border the difference between two origins is the region's width, so no origin is shared between circuits and no absolute position is ever written. A stay ends when the
@@ -250,6 +253,9 @@ namespace Halcyon.WireCompare.Signature
                 record.Shape.Add(shape);
             }
 
+            if (state.ShareSafe)
+                Signature.ShareSafe.Apply(FieldPolicy.MessageName(packet.GetType()), record);
+
             if (!outbound)
                 ForgetTheOwnerWhenHeLeaves(packet, circuit, state);
         }
@@ -360,7 +366,7 @@ namespace Halcyon.WireCompare.Signature
                         if (!outbound && b.PCode == AvatarPCode && state.AgentId != null && b.FullID == state.AgentId.Value)
                             state.LearnSelf(circuit, b.ID);
 
-                        shape.Objects.Add(new ObjectEntry { Alias = state.Aliases.LocalAlias(circuit, b.ID), Kind = b.PCode, Flags = b.UpdateFlags, Size = b.ObjectData?.Length ?? 0 });
+                        shape.Objects.Add(new ObjectEntry { Alias = state.Aliases.LocalAlias(circuit, b.ID), Kind = b.PCode, Flags = b.UpdateFlags, Size = b.ObjectData?.Length ?? 0, IsSelf = IsSelf(state, circuit, b.ID) });
                     }
 
                     return true;
@@ -376,6 +382,7 @@ namespace Halcyon.WireCompare.Signature
                             Kind = avatar ? 47 : (int?)null,
                             Flags = b.Data != null && b.Data.Length > 4 ? (uint?)b.Data[4] : null,
                             Size = (b.Data?.Length ?? 0) + (b.TextureEntry?.Length ?? 0),
+                            IsSelf = local.HasValue && IsSelf(state, circuit, local.Value),
                         });
 
                         if (!outbound && local.HasValue && state.SelfLocal.TryGetValue(circuit, out uint mine) && mine == local.Value)
@@ -423,19 +430,19 @@ namespace Halcyon.WireCompare.Signature
                                 state.LearnSelf(circuit, local);
                         }
 
-                        shape.Objects.Add(new ObjectEntry { Alias = state.Aliases.LocalAlias(circuit, local), Kind = kind, Flags = b.UpdateFlags, Size = data?.Length ?? 0 });
+                        shape.Objects.Add(new ObjectEntry { Alias = state.Aliases.LocalAlias(circuit, local), Kind = kind, Flags = b.UpdateFlags, Size = data?.Length ?? 0, IsSelf = IsSelf(state, circuit, local) });
                     }
 
                     return true;
 
                 case ObjectUpdateCachedPacket when block.Name == "ObjectData":
                     foreach (ObjectUpdateCachedPacket.ObjectDataBlock b in instances)
-                        shape.Objects.Add(new ObjectEntry { Alias = state.Aliases.LocalAlias(circuit, b.ID), Flags = b.UpdateFlags, Size = 0 });
+                        shape.Objects.Add(new ObjectEntry { Alias = state.Aliases.LocalAlias(circuit, b.ID), Flags = b.UpdateFlags, Size = 0, IsSelf = IsSelf(state, circuit, b.ID) });
                     return true;
 
                 case KillObjectPacket when block.Name == "ObjectData":
                     foreach (KillObjectPacket.ObjectDataBlock b in instances)
-                        shape.Objects.Add(new ObjectEntry { Alias = state.Aliases.LocalAlias(circuit, b.ID), Size = 0 });
+                        shape.Objects.Add(new ObjectEntry { Alias = state.Aliases.LocalAlias(circuit, b.ID), Size = 0, IsSelf = IsSelf(state, circuit, b.ID) });
                     return true;
 
                 case AvatarAnimationPacket animation:
@@ -459,6 +466,11 @@ namespace Halcyon.WireCompare.Signature
         }
 
         #endregion
+
+        private static bool IsSelf(ReducerState state, int circuit, uint local)
+        {
+            return state.SelfLocal.TryGetValue(circuit, out uint mine) && mine == local;
+        }
 
         private static bool AllFinite(float[] values)
         {
