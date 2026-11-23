@@ -595,7 +595,7 @@ A scenario's steps are a closed set: the ones the viewer patch's contract (below
 | `notify` | text (at most 200 characters) | no | one local line to the owner in nearby chat, prefixed wire:, never sent to the region |
 | `hand` | text (at most 200 characters), timeout_seconds (1 to 600) | no | the owner does the step by hand (a teleport, a chat line, a sit, an inventory action) at a prompt, and types /wire next when done; no operation of the viewer patch's contract does it |
 | `world` | timeout_seconds (1 to 600) | no | wait until the avatar is in the world (the viewer's start-up reached its last state), at once when it already is; the login of a run that starts before the viewer does |
-| `sit` | forward, left, up (metres in the avatar's frame at the start, inside the test space) | no | sit on the object nearest that place with the viewer's stock sit request; when the viewer finds none the owner sits by hand at a prompt |
+| `sit` | forward, left, up (metres in the avatar's frame at the start, inside the test space) | no | sit on the object nearest that place with the viewer's stock sit request (the nearest in the whole region, with no distance or owner check, so it must be preceded by a hand step that asks the owner whether the seat is in place); when the viewer finds none the owner sits by hand at a prompt |
 | `stand` | none | no | stand up with the viewer's stock stand request |
 
 **What the driver does for what the contract cannot.** The contract has no teleport, no chat line, no instant message and no inventory action. For `tp-short`, `chat-im` and `inventory-rez` the step is a `hand` step: the driver `notify`s the owner with the text, waits for the owner to type `/wire next` (it hears every `/wire` line the owner types through `listen`)

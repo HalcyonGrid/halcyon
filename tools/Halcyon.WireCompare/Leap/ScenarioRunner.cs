@@ -148,6 +148,8 @@ namespace Halcyon.WireCompare.Leap
             // The kit's validator refuses a step outside the closed set when a scenario is loaded; a scenario built any other way is checked again before the first step, and a run with a step outside the set does nothing at all.
             if (scenario.Steps == null || scenario.Steps.Count == 0 || scenario.Steps.Any(s => ScenarioKit.Steps.All(x => x.Op != s.Op)))
                 return new RunOutcome { Reason = "refused" };
+            if (ScenarioKit.SitWithoutHand(scenario.Steps))
+                return new RunOutcome { Reason = "refused" };
             if (NeedsPatch(scenario, _options.HasFsTest).Count > 0)
                 return new RunOutcome { Reason = "unsupported" };
 

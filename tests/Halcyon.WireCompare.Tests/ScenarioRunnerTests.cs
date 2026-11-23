@@ -410,7 +410,11 @@ namespace Halcyon.WireCompare.Tests
             // The avatar stands at (128, 64, 22) turned 90 degrees to the left (a quarter turn about up): forward is then +y.
             double s = Math.Sqrt(0.5);
             await using RunHarness h = await RunHarness.Create(v => { v.Position = new[] { 128.0, 64.0, 22.0 }; v.Rotation = new[] { 0.0, 0.0, s, s }; });
-            RunOutcome outcome = await h.Run(TestScenario.From("{ \"op\": \"sit\", \"forward\": 2, \"left\": 1, \"up\": 0.5 }"));
+            Task<RunOutcome> sitting = h.Run(TestScenario.From("{ \"op\": \"hand\", \"text\": \"Is the seat in place? Then type /wire next.\", \"timeout_seconds\": 100 }", "{ \"op\": \"sit\", \"forward\": 2, \"left\": 1, \"up\": 0.5 }"));
+            await h.Viewer.WaitUntilAsync(() => h.Viewer.Notices.Count == 1, "the seat prompt");
+            Assert.That(h.Viewer.Requests.Any(r => r.Pump == "LLAgent" && r.Op == "requestSit"), Is.False, "no sit request before the owner has said the seat is in place");
+            Assert.That(h.Hand.Next(), Is.True);
+            RunOutcome outcome = await sitting.WaitAsync(Wait);
             Assert.That(outcome.Complete, Is.True);
             FakeRequest sit = h.Viewer.Requests.Single(r => r.Pump == "LLAgent" && r.Op == "requestSit");
             List<object> position = (List<object>)sit.Data["position"];
@@ -432,11 +436,36 @@ namespace Halcyon.WireCompare.Tests
         public async Task When_the_viewer_finds_no_seat_the_owner_is_asked_to_sit_by_hand_and_the_run_goes_on_when_they_say_so()
         {
             await using RunHarness h = await RunHarness.Create(v => v.SitError = "requestSit could not find the sit target");
-            Task<RunOutcome> run = h.Run(TestScenario.From("{ \"op\": \"sit\", \"forward\": 2, \"left\": 0, \"up\": 0 }", TestScenario.Mark("sit-seated")));
-            await h.Viewer.WaitUntilAsync(() => h.Viewer.Notices.Count == 1, "the prompt");
-            Assert.That(h.Viewer.Notices[0], Does.Contain("Sit on it by hand"));
+            Task<RunOutcome> run = h.Run(TestScenario.From("{ \"op\": \"hand\", \"text\": \"Is the seat in place? Then type /wire next.\", \"timeout_seconds\": 100 }", "{ \"op\": \"sit\", \"forward\": 2, \"left\": 0, \"up\": 0 }", TestScenario.Mark("sit-seated")));
+            await h.Viewer.WaitUntilAsync(() => h.Viewer.Notices.Count == 1, "the seat prompt");
+            Assert.That(h.Hand.Next(), Is.True);
+            await h.Viewer.WaitUntilAsync(() => h.Viewer.Notices.Count == 2, "the prompt");
+            Assert.That(h.Viewer.Notices[1], Does.Contain("Sit on it by hand"));
             Assert.That(h.Hand.Next(), Is.True);
             Assert.That((await run.WaitAsync(Wait)).Complete, Is.True);
+        }
+
+        [Test]
+        public async Task A_sit_that_is_not_immediately_after_a_hand_step_is_refused_before_a_single_step_and_asks_the_viewer_for_nothing()
+        {
+            // The sit request takes the nearest object in the whole region: a scenario built any other way than through the validator is held to the same rule by the runner.
+            await using RunHarness h = await RunHarness.Create();
+            ScenarioFile sneaky = new ScenarioFile
+            {
+                Name = "probe",
+                Steps = new[]
+                {
+                    new ScenarioStep { Op = "mark", Name = "before" },
+                    new ScenarioStep { Op = "wait", Seconds = 1 },
+                    new ScenarioStep { Op = "sit", Forward = 2 },
+                },
+            };
+            RunOutcome outcome = await h.Run(sneaky);
+            Assert.That(outcome.Reason, Is.EqualTo("refused"));
+            Assert.That(h.Viewer.Requests.Where(r => r.Pump != FakeViewer.CommandPump), Is.Empty, "nothing is asked of the viewer, not even the steps before the sit");
+            Assert.That(h.Viewer.Chats, Is.Empty);
+            ScenarioFile afterHand = new ScenarioFile { Name = "probe", Steps = new[] { new ScenarioStep { Op = "hand", Text = "seat?", TimeoutSeconds = 5 }, new ScenarioStep { Op = "sit", Forward = 2 } } };
+            Assert.That(ScenarioKit.SitWithoutHand(afterHand.Steps), Is.False);
         }
 
         [Test]
@@ -500,10 +529,12 @@ namespace Halcyon.WireCompare.Tests
             ScenarioFile s = TestScenario.From(
                 TestScenario.Mark("all-start"), TestScenario.Wait(1), TestScenario.Move(1, 2), "{ \"op\": \"stop\" }", "{ \"op\": \"fly\", \"on\": true }", "{ \"op\": \"run\", \"on\": true }", "{ \"op\": \"jump\" }",
                 "{ \"op\": \"record\", \"on\": true }", "{ \"op\": \"record\", \"on\": false }", "{ \"op\": \"notify\", \"text\": \"half way\" }", "{ \"op\": \"hand\", \"text\": \"go\", \"timeout_seconds\": 100 }",
-                "{ \"op\": \"world\", \"timeout_seconds\": 10 }", "{ \"op\": \"sit\", \"forward\": 1, \"left\": 0, \"up\": 0 }", "{ \"op\": \"stand\" }", TestScenario.Mark("all-end"));
+                "{ \"op\": \"world\", \"timeout_seconds\": 10 }", "{ \"op\": \"hand\", \"text\": \"seat in place\", \"timeout_seconds\": 100 }", "{ \"op\": \"sit\", \"forward\": 1, \"left\": 0, \"up\": 0 }", "{ \"op\": \"stand\" }", TestScenario.Mark("all-end"));
             Assert.That(s.Steps.Select(x => x.Op).Distinct().OrderBy(o => o, StringComparer.Ordinal), Is.EqualTo(ScenarioKit.Steps.Select(x => x.Op).OrderBy(o => o, StringComparer.Ordinal)), "the scenario holds every step of the vocabulary");
             Task<RunOutcome> run = h.Run(s);
             await h.Viewer.WaitUntilAsync(() => h.Viewer.Notices.Count >= 2, "the hand prompt");
+            Assert.That(h.Hand.Next(), Is.True);
+            await h.Viewer.WaitUntilAsync(() => h.Viewer.Notices.Count >= 3, "the seat prompt");
             Assert.That(h.Hand.Next(), Is.True);
             RunOutcome outcome = await run.WaitAsync(Wait);
             Assert.That(outcome.Complete, Is.True, outcome.Reason);

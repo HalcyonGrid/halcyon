@@ -318,6 +318,9 @@ namespace Halcyon.WireCompare.Tests
                 Assert.That(File.GetUnixFileMode(pipe), Is.EqualTo(UnixFileMode.UserRead | UnixFileMode.UserWrite));
                 Assert.That(File.GetUnixFileMode(Path.GetDirectoryName(pipe)), Is.EqualTo(UnixFileMode.UserRead | UnixFileMode.UserWrite | UnixFileMode.UserExecute));
                 Assert.That(TriggerPipe.Send(pipe, "sit-stand"), Is.Null);
+                await h.Viewer.WaitUntilAsync(() => h.ViewerLog.ToString().Contains("Is the seat in place"), "the seat prompt in the viewer's log");
+                Assert.That(h.Viewer.Requests.Any(r => r.Op == "requestSit"), Is.False, "no sit before the owner says the seat is there");
+                Assert.That(TriggerPipe.Send(pipe, "next"), Is.Null);
                 await h.Viewer.WaitUntilAsync(() => h.Viewer.Chats.Count == 3, "the three markers of sit-stand through the trigger pipe", 15000);
                 await h.Viewer.WaitUntilAsync(() => h.DriverLogs.Length == 1 && File.ReadAllText(h.DriverLogs[0]).Contains("\"k\":\"outcome\""), "the log's outcome", 15000);
                 Assert.That(DriverLogReader.Read(new StringReader(File.ReadAllText(h.DriverLogs[0]))).Reason, Is.EqualTo("complete"));
