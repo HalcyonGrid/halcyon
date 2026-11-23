@@ -31,5 +31,4 @@ using LibreMetaverse.StructuredData;
 namespace Halcyon.Framework.Servers.HttpServer
 {
     public delegate OSD LLSDMethod(string path, OSD request, IPEndPoint endpoint);
-    public delegate OSD DefaultLLSDMethod(OSD request, IPEndPoint client);
 }

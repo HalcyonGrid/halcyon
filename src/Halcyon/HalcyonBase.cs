@@ -89,7 +89,6 @@ namespace Halcyon
 
         protected ConfigurationLoader m_configLoader;
 
-        public ConsoleCommand CreateAccount = null;
 
         protected List<IStartupStep> m_startupSteps = new List<IStartupStep>();
 
@@ -893,34 +892,6 @@ namespace Halcyon
             }
         }
 
-        /// <summary>
-        /// Get the start time and up time of Region server
-        /// </summary>
-        /// <param name="starttime">The first out parameter describing when the Region server started</param>
-        /// <param name="uptime">The second out parameter describing how long the Region server has run</param>
-        public void GetRunTime(out string starttime, out string uptime)
-        {
-            starttime = m_startuptime.ToString();
-            uptime = (DateTime.Now - m_startuptime).ToString();
-        }
-
-        /// <summary>
-        /// Get the number of the avatars in the Region server
-        /// </summary>
-        /// <param name="usernum">The first out parameter describing the number of all the avatars in the Region server</param>
-        public void GetAvatarNumber(out int usernum)
-        {
-            usernum = m_sceneManager.GetCurrentSceneAvatars().Count;
-        }
-
-        /// <summary>
-        /// Get the number of regions
-        /// </summary>
-        /// <param name="regionnum">The first out parameter describing the number of regions</param>
-        public void GetRegionNumber(out int regionnum)
-        {
-            regionnum = m_sceneManager.Scenes.Count;
-        }
     }
 
     

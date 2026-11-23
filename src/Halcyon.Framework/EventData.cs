@@ -29,11 +29,6 @@ using LibreMetaverse;
 
 namespace Halcyon.Framework
 {
-    public enum EventDataFlags
-    {
-        Mature = 1 << 0,
-    }
-
     public class EventData
     {
         public uint eventID;

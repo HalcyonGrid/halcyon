@@ -45,7 +45,6 @@ namespace Halcyon.Region.CoreModules.Avatar.AvatarFactory
 {
     public class AvatarFactoryModule : IAvatarFactory, IRegionModule
     {
-        public delegate void DatabaseUpdatingCallback();
 
         private struct AppearanceUpdateRequest
         {

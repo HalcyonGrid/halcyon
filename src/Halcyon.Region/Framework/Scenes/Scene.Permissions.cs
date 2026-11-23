@@ -65,7 +65,6 @@ namespace Halcyon.Region.Framework.Scenes
     public delegate bool IsGodHandler(UUID user, Scene requestFromScene);
     public delegate bool HasGodLevelHandler(UUID user, bool confirmFresh, Scene requestFromScene);
     public delegate bool EditParcelHandler(UUID user, ILandObject parcel, GroupPowers p, Scene scene);
-    public delegate bool SellParcelHandler(UUID user, ILandObject parcel, Scene scene);
     public delegate bool AbandonParcelHandler(UUID user, ILandObject parcel, Scene scene);
     public delegate bool ReclaimParcelHandler(UUID user, ILandObject parcel, Scene scene);
     public delegate bool DeedParcelHandler(UUID user, ILandObject parcel, Scene scene);

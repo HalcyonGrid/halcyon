@@ -88,15 +88,6 @@ namespace Halcyon.Region.CoreModules.World.Permissions
         private const uint PERM_TRANS = (uint)8192;
         private const uint PERM_LOCKED = PERM_MOVE | PERM_MODIFY;  
         
-        /// <value>
-        /// Different user set names that come in from the configuration file.
-        /// </value>
-        enum UserSet
-        {
-            All,
-            Administrators
-        };
-
         #endregion   
 
         #region Bypass Permissions / Debug Permissions Stuff
@@ -299,10 +290,6 @@ namespace Halcyon.Region.CoreModules.World.Permissions
         #endregion
 
         #region Helper Functions
-        protected void SendPermissionError(UUID user, string reason)
-        {
-            m_scene.EventManager.TriggerPermissionError(user, reason);
-        }
         
         protected void DebugPermissionInformation(string permissionCalled)
         {
@@ -312,16 +299,6 @@ namespace Halcyon.Region.CoreModules.World.Permissions
     
         // Checks if the given group is active and if the user is a group member
         // with the powers requested (powers = 0 for no powers check)
-        protected bool IsGroupActiveRole(UUID groupID, UUID userID, ulong powers)
-        {
-            ScenePresence sp = m_scene.GetScenePresence(userID);
-            if (sp == null)
-                return false;
-
-            IClientAPI client = sp.ControllingClient;
-            return ((groupID == client.ActiveGroupId) && (client.ActiveGroupPowers != 0) &&
-                ((powers == 0) || ((client.ActiveGroupPowers & powers) == powers)));
-        }
 
 
         /// <summary>

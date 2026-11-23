@@ -34,7 +34,6 @@ using Halcyon.Framework;
 using Halcyon.Framework.Communications;
 using Halcyon.Framework.Communications.Services;
 using Halcyon.Framework.Communications.Cache;
-using Halcyon.Framework.Communications.Osp;
 using Halcyon.Framework.Servers;
 using Halcyon.Framework.Servers.HttpServer;
 //using Halcyon.Region.Communications.Hypergrid;

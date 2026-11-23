@@ -439,7 +439,6 @@ namespace Halcyon.Region.CoreModules.Avatar.InstantMessage
         /// <summary>
         /// delegate for sending a grid instant message asynchronously
         /// </summary>
-        public delegate void GridInstantMessageDelegate(GridInstantMessage im, MessageResultNotification result, ulong prevRegionHandle, int tries);
 
         // The last grid send of each (sender, recipient) pair that is still running: the next one for the pair starts when it has finished, so one sender's messages
         // reach the undelivered handlers (the offline store) in the order they were sent. Each send looks the recipient up on the grid and takes a variable time; on the

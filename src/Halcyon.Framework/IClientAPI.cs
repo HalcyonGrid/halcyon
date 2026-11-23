@@ -106,10 +106,8 @@ namespace Halcyon.Framework
     public delegate void TeleportLandmarkRequest(
         IClientAPI remoteClient, UUID regionID, Vector3 position);
 
-    public delegate void DisconnectUser();
 
     public delegate void RequestAvatarProperties(IClientAPI remoteClient, UUID avatarID);
-    public delegate void RequestAvatarInterests(IClientAPI remoteClient, UUID avatarID);
 
     public delegate void UpdateAvatarProperties(IClientAPI remoteClient, UserProfileData ProfileData);
 
@@ -118,12 +116,10 @@ namespace Halcyon.Framework
     public delegate void GenericCall2();
 
     // really don't want to be passing packets in these events, so this is very temporary.
-    public delegate void GenericCall4(Packet packet, IClientAPI remoteClient);
 
     public delegate int DeRezObjects(
         IClientAPI remoteClient, ICollection<uint> objects, UUID groupId, DeRezAction action, UUID destinationID);
 
-    public delegate void GenericCall5(IClientAPI remoteClient, bool status);
 
     public delegate void GenericCall7(IClientAPI remoteClient, uint localID, string message);
 
@@ -168,7 +164,6 @@ namespace Halcyon.Framework
                                               bool CopyRotates);
 
 
-    public delegate void StatusChange(bool status);
 
     public delegate void NewAvatar(IClientAPI remoteClient, UUID agentID, bool status);
 
@@ -337,7 +332,6 @@ namespace Halcyon.Framework
         bool blockTerraform, bool noFly, bool allowDamage, bool blockLandResell, int maxAgents, float objectBonusFactor,
         int matureLevel, bool restrictPushObject, bool allowParcelChanges);
 
-    public delegate void SetEstateTerrainBaseTexture(IClientAPI remoteClient, int corner, UUID side);
 
     /// <summary>The estate tools' <c>texturedetail</c> message as one event (handoff brief 61, ADR 0043 point 3): the parsed entries, a slot (0 to 3) and an id each, never more than four and no null id.</summary>
     public delegate void SetEstateTerrainDetailTextures(IClientAPI remoteClient, System.Collections.Generic.IReadOnlyList<System.Collections.Generic.KeyValuePair<int, UUID>> textures);
@@ -463,11 +457,8 @@ namespace Halcyon.Framework
     public delegate void GrantUserRights(IClientAPI sender, LibreMetaverse.UUID grantor, LibreMetaverse.UUID grantee, int rights);
 
 
-    public delegate void AvatarInterestReply(IClientAPI client, UUID target, uint wantmask, string wanttext, uint skillsmask, string skillstext, string languages);
 
-    public delegate void FindAgentUpdate(IClientAPI client, UUID hunter, UUID target);
 
-    public delegate void TrackAgentUpdate(IClientAPI client, UUID hunter, UUID target);
 
     public delegate void FreezeUserUpdate(IClientAPI client, UUID parcelowner, uint flags, UUID target);
 
