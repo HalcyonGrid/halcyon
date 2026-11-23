@@ -317,6 +317,27 @@ namespace Halcyon.Framework.Communications.Cache
             return folderInfo;
         }
 
+        /// <summary>
+        /// True only when the inventory says the item is not there. A read that failed for any other reason (the store is away, a timeout) is a no: the
+        /// caller must not take an item it could not read for one that was deleted (a worn attachment that did not rez at login stays in the stored list, issue #62).
+        /// </summary>
+        public bool IsItemMissing(UUID itemId)
+        {
+            try
+            {
+                InventoryProviders inventorySelect = ProviderRegistry.Instance.Get<InventoryProviders>();
+                return inventorySelect.GetCheckedProvider().GetItem(m_userProfile.ID, itemId, UUID.Zero) == null;
+            }
+            catch (InventoryObjectMissingException)
+            {
+                return true;
+            }
+            catch (InventoryStorageException)
+            {
+                return false;
+            }
+        }
+
         public InventoryItemBase FindItem(UUID itemId, bool quiet=false)
         {
             try

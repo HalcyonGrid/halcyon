@@ -701,9 +701,7 @@ namespace Halcyon.Region.Framework.Scenes
 
                     AttachObject(remoteClient, objectLocalID, AttachmentPt, appendMode, false, AttachFlags.FromInWorld);
 
-                    ScenePresence sp = m_parentScene.GetScenePresence(remoteClient.AgentId);
-                    UUID itemID = group.GetFromItemID();
-                    if (sp != null) sp.Appearance.SetAttachment((int)AttachmentPt, appendMode, itemID, UUID.Zero);
+                    m_parentScene.RecordWornAttachment(remoteClient, group, AttachmentPt, appendMode);
                 });
         }
 

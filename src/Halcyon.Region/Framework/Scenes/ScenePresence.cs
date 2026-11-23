@@ -3725,7 +3725,7 @@ namespace Halcyon.Region.Framework.Scenes
             otherAvatar.ControllingClient.SendAppearance(m_appearance, new Vector3(0.0f, 0.0f, (float)hover));
         }
 
-        private void InitialAttachmentRez()
+        internal void InitialAttachmentRez()
         {
             //retrieve all attachments
             List<AvatarAttachment> attachments = m_appearance.GetAttachments();
@@ -3734,6 +3734,7 @@ namespace Halcyon.Region.Framework.Scenes
 
             m_log.DebugFormat("[SCENE PRESENCE]: InitialAttachmentRez for {0} attachments", attachments.Count);
 
+            CachedUserInfo userInfo = m_scene.CommsManager.UserService.GetUserDetails(m_uuid);
             foreach (AvatarAttachment attachment in attachments)
             {
                 if (attachment.ItemID == UUID.Zero)
@@ -3743,7 +3744,19 @@ namespace Halcyon.Region.Framework.Scenes
                 SceneObjectGroup sog =
                     m_scene.RezSingleAttachmentSync(ControllingClient, attachment.ItemID, (uint)attachment.AttachPoint, true);
                 if (sog != null)
+                {
                     updated = true;
+                }
+                else if (userInfo == null || !userInfo.IsItemMissing(attachment.ItemID))
+                {
+                    // The list was cleared above so that each item rezzes, and the save that follows writes what the appearance holds: an
+                    // attachment that did not rez (the inventory or the asset store was slow or away, a rule refused it) would be dropped from the list for
+                    // good, and the resident would find the item in the inventory, not worn, at the next login (issues #62; one of ten came back).
+                    // It stays in the list unless the inventory says the item is gone.
+                    m_log.WarnFormat("[SCENE PRESENCE]: Attachment item {0} of {1} did not rez at login; it stays in the worn list", attachment.ItemID, m_uuid);
+                    m_appearance.SetAttachment(attachment.AttachPoint, true, attachment.ItemID, attachment.AssetID);
+                    updated = true;
+                }
             }
 
             if (updated)
