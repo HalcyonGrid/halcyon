@@ -346,7 +346,7 @@ namespace Halcyon.Region.CoreModules.ServiceConnectors.Interregion
 
                         long nonceID = NextNonceID();
 
-                        RegionClient.CreateObject2Ret ret = m_regionClient.DoCreateObject2Call(regInfo, sog.UUID, sogBytes, true, posInOtherRegion, isAttachment, nonceID, avatars);
+                        RegionClient.CreateObject2Ret ret = m_regionClient.DoCreateObject2Call(regInfo, sog.UUID, sogBytes, true, posInOtherRegion, isAttachment, nonceID, avatars, sog.MillisecondsInTransit);
 
                         if (ret == RegionClient.CreateObject2Ret.Ok)
                             return true;
@@ -757,6 +757,14 @@ namespace Halcyon.Region.CoreModules.ServiceConnectors.Interregion
                     m_localBackend.SendDeleteObject(regionHandle, sog.UUID, nonceID);
                     result = false;
                 }
+            }
+
+            if (result && message.SuspendedMilliseconds.HasValue && !sog.IsAttachment && m_log.IsDebugEnabled)
+            {
+                // The object's transit time, measured without a clock between the regions (handoff brief 63c-0, docs/crossings.md): the sender's milliseconds from the suspend of its physics to this message,
+                // and this region's from the receipt (createTime, the start of the interpolation) to the object being in the scene. The object's id and the numbers only.
+                m_log.DebugFormat(System.Globalization.CultureInfo.InvariantCulture, "[CROSSING]: {0} object transit: {1:0.0} ms from the suspend to the send, {2:0.0} ms from the receipt to the add",
+                    sog.UUID, message.SuspendedMilliseconds.Value, Util.GetLongTickCount() - createTime);
             }
 
             if (result)

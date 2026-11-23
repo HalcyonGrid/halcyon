@@ -573,7 +573,7 @@ namespace Halcyon.Framework.Communications.Clients
         }
 
         public CreateObject2Ret DoCreateObject2Call(RegionInfo region, UUID sogId, byte[] sogBytes, bool allowScriptCrossing,
-            Vector3 pos, bool isAttachment, long nonceID, List<UUID> avatars)
+            Vector3 pos, bool isAttachment, long nonceID, List<UUID> avatars, double? suspendedMilliseconds = null)
         {
             ulong regionHandle = GetRegionHandle(region.RegionHandle);
             string uri = "http://" + region.ExternalHostName + ":" + region.HttpPort + "/object2/" + sogId + "/" + regionHandle.ToString() + "/";
@@ -596,7 +596,7 @@ namespace Halcyon.Framework.Communications.Clients
                     avatarsArray[count++] = id.Guid;
             }
 
-            ObjectPostMessage message = new ObjectPostMessage { NumAvatars = avatarsArray.Length, Pos = pos, Sog = sogBytes, Avatars = avatarsArray };
+            ObjectPostMessage message = new ObjectPostMessage { NumAvatars = avatarsArray.Length, Pos = pos, Sog = sogBytes, Avatars = avatarsArray, SuspendedMilliseconds = suspendedMilliseconds };
 
             try
             { 

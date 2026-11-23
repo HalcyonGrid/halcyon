@@ -191,7 +191,9 @@ namespace Halcyon.Region.Framework.Connection
         /// Called by the transit manager when this avatar has entered a new transit stage
         /// </summary>
         /// <param name="stage"></param>
-        public async Task TransitStateChange(AvatarTransit.TransitStage stage, IEnumerable<uint> rideOnPrimIds)
+        /// <param name="rideOnPrimIds"></param>
+        /// <param name="physicsSuspended">Called after the physics and capability traffic are stopped and before the wait for the circuit to flush (SendBegin), for the crossing's timer.</param>
+        public async Task TransitStateChange(AvatarTransit.TransitStage stage, IEnumerable<uint> rideOnPrimIds, Action physicsSuspended = null)
         {
             if (stage == AvatarTransit.TransitStage.SendBegin)
             {
@@ -203,6 +205,7 @@ namespace Halcyon.Region.Framework.Connection
                 }
 
                 if (_capsControl != null) _capsControl.PauseTraffic();
+                physicsSuspended?.Invoke();
                 await _udpCircuit.PauseUpdatesAndFlush();
             }
             else if (stage == AvatarTransit.TransitStage.SendCompletedSuccess || stage == AvatarTransit.TransitStage.SendError)

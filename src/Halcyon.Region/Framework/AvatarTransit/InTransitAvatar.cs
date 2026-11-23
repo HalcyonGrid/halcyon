@@ -136,9 +136,9 @@ namespace Halcyon.Region.Framework.AvatarTransit
         /// Called by a transit state's StateEntry to inform the avatar that its state has changed
         /// </summary>
         /// <param name="transitStage"></param>
-        internal async Task TriggerOnTransitStageChanged(TransitStage transitStage, IEnumerable<uint> rideOnPrims)
+        internal async Task TriggerOnTransitStageChanged(TransitStage transitStage, IEnumerable<uint> rideOnPrims, Action physicsSuspended = null)
         {
-            await _controller.TriggerOnTransitStageChanged(this, transitStage, rideOnPrims);
+            await _controller.TriggerOnTransitStageChanged(this, transitStage, rideOnPrims, physicsSuspended);
         }
 
         /// <summary>

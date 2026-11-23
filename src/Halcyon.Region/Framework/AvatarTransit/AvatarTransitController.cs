@@ -54,7 +54,9 @@ namespace Halcyon.Region.Framework.AvatarTransit
         /// </summary>
         /// <param name="sp"></param>
         /// <param name="newStage"></param>
-        public delegate Task TransitStateChangedDelegate(ScenePresence sp, TransitStage newStage, IEnumerable<uint> rideOnPrims);
+        /// <param name="rideOnPrims"></param>
+        /// <param name="physicsSuspended">Called, when it is not null, as soon as the avatar's physics and capability traffic have been stopped and before the wait for its circuit to flush (SendBegin only: the crossing's timer marks the end of its <c>suspend</c> phase there).</param>
+        public delegate Task TransitStateChangedDelegate(ScenePresence sp, TransitStage newStage, IEnumerable<uint> rideOnPrims, Action physicsSuspended);
 
         /// <summary>
         /// Event called when the transit state of any avatar changes
@@ -237,12 +239,12 @@ namespace Halcyon.Region.Framework.AvatarTransit
         /// <param name="inTransitAvatar"></param>
         /// <param name="transitStage"></param>
         internal async Task TriggerOnTransitStageChanged(InTransitAvatar inTransitAvatar, TransitStage transitStage, 
-            IEnumerable<uint> rideOnPrims)
+            IEnumerable<uint> rideOnPrims, Action physicsSuspended = null)
         {
             var tscDelegate = this.OnTransitStateChanged;
             if (tscDelegate != null)
             {
-                await tscDelegate(inTransitAvatar.ScenePresence, transitStage, rideOnPrims);
+                await tscDelegate(inTransitAvatar.ScenePresence, transitStage, rideOnPrims, physicsSuspended);
             }
         }
 

@@ -72,6 +72,29 @@ namespace Halcyon.Region.Tests.Metrics
         }
 
         [Test]
+        public void AnAvatarsPrepareIsRecordedInTwoHalvesAndAsTheirSum()
+        {
+            // Handoff brief 63c-0: the leaving region's `prepare` of an avatar is split into `suspend` (to the physics suspend) and `flush` (the awaited flush of the circuit);
+            // ending the flush also records `prepare`, from the start, so that the metric every dashboard reads keeps its meaning.
+            UUID id = UUID.Random();
+            RegionMeasurements region = new RegionMeasurements(id, "Split");
+            using MetricCollector<double> phases = Collect<double>("halcyon.region.crossing.phase.duration");
+            Clock clock = new Clock();
+            CrossingTimer timer = Timer(region, clock);
+
+            clock.Advance(4);
+            timer.EndPhase(CrossingPhase.Suspend);
+            clock.Advance(13);
+            timer.EndPhase(CrossingPhase.Flush);
+            clock.Advance(30);
+            timer.EndPhase(CrossingPhase.ChildUpdate);
+
+            List<CollectedMeasurement<double>> recorded = Of(phases, id).ToList();
+            Assert.That(recorded.Select(m => Tag(m, "halcyon.crossing.phase")), Is.EqualTo(new[] { "suspend", "flush", "prepare", "child_update" }));
+            Assert.That(recorded.Select(m => m.Value), Is.EqualTo(new[] { 0.004, 0.013, 0.017, 0.030 }).Within(1e-9));
+        }
+
+        [Test]
         public void ACompletedCrossingIsCountedAndItsTotalIsTheTimeFromTheStart()
         {
             UUID id = UUID.Random();
@@ -192,7 +215,7 @@ namespace Halcyon.Region.Tests.Metrics
             Dictionary<string, string[]> words = new Dictionary<string, string[]>
             {
                 ["halcyon.crossing.kind"] = new[] { "avatar", "avatar_seated", "object" },
-                ["halcyon.crossing.phase"] = new[] { "prepare", "child_presence", "child_update", "handoff", "finish", "receive", "viewer_arrival", "upgrade", "attachments", "complete_movement" },
+                ["halcyon.crossing.phase"] = new[] { "prepare", "child_presence", "child_update", "handoff", "finish", "receive", "viewer_arrival", "upgrade", "attachments", "complete_movement", "suspend", "flush" },
                 ["halcyon.outcome"] = new[] { "completed", "failed", "rolled_back", "returned_home" },
                 ["halcyon.crossing.reason"] = new[] { "none", "precheck", "presence", "denied", "unavailable", "update_failed", "queue", "timeout", "object_failed", "error" },
             };

@@ -241,10 +241,27 @@ namespace Halcyon.Region.Framework.Scenes
             get { return m_InTransition != 0; }
         }
 
+        private long m_transitStartedTimestamp;
+
+        /// <summary>
+        /// The milliseconds since <see cref="StartTransit"/> stopped this group's physics, or null when it is not in transit. The sender of a crossing puts this in the object's message, so that the region
+        /// entered can count the whole time the object was not simulated without a clock that agrees between regions (handoff brief 63c-0; reading it for the interpolation is stage 63c-4).
+        /// </summary>
+        public double? MillisecondsInTransit
+        {
+            get
+            {
+                long started = Interlocked.Read(ref m_transitStartedTimestamp);
+                return started == 0 ? (double?)null : System.Diagnostics.Stopwatch.GetElapsedTime(started).TotalMilliseconds;
+            }
+        }
+
         public bool StartTransit()
         {
             if (Interlocked.CompareExchange(ref m_InTransition, 1, 0) == 0)
             {
+                Interlocked.Exchange(ref m_transitStartedTimestamp, System.Diagnostics.Stopwatch.GetTimestamp());
+
                 //suspend physics
                 JoltPrim physActor = this.RootPart.PhysActor;
                 if (physActor != null)
