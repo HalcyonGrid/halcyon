@@ -636,6 +636,67 @@ namespace Halcyon.IntegrationTests
             Assert.That(forbidden, Is.EqualTo(HttpStatusCode.Forbidden), "the override on a rename needs the scope too");
         }
 
+        /// <summary>Makes a region through the route and then gives it a name the policy would refuse today, as a definition that existed before the rule (or before a reserved pattern was added) has.</summary>
+        private async Task<string> RegionThatAlreadyHasTheName(string writer, string name)
+        {
+            (HttpStatusCode status, JsonElement made) = await CreateRegion(writer, RegionBody("Plain" + Letters() + " Bay"));
+            Assert.That(status, Is.EqualTo(HttpStatusCode.Created), made.GetRawText());
+            string id = made.GetProperty("id").GetString();
+            Sql("UPDATE region_definitions SET name = @n WHERE id = @id", ("@n", name), ("@id", id));
+            return id;
+        }
+
+        [Test]
+        public async Task AnUpdateThatSendsAnExistingLookalikeRegionsUnchangedNameBackIsNotCheckedAndARealRenameToALookalikeStillIs()
+        {
+            // ADR 0044, acceptance: a name that exists is never affected; only the choosing of a new name is.
+            string writer = await Token(AdminScopes.RegionsWrite);
+            string suffix = Letters();
+            (HttpStatusCode firstStatus, JsonElement first) = await CreateRegion(writer, RegionBody("Marlow" + suffix));
+            Assert.That(firstStatus, Is.EqualTo(HttpStatusCode.Created), first.GetRawText());
+            string lookalike = "Mar1ow" + suffix;
+            string id = await RegionThatAlreadyHasTheName(writer, lookalike);
+
+            (HttpStatusCode same, JsonElement sameBody) = await Call(HttpMethod.Put, "/v1/regions/" + id, writer, new { name = lookalike, enabled = false });
+            Assert.That(same, Is.EqualTo(HttpStatusCode.OK), "the unchanged name of a region that exists is not checked: " + sameBody.GetRawText());
+            Assert.That(sameBody.GetProperty("name").GetString(), Is.EqualTo(lookalike));
+            Assert.That(sameBody.GetProperty("enabled").GetBoolean(), Is.False, "the other field in the same request was written");
+
+            // A rename is a choosing, so the rule applies: to another look-alike of the first region's name, and the stored name is untouched.
+            (HttpStatusCode rename, JsonElement renameBody) = await Call(HttpMethod.Put, "/v1/regions/" + id, writer, new { name = "Marl0w" + suffix });
+            Assert.That(rename, Is.EqualTo(HttpStatusCode.Conflict), renameBody.GetRawText());
+            AssertNeutral(renameBody);
+            Assert.That(RegionsNamed(lookalike), Is.EqualTo(1), "a refused rename changes nothing");
+            Assert.That(RegionsNamed("Marl0w" + suffix), Is.EqualTo(0));
+        }
+
+        [Test]
+        public async Task AnUpdateThatSendsTheUnchangedNameOfARegionThatNowMatchesAReservedPatternIsNotCheckedEither()
+        {
+            string writer = await Token(AdminScopes.RegionsWrite);
+            string reserved = "Halcyon " + Letters() + " Bay";
+            string id = await RegionThatAlreadyHasTheName(writer, reserved);
+
+            (HttpStatusCode same, JsonElement sameBody) = await Call(HttpMethod.Put, "/v1/regions/" + id, writer, new { name = reserved, enabled = false });
+            Assert.That(same, Is.EqualTo(HttpStatusCode.OK), "a name that exists is never refused, a reserved pattern added later included: " + sameBody.GetRawText());
+
+            (HttpStatusCode rename, JsonElement renameBody) = await Call(HttpMethod.Put, "/v1/regions/" + id, writer, new { name = "Halcyon " + Letters() + " Cove" });
+            Assert.That(rename, Is.EqualTo(HttpStatusCode.Conflict), "choosing another reserved name is refused as before: " + renameBody.GetRawText());
+            AssertNeutral(renameBody);
+            Assert.That(RegionsNamed(reserved), Is.EqualTo(1));
+        }
+
+        [Test]
+        public async Task TheUnchangedNameSkipIsNotAWayToUseTheOverrideWithoutItsScope()
+        {
+            string writer = await Token(AdminScopes.RegionsWrite);
+            string name = "Plain" + Letters() + " Cove";
+            string id = await RegionThatAlreadyHasTheName(writer, name);
+
+            (HttpStatusCode forbidden, _) = await Call(HttpMethod.Put, "/v1/regions/" + id, writer, new { name, allowReservedName = true });
+            Assert.That(forbidden, Is.EqualTo(HttpStatusCode.Forbidden), "asking for the override needs the scope whatever the name");
+        }
+
         // ---- status, orphans and release ----
 
         [Test]
