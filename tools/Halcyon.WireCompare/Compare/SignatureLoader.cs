@@ -139,6 +139,27 @@ namespace Halcyon.WireCompare.Compare
         public string[] Names { get; init; }
     }
 
+    /// <summary>One record of what the viewer did with an update of the owner's own avatar (stage C), reduced to what the comparison needs; the phase is the one that was current when the record was read.</summary>
+    internal sealed class ViewerSample
+    {
+        /// <summary>Microseconds since the first packet of the run.</summary>
+        public long T { get; init; }
+
+        /// <summary>The index of the phase in <see cref="RunData.Phases"/>.</summary>
+        public int Phase { get; init; }
+
+        public int RegionSeq { get; init; }
+
+        public bool Stale { get; init; }
+
+        public bool Snap { get; init; }
+
+        /// <summary>The viewer's correction in metres, when the record carries one (not a stale update, an origin or a snap).</summary>
+        public double? Correction { get; init; }
+
+        public double Dilation { get; init; }
+    }
+
     /// <summary>What a message's fields looked like over a phase: for each field, in how many packets it was written, and whether it was one constant number throughout.</summary>
     internal sealed class MessageAgg
     {
@@ -247,6 +268,9 @@ namespace Halcyon.WireCompare.Compare
 
         public List<AnimationEvent> Animations { get; } = new List<AnimationEvent>();
 
+        /// <summary>The viewer's own records of the owner's avatar's updates (stage C), in time order.</summary>
+        public List<ViewerSample> ViewerUpdates { get; } = new List<ViewerSample>();
+
         /// <summary>For each phase, the fields of each message.</summary>
         public List<Dictionary<string, MessageAgg>> Shapes { get; } = new List<Dictionary<string, MessageAgg>>();
 
@@ -290,6 +314,30 @@ namespace Halcyon.WireCompare.Compare
             }
 
             return ((List<T>[])cached)[phaseIndex];
+        }
+
+        private List<ViewerSample>[] _viewerBuckets;
+
+        /// <summary>The viewer's records of a phase, cut once for the run (a record carries the phase that was current when it was read); the whole run (below zero) is the list itself.</summary>
+        public IReadOnlyList<ViewerSample> ViewerOfPhase(int phaseIndex)
+        {
+            if (phaseIndex < 0)
+                return ViewerUpdates;
+            if (_viewerBuckets == null)
+            {
+                List<ViewerSample>[] buckets = new List<ViewerSample>[Phases.Count];
+                for (int i = 0; i < buckets.Length; i++)
+                    buckets[i] = new List<ViewerSample>();
+                foreach (ViewerSample v in ViewerUpdates)
+                {
+                    if (v.Phase >= 0 && v.Phase < buckets.Length)
+                        buckets[v.Phase].Add(v);
+                }
+
+                _viewerBuckets = buckets;
+            }
+
+            return _viewerBuckets[phaseIndex];
         }
 
         /// <summary>The phase that holds a packet: the last one that starts at or before it (the phases follow each other, and an empty one is skipped by the next that starts at the same packet).</summary>
@@ -509,6 +557,9 @@ namespace Halcyon.WireCompare.Compare
                         break;
                     case PacketRecord packet:
                         Packet(packet);
+                        break;
+                    case ViewerUpdateRecord update:
+                        _run.ViewerUpdates.Add(new ViewerSample { T = update.T, Phase = _run.Phases.Count - 1, RegionSeq = update.RegionSeq, Stale = update.Stale, Snap = update.Snap, Correction = update.Correction, Dilation = update.TimeDilation });
                         break;
                 }
             }

@@ -333,7 +333,7 @@ namespace Halcyon.WireCompare.Tests
             Assert.That(r.Refusal, Does.Contain("2"));
             Assert.That(r.Report, Is.Empty);
             Sig newer = Walk();
-            newer.Schema = 4;
+            newer.Schema = 5;
             Assert.That(Cmp.Run(Walk(), newer).ExitCode, Is.EqualTo(2));
         }
 

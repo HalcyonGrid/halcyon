@@ -145,12 +145,13 @@ namespace Halcyon.WireCompare.Tests
         public int Port = SessionBuilder.ViewerPort;
         public string Commit = "abc1234";
         public string Viewer = "unknown";
+        public int TimeResolutionMs;
         public int MaxPackets = Limits.MaxPackets;
         public int MaxAliasSlots = Limits.MaxAliasSlots;
 
         public ReduceOptions Build()
         {
-            return new ReduceOptions { Scenario = Scenario, Grid = Grid, Run = Run, Port = Port, HalcyonCommit = Commit, Viewer = Viewer, MaxPackets = MaxPackets, MaxAliasSlots = MaxAliasSlots };
+            return new ReduceOptions { Scenario = Scenario, Grid = Grid, Run = Run, Port = Port, HalcyonCommit = Commit, Viewer = Viewer, MaxPackets = MaxPackets, MaxAliasSlots = MaxAliasSlots, TimeResolutionMs = TimeResolutionMs };
         }
     }
 

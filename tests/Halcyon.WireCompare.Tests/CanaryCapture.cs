@@ -52,6 +52,12 @@ namespace Halcyon.WireCompare.Tests
         public List<float> OwnPositions { get; } = new List<float> { 131.25f, 77.5f, 24.125f };
 
         /// <summary>
+        /// The absolute positions the viewer patch's record events carry (brief 57: region coordinates as decoded), seeded by the viewer-record canary: the origin of the stay is the first of them, and no
+        /// one of them may appear in a signature or a report at any rounding.
+        /// </summary>
+        public List<float> ViewerPositions { get; } = new List<float> { 203.4375f, 118.8125f, 36.6875f };
+
+        /// <summary>
         /// Every numeric field of every message gets a value of its own, recorded here by message, block and field name (the names LibreMetaverse gave them; written without any list of the reducer's). The test
         /// then fails if a value shows up in the signature for a field that is not on the reviewed allowlist, whatever the field is called.
         /// </summary>

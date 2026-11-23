@@ -162,7 +162,7 @@ namespace Halcyon.WireCompare.Tests
         public void The_reader_refuses_a_signature_of_another_schema_and_show_says_so()
         {
             string text = SignatureWriter.ToText(WalkAcrossTheEastBorder().Reduce());
-            string older = text.Replace("\"schema\":3", "\"schema\":2");
+            string older = text.Replace("\"schema\":4", "\"schema\":2");
             SignatureFile file = SignatureReader.Read(new System.IO.StringReader(older));
             Assert.That(file.UnsupportedSchema, Is.EqualTo(2));
             Assert.That(file.Records, Is.Empty, "a file of another schema is not half read");
@@ -175,7 +175,7 @@ namespace Halcyon.WireCompare.Tests
                 System.IO.StringWriter e = new System.IO.StringWriter();
                 int code = Program.Run(new[] { "show", path }, o, e);
                 Assert.That(code, Is.EqualTo(1));
-                Assert.That(e.ToString(), Does.Contain("schema 2").And.Contain("schema 3"));
+                Assert.That(e.ToString(), Does.Contain("schema 2").And.Contain("schema 4"));
                 Assert.That(o.ToString(), Is.Empty);
             }
             finally

@@ -215,14 +215,14 @@ namespace Halcyon.WireCompare.Tests
         }
 
         [Test]
-        public void The_compare_verb_is_built_and_the_driver_verbs_are_still_not()
+        public void The_compare_verb_and_the_driver_verbs_are_built()
         {
             Assert.That(Run("compare").error, Does.Not.Contain("not built yet"));
-            foreach (string verb in new[] { "run", "drive", "viewer", "trigger" })
+            foreach (string[] verb in new[] { new[] { "run" }, new[] { "viewer" }, new[] { "trigger" }, new[] { "drive", "--bogus" } })
             {
                 var (code, _, e) = Run(verb);
-                Assert.That(code, Is.EqualTo(2), verb);
-                Assert.That(e, Does.Contain("not built yet"), verb);
+                Assert.That(code, Is.EqualTo(2), verb[0]);
+                Assert.That(e, Does.Not.Contain("not built yet"), verb[0]);
             }
         }
 

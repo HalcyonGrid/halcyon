@@ -223,13 +223,14 @@ namespace Halcyon.WireCompare.Tests
         }
 
         [Test]
-        public void The_stage_c_verbs_are_not_there_yet_and_say_so()
+        public void The_stage_c_verbs_are_there_and_a_usage_error_names_what_they_need()
         {
-            foreach (string verb in new[] { "run", "drive", "viewer", "trigger" })
+            foreach (string[] verb in new[] { new[] { "run" }, new[] { "viewer" }, new[] { "trigger" }, new[] { "drive", "--bogus" } })
             {
                 var (code, _, e) = Run(verb);
-                Assert.That(code, Is.EqualTo(2), verb);
-                Assert.That(e, Does.Contain("not built yet"), verb);
+                Assert.That(code, Is.EqualTo(2), verb[0]);
+                Assert.That(e, Is.Not.Empty, verb[0]);
+                Assert.That(e, Does.Not.Contain("not built yet"), verb[0]);
             }
         }
     }

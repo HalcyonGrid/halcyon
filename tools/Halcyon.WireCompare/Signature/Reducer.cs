@@ -2,6 +2,7 @@ using System;
 using System.Collections.Generic;
 using System.Globalization;
 using System.IO;
+using System.Linq;
 using System.Text;
 using System.Text.RegularExpressions;
 using Halcyon.WireCompare.Capture;
@@ -42,6 +43,113 @@ namespace Halcyon.WireCompare.Signature
 
         /// <summary>Which numbers are written as values. The reviewed allowlist; only the tests that check the checks give another.</summary>
         internal NumberPolicy Policy { get; init; } = NumberPolicy.Default;
+
+        /// <summary>The viewer's own update records from the driver log (brief 51 stage C), stamped with the wall clock of the machine. Merged by time and written with <c>t</c> relative to the first packet.</summary>
+        public IReadOnlyList<TimedViewerRecord> ViewerRecords { get; init; }
+
+        /// <summary>The markers the driver sent, by wall clock: set against the capture's own marker packets to say how far the two clocks and the two paths are apart.</summary>
+        public IReadOnlyList<DriverMark> DriverMarks { get; init; }
+
+        /// <summary>Filled by the reduction with what the merge did.</summary>
+        public ViewerMergeInfo Merge { get; init; }
+
+        /// <summary>A code from the driver log's outcome when the run did not complete (written in the header), or null.</summary>
+        public string Incomplete { get; init; }
+    }
+
+    /// <summary>A viewer update record with the wall-clock time (microseconds since the Unix epoch) the viewer stamped it with. It lives from the driver log to the reducer and is never written.</summary>
+    internal readonly struct TimedViewerRecord
+    {
+        public TimedViewerRecord(long micros, ViewerUpdateRecord record)
+        {
+            Micros = micros;
+            Record = record;
+        }
+
+        public long Micros { get; }
+
+        public ViewerUpdateRecord Record { get; }
+    }
+
+    /// <summary>A marker the driver sent, and when (wall clock, microseconds).</summary>
+    internal readonly struct DriverMark
+    {
+        public DriverMark(string name, long micros)
+        {
+            Name = name;
+            Micros = micros;
+        }
+
+        public string Name { get; }
+
+        public long Micros { get; }
+    }
+
+    /// <summary>What the merge of the viewer's records did: how many it placed, how many fell outside the capture, and how far apart the driver's markers and the capture's are.</summary>
+    internal sealed class ViewerMergeInfo
+    {
+        public int Merged { get; set; }
+
+        public int Dropped { get; set; }
+
+        public int MarkersMatched { get; set; }
+
+        /// <summary>Markers in the capture that the driver log does not hold (typed by hand, or from another run).</summary>
+        public int MarkersUnmatched { get; set; }
+
+        /// <summary>The largest of the lags, in milliseconds, from the driver's marker to the capture's packet of that marker. Negative when the driver's clock is ahead.</summary>
+        public double MaxMarkerLagMs { get; set; }
+
+        public double MinMarkerLagMs { get; set; }
+    }
+
+    /// <summary>The merge's working state for one read of the capture: the counters, and the driver's markers still to be matched, each used once.</summary>
+    internal sealed class ViewerMergeState
+    {
+        private readonly List<DriverMark> _marks;
+        private bool _any;
+        private double _max;
+        private double _min;
+
+        public ViewerMergeState(IReadOnlyList<DriverMark> marks)
+        {
+            _marks = marks == null ? new List<DriverMark>() : marks.ToList();
+        }
+
+        public int Merged { get; set; }
+
+        public int Dropped { get; set; }
+
+        public int Matched { get; private set; }
+
+        public int Unmatched { get; private set; }
+
+        public void MatchMarker(string name, long captureMicros)
+        {
+            int i = _marks.FindIndex(m => m.Name == name);
+            if (i < 0)
+            {
+                Unmatched++;
+                return;
+            }
+
+            double lagMs = (captureMicros - _marks[i].Micros) / 1000.0;
+            _marks.RemoveAt(i);
+            Matched++;
+            _max = _any ? Math.Max(_max, lagMs) : lagMs;
+            _min = _any ? Math.Min(_min, lagMs) : lagMs;
+            _any = true;
+        }
+
+        public void CopyTo(ViewerMergeInfo info)
+        {
+            info.Merged = Merged;
+            info.Dropped = Dropped;
+            info.MarkersMatched = Matched;
+            info.MarkersUnmatched = Unmatched;
+            info.MaxMarkerLagMs = _max;
+            info.MinMarkerLagMs = _min;
+        }
     }
 
     /// <summary>
@@ -52,6 +160,9 @@ namespace Halcyon.WireCompare.Signature
     {
         /// <summary>The marker channel (ADR 0041 decision 10: the ADR's number plus 7000).</summary>
         public const int MarkerChannel = 7041;
+
+        /// <summary>How far outside the capture (before its first packet, after its last) a viewer record may fall and still be placed: the viewer and the capture are one machine's clock, so more than this is a record of another run.</summary>
+        private const long ViewerRecordSlackMicros = 5_000_000;
 
         // The \z and not $: a line ending in a newline is not a marker. Chat bytes are matched as ASCII, so nothing outside it can match.
         private static readonly Regex Marker = new Regex(@"^mark [a-z0-9-]{1,32}\z", RegexOptions.CultureInvariant | RegexOptions.Compiled);
@@ -126,6 +237,47 @@ namespace Halcyon.WireCompare.Signature
             int packets = 0;
             int records = 0;
             int viewerPort = options.Port;
+
+            // The viewer's own records, by wall-clock time. They are placed by the capture's first packet's wall time, which is never written.
+            TimedViewerRecord[] viewerRecords = options.ViewerRecords == null ? Array.Empty<TimedViewerRecord>() : options.ViewerRecords.OrderBy(r => r.Micros).ToArray();
+            int viewerIndex = 0;
+            long lastT = 0;
+            ViewerMergeState merge = new ViewerMergeState(options.DriverMarks);
+
+            long ViewerT(TimedViewerRecord r)
+            {
+                long t = r.Micros - start.Value;
+                return quantum > 0 ? Math.DivRem(t, quantum, out _) * quantum : t;
+            }
+
+            void EmitViewer(TimedViewerRecord r)
+            {
+                ViewerUpdateRecord copy = r.Record.WithTime(Math.Max(0, ViewerT(r)));
+                merge.Merged++;
+                Emit(copy);
+            }
+
+            void Emit(SignatureRecord rec)
+            {
+                // The viewer's records that happened before this one come first.
+                while (viewerIndex < viewerRecords.Length && start.HasValue && !(rec is ViewerUpdateRecord))
+                {
+                    TimedViewerRecord next = viewerRecords[viewerIndex];
+                    long t = ViewerT(next);
+                    if (t > rec.T)
+                        break;
+                    viewerIndex++;
+                    if (t < -ViewerRecordSlackMicros)
+                        merge.Dropped++;
+                    else
+                        EmitViewer(next);
+                }
+
+                if (rec is not ViewerUpdateRecord)
+                    lastT = Math.Max(lastT, rec.T);
+                records++;
+                sink?.Invoke(rec);
+            }
 
             CaptureStats stats = CaptureReader.Read(capture, d =>
             {
@@ -214,18 +366,29 @@ namespace Halcyon.WireCompare.Signature
                 if (record.Own != null && record.Own.StartsOrigin)
                 {
                     // The own positions of a stay are relative to its first sample: the stream says where a new origin begins, so two positions are never compared across one.
-                    records++;
-                    sink?.Invoke(new OwnOriginRecord { T = record.T, Circuit = record.Circuit });
+                    Emit(new OwnOriginRecord { T = record.T, Circuit = record.Circuit });
                 }
 
-                records++;
-                sink?.Invoke(record);
+                Emit(record);
                 if (marker != null)
                 {
-                    records++;
-                    sink?.Invoke(marker);
+                    Emit(marker);
+                    merge.MatchMarker(marker.Name, d.TimeMicros);
                 }
             }, CaptureLimits.Default);
+
+            // What the viewer recorded after the last packet, within the slack, is the tail of the run.
+            while (viewerIndex < viewerRecords.Length)
+            {
+                if (start.HasValue && ViewerT(viewerRecords[viewerIndex]) <= lastT + ViewerRecordSlackMicros)
+                    EmitViewer(viewerRecords[viewerIndex]);
+                else
+                    merge.Dropped++;
+                viewerIndex++;
+            }
+
+            if (options.Merge != null)
+                merge.CopyTo(options.Merge);
 
             state.Aliases.Resolve();
 
@@ -247,6 +410,7 @@ namespace Halcyon.WireCompare.Signature
                 OtherCircuits = Math.Max(0, circuits.Count - 1),
                 OtherTraffic = otherTraffic,
                 OverLimit = overLimit,
+                Incomplete = options.Incomplete,
             };
             return new RunResult { Header = h, Start = start, State = state, Records = records };
         }

@@ -127,7 +127,7 @@ namespace Halcyon.WireCompare.Tests
                     found.Add("endpoint " + endpoint);
             }
 
-            foreach (float position in c.OtherPositions.Concat(c.OwnPositions))
+            foreach (float position in c.OtherPositions.Concat(c.OwnPositions).Concat(c.ViewerPositions))
             {
                 for (int decimals = 2; decimals <= 7; decimals++)
                 {

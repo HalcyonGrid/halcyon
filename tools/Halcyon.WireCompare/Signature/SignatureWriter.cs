@@ -25,6 +25,7 @@ namespace Halcyon.WireCompare.Signature
         private static readonly Regex ToolPattern = new Regex(@"^[A-Za-z0-9][A-Za-z0-9._-]{0,47}\z", Options);
         private static readonly Regex ViewerPattern = new Regex(@"^[A-Za-z0-9][A-Za-z0-9._ +-]{0,63}\z", Options);
         private static readonly Regex CommitPattern = new Regex(@"^([0-9a-f]{4,40}|none|unknown)\z", Options);
+        private static readonly Regex IncompletePattern = new Regex(@"^[a-z][a-z-]{0,23}\z", Options);
         private static readonly Regex DatePattern = new Regex(@"^([0-9]{4}-[0-9]{2}-[0-9]{2}|unknown)\z", Options);
 
         /// <summary>True when the text is an alias or public-constant name of the closed set.</summary>
@@ -68,6 +69,11 @@ namespace Halcyon.WireCompare.Signature
             return text != null && ToolPattern.IsMatch(text);
         }
 
+        public static bool IsIncompleteCode(string text)
+        {
+            return text != null && IncompletePattern.IsMatch(text);
+        }
+
         public static bool IsDate(string text)
         {
             return text != null && DatePattern.IsMatch(text);
@@ -105,6 +111,14 @@ namespace Halcyon.WireCompare.Signature
                 case OwnOriginRecord o:
                     output.Write("{\"k\":\"ownorigin\",\"t\":" + Int(o.T) + ",\"circ\":" + Int(o.Circuit) + "}");
                     break;
+                case ViewerUpdateRecord v:
+                    {
+                        StringBuilder b = new StringBuilder("{\"k\":\"vrec\",\"t\":").Append(Int(v.T));
+                        ViewerUpdateJson.Write(b, v, index);
+                        output.Write(b.Append('}').ToString());
+                        break;
+                    }
+
                 case MarkerRecord m:
                     output.Write("{\"k\":\"mark\",\"t\":" + Int(m.T) + ",\"name\":" + Token(m.Name, MarkerPattern, "marker name", index) + "}");
                     break;
@@ -158,6 +172,8 @@ namespace Halcyon.WireCompare.Signature
             b.Append(",\"othercircuits\":").Append(Int(h.OtherCircuits));
             b.Append(",\"othertraffic\":").Append(Int(h.OtherTraffic));
             b.Append(",\"overlimit\":").Append(Int(h.OverLimit));
+            if (h.Incomplete != null)
+                b.Append(",\"incomplete\":").Append(Token(h.Incomplete, IncompletePattern, "incomplete code", 0));
             b.Append('}');
             return b.ToString();
         }
@@ -410,6 +426,14 @@ namespace Halcyon.WireCompare.Signature
                         case "ownorigin":
                             onRecord(new OwnOriginRecord { T = Long(root, "t"), Circuit = (int)Long(root, "circ") });
                             break;
+                        case "vrec":
+                            {
+                                ViewerUpdateRecord v = ViewerUpdateJson.Read(root);
+                                v.T = Long(root, "t");
+                                onRecord(v);
+                                break;
+                            }
+
                         case "mark":
                             onRecord(new MarkerRecord { T = Long(root, "t"), Name = Need(Str(root, "name"), SignatureWriter.IsMarkerName) });
                             break;
@@ -470,6 +494,7 @@ namespace Halcyon.WireCompare.Signature
             h.OtherCircuits = (int)Long(e, "othercircuits");
             h.OtherTraffic = (int)Long(e, "othertraffic");
             h.OverLimit = (int)Long(e, "overlimit");
+            h.Incomplete = Str(e, "incomplete") == null ? null : Need(Str(e, "incomplete"), SignatureWriter.IsIncompleteCode);
         }
 
         private static PacketRecord ReadPacket(JsonElement e)

@@ -22,11 +22,13 @@ namespace Halcyon.WireCompare
   halcyon-wire capture --scenario NAME --grid LABEL --run N --dir DIR [--port 13000] [--iface any]
       Runs dumpcap (or tcpdump) with the filter 'udp port PORT' and writes a private capture file in DIR (mode 0600, DIR mode 0700, never inside a git work tree).
   halcyon-wire reduce CAPTURE --scenario NAME --grid LABEL --run N [--port 13000] [--halcyon-commit SHA] [--viewer-build TEXT] [--max-packets 500000]
-                      [--share-safe] [--no-date] [--time-resolution MS] -o SIGNATURE.jsonl
+                      [--share-safe] [--no-date] [--time-resolution MS] [--driver-log DRIVER.jsonl] -o SIGNATURE.jsonl
       Reads a pcap or pcapng capture and writes the signature: message names, counts, sizes, timings, aliased ids, and numbers only where the reviewed allowlist says. Delete the capture afterwards: it is a live credential.
       -o goes outside every git work tree (refused inside one; its folder is made); the signature and its .part are created mode 0600; --halcyon-commit defaults to the commit of the Halcyon work tree this tool is in.
       A signature is not location-anonymous: its object lists, sizes, terrain and overlay lengths, handshake and avatar counts match a region to anyone who can visit it. For a signature that leaves your machine
       use --share-safe (drops them, and says so in the header), --no-date (no capture date) and --time-resolution MS (times in multiples of MS milliseconds; microsecond times show your frame rate and network path).
+      --driver-log merges the viewer's own record of what it did with each update of the avatar (the driver's log of an attended or unattended run, schema 4's second record kind): relative positions only, placed by the
+      capture's clock, which is never written; a run the driver could not finish says so in the header.
   halcyon-wire show SIGNATURE.jsonl
       A terminal summary of one run.
   halcyon-wire compare A.jsonl B.jsonl [--scenario NAME] [-o REPORT.md]
@@ -35,6 +37,15 @@ namespace Halcyon.WireCompare
       -o goes outside every git work tree (refused inside one), is created mode 0600 and never replaces a signature; without -o the report goes to the terminal.
   halcyon-wire scenario list | show NAME
       The scenario kit: the scenarios an attended run follows on both grids, and one scenario's steps, markers and manual procedure.
+  halcyon-wire viewer [--viewer PATH] [--port 13000] [--dir DIR] [--scenario NAME] [--run]
+      The command line that starts your patched viewer with the fixed connection port and the driver as its LEAP child (--leap). Printed, not run, unless --run. You log in by hand; there is no password or login option on it.
+  halcyon-wire trigger COMMAND [ARGS...]
+      One command to the driver of a viewer that has no patch (scenario [runs], stop, next, list, status), through the private trigger pipe. With the patch you type /wire COMMAND in the viewer's chat bar instead.
+  halcyon-wire run SCENARIO --grid LABEL --dir DIR [--run N] [--runs N] [--port 13000] [--start-viewer] [--viewer PATH] [--halcyon-commit SHA] [--sig-dir DIR] [--share-safe] [--no-date] [--time-resolution MS]
+      An attended run end to end: checks, starts the capture, tells you what to do, waits for the driver, stops the capture, reduces it with the driver's log and prints the compare command. --unattended is for Halcyon test accounts only and
+      refuses Second Life. The capture is a live credential: it stays in DIR (0700, file 0600) and you delete it.
+  halcyon-wire drive [--attended|--unattended] [--dir DIR] [--scenario NAME] [--grid LABEL]
+      The LEAP child the viewer starts (--leap). Not a command to type.
 
 NAME and LABEL are lower-case letters, digits, '.', '_' or '-'. See docs/wire-comparison.md.
 ";
@@ -48,9 +59,7 @@ NAME and LABEL are lower-case letters, digits, '.', '_' or '-'. See docs/wire-co
         /// <summary>Called with the path of the partial file as soon as it exists. Only the tests set it (to look at its mode).</summary>
         internal static Action<string> AfterPartCreated { get; set; }
 
-        private static readonly string[] LaterVerbs = { "run", "drive", "viewer", "trigger" };
-
-        public static int Main(string[] args)
+                public static int Main(string[] args)
         {
             return Run(args, Console.Out, Console.Error);
         }
@@ -81,6 +90,17 @@ NAME and LABEL are lower-case letters, digits, '.', '_' or '-'. See docs/wire-co
                     return Compare(rest, output, error);
                 case "scenario":
                     return Scenario(rest, output, error);
+                case "viewer":
+                case "trigger":
+                case "run":
+                case "drive":
+                    if (OperatingSystem.IsWindows())
+                    {
+                        error.WriteLine("halcyon-wire " + verb + " uses Unix file permissions, pipes and the capture helper, and is not supported on Windows.");
+                        return 2;
+                    }
+
+                    return Halcyon.WireCompare.Leap.LeapCommands.Run(verb, rest, output, error);
                 case "capture":
                     if (OperatingSystem.IsWindows())
                     {
@@ -89,12 +109,6 @@ NAME and LABEL are lower-case letters, digits, '.', '_' or '-'. See docs/wire-co
                     }
 
                     return Capture(rest, error, output);
-            }
-
-            if (Array.IndexOf(LaterVerbs, verb) >= 0)
-            {
-                error.WriteLine("halcyon-wire " + verb + " is not built yet (handoff brief 51, stage C: the LEAP driver).");
-                return 2;
             }
 
             error.WriteLine("Unknown command '" + Printable(verb) + "'.");
@@ -111,7 +125,7 @@ NAME and LABEL are lower-case letters, digits, '.', '_' or '-'. See docs/wire-co
             return b.ToString();
         }
 
-        private sealed class Arguments
+        internal sealed class Arguments
         {
             public readonly List<string> Positional = new List<string>();
             public readonly Dictionary<string, string> Options = new Dictionary<string, string>(StringComparer.Ordinal);
@@ -170,7 +184,7 @@ NAME and LABEL are lower-case letters, digits, '.', '_' or '-'. See docs/wire-co
 
         private static int Reduce(string[] args, TextWriter output, TextWriter error)
         {
-            Arguments a = Arguments.Parse(args, new[] { "--share-safe", "--no-date" }, new[] { "--scenario", "--grid", "--run", "--port", "--halcyon-commit", "--viewer-build", "--max-packets", "--time-resolution", "-o" });
+            Arguments a = Arguments.Parse(args, new[] { "--share-safe", "--no-date" }, new[] { "--scenario", "--grid", "--run", "--port", "--halcyon-commit", "--viewer-build", "--max-packets", "--time-resolution", "--driver-log", "-o" });
             if (a.Error != null || a.Positional.Count != 1)
             {
                 error.WriteLine(a.Error ?? "reduce takes exactly one capture file.");
@@ -247,6 +261,15 @@ NAME and LABEL are lower-case letters, digits, '.', '_' or '-'. See docs/wire-co
 
             commit ??= "none";
 
+            // The driver's log (stage C): the viewer's own records and the markers the driver sent, read as input (bounded, closed schema) and merged by the capture's clock.
+            Halcyon.WireCompare.Leap.DriverLogData driverData = null;
+            if (a.Get("--driver-log") != null)
+            {
+                int logCode = ReadDriverLog(a.Get("--driver-log"), scenario, out driverData, error);
+                if (logCode != 0)
+                    return logCode;
+            }
+
             string capturePath = a.Positional[0];
             if (Path.GetFullPath(capturePath) == Path.GetFullPath(outputPath))
             {
@@ -285,6 +308,7 @@ NAME and LABEL are lower-case letters, digits, '.', '_' or '-'. See docs/wire-co
             SignatureHeader h;
             int records;
             bool created = false;
+            ViewerMergeInfo merge = driverData == null ? null : new ViewerMergeInfo();
             try
             {
                 if (!string.IsNullOrEmpty(parent))
@@ -295,7 +319,8 @@ NAME and LABEL are lower-case letters, digits, '.', '_' or '-'. See docs/wire-co
                 {
                     created = true;
                     AfterPartCreated?.Invoke(partial);
-                    (h, records) = Reducer.ReduceTo(stream, new ReduceOptions { Scenario = scenario, Grid = grid, Run = run, Port = port, HalcyonCommit = commit, Viewer = viewer, Tool = "halcyon-wire", MaxPackets = maxPackets, ShareSafe = a.Get("--share-safe") != null, NoDate = a.Get("--no-date") != null, TimeResolutionMs = resolution }, writer);
+                    (h, records) = Reducer.ReduceTo(stream, new ReduceOptions { Scenario = scenario, Grid = grid, Run = run, Port = port, HalcyonCommit = commit, Viewer = viewer, Tool = "halcyon-wire", MaxPackets = maxPackets, ShareSafe = a.Get("--share-safe") != null, NoDate = a.Get("--no-date") != null, TimeResolutionMs = resolution,
+                        ViewerRecords = driverData?.Records, DriverMarks = driverData?.Marks, Merge = merge, Incomplete = driverData == null || driverData.Complete ? null : driverData.Reason ?? "interrupted" }, writer);
                 }
 
                 File.Move(partial, outputPath, overwrite: true);
@@ -334,8 +359,70 @@ NAME and LABEL are lower-case letters, digits, '.', '_' or '-'. See docs/wire-co
                 + records.ToString(CultureInfo.InvariantCulture) + " records (skipped " + h.Skipped.ToString(CultureInfo.InvariantCulture) + ", fragments "
                 + h.Fragments.ToString(CultureInfo.InvariantCulture) + ", decode failures " + h.DecodeFailures.ToString(CultureInfo.InvariantCulture) + ", other circuits "
                 + h.OtherCircuits.ToString(CultureInfo.InvariantCulture) + ") -> " + outputPath);
+            if (merge != null)
+                ReportMerge(merge, driverData, output);
             output.WriteLine("The capture is a live credential while the session lasts: delete it now (rm \"" + capturePath + "\"). The signature holds no credential, name, text, id or absolute position and may be kept on this machine; it is not location-anonymous (see docs/wire-comparison.md: use --share-safe before it leaves).");
             return 0;
+        }
+
+        /// <summary>Reads the driver log named by <c>--driver-log</c>: a regular file, bounded, in the closed schema, and of the scenario being reduced. Exit 1 for a log that cannot be used, 2 for one of another scenario.</summary>
+        private static int ReadDriverLog(string path, string scenario, out Halcyon.WireCompare.Leap.DriverLogData data, TextWriter error)
+        {
+            data = null;
+            try
+            {
+                FileInfo info = new FileInfo(path);
+                if (!info.Exists || info.Length > (1L << 30))
+                {
+                    error.WriteLine("The driver log does not exist or is larger than a gigabyte.");
+                    return 1;
+                }
+
+                using FileStream stream = new FileStream(path, FileMode.Open, FileAccess.Read, FileShare.Read, 1 << 16, FileOptions.None);
+                using StreamReader reader = new StreamReader(stream, new UTF8Encoding(false));
+                data = Halcyon.WireCompare.Leap.DriverLogReader.Read(reader);
+            }
+            catch (Exception e) when (e is IOException or UnauthorizedAccessException)
+            {
+                error.WriteLine("Cannot read the driver log: " + e.GetType().Name + ".");
+                return 1;
+            }
+
+            if (data.Refusal != null)
+            {
+                error.WriteLine("The driver log cannot be used: " + data.Refusal);
+                return 1;
+            }
+
+            if (data.Rejected > 0)
+            {
+                error.WriteLine("The driver log holds " + data.Rejected.ToString(CultureInfo.InvariantCulture) + " line(s) outside its closed schema (they are not shown). Nothing was written: run the scenario again.");
+                return 1;
+            }
+
+            if (data.Scenario != scenario)
+            {
+                error.WriteLine("The driver log is of another scenario than the one being reduced (--scenario).");
+                return 2;
+            }
+
+            return 0;
+        }
+
+        /// <summary>What the merge did, for the owner: records placed and dropped, and how far the driver's markers and the capture's are apart (a lag far from a few milliseconds means the two clocks are not one machine's).</summary>
+        private static void ReportMerge(ViewerMergeInfo merge, Halcyon.WireCompare.Leap.DriverLogData data, TextWriter output)
+        {
+            output.WriteLine("Viewer records: " + merge.Merged.ToString(CultureInfo.InvariantCulture) + " merged, " + merge.Dropped.ToString(CultureInfo.InvariantCulture) + " outside the capture and dropped; "
+                + merge.MarkersMatched.ToString(CultureInfo.InvariantCulture) + " of " + data.Marks.Count.ToString(CultureInfo.InvariantCulture) + " driver markers matched in the capture"
+                + (merge.MarkersMatched > 0 ? " (the capture saw each " + merge.MinMarkerLagMs.ToString("0.0", CultureInfo.InvariantCulture) + " to " + merge.MaxMarkerLagMs.ToString("0.0", CultureInfo.InvariantCulture) + " ms after the driver sent it)" : string.Empty) + ".");
+            if (merge.Dropped > 0)
+                output.WriteLine("Warning: records outside the capture's span are of another run or another clock; they were left out.");
+            if (data.Marks.Count > 0 && merge.MarkersMatched < data.Marks.Count)
+                output.WriteLine("Warning: some markers the driver sent are not in the capture (the capture was started late or stopped early, or the filter missed the viewer's port).");
+            if (merge.MarkersMatched > 0 && (merge.MinMarkerLagMs < -50 || merge.MaxMarkerLagMs > 2000))
+                output.WriteLine("Warning: the driver's clock and the capture's are not close (a marker lag outside -50 to 2000 ms): the viewer records may be misplaced in time. Were the capture and the viewer on one machine?");
+            if (!data.HasOutcome)
+                output.WriteLine("Warning: the driver log has no outcome line: the run was interrupted, and the signature says so.");
         }
 
         /// <summary>
@@ -568,6 +655,11 @@ NAME and LABEL are lower-case letters, digits, '.', '_' or '-'. See docs/wire-co
         /// <c>git rev-parse --short HEAD</c> of the Halcyon work tree the tool itself is in (never the directory it is run from, which may be another repository whose HEAD would be stamped on a
         /// Halcyon run), or null when the tool is not in one or git fails.
         /// </summary>
+        internal static string CurrentCommitOfThisTool()
+        {
+            return CurrentCommit();
+        }
+
         private static string CurrentCommit()
         {
             string root = HalcyonRepositoryAbove(ToolDirectory);
