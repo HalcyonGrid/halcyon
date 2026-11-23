@@ -12,7 +12,8 @@ using Halcyon.WireCompare.Signature;
 namespace Halcyon.WireCompare
 {
     /// <summary>
-    /// <c>halcyon-wire</c> (ADR 0041, brief 51; docs/wire-comparison.md). Stage A: <c>capture</c>, <c>reduce</c> and <c>show</c>. Exit codes: 0 done, 1 failed, 2 a bad command line.
+    /// <c>halcyon-wire</c> (ADR 0041, brief 51; docs/wire-comparison.md). Stage A: <c>capture</c>, <c>reduce</c> and <c>show</c>. Stage B: <c>compare</c> and <c>scenario</c>. Exit codes of the first three: 0 done, 1 failed,
+    /// 2 a bad command line; of <c>compare</c>: 0 same or tolerable, 1 differences, 2 refused.
     /// </summary>
     public static class Program
     {
@@ -28,6 +29,12 @@ namespace Halcyon.WireCompare
       use --share-safe (drops them, and says so in the header), --no-date (no capture date) and --time-resolution MS (times in multiples of MS milliseconds; microsecond times show your frame rate and network path).
   halcyon-wire show SIGNATURE.jsonl
       A terminal summary of one run.
+  halcyon-wire compare A.jsonl B.jsonl [--scenario NAME] [-o REPORT.md]
+      Compares two signatures (a Halcyon run with a Second Life run, or any two) phase by phase and writes a report that holds no more than the two signatures hold. Only closed signatures of the schema this tool reads;
+      it opens the two files and nothing else. Exit 0: same or tolerable differences. 1: differences. 2: refused (damaged, truncated or another schema, a scenario that is not the one asked for, nothing to compare).
+      -o goes outside every git work tree (refused inside one), is created mode 0600 and never replaces a signature; without -o the report goes to the terminal.
+  halcyon-wire scenario list | show NAME
+      The scenario kit: the scenarios an attended run follows on both grids, and one scenario's steps, markers and manual procedure.
 
 NAME and LABEL are lower-case letters, digits, '.', '_' or '-'. See docs/wire-comparison.md.
 ";
@@ -41,7 +48,7 @@ NAME and LABEL are lower-case letters, digits, '.', '_' or '-'. See docs/wire-co
         /// <summary>Called with the path of the partial file as soon as it exists. Only the tests set it (to look at its mode).</summary>
         internal static Action<string> AfterPartCreated { get; set; }
 
-        private static readonly string[] LaterVerbs = { "compare", "run", "drive", "viewer", "trigger" };
+        private static readonly string[] LaterVerbs = { "run", "drive", "viewer", "trigger" };
 
         public static int Main(string[] args)
         {
@@ -70,6 +77,10 @@ NAME and LABEL are lower-case letters, digits, '.', '_' or '-'. See docs/wire-co
                     return Reduce(rest, output, error);
                 case "show":
                     return Show(rest, output, error);
+                case "compare":
+                    return Compare(rest, output, error);
+                case "scenario":
+                    return Scenario(rest, output, error);
                 case "capture":
                     if (OperatingSystem.IsWindows())
                     {
@@ -82,7 +93,7 @@ NAME and LABEL are lower-case letters, digits, '.', '_' or '-'. See docs/wire-co
 
             if (Array.IndexOf(LaterVerbs, verb) >= 0)
             {
-                error.WriteLine("halcyon-wire " + verb + " is not built yet (handoff brief 51, stage B or C).");
+                error.WriteLine("halcyon-wire " + verb + " is not built yet (handoff brief 51, stage C: the LEAP driver).");
                 return 2;
             }
 
@@ -348,6 +359,128 @@ NAME and LABEL are lower-case letters, digits, '.', '_' or '-'. See docs/wire-co
             catch (Exception e) when (e is IOException or UnauthorizedAccessException)
             {
             }
+        }
+
+        /// <summary>
+        /// <c>compare A B</c>: the one command that reads two signatures and writes a report. It opens the two named files and, with <c>-o</c>, the report file, and nothing else; the report is made by
+        /// <see cref="Halcyon.WireCompare.Compare.Comparer"/>, which holds no more than the signatures hold. Exit 0 same or tolerable, 1 differences, 2 refused.
+        /// </summary>
+        private static int Compare(string[] args, TextWriter output, TextWriter error)
+        {
+            Arguments a = Arguments.Parse(args, new[] { "--scenario", "-o" });
+            if (a.Error != null || a.Positional.Count != 2)
+            {
+                error.WriteLine(a.Error ?? "compare takes exactly two signature files.");
+                error.Write(Usage);
+                return 2;
+            }
+
+            string outputPath = a.Get("-o");
+            string partial = null;
+            if (outputPath != null)
+            {
+                string fullOutput = Path.GetFullPath(outputPath);
+                foreach (string input in a.Positional)
+                {
+                    string fullInput = Path.GetFullPath(input);
+                    bool same = fullOutput == fullInput || (!OperatingSystem.IsWindows() && PrivatePaths.RealPath(fullOutput) == PrivatePaths.RealPath(fullInput));
+                    if (same)
+                    {
+                        error.WriteLine("The report would overwrite a signature; choose another -o.");
+                        return 2;
+                    }
+                }
+
+                string parent = Path.GetDirectoryName(fullOutput);
+                if (PrivatePaths.WorkTreeContaining(OperatingSystem.IsWindows() ? parent : PrivatePaths.RealPath(parent)) != null)
+                {
+                    error.WriteLine("The report would be written inside a git work tree. A report is made of what the signatures hold and stays out of repositories: choose a folder outside every work tree, such as ~/wire-reports.");
+                    return 2;
+                }
+
+                partial = outputPath + ".part";
+                if (File.Exists(partial) || new FileInfo(partial).LinkTarget != null)
+                {
+                    error.WriteLine("The partial file (the output name with .part) already exists, or is a link. It is not followed or overwritten: look at what it is, delete it if it is a leftover, and run again.");
+                    return 2;
+                }
+            }
+
+            Halcyon.WireCompare.Compare.CompareResult result;
+            try
+            {
+                using FileStream fileA = new FileStream(a.Positional[0], FileMode.Open, FileAccess.Read, FileShare.Read, 1 << 16, FileOptions.None);
+                using FileStream fileB = new FileStream(a.Positional[1], FileMode.Open, FileAccess.Read, FileShare.Read, 1 << 16, FileOptions.None);
+                using StreamReader readerA = new StreamReader(fileA, new UTF8Encoding(false));
+                using StreamReader readerB = new StreamReader(fileB, new UTF8Encoding(false));
+                result = Halcyon.WireCompare.Compare.Comparer.Compare(readerA, readerB, new Halcyon.WireCompare.Compare.ComparisonOptions { Scenario = a.Get("--scenario") });
+            }
+            catch (Exception e) when (e is IOException or UnauthorizedAccessException)
+            {
+                error.WriteLine("Cannot read a signature: " + e.GetType().Name + ".");
+                return 2;
+            }
+
+            if (result.Report.Length == 0)
+            {
+                error.WriteLine(result.Refusal);
+                return result.ExitCode;
+            }
+
+            if (result.Refusal != null)
+                error.WriteLine(result.Refusal);
+            if (outputPath == null)
+            {
+                output.Write(result.Report);
+                return result.ExitCode;
+            }
+
+            try
+            {
+                string parent = Path.GetDirectoryName(Path.GetFullPath(outputPath));
+                if (!string.IsNullOrEmpty(parent))
+                    Directory.CreateDirectory(parent);
+                using (FileStream part = CreatePrivate(partial))
+                using (StreamWriter writer = new StreamWriter(part, new UTF8Encoding(false)))
+                    writer.Write(result.Report);
+                File.Move(partial, outputPath, overwrite: true);
+            }
+            catch (Exception e) when (e is IOException or UnauthorizedAccessException)
+            {
+                DeleteQuietly(partial);
+                error.WriteLine("Cannot write the report: " + e.GetType().Name + ".");
+                return 2;
+            }
+
+            output.WriteLine("comparison: " + result.Summary + " -> " + outputPath);
+            return result.ExitCode;
+        }
+
+        /// <summary><c>scenario list</c> and <c>scenario show NAME</c>: the kit's scenarios, read from the catalogue embedded in the tool (a name is looked up there and never opened as a path).</summary>
+        private static int Scenario(string[] args, TextWriter output, TextWriter error)
+        {
+            if (args.Length == 1 && args[0] == "list")
+            {
+                output.Write(Halcyon.WireCompare.Kit.ScenarioKit.List());
+                return 0;
+            }
+
+            if (args.Length == 2 && args[0] == "show")
+            {
+                Halcyon.WireCompare.Kit.ScenarioFile scenario = Halcyon.WireCompare.Kit.ScenarioKit.Find(args[1]);
+                if (scenario == null)
+                {
+                    error.WriteLine("There is no scenario of that name in the catalogue (halcyon-wire scenario list).");
+                    return 2;
+                }
+
+                output.Write(Halcyon.WireCompare.Kit.ScenarioKit.Describe(scenario));
+                return 0;
+            }
+
+            error.WriteLine("scenario takes list, or show NAME.");
+            error.Write(Usage);
+            return 2;
         }
 
         private static int Show(string[] args, TextWriter output, TextWriter error)

@@ -1,0 +1,34 @@
+{
+  "name": "walk-wall",
+  "purpose": "Walk into a wall and hold forward, then walk back: the update cadence and corrections while the region stops the avatar (the viewer keeps walking along the last velocity and the region pulls it back), the animation flicker at a collision, and the owner's stuttering input.",
+  "grids": ["halcyon", "sl"],
+  "duration_seconds": 20,
+  "cache": "warm",
+  "second_avatar": false,
+  "leaves_test_space": false,
+  "space": { "radius_m": 8, "up_m": 3, "down_m": 0 },
+  "course": ["wall"],
+  "viewer_settings": { "AlwaysRun": "0" },
+  "prerequisites": [
+    "The course piece 'wall' rezzed 6 metres in front of the avatar's start point (a plain box, 10 metres wide, 0.5 metres thick and 3 metres high, standing on the ground, physical off), and nothing else in the test space.",
+    "Logged in and standing at the start point facing the wall squarely. Always run is off."
+  ],
+  "steps": [
+    { "op": "mark", "name": "wall-approach" },
+    { "op": "move", "at": 1, "seconds": 5 },
+    { "op": "stop" },
+    { "op": "mark", "name": "wall-back" },
+    { "op": "wait", "seconds": 1 },
+    { "op": "move", "at": -1, "seconds": 2 },
+    { "op": "stop" },
+    { "op": "mark", "name": "wall-end" },
+    { "op": "wait", "seconds": 2 }
+  ],
+  "manual": [
+    "Rez the wall 6 metres in front of you and stand facing it, always run off. Start the capture.",
+    "Type /7041 mark wall-approach, click in the world, and hold the forward key (W) for 5 seconds: you walk into the wall at about 2 seconds and keep holding. Let go.",
+    "Type /7041 mark wall-back, wait a second, click in the world, hold the backward key (S) for 2 seconds and let go.",
+    "Type /7041 mark wall-end, wait 2 seconds, stop the capture, and take the wall down."
+  ],
+  "look_at": ["Own avatar", "Input", "Messages", "Timing", "Reliability"]
+}

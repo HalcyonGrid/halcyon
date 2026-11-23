@@ -7,8 +7,8 @@ the Halcyon code, not a verdict: it may be a defect, a design choice, the viewer
 
 The tool is `tools/Halcyon.WireCompare`, command name `halcyon-wire`, run with `mise run wire -- <command>`. It runs on the owner's machine against capture files, and changes no Halcyon process.
 
-> **What exists today (brief 51, stage A):** the capture helper (`capture`), the reader and reducer (`reduce`) and a terminal summary of one run (`show`). The comparer (`compare`), the scenario
-> catalogue, the course scripts and the LEAP driver (`viewer`, `trigger`, `run`, `drive`) arrive in the later stages; this page grows with them, and the commands that do not exist yet say so.
+> **What exists today (brief 51, stages A and B):** the capture helper (`capture`), the reader and reducer (`reduce`), a terminal summary of one run (`show`), the **comparer** (`compare`) and the **scenario kit** (`scenario`, ten scenarios with a manual procedure). The LEAP driver
+> (`viewer`, `trigger`, `run`, `drive`) arrives in stage C; the commands that do not exist yet say so.
 
 ## The rules that keep this safe
 
@@ -267,7 +267,7 @@ does not know is treated the same way. A test fails when a new LibreMetaverse re
 ### The allowlist of numbers
 
 The list below is the only place the **value of a message field** is written (with the object-entry table after it, and the owner's own decoded update, `own`). It is the code's `FieldPolicy.Allowlist` (37 entries, and the seven object-entry numbers after it), held equal to this table by a test. An entry is added
-only with the owner's say, with its reason written here and in the code. Two things are not on it that stage B may want, and are left to the owner: the throttles (a byte field, so a length only) and the economy values. Entries whose value is a counter of the session are written **relative** (the reason says so).
+only with the owner's say, with its reason written here and in the code. Two things are not on it that the comparer (stage B) did not need, and are left to the owner: the throttles (a byte field, so a length only) and the economy values. Entries whose value is a counter of the session are written **relative** (the reason says so).
 A golden file next to the tests (`Golden/numbers-written.txt`) lists the result by message, block, field and type, with the LibreMetaverse assembly version on its third line, so that **a text diff of it, line by line,** shows an allowlisted field that a release removed or renamed, a field whose type changed, an entry added here, and a new library version.
 It does not show a field a release adds (see above), and it is not a count: it is compared as text.
 
@@ -361,7 +361,238 @@ archive-status rule (ADR 0010), checked on the NuGet index on 2026-11-22: `Sharp
 or hostile record would be the library's choice and not the tool's, and it was not evaluated further); `PcapngUtils` (last release 2015: dead). Taking none keeps the tool's only dependency the packet classes the
 region already decodes with (LibreMetaverse), and the bounds above are the tool's own and tested.
 
+## Comparing two runs
+
+`halcyon-wire compare` puts two **closed signatures** side by side: a Halcyon run with a Second Life run, or any two runs, by scenario. It works on signatures only (never a capture), and **never reads anything but the two files it is given** (and writes
+only the report, when asked). It is a function of the two files: no network, no other file, no process.
+
+### End to end
+
+```sh
+# 1. On each grid, attended (below): capture, with the scenario's markers typed or sent as the scenario says.
+mise run wire -- scenario show walk-wall          # what to do, step by step, and what to look at
+mise run wire -- capture --scenario walk-wall --grid halcyon --run 1 --dir ~/wire-captures
+
+# 2. Reduce, with the viewer build named (a generic label: see "Before you share a signature"). Delete the capture afterwards.
+mise run wire -- reduce ~/wire-captures/walk-wall-halcyon-1-<time>.pcapng --scenario walk-wall --grid halcyon --run 1 --viewer-build patched-7.3.0 -o ~/wire-signatures/walk-wall-halcyon-1.jsonl
+mise run wire -- reduce ~/wire-captures/walk-wall-sl-1-<time>.pcapng      --scenario walk-wall --grid sl      --run 1 --viewer-build patched-7.3.0 -o ~/wire-signatures/walk-wall-sl-1.jsonl
+rm ~/wire-captures/walk-wall-*-<time>.pcapng
+
+# 3. Compare. -o goes outside every work tree; without it the report goes to the terminal.
+mise run wire -- compare ~/wire-signatures/walk-wall-halcyon-1.jsonl ~/wire-signatures/walk-wall-sl-1.jsonl --scenario walk-wall -o ~/wire-reports/walk-wall.md
+```
+
+`--scenario NAME` says which scenario you mean: both signatures must say it, or the comparison is refused (exit code 2). Without it the two headers need not agree: the report then warns that they are different scenarios and pairs the phases by marker name.
+The report file is created mode 0600 from its first byte, written to `<output>.part` and renamed when complete, is **refused inside a git work tree**, and never replaces a signature it was given. A signature with another schema, a truncated or damaged one, one with a line outside the closed schema, or one beyond the
+reader's limits (below) is refused with a fixed sentence that does not repeat anything from the file.
+
+The comparer has one signature per side. To compare several runs, compare them in pairs; the report states the run number of each side.
+
+### What it compares
+
+The markers give the **phases**: the span before the first marker is `start`, and each marker begins the next one (a marker name used twice is numbered, `walk`, `walk#2`). Phases are paired by name. When both signatures have markers, every phase they share is compared; a phase on one side
+only is listed as not comparable. When one of them has no markers, or neither has, only the whole run, `(run)`, is compared, because a `start` that is the whole run set beside the first span of a marked one would compare two different things. The whole run is compared as well as the phases.
+
+Each phase is compared in these sections (`Sequence` only in the phases whose name starts with `login` or `tp`, and, for a scenario named so, in the whole run and in `start`):
+
+| Section | What it compares |
+| --- | --- |
+| Messages | per message name and direction: which appear on one side only (listed first), the count or rate, and the mean size. A message that occurs at most five times on both sides is an event and is compared as a count; one that streams is compared as a rate per second; a phase under a second is compared as counts |
+| Sequence | the order in which the messages first occur, with the time from the start of the phase, as a diff of the two orders. Two messages that swap places within 50 ms of each other on both sides are one burst |
+| Timing | the acknowledgement time of the reliable packets, **keyed by circuit and direction** (sequence numbers are relative per circuit and direction in schema 3, and a resend reuses the sequence number, so the time runs from the first send), the reliable packets that were never acknowledged, and the time from a request to its response for the request and response pairs of the UDP side (the table is in the tool: `ResponsePairs`) |
+| Own avatar | the cadence of the own avatar's updates (mean, median, 95th percentile and longest gap), the viewer's corrections, stalls, the reported speed, the path covered, the glides, and the animations the region started for the owner, by name |
+| Input | every movement key's presses and the drops between them (an input stutter), and every `SetAlwaysRun` with its value and time |
+| Reliability | the reliable share, resends and repeated sequence numbers of each direction |
+| Shape | per message, the fields set on one side and at their default on the other, and the constants that differ. A field that is absent means its default (0), so a field written in only some packets is not a constant |
+
+**The own avatar's positions are relative per origin** (see "What a signature is": an `ownorigin` record marks every new origin, and each stay on a circuit has its own). The comparer therefore **never pairs two updates of different origins or circuits**: the extrapolation error, the stalls
+(which use time only), the speed ratio and the path are measured inside one origin, and the report says how many origins each side has.
+
+**The extrapolation error** is the viewer's own measure of a correction: where the viewer's extrapolation of an update puts the avatar when the next one arrives, against where that update lands. With `p`, `v` and `a` the position, velocity and acceleration of an update and the
+time dilation of its packet, `dt = (t1 - t0) * timeDilation0`, the viewer's step is `pos += (vel + 0.5 * (dt - 1/45) * acc) * dt`, so the prediction for the next update is `p0 + (v0 + 0.5 * (dt - 1/45) * a0) * dt`, and the error is the distance from the next update's position to it. A viewer applies each
+update at once with no smoothing, so this distance is the correction a person sees. The report counts the pairs above 0.1 m and above 0.5 m (the viewer's own snap threshold) and lists the largest ten with their time from the start of the phase and the relative sequence number of the update that landed.
+**Velocity consistency** compares the speed the update reports with the one the positions imply: the viewer paces the walk animation from the reported speed, so a low ratio while moving is a glide.
+
+### How to read the report
+
+- **The first line**, `Verdict: ...`, is the worst of everything compared (below), then the counts of tolerable differences, differences and what was not comparable.
+- **Runs** is the two headers side by side: grid, scenario, run, **viewer build**, Halcyon commit, tool, schema, share-safe, time resolution and every counter of the reducer (skipped, fragments, decode failures, other circuits, other traffic, packets over the limit). A run with many decode failures or a packet limit that was hit is a worse comparison.
+- **Warnings** state what the comparison could not take for granted: the viewer builds differ (or are unknown), a signature is share-safe, the time resolution differs, the two Halcyon runs were taken against different commits, a signature holds records of a kind this comparer does not read, a record is earlier than the one before it, packets carry a name that is not a library message
+  name (they are counted together as `(unrecognised)` and the name is never printed), the reduction stopped at its packet limit.
+- **Round trip** is the viewer's own measure of the network: for each reliable packet it sent, the time to the first packet that acknowledges it. It is printed before every other timing because every timing is to be read beside it, and **the difference of the two medians is added to the tolerance of a response time and of a
+  first occurrence**: it is the network's, not the grid's. The acknowledgement times themselves are compared as they are.
+- **Phases** is the table of phases with their packet counts, length in seconds and verdict. Then, for each phase that has anything to say, the sections: a table of what was not the same (what, A, B, verdict, note), and how many comparisons were the same and are not listed. A list is cut at 25 rows (a shape list at 100), and a last row says how many were not listed and the worst verdict among them.
+- **Classification** is the ADR's line for you to fill in for each difference: *by design* (cite the ADR), *viewer behaviour* (the same on both grids, or explained by the viewer's own record), *network* (explained by the round trip) or *candidate defect* (read the code that produced it; the standing rule decides).
+
+A difference is a lead, never a verdict on the code. The report is deterministic: the same two signatures give the same bytes (no date, no path, no tool version of the machine).
+
+## The verdicts
+
+| Verdict | Meaning | Exit code |
+| --- | --- | --- |
+| same | nothing differs, or only by less than the measurement can resolve (equal numbers) | 0 |
+| tolerable difference | a difference within the tolerance of the threshold table below: noted, not a lead | 0 |
+| difference | a difference beyond the tolerance: a lead into the code, the viewer or the network | 1 |
+| not comparable | the two signatures do not both hold what this comparison needs (a share-safe signature, no markers on one side, no own updates, a time resolution too coarse): listed, and never counted as a difference | 2 only when nothing at all could be compared |
+
+Exit code 0 is same or tolerable differences (every comparison made was within its tolerance). Exit code 1 is one difference or more. Exit code 2 is a refusal: a signature that cannot be read, a schema this tool does not read, a scenario that is not the one asked for, a report that
+would be written inside a work tree or over a signature, or two signatures with nothing in common to compare. The verdict of a section, of a phase and of the run is the worst of its comparisons; "not comparable" never makes a verdict worse, it only says what was not compared.
+
+## The thresholds
+
+Every threshold is in one block of the tool (`Compare/Thresholds.cs`), and this table is held equal to it by a test. A number is the same when equal, a tolerable difference when it differs by no more than the larger of an absolute amount and a fraction of the larger of the two (and, for timings, the coarser time
+resolution of the two signatures, and for a response time or a first occurrence the difference of the round trips), and a difference beyond. The values are judgements about what two runs of one viewer on one grid differ by anyway; they are to be tuned from the first real comparisons, and changing one changes
+the verdict of a report and never the numbers in it.
+
+| Threshold | Value | Reason |
+| --- | --- | --- |
+| `EventMaxCount` | 5 | a message seen this often or less on both sides of a phase is an event (a login step, a chat line), not a stream: it is compared as a count, because a rate over a phase whose length the owner chose by hand would be an artefact |
+| `EventCount` | 1 messages | a single message more or less is a race at the edge of a phase; two is not |
+| `ShortPhaseSeconds` | 1 s | a rate over less than a second is a count of two or three packets divided by almost nothing |
+| `ShortPhaseCount` | 25 % or 2 messages | in a short phase a count may move with where the owner's keystroke fell |
+| `Rate` | 20 % or 0.5 messages/s | the same viewer on the same grid varies by about a fifth in a streaming message's rate from the load of the region and the frame rate of the viewer |
+| `MeanSize` | 10 % or 8 bytes | a message's size follows its content (object counts, name lengths) and the content of two regions is never equal; a tenth keeps the layout, a different encoding is far beyond it |
+| `BackgroundOneSidedMax` | 3 | PacketAck, StartPingCheck and CompletePingCheck exist or not by the timing of a run; one to three of them on one side only is noise, more is a difference |
+| `OrderWindowMs` | 50 ms | two messages that arrive within 50 ms of each other on both sides are one burst, and a region may send a burst in any order |
+| `FirstSeen` | 50 % or 100 ms | the time of a first occurrence follows the network, the region's load and the owner's hand; half again, or a tenth of a second, is the spread of repeated runs |
+| `AckMedian` | 50 % or 20 ms | the median acknowledgement time is the viewer's own round trip, which measures the network: it is compared as it is, and its difference is what is allowed on top of the other timings |
+| `AckTail` | 100 % or 50 ms | the 95th percentile of the acknowledgement time swings with the network far more than the median does |
+| `Response` | 50 % or 50 ms, plus the round trips' difference | a region needs time to answer a request (a database read, a lookup), and that time varies by about half from one run to the next |
+| `StallGapMs` | 250 ms | a gap of a quarter of a second between two own updates while the avatar moves is visible as a stop; the viewer's extrapolation covers shorter ones |
+| `CorrectionSmall` | 0.1 m | a correction of a tenth of a metre or more is visible at the avatar's size |
+| `CorrectionSnap` | 0.5 m | the viewer's own snap threshold: it counts a jump above this as a position snap |
+| `PhysicsStep` | 1/45 s | the region's physics step, which the viewer's extrapolation formula subtracts from the elapsed time |
+| `MovingSpeed` | 0.5 m/s | below half a metre a second the avatar is standing, and a ratio of two speeds near zero says nothing |
+| `GlideRatio` | 0.5 | the viewer paces the walk animation from the reported velocity; when the avatar moves at under half of that speed the feet slide |
+| `IntervalMean` | 20 % or 5 ms | the mean and the median gap between own updates differ by about a fifth between two runs of one grid, from the region's frame rate and the avatar's state |
+| `IntervalTail` | 50 % or 20 ms | the 95th percentile and the longest gap are single events and spread more |
+| `Speed` | 10 % or 0.2 m/s | walking speed is set by the grid and the avatar, and ten per cent is more than the rounding of the encoded velocity |
+| `Distance` | 10 % or 0.5 m | the path the avatar covers in a phase depends on when the owner pressed and released a key; half a metre is a step of the timing |
+| `CorrectionShareSmall` | 50 % or 0.05 of the pairs | a count of corrections is a share of the pairs, because two runs have different numbers of updates |
+| `CorrectionShareSnap` | 50 % or 0.02 of the pairs | snaps are rare on a healthy grid, so the absolute allowance is small |
+| `StallCount` | 1 stalls | one stall in a run is a hitch of the network; a second is a pattern |
+| `GlideShare` | 50 % or 0.05 of the moving pairs | a few glides at a start or a stop are in the encoded values, a share beyond that is the region |
+| `CoarseTimeMs` | 50 ms | when either signature was reduced with a time resolution of more than 50 ms, a quantum is most of a frame and the cadence cannot be compared |
+| `ShortDropMs` | 300 ms | a movement key up for under 300 ms between two presses is an input stutter (for example a key path that sends release-and-press pairs), not region behaviour |
+| `DropCount` | 1 drops | one dropped key press can be the owner's own |
+| `SpanCount` | 1 spans | a movement key's number of presses is the scenario's; one more or less is the owner's hand |
+| `ReliableShare` | 0.05 of the packets | the share of reliable packets in a direction is set by which messages are sent and is steady to a few per cent |
+| `Resends` | 25 % or 2 packets | resends follow packet loss, which a network gives and a grid does not |
+
+The limits of the reader are in the same block: a signature of more than 2,000,000 records, a line longer than 1,048,576 characters, a file of more than 2 GiB and more than 200 phases are refused. The comparer reads a signature a record at a time and keeps a few words of each packet, so a signature at the reducer's default limit is read in
+modest memory.
+
+## What is and is not comparable
+
+- **A share-safe signature** (`reduce --share-safe`) does not hold the packet sizes and the fields, block counts and object lists of the avatar and object messages (and the lengths of the terrain, overlay and handshake). The comparer compares **only what both signatures hold**: the sizes of such a message are listed as not comparable, a missing field of such a message is **not** taken for a
+  default (it says "not held by A"), and everything else (the names, counts and timings of messages, the own avatar's movement, the control flags, the animations, reliability) is compared as usual. The report warns which side is share-safe.
+- **Time resolution.** A signature reduced with `--time-resolution MS` has every time in multiples of MS milliseconds. Every timing tolerance is widened by the coarser of the two; above 50 ms the cadence of the own updates is not compared at all.
+- **Origins and circuits.** Positions are compared inside one origin of one circuit only (above). A teleport or a crossing shows no jump in a signature; the comparer never invents one.
+- **Markers.** A phase exists only where a marker begins it, so a run whose markers were typed at other moments has other phases. Compare runs made from the same scenario file; a phase on one side only is not comparable.
+- **Viewers.** The report's header carries the viewer-build label of both runs and warns when they differ. See "Calibration" below.
+- **The Halcyon commit** of a Halcyon run is in the header; the report warns when the two Halcyon runs were taken against different commits. It does not look at the repository, so whether a run is of the *current* commit is for you to check against the commit in the header.
+- **HTTP.** A signature holds UDP only (see "What a signature cannot see"): a difference in what arrives over the event queue or a capability is not here.
+- **Records of a kind this comparer does not read** (a later schema's) are counted and left out; everything else is compared. A schema other than 3 is refused, because positions and sequence numbers changed meaning between schemas.
+
+## Privacy of a report
+
+**A report holds no more than the two signatures hold**: the labels of their headers (scenario, grid, viewer build, Halcyon commit, marker names, each restricted to its alphabet by the reader), names of LibreMetaverse's messages, blocks and fields and of the viewer's built-in animations (a name that is not one of those is
+counted as `(unrecognised)` and never printed, because a signature file is untrusted input and its slot patterns alone would still let an identifier through), numbers derived from the two signatures (counts, rates, sizes, times, distances), and fixed sentences. It prints no position of the own avatar (only distances,
+speeds and corrections), no date and no path. The canary test (`ComparerCanaryTests`) holds this: a hostile signature, and a hostile pair of signatures, made from the canary capture, with every seeded value put into every slot the closed schema allows and into the keys and record kinds it does not read, makes a report with none of them; a comparer that printed the
+names the file says (a mutant) is shown to leak; and a signature that a slot's pattern refuses is refused whole.
+
+**A report is not shared more freely than its signatures.** It names both grids' labels, the viewer builds, the commit and the markers, and its counts, sizes and timings carry what a signature's do: a report made from full signatures is not location-anonymous either. Share a report privately, and make one from `--share-safe` signatures
+when it leaves your machine: it then says what it could not compare. The report file is created 0600 and refused inside a work tree, like a signature.
+
+## Calibration: two viewer builds
+
+A signature from a stock Firestorm 7.2.5 release (a passive capture, markers typed by hand) and one from the owner's patched 7.3.0 build with the driver are **different viewers**: their update cadence, their input pattern and their message mix can differ for the viewer's own reasons. The report's header carries the viewer build
+of both runs (give `--viewer-build` to `reduce`: `stock-7.2.5`, `patched-7.3.0`, generic labels) and warns "the viewer builds differ" when they do, or that a build is unknown when `--viewer-build` was left out. To know how much of a difference is the viewer's, take `idle-60` and `walk-flat` on one Halcyon grid with both builds,
+reduce them and compare: whatever differs between those two is the viewer's own, and is the floor under any grid comparison made with the two builds. The calibration is optional (the automated runs use the patched build alone), but a comparison that mixes the builds must say so, and the report does.
+
+## The scenario kit
+
+A scenario is a file in `tools/Halcyon.WireCompare/scenarios/`, embedded in the tool: its name, purpose, grids, expected duration, cache state, viewer settings, prerequisites, course pieces, whether it needs a second avatar, whether it leaves the test space, the **steps** in a closed vocabulary, the **manual procedure**, and
+what to look at in the report. `halcyon-wire scenario list` and `halcyon-wire scenario show NAME` print them. A scenario is looked up in the catalogue by name and never opened as a path. A test holds every file to its rules: a step outside the vocabulary, a number outside its range, a key it does not know, a manual that does not type
+every marker of the steps in order, a test space beyond the fixed one, or a look-at that is no section of the report fails the build.
+
+### The catalogue
+
+| Scenario | Seconds | Cache | Second avatar | Leaves the test space | Course |
+| --- | --- | --- | --- | --- | --- |
+| `chat-im` | 60 | warm | yes | no | none |
+| `cross-region` | 40 | warm | no | yes | none |
+| `idle-60` | 70 | warm | no | no | none |
+| `inventory-rez` | 60 | warm | no | no | none |
+| `login-cold` | 150 | cold | no | no | none |
+| `login-warm` | 150 | warm | no | no | none |
+| `sit-stand` | 40 | warm | no | no | seat |
+| `tp-short` | 40 | warm | no | yes | none |
+| `walk-flat` | 15 | warm | no | no | none |
+| `walk-wall` | 20 | warm | no | no | wall |
+
+What each is for: `login-cold` and `login-warm` are the first 30 seconds in the world after a login with an empty and with a warm viewer cache (the capture is started before the viewer, since nothing can be said in chat before arrival: the login is the `start` phase); `idle-60` is a minute of standing still, the baseline; `walk-flat` is
+a straight walk out and back; `walk-wall` walks into the course wall, holds forward, and walks back; `tp-short` is a teleport inside one region; `sit-stand` sits on the course seat and stands; `chat-im` is one fixed chat line and one fixed instant message to a second avatar of your own; `inventory-rez` opens the inventory, rezzes a cube and
+takes it down; `cross-region` walks over a region border along a fixed line. Each file's `look_at` says which sections of the report to read first for it. A phase of a login or a teleport is named `login-...` or `tp-...` so that the comparer compares the order of its messages.
+
+### The step vocabulary
+
+A scenario's steps are a closed set, the one the viewer patch's contract (below) can carry out, plus the two that need no patch. A step outside it is refused by the kit's tests now and will be by the driver before it starts a viewer.
+
+| Step | Arguments | Needs the viewer patch | What it does |
+| --- | --- | --- | --- |
+| `mark` | name | no | send the marker line on channel 7041 (the driver dispatches the chat command; by hand the owner types it) |
+| `wait` | seconds (0.1 to 120) | no | do nothing for that long |
+| `move` | at, left, up, yaw (each -1, 0 or 1), seconds (0.05 to 60) | yes | hold those movement controls for that long, as a held key would, then release them and wait for the reply |
+| `stop` | none | yes | end a move at once and stop the autopilot |
+| `fly` | on | yes | turn flying on or off |
+| `run` | on | yes | turn always-run on or off |
+| `jump` | none | yes | one jump, the way the jump key does it |
+| `record` | on | yes | start or stop the viewer's per-update record of the own avatar (merged into the signature by stage C) |
+| `notify` | text (at most 200 characters) | no | one local line to the owner in nearby chat, prefixed wire:, never sent to the region |
+| `hand` | text (at most 200 characters), timeout_seconds (1 to 600) | no | the owner does the step by hand (a teleport, a chat line, a sit, an inventory action) at a prompt, and types /wire next when done; no operation of the viewer patch's contract does it |
+
+**What the driver must do for what the contract cannot.** The contract has no teleport, no sit and stand, no chat line and no instant message. For `tp-short`, `sit-stand`, `chat-im`, `inventory-rez` and the login of the login scenarios the step is a `hand` step: the driver `notify`s the owner with the text, waits for the owner to type `/wire next` (it hears every
+`/wire` line the owner types through `listen`) and goes on, with a timeout that ends the run as incomplete. The stock operations a later stage may use for a teleport or a sit are the driver's to add to the vocabulary then, with the scenario file changed in the same commit. A `mark` is sent as chat on channel 7041 by the driver
+(the stock chat command with the channel and the text, not the patch); by hand the owner types it.
+
+### The manual procedure, before the driver exists
+
+Every scenario has a manual procedure in its file and in `scenario show`: the owner starts the capture, types `/7041 mark NAME` in the chat bar at each step (the viewer's chat line on channel 7041, with the exact marker names of the steps), does the steps by hand, types the last marker, and stops the capture. A marker is chat on the viewer's own channel, never an
+instant message. With `FSCmdLine` on (the default) a `/wire` line is consumed by the patched viewer and never sent; without the patch a `/7041 mark` line is the only line a run types.
+
+### The test space and the course
+
+Every scenario stays inside one **test space**, fixed relative to the avatar's start: **10 m** horizontally of it, from 1 m below to 10 m above it, so that the owner can clear it (clear 20 x 20 m, 10 m high; on a sky platform make sure the platform covers it). Each scenario file declares the extent it uses (`space`, in metres from the start), and a test holds it
+inside that box; a scenario that leaves it on purpose (a teleport, a crossing) declares none and is started deliberately.
+
+The **course** is a few plain pieces **rezzed for the run and deleted after it**, so that nothing is left in the world: the wall (10 m wide, 0.5 m thick, 3 m high, 6 m in front of the start), the seat (a 0.5 m cube with a sit target, 2 m in front), a ramp (20 degrees, 8 m long) and a step (0.4 m), each at a fixed offset in the avatar's frame at the start. This
+chapter **describes** the course and does not build it: the scenarios that need a piece say so and the owner makes it by hand until stage C builds a rezzer (a worn box that rezzes the pieces and deletes them again, heard only from its owner).
+
+### What the driver (stage C) will need from the viewer patch
+
+The patch is the owner's own build of Firestorm with a test patch on top; the driver detects it and falls back to stock operations when it is absent. The patch registers an event API named `FSTest`; contract version 1, as the driver will use it:
+
+| Operation | Effect |
+| --- | --- |
+| `version`, `status` | the contract version and the viewer; the grid's short id, whether the avatar is in the world, whether a move runs, whether a record runs (no region, name or id) |
+| `listen` | each `/wire` line the owner types is posted to a pump as the command and its arguments; one listener |
+| `notify` | one local line to the owner in nearby chat, prefixed `wire:`, at most 200 characters, never sent to the region |
+| `move`, `stop` | hold `at`, `left`, `up`, `yaw` (each -1, 0 or 1) for 0.05 to 60 s, replying when it ends; `stop` ends it and the autopilot |
+| `fly`, `run`, `jump` | flying on or off, always-run on or off, one jump |
+| `record` | while on, one event per update of the own avatar, posted to a pump |
+
+The **record event** carries `t_us` (the wall clock in microseconds, the same clock a capture uses), `packet_id`, `kind` (`terse` or `full`), `stale`, `pos`, `vel`, `acc`, `rot`, `predicted` (the position before the update was applied), `correction` (the length of `pos - predicted`), `time_dilation` and `region_seq`. It is the one thing a capture cannot see: what
+the viewer did with a packet. **Stage C merges these records into a signature** as a second record kind, with times relative to the first packet and the absolute times dropped, in the closed schema.
+
+**Extension points for that second kind** (the comparer is built so that it is added without a rewrite): the record gets its own class in the signature's records and its own case in the signature reader and writer (a header schema number change, because a reader of schema 3 would count it as a line of a kind it does not read); the loader (`SignatureLoader.Builder.OnRecord`)
+gets a case that keeps what a section needs; and a section is a class derived from `ReportSection` and added to `Comparer.Sections`: it receives the two views of a phase, and its findings are rendered like every other. Nothing in the existing sections changes. The canary test is extended with the new record kind in the same commit.
+
+## The attended-only rule
+
+**Runs on Second Life are attended**: the owner logs in by hand on the owner's own account, stands in the cleared test space, and starts each run; the driver acts only on the commands the owner types. **There are no unattended Second Life logins**, by any tool in this repository. Unattended runs, where a tool launches the viewer and logs in, are for Halcyon test accounts
+only. The comparer and the kit work on signatures and files and contact nothing.
+
 ## Not built yet
 
-The comparer (`compare`: per-scenario, per-phase ranges over several runs, the sequence diff, the own avatar's extrapolation error, stalls and velocity consistency, run state and input, reliability and
-acknowledgement time, shape differences), the scenario catalogue and the course, and the LEAP driver (`viewer`, `trigger`, `run`, `drive`). See ADR 0041. The comparer must read a signature's header first: a `share_safe` signature lacks the sizes, lengths, object lists and counts that a full one holds, positions are comparable only inside one origin (`ownorigin`), and `tres` says how coarse `t` is, so it compares only what both signatures hold.
+The LEAP driver (`viewer`, `trigger`, `run`, `drive`: stage C), which executes the scenario files, builds the course rezzer and merges the viewer's update records into a signature. See ADR 0041. A signature of the schema this tool reads is what the comparer takes; the commands that do not exist yet say so when run.

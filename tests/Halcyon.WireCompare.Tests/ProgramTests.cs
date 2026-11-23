@@ -223,9 +223,9 @@ namespace Halcyon.WireCompare.Tests
         }
 
         [Test]
-        public void The_stage_b_and_c_verbs_are_not_there_yet_and_say_so()
+        public void The_stage_c_verbs_are_not_there_yet_and_say_so()
         {
-            foreach (string verb in new[] { "compare", "run", "drive", "viewer", "trigger" })
+            foreach (string verb in new[] { "run", "drive", "viewer", "trigger" })
             {
                 var (code, _, e) = Run(verb);
                 Assert.That(code, Is.EqualTo(2), verb);
