@@ -359,14 +359,17 @@ namespace Halcyon.Framework
         public string RegionName = String.Empty;
         public string regionSecret = UUID.Random().ToString();
 
-        private int m_physPrimMax = 0;
+        // The largest prim in metres on any axis, from the region definition; 0 = not set, and the region process's [Startup] setting applies (Scene).
+        // Never the prim COUNT limit (m_primLimit, below): they were one number until brief 65.
+        private int m_maxPrimSize = 0;
+        private int m_maxPhysPrimSize = 0;
         private bool m_clampPrimSize = false;
         private int m_objectCapacity = 0;
 
         private ProductRulesUse m_product = ProductRulesUse.UnknownUse;
         private ProductAccessUse m_productAccess = ProductAccessUse.Anyone;
-        private int m_primLimit = 0;            // 0 = default below, read from region file
-        private int m_primLimitDefault = DEFAULT_REGION_PRIM_LIMIT; // value saved from region file
+        private int m_primLimit = 0;            // the prim COUNT limit: 0 = default below, read from region file
+        private int m_primLimitDefault = DEFAULT_REGION_PRIM_LIMIT; // the prim COUNT limit saved from region file (nonphysical_prim_max)
         private int m_primsTotal = 0;           // actual # prims that exist in region
         private ProductRulesWho m_rezzers = ProductRulesWho.Default;
         private bool m_partnerRez = false;
@@ -622,6 +625,12 @@ namespace Halcyon.Framework
             }
         }
 
+        /// <summary>
+        /// The most prims the region holds (its prim COUNT limit): a parcel's capacity is its share of the region's area times this. Set by the region file's
+        /// <c>nonphysical_prim_max</c> and, for a scenic region, by the product rules. The key's name is misleading, it is a count and not a size, and is kept
+        /// because existing region definitions say <c>nonphysical_prim_max="15000"</c> and mean the count (it is renamed in 11.0). The sizes are
+        /// <see cref="MaxPrimSize"/> and <see cref="MaxPhysPrimSize"/>.
+        /// </summary>
         public int PrimLimit
         {
             get
@@ -726,20 +735,22 @@ namespace Halcyon.Framework
             get { return m_enforcePrimLimits; }
         }
 
-        public int NonphysPrimMax
+        /// <summary>
+        /// The largest size in metres on any axis of a non-physical prim in this region (the region file's <c>max_prim_size</c>), or 0 when the definition sets none and
+        /// <c>[Startup] NonPhysicalPrimMax</c> applies. Independent of <see cref="PrimLimit"/>.
+        /// </summary>
+        public int MaxPrimSize
         {
-            get { return PrimLimit; }
+            get { return m_maxPrimSize; }
         }
 
-        public int PhysPrimMax
+        /// <summary>
+        /// The largest size in metres on any axis of a physical prim in this region (the region file's <c>physical_prim_max</c>), or 0 when the definition sets none and
+        /// <c>[Startup] PhysicalPrimMax</c> applies. Independent of <see cref="PrimLimit"/>.
+        /// </summary>
+        public int MaxPhysPrimSize
         {
-            get {
-                if (m_physPrimMax == 0)
-                    return PrimLimit;
-                if (PrimLimit == 0)
-                    return m_physPrimMax;
-                return Math.Min(m_physPrimMax, PrimLimit);
-            }
+            get { return m_maxPhysPrimSize; }
         }
 
         public bool ClampPrimSize
@@ -868,10 +879,13 @@ namespace Halcyon.Framework
                                                 MasterAvatarSandboxPassword, true);
 
             configMember.addConfigurationOption("nonphysical_prim_max", ConfigurationOption.ConfigurationTypes.TYPE_INT32,
-                                                "Maximum size for nonphysical prims", NonphysPrimMax.ToString(), true);
+                                                "Prim COUNT limit of the region (the name is historic: a count, not a size)", PrimLimitDefault.ToString(), true);
+
+            configMember.addConfigurationOption("max_prim_size", ConfigurationOption.ConfigurationTypes.TYPE_INT32,
+                                                "Maximum size in metres for nonphysical prims (0 = [Startup] NonPhysicalPrimMax)", m_maxPrimSize.ToString(), true);
             
             configMember.addConfigurationOption("physical_prim_max", ConfigurationOption.ConfigurationTypes.TYPE_INT32,
-                                                "Maximum size for physical prims", PhysPrimMax.ToString(), true);
+                                                "Maximum size in metres for physical prims (0 = [Startup] PhysicalPrimMax)", m_maxPhysPrimSize.ToString(), true);
             
             configMember.addConfigurationOption("clamp_prim_size", ConfigurationOption.ConfigurationTypes.TYPE_BOOLEAN,
                                                 "Clamp prims to max size", m_clampPrimSize.ToString(), true);
@@ -931,10 +945,13 @@ namespace Halcyon.Framework
                                                 shouldMasterAvatarDetailsBeAsked);
             
             configMember.addConfigurationOption("nonphysical_prim_max", ConfigurationOption.ConfigurationTypes.TYPE_INT32,
-                                                "Maximum size for nonphysical prims", "0", true);
+                                                "Prim COUNT limit of the region (the name is historic: a count, not a size; 0 = the default, " + DEFAULT_REGION_PRIM_LIMIT + ")", "0", true);
+
+            configMember.addConfigurationOption("max_prim_size", ConfigurationOption.ConfigurationTypes.TYPE_INT32,
+                                                "Maximum size in metres for nonphysical prims (0 = [Startup] NonPhysicalPrimMax)", "0", true);
             
             configMember.addConfigurationOption("physical_prim_max", ConfigurationOption.ConfigurationTypes.TYPE_INT32,
-                                                "Maximum size for physical prims", "0", true);
+                                                "Maximum size in metres for physical prims (0 = [Startup] PhysicalPrimMax)", "0", true);
             
             configMember.addConfigurationOption("clamp_prim_size", ConfigurationOption.ConfigurationTypes.TYPE_BOOLEAN,
                                                 "Clamp prims to max size", "false", true);
@@ -1022,8 +1039,11 @@ namespace Halcyon.Framework
                 case "nonphysical_prim_max":
                     PrimLimitDefault = (int)configuration_result;
                     break;
+                case "max_prim_size":
+                    m_maxPrimSize = (int)configuration_result;
+                    break;
                 case "physical_prim_max":
-                    m_physPrimMax = (int)configuration_result;
+                    m_maxPhysPrimSize = (int)configuration_result;
                     break;
                 case "clamp_prim_size":
                     m_clampPrimSize = (bool)configuration_result;

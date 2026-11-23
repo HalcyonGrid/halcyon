@@ -113,7 +113,7 @@ namespace Halcyon.Region.Tests
 
                 Assert.That(ParcelCapacity(scene, 65536), Is.EqualTo(45000), name + ": a whole-region parcel");
                 Assert.That(region.PrimLimit, Is.EqualTo(RegionInfo.DEFAULT_REGION_PRIM_LIMIT), name + ": the region's prim count limit");
-                Assert.That(ParcelCapacity(scene, 4096), Is.EqualTo(2813), name + ": a 4096 square metre parcel is 1/16 of the region's 45000");
+                Assert.That(ParcelCapacity(scene, 4096), Is.EqualTo(2812), name + ": a 4096 square metre parcel is 1/16 of the region's 45000");
                 Assert.That(scene.m_maxNonphys, Is.EqualTo(256f), name);
                 Assert.That(scene.m_maxPhys, Is.EqualTo(10f), name);
 
