@@ -103,11 +103,12 @@ namespace Halcyon.Region.Framework.AvatarTransit.SendStates
 
             //listeners to this event will stop all traffic and suspend physics for the avatar
             //there is nothing else we need to do in this state
-            await _avatar.TriggerOnTransitStageChanged(TransitStage.SendBegin, _avatar.RideOnPrims);
+            await _avatar.TriggerOnTransitStageChanged(TransitStage.SendBegin, _avatar.RideOnPrims, () => _avatar.Timer?.EndPhase(CrossingPhase.Suspend));
 
             RollbackActions.Push(async () =>  await _avatar.TriggerOnTransitStageChanged(TransitStage.SendError, _avatar.RideOnPrims));
 
-            _avatar.Timer?.EndPhase(CrossingPhase.Prepare);
+            // The flush ends here; the timer records `prepare` with it, as the sum of the two (docs/crossings.md).
+            _avatar.Timer?.EndPhase(CrossingPhase.Flush);
 
             var nextState = new SendAvatarState(_avatar, this);
             await _avatar.SetNewState(nextState);

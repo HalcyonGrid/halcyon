@@ -2023,6 +2023,12 @@ namespace Halcyon.Region.Framework.Scenes
 
             JoltCharacter physActor = PhysicsActor;
 
+            if (flags != m_AgentControlFlags && m_log.IsDebugEnabled)
+            {
+                // The measurement of a control change at a border (docs/crossings.md, "What ADR 0045 targets, measured"): the time this region applied it, in Unix milliseconds. The agent's id and the flags, nothing else.
+                m_log.DebugFormat(System.Globalization.CultureInfo.InvariantCulture, "[CROSSING]: {0} controls {1:X} applied at {2}", UUID, flags, DateTimeOffset.UtcNow.ToUnixTimeMilliseconds());
+            }
+
             m_AgentControlFlags = flags;
             m_headrotation = agentData.HeadRotation;
             m_state = (AgentState)agentData.State;

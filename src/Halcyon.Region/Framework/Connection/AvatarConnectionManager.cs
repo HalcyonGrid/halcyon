@@ -75,7 +75,7 @@ namespace Halcyon.Region.Framework.Connection
         }
 
         private async Task _transitController_OnTransitStateChanged(Scenes.ScenePresence sp, AvatarTransit.TransitStage newStage, 
-            IEnumerable<uint> rideOnPrims)
+            IEnumerable<uint> rideOnPrims, Action physicsSuspended)
         {
             AvatarConnection conn;
             lock (_connectionsByUserId)
@@ -85,7 +85,7 @@ namespace Halcyon.Region.Framework.Connection
 
             if (conn != null)
             {
-                await conn.TransitStateChange(newStage, rideOnPrims);
+                await conn.TransitStateChange(newStage, rideOnPrims, physicsSuspended);
             }
             else
             {

@@ -421,6 +421,14 @@ namespace Halcyon.Scripting
             this.InjectScript(interp, loadRequest.FromCrossing);
             this.InjectDeferredEvents(interp);
 
+            if (loadRequest.FromCrossing && _log.IsDebugEnabled)
+            {
+                // A crossed script is running (handoff brief 63c-0, docs/crossings.md): the time from its start being asked for, when the avatar's attachments or the object were put into the region,
+                // to here, which is its asset being read and compiled and its state set up. The item's id and the number only.
+                _log.DebugFormat(System.Globalization.CultureInfo.InvariantCulture, "[CROSSING]: {0} script running {1:0.0} ms after its start was requested",
+                    loadRequest.ItemId, System.Diagnostics.Stopwatch.GetElapsedTime(loadRequest.QueuedTimestamp).TotalMilliseconds);
+            }
+
             _workArrived();
         }
 

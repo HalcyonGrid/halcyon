@@ -3648,6 +3648,12 @@ namespace Halcyon.Physics
 
             ulong elapsed = Math.Min(Halcyon.Framework.Util.GetLongTickCount() - _suspendedOn, MAX_INTERPOLATION_TIME);
 
+            if (m_log.IsDebugEnabled)
+            {
+                // What the region entered moves the object on by (handoff brief 63c-0, docs/crossings.md): the time from the receipt of the object to its physics resuming, which is all the interpolation counts. The object's id and the number only.
+                m_log.DebugFormat(System.Globalization.CultureInfo.InvariantCulture, "[CROSSING]: {0} object interpolated for {1} ms from its receipt", Uuid, elapsed);
+            }
+
             //nothing to do
             if (elapsed == 0) return;
 

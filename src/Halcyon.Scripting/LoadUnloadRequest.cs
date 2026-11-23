@@ -71,6 +71,8 @@ namespace Halcyon.Scripting
         public bool StartLocalDisabled;
         public bool StartGlobalDisabled;
         public bool FromCrossing;
+        /// <summary>When the request was made, for the measurement of a crossed script's start (handoff brief 63c-0, docs/crossings.md).</summary>
+        public long QueuedTimestamp = System.Diagnostics.Stopwatch.GetTimestamp();
         public EventManager.ScriptPostUnloadDelegate PostUnloadCallback = null; 
         // if non-null, ensure Prim and ItemId are set.
         // if CalbackParams.ReplacementItem is not null, also initialize AllowedDrop and FireEvents.

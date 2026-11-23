@@ -18,7 +18,7 @@ namespace Halcyon.Region.Framework.Scenes
 
     /// <summary>
     /// The phases of a crossing, each measured in the region that does the work (docs/crossings.md). The first five are the region the crossing leaves, in order;
-    /// the last five are the region it arrives in.
+    /// the next five are the region it arrives in; <see cref="Suspend"/> and <see cref="Flush"/> split the leaving region's <see cref="Prepare"/> for an avatar.
     /// </summary>
     public enum CrossingPhase
     {
@@ -42,6 +42,10 @@ namespace Halcyon.Region.Framework.Scenes
         Attachments,
         /// <summary>The neighbour's whole handling of the viewer's CompleteAgentMovement.</summary>
         CompleteMovement,
+        /// <summary>An avatar's crossing, the first part of <see cref="Prepare"/>: from the start (the checks, and for a seated avatar the wait for the object) to the avatar's physics being told to suspend and its capability traffic paused.</summary>
+        Suspend,
+        /// <summary>An avatar's crossing, the second part of <see cref="Prepare"/>: the awaited <c>PauseUpdatesAndFlush</c> of the viewer's circuit, the wait for its next queue-empty callback.</summary>
+        Flush,
     }
 
     public enum CrossingOutcome
@@ -96,6 +100,8 @@ namespace Halcyon.Region.Framework.Scenes
                 case CrossingPhase.ViewerArrival: return "viewer_arrival";
                 case CrossingPhase.Upgrade: return "upgrade";
                 case CrossingPhase.Attachments: return "attachments";
+                case CrossingPhase.Suspend: return "suspend";
+                case CrossingPhase.Flush: return "flush";
                 default: return "complete_movement";
             }
         }
@@ -169,13 +175,18 @@ namespace Halcyon.Region.Framework.Scenes
             return TimeSpan.FromMilliseconds((to - from) / m_ticksPerMillisecond);
         }
 
-        /// <summary>The phase that began at the last mark (or the start) ends now.</summary>
+        /// <summary>
+        /// The phase that began at the last mark (or the start) ends now. An avatar's <see cref="CrossingPhase.Suspend"/> and <see cref="CrossingPhase.Flush"/> are the two halves of what
+        /// <see cref="CrossingPhase.Prepare"/> has always been, so ending the flush records <c>prepare</c> as well, from the start to now: a sum over the phases of one crossing counts it twice.
+        /// </summary>
         public void EndPhase(CrossingPhase phase)
         {
             long now = m_timestamp();
             TimeSpan duration = Since(Interlocked.Exchange(ref m_mark, now), now);
 
             RecordPhase(m_region, m_kind, m_subject, phase, duration);
+            if (phase == CrossingPhase.Flush)
+                RecordPhase(m_region, m_kind, m_subject, CrossingPhase.Prepare, Since(m_start, now));
         }
 
         /// <summary>A phase that the caller timed itself (the arriving region's phases, which are not in order with a timer of their own): recorded and logged as <see cref="EndPhase"/> does.</summary>

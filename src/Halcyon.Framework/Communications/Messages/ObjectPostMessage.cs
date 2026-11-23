@@ -66,6 +66,13 @@ namespace Halcyon.Framework.Communications.Messages
         [ProtoMember(4)]
         public Guid[] Avatars;
 
+        /// <summary>
+        /// Optional: the milliseconds between the sender suspending the object's physics (the start of its crossing) and writing this message. A duration and not a timestamp, so that no clock has to agree between
+        /// the regions. A region that does not send it (an older release) leaves it null. Handoff brief 63c-0; ADR 0045 point 5.
+        /// </summary>
+        [ProtoMember(5)]
+        public double? SuspendedMilliseconds;
+
         static ObjectPostMessage()
         {
             ProtoBuf.Serializer.PrepareSerializer<ObjectPostMessage>();
