@@ -54,6 +54,9 @@ namespace Halcyon.WireCompare.Compare
 
         public IReadOnlyList<AnimationEvent> Animations => Run.Events("animations", Run.Animations, e => e.PacketIndex, ShapeIndex);
 
+        /// <summary>The viewer's own records that fell in this phase (stage C), by the phase that was current when each was read: a record has no packet of its own to place it by.</summary>
+        public IReadOnlyList<ViewerSample> ViewerSamples => Run.ViewerOfPhase(ShapeIndex);
+
         public Dictionary<string, MessageAgg> Shapes()
         {
             if (ShapeIndex >= 0)

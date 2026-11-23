@@ -41,6 +41,9 @@ namespace Halcyon.WireCompare.Tests
         /// <summary>Values written into the header for the counters the report prints (the reader reads them as the reducer wrote them).</summary>
         public int Skipped { get; set; }
 
+        /// <summary>The code a driver wrote when the run did not complete (header key incomplete), or null.</summary>
+        public string Incomplete { get; set; }
+
         public static string Num(double v)
         {
             return v.ToString("R", CultureInfo.InvariantCulture);
@@ -91,6 +94,29 @@ namespace Halcyon.WireCompare.Tests
             return this;
         }
 
+        /// <summary>
+        /// A viewer update record (brief 57's record, merged by the driver): with <paramref name="corr"/> a position and its prediction that far apart; an origin, a snap or a stale update carry no numbers, as the reducer writes them.
+        /// </summary>
+        public Sig Viewer(double tMs, int rseq = 0, long pid = 0, double? corr = null, bool stale = false, bool snap = false, bool org = false, bool full = false, double dil = 1.0)
+        {
+            long t = (long)Math.Round(tMs * 1000);
+            StringBuilder b = new StringBuilder("{\"k\":\"vrec\",\"t\":").Append(t.ToString(CultureInfo.InvariantCulture));
+            b.Append(",\"rseq\":").Append(rseq.ToString(CultureInfo.InvariantCulture)).Append(",\"pid\":").Append(pid.ToString(CultureInfo.InvariantCulture));
+            b.Append(",\"kind\":\"").Append(full ? "full" : "terse").Append("\",\"stale\":").Append(stale ? "true" : "false");
+            if (org)
+                b.Append(",\"org\":true");
+            if (snap)
+                b.Append(",\"snap\":true");
+            b.Append(",\"dil\":").Append(Num(dil));
+            if (!stale)
+                b.Append(",\"vel\":[3,0,0],\"acc\":[0,0,0],\"rot\":[0,0,0,1]");
+            if (corr.HasValue && !stale && !snap && !org)
+                b.Append(",\"pos\":[1,0,0],\"pred\":[").Append(Num(1 - corr.Value)).Append(",0,0],\"corr\":").Append(Num(corr.Value));
+            b.Append('}');
+            _lines.Add((t, b.ToString()));
+            return this;
+        }
+
         public Sig Origin(double tMs, int circ = 1)
         {
             _lines.Add(((long)Math.Round(tMs * 1000), "{\"k\":\"ownorigin\",\"t\":" + ((long)Math.Round(tMs * 1000)).ToString(CultureInfo.InvariantCulture) + ",\"circ\":" + circ.ToString(CultureInfo.InvariantCulture) + "}"));
@@ -108,7 +134,7 @@ namespace Halcyon.WireCompare.Tests
             return "{\"k\":\"header\",\"schema\":" + Schema.ToString(CultureInfo.InvariantCulture) + ",\"scenario\":\"" + _scenario + "\",\"grid\":\"" + _grid + "\",\"run\":1,\"tool\":\"halcyon-wire\",\"viewer\":\"" + _viewer
                 + "\",\"halcyon\":\"" + (_grid == "halcyon" ? _commit : "none") + "\",\"date\":\"2026-11-22\",\"share_safe\":" + (_shareSafe ? "true" : "false") + ",\"tres\":" + _tres.ToString(CultureInfo.InvariantCulture)
                 + ",\"positions\":\"relative-per-circuit\",\"packets\":" + (packets ?? _packets).ToString(CultureInfo.InvariantCulture) + ",\"skipped\":" + Skipped.ToString(CultureInfo.InvariantCulture)
-                + ",\"fragments\":0,\"decodefail\":0,\"othercircuits\":0,\"othertraffic\":0,\"overlimit\":0}";
+                + ",\"fragments\":0,\"decodefail\":0,\"othercircuits\":0,\"othertraffic\":0,\"overlimit\":0" + (Incomplete == null ? string.Empty : ",\"incomplete\":\"" + Incomplete + "\"") + "}";
         }
 
         public string Text(int? headerPackets = null)

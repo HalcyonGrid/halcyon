@@ -182,6 +182,20 @@ namespace Halcyon.WireCompare.Compare
         /// <summary>When the coarser of the two signatures' time resolutions is above this, the cadence of the own updates is not compared: a quantum of this size is most of a frame.</summary>
         public const double CoarseTimeMs = 50;
 
+        // What the viewer did with the updates (stage C: the viewer's own record, merged by the driver).
+
+        /// <summary>The share of the viewer's own-avatar updates that it found stale and dropped.</summary>
+        public static readonly Tolerance ViewerStaleShare = new Tolerance(0.5, 0.02);
+
+        /// <summary>The 95th percentile and the largest of the viewer's own corrections, in metres.</summary>
+        public static readonly Tolerance ViewerCorrectionTail = new Tolerance(0.5, 0.05);
+
+        /// <summary>The snaps of the viewer's record and the changes of circuit it counted.</summary>
+        public static readonly Tolerance ViewerSnapCount = new Tolerance(0, 1);
+
+        /// <summary>The mean time dilation the viewer was told, 0 to 1.</summary>
+        public static readonly Tolerance ViewerDilation = new Tolerance(0.1, 0.05);
+
         // Input and reliability.
 
         /// <summary>A movement key that goes up and comes back down within this long is an input stutter, not a decision of the owner.</summary>
@@ -259,6 +273,10 @@ namespace Halcyon.WireCompare.Compare
                 new ThresholdRow("SpanCount", SpanCount.Describe("spans"), "a movement key's number of presses is the scenario's; one more or less is the owner's hand"),
                 new ThresholdRow("ReliableShare", ReliableShare.Describe("of the packets"), "the share of reliable packets in a direction is set by which messages are sent and is steady to a few per cent"),
                 new ThresholdRow("Resends", Resends.Describe("packets"), "resends follow packet loss, which a network gives and a grid does not"),
+                new ThresholdRow("ViewerStaleShare", ViewerStaleShare.Describe("of the updates"), "the viewer drops an update whose packet is older than one it applied; on a healthy circuit it is rare, so the absolute allowance is small and a share beyond it is reordering or resending"),
+                new ThresholdRow("ViewerCorrectionTail", ViewerCorrectionTail.Describe("m"), "the viewer's own correction at the 95th percentile and its largest are single events of the run, and spread by half between two runs of one grid"),
+                new ThresholdRow("ViewerSnapCount", ViewerSnapCount.Describe("snaps or circuit changes"), "one snap or one crossing more or less is the owner's hand; two is the grid"),
+                new ThresholdRow("ViewerDilation", ViewerDilation.Describe("of the dilation"), "the region's time dilation as the viewer is told is steady to a few per cent on a healthy region"),
             };
         }
     }

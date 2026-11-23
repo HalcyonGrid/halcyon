@@ -24,6 +24,7 @@ namespace Halcyon.WireCompare.Compare
             new SequenceSection(),
             new TimingSection(),
             new OwnAvatarSection(),
+            new ViewerUpdateSection(),
             new InputSection(),
             new ReliabilitySection(),
             new ShapeSection(),
@@ -177,6 +178,10 @@ namespace Halcyon.WireCompare.Compare
 
             if (ha.HalcyonCommit != "none" && hb.HalcyonCommit != "none" && ha.HalcyonCommit != hb.HalcyonCommit)
                 w.Add("the two Halcyon runs were taken against different commits (A: " + ha.HalcyonCommit + ", B: " + hb.HalcyonCommit + ").");
+            if (ha.Incomplete != null)
+                w.Add("A is an incomplete run (" + ha.Incomplete + "): the driver could not finish it, so its differences may be the run's and not the grid's. Take another run before reading it as a lead.");
+            if (hb.Incomplete != null)
+                w.Add("B is an incomplete run (" + hb.Incomplete + "): the driver could not finish it, so its differences may be the run's and not the grid's. Take another run before reading it as a lead.");
             Count(w, "A", a);
             Count(w, "B", b);
             return w;
