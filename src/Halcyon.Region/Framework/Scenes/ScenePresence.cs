@@ -120,8 +120,6 @@ namespace Halcyon.Region.Framework.Scenes
         private ScriptControlled IgnoredControls = ScriptControlled.CONTROL_ZERO;
         private ScriptControlled LastCommands = ScriptControlled.CONTROL_ZERO;
         private bool MouseDown = false;
-        private SceneObjectGroup proxyObjectGroup;
-        //private SceneObjectPart proxyObjectPart = null;
         public Vector3 lastKnownAllowedPosition;
         public bool sentMessageAboutRestrictedParcelFlyingDown;
 
@@ -226,9 +224,14 @@ namespace Halcyon.Region.Framework.Scenes
         //Reuse the Vector3 instead of creating a new one on the UpdateMovement method
         private Vector3 movementvector = Vector3.Zero;
 
-        private bool m_autopilotMoving;
-        private Vector3 m_autoPilotTarget = Vector3.Zero;
-        private bool m_sitAtAutoTarget;
+        // Click-to-walk (the viewer's "Go here": the autopilot generic message). The state is shared by the packet threads (a new walk, a movement key) and the frame thread (the tick), under m_autoWalkLock.
+        private readonly object m_autoWalkLock = new object();
+        private AutoWalk m_autoWalk;
+        private Vector3 m_autoWalkDirection = Vector3.Zero;
+        // At most this many requests in this long: a viewer sends one a click, so more is a flood.
+        private const int AutoWalkRequestsPerWindow = 5;
+        private static readonly TimeSpan AutoWalkRequestWindow = TimeSpan.FromSeconds(10);
+        private readonly Halcyon.Region.CoreModules.Avatar.DisplayNames.AgentRateLimiter m_autoWalkRequests = new Halcyon.Region.CoreModules.Avatar.DisplayNames.AgentRateLimiter(TimeProvider.System, AutoWalkRequestWindow);
 
         private string m_nextSitAnimation = String.Empty;
 
@@ -1051,8 +1054,7 @@ namespace Halcyon.Region.Framework.Scenes
             m_controllingClient.OnStartAnim += HandleStartAnim;
             m_controllingClient.OnStopAnim += HandleStopAnim;
             m_controllingClient.OnForceReleaseControls += HandleForceReleaseControls;
-            m_controllingClient.OnAutoPilotGo += DoAutoPilot;
-            m_controllingClient.AddGenericPacketHandler("autopilot", DoMoveToPosition);
+            m_controllingClient.AddGenericPacketHandler("autopilot", HandleAutopilotMessage);
             m_controllingClient.OnLogout += m_controllingClient_OnLogout;
             m_controllingClient.OnActivateGroup += HandleActivateGroup;
         }
@@ -2016,9 +2018,6 @@ namespace Halcyon.Region.Framework.Scenes
                 return;
             }
 
-            if (m_autopilotMoving)
-                CheckAtSitTarget();
-
             if ((flags & (uint) AgentManager.ControlFlags.AGENT_CONTROL_SIT_ON_GROUND) != 0)
             {
                 m_animPersistUntil = 0;    // abort any timed animation
@@ -2093,6 +2092,7 @@ namespace Halcyon.Region.Framework.Scenes
                         {
                             bResetMoveToPosition = true;
                             DCFlagKeyPressed = true;
+                            StopAutoWalk("a movement key", false);
                             agent_control_v3 += dirVectors[i];
                             
                             if ((m_movementflag & (uint) DCF) == 0)
@@ -2145,6 +2145,21 @@ namespace Halcyon.Region.Framework.Scenes
                         }
                     }
 
+                    if ((flags & (uint)AgentManager.ControlFlags.AGENT_CONTROL_STOP) != 0)
+                        StopAutoWalk("the stop control", false);
+
+                    if (!DCFlagKeyPressed)
+                    {
+                        // A click-to-walk under way: the viewer's update holds no key, so the walk's control is added, as the held key it stands in for.
+                        Vector3 walkControl = AutoWalkControl(bodyRotation);
+                        if (walkControl != Vector3.Zero)
+                        {
+                            agent_control_v3 += walkControl;
+                            m_movementflag |= (uint)Dir_ControlFlags.DIR_CONTROL_FLAG_FORWARD;
+                            update_movementflag = true;
+                        }
+                    }
+
                     //Paupaw:Do Proper PID for Autopilot here
                     if (bResetMoveToPosition)
                     {
@@ -2154,7 +2169,7 @@ namespace Halcyon.Region.Framework.Scenes
                         bAllowUpdateMoveToPosition = false;
                     }
 
-                    if (bAllowUpdateMoveToPosition && (m_moveToPositionInProgress && !m_autopilotMoving))
+                    if (bAllowUpdateMoveToPosition && m_moveToPositionInProgress)
                     {
                         //Check the error term of the current position in relation to the target position
                         if (IsAtTarget(m_moveToPositionTarget))
@@ -2300,38 +2315,163 @@ namespace Halcyon.Region.Framework.Scenes
             m_scene.StatsReporter.AddAgentTime(Environment.TickCount - m_perfMonMS);
         }
 
-        public void DoAutoPilot(uint not_used, Vector3 Pos, IClientAPI remote_client)
+        #region Click-to-walk
+
+        /// <summary>Whether a click-to-walk is under way (for tests and diagnostics).</summary>
+        internal bool AutoWalkActive
         {
-            if (IsChildAgent || IsInTransit)
+            get { lock (m_autoWalkLock) return m_autoWalk != null; }
+        }
+
+        /// <summary>The seconds of a steady clock the walk's rules are measured on.</summary>
+        private static double AutoWalkNow()
+        {
+            return System.Diagnostics.Stopwatch.GetTimestamp() / (double)System.Diagnostics.Stopwatch.Frequency;
+        }
+
+        /// <summary>
+        /// The viewer's "Go here" (and an automated client's AutoPilot call): the <c>autopilot</c> generic message, three decimal strings with the target's global position. The avatar walks (runs when always-run is on, flies
+        /// when it is flying) in a straight line to the target and stops within <see cref="AutoWalk.ArrivalTolerance"/> of it, or sooner by one of the rules of <see cref="AutoWalk"/> and <see cref="StopAutoWalk"/>. There is no
+        /// path-finding: a wall in the way stops the avatar in front of it. An agent can only walk itself: the message is taken only from this avatar's own client. A flood of messages is cut off (<see cref="AutoWalkRequestsPerWindow"/> in
+        /// <see cref="AutoWalkRequestWindow"/>), and a request that cannot be a place in or beside this region is ignored with one debug line.
+        /// </summary>
+        public void HandleAutopilotMessage(object sender, string method, List<string> args)
+        {
+            if (!ReferenceEquals(sender, m_controllingClient))
             {
-                m_log.Info("[SCENE PRESENCE]: DoAutoPilot: Request from child agent ignored - " + this.UUID.ToString());
+                m_log.DebugFormat("[AUTOWALK]: {0}: ignored an autopilot request that did not come from the avatar's own client", UUID);
                 return;
             }
 
-            //m_log.Debug("[SCENE PRESENCE]: DoAutoPilot: Auto-move " + this.UUID.ToString() + " to " + Pos.ToString());
-            m_autopilotMoving = true;
-            m_autoPilotTarget = Pos;
-            m_sitAtAutoTarget = false;
-            PrimitiveBaseShape proxy = PrimitiveBaseShape.Default;
-            //proxy.PCode = (byte)PCode.ParticleSystem;
+            if (m_isChildAgent || IsInTransit)
+            {
+                m_log.DebugFormat("[AUTOWALK]: {0}: ignored an autopilot request from a child agent or one in transit", UUID);
+                return;
+            }
 
-            proxyObjectGroup = new SceneObjectGroup(UUID, Pos, Rotation, proxy, false);
-            proxyObjectGroup.AttachToScene(m_scene, false);
-            
-            // Commented out this code since it could never have executed, but might still be informative.
-//            if (proxyObjectGroup != null)
-//            {
-                proxyObjectGroup.SendGroupFullUpdate(PrimUpdateFlags.ForcedFullUpdate);
-                remote_client.SendSitResponse(proxyObjectGroup.UUID, Vector3.Zero, Quaternion.Identity, true, Vector3.Zero, Vector3.Zero, false);
-                m_scene.DeleteSceneObject(proxyObjectGroup, false);
-//            }
-//            else
-//            {
-//                m_autopilotMoving = false;
-//                m_autoPilotTarget = Vector3.Zero;
-//                ControllingClient.SendAlertMessage("Autopilot cancelled");
-//            }
+            if (!m_autoWalkRequests.TryTake(UUID, AutoWalkRequestsPerWindow))
+            {
+                m_log.DebugFormat("[AUTOWALK]: {0}: ignored an autopilot request: more than {1} in {2} s", UUID, AutoWalkRequestsPerWindow, AutoWalkRequestWindow.TotalSeconds);
+                return;
+            }
+
+            Utils.LongToUInts(Scene.RegionInfo.RegionHandle, out uint regionX, out uint regionY);
+            if (!AutoWalk.TryParse(args, regionX, regionY, out Vector3 target, out string refusal))
+            {
+                m_log.DebugFormat("[AUTOWALK]: {0}: ignored an autopilot request: {1}", UUID, refusal);
+                return;
+            }
+
+            JoltCharacter physActor = PhysicsActor;
+            if (physActor == null || m_posInfo.Parent != null || m_sittingGround || !m_allowMovement)
+            {
+                m_log.DebugFormat("[AUTOWALK]: {0}: ignored an autopilot request: the avatar is sitting or cannot move", UUID);
+                return;
+            }
+
+            StopMoveToTarget();   // a script's llMoveToTarget on an attachment is replaced by the walk
+            AutoWalk walk = new AutoWalk(AbsolutePosition, target, AutoWalkNow());
+            lock (m_autoWalkLock)
+            {
+                m_autoWalk = walk;   // a walk under way is replaced
+                m_autoWalkDirection = Vector3.Zero;
+            }
+            m_log.DebugFormat(System.Globalization.CultureInfo.InvariantCulture, "[AUTOWALK]: {0} walks to <{1:0.0}, {2:0.0}, {3:0.0}>", UUID, target.X, target.Y, target.Z);
+            UpdateAutoWalk();
         }
+
+        /// <summary>
+        /// Ends a click-to-walk, if there is one. <paramref name="halt"/> is whether the avatar is also stopped (as when a held key is let go) and not left to whatever ends the walk, a movement key of the owner's, a sit
+        /// or a crossing, to set the movement itself.
+        /// </summary>
+        private void StopAutoWalk(string reason, bool halt)
+        {
+            lock (m_autoWalkLock)
+            {
+                if (m_autoWalk == null)
+                    return;
+                m_autoWalk = null;
+                m_autoWalkDirection = Vector3.Zero;
+            }
+
+            m_log.DebugFormat("[AUTOWALK]: {0}: ended: {1}", UUID, reason);
+
+            if (halt && PhysicsActor != null)
+            {
+                m_movementflag &= ~PrimaryMovements;
+                AddNewMovement(Vector3.Zero, m_bodyRot);
+                UpdateMovementAnimations();
+                SendTerseUpdateToAllClients();
+            }
+        }
+
+        /// <summary>
+        /// One frame of a click-to-walk: checks what ends it, and otherwise applies the direction to the target the way a held movement key does (<see cref="AddNewMovement"/>: same speed, physics and animations).
+        /// </summary>
+        private void UpdateAutoWalk()
+        {
+            AutoWalk walk;
+            lock (m_autoWalkLock)
+                walk = m_autoWalk;
+            if (walk == null)
+                return;
+
+            JoltCharacter physActor = PhysicsActor;
+            if (m_isChildAgent || IsInTransit || physActor == null || m_posInfo.Parent != null || m_sittingGround || !m_allowMovement)
+            {
+                StopAutoWalk("the avatar crossed, sat, left or cannot move", false);
+                return;
+            }
+
+            AutoWalkStep step = walk.Step(AbsolutePosition, AutoWalkNow(), physActor.Flying);
+            if (step.Outcome != AutoWalkOutcome.Walking)
+            {
+                StopAutoWalk(step.Outcome.ToString(), true);
+                return;
+            }
+
+            lock (m_autoWalkLock)
+            {
+                if (m_autoWalk != walk)
+                    return;   // replaced or ended on another thread meanwhile
+                m_autoWalkDirection = step.Direction;
+            }
+
+            ApplyAutoWalk(m_bodyRot);
+        }
+
+        /// <summary>
+        /// The control a click-to-walk gives this frame, as the vector in the avatar's own frame that a held key would give (zero when there is no walk): <see cref="HandleAgentUpdate"/> adds it when the viewer's
+        /// update holds no key, so the viewer's idle updates do not undo the walk; the avatar keeps the facing its viewer gave it and walks sideways or backwards to the target if it must.
+        /// </summary>
+        private Vector3 AutoWalkControl(Quaternion bodyRotation)
+        {
+            Vector3 direction;
+            lock (m_autoWalkLock)
+            {
+                if (m_autoWalk == null)
+                    return Vector3.Zero;
+                direction = m_autoWalkDirection;
+            }
+            if (direction == Vector3.Zero)
+                return Vector3.Zero;
+            return direction * Quaternion.Inverse(bodyRotation);
+        }
+
+        private void ApplyAutoWalk(Quaternion bodyRotation)
+        {
+            Vector3 control = AutoWalkControl(bodyRotation);
+            if (control == Vector3.Zero)
+                return;
+
+            uint before = m_movementflag;
+            m_movementflag = (m_movementflag & ~PrimaryMovements) | (uint)Dir_ControlFlags.DIR_CONTROL_FLAG_FORWARD;
+            AddNewMovement(control, bodyRotation);
+            if (before != m_movementflag)
+                UpdateMovementAnimations();
+        }
+
+        #endregion
 
         public void DoMoveToPosition(Object sender, string method, List<String> args)
         {
@@ -2373,55 +2513,6 @@ namespace Halcyon.Region.Framework.Scenes
         {
             m_moveToPositionInProgress = false;
             m_moveToPositionTarget = Vector3.Zero;
-        }
-
-        private void CheckAtSitTarget()
-        {
-            // m_log.Debug("[SCENE PRESENCE]: " + Util.GetDistanceTo(AbsolutePosition, m_autoPilotTarget).ToString());
-            if (Util.GetDistanceTo(AbsolutePosition, m_autoPilotTarget) <= 1.5)
-            {
-                if (m_sitAtAutoTarget)
-                {
-                    SceneObjectPart part = GetSitTargetPart();
-                    if (part != null)
-                    {
-                        lock (m_posInfo)
-                        {
-                            if (m_posInfo.Parent != null)
-                            {
-                                m_log.ErrorFormat("[SCENE PRESENCE]: CheckAtSitTarget {0} while already sitting on {1}.", m_autoPilotTarget.ToString(), m_posInfo.Parent.UUID.ToString());
-                            }
-                            else
-                            {
-                                m_requestedSitTargetUUID = UUID.Zero;
-                                m_requestedSitTargetID = 0;
-                                SetAgentPositionInfo(null, false, part.AbsolutePosition, null, Vector3.Zero, m_velocity);
-                            }
-                        }
-                        SceneView.SendFullUpdateToAllClients();
-                    }
-                }
-                    /*
-                else
-                {
-                    //ControllingClient.SendAlertMessage("Autopilot cancelled");
-                    //SendTerseUpdateToAllClients();
-                    //PrimitiveBaseShape proxy = PrimitiveBaseShape.Default;
-                    //proxy.PCode = (byte)PCode.ParticleSystem;
-                    ////uint nextUUID = m_scene.NextLocalId;
-
-                    //proxyObjectGroup = new SceneObjectGroup(m_scene, m_scene.RegionInfo.RegionHandle, UUID, nextUUID, m_autoPilotTarget, Quaternion.Identity, proxy);
-                    //if (proxyObjectGroup != null)
-                    //{
-                        //proxyObjectGroup.SendGroupFullUpdate();
-                        //ControllingClient.SendSitResponse(UUID.Zero, m_autoPilotTarget, Quaternion.Identity, true, Vector3.Zero, Vector3.Zero, false);
-                        //m_scene.DeleteSceneObject(proxyObjectGroup);
-                    //}
-                }
-                */
-                m_autoPilotTarget = Vector3.Zero;
-                m_autopilotMoving = false;
-            }
         }
 
         public event StandUpDelegate OnMustReleaseControls;
@@ -2797,9 +2888,6 @@ namespace Halcyon.Region.Framework.Scenes
                 // HandleAgentSit itself after it gets to the location
                 // It doesn't get to the location until we've moved them there though
                 // which happens in HandleAgentSit :P
-                m_autopilotMoving = false;
-                m_autoPilotTarget = offset;
-                m_sitAtAutoTarget = false;
             }
 
             //we're sitting on a prim, so definitely not on the ground anymore
@@ -2898,19 +2986,18 @@ namespace Halcyon.Region.Framework.Scenes
         {
             SceneObjectPart part = m_scene.GetSceneObjectPart(m_requestedSitTargetID);
 
-            if (m_sitAtAutoTarget || !m_autopilotMoving)
+            if (part == null)
             {
-                if (part == null)
-                {
-                    m_log.Warn("[SCENE PRESENCE]: Sit requested on unknown object: " + m_requestedSitTargetID);
-                    return;
-                }
-                // First, remove the PhysicsActor so it doesn't mess with anything that happens below
-                RemoveFromPhysicalScene();
-                Velocity = Vector3.Zero;
-                m_animPersistUntil = 0;    // abort any timed animation
-                TrySetMovementAnimation(sitAnimation);
+                m_log.Warn("[SCENE PRESENCE]: Sit requested on unknown object: " + m_requestedSitTargetID);
+                return;
             }
+
+            StopAutoWalk("a sit", false);
+            // First, remove the PhysicsActor so it doesn't mess with anything that happens below
+            RemoveFromPhysicalScene();
+            Velocity = Vector3.Zero;
+            m_animPersistUntil = 0;    // abort any timed animation
+            TrySetMovementAnimation(sitAnimation);
         }
 
         /// <summary>
@@ -3365,6 +3452,8 @@ namespace Halcyon.Region.Framework.Scenes
 
             if ((!IsChildAgent) && !(IsInTransit))
             {
+                UpdateAutoWalk();
+
                 if (m_movementflag != 0) // scripted movement (?)
                 {
                     lock (m_posInfo)
@@ -4798,6 +4887,8 @@ namespace Halcyon.Region.Framework.Scenes
             m_DrawDistance = drawDistance;
             m_controllingClient = mockClient;
             m_uuid = mockClient.AgentId;
+            SetDirectionVectors();
+            SetDirectionFlags();
         }
 
         public IEnumerable<UUID> CollectAttachmentItemIds()

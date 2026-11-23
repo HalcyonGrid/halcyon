@@ -458,8 +458,6 @@ namespace Halcyon.Testing
 
         public event SetScriptRunning OnSetScriptRunning;
 
-        public event UpdateVector OnAutoPilotGo;
-
         public event TerrainUnacked OnUnackedTerrain;
 
         public event ActivateGestures OnActivateGestures;

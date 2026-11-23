@@ -6264,7 +6264,7 @@ namespace Halcyon.Region.Framework.Scenes
 
         internal bool AvatarIsInTransitOnPrim(UUID uuid)
         {
-            return m_transitController.AvatarIsInTransitOnPrim(uuid);
+            return m_transitController?.AvatarIsInTransitOnPrim(uuid) ?? false;
         }
     }
 }

@@ -795,6 +795,18 @@ and is served through `ViewerAsset`; a cancel gets no answer), `ServableBakeTest
 - [ ] **HTTP textures off: scene textures stay grey, bakes load.** In each viewer set the debug setting `ImagePipelineUseHTTP` to 0 (Firestorm's Develop menu has it too), relog and look around: scene textures **stay grey; this is expected**, avatars' bakes still load, and the region's log has one Debug line per circuit that names the agent. Switch it back on and relog: the scene loads.
 - [ ] **A log-in with a cache hit.** Log in as the account you changed outfit on and changed back (so the bake cache names an older bake than your current appearance), with an empty viewer cache: your own avatar is not grey when you arrive.
 
+### Brief 65: click-to-walk (the viewer's "Go here")
+
+Automated: `AutoWalkTests` and `AutoWalkPresenceTests` (the decoding of the `autopilot` message, the arrival, stuck and time rules, the cancelling by a movement key, the stop control, who may ask and how often) and `AutopilotTests` (a headless viewer's `AutoPilotLocal`: it ends within a metre of the target, in a straight line, in a plausible time, runs when Always Run is on, stops on a movement control, and stops in front of a wall). What a person sees is the owner's check, with **Firestorm's OpenSim build** and **Cool VL Viewer**, on ground with a wall or a building to walk round; the walk is a straight line and does not find a way.
+
+- [ ] **Go here across a room.** Right-click the floor on the far side of a room (or open ground), choose Go Here (Firestorm: the land menu's Walk To / Go Here entry): the avatar walks there in a straight line with the walk animation, and stops about a metre short of the spot, standing, with no sliding. Turn Always Run on and do it again: the avatar runs.
+- [ ] **Go here behind a wall.** Pick a spot on the other side of a wall (or a building) in line with the avatar: the avatar walks up to the wall and stops there, a few seconds after it touches it. It does not go round, and it does not go through. **This is how it is meant to be** (no wayfinding yet); say if it does anything else (jitters against the wall for longer than about five seconds, walks along it).
+- [ ] **A key cancels it.** Start a Go Here to a spot twenty metres away and, while the avatar walks, tap an arrow key (or W): the avatar stops at once and does not resume; click again and it walks again. Clicking the ground with Go Here again while walking turns it to the new spot.
+- [ ] **Sit and teleport cancel it.** Start a Go Here and sit on a prim (or teleport within the region): the avatar does not walk on after it sits, and does not run off after the teleport.
+- [ ] **Double-click to walk is unchanged.** Double-click the ground (Firestorm: Preferences > Move & View > "Double-click to walk"/the Move menu): the viewer walks the avatar itself, as before; it stops at the spot or a wall as before.
+- [ ] **Towards the border.** Pick a spot in the next region (the map, or a point past the border): the avatar walks to the border and crosses it as for a held key, then stands in the next region; it does not walk on to the spot there (not built). Note what you see.
+- [ ] **Flying.** Fly, then Go Here at a spot above the ground: the avatar flies there in a straight line (note whether the viewer's own flight controls differ).
+
 ### Brief 31: TLS in front of the grid (ADR 0030)
 
 Automated: `TlsViewerTests` (the pinned Caddy in `tls internal` mode in the layout of ADR 0030 decision 9, two host names and a route per region process; a headless viewer logs in over

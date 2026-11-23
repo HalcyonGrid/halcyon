@@ -793,7 +793,6 @@ namespace Halcyon.Framework
         event ScriptReset OnScriptReset;
         event GetScriptRunning OnGetScriptRunning;
         event SetScriptRunning OnSetScriptRunning;
-        event UpdateVector OnAutoPilotGo;
 
         event TerrainUnacked OnUnackedTerrain;
         event ActivateGestures OnActivateGestures;
