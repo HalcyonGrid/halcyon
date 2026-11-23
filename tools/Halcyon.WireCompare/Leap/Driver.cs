@@ -125,6 +125,7 @@ namespace Halcyon.WireCompare.Leap
         private readonly Channel<(ScenarioFile scenario, int runs)> _requests = Channel.CreateBounded<(ScenarioFile, int)>(1);
         private readonly object _gate = new object();
         private bool _hasFsTest;
+        private bool _hasHarness;
         private string _viewerBuild = "unknown";
         private string _gridLabel = GridLabels.Other;
         private string _wirePump;
@@ -190,8 +191,10 @@ namespace Halcyon.WireCompare.Leap
             _hasFsTest = apis.Contains(ViewerApi.FsTestPump);
             if (_hasFsTest)
             {
-                (int version, string viewer) = await _api.VersionAsync(cancellation).ConfigureAwait(false);
-                if (version != ViewerApi.FsTestVersion)
+                FsVersion found = await _api.VersionAsync(cancellation).ConfigureAwait(false);
+                string viewer = found.Viewer;
+                _hasHarness = found.Harness == 1;
+                if (found.Version != ViewerApi.FsTestVersion)
                 {
                     _options.Log.WriteLine("halcyon-wire drive: the viewer's FSTest is not version " + ViewerApi.FsTestVersion.ToString(CultureInfo.InvariantCulture) + " (the contract this driver speaks).");
                     return Driver.Fault;

@@ -28,7 +28,7 @@ namespace Halcyon.WireCompare.Tests
     /// uses (<c>LLLeap</c>, <c>LLAgent</c>, <c>LLCommandDispatcher</c>, <c>LLAppViewer</c>) and the patch's <c>FSTest</c> as the contract (version 1, with <c>region_seq</c>) says, including the deferred reply of <c>move</c>, the
     /// <c>/wire</c> command events and the <c>record</c> events, and can be made to misbehave. It is built from the contract and the stock sources as read, **not from a real viewer**: nothing it does has been seen to match one.
     /// </summary>
-    internal sealed class FakeViewer : IAsyncDisposable
+    internal sealed partial class FakeViewer : IAsyncDisposable
     {
         public const string ReplyPump = "4f7c0d1e-reply";
         public const string CommandPump = "9a8b-leap";
@@ -362,7 +362,12 @@ namespace Halcyon.WireCompare.Tests
             switch (op)
             {
                 case "version":
-                    Reply(data, Map(("ok", true), ("version", FsTestVersion), ("viewer", ViewerBuild)));
+                    {
+                        Dictionary<string, object> version = Map(("ok", true), ("version", FsTestVersion), ("viewer", ViewerBuild));
+                        if (HarnessVersion != 0)
+                            version["harness"] = HarnessVersion;
+                        Reply(data, version);
+                    }
                     break;
                 case "status":
                     Reply(data, Map(("ok", true), ("grid", Grid), ("in_world", InWorld), ("moving", _pendingMove != null), ("recording", RecordPump != null)));
@@ -400,6 +405,12 @@ namespace Halcyon.WireCompare.Tests
                     Reply(data, Map(("ok", true)));
                     break;
                 default:
+                    if (op != null && op.StartsWith("harness_", StringComparison.Ordinal))
+                    {
+                        HandleHarness(op, data);
+                        break;
+                    }
+
                     Reply(data, Map(("ok", false), ("error", "unknown op")));
                     break;
             }
