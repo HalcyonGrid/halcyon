@@ -106,9 +106,11 @@
     # Use terrain texture for maptiles if true, use shaded green if false.
     #TextureOnMapTile = false
 
-    # Maximum scale on any axis of any prim.
+    # Maximum scale on any axis of any prim. The region definition's nonphysical_prim_max replaces it (see "Prim limits" in docs/viewer-support.md).
+    #  Announced to viewers as OpenSimExtras.MaxPrimScale, per region (docs/viewer-support.md).
     NonPhysicalPrimMax = 256
-    # Maximum scale on any axis that a physical prim can be.
+    # Maximum scale on any axis that a physical prim can be. Announced as OpenSimExtras.MaxPhysPrimScale; a
+    #  viewer's edit tool does not read it (it shows it in the region info floater only).
     PhysicalPrimMax = 10
     # Enforce the above rules? (BUG: On a casual review these three rules
     #  don't seem to be consistently enforced.)
@@ -649,6 +651,12 @@
     #public_url = "http://pages.example.org:8009"
 
 [Economy]
+    # The symbol shown beside amounts in messages ("You paid hal$10.") and announced to the viewer
+    #  (SimulatorFeatures OpenSimExtras.currency, which the viewer shows in place of its own OS$).
+    #  A per-grid setting that the user server must say too: its currency_symbol in UserServer_Config.xml
+    #  (the login screen). Set both to the same text (docs/configuration.md, "The currency symbol").
+    #CurrencySymbol = "hal$"
+
     # Money Unit fee to upload textures, animations etc
     PriceUpload = 0
 
@@ -771,6 +779,12 @@
     #DestinationGuideURI="http://192.168.147.100/destinations"
     # Are mesh-based objects allowed on this region?
     #MeshEnabled=true
+    # Does the grid support exporting objects, so that a creator may allow others to export one (the viewer's
+    #  Export checkbox, shown for an object you created)? Sent to viewers as OpenSimExtras.ExportSupported.
+    #  Default true. false: viewers hide the checkbox and let a user export only what they own and created
+    #  (the Second Life rule). The server cannot stop a viewer that ignores it either way
+    #  (docs/viewer-support.md, "Export permission and ExportSupported").
+    #ExportSupported=true
 
     # Which sit target offset calculation to use.
     # "SecondLife" (Match SL as of Second Life Server 18.11.09.521593 and possibly much earlier.)
