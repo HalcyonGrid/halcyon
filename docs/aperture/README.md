@@ -76,9 +76,9 @@ Each server is a section of its own, named in `Servers`:
 
 ## Moving from the C++ Aperture
 
-Replace `aperture.exe` with the `aperture` of this release and keep its place and its port. **For this release only**, if
+Replace `aperture.exe` with the `aperture` of this release and keep its place and its port. **Until 11.0** (every 10.x release does this), if
 there is no `aperture.toml` and an `aperture.cfg` is beside the executable, Aperture reads the old file and logs a warning
-that tells you to move to the new one. Do the move; the next release will not read `aperture.cfg`.
+that tells you to move to the new one. Do the move; 11.0 will not read `aperture.cfg`.
 
 | `aperture.cfg` | `aperture.toml` |
 | --- | --- |

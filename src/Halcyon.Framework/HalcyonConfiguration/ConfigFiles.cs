@@ -6,7 +6,7 @@ using log4net;
 namespace Halcyon.Configuration
 {
     /// <summary>
-    /// Opens a configuration file in whichever form it exists (ADR 0016): TOML, or for one release the INI it replaces,
+    /// Opens a configuration file in whichever form it exists (ADR 0016): TOML, or, until 11.0, the INI it replaces,
     /// read by <see cref="LegacyIniConfigSource"/> with a deprecation warning that names the converter.
     /// </summary>
     public static class ConfigFiles
@@ -69,7 +69,7 @@ namespace Halcyon.Configuration
         /// <summary>The one deprecation line, logged each time a legacy file is read.</summary>
         public static void WarnLegacy(string path)
         {
-            m_log.WarnFormat("[CONFIG] {0} is in the old INI format, which is read for this release only. Convert it with: Halcyon --convert-config {0}",
+            m_log.WarnFormat("[CONFIG] {0} is in the old INI format, which is read until Halcyon 11.0 (every 10.x release still reads it). Convert it with: Halcyon --convert-config {0}",
                 Path.GetFullPath(path));
         }
     }

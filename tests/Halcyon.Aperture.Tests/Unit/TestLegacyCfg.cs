@@ -3,7 +3,7 @@ using System.Linq;
 using NUnit.Framework;
 
 namespace Halcyon.Aperture.Tests.Unit {
-	/// <summary>The old aperture.cfg of the C++ Aperture, read for one release (ADR 0027 point 6).</summary>
+	/// <summary>The old aperture.cfg of the C++ Aperture, read until 11.0 (ADR 0027 point 6, ADR 0047 point 7).</summary>
 	[TestFixture]
 	public class TestLegacyCfg {
 		// aperture.sample.cfg from HalcyonGrid/aperture (fa9c7b1), with the placeholders filled in.

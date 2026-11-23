@@ -103,13 +103,13 @@ namespace Halcyon
                     else if (extension == ConfigFiles.LegacyExtension
                              && !File.Exists(Path.ChangeExtension(filePath, ConfigFiles.TomlExtension)))
                     {
-                        // The old form, for one release, unless the converted file is there.
+                        // The old form, until 11.0, unless the converted file is there.
                         ReadConfig("drop-in file", filePath, m_config);
                     }
                 }
             }
 
-            // The main file: Halcyon.toml (or whatever -config names), or for one release the Halcyon.ini beside it.
+            // The main file: Halcyon.toml (or whatever -config names), or, until 11.0, the Halcyon.ini beside it.
             configFileExists = ReadConfig("main file", ApplicationBase.iniFilePath, m_config);
 
             if (!configFileExists)
@@ -163,7 +163,7 @@ namespace Halcyon
         }
 
         /// <summary>
-        /// Reads one configuration file into the running configuration: TOML, or an INI file for one release
+        /// Reads one configuration file into the running configuration: TOML, or an INI file until 11.0
         /// (an explicit name ending in .ini, or the .ini beside a .toml that is not there).
         /// </summary>
         /// <param name="layer">What the file is, for the log</param>

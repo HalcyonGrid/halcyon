@@ -39,7 +39,7 @@ repairs what was missed.
 The answers carry no header that names the process: the region neither probes the service nor re-sends registrations when a copy
 restarts (ADR 0034; ADR inventory/0003's `X-Halcyon-Instance` is removed). `TEST` is kept for operators.
 
-An incompatible change adds a route and keeps this one for a release; `TEST` says which version a service speaks.
+An incompatible change adds a route and keeps this one until 11.0; `TEST` says which version a service speaks.
 
 ### The region's side
 

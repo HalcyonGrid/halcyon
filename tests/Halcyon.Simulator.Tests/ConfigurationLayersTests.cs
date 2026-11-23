@@ -182,6 +182,8 @@ namespace Halcyon.Simulator.Tests
 
             Assert.That(Key(config), Is.EqualTo("old"));
             Assert.That(Messages(Level.Warn), Has.Some.Contain("old INI format").And.Contain("--convert-config"));
+            Assert.That(Messages(Level.Warn), Has.Some.Contain("until Halcyon 11.0"), "ADR 0047 point 7: the promise is until 11.0, not one release");
+            Assert.That(Messages(Level.Warn), Has.None.Contain("this release only"));
             Assert.That(ApplicationBase.iniFilePath, Does.EndWith("Halcyon.toml"), "the console's save writes the new form");
         }
 

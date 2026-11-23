@@ -112,7 +112,7 @@ namespace Halcyon.Aperture {
 				BeginShutdown();
 			});
 
-			// Read in the ini file; or, for one release, the old aperture.cfg of the C++ Aperture if there is no ini file.
+			// Read in the ini file; or, until 11.0, the old aperture.cfg of the C++ Aperture if there is no ini file.
 			var iniFound = ReadConfigurationFromINI(configSource);
 			var legacyFile = Path.Combine(EXECUTABLE_DIRECTORY, ApertureSettings.LEGACY_FILE_NAME);
 
@@ -135,7 +135,7 @@ namespace Halcyon.Aperture {
 				settings = ApertureSettings.FromIni(configSource);
 			}
 			else if (File.Exists(legacyFile)) {
-				LOG.Warn($"There is no aperture.toml, so the old {legacyFile} is being read instead. This works for one release only: " +
+				LOG.Warn($"There is no aperture.toml, so the old {legacyFile} is being read instead. This works until 11.0 only: " +
 					"move its settings to aperture.toml (aperture.sample.toml shows how; docs/aperture/README.md has the table).");
 				settings = ApertureSettings.FromLegacyCfg(File.ReadAllText(legacyFile), LOG.Warn);
 			}
@@ -236,7 +236,7 @@ namespace Halcyon.Aperture {
 			foreach (var path in new[] { Path.GetFullPath(iniFileName), Path.GetFullPath(Path.Combine(EXECUTABLE_DIRECTORY, iniFileName)) }.Distinct()) {
 				try {
 					LOG.Info($"Attempting to read configuration file {path}");
-					// aperture.toml; for one release the aperture.ini beside it when there is no .toml. A name
+					// aperture.toml; until 11.0 the aperture.ini beside it when there is no .toml. A name
 					// that ends in .ini is read as the old format.
 					var file = ConfigFiles.OpenWithLegacyFallback(path);
 					if (file == null) {
