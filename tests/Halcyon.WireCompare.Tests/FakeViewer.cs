@@ -155,7 +155,7 @@ namespace Halcyon.WireCompare.Tests
         }
 
         /// <summary>One <c>record</c> event of the patch, in its contract's shape.</summary>
-        public void Record(double[] position, double[] predicted, long packet, int regionSeq = 0, bool stale = false, bool full = false, double t = 1.7e15, double? correction = null)
+        public void Record(double[] position, double[] predicted, long packet, int regionSeq = 0, bool stale = false, bool full = false, double t = 1.7e15, double? correction = null, double timeDilation = 1.0)
         {
             string pump = RecordPump ?? throw new InvalidOperationException("not recording");
             double dx = position[0] - predicted[0];
@@ -174,7 +174,7 @@ namespace Halcyon.WireCompare.Tests
                 ["rot"] = new List<object> { 0.0, 0.0, 0.0, 1.0 },
                 ["predicted"] = predicted.Cast<object>().ToList(),
                 ["correction"] = correction ?? Math.Sqrt(dx * dx + dy * dy + dz * dz),
-                ["time_dilation"] = 1.0,
+                ["time_dilation"] = timeDilation,
             });
         }
 

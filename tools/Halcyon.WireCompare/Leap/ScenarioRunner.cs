@@ -362,21 +362,32 @@ namespace Halcyon.WireCompare.Leap
         private void Take(LlsdMap e, ViewerUpdateTracker tracker)
         {
             ViewerEvent parsed = ViewerApi.ParseRecord(e);
-            ViewerUpdateRecord record = parsed == null ? null : tracker.Next(parsed);
+            // The wall clock leaves here as a time of the log's own and is gone from the signature: a time that cannot be a clock is dropped with the event, before the tracker sees it.
+            if (parsed == null || !double.IsFinite(parsed.TimeMicros) || parsed.TimeMicros < 0 || parsed.TimeMicros > 9e15)
+            {
+                _badEvents++;
+                return;
+            }
+
+            ViewerUpdateRecord record = tracker.Next(parsed);
             if (record == null)
             {
                 _badEvents++;
                 return;
             }
 
-            // The wall clock leaves here as a time of the log's own and is gone from the signature: a time that cannot be a clock is dropped with the event.
-            if (parsed.TimeMicros < 0 || parsed.TimeMicros > 9e15)
+            try
             {
+                _log.Viewer((long)parsed.TimeMicros, record);
+            }
+            catch (InvalidOperationException)
+            {
+                // The line writer refused a record that is not in the closed shape: the tracker's bounds keep one from getting here, and whatever does is one event dropped, never the end of the run (an exception out of the collector is
+                // rethrown when the run cleans up and would end the driver).
                 _badEvents++;
                 return;
             }
 
-            _log.Viewer((long)parsed.TimeMicros, record);
             _viewerRecords++;
         }
 

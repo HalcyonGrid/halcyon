@@ -92,8 +92,8 @@ namespace Halcyon.WireCompare.Signature
     /// </summary>
     internal sealed class ViewerUpdateRecord : SignatureRecord
     {
-        /// <summary>The farthest the viewer's own position may be from the prediction before the update is a teleport or a change of frame (a snap) and not a correction.</summary>
-        public const double SnapMetres = 50;
+        /// <summary>The farthest the viewer's own position may be from the prediction, or from the previous applied position, before the update is a teleport or a change of frame (a snap) and not a correction. A walk's correction is metres at most; a seat or a local teleport is a frame change at any distance, so the bound is small.</summary>
+        public const double SnapMetres = 5;
 
         /// <summary>The most circuit changes a run may hold (the viewer's counter, never more than the circuits one session meets).</summary>
         public const int MaxRegionSeq = 100_000;

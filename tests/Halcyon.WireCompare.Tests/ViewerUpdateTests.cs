@@ -146,9 +146,9 @@ namespace Halcyon.WireCompare.Tests
         {
             ViewerUpdateTracker t = new ViewerUpdateTracker();
             t.Next(Event(At(0), At(0)));
-            ViewerUpdateRecord r = t.Next(Event(At(49), At(0), packet: 5001));
+            ViewerUpdateRecord r = t.Next(Event(At(4.9), At(0), packet: 5001));
             Assert.That(r.Snap, Is.False);
-            Assert.That(r.Correction.Value, Is.EqualTo(49).Within(1e-9));
+            Assert.That(r.Correction.Value, Is.EqualTo(4.9).Within(1e-9));
         }
 
         [Test]
@@ -192,6 +192,82 @@ namespace Halcyon.WireCompare.Tests
             Assert.That(t.Next(bad), Is.Null);
             Assert.That(t.Dropped, Is.EqualTo(7));
             Assert.That(t.Next(Event(At(0), At(0))).StartsOrigin, Is.True, "a dropped event changed nothing");
+        }
+
+        // ---- A frame change inside the old snap distance (F5): a seat, a local teleport ----
+
+        [Test]
+        public void An_avatar_that_sits_near_the_region_corner_is_a_snap_and_the_stays_origin_and_distance_are_not_written()
+        {
+            // The reviewer's numbers: the avatar stood at (20, 20, 25); the seat's frame puts its position at (0.2, 0, 0.4) in the parent's frame, and the viewer's prediction is still in the old frame: a "correction" of 37.4 m.
+            ViewerUpdateTracker t = new ViewerUpdateTracker();
+            t.Next(Event(new[] { 20.0, 20.0, 25.0 }, new[] { 20.0, 20.0, 25.0 }));
+            ViewerUpdateRecord seated = t.Next(Event(new[] { 0.2, 0.0, 0.4 }, new[] { 20.0, 20.0, 25.0 }, packet: 5001));
+            Assert.That(seated.Snap, Is.True);
+            Assert.That(seated.Position, Is.Null);
+            Assert.That(seated.Predicted, Is.Null);
+            Assert.That(seated.Correction, Is.Null);
+            string line = Line(seated);
+            Assert.That(line, Does.Not.Contain("-19.8").And.Not.Contain("37.4").And.Not.Contain("\"pos\"").And.Not.Contain("\"corr\""));
+            ViewerUpdateRecord after = t.Next(Event(new[] { 0.3, 0.0, 0.4 }, new[] { 0.2, 0.0, 0.4 }, packet: 5002));
+            Assert.That(after.StartsOrigin, Is.True, "the seat's frame is a new stay");
+            Assert.That(t.Next(Event(new[] { 0.35, 0.0, 0.4 }, new[] { 0.3, 0.0, 0.4 }, packet: 5003)).Position, Is.EqualTo(new[] { 0.05f, 0f, 0f }).Within(1e-5));
+        }
+
+        [Test]
+        public void A_local_teleport_and_any_jump_beyond_the_bound_is_a_snap_even_when_the_viewer_predicted_it()
+        {
+            ViewerUpdateTracker t = new ViewerUpdateTracker();
+            t.Next(Event(At(0), At(0)));
+            ViewerUpdateRecord moved = t.Next(Event(At(30, 12, 0), At(30, 12, 0), packet: 5001));
+            Assert.That(moved.Snap, Is.True, "a 32 m move with no correction at all is a frame change or a teleport");
+            Assert.That(Line(moved), Does.Not.Contain("\"pos\"").And.Not.Contain("\"pred\"").And.Not.Contain("\"corr\""));
+        }
+
+        [Test]
+        public void A_correction_beyond_the_bound_is_never_written_as_a_number_and_a_walk_still_is()
+        {
+            ViewerUpdateTracker t = new ViewerUpdateTracker();
+            t.Next(Event(At(0), At(0)));
+            Assert.That(t.Next(Event(At(1), At(0.2), packet: 5001)).Position, Is.Not.Null, "a walk's step and a correction of under a metre");
+            Assert.That(t.Next(Event(At(2.5), At(1.1), packet: 5002)).Position, Is.Not.Null);
+            ViewerUpdateRecord big = t.Next(Event(At(3), At(9), packet: 5003));
+            Assert.That(big.Snap, Is.True, "a correction of 6 m is larger than any avatar's walk");
+            Assert.That(big.Correction, Is.Null);
+            Assert.That(ViewerUpdateRecord.SnapMetres, Is.LessThanOrEqualTo(5));
+        }
+
+        // ---- Numbers a hostile or buggy viewer sends (F6) ----
+
+        [Test]
+        public void Events_with_numbers_no_avatar_has_are_dropped_and_none_can_reach_the_writers_limit()
+        {
+            ViewerUpdateTracker t = new ViewerUpdateTracker();
+            ViewerEvent dilated = Event(At(0), At(0));
+            dilated.TimeDilation = 1e9;
+            Assert.That(t.Next(dilated), Is.Null, "a time dilation is 0 to 1 (a little more with a clock fault)");
+            ViewerEvent negative = Event(At(0), At(0));
+            negative.TimeDilation = -0.5;
+            Assert.That(t.Next(negative), Is.Null);
+            foreach (double far in new[] { 900_000.0, -900_000.0 })
+            {
+                ViewerEvent e = Event(new[] { far, 0.0, 0.0 }, new[] { far, 0.0, 0.0 });
+                Assert.That(t.Next(e), Is.Null, "a position of " + far.ToString(CultureInfo.InvariantCulture));
+            }
+
+            ViewerEvent id = Event(At(0), At(0), packet: -5);
+            Assert.That(t.Next(id), Is.Null, "a packet number is not negative");
+            ViewerEvent fast = Event(At(0), At(0));
+            fast.Velocity = new[] { 50_000.0, 0, 0 };
+            Assert.That(t.Next(fast), Is.Null);
+            ViewerEvent correction = Event(At(0), At(0), correction: 900_000);
+            Assert.That(t.Next(correction), Is.Null);
+            Assert.That(t.Dropped, Is.EqualTo(7));
+            // Whatever the tracker lets through can be written: a position at the largest the bound allows, then at its opposite.
+            ViewerUpdateTracker u = new ViewerUpdateTracker();
+            ViewerUpdateRecord a = u.Next(Event(new[] { 20_000.0, 20_000.0, 20_000.0 }, new[] { 20_000.0, 20_000.0, 20_000.0 }));
+            ViewerUpdateRecord b = u.Next(Event(new[] { -20_000.0, -20_000.0, -20_000.0 }, new[] { -20_000.0, -20_000.0, -20_000.0 }, packet: 5001));
+            Assert.That(Line(a) + Line(b), Is.Not.Empty);
         }
 
         [Test]

@@ -68,14 +68,14 @@ namespace Halcyon.WireCompare.Tests
 
         private long _clock = 1_700_000_000_000_000L;
 
-        public static async Task<RunHarness> Create(Action<FakeViewer> configure = null, bool hasFsTest = true, double moveMargin = 5)
+        public static async Task<RunHarness> Create(Action<FakeViewer> configure = null, bool hasFsTest = true, double moveMargin = 5, Func<StringWriter, TextWriter> sink = null)
         {
             RunHarness h = new RunHarness { Viewer = new FakeViewer { HasFsTest = hasFsTest } };
             configure?.Invoke(h.Viewer);
             h.Viewer.Start();
             h.Session = await LeapSession.StartAsync(h.Viewer.DriverInput, h.Viewer.DriverOutput, TimeSpan.FromSeconds(5), CancellationToken.None);
             h.Api = new ViewerApi(h.Session, TimeSpan.FromSeconds(5));
-            h.Log = new DriverLogWriter(h.LogText, "probe", "halcyon", "Firestorm-private 7.3.0.263231956", true, () => h._clock += 1000);
+            h.Log = new DriverLogWriter(sink != null ? sink(h.LogText) : h.LogText, "probe", "halcyon", "Firestorm-private 7.3.0.263231956", true, () => h._clock += 1000);
             System.Threading.Channels.ChannelReader<LlsdMap> records = null;
             if (hasFsTest)
             {
@@ -295,6 +295,58 @@ namespace Halcyon.WireCompare.Tests
             Assert.That(outcome.BadEvents, Is.EqualTo(2));
             Assert.That(outcome.ViewerRecords, Is.EqualTo(1));
             Assert.That(h.LogText.ToString(), Does.Not.Contain("Canary").And.Not.Contain("5e1f00aa"));
+        }
+
+        [Test]
+        public async Task A_record_event_with_numbers_no_avatar_has_is_dropped_and_the_run_goes_on_to_complete()
+        {
+            // The reviewer's input: a time dilation of 1e9 and positions of +900000 then -900000. The line writer refuses such a record, and the exception came out of the collector, was rethrown when the run cleaned up and ended the driver.
+            await using RunHarness h = await RunHarness.Create();
+            Task<RunOutcome> run = h.Run(TestScenario.From("{ \"op\": \"record\", \"on\": true }", TestScenario.Wait(120), "{ \"op\": \"record\", \"on\": false }"));
+            await h.Viewer.WaitUntilAsync(() => h.Viewer.RecordPump != null, "record on");
+            h.Viewer.Record(new[] { 900_000.0, 0.0, 0.0 }, new[] { 900_000.0, 0.0, 0.0 }, 1, t: 1_700_000_000_500_000d, timeDilation: 1e9);
+            h.Viewer.Record(new[] { 900_000.0, 0.0, 0.0 }, new[] { 900_000.0, 0.0, 0.0 }, 2, t: 1_700_000_000_520_000d);
+            h.Viewer.Record(new[] { -900_000.0, 0.0, 0.0 }, new[] { -900_000.0, 0.0, 0.0 }, 3, t: 1_700_000_000_540_000d);
+            h.Viewer.Record(new[] { 1.0, 2.0, 3.0 }, new[] { 1.0, 2.0, 3.0 }, 4, t: 1_700_000_000_560_000d);
+            RunOutcome outcome = await run.WaitAsync(Wait);
+            Assert.That(outcome.Complete, Is.True);
+            Assert.That(outcome.BadEvents, Is.EqualTo(3));
+            Assert.That(outcome.ViewerRecords, Is.EqualTo(1));
+        }
+
+        /// <summary>A sink that refuses the way the line writer does (an InvalidOperationException) for every viewer record after the first.</summary>
+        private sealed class RefusingWriter : StringWriter
+        {
+            private readonly StringWriter _inner;
+            private int _records;
+
+            public RefusingWriter(StringWriter inner)
+                : base(CultureInfo.InvariantCulture)
+            {
+                _inner = inner;
+            }
+
+            public override void Write(string value)
+            {
+                if (value != null && value.Contains("\"k\":\"vrec\"", StringComparison.Ordinal) && ++_records > 1)
+                    throw new InvalidOperationException("the record is not in the closed shape");
+                _inner.Write(value);
+            }
+        }
+
+        [Test]
+        public async Task A_record_the_line_writer_refuses_is_counted_as_a_bad_event_and_does_not_end_the_run()
+        {
+            // Defence in depth behind the tracker's bounds: whatever the writer refuses, the collector counts and goes on.
+            await using RunHarness h = await RunHarness.Create(sink: inner => new RefusingWriter(inner));
+            Task<RunOutcome> run = h.Run(TestScenario.From("{ \"op\": \"record\", \"on\": true }", TestScenario.Wait(120), "{ \"op\": \"record\", \"on\": false }"));
+            await h.Viewer.WaitUntilAsync(() => h.Viewer.RecordPump != null, "record on");
+            for (int i = 0; i < 4; i++)
+                h.Viewer.Record(new[] { 1.0 + 0.1 * i, 2.0, 3.0 }, new[] { 1.0 + 0.1 * i, 2.0, 3.0 }, i, t: 1_700_000_000_500_000d + i * 20_000);
+            RunOutcome outcome = await run.WaitAsync(Wait);
+            Assert.That(outcome.Complete, Is.True);
+            Assert.That(outcome.ViewerRecords, Is.EqualTo(1));
+            Assert.That(outcome.BadEvents, Is.EqualTo(3));
         }
 
         [Test]
