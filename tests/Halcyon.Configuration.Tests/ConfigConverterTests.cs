@@ -98,6 +98,8 @@ namespace Halcyon.Configuration.Tests
             // The grid key has no default (handoff brief 64 stage a): the sample used to set the four keys to the literal "null", which nothing refused. It no longer sets them (they are
             // commented out with how to make one), and a region with no grid_send_key or grid_recv_key does not start.
             "Network.grid_send_key", "Network.grid_recv_key", "Network.user_send_key", "Network.user_recv_key",
+            // Settings no code reads, removed from the sample before the 10.0 freeze (the dead-code sweep): the land tool address (the economy has no land tool).
+            "Economy.LandServer",
         };
 
         /// <summary>
@@ -108,6 +110,8 @@ namespace Halcyon.Configuration.Tests
         private static readonly HashSet<string> SectionsRemovedFromTheHalcyonSample = new HashSet<string>(StringComparer.OrdinalIgnoreCase)
         {
             "StandAlone", "Modules",
+            // The world map module's file export (no code reads these keys any more; removed with the dead-code sweep before the 10.0 freeze).
+            "WorldMap",
         };
 
         private static readonly string[] LibraryKeysMovedToTheLibrarySection = { "LibraryName", "LibrariesXMLFile", "AssetSetsXMLFile" };
