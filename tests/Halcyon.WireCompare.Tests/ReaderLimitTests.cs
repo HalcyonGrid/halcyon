@@ -155,7 +155,7 @@ namespace Halcyon.WireCompare.Tests
 
         // A hostile file: every block with every field, for a message, in many phases, as many lines as it takes to make the memory of a reader that keeps them all explode.
 
-        private sealed class GeneratedReader : TextReader
+        internal sealed class GeneratedReader : TextReader
         {
             private readonly IEnumerator<string> _lines;
             private string _current = string.Empty;

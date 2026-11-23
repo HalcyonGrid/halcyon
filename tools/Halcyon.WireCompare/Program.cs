@@ -270,6 +270,13 @@ NAME and LABEL are lower-case letters, digits, '.', '_' or '-'. See docs/wire-co
                 return 1;
             }
 
+            string notRegular = InputFile.Refusal(capturePath);
+            if (notRegular != null)
+            {
+                error.WriteLine("Cannot read the capture: " + notRegular);
+                return 1;
+            }
+
             Stream stream;
             try
             {
@@ -406,6 +413,16 @@ NAME and LABEL are lower-case letters, digits, '.', '_' or '-'. See docs/wire-co
                 }
             }
 
+            foreach (string input in a.Positional)
+            {
+                string notRegular = InputFile.Refusal(input);
+                if (notRegular != null)
+                {
+                    error.WriteLine("Cannot read a signature: " + notRegular);
+                    return 2;
+                }
+            }
+
             Halcyon.WireCompare.Compare.CompareResult result;
             try
             {
@@ -491,6 +508,13 @@ NAME and LABEL are lower-case letters, digits, '.', '_' or '-'. See docs/wire-co
                 error.WriteLine(a.Error ?? "show takes exactly one signature file.");
                 error.Write(Usage);
                 return 2;
+            }
+
+            string notRegular = InputFile.Refusal(a.Positional[0]);
+            if (notRegular != null)
+            {
+                error.WriteLine("Cannot read the signature: " + notRegular);
+                return 1;
             }
 
             try

@@ -157,10 +157,22 @@ namespace Halcyon.WireCompare.Tests
         [Test]
         public void A_signature_that_never_ends_is_read_only_up_to_the_limit()
         {
-            // The comparer is handed streams, so a file that does not stop (a pipe, a device) cannot make it read for ever: a line that never ends is refused at the limit.
-            string endless = new Sig().Header() + "\n" + new string('x', Thresholds.MaxLineChars + 10);
-            CompareResult r = Comparer.Compare(new StringReader(endless), new StringReader(ComparerTests.Walk().Text()), new ComparisonOptions());
+            // The comparer is handed streams, so a file that does not stop cannot make it read for ever. The stream here is endless and every line of it valid (a damaged line is refused with or without a limit and
+            // would show nothing): only the size limit stops it, and the reader stops reading at the limit.
+            string packet = new Sig().Pkt(1, "out", "AgentUpdate", 80, 0).Lines[0];
+            ReaderLimits limits = new ReaderLimits { MaxBytes = 200_000, MaxRecords = 100_000 };
+            ReaderLimitTests.GeneratedReader endless = new ReaderLimitTests.GeneratedReader(EndlessLines(new Sig().Header(), packet));
+            CompareResult r = Comparer.Compare(endless, new StringReader(ComparerTests.Walk().Text()), new ComparisonOptions { Limits = limits });
             Assert.That(r.ExitCode, Is.EqualTo(2));
+            Assert.That(r.Refusal, Does.Contain("larger than the limit"));
+            Assert.That(endless.Characters, Is.LessThanOrEqualTo(limits.MaxBytes + 1), "not a character more than the limit was read");
+        }
+
+        private static System.Collections.Generic.IEnumerable<string> EndlessLines(string header, string packet)
+        {
+            yield return header;
+            while (true)
+                yield return packet;
         }
 
         [Test]
