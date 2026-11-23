@@ -16,12 +16,13 @@ namespace Halcyon.WireCompare
     /// </summary>
     public static class Program
     {
-        private const string Usage = @"halcyon-wire: reduce a viewer's packet capture to a signature that holds no secret, and show it.
+        private const string Usage = @"halcyon-wire: reduce a viewer's packet capture to a signature without credentials, names, text, ids or places, and show it.
 
   halcyon-wire capture --scenario NAME --grid LABEL --run N --dir DIR [--port 13000] [--iface any]
       Runs dumpcap (or tcpdump) with the filter 'udp port PORT' and writes a private capture file in DIR (mode 0600, DIR mode 0700, never inside a git work tree).
   halcyon-wire reduce CAPTURE --scenario NAME --grid LABEL --run N [--port 13000] [--halcyon-commit SHA] [--viewer-build TEXT] [--max-packets 500000] -o SIGNATURE.jsonl
-      Reads a pcap or pcapng capture and writes the signature: message names, counts, sizes, timings and aliased ids, nothing else. Delete the capture afterwards: it is a live credential.
+      Reads a pcap or pcapng capture and writes the signature: message names, counts, sizes, timings, aliased ids, and numbers only where the reviewed allowlist says. Delete the capture afterwards: it is a live credential.
+      -o goes outside the work tree (its folder is made); --halcyon-commit defaults to the commit of the Halcyon work tree this tool is in.
   halcyon-wire show SIGNATURE.jsonl
       A terminal summary of one run.
 
@@ -267,7 +268,7 @@ NAME and LABEL are lower-case letters, digits, '.', '_' or '-'. See docs/wire-co
                 + records.ToString(CultureInfo.InvariantCulture) + " records (skipped " + h.Skipped.ToString(CultureInfo.InvariantCulture) + ", fragments "
                 + h.Fragments.ToString(CultureInfo.InvariantCulture) + ", decode failures " + h.DecodeFailures.ToString(CultureInfo.InvariantCulture) + ", other circuits "
                 + h.OtherCircuits.ToString(CultureInfo.InvariantCulture) + ") -> " + outputPath);
-            output.WriteLine("The capture is a live credential while the session lasts: delete it now (rm \"" + capturePath + "\"). The signature holds no secret and may be kept.");
+            output.WriteLine("The capture is a live credential while the session lasts: delete it now (rm \"" + capturePath + "\"). The signature holds no credential, name, text or id (see docs/wire-comparison.md for what its shape still shows) and may be kept.");
             return 0;
         }
 

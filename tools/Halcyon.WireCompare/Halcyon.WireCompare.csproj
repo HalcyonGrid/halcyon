@@ -2,8 +2,8 @@
 
   <!--
     halcyon-wire (ADR 0041, handoff brief 51; docs/wire-comparison.md): reads a packet capture the owner took at the viewer, decodes the LLUDP
-    traffic and reduces it to a signature that holds no secret by construction (a closed schema: message names, counts, sizes, timings, aliased
-    ids). Stage A holds the capture reader, the LLUDP layer, the reducer, `show` and the capture helper. A console tool for the owner's own
+    traffic and reduces it to a signature that holds no credential, name, text or id (a closed schema: message names, counts, sizes, timings, aliased
+    ids, numbers only where a reviewed allowlist says). Stage A holds the capture reader, the LLUDP layer, the reducer, `show` and the capture helper. A console tool for the owner's own
     machine: not packed, not in the release archives, no change to any Halcyon process. The capture formats are small, so the pcap and pcapng
     reader is written here; the only dependency is LibreMetaverse's packet classes, which the region decodes with too.
   -->

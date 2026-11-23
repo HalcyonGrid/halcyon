@@ -71,6 +71,22 @@ namespace Halcyon.WireCompare.Tests
         }
 
         [Test]
+        public void The_guide_says_what_a_signature_still_reveals_and_makes_no_claim_it_cannot_keep()
+        {
+            string guide = Guide();
+            foreach (string said in new[] { "AgentGroupDataUpdate", "OnlineNotification", "InventoryDescendents", "CoarseLocationUpdate", "inferred", "event queue", "relative", "default-deny", "live credential" })
+                Assert.That(guide, Does.Contain(said), said);
+            foreach (string claim in new[] { "by construction", "keeps none of", "holds no secret" })
+                Assert.That(guide, Does.Not.Contain(claim), claim);
+            Assert.That(File.ReadAllText(System.IO.Path.GetFullPath(System.IO.Path.Combine(System.IO.Path.GetDirectoryName(ThisFile()), "..", "..", "AGENTS.md"))), Does.Not.Contain("holds no secret by construction"));
+        }
+
+        private static string ThisFile([CallerFilePath] string thisFile = "")
+        {
+            return thisFile;
+        }
+
+        [Test]
         public void The_guide_names_the_suffix_rules_and_the_marker_channel()
         {
             string guide = Guide();
