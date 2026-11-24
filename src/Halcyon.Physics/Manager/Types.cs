@@ -79,5 +79,6 @@ namespace Halcyon.Physics.Manager
         ReplaceLocalAngularVelocity,
         ReplaceGlobalLinearVelocity,
         ReplaceLocalLinearVelocity,
+        ConstantGlobalAngularForce,   // a torque that acts every step until it is set to zero (llSetTorque)
     }
 }

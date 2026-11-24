@@ -1334,6 +1334,8 @@ namespace Halcyon.Physics
             }
             set
             {
+                // llSetTorque: acts every step until it is set to zero, as the constant force does (Second Life, check 72: a hovering cube given a torque turned faster and faster).
+                _scene.QueueCommand(new Commands.AddForceCmd(this, value, ForceType.ConstantGlobalAngularForce));
             }
         }
 
@@ -1736,6 +1738,12 @@ namespace Halcyon.Physics
                     }
                 }
 
+                if (_properties.Torque != LibreMetaverse.Vector3.Zero)
+                {
+                    // the torque is in the world's frame (the scripting layer turns a local one before it gets here); a constant one, as a force is
+                    _scene.PendingImpulses.AddAngularImpulse(_body, PhysUtil.OmvVectorToJolt(_properties.Torque * timeStep));
+                }
+
                 if (this.WantsGravity)
                 {
                     // Buoyancy is bascially a negative gravity multiplier where B=1.0 exerts -1G. The Delta G is then
@@ -1924,9 +1932,9 @@ namespace Halcyon.Physics
         }
 
         /// <summary>
-        /// llSetRot and llSetRegionPos on a physical object that nobody has selected (which would make it
-        /// kinematic; llSetPos does not come here, the scripting layer does nothing for a free physical
-        /// object, ADR physics/0005, Amendment 2026-11-23): the body is put where it was told to be, at once, and woken. It keeps the
+        /// A placement of a physical object that nobody has selected (which would make it kinematic) by the viewer's edit
+        /// tools or the region, not by a script: no script setter comes here, the scripting layer does nothing for a free
+        /// physical object (measured; ADR physics/0005, Amendments 2026-11-23 and 2026-11-24): the body is put where it was told to be, at once, and woken. It keeps the
         /// velocity it had and goes on from there. A prim that is not physical, and a selected physical
         /// one, are placed there too, by a kinematic target (<see cref="SyncSetPositionAndRotation"/>):
         /// no body sweeps through what lies between the two poses (ADR physics/0005, Amendment
@@ -2101,6 +2109,15 @@ namespace Halcyon.Physics
                     {
                         _properties.ForceIsLocal = true;
                         _properties.Force = force;
+                    }
+                    RequestPhysicsNeedsPersistence();
+                    break;
+
+                case ForceType.ConstantGlobalAngularForce:
+                    lock (_properties)
+                    {
+                        _properties.TorqueIsLocal = false;
+                        _properties.Torque = force;
                     }
                     RequestPhysicsNeedsPersistence();
                     break;

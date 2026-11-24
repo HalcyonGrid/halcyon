@@ -135,6 +135,29 @@ PBR materials (the check `17-gltf`, 201 cases, now answered as Second Life answe
 
 A face with no material can now hold an override of nothing but texture transforms; a viewer, an object save and a script that reads it all handle it as any override. Not changed: the JSON functions beyond the typing of what they return (brief 68), and everything else that a list holds.
 
+## LSL behaviour changes: the position, rotation and size setters of a physical object (handoff brief 72)
+
+[compatibility.md](compatibility.md) row 74; [physics/adr/0005](physics/adr/0005-physx-behaviours-kept-are-fixed.md) "Amendment 2026-11-24" has the measurement call by call. No database upgrade, no setting.
+**Measured in Second Life (the beta grid, 2026-11-24, 96 cases): on an object that is physical and that nobody has selected, a script's setters of position, rotation and size do nothing.** Not a move, not a turn,
+not a resize, no change of velocity or spin, the object stays physical, and `llSetRegionPos` answers 0; hovering or resting on the ground made no difference. On an object that is not physical every one acts at once.
+Halcyon already did this for `llSetPos` (brief 70); it now does it for all of them.
+
+| Call, on the root prim of a physical object nobody has selected | A script saw before | A script sees now (as in Second Life) |
+| --- | --- | --- |
+| `llSetRot`, `llSetLocalRot`, `PRIM_ROTATION`, `PRIM_ROT_LOCAL` (by `llSetPrimitiveParams`, `llSetLinkPrimitiveParams` and the `Fast` form) | the object turned at once, kept its speed | nothing: no turn, no update sent |
+| `llSetRegionPos`, `PRIM_POSITION`, `PRIM_POS_LOCAL` (the same three functions) | the object was put at the place at once, kept its speed | nothing: no move, no update sent; **`llSetRegionPos` answers 0** (it answered 1 when it moved the object as asked) |
+| `llSetPrimitiveParams([PRIM_SIZE, v])`, `llSetScale(v)`, the link forms | the object was resized (and its body rebuilt) | nothing: the object keeps its size |
+| `llSetPos` | nothing (brief 70) | nothing |
+| `llSetTorque(t, local)` and `llGetTorque()` (**a control, not a setter**) | `llSetTorque` did nothing at all and `llGetTorque` always answered `<0,0,0>` | the torque is kept and acts every step until it is set to zero, as `llSetForce` does: a hovering cube given `llGetMass() * 0.1` about Z spun up to about 2.9 rad/s in 1.5 s, as Second Life's did; `llGetTorque` answers what was set |
+
+What is the same: the forced delays (0.2 s for the non-`Fast` forms, none for `llSetRegionPos` and the `Fast` forms); a **selected** physical object (being dragged or edited in a viewer) and an object that is
+**not physical** are moved, turned and resized as before, at once; a **child** prim of a physical object is placed, turned and resized as before (Second Life was asked about the root only); the viewer's own edit tools
+still move a physical object (the physics layer's placement is untouched); `llMoveToTarget`, `llApplyImpulse`, `llRotLookAt` and `llLookAt` still move and turn a physical object (checked against the readings: within a few percent),
+and do nothing to one that is not physical except that `llRotLookAt` and `llLookAt` turn it at once. A script that placed a physical object with `llSetRot`, `llSetRegionPos` or `PRIM_POSITION` now has to turn it off
+(`llSetStatus(STATUS_PHYSICS, FALSE)`), place it and turn it on again, or move it with `llMoveToTarget` or an impulse (`llMoveToTarget` and `llApplyImpulse` were measured to move it in Second Life; the turn-off, place, turn-on way is the usual one there, not measured). A script that grew a physical object with `PRIM_SIZE` must do the same
+(only a growth was measured; a shrink is refused too in Halcyon). **Not aligned, for the owner:** `llGetMass` answers kilograms, a hundred times Second Life's number (171.6 for a cube Second Life reports as 1.716); the two agree
+on `llApplyImpulse(llGetMass() * v)` and differ on an impulse of a fixed number.
+
 ## Dead code removed before the 10.0 freeze (handoff brief 65)
 
 [compatibility.md](compatibility.md) row 69. No database upgrade and no stored data changes. Everything here was either unreachable or had no sender in this repository; the freeze rule is that a removal lands before 10.0, because after it a removal costs 11.0.
@@ -839,7 +862,7 @@ vehicles, locked axes and scripted physical objects after the upgrade.
   (a contact's torque) is put back after it, so no pose is ever turned about a locked axis, and a lock set on an object that is already spinning stops that spin at once. An object being grabbed is still
   free of its locks while the grab lasts. Content that relied on the twitch is not expected; a locked object pressed hard by a contact may sit against it a little differently, since the turn the contact asked
   for about the locked axis is not allowed.
-- **`llSetPos` still does nothing to a physical object that is not selected; `llSetRot` now turns one (check 25).** The PhysX plugin changed the region's idea of where such an object was and left the physics
+- **`llSetPos` still does nothing to a physical object that is not selected; `llSetRot` now turns one (check 25). (Superseded 2026-11-24: measured, Second Life does nothing for `llSetRot` and the other setters too, and so does Halcyon now; see "LSL behaviour changes: the position, rotation and size setters of a physical object".)** The PhysX plugin changed the region's idea of where such an object was and left the physics
   body where it was, so the object seemed to move and then settled back; `llSetRot` did the same. Second Life was measured on the beta grid (2026-11-23): `llSetPos` on a physical object that nobody has
   selected has no effect at all, whether the object rests, falls or moves, and its velocity is untouched. Halcyon now does the same, and sends no update for it (an earlier state of this branch, from
   2026-11-18 to 2026-11-23, placed the body at the target; that is withdrawn). The call still waits its 0.2 s. A selected physical object (being edited) and a non-physical prim are moved as before. `llSetRot`

@@ -1,0 +1,108 @@
+# Replayed by LslPhysicalSettersTests. One case per line, columns separated by a tab:
+#   case id (state, call id), call, argument, return value (- for none), forced delay in seconds (dt),
+#   movement in metres straight after the call (p0) and 1.5 s after it (p3), turn in degrees straight after (a0) and 1.5 s after (a3),
+#   change of speed over the 1.5 s (|v3 - vb| in m/s), size afterwards (sc1: the three sides of the cube), mass before and after (ms0, ms1, Lg).
+# States: H a physical cube hovering (buoyancy 1.0), G a physical cube resting on the ground, N a cube that is not physical. Nobody had selected the
+# cube. Every case of a state is the same cube, put back to the same place, turn and size before the case.
+# The five controls (mt, imp, tq, rla, la) are the calls that are known to move a physical cube: they are here so the file says that the
+# reading was sound (the physical cube did move for them); the replay test does not run them (they need stepped physics).
+# Source: probe physical-setters-probe 1, run by halcyon-wire lsl-check on Second Life's beta grid (region channel Luau, server 2026-11-10.42914476267),
+# 2026-11-24, 96 cases asked and answered, 0 with ok=0 (every one started where it was meant to, in the state it was meant to), region time dilation
+# 0.998 to 1.000 except 0.760 once (H-sp-6m, which did not move). Every answer is Measured. The cube at rest weighed 1.716 Lg (0.521 x 0.581 x 0.567 m).
+# The start rotation of the cube was not the identity (the check does not record it); the turn columns are the turn since the start.
+H-sp-1m	llSetPos	1	-	0.244	0.000	0.000	0.000	0.000	0.000	<0.521,0.581,0.567>	1.716	1.716
+H-sp-5m	llSetPos	5	-	0.222	0.000	0.000	0.000	0.000	0.000	<0.521,0.581,0.567>	1.716	1.716
+H-sp-6m	llSetPos	6	-	0.200	0.000	0.000	0.000	0.000	0.000	<0.521,0.581,0.567>	1.716	1.716
+H-rp-1m	llSetRegionPos	1	0	0.021	0.000	0.000	0.000	0.000	0.000	<0.521,0.581,0.567>	1.716	1.716
+H-rp-5m	llSetRegionPos	5	0	0.022	0.000	0.000	0.000	0.000	0.000	<0.521,0.581,0.567>	1.716	1.716
+H-rp-6m	llSetRegionPos	6	0	0.022	0.000	0.000	0.000	0.000	0.000	<0.521,0.581,0.567>	1.716	1.716
+H-pp-1m	llSetPrimitiveParams PRIM_POSITION	1	-	0.221	0.000	0.000	0.000	0.000	0.000	<0.521,0.581,0.567>	1.716	1.716
+H-pp-5m	llSetPrimitiveParams PRIM_POSITION	5	-	0.222	0.000	0.000	0.000	0.000	0.000	<0.521,0.581,0.567>	1.716	1.716
+H-pp-6m	llSetPrimitiveParams PRIM_POSITION	6	-	0.222	0.000	0.000	0.000	0.000	0.000	<0.521,0.581,0.567>	1.716	1.716
+H-pl-1m	llSetPrimitiveParams PRIM_POS_LOCAL	1	-	0.200	0.000	0.000	0.000	0.000	0.000	<0.521,0.581,0.567>	1.716	1.716
+H-pl-6m	llSetPrimitiveParams PRIM_POS_LOCAL	6	-	0.200	0.000	0.000	0.000	0.000	0.000	<0.521,0.581,0.567>	1.716	1.716
+H-lp-1m	llSetLinkPrimitiveParams PRIM_POSITION	1	-	0.200	0.000	0.000	0.000	0.000	0.000	<0.521,0.581,0.567>	1.716	1.716
+H-lp-6m	llSetLinkPrimitiveParams PRIM_POSITION	6	-	0.222	0.000	0.000	0.000	0.000	0.000	<0.521,0.581,0.567>	1.716	1.716
+H-lf-1m	llSetLinkPrimitiveParamsFast PRIM_POSITION	1	-	0.000	0.000	0.000	0.000	0.000	0.000	<0.521,0.581,0.567>	1.716	1.716
+H-lf-6m	llSetLinkPrimitiveParamsFast PRIM_POSITION	6	-	0.000	0.000	0.000	0.000	0.000	0.000	<0.521,0.581,0.567>	1.716	1.716
+H-sr-z90	llSetRot	z90	-	0.221	0.000	0.000	0.000	0.000	0.000	<0.521,0.581,0.567>	1.716	1.716
+H-sr-x30	llSetRot	x30	-	0.200	0.000	0.000	0.000	0.000	0.000	<0.521,0.581,0.567>	1.716	1.716
+H-lr-z90	llSetLocalRot	z90	-	0.200	0.000	0.000	0.000	0.000	0.000	<0.521,0.581,0.567>	1.716	1.716
+H-lr-x30	llSetLocalRot	x30	-	0.200	0.000	0.000	0.000	0.000	0.000	<0.521,0.581,0.567>	1.716	1.716
+H-pr-z90	llSetPrimitiveParams PRIM_ROTATION	z90	-	0.222	0.000	0.000	0.000	0.000	0.000	<0.521,0.581,0.567>	1.716	1.716
+H-pr-x30	llSetPrimitiveParams PRIM_ROTATION	x30	-	0.222	0.000	0.000	0.000	0.000	0.000	<0.521,0.581,0.567>	1.716	1.716
+H-pq-z90	llSetPrimitiveParams PRIM_ROT_LOCAL	z90	-	0.200	0.000	0.000	0.000	0.000	0.000	<0.521,0.581,0.567>	1.716	1.716
+H-pq-x30	llSetPrimitiveParams PRIM_ROT_LOCAL	x30	-	0.221	0.000	0.000	0.000	0.000	0.000	<0.521,0.581,0.567>	1.716	1.716
+H-lq-z90	llSetLinkPrimitiveParams PRIM_ROTATION	z90	-	0.200	0.000	0.000	0.000	0.000	0.000	<0.521,0.581,0.567>	1.716	1.716
+H-lg-z90	llSetLinkPrimitiveParamsFast PRIM_ROTATION	z90	-	0.000	0.000	0.000	0.000	0.000	0.000	<0.521,0.581,0.567>	1.716	1.716
+H-sz	llSetPrimitiveParams PRIM_SIZE	0	-	0.213	0.000	0.000	0.000	0.000	0.000	<0.521,0.581,0.567>	1.716	1.716
+H-mt-1m	llMoveToTarget	1	-	0.000	0.000	0.995	0.000	0.000	0.017	<0.521,0.581,0.567>	1.716	1.716
+H-mt-5m	llMoveToTarget	5	-	0.000	0.000	4.966	0.000	0.000	0.121	<0.521,0.581,0.567>	1.716	1.716
+H-imp	llApplyImpulse	0	-	0.000	0.000	3.022	0.000	0.000	2.000	<0.521,0.581,0.567>	1.716	1.716
+H-tq	llSetTorque	0	-	0.000	0.000	0.000	0.000	127.443	0.000	<0.521,0.581,0.567>	1.716	1.716
+H-rla	llRotLookAt	z90	-	0.000	0.000	0.000	0.000	89.931	0.000	<0.521,0.581,0.567>	1.716	1.716
+H-la	llLookAt	0	-	0.000	0.000	0.000	0.000	109.241	0.000	<0.521,0.581,0.567>	1.716	1.716
+G-sp-1m	llSetPos	1	-	0.222	0.000	0.000	0.000	0.000	0.000	<0.521,0.581,0.567>	1.716	1.716
+G-sp-5m	llSetPos	5	-	0.221	0.000	0.000	0.000	0.000	0.000	<0.521,0.581,0.567>	1.716	1.716
+G-sp-6m	llSetPos	6	-	0.200	0.000	0.000	0.000	0.000	0.000	<0.521,0.581,0.567>	1.716	1.716
+G-rp-1m	llSetRegionPos	1	0	0.022	0.000	0.000	0.000	0.000	0.000	<0.521,0.581,0.567>	1.716	1.716
+G-rp-5m	llSetRegionPos	5	0	0.022	0.000	0.000	0.000	0.000	0.000	<0.521,0.581,0.567>	1.716	1.716
+G-rp-6m	llSetRegionPos	6	0	0.021	0.000	0.000	0.000	0.000	0.000	<0.521,0.581,0.567>	1.716	1.716
+G-pp-1m	llSetPrimitiveParams PRIM_POSITION	1	-	0.222	0.000	0.000	0.000	0.000	0.000	<0.521,0.581,0.567>	1.716	1.716
+G-pp-5m	llSetPrimitiveParams PRIM_POSITION	5	-	0.222	0.000	0.000	0.000	0.000	0.000	<0.521,0.581,0.567>	1.716	1.716
+G-pp-6m	llSetPrimitiveParams PRIM_POSITION	6	-	0.200	0.000	0.000	0.000	0.000	0.000	<0.521,0.581,0.567>	1.716	1.716
+G-pl-1m	llSetPrimitiveParams PRIM_POS_LOCAL	1	-	0.200	0.000	0.000	0.000	0.000	0.000	<0.521,0.581,0.567>	1.716	1.716
+G-pl-6m	llSetPrimitiveParams PRIM_POS_LOCAL	6	-	0.222	0.000	0.000	0.000	0.000	0.000	<0.521,0.581,0.567>	1.716	1.716
+G-lp-1m	llSetLinkPrimitiveParams PRIM_POSITION	1	-	0.222	0.000	0.000	0.000	0.000	0.000	<0.521,0.581,0.567>	1.716	1.716
+G-lp-6m	llSetLinkPrimitiveParams PRIM_POSITION	6	-	0.222	0.000	0.000	0.000	0.000	0.000	<0.521,0.581,0.567>	1.716	1.716
+G-lf-1m	llSetLinkPrimitiveParamsFast PRIM_POSITION	1	-	0.000	0.000	0.000	0.000	0.000	0.000	<0.521,0.581,0.567>	1.716	1.716
+G-lf-6m	llSetLinkPrimitiveParamsFast PRIM_POSITION	6	-	0.000	0.000	0.000	0.000	0.000	0.000	<0.521,0.581,0.567>	1.716	1.716
+G-sr-z90	llSetRot	z90	-	0.200	0.000	0.000	0.000	0.000	0.000	<0.521,0.581,0.567>	1.716	1.716
+G-sr-x30	llSetRot	x30	-	0.200	0.000	0.000	0.000	0.000	0.000	<0.521,0.581,0.567>	1.716	1.716
+G-lr-z90	llSetLocalRot	z90	-	0.200	0.000	0.000	0.000	0.000	0.000	<0.521,0.581,0.567>	1.716	1.716
+G-lr-x30	llSetLocalRot	x30	-	0.200	0.000	0.000	0.000	0.000	0.000	<0.521,0.581,0.567>	1.716	1.716
+G-pr-z90	llSetPrimitiveParams PRIM_ROTATION	z90	-	0.221	0.000	0.000	0.000	0.000	0.000	<0.521,0.581,0.567>	1.716	1.716
+G-pr-x30	llSetPrimitiveParams PRIM_ROTATION	x30	-	0.222	0.000	0.000	0.000	0.000	0.000	<0.521,0.581,0.567>	1.716	1.716
+G-pq-z90	llSetPrimitiveParams PRIM_ROT_LOCAL	z90	-	0.200	0.000	0.000	0.000	0.000	0.000	<0.521,0.581,0.567>	1.716	1.716
+G-pq-x30	llSetPrimitiveParams PRIM_ROT_LOCAL	x30	-	0.221	0.000	0.000	0.000	0.000	0.000	<0.521,0.581,0.567>	1.716	1.716
+G-lq-z90	llSetLinkPrimitiveParams PRIM_ROTATION	z90	-	0.222	0.000	0.000	0.000	0.000	0.000	<0.521,0.581,0.567>	1.716	1.716
+G-lg-z90	llSetLinkPrimitiveParamsFast PRIM_ROTATION	z90	-	0.000	0.000	0.000	0.000	0.000	0.000	<0.521,0.581,0.567>	1.716	1.716
+G-sz	llSetPrimitiveParams PRIM_SIZE	0	-	0.200	0.000	0.000	0.000	0.000	0.000	<0.521,0.581,0.567>	1.716	1.716
+G-mt-1m	llMoveToTarget	1	-	0.000	0.000	0.968	0.000	19.986	0.034	<0.521,0.581,0.567>	1.716	1.716
+G-mt-5m	llMoveToTarget	5	-	0.000	0.000	4.946	0.000	38.933	0.045	<0.521,0.581,0.567>	1.716	1.716
+G-imp	llApplyImpulse	0	-	0.000	0.000	0.313	0.000	1.394	0.000	<0.521,0.581,0.567>	1.716	1.716
+G-tq	llSetTorque	0	-	0.000	0.000	0.002	0.000	0.216	0.000	<0.521,0.581,0.567>	1.716	1.716
+G-rla	llRotLookAt	z90	-	0.000	0.000	0.097	0.000	50.541	0.004	<0.521,0.581,0.567>	1.716	1.716
+G-la	llLookAt	0	-	0.000	0.000	0.618	0.000	97.777	0.043	<0.521,0.581,0.567>	1.716	1.716
+N-sp-1m	llSetPos	1	-	0.222	1.000	1.000	0.000	0.000	0.000	<0.521,0.581,0.567>	1.716	1.716
+N-sp-5m	llSetPos	5	-	0.200	5.000	5.000	0.000	0.000	0.000	<0.521,0.581,0.567>	1.716	1.716
+N-sp-6m	llSetPos	6	-	0.200	6.000	6.000	0.000	0.000	0.000	<0.521,0.581,0.567>	1.716	1.716
+N-rp-1m	llSetRegionPos	1	1	0.022	1.000	1.000	0.000	0.000	0.000	<0.521,0.581,0.567>	1.716	1.716
+N-rp-5m	llSetRegionPos	5	1	0.022	5.000	5.000	0.000	0.000	0.000	<0.521,0.581,0.567>	1.716	1.716
+N-rp-6m	llSetRegionPos	6	1	0.021	6.000	6.000	0.000	0.000	0.000	<0.521,0.581,0.567>	1.716	1.716
+N-pp-1m	llSetPrimitiveParams PRIM_POSITION	1	-	0.200	1.000	1.000	0.000	0.000	0.000	<0.521,0.581,0.567>	1.716	1.716
+N-pp-5m	llSetPrimitiveParams PRIM_POSITION	5	-	0.221	5.000	5.000	0.000	0.000	0.000	<0.521,0.581,0.567>	1.716	1.716
+N-pp-6m	llSetPrimitiveParams PRIM_POSITION	6	-	0.200	6.000	6.000	0.000	0.000	0.000	<0.521,0.581,0.567>	1.716	1.716
+N-pl-1m	llSetPrimitiveParams PRIM_POS_LOCAL	1	-	0.200	1.000	1.000	0.000	0.000	0.000	<0.521,0.581,0.567>	1.716	1.716
+N-pl-6m	llSetPrimitiveParams PRIM_POS_LOCAL	6	-	0.200	6.000	6.000	0.000	0.000	0.000	<0.521,0.581,0.567>	1.716	1.716
+N-lp-1m	llSetLinkPrimitiveParams PRIM_POSITION	1	-	0.200	1.000	1.000	0.000	0.000	0.000	<0.521,0.581,0.567>	1.716	1.716
+N-lp-6m	llSetLinkPrimitiveParams PRIM_POSITION	6	-	0.222	6.000	6.000	0.000	0.000	0.000	<0.521,0.581,0.567>	1.716	1.716
+N-lf-1m	llSetLinkPrimitiveParamsFast PRIM_POSITION	1	-	0.000	1.000	1.000	0.000	0.000	0.000	<0.521,0.581,0.567>	1.716	1.716
+N-lf-6m	llSetLinkPrimitiveParamsFast PRIM_POSITION	6	-	0.000	6.000	6.000	0.000	0.000	0.000	<0.521,0.581,0.567>	1.716	1.716
+N-sr-z90	llSetRot	z90	-	0.222	0.000	0.000	90.000	90.000	0.000	<0.521,0.581,0.567>	1.716	1.716
+N-sr-x30	llSetRot	x30	-	0.222	0.000	0.000	30.000	30.000	0.000	<0.521,0.581,0.567>	1.716	1.716
+N-lr-z90	llSetLocalRot	z90	-	0.200	0.000	0.000	90.000	90.000	0.000	<0.521,0.581,0.567>	1.716	1.716
+N-lr-x30	llSetLocalRot	x30	-	0.200	0.000	0.000	30.000	30.000	0.000	<0.521,0.581,0.567>	1.716	1.716
+N-pr-z90	llSetPrimitiveParams PRIM_ROTATION	z90	-	0.200	0.000	0.000	90.000	90.000	0.000	<0.521,0.581,0.567>	1.716	1.716
+N-pr-x30	llSetPrimitiveParams PRIM_ROTATION	x30	-	0.200	0.000	0.000	30.000	30.000	0.000	<0.521,0.581,0.567>	1.716	1.716
+N-pq-z90	llSetPrimitiveParams PRIM_ROT_LOCAL	z90	-	0.221	0.000	0.000	90.000	90.000	0.000	<0.521,0.581,0.567>	1.716	1.716
+N-pq-x30	llSetPrimitiveParams PRIM_ROT_LOCAL	x30	-	0.222	0.000	0.000	30.000	30.000	0.000	<0.521,0.581,0.567>	1.716	1.716
+N-lq-z90	llSetLinkPrimitiveParams PRIM_ROTATION	z90	-	0.222	0.000	0.000	90.000	90.000	0.000	<0.521,0.581,0.567>	1.716	1.716
+N-lg-z90	llSetLinkPrimitiveParamsFast PRIM_ROTATION	z90	-	0.000	0.000	0.000	90.000	90.000	0.000	<0.521,0.581,0.567>	1.716	1.716
+N-sz	llSetPrimitiveParams PRIM_SIZE	0	-	0.200	0.000	0.000	0.000	0.000	0.000	<0.500,0.500,1.000>	1.716	2.500
+N-mt-1m	llMoveToTarget	1	-	0.000	0.000	0.000	0.000	0.000	0.000	<0.521,0.581,0.567>	1.716	1.716
+N-mt-5m	llMoveToTarget	5	-	0.000	0.000	0.000	0.000	0.000	0.000	<0.521,0.581,0.567>	1.716	1.716
+N-imp	llApplyImpulse	0	-	0.000	0.000	0.000	0.000	0.000	0.000	<0.521,0.581,0.567>	1.716	1.716
+N-tq	llSetTorque	0	-	0.000	0.000	0.000	0.000	0.000	0.000	<0.521,0.581,0.567>	1.716	1.716
+N-rla	llRotLookAt	z90	-	0.000	0.000	0.000	90.000	90.000	0.000	<0.521,0.581,0.567>	1.716	1.716
+N-la	llLookAt	0	-	0.000	0.000	0.000	110.822	110.822	0.000	<0.521,0.581,0.567>	1.716	1.716
