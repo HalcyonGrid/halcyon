@@ -14,7 +14,7 @@ namespace Halcyon.Scripting.Tests
 {
     /// <summary>
     /// Replays Fixtures/lsl-physical-setters.txt: the 96 cases of Second Life's probe of the position, rotation and size setters (brief 72, measured on the beta grid, 2026-11-24), for the
-    /// 22 setter calls it measured in each of three states (H, a physical cube hovering; G, a physical cube resting on the ground; N, a cube that is not physical). The measurement:
+    /// 26 setter calls it measured in each of three states (H, a physical cube hovering; G, a physical cube resting on the ground; N, a cube that is not physical). The measurement:
     /// <b>on a physical object that nobody has selected, none of them does anything</b>: no move, no turn, no resize, no change of speed, the object stays physical, <c>llSetRegionPos</c>
     /// answers 0; on a cube that is not physical every one acts at once and <c>llSetRegionPos</c> answers 1. The forced delays are those of the same calls on the other state. The scripting layer
     /// decides (<c>LSLSystemAPI.IsFreePhysicalRoot</c>); what H against G adds (buoyancy, the ground) is the physics layer's and does not reach the script call, so both states replay on one

@@ -333,9 +333,15 @@ two of angular deflection).
     `llSetPos` on a physical object that nobody has selected **does nothing**, as in Second Life
     (measured on the beta grid, 2026-11-23): no placement, velocity untouched, no update sent,
     whether the object rests, falls or moves; the call still waits 0.2 s (the scripting layer
-    decides, `LSLSystemAPI.llSetPos`; the physics layer can still place a body, which
-    `llSetRegionPos` and `llSetRot` use). `llSetRot` on such an object turns it at once, wakes it and
-    keeps its velocity (not measured in Second Life). `llSetPos` and `llSetRot` put a prim that is not
+    decides, `LSLSystemAPI.SetPos`; the physics layer can still place a body, for the viewer's
+    edit tools). **So do `llSetRot`, `llSetLocalRot`, `llSetRegionPos` (which answers 0),
+    `PRIM_POSITION`, `PRIM_POS_LOCAL`, `PRIM_ROTATION`, `PRIM_ROT_LOCAL` and `PRIM_SIZE` (and `llSetScale`):
+    on a physical object nobody has selected they move, turn and resize nothing and leave its velocity
+    alone, hovering or resting (measured on the beta grid, 2026-11-24, 96 cases; ADR physics/0005,
+    Amendment 2026-11-24)**; `llMoveToTarget`, `llApplyImpulse`, `llRotLookAt` and `llSetTorque` still
+    move and turn it (the same readings: a 1 m target is 0.46, 0.80 and 1.0 m after 0.2, 0.5 and 1.5 s;
+    a torque of mass x 0.1 about Z spins it to 2.9 rad/s in 1.5 s; both agree to a few percent).
+    `llSetPos` and `llSetRot` put a prim that is not
     physical and one that is selected where the script says, **at once, with nothing swept
     between the two points** (within llSetPos's 10 m limit for a root prim; placed by a
     kinematic target). Things lying between the points are not touched, and an object that
@@ -360,7 +366,8 @@ two of angular deflection).
     placed it: withdrawn (ADR physics/0005, Amendment 2026-11-23). *Check:* drop a ball between two
     points of a 10 m `llSetPos` of a non-physical box, and rest a ball on a platform that a script
     moves sideways: none of them is disturbed; `llSetPos` on a physical box that rests, falls or moves
-    changes nothing about it.
+    changes nothing about it, and neither do `llSetRot` or `llSetRegionPos` on a physical box nobody has
+    selected (the viewer's edit tools still move it); `llSetTorque` spins a hovering physical box up.
 26. **Asymmetric spinning linksets.** A physical linkset of uneven shape that spins (a
     propeller, a lopsided wheel). Jolt may choose its principal axes differently from PhysX,
     which changes which way some of the vehicle's angular code goes. Not checked.

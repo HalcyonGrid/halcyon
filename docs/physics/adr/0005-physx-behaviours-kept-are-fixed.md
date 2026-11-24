@@ -132,3 +132,72 @@ smoothing) is not changed by it.
 
 **Evidence.** `tests/Halcyon.Scripting.Tests/LslSetPosPhysicalTests.cs` (a free physical root is not moved, its velocity and its body untouched, no terse update, the 0.2 s delay kept; a non-physical root and a selected
 physical one are moved).
+
+## Amendment 2026-11-24, measured: every position, rotation and size setter of a script does nothing to a physical object that is not selected
+
+**The amendment of 2026-11-23 left `llSetRot`, `llSetRegionPos`, `PRIM_POSITION` and the rest as they were "because Second Life was not asked", and said `llSetRot` on a free physical object turns it at once. That is withdrawn:
+Second Life was asked, and it does nothing for any of them.** The owner (2026-11-24): "`llSetRot` I expect to behave like `llSetPos`, but we should have proof. Likewise for other such tools." The check (a probe of its own,
+`physical-setters-probe 1`, driven by the test tool, on Second Life's beta grid, region channel Luau, server 2026-11-10.42914476267, 2026-11-24) made each call on one cube of 0.521 x 0.581 x 0.567 m (1.716 Lg),
+which nobody selected, in three states: **H** physical and hovering (`llSetBuoyancy(1.0)`, settled 1.5 s), **G** physical and resting on the ground, **N** not physical. The cube started turned, not at the identity. It read the cube
+straight after each call and 0.2, 0.5 and 1.5 s later: the move, the turn, `llGetVel` and `llGetOmega`, whether it was still physical, the return value, the call's duration, the mass and the size.
+
+**The reading was sound.** 96 cases asked and answered; every one started where it was meant to, in the state it was meant to (`ok=1`; every H and G case read physical before and after). Region time dilation was 0.998 to 1.000,
+once 0.760 (a case that did nothing). The controls moved the physical cube: `llMoveToTarget` (1 m: 0.46, 0.80 and 1.00 m at 0.2, 0.5 and 1.5 s; 5 m: 2.68, 4.01, 4.97), `llApplyImpulse` of mass x 2 (2.0 m/s, 3.0 m in 1.5 s),
+`llRotLookAt` by 90 degrees (36, 66, 90), `llSetTorque` of mass x 0.1 about Z when hovering (spin 0.3, 1.0, 2.9 rad/s; 127 degrees in 1.5 s; on the ground friction held it to 0.2 degree) and `llLookAt` (turned). On the not
+physical cube the same five did nothing but turn it: `llMoveToTarget`, `llApplyImpulse` and `llSetTorque` no effect at all, `llRotLookAt` turned it 90 degrees at once and `llLookAt` turned it at once. A cube that was
+physical but asleep would have been the one doubt about "does nothing"; the controls moved the same cube in the same state, so a setter had the same chance.
+
+**Measured, call by call** (`p` is the move and `a` the turn at 0.2, 0.5 and 1.5 s, all within a millimetre or a hundredth of a degree of zero in H and G; the velocity before and after, and the spin, were the same):
+
+| Call (cases) | H and G (physical, not selected) | N (not physical) | Duration |
+| --- | --- | --- | --- |
+| `llSetPos` 1, 5, 6 m | nothing | the whole step at once (1.000, 5.000, 6.000 m) | 0.2 s |
+| `llSetRegionPos` 1, 5, 6 m | nothing, **answers 0** | the whole step at once, **answers 1** | 0.02 s (one frame: no forced delay) |
+| `llSetPrimitiveParams([PRIM_POSITION, v])` 1, 5, 6 m | nothing | at once | 0.2 s |
+| `llSetPrimitiveParams([PRIM_POS_LOCAL, v])` 1, 6 m (root prim) | nothing | at once | 0.2 s |
+| `llSetLinkPrimitiveParams(LINK_THIS, [PRIM_POSITION, v])` 1, 6 m | nothing | at once | 0.2 s |
+| `llSetLinkPrimitiveParamsFast(LINK_THIS, [PRIM_POSITION, v])` 1, 6 m | nothing | at once | none |
+| `llSetRot` 90 degrees about Z, 30 about X | nothing | the whole turn at once | 0.2 s |
+| `llSetLocalRot` (root prim), the same | nothing | at once | 0.2 s |
+| `llSetPrimitiveParams([PRIM_ROTATION, r])` and `[PRIM_ROT_LOCAL, r]`, the same | nothing | at once | 0.2 s |
+| `llSetLinkPrimitiveParams(LINK_THIS, [PRIM_ROTATION, r])`, 90 degrees | nothing | at once | 0.2 s |
+| `llSetLinkPrimitiveParamsFast(LINK_THIS, [PRIM_ROTATION, r])`, 90 degrees | nothing | at once | none |
+| `llSetPrimitiveParams([PRIM_SIZE, <0.5, 0.5, 1.0>])` | **nothing: the cube keeps 0.521 x 0.581 x 0.567 and its mass (1.716 Lg)** | resized at once, mass 1.716 to 2.500 Lg | 0.2 s |
+
+Findings, grouped: (1) **none of the setters acts on a free physical object**, hovering or resting, near or far (1 to 6 m), by any of the twelve spellings (six of position, six of rotation); nothing is queued, nothing moves later, the body is not woken to
+move, its velocity and spin are untouched, it stays physical. (2) **`llSetRegionPos` answers 0 there**, 1 when it moved a non-physical cube. (3) **`PRIM_SIZE` does nothing to a free physical cube** (the one resize asked for grew its
+volume from 0.172 to 0.25 m^3; a shrink was not asked). (4) The forced delays are those of the same calls on a non-physical object; `llSetRegionPos` has none. (5) The root prim equals the object for `PRIM_POS_LOCAL`,
+`PRIM_ROT_LOCAL` and `llSetLocalRot` (no difference from the world forms).
+
+**Decision.** The rule of 2026-11-23 for `llSetPos` is the rule for all of them: `LSLSystemAPI.SetPos`, `SetRot` and `SetScale` (which `llSetPos`, `llSetRegionPos`, `llSetRot`, `llSetLocalRot`, `llSetScale` and every `PRIM_POSITION`,
+`PRIM_POS_LOCAL`, `PRIM_ROTATION`, `PRIM_ROT_LOCAL` and `PRIM_SIZE` rule of the three set functions reach) do nothing for the root prim of an object that is physical, has a physics body and is not selected, and
+`llSetRegionPos` answers 0 there before anything else. The forced delays are kept. Not changed: a selected physical object (being edited; kinematic) and a non-physical prim are placed, turned and resized at once, as before; a child
+prim of a physical object is placed, turned and resized as before (Second Life was asked about the root only); the physics layer's placement (`PutFreeDynamicAt`, its checks and the watch on what it overlaps) is untouched, so the
+viewer's edit tools and a crossing can still put a free physical body somewhere. `llSetScale` takes the rule of `PRIM_SIZE`: it is the same operation, and was not measured by its own name.
+
+**One control was different and is fixed: `llSetTorque` did nothing.** The physics layer's `Torque` setter was empty (and `llGetTorque` always answered zero, the function discarding the answer). A torque is now kept and
+applied every step until it is set to zero, as the constant force is, so a hovering cube given mass x 0.1 about Z spins up as the measured one did (tested against the readings: 0.3, 1.0 and 2.9 rad/s). `llGetTorque` reads it back
+(not measured). The other controls were run against the readings in the physics tests and agree to within a few percent: `llMoveToTarget`, `llApplyImpulse`, `llRotLookAt` (hovering), and the same on the resting cube agree on the move (0.95 and 4.95 m for
+the target against 0.97 and 4.95; the resting cube turns further under `llRotLookAt` in Halcyon, 80 degrees in 1.5 s where Second Life's reached 50, and slides 0.44 m for the impulse where Second Life's slid 0.31: a matter of the ground's
+friction, which was not part of this check, left alone).
+
+**Left as it is, with the reason.**
+
+- **Ambiguous, so not aligned:** whether the cube was asleep (see above: the controls had the same chance); whether a shrink of a physical object is refused too (one growth was measured; Halcyon refuses both: a refused resize is the
+  physics-friendly side, and the owner's rule is permissive only where physics does not suffer); a child prim of a physical linkset; what `llLookAt` points at the target (the probe did not record the start rotation, so the final pose
+  cannot be compared: its turn was at once on a non-physical cube and the cube settled to the same pose when physical; Halcyon's `llLookAt` turns the object's +Z axis to the target, and which axis Second Life's uses is not decided
+  by this check); the slower turn of `llRotLookAt` and `llLookAt` on the ground.
+- **Not part of the setters and not changed, but a finding:** `llGetMass` answered 1.716 for the cube in every state and the mass is the body's volume x 10 (2.5 for the 0.5 x 0.5 x 1 cube); Halcyon answers the body's mass in
+  kilograms, 171.6 for the same cube, a hundred times as much, a deliberate and documented choice (`Kilograms2Lindograms`). The two agree on `llApplyImpulse(llGetMass() * v)` (both give v; measured: 2.0 m/s for mass x 2) and
+  differ on any script that applies an impulse or force of a fixed number: the same number moves a Halcyon cube a hundredth as far. A separate decision.
+- **Deliberate differences already on the books**, unchanged: `llSetRegionPos` above 4096 m is done and answers 1 (brief 70, decision 2); Halcyon has no forced delay for `llSetRegionPos` and
+  neither has Second Life (one frame).
+
+**Consequences.** `docs/upgrading.md` ("LSL behaviour changes: the position, rotation and size setters of a physical object") and `docs/physics-validation.md` (check 25) say the same. Where the amendment of 2026-11-23 says that
+`llSetRot` turns a free physical object and that `llSetRegionPos` and `PRIM_POSITION` still reach the physics layer's placement, this amendment holds: the scripting layer does nothing; the physics layer's placement stays for the
+viewer.
+
+**Evidence.** `tests/Halcyon.Scripting.Tests/LslPhysicalSettersTests.cs` with its fixture `Fixtures/lsl-physical-setters.txt` (the 96 cases, 84 of them replayed there, and the controls of a hovering cube (not `llLookAt`) in the physics tests: 52 on a free physical cube, one test per call and state, expect no move, no turn, no
+resize, no change of velocity or physics, no update sent, the return value and the delay (46 were red before the change, the six of `llSetPos` already green); 26 on a non-physical cube, expect the whole step or turn at once and the size; 6 controls on a non-physical cube; a selected physical cube
+and a child prim still act), `tests/Halcyon.Physics.Tests/JoltPrimTests.PhysicalControls.cs` (the controls on a hovering cube against the readings, red before the change for `llSetTorque`),
+`tests/Halcyon.Scripting.Tests/LslSetPosPhysicalTests.cs` (the earlier test, still green).
