@@ -1545,7 +1545,7 @@ namespace Halcyon.Scripting
 
             if ((status & ScriptBaseClass.STATUS_BLOCK_GRAB_OBJECT) == ScriptBaseClass.STATUS_BLOCK_GRAB_OBJECT)
             {
-                m_host.SetBlockGrab(value != 0);
+                m_host.SetBlockGrabObject(value != 0);
             }
 
             if ((status & ScriptBaseClass.STATUS_DIE_AT_EDGE) == ScriptBaseClass.STATUS_DIE_AT_EDGE)
@@ -1650,7 +1650,7 @@ namespace Halcyon.Scripting
                     return m_host.GetBlockGrab() ? 1 : 0;
 
                 case ScriptBaseClass.STATUS_BLOCK_GRAB_OBJECT:
-                    return m_host.GetBlockGrab() ? 1 : 0;
+                    return m_host.GetBlockGrabObject() ? 1 : 0;
 
                 case ScriptBaseClass.STATUS_DIE_AT_EDGE:
                     if (m_host.GetDieAtEdge())

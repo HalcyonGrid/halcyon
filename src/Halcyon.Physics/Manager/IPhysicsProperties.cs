@@ -155,9 +155,16 @@ namespace Halcyon.Physics.Manager
         float GrabTargetTau { get; set; }
 
         /// <summary>
-        /// Specifies whether object grabbing is blocked
+        /// Specifies whether a viewer's grab (click-and-drag, control-shift spin) of this prim is blocked
+        /// (STATUS_BLOCK_GRAB: this prim alone; the scene layer decides, not the physics)
         /// </summary>
         bool BlockGrab { get; set; }
+
+        /// <summary>
+        /// Specifies whether a viewer's grab of any prim of the object is blocked (STATUS_BLOCK_GRAB_OBJECT);
+        /// kept on the root prim's properties
+        /// </summary>
+        bool BlockGrabObject { get; set; }
 
         /// <summary>
         /// Specifies which of the respective rotation axes are locked

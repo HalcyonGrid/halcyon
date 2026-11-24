@@ -251,6 +251,9 @@ namespace Halcyon.Physics
         [ProtoMember(28)]
         public bool BlockGrab { get; set; }
 
+        [ProtoMember(31)]
+        public bool BlockGrabObject { get; set; }
+
         [ProtoMember(30)]
         public LibreMetaverse.Vector3 LockedAxes { get; set; }
 

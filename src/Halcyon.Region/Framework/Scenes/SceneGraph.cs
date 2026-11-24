@@ -1835,7 +1835,7 @@ namespace Halcyon.Region.Framework.Scenes
             {
                 if (m_parentScene.Permissions.CanMoveObject(group.UUID, remoteClient.AgentId))// && PermissionsMngr.)
                 {
-                    group.GrabMovement(offset, pos, remoteClient);
+                    group.GrabMovement(offset, pos, remoteClient, group.GetChildPart(objectID));
 
                     // Taint the map tile if qualifying.
                     foreach (SceneObjectPart part in group.GetParts())
@@ -1879,7 +1879,7 @@ namespace Halcyon.Region.Framework.Scenes
             {
                 if (m_parentScene.Permissions.CanMoveObject(group.UUID, remoteClient.AgentId))// && PermissionsMngr.)
                 {
-                    group.SpinMovement(rotation, remoteClient);
+                    group.SpinMovement(rotation, remoteClient, group.GetChildPart(objectID));
                 }
                 // This is outside the above permissions condition
                 // so that if the object is locked the client moving the object
