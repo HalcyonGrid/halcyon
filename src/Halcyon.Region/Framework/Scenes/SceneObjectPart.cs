@@ -4690,7 +4690,7 @@ namespace Halcyon.Region.Framework.Scenes
                            Density = block.Density,
                            GravityMultiplier = block.GravityMultiplier,
                            MaterialPreset = MaterialDesc.NO_PRESET
-                       }, true, MaterialChanges.Restitution
+                       }, false, MaterialChanges.Restitution   // this prim alone, as its shape type above: the block describes the selected prim (brief 78)
                        );
                 }
             }

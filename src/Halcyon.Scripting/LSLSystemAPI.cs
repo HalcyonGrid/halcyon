@@ -15347,6 +15347,8 @@ namespace Halcyon.Scripting
                         MaterialPreset = MaterialDesc.NO_PRESET
                     },
                     false,   // the calling prim alone, every masked value: the function takes no link number (brief 77; Second Life measured the density that way, brief 75)
+                             // Kept on purpose (brief 78, the owner): a gravity multiplier set from a child's script is stored and read back for that child, but the object falls as one
+                             // body and the root's material drives the fall, so the child's multiplier does not change how it falls (ADR physics/0005, Amendment 2026-11-24 (calling prim)).
                     changes
                 );
                 PhySleep();
