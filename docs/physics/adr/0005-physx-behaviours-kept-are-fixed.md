@@ -381,6 +381,6 @@ checked against the wiki here, and a one-line addition if the owner wants it. (f
 object, an inconsistency inside one edit (a selection of one child changes every prim's restitution). Acting on the selected prim only would match the owner's rule for a selection-based tool; left as it is by the instruction not to touch the
 viewer-driven path. The block's friction, density and gravity multiplier have never been applied by the server (only the restitution is).
 
-**Evidence.** `tests/Halcyon.Scripting.Tests/LslPhysicsMaterialCallingPrimTests.cs` (each value of the mask from the root's script and from a child's, the other prims unchanged, and each prim reading its own; 10 of 11 red first: a
+**Evidence.** `tests/Halcyon.Scripting.Tests/LslPhysicsMaterialCallingPrimTests.cs` (each value of the mask from the root's script and from a child's, the other prims unchanged, and each prim reading its own; 11 of 14 red first, all but the three that the density alone or the home values satisfy: a
 gravity multiplier, a restitution and a friction went to every prim), `tests/Halcyon.Scripting.Tests/LslCallingPrimOnlyTests.cs` (the audit's pins), `tests/Halcyon.Physics.Tests/JoltPrimTests.LinksetMass.cs` (a material for one prim
 changes that prim's masked values alone).
