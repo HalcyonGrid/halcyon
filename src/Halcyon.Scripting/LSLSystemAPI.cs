@@ -61,8 +61,8 @@ namespace Halcyon.Scripting
 
         private const int MAX_PHYSICS_TIME_BEFORE_DILATION = 30;
 
-        private const int MAX_OBJ_NAME = 63;
-        private const int MAX_OBJ_DESC = 127;
+        private const int MAX_OBJ_NAME = TextLimits.ObjectNameCodePoints;
+        private const int MAX_OBJ_DESC = TextLimits.ObjectDescriptionCodePoints;
 
         protected IScriptEngine m_ScriptEngine;
         protected SceneObjectPart m_host;
@@ -2416,9 +2416,21 @@ namespace Halcyon.Scripting
 
         public void llSetPos(LSL_Vector pos)
         {
-            SetPos(m_host, pos, true);
+            // On a free physical object (not selected) Second Life does nothing: no move, velocity untouched (measured; ADR physics/0005, Amendment 2026-11-23).
+            if (!IsFreePhysicalRoot(m_host))
+                SetPos(m_host, pos, true);
 
             ScriptSleep(200);
+        }
+
+        // A root prim of an object that is physical, with a physics body, and that nobody has selected (a selected one is kinematic).
+        private static bool IsFreePhysicalRoot(SceneObjectPart part)
+        {
+            SceneObjectGroup group = part.ParentGroup;
+            if (group == null || !part.IsRootPart() || part.IsAttachment || group.IsSelected)
+                return false;
+
+            return part.PhysActor != null && part.PhysActor.IsPhysical;
         }
 
         // Capped movemment if distance > 10m (http://wiki.secondlife.com/wiki/LlSetPos)
@@ -7029,16 +7041,13 @@ namespace Halcyon.Scripting
             return m_host.Name != null ? m_host.Name : String.Empty;
         }
 
+        // The limit is in code points, not in UTF-8 bytes as in Second Life (docs/unicode.md, "Where Halcyon differs on purpose").
         private string LimitLength(string text, int maxlen)
         {
             if (text == null)
                 return String.Empty;
 
-            int len = text.Length;
-            if (len <= maxlen)
-                return text;
-
-            return TextLimits.TruncateUtf16(text, maxlen);
+            return TextLimits.TruncateCodePoints(text, maxlen);
         }
 
         public void llSetObjectName(string name)
@@ -15158,6 +15167,12 @@ namespace Halcyon.Scripting
         {
             LSL_Vector position = ValidLocation(args.X, args.Y, args.Z, true);
 
+            // Second Life answers 0 when it refuses or clamps the move and 1 when it is done as asked (measured). Halcyon moves a clamped request (to the ground, the region's edge, or the highest place the
+            // physics engine takes) and, unlike Second Life, does not refuse above 4096 m; the answer is the part a script can read.
+            if (position.Z > Halcyon.Physics.JoltScene.MaxPlacementCoordinate)
+                position = position.WithZ(Halcyon.Physics.JoltScene.MaxPlacementCoordinate);
+            int answer = (position.X == args.X && position.Y == args.Y && position.Z == args.Z) ? 1 : 0;
+
             if (m_host.ParentGroup.RootPart.AttachmentPoint != 0)
             {
                 ScenePresence avatar = World.GetScenePresence(m_host.AttachedAvatar);
@@ -15168,7 +15183,7 @@ namespace Halcyon.Scripting
             }
             else
                 SetPos(m_host.ParentGroup.RootPart, position, false);
-            return 1;
+            return answer;
         }
 
         private bool HasLandPrivileges(ILandObject parcel)

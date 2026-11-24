@@ -129,6 +129,18 @@ Not changed here, so that a script may still see the difference from Second Life
 - **A viewer draws a rare ideograph only with a font that has it**; a name may show as boxes in a viewer without one. That is the viewer's limit, not a rule of the server.
 - **If you regenerate the look-alike data** (`mise run unicode-data:build`): the task now needs `PropList.txt` of the same Unicode release as a fourth file (`--prop-list FILE`) and passes the version-controlled `tools/Halcyon.UnicodeData/identifier-additions.txt` itself ([unicode.md](unicode.md#the-generated-data)). The generated file is committed; nobody running a release has to do this.
 
+## An object's name and description are limited in code points, not bytes (handoff brief 70)
+
+[unicode.md](unicode.md#where-halcyon-differs-on-purpose) has the measurement. No database upgrade, no setting; **nothing that exists changes.**
+
+- **A name is at most 63 code points and a description 127, where Second Life's limits are 63 and 127 bytes of UTF-8.** `llSetObjectName`, `llSetObjectDesc`, `PRIM_NAME` and `PRIM_DESC` of `llSetPrimitiveParams` and
+  `llSetLinkPrimitiveParams`, and the name and description a viewer sends all cut at the last whole code point that fits. Measured in Second Life: a script that sets a name of 70 `é` and reads it back gets 31 of
+  them, and 15 of 40 emoji; Halcyon gives 63 and all 40. A script that reads the name back and compares it with what it set will find it equal more often, never less; one that relies on the cut falling at 63 bytes
+  (a name of non-ASCII letters it expects to be shortened) will see a longer name. Before this change the limit was in UTF-16 units (an emoji counted as two) for a script and there was none for a viewer's message.
+- **A name that exists is not touched**: the limit applies when a name is set, never when an object is loaded or restored.
+- **A viewer is shown at most 254 bytes of a name or description** (the field of the `ObjectProperties` message): a description of more than 63 emoji is shown cut, the stored text is whole.
+- **Inventory item names and descriptions keep their limits** (63 and 127 UTF-16 units over AISv3, 64 for the item model), where an emoji counts as two.
+
 ## Two stored formats tolerate what a later minor adds (handoff brief 65, R12)
 
 [adr/0047-rolling-upgrades-within-a-major.md](adr/0047-rolling-upgrades-within-a-major.md). No database upgrade, and **nothing to do or to see**: the inventory service reads a registration in the shared store that has something after the two ids and ignores it, and the estate map's insert names its columns, so a later minor can add to either without stopping the processes of this one. Everything Halcyon writes is exactly what it wrote before.
@@ -761,10 +773,11 @@ vehicles, locked axes and scripted physical objects after the upgrade.
   (a contact's torque) is put back after it, so no pose is ever turned about a locked axis, and a lock set on an object that is already spinning stops that spin at once. An object being grabbed is still
   free of its locks while the grab lasts. Content that relied on the twitch is not expected; a locked object pressed hard by a contact may sit against it a little differently, since the turn the contact asked
   for about the locked axis is not allowed.
-- **`llSetPos` and `llSetRot` move a physical object (check 25).** On an object that was physical and not selected they changed the region's idea of where it was and left the physics body where it was, so a
-  physical object seemed to move and then settled back to where it had been. They now put the body where the script says, at once, wake it, and leave its velocity alone. Scripts that
-  set the position of a physical object, in a loop or to reset it, will now see it move; one that kept calling `llSetPos` on a physical object that never moved will now put it at the target every time (the
-  viewer is sent one update with the new position and shows the move; the region sends no velocity or interpolation). Moving an object by `llMoveToTarget` or forces is unchanged. **A prim that is not
+- **`llSetPos` still does nothing to a physical object that is not selected; `llSetRot` now turns one (check 25).** The PhysX plugin changed the region's idea of where such an object was and left the physics
+  body where it was, so the object seemed to move and then settled back; `llSetRot` did the same. Second Life was measured on the beta grid (2026-11-23): `llSetPos` on a physical object that nobody has
+  selected has no effect at all, whether the object rests, falls or moves, and its velocity is untouched. Halcyon now does the same, and sends no update for it (an earlier state of this branch, from
+  2026-11-18 to 2026-11-23, placed the body at the target; that is withdrawn). The call still waits its 0.2 s. A selected physical object (being edited) and a non-physical prim are moved as before. `llSetRot`
+  on a free physical object now turns it at once, wakes it and leaves its velocity alone (Second Life's answer for it was not measured). Moving an object by `llMoveToTarget` or forces is unchanged. **A prim that is not
   physical, and a selected physical one, are now placed at the position too, where they were swept there:** nothing between the two points was touched before either, but an object overlapping the
   mover's old place, or lying against it, was thrown at the speed of the whole move (500 m/s for a 5 m step) and is now left where it was. An avatar standing on a platform that a script raises in steps
   is still carried up (tested for steps of 0.3 m and 1 m); what a platform of non-physical prims carries is otherwise as before (check 19). This follows an informal observation of Second Life (the
@@ -773,6 +786,12 @@ vehicles, locked axes and scripted physical objects after the upgrade.
   NaN or an infinity is refused and the object keeps its pose; a position farther than 8192 m from the origin on any axis is refused the same way (the first refusal for a prim is logged at debug). The
   bodies a placement overlaps are pushed out by the engine, and are held to 2 m/s for the next ten steps (0.15 s) however heavy the placed object is, unless they were already moving faster: a settled
   pile of boxes is shifted aside, not scattered by a heavy mover dropped into it.
+- **`llSetRegionPos` answers 0 when it clamps the move, and a physical ring is held to Second Life's hole sizes (ADR physics/0006, check 28b).** The function always answered 1. It now answers 1 when the object
+  is moved where the script asked and 0 when the request was changed first: raised to the ground, pulled to the region's edge, or held to 8192 m (the highest place the physics layer puts a body; it
+  refused a placement beyond it and left the object's body behind). Second Life answers 0 and does not move the object in those cases (and above 4096 m, where Halcyon still moves it and answers 1: a
+  wider range than Second Life's, kept on purpose); Halcyon moves a clamped request, as before. A hollow of 0.99 and a torus hole size below 0.05 are stored and drawn as asked, as before, but a **physical** torus,
+  tube or ring whose hole size is outside 0.05 to 1 in x or 0.05 to 0.5 in y collides as if it were in that range (the hulls of a 0.01 hole collapsed to a sheet a few millimetres thick); a hole of 0.01 in x
+  collides 0.1 m thick on a 2 m ring. Its visible and static shape are unchanged.
 
 ## Avatars: what the region reports about one that pushes against something, and on slopes
 

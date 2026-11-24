@@ -242,10 +242,37 @@ namespace Halcyon.Physics.Meshing
             }
         }
 
+        /// <summary>
+        /// The hole size of a ring (torus, tube, ring prism) is 0.05 to 1 in x and 0.05 to 0.5 in y in Second Life, which clamps what a script or the viewer asks for. Halcyon stores what it is
+        /// given (a hole size of 0.01 is a ring 0.02 m thick, and the static shape follows it), but the decomposition into hulls of a ring outside that range collapses to a sheet a few
+        /// millimetres thick (a hole of 0.01 by 1.0 or 0.04 by 0.01 comes out 0.0024 m thick, the others at 0.01 by 0.5 half as thick as they are drawn). So a physical ring is decomposed as if
+        /// it were in the range. The prim's own shape is not changed: a copy is made when a value is out of range, and the same range holds for the cache key of the hulls. Brief 70, decision 2;
+        /// ADR physics/0006.
+        /// </summary>
+        internal static PrimitiveBaseShape HoleSizesInSecondLifesRange(PrimitiveBaseShape shape)
+        {
+            // A ring is a circular path with a profile that is not the half circle (a sphere's path scale is its own, 1.0 by 1.0).
+            if (shape.SculptEntry || shape.PathCurve != (byte)Extrusion.Curve1 || shape.ProfileShape == ProfileShape.HalfCircle)
+                return shape;
+
+            // The packed value is 200 minus 100 times the hole size: 1.0 is 100, 0.5 is 150, 0.05 is 195.
+            byte x = (byte)Math.Clamp((int)shape.PathScaleX, 100, 195);
+            byte y = (byte)Math.Clamp((int)shape.PathScaleY, 150, 195);
+            if (x == shape.PathScaleX && y == shape.PathScaleY)
+                return shape;
+
+            PrimitiveBaseShape ranged = shape.Copy();
+            ranged.PathScaleX = x;
+            ranged.PathScaleY = y;
+            return ranged;
+        }
+
         private PhysicsShape GenerateComplexShape(ulong meshHash, string primName, PrimitiveBaseShape shape, LibreMetaverse.Vector3 size, 
             float LOD, bool isDynamic)
         {
-            //create the mesh and do not prescale it. the ACD algorithm can then cache the output hulls and 
+            shape = HoleSizesInSecondLifesRange(shape);
+
+            //create the mesh and do not prescale it. the ACD algorithm can then cache the output hulls and
             //scale as appropriate
             MeshingResult result = _mesher.CreateMesh(primName, shape, size, LOD, ShapeType.DecomposedConvexHulls, false);
             if (result == null) return null;

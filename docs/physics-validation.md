@@ -330,10 +330,14 @@ two of angular deflection).
     sleeping vehicle (`VehicleMotor.CanApply`) is wrong.
 25. **Hovering and floating objects.** `llSetHoverHeight`, `llMoveToTarget`, `llLookAt`,
     `llRotLookAt` and buoyancy on non-vehicles: they should hold height and aim as before.
-    `llSetPos` and `llSetRot` put an object where the script says, **at once, with nothing swept
-    between the two points** (within llSetPos's 10 m limit for a root prim). That holds for a
-    physical object that nobody has selected (it is woken, keeps its velocity, falls if it was put
-    in the air), for a prim that is not physical and for one that is selected (placed by a
+    `llSetPos` on a physical object that nobody has selected **does nothing**, as in Second Life
+    (measured on the beta grid, 2026-11-23): no placement, velocity untouched, no update sent,
+    whether the object rests, falls or moves; the call still waits 0.2 s (the scripting layer
+    decides, `LSLSystemAPI.llSetPos`; the physics layer can still place a body, which
+    `llSetRegionPos` and `llSetRot` use). `llSetRot` on such an object turns it at once, wakes it and
+    keeps its velocity (not measured in Second Life). `llSetPos` and `llSetRot` put a prim that is not
+    physical and one that is selected where the script says, **at once, with nothing swept
+    between the two points** (within llSetPos's 10 m limit for a root prim; placed by a
     kinematic target). Things lying between the points are not touched, and an object that
     overlaps the new place is pushed out by the engine, not thrown. The viewer is sent one terse
     update with the new position and no velocity and shows the move itself: informally observed in
@@ -349,11 +353,14 @@ two of angular deflection).
     steps (0.15 s) unless they were already faster. Jolt has no setting for this (its position
     correction does not feed velocity), so the velocities are clamped after the step. What a toppled
     stack does afterwards under gravity is its own.
-    The formal Second Life check (request 50) would give the numbers; until then the slide is the
-    viewer's, and unverified here. The PhysX engine did nothing for a free physical object, so the
-    viewer saw the object move and the physics put it back. *Check:* drop a ball between two points
-    of a 10 m `llSetPos` of a non-physical box and of a physical one, and rest a ball on a
-    platform that a script moves sideways: none of them is disturbed.
+    The formal Second Life check measured a non-physical root moving at once (the first read after the
+    call already shows the whole step) and a free physical object not moving at all. The PhysX engine
+    did the same for a free physical object (nothing, apart from the viewer seeing the object move and
+    the physics putting it back), and a short-lived state of this branch (2026-11-18 to 2026-11-23)
+    placed it: withdrawn (ADR physics/0005, Amendment 2026-11-23). *Check:* drop a ball between two
+    points of a 10 m `llSetPos` of a non-physical box, and rest a ball on a platform that a script
+    moves sideways: none of them is disturbed; `llSetPos` on a physical box that rests, falls or moves
+    changes nothing about it.
 26. **Asymmetric spinning linksets.** A physical linkset of uneven shape that spins (a
     propeller, a lopsided wheel). Jolt may choose its principal axes differently from PhysX,
     which changes which way some of the vehicle's angular code goes. Not checked.
@@ -384,6 +391,13 @@ two of angular deflection).
     avatar standing in a space where a solid prim is rezzed or moved over it (nothing pushes it out,
     see the upgrade note), and a physical (not static) twisted or hollow prim, whose collision is a
     set of hulls that does not fill the volume exactly.
+
+28b. **Parameters beyond Second Life's range.** Halcyon stores a hollow of 0.99, a torus hole size below 0.05 and an object at any height, where Second Life clamps or refuses (ADR physics/0006). A
+    physical prim made of each must fall, rest and be kept: hollow 0.95, 0.96, 0.99, 1.0 on a box, cylinder, torus, prism and sphere; a torus of hole size 0.01, 0.04, 0.05 and 1.0 in x by 0.01, 0.05, 0.5
+    and 1.0 in y; a physical prim rezzed at 10,000 m and 100,000 m; no crash, no NaN, no body lost (`JoltPrimTests.ObjectLimits.cs`, `ShapeAndMeshingTests.ObjectLimits.cs`). A physical ring is decomposed as
+    if its hole size were in Second Life's range (x 0.05 to 1, y 0.05 to 0.5): below it the hulls collapsed to a sheet 0.0024 m thick, so a physical torus of hole size 0.01 collides 0.1 m thick; its visible and
+    static shapes follow what is stored. `llSetRegionPos` holds a height to 8192 m (what the physics layer places) and answers 0 where it clamps. *Expect, and do not report as a fault:* a physical box or cylinder
+    hollowed to 0.94 or more is one convex hull (a solid) for collision.
 
 ## Terrain
 

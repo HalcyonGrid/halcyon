@@ -36,7 +36,7 @@ that no test drives says so.
 | Inventory item and folder names and descriptions over UDP (`CreateInventoryItem`, `CreateInventoryFolder`, `MoveInventoryItem`, copies; `UpdateInventoryItem`, `UpdateInventoryFolder` and links are retired, a rename is an AIS `PATCH`) | `utf8mb4` columns (core upgrade 5) | name 64 characters | **fixed**: `Util.FieldToString`, which reads these fields, took every byte above 0x7E for binary and answered **a hex dump of the field**: an item or folder named with an accent or an emoji from Firestorm was named by its bytes. A field is now text when it is valid UTF-8 with no control character other than tab, line break and null. And the 64-character cut (`InventoryNodeBase.Name`) could split a pair, now `TruncateUtf16` | `UnicodeCorpusTests.AStringFieldAViewerSendsIsReadAsTheTextItHolds` (16 of 16 red by mutant), `UnicodeCorpusViewerTests.AnInventoryFolderKeepsTheNameAViewerGaveIt` (red by mutant), `AnInventoryNameCutAtItsLimit...` |
 | Inventory by capability (AISv3, the fetch capabilities) | JSON and LLSD, UTF-8 by the libraries; the same `utf8mb4` columns | name 63 and description 127 UTF-16 units (an emoji counts as two) | fine (read); **fixed** (2026-11-22, with the retirement of the UDP renames, which made AIS the one way to rename): the cut at the limit was a bare `Substring` that could leave half of an emoji, now `TextLimits.TruncateUtf16` | `AisTests.ARenameCutAtTheNameLimitNeverSplitsACharacter`; the rest ASCII |
 | Task inventory names and descriptions (`UpdateTaskInventory`, `RezScript`, `MoveTaskInventory`) | as inventory | as inventory | **fixed** (the same `FieldToString`) | as above |
-| Object names and descriptions (`ObjectName`, `ObjectDescription`, `llSetObjectName`, `llSetObjectDesc`, `llSetPrimitiveParams`) | `utf8mb4` columns (core upgrade 5, region upgrade 1) | 63 and 127 characters in LSL | **fixed**: UDP names were hex dumps (above); the LSL limit could split a pair (now `TruncateUtf16`). Second Life limits these in bytes: [LSL](#lsl) | `UnicodeCorpusViewerTests.AnObjectKeepsTheNameAndTheDescriptionAViewerGaveIt` (red by mutant), `UnicodeLslTests` |
+| Object names and descriptions (`ObjectName`, `ObjectDescription`, `llSetObjectName`, `llSetObjectDesc`, `llSetPrimitiveParams`) | `utf8mb4` columns (core upgrade 5, region upgrade 1) | 63 and 127 code points, from a script and from a viewer | **fixed**: UDP names were hex dumps (above); the LSL limit could split a pair. **Changed 2026-11-23:** the limit is in code points (`TextLimits.TruncateCodePoints`), for a script and for a viewer's `ObjectName` and `ObjectDescription` (which had none); Second Life limits these in bytes: [Where Halcyon differs on purpose](#where-halcyon-differs-on-purpose) | `UnicodeCorpusViewerTests.AnObjectKeepsTheNameAndTheDescriptionAViewerGaveIt` (red by mutant), `UnicodeLslTests` |
 | Hover text (`llSetText`, the build tool) | `utf8mb4` | 254 characters | **fixed**: the cut could split a pair (`TruncateUtf16`) | `UnicodeCorpusTests.CuttingToALimitInUtf16Units...` |
 | Parcel names, descriptions | UTF-8 from the viewer (`Utils.BytesToString`); `land.name` and `description` are `utf8mb4` | none found | fine (read; the columns are held by `EmojiRoundTripTests`; no viewer test) | `EmojiRoundTripTests` |
 | Parcel music and media URLs | ASCII identifiers (`land.MusicURL`, `MediaURL`, three-byte) | a URL is not a name | deliberate | `TextColumns.tsv` |
@@ -109,14 +109,36 @@ What Halcyon does today, and what is known of Second Life. Levels: **Halcyon** i
 | JSON functions | any string in and out, written raw (not `\uXXXX`) | the output form is not known | no; round trip tested |
 | `llListSort` of strings | by code unit (`String.CompareOrdinal`) | Recalled | no; tested |
 | `llName2Key` | the wanted name is composed to NFC before the ignore-case ordinal comparison (account names are stored NFC), so a script's decomposed `É` finds the composed one; accents still differ; a lone surrogate finds no one | not known | new function (the LSL gap check); tested |
-| `llSetObjectName`, `llSetObjectDesc` | 63 and 127 UTF-16 units; never cuts a pair | Recalled: **63 and 127 bytes of UTF-8** | **yes**: the cut no longer leaves half of a pair; the unit (characters, not bytes) is the open question |
+| `llSetObjectName`, `llSetObjectDesc` | 63 and 127 **code points**; never cuts a pair | **Measured** (beta grid, 2026-11-23): **63 and 127 bytes of UTF-8** (70 accented letters leave 31) | **yes, on purpose**: units to code points; Halcyon's limit differs from Second Life's: [Where Halcyon differs on purpose](#where-halcyon-differs-on-purpose) |
 | `llSay` and the other chat functions | 1023 UTF-16 units; never cuts a pair; to a viewer, at most 1023 bytes cut between characters | Recalled: 1023 bytes | **yes**, as above |
+
+## Where Halcyon differs on purpose
+
+**An object's name and description are limited in code points, not in bytes.** Second Life cuts an object's name at 63 bytes of UTF-8 and its description at 127 (measured on its beta grid, 2026-11-23); the owner's
+goal is that people write in their own language everywhere, and a byte limit is not one a person counts in: 63 bytes is 31 accented letters, 21 Han characters or 15 emoji. Halcyon's limit is **63 code points for a
+name and 127 for a description** (`TextLimits.ObjectNameCodePoints` and `ObjectDescriptionCodePoints`, applied by `TextLimits.TruncateCodePoints`) in every place a name comes in: `llSetObjectName`,
+`llSetObjectDesc`, `PRIM_NAME` and `PRIM_DESC` of `llSetPrimitiveParams` and `llSetLinkPrimitiveParams`, and the `ObjectName` and `ObjectDescription` messages from a viewer (which had no server limit before: the packet's field holds up to 255 bytes,
+and the server kept what it was sent; what the viewer's own field allows is the viewer's). A name that is longer is cut after the last whole code point that fits, never
+between the two halves of a surrogate pair. A name that exists is never changed: the limit applies when a name is set, not when an object is loaded, so an object stored with a longer name keeps it (core upgrade 5 and
+region upgrade 1 made the columns `utf8mb4`, 255 characters wide: 127 code points fit, so no column is widened).
+
+| Case (Second Life's check `62-unicode-lsl`) | Second Life | Halcyon |
+| --- | --- | --- |
+| `name-70-e-acute-length`: a name of 70 `é` | 31 `é` (62 bytes) | 63 `é` |
+| `name-40-emoji-length`: a name of 40 emoji | 15 emoji (60 bytes) | all 40 |
+| `name-70-a-length`: a name of 70 `a` | 63 `a` | 63 `a` |
+| `desc-200-e-acute-length`: a description of 200 `é` | 63 `é` (126 bytes) | 127 `é` |
+
+`UnicodeLslTests` and `ObjectNameLimitTests` hold the Halcyon column, `TextLimitsCodePointTests` the cut. **What a viewer is told.** The `ObjectProperties` field is 255 bytes on the wire (`Util.StringToBytes256`), so
+a viewer is shown at most 254 bytes of a name or description, cut between characters: a name of 63 emoji (252 bytes) is shown whole, a description of more than 63 emoji is shown cut at what fits, and the stored
+text is whole. **Not changed here:** an inventory item's name and description (AISv3, `CreateInventoryItem`, the task inventory capabilities) keep their limits of 63 and 127 UTF-16 units (64 for the item
+model), where an emoji counts as two; they are inventory, not an object, and the model's limit is shared by every item and folder.
 
 ## Where text is cut
 
 A limit is counted in the unit its field uses. `Halcyon.Framework.TextLimits` has the three cuts: `TruncateUtf16` (a limit in UTF-16 units, never between the two halves of a pair: the inventory name, hover
 text, the bot and Plus messages, the currency description, the LSL limits), `TruncateUtf8` (a limit in bytes, never inside a character: the LLUDP string packers and the tar header) and `CodePointCount` (what a column's
-length and a person's count mean: region names).
+length and a person's count mean: region names) and `TruncateCodePoints` (a limit in code points: an object's name and description).
 
 ## Keeping culture-sensitive comparison out
 
@@ -285,6 +307,6 @@ The account-name profile was `Identifier_Status=Allowed` of UTS 39 (Unicode 18.0
 ## For the owner
 
 - **The `halcyon-admin` text cleaner** replaces every control and format character by `?` except the zero-width joiner and non-joiner and the two direction marks (done on the owner's recommendation): an emoji family and an Arabic line with a number print as sent, and the bidirectional overrides, embeddings and isolates and the invisible fillers are still `?`.
-- **The object-name limit: decided (owner, 2026-11-21): 63 characters**, as it is today (the greater of the two readings: 63 UTF-8 bytes would cut an emoji or CJK name short). Nothing changes; the check request may still report what Second Life does.
-- **LSL units and limits**: when the check request is answered, whether `llStringLength` and the cut functions should count code points or bytes, whether the object name limit is in bytes, and what `llToUpper` does to non-ASCII are one-line changes in `LSLSystemAPI.cs`, each with its `UnicodeLslTests` row.
+- **The object-name limit: decided (owner, 2026-11-21): 63 characters** (the greater of the two readings: 63 UTF-8 bytes would cut an emoji or CJK name short). Second Life's check found **bytes** (63 and 127); on 2026-11-23 the owner decided to keep characters, as **code points** (the earlier text counted UTF-16 units, where an emoji is two): [Where Halcyon differs on purpose](#where-halcyon-differs-on-purpose).
+- **LSL units and limits**: when the check request is answered, whether `llStringLength` and the cut functions should count code points or bytes, and what `llToUpper` does to non-ASCII are one-line changes in `LSLSystemAPI.cs`, each with its `UnicodeLslTests` row.
 - **The people search's legacy half** keeps what an account name may hold (part B), so a name in another script is found by the legacy half too.

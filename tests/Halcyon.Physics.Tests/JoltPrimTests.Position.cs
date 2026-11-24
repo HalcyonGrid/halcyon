@@ -33,8 +33,9 @@ using Halcyon.Physics.Manager;
 namespace Halcyon.Physics.Tests
 {
     /// <summary>
-    /// llSetPos and llSetRot on a physical object: it moves, to where it was told to, and goes on
-    /// with whatever it was doing.
+    /// Setting the position or rotation of a physical object through the physics layer: it moves, to where it was told to, and goes on
+    /// with whatever it was doing. (<c>llSetPos</c> on a free physical object does not get here: the scripting layer does nothing for it,
+    /// as Second Life does, ADR physics/0005, Amendment 2026-11-23; <c>llSetRegionPos</c> and <c>llSetRot</c> do.)
     /// </summary>
     public partial class JoltPrimTests
     {
@@ -45,7 +46,7 @@ namespace Halcyon.Physics.Tests
             Seconds(2f);
             Assert.That(PositionOf(box).X, Is.EqualTo(40f).Within(0.01f));
 
-            // As the region does for llSetPos on the root prim of an object nobody has selected.
+            // As the region does for llSetRegionPos on the root prim of an object nobody has selected.
             box.Position = new Vector3(55f, 45f, Ground + 6f);
             WaitFor(box);
             Step(1);

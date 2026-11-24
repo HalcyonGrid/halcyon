@@ -1924,8 +1924,9 @@ namespace Halcyon.Physics
         }
 
         /// <summary>
-        /// llSetPos and llSetRot on a physical object that nobody has selected (which would make it
-        /// kinematic): the body is put where it was told to be, at once, and woken. It keeps the
+        /// llSetRot and llSetRegionPos on a physical object that nobody has selected (which would make it
+        /// kinematic; llSetPos does not come here, the scripting layer does nothing for a free physical
+        /// object, ADR physics/0005, Amendment 2026-11-23): the body is put where it was told to be, at once, and woken. It keeps the
         /// velocity it had and goes on from there. A prim that is not physical, and a selected physical
         /// one, are placed there too, by a kinematic target (<see cref="SyncSetPositionAndRotation"/>):
         /// no body sweeps through what lies between the two poses (ADR physics/0005, Amendment

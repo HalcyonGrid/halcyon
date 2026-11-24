@@ -1901,7 +1901,7 @@ namespace Halcyon.Region.Framework.Scenes
             {
                 if (m_parentScene.Permissions.CanEditObject(group.UUID, remoteClient.AgentId, (uint)PermissionMask.Modify))
                 {
-                    group.SetPartName(Util.CleanString(name), primLocalID);
+                    group.SetPartName(TextLimits.TruncateCodePoints(Util.CleanString(name), TextLimits.ObjectNameCodePoints), primLocalID);
                     group.HasGroupChanged = true;
                 }
             }
@@ -1919,7 +1919,7 @@ namespace Halcyon.Region.Framework.Scenes
             {
                 if (m_parentScene.Permissions.CanEditObject(group.UUID, remoteClient.AgentId, (uint)PermissionMask.Modify))
                 {
-                    group.SetPartDescription(Util.CleanString(description), primLocalID);
+                    group.SetPartDescription(TextLimits.TruncateCodePoints(Util.CleanString(description), TextLimits.ObjectDescriptionCodePoints), primLocalID);
                     group.GetProperties(remoteClient);
                     group.HasGroupChanged = true;
                 }
