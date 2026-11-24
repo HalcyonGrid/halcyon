@@ -201,3 +201,92 @@ viewer.
 resize, no change of velocity or physics, no update sent, the return value and the delay (46 were red before the change, the six of `llSetPos` already green); 26 on a non-physical cube, expect the whole step or turn at once and the size; 6 controls on a non-physical cube; a selected physical cube
 and a child prim still act), `tests/Halcyon.Physics.Tests/JoltPrimTests.PhysicalControls.cs` (the controls on a hovering cube against the readings, red before the change for `llSetTorque`),
 `tests/Halcyon.Scripting.Tests/LslSetPosPhysicalTests.cs` (the earlier test, still green).
+
+## Amendment 2026-11-24 (units), measured: mass and density, the material, the unit of an impulse, a resize and `llLookAt`'s axis
+
+**The owner asked for proof of five things the amendment above left open:** which of `llGetMass`, `llGetMassMKS` and `llGetObjectMass` is which unit and whether the material and the density change the mass; what the unit of an
+impulse, a force and a torque is; what a `PRIM_SIZE` shrink does to a free physical object; and which local axis `llLookAt` points at its target. Five probes of their own (`units-mass`, `units-density`, `units-impulse`,
+`units-lookat`, `units-size`, each version 2, one `/wire check`), driven by the test tool on Second Life's beta grid (region Mauve, channel Luau, server 2026-11-10.42914476267, viewer Firestorm 7.3.0), 2026-11-24, 91 cases.
+(The first form, one probe of 91 cases, ran out of a script's 64 KB before its first answer; the second used a prim rule that does not exist for the physics material and its density data was thrown away.)
+
+**The reading was sound.** 91 cases asked and answered, `ok=1` in all 91 (every cube started where and in the state it was meant to: physical before and after where meant, not physical where meant; the three impulse cases
+that ended with physics off were stopped by the probe's own safety switch after the cube had flown 4 m, which the line says); no case reached its time limit; region time dilation 0.99 to 1.00 except 0.977, 0.951,
+0.725 and 0.687 in four cases whose result does not depend on time; the script's free memory never fell under 26,000 bytes. The impulse cases moved the cube, so the probes can see motion. Every answer is *Measured*.
+
+**Mass (the cube of 0.5 m has `llGetMass` 1.25, `llGetMassMKS` 125 and `llGetObjectMass` 1.25).**
+
+| Case | `llGetMass` | `llGetMassMKS` | `llGetObjectMass` |
+| --- | --- | --- | --- |
+| cubes of 0.25, 0.5, 1, 2, 4 m (not physical) | 0.1562, 1.25, 10, 80, 640 (10 x the volume) | 15.6, 125, 1000, 8000, 64000 (100 x as much) | the same as `llGetMass` |
+| the 0.5 x 0.5 x 4 bar | 10 | 1000 | 10 |
+| the 0.5 m cube, physical and hovering | 1.25 | 125 | 1.25 |
+| a sphere and a cylinder of 0.5 m | 0.6544 and 0.9817 (10 x the volume: pi/6 and pi/4 of the cube's), **but the box's 1.25 for the first second after the shape was set** | 100 x | as `llGetMass` |
+| all eight materials, 0.5 m and 1 m, not physical and physical (24 cases) | **unchanged** (`m_m0` 1.0000 in every case) | unchanged | unchanged |
+
+So `llGetMassMKS` is the mass in kilograms (the volume times the density of 1000) and `llGetMass` is a hundredth of it (the "Lindogram" of the LSL wiki); `llGetObjectMass` of the object itself is `llGetMass`.
+**The material changes the friction and the restitution and nothing else** (read back with `llGetPhysicsMaterial()` as gravity, restitution, friction, density): stone 0.4 and 0.8, metal 0.4 and 0.3, glass 0.7 and 0.2, wood 0.5
+and 0.6, flesh 0.3 and 0.9, plastic 0.7 and 0.4, rubber 0.9 and 0.9, light 0.7 and 0.2; gravity 1.0 and density 1000 for all eight. **The density does:** `llSetPhysicsMaterial(DENSITY, ...)` of 1, 100, 1000, 5000 and 22587
+gave the 0.5 m cube `llGetMass` 0.0012, 0.125, 1.25, 6.25 and 28.23 and the 1 m cube 1.0 (at 100) and 50.0 (at 5000): `llGetMassMKS` is the volume times the density, in a cube that is not physical. **30000, above the
+maximum of 22587, was refused:** the debug channel said `ERROR: Failed to set material properties.`, the density stayed 1000, the mass did not change.
+
+**Impulse, force and torque.** `llApplyImpulse(I)` changed the speed of a hovering cube by exactly `I / llGetMass()` at the first reading (8.0 m/s for 10 on the 0.5 m cube, 1.6 for 2, 1.0 for 10 and 4.0 for 40 on the 1 m cube, whose
+mass is 8 times as much; world frame and local frame alike, the local push going to +Y for a cube turned 90 degrees), and kept that speed (no drag in 0.5 s): **the unit of an impulse is `llGetMass`'s number, so
+10 / (`llGetMassMKS` / 100); against kilograms the ratio is 100**. `llSetForce(F)` held 0.5 s gave a speed of `F * t / llGetMass()` within 4 to 9 percent after a start about 0.04 s late (0.355 m/s at 0.066 s where the rate
+gives 0.53), and went on at that speed when cleared. `llApplyRotationalImpulse` of 10 about Z gave the 1 m cube 5.99 rad/s, which is `I / (llGetMass() * edge^2 / 6)` within 0.1 percent (the turning inertia of a cube), and
+`llSetTorque` of 10 gave it 3.0 rad/s after 0.5 s (the rate within 10 percent, the same late start); on the 0.5 m cube both reached **62.8 rad/s (20 pi) and stopped there**, the limit of a body's spin.
+
+**`PRIM_SIZE` and `llSetScale`.** On a physical cube **nothing happened, by either call, for any size**: not `<0.25,...>` (a shrink of all three sides, of one side), not `<1.0,0.5,0.5>` or `<0.5,0.5,1.0>` (growth), not `<10,0.5,0.5>`
+and `<11,0.5,0.5>`; the size, the mass and the physics flag were as before at once and 1.5 s later (10 cases). On a cube that is not physical every one resized at once (11 cases: shrinks, growths, 10 m and 11 m, 0.01 m), the
+mass following within 1.5 s. `llSetPrimitiveParams` waited 0.2 s and `llSetScale` did not.
+
+**`llLookAt(target, 1.0, 0.2)`** turned the cube's **+Z axis** to the target: the angle between the local up axis and the direction to the target was 0.00 to 0.21 degrees in all ten cases, the other axes 90 degrees. It also
+levelled the cube: the +X axis points straight down for a target on the horizon, so +Y is horizontal and equal to the world Z crossed with the direction (to `<5,0,0>`: rotation `<0,0.706,0,0.707>`; `<0,5,0>`:
+`<-0.499,0.499,0.499,0.5>`; `<0,-5,0>`: `<0.5,0.5,-0.5,0.498>`; `<-5,-5,0>`: `<0.653,0.27,-0.653,0.271>`; straight up from the identity: the identity). A cube that is not physical turned at once (read 0.5 s later) and one that is
+physical settled to the same pose in 0.7 to 1.6 s, without moving. `llRotLookAt` of 90 degrees about Z, the control, turned it 90 degrees to 0.12 degree.
+
+**Halcyon before, against that.** The unit: `llGetMass` answered kilograms (`Kilograms2Lindograms` returns its argument on purpose), Second Life's `llGetMassMKS`; `llGetMassMKS` and `llGetObjectMass` were there and agreed;
+the physics layer divides an impulse by kilograms, so a script's number moved a body a hundredth as far as in Second Life. Replaying Second Life's 17 impulse, force and torque cases with the number times 100, **the physics layer
+answers as Second Life did in every one** (speed and spin within 5 percent, a held force within 10 percent after its late start; the spin where Second Life reached 62.8 rad/s is held at Halcyon's limit of 28), so the unit is the whole
+difference. **Different:** (1) the density of a prim material (stone 2400, metal 2700, glass 2500, flesh 1400, plastic 900, rubber 1100: a stone cube weighed 2.4 times a wooden one), (2) a prim that is not
+physical kept Jolt's mass at its default density whatever `llSetPhysicsMaterial` said, and a non-physical mesh (a cylinder, a torus) weighed 0, (3) an out-of-range density was brought into the range silently, (4) light had
+wood's friction and restitution, not glass's. **The same:** `PRIM_SIZE` and `llSetScale` on a free physical object (brief 72: nothing, both ways, so the shrink and the 10 m and 11 m cases were already Second Life's) and
+on a non-physical one; the pose of `llLookAt` for all five targets (the code already turned +Z to the target and levelled the cube: its axis was never the question), the delays.
+
+**Decision (done).** (1) Every prim material has a density of 1000 (`Material.DEFAULT_DENSITY`); `PRIM_MATERIAL` sets friction and restitution only, and an object stored with a preset material takes that density at its next load
+(the mass of a stone, metal, glass, flesh, plastic or rubber physical object changes by the ratio above; a density a script set with `llSetPhysicsMaterial` is stored as it was and is kept). Light is glass's friction and restitution.
+(2) The mass of a prim that is not physical is the mass it would have at its density, in a mesh by the volume it encloses (a mesh is never a physical body, so its inertia is not asked for). (3) `llSetPhysicsMaterial`
+refuses a density outside 1 to 22587 (the bounds `Material.MIN_DENSITY` and `MAX_DENSITY`), whole, with Second Life's text on the debug channel, and changes nothing; the minimum is the documented one (only the maximum was measured); the
+other three values are still brought into their ranges by the physics layer. (4) Nothing else changes: `llSetPhysicsMaterial`, `llGetMassMKS`, `llGetObjectMass` and the size and `llLookAt` rules were right.
+
+**The unit of mass and of an impulse is not changed, and the decision is the owner's.** The measurement says what the choice is: **Second Life's `llGetMass` is a hundredth of Halcyon's, and every impulse, force and torque number is divided
+by it.** Aligning is one change at the scripting layer, the physics layer staying in kilograms: `llGetMass` and `llGetObjectMass` answer kilograms / 100 (`llGetMassMKS` and `iwGetObjectMassMKS` stay in kilograms, as Second Life's
+`llGetMassMKS` is), and `llApplyImpulse`, `llApplyRotationalImpulse`, `llSetForce`, `llSetTorque` and `llSetForceAndTorque` multiply their vector by 100 on the way in (`llGetForce` and `llGetTorque` divide on the way out;
+`llPushObject`'s impulse is scaled with them). What each choice does to a script that applies `llGetMass() * v` and to one that applies a fixed number:
+
+| Script | Today | Align (`llGetMass` / 100 and the inputs x 100) | Only `llGetMass` / 100 | Only the inputs x 100 |
+| --- | --- | --- | --- | --- |
+| `llApplyImpulse(<0,0,llGetMass() * v>)` (every library script that applies one) | speed `v` | speed `v` | `v / 100` (the old comment's worry) | `100 v` |
+| `llApplyImpulse(<0,0,10>)` on the 0.5 m cube | 0.08 m/s (Second Life: 8) | 8 m/s | 0.08 | 8 |
+| a script that tests `llGetMass()` against a number | kilograms | Second Life's | Second Life's | kilograms |
+| a script written for kilograms and tuned here (fixed numbers) | as tuned | 100 times too strong | as tuned | 100 times too strong |
+| a script written for Second Life (fixed numbers) | 100 times too weak | right | 100 times too weak | right |
+
+Only "align" makes both kinds of script right (the third and fourth columns each break one of them). **What aligning touches:** the seven script functions above, `llPushObject`'s energy rule (the pusher's mass in kilograms times
+the impulse), the magnitude cap `llApplyImpulse` puts on its argument (20000: whether that is a Second Life number or a kilogram one is not known), and the spin limit (Halcyon's 28 rad/s against Second Life's 62.8, which a Second Life script
+reaches only after the unit is aligned). **What it does not:** vehicles (they apply `force * mass`, an acceleration, in the physics layer), the avatar's jump, fly launch and pushes (kilograms inside the physics layer), buoyancy, hover
+and `llMoveToTarget` (mass-independent or scaled by the mass inside), `llGetMassMKS`, stored data (no mass is stored; a stored constant force or torque is a force in the physics layer's unit and keeps acting as it did, while
+`llGetForce` and `llGetTorque` then answer a hundredth of it), region limits (none mentions mass) and the economy (nothing is priced by mass). The stock library scripts that use `llGetMass` (the impulse and force samples) multiply by it and
+work either way. **Recommendation: align, in one small brief, with an upgrade note**: the measurement shows that this is the whole difference, scripts that scale by `llGetMass()` are unaffected, content that arrives from Second Life
+is right afterwards, and the only losers are scripts tuned on this grid's kilograms, which the owner allowed on this branch (stored data may change; align by default). The old comment's worry ("things that moved would barely move")
+is the "only `llGetMass` / 100" column, which is not the proposal.
+
+**Left as it is, with the reason.** The unit (above). Stone's friction and restitution (0.5 and 0.05 against Second Life's 0.8 and 0.4: the preset acts mostly like the ground, for roads; a call for the owner, with a re-run of the
+vehicle and road checks of `docs/physics-validation.md`). The 1 s lag of Second Life's mass after a shape or a size change (it reads the old mass for a second; Halcyon answers the new one at once: a lag of the grid, not a rule). The start
+of a held force or torque about 0.04 s late (a frame of the grid's physics; Halcyon applies it at once). The spin limit (with the unit). How long `llLookAt` takes to settle (Halcyon 0.9 to 1.0 s and about 2 degrees short of the pose, Second Life 1.4
+to 1.6 s and exact; the settling is tuning, not a rule). The smallest size (Second Life's 0.01 m was accepted, a smaller was not asked; Halcyon's is 0.001 m). **Not measured:** what `PRIM_MATERIAL` does to a density a script
+set; the other ranges of `llSetPhysicsMaterial`; a physical object made bigger than 10 m while it is not physical and then made physical; `llGetMass` of a child prim of a linkset (Halcyon answers 0 there: the part has no body of its own)
+and the mass of a linkset; `llGetObjectMass` of an avatar (Halcyon answers the character's kilograms); the main grid (as the owner decided, not run).
+
+**Evidence.** `tests/Fixtures/sl-physical-units.txt` (the 91 lines, the source in its header), `tests/Halcyon.Scripting.Tests/LslPhysicalUnitsTests.cs` (llLookAt's pose for the five targets, 21 size cases, the mass functions, the density in and
+out of range and the refusal's text: the density and refusal cases were red before the change, the size and llLookAt cases already green), `tests/Halcyon.Physics.Tests/JoltPrimTests.PhysicalUnits.cs` (the mass of 9 shapes and sizes, 24 material cases and the presets' friction and restitution,
+the density, the 17 impulse, force and torque cases at the number times 100, a fixed number moving a body a hundredth as far, `llLookAt`'s settling on a hovering cube).

@@ -163,8 +163,32 @@ What is the same: the forced delays (0.2 s for the non-`Fast` forms, none for `l
 still move a physical object (the physics layer's placement is untouched); `llMoveToTarget`, `llApplyImpulse`, `llRotLookAt` and `llLookAt` still move and turn a physical object (checked against the readings: within a few percent),
 and do nothing to one that is not physical except that `llRotLookAt` and `llLookAt` turn it at once. A script that placed a physical object with `llSetRot`, `llSetRegionPos` or `PRIM_POSITION` now has to turn it off
 (`llSetStatus(STATUS_PHYSICS, FALSE)`), place it and turn it on again, or move it with `llMoveToTarget` or an impulse (`llMoveToTarget` and `llApplyImpulse` were measured to move it in Second Life; the turn-off, place, turn-on way is the usual one there, not measured). A script that grew a physical object with `PRIM_SIZE` must do the same
-(only a growth was measured; a shrink is refused too in Halcyon). **Not aligned, for the owner:** `llGetMass` answers kilograms, a hundred times Second Life's number (171.6 for a cube Second Life reports as 1.716); the two agree
-on `llApplyImpulse(llGetMass() * v)` and differ on an impulse of a fixed number.
+(a shrink was measured afterwards, brief 74: nothing, as a growth, up to 11 m). **Not aligned, for the owner:** `llGetMass` answers kilograms, a hundred times Second Life's number (171.6 for a cube Second Life reports as 1.716); the two agree
+on `llApplyImpulse(llGetMass() * v)` and differ on an impulse of a fixed number (see the next section).
+
+## LSL behaviour changes: mass, density and material of a prim (handoff brief 74)
+
+[compatibility.md](compatibility.md) row 75; [physics/adr/0005](physics/adr/0005-physx-behaviours-kept-are-fixed.md) "Amendment 2026-11-24 (units)" has the measurement. No database upgrade, no setting.
+**Measured in Second Life (the beta grid, 2026-11-24, 91 cases): a prim's mass is its volume times its density, the material does not change the density, and `llSetPhysicsMaterial` sets the density from 1 to 22587 and refuses
+a value outside.** Halcyon now does the same.
+
+| What a script does | A script saw before | A script sees now (as in Second Life) |
+| --- | --- | --- |
+| `llSetPrimitiveParams([PRIM_MATERIAL, m])` (and the link forms, the viewer's material menu) on a **physical** object | the mass changed with the material: stone 2.4 times, metal 2.7, glass 2.5, flesh 1.4, rubber 1.1 and plastic 0.9 times a wooden object's | the mass does not change: every material has a density of 1000 (`llGetPhysicsMaterial()` answers 1000 for all eight); the friction and restitution still follow the material |
+| the same, with `PRIM_MATERIAL_LIGHT` | friction 0.6 and restitution 0.5 (wood's) | 0.2 and 0.7 (glass's, as measured) |
+| an object stored before with a preset material (stone, metal, glass, flesh, plastic or rubber) that is physical | its density was the material's | its density is 1000 at its next load, so its mass changes by the ratio in the first row (a density a script set with `llSetPhysicsMaterial` is stored as it was and kept) |
+| `llGetMass()`, `llGetMassMKS()` and `llGetObjectMass(key)` of an object that is **not physical** | the mass at the default density, whatever `llSetPhysicsMaterial` said; **a cylinder, a torus or any other prim whose solid is a mesh answered 0** | the mass the object would have at its density: volume times density, for every shape, so the density a script set counts and a cylinder is pi/4 of the cube's |
+| `llSetPhysicsMaterial(DENSITY, ..., d)` with `d` above 22587 | brought down to 22587 silently | **refused whole**: nothing changes and the debug channel says `ERROR: Failed to set material properties.` (Second Life's text) |
+| the same with `d` under 1 (or negative) | brought up to 1 silently | refused the same way (the minimum is Second Life's documented one: only the maximum was measured) |
+| `llSetPhysicsMaterial(DENSITY, ..., d)` with `d` from 1 to 22587 on an object that is **not physical** | the mass did not change | the mass is the volume times `d` (0.125 kg for the 0.5 m cube at 1, 125 at 1000, 2823 at 22587), as it was for a physical one |
+
+What is the same: `PRIM_SIZE` and `llSetScale` do nothing to a free physical object, shrinking or growing, up to 11 m (measured in the same check: 10 cases; brief 72), and resize a non-physical one at once (11 cases, down to 0.01 m);
+`llLookAt` turns the object's **+Z axis** to the target and levels it (+X down for a target on the horizon), for a physical and a non-physical object, which is what Halcyon did and what Second Life's five poses show.
+
+**Not aligned, for the owner: the unit.** `llGetMass` and `llGetObjectMass` answer kilograms, **a hundred times Second Life's number** (Second Life's `llGetMassMKS` is Halcyon's `llGetMass`; Halcyon has both), and an impulse, force or
+torque is divided by kilograms, so the same number moves a Halcyon object a hundredth as far as in Second Life (`llApplyImpulse(<0,0,10>)` on the 0.5 m cube: 0.08 m/s here, 8 m/s there). Scripts that scale by `llGetMass()`
+(`llApplyImpulse(<0,0,20.0 * llGetMass()>)`, every library sample) behave the same in both. The measurement shows this is the whole difference between the two (17 cases replayed); the decision, its blast radius and the recommendation
+(align, in one change at the scripting layer) are in the ADR. Until it is made, a script written for Second Life with a fixed impulse is 100 times too weak and one with `llGetMass()` thresholds reads a hundred times too much.
 
 ## Dead code removed before the 10.0 freeze (handoff brief 65)
 

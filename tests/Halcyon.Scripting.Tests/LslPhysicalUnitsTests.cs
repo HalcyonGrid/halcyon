@@ -127,7 +127,7 @@ namespace Halcyon.Scripting.Tests
 
         /// <summary>
         /// A physical cube does not resize by script, shrinking or growing, one side or three, by PRIM_SIZE and by llSetScale, up to 11 m: the size, the mass and the physics flag were as before 1.5 s
-        /// later (21 cases of Second Life: 12 on the physical cube). Halcyon takes the same rule, so the 10 m limit of a physical object is not reached by a resize at all.
+        /// later (21 cases of Second Life: 10 on the physical cube, 11 on the one that is not physical). Halcyon takes the same rule, so the 10 m limit of a physical object is not reached by a resize at all.
         /// </summary>
         [TestCaseSource(nameof(PhysicalSizeCases))]
         public void ACallToResizeAPhysicalCubeDoesNothing(SecondLifeResultLine c)
