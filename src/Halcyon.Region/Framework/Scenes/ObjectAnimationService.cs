@@ -303,8 +303,8 @@ namespace Halcyon.Region.Framework.Scenes
         }
 
         /// <summary>
-        /// The names a script is told for the prim's running animations: the name of the animation in the prim's inventory, else the built-in animation's name, else the key as a string
-        /// (the wiki: "If an animation can't be found, the key is returned instead").
+        /// The names a script is told for the prim's running animations: the name of the animation in the prim's inventory, else the key as a string (the wiki: "If an animation can't be found,
+        /// the key is returned instead"). A built-in animation is not in the inventory, so it is listed by its key, as Second Life lists it (measured on the beta grid).
         /// </summary>
         public List<string> NamesOf(SceneObjectPart part)
         {
@@ -323,8 +323,6 @@ namespace Halcyon.Region.Framework.Scenes
                         }
                     }
                 }
-                if (name == null)
-                    AnimationSet.Animations.AnimsNames.TryGetValue(running.AnimationId, out name);
                 names.Add(name ?? running.AnimationId.ToString());
             }
             return names;
