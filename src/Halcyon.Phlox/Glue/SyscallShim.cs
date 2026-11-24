@@ -635,6 +635,9 @@ namespace Halcyon.Phlox.Glue
 				Shim_llGetRegionSunRotation,    //572
 				Shim_llGetMoonRotation,         //573
 				Shim_llGetRegionMoonRotation,   //574
+				Shim_llGetRegionSunDirection,   //575
+				Shim_llGetMoonDirection,        //576
+				Shim_llGetRegionMoonDirection,  //577
         };
 
         public void SetScriptEventFlags()
@@ -6077,6 +6080,30 @@ namespace Halcyon.Phlox.Glue
         {
 
             Quaternion ret = self._systemAPI.llGetRegionMoonRotation();
+
+            self._interpreter.SafeOperandsPush(ConvToLSLType(ret));
+        }
+
+        static private void Shim_llGetRegionSunDirection(SyscallShim self)
+        {
+
+            Vector3 ret = self._systemAPI.llGetRegionSunDirection();
+
+            self._interpreter.SafeOperandsPush(ConvToLSLType(ret));
+        }
+
+        static private void Shim_llGetMoonDirection(SyscallShim self)
+        {
+
+            Vector3 ret = self._systemAPI.llGetMoonDirection();
+
+            self._interpreter.SafeOperandsPush(ConvToLSLType(ret));
+        }
+
+        static private void Shim_llGetRegionMoonDirection(SyscallShim self)
+        {
+
+            Vector3 ret = self._systemAPI.llGetRegionMoonDirection();
 
             self._interpreter.SafeOperandsPush(ConvToLSLType(ret));
         }

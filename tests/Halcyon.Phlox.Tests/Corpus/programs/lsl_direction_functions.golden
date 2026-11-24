@@ -1,0 +1,24 @@
+== diagnostics
+== assembly
+.globals 1
+.statedef default
+vinit.g 0
+halt
+.evt default/state_entry: args=0, locals=0
+syscall llGetSunDirection()
+gstore 0
+syscall llGetRegionSunDirection()
+gstore 0
+syscall llGetMoonDirection()
+gstore 0
+syscall llGetRegionMoonDirection()
+gstore 0
+ret
+== script
+version 1
+globals 1
+event state=0 name=state_entry type=29 args=0 locals=0 address=6
+bytecode 47
+  76000000005f5e000000b107000000005e0000023f07000000005e0000024007
+  000000005e0000024107000000005d
+protobuf 74 sha256 92ee7a96d242d2bb21cb62247b9c72ebeff8238a75d7b61c847305ade3caaea9

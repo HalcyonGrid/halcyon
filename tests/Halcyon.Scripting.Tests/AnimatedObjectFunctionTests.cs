@@ -250,9 +250,10 @@ default { state_entry() { llStartObjectAnimation(""" + Walk + @"""); g = llGetOb
         }
 
         [Test]
-        public void ABuiltInAnimationRunsByNameAndIsListedByIt()
+        public void ABuiltInAnimationRunsByNameAndIsListedByItsKey()
         {
             // The viewer's built-in names come from data/avataranimations.xml, which is not where the tests run: a name is added for the test.
+            // Second Life (beta grid, 15-animesh cases start-builtin-walk, -upper and -stand) accepts the name in any case and lists the animation's key, as a string.
             UUID builtIn = UUID.Random();
             AnimationSet.Animations.AnimsUUID["pettest"] = builtIn;
             AnimationSet.Animations.AnimsNames[builtIn] = "pettest";
@@ -260,7 +261,7 @@ default { state_entry() { llStartObjectAnimation(""" + Walk + @"""); g = llGetOb
             {
                 SceneObjectPart root = Rez(true, out _);
                 Interpreter interpreter = Run(root, "list g; default { state_entry() { llStartObjectAnimation(\"PetTest\"); g = llGetObjectAnimationNames(); } }");
-                Assert.That(Names(interpreter, 0), Is.EqualTo(new[] { "pettest" }), "found by name, whatever the case");
+                Assert.That(Names(interpreter, 0), Is.EqualTo(new[] { builtIn.ToString() }), "found by name, whatever the case, and listed by its key");
                 Assert.That(root.GetObjectAnimations().Select(r => r.AnimationId), Is.EqualTo(new[] { builtIn }));
             }
             finally

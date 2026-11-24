@@ -120,49 +120,51 @@ namespace Halcyon.Scripting
             return unchecked((int)hash);
         }
 
+        /// <summary>
+        /// Each string is read as base64 up to its first character that is not one (a space, a newline, an equals sign and any other stops it: nothing is skipped, and nothing is said), as Second Life reads
+        /// them (measured on the beta grid, 63-lsl-gap cases xor-not-base64, xor-newline-in-first, xor-space-in-first and xor-crlf-and-tab); the bits of a last, partial byte are dropped. The first
+        /// string's bytes are xored with the second's, repeated; a second string that gave no bytes leaves the first's alone; the result is written with its padding.
+        /// </summary>
         public string llXorBase64(string str1, string str2)
         {
             if (string.IsNullOrEmpty(str1))
                 return string.Empty;
-            if (string.IsNullOrEmpty(str2))
-                return str1;
-            if (!TryDecodeBase64(str1, out byte[] a) || !TryDecodeBase64(str2, out byte[] b))
+            byte[] a = DecodeBase64Prefix(str1);
+            byte[] b = string.IsNullOrEmpty(str2) ? new byte[0] : DecodeBase64Prefix(str2);
+            if (b.Length > 0)
             {
-                ScriptShoutError("llXorBase64: not valid base64");
-                return string.Empty;
+                for (int i = 0; i < a.Length; i++)
+                    a[i] ^= b[i % b.Length];
             }
-            if (b.Length == 0)
-                return str1;
-
-            for (int i = 0; i < a.Length; i++)
-                a[i] ^= b[i % b.Length];
             return Convert.ToBase64String(a);
         }
 
-        /// <summary>Base64 as scripts write it: with or without its padding, and with spaces, tabs and line breaks (ASCII whitespace only) anywhere in it, which are skipped before the padding is worked out.</summary>
-        internal static bool TryDecodeBase64(string text, out byte[] bytes)
+        /// <summary>The bytes of the base64 alphabet characters at the start of the text (A-Z, a-z, 0-9, + and /), the leftover bits of an incomplete last byte dropped.</summary>
+        internal static byte[] DecodeBase64Prefix(string text)
         {
-            bytes = null;
-            if (text.AsSpan().IndexOfAny(" \t\r\n") >= 0)
-                text = string.Concat(text.Split(new[] { ' ', '\t', '\r', '\n' }));
-            string padded = text;
-            switch (text.Length % 4)
+            List<byte> bytes = new List<byte>(text.Length * 3 / 4);
+            int accumulated = 0;
+            int bits = 0;
+            foreach (char c in text)
             {
-                case 1:
-                    return false;
-                case 2:
-                    padded = text + "==";
-                    break;
-                case 3:
-                    padded = text + "=";
-                    break;
+                int value;
+                if (c >= 'A' && c <= 'Z') value = c - 'A';
+                else if (c >= 'a' && c <= 'z') value = c - 'a' + 26;
+                else if (c >= '0' && c <= '9') value = c - '0' + 52;
+                else if (c == '+') value = 62;
+                else if (c == '/') value = 63;
+                else break;
+
+                accumulated = (accumulated << 6) | value;
+                bits += 6;
+                if (bits >= 8)
+                {
+                    bits -= 8;
+                    bytes.Add((byte)(accumulated >> bits));
+                    accumulated &= (1 << bits) - 1;
+                }
             }
-            byte[] buffer = new byte[padded.Length / 4 * 3];
-            if (!Convert.TryFromBase64String(padded, buffer, out int written))
-                return false;
-            bytes = new byte[written];
-            Array.Copy(buffer, bytes, written);
-            return true;
+            return bytes.ToArray();
         }
     }
 }

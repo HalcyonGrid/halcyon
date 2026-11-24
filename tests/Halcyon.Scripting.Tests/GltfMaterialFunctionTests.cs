@@ -643,6 +643,28 @@ default { state_entry() {
         }
 
         [Test]
+        public void TheDoubleSidedValueAndTheAlphaModeAreIntegersInTheList()
+        {
+            // Second Life (beta grid, 17-gltf case types-base, and b-double-*): the double-sided flag is an integer in the list, so llGetListEntryType says TYPE_INTEGER (1); Halcyon put an LSLInteger
+            // object in, which the type function did not know (0), so a script that dispatched on the type saw a string "0" or "1".
+            SceneObjectPart root = Rez(out _);
+            Interpreter interpreter = Run(root, @"
+list gGet; integer gAlphaModeType; integer gDoubleSidedType; integer gDoubleSided;
+default { state_entry() {
+    llSetRenderMaterial(""bark"", 0);
+    llSetPrimitiveParams([PRIM_GLTF_BASE_COLOR, 0, """", """", """", """", """", """", PRIM_GLTF_ALPHA_MODE_MASK, """", TRUE]);
+    gGet = llGetPrimitiveParams([PRIM_GLTF_BASE_COLOR, 0]);
+    gAlphaModeType = llGetListEntryType(gGet, 6);
+    gDoubleSidedType = llGetListEntryType(gGet, 8);
+    gDoubleSided = llList2Integer(gGet, 8);
+} }");
+
+            Assert.That(Global(interpreter, 1), Is.EqualTo("1"), "the alpha mode is an integer");
+            Assert.That(Global(interpreter, 2), Is.EqualTo("1"), "the double-sided flag is an integer (TYPE_INTEGER)");
+            Assert.That(Global(interpreter, 3), Is.EqualTo("1"));
+        }
+
+        [Test]
         public void ARuleWithTheValuesAtTheEndsOfTheirRangesIsKeptAsItIs()
         {
             SceneObjectPart root = Rez(out _);

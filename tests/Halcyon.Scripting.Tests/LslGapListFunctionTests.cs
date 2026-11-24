@@ -98,10 +98,21 @@ namespace Halcyon.Scripting.Tests
         }
 
         [Test]
-        public void LlList2ListSliceTreatsAStrideBelowOneAsOneAndASliceOutsideTheStrideAsNothing()
+        public void LlList2ListSliceTakesOnlyEntriesThatLieInsideTheRange()
         {
+            // Second Life (beta grid, 63-lsl-gap case slice-0-3-3-1): the stride that starts at 3 would take entry 4, which is past the end index 3, so only entry 1 comes. (Halcyon gave 1, 4.)
+            object[] g = Results(Seven + " list a; list b; list c; default { state_entry() { a = llList2ListSlice(l, 0, 3, 3, 1); b = llList2ListSlice(l, 0, 3, 3, 0); c = llList2ListSlice(l, 0, 4, 3, 1); } }");
+            Assert.That(Ints(g[1]), Is.EqualTo(new object[] { 1 }));
+            Assert.That(Ints(g[2]), Is.EqualTo(new object[] { 0, 3 }), "entry 3 is inside 0..3");
+            Assert.That(Ints(g[3]), Is.EqualTo(new object[] { 1, 4 }), "entry 4 is inside 0..4");
+        }
+
+        [Test]
+        public void LlList2ListSliceOfAStrideOfZeroIsEmptyAndOfANegativeStrideIsTheWholeList()
+        {
+            // Second Life (case slice-0-m1-0-0): a stride of 0 gives the empty list (Halcyon treated it as 1 and gave the whole list). A negative stride was not measured: it is still read as 1.
             object[] g = Results(Seven + " list a; list b; list c; list d; default { state_entry() { a = llList2ListSlice(l, 0, -1, 0, 0); b = llList2ListSlice(l, 0, -1, -4, 0); c = llList2ListSlice(l, 0, -1, 3, 3); d = llList2ListSlice(l, 0, -1, 3, -4); } }");
-            Assert.That(Ints(g[1]), Is.EqualTo(new object[] { 0, 1, 2, 3, 4, 5, 6 }));
+            Assert.That(Ints(g[1]), Is.Empty);
             Assert.That(Ints(g[2]), Is.EqualTo(new object[] { 0, 1, 2, 3, 4, 5, 6 }));
             Assert.That(Ints(g[3]), Is.Empty);
             Assert.That(Ints(g[4]), Is.Empty);
@@ -169,10 +180,20 @@ namespace Halcyon.Scripting.Tests
         }
 
         [Test]
-        public void LlListFindStridedWithAnEmptyTestListIsZero()
+        public void LlListFindStridedWithAnEmptyTestListIsTheStartOfTheRange()
         {
-            object[] g = Results(Records + " integer a; integer b; default { state_entry() { a = llListFindStrided(l, [], 0, -1, 1); b = llListFindStrided([], [], 0, -1, 1); } }");
-            Assert.That(g.Skip(1).Take(2), Is.EqualTo(new object[] { 0, 0 }));
+            // Second Life (beta grid, 63-lsl-gap case findstrided-empty-test): an empty test matches at the start, so start 3 gives 3 (Halcyon gave 0). In an empty list there is no range: -1,
+            // as llListFindListNext of two empty lists is (case findnext-empty-both).
+            object[] g = Results(Records + " integer a; integer b; integer c; integer d; default { state_entry() { a = llListFindStrided(l, [], 0, -1, 1); b = llListFindStrided(l, [], 3, -1, 1); c = llListFindStrided([], [], 0, -1, 1); d = llListFindStrided(l, [], 9, -1, 1); } }");
+            Assert.That(g.Skip(1).Take(4), Is.EqualTo(new object[] { 0, 3, -1, -1 }));
+        }
+
+        [Test]
+        public void LlListFindStridedWithAStartBeforeTheListIsMinusOne()
+        {
+            // Second Life (case findstrided-start-m20): a start of -20 in a list of eight is outside it and finds nothing (Halcyon moved it to the first stride position and found the entry at 4).
+            object[] g = Results(Records + " integer a; integer b; default { state_entry() { a = llListFindStrided(l, [\"c\"], -20, -1, 1); b = llListFindStrided(l, [\"c\"], -8, -1, 1); } }");
+            Assert.That(g.Skip(1).Take(2), Is.EqualTo(new object[] { -1, 4 }), "-8 is the first entry of eight");
         }
 
         [Test]
@@ -197,7 +218,7 @@ namespace Halcyon.Scripting.Tests
   b = llListFindStrided(l, [""c""], 0, -1, 2147483647);
   c = llListFindStrided(l, [""c""], 2147483647, -2147483648, 1);
   d = llListFindStrided(l, [""c""], -2147483648, -2147483648, -2147483648); } }");
-            Assert.That(g.Skip(1).Take(4), Is.EqualTo(new object[] { 4, -1, -1, -1 }));
+            Assert.That(g.Skip(1).Take(4), Is.EqualTo(new object[] { -1, -1, -1, -1 }), "a start before the list is outside it");
         }
 
         // ---- llListFindListNext: the wiki's examples
@@ -227,10 +248,12 @@ namespace Halcyon.Scripting.Tests
         }
 
         [Test]
-        public void LlListFindListNextWithAnEmptyTestListFollowsTheWikisCases()
+        public void LlListFindListNextWithAnEmptyTestListIsTheInstanceUpToTheLengthOfTheList()
         {
-            object[] g = Results("list l = [1, 2, 3]; integer a; integer b; integer c; integer d; default { state_entry() { a = llListFindListNext([], [], 0); b = llListFindListNext(l, [], 0); c = llListFindListNext(l, [], 2); d = llListFindListNext([], [1], 0); } }");
-            Assert.That(g.Skip(1).Take(4), Is.EqualTo(new object[] { 0, 0, 2, -1 }));
+            // Second Life (beta grid, 63-lsl-gap cases findnext-empty-test-2, -m1, -9 and findnext-empty-both): an empty test matches everywhere, so the instance is the index, no further than the
+            // length of the list (instance 9 in a list of three gives 3; Halcyon gave 9), and in an empty list nothing matches at all (-1; Halcyon gave 0).
+            object[] g = Results("list l = [1, 2, 3]; integer a; integer b; integer c; integer d; integer e; integer f; default { state_entry() { a = llListFindListNext([], [], 0); b = llListFindListNext(l, [], 0); c = llListFindListNext(l, [], 2); d = llListFindListNext([], [1], 0); e = llListFindListNext(l, [], 9); f = llListFindListNext(l, [], -1); } }");
+            Assert.That(g.Skip(1).Take(6), Is.EqualTo(new object[] { -1, 0, 2, -1, 3, 2 }));
         }
 
         [Test]
@@ -273,16 +296,15 @@ namespace Halcyon.Scripting.Tests
         }
 
         [Test]
-        public void LlListSortStridedAscendsForAnyNonZeroAndDescendsOnlyForZeroLikeLlListSort()
+        public void LlListSortStridedAscendsOnlyForExactlyOne()
         {
-            // Changed on purpose (it was "ascends only for exactly 1"): the keyword file says the flag is a boolean, and llListSort treats every non-zero as ascending and only 0 as descending.
-            object[] g = Results("list a; list b; list c; list d; list e; list f; default { state_entry() { list l = [3, 1, 2]; a = llListSortStrided(l, 1, 0, 1); b = llListSortStrided(l, 1, 0, 2); c = llListSortStrided(l, 1, 0, -1); d = llListSortStrided(l, 1, 0, 0); e = llListSort(l, 1, 2); f = llListSort(l, 1, 0); } }");
+            // Second Life (beta grid, 63-lsl-gap cases sortstrided-asc-2 and sortstrided-asc-m1): the flag is exactly 1 for ascending; 2 and -1 sort descending, as 0 does. (An earlier version of Halcyon
+            // read the flag as a boolean, as llListSort does, and ascended for every non-zero.)
+            object[] g = Results("list a; list b; list c; list d; default { state_entry() { list l = [3, 1, 2]; a = llListSortStrided(l, 1, 0, 1); b = llListSortStrided(l, 1, 0, 2); c = llListSortStrided(l, 1, 0, -1); d = llListSortStrided(l, 1, 0, 0); } }");
             Assert.That(Ints(g[0]), Is.EqualTo(new object[] { 1, 2, 3 }));
-            Assert.That(Ints(g[1]), Is.EqualTo(new object[] { 1, 2, 3 }), "2 is TRUE");
-            Assert.That(Ints(g[2]), Is.EqualTo(new object[] { 1, 2, 3 }), "-1 is TRUE");
+            Assert.That(Ints(g[1]), Is.EqualTo(new object[] { 3, 2, 1 }), "2 is not 1");
+            Assert.That(Ints(g[2]), Is.EqualTo(new object[] { 3, 2, 1 }), "-1 is not 1");
             Assert.That(Ints(g[3]), Is.EqualTo(new object[] { 3, 2, 1 }));
-            Assert.That(Ints(g[4]), Is.EqualTo(Ints(g[1])), "llListSort agrees");
-            Assert.That(Ints(g[5]), Is.EqualTo(Ints(g[3])));
         }
 
         [Test]

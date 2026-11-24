@@ -4033,6 +4033,27 @@ namespace Halcyon.Phlox.Types
                 ParamNames = new string[] {},
                 TableIndex = 574
             }},
+            {"llGetRegionSunDirection", new FunctionSig {
+                FunctionName =  "llGetRegionSunDirection",
+                ReturnType = VarType.Vector,
+                ParamTypes = new VarType[] {},
+                ParamNames = new string[] {},
+                TableIndex = 575
+            }},
+            {"llGetMoonDirection", new FunctionSig {
+                FunctionName =  "llGetMoonDirection",
+                ReturnType = VarType.Vector,
+                ParamTypes = new VarType[] {},
+                ParamNames = new string[] {},
+                TableIndex = 576
+            }},
+            {"llGetRegionMoonDirection", new FunctionSig {
+                FunctionName =  "llGetRegionMoonDirection",
+                ReturnType = VarType.Vector,
+                ParamTypes = new VarType[] {},
+                ParamNames = new string[] {},
+                TableIndex = 577
+            }},
      };
 	}
 }
