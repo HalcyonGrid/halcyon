@@ -1,0 +1,5 @@
+event listen(i:0, s:"Alice", s:"33333333-3333-3333-3333-333333333333", s:"hello")
+call llSay(i:0, s:"Script Running")
+event listen(i:0, s:"Alice", s:"33333333-3333-3333-3333-333333333333", s:"hello")
+call llSay(i:0, s:"Script Running")
+final state=0 run=Waiting timer=0 listens=0 globals=[]

@@ -1,0 +1,5 @@
+event touch_start(i:1)
+state 0
+event touch_start(i:1)
+state 0
+final state=0 run=Waiting timer=0 listens=0 globals=[]

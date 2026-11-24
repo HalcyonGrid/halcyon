@@ -1,0 +1,10 @@
+resume battery=5 wakes=0 run=Waiting
+event no_sensor()
+call llOwnerSay(s:"nobody, 1")
+event sensor(i:1)
+call llDetectedName(i:0)
+call llDetectedPos(i:0)
+call llOwnerSay(s:"saw Alice at <1.00000, 2.00000, 3.00000> scan 2")
+event no_sensor()
+call llOwnerSay(s:"nobody, 2")
+final state=0 run=Waiting timer=0 listens=0 globals=[l:[s:"Alice", v:<1,2,3>, s:"Alice", v:<1,2,3>], i:2, i:2]

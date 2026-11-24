@@ -1,0 +1,2 @@
+event state_entry()
+final state=0 run=Waiting timer=0 listens=0 globals=[i:0, i:1, i:1, i:-1, i:0, i:1]

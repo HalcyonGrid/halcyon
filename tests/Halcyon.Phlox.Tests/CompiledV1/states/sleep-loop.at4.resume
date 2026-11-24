@@ -1,0 +1,18 @@
+resume battery=0 wakes=1 run=Sleeping
+wake
+call llOwnerSay(s:"step 2 sum 6")
+call llSleep(f:0.5)
+wake
+call llOwnerSay(s:"step 3 sum 12")
+call llSleep(f:0.5)
+wake
+call llOwnerSay(s:"step 4 sum 20")
+call llSleep(f:0.5)
+wake
+call llOwnerSay(s:"step 5 sum 30")
+call llSleep(f:0.5)
+wake
+call llOwnerSay(s:"step 6 sum 42")
+call llSleep(f:0.5)
+stopped: 6 sleeps woken
+final state=0 run=Sleeping timer=0 listens=0 globals=[i:42, i:6, s:"step 6"]

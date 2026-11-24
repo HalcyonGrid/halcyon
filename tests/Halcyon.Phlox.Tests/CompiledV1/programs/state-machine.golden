@@ -1,0 +1,21 @@
+event state_entry()
+call llOwnerSay(s:"idle 1")
+event touch_start(i:1)
+call llDetectedName(i:0)
+state 1
+event state_entry()
+call llOwnerSay(s:"active 2 after touched by Alice")
+call llSetTimerEvent(f:1)
+event timer()
+state 2
+event state_exit()
+call llSetTimerEvent(f:0)
+call llOwnerSay(s:"leaving active")
+event state_entry()
+call llOwnerSay(s:"cooldown 13")
+event link_message(i:2, i:7, s:"ping", s:"33333333-3333-3333-3333-333333333333")
+call llOwnerSay(s:"woken by ping 7")
+state 0
+event state_entry()
+call llOwnerSay(s:"idle 14")
+final state=0 run=Waiting timer=0 listens=0 globals=[i:14, s:"default"]
