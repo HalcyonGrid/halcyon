@@ -41,6 +41,7 @@ using Halcyon.Scripting.Shared.Api.Plugins;
 using Halcyon.Scripting.Shared.ScriptBase;
 using Halcyon.Scripting.Interfaces;
 
+using LSL_Key = Halcyon.Phlox.Types.LSLKeyValue;
 using LSL_List = Halcyon.Phlox.Types.LSLList;
 using LSL_Rotation = LibreMetaverse.Quaternion;
 using LSL_Vector = LibreMetaverse.Vector3;
@@ -6692,15 +6693,8 @@ namespace Halcyon.Scripting
                 return 2;
             if (src.Data[index] is string || src.Data[index] is String)
             {
-                UUID tuuid;
-                if (UUID.TryParse(src.Data[index].ToString(), out tuuid))
-                {
-                    return 4;
-                }
-                else
-                {
-                    return 3;
-                }
+                // A key is a key because the list says so (what the script made one, or a function that answers a key): never because the text looks like a UUID.
+                return src.IsKey(index) ? 4 : 3;
             }
             if (src.Data[index] is LSL_Vector)
                 return 5;
@@ -6801,7 +6795,7 @@ namespace Halcyon.Scripting
         ///  </remarks>
         public LSL_List llListRandomize(LSL_List src, int stride)
         {
-            List<object> result;
+            List<int> positions;
             Random rand = new Random();
 
             int chunkk;
@@ -6838,24 +6832,22 @@ namespace Halcyon.Scripting
                 }
 
                 // Construct the randomized list
-                result = new List<object>();
+                positions = new List<int>();
 
                 for (int i = 0; i < chunkk; i++)
                 {
                     for (int j = 0; j < stride; j++)
                     {
-                        result.Add(src.Data[chunks[i] * stride + j]);
+                        positions.Add(chunks[i] * stride + j);
                     }
                 }
             }
             else
             {
-                object[] array = new object[src.Length];
-                Array.Copy(src.Data, 0, array, 0, src.Length);
-                result = new List<object>(array);
+                positions = Enumerable.Range(0, src.Length).ToList();
             }
 
-            return new LSL_List(result);
+            return src.Select(positions);
         }
 
         /// <summary>
@@ -6867,7 +6859,7 @@ namespace Halcyon.Scripting
         /// </summary>
         public LSL_List llList2ListStrided(LSL_List src, int start, int end, int stride)
         {
-            List<object> result = new List<object>();
+            List<int> result = new List<int>();
             int[] si = new int[2];
             int[] ei = new int[2];
             bool twopass = false;
@@ -6916,9 +6908,9 @@ namespace Halcyon.Scripting
                 for (int i = 0; i < src.Length; i += stride)
                 {
                     if (i <= ei[0] && i >= si[0])
-                        result.Add(src.Data[i]);
+                        result.Add(i);
                     if (twopass && i >= si[1] && i <= ei[1])
-                        result.Add(src.Data[i]);
+                        result.Add(i);
                 }
             }
             else if (stride < 0)
@@ -6926,13 +6918,13 @@ namespace Halcyon.Scripting
                 for (int i = src.Length - 1; i >= 0; i += stride)
                 {
                     if (i <= ei[0] && i >= si[0])
-                        result.Add(src.Data[i]);
+                        result.Add(i);
                     if (twopass && i >= si[1] && i <= ei[1])
-                        result.Add(src.Data[i]);
+                        result.Add(i);
                 }
             }
 
-            return new LSL_List(result);
+            return src.Select(result);
         }
 
         public int llGetRegionAgentCount()
@@ -7622,7 +7614,8 @@ namespace Halcyon.Scripting
             if(str.Length == 36) {
                 UUID k;
                 if(UUID.TryParse(str, out k)) {
-                    return k.ToString();
+                    // The script asked for the cast (iwParseString2List's autoCast argument): a key.
+                    return new Halcyon.Phlox.Types.LSLKeyValue(k.ToString());
                 }
             }
 
@@ -10709,7 +10702,7 @@ namespace Halcyon.Scripting
             UUID[] anims;
             anims = av.GetAnimationArray();
             foreach (UUID foo in anims)
-                l.Add(foo.ToString());
+                l.Add(new LSL_Key(foo));
             return new LSL_List(l);
         }
 
@@ -13449,7 +13442,7 @@ namespace Halcyon.Scripting
                             list.Add((string)(World.GetLandData(m_host.AbsolutePosition.X, m_host.AbsolutePosition.Y).MediaDescription));
                             break;
                         case ParcelMediaCommandEnum.Texture:
-                            list.Add((string)(World.GetLandData(m_host.AbsolutePosition.X, m_host.AbsolutePosition.Y).MediaID.ToString()));
+                            list.Add(new LSL_Key(World.GetLandData(m_host.AbsolutePosition.X, m_host.AbsolutePosition.Y).MediaID));
                             break;
                         case ParcelMediaCommandEnum.Type:
                             list.Add((string)(World.GetLandData(m_host.AbsolutePosition.X, m_host.AbsolutePosition.Y).MediaType));
@@ -14227,7 +14220,7 @@ namespace Halcyon.Scripting
             {
                 foreach (KeyValuePair<UUID, int> detectedParams in land.getLandObjectOwners())
                 {
-                    ret.Add(detectedParams.Key.ToString());
+                    ret.Add(new LSL_Key(detectedParams.Key));
                     ret.Add(detectedParams.Value);
                 }
             }
@@ -14282,16 +14275,16 @@ namespace Halcyon.Scripting
                         ret = ret.Append(land.Description);
                         break;
                     case ScriptBaseClass.PARCEL_DETAILS_OWNER:
-                        ret = ret.Append(land.OwnerID.ToString());
+                        ret = ret.Append(new LSL_Key(land.OwnerID));
                         break;
                     case ScriptBaseClass.PARCEL_DETAILS_GROUP:
-                        ret = ret.Append(land.GroupID.ToString());
+                        ret = ret.Append(new LSL_Key(land.GroupID));
                         break;
                     case ScriptBaseClass.PARCEL_DETAILS_AREA:
                         ret = ret.Append(land.Area);
                         break;
                     case ScriptBaseClass.PARCEL_DETAILS_ID:
-                        ret = ret.Append(land.GlobalID.ToString());
+                        ret = ret.Append(new LSL_Key(land.GlobalID));
                         break;
                     case ScriptBaseClass.PARCEL_DETAILS_SEE_AVATARS:
                         ret = ret.Append(1); // currently always true in InWorldz
@@ -14339,13 +14332,13 @@ namespace Halcyon.Scripting
                         ret.Add(new LSL_Vector(vel));
                         break;
                     case ScriptBaseClass.OBJECT_OWNER:
-                        ret.Add(av.UUID.ToString());
+                        ret.Add(new LSL_Key(av.UUID));
                         break;
                     case ScriptBaseClass.OBJECT_GROUP:
-                        ret.Add(UUID.Zero.ToString());  // documented to return a null key for avatars
+                        ret.Add(new LSL_Key(UUID.Zero));  // documented to return a null key for avatars
                         break;
                     case ScriptBaseClass.OBJECT_CREATOR:
-                        ret.Add(UUID.Zero.ToString());  // documented to return a null key for avatars
+                        ret.Add(new LSL_Key(UUID.Zero));  // documented to return a null key for avatars
                         break;
                     case ScriptBaseClass.OBJECT_RUNNING_SCRIPT_COUNT:
                     case ScriptBaseClass.OBJECT_TOTAL_SCRIPT_COUNT:
@@ -14385,13 +14378,13 @@ namespace Halcyon.Scripting
                         {
                             SceneObjectPart parentobj = info.Parent;
                             if (parentobj != null)
-                                ret.Add(parentobj.GetRootPartUUID().ToString());  // documented to return a null key for avatars
+                                ret.Add(new LSL_Key(parentobj.GetRootPartUUID()));  // documented to return a null key for avatars
                             else
-                                ret.Add(av.UUID.ToString());    // ParentID not found, so use unseated avatars return instead
+                                ret.Add(new LSL_Key(av.UUID));    // ParentID not found, so use unseated avatars return instead
                         }
                         else
                         {
-                            ret.Add(av.UUID.ToString());    // unseated avatars return their own ID for OBJECT_ROOT
+                            ret.Add(new LSL_Key(av.UUID));    // unseated avatars return their own ID for OBJECT_ROOT
                         }
                         break;
                     case ScriptBaseClass.OBJECT_ATTACHED_POINT:
@@ -14421,7 +14414,7 @@ namespace Halcyon.Scripting
                         else ret.Add(0f);
                         break;
                     case ScriptBaseClass.OBJECT_LAST_OWNER_ID:
-                        ret.Add(UUID.Zero);
+                        ret.Add(new LSL_Key(UUID.Zero));
                         break;
                     case ScriptBaseClass.OBJECT_CLICK_ACTION:
                         ret.Add(0);
@@ -14474,15 +14467,15 @@ namespace Halcyon.Scripting
                                 break;
                             case ScriptBaseClass.OBJECT_OWNER:
                                 if ((part.GroupID != UUID.Zero) && (part.OwnerID == part.GroupID))  // group-deeded
-                                    ret.Add(UUID.Zero.ToString());  // documented to return NULL_KEY for group-deeded
+                                    ret.Add(new LSL_Key(UUID.Zero));  // documented to return NULL_KEY for group-deeded
                                 else
-                                    ret.Add(part.OwnerID.ToString());
+                                    ret.Add(new LSL_Key(part.OwnerID));
                                 break;
                             case ScriptBaseClass.OBJECT_GROUP:
-                                ret.Add(part.GroupID.ToString());
+                                ret.Add(new LSL_Key(part.GroupID));
                                 break;
                             case ScriptBaseClass.OBJECT_CREATOR:
-                                ret.Add(part.CreatorID.ToString());
+                                ret.Add(new LSL_Key(part.CreatorID));
                                 break;
                             case ScriptBaseClass.OBJECT_RUNNING_SCRIPT_COUNT:
                             case ScriptBaseClass.OBJECT_TOTAL_SCRIPT_COUNT:
@@ -14513,7 +14506,7 @@ namespace Halcyon.Scripting
                                 ret.Add((float)(0.0f));
                                 break;
                             case ScriptBaseClass.OBJECT_ROOT:
-                                ret.Add(part.GetRootPartUUID().ToString());
+                                ret.Add(new LSL_Key(part.GetRootPartUUID()));
                                 break;
                             case ScriptBaseClass.OBJECT_ATTACHED_POINT:
                                 ret.Add(part.AttachmentPoint);
@@ -14552,7 +14545,7 @@ namespace Halcyon.Scripting
                                 ret.Add(-1);
                                 break;
                             case ScriptBaseClass.OBJECT_LAST_OWNER_ID:
-                                ret.Add(part.LastOwnerID);
+                                ret.Add(new LSL_Key(part.LastOwnerID));
                                 break;
                             case ScriptBaseClass.OBJECT_CLICK_ACTION:
                                 ret.Add(Convert.ToInt32(part.ClickAction));
@@ -15958,20 +15951,21 @@ namespace Halcyon.Scripting
         public LSL_List iwReverseList(LSL_List src, int stride)
         {
             if (src.Length <= 1) return src;
-            if (stride < 1) return new LSL_List(src.Data.Reverse());
+            if (stride < 1) return src.Select(Enumerable.Range(0, src.Length).Reverse());
             if(src.Length % stride != 0)
             {
                 LSLError(string.Format("Error: stride argument is {0}, but source list length is not divisible by {0}", stride));
                 return new LSL_List();
             }
             
-            List<object> ret = new List<object>();
+            List<int> ret = new List<int>();
             for(int a = src.Length - 1; a >= 0; a -= stride)
             {
-                ret.AddRange(src.GetSublist(a - (stride - 1), a).Data.ToList());
+                for (int k = a - (stride - 1); k <= a; k++)
+                    ret.Add(k);
             }
 
-            return new LSL_List(ret);
+            return src.Select(ret);
         }
 
         public string iwReverseString(string src)
@@ -15984,7 +15978,14 @@ namespace Halcyon.Scripting
         {
             if(src.Length <= 1) return src;
             //yarrr...
-            return new LSL_List(  src.Data.Distinct().ToList()  );
+            List<int> first = new List<int>();
+            HashSet<object> seen = new HashSet<object>();
+            for (int i = 0; i < src.Length; i++)
+            {
+                if (seen.Add(src.Data[i]))
+                    first.Add(i);
+            }
+            return src.Select(first);
         }
 
         public LSL_List iwListRemoveElements(LSL_List src, LSL_List elements, int count, int mode)
@@ -15993,7 +15994,7 @@ namespace Halcyon.Scripting
             if (count == 0) count = -1;
             int counted = 0;
 
-            List<object> ret = new List<object>();
+            List<int> ret = new List<int>();
 
             if (mode == 0)
             {
@@ -16016,7 +16017,7 @@ namespace Halcyon.Scripting
                             }
                         }
                     }
-                    ret.Add(src.Data[i]);
+                    ret.Add(i);
                 }
             }
             else
@@ -16028,14 +16029,14 @@ namespace Halcyon.Scripting
                     {
                         if(count == -1 || counted < count)
                         {
-                            ret.Add(src.Data[i]);
+                            ret.Add(i);
                             counted++;
                         }
                     }
                 }
             }
 
-            return new LSL_List(ret);
+            return src.Select(ret);
         }
 
         public int iwListIncludesElements(LSL_List src, LSL_List elements, int any)
@@ -17312,7 +17313,7 @@ namespace Halcyon.Scripting
                     }
                 }
 
-                results.Add(itemID.ToString());
+                results.Add(new LSL_Key(itemID));
 
                 if ((dataFlags & ScriptBaseClass.RC_GET_LINK_NUM) == ScriptBaseClass.RC_GET_LINK_NUM)
                     results.Add((int)linkNum);
@@ -17582,7 +17583,7 @@ namespace Halcyon.Scripting
             IBotManager manager = World.RequestModuleInterface<IBotManager>();
             if (manager != null)
                 bots = manager.GetAllBots();
-            return new LSL_List(bots.ConvertAll<object>((o) => o.ToString()));
+            return new LSL_List(bots.ConvertAll<object>((o) => new LSL_Key(o)));
         }
 
         public LSL_List botGetAllMyBotsInRegion()
@@ -17591,7 +17592,7 @@ namespace Halcyon.Scripting
             IBotManager manager = World.RequestModuleInterface<IBotManager>();
             if (manager != null)
                 bots = manager.GetAllOwnedBots(m_host.OwnerID);
-            return new LSL_List(bots.ConvertAll<object>((o) => o.ToString()));
+            return new LSL_List(bots.ConvertAll<object>((o) => new LSL_Key(o)));
         }
 
         public void botSetProfile(string botID, string aboutText, string email, string firstLifeAboutText,
@@ -17674,7 +17675,7 @@ namespace Halcyon.Scripting
                         list.Add((string)profile.Email);
                         break;
                     case ScriptBaseClass.BOT_IMAGE_UUID:
-                        list.Add((string)profile.Image.ToString());
+                        list.Add(new LSL_Key(profile.Image));
                         break;
                     case ScriptBaseClass.BOT_PROFILE_URL:
                         list.Add((string)profile.ProfileURL);
@@ -18765,7 +18766,7 @@ namespace Halcyon.Scripting
                 bots = manager.GetBotsWithTag(tag);
             List<Object> botList = new List<object>();
             foreach (UUID bot in bots)
-                botList.Add(bot.ToString());
+                botList.Add(new LSL_Key(bot));
 
             return new LSL_List(botList);
         }
@@ -18861,7 +18862,7 @@ namespace Halcyon.Scripting
                 if ((sp != null) && (!sp.IsChildAgent))
                 {
                     foreach (UUID id in sp.CollectVisibleAttachmentIds())
-                        ret = ret.Append(id.ToString());
+                        ret = ret.Append(new LSL_Key(id));
                     return ret;
                 }
             }
