@@ -346,3 +346,41 @@ for these three may be the same as the density's); `llGetMass` in a child script
 **Evidence.** `tests/Fixtures/sl-linkset-mass.txt` (the 11 lines and their source), `tests/Halcyon.Scripting.Tests/LslLinksetMassTests.cs` (the eight cases replayed on a three-box linkset read by a root script: a child key
 answered infinity and the density of 5000 gave 1875 kg before, red; a child script's `llGetMass` and `llGetObjectMass`; a density from a child's script; a root's density leaving a metal child's material),
 `tests/Halcyon.Physics.Tests/JoltPrimTests.LinksetMass.cs` (the parts' shares add up to the whole, a density on the root, on a child, only the values asked for reach the other prims, a child is not a body).
+
+## Amendment 2026-11-24 (calling prim): `llSetPhysicsMaterial` changes the prim that holds the script, for every value of the mask
+
+**The owner decided** on the open part of the linkset-mass amendment above (what `llSetPhysicsMaterial` does to the gravity multiplier, friction and restitution **of the other prims** of a linkset, which was not measured): "Keep aligned
+with semantics of SL; barring that, align with the semantics of other such commands: applies to the current prim unless it accepts a link number, then negative numbers do as documented in the LSL wiki."
+`llSetPhysicsMaterial` and `llGetPhysicsMaterial` take no link number. Second Life's measured answer exists for the density only (the root's script sets the root's and no other prim's, and the home values of a prim read
+gravity 1.0, restitution 0.5, friction 0.6, density 1000), so for the three other values the owner's second clause is the rule.
+
+**Decision (done).** (1) `llSetPhysicsMaterial` sets every value its mask names on **the calling prim only**, a root or a child; the other prims of the object keep all of their values. This **supersedes the second half of
+Decision (2) of the linkset-mass amendment** (which let the values asked for, other than the density, reach every prim). The script call passes "not the whole object" to the physics layer, which builds the new material from the calling
+prim's own current values and the masked ones. (2) `llGetPhysicsMaterial` reads the calling prim's own values (it already did). (3) The **viewer's physics-shape edit is not changed** (the owner: the viewer's edit tools act on its
+selection): a restitution in its flag update still goes to every prim of the object, and nothing else of a prim changes (this has been so since the linkset-mass amendment: before it, the call replaced every prim's friction, restitution,
+gravity multiplier and density with the target's).
+
+**Consequence worth knowing.** The gravity multiplier (and buoyancy) of an object is the root's: the object falls as one body and `JoltPrim` reads the root's material for it. A gravity multiplier set from a **child's** script is kept
+for that prim and read back by it, and does not change how the object falls. Friction and restitution are combined per contact from the part that touches (each part's own), so a child's values act.
+
+**The audit of the other functions that set per-prim physics or material properties without a link argument** (the brief asked each to be checked against "the calling prim unless a link number is accepted"):
+
+| Function | Acts on | Verdict |
+| --- | --- | --- |
+| `llSetPhysicsMaterial`, `llGetPhysicsMaterial` | was: calling prim for the density, every prim for the rest; read: calling prim | **fixed** (this amendment) |
+| `llSetPrimitiveParams` (`PRIM_MATERIAL`, `PRIM_PHYSICS_SHAPE_TYPE`, `PRIM_COLOR`, ...) | the calling prim (`m_host.LinkNum`); `PRIM_LINK_TARGET` and the `llSetLinkPrimitiveParams` forms take a link number and resolve `LINK_THIS`, `LINK_ROOT`, `LINK_SET`, `LINK_ALL_OTHERS`, `LINK_ALL_CHILDREN`, `0` and a number as the wiki says | follows the rule (pinned by `LslCallingPrimOnlyTests`) |
+| `llSetColor`, `llSetAlpha`, `llSetTexture`, `llScaleTexture`, `llOffsetTexture`, `llRotateTexture`, `llSetTextureAnim`, `llSetText`, `llSetClickAction`, `llSetObjectName`, `llSetObjectDesc`, `llTargetOmega`, `llCollisionSound`, `llPassTouches`, `llPassCollisions`, `llSetSitText`, `llSetTouchText` | the calling prim (`m_host`); the `llSetLink...` forms take a link number | follows the rule (colour, alpha, click action and name pinned) |
+| `llSetBuoyancy`, `llSetHoverHeight`, `llStopHover`, `llSetForce`, `llSetTorque`, `llSetForceAndTorque`, `llSetVelocity`, `llSetAngularVelocity`, `llSetVehicle*`, `llSetKeyframedMotion`, `llGroundRepel` | the object (the root's body) | not a per-prim property in Halcyon (one body), left; doubtful only as below |
+| `llSetStatus` `STATUS_PHYSICS` | the object | one body: as Second Life, left |
+
+**Doubtful, for the owner, none changed.** (a) `STATUS_PHANTOM`, `PRIM_PHANTOM` and `llVolumeDetect` act on the whole object here; the LSL wiki describes a child prim being phantom on its own through `PRIM_PHANTOM`, and Halcyon has no
+per-prim collision filtering (a design change, not a one-line fix). (b) `STATUS_BLOCK_GRAB` and `STATUS_BLOCK_GRAB_OBJECT` both set the object's flag (the grab acts on the root body); the wiki separates "this prim" from "the whole
+object". (c) `STATUS_ROTATE_X`, `_Y` and `_Z` lock the axes of the **calling prim's** `PhysActor`, which has no effect from a child's script (the lock is a root-body property; Second Life documents the root). (d) `llSetBuoyancy` always
+sets the root's, from any prim, as one body. (e) `LINK_FLAG`, listed in the brief, is not a constant Halcyon defines (its LSL constants are `LINK_SET`, `LINK_ROOT`, `LINK_ALL_OTHERS`, `LINK_ALL_CHILDREN`, `LINK_THIS`); not
+checked against the wiki here, and a one-line addition if the owner wants it. (f) **The viewer's physics-shape edit** sends a physics block per selected prim: its shape type is set on that prim, and its restitution on **every** prim of the
+object, an inconsistency inside one edit (a selection of one child changes every prim's restitution). Acting on the selected prim only would match the owner's rule for a selection-based tool; left as it is by the instruction not to touch the
+viewer-driven path. The block's friction, density and gravity multiplier have never been applied by the server (only the restitution is).
+
+**Evidence.** `tests/Halcyon.Scripting.Tests/LslPhysicsMaterialCallingPrimTests.cs` (each value of the mask from the root's script and from a child's, the other prims unchanged, and each prim reading its own; 10 of 11 red first: a
+gravity multiplier, a restitution and a friction went to every prim), `tests/Halcyon.Scripting.Tests/LslCallingPrimOnlyTests.cs` (the audit's pins), `tests/Halcyon.Physics.Tests/JoltPrimTests.LinksetMass.cs` (a material for one prim
+changes that prim's masked values alone).
