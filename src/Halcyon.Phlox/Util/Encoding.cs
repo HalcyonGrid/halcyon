@@ -90,6 +90,15 @@ namespace Halcyon.Phlox.Util
             if (TryCastHexFloat(s, out value))
                 return value;
 
+            // inf, infinity and nan, as the C99 strtod reads them (and as Second Life casts them: NaN and the infinities, not 0.0).
+            Match special = _specialFloat.Match(s);
+            if (special.Success)
+            {
+                if (special.Groups[2].Success)
+                    return float.NaN;
+                return special.Groups[1].Value == "-" ? float.NegativeInfinity : float.PositiveInfinity;
+            }
+
             Regex r = new Regex("^ *(\\+|-)?([0-9]+\\.?[0-9]*|\\.[0-9]+)([eE](\\+|-)?[0-9]+)?");
             Match m = r.Match(s);
             string v = m.Groups[0].Value;
@@ -115,6 +124,9 @@ namespace Halcyon.Phlox.Util
 
             return value;
         }
+
+        // An optional sign, then inf or infinity (group 1 is the sign) or nan with an optional "(chars)" (group 2), in any case; text after it is ignored, as strtod ignores it.
+        private static readonly Regex _specialFloat = new Regex("^ *(\\+|-)?(?:inf(?:inity)?|(nan(?:\\([0-9A-Za-z_]*\\))?))", RegexOptions.IgnoreCase | RegexOptions.CultureInvariant);
 
         private static readonly Regex _hexFloat = new Regex("^ *(\\+|-)?0[xX]([0-9A-Fa-f]*)(?:\\.([0-9A-Fa-f]*))?(?:[pP]([+-]?[0-9]+))?");
 
