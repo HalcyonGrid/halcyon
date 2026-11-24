@@ -192,6 +192,8 @@ namespace Halcyon.ServiceHost
 
                 builder.Services.AddSingleton(Health);
                 builder.Services.AddSingleton(Settings.GetType(), Settings);
+                if (limiter != null)
+                    builder.Services.AddSingleton(limiter); // internal: the tests read how many connections the server has taken in
                 int framework = builder.Services.Count;
                 foreach (Action<IServiceCollection> configure in m_services)
                     configure(builder.Services);

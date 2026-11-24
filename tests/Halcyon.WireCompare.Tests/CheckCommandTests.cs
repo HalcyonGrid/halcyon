@@ -57,7 +57,7 @@ namespace Halcyon.WireCompare.Tests
 
         public async Task Done(string text = "lsl-check done")
         {
-            await H.WaitForNotice(text, 20000);
+            await H.WaitForNotice(text);
         }
 
         public IReadOnlyList<FakeRequest> Harness => Viewer.HarnessRequests;
@@ -127,7 +127,9 @@ namespace Halcyon.WireCompare.Tests
         public async Task A_check_runs_only_when_the_owner_types_it_and_leaves_its_files_and_says_its_progress_in_fixed_words()
         {
             await using CheckDriver d = await CheckDriver.Start();
-            await Task.Delay(300);
+            // Commands are taken in order: the driver that has answered a status has had its bundle in the directory for as long as it takes to read one.
+            d.Viewer.Wire("status");
+            await d.H.WaitForNotice("idle; viewer build");
             Assert.That(d.Harness, Is.Empty, "a bundle in the directory starts nothing by itself");
             d.Viewer.Wire("check");
             await d.Done();
@@ -211,7 +213,8 @@ namespace Halcyon.WireCompare.Tests
         {
             await using CheckDriver d = await CheckDriver.Start(f => f.Grid = "agni", attended: false, writeBundle: false, scenario: "walk-wall");
             d.WriteBundle("sl");
-            Assert.That(await d.H.Exit.WaitAsync(TimeSpan.FromSeconds(10)), Is.EqualTo(Driver.Refused));
+            Assert.That(await d.H.Exit.WaitAsync(DriverHarness.Bound), Is.EqualTo(Driver.Refused));
+            await d.Viewer.WaitForQuitAsync();
             Assert.That(d.Viewer.QuitRequested, Is.True);
             Assert.That(d.Harness, Is.Empty);
         }
@@ -261,7 +264,7 @@ namespace Halcyon.WireCompare.Tests
             await using CheckDriver d = await CheckDriver.Start();
             d.Viewer.InWorld = false;
             d.Viewer.Wire("check");
-            await Task.Delay(300);
+            await d.Viewer.WaitUntilAsync(() => d.Viewer.Requests.Any(r => r.Op == "notify" && r.Data["text"] is string t && t.Contains("not in the world", StringComparison.Ordinal)), "the driver's refusal (a local line the viewer refused, as it is not in the world)");
             Assert.That(d.Harness, Is.Empty, "the patch would refuse a local notice before the world is up, so there is none to wait for: what matters is that nothing was rezzed");
             Assert.That(Directory.GetFiles(d.H.Directory, "*.check.jsonl"), Is.Empty);
         }
@@ -419,7 +422,7 @@ namespace Halcyon.WireCompare.Tests
             await d.Viewer.WaitForAsync("FSTest", "harness_touch");
             for (int i = 0; i < 2500; i++)
                 d.Viewer.SendChat(1, "owner", "R|f-" + i.ToString(System.Globalization.CultureInfo.InvariantCulture) + "|1/1|s:x");
-            Assert.That(await d.H.Exit.WaitAsync(TimeSpan.FromSeconds(15)), Is.EqualTo(Driver.Fault));
+            Assert.That(await d.H.Exit.WaitAsync(DriverHarness.Bound), Is.EqualTo(Driver.Fault));
         }
 
         [Test]
@@ -429,7 +432,7 @@ namespace Halcyon.WireCompare.Tests
             d.Viewer.Wire("check");
             await d.Viewer.WaitForAsync("FSTest", "harness_touch");
             d.Viewer.SendRaw(System.Text.Encoding.ASCII.GetBytes((LeapChannel.MaxFrameBytes + 1).ToString(System.Globalization.CultureInfo.InvariantCulture) + ":"));
-            Assert.That(await d.H.Exit.WaitAsync(TimeSpan.FromSeconds(15)), Is.EqualTo(Driver.Fault));
+            Assert.That(await d.H.Exit.WaitAsync(DriverHarness.Bound), Is.EqualTo(Driver.Fault));
         }
     }
 }

@@ -84,7 +84,7 @@ namespace Halcyon.WireCompare.Tests
             try
             {
                 Task<int> drive = Task.Run(() => LeapCommands.Drive(new[] { "--attended" }, new ConsoleLikeStream(driverEnd), output, log, TimeSpan.FromSeconds(1)));
-                Assert.That(await drive.WaitAsync(TimeSpan.FromSeconds(15)), Is.EqualTo(Driver.Fault), "the viewer sent nothing and kept the pipe open: the timeout ends the driver");
+                Assert.That(await drive.WaitAsync(DriverHarness.Bound), Is.EqualTo(Driver.Fault), "the viewer sent nothing and kept the pipe open: the timeout ends the driver");
                 Assert.That(log.ToString(), Does.Contain("first message"));
             }
             finally
@@ -109,7 +109,8 @@ namespace Halcyon.WireCompare.Tests
                 viewer.Start();
                 StringWriter log = new StringWriter(CultureInfo.InvariantCulture);
                 Task<int> drive = Task.Run(() => LeapCommands.Drive(new[] { "--unattended", "--grid", "halcyon", "--scenario", "idle-60", "--dir", directory, "--grid-labels", labels }, new ConsoleLikeStream(viewer.DriverInput), viewer.DriverOutput, log));
-                Assert.That(await drive.WaitAsync(TimeSpan.FromSeconds(15)), Is.EqualTo(Driver.Refused), log.ToString());
+                Assert.That(await drive.WaitAsync(DriverHarness.Bound), Is.EqualTo(Driver.Refused), log.ToString());
+                await viewer.WaitForQuitAsync();
                 Assert.That(viewer.QuitRequested, Is.True, "the viewer was asked to quit; it has not closed the pipe, and the driver does not wait for it to");
                 Assert.That(viewer.Chats, Is.Empty);
             }

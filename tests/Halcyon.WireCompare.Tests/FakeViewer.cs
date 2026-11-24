@@ -85,6 +85,11 @@ namespace Halcyon.WireCompare.Tests
         /// <summary>The stream the driver writes as its standard output.</summary>
         public System.IO.Stream DriverOutput => _fromChild.Writer;
 
+        /// <summary>How many times the driver has asked the patch whether the avatar is in the world (<c>FSTest</c> <c>status</c>).</summary>
+        public int StatusRequests => Volatile.Read(ref _statusRequests);
+
+        private int _statusRequests;
+
         public IReadOnlyList<FakeRequest> Requests
         {
             get
@@ -185,7 +190,7 @@ namespace Halcyon.WireCompare.Tests
         }
 
         /// <summary>Waits until a request of this pump and operation has been made (at most <paramref name="milliseconds"/>), and returns the first of them after <paramref name="after"/> requests.</summary>
-        public async Task<FakeRequest> WaitForAsync(string pump, string op, int milliseconds = 5000, int after = 0)
+        public async Task<FakeRequest> WaitForAsync(string pump, string op, int milliseconds = Bound, int after = 0)
         {
             DateTime limit = DateTime.UtcNow.AddMilliseconds(milliseconds);
             while (DateTime.UtcNow < limit)
@@ -199,7 +204,22 @@ namespace Halcyon.WireCompare.Tests
             throw new TimeoutException("the driver made no " + pump + " " + op + " request; it made: " + string.Join(", ", Requests.Select(r => r.ToString())));
         }
 
-        public async Task WaitUntilAsync(Func<bool> condition, string what, int milliseconds = 5000)
+        /// <summary>How long a test waits for a condition that is bound to come: a bound, not a delay (a wait ends the moment the condition holds), so it is generous enough for a machine under full load.</summary>
+        public const int Bound = 60_000;
+
+        /// <summary>The driver's posts (a marker, a quit request) reach the viewer after the driver has gone on: a test waits for the viewer to have seen one instead of reading the flag the moment the driver is done.</summary>
+        public Task WaitForQuitAsync()
+        {
+            return WaitUntilAsync(() => QuitRequested, "the quit request");
+        }
+
+        public Task WaitUntilAsync(Func<bool> condition, string what, int milliseconds = Bound)
+        {
+            return WaitUntilAsync(condition, () => what, milliseconds);
+        }
+
+        /// <summary>As above, with the description made when the wait has failed (what the viewer was asked and told by then), not when it began.</summary>
+        public async Task WaitUntilAsync(Func<bool> condition, Func<string> what, int milliseconds = Bound)
         {
             DateTime limit = DateTime.UtcNow.AddMilliseconds(milliseconds);
             while (DateTime.UtcNow < limit)
@@ -209,7 +229,7 @@ namespace Halcyon.WireCompare.Tests
                 await Task.Delay(5);
             }
 
-            throw new TimeoutException("waited for " + what);
+            throw new TimeoutException("waited for " + what());
         }
 
         private async Task Loop()
@@ -370,6 +390,7 @@ namespace Halcyon.WireCompare.Tests
                     }
                     break;
                 case "status":
+                    Interlocked.Increment(ref _statusRequests);
                     Reply(data, Map(("ok", true), ("grid", Grid), ("in_world", InWorld), ("moving", _pendingMove != null), ("recording", RecordPump != null)));
                     break;
                 case "listen":

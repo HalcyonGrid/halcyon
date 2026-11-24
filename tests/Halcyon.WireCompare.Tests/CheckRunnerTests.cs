@@ -11,7 +11,7 @@ using NUnit.Framework;
 
 namespace Halcyon.WireCompare.Tests
 {
-    /// <summary>A clock the waits move: a delay of the runner adds to it at once and really waits only a few milliseconds, so that a 20 second wait of the contract takes a moment.</summary>
+    /// <summary>A clock the waits move: a delay of the runner adds to it at once and really waits only a few milliseconds, so that a 20 second wait of the contract takes a moment (a wait of a day or more never ends, and moves nothing).</summary>
     internal sealed class VirtualClock
     {
         private long _ticks = TestBundles.Now.Ticks;
@@ -20,6 +20,10 @@ namespace Halcyon.WireCompare.Tests
 
         public Task Delay(TimeSpan t, CancellationToken c)
         {
+            // A wait of a day or more is one that is never meant to end in a test (the driver's heartbeat, a month): it does not move the clock. When it did, the time at which a task of the driver first asked for it was the time
+            // that every bundle written before it was a month old at, and a bundle was "too old" on a busy machine.
+            if (t >= TimeSpan.FromDays(1))
+                return Task.Delay(Timeout.Infinite, c);
             Interlocked.Add(ref _ticks, t.Ticks);
             return Task.Delay(Math.Max(2, (int)(t.TotalMilliseconds / 25)), c);
         }

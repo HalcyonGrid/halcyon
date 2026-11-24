@@ -65,21 +65,30 @@ namespace Halcyon.Scripting.Tests
                 interpreter.Tick();
         }
 
-        /// <summary>The bytes of a state the script saved after it ran its state entry once, with its counter set to 99 (so a restore and a fresh start can be told apart). <paramref name="stamp"/> null is the call that does not stamp.</summary>
-        private static byte[] SavedBytes(CompiledScript script, int? stamp)
+        /// <summary>The state the script saved after it ran its state entry once, with its counter set to 99 (so a restore and a fresh start can be told apart). <paramref name="stamp"/> null is the call that does not stamp.</summary>
+        private static SerializedRuntimeState Serialized(CompiledScript script, int? stamp)
         {
             Interpreter first = StartFresh(script);
             RunToIdle(first);
             first.ScriptState.Globals[0] = 99;
 
-            SerializedRuntimeState serialized = stamp.HasValue
+            return stamp.HasValue
                 ? SerializedRuntimeState.FromRuntimeState(first.ScriptState, stamp.Value)
                 : SerializedRuntimeState.FromRuntimeState(first.ScriptState);
+        }
+
+        private static byte[] Bytes(SerializedRuntimeState serialized)
+        {
             using (MemoryStream stream = new MemoryStream())
             {
                 ProtoBuf.Serializer.Serialize(stream, serialized);
                 return stream.ToArray();
             }
+        }
+
+        private static byte[] SavedBytes(CompiledScript script, int? stamp)
+        {
+            return Bytes(Serialized(script, stamp));
         }
 
         private static RuntimeState Read(byte[] bytes)
@@ -120,8 +129,11 @@ namespace Halcyon.Scripting.Tests
         {
             // An unstamped state (version 0) writes no field 22 at all: these are the bytes a build before the stamp wrote. A stamped one is three bytes longer (the tag B0 01 and the value).
             CompiledScript script = Compile(Counter);
-            byte[] oldLayout = SavedBytes(script, 0);
-            Assert.That(SavedBytes(script, 1).Length, Is.EqualTo(oldLayout.Length + 3), "the stamp is an additive optional field that is absent when 0");
+            // Both layouts are written from one capture: a capture carries the script's running time and the clock, and a second capture of the same script can be a few bytes longer for those alone (a millisecond passing makes the running time non-zero, and a non-zero one is six bytes longer).
+            SerializedRuntimeState capture = Serialized(script, 0);
+            byte[] oldLayout = Bytes(capture);
+            capture.CompilerOutputVersion = 1;
+            Assert.That(Bytes(capture).Length, Is.EqualTo(oldLayout.Length + 3), "the stamp is an additive optional field that is absent when 0");
 
             RuntimeState saved = Read(oldLayout);
 

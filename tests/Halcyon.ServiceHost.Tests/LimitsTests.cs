@@ -10,6 +10,7 @@ using System.Text;
 using System.Threading;
 using System.Threading.Tasks;
 using Halcyon.Configuration;
+using Microsoft.Extensions.DependencyInjection;
 using NUnit.Framework;
 
 namespace Halcyon.ServiceHost.Tests
@@ -227,34 +228,40 @@ namespace Halcyon.ServiceHost.Tests
                 using (TcpClient first = await Connect(app))
                 using (TcpClient second = await Connect(app))
                 {
-                    await AssertAnswers(first, TimeSpan.FromSeconds(10), authenticated: true);
-                    await AssertAnswers(second, TimeSpan.FromSeconds(10), authenticated: true);
+                    await AssertAnswers(first, Bound, authenticated: true);
+                    await AssertAnswers(second, Bound, authenticated: true);
 
-                    using (TcpClient third = await Connect(app))
+                    // The server closes the connection that is over the limit the moment it accepts it, and on a busy machine that can be before the client's connect has returned: the connect itself is then reset. That is
+                    // the refusal, seen earlier than a read would see it, and it is as good an answer as a close.
+                    using (TcpClient third = await TryConnect(app))
                     {
-                        // Over the limit, with nothing to evict, the connection is closed at once, without an answer.
-                        NetworkStream stream = third.GetStream();
-                        try
+                        if (third != null)
                         {
-                            await stream.WriteAsync(Encoding.ASCII.GetBytes("GET /health/live HTTP/1.1\r\nHost: x\r\n\r\n"));
-                        }
-                        catch (IOException)
-                        {
-                        }
+                            // Over the limit, with nothing to evict, the connection is closed at once, without an answer.
+                            NetworkStream stream = third.GetStream();
+                            try
+                            {
+                                await stream.WriteAsync(Encoding.ASCII.GetBytes("GET /health/live HTTP/1.1\r\nHost: x\r\n\r\n"));
+                            }
+                            catch (IOException)
+                            {
+                            }
 
-                        Assert.That(await IsClosedWithin(stream, TimeSpan.FromSeconds(5)), Is.True, "a third connection is refused while two are open");
+                            Assert.That(await IsClosedWithin(stream, Bound), Is.True, "a third connection is refused while two are open");
+                        }
                     }
 
                     first.Dispose();
-                    // The server notices the close, and the next connection is served. (No assertion inside the retry: NUnit records a failed
-                    // Assert.That even when the exception is caught, and the first attempt may come before the server has noticed.)
+                    // The server notices the close, and the next connection is served: one that comes before it has noticed is the one that is closed, and the next try is the answer. The wait is for that, up to a bound, not a
+                    // count of tries (a server that is slow to notice, on a machine that is busy, is not a server that serves too many). No assertion inside the retry: NUnit records a failed Assert.That even when the exception is caught.
                     bool served = false;
-                    for (int attempt = 0; attempt < 40 && !served; attempt++)
+                    Stopwatch waited = Stopwatch.StartNew();
+                    while (!served && waited.Elapsed < Bound)
                     {
-                        using (TcpClient fourth = await Connect(app))
-                            served = (await Answer(fourth, TimeSpan.FromSeconds(3), alreadySent: false)).StartsWith("HTTP/1.1 200");
+                        using (TcpClient fourth = await TryConnect(app))
+                            served = fourth != null && (await Answer(fourth, TimeSpan.FromSeconds(3), alreadySent: false)).StartsWith("HTTP/1.1 200");
                         if (!served)
-                            await Task.Delay(250);
+                            await Task.Delay(100);
                     }
 
                     Assert.That(served, Is.True, "a slot is free again once a connection has closed");
@@ -271,9 +278,15 @@ namespace Halcyon.ServiceHost.Tests
                 List<TcpClient> idle = new List<TcpClient>();
                 try
                 {
-                    // Anyone on the network can do this: connect and say nothing. The cap is full of them.
+                    // Anyone on the network can do this: connect and say nothing. The cap is full of them. The server takes connections in on tasks of its own, so each is waited for before the next is made: "the oldest" is the
+                    // oldest the server took in, which is the first of these only when it took them in the order they were made.
+                    ConnectionLimiter limiter = app.Services.GetRequiredService<ConnectionLimiter>();
                     for (int i = 0; i < cap; i++)
+                    {
                         idle.Add(await Connect(app));
+                        int taken = i + 1;
+                        await WaitUntil(() => limiter.Open >= taken, "the server to take in connection " + taken);
+                    }
 
                     string url = TestService.BaseUrl(app);
                     using (HttpClient client = new HttpClient { Timeout = TimeSpan.FromSeconds(10) })
@@ -334,6 +347,33 @@ namespace Halcyon.ServiceHost.Tests
                     foreach (TcpClient client in clients)
                         client.Dispose();
                 }
+            }
+        }
+
+        /// <summary>How long a test waits for the server to do what it is bound to do (answer, close a connection). A bound, not a delay: every wait on it ends the moment the thing has happened.</summary>
+        private static readonly TimeSpan Bound = TimeSpan.FromSeconds(60);
+
+        private static async Task WaitUntil(Func<bool> condition, string what)
+        {
+            Stopwatch waited = Stopwatch.StartNew();
+            while (!condition())
+            {
+                if (waited.Elapsed > Bound)
+                    throw new TimeoutException("waited for " + what);
+                await Task.Delay(2);
+            }
+        }
+
+        /// <summary>A connection, or null when the server reset it while it was being made (it closes one that is over the cap as soon as it has accepted it).</summary>
+        private static async Task<TcpClient> TryConnect(ServiceApp app)
+        {
+            try
+            {
+                return await Connect(app);
+            }
+            catch (SocketException e) when (e.SocketErrorCode == SocketError.ConnectionReset)
+            {
+                return null;
             }
         }
 
