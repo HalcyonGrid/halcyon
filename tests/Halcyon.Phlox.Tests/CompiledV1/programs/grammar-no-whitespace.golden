@@ -1,0 +1,4 @@
+event state_entry()
+call llOwnerSay(s:"-3")
+state 1
+final state=1 run=Waiting timer=0 listens=0 globals=[]

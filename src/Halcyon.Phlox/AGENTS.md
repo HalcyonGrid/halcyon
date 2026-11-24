@@ -56,10 +56,22 @@ repository and was adapted to this layout.
   before the change, for any behaviour you are about to touch that the corpus does not cover.
 - **A change to what the compiler emits bumps `PhloxConstants.CompilerOutputVersion`** (`src/Halcyon.Scripting`, ADR 0047
   point 3, [architecture.md](../../docs/phlox/architecture.md#the-compiler-output-version)). The version is in the compile
-  cache's key and in every saved script state, and a state of another version starts its script as a new one.
+  cache's key and in every saved script state (the version of the program the script runs). **A bump does not drop saved
+  states: a state goes on running on the compiled program of the version it was saved on** (ADR 0047, amendment
+  2026-11-24), while that program is in the cache.
   `PhloxCompilerOutputGoldenTests` (in `tests/Halcyon.Scripting.Tests`) compiles this corpus with the real compiler and fails,
   saying so, when the output differs from its committed hash: bump the version and add the hash for it in the same commit as
   the goldens.
+- **The VM runs every compiler-output version from `PhloxConstants.OldestSupportedCompilerOutputVersion` to the current
+  within a major, and the instruction set only grows.** A new opcode goes at the end of `OpCode`; an existing one is never
+  removed, renumbered, or given another meaning, nor is the way the VM reads a constant pool, an event table or a
+  stack frame changed for programs that exist. A compiler change that the VM cannot run for old programs is a
+  **major-version event** that raises `OldestSupportedCompilerOutputVersion`, and until then the fixtures of
+  `tests/Halcyon.Phlox.Tests/CompiledV1` (programs of the version-1 compiler with the record of their runs on the
+  version-1 VM, saved states, the instruction table) must stay green: `CompiledV1Programs` fails when the current VM does
+  something else with a version-1 program, or an instruction of the table moves. Do not regenerate them to make a test
+  pass: a moved result is a broken saved script. When you bump the version, add the fixtures of the version you leave,
+  made by that compiler and VM (its README says how), if it is to stay supported.
 - The LSL function tables (`Types/Defaults.cs`, `Glue/SyscallShim.cs`, `Glue/ISystemAPI.cs`)
   are maintained by hand, in step; `FullTests/FunctionTables.cs` checks they agree. A new
   function takes the next `TableIndex`; existing ones never change, compiled scripts store them.

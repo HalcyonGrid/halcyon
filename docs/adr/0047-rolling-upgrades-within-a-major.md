@@ -221,6 +221,49 @@ All five recommended answers, accepted:
 
 Done before the freeze when this record was accepted: the inventory registration reader's tolerance and the `estate_map` column list (brief 65 R12), the schema gate, the `major` row, `majors.toml`, the additive-script test and the `hc-database` lock wait (R3). Done on 2026-11-23, after acceptance: the Phlox compiler stamp (`PhloxConstants.CompilerOutputVersion`, in the compile cache's key as `cache/v<N>/` and in a saved state as protobuf field 22; a state of another version starts its script as a new one, and a state with no version counts as version 1; `PhloxCompilerOutputGoldenTests` fails when the compiler's output changes without a bump), the seed archives step in `cd.yaml` (`halcyon-seed-<version>.tar.gz`, a folder `seed/` with the two region archives and the manifest), "for one release" reworded to "until 11.0" where the documents and warnings said it, and a warning from `grid init --emit compose --im-bridge` that the bridge image is not published. Still to do: the version promise and the upgrade order in the upgrade guide (R10).
 
+## Amendment 2026-11-24, the owner: a saved state keeps its compiled program
+
+Point 3's rule, recorded above, was that **a state of another compiler-output version starts its script as a new one** (the script loses its variables and its current state). Moving the version from 1 to 2 (the `list.key`
+instruction) made that cost real for every script of a 0.9.x install on its first start of 10.0. The owner's question was whether it follows that the old compiled result cannot go on being interpreted as it was saved. It does
+not, and **this amendment replaces the drop rule**: the engine keeps interpreting the compiled program a state was saved on, so that a major upgrade (0.9.x to 10.0) and any later compiler change loses no script state.
+
+**The facts.** A saved state holds the program position, the stacks and the globals, not the code. The code is loaded by script asset id from the compile cache (`ScriptEngines/Phlox/cache/v<N>/<prefix>/<asset>.plx`), or compiled
+from the asset text by the current compiler. Before the stamp the cache was the flat directory `ScriptEngines/Phlox/cache/<prefix>/<asset>.plx`, which is what a 0.9.x install holds: the compiler, the byte compiler and the
+serialisation of a program did not change between that build and the one that became version 1, so a flat entry is a version-1 program in the same file format as `cache/v1/`. A state with no version counts as version 1. Brief 69's
+`list.key` instruction only adds: a version-1 program contains none, and the VM runs it unchanged.
+
+**The decision.**
+
+1. **Loading.** A script's saved state is read first, and its version N decides the program: a state of the current version is restored onto the program the loader finds or compiles for the asset, as before; a state of an older
+   version N is restored onto **the compiled program of version N**, looked for in this order: already loaded, recently unloaded (in memory), `cache/v<N>/`, and for N = 1 the flat `cache/` directory. The program must pass
+   `RuntimeStateValidator` against that state. The state is **not used, and the script starts as a new one on the current compiler's program (logged once at Info, with the item, the version and the reason)**, when: the old program
+   is not in the cache or does not read; the validator refuses the state against it; the state is newer than this build's compiler (a downgrade); or N is older than `PhloxConstants.OldestSupportedCompilerOutputVersion` (1).
+   **The loader never compiles to fit a state**: an asset is compiled only by the current compiler, for a script that has no state it can use.
+2. **Program identity.** The loader's table of loaded programs, its reference counts and its cache of recently unloaded programs are keyed by (asset id, compiler-output version), and the compiled script carries the version
+   (`CompiledScript.CompilerOutputVersion`, set by the loader from the directory it read, not serialised), so an old-version instance and a current-version instance of the same asset, two items holding one asset, run side by side.
+3. **Saving.** Every saved state (the periodic save, the shutdown save, a take, a crossing) is stamped with **the version of the program the script runs**, not the current compiler's: a script restored on version 1 goes on saving
+   version 1, so the next start finds the version-1 program again. A script moves to the current version when its program is replaced: its asset changes (an edit is a reload with no state), it is a new item or a new copy
+   (rezzed with no state), or its state is dropped for one of the reasons above. **A reset (`llResetScript`, the viewer's Reset) resets the script in place, on the program it runs**, and does not move it: `llResetScript` happens
+   inside the script's own tick, the program is the same asset, nothing a script can observe differs, and a reset that had to fetch and compile first would leave the script stopped whenever the asset service is slow or away.
+4. **Crossings and copies.** A state that crosses to another region, or is copied with an object, carries its version; no bytecode travels (brief 64b, `RemoteObjectRules.DropWireBytecode`), so the receiving region applies point 1 with
+   its own cache. It will usually find no program of an older version there and restart the script; the Info line of point 1 says so (the program of that version "is not in the cache of this region").
+5. **The standing rule, with a guard.** Within a major the VM executes every compiler-output version from `OldestSupportedCompilerOutputVersion` to the current: the instruction set only grows. Bumping `CompilerOutputVersion` no
+   longer drops states. A compiler change whose output the VM cannot run the way it ran the old one (an instruction that changes meaning, is removed or renumbered) is a **major-version event**, and raises
+   `OldestSupportedCompilerOutputVersion`. The guard: `tests/Halcyon.Phlox.Tests/CompiledV1` holds 40 programs compiled by the version-1 compiler with the record of each run on the version-1 VM, and 12 saved version-1 states with what
+   the version-1 build did from them; `CompiledV1Programs` runs every program on the current VM and requires the same record, and fails when an instruction of the version-1 table is removed or renumbered;
+   `ScriptLoaderOlderProgramTests` restores the states through the real loader. They stay green for as long as version 1 is supported, and a later bump adds its own fixtures beside these. `PhloxCompilerOutputGoldenTests` and
+   `PhloxCompilerStampTests` are unchanged: they still fail when the compiler's output changes without a bump.
+
+**What still falls back to a restart**, and why: the old program is gone (the cache was cleared, a state moved to a region that never ran that asset: the program is not in the saved state and putting bytecode on the wire is
+refused); a state crosses to a region without the program (the same); a state is newer than the build reading it (a rollback: it was written by code this build does not have); the state does not fit the program it names. These are
+the cases the drop rule covered, and they are now the exception.
+
+**What an operator must not do.** **Do not clear `ScriptEngines/Phlox/cache/` before an upgrade**, and do not delete the flat entries of a 0.9.x install or the `v<N>` directories of older versions while scripts saved on them
+may load: the old compiled programs are what the saved states run on. (Before this amendment the old entries were "never read again and can be deleted"; that is no longer so.) Space is the only cost: a program is a few kilobytes.
+
+**What a script can see.** A key literal or a `(key)` value that an old program puts in a list carries no key mark, because the program has no `list.key` instruction: `llGetListEntryType` answers `TYPE_STRING` for it until the script is
+recompiled (an edit, or a new copy). That is the owner's no-heuristics rule applied to old code; the text of the entry is unchanged and so is everything else the program does.
+
 ## Evidence
 
 - The scripts: `database/upgrades/core/0001` to `0021`, `rdb/0001` to `0004`, and their rows in [database.md](../database.md) (core 5, 6, 11 and 19 on copying tables and stopping the grid); `tools/Halcyon.Database/SchemaUpgrader.cs` (`Apply`: only scripts it knows and has not run) and `SqlScript.cs`.

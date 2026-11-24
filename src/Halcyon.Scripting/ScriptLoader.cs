@@ -83,9 +83,21 @@ namespace Halcyon.Scripting
         }
 
         /// <summary>
-        /// Scripts loaded with the script asset UUID as the key
+        /// A compiled program is the script asset and the compiler-output version it was compiled under: an instance restored from a state saved on version 1 and an instance of the same asset that
+        /// starts on the current compiler's program are different programs and live side by side (ADR 0047, amendment 2026-11-24).
         /// </summary>
-        private Dictionary<UUID, LoadedScript> _loadedScripts = new Dictionary<UUID, LoadedScript>();
+        private readonly record struct ProgramKey(UUID AssetId, int Version)
+        {
+            public static ProgramKey Of(CompiledScript script)
+            {
+                return new ProgramKey(script.AssetId, PhloxConstants.CompilerOutputVersionOf(script));
+            }
+        }
+
+        /// <summary>
+        /// Scripts loaded with the script asset UUID and compiler-output version as the key
+        /// </summary>
+        private Dictionary<ProgramKey, LoadedScript> _loadedScripts = new Dictionary<ProgramKey, LoadedScript>();
 
         /// <summary>
         /// Scripts waiting to be loaded or unloaded, accessing this list must be done with a lock as requests
@@ -148,22 +160,40 @@ namespace Halcyon.Scripting
         /// amount of disk thrasing that can happen when scripted objects are repeatedly 
         /// added and deleted from the scene
         /// </summary>
-        private LRUCache<UUID, CompiledScript> _unloadedScriptCache = new LRUCache<UUID, CompiledScript>(MAX_CACHED_UNLOADED_SCRIPTS);
+        private LRUCache<ProgramKey, CompiledScript> _unloadedScriptCache = new LRUCache<ProgramKey, CompiledScript>(MAX_CACHED_UNLOADED_SCRIPTS);
 
+        /// <summary>The directory that holds the compile cache of every compiler-output version (<see cref="PhloxConstants.COMPILE_CACHE_ROOT"/>; a test's own).</summary>
+        private readonly string _cacheRoot;
 
-        public ScriptLoader(AssetStore assetCache, ExecutionScheduler exeScheduler, 
+        /// <summary>The oldest compiler-output version a saved state may be restored on (<see cref="PhloxConstants.OldestSupportedCompilerOutputVersion"/>; a test lowers or raises it).</summary>
+        internal int OldestSupportedVersion = PhloxConstants.OldestSupportedCompilerOutputVersion;
+
+        public ScriptLoader(AssetStore assetCache, ExecutionScheduler exeScheduler,
             WorkArrivedDelegate workArrived, EngineInterface engineInterface)
+            : this(assetCache, exeScheduler, workArrived, engineInterface, PhloxConstants.COMPILE_CACHE_ROOT)
+        {
+        }
+
+        /// <summary>A loader over the compile cache in <paramref name="cacheRoot"/> (a test's own directory).</summary>
+        internal ScriptLoader(AssetStore assetCache, ExecutionScheduler exeScheduler,
+            WorkArrivedDelegate workArrived, EngineInterface engineInterface, string cacheRoot)
         {
             _assetCache = assetCache;
             _exeScheduler = exeScheduler;
             _workArrived = workArrived;
             _engineInterface = engineInterface;
+            _cacheRoot = cacheRoot;
             this.CreateDirectoryStructure();
+        }
+
+        private string CurrentCacheDir
+        {
+            get { return PhloxConstants.CompileCacheDirFor(_cacheRoot, PhloxConstants.CompilerOutputVersion); }
         }
 
         private void CreateDirectoryStructure()
         {
-            Directory.CreateDirectory(PhloxConstants.COMPILE_CACHE_DIR);
+            Directory.CreateDirectory(this.CurrentCacheDir);
         }
 
         public void PostLoadUnloadRequest(LoadUnloadRequest req)
@@ -205,8 +235,6 @@ namespace Halcyon.Scripting
 
             if (loadedScript != null)
             {
-                LoadedScript reffedScript;
-
                 //tell the scheduler the script needs to be pulled
                 _exeScheduler.DoUnload(unloadReq.ItemId, unloadReq);
 
@@ -216,17 +244,8 @@ namespace Halcyon.Scripting
                 //tell the state manager to remove this script
                 _stateManager.ScriptUnloaded(unloadReq.ItemId);
 
-                //decref and unload if refcount is 0 based on the Asset ID
-                if (_loadedScripts.TryGetValue(loadedScript.Script.AssetId, out reffedScript))
-                {
-                    if (--reffedScript.RefCount == 0)
-                    {
-                        _loadedScripts.Remove(loadedScript.Script.AssetId);
-                        _unloadedScriptCache.Add(loadedScript.Script.AssetId, loadedScript.Script);
-                    }
-
-                    rc = true;
-                }
+                //decref and unload if refcount is 0 based on the Asset ID and the compiler-output version of the program
+                rc = this.ReleaseProgram(loadedScript.Script);
             }
 
             // Callback here because if the Item ID was not found, the callback would be meaningless
@@ -237,6 +256,29 @@ namespace Halcyon.Scripting
             }
 
             return rc;
+        }
+
+        /// <summary>One instance of the program has gone: its count falls, and a program no instance holds moves to the cache of unloaded programs. False when the program was not loaded.</summary>
+        internal bool ReleaseProgram(CompiledScript script)
+        {
+            ProgramKey key = ProgramKey.Of(script);
+            LoadedScript reffedScript;
+            if (!_loadedScripts.TryGetValue(key, out reffedScript))
+                return false;
+
+            if (--reffedScript.RefCount == 0)
+            {
+                _loadedScripts.Remove(key);
+                _unloadedScriptCache.Add(key, script);
+            }
+
+            return true;
+        }
+
+        /// <summary>For tests: how many instances hold the program of the asset compiled under the version, 0 when it is not loaded.</summary>
+        internal int ReferenceCount(UUID assetId, int version)
+        {
+            return _loadedScripts.TryGetValue(new ProgramKey(assetId, version), out LoadedScript loaded) ? loaded.RefCount : 0;
         }
 
         private bool CheckAndCompileScript()
@@ -286,6 +328,8 @@ namespace Halcyon.Scripting
                 if (comp != null)
                 {
                     comp.AssetId = loadedScript.AssetId;
+                    // Everything that is compiled is compiled by the current compiler: a new item, an edit, a reload (never to fit a saved state of an older one).
+                    comp.CompilerOutputVersion = PhloxConstants.CompilerOutputVersion;
 
                     //save the script
                     this.CacheCompiledScript(comp);
@@ -298,7 +342,7 @@ namespace Halcyon.Scripting
                         this.BeginScriptRun(request, comp);
                     }
 
-                    _loadedScripts[comp.AssetId] = new LoadedScript { Script = comp, RefCount = loadedScript.Requests.Count };
+                    _loadedScripts[ProgramKey.Of(comp)] = new LoadedScript { Script = comp, RefCount = loadedScript.Requests.Count };
                 }
                 else
                 {
@@ -352,7 +396,7 @@ namespace Halcyon.Scripting
 
         private void CacheCompiledScript(CompiledScript comp)
         {
-            string scriptCacheDir = this.LookupDirectoryFromId(PhloxConstants.COMPILE_CACHE_DIR, comp.AssetId);
+            string scriptCacheDir = this.LookupDirectoryFromId(this.CurrentCacheDir, comp.AssetId);
             Directory.CreateDirectory(scriptCacheDir);
             string scriptPath = Path.Combine(scriptCacheDir, comp.AssetId.ToString() + PhloxConstants.COMPILED_SCRIPT_EXTENSION);
 
@@ -409,6 +453,12 @@ namespace Halcyon.Scripting
             {
                 try
                 {
+                    //a saved state of an older compiler runs on the compiled program it was saved on, when that is still there
+                    if (TryStartOnProgramOfSavedState(scriptAssetId, lrq))
+                    {
+                        return true;
+                    }
+
                     //we try to load a script the most efficient way possible.
                     //these if statements are ordered from most efficient to least
 
@@ -444,6 +494,139 @@ namespace Halcyon.Scripting
         }
 
         /// <summary>
+        /// A saved state is a position in the compiled program of the compiler that was current when it was saved (ADR 0047, amendment 2026-11-24), so a state of an older version is restored onto the
+        /// program of that version, found where the build that compiled it cached it: a program already loaded, one recently unloaded, <c>v&lt;N&gt;</c> of the compile cache, and for version 1 also the
+        /// flat directory a 0.9.x install holds. The state is dropped, and the script starts as a new one on the current compiler's program (which is never compiled to fit a state), when the state is newer
+        /// than this build's compiler (a downgrade), older than the oldest this build runs, the old program is not there or does not read, or the state does not fit the program (<see cref="RuntimeStateValidator"/>).
+        /// Returns true when the script was started here; false for no state, a state of the current version, and a dropped one (the caller starts it as it starts any script).
+        /// </summary>
+        private bool TryStartOnProgramOfSavedState(UUID scriptAssetId, LoadUnloadRequest lrq)
+        {
+            RuntimeState state = this.StateOf(lrq);
+            if (state == null)
+                return false;
+
+            int stateVersion = state.CompilerOutputVersion == 0 ? 1 : state.CompilerOutputVersion;
+            if (stateVersion == PhloxConstants.CompilerOutputVersion)
+                return false;
+
+            string reason;
+            if (stateVersion > PhloxConstants.CompilerOutputVersion)
+            {
+                reason = "that is newer than this region's compiler";
+            }
+            else if (stateVersion < this.OldestSupportedVersion)
+            {
+                reason = "that is older than the oldest this region runs (" + this.OldestSupportedVersion.ToString(System.Globalization.CultureInfo.InvariantCulture) + ")";
+            }
+            else
+            {
+                reason = TryStartOlderScript(scriptAssetId, lrq, state, stateVersion);
+                if (reason == null)
+                    return true;
+            }
+
+            // Info, once per script that loses its state: the operator is told that a script restarted, and why.
+            _log.InfoFormat("[Phlox]: The saved state of script item {0} (asset {1}) was saved on compiler output version {2}, {3}: the state is not used and the script starts as a new one.",
+                lrq.ItemId, scriptAssetId, stateVersion, reason);
+            lrq.LoadedState = null;
+            return false;
+        }
+
+        /// <summary>Starts the script on the program of the older version, restoring <paramref name="state"/>. Null when it did; else why not (the state is not to be used).</summary>
+        private string TryStartOlderScript(UUID scriptAssetId, LoadUnloadRequest lrq, RuntimeState state, int version)
+        {
+            ProgramKey key = new ProgramKey(scriptAssetId, version);
+            CompiledScript program;
+            string found;
+
+            LoadedScript shared;
+            bool wasLoaded = _loadedScripts.TryGetValue(key, out shared);
+            bool wasUnloaded = false;
+            if (wasLoaded)
+            {
+                program = shared.Script;
+                found = "shared";
+            }
+            else if (wasUnloaded = _unloadedScriptCache.TryGetValue(key, out program))
+            {
+                found = "recovered";
+            }
+            else
+            {
+                program = this.ReadOlderProgram(scriptAssetId, version, out found);
+                if (program == null)
+                    return "and the compiled program of that version is not in the cache of this region";
+            }
+
+            string problem = RuntimeStateValidator.Check(program, state);
+            if (problem != null)
+            {
+                return "and it does not fit the compiled program of that version (" + problem + ")";
+            }
+
+            // Only now does the program go into the tables: a state that was refused leaves nothing behind.
+            if (wasLoaded)
+            {
+                //only adjust ref counts if this is not a reload
+                if (lrq.RequestType != LoadUnloadRequest.LUType.Reload)
+                {
+                    shared.RefCount++;
+                }
+            }
+            else
+            {
+                if (wasUnloaded)
+                {
+                    _unloadedScriptCache.Remove(key);
+                }
+                _loadedScripts[key] = new LoadedScript { Script = program, RefCount = 1 };
+            }
+
+            ClearSerializedScriptData(lrq, scriptAssetId);
+
+            _log.InfoFormat("[Phlox]: Starting {0} script {1} (compiler output version {2}, this region's is {3}) in item {4} owner {5} part {6}, restoring its saved state",
+                found, scriptAssetId, version, PhloxConstants.CompilerOutputVersion, lrq.ItemId, lrq.Prim.ParentGroup.OwnerID, lrq.Prim.LocalId);
+            BeginScriptRun(lrq, program);
+            return null;
+        }
+
+        /// <summary>
+        /// The compiled program of the asset, as the build of that compiler-output version cached it: <c>v&lt;N&gt;/&lt;prefix&gt;/&lt;asset&gt;.plx</c>, and for version 1 the flat <c>&lt;prefix&gt;/&lt;asset&gt;.plx</c> of
+        /// a build from before the cache was keyed by version. Null when there is none, or it does not read (logged: it is the one thing an operator can repair).
+        /// </summary>
+        private CompiledScript ReadOlderProgram(UUID scriptAssetId, int version, out string found)
+        {
+            List<string> directories = new List<string> { PhloxConstants.CompileCacheDirFor(_cacheRoot, version) };
+            if (version == 1)
+            {
+                directories.Add(PhloxConstants.LegacyCompileCacheDirFor(_cacheRoot));
+            }
+
+            foreach (string directory in directories)
+            {
+                string path = Path.Combine(this.LookupDirectoryFromId(directory, scriptAssetId), scriptAssetId.ToString() + PhloxConstants.COMPILED_SCRIPT_EXTENSION);
+                if (!File.Exists(path))
+                    continue;
+
+                try
+                {
+                    CompiledScript program = this.ReadProgram(path, scriptAssetId);
+                    program.CompilerOutputVersion = version;
+                    found = "cached";
+                    return program;
+                }
+                catch (Exception e)
+                {
+                    _log.WarnFormat("[Phlox]: The compiled program {0} of script asset {1} could not be read: {2}", path, scriptAssetId, e.Message);
+                }
+            }
+
+            found = null;
+            return null;
+        }
+
+        /// <summary>
         /// This function attempts to load a script from the unloaded script cache
         /// </summary>
         /// <param name="scriptAssetId">The asset ID for the script to be loaded</param>
@@ -452,13 +635,14 @@ namespace Halcyon.Scripting
         private bool TryStartScriptFromUnloadedCache(UUID scriptAssetId, LoadUnloadRequest lrq)
         {
             CompiledScript compiledScript;
+            ProgramKey key = new ProgramKey(scriptAssetId, PhloxConstants.CompilerOutputVersion);
 
-            if (_unloadedScriptCache.TryGetValue(scriptAssetId, out compiledScript))
+            if (_unloadedScriptCache.TryGetValue(key, out compiledScript))
             {
                 _log.InfoFormat("[Phlox]: Starting recovered script {0} in item {1} group {2} part {3}", scriptAssetId, lrq.ItemId, lrq.Prim.ParentGroup.LocalId, lrq.Prim.LocalId);
 
                 //remove the script from the unloaded cache for good measure since it is now loaded again
-                _unloadedScriptCache.Remove(scriptAssetId);
+                _unloadedScriptCache.Remove(key);
 
                 //check the part in the load request for this script.
                 //even though we're not using the passed in script asset, 
@@ -466,7 +650,7 @@ namespace Halcyon.Scripting
                 ClearSerializedScriptData(lrq, scriptAssetId);
 
                 BeginScriptRun(lrq, compiledScript);
-                _loadedScripts[scriptAssetId] = new LoadedScript { Script = compiledScript, RefCount = 1 };
+                _loadedScripts[key] = new LoadedScript { Script = compiledScript, RefCount = 1 };
                 return true;
             }
 
@@ -493,11 +677,14 @@ namespace Halcyon.Scripting
                     else
                     {
                         CompiledScript compiledScript = script.ToCompiledScript();
+                        // The serialised program carries no version: it comes from this build's own ReserializeScript, which holds only programs of the current compiler (nothing of it crosses a wire:
+                        // RemoteObjectRules.DropWireBytecode), and a saved state of another version never reaches here (TryStartOnProgramOfSavedState).
+                        compiledScript.CompilerOutputVersion = PhloxConstants.CompilerOutputVersion;
 
                         _log.InfoFormat("[Phlox]: Starting contained script {0} in item {1} group {2} part {3}", scriptAssetId, lrq.ItemId, lrq.Prim.ParentGroup.LocalId, lrq.Prim.LocalId);
 
                         BeginScriptRun(lrq, compiledScript);
-                        _loadedScripts[scriptAssetId] = new LoadedScript { Script = compiledScript, RefCount = 1 };
+                        _loadedScripts[ProgramKey.Of(compiledScript)] = new LoadedScript { Script = compiledScript, RefCount = 1 };
                         return true;
                     }
                 }
@@ -506,7 +693,7 @@ namespace Halcyon.Scripting
             return false;
         }
 
-        private bool SubmitAssetLoadRequest(LoadUnloadRequest lrq)
+        internal virtual bool SubmitAssetLoadRequest(LoadUnloadRequest lrq)
         {
             UUID scriptAssetId = this.FindAssetId(lrq);
 
@@ -596,11 +783,12 @@ namespace Halcyon.Scripting
             if (ScriptIsCached(scriptAssetId))
             {
                 CompiledScript script = LoadScriptFromDisk(scriptAssetId);
+                script.CompilerOutputVersion = PhloxConstants.CompilerOutputVersion;
 
                 _log.InfoFormat("[Phlox]: Starting cached script {0} in item {1} owner {2} part {3}", scriptAssetId, lrq.ItemId, lrq.Prim.ParentGroup.OwnerID, lrq.Prim.LocalId);
 
                 BeginScriptRun(lrq, script);
-                _loadedScripts[scriptAssetId] = new LoadedScript { Script = script, RefCount = 1 };
+                _loadedScripts[ProgramKey.Of(script)] = new LoadedScript { Script = script, RefCount = 1 };
                 return true;
             }
 
@@ -609,7 +797,7 @@ namespace Halcyon.Scripting
 
         internal virtual void BeginScriptRun(LoadUnloadRequest lrq, CompiledScript script)
         {
-            RuntimeState state = AcceptState(script, this.TryLoadState(lrq), lrq.ItemId);
+            RuntimeState state = AcceptState(script, this.StateOf(lrq), lrq.ItemId);
 
             //if this is a reload, we unload first
             if (lrq.RequestType == LoadUnloadRequest.LUType.Reload)
@@ -619,13 +807,19 @@ namespace Halcyon.Scripting
 
             try
             {
-                _exeScheduler.FinishedLoading(lrq, script, state);
+                this.FinishLoading(lrq, script, state);
             }
             catch (Exception e)
             {
                 _log.ErrorFormat("[Phlox]: Error when informing scheduler of script load. Script: {0} Item: {1} Group: {2} Part: {3}. {4}", script.AssetId, lrq.ItemId, lrq.Prim.ParentGroup.LocalId, lrq.Prim.LocalId, e);
                 throw;
             }
+        }
+
+        /// <summary>Hands the loaded program and the state it restores (null for a new script) to the scheduler, which starts the script.</summary>
+        internal virtual void FinishLoading(LoadUnloadRequest lrq, CompiledScript script, RuntimeState state)
+        {
+            _exeScheduler.FinishedLoading(lrq, script, state);
         }
 
         /// <summary>
@@ -635,21 +829,23 @@ namespace Halcyon.Scripting
         /// </summary>
         internal static RuntimeState AcceptState(CompiledScript script, RuntimeState state, UUID itemId)
         {
-            return AcceptState(script, state, itemId, PhloxConstants.CompilerOutputVersion);
+            return AcceptState(script, state, itemId, PhloxConstants.CompilerOutputVersionOf(script));
         }
 
-        internal static RuntimeState AcceptState(CompiledScript script, RuntimeState state, UUID itemId, int currentCompilerOutputVersion)
+        /// <param name="programVersion">The compiler-output version of the program the state would run on.</param>
+        internal static RuntimeState AcceptState(CompiledScript script, RuntimeState state, UUID itemId, int programVersion)
         {
             if (state == null)
                 return null;
 
-            // The compiler stamp (ADR 0047 point 3), before anything else is read from the state: a state captured on code from another compiler is not used. No version (0) is a state saved before
-            // the stamp existed, by the compiler that became version 1.
+            // The compiler stamp (ADR 0047 point 3), before anything else is read from the state: a state is a position in the code of the compiler it was saved on, so it is used only on a program of that
+            // version. (The loader looks for that program first: TryStartOnProgramOfSavedState; what reaches here from another version is a state whose program was not found.) No version (0) is a state
+            // saved before the stamp existed, by the compiler that became version 1.
             int stateVersion = state.CompilerOutputVersion == 0 ? 1 : state.CompilerOutputVersion;
-            if (stateVersion != currentCompilerOutputVersion)
+            if (stateVersion != programVersion)
             {
-                _log.DebugFormat("[Phlox]: The saved state of script item {0} (asset {1}) was captured under compiler output version {2} and this region's compiler is version {3}: the state is not used and the script starts as a new one.",
-                    itemId, script?.AssetId, state.CompilerOutputVersion, currentCompilerOutputVersion);
+                _log.DebugFormat("[Phlox]: The saved state of script item {0} (asset {1}) was captured under compiler output version {2} and the compiled program it would run on is version {3}: the state is not used and the script starts as a new one.",
+                    itemId, script?.AssetId, state.CompilerOutputVersion, programVersion);
                 return null;
             }
 
@@ -663,27 +859,32 @@ namespace Halcyon.Scripting
 
         private CompiledScript LoadScriptFromDisk(UUID scriptAssetId)
         {
-            string cacheDir = this.LookupDirectoryFromId(PhloxConstants.COMPILE_CACHE_DIR, scriptAssetId);
+            string cacheDir = this.LookupDirectoryFromId(this.CurrentCacheDir, scriptAssetId);
             string scriptPath = Path.Combine(cacheDir, scriptAssetId.ToString() + PhloxConstants.COMPILED_SCRIPT_EXTENSION);
             if (File.Exists(scriptPath))
             {
-                SerializedScript serScript;
-                using (var file = File.OpenRead(scriptPath))
-                {
-                    serScript = ProtoBuf.Serializer.Deserialize<SerializedScript>(file);
-                    if (serScript == null)
-                    {
-                        throw new LoaderException(String.Format("Script {0} failed to deserialize from source at {1}", scriptAssetId,
-                            scriptPath));
-                    }
-                }
-
-                return serScript.ToCompiledScript();
+                return this.ReadProgram(scriptPath, scriptAssetId);
             }
             else
             {
                 throw new LoaderException(String.Format("Script {0} could not be found at {1}", scriptAssetId, scriptPath));
             }
+        }
+
+        private CompiledScript ReadProgram(string scriptPath, UUID scriptAssetId)
+        {
+            SerializedScript serScript;
+            using (var file = File.OpenRead(scriptPath))
+            {
+                serScript = ProtoBuf.Serializer.Deserialize<SerializedScript>(file);
+                if (serScript == null)
+                {
+                    throw new LoaderException(String.Format("Script {0} failed to deserialize from source at {1}", scriptAssetId,
+                        scriptPath));
+                }
+            }
+
+            return serScript.ToCompiledScript();
         }
 
         private string LookupDirectoryFromId(string baseDir, UUID id)
@@ -693,7 +894,7 @@ namespace Halcyon.Scripting
 
         private bool ScriptIsCached(UUID scriptAssetId)
         {
-            string cacheDir = this.LookupDirectoryFromId(PhloxConstants.COMPILE_CACHE_DIR, scriptAssetId);
+            string cacheDir = this.LookupDirectoryFromId(this.CurrentCacheDir, scriptAssetId);
             string scriptPath = Path.Combine(cacheDir, scriptAssetId.ToString() + PhloxConstants.COMPILED_SCRIPT_EXTENSION);
             if (File.Exists(scriptPath))
             {
@@ -711,7 +912,7 @@ namespace Halcyon.Scripting
         private bool TryStartSharedScript(UUID scriptAssetId, LoadUnloadRequest loadRequest)
         {
             LoadedScript script;
-            if (_loadedScripts.TryGetValue(scriptAssetId, out script))
+            if (_loadedScripts.TryGetValue(new ProgramKey(scriptAssetId, PhloxConstants.CompilerOutputVersion), out script))
             {
                 //only adjust ref counts if this is not a reload
                 if (loadRequest.RequestType != LoadUnloadRequest.LUType.Reload)
@@ -750,11 +951,26 @@ namespace Halcyon.Scripting
         }
 
         /// <summary>
+        /// The state of the request, loaded once: the loader needs the state's version to find the program (before the script is started) and again to restore it, and a state taken from the
+        /// prim is taken out of it. A state the loader decided not to use is dropped from the request (<c>LoadedState</c> is null).
+        /// </summary>
+        private RuntimeState StateOf(LoadUnloadRequest loadRequest)
+        {
+            if (!loadRequest.StateWasLoaded)
+            {
+                loadRequest.LoadedState = this.TryLoadState(loadRequest);
+                loadRequest.StateWasLoaded = true;
+            }
+
+            return loadRequest.LoadedState;
+        }
+
+        /// <summary>
         /// Attempt to load state from the correct source
         /// </summary>
         /// <param name="loadRequest">The request that sparked the script load</param>
         /// <returns>The runtime state or null</returns>
-        private RuntimeState TryLoadState(LoadUnloadRequest loadRequest)
+        internal virtual RuntimeState TryLoadState(LoadUnloadRequest loadRequest)
         {
             try
             {
@@ -799,7 +1015,7 @@ namespace Halcyon.Scripting
             return false;
         }
 
-        private UUID FindAssetId(LoadUnloadRequest lrq)
+        internal virtual UUID FindAssetId(LoadUnloadRequest lrq)
         {
             TaskInventoryItem item = lrq.Prim.Inventory.GetInventoryItem(lrq.ItemId);
             if (item == null)
@@ -849,7 +1065,8 @@ namespace Halcyon.Scripting
                     if (!bytecodes.ContainsKey(id))
                     {
                         LoadedScript script;
-                        if (_loadedScripts.TryGetValue(id, out script))
+                        // Only the current compiler's programs are handed on: what is asked for is bytecode for another region, which compiles for itself (RemoteObjectRules.DropWireBytecode).
+                        if (_loadedScripts.TryGetValue(new ProgramKey(id, PhloxConstants.CompilerOutputVersion), out script))
                         {
                             byte[] serializedScript = ReserializeScript(script.Script);
                             bytecodes.Add(id, serializedScript);

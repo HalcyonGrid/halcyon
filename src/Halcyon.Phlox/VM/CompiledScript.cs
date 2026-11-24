@@ -36,6 +36,12 @@ namespace Halcyon.Phlox.VM
         public UUID AssetId;
 
         /// <summary>
+        /// The compiler-output version of the program (ADR 0047 point 3), set by the host that compiled or loaded it: a program loaded from the compile cache directory of version N is version N. 0 is
+        /// "not said", which the host takes as the current compiler's. Not part of the serialised program: the directory it is cached in says it. Phlox does not interpret it.
+        /// </summary>
+        public int CompilerOutputVersion;
+
+        /// <summary>
         /// Calculates the base memory size for this script from the
         /// const pool size and bytecode size
         /// </summary>

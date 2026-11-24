@@ -33,22 +33,28 @@ The **interface version** a region and the grid server compare when the region r
    It applies the numbered scripts the database has not had, records each one, and is safe to repeat ([database.md](database.md#upgrading-a-database) has the list).
 3. **Read the items below** for the release you are going to, then start the grid servers and the regions.
 
-## Scripts carry a compiler-output version: nothing to do now, and what a later compiler change costs (ADR 0047)
+## Scripts carry a compiler-output version: a saved script state keeps running on the program it was saved on (ADR 0047)
 
-[phlox/architecture.md](phlox/architecture.md#the-compiler-output-version), [adr/0047-rolling-upgrades-within-a-major.md](adr/0047-rolling-upgrades-within-a-major.md). **Nothing to run and nothing lost when you upgrade to 10.0**; this is the rule for the releases after it.
+[phlox/architecture.md](phlox/architecture.md#the-compiler-output-version), [adr/0047-rolling-upgrades-within-a-major.md](adr/0047-rolling-upgrades-within-a-major.md) (the amendment of 2026-11-24). **Nothing to run, and no script state lost, when you upgrade to 10.0, if you keep the script compile cache**; the same holds for every later change of the compiler within a major.
 
-- **What changed.** The compiled-script cache is now in `ScriptEngines/Phlox/cache/v1/` (it was directly under `cache/`), and every saved script state carries the version of the compiler it was captured under (a new
-  optional field; the stored script state format is otherwise unchanged and an older build still reads a newer file).
-- **On the first run of 10.0**: every script compiles once more, from its asset, because the cache entries made by the earlier build are in the old place. **The states saved by the earlier build are not used** (handoff
-  brief 69 moved the compiler to version 2, below: a state with no version counts as version 1, and the version is 2), so every script starts as a new one, as the next bullet describes. (Before that change they
-  were to be used, and a build that has not bumped the version again would use them.) The old entries under `cache/` (the three-character directories) are never read again: delete them to
-  free the space.
-- **After a release that changes what the compiler emits** (its notes say so, and it bumps the version): the first time each script loads, its cache entry is not found and it is compiled again, and **its saved state is not
-  used. The script starts as a new one, as if it had just been rezzed or reset: its global variables take their initial values and `state_entry` runs.** Nothing else is lost (the script's source, its inventory item, the object and
-  the script's Running box are untouched). The states of a script that is not loaded again are replaced by the next save. A region logs one Debug line per such script and nothing at a higher level.
-  The same happens on a region that is rolled back to the earlier release while its states were saved by the later one: a state of any other version starts the script fresh.
-- **In the mixed window** (two regions of different compiler versions, ADR 0047), an object that crosses from one to the other arrives with its scripts started fresh, for the same reason; the script text is not touched.
-- **For whoever changes the compiler:** a change that alters the compiled output of any script of the golden corpus makes `PhloxCompilerOutputGoldenTests` fail; bump `PhloxConstants.CompilerOutputVersion`, add the new hash, and say so here.
+- **What changed.** The compiled-script cache is now in a directory per compiler version, `ScriptEngines/Phlox/cache/v<N>/` (a 0.9.x install holds it directly under `cache/`, in three-character directories), and every saved script state carries the version of the compiled program the script was
+  running (a new optional field; the stored script state format is otherwise unchanged and an older build still reads a newer file).
+- **A saved script state is a position in the compiled program of one compiler, so it is restored onto that program.** On the first run of 10.0 a script whose state was saved by 0.9.x (a state with no version counts as version 1) is
+  restored onto the version-1 program the loader finds in the old, flat `cache/` directory (or in `cache/v1/`, for the builds of this branch before the compiler moved to version 2), and carries on from where it was: its global variables, its
+  current state, its timers, listens and sleeps are as they were saved. It goes on saving states as version 1 for as long as it runs that program, so that the next start finds the program again. Nothing is compiled for it.
+  Scripts that have no saved state, new copies, and scripts whose asset you edit are compiled by the current compiler (into `cache/v2/`) and run on that.
+- **What an operator must do: keep the compile cache.** It is `ScriptEngines/Phlox/cache/` under the region's data directory (the working directory of the region process; `/data/` in the container images, [containers.md](containers.md)).
+  **Do not clear it before or after an upgrade, and do not delete the flat entries a 0.9.x install made directly under `cache/` or the `v<N>` directories of older compilers** while scripts that were saved on them may still be loaded:
+  they are what the saved states run on. (Earlier notes said the old entries were never read again and could be deleted; that is no longer so.) A program is a few kilobytes. Moving a region to another host takes its `ScriptEngines/Phlox/` with it.
+- **A script restarts, as if it had just been rezzed or reset (its global variables take their initial values and `state_entry` runs), only when the program it was saved on cannot be used.** That is: the old compiled program is not in the cache of that region (the cache was cleared;
+  or the script's state arrived from another region that never ran that asset, see the next bullet); the state does not fit the program (it is damaged); or the state was saved by a newer compiler than the build reading it (a region rolled back to an earlier release).
+  Nothing else is lost (the script's source, its inventory item, the object and the script's Running box are untouched). The region logs **one Info line per script that restarts, with the item, the version and the reason**.
+- **An object that crosses between regions, or is copied with its scripts,** carries its scripts' states and the version of each; no compiled code travels. The receiving region looks in its own cache for the program of that version: found, the script goes on; not found
+  (a 0.9.x program that this region never ran), the script starts as a new one on the current compiler's program, with the Info line above.
+- **A script on an old program sees one difference.** The version-1 compiler had no `list.key` instruction (the change of brief 69 below), so a key literal or a `(key)` value that such a program puts in a list carries no key mark: `llGetListEntryType` answers `TYPE_STRING` for it (and for the keys
+  already in the lists of a restored state) until the script is recompiled, which an edit of the script or a new copy does. The text of the entry, and everything else the program does, is unchanged. A `llResetScript` does not recompile: the script is reset on the program it runs.
+- **For whoever changes the compiler:** a change that alters the compiled output of any script of the golden corpus makes `PhloxCompilerOutputGoldenTests` fail; bump `PhloxConstants.CompilerOutputVersion`, add the new hash, add the fixtures of the version you leave (`tests/Halcyon.Phlox.Tests/CompiledV1` is the model),
+  and say so here. **The VM must keep running the old programs**: the instruction set only grows, and a change it cannot run for old programs is a major-version event that raises `PhloxConstants.OldestSupportedCompilerOutputVersion` (and says so in this guide).
 
 ## LSL behaviour changes: the JSON functions (script-visible; nothing to run; handoff brief 68)
 
@@ -105,8 +111,9 @@ Not changed here, so that a script may still see the difference from Second Life
 
 ## UUID-looking strings stay strings, and a PBR material reads as Second Life reads it (handoff brief 69)
 
-[compatibility.md](compatibility.md) row 73. **The compiler-output version is now 2: the first start of 10.0 compiles every script again and starts every script as a new one** (see "Scripts carry a compiler-output version" above: the state saved by a 0.9 build, or by a build of this branch
-before this change, is not used; its global variables take their initial values and `state_entry` runs; nothing else is lost). That is the cost of the first change below, which changes what the compiler emits. No database upgrade and no setting.
+[compatibility.md](compatibility.md) row 73. **The compiler-output version is now 2, and no script state is lost by it** (see "Scripts carry a compiler-output version" above: a script saved by a 0.9 build, or by a build of this branch before this change, is restored
+onto the version-1 program it was saved on, found in the old compile cache, and carries on; keep that cache. Only a script whose old program is not in the cache starts as a new one, with its global variables at their initial values and `state_entry` running). The first change below changes what the compiler emits,
+which is why the version moved; programs compiled from now on use the new instruction, programs already compiled are run as they were. No database upgrade and no setting.
 
 The owner's rule (2026-11-23): "I'm no fan of automatic heuristic data conversion." **A string is a string, whatever its text looks like; a key is what the script, or the function it called, made a key.** Before, `llGetListEntryType` answered `TYPE_KEY` for any list entry that parsed as a UUID.
 
@@ -116,7 +123,8 @@ The owner's rule (2026-11-23): "I'm no fan of automatic heuristic data conversio
 | `llGetListEntryType` of an entry whose type in the script is `key` (`[id]`, `[(key)s]`, `[NULL_KEY]`, `[llGetOwner()]`, a key appended with `+` or `+=`, `(list)id`) | `TYPE_KEY` | `TYPE_KEY`, through every list function (`llList2List`, `llListInsertList`, `llListReplaceList`, `llDeleteSubList`, `llListSort`, `llListSortStrided`, `llListRandomize`, `llList2ListStrided`, `llList2ListSlice`, `iwReverseList`, `iwListRemoveDuplicates`, `iwListRemoveElements`) |
 | `llGetListEntryType` of an entry of `llGetObjectDetails` (`OBJECT_OWNER`, `_GROUP`, `_CREATOR`, `_ROOT`, `_LAST_OWNER_ID`), `llGetAgentList`, `llGetParcelDetails` (owner, group, id), `llGetParcelPrimOwners`, `llGetAnimationList`, `llGetAttachedList`, `llCastRay`'s hit, `llParcelMediaQuery`'s texture, the bot lists and `botGetProfileParams`' image | `TYPE_KEY`, except `OBJECT_LAST_OWNER_ID`, which the function put in the list as a UUID object (the type function did not know it: `0`) | `TYPE_KEY` for every one of them |
 
-A list a script saved keeps which of its entries are keys (the saved list has an optional field for them); a list saved without one has none.
+A list a script saved keeps which of its entries are keys (the saved list has an optional field for them); a list saved without one has none. **A script that is restored on its old, version-1 program does not make the second row's keys: that program has no `list.key` instruction, so the keys it puts
+in a list read as `TYPE_STRING` (the third row's, which the host makes, are keys for every program) until the script is recompiled by an edit or a new copy.** Owner's rule: no guessing from the text.
 
 PBR materials (the check `17-gltf`, 201 cases, now answered as Second Life answered them; [pbr-materials.md](pbr-materials.md) "What a script sees"):
 

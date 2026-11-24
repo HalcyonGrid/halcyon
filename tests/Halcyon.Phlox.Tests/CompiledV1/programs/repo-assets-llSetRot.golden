@@ -1,0 +1,11 @@
+event state_entry()
+call llOwnerSay(s:"Touch me")
+event touch_start(i:1)
+call llEuler2Rot(v:<0,0,0.5235988>)
+call llGetRot()
+call llSetRot(r:<-0,-0,-0,-1>)
+event touch_start(i:1)
+call llEuler2Rot(v:<0,0,0.5235988>)
+call llGetRot()
+call llSetRot(r:<-0,-0,-0,-1>)
+final state=0 run=Waiting timer=0 listens=0 globals=[]

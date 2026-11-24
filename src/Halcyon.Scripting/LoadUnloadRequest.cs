@@ -67,6 +67,9 @@ namespace Halcyon.Scripting
         public bool PostOnRez;
         public bool ChangedRegionStart;
         public ScriptStateSource StateSource;
+        /// <summary>The state loaded for the request (null for none, or for one the loader decided not to use), once <see cref="StateWasLoaded"/>: the loader reads it once, to find the program it was saved on.</summary>
+        public Halcyon.Phlox.VM.RuntimeState LoadedState;
+        public bool StateWasLoaded;
         public ICompilationListener Listener;
         public bool StartLocalDisabled;
         public bool StartGlobalDisabled;

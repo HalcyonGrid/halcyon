@@ -1,0 +1,2 @@
+# Compiled programs and saved states are binary, and the recorded results are compared byte for byte: never convert line endings.
+* -text

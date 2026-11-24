@@ -24,6 +24,14 @@
     <PackageReference Include="NUnit3TestAdapter" />
   </ItemGroup>
 
+  <!-- The version-1 compiled programs and saved states of the Phlox tests (CompiledV1/README.md), restored here by the real script loader, and the harness that runs a program and writes the run down. -->
+  <ItemGroup>
+    <Compile Include="../Halcyon.Phlox.Tests/Harness/ScriptRunHarness.cs" Link="Shared/ScriptRunHarness.cs" />
+    <None Include="../Halcyon.Phlox.Tests/CompiledV1/programs/*" Link="CompiledV1/programs/%(Filename)%(Extension)" CopyToOutputDirectory="PreserveNewest" />
+    <None Include="../Halcyon.Phlox.Tests/CompiledV1/states/*" Link="CompiledV1/states/%(Filename)%(Extension)" CopyToOutputDirectory="PreserveNewest" />
+    <None Include="../Halcyon.Phlox.Tests/CompiledV1/lsl/*" Link="CompiledV1/lsl/%(Filename)%(Extension)" CopyToOutputDirectory="PreserveNewest" />
+  </ItemGroup>
+
   <!-- Removes the temporary directories the shared scene helpers made (TestTemp) when the assembly's tests are done. -->
   <ItemGroup>
     <Compile Include="../Halcyon.Testing/SetUp/TestTempSetUp.cs" Link="Shared/TestTempSetUp.cs" />

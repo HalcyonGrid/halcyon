@@ -56,15 +56,23 @@ focused regression coverage and an explicit compatibility decision.
 A script's saved state is a position in the code the compiler emitted (an instruction pointer, call frames, a constant pool index). `PhloxConstants.CompilerOutputVersion`
 (`src/Halcyon.Scripting`, ADR 0047 point 3) names that code's generation, and a change to what the compiler emits for the same source bumps it by one.
 
-- **The compile cache** (`ScriptEngines/Phlox/cache/v<N>/`, one file per script asset) is keyed by the version: a script compiled by another compiler is not found, and is compiled again from its asset on first use.
-  Directories of earlier versions (and the unversioned entries of builds before the stamp, directly under `cache/`) are never read again and can be deleted.
-- **A saved script state** (`SerializedRuntimeState`, protobuf field 22, an additive optional field) carries the version of the compiler it was captured under. A state of another version, older or newer,
-  is not used: the loader (`ScriptLoader.AcceptState`) drops it, writes one Debug line for the script, and the script **starts as a new one**: its globals take their initial values and `state_entry` runs, exactly as
-  for a state that cannot be read or that fails the bounds check (`RuntimeStateValidator`). A state with no version (field absent, read as 0) was saved by a build before the stamp, by the compiler that is
-  version 1, and is used as long as the version is 1; once the version is bumped, it is dropped like any other earlier one.
+- **The compile cache** (`ScriptEngines/Phlox/cache/v<N>/`, one file per script asset) is keyed by the version: a script is compiled, and cached, only by the current compiler, in its own `v<N>`. The directories of earlier
+  versions stay where they are, and **so does the flat cache of a build before the stamp** (`cache/<prefix>/<asset>.plx` directly under `cache/`, a version-1 program in the same file format): they hold the programs that
+  saved states run on, and are not to be cleared (below).
+- **A saved script state** (`SerializedRuntimeState`, protobuf field 22, an additive optional field) carries the version of the compiled program the script was running (not of the compiler that is current at the time of the
+  save). A state with no version (field absent, read as 0) was saved by a build before the stamp, by the compiler that is version 1. **A state keeps running on the program it was saved on** (ADR 0047, amendment 2026-11-24):
+  for a state of an older version the loader (`ScriptLoader.TryStartOnProgramOfSavedState`) looks for the program of that version, loaded, recently unloaded, in `cache/v<N>/`, and for version 1 in the flat directory too, checks the
+  state against it (`RuntimeStateValidator`) and restores it onto it. Loaded programs, their reference counts and the cache of unloaded ones are keyed by (asset, version), so an old and a current instance of one asset run together.
+  When there is no such program, or it does not read or fit, or the state is newer than this build, or older than `PhloxConstants.OldestSupportedCompilerOutputVersion`, the state is dropped, one Info line names the item and the
+  reason, and the script **starts as a new one on the current compiler's program**: its globals take their initial values and `state_entry` runs. The loader never compiles to fit a state.
+- **The rule that makes this safe: the VM runs every version from `OldestSupportedCompilerOutputVersion` to the current, and the instruction set only grows.** A new instruction goes at the end of `OpCode` and only newly
+  compiled programs contain it; one that is removed, renumbered or changed in meaning for programs that exist is a major-version event that raises `OldestSupportedCompilerOutputVersion`. The guard is `tests/Halcyon.Phlox.Tests/CompiledV1`
+  (programs of the version-1 compiler, the record of their runs on the version-1 VM, saved version-1 states and the version-1 instruction table, README there) and the tests that run it (`CompiledV1Programs`,
+  `ScriptLoaderOlderProgramTests`).
 - **The test that keeps the number honest** is `PhloxCompilerOutputGoldenTests` (`tests/Halcyon.Scripting.Tests`): it compiles every `*.lsl` of the golden corpus below with the real compiler, hashes the protobuf form
   of each result and compares one hash over all of them with the committed one for the current version. A compiler change that alters any output fails it ("the compiler's output changed: bump
-  `PhloxConstants.CompilerOutputVersion` and update the golden hash"); the commit that bumps the version adds the new hash beside the old ones.
+  `PhloxConstants.CompilerOutputVersion` and update the golden hash"); the commit that bumps the version adds the new hash beside the old ones. The bump is also the commit that adds fixtures of the version it left (the
+  programs, runs and states of `CompiledV1`'s kind) if that version is to stay supported: the guard above only covers the versions that have fixtures.
 
 ## Which entries of a list are keys
 
@@ -77,7 +85,9 @@ that parsed as a UUID; handoff brief 69). Where the marks come from:
 - **A host function** that builds a list puts an `LSLKeyValue` where it means a key (`llGetObjectDetails`' owner, group, creator, root and last owner, `llGetAgentList`, `llGetParcelDetails`' owner, group and id, `llGetParcelPrimOwners`, `llGetAnimationList`, `llGetAttachedList`, `llCastRay`'s hit, the bot lists,
   a PBR override's texture, `iwParseString2List`'s auto-cast); the `LSLList` constructors turn it into its text with the mark. Everything else a function puts in a list is a string.
 - **Every operation that moves entries** carries the marks (`Append`, `Prepend`, `+`, `GetSublist`, `DeleteSublist`, `Sort`, `Select`, and so the list functions built on them).
-- **A saved list** keeps them: `SerializedLSLList` has an optional field 2, the positions of the key entries; a list with none writes nothing new and a list saved without it (by an earlier build) has none. The states of the earlier compiler are not read at all (below).
+- **A saved list** keeps them: `SerializedLSLList` has an optional field 2, the positions of the key entries; a list with none writes nothing new and a list saved without it (by an earlier build) has none.
+- **A program of the earlier compiler** (version 1) has no `list.key` instruction and the VM runs it unchanged, so a key literal or a `(key)` value that it puts in a list carries no mark: `llGetListEntryType` answers
+  `TYPE_STRING` for it, and for the keys already in the lists of a restored state, until the script is recompiled (its asset changes, or a new copy is rezzed). This is the no-heuristics rule applied to old code.
 
 Adding the `list.key` instruction changed what the compiler emits, so `CompilerOutputVersion` is 2.
 
