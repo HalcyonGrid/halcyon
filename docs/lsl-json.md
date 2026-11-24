@@ -77,7 +77,7 @@ Measured on Second Life's beta grid on 2026-11-23 (region server channel Luau): 
 | `unreadable-bracketed-element` | `llList2Json` puts a bracketed string into the list unchecked: `llList2Json(JSON_ARRAY, ["[01]"])` is `[[01]]`, not JSON. | `JSON_INVALID`: the output is always JSON. | 31 |
 | `strict-output` | A forgiving read comes back as typed: `llJsonGetValue("['single']", [])` is `['single']`, a raw newline in a string stays raw, `.5` stays `.5`. | The same text as strict JSON: `["single"]`, `\n`, `0.5`. | 21 |
 | `single-quote-text` | `llJson2List("['a']")` is `'a'`, with the quotes; `{'a':1}` is `JSON_INVALID`. | Reads the string: `a`; `{'a':1}` is the pair `a`, 1. | 10 |
-| `nan-and-infinity` | `llList2Json` writes a float NaN or infinity as `nan`, `inf`, `-inf`. | `null`: those are not JSON. | 6 |
+| `nan-and-infinity` | `llList2Json` writes a float NaN or infinity as `nan`, `inf`, `-inf`. | `null`: `nan`, `inf` and `-inf` are not JSON, so they are never written. (Cases `l2j-0098`, `l2j-0099`, `l2j-0100`, `l2j-0127`, `l2j-0128`, `l2j-0129`.) | 6 |
 | `invalid-constant-in-list` | `JSON_INVALID` inside an `llList2Json` list is left out, which leaves `[a,,b]` or `{"d":}`. | Written as the string it is. | 5 |
 | `empty-key-document` | A document that holds a `""` key answers `JSON_INVALID` to every path, even a plain key. | Finds the key. | 14 |
 | `repeated-key` | `llList2Json(JSON_OBJECT, ["a",1,"a",2])` is `{"a":1,"a":2}`. | `{"a":2}`: one key, the last value. | 2 |
