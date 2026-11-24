@@ -68,7 +68,7 @@ namespace Halcyon.Physics
         /// fourfold for physical prims. Jolt's default is much higher; this keeps spinning
         /// objects as they were.
         /// </summary>
-        private const float MAX_ANGULAR_VELOCITY = 7.0f * 4;
+        internal const float MAX_ANGULAR_VELOCITY = 7.0f * 4;
 
         /// <summary>
         /// A body that can be moved or simulated: PhysX's RigidDynamic, kinematic or not

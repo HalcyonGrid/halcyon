@@ -33,14 +33,14 @@ namespace Halcyon.Physics.Tests
                 yield return new TestCaseData(line).SetName(line.Id);
         }
 
-        private JoltPrim AddShapedPrim(PrimitiveBaseShape pbs, Vector3 position, Vector3 size, bool physical, Material material = null)
+        private JoltPrim AddShapedPrim(PrimitiveBaseShape pbs, Vector3 position, Vector3 size, bool physical, Material material = null, Quaternion? rotation = null)
         {
             pbs.Scale = size;
             BulkShapeData data = new BulkShapeData
             {
                 Pbs = pbs,
                 Position = position,
-                Rotation = Quaternion.Identity,
+                Rotation = rotation ?? Quaternion.Identity,
                 Size = size,
                 Material = material ?? Material.WOOD,
             };
@@ -186,6 +186,140 @@ namespace Halcyon.Physics.Tests
             WaitFor(prim);
 
             Assert.That(prim.GetMaterial().Density, Is.EqualTo(kept));
+        }
+
+        // ---- impulse, force and torque ----
+
+        /// <summary>The fastest a body spins in Halcyon (the engine's limit, rad/s); Second Life's was 62.8 (20 pi), reached by the 0.5 m cube under a rotational impulse and a torque of 10.</summary>
+        private const float SecondLifeMaxAngularVelocity = 62.8f;
+
+        private static IEnumerable<TestCaseData> ImpulseCases()
+        {
+            return UnitCases("p-");
+        }
+
+        private static float Reading(SecondLifeResultLine c, string key, bool angular)
+        {
+            Vector3 v = c.Vector(key);
+            return angular ? v.Z : v.Length();
+        }
+
+        /// <summary>
+        /// Second Life's 17 impulse, force and torque cases on a cube hovering at rest (the 0.5 m cube, mass 1.25, and the 1 m cube, mass 10), given to the physics layer with the number Second Life was given times
+        /// <see cref="MassUnitRatio"/>: the speed (or spin) is Second Life's at each of its readings (straight after the call, 0.05, 0.2 and 0.5 s later, and for a force or torque held 0.5 s and then cleared, 0.7 and
+        /// 1.0 s), local and world frame, an impulse of 2, 10 and 40, a held force. That this is so is the proof that the unit is the only thing between Halcyon and Second Life here: a change of unit at the scripting
+        /// layer (llGetMass and every impulse, force and torque number scaled together, <see cref="MassUnitRatio"/>) is the whole change. A spin is read about Z and capped at the engine's limit: Halcyon's
+        /// is 28 rad/s where Second Life's reached 62.8. A case Second Life's own safety switch stopped (<c>cut=1</c>: the cube had flown 4 m) is read only before that.
+        /// </summary>
+        [TestCaseSource(nameof(ImpulseCases))]
+        public void WithTheNumberTimesTheMassRatioAPhysicsBodyRespondsAsSecondLifeDid(SecondLifeResultLine c)
+        {
+            if (c.Text("call") == "none") { Assert.Pass("the control: no call, no movement (Second Life: all zero)"); }
+            RecreateWeightless();
+            string call = c.Text("call");
+            bool angular = call == "llApplyRotationalImpulse" || call == "llSetTorque";
+            bool held = call == "llSetForce" || call == "llSetTorque";
+            bool local = c.Int("loc") == 1;
+            Vector3 size = new Vector3(c.Float("sz"), c.Float("sz"), c.Float("sz"));
+            JoltPrim cube = AddShapedPrim(PrimitiveBaseShape.CreateBox(), UnitsStart, size, true, null, c.Rotation("qs"));
+            Seconds(1.5f);
+            Assert.That(cube.Mass, Is.EqualTo(c.Float("mks")).Within(c.Float("mks") * 0.01f), "the cube weighs what Second Life's llGetMassMKS said");
+
+            Vector3 asked = c.Vector("arg") * MassUnitRatio;
+            switch (call)
+            {
+                case "llApplyImpulse": cube.AddForce(asked, local ? ForceType.LocalLinearImpulse : ForceType.GlobalLinearImpulse); break;
+                case "llSetForce": cube.AddForce(asked, local ? ForceType.ConstantLocalLinearForce : ForceType.ConstantGlobalLinearForce); break;
+                case "llApplyRotationalImpulse": cube.AddAngularForce(asked, ForceType.GlobalAngularImpulse); break;
+                case "llSetTorque": cube.Torque = asked; break;
+                default: throw new ArgumentException(call);
+            }
+
+            float[] times = c.Text("ts").Split('/').Select(t => float.Parse(t, System.Globalization.CultureInfo.InvariantCulture)).ToArray();
+            string[] keys = { "s0", "s1", "s2", "s3", "s4", "s5" };
+            float now = 0f;
+            bool released = false;
+            for (int i = 1; i < times.Length; i++)
+            {
+                if (held && !released && times[i] > 0.55f)
+                {
+                    // Second Life cleared the force or torque after its 0.5 s reading
+                    if (call == "llSetForce") cube.AddForce(Vector3.Zero, local ? ForceType.ConstantLocalLinearForce : ForceType.ConstantGlobalLinearForce);
+                    else cube.Torque = Vector3.Zero;
+                    released = true;
+                }
+                Seconds(times[i] - now);
+                now = times[i];
+
+                float expected = Reading(c, keys[i], angular);
+                // Second Life starts a held force or torque about 0.04 s after the call (the first reading, at 0.066 s, was a third of what the rate gives: 0.355 against 0.53 m/s); Halcyon starts it at once.
+                // The readings from 0.2 s on are the rate.
+                if (held && i == 1) continue;
+                if (c.Int("cut") == 1 && expected == 0f) continue;   // the probe's safety switch had stopped the cube
+                float cap = JoltActorFactory.MAX_ANGULAR_VELOCITY;
+                if (angular) expected = Math.Min(expected, cap);
+                float got = angular ? Math.Abs(cube.AngularVelocity.Z) : cube.Velocity.Length();
+                float slack = held ? 0.1f + 0.1f * expected + (times[i] < 0.3f ? 0.2f : 0f) : 0.03f + 0.05f * expected;   // the onset of a held force differs by about 0.04 s
+                Assert.That(got, Is.EqualTo(expected).Within(slack), c.Id + " at " + times[i] + " s: " + keys[i] + " (Second Life " + Reading(c, keys[i], angular) + ")");
+            }
+        }
+
+        /// <summary>
+        /// What a script's number does today, against Second Life: <c>llApplyImpulse(&lt;10,0,0&gt;)</c> on the 0.5 m cube gave Second Life's 8 m/s (10 / llGetMass, 1.25); the physics layer, given the same 10, gives
+        /// 10 / 125 kg = 0.08 m/s, a hundredth. The 1 m cube: 1.0 against 0.01. The spin of a rotational impulse of 10 on the 1 m cube: 6.0 against 0.06 rad/s.
+        /// </summary>
+        [TestCase("p-imp-wx10-c05", 0.08f)]
+        [TestCase("p-imp-wx10-c1", 0.01f)]
+        public void TheSameNumberMovesAHalcyonBodyAHundredthAsFarAsASecondLifeOne(string id, float expectedSpeed)
+        {
+            SecondLifeResultLine c = SecondLifeResultLines.Read(UnitsFixture).Single(l => l.Id == id);
+            RecreateWeightless();
+            Vector3 size = new Vector3(c.Float("sz"), c.Float("sz"), c.Float("sz"));
+            JoltPrim cube = AddShapedPrim(PrimitiveBaseShape.CreateBox(), UnitsStart, size, true);
+            Seconds(1.5f);
+
+            cube.AddForce(c.Vector("arg"), ForceType.GlobalLinearImpulse);
+            Seconds(0.2f);
+
+            Assert.That(cube.Velocity.Length(), Is.EqualTo(expectedSpeed).Within(0.002f), "the number as Second Life was given it: Halcyon's speed");
+            Assert.That(c.Vector("s2").Length() / cube.Velocity.Length(), Is.EqualTo(MassUnitRatio).Within(1f), "against Second Life's: a hundredth");
+        }
+
+        // ---- llLookAt, physical ----
+
+        private static IEnumerable<TestCaseData> PhysicalLookAtCases()
+        {
+            return UnitCases("l-H-").Where(d => ((SecondLifeResultLine)d.Arguments[0]).Text("call") == "llLookAt");
+        }
+
+        /// <summary>
+        /// A hovering cube that llLookAt (strength 1.0, damping 0.2) turned to a target settled, in Second Life, to the pose the scripting layer computes for a cube that is not physical (the final rotation of the
+        /// 5 targets: tests/Halcyon.Scripting.Tests/LslPhysicalUnitsTests), in 0.7 to 1.6 s, without moving. The physics layer, asked for that rotation, is settled (under 0.02 rad/s) and there within 5 degrees in
+        /// less than 3 s.
+        /// </summary>
+        [TestCaseSource(nameof(PhysicalLookAtCases))]
+        public void ACubeTurnedToThePoseOfLlLookAtSettlesThereAsInSecondLife(SecondLifeResultLine c)
+        {
+            Assert.That(c.Int("stl"), Is.EqualTo(1), "the measurement: it settled");
+            RecreateWeightless();
+            JoltPrim cube = AddShapedPrim(PrimitiveBaseShape.CreateBox(), UnitsStart, new Vector3(0.5f, 0.5f, 0.5f), true);
+            Seconds(1.5f);
+            Vector3 start = PositionOf(cube);
+
+            cube.SetRotLookAtTarget(c.Rotation("q"), 1.0f, 0.2f);
+            float settledAt = -1f;
+            int calm = 0;
+            for (int i = 1; i <= 200 && settledAt < 0f; i++)
+            {
+                Step(1);
+                calm = cube.AngularVelocity.Length() < 0.02f ? calm + 1 : 0;
+                if (calm >= 10) settledAt = i * JoltScene.TIMESTEP_IN_SECONDS;
+            }
+
+            TestContext.Out.WriteLine(c.Id + " settled after " + settledAt + " s, turn error " + TurnDegrees(cube.Rotation, c.Rotation("q")) + " degrees");
+            Assert.That(settledAt, Is.GreaterThan(0f).And.LessThan(3f), c.Id + ": settled after " + settledAt + " s (Second Life: " + c.Text("ts") + " s)");
+            Assert.That(TurnDegrees(cube.Rotation, c.Rotation("q")), Is.LessThan(5f), "at the pose");
+            Assert.That((PositionOf(cube) - start).Length(), Is.LessThan(0.01f), "without moving");
         }
     }
 }
