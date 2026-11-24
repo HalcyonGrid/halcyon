@@ -122,8 +122,20 @@ namespace Halcyon.Scripting.Tests
         public void EscapingAUrlAndUnescapingItIsTheText(string name, string text)
         {
             string escaped = api.llEscapeURL(text);
-            Assert.That(escaped, Does.Match("^[A-Za-z0-9%._~-]*$"), name + ": nothing outside the unreserved characters is left");
+            Assert.That(escaped, Does.Match("^[A-Za-z0-9%._~]*$"), name + ": nothing outside the unreserved characters is left, and a hyphen is %2D");
             Assert.That(api.llUnescapeURL(escaped), Is.EqualTo(text), name);
+        }
+
+        [Test]
+        public void AHyphenIsEscapedAsPercent2DAndUnescapedBack()
+        {
+            // Second Life (beta grid, 63-lsl-gap cases replace-dot, replace-caret, replace-emoji and invdesc-note, which show their text through llEscapeURL): "a-b-c" is "a%2Db%2Dc".
+            Assert.That(api.llEscapeURL("a-b-c"), Is.EqualTo("a%2Db%2Dc"));
+            Assert.That(api.llEscapeURL("gap-desc"), Is.EqualTo("gap%2Ddesc"));
+            Assert.That(api.llEscapeURL("-"), Is.EqualTo("%2D"));
+            Assert.That(api.llUnescapeURL("a%2Db%2Dc"), Is.EqualTo("a-b-c"));
+            Assert.That(api.llUnescapeURL("a-b"), Is.EqualTo("a-b"), "a hyphen that is not escaped is read as it is");
+            Assert.That(api.llUnescapeURL(api.llEscapeURL("x-\U0001F600-y")), Is.EqualTo("x-\U0001F600-y"));
         }
 
         [Test]

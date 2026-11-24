@@ -13647,7 +13647,8 @@ namespace Halcyon.Scripting
         {
             try
             {
-                return Util.EscapeUriDataStringRfc3986(url);
+                // Second Life writes a hyphen as %2D (measured on the beta grid); the other unreserved characters are left as they are.
+                return Util.EscapeUriDataStringRfc3986(url).Replace("-", "%2D");
             }
             catch (Exception ex)
             {
