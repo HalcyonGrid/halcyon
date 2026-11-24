@@ -293,6 +293,12 @@ named by the **name of a material item in the prim's contents**; a **key** is ac
 the blank material (Halcyon's rule; the keyword file says "or a UUID", so this may differ from Second Life: the check asks). The delays are the keyword file's.
 The Second Life check request (scenario cases, suite `gltf`) is part of that stage, and its claims stay Documented until it is run.
 
+**Amendment, 2026-11-23 (the owner, "align", after the check `17-gltf` ran on the Second Life beta grid):** the narrow key rule above is withdrawn for scripts. Second Life accepts the key of a material that is
+not in the contents and the key of a texture, and reads it back as that key, so a script's **key is taken as it is** and nothing is read from the asset store for it (a name is still an item of the prim, read and checked).
+The same check measured what a get returns (the override, `""` for what is not overridden, an override's texture as a key), faces below -1 and past the last one, no clamp on repeats and offsets, the texture
+transforms kept when a material is removed and on a face with no material, and `llSetLinkRenderMaterial(1, ...)` on a one-prim object doing nothing; Halcyon now answers all 201 cases as Second Life did
+([pbr-materials.md](../pbr-materials.md) "What a script sees").
+
 ### 8. Terrain PBR is later
 
 It is a region-level feature (four terrain material ids that the estate tools already carry as texture ids, four overrides through `ModifyRegion`, the estate

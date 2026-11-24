@@ -8,7 +8,37 @@ using System.Collections;
 namespace Halcyon.Phlox.Types
 {
     /// <summary>
+    /// A value that is a <c>key</c>, for a host function to put in a list it builds (<c>new LSLList(new List&lt;object&gt; { new LSLKeyValue(id) })</c>). A list stores a key as its text, the same
+    /// <c>string</c> an entry of type string has, and remembers which entries are keys (<see cref="LSLList.IsKey"/>): the list constructors and <see cref="LSLList.Append(object)"/> and
+    /// <see cref="LSLList.Prepend(object)"/> turn an <see cref="LSLKeyValue"/> into its text and set that mark. Nothing outside a list ever holds one.
+    /// </summary>
+    public sealed class LSLKeyValue
+    {
+        public readonly string Value;
+
+        public LSLKeyValue(string value)
+        {
+            Value = value ?? string.Empty;
+        }
+
+        public LSLKeyValue(UUID id)
+        {
+            Value = id.ToString();
+        }
+
+        public override string ToString()
+        {
+            return Value;
+        }
+    }
+
+    /// <summary>
     /// An LSL script list object. An immutable list.
+    /// <para>
+    /// <b>Keys are marked, never guessed.</b> A <c>key</c> and a <c>string</c> are both a .NET <c>string</c> at run time, so the list keeps a mark for each entry that is a key (<see cref="IsKey"/>, what
+    /// <c>llGetListEntryType</c> answers <c>TYPE_KEY</c> for): set by the compiled code for an entry whose type in the script is <c>key</c> (the <c>list.key</c> instruction), by a host function that
+    /// puts an <see cref="LSLKeyValue"/> in the list it builds, and carried by every operation that moves entries from one list to another. An entry is never a key because its text looks like a UUID.
+    /// </para>
     /// </summary>
     public class LSLList : IEquatable<LSLList>
     {
@@ -17,6 +47,9 @@ namespace Halcyon.Phlox.Types
         private List<object> _members;
         private object[] _membersArray;
         private int _memorySize;
+
+        // One flag per entry, true for a key; null when no entry is a key (almost every list).
+        private bool[] _keys;
 
         public int MemorySize
         {
@@ -79,6 +112,35 @@ namespace Halcyon.Phlox.Types
             CheckMemorySize();
         }
 
+        /// <summary>A list of these entries in which the entries flagged in <paramref name="keys"/> are keys (null: none is). The array is not kept.</summary>
+        public LSLList(object[] members, bool[] keys)
+            : this(members)
+        {
+            if (keys != null && keys.Length == members.Length && Array.IndexOf(keys, true) >= 0)
+            {
+                bool[] marks = new bool[members.Length];
+                for (int i = 0; i < marks.Length; i++)
+                {
+                    marks[i] = keys[i] || IsKey(i);
+                }
+                _keys = marks;
+            }
+        }
+
+        private LSLList(List<object> members, int memorySize, bool[] keys)
+            : this(members, memorySize)
+        {
+            if (keys != null && Array.IndexOf(keys, true) >= 0)
+            {
+                bool[] marks = new bool[members.Count];
+                for (int i = 0; i < marks.Length; i++)
+                {
+                    marks[i] = keys[i] || IsKey(i);
+                }
+                _keys = marks;
+            }
+        }
+
         private void CheckMemorySize()
         {
             //TODO: this sucks, refactor it should reference max memory from somewhere else
@@ -94,12 +156,14 @@ namespace Halcyon.Phlox.Types
             _members = other._members;
             _membersArray = other._membersArray;
             _memorySize = other._memorySize;
+            _keys = other._keys;
         }
 
         public LSLList(object member)
         {
             _members = new List<object>(1);
             _members.Add(member);
+            ResolveKeyValues();
             SetMembersArray();
             CalcMemSize();
         }
@@ -109,7 +173,141 @@ namespace Halcyon.Phlox.Types
             _members = new List<object>(members.Length);
             _members.AddRange(members);
             _membersArray = members;
+            if (ResolveKeyValues())
+            {
+                // An entry changed: the array the caller gave is not this list's.
+                SetMembersArray();
+            }
             CalcMemSize();
+        }
+
+        /// <summary>True when the entry at <paramref name="index"/> is a key (the list's own mark: see the class summary).</summary>
+        public bool IsKey(int index)
+        {
+            return _keys != null && index >= 0 && index < _keys.Length && _keys[index];
+        }
+
+        /// <summary>True when any entry is a key.</summary>
+        public bool HasKeys
+        {
+            get { return _keys != null; }
+        }
+
+        /// <summary>
+        /// This list with the entry at <paramref name="index"/> marked as a key (a negative index counts from the end: -1 is the last entry); the same list when there is no such entry. What the
+        /// <c>list.key</c> instruction does to the list a key was just put in.
+        /// </summary>
+        public LSLList WithKey(int index)
+        {
+            if (index < 0)
+            {
+                index = _members.Count + index;
+            }
+            if (index < 0 || index >= _members.Count || IsKey(index))
+            {
+                return this;
+            }
+
+            LSLList result = new LSLList(this);
+            result._keys = _keys == null ? new bool[_members.Count] : (bool[])_keys.Clone();
+            result._keys[index] = true;
+            return result;
+        }
+
+        /// <summary>A copy of the key marks, one per entry, or null when no entry is a key: for a function that builds a list by moving entries about and hands the marks on with <see cref="LSLList(object[], bool[])"/>.</summary>
+        public bool[] KeyMarks()
+        {
+            return _keys == null ? null : (bool[])_keys.Clone();
+        }
+
+        /// <summary>The list of this one's entries at these positions, in this order (a position may repeat), each with its key mark; a position outside the list is skipped.</summary>
+        public LSLList Select(IEnumerable<int> positions)
+        {
+            List<object> picked = new List<object>();
+            List<bool> marks = new List<bool>();
+            foreach (int position in positions)
+            {
+                if (position >= 0 && position < _members.Count)
+                {
+                    picked.Add(_members[position]);
+                    marks.Add(IsKey(position));
+                }
+            }
+            return new LSLList(picked.ToArray(), marks.ToArray());
+        }
+
+        /// <summary>The key marks of this list's entries <paramref name="start"/> to <paramref name="start"/> + <paramref name="count"/> - 1, null when none is a key.</summary>
+        internal bool[] KeysOf(int start, int count)
+        {
+            if (_keys == null || count <= 0)
+            {
+                return null;
+            }
+            bool[] part = new bool[count];
+            bool any = false;
+            for (int i = 0; i < count; i++)
+            {
+                part[i] = _keys[start + i];
+                any |= part[i];
+            }
+            return any ? part : null;
+        }
+
+        /// <summary>The marks of a list made of this one's entries followed by another's, null when none is a key.</summary>
+        private static bool[] JoinKeys(LSLList first, LSLList second)
+        {
+            if (first._keys == null && second._keys == null)
+            {
+                return null;
+            }
+            bool[] joined = new bool[first.Length + second.Length];
+            if (first._keys != null)
+            {
+                Array.Copy(first._keys, 0, joined, 0, first.Length);
+            }
+            if (second._keys != null)
+            {
+                Array.Copy(second._keys, 0, joined, first.Length, second.Length);
+            }
+            return joined;
+        }
+
+        /// <summary>The marks of <paramref name="keys"/> (an entry each for <paramref name="count"/> entries, or null) with one more entry in front (<paramref name="first"/>) or behind, null when none is a key.</summary>
+        private static bool[] WithOne(bool isKey, bool[] keys, int count, bool first)
+        {
+            if (!isKey && keys == null)
+            {
+                return null;
+            }
+            bool[] joined = new bool[count + 1];
+            if (keys != null)
+            {
+                Array.Copy(keys, 0, joined, first ? 1 : 0, count);
+            }
+            joined[first ? 0 : count] = isKey;
+            return joined;
+        }
+
+        /// <summary>Replaces each <see cref="LSLKeyValue"/> among <see cref="_members"/> by its text and marks the entry as a key. Returns whether any was there.</summary>
+        private bool ResolveKeyValues()
+        {
+            bool any = false;
+            for (int i = 0; i < _members.Count; i++)
+            {
+                if (_members[i] is LSLKeyValue key)
+                {
+                    if (!any)
+                    {
+                        // Never change the caller's own list.
+                        _members = new List<object>(_members);
+                        _keys = new bool[_members.Count];
+                        any = true;
+                    }
+                    _keys[i] = true;
+                    _members[i] = key.Value;
+                }
+            }
+            return any;
         }
 
         private void CalcMemSize()
@@ -121,6 +319,7 @@ namespace Halcyon.Phlox.Types
         private void MembersInit(List<object> members)
         {
             _members = members;
+            ResolveKeyValues();
             SetMembersArray();
         }
 
@@ -134,7 +333,7 @@ namespace Halcyon.Phlox.Types
             List<object> newList = new List<object>(list.Members);
             newList.AddRange(_members);
 
-            return new LSLList(newList, this._memorySize + list._memorySize);
+            return new LSLList(newList, this._memorySize + list._memorySize, JoinKeys(list, this));
         }
 
         /// <summary>
@@ -147,7 +346,7 @@ namespace Halcyon.Phlox.Types
             List<object> newList = new List<object>(_members);
             newList.AddRange(list.Members);
 
-            return new LSLList(newList, this._memorySize + list._memorySize);
+            return new LSLList(newList, this._memorySize + list._memorySize, JoinKeys(this, list));
         }
 
         /// <summary>
@@ -174,11 +373,16 @@ namespace Halcyon.Phlox.Types
             }
             else
             {
+                bool isKey = obj is LSLKeyValue;
+                if (isKey)
+                {
+                    obj = ((LSLKeyValue)obj).Value;
+                }
                 List<object> newList = new List<object>(_members.Count + 1);
                 newList.Add(obj);
                 newList.AddRange(_members);
 
-                return new LSLList(newList, _memorySize + Util.MemoryCalc.CalcSizeOf(obj));
+                return new LSLList(newList, _memorySize + Util.MemoryCalc.CalcSizeOf(obj), WithOne(isKey, _keys, _members.Count, true));
             }
         }
 
@@ -195,11 +399,16 @@ namespace Halcyon.Phlox.Types
             }
             else
             {
+                bool isKey = obj is LSLKeyValue;
+                if (isKey)
+                {
+                    obj = ((LSLKeyValue)obj).Value;
+                }
                 List<object> newList = new List<object>(_members.Count + 1);
                 newList.AddRange(_members);
                 newList.Add(obj);
 
-                return new LSLList(newList, _memorySize + Util.MemoryCalc.CalcSizeOf(obj));
+                return new LSLList(newList, _memorySize + Util.MemoryCalc.CalcSizeOf(obj), WithOne(isKey, _keys, _members.Count, false));
             }
         }
 
@@ -270,7 +479,7 @@ namespace Halcyon.Phlox.Types
                 ret = new object[end - start + 1];
                 _members.CopyTo(start, ret, 0, end - start + 1);
                 
-                return new LSLList(ret);
+                return new LSLList(ret, KeysOf(start, end - start + 1));
 
             }
 
@@ -507,6 +716,8 @@ namespace Halcyon.Phlox.Types
 
             object[] ret = new object[Data.Length];
             Array.Copy(Data, 0, ret, 0, Data.Length);
+            // The key marks travel with their entries.
+            bool[] retKeys = _keys == null ? null : (bool[])_keys.Clone();
 
             if (stride <= 0)
             {
@@ -531,12 +742,23 @@ namespace Halcyon.Phlox.Types
 
                 if (homogeneous)
                 {
-                    Array.Sort(ret, new HomogeneousComparer());
+                    if (retKeys != null)
+                    {
+                        Array.Sort(ret, retKeys, new HomogeneousComparer());
+                    }
+                    else
+                    {
+                        Array.Sort(ret, new HomogeneousComparer());
+                    }
                     if (ascending == 0)
                     {
                         Array.Reverse(ret);
+                        if (retKeys != null)
+                        {
+                            Array.Reverse(retKeys);
+                        }
                     }
-                    return new LSLList(ret);
+                    return new LSLList(ret, retKeys);
                 }
             }
 
@@ -561,6 +783,12 @@ namespace Halcyon.Phlox.Types
                             object tmp = ret[i + k];
                             ret[i + k] = ret[j + k];
                             ret[j + k] = tmp;
+                            if (retKeys != null)
+                            {
+                                bool tmpKey = retKeys[i + k];
+                                retKeys[i + k] = retKeys[j + k];
+                                retKeys[j + k] = tmpKey;
+                            }
                         }
                     }
                 }
@@ -568,7 +796,7 @@ namespace Halcyon.Phlox.Types
 
             // end bubble sort
 
-            return new LSLList(ret);
+            return new LSLList(ret, retKeys);
         }
 
         public static LSLList ToFloatList(LSLList src)
@@ -706,12 +934,14 @@ namespace Halcyon.Phlox.Types
         {
             IComparer Numeric = new NumericComparer();
             Array.Sort(Data, Numeric);
+            _keys = null; // sorted in place: the entries moved, and the marks did not
         }
 
         public void AlphaSort()
         {
             IComparer Alpha = new AlphaCompare();
             Array.Sort(Data, Alpha);
+            _keys = null; // sorted in place: the entries moved, and the marks did not
         }
 
         public float Median()
@@ -819,7 +1049,7 @@ namespace Halcyon.Phlox.Types
                 ret = new Object[Data.Length];
                 Array.Copy(Data, 0, ret, 0, Data.Length);
 
-                return new LSLList(ret);
+                return new LSLList(ret, _keys);
             }
 
             if (end >= Data.Length)
@@ -834,14 +1064,19 @@ namespace Halcyon.Phlox.Types
 
             int src;
             int dest = 0;
+            bool[] keptKeys = _keys == null ? null : new bool[ret.Length];
 
             for (src = 0; src < Data.Length; src++)
             {
                 if (src < start || src > end)
+                {
+                    if (keptKeys != null)
+                        keptKeys[dest] = _keys[src];
                     ret[dest++] = Data[src];
+                }
             }
 
-            return new LSLList(ret);
+            return new LSLList(ret, keptKeys);
         }
 
         #region IEquatable<LSLList> Members

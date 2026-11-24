@@ -49,7 +49,7 @@ namespace Halcyon.Scripting
         /// bumped. The version is part of the compile cache's key (<see cref="CompileCacheDirFor"/>) and of every saved script state, and a state of another version is not used: the script
         /// starts as a new one. A state with no version (0) was saved by a build before the stamp and counts as version 1.
         /// </summary>
-        public const int CompilerOutputVersion = 1;
+        public const int CompilerOutputVersion = 2;
 
         /// <summary>The compile cache directory for compiler-output version <paramref name="version"/>: under <paramref name="cacheRoot"/>, in a directory of its own, so that an entry made by another compiler is never found.</summary>
         internal static string CompileCacheDirFor(string cacheRoot, int version)

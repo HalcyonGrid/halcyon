@@ -19,7 +19,8 @@ namespace Halcyon.Scripting.Tests
         [Test]
         public void AStateThatFitsTheScriptIsUsedAsItIs()
         {
-            RuntimeState state = new RuntimeState(0);
+            // Saved under the compiler the script runs on now (a state of another compiler-output version is dropped: PhloxCompilerStampTests).
+            RuntimeState state = new RuntimeState(0) { CompilerOutputVersion = PhloxConstants.CompilerOutputVersion };
 
             Assert.That(ScriptLoader.AcceptState(EmptyScript(), state, UUID.Random()), Is.SameAs(state));
         }

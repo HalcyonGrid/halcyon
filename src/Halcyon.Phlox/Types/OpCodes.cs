@@ -140,7 +140,12 @@ namespace Halcyon.Phlox.Types
         lneq,
         kinit_g,
         kinit_l,
-        booleval
+        booleval,
+        /// <summary>
+        /// <c>list.key n</c>: marks entry <c>n</c> of the list on top of the stack as a key (a negative <c>n</c> counts from the end). Emitted after a list is built from, or has appended or prepended,
+        /// an entry whose type in the script is <c>key</c> (compiler-output version 2), so that <c>llGetListEntryType</c> says <c>TYPE_KEY</c> for what the script made a key and for nothing else.
+        /// </summary>
+        list_key
     }
 
 

@@ -66,6 +66,21 @@ A script's saved state is a position in the code the compiler emitted (an instru
   of each result and compares one hash over all of them with the committed one for the current version. A compiler change that alters any output fails it ("the compiler's output changed: bump
   `PhloxConstants.CompilerOutputVersion` and update the golden hash"); the commit that bumps the version adds the new hash beside the old ones.
 
+## Which entries of a list are keys
+
+A `key` and a `string` are both a .NET `string` at run time (`VarType.Key` exists in the compiler, not in the VM), so an entry of a list is a key only because the list says so: `LSLList` keeps, beside its entries, a mark for each one
+that is a key (`IsKey`, null when none is: almost every list). `llGetListEntryType` answers `TYPE_KEY` for a marked entry and `TYPE_STRING` for every other string, **whatever its text looks like** (the earlier code answered `TYPE_KEY` for any string
+that parsed as a UUID; handoff brief 69). Where the marks come from:
+
+- **The compiler** emits `list.key n` (an opcode added at the end of the table, one int operand, a negative `n` counting from the end) after it builds a list literal (`buildlist`), appends or prepends to a list (`list.append`, `list.prepend`, `+=`) or casts to a
+  list (`lcast`), for each entry whose type in the script is `key`: a key variable or parameter, a `(key)` cast, a key constant (`NULL_KEY`, `TEXTURE_BLANK`), a function that returns a key. An entry of any other type is never marked. A script with no key in a list compiles to the same code as before.
+- **A host function** that builds a list puts an `LSLKeyValue` where it means a key (`llGetObjectDetails`' owner, group, creator, root and last owner, `llGetAgentList`, `llGetParcelDetails`' owner, group and id, `llGetParcelPrimOwners`, `llGetAnimationList`, `llGetAttachedList`, `llCastRay`'s hit, the bot lists,
+  a PBR override's texture, `iwParseString2List`'s auto-cast); the `LSLList` constructors turn it into its text with the mark. Everything else a function puts in a list is a string.
+- **Every operation that moves entries** carries the marks (`Append`, `Prepend`, `+`, `GetSublist`, `DeleteSublist`, `Sort`, `Select`, and so the list functions built on them).
+- **A saved list** keeps them: `SerializedLSLList` has an optional field 2, the positions of the key entries; a list with none writes nothing new and a list saved without it (by an earlier build) has none. The states of the earlier compiler are not read at all (below).
+
+Adding the `list.key` instruction changed what the compiler emits, so `CompilerOutputVersion` is 2.
+
 ## Current modernization boundary
 
 The projects are SDK-style `net11.0` projects built with the repository's

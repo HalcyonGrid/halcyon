@@ -28,30 +28,30 @@ namespace Halcyon.Scripting
 
             long from = start_index < 0 ? (long)start_index + length : start_index;
             long to = end_index < 0 ? (long)end_index + length : end_index;
-            List<object> result = new List<object>();
+            List<int> result = new List<int>();
             if (from <= to)
-                TakeSlices(result, src.Data, from, to, stride, slice);
+                TakeSlices(result, length, from, to, stride, slice);
             else
             {
                 // start after end: everything except the entries between them (an end before the list's first entry leaves only the part from start).
                 if (to >= 0)
-                    TakeSlices(result, src.Data, 0, to, stride, slice);
-                TakeSlices(result, src.Data, from, length - 1, stride, slice);
+                    TakeSlices(result, length, 0, to, stride, slice);
+                TakeSlices(result, length, from, length - 1, stride, slice);
             }
-            return new LSL_List(result.ToArray());
+            return src.Select(result);
         }
 
         /// <summary>
         /// One entry of each stride, the strides counted from <paramref name="from"/>; the entry must lie in [from, to] (Second Life, beta grid, case slice-0-3-3-1: with an end of 3 the stride that
         /// starts at 3 does not give its entry 4) and in the list.
         /// </summary>
-        private static void TakeSlices(List<object> result, object[] data, long from, long to, int stride, long slice)
+        private static void TakeSlices(List<int> result, int length, long from, long to, int stride, long slice)
         {
             long first = from;
             if (from + slice < 0)
                 first = from + ((-(from + slice) + stride - 1) / stride) * stride;
-            for (long p = first; p + slice <= to && p + slice < data.Length; p += stride)
-                result.Add(data[p + slice]);
+            for (long p = first; p + slice <= to && p + slice < length; p += stride)
+                result.Add((int)(p + slice));
         }
 
         public int llListFindStrided(LSL_List src, LSL_List test, int start_index, int end_index, int stride)
@@ -154,6 +154,8 @@ namespace Halcyon.Scripting
             }
 
             object[] sorted = (object[])src.Data.Clone();
+            bool[] sourceKeys = src.KeyMarks();
+            bool[] sortedKeys = sourceKeys == null ? null : (bool[])sourceKeys.Clone();
             for (int kind = 0; kind < KeyKinds; kind++)
             {
                 List<int> slots = places[kind];
@@ -175,9 +177,13 @@ namespace Halcyon.Scripting
                 });
 
                 for (int i = 0; i < order.Length; i++)
+                {
                     Array.Copy(src.Data, slots[order[i]] * stride, sorted, slots[i] * stride, stride);
+                    if (sourceKeys != null)
+                        Array.Copy(sourceKeys, slots[order[i]] * stride, sortedKeys, slots[i] * stride, stride);
+                }
             }
-            return new LSL_List(sorted);
+            return new LSL_List(sorted, sortedKeys);
         }
 
         private const int KeyKinds = 4;
