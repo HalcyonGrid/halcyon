@@ -29,6 +29,16 @@ namespace Halcyon.WireCompare.Leap
 
         public TimeSpan PutBusyLimit { get; init; } = TimeSpan.FromSeconds(30);
 
+        /// <summary>The patch refuses a put within a second of the last one (any object): consecutive puts are spaced by this much on the driver's side so that it rarely happens.</summary>
+        public TimeSpan PutSpacing { get; init; } = TimeSpan.FromMilliseconds(1100);
+
+        /// <summary>A put answered <c>too soon</c> is not a refusal (nothing popped in the viewer): it waits this long and sends the same put again, for at most <see cref="PutTooSoonTries"/> sends or <see cref="PutTooSoonLimit"/>.</summary>
+        public TimeSpan PutTooSoonInterval { get; init; } = TimeSpan.FromMilliseconds(1200);
+
+        public int PutTooSoonTries { get; init; } = 10;
+
+        public TimeSpan PutTooSoonLimit { get; init; } = TimeSpan.FromSeconds(20);
+
         public TimeSpan TouchRetryInterval { get; init; } = TimeSpan.FromSeconds(1);
 
         public TimeSpan TouchRetryLimit { get; init; } = TimeSpan.FromSeconds(20);
@@ -149,6 +159,7 @@ namespace Halcyon.WireCompare.Leap
         private string _pump;
         private int _maxHandle;
         private int _consecutiveRefused;
+        private DateTime? _lastPutSent;
 
         public CheckRunner(ViewerApi api, CheckRunnerOptions options)
         {
@@ -259,7 +270,8 @@ namespace Halcyon.WireCompare.Leap
             {
                 (CheckRunRecord record, bool stopBundle) = await RunOneAsync(plan[i], i + 1, plan.Count, createItem == true, stop).ConfigureAwait(false);
                 records.Add(record);
-                log.Check(record.Id, record.Suffix, record.Outcome, record.Lines, record.Debug, record.Dropped, record.Puts, record.Created, record.Compiled, record.CompileErrors, record.Seconds, record.Deleted);
+                string reason = CheckLogSchema.OutcomesWithReason.Contains(record.Outcome) && record.Code != null && HarnessCodes.All.Contains(record.Code) ? record.Code : null;
+                log.Check(record.Id, record.Suffix, record.Outcome, record.Lines, record.Debug, record.Dropped, record.Puts, record.Created, record.Compiled, record.CompileErrors, record.Seconds, record.Deleted, reason);
                 if (stopBundle)
                     break;
             }
@@ -344,7 +356,7 @@ namespace Halcyon.WireCompare.Leap
             if (kitItem == null && !createItem)
             {
                 if (check.PlanBKit == null || check.Notecards.Any(n => PlainKitIndex(n.Name) >= PlainKitNotecards))
-                    return (Record(p, "no-capability", new RunState(), runStart, false, null), false);
+                    return (Record(p, "no-capability", new RunState { Code = "no-capability" }, runStart, false, null), false);
                 kitItem = check.PlanBKit;
                 planB = true;
             }
@@ -622,12 +634,24 @@ namespace Halcyon.WireCompare.Leap
             }
         }
 
-        /// <summary>One put, retried while the object is busy. A refused upload is never retried. Returns the outcome that ends the run, or null.</summary>
+        /// <summary>
+        /// One put, retried while the object is busy and when the patch says <c>too soon</c> (its one-second rule between puts; that is a wait, not a refusal, and never counts toward the stop after two refused puts). A refused upload is never retried.
+        /// Consecutive puts are spaced by <see cref="CheckTimings.PutSpacing"/>. Returns the outcome that ends the run, or null.
+        /// </summary>
         private async Task<string> PutAsync(RunState s, string type, string name, string text, string description, bool running, CancellationToken stop)
         {
             DateTime start = _options.UtcNow();
+            int tooSoon = 0;
             while (true)
             {
+                if (_lastPutSent != null)
+                {
+                    TimeSpan wait = _t.PutSpacing - (_options.UtcNow() - _lastPutSent.Value);
+                    if (wait > TimeSpan.Zero)
+                        await _options.Delay(wait, stop).ConfigureAwait(false);
+                }
+
+                _lastPutSent = _options.UtcNow();
                 HarnessReply reply = await _api.HarnessPutAsync(s.Handle, type, name, text, description, running, stop).ConfigureAwait(false);
                 if (reply.Ok)
                 {
@@ -648,6 +672,15 @@ namespace Halcyon.WireCompare.Leap
                 }
 
                 s.Code = reply.Code;
+                if (reply.Code == "too-soon")
+                {
+                    tooSoon++;
+                    if (tooSoon >= _t.PutTooSoonTries || _options.UtcNow() + _t.PutTooSoonInterval - start > _t.PutTooSoonLimit)
+                        return "fault";
+                    await _options.Delay(_t.PutTooSoonInterval, stop).ConfigureAwait(false);
+                    continue;
+                }
+
                 if (reply.Code is "busy" or "not-ready")
                 {
                     if (_options.UtcNow() + _t.PutBusyInterval - start > _t.PutBusyLimit)

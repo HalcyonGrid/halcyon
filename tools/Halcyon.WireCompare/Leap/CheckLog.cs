@@ -18,6 +18,9 @@ namespace Halcyon.WireCompare.Leap
         /// chat file reached its bound; <c>refused</c>: the viewer was not where the run was for (not in the world, another grid); <c>fault</c>: the viewer or the region broke what the run needed.
         /// </summary>
         public static IReadOnlyList<string> Outcomes { get; } = new[] { "complete", "uncompiled", "no-start", "timeout", "stalled", "stopped", "refused", "no-capability", "rez-failed", "fault", "log-limit", "incomplete" };
+
+        /// <summary>The outcomes that name what ended them: a <c>reason</c> (a code of <see cref="HarnessCodes"/>) is written only for these.</summary>
+        public static IReadOnlyList<string> OutcomesWithReason { get; } = new[] { "fault", "rez-failed", "no-capability" };
     }
 
     /// <summary>
@@ -62,8 +65,8 @@ namespace Halcyon.WireCompare.Leap
             _output.Flush();
         }
 
-        /// <summary>One run of one check. <paramref name="compiled"/> is null when no script was put.</summary>
-        public void Check(string id, string suffix, string outcome, int lines, int debug, int dropped, int puts, int created, bool? compiled, int compileErrors, int seconds, bool deleted)
+        /// <summary>One run of one check. <paramref name="compiled"/> is null when no script was put. <paramref name="reason"/> is null, or a code of the closed set of <see cref="HarnessCodes"/> (never the viewer's words) naming what ended a fault, a failed rez or a missing capability.</summary>
+        public void Check(string id, string suffix, string outcome, int lines, int debug, int dropped, int puts, int created, bool? compiled, int compileErrors, int seconds, bool deleted, string reason = null)
         {
             if (id == null || !IdPattern.IsMatch(id))
                 throw Fail("check id");
@@ -71,8 +74,10 @@ namespace Halcyon.WireCompare.Leap
                 throw Fail("check suffix");
             if (outcome == null || !CheckLogSchema.Outcomes.Contains(outcome))
                 throw Fail("check outcome");
+            if (reason != null && !HarnessCodes.All.Contains(reason))
+                throw Fail("check reason");
             Write("{\"type\":\"check\",\"id\":\"" + id + "\",\"suffix\":\"" + suffix + "\",\"outcome\":\"" + outcome + "\",\"lines\":" + Int(lines) + ",\"debug\":" + Int(debug) + ",\"dropped\":" + Int(dropped) + ",\"puts\":" + Int(puts)
-                + ",\"created\":" + Int(created) + ",\"compiled\":" + (compiled == null ? "null" : Bool(compiled.Value)) + ",\"compile_errors\":" + Int(compileErrors) + ",\"seconds\":" + Int(seconds) + ",\"deleted\":" + Bool(deleted) + "}");
+                + ",\"created\":" + Int(created) + ",\"compiled\":" + (compiled == null ? "null" : Bool(compiled.Value)) + ",\"compile_errors\":" + Int(compileErrors) + ",\"seconds\":" + Int(seconds) + ",\"deleted\":" + Bool(deleted) + ",\"reason\":" + (reason == null ? "null" : "\"" + reason + "\"") + "}");
         }
 
         /// <summary>The last line: how the whole bundle ended (<c>complete</c>, or the first outcome that was not).</summary>

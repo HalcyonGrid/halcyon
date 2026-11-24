@@ -293,9 +293,11 @@ namespace Halcyon.WireCompare.Tests
             return "{\"type\":\"header\",\"schema\":1,\"run\":\"" + run + "\",\"grid\":\"" + grid + "\",\"viewer\":\"Test Viewer 7.3.0\",\"attended\":true}";
         }
 
-        public static string LogCheck(string id, string suffix, string outcome, int lines = 10, bool deleted = true)
+        /// <summary>A check line of the driver's log. <paramref name="reason"/> null leaves the key out (a log of an older driver); <paramref name="nullReason"/> writes it as null.</summary>
+        public static string LogCheck(string id, string suffix, string outcome, int lines = 10, bool deleted = true, int created = 3, int dropped = 0, string reason = null, bool nullReason = false, int puts = 3)
         {
-            return "{\"type\":\"check\",\"id\":\"" + id + "\",\"suffix\":\"" + suffix + "\",\"outcome\":\"" + outcome + "\",\"lines\":" + lines + ",\"debug\":0,\"dropped\":0,\"puts\":3,\"created\":3,\"compiled\":true,\"compile_errors\":0,\"seconds\":20,\"deleted\":" + (deleted ? "true" : "false") + "}";
+            return "{\"type\":\"check\",\"id\":\"" + id + "\",\"suffix\":\"" + suffix + "\",\"outcome\":\"" + outcome + "\",\"lines\":" + lines + ",\"debug\":0,\"dropped\":" + dropped + ",\"puts\":" + puts + ",\"created\":" + created + ",\"compiled\":true,\"compile_errors\":0,\"seconds\":20,\"deleted\":" + (deleted ? "true" : "false")
+                + (reason != null ? ",\"reason\":\"" + reason + "\"" : nullReason ? ",\"reason\":null" : string.Empty) + "}";
         }
 
         public static string LogOutcome(string outcome)
