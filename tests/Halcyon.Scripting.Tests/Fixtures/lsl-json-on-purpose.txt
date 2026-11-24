@@ -1,0 +1,269 @@
+# Where Halcyon answers differently from Second Life on purpose. Each line is the case, the Halcyon answer, and after
+# "  # Second Life: " what Second Life answered (the same cases as lsl-json-secondlife.txt, measured on the Second Life beta grid on
+# 2026-11-23). LslJsonSecondLifeTests replays them and checks that the answer is Halcyon's and not Second Life's. Every line carries
+# the reason it is different, and docs/lsl-json.md ("Where Halcyon differs on purpose") says what each reason means:
+#
+#   escape-bug                  Second Life leaves the text of a \uXXXX escape undecoded (or drops the backslash); Halcyon decodes it.
+#   half-surrogate              a \ud83d or \ude00 alone is half a character, so there is no character to decode it to; Halcyon refuses it.
+#   bad-escape                  an escape with no meaning (\q, \x41, \u12, \u12zz) is not guessed at; Halcyon refuses it.
+#   not-json                    text that is not one JSON value (text after it, comments, a comma too many, a missing value or colon,
+#                               an unclosed bracket, 1e+, [NaN], [0x10], [True]): Second Life reads part of it or returns it as it
+#                               stands; Halcyon says it is not JSON (JSON_INVALID, or for llJson2List the text itself).
+#   set-unreadable-document     llJsonSetValue on a document that cannot be read: Second Life starts a new document and the old text
+#                               is lost; Halcyon answers JSON_INVALID and loses nothing.
+#   unreadable-bracketed-element llList2Json given a bracketed string that is not JSON: Second Life writes it into the list as it is,
+#                               which makes the result not JSON; Halcyon answers JSON_INVALID.
+#   strict-output               a string that was read forgivingly (single quotes, a raw newline, tab or control character, a vertical
+#                               tab, .5, 5., 1.e5) is written back as strict JSON, not as it was typed.
+#   single-quote-text           llJson2List of a single-quoted string is the string; Second Life gives the text with its quotes.
+#   nan-and-infinity            llList2Json writes NaN and infinities as null; Second Life writes nan, inf, -inf, which is not JSON.
+#   invalid-constant-in-list    JSON_INVALID inside a list is written as the string it is; Second Life writes nothing there.
+#   repeated-key                llList2Json writes a repeated key once, with the last value; Second Life writes both.
+#   control-characters          llList2Json escapes a control character; Second Life writes it raw.
+#   literal-text-stays-string   the string "true" or "null" in an llList2Json list is a string; only JSON_TRUE and JSON_NULL are not.
+#   key-order                   llJsonSetValue keeps the keys in the order written; Second Life sorts them.
+#   empty-key-document          a document that holds a "" key answers JSON_INVALID to every path in Second Life, even to a plain key.
+#
+# Line format:   <case id> <reason> KIND <input> [<specifiers>] [<value>] => <Halcyon answer>  # Second Life: <Second Life answer>
+# The notation is that of lsl-json-secondlife.txt.
+
+j2l-0054 escape-bug J2L "\"a\\u00e9\"" => [s"a\u00e9"]  # Second Life: [s"au00e9"]
+j2l-0055 escape-bug J2L "\"\\u00E9\"" => [s"\u00e9"]  # Second Life: [s"u00E9"]
+j2l-0056 escape-bug J2L "\"\\ud83d\\ude00\"" => [s"\ud83d\ude00"]  # Second Life: [s"ud83dude00"]
+j2l-0057 half-surrogate J2L "\"\\ud83d\"" => [s"\"\\ud83d\""]  # Second Life: [s"ud83d"]
+j2l-0058 half-surrogate J2L "\"\\ude00\"" => [s"\"\\ude00\""]  # Second Life: [s"ude00"]
+j2l-0061 bad-escape J2L "\"\\x41\"" => [s"\"\\x41\""]  # Second Life: [s"x41"]
+j2l-0064 bad-escape J2L "\"\\u12\"" => [s"\"\\u12\""]  # Second Life: [s"u12"]
+j2l-0065 bad-escape J2L "\"\\u12zz\"" => [s"\"\\u12zz\""]  # Second Life: [s"u12zz"]
+j2l-0066 bad-escape J2L "\"\\q\"" => [s"\"\\q\""]  # Second Life: [s"q"]
+j2l-0067 escape-bug J2L "\"\\u0000\"" => [s"\u0000"]  # Second Life: [s"u0000"]
+j2l-0068 escape-bug J2L "\"\\u0041\\u0042\"" => [s"AB"]  # Second Life: [s"u0041u0042"]
+j2l-0069 not-json J2L "\"abc\" \"def\"" => [s"\"abc\" \"def\""]  # Second Life: [s"abc\" \"def"]
+j2l-0072 escape-bug J2L "\"\\u001f\"" => [s"\u001f"]  # Second Life: [s"u001f"]
+j2l-0073 escape-bug J2L "\"\\u007f\"" => [s"\u007f"]  # Second Life: [s"u007f"]
+j2l-0074 escape-bug J2L "\"\\u00a0\"" => [s"\u00a0"]  # Second Life: [s"u00a0"]
+j2l-0075 escape-bug J2L "\"\\u2028\"" => [s"\u2028"]  # Second Life: [s"u2028"]
+j2l-0076 single-quote-text J2L "{'a':1}" => [s"a", i1]  # Second Life: [s"\ufdd0"]
+j2l-0082 not-json J2L "[1] [2]" => [s"[1] [2]"]  # Second Life: [s"1]"]
+j2l-0083 not-json J2L "[1]]" => [s"[1]]"]  # Second Life: [s"1]"]
+j2l-0084 not-json J2L "{}{}" => [s"{}{}"]  # Second Life: [s"", s""]
+j2l-0085 not-json J2L "[1, /* c */ 2]" => [s"[1, /* c */ 2]"]  # Second Life: [i1, s"/* c */ 2"]
+j2l-0086 not-json J2L "[1 // c\u000a,2]" => [s"[1 // c\u000a,2]"]  # Second Life: [s"1 // c", i2]
+l2j-0098 nan-and-infinity L2J "\ufdd2" [fnan] => "[null]"  # Second Life: "[nan]"
+l2j-0099 nan-and-infinity L2J "\ufdd2" [finf] => "[null]"  # Second Life: "[inf]"
+l2j-0100 nan-and-infinity L2J "\ufdd2" [f-inf] => "[null]"  # Second Life: "[-inf]"
+l2j-0111 invalid-constant-in-list L2J "\ufdd2" [s"\ufdd0"] => "[\"\ufdd0\"]"  # Second Life: "[]"
+l2j-0127 nan-and-infinity L2J "\ufdd1" [s"key",fnan] => "{\"key\":null}"  # Second Life: "{\"key\":nan}"
+l2j-0128 nan-and-infinity L2J "\ufdd1" [s"key",finf] => "{\"key\":null}"  # Second Life: "{\"key\":inf}"
+l2j-0129 nan-and-infinity L2J "\ufdd1" [s"key",f-inf] => "{\"key\":null}"  # Second Life: "{\"key\":-inf}"
+l2j-0143 invalid-constant-in-list L2J "\ufdd1" [s"key",s"\ufdd0"] => "{\"key\":\"\ufdd0\"}"  # Second Life: "{\"key\":}"
+l2j-0150 repeated-key L2J "\ufdd1" [s"a",i1,s"a",i2] => "{\"a\":2}"  # Second Life: "{\"a\":1,\"a\":2}"
+l2j-0154 unreadable-bracketed-element L2J "\ufdd2" [s"[01]"] => "\ufdd0"  # Second Life: "[[01]]"
+l2j-0155 unreadable-bracketed-element L2J "\ufdd2" [s"[00]"] => "\ufdd0"  # Second Life: "[[00]]"
+l2j-0156 unreadable-bracketed-element L2J "\ufdd2" [s"[-01]"] => "\ufdd0"  # Second Life: "[[-01]]"
+l2j-0157 unreadable-bracketed-element L2J "\ufdd2" [s"[+1]"] => "\ufdd0"  # Second Life: "[[+1]]"
+l2j-0158 strict-output L2J "\ufdd2" [s"[.5]"] => "[[0.5]]"  # Second Life: "[[.5]]"
+l2j-0159 strict-output L2J "\ufdd2" [s"[5.]"] => "[[5.0]]"  # Second Life: "[[5.]]"
+l2j-0160 strict-output L2J "\ufdd2" [s"[1.e5]"] => "[[1.0e5]]"  # Second Life: "[[1.e5]]"
+l2j-0161 unreadable-bracketed-element L2J "\ufdd2" [s"[1e]"] => "\ufdd0"  # Second Life: "[[1e]]"
+j2l-0162 not-json J2L "[1e+]" => [s"[1e+]"]  # Second Life: [f1.000000]
+get-0163 not-json GET "[1e+]" [] => "\ufdd0"  # Second Life: "[1e+]"
+l2j-0164 unreadable-bracketed-element L2J "\ufdd2" [s"[1e+]"] => "\ufdd0"  # Second Life: "[[1e+]]"
+set-0165 set-unreadable-document SET "[1e+]" [s"zz"] "v" => "\ufdd0"  # Second Life: "{\"zz\":\"v\"}"
+j2l-0166 not-json J2L "{\"a\":1e+}" => [s"{\"a\":1e+}"]  # Second Life: [s"a", f1.000000]
+l2j-0167 unreadable-bracketed-element L2J "\ufdd2" [s"[-]"] => "\ufdd0"  # Second Life: "[[-]]"
+l2j-0168 unreadable-bracketed-element L2J "\ufdd2" [s"[--1]"] => "\ufdd0"  # Second Life: "[[--1]]"
+l2j-0169 unreadable-bracketed-element L2J "\ufdd2" [s"[0x10]"] => "\ufdd0"  # Second Life: "[[0x10]]"
+l2j-0170 unreadable-bracketed-element L2J "\ufdd2" [s"[NaN]"] => "\ufdd0"  # Second Life: "[[NaN]]"
+l2j-0171 unreadable-bracketed-element L2J "\ufdd2" [s"[Infinity]"] => "\ufdd0"  # Second Life: "[[Infinity]]"
+l2j-0172 unreadable-bracketed-element L2J "\ufdd2" [s"[-Infinity]"] => "\ufdd0"  # Second Life: "[[-Infinity]]"
+l2j-0173 unreadable-bracketed-element L2J "\ufdd2" [s"[1x]"] => "\ufdd0"  # Second Life: "[[1x]]"
+l2j-0174 unreadable-bracketed-element L2J "\ufdd2" [s"[1.5x]"] => "\ufdd0"  # Second Life: "[[1.5x]]"
+l2j-0175 unreadable-bracketed-element L2J "\ufdd2" [s"[- 1]"] => "\ufdd0"  # Second Life: "[[- 1]]"
+l2j-0176 unreadable-bracketed-element L2J "\ufdd2" [s"[1_0]"] => "\ufdd0"  # Second Life: "[[1_0]]"
+l2j-0245 unreadable-bracketed-element L2J "\ufdd2" [s"[True]"] => "\ufdd0"  # Second Life: "[[True]]"
+l2j-0246 unreadable-bracketed-element L2J "\ufdd2" [s"[TRUE]"] => "\ufdd0"  # Second Life: "[[TRUE]]"
+l2j-0247 unreadable-bracketed-element L2J "\ufdd2" [s"[Null]"] => "\ufdd0"  # Second Life: "[[Null]]"
+l2j-0248 unreadable-bracketed-element L2J "\ufdd2" [s"[tru]"] => "\ufdd0"  # Second Life: "[[tru]]"
+l2j-0249 unreadable-bracketed-element L2J "\ufdd2" [s"[truex]"] => "\ufdd0"  # Second Life: "[[truex]]"
+l2j-0250 unreadable-bracketed-element L2J "\ufdd2" [s"[nul]"] => "\ufdd0"  # Second Life: "[[nul]]"
+l2j-0251 unreadable-bracketed-element L2J "\ufdd2" [s"[nulll]"] => "\ufdd0"  # Second Life: "[[nulll]]"
+l2j-0252 unreadable-bracketed-element L2J "\ufdd2" [s"[undefined]"] => "\ufdd0"  # Second Life: "[[undefined]]"
+j2l-0265 half-surrogate J2L "[\"\\ud83d\"]" => [s"[\"\\ud83d\"]"]  # Second Life: [s"ud83d"]
+get-0266 half-surrogate GET "[\"\\ud83d\"]" [] => "\ufdd0"  # Second Life: "[\"\\ud83d\"]"
+l2j-0267 half-surrogate L2J "\ufdd2" [s"[\"\\ud83d\"]"] => "\ufdd0"  # Second Life: "[[\"\\ud83d\"]]"
+set-0268 half-surrogate SET "[\"\\ud83d\"]" [s"zz"] "v" => "\ufdd0"  # Second Life: "{\"zz\":\"v\"}"
+j2l-0269 half-surrogate J2L "{\"a\":\"\\ud83d\"}" => [s"{\"a\":\"\\ud83d\"}"]  # Second Life: [s"a", s"ud83d"]
+j2l-0270 half-surrogate J2L "[\"\\ude00\"]" => [s"[\"\\ude00\"]"]  # Second Life: [s"ude00"]
+get-0271 half-surrogate GET "[\"\\ude00\"]" [] => "\ufdd0"  # Second Life: "[\"\\ude00\"]"
+l2j-0272 half-surrogate L2J "\ufdd2" [s"[\"\\ude00\"]"] => "\ufdd0"  # Second Life: "[[\"\\ude00\"]]"
+set-0273 half-surrogate SET "[\"\\ude00\"]" [s"zz"] "v" => "\ufdd0"  # Second Life: "{\"zz\":\"v\"}"
+j2l-0274 half-surrogate J2L "{\"a\":\"\\ude00\"}" => [s"{\"a\":\"\\ude00\"}"]  # Second Life: [s"a", s"ude00"]
+j2l-0275 half-surrogate J2L "[\"\\ude00\\ud83d\"]" => [s"[\"\\ude00\\ud83d\"]"]  # Second Life: [s"ude00ud83d"]
+get-0276 half-surrogate GET "[\"\\ude00\\ud83d\"]" [] => "\ufdd0"  # Second Life: "[\"\\ude00\\ud83d\"]"
+l2j-0277 half-surrogate L2J "\ufdd2" [s"[\"\\ude00\\ud83d\"]"] => "\ufdd0"  # Second Life: "[[\"\\ude00\\ud83d\"]]"
+set-0278 half-surrogate SET "[\"\\ude00\\ud83d\"]" [s"zz"] "v" => "\ufdd0"  # Second Life: "{\"zz\":\"v\"}"
+j2l-0279 half-surrogate J2L "{\"a\":\"\\ude00\\ud83d\"}" => [s"{\"a\":\"\\ude00\\ud83d\"}"]  # Second Life: [s"a", s"ude00ud83d"]
+j2l-0280 half-surrogate J2L "[\"\\ud83dx\"]" => [s"[\"\\ud83dx\"]"]  # Second Life: [s"ud83dx"]
+get-0281 half-surrogate GET "[\"\\ud83dx\"]" [] => "\ufdd0"  # Second Life: "[\"\\ud83dx\"]"
+l2j-0282 half-surrogate L2J "\ufdd2" [s"[\"\\ud83dx\"]"] => "\ufdd0"  # Second Life: "[[\"\\ud83dx\"]]"
+set-0283 half-surrogate SET "[\"\\ud83dx\"]" [s"zz"] "v" => "\ufdd0"  # Second Life: "{\"zz\":\"v\"}"
+j2l-0284 half-surrogate J2L "{\"a\":\"\\ud83dx\"}" => [s"{\"a\":\"\\ud83dx\"}"]  # Second Life: [s"a", s"ud83dx"]
+l2j-0287 bad-escape L2J "\ufdd2" [s"[\"\\x41\"]"] => "\ufdd0"  # Second Life: "[[\"\\x41\"]]"
+l2j-0288 bad-escape L2J "\ufdd2" [s"[\"\\q\"]"] => "\ufdd0"  # Second Life: "[[\"\\q\"]]"
+l2j-0289 bad-escape L2J "\ufdd2" [s"[\"\\u12\"]"] => "\ufdd0"  # Second Life: "[[\"\\u12\"]]"
+l2j-0290 bad-escape L2J "\ufdd2" [s"[\"\\u12zz\"]"] => "\ufdd0"  # Second Life: "[[\"\\u12zz\"]]"
+l2j-0291 bad-escape L2J "\ufdd2" [s"[\"\\U0041\"]"] => "\ufdd0"  # Second Life: "[[\"\\U0041\"]]"
+l2j-0292 unreadable-bracketed-element L2J "\ufdd2" [s"[\"\\\"]"] => "\ufdd0"  # Second Life: "[[\"\\\"]]"
+j2l-0293 single-quote-text J2L "['single']" => [s"single"]  # Second Life: [s"'single'"]
+get-0294 strict-output GET "['single']" [] => "[\"single\"]"  # Second Life: "['single']"
+l2j-0295 strict-output L2J "\ufdd2" [s"['single']"] => "[[\"single\"]]"  # Second Life: "[['single']]"
+j2l-0297 single-quote-text J2L "{\"a\":'single'}" => [s"a", s"single"]  # Second Life: [s"a", s"'single'"]
+j2l-0298 single-quote-text J2L "['']" => [s""]  # Second Life: [s"''"]
+get-0299 strict-output GET "['']" [] => "[\"\"]"  # Second Life: "['']"
+l2j-0300 strict-output L2J "\ufdd2" [s"['']"] => "[[\"\"]]"  # Second Life: "[['']]"
+j2l-0302 single-quote-text J2L "{\"a\":''}" => [s"a", s""]  # Second Life: [s"a", s"''"]
+j2l-0303 single-quote-text J2L "['it\\'s']" => [s"it's"]  # Second Life: [s"'it\\'s'"]
+get-0304 strict-output GET "['it\\'s']" [] => "[\"it's\"]"  # Second Life: "['it\\'s']"
+l2j-0305 strict-output L2J "\ufdd2" [s"['it\\'s']"] => "[[\"it's\"]]"  # Second Life: "[['it\\'s']]"
+j2l-0307 single-quote-text J2L "{\"a\":'it\\'s'}" => [s"a", s"it's"]  # Second Life: [s"a", s"'it\\'s'"]
+j2l-0308 single-quote-text J2L "['a\"b']" => [s"a\"b"]  # Second Life: [s"\"b']"]
+get-0309 strict-output GET "['a\"b']" [] => "[\"a\\\"b\"]"  # Second Life: "['a\"b']"
+l2j-0310 strict-output L2J "\ufdd2" [s"['a\"b']"] => "[[\"a\\\"b\"]]"  # Second Life: "[['a\"b']]"
+j2l-0312 single-quote-text J2L "{\"a\":'a\"b'}" => [s"a", s"a\"b"]  # Second Life: [s"a", s"\"b'}"]
+j2l-0313 escape-bug J2L "['a\\u0041']" => [s"aA"]  # Second Life: [s"'a\\u0041'"]
+get-0314 escape-bug GET "['a\\u0041']" [] => "[\"aA\"]"  # Second Life: "['a\\u0041']"
+l2j-0315 strict-output L2J "\ufdd2" [s"['a\\u0041']"] => "[[\"aA\"]]"  # Second Life: "[['a\\u0041']]"
+j2l-0317 escape-bug J2L "{\"a\":'a\\u0041'}" => [s"a", s"aA"]  # Second Life: [s"a", s"'a\\u0041'"]
+l2j-0318 unreadable-bracketed-element L2J "\ufdd2" [s"[\"unterminated]"] => "\ufdd0"  # Second Life: "[[\"unterminated]]"
+get-0320 strict-output GET "[\"a\u000ab\"]" [] => "[\"a\\nb\"]"  # Second Life: "[\"a\u000ab\"]"
+l2j-0321 strict-output L2J "\ufdd2" [s"[\"a\u000ab\"]"] => "[[\"a\\nb\"]]"  # Second Life: "[[\"a\u000ab\"]]"
+get-0325 strict-output GET "[\"a\u0009b\"]" [] => "[\"a\\tb\"]"  # Second Life: "[\"a\u0009b\"]"
+l2j-0326 strict-output L2J "\ufdd2" [s"[\"a\u0009b\"]"] => "[[\"a\\tb\"]]"  # Second Life: "[[\"a\u0009b\"]]"
+get-0330 strict-output GET "[\"a\u0001b\"]" [] => "[\"a\\u0001b\"]"  # Second Life: "[\"a\u0001b\"]"
+l2j-0331 strict-output L2J "\ufdd2" [s"[\"a\u0001b\"]"] => "[[\"a\\u0001b\"]]"  # Second Life: "[[\"a\u0001b\"]]"
+l2j-0352 unreadable-bracketed-element L2J "\ufdd2" [s"[{}x]"] => "\ufdd0"  # Second Life: "[[{}x]]"
+l2j-0353 unreadable-bracketed-element L2J "\ufdd2" [s"[[1]"] => "\ufdd0"  # Second Life: "[[[1]]"
+l2j-0354 unreadable-bracketed-element L2J "\ufdd2" [s"[{\"a\":1]"] => "\ufdd0"  # Second Life: "[[{\"a\":1]]"
+l2j-0355 unreadable-bracketed-element L2J "\ufdd2" [s"[[}]"] => "\ufdd0"  # Second Life: "[[[}]]"
+l2j-0356 unreadable-bracketed-element L2J "\ufdd2" [s"[{]]"] => "\ufdd0"  # Second Life: "[[{]]]"
+get-0357 not-json GET "[1]]" [] => "\ufdd0"  # Second Life: "[1]]"
+set-0358 set-unreadable-document SET "[1]]" [s"zz"] "v" => "\ufdd0"  # Second Life: "{\"zz\":\"v\"}"
+set-0360 set-unreadable-document SET "[1]}" [s"zz"] "v" => "\ufdd0"  # Second Life: "{\"zz\":\"v\"}"
+set-0362 set-unreadable-document SET "[1]," [s"zz"] "v" => "\ufdd0"  # Second Life: "{\"zz\":\"v\"}"
+get-0363 not-json GET "[1],]" [] => "\ufdd0"  # Second Life: "[1],]"
+set-0364 set-unreadable-document SET "[1],]" [s"zz"] "v" => "\ufdd0"  # Second Life: "{\"zz\":\"v\"}"
+get-0365 not-json GET "[1] [2]" [] => "\ufdd0"  # Second Life: "[1] [2]"
+set-0366 set-unreadable-document SET "[1] [2]" [s"zz"] "v" => "\ufdd0"  # Second Life: "{\"zz\":\"v\"}"
+set-0368 set-unreadable-document SET "[1]{}" [s"zz"] "v" => "\ufdd0"  # Second Life: "{\"zz\":\"v\"}"
+set-0370 set-unreadable-document SET "[1]\"a\"" [s"zz"] "v" => "\ufdd0"  # Second Life: "{\"zz\":\"v\"}"
+set-0372 set-unreadable-document SET "[1]1" [s"zz"] "v" => "\ufdd0"  # Second Life: "{\"zz\":\"v\"}"
+set-0374 set-unreadable-document SET "[1]true" [s"zz"] "v" => "\ufdd0"  # Second Life: "{\"zz\":\"v\"}"
+set-0376 set-unreadable-document SET "[1]/* c */" [s"zz"] "v" => "\ufdd0"  # Second Life: "{\"zz\":\"v\"}"
+set-0378 set-unreadable-document SET "[1]//c" [s"zz"] "v" => "\ufdd0"  # Second Life: "{\"zz\":\"v\"}"
+set-0380 set-unreadable-document SET "[1]/*" [s"zz"] "v" => "\ufdd0"  # Second Life: "{\"zz\":\"v\"}"
+set-0382 set-unreadable-document SET "[1]//" [s"zz"] "v" => "\ufdd0"  # Second Life: "{\"zz\":\"v\"}"
+set-0384 set-unreadable-document SET "[1]'" [s"zz"] "v" => "\ufdd0"  # Second Life: "{\"zz\":\"v\"}"
+set-0386 set-unreadable-document SET "[1]:" [s"zz"] "v" => "\ufdd0"  # Second Life: "{\"zz\":\"v\"}"
+set-0388 set-unreadable-document SET "[1][" [s"zz"] "v" => "\ufdd0"  # Second Life: "{\"zz\":\"v\"}"
+set-0390 set-unreadable-document SET "[1]{\"a\"" [s"zz"] "v" => "\ufdd0"  # Second Life: "{\"zz\":\"v\"}"
+set-0392 set-unreadable-document SET "[1]1 x" [s"zz"] "v" => "\ufdd0"  # Second Life: "{\"zz\":\"v\"}"
+set-0394 set-unreadable-document SET "{}]" [s"zz"] "v" => "\ufdd0"  # Second Life: "{\"zz\":\"v\"}"
+get-0395 not-json GET "{}}" [] => "\ufdd0"  # Second Life: "{}}"
+set-0396 set-unreadable-document SET "{}}" [s"zz"] "v" => "\ufdd0"  # Second Life: "{\"\":},\"zz\":\"v\"}"
+set-0398 set-unreadable-document SET "{}," [s"zz"] "v" => "\ufdd0"  # Second Life: "{\"zz\":\"v\"}"
+set-0400 set-unreadable-document SET "{},]" [s"zz"] "v" => "\ufdd0"  # Second Life: "{\"zz\":\"v\"}"
+set-0402 set-unreadable-document SET "{} [2]" [s"zz"] "v" => "\ufdd0"  # Second Life: "{\"zz\":\"v\"}"
+get-0403 not-json GET "{}{}" [] => "\ufdd0"  # Second Life: "{}{}"
+set-0404 set-unreadable-document SET "{}{}" [s"zz"] "v" => "\ufdd0"  # Second Life: "{\"zz\":\"v\"}"
+set-0406 set-unreadable-document SET "{}\"a\"" [s"zz"] "v" => "\ufdd0"  # Second Life: "{\"zz\":\"v\"}"
+set-0408 set-unreadable-document SET "{}1" [s"zz"] "v" => "\ufdd0"  # Second Life: "{\"zz\":\"v\"}"
+set-0410 set-unreadable-document SET "{}true" [s"zz"] "v" => "\ufdd0"  # Second Life: "{\"zz\":\"v\"}"
+set-0412 set-unreadable-document SET "{}/* c */" [s"zz"] "v" => "\ufdd0"  # Second Life: "{\"zz\":\"v\"}"
+set-0414 set-unreadable-document SET "{}//c" [s"zz"] "v" => "\ufdd0"  # Second Life: "{\"zz\":\"v\"}"
+set-0416 set-unreadable-document SET "{}/*" [s"zz"] "v" => "\ufdd0"  # Second Life: "{\"zz\":\"v\"}"
+set-0418 set-unreadable-document SET "{}//" [s"zz"] "v" => "\ufdd0"  # Second Life: "{\"zz\":\"v\"}"
+set-0420 set-unreadable-document SET "{}'" [s"zz"] "v" => "\ufdd0"  # Second Life: "{\"zz\":\"v\"}"
+set-0422 set-unreadable-document SET "{}:" [s"zz"] "v" => "\ufdd0"  # Second Life: "{\"zz\":\"v\"}"
+set-0424 set-unreadable-document SET "{}[" [s"zz"] "v" => "\ufdd0"  # Second Life: "{\"zz\":\"v\"}"
+set-0426 set-unreadable-document SET "{}{\"a\"" [s"zz"] "v" => "\ufdd0"  # Second Life: "{\"zz\":\"v\"}"
+set-0428 set-unreadable-document SET "{}1 x" [s"zz"] "v" => "\ufdd0"  # Second Life: "{\"zz\":\"v\"}"
+get-0430 strict-output GET "[\u000b1\u000b]" [] => "[1]"  # Second Life: "[\u000b1\u000b]"
+get-0432 strict-output GET "[\u000c1\u000c]" [] => "[1]"  # Second Life: "[\u000c1\u000c]"
+get-0443 not-json GET "{\"a\"/*x*/:/*y*/1}" [] => "\ufdd0"  # Second Life: "{\"a\"/*x*/:/*y*/1}"
+j2l-0444 not-json J2L "{\"a\"/*x*/:/*y*/1}" => [s"{\"a\"/*x*/:/*y*/1}"]  # Second Life: [s"\ufdd0"]
+get-0529 not-json GET "1e+" [] => "\ufdd0"  # Second Life: "1e+"
+get-0537 escape-bug GET "\"a\\u00e9\"" [] => "a\u00e9"  # Second Life: "au00e9"
+get-0538 escape-bug GET "\"\\u00E9\"" [] => "\u00e9"  # Second Life: "u00E9"
+get-0539 escape-bug GET "\"\\ud83d\\ude00\"" [] => "\ud83d\ude00"  # Second Life: "ud83dude00"
+type-0541 half-surrogate TYPE "\"\\ud83d\"" [] => "\ufdd0"  # Second Life: "\ufdd4"
+type-0542 half-surrogate TYPE "\"\\ude00\"" [] => "\ufdd0"  # Second Life: "\ufdd4"
+type-0546 bad-escape TYPE "\"\\x41\"" [] => "\ufdd0"  # Second Life: "\ufdd4"
+type-0550 bad-escape TYPE "\"\\u12\"" [] => "\ufdd0"  # Second Life: "\ufdd4"
+type-0551 bad-escape TYPE "\"\\u12zz\"" [] => "\ufdd0"  # Second Life: "\ufdd4"
+type-0552 bad-escape TYPE "\"\\q\"" [] => "\ufdd0"  # Second Life: "\ufdd4"
+get-0553 escape-bug GET "\"\\u0000\"" [] => "\u0000"  # Second Life: "u0000"
+get-0554 escape-bug GET "\"\\u0041\\u0042\"" [] => "AB"  # Second Life: "u0041u0042"
+type-0556 not-json TYPE "\"abc\" \"def\"" [] => "\ufdd0"  # Second Life: "\ufdd4"
+get-0565 escape-bug GET "\"\\u001f\"" [] => "\u001f"  # Second Life: "u001f"
+get-0566 escape-bug GET "\"\\u007f\"" [] => "\u007f"  # Second Life: "u007f"
+get-0567 escape-bug GET "\"\\u00a0\"" [] => "\u00a0"  # Second Life: "u00a0"
+get-0568 escape-bug GET "\"\\u2028\"" [] => "\u2028"  # Second Life: "u2028"
+get-0569 strict-output GET "{'a':1}" [] => "{\"a\":1}"  # Second Life: "{'a':1}"
+type-0577 not-json TYPE "[1] [2]" [] => "\ufdd0"  # Second Life: "\ufdd2"
+type-0578 not-json TYPE "[1]]" [] => "\ufdd0"  # Second Life: "\ufdd2"
+type-0579 not-json TYPE "{}{}" [] => "\ufdd0"  # Second Life: "\ufdd1"
+get-0582 not-json GET "[1, /* c */ 2]" [] => "\ufdd0"  # Second Life: "[1, /* c */ 2]"
+type-0583 not-json TYPE "[1, /* c */ 2]" [] => "\ufdd0"  # Second Life: "\ufdd2"
+get-0586 not-json GET "[1 // c\u000a,2]" [] => "\ufdd0"  # Second Life: "[1 // c\u000a,2]"
+type-0587 not-json TYPE "[1 // c\u000a,2]" [] => "\ufdd0"  # Second Life: "\ufdd2"
+x-get-path-key empty-key-document GET "{\"a\":[10,{\"b\":[20,30]},\"x\"],\"c\":{\"d\":true},\"\":\"empty key\",\"1\":\"digit key\"}" [s"a"] => "[10,{\"b\":[20,30]},\"x\"]"  # Second Life: "\ufdd0"
+x-type-path-key empty-key-document TYPE "{\"a\":[10,{\"b\":[20,30]},\"x\"],\"c\":{\"d\":true},\"\":\"empty key\",\"1\":\"digit key\"}" [s"a"] => "\ufdd2"  # Second Life: "\ufdd0"
+x-get-path-key-index empty-key-document GET "{\"a\":[10,{\"b\":[20,30]},\"x\"],\"c\":{\"d\":true},\"\":\"empty key\",\"1\":\"digit key\"}" [s"a",i0] => "10"  # Second Life: "\ufdd0"
+x-type-path-key-index empty-key-document TYPE "{\"a\":[10,{\"b\":[20,30]},\"x\"],\"c\":{\"d\":true},\"\":\"empty key\",\"1\":\"digit key\"}" [s"a",i0] => "\ufdd3"  # Second Life: "\ufdd0"
+x-get-path-key-index-key-index empty-key-document GET "{\"a\":[10,{\"b\":[20,30]},\"x\"],\"c\":{\"d\":true},\"\":\"empty key\",\"1\":\"digit key\"}" [s"a",i1,s"b",i1] => "30"  # Second Life: "\ufdd0"
+x-type-path-key-index-key-index empty-key-document TYPE "{\"a\":[10,{\"b\":[20,30]},\"x\"],\"c\":{\"d\":true},\"\":\"empty key\",\"1\":\"digit key\"}" [s"a",i1,s"b",i1] => "\ufdd3"  # Second Life: "\ufdd0"
+x-get-path-last-index empty-key-document GET "{\"a\":[10,{\"b\":[20,30]},\"x\"],\"c\":{\"d\":true},\"\":\"empty key\",\"1\":\"digit key\"}" [s"a",i2] => "x"  # Second Life: "\ufdd0"
+x-type-path-last-index empty-key-document TYPE "{\"a\":[10,{\"b\":[20,30]},\"x\"],\"c\":{\"d\":true},\"\":\"empty key\",\"1\":\"digit key\"}" [s"a",i2] => "\ufdd4"  # Second Life: "\ufdd0"
+x-get-path-empty-key empty-key-document GET "{\"a\":[10,{\"b\":[20,30]},\"x\"],\"c\":{\"d\":true},\"\":\"empty key\",\"1\":\"digit key\"}" [s""] => "empty key"  # Second Life: "\ufdd0"
+x-type-path-empty-key empty-key-document TYPE "{\"a\":[10,{\"b\":[20,30]},\"x\"],\"c\":{\"d\":true},\"\":\"empty key\",\"1\":\"digit key\"}" [s""] => "\ufdd4"  # Second Life: "\ufdd0"
+x-get-path-digit-key empty-key-document GET "{\"a\":[10,{\"b\":[20,30]},\"x\"],\"c\":{\"d\":true},\"\":\"empty key\",\"1\":\"digit key\"}" [s"1"] => "digit key"  # Second Life: "\ufdd0"
+x-type-path-digit-key empty-key-document TYPE "{\"a\":[10,{\"b\":[20,30]},\"x\"],\"c\":{\"d\":true},\"\":\"empty key\",\"1\":\"digit key\"}" [s"1"] => "\ufdd4"  # Second Life: "\ufdd0"
+x-get-path-key-as-digit-string-on-array empty-key-document GET "{\"a\":[10,{\"b\":[20,30]},\"x\"],\"c\":{\"d\":true},\"\":\"empty key\",\"1\":\"digit key\"}" [s"a",s"0"] => "10"  # Second Life: "\ufdd0"
+x-type-path-key-as-digit-string-on-array empty-key-document TYPE "{\"a\":[10,{\"b\":[20,30]},\"x\"],\"c\":{\"d\":true},\"\":\"empty key\",\"1\":\"digit key\"}" [s"a",s"0"] => "\ufdd3"  # Second Life: "\ufdd0"
+x-set-keeps-key-order key-order SET "{\"b\":1,\"a\":2}" [s"c"] "3" => "{\"b\":1,\"a\":2,\"c\":3}"  # Second Life: "{\"a\":2,\"b\":1,\"c\":3}"
+x-set-invalid-constant invalid-constant-in-list SET "{\"a\":1}" [s"a"] "\ufdd0" => "{\"a\":\"\ufdd0\"}"  # Second Life: "{\"a\":}"
+x-set-on-invalid-document set-unreadable-document SET "{" [s"a"] "1" => "\ufdd0"  # Second Life: "{\"a\":1}"
+x-l2j-object-repeated-key repeated-key L2J "\ufdd1" [s"a",i1,s"a",i2] => "{\"a\":2}"  # Second Life: "{\"a\":1,\"a\":2}"
+x-l2j-object-all-constants-as-values invalid-constant-in-list L2J "\ufdd1" [s"a",s"\ufdd6",s"b",s"\ufdd7",s"c",s"\ufdd5",s"d",s"\ufdd0",s"e",s"\ufdd1",s"f",s"\ufdd2",s"g",s"\ufdd3",s"h",s"\ufdd4",s"i",s"\ufdd8"] => "{\"a\":true,\"b\":false,\"c\":null,\"d\":\"\ufdd0\",\"e\":\"\ufdd1\",\"f\":\"\ufdd2\",\"g\":\"\ufdd3\",\"h\":\"\ufdd4\",\"i\":\"\ufdd8\"}"  # Second Life: "{\"a\":true,\"b\":false,\"c\":null,\"d\":,\"e\":\"\ufdd1\",\"f\":\"\ufdd2\",\"g\":\"\ufdd3\",\"h\":\"\ufdd4\",\"i\":\"\ufdd8\"}"
+x-l2j-array-all-constants invalid-constant-in-list L2J "\ufdd2" [s"\ufdd6",s"\ufdd7",s"\ufdd5",s"\ufdd0",s"\ufdd1",s"\ufdd2",s"\ufdd3",s"\ufdd4",s"\ufdd8"] => "[true,false,null,\"\ufdd0\",\"\ufdd1\",\"\ufdd2\",\"\ufdd3\",\"\ufdd4\",\"\ufdd8\"]"  # Second Life: "[true,false,null,,\"\ufdd1\",\"\ufdd2\",\"\ufdd3\",\"\ufdd4\",\"\ufdd8\"]"
+x-l2j-array-number-strings literal-text-stays-string L2J "\ufdd2" [s"1",s"1.5",s"-0",s"1e3",s"0x10",s"007",s"true",s"null",s""] => "[\"1\",\"1.5\",\"-0\",\"1e3\",\"0x10\",\"007\",\"true\",\"null\",\"\"]"  # Second Life: "[\"1\",\"1.5\",\"-0\",\"1e3\",\"0x10\",\"007\",true,null,\"\"]"
+x-l2j-array-control-characters control-characters L2J "\ufdd2" [s"\u0001",s"\u001f",s"\u007f",s"\u0008\u000c\u000d"] => "[\"\\u0001\",\"\\u001F\",\"\u007f\",\"\\b\\f\\r\"]"  # Second Life: "[\"\u0001\",\"\u001f\",\"\u007f\",\"\\b\"]"
+x-j2l-string-with-escapes escape-bug J2L "[\"a\\nb\",\"\\t\",\"\\\"\",\"\\\\\",\"\\/\",\"\\u00e9\"]" => [s"a\u000ab", s"\u0009", s"\"", s"\\", s"/", s"\u00e9"]  # Second Life: [s"a\u000ab", s"\u0009", s"\"", s"\"]"]
+x-j2l-string-escaped-pair escape-bug J2L "[\"\\ud83d\\ude00\"]" => [s"\ud83d\ude00"]  # Second Life: [s"ud83dude00"]
+x-j2l-string-escaped-nul escape-bug J2L "[\"a\\u0000b\"]" => [s"a\u0000b"]  # Second Life: [s"au0000b"]
+x-j2l-lone-bracket not-json J2L "[" => [s"["]  # Second Life: [s"\ufdd0"]
+x-j2l-lone-brace not-json J2L "{" => [s"{"]  # Second Life: [s"\ufdd0"]
+x-j2l-trailing-comma-array not-json J2L "[1,]" => [s"[1,]"]  # Second Life: [i1, s""]
+x-j2l-leading-comma-array not-json J2L "[,1]" => [s"[,1]"]  # Second Life: [s"", i1]
+x-j2l-double-comma not-json J2L "[1,,2]" => [s"[1,,2]"]  # Second Life: [i1, s"", i2]
+x-j2l-trailing-comma-object not-json J2L "{\"a\":1,}" => [s"{\"a\":1,}"]  # Second Life: [s"a", i1, s"", s""]
+x-j2l-unquoted-key not-json J2L "{a:1}" => [s"{a:1}"]  # Second Life: [s"\ufdd0"]
+x-j2l-missing-colon not-json J2L "{\"a\" 1}" => [s"{\"a\" 1}"]  # Second Life: [s"", s"\"a\" 1"]
+x-j2l-missing-value not-json J2L "{\"a\":}" => [s"{\"a\":}"]  # Second Life: [s"a", s""]
+x-j2l-two-documents not-json J2L "[1][2]" => [s"[1][2]"]  # Second Life: [i1]
+x-j2l-nan not-json J2L "[NaN]" => [s"[NaN]"]  # Second Life: [s"NaN"]
+x-j2l-infinity not-json J2L "[Infinity]" => [s"[Infinity]"]  # Second Life: [s"Infinity"]
+x-j2l-hex not-json J2L "[0x10]" => [s"[0x10]"]  # Second Life: [s"0x10"]
+x-j2l-single-quotes single-quote-text J2L "['a']" => [s"a"]  # Second Life: [s"'a'"]
+x-j2l-comment-block not-json J2L "[1, /* c */ 2]" => [s"[1, /* c */ 2]"]  # Second Life: [i1, s"/* c */ 2"]
+x-j2l-capital-true not-json J2L "[True]" => [s"[True]"]  # Second Life: [s"True"]
+x-j2l-capital-null not-json J2L "[NULL]" => [s"[NULL]"]  # Second Life: [s"NULL"]
+x-j2l-bad-escape bad-escape J2L "[\"\\x\"]" => [s"[\"\\x\"]"]  # Second Life: [s"x"]
+x-j2l-short-unicode-escape bad-escape J2L "[\"\\u00\"]" => [s"[\"\\u00\"]"]  # Second Life: [s"u00"]
+x-j2l-lone-surrogate-escape half-surrogate J2L "[\"\\ud83d\"]" => [s"[\"\\ud83d\"]"]  # Second Life: [s"ud83d"]
+x-j2l-nested-mismatch not-json J2L "{\"a\":[1}}" => [s"{\"a\":[1}}"]  # Second Life: [s"a", s""]
+x-get-whole-string escape-bug GET "\"a\\u00e9b\"" [] => "a\u00e9b"  # Second Life: "au00e9b"
+x-get-string-member-escapes escape-bug GET "{\"a\":\"x\\ny\\\"z\\\\\"}" [s"a"] => "x\u000ay\"z\\"  # Second Life: "\ufdd0"
+x-get-string-member-unicode-escape escape-bug GET "{\"a\":\"\\u00e9\\ud83d\\ude00\"}" [s"a"] => "\u00e9\ud83d\ude00"  # Second Life: "u00e9ud83dude00"
+x-get-key-unicode-escaped escape-bug GET "{\"\\u00e9\":1}" [s"\u00e9"] => "1"  # Second Life: "\ufdd0"
