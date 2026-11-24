@@ -477,6 +477,9 @@ namespace Halcyon.Phlox.Compiler.Passes
                 else if (part == "R") c.AddRange(rexpr);
                 else c.Add(part);
             }
+            // A key put in front of or behind a list stays a key in it.
+            if (name == "lprep" && l.evalType == SymbolTable.KEY) c.Add("list.key 0");
+            else if (name == "lapp" && r.evalType == SymbolTable.KEY) c.Add("list.key -1");
             return c;
         }
 
@@ -511,7 +514,11 @@ namespace Halcyon.Phlox.Compiler.Passes
             else if (to == SymbolTable.STRING || to == SymbolTable.KEY) c.Add("scast");
             else if (to == SymbolTable.VECTOR) c.Add("vcast");
             else if (to == SymbolTable.ROTATION) c.Add("rcast");
-            else if (to == SymbolTable.LIST) c.Add("lcast");
+            else if (to == SymbolTable.LIST)
+            {
+                c.Add("lcast");
+                if (t.Child(1).evalType == SymbolTable.KEY) c.Add("list.key 0");
+            }
             else throw new GenerationException("Can not cast to " + to);
             return c;
         }
@@ -642,6 +649,11 @@ namespace Halcyon.Phlox.Compiler.Passes
                         c.AddRange(Value(elist.Child(i)));
                     }
                     c.Add("buildlist " + I(elist.ChildCount));
+                    // An entry whose type is key is marked as one (an entry never becomes a key because of what its text looks like).
+                    for (int i = 0; i < elist.ChildCount; i++)
+                    {
+                        if (elist.Child(i).evalType == SymbolTable.KEY) c.Add("list.key " + I(i));
+                    }
                     return c;
                 }
                 case LslTokens.EXPR:
@@ -715,7 +727,7 @@ namespace Halcyon.Phlox.Compiler.Passes
                     if (pushfinal) c.Add((v.IsGlobal ? "gload.sub " : "load.sub ") + I(v.ScopeIndex) + "," + sub);
                     return c;
                 }
-                return Compound(CompoundTable(t.Type)[SymbolTable.FLOAT.TypeIndex, value.evalType.TypeIndex], v, sub, expr, pushfinal);
+                return Compound(CompoundTable(t.Type)[SymbolTable.FLOAT.TypeIndex, value.evalType.TypeIndex], v, sub, expr, pushfinal, false);
             }
 
             // ^(op (ID | ^(EXPR ID)) value)
@@ -728,7 +740,7 @@ namespace Halcyon.Phlox.Compiler.Passes
                 if (pushfinal) c.Add((s.IsGlobal ? "gload " : "load ") + I(s.ScopeIndex));
                 return c;
             }
-            return Compound(CompoundTable(t.Type)[id.evalType.TypeIndex, value.evalType.TypeIndex], s, null, expr, pushfinal);
+            return Compound(CompoundTable(t.Type)[id.evalType.TypeIndex, value.evalType.TypeIndex], s, null, expr, pushfinal, value.evalType == SymbolTable.KEY);
         }
 
         private string[,] CompoundTable(int type)
@@ -743,7 +755,7 @@ namespace Halcyon.Phlox.Compiler.Passes
         }
 
         /// <summary>xxxa: load the target, the value (cast if needed), the operation, store, and load again if the value is used.</summary>
-        private static List<string> Compound(string template, VariableSymbol v, string sub, List<string> expr, bool pushfinal)
+        private static List<string> Compound(string template, VariableSymbol v, string sub, List<string> expr, bool pushfinal, bool valueIsKey)
         {
             // A missing template rendered as nothing (see Mapped).
             if (template == null) return new List<string>();
@@ -754,6 +766,8 @@ namespace Halcyon.Phlox.Compiler.Passes
             c.AddRange(expr);
             if (cast != null) c.Add(cast);
             c.Add(op);
+            // A key appended to a list stays a key in it.
+            if (template == "laa" && valueIsKey) c.Add("list.key -1");
             c.Add((v.IsGlobal ? "gstore" : "store") + target);
             if (pushfinal) c.Add(load);
             return c;

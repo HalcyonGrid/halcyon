@@ -719,6 +719,10 @@ namespace Halcyon.Phlox.VM
                         Op_Booleval();
                         break;
 
+                    case OpCode.list_key:
+                        Op_ListKey();
+                        break;
+
                     default:
                         throw new VMException("Unhandled opcode: " + opcode);
                 }

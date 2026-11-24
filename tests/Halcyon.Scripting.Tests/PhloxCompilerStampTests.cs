@@ -128,7 +128,7 @@ namespace Halcyon.Scripting.Tests
             Assert.That(saved.CompilerOutputVersion, Is.EqualTo(0));
             Assert.That(ScriptLoader.AcceptState(script, saved, UUID.Random(), 1), Is.SameAs(saved), "version 0 is compatible with version 1");
             Assert.That(CounterAfterLoad(script, Read(oldLayout), 1), Is.EqualTo(99), "restored, not started over");
-            Assert.That(PhloxConstants.CompilerOutputVersion, Is.EqualTo(1), "this is the first stamp: once it is bumped, the next test says what happens to version 0");
+            Assert.That(PhloxConstants.CompilerOutputVersion, Is.GreaterThan(1), "the stamp has been bumped since: the next tests say what happens to version 0 now");
         }
 
         // ---- a state of another version starts the script fresh ----------------------------------------------------------------------

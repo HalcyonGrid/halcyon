@@ -1178,6 +1178,15 @@ namespace Halcyon.Phlox.VM
             SafeOperandsPush(a.Append(b));
         }
 
+        /// <summary>list.key n: the list on top of the stack, with its entry n (negative: from the end) marked as a key.</summary>
+        private void Op_ListKey()
+        {
+            int index = this.GetIntOperand();
+            LSLList list = (LSLList)_state.Operands.Pop();
+
+            SafeOperandsPush(list.WithKey(index));
+        }
+
         private void Op_Jmp()
         {
             int index = this.GetIntOperand();
