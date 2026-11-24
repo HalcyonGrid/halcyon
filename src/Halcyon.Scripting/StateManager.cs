@@ -428,7 +428,11 @@ namespace Halcyon.Scripting
             return null;
         }
 
-        internal Halcyon.Phlox.VM.RuntimeState LoadStateFromPrim(UUID currId, UUID oldId, SceneObjectPart sop)
+        /// <summary>
+        /// The state the object carries for the script, read and left where it is: the loader reads it early (its compiler version says which compiled program to start on) and takes it off the
+        /// object, with <see cref="DiscardStateFromPrim"/>, only once the script has started. A script that does not start leaves its state on the object, to be written out with it.
+        /// </summary>
+        internal Halcyon.Phlox.VM.RuntimeState PeekStateFromPrim(UUID currId, UUID oldId, SceneObjectPart sop)
         {
             string oldIdState = null;
             string newIdState = null;
@@ -441,20 +445,36 @@ namespace Halcyon.Scripting
                 sop.ParentGroup.m_savedScriptState.TryGetValue(currId, out newIdState)))
             {
                 string state = oldIdState != null ? oldIdState : newIdState;
-
-                sop.ParentGroup.m_savedScriptState.Remove(oldIdState != null ? oldId : currId);
                 byte[] rawState = Convert.FromBase64String(state);
 
                 return DeserializeScriptState(currId, rawState);
             }
             else if (sop.HasSavedScriptStates &&
-                (sop.TryExtractSavedScriptState(oldId, out binaryState) ||
-                sop.TryExtractSavedScriptState(currId, out binaryState)))
+                (sop.PeekSavedScriptState(oldId, out binaryState) ||
+                sop.PeekSavedScriptState(currId, out binaryState)))
             {
                 return DeserializeScriptState(sop.UUID, binaryState);
             }
 
             return null;
+        }
+
+        /// <summary>Takes the state the object carries for the script off it (the one <see cref="PeekStateFromPrim"/> found: the same lookup order), because the script it belongs to has started.</summary>
+        internal void DiscardStateFromPrim(UUID currId, UUID oldId, SceneObjectPart sop)
+        {
+            if (sop.ParentGroup.m_savedScriptState != null &&
+                (sop.ParentGroup.m_savedScriptState.ContainsKey(oldId) || sop.ParentGroup.m_savedScriptState.ContainsKey(currId)))
+            {
+                sop.ParentGroup.m_savedScriptState.Remove(sop.ParentGroup.m_savedScriptState.ContainsKey(oldId) ? oldId : currId);
+            }
+            else if (sop.HasSavedScriptStates)
+            {
+                byte[] discarded;
+                if (!sop.TryExtractSavedScriptState(oldId, out discarded))
+                {
+                    sop.TryExtractSavedScriptState(currId, out discarded);
+                }
+            }
         }
 
         private static Halcyon.Phlox.VM.RuntimeState DeserializeScriptState(UUID currId, byte[] rawState)

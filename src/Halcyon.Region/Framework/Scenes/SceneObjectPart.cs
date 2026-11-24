@@ -5334,6 +5334,19 @@ namespace Halcyon.Region.Framework.Scenes
             _savedScriptStates = states;
         }
 
+        /// <summary>The saved state of the script, left on the part.</summary>
+        public bool PeekSavedScriptState(UUID scriptId, out byte[] binaryState)
+        {
+            if (_savedScriptStates != null && _savedScriptStates.TryGetValue(scriptId, out binaryState))
+            {
+                return true;
+            }
+
+            binaryState = null;
+            return false;
+        }
+
+        /// <summary>The saved state of the script, taken off the part.</summary>
         public bool TryExtractSavedScriptState(UUID scriptId, out byte[] binaryState)
         {
             if (_savedScriptStates != null && _savedScriptStates.TryGetValue(scriptId, out binaryState))
