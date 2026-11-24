@@ -204,10 +204,26 @@ answers (Halcyon's `llGetMass` is still kilograms, a hundred times Second Life's
 | `llGetMass()` in the root's script, `llGetObjectMass(llGetKey())`, `llGetMassMKS()` | the whole linkset | the same (375 kg for three 0.5 m boxes) |
 | `llSetPhysicsMaterial(DENSITY, ..., d)` in the **root's** script of a linkset | every prim of the linkset took density `d`: three boxes at 5000 weighed 1875 kg | only the root's prim does: 625 + 125 + 125 = 875 kg, as in Second Life (8.75 in its unit); the children keep their density |
 | the same in a **child's** script | every prim took it | only that child takes it |
-| `llSetPhysicsMaterial` with a friction, restitution or gravity multiplier, and the viewer's physics-shape edit of a linkset | every prim took the calling prim's whole material, which also overwrote a child's own values of what was not asked | the values asked for reach every prim as before; nothing else of any prim changes |
+| `llSetPhysicsMaterial` with a friction, restitution or gravity multiplier, and the viewer's physics-shape edit of a linkset | every prim took the calling prim's whole material, which also overwrote a child's own values of what was not asked | for the script call, **superseded by the next section** (every value is the calling prim's alone); for the viewer's physics-shape edit, the restitution it asks for reaches every prim and nothing else of any prim changes |
 
 Not changed: the avatar. `llGetObjectMass(llGetOwner())` answered 1.5023 in Second Life's unit (150 kg in Halcyon's) for the one avatar measured; Halcyon answers its character's mass (about 10 kg for a 1.8 m avatar, 0.01 for a
 child agent), which is also what pushes and jumps use. Second Life's depends on the avatar's size and shape by a rule that one sample does not show. `NULL_KEY` and a key of nothing answer 0 in both.
+
+## LSL behaviour changes: `llSetPhysicsMaterial` changes the calling prim alone (handoff brief 77)
+
+[compatibility.md](compatibility.md) row 77; [physics/adr/0005](physics/adr/0005-physx-behaviours-kept-are-fixed.md) "Amendment 2026-11-24 (calling prim)". No database upgrade, no setting, no stored data changes.
+**Owner rule (2026-11-24): a script function acts on the prim that holds the script unless it accepts a link number; one that accepts a link number does as the LSL wiki documents (`LINK_THIS`, `LINK_ROOT`, `LINK_SET`, `LINK_ALL_OTHERS`, `LINK_ALL_CHILDREN`, a link number).**
+`llSetPhysicsMaterial` and `llGetPhysicsMaterial` take no link number. Second Life was measured for the density only (the root's script sets the root's density and no other prim's; brief 75), and the same rule now holds for the other
+three values the mask names.
+
+| What a script does | A script saw before | A script sees now |
+| --- | --- | --- |
+| `llSetPhysicsMaterial(mask, gravity, restitution, friction, density)` from any prim of a linkset | the density went to the calling prim only; the **gravity multiplier, restitution and friction went to every prim of the linkset** | every value the mask names goes to the calling prim only, whether it is the root or a child; the other prims keep all of theirs |
+| `llGetPhysicsMaterial()` | the calling prim's own values | the same (a prim that was never given any answers the home values: gravity 1.0, restitution 0.5, friction 0.6, density 1000, as measured in Second Life for the root) |
+
+A script that set a friction or a restitution once from the root to make a whole object slippery or bouncy now has to set it from each prim (a script in each, or `PRIM_MATERIAL` through `llSetLinkPrimitiveParams` with a link number, which sets
+a material's friction and restitution on the prims it names). The gravity multiplier of an object is the root's (the object falls as one body): a gravity multiplier set from a child's script is kept for that prim and does not change how the
+object falls. The viewer's physics-shape edit is not changed (it acts on the viewer's selection, as before).
 
 ## Dead code removed before the 10.0 freeze (handoff brief 65)
 
