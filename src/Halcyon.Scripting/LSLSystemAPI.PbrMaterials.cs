@@ -565,7 +565,7 @@ namespace Halcyon.Scripting
                     res.Add(o.BaseColor != null ? o.BaseColor[3] : 1f);
                     res.Add(o.AlphaMode ?? 0);
                     res.Add(o.AlphaCutoff ?? 0.5f);
-                    res.Add(o.DoubleSided == true ? ScriptBaseClass.TRUE : ScriptBaseClass.FALSE);
+                    res.Add(o.DoubleSided == true ? 1 : 0);
                     break;
             }
         }
