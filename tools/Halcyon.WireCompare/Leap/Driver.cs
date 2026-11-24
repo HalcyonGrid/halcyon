@@ -164,6 +164,7 @@ namespace Halcyon.WireCompare.Leap
         private ChannelReader<LlsdMap> _startup;
         private CancellationTokenSource _runStop;
         private string _running;
+        private bool _stopPending;
         private int _runNumber;
         private int _runsInCommand;
         private int _sessionRuns;
@@ -205,9 +206,16 @@ namespace Halcyon.WireCompare.Leap
             }
             finally
             {
-                // A status left behind would say a viewer is in the world long after the driver is gone.
+                // A status left behind would say a viewer is in the world long after the driver is gone. The heartbeat and the in-world announcement are tasks of their own and may still be mid-write: the gate is taken, the status is
+                // closed (no later write is made) and only then removed.
                 if (_options.Directory != null)
-                    DriverStatus.Remove(_options.Directory, _instance);
+                {
+                    lock (_statusGate)
+                    {
+                        _statusClosed = true;
+                        DriverStatus.Remove(_options.Directory, _instance);
+                    }
+                }
             }
 
             if (!_options.Attended && code != Driver.Done && !_session.Ended)
@@ -359,6 +367,7 @@ namespace Halcyon.WireCompare.Leap
         }
 
         private readonly object _statusGate = new object();
+        private bool _statusClosed;
 
         private void WriteStatus(bool inWorld)
         {
@@ -366,6 +375,8 @@ namespace Halcyon.WireCompare.Leap
                 return;
             lock (_statusGate)
             {
+                if (_statusClosed)
+                    return;
                 _status.InWorld = inWorld;
                 _status.Grid = _gridLabel;
                 DateTime now = _options.UtcNow();
@@ -543,16 +554,24 @@ namespace Halcyon.WireCompare.Leap
                     return;
                 case "stop":
                     CancellationTokenSource stop;
+                    bool accepted;
                     lock (_gate)
+                    {
                         stop = _runStop;
-                    if (stop == null)
+                        // A run that is accepted (its slot is taken and its notice said) may not have been picked up by the main loop yet: the stop is kept for it, and is not lost to "nothing is running".
+                        accepted = stop == null && _running != null;
+                        if (accepted)
+                            _stopPending = true;
+                    }
+
+                    if (stop == null && !accepted)
                     {
                         await SayAsync("nothing is running", cancellation).ConfigureAwait(false);
                         return;
                     }
 
                     await SayAsync("stopping: the run will be marked incomplete", cancellation).ConfigureAwait(false);
-                    stop.Cancel();
+                    stop?.Cancel();
                     return;
                 case "list":
                     foreach (string line in List())
@@ -737,9 +756,11 @@ namespace Halcyon.WireCompare.Leap
                 _running = "check";
                 _runsInCommand = 1;
                 _runNumber = 1;
+                TakePendingStop(stop);
             }
 
             string grid = item.Bundle.Grid;
+            bool released = false;
             try
             {
                 CheckRunner runner = new CheckRunner(_api, new CheckRunnerOptions
@@ -758,8 +779,12 @@ namespace Halcyon.WireCompare.Leap
                 });
                 CheckRunResult result = await runner.RunAsync(item.Bundle, stop.Token).ConfigureAwait(false);
                 int complete = result.Runs.Count(r => r.Outcome == "complete");
-                await SayAsync("lsl-check done: " + complete.ToString(CultureInfo.InvariantCulture) + " of " + (result.Runs.Count + result.NotRun).ToString(CultureInfo.InvariantCulture) + " runs complete"
-                    + (result.NotRun > 0 ? ", " + result.NotRun.ToString(CultureInfo.InvariantCulture) + " not run" : string.Empty) + (result.Outcome != "complete" ? ", first problem: " + result.Outcome : string.Empty), cancellation).ConfigureAwait(false);
+                string done = "lsl-check done: " + complete.ToString(CultureInfo.InvariantCulture) + " of " + (result.Runs.Count + result.NotRun).ToString(CultureInfo.InvariantCulture) + " runs complete"
+                    + (result.NotRun > 0 ? ", " + result.NotRun.ToString(CultureInfo.InvariantCulture) + " not run" : string.Empty) + (result.Outcome != "complete" ? ", first problem: " + result.Outcome : string.Empty);
+                // The driver is free again before it says so (see ExecuteCommandAsync).
+                ReleaseRun(stop);
+                released = true;
+                await SayAsync(done, cancellation).ConfigureAwait(false);
             }
             catch (OperationCanceledException)
             {
@@ -780,11 +805,8 @@ namespace Halcyon.WireCompare.Leap
             }
             finally
             {
-                lock (_gate)
-                {
-                    _runStop = null;
-                    _running = null;
-                }
+                if (!released)
+                    ReleaseRun(stop);
             }
         }
 
@@ -823,8 +845,10 @@ namespace Halcyon.WireCompare.Leap
                 _runStop = stop;
                 _running = scenario.Name;
                 _runsInCommand = runs;
+                TakePendingStop(stop);
             }
 
+            bool released = false;
             try
             {
                 for (int run = 1; run <= runs && !stop.IsCancellationRequested; run++)
@@ -834,6 +858,13 @@ namespace Halcyon.WireCompare.Leap
                     _sessionRuns++;
                     string text = scenario.Name + " on " + _gridLabel + ": run " + run.ToString(CultureInfo.InvariantCulture) + " of " + runs.ToString(CultureInfo.InvariantCulture)
                         + (outcome.Complete ? " complete" : " INCOMPLETE (" + outcome.Reason + ")") + (outcome.ViewerRecords > 0 ? ", " + outcome.ViewerRecords.ToString(CultureInfo.InvariantCulture) + " viewer updates" : string.Empty);
+                    // The last notice of a command says the driver is free again, so it is free before the notice goes out: a command typed on seeing it is not told "busy".
+                    if (!outcome.Complete || run == runs)
+                    {
+                        ReleaseRun(stop);
+                        released = true;
+                    }
+
                     await SayAsync(text, cancellation).ConfigureAwait(false);
                     if (!outcome.Complete)
                         break;
@@ -849,10 +880,31 @@ namespace Halcyon.WireCompare.Leap
             }
             finally
             {
-                lock (_gate)
+                if (!released)
+                    ReleaseRun(stop);
+            }
+        }
+
+        /// <summary>Called under the gate by the run that has just taken the slot: a stop that came before it began ends it at once.</summary>
+        private void TakePendingStop(CancellationTokenSource stop)
+        {
+            if (_stopPending)
+            {
+                _stopPending = false;
+                stop.Cancel();
+            }
+        }
+
+        /// <summary>The driver takes no run any more: only the run that still holds the slot clears it (a command accepted after an early release owns it by then).</summary>
+        private void ReleaseRun(CancellationTokenSource stop)
+        {
+            lock (_gate)
+            {
+                if (_runStop == stop)
                 {
                     _runStop = null;
                     _running = null;
+                    _stopPending = false;
                 }
             }
         }
