@@ -462,6 +462,166 @@ namespace Halcyon.WireCompare.Tests
             Assert.That(Directory.GetFiles(_kit.Results).Select(Path.GetFileName), Is.EqualTo(new[] { "README.md" }));
         }
 
+        // ---- the first real run's findings: what is said about a run that did not complete ----
+
+        private (int code, string output, string error) GoOne(string id, string outcome, int lines = 0, bool deleted = true, int created = 3, int dropped = 0, string reason = null, string chat = null, bool nullReason = false)
+        {
+            return Go(Args(id, "--grid", "sl-beta"), run =>
+            {
+                if (chat != null)
+                    _kit.WriteChat(run, id, string.Empty, chat);
+                _kit.AppendLog(run, LslCheckKit.LogHeader(run, "sl-beta"), LslCheckKit.LogCheck(id, string.Empty, outcome, lines, deleted, created, dropped, reason, nullReason), LslCheckKit.LogOutcome(outcome));
+            });
+        }
+
+        [Test]
+        public void An_object_is_said_to_be_left_in_the_world_only_when_something_was_created_in_it_and_it_was_not_deleted()
+        {
+            var (_, output, _) = Go(Args("08-lsl-json", "63-lsl-gap", "--grid", "sl-beta"), run =>
+            {
+                _kit.AppendLog(run, LslCheckKit.LogHeader(run, "sl-beta"),
+                    LslCheckKit.LogCheck("08-lsl-json", string.Empty, "rez-failed", 0, deleted: false, created: 0, reason: "kit-folder-missing"),
+                    LslCheckKit.LogCheck("63-lsl-gap", string.Empty, "stopped", 0, deleted: false, created: 2),
+                    LslCheckKit.LogOutcome("rez-failed"));
+            });
+            Assert.That(output, Does.Contain("left in the world (delete by hand): halcyon-check 63-lsl-gap (63-lsl-gap)"));
+            Assert.That(output, Does.Not.Contain("halcyon-check 08-lsl-json"), "nothing was created for the run that never rezzed anything");
+        }
+
+        [Test]
+        public void No_object_is_left_in_the_world_when_nothing_was_created_or_it_was_deleted()
+        {
+            var (_, output, _) = GoOne("08-lsl-json", "rez-failed", 0, deleted: false, created: 0, reason: "kit-folder-missing");
+            Assert.That(output, Does.Not.Contain("left in the world"));
+            var (_, output2, _) = GoOne("63-lsl-gap", "fault", 0, deleted: true, created: 1, reason: "too-soon");
+            Assert.That(output2, Does.Not.Contain("left in the world"));
+        }
+
+        [Test]
+        public void A_missing_kit_folder_is_said_once_after_the_list_with_the_checks_it_stopped_and_the_way_out()
+        {
+            var (_, output, _) = Go(Args("08-lsl-json", "63-lsl-gap", "--grid", "sl-beta"), run =>
+            {
+                _kit.AppendLog(run, LslCheckKit.LogHeader(run, "sl-beta"),
+                    LslCheckKit.LogCheck("08-lsl-json", string.Empty, "rez-failed", 0, deleted: false, created: 0, reason: "kit-folder-missing"),
+                    LslCheckKit.LogCheck("63-lsl-gap", string.Empty, "rez-failed", 0, deleted: false, created: 0, reason: "kit-folder-missing"),
+                    LslCheckKit.LogOutcome("rez-failed"));
+            });
+            string sentence = "the kit folder \"Halcyon LSL checks\" was not found in My Inventory: nothing was rezzed for 08-lsl-json, 63-lsl-gap; make the folder (the guide's chapter on running the Second Life LSL checks) or run the checks that need no kit";
+            Assert.That(output, Does.Contain(sentence));
+            Assert.That(output.Split(sentence).Length, Is.EqualTo(2), "said once");
+            Assert.That(output, Does.Contain("08-lsl-json: rez-failed, nothing to parse"), "the line says the outcome; the sentence says why");
+            Assert.That(output, Does.Not.Contain("kit-folder-missing"));
+        }
+
+        [Test]
+        public void The_code_of_a_fault_or_a_failed_rez_is_printed_next_to_the_outcome_and_never_free_text()
+        {
+            var (_, output, _) = GoOne("08-lsl-json", "fault", 0, reason: "too-soon");
+            Assert.That(output, Does.Contain("08-lsl-json: fault (too-soon), nothing to parse"));
+            var (_, output2, _) = GoOne("63-lsl-gap", "rez-failed", 0, created: 0, reason: "kit-item-missing");
+            Assert.That(output2, Does.Contain("63-lsl-gap: rez-failed (kit-item-missing), nothing to parse"));
+            var (_, output3, _) = GoOne("08-lsl-json", "no-capability", 0, created: 0, reason: "no-capability");
+            Assert.That(output3, Does.Contain("08-lsl-json: no-capability (no-capability), nothing to parse"));
+        }
+
+        [Test]
+        public void A_log_of_an_older_driver_with_no_reason_and_a_reason_of_null_are_both_read_and_a_reason_outside_the_closed_set_is_never_shown()
+        {
+            var (_, older, _) = GoOne("08-lsl-json", "fault", 0);
+            Assert.That(older, Does.Contain("08-lsl-json: fault, nothing to parse"));
+            var (_, nulled, _) = GoOne("63-lsl-gap", "fault", 0, nullReason: true);
+            Assert.That(nulled, Does.Contain("63-lsl-gap: fault, nothing to parse"));
+            Assert.That(nulled, Does.Not.Contain("is not in the form"));
+            var (_, foreign, _) = GoOne("08-lsl-json", "fault", 0, reason: "kit folder not found");
+            Assert.That(foreign, Does.Contain("08-lsl-json: fault, nothing to parse"));
+            Assert.That(foreign, Does.Not.Contain("kit folder not found"));
+        }
+
+        [TestCase("stalled")]
+        [TestCase("incomplete")]
+        [TestCase("log-limit")]
+        public void A_run_the_patch_dropped_lines_of_says_how_many_and_that_it_is_the_chat_cap(string outcome)
+        {
+            var (_, output, _) = GoOne("63-lsl-gap", outcome, 4, dropped: 7, chat: "P|gap-probe 3|ready\nG|a|one\nD|%20debug\nG|a|two\n");
+            Assert.That(output, Does.Contain("63-lsl-gap: " + outcome + ", 4 lines kept as said"));
+            Assert.That(output, Does.Contain("; the viewer dropped 7 lines (its chat cap)"));
+            Assert.That(output, Does.Not.Contain("no line for"));
+        }
+
+        [Test]
+        public void A_stalled_run_that_dropped_nothing_says_how_long_it_heard_nothing_and_a_timeout_says_neither()
+        {
+            var (_, output, _) = GoOne("08-lsl-json", "stalled", 0);
+            Assert.That(output, Does.Contain("08-lsl-json: stalled, no chat file or an empty one: nothing to parse; no line for 60 s after the last one"), "the check's own stall_seconds");
+            Assert.That(output, Does.Not.Contain("dropped"));
+            var (_, timeout, _) = GoOne("63-lsl-gap", "timeout", 0, dropped: 5);
+            Assert.That(timeout, Does.Not.Contain("dropped 5").And.Not.Contain("its chat cap").And.Not.Contain("no line for"));
+        }
+
+        /// <summary>The probe of 52 as the owner has it: no case file, so there is nothing to count answers against.</summary>
+        private void LimitsWithNoCases()
+        {
+            File.WriteAllText(Path.Combine(_kit.Checks, "requests", "52-object-limits", "check.json"), LslCheckKit.Json("52-object-limits", "probe", o =>
+            {
+                o["probe"] = "requests/52-object-limits/limits-probe.lsl";
+                o["cases"] = new System.Text.Json.Nodes.JsonArray();
+                o["ready"] = "P|";
+                o["end"] = "E|";
+                o["runs"] = new System.Text.Json.Nodes.JsonArray(new System.Text.Json.Nodes.JsonObject { ["suffix"] = "-run1" }, new System.Text.Json.Nodes.JsonObject { ["suffix"] = "-run2" });
+                o["order"] = 80;
+            }));
+        }
+
+        [Test]
+        public void A_probe_with_no_case_file_says_its_line_count_and_not_answers_cases_self_test_and_known_answers_and_the_register_says_the_same()
+        {
+            LimitsWithNoCases();
+            var (code, output, _) = Go(Args("52-object-limits", "--grid", "sl"), run =>
+            {
+                _kit.WriteChat(run, "52-object-limits", "-run1", "P|limits 2|ready\nL|a|1\nL|b|2\nE|2|0\n");
+                _kit.AppendLog(run, LslCheckKit.LogHeader(run, "sl"), LslCheckKit.LogCheck("52-object-limits", "-run1", "complete", 4));
+                _kit.WriteChat(run, "52-object-limits", "-run2", "P|limits 2|ready\nL|a|1\nL|b|2\nL|c|3\nE|3|0\n");
+                _kit.AppendLog(run, LslCheckKit.LogCheck("52-object-limits", "-run2", "complete", 5), LslCheckKit.LogOutcome("complete"));
+            });
+            Assert.That(code, Is.Zero, output);
+            Assert.That(output, Does.Contain("52-object-limits-run1: complete, 4 lines, fixture: none, 52-object-limits-run1-2026-11-23.json"));
+            Assert.That(output, Does.Contain("52-object-limits-run2: complete, 5 lines, fixture: none, 52-object-limits-run2-2026-11-23.json"));
+            Assert.That(output, Does.Not.Contain("0 answers").And.Not.Contain("0/0").And.Not.Contain("self-test none"));
+            string line = File.ReadAllLines(Path.Combine(_kit.Results, "README.md")).Single(l => l.Contains("52-object-limits"));
+            Assert.That(line, Does.Contain("**Run** (2026-11-23, halcyon-wire lsl-check): run1: 4 lines, complete and run2: 5 lines, complete; before: **Run** (2026-11-19), partly open"));
+            Assert.That(line, Does.Not.Contain("cases").And.Not.Contain("known answers"));
+        }
+
+        [Test]
+        public void A_probe_with_no_case_file_is_marked_only_when_it_kept_a_line_and_its_end_line_came()
+        {
+            LimitsWithNoCases();
+            string before = File.ReadAllText(Path.Combine(_kit.Results, "README.md"));
+            // The end line never came: not marked.
+            var (_, noEnd, _) = Go(Args("52-object-limits", "--grid", "sl"), run =>
+            {
+                _kit.WriteChat(run, "52-object-limits", "-run1", "P|limits 2|ready\nL|a|1\n");
+                _kit.AppendLog(run, LslCheckKit.LogHeader(run, "sl"), LslCheckKit.LogCheck("52-object-limits", "-run1", "complete", 2));
+                _kit.WriteChat(run, "52-object-limits", "-run2", "P|limits 2|ready\nL|a|1\n");
+                _kit.AppendLog(run, LslCheckKit.LogCheck("52-object-limits", "-run2", "complete", 2), LslCheckKit.LogOutcome("complete"));
+            });
+            Assert.That(noEnd, Does.Contain("(the chat has no complete end)"));
+            Assert.That(File.ReadAllText(Path.Combine(_kit.Results, "README.md")), Is.EqualTo(before), "an end line that never arrived marks nothing");
+
+            // The end line is in the chat file but the log says no line was kept: not marked either.
+            _clock = _clock.AddMinutes(30);
+            var (_, noLines, _) = Go(Args("52-object-limits", "--grid", "sl"), run =>
+            {
+                _kit.WriteChat(run, "52-object-limits", "-run1", "E|0|0\n");
+                _kit.AppendLog(run, LslCheckKit.LogHeader(run, "sl"), LslCheckKit.LogCheck("52-object-limits", "-run1", "complete", 0));
+                _kit.WriteChat(run, "52-object-limits", "-run2", "E|0|0\n");
+                _kit.AppendLog(run, LslCheckKit.LogCheck("52-object-limits", "-run2", "complete", 0), LslCheckKit.LogOutcome("complete"));
+            });
+            Assert.That(noLines, Does.Contain("52-object-limits-run1: complete, 0 lines"));
+            Assert.That(File.ReadAllText(Path.Combine(_kit.Results, "README.md")), Is.EqualTo(before), "a run that kept no line marks nothing");
+        }
+
         // ---- a check with two runs ----
 
         private Action<string> Limits(string suffix, bool final)

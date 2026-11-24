@@ -69,6 +69,30 @@ namespace Halcyon.WireCompare.Tests
         }
 
         [Test]
+        public void The_chapter_says_the_put_retry_rule_the_reason_field_and_what_the_summary_says_of_a_run_that_ended_short()
+        {
+            string chapter = Regex.Replace(Chapter(), @"\s+", " ");
+            foreach (string said in new[]
+            {
+                "A put answered `too soon` is not a refusal", "about 1.2 seconds", "at most ten sends or 20 seconds", "never counts toward the stop after two refused puts", "at least 1.1 seconds",
+                "and a `reason`: null, or one code of the closed set above", "a log of an older driver has no `reason`",
+                "`fault (too-soon)`", "`kit-folder-missing`", "`the viewer dropped N lines (its chat cap)`", "`no line for <stall_seconds> s after the last one`", "`<n> lines`", "at most 500 lines a second an object", "at most 500 a second an object",
+            })
+                Assert.That(chapter, Does.Contain(said), said);
+            Assert.That(chapter, Does.Not.Contain("at most 20 a second"));
+        }
+
+        [Test]
+        public void The_put_retry_bounds_of_the_runner_are_the_ones_the_chapter_gives()
+        {
+            CheckTimings t = new CheckTimings();
+            Assert.That(t.PutTooSoonInterval, Is.EqualTo(TimeSpan.FromMilliseconds(1200)));
+            Assert.That(t.PutTooSoonTries, Is.EqualTo(10));
+            Assert.That(t.PutTooSoonLimit, Is.EqualTo(TimeSpan.FromSeconds(20)));
+            Assert.That(t.PutSpacing, Is.EqualTo(TimeSpan.FromMilliseconds(1100)));
+        }
+
+        [Test]
         public void The_chapter_says_what_is_verified_what_is_not_and_that_there_is_no_unattended_start()
         {
             string chapter = Chapter();

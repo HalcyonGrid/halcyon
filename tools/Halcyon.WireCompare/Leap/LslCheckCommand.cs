@@ -741,6 +741,15 @@ namespace Halcyon.WireCompare.Leap
             public int Lines;
             public bool Good;
 
+            /// <summary>What the driver's check line says it created (items put into the object), how many chat lines the viewer and the driver dropped, and the code of what ended it (a code of the closed set, or null).</summary>
+            public int Created;
+
+            public int Dropped;
+            public string Reason;
+
+            /// <summary>The outcome as a summary line says it: a fault, a failed rez or a missing capability carries its code (never the viewer's words). A missing kit folder is said in a sentence of its own after the list, so its code is not repeated.</summary>
+            public string OutcomeText => Reason != null && CheckLogSchema.OutcomesWithReason.Contains(Outcome) && !(Outcome == "rez-failed" && Reason == "kit-folder-missing") ? Outcome + " (" + Reason + ")" : Outcome;
+
             /// <summary>The results file's name (a results or a lines file), or null.</summary>
             public IReadOnlyList<string> Files = Array.Empty<string>();
 
@@ -875,8 +884,15 @@ namespace Halcyon.WireCompare.Leap
                     Outcome = outcome,
                     Lines = e.GetProperty("lines").GetInt32(),
                     Deleted = e.GetProperty("deleted").ValueKind == JsonValueKind.True,
+                    Created = e.TryGetProperty("created", out JsonElement created) && created.ValueKind == JsonValueKind.Number && created.TryGetInt32(out int c) ? Math.Max(0, c) : 0,
+                    Dropped = e.TryGetProperty("dropped", out JsonElement dropped) && dropped.ValueKind == JsonValueKind.Number && dropped.TryGetInt32(out int d) ? Math.Max(0, d) : 0,
+                    // A log of an older driver has no reason; a reason outside the closed set of codes is never shown (a line's words are the driver's, and the set is the tool's).
+                    Reason = e.TryGetProperty("reason", out JsonElement reason) && reason.ValueKind == JsonValueKind.String && HarnessCodes.All.Contains(reason.GetString()) ? reason.GetString() : null,
                 };
                 ProcessRun(s, report, viewerBuild);
+                string said = DroppedOrStalled(report, spec);
+                if (said != null && report.Line != null)
+                    report.Line += "; " + said;
                 reports.Add(report);
                 s.Output.WriteLine(report.Line);
                 foreach (string extra in report.Extra)
@@ -888,6 +904,18 @@ namespace Halcyon.WireCompare.Leap
                 s.Output.WriteLine("A line of the check log is not in the form this tool reads and is ignored.");
                 return true;
             }
+        }
+
+        /// <summary>What a run that ended short is said to have lost: the lines the viewer dropped (its chat cap), or, for a stall that dropped nothing, how long nothing came. Null for any other outcome.</summary>
+        private static string DroppedOrStalled(RunReport r, LslCheckSpec spec)
+        {
+            if (r.Outcome is not ("stalled" or "incomplete" or "log-limit"))
+                return null;
+            if (r.Dropped > 0)
+                return "the viewer dropped " + r.Dropped.ToString(CultureInfo.InvariantCulture) + " lines (its chat cap)";
+            if (r.Outcome == "stalled")
+                return "no line for " + spec.StallSeconds.ToString(CultureInfo.InvariantCulture) + " s after the last one";
+            return null;
         }
 
         private static string ChatName(Session s, RunReport r)
@@ -912,13 +940,13 @@ namespace Halcyon.WireCompare.Leap
 
             if (!Parseable.Contains(r.Outcome))
             {
-                r.Line = label + ": " + r.Outcome + ", nothing to parse" + (r.Outcome == "uncompiled" || r.Outcome == "no-start" ? " (the script did not start)" : string.Empty);
+                r.Line = label + ": " + r.OutcomeText + ", nothing to parse" + (r.Outcome == "uncompiled" || r.Outcome == "no-start" ? " (the script did not start)" : string.Empty);
                 return;
             }
 
             if (!hasChat)
             {
-                r.Line = label + ": " + r.Outcome + ", no chat file or an empty one: nothing to parse";
+                r.Line = label + ": " + r.OutcomeText + ", no chat file or an empty one: nothing to parse";
                 return;
             }
 
@@ -944,7 +972,7 @@ namespace Halcyon.WireCompare.Leap
             List<string> casePaths = caseFiles.Select(f => LslCatalogue.ResolveFile(s.Catalogue.Directory, f)).ToList();
             if (casePaths.Any(p => p == null))
             {
-                r.Line = label + ": " + r.Outcome + ", a case file cannot be found any more: nothing to parse; the chat file is kept: " + chat;
+                r.Line = label + ": " + r.OutcomeText + ", a case file cannot be found any more: nothing to parse; the chat file is kept: " + chat;
                 return;
             }
 
@@ -958,7 +986,7 @@ namespace Halcyon.WireCompare.Leap
             }
             catch (Exception e) when (e is IOException or UnauthorizedAccessException)
             {
-                r.Line = label + ": " + r.Outcome + ", the results file cannot be made in the results folder";
+                r.Line = label + ": " + r.OutcomeText + ", the results file cannot be made in the results folder";
                 return;
             }
 
@@ -992,7 +1020,7 @@ namespace Halcyon.WireCompare.Leap
                 {
                 }
 
-                r.Line = label + ": " + r.Outcome + ", the helper could not parse the chat file (" + (!result.Started ? "it did not start: check --python" : result.TimedOut ? "it took more than 60 seconds" : "exit " + result.ExitCode.ToString(CultureInfo.InvariantCulture)) + "); the chat file is kept: " + chat;
+                r.Line = label + ": " + r.OutcomeText + ", the helper could not parse the chat file (" + (!result.Started ? "it did not start: check --python" : result.TimedOut ? "it took more than 60 seconds" : "exit " + result.ExitCode.ToString(CultureInfo.InvariantCulture)) + "); the chat file is kept: " + chat;
                 return;
             }
 
@@ -1031,9 +1059,22 @@ namespace Halcyon.WireCompare.Leap
 
             bool outcomeComplete = r.Outcome == "complete";
             bool selfOk = !parsed.SelfTestRan || parsed.SelfTestPassed;
-            r.Good = outcomeComplete && parsed.Complete && selfOk && parsed.Missing.Count == 0 && passed == knownTotal;
+            // A probe with no case file has nothing to count answers against: it says how many lines it kept, and it is marked only when it kept at least one.
+            bool noCases = r.Spec.Kind == "probe" && casePaths.Count == 0;
+            r.Good = outcomeComplete && parsed.Complete && selfOk && parsed.Missing.Count == 0 && passed == knownTotal && (!noCases || r.Lines > 0);
+            string lineCount = r.Lines.ToString(CultureInfo.InvariantCulture) + " lines";
+            if (noCases)
+            {
+                r.Line = label + ": " + r.OutcomeText + (outcomeComplete && !parsed.Complete ? " (the chat has no complete end)" : string.Empty) + ", " + lineCount + ", fixture: " + fixture + ", " + name;
+                if (!selfOk)
+                    extra.Insert(0, "SETUP FAILED: the self-test did not pass, so this run says nothing about Second Life; the register is not marked");
+                r.Extra = extra;
+                r.RegisterPiece = (r.Suffix.Length > 0 ? r.Suffix.TrimStart('-') + ": " : string.Empty) + lineCount + ", complete";
+                return;
+            }
+
             string answeredText = parsed.HadCases ? answered.ToString(CultureInfo.InvariantCulture) + "/" + asked.ToString(CultureInfo.InvariantCulture) : parsed.Answers.Count.ToString(CultureInfo.InvariantCulture) + " answers";
-            r.Line = label + ": " + r.Outcome + (outcomeComplete && !parsed.Complete ? " (the chat has no complete end)" : string.Empty) + ", " + answeredText + ", self-test " + selfTest
+            r.Line = label + ": " + r.OutcomeText + (outcomeComplete && !parsed.Complete ? " (the chat has no complete end)" : string.Empty) + ", " + answeredText + ", self-test " + selfTest
                 + ", known answers " + passed.ToString(CultureInfo.InvariantCulture) + "/" + knownTotal.ToString(CultureInfo.InvariantCulture) + ", fixture: " + fixture + ", " + name;
             if (!selfOk)
                 extra.Insert(0, "SETUP FAILED: the self-test did not pass, so this run says nothing about Second Life; the register is not marked");
@@ -1095,14 +1136,14 @@ namespace Halcyon.WireCompare.Leap
                 using (FileStream stubFile = new FileStream(Path.Combine(s.ResultsDirectory, stubName), FileMode.Open, FileAccess.Write, FileShare.None))
                     stubFile.Write(new UTF8Encoding(false).GetBytes(stub));
                 r.Files = new[] { linesName, stubName };
-                r.Good = r.Outcome == "complete";
-                r.Line = label + ": " + r.Outcome + ", " + r.Lines.ToString(CultureInfo.InvariantCulture) + " lines kept as said, " + linesName + " and " + stubName + "; the steps by hand are in " + stubName;
+                r.Good = r.Outcome == "complete" && r.Lines > 0;
+                r.Line = label + ": " + r.OutcomeText + ", " + r.Lines.ToString(CultureInfo.InvariantCulture) + " lines kept as said, " + linesName + " and " + stubName + "; the steps by hand are in " + stubName;
                 r.RegisterPiece = "script part complete, " + r.Lines.ToString(CultureInfo.InvariantCulture) + " lines kept as said (" + linesName + ")";
                 r.Extra = new[] { "by hand: " + r.Spec.Manual };
             }
             catch (Exception e) when (e is IOException or UnauthorizedAccessException)
             {
-                r.Line = label + ": " + r.Outcome + ", the lines file cannot be made in the results folder";
+                r.Line = label + ": " + r.OutcomeText + ", the lines file cannot be made in the results folder";
             }
         }
 
@@ -1168,9 +1209,13 @@ namespace Halcyon.WireCompare.Leap
 
             foreach (string note in notes.Where(n => !string.IsNullOrEmpty(n)))
                 output.WriteLine("  " + note);
-            List<string> left = reports.Where(r => !r.Deleted).Select(r => ObjectName(r.Spec) + " (" + r.Spec.Id + r.Suffix + ")").ToList();
+            // An object is left in the world when something was created in it and it was not deleted: a run that never rezzed anything (created 0) left nothing, whatever the removal said.
+            List<string> left = reports.Where(r => !r.Deleted && r.Created > 0).Select(r => ObjectName(r.Spec) + " (" + r.Spec.Id + r.Suffix + ")").ToList();
             if (left.Count > 0)
                 output.WriteLine("left in the world (delete by hand): " + string.Join("; ", left));
+            List<string> noKit = reports.Where(r => r.Outcome == "rez-failed" && r.Reason == "kit-folder-missing").Select(r => r.Spec.Id + r.Suffix).ToList();
+            if (noKit.Count > 0)
+                output.WriteLine("the kit folder \"Halcyon LSL checks\" was not found in My Inventory: nothing was rezzed for " + string.Join(", ", noKit) + "; make the folder (the guide's chapter on running the Second Life LSL checks) or run the checks that need no kit");
             List<string> byHand = s.Specs.Where(c => !c.Manual.StartsWith("none", StringComparison.Ordinal)).Select(c => c.Id + ": " + c.Manual).ToList();
             if (s.RegisterRows != null)
             {

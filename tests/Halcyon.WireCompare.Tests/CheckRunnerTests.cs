@@ -213,7 +213,7 @@ namespace Halcyon.WireCompare.Tests
             }
 
             Assert.That(h.Chat("08-lsl-json"), Does.Contain("Hidden%20Valley"), "the owner's own results file holds what the harness said");
-            string[] keys = { "type", "schema", "run", "grid", "viewer", "attended", "id", "suffix", "outcome", "lines", "debug", "dropped", "puts", "created", "compiled", "compile_errors", "seconds", "deleted" };
+            string[] keys = { "type", "schema", "run", "grid", "viewer", "attended", "id", "suffix", "outcome", "lines", "debug", "dropped", "puts", "created", "compiled", "compile_errors", "seconds", "deleted", "reason" };
             foreach (JsonElement line in h.Log())
             {
                 foreach (JsonProperty p in line.EnumerateObject())
@@ -499,8 +499,117 @@ namespace Halcyon.WireCompare.Tests
             DateTime start = g.Clock.Now;
             CheckRunResult stuck = await g.Run(Bundle());
             Assert.That(stuck.Runs.Single().Outcome, Is.EqualTo("fault"));
-            Assert.That(g.Clock.Now - start, Is.GreaterThanOrEqualTo(TimeSpan.FromSeconds(30)).And.LessThan(TimeSpan.FromSeconds(40)));
+            Assert.That(g.Clock.Now - start, Is.GreaterThanOrEqualTo(TimeSpan.FromSeconds(29)).And.LessThan(TimeSpan.FromSeconds(40)), "thirty seconds, the sends being spaced by 1.1 s: the last one is at 29.7 s");
             Assert.That(before, Is.Not.EqualTo(default(DateTime)));
+        }
+
+        // ---- the patch's one-second rule between puts, and the reason of a check line ----
+
+        [Test]
+        public async Task A_put_that_is_too_soon_is_waited_for_and_sent_again_and_the_log_counts_the_real_puts()
+        {
+            await using RunnerHarness h = await RunnerHarness.Create(f => f.FailTimes("harness_put", "too soon", 1));
+            DateTime before = h.Clock.Now;
+            CheckRunResult result = await h.Run(Bundle());
+            Assert.That(result.Outcome, Is.EqualTo("complete"));
+            Assert.That(h.Viewer.HarnessRequests.Count(r => r.Op == "harness_put"), Is.EqualTo(4), "the first put was sent twice");
+            string[] puts = h.Viewer.HarnessRequests.Where(r => r.Op == "harness_put").Select(r => (string)r.Data["name"]).ToArray();
+            Assert.That(puts, Is.EqualTo(new[] { "cases-00", "cases-00", "cases-01", "harness" }), "the same put again, then the rest in order");
+            JsonElement check = h.Log()[1];
+            Assert.That(check.GetProperty("puts").GetInt32(), Is.EqualTo(3), "only the puts the viewer took");
+            Assert.That(check.GetProperty("created").GetInt32(), Is.EqualTo(3));
+            Assert.That(check.GetProperty("reason").ValueKind, Is.EqualTo(JsonValueKind.Null));
+            Assert.That(h.Clock.Now - before, Is.GreaterThanOrEqualTo(TimeSpan.FromSeconds(1.2)), "about 1.2 s were waited");
+        }
+
+        [Test]
+        public async Task A_put_that_is_too_soon_for_ever_ends_as_a_fault_after_ten_sends_and_is_never_a_refusal_that_stops_the_bundle()
+        {
+            await using RunnerHarness h = await RunnerHarness.Create(f => f.FailTimes("harness_put", "too soon", 10_000));
+            DateTime before = h.Clock.Now;
+            CheckRunResult result = await h.Run(Bundle(b => ((List<object>)b["checks"]).AddRange(new[] { TestBundles.Check("16-environment"), TestBundles.Check("17-gltf") })));
+            Assert.That(result.Runs.Select(r => r.Outcome + ":" + r.Code), Is.EqualTo(new[] { "fault:too-soon", "fault:too-soon", "fault:too-soon" }));
+            Assert.That(result.NotRun, Is.Zero, "too soon is not a refused upload: the bundle is not stopped");
+            Assert.That(h.Viewer.HarnessRequests.Count(r => r.Op == "harness_put"), Is.EqualTo(30), "ten sends a run, never an endless loop");
+            Assert.That(h.Clock.Now - before, Is.LessThan(TimeSpan.FromSeconds(120)));
+            List<JsonElement> checks = h.Log().Where(l => l.GetProperty("type").GetString() == "check").ToList();
+            Assert.That(checks.Select(c => c.GetProperty("reason").GetString()), Is.All.EqualTo("too-soon"));
+            Assert.That(checks.Select(c => c.GetProperty("puts").GetInt32()), Is.All.Zero);
+            Assert.That(h.Viewer.HarnessObjects, Is.Empty, "every object is still removed");
+        }
+
+        [Test]
+        public async Task Consecutive_puts_are_spaced_by_at_least_one_and_a_tenth_of_a_second()
+        {
+            await using RunnerHarness spaced = await RunnerHarness.Create();
+            DateTime before = spaced.Clock.Now;
+            await spaced.Run(Bundle());
+            TimeSpan withSpacing = spaced.Clock.Now - before;
+            await using RunnerHarness none = await RunnerHarness.Create();
+            DateTime start = none.Clock.Now;
+            await none.Run(Bundle(), default, none.Options(timings: new CheckTimings { PutSpacing = TimeSpan.Zero }));
+            TimeSpan without = none.Clock.Now - start;
+            Assert.That(withSpacing - without, Is.GreaterThanOrEqualTo(TimeSpan.FromSeconds(2.1)), "three puts have two gaps of 1.1 s");
+        }
+
+        [Test]
+        public async Task The_check_line_names_what_ended_a_fault_a_failed_rez_and_a_missing_capability_with_a_code_and_never_the_viewers_words()
+        {
+            await using RunnerHarness h = await RunnerHarness.Create(f => f.KitState = "absent");
+            await h.Run(Bundle(null, KitCheck("17-gltf", "gltf-kit")));
+            JsonElement rezFailed = h.Log()[1];
+            Assert.That(rezFailed.GetProperty("outcome").GetString(), Is.EqualTo("rez-failed"));
+            Assert.That(rezFailed.GetProperty("reason").GetString(), Is.EqualTo("kit-folder-missing"));
+            Assert.That(rezFailed.GetProperty("created").GetInt32(), Is.Zero);
+            Assert.That(File.ReadAllText(Path.Combine(h.Directory, TestBundles.Run + ".check.jsonl")), Does.Not.Contain("kit folder not found"));
+
+            await using RunnerHarness g = await RunnerHarness.Create(f => f.PutDeferredError = "refused");
+            await g.Run(Bundle());
+            Assert.That(g.Log()[1].GetProperty("reason").GetString(), Is.EqualTo("refused"));
+
+            await using RunnerHarness w = await RunnerHarness.Create(f => f.FailTimes("harness_put", "a sentence of a newer patch", 1));
+            await w.Run(Bundle());
+            Assert.That(w.Log()[1].GetProperty("reason").GetString(), Is.EqualTo("refused"), "an unknown sentence is a refusal, whatever it says");
+            Assert.That(File.ReadAllText(Path.Combine(w.Directory, TestBundles.Run + ".check.jsonl")), Does.Not.Contain("newer patch"));
+
+            await using RunnerHarness n = await RunnerHarness.Create(f => f.CreateItemCapability = false);
+            await n.Run(Bundle(null, TestBundles.Check("08-lsl-json")));
+            JsonElement noCapability = n.Log()[1];
+            Assert.That(noCapability.GetProperty("outcome").GetString(), Is.EqualTo("no-capability"));
+            Assert.That(noCapability.GetProperty("reason").GetString(), Is.EqualTo("no-capability"));
+        }
+
+        [Test]
+        public async Task A_complete_or_stalled_run_has_a_null_reason()
+        {
+            await using RunnerHarness h = await RunnerHarness.Create(f => f.TouchLines.RemoveAt(2));
+            await h.Run(Bundle(b =>
+            {
+                TestBundles.First(b)["seconds"] = 3600;
+                TestBundles.First(b)["stall_seconds"] = 10;
+            }));
+            JsonElement check = h.Log()[1];
+            Assert.That(check.GetProperty("outcome").GetString(), Is.EqualTo("stalled"));
+            Assert.That(check.GetProperty("reason").ValueKind, Is.EqualTo(JsonValueKind.Null));
+        }
+
+        [Test]
+        public void The_check_log_writes_a_reason_only_from_the_closed_set_of_codes_and_an_error_never_shows_the_value()
+        {
+            string run = TestBundles.Run;
+            foreach (string code in HarnessCodes.All)
+            {
+                using StringWriter good = new StringWriter();
+                using CheckLogWriter w = new CheckLogWriter(good, run, "halcyon", "Firestorm-private 7.3.0.263231956", true);
+                w.Check("08-lsl-json", string.Empty, "fault", 0, 0, 0, 0, 0, null, 0, 1, true, code);
+                Assert.That(good.ToString(), Does.Contain("\"reason\":\"" + code + "\""));
+            }
+
+            using StringWriter bad = new StringWriter();
+            using CheckLogWriter writer = new CheckLogWriter(bad, run, "halcyon", "Firestorm-private 7.3.0.263231956", true);
+            InvalidOperationException e = Assert.Throws<InvalidOperationException>(() => writer.Check("08-lsl-json", string.Empty, "fault", 0, 0, 0, 0, 0, null, 0, 1, true, "kit folder not found"));
+            Assert.That(e.Message, Does.Not.Contain("kit folder not found"));
+            Assert.That(bad.ToString(), Does.Not.Contain("kit folder"));
         }
 
         [Test]
