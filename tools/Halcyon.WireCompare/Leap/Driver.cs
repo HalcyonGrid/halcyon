@@ -763,6 +763,15 @@ namespace Halcyon.WireCompare.Leap
             bool released = false;
             try
             {
+                if (stop.IsCancellationRequested)
+                {
+                    // The owner's stop came before the check began (it was accepted, and the stop was kept for it).
+                    ReleaseRun(stop);
+                    released = true;
+                    await SayAsync("lsl-check done: 0 runs complete, first problem: stopped", cancellation).ConfigureAwait(false);
+                    return;
+                }
+
                 CheckRunner runner = new CheckRunner(_api, new CheckRunnerOptions
                 {
                     Directory = _options.Directory,
@@ -851,6 +860,15 @@ namespace Halcyon.WireCompare.Leap
             bool released = false;
             try
             {
+                if (stop.IsCancellationRequested)
+                {
+                    // The owner's stop came before the run began (it was accepted, and the stop was kept for it): it is over before its first step, and says so as a stopped run does.
+                    ReleaseRun(stop);
+                    released = true;
+                    await SayAsync(scenario.Name + " on " + _gridLabel + ": run 1 of " + runs.ToString(CultureInfo.InvariantCulture) + " INCOMPLETE (stopped)", cancellation).ConfigureAwait(false);
+                    return;
+                }
+
                 for (int run = 1; run <= runs && !stop.IsCancellationRequested; run++)
                 {
                     _runNumber = run;
