@@ -18,6 +18,8 @@ namespace Halcyon.Scripting
         public LSL_List llList2ListSlice(LSL_List src, int start_index, int end_index, int stride, int slice_index)
         {
             int length = src.Length;
+            if (stride == 0)
+                return new LSL_List();   // Second Life (beta grid, case slice-0-m1-0-0): the empty list; a negative stride was not measured and is read as 1
             if (stride < 1)
                 stride = 1;
             long slice = slice_index < 0 ? (long)slice_index + stride : slice_index;
@@ -39,31 +41,34 @@ namespace Halcyon.Scripting
             return new LSL_List(result.ToArray());
         }
 
-        /// <summary>One entry of each stride that starts in [from, to], the strides counted from <paramref name="from"/>; an entry that is not in the list is left out.</summary>
+        /// <summary>
+        /// One entry of each stride, the strides counted from <paramref name="from"/>; the entry must lie in [from, to] (Second Life, beta grid, case slice-0-3-3-1: with an end of 3 the stride that
+        /// starts at 3 does not give its entry 4) and in the list.
+        /// </summary>
         private static void TakeSlices(List<object> result, object[] data, long from, long to, int stride, long slice)
         {
             long first = from;
             if (from + slice < 0)
                 first = from + ((-(from + slice) + stride - 1) / stride) * stride;
-            for (long p = first; p <= to && p + slice < data.Length; p += stride)
+            for (long p = first; p + slice <= to && p + slice < data.Length; p += stride)
                 result.Add(data[p + slice]);
         }
 
         public int llListFindStrided(LSL_List src, LSL_List test, int start_index, int end_index, int stride)
         {
-            if (test.Length == 0)
-                return 0;
             int length = src.Length;
             if (stride < 1)
                 stride = 1;
 
             long from = start_index < 0 ? (long)start_index + length : start_index;
+            if (from < 0)
+                return -1;   // Second Life (beta grid, case findstrided-start-m20): a start before the list finds nothing
             long to = end_index < 0 ? (long)end_index + length : end_index;
             if (to >= length)
                 to = length - 1;
+            if (test.Length == 0)
+                return from <= to ? (int)from : -1;   // an empty test matches where the range starts (case findstrided-empty-test: start 3 gives 3); in an empty list there is no range
             long first = from;
-            if (from < 0)
-                first = from + ((-from + stride - 1) / stride) * stride;
 
             // A match lies wholly inside the range, and starts on a position of the stride.
             for (long p = first; p + test.Length - 1 <= to; p += stride)
@@ -86,13 +91,13 @@ namespace Halcyon.Scripting
 
         public int llListFindListNext(LSL_List src, LSL_List test, int instance)
         {
+            if (src.Length == 0)
+                return -1;   // Second Life (beta grid, case findnext-empty-both): nothing matches in an empty list, not even an empty test
             if (test.Length == 0)
             {
-                // The wiki: an empty test list matches everywhere, so the instance is the index (and an empty list's is 0).
-                if (src.Length == 0)
-                    return 0;
+                // An empty test list matches everywhere, so the instance is the index, no further than the end of the list (case findnext-empty-test-9: instance 9 of three gives 3).
                 if (instance >= 0)
-                    return instance;
+                    return Math.Min(instance, src.Length);
                 long fromEnd = (long)src.Length + instance;
                 return fromEnd >= 0 ? (int)fromEnd : -1;
             }
@@ -135,7 +140,7 @@ namespace Halcyon.Scripting
                 return new LSL_List();
             int keyColumn = (int)key;
             int records = length / stride;
-            bool up = ascending != 0;   // a boolean, as llListSort reads it: any non-zero is ascending
+            bool up = ascending == 1;   // exactly 1 ascends; 0, 2, -1 and the rest descend (Second Life, beta grid, cases sortstrided-asc-2 and sortstrided-asc-m1)
 
             // The wiki's sort never swaps keys of different types, so each key keeps the type of its place, and the entries of one type are sorted among the places of that type: the same shape as
             // llListSort's. The old exchange sort (quadratic, and no list limit was safe against it) did exactly that; this does it for each type at once, in O(n log n), and keeps records with equal

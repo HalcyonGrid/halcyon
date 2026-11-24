@@ -255,19 +255,17 @@ default { state_entry() { a = llChar(-1); b = llChar(0xD800); c = llChar(0xDFFF)
         }
 
         [Test]
-        public void LlXorBase64IgnoresAsciiWhitespaceInTheBase64BeforeWorkingOutThePadding()
+        public void LlXorBase64ReadsEachStringUpToTheFirstCharacterThatIsNotBase64()
         {
-            // Base64 wrapped at 76 columns, or with a stray space, is still base64; the padding is worked out on what is left (the old code counted the raw length and refused these).
+            // Second Life (beta grid, 63-lsl-gap cases xor-newline-in-first, xor-space-in-first, xor-crlf-and-tab): a newline or a space stops the reading, it is not skipped; whitespace in the
+            // second string before anything else leaves a key of no bytes, so the first string comes back as far as it was read (re-encoded).
             LSLSystemAPI api = ApiFor(Host());
-            Assert.That(api.llXorBase64("SGVs\nbG8", "S0VZ"), Is.EqualTo("AyA1Jyo="), "a newline inside, no padding");
-            Assert.That(api.llXorBase64("SGVs bG8=", "S0VZ"), Is.EqualTo("AyA1Jyo="), "a space inside");
-            Assert.That(api.llXorBase64("SGVs\r\nbG8=\r\n", "\tS0VZ "), Is.EqualTo("AyA1Jyo="), "CR LF, a tab, and whitespace at the ends of either");
-            Assert.That(api.llXorBase64("S G V s b G 8", "S0V Z"), Is.EqualTo("AyA1Jyo="));
-            Assert.That(Say.Debug, Is.Empty);
-
-            Assert.That(api.llXorBase64("SGVs bG8=", "S0VZ"), Is.EqualTo(string.Empty), "only space, tab, CR and LF are skipped: a no-break space is not base64");
-            Assert.That(api.llXorBase64("SGVsbG8=", " S0VZ"), Is.EqualTo(string.Empty));
-            Assert.That(Say.Debug, Is.EqualTo(new[] { "llXorBase64: not valid base64", "llXorBase64: not valid base64" }));
+            Assert.That(api.llXorBase64("SGVs\nbG8", "S0VZ"), Is.EqualTo("AyA1"), "a newline stops the first string after SGVs");
+            Assert.That(api.llXorBase64("SGVs bG8=", "S0VZ"), Is.EqualTo("AyA1"), "so does a space");
+            Assert.That(api.llXorBase64("SGVs\r\nbG8=\r\n", "\tS0VZ "), Is.EqualTo("SGVs"), "a tab first leaves no key, and the first string is read as far as SGVs");
+            Assert.That(api.llXorBase64("SGVsbG8=", " S0VZ"), Is.EqualTo("SGVsbG8="), "a space first leaves no key: the first string, re-encoded");
+            Assert.That(api.llXorBase64("SGVs bG8=", "S0VZ"), Is.EqualTo("AyA1"), "a no-break space is no more base64 than a space is");
+            Assert.That(Say.Debug, Is.Empty, "nothing is said");
         }
 
         [Test]
@@ -279,12 +277,15 @@ default { state_entry() { a = llChar(-1); b = llChar(0xD800); c = llChar(0xDFFF)
         }
 
         [Test]
-        public void LlXorBase64OfNotBase64IsEmptyWithAFixedPhraseThatNeverEchoesTheInput()
+        public void LlXorBase64OfNotBase64IsWhatItReadsBeforeTheFirstBadCharacterXoredAndNothingIsSaid()
         {
-            object[] g = Results("string a; string b; default { state_entry() { a = llXorBase64(\"not base64 !!\", \"S0VZ\"); b = llXorBase64(\"SGVsbG8=\", \"@@@@\"); } }");
-            Assert.That(g[0], Is.EqualTo(string.Empty));
-            Assert.That(g[1], Is.EqualTo(string.Empty));
-            Assert.That(Say.Debug, Is.EqualTo(new[] { "llXorBase64: not valid base64", "llXorBase64: not valid base64" }));
+            // Second Life (beta grid, case xor-not-base64): "not base64 !!" is read as "not" (two bytes, the two leftover bits dropped) and xored with KEY: 1c4=. A key that stops at its first
+            // character (@@@@) is a key of no bytes, as the whitespace case shows, so the first string comes back re-encoded.
+            object[] g = Results("string a; string b; string c; default { state_entry() { a = llXorBase64(\"not base64 !!\", \"S0VZ\"); b = llXorBase64(\"SGVsbG8=\", \"@@@@\"); c = llXorBase64(\"!!!\", \"S0VZ\"); } }");
+            Assert.That(g[0], Is.EqualTo("1c4="));
+            Assert.That(g[1], Is.EqualTo("SGVsbG8="));
+            Assert.That(g[2], Is.EqualTo(string.Empty), "a first string that stops at once has no bytes");
+            Assert.That(Say.Debug, Is.Empty);
         }
     }
 }

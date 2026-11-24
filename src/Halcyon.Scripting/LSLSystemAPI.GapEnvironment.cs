@@ -72,6 +72,37 @@ namespace Halcyon.Scripting
             return SkyRotation(true, EnvironmentRule.SKY_MOON);
         }
 
+        /// <summary>
+        /// The direction of the sun at the script's position (the parcel's day; the region's when the parcel has none): the forward (+X) axis of <see cref="llGetSunRotation"/> (Measured on the
+        /// Second Life beta grid, 63-lsl-gap case sundirection). It used to be the vector the estate tools last set on the region (<c>RegionSettings.SunVector</c>), which the day cycle never moves.
+        /// </summary>
+        public LSL_Vector llGetSunDirection()
+        {
+            return ForwardOf(SkyRotation(false, EnvironmentRule.SKY_SUN));
+        }
+
+        public LSL_Vector llGetRegionSunDirection()
+        {
+            return ForwardOf(SkyRotation(true, EnvironmentRule.SKY_SUN));
+        }
+
+        /// <summary>The direction of the moon: the forward axis of <see cref="llGetMoonRotation"/> (the moon's is opposite the sun's in the default day: case moon-rot-axes).</summary>
+        public LSL_Vector llGetMoonDirection()
+        {
+            return ForwardOf(SkyRotation(false, EnvironmentRule.SKY_MOON));
+        }
+
+        public LSL_Vector llGetRegionMoonDirection()
+        {
+            return ForwardOf(SkyRotation(true, EnvironmentRule.SKY_MOON));
+        }
+
+        /// <summary>The forward (+X) axis of a rotation: a vector of length 1.</summary>
+        internal static LSL_Vector ForwardOf(LSL_Rotation rotation)
+        {
+            return LSL_Vector.UnitX * rotation;
+        }
+
         /// <summary>Now, in seconds since the epoch, by the API's clock (<see cref="UtcNow"/>, which a test sets).</summary>
         private double EpochSeconds()
         {

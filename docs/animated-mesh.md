@@ -66,7 +66,7 @@ agrees.
   - `llStopObjectAnimation` takes a name (as above) or an animation key (**Documented**, the wiki and the keyword file); stopping one that is not running, or on an object that is not animated, does nothing and says nothing
     (**Recalled**).
   - `llGetObjectAnimationNames` returns the animations running on this prim in the order they started (the wiki does not specify an order): the inventory item's name if the animation is in the prim's inventory,
-    else the built-in animation's name, else the key as a string (**Documented**, the wiki). Empty on an object that is not animated mesh (**Recalled**).
+    else the key as a string (**Documented**, the wiki; **Measured** on the Second Life beta grid for a built-in animation: its key, whatever the case of the name that started it). Empty on an object that is not animated mesh (**Recalled**).
   - No delay, 10 energy, as on the wiki; the energy is not charged (Halcyon has no energy).
 - **No capability.** See above.
 
