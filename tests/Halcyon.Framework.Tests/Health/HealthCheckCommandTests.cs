@@ -52,9 +52,16 @@ namespace Halcyon.Framework.Tests.Health
                 try { context = m_listener.GetContext(); }
                 catch (Exception) { return; }
 
-                bool answered = m_respond == null || m_respond(context);
-                if (answered)
-                    context.Response.Close();
+                try
+                {
+                    bool answered = m_respond == null || m_respond(context);
+                    if (answered)
+                        context.Response.Close();
+                }
+                catch (Exception e) when (e is HttpListenerException || e is ObjectDisposedException || e is System.IO.IOException)
+                {
+                    // The client under test has already gone (a health check that stops reading once it has its answer): an unhandled exception here would crash the whole test host.
+                }
             }
         }
 
