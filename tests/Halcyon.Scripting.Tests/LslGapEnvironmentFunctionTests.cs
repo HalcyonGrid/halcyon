@@ -223,6 +223,78 @@ namespace Halcyon.Scripting.Tests
             Assert.That(Say.Debug, Is.Empty);
         }
 
+        // ---- sun and moon directions (brief 67 item 6)
+
+        private static void AssertVector(Vector3 actual, float x, float y, float z, string what)
+        {
+            Assert.That(actual.X, Is.EqualTo(x).Within(1e-4f), what + " x");
+            Assert.That(actual.Y, Is.EqualTo(y).Within(1e-4f), what + " y");
+            Assert.That(actual.Z, Is.EqualTo(z).Within(1e-4f), what + " z");
+        }
+
+        [Test]
+        public void TheDirectionCallsCompileWithTheirSignaturesAndRunWithNoDelay()
+        {
+            Assert.That(Compiles("default { state_entry() { vector a = llGetSunDirection(); vector b = llGetRegionSunDirection(); vector c = llGetMoonDirection(); vector d = llGetRegionMoonDirection(); } }"), Is.True);
+            Assert.That(Compiles("default { state_entry() { rotation a = llGetMoonDirection(); } }"), Is.False, "a direction is a vector");
+            Assert.That(Compiles("default { state_entry() { llGetRegionMoonDirection(1); } }"), Is.False, "no arguments");
+
+            Run(HostAt(128, 128, 30), "default { state_entry() { llGetSunDirection(); llGetRegionSunDirection(); llGetMoonDirection(); llGetRegionMoonDirection(); } }");
+            Assert.That(Delays, Is.Empty);
+            Assert.That(Say.Debug, Is.Empty);
+        }
+
+        [Test]
+        public void TheForwardAxisOfTheRotationsSecondLifeAnsweredIsTheDirectionItAnswered()
+        {
+            // Second Life (beta grid, 63-lsl-gap cases sunrotation, moonrotation, sundirection and moon-rot-axes): the sun's rotation <0, 0.57490, 0, 0.81823> has the forward (+X) axis
+            // <0.33899, 0, -0.94079>, which is what llGetSunDirection returned; the moon's rotation <0, -0.81823, 0, 0.57490> has the forward axis <-0.33899, 0, 0.94079>.
+            AssertVector(LSLSystemAPI.ForwardOf(new Quaternion(0f, 0.57490f, 0f, 0.81823f)), 0.33899f, 0f, -0.94079f, "the sun");
+            AssertVector(LSLSystemAPI.ForwardOf(new Quaternion(0f, -0.81823f, 0f, 0.57490f)), -0.33899f, 0f, 0.94079f, "the moon");
+            AssertVector(LSLSystemAPI.ForwardOf(Quaternion.Identity), 1f, 0f, 0f, "no rotation");
+        }
+
+        [Test]
+        public void TheSunAndMoonDirectionsAreTheForwardAxisOfTheirRotationsForTheParcelAndTheRegion()
+        {
+            object[] g = Results(HostAt(128, 128, 30), @"
+vector a; vector b; vector c; vector d; rotation e; rotation f; rotation g; rotation h;
+default { state_entry() {
+    a = llGetSunDirection(); b = llGetRegionSunDirection(); c = llGetMoonDirection(); d = llGetRegionMoonDirection();
+    e = llGetSunRotation(); f = llGetRegionSunRotation(); g = llGetMoonRotation(); h = llGetRegionMoonRotation(); } }");
+            for (int i = 0; i < 4; i++)
+            {
+                Vector3 forward = Vector3.UnitX * (Quaternion)g[4 + i];
+                AssertVector((Vector3)g[i], forward.X, forward.Y, forward.Z, "direction " + i);
+                Assert.That(((Vector3)g[i]).Length(), Is.EqualTo(1f).Within(1e-3f), "a direction is a unit vector");
+            }
+            Assert.That(Say.Debug, Is.Empty);
+        }
+
+        [Test]
+        public void AParcelWithADayOfItsOwnHasItsOwnSunDirectionAndTheRegionsIsNot()
+        {
+            GiveTheParcelADay(14400, 7200);   // half a day away from the region's
+            object[] g = Results(HostAt(128, 128, 30), "vector a; vector b; default { state_entry() { a = llGetSunDirection(); b = llGetRegionSunDirection(); } }");
+            Assert.That(Vector3.Distance((Vector3)g[0], (Vector3)g[1]), Is.GreaterThan(1.0f), "half a day apart, the sun is on another side of the sky");
+        }
+
+        [Test]
+        public void AScriptOverNoParcelOrInARegionWithNoModuleGetsTheForwardAxisOfTheZeroRotation()
+        {
+            object[] g = Results(HostAt(300, 300, 30), "vector a; vector b; vector c; default { state_entry() { a = llGetSunDirection(); b = llGetMoonDirection(); c = llGetRegionSunDirection(); } }");
+            AssertVector((Vector3)g[0], 1f, 0f, 0f, "over no parcel, the sun");
+            AssertVector((Vector3)g[1], 1f, 0f, 0f, "over no parcel, the moon");
+            Assert.That(((Vector3)g[2]).Length(), Is.EqualTo(1f).Within(1e-3f), "the region's does not need a parcel");
+            Assert.That(Say.Debug, Is.Empty);
+
+            World.UnregisterModuleInterface<IExtEnvironment>(module);
+            object[] h = Results(HostAt(128, 128, 30), "vector a; vector b; default { state_entry() { a = llGetRegionSunDirection(); b = llGetRegionMoonDirection(); } }");
+            AssertVector((Vector3)h[0], 1f, 0f, 0f, "no module, the sun");
+            AssertVector((Vector3)h[1], 1f, 0f, 0f, "no module, the moon");
+            Assert.That(Say.Debug, Is.Empty);
+        }
+
         [Test]
         public void ARegionWithNoEnvironmentModuleGivesZeroAndTheZeroRotationAndNoError()
         {

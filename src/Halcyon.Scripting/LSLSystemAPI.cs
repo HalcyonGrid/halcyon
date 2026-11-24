@@ -6473,14 +6473,6 @@ namespace Halcyon.Scripting
             m_host.ParentGroup.RootPart.DoAggregateScriptEvents();
         }
 
-        public LSL_Vector llGetSunDirection()
-        {
-            // sunPosition estate setting is set in Halcyon.Region.CoreModules.SunModule
-            Vector3 SunFloatVector3 = World.RegionInfo.RegionSettings.SunVector;
-
-            return new LSL_Vector(SunFloatVector3.X, SunFloatVector3.Y, SunFloatVector3.Z);
-        }
-
         public LSL_Vector llGetTextureOffset(int face)
         {
             return GetTextureOffset(m_host, face);

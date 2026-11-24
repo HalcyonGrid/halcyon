@@ -2,7 +2,7 @@
 
 The answer to "is X supported?" for every name in Second Life's LSL, and the record of the **LSL gap check** (2026-11-21): the list of the names Halcyon's Phlox tables lack, a verdict for each, and the functions this pass added.
 
-Levels as elsewhere: **Documented** (the Second Life LSL wiki, read 2026-11-21), **Recalled** (not read), **Measured** (run in Second Life). **Nothing here is Measured**: the check request `63-lsl-gap` asks for what the wiki does not say. No wiki text is copied; behaviour is restated.
+Levels as elsewhere: **Documented** (the Second Life LSL wiki, read 2026-11-21), **Recalled** (not read), **Measured** (run in Second Life). **Measured** means run on the Second Life **beta grid** on 2026-11-23 (check request `63-lsl-gap`, which asked for what the wiki does not say); a row says where it is Measured, and anything not so marked was not run in Second Life. No wiki text is copied; behaviour is restated.
 
 ## How the list was made
 
@@ -10,11 +10,11 @@ The names of Second Life's LSL are those of the keyword file the viewer ships (f
 
 | | Second Life | Halcyon before | Missing before | Added now | Missing now | Halcyon only |
 | --- | --- | --- | --- | --- | --- | --- |
-| Functions | 519 | 549 | 109 | 26 | 83 | 139 |
+| Functions | 519 | 549 | 109 | 29 | 80 | 139 |
 | Constants | 1015 | 828 | 349 | 0 | 349 | 162 |
 | Events | 43 | 36 | 8 | 0 | 8 | 1 |
 
-Verdicts: **IMPLEMENT NOW** (done: the 26 below), **LATER** (clean but needs a subsystem, a stored field, a decision of the owner or a check), **NOT APPLICABLE** (a Second Life service or feature Halcyon does not have), **DEPRECATED** (deprecated in Second Life). Functions missing now: 83 (58 later, 24 not applicable, 1 deprecated).
+Verdicts: **IMPLEMENT NOW** (done: the 26 below, and the three direction functions of the alignment pass after them), **LATER** (clean but needs a subsystem, a stored field, a decision of the owner or a check), **NOT APPLICABLE** (a Second Life service or feature Halcyon does not have), **DEPRECATED** (deprecated in Second Life). Functions missing now: 80 (55 later, 24 not applicable, 1 deprecated).
 
 ## Added in this pass (function table 549 to 574)
 
@@ -47,6 +47,17 @@ Each is a Phlox table entry (the next free numbers), `ISystemAPI`, a shim and it
 
 The editor's `LSLSyntax` file lists each (generated from the tables; `LslSyntaxDocumentTests.EveryFunctionOfTheGapCheckIsInTheFileWithItsSignatureAndNoGodMark` holds it to the names). `tests/Halcyon.Phlox.Tests/Corpus/programs/lsl_gap_functions.lsl` calls every one, so the table numbers are in the golden corpus.
 
+## Added in the alignment pass (function table 575 to 577)
+
+The three direction functions the gap check left out, because the relation of a rotation to a direction was not documented. **Measured** on the Second Life beta grid (`63-lsl-gap`, cases `sunrotation`, `moonrotation`, `sundirection` and `moon-rot-axes`, 2026-11-23): a body's direction is the **forward (+X) axis of its rotation** (the sun's rotation `<0, 0.57490, 0, 0.81823>` has the forward axis `<0.33899, 0, -0.94079>`, which is what `llGetSunDirection` returned; the moon's rotation `<0, -0.81823, 0, 0.57490>` has `<-0.33899, 0, 0.94079>`, opposite the sun's). Each is one read of the rotation function beside it, so a script and a viewer see one day. No delay; a vector of length 1; over no parcel, or with no environment module, the rotation is the zero rotation and so the direction is `<1, 0, 0>`, nothing said.
+
+| Table | Function | What it does | Level |
+| --- | --- | --- | --- |
+| 177 (existing), 575 | `llGetSunDirection`, `llGetRegionSunDirection` | The forward axis of `llGetSunRotation` (the parcel's day: the region's when the parcel has none) and of `llGetRegionSunRotation`. **`llGetSunDirection` changed**: it was the vector the estate tools last set on the region, which the day cycle never moves. | **Measured** (beta grid); the zero-rotation fallback: Halcyon's choice |
+| 576, 577 | `llGetMoonDirection`, `llGetRegionMoonDirection` | The forward axis of `llGetMoonRotation` and of `llGetRegionMoonRotation`. | The rule: **Measured** for the sun; for the moon the forward axis of its rotation was measured and the function itself was not called |
+
+`tests/Halcyon.Phlox.Tests/Corpus/programs/lsl_direction_functions.lsl` calls each, so the table numbers are in the golden corpus; `LslGapEnvironmentFunctionTests` holds the numbers above.
+
 ## Functions still missing, with a verdict
 
 ### LATER
@@ -61,7 +72,6 @@ The editor's `LSLSyntax` file lists each (generated from the tables; `LslSyntaxD
 | `llGetCameraAspect`, `llGetCameraFOV` | Clean in the script engine, but the region ignores the two viewer messages that carry the values (`AgentFOV`, `AgentHeightWidth`): the client stack has to keep them on the presence first. |
 | `llGetInventoryAcquireTime` | Needs the time an item was added to this prim. `TaskInventoryItem.CreationDate` is when the item was made, not when it came here, and a new stored field is a stored-format change. |
 | `llGetLinkSitFlags`, `llSetLinkSitFlags`, `llSitOnLink` | The sit machinery (sit flags per link, a script sitting an avatar on a prim) is large; `llSitOnLink` also moves an avatar, which needs a permission rule. |
-| `llGetMoonDirection`, `llGetRegionMoonDirection`, `llGetRegionSunDirection` | The direction of a body is its rotation applied to a base vector; the base is not documented, and `llGetSunDirection` here reads the legacy sun module, not the day cycle. Check request `63-lsl-gap` asks for numbers. |
 | `llGetSimStats` | A list of 26 statistics of Second Life's simulator; Halcyon has some of them under other names (its metrics, [metrics.md](metrics.md)) and none for the rest. Which to answer, and with what, is the owner's call. |
 | `llGetStartString`, `llRezObjectWithParams` | A new rez path (the `REZ_*` parameters: position, velocity, flags, damage, sound, a string for the rezzed script) and a function to read it back; a pair, built on the rez code. |
 | `llGetVisualParams` | Reads an avatar's appearance parameters by id; `iwGetAppearanceParam` is the Halcyon function. Needs the mapping of Second Life's ids and the permission rule decided. |

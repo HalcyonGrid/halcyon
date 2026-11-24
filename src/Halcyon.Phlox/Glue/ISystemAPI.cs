@@ -599,5 +599,8 @@ namespace Halcyon.Phlox.Glue
         Quaternion llGetRegionSunRotation();
         Quaternion llGetMoonRotation();
         Quaternion llGetRegionMoonRotation();
+        Vector3 llGetRegionSunDirection();
+        Vector3 llGetMoonDirection();
+        Vector3 llGetRegionMoonDirection();
     }
 }
