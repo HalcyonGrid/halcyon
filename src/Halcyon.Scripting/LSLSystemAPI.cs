@@ -15177,6 +15177,12 @@ namespace Halcyon.Scripting
         {
             LSL_Vector position = ValidLocation(args.X, args.Y, args.Z, true);
 
+            // Second Life answers 0 when it refuses or clamps the move and 1 when it is done as asked (measured). Halcyon moves a clamped request (to the ground, the region's edge, or the highest place the
+            // physics engine takes) and, unlike Second Life, does not refuse above 4096 m; the answer is the part a script can read.
+            if (position.Z > Halcyon.Physics.JoltScene.MaxPlacementCoordinate)
+                position = position.WithZ(Halcyon.Physics.JoltScene.MaxPlacementCoordinate);
+            int answer = (position.X == args.X && position.Y == args.Y && position.Z == args.Z) ? 1 : 0;
+
             if (m_host.ParentGroup.RootPart.AttachmentPoint != 0)
             {
                 ScenePresence avatar = World.GetScenePresence(m_host.AttachedAvatar);
@@ -15187,7 +15193,7 @@ namespace Halcyon.Scripting
             }
             else
                 SetPos(m_host.ParentGroup.RootPart, position, false);
-            return 1;
+            return answer;
         }
 
         private bool HasLandPrivileges(ILandObject parcel)

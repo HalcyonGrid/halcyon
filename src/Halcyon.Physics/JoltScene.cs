@@ -67,6 +67,12 @@ namespace Halcyon.Physics
         public const float DILATED_TIMESTEP_IN_SECONDS = TIMESTEP_IN_SECONDS * 2.0f;
 
         /// <summary>
+        /// The farthest from the origin, on any axis, that a body is placed (a script's move, an edit): <see cref="PhysUtil.MaxPlacementCoordinate"/>, 8192 m. A body rezzed higher falls as usual
+        /// (tested at 10,000 and 100,000 m); a placement beyond it is refused by the physics layer, so llSetRegionPos holds its height to it and answers 0 (brief 70, decision 2).
+        /// </summary>
+        public const float MaxPlacementCoordinate = PhysUtil.MaxPlacementCoordinate;
+
+        /// <summary>
         /// The most speed, m/s, a placement (llSetPos or llSetRot of an object, the placement watch) may give the bodies it
         /// overlaps through the engine pushing them out of the way, over the next <see cref="PlacementWatchSteps"/> steps.
         /// A body that was already going faster keeps its speed. Two metres a second is a shove; ten steps of gravity (0.15 s)

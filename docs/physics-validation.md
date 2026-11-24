@@ -392,6 +392,13 @@ two of angular deflection).
     see the upgrade note), and a physical (not static) twisted or hollow prim, whose collision is a
     set of hulls that does not fill the volume exactly.
 
+28b. **Parameters beyond Second Life's range.** Halcyon stores a hollow of 0.99, a torus hole size below 0.05 and an object at any height, where Second Life clamps or refuses (ADR physics/0006). A
+    physical prim made of each must fall, rest and be kept: hollow 0.95, 0.96, 0.99, 1.0 on a box, cylinder, torus, prism and sphere; a torus of hole size 0.01, 0.04, 0.05 and 1.0 in x by 0.01, 0.05, 0.5
+    and 1.0 in y; a physical prim rezzed at 10,000 m and 100,000 m; no crash, no NaN, no body lost (`JoltPrimTests.ObjectLimits.cs`, `ShapeAndMeshingTests.ObjectLimits.cs`). A physical ring is decomposed as
+    if its hole size were in Second Life's range (x 0.05 to 1, y 0.05 to 0.5): below it the hulls collapsed to a sheet 0.0024 m thick, so a physical torus of hole size 0.01 collides 0.1 m thick; its visible and
+    static shapes follow what is stored. `llSetRegionPos` holds a height to 8192 m (what the physics layer places) and answers 0 where it clamps. *Expect, and do not report as a fault:* a physical box or cylinder
+    hollowed to 0.94 or more is one convex hull (a solid) for collision.
+
 ## Terrain
 
 29. **Region edges and crossings.** Walk, drive and roll a ball across every region edge, and

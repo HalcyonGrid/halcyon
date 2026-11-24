@@ -754,6 +754,12 @@ vehicles, locked axes and scripted physical objects after the upgrade.
   NaN or an infinity is refused and the object keeps its pose; a position farther than 8192 m from the origin on any axis is refused the same way (the first refusal for a prim is logged at debug). The
   bodies a placement overlaps are pushed out by the engine, and are held to 2 m/s for the next ten steps (0.15 s) however heavy the placed object is, unless they were already moving faster: a settled
   pile of boxes is shifted aside, not scattered by a heavy mover dropped into it.
+- **`llSetRegionPos` answers 0 when it clamps the move, and a physical ring is held to Second Life's hole sizes (ADR physics/0006, check 28b).** The function always answered 1. It now answers 1 when the object
+  is moved where the script asked and 0 when the request was changed first: raised to the ground, pulled to the region's edge, or held to 8192 m (the highest place the physics layer puts a body; it
+  refused a placement beyond it and left the object's body behind). Second Life answers 0 and does not move the object in those cases (and above 4096 m, where Halcyon still moves it and answers 1: a
+  wider range than Second Life's, kept on purpose); Halcyon moves a clamped request, as before. A hollow of 0.99 and a torus hole size below 0.05 are stored and drawn as asked, as before, but a **physical** torus,
+  tube or ring whose hole size is outside 0.05 to 1 in x or 0.05 to 0.5 in y collides as if it were in that range (the hulls of a 0.01 hole collapsed to a sheet a few millimetres thick); a hole of 0.01 in x
+  collides 0.1 m thick on a 2 m ring. Its visible and static shape are unchanged.
 
 ## Avatars: what the region reports about one that pushes against something, and on slopes
 
