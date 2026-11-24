@@ -1545,7 +1545,7 @@ namespace Halcyon.Scripting
 
             if ((status & ScriptBaseClass.STATUS_BLOCK_GRAB_OBJECT) == ScriptBaseClass.STATUS_BLOCK_GRAB_OBJECT)
             {
-                m_host.SetBlockGrab(value != 0);
+                m_host.SetBlockGrabObject(value != 0);
             }
 
             if ((status & ScriptBaseClass.STATUS_DIE_AT_EDGE) == ScriptBaseClass.STATUS_DIE_AT_EDGE)
@@ -1570,7 +1570,8 @@ namespace Halcyon.Scripting
             {
                 float locked = (value != 0) ? 0 : 1;
 
-                JoltPrim physActor = m_host.PhysActor;
+                // The lock is a property of the physical object's body, which is the root's actor, whichever prim's script asks (a child's actor holds no lock of its own).
+                JoltPrim physActor = m_host.ParentGroup?.RootPart?.PhysActor;
                 if (physActor != null)
                 {
                     // Get current locked axis settings.
@@ -1618,7 +1619,7 @@ namespace Halcyon.Scripting
         {
             // For the rotation queries
             LibreMetaverse.Vector3 lockedaxis = LibreMetaverse.Vector3.Zero;
-            JoltPrim physActor = m_host.PhysActor;
+            JoltPrim physActor = m_host.ParentGroup?.RootPart?.PhysActor;   // the object's body, as in llSetStatus
             if (physActor != null)
                 lockedaxis = physActor.GetLockedAngularMotion();
             
@@ -1650,7 +1651,7 @@ namespace Halcyon.Scripting
                     return m_host.GetBlockGrab() ? 1 : 0;
 
                 case ScriptBaseClass.STATUS_BLOCK_GRAB_OBJECT:
-                    return m_host.GetBlockGrab() ? 1 : 0;
+                    return m_host.GetBlockGrabObject() ? 1 : 0;
 
                 case ScriptBaseClass.STATUS_DIE_AT_EDGE:
                     if (m_host.GetDieAtEdge())
@@ -15346,6 +15347,8 @@ namespace Halcyon.Scripting
                         MaterialPreset = MaterialDesc.NO_PRESET
                     },
                     false,   // the calling prim alone, every masked value: the function takes no link number (brief 77; Second Life measured the density that way, brief 75)
+                             // Kept on purpose (brief 78, the owner): a gravity multiplier set from a child's script is stored and read back for that child, but the object falls as one
+                             // body and the root's material drives the fall, so the child's multiplier does not change how it falls (ADR physics/0005, Amendment 2026-11-24 (calling prim)).
                     changes
                 );
                 PhySleep();

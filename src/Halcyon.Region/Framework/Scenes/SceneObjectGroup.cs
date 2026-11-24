@@ -3095,23 +3095,34 @@ namespace Halcyon.Region.Framework.Scenes
             SetSitTarget(part, part.SitTargetActive, part.SitTargetPosition, part.SitTargetOrientation, false);
         }
 
-        public bool GetBlockGrab()
+        /// <summary>STATUS_BLOCK_GRAB_OBJECT: the viewer's grab of any prim of this object is blocked. Kept on the root's body properties.</summary>
+        public bool GetBlockGrabObject()
         {
             JoltPrim physActor = m_rootPart.PhysActor;
             if (physActor != null)
             {
-                return physActor.Properties.BlockGrab;
+                return physActor.Properties.BlockGrabObject;
             }
             return false;
         }
 
-        public void SetBlockGrab(bool grab)
+        public void SetBlockGrabObject(bool grab)
         {
             JoltPrim physActor = m_rootPart.PhysActor;
             if (physActor != null)
             {
-                physActor.Properties.BlockGrab = grab;
+                physActor.Properties.BlockGrabObject = grab;
             }
+        }
+
+        /// <summary>
+        /// Whether a viewer's grab (click-and-drag or control-shift spin) that lands on the given prim is blocked: the object's flag
+        /// (STATUS_BLOCK_GRAB_OBJECT) blocks every prim, the prim's own (STATUS_BLOCK_GRAB) blocks a grab of that prim alone.
+        /// A null prim is the root.
+        /// </summary>
+        public bool IsGrabBlockedFor(SceneObjectPart grabbed)
+        {
+            return GetBlockGrabObject() || (grabbed ?? m_rootPart).GetBlockGrab();
         }
 
         /// <summary>
@@ -3121,13 +3132,13 @@ namespace Halcyon.Region.Framework.Scenes
         /// <param name="offset">Always seems to be 0,0,0, so ignoring</param>
         /// <param name="pos">New position.  We do the math here to turn it into a force</param>
         /// <param name="remoteClient"></param>
-        public void GrabMovement(Vector3 offset, Vector3 pos, IClientAPI remoteClient)
+        public void GrabMovement(Vector3 offset, Vector3 pos, IClientAPI remoteClient, SceneObjectPart grabbedPart = null)
         {
             if (m_scene.EventManager.TriggerGroupMove(UUID, pos))
             {
                 // Updated to avoid grab drag of non-phys objects with simple mouse clicks (match SL)
                 JoltPrim physActor = m_rootPart.PhysActor;
-                if (physActor != null)
+                if (physActor != null && !IsGrabBlockedFor(grabbedPart))
                 {
                     if (physActor.IsPhysical)
                     {
@@ -3174,7 +3185,7 @@ namespace Halcyon.Region.Framework.Scenes
         /// </summary>
         /// <param name="rotation">Rotation.  We do the math here to turn it into a torque</param>
         /// <param name="remoteClient"></param>
-        public void SpinMovement(Quaternion newOrientation, IClientAPI remoteClient)
+        public void SpinMovement(Quaternion newOrientation, IClientAPI remoteClient, SceneObjectPart grabbedPart = null)
         {
             // The incoming newOrientation, sent by the client, "seems" to be the 
             // desired target orientation. This needs further verification; in particular, 
@@ -3234,7 +3245,8 @@ namespace Halcyon.Region.Framework.Scenes
 
                             //m_log.Error("SCENE OBJECT GROUP]: rotation axis is " + rotationAxis);
                             LibreMetaverse.Vector3 spinforce = new LibreMetaverse.Vector3(rotationAxis.X, rotationAxis.Y, rotationAxis.Z);
-                            physActor.SetGrabSpinVelocity(spinforce * 3.0f);
+                            if (!IsGrabBlockedFor(grabbedPart))
+                                physActor.SetGrabSpinVelocity(spinforce * 3.0f);
                         }
                     }
                     else

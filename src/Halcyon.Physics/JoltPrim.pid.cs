@@ -130,24 +130,17 @@ namespace Halcyon.Physics
 
         public void SetGrabSpinVelocity(LibreMetaverse.Vector3 target)
         {
-            lock (_properties)
-            {
-                if (!_properties.BlockGrab)
-                {
-                    AddAngularVelocityChange(target);
-                }
-            }
+            // Whether this grab is allowed (STATUS_BLOCK_GRAB, STATUS_BLOCK_GRAB_OBJECT) is the scene's to decide: it knows which prim was grabbed.
+            AddAngularVelocityChange(target);
         }
 
         public void SetGrabTarget(LibreMetaverse.Vector3 target, float tau)
         {
+            // Whether this grab is allowed is the scene's to decide (see SetGrabSpinVelocity).
             lock (_properties)
             {
-                if (!_properties.BlockGrab)
-                {
-                    _properties.GrabTarget = target;
-                    _properties.GrabTargetTau = tau;
-                }
+                _properties.GrabTarget = target;
+                _properties.GrabTargetTau = tau;
             }
 
             _scene.QueueCommand(new Commands.WakeUpCmd(this));

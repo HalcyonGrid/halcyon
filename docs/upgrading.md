@@ -225,6 +225,20 @@ A script that set a friction or a restitution once from the root to make a whole
 a material's friction and restitution on the prims it names). The gravity multiplier of an object is the root's (the object falls as one body): a gravity multiplier set from a child's script is kept for that prim and does not change how the
 object falls. The viewer's physics-shape edit is not changed (it acts on the viewer's selection, as before).
 
+## LSL behaviour changes: the grab flags, the axis lock and the viewer's physics-shape edit follow the calling-prim rule (handoff brief 78)
+
+[compatibility.md](compatibility.md) row 78; [physics/adr/0005](physics/adr/0005-physx-behaviours-kept-are-fixed.md) "Amendment 2026-11-24 (calling prim, leftovers)". No database upgrade and no setting; one new field in the stored body properties (older data reads it as clear). The owner's rule is the one of the previous section.
+
+| What a script or a viewer does | Before | Now |
+| --- | --- | --- |
+| `llSetStatus(STATUS_BLOCK_GRAB, TRUE)` | blocked click-and-drag and spin of the **whole object** (the same flag as `STATUS_BLOCK_GRAB_OBJECT`) | blocks a grab that lands on **the prim that holds the script**; a flag on the root does not stop a drag of a child |
+| `llSetStatus(STATUS_BLOCK_GRAB_OBJECT, TRUE)` | the same flag as above | blocks a grab of **every prim of the object**, set or read from any prim's script; `llGetStatus` answers each of the two from its own flag |
+| `llSetStatus(STATUS_ROTATE_X / _Y / _Z, FALSE)` from a **child's** script | nothing happened (it locked the child's own, inert, record) | locks the physical object's body, as from the root; `llGetStatus` of the three reads the object's lock from any prim |
+| the viewer's physics-shape edit (Edit, Features, Physics) of one prim of a linkset | the shape type went to the selected prim, the restitution to **every prim** | both go to the selected prim only |
+
+**What to change:** a script that put `STATUS_BLOCK_GRAB` in the root to keep a whole linkset from being dragged should use `STATUS_BLOCK_GRAB_OBJECT` (an object stored with the old flag on its root is now blocked for the root prim alone). Not changed: the viewer's friction, density and gravity fields
+are still not applied by the server (only the restitution is); a gravity multiplier set from a child's script is kept for that prim and the object falls by the root's.
+
 ## Dead code removed before the 10.0 freeze (handoff brief 65)
 
 [compatibility.md](compatibility.md) row 69. No database upgrade and no stored data changes. Everything here was either unreachable or had no sender in this repository; the freeze rule is that a removal lands before 10.0, because after it a removal costs 11.0.

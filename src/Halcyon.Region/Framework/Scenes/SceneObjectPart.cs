@@ -2503,11 +2503,24 @@ namespace Halcyon.Region.Framework.Scenes
             return m_parentGroup.RootPart.DIE_AT_EDGE;
         }
 
+        /// <summary>STATUS_BLOCK_GRAB: this prim cannot be grabbed (kept in this prim's own body properties).</summary>
         public bool GetBlockGrab()
+        {
+            JoltPrim physActor = PhysActor;
+            if (physActor != null)
+            {
+                return physActor.Properties.BlockGrab;
+            }
+
+            return false;
+        }
+
+        /// <summary>STATUS_BLOCK_GRAB_OBJECT: no prim of this prim's object can be grabbed.</summary>
+        public bool GetBlockGrabObject()
         {
             if (m_parentGroup != null)
             {
-                return m_parentGroup.GetBlockGrab();
+                return m_parentGroup.GetBlockGrabObject();
             }
 
             return false;
@@ -3599,9 +3612,18 @@ namespace Halcyon.Region.Framework.Scenes
 
         public void SetBlockGrab(bool grab)
         {
+            JoltPrim physActor = PhysActor;
+            if (physActor != null)
+            {
+                physActor.Properties.BlockGrab = grab;
+            }
+        }
+
+        public void SetBlockGrabObject(bool grab)
+        {
             if (m_parentGroup != null)
             {
-                m_parentGroup.SetBlockGrab(grab);
+                m_parentGroup.SetBlockGrabObject(grab);
             }
         }
 
@@ -4668,7 +4690,7 @@ namespace Halcyon.Region.Framework.Scenes
                            Density = block.Density,
                            GravityMultiplier = block.GravityMultiplier,
                            MaterialPreset = MaterialDesc.NO_PRESET
-                       }, true, MaterialChanges.Restitution
+                       }, false, MaterialChanges.Restitution   // this prim alone, as its shape type above: the block describes the selected prim (brief 78)
                        );
                 }
             }

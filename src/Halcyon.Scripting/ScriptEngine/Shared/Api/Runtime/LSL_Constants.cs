@@ -47,7 +47,7 @@ namespace Halcyon.Scripting.Shared.ScriptBase
         public const int STATUS_ROTATE_Z = 8;
         public const int STATUS_PHANTOM = 16;
         public const int STATUS_SANDBOX = 32;
-        public const int STATUS_BLOCK_GRAB = 64;    // Note this will be treated as STATUS_BLOCK_GRAB_OBJECT
+        public const int STATUS_BLOCK_GRAB = 64;    // This prim alone; STATUS_BLOCK_GRAB_OBJECT is the whole object
         public const int STATUS_DIE_AT_EDGE = 128;
         public const int STATUS_RETURN_AT_EDGE = 256;
         public const int STATUS_CAST_SHADOWS = 512;
