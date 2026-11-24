@@ -1690,6 +1690,10 @@ namespace Halcyon.Scripting
             if (part == null || part.ParentGroup == null || part.ParentGroup.IsDeleted)
                 return;
 
+            // A free physical object keeps its size (measured, check 72: PRIM_SIZE did nothing to a hovering and to a resting physical cube, and does to one that is not physical).
+            if (IsFreePhysicalRoot(part))
+                return;
+
             if ((scale.X < SceneObjectPart.MIN_PART_SCALE) || (scale.Y < SceneObjectPart.MIN_PART_SCALE) || (scale.Z < SceneObjectPart.MIN_PART_SCALE))
                 return;
 
@@ -2417,14 +2421,16 @@ namespace Halcyon.Scripting
 
         public void llSetPos(LSL_Vector pos)
         {
-            // On a free physical object (not selected) Second Life does nothing: no move, velocity untouched (measured; ADR physics/0005, Amendment 2026-11-23).
-            if (!IsFreePhysicalRoot(m_host))
-                SetPos(m_host, pos, true);
+            // On a free physical object (not selected) Second Life does nothing: no move, velocity untouched (measured; ADR physics/0005, Amendments 2026-11-23 and 2026-11-24).
+            // SetPos decides that, so that PRIM_POSITION and llSetRegionPos have it too.
+            SetPos(m_host, pos, true);
 
             ScriptSleep(200);
         }
 
-        // A root prim of an object that is physical, with a physics body, and that nobody has selected (a selected one is kinematic).
+        // A root prim of an object that is physical, with a physics body, and that nobody has selected (a selected one is kinematic). On such a prim Second Life's position, rotation and
+        // size setters of a script do nothing (measured, check 72, 2026-11-24: llSetPos, llSetRegionPos, llSetRot, llSetLocalRot, PRIM_POSITION, PRIM_POS_LOCAL, PRIM_ROTATION, PRIM_ROT_LOCAL,
+        // PRIM_SIZE, by llSetPrimitiveParams and the link forms): no move, no turn, no resize, velocity untouched, still physical. The physics layer keeps its placement for the viewer's edit tools.
         private static bool IsFreePhysicalRoot(SceneObjectPart part)
         {
             SceneObjectGroup group = part.ParentGroup;
@@ -2449,6 +2455,9 @@ namespace Halcyon.Scripting
 
         private void SetPos(SceneObjectPart part, LSL_Vector target, bool isLimited)
         {
+            if (IsFreePhysicalRoot(part))
+                return;
+
             SceneObjectGroup group = part.ParentGroup;
             LSL_Vector anchor = Vector3.Zero;
             float limit;
@@ -2582,7 +2591,7 @@ namespace Halcyon.Scripting
 
         private void SetRot(SceneObjectPart part, Quaternion rot)
         {
-            if (part.ParentGroup.InTransit)
+            if (part.ParentGroup.InTransit || IsFreePhysicalRoot(part))
                 return;
 
             part.UpdateRotation(rot);
@@ -15158,6 +15167,10 @@ namespace Halcyon.Scripting
 
         public int llSetRegionPos(LSL_Vector args)
         {
+            // On a free physical object Second Life does nothing and answers 0 (measured, check 72); a script in any prim of the object asks to move the root.
+            if (IsFreePhysicalRoot(m_host.ParentGroup.RootPart))
+                return 0;
+
             LSL_Vector position = ValidLocation(args.X, args.Y, args.Z, true);
 
             // Second Life answers 0 when it refuses or clamps the move and 1 when it is done as asked (measured). Halcyon moves a clamped request (to the ground, the region's edge, or the highest place the
