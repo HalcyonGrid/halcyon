@@ -173,6 +173,11 @@ namespace Halcyon.Physics
 
         private float _mass;
 
+        /// <summary>
+        /// The mass of this prim's own shape at its own density (see <see cref="OwnMass"/>), set by <see cref="ComputeMassProperties"/> for the root and for every part in its compound.
+        /// </summary>
+        private volatile float _ownMass;
+
         private bool _isPhysical;
         private int _selectCount;
 
@@ -2314,6 +2319,16 @@ namespace Halcyon.Physics
         }
 
         /// <summary>
+        /// The mass of this prim's own shape at its own density: the root's alone, without its children's (<see cref="Mass"/> is the whole object's), and for a child prim, which has no body
+        /// of its own, the part it adds to its root's. 0 for a part that is not in the body (a shape too complex to join it, no shape). Kept up to date with <see cref="Mass"/>; safe to read
+        /// from any thread.
+        /// </summary>
+        public float OwnMass
+        {
+            get { return _ownMass; }
+        }
+
+        /// <summary>
         /// Gives the body our compound as it now is, and, for a physical object, the mass,
         /// centre of mass and inertia of its parts at their own densities. Called after every
         /// change to the compound, as PhysX needed UpdateMassAndInertia after one.
@@ -2379,13 +2394,13 @@ namespace Halcyon.Physics
         {
             List<MassPart> parts = new List<MassPart>(_childShapes.Count + 1);
 
-            AddMassPart(parts, _myShape, LibreMetaverse.Vector3.Zero, LibreMetaverse.Quaternion.Identity, _properties.Material.Density, meshesToo);
+            _ownMass = AddMassPart(parts, _myShape, LibreMetaverse.Vector3.Zero, LibreMetaverse.Quaternion.Identity, _properties.Material.Density, meshesToo);
             foreach (KeyValuePair<JoltPrim, RelatedShapes> kvp in _childShapes)
             {
-                if (kvp.Value.Attached)
-                {
-                    AddMassPart(parts, kvp.Value.ChildShape, kvp.Key._position, kvp.Key._rotation, kvp.Key._properties.Material.Density, meshesToo);
-                }
+                // each part keeps its own share, which a script reads of a child prim (llGetMass from a child, llGetObjectMass of a child's key)
+                kvp.Key._ownMass = kvp.Value.Attached
+                    ? AddMassPart(parts, kvp.Value.ChildShape, kvp.Key._position, kvp.Key._rotation, kvp.Key._properties.Material.Density, meshesToo)
+                    : 0f;
             }
 
             return CombineMassParts(parts, out result, out centerOfMass);
@@ -2402,23 +2417,24 @@ namespace Halcyon.Physics
             public double[,] Inertia;
         }
 
-        private static void AddMassPart(List<MassPart> parts, PhysicsShape shape, LibreMetaverse.Vector3 localPos,
+        /// <returns>The mass the part adds (0 when it adds none)</returns>
+        private static float AddMassPart(List<MassPart> parts, PhysicsShape shape, LibreMetaverse.Vector3 localPos,
             LibreMetaverse.Quaternion localRot, float density, bool meshesToo = false)
         {
-            if (shape == null || shape.JoltShape == null) return;
+            if (shape == null || shape.JoltShape == null) return 0f;
 
             if (shape.Type == Halcyon.Physics.Manager.ShapeType.TriMesh)
             {
                 // A mesh has no mass properties in Jolt. Its mass is the volume it encloses at the prim's density; its centre and inertia are not used (see ComputeMassProperties).
                 float volume = meshesToo ? shape.TriMeshVolume() : 0f;
-                if (volume > 0f)
-                    parts.Add(new MassPart { Mass = volume * density, Center = PhysUtil.OmvVectorToJolt(localPos), Inertia = new double[3, 3] });
-                return;
+                if (volume <= 0f) return 0f;
+                parts.Add(new MassPart { Mass = volume * density, Center = PhysUtil.OmvVectorToJolt(localPos), Inertia = new double[3, 3] });
+                return volume * density;
             }
 
             Shape joltShape = shape.JoltShape;
             MassProperties mp = joltShape.MassProperties;
-            if (mp.Mass <= 0.0f) return;
+            if (mp.Mass <= 0.0f) return 0f;
 
             // Jolt computes convex shapes at its default density; scale to the prim's.
             float scale = density / PhysicsShape.JOLT_DEFAULT_DENSITY;
@@ -2450,6 +2466,7 @@ namespace Halcyon.Physics
                 Center = PhysUtil.OmvVectorToJolt(localPos) + System.Numerics.Vector3.Transform(joltShape.CenterOfMass, rot),
                 Inertia = inertia,
             });
+            return mp.Mass * scale;
         }
 
         /// <summary>
@@ -3461,15 +3478,18 @@ namespace Halcyon.Physics
         /// </summary>
         /// <param name="material">The material to set</param>
         /// <param name="applyToObject">Whether the material applies to the entire object or just this prim</param>
-        internal void SetMaterialSync(Material material, bool applyToObject)
+        /// <param name="onlyChanged">With <paramref name="applyToObject"/>: what a script asked to change (llSetPhysicsMaterial's mask). The values asked for go to the prims of the object,
+        /// except the density, which is this prim's own (in Second Life a density set from the root script is the root's and the children keep theirs, measured in brief 75); every value not
+        /// asked for stays as each prim has it. Null: the whole material replaces every prim's.</param>
+        internal void SetMaterialSync(Material material, bool applyToObject, MaterialChanges? onlyChanged = null)
         {
             if (HasActor)
             {
-                SetMaterialSync(material, this, applyToObject);
+                SetMaterialSync(material, this, applyToObject, onlyChanged);
             }
             else
             {
-                _parentPrim.SetMaterialSync(material, this, applyToObject);
+                _parentPrim.SetMaterialSync(material, this, applyToObject, onlyChanged);
             }
         }
 
@@ -3478,11 +3498,11 @@ namespace Halcyon.Physics
         /// </summary>
         /// <param name="material"></param>
         /// <param name="affectedPrim"></param>
-        private void SetMaterialSync(Material material, JoltPrim affectedPrim, bool applyToObject)
+        private void SetMaterialSync(Material material, JoltPrim affectedPrim, bool applyToObject, MaterialChanges? onlyChanged)
         {
             if (applyToObject)
             {
-                ReplaceMaterialOnAllShapes(material);
+                ReplaceMaterialOnAllShapes(material, affectedPrim, onlyChanged);
                 return;
             }
 
@@ -3496,16 +3516,31 @@ namespace Halcyon.Physics
             ReplaceMaterialOnShapes(material, affectedPrim);
         }
 
-        private void ReplaceMaterialOnAllShapes(Material material)
+        /// <param name="affectedPrim">The prim the call was made for</param>
+        /// <param name="onlyChanged">Null: every prim takes the whole material. Else every prim takes only the values asked for, and the density only if it is the affected prim.</param>
+        private void ReplaceMaterialOnAllShapes(Material material, JoltPrim affectedPrim, MaterialChanges? onlyChanged)
         {
             //place the primary copy of this material on the root prim
-            ReplaceMaterialOnShapes(material, this);
+            ReplaceMaterialOnShapes(onlyChanged == null ? material : MergeMaterial(this, material, affectedPrim, onlyChanged.Value), this);
 
             //duplicate the material for each child prim shape
             foreach (var childShape in _childShapes)
             {
-                ReplaceMaterialOnShapes(material.Duplicate(), childShape.Key);
-            }    
+                ReplaceMaterialOnShapes(onlyChanged == null ? material.Duplicate() : MergeMaterial(childShape.Key, material, affectedPrim, onlyChanged.Value), childShape.Key);
+            }
+        }
+
+        /// <summary>The prim's own material with the values asked for taken from <paramref name="asked"/> (the density only when the prim is the one the call was made for).</summary>
+        private static Material MergeMaterial(JoltPrim prim, Material asked, JoltPrim affectedPrim, MaterialChanges changes)
+        {
+            Material own = prim.JoltProperties.MaterialImpl;
+            bool friction = (changes & MaterialChanges.Friction) != 0;
+            return new Material(
+                friction ? asked.StaticFriction : own.StaticFriction,
+                friction ? asked.DynamicFriction : own.DynamicFriction,
+                (changes & MaterialChanges.Restitution) != 0 ? asked.Restitution : own.Restitution,
+                (changes & MaterialChanges.Density) != 0 && prim == affectedPrim ? asked.Density : own.Density,
+                (changes & MaterialChanges.GravityMultiplier) != 0 ? asked.GravityMultiplier : own.GravityMultiplier);
         }
 
         private void ReplaceMaterialOnShapes(Material material, JoltPrim affectedPrim)

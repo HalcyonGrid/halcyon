@@ -1,0 +1,40 @@
+# Second Life's answers for the mass of a linkset (llGetMass, llGetMassMKS, llGetObjectMass of the root's key, of a child's key, of an avatar and of keys that are nothing), kept as the probe said them.
+# One line per case: the probe's own `R|<id>|key=value|...` line, unchanged (floats with 3 to 5 decimals, vectors <x,y,z>), grouped as the probe ran. Read by
+# tests/Halcyon.Testing/SecondLifeResultLines.cs (only the `R|` lines are cases).
+# Source: one probe (linkset-mass-probe 1: one script in the ROOT prim of a three-cube linkset), run by halcyon-wire lsl-check on Second Life's beta grid (region Mauve, channel Luau,
+# server 2026-11-10.42914476267), viewer Firestorm-private 7.3.0.82970, 2026-11-24, one run. Every case ok=1, in the physics state it was meant to be in (ph0 = ph), no case hit its time limit
+# (tmo=0, cut=0), the script's free memory 24980 bytes at the ready line and never under 20684. 11 cases (3 per-link lines and 8 mass cases), every answer Measured from the ROOT script (the
+# tool cannot put a script in a child prim).
+# The kit is three plain boxes of 0.5 m (type 0, no cut, no hollow), material wood, density 1000: the volume sum is 0.375 and the probe's expectations are exact (no sphere, cylinder or other
+# shape, so nothing is corrected by hand). Units here are Second Life's: `ex` is 10 x the volume sum x density/1000 in llGetMass's unit, llGetMassMKS is 100 x that. Halcyon's llGetMass is
+# kilograms, which is Second Life's llGetMassMKS (ADR physics/0005, Amendment 2026-11-24 (units)).
+# Tokens: m, mks, obj = llGetMass(), llGetMassMKS(), llGetObjectMass(llGetKey()) at 0.5 s; ol = llGetObjectMass(llGetLinkKey(n)) for each link, root first; own, nul, rnd = llGetObjectMass of the
+# owner's avatar, of NULL_KEY, of a fresh random key; mb, olb = llGetMass and ol again at 1.5 s; ex, exroot, exl = the expected llGetMass of the whole linkset, of the root alone and of each link
+# alone, at the density asked of every link.
+# Notes the cases do not say themselves:
+#   * llGetMass from the root script is the sum of the prims (3.75 = 3 x 1.25, `r` 1.000, `rroot` 3.000), llGetMassMKS is 100 x that (375), and llGetObjectMass of the root's own key is the same
+#     number: the whole object.
+#   * llGetObjectMass of a CHILD's key is that child's own mass (1.25 each, not the whole object's: `rls` 0.333), not the whole linkset's.
+#   * k-np-base: the two child keys answered 0.0100 at 0.5 s and at 1.5 s, in the first case after the object was rezzed and before anything was changed; every later case, not physical or
+#     physical, answered 1.25, and so did the physical base case (the fifth). Not understood (a first reading of a freshly rezzed, never changed, not physical linkset; or the minimum
+#     mass of a part that was never given one). Recorded as measured; Halcyon answers the child's own mass there too: a recorded difference (the test marks it).
+#   * k-*-dens5000: llSetPhysicsMaterial(DENSITY, ..., 5000.0) from the root script changed the ROOT's density only: llGetMass 8.75 = 6.25 + 1.25 + 1.25 (`r` 0.466 against the 18.75 a density
+#     for the whole linkset would give), the root's key answers the whole object (8.75) and the child keys their own 1.25 (the children kept density 1000). The same not physical and physical,
+#     at 0.5 s and at 1.5 s.
+#   * k-*-mat-*-metal: PRIM_MATERIAL metal on the root only, and on the children only, changed no mass (`r` 1.000 in all four cases).
+#   * own: llGetObjectMass of the owner's avatar answered 1.5023 (one avatar, standing, attachments and height not recorded), the same in every case; nul and rnd (NULL_KEY and a fresh random
+#     key) answered 0.0000.
+#   * Not physical and physical gave the same masses in every case, and m = mb in all eight: the lag of brief 74 (after a shape or size change) did not show for a density or a material.
+
+# check 75-linkset-mass: the per-link facts
+R|k-link1|call=link|n=1|np=3|isroot=1|type=0|sz=<0.500,0.500,0.500>|mat=3|cut=<0.000,1.000,0.000>|hollow=0.000|pos=root|vf=1.0000|vol=0.12500|ex=1.2500|fm=23918
+R|k-link2|call=link|n=2|np=3|isroot=0|type=0|sz=<0.500,0.500,0.500>|mat=3|cut=<0.000,1.000,0.000>|hollow=0.000|pos=<0.000,0.000,1.296>|vf=1.0000|vol=0.12500|ex=1.2500|fm=23498
+R|k-link3|call=link|n=3|np=3|isroot=0|type=0|sz=<0.500,0.500,0.500>|mat=3|cut=<0.000,1.000,0.000>|hollow=0.000|pos=<-0.676,0.000,1.296>|vf=1.0000|vol=0.12500|ex=1.2500|fm=23498
+R|k-np-base|call=snap|set=none|ph0=0|ph=0|ok=1|n=3|ex=3.7500|exroot=1.2500|exl=1.2500/1.2500/1.2500|m=3.7500|mks=375.0000|obj=3.7500|ol=3.7500/0.0100/0.0100|own=1.5023|nul=0.0000|rnd=0.0000|mb=3.7500|olb=3.7500/0.0100/0.0100|r=1.000|rb=1.000|rroot=3.000|rmks=1.000|robj=1.000|rl=3.0000/0.0080/0.0080|rls=1.0000/0.0026/0.0026|pm=1.000000/0.500000/0.600000/1000.000000|mat=3/3/3|dil=1.000|tmo=0|cut=0|fm=23218
+R|k-np-dens5000|call=snap|set=density5000|ph0=0|ph=0|ok=1|n=3|ex=18.7500|exroot=6.2500|exl=6.2500/6.2500/6.2500|m=8.7500|mks=875.0000|obj=8.7500|ol=8.7500/1.2500/1.2500|own=1.5023|nul=0.0000|rnd=0.0000|mb=8.7500|olb=8.7500/1.2500/1.2500|r=0.466|rb=0.466|rroot=1.400|rmks=0.466|robj=0.466|rl=1.4000/0.2000/0.2000|rls=0.4666/0.0666/0.0666|pm=1.000000/0.500000/0.600000/5000.000000|mat=3/3/3|dil=1.000|tmo=0|cut=0|fm=21940
+R|k-np-mat-root-metal|call=snap|set=root-metal|ph0=0|ph=0|ok=1|n=3|ex=3.7500|exroot=1.2500|exl=1.2500/1.2500/1.2500|m=3.7500|mks=375.0000|obj=3.7500|ol=3.7500/1.2500/1.2500|own=1.5023|nul=0.0000|rnd=0.0000|mb=3.7500|olb=3.7500/1.2500/1.2500|r=1.000|rb=1.000|rroot=3.000|rmks=1.000|robj=1.000|rl=3.0000/1.0000/1.0000|rls=1.0000/0.3333/0.3333|pm=1.000000/0.400000/0.300000/1000.000000|mat=1/3/3|dil=1.000|tmo=0|cut=0|fm=21508
+R|k-np-mat-kids-metal|call=snap|set=kids-metal|ph0=0|ph=0|ok=1|n=3|ex=3.7500|exroot=1.2500|exl=1.2500/1.2500/1.2500|m=3.7500|mks=375.0000|obj=3.7500|ol=3.7500/1.2500/1.2500|own=1.5023|nul=0.0000|rnd=0.0000|mb=3.7500|olb=3.7500/1.2500/1.2500|r=1.000|rb=1.000|rroot=3.000|rmks=1.000|robj=1.000|rl=3.0000/1.0000/1.0000|rls=1.0000/0.3333/0.3333|pm=1.000000/0.500000/0.600000/1000.000000|mat=3/1/1|dil=0.999|tmo=0|cut=0|fm=21508
+R|k-ph-base|call=snap|set=none|ph0=1|ph=1|ok=1|n=3|ex=3.7500|exroot=1.2500|exl=1.2500/1.2500/1.2500|m=3.7500|mks=375.0000|obj=3.7500|ol=3.7500/1.2500/1.2500|own=1.5023|nul=0.0000|rnd=0.0000|mb=3.7500|olb=3.7500/1.2500/1.2500|r=1.000|rb=1.000|rroot=3.000|rmks=1.000|robj=1.000|rl=3.0000/1.0000/1.0000|rls=1.0000/0.3333/0.3333|pm=1.000000/0.500000/0.600000/1000.000000|mat=3/3/3|dil=0.921|tmo=0|cut=0|fm=21490
+R|k-ph-dens5000|call=snap|set=density5000|ph0=1|ph=1|ok=1|n=3|ex=18.7500|exroot=6.2500|exl=6.2500/6.2500/6.2500|m=8.7500|mks=875.0000|obj=8.7500|ol=8.7500/1.2500/1.2500|own=1.5023|nul=0.0000|rnd=0.0000|mb=8.7500|olb=8.7500/1.2500/1.2500|r=0.466|rb=0.466|rroot=1.400|rmks=0.466|robj=0.466|rl=1.4000/0.2000/0.2000|rls=0.4666/0.0666/0.0666|pm=1.000000/0.500000/0.600000/5000.000000|mat=3/3/3|dil=0.998|tmo=0|cut=0|fm=21490
+R|k-ph-mat-root-metal|call=snap|set=root-metal|ph0=1|ph=1|ok=1|n=3|ex=3.7500|exroot=1.2500|exl=1.2500/1.2500/1.2500|m=3.7500|mks=375.0000|obj=3.7500|ol=3.7500/1.2500/1.2500|own=1.5023|nul=0.0000|rnd=0.0000|mb=3.7500|olb=3.7500/1.2500/1.2500|r=1.000|rb=1.000|rroot=3.000|rmks=1.000|robj=1.000|rl=3.0000/1.0000/1.0000|rls=1.0000/0.3333/0.3333|pm=1.000000/0.400000/0.300000/1000.000000|mat=1/3/3|dil=0.999|tmo=0|cut=0|fm=20684
+R|k-ph-mat-kids-metal|call=snap|set=kids-metal|ph0=1|ph=1|ok=1|n=3|ex=3.7500|exroot=1.2500|exl=1.2500/1.2500/1.2500|m=3.7500|mks=375.0000|obj=3.7500|ol=3.7500/1.2500/1.2500|own=1.5023|nul=0.0000|rnd=0.0000|mb=3.7500|olb=3.7500/1.2500/1.2500|r=1.000|rb=1.000|rroot=3.000|rmks=1.000|robj=1.000|rl=3.0000/1.0000/1.0000|rls=1.0000/0.3333/0.3333|pm=1.000000/0.500000/0.600000/1000.000000|mat=3/1/1|dil=0.999|tmo=0|cut=0|fm=20684

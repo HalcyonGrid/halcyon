@@ -2539,13 +2539,19 @@ namespace Halcyon.Region.Framework.Scenes
             }
         }
 
+        /// <summary>
+        /// The mass a script reads of this prim: the whole object's for a root prim (the mass of every prim in its body), this prim's own for a child (llGetMass in a child script and
+        /// llGetObjectMass of a child's key; Second Life's documented rule, and measured for the key); an attachment's is its avatar's. 0 for a prim that has no physics body.
+        /// </summary>
         public float GetMass()
         {
             // If the prim has a physics actor, get its mass.
             JoltPrim physActor = PhysActor;
             if (physActor != null)
             {
-                return physActor.Mass;
+                // A root's body is the whole object. A child has no body of its own (its Mass is infinite): it has the share it adds to its root's.
+                float mass = IsRootPart() ? physActor.Mass : physActor.OwnMass;
+                return float.IsInfinity(mass) ? 0f : mass;
             }
 
             // If the prim is attached, use the avatar's mass.

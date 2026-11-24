@@ -91,7 +91,9 @@ namespace Halcyon.Physics.Commands
                     MaterialPreset = _material.MaterialPreset
                 };
 
-                _target.SetMaterialSync(material.ToLocalMaterial(), _applyToObject);
+                // only what was asked for goes to the other prims of the object, and the density is the target's own: a script's llSetPhysicsMaterial in one prim of a linkset does not
+                // change the others' density (Second Life, brief 75)
+                _target.SetMaterialSync(material.ToLocalMaterial(), _applyToObject, _changes);
             }
         }
 
