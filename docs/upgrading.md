@@ -323,9 +323,9 @@ Things a script author or an operator may notice: strings are UTF-16 here, so `l
 as on Second Life.
 
 What a script can see of the functions' details: `llGetRegionTimeOfDay` is the **smaller** of the seconds into the region's day and the region's uptime (so a region started ten minutes ago answers at most about 600), and the
-uptime itself when the region's sun is fixed (the estate's fixed-sun setting); `llListSortStrided` ascends for **any non-zero** flag and descends for 0, like `llListSort`, sorts in O(n log n) with no record limit of its own (the old
+uptime itself when the region's sun is fixed (the estate's fixed-sun setting); `llListSortStrided` ascends for a flag of **exactly 1** and descends for any other, sorts in O(n log n) with no record limit of its own (the old
 refusal above 10000 records is gone) and keeps records with equal keys in their order; `llName2Key` finds an account by a decomposed spelling of its composed name (an `E` and a
-combining acute finds an `É`); `llXorBase64` skips spaces, tabs and line breaks in its base64 before working out the padding, where it had refused wrapped base64. `llHMAC` uses the raw text of `private_key` as the key, as the
+combining acute finds an `É`); `llXorBase64` reads each input up to its first character that is not base64, as Second Life does. `llHMAC` uses the raw text of `private_key` as the key, as the
 check request asks. [lsl-coverage.md](lsl-coverage.md) is the list of every Second Life function still missing, with the reason, and what a pass of the check decided.
 
 ## Security: `serverside_object_permissions` now defaults to true (review of llSetEnvironment)
