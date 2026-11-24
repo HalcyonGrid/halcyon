@@ -83,7 +83,7 @@ namespace Halcyon.Physics.Commands
                 //we need to build our native material
                 Material material = new Material
                 {
-                    Density = ((_changes & MaterialChanges.Density) != 0) ? Utils.Clamp(_material.Density, 1.0f, 22587.0f) : currMat.Density,
+                    Density = ((_changes & MaterialChanges.Density) != 0) ? Utils.Clamp(_material.Density, Material.MIN_DENSITY, Material.MAX_DENSITY) : currMat.Density,
                     StaticFriction = ((_changes & MaterialChanges.Friction) != 0) ? Utils.Clamp(_material.StaticFriction, 0.0f, 255.0f) : currMat.StaticFriction,
                     DynamicFriction = ((_changes & MaterialChanges.Friction) != 0) ? Utils.Clamp(_material.DynamicFriction, 0.0f, 255.0f) : currMat.DynamicFriction,
                     Restitution = ((_changes & MaterialChanges.Restitution) != 0) ? Utils.Clamp(_material.Restitution, 0.0f, 1.0f) : currMat.Restitution,

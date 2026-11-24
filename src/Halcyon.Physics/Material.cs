@@ -53,16 +53,28 @@ namespace Halcyon.Physics
         public const int NO_PRESET = -1;
         private const float GRAVITY_MULTIPLIER_DEFAULT = 1.0f;
 
+        /// <summary>
+        /// The density of every prim material, in kg/m^3: PRIM_MATERIAL does not change a prim's density or its mass. Measured on Second Life's beta grid (brief 74, 2026-11-24): a cube's mass
+        /// is the same for all eight materials, physical and not, and the physics material's density is 1000 for every one of them. Only llSetPhysicsMaterial changes the density.
+        /// </summary>
+        public const float DEFAULT_DENSITY = 1000.0f;
+
+        /// <summary>The range of density llSetPhysicsMaterial accepts, in kg/m^3 (Second Life's: 1.0 to 22587.0; a value outside it is refused, measured at 30000).</summary>
+        public const float MIN_DENSITY = 1.0f;
+        public const float MAX_DENSITY = 22587.0f;
+
         // PhysX collision forces are very strong, so the ground restitution needs to be lowered significantly.
         public static readonly Material GROUND = new Material(0.4f, 0.35f, 0.05f, 1200.0f);
         // For navigable roads, people need a preset that acts mostly like ground.
-        public static readonly Material STONE = new Material(0.5f, 0.35f, 0.05f, 2400.0f, LibreMetaverse.Material.Stone);
-        public static readonly Material METAL = new Material(0.3f, 0.25f, 0.4f, 2700.0f, LibreMetaverse.Material.Metal);
-        public static readonly Material GLASS = new Material(0.2f, 0.15f, 0.7f, 2500.0f, LibreMetaverse.Material.Glass);
-        public static readonly Material WOOD = new Material(0.6f, 0.55f, 0.5f, 1000.0f, LibreMetaverse.Material.Wood);
-        public static readonly Material FLESH = new Material(0.9f, 0.8f, 0.3f, 1400.0f, LibreMetaverse.Material.Flesh);
-        public static readonly Material PLASTIC = new Material(0.4f, 0.35f, 0.7f, 900.0f, LibreMetaverse.Material.Plastic);
-        public static readonly Material RUBBER = new Material(0.9f, 0.87f, 0.9f, 1100.0f, LibreMetaverse.Material.Rubber);
+        public static readonly Material STONE = new Material(0.5f, 0.35f, 0.05f, DEFAULT_DENSITY, LibreMetaverse.Material.Stone);
+        public static readonly Material METAL = new Material(0.3f, 0.25f, 0.4f, DEFAULT_DENSITY, LibreMetaverse.Material.Metal);
+        public static readonly Material GLASS = new Material(0.2f, 0.15f, 0.7f, DEFAULT_DENSITY, LibreMetaverse.Material.Glass);
+        public static readonly Material WOOD = new Material(0.6f, 0.55f, 0.5f, DEFAULT_DENSITY, LibreMetaverse.Material.Wood);
+        public static readonly Material FLESH = new Material(0.9f, 0.8f, 0.3f, DEFAULT_DENSITY, LibreMetaverse.Material.Flesh);
+        public static readonly Material PLASTIC = new Material(0.4f, 0.35f, 0.7f, DEFAULT_DENSITY, LibreMetaverse.Material.Plastic);
+        public static readonly Material RUBBER = new Material(0.9f, 0.87f, 0.9f, DEFAULT_DENSITY, LibreMetaverse.Material.Rubber);
+        // Light has glass's friction and restitution (measured: 0.2 and 0.7).
+        public static readonly Material LIGHT = new Material(0.2f, 0.15f, 0.7f, DEFAULT_DENSITY, LibreMetaverse.Material.Light);
 
         private static readonly Material[] MaterialsByOMVEnum = new Material[]
         {
@@ -73,7 +85,7 @@ namespace Halcyon.Physics
             FLESH,
             PLASTIC,
             RUBBER,
-            WOOD    //light.. which makes no sense is remapped to wood
+            LIGHT
         };
 
         [ProtoMember(1)]

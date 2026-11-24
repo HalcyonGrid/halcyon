@@ -1,0 +1,191 @@
+using System;
+using System.Collections.Generic;
+using System.Linq;
+using Halcyon.Framework;
+using Halcyon.Physics.Manager;
+using Halcyon.Testing;
+using LibreMetaverse;
+using NUnit.Framework;
+
+namespace Halcyon.Physics.Tests
+{
+    /// <summary>
+    /// Mass, density, material and the response to an impulse, a force and a torque, against Second Life's answers (tests/Fixtures/sl-physical-units.txt: the units check of brief 74, probes
+    /// units-mass, units-density and units-impulse, run on the beta grid, 2026-11-24; ADR physics/0005, Amendment 2026-11-24 (units)). The scripting layer's side (llGetMass's functions, the refusal of
+    /// a density) is tests/Halcyon.Scripting.Tests/LslPhysicalUnitsTests.cs.
+    /// <para>
+    /// <b>The unit.</b> Halcyon's llGetMass is the body's mass in kilograms: Second Life's llGetMassMKS, <see cref="MassUnitRatio"/> times Second Life's llGetMass. An impulse of I changes a body's speed by I / mass
+    /// in both: I / llGetMass() in Second Life's number, so I / 100 as much a speed in Halcyon for the same I. The tests that replay Second Life's impulse, force and torque cases therefore give the physics layer
+    /// the number Second Life was given times <see cref="MassUnitRatio"/>: that the response then is Second Life's is the proof that a change of unit at the scripting layer (llGetMass and every impulse, force and
+    /// torque number scaled together) would be the whole of the change; the tests of what a script's number does today say that it is a hundredth.
+    /// </para>
+    /// </summary>
+    public partial class JoltPrimTests
+    {
+        private const string UnitsFixture = "sl-physical-units.txt";
+
+        /// <summary>Halcyon's llGetMass number (kilograms) over Second Life's.</summary>
+        private const float MassUnitRatio = 100f;
+
+        private static IEnumerable<TestCaseData> UnitCases(string prefix)
+        {
+            foreach (SecondLifeResultLine line in SecondLifeResultLines.WithPrefix(UnitsFixture, prefix))
+                yield return new TestCaseData(line).SetName(line.Id);
+        }
+
+        private JoltPrim AddShapedPrim(PrimitiveBaseShape pbs, Vector3 position, Vector3 size, bool physical, Material material = null)
+        {
+            pbs.Scale = size;
+            BulkShapeData data = new BulkShapeData
+            {
+                Pbs = pbs,
+                Position = position,
+                Rotation = Quaternion.Identity,
+                Size = size,
+                Material = material ?? Material.WOOD,
+            };
+
+            System.Threading.Tasks.Task<JoltPrim> add = System.Threading.Tasks.Task.Run(() =>
+                m_scene.AddPrimShape("shape", physical ? JoltScene.AddPrimShapeFlags.Physical : JoltScene.AddPrimShapeFlags.None, data));
+            Assert.That(add.Wait(10000), Is.True, "AddPrimShape did not finish");
+            return add.Result;
+        }
+
+        private static PrimitiveBaseShape ShapeNamed(string name)
+        {
+            switch (name)
+            {
+                case "box": return PrimitiveBaseShape.CreateBox();
+                case "sphere": return PrimitiveBaseShape.CreateSphere();
+                case "cylinder":
+                    // PrimitiveBaseShape.CreateCylinder is a square profile round a circle, not LSL's PRIM_TYPE_CYLINDER: a circle profile on a straight path
+                    PrimitiveBaseShape cylinder = PrimitiveBaseShape.CreateBox();
+                    cylinder.ProfileShape = ProfileShape.Circle;
+                    return cylinder;
+                default: throw new ArgumentException(name);
+            }
+        }
+
+        private static readonly Vector3 UnitsStart = new Vector3(60f, 60f, Ground + 5f);
+
+        // ---- mass ----
+
+        /// <summary>
+        /// The mass of a shape is its volume times the density (1000): a box of 0.25 to 4 m, the 0.5 x 0.5 x 4 bar, a sphere and a cylinder, in kilograms, as Second Life's llGetMassMKS was (Second Life's
+        /// llGetMass is a hundredth of it). The sphere and the cylinder read the box's mass for the first second after the shape was set in Second Life: the mass at 1.0 s (<c>mb</c>) is the shape's own, and it
+        /// is the one compared here; Halcyon has the shape's mass at once. Physical and not physical: the same.
+        /// </summary>
+        [TestCaseSource(nameof(MassShapeCases))]
+        public void TheMassOfAShapeIsItsVolumeTimesTheDensityInKilograms(SecondLifeResultLine c)
+        {
+            float expected = c.Float("mb") * MassUnitRatio;
+            JoltPrim prim = AddShapedPrim(ShapeNamed(c.Text("shape")), UnitsStart, c.Vector("sz"), c.Int("ph") == 1);
+            Seconds(0.2f);
+
+            // 2%: a cylinder is a polygon of 24 sides here (1.1% under the true volume); a cylinder that is not physical is a mesh, whose mass was 0 before it was counted by its volume
+            Assert.That(prim.Mass, Is.EqualTo(expected).Within(expected * 0.02f), c.Id + ": " + c.Text("shape") + " " + c.Text("sz") + " (Second Life: llGetMass " + c.Text("mb") + ", llGetMassMKS " + c.Text("mks") + ")");
+        }
+
+        private static IEnumerable<TestCaseData> MassShapeCases()
+        {
+            return UnitCases("m-").Where(d => ((SecondLifeResultLine)d.Arguments[0]).Text("call") == "mass");
+        }
+
+        private static IEnumerable<TestCaseData> MaterialCases()
+        {
+            return UnitCases("m-mat").Where(d => ((SecondLifeResultLine)d.Arguments[0]).Text("call") == "mat");
+        }
+
+        /// <summary>
+        /// PRIM_MATERIAL does not change a mass: for all eight materials (stone, metal, glass, wood, flesh, plastic, rubber, light), on the 0.5 m and the 1 m cube, not physical and physical, the mass
+        /// afterwards was the mass before (<c>m_m0</c> 1.0000 in all 24 cases of Second Life), and the density it reads back was 1000 in every one. Halcyon's materials had densities of their own (stone 2400,
+        /// metal 2700, glass 2500, flesh 1400, plastic 900, rubber 1100): a stone cube weighed 2.4 times a wooden one.
+        /// </summary>
+        [TestCaseSource(nameof(MaterialCases))]
+        public void AMaterialDoesNotChangeTheMass(SecondLifeResultLine c)
+        {
+            Assert.That(c.Float("m_m0"), Is.EqualTo(1f), "the measurement: no change");
+            Assert.That(c.Text("pm"), Does.EndWith("/1000.000000"), "the measurement: the density is 1000 for every material");
+            LibreMetaverse.Material material = (LibreMetaverse.Material)c.Int("arg");
+            JoltPrim prim = AddShapedPrim(PrimitiveBaseShape.CreateBox(), UnitsStart, c.Vector("sz"), c.Int("ph0") == 1, Material.RUBBER);
+            Seconds(0.2f);
+            float before = prim.Mass;
+            Assert.That(before, Is.EqualTo(c.Float("mks0")).Within(c.Float("mks0") * 0.001f), "the cube weighs what Second Life's did");
+
+            prim.SetMaterial(material, false);
+            WaitFor(prim);
+            Seconds(0.2f);
+
+            Assert.That(prim.Mass, Is.EqualTo(before).Within(before * 0.001f), c.Id + ": " + material);
+            Assert.That(prim.GetMaterial().Density, Is.EqualTo(1000f), "the density is 1000");
+            Assert.That(prim.Mass, Is.EqualTo(c.Float("mks")).Within(c.Float("mks") * 0.001f), "the mass is Second Life's llGetMassMKS");
+        }
+
+        /// <summary>
+        /// The friction and the restitution a material sets (Second Life's <c>pm</c>: gravity/restitution/friction/density): Halcyon's presets are the same for metal, glass, wood, flesh, plastic and rubber, and for
+        /// light since this check (it was wood's). <b>Stone differs, deliberately</b> (friction 0.5 and restitution 0.05 against Second Life's 0.8 and 0.4: a stone prim acts mostly like the ground, for roads,
+        /// <see cref="Material.STONE"/>), and is listed, not tested.
+        /// </summary>
+        [TestCaseSource(nameof(MaterialsWithTheSameValues))]
+        public void AMaterialSetsTheFrictionAndRestitutionSecondLifeDoes(SecondLifeResultLine c)
+        {
+            string[] pm = c.Text("pm").Split('/');
+            float gravity = float.Parse(pm[0], System.Globalization.CultureInfo.InvariantCulture);
+            float restitution = float.Parse(pm[1], System.Globalization.CultureInfo.InvariantCulture);
+            float friction = float.Parse(pm[2], System.Globalization.CultureInfo.InvariantCulture);
+            IMaterial preset = Material.FindImpl((LibreMetaverse.Material)c.Int("arg"));
+
+            Assert.That(preset.GravityMultiplier, Is.EqualTo(gravity), "gravity");
+            Assert.That(preset.Restitution, Is.EqualTo(restitution).Within(0.001f), c.Id + ": restitution");
+            Assert.That(preset.StaticFriction, Is.EqualTo(friction).Within(0.001f), c.Id + ": friction");
+            Assert.That(preset.Density, Is.EqualTo(1000f), "density");
+        }
+
+        private static IEnumerable<TestCaseData> MaterialsWithTheSameValues()
+        {
+            // the 0.5 m cube, not physical, one case per material; stone (0) is the deliberate difference
+            return UnitCases("m-mat-").Where(d => ((SecondLifeResultLine)d.Arguments[0]).Int("arg") != (int)LibreMetaverse.Material.Stone);
+        }
+
+        private static IEnumerable<TestCaseData> DensityCases()
+        {
+            return UnitCases("m-den").Where(d => ((SecondLifeResultLine)d.Arguments[0]).Float("arg") <= Material.MAX_DENSITY);
+        }
+
+        /// <summary>
+        /// The mass follows the density linearly, 1 to 22587, on the 0.5 m and the 1 m cube: llGetMassMKS 0.125 kg at 1, 12.5 at 100, 125 at 1000, 625 at 5000 and 2823.4 at 22587 (the 1 m cube: 100 at 100, 5000 at
+        /// 5000). Second Life's cube was not physical; a physical one is the same.
+        /// </summary>
+        [TestCaseSource(nameof(DensityCases))]
+        public void TheMassFollowsTheDensity(SecondLifeResultLine c)
+        {
+            foreach (bool physical in new[] { false, true })
+            {
+                JoltPrim prim = AddShapedPrim(PrimitiveBaseShape.CreateBox(), new Vector3(60f + (physical ? 20f : 0f), 60f, Ground + 5f), c.Vector("sz"), physical);
+                Seconds(0.2f);
+
+                prim.SetMaterial(new MaterialDesc { Density = c.Float("arg"), StaticFriction = 0.6f, DynamicFriction = 0.6f / 1.75f, Restitution = 0.5f, GravityMultiplier = 1f, MaterialPreset = MaterialDesc.NO_PRESET },
+                    true, MaterialChanges.Density);
+                WaitFor(prim);
+                Seconds(0.2f);
+
+                Assert.That(prim.Mass, Is.EqualTo(c.Float("mks")).Within(c.Float("mks") * 0.001f), c.Id + (physical ? " (physical)" : " (not physical)"));
+                Assert.That(prim.GetMaterial().Density, Is.EqualTo(c.Float("arg")));
+            }
+        }
+
+        /// <summary>The physics layer brings a density into the range (a viewer's edit tool may send any); the refusal of a script's density outside it is the scripting layer's (LslPhysicalUnitsTests).</summary>
+        [TestCase(30000f, 22587f)]
+        [TestCase(0.1f, 1f)]
+        public void ADensityOutsideTheRangeIsBroughtInsideItByThePhysicsLayer(float asked, float kept)
+        {
+            JoltPrim prim = AddShapedPrim(PrimitiveBaseShape.CreateBox(), UnitsStart, new Vector3(0.5f, 0.5f, 0.5f), true);
+            Seconds(0.2f);
+
+            prim.SetMaterial(new MaterialDesc { Density = asked, StaticFriction = 0.6f, DynamicFriction = 0.3f, Restitution = 0.5f, GravityMultiplier = 1f, MaterialPreset = MaterialDesc.NO_PRESET }, true, MaterialChanges.Density);
+            WaitFor(prim);
+
+            Assert.That(prim.GetMaterial().Density, Is.EqualTo(kept));
+        }
+    }
+}

@@ -244,6 +244,24 @@ namespace Halcyon.Physics
         }
 
         /// <summary>
+        /// The volume a triangle mesh encloses (m^3), by the signed volumes of the tetrahedra its triangles make with the origin. A prim's mesh is a closed surface, so the origin does not
+        /// matter; for any other shape, and for a mesh that does not close, the answer is what the sum gives (0 for a shape that is not a mesh).
+        /// </summary>
+        internal float TriMeshVolume()
+        {
+            if (_triVerts == null || _triIndexes == null) return 0f;
+
+            double sixTimesVolume = 0;
+            for (int i = 0; i + 2 < _triIndexes.Length; i += 3)
+            {
+                Vector3 a = _triVerts[_triIndexes[i]], b = _triVerts[_triIndexes[i + 1]], c = _triVerts[_triIndexes[i + 2]];
+                sixTimesVolume += Vector3.Dot(a, Vector3.Cross(b, c));
+            }
+
+            return (float)Math.Abs(sixTimesVolume / 6.0);
+        }
+
+        /// <summary>
         /// The convex radius for a shape whose smallest half extent is given: small enough that
         /// rounding does not change how a tiny prim rests.
         /// </summary>

@@ -15324,6 +15324,15 @@ namespace Halcyon.Scripting
             if (physActor != null)
             {
                 MaterialChanges changes = (MaterialChanges)mask;
+
+                // A density outside the range is refused whole, with Second Life's message on the debug channel, and nothing changes (measured: 30000 against the maximum of 22587,
+                // brief 74). The other three values are brought into their ranges by the physics layer, as before (Second Life's answer to those was not measured).
+                if ((changes & MaterialChanges.Density) != 0 && !(density >= Halcyon.Physics.Material.MIN_DENSITY && density <= Halcyon.Physics.Material.MAX_DENSITY))
+                {
+                    ScriptShoutError("ERROR: Failed to set material properties.");
+                    return;
+                }
+
                 physActor.SetMaterial(
                     new MaterialDesc
                     {
