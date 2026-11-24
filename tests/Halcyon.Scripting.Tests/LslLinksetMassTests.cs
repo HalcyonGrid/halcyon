@@ -20,51 +20,9 @@ namespace Halcyon.Scripting.Tests
     /// so none of these tests changes with the unit. A child script's own mass is Documented, not Measured (the tool cannot put a script in a child prim).
     /// </summary>
     [TestFixture]
-    public class LslLinksetMassTests : LslGapFixture
+    public class LslLinksetMassTests : LslLinksetFixture
     {
         private const string Fixture = "sl-linkset-mass.txt";
-
-        /// <summary>The kit's prims: a root and two children at the offsets the probe read (Second Life's three-cube kit of 0.5 m boxes).</summary>
-        private static readonly Vector3[] ChildOffsets = { new Vector3(0f, 0f, 1.296f), new Vector3(-0.676f, 0f, 1.296f) };
-
-        private static readonly Vector3 Start = new Vector3(100f, 100f, 40f);
-
-        private static readonly Vector3 CubeSize = new Vector3(0.5f, 0.5f, 0.5f);
-
-        /// <summary>The three prims of the kit, root first. A physical object is made physical before it is put in the world, as one stored physical is loaded, and its children are added after.</summary>
-        private SceneObjectPart[] Kit(bool physical)
-        {
-            PrimitiveBaseShape shape = PrimitiveBaseShape.CreateBox();
-            shape.Scale = CubeSize;
-            World.m_physicalPrim = true;   // the test scene is made with physical prims off
-            SceneObjectPart root = new SceneObjectPart(Owner, shape, Start, Quaternion.Identity, Vector3.Zero, false);
-            root.Name = "Root";
-            root.OwnerID = Owner;
-            SceneObjectGroup group = new SceneObjectGroup(root);
-            if (physical) root.AddFlag(PrimFlags.Physics);
-            World.AddNewSceneObject(group, false);
-
-            List<SceneObjectPart> parts = new List<SceneObjectPart> { root };
-            foreach (Vector3 offset in ChildOffsets)
-            {
-                PrimitiveBaseShape childShape = PrimitiveBaseShape.CreateBox();
-                childShape.Scale = CubeSize;
-                SceneObjectPart child = new SceneObjectPart(Owner, childShape, Start + offset, Quaternion.Identity, Vector3.Zero, false);
-                child.Name = "Child" + parts.Count;
-                child.OwnerID = Owner;
-                SceneObjectGroup childGroup = new SceneObjectGroup(child);
-                World.AddNewSceneObject(childGroup, false);
-                group.LinkOtherGroupPrimsToThisGroup(childGroup);   // as a viewer's Link does: the child's body joins the root's
-                parts.Add(child);
-            }
-
-            if (physical)
-            {
-                Assert.That(root.PhysActor, Is.Not.Null, "the setup: the object has a physics body");
-                Assert.That(root.PhysActor.IsPhysical, Is.True, "the setup: and it is physical");
-            }
-            return parts.ToArray();
-        }
 
         /// <summary>The root's own mass is read from the physics thread: it takes a moment after a link or a density.</summary>
         private static void WaitForMassKg(SceneObjectPart root, float kilograms)

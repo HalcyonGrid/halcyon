@@ -15345,7 +15345,7 @@ namespace Halcyon.Scripting
                         GravityMultiplier = gravityMultiplier,
                         MaterialPreset = MaterialDesc.NO_PRESET
                     },
-                    true,
+                    false,   // the calling prim alone, every masked value: the function takes no link number (brief 77; Second Life measured the density that way, brief 75)
                     changes
                 );
                 PhySleep();

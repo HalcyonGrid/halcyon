@@ -124,6 +124,35 @@ namespace Halcyon.Physics.Tests
             Assert.That(kit[0].GetMaterial().Density, Is.EqualTo(5000f), "nor does the root's density");
         }
 
+        /// <summary>
+        /// A material set for one prim only (what llSetPhysicsMaterial asks, brief 77: it takes no link number, so it is the calling prim's) takes the masked values of the target and leaves the
+        /// target's others and every other prim's as they are, from the root and from a child.
+        /// </summary>
+        [TestCase(0)]
+        [TestCase(1)]
+        public void AMaterialForOnePrimChangesThatPrimsMaskedValuesAlone(int target)
+        {
+            JoltPrim[] kit = LinkedKit(true);
+            JoltPrim hit = kit[target];
+            float[] before = kit.Select(p => p.GetMaterial().DynamicFriction).ToArray();
+
+            hit.SetMaterial(
+                new MaterialDesc { Density = 2000f, StaticFriction = 1.5f, DynamicFriction = 1.5f / 1.75f, Restitution = 0.9f, GravityMultiplier = 2.5f, MaterialPreset = MaterialDesc.NO_PRESET },
+                false, MaterialChanges.Restitution | MaterialChanges.GravityMultiplier);
+            WaitFor(kit);
+            System.Threading.SpinWait.SpinUntil(() => hit.GetMaterial().Restitution == 0.9f, 5000);
+
+            Assert.That(hit.GetMaterial().Restitution, Is.EqualTo(0.9f));
+            Assert.That(hit.GetMaterial().GravityMultiplier, Is.EqualTo(2.5f));
+            Assert.That(hit.GetMaterial().DynamicFriction, Is.EqualTo(before[target]), "what was not asked for is the prim's own");
+            Assert.That(hit.GetMaterial().Density, Is.EqualTo(Material.WOOD.Density));
+            foreach (JoltPrim other in kit.Where(p => p != hit))
+            {
+                Assert.That(other.GetMaterial().Restitution, Is.EqualTo(Material.WOOD.Restitution), "the other prims keep their own");
+                Assert.That(other.GetMaterial().GravityMultiplier, Is.EqualTo(1f));
+            }
+        }
+
         /// <summary>A prim with no body of its own has an infinite <see cref="JoltPrim.Mass"/> (it is a part of its root's body): a script reads <see cref="JoltPrim.OwnMass"/> of it, which is finite.</summary>
         [Test]
         public void AChildHasNoBodyButHasAFiniteOwnMass()
