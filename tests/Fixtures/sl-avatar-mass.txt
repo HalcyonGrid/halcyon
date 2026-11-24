@@ -1,0 +1,36 @@
+# Second Life's answers for the mass and the size of avatars (llGetObjectMass and llGetAgentSize of the owner and of the other avatars in the region), kept as the probe said them.
+# One line per case: the probe's own `R|<id>|key=value|...` line, with the case id prefixed by the run (`normal-`, `mid-`, `min-`, `max-`); the tokens are unchanged (floats with 4 to 5 decimals, vectors <x,y,z>).
+# Read by tests/Halcyon.Testing/SecondLifeResultLines.cs (only the `R|` lines are cases).
+# Source: one probe (avatar-mass-probe 1, a script in a 0.5 m box, touched once as the owner, about 6 seconds, nothing moved or changed), run four times by halcyon-wire lsl-check on Second Life's
+# beta grid (region Mauve, channel Luau, server 2026-11-10.42914476267), viewer Firestorm-private 7.3.0.82970, 2026-11-24, between 22:24 and 22:31 UTC. The script had 42454 bytes free at the ready line and never under 38494.
+# Every avatar line has ok=1, no mass changed over the 0.5 s between the two readings (chg=0.0000 in all 36 avatar lines), and the owner's four readings one second apart were equal in all four runs.
+# The four runs: `normal` the owner's own worn shape (an unknown, unmodified height; the owner's body-shape token bs was 1.0 in this run and 0.0 in the other three, the cause is not recorded),
+# `mid`, `min`, `max` the Appearance Height slider at the middle, the minimum and the maximum (heights 1.6705, 1.4120 and 1.9289 m; the middle is the mean of the other two). The viewer's own
+# "Height:" label was not recorded. The other avatars (aliases a..h, at most 8 are read: cap=1 in every run, 13 to 15 agents in the region) were the same avatars with the same readings in all four runs, so
+# their lines are kept once, from the normal run (the aliases are in the list's order, which is not a promise across runs).
+# Tokens: who = owner or the alias; ok = 1 when the avatar's size z was above 0; ai, st = llGetAgentInfo flags and the state as letters (S sitting, W walking, F flying, C crouching, A in the air, - standing);
+# bs = OBJECT_BODY_SHAPE_TYPE (0.0 female standard shape, 1.0 male); na = the number of attachments; m0, m1 = llGetObjectMass at the first reading and 0.5 s later; sz0, sz1 = llGetAgentSize; h = sz0.z;
+# mh, mh2, mh3 = m0 over h, h squared and h cubed. Second Life's llGetObjectMass unit: llGetMassMKS is 100 times it; Halcyon's llGetMass is kilograms, Second Life's llGetMassMKS (ADR physics/0005, Amendment 2026-11-24 (units)).
+# Notes the cases do not say themselves:
+#   * llGetAgentSize is <0.4500, 0.6000, h> for every avatar, standing or sitting: width and depth never change, only the height z does.
+#   * llGetObjectMass of a STANDING avatar is exactly proportional to the height: mh is 0.94429 in every standing line (11 distinct avatars and heights, 1.4120 to 2.2274 m: male and female
+#     shapes, 0 to 14 attachments); mh2 and mh3 are not constant. The constant, from all 11, is 0.94430 (a feasible range of 0.944279 to 0.944328 given that the probe cuts to four decimals).
+#   * The one SITTING avatar (alias h, st=S, ai=54: sitting on an object, 10 attachments, bs=0.0) is the one line off that law: 1.5601 for a height of 1.7334, mh 0.90005, 0.9531 times the law's
+#     1.6368. It is the only sample of a seated avatar; Halcyon answers the standing law for it (a recorded difference).
+#   * Attachments and sex do not change the mass: the owner's four lines (bs 1.0 once and 0.0 three times, 0 attachments) and the other avatars (bs 0.0 and 1.0, 0 to 14 attachments) all lie on the same line.
+R|normal-v-owner|call=avatar|who=owner|ok=1|ai=6|st=-|bs=1.0|na=0|m0=1.5023|m1=1.5023|chg=0.0000|sz0=<0.4500,0.6000,1.5909>|sz1=<0.4500,0.6000,1.5909>|h=1.5909|mh=0.94429|mh2=0.59353|mh3=0.37306|dil=0.998|fm=39902
+R|normal-v-a|call=avatar|who=a|ok=1|ai=16390|st=-|bs=0.0|na=3|m0=1.6023|m1=1.6023|chg=0.0000|sz0=<0.4500,0.6000,1.6968>|sz1=<0.4500,0.6000,1.6968>|h=1.6968|mh=0.94429|mh2=0.55648|mh3=0.32794|dil=1.000|fm=39816
+R|normal-v-b|call=avatar|who=b|ok=1|ai=6|st=-|bs=0.0|na=8|m0=1.4595|m1=1.4595|chg=0.0000|sz0=<0.4500,0.6000,1.5456>|sz1=<0.4500,0.6000,1.5456>|h=1.5456|mh=0.94429|mh2=0.61093|mh3=0.39525|dil=0.998|fm=39816
+R|normal-v-c|call=avatar|who=c|ok=1|ai=6|st=-|bs=0.0|na=9|m0=1.9663|m1=1.9663|chg=0.0000|sz0=<0.4500,0.6000,2.0823>|sz1=<0.4500,0.6000,2.0823>|h=2.0823|mh=0.94429|mh2=0.45346|mh3=0.21776|dil=1.000|fm=39816
+R|normal-v-d|call=avatar|who=d|ok=1|ai=6|st=-|bs=0.0|na=0|m0=1.6116|m1=1.6116|chg=0.0000|sz0=<0.4500,0.6000,1.7067>|sz1=<0.4500,0.6000,1.7067>|h=1.7067|mh=0.94429|mh2=0.55327|mh3=0.32417|dil=0.998|fm=39816
+R|normal-v-e|call=avatar|who=e|ok=1|ai=6|st=-|bs=1.0|na=14|m0=1.8336|m1=1.8336|chg=0.0000|sz0=<0.4500,0.6000,1.9417>|sz1=<0.4500,0.6000,1.9417>|h=1.9417|mh=0.94429|mh2=0.48630|mh3=0.25044|dil=1.000|fm=38702
+R|normal-v-f|call=avatar|who=f|ok=1|ai=6|st=-|bs=0.0|na=8|m0=1.6639|m1=1.6639|chg=0.0000|sz0=<0.4500,0.6000,1.7620>|sz1=<0.4500,0.6000,1.7620>|h=1.7620|mh=0.94429|mh2=0.53589|mh3=0.30412|dil=1.000|fm=38702
+R|normal-v-g|call=avatar|who=g|ok=1|ai=6|st=-|bs=1.0|na=5|m0=2.1033|m1=2.1033|chg=0.0000|sz0=<0.4500,0.6000,2.2274>|sz1=<0.4500,0.6000,2.2274>|h=2.2274|mh=0.94429|mh2=0.42393|mh3=0.19032|dil=1.000|fm=38702
+R|normal-v-h|call=avatar|who=h|ok=1|ai=54|st=S|bs=0.0|na=10|m0=1.5601|m1=1.5601|chg=0.0000|sz0=<0.4500,0.6000,1.7334>|sz1=<0.4500,0.6000,1.7334>|h=1.7334|mh=0.90005|mh2=0.51923|mh3=0.29954|dil=1.000|fm=38702
+R|normal-v-owner-series|call=series|who=owner|reads=4|gap=1.0|t=1.15/2.20/3.22/4.24|m=1.5023/1.5023/1.5023/1.5023|h=1.5909/1.5909/1.5909/1.5909|dil=0.998|fm=38702
+R|mid-v-owner|call=avatar|who=owner|ok=1|ai=6|st=-|bs=0.0|na=0|m0=1.5774|m1=1.5774|chg=0.0000|sz0=<0.4500,0.6000,1.6705>|sz1=<0.4500,0.6000,1.6705>|h=1.6705|mh=0.94429|mh2=0.56527|mh3=0.33838|dil=0.999|fm=39746
+R|mid-v-owner-series|call=series|who=owner|reads=4|gap=1.0|t=1.04/2.08/3.08/4.11|m=1.5774/1.5774/1.5774/1.5774|h=1.6705/1.6705/1.6705/1.6705|dil=1.000|fm=38494
+R|min-v-owner|call=avatar|who=owner|ok=1|ai=6|st=-|bs=0.0|na=0|m0=1.3333|m1=1.3333|chg=0.0000|sz0=<0.4500,0.6000,1.4120>|sz1=<0.4500,0.6000,1.4120>|h=1.4120|mh=0.94429|mh2=0.66875|mh3=0.47361|dil=0.997|fm=39868
+R|min-v-owner-series|call=series|who=owner|reads=4|gap=1.0|t=1.06/2.11/3.17/4.20|m=1.3333/1.3333/1.3333/1.3333|h=1.4120/1.4120/1.4120/1.4120|dil=0.999|fm=38702
+R|max-v-owner|call=avatar|who=owner|ok=1|ai=6|st=-|bs=0.0|na=0|m0=1.8215|m1=1.8215|chg=0.0000|sz0=<0.4500,0.6000,1.9289>|sz1=<0.4500,0.6000,1.9289>|h=1.9289|mh=0.94429|mh2=0.48953|mh3=0.25377|dil=1.000|fm=39838
+R|max-v-owner-series|call=series|who=owner|reads=4|gap=1.0|t=1.18/2.22/3.24/4.27|m=1.8215/1.8215/1.8215/1.8215|h=1.9289/1.9289/1.9289/1.9289|dil=1.000|fm=38992
