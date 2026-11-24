@@ -565,7 +565,13 @@ namespace Halcyon.Scripting
                 return "and it does not fit the compiled program of that version (" + problem + ")";
             }
 
-            // Only now does the program go into the tables: a state that was refused leaves nothing behind.
+            ClearSerializedScriptData(lrq, scriptAssetId);
+
+            _log.InfoFormat("[Phlox]: Starting {0} script {1} (compiler output version {2}, this region's is {3}) in item {4} owner {5} part {6}, restoring its saved state",
+                found, scriptAssetId, version, PhloxConstants.CompilerOutputVersion, lrq.ItemId, lrq.Prim.ParentGroup.OwnerID, lrq.Prim.LocalId);
+            BeginScriptRun(lrq, program);
+
+            // Only once the script has started does the program go into the tables, as for every other start: a state that was refused, or a hand-off to the scheduler that threw, leaves nothing behind.
             if (wasLoaded)
             {
                 //only adjust ref counts if this is not a reload
@@ -583,11 +589,6 @@ namespace Halcyon.Scripting
                 _loadedScripts[key] = new LoadedScript { Script = program, RefCount = 1 };
             }
 
-            ClearSerializedScriptData(lrq, scriptAssetId);
-
-            _log.InfoFormat("[Phlox]: Starting {0} script {1} (compiler output version {2}, this region's is {3}) in item {4} owner {5} part {6}, restoring its saved state",
-                found, scriptAssetId, version, PhloxConstants.CompilerOutputVersion, lrq.ItemId, lrq.Prim.ParentGroup.OwnerID, lrq.Prim.LocalId);
-            BeginScriptRun(lrq, program);
             return null;
         }
 
@@ -814,6 +815,18 @@ namespace Halcyon.Scripting
                 _log.ErrorFormat("[Phlox]: Error when informing scheduler of script load. Script: {0} Item: {1} Group: {2} Part: {3}. {4}", script.AssetId, lrq.ItemId, lrq.Prim.ParentGroup.LocalId, lrq.Prim.LocalId, e);
                 throw;
             }
+
+            // The script has started: only now does a state the object carried leave it (used, or refused by AcceptState). Any exit before this point leaves it on the object.
+            this.DiscardStateOfPrim(lrq);
+        }
+
+        /// <summary>Takes the state the request found on the object off it. Nothing for a state of the region's disk.</summary>
+        internal virtual void DiscardStateOfPrim(LoadUnloadRequest lrq)
+        {
+            if (lrq.StateSource == Halcyon.Region.Framework.ScriptStateSource.PrimData)
+            {
+                _stateManager.DiscardStateFromPrim(lrq.ItemId, lrq.OldItemId, lrq.Prim);
+            }
         }
 
         /// <summary>Hands the loaded program and the state it restores (null for a new script) to the scheduler, which starts the script.</summary>
@@ -951,8 +964,8 @@ namespace Halcyon.Scripting
         }
 
         /// <summary>
-        /// The state of the request, loaded once: the loader needs the state's version to find the program (before the script is started) and again to restore it, and a state taken from the
-        /// prim is taken out of it. A state the loader decided not to use is dropped from the request (<c>LoadedState</c> is null).
+        /// The state of the request, loaded once: the loader needs the state's version to find the program (before the script is started) and again to restore it. A state of the
+        /// prim stays on it until the script has started (<see cref="BeginScriptRun"/>). A state the loader decided not to use is dropped from the request (<c>LoadedState</c> is null).
         /// </summary>
         private RuntimeState StateOf(LoadUnloadRequest loadRequest)
         {
@@ -980,7 +993,7 @@ namespace Halcyon.Scripting
                         return _stateManager.LoadStateFromDisk(loadRequest.ItemId);
 
                     case Halcyon.Region.Framework.ScriptStateSource.PrimData:
-                        return _stateManager.LoadStateFromPrim(loadRequest.ItemId, loadRequest.OldItemId, loadRequest.Prim);
+                        return _stateManager.PeekStateFromPrim(loadRequest.ItemId, loadRequest.OldItemId, loadRequest.Prim);
                 }
 
                 return null;
