@@ -2354,7 +2354,18 @@ namespace Halcyon.Physics
                 }
             }
 
-            if (HasDynActor) CacheMassData();
+            if (HasDynActor)
+            {
+                CacheMassData();
+
+                // A prim that is not physical has a kinematic body, which keeps Jolt's own mass (the shape at its default density). What a script reads is the mass the prim
+                // would have, at the density of its material: in Second Life the mass of a cube that is not physical follows llSetPhysicsMaterial's density as a physical one's does
+                // (measured, brief 74). The body itself is left alone: it takes this mass and inertia when it becomes physical.
+                MassProperties wouldHave;
+                System.Numerics.Vector3 wouldHaveCentre;
+                if (!physical && ComputeMassProperties(out wouldHave, out wouldHaveCentre, true))
+                    _mass = wouldHave.Mass;
+            }
         }
 
         /// <summary>
@@ -2362,17 +2373,18 @@ namespace Halcyon.Physics
         /// centre of mass; what PhysX's UpdateMassAndInertia(densities) computed.
         /// </summary>
         /// <param name="centerOfMass">The centre of mass in the body's frame (the root prim's)</param>
-        /// <returns>False if no part has a volume (no shape, or only meshes)</returns>
-        private bool ComputeMassProperties(out MassProperties result, out System.Numerics.Vector3 centerOfMass)
+        /// <param name="meshesToo">Count a triangle mesh by its volume: only for the mass a script reads of a prim that is not physical (a physical body is never a mesh; the inertia of a mesh is not wanted)</param>
+        /// <returns>False if no part has a volume (no shape, or only meshes unless <paramref name="meshesToo"/>)</returns>
+        private bool ComputeMassProperties(out MassProperties result, out System.Numerics.Vector3 centerOfMass, bool meshesToo = false)
         {
             List<MassPart> parts = new List<MassPart>(_childShapes.Count + 1);
 
-            AddMassPart(parts, _myShape, LibreMetaverse.Vector3.Zero, LibreMetaverse.Quaternion.Identity, _properties.Material.Density);
+            AddMassPart(parts, _myShape, LibreMetaverse.Vector3.Zero, LibreMetaverse.Quaternion.Identity, _properties.Material.Density, meshesToo);
             foreach (KeyValuePair<JoltPrim, RelatedShapes> kvp in _childShapes)
             {
                 if (kvp.Value.Attached)
                 {
-                    AddMassPart(parts, kvp.Value.ChildShape, kvp.Key._position, kvp.Key._rotation, kvp.Key._properties.Material.Density);
+                    AddMassPart(parts, kvp.Value.ChildShape, kvp.Key._position, kvp.Key._rotation, kvp.Key._properties.Material.Density, meshesToo);
                 }
             }
 
@@ -2391,9 +2403,18 @@ namespace Halcyon.Physics
         }
 
         private static void AddMassPart(List<MassPart> parts, PhysicsShape shape, LibreMetaverse.Vector3 localPos,
-            LibreMetaverse.Quaternion localRot, float density)
+            LibreMetaverse.Quaternion localRot, float density, bool meshesToo = false)
         {
-            if (shape == null || shape.JoltShape == null || shape.Type == Halcyon.Physics.Manager.ShapeType.TriMesh) return;
+            if (shape == null || shape.JoltShape == null) return;
+
+            if (shape.Type == Halcyon.Physics.Manager.ShapeType.TriMesh)
+            {
+                // A mesh has no mass properties in Jolt. Its mass is the volume it encloses at the prim's density; its centre and inertia are not used (see ComputeMassProperties).
+                float volume = meshesToo ? shape.TriMeshVolume() : 0f;
+                if (volume > 0f)
+                    parts.Add(new MassPart { Mass = volume * density, Center = PhysUtil.OmvVectorToJolt(localPos), Inertia = new double[3, 3] });
+                return;
+            }
 
             Shape joltShape = shape.JoltShape;
             MassProperties mp = joltShape.MassProperties;

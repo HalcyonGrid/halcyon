@@ -341,6 +341,13 @@ two of angular deflection).
     Amendment 2026-11-24)**; `llMoveToTarget`, `llApplyImpulse`, `llRotLookAt` and `llSetTorque` still
     move and turn it (the same readings: a 1 m target is 0.46, 0.80 and 1.0 m after 0.2, 0.5 and 1.5 s;
     a torque of mass x 0.1 about Z spins it to 2.9 rad/s in 1.5 s; both agree to a few percent).
+    **Units (brief 74, measured on the beta grid, 2026-11-24, 91 cases; ADR physics/0005, Amendment 2026-11-24 (units)):**
+    an impulse, a force or a torque of a given number moves a Halcyon object **a hundredth as far** as a Second Life one
+    (`llApplyImpulse(<10,0,0>)` on a 0.5 m cube: 0.08 m/s here, 8 m/s there) because `llGetMass` is kilograms here and a
+    hundredth of that there; with the number times 100 the response is Second Life's, so a script that scales by
+    `llGetMass()` behaves the same on both. `llLookAt` turns the object's +Z axis to the target and levels it, and the
+    cube settles in about a second (Second Life 1.4 to 1.6 s). `PRIM_SIZE` and `llSetScale` do nothing to a free physical
+    object, shrinking or growing.
     `llSetPos` and `llSetRot` put a prim that is not
     physical and one that is selected where the script says, **at once, with nothing swept
     between the two points** (within llSetPos's 10 m limit for a root prim; placed by a
@@ -437,7 +444,10 @@ two of angular deflection).
 ## Should not have changed
 
 33. A quick check that these are as before: gravity (`gravity`, default -9.8), units, mass from
-    density (`llGetMass` on boxes of each material), the script API, `llSetStatus` axis locks
+    density (`llGetMass` on boxes of each material: **now the same for every material**, 125 kg for a
+    0.5 m cube, as in Second Life, where PRIM_MATERIAL changes the friction and bounce and not the
+    mass; only `llSetPhysicsMaterial`'s density changes it, 1 to 22587, a value outside is refused; brief 74),
+    the script API, `llSetStatus` axis locks
     (open issue #39), and collision filtering between physical, phantom and volume-detect
     objects. An axis lock (a door that only swings, a wheel that only spins) holds from the first
     step: the object never turns about a locked axis of its own, not for one frame after it is
