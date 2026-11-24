@@ -1570,7 +1570,8 @@ namespace Halcyon.Scripting
             {
                 float locked = (value != 0) ? 0 : 1;
 
-                JoltPrim physActor = m_host.PhysActor;
+                // The lock is a property of the physical object's body, which is the root's actor, whichever prim's script asks (a child's actor holds no lock of its own).
+                JoltPrim physActor = m_host.ParentGroup?.RootPart?.PhysActor;
                 if (physActor != null)
                 {
                     // Get current locked axis settings.
@@ -1618,7 +1619,7 @@ namespace Halcyon.Scripting
         {
             // For the rotation queries
             LibreMetaverse.Vector3 lockedaxis = LibreMetaverse.Vector3.Zero;
-            JoltPrim physActor = m_host.PhysActor;
+            JoltPrim physActor = m_host.ParentGroup?.RootPart?.PhysActor;   // the object's body, as in llSetStatus
             if (physActor != null)
                 lockedaxis = physActor.GetLockedAngularMotion();
             
