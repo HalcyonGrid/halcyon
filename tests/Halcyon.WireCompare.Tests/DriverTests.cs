@@ -25,6 +25,18 @@ namespace Halcyon.WireCompare.Tests
 
         public Task<int> Exit { get; private set; }
 
+        /// <summary>How long a test waits for the driver or the viewer to do what it is bound to do. A bound is not a delay: every wait on it ends the moment its condition holds.</summary>
+        public static readonly TimeSpan Bound = TimeSpan.FromMilliseconds(FakeViewer.Bound);
+
+        /// <summary>
+        /// A delay for a test that holds the driver at a wait it must not leave on its own (the world, the login): a bounded wait of the contract (two minutes or more) is never over, and the short ones (a poll, a step's wait) take a few
+        /// milliseconds. What ends the wait is the test's own step, so a slow machine cannot end it early.
+        /// </summary>
+        public static Task PollingDelay(TimeSpan t, CancellationToken c)
+        {
+            return t >= TimeSpan.FromMinutes(2) ? Task.Delay(Timeout.Infinite, c) : Task.Delay(5, c);
+        }
+
         public CancellationTokenSource Cancel { get; } = new CancellationTokenSource();
 
         public static async Task<DriverHarness> Start(Action<FakeViewer> configure = null, Func<string, DriverOptions> options = null, string labels = "halcyontest = halcyon\n", string trigger = null)
@@ -53,8 +65,8 @@ namespace Halcyon.WireCompare.Tests
                 Directory = directory,
                 GridLabelsPath = labels,
                 TriggerPath = trigger,
-                FirstMessageTimeout = TimeSpan.FromSeconds(5),
-                RequestTimeout = TimeSpan.FromSeconds(5),
+                FirstMessageTimeout = Bound,
+                RequestTimeout = Bound,
                 BetweenRuns = TimeSpan.FromSeconds(1),
                 Delay = delay ?? ((t, c) => Task.Delay(TimeSpan.FromMilliseconds(Math.Max(1, t.TotalMilliseconds / 200)), c)),
                 MoveMargin = TimeSpan.FromSeconds(5),
@@ -67,16 +79,16 @@ namespace Halcyon.WireCompare.Tests
                 LoginWait = loginWait ?? TimeSpan.FromMinutes(2),
                 Log = log,
                 Check = check ?? new CheckTimings(),
-                HarnessRezTimeout = TimeSpan.FromSeconds(5),
-                HarnessPutTimeout = TimeSpan.FromSeconds(5),
+                HarnessRezTimeout = Bound,
+                HarnessPutTimeout = Bound,
             };
         }
 
         public string[] DriverLogs => System.IO.Directory.GetFiles(Directory, "*.driver.jsonl").OrderBy(f => f, StringComparer.Ordinal).ToArray();
 
-        public async Task WaitForNotice(string contains, int milliseconds = 8000)
+        public async Task WaitForNotice(string contains, int milliseconds = FakeViewer.Bound)
         {
-            await Viewer.WaitUntilAsync(() => Viewer.Notices.Any(n => n.Contains(contains, StringComparison.Ordinal)), "the notice '" + contains + "'; got: " + string.Join(" | ", Viewer.Notices), milliseconds);
+            await Viewer.WaitUntilAsync(() => Viewer.Notices.Any(n => n.Contains(contains, StringComparison.Ordinal)), () => "the notice '" + contains + "'; got: " + string.Join(" | ", Viewer.Notices) + "; the viewer was asked: " + string.Join(", ", Viewer.Requests.TakeLast(25).Select(r => r.ToString())), milliseconds);
         }
 
         public async ValueTask DisposeAsync()
@@ -85,7 +97,7 @@ namespace Halcyon.WireCompare.Tests
             Viewer.Exit();
             try
             {
-                await Exit.WaitAsync(TimeSpan.FromSeconds(10));
+                await Exit.WaitAsync(DriverHarness.Bound);
             }
             catch (Exception e) when (e is TimeoutException or OperationCanceledException)
             {
@@ -293,15 +305,14 @@ namespace Halcyon.WireCompare.Tests
         [Test]
         public async Task A_login_scenario_started_before_the_world_waits_for_it_and_logs_the_start_up_states()
         {
-            await using DriverHarness h = await DriverHarness.Start(v => v.InWorld = false, d => DriverHarness.DefaultOptions(d, Path.Combine(d, "grids"), TextWriter.Null, scenario: "login-cold"));
-            await h.Viewer.WaitForAsync("FSTest", "status");
-            await Task.Delay(100);
+            await using DriverHarness h = await DriverHarness.Start(v => v.InWorld = false, d => DriverHarness.DefaultOptions(d, Path.Combine(d, "grids"), TextWriter.Null, scenario: "login-cold", delay: DriverHarness.PollingDelay));
+            await h.Viewer.WaitUntilAsync(() => h.Viewer.StatusRequests >= 3, "the driver to have asked three times whether the avatar is in the world");
             Assert.That(h.Viewer.Chats, Is.Empty, "nothing is said before the world is up");
             h.Viewer.InWorld = true;
             h.Viewer.Send("StartupState", new Dictionary<string, object> { ["str"] = "STATE_LOGIN_WAIT", ["enum"] = 3 });
             h.Viewer.Send("StartupState", new Dictionary<string, object> { ["str"] = "Canary Resident", ["enum"] = 4 });
-            await h.Viewer.WaitUntilAsync(() => h.Viewer.Chats.Count >= 1, "the first marker", 20000);
-            await h.WaitForNotice("login-cold on halcyon: run 1 of 1 complete", 20000);
+            await h.Viewer.WaitUntilAsync(() => h.Viewer.Chats.Count >= 1, "the first marker");
+            await h.WaitForNotice("login-cold on halcyon: run 1 of 1 complete");
             string log = File.ReadAllText(h.DriverLogs.Single());
             Assert.That(log, Does.Contain("\"k\":\"state\"").And.Contain("STATE_LOGIN_WAIT"));
             Assert.That(log, Does.Not.Contain("Canary"));
@@ -317,7 +328,7 @@ namespace Halcyon.WireCompare.Tests
             {
                 await using DriverHarness h = await DriverHarness.Start(v => v.HasFsTest = false, trigger: pipe);
                 await h.Viewer.WaitForAsync("9a8b-leap", "getAPIs");
-                await Task.Delay(300);
+                await h.Viewer.WaitUntilAsync(() => DriverStatus.Read(h.Directory) != null, "the driver to have opened the trigger pipe (its status file follows at once)");
                 Assert.That(h.Viewer.Requests.Any(r => r.Pump == "FSTest"), Is.False, "no FSTest request when there is none");
                 Assert.That(h.Viewer.WirePump, Is.Null);
                 Assert.That(File.Exists(pipe), Is.True, "the trigger pipe is made");
@@ -327,9 +338,10 @@ namespace Halcyon.WireCompare.Tests
                 await h.Viewer.WaitUntilAsync(() => h.ViewerLog.ToString().Contains("Is the seat in place"), "the seat prompt in the viewer's log");
                 Assert.That(h.Viewer.Requests.Any(r => r.Op == "requestSit"), Is.False, "no sit before the owner says the seat is there");
                 Assert.That(TriggerPipe.Send(pipe, "next"), Is.Null);
-                await h.Viewer.WaitUntilAsync(() => h.Viewer.Chats.Count == 3, "the three markers of sit-stand through the trigger pipe", 15000);
-                await h.Viewer.WaitUntilAsync(() => h.DriverLogs.Length == 1 && File.ReadAllText(h.DriverLogs[0]).Contains("\"k\":\"outcome\""), "the log's outcome", 15000);
+                await h.Viewer.WaitUntilAsync(() => h.Viewer.Chats.Count == 3, "the three markers of sit-stand through the trigger pipe");
+                await h.Viewer.WaitUntilAsync(() => h.DriverLogs.Length == 1 && File.ReadAllText(h.DriverLogs[0]).Contains("\"k\":\"outcome\""), "the log's outcome");
                 Assert.That(DriverLogReader.Read(new StringReader(File.ReadAllText(h.DriverLogs[0]))).Reason, Is.EqualTo("complete"));
+                await h.Viewer.WaitUntilAsync(() => h.ViewerLog.ToString().Contains("halcyon-wire: sit-stand on other: run 1 of 1 complete"), "the notice, which follows the log's outcome");
                 Assert.That(h.ViewerLog.ToString(), Does.Contain("halcyon-wire: sit-stand on other: run 1 of 1 complete"), "no patch, no local line: the notice goes to the viewer's log");
                 Assert.That(TriggerPipe.Send(pipe, "walk-wall;bad"), Is.Null, "a line is accepted for what it is, and answered by the driver, which looks the scenario up");
             }
@@ -347,12 +359,13 @@ namespace Halcyon.WireCompare.Tests
             {
                 await using DriverHarness h = await DriverHarness.Start(v => v.HasFsTest = false, trigger: pipe);
                 await h.Viewer.WaitForAsync("9a8b-leap", "getAPIs");
-                await Task.Delay(300);
+                await h.Viewer.WaitUntilAsync(() => DriverStatus.Read(h.Directory) != null, "the driver to have opened the trigger pipe (its status file follows at once)");
                 Assert.That(TriggerPipe.Send(pipe, "tp-short"), Is.Null);
                 await h.Viewer.WaitUntilAsync(() => h.ViewerLog.ToString().Contains("Teleport to the landmark"), "the prompt in the viewer's log");
                 Assert.That(h.Viewer.Requests.Any(r => r.Pump == "FSTest"), Is.False, "no request to a pump nobody answers");
                 Assert.That(TriggerPipe.Send(pipe, "next"), Is.Null);
                 await h.Viewer.WaitUntilAsync(() => h.ViewerLog.ToString().Contains("tp-short on other: run 1 of 1 complete"), "the run to complete");
+                await h.Viewer.WaitUntilAsync(() => h.Viewer.Chats.Count == 3, "the markers the driver posted before it said so");
                 Assert.That(h.Viewer.Chats.Select(c => c.text), Is.EqualTo(new[] { "mark tp-go", "mark tp-arrived", "mark tp-end" }));
             }
             finally
@@ -387,7 +400,7 @@ namespace Halcyon.WireCompare.Tests
             {
                 await using DriverHarness h = await DriverHarness.Start(v => v.HasFsTest = false, trigger: pipe);
                 await h.Viewer.WaitForAsync("9a8b-leap", "getAPIs");
-                await Task.Delay(300);
+                await h.Viewer.WaitUntilAsync(() => DriverStatus.Read(h.Directory) != null, "the driver to have opened the trigger pipe (its status file follows at once)");
                 Assert.That(TriggerPipe.Send(pipe, "walk-wall"), Is.Null);
                 await h.Viewer.WaitUntilAsync(() => h.ViewerLog.ToString().Contains("INCOMPLETE (unsupported)"), "the refusal");
                 Assert.That(h.Viewer.Chats, Is.Empty);
@@ -403,7 +416,7 @@ namespace Halcyon.WireCompare.Tests
         public async Task A_viewer_with_another_version_of_the_contract_is_not_driven()
         {
             await using DriverHarness h = await DriverHarness.Start(v => v.FsTestVersion = 2);
-            int code = await h.Exit.WaitAsync(TimeSpan.FromSeconds(10));
+            int code = await h.Exit.WaitAsync(DriverHarness.Bound);
             Assert.That(code, Is.EqualTo(Driver.Fault));
             Assert.That(h.ViewerLog.ToString(), Does.Contain("not version 1"));
             Assert.That(h.Viewer.Requests.Any(r => r.Op == "listen" || r.Op == "move"), Is.False);
@@ -439,8 +452,9 @@ namespace Halcyon.WireCompare.Tests
         public async Task An_unattended_run_that_is_on_second_life_or_a_grid_nobody_named_as_the_label_is_refused_before_a_step_and_the_viewer_is_asked_to_quit(string viewerGrid, string label)
         {
             await using DriverHarness h = await DriverHarness.Start(v => v.Grid = viewerGrid, d => DriverHarness.DefaultOptions(d, Path.Combine(d, "grids"), TextWriter.Null, attended: false, scenario: "idle-60", gridLabel: label), labels: "halcyontest = halcyon\nsecondlife = sl\n");
-            int code = await h.Exit.WaitAsync(TimeSpan.FromSeconds(10));
+            int code = await h.Exit.WaitAsync(DriverHarness.Bound);
             Assert.That(code, Is.EqualTo(Driver.Refused));
+            await h.Viewer.WaitForQuitAsync();
             Assert.That(h.Viewer.QuitRequested, Is.True, "the viewer the unattended run started is asked to quit");
             Assert.That(h.Viewer.Chats, Is.Empty, "not a step was taken");
             Assert.That(h.Viewer.Requests.Any(r => r.Op == "listen" || r.Op == "move" || r.Pump == "LLCommandDispatcher"), Is.False);
@@ -452,10 +466,11 @@ namespace Halcyon.WireCompare.Tests
         {
             // A contract version the driver does not speak: it stops before the grid is even looked at, and the viewer the unattended run logged in is not left behind.
             await using DriverHarness h = await DriverHarness.Start(v => v.FsTestVersion = 2, d => DriverHarness.DefaultOptions(d, Path.Combine(d, "grids"), TextWriter.Null, attended: false, scenario: "idle-60"));
-            Assert.That(await h.Exit.WaitAsync(TimeSpan.FromSeconds(10)), Is.EqualTo(Driver.Fault));
+            Assert.That(await h.Exit.WaitAsync(DriverHarness.Bound), Is.EqualTo(Driver.Fault));
+            await h.Viewer.WaitForQuitAsync();
             Assert.That(h.Viewer.QuitRequested, Is.True);
             await using DriverHarness attended = await DriverHarness.Start(v => v.FsTestVersion = 2);
-            Assert.That(await attended.Exit.WaitAsync(TimeSpan.FromSeconds(10)), Is.EqualTo(Driver.Fault));
+            Assert.That(await attended.Exit.WaitAsync(DriverHarness.Bound), Is.EqualTo(Driver.Fault));
             Assert.That(attended.Viewer.QuitRequested, Is.False, "an attended viewer is the owner's and is never quit");
         }
 
@@ -463,9 +478,10 @@ namespace Halcyon.WireCompare.Tests
         public async Task An_unattended_run_on_a_grid_the_file_names_as_halcyon_runs_its_scenario_and_asks_the_viewer_to_quit_at_the_end()
         {
             await using DriverHarness h = await DriverHarness.Start(options: d => DriverHarness.DefaultOptions(d, Path.Combine(d, "grids"), TextWriter.Null, attended: false, scenario: "idle-60"));
-            int code = await h.Exit.WaitAsync(TimeSpan.FromSeconds(10));
+            int code = await h.Exit.WaitAsync(DriverHarness.Bound);
             Assert.That(code, Is.EqualTo(Driver.Done));
             Assert.That(h.Viewer.Chats.Select(c => c.text), Is.EqualTo(new[] { "mark idle-start", "mark idle-end" }));
+            await h.Viewer.WaitForQuitAsync();
             Assert.That(h.Viewer.QuitRequested, Is.True);
             Assert.That(DriverLogReader.Read(new StringReader(File.ReadAllText(h.DriverLogs.Single()))).Attended, Is.False);
         }
@@ -484,7 +500,8 @@ namespace Halcyon.WireCompare.Tests
         public async Task An_unattended_driver_given_no_patch_is_refused_because_it_cannot_tell_which_grid_it_is_on()
         {
             await using DriverHarness h = await DriverHarness.Start(v => v.HasFsTest = false, d => DriverHarness.DefaultOptions(d, Path.Combine(d, "grids"), TextWriter.Null, attended: false, scenario: "idle-60"));
-            Assert.That(await h.Exit.WaitAsync(TimeSpan.FromSeconds(10)), Is.EqualTo(Driver.Refused));
+            Assert.That(await h.Exit.WaitAsync(DriverHarness.Bound), Is.EqualTo(Driver.Refused));
+            await h.Viewer.WaitForQuitAsync();
             Assert.That(h.Viewer.QuitRequested, Is.True);
             Assert.That(h.Viewer.Chats, Is.Empty);
         }
@@ -494,25 +511,26 @@ namespace Halcyon.WireCompare.Tests
         [Test]
         public async Task An_unattended_driver_takes_no_step_before_the_owner_has_logged_in_and_then_looks_at_the_grid()
         {
-            await using DriverHarness h = await DriverHarness.Start(v => v.InWorld = false, d => DriverHarness.DefaultOptions(d, Path.Combine(d, "grids"), TextWriter.Null, attended: false, scenario: "idle-60"));
-            await h.Viewer.WaitForAsync("FSTest", "status");
-            await Task.Delay(300);
+            // The login wait is a count of polls (the login wait over the world poll): a day of them, with a poll of a few milliseconds, is a wait that only the owner's login ends.
+            await using DriverHarness h = await DriverHarness.Start(v => v.InWorld = false, d => DriverHarness.DefaultOptions(d, Path.Combine(d, "grids"), TextWriter.Null, attended: false, scenario: "idle-60", delay: DriverHarness.PollingDelay, loginWait: TimeSpan.FromDays(1)));
+            await h.Viewer.WaitUntilAsync(() => h.Viewer.StatusRequests >= 3, "the driver to have asked three times whether the avatar is in the world");
             Assert.That(h.Viewer.Chats, Is.Empty, "the viewer is at its login screen: nothing is said");
             Assert.That(h.Viewer.Requests.Any(r => r.Op == "listen" || r.Op == "move" || r.Pump == "LLCommandDispatcher" || r.Pump == "LLAgent"), Is.False);
             Assert.That(h.Viewer.QuitRequested, Is.False, "the owner still has time to log in");
             h.Viewer.InWorld = true;
-            Assert.That(await h.Exit.WaitAsync(TimeSpan.FromSeconds(10)), Is.EqualTo(Driver.Done));
+            Assert.That(await h.Exit.WaitAsync(DriverHarness.Bound), Is.EqualTo(Driver.Done));
             Assert.That(h.Viewer.Chats.Select(c => c.text), Is.EqualTo(new[] { "mark idle-start", "mark idle-end" }));
         }
 
         [Test]
         public async Task An_unattended_driver_whose_owner_logged_in_on_second_life_after_the_wait_takes_no_step_and_asks_the_viewer_to_quit()
         {
-            await using DriverHarness h = await DriverHarness.Start(v => { v.InWorld = false; v.Grid = "halcyontest"; }, d => DriverHarness.DefaultOptions(d, Path.Combine(d, "grids"), TextWriter.Null, attended: false, scenario: "idle-60"), labels: "halcyontest = halcyon\nsecondlife = sl\n");
+            await using DriverHarness h = await DriverHarness.Start(v => { v.InWorld = false; v.Grid = "halcyontest"; }, d => DriverHarness.DefaultOptions(d, Path.Combine(d, "grids"), TextWriter.Null, attended: false, scenario: "idle-60", delay: DriverHarness.PollingDelay, loginWait: TimeSpan.FromDays(1)), labels: "halcyontest = halcyon\nsecondlife = sl\n");
             await h.Viewer.WaitForAsync("FSTest", "status");
             h.Viewer.Grid = "agni";
             h.Viewer.InWorld = true;
-            Assert.That(await h.Exit.WaitAsync(TimeSpan.FromSeconds(10)), Is.EqualTo(Driver.Refused));
+            Assert.That(await h.Exit.WaitAsync(DriverHarness.Bound), Is.EqualTo(Driver.Refused));
+            await h.Viewer.WaitForQuitAsync();
             Assert.That(h.Viewer.QuitRequested, Is.True);
             Assert.That(h.Viewer.Chats, Is.Empty);
             Assert.That(h.DriverLogs, Is.Empty);
@@ -522,7 +540,8 @@ namespace Halcyon.WireCompare.Tests
         public async Task An_unattended_driver_that_nobody_logs_in_for_gives_up_and_asks_the_viewer_to_quit_without_a_step()
         {
             await using DriverHarness h = await DriverHarness.Start(v => v.InWorld = false, d => DriverHarness.DefaultOptions(d, Path.Combine(d, "grids"), TextWriter.Null, attended: false, scenario: "idle-60", loginWait: TimeSpan.FromSeconds(20)));
-            Assert.That(await h.Exit.WaitAsync(TimeSpan.FromSeconds(10)), Is.EqualTo(Driver.Refused));
+            Assert.That(await h.Exit.WaitAsync(DriverHarness.Bound), Is.EqualTo(Driver.Refused));
+            await h.Viewer.WaitForQuitAsync();
             Assert.That(h.Viewer.QuitRequested, Is.True);
             Assert.That(h.Viewer.Chats, Is.Empty);
         }
@@ -534,7 +553,8 @@ namespace Halcyon.WireCompare.Tests
             foreach (string grid in new[] { "some-unknown-grid", "halcyontest", "" })
             {
                 await using DriverHarness h = await DriverHarness.Start(v => v.Grid = grid, d => DriverHarness.DefaultOptions(d, Path.Combine(d, "grids"), TextWriter.Null, attended: false, scenario: "idle-60", gridLabel: "other"));
-                Assert.That(await h.Exit.WaitAsync(TimeSpan.FromSeconds(10)), Is.EqualTo(Driver.Refused), grid);
+                Assert.That(await h.Exit.WaitAsync(DriverHarness.Bound), Is.EqualTo(Driver.Refused), grid);
+                await h.Viewer.WaitForQuitAsync();
                 Assert.That(h.Viewer.QuitRequested, Is.True, grid);
                 Assert.That(h.Viewer.Chats, Is.Empty, "not a marker was sent on '" + grid + "'");
                 Assert.That(h.DriverLogs, Is.Empty);
@@ -546,14 +566,16 @@ namespace Halcyon.WireCompare.Tests
         {
             await using (DriverHarness failing = await DriverHarness.Start(v => v.Fail("status", "no grid manager"), d => DriverHarness.DefaultOptions(d, Path.Combine(d, "grids"), TextWriter.Null, attended: false, scenario: "idle-60", loginWait: TimeSpan.FromSeconds(10))))
             {
-                Assert.That(await failing.Exit.WaitAsync(TimeSpan.FromSeconds(10)), Is.EqualTo(Driver.Refused));
+                Assert.That(await failing.Exit.WaitAsync(DriverHarness.Bound), Is.EqualTo(Driver.Refused));
+                await failing.Viewer.WaitForQuitAsync();
                 Assert.That(failing.Viewer.QuitRequested, Is.True);
                 Assert.That(failing.Viewer.Chats, Is.Empty);
             }
 
             await using (DriverHarness silent = await DriverHarness.Start(v => v.Grid = null, d => DriverHarness.DefaultOptions(d, Path.Combine(d, "grids"), TextWriter.Null, attended: false, scenario: "idle-60")))
             {
-                Assert.That(await silent.Exit.WaitAsync(TimeSpan.FromSeconds(10)), Is.EqualTo(Driver.Refused));
+                Assert.That(await silent.Exit.WaitAsync(DriverHarness.Bound), Is.EqualTo(Driver.Refused));
+                await silent.Viewer.WaitForQuitAsync();
                 Assert.That(silent.Viewer.QuitRequested, Is.True);
                 Assert.That(silent.Viewer.Chats, Is.Empty);
             }
@@ -565,7 +587,8 @@ namespace Halcyon.WireCompare.Tests
             await using DriverHarness h = await DriverHarness.Start(v => v.MoveMilliseconds = 60_000, d => DriverHarness.DefaultOptions(d, Path.Combine(d, "grids"), TextWriter.Null, attended: false, scenario: "walk-wall", heartbeat: TimeSpan.FromSeconds(1)));
             await h.Viewer.WaitForAsync("FSTest", "move");
             h.Viewer.Grid = "agni";
-            Assert.That(await h.Exit.WaitAsync(TimeSpan.FromSeconds(10)), Is.AnyOf(Driver.Done, Driver.Refused));
+            Assert.That(await h.Exit.WaitAsync(DriverHarness.Bound), Is.AnyOf(Driver.Done, Driver.Refused));
+            await h.Viewer.WaitForQuitAsync();
             Assert.That(h.Viewer.QuitRequested, Is.True);
         }
 
@@ -577,10 +600,10 @@ namespace Halcyon.WireCompare.Tests
             DriverStatus first = DriverStatus.Read(h.Directory);
             Assert.That(first.Instance, Does.Match("^[0-9a-f]{16}$"));
             Assert.That(first.IsFresh(DateTime.UtcNow, DriverStatus.MaxAge), Is.True);
-            await h.Viewer.WaitUntilAsync(() => DriverStatus.Read(h.Directory)?.Updated > first.Updated, "the heartbeat to rewrite the status", 8000);
+            await h.Viewer.WaitUntilAsync(() => DriverStatus.Read(h.Directory)?.Updated > first.Updated, "the heartbeat to rewrite the status");
             Assert.That(DriverStatus.Read(h.Directory).Instance, Is.EqualTo(first.Instance));
             h.Viewer.Exit();
-            await h.Exit.WaitAsync(TimeSpan.FromSeconds(10));
+            await h.Exit.WaitAsync(DriverHarness.Bound);
             Assert.That(DriverStatus.Read(h.Directory), Is.Null, "a status left behind would say in_world after the viewer is gone");
             Assert.That(File.Exists(Path.Combine(h.Directory, DriverStatus.FileName)), Is.False);
         }
@@ -592,13 +615,14 @@ namespace Halcyon.WireCompare.Tests
             StringWriter log = new StringWriter(CultureInfo.InvariantCulture);
             await using (DriverHarness h = await DriverHarness.Start(options: d => DriverHarness.DefaultOptions(d, Path.Combine(d, "grids"), log, attended: false, scenario: "idle-60", delay: boom)))
             {
-                Assert.That(await h.Exit.WaitAsync(TimeSpan.FromSeconds(10)), Is.EqualTo(Driver.Fault));
+                Assert.That(await h.Exit.WaitAsync(DriverHarness.Bound), Is.EqualTo(Driver.Fault));
+                await h.Viewer.WaitForQuitAsync();
                 Assert.That(h.Viewer.QuitRequested, Is.True, "the viewer is not left logged in because the driver crashed");
                 Assert.That(log.ToString(), Does.Contain("unexpected fault").And.Not.Contain("Canary").And.Not.Contain("boom"));
             }
 
             await using DriverHarness attended = await DriverHarness.Start(options: d => DriverHarness.DefaultOptions(d, Path.Combine(d, "grids"), TextWriter.Null, scenario: "idle-60", delay: boom));
-            Assert.That(await attended.Exit.WaitAsync(TimeSpan.FromSeconds(10)), Is.EqualTo(Driver.Fault));
+            Assert.That(await attended.Exit.WaitAsync(DriverHarness.Bound), Is.EqualTo(Driver.Fault));
             Assert.That(attended.Viewer.QuitRequested, Is.False, "an attended viewer is the owner's");
         }
 
@@ -666,7 +690,9 @@ namespace Halcyon.WireCompare.Tests
             await h.Viewer.WaitForAsync("FSTest", "move");
             h.Viewer.Wire("stop");
             await h.WaitForNotice("INCOMPLETE (stopped)");
-            await Task.Delay(300);
+            // Commands are taken in order: when the driver answers status as idle, nothing was queued behind the run (a queued one would have started and status would say it runs).
+            h.Viewer.Wire("status");
+            await h.WaitForNotice("idle; viewer build");
             Assert.That(h.DriverLogs, Has.Length.EqualTo(1), "one run, and nothing queued behind it");
             Assert.That(h.Viewer.Notices.Count(n => n.StartsWith("starting ", StringComparison.Ordinal)), Is.EqualTo(1));
             Assert.That(h.Viewer.Notices.Count(n => n.StartsWith("busy:", StringComparison.Ordinal)), Is.EqualTo(2));
@@ -778,10 +804,25 @@ namespace Halcyon.WireCompare.Tests
             await h.WaitForNotice("ready:");
             for (int i = 0; i < 400; i++)
                 h.Viewer.Wire("dance");
-            await Task.Delay(300);
-            h.Viewer.Wire("status");
-            await h.WaitForNotice("idle; viewer build", 20000);
-            Assert.That(h.Viewer.Notices.Count, Is.LessThanOrEqualTo(402), "at most one notice for each command that was heard");
+
+            // The driver keeps the first commands of a flood and drops the rest (the wire queue is bounded), so a status sent at once may be one of those: it is asked again, a quarter of a second apart, until it is answered.
+            int statuses = 0;
+            DateTime lastAsked = DateTime.MinValue;
+            Func<bool> answered = () => h.Viewer.Notices.Any(n => n.StartsWith("idle; viewer build", StringComparison.Ordinal));
+            await h.Viewer.WaitUntilAsync(() =>
+            {
+                if (answered())
+                    return true;
+                if (DateTime.UtcNow - lastAsked >= TimeSpan.FromMilliseconds(250))
+                {
+                    lastAsked = DateTime.UtcNow;
+                    statuses++;
+                    h.Viewer.Wire("status");
+                }
+
+                return false;
+            }, "the driver to answer a status after the flood");
+            Assert.That(h.Viewer.Notices.Count, Is.LessThanOrEqualTo(401 + statuses), "at most one notice for each command that was heard");
             Assert.That(h.DriverLogs, Is.Empty);
         }
 
@@ -791,7 +832,7 @@ namespace Halcyon.WireCompare.Tests
             await using DriverHarness h = await DriverHarness.Start();
             await h.WaitForNotice("ready:");
             h.Viewer.SendRaw(Encoding.ASCII.GetBytes("9999999:"));
-            Assert.That(await h.Exit.WaitAsync(TimeSpan.FromSeconds(10)), Is.EqualTo(Driver.Fault));
+            Assert.That(await h.Exit.WaitAsync(DriverHarness.Bound), Is.EqualTo(Driver.Fault));
             Assert.That(h.ViewerLog.ToString(), Does.Contain("larger than the limit"));
         }
 
@@ -803,7 +844,7 @@ namespace Halcyon.WireCompare.Tests
             h.Viewer.Wire("walk-wall");
             await h.Viewer.WaitForAsync("FSTest", "move");
             h.Viewer.Exit();
-            Assert.That(await h.Exit.WaitAsync(TimeSpan.FromSeconds(10)), Is.EqualTo(Driver.Done));
+            Assert.That(await h.Exit.WaitAsync(DriverHarness.Bound), Is.EqualTo(Driver.Done));
             Assert.That(DriverLogReader.Read(new StringReader(File.ReadAllText(h.DriverLogs.Single()))).Reason, Is.EqualTo("viewer-gone"));
         }
 
@@ -817,7 +858,8 @@ namespace Halcyon.WireCompare.Tests
             h.Viewer.Send(FakeViewer.CommandPump, new Dictionary<string, object> { ["op"] = "shutdown" });
             h.Viewer.Send("LLChat", new Dictionary<string, object> { ["text"] = "run walk-wall, please", ["from"] = "Canary Resident" });
             h.Viewer.Send(h.Viewer.WirePump, new Dictionary<string, object> { ["op"] = "dispatch", ["cmd"] = "chat" });
-            await Task.Delay(300);
+            h.Viewer.Wire("status");
+            await h.WaitForNotice("idle; viewer build");
             Assert.That(h.Viewer.Requests.Skip(before).Where(r => r.Pump != "FSTest"), Is.Empty, "the driver answers none of it and does nothing for it");
             Assert.That(h.DriverLogs, Is.Empty);
             Assert.That(h.Viewer.Chats, Is.Empty);
