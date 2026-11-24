@@ -2416,9 +2416,21 @@ namespace Halcyon.Scripting
 
         public void llSetPos(LSL_Vector pos)
         {
-            SetPos(m_host, pos, true);
+            // On a free physical object (not selected) Second Life does nothing: no move, velocity untouched (measured; ADR physics/0005, Amendment 2026-11-23).
+            if (!IsFreePhysicalRoot(m_host))
+                SetPos(m_host, pos, true);
 
             ScriptSleep(200);
+        }
+
+        // A root prim of an object that is physical, with a physics body, and that nobody has selected (a selected one is kinematic).
+        private static bool IsFreePhysicalRoot(SceneObjectPart part)
+        {
+            SceneObjectGroup group = part.ParentGroup;
+            if (group == null || !part.IsRootPart() || part.IsAttachment || group.IsSelected)
+                return false;
+
+            return part.PhysActor != null && part.PhysActor.IsPhysical;
         }
 
         // Capped movemment if distance > 10m (http://wiki.secondlife.com/wiki/LlSetPos)

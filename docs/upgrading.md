@@ -741,10 +741,11 @@ vehicles, locked axes and scripted physical objects after the upgrade.
   (a contact's torque) is put back after it, so no pose is ever turned about a locked axis, and a lock set on an object that is already spinning stops that spin at once. An object being grabbed is still
   free of its locks while the grab lasts. Content that relied on the twitch is not expected; a locked object pressed hard by a contact may sit against it a little differently, since the turn the contact asked
   for about the locked axis is not allowed.
-- **`llSetPos` and `llSetRot` move a physical object (check 25).** On an object that was physical and not selected they changed the region's idea of where it was and left the physics body where it was, so a
-  physical object seemed to move and then settled back to where it had been. They now put the body where the script says, at once, wake it, and leave its velocity alone. Scripts that
-  set the position of a physical object, in a loop or to reset it, will now see it move; one that kept calling `llSetPos` on a physical object that never moved will now put it at the target every time (the
-  viewer is sent one update with the new position and shows the move; the region sends no velocity or interpolation). Moving an object by `llMoveToTarget` or forces is unchanged. **A prim that is not
+- **`llSetPos` still does nothing to a physical object that is not selected; `llSetRot` now turns one (check 25).** The PhysX plugin changed the region's idea of where such an object was and left the physics
+  body where it was, so the object seemed to move and then settled back; `llSetRot` did the same. Second Life was measured on the beta grid (2026-11-23): `llSetPos` on a physical object that nobody has
+  selected has no effect at all, whether the object rests, falls or moves, and its velocity is untouched. Halcyon now does the same, and sends no update for it (an earlier state of this branch, from
+  2026-11-18 to 2026-11-23, placed the body at the target; that is withdrawn). The call still waits its 0.2 s. A selected physical object (being edited) and a non-physical prim are moved as before. `llSetRot`
+  on a free physical object now turns it at once, wakes it and leaves its velocity alone (Second Life's answer for it was not measured). Moving an object by `llMoveToTarget` or forces is unchanged. **A prim that is not
   physical, and a selected physical one, are now placed at the position too, where they were swept there:** nothing between the two points was touched before either, but an object overlapping the
   mover's old place, or lying against it, was thrown at the speed of the whole move (500 m/s for a 5 m step) and is now left where it was. An avatar standing on a platform that a script raises in steps
   is still carried up (tested for steps of 0.3 m and 1 m); what a platform of non-physical prims carries is otherwise as before (check 19). This follows an informal observation of Second Life (the

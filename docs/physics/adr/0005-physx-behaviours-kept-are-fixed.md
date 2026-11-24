@@ -108,3 +108,27 @@ frees the mesh and leaves the child unlinked and its commands released.
 `.AxisLock.cs` (the step in which a blow lands, with a control: it fails without the post-step undo; the earlier headline test did not), `.Vehicles.cs` (the two earlier deflection tests are named as gross-breakage
 guards: they pass on the old `Rot2Euler`; a third pins the angle left for a turn pitched down and yawed to 0.435 against 0.406 with the old angles), `PhysUtilTests.cs`. Each new guard was shown red by
 undoing the line it guards. One thing no test can tell: the scene's clearing of the spin before the step (`StopLockedSpinBeforeStep`) is redundant with the undo after it for every pose and spin a test could observe.
+
+## Amendment 2026-11-23, the owner: llSetPos on a free physical object does nothing, as in Second Life
+
+**The amendment of 2026-11-18 was wrong on one point, and the first draft's claim is measured false.** The decision that `llSetPos` puts a free physical object at the target "matches Second Life" rested on a recollection and
+on one informal run, and the claim was withdrawn once already. It has now been measured (the formal check of `llSetPos`, run on Second Life's beta grid on 2026-11-23: a physical cube resting on the ground, falling, and
+carrying an impulse, steps of 1, 5, 10 and 11 m, region time dilation 0.998 to 1.000). **Measured: `llSetPos` on a physical object that is not selected has no effect.** A cube resting on the ground did not move for any step
+(offset 0.000 to 0.002 m in z, velocity about 0); the falling cube moved 0.05 m in x while it fell 10 m, and the cube with an impulse changed x by its own 5 m/s and not by the step: the velocity is untouched too. The same
+run measured what the amendment above says for a non-physical root: the first read after the call, about 0.2 s later, already shows the whole step, velocity 0 before and after, with a forced delay of about 0.2 s, and an
+11 m step on a root ends at 10 m. The PhysX plugin's old "does nothing unless selected" was Second Life's behaviour.
+
+**Decision.** `llSetPos` does nothing for the root prim of an object that is physical, has a physics body and is not selected: no placement, no velocity change, no terse update, and the call still waits its 0.2 s.
+`LSLSystemAPI.llSetPos` decides this (`IsFreePhysicalRoot`), before anything reaches the region or the physics layer. A selected physical object (kinematic) and a prim that is not physical are placed at once, as
+decided above; a child prim, an attachment and `llSetPrimitiveParams(PRIM_POSITION)` are as they were.
+
+**What stays.** The physics layer can still place a free physical body (`PutFreeDynamicAt`, with its checks of the pose and the watch on what it overlaps) and the scripting layer still reaches it by `llSetRot` (Second Life was not
+asked, so `llSetRot` on a free physical object turns it at once, as the amendment of 2026-11-18 decided) and by `llSetRegionPos` and `PRIM_POSITION`, which the measurement did not cover. Nothing in the code of the
+placement was removed, so the tests of the physics layer that place a free body through `JoltPrim.Position` stand; the scripting layer's test is `LslSetPosPhysicalTests`.
+
+**Consequences.** `docs/upgrading.md` and `docs/physics-validation.md` (check 25) say the same: against the last release (PhysX), `llSetPos` on a free physical object is unchanged, and `llSetRot` now turns it.
+Where this amendment and the amendment of 2026-11-18 disagree about a free physical object and `llSetPos`, this one holds; the rest of that amendment (the placement of non-physical and selected bodies, riding, the viewer's
+smoothing) is not changed by it.
+
+**Evidence.** `tests/Halcyon.Scripting.Tests/LslSetPosPhysicalTests.cs` (a free physical root is not moved, its velocity and its body untouched, no terse update, the 0.2 s delay kept; a non-physical root and a selected
+physical one are moved).
