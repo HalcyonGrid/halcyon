@@ -39,8 +39,9 @@ The **interface version** a region and the grid server compare when the region r
 
 - **What changed.** The compiled-script cache is now in `ScriptEngines/Phlox/cache/v1/` (it was directly under `cache/`), and every saved script state carries the version of the compiler it was captured under (a new
   optional field; the stored script state format is otherwise unchanged and an older build still reads a newer file).
-- **On the first run of 10.0**: every script compiles once more, from its asset, because the cache entries made by the earlier build are in the old place, and **the states saved by the earlier build are used**: a state with
-  no version counts as version 1, the compiler that did not change. Scripts keep running where they were, with their variables. The old entries under `cache/` (the three-character directories) are never read again: delete them to
+- **On the first run of 10.0**: every script compiles once more, from its asset, because the cache entries made by the earlier build are in the old place. **The states saved by the earlier build are not used** (handoff
+  brief 69 moved the compiler to version 2, below: a state with no version counts as version 1, and the version is 2), so every script starts as a new one, as the next bullet describes. (Before that change they
+  were to be used, and a build that has not bumped the version again would use them.) The old entries under `cache/` (the three-character directories) are never read again: delete them to
   free the space.
 - **After a release that changes what the compiler emits** (its notes say so, and it bumps the version): the first time each script loads, its cache entry is not found and it is compiled again, and **its saved state is not
   used. The script starts as a new one, as if it had just been rezzed or reset: its global variables take their initial values and `state_entry` runs.** Nothing else is lost (the script's source, its inventory item, the object and
@@ -68,6 +69,38 @@ The **interface version** a region and the grid server compare when the region r
 | `llGetRegionSunDirection`, `llGetMoonDirection`, `llGetRegionMoonDirection` | not in the language | **new**, table entries 575 to 577: the forward axis of the rotation function beside each; no delay; `<1, 0, 0>` over no parcel or without an environment module |
 
 Not changed here, so that a script may still see the difference from Second Life: `llOrd` and `llChar` count UTF-16 code units (their code-point behaviour waits for the string functions' own change), the order in which `llGetObjectAnimationNames` lists animations (start order), and the order of records with equal keys in `llListSortStrided`.
+
+## UUID-looking strings stay strings, and a PBR material reads as Second Life reads it (handoff brief 69)
+
+[compatibility.md](compatibility.md) row 73. **The compiler-output version is now 2: the first start of 10.0 compiles every script again and starts every script as a new one** (see "Scripts carry a compiler-output version" above: the state saved by a 0.9 build, or by a build of this branch
+before this change, is not used; its global variables take their initial values and `state_entry` runs; nothing else is lost). That is the cost of the first change below, which changes what the compiler emits. No database upgrade and no setting.
+
+The owner's rule (2026-11-23): "I'm no fan of automatic heuristic data conversion." **A string is a string, whatever its text looks like; a key is what the script, or the function it called, made a key.** Before, `llGetListEntryType` answered `TYPE_KEY` for any list entry that parsed as a UUID.
+
+| Call | A script saw before | A script sees now |
+| --- | --- | --- |
+| `llGetListEntryType` of an entry that is a string holding a UUID (`[(string)id]`, `[s]` for a string `s`, `llGetRenderMaterial(0)` answering `NULL_KEY`, a name or a key read by `PRIM_TEXTURE`, an element of `llJson2List`, `llParseString2List`, `llCSV2List`, a string that was `llList2String`) | `TYPE_KEY` (4) | `TYPE_STRING` (3) |
+| `llGetListEntryType` of an entry whose type in the script is `key` (`[id]`, `[(key)s]`, `[NULL_KEY]`, `[llGetOwner()]`, a key appended with `+` or `+=`, `(list)id`) | `TYPE_KEY` | `TYPE_KEY`, through every list function (`llList2List`, `llListInsertList`, `llListReplaceList`, `llDeleteSubList`, `llListSort`, `llListSortStrided`, `llListRandomize`, `llList2ListStrided`, `llList2ListSlice`, `iwReverseList`, `iwListRemoveDuplicates`, `iwListRemoveElements`) |
+| `llGetListEntryType` of an entry of `llGetObjectDetails` (`OBJECT_OWNER`, `_GROUP`, `_CREATOR`, `_ROOT`, `_LAST_OWNER_ID`), `llGetAgentList`, `llGetParcelDetails` (owner, group, id), `llGetParcelPrimOwners`, `llGetAnimationList`, `llGetAttachedList`, `llCastRay`'s hit, `llParcelMediaQuery`'s texture, the bot lists and `botGetProfileParams`' image | `TYPE_KEY`, except `OBJECT_LAST_OWNER_ID`, which the function put in the list as a UUID object (the type function did not know it: `0`) | `TYPE_KEY` for every one of them |
+
+A list a script saved keeps which of its entries are keys (the saved list has an optional field for them); a list saved without one has none.
+
+PBR materials (the check `17-gltf`, 201 cases, now answered as Second Life answered them; [pbr-materials.md](pbr-materials.md) "What a script sees"):
+
+| Call | A script saw before | A script sees now |
+| --- | --- | --- |
+| `llGetPrimitiveParams` of `PRIM_GLTF_NORMAL`, `_EMISSIVE`, `_METALLIC_ROUGHNESS`, `_BASE_COLOR` for a value the face does not override | the glTF default (`1.0`, `<0,0,0>`, `NULL_KEY`, `0.5`, `0`) | the empty string `""` (the texture transforms still read their defaults); the tint and the alpha of a base colour are both `""` or both set |
+| the texture of that read | the item's name, else its key text (a string) | the texture's key, of type key, the null key for an override to no image; never the name |
+| `PRIM_RENDER_MATERIAL` / `llSetRenderMaterial` / `llSetLinkRenderMaterial` with a key that names no material the object holds, or a texture's key | an error on the debug channel, nothing set | accepted as it is; a read gives the name of the prim item that holds the asset (any type), else the key; **the region reads nothing for a key** |
+| a face below -1 (`-2`), in a set and in a get | a set did nothing, a get was empty | `ALL_SIDES` |
+| a get of a face past the last one | an empty list | the values of a face with nothing set for a `PRIM_GLTF_*` rule (4, 5, 6 or 9), still none for `PRIM_RENDER_MATERIAL` |
+| repeats and offsets of a `PRIM_GLTF_*` rule beyond ±10000 and ±1 | clamped | kept as given (to a magnitude of a million) |
+| `llSetRenderMaterial(NULL_KEY, face)` | removed the material and the face's whole override | removes the material and keeps the override's repeats, offsets and rotation |
+| a `PRIM_GLTF_*` rule on a face with no material | an error, nothing set | applies the repeats, offsets and rotation only; no error; `llSetLinkGLTFOverrides` of a factor on such a face keeps nothing |
+| a texture name no texture item has, or a material's name, in a `PRIM_GLTF_*` rule | an error and nothing set | an error on the debug channel and the rule applied with the texture an override to no image |
+| `llSetLinkRenderMaterial(1, ...)` on an object of one prim | set the prim | does nothing (link 0 and `LINK_THIS` still set it) |
+
+A face with no material can now hold an override of nothing but texture transforms; a viewer, an object save and a script that reads it all handle it as any override. Not changed: the JSON functions beyond the typing of what they return (brief 68), and everything else that a list holds.
 
 ## Dead code removed before the 10.0 freeze (handoff brief 65)
 
