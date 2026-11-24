@@ -54,13 +54,19 @@ namespace Halcyon.Physics.Tests
             Assert.That(Material.CombineRestitution(Material.GLASS, Material.WOOD), Is.EqualTo(Material.CombineRestitution(Material.WOOD, Material.GLASS)));
         }
 
-        [TestCase(LibreMetaverse.Material.Stone, 2400f)]
-        [TestCase(LibreMetaverse.Material.Metal, 2700f)]
-        [TestCase(LibreMetaverse.Material.Rubber, 1100f)]
-        [TestCase(LibreMetaverse.Material.Light, 1000f)]
-        public void PresetsAreFoundByViewerMaterial(LibreMetaverse.Material which, float density)
+        /// <summary>Every preset has the same density: PRIM_MATERIAL does not change a mass (Second Life, measured 2026-11-24; ADR physics/0005, Amendment 2026-11-24 (units)).</summary>
+        [TestCase(LibreMetaverse.Material.Stone)]
+        [TestCase(LibreMetaverse.Material.Metal)]
+        [TestCase(LibreMetaverse.Material.Glass)]
+        [TestCase(LibreMetaverse.Material.Wood)]
+        [TestCase(LibreMetaverse.Material.Flesh)]
+        [TestCase(LibreMetaverse.Material.Plastic)]
+        [TestCase(LibreMetaverse.Material.Rubber)]
+        [TestCase(LibreMetaverse.Material.Light)]
+        public void PresetsAreFoundByViewerMaterialAndAllHaveTheSameDensity(LibreMetaverse.Material which)
         {
-            Assert.That(Material.FindImpl(which).Density, Is.EqualTo(density));
+            Assert.That(Material.FindImpl(which).Density, Is.EqualTo(Material.DEFAULT_DENSITY));
+            Assert.That(Material.FindImpl(which).MaterialPreset, Is.EqualTo((int)which));
         }
 
         [Test]
