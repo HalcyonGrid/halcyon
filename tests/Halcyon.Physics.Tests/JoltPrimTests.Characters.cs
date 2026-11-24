@@ -92,6 +92,20 @@ namespace Halcyon.Physics.Tests
             Assert.That(avatar.CollisionPlane.W, Is.EqualTo(Ground).Within(0.03f));
         }
 
+        /// <summary>
+        /// The physics character's own mass, which pushes, jumps and the weight on a seat use, is the capsule's (60 kg per cubic metre: about 10 kg for a 1.8 m avatar), NOT the number a script
+        /// reads for an avatar (brief 76: Second Life's llGetObjectMass of an avatar is a constant times its height, 94.43 kg for each metre in Halcyon's unit, 150 kg at 1.59 m). The script's
+        /// answer was aligned without touching this one (ADR physics/0005, Amendment 2026-11-24 (avatar mass)).
+        /// </summary>
+        [Test]
+        public void TheCharactersOwnMassIsTheCapsulesAndNotWhatAScriptReads()
+        {
+            JoltCharacter avatar = AddAvatar(new Vector3(128f, 128f, Ground + 3f));
+
+            Assert.That(avatar.Mass, Is.InRange(5f, 12f), "about 10 kg for a 1.8 m avatar: the capsule's volume at 60 kg a cubic metre, " + avatar.Mass);
+            Assert.That(avatar.Mass, Is.LessThan(40f), "far from the script's 94.43 kg a metre of height");
+        }
+
         [Test]
         public void AnAvatarAddedInsideTheTerrainIsPushedOutOfIt()
         {
