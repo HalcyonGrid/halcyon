@@ -620,7 +620,7 @@ namespace Halcyon.Region.Tests
         }
 
         [Test]
-        public void ANewMaterialKeepingTransformsIsAllFacesOrNoneAndRemovalDropsEveryOverride()
+        public void ANewMaterialKeepingTransformsIsAllFacesOrNoneAndRemovalKeepsOnlyTheTransforms()
         {
             SceneObjectGroup group = Rez();
             m_service.SetMaterial(group.RootPart, 0, Asset(1), WithTransformAndMetal());
@@ -632,7 +632,50 @@ namespace Halcyon.Region.Tests
 
             Assert.That(m_service.SetMaterialKeepingTransforms(group.RootPart, 0, UUID.Zero), Is.EqualTo(GltfChange.Applied));
             Assert.That(group.RootPart.Shape.GltfMaterials, Is.Empty);
+            GltfOverride kept = group.RootPart.Shape.RenderMaterials.GetOverrides().Single();
+            Assert.That(kept.BaseColorTransform.Scale, Is.EqualTo(new[] { 2f, 3f }), "removing a material keeps the face's texture transforms (Second Life, beta grid, case clears-null)");
+            Assert.That(kept.NormalTransform.Scale, Is.EqualTo(new[] { 4f, 5f }));
+            Assert.That(kept.Metallic, Is.Null, "and nothing else");
+            Assert.That(kept.BaseColor, Is.Null);
+            Assert.That(kept.BaseColorTexture, Is.Null);
+
+            // The viewer's way, SetMaterial, still takes the whole override with a removed material.
+            m_service.SetMaterial(group.RootPart, 0, Asset(1), WithTransformAndMetal());
+            Assert.That(m_service.SetMaterial(group.RootPart, 0, UUID.Zero, null), Is.EqualTo(GltfChange.Applied));
             Assert.That(group.RootPart.Shape.RenderMaterials.GetOverrides(), Is.Empty, "no material, no override, transforms included");
+        }
+
+        [Test]
+        public void ChangeOverrideOfAScriptKeepsOnlyTheTransformsOnAFaceWithNoMaterialAndTheViewersWayRefusesIt()
+        {
+            SceneObjectGroup group = Rez();
+            m_service.SetMaterial(group.RootPart, 1, Asset(1), null);
+
+            // The viewer's rule: an override is for a face that has a material.
+            Assert.That(m_service.ChangeOverride(group.RootPart, 0, o => o.Metallic = 0.5f), Is.EqualTo(GltfChange.NoMaterialOnFace));
+
+            // A script's: what is left on a face with no material is its texture transforms.
+            Action<GltfOverride> change = o =>
+            {
+                o.Metallic = 0.5f;
+                o.BaseColorTexture = Guid.NewGuid();
+                o.NormalTransform = new GltfTextureTransform { Scale = new[] { 4f, 5f } };
+            };
+            Assert.That(m_service.ChangeOverride(group.RootPart, -1, change, true), Is.EqualTo(GltfChange.Applied));
+
+            Assert.That(group.RootPart.Shape.RenderMaterials.GetOverride(1).Metallic, Is.EqualTo(0.5f), "the face with a material has the whole change");
+            GltfOverride bare = group.RootPart.Shape.RenderMaterials.GetOverride(0);
+            Assert.That(bare.NormalTransform.Scale, Is.EqualTo(new[] { 4f, 5f }));
+            Assert.That(bare.Metallic, Is.Null);
+            Assert.That(bare.BaseColorTexture, Is.Null);
+
+            // A change that gives a face with no material no transform keeps nothing new there, and is no refusal.
+            Assert.That(m_service.ChangeOverride(group.RootPart, 3, o => o.Roughness = 0.5f, true), Is.EqualTo(GltfChange.Applied));
+            GltfOverride still = group.RootPart.Shape.RenderMaterials.GetOverride(3);
+            Assert.That(still.Roughness, Is.Null);
+            Assert.That(still.NormalTransform.Scale, Is.EqualTo(new[] { 4f, 5f }), "what the face had is still there");
+            Assert.That(m_service.ChangeOverride(group.RootPart, 5, o => { o.NormalTransform = null; o.Roughness = 0.5f; }, true), Is.EqualTo(GltfChange.Applied));
+            Assert.That(group.RootPart.Shape.RenderMaterials.GetOverride(5), Is.Null, "a face with nothing and no transform to give");
         }
 
         [Test]

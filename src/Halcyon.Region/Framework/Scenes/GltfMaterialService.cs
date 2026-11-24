@@ -186,12 +186,12 @@ namespace Halcyon.Region.Framework.Scenes
         /// <summary>
         /// Applies <paramref name="assetId"/> to <paramref name="side"/> (every face for <c>-1</c>, the null id removes the material) as <see cref="SetMaterial"/> does, but each face's override is
         /// not the same one: it becomes what that face's own override has of its texture transforms (offset, scale and rotation of each of the four textures) and nothing else, which is what a script's
-        /// <c>llSetRenderMaterial</c> does (the wiki: it clears the rest of the face's override). Removing a material takes the whole override with it.
-        /// All the faces or none, with every invariant of <see cref="SetMaterial"/>.
+        /// <c>llSetRenderMaterial</c> does (the wiki: it clears the rest of the face's override). <b>Removing a material keeps the transforms too</b> (Second Life, beta grid, case clears-null): the face has
+        /// then no material and an override that holds nothing but its texture transforms. All the faces or none, with every invariant of <see cref="SetMaterial"/>.
         /// </summary>
         public GltfChange SetMaterialKeepingTransforms(SceneObjectPart part, int side, UUID assetId)
         {
-            return SetMaterialCore(part, side, assetId, (face, current) => TransformsOnly(current));
+            return SetMaterialCore(part, side, assetId, (face, current) => TransformsOnly(current), true);
         }
 
         private static GltfOverride TransformsOnly(GltfOverride current)
@@ -208,7 +208,7 @@ namespace Halcyon.Region.Framework.Scenes
         }
 
         /// <param name="overrideFor">The override a face gets, given the face and the override it holds now (null when it has none): called under the service's lock and never given a record to keep.</param>
-        private GltfChange SetMaterialCore(SceneObjectPart part, int side, UUID assetId, Func<int, GltfOverride, GltfOverride> overrideFor)
+        private GltfChange SetMaterialCore(SceneObjectPart part, int side, UUID assetId, Func<int, GltfOverride, GltfOverride> overrideFor, bool overrideAlsoOnRemoval = false)
         {
             if (!IsLive(part))
                 return GltfChange.ObjectGone;
@@ -236,7 +236,7 @@ namespace Halcyon.Region.Framework.Scenes
                 List<GltfOverride> overrides = render.GetOverrides();
                 List<GltfOverride> held = overrides.ToList();
                 overrides.RemoveAll(o => faces.Contains((int)o.Face));
-                if (assetId != UUID.Zero)
+                if (assetId != UUID.Zero || overrideAlsoOnRemoval)
                 {
                     foreach (int face in faces)
                     {
@@ -346,8 +346,12 @@ namespace Halcyon.Region.Framework.Scenes
         /// override (none when nothing is left in it). An override is for a face that has a material: a face without one is refused when the change leaves something on it, except under <c>-1</c>,
         /// which changes the faces that have one (and is refused when it leaves something on none of them); a change that leaves nothing is a clear and is allowed on any face. All the faces or none, with
         /// every invariant of <see cref="SetOverride"/>; <paramref name="change"/> is called under the service's lock and must not call back into it.
+        /// <para>
+        /// With <paramref name="transformsWithoutMaterial"/> (a script's: Second Life, beta grid, case n-no-material) a face that has no material is not refused: what is left of the change on it is its texture
+        /// transforms, which the face keeps, and nothing else (a face with no material cannot hold a texture or a factor).
+        /// </para>
         /// </summary>
-        public GltfChange ChangeOverride(SceneObjectPart part, int side, Action<GltfOverride> change)
+        public GltfChange ChangeOverride(SceneObjectPart part, int side, Action<GltfOverride> change, bool transformsWithoutMaterial = false)
         {
             if (!IsLive(part))
                 return GltfChange.ObjectGone;
@@ -371,11 +375,22 @@ namespace Halcyon.Region.Framework.Scenes
                     GltfOverride copy = held.FirstOrDefault(o => o.Face == (uint)face)?.Copy() ?? new GltfOverride();
                     change(copy);
                     copy.Face = (uint)face;
+                    if (transformsWithoutMaterial && !withMaterial.Contains(face))
+                    {
+                        copy = TransformsOnly(copy) ?? new GltfOverride();
+                        copy.Face = (uint)face;
+                    }
                     if (!copy.Normalise())
                         return GltfChange.BadOverride;
                     if (copy.IsEmpty)
                     {
                         changed[face] = null;
+                        continue;
+                    }
+                    if (transformsWithoutMaterial && !withMaterial.Contains(face))
+                    {
+                        // Kept as it is: the transforms of a face with no material.
+                        changed[face] = copy;
                         continue;
                     }
                     wanted = true;

@@ -388,29 +388,52 @@ default { state_entry() {
         }
 
         [Test]
-        public void AKeyNobodyInTheLinksetHoldsIsAnErrorAndChangesNothing()
+        public void AKeyNobodyInTheLinksetHoldsIsAcceptedAsItIsAndTheStoreIsNotReadForIt()
         {
+            // Second Life (beta grid, 17-gltf cases prm-key-foreign, lsrm-key-foreign, lslrm-key-foreign): the key of a material that is not in the contents is accepted and reads back as that key. The earlier rule (a script may
+            // only name a key its linkset already holds) is gone; the region reads nothing for a key it is given.
             SceneObjectPart root = Rez(out SceneObjectPart child);
             world.GltfMaterials.SetMaterial(root, 1, bark, new GltfOverride { Metallic = 0.5f });
+            long before = world.StoredMaterialReads;
 
-            Run(root, "default { state_entry() { llSetRenderMaterial(\"" + Id(nobodys) + "\", ALL_SIDES); } }");
+            Interpreter interpreter = Run(root, "string gA; default { state_entry() { llSetRenderMaterial(\"" + Id(nobodys) + "\", ALL_SIDES); gA = llGetRenderMaterial(3); } }");
 
-            Assert.That(Faces(root), Is.EqualTo("1:" + bark), "a stored, valid material, and the script has no right to it");
-            Assert.That(OverrideOf(root, 1).Metallic, Is.EqualTo(0.5f));
-            Assert.That(chat.Debug, Has.Count.EqualTo(1));
-            Assert.That(chat.Debug[0], Does.Not.Contain(Id(nobodys)));
-            Assert.That(world.CommsManager.AssetCache.GetAsset(nobodys, AssetRequestInfo.InternalRequest()), Is.Not.Null);
+            Assert.That(Faces(root), Is.EqualTo(string.Join(",", Enumerable.Range(0, 6).Select(f => f + ":" + nobodys))));
+            Assert.That(OverrideOf(root, 1), Is.Null, "the new material cleared the override, as a new material does");
+            Assert.That(Global(interpreter, 0), Is.EqualTo(Id(nobodys)), "read back as that key");
+            Assert.That(chat.Debug, Is.Empty);
+            Assert.That(world.StoredMaterialReads - before, Is.EqualTo(0), "a key is taken as it is: nothing is read from the store");
         }
 
         [Test]
-        public void AKeyThatIsNotStoredAnAssetThatIsNotAValidMaterialAndAKeyInAnItemWhoseAssetIsMissingAreAllTheSameError()
+        public void AKeyThatNamesNoMaterialOrANameThatIsNoItemIsHandledAsSecondLifeDoes()
+        {
+            // The key of a texture of the prim, and a key that names nothing the object holds, are materials as far as the script can tell (prm-key-of-a-texture): the face holds the key; a read gives the name of an item of
+            // the prim that holds the asset, of whatever type, else the key.
+            SceneObjectPart root = Rez(out _);
+            Interpreter interpreter = Run(root, "string gA; string gB; string gC; default { state_entry() { llSetRenderMaterial(\"" + Id(grass) + "\", 0); gA = llGetRenderMaterial(0); llSetRenderMaterial(\"" + Id(moss) + "\", 1); gB = llGetRenderMaterial(1); llSetRenderMaterial(\"pebble\", 2); gC = llGetRenderMaterial(2); } }");
+
+            Assert.That(Faces(root), Is.EqualTo("0:" + grass + ",1:" + moss));
+            Assert.That(Global(interpreter, 0), Is.EqualTo("pebble"), "the name of the item that holds it, a texture");
+            Assert.That(Global(interpreter, 1), Is.EqualTo(Id(moss)));
+            Assert.That(Global(interpreter, 2), Is.EqualTo(Id(UUID.Zero)), "a texture's name is no material's name: refused, nothing set");
+            Assert.That(chat.Debug, Has.Count.EqualTo(1));
+        }
+
+        [Test]
+        public void AnItemWhoseAssetIsNotStoredOrNotAValidMaterialIsAnErrorAndAKeyOfEitherIsAccepted()
         {
             SceneObjectPart root = Rez(out _);
-            Run(root, "default { state_entry() { llSetRenderMaterial(\"broken\", 0); llSetRenderMaterial(\"ghost\", 0); llSetRenderMaterial(\"" + Id(broken) + "\", 0); llSetRenderMaterial(\"" + Id(notStored) + "\", 0); } }");
+            Run(root, "default { state_entry() { llSetRenderMaterial(\"broken\", 0); llSetRenderMaterial(\"ghost\", 0); } }");
 
             Assert.That(root.Shape.GltfMaterials, Is.Empty, "the item is in the prim, and the asset is read through the store and checked before it is applied");
-            Assert.That(chat.Debug, Has.Count.EqualTo(4));
+            Assert.That(chat.Debug, Has.Count.EqualTo(2));
             Assert.That(chat.Debug.Distinct().Count(), Is.EqualTo(1), "the same fixed phrase for each");
+
+            chat.Debug.Clear();
+            Run(root, "default { state_entry() { llSetRenderMaterial(\"" + Id(broken) + "\", 0); llSetRenderMaterial(\"" + Id(notStored) + "\", 1); } }");
+            Assert.That(Faces(root), Is.EqualTo("0:" + broken + ",1:" + notStored), "a key is not read: whether it names a material is for the viewers");
+            Assert.That(chat.Debug, Is.Empty);
         }
 
         [Test]
@@ -462,7 +485,7 @@ default { state_entry() {
             Interpreter interpreter = Run(root, @"
 string gA; integer gB;
 default { state_entry() {
-    llSetRenderMaterial(""bark"", 6); llSetRenderMaterial(""bark"", -2); llSetRenderMaterial(""bark"", 100);
+    llSetRenderMaterial(""bark"", 6); llSetRenderMaterial(""bark"", 100);
     llSetLinkRenderMaterial(9, ""bark"", 0);
     gA = llGetRenderMaterial(6);
     llSetLinkRenderMaterial(LINK_ALL_CHILDREN, ""stone"", 4);
@@ -473,6 +496,75 @@ default { state_entry() {
             Assert.That(Faces(child), Is.EqualTo("4:" + stone));
             Assert.That(Global(interpreter, 0), Is.EqualTo(Id(UUID.Zero)), "the get of a face that does not exist answers NULL_KEY (the wiki)");
             Assert.That(Global(interpreter, 1), Is.EqualTo("1"));
+            Assert.That(chat.Debug, Is.Empty);
+        }
+
+        [Test]
+        public void AFaceBelowAllSidesIsAllSidesForASetAndForAGet()
+        {
+            // Second Life (beta grid, cases lsrm-face-minus-2, prm-face-minus-2, o-face-minus-2, len-*-minus-2): any face below -1 means every face.
+            SceneObjectPart root = Rez(out _);
+            Interpreter interpreter = Run(root, @"
+integer gLen; integer gMat; list gOverrideAll; list gOverrideLow; integer gLink; integer gRule;
+default { state_entry() {
+    llSetRenderMaterial(""bark"", -2);
+    llSetPrimitiveParams([PRIM_RENDER_MATERIAL, -7, ""stone""]);
+    gMat = llGetListLength(llGetPrimitiveParams([PRIM_RENDER_MATERIAL, -2]));
+    llSetLinkGLTFOverrides(LINK_THIS, -2, [OVERRIDE_GLTF_METALLIC_FACTOR, 0.25]);
+    gOverrideAll = llGetPrimitiveParams([PRIM_GLTF_METALLIC_ROUGHNESS, ALL_SIDES]);
+    gOverrideLow = llGetPrimitiveParams([PRIM_GLTF_METALLIC_ROUGHNESS, -2]);
+    gLen = llGetListLength(gOverrideLow);
+    llSetPrimitiveParams([PRIM_GLTF_NORMAL, -3, ""pebble"", <2.0, 2.0, 0.0>, <0.0, 0.0, 0.0>, 0.0]);
+    gRule = llGetListLength(llGetPrimitiveParams([PRIM_GLTF_NORMAL, -9]));
+} }");
+
+            Assert.That(Faces(root), Is.EqualTo(string.Join(",", Enumerable.Range(0, 6).Select(f => f + ":" + stone))), "the last set, on face -7, reached every face");
+            Assert.That(Global(interpreter, 1), Is.EqualTo("6"), "six materials, one a face");
+            Assert.That(Enumerable.Range(0, 6).All(f => OverrideOf(root, f).Metallic == 0.25f), Is.True, "llSetLinkGLTFOverrides on face -2 set every face");
+            Assert.That(Global(interpreter, 3), Is.EqualTo(Global(interpreter, 2)), "a get of face -2 is a get of ALL_SIDES");
+            Assert.That(Global(interpreter, 0), Is.EqualTo("36"));
+            Assert.That(Enumerable.Range(0, 6).All(f => OverrideOf(root, f).NormalTexture == grass.Guid), Is.True);
+            Assert.That(Global(interpreter, 5), Is.EqualTo("24"), "a get of the normal rule on face -9: all six faces' four values");
+            Assert.That(chat.Debug, Is.Empty);
+        }
+
+        [Test]
+        public void AFaceThatDoesNotExistSetsNothingAndAGetOfItAnswersOneFacesWorthOfNothingSet()
+        {
+            // Second Life (beta grid, cases len-*-6 and len-*-45, n-face-6, o-face-6, prm-face-6): past the last face a PRIM_GLTF_* get answers the values of a face that overrides nothing (4, 5, 6 or 9 of them),
+            // PRIM_RENDER_MATERIAL answers none, and a set changes nothing.
+            SceneObjectPart root = Rez(out _);
+            Interpreter interpreter = Run(root, @"
+list gNormal; list gBase; list gMat; integer gMetallic;
+default { state_entry() {
+    llSetRenderMaterial(""bark"", ALL_SIDES);
+    llSetPrimitiveParams([PRIM_GLTF_NORMAL, 6, ""pebble"", <2.0, 2.0, 0.0>, <0.0, 0.0, 0.0>, 0.0]);
+    llSetLinkGLTFOverrides(LINK_THIS, 45, [OVERRIDE_GLTF_METALLIC_FACTOR, 0.25]);
+    gNormal = llGetPrimitiveParams([PRIM_GLTF_NORMAL, 6]);
+    gBase = llGetPrimitiveParams([PRIM_GLTF_BASE_COLOR, 45]);
+    gMat = llGetPrimitiveParams([PRIM_RENDER_MATERIAL, 6]);
+    gMetallic = llGetListLength(llGetPrimitiveParams([PRIM_GLTF_METALLIC_ROUGHNESS, 45]));
+} }");
+
+            Assert.That(root.Shape.RenderMaterials?.GetOverrides() ?? new List<GltfOverride>(), Is.Empty);
+            Assert.That(Global(interpreter, 0), Is.EqualTo("|<1,1,0>|<0,0,0>|0"));
+            Assert.That(Global(interpreter, 1), Is.EqualTo("|<1,1,0>|<0,0,0>|0|||||"));
+            Assert.That(Global(interpreter, 2), Is.EqualTo(""));
+            Assert.That(Global(interpreter, 3), Is.EqualTo("6"));
+        }
+
+        [Test]
+        public void LinkOneOfAnObjectOfOnePrimIsNoPrimAndLinkZeroAndThisAre()
+        {
+            // Second Life (beta grid, case lslrm-root): llSetLinkRenderMaterial(1, ...) on a single prim does nothing; 0 and LINK_THIS set it.
+            SceneObjectPart single = new SceneObjectPart(owner, PrimitiveBaseShape.CreateBox(), new Vector3(120, 100, 40), Quaternion.Identity, Vector3.Zero, false) { Name = "Single", OwnerID = owner, OwnerMask = Full };
+            world.AddNewSceneObject(new SceneObjectGroup(single), false);
+            AddItem(single, "bark", AssetType.Material, InventoryType.Material, bark);
+
+            Run(single, "default { state_entry() { llSetLinkRenderMaterial(1, \"bark\", 0); } }");
+            Assert.That(single.Shape.GltfMaterials, Is.Empty);
+            Run(single, "default { state_entry() { llSetLinkRenderMaterial(0, \"bark\", 1); llSetLinkRenderMaterial(LINK_THIS, \"bark\", 2); } }");
+            Assert.That(Faces(single), Is.EqualTo("1:" + bark + ",2:" + bark));
             Assert.That(chat.Debug, Is.Empty);
         }
 
@@ -575,14 +667,14 @@ default { state_entry() {
     gOther = llGetPrimitiveParams([PRIM_GLTF_EMISSIVE, 0]);
 } }");
 
-            Assert.That(Global(interpreter, 0), Is.EqualTo("pebble|<2,3,0>|<0.5,-0.25,0>|1.5"), "the texture is named by its item, as llGetTexture does");
+            Assert.That(Global(interpreter, 0), Is.EqualTo(Id(grass) + "|<2,3,0>|<0.5,-0.25,0>|1.5"), "an override's texture reads back as its key (Second Life, beta grid), never the item's name");
             GltfOverride stored = OverrideOf(root, 0);
             Assert.That(stored.NormalTexture, Is.EqualTo(grass.Guid));
             Assert.That(stored.NormalTransform.Scale, Is.EqualTo(new[] { 2f, 3f }));
             Assert.That(stored.NormalTransform.Offset, Is.EqualTo(new[] { 0.5f, -0.25f }));
             Assert.That(stored.NormalTransform.Rotation, Is.EqualTo(1.5f));
             Assert.That(stored.EmissiveTexture, Is.Null, "the other rules' values are untouched");
-            Assert.That(Global(interpreter, 1), Is.EqualTo(Id(UUID.Zero) + "|<1,1,0>|<0,0,0>|0|<0,0,0>"), "a get of a value that is not overridden answers the glTF default (Halcyon's reading; the check asks)");
+            Assert.That(Global(interpreter, 1), Is.EqualTo("|<1,1,0>|<0,0,0>|0|"), "a get answers the override, not the effective value: what is not overridden is the empty string (Second Life, beta grid), the texture transforms apart, which read their defaults");
             Assert.That(delays, Has.Count.EqualTo(2), "llSetRenderMaterial and llSetPrimitiveParams are the ones that sleep: 0.2 s each");
             Assert.That(delays, Has.All.InRange(100, 200));
             Assert.That(chat.Debug, Is.Empty);
@@ -617,7 +709,7 @@ default { state_entry() {
     gGet = llGetPrimitiveParams([PRIM_GLTF_METALLIC_ROUGHNESS, 0]);
 } }");
 
-            Assert.That(Global(interpreter, 0), Is.EqualTo("pebble|<1,1,0>|<0,0,0>|0|0.25|0.75"));
+            Assert.That(Global(interpreter, 0), Is.EqualTo(Id(grass) + "|<1,1,0>|<0,0,0>|0|0.25|0.75"));
             Assert.That(OverrideOf(root, 0).Metallic, Is.EqualTo(0.25f));
             Assert.That(OverrideOf(root, 0).Roughness, Is.EqualTo(0.75f));
         }
@@ -634,7 +726,7 @@ default { state_entry() {
     gGet = llGetPrimitiveParams([PRIM_GLTF_BASE_COLOR, 0]);
 } }");
 
-            Assert.That(Global(interpreter, 0), Is.EqualTo("pebble|<1,1,0>|<0,0,0>|0|<0.5,0.25,0.125>|0.75|2|0.4|1"));
+            Assert.That(Global(interpreter, 0), Is.EqualTo(Id(grass) + "|<1,1,0>|<0,0,0>|0|<0.5,0.25,0.125>|0.75|2|0.4|1"));
             GltfOverride stored = OverrideOf(root, 0);
             Assert.That(stored.BaseColor, Is.EqualTo(new[] { 0.5f, 0.25f, 0.125f, 0.75f }));
             Assert.That(stored.AlphaMode, Is.EqualTo(2));
@@ -681,7 +773,7 @@ default { state_entry() {
         }
 
         [Test]
-        public void ARuleWithValuesBeyondTheirRangesIsClampedToTheRangeTheWikiGives()
+        public void ARuleWithFactorsBeyondTheirRangesIsClampedAndRepeatsAndOffsetsAreKeptAsGiven()
         {
             SceneObjectPart root = Rez(out _);
             Interpreter interpreter = Run(root, @"
@@ -694,7 +786,7 @@ default { state_entry() {
     gColor = llGetPrimitiveParams([PRIM_GLTF_BASE_COLOR, 0]);
 } }");
 
-            Assert.That(Global(interpreter, 0), Is.EqualTo(Id(UUID.Zero) + "|<10000,-10000,0>|<1,-1,0>|3|0|1"));
+            Assert.That(Global(interpreter, 0), Is.EqualTo(Id(UUID.Zero) + "|<20000,-30000,0>|<5,-5,0>|3|0|1"), "repeats and offsets are not clamped (Second Life, beta grid: 10001, 20000 and an offset of 1.5 read back as given); the factors are");
             Assert.That(Global(interpreter, 1), Is.EqualTo(Id(UUID.Zero) + "|<1,1,0>|<0,0,0>|0|<1,0,0.5>|1|2|0|1"), "an alpha mode past 2 is 2, a cutoff and a colour are within 0 to 1; a double-sided other than zero is TRUE");
             Assert.That(chat.Debug, Is.Empty);
         }
@@ -723,8 +815,8 @@ default { state_entry() {
             Assert.That(stored.Roughness, Is.Null);
             Assert.That(stored.NormalTexture, Is.EqualTo(GltfOverride.OverrideToNoTexture), "NULL_KEY is an override to no image");
             Assert.That(stored.NormalTransform, Is.Null, "an override with only empty strings is no override");
-            Assert.That(Global(interpreter, 0), Is.EqualTo(Id(UUID.Zero) + "|<1,1,0>|<0.5,0.5,0>|0|0.25|1"));
-            Assert.That(Global(interpreter, 1), Is.EqualTo(Id(UUID.Zero) + "|<1,1,0>|<0,0,0>|0"));
+            Assert.That(Global(interpreter, 0), Is.EqualTo("|<1,1,0>|<0.5,0.5,0>|0|0.25|"), "the cleared texture and roughness read back as the empty string");
+            Assert.That(Global(interpreter, 1), Is.EqualTo(Id(UUID.Zero) + "|<1,1,0>|<0,0,0>|0"), "the null key is an override to no image, and it reads back as the null key");
             Assert.That(chat.Debug, Is.Empty);
         }
 
@@ -744,32 +836,74 @@ default { state_entry() {
 
             Assert.That(OverrideOf(root, 0).NormalTexture, Is.Null);
             Assert.That(OverrideOf(root, 0).BaseColor, Is.EqualTo(new[] { 1f, 1f, 1f, 0.5f }), "the colour and the alpha are one override: setting one gives the other its default (the wiki, llSetLinkGLTFOverrides)");
-            Assert.That(Global(interpreter, 0), Is.EqualTo(Id(UUID.Zero) + "|<1,1,0>|<0,0,0>|0|<1,1,1>|0.5|0|0.5|0"));
+            Assert.That(Global(interpreter, 0), Is.EqualTo("|<1,1,0>|<0,0,0>|0|<1,1,1>|0.5|||"), "the tint has its default beside the alpha; the alpha mode, the cutoff and the double-sided flag are not overridden");
         }
 
         [Test]
-        public void ARuleOnAFaceWithNoMaterialIsAnErrorAndAllSidesChangesTheFacesThatHaveOne()
+        public void ARuleOnAFaceWithNoMaterialKeepsOnlyTheTextureTransformsAndIsNoError()
         {
+            // Second Life (beta grid, cases n-no-material, e-no-material, m-no-material, b-no-material, o-no-material): the repeats, offsets and rotation of a rule on a face with no material are kept; the texture
+            // and the factors are not (nothing reads back), and no error is in the results.
             SceneObjectPart root = Rez(out _);
-            Run(root, @"default { state_entry() {
-    llSetPrimitiveParams([PRIM_GLTF_METALLIC_ROUGHNESS, 2, NULL_KEY, <1.0, 1.0, 0.0>, <0.0, 0.0, 0.0>, 0.0, 0.5, 0.5]);
-    llSetPrimitiveParams([PRIM_GLTF_METALLIC_ROUGHNESS, ALL_SIDES, NULL_KEY, <1.0, 1.0, 0.0>, <0.0, 0.0, 0.0>, 0.0, 0.5, 0.5]);
+            Interpreter interpreter = Run(root, @"
+list gNormal; list gMetallic;
+default { state_entry() {
+    llSetPrimitiveParams([PRIM_GLTF_METALLIC_ROUGHNESS, 2, ""pebble"", <2.0, 3.0, 0.0>, <0.5, 0.0, 0.0>, 0.5, 0.5, 0.5]);
+    gMetallic = llGetPrimitiveParams([PRIM_GLTF_METALLIC_ROUGHNESS, 2]);
+    llSetLinkGLTFOverrides(LINK_THIS, 3, [OVERRIDE_GLTF_METALLIC_FACTOR, 0.25]);
+    gNormal = llGetPrimitiveParams([PRIM_GLTF_NORMAL, 3]);
 } }");
-            Assert.That(root.Shape.RenderMaterials?.GetOverrides() ?? new List<GltfOverride>(), Is.Empty);
-            Assert.That(chat.Debug, Has.Count.EqualTo(2), "a face with no material, and no face with one");
+            GltfOverride kept = OverrideOf(root, 2);
+            Assert.That(kept.MetallicRoughnessTransform.Scale, Is.EqualTo(new[] { 2f, 3f }));
+            Assert.That(kept.MetallicRoughnessTransform.Offset, Is.EqualTo(new[] { 0.5f, 0f }));
+            Assert.That(kept.MetallicRoughnessTransform.Rotation, Is.EqualTo(0.5f));
+            Assert.That(kept.MetallicRoughnessTexture, Is.Null);
+            Assert.That(kept.Metallic, Is.Null);
+            Assert.That(kept.Roughness, Is.Null);
+            Assert.That(Global(interpreter, 1), Is.EqualTo("|<2,3,0>|<0.5,0,0>|0.5||"));
+            Assert.That(OverrideOf(root, 3), Is.Null, "a factor on a face with no material is dropped, and nothing else was given");
+            Assert.That(Global(interpreter, 0), Is.EqualTo("|<1,1,0>|<0,0,0>|0"));
+            Assert.That(root.Shape.GltfMaterials, Is.Empty);
+            Assert.That(chat.Debug, Is.Empty);
 
-            chat.Debug.Clear();
+            // ALL_SIDES reaches every face: the whole rule where there is a material, the transforms where there is not.
             world.GltfMaterials.SetMaterial(root, 1, bark, null);
             world.GltfMaterials.SetMaterial(root, 4, bark, null);
             Run(root, @"default { state_entry() {
     llSetPrimitiveParams([PRIM_GLTF_METALLIC_ROUGHNESS, ALL_SIDES, NULL_KEY, <1.0, 1.0, 0.0>, <0.0, 0.0, 0.0>, 0.0, 0.5, 0.5]);
 } }");
-            Assert.That(root.Shape.RenderMaterials.GetOverrides().Select(o => o.Face), Is.EqualTo(new uint[] { 1, 4 }));
+            Assert.That(OverrideOf(root, 1).Metallic, Is.EqualTo(0.5f));
+            Assert.That(OverrideOf(root, 4).Metallic, Is.EqualTo(0.5f));
+            Assert.That(OverrideOf(root, 0)?.Metallic, Is.Null);
+            Assert.That(OverrideOf(root, 0).MetallicRoughnessTransform, Is.Not.Null, "the transforms went to the faces with no material");
             Assert.That(chat.Debug, Is.Empty);
         }
 
         [Test]
-        public void AGetOnAllSidesAnswersEveryFaceAndAFaceThatDoesNotExistAnswersNothing()
+        public void RemovingAMaterialKeepsTheTextureTransformsOfItsOverrideAndNothingElse()
+        {
+            // Second Life (beta grid, case clears-null): a null key removes the material and keeps the repeats, offsets and rotation of the face's overrides; a new material then finds them still there.
+            SceneObjectPart root = Rez(out _);
+            Interpreter interpreter = Run(root, @"
+list gRemoved; list gAgain;
+default { state_entry() {
+    llSetRenderMaterial(""bark"", 0);
+    llSetPrimitiveParams([PRIM_GLTF_NORMAL, 0, ""pebble"", <2.0, 3.0, 0.0>, <0.25, 0.5, 0.0>, 0.5,
+                          PRIM_GLTF_METALLIC_ROUGHNESS, 0, ""pebble"", <6.0, 7.0, 0.0>, <0.375, 0.5, 0.0>, 1.5, 0.25, 0.75]);
+    llSetRenderMaterial(NULL_KEY, 0);
+    gRemoved = llGetPrimitiveParams([PRIM_GLTF_NORMAL, 0, PRIM_GLTF_METALLIC_ROUGHNESS, 0, PRIM_RENDER_MATERIAL, 0]);
+    llSetRenderMaterial(""stone"", 0);
+    gAgain = llGetPrimitiveParams([PRIM_GLTF_NORMAL, 0, PRIM_GLTF_METALLIC_ROUGHNESS, 0]);
+} }");
+
+            Assert.That(Global(interpreter, 0), Is.EqualTo("|<2,3,0>|<0.25,0.5,0>|0.5||<6,7,0>|<0.375,0.5,0>|1.5|||" + Id(UUID.Zero)), "no texture, no factors, no material: the transforms are what is left");
+            Assert.That(Global(interpreter, 1), Is.EqualTo("|<2,3,0>|<0.25,0.5,0>|0.5||<6,7,0>|<0.375,0.5,0>|1.5||"), "the new material: the transforms, no texture, no factors");
+            Assert.That(root.Shape.GltfMaterials.Select(m => m.Face), Is.EqualTo(new byte[] { 0 }));
+            Assert.That(chat.Debug, Is.Empty);
+        }
+
+        [Test]
+        public void AGetOnAllSidesAnswersEveryFaceAndAFaceThatDoesNotExistAnswersWhatAFaceWithNothingSetDoes()
         {
             SceneObjectPart root = Rez(out _);
             Interpreter interpreter = Run(root, @"
@@ -783,7 +917,7 @@ default { state_entry() {
 } }");
 
             Assert.That(Global(interpreter, 2), Is.EqualTo("36"), "six faces of six values");
-            Assert.That(Global(interpreter, 1), Is.EqualTo(""), "a face that does not exist: an empty list");
+            Assert.That(Global(interpreter, 1), Is.EqualTo("|<1,1,0>|<0,0,0>|0||"), "a face that does not exist answers a face's worth of nothing set (Second Life, beta grid)");
             Assert.That(((LSLList)interpreter.ScriptState.Globals[0]).Data.Skip(6).Take(6).Select(Show), Is.EqualTo(new[] { Id(UUID.Zero), "<1,1,0>", "<0,0,0>", "0", "0.5", "0.25" }));
         }
 
@@ -803,16 +937,22 @@ default { state_entry() {
         }
 
         [Test]
-        public void ATextureThatIsNeitherAnItemNorAKeyIsAnErrorAndChangesNothing()
+        public void ATextureThatIsNeitherAnItemNorAKeyIsAnOverrideToNoImageAndTheDebugChannelHearsOfIt()
         {
+            // Second Life (beta grid, cases n-tex-no-such and n-tex-material): the rule is applied and its texture reads back as the null key.
             SceneObjectPart root = Rez(out _);
-            Run(root, @"default { state_entry() {
+            Interpreter interpreter = Run(root, @"
+list gA; list gB;
+default { state_entry() {
     llSetRenderMaterial(""bark"", 0);
-    llSetPrimitiveParams([PRIM_GLTF_NORMAL, 0, ""no-such-texture"", <1.0, 1.0, 0.0>, <0.0, 0.0, 0.0>, 0.0]);
-    llSetPrimitiveParams([PRIM_GLTF_NORMAL, 0, ""bark"", <1.0, 1.0, 0.0>, <0.0, 0.0, 0.0>, 0.0]);
+    llSetPrimitiveParams([PRIM_GLTF_NORMAL, 0, ""no-such-texture"", <2.0, 1.0, 0.0>, <0.0, 0.0, 0.0>, 0.0]);
+    gA = llGetPrimitiveParams([PRIM_GLTF_NORMAL, 0]);
+    llSetPrimitiveParams([PRIM_GLTF_NORMAL, 1, ""bark"", <1.0, 1.0, 0.0>, <0.0, 0.0, 0.0>, 0.0]);
+    gB = llGetPrimitiveParams([PRIM_GLTF_NORMAL, 1]);
 } }");
 
-            Assert.That(root.Shape.RenderMaterials?.GetOverrides() ?? new List<GltfOverride>(), Is.Empty);
+            Assert.That(OverrideOf(root, 0).NormalTexture, Is.EqualTo(GltfOverride.OverrideToNoTexture));
+            Assert.That(Global(interpreter, 0), Is.EqualTo(Id(UUID.Zero) + "|<2,1,0>|<0,0,0>|0"));
             Assert.That(chat.Debug, Has.Count.EqualTo(2), "a name that is no item of the prim, and the name of a material where a texture is wanted");
             Assert.That(chat.Debug.All(m => !m.Contains("no-such-texture")), Is.True);
         }
@@ -908,13 +1048,14 @@ default { state_entry() {
         }
 
         [Test]
-        public void LlSetLinkGLTFOverridesOnAFaceWithNoMaterialIsAnError()
+        public void LlSetLinkGLTFOverridesOnAFaceWithNoMaterialKeepsNothingBecauseItHasNoTransforms()
         {
+            // Second Life (beta grid, case o-no-material): nothing reads back. A face with no material can hold only texture transforms, and this call has none to give it.
             SceneObjectPart root = Rez(out _);
             Run(root, "default { state_entry() { llSetLinkGLTFOverrides(LINK_THIS, 0, [OVERRIDE_GLTF_METALLIC_FACTOR, 0.5]); } }");
 
             Assert.That(root.Shape.RenderMaterials?.GetOverrides() ?? new List<GltfOverride>(), Is.Empty);
-            Assert.That(chat.Debug, Has.Count.EqualTo(1));
+            Assert.That(chat.Debug, Is.Empty);
         }
 
         [Test]
@@ -1078,16 +1219,16 @@ default { state_entry() {
         // ---- the cost of a call (brief 17 review, finding 7): one read of the store for each distinct key a call names, not one for each rule
 
         [Test]
-        public void OneCallWithTenRenderMaterialRulesNamingOneHeldKeyReadsTheStoreOnceAndTwoCallsReadItTwice()
+        public void OneCallWithTenRenderMaterialRulesNamingOneHeldItemReadsTheStoreOnceAndTwoCallsReadItTwice()
         {
-            SceneObjectPart root = Rez(out _);   // its contents hold the material item "bark": the key names an asset the linkset holds
-            string rules = string.Join(", ", Enumerable.Range(0, 10).Select(i => "PRIM_RENDER_MATERIAL, " + (i % 6) + ", \"" + bark + "\""));
+            SceneObjectPart root = Rez(out _);   // its contents hold the material item "bark"
+            string rules = string.Join(", ", Enumerable.Range(0, 10).Select(i => "PRIM_RENDER_MATERIAL, " + (i % 6) + ", \"bark\""));
             long before = world.StoredMaterialReads;
 
             Run(root, "default { state_entry() { llSetLinkPrimitiveParamsFast(LINK_THIS, [" + rules + "]); } }");
 
             Assert.That(Faces(root), Is.EqualTo(string.Join(",", Enumerable.Range(0, 6).Select(f => f + ":" + bark))), "every rule was applied");
-            Assert.That(world.StoredMaterialReads - before, Is.EqualTo(1), "ten rules, one key: one read of the store for the call");
+            Assert.That(world.StoredMaterialReads - before, Is.EqualTo(1), "ten rules, one item: one read of the store for the call");
 
             before = world.StoredMaterialReads;
             Run(root, "default { state_entry() { llSetLinkPrimitiveParamsFast(LINK_THIS, [" + rules + "]); llSetLinkPrimitiveParamsFast(LINK_THIS, [" + rules + "]); } }");
@@ -1096,12 +1237,12 @@ default { state_entry() {
         }
 
         [Test]
-        public void EachDistinctKeyOfACallIsReadOnceAndTheLoopOfSingleCallsReadsOnceForEach()
+        public void EachDistinctItemOfACallIsReadOnceAndTheLoopOfSingleCallsReadsOnceForEach()
         {
             SceneObjectPart root = Rez(out _);
             long before = world.StoredMaterialReads;
 
-            Run(root, "default { state_entry() { llSetLinkPrimitiveParamsFast(LINK_THIS, [PRIM_RENDER_MATERIAL, 0, \"" + bark + "\", PRIM_RENDER_MATERIAL, 1, \"stone\", PRIM_RENDER_MATERIAL, 2, \"" + bark + "\", PRIM_RENDER_MATERIAL, 3, \"stone\"]); } }");
+            Run(root, "default { state_entry() { llSetLinkPrimitiveParamsFast(LINK_THIS, [PRIM_RENDER_MATERIAL, 0, \"bark\", PRIM_RENDER_MATERIAL, 1, \"stone\", PRIM_RENDER_MATERIAL, 2, \"bark\", PRIM_RENDER_MATERIAL, 3, \"stone\"]); } }");
 
             Assert.That(world.StoredMaterialReads - before, Is.EqualTo(2), "two distinct materials in one call: two reads");
             Assert.That(Faces(root), Is.EqualTo("0:" + bark + ",1:" + stone + ",2:" + bark + ",3:" + stone));

@@ -8,6 +8,7 @@ using Halcyon.Framework.Materials;
 using Halcyon.Region.Framework.Scenes;
 using Halcyon.Scripting.Shared.ScriptBase;
 using LibreMetaverse;
+using LSL_Key = Halcyon.Phlox.Types.LSLKeyValue;
 using LSL_List = Halcyon.Phlox.Types.LSLList;
 using LSL_Vector = LibreMetaverse.Vector3;
 
@@ -30,10 +31,6 @@ namespace Halcyon.Scripting
         /// <summary>The keyword file's delay for <c>llSetRenderMaterial</c> and <c>llSetLinkRenderMaterial</c> (0.2 s). The gets, <c>llSetLinkGLTFOverrides</c> and <c>llIsLinkGLTFMaterial</c> have none.</summary>
         private const int RenderMaterialDelayMs = 200;
 
-        /// <summary>The ranges the wiki gives a <c>PRIM_GLTF_*</c> rule's repeats and offsets (the values beyond them are clamped).</summary>
-        private const float GltfMaxRepeats = 10000f;
-        private const float GltfMaxOffset = 1f;
-
         // The fixed phrases: none of them carries anything the script passed.
         private const string GltfMaterialRefused = "that material cannot be used: it must be a material in this prim's inventory, or a key this object already holds";
         private const string GltfTextureRefused = "that texture is not a texture in this prim's inventory or a key";
@@ -46,6 +43,15 @@ namespace Halcyon.Scripting
 
         // ---- the functions
 
+        /// <summary>
+        /// The face a script means. Second Life (beta grid, cases lsrm-face-minus-2, prm-face-minus-2, o-face-minus-2, len-*-minus-2): any face below -1 is <c>ALL_SIDES</c>, for a set and for a get. A face
+        /// past the last face is a face that does not exist (a set changes nothing).
+        /// </summary>
+        private static int GltfFace(int face)
+        {
+            return face < ScriptBaseClass.ALL_SIDES ? ScriptBaseClass.ALL_SIDES : face;
+        }
+
         public void llSetRenderMaterial(string material, int face)
         {
             MaterialAssetUse use = null;
@@ -56,7 +62,9 @@ namespace Halcyon.Scripting
         public void llSetLinkRenderMaterial(int link, string material, int face)
         {
             MaterialAssetUse use = null;
-            SetRenderMaterial("llSetLinkRenderMaterial", GetLinkParts(link, false), material, face, ref use);
+            // Second Life (beta grid, case lslrm-root): on an object of one prim only link 0 (and LINK_THIS) is a prim; link 1 does nothing. A child prim's link number never was this one.
+            bool noSuchLink = link > 0 && m_host.ParentGroup != null && m_host.ParentGroup.PartCount == 1;
+            SetRenderMaterial("llSetLinkRenderMaterial", noSuchLink ? new List<object>() : GetLinkParts(link, false), material, face, ref use);
             ScriptSleep(RenderMaterialDelayMs);
         }
 
@@ -73,7 +81,7 @@ namespace Halcyon.Scripting
                 ShoutGltf(function, GltfValuesInvalid);
                 return;
             }
-            ApplyOverrideChange(function, GetLinkParts(link, false), face, change);
+            ApplyOverrideChange(function, GetLinkParts(link, false), GltfFace(face), change);
         }
 
         public int llIsLinkGLTFMaterial(int link, int face)
@@ -104,6 +112,7 @@ namespace Halcyon.Scripting
         /// </summary>
         private void SetRenderMaterial(string function, IEnumerable<object> links, string material, int face, ref MaterialAssetUse use)
         {
+            face = GltfFace(face);
             if (!TryResolveMaterial(material, out UUID asset, ref use))
             {
                 ShoutGltf(function, GltfMaterialRefused);
@@ -117,8 +126,11 @@ namespace Halcyon.Scripting
         }
 
         /// <summary>
-        /// The asset a script's material string means, and whether the script may use it (<see cref="MaterialAssetUse.MayNameHeld"/>): the name of a material item in <b>the script's own prim's</b>
-        /// contents (an item of that name that is not a material is skipped, as <c>llStartObjectAnimation</c> skips one that is not an animation), else a key, which the null key makes a removal.
+        /// The asset a script's material string means: the name of a material item in <b>the script's own prim's</b> contents (an item of that name that is not a material is skipped, as
+        /// <c>llStartObjectAnimation</c> skips one that is not an animation), which must be a stored, valid material (<see cref="MaterialAssetUse.MayNameHeld"/>); else a key, which the null key makes a
+        /// removal. <b>A key is taken as it is</b>, whether or not it names a material or anything the object holds: Second Life (beta grid, cases prm-key-foreign, prm-key-of-a-texture, lsrm-key-foreign,
+        /// lslrm-key-foreign) accepts the key of a material that is not in the contents and the key of a texture, and reads it back as that key (the earlier rule, that a script may only name a key the
+        /// linkset already holds, is gone). The region reads nothing for it; a viewer that cannot fetch it shows the face as it shows any material it cannot fetch.
         /// </summary>
         private bool TryResolveMaterial(string material, out UUID asset, ref MaterialAssetUse use)
         {
@@ -127,10 +139,14 @@ namespace Halcyon.Scripting
                 return false;
 
             UUID named = ContentsAsset(m_host, material, (int)AssetType.Material, Scene.MaterialInventoryType);
-            if (named == UUID.Zero && !UUID.TryParse(material, out named))
-                return false;
+            if (named == UUID.Zero)
+            {
+                if (!UUID.TryParse(material, out asset))
+                    return false;
+                return true;
+            }
 
-            // One rule for the whole call (made by the first rule that names a material): each distinct key is read from the store once for the call, as for a viewer's request. Nothing is kept across calls (rule 7).
+            // One rule for the whole call (made by the first rule that names a material): each distinct item is read from the store once for the call, as for a viewer's request. Nothing is kept across calls (rule 7).
             use = use ?? World.NewScriptMaterialAssetUse();
             if (!use.MayNameHeld(m_host.ParentGroup, named))
                 return false;
@@ -165,11 +181,34 @@ namespace Halcyon.Scripting
             {
                 foreach (TaskInventoryItem item in part.TaskInventory.Values)
                 {
-                    if (item.AssetID == asset && item.Type == assetType)
+                    // Second Life (beta grid, case prm-key-of-a-texture): the key of a texture the prim holds reads back as that item's name; any item that holds the asset names it.
+                    if (item.AssetID == asset)
                         return item.Name;
                 }
             }
             return IsFullPerm(part.OwnerMask) ? asset.ToString() : UUID.Zero.ToString();
+        }
+
+        /// <summary>
+        /// What a read of an override's texture tells a script: the texture's <b>key</b>, of type key (Second Life, beta grid, cases n-normal, n-tex-key, n-tex-null-key: an override's texture reads back as a key, the
+        /// null key for an override to no image), when the owner has every permission on the object or the item that holds it is itself full permission (as <c>llGetInventoryKey</c>'s rule); the null key otherwise.
+        /// </summary>
+        private LSL_Key TextureKeyOf(SceneObjectPart part, UUID asset)
+        {
+            if (asset == UUID.Zero)
+                return new LSL_Key(UUID.Zero);
+            if (IsFullPerm(part.OwnerMask))
+                return new LSL_Key(asset);
+
+            lock (part.TaskInventory)
+            {
+                foreach (TaskInventoryItem item in part.TaskInventory.Values)
+                {
+                    if (item.AssetID == asset && item.Type == (int)AssetType.Texture && IsFullPerm(item.CurrentPermissions))
+                        return new LSL_Key(asset);
+                }
+            }
+            return new LSL_Key(UUID.Zero);
         }
 
         private string RenderMaterialOf(SceneObjectPart part, int face)
@@ -209,7 +248,7 @@ namespace Halcyon.Scripting
         {
             HashSet<GltfChange> results = new HashSet<GltfChange>();
             foreach (SceneObjectPart part in links.OfType<SceneObjectPart>())
-                results.Add(World.GltfMaterials.ChangeOverride(part, face, change));
+                results.Add(World.GltfMaterials.ChangeOverride(part, face, change, true));
             ShoutRefusals(function, results);
         }
 
@@ -254,7 +293,7 @@ namespace Halcyon.Scripting
                 return false;
             }
 
-            int face = rules.GetLSLIntegerItem(idx++);
+            int face = GltfFace(rules.GetLSLIntegerItem(idx++));
             object[] values = new object[count - 1];
             Array.Copy(rules.Data, idx, values, 0, values.Length);
             idx += values.Length;
@@ -289,10 +328,12 @@ namespace Halcyon.Scripting
             change = null;
             refusal = GltfValuesInvalid;
             if (!TryTexture(values[0], out Guid? texture, out bool badTexture) || !TryVector(values[1], out LSL_Vector? repeats) || !TryVector(values[2], out LSL_Vector? offsets) || !TryFloat(values[3], out float? rotation))
-            {
-                if (badTexture)
-                    refusal = GltfTextureRefused;
                 return false;
+            if (badTexture)
+            {
+                // A name that is no texture of the prim is not a refusal in Second Life (beta grid, cases n-tex-no-such, n-tex-material): the rule is applied and its texture is an override to no image (it reads
+                // back as the null key). The debug channel still hears of it.
+                ShoutGltf(GltfRuleName(code), GltfTextureRefused);
             }
             GltfTextureTransform transform = Transform(repeats, offsets, rotation);
 
@@ -346,8 +387,9 @@ namespace Halcyon.Scripting
         {
             GltfTextureTransform transform = new GltfTextureTransform
             {
-                Scale = repeats.HasValue ? new[] { Math.Clamp(repeats.Value.X, -GltfMaxRepeats, GltfMaxRepeats), Math.Clamp(repeats.Value.Y, -GltfMaxRepeats, GltfMaxRepeats) } : null,
-                Offset = offsets.HasValue ? new[] { Math.Clamp(offsets.Value.X, -GltfMaxOffset, GltfMaxOffset), Math.Clamp(offsets.Value.Y, -GltfMaxOffset, GltfMaxOffset) } : null,
+                // Second Life (beta grid, cases n-repeats-beyond, n-repeats-far, n-offsets-beyond): repeats and offsets are kept as given, not clamped to the wiki's ranges (the apply path's own bound is a magnitude of a million).
+                Scale = repeats.HasValue ? new[] { repeats.Value.X, repeats.Value.Y } : null,
+                Offset = offsets.HasValue ? new[] { offsets.Value.X, offsets.Value.Y } : null,
                 Rotation = rotation,
             };
             return transform.IsEmpty ? null : transform;
@@ -391,7 +433,8 @@ namespace Halcyon.Scripting
 
         /// <summary>
         /// A texture of an override: <c>""</c> clears it; a name is a texture item of this prim; anything else is a key, the null key being an override to no image. Any key is kept as it is: an override's
-        /// texture is the viewer's own path (a texture id carries no right, and the apply path stores no more than the id).
+        /// texture is the viewer's own path (a texture id carries no right, and the apply path stores no more than the id). Text that is neither (a name no texture item has) is an override to no image,
+        /// <paramref name="refusedAsTexture"/> telling the caller to say so.
         /// </summary>
         private bool TryTexture(object value, out Guid? result, out bool refusedAsTexture)
         {
@@ -412,7 +455,8 @@ namespace Halcyon.Scripting
             if (!UUID.TryParse(text, out UUID key))
             {
                 refusedAsTexture = true;
-                return false;
+                result = GltfNoTexture;
+                return true;
             }
             result = key == UUID.Zero ? GltfNoTexture : key.Guid;
             return true;
@@ -515,21 +559,25 @@ namespace Halcyon.Scripting
 
         /// <summary>
         /// One <c>PRIM_RENDER_MATERIAL</c> or <c>PRIM_GLTF_*</c> rule of a get, for the prims the call targets (an avatar is not a prim with faces and adds nothing). For one face the rule's values, for
-        /// <c>ALL_SIDES</c> each face's in turn, for a face that does not exist nothing (the wiki: an empty list). A value the face does not override is the glTF default (Halcyon's reading: the wiki does not
-        /// say; the check asks), a texture's name or key as <see cref="NameOrKeyOf"/> gives it.
+        /// <c>ALL_SIDES</c> (and any face below it: <see cref="GltfFace"/>) each face's in turn. A face past the last one is, as Second Life answers it (beta grid, cases len-*-6 and len-*-45), a face with
+        /// nothing set for a <c>PRIM_GLTF_*</c> rule and no value at all for <c>PRIM_RENDER_MATERIAL</c>. What an override read gives is <see cref="AddOverrideValues"/>'s.
         /// </summary>
         private void GetGltfPrimParam(int code, int face, IEnumerable<object> parts, List<object> res)
         {
+            face = GltfFace(face);
             foreach (SceneObjectPart part in parts.OfType<SceneObjectPart>())
             {
                 int sides = part.GetNumberOfSides();
-                IEnumerable<int> faces = face == ScriptBaseClass.ALL_SIDES ? Enumerable.Range(0, sides) : (face >= 0 && face < sides ? new[] { face } : Enumerable.Empty<int>());
+                IEnumerable<int> faces = face == ScriptBaseClass.ALL_SIDES ? Enumerable.Range(0, sides) : new[] { face };
                 foreach (int f in faces)
                 {
                     if (code == ScriptBaseClass.PRIM_RENDER_MATERIAL)
-                        res.Add(RenderMaterialOf(part, f));
+                    {
+                        if (f < sides)
+                            res.Add(RenderMaterialOf(part, f));
+                    }
                     else
-                        AddOverrideValues(code, part, part.Shape.RenderMaterials?.GetOverride((uint)f) ?? new GltfOverride(), res);
+                        AddOverrideValues(code, part, f < sides ? part.Shape.RenderMaterials?.GetOverride((uint)f) ?? new GltfOverride() : new GltfOverride(), res);
                 }
             }
         }
@@ -546,7 +594,9 @@ namespace Halcyon.Scripting
                 default: t = o.BaseColorTransform; texture = o.BaseColorTexture; break;
             }
 
-            res.Add(texture.HasValue && texture.Value != GltfNoTexture ? NameOrKeyOf(part, new UUID(texture.Value), (int)AssetType.Texture) : UUID.Zero.ToString());
+            // Second Life (beta grid, 17-gltf): a get returns the override, not the effective value, so a value the face does not override is the empty string, for every slot but the texture transforms (which read
+            // their defaults); a texture override is a key (the null key for an override to no image).
+            res.Add(texture.HasValue ? (object)TextureKeyOf(part, texture.Value == GltfNoTexture ? UUID.Zero : new UUID(texture.Value)) : string.Empty);
             res.Add(t?.Scale != null ? new LSL_Vector(t.Scale[0], t.Scale[1], 0f) : new LSL_Vector(1f, 1f, 0f));
             res.Add(t?.Offset != null ? new LSL_Vector(t.Offset[0], t.Offset[1], 0f) : LSL_Vector.Zero);
             res.Add(t?.Rotation ?? 0f);
@@ -554,18 +604,19 @@ namespace Halcyon.Scripting
             switch (code)
             {
                 case ScriptBaseClass.PRIM_GLTF_EMISSIVE:
-                    res.Add(o.Emissive != null ? new LSL_Vector(o.Emissive[0], o.Emissive[1], o.Emissive[2]) : LSL_Vector.Zero);
+                    res.Add(o.Emissive != null ? (object)new LSL_Vector(o.Emissive[0], o.Emissive[1], o.Emissive[2]) : string.Empty);
                     break;
                 case ScriptBaseClass.PRIM_GLTF_METALLIC_ROUGHNESS:
-                    res.Add(o.Metallic ?? 1f);
-                    res.Add(o.Roughness ?? 1f);
+                    res.Add(o.Metallic.HasValue ? (object)o.Metallic.Value : string.Empty);
+                    res.Add(o.Roughness.HasValue ? (object)o.Roughness.Value : string.Empty);
                     break;
                 case ScriptBaseClass.PRIM_GLTF_BASE_COLOR:
-                    res.Add(o.BaseColor != null ? new LSL_Vector(o.BaseColor[0], o.BaseColor[1], o.BaseColor[2]) : new LSL_Vector(1f, 1f, 1f));
-                    res.Add(o.BaseColor != null ? o.BaseColor[3] : 1f);
-                    res.Add(o.AlphaMode ?? 0);
-                    res.Add(o.AlphaCutoff ?? 0.5f);
-                    res.Add(o.DoubleSided == true ? 1 : 0);
+                    // The tint and the alpha are one stored value (BaseColorOf): an override of either gives the other its default, and neither is the empty string for both.
+                    res.Add(o.BaseColor != null ? (object)new LSL_Vector(o.BaseColor[0], o.BaseColor[1], o.BaseColor[2]) : string.Empty);
+                    res.Add(o.BaseColor != null ? (object)o.BaseColor[3] : string.Empty);
+                    res.Add(o.AlphaMode.HasValue ? (object)o.AlphaMode.Value : string.Empty);
+                    res.Add(o.AlphaCutoff.HasValue ? (object)o.AlphaCutoff.Value : string.Empty);
+                    res.Add(o.DoubleSided.HasValue ? (object)(o.DoubleSided.Value ? 1 : 0) : string.Empty);
                     break;
             }
         }
