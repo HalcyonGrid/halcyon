@@ -384,3 +384,32 @@ viewer-driven path. The block's friction, density and gravity multiplier have ne
 **Evidence.** `tests/Halcyon.Scripting.Tests/LslPhysicsMaterialCallingPrimTests.cs` (each value of the mask from the root's script and from a child's, the other prims unchanged, and each prim reading its own; 11 of 14 red first, all but the three that the density alone or the home values satisfy: a
 gravity multiplier, a restitution and a friction went to every prim), `tests/Halcyon.Scripting.Tests/LslCallingPrimOnlyTests.cs` (the audit's pins), `tests/Halcyon.Physics.Tests/JoltPrimTests.LinksetMass.cs` (a material for one prim
 changes that prim's masked values alone).
+
+## Amendment 2026-11-24 (calling prim, leftovers): the two grab flags, the axis lock of the object, the viewer's physics-shape edit
+
+**The rule** is the owner's of the amendment above: align with Second Life; barring that, a command applies to the calling prim unless it accepts a link number. The amendment above left four doubtful cases; three are settled here, one is kept.
+This **supersedes** its Decision (3) and its doubtful items (b), (c) and (f).
+
+**(1) `STATUS_BLOCK_GRAB` and `STATUS_BLOCK_GRAB_OBJECT` are two flags.** *Reading of the references:* Second Life's constants list describes `STATUS_BLOCK_GRAB` as blocking click-and-drag grab movements "on unlinked prims or the root prim of a linkset"
+and `STATUS_BLOCK_GRAB_OBJECT` as blocking them "on all prims across the entire linkset"; the LSL wiki separates "this prim" from "the whole object" the same way. Halcyon read both as the object's flag, set on the root's body. Now:
+**`STATUS_BLOCK_GRAB` is the flag of the prim that holds the script** (kept in that prim's own body properties, so a child's script sets the child's), **`STATUS_BLOCK_GRAB_OBJECT` is the object's** (kept on the root's body properties, set and read
+from any prim's script). `llGetStatus` answers each from its own place. **The check** is the scene's, because only it knows which prim the viewer grabbed: a click-and-drag (the grab target) or a control-shift spin of prim P is blocked when the
+object's flag is set, or when P's own flag is set; it is allowed otherwise, so a flag on the root does not stop a drag that lands on a child, and a flag on a child stops a drag of that child alone. (The constants list's wording "unlinked prims or
+the root prim" reads as the places the prim flag matters in Second Life; Halcyon also honours it on a child that carries it, the plain reading of "this prim". If Second Life ignores a child's own flag, the difference is that a child can be made
+undraggable here; not measured.) The physics layer no longer gates grabs itself. A touch script's event is not affected by either flag (they block movement, as before). *Stored data:* the prim's flag is the existing field; the object's is a new
+field of the stored body properties (older data reads it as clear). An object stored under the old reading with the flag on its root is now blocked for the root prim alone; a script that wants the whole object blocked sets `STATUS_BLOCK_GRAB_OBJECT`.
+A phantom prim has no body, so neither flag can be kept on it (unchanged).
+
+**(2) `STATUS_ROTATE_X`, `_Y` and `_Z` act on the physical object.** Second Life's list: "allows physical rotation on the object's local X-axis". The lock is a property of the body, which is the root's actor, so a script in **any** prim sets and
+reads it there (it used to lock the calling prim's own actor, which did nothing from a child). A child can lift an axis the root locked.
+
+**(3) The viewer's physics-shape edit changes the selected prim alone.** The viewer sends one physics block per selected prim; the shape type was set on that prim and the restitution on every prim of the object. The restitution now goes to that
+prim only, as the shape type does and as the selection-based rule says. **Not applied, as before: the block's friction, density and gravity multiplier** (the server only ever applied the restitution). The viewer's tools panel shows all four as
+editable fields of an editable object, and the server answers its physics-data query with the prim's density, friction and restitution and a gravity multiplier of 1.0 whatever the prim holds; so a viewer user can type a friction, a density or a
+gravity multiplier that the server discards, and sees them revert. **Owner question (not wired up here):** apply the block's friction, density and gravity to the selected prim (and answer the real gravity multiplier), or leave them ignored.
+
+**(4) Kept, on purpose:** a gravity multiplier set from a child's script is stored and read back for that child, and the object still falls by the root's (one body). `LINK_FLAG` is not a Second Life constant and nothing is added. Per-prim phantom and
+volume detect is not in this amendment (a design change, deferred).
+
+**Evidence.** `tests/Halcyon.Scripting.Tests/LslBlockGrabTests.cs` (the flags set and read from the root and from each child, the grab target and the spin gate for each prim and each flag), `LslRotationLockTests.cs` (from the root and from a child, read
+from any prim, a child lifting a lock), `ViewerPhysicsBlockTests.cs` (a block for the root, for each child; the others keep restitution and shape type; the other three values still not applied).
