@@ -212,6 +212,7 @@ bin/cache/*/*.asset
 *.maddin
 *.data
 *.plx
+!tests/Halcyon.Phlox.Tests/CompiledV1/programs/*.plx
 bin/estate_settings.xml
 bin/hacd_hulls.cache.db3
 bin/Halcyon.vshost.exe.manifest
