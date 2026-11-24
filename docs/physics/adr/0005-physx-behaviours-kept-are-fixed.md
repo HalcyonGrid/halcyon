@@ -414,13 +414,13 @@ every time, with 13 to 15 agents in the region) give eight more data points: sev
 - **`llGetAgentSize` is `<0.45, 0.6, height>` for every avatar**, standing or sitting, the width and the depth never changing and only the height `z` doing so (36 of 36 lines).
 - **The mass of a standing avatar is in proportion to its height.** The 11 distinct standing avatars (1.4120 to 2.2274 m, male and female shapes, 0 to 14 attachments) all have a mass over height of 0.94426 to 0.94433, which is
   the four-decimal rounding of one number: a fit of `mass = k x height` through the origin gives **k = 0.94430 in `llGetObjectMass`'s unit**, and the probe's cut to four decimals leaves a feasible range for k of 0.944279
-  to 0.944328 (so the sixth digit is not measured; five significant digits are). A fit with an offset gives -0.0003, nothing: **the line passes through the origin**. Mass over the height squared (0.42 to 0.67) and over the cube
+  to 0.944328 (so the sixth digit is not measured; five significant digits are). A fit with an offset gives -0.0003 for the owner's four points and -0.00006 for all eleven, nothing: **the line passes through the origin**. Mass over the height squared (0.42 to 0.67) and over the cube
   (0.19 to 0.47) are not constant. In Halcyon's unit (`llGetMassMKS`, kilograms) the law is **94.430 kg for each metre of height**: 133 kg at 1.41 m, 150 kg at 1.59 m, 182 kg at 1.93 m.
 - **Sex, attachments and the model of the body do not change it**: the two male-shape avatars, the avatars with 14 and 0 attachments and the owner in four shapes (the body-shape token was 1.0 in the first file and 0.0 in
   the others, cause not recorded) all lie on the one line. The wiki's claim that attachments do not matter is now measured for this range.
 - **Which solid it is.** A volume that grows with the height alone and has the fixed width 0.45 and depth 0.60: the box 0.45 x 0.60 x height would have a density equivalent of 349.7 kg per cubic metre (`k / 0.27`, in kilograms
   a metre), the elliptic cylinder 445, the ellipsoid 668; none is a round number. **A capsule does not fit**: its volume is `pi r^2 (h - 2r/3)`, a line with an offset of -0.14 to -0.19 in Second Life's unit
-  (for a radius of 0.225 to 0.3), and the fitted offset is -0.0003. So the law is linear in height, the cross-section does not change with it, and no simple solid gives a natural density; **Halcyon uses
+  (for a radius of 0.225 to 0.3), and the fitted offset is -0.0003 or less. So the law is linear in height, the cross-section does not change with it, and no simple solid gives a natural density; **Halcyon uses
   the fitted constant and not a model**.
 - **One sitting avatar is off the line**: `h` (on an object, ten attachments, female shape) has 1.5601 for a height of 1.7334 (the law gives 1.6368): **0.9531 of the law**, its `llGetAgentSize` still the standing size. It is
   the only seated avatar measured, in all four runs (the same), so the cause is not known (the pose, the seat, a different rule while seated). Not copied: see the decision.
