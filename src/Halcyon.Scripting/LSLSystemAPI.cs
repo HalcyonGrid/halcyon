@@ -61,8 +61,8 @@ namespace Halcyon.Scripting
 
         private const int MAX_PHYSICS_TIME_BEFORE_DILATION = 30;
 
-        private const int MAX_OBJ_NAME = 63;
-        private const int MAX_OBJ_DESC = 127;
+        private const int MAX_OBJ_NAME = TextLimits.ObjectNameCodePoints;
+        private const int MAX_OBJ_DESC = TextLimits.ObjectDescriptionCodePoints;
 
         protected IScriptEngine m_ScriptEngine;
         protected SceneObjectPart m_host;
@@ -7049,16 +7049,13 @@ namespace Halcyon.Scripting
             return m_host.Name != null ? m_host.Name : String.Empty;
         }
 
+        // The limit is in code points, not in UTF-8 bytes as in Second Life (docs/unicode.md, "Where Halcyon differs on purpose").
         private string LimitLength(string text, int maxlen)
         {
             if (text == null)
                 return String.Empty;
 
-            int len = text.Length;
-            if (len <= maxlen)
-                return text;
-
-            return TextLimits.TruncateUtf16(text, maxlen);
+            return TextLimits.TruncateCodePoints(text, maxlen);
         }
 
         public void llSetObjectName(string name)

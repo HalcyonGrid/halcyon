@@ -109,6 +109,18 @@ The **interface version** a region and the grid server compare when the region r
 - **A viewer draws a rare ideograph only with a font that has it**; a name may show as boxes in a viewer without one. That is the viewer's limit, not a rule of the server.
 - **If you regenerate the look-alike data** (`mise run unicode-data:build`): the task now needs `PropList.txt` of the same Unicode release as a fourth file (`--prop-list FILE`) and passes the version-controlled `tools/Halcyon.UnicodeData/identifier-additions.txt` itself ([unicode.md](unicode.md#the-generated-data)). The generated file is committed; nobody running a release has to do this.
 
+## An object's name and description are limited in code points, not bytes (handoff brief 70)
+
+[unicode.md](unicode.md#where-halcyon-differs-on-purpose) has the measurement. No database upgrade, no setting; **nothing that exists changes.**
+
+- **A name is at most 63 code points and a description 127, where Second Life's limits are 63 and 127 bytes of UTF-8.** `llSetObjectName`, `llSetObjectDesc`, `PRIM_NAME` and `PRIM_DESC` of `llSetPrimitiveParams` and
+  `llSetLinkPrimitiveParams`, and the name and description a viewer sends all cut at the last whole code point that fits. Measured in Second Life: a script that sets a name of 70 `é` and reads it back gets 31 of
+  them, and 15 of 40 emoji; Halcyon gives 63 and all 40. A script that reads the name back and compares it with what it set will find it equal more often, never less; one that relies on the cut falling at 63 bytes
+  (a name of non-ASCII letters it expects to be shortened) will see a longer name. Before this change the limit was in UTF-16 units (an emoji counted as two) for a script and there was none for a viewer's message.
+- **A name that exists is not touched**: the limit applies when a name is set, never when an object is loaded or restored.
+- **A viewer is shown at most 254 bytes of a name or description** (the field of the `ObjectProperties` message): a description of more than 63 emoji is shown cut, the stored text is whole.
+- **Inventory item names and descriptions keep their limits** (63 and 127 UTF-16 units over AISv3, 64 for the item model), where an emoji counts as two.
+
 ## Two stored formats tolerate what a later minor adds (handoff brief 65, R12)
 
 [adr/0047-rolling-upgrades-within-a-major.md](adr/0047-rolling-upgrades-within-a-major.md). No database upgrade, and **nothing to do or to see**: the inventory service reads a registration in the shared store that has something after the two ids and ignores it, and the estate map's insert names its columns, so a later minor can add to either without stopping the processes of this one. Everything Halcyon writes is exactly what it wrote before.

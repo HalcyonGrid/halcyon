@@ -27,6 +27,35 @@ namespace Halcyon.Framework
             return text.Substring(0, maxUnits);
         }
 
+        /// <summary>The longest an object's name is, in code points (brief 70, decision 3). Second Life's is 63 UTF-8 bytes; Halcyon counts what a person counts, so a name of 63 emoji or 63 accented letters fits.</summary>
+        public const int ObjectNameCodePoints = 63;
+
+        /// <summary>The longest an object's description is, in code points (Second Life's is 127 UTF-8 bytes).</summary>
+        public const int ObjectDescriptionCodePoints = 127;
+
+        /// <summary>
+        /// The text cut to at most this many code points: after the last whole one that fits, so never between the two halves of a surrogate pair (an emoji is one code point, not two). A lone
+        /// surrogate counts as one, as in <see cref="CodePointCount"/>. Text that fits is returned as it is.
+        /// </summary>
+        public static string TruncateCodePoints(string text, int maxCodePoints)
+        {
+            if (text == null || text.Length <= maxCodePoints)
+                return text;
+
+            if (maxCodePoints <= 0)
+                return string.Empty;
+
+            int count = 0;
+            int i = 0;
+            while (i < text.Length && count < maxCodePoints)
+            {
+                i += char.IsHighSurrogate(text[i]) && i + 1 < text.Length && char.IsLowSurrogate(text[i + 1]) ? 2 : 1;
+                count++;
+            }
+
+            return i >= text.Length ? text : text.Substring(0, i);
+        }
+
         /// <summary>The text cut to as many whole characters as fit in this many UTF-8 bytes.</summary>
         public static string TruncateUtf8(string text, int maxBytes)
         {

@@ -250,22 +250,68 @@ namespace Halcyon.Scripting.Tests
             Assert.That(api.llToLower("\u4F60\u597D \U0001F600"), Is.EqualTo("\u4F60\u597D \U0001F600"), "text with no case is untouched");
         }
 
+        // The limit of an object's name and description is in code points (brief 70, decision 3). Second Life's is in UTF-8 bytes: its answers to the four cases below, measured on the beta grid
+        // (check 62), are 31 accented letters, 15 emoji, 63 plain letters and 63 accented letters (126 bytes); Halcyon's differ on purpose (docs/unicode.md, "Where Halcyon differs on purpose").
+
+        [Test]
+        public void AnObjectNameOfSeventyAccentedLettersIsCutToSixtyThreeCodePoints()   // name-70-e-acute-length: Second Life 31
+        {
+            api.llSetObjectName(new string('\u00E9', 70));
+
+            Assert.That(sop.Name, Is.EqualTo(new string('\u00E9', 63)));
+        }
+
+        [Test]
+        public void AnObjectNameOfFortyEmojiIsKeptWhole()   // name-40-emoji-length: Second Life 15 (60 bytes)
+        {
+            string forty = string.Concat(Enumerable.Repeat("\U0001F600", 40));
+
+            api.llSetObjectName(forty);
+
+            Assert.That(sop.Name, Is.EqualTo(forty));
+        }
+
+        [Test]
+        public void AnObjectNameOfSeventyPlainLettersIsCutToSixtyThree()   // name-70-a-length: Second Life 63
+        {
+            api.llSetObjectName(new string('a', 70));
+
+            Assert.That(sop.Name, Is.EqualTo(new string('a', 63)));
+        }
+
+        [Test]
+        public void AnObjectDescriptionOfTwoHundredAccentedLettersIsCutToOneHundredTwentySevenCodePoints()   // desc-200-e-acute-length: Second Life 63 (126 bytes)
+        {
+            api.llSetObjectDesc(new string('\u00E9', 200));
+
+            Assert.That(sop.Description, Is.EqualTo(new string('\u00E9', 127)));
+        }
+
         [Test]
         public void AnObjectNameCutAtItsLimitKeepsAnEmojiWholeOrDropsIt()
         {
-            // 62 letters, then an emoji whose two halves straddle the limit of 63.
-            api.llSetObjectName(new string('a', 62) + "\U0001F600");
+            // 62 letters, an emoji (the 63rd code point: kept whole), then more.
+            api.llSetObjectName(new string('a', 62) + "\U0001F600" + "tail");
 
-            Assert.That(sop.Name, Is.EqualTo(new string('a', 62)));
+            Assert.That(sop.Name, Is.EqualTo(new string('a', 62) + "\U0001F600"));
+
+            // 63 letters, then an emoji: the emoji is the 64th and goes whole, not as half a pair.
+            api.llSetObjectName(new string('a', 63) + "\U0001F600");
+
+            Assert.That(sop.Name, Is.EqualTo(new string('a', 63)));
             Assert.That(sop.Name.All(c => !char.IsSurrogate(c)), Is.True, "no half of a pair");
         }
 
         [Test]
         public void AnObjectDescriptionCutAtItsLimitKeepsAnEmojiWholeOrDropsIt()
         {
-            api.llSetObjectDesc(new string('a', 126) + "\U0001F600");
+            api.llSetObjectDesc(new string('a', 126) + "\U0001F600" + "tail");
 
-            Assert.That(sop.Description, Is.EqualTo(new string('a', 126)));
+            Assert.That(sop.Description, Is.EqualTo(new string('a', 126) + "\U0001F600"));
+
+            api.llSetObjectDesc(new string('a', 127) + "\U0001F600");
+
+            Assert.That(sop.Description, Is.EqualTo(new string('a', 127)));
         }
 
         [TestCaseSource(typeof(UnicodeCorpus), nameof(UnicodeCorpus.Rows))]
