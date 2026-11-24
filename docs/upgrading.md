@@ -49,6 +49,26 @@ The **interface version** a region and the grid server compare when the region r
 - **In the mixed window** (two regions of different compiler versions, ADR 0047), an object that crosses from one to the other arrives with its scripts started fresh, for the same reason; the script text is not touched.
 - **For whoever changes the compiler:** a change that alters the compiled output of any script of the golden corpus makes `PhloxCompilerOutputGoldenTests` fail; bump `PhloxConstants.CompilerOutputVersion`, add the new hash, and say so here.
 
+## LSL behaviour changes: what a script now sees (handoff brief 67)
+
+[compatibility.md](compatibility.md) row 72. Nothing to run: no database upgrade, no setting, no stored data and no function table entry that moved. A script compiled before keeps working; what changes is what some calls answer, so that they answer what Second Life answers (each measured on the Second Life beta grid on 2026-11-23: [lsl-coverage.md](lsl-coverage.md) names the cases). A script written against an earlier build of this branch that depended on the old answer needs the change below.
+
+| Call | A script saw before | A script sees now |
+| --- | --- | --- |
+| `(float)"nan"`, `(float)"inf"`, `(float)"infinity"`, in any case and with a sign (also `llList2Float` of such a string) | `0.0` | NaN and the infinities, as C's `strtod` reads them (text after the word is ignored, as after a number: `(float)"nancy"` is NaN) |
+| `llGetListEntryType` of the double-sided entry of `llGetPrimitiveParams([PRIM_GLTF_BASE_COLOR, face])` | `0` (the entry read as a string `"0"` or `"1"`) | `TYPE_INTEGER` |
+| `llGetObjectAnimationNames()` while a built-in animation (started by name, any case) runs | its upper-case name, `WALK` | its key, as a string; an animation from the prim's inventory is still listed by its name |
+| `llEscapeURL` | a hyphen stayed `-` | a hyphen is `%2D` (`gap-desc` is `gap%2Ddesc`); `llUnescapeURL` reads both |
+| `llXorBase64` | spaces, tabs and line breaks were skipped; text that was not base64 gave the empty string and an error on the debug channel | each input is read up to its first character that is not base64 and the rest is ignored (`SGVs`, a newline and `bG8` xored with `S0VZ` is `AyA1`; `not base64 !!` is read as `not`); nothing is shouted |
+| `llList2ListSlice` | a stride of 0 was read as 1, and an entry past the end index was taken when its stride started inside the range (`(l, 0, 3, 3, 1)` on seven entries gave `1, 4`) | a stride of 0 gives the empty list, and an entry must lie inside the range (`1`) |
+| `llListFindStrided` | an empty test list gave 0, and a start before the start of the list was moved to the first stride position | an empty test list gives the start of the range (and -1 for an empty list or a start past the end), and a start before the list is -1 |
+| `llListFindListNext` | an empty test list gave the instance as the index, however large, and 0 in an empty list | the instance, no larger than the length of the list, and -1 in an empty list |
+| `llListSortStrided` | ascending for any non-zero flag | ascending only for exactly 1; 0, 2 and -1 descend (records with equal keys still keep their order, which Second Life's sort does not) |
+| `llGetSunDirection` | the vector the estate tools last set on the region (the day cycle never moved it) | the forward axis of `llGetSunRotation`, which is what Second Life returns, so it follows the day |
+| `llGetRegionSunDirection`, `llGetMoonDirection`, `llGetRegionMoonDirection` | not in the language | **new**, table entries 575 to 577: the forward axis of the rotation function beside each; no delay; `<1, 0, 0>` over no parcel or without an environment module |
+
+Not changed here, so that a script may still see the difference from Second Life: `llOrd` and `llChar` count UTF-16 code units (their code-point behaviour waits for the string functions' own change), the order in which `llGetObjectAnimationNames` lists animations (start order), and the order of records with equal keys in `llListSortStrided`.
+
 ## Dead code removed before the 10.0 freeze (handoff brief 65)
 
 [compatibility.md](compatibility.md) row 69. No database upgrade and no stored data changes. Everything here was either unreachable or had no sender in this repository; the freeze rule is that a removal lands before 10.0, because after it a removal costs 11.0.
