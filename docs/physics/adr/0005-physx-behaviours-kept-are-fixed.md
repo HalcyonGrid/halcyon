@@ -339,7 +339,7 @@ Halcyon's current ratio of 100 (the tests state them as ratios to the same funct
 reads in Halcyon today as 375 for `llGetMass`, `llGetMassMKS` and the root's key, 125 for each child's, 875 after the density of 5000; after the unit change the first and third become 3.75 and 8.75.
 
 **Left different, with the reason.** The avatar's number (a single sample with no recorded height, no formula: the mass is the physics layer's own for the character and is used for pushes, jumps and seated weight, so a scripting
-number that disagrees with it would be invented from one data point). A recommended probe is in the STATUS report: `llGetAgentSize` and `llGetObjectMass` of avatars of three heights. The child keys' 0.01 of the first case. Not
+number that disagrees with it would be invented from one data point). The probe was run and the script's number aligned: see Amendment 2026-11-24 (avatar mass) below. The child keys' 0.01 of the first case. Not
 measured: what `llSetPhysicsMaterial` does to the gravity multiplier, the friction and the restitution **of the other prims** of a linkset (Halcyon sets the values asked for on every prim, as it did, and Second Life's rule
 for these three may be the same as the density's); `llGetMass` in a child script (Documented); the main grid.
 
@@ -384,3 +384,64 @@ viewer-driven path. The block's friction, density and gravity multiplier have ne
 **Evidence.** `tests/Halcyon.Scripting.Tests/LslPhysicsMaterialCallingPrimTests.cs` (each value of the mask from the root's script and from a child's, the other prims unchanged, and each prim reading its own; 11 of 14 red first, all but the three that the density alone or the home values satisfy: a
 gravity multiplier, a restitution and a friction went to every prim), `tests/Halcyon.Scripting.Tests/LslCallingPrimOnlyTests.cs` (the audit's pins), `tests/Halcyon.Physics.Tests/JoltPrimTests.LinksetMass.cs` (a material for one prim
 changes that prim's masked values alone).
+
+## Amendment 2026-11-24 (avatar mass), measured: `llGetObjectMass` of an avatar is a constant times its height, and `llGetAgentSize` is `<0.45, 0.6, height>`
+
+**The owner agreed to a probe** of the avatar's mass after the linkset amendment above had one sample (1.5023 for the owner's avatar, no height recorded) and Halcyon answered its physics character's mass. The probe
+(`avatar-mass-probe 1`, one script in a 0.5 m box, touched once; it reads the owner and up to eight other avatars, each twice 0.5 s apart, and the owner four times one second apart; nothing is moved or changed) was run
+four times by the test tool on Second Life's beta grid (region Mauve, channel Luau, server 2026-11-10.42914476267, viewer Firestorm 7.3.0), 2026-11-24: the owner's own worn shape (a height nobody
+recorded), then the Appearance Height slider at the middle, the minimum and the maximum. The fixture keeps the four runs' lines.
+
+**The reading was sound.** 4 x 10 lines for 4 x 9 avatars and 4 series, `ok=1` in all 36 avatar lines, **no mass changed between the two readings (`chg` 0.0000 in all 36) and the owner's four readings were equal in each run**
+(so the mass is stable over seconds and over the reading), region time dilation 0.997 to 1.000, the script's free memory 42,454 bytes at the start and never under 38,494. The heights run in the order the
+owner reports them: the minimum 1.4120 m, the worn shape 1.5909, the middle 1.6705, the maximum 1.9289, and the middle is the mean of the other two (1.67045), so the slider is linear. The viewer's own "Height:"
+label was not written down, so the heights are what `llGetAgentSize` says. The other avatars (aliases `a` to `h`, in the region's list order, the same readings in all four runs; the cap of eight others cut the list
+every time, with 13 to 15 agents in the region) give eight more data points: seven standing and one sitting.
+
+**Second Life's answers.**
+
+| Avatar | Height (`llGetAgentSize().z`) | `llGetObjectMass` | mass / height |
+| --- | --- | --- | --- |
+| owner, slider at the minimum | 1.4120 | 1.3333 | 0.94426 |
+| other avatar `b` | 1.5456 | 1.4595 | 0.94429 |
+| owner, own worn shape | 1.5909 | 1.5023 | 0.94431 |
+| owner, slider at the middle | 1.6705 | 1.5774 | 0.94427 |
+| `a`, `d`, `f` | 1.6968, 1.7067, 1.7620 | 1.6023, 1.6116, 1.6639 | 0.94431, 0.94428, 0.94432 |
+| owner, slider at the maximum | 1.9289 | 1.8215 | 0.94432 |
+| `e` (male shape), `c`, `g` (male shape) | 1.9417, 2.0823, 2.2274 | 1.8336, 1.9663, 2.1033 | 0.94433, 0.94429, 0.94428 |
+| `h`, **sitting on an object** | 1.7334 | **1.5601** | **0.90005** |
+
+- **`llGetAgentSize` is `<0.45, 0.6, height>` for every avatar**, standing or sitting, the width and the depth never changing and only the height `z` doing so (36 of 36 lines).
+- **The mass of a standing avatar is in proportion to its height.** The 11 distinct standing avatars (1.4120 to 2.2274 m, male and female shapes, 0 to 14 attachments) all have a mass over height of 0.94426 to 0.94433, which is
+  the four-decimal rounding of one number: a fit of `mass = k x height` through the origin gives **k = 0.94430 in `llGetObjectMass`'s unit**, and the probe's cut to four decimals leaves a feasible range for k of 0.944279
+  to 0.944328 (so the sixth digit is not measured; five significant digits are). A fit with an offset gives -0.0003, nothing: **the line passes through the origin**. Mass over the height squared (0.42 to 0.67) and over the cube
+  (0.19 to 0.47) are not constant. In Halcyon's unit (`llGetMassMKS`, kilograms) the law is **94.430 kg for each metre of height**: 133 kg at 1.41 m, 150 kg at 1.59 m, 182 kg at 1.93 m.
+- **Sex, attachments and the model of the body do not change it**: the two male-shape avatars, the avatars with 14 and 0 attachments and the owner in four shapes (the body-shape token was 1.0 in the first file and 0.0 in
+  the others, cause not recorded) all lie on the one line. The wiki's claim that attachments do not matter is now measured for this range.
+- **Which solid it is.** A volume that grows with the height alone and has the fixed width 0.45 and depth 0.60: the box 0.45 x 0.60 x height would have a density equivalent of 349.7 kg per cubic metre (`k / 0.27`, in kilograms
+  a metre), the elliptic cylinder 445, the ellipsoid 668; none is a round number. **A capsule does not fit**: its volume is `pi r^2 (h - 2r/3)`, a line with an offset of -0.14 to -0.19 in Second Life's unit
+  (for a radius of 0.225 to 0.3), and the fitted offset is -0.0003. So the law is linear in height, the cross-section does not change with it, and no simple solid gives a natural density; **Halcyon uses
+  the fitted constant and not a model**.
+- **One sitting avatar is off the line**: `h` (on an object, ten attachments, female shape) has 1.5601 for a height of 1.7334 (the law gives 1.6368): **0.9531 of the law**, its `llGetAgentSize` still the standing size. It is
+  the only seated avatar measured, in all four runs (the same), so the cause is not known (the pose, the seat, a different rule while seated). Not copied: see the decision.
+
+**Halcyon before, against that.** `llGetAgentSize` was already `<0.45, 0.6, the appearance's height>` for an avatar of the region and zero for a child agent: **the same**. `llGetObjectMass(avatar)` answered **the
+physics character's mass**: the capsule of radius 0.2 m and height `h - 0.4` at 60 kg per cubic metre, `7.54 x (h - 0.4)` kilograms (9.0 kg at 1.59 m, 10.6 kg at 1.8 m; 8.7 kg for the test scene's 1.56 m),
+0.01 for a child agent and for an avatar with no physics body: **different**, by a factor of about 15 (Second Life: 150 kg at 1.59 m in the unit Halcyon uses), the number not following the height in Second Life's way.
+The character's mass is used by pushes, jumps and the weight on a seat, and was chosen for them (see the first amendment); it is **not** the number a script reads in Second Life.
+
+**Decision (done, as the owner's rule: align with Second Life by default).** (1) **`llGetObjectMass(avatar key)` answers `AvatarMassMksPerMetre` x the height `llGetAgentSize` gives**, for an avatar standing
+or sitting, with or without a physics body. The constant is in `LSLSystemAPI` (94.43, kilograms a metre: the fitted 0.94430 times Second Life's llGetMassMKS-per-llGetMass ratio of 100), and the answer goes through the
+same `GetObjectMassKG` and `Kilograms2Lindograms` as every other mass: **`iwGetObjectMassMKS` of an avatar is the kilograms, Second Life's `llGetMassMKS` number, and `llGetObjectMass` is that through the unit boundary**, so a
+change of the mass unit (the owner's open decision of the units amendment) moves the avatar with every prim and needs no edit here (today: 150.2 for the owner's own shape; after the change 1.5023). (2) **`llGetAgentSize` is not
+changed** (it already answers the data). (3) **The physics character's own mass is not changed**: `JoltCharacter.Mass` is read by the physics layer alone, and `JoltPrimTests.Characters` pins it (about 10 kg, far from the script's
+number). (4) **The child agent's 0.01 and the 0 of a key that is not an avatar** stay (the wiki's value for the first, measured for the second; neither measured for a child agent). An avatar with no appearance height
+(none known) also answers 0.01. (5) **The seated lightness is not copied.** One sample, one cause unknown, and a rule built on it would be invented; Halcyon answers the standing law for a seated avatar, and the fixture
+test records the difference (ratio 0.9531). A probe with the owner seated at two heights would show whether it is a pose factor (a multiple) or a fixed amount; recommended in the STATUS report, not needed to align the standing case.
+
+**Not measured:** a flying, walking or crouching avatar (all the standing lines were standing: `st=-`; the brief read at the start only); the main grid; whether Second Life's server learns a new height only when the
+appearance is saved (the three slider runs show it learns it after the viewer sends the appearance); a seated avatar except the one.
+
+**Evidence.** `tests/Fixtures/sl-avatar-mass.txt` (the 16 lines of the four runs and the other avatars, the source in its header), `tests/Halcyon.Scripting.Tests/LslAvatarMassTests.cs` (the 11 standing avatars replayed by a script
+asking `llGetObjectMass`, `iwGetObjectMassMKS` and `llGetAgentSize` of a region avatar of that height, in the unit `llGetMass` has, 13 cases red first: all 11, the seated one and the proportionality; the fit of the
+constant from the fixture, the child agent and the keys that are nothing as before), `tests/Halcyon.Physics.Tests/JoltPrimTests.Characters.cs` (the character's own mass is the capsule's).

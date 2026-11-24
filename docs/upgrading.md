@@ -206,8 +206,7 @@ answers (Halcyon's `llGetMass` is still kilograms, a hundred times Second Life's
 | the same in a **child's** script | every prim took it | only that child takes it |
 | `llSetPhysicsMaterial` with a friction, restitution or gravity multiplier, and the viewer's physics-shape edit of a linkset | every prim took the calling prim's whole material, which also overwrote a child's own values of what was not asked | for the script call, **superseded by the next section** (every value is the calling prim's alone); for the viewer's physics-shape edit, the restitution it asks for reaches every prim and nothing else of any prim changes |
 
-Not changed: the avatar. `llGetObjectMass(llGetOwner())` answered 1.5023 in Second Life's unit (150 kg in Halcyon's) for the one avatar measured; Halcyon answers its character's mass (about 10 kg for a 1.8 m avatar, 0.01 for a
-child agent), which is also what pushes and jumps use. Second Life's depends on the avatar's size and shape by a rule that one sample does not show. `NULL_KEY` and a key of nothing answer 0 in both.
+The avatar's mass was left for a probe and is changed in the section on `llGetObjectMass` of an avatar below. `NULL_KEY` and a key of nothing answer 0 in both.
 
 ## LSL behaviour changes: `llSetPhysicsMaterial` changes the calling prim alone (handoff brief 77)
 
@@ -224,6 +223,25 @@ three values the mask names.
 A script that set a friction or a restitution once from the root to make a whole object slippery or bouncy now has to set it from each prim (a script in each, or `PRIM_MATERIAL` through `llSetLinkPrimitiveParams` with a link number, which sets
 a material's friction and restitution on the prims it names). The gravity multiplier of an object is the root's (the object falls as one body): a gravity multiplier set from a child's script is kept for that prim and does not change how the
 object falls. The viewer's physics-shape edit is not changed (it acts on the viewer's selection, as before).
+
+## LSL behaviour changes: `llGetObjectMass` of an avatar follows its height (handoff brief 76)
+
+[compatibility.md](compatibility.md) row 78; [physics/adr/0005](physics/adr/0005-physx-behaviours-kept-are-fixed.md) "Amendment 2026-11-24 (avatar mass)" has the measurement. No database upgrade, no setting, no stored data changes.
+**Measured in Second Life (the beta grid, 2026-11-24, the owner's avatar at four heights and eight other avatars): the mass of a standing avatar is exactly 0.94430 times its height in `llGetObjectMass`'s unit, whatever its sex or
+attachments, and `llGetAgentSize` is `<0.45, 0.6, height>`.** Halcyon now answers that. The number is in the unit each function answers (`llGetMass` is still kilograms here, a hundredth of Second Life's: that decision is separate and
+this change follows it, because it goes through the same conversion as every other mass).
+
+| What a script does | A script saw before | A script sees now (as in Second Life) |
+| --- | --- | --- |
+| `llGetObjectMass(avatar)` of an avatar of the region, 1.59 m high | the physics character's mass: about 9 kg (`7.54 x (height - 0.4)`; 10.6 kg at 1.8 m) | **94.43 kg for each metre of height**: 150 kg at 1.59 m (Second Life's 1.5023), 133 kg at 1.41 m, 182 kg at 1.93 m |
+| `iwGetObjectMassMKS(avatar)` | the same character's kilograms | the same law, in kilograms (Second Life's `llGetMassMKS` number) |
+| `llGetObjectMass(avatar)` of an avatar with no physics body | 0.01 | the same law, whatever the body |
+| `llGetObjectMass(avatar)` of a child agent, `NULL_KEY`, a key of nothing | 0.01, 0, 0 | the same |
+| `llGetAgentSize(avatar)` | `<0.45, 0.6, height>` | the same (it already answered what Second Life does) |
+
+A script that told heavy avatars from light ones or divided something by an avatar's mass (a push, a cart's load) now reads a number 15 times larger, in proportion to the height, as in Second Life. **Not changed:** the physics
+character's own mass, which the simulator uses for pushes, jumps and the weight on a seat (about 10 kg for 1.8 m), so how an avatar pushes and jumps is as before. **Known difference:** a *sitting* avatar measured 0.9531 of the law in
+Second Life (one avatar, cause not known); Halcyon answers the standing law for it.
 
 ## Dead code removed before the 10.0 freeze (handoff brief 65)
 

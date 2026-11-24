@@ -449,6 +449,8 @@ two of angular deflection).
     mass; only `llSetPhysicsMaterial`'s density changes it, 1 to 22587, a value outside is refused; brief 74),
     **a linkset's mass (brief 75; ADR physics/0005, Amendment 2026-11-24 (linkset mass)): the root's `llGetMass` and `llGetObjectMass(root key)` are the sum of the prims (three 0.5 m boxes: 375 kg),
     a child's `llGetMass` and `llGetObjectMass(child key)` are its own (125 kg), never infinity, and a density set from one prim's script is that prim's alone (the root's 5000: 875 kg, not 1875);**
+    **an avatar's mass as a script reads it (brief 76; ADR physics/0005, Amendment 2026-11-24 (avatar mass)): `llGetObjectMass` of an avatar is 94.43 kg for each metre of its height from
+    `llGetAgentSize` (about 150 kg at 1.59 m), with or without a physics body, while the physics character's own mass, which pushes and jumps use, stays the capsule's (about 10 kg for 1.8 m);**
     the script API, `llSetStatus` axis locks
     (open issue #39), and collision filtering between physical, phantom and volume-detect
     objects. An axis lock (a door that only swings, a wheel that only spins) holds from the first
