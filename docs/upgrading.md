@@ -190,6 +190,25 @@ torque is divided by kilograms, so the same number moves a Halcyon object a hund
 (`llApplyImpulse(<0,0,20.0 * llGetMass()>)`, every library sample) behave the same in both. The measurement shows this is the whole difference between the two (17 cases replayed); the decision, its blast radius and the recommendation
 (align, in one change at the scripting layer) are in the ADR. Until it is made, a script written for Second Life with a fixed impulse is 100 times too weak and one with `llGetMass()` thresholds reads a hundred times too much.
 
+## LSL behaviour changes: the mass of a linkset and of a child prim (handoff brief 75)
+
+[compatibility.md](compatibility.md) row 76; [physics/adr/0005](physics/adr/0005-physx-behaviours-kept-are-fixed.md) "Amendment 2026-11-24 (linkset mass)" has the measurement. No database upgrade, no setting, no stored data changes.
+**Measured in Second Life (the beta grid, 2026-11-24, a three-box linkset read from the root script): `llGetMass` of the root script is the sum of the prims, `llGetObjectMass` of the root's key is the whole object and of a child's key that
+child's own mass, an unknown key is 0, and a density a script sets with `llSetPhysicsMaterial` is the density of the prim that holds the script.** Halcyon now does the same. All the numbers below are in the unit each function
+answers (Halcyon's `llGetMass` is still kilograms, a hundred times Second Life's: that decision is separate, and nothing here changes with it).
+
+| What a script does | A script saw before | A script sees now (as in Second Life) |
+| --- | --- | --- |
+| `llGetMass()` in a **child** prim's script | **infinity** (a prim with no physics body at all: 0) | that prim's own mass (a 0.5 m box: 125 kg), Second Life's documented rule (the check could not put a script in a child, so this half is not measured) |
+| `llGetObjectMass(key)` with the key of a **child** prim (from `llGetLinkKey(n)`) | infinity | that child's own mass, as measured (the root's key still gives the whole object) |
+| `llGetMass()` in the root's script, `llGetObjectMass(llGetKey())`, `llGetMassMKS()` | the whole linkset | the same (375 kg for three 0.5 m boxes) |
+| `llSetPhysicsMaterial(DENSITY, ..., d)` in the **root's** script of a linkset | every prim of the linkset took density `d`: three boxes at 5000 weighed 1875 kg | only the root's prim does: 625 + 125 + 125 = 875 kg, as in Second Life (8.75 in its unit); the children keep their density |
+| the same in a **child's** script | every prim took it | only that child takes it |
+| `llSetPhysicsMaterial` with a friction, restitution or gravity multiplier, and the viewer's physics-shape edit of a linkset | every prim took the calling prim's whole material, which also overwrote a child's own values of what was not asked | the values asked for reach every prim as before; nothing else of any prim changes |
+
+Not changed: the avatar. `llGetObjectMass(llGetOwner())` answered 1.5023 in Second Life's unit (150 kg in Halcyon's) for the one avatar measured; Halcyon answers its character's mass (about 10 kg for a 1.8 m avatar, 0.01 for a
+child agent), which is also what pushes and jumps use. Second Life's depends on the avatar's size and shape by a rule that one sample does not show. `NULL_KEY` and a key of nothing answer 0 in both.
+
 ## Dead code removed before the 10.0 freeze (handoff brief 65)
 
 [compatibility.md](compatibility.md) row 69. No database upgrade and no stored data changes. Everything here was either unreachable or had no sender in this repository; the freeze rule is that a removal lands before 10.0, because after it a removal costs 11.0.

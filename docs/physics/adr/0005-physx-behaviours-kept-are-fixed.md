@@ -284,9 +284,65 @@ is the "only `llGetMass` / 100" column, which is not the proposal.
 vehicle and road checks of `docs/physics-validation.md`). The 1 s lag of Second Life's mass after a shape or a size change (it reads the old mass for a second; Halcyon answers the new one at once: a lag of the grid, not a rule). The start
 of a held force or torque about 0.04 s late (a frame of the grid's physics; Halcyon applies it at once). The spin limit (with the unit). How long `llLookAt` takes to settle (Halcyon 0.9 to 1.0 s and about 2 degrees short of the pose, Second Life 1.4
 to 1.6 s and exact; the settling is tuning, not a rule). The smallest size (Second Life's 0.01 m was accepted, a smaller was not asked; Halcyon's is 0.001 m). **Not measured:** what `PRIM_MATERIAL` does to a density a script
-set; the other ranges of `llSetPhysicsMaterial`; a physical object made bigger than 10 m while it is not physical and then made physical; `llGetMass` of a child prim of a linkset (Halcyon answers 0 there: the part has no body of its own)
-and the mass of a linkset; `llGetObjectMass` of an avatar (Halcyon answers the character's kilograms); the main grid (as the owner decided, not run).
+set; the other ranges of `llSetPhysicsMaterial`; a physical object made bigger than 10 m while it is not physical and then made physical; `llGetMass` of a child prim of a linkset and the mass of a linkset (measured since: Amendment 2026-11-24 (linkset mass),
+where Halcyon's answer for a child, infinity, is changed); `llGetObjectMass` of an avatar (Halcyon answers the character's kilograms; one avatar measured since, in the linkset amendment); the main grid (as the owner decided, not run).
 
 **Evidence.** `tests/Fixtures/sl-physical-units.txt` (the 91 lines, the source in its header), `tests/Halcyon.Scripting.Tests/LslPhysicalUnitsTests.cs` (llLookAt's pose for the five targets, 21 size cases, the mass functions, the density in and
 out of range and the refusal's text: the density and refusal cases were red before the change, the size and llLookAt cases already green), `tests/Halcyon.Physics.Tests/JoltPrimTests.PhysicalUnits.cs` (the mass of 9 shapes and sizes, 24 material cases and the presets' friction and restitution,
 the density, the 17 impulse, force and torque cases at the number times 100, a fixed number moving a body a hundredth as far, `llLookAt`'s settling on a hovering cube).
+
+## Amendment 2026-11-24 (linkset mass), measured: the mass of a linkset, of a child prim and of a key, and whose density `llSetPhysicsMaterial` sets
+
+**The owner asked** ("`llGetObjectMass` might report the mass of the linkset") what the mass functions say about a linked object; the units amendment above measured single prims only. One probe (`linkset-mass-probe 1`, one script in the
+root prim of a three-box linkset: the tool cannot put a script in a child), run by the test tool on Second Life's beta grid (region Mauve, channel Luau, server 2026-11-10.42914476267, viewer Firestorm 7.3.0), 2026-11-24, 11 cases
+(3 prims and 8 mass cases, not physical and physical).
+
+**The reading was sound.** 11 lines for 11 cases, `ok=1` in all, every physical case physical and every other not (`ph0` equals `ph`), no case reached its time limit, region time dilation 0.92 to 1.00; the script had 24,980
+bytes free at the start (a little under the 25,000 the request asked to report) and never under 20,684. The kit is three plain boxes of 0.5 m (type box, no cut, no hollow, material wood, density 1000): the volume sum 0.375 and
+every expectation exact, so no volume is corrected by hand. Every answer is *Measured* from the root script.
+
+| Second Life, `llGetMass` unit (`llGetMassMKS` is 100 x) | Not physical | Physical |
+| --- | --- | --- |
+| `llGetMass()` of the root script | 3.75: **the sum of the three prims** (10 x 0.375) | 3.75 |
+| `llGetMassMKS()` | 375 | 375 |
+| `llGetObjectMass(llGetKey())`, the root's key | 3.75: **the whole object** | 3.75 |
+| `llGetObjectMass(llGetLinkKey(n))` of a child | **that child's own mass, 1.25** (not the whole object's 3.75), except the first case below | 1.25 |
+| `llGetObjectMass(llGetOwner())`, the avatar | 1.5023 (one avatar, standing; same in every case) | 1.5023 |
+| `llGetObjectMass(NULL_KEY)` and of a fresh random key | 0.0 and 0.0 | 0.0 and 0.0 |
+| after `llSetPhysicsMaterial(DENSITY, ..., 5000.0)` from the root script | `llGetMass` **8.75 = 6.25 + 1.25 + 1.25**: the root's density only (a whole linkset at 5000 would be 18.75); the root's key 8.75, the child keys 1.25 | the same |
+| after `PRIM_MATERIAL_METAL` on the root alone, and on the children alone | **3.75, unchanged** | 3.75 |
+
+The 0.5 s and 1.5 s readings were the same in all eight cases (the lag of the units check, after a shape or a size change, did not show for a density or a material). **One oddity, recorded as measured:** in the first case, `k-np-base`
+(the linkset freshly rezzed, nothing yet changed, not physical), the two child keys answered **0.01** at 0.5 s and at 1.5 s; in every later case, not physical or physical, and in the physical base case, they answered 1.25. It is
+not understood (a first reading of an untouched linkset, or the minimum mass of a part that was never given one); Halcyon does not copy it (below).
+
+**Not measured, because the tool cannot do it:** `llGetMass` from a script **in a child prim**. Second Life's own text for `llGetMass` says "the total linkset mass if called from the root, or the individual prim's mass if
+called from a child prim", and the measurement of the child's key agrees with the second half; that is **Documented**, not Measured, and is what Halcyon now answers (a hand test with the same script in a child would settle it).
+The avatar's number is one avatar's: the LSL wiki says it depends on the avatar's shape and size and not on its attachments, gives no formula, and gives 0.01 for a child agent and 0 for a key not in the region (which this
+measures for the last).
+
+**Halcyon before, against that.** `llGetMass` of the root and `llGetObjectMass` of the root's key were already the sum (the root's body holds every prim's shape at its own density), `llGetMassMKS` 375, an unknown key 0, a material
+no change of mass: **the same**. **Different:** (1) **a child prim: `llGetMass` in a child's script and `llGetObjectMass` of a child's key answered infinity**, not 0 as had been thought: a child has no body of its own and
+`JoltPrim.Mass` is infinite for a part that is not a body (a prim that had no physics body at all answered 0); (2) **`llSetPhysicsMaterial(DENSITY, ...)` set the density of every prim of the linkset**, so the
+linkset weighed 18.75 for the 5000 of the root alone (Second Life 8.75), and, more, it replaced each child's friction, restitution and gravity multiplier with the root's (the call carries the calling prim's current values for what it
+does not change); (3) `SceneObjectGroup.GetMass` added the parts up, which would now count the root's whole mass and the children's shares twice (nothing called it); (4) **the avatar: Halcyon answers the character's own mass**
+(60 kg per cubic metre of its capsule: about 10 kg for a 1.8 m avatar, 0.01 for a child agent or an avatar with no body), Second Life's 1.5023 being 150 kg in the unit Halcyon uses.
+
+**Decision (done).** (1) A prim's mass for a script is the whole object's for a root and its own share for a child: `JoltPrim.OwnMass` is kept by the same computation that gives the root its mass (each part's shape at its own
+density; 0 for a part that did not join the body), and `SceneObjectPart.GetMass` answers `Mass` for the root and `OwnMass` for a child, never infinity (an unmeasured body answers 0); `SceneObjectGroup.GetMass` is the root's.
+So `llGetMass` in a child script is the child's mass (Documented), `llGetObjectMass` of a child's key too (Measured), the root's key and `llGetMass` of the root script the whole linkset (Measured), and `llGetMassMKS` is the same
+mass in kilograms in each case. (2) The density of `llSetPhysicsMaterial` is the density of **the prim that holds the script** (Measured for the root's script; for a child's script that is the same rule, Documented), and
+the other prims of the object are left as they were; **only the values asked for (the mask) reach the other prims of the object**, and the others' own values are never overwritten. A viewer's physics-shape edit, which sent
+the root's whole material to every prim, now sends only the restitution it asks for. (3) The child keys' 0.01 of the first case is not copied: it reads as an artefact of a never-changed linkset, a part's mass is its
+volume times its density in every other case, and "no inherited brokenness" says to answer the number the physics has. (4) Nothing about the unit is touched: every number above is Second Life's `llGetMass` unit times
+Halcyon's current ratio of 100 (the tests state them as ratios to the same functions or as `llGetMassMKS`), so the owner's decision of the units amendment is neither made nor pre-empted. In Second Life's unit the table above
+reads in Halcyon today as 375 for `llGetMass`, `llGetMassMKS` and the root's key, 125 for each child's, 875 after the density of 5000; after the unit change the first and third become 3.75 and 8.75.
+
+**Left different, with the reason.** The avatar's number (a single sample with no recorded height, no formula: the mass is the physics layer's own for the character and is used for pushes, jumps and seated weight, so a scripting
+number that disagrees with it would be invented from one data point). A recommended probe is in the STATUS report: `llGetAgentSize` and `llGetObjectMass` of avatars of three heights. The child keys' 0.01 of the first case. Not
+measured: what `llSetPhysicsMaterial` does to the gravity multiplier, the friction and the restitution **of the other prims** of a linkset (Halcyon sets the values asked for on every prim, as it did, and Second Life's rule
+for these three may be the same as the density's); `llGetMass` in a child script (Documented); the main grid.
+
+**Evidence.** `tests/Fixtures/sl-linkset-mass.txt` (the 11 lines and their source), `tests/Halcyon.Scripting.Tests/LslLinksetMassTests.cs` (the eight cases replayed on a three-box linkset read by a root script: a child key
+answered infinity and the density of 5000 gave 1875 kg before, red; a child script's `llGetMass` and `llGetObjectMass`; a density from a child's script; a root's density leaving a metal child's material),
+`tests/Halcyon.Physics.Tests/JoltPrimTests.LinksetMass.cs` (the parts' shares add up to the whole, a density on the root, on a child, only the values asked for reach the other prims, a child is not a body).

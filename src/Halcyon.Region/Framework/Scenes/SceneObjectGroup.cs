@@ -4232,15 +4232,11 @@ namespace Halcyon.Region.Framework.Scenes
             return localids;
         }
 
+        /// <summary>The mass of the whole object: the root part's (a root's mass is the mass of every prim in the body; a child's is its own share of it, so the parts are not added up).</summary>
         public float GetMass()
         {
-            float retmass = 0f;
-
-            m_childParts.ForEachPart((SceneObjectPart part) => {
-                retmass += part.GetMass();
-            });
-
-            return retmass;
+            SceneObjectPart rootpart = m_rootPart;
+            return rootpart != null ? rootpart.GetMass() : 0f;
         }
 
         public float GetAvatarMass()
