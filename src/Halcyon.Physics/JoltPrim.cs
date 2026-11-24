@@ -1334,6 +1334,8 @@ namespace Halcyon.Physics
             }
             set
             {
+                // llSetTorque: acts every step until it is set to zero, as the constant force does (Second Life, check 72: a hovering cube given a torque turned faster and faster).
+                _scene.QueueCommand(new Commands.AddForceCmd(this, value, ForceType.ConstantGlobalAngularForce));
             }
         }
 
@@ -1736,6 +1738,12 @@ namespace Halcyon.Physics
                     }
                 }
 
+                if (_properties.Torque != LibreMetaverse.Vector3.Zero)
+                {
+                    // the torque is in the world's frame (the scripting layer turns a local one before it gets here); a constant one, as a force is
+                    _scene.PendingImpulses.AddAngularImpulse(_body, PhysUtil.OmvVectorToJolt(_properties.Torque * timeStep));
+                }
+
                 if (this.WantsGravity)
                 {
                     // Buoyancy is bascially a negative gravity multiplier where B=1.0 exerts -1G. The Delta G is then
@@ -2101,6 +2109,15 @@ namespace Halcyon.Physics
                     {
                         _properties.ForceIsLocal = true;
                         _properties.Force = force;
+                    }
+                    RequestPhysicsNeedsPersistence();
+                    break;
+
+                case ForceType.ConstantGlobalAngularForce:
+                    lock (_properties)
+                    {
+                        _properties.TorqueIsLocal = false;
+                        _properties.Torque = force;
                     }
                     RequestPhysicsNeedsPersistence();
                     break;

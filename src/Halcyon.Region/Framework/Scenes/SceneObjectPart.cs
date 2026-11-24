@@ -2166,7 +2166,7 @@ namespace Halcyon.Region.Framework.Scenes
         {
             if (m_parentGroup != null)
             {
-                m_parentGroup.GetTorque();
+                return m_parentGroup.GetTorque();
             }
             return Vector3.Zero;
         }
