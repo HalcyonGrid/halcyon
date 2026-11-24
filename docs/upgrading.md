@@ -49,6 +49,39 @@ The **interface version** a region and the grid server compare when the region r
 - **In the mixed window** (two regions of different compiler versions, ADR 0047), an object that crosses from one to the other arrives with its scripts started fresh, for the same reason; the script text is not touched.
 - **For whoever changes the compiler:** a change that alters the compiled output of any script of the golden corpus makes `PhloxCompilerOutputGoldenTests` fail; bump `PhloxConstants.CompilerOutputVersion`, add the new hash, and say so here.
 
+## LSL behaviour changes: the JSON functions (script-visible; nothing to run; handoff brief 68)
+
+[lsl-json.md](lsl-json.md), [scripting/adr/0001](scripting/adr/0001-system-text-json-for-lsl-json.md) (amendment of 2026-11-23). No database upgrade and no stored data changes. The five functions `llJson2List`, `llList2Json`, `llJsonGetValue`, `llJsonSetValue` and `llJsonValueType` read what Second Life reads and answer what Second Life answers, wherever its answer is sound, as measured on its beta grid on 2026-11-23; everything they write is well-formed JSON. These answers changed against the first 10.0 development builds (the second column of each row is today's; the first is what a script saw before):
+
+| Call | Before | Now |
+| --- | --- | --- |
+| `llJsonGetValue("{'a':'b'}", ["a"])`, `llJson2List("['x']")` (single quotes) | `JSON_INVALID`; the text itself | `b`; the list `["x"]` |
+| a raw newline, tab or control character inside a JSON string | `JSON_INVALID` | read as that character |
+| `llJson2List("[.5,5.,1.e5]")`, `llJsonGetValue("[.5]", [])` | the text itself; `JSON_INVALID` | the floats 0.5, 5.0 and 100000.0; `[0.5]` |
+| `llJson2List("[2147483648]")`, `llJson2List("[-99999999999]")` | the float `2147483648.0`; a float | the integer 2147483647; the integer -2147483648 |
+| `llJsonGetValue("[1.50,1e5]", [])` and the number members of a container | `[1.5,100000.0]` | `[1.50,1e5]`: numbers and the document come back as written |
+| `llJsonGetValue("{\"a\": 1.50}", ["a"])` | `1.5` | `1.50` |
+| `llJsonGetValue("[1e400]", [])`, `llJson2List("[1e400]")` | `JSON_INVALID`; the text itself | `[1e400]`; the float Infinity |
+| `llJsonGetValue("[ 1, 2 ]", [])` | `[1,2]` | `[ 1, 2 ]` (a document that is strict JSON comes back as typed; a forgiving read comes back rewritten) |
+| `llJson2List("true")`, `llJson2List("false")` | the text `true`, `false` | `JSON_TRUE`, `JSON_FALSE` |
+| `llJson2List("   ")` (blank) | the text itself | the empty list |
+| `llJson2List("{\"a\":1,\"a\":2}")` | `["a", 2]` | `["a", 1, "a", 2]` |
+| `llList2Json(JSON_ARRAY, [1.5, 0.1])` | `[1.5,0.1]` | `[1.500000,0.100000]` (six decimals, as LSL prints a float) |
+| `llList2Json(JSON_ARRAY, [<1,2,3>])` | `["<1, 2, 3>"]` | `["<1.000000, 2.000000, 3.000000>"]` |
+| `llList2Json(JSON_ARRAY, ["a/b"])` | `["a/b"]` | `["a\/b"]` |
+| `llList2Json(JSON_ARRAY, [" [1.50] "])`, `llList2Json(JSON_ARRAY, ["[1e5]"])` | `[" [1.50] "]`; `[[100000.0]]` | `[[1.50]]`; `[[1e5]]` (a bracketed string is embedded as given, spaces around it ignored) |
+| `llJsonSetValue("[1,2]", ["a"], "x")` | `[1,2]` (nothing set) | `{"a":"x"}` (the array is replaced) |
+| `llJsonSetValue("{\"a\":1}", [0], "x")` | `{"a":1}` | `["x"]` |
+| `llJsonSetValue("5", ["a"], "x")`, `llJsonSetValue("{\"a\":1}", ["a","b"], "x")` | `JSON_INVALID` | `{"a":"x"}`, `{"a":{"b":"x"}}` |
+| `llJsonSetValue("[1]", [], "5")`, `llJsonSetValue("", [], "x")` | `JSON_INVALID` | `5`, `"x"` |
+| `llJsonSetValue("{}", ["a"], "1e5")`, `"3.50"`, `"-0"` | `{"a":100000.0}`, `{"a":3.5}`, `{"a":0}` | `{"a":1e5}`, `{"a":3.50}`, `{"a":-0}` |
+| `llJsonSetValue("", ["a", 1], "x")` (an index past the end of an array that is being made) | `{"a":["x"]}` | `JSON_INVALID` |
+| `llJsonSetValue("[1,2]", [JSON_APPEND], JSON_DELETE)`, `llJsonSetValue("", [JSON_APPEND], JSON_DELETE)` | an array with the constant appended | `JSON_INVALID` |
+| `llJsonGetValue("[10,20]", ["1"])` | `JSON_INVALID` | `20` |
+| `llJsonValueType("{'a':1}", [])`, `llJsonValueType(".5", [])` | `JSON_INVALID` | `JSON_OBJECT`, `JSON_NUMBER` |
+
+**What to change:** a script that compared an `llJsonGetValue` number or `llList2Json` text with a literal written for the first builds (`1.5`, `[1.5]`) will no longer match: compare as floats (`(float)` of the text), or write what Second Life writes, which is what Halcyon now writes. A script that relied on `llJsonSetValue` leaving a wrong-kind document alone now has the wrong node replaced (as in Second Life). What still differs from Second Life is on purpose and listed in [lsl-json.md](lsl-json.md#where-halcyon-differs-on-purpose): a `\u00e9` escape is decoded (Second Life leaves the text `u00e9`), half a surrogate pair and text that is not JSON are `JSON_INVALID`, `llJsonSetValue` on text it cannot read is `JSON_INVALID` (Second Life starts a new document), and `llList2Json` writes `null` for NaN and infinity and `JSON_INVALID` for a bracketed string that is not JSON.
+
 ## LSL behaviour changes: what a script now sees (handoff brief 67)
 
 [compatibility.md](compatibility.md) row 72. Nothing to run: no database upgrade, no setting, no stored data and no function table entry that moved. A script compiled before keeps working; what changes is what some calls answer, so that they answer what Second Life answers (each measured on the Second Life beta grid on 2026-11-23: [lsl-coverage.md](lsl-coverage.md) names the cases). A script written against an earlier build of this branch that depended on the old answer needs the change below.
