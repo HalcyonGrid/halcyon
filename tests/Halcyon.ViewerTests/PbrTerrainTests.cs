@@ -284,7 +284,8 @@ namespace Halcyon.IntegrationTests.Viewer
         {
             await using (Agent manager = await Agent.LogIn(m_manager))
             {
-                await LoginTests.WaitFor(() => manager.Viewer.Client.Network.CurrentSim.Caps != null, "the capabilities");
+                // The Caps object exists before the seed capability has answered: LibreMetaverse looks the ModifyRegion URL up when it is called, and finds none until the seed is read. The event queue runs only after it was.
+                await LoginTests.WaitFor(() => manager.Viewer.Client.Network.CurrentSim.Caps != null && manager.Viewer.Client.Network.CurrentSim.Caps.IsEventQueueRunning, "the event queue to run");
                 AssetMaterial[] sent = new AssetMaterial[4];
                 for (int i = 0; i < 4; i++)
                     sent[i] = new AssetMaterial { RoughnessFactor = 0.25f * (i + 1) / 2f };
