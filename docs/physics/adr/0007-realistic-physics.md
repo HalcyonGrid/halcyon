@@ -308,3 +308,81 @@ With the density (`llSetPhysicsMaterial`), the gravity multiplier and `llSetBuoy
 the region's Zephyr settings (strength, variation, direction, rates) through the CLI and the admin API first (79c: a route of a running region, `regions:control`); scripted local
 sources (a fan, a gust) later and only if the cost allows, with permission rules like those for setting the environment. **Reading the wind stays `llWind`**; a `hal` spelling of it is
 the owner's call (phlox ADR 0010 gives `ll` functions no aliases).
+
+### 7. The avatar's mass, from the sliders
+
+**The parameters.** The appearance message carries the visual parameters of groups 0 and 3 of `avatar_lad.xml`, in the order of their ids: 253 bytes, `AvatarAppearance`'s
+`m_visualparams[i]`, each a byte b with p = b / 255 running from the parameter's minimum to its maximum. The positions this record uses (computed from the `avatar_lad.xml` that
+LibreMetaverse ships, and they agree with every index `SetHeight` already uses): **25 = id 33 Height, 26 = id 34 Body Thickness, 31 = id 80 male, 77 = id 198 Heel Height,
+78 = id 503 Platform Height, 101 = id 637 Body Fat, 105 = id 649 Torso Muscles (female), 107 = id 652 Leg Muscles, 119 = id 678 Torso Muscles (male), 120 = id 682 Head Size,
+125 = id 692 Leg Length, 148 = id 756 Neck Length.** 79b writes this map as a table in code with a test that rebuilds it from `avatar_lad.xml` and fails when it differs.
+
+**The height without shoes** is `SetHeight`'s sum less its two shoe terms:
+H = 1.23077 + 0.516945 p25 + 0.072514 p120 + 0.3836 p125 + 0.076 p148 (1.231 to 2.280 m).
+
+**The mass is the body mass index times the height squared** (the index's definition), the index driven by three groups of sliders:
+BMI = 22 + 12 (p101 - 0.5) + 5 (p26 - 0.5) + 3 (p_muscle - 0.5), held to 15 to 40, where p_muscle is the mean of p107 and the torso muscles of the avatar's sex (p119 when
+p31 >= 0.5, else p105); **m = BMI x H^2**. The middle sliders give 22, the middle of the WHO's normal range (item 1); the weights 12, 5 and 3 (body fat moves the index most) are
+**unsourced choices**, set so that the extremes stay human: all sliders at the minimum give 12, held to 15; at the maximum 32. **Attachments add nothing.** It is computed from the
+stored visual params whenever it is used and never stored; `avatar_height` (the stored number `SetHeight` writes) is not read by it, so the two cannot disagree.
+
+| Shape | H, m | BMI | Mass, kg |
+| --- | --- | --- | --- |
+| every slider at its minimum | 1.231 | 15 (12, held) | 22.7 |
+| every slider at the middle | 1.755 | 22 | 67.8 |
+| every slider at its maximum | 2.280 | 32 | 166.3 |
+| the owner's shapes of `tests/Fixtures/sl-avatar-mass.txt`, at the middle index (their other sliders were not recorded; the heights are Second Life's `llGetAgentSize`, shoes included) | 1.412, 1.591, 1.671, 1.929 | 22 | 43.9, 55.7, 61.4, 81.9 |
+| the tallest other avatar of that fixture | 2.227 | 22 | 109.1 |
+
+**One mass (reading b).** The same mass is the physics character's (`JoltCharacter`'s mass for the weight, the push and `llPushObject`), `llGetObjectMass` and
+`halGetObjectMassMKS` of the avatar's key, and `llGetMass` and `llGetMassMKS` called from an attachment (`GetAvatarMass`). Child agents (0.01) and keys that are not avatars (0) keep
+their answers. Jolt's own controller keeps its token mass (item 9). **Bots** get their mass the same way from their stored appearance; their `SpeedModifier` multiplies the gait's speed
+as it multiplies today's walk. **Before the first appearance arrives** the avatar has the default appearance the region gives it today, and that appearance's mass. **A shape changed
+mid-session** changes the mass at the next appearance; an avatar standing on a light object then presses on it with the new weight through the weight guard of item 9, so the object
+is not launched.
+
+### 8. Gait
+
+**The hip height L** comes from the viewer's skeleton (`avatar_skeleton.xml`: the hip joint 0.041 m under the pelvis, the knee 0.491 m under the hip, the ankle 0.468 m under the
+knee, the sole 0.061 m under the ankle) and the two parameters that scale the leg bones' length in `avatar_lad.xml` (id 33 Height, 0.1 of the thigh and shin per unit over -2.3 to 2;
+id 692 Leg Length, 0.2 per unit over -1 to 1): **L = 0.061 + 0.959 (1 + 0.1 (4.3 p25 - 2.3) + 0.2 (2 p125 - 1)) = 0.6076 + 0.4124 p25 + 0.3836 p125**. Its leg-length term is
+exactly `SetHeight`'s (0.3836), which checks the derivation. L runs from 0.61 to 1.40 m; at the middle sliders **1.006 m**, inside the realistic 0.7 to 1.1. **Finding: L / H is
+0.573 at the middle, 0.49 at the minimum and 0.62 at the maximum, not the human 0.53 across the range** (and 0.53 is itself unsourced here): the leg-length slider changes the body's
+proportions by design, and the skeleton is what the viewer animates. This record takes the skeleton's L; see "For the owner".
+
+**Walk and run speeds by the Froude relation**: **walk v = sqrt(0.25 g L)** (Donelan and Kram's walking Froude number) and **run = 2 x walk**, a Froude number of 1.0, above the
+walk-to-run transition at 0.5 (Kram et al.; the choice of 1.0 is **unsourced**: it is a jog, and it keeps today's "run doubles the walk"). At the middle sliders: **walk 1.57 m/s, run
+3.14 m/s** (today 3.84 and 7.68 as the simulator asks; the viewer's walk was measured at 3.2); at the minimum 1.22 and 2.44; at the maximum 1.85 and 3.69.
+
+**Flying keeps today's m/s (reading c)**: 0.03 x 128 x 4 = 15.36 m/s as the simulator asks, now a constant of its own rather than 4 x the walk.
+
+**The jump and the step-up scale with the body (reading d)**: a jump's take-off speed is **sqrt(2 g x 0.5 L)**, a jump of 0.5 L (0.50 m at the middle sliders, 0.30 to 0.70 over
+the range; a standing jump of 0.4 to 0.5 m, **unsourced**), against today's target of at least 8.4 m/s; the step-up is **0.33 L** (0.33 m at the middle, 0.20 to 0.46), against
+today's 0.45 m for every avatar; a stair riser is 0.18 m at most (**unsourced**), so every built stair still works and a knee-high prim no longer does.
+
+**The viewer's walk animation** (read in Firestorm's source, `llkeyframewalkmotion.cpp`): it multiplies the walk animation's playback rate so that the planted foot's speed matches the
+avatar's, smoothed with a time constant of 0.1 s and changed by at most 2 a second; the multiplier is held to **at most 1.5** (and, from 1 m/s up, at least 0.1), and speeds above
+8 m/s are treated as 8. **1.57 m/s and 3.14 m/s fall inside those limits** (they ask the animation to play slower than at today's walk, which the lower bound of 0.1 allows); the
+owner checks the look in Part 3.
+
+### 9. The push and the weight (S1), and every cap and guard
+
+**Halcyon's own push and weight stay, with the real mass and a physical limit**; Jolt's `CharacterVirtual` push and weight stay off, because S1 showed they bound nothing.
+
+| Constant or guard | Becomes |
+| --- | --- |
+| `PUSH_FORCE_PER_SPEED` (500 N per m/s) | **removed**: the shove's force is limited by the avatar's grip on the ground, **mu_s(avatar, ground) x m x g** (0.7 x 67.8 x 9.8 = 465 N at the middle sliders), a physical quantity; the shove still brings a prim to the avatar's speed and no faster |
+| `PUSH_LEVER_SCALE` (0.25) | **a solver guard, kept**: the shove is one impulse per move where a real push is a contact force over time, and at the contact point itself it would spin a crate at 20 rad/s |
+| `WEIGHT_MAX_SPEED_CHANGE` (1 m/s a move) | **a solver guard, kept**; the weight it bounds is the real m g (S1's candidate: a 2 kg board held to 0.9 mm, a stepped-on gram ball pinned) |
+| `CONTROLLER_MASS` (0.001), `MaxStrength` 0 | **kept**: they keep Jolt's own push and weight off (S1) |
+| `CHARACTER_DENSITY` (60 kg/m^3 of the capsule) | **removed**: the mass is item 7's |
+| `TERMINAL_VELOCITY_GRAVITY` (55 m/s) | **removed**: the drag while falling gives 58 m/s (item 3) |
+| the ground decay of a pushed avatar's velocity (2/s on the ground, 1/s in the air, "badly mimic drag") | on the ground **the foot's friction, mu_k g**; in the air **the drag** of item 3 |
+| `JoltScene` `PlacementSpeedBound` and `PlacementWatchSteps`; the pose checks | **kept** (solver guards: an overlap after a placement is unphysical anyway) |
+| `llApplyImpulse`'s cap of 20000 | **removed**: with real masses it stops a 1 m metal cube (7850 kg) at 2.5 m/s and breaks a script that scales by `llGetMass()`; Jolt's 500 m/s speed limit is the guard |
+| `JoltActorFactory.MAX_ANGULAR_VELOCITY` (28 rad/s) | **100 rad/s** (item 5) |
+| Jolt's default damping (0.02 and 0.05) | **0 under the air model**, kept for vehicles and for bodies out of it (item 3) |
+| the vehicle limits of `VehicleDynamics.cs` | **kept** (vehicles are exempt) |
+
+**`llPushObject` on an avatar** keeps its energy rule; the speed it gives is the impulse over the avatar's real mass, so a 70 kg avatar moves about seven times less than the
+10 kg one did. Riding is unchanged (check 19 of `docs/physics-validation.md` must still hold with the real weight on a 1000 kg platform, a 50 kg raft and a 2 kg board: 79b).

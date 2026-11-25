@@ -21,7 +21,8 @@ Run one spike: `mise exec -- dotnet test tests/Halcyon.Physics.Tests --filter "F
 
 - Context (decisions, readings, stored data), "What the spikes found", "Halcyon before".
 - Decision 1 (reference values), 2 (materials), 3 (air), 4 (sea), 5 (spin limit, rolling), 6 (wind).
-- Remaining: 7 (avatar mass), 8 (gait), 9 (push, caps), 10 (comparison table), 11 (what content notices), supersedes, consequences,
+- Decision 7 (avatar mass), 8 (gait), 9 (push, caps).
+- Remaining: 10 (comparison table), 11 (what content notices), supersedes, consequences,
   for the owner, evidence; then the line at the top of 0005, the README row, delete this file.
 
 Sources found (2026-11-24, web): ISA (ISO 2533:1975, U.S. Standard Atmosphere 1976, via Wikipedia's table); seawater at 20 C, S 35: 1024.75 kg/m^3,
