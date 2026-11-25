@@ -328,7 +328,7 @@ namespace Halcyon.Phlox.Tests.Harness
             protected override object Invoke(MethodInfo method, object[] args)
             {
                 string name = method.Name;
-                if (name.StartsWith("ll", StringComparison.Ordinal) || name.StartsWith("iw", StringComparison.Ordinal))
+                if (name.StartsWith("ll", StringComparison.Ordinal) || name.StartsWith("iw", StringComparison.Ordinal) || (name.StartsWith("hal", StringComparison.Ordinal) && name.Length > 3 && char.IsUpper(name[3])))
                     _run.Log.Add("call " + name + "(" + string.Join(", ", args.Select(Format)) + ")");
 
                 object answer;

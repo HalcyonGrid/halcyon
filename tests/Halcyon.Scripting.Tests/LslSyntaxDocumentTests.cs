@@ -119,7 +119,7 @@ namespace Halcyon.Scripting.Tests
         public void EveryHalcyonOnlyFunctionAndItsHalAliasIsInTheFile()
         {
             OSDMap functions = (OSDMap)Keywords()["functions"];
-            string[] halcyonOnly = Defaults.SystemMethods.Keys.Where(n => n.StartsWith("iw") || n.StartsWith("bot")).ToArray();
+            string[] halcyonOnly = Defaults.SystemMethods.Keys.Where(n => n.StartsWith("iw") || n.StartsWith("bot") || (n.Length > 3 && n.StartsWith("hal") && char.IsUpper(n[3]))).ToArray();   // and the hal-only ones (ADR phlox/0010 amendment)
 
             Assert.That(halcyonOnly.Length, Is.GreaterThan(50), "the iw and bot families are there to find");
             foreach (string name in halcyonOnly)

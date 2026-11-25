@@ -11,7 +11,7 @@ Branch `brief79c`, from `modernize/dotnet11` at `8ff601d5`. One commit per stage
 | 3 sleep rule, load cadence, gauge | done | see `git log` |
 | 4 per-object controls (members 32 to 37), hal functions, round-trip test | done | see `git log` |
 | 5 operator controls: route, CLI, openapi | done | see `git log` |
-| 6 guards and docs for the hal rule; iw deprecated in the script docs | open | |
+| 6 guards and docs for the hal rule; iw deprecated in the script docs | done | see `git log` |
 | 7 docs, owner card 32 | open | |
 
 ## Stage 1: the proposed names (for the owner; renaming is cheap before merge)
@@ -50,6 +50,8 @@ Notes for the owner:
 
 - Stage 5: `GET`/`PUT /v1/running-regions/{id}/wind` (`SimulatorWindRoutes`; read `diagnostics:read`, set `regions:control`; the eight Zephyr settings with ranges; not stored; 400 for a setting the active model lacks, refusing the whole request; new error code `wind_disabled` 409 when the module is off), `IWindModule.WindParamNames`, CLI `running-region wind-show` / `wind`, docs/admin-api.md, admin-cli.md, admin-operations.md. The route count guard in `SimulatorOperationRoutesTests` went 49 to 51. There is no `docs/openapi.json` file in the repo (it is served at `/v1/openapi.json`; the CLI table test holds the routes to it), so nothing to regenerate. Applies at the model's next update (no forced refresh).
 
+- Stage 6: `HalAliases` (Phlox tests) split into the four rules of the amendment (branch names are aliases; no iw name outside the fixed list `IwNamesOfTheAmendment`, 81 and 85; hal-only names start hal+capital or HAL_ and compile; none is an alias of an iw name); `ScriptRunHarness` logs hal calls; the syntax-file test takes hal-only names. Deprecation text is in `docs/lsl-coverage.md` (new section) and `docs/script-editor-syntax.md`; the editor's `deprecated` flag is deliberately not set (it would be a notice in the viewer). `lsl-coverage.md` links to an `upgrading.md` heading stage 7 must create: "Realistic physics: the wind and the controls (handoff brief 79c)".
+
 ## Next step
 
-Stage 6: widen the compiler's hal guard test per ADR 0010 amendment item 2, and the two prefix-limited checks; deprecate `iw*`/`IW_*` in the script docs only.
+Stage 7: docs (upgrading.md with that exact heading, physics-validation.md, compatibility.md rows, configuration docs done in stage 2, ADR 0007 amendment, owner card 32), full test run, delete this file in the last commit, final STATUS entry.
