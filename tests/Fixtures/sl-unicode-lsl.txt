@@ -44,3 +44,5 @@ U|trim-nbsp|[ x ] bytes=%C2%A0x%C2%A0
 U|trim-ideographic-space|[　x　] bytes=%E3%80%80x%E3%80%80
 U|trim-zwsp|[​x​] bytes=%E2%80%8Bx%E2%80%8B
 U|trim-tab-newline|[x] bytes=x
+U|unescape-invalid-byte|[?] bytes=%3F
+U|unescape-truncated-emoji|[???] bytes=%3F%3F%3F

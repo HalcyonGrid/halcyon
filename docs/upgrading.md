@@ -273,6 +273,7 @@ state serializer writes a string as its text). Measured in Second Life (the beta
 | `llOrd(emoji, 1)`; `llOrd(emoji, -1)`; `llOrd("a" + emoji + "b", 2)` | 63 (half of the emoji); 63; 63 | **0; the emoji's number (128512); 98** (`iwChar2Int` is the same, and 0 where it threw below the start) |
 | `llStringLength(llChar(0x1F600))` | 2 | **1** |
 | `llStringTrim` of a string with a no-break space (U+00A0) or an ideographic space (U+3000) at an end; `iwParseString2List`'s trim option | those spaces were removed (and U+0085, U+2003 and the other Unicode spaces) | **they stay**; only ASCII white space (space, tab, newline, vertical tab, form feed, carriage return) is removed |
+| `llUnescapeURL("%E9")`; `llUnescapeURL("%F0%9F%98")` (an emoji cut short) | `%E9` and `%F0%9F%98`, left escaped | **`?`; `???`**: every byte that is not part of a valid UTF-8 sequence is one `?` |
 | `iwGetNotecardSegment(name, line, offset, length)`, `llGetNotecardLine` (`NotecardLineReadCharsMax`, 255) | UTF-16 units: a segment could end inside an emoji | **code points**; an emoji is never cut |
 
 A script with no character outside the Basic Multilingual Plane (no emoji, no rare CJK, no mathematical letters) sees **no difference at all**: below U+10000 a code point is a UTF-16 unit. A script that handled an emoji by

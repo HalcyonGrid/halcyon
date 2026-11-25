@@ -13683,7 +13683,8 @@ namespace Halcyon.Scripting
         {
             try
             {
-                return Uri.UnescapeDataString(url);
+                // Each byte that is not UTF-8 becomes a question mark, as in Second Life (brief 80); Uri.UnescapeDataString left it escaped.
+                return LslText.UnescapeUrl(url);
             }
             catch (Exception ex)
             {

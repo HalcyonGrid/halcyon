@@ -1,6 +1,9 @@
 // Copyright (c) InWorldz Halcyon Developers. All rights reserved. Licensed under the BSD 3-clause licence in the repository's LICENSE file.
 
 using System;
+using System.Buffers;
+using System.Collections.Generic;
+using System.Text;
 
 namespace Halcyon.Scripting
 {
@@ -132,6 +135,62 @@ namespace Halcyon.Scripting
             while (end > 0 && IsAsciiWhiteSpace(text[end - 1]))
                 end--;
             return end == text.Length ? text : text.Substring(0, end);
+        }
+
+        private static int HexValue(char c)
+        {
+            if (c >= '0' && c <= '9') return c - '0';
+            if (c >= 'A' && c <= 'F') return c - 'A' + 10;
+            if (c >= 'a' && c <= 'f') return c - 'a' + 10;
+            return -1;
+        }
+
+        /// <summary>
+        /// <c>llUnescapeURL</c>: each run of <c>%XX</c> escapes is read as UTF-8, and <b>each byte that is not part of a valid sequence is one <c>?</c></b> (Second Life, measured: <c>%E9</c> gives <c>?</c>, an emoji cut
+        /// after three of its four bytes gives <c>???</c>). Any other character, and a percent sign that is not followed by two hexadecimal digits, is kept as it is. A character that is not an escape ends a
+        /// run, so a sequence has to be contiguous (not asked of Second Life).
+        /// </summary>
+        internal static string UnescapeUrl(string url)
+        {
+            if (url.IndexOf('%') < 0)
+                return url;
+
+            StringBuilder result = new StringBuilder(url.Length);
+            List<byte> run = new List<byte>();
+            for (int i = 0; i < url.Length; i++)
+            {
+                int high;
+                int low;
+                if (url[i] == '%' && i + 2 < url.Length && (high = HexValue(url[i + 1])) >= 0 && (low = HexValue(url[i + 2])) >= 0)
+                {
+                    run.Add((byte)(high * 16 + low));
+                    i += 2;
+                    continue;
+                }
+
+                AppendDecoded(result, run);
+                result.Append(url[i]);
+            }
+            AppendDecoded(result, run);
+            return result.ToString();
+        }
+
+        private static void AppendDecoded(StringBuilder result, List<byte> bytes)
+        {
+            if (bytes.Count == 0)
+                return;
+
+            ReadOnlySpan<byte> span = System.Runtime.InteropServices.CollectionsMarshal.AsSpan(bytes);
+            while (!span.IsEmpty)
+            {
+                OperationStatus status = Rune.DecodeFromUtf8(span, out Rune rune, out int consumed);
+                if (status == OperationStatus.Done)
+                    result.Append(rune.ToString());
+                else
+                    result.Append('?', Math.Max(consumed, 1));
+                span = span.Slice(Math.Max(consumed, 1));
+            }
+            bytes.Clear();
         }
 
         /// <summary>

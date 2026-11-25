@@ -93,6 +93,8 @@ namespace Halcyon.Scripting.Tests
             ["trim-ideographic-space"] = a => a.llStringTrim(Ideographic + "x" + Ideographic, 3),
             ["trim-zwsp"] = a => a.llStringTrim(Zwsp + "x" + Zwsp, 3),
             ["trim-tab-newline"] = a => a.llStringTrim("\t\n x \n\t", 3),
+            ["unescape-invalid-byte"] = a => a.llUnescapeURL("%E9"),
+            ["unescape-truncated-emoji"] = a => a.llUnescapeURL("%F0%9F%98"),
             ["ord-emoji-length"] = a => a.llStringLength(G),
             ["ord-emoji-0"] = a => a.llOrd(G, 0),
             ["ord-emoji-1"] = a => a.llOrd(G, 1),
@@ -273,6 +275,36 @@ namespace Halcyon.Scripting.Tests
 
             foreach (string kept in new[] { "\u00A0", "\u2003", "\u2028", "\u3000", "\u0085", "\u1680", "\u200B", "\uFEFF", "\u001F", "\0", "\U0001F600" })
                 Assert.That(api.llStringTrim(kept + "x" + kept, 3), Is.EqualTo(kept + "x" + kept), "U+" + ((int)kept[0]).ToString("X4"));
+        }
+
+        [TestCase("%C3%A9", "\u00E9")]
+        [TestCase("%F0%9F%98%80", "\U0001F600")]
+        [TestCase("%e9", "?", TestName = "LlUnescapeURL lower-case hex, a bad byte")]
+        [TestCase("a%E9b", "a?b", TestName = "LlUnescapeURL a bad byte between letters")]
+        [TestCase("%F0%9F%98%80%F0%9F%98", "\U0001F600???", TestName = "LlUnescapeURL a whole emoji then a cut one")]
+        [TestCase("%F0%9F%41", "??A", TestName = "LlUnescapeURL a sequence cut short by a letter: one ? for each byte read")]
+        [TestCase("%C0%80", "??", TestName = "LlUnescapeURL an overlong NUL: both bytes are bad")]
+        [TestCase("%ED%A0%80", "???", TestName = "LlUnescapeURL a surrogate written as three bytes: all three are bad")]
+        [TestCase("%FF%FE%41", "??A", TestName = "LlUnescapeURL bytes that are never UTF-8")]
+        [TestCase("%80", "?", TestName = "LlUnescapeURL a lone continuation byte")]
+        [TestCase("\u00E9%C3%A9", "\u00E9\u00E9", TestName = "LlUnescapeURL literal text is kept as it is")]
+        [TestCase("%C3x%A9", "?x?", TestName = "LlUnescapeURL a literal character breaks a sequence: Halcyon's reading, not asked")]
+        [TestCase("%zz%4", "%zz%4", TestName = "LlUnescapeURL a percent sign that is not an escape stays")]
+        [TestCase("100%", "100%", TestName = "LlUnescapeURL a trailing percent sign stays")]
+        [TestCase("a-b+c", "a-b+c", TestName = "LlUnescapeURL a hyphen and a plus sign stay")]
+        [TestCase("%41%42", "AB")]
+        [TestCase("", "")]
+        public void LlUnescapeUrlTurnsEachByteThatIsNotUtf8IntoAQuestionMark(string escaped, string expected)
+        {
+            // Second Life (the replay above): %E9 gives ?, a cut emoji %F0%9F%98 gives ???. The other cases are the same rule for other bytes: every byte that is not part of a valid UTF-8 sequence is one ?.
+            Assert.That(api.llUnescapeURL(escaped), Is.EqualTo(expected));
+        }
+
+        [Test]
+        public void LlUnescapeUrlOfWhatLlEscapeUrlWroteIsTheTextAndNeverAQuestionMarkForText()
+        {
+            foreach (UnicodeCorpus.Entry entry in UnicodeCorpus.All)
+                Assert.That(api.llUnescapeURL(api.llEscapeURL(entry.Text)), Is.EqualTo(entry.Text), entry.Name);
         }
 
         [Test]
