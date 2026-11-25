@@ -473,3 +473,21 @@ By name: the **push decision** ("An avatar's push is bounded") **and its review-
 - The commits of brief 79 part 1 on its branch, one per spike and per section of this record.
 - The last release's constants: tag `v0.9.45`, `InWorldz/InWorldz.PhysxPhysics/Material.cs`, `PhysxActorFactory.cs`, `PhysxCharacter.cs`.
 - The visual parameters and the skeleton: the `avatar_lad.xml` and `avatar_skeleton.xml` LibreMetaverse ships; `AvatarAppearance.SetHeight`; Firestorm's `llkeyframewalkmotion.cpp`.
+
+## Amendment 2026-11-25: what implementing the world found (brief 79a)
+
+Recorded where the implementation met the record. Decisions the owner has not taken are marked.
+
+- **Minimum density is 0.1.** A cube of 0.1 kg/m^3 is finite and stable under the air model (it rises and settles at about 3.9 m/s), so item 2's condition is met: `llSetPhysicsMaterial` accepts 0.1 to 22587.
+- **A body with a weight trim of 0 in the sea is not held on the surface (does not reproduce; for the owner).** Item 2 expects it to rest on the surface "with no draft (the buoyancy goes to nothing as it surfaces, so it is not thrown out)". Built as item 4 says, it
+  reaches the surface at the speed the water's drag allows (3 to 4 m/s for a 0.5 m wooden block), has no weight to stop it, and leaves the water and goes on up. Not tuned. **Open:** leave it (a weightless thing flies off, as in the air today),
+  bound the speed it leaves the sea at, or give a trim of 0 a floor.
+- **Jolt scales the buoyancy of its own call by the body's gravity factor**, which holds the weight trim and the air's buoyancy, so item 4's call would have made the sea's buoyancy depend on both. The factor is 1 for the call.
+- **Rolling resistance of a custom material is 0.005** (wood's): it has no preset to take a value from and 79a adds no stored field (per-object coefficients are the wind brief's). A body keeps the contact that carries most of its weight, not every contact (N is not known per contact).
+  The terrain's height field slows a small fast ball more than C_rr 0.05 does (S2's pre-existing finding), so "stops in 12.9 m on the terrain" in the comparison table is the formula, measured on a floor of a prim. A hollowed sphere is a compound of hulls and rolls on its facets, so its 5/3
+  is checked as the shell's inertia plus the solid ball's law.
+- **The mass of a hollow prim is measured from its own mesh** (volume, centre and inertia), not scaled from its hulls: a hollow ball has a shell's inertia (item 5's 5/3 needs it).
+- **Item 2's friction of `llSetPhysicsMaterial`:** the record says it sets the dynamic value "as today and the static one to the same"; the code sets the static value to the friction and the dynamic one to a 1.75th of it (and `llGetPhysicsMaterial` reads the static one back). Left as it is. **Open:** whether the sliding value should be the argument too.
+- **Stored data (brief 79):** the object XML of an archive, of the assets inside one and of the inventory fallback already carried the physics blob (the part's public `SerializedPhysicsData`), so no additive element was needed; the gap that was real is the phantom one (a prim that is not physical and goes phantom lost its
+  body's properties), fixed. 79a adds no new `ProtoMember`.
+- **Cost (item 3, S4):** the face model is 1.8 us a six-faced body a step measured in the scene (1.8 ms a step for 1000 bodies), as S4 found; one more mesh is made for each distinct hollow shape.
