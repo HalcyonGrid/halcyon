@@ -44,7 +44,7 @@ and sources. The first column is the Halcyon setting or table; "read by Halcyon"
 | `[SimulatorFeatures] SearchServerURI`, `DestinationGuideURI` | not set by the setup guide | passed on to viewers |
 | `[Startup] region_info_source = "webserver"`, `regionload_webserver_url` | `RegXML.aspx` builds each region's definition from its `regionxml` table | yes (`RegionLoaderWebServer`, a canary) |
 | The grid database, 22 tables ([compatibility.md](compatibility.md)) | writes `users`, `agents`, `osagent`, `userpreferences`, `inventoryfolders`, `inventoryitems`, `osgroupmembership`, `osgrouprolemembership`, `offlines`; reads many more | yes: the schema canary |
-| The toolkit's own database (`mysite`: `control`, `pagemaster`, `pagedetail`, `usereconomy`, `accountbal`, `serverhosts`, `regionxml`) | accounts' money mirror, page content, server inventory, region definitions | **no**: Halcyon never reads it |
+| A toolkit's own database (its page content, money mirror, server inventory and region table) | accounts' money mirror, page content, server inventory, region definitions | **no**: Halcyon never reads it |
 | `MMWebService.asmx` | a store-delivery web service (create a folder in a buyer's inventory, load items) for a separate marketplace | no |
 
 What it does for residents and operators, by page (from the file names and headers): registration with an avatar pick

@@ -221,7 +221,7 @@ Reading the toolkit's source to build them showed the following; none of it is a
   stores the bucket as base64 text and reads it back as text, so it needs no change); `prims.PassTouches` is
   `tinyint(1) NOT NULL DEFAULT 0` here and `tinyint(4) DEFAULT NULL` there. `SchemaContract.tsv` records this
   repository's types.
-- **The toolkit keeps everything in one database (`mydata`); Halcyon's base schemas split it.** `land`,
+- **A toolkit keeps everything in one database; Halcyon's base schemas split it.** `land`,
   `prims`, `primitems` and `regionsettings` are in the region database (`database/halcyon-rdb-base.sql`), the
   rest in the core database. The website joins `regions` to `land` in a single query, so a grid that
   runs it needs both schemas in the one database.
