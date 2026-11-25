@@ -29,6 +29,11 @@ namespace Halcyon.Physics.Tests.Spike79
         public float SeaLevel = SpikeWorld.Ground;
         public Vector3 Wind;
 
+        /// <summary>When set, a face whose centre is below this height is in the sea: seawater's density, and the current for the air's velocity (spike S5).</summary>
+        public float? WaterSurface;
+        public float WaterDensity = 1025f;
+        public Vector3 Current;
+
         /// <summary>The ISA troposphere (to 11 km) and lower stratosphere (isothermal above), kg/m^3, h above sea level.</summary>
         public static float IsaDensity(float h)
         {
@@ -125,21 +130,23 @@ namespace Halcyon.Physics.Tests.Spike79
                 Vector3 r = Vector3.Transform(f.Centre, rot) + pos - com;
                 reach = Math.Max(reach, r.Length());
                 Vector3 n = Vector3.Transform(f.Normal, rot);
-                Vector3 u = v + Vector3.Cross(w, r) - Wind;
+                bool wet = WaterSurface.HasValue && (com + r).Z < WaterSurface.Value;
+                float fluid = wet ? WaterDensity : rho;
+                Vector3 u = v + Vector3.Cross(w, r) - (wet ? Current : Wind);
                 float un = Vector3.Dot(u, n);
                 Vector3 ff = Vector3.Zero;
                 if (un > 0f)
                 {
-                    ff -= 0.5f * rho * Cp * f.Area * un * un * n;
+                    ff -= 0.5f * fluid * Cp * f.Area * un * un * n;
                 }
 
                 Vector3 ut = u - un * n;
-                ff -= 0.5f * rho * Cf * f.Area * ut.Length() * ut;
+                ff -= 0.5f * fluid * Cf * f.Area * ut.Length() * ut;
                 force += ff;
                 torque += Vector3.Cross(r, ff);
             }
 
-            Vector3 uc = v - Wind;
+            Vector3 uc = v - (WaterSurface.HasValue && com.Z < WaterSurface.Value ? Current : Wind);
             if (Magnus && body.MagnusRadius > 0f && uc.LengthSquared() > 1e-6f && w.LengthSquared() > 1e-6f)
             {
                 // Sawicki, Hubbard and Stronge (2003): C_L = 1.5 S for S < 0.1, 0.09 + 0.6 S above, S = r w / v.
