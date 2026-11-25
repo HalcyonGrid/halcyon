@@ -1,6 +1,6 @@
 # 0010. `hal*` and `HAL_*` are compiler aliases of the `iw*` functions and `IW_*` constants
 
-- Status: Accepted. Amended 2026-11-24 (Proposed: the owner accepts), see "Amendment 2026-11-24" at the end
+- Status: Accepted. Amended 2026-11-24 (accepted by the owner 2026-11-24), see "Amendment 2026-11-24" at the end
 - Date: 2026-11-16 (decided 2026-11-12, owner)
 
 ## Context
@@ -55,7 +55,7 @@ Halcyon.
   `DefaultConstants.Constants` maps to a name in the branch, except the typo `halIntRange` in the branch's `funcs.txt` (its
   `Defaults.cs` says `halIntRandRange`).
 
-## Amendment 2026-11-24 (Proposed: the owner accepts)
+## Amendment 2026-11-24 (accepted by the owner, 2026-11-24)
 
 The text above is unchanged. This section adds to it; where the two disagree, this section rules. Cause: the owner decided on 2026-11-24 that "the `iw` prefix is on a retirement
 path" and that new LSL functions and constants take the `hal` / `HAL_` prefix. The wind and air controls of ADR physics/0007 (decision 6, "Script control") are the first such
@@ -76,18 +76,18 @@ functions, and the decision above knows `hal` names only as aliases.
    checks look only at some prefixes (`ScriptRunHarness` logs calls of `ll*` and `iw*`; `EveryHalcyonOnlyFunctionAndItsHalAliasIsInTheFile` lists `iw*` and `bot*`) and are to take
    the `hal*` names too. This amendment changes none of them.
 3. **No `iw` name is added from now on**, function or constant.
-4. **The existing `iw*` names and `IW_*` constants keep working, as point 4 above says, with no warning.** Their retirement is a direction, nothing more: this amendment sets no
-   schedule, no deprecation warning and no removal version, because the owner has not decided any. Point 4's "no deprecation" stands until the owner decides otherwise.
-5. **Whether `llWind` gets a `hal` spelling is open.** The options: (A) none: `llWind` stays the one name, as every `ll` function does (point 5 above); (B) a `halWind` that is a
-   second name of the same call, an exception to point 5, so that a script using the new `hal` controls can use `hal` names throughout; (C) a `halWind` that is a new function
-   with a meaning of its own, if the owner wants something `llWind` cannot return. Only this: A costs nothing and keeps point 5 whole.
+4. **The existing `iw*` names and `IW_*` constants keep working, as point 4 above says, with no warning in world.** They are not removed in 10.x; the earliest removal is 11.0
+   ("on or after 11", owner, 2026-11-24). Their deprecation is **documented in the script documentation** (the owner's decision), and there is no deprecation notice in world, no warning at
+   compile time and no log line. No removal version is fixed beyond "11.0 or later". Point 4's "no warning" stands for the running system; its "no deprecation" is replaced by this: they are
+   deprecated in the documentation, from this amendment on.
+5. **`llWind` has no `hal` spelling.** It is a Second Life function, and Second Life functions keep their one name (point 5 above, option A of the draft): nothing is added. The
+   new wind and air controls are `hal` functions of their own.
 
-### Owner questions
+### Owner decisions (2026-11-24)
 
-1. Is there to be a schedule for retiring `iw`: a deprecation warning, a date, a removal version? Not decided. The freeze rule applies: after 10.0 a removal of the `iw` names
-   is a breaking change that costs a major version.
-2. Does `llWind` get a `hal` spelling, and which of A, B or C in item 5?
+1. Retirement of `iw`: removed on or after 11.0, never in 10.x; no in-world or compile-time notice; deprecation stated in the script documentation (item 4).
+2. `llWind`: no `hal` spelling (item 5).
 
 ### Acceptance
 
-Accepted by the owner: ______ (date) ______ (any change to items 1 to 5)
+Accepted by the owner, 2026-11-24, with the two decisions above (items 4 and 5 read as written here).

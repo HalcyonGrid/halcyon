@@ -16,4 +16,4 @@ Numbers are local to this series, which has no gaps. Cite a record from anywhere
 | 0007 | [Generate the ANTLR 4 parser with a pinned tool and commit the output](0007-generate-antlr4-parser-with-pinned-tool.md) | Accepted | 2026-11-12 |
 | 0008 | [Retrospective: evaluate operands left to right, not in LSL's order](0008-retrospective-left-to-right-evaluation.md) | Accepted | 2018-12-09 |
 | 0009 | [String escapes follow LSL; `\r` is a carriage return](0009-string-escapes-follow-lsl.md) | Accepted | 2026-11-12 |
-| 0010 | [`hal*` and `HAL_*` are compiler aliases of the `iw*` functions and `IW_*` constants](0010-hal-names-as-compiler-aliases.md) | Accepted. Amended 2026-11-24 (Proposed: the owner accepts) | 2026-11-16 |
+| 0010 | [`hal*` and `HAL_*` are compiler aliases of the `iw*` functions and `IW_*` constants](0010-hal-names-as-compiler-aliases.md) | Accepted. Amended 2026-11-24 (accepted by the owner 2026-11-24) | 2026-11-16 |
