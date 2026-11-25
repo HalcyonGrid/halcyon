@@ -5,8 +5,7 @@ namespace Halcyon.Physics
 {
     /// <summary>
     /// A fluid as data (ADR physics/0007 item 4, reading h): its density, its dynamic viscosity, its surface (a point and a normal: below it, against the normal, is the fluid) and its velocity at a point.
-    /// The buoyancy and drag code takes a <see cref="Fluid"/>; the region's water body makes one (<see cref="Seawater"/>), and no other code knows the sea's density or its height. Fresh water, if it
-    /// ever comes, is another fluid, not another constant.
+    /// The buoyancy and drag code takes a <see cref="Fluid"/>; the region's water body makes one (<see cref="Seawater"/>), and no other code knows the sea's density or its height.
     /// </summary>
     internal readonly struct Fluid
     {

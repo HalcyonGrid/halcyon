@@ -242,7 +242,7 @@ that a later fluid can use it.
 
 **The fluid is data (reading h).** The buoyancy and drag code takes a `Fluid`: density, dynamic viscosity, surface plane (a point and a normal) and velocity at a point. The region's
 water body supplies it: the density and viscosity of seawater, the plane z = `RegionSettings.WaterHeight` with the normal up, and the velocity from the region's currents
-(`RegionWaterCurrents`, interpolated as `VehicleDynamics.BuildWindData` does). No code reads 1025 or the water height for itself. Fresh water is not documented and nothing hinders it.
+(`RegionWaterCurrents`, interpolated as `VehicleDynamics.BuildWindData` does). No code reads 1025 or the water height for itself.
 
 **The displaced volume (reading j)** is the volume that has mass: each prim's volume as its own shape parameters give it (a hollow prim's hollowed volume), summed over a linkset,
 whatever its collision shape is. It is fed to Jolt as the buoyancy ratio **rho_sea x V_displacing / m** through **`Body.ApplyBuoyancyImpulse` under a body write lock**, each step,
