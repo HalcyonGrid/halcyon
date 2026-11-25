@@ -920,8 +920,18 @@ namespace Halcyon.Phlox.Compiler
             { "ENV_NO_PERMISSIONS", new ConstantSymbol("ENV_NO_PERMISSIONS", SymbolTable.INT, "-9") },
 
             // The per-object controls of the air and the sea (ADR physics/0007 item 6): the one constant of the hal* functions, defined under its hal name alone (no iw original: ADR phlox/0010 amendment).
-            // Passed to a float control (halSetAirPressureCoefficient, halSetAirSkinFriction, halSetWaterDrag, halSetRollingResistance) it gives the override up; halGetRollingResistance answers it while none is set.
+            // Passed to a float control (halSetAirPressureCoefficient, halSetAirSkinFriction, halSetLiquidDrag, halSetRollingResistance) it gives the override up; halGetRollingResistance answers it while none is set.
             { "HAL_DEFAULT", new ConstantSymbol("HAL_DEFAULT", SymbolTable.FLOAT, "-1.0") },
+
+            // The bits of halSetFluidModel / halGetFluidModel (ADR physics/0007 item 6, as amended by brief 81): one group of bits per medium, each a single bit switching only its own effect. Bits are only ever
+            // added: a value and its meaning never change and are never reused, and there is no "all" or "none" constant (a script names the bits it means, so a later bit is on for old scripts).
+            { "HAL_FLUID_AIR_WIND", new ConstantSymbol("HAL_FLUID_AIR_WIND", SymbolTable.INT, "1") },
+            { "HAL_FLUID_AIR_DRAG", new ConstantSymbol("HAL_FLUID_AIR_DRAG", SymbolTable.INT, "2") },
+            { "HAL_FLUID_AIR_BUOYANCY", new ConstantSymbol("HAL_FLUID_AIR_BUOYANCY", SymbolTable.INT, "4") },
+            { "HAL_FLUID_AIR_MAGNUS", new ConstantSymbol("HAL_FLUID_AIR_MAGNUS", SymbolTable.INT, "8") },
+            { "HAL_FLUID_LIQUID_CURRENT", new ConstantSymbol("HAL_FLUID_LIQUID_CURRENT", SymbolTable.INT, "16") },
+            { "HAL_FLUID_LIQUID_DRAG", new ConstantSymbol("HAL_FLUID_LIQUID_DRAG", SymbolTable.INT, "32") },
+            { "HAL_FLUID_LIQUID_BUOYANCY", new ConstantSymbol("HAL_FLUID_LIQUID_BUOYANCY", SymbolTable.INT, "64") },
 
         };
     }

@@ -4,6 +4,7 @@ using System.Linq;
 using System.Text.RegularExpressions;
 using System.Threading;
 using Halcyon.Framework;
+using Halcyon.Physics;
 using Halcyon.Physics.Manager;
 using Halcyon.Physics.Manager.Vehicle;
 using Halcyon.Region.Framework.Scenes;
@@ -90,21 +91,21 @@ namespace Halcyon.Scripting.Tests
                     break;
 
                 case "optout":
-                    // a light sheet that a script keeps out of the air: the gale does not blow it
+                    // a light sheet whose script switched the wind off (halSetFluidModel(HAL_FLUID_AIR_WIND, FALSE)): the air is still air for it, the gale does not blow it
                     actor.SetMaterial(Custom(20f, 1f), false, MaterialChanges.Density);
-                    actor.FeelsWind = false;
-                    Wait(() => !root.PhysActor.FeelsWind && root.PhysActor.GetMaterial().Density == 20f, kind);
+                    actor.SetFluidModel(FluidBits.AirWind, false);
+                    Wait(() => !root.PhysActor.GetFluidModel(FluidBits.AirWind) && root.PhysActor.GetFluidModel(FluidBits.AirDrag) && root.PhysActor.GetMaterial().Density == 20f, kind);
                     break;
 
                 case "tuned":
-                    // all six controls of the air and the sea
+                    // the controls of the air and the sea
                     actor.AirPressureScale = 4f;
                     actor.AirSkinFrictionScale = 20f;
-                    actor.Magnus = false;
-                    actor.WaterDragScale = 2f;
+                    actor.SetFluidModel(FluidBits.AirMagnus | FluidBits.LiquidBuoyancy, false);
+                    actor.LiquidDragScale = 2f;
                     actor.RollingResistanceOverride = 0.01f;
-                    actor.FeelsWind = true;
-                    Wait(() => root.PhysActor.AirPressureScale == 4f && root.PhysActor.AirSkinFrictionScale == 20f && !root.PhysActor.Magnus && root.PhysActor.WaterDragScale == 2f
+                    actor.SetFluidModel(FluidBits.AirWind, true);
+                    Wait(() => root.PhysActor.AirPressureScale == 4f && root.PhysActor.AirSkinFrictionScale == 20f && !root.PhysActor.GetFluidModel(FluidBits.AirMagnus) && root.PhysActor.LiquidDragScale == 2f
                         && root.PhysActor.RollingResistanceOverride == 0.01f, kind);
                     break;
             }
@@ -237,8 +238,9 @@ namespace Halcyon.Scripting.Tests
             foreach (string label in all.Keys.Where(l => l.EndsWith("/tuned")))
             {
                 Halcyon.Physics.JoltPrim actor = all[label].RootPart.PhysActor;
-                Assert.That((actor.FeelsWind, actor.AirPressureScale, actor.AirSkinFrictionScale, actor.Magnus, actor.WaterDragScale, actor.RollingResistanceOverride),
-                    Is.EqualTo((true, 4f, 20f, false, 2f, (float?)0.01f)), label);
+                Assert.That((actor.GetFluidModel(FluidBits.AirWind), actor.AirPressureScale, actor.AirSkinFrictionScale, actor.GetFluidModel(FluidBits.AirMagnus), actor.GetFluidModel(FluidBits.LiquidBuoyancy),
+                        actor.GetFluidModel(FluidBits.AirDrag | FluidBits.LiquidDrag), actor.LiquidDragScale, actor.RollingResistanceOverride),
+                    Is.EqualTo((true, 4f, 20f, false, false, true, 2f, (float?)0.01f)), label);
             }
 
             foreach (string label in all.Keys.Where(l => !l.StartsWith("control/")))

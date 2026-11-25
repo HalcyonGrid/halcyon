@@ -27,16 +27,22 @@ namespace Halcyon.Scripting
             return m_host.ParentGroup.RootPart.PhysActor;
         }
 
-        public void halSetFeelsWind(int feels)
+        /// <summary>
+        /// Switches the named <c>HAL_FLUID_*</c> bits of the object's fluid model on (<paramref name="on"/> TRUE) or off (FALSE) and leaves every other bit as it was, as <c>llSetStatus</c> does. Every bit is on
+        /// until a script switches it off; a bit that is not defined is ignored. There is no "all" and no "none": a script names the bits it means, so a bit a later release adds is on for it.
+        /// </summary>
+        public void halSetFluidModel(int flags, int on)
         {
             JoltPrim body = ObjectBody();
-            if (body != null) body.FeelsWind = feels != 0;
+            if (body != null) body.SetFluidModel(flags, on != 0);
         }
 
-        public int halGetFeelsWind()
+        /// <summary>TRUE when every named bit is on, else FALSE (also for no bit and for a bit that is not defined). A prim with no physics body answers for the defaults: every defined bit on.</summary>
+        public int halGetFluidModel(int flags)
         {
             JoltPrim body = ObjectBody();
-            return body == null || body.FeelsWind ? 1 : 0;
+            if (body == null) return flags != 0 && FluidBits.Known(flags) == flags ? 1 : 0;
+            return body.GetFluidModel(flags) ? 1 : 0;
         }
 
         public void halSetAirPressureCoefficient(float multiple)
@@ -63,28 +69,16 @@ namespace Halcyon.Scripting
             return body == null ? 1.0f : body.AirSkinFrictionScale;
         }
 
-        public void halSetMagnus(int on)
+        public void halSetLiquidDrag(float multiple)
         {
             JoltPrim body = ObjectBody();
-            if (body != null) body.Magnus = on != 0;
+            if (body != null) body.LiquidDragScale = multiple;
         }
 
-        public int halGetMagnus()
+        public float halGetLiquidDrag()
         {
             JoltPrim body = ObjectBody();
-            return body == null || body.Magnus ? 1 : 0;
-        }
-
-        public void halSetWaterDrag(float multiple)
-        {
-            JoltPrim body = ObjectBody();
-            if (body != null) body.WaterDragScale = multiple;
-        }
-
-        public float halGetWaterDrag()
-        {
-            JoltPrim body = ObjectBody();
-            return body == null ? 1.0f : body.WaterDragScale;
+            return body == null ? 1.0f : body.LiquidDragScale;
         }
 
         /// <summary>

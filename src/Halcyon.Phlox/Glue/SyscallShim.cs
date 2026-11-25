@@ -638,20 +638,18 @@ namespace Halcyon.Phlox.Glue
 				Shim_llGetRegionSunDirection,   //575
 				Shim_llGetMoonDirection,        //576
 				Shim_llGetRegionMoonDirection,  //577
-				Shim_halSetFeelsWind,  //578
-				Shim_halGetFeelsWind,  //579
+				Shim_halSetFluidModel,  //578
+				Shim_halGetFluidModel,  //579
 				Shim_halSetAirPressureCoefficient,  //580
 				Shim_halGetAirPressureCoefficient,  //581
 				Shim_halSetAirSkinFriction,  //582
 				Shim_halGetAirSkinFriction,  //583
-				Shim_halSetMagnus,  //584
-				Shim_halGetMagnus,  //585
-				Shim_halSetWaterDrag,  //586
-				Shim_halGetWaterDrag,  //587
-				Shim_halSetStaticFriction,  //588
-				Shim_halGetStaticFriction,  //589
-				Shim_halSetRollingResistance,  //590
-				Shim_halGetRollingResistance,  //591
+				Shim_halSetLiquidDrag,  //584
+				Shim_halGetLiquidDrag,  //585
+				Shim_halSetStaticFriction,  //586
+				Shim_halGetStaticFriction,  //587
+				Shim_halSetRollingResistance,  //588
+				Shim_halGetRollingResistance,  //589
         };
 
         public void SetScriptEventFlags()
@@ -6114,17 +6112,19 @@ namespace Halcyon.Phlox.Glue
             self._interpreter.SafeOperandsPush(ConvToLSLType(ret));
         }
 
-        static private void Shim_halSetFeelsWind(SyscallShim self)
+        static private void Shim_halSetFluidModel(SyscallShim self)
+        {
+            int p1 = ConvToInt(self._interpreter.ScriptState.Operands.Pop());
+            int p0 = ConvToInt(self._interpreter.ScriptState.Operands.Pop());
+
+            self._systemAPI.halSetFluidModel(p0, p1);
+        }
+
+        static private void Shim_halGetFluidModel(SyscallShim self)
         {
             int p0 = ConvToInt(self._interpreter.ScriptState.Operands.Pop());
 
-            self._systemAPI.halSetFeelsWind(p0);
-        }
-
-        static private void Shim_halGetFeelsWind(SyscallShim self)
-        {
-
-            int ret = self._systemAPI.halGetFeelsWind();
+            int ret = self._systemAPI.halGetFluidModel(p0);
 
             self._interpreter.SafeOperandsPush(ConvToLSLType(ret));
         }
@@ -6159,32 +6159,17 @@ namespace Halcyon.Phlox.Glue
             self._interpreter.SafeOperandsPush(ConvToLSLType(ret));
         }
 
-        static private void Shim_halSetMagnus(SyscallShim self)
-        {
-            int p0 = ConvToInt(self._interpreter.ScriptState.Operands.Pop());
-
-            self._systemAPI.halSetMagnus(p0);
-        }
-
-        static private void Shim_halGetMagnus(SyscallShim self)
-        {
-
-            int ret = self._systemAPI.halGetMagnus();
-
-            self._interpreter.SafeOperandsPush(ConvToLSLType(ret));
-        }
-
-        static private void Shim_halSetWaterDrag(SyscallShim self)
+        static private void Shim_halSetLiquidDrag(SyscallShim self)
         {
             float p0 = ConvToFloat(self._interpreter.ScriptState.Operands.Pop());
 
-            self._systemAPI.halSetWaterDrag(p0);
+            self._systemAPI.halSetLiquidDrag(p0);
         }
 
-        static private void Shim_halGetWaterDrag(SyscallShim self)
+        static private void Shim_halGetLiquidDrag(SyscallShim self)
         {
 
-            float ret = self._systemAPI.halGetWaterDrag();
+            float ret = self._systemAPI.halGetLiquidDrag();
 
             self._interpreter.SafeOperandsPush(ConvToLSLType(ret));
         }
