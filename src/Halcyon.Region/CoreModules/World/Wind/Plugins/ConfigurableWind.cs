@@ -52,6 +52,10 @@ namespace Halcyon.Region.CoreModules.World.Wind.Plugins
 
         private Vector2 m_curPredominateWind = new Vector2();
 
+        // The field the physics is given (ADR physics/0007 item 6): this plugin's one field, aloft equal to the ground and no currents.
+        private Halcyon.Region.Framework.Scenes.Scene m_scene;
+        private PhysicsWindFeed m_feed;
+
 
 
         #region IPlugin Members
@@ -81,6 +85,8 @@ namespace Halcyon.Region.CoreModules.World.Wind.Plugins
 
         public void WindConfig(Halcyon.Region.Framework.Scenes.Scene scene, Halcyon.Configuration.IConfig windConfig)
         {
+            m_scene = scene;
+
             if (windConfig != null)
             {
                 // Uses strength value if avg_strength not specified
@@ -136,7 +142,13 @@ namespace Halcyon.Region.CoreModules.World.Wind.Plugins
                 {
                     m_windSpeeds[y * 16 + x] = m_curPredominateWind;
                 }
-            }            
+            }
+
+            if (m_windSpeeds != null)
+            {
+                if (m_feed == null) m_feed = PhysicsWindFeed.OfOneField(m_windSpeeds);
+                m_feed.SendTo(m_scene);
+            }
         }
 
         public Vector3 WindSpeed(float fX, float fY, float fZ)

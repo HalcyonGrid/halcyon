@@ -56,16 +56,23 @@ namespace Halcyon.Region.CoreModules.World.Wind.Plugins
         private float[] m_ranges        = new float[16 * 16];
         private float[] m_maxheights    = new float[16 * 16];
 
-        private float m_avgWindStrength     = 7.0f; // Average magnitude of the wind vector
+        // The defaults are low (ADR physics/0007 decision 15 and item 6): the wind is 1.0 to 2.0 m/s at the ground and aloft, some chaos for falling things and no large changes, where objects feel it;
+        // the sea's currents are 0 to about 0.4 m/s (they were 0 to 3). A grid that sets its own values keeps them.
+        internal const float DefaultAvgWindStrength = 1.5f;
+        internal const float DefaultVarWindStrength = 0.4f;
+        internal const float DefaultAvgWaterStrength = 0.2f;
+        internal const float DefaultVarWaterStrength = 0.2f;
+
+        private float m_avgWindStrength     = DefaultAvgWindStrength; // Average magnitude of the wind vector
         private float m_avgWindDirection    = 0.0f; // Average direction of the wind in degrees
-        private float m_varWindStrength     = 7.0f; // Max Strength  Variance  
+        private float m_varWindStrength     = DefaultVarWindStrength; // Max Strength  Variance
         private float m_varWindDirection    = 30.0f;// Max Direction Variance
         private float m_rateChangeAloft     = 1.0f; // Rate of change of the winds aloft
         private float m_rateChangeFlutter   = 64.0f;
 
-        private float m_avgWaterStrength    = 1.0f;
+        private float m_avgWaterStrength    = DefaultAvgWaterStrength;
         private float m_avgWaterDirection   = 10.0f;
-        private float m_varWaterStrength    = 2.0f;
+        private float m_varWaterStrength    = DefaultVarWaterStrength;
         private float m_varWaterDirection   = 180.0f;
         private float m_rateChangeSurge     = 128.0f;
 
@@ -119,11 +126,13 @@ namespace Halcyon.Region.CoreModules.World.Wind.Plugins
             if (windConfig != null)
             {
                 // Uses strength value if avg_strength not specified
-                m_avgWindStrength = windConfig.GetFloat("strength", 5.0F);
-                m_avgWindStrength = windConfig.GetFloat("avg_strength", 5.0F);
+                m_avgWindStrength = windConfig.GetFloat("strength", DefaultAvgWindStrength);
+                m_avgWindStrength = windConfig.GetFloat("avg_strength", DefaultAvgWindStrength);
 
                 m_avgWindDirection = windConfig.GetFloat("avg_direction", 0.0F);
-                m_varWindStrength  = windConfig.GetFloat("var_strength", 5.0F);
+                m_varWindStrength  = windConfig.GetFloat("var_strength", DefaultVarWindStrength);
+                m_avgWaterStrength = windConfig.GetFloat("avg_water_strength", DefaultAvgWaterStrength);
+                m_varWaterStrength = windConfig.GetFloat("var_water_strength", DefaultVarWaterStrength);
                 m_varWindDirection = windConfig.GetFloat("var_direction", 30.0F);
                 m_rateChangeAloft   = windConfig.GetFloat("rate_change_aloft", 1.0f);
                 m_rateChangeFlutter = windConfig.GetFloat("rate_change_flutter", 64.0f);
@@ -424,6 +433,8 @@ namespace Halcyon.Region.CoreModules.World.Wind.Plugins
             Params.Add("varDirection", "allowable variance in wind direction in +/- degrees");
             Params.Add("rateChangeAloft", "rate of change of winds aloft");
             Params.Add("rateChangeFlutter", "rate of change of wind flutter");
+            Params.Add("avgWaterStrength", "average speed of the sea's currents");
+            Params.Add("varWaterStrength", "allowable variance in the speed of the sea's currents");
 
             return Params;
         }
@@ -450,6 +461,12 @@ namespace Halcyon.Region.CoreModules.World.Wind.Plugins
                 case "rateChangeFlutter":
                      m_rateChangeFlutter = value;
                      break;
+                case "avgWaterStrength":
+                     m_avgWaterStrength = value;
+                     break;
+                case "varWaterStrength":
+                     m_varWaterStrength = value;
+                     break;
             }
 
             LogSettings();
@@ -471,6 +488,10 @@ namespace Halcyon.Region.CoreModules.World.Wind.Plugins
                     return m_rateChangeAloft;
                 case "rateChangeFlutter":
                     return m_rateChangeFlutter;
+                case "avgWaterStrength":
+                    return m_avgWaterStrength;
+                case "varWaterStrength":
+                    return m_varWaterStrength;
                 default:
                     //throw new Exception(String.Format("Unknown {0} parameter {1}", this.Name, param));
                     m_log.InfoFormat("[{0}] Unknown parameter {1}", this.Name, param);
@@ -490,6 +511,7 @@ namespace Halcyon.Region.CoreModules.World.Wind.Plugins
             m_log.InfoFormat("[{0}] Varience Strength  : {1}", Name, m_varWindStrength);
             m_log.InfoFormat("[{0}] Varience Direction : {1}", Name, m_varWindDirection);
             m_log.InfoFormat("[{0}] Rate Change        : {1}", Name, m_rateChangeAloft);
+            m_log.InfoFormat("[{0}] Current Strength   : {1} +/- {2}", Name, m_avgWaterStrength, m_varWaterStrength);
         }
 
         #region IWindModelPlugin Members

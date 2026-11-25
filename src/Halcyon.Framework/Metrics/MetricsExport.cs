@@ -34,6 +34,7 @@ namespace Halcyon.Framework.Metrics
             "Halcyon.Http",
             "Halcyon.Login",
             "Halcyon.Scripting",
+            "Halcyon.Physics",
             "Chattel",
             "Halcyon.Aperture",
         };

@@ -552,6 +552,33 @@ namespace Halcyon.Admin
                 },
                 Examples = new[] { "halcyon-admin running-region debug 123e4567-e89b-12d3-a456-426614174000 --scripting off --physics off" },
             },
+            // The wind of a running region (brief 79c, ADR physics/0007 item 6): the Zephyr settings objects feel, now and not stored.
+            new CommandSpec
+            {
+                Group = "running-region", Verb = "wind-show", Method = "GET", Route = "/v1/running-regions/{id}/wind", Needs = "diagnostics:read",
+                View = ViewSpec.Record("plugin", "avgStrength", "varStrength", "avgDirection", "varDirection", "rateChangeAloft", "rateChangeFlutter", "avgWaterStrength", "varWaterStrength"),
+                Summary = "Shows the settings of a running region's wind: the active wind model, the strength (m/s), direction (degrees) and rates of its wind, and the strength of the sea's currents (m/s). A setting the model does not have is empty.",
+                Params = new[] { RegionId() },
+            },
+            new CommandSpec
+            {
+                Group = "running-region", Verb = "wind", Method = "PUT", Route = "/v1/running-regions/{id}/wind", Needs = "regions:control", NeedsABodyProperty = true,
+                View = ViewSpec.Record("plugin", "avgStrength", "varStrength", "avgDirection", "varDirection", "rateChangeAloft", "rateChangeFlutter", "avgWaterStrength", "varWaterStrength"),
+                Summary = "Sets the wind of a running region, which objects feel through the air and the sea: any of the settings, at least one. Takes effect at the wind model's next update (about three seconds) and is not stored: the region reads its [Wind] settings when it starts again. Deletes nothing, so it asks for no confirmation.",
+                Params = new[]
+                {
+                    RegionId(),
+                    Body("avgStrength", ParamType.Number, "The mean wind speed, 0 to 100 m/s (the default is 1.5).", arg: "M_PER_S", flag: "avg-strength"),
+                    Body("varStrength", ParamType.Number, "How far the wind speed varies from the mean, 0 to 100 m/s (the default is 0.4).", arg: "M_PER_S", flag: "var-strength"),
+                    Body("avgDirection", ParamType.Number, "The mean direction the wind blows towards, -360 to 360 degrees.", arg: "DEGREES", flag: "avg-direction"),
+                    Body("varDirection", ParamType.Number, "How far the direction varies, 0 to 360 degrees (the default is 30).", arg: "DEGREES", flag: "var-direction"),
+                    Body("rateChangeAloft", ParamType.Number, "How fast the wind aloft changes, 0 to 1000 (the default is 1).", arg: "RATE", flag: "rate-change-aloft"),
+                    Body("rateChangeFlutter", ParamType.Number, "How fast the wind's direction flutters, 0 to 1000 (the default is 64).", arg: "RATE", flag: "rate-change-flutter"),
+                    Body("avgWaterStrength", ParamType.Number, "The mean speed of the sea's currents, 0 to 50 m/s (the default is 0.2).", arg: "M_PER_S", flag: "avg-water-strength"),
+                    Body("varWaterStrength", ParamType.Number, "How far the currents' speed varies, 0 to 50 m/s (the default is 0.2).", arg: "M_PER_S", flag: "var-water-strength"),
+                },
+                Examples = new[] { "halcyon-admin running-region wind 123e4567-e89b-12d3-a456-426614174000 --avg-strength 8 --var-strength 3 --avg-direction 90" },
+            },
             new CommandSpec
             {
                 Group = "running-region", Verb = "stop", Method = "DELETE", Route = "/v1/running-regions/{id}", Needs = "regions:control", Destructive = true, Idempotent = true, StartsJob = true, KeepStoppedOption = true,
@@ -1038,7 +1065,7 @@ namespace Halcyon.Admin
             ("im", "The instant-message bridge's links to phones (point --url at the bridge)"),
             ("process", "The process: what it is, stopping and restarting it (point --url at a region process; --all for several)"),
             ("alert", "Alerts to agents: a process, a running region or one agent (a region process)"),
-            ("running-region", "The regions a process is running now: list, show, agents, backup, debug (the scripts, collisions and physics lever), stop (offline) and start (online) (a region process)"),
+            ("running-region", "The regions a process is running now: list, show, agents, backup, debug (the scripts, collisions and physics lever), wind-show and wind (the wind and the sea's currents objects feel), stop (offline) and start (online) (a region process)"),
             ("agent", "An agent: kick, teleport (a region process) or log off the grid (the user server)"),
             ("blacklist", "The blacklist a region process enforces: list, add, remove, clear, purge (nuke is a command of its own)"),
             ("archive", "Archives in a region process's content folder: list, scan, load, save (a file name, never a path)"),

@@ -131,16 +131,85 @@ namespace CompilerTests.FullTests
             Assert.That(problems, Is.Empty);
         }
 
+        // ---- the rules of the amendment of 2026-11-24 (ADR phlox/0010, "What is added", items 1 to 3) ----
+
+        private static bool IsHalName(string name)
+        {
+            return name.Length > 3 && name.StartsWith("hal", StringComparison.Ordinal);
+        }
+
+        /// <summary>The functions of the tables that are written <c>hal...</c>: with no <c>iw</c> original (an alias is never in the table), so each is hal-only.</summary>
+        private static IEnumerable<string> HalOnlyFunctions() => Defaults.SystemMethods.Keys.Where(IsHalName).OrderBy(k => k, StringComparer.Ordinal);
+
+        private static IEnumerable<string> HalOnlyConstants() =>
+            DefaultConstants.Constants.Keys.Where(k => k.StartsWith("HAL", StringComparison.Ordinal)).OrderBy(k => k, StringComparer.Ordinal);
+
+        /// <summary>(a) The owner's branch had these 81 functions and 85 constants, and every one of them is an alias of an <c>iw</c> name.</summary>
         [Test]
-        public void NoHalNameExistsThatTheBranchDidNotHave()
+        public void TheBranchsNamesAreAllAliasesOfIwNames()
         {
             Assert.That(IwFunctions().Select(sig => "hal" + sig.FunctionName.Substring(2)), Is.SupersetOf(HalAliasBranchNames.Functions));
-            var extraFunctions = IwFunctions().Select(sig => "hal" + sig.FunctionName.Substring(2)).Except(HalAliasBranchNames.Functions).ToList();
-            var extraConstants = IwConstantCases().Select(c => "HAL_" + ((string)c.Arguments[0]).Substring(3)).Except(HalAliasBranchNames.Constants).ToList();
+            Assert.That(IwConstantCases().Select(c => "HAL_" + ((string)c.Arguments[0]).Substring(3)), Is.SupersetOf(HalAliasBranchNames.Constants));
+        }
 
-            // A later iw function or constant gets its alias by the same rule; this lists it so the addition is deliberate.
-            Assert.That(extraFunctions, Is.Empty, "iw functions added since the branch (their hal aliases follow automatically; add them to HalAliasBranchNames)");
-            Assert.That(extraConstants, Is.Empty, "IW_ constants added since the branch (their HAL_ aliases follow automatically; add them to HalAliasBranchNames)");
+        /// <summary>
+        /// (b) No <c>iw</c> function or <c>IW_</c> constant is added (item 3): the tables hold no <c>iw</c> name that is not in the fixed list of today's. A new function or constant takes the <c>hal</c> /
+        /// <c>HAL_</c> prefix alone, and the owner decides if the rule is ever lifted.
+        /// </summary>
+        [Test]
+        public void NoIwNameIsAddedAfterTheFixedList()
+        {
+            Assert.That(IwFunctions().Select(sig => sig.FunctionName).Except(IwNamesOfTheAmendment.Functions), Is.Empty, "an iw function that is not in the fixed list: no iw name is added, name it hal...");
+            Assert.That(IwConstantCases().Select(c => (string)c.Arguments[0]).Except(IwNamesOfTheAmendment.Constants), Is.Empty, "an IW_ constant that is not in the fixed list: no IW_ name is added, name it HAL_...");
+            Assert.That(IwNamesOfTheAmendment.Functions.Length, Is.EqualTo(81));
+            Assert.That(IwNamesOfTheAmendment.Constants.Length, Is.EqualTo(85));
+        }
+
+        /// <summary>(c) A <c>hal</c>-only function or constant is legitimate, and starts <c>hal</c> and an upper-case letter, or <c>HAL_</c>.</summary>
+        [Test]
+        public void AHalOnlyNameStartsHalAndACapitalLetterOrHalUnderscore()
+        {
+            Assert.That(HalOnlyFunctions().Where(n => !char.IsUpper(n[3])), Is.Empty, "a function that starts hal must go on with a capital letter");
+            Assert.That(HalOnlyConstants().Where(n => !n.StartsWith("HAL_", StringComparison.Ordinal)), Is.Empty, "a constant that starts HAL must go on with an underscore");
+        }
+
+        /// <summary>(c) And it compiles, with its own signature, as an ordinary system function (the compiler needs nothing for it).</summary>
+        [Test]
+        public void EveryHalOnlyFunctionAndConstantCompiles()
+        {
+            var problems = new List<string>();
+            foreach (string name in HalOnlyFunctions())
+            {
+                Compile(CallOf(name, Defaults.SystemMethods[name]), out var errors);
+                if (errors.Count > 0) problems.Add(name + ": " + errors[0]);
+            }
+
+            foreach (string name in HalOnlyConstants())
+            {
+                Compile("default { state_entry() { llOwnerSay((string)" + name + "); } }", out var errors);
+                if (errors.Count > 0) problems.Add(name + ": " + errors[0]);
+            }
+
+            Assert.That(problems, Is.Empty);
+        }
+
+        /// <summary>(d) A <c>hal</c>-only name is never the alias of an <c>iw</c> name: it would be defined twice.</summary>
+        [Test]
+        public void NoHalOnlyNameIsTheAliasOfAnIwName()
+        {
+            HashSet<string> aliases = new HashSet<string>(IwFunctions().Select(sig => Halcyon.Phlox.Compiler.HalAliases.ForFunction(sig.FunctionName)));
+            Assert.That(HalOnlyFunctions().Where(aliases.Contains), Is.Empty, "a hal-only function that is the alias of an iw function");
+
+            HashSet<string> constantAliases = new HashSet<string>(IwConstantCases().Select(c => Halcyon.Phlox.Compiler.HalAliases.ForConstant((string)c.Arguments[0])));
+            Assert.That(HalOnlyConstants().Where(constantAliases.Contains), Is.Empty, "a HAL_ constant that is the alias of an IW_ constant");
+        }
+
+        /// <summary>The new controls of the air and the sea are there, hal-only (a check that the guards above see something).</summary>
+        [Test]
+        public void TheAirControlsAreTheHalOnlyNamesTheGuardsSee()
+        {
+            Assert.That(HalOnlyFunctions(), Does.Contain("halSetFeelsWind").And.Contain("halGetRollingResistance"));
+            Assert.That(HalOnlyConstants(), Does.Contain("HAL_DEFAULT"));
         }
 
         [Test]

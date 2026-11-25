@@ -33,6 +33,9 @@ namespace Halcyon.AdminApi.Operations
         /// <summary>A shutdown or restart of this process is already counting down (the process's own <c>region_busy</c>).</summary>
         public const string ProcessBusy = "process_busy";
         public const string RegionRunning = "region_running";
+
+        /// <summary>The region's wind module is switched off (<c>[Wind] enabled</c>), so there is no wind to read or set (<c>409</c>, brief 79c).</summary>
+        public const string WindDisabled = "wind_disabled";
         public const string RegionDisabled = "region_disabled";
 
         /// <summary>This process runs one region at a time (several regions per simulator are not supported yet): take the running one offline first, or start another process.</summary>
@@ -54,7 +57,7 @@ namespace Halcyon.AdminApi.Operations
         public static readonly string[] All =
         {
             InvalidRequest, ConfirmationRequired, ConfirmationMismatch, IdempotencyKeyReused, RequestInProgress, StaleRun, RegionNotFound, AgentNotFound, ObjectNotFound,
-            JobNotFound, NotCancellable, JobCommitted, RegionBusy, ProcessBusy, RegionRunning, RegionDisabled, TooManyRegions, RegionRegisteredElsewhere, FileNotFound, FileExists, InvalidFileName, EstateNotFound, EstateRegionRunning,
+            JobNotFound, NotCancellable, JobCommitted, RegionBusy, ProcessBusy, RegionRunning, WindDisabled, RegionDisabled, TooManyRegions, RegionRegisteredElsewhere, FileNotFound, FileExists, InvalidFileName, EstateNotFound, EstateRegionRunning,
         };
 
         public static JsonHttpResult<ApiError> Error(int status, string code, string message)

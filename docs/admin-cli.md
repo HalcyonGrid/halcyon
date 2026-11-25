@@ -135,6 +135,7 @@ it needs. Ids are the dashed UUIDs the API gives (`user list` shows them); a val
 | `running-region backup REGION_ID` | `POST /v1/running-regions/{id}/backup` | `regions:control` |
 | `running-region stop REGION_ID [--confirm NAME] [--delay-seconds N] [--message T] [--dry-run] [--keep-stopped --definitions-url URL]` | `DELETE /v1/running-regions/{id}` | `regions:control` |
 | `running-region debug-show REGION_ID`, `running-region debug REGION_ID [--scripting on\|off] [--collisions on\|off] [--physics on\|off]` (at least one; the lag-storm lever: not stored, asks for no `--yes`) | `GET`, `PUT /v1/running-regions/{id}/debug` | `diagnostics:read`, `regions:control` |
+| `running-region wind-show REGION_ID`, `running-region wind REGION_ID [--avg-strength M_PER_S] [--var-strength M_PER_S] [--avg-direction DEGREES] [--var-direction DEGREES] [--rate-change-aloft RATE] [--rate-change-flutter RATE] [--avg-water-strength M_PER_S] [--var-water-strength M_PER_S]` (at least one; the wind and the sea's currents objects feel: not stored, asks for no `--yes`) | `GET`, `PUT /v1/running-regions/{id}/wind` | `diagnostics:read`, `regions:control` |
 | `running-region start --region-id ID` | `POST /v1/running-regions` | `regions:control` |
 | `process logins`, `process set-logins --enabled true\|false` | `GET`, `PUT /v1/process/logins` | `regions:read`, `regions:control` |
 | `agent kick REGION_ID AGENT_ID [--message T]`, `agent teleport REGION_ID AGENT_ID --region-name N --x X --y Y --z Z` | `POST .../agents/{agentId}/kick`, `.../teleport` | `sessions:write` |

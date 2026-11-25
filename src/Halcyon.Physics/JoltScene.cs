@@ -157,6 +157,24 @@ namespace Halcyon.Physics
 
         private MovingIntegerAverage _frameTimeAvg = new MovingIntegerAverage(10);
 
+        /// <summary>How often the air model's forces are applied: 1, 2, 4 or 8 steps, by how long the physics frames take (ADR physics/0007 item 6); the gauge <c>halcyon.physics.air.interval</c>.</summary>
+        internal readonly AirCadence AirCadence = new AirCadence();
+
+        /// <summary>The interval the air forces are applied at now: 1, 2, 4 or 8 steps (the gauge's value).</summary>
+        public int AirInterval
+        {
+            get { return AirCadence.Interval; }
+        }
+
+        /// <summary>Holds the air forces' interval at 1, 2, 4 or 8 steps and stops it changing with the load. For tests that compare two bodies' paths, which a different phase of the air's impulses would part.</summary>
+        public void PinAirInterval(int interval)
+        {
+            AirCadence.Pin(interval);
+        }
+
+        /// <summary>Whether a body asleep stays asleep while the wind's push is under what holds it (ADR physics/0007 item 6). On always; a test turns it off to measure what it saves.</summary>
+        internal bool WindSleepRule = true;
+
         private LibreMetaverse.UUID _regionId;
 
         internal LibreMetaverse.UUID RegionID
@@ -362,6 +380,7 @@ namespace Halcyon.Physics
             _ = s_preloaded.Value;
 
             _regionId = regionId;
+            PhysicsMetrics.Register(this);
             _mesher = new Halcyon.Physics.Meshing.Meshmerizer();
 
             m_log.Info("[Halcyon.Physics] Creating Jolt scene");
@@ -427,6 +446,7 @@ namespace Halcyon.Physics
                     _lastSimulate = (uint)Environment.TickCount;
                     lastSimulateFrame = uframe;
 
+                    long simulateStarted = System.Diagnostics.Stopwatch.GetTimestamp();
                     if (ticksSinceLastSimulate >= SIMULATE_DELAY_TO_BEGIN_DILATION)
                     {
                         Simulate(DILATED_TIMESTEP_IN_SECONDS, ticksSinceLastSimulate, uframe, true);
@@ -436,6 +456,9 @@ namespace Halcyon.Physics
                     {
                         Simulate(ticksSinceLastSimulate * 0.001f, ticksSinceLastSimulate, uframe, false);
                     }
+
+                    // how long the step took is what the air model's load cadence answers to
+                    AirCadence.Observe(System.Diagnostics.Stopwatch.GetElapsedTime(simulateStarted).TotalMilliseconds);
 
                     ++_framesSinceLastFpsCalc;
                     if (uframe % UPDATE_WATCHDOG_FRAMES == 0)
@@ -528,11 +551,31 @@ namespace Halcyon.Physics
         }
 
         /// <summary>
-        /// The air's velocity at a point, m/s: the input of the air model's wind. Zero until the wind brief feeds it the region's field (ADR physics/0007 item 6); the air is still.
+        /// The air's velocity at a point, m/s: the input of the air model's wind (ADR physics/0007 item 6), the region's wind field as the vehicles read it
+        /// (<c>VehicleDynamics.BuildWindData</c>): the ground field up to the water's height + the cell's highest terrain + its range (at least 15 m), the field aloft above it, each read
+        /// bilinearly from the four cells round the point; no height profile. A point under the water's surface reads the ground field too (the sea's own flow is the currents, read through
+        /// <see cref="Sea"/>). Zero while no field has been given: the air is still.
         /// </summary>
         internal System.Numerics.Vector3 AirVelocityAt(System.Numerics.Vector3 position)
         {
-            return System.Numerics.Vector3.Zero;
+            LibreMetaverse.Vector2[] ground = RegionWindGround, aloft = RegionWindAloft;
+            if (ground == null && aloft == null) return System.Numerics.Vector3.Zero;
+
+            int cell = CellField.CellOf(position.Y) * CellField.Cells + CellField.CellOf(position.X);
+            float[] ranges = RegionTerrainRanges, tops = RegionTerrainMaxHeights;
+            float range = Math.Max(ranges != null && cell < ranges.Length ? ranges[cell] : 0f, 15f);
+            float top = tops != null && cell < tops.Length ? tops[cell] : 0f;
+            float water = RegionSettings != null ? (float)RegionSettings.WaterHeight : 0f;
+            float boundary = water + top + range;
+
+            return CellField.Sample(position.Z <= boundary ? ground : aloft, position);
+        }
+
+        /// <summary>The wind at a point of the region (region coordinates, m), m/s: what the air model's bodies feel there. For tests and the region's own checks; nothing in a script reads it.</summary>
+        public LibreMetaverse.Vector3 WindVelocityAt(LibreMetaverse.Vector3 position)
+        {
+            System.Numerics.Vector3 v = AirVelocityAt(new System.Numerics.Vector3(position.X, position.Y, position.Z));
+            return new LibreMetaverse.Vector3(v.X, v.Y, v.Z);
         }
 
         /// <summary>The region's sea as a fluid: salt water to the region's water height, moved by the region's currents (ADR physics/0007 item 4). The one place the sea is made.</summary>
@@ -933,6 +976,7 @@ namespace Halcyon.Physics
 
         public void Dispose()
         {
+            PhysicsMetrics.Unregister(this);
             _stop = true;
             TimingThread.Join();
 

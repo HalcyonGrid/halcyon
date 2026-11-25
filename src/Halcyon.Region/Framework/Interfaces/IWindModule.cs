@@ -25,6 +25,7 @@
  * SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
  */
 
+using System.Collections.Generic;
 using LibreMetaverse;
 
 namespace Halcyon.Region.Framework.Interfaces
@@ -62,5 +63,10 @@ namespace Halcyon.Region.Framework.Interfaces
         /// Current active wind model plugin or String.Empty
         /// </summary>
         string WindActiveModelPluginName { get; }
+
+        /// <summary>
+        /// The names of the settings the active wind model has (what <see cref="WindParamGet"/> and <see cref="WindParamSet"/> take), empty when there is none.
+        /// </summary>
+        IReadOnlyCollection<string> WindParamNames { get; }
     }
 }

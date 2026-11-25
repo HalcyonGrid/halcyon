@@ -15,26 +15,29 @@ using NUnit.Framework;
 namespace Halcyon.Scripting.Tests
 {
     /// <summary>
-    /// Brief 79a stage 6 (brief 79, "Stored data"): an object restored from any store behaves as it did when the same version stored it. Six objects (a boat held by llSetBuoyancy(1.0), a block of a custom
-    /// density, a sheet of a custom density, a vehicle, a prim whose friction, density and gravity were set from the viewer's panel, an object hovering by llSetForce) are stored and restored through every path
+    /// Brief 79a stage 6 (brief 79, "Stored data"): an object restored from any store behaves as it did when the same version stored it. Eight objects (a boat held by llSetBuoyancy(1.0), a block of a custom
+    /// density, a sheet of a custom density, a vehicle, a prim whose friction, density and gravity were set from the viewer's panel, an object hovering by llSetForce, and, from brief 79c, a sheet that does
+    /// not feel the wind and a sheet whose six air and sea controls are all set) are stored and restored through every path
     /// (the database column's bytes, the object XML an archive, the assets in it and the inventory fallback write, the Thoosa snapshot of the inventory and of a crossing, a duplicate, a phantom toggle,
-    /// physics turned off and on) and, ten seconds of simulated time later, each is where a copy that was never stored is. (The wind-opted-out sheet of the brief is 79c's: its field does not exist yet; the
-    /// sheet here has a density of its own.)
+    /// physics turned off and on) and, ten seconds of simulated time later, each is where a copy that was never stored is. The last two stand in a gale of 12 m/s (the others are in still air), so that a
+    /// control that did not come back would show: the opted-out sheet falls straight, a restored one that lost its flag would be blown away.
     /// </summary>
     [TestFixture]
     public class StoredPhysicsRoundTripTests : LslGapFixture
     {
-        private static readonly string[] Kinds = { "boat", "block", "sheet", "vehicle", "panel", "hover" };
+        private static readonly string[] Kinds = { "boat", "block", "sheet", "vehicle", "panel", "hover", "optout", "tuned" };
 
         private static Vector3 Spot(int column, int kind)
         {
-            return new Vector3(20f + 25f * column, 20f + 15f * kind, 240f);
+            // the two sheets of the air controls stand where the gale is (the field below blows from y 176 up), the others where the air is still
+            // (and close together: the gale carries a sheet some 65 m downwind in the ten seconds, and the region ends at 256)
+            return kind >= 6 ? new Vector3(20f + 6f * column, 190f + 15f * (kind - 6), 240f) : new Vector3(20f + 25f * column, 20f + 15f * kind, 240f);
         }
 
         private SceneObjectGroup MakeObject(string kind, Vector3 at)
         {
             PrimitiveBaseShape shape = PrimitiveBaseShape.CreateBox();
-            shape.Scale = kind == "sheet" ? new Vector3(1f, 1f, 0.01f) : new Vector3(1f, 1f, 1f);
+            shape.Scale = kind == "sheet" || kind == "optout" || kind == "tuned" ? new Vector3(1f, 1f, 0.01f) : new Vector3(1f, 1f, 1f);
             World.m_physicalPrim = true;
             SceneObjectPart root = new SceneObjectPart(Owner, shape, at, Quaternion.Identity, Vector3.Zero, false);
             root.Name = kind;
@@ -84,6 +87,25 @@ namespace Halcyon.Scripting.Tests
                 case "hover":
                     actor.AddForce(new Vector3(0f, 0f, actor.Mass * 9.8f), ForceType.ConstantGlobalLinearForce);
                     Thread.Sleep(300);
+                    break;
+
+                case "optout":
+                    // a light sheet that a script keeps out of the air: the gale does not blow it
+                    actor.SetMaterial(Custom(20f, 1f), false, MaterialChanges.Density);
+                    actor.FeelsWind = false;
+                    Wait(() => !root.PhysActor.FeelsWind && root.PhysActor.GetMaterial().Density == 20f, kind);
+                    break;
+
+                case "tuned":
+                    // all six controls of the air and the sea
+                    actor.AirPressureScale = 4f;
+                    actor.AirSkinFrictionScale = 20f;
+                    actor.Magnus = false;
+                    actor.WaterDragScale = 2f;
+                    actor.RollingResistanceOverride = 0.01f;
+                    actor.FeelsWind = true;
+                    Wait(() => root.PhysActor.AirPressureScale == 4f && root.PhysActor.AirSkinFrictionScale == 20f && !root.PhysActor.Magnus && root.PhysActor.WaterDragScale == 2f
+                        && root.PhysActor.RollingResistanceOverride == 0.01f, kind);
                     break;
             }
 
@@ -137,9 +159,9 @@ namespace Halcyon.Scripting.Tests
             return original.Copy(original.OwnerID, original.GroupID, false, true);
         }
 
-        /// <summary>Stores and restores the six objects through every path that makes a new object, runs all of them for ten seconds together with the same six never stored, and compares.</summary>
+        /// <summary>Stores and restores the eight objects through every path that makes a new object, runs all of them for ten seconds together with the same eight never stored, and compares.</summary>
         [Test]
-        public void EverySixObjectsSurviveEveryStoreAndEndWhereTheNeverStoredCopyIs()
+        public void EveryObjectSurvivesEveryStoreAndEndsWhereTheNeverStoredCopyIs()
         {
             (string Name, Path Through, bool AsRestored)[] paths =
             {
@@ -197,10 +219,27 @@ namespace Halcyon.Scripting.Tests
                 starts[kv.Key] = kv.Value.AbsolutePosition;
             }
 
+            // a gale of 12 m/s from the east over the rows of the two sheets of the air controls (y 176 and up), still air elsewhere
+            Vector2[] still = new Vector2[256], gale = new Vector2[256];
+            for (int y = 11; y < 16; y++)
+                for (int x = 0; x < 16; x++)
+                    gale[y * 16 + x] = new Vector2(12f, 0f);
+            World.PhysicsScene.SendPhysicsWindData(still, gale, gale, new float[256], new float[256]);
+
+            // the air's forces are applied at every step here: the load cadence follows how long the frames take, and a body's phase in it (its body's number) would part the paths of two bodies that are
+            // alike in everything the test stores
+            World.PhysicsScene.PinAirInterval(1);
             World.PhysicsScene.Simulating = true;
             Thread.Sleep(10000);
             World.PhysicsScene.Simulating = false;
             Thread.Sleep(200);
+
+            foreach (string label in all.Keys.Where(l => l.EndsWith("/tuned")))
+            {
+                Halcyon.Physics.JoltPrim actor = all[label].RootPart.PhysActor;
+                Assert.That((actor.FeelsWind, actor.AirPressureScale, actor.AirSkinFrictionScale, actor.Magnus, actor.WaterDragScale, actor.RollingResistanceOverride),
+                    Is.EqualTo((true, 4f, 20f, false, 2f, (float?)0.01f)), label);
+            }
 
             foreach (string label in all.Keys.Where(l => !l.StartsWith("control/")))
             {
@@ -211,6 +250,10 @@ namespace Halcyon.Scripting.Tests
                 Assert.That((got - expected).Length(), Is.LessThan(0.5f), label + ": moved " + got + " where the copy that was never stored moved " + expected);
             }
 
+            // the opted-out sheet fell straight in the gale, and a sheet that is in the air does not: the controls came back with the object, and so did the six values of the tuned sheet
+            Assert.That(Math.Abs((all["control/optout"].AbsolutePosition - starts["control/optout"]).X), Is.LessThan(0.2f), "the opted-out sheet falls straight");
+            foreach (string label in all.Keys.Where(l => l.EndsWith("/optout") && !l.StartsWith("control/")))
+                Assert.That(Math.Abs((all[label].AbsolutePosition - starts[label]).X), Is.LessThan(0.5f), label + ": still out of the air");
             // the controls did what each object is for: the boat and the hovering object hung, the others moved
             Assert.That(Math.Abs((all["control/boat"].AbsolutePosition - starts["control/boat"]).Z), Is.LessThan(0.5f), "the boat hangs by llSetBuoyancy(1.0)");
             Assert.That(Math.Abs((all["control/hover"].AbsolutePosition - starts["control/hover"]).Z), Is.LessThan(0.5f), "the object hovers by llSetForce");
