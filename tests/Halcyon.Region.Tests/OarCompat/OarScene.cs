@@ -3,6 +3,7 @@ using System.Collections.Generic;
 using System.IO;
 using System.IO.Compression;
 using System.Linq;
+using System.Threading;
 using Halcyon.Configuration;
 using Halcyon.Framework;
 using Halcyon.Framework.Serialization;
@@ -37,6 +38,39 @@ namespace Halcyon.Region.Tests.OarCompat
             public EstateResult EstateQueryBannedUser(UUID user) { return EstateResult.Success; }
             public EstateResult EstateQueryAllowedUser(UUID user) { return EstateResult.Success; }
             public EstateResult EstateQueryAllowedGroup(UUID group) { return EstateResult.Success; }
+        }
+
+        /// <summary>What a load under bigger limits than the console's may read: 16 GiB in all, 2 GiB an entry.</summary>
+        public static readonly ArchiveLimits Big = new ArchiveLimits(16L * 1024 * 1024 * 1024, 2L * 1024 * 1024 * 1024);
+
+        /// <summary>
+        /// Loads an archive the way the console's <c>load oar</c> does (the default limits); if that load fails (it is refused before anything of the region is touched when an archive is over the limits)
+        /// it is tried again under <see cref="Big"/>, and <paramref name="limitNote"/> says which one it took.
+        /// </summary>
+        public ArchiveLoadResult Load(string path, Action<int, int> progress, out string limitNote)
+        {
+            try
+            {
+                limitNote = "default limits (2 GiB in all, 256 MiB an entry)";
+                return Archiver.LoadArchive(path, false, false, null, CancellationToken.None, () => true, progress, ArchiveLimits.Default);
+            }
+            catch (ArchiveLoadFailedException)
+            {
+                limitNote = "the default limits (2 GiB in all, 256 MiB an entry) refused or failed the load; loaded under 16 GiB / 2 GiB";
+                return Archiver.LoadArchive(path, false, false, null, CancellationToken.None, () => true, progress, Big);
+            }
+        }
+
+        /// <summary>The SHA-256 of what the scene's asset store holds for each id (null when it holds nothing).</summary>
+        public static Dictionary<UUID, string> StoreHashes(Scene scene, IEnumerable<UUID> ids)
+        {
+            Dictionary<UUID, string> hashes = new Dictionary<UUID, string>();
+            foreach (UUID id in ids)
+            {
+                AssetBase asset = scene.CommsManager.AssetCache.GetAsset(id, AssetRequestInfo.InternalRequest());
+                hashes[id] = asset?.Data == null ? null : Convert.ToHexString(System.Security.Cryptography.SHA256.HashData(asset.Data));
+            }
+            return hashes;
         }
 
         public Scene Scene { get; }
@@ -76,6 +110,14 @@ namespace Halcyon.Region.Tests.OarCompat
 
     internal static class OarArchiveEntries
     {
+        /// <summary>The SHA-256 of every asset entry of an archive, by id, with its entry-name suffix and its size. Only the hashes are kept.</summary>
+        public static Dictionary<UUID, (string Suffix, string Hash, int Length)> Hashes(string path)
+        {
+            Dictionary<UUID, (string, string, int)> hashes = new Dictionary<UUID, (string, string, int)>();
+            OarArchiveEntries.Assets(path, e => true, (e, bytes) => hashes[e.Id] = (e.Suffix, Convert.ToHexString(System.Security.Cryptography.SHA256.HashData(bytes)), bytes.Length));
+            return hashes;
+        }
+
         /// <summary>The object files of an archive as text.</summary>
         public static List<string> Objects(string path)
         {

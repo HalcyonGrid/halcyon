@@ -42,6 +42,8 @@ namespace Halcyon.Region.Tests.OarCompat
             string m = (message ?? "").Replace("\r", " ").Replace("\n", " ");
             // quoted names and tokens: kept only when they are API names or the reserved words of the language
             m = Regex.Replace(m, @"(['""`‘“])([^'""`’”]{0,80}?)(['""`’”])", match => ApiName.IsMatch(match.Groups[2].Value) ? match.Value : "<name>");
+            // a message that quotes a statement of the script ("X and Y have incompatible types in <statement>"): the statement and both expressions are script text and are cut
+            m = Regex.Replace(m, @"^(.*?line \d+(?:[,:]\d+)?:?\s*)?.* have incompatible types in .*$", match => (match.Groups[1].Success ? match.Groups[1].Value : "") + "<expression> and <expression> have incompatible types in <statement>");
             // positions
             m = Regex.Replace(m, @"\b(line|Line|col|column|Column|position|at)\s*[:=]?\s*\d+(\s*[,:]\s*\d+)?", "$1 <pos>");
             m = Regex.Replace(m, @"\(\s*\d+\s*,\s*\d+\s*\)", "(<pos>)");
@@ -49,10 +51,11 @@ namespace Halcyon.Region.Tests.OarCompat
             return m.Length > 240 ? m.Substring(0, 240) : m;
         }
 
-        [Test]
-        public void CompileTheScriptsOfTheOpenSimArchive()
+        [TestCaseSource(typeof(OarTestData), nameof(OarTestData.Names))]
+        public void CompileTheScriptsOfTheArchive(string file)
         {
-            string path = OarTestData.PathOf(OarTestData.OpenSimArchive);
+            string path = OarTestData.PathOf(file);
+            OarTestData.Say("ARCHIVE " + file);
             List<(UUID Id, byte[] Data)> scripts = new List<(UUID, byte[])>();
             OarArchiveEntries.Assets(path, e => e.Type == (sbyte)AssetType.LSLText, (e, bytes) => scripts.Add((e.Id, bytes)));
             OarTestData.Say("script assets found: " + scripts.Count);
@@ -71,6 +74,7 @@ namespace Halcyon.Region.Tests.OarCompat
             Dictionary<string, (int Count, UUID Example)> infoGroups = new Dictionary<string, (int, UUID)>();
             Dictionary<string, int> osFunctions = new Dictionary<string, int>();
             int usesOs = 0;
+            HashSet<string> passedTexts = new HashSet<string>(), failedTexts = new HashSet<string>();
             List<int> sizes = new List<int>();
             List<string> raw = new List<string>();
             Stopwatch total = Stopwatch.StartNew();
@@ -115,12 +119,15 @@ namespace Halcyon.Region.Tests.OarCompat
                     raw.Add(id + " threw " + thrown.GetType().Name + " " + thrown.Message);
                     continue;
                 }
+                string hash = Convert.ToHexString(System.Security.Cryptography.SHA256.HashData(data));
                 if (script != null && !listener.HasErrors())
                 {
+                    passedTexts.Add(hash);
                     passed++;
                     continue;
                 }
                 failed++;
+                failedTexts.Add(hash);
                 Bump(sizeBuckets, "failed, source " + bucket);
                 HashSet<string> seen = new HashSet<string>();
                 foreach (string error in listener.Errors)
@@ -156,6 +163,7 @@ namespace Halcyon.Region.Tests.OarCompat
             OarTestData.Say("== compiler informational messages (scripts, example id, normalized text) ==");
             foreach (KeyValuePair<string, (int Count, UUID Example)> kv in infoGroups.OrderByDescending(k => k.Value.Count).ThenBy(k => k.Key, StringComparer.Ordinal))
                 OarTestData.Say("  x" + kv.Value.Count + " [" + kv.Value.Example + "] " + kv.Key);
+            OarTestData.Say("distinct source texts (by SHA-256): passing " + passedTexts.Count + ", failing " + failedTexts.Count + "; of the failing, also in a passing script " + failedTexts.Count(passedTexts.Contains));
             OarTestData.Say("== failure groups, every distinct message of a script counted once per script (messages: count, example script id) ==");
             foreach (KeyValuePair<string, (int Count, UUID Example)> kv in groups.OrderByDescending(k => k.Value.Count).ThenBy(k => k.Key, StringComparer.Ordinal))
                 OarTestData.Say("  x" + kv.Value.Count + " [" + kv.Value.Example + "] " + kv.Key);

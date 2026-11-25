@@ -16,6 +16,15 @@ namespace Halcyon.Region.Tests.OarCompat
         public const string OpenSimArchive = "totalsim.oar";
         public const string HalcyonArchive = "EmptyFlatWeathered.oar";
 
+        /// <summary>The archives the parameterised checks run on: the environment variable HALCYON_OAR_FILES (names separated by commas) or, when it is not set, the five that hold objects.</summary>
+        public static System.Collections.Generic.IEnumerable<string> Names()
+        {
+            string list = Environment.GetEnvironmentVariable("HALCYON_OAR_FILES");
+            if (!string.IsNullOrWhiteSpace(list))
+                return list.Split(',', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries);
+            return new[] { OpenSimArchive, "MeshBodysGW.oar", "Sandbox2.oar", "Sandbox2r.oar", "sandbox.oar" };
+        }
+
         public static string PathOf(string file)
         {
             string folder = Environment.GetEnvironmentVariable(Variable);

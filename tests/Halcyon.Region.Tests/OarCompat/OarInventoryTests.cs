@@ -37,6 +37,7 @@ namespace Halcyon.Region.Tests.OarCompat
             public int LastObject = -1;
             public readonly Dictionary<string, int> Values = new Dictionary<string, int>();
             public bool NonNumericValues;
+            public readonly Dictionary<string, int> Words = new Dictionary<string, int>();
             public int Texts;
         }
 
@@ -114,7 +115,14 @@ namespace Halcyon.Region.Tests.OarCompat
                                     stat.Values[v] = n + 1;
                                 }
                                 else if (v.Length > 0)
+                                {
                                     stat.NonNumericValues = true;
+                                    if (Regex.IsMatch(v, @"^[A-Za-z]{1,30}$") && (key.EndsWith("PreferredPhysicsShape") || key.EndsWith("PhysicsShapeType") || key.EndsWith("/Flags") || key.EndsWith("ProfileShape") || key.EndsWith("HollowShape")))
+                                    {
+                                        stat.Words.TryGetValue(v, out int w);
+                                        stat.Words[v] = w + 1;
+                                    }
+                                }
                             }
                             break;
                         }
@@ -139,6 +147,8 @@ namespace Halcyon.Region.Tests.OarCompat
                     values = " values{" + string.Join(", ", kv.Value.Values.OrderByDescending(v => v.Value).Select(v => v.Key + "=" + v.Value)) + "}" + (kv.Value.NonNumericValues ? "+other" : "");
                 else if (kv.Value.Values.Count > 12)
                     values = " (" + kv.Value.Values.Count + " distinct numeric values" + (kv.Value.NonNumericValues ? ", others text" : "") + ")";
+                if (kv.Value.Words.Count > 0 && kv.Value.Words.Count <= 12)
+                    values += " words{" + string.Join(", ", kv.Value.Words.OrderByDescending(v => v.Value).Select(v => v.Key + "=" + v.Value)) + "}";
                 OarTestData.Say("  " + kv.Key + ": " + kv.Value.Occurrences + ", " + kv.Value.Objects + (kv.Value.Objects == objects ? " (all)" : "") + values);
             }
         }
@@ -240,10 +250,11 @@ namespace Halcyon.Region.Tests.OarCompat
             SayTable("extra-parameter block against the flat element Halcyon reads", blockVersusFlat);
         }
 
-        [Test]
-        public void InventoryOfTheOpenSimArchive()
+        [TestCaseSource(typeof(OarTestData), nameof(OarTestData.Names))]
+        public void InventoryOfTheArchive(string file)
         {
-            string path = OarTestData.PathOf(OarTestData.OpenSimArchive);
+            string path = OarTestData.PathOf(file);
+            OarTestData.Say("ARCHIVE " + file);
             Dictionary<string, int> folders = new Dictionary<string, int>();
             Dictionary<string, int> assetKinds = new Dictionary<string, int>();
             Dictionary<string, PathStat> elements = new Dictionary<string, PathStat>();

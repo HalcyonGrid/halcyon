@@ -41,6 +41,7 @@ namespace Halcyon.Region.Tests.OarCompat
             public bool Root;
             public Dictionary<string, string> Fields = new Dictionary<string, string>();
             public List<Dictionary<string, string>> Items = new List<Dictionary<string, string>>();
+            public Dictionary<string, string> Phys = new Dictionary<string, string>();
             public bool HasBody;
             public bool Physical;
             public string TextureIds;
@@ -91,6 +92,27 @@ namespace Halcyon.Region.Tests.OarCompat
             // the tag is not part of the sit name being compared
             if (r.Fields.TryGetValue("SitName", out string sit) && sit.StartsWith(TagStart, StringComparison.Ordinal))
                 r.Fields["SitName"] = sit.Substring(sit.IndexOf('|') + 1);
+            if (part.PhysActor != null)
+            {
+                try
+                {
+                    Halcyon.Physics.Manager.IMaterial m = part.PhysActor.GetMaterial();
+                    r.Phys["Material.Preset"] = m.MaterialPreset.ToString();
+                    r.Phys["Material.Density"] = m.Density.ToString("R", System.Globalization.CultureInfo.InvariantCulture);
+                    r.Phys["Material.StaticFriction"] = m.StaticFriction.ToString("R", System.Globalization.CultureInfo.InvariantCulture);
+                    r.Phys["Material.DynamicFriction"] = m.DynamicFriction.ToString("R", System.Globalization.CultureInfo.InvariantCulture);
+                    r.Phys["Material.Restitution"] = m.Restitution.ToString("R", System.Globalization.CultureInfo.InvariantCulture);
+                    r.Phys["Material.GravityMultiplier"] = m.GravityMultiplier.ToString("R", System.Globalization.CultureInfo.InvariantCulture);
+                    object props = part.PhysActor.Properties;
+                    foreach (System.Reflection.PropertyInfo pi in typeof(Halcyon.Physics.Manager.IPhysicsProperties).GetProperties())
+                    {
+                        object v = pi.GetValue(props);
+                        if (v is float || v is double || v is int || v is uint || v is byte || v is bool || v is Enum)
+                            r.Phys["Properties." + pi.Name] = Convert.ToString(v, System.Globalization.CultureInfo.InvariantCulture);
+                    }
+                }
+                catch (Exception e) { r.Phys["error"] = e.GetType().Name; }
+            }
             r.HasBody = part.PhysActor != null;
             r.Physical = part.PhysActor != null && part.PhysActor.IsPhysical;
             try
@@ -100,6 +122,216 @@ namespace Halcyon.Region.Tests.OarCompat
             }
             catch { r.TextureIds = "(unreadable)"; }
             return r;
+        }
+
+
+        private static readonly HashSet<string> Masked = new HashSet<string> { "UUID", "LocalId", "ParentID", "FolderID", "InventorySerial", "RegionHandle" };
+
+        /// <summary>The parts of some groups as sorted text, without the elements a load always gives new values (ids and the inventory serial), so that two groups that hold the same can be compared.</summary>
+        private static List<string> Describe(IEnumerable<SceneObjectGroup> groups)
+        {
+            List<string> parts = new List<string>();
+            foreach (SceneObjectGroup g in groups)
+                foreach (SceneObjectPart part in g.GetParts())
+                {
+                    XmlDocument doc = new XmlDocument { XmlResolver = null };
+                    doc.LoadXml(PartXml(part));
+                    Dictionary<string, string> fields = new Dictionary<string, string>();
+                    List<string> items = new List<string>();
+                    foreach (XmlNode child in doc.DocumentElement.ChildNodes.Cast<XmlNode>().Where(n => n.NodeType == XmlNodeType.Element))
+                    {
+                        if (child.LocalName == "TaskInventory")
+                        {
+                            foreach (XmlNode item in child.ChildNodes.Cast<XmlNode>().Where(n => n.NodeType == XmlNodeType.Element))
+                            {
+                                Dictionary<string, string> d = new Dictionary<string, string>();
+                                Flatten(item, "Item", d);
+                                items.Add(string.Join(";", d.Where(kv => !kv.Key.Contains("ItemID") && !kv.Key.EndsWith("/ParentID") && !kv.Key.EndsWith("ParentPartID")).OrderBy(kv => kv.Key, StringComparer.Ordinal).Select(kv => kv.Key + "=" + kv.Value)));
+                            }
+                        }
+                        else
+                            Flatten(child, child.LocalName, fields);
+                    }
+                    parts.Add(string.Join(";", fields.Where(kv => !Masked.Contains(kv.Key)).OrderBy(kv => kv.Key, StringComparer.Ordinal).Select(kv => kv.Key + "=" + kv.Value)) + "|items:" + string.Join(",", items.OrderBy(x => x, StringComparer.Ordinal)));
+                }
+            parts.Sort(StringComparer.Ordinal);
+            return parts;
+        }
+
+        private static List<SceneObjectGroup> DecodeObjectAsset(byte[] bytes, out string form)
+        {
+            Halcyon.Region.Framework.Scenes.Serialization.IInventoryObjectSerializer serializer = null;
+            if (ProviderRegistry.Instance.TryGet<Halcyon.Region.Framework.Scenes.Serialization.ISerializationEngine>(out var engine))
+                serializer = engine.InventoryObjectSerializer;
+            if (serializer != null && serializer.IsValidCoalesced(bytes))
+            {
+                form = "binary coalesced";
+                return serializer.DeserializeCoalescedObjFromInventoryBytes(bytes).Groups.ToList();
+            }
+            if (serializer != null && serializer.IsValidGroup(bytes))
+            {
+                form = "binary";
+                return new List<SceneObjectGroup> { serializer.DeserializeGroupFromInventoryBytes(bytes) };
+            }
+            string xml = Utils.BytesToString(bytes);
+            if (xml.Contains("<CoalescedSceneObject"))
+            {
+                form = "XML coalesced";
+                return Halcyon.Region.Framework.Scenes.Serialization.CoalescedSceneObjectSerializer.FromXmlFormat(xml).Groups.ToList();
+            }
+            SceneObjectGroup g =Halcyon.Region.Framework.Scenes.Serialization.SceneObjectSerializer.FromOriginalXmlFormat(xml);
+            if (g != null)
+            {
+                form = "XML";
+                return new List<SceneObjectGroup> { g };
+            }
+            form = "XML, unreadable";
+            throw new InvalidDataException("the object reader returned nothing");
+        }
+
+        /// <summary>The object assets whose bytes differ between the original archive and the saved one (the archive writer turns a binary object asset into XML): are the objects in them the same?</summary>
+        private static void CompareObjectAssets(string original, string saved, Dictionary<UUID, (string Suffix, string Hash, int Length)> origHash, Dictionary<UUID, (string Suffix, string Hash, int Length)> savedHash)
+        {
+            HashSet<UUID> differing = origHash.Where(kv => kv.Value.Suffix == "_object.xml" && savedHash.TryGetValue(kv.Key, out var s) && s.Hash != kv.Value.Hash).Select(kv => kv.Key).ToHashSet();
+            if (differing.Count == 0)
+                return;
+            Dictionary<UUID, byte[]> a = new Dictionary<UUID, byte[]>(), b = new Dictionary<UUID, byte[]>();
+            OarArchiveEntries.Assets(original, e => differing.Contains(e.Id), (e, bytes) => a[e.Id] = bytes);
+            OarArchiveEntries.Assets(saved, e => differing.Contains(e.Id), (e, bytes) => b[e.Id] = bytes);
+            Dictionary<string, int> outcome = new Dictionary<string, int>();
+            foreach (UUID id in differing)
+            {
+                try
+                {
+                    List<string> da = Describe(DecodeObjectAsset(a[id], out string formA));
+                    List<string> db = Describe(DecodeObjectAsset(b[id], out string formB));
+                    OarLoadTests.Bump(outcome, formA + " -> " + formB + (da.SequenceEqual(db) ? ": same objects" : ": objects differ (" + da.Count + " vs " + db.Count + " parts)"));
+                }
+                catch (Exception e)
+                {
+                    OarLoadTests.Bump(outcome, "could not compare: " + e.GetType().Name);
+                }
+            }
+            OarTestData.Say("== object assets whose bytes differ between the original and the saved archive (" + differing.Count + "): the objects in them, decoded and compared without ids ==");
+            foreach (KeyValuePair<string, int> kv in outcome.OrderByDescending(k => k.Value))
+                OarTestData.Say("  " + kv.Key + ": " + kv.Value);
+        }
+
+
+        /// <summary>
+        /// Assets the original archive had that the saved one has not: how many appear, by id, in the text of the object assets that cannot be read (their contents cannot be gathered, so what only they
+        /// refer to is not saved). Ids only.
+        /// </summary>
+        private static void ExplainUnsaved(string original, Dictionary<UUID, (string Suffix, string Hash, int Length)> origHash, Dictionary<UUID, (string Suffix, string Hash, int Length)> savedHash)
+        {
+            HashSet<UUID> notSaved = origHash.Keys.Where(k => !savedHash.ContainsKey(k)).ToHashSet();
+            if (notSaved.Count == 0)
+                return;
+            Dictionary<UUID, byte[]> objects = new Dictionary<UUID, byte[]>();
+            OarArchiveEntries.Assets(original, e => e.Type == (sbyte)AssetType.Object, (e, bytes) => objects[e.Id] = bytes);
+            HashSet<UUID> mentioned = new HashSet<UUID>();
+            Dictionary<string, int> why = new Dictionary<string, int>();
+            int unreadable = 0;
+            using (LogCapture log = new LogCapture())
+            {
+                foreach (KeyValuePair<UUID, byte[]> kv in objects)
+                {
+                    bool readable;
+                    try { DecodeObjectAsset(kv.Value, out _); readable = true; }
+                    catch (Exception e) { readable = false; OarLoadTests.Bump(why, e.GetType().Name); }
+                    if (readable)
+                        continue;
+                    unreadable++;
+                    foreach (System.Text.RegularExpressions.Match m in System.Text.RegularExpressions.Regex.Matches(Utils.BytesToString(kv.Value), @"[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}"))
+                        mentioned.Add(new UUID(m.Value));
+                }
+            }
+            OarTestData.Say("== assets of the original archive not in the saved one: " + notSaved.Count + "; object assets that cannot be read: " + unreadable + " of " + objects.Count
+                + " (" + string.Join(", ", why.Select(kv => kv.Key + " x" + kv.Value)) + "); of the unsaved, named by id in the text of those: " + notSaved.Count(mentioned.Contains) + " ==");
+            foreach (string suffix in notSaved.Select(i => origHash[i].Suffix).Distinct().OrderBy(x => x, StringComparer.Ordinal))
+                OarTestData.Say("  " + suffix + ": unsaved " + notSaved.Count(i => origHash[i].Suffix == suffix) + ", of them named in an unreadable object " + notSaved.Count(i => origHash[i].Suffix == suffix && mentioned.Contains(i)));
+        }
+
+
+        private static readonly System.Text.RegularExpressions.Regex IdText = new System.Text.RegularExpressions.Regex(@"[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}");
+
+        /// <summary>
+        /// Predicts which assets of the original archive a save can reach: the closure, by id, over the object files the load kept (not the ones the no-copy rule left out), through object, script and
+        /// wearable assets (the asset kinds the gatherer opens), with an unreadable object asset opaque as it is to the gatherer, or read as text. Compared with what the save wrote.
+        /// </summary>
+        private static void PredictSaved(string original, Dictionary<UUID, (string Suffix, string Hash, int Length)> origHash, Dictionary<UUID, (string Suffix, string Hash, int Length)> savedHash)
+        {
+            Dictionary<UUID, string> text = new Dictionary<UUID, string>();     // the text of the assets the gatherer opens
+            Dictionary<UUID, bool> readable = new Dictionary<UUID, bool>();
+            OarArchiveEntries.Assets(original, e => e.Suffix == "_object.xml" || e.Suffix == "_script.lsl" || e.Suffix == "_clothing.txt" || e.Suffix == "_bodypart.txt",
+                (e, bytes) =>
+                {
+                    if (e.Suffix == "_object.xml")
+                    {
+                        try
+                        {
+                            List<SceneObjectGroup> groups = DecodeObjectAsset(bytes, out _);
+                            text[e.Id] = string.Concat(groups.Select(g => Halcyon.Region.Framework.Scenes.Serialization.SceneObjectSerializer.ToOriginalXmlFormat(g, false)));
+                            readable[e.Id] = true;
+                        }
+                        catch (Exception)
+                        {
+                            text[e.Id] = Utils.BytesToString(bytes);
+                            readable[e.Id] = false;
+                        }
+                    }
+                    else
+                        text[e.Id] = Utils.BytesToString(bytes);
+                });
+            List<string> objectFiles = OarArchiveEntries.Objects(original);
+            // an object holding an item without the copy permission (bit 0x8000 of the current permissions) is left out of a load that does not reassign owners
+            bool NoCopyContents(string xml)
+            {
+                foreach (System.Text.RegularExpressions.Match m in System.Text.RegularExpressions.Regex.Matches(xml, @"<CurrentPermissions>([0-9]+)</CurrentPermissions>"))
+                    if (uint.TryParse(m.Groups[1].Value, out uint mask) && (mask & 0x8000) == 0)
+                        return true;
+                return false;
+            }
+            List<string> kept = objectFiles.Where(x => !NoCopyContents(x)).ToList();
+
+            foreach (bool opaque in new[] { true, false })
+            {
+                HashSet<UUID> reached = new HashSet<UUID>();
+                Queue<UUID> queue = new Queue<UUID>();
+                void Visit(string t)
+                {
+                    foreach (System.Text.RegularExpressions.Match m in IdText.Matches(t))
+                    {
+                        UUID id = new UUID(m.Value);
+                        if (origHash.ContainsKey(id) && reached.Add(id))
+                            queue.Enqueue(id);
+                    }
+                    // a face's texture is in the texture entry, base64 bytes, not as text
+                    foreach (System.Text.RegularExpressions.Match m in System.Text.RegularExpressions.Regex.Matches(t, @"<TextureEntry>([A-Za-z0-9+/=\s]*)</TextureEntry>"))
+                    {
+                        try
+                        {
+                            byte[] bytes = Convert.FromBase64String(m.Groups[1].Value);
+                            Primitive.TextureEntry te = new Primitive.TextureEntry(bytes, 0, bytes.Length);
+                            foreach (UUID id in new[] { te.DefaultTexture?.TextureID ?? UUID.Zero }.Concat(te.FaceTextures.Select(f => f?.TextureID ?? UUID.Zero)))
+                                if (id != UUID.Zero && origHash.ContainsKey(id) && reached.Add(id))
+                                    queue.Enqueue(id);
+                        }
+                        catch (Exception) { }
+                    }
+                }
+                foreach (string file in kept)
+                    Visit(file);
+                while (queue.Count > 0)
+                {
+                    UUID id = queue.Dequeue();
+                    if (text.TryGetValue(id, out string t) && !(opaque && readable.TryGetValue(id, out bool ok) && !ok))
+                        Visit(t);
+                }
+                HashSet<UUID> saved = savedHash.Keys.ToHashSet();
+                OarTestData.Say("== predicted reach with " + kept.Count + " of " + objectFiles.Count + " object files kept (the others hold an item with no copy permission), unreadable object assets " + (opaque ? "opaque" : "read as text")
+                    + ": predicted " + reached.Count + ", saved " + saved.Count + ", predicted but not saved " + reached.Count(i => !saved.Contains(i)) + ", saved but not predicted " + saved.Count(i => !reached.Contains(i)) + " ==");
+            }
         }
 
         private static bool SameNumber(string a, string b)
@@ -118,22 +350,26 @@ namespace Halcyon.Region.Tests.OarCompat
             return (t ?? "") + "|" + (a ?? "") + "|" + (n ?? "");
         }
 
-        [Test]
-        public async System.Threading.Tasks.Task RoundTripTheOpenSimArchive()
+        [TestCaseSource(typeof(OarTestData), nameof(OarTestData.Names))]
+        public async System.Threading.Tasks.Task RoundTripTheArchive(string file)
         {
-            string path = OarTestData.PathOf(OarTestData.OpenSimArchive);
+            string path = OarTestData.PathOf(file);
+            OarTestData.Say("ARCHIVE " + file);
             string dir = Path.Combine(Path.GetTempPath(), "halcyon-oar-roundtrip-" + Guid.NewGuid().ToString("N"));
             Directory.CreateDirectory(dir);
             string saved = Path.Combine(dir, "saved.oar");
             try
             {
                 List<OarAssetEntry> original = OarArchiveEntries.Assets(path, null, null);
+                Dictionary<UUID, (string Suffix, string Hash, int Length)> origHash = OarArchiveEntries.Hashes(path);
+                Dictionary<UUID, string> aHash = null, bHash = null;
                 Dictionary<string, Record> before = new Dictionary<string, Record>();
                 int objectsA, partsA;
                 using (OarScene a = new OarScene(1000, 1000))
                 {
-                    ArchiveLoadResult loadA = a.Archiver.LoadArchive(path, false, false, null, CancellationToken.None, () => true, null, ArchiveLimits.Default);
-                    OarTestData.Say("scene A load: " + loadA);
+                    Stopwatch loadClock = Stopwatch.StartNew();
+                    ArchiveLoadResult loadA = a.Load(path, null, out string noteA);
+                    OarTestData.Say("scene A load: " + loadA + " in " + loadClock.Elapsed.TotalSeconds.ToString("F1") + " s; " + noteA);
                     // let the physics bodies settle (they are made on the meshing stage's own threads)
                     List<SceneObjectPart> partsOfA = a.Groups().SelectMany(g => g.GetParts()).ToList();
                     int last = -1, stable = Environment.TickCount, start = Environment.TickCount;
@@ -153,6 +389,7 @@ namespace Halcyon.Region.Tests.OarCompat
                         before[r.Tag] = r;
                     }
                     objectsA = a.Groups().Count;
+                    aHash = OarScene.StoreHashes(a.Scene, origHash.Keys);
                     partsA = partsOfA.Count;
 
                     Stopwatch save = Stopwatch.StartNew();
@@ -169,6 +406,7 @@ namespace Halcyon.Region.Tests.OarCompat
                     HashSet<UUID> r = resaved.Where(e => e.Suffix == suffix).Select(e => e.Id).ToHashSet();
                     OarTestData.Say("  " + suffix + ": " + o.Count + " / " + r.Count + " / " + o.Count(i => !r.Contains(i)) + " / " + r.Count(i => !o.Contains(i)));
                 }
+                Dictionary<UUID, (string Suffix, string Hash, int Length)> savedHash = OarArchiveEntries.Hashes(saved);
                 Dictionary<string, Record> after = new Dictionary<string, Record>();
                 int objectsB, partsB;
                 using (OarScene b = new OarScene(1000, 1000))
@@ -177,7 +415,8 @@ namespace Halcyon.Region.Tests.OarCompat
                     using (LogCapture log = new LogCapture())
                     {
                         Stopwatch load = Stopwatch.StartNew();
-                        loadB = b.Archiver.LoadArchive(saved, false, false, null, CancellationToken.None, () => true, null, ArchiveLimits.Default);
+                        loadB = b.Load(saved, null, out string noteB);
+                        OarTestData.Say("limits for the second load: " + noteB);
                         OarTestData.Say("scene B load of the saved archive: " + loadB + " in " + load.Elapsed.TotalSeconds.ToString("F1") + " s");
                         Dictionary<string, int> buckets = new Dictionary<string, int>();
                         foreach (log4net.Core.LoggingEvent e in log.Events.Where(e => e.Level >= log4net.Core.Level.Warn))
@@ -201,9 +440,31 @@ namespace Halcyon.Region.Tests.OarCompat
                             after[r.Tag] = r;
                     }
                     objectsB = b.Groups().Count;
+                    bHash = OarScene.StoreHashes(b.Scene, origHash.Keys);
                     partsB = partsOfB.Count;
                 }
 
+                // Every asset's bytes by SHA-256: the archive as read, the first scene's store after the load, the saved archive, the second scene's store after the reload.
+                OarTestData.Say("== asset bytes by SHA-256, by type: assets in the original archive / first store same, differs, missing / saved archive same, differs, missing / second store same, differs, missing ==");
+                foreach (string suffix in origHash.Values.Select(v => v.Suffix).Distinct().OrderBy(x => x, StringComparer.Ordinal))
+                {
+                    List<KeyValuePair<UUID, (string Suffix, string Hash, int Length)>> ofType = origHash.Where(kv => kv.Value.Suffix == suffix).ToList();
+                    int[] c = new int[9];
+                    foreach (KeyValuePair<UUID, (string Suffix, string Hash, int Length)> kv in ofType)
+                    {
+                        string h = kv.Value.Hash;
+                        aHash.TryGetValue(kv.Key, out string ah);
+                        c[ah == null ? 2 : ah == h ? 0 : 1]++;
+                        if (savedHash.TryGetValue(kv.Key, out var sh)) c[sh.Hash == h ? 3 : 4]++; else c[5]++;
+                        bHash.TryGetValue(kv.Key, out string bh);
+                        c[bh == null ? 8 : bh == h ? 6 : 7]++;
+                    }
+                    OarTestData.Say("  " + suffix + ": " + ofType.Count + " / " + c[0] + ", " + c[1] + ", " + c[2] + " / " + c[3] + ", " + c[4] + ", " + c[5] + " / " + c[6] + ", " + c[7] + ", " + c[8]);
+                }
+                CompareObjectAssets(path, saved, origHash, savedHash);
+                ExplainUnsaved(path, origHash, savedHash);
+                PredictSaved(path, origHash, savedHash);
+                OarTestData.Say("  assets in the saved archive that the original did not have: " + savedHash.Keys.Count(k => !origHash.ContainsKey(k)));
                 OarTestData.Say("objects A " + objectsA + " / B " + objectsB + "; prims A " + partsA + " / B " + partsB + "; tagged prims found again " + after.Count + " of " + before.Count);
 
                 Dictionary<string, int> differ = new Dictionary<string, int>();      // element path: prims whose value differs
@@ -253,6 +514,16 @@ namespace Halcyon.Region.Tests.OarCompat
                                 }
                             }
                     }
+                    foreach (string k in a.Phys.Keys.Union(b.Phys.Keys))
+                    {
+                        a.Phys.TryGetValue(k, out string pa);
+                        b.Phys.TryGetValue(k, out string pb);
+                        if (pa != pb && !SameNumber(pa ?? "", pb ?? ""))
+                        {
+                            OarLoadTests.Bump(direct, "physics " + k + " differs");
+                            any = true;
+                        }
+                    }
                     if (a.HasBody != b.HasBody) { OarLoadTests.Bump(direct, "physics body " + (a.HasBody ? "lost" : "gained")); any = true; }
                     if (a.Physical != b.Physical) { OarLoadTests.Bump(direct, "physical flag differs"); any = true; }
                     if (a.TextureIds != b.TextureIds) { OarLoadTests.Bump(direct, "decoded texture ids differ"); any = true; }
@@ -273,6 +544,8 @@ namespace Halcyon.Region.Tests.OarCompat
                 SayTable("inventory item elements that differ (matched by type, asset and name)", itemDiffers);
                 SayTable("other differences", direct);
                 SayTable("InventorySerial change (prims)", serialDelta);
+                OarTestData.Say("physics fields compared on " + before.Values.Count(r => r.Phys.Count > 0) + " prims with a body: " + string.Join(", ", before.Values.SelectMany(r => r.Phys.Keys).Distinct().OrderBy(x => x, StringComparer.Ordinal)));
+                OarTestData.Say("  values seen (field: distinct values and prims): " + string.Join("; ", before.Values.SelectMany(r => r.Phys).Where(kv => kv.Key.StartsWith("Material.", StringComparison.Ordinal)).GroupBy(kv => kv.Key).OrderBy(g => g.Key, StringComparer.Ordinal).Select(g => g.Key + ": " + string.Join(", ", g.GroupBy(x => x.Value).OrderByDescending(x => x.Count()).Take(5).Select(x => x.Key + " x" + x.Count())))));
                 OarTestData.Say("physics bodies: prims with a body A " + before.Values.Count(r => r.HasBody) + " / B " + after.Values.Count(r => r.HasBody)
                     + "; physical A " + before.Values.Count(r => r.Physical) + " / B " + after.Values.Count(r => r.Physical));
                 _ = example;
@@ -292,10 +565,11 @@ namespace Halcyon.Region.Tests.OarCompat
         /// number and scale, and the elements both XML documents have (the archive's and what Halcyon writes of the loaded part) are compared. Where an element's value changed, the pairs are shown only when
         /// the values are numbers or enumeration names, never text.
         /// </summary>
-        [Test]
-        public void WhatTheLoadDidToTheValuesOfTheArchive()
+        [TestCaseSource(typeof(OarTestData), nameof(OarTestData.Names))]
+        public void WhatTheLoadDidToTheValuesOfTheArchive(string file)
         {
-            string path = OarTestData.PathOf(OarTestData.OpenSimArchive);
+            string path = OarTestData.PathOf(file);
+            OarTestData.Say("ARCHIVE " + file);
             List<string> objectXml = OarArchiveEntries.Objects(path);
             List<Record> original = new List<Record>();
             foreach (string xml in objectXml)
@@ -326,7 +600,7 @@ namespace Halcyon.Region.Tests.OarCompat
             }
 
             using OarScene scene = new OarScene(1000, 1000);
-            scene.Archiver.LoadArchive(path, false, false, null, CancellationToken.None, () => true, null, ArchiveLimits.Default);
+            scene.Load(path, null, out _);
             List<Record> loaded = scene.Groups().SelectMany(g => g.GetParts()).Select(Capture).ToList();
             OarTestData.Say("prims in the archive's XML " + original.Count + "; loaded " + loaded.Count);
 
@@ -354,6 +628,10 @@ namespace Halcyon.Region.Tests.OarCompat
                 if (!pool.TryGetValue(Key(o), out List<Record> candidates) || candidates.Count == 0)
                 {
                     unmatched++;
+                    string Of(string k) => o.Fields.TryGetValue(k, out string v) && Safe.IsMatch(v) ? v : "(text)";
+                    OarTestData.Say("  archive prim with no loaded counterpart: link " + Of("LinkNum") + ", base mask " + Of("BaseMask") + ", owner mask " + Of("OwnerMask") + ", group mask " + Of("GroupMask") + ", everyone mask " + Of("EveryoneMask")
+                        + ", next owner mask " + Of("NextOwnerMask") + ", flags " + Of("Flags") + ", owner is creator " + (o.Fields.TryGetValue("OwnerID", out string own) && o.Fields.TryGetValue("CreatorID", out string cre) && own == cre)
+                        + "; inventory items " + o.Items.Count + ", of them without the copy permission (current) " + o.Items.Count(i => i.TryGetValue("Item/CurrentPermissions", out string cp) && uint.TryParse(cp, out uint cm) && (cm & 0x8000) == 0));
                     continue;
                 }
                 Record best = candidates.OrderBy(c => o.Fields.Count(kv => c.Fields.TryGetValue(kv.Key, out string v) && v != kv.Value && !SameNumber(v, kv.Value))).First();

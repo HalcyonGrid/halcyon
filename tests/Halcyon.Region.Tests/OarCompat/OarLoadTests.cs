@@ -62,19 +62,26 @@ namespace Halcyon.Region.Tests.OarCompat
             OarTestData.Say("info lines logged: " + log.Events.Count(e => e.Level < log4net.Core.Level.Warn));
         }
 
-        [Test]
-        public void LoadTheOpenSimArchive()
+        [TestCaseSource(typeof(OarTestData), nameof(OarTestData.Names))]
+        public void LoadTheArchive(string file)
         {
-            string path = OarTestData.PathOf(OarTestData.OpenSimArchive);
+            string path = OarTestData.PathOf(file);
+            OarTestData.Say("ARCHIVE " + file);
             using OarScene scene = new OarScene(1000, 1000);
             Process process = Process.GetCurrentProcess();
 
             // What the archive holds, from its entry names (a second read; the bytes of object assets are kept to try the object reader on them).
             Dictionary<UUID, byte[]> objectAssets = new Dictionary<UUID, byte[]>();
-            List<OarAssetEntry> archiveAssets = OarArchiveEntries.Assets(path, e => e.Type == (sbyte)AssetType.Object, (e, bytes) => objectAssets[e.Id] = bytes);
+            Dictionary<UUID, byte[]> notecardAssets = new Dictionary<UUID, byte[]>();
+            List<OarAssetEntry> archiveAssets = OarArchiveEntries.Assets(path, e => e.Type == (sbyte)AssetType.Object || e.Type == (sbyte)AssetType.Notecard, (e, bytes) =>
+            {
+                if (e.Type == (sbyte)AssetType.Object) objectAssets[e.Id] = bytes;
+                else notecardAssets[e.Id] = bytes;
+            });
             HashSet<UUID> inArchive = archiveAssets.Select(a => a.Id).ToHashSet();
 
             ArchiveLoadResult result = null;
+            string limitNote = "";
             Exception failure = null;
             List<(int, int)> progress = new List<(int, int)>();
             Stopwatch clock = Stopwatch.StartNew();
@@ -82,7 +89,7 @@ namespace Halcyon.Region.Tests.OarCompat
             {
                 try
                 {
-                    result = scene.Archiver.LoadArchive(path, false, false, null, CancellationToken.None, () => true, (done, total) => progress.Add((done, total)), ArchiveLimits.Default);
+                    result = scene.Load(path, (done, total) => progress.Add((done, total)), out limitNote);
                 }
                 catch (Exception e)
                 {
@@ -90,6 +97,7 @@ namespace Halcyon.Region.Tests.OarCompat
                 }
                 clock.Stop();
                 OarTestData.Say("load: " + clock.Elapsed.TotalSeconds.ToString("F1") + " s; peak working set of the process " + (process.PeakWorkingSet64 / (1024 * 1024)) + " MiB; managed heap now " + (GC.GetTotalMemory(false) / (1024 * 1024)) + " MiB");
+                OarTestData.Say("limits: " + limitNote);
                 OarTestData.Say("load result: " + (result != null ? result.ToString() : "threw " + failure.GetType().Name));
                 SayLog(log);
             }
@@ -98,7 +106,7 @@ namespace Halcyon.Region.Tests.OarCompat
             List<SceneObjectPart> parts = groups.SelectMany(g => g.GetParts()).ToList();
             OarTestData.Say("scene after load: objects " + groups.Count + ", prims " + parts.Count + ", link sets of more than one prim " + groups.Count(g => g.GetParts().Count > 1)
                 + ", largest link set " + (groups.Count == 0 ? 0 : groups.Max(g => g.GetParts().Count)) + ", progress calls " + progress.Count + " (last " + (progress.Count == 0 ? "none" : progress.Last().ToString()) + ")");
-            OarTestData.Say("parcels: the archive holds two landdata entries; the check's scene has the no-parcel stand-in and the loader reads no landdata entry, so none are applied");
+            OarTestData.Say("parcels: the check's scene has the no-parcel stand-in and the loader reads no landdata entry, so none are applied");
 
             // Terrain.
             ITerrainChannel terrain = scene.Scene.Heightmap;
@@ -126,7 +134,16 @@ namespace Halcyon.Region.Tests.OarCompat
                 if (!byType.TryGetValue(a.Suffix, out int[] counts))
                     byType[a.Suffix] = counts = new int[3];
                 if (stored == null) { missing++; counts[1]++; }
-                else if (stored.Type != a.Type || stored.Data == null || stored.Data.Length != a.Length) { differ++; counts[2]++; }
+                else if (stored.Type != a.Type || stored.Data == null || stored.Data.Length != a.Length)
+                {
+                    differ++;
+                    counts[2]++;
+                    OarTestData.Say("  different: " + a.Id + " " + a.Suffix + ": type " + a.Type + " -> " + stored.Type + ", length " + a.Length + " -> " + (stored.Data == null ? "none" : stored.Data.Length.ToString())
+                        + (notecardAssets.TryGetValue(a.Id, out byte[] original) && stored.Data != null
+                            ? "; the original has " + original.Count(b => b == 13) + " carriage returns, " + original.Count(b => b == 10) + " line feeds, " + original.Count(b => b >= 0x80) + " bytes of 0x80 or more; the stored one has " + stored.Data.Count(b => b == 13) + ", " + stored.Data.Count(b => b == 10) + ", " + stored.Data.Count(b => b >= 0x80)
+                              + "; equals the original with CRLF turned to LF: " + System.Text.Encoding.Latin1.GetString(stored.Data).Equals(System.Text.Encoding.Latin1.GetString(original).Replace("\r\n", "\n"), StringComparison.Ordinal)
+                            : ""));
+                }
                 else { same++; counts[0]++; }
             }
             foreach (KeyValuePair<string, int[]> kv in byType.OrderBy(k => k.Key))
@@ -268,8 +285,23 @@ namespace Halcyon.Region.Tests.OarCompat
             Dictionary<string, int> objectFailures = new Dictionary<string, int>();
             using (LogCapture log = new LogCapture())
             {
+                IInventoryObjectSerializer serializer = null;
+                if (ProviderRegistry.Instance.TryGet<ISerializationEngine>(out ISerializationEngine engine))
+                    serializer = engine.InventoryObjectSerializer;
                 foreach (KeyValuePair<UUID, byte[]> kv in objectAssets)
                 {
+                    if (serializer != null && serializer.IsValidCoalesced(kv.Value))
+                    {
+                        Bump(objectFailures, "coalesced object asset (a set of objects in one asset)");
+                        continue;
+                    }
+                    if (serializer != null && serializer.IsValidGroup(kv.Value))
+                    {
+                        SceneObjectGroup protobuf = null;
+                        try { protobuf = serializer.DeserializeGroupFromInventoryBytes(kv.Value); } catch (Exception) { }
+                        Bump(objectFailures, protobuf != null ? "binary-form object asset, read by the inventory serializer" : "binary-form object asset, the inventory serializer failed");
+                        continue;
+                    }
                     SceneObjectGroup g = SceneObjectSerializer.FromOriginalXmlFormat(UUID.Zero, Utils.BytesToString(kv.Value));
                     if (g != null) objectOk++;
                     else
@@ -282,9 +314,26 @@ namespace Halcyon.Region.Tests.OarCompat
                 foreach (log4net.Core.LoggingEvent e in log.Events.Where(e => e.Level >= log4net.Core.Level.Error))
                     Bump(objectFailures, "log: " + Normalize(e.RenderedMessage));
             }
-            OarTestData.Say("== object assets (inventory objects): " + objectAssets.Count + "; the original-format object reader reads " + objectOk + ", fails " + objectBad + " ==");
+            OarTestData.Say("== object assets (inventory objects): " + objectAssets.Count + "; XML-form assets read by the original-format object reader " + objectOk + ", failed " + objectBad + " ==");
             foreach (KeyValuePair<string, int> kv in objectFailures)
                 OarTestData.Say("  " + kv.Key + ": " + kv.Value);
+            // where the unreadable object assets fail: the exception's frames (code locations, never content)
+            using (LogCapture frames = new LogCapture())
+            {
+                foreach (KeyValuePair<UUID, byte[]> kv in objectAssets)
+                {
+                    if (SceneObjectSerializer.FromOriginalXmlFormat(UUID.Zero, Utils.BytesToString(kv.Value)) != null)
+                        continue;
+                    log4net.Core.LoggingEvent first = frames.Events.LastOrDefault(e => e.Level >= log4net.Core.Level.Error);
+                    if (first != null)
+                    {
+                        OarTestData.Say("  first unreadable object asset " + kv.Key + ", the exception:");
+                        foreach (string line in (first.RenderedMessage ?? "").Split('\n').Take(8))
+                            OarTestData.Say("    " + System.Text.RegularExpressions.Regex.Replace(line.Trim(), @"[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}", "<uuid>"));
+                    }
+                    break;
+                }
+            }
 
             Assert.That(failure, Is.Null, "the load threw");
         }
