@@ -189,6 +189,9 @@ namespace Halcyon.Physics
             System.Numerics.Vector3 spin = Bodies.GetAngularVelocity(_body);
             float rho = AirDensityAt(centre.Z);
             System.Numerics.Vector3 wind = _scene.AirVelocityAt(centre);
+            Fluid sea = _scene.Sea;
+            bool centreWet = sea.Contains(centre);
+            System.Numerics.Vector3 flow = centreWet ? sea.VelocityAt(centre) : wind;
 
             System.Numerics.Vector3 force = System.Numerics.Vector3.Zero, torque = System.Numerics.Vector3.Zero;
             AirFace[] faces = _airFaces;
@@ -197,22 +200,27 @@ namespace Halcyon.Physics
                 AirFace f = faces[i];
                 System.Numerics.Vector3 r = System.Numerics.Vector3.Transform(f.Centre, rotation) + position - centre;
                 System.Numerics.Vector3 n = System.Numerics.Vector3.Transform(f.Normal, rotation);
-                System.Numerics.Vector3 u = velocity + System.Numerics.Vector3.Cross(spin, r) - wind;
+
+                // a face whose centre is under the sea feels seawater, against the water's own velocity there (both drags of the sea, item 4; Jolt's are in ApplySea)
+                System.Numerics.Vector3 faceAt = centre + r;
+                bool wet = sea.Contains(faceAt);
+                float fluidDensity = wet ? sea.Density : rho;
+                System.Numerics.Vector3 u = velocity + System.Numerics.Vector3.Cross(spin, r) - (wet ? sea.VelocityAt(faceAt) : wind);
                 float un = System.Numerics.Vector3.Dot(u, n);
 
                 System.Numerics.Vector3 ff = System.Numerics.Vector3.Zero;
-                if (un > 0f) ff -= 0.5f * rho * AIR_CP * f.Area * un * un * n;
+                if (un > 0f) ff -= 0.5f * fluidDensity * AIR_CP * f.Area * un * un * n;
 
                 System.Numerics.Vector3 ut = u - un * n;
-                ff -= 0.5f * rho * AIR_CF * f.Area * ut.Length() * ut;
+                ff -= 0.5f * fluidDensity * AIR_CF * f.Area * ut.Length() * ut;
 
                 force += ff;
                 torque += System.Numerics.Vector3.Cross(r, ff);
             }
 
-            System.Numerics.Vector3 relative = velocity - wind;
+            System.Numerics.Vector3 relative = velocity - flow;
             float relativeSpeed = relative.Length();
-            if (_magnusRadius > 0f && relativeSpeed > 1e-3f && spin.LengthSquared() > 1e-6f)
+            if (_magnusRadius > 0f && !centreWet && relativeSpeed > 1e-3f && spin.LengthSquared() > 1e-6f)
             {
                 // Sawicki, Hubbard and Stronge (2003): C_L = 1.5 S for S < 0.1, 0.09 + 0.6 S above, S = r w / v, w the spin across the velocity.
                 System.Numerics.Vector3 axis = System.Numerics.Vector3.Cross(spin, relative);
@@ -240,6 +248,81 @@ namespace Halcyon.Physics
             {
                 float factor = PhysicalGravityFactor(centre.Z);
                 if (Math.Abs(factor - _gravityFactor) > 0.001f) SetBodyGravityFactor(factor);
+            }
+
+            ApplySea(timeStep, sea, centre, velocity, spin);
+        }
+
+        // ---- the sea (ADR physics/0007 item 4) ----
+
+        /// <summary>Jolt's own drag terms in its buoyancy call, at their documented values: they damp the heave the flat sea cannot radiate away (spike S5).</summary>
+        private const float SEA_LINEAR_DRAG = 0.5f, SEA_ANGULAR_DRAG = 0.01f;
+
+        /// <summary>Steps a body in the sea must be still for before it may sleep (1.5 s): a floating body does not sleep while its submerged volume is changing.</summary>
+        private const int SEA_QUIET_STEPS = 100;
+
+        private int _seaQuietSteps;
+        private bool _inSea;
+
+        /// <summary>
+        /// The sea's buoyancy: for a body that touches or is under the sea's surface and has no scripted buoyancy (reading f), Jolt's buoyancy impulse, which clips the body's shape against the surface
+        /// and gives it rho_sea V_submerged g with its two drag terms and the water's velocity: the density it is fed is rho_sea V_displacing / m (reading j: Jolt takes the fluid's density as that ratio
+        /// times m / V_shape), so a hollow prim floats or sinks by its material alone. Called through the body's write lock: the BodyInterface form does nothing in this binding (spike S5).
+        /// </summary>
+        private void ApplySea(float timeStep, Fluid sea, System.Numerics.Vector3 centre, System.Numerics.Vector3 velocity, System.Numerics.Vector3 spin)
+        {
+            WorldBounds bounds = GetWorldBounds();
+            float lowest = bounds.Center.Z - bounds.Extents.Z;
+            _inSea = lowest < sea.SurfacePoint.Z;
+            if (!_inSea)
+            {
+                _seaQuietSteps = 0;
+                return;
+            }
+
+            _seaQuietSteps = velocity.LengthSquared() < 1e-6f && spin.LengthSquared() < 1e-6f ? _seaQuietSteps + 1 : 0;
+
+            if (_properties.Buoyancy != 0f || !(_mass > 0f) || !(_displacedVolume > 0f)) return;
+
+            float ratio = sea.Density * _displacedVolume / _mass;
+            System.Numerics.Vector3 surface = sea.SurfacePoint, normal = sea.SurfaceNormal, current = sea.VelocityAt(centre);
+            System.Numerics.Vector3 gravity = _scene.World.System.Gravity;
+
+            // Jolt scales the buoyancy by the body's own gravity factor (the air's buoyancy and the weight trim are in it); the sea's does not depend on either (ADR item 2: an object with a trim of
+            // 0 is pushed up by its displaced water's weight against none of its own), so the factor is 1 for the call.
+            float factor = _gravityFactor;
+            bool wrapped = Math.Abs(factor - 1f) > 1e-4f;
+            if (wrapped) Bodies.SetGravityFactor(_body, 1f);
+            try
+            {
+                BodyLockInterface locks = _scene.World.System.BodyLockInterface;
+                BodyLockWrite bodyLock;
+                locks.LockWrite(_body, out bodyLock);
+                try
+                {
+                    if (bodyLock.Succeeded)
+                        bodyLock.Body.ApplyBuoyancyImpulse(surface, normal, ratio, SEA_LINEAR_DRAG, SEA_ANGULAR_DRAG, current, gravity, timeStep);
+                }
+                finally
+                {
+                    locks.UnlockWrite(bodyLock);
+                }
+            }
+            finally
+            {
+                if (wrapped) Bodies.SetGravityFactor(_body, factor);
+            }
+        }
+
+        /// <summary>
+        /// A body asleep in the sea that has not been still for <see cref="SEA_QUIET_STEPS"/> steps is woken: Jolt sleeps a body at 3 cm/s, which is above what a floating body settles at (spike S5's
+        /// raft slept 3.6 mm high). Called for a sleeping body.
+        /// </summary>
+        private void KeepFloatingBodyAwake()
+        {
+            if (_inSea && _seaQuietSteps < SEA_QUIET_STEPS && IsFreeDynamic && _properties.Buoyancy == 0f && !IsVehicle)
+            {
+                Bodies.ActivateBody(_body);
             }
         }
     }

@@ -535,6 +535,16 @@ namespace Halcyon.Physics
             return System.Numerics.Vector3.Zero;
         }
 
+        /// <summary>The region's sea as a fluid: salt water to the region's water height, moved by the region's currents (ADR physics/0007 item 4). The one place the sea is made.</summary>
+        internal Fluid Sea
+        {
+            get
+            {
+                float height = RegionSettings != null ? (float)RegionSettings.WaterHeight : 0f;
+                return Fluid.Seawater(height, RegionWaterCurrents);
+            }
+        }
+
         private int _stepSerial;
 
         /// <summary>Counts the steps taken: what the contact callbacks stamp their notes with, so that the simulation thread reads only the ones the step just taken made.</summary>

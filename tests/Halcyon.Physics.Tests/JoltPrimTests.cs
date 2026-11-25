@@ -80,8 +80,9 @@ namespace Halcyon.Physics.Tests
                     map[x, y] = Ground;
             m_scene.TerrainChannel = new Halcyon.Region.Framework.Scenes.TerrainChannel(map);
 
-            // And its region settings (water height, for hovering).
-            m_scene.RegionSettings = new RegionSettings();
+            // And its region settings (water height, for hovering and the sea). The water stands 10 m under the ground: a body resting on land that is exactly at the water's height is in the sea (it
+            // touches the surface), and the tests of land physics are not about that.
+            m_scene.RegionSettings = new RegionSettings { WaterHeight = Ground - 10.0 };
         }
 
         [SetUp]
