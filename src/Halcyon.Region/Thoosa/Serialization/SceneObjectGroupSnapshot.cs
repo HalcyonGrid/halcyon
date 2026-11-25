@@ -157,7 +157,9 @@ namespace Halcyon.Region.Data.Thoosa.Serialization
                     SceneObjectPart childPart = partSnap.ToSceneObjectPart();
 
                     int originalLinkNum = childPart.LinkNum;
-                    sog.AddPart(childPart);
+                    // an object asset may repeat a part's id: the first part of an id is kept
+                    if (!sog.AddPartKeepingFirst(childPart))
+                        continue;
 
                     // SceneObjectGroup.AddPart() tries to be smart and automatically set the LinkNum.
                     // We override that here

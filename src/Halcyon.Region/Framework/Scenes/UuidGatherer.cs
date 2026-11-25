@@ -369,6 +369,7 @@ namespace Halcyon.Region.Framework.Scenes
                     }
                 }
 
+                SceneObjectSerializer.WarnAboutRepeatedParts(objectAsset.FullID, sog);
                 if (sog != null)
                     GatherAssetUuids(sog, assetUuids);
             }

@@ -1631,6 +1631,28 @@ namespace Halcyon.Region.Framework.Scenes
         }
 
         /// <summary>
+        /// How many parts a reader dropped from this object because their id was already held by an earlier part (an object asset that repeats a part's id). Not stored: what is saved holds no repeat.
+        /// </summary>
+        internal int RepeatedPartsDropped { get; set; }
+
+        /// <summary>
+        /// Adds a part read from an object asset, unless a part with its id is already held: the first part of an id is kept and a later one is dropped and counted in <see cref="RepeatedPartsDropped"/>
+        /// (the readers' forgiving form of <see cref="AddPart"/>, which throws on a repeated id).
+        /// </summary>
+        /// <returns>True when the part was added.</returns>
+        internal bool AddPartKeepingFirst(SceneObjectPart part)
+        {
+            if (m_childParts.FindPartByFullId(part.UUID) != null)
+            {
+                RepeatedPartsDropped++;
+                return false;
+            }
+
+            AddPart(part);
+            return true;
+        }
+
+        /// <summary>
         /// Make sure that every non root part has the proper parent root part local id
         /// </summary>
         private void UpdateParentIDs()

@@ -48,6 +48,17 @@ namespace Halcyon.Region.Framework.Scenes.Serialization
         private static readonly ILog m_log = LogManager.GetLogger(MethodBase.GetCurrentMethod().DeclaringType);
         
         /// <summary>
+        /// Says, in one warning, that an object asset repeated a part's id and the later parts were dropped (<see cref="SceneObjectGroup.RepeatedPartsDropped"/>). The readers do not know the asset's
+        /// id; the caller that does (a rez from a prim's contents, a save gathering assets, an archive load) calls this once for the asset it read. Nothing is said for an object that repeats nothing.
+        /// </summary>
+        internal static void WarnAboutRepeatedParts(UUID assetId, SceneObjectGroup read)
+        {
+            if (read != null && read.RepeatedPartsDropped > 0)
+                m_log.WarnFormat("[SERIALIZER]: Object asset {0} repeats a part's id: the first part of each id is kept and {1} later {2} dropped.",
+                    assetId, read.RepeatedPartsDropped, read.RepeatedPartsDropped == 1 ? "part was" : "parts were");
+        }
+
+        /// <summary>
         /// Deserialize a scene object from the original xml format
         /// </summary>
         /// <param name="serialization"></param>
@@ -110,10 +121,13 @@ namespace Halcyon.Region.Framework.Scenes.Serialization
                     reader = new XmlTextReader(sr);
                     SceneObjectPart part = SceneObjectPart.FromXml(reader);
                     linkNum = part.LinkNum;
-                    sceneObject.AddPart(part);
-                    part.LinkNum = linkNum;
-                    part.TrimPermissions();
-                    part.StoreUndoState();
+                    // an object asset may repeat a part's id: the first part of an id is kept
+                    if (sceneObject.AddPartKeepingFirst(part))
+                    {
+                        part.LinkNum = linkNum;
+                        part.TrimPermissions();
+                        part.StoreUndoState();
+                    }
                     reader.Close();
                     sr.Close();
                 }
@@ -235,13 +249,16 @@ namespace Halcyon.Region.Framework.Scenes.Serialization
                     SceneObjectPart part = SceneObjectPart.FromXml(reader);
 
                     int originalLinkNum = part.LinkNum;
-                    sceneObject.AddPart(part);
-                    // SceneObjectGroup.AddPart() tries to be smart and automatically set the LinkNum.
-                    // We override that here
-                    if (originalLinkNum != 0)
-                        part.LinkNum = originalLinkNum;
+                    // an object asset may repeat a part's id: the first part of an id is kept
+                    if (sceneObject.AddPartKeepingFirst(part))
+                    {
+                        // SceneObjectGroup.AddPart() tries to be smart and automatically set the LinkNum.
+                        // We override that here
+                        if (originalLinkNum != 0)
+                            part.LinkNum = originalLinkNum;
 
-                    part.StoreUndoState();
+                        part.StoreUndoState();
+                    }
                     reader.Close();
                     sr.Close();
                 }

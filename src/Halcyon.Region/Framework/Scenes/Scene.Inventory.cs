@@ -3808,7 +3808,7 @@ namespace Halcyon.Region.Framework.Scenes
                     //
                     itemId = item.ID;
                 }
-                return this.DoDeserializeGroup(item.ID, rezAsset.Data);
+                return this.DoDeserializeGroup(item.ID, rezAsset.FullID, rezAsset.Data);
             }
 
             // else asset could not be loaded
@@ -3869,7 +3869,7 @@ namespace Halcyon.Region.Framework.Scenes
                 {
                     if (!attachment)
                     {
-                        CoalescedObject obj = this.DoDeserializeCoalesced(itemId, rezAsset.Data);
+                        CoalescedObject obj = this.DoDeserializeCoalesced(itemId, rezAsset.FullID, rezAsset.Data);
 
                         //rez coalesced object
                         success = this.RezCoalescedObject(remoteClient, itemID, obj, RayEnd,
@@ -3885,7 +3885,7 @@ namespace Halcyon.Region.Framework.Scenes
                 else
                 {
                     //rez single group
-                    SceneObjectGroup group = this.DoDeserializeGroup(itemId, rezAsset.Data);
+                    SceneObjectGroup group = this.DoDeserializeGroup(itemId, rezAsset.FullID, rezAsset.Data);
 
                     group.DisableUpdates = !allowUpdates;
 
@@ -4000,14 +4000,14 @@ namespace Halcyon.Region.Framework.Scenes
 
             if ((unpackedGroup==null) && item.ContainsMultipleItems)
             {
-                CoalescedObject obj = this.DoDeserializeCoalesced(itemId, rezAsset.Data);
+                CoalescedObject obj = this.DoDeserializeCoalesced(itemId, rezAsset.FullID, rezAsset.Data);
                 //restore (rez) coalesced object
                 success = this.RestoreCoalescedObject(remoteClient, userInfo, obj, itemID, item, groupID);
             }
             else
             {
                 //rez single group
-                SceneObjectGroup group = (unpackedGroup == null) ? this.DoDeserializeGroup(itemId, rezAsset.Data) : unpackedGroup;
+                SceneObjectGroup group = (unpackedGroup == null) ? this.DoDeserializeGroup(itemId, rezAsset.FullID, rezAsset.Data) : unpackedGroup;
                 Vector3 pos = group.RootPart.GroupPositionNoUpdate;
                 bool attachment = group.IsAttachment;
                 uint attachPoint = group.AttachmentPoint;
@@ -4091,7 +4091,7 @@ namespace Halcyon.Region.Framework.Scenes
             return success;
         }
 
-        private SceneObjectGroup DoDeserializeGroup(UUID itemId, byte[] bytes)
+        private SceneObjectGroup DoDeserializeGroup(UUID itemId, UUID assetId, byte[] bytes)
         {
             SceneObjectGroup grp;
             ISerializationEngine engine;
@@ -4106,6 +4106,7 @@ namespace Halcyon.Region.Framework.Scenes
                 grp = SceneObjectSerializer.FromOriginalXmlFormat(itemId, xmlData);
             }
 
+            SceneObjectSerializer.WarnAboutRepeatedParts(assetId, grp);
             ResetGroupAfterDeserialization(itemId, grp);
 
             return grp;
@@ -4128,7 +4129,7 @@ namespace Halcyon.Region.Framework.Scenes
             return Utils.BytesToString(bytes).Contains("<ColObjectMember", StringComparison.Ordinal);
         }
 
-        private CoalescedObject DoDeserializeCoalesced(UUID itemId, byte[] bytes)
+        private CoalescedObject DoDeserializeCoalesced(UUID itemId, UUID assetId, byte[] bytes)
         {
             CoalescedObject cobj;
             ISerializationEngine engine;
@@ -4145,6 +4146,7 @@ namespace Halcyon.Region.Framework.Scenes
 
             foreach (var grp in cobj.Groups)
             {
+                SceneObjectSerializer.WarnAboutRepeatedParts(assetId, grp);
                 ResetGroupAfterDeserialization(itemId, grp);
             }
 
@@ -4283,7 +4285,7 @@ namespace Halcyon.Region.Framework.Scenes
 
                     if (item.ContainsMultipleItems)
                     {
-                        cobj = this.DoDeserializeCoalesced(item.ItemID, rezAsset.Data);
+                        cobj = this.DoDeserializeCoalesced(item.ItemID, rezAsset.FullID, rezAsset.Data);
                         foreach (var subGrp in cobj.Groups)
                         {
                             totalLandImpact += subGrp.LandImpact;
@@ -4298,7 +4300,7 @@ namespace Halcyon.Region.Framework.Scenes
                     }
                     else
                     {
-                        grp = this.DoDeserializeGroup(item.ItemID, rezAsset.Data);
+                        grp = this.DoDeserializeGroup(item.ItemID, rezAsset.FullID, rezAsset.Data);
                         totalLandImpact = grp.LandImpact;
                         isTemp = (grp.RootPart.GetEffectiveObjectFlags() & PrimFlags.TemporaryOnRez) != 0;
                         allGroups.Add(grp);

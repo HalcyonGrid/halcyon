@@ -326,7 +326,7 @@ namespace Halcyon.Region.CoreModules.World.Archiver
                             }
                             else
                             {
-                                SceneObjectGroup inventoryObject = DeserializeObject(part.OwnerID, item.ItemID, asset.Data);
+                                SceneObjectGroup inventoryObject = DeserializeObject(part.OwnerID, item.ItemID, asset.FullID, asset.Data);
                                 if (inventoryObject != null)
                                     ScanObjectForAssetCreatorIDs(inventoryObject);
                             }
@@ -464,7 +464,7 @@ namespace Halcyon.Region.CoreModules.World.Archiver
             }
         }
 
-        private SceneObjectGroup DeserializeObject(UUID ownerID, UUID itemId, byte[] bytes)
+        private SceneObjectGroup DeserializeObject(UUID ownerID, UUID itemId, UUID assetId, byte[] bytes)
         {
             SceneObjectGroup grp;
 
@@ -478,6 +478,7 @@ namespace Halcyon.Region.CoreModules.World.Archiver
                 string xmlData = Utils.BytesToString(bytes);
                 grp = SceneObjectSerializer.FromOriginalXmlFormat(itemId, xmlData);
             }
+            SceneObjectSerializer.WarnAboutRepeatedParts(assetId, grp);
             ResetGroupAfterDeserialization(ownerID, itemId, grp);
 
             return grp;
@@ -807,7 +808,7 @@ namespace Halcyon.Region.CoreModules.World.Archiver
             }
             else
             {
-                SceneObjectGroup inventoryObject = DeserializeObject(part.OwnerID, item.ItemID, asset.Data);
+                SceneObjectGroup inventoryObject = DeserializeObject(part.OwnerID, item.ItemID, asset.FullID, asset.Data);
                 if ((inventoryObject != null) && FilterObjectByCreators(inventoryObject, ownerID, depth + 1))
                 {
                     if (m_debugOars >= 1)
