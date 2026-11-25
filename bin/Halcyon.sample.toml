@@ -535,6 +535,18 @@
     # var_direction = 0.0
     # rate_change   = 1.0
 
+    # These settings are specific to the ZephyrWind plugin (the default). They are
+    #  speeds in metres a second, and objects feel them: the wind blows light and
+    #  falling things, and the sea's currents carry what floats in it. The values
+    #  shown are the defaults: a wind of 1.0 to 2.0 m/s and currents of 0 to about
+    #  0.4 m/s. (Before they were 0 to 11.7 and 0 to 3.) A value you set here is kept.
+    # avg_strength       = 1.5
+    # var_strength       = 0.4
+    # avg_direction      = 0.0
+    # var_direction      = 30.0
+    # avg_water_strength = 0.2
+    # var_water_strength = 0.2
+
     # This setting is specific to the SimpleRandomWind plugin.
     # Adjusts wind strength. 0.0 = no wind, 1.0 = normal wind.  Default is 1.0
     strength = 1.0

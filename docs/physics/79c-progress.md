@@ -7,7 +7,7 @@ Branch `brief79c`, from `modernize/dotnet11` at `8ff601d5`. One commit per stage
 | Stage | State | Commit |
 | --- | --- | --- |
 | 1 names proposed | done | see `git log` |
-| 2 every wind plugin feeds the physics; default wind; currents' strength a setting | open | |
+| 2 every wind plugin feeds the physics; default wind; currents' strength a setting | done | see `git log` |
 | 3 sleep rule, load cadence, gauge | open | |
 | 4 per-object controls (members 32 to 37), hal functions, round-trip test | open | |
 | 5 operator controls: route, CLI, openapi | open | |
@@ -38,8 +38,10 @@ Notes for the owner:
 
 ## Findings and open points
 
-(none yet)
+- Stage 2: `JoltScene.AirVelocityAt` reads the ground field up to water + the cell's top + its range (at least 15 m), the field aloft above (a point under the water reads the ground field; the sea's own flow is the currents). `CellField` is the one bilinear reading, shared with `Fluid`. `PhysicsWindFeed` (Region) is what the two single-field plugins send (aloft = ground, a zero currents array, zero ranges and tops: a vehicle that reacts to wind needs all three arrays, so **vehicles under ConfigurableWind/SimpleRandomWind now get that plugin's wind, they got none before**). `JoltScene.WindVelocityAt` is a public read for tests and region checks (not a script function).
+- Zephyr defaults: avg_strength 1.5, var_strength 0.4 (measured 1.03 to 1.97 m/s over the cycle); currents are `avg_water_strength` 0.2 + `var_water_strength` 0.2 (settings; was fixed 1 and 2). ConfigurableWind's own defaults (5 / 5, up to 11.7 m/s) are **unchanged** and now reach the physics: owner to decide whether they come down too.
+- Shell note: a command that mixes a heredoc and git is refused as too complex in this worktree; use separate calls.
 
 ## Next step
 
-Stage 2.
+Stage 3: the sleep rule and the load cadence (`JoltPrim.air.cs` `ApplyAir`; a gauge in the physics metrics class, `docs/metrics.md`).

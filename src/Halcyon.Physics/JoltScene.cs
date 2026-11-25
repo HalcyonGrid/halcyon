@@ -528,11 +528,31 @@ namespace Halcyon.Physics
         }
 
         /// <summary>
-        /// The air's velocity at a point, m/s: the input of the air model's wind. Zero until the wind brief feeds it the region's field (ADR physics/0007 item 6); the air is still.
+        /// The air's velocity at a point, m/s: the input of the air model's wind (ADR physics/0007 item 6), the region's wind field as the vehicles read it
+        /// (<c>VehicleDynamics.BuildWindData</c>): the ground field up to the water's height + the cell's highest terrain + its range (at least 15 m), the field aloft above it, each read
+        /// bilinearly from the four cells round the point; no height profile. A point under the water's surface reads the ground field too (the sea's own flow is the currents, read through
+        /// <see cref="Sea"/>). Zero while no field has been given: the air is still.
         /// </summary>
         internal System.Numerics.Vector3 AirVelocityAt(System.Numerics.Vector3 position)
         {
-            return System.Numerics.Vector3.Zero;
+            LibreMetaverse.Vector2[] ground = RegionWindGround, aloft = RegionWindAloft;
+            if (ground == null && aloft == null) return System.Numerics.Vector3.Zero;
+
+            int cell = CellField.CellOf(position.Y) * CellField.Cells + CellField.CellOf(position.X);
+            float[] ranges = RegionTerrainRanges, tops = RegionTerrainMaxHeights;
+            float range = Math.Max(ranges != null && cell < ranges.Length ? ranges[cell] : 0f, 15f);
+            float top = tops != null && cell < tops.Length ? tops[cell] : 0f;
+            float water = RegionSettings != null ? (float)RegionSettings.WaterHeight : 0f;
+            float boundary = water + top + range;
+
+            return CellField.Sample(position.Z <= boundary ? ground : aloft, position);
+        }
+
+        /// <summary>The wind at a point of the region (region coordinates, m), m/s: what the air model's bodies feel there. For tests and the region's own checks; nothing in a script reads it.</summary>
+        public LibreMetaverse.Vector3 WindVelocityAt(LibreMetaverse.Vector3 position)
+        {
+            System.Numerics.Vector3 v = AirVelocityAt(new System.Numerics.Vector3(position.X, position.Y, position.Z));
+            return new LibreMetaverse.Vector3(v.X, v.Y, v.Z);
         }
 
         /// <summary>The region's sea as a fluid: salt water to the region's water height, moved by the region's currents (ADR physics/0007 item 4). The one place the sea is made.</summary>
