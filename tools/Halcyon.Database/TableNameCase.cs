@@ -102,6 +102,41 @@ namespace Halcyon.Database
             return twins.Count == 0 ? null : Message(schema, twins, setting);
         }
 
+        private static readonly Regex MissingTableMessage = new Regex("^Table '([^']+)' doesn't exist", RegexOptions.Compiled);
+
+        /// <summary>The table a "Table 'schema.name' doesn't exist" error (1146) names, without its schema; null for any other message.</summary>
+        public static string MissingTable(string message)
+        {
+            if (message == null)
+                return null;
+
+            Match match = MissingTableMessage.Match(message);
+            if (!match.Success)
+                return null;
+
+            string qualified = match.Groups[1].Value;
+            return qualified.Substring(qualified.LastIndexOf('.') + 1);
+        }
+
+        /// <summary>
+        /// The sentence added to the "table doesn't exist" hint when the schema holds the missing table under a name that differs only in letter case; null when it does not
+        /// (or when the names of the schema are not known).
+        /// </summary>
+        public static string HintSentence(string missing, IEnumerable<string> schemaTables)
+        {
+            if (missing == null || schemaTables == null)
+                return null;
+
+            IReadOnlyList<CaseTwin> twins = Find(new[] { missing }, schemaTables);
+            if (twins.Count == 0)
+                return null;
+
+            CaseTwin twin = twins[0];
+            return "The schema holds a table '" + twin.Found + "', which differs from the missing '" + twin.Expected + "' only in letter case: a server whose lower_case_table_names is 0 compares table names case-sensitively and "
+                + "treats them as different tables (a dump made on a Windows server keeps them in lower case). Rename it, after a backup: RENAME TABLE "
+                + SchemaInstaller.Quote(twin.Found) + " TO " + SchemaInstaller.Quote(twin.Expected) + "; (docs/database.md, Table names and letter case).";
+        }
+
         /// <summary>The server's <c>lower_case_table_names</c>.</summary>
         public static int LowerCaseTableNames(MySqlConnection connection)
         {
