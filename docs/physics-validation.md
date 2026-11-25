@@ -523,3 +523,33 @@ The record's table (item 10). "Second Life" is what the earlier checks measured 
     prim of a preset material does not turn the preset into a custom one.
 46. **Stored objects.** Take a physical object with a scripted buoyancy, a vehicle, a hovering force and a material of its own into inventory, rez it, export it in an OAR, import it elsewhere, duplicate it, make it
     phantom and solid again, and restart the region. *Expect:* after ten seconds each behaves as an object that was never stored. A prim that is not physical and goes phantom keeps what it was given.
+
+## Realistic physics: the wind (brief 79c, ADR physics/0007 item 6)
+
+The air model of the section above has a wind now: Zephyr's field, low by default, felt by every physical object that is not a vehicle, with a sleep rule so a resting body is not woken for nothing, a load cadence for the air's forces and fine controls a script
+may set. Where this section and the "Realistic physics: the world" section differ on the wind, this one is right.
+
+### How far Second Life is from reality: the wind rows
+
+| Quantity | Second Life | Real world | Halcyon last release | Halcyon before this change | Halcyon after |
+| --- | --- | --- | --- | --- | --- |
+| Wind on objects | not measured | yes | none (the viewer's wind only) | none | Zephyr's field, 1.0 to 2.0 m/s by default: a falling wood sheet (0.5 x 0.5 x 0.01 m) from 30 m lands 0.09 m further downwind at 2 m/s, a balloon drifts 8.5 m in 6 s at 2 m/s |
+| A resting body in a wind | not measured | held by friction until the push exceeds it | none | none | stays asleep while 1/2 rho Cp A_max w^2 is under mu m g; at 2 m/s nothing of 1250 bodies moved, at 20 m/s the light boxes moved 5.7 m on average and the wooden ones 0.04 m |
+| The sea's current | not measured | 0.1 to 1 m/s typical (unsourced) | constant 1 + 2 x an offset (0 to 3 m/s) | the same | 0.2 + 0.2 x an offset (a setting) |
+| Cost of 1250 bodies at 2 m/s, a whole physics step | not measured | - | - | - | 0.83 ms with the sleep rule, 7.81 ms with the wind keeping every body awake (this machine, a debug build); 1000 falling boxes 5.93 ms with the air's forces every step and 3.63 ms every 8 steps |
+
+### Checks
+
+The numbers are from the unit tests in `tests/Halcyon.Physics.Tests` and `tests/Halcyon.Region.Tests`; no viewer was used. The check numbers follow the world section's.
+
+47. **The default wind.** In a region with the default `[Wind]`, drop a light sheet (0.5 m, 1 cm thick, density 600) from 30 m and let a balloon (a 1 m prim of density 1.2 with `llSetBuoyancy(1.0)`) hang at 40 m. *Expect:* the sheet lands a few
+    centimetres to a few decimetres downwind of where it would in still air, the balloon drifts several metres in a few seconds with the wind (clouds and trees in the viewer move the same way), resting boxes and sheets on the ground do not move. *Tune:* `[Wind] avg_strength`, `var_strength`.
+48. **A gale.** `halcyon-admin running-region wind <region id> --avg-strength 20 --var-strength 0`. *Expect:* within about three seconds light resting boxes (density 50) slide and tip downwind, wooden boxes stay, a flat resting sheet stays (the wind meets its edge), balloons go
+    downwind fast; set it back (`--avg-strength 1.5 --var-strength 0.4`) and the boxes that moved settle and sleep again. *Tune:* the sleep rule (`WakeIfTheWindPushesHarderThanWhatHolds` in `JoltPrim.air.cs`).
+49. **Opting out and tuning.** In a script of a balloon, `halSetFeelsWind(FALSE)`: *expect* it falls (nothing floats it) and the wind does not blow it; set it `TRUE` and it floats and drifts again. `halSetAirPressureCoefficient(4.0)` on a falling cube slows it to half its
+    terminal speed (1 / sqrt 4); `halSetWaterDrag(0.0)` on a block floating in a current leaves it where it floats; `halSetRollingResistance(0.005)` on a wooden ball on a soft floor rolls it ten times as far; `halSetMagnus(FALSE)` on a spun ball makes it go straight. `halGetFeelsWind()`
+    and the other getters read back what was set; `HAL_DEFAULT` returns a multiple to 1.
+50. **The sea's current.** In a region with water, a floating wooden block drifts slowly with the default currents (0.2 + 0.2 m/s) and faster with `--avg-water-strength 1`. *Expect:* the same bobbing and settling as before; a block with `halSetFeelsWind(FALSE)` still floats.
+51. **Stored controls.** Set several of the controls on an object, take it into inventory, rez it, export it in an OAR and import it, duplicate it. *Expect:* each copy behaves as the original (the controls are stored with the object).
+52. **The load.** Rez a thousand light boxes in the air at once, with the region's metrics read (`halcyon.physics.air.interval`). *Expect:* the interval rises from 1 only if the physics frames take over 15 ms on average, and returns to 1 when the load goes; resting boxes cost almost nothing.
+    *Tune:* `AirCadence` (`WindowFrames`, `BudgetMilliseconds`).
