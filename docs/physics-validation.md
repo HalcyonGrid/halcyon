@@ -594,3 +594,27 @@ The record's table (item 10), with what is measured on this branch. "Today" is t
     steadily and stops, in about a second from 5 m/s. *Tune:* the push is `KickOrRideOnPrim` in `JoltCharacter.cs` (the shoes' row of `Material.cs` is its grip); the weight guard is `WEIGHT_MAX_SPEED_CHANGE`.
 58. **Falling.** Fall from a few hundred metres (a prim platform at 500 m, step off). *Expect:* a speed that climbs and settles near 58 m/s at the ground, not 55; a jump or a fall of a few metres is not slowed
     noticeably; flying and walking feel nothing. *Tune:* `ApplyFallingDrag` in `JoltCharacter.cs`.
+
+## Large link sets and the 256-hull cap (brief 85)
+
+Halcyon announces no limit on the prims of a link set and refuses no link: the limit is the viewer's own (10000 prims outside Second Life), and what a large set costs. The cost of making it is
+linear in its size now (the physics engine works the root's mass out once for a link, and the scene numbers, boxes and weighs the prims once); a set at rest costs the step nothing at any size
+([upgrading.md](upgrading.md#linking-a-very-large-set-is-fast-and-a-link-past-the-256-hull-cap-alerts-once-with-a-count-handoff-brief-85) has the numbers).
+
+The one limit on what the engine simulates is **256 convex hulls in the body of a physical object**. It is counted in hulls, **not in parts**: a box is one hull, a hollowed box is 22 (so 11 of them
+reach it), a mesh part can be many; and only a physical object has it (a static or kinematic set has no cap, and a physical set of any size has the first 256 hulls in its body). Past it:
+
+- a child **linked** onto a physical root stays in the link set and is left out of the body (it has no collision and no mass; which children are out is link order, nothing is evicted later);
+  the owner gets **one** alert for the link, counting the parts left out, and the object stays physical;
+- **making** an object physical when its whole set has more than 256 hulls is refused whole, with one alert (`(257 of 256 convex hulls)`), and the object stays as it was;
+- a stored physical object over the cap **rezzes** with its first 256 hulls and the rest left out, without an alert (nobody is there to read it).
+
+### Checks
+
+59. **A very large link.** Rez 1000 small non-physical boxes in a cube (then 5000), select them all and Link. *Expect:* the link finishes in a second or two, not minutes; every prim is in the set
+    (the Edit floater counts them); the region's time dilation stays at 1.0 while it runs and after. *Tune:* nothing; the cost is in the engine's `UpdateMassAndInertia` and the scene's `LinkOtherGroupsPrimsToThisGroup`.
+60. **A physical set past the cap.** Link 300 physical boxes (0.5 m) to a physical root. *Expect:* one alert naming 44 parts left out; the object stays ticked Physical (and `llGetStatus(STATUS_PHYSICS)` is
+    `TRUE`); it falls and comes to rest as a block of 256 boxes; the last 44 parts in link order have no collision and no weight (the object weighs 256 boxes) and are still linked and visible.
+    Take it into inventory and rez it: it comes back physical with the same 256 hulls. *Tune:* `MAX_DYNAMIC_COMPLEXITY` in `JoltPrim.cs` (a rebuild).
+61. **Making too many physical at once.** Link 257 non-physical boxes and tick Physical. *Expect:* one alert, `Object was too complex to be made physical: (257 of 256 convex hulls)`, the object stays
+    unticked and static, and after unlinking one box it can be made physical.
