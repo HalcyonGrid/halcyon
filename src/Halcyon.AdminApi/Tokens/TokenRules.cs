@@ -406,7 +406,7 @@ namespace Halcyon.AdminApi.Tokens
                 lock (s_namedRemoved)
                     first = s_namedRemoved.Add(removed);
                 if (first)
-                    m_log.WarnFormat("[ADMIN API]: A token names the scope {0}, which was removed with the remote console (ADR 0037): ignored. The token works for the scopes it has left; make a new one with the typed routes' scopes (docs/website-toolkit/admin-api.md).", removed);
+                    m_log.WarnFormat("[ADMIN API]: A token names the scope {0}, which was removed with the remote console (ADR 0037): ignored. The token works for the scopes it has left; make a new one with the typed routes' scopes (docs/admin-api.md).", removed);
             }
 
             return AdminScopes.WithoutRemoved(scopes);

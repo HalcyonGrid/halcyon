@@ -18,7 +18,7 @@ using NUnit.Framework;
 namespace Halcyon.IntegrationTests
 {
     /// <summary>
-    /// The recipe in <c>docs/website-toolkit/admin-api.md</c> (handoff brief 43 stage 5): the website toolkit's grid manager does three things, <c>alert general</c>, restart and quit, and does
+    /// A website toolkit's grid manager (handoff brief 43 stage 5) does three things, <c>alert general</c>, restart and quit, and does
     /// them now as typed calls with a service token that holds <c>announce:write</c>, <c>process:control</c> and <c>diagnostics:read</c> and nothing else (above all not the console scope,
     /// which no longer exists). Against the real simulator, with the grid servers, MySQL and a Valkey container for the tokens, and an account that holds the <c>administrator</c> template as the
     /// recipe tells the operator to make it. The token is made once and works on the process the supervisor starts after the restart, because the tokens are in the shared store.

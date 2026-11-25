@@ -98,8 +98,8 @@ administered through the **admin API**: HTTP and JSON under `/v1`, on a listener
 (`[AdminApi] enabled = true`; `127.0.0.1:9701` unless `listen` says otherwise), with bearer tokens that can be revoked at once.
 A grid needs a Valkey or Garnet server for the tokens and the other shared state (`[SharedStore] connection`); a single user server can use the
 default in-process store. [docs/admin-api.md](docs/admin-api.md) has the setup, `curl` and PowerShell examples,
-troubleshooting and an operator's checklist. A grid whose website toolkit used the old remote admin must change its grid
-manager: [docs/website-toolkit/admin-api.md](docs/website-toolkit/admin-api.md) says how.
+troubleshooting and an operator's checklist. A grid whose tooling used the old remote admin must change its grid
+manager: [docs/admin-api.md](docs/admin-api.md) and the [upgrade guide](docs/upgrading.md) say how.
 
 Settings that used to name DLLs or caches to load (`asset_database`, `clientstack_plugin`,
 `inventory_plugin`, `storage_plugin` and so on) no longer select anything and are ignored with one warning each at start-up;
@@ -130,7 +130,6 @@ See [ADR 0012](docs/adr/0012-no-runtime-plugin-loading.md).
 | `docs/admin-api.md` | The `/v1` admin API, which replaced the remote console, the XML-RPC remote admin and their JWTs (ADR 0019): concepts, token store setup, examples, troubleshooting, operator's checklist |
 | `docs/setting-up-a-grid.md` | Setting up a grid with `halcyon-admin grid init`: what you bring, the answers, what it does in order, the limited account, the first administrator, the secrets, the Compose project and the systemd units, and what it does by hand |
 | `docs/admin-cli.md` | `halcyon-admin`, the command-line client of the admin API: connection, tokens and secrets, output and exit codes, every command with examples |
-| `docs/website-toolkit/` | Recipes for the website toolkit's authors and operators; `admin-api.md` moves its grid manager from the removed remote admin to the admin API |
 | `docs/containers.md` | The container images, the health endpoints, configuration and what a process writes |
 | `docs/developing.md` | Running a grid while you work: the developer grid, one service on the host, the debugger, hot reload |
 | `docs/architecture.md`, `docs/configuration.md`, `docs/database.md` | The processes and the code's structure; every setting; creating the databases |

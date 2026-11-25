@@ -8,8 +8,7 @@ The command-line client for all of it is [halcyon-admin](admin-cli.md).
 
 Where to start: [concepts](#concepts) for what a token is; [setting up the token store](#setting-up-the-token-store) (a grid needs
 one); [examples](#examples) with `curl` and PowerShell; [troubleshooting](#troubleshooting); the
-[operator's checklist](#operators-checklist). The website toolkit's grid manager has a recipe of its own:
-[website-toolkit/admin-api.md](website-toolkit/admin-api.md).
+[operator's checklist](#operators-checklist).
 
 ## Concepts
 

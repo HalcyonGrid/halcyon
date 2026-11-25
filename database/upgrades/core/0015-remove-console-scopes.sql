@@ -11,7 +11,7 @@
 --
 -- Nothing else changes: no table, no column, no other grant and no template of its own (the two built-in templates are in the code). It cannot revoke a token (a token is in the shared
 -- store, not here): a token issued before this upgrade that still names one of the scopes keeps working for the scopes it has left, and is read back without them (the process logs each
--- removed name once); make a new service token with the typed routes' scopes (docs/website-toolkit/admin-api.md). A grant row it did not find (a hand-written one) is read by the API
+-- removed name once); make a new service token with the typed routes' scopes (docs/admin-api.md). A grant row it did not find (a hand-written one) is read by the API
 -- as a name this version does not know and ignored, naming it once in the log.
 -- Safe to run more than once: a second run finds no row to delete.
 

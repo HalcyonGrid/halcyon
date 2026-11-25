@@ -41,8 +41,7 @@ removed (ADR 0019 point 8). The simulator, the user server and the grid server h
 administered at its console. Each process serves the route groups for what it owns (`GET /v1/capabilities`): the user server
 `auth` and `tokens` (and the account, access and region-definition routes); the grid server and a region `tokens` and the typed operations (`process`, `jobs`, `events`, `diagnostics`, and a region's `running-regions`), which act on the process that answers. The bearer tokens are kept in a store (`token_store`): in the
 process, or, for a grid, in a Valkey or Garnet server that every hosting process shares, so a login on the user server works on every
-region and a revoke is seen by all at once. **There is no remote console** (ADR 0019 Amendment 3): every operator task has a typed route with a scope of its own (ADR 0037, [admin-operations.md](admin-operations.md)), and the console of a process is its developer's terminal. The website toolkit's grid manager reaches a region through three of them
-([website-toolkit/admin-api.md](website-toolkit/admin-api.md)).
+region and a revoke is seen by all at once. **There is no remote console** (ADR 0019 Amendment 3): every operator task has a typed route with a scope of its own (ADR 0037, [admin-operations.md](admin-operations.md)), and the console of a process is its developer's terminal. A website toolkit's grid manager reaches a region through three of them.
 
 ### Who talks to whom
 

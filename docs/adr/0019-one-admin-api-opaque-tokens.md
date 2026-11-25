@@ -177,7 +177,7 @@ it is not where the API ends. Points 1 to 8 stand; this amendment says what the 
    once the typed routes serve that website. The login scope table still gives it to god level 250 and above; brief 43 reconsiders
    that with its audit. `console:read` has a smaller reach (it reads what the process writes to its console, which may name
    avatars and addresses) and goes with the setting.
-4. **The toolkit's recipe moves to the typed routes** when they exist: `docs/website-toolkit/admin-api.md` (handoff brief 10 stage 6
+4. **The toolkit's recipe moves to the typed routes** when they exist: a recipe for a website toolkit's grid manager (handoff brief 10 stage 6
    and brief 09 part 2) is written for the passthrough and updated, by brief 43, to the typed announce and region-lifecycle calls,
    with service tokens holding `announce:write` and `regions:write` and not `console:execute`.
 5. **What stays console-only** is decided command by command in brief 43 and written down in `docs/admin-operations.md` and
@@ -226,7 +226,7 @@ changed no product code:
   Garnet, `noeviction`, persistence, passwords from the environment or a file, the Compose test grid's `valkey` service and what a
   real deployment changes, and why the `memory` store is for a single instance only), `curl` and PowerShell examples,
   troubleshooting and an operator's checklist.
-- [docs/website-toolkit/admin-api.md](../website-toolkit/admin-api.md): the recipe for the website toolkit's grid manager, the
+- A recipe for a website toolkit's grid manager (kept outside this repository), the
   replacement point 6 and the Consequences promised: its three actions as one `POST /v1/console/commands` each, to the region's own
   admin API address, with a service token holding only `console:execute`; its lifetime and rotation; revocation; the old-to-new
   call table; a VB.NET client.
@@ -262,5 +262,5 @@ The RESP store this record introduced is now a component of the whole grid ([ADR
 Amendment 2 decided it; stage 5 of handoff brief 43 did it, after checking that no operator task was console-only ([ADR 0037](0037-typed-operations-in-the-admin-api.md), "Stage 5 as built"; [docs/admin-operations.md](../admin-operations.md)). **`POST /v1/console/commands` and `GET /v1/console/stream` are gone on every process, the scopes `console:execute` and `console:read` no longer exist, and `[AdminApi] console_passthrough` is ignored with one warning for one release.** This supersedes everything above that says the routes are served, that `console_passthrough` switches them, that `console:execute` is equivalent to every scope and should rarely be granted, that the console stream is the operator's terminal, and the "Review fixes to the console routes" (they fixed what is deleted); those paragraphs stay as the record of what was built and why it was removed. Points 1 to 8 stand otherwise.
 
 - **Core upgrade 15** deletes the grants and the custom templates' rows of both scopes (core upgrade 7, which granted them once to every account of god level 250 or more, is frozen). A token or a template that still names one is read back without it, with one log line.
-- The website toolkit's recipe is three typed calls with `announce:write`, `process:control` and `diagnostics:read`; its old token must be replaced ([docs/website-toolkit/admin-api.md](../website-toolkit/admin-api.md), [docs/upgrading.md](../upgrading.md#the-remote-console-is-removed-handoff-brief-43-stage-5)).
+- The website toolkit's recipe is three typed calls with `announce:write`, `process:control` and `diagnostics:read`; its old token must be replaced ([docs/upgrading.md](../upgrading.md#the-remote-console-is-removed-handoff-brief-43-stage-5)).
 - The local console of each process is unchanged: it is the developer's tool at a terminal, and nothing remote reaches it.
