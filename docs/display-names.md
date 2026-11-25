@@ -112,7 +112,7 @@ script asks for it by name; `llKey2Name`, `llDetectedName` and `llGetObjectDetai
 ### What a script sees
 
 Owner decision (2026-11-20): `llGetDisplayName` and `llRequestDisplayName` answer the display name, as Second Life does, and `llGetUsername` and `llRequestUsername` its user name (lower case, `first.last`).
-They were the legacy name before ([upgrading.md](upgrading.md#lsl-names-llgetdisplayname-and-llgetusername-answer-what-second-life-answers)). Levels as above: the wiki is **Documented** (the LSL wiki pages
+They were the legacy name before ([upgrading.md](upgrading.md#lsl-names-llgetdisplayname-and-llgetusername-answer-what-second-life-answers-script-visible-nothing-to-run)). Levels as above: the wiki is **Documented** (the LSL wiki pages
 `llGetDisplayName`, `llRequestDisplayName`, `llGetUsername` and `llRequestUsername`, read 2026-11-20); nothing here is **Measured** yet (the check request `20-lsl-names` is written).
 
 | Function | What it answers | Level |

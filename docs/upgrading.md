@@ -241,7 +241,11 @@ Every change a script can see, grouped, one line each, with the item that holds 
 - **Mass comes from the appearance sliders**: 67.8 kg with every slider in the middle, 22.7 kg at the minimum, 166.3 kg at the maximum (`llGetObjectMass(avatar)` was 94.43 kg for each metre of height, 150 kg at 1.59 m; before that about 9 kg, [item](#lsl-behaviour-changes-llgetobjectmass-of-an-avatar-follows-its-height-handoff-brief-76)). `llPushObject` on an avatar gives about seven times less speed; a pushed avatar on the ground slows at a steady 5.9 m/s^2; a falling avatar feels the air's drag and falls at about 58 m/s (it was held to 55).
 - **The gait comes from the legs**: walking speed is sqrt(0.25 g L) with L the hip height, 1.57 m/s at the middle (it was 3.86), running twice that, 3.14 m/s, flying 15.36 m/s as before; a jump is half the hip height, 0.50 m at the middle (0.01 to 0.36 m before), and the viewer's walk animation plays at about half its old rate. **Step-up is a third of the hip height** (0.30, 0.45 and 0.60 m measured), so **prim stairs with tall risers can no longer be walked up** (a riser of 0.18 m or less always works). Walking into a physical prim pushes with at most the foot's grip, 465 N at the middle: a crate of about 90 kg of wood on the terrain is not moved.
 - A bot's speed (`SpeedModifier`) multiplies the gait's speed.
-## Scripts carry a compiler-output version: a saved script state keeps running on the program it was saved on (ADR 0047)
+## 10.0.0: the items
+
+One item for each deliberate change since `0.9.45` that an operator, a scripter or the tooling an operator runs can see, newest first. The guide above links every one of them from the step where it matters; a change adds its item here in the same commit. The next release's items go under a heading `## 10.1.0: the items` above this one.
+
+### Scripts carry a compiler-output version: a saved script state keeps running on the program it was saved on (ADR 0047)
 
 [phlox/architecture.md](phlox/architecture.md#the-compiler-output-version), [adr/0047-rolling-upgrades-within-a-major.md](adr/0047-rolling-upgrades-within-a-major.md) (the amendment of 2026-11-24). **Nothing to run, and no script state lost, when you upgrade to 10.0, if you keep the script compile cache**; the same holds for every later change of the compiler within a major.
 
@@ -264,7 +268,7 @@ Every change a script can see, grouped, one line each, with the item that holds 
 - **For whoever changes the compiler:** a change that alters the compiled output of any script of the golden corpus makes `PhloxCompilerOutputGoldenTests` fail; bump `PhloxConstants.CompilerOutputVersion`, add the new hash, add the fixtures of the version you leave (`tests/Halcyon.Phlox.Tests/CompiledV1` is the model),
   and say so here. **The VM must keep running the old programs**: the instruction set only grows, and a change it cannot run for old programs is a major-version event that raises `PhloxConstants.OldestSupportedCompilerOutputVersion` (and says so in this guide).
 
-## LSL behaviour changes: the JSON functions (script-visible; nothing to run; handoff brief 68)
+### LSL behaviour changes: the JSON functions (script-visible; nothing to run; handoff brief 68)
 
 [lsl-json.md](lsl-json.md), [scripting/adr/0001](scripting/adr/0001-system-text-json-for-lsl-json.md) (amendment of 2026-11-23). No database upgrade and no stored data changes. The five functions `llJson2List`, `llList2Json`, `llJsonGetValue`, `llJsonSetValue` and `llJsonValueType` read what Second Life reads and answer what Second Life answers, wherever its answer is sound, as measured on its beta grid on 2026-11-23; everything they write is well-formed JSON. These answers changed against the first 10.0 development builds (the second column of each row is today's; the first is what a script saw before):
 
@@ -297,7 +301,7 @@ Every change a script can see, grouped, one line each, with the item that holds 
 
 **What to change:** a script that compared an `llJsonGetValue` number or `llList2Json` text with a literal written for the first builds (`1.5`, `[1.5]`) will no longer match: compare as floats (`(float)` of the text), or write what Second Life writes, which is what Halcyon now writes. A script that relied on `llJsonSetValue` leaving a wrong-kind document alone now has the wrong node replaced (as in Second Life). What still differs from Second Life is on purpose and listed in [lsl-json.md](lsl-json.md#where-halcyon-differs-on-purpose): a `\u00e9` escape is decoded (Second Life leaves the text `u00e9`), half a surrogate pair and text that is not JSON are `JSON_INVALID`, `llJsonSetValue` on text it cannot read is `JSON_INVALID` (Second Life starts a new document), and `llList2Json` writes `null` for NaN and infinity and `JSON_INVALID` for a bracketed string that is not JSON.
 
-## LSL behaviour changes: what a script now sees (handoff brief 67)
+### LSL behaviour changes: what a script now sees (handoff brief 67)
 
 [compatibility.md](compatibility.md) row 72. Nothing to run: no database upgrade, no setting, no stored data and no function table entry that moved. A script compiled before keeps working; what changes is what some calls answer, so that they answer what Second Life answers (each measured on the Second Life beta grid on 2026-11-23: [lsl-coverage.md](lsl-coverage.md) names the cases). A script written against an earlier build of this branch that depended on the old answer needs the change below.
 
@@ -317,7 +321,7 @@ Every change a script can see, grouped, one line each, with the item that holds 
 
 Not changed here, so that a script may still see the difference from Second Life: `llOrd` and `llChar` count UTF-16 code units (their code-point behaviour waits for the string functions' own change), the order in which `llGetObjectAnimationNames` lists animations (start order), and the order of records with equal keys in `llListSortStrided`.
 
-## UUID-looking strings stay strings, and a PBR material reads as Second Life reads it (handoff brief 69)
+### UUID-looking strings stay strings, and a PBR material reads as Second Life reads it (handoff brief 69)
 
 [compatibility.md](compatibility.md) row 73. **The compiler-output version is now 2, and no script state is lost by it** (see "Scripts carry a compiler-output version" above: a script saved by a 0.9 build, or by a build of this branch before this change, is restored
 onto the version-1 program it was saved on, found in the old compile cache, and carries on; keep that cache. Only a script whose old program is not in the cache starts as a new one, with its global variables at their initial values and `state_entry` running). The first change below changes what the compiler emits,
@@ -351,7 +355,7 @@ PBR materials (the check `17-gltf`, 201 cases, now answered as Second Life answe
 
 A face with no material can now hold an override of nothing but texture transforms; a viewer, an object save and a script that reads it all handle it as any override. Not changed: the JSON functions beyond the typing of what they return (brief 68), and everything else that a list holds.
 
-## LSL behaviour changes: the position, rotation and size setters of a physical object (handoff brief 72)
+### LSL behaviour changes: the position, rotation and size setters of a physical object (handoff brief 72)
 
 [compatibility.md](compatibility.md) row 74; [physics/adr/0005](physics/adr/0005-physx-behaviours-kept-are-fixed.md) "Amendment 2026-11-24" has the measurement call by call. No database upgrade, no setting.
 **Measured in Second Life (the beta grid, 2026-11-24, 96 cases): on an object that is physical and that nobody has selected, a script's setters of position, rotation and size do nothing.** Not a move, not a turn,
@@ -374,7 +378,7 @@ and do nothing to one that is not physical except that `llRotLookAt` and `llLook
 (a shrink was measured afterwards, brief 74: nothing, as a growth, up to 11 m). **Not aligned, for the owner:** `llGetMass` answers kilograms, a hundred times Second Life's number (171.6 for a cube Second Life reports as 1.716); the two agree
 on `llApplyImpulse(llGetMass() * v)` and differ on an impulse of a fixed number (see the next section).
 
-## LSL behaviour changes: mass, density and material of a prim (handoff brief 74)
+### LSL behaviour changes: mass, density and material of a prim (handoff brief 74)
 
 **Superseded in part by [realistic physics, the world](#lsl-behaviour-changes-realistic-physics-the-world-handoff-brief-79a): the presets have real densities again, not 1000, and the minimum density is 0.1.**
 [compatibility.md](compatibility.md) row 75; [physics/adr/0005](physics/adr/0005-physx-behaviours-kept-are-fixed.md) "Amendment 2026-11-24 (units)" has the measurement. No database upgrade, no setting.
@@ -399,7 +403,7 @@ torque is divided by kilograms, so the same number moves a Halcyon object a hund
 (`llApplyImpulse(<0,0,20.0 * llGetMass()>)`, every library sample) behave the same in both. The measurement shows this is the whole difference between the two (17 cases replayed); the decision, its blast radius and the recommendation
 (align, in one change at the scripting layer) are in the ADR. Until it is made, a script written for Second Life with a fixed impulse is 100 times too weak and one with `llGetMass()` thresholds reads a hundred times too much.
 
-## LSL behaviour changes: the mass of a linkset and of a child prim (handoff brief 75)
+### LSL behaviour changes: the mass of a linkset and of a child prim (handoff brief 75)
 
 [compatibility.md](compatibility.md) row 76; [physics/adr/0005](physics/adr/0005-physx-behaviours-kept-are-fixed.md) "Amendment 2026-11-24 (linkset mass)" has the measurement. No database upgrade, no setting, no stored data changes.
 **Measured in Second Life (the beta grid, 2026-11-24, a three-box linkset read from the root script): `llGetMass` of the root script is the sum of the prims, `llGetObjectMass` of the root's key is the whole object and of a child's key that
@@ -417,7 +421,7 @@ answers (Halcyon's `llGetMass` is still kilograms, a hundred times Second Life's
 
 The avatar's mass was left for a probe and is changed in the section on `llGetObjectMass` of an avatar below. `NULL_KEY` and a key of nothing answer 0 in both.
 
-## LSL behaviour changes: `llSetPhysicsMaterial` changes the calling prim alone (handoff brief 77)
+### LSL behaviour changes: `llSetPhysicsMaterial` changes the calling prim alone (handoff brief 77)
 
 [compatibility.md](compatibility.md) row 77; [physics/adr/0005](physics/adr/0005-physx-behaviours-kept-are-fixed.md) "Amendment 2026-11-24 (calling prim)". No database upgrade, no setting, no stored data changes.
 **Owner rule (2026-11-24): a script function acts on the prim that holds the script unless it accepts a link number; one that accepts a link number does as the LSL wiki documents (`LINK_THIS`, `LINK_ROOT`, `LINK_SET`, `LINK_ALL_OTHERS`, `LINK_ALL_CHILDREN`, a link number).**
@@ -433,7 +437,7 @@ A script that set a friction or a restitution once from the root to make a whole
 a material's friction and restitution on the prims it names). The gravity multiplier of an object is the root's (the object falls as one body): a gravity multiplier set from a child's script is kept for that prim and does not change how the
 object falls. The viewer's physics-shape edit is not changed (it acts on the viewer's selection, as before).
 
-## LSL behaviour changes: the grab flags, the axis lock and the viewer's physics-shape edit follow the calling-prim rule (handoff brief 78)
+### LSL behaviour changes: the grab flags, the axis lock and the viewer's physics-shape edit follow the calling-prim rule (handoff brief 78)
 
 [compatibility.md](compatibility.md) row 78; [physics/adr/0005](physics/adr/0005-physx-behaviours-kept-are-fixed.md) "Amendment 2026-11-24 (calling prim, leftovers)". No database upgrade and no setting; one new field in the stored body properties (older data reads it as clear). The owner's rule is the one of the previous section.
 
@@ -447,7 +451,7 @@ object falls. The viewer's physics-shape edit is not changed (it acts on the vie
 **What to change:** a script that put `STATUS_BLOCK_GRAB` in the root to keep a whole linkset from being dragged should use `STATUS_BLOCK_GRAB_OBJECT` (an object stored with the old flag on its root is now blocked for the root prim alone). Not changed: the viewer's friction, density and gravity fields
 are still not applied by the server (only the restitution is); a gravity multiplier set from a child's script is kept for that prim and the object falls by the root's.
 
-## LSL behaviour changes: `llGetObjectMass` of an avatar follows its height (handoff brief 76)
+### LSL behaviour changes: `llGetObjectMass` of an avatar follows its height (handoff brief 76)
 
 **Superseded by [the avatar change below](#lsl-behaviour-changes-realistic-physics-the-avatar-handoff-brief-79b): an avatar's mass is now computed from its sliders (about 68 kg at the middle), not 94.43 kg a metre of height.** [compatibility.md](compatibility.md) row 79; [physics/adr/0005](physics/adr/0005-physx-behaviours-kept-are-fixed.md) "Amendment 2026-11-24 (avatar mass)" has the measurement. No database upgrade, no setting, no stored data changes.
 **Measured in Second Life (the beta grid, 2026-11-24, the owner's avatar at four heights and eight other avatars): the mass of a standing avatar is exactly 0.94430 times its height in `llGetObjectMass`'s unit, whatever its sex or
@@ -466,7 +470,7 @@ A script that told heavy avatars from light ones or divided something by an avat
 character's own mass, which the simulator uses for pushes, jumps and the weight on a seat (about 10 kg for 1.8 m), so how an avatar pushes and jumps is as before. **Known difference:** a *sitting* avatar measured 0.9531 of the law in
 Second Life (one avatar, cause not known); Halcyon answers the standing law for it.
 
-## LSL behaviour changes: realistic physics, the world (handoff brief 79a)
+### LSL behaviour changes: realistic physics, the world (handoff brief 79a)
 
 [compatibility.md](compatibility.md) rows 85 to 89; [physics/adr/0007](physics/adr/0007-realistic-physics.md) has the design, the numbers and their sources. No database upgrade, no setting, no new stored field.
 **Halcyon's physics uses real numbers instead of Second Life's: materials have the density of what they are made of, surfaces have a static and a sliding friction, the air and the sea act on objects, a ball rolls to a stop.** This is the world; the avatar (its mass, push, gait, jump and step-up) and the wind come in
@@ -500,7 +504,7 @@ buoyancy does not depend on the weight trim or the air's buoyancy. (3) A physica
 up (give it a density, or `llSetBuoyancy`). (4) The model's flat plates have no centre-of-pressure shift: a plate exactly on edge does not flutter, and wings and keels give the wrong lift at small angles (a glider will not fly properly, a keel boat will not sail close to the wind); the faces of the hulls
 of a decomposed concave shape feel the air as well, interior ones included, **and so do the faces between linked prims: a linkset's faces are all collected, and a face between two linked prims whose normal points along the motion takes full pressure, as if it were exposed** (a pair of linked 1 m cubes in a row loses about 1.7 times the speed of a single 2 x 1 x 1 m box of the same mass, 12 faces against 6; a rod or arrow built of N prims in a row has about N times the pressure drag along its axis, and a linkset wakes in less wind than it should). It is a **known limit of the air model, close enough for fun** (decision 11); nothing drops the faces that touch. (5) The air is still until the wind change feeds it (done: [below](#realistic-physics-the-wind-and-the-controls-handoff-brief-79c)); the sea's currents were Zephyr's (1 to 3 m/s, strong for a sea) and are now a setting with a default of 0.2 and 0.2.
 
-## Realistic physics: the wind and the controls (handoff brief 79c)
+### Realistic physics: the wind and the controls (handoff brief 79c)
 
 [compatibility.md](compatibility.md) row 91; [physics/adr/0007](physics/adr/0007-realistic-physics.md) item 6 has the design and "Amendment 2026-11-25 (brief 79c)" what building it found; [admin-api.md](admin-api.md#the-wind-of-a-region) has the route. **No database upgrade and no schema change; new stored data is additive**:
 the object's physics data gains optional fields (members 32 to 34, 36 and 37 of the physics protobuf; 35 is retired; an object stored before has none and reads as the defaults, and a region of the previous minor reading one ignores them). Two new `[Wind]` settings.
@@ -519,11 +523,11 @@ the object's physics data gains optional fields (members 32 to 34, 36 and 37 of 
 
 **Found, for the owner.** (1) At a **region border** each region's wind runs on its own clock and terrain, so a balloon crossing it meets the neighbour's field at once: a step in its wind. **Recorded, not fixed** (decision 14); at the default strength it is under 2 m/s. (2) The wind is Zephyr's field as it is: it has no height profile and does not shelter, so a body behind a wall feels the same wind. (3) A body asleep in the sea is looked at against the current and the sea's density, not the air's. (4) **A prim with no physics body (phantom) keeps none of the controls**, as `llSetBuoyancy` keeps none; its getters answer the defaults.
 
-## `ConfigurableWind`'s default wind falls to Zephyr's (handoff brief 81)
+### `ConfigurableWind`'s default wind falls to Zephyr's (handoff brief 81)
 
 [compatibility.md](compatibility.md) row 96. **No database upgrade, no new setting.** The `ConfigurableWind` plugin's `[Wind] avg_strength` and `var_strength` default to **1.5 and 0.4 m/s** (a wind of 1.0 to 2.0), the same as `ZephyrWind`'s; they were 5 and 5 (0 to 11.7 m/s). The plugin's field reaches every light object since [the wind change](#realistic-physics-the-wind-and-the-controls-handoff-brief-79c), and a wind of 5 and 5 would slide a 6 kg box of 0.5 m at its peak. **A grid that set its own values keeps them**; a grid that relied on the old default and wants it back sets `avg_strength = 5` and `var_strength = 5` (`bin/Halcyon.sample.toml`, [configuration.md](configuration.md)). `SimpleRandomWind`'s `strength` defaults to 1, each component of its field being -1 to 1 times it (at most 1.42 m/s), under Zephyr's high end of 2 m/s, so it is unchanged.
 
-## LSL behaviour changes: realistic physics, the avatar (handoff brief 79b)
+### LSL behaviour changes: realistic physics, the avatar (handoff brief 79b)
 
 [compatibility.md](compatibility.md) rows 92 to 95; [physics/adr/0007](physics/adr/0007-realistic-physics.md) has the design, the numbers and their sources, and an amendment of 2026-11-25 for the weight guard. No database upgrade, no setting, no new stored field.
 **An avatar is a person of real mass now, and walks, runs, jumps and steps up by its legs.** The mass comes from the appearance sliders (body mass index times the height squared) and is never stored; the gait comes from the hip height the leg sliders make.
@@ -548,7 +552,7 @@ the object's physics data gains optional fields (members 32 to 34, 36 and 37 of 
 **What to change:** a script that read an avatar's mass and expected 94.43 kg a metre (a cart's load, a push scaled by it) reads about 68 kg at the middle and a number that depends on the sliders; scripts that scale by it are unaffected. A build that relied on a tall step (a knee-high platform, a stair with 0.4 m risers) needs lower risers or a ramp.
 **Found, for the owner.** (1) The weight guard is 0.5 m/s where the record kept 1 (see the amendment at the end of ADR 0007: the measured sweep of the guard against the restitution). (2) The shove limit uses the avatar's own 0.7, the number of the record's 465 N, and not the pair with the terrain (0.65). (3) The old jump height the record gives ("several metres") is not what the code did: it was 0.01 to 0.36 m for a held target. (4) The avatar's push of a heavy crate stops at about 90 kg of wood on the terrain: a person cannot push a half-tonne crate, as in life.
 
-## LSL behaviour changes: strings are counted and cut in code points (handoff brief 80)
+### LSL behaviour changes: strings are counted and cut in code points (handoff brief 80)
 
 [compatibility.md](compatibility.md) row 80 and later; [unicode.md](unicode.md#lsl) has the table. No database upgrade, no setting, and **no stored data changes: a saved script state holds strings, never an index** (checked: the
 state serializer writes a string as its text). Measured in Second Life (the beta grid, 2026-11-23): a string is counted and cut in **code points**, so no cut can fall inside a character. Halcyon counted UTF-16 units.
@@ -574,7 +578,7 @@ applied to code points (Second Life's probes asked none of them). A lone surroga
 The inventory change touches no stored name (the limit applies when a name is set), widens no column (`varchar(64)` and `varchar(255)` in `utf8mb4` count characters) and shows a viewer at most 254 bytes of a name in its UDP lists, cut between characters.
 **Not changed:** the limits of chat, instant messages, dialogs and hover text (UTF-16 units, cut between characters), and what `llToUpper`, search, sort, base64 and `llEscapeURL` do (equal already).
 
-## Dead code removed before the 10.0 freeze (handoff brief 65)
+### Dead code removed before the 10.0 freeze (handoff brief 65)
 
 [compatibility.md](compatibility.md) row 69. No database upgrade and no stored data changes. Everything here was either unreachable or had no sender in this repository; the freeze rule is that a removal lands before 10.0, because after it a removal costs 11.0.
 
@@ -582,7 +586,7 @@ The inventory change touches no stored name (the limit applies when a name is se
 - **`bin/Halcyon.sample.toml` no longer lists nine keys that no code reads** (the `[WorldMap]` section, `[Startup] DrawPrimOnMapTile` and `TextureOnMapTile`, `[Messaging] MuteListURL`, `[Economy] CurrencyServer`, `LandServer` and `EconomyBaseAccount`: [configuration.md](configuration.md#the-sample-and-the-code)). A file of yours that carries them loads exactly as before: they were never read, so there is no warning and nothing to change.
 - **Code nothing called was deleted** (about 80 files and 11,700 lines: classes, methods and commented-out blocks of the old OpenSim framework that had no caller in the source, the tools or the tests). No setting, route, console command, table, stored format or log line is involved; the build and the unit tests are unchanged.
 
-## Click-to-walk works, and the dead chains and files are removed (handoff brief 65, owner decisions 2026-11-23)
+### Click-to-walk works, and the dead chains and files are removed (handoff brief 65, owner decisions 2026-11-23)
 
 [compatibility.md](compatibility.md) rows 70 and 71, [viewer-support.md](viewer-support.md) (the click-to-walk row). No database upgrade, no stored data changes, no setting added. The freeze rule is that a removal lands before 10.0.
 
@@ -591,7 +595,7 @@ The inventory change touches no stored name (the limit applies when a name is se
 - **Dead chains are gone.** The viewer-statistics path that nothing fed (`LLClientView.PopulateStats`, `IClientAPI.OnNetworkStatsUpdate`, `OnUnackedTerrain`, the UDP client's `OnPacketStats` and its counters); eight `EventManager.Trigger*` methods nobody called, the events they alone raised and the handlers that could then never run (`OnPermissionError`, `OnBackup`, `OnNewInventoryItemUploadComplete`, `OnRequestChangeWaterHeight`, `OnRequestParcelPrimCountUpdate`, `OnScriptTimerEvent`, `OnEmptyScriptCompileQueue`, `OnAllAvatarsFinishedCrossingOnGroup`); eleven `RegionCommsListener.Trigger*` methods nobody called and the grid-comms events and handlers that hung on them; the physics prim's never-raised `OnNeedsPersistence`; private fields that were assigned and never read; and code compiled out by a symbol nobody defines (the region environment data class and its store methods, a temporary-profile interface method). No stored data, setting, route or console command changes: the statistics the viewer shows for packets still read 0 as they did.
 - **`share/` in the repository keeps only `RegionLoading`.** `share/junkCA` (a test certificate authority with its private key, and signing notes), `share/php` (a user-creation helper) and `share/Schemas` (two `xsd.exe` outputs of an old object part that the object XML no longer matches) are deleted. **None of them was ever in a release archive or an image** (`cd.yaml` copies `assets`, `inventory`, `data`, `database`, the licences, the sample file, `LICENSE` and `README.md`), so an operator has nothing to do.
 
-## A region's prim count limit and its prim size maximums are two settings (handoff brief 65)
+### A region's prim count limit and its prim size maximums are two settings (handoff brief 65)
 
 [viewer-support.md](viewer-support.md#the-size-maximums-and-the-prim-count-limit), [configuration.md](configuration.md#region-files). No database upgrade and no stored data changes. **Read this if a region file or a region definition sets `nonphysical_prim_max`, or if residents build prims larger than 256 m (or physical prims larger than 10 m):**
 
@@ -602,7 +606,7 @@ The inventory change touches no stored name (the limit applies when a name is se
 - **A region file written by an earlier `grid init`, or copied from the Compose test grid, says `nonphysical_prim_max = "256"`**: that is a count of 256 prims for the whole region (a parcel holds its share of 256), and it has been since the file was made. **Delete the line** (or set the count you want): with none, the region holds 45000 prims. A new `halcyon-admin grid init` and the Compose test grid write no prim limits.
 - **The 45000 default is unchanged**, as is a scenic region's 5000.
 
-## A region's prim count limit is `prim_limit`, and `object_capacity` is removed (handoff brief 65)
+### A region's prim count limit is `prim_limit`, and `object_capacity` is removed (handoff brief 65)
 
 [viewer-support.md](viewer-support.md#the-size-maximums-and-the-prim-count-limit), [configuration.md](configuration.md#region-files), [admin-api.md](admin-api.md#region-definitions-through-the-api). No database upgrade and no stored data changes. **Nothing to do: an old region file, a website toolkit definition and an admin API client keep working as they are (one that sends `objectCapacity` is told so, below).** What changed:
 
@@ -612,7 +616,7 @@ The inventory change touches no stored name (the limit applies when a name is se
 - **`[Economy] ObjectCapacity` is removed** (one warning at start-up if a file still sets it; delete the line). It did nothing but feed the economy data message a constant.
 - **A region's statistics message and its economy data now tell the viewer the region's real count limit**, where both carried a constant 45000: a region with `prim_limit = "15000"` reports 15000. The viewer takes the smaller of the statistics message's number and a parcel's capacity for the capacity it shows (About Land, Build tools, object weights, buy land), so a region whose count is above 45000 no longer shows its capacity cut to 45000, and one below it shows the limit, not more.
 
-## The currency symbol is `hal$`, a per-grid setting, and SimulatorFeatures announces each region's prim limits (handoff brief 53)
+### The currency symbol is `hal$`, a per-grid setting, and SimulatorFeatures announces each region's prim limits (handoff brief 53)
 
 [configuration.md](configuration.md#the-currency-symbol), [viewer-support.md](viewer-support.md#prim-limits-per-region-handoff-brief-53). No database upgrade. **Do this if your grid ever showed `I'z$` or `OS$`, or sets `[Economy] CurrencySymbol`:**
 
@@ -624,7 +628,7 @@ The inventory change touches no stored name (the limit applies when a name is se
 - **Prim limits are announced, per region.** `SimulatorFeatures` now carries `MinPrimScale` (0.001), `MaxPrimScale` and `MaxPhysPrimScale` (what the region enforces: 256 and 10 for a region made by `grid init`), so a viewer's edit tool stops at the region's maximum instead of an assumed 256. **No limit changes.** What a region enforces, and the separation of the prim count limit from the size maximums made in 10.0, is in [viewer-support.md](viewer-support.md#prim-limits-per-region-handoff-brief-53) and the item above.
 - **`ExportSupported` is documented; the default (true) is unchanged.** What the key does, what a grid that sets it to false changes, and what it cannot protect: [viewer-support.md](viewer-support.md#export-permission-and-exportsupported). It is in the sample, commented.
 
-## Account names may hold every Han ideograph and the small and historic kana (handoff brief 65 R5)
+### Account names may hold every Han ideograph and the small and historic kana (handoff brief 65 R5)
 
 [unicode.md](unicode.md#what-the-identifier-profile-allowed-and-the-widening-of-2026-11-22) has the measurement and [ADR 0044](adr/0044-names-are-unique-by-confusable-skeleton.md) the decision. No database upgrade and nothing to run; **nothing that exists changes.**
 
@@ -634,7 +638,7 @@ The inventory change touches no stored name (the limit applies when a name is se
 - **A viewer draws a rare ideograph only with a font that has it**; a name may show as boxes in a viewer without one. That is the viewer's limit, not a rule of the server.
 - **If you regenerate the look-alike data** (`mise run unicode-data:build`): the task now needs `PropList.txt` of the same Unicode release as a fourth file (`--prop-list FILE`) and passes the version-controlled `tools/Halcyon.UnicodeData/identifier-additions.txt` itself ([unicode.md](unicode.md#the-generated-data)). The generated file is committed; nobody running a release has to do this.
 
-## An object's name and description are limited in code points, not bytes (handoff brief 70)
+### An object's name and description are limited in code points, not bytes (handoff brief 70)
 
 [unicode.md](unicode.md#where-halcyon-differs-on-purpose) has the measurement. No database upgrade, no setting; **nothing that exists changes.**
 
@@ -646,18 +650,18 @@ The inventory change touches no stored name (the limit applies when a name is se
 - **A viewer is shown at most 254 bytes of a name or description** (the field of the `ObjectProperties` message): a description of more than 63 emoji is shown cut, the stored text is whole.
 - **Inventory item names and descriptions kept their limits then** (63 and 127 UTF-16 units over AISv3, 64 for the item model), where an emoji counts as two; brief 80 moved them to code points too, below.
 
-## Two stored formats tolerate what a later minor adds (handoff brief 65, R12)
+### Two stored formats tolerate what a later minor adds (handoff brief 65, R12)
 
 [adr/0047-rolling-upgrades-within-a-major.md](adr/0047-rolling-upgrades-within-a-major.md). No database upgrade, and **nothing to do or to see**: the inventory service reads a registration in the shared store that has something after the two ids and ignores it, and the estate map's insert names its columns, so a later minor can add to either without stopping the processes of this one. Everything Halcyon writes is exactly what it wrote before.
 
-## Packet logging is retired: `debug packet` and `[Statistics.Binary]` (handoff brief 65 R7)
+### Packet logging is retired: `debug packet` and `[Statistics.Binary]` (handoff brief 65 R7)
 
 [configuration.md](configuration.md#settings-that-are-read-and-ignored), [admin-operations.md](admin-operations.md). No database upgrade and nothing to run. **Nothing stops working**: no viewer, script or tool of the grid used either, and an old configuration file still loads.
 
 - **The console command `debug packet <level>` is removed.** It printed every packet, in either direction, to the process's standard output, past the log's redaction and with no limit on volume. It is no longer a command. `debug scene`, `debug crossings` and `debug oars` stay. A developer who wants to see what a viewer and a region say to each other uses the viewer-side comparison ([wire-comparison.md](wire-comparison.md)), which needs nothing from the simulator.
 - **The `[Statistics.Binary]` section is removed**: `enabled`, `collect_packet_headers`, `packet_headers_period_seconds`, `region_stats_period_seconds` and `stats_dir`. It wrote the time, circuit code, packet type and size of every packet to `packets-<time>.log` binary files that no tool of the grid read. **A configuration that still has the section starts normally and logs one warning** for the section (`[Statistics.Binary] is ignored`), whatever keys it holds, and none of them is read. Delete the section to silence it; there is no replacement setting. Remove any `packets-*.log` files it left behind, they are safe to delete. The other `[Statistics]` keys and the metrics ([metrics.md](metrics.md)) are unchanged.
 
-## A process refuses to start on a database that was not upgraded (handoff brief 65 R3, ADR 0047)
+### A process refuses to start on a database that was not upgraded (handoff brief 65 R3, ADR 0047)
 
 [database.md](database.md#the-schema-gate-a-process-does-not-start-on-a-database-it-was-not-built-for), [compatibility.md](compatibility.md) (row 60). **Run `hc-database --upgrade` before you start any process of this release** (step 2 of "Every upgrade" above: that was always the order, and now a process says so).
 
@@ -675,7 +679,7 @@ The inventory change touches no stored name (the limit applies when a name is se
 - **A region's `estate_connection_string` is checked as a core database** (the estate tables are core's), and it defaults to the `storage_connection_string`: a region whose storage string names a region-only schema and whose estate string is not set did not work before (there are no estate tables there) and now stops at the gate. Set `estate_connection_string` to the core database.
 - For whoever writes upgrade scripts: [database.md](database.md#what-a-minors-script-may-do) (the rules a minor's script keeps and the test that enforces them, `database/upgrades/majors.toml`).
 
-## Content-loss fixes: a physics shape type, the worn list and a script's Running box (handoff brief 65 R8)
+### Content-loss fixes: a physics shape type, the worn list and a script's Running box (handoff brief 65 R8)
 
 Nothing to run, no database upgrade, no setting. Behaviour that lost residents' work is fixed; what it changes for an operator is below.
 
@@ -685,14 +689,14 @@ Nothing to run, no database upgrade, no setting. Behaviour that lost residents' 
 - **A script's Running box is kept.** A stopped script stayed stopped until a restart, then ran (its state was not saved when the box changed), and a Shift-copy of an object started every script of the copy. Both keep the box now: the copy's script is stopped, and stays stopped across a restart (its state is stored when the copy is made, and its `state_entry` runs when it is started). An object taken into the inventory and rezzed again carries each script's state, the box included (the state the take writes holds it), which is why only the Shift-copy needed the change. **A Shift-copy asks the script engine which of the original's scripts are stopped on the viewer's packet thread, and waits at most half a second for the answer**; when the engine is too busy to answer in that time, or has not loaded a script yet, that script is treated as running and the copy's runs, as every copy's did before.
 - **A terrain tile loaded from a larger file** (the admin API's `terrain:load` with a `tile`) is sent to the viewers and put into physics; it was installed and neither was done until something else changed the terrain.
 
-## The experimental instant-message bridge is built from source (handoff brief 65, R9)
+### The experimental instant-message bridge is built from source (handoff brief 65, R9)
 
 [in-world-messaging.md](in-world-messaging.md), [containers.md](containers.md#building-locally), [setting-up-a-grid.md](setting-up-a-grid.md). No database upgrade. **Nothing needs doing if the grid does not run the bridge**, and a grid without it is complete: the built-in offline message service is the default.
 
 - **The bridge (`Halcyon.ImBridge`, `halcyon-imbridge`) is experimental and no longer a release artifact.** Its brief is shelved: the code stays and is tested, but the published container images do not include `halcyon-imbridge` (it is not in the default group of `deploy/docker/docker-bake.hcl`) and the release archives do not carry `Halcyon.ImBridge`.
 - **If you run it**, build it from source from a checkout of the version you run: `docker buildx bake -f deploy/docker/docker-bake.hcl halcyon-imbridge` (or `mise run images:build:imbridge`) for the image, `dotnet publish src/Halcyon.ImBridge/Halcyon.ImBridge.csproj -c Release -r linux-x64 --self-contained true -o <dir>` for the process. A project made by `halcyon-admin grid init --im-bridge` or the Compose phone overlay names the image `halcyon-imbridge` in the registry it uses (`HALCYON_REGISTRY`, `HALCYON_TAG`): build or push it under that name.
 
-## The version is 10.0.0: three fields, no revision, and the interface version is the major (handoff brief 65 R1)
+### The version is 10.0.0: three fields, no revision, and the interface version is the major (handoff brief 65 R1)
 
 **The old line's last version is `0.9.45`; this release is `10.0.0`.** Nothing to run for the number itself, but three things change that a script author or an operator can see:
 
@@ -702,7 +706,7 @@ Nothing to run, no database upgrade, no setting. Behaviour that lost residents' 
 
 For whoever builds Halcyon: the `HalcyonRevision` build property is gone (a reproducible build needs nothing now: the version has no date in it), and `-p:HalcyonRelease=true` selects the release form of the version (above). The release workflow splits its tag into `VersionPrefix` and `VersionSuffix`, so a candidate tag `v10.0.0-rc.1` builds; the container build does the same with its `VERSION`. No table, column, setting, stored format or message other than the interface version changes, and the website toolkit's canaries are untouched ([compatibility.md](compatibility.md), row 58).
 
-## Security: a region or server with no grid key, or the key `null`, no longer starts (handoff brief 64 stage a)
+### Security: a region or server with no grid key, or the key `null`, no longer starts (handoff brief 64 stage a)
 
 **Read this one before you start anything.** The grid key (`[Network] grid_send_key` and `grid_recv_key` in a region, and the keys in `UserServer_Config.xml`, `GridServer_Config.xml` and
 `MessagingServer_Config.xml`) is the grid's root secret, and its default was the literal text `null`, which nothing refused. With it, anyone who could reach a region's HTTP port could log in as any avatar and rez any
@@ -731,7 +735,7 @@ object ([security.md](security.md#the-grid-key-is-the-grids-root-secret-and-ther
 - **The `Send` and `SendWithGridKey` XML-RPC calls never follow a redirect** (a `3xx` is a failed call), so the key in `Authorization` cannot be carried to another host. A grid key is no longer written to the grid server's log when a region fails to register (the received and expected keys used to be in the line).
 - **A fault no longer carries a stack trace or an exception's text**: the caller gets `Internal error` (XML-RPC) or `Error`; the log has the exception and the caller's address.
 
-## Security: a region checks what another region tells it (handoff brief 64 stage b)
+### Security: a region checks what another region tells it (handoff brief 64 stage b)
 
 **Nothing to run, no table or setting changes, no stored data changes.** What a region now refuses or ignores in what the grid key gets past ([security.md](security.md#what-the-grid-key-can-still-do-and-what-a-region-now-checks-itself-handoff-brief-64-stage-b)
 has the reasoning and what stays trusted). Upgrade the regions and the user server together, as for stage a. What you may notice:
@@ -752,7 +756,7 @@ has the reasoning and what stays trusted). Upgrade the regions and the user serv
 - **After a crossing the active group's powers are the groups service's** (they were 0 until the viewer selected the group again), and a god level after a crossing is at most the user server's.
 - **Nothing in the compatibility surface for the website toolkit changes** (no table, no endpoint it uses).
 
-### After the review of that stage
+#### After the review of that stage
 
 What changes again for an operator (no table, no setting; [security.md](security.md#found-in-review-of-stage-b-and-fixed) has the reasoning):
 
@@ -769,7 +773,7 @@ What changes again for an operator (no table, no setting; [security.md](security
   **Objects of a bot's owner that exists only in the region the bot lives in (a temporary profile), and of an owner loaded from an archive who is not an account of this grid, cannot cross.**
 - **The session check makes at most 16 questions to the user server at once** and refuses the rest at once (the avatar is told to log in again).
 
-## Security: loose ends of the grid key work (handoff brief 64 follow-up)
+### Security: loose ends of the grid key work (handoff brief 64 follow-up)
 
 **Nothing to run, no table or setting changes, no stored data changes.** Upgrade the regions and the user server together, as for stages a and b ([security.md](security.md#loose-ends-of-the-grid-key-work-handoff-brief-64-follow-up)
 has the reasoning). What you may notice:
@@ -785,7 +789,7 @@ has the reasoning). What you may notice:
 - **The user server limits the cache flush of its session check** to one per avatar per 3 s: a region's question about a session that does not match is refused at once inside that window. Before, every
   mismatch flushed the avatar's cached profile and asked again, so a stream of invented sessions naming a real avatar cost a profile reload each.
 
-## Legacy viewer paths retired (handoff brief 19)
+### Legacy viewer paths retired (handoff brief 19)
 
 **Nothing to run, no table or setting changes.** Viewers are asked which of their old paths they still use ([legacy-viewer-paths.md](legacy-viewer-paths.md) has the evidence from the source of
 Firestorm's OpenSim build, Cool VL Viewer and Kokua); a path goes only when every target viewer prefers the modern one. What a resident or an operator may notice, per retirement:
@@ -826,7 +830,7 @@ Firestorm's OpenSim build, Cool VL Viewer and Kokua); a path goes only when ever
   format changes. [legacy-viewer-paths.md](legacy-viewer-paths.md#1-udp-texture-download-kept-for-baked-textures-only) has the rule, the viewers' source it rests on, and the kept list, which stands for all of 10.x (`TransferRequest` of source 3 and 4,
   `CreateInventoryItem`, `CreateInventoryFolder`, `MoveInventoryItem`, `MoveInventoryFolder`, `CopyInventoryItem`, the UDP task inventory listing with the `RequestTaskInventory` capability beside it, every server-to-viewer inventory message).
 
-## Terrain PBR: run region database upgrade 4 (handoff brief 61)
+### Terrain PBR: run region database upgrade 4 (handoff brief 61)
 
 A region can have four PBR materials on its terrain ([ADR 0043](adr/0043-terrain-pbr.md), [pbr-materials.md](pbr-materials.md#terrain)). **Run `hc-database --upgrade --type rdb` on every region database before
 starting a region of this release**: region upgrade 4 adds one table, `region_terrain_materials` (nothing existing is changed or read, no row is written, `regionsettings` is not touched; safe to run twice; a
@@ -840,7 +844,7 @@ capability and does not announce `PBRTerrainEnabled` or `PBRTerrainTransformsEna
 - **A terrain material message that re-sends the region's own materials, or uses the blank material, now reads each distinct id once** to check it still names a stored, valid material (before, those ids were taken on trust); and a message that mixes textures and materials stops loading assets at its first conflict.
 
 
-## Security: a user with no presence who is not in a group is no longer a member
+### Security: a user with no presence who is not in a group is no longer a member
 
 **Nothing to do.** The permissions module treated a user the region had no avatar for (the offline owner of a script) as a member of **every** group for the checks that only ask "is a member": group-shared objects (modify,
 copy, task inventory, notecards), parcels set to a group and the group-owner test for scripted returns ([security.md](security.md#a-user-who-is-not-in-a-group-is-not-a-member-of-it); every earlier release has it).
@@ -848,7 +852,7 @@ Now the groups service is asked and the answer fails closed. What you may notice
 one owned by a real member still can; a script deeded to a group returns objects with `PERMISSION_RETURN_OBJECTS` only when the granter is in the Owners role. The groups service is asked once per user and group for 15
 seconds, as before; a region with no groups module has no group members at all for these checks. No setting, table or stored data changes.
 
-## LSL gap check: 26 new functions, nothing to run
+### LSL gap check: 26 new functions, nothing to run
 
 **Scripts can now call 26 Second Life functions Halcyon lacked** (function table entries 549 to 574; a script compiled before keeps working, and the table numbers of the old functions did not change):
 `llOrd`, `llChar`, `llReplaceSubString`, `llHash`, `llXorBase64`, `llList2ListSlice`, `llListFindStrided`, `llListFindListNext`, `llListSortStrided`, `llComputeHash`, `llHMAC`, `llSHA256String`, `llsRGB2Linear`,
@@ -865,7 +869,7 @@ refusal above 10000 records is gone) and keeps records with equal keys in their 
 combining acute finds an `É`); `llXorBase64` reads each input up to its first character that is not base64, as Second Life does. `llHMAC` uses the raw text of `private_key` as the key, as the
 check request asks. [lsl-coverage.md](lsl-coverage.md) is the list of every Second Life function still missing, with the reason, and what a pass of the check decided.
 
-## Security: `serverside_object_permissions` now defaults to true (review of llSetEnvironment)
+### Security: `serverside_object_permissions` now defaults to true (review of llSetEnvironment)
 
 **A configuration that never set `[Startup] serverside_object_permissions` now enforces permissions.** Until this release the default was `false`, which makes the permissions module answer yes to every
 check: with it, on a region whose configuration did not set the key, any resident's script could set the region's environment with `llSetEnvironment`, and every estate and parcel permission test passed for everyone. The
@@ -876,7 +880,7 @@ shipped `Halcyon.sample.toml` has always set it `true`, and the Compose test gri
   start: `serverside_object_permissions is false: every server-side permission check is off, including who may change the region environment, estate settings, parcels and inventory`.
 - The god functions (`[Phlox] AllowGodFunctions`) still refuse to start with the key `false`.
 
-## llSetEnvironment: run region database upgrade 3 (handoff brief 16)
+### llSetEnvironment: run region database upgrade 3 (handoff brief 16)
 
 Scripts can now change the environment of a region or a parcel ([environment.md](environment.md#llsetenvironment); the owner's general approval of 2026-11-20 for Second Life's LSL functions that Halcyon can
 cleanly support). **Run `hc-database --upgrade --type rdb` on every region database before starting a region of this release**: region upgrade 3 adds one nullable column, `script_overrides`, to
@@ -898,7 +902,7 @@ What an operator and a resident will notice:
   A script compiled before keeps working (the function table only grew).
 - **A rollback** to a release without it leaves the column, which the older release never reads; the overrides are then simply not applied.
 
-## Security fix: a viewer's UDP link request made items of any type: nothing to run (handoff brief 17, review)
+### Security fix: a viewer's UDP link request made items of any type: nothing to run (handoff brief 17, review)
 
 The region's UDP `LinkInventoryItem` handler used to take the message's asset type, inventory type and old item id as they came and make an item with full permissions, so a
 modified viewer could make itself a full-permission item of **any type naming any asset id it knew** (a material, a settings asset, a notecard, a script, an object, a texture).
@@ -907,14 +911,14 @@ database upgrade and no setting. This flaw is in every earlier release** (it is 
 release; **items already forged are not removed** ([security.md](security.md#a-viewers-link-request-makes-links-and-nothing-else)). **Since then** the UDP `LinkInventoryItem` handler is retired altogether
 (brief 19, "Legacy viewer paths retired" above): the message is dropped, so the link-only rule has no UDP path left to apply to and the inventory service's link request is the one writer.
 
-## PBR materials, storage: nothing to run (handoff brief 17, stage a)
+### PBR materials, storage: nothing to run (handoff brief 17, stage a)
 
 A face can now keep a PBR (glTF) material and an override of its values ([pbr-materials.md](pbr-materials.md#what-is-stored), [ADR 0042](adr/0042-pbr-materials.md)). **There is no database upgrade, no setting and
 nothing to run**: the material is an extra parameter inside the blob that was already stored, the override rides in the render materials record that was already stored, and an object with no PBR is stored byte for
 byte as before. **A rollback loses PBR**: a region of an earlier release reads a PBR object without harm but drops the materials and overrides when it saves the object. Nothing in this stage shows to a resident;
 the capabilities and messages that use the storage come in the stages that follow.
 
-## PBR materials, documents: nothing to run (handoff brief 17, stage b)
+### PBR materials, documents: nothing to run (handoff brief 17, stage b)
 
 A material asset (asset type 57) is now checked before it is stored, on every path ([pbr-materials.md](pbr-materials.md#the-material-document)): a document that holds an image which is not a texture id, scene data
 or a number that is not a finite single, or that is over 8 KiB of JSON, is refused; asset types 58 and 59 are never stored; and `NewFileAgentInventory` refuses the types `material`, `gltf` and `glbin`. **There is no
@@ -922,7 +926,7 @@ database upgrade and no setting.** What an operator may notice: the blank materi
 new set is; a region archive now carries the materials of the faces it saves with the textures they name, and a load skips a material asset that fails the check with one warning by id; a UDP "New Material" is refused
 until stage 17c. **Material assets already in the asset server are not rewritten or removed.** Nothing shows to a resident yet: the capabilities that make and apply materials come in the stages that follow.
 
-## PBR materials, material items: nothing to run (handoff brief 17, stage c)
+### PBR materials, material items: nothing to run (handoff brief 17, stage c)
 
 A region now offers `UpdateMaterialAgentInventory` and `UpdateMaterialTaskInventory`, so Firestorm's material editor and the PBR tab of its build tool appear, and a material can be made, saved and kept in
 inventory or in an object ([pbr-materials.md](pbr-materials.md#material-items-and-saving)). **There is no database upgrade and no setting.** What an operator may notice: a saved material is stored as **Halcyon's own
@@ -930,21 +934,21 @@ rewrite of the document** under a new asset id (never the bytes the viewer sent)
 material, as a new settings item names its default (it was refused by stage b). Applying a material to a face is stage d, below: **take stages c and d together**, because a
 region with c and not d offers an editor that saves and a build tool that cannot apply. Nothing in any grid service changes.
 
-## PBR materials, overrides to the other viewers: nothing to run (handoff brief 17, stage e)
+### PBR materials, overrides to the other viewers: nothing to run (handoff brief 17, stage e)
 
 A region now sends each prim's PBR **override** to the viewers that have the prim, as a `GenericStreamingMessage` ([pbr-materials.md](pbr-materials.md#telling-the-viewers)): after a change (at most one message for a prim in
 `[PbrMaterials] UpdateIntervalMs`, and at most `MaxMessagesPerViewerPerInterval` messages a viewer in that interval, the rest waiting their turn), and to a viewer that is sent the prim for the first time. **There is no
 database upgrade, no new setting (the two keys above were already defined), no new process and nothing in any grid service**, and no stored byte changes. A base colour or roughness set on a face in the PBR tab now shows to the
 other viewers, and after a relog or for a viewer that arrives later, as the owner saw it. A viewer that does not draw PBR sends and receives nothing different.
 
-## PBR materials, LSL: nothing to run (handoff brief 17, stage f)
+### PBR materials, LSL: nothing to run (handoff brief 17, stage f)
 
 Scripts can now set and read a face's PBR material and override ([pbr-materials.md](pbr-materials.md#what-a-script-sees)): five new functions (`llSetRenderMaterial`, `llSetLinkRenderMaterial`, `llGetRenderMaterial`, `llSetLinkGLTFOverrides`,
 `llIsLinkGLTFMaterial`, table numbers 543 to 547), the rules `PRIM_RENDER_MATERIAL` and `PRIM_GLTF_NORMAL`, `_EMISSIVE`, `_METALLIC_ROUGHNESS` and `_BASE_COLOR` in the prim-parameter functions, and their constants. **There is no database upgrade, no setting, no new
 process and nothing in any grid service**, and no existing function or number changes: a script compiled before this release runs as it did. A script names a material by the **name of a material item in its own prim** (or by a key the object already holds, or the blank
 material); a key it has no right to is a debug-channel error and changes nothing. A rollback to an earlier release leaves a script that uses them failing to compile (the functions are unknown there).
 
-## PBR materials, applying a material: one optional section, nothing else to run (handoff brief 17, stage d)
+### PBR materials, applying a material: one optional section, nothing else to run (handoff brief 17, stage d)
 
 A region now offers **`ModifyMaterialParams`**, so a material can be applied to a face, removed, and given an override from Firestorm's PBR tab ([pbr-materials.md](pbr-materials.md#applying-a-material-who-may-and-which-assets)), and the
 material editor and the PBR tab work end to end. **There is no database upgrade, no new process and nothing in any grid service**: a face's material and override are stored as stage a describes. Three things to know:
@@ -960,7 +964,7 @@ material editor and the PBR tab work end to end. **There is no database upgrade,
 
 **A region of stage d alone showed an override only to the viewer that set it**; stage e sends it to the others (above). A viewer that does not draw PBR sees each face's legacy texture and colour as before. A rollback to an earlier release drops materials and overrides when an object is next saved, as stage a says.
 
-## Bakes on Mesh: nothing to run, every viewer bakes once (handoff brief 15)
+### Bakes on Mesh: nothing to run, every viewer bakes once (handoff brief 15)
 
 A region now announces `BakesOnMeshEnabled`, so Firestorm's OpenSim build and Cool VL Viewer bake eleven textures instead of six and let residents wear a Universal wearable and a mesh body made for Bakes on Mesh
 ([bakes-on-mesh.md](bakes-on-mesh.md)). **There is no database upgrade and no setting**: the stored appearance already held every slot, and a row from before reads as it did. What an operator will notice: each resident's
@@ -968,7 +972,7 @@ viewer **rebakes once** at its next login (it remembers whether the last region 
 no longer shows its resident as unbaked to everyone else; the Universal wearable is not kept in the region's copy of the appearance (the viewer's Current Outfit folder holds it). A simulator of an older release in the same
 grid ignores the five new slots.
 
-## Animated mesh: nothing to run, one new settings section (handoff brief 15)
+### Animated mesh: nothing to run, one new settings section (handoff brief 15)
 
 A region now offers animated mesh ([animated-mesh.md](animated-mesh.md)): residents can tick Edit > Features > Animated Mesh on a rigged mesh object they may edit, scripts can run animations on it with
 `llStartObjectAnimation`, and every viewer that sees it draws it moving. **There is no database upgrade**: the mark is stored in the extra parameters data an object already has (and as an optional element in object
@@ -981,19 +985,19 @@ mesh whose vertex count the region does not know yet (an old stored object; it i
 large linkset with a script in every prim, all animating at once, is shown over a few intervals (255 prims take two seconds), not all at once; raise the setting to shorten that, lower it to spend less. A refused mark is logged at
 Debug, not Info.
 
-## Display names: run core upgrade 16, one new settings section (handoff brief 20)
+### Display names: run core upgrade 16, one new settings section (handoff brief 20)
 
 Residents can now set a display name ([display-names.md](display-names.md)): a region offers `GetDisplayNames` and `SetDisplayName`, and viewers draw the display name beside the account's name.
 **What you must do: run `hc-database --upgrade --type core` first.** The upgrade adds one table, `display_names`, to the core database; it changes no existing table, column or row, the website toolkit does not
 know the table, and it is safe to run twice. **A region whose database lacks core upgrade 16 logs one warning when it loads and does not offer the two capabilities** (viewers show legacy names); nothing else about the region changes. The table is looked for when the region loads, so run the upgrade before the regions start, or restart a region after it. The legacy first and last
-name remain what chat, instant messages, notices and logs carry (the four name functions of scripts answer differently: see [LSL names](#lsl-names-llgetdisplayname-and-llgetusername-answer-what-second-life-answers)).
+name remain what chat, instant messages, notices and logs carry (the four name functions of scripts answer differently: see [LSL names](#lsl-names-llgetdisplayname-and-llgetusername-answer-what-second-life-answers-script-visible-nothing-to-run)).
 
 What an operator will notice: the new `[DisplayNames]` section (`Enabled`, `ChangeIntervalDays` (7), `MaxLength` (31), `CacheSeconds` (600), `MaxIdsPerLookup` (100), `LookupsPerMinute` (120),
 `ChangeRequestsPerMinute` (6): [configuration.md](configuration.md#displaynames)); `Enabled = false` offers neither capability, and viewers show legacy names only. A name change is told to the viewers in the region at once and
 to the rest when the name they hold expires (at most `CacheSeconds`). **There is no web page, console command or admin route to moderate a name yet**: reset or block with SQL on `display_names` (the two statements
 are in [display-names.md](display-names.md#moderation)).
 
-## LSL names: `llGetDisplayName` and `llGetUsername` answer what Second Life answers (script-visible; nothing to run)
+### LSL names: `llGetDisplayName` and `llGetUsername` answer what Second Life answers (script-visible; nothing to run)
 
 Owner decision, 2026-11-20 ([display-names.md](display-names.md#what-a-script-sees)). Four functions answered the legacy name "First Last"; now:
 
@@ -1007,7 +1011,7 @@ Owner decision, 2026-11-20 ([display-names.md](display-names.md#what-a-script-se
 stable text. A region with `[DisplayNames] Enabled = false` (or without the table) answers the legacy name from `llGetDisplayName`, as the viewers show. A change of display name through this region is seen by its scripts at once, one made in
 another region within 30 seconds.
 
-## Profiles by capability: nothing to run, one new settings section (handoff brief 20)
+### Profiles by capability: nothing to run, one new settings section (handoff brief 20)
 
 A region now offers the `AgentProfile` and `UploadAgentProfileImage` capabilities ([profiles.md](profiles.md)), which the current viewers use to read and save a profile and to set its picture. **There is no database upgrade
 and the stored data is the profile's own**: the texts and pictures the UDP messages already wrote, the notes and the picks. The UDP messages are kept and agree with them. What an operator will notice: the new
@@ -1022,7 +1026,7 @@ trailing bytes the sender added are dropped. Private notes are bounded by the ne
 (1000 notes an agent; a new note past it is `409`), and a note about an id that is no account is `404`. Display names are stored in NFC and refuse the blank-looking fillers (U+3164 and its kin) and stacks of more than
 three combining marks.
 
-## Invitations, offline messages and group bans: run core upgrades 17 and 18 (handoff brief 20 session B)
+### Invitations, offline messages and group bans: run core upgrades 17 and 18 (handoff brief 20 session B)
 
 A region now offers `AcceptFriendship`, `DeclineFriendship`, `AcceptGroupInvite`, `DeclineGroupInvite`, `ReadOfflineMsgs` (with the built-in offline message service only) and `GroupAPIv1`
 ([invitations.md](invitations.md), [offline-messages/viewer-capability.md](offline-messages/viewer-capability.md), [groups.md](groups.md#the-ban-list)). **What you must do: run `hc-database --upgrade --type core` first.** It adds two
@@ -1053,7 +1057,7 @@ needed one answer with a user-service call for every online member before). A ba
 - **Group bans.** A ban of an id that is no account is `404` for the whole request; a database failure reading the list or lifting a ban is `500` (it was an empty list, and "not there"); an invitation to a banned
   account is refused with the neutral text "That resident cannot be invited to the group." (it used to say the resident is banned).
 
-## Estate and region capabilities: nothing to run (handoff brief 20 session C)
+### Estate and region capabilities: nothing to run (handoff brief 20 session C)
 
 A region now offers `EstateAccess`, `EstateChangeInfo`, `DispatchRegionInfo`, `AttachmentResources` and `LandResources` ([estate-capabilities.md](estate-capabilities.md)). **Nothing to run, nothing to set, no schema change.**
 What an operator sees: the viewer's estate tools now send an estate change and a region-tab change through the capabilities instead of the old `EstateOwnerMessage` methods (the methods stay and do the same); the
@@ -1061,12 +1065,12 @@ region-tab's "Block parcel search" is now stored (the old message could not carr
 (Halcyon has none to give: a size of 0 KB beside an entry means "not known", and the totals are blank). **One changed bound on the old path as well:** a region-tab agent limit outside 0 to 255 is brought inside it (300 used to
 become 44), and an object bonus that is not a number from 0 to 100 is ignored.
 
-## The avatar picker finds display names: nothing to run (handoff brief 20 session C)
+### The avatar picker finds display names: nothing to run (handoff brief 20 session C)
 
 With display names on ([display-names.md](display-names.md)) a region also offers `AvatarPickerSearch`: the viewer's avatar picker (the dialog behind "Add friend", "Invite to group", "Pay" and so on) finds residents by display name as
 well as by name, 20 searches a minute at most. Nothing to run, nothing to set, no schema change; with `[DisplayNames] Enabled = false` the viewer uses the message and finds legacy names only, as before.
 
-## Review fixes to the estate capabilities and the avatar picker: nothing to run (handoff brief 20 session C review)
+### Review fixes to the estate capabilities and the avatar picker: nothing to run (handoff brief 20 session C review)
 
 **Nothing to run, nothing to set, no schema change.** What an operator sees:
 
@@ -1087,13 +1091,13 @@ well as by name, 20 searches a minute at most. Nothing to run, nothing to set, n
   other flags and both write one Warn line.
 - **`RemoteParcelRequest`** (About Landmark, place information) accepts a location of integers as well as reals and answers a zero parcel id, not an exception, for a request it cannot read.
 
-## The script editor knows Halcyon's functions: nothing to run (handoff brief 20 session C)
+### The script editor knows Halcyon's functions: nothing to run (handoff brief 20 session C)
 
 A region now announces `LSLSyntaxId` in its simulator features and offers `LSLSyntax` and `ScriptDefinitions` ([script-editor-syntax.md](script-editor-syntax.md)). **Nothing to run, nothing to set.** The viewers' script
 editor then colours, completes and describes what Halcyon compiles (the Halcyon-only `iw*`, `bot*` and `hal*` functions and constants are known, and a Second Life function Halcyon lacks is not) instead of using Second Life's
 list; a function shows its signature and no description. The file is generated from the compiler's tables, so it follows Halcyon's releases by itself: a viewer fetches it once for each new version.
 
-## Look-alike names: run core upgrade 20 (handoff brief 62, part B)
+### Look-alike names: run core upgrade 20 (handoff brief 62, part B)
 
 Account names are Unicode, and a name can now be refused for looking like another ([unicode.md](unicode.md#look-alike-names) is the design). What an operator does and notices:
 
@@ -1106,7 +1110,7 @@ Account names are Unicode, and a name can now be refused for looking like anothe
 7. **Regions** are composed to NFC when the admin API creates or renames one, and a name that looks like another region's is refused. A region definition read at start-up, a region registering with the grid server and an estate named after its region only log a warning (a region is never refused its name at start-up).
 8. **Review fixes (core upgrade 21 and behaviour you can see).** (a) **Two names look alike exactly when the sets of their two keys intersect**: regions, estates, the display-name search and the Resident check were as strict as accounts and groups only for most pairs; now they are for every pair ("Il" and "iI" were allowed beside each other as regions and refused as accounts). A region or an estate that was allowed before may now be a look-alike of another; existing names are not re-checked. (b) **A first or last name needs a letter or a decimal digit**: a name that is only punctuation (`-`, `'`, `_`, `.`, the middle dot) is refused, and **the Arabic-Indic digit zero (U+0660, U+06F0) is refused in an account name** (its skeleton is the full stop: "Joe" + that + "Smith" would pass for `Joe.Smith`). Existing accounts are never re-checked. (c) **A first name that is `admin`, `administrator`, `staff`, `operator`, `moderator`, `system` or `support`** ("Admin Smith") is reserved like the single name; use `--allow-reserved-name` for your real staff accounts. (d) **`*linden*` refuses the real surname Linden and Lindenberg, and a short `[GridInfo] gridname` refuses every name that contains it** (a grid called "Ark" refuses Clark and Parker): the user server, the simulator and the grid server log one Warn line at start-up when the grid name is under 5 characters; remove `*linden*` with `halcyon-admin names reserved-remove` if you do not want it. (e) **`halcyon-admin names status`, `names orphans` and `names release`** are new; `names conflicts` ends its first page with `unrecordedTotal`.
 
-## Unicode everywhere: run core upgrade 19 (handoff brief 62, part A)
+### Unicode everywhere: run core upgrade 19 (handoff brief 62, part A)
 
 Halcyon takes, stores, shows and returns any Unicode text wherever a person communicates, [unicode.md](unicode.md) is the audit. What an operator does and notices:
 
@@ -1126,7 +1130,7 @@ Halcyon takes, stores, shows and returns any Unicode text wherever a person comm
 10. **A region archive's entry names are at most 4096 bytes in UTF-8.** The reader has always refused a longer one; the writer now refuses it too, with an error that names the length, instead of writing an archive that cannot be read. An object's own name limit leaves an entry name far under it.
 11. **`hc-database --upgrade` and a duplicate name.** When core upgrade 19 stops with `Duplicate entry` for `users.usernames` (two accounts the new collation counts as one) or for a unique key over `regions.regionName` that an operator added, the tool prints the query that finds the rows and what to do (rename one, then run it again: the second run finishes the tables that remain); it did before for outfits and groups only.
 
-## Upload URLs are unguessable, used once and expire
+### Upload URLs are unguessable, used once and expire
 
 The URL a viewer is given to send an upload to (a notecard or script save, a settings save, a new file, a baked texture) used to be the agent's capability path followed by a four-digit
 number, or by a GUID, and stayed registered until it was used. It is now `/CAPS/UL/` followed by 128 random bits that have nothing of the agent's capability path in them, it takes one
@@ -1134,7 +1138,7 @@ post, it is removed after ten minutes if nothing was posted, a viewer holds at m
 **there is nothing to do**; a reverse proxy that forwards `/CAPS/` keeps working. The same release draws circuit codes from the operating system's generator and no longer writes a `/CAPS/` path, a seed
 capability or an uploader URL to the log ([security.md](security.md#bearer-urls-and-where-their-randomness-comes-from)).
 
-## Extended environments (EEP): region upgrade 2 (handoff brief 16)
+### Extended environments (EEP): region upgrade 2 (handoff brief 16)
 
 A region now offers the `ExtEnvironment`, `UpdateSettingsAgentInventory` and `UpdateSettingsTaskInventory` capabilities, so the current viewers' sky, water and day-cycle editors work ([environment.md](environment.md)).
 **Run `hc-database --upgrade --type rdb --schema NAME` on every region database** (region upgrade 2 adds the tables `region_environment` and `parcel_environment`; nothing existing is changed): a region whose
@@ -1161,13 +1165,13 @@ A new settings item a viewer makes before the set is loaded names an asset that 
 - **Setting an environment from a settings asset needs an item of your own that names it** (or a shipped default, or the asset the region already holds); a settings day cycle whose keyframe has only a `key_id`
   and no `key_name` is refused, as the viewers never play one; names lose the direction marks and zero-width characters; a document is held to 152000 values ([environment.md](environment.md)).
 
-## `llScriptProfiler` starts profiling only for exactly `PROFILE_SCRIPT_MEMORY`
+### `llScriptProfiler` starts profiling only for exactly `PROFILE_SCRIPT_MEMORY`
 
 `llScriptProfiler(flags)` used to start memory profiling for any odd value (it tested the memory bit), so `llScriptProfiler(3)` or `llScriptProfiler(-1)` profiled. In Second Life only
 `PROFILE_SCRIPT_MEMORY` (1) itself profiles and every other value stops profiling (measured 2026-11-19), and Halcyon now does the same. A script that passes anything other than `PROFILE_NONE` (0)
 or `PROFILE_SCRIPT_MEMORY` (1) and relied on it profiling must pass 1. Nothing to do for a script that uses the two constants.
 
-## The library's owner is Second Life's (handoff brief 59 follow-up, ADR inventory/0005)
+### The library's owner is Second Life's (handoff brief 59 follow-up, ADR inventory/0005)
 
 [inventory/api.md](inventory/api.md), [ADR inventory/0005](inventory/adr/0005-library-owner-is-second-lifes.md). No database upgrade, no setting, no schema change.
 
@@ -1191,7 +1195,7 @@ or `PROFILE_SCRIPT_MEMORY` (1) and relied on it profiling must pass 1. Nothing t
   answers with the old one. The library keeps working (the agent's capability answers library ids, as the fallback), but the viewers' library-specific behaviour (`from_library`, the library's drag source and menus) is inconsistent for
   the items the old process owns, and an older region's UDP fetch (`HandleFetchInventory`) does not recognise the new id as the library's. A rolling upgrade is therefore fine only as a short step; finish it before relying on either.
 
-## The Library opens with its items in Firestorm; a library folder's version follows what it holds (handoff brief 59)
+### The Library opens with its items in Firestorm; a library folder's version follows what it holds (handoff brief 59)
 
 [inventory/api.md](inventory/api.md). No database upgrade, no setting.
 
@@ -1213,7 +1217,7 @@ or `PROFILE_SCRIPT_MEMORY` (1) and relied on it profiling must pass 1. Nothing t
 - `FetchLibDescendents2` (and `FetchInventoryDescendents2` asked for a library folder) now lists a library folder's subfolders and counts them in `descendents`; it answered none.
   `LibraryAPIv3` already did.
 
-## The Compose test grids make a second account, a group and a Test Kit (handoff brief 59)
+### The Compose test grids make a second account, a group and a Test Kit (handoff brief 59)
 
 [deploy/compose/README.md](../deploy/compose/README.md#log-in), [developing.md](developing.md). No database upgrade; only the test grids.
 
@@ -1227,7 +1231,7 @@ or `PROFILE_SCRIPT_MEMORY` (1) and relied on it profiling must pass 1. Nothing t
 - The test grids' `[GridInfo]` names the grid (`gridname` "Halcyon Test Grid", `gridnick` "halcyon-test"). A viewer stores a grid's information when the grid is added, so refresh the grid in the
   viewer's grid manager to see the name.
 
-## Mesh upload is on by default: `[Mesh] AllowMeshUpload`
+### Mesh upload is on by default: `[Mesh] AllowMeshUpload`
 
 [configuration.md](configuration.md#mesh), the sample `bin/Halcyon.sample.toml`. No database upgrade.
 
@@ -1235,7 +1239,7 @@ or `PROFILE_SCRIPT_MEMORY` (1) and relied on it profiling must pass 1. Nothing t
 
 - The documentation always said `AllowMeshUpload` defaults to `true`; the code defaulted to `false`, so a region whose configuration had no `[Mesh]` section did not offer mesh upload (the `MeshUploadFlag` capability was missing and `MeshUploadEnabled` was announced as false). Now the default is on: such a region lets users upload mesh, at its next start. The sample file already set `true`, so a grid started from it sees no change. To keep uploads off, set `AllowMeshUpload = false` under `[Mesh]`.
 
-## The Compose test grid's Test User has the password `password`
+### The Compose test grid's Test User has the password `password`
 
 [deploy/compose/README.md](../deploy/compose/README.md#log-in), [developing.md](developing.md). No database upgrade; only the test grids.
 
@@ -1243,7 +1247,7 @@ or `PROFILE_SCRIPT_MEMORY` (1) and relied on it profiling must pass 1. Nothing t
 
 - The default of `HALCYON_TEST_PASSWORD` is now `password` (it was `halcyon-test-pass`), for the Compose test grid and the developer grid. It is a test default and must never be used on a grid that is reachable from outside. `ensure user` leaves an existing account alone, so a grid whose volumes were made before keeps the old password until `grid:down -- -v` (or `reset user password`); set `HALCYON_TEST_PASSWORD` to keep the old one on a new grid. A grid made by `halcyon-admin grid init` has no Test User account.
 
-## The container images are built for linux/amd64 and linux/arm64
+### The container images are built for linux/amd64 and linux/arm64
 
 [containers.md](containers.md#other-platforms). No database upgrade, no configuration change.
 
@@ -1252,7 +1256,7 @@ or `PROFILE_SCRIPT_MEMORY` (1) and relied on it profiling must pass 1. Nothing t
 - Each image published by the release workflow is a manifest list of `linux/amd64` and `linux/arm64`; a node pulls the one that matches it, and an amd64 node sees no difference. The images are not yet tested on arm64 hardware.
 - A local `mise run images:build` still builds your machine's own platform. To build the other: `docker buildx bake -f deploy/docker/docker-bake.hcl --set '*.platform=linux/arm64'` (running it needs the binfmt emulators; building does not).
 
-## Physics: behaviours kept from PhysX are fixed
+### Physics: behaviours kept from PhysX are fixed
 
 [physics-validation.md](physics-validation.md). No database upgrade and no setting. Content that depended on the old behaviour (see each item) may act differently, so look at physical objects that avatars walk into,
 vehicles, locked axes and scripted physical objects after the upgrade.
@@ -1298,7 +1302,7 @@ vehicles, locked axes and scripted physical objects after the upgrade.
   tube or ring whose hole size is outside 0.05 to 1 in x or 0.05 to 0.5 in y collides as if it were in that range (the hulls of a 0.01 hole collapsed to a sheet a few millimetres thick); a hole of 0.01 in x
   collides 0.1 m thick on a 2 m ring. Its visible and static shape are unchanged.
 
-## Avatars: what the region reports about one that pushes against something, and on slopes
+### Avatars: what the region reports about one that pushes against something, and on slopes
 
 [physics-validation.md](physics-validation.md#avatars) (checks 16 and 17). No database upgrade and no setting.
 
@@ -1325,7 +1329,7 @@ vehicles, locked axes and scripted physical objects after the upgrade.
 - **Still as before:** an avatar inside a solid prim (a prim rezzed or moved over it, or a teleport into one) is not pushed out: Jolt has no inside for a triangle mesh, so the avatar stays where it
   is, as it did. A twisted cube's corner can be climbed: it is a steep spiral ramp under the 65 degree limit of what an avatar walks up.
 
-## New accounts are dressed in a default outfit: `[Library] default_outfit`
+### New accounts are dressed in a default outfit: `[Library] default_outfit`
 
 [inventory/new-accounts.md](inventory/new-accounts.md), [configuration.md](configuration.md). No database upgrade; nothing needs doing unless the grid keeps its own older `Libraries.xml` (below).
 
@@ -1358,7 +1362,7 @@ vehicles, locked axes and scripted physical objects after the upgrade.
 - **The library files are read by the user server**: its image already carries `bin/inventory`. The user server has no asset connection, so it does not check that the outfit's assets exist: they are loaded
   into the asset store with the other default asset sets when the first region starts.
 
-## One client address holds only a share of the login gate: `[Security] login_max_pending_per_address`
+### One client address holds only a share of the login gate: `[Security] login_max_pending_per_address`
 
 [security.md](security.md#bounding-logins-checked-at-once), [configuration.md](configuration.md), [metrics.md](metrics.md). No database upgrade; nothing needs doing unless many people log in from one address.
 
@@ -1376,7 +1380,7 @@ vehicles, locked axes and scripted physical objects after the upgrade.
 - **A new outcome in the login metric**: `halcyon.login.attempts{halcyon.outcome="busy_address"}` counts the logins refused for their address's share, apart from `busy` (the whole gate full). The address is not a label. The
   log names the address in a warning at most once every 30 seconds, with a count of the refusals without a line.
 
-## `edit scale` is deleted and `debug scene` has a typed route (console leftovers, 2026-11-18)
+### `edit scale` is deleted and `debug scene` has a typed route (console leftovers, 2026-11-18)
 
 [admin-api.md](admin-api.md#the-lag-storm-lever), [admin-operations.md](admin-operations.md), [ADR 0037](adr/0037-typed-operations-in-the-admin-api.md) ("Console leftovers, 2026-11-18"). No database upgrade and no setting.
 
@@ -1386,7 +1390,7 @@ vehicles, locked axes and scripted physical objects after the upgrade.
 4. **The estate manager's region-debug tab now disables script collision events too**, and a region whose stored settings say "disable collisions" starts with those events off, as it already did for scripts and physics. Nothing else about the tab changed.
 5. **The console command `show modules` is gone** (the module list is fixed in the code, and `modules list` prints the same; `modules list` and `modules unload` stay). A startup command file that runs it gets the console's ordinary "no such command" for that line and carries on.
 
-## Phlox rejects scripts it used to compile wrongly
+### Phlox rejects scripts it used to compile wrongly
 
 [phlox/migration.md](phlox/migration.md). No database upgrade. A script already stored in a grid keeps the bytecode it was compiled to and runs as before: only a **recompile** (the script's source compiled again, for instance saved again from a viewer) is affected, and a script that compiled before because of one of these defects now **fails to compile** with an error, instead of compiling to code that does not do what it says.
 
@@ -1398,11 +1402,11 @@ vehicles, locked axes and scripted physical objects after the upgrade.
    `<<=`, `>>=`, or next to `++` or `--`; usually the script meant a variable of its own (`integer on = TRUE; ... on = FALSE;`). A local variable or parameter that happens to take a constant's name is a variable
    in its own scope and is unaffected. Reading a constant is unchanged.
 
-## XML-RPC calls between Halcyon processes are UTF-8 and say so
+### XML-RPC calls between Halcyon processes are UTF-8 and say so
 
 A call a region or a grid server makes to the user, grid or messaging server (`XmlRpcWire.Send`) used to turn every character outside ASCII into a literal `?`: an avatar name, a group name or an instant message with an accented letter, an emoji or a non-Latin script arrived damaged. It is now sent as UTF-8 and declared `encoding="utf-8"`, and every server reads it as UTF-8, so the text arrives as written. The XML declaration of the other XML-RPC text Halcyon writes (the string forms) said `utf-16` over UTF-8 bytes; it says `utf-8` now. Nothing to do: a Halcyon process on either side of a call must be this version for the accent to survive, and an older peer reads the new body as UTF-8 as it always read bodies. Text already stored with a `?` in it stays as it is.
 
-## The remote console is removed (handoff brief 43 stage 5)
+### The remote console is removed (handoff brief 43 stage 5)
 
 [admin-api.md](admin-api.md#there-is-no-remote-console), [admin-operations.md](admin-operations.md), [website-toolkit/admin-api.md](website-toolkit/admin-api.md), [ADR 0037](adr/0037-typed-operations-in-the-admin-api.md) (decision 14 and "Stage 5 as built"), [ADR 0019](adr/0019-one-admin-api-opaque-tokens.md) (Amendment 3). **Breaking, no shim.** **A database upgrade** (core upgrade 15) and **a token to replace**, in this order:
 
@@ -1423,7 +1427,7 @@ A call a region or a grid server makes to the user, grid or messaging server (`X
    help said "EXPERIMENTAL, PLEASE DO NOT USE YET"), the `sun`, `wind` and `tree` commands (the same settings are `[Sun]`, `[Wind]` and `[Trees]` keys read at start; a console change was lost at restart), `trust reload` (a restart rereads `trustednetworks.txt`), `terrain effect`, and `show queues` (its per-client report has been empty for a long time; statistics are metrics, [metrics.md](metrics.md)).
    A start-up or shutdown command file (`startup_commands.txt`) that runs one of them now gets the console's ordinary "no such command" for that line and carries on.
 
-## A region can load an archive into itself once: `[Startup] seed_oar` (handoff brief 32)
+### A region can load an archive into itself once: `[Startup] seed_oar` (handoff brief 32)
 
 [configuration.md](configuration.md) (`seed_oar`), [deploy/compose/README.md](../deploy/compose/README.md#the-test-world). No database upgrade; nothing changes unless you set the key.
 
@@ -1437,7 +1441,7 @@ A call a region or a grid server makes to the user, grid or messaging server (`X
 - **The Compose test grid's regions are owned by `Test User`**: both `master_avatar_uuid` are its fixed UUID, so the estate of a grid started from nothing is Test User's (it was the null UUID). A Compose grid
   that already has its volumes keeps the estate it made.
 
-## The instant-message bridge and the built-in offline message service are exclusive (ADR messaging/0001 Amendment 5)
+### The instant-message bridge and the built-in offline message service are exclusive (ADR messaging/0001 Amendment 5)
 
 [in-world-messaging.md](in-world-messaging.md), [configuration.md](configuration.md#the-instant-message-bridge), [containers.md](containers.md#the-instant-message-bridge-and-its-xmpp-server-in-a-grid). No database upgrade. **Nothing needs doing if the grid does not run the bridge.**
 
@@ -1453,7 +1457,7 @@ A call a region or a grid server makes to the user, grid or messaging server (`X
 - **With `none`, an IM for a resident who is not logged in and has no linked phone is not stored**: the sender sees "Message not saved", and a phone's message to an avatar who is not online is answered "not online". To keep offline IMs on a grid with the bridge, run your own store that speaks the legacy offline protocol and set `offline_upstream = "legacy"` and `offline_upstream_url` (in-world-messaging.md section 12.4, "Your own store").
 - `halcyon-admin grid init` refuses (exit 2, one line) any plan that holds both the service and the bridge. The region's own rule is unchanged: both keys set turns its offline module off with one error.
 
-## `outside_ip` may be a DNS name, and is checked at start-up (ADR 0030, handoff brief 31)
+### `outside_ip` may be a DNS name, and is checked at start-up (ADR 0030, handoff brief 31)
 
 [configuration.md](configuration.md#region-files), [containers.md](containers.md#running-with-a-public-hostname-the-proxy-tier-tls). **Nothing needs doing if `outside_ip` is unset or an IPv4 address.**
 
@@ -1467,14 +1471,14 @@ nothing re-resolves while the region runs. A name that resolves to a private, lo
 and to viewers as text; an IPv6 address was accepted by the admin API and could never have worked. Both are now refused when the region reads its definition (a message naming `outside_ip`, not the value), and
 an admin API definition with an IPv6 `outsideIp` that already exists stops the region that loads it. Change it to an IPv4 address or a name. The grid server does not change and takes no new field.
 
-## `[GridInfo]` keys set from the environment reach a viewer in lower case (ADR 0030, handoff brief 31)
+### `[GridInfo]` keys set from the environment reach a viewer in lower case (ADR 0030, handoff brief 31)
 
 [configuration.md](configuration.md#gridinfo). **Nothing needs doing** unless you set a `[GridInfo]` key from the environment in upper case: `HALCYON__GRIDINFO__LOGIN` used to reach a viewer as
 `<LOGIN>`, which no viewer reads (the configuration keeps the spelling it is first given, and an environment variable's name is upper case), so the grid had no login address in `get_grid_info`. A key written
 entirely in upper case is now published in lower case, so it reaches a viewer as `login`. A key you wrote with any lower-case letter, in the file or in the variable's name
 (`HALCYON__GRIDINFO__login`), is published as it was. Check `get_grid_info` if you set a key this way: an upper-case key you relied on being upper case in the reply (nothing known reads one) is now lower case.
 
-## The simulator does no TLS: a proxy and `[Network] public_url` (ADR 0030)
+### The simulator does no TLS: a proxy and `[Network] public_url` (ADR 0030)
 
 Handoff brief 31, [ADR 0030](adr/0030-viewer-facing-urls-are-configured-and-tls-terminates-at-a-proxy.md), [configuration.md](configuration.md#network),
 [security.md](security.md#do-put-tls-on-the-login-url). **Nothing needs doing if you never set the `http_listener_ssl` keys.**
@@ -1512,7 +1516,7 @@ called over TLS has to be behind a proxy that is the only way to the port.
 
 **For the website toolkit's author** (to send on): nothing it reads changes.
 
-## The event queue sends a batch again until the viewer acknowledges it (ADR 0030)
+### The event queue sends a batch again until the viewer acknowledges it (ADR 0030)
 
 **Nothing needs doing.** A viewer's event-queue poll carries an `ack`, the id of the last batch it received; the region used to ignore it and lose a batch that a cut connection
 had in flight. It now keeps the last batch until an `ack` names its id and sends it again under the same id when the `ack` is older ([scaling.md](scaling.md#the-proxy-tier)). A viewer
@@ -1521,7 +1525,7 @@ The region cannot tell such a client from a viewer whose first responses were lo
 are kept again (the region logs the change and the clearing, with the agent and the region, never the events). At most 4096 events wait for a viewer that has stopped polling; the oldest are
 dropped past that, with one warning in the log (before, the queue grew without a limit).
 
-## Typed admin operations: regions, sessions, moderation and the grid's settings (handoff brief 43 stage 2)
+### Typed admin operations: regions, sessions, moderation and the grid's settings (handoff brief 43 stage 2)
 
 [ADR 0037](adr/0037-typed-operations-in-the-admin-api.md), [admin-api.md](admin-api.md). No database upgrade: the new settings are rows of the `gridsettings` table of core upgrade 13.
 
@@ -1543,7 +1547,7 @@ dropped past that, with one warning in the log (before, the queue grew without a
   refuses every simulator login request, a registered region that restarts included.
 - `PUT /v1/process/logins` is the region process's memory: a restart turns logins on again.
 
-## Typed admin operations: archives, terrain and estates (handoff brief 43 stage 3)
+### Typed admin operations: archives, terrain and estates (handoff brief 43 stage 3)
 
 [ADR 0037](adr/0037-typed-operations-in-the-admin-api.md), [admin-api.md](admin-api.md#content-archives-and-terrain). No database upgrade.
 
@@ -1569,7 +1573,7 @@ dropped past that, with one warning in the log (before, the queue grew without a
 - **The estate data layer is in `Halcyon.Framework`** (namespaces `Halcyon.Data.MySQL`, `Halcyon.Data`); the XML-RPC and database behaviour are unchanged. A running region keeps the estate it loaded until it is taken offline and brought online again:
   `PUT /v1/estates/{id}/regions/{regionId}`, `/owner` and `/managers` change the tables, and a region reads them when it loads.
 
-## Typed admin operations: diagnostics (handoff brief 43 stage 4)
+### Typed admin operations: diagnostics (handoff brief 43 stage 4)
 
 [ADR 0037](adr/0037-typed-operations-in-the-admin-api.md), [admin-api.md](admin-api.md#diagnostics). No database upgrade.
 
@@ -1589,7 +1593,7 @@ dropped past that, with one warning in the log (before, the queue grew without a
 - **`GET /v1/users/password-stats`** is a rate-limited read with a 5-second cache; **`running-regions/{id}/owners`** names at most 100 owners per request (the rest show `(name not looked up)`; narrow with `minPrims`).
 - **What `observer` sees** is stated in [admin-api.md](admin-api.md#diagnostics): the cleaned log (administrators' login addresses, user ids, token ids), resident names and the position of any part, attachments included. The template is unchanged; a role that should not have it is a custom template without `diagnostics:read`.
 
-## Items embedded in notecards (core upgrade 14)
+### Items embedded in notecards (core upgrade 14)
 
 Handoff brief 48, [ADR inventory/0004](inventory/adr/0004-notecard-embedded-items.md), [inventory/notecards.md](inventory/notecards.md).
 
