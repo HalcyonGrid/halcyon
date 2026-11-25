@@ -13,12 +13,12 @@ namespace Halcyon.IntegrationTests
     {
         private long CountColumns(string schema, string table, string column)
         {
-            return long.Parse(Query("SELECT COUNT(*) FROM information_schema.columns WHERE table_schema = '" + schema + "' AND table_name = '" + table + "' AND column_name = '" + column + "'")[0]);
+            return long.Parse(Query("SELECT CAST(COUNT(*) AS CHAR) FROM information_schema.columns WHERE table_schema = '" + schema + "' AND table_name = '" + table + "' AND column_name = '" + column + "'")[0]);
         }
 
         private long CountTablesOf(string schema)
         {
-            return long.Parse(Query("SELECT COUNT(*) FROM information_schema.tables WHERE table_schema = '" + schema + "'")[0]);
+            return long.Parse(Query("SELECT CAST(COUNT(*) AS CHAR) FROM information_schema.tables WHERE table_schema = '" + schema + "'")[0]);
         }
 
         [Test]
@@ -27,7 +27,7 @@ namespace Halcyon.IntegrationTests
             string schema = "tool_case_twins";
             MakeAnOldDatabase(schema);
             Execute("RENAME TABLE LoginHistory TO loginhistory, RdbHosts TO rdbhosts", schema);
-            Assert.That(Query("SELECT @@lower_case_table_names")[0], Is.EqualTo("0"), "the test needs a case-sensitive server");
+            Assert.That(Query("SELECT CAST(@@lower_case_table_names AS CHAR)")[0], Is.EqualTo("0"), "the test needs a case-sensitive server");
             long tables = CountTablesOf(schema);
             Assert.That(CountColumns(schema, "users", "passwordHash2"), Is.EqualTo(0), "the old database is pending");
 
