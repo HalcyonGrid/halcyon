@@ -110,6 +110,30 @@ namespace Halcyon.Scripting
             return text.Remove(UnitIndex(text, start));
         }
 
+        /// <summary>ASCII white space: a space, a tab, a newline, a vertical tab, a form feed and a carriage return (C's <c>isspace</c>). What <c>llStringTrim</c> removes, and nothing else.</summary>
+        internal static bool IsAsciiWhiteSpace(char c)
+        {
+            return c == ' ' || (c >= '\t' && c <= '\r');
+        }
+
+        /// <summary>The text without its leading ASCII white space.</summary>
+        internal static string TrimStart(string text)
+        {
+            int start = 0;
+            while (start < text.Length && IsAsciiWhiteSpace(text[start]))
+                start++;
+            return start == 0 ? text : text.Substring(start);
+        }
+
+        /// <summary>The text without its trailing ASCII white space.</summary>
+        internal static string TrimEnd(string text)
+        {
+            int end = text.Length;
+            while (end > 0 && IsAsciiWhiteSpace(text[end - 1]))
+                end--;
+            return end == text.Length ? text : text.Substring(0, end);
+        }
+
         /// <summary>
         /// The code point index of the first ordinal match of <paramref name="pattern"/> at or after the code point index <paramref name="offset"/>, or -1. A match never starts or ends in the middle of a
         /// surrogate pair of the text (a lone half is not found inside a pair). An offset outside 0..length throws, as <c>string.IndexOf</c> did.

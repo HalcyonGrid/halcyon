@@ -89,6 +89,10 @@ namespace Halcyon.Scripting.Tests
             ["index-composed-in-decomposed"] = a => a.llSubStringIndex("x" + D, E),
             ["index-decomposed-in-composed"] = a => a.llSubStringIndex("x" + E, D),
             ["index-emoji"] = a => a.llSubStringIndex("ab" + G + "cd", "cd"),
+            ["trim-nbsp"] = a => a.llStringTrim(Nbsp + "x" + Nbsp, 3),
+            ["trim-ideographic-space"] = a => a.llStringTrim(Ideographic + "x" + Ideographic, 3),
+            ["trim-zwsp"] = a => a.llStringTrim(Zwsp + "x" + Zwsp, 3),
+            ["trim-tab-newline"] = a => a.llStringTrim("\t\n x \n\t", 3),
             ["ord-emoji-length"] = a => a.llStringLength(G),
             ["ord-emoji-0"] = a => a.llOrd(G, 0),
             ["ord-emoji-1"] = a => a.llOrd(G, 1),
@@ -249,6 +253,26 @@ namespace Halcyon.Scripting.Tests
             Assert.That(NotecardCache.GetLine(id, 0, 3, 99), Is.EqualTo(G + "c"));
             Assert.That(NotecardCache.GetLine(id, 0, 5, 1), Is.EqualTo(string.Empty), "no more data on the line");
             Assert.That(NotecardCache.GetLine(id, 0, 0, 255), Is.EqualTo(line));
+        }
+
+        [Test]
+        public void LlStringTrimRemovesAsciiWhiteSpaceAndNothingElse()
+        {
+            // The probe showed a tab and a newline go and a no-break, an ideographic and a zero-width space stay (the replay). The other ASCII white space is C's isspace set (space, tab, newline, vertical
+            // tab, form feed, carriage return): not measured, Halcyon's reading of "ASCII white space". What .NET calls white space outside ASCII, and the ASCII control characters that are not
+            // white space, stay.
+            const string Ascii = " \t\n\v\f\r";
+            Assert.That(api.llStringTrim(Ascii + "x" + Ascii, 3), Is.EqualTo("x"));
+            Assert.That(api.llStringTrim(Ascii + "x" + Ascii, 1), Is.EqualTo("x" + Ascii), "head only");
+            Assert.That(api.llStringTrim(Ascii + "x" + Ascii, 2), Is.EqualTo(Ascii + "x"), "tail only");
+            Assert.That(api.llStringTrim(Ascii + "x" + Ascii, 0), Is.EqualTo(Ascii + "x" + Ascii), "no trim type: unchanged");
+            Assert.That(api.llStringTrim(Ascii + "x" + Ascii, 4), Is.EqualTo(Ascii + "x" + Ascii), "an unknown trim type: unchanged");
+            Assert.That(api.llStringTrim(Ascii, 3), Is.EqualTo(string.Empty));
+            Assert.That(api.llStringTrim(string.Empty, 3), Is.EqualTo(string.Empty));
+            Assert.That(api.llStringTrim("a b", 3), Is.EqualTo("a b"), "inside is kept");
+
+            foreach (string kept in new[] { "\u00A0", "\u2003", "\u2028", "\u3000", "\u0085", "\u1680", "\u200B", "\uFEFF", "\u001F", "\0", "\U0001F600" })
+                Assert.That(api.llStringTrim(kept + "x" + kept, 3), Is.EqualTo(kept + "x" + kept), "U+" + ((int)kept[0]).ToString("X4"));
         }
 
         [Test]

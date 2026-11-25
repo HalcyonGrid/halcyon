@@ -14337,9 +14337,10 @@ namespace Halcyon.Scripting
 
         public string llStringTrim(string src, int type)
         {
-            if (type == (int)ScriptBaseClass.STRING_TRIM_HEAD) { return src.TrimStart(); }
-            if (type == (int)ScriptBaseClass.STRING_TRIM_TAIL) { return src.TrimEnd(); }
-            if (type == (int)ScriptBaseClass.STRING_TRIM) { return src.Trim(); }
+            // ASCII white space only, as in Second Life (brief 80): a no-break, an ideographic and a zero-width space stay.
+            if (type == (int)ScriptBaseClass.STRING_TRIM_HEAD) { return LslText.TrimStart(src); }
+            if (type == (int)ScriptBaseClass.STRING_TRIM_TAIL) { return LslText.TrimEnd(src); }
+            if (type == (int)ScriptBaseClass.STRING_TRIM) { return LslText.TrimEnd(LslText.TrimStart(src)); }
             return src;
         }
 
