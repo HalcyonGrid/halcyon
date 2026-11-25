@@ -456,15 +456,19 @@ namespace Halcyon.Physics
         {
             get
             {
-                float DG = -_properties.Buoyancy + _properties.Material.GravityMultiplier;
-                if (DG == 0.0 || _properties.MoveTargetTau > 0.0f || _hoverDisableGravity || _grabDisableGravity)
+                if (_properties.MoveTargetTau > 0.0f || _hoverDisableGravity || _grabDisableGravity)
                 {
                     return false;
                 }
-                else
+
+                // under the air model with no scripted buoyancy the weight trim and the air's buoyancy make the gravity factor, which may be 0 or less (a balloon): gravity stays on
+                if (UsesPhysicalBuoyancy)
                 {
                     return true;
                 }
+
+                float DG = -_properties.Buoyancy + _properties.Material.GravityMultiplier;
+                return DG != 0.0;
             }
         }
 
@@ -627,6 +631,7 @@ namespace Halcyon.Physics
                 _body = JoltActorFactory.CreateBody(_scene, myActor, _bodyShape, PartId);   //add to jolt world
                 _hasBody = true;
                 _isSensor = false;
+                _dampingOff = false;   // a new body has Jolt's defaults
                 _scene.RegisterBody(this);
             }
             else
@@ -1572,6 +1577,7 @@ namespace Halcyon.Physics
                 {
                     UpdateDynamicForVelocityTargets(timeStep);
                     ApplyRollingResistance(timeStep);
+                    ApplyAir(timeStep);
                     UpdateDynamicForPIDTargets(timeStep, frameNum);   //inside JoltPrim.pid.cs
                     UpdateDynamicForVehicleDynamics(timeStep, frameNum);
                 }
@@ -1820,7 +1826,7 @@ namespace Halcyon.Physics
                     _scene.PendingImpulses.AddAngularImpulse(_body, PhysUtil.OmvVectorToJolt(_properties.Torque * timeStep));
                 }
 
-                if (this.WantsGravity)
+                if (this.WantsGravity && !UsesPhysicalBuoyancy)
                 {
                     // Buoyancy is bascially a negative gravity multiplier where B=1.0 exerts -1G. The Delta G is then
                     // the sum of negative bouyancy plus the gravity multiplier.
@@ -2443,6 +2449,8 @@ namespace Halcyon.Physics
             if (HasDynActor)
             {
                 CacheMassData();
+                RebuildAirFaces();
+                ChangeGravityIfNeeded();   // the weight trim over the displaced volume is part of the factor
 
                 // A prim that is not physical has a kinematic body, which keeps Jolt's own mass (the shape at its default density). What a script reads is the mass the prim
                 // would have, at the density of its material: in Second Life the mass of a cube that is not physical follows llSetPhysicsMaterial's density as a physical one's does
@@ -2473,6 +2481,15 @@ namespace Halcyon.Physics
                     ? AddMassPart(parts, kvp.Value.ChildShape, kvp.Key._position, kvp.Key._rotation, kvp.Key._properties.Material.Density, meshesToo)
                     : 0f;
             }
+
+            float volume = 0f;
+            if (_properties.Material.Density > 0f) volume += _ownMass / _properties.Material.Density;
+            foreach (KeyValuePair<JoltPrim, RelatedShapes> kvp in _childShapes)
+            {
+                if (kvp.Value.Attached && kvp.Key._properties.Material.Density > 0f) volume += kvp.Key._ownMass / kvp.Key._properties.Material.Density;
+            }
+
+            if (!meshesToo) _displacedVolume = volume;
 
             return CombineMassParts(parts, out result, out centerOfMass);
         }
@@ -3570,7 +3587,10 @@ namespace Halcyon.Physics
             {
                 //PhysX's DisableGravity flag; buoyancy and the gravity multiplier are forces
                 //applied in UpdateDynamicForVelocityTargets, as before
-                SetBodyGravityFactor(this.WantsGravity ? 1.0f : 0.0f);
+                float factor = 0.0f;
+                if (this.WantsGravity) factor = UsesPhysicalBuoyancy ? PhysicalGravityFactor(_position.Z) : 1.0f;
+                SetBodyGravityFactor(factor);
+                UpdateDamping();
             }
         }
 
@@ -3672,6 +3692,7 @@ namespace Halcyon.Physics
             }
 
             if (oldMaterial.Density != material.Density) UpdateMassAndInertia();
+            else if (oldMaterial.GravityMultiplier != material.GravityMultiplier && affectedPrim == this) ChangeGravityIfNeeded();
         }
 
         /// <summary>
@@ -3945,6 +3966,8 @@ namespace Halcyon.Physics
                        {
                            CheckCreateVehicleProperties();
                            _properties.VehicleProps.Type = type;
+
+                           ChangeGravityIfNeeded();   // a vehicle is out of the air model: Jolt's damping, no physical buoyancy
 
                            CheckCreateVehicleDynamics();
                            Vehicle.VehicleDynamics.SetVehicleDefaults(_properties.VehicleProps);

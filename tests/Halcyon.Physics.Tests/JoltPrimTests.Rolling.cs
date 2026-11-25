@@ -81,8 +81,8 @@ namespace Halcyon.Physics.Tests
         }
 
         /// <summary>
-        /// How far a ball rolls with a rolling resistance and the engine's damping: v' = -(C g + b v) / (1 + k), b = damping_linear + damping_angular k, k = I / (m r^2). Without damping (b = 0) it is
-        /// the textbook (1 + k) v^2 / (2 C g). Jolt's default damping (0.02 and 0.05 a second) stays on a body until the air model replaces it (stage 4); it costs this ball 13%.
+        /// How far a ball rolls with a rolling resistance and, if any, damping: v' = -(C g + b v) / (1 + k), b = damping_linear + damping_angular k, k = I / (m r^2). Without damping (b = 0) it is the
+        /// textbook (1 + k) v^2 / (2 C g). Jolt's default damping (0.02 and 0.05 a second) is off for a body under the air model.
         /// </summary>
         private static float RollingDistance(float k, float v0, float resistance, float linearDamping, float angularDamping)
         {
@@ -94,7 +94,7 @@ namespace Halcyon.Physics.Tests
 
         /// <summary>
         /// A ball sent rolling stops in (1 + I / (m r^2)) v^2 / (2 C_rr g), C_rr the larger of its own and the surface's (wood 0.005, flesh 0.05): a solid wooden ball of 0.2 m at 3 m/s on flesh stops in
-        /// 1.4 x 9 / (2 x 0.05 x 9.8) = 12.9 metres without damping, 11.08 with Jolt's.
+        /// 1.4 x 9 / (2 x 0.05 x 9.8) = 12.9 metres (Jolt's damping is off under the air model: with it, in stage 3, it was 11.08).
         /// </summary>
         [Test]
         public void ASolidBallRollsToAStopInOnePointFourTimesTheTextbookDistance()
@@ -108,8 +108,8 @@ namespace Halcyon.Physics.Tests
             SetVelocities(ball, new Vector3(v0, 0f, 0f), new Vector3(0f, v0 / 0.1f, 0f));
             RollUntilStopped(ball, 30f);
 
-            float expected = RollingDistance(0.4f, v0, 0.05f, 0.02f, 0.05f);
-            Assert.That(expected, Is.EqualTo(11.08f).Within(0.05f), "the formula with damping (12.86 without)");
+            float expected = RollingDistance(0.4f, v0, 0.05f, 0f, 0f);
+            Assert.That(expected, Is.EqualTo(12.857f).Within(0.01f), "1.4 x 9 / (2 x 0.05 x 9.8)");
             Assert.That(PositionOf(ball).X - start.X, Is.EqualTo(expected).Within(expected * 0.05f));
         }
 
@@ -126,7 +126,7 @@ namespace Halcyon.Physics.Tests
             SetVelocities(ball, new Vector3(v0, 0f, 0f), new Vector3(0f, v0 / 0.1f, 0f));
             RollUntilStopped(ball, 60f);
 
-            float expected = RollingDistance(0.4f, v0, 0.005f, 0.02f, 0.05f);
+            float expected = RollingDistance(0.4f, v0, 0.005f, 0f, 0f);
             Assert.That(PositionOf(ball).X - start.X, Is.EqualTo(expected).Within(expected * 0.08f));
         }
 
@@ -140,6 +140,23 @@ namespace Halcyon.Physics.Tests
         public void TheRollingImpulseIsTheTorqueOfAStepAndNoMoreThanTheSpin(float resistance, float normalForce, float reach, float step, float inertia, float rate, float expected)
         {
             Assert.That(JoltPrim.RollingImpulse(resistance, normalForce, reach, step, inertia, rate), Is.EqualTo(expected).Within(1e-6f));
+        }
+
+        /// <summary>C_rr belongs to the pair: a ball of metal on a slab of metal (0.0012, hardened steel on steel) at 0.5 m/s rolls 1.4 x 0.25 / (2 x 0.0012 x 9.8) = 14.9 m, far past the wooden one's metre.</summary>
+        [Test]
+        public void AMetalBallOnMetalRollsFarBecauseItsPairResistsLess()
+        {
+            AddBox(new Vector3(150f, 150f, Ground + 0.5f), new Vector3(100f, 10f, 1f), JoltScene.AddPrimShapeFlags.FromSceneStartup, Material.METAL);
+            JoltPrim ball = AddPhysicalSphere(new Vector3(105f, 150f, Ground + 1f + 0.1f + 0.002f), 0.2f, Material.METAL);
+            Seconds(0.5f);
+            Vector3 start = PositionOf(ball);
+
+            const float v0 = 0.5f;
+            SetVelocities(ball, new Vector3(v0, 0f, 0f), new Vector3(0f, v0 / 0.1f, 0f));
+            RollUntilStopped(ball, 60f);
+
+            float expected = RollingDistance(0.4f, v0, 0.0012f, 0f, 0f);
+            Assert.That(PositionOf(ball).X - start.X, Is.EqualTo(expected).Within(expected * 0.1f));
         }
 
         /// <summary>The pair's C_rr is the larger of the two sides' values: metal on metal 0.0012 (hardened steel on steel), wood on the terrain 0.05, a rubber tyre on stone 0.012; a custom material has wood's.</summary>

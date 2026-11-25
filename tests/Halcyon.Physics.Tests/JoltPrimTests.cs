@@ -359,9 +359,10 @@ namespace Halcyon.Physics.Tests
 
             Vector3 moved = PositionOf(box) - new Vector3(30f, 30f, Ground + 10f);
 
-            // Linear damping (0.02/s, as the PhysX engine set it) slows it: v(t) = 2 e^(-0.02 t).
-            double speed = 2.0 * Math.Exp(-0.02 * 2.0);
-            double distance = 2.0 * (1.0 - Math.Exp(-0.02 * 2.0)) / 0.02;
+            // Only the air slows it (Jolt's damping is off under the air model): the drag of its face to the flow, 1/2 rho Cp A v^2 / m = k v^2, so v(t) = v0 / (1 + k v0 t) and the distance ln(1 + k v0 t) / k.
+            double k = 0.5 * Atmosphere.AirDensity(10f) * JoltPrim.AIR_CP * 1.0 / mass;
+            double speed = 2.0 / (1.0 + k * 2.0 * 2.0);
+            double distance = Math.Log(1.0 + k * 2.0 * 2.0) / k;
             Assert.That(moved.X, Is.EqualTo(distance).Within(0.5).Percent);
             Assert.That(Math.Abs(moved.Y), Is.LessThan(0.001f));
             Assert.That(Math.Abs(moved.Z), Is.LessThan(0.001f));

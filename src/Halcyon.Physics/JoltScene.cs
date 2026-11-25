@@ -527,6 +527,14 @@ namespace Halcyon.Physics
             else _axisLockedPrims.Remove(prim);
         }
 
+        /// <summary>
+        /// The air's velocity at a point, m/s: the input of the air model's wind. Zero until the wind brief feeds it the region's field (ADR physics/0007 item 6); the air is still.
+        /// </summary>
+        internal System.Numerics.Vector3 AirVelocityAt(System.Numerics.Vector3 position)
+        {
+            return System.Numerics.Vector3.Zero;
+        }
+
         private int _stepSerial;
 
         /// <summary>Counts the steps taken: what the contact callbacks stamp their notes with, so that the simulation thread reads only the ones the step just taken made.</summary>

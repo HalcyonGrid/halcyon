@@ -122,6 +122,57 @@ namespace Halcyon.Physics
         public float MassVolume { get; internal set; }
 
         private bool? _isRound;
+        private float _roundRadius;
+        private readonly Dictionary<int, AirFace[]> _airFaces = new Dictionary<int, AirFace[]>();
+
+        /// <summary>The mean distance of a round shape's points from the middle of its box (m); 0 for a shape that is not round.</summary>
+        public float RoundRadius
+        {
+            get
+            {
+                bool round = IsRound;
+                return round ? _roundRadius : 0f;
+            }
+        }
+
+        /// <summary>
+        /// The faces of this shape for the air model, in the shape's frame, within <paramref name="budget"/>: a box's six, a sphere's from its hull, the hulls' otherwise (coplanar triangles merged, then the
+        /// nearest neighbours up to the budget). Empty for a mesh or no shape (those are static). Cached by budget.
+        /// </summary>
+        public AirFace[] AirFaces(int budget)
+        {
+            lock (_airFaces)
+            {
+                AirFace[] cached;
+                if (_airFaces.TryGetValue(budget, out cached)) return cached;
+
+                List<AirFace> faces = null;
+                if (_joltShape != null)
+                {
+                    switch (_shapeType)
+                    {
+                        case ShapeType.PrimitiveBox:
+                            BoxShape box = _joltShape as BoxShape;
+                            if (box != null) faces = AirFaceBuilder.BoxFaces(box.HalfExtent);
+                            break;
+
+                        case ShapeType.PrimitiveSphere:
+                            SphereShape sphere = _joltShape as SphereShape;
+                            if (sphere != null) faces = AirFaceBuilder.FromHull(AirFaceBuilder.SpherePoints(sphere.Radius), budget);
+                            break;
+
+                        case ShapeType.SingleConvex:
+                        case ShapeType.DecomposedConvexHulls:
+                            if (_hullPoints != null) faces = AirFaceBuilder.FromHulls(_hullPoints, budget);
+                            break;
+                    }
+                }
+
+                AirFace[] result = faces == null ? new AirFace[0] : faces.ToArray();
+                _airFaces[budget] = result;
+                return result;
+            }
+        }
 
         /// <summary>
         /// Whether the shape is nearly round (a ball): a sphere, or hulls whose every point lies within 10% of one radius from the middle of their box (a hollowed or cut sphere, a coarse ball). Only a round
@@ -137,6 +188,8 @@ namespace Halcyon.Physics
                 if (_shapeType == ShapeType.PrimitiveSphere)
                 {
                     round = true;
+                    SphereShape sphere = _joltShape as SphereShape;
+                    _roundRadius = sphere != null ? sphere.Radius : 0f;
                 }
                 else if (_hullPoints != null && _hullPoints.Count > 0)
                 {
@@ -159,6 +212,7 @@ namespace Halcyon.Physics
                         }
 
                     round = largest > 0f && (largest - smallest) <= 0.1f * (largest + smallest);
+                    _roundRadius = 0.5f * (largest + smallest);
                 }
 
                 _isRound = round;

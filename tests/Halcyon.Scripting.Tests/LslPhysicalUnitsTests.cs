@@ -263,11 +263,11 @@ namespace Halcyon.Scripting.Tests
 
         /// <summary>
         /// 30000 is above Second Life's maximum density (22587): the call answers the debug channel with the text below and changes nothing, the density stays 1000 and the mass is as it was. A density
-        /// under the documented minimum of 1 is refused the same way (not measured; the range is Second Life's own).
+        /// under Halcyon's minimum of 0.1 (Second Life's was 1: a body of 0.1 is stable under the air model, ADR physics/0007 item 2) is refused the same way.
         /// </summary>
         [TestCase(30000f)]
         [TestCase(22587.5f)]
-        [TestCase(0.5f)]
+        [TestCase(0.05f)]
         [TestCase(-5f)]
         public void ADensityOutsideTheRangeIsRefusedAndNothingChanges(float density)
         {

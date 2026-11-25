@@ -54,8 +54,11 @@ namespace Halcyon.Physics
         public const int NO_PRESET = -1;
         private const float GRAVITY_MULTIPLIER_DEFAULT = 1.0f;
 
-        /// <summary>The range of density llSetPhysicsMaterial accepts, in kg/m^3 (Second Life's: 1.0 to 22587.0; a value outside it is refused, measured at 30000).</summary>
-        public const float MIN_DENSITY = 1.0f;
+        /// <summary>
+        /// The range of density llSetPhysicsMaterial accepts, in kg/m^3: 0.1 to 22587 (a value outside it is refused). The maximum is Second Life's, measured at 30000; the minimum goes below Second Life's 1 so that
+        /// a helium balloon is less dense than the air (1.225): a body of 0.1 is finite and stable under the air model (ADR physics/0007 item 2, tested in stage 4 of brief 79a).
+        /// </summary>
+        public const float MIN_DENSITY = 0.1f;
         public const float MAX_DENSITY = 22587.0f;
 
         // The presets, as ADR physics/0007 item 2 sets them: real densities (kg/m^3) and, per material, static friction, dynamic friction and restitution, which the pair table below

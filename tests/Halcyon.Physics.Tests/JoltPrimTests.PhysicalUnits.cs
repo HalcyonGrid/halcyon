@@ -176,7 +176,7 @@ namespace Halcyon.Physics.Tests
 
         /// <summary>The physics layer brings a density into the range (a viewer's edit tool may send any); the refusal of a script's density outside it is the scripting layer's (LslPhysicalUnitsTests).</summary>
         [TestCase(30000f, 22587f)]
-        [TestCase(0.1f, 1f)]
+        [TestCase(0.05f, 0.1f)]
         public void ADensityOutsideTheRangeIsBroughtInsideItByThePhysicsLayer(float asked, float kept)
         {
             JoltPrim prim = AddShapedPrim(PrimitiveBaseShape.CreateBox(), UnitsStart, new Vector3(0.5f, 0.5f, 0.5f), true);

@@ -91,10 +91,10 @@ namespace Halcyon.Scripting.Tests
             };
         }
 
-        /// <summary>The ranges of llSetPhysicsMaterial: a density outside 1 to 22587 refuses the whole material change (nothing of it applies), the shape type still does.</summary>
+        /// <summary>The ranges of llSetPhysicsMaterial: a density outside 0.1 to 22587 refuses the whole material change (nothing of it applies), the shape type still does.</summary>
         [TestCase(30000f)]
         [TestCase(22587.5f)]
-        [TestCase(0.5f)]
+        [TestCase(0.05f)]
         [TestCase(-5f)]
         [TestCase(float.NaN)]
         public void ADensityOutsideTheRangeRefusesTheWholeMaterialChange(float density)

@@ -101,6 +101,9 @@ namespace Halcyon.Physics.Tests
             JoltPrim prim = ball
                 ? AddPhysicalSphere(start, size, OfDensity(density))
                 : AddPhysicalBox(start, new Vector3(size, size, size), OfDensity(density));
+            // A ball lighter than the air (a gram at 0.6 m across is 0.009 kg/m^3: a soap bubble) would float up at 140 g under the air model's buoyancy, which is not what these tests ask about: a scripted
+            // buoyancy (here a hair above none) is the object's whole buoyancy and leaves it its weight, as llSetBuoyancy does; the air's drag still acts.
+            if (density < 2f) prim.Buoyancy = 1e-6f;
             JoltCharacter avatar = AddStandingAvatar(baseX, 128f);
 
             PushResult result = new PushResult { Mass = prim.Mass };
