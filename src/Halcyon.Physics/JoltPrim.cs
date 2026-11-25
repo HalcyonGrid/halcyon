@@ -1542,6 +1542,7 @@ namespace Halcyon.Physics
 
                 bool isSleeping = !Bodies.IsActive(_body);
                 if (isSleeping) KeepFloatingBodyAwake();
+                if (isSleeping && WakeIfTheWindPushesHarderThanWhatHolds()) isSleeping = false;
                 if ((isSleeping && _wasSleeping) || _suspended)
                 {
                     //actor is still asleep, ignore

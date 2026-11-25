@@ -28,6 +28,7 @@ namespace Halcyon.Simulator.Tests.Metrics
             typeof(Halcyon.Framework.Servers.HttpServer.HttpMetrics),
             typeof(Halcyon.Framework.Communications.Services.LoginMetrics),
             typeof(Halcyon.Scripting.ScriptingMetrics),
+            typeof(Halcyon.Physics.PhysicsMetrics),
             typeof(Chattel.ChattelMetrics),
         };
 

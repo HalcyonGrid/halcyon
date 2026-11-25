@@ -157,6 +157,12 @@ namespace Halcyon.Physics
 
         private MovingIntegerAverage _frameTimeAvg = new MovingIntegerAverage(10);
 
+        /// <summary>How often the air model's forces are applied: 1, 2, 4 or 8 steps, by how long the physics frames take (ADR physics/0007 item 6); the gauge <c>halcyon.physics.air.interval</c>.</summary>
+        internal readonly AirCadence AirCadence = new AirCadence();
+
+        /// <summary>Whether a body asleep stays asleep while the wind's push is under what holds it (ADR physics/0007 item 6). On always; a test turns it off to measure what it saves.</summary>
+        internal bool WindSleepRule = true;
+
         private LibreMetaverse.UUID _regionId;
 
         internal LibreMetaverse.UUID RegionID
@@ -362,6 +368,7 @@ namespace Halcyon.Physics
             _ = s_preloaded.Value;
 
             _regionId = regionId;
+            PhysicsMetrics.Register(this);
             _mesher = new Halcyon.Physics.Meshing.Meshmerizer();
 
             m_log.Info("[Halcyon.Physics] Creating Jolt scene");
@@ -427,6 +434,7 @@ namespace Halcyon.Physics
                     _lastSimulate = (uint)Environment.TickCount;
                     lastSimulateFrame = uframe;
 
+                    long simulateStarted = System.Diagnostics.Stopwatch.GetTimestamp();
                     if (ticksSinceLastSimulate >= SIMULATE_DELAY_TO_BEGIN_DILATION)
                     {
                         Simulate(DILATED_TIMESTEP_IN_SECONDS, ticksSinceLastSimulate, uframe, true);
@@ -436,6 +444,9 @@ namespace Halcyon.Physics
                     {
                         Simulate(ticksSinceLastSimulate * 0.001f, ticksSinceLastSimulate, uframe, false);
                     }
+
+                    // how long the step took is what the air model's load cadence answers to
+                    AirCadence.Observe(System.Diagnostics.Stopwatch.GetElapsedTime(simulateStarted).TotalMilliseconds);
 
                     ++_framesSinceLastFpsCalc;
                     if (uframe % UPDATE_WATCHDOG_FRAMES == 0)
@@ -953,6 +964,7 @@ namespace Halcyon.Physics
 
         public void Dispose()
         {
+            PhysicsMetrics.Unregister(this);
             _stop = true;
             TimingThread.Join();
 

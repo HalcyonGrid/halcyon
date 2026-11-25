@@ -8,7 +8,7 @@ Branch `brief79c`, from `modernize/dotnet11` at `8ff601d5`. One commit per stage
 | --- | --- | --- |
 | 1 names proposed | done | see `git log` |
 | 2 every wind plugin feeds the physics; default wind; currents' strength a setting | done | see `git log` |
-| 3 sleep rule, load cadence, gauge | open | |
+| 3 sleep rule, load cadence, gauge | done | see `git log` |
 | 4 per-object controls (members 32 to 37), hal functions, round-trip test | open | |
 | 5 operator controls: route, CLI, openapi | open | |
 | 6 guards and docs for the hal rule; iw deprecated in the script docs | open | |
@@ -42,6 +42,10 @@ Notes for the owner:
 - Zephyr defaults: avg_strength 1.5, var_strength 0.4 (measured 1.03 to 1.97 m/s over the cycle); currents are `avg_water_strength` 0.2 + `var_water_strength` 0.2 (settings; was fixed 1 and 2). ConfigurableWind's own defaults (5 / 5, up to 11.7 m/s) are **unchanged** and now reach the physics: owner to decide whether they come down too.
 - Shell note: a command that mixes a heredoc and git is refused as too complex in this worktree; use separate calls.
 
+- Stage 3: the existing code returned early for a body asleep for two steps, so the air never touched a sleeping body and a gale could not wake one: the rule is the wake check (`WakeIfTheWindPushesHarderThanWhatHolds`, push 1/2 rho Cp A_max w^2 against mu m g with the pair against the terrain, C_rr for a round body, a body in the sea against the current with its weight less the sea's push; again after 2 s or when the wind at the body moved 0.25 m/s since the last look). `AirCadence` (1, 2, 4, 8; mean of ~1 s of simulate times: over 15 ms doubles, under 7.5 ms halves). **A new meter `Halcyon.Physics`** (`PhysicsMetrics`, gauge `halcyon.physics.air.interval`, attribute `halcyon.region.id`): there was no physics metrics class; added to `MetricsExport.HalcyonMeterNames`, `MetricsGuardTests.MetricsClasses` and the `docs/metrics.md` catalog.
+- Stage 3 measurements (Physics.Tests, this machine): 1250 bodies at 2 m/s: 0.83 ms a whole step with the rule against 7.81 ms with the wind keeping every body awake; 0.50 ms still. Gale of 20 m/s: light boxes moved 5.7 m on average, wooden 0.04 m, balloons 128 m (S6: 5.9, stayed, 114). 1000 falling boxes, the whole step at intervals 1, 2, 4, 8: 5.93, 4.39, 3.94, 3.63 ms (the air's share about 2.3 ms at 1 and 0.3 at 8, so halving costs at most 1.5 ms, well inside the 7.5 ms margin of the cadence's hysteresis). Drift at 8 against 1: balloon +0.5%, sheet +13% (S6: 2.7%, 13%).
+- A body in the sea always runs at interval 1.
+
 ## Next step
 
-Stage 3: the sleep rule and the load cadence (`JoltPrim.air.cs` `ApplyAir`; a gauge in the physics metrics class, `docs/metrics.md`).
+Stage 4: the per-object controls (members 32 to 37), the seven hal pairs and `HAL_DEFAULT`, the wind-opted-out sheet in `StoredPhysicsRoundTripTests`.
