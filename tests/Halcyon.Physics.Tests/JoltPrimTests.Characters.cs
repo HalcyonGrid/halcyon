@@ -499,8 +499,9 @@ namespace Halcyon.Physics.Tests
         [Test]
         public void AnAvatarWalkingIntoAPhysicalPrimPushesIt()
         {
-            // 216 kg of wood. (A smaller one is stepped onto, as stairs are, and not pushed.)
-            JoltPrim crate = AddPhysicalBox(new Vector3(102f, 128f, Ground + 0.3f), new Vector3(0.6f, 0.6f, 0.6f));
+            // 32 kg (a 0.6 m crate of light wood: the shove is limited by the foot's grip, 0.7 x the avatar's weight, so what the avatar's own friction on the ground could not move (a 130 kg
+            // crate of wood) stays put, ADR physics/0007 item 9). (A smaller one is stepped onto, as stairs are, and not pushed.)
+            JoltPrim crate = AddPhysicalBox(new Vector3(102f, 128f, Ground + 0.3f), new Vector3(0.6f, 0.6f, 0.6f), OfDensity(150f));
             JoltCharacter avatar = AddStandingAvatar(100f, 128f);
             float crateStartX = PositionOf(crate).X;
 

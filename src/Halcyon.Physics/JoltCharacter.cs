@@ -126,10 +126,10 @@ namespace Halcyon.Physics
         private const float MIN_TIMESTEP = 0.0156f;
 
         /// <summary>
-        /// The material the PhysX controller was given (the PhysX scene's default material), used
-        /// where a prim's contact with the avatar's inner body combines friction and restitution.
+        /// The avatar's own row of the pair table (ADR physics/0007 item 2, "avatar (shoes)": static 0.7, dynamic 0.6, restitution 0.15): where a prim's contact with the avatar's inner
+        /// body combines friction and restitution, and the foot's grip of the shove and of the slowing of a pushed avatar.
         /// </summary>
-        internal static readonly Material MATERIAL = new Material(0.5f, 0.5f, 0.15f, 0.0f);
+        internal static readonly Material MATERIAL = Material.AVATAR_SHOES;
 
         /// <summary>
         /// The key that stands for the terrain in the sets of what the avatar touched, where the
@@ -1570,18 +1570,22 @@ namespace Halcyon.Physics
                 }
                 else
                 {
-                    //decay velocity in relation to velocity to badly mimic drag
-                    LibreMetaverse.Vector3 decayForce;
+                    // A pushed avatar slows by the foot's friction on the ground: a steady mu_k g (ADR physics/0007 item 9; the old decay was 2 a second of the speed, which never stops).
+                    // In the air nothing slows it here: the drag of a falling avatar is the air model's.
                     if (_collidingGround)
                     {
-                        decayForce = LibreMetaverse.Vector3.Multiply(_vForces, 2.0f * secondsSinceLastSync);
+                        float slow = Material.AVATAR_SHOES.DynamicFriction * Math.Abs(Settings.Instance.Gravity) * secondsSinceLastSync;
+                        LibreMetaverse.Vector3 along = _vForces.WithZ(0f);
+                        float speed = along.Length();
+                        if (speed <= slow)
+                        {
+                            _vForces = LibreMetaverse.Vector3.Zero.WithZ(_vForces.Z);
+                        }
+                        else
+                        {
+                            _vForces -= along * (slow / speed);
+                        }
                     }
-                    else
-                    {
-                        decayForce = LibreMetaverse.Vector3.Multiply(_vForces, 1.0f * secondsSinceLastSync);
-                    }
-
-                    _vForces -= decayForce;
 
                     if (_vForces.LengthSquared() < MIN_FORCE_MAG_BEFORE_ZEROING_SQUARED)
                     {
@@ -1711,21 +1715,13 @@ namespace Halcyon.Physics
 
 
         /// <summary>
-        /// The most force an avatar shoves a physical prim with, per metre a second it walks at.
-        /// An avatar walking at 3.2 m/s pushes with about 1.6 kN, a runner with twice that: a
-        /// light prim moves at the avatar's speed, a crate whose friction holds it to the ground
-        /// (above a few hundred kilograms) stays put. The PhysX engine's shove was 870 N per m/s
-        /// (the avatar's mass times 100), applied with no limit on the speed it gave, and so
-        /// threw a ball at twice the avatar's speed and a crate across the room.
+        /// The most our weight, standing on or pressing down on a prim, changes the prim's vertical speed by in one move, m/s: a solver guard (ADR physics/0007 item 9), 0.5. It sits
+        /// below Jolt's minimum approach speed for restitution (1 m/s, the default <c>MinVelocityForRestitution</c>, which Halcyon leaves alone): a weight impulse that reaches 1 m/s
+        /// against the ground makes the contact bounce, and a light thin prim (a 2 kg board) under a 70 kg avatar was then pumped through the terrain, at 0.9 m/s for a restitution of 0.5
+        /// and at 1 m/s for 0.1 (brief 79b: 0.5 holds for every restitution tried). Prims of more than a few kilograms feel the whole weight (70 kg times 9.8 times 15 ms is 10 N s: a
+        /// prim of 21 kg or more takes it all); lighter ones are not driven into what they lie on.
         /// </summary>
-        private const float PUSH_FORCE_PER_SPEED = 500.0f;
-
-        /// <summary>
-        /// The most our weight, standing on or pressing down on a prim, changes the prim's vertical
-        /// speed by in one move, m/s. Prims of more than about a kilogram feel the whole weight
-        /// (8.7 kg times 9.8 times 15 ms is 1.3 N s); lighter ones are not driven into what they lie on.
-        /// </summary>
-        private const float WEIGHT_MAX_SPEED_CHANGE = 1.0f;
+        private const float WEIGHT_MAX_SPEED_CHANGE = 0.5f;
 
         /// <summary>How much of the sideways distance from a prim's centre of mass to where we touched it a shove acts at.</summary>
         private const float PUSH_LEVER_SCALE = 0.25f;
@@ -1770,7 +1766,10 @@ namespace Halcyon.Physics
                 float speed = length / seconds;
                 float alreadyMoving = LibreMetaverse.Vector3.Dot(otherPrimActor.BodyLinearVelocity, direction);
                 float wanted = otherPrimActor.Mass * Math.Max(speed - alreadyMoving, 0f);
-                impulse = Math.Min(wanted, PUSH_FORCE_PER_SPEED * speed * seconds);
+                // The most force the foot can give is its grip on the ground, mu_s m g (ADR physics/0007 item 9): the avatar's own static friction (the shoes' row, 0.7: the ADR's 465 N at 67.8 kg
+                // uses it, not the pair with the terrain) times its weight. Whatever the speed: a heavy crate whose own friction holds it is not moved.
+                float grip = Material.AVATAR_SHOES.StaticFriction * _mass * Math.Abs(Settings.Instance.Gravity);
+                impulse = Math.Min(wanted, grip * seconds);
             }
 
             if (impulse > 0.0f && !float.IsInfinity(otherPrimActor.Mass))
