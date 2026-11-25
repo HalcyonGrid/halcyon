@@ -1776,6 +1776,8 @@ namespace Halcyon.Physics
 
         private void UpdateDynamicForVelocityTargets(float timeStep)
         {
+            _compensationStep = 0f;   // what this step's compensating impulse (below) adds; none queued yet
+
             if (IsFreeDynamic)
             {
                 LibreMetaverse.Vector3 angularVelocityTarget;
@@ -1861,6 +1863,7 @@ namespace Halcyon.Physics
 
                         // m_log.DebugFormat("[Buoyancy] f={0} zvel={1} dp={2} at {3} b={4} gm={5}", force, _dynActor.LinearVelocity.Z, _positiondeltaz, _position, _properties.Buoyancy, _properties.Material.GravityMultiplier);
                         _scene.PendingImpulses.AddImpulse(_body, new System.Numerics.Vector3(0.0f, 0.0f, force * timeStep));
+                        if (_mass > 0f) _compensationStep = force * timeStep / _mass;
                         _lastposition = _position;
                     }
                 }
@@ -3605,6 +3608,18 @@ namespace Halcyon.Physics
         internal float GravityFactor
         {
             get { return _gravityFactor; }
+        }
+
+        private volatile float _compensationStep;
+
+        /// <summary>
+        /// The vertical velocity change, in m/s, that the compensating force of the old vertical rule (a scripted buoyancy, a vehicle's, a gravity multiplier with the air's buoyancy off: (DG - 1) g m)
+        /// adds in the step about to be simulated, as the same step's gravity does through the gravity factor. Zero for a body that is on the physical rule and while nothing is queued. Read by the contact
+        /// callbacks, so that the static friction's slip test does not take the compensation for sliding (brief 82, review finding F1).
+        /// </summary>
+        internal float CompensationStep
+        {
+            get { return _compensationStep; }
         }
 
         private void SetBodyGravityFactor(float factor)
