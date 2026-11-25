@@ -92,5 +92,32 @@ namespace Halcyon.Physics.Tests
             Assert.That(Where(avatar).X, Is.EqualTo(100f).Within(0.001f));
             Assert.That(Where(avatar).Y, Is.EqualTo(128f).Within(0.001f));
         }
+
+        /// <summary>
+        /// Brief 82 item 2 (review finding F4): an avatar's speed is bounded as Jolt bounds a body, at 500 m/s, wherever a force or an impulse reaches it. An attachment's impulse of 1e9 N s put its
+        /// wearer 428 km up after one step; a constant force of 1e9 N did the same. Both are held to 500 m/s, so the avatar is at most 1500 m away after 3 s (a constant force acts along the ground, so the test pushes along x).
+        /// </summary>
+        [TestCase(ForceType.GlobalLinearImpulse)]
+        [TestCase(ForceType.LocalLinearImpulse)]
+        [TestCase(ForceType.ConstantGlobalLinearForce)]
+        [TestCase(ForceType.ConstantLocalLinearForce)]
+        public void AnAvatarIsBoundedAt500MetresASecondWhateverForceReachesIt(ForceType type)
+        {
+            JoltCharacter avatar = AddAvatar(new Vector3(100f, 128f, Ground + 100f), flying: true, mass: 70f);
+            Seconds(0.1f);
+            float startX = Where(avatar).X;
+
+            avatar.AddForce(new Vector3(1e9f, 0f, 0f), type);   // along x: a constant force has no vertical part
+            float peak = 0f;
+            for (int i = 0; i < 200; i++)
+            {
+                Step(1);
+                peak = Math.Max(peak, avatar.Velocity.Length());
+            }
+
+            TestContext.Out.WriteLine("peak speed " + peak + ", along x " + (Where(avatar).X - startX));
+            Assert.That(peak, Is.LessThanOrEqualTo(500.5f), "never faster than Jolt lets a body go");
+            Assert.That(Where(avatar).X - startX, Is.LessThan(500f * 3.5f), "so not hundreds of kilometres away after a few seconds");
+        }
     }
 }

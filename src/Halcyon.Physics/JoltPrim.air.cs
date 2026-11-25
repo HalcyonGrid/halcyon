@@ -439,7 +439,7 @@ namespace Halcyon.Physics
 
         /// <summary>
         /// Sets a control on the simulation thread, as every other property of the body is set. A control set while the body is not physical is kept for the day it is (as a scripted buoyancy is), and
-        /// the body is persisted when it is physical.
+        /// the object is asked to be saved either way, so that a restart before anything else saves the group does not lose it (brief 82, review finding F19).
         /// </summary>
         private void SetControl(Action apply, bool refreshGravityAndDamping)
         {
@@ -450,15 +450,12 @@ namespace Halcyon.Physics
                     apply();
                 }
 
-                if (_isPhysical)
+                if (_isPhysical && refreshGravityAndDamping)
                 {
-                    if (refreshGravityAndDamping)
-                    {
-                        ChangeGravityIfNeeded();
-                    }
-
-                    RequestPhysicsNeedsPersistence();
+                    ChangeGravityIfNeeded();
                 }
+
+                RequestPhysicsNeedsPersistence();
             }));
         }
 

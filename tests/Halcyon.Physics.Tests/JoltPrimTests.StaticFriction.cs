@@ -3,6 +3,7 @@ using System.Collections.Generic;
 using LibreMetaverse;
 using NUnit.Framework;
 using Halcyon.Physics.Manager;
+using Halcyon.Physics.Manager.Vehicle;
 
 namespace Halcyon.Physics.Tests
 {
@@ -15,7 +16,7 @@ namespace Halcyon.Physics.Tests
         /// <summary>
         /// A 0.5 m box of <paramref name="boxMaterial"/> placed at rest on a wood ramp tilted <paramref name="degrees"/> (rising towards +x), left for 3 s: how far it has moved, in metres.
         /// </summary>
-        private float SlideOnARamp(float degrees, Material boxMaterial, Material rampMaterial)
+        private float SlideOnARamp(float degrees, Material boxMaterial, Material rampMaterial, Action<JoltPrim> configure = null)
         {
             float angle = degrees * (float)Math.PI / 180f;
             Quaternion pitch = Quaternion.CreateFromAxisAngle(Vector3.UnitY, -angle);
@@ -28,6 +29,11 @@ namespace Halcyon.Physics.Tests
 
             Vector3 start = centre + up * (thickness / 2f + boxSize / 2f + 0.001f);
             JoltPrim box = AddBox(start, new Vector3(boxSize, boxSize, boxSize), JoltScene.AddPrimShapeFlags.Physical, boxMaterial, pitch);
+            if (configure != null)
+            {
+                configure(box);
+                WaitFor(box);
+            }
 
             Seconds(3f);
 
@@ -48,6 +54,51 @@ namespace Halcyon.Physics.Tests
                 Assert.That(moved, Is.GreaterThan(0.5f), degrees + " degrees is past atan(0.5) = 26.6");
             else
                 Assert.That(moved, Is.LessThan(0.01f), degrees + " degrees is below atan(0.5) = 26.6, past atan(0.4) = 21.8, where the dynamic coefficient alone would slide");
+        }
+
+        /// <summary>
+        /// Brief 82 item 1 (review finding F1): the static band belongs to every body on the old vertical rule too, which compensates the weight with a force each step (a scripted buoyancy, a vehicle's
+        /// buoyancy, a gravity multiplier other than 1, the air's buoyancy switched off). A wood box on a wood ramp at 24 degrees, past atan(0.4) and under atan(0.5), holds with every one of them
+        /// as it does without; the compensating impulse used to read as slip.
+        /// </summary>
+        [TestCase("none")]
+        [TestCase("llSetBuoyancy(-1)")]
+        [TestCase("llSetBuoyancy(0.5)")]
+        [TestCase("llSetBuoyancy(0.9)")]
+        [TestCase("a gravity multiplier of 2")]
+        [TestCase("a gravity multiplier of 0.5")]
+        [TestCase("the air's buoyancy off, a multiplier of 2")]
+        [TestCase("a vehicle's buoyancy")]
+        public void ABoxOnTheOldVerticalRuleStillHoldsInTheStaticBand(string condition)
+        {
+            Action<JoltPrim> configure = null;
+            switch (condition)
+            {
+                case "llSetBuoyancy(-1)": configure = b => b.Buoyancy = -1f; break;
+                case "llSetBuoyancy(0.5)": configure = b => b.Buoyancy = 0.5f; break;
+                case "llSetBuoyancy(0.9)": configure = b => b.Buoyancy = 0.9f; break;
+                case "a gravity multiplier of 2": configure = b => b.SetMaterial(GravityTrim(2f), false, MaterialChanges.GravityMultiplier); break;
+                case "a gravity multiplier of 0.5": configure = b => b.SetMaterial(GravityTrim(0.5f), false, MaterialChanges.GravityMultiplier); break;
+                case "the air's buoyancy off, a multiplier of 2":
+                    configure = b =>
+                    {
+                        b.SetMaterial(GravityTrim(2f), false, MaterialChanges.GravityMultiplier);
+                        b.SetFluidModel(FluidBits.AirBuoyancy, false);
+                    };
+                    break;
+                case "a vehicle's buoyancy":
+                    configure = b =>
+                    {
+                        b.SetVehicleType(VehicleType.Car);
+                        b.SetVehicleFloatParam(FloatParams.VehicleBuoyancy, -1f);
+                        b.SetVehicleVectorParam(VectorParams.VehicleLinearFrictionTimescale, new Vector3(1000f, 1000f, 1000f));
+                    };
+                    break;
+            }
+
+            float moved = SlideOnARamp(24f, Material.WOOD, Material.WOOD, configure);
+
+            Assert.That(moved, Is.LessThan(0.01f), condition + ": 24 degrees is under atan(0.5) = 26.6, so it holds as it does without");
         }
 
         /// <summary>Wood on metal is an explicit pair: mu_s 0.6, mu_k 0.49 (atan 0.6 = 31.0 degrees; the rule would give 0.61 and 31.4).</summary>

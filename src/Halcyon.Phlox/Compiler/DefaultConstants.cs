@@ -923,7 +923,7 @@ namespace Halcyon.Phlox.Compiler
             // Passed to a float control (halSetAirPressureCoefficient, halSetAirSkinFriction, halSetLiquidDrag, halSetRollingResistance) it gives the override up; halGetRollingResistance answers it while none is set.
             { "HAL_DEFAULT", new ConstantSymbol("HAL_DEFAULT", SymbolTable.FLOAT, "-1.0") },
 
-            // The bits of halSetFluidModel / halGetFluidModel (ADR physics/0007 item 6, as amended by brief 81): one group of bits per medium, each a single bit switching only its own effect. Bits are only ever
+            // The bits of halSetFluidModel / halGetFluidModel (ADR physics/0007 item 6, as amended by brief 81): one group of bits for the air and one for the liquid, each a single bit switching only its own effect. Bits are only ever
             // added: a value and its meaning never change and are never reused, and there is no "all" or "none" constant (a script names the bits it means, so a later bit is on for old scripts).
             { "HAL_FLUID_AIR_WIND", new ConstantSymbol("HAL_FLUID_AIR_WIND", SymbolTable.INT, "1") },
             { "HAL_FLUID_AIR_DRAG", new ConstantSymbol("HAL_FLUID_AIR_DRAG", SymbolTable.INT, "2") },

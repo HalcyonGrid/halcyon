@@ -503,8 +503,8 @@ namespace Halcyon.Physics
         private bool ContactHolds(PhysicsSystem system, in Body body1, in Body body2, in ContactManifold manifold, in ContactSide side1, in ContactSide side2)
         {
             System.Numerics.Vector3 gravityStep = system.Gravity * _stepSeconds;
-            System.Numerics.Vector3 gravity1 = body1.MotionType == MotionType.Dynamic ? gravityStep * GravityFactorOf(side1) : System.Numerics.Vector3.Zero;
-            System.Numerics.Vector3 gravity2 = body2.MotionType == MotionType.Dynamic ? gravityStep * GravityFactorOf(side2) : System.Numerics.Vector3.Zero;
+            System.Numerics.Vector3 gravity1 = body1.MotionType == MotionType.Dynamic ? gravityStep * GravityFactorOf(side1) + CompensationOf(side1) : System.Numerics.Vector3.Zero;
+            System.Numerics.Vector3 gravity2 = body2.MotionType == MotionType.Dynamic ? gravityStep * GravityFactorOf(side2) + CompensationOf(side2) : System.Numerics.Vector3.Zero;
             System.Numerics.Vector3 n = manifold.WorldSpaceNormal;
 
             for (uint i = 0; i < manifold.PointCount; i++)
@@ -532,6 +532,12 @@ namespace Halcyon.Physics
 
             float reach = (sum / manifold.PointCount - body.CenterOfMassPosition).Length();
             prim.NoteRollingSupport(normalIntoBody, reach, rollingResistance, StepSerial);
+        }
+
+        /// <summary>The velocity the body's queued compensating impulse (the old vertical rule) adds this step, to be taken out of the slip with its gravity's step.</summary>
+        private static System.Numerics.Vector3 CompensationOf(in ContactSide side)
+        {
+            return side.Root != null ? new System.Numerics.Vector3(0f, 0f, side.Root.CompensationStep) : System.Numerics.Vector3.Zero;
         }
 
         private static float GravityFactorOf(in ContactSide side)
