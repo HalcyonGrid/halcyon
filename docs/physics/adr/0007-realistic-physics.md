@@ -1,0 +1,121 @@
+# 0007. Realistic physics: real SI numbers instead of caps
+
+- Status: Proposed
+- Date: 2026-11-24
+
+## Context
+
+ADR physics/0005 bounded the avatar's push and weight with four fixes because the old behaviour "didn't feel right". The base numbers under them are not real ones: the avatar's
+physics body weighs about 10 kg, every material has the density of water (since the units amendment of physics/0005), a ball cannot spin faster than 28 rad/s, nothing rolls
+to a stop but by damping, and nothing models the air or the sea. On 2026-11-24 the owner decided that realistic physics wins over Second Life's numbers and over the old
+fixes, and asked for a design. This record is that design. It rests on six spikes (below) that ask whether each part works in Jolt at all, and on readings of Halcyon as it is.
+
+### The owner's decisions (2026-11-24)
+
+1. **Real SI behaviour.** "I'm going to explicitly abandon support for fixed numbers - people should not assume mass." A script that applies a fixed impulse or force number,
+   rather than one scaled by `llGetMass()`, is not supported.
+2. **Densities and the material table are in scope.** "I want realistic physics to win over traditional mistakes and bugs", also where physics/0005 aligned a number with Second Life.
+3. **"Avatar mass should be computed from appearance sliders in a predictable manner."**
+4. **Walk speed comes from leg length.** "If people want to move faster they'll run or fly."
+5. **Air acts on objects**: one approximate model for drag, lift, the torque that turns an arrow point-first, spin decay and the Magnus force.
+6. **Buoyancy is realistic, in air and in water**, the atmosphere thins with height, and **a region's water is ocean: salt water.**
+7. **Wind is on by default and controllable by script**; its cost is held down by letting bodies sleep and by updating the air forces less often as load rises.
+8. **Vehicles are exempt from the air model.**
+9. **New script functions and constants take the `hal` / `HAL_` prefix**; no `iw` names are added.
+10. **The viewer's physics edit sets density, friction and gravity**, not only the restitution.
+11. **Close enough for fun, and tunable by script.** Linksets and hollow prims are not assumed to be enclosed; every value a script may want for fine tuning can be set by script.
+12. **Avatars feel wind and drag only when falling** (in the air and not flying), on purpose, for the user experience.
+13. **Sea currents act** on objects in the water.
+14. **Zephyr wind is used as it is** for now.
+15. **The default wind is low:** some chaos for falling things, no large changes.
+16. **The gravity multiplier is in question**: still useful, or reinterpreted close to its purpose.
+
+### The coordinator's readings, recorded here (the owner may correct them)
+
+- (a) **The mass unit stays kilograms.** This closes the open unit decision of the physics/0005 units amendment: no x100 alignment with Second Life; scripts scale by `llGetMass()`.
+- (b) **One avatar mass**: `llGetObjectMass(avatar)` answers the mass the physics uses (supersedes the 94.43 kg a metre law of the physics/0005 avatar-mass amendment).
+- (c) **Flying keeps its current speed in m/s**; it is no longer tied to the walk speed (today 4 x the walk).
+- (d) **Jump height and step-up height** are realistic and scale with the body.
+- (e) **Avatars stay out of water physics for now** (a near-neutral human body in water would start a swimming feature); in the air an avatar feels drag and wind only while falling.
+- (f) **A scripted buoyancy overrides the physical one.** A nonzero `llSetBuoyancy` is the object's whole buoyancy: physical buoyancy, in air and water, is skipped for it; drag
+  and wind still act. 0 means no override. `llSetHoverHeight` and `llGroundRepel` stay as they are. **Vehicles are exempt from all physical buoyancy** (`VEHICLE_BUOYANCY`
+  writes the same stored field as `llSetBuoyancy`).
+- (g) **Sea level is the region's water height**; air density follows the International Standard Atmosphere from there; the sea's density and viscosity are seawater's.
+- (h) **The fluid is data**: density, viscosity, surface plane and velocity are inputs read from the region's water body, never a constant spread through the code.
+- (i) **The `hal` prefix conflicts with phlox ADR 0010**, which makes `hal*` names aliases of `iw*` originals "with no warning and no deprecation". See "For the owner".
+- (j) **The volume that displaces a fluid is the volume that has mass**: a hollow prim displaces its hollowed volume, a linkset the sum of its prims', even where the collision
+  shape is one solid hull.
+
+### Stored data
+
+Every behaviour this record adds is a function of stored state only (`PhysicsProperties`, the material, the visual params), so a restored object behaves as it did when the same
+version stored it. Presets resolve to the code's table at load (`Material.ToLocalMaterial`), so the new densities and pairs reach every stored preset object at its next load; a
+custom material keeps its stored values. New per-object state takes new `ProtoMember` numbers from 32 (never 3, 5, 9, 11, 17 or 29); an absent field means the default. The OAR
+and phantom round-trip gaps the brief found are fixed in implementation brief 79a.
+
+## What the spikes found
+
+Each spike is `[Explicit]` test code in `tests/Halcyon.Physics.Tests/Spike79/` (category `Spike79`), run against the native Jolt of JoltPhysicsSharp 2.23 at Halcyon's 15 ms step.
+None changes production code. Numbers are as measured on 2026-11-24 on this branch (`16af5e27` and the spike commits after it).
+
+**S1. Jolt's own avatar push and weight, at a real mass, without the four fixes: fails.** A production `JoltCharacter` was given 70 kg and a `MaxStrength` of 0.7 m g = 480 N,
+allowed to push what it touches, and had `KickOrRideOnPrim`'s shove and weight switched off (its ride-on logic kept). Walking (1.4 and 3.2 m/s) and running (6.4 m/s) into 0.6 m
+balls of 1 g, 10 g, 0.28 kg and 1 kg in four phases of the step, the balls left at 3 to 357 times the avatar's speed (Jolt's 500 m/s limit) and spun at the 28 rad/s cap; 10 kg
+boxes reached 1.58 v; boxes heavier than MaxStrength / (mu g) = 109 kg still moved (125 kg at 0.57 to 0.97 v, 300 kg at 0.17 to 0.54 v; 1000 kg held); a stepped-on 1 g or 10 g
+ball was driven down at 500 m/s (Jolt applies the weight as m g dt whatever the prim's mass, the flaw physics/0005 found in Halcyon's own code); a free 2 kg board jumped 0.15 m at
+10.5 m/s under a standing avatar (a 50 kg platform held). **What is needed instead**: Halcyon's own shove and weight, given the real mass. The candidate (Jolt's push off as today,
+`KickOrRideOnPrim`'s weight at 70 kg with its 1 m/s guard) held the 2 kg board to 0.9 mm and 0.06 m/s, the platform still, and a stepped-on gram ball pinned (down at most 0.4 m/s).
+
+**S2. A spin limit above 28 rad/s: stable for rolling and stacks; tunnels thin fast spinners at one collision step.** On a box floor a ball rolls at up to the limit with no slip
+and no loss (r 0.05 m at 5 m/s, 100 rad/s: velocity and spin kept); the slip v - w r appears only where v/r is above the limit. Stacks behave the same at 28, 62.8, 100 and 200 (no
+NaN). A 1 m rod spinning at the limit and moving at 1 m/s into a 0.1 m wall passed through it in 1 of 8 starts at 62.8 and at 100, 6 of 8 at 200, never at 28; with 2 collision
+steps never at any limit. Two findings that are not the limit's: the terrain's height field slows a small fast ball (r 0.05 at 5 m/s lost 23% and slipped 0.96 m/s in 0.5 s; none of
+that on a box floor), and a 20-box stack of 0.5 m stone jitters at one collision step (in the production scene 0.59 m/s and a 0.64 m shift of the top; in a bare world 4 steps settle it).
+
+**S3. Static and dynamic friction per contact: works.** The contact callback sets the static coefficient while the contact's tangential slip is under a threshold and the dynamic one
+above it. With mu_s 0.6 and mu_k 0.4 a 0.5 m box starts to slide between 31 and 32 degrees (atan 0.6 = 31.0) for thresholds of 0.01, 0.03 and 0.05 m/s alike, and a slide decelerates
+at 4.00 m/s^2 (mu_k g = 3.92); an 8-box stack shows no chatter. **The trap**: Jolt calls the contact callback after it has added the step's gravity to the velocities, so a body at
+rest reads a slip of g dt (0.15 m/s) and the static coefficient never holds until that is taken out; the slip must be the velocities the previous step ended with.
+
+**S4. One air model: stable, within 10% of handbook drag on a body's hull, cheap with few faces.** Each face of a body is a flat plate. A face moving into the air at
+u = v + w x r - wind feels 1/2 rho Cp A (u.n)^2 along its normal when u.n > 0, and a skin friction 1/2 rho Cf A |u_t| u_t along it; a spinning round body adds a Magnus force; air
+density follows the ISA; air buoyancy is applied as a change of the body's gravity factor, changed only when it moves by more than 0.1%; Jolt's damping is off. With Cp 1.17 and
+Cf 0.005, falling in air of 1.225 kg/m^3: a 1 m stone cube face-on settles at 5.8% under the speed the handbook Cd 1.05 gives, a 0.5 m sphere of density 50 at 9.5% under the
+Cd 0.47 one on a fine hull of 256 faces and 4.6% under on a coarse one of 48, and 44% under when its faces are its box's (the expected miss, which is why the hull is used); a flat
+sheet matches its own Cd by construction. (Cp 1.0 would give +1.4%, -2.3%/+3.0% and +8.2%.) The cube's 200 m drop took 6.45 s (analytic 6.44). An arrow launched 30 degrees off its
+axis at 40 m/s turned to under 3 degrees in 0.45 s, then wavered between 2 and 8. A wood sheet falls flat at 9.1 m/s, glides 18.5 m when tilted 10 degrees, and, exactly on edge,
+stays on edge (the model has no centre-of-pressure shift, so no flutter). A 1 g sheet stays finite and glides. A ball 0.22 m across thrown at 20 m/s with 10, 30 and 60 rad/s of
+spin curves 0.96, 1.99 and 3.09 m in a second (a point-mass reference with the handbook drag and the same lift law: 1.09, 2.24, 3.48). A 1 m cube of density 1 heads for its neutral
+height (2064 m) from 0 and from 8000 m without overshoot, slowly. An upright 70 kg avatar box falls at 58.0 m/s at the ground from 1000 m. The force guard never had to act in these
+cases. **Cost**: about 0.17 us a face a step in managed code on one thread (1.7 us for a box, 8.2 us for a 48-face hull, 35.5 us for 256 faces), against Jolt's own 0.35 ms a step for
+1000 free bodies (0.54 ms at two collision steps).
+
+**S5. Jolt's buoyancy in a sea of 1025 kg/m^3: works through the Body entry point, with two drags together.** JoltPhysicsSharp 2.23's `BodyInterface.ApplyBuoyancyImpulse`
+returns false and does nothing; `Body.ApplyBuoyancyImpulse`, under a body write lock, gives exactly the expected impulse. Only the surface-plane overload is bound (not the one that
+takes the total and submerged volumes), so reading j is fed through the buoyancy ratio: buoyancy = rho_sea x V_displacing / m (Jolt takes the fluid's density as
+buoyancy x m / V_shape and the force as that x V_submerged_of_shape x g). In the production scene with 10 m of sea: a 0.5 m wood block (600) floats 0.591 under with Jolt's drag
+and the face model together (600 / 1025 = 0.585); with Jolt's drag alone it falls asleep at 0.576, short of its waterline, and with the face model alone it still bobs 9.6 cm after
+20 s. Plastic (1050), stone, a stone box hollowed to 0.5 and one hollowed to 0.95 (one solid hull) sink; a wood box hollowed to 0.5 floats, rolled 46 degrees (a square log of that
+density floats corner-down). **A wood box hollowed to 0.95 sinks, wrongly, because its mass is computed from its solid hull** (75 kg where its wood weighs 7.3): the hollow-mass fix
+of brief 79a; with it the same ratio floats the box. A 50 kg raft with a 2 kg box on it floats level at a draft of 0.0127 m (expected 0.0127) and keeps the box. A linked keel boat
+(wood hull 3 x 1 x 0.8 m, metal keel 2 x 0.05 x 0.6 m, 1911 kg) rolled 30 degrees rights itself to 1.4, drifts at 0.41 of a 0.5 m/s current after 20 s, and keeps 0.21 of a 1 m/s
+push sideways after 2 s against 0.53 of one along its length. No NaN. A block on a region border floats as one in the middle. A stone block with `llSetBuoyancy(1.0)` hangs where it
+was dropped; one with 0.5 sinks at half g.
+
+**S6. Wind on everywhere: cheap with a sleep rule.** Zephyr's speed is `avg_strength` + `var_strength` x an offset of at most 1.33 (the defaults 5 and 5 give 0 to 11.7 m/s, in
+m/s; the ground zone carries the aloft speed turned by the terrain; the currents are 1 + 2 x an offset, not configurable). The rule: a resting (asleep) body stays asleep while the
+wind's largest push on it, 1/2 rho Cp A_max |w|^2, is less than what holds it (mu m g, or C_rr m g for a ball), checked again after 2 s or when the wind there changes by 0.25 m/s.
+1250 bodies in a bare world for 6 s (500 wood boxes, 500 boxes of density 50, 100 resting sheets, 100 resting balls, 50 balloons in the air): at **2 m/s** nothing resting moved,
+balloons drifted 8.8 m, and a sheet dropped from 30 m landed 0.29 m further downwind than in still air (0.93 m at 5 m/s); in a **gale of 20 m/s** the light boxes slid and tumbled
+(mean 5.9 m), wood boxes stayed, resting sheets stayed (the wind meets only their edge), balloons went 114 m. Cost a step: still air 0.07 ms of checks; 2 m/s Jolt 0.23 + air 0.53 ms
+(50 bodies updated); 2 m/s without the rule Jolt 0.62 + air 3.29 ms (every body woken, and resting balls rolled 0.5 m); the gale Jolt 0.40 + air 2.11 ms. Updating the air every
+1, 2, 4 and 8 steps cost 0.53, 0.26, 0.14 and 0.07 ms, and changed the balloons' drift by at most 2.7% and a falling sheet's by 13% at 8.
+
+**Halcyon before.** *Today's branch* (`Spike79/HalcyonBefore.cs`; the push is physics/0005's own): a 0.2 m wood ball sent at 3 m/s rolls 10.8 m in 10 s and still moves at
+0.73 m/s, skidding (it would need 30 rad/s); a 0.5 m box on a wood ramp starts to slide at 30 degrees for wood, 26 stone, 23 metal, 37 rubber (the averaged dynamic friction);
+a 0.2 m ball dropped 2 m on the terrain comes back 0.175 m (wood), 0.471 (rubber), 0.125 (metal), 0.304 (glass); a 1 m cube falls 200 m in 6.52 s (vacuum 6.39: the 0.02/s damping
+alone, a terminal speed of 490 m/s held at Jolt's 500); the walk input is 0.03 x 128 = 3.84 m/s and the avatar achieves 3.86 (the viewer's walk was measured at 3.2 in physics/0005),
+run x 2, fly x 4; a jump asks for at least 8.4 m/s upwards (3 x 2.8; 11.5 straight up), and the height it gives depends on how the simulator repeats the target (not a viewer's
+jump: to be measured in 79b); steps of 0.2 to 0.5 m are all climbed. *The last release* (v0.9.45, read from its constants; PhysX is not run here): densities stone 2400, metal 2700,
+glass 2500, wood 1000, flesh 1400, plastic 900, rubber 1100, ground 1200; the same friction and restitution presets, PhysX using the static coefficient until a contact slid (0.05 to
+0.1 higher in each preset); the same damping, 28 rad/s cap and avatar constants; an avatar's push of 100 x its mass per move with no bound on speed.

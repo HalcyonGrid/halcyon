@@ -19,11 +19,22 @@ Run one spike: `mise exec -- dotnet test tests/Halcyon.Physics.Tests --filter "F
 
 ## ADR sections written
 
-None yet.
+- Context (decisions, readings, stored data), "What the spikes found", "Halcyon before".
+
+Sources found (2026-11-24, web): ISA (ISO 2533:1975, U.S. Standard Atmosphere 1976, via Wikipedia's table); seawater at 20 C, S 35: 1024.75 kg/m^3,
+1.08e-3 Pa s, 1.05e-6 m^2/s (J&E Hall JEH-ES-02-006 Issue 01 06/19, citing Hill, The Sea, and Cox et al. 1970 Deep-Sea Res. 17:679); densities
+EN 1991-1-1:2002 Annex A (steel 77.0-78.5, glass in sheets 25.0, granite 27-30, C24 4.2, D30 6.4, concrete 24.0, acrylic 12.0, rubber 10-17 kN/m^3);
+friction (Wikipedia's table citing Barrett 1990 NASA RP-1228 p. 16 and RoyMech); C_rr (Wikipedia citing Astakhov 1966, Gillespie); Froude 0.25 walking
+(Donelan & Kram 1997 JEB 200:3193, leg length = greater trochanter height, 0.88 m mean) and 0.5 walk-run (Kram, Domingo & Ferris 1997 JEB 200:821);
+skydiver 53-56 m/s (Physics Factbook compilation of textbooks; arXiv 2202.10233 says about 60). Not found: the cube's 1.05 and the plate's 1.17 in a
+primary source (NASA Glenn gives a flat plate 1.28, sphere up to 0.5); hip height 0.53 H (Drillis & Contini 1966 via Winter, not verified); restitution.
+Avatar params (avatar_lad.xml, groups 0 and 3 sorted by id, 253 sent): index 25 = id 33 Height, 26 = 34 Thickness, 31 = 80 male, 77 = 198 heel,
+78 = 503 platform, 101 = 637 Body Fat, 105 = 649 Torso Muscles (female), 107 = 652 Leg Muscles, 119 = 678 Torso Muscles (male), 120 = 682 Head Size,
+125 = 692 Leg Length, 148 = 756 Neck Length (SetHeight's indexes agree). Skeleton: hip height L = 0.6076 + 0.4124 p25 + 0.3836 p125 (p = byte / 255).
 
 ## Next step
 
-Sources (web), then the ADR sections in order. Notes, from the API dump (`Spike79/ApiSurface.cs`):
+ADR sections "Decision" 1 onward. Notes, from the API dump (`Spike79/ApiSurface.cs`):
 
 - `MotionProperties` has no MaxAngularVelocity setter (only `BodyCreationSettings`): a spin-limit spike makes its own bodies.
 - The binding exposes only the surface-plane `ApplyBuoyancyImpulse` (Body and BodyInterface; native `JPH_Body_ApplyBuoyancyImpulse` and
