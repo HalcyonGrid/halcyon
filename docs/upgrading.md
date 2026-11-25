@@ -241,7 +241,7 @@ are still not applied by the server (only the restitution is); a gravity multipl
 
 ## LSL behaviour changes: `llGetObjectMass` of an avatar follows its height (handoff brief 76)
 
-[compatibility.md](compatibility.md) row 79; [physics/adr/0005](physics/adr/0005-physx-behaviours-kept-are-fixed.md) "Amendment 2026-11-24 (avatar mass)" has the measurement. No database upgrade, no setting, no stored data changes.
+**Superseded by [the avatar change below](#lsl-behaviour-changes-realistic-physics-the-avatar-handoff-brief-79b): an avatar's mass is now computed from its sliders (about 68 kg at the middle), not 94.43 kg a metre of height.** [compatibility.md](compatibility.md) row 79; [physics/adr/0005](physics/adr/0005-physx-behaviours-kept-are-fixed.md) "Amendment 2026-11-24 (avatar mass)" has the measurement. No database upgrade, no setting, no stored data changes.
 **Measured in Second Life (the beta grid, 2026-11-24, the owner's avatar at four heights and eight other avatars): the mass of a standing avatar is exactly 0.94430 times its height in `llGetObjectMass`'s unit, whatever its sex or
 attachments, and `llGetAgentSize` is `<0.45, 0.6, height>`.** Halcyon now answers that. The number is in the unit each function answers (`llGetMass` is still kilograms here, a hundredth of Second Life's: that decision is separate and
 this change follows it, because it goes through the same conversion as every other mass).
@@ -291,6 +291,31 @@ allows (3 to 4 m/s for a 0.5 m wooden block), has no weight to stop it, and flie
 buoyancy does not depend on the weight trim or the air's buoyancy. (3) A physical object lighter than the air with no scripted buoyancy rises, as a balloon does: content that held a light prim down by its weight now floats it
 up (give it a density, or `llSetBuoyancy`). (4) The model's flat plates have no centre-of-pressure shift: a plate exactly on edge does not flutter, and wings and keels give the wrong lift at small angles (a glider will not fly properly, a keel boat will not sail close to the wind); the faces of the hulls
 of a decomposed concave shape feel the air as well, interior ones included. (5) The air is still until the wind change feeds it; the sea's currents are Zephyr's today (1 to 3 m/s, strong for a sea).
+
+## LSL behaviour changes: realistic physics, the avatar (handoff brief 79b)
+
+[compatibility.md](compatibility.md) rows 91 to 94; [physics/adr/0007](physics/adr/0007-realistic-physics.md) has the design, the numbers and their sources, and an amendment of 2026-11-25 for the weight guard. No database upgrade, no setting, no new stored field.
+**An avatar is a person of real mass now, and walks, runs, jumps and steps up by its legs.** The mass comes from the appearance sliders (body mass index times the height squared) and is never stored; the gait comes from the hip height the leg sliders make.
+
+| What a script or a person does | Before | Now |
+| --- | --- | --- |
+| `llGetObjectMass(avatar)`, `iwGetObjectMassMKS(avatar)`, an attachment's `llGetMass()` and `llGetMassMKS()` | 94.43 kg for each metre of the avatar's height (150 kg at 1.59 m); an attachment of an avatar without a physics body answered 0 | **the avatar's mass from its sliders**: 67.8 kg with every slider in the middle, 22.7 kg at the minimum and 166.3 kg at the maximum (BMI 22 +/- the body fat, thickness and muscle sliders, held to 15 to 40, times the height without shoes squared). Attachments add nothing. The physics uses the same number (it used about 10 kg). A child agent still reads 0.01 and a key that is no avatar's 0 |
+| a **bot's** mass | the same as an avatar's | the same, from its stored appearance |
+| `llPushObject` on an avatar | the impulse over the 10 kg physics body | the impulse over the real mass: **about seven times less speed** than before |
+| walking into a physical prim | a shove of up to 500 N for each m/s of the avatar's speed (1.6 kN at a walk) | **at most the foot's grip, 0.7 x m x g** (465 N at the middle): a light prim is still brought to the avatar's speed and no faster, a crate that the avatar's foot cannot hold against its own friction (about 90 kg of wood and more on the terrain) is not moved |
+| standing on a prim | the weight of a 10 kg body | the real weight, with the guard that a move never changes the prim's vertical speed by more than **0.5 m/s** (it was 1 m/s: at 1 m/s a 2 kg board under a 70 kg avatar was pumped through the terrain once 79a gave the terrain a restitution). A platform of 1000 or of 50 kg, and a floating raft of 50 kg, carry an avatar (check 19) |
+| an avatar pushed by a script or a collision | slowed by 2 a second of its speed on the ground, 1 a second in the air | **on the ground a steady 5.9 m/s^2** (the foot's friction, 0.6 x g), so it stops; **in the air by the drag** |
+| an avatar that falls | held to 55 m/s | **the air's drag on its bounding box: about 58 m/s** at 70 kg (53 to 56 is a skydiver's). Only while it falls (in the air and not flying, a jump's airborne phase included); walking, running, standing and flying feel no drag |
+| walking speed | 3.84 m/s asked, 3.86 achieved (a viewer measured 3.2) | **sqrt(0.25 g L), L the hip height**: 1.57 m/s at the middle sliders (1.22 at the minimum, 1.85 at the maximum) |
+| running speed | twice the walk (7.7 m/s) | twice the walk: **3.14 m/s** at the middle (2.44 to 3.69) |
+| flying speed | 4 times the walk: 15.36 m/s | **15.36 m/s**, a constant of its own (no longer tied to the walk) |
+| a **bot's** speed (`SpeedModifier`) | multiplied the walk (and so the run and the fly) | multiplies the gait's speed: the walk, the run and the fly |
+| jump | a vertical speed asked for as long as the viewer repeated the key: **0.01 to 0.36 m** (measured: a target of 8.4 m/s held one move or a quarter second gave 0.01 and 0.16 m; 11.5 m/s gave 0.02 and 0.36 m), whatever the avatar's size | **half the hip height as one impulse**, at sqrt(2 g x 0.5 L): **0.31 m at the minimum, 0.50 m at the middle, 0.70 m at the maximum (measured)**, however long the key is held; an avatar in the air cannot jump again |
+| step-up | the controller was asked for 0.45 m for everyone; steps up to about 0.5 m were climbed | **0.33 L is asked** (0.20, 0.33 and 0.46 m); a sharp-edged step is climbed to about 0.12 m more (**0.30, 0.45 and 0.60 m** at hip heights 0.61, 1.006 and 1.4, measured). **Prim stairs with tall risers can no longer be walked up**: a riser of 0.18 m or less always works, a knee-high prim does not for a short avatar |
+| the viewer's walk animation | played at the old walking speed's rate | **plays at about half its old rate** (the viewer scales the animation by the speed; 1.57 and 3.14 m/s are inside its limits) |
+
+**What to change:** a script that read an avatar's mass and expected 94.43 kg a metre (a cart's load, a push scaled by it) reads about 68 kg at the middle and a number that depends on the sliders; scripts that scale by it are unaffected. A build that relied on a tall step (a knee-high platform, a stair with 0.4 m risers) needs lower risers or a ramp.
+**Found, for the owner.** (1) The weight guard is 0.5 m/s where the record kept 1 (see the amendment at the end of ADR 0007: the measured sweep of the guard against the restitution). (2) The shove limit uses the avatar's own 0.7, the number of the record's 465 N, and not the pair with the terrain (0.65). (3) The old jump height the record gives ("several metres") is not what the code did: it was 0.01 to 0.36 m for a held target. (4) The avatar's push of a heavy crate stops at about 90 kg of wood on the terrain: a person cannot push a half-tonne crate, as in life.
 
 ## LSL behaviour changes: strings are counted and cut in code points (handoff brief 80)
 
