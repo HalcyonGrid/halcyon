@@ -201,6 +201,55 @@ default { state_entry() {
             Assert.That(g[0], Is.EqualTo(0.9f));
         }
 
+        /// <summary>Brief 82 item 3 (review finding F15): HAL_DEFAULT gives the static friction's override up, as it does for the other controls: the static value follows the dynamic one again. It was clamped to 0.</summary>
+        [Test]
+        public void TheDefaultGivesTheStaticFrictionOverrideUp()
+        {
+            SceneObjectPart part = PhysicalCube();
+            float dynamicBefore = part.PhysActor.GetMaterial().DynamicFriction;
+
+            Run(part, @"default { state_entry() { halSetStaticFriction(0.9); halSetStaticFriction(HAL_DEFAULT); } }");
+            Assert.That(SpinWait.SpinUntil(() => part.PhysActor.GetMaterial().StaticFriction == dynamicBefore, 5000), Is.True, "static is the dynamic value again, not 0 and not 0.9 (it is " + part.PhysActor.GetMaterial().StaticFriction + ")");
+
+            Assert.That(part.PhysActor.GetMaterial().DynamicFriction, Is.EqualTo(dynamicBefore), "the dynamic one is where it was");
+
+            Run(part, @"default { state_entry() { halSetStaticFriction(0.9); halSetStaticFriction(-3.0); } }");
+            Assert.That(SpinWait.SpinUntil(() => part.PhysActor.GetMaterial().StaticFriction == dynamicBefore, 5000), Is.True, "any negative number is the default, as for the other controls");
+        }
+
+        /// <summary>
+        /// Brief 82 item 3 (review finding F19): a control set on a prim that is not physical is kept (as llSetBuoyancy's is) and asks for the object to be saved, so that a region restart before anything
+        /// else saves the group does not lose it; it takes effect when the prim becomes physical, with no script restart.
+        /// </summary>
+        [Test]
+        public void AControlSetOnAPrimThatIsNotPhysicalIsSavedAndTakesEffectWhenItBecomesPhysical()
+        {
+            PrimitiveBaseShape shape = PrimitiveBaseShape.CreateBox();
+            shape.Scale = new Vector3(1f, 1f, 1f);
+            World.m_physicalPrim = true;
+            SceneObjectPart part = new SceneObjectPart(Owner, shape, new Vector3(110f, 100f, 200f), Quaternion.Identity, Vector3.Zero, false);
+            part.Name = "Still cube";
+            part.OwnerID = Owner;
+            SceneObjectGroup group = new SceneObjectGroup(part);
+            World.AddNewSceneObject(group, false);
+            Assert.That(SpinWait.SpinUntil(() => part.PhysActor != null, 5000), Is.True, "the setup: a body");
+            Assert.That(part.PhysActor.IsPhysical, Is.False, "the setup: not physical");
+
+            group.HasGroupChanged = false;
+            byte[] before = part.SerializedPhysicsData;
+
+            Run(part, @"default { state_entry() { halSetAirPressureCoefficient(3.0); halSetFluidModel(HAL_FLUID_AIR_WIND, FALSE); } }");
+            Assert.That(SpinWait.SpinUntil(() => part.PhysActor.AirPressureScale == 3f, 5000), Is.True, "kept on the body that is not physical");
+
+            Assert.That(SpinWait.SpinUntil(() => group.HasGroupChanged, 5000), Is.True, "and the object is marked to be saved");
+            Assert.That(part.SerializedPhysicsData, Is.Not.EqualTo(before), "with the blob that carries it");
+
+            part.UpdatePrimFlags(true, false, false, false, null);   // physical now, with no script restart
+            Assert.That(SpinWait.SpinUntil(() => part.PhysActor != null && part.PhysActor.IsPhysical, 5000), Is.True, "the setup: physical now");
+            Assert.That(part.PhysActor.AirPressureScale, Is.EqualTo(3f), "in effect");
+            Assert.That(part.PhysActor.GetFluidModel(FluidBits.AirWind), Is.False, "and so is the fluid model");
+        }
+
         [Test]
         public void ARangeIsHeldTo()
         {

@@ -84,6 +84,8 @@ namespace Halcyon.Scripting
         /// <summary>
         /// Sets the static friction of the calling prim's material apart from its dynamic friction, which stays (<c>llSetPhysicsMaterial</c> sets both from one number, as it always did). The material becomes
         /// a custom one, as <c>llSetPhysicsMaterial</c>'s does: a preset resolves to the code's table at every load, which would undo the value. Held to 0 to 255, the friction's own range.
+        /// <c>HAL_DEFAULT</c> (any negative number) gives the override up, as for the other controls: the static friction is the dynamic one again (ADR physics/0007 item 6's table; brief 82, review
+        /// finding F15). It used to be clamped to 0.
         /// </summary>
         public void halSetStaticFriction(float friction)
         {
@@ -94,7 +96,7 @@ namespace Halcyon.Scripting
             body.SetMaterial(
                 new MaterialDesc
                 {
-                    StaticFriction = friction,
+                    StaticFriction = friction < 0f ? current.DynamicFriction : friction,
                     DynamicFriction = current.DynamicFriction,
                     Restitution = current.Restitution,
                     Density = current.Density,
