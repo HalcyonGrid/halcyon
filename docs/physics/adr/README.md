@@ -12,3 +12,4 @@ Numbers are local to this series, which has no gaps. Cite a record from anywhere
 | 0004 | [The physics abstractions collapse; the region references the engine](0004-physics-abstractions-collapsed.md) | Accepted | 2026-11-14 |
 | 0005 | [The PhysX behaviours the port kept are fixed](0005-physx-behaviours-kept-are-fixed.md) | Accepted; `llSetPos` on a free physical object amended 2026-11-23 | 2026-11-18 |
 | 0006 | [Parameters beyond Second Life's range: kept, with two bounds in the physics path](0006-parameters-beyond-second-lifes-range.md) | Accepted | 2026-11-23 |
+| 0007 | [Realistic physics: real SI numbers instead of caps](0007-realistic-physics.md) | Proposed; would supersede parts of physics/0005 | 2026-11-24 (proposed) |
