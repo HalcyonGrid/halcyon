@@ -7,8 +7,9 @@ using System.Text;
 namespace Halcyon.Scripting
 {
     /// <summary>
-    /// The text functions of the LSL gap check (docs/lsl-coverage.md): <c>llOrd</c>, <c>llChar</c>, <c>llReplaceSubString</c>, <c>llHash</c> and <c>llXorBase64</c>. A string is UTF-16 here, as
-    /// <c>llStringLength</c> counts it (docs/unicode.md "LSL"): an index is a code unit, and a surrogate pair is one character to <c>llOrd</c>, <c>llChar</c> and <c>llHash</c>. Every comparison is ordinal.
+    /// The text functions of the LSL gap check (docs/lsl-coverage.md): <c>llOrd</c>, <c>llChar</c>, <c>llReplaceSubString</c>, <c>llHash</c> and <c>llXorBase64</c>. A string is counted in code points, as
+    /// <c>llStringLength</c> counts it (docs/unicode.md "LSL"): <c>llOrd</c>'s index is a code point, <c>llChar</c> of a code point above U+FFFF is one character, and <c>llHash</c> hashes code points.
+    /// Every comparison is ordinal.
     /// </summary>
     public partial class LSLSystemAPI
     {
@@ -22,10 +23,12 @@ namespace Halcyon.Scripting
         {
             if (string.IsNullOrEmpty(val))
                 return 0;
-            long at = index < 0 ? (long)val.Length + index : index;
-            if (at < 0 || at >= val.Length)
+            // The index is in code points, as in Second Life (brief 80; measured: llOrd of an emoji at 1 is 0, at -1 is the emoji's code point).
+            int length = LslText.Length(val);
+            long at = index < 0 ? (long)length + index : index;
+            if (at < 0 || at >= length)
                 return 0;
-            return CodePointAt(val, (int)at);
+            return CodePointAt(val, LslText.UnitIndex(val, (int)at));
         }
 
         /// <summary>The character at a UTF-16 index as a code point: a pair is its code point, a half of one is 63.</summary>

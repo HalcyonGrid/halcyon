@@ -36,7 +36,7 @@ namespace Halcyon.Framework
     public class InventoryNodeBase
     {                
         /// <summary>
-        /// The name of the node (64 characters or less)
+        /// The name of the node (64 code points or less)
         /// </summary>        
         public virtual string Name
         {
@@ -47,14 +47,14 @@ namespace Halcyon.Framework
 
             set 
             { 
-                //truncate forcibly to 64 chars
+                //truncate forcibly to 64 code points (the column counts characters; an emoji is one, brief 80)
                 if (value.Length <= 64)
                 {
                     m_name = value;
                 }
                 else
                 {
-                    m_name = TextLimits.TruncateUtf16(value, 64);
+                    m_name = TextLimits.TruncateCodePoints(value, 64);
                 }
                  
             }

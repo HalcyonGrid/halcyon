@@ -1441,20 +1441,42 @@ namespace Halcyon.InventoryServer.Tests
         }
 
         [Test]
-        public void ARenameCutAtTheNameLimitNeverSplitsACharacter()
+        public void ARenameCutAtTheNameLimitCountsCodePointsAndNeverSplitsACharacter()
         {
-            // AIS is the one way left to rename (the UDP update is retired), so its cut is the one that matters: a character outside the Basic
-            // Multilingual Plane is two UTF-16 units, and a bare Substring at the limit leaves half of one (docs/unicode.md, Halcyon.Framework.TextLimits).
+            // AIS is the one way left to rename (the UDP update is retired), so its cut is the one that matters. The limit is in code points (brief 80; the columns are utf8mb4 and count characters, so a name
+            // of 63 emoji fits): an emoji that is the last character that fits is kept whole, one that does not fit goes whole, and never half of one (docs/unicode.md, Halcyon.Framework.TextLimits).
             string name = new string('a', AisLlsd.MaxNameLength - 1) + "\U0001F600" + "tail";
             string description = new string('b', AisLlsd.MaxDescriptionLength - 1) + "\U0001F600" + "tail";
 
             AssertOk(Ais("PATCH", "item/" + m_shirt.ID, new OSDMap { ["name"] = OSD.FromString(name), ["desc"] = OSD.FromString(description) }));
             AssertOk(Ais("PATCH", "category/" + m_a.ID, new OSDMap { ["name"] = OSD.FromString(name) }));
 
-            Assert.That(m_store.Item(m_shirt.ID).Name, Is.EqualTo(new string('a', AisLlsd.MaxNameLength - 1)), "the whole character that does not fit is dropped, not half of it");
-            Assert.That(m_store.Item(m_shirt.ID).Description, Is.EqualTo(new string('b', AisLlsd.MaxDescriptionLength - 1)));
-            Assert.That(m_store.Folder(m_a.ID).Name, Is.EqualTo(new string('a', AisLlsd.MaxNameLength - 1)));
+            Assert.That(m_store.Item(m_shirt.ID).Name, Is.EqualTo(new string('a', AisLlsd.MaxNameLength - 1) + "\U0001F600"), "the emoji is the 63rd character and fits");
+            Assert.That(m_store.Item(m_shirt.ID).Description, Is.EqualTo(new string('b', AisLlsd.MaxDescriptionLength - 1) + "\U0001F600"));
+            Assert.That(m_store.Folder(m_a.ID).Name, Is.EqualTo(new string('a', AisLlsd.MaxNameLength - 1) + "\U0001F600"));
+
+            string over = new string('a', AisLlsd.MaxNameLength) + "\U0001F600";
+            string overDescription = new string('b', AisLlsd.MaxDescriptionLength) + "\U0001F600";
+            AssertOk(Ais("PATCH", "item/" + m_shirt.ID, new OSDMap { ["name"] = OSD.FromString(over), ["desc"] = OSD.FromString(overDescription) }));
+
+            Assert.That(m_store.Item(m_shirt.ID).Name, Is.EqualTo(new string('a', AisLlsd.MaxNameLength)), "the whole character that does not fit is dropped, not half of it");
+            Assert.That(m_store.Item(m_shirt.ID).Description, Is.EqualTo(new string('b', AisLlsd.MaxDescriptionLength)));
             Assert.That(m_store.Item(m_shirt.ID).Name.Any(char.IsSurrogate), Is.False);
+        }
+
+        [Test]
+        public void ANameOfSixtyThreeEmojiAndADescriptionOfOneHundredTwentySevenAreKeptWhole()
+        {
+            // Before brief 80 the limit was in UTF-16 units: 31 emoji of a name and 63 of a description survived.
+            string name = string.Concat(Enumerable.Repeat("\U0001F600", AisLlsd.MaxNameLength));
+            string description = string.Concat(Enumerable.Repeat("\U0001F41F", AisLlsd.MaxDescriptionLength));
+
+            AssertOk(Ais("PATCH", "item/" + m_shirt.ID, new OSDMap { ["name"] = OSD.FromString(name), ["desc"] = OSD.FromString(description) }));
+            AssertOk(Ais("PATCH", "category/" + m_a.ID, new OSDMap { ["name"] = OSD.FromString(name) }));
+
+            Assert.That(m_store.Item(m_shirt.ID).Name, Is.EqualTo(name));
+            Assert.That(m_store.Item(m_shirt.ID).Description, Is.EqualTo(description));
+            Assert.That(m_store.Folder(m_a.ID).Name, Is.EqualTo(name));
         }
 
         [Test]

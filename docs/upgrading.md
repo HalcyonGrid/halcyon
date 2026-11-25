@@ -257,6 +257,32 @@ A script that told heavy avatars from light ones or divided something by an avat
 character's own mass, which the simulator uses for pushes, jumps and the weight on a seat (about 10 kg for 1.8 m), so how an avatar pushes and jumps is as before. **Known difference:** a *sitting* avatar measured 0.9531 of the law in
 Second Life (one avatar, cause not known); Halcyon answers the standing law for it.
 
+## LSL behaviour changes: strings are counted and cut in code points (handoff brief 80)
+
+[compatibility.md](compatibility.md) row 80 and later; [unicode.md](unicode.md#lsl) has the table. No database upgrade, no setting, and **no stored data changes: a saved script state holds strings, never an index** (checked: the
+state serializer writes a string as its text). Measured in Second Life (the beta grid, 2026-11-23): a string is counted and cut in **code points**, so no cut can fall inside a character. Halcyon counted UTF-16 units.
+
+| What a script does | A script saw before | A script sees now (as in Second Life) |
+| --- | --- | --- |
+| `llStringLength(emoji)` | 2 | **1** (`e` and a combining accent are still 2; a composed `é` 1) |
+| `llGetSubString(emoji, 0, 0)`; `llGetSubString(emoji, 1, 1)` | half of the emoji (U+FFFD); the other half | **the emoji; the empty string** |
+| `llGetSubString("ab" + emoji + "cd", 2, 3)` | the emoji only (units 2 and 3) | **the emoji and `c`** |
+| `llDeleteSubString(emoji + "x", 0, 0)`; `llInsertString(emoji, 1, "-")` | half an emoji remained; the text went between the halves | **`x`; the emoji and `-`** |
+| `llSubStringIndex("ab" + emoji + "cd", "cd")` | 4 | **3** |
+| `iwSubStringIndex(text, pattern, offset, caseSensitive)` | the offset and the result in UTF-16 units | **in code points**, like `llSubStringIndex` |
+| `llOrd(emoji, 1)`; `llOrd(emoji, -1)`; `llOrd("a" + emoji + "b", 2)` | 63 (half of the emoji); 63; 63 | **0; the emoji's number (128512); 98** (`iwChar2Int` is the same, and 0 where it threw below the start) |
+| `llStringLength(llChar(0x1F600))` | 2 | **1** |
+| `llStringTrim` of a string with a no-break space (U+00A0) or an ideographic space (U+3000) at an end; `iwParseString2List`'s trim option | those spaces were removed (and U+0085, U+2003 and the other Unicode spaces) | **they stay**; only ASCII white space (space, tab, newline, vertical tab, form feed, carriage return) is removed |
+| `llUnescapeURL("%E9")`; `llUnescapeURL("%F0%9F%98")` (an emoji cut short) | `%E9` and `%F0%9F%98`, left escaped | **`?`; `???`**: every byte that is not part of a valid UTF-8 sequence is one `?` |
+| An inventory item's or folder's name (64 code points; 63 over AISv3) and an item's description (127) | counted in UTF-16 units: 31 emoji of a name, 63 of a description | **counted in code points**: 63 emoji of a name and 127 of a description are kept whole |
+| `iwGetNotecardSegment(name, line, offset, length)`, `llGetNotecardLine` (`NotecardLineReadCharsMax`, 255) | UTF-16 units: a segment could end inside an emoji | **code points**; an emoji is never cut |
+
+A script with no character outside the Basic Multilingual Plane (no emoji, no rare CJK, no mathematical letters) sees **no difference at all**: below U+10000 a code point is a UTF-16 unit. A script that handled an emoji by
+counting two for it (a loop to `llStringLength(s) * 2`, a hard-coded offset) must count one. Negative indexes, an index outside the string, an inverted range and an insert past either end keep the rule these functions always had,
+applied to code points (Second Life's probes asked none of them). A lone surrogate (a script cannot make one; a value from outside the script may be one) counts as one code point, and a search never finds a half inside a pair.
+The inventory change touches no stored name (the limit applies when a name is set), widens no column (`varchar(64)` and `varchar(255)` in `utf8mb4` count characters) and shows a viewer at most 254 bytes of a name in its UDP lists, cut between characters.
+**Not changed:** the limits of chat, instant messages, dialogs and hover text (UTF-16 units, cut between characters), and what `llToUpper`, search, sort, base64 and `llEscapeURL` do (equal already).
+
 ## Dead code removed before the 10.0 freeze (handoff brief 65)
 
 [compatibility.md](compatibility.md) row 69. No database upgrade and no stored data changes. Everything here was either unreachable or had no sender in this repository; the freeze rule is that a removal lands before 10.0, because after it a removal costs 11.0.
@@ -327,7 +353,7 @@ Second Life (one avatar, cause not known); Halcyon answers the standing law for 
   (a name of non-ASCII letters it expects to be shortened) will see a longer name. Before this change the limit was in UTF-16 units (an emoji counted as two) for a script and there was none for a viewer's message.
 - **A name that exists is not touched**: the limit applies when a name is set, never when an object is loaded or restored.
 - **A viewer is shown at most 254 bytes of a name or description** (the field of the `ObjectProperties` message): a description of more than 63 emoji is shown cut, the stored text is whole.
-- **Inventory item names and descriptions keep their limits** (63 and 127 UTF-16 units over AISv3, 64 for the item model), where an emoji counts as two.
+- **Inventory item names and descriptions kept their limits then** (63 and 127 UTF-16 units over AISv3, 64 for the item model), where an emoji counts as two; brief 80 moved them to code points too, below.
 
 ## Two stored formats tolerate what a later minor adds (handoff brief 65, R12)
 
