@@ -890,7 +890,7 @@ namespace Halcyon.Physics
             LibreMetaverse.Vector3 cforces = _cForcesAreLocal ? _cForces * _rotation : _cForces;
             cforces = cforces.WithZ(0);
 
-            LibreMetaverse.Vector3 vCombined = ApplyAirBrakes(_vGravity + _vForces + cforces + this.VTargetWithRunAndRamp) * secondsSinceLastSync;
+            LibreMetaverse.Vector3 vCombined = LimitSpeed(ApplyAirBrakes(_vGravity + _vForces + cforces + this.VTargetWithRunAndRamp)) * secondsSinceLastSync;
             //m_log.DebugFormat("[CHAR]: vGrav: {0}, vForces: {1}, cForces: {2}, vTarget {3}", _vGravity, _vForces, cforces, this.VTargetWithRunAndRamp);
 
             if (vCombined == LibreMetaverse.Vector3.Zero && _pushedBy == LibreMetaverse.Vector3.Zero)
@@ -1535,7 +1535,7 @@ namespace Halcyon.Physics
             cforces = cforces.WithZ(0);
 
             LibreMetaverse.Vector3 oldVelocity = _velocity;
-            _velocity = ApplyAirBrakes(_vGravity + _vForces + cforces + this.VTargetWithRunAndRamp) + achievedShortfall;
+            _velocity = LimitSpeed(ApplyAirBrakes(_vGravity + _vForces + cforces + this.VTargetWithRunAndRamp)) + achievedShortfall;
 
             if (onGround && _velocity.Z == 0f && (_velocity.X != 0f || _velocity.Y != 0f))
             {
@@ -1743,9 +1743,35 @@ namespace Halcyon.Physics
             return velocity;
         }
 
+        /// <summary>
+        /// The fastest an avatar moves, m/s: Jolt's own limit for a body, kept for the avatar as a solver guard (ADR physics/0007 item 9; brief 82, review finding F4). The avatar's controller has
+        /// no speed limit of Jolt's, and since <c>llApplyImpulse</c> lost its cap of 20000 an attachment's impulse of 1e9 N s put its wearer 428 km up after one step.
+        /// </summary>
+        internal const float MAX_SPEED = 500f;
+
+        /// <summary>The velocity held to <see cref="MAX_SPEED"/> (its direction kept). A value that is not finite is zero.</summary>
+        private static LibreMetaverse.Vector3 LimitSpeed(LibreMetaverse.Vector3 velocity)
+        {
+            if (!float.IsFinite(velocity.X) || !float.IsFinite(velocity.Y) || !float.IsFinite(velocity.Z)) return LibreMetaverse.Vector3.Zero;
+
+            // a length that would overflow is far past the limit: take the direction first
+            float peak = Math.Max(Math.Max(Math.Abs(velocity.X), Math.Abs(velocity.Y)), Math.Abs(velocity.Z));
+            if (peak > 1e18f)
+            {
+                velocity /= peak;
+                return velocity * (MAX_SPEED / velocity.Length());
+            }
+
+            float lengthSquared = velocity.LengthSquared();
+            if (lengthSquared <= MAX_SPEED * MAX_SPEED) return velocity;
+
+            return velocity * (MAX_SPEED / (float)Math.Sqrt(lengthSquared));
+        }
+
         public override void AddForceSync(LibreMetaverse.Vector3 Force, LibreMetaverse.Vector3 forceOffset, ForceType type)
         {
-            Force /= _mass;
+            // every way a force or an impulse reaches the avatar comes through here: held to the speed limit, as what it adds up to is (the moves below)
+            Force = LimitSpeed(Force / _mass);
 
             switch (type)
             {
@@ -1760,11 +1786,11 @@ namespace Halcyon.Physics
                     break;
 
                 case ForceType.GlobalLinearImpulse:
-                    _vForces += Force;
+                    _vForces = LimitSpeed(_vForces + Force);
                     break;
 
                 case ForceType.LocalLinearImpulse:
-                    _vForces += Force * _rotation;
+                    _vForces = LimitSpeed(_vForces + Force * _rotation);
                     break;
             }
         }
