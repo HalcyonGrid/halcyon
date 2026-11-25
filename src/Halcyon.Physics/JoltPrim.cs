@@ -746,6 +746,7 @@ namespace Halcyon.Physics
                 }
 
                 UpdateMassAndInertia();
+                ReportLeftOutChildren();
             }
 
             //make sure this is the last step so that all of our child shapes have been registered
@@ -1099,6 +1100,9 @@ namespace Halcyon.Physics
         {
             LinkRequest request = new LinkRequest(parent);
             Volatile.Write(ref _pendingLink, request);
+
+            // the root holds its mass back until the request is done (the command releases it, whatever comes of it)
+            parent.AddLinkHold();
             return new Commands.PrepChildPrimAndLinkCmd(parent, this, localPos, localRot, request);
         }
 
@@ -2346,6 +2350,71 @@ namespace Halcyon.Physics
             _rotation = localRot;
         }
 
+        /// <summary>How many times <see cref="UpdateMassAndInertia"/> has worked the body's mass out: a count for the tests, which check that a batch of links does it once.</summary>
+        internal int InertiaRecalculations;
+
+        /// <summary>
+        /// The link requests toward this root that are not done, and the batches open on it (<see cref="BeginLinkBatch"/>): while there are any, a child that joins leaves the mass,
+        /// centre of mass and inertia to be worked out once, when the last is done. Touched from the caller's thread (a request is counted when it is asked for) and from the simulation
+        /// thread (when it is done).
+        /// </summary>
+        private int _linkHolds;
+
+        /// <summary>The compound has changed since the body's mass, centre of mass and inertia were last worked out. Simulation thread only.</summary>
+        private bool _inertiaStale;
+
+        /// <summary>
+        /// The children that were refused (too many hulls) after the last child that joined the body, and so have not met a recalculation since: each keeps the share of mass it had as a prim of
+        /// its own until the next one, as when the mass was worked out after every child that joined and a refusal worked out nothing. A batch of links works the mass out once, and this keeps
+        /// what a script reads of such a child (<see cref="OwnMass"/>) what it was.
+        /// </summary>
+        private HashSet<JoltPrim> _refusedSinceRecalc;
+
+        internal bool InertiaStale
+        {
+            get { return _inertiaStale; }
+        }
+
+        /// <summary>
+        /// A caller that links many prims to this root, one request after another, opens a batch before the first and ends it after the last: the mass is worked out once, when the last
+        /// child is in and the batch is ended, however the requests and the meshing interleave (without a batch, a request counts as the batch's end whenever none other is waiting, and
+        /// the mass is worked out then). The result is the one the per-child recalculation gave. A step never runs on a mass that is waiting.
+        /// </summary>
+        public void BeginLinkBatch()
+        {
+            AddLinkHold();
+        }
+
+        /// <summary>Ends the batch <see cref="BeginLinkBatch"/> opened; the mass is worked out as soon as the link requests still waiting are done.</summary>
+        public void EndLinkBatch()
+        {
+            _scene.QueueCommand(new Commands.GenericSyncCmd(scene => ReleaseLinkHold()));
+        }
+
+        internal void AddLinkHold()
+        {
+            Interlocked.Increment(ref _linkHolds);
+        }
+
+        /// <summary>One hold is over (a link is done or given up, a batch has ended); the last one works the mass out if a child has joined since it was. Simulation thread.</summary>
+        internal void ReleaseLinkHold()
+        {
+            if (Interlocked.Decrement(ref _linkHolds) > 0) return;
+
+            if (_inertiaStale && !_disposed) UpdateMassAndInertia();
+            _inertiaStale = false;
+            if (!_disposed) ReportLeftOutChildren();
+        }
+
+        /// <summary>The body's mass is out of date until <see cref="UpdateMassAndInertia"/> or the scene's next step, whichever comes first.</summary>
+        private void MarkInertiaStale()
+        {
+            if (!_hasBody) return;
+
+            _inertiaStale = true;
+            _scene.InertiaStale(this);
+        }
+
         internal void LinkPrimAsChildSync(PhysicsShape childShape, JoltPrim newChild, LibreMetaverse.Vector3 localPos, LibreMetaverse.Quaternion localRot, 
             bool delayInertiaRecalc)
         {
@@ -2369,6 +2438,8 @@ namespace Halcyon.Physics
                 }
 
                 if (!delayInertiaRecalc) UpdateMassAndInertia();
+                else MarkInertiaStale();
+                _refusedSinceRecalc = null;
 
                 if (newChild.Properties.WantsCollisionNotification)
                 {
@@ -2379,8 +2450,10 @@ namespace Halcyon.Physics
             }
             else
             {
-                //too complex, free the child shape and issue a warning to the owner
+                //too complex, free the child shape: the child is in the link set and not in the body. The owner is told once for the operation (ReportLeftOutChildren), not once for each child.
                 _childShapes.Add(newChild, new RelatedShapes { ChildShape = childShape, Attached = false });
+                (_refusedSinceRecalc ??= new HashSet<JoltPrim>()).Add(newChild);
+                _leftOutChildren++;
 
                 childShape.DecRef();
             }
@@ -2393,14 +2466,23 @@ namespace Halcyon.Physics
         /// <returns>True if this actor is still under the limit with the shape installed, false if not</returns>
         private bool CheckComplexityLimitsWithNewChild(PhysicsShape childShape)
         {
-            int newComplexity = childShape.Complexity + this.TotalComplexity;
-            if (newComplexity > MAX_DYNAMIC_COMPLEXITY)
-            {
-                TriggerComplexityError(String.Format("Object was too complex to be made physical: ({0} of {1} convex hulls)", newComplexity, JoltPrim.MAX_DYNAMIC_COMPLEXITY));
-                return false;
-            }
+            return childShape.Complexity + this.TotalComplexity <= MAX_DYNAMIC_COMPLEXITY;
+        }
 
-            return true;
+        /// <summary>The children refused (too many hulls for the body) since the owner was last told. Simulation thread only.</summary>
+        private int _leftOutChildren;
+
+        /// <summary>
+        /// The end of an operation that put children into the set (a link, a batch of links, the rez of an object, a recombination of the body): if any were left out of the body, the owner's
+        /// side is told once, with the number. The object stays physical, with those children linked and out of the body.
+        /// </summary>
+        internal void ReportLeftOutChildren()
+        {
+            if (_leftOutChildren == 0) return;
+
+            int count = _leftOutChildren;
+            _leftOutChildren = 0;
+            TriggerChildrenLeftOut(count);
         }
 
         /// <summary>
@@ -2421,6 +2503,9 @@ namespace Halcyon.Physics
         internal void UpdateMassAndInertia()
         {
             if (!_hasBody) return;
+
+            InertiaRecalculations++;
+            _inertiaStale = false;
 
             bool physical = HasDynActor && IsPhysical;
 
@@ -2468,6 +2553,8 @@ namespace Halcyon.Physics
                 if (!physical && ComputeMassProperties(out wouldHave, out wouldHaveCentre, true))
                     _mass = wouldHave.Mass;
             }
+
+            _refusedSinceRecalc = null;
         }
 
         /// <summary>
@@ -2485,9 +2572,10 @@ namespace Halcyon.Physics
             foreach (KeyValuePair<JoltPrim, RelatedShapes> kvp in _childShapes)
             {
                 // each part keeps its own share, which a script reads of a child prim (llGetMass from a child, llGetObjectMass of a child's key)
-                kvp.Key._ownMass = kvp.Value.Attached
-                    ? AddMassPart(parts, kvp.Value.ChildShape, kvp.Key._position, kvp.Key._rotation, kvp.Key._properties.Material.Density, meshesToo)
-                    : 0f;
+                if (kvp.Value.Attached)
+                    kvp.Key._ownMass = AddMassPart(parts, kvp.Value.ChildShape, kvp.Key._position, kvp.Key._rotation, kvp.Key._properties.Material.Density, meshesToo);
+                else if (_refusedSinceRecalc == null || !_refusedSinceRecalc.Contains(kvp.Key))
+                    kvp.Key._ownMass = 0f;
             }
 
             float volume = 0f;
@@ -2812,6 +2900,7 @@ namespace Halcyon.Physics
             }
 
             this.CombineChildShape(newShape, physxPrim, physxPrim.Position, physxPrim.Rotation, false);
+            ReportLeftOutChildren();
         }
 
         #region IDisposable Members

@@ -55,10 +55,18 @@ namespace Halcyon.Physics.Tests.Spike84
                         world.PhysicsScene = null;
                         Stopwatch sw = Stopwatch.StartNew();
                         List<string> points = new List<string>();
-                        for (int i = 1; i < n; i++)
+                        if (Results.Env("SPIKE85_BATCH", "0") == "1")
                         {
-                            groups[0].LinkOtherGroupPrimsToThisGroup(groups[i]);
-                            if (rep == reps && Array.IndexOf(Checkpoints, i + 1) >= 0) points.Add($"{i + 1}:{sw.Elapsed.TotalMilliseconds:F1}");
+                            // brief 85 item 2: the groups linked in one pass, as a viewer's link does now
+                            groups[0].LinkOtherGroupsPrimsToThisGroup(groups.Skip(1).ToList());
+                        }
+                        else
+                        {
+                            for (int i = 1; i < n; i++)
+                            {
+                                groups[0].LinkOtherGroupPrimsToThisGroup(groups[i]);
+                                if (rep == reps && Array.IndexOf(Checkpoints, i + 1) >= 0) points.Add($"{i + 1}:{sw.Elapsed.TotalMilliseconds:F1}");
+                            }
                         }
 
                         double ms = sw.Elapsed.TotalMilliseconds;

@@ -21,6 +21,7 @@
 
   <ItemGroup>
     <InternalsVisibleTo Include="Halcyon.Physics.Tests" />
+    <InternalsVisibleTo Include="Halcyon.Region.Tests" />
   </ItemGroup>
 
 </Project>

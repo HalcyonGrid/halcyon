@@ -188,6 +188,7 @@ namespace Halcyon.Physics.Commands
                 }
 
                 rootPrim.UpdateMassAndInertia();
+                rootPrim.ReportLeftOutChildren();
 
                 if (_rootHasVdSet)
                 {

@@ -2128,10 +2128,8 @@ namespace Halcyon.Region.Framework.Scenes
                     }
                 }
 
-                foreach (SceneObjectGroup child in childGroups)
-                {
-                    parentGroup.LinkOtherGroupPrimsToThisGroup(child);
-                }
+                // one pass for all the groups (the numbers, the box, the weights and the physics engine's mass are worked out once, not per group)
+                parentGroup.LinkOtherGroupsPrimsToThisGroup(childGroups);
 
                 // Now fix avatar link numbers
                 parentGroup.RecalcSeatedAvatarLinks();

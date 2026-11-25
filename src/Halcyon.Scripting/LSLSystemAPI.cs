@@ -5002,10 +5002,7 @@ namespace Halcyon.Scripting
                 {
                     SceneObjectPart newRoot = parts[0];
                     parts.Remove(newRoot);
-                    foreach (SceneObjectPart part in parts)
-                    {
-                        newRoot.ParentGroup.LinkOtherGroupPrimsToThisGroup(part.ParentGroup);
-                    }
+                    newRoot.ParentGroup.LinkOtherGroupsPrimsToThisGroup(parts.Select(part => part.ParentGroup).ToList());
                 }
             }
             else

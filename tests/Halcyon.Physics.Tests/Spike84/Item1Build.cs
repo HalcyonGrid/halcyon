@@ -89,8 +89,12 @@ namespace Halcyon.Physics.Tests.Spike84
         {
             JoltPrim[] prims = rig.SeparatePrims(kind, n, physical, 40f);
             Stopwatch sw = Stopwatch.StartNew();
+            // brief 85: the region opens a batch on the root round the links of one viewer link (SPIKE85_BATCH=1)
+            bool batch = Results.Env("SPIKE85_BATCH", "0") == "1";
+            if (batch) prims[0].BeginLinkBatch();
             for (int i = 1; i < n; i++)
                 prims[i].LinkToNewParent(prims[0], Rig.Cell(i, n), Quaternion.Identity);
+            if (batch) prims[0].EndLinkBatch();
             rig.WaitForChildren(prims[0], n - 1);
             sw.Stop();
             string d = string.Empty;
