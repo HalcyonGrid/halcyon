@@ -47,7 +47,7 @@ namespace Halcyon.Physics.Tests
 
         private static readonly string[] PileShapes = { "3x3x2", "2x2x4", "3x2x3" };
 
-        private List<JoltPrim> BuildPile(string shape)
+        private List<JoltPrim> BuildPile(string shape, Material material = null)
         {
             string[] dims = shape.Split('x');
             int nx = int.Parse(dims[0]), ny = int.Parse(dims[1]), nz = int.Parse(dims[2]);
@@ -55,7 +55,7 @@ namespace Halcyon.Physics.Tests
             for (int k = 0; k < nz; k++)
                 for (int i = 0; i < nx; i++)
                     for (int j = 0; j < ny; j++)
-                        pile.Add(AddPhysicalBox(new Vector3(100f + i * 0.5f, 100f + j * 0.5f, Ground + 0.25f + k * 0.5f + 0.005f), new Vector3(0.5f, 0.5f, 0.5f), Material.WOOD));
+                        pile.Add(AddPhysicalBox(new Vector3(100f + i * 0.5f, 100f + j * 0.5f, Ground + 0.25f + k * 0.5f + 0.005f), new Vector3(0.5f, 0.5f, 0.5f), material ?? Material.WOOD));
 
             Seconds(3f);
             foreach (JoltPrim box in pile)
@@ -110,13 +110,15 @@ namespace Halcyon.Physics.Tests
         public void APlacementIntoAPileGivesWhatItOverlapsNoMoreThanTheBound(
             [ValueSource(nameof(PileShapes))] string shape,
             [ValueSource(nameof(PileMovers))] string mover_,
-            [Values(0f, 0.25f)] float deeper)
+            [Values(0f, 0.25f)] float deeper,
+            [Values("wood", "stone")] string pileMaterial)
         {
             // The kind of mover and its density: a metre cube of wood (1000 kg), an absurd one (a million), a selected one (kinematic), a non-physical one (kinematic).
             string kind = mover_.Split('@')[0];
             float density = float.Parse(mover_.Split('@')[1]);
 
-            List<JoltPrim> pile = BuildPile(shape);
+            // Real densities (ADR physics/0007 item 2): the pile is wood (600 kg/m^3) or stone (2700), the guards are the same.
+            List<JoltPrim> pile = BuildPile(shape, pileMaterial == "stone" ? Material.STONE : Material.WOOD);
             string[] dims = shape.Split('x');
             int nx = int.Parse(dims[0]), ny = int.Parse(dims[1]), nz = int.Parse(dims[2]);
             JoltPrim mover = MakeMover(kind, new Vector3(100f + nx * 0.25f - 0.25f, 100f + ny * 0.25f - 0.25f, Ground + nz * 0.5f + 3f), density);

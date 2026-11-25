@@ -138,6 +138,8 @@ Read in the source of the three target viewers (Documented, not run; nothing cop
 
 Each scenario crosses the border east (A to B) and west (B to A), once per session, 10 times each way in the full fixture:
 
+**Since brief 79b the walk, the run and a jump's speed come from the avatar's legs (1.57 m/s walking and 3.14 running at the middle sliders: [physics-validation.md](physics-validation.md#realistic-physics-the-avatar-brief-79b-adr-physics0007)); the speeds in the scenarios and measurements below, 3.84 and 7.68 m/s, are those before it and the viewer run has to re-baseline them. Flying is still 15.36 m/s.**
+
 | Scenario | What it does | Starts |
 | --- | --- | --- |
 | walk | the viewer's walk (`AGENT_CONTROL_AT_POS`), 3.84 m/s | 20 m before the border on the bridge lane (y 122), to 14 m past it |

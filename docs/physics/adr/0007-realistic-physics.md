@@ -506,3 +506,16 @@ Recorded where the implementation met the record. Decisions the owner has not ta
 - **Names.** Fourteen `hal` functions and one constant, defined under their `hal` names alone (table indexes 578 to 591); the guard test of the compiler holds the four rules of the phlox ADR 0010 amendment; the `iw` names are deprecated in the script documentation only. Nothing reads the wind but `llWind`.
 - **Region borders:** the step in a balloon's wind at a border is recorded, not fixed (decision 14).
 - **Cost:** within what item 6 assumed (0.8 ms for 1250 bodies at 2 m/s); no stop was needed.
+
+## Amendment 2026-11-25: the weight guard is 0.5 m/s (brief 79b)
+
+Item 9 keeps `WEIGHT_MAX_SPEED_CHANGE` at 1 m/s a move, on S1's result that the guard held a 2 kg board to 0.9 mm under a 70 kg avatar. S1 ran before 79a gave the terrain a restitution (0.3) and the preset materials theirs. On the base with 79a merged the 1 m/s guard no longer holds: the weight impulse of a 70 kg avatar on a light prim reaches the guard's 1 m/s against the ground, which is Jolt's minimum approach speed for restitution (the default `MinVelocityForRestitution`, 1 m/s, which Halcyon does not change), the contact bounces and the board is pumped through the terrain. Measured (a 2 kg board of 1.4 x 1.4 x 0.02 m under a standing and then walking 70 kg avatar, and a 0.3 m ball of 1 g stepped on at 1.4 m/s; the board's restitution is the pair's, by the geometric mean):
+
+| Guard, m/s | Restitution 0 | 0.1 | 0.5 |
+| --- | --- | --- | --- |
+| 0.5 | board held, ball down 0.29 m/s | held, 0.30 | held, 0.65 |
+| 0.9 | held, 0.30 | held (0.9 mm walking), 0.51 | sinks 0.56 m standing, 5.9 m walking; ball 1.26 |
+| 1.0 | held, 0.29 | pressed 35 mm standing, sinks 0.33 m walking; ball 1.43 | pressed 2.7 mm standing and 32 mm walking; ball 1.33 |
+| 1.1 | held, 0.29 | sinks metres, ball 1.53 | sinks metres, ball 1.43 |
+
+With the pair's restitution at zero the guard does not matter (every row holds); with any restitution the board holds only well below the threshold. **The guard is 0.5 m/s**, a solver guard tied to that threshold, not to a physical quantity: a prim of 21 kg or more still takes a 70 kg avatar's whole weight in a move. At 0.5 the 2 kg board (restitution 0.1 and 0.5, standing and walking), 50 and 1000 kg boards, rides of a 1000 kg and a 50 kg platform, a 50 kg raft in the sea and light balls and boxes pushed no faster than the avatar all hold. The shove limit is the avatar's own static friction (the shoes' 0.7, as the 465 N of item 9 is computed), not its pair with the terrain.

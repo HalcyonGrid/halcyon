@@ -268,7 +268,7 @@ namespace Halcyon.Physics.Tests
             RecreateScene();
             PushResult edge = WalkIntoPrim(ball: false, density: 20f, speed: WalkSpeed, sideways: 0.4f);
 
-            Assert.That(edge.PeakSpin, Is.GreaterThan(0.2f), "the box was turned");
+            Assert.That(edge.PeakSpin, Is.GreaterThan(0.03f), "the box was turned (by a shove the foot's grip limits: a smaller spin than the old rule's 0.2)");
             Assert.That(edge.PeakSpin, Is.LessThan(3f), "a little: well under a turn in two seconds");
             Assert.That(edge.PeakSpinAxes.Z, Is.GreaterThan(0f), "the avatar hit the box's -Y side, so its -Y side is pushed back and it swings anticlockwise seen from above");
             Assert.That(Math.Abs(edge.PeakSpinAxes.X) + Math.Abs(edge.PeakSpinAxes.Y), Is.LessThan(0.1f), "about the vertical only: it is not tipped");
@@ -306,7 +306,7 @@ namespace Halcyon.Physics.Tests
                 if (Math.Abs(spin.Z) > Math.Abs(peakSpinZ)) peakSpinZ = spin.Z;
             }
 
-            Assert.That(peakSpinZ, Is.GreaterThan(0.2f), "turned the same way as the unturned box");
+            Assert.That(peakSpinZ, Is.GreaterThan(0.03f), "turned the same way as the unturned box");
             Assert.That(peakSpinZ, Is.LessThan(3f));
         }
     }

@@ -452,8 +452,8 @@ two of angular deflection).
     and `llSetPhysicsMaterial`'s density, 0.1 to 22587 (1 to 22587 before brief 79a), a value outside is refused),
     **a linkset's mass (brief 75; ADR physics/0005, Amendment 2026-11-24 (linkset mass)): the root's `llGetMass` and `llGetObjectMass(root key)` are the sum of the prims (three 0.5 m boxes: 375 kg),
     a child's `llGetMass` and `llGetObjectMass(child key)` are its own (125 kg), never infinity, and a density set from one prim's script is that prim's alone (the root's 5000: 875 kg, not 1875);**
-    **an avatar's mass as a script reads it (brief 76; ADR physics/0005, Amendment 2026-11-24 (avatar mass)): `llGetObjectMass` of an avatar is 94.43 kg for each metre of its height from
-    `llGetAgentSize` (about 150 kg at 1.59 m), with or without a physics body, while the physics character's own mass, which pushes and jumps use, stays the capsule's (about 10 kg for 1.8 m);**
+    **an avatar's mass (brief 79b, ADR physics/0007 item 7; it was 94.43 kg a metre of height from brief 76): the one mass from the appearance sliders, body mass index times the height squared, 67.8 kg at the middle, for
+    the physics character, `llGetObjectMass` and an attachment's `llGetMass` alike;**
     the script API, `llSetStatus` axis locks
     (open issue #39), and collision filtering between physical, phantom and volume-detect
     objects. An axis lock (a door that only swings, a wheel that only spins) holds from the first
@@ -467,7 +467,7 @@ two of angular deflection).
 
 Halcyon's physics uses real SI numbers instead of Second Life's: materials have their own densities, friction has a static and a sliding value per pair of surfaces, the air and the sea act on
 objects, a ball rolls to a stop. Checks 5 to 9, 33 and the older numbers above describe the engine before this; where one disagrees with this section, this section is right. The avatar's mass,
-push, gait, jump and step-up and the wind are separate changes. The numbers and their sources (a number with no source found is marked unsourced in the record) are in
+push, gait, jump and step-up are the next section (brief 79b); the wind is a separate change. The numbers and their sources (a number with no source found is marked unsourced in the record) are in
 [physics/adr/0007](physics/adr/0007-realistic-physics.md); what a script sees is in [upgrading.md](upgrading.md#lsl-behaviour-changes-realistic-physics-the-world-handoff-brief-79a).
 
 ### How far Second Life is from reality
@@ -487,7 +487,7 @@ The record's table (item 10). "Second Life" is what the earlier checks measured 
 | A falling body's terminal speed | not measured | where 1/2 rho Cd A v^2 = m g | g / 0.02 = 490 m/s | 490, held at 500 | from the drag: a 20 kg/m^3 cube 16.0 m/s (handbook 17.1), a 0.5 m ball of 50 21.6 m/s (23.8), a wood sheet flat 9.1 m/s |
 | Lift, the arrow's turn, Magnus, wind on objects | not measured | yes | none | none | the face model (a tilted sheet glides, an arrow turns point-first, a ball spun at 30 rad/s curves 2 m in a second); wind: the wind change |
 | Buoyancy in the sea, in the air | not measured | Archimedes | none | none | Jolt's buoyancy fed by the volume that has mass; a gravity factor in the air |
-| Avatar mass, push, walk, run, fly, jump, step-up, terminal speed | see the record | see the record | see the record | see the record | the avatar change |
+| Avatar mass, push, walk, run, fly, jump, step-up, terminal speed | the next section | the next section | the next section | the next section | the next section |
 | `llApplyImpulse` cap | not measured | none | 20000 | 20000 | none (500 m/s speed limit) |
 
 ### Checks
@@ -553,3 +553,44 @@ The numbers are from the unit tests in `tests/Halcyon.Physics.Tests` and `tests/
 51. **Stored controls.** Set several of the controls on an object, take it into inventory, rez it, export it in an OAR and import it, duplicate it. *Expect:* each copy behaves as the original (the controls are stored with the object).
 52. **The load.** Rez a thousand light boxes in the air at once, with the region's metrics read (`halcyon.physics.air.interval`). *Expect:* the interval rises from 1 only if the physics frames take over 15 ms on average, and returns to 1 when the load goes; resting boxes cost almost nothing.
     *Tune:* `AirCadence` (`WindowFrames`, `BudgetMilliseconds`).
+
+## Realistic physics: the avatar (brief 79b, ADR physics/0007)
+
+An avatar is a person of real mass that walks, runs, jumps and steps up by its legs. The design is items 7 to 9 and the avatar paragraph of item 3 of [physics/adr/0007](physics/adr/0007-realistic-physics.md) (and its amendment of
+2026-11-25 for the weight guard); what a script and a person see is in [upgrading.md](upgrading.md#lsl-behaviour-changes-realistic-physics-the-avatar-handoff-brief-79b). Checks 17 to 22 above describe the avatar before this
+where they disagree.
+
+### How far Second Life is from reality: the avatar's rows
+
+The record's table (item 10), with what is measured on this branch. "Today" is the branch before this change (brief 79a merged), "after" is what is measured now.
+
+| Quantity | Second Life | Real world | Halcyon last release | Halcyon today | Halcyon after |
+| --- | --- | --- | --- | --- | --- |
+| Avatar mass | `llGetObjectMass` 0.9443 x height in its unit (measured: 94.43 kg a metre); physics not measured | 55 to 80 kg (unsourced) | physics about 10 kg | physics about 10 kg, scripts 94.43 kg a metre | body mass index times the height squared: **67.8 kg at the middle sliders** (22.7 to 166.3), for both |
+| Avatar's push | not measured | the grip mu m g, about 400 to 550 N (unsourced) | 100 x the mass per move, no speed bound | 500 N per m/s, at most the avatar's speed | **mu_s m g (0.7 x m x g: 465 N at the middle)**, at most the avatar's speed |
+| Walk | not measured | Froude 0.25: 1.47 m/s at L 0.88 | 3.84 m/s asked | 3.86 achieved (viewer 3.2) | **1.57 m/s at the middle** (1.22 to 1.85) |
+| Run | not measured | above Froude 0.5 | 7.68 m/s asked | 7.7 | **3.14 m/s** (2.44 to 3.69) |
+| Fly | not measured | - | 15.36 m/s asked | 15.36 | 15.36 |
+| Jump | not measured | 0.4 to 0.5 m (unsourced) | at least 8.4 m/s asked | **0.01 to 0.36 m** (a target of 8.4 or 11.5 m/s held one move or a quarter second: 0.01, 0.16, 0.02, 0.36 m; it depends on how long the viewer repeats the key) | **one impulse of 3.14 m/s at the middle: 0.31 / 0.50 / 0.70 m at the minimum / middle / maximum** (measured 0.306, 0.502, 0.699) |
+| Step-up | not measured | riser at most 0.18 m, a step about 0.3 (unsourced) | 0.45 m | 0.45 asked, 0.5 climbed | **0.33 L asked** (0.20 / 0.33 / 0.46 m); the highest sharp-edged step climbed 0.30 / 0.45 / 0.60 m at hip heights 0.61 / 1.006 / 1.4 |
+| Avatar's terminal speed | not measured | 53 to 56 m/s (secondary) | 55 (clamp) | 55 (clamp) | **58.5 m/s** from the drag (70 kg, 1.56 m, from 1000 m) |
+| Weight guard against a light prim under a standing avatar | - | - | - | 1 m/s a move: a 2 kg board sinks through the terrain at the real mass | **0.5 m/s a move**: it holds at restitution 0.1 and 0.5, standing and walking |
+
+### Checks
+
+53. **A person's mass.** Wear a shape and read `llGetObjectMass(llGetOwner())` and, from a worn prim, `llGetMass()`. *Expect:* the same number, about 68 kg at the middle sliders; more with the body fat slider up (up to 166 kg
+    with every slider at the maximum, 23 kg at the minimum), taller means heavier, shoes and other attachments change nothing. Change a slider and read again after the appearance is saved: it follows. *Tune:* the weights in
+    `AvatarBody.cs` (an unsourced choice; the record says so).
+54. **Walking and running.** Walk a measured 20 m on the walk field on a stopwatch, and run it. *Expect:* about 1.6 m/s walking and 3.1 running at the middle sliders (a longer-legged shape faster, a short one slower; the
+    leg length slider counts most), flying about 15 m/s. The viewer's walk animation plays at about half its old rate: look for feet sliding on the ground (a slide is the viewer's animation and the avatar's speed
+    disagreeing; the viewer limits its multiplier to 1.5). *Tune:* `AvatarBody.WalkSpeed`.
+55. **Jumping.** Jump on the flat, then walking, then holding the jump key down. *Expect:* a rise of about half the hip height (0.5 m at the middle), the same however long the key is held, no second jump in the air, and
+    the same height while walking. *Tune:* `AvatarBody.JumpSpeed`.
+56. **Steps and stairs.** Walk at steps of 0.2, 0.3, 0.4 and 0.5 m (prims), and up a stair with 0.18 m risers. *Expect:* the stair always works; at the middle sliders a 0.3 m step is climbed, a 0.45 m one is the limit
+    and a 0.5 m one holds the avatar at its foot (it climbed 0.5 before); a short avatar stops at about 0.3 m. *Tune:* `AvatarBody.StepUp`.
+57. **Pushing and standing on things.** Walk into a 10 kg box, a 30 kg crate and a 130 kg crate (wood), then into balls of a gram and of a kilogram. *Expect:* light things move off at about the avatar's speed and not faster,
+    the 30 kg crate is pushed slowly, the 130 kg crate does not move; no ball is thrown. Stand and walk on a 2 kg board lying on the ground, on a 50 kg and on a 1000 kg platform: none is pressed into the ground or
+    moves, and a moving platform carries the avatar (check 19). Stand on a raft of 50 kg floating in the sea: it sinks by a few centimetres and keeps the avatar. Push an avatar with `llPushObject` on the ground: it slows
+    steadily and stops, in about a second from 5 m/s. *Tune:* the push is `KickOrRideOnPrim` in `JoltCharacter.cs` (the shoes' row of `Material.cs` is its grip); the weight guard is `WEIGHT_MAX_SPEED_CHANGE`.
+58. **Falling.** Fall from a few hundred metres (a prim platform at 500 m, step off). *Expect:* a speed that climbs and settles near 58 m/s at the ground, not 55; a jump or a fall of a few metres is not slowed
+    noticeably; flying and walking feel nothing. *Tune:* `ApplyFallingDrag` in `JoltCharacter.cs`.

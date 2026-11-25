@@ -44,6 +44,7 @@ namespace Halcyon.IntegrationTests.Viewer
             // Each limit is 1.5 times the largest value any baseline crossing of that scenario had, plus a floor (pop 0.3 m, speed change 0.3 m/s, first update 0.1 s, gap 0.3 s; the dip limit is the 0.35 m of CrossingBridgeTests).
             // A pop is measured on the viewer's arrival clock, so it carries the harness's own scheduling noise (60 ms at 30 m/s is 1.8 m): that is why the flying limits are wide. Those limits come from the 63a runs, in which a flier going west went at 30.7 m/s (a bug, fixed in 63a2) and so had larger pops;
             // they were not tightened when the speed came back to 15.36 m/s in both directions. Speed change for running and jumping was not guarded in 63a (the run state was lost at the border: 7.68 to 3.84 m/s) and is, since the fix, at the floor of 0.3 m/s over a baseline of 0.00.
+            // Brief 79b: the walk, run and jump cruise ranges are the gait of the whole slider range (walk 1.22 to 1.85 m/s, run and jump 2.44 to 3.69; they were 3.84 and 7.68 ), the avatar of a test wearing whatever shape the viewer sent; the viewer run has to re-baseline them.
             // The gap is guarded for the vehicles only: a walker or a flier gets no updates while it moves steadily, a vehicle one a second. The cruise speed (walk 3.84, run and jump 7.68, fly and boosted fly 15.36 m/s) is a range of about +-5 per cent either side.
 
             /// <summary>The limits of one scenario: the largest pop (m), the largest dip (m), the largest change of speed across the border (m/s, either way), the longest from the border to the first update of the new region (s) and, for a vehicle (whose updates keep coming), the longest gap between updates in the window (s), and the speed the body is going at 0.5 s before the border (m/s, a range: it catches a body that goes at twice its speed in one direction, as flying west did before brief 63a2). NaN is not guarded.</summary>
@@ -54,9 +55,9 @@ namespace Halcyon.IntegrationTests.Viewer
             // fly boosted: 16 crossings; largest pop 1.31 m, dip 0.00 m, speed change 1.08 m/s, border to first update 0.057 s, gap 5.274 s
             public static readonly Limits FlyBoosted = new Limits(2.30, 0.35, 1.95, 0.19, double.NaN, 14.4, 16.4);
             // jump: 16 crossings of the 63a baseline; largest pop 0.80 m, dip 0.00 m, speed change 3.84 m/s then (the run state was lost at the border), 0.00 m/s since brief 63a2 (8 crossings), border to first update 0.065 s, gap 1.583 s
-            public static readonly Limits Jump = new Limits(1.50, 0.35, 0.30, 0.20, double.NaN, 7.1, 8.3);
+            public static readonly Limits Jump = new Limits(1.50, 0.35, 0.30, 0.20, double.NaN, 2.3, 3.9);
             // run: 16 crossings of the 63a baseline; largest pop 0.43 m, dip 0.00 m, speed change 3.84 m/s then (the run state was lost at the border), 0.00 m/s since brief 63a2 (8 crossings), border to first update 0.084 s, gap 3.636 s
-            public static readonly Limits Run = new Limits(0.95, 0.35, 0.30, 0.23, double.NaN, 7.1, 8.3);
+            public static readonly Limits Run = new Limits(0.95, 0.35, 0.30, 0.23, double.NaN, 2.3, 3.9);
             // vehicle 10 m/s: 16 crossings; largest pop 0.28 m, dip 0.00 m, speed change 0.18 m/s, border to first update 0.120 s, gap 0.997 s
             public static readonly Limits Vehicle10 = new Limits(0.75, 0.35, 0.60, 0.29, 1.80);
             // vehicle 20 m/s: 16 crossings; largest pop 0.52 m, dip 0.00 m, speed change 0.70 m/s, border to first update 0.039 s, gap 0.994 s
@@ -68,7 +69,7 @@ namespace Halcyon.IntegrationTests.Viewer
             // vehicle 20 m/s at 30 degrees: 16 crossings; largest pop 0.42 m, dip 0.00 m, speed change 0.35 m/s, border to first update 0.051 s, gap 0.999 s
             public static readonly Limits VehicleAngled = new Limits(0.95, 0.35, 0.85, 0.18, 1.80);
             // walk: 16 crossings; largest pop 0.23 m, dip 0.00 m, speed change 0.00 m/s, border to first update 0.077 s, gap 4.923 s
-            public static readonly Limits Walk = new Limits(0.65, 0.35, 0.30, 0.22, double.NaN, 3.4, 4.3);
+            public static readonly Limits Walk = new Limits(0.65, 0.35, 0.30, 0.22, double.NaN, 1.1, 1.95);
         }
 
         /// <summary>Every crossing of the scenario came out clean and within the limits.</summary>

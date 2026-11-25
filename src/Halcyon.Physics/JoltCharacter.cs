@@ -67,8 +67,6 @@ namespace Halcyon.Physics
         //private static readonly ILog m_log = LogManager.GetLogger(MethodBase.GetCurrentMethod().DeclaringType);
 
         private const float MAX_WALKABLE_SLOPE = 65.0f;
-        private const float TERMINAL_VELOCITY_GRAVITY = 55.0f;
-        private const float CHARACTER_DENSITY = 60.0f;
         private const float CONTACT_OFFSET = 0.015f;
 
         /// <summary>
@@ -80,7 +78,8 @@ namespace Halcyon.Physics
         /// </summary>
         private const float CONTROLLER_MASS = 0.001f;
         private const float MIN_FORCE_MAG_BEFORE_ZEROING_SQUARED = 0.00625f;
-        private const float STEP_OFFSET = 0.45f;
+        /// <summary>How far down the controller sticks to the floor (a step down), m: unchanged. The step up is the hip height's third (<see cref="StepUpHeight"/>).</summary>
+        private const float STEP_DOWN = 0.45f;
         private const float ACCELERATION_COMPARISON_TOLERANCE = 0.006f;
 
         /// <summary>
@@ -127,10 +126,10 @@ namespace Halcyon.Physics
         private const float MIN_TIMESTEP = 0.0156f;
 
         /// <summary>
-        /// The material the PhysX controller was given (the PhysX scene's default material), used
-        /// where a prim's contact with the avatar's inner body combines friction and restitution.
+        /// The avatar's own row of the pair table (ADR physics/0007 item 2, "avatar (shoes)": static 0.7, dynamic 0.6, restitution 0.15): where a prim's contact with the avatar's inner
+        /// body combines friction and restitution, and the foot's grip of the shove and of the slowing of a pushed avatar.
         /// </summary>
-        internal static readonly Material MATERIAL = new Material(0.5f, 0.5f, 0.15f, CHARACTER_DENSITY);
+        internal static readonly Material MATERIAL = Material.AVATAR_SHOES;
 
         /// <summary>
         /// The key that stands for the terrain in the sets of what the avatar touched, where the
@@ -138,17 +137,29 @@ namespace Halcyon.Physics
         /// </summary>
         private static readonly object TerrainKey = new object();
 
-        /// <summary>
-        /// The PhysX controller's step offset, up and down: Jolt's stair walking and floor sticking
-        /// are its up and down passes. The binding's defaults are along Y, which is not up here.
-        /// </summary>
-        private static readonly ExtendedUpdateSettings UPDATE_SETTINGS = new ExtendedUpdateSettings
-        {
-            StickToFloorStepDown = new System.Numerics.Vector3(0f, 0f, -STEP_OFFSET),
-            WalkStairsStepUp = new System.Numerics.Vector3(0f, 0f, STEP_OFFSET),
-        };
-
         private JoltScene _scene;
+
+        /// <summary>The hip joint's height above the sole, m (ADR physics/0007 item 8): the step-up is a third of it and a jump rises half of it. The middle sliders' until told.</summary>
+        private float _hipHeight;
+
+        /// <summary>The step-up the stair walking is asked for: 0.33 L (ADR physics/0007 item 8). The capsule's rounded foot climbs a sharp edge by itself a little more (r (1 - cos 65 degrees) = 0.115 m, measured: the highest step climbed is about 0.33 L + 0.12).</summary>
+        private float StepUpHeight { get { return Halcyon.Framework.AvatarBody.StepUp(_hipHeight); } }
+
+        /// <summary>
+        /// Jolt's stair walking and floor sticking are the controller's up and down passes; the binding's defaults are along Y, which is not up here. The step up is the avatar's own (0.33 L), the step
+        /// down the old 0.45 m.
+        /// </summary>
+        private ExtendedUpdateSettings UpdateSettings
+        {
+            get
+            {
+                return new ExtendedUpdateSettings
+                {
+                    StickToFloorStepDown = new System.Numerics.Vector3(0f, 0f, -STEP_DOWN),
+                    WalkStairsStepUp = new System.Numerics.Vector3(0f, 0f, StepUpHeight),
+                };
+            }
+        }
         private CharacterVirtual _character;
         private BodyID _innerBody;
 
@@ -295,9 +306,10 @@ namespace Halcyon.Physics
 
         public JoltCharacter(JoltScene scene, float height, float radius,
             LibreMetaverse.Vector3 position, LibreMetaverse.Quaternion rotation,
-            bool flying, LibreMetaverse.Vector3 initialVelocity)
+            bool flying, LibreMetaverse.Vector3 initialVelocity, float massKg = 0f, float hipHeight = 0f)
         {
             _scene = scene;
+            _hipHeight = hipHeight > 0f ? hipHeight : Halcyon.Framework.AvatarBody.HipHeight(null);
             _rideOnBehavior = new CharacterRideOnBehavior(scene);
 
             _radius = Math.Max(radius, 0.2f);
@@ -320,8 +332,8 @@ namespace Halcyon.Physics
 
             _flying = flying;
 
-            float volume = (float)(Math.PI * Math.Pow(_radius, 2) * this.CapsuleHeight);
-            _mass = CHARACTER_DENSITY * volume;
+            // The mass is the avatar's, from its sliders (ADR physics/0007 item 7); one that was not given is the default appearance's.
+            _mass = massKg > 0f ? massKg : Halcyon.Framework.AvatarBody.DefaultMass;
 
             _position = position;
             _rotation = rotation;
@@ -569,12 +581,56 @@ namespace Halcyon.Physics
             }
         }
 
+        /// <summary>
+        /// The avatar's mass in kilograms: the one its sliders give (ADR physics/0007 item 7), which the weight on a prim, the push and a scripted push all use. A shape changed in a
+        /// session sets it again; it takes effect at the next physics step.
+        /// </summary>
         public float Mass
         {
             get
             {
                 return _mass;
             }
+            set
+            {
+                if (!(value > 0f) || float.IsInfinity(value)) return;
+                _mass = value;     // a float write is atomic; the physics thread reads it where it needs it
+            }
+        }
+
+        /// <summary>The magnitude of the region's gravity, m/s^2: what the gait and the jump of an avatar are computed with (ADR physics/0007 item 8).</summary>
+        public static float GravityMagnitude
+        {
+            get { return Math.Abs(Settings.Instance.Gravity); }
+        }
+
+        /// <summary>The hip joint's height above the sole in metres (ADR physics/0007 item 8): the step-up is a third of it, a jump rises half of it. A shape changed in a session sets it again.</summary>
+        public float HipHeight
+        {
+            get { return _hipHeight; }
+            set
+            {
+                if (!(value > 0f) || float.IsInfinity(value)) return;
+                _hipHeight = value;
+            }
+        }
+
+        /// <summary>
+        /// A jump: the avatar leaves the ground at the given speed (sqrt(2 g x 0.5 L) for a jump of half the hip height, <see cref="Halcyon.Framework.AvatarBody.JumpSpeed"/>) and is then the
+        /// air's and gravity's: an impulse, not a target held for as long as a viewer repeats the key. It does nothing for an avatar that is not on the ground, or flying, or already rising.
+        /// </summary>
+        public void Jump(float takeOffSpeed)
+        {
+            if (!(takeOffSpeed > 0f)) return;
+            _scene.QueueCommand(new Commands.GenericSyncCmd((JoltScene scene) =>
+            {
+                if (_disposed || _flying || !_collidingGround || _vForces.Z > 0.1f || _vGravity.Z < -0.5f) return;
+                // The move that follows takes a step of gravity off the speed before the avatar moves: it is given back, so that the jump leaves the ground at the speed asked for.
+                _vForces = _vForces.WithZ(takeOffSpeed + Math.Abs(Settings.Instance.Gravity) * MIN_TIMESTEP);
+                _collidingGround = false;
+                _colliding = false;
+                _lastGroundContactTicks = 0;
+            }));
         }
 
         public LibreMetaverse.Vector3 Force
@@ -828,6 +884,7 @@ namespace Halcyon.Physics
             }
 
             AccumulateGravity(secondsSinceLastSync);
+            ApplyFallingDrag(secondsSinceLastSync);
             DecayForces(secondsSinceLastSync);
 
             LibreMetaverse.Vector3 cforces = _cForcesAreLocal ? _cForces * _rotation : _cForces;
@@ -949,7 +1006,7 @@ namespace Halcyon.Physics
 
             _hits.Clear();
             _character.LinearVelocity = velocity;
-            _character.ExtendedUpdate(seconds, UPDATE_SETTINGS, JoltWorld.MovingLayer, _scene.World.System);
+            _character.ExtendedUpdate(seconds, UpdateSettings, JoltWorld.MovingLayer, _scene.World.System);
 
             AddAvatarsTouched(PhysUtil.OmvVectorToJolt(displacement));
             PlaceInnerBody(false);
@@ -1562,18 +1619,22 @@ namespace Halcyon.Physics
                 }
                 else
                 {
-                    //decay velocity in relation to velocity to badly mimic drag
-                    LibreMetaverse.Vector3 decayForce;
+                    // A pushed avatar slows by the foot's friction on the ground: a steady mu_k g (ADR physics/0007 item 9; the old decay was 2 a second of the speed, which never stops).
+                    // In the air nothing slows it here: the drag of a falling avatar is the air model's.
                     if (_collidingGround)
                     {
-                        decayForce = LibreMetaverse.Vector3.Multiply(_vForces, 2.0f * secondsSinceLastSync);
+                        float slow = Material.AVATAR_SHOES.DynamicFriction * Math.Abs(Settings.Instance.Gravity) * secondsSinceLastSync;
+                        LibreMetaverse.Vector3 along = _vForces.WithZ(0f);
+                        float speed = along.Length();
+                        if (speed <= slow)
+                        {
+                            _vForces = LibreMetaverse.Vector3.Zero.WithZ(_vForces.Z);
+                        }
+                        else
+                        {
+                            _vForces -= along * (slow / speed);
+                        }
                     }
-                    else
-                    {
-                        decayForce = LibreMetaverse.Vector3.Multiply(_vForces, 1.0f * secondsSinceLastSync);
-                    }
-
-                    _vForces -= decayForce;
 
                     if (_vForces.LengthSquared() < MIN_FORCE_MAG_BEFORE_ZEROING_SQUARED)
                     {
@@ -1600,11 +1661,62 @@ namespace Halcyon.Physics
                     _vForces = _vForces.WithZ(_vForces.Z + (Settings.Instance.Gravity + cforces.Z) * secondsSinceLastSync);
                     if (_vForces.Z < 0.0f) _vForces = _vForces.WithZ(0.0f);
                 }
-                else if (Math.Abs(_vGravity.Z) < TERMINAL_VELOCITY_GRAVITY)
+                else
                 {
                     _vGravity = _vGravity.WithZ(_vGravity.Z + (Settings.Instance.Gravity + cforces.Z) * secondsSinceLastSync);
                 }
             }
+        }
+
+        /// <summary>The avatar's body for the air: a box of <c>llGetAgentSize</c>'s width and depth, upright (the physics character does not turn but about the vertical).</summary>
+        private const float AGENT_HALF_WIDTH = 0.45f / 2f, AGENT_HALF_DEPTH = 0.6f / 2f;
+
+        /// <summary>
+        /// The air's drag on an avatar that is falling (ADR physics/0007 item 3, decision 12): in the air and not flying, a jump's airborne phase included; standing, walking, running and flying are the
+        /// person's alone. The faces are the avatar's bounding box with the air model's plate (Cp 1.17, Cf 0.005, density by height, the air's own velocity from the scene: still until the wind brief), and
+        /// the force slows the speed the avatar has by gravity and by a push: its terminal speed comes from the drag (58 m/s at 70 kg) where a clamp of 55 m/s was. The solver guard of the air model: in one move the
+        /// drag never removes more than the speed relative to the air.
+        /// </summary>
+        private void ApplyFallingDrag(float seconds)
+        {
+            if (_flying || _collidingGround || !(_mass > 0f)) return;
+
+            System.Numerics.Vector3 position = PhysUtil.OmvVectorToJolt(_position);
+            System.Numerics.Vector3 air = _scene.AirVelocityAt(position);
+            System.Numerics.Vector3 velocity = PhysUtil.OmvVectorToJolt(_vGravity + _vForces);
+            System.Numerics.Vector3 u = velocity - air;
+            float relativeSpeed = u.Length();
+            if (relativeSpeed < 1e-3f) return;
+
+            float height = Math.Max(_height, 0.1f);
+            float rho = Atmosphere.AirDensity(_position.Z - (_scene.RegionSettings != null ? (float)_scene.RegionSettings.WaterHeight : 0f));
+            System.Numerics.Quaternion yaw = PhysUtil.OmvRotationToJolt(_rotation);
+            System.Numerics.Vector3 force = System.Numerics.Vector3.Zero;
+            foreach (AirFace f in AirFaceBuilder.BoxFaces(new System.Numerics.Vector3(AGENT_HALF_WIDTH, AGENT_HALF_DEPTH, height / 2f)))
+            {
+                System.Numerics.Vector3 n = System.Numerics.Vector3.Transform(f.Normal, yaw);
+                float un = System.Numerics.Vector3.Dot(u, n);
+                if (un > 0f) force -= 0.5f * rho * JoltPrim.AIR_CP * f.Area * un * un * n;
+                System.Numerics.Vector3 ut = u - un * n;
+                force -= 0.5f * rho * JoltPrim.AIR_CF * f.Area * ut.Length() * ut;
+            }
+
+            System.Numerics.Vector3 dv = force * (seconds / _mass);
+            float dvLength = dv.Length();
+            if (dvLength > relativeSpeed && dvLength > 0f) dv *= relativeSpeed / dvLength;
+
+            LibreMetaverse.Vector3 change = PhysUtil.JoltVectorToOmv(dv);
+            // The vertical part goes to the speed that holds the vertical motion: a jump's rise, else the fall.
+            if (_vForces.Z > 0f)
+            {
+                _vForces = _vForces.WithZ(Math.Max(_vForces.Z + change.Z, 0f));
+            }
+            else
+            {
+                _vGravity = _vGravity.WithZ(Math.Min(_vGravity.Z + change.Z, 0f));
+            }
+
+            _vForces = _vForces.WithX(_vForces.X + change.X).WithY(_vForces.Y + change.Y);
         }
 
         private LibreMetaverse.Vector3 ApplyAirBrakes(LibreMetaverse.Vector3 velocity)
@@ -1703,21 +1815,13 @@ namespace Halcyon.Physics
 
 
         /// <summary>
-        /// The most force an avatar shoves a physical prim with, per metre a second it walks at.
-        /// An avatar walking at 3.2 m/s pushes with about 1.6 kN, a runner with twice that: a
-        /// light prim moves at the avatar's speed, a crate whose friction holds it to the ground
-        /// (above a few hundred kilograms) stays put. The PhysX engine's shove was 870 N per m/s
-        /// (the avatar's mass times 100), applied with no limit on the speed it gave, and so
-        /// threw a ball at twice the avatar's speed and a crate across the room.
+        /// The most our weight, standing on or pressing down on a prim, changes the prim's vertical speed by in one move, m/s: a solver guard (ADR physics/0007 item 9), 0.5. It sits
+        /// below Jolt's minimum approach speed for restitution (1 m/s, the default <c>MinVelocityForRestitution</c>, which Halcyon leaves alone): a weight impulse that reaches 1 m/s
+        /// against the ground makes the contact bounce, and a light thin prim (a 2 kg board) under a 70 kg avatar was then pumped through the terrain, at 0.9 m/s for a restitution of 0.5
+        /// and at 1 m/s for 0.1 (brief 79b: 0.5 holds for every restitution tried). Prims of more than a few kilograms feel the whole weight (70 kg times 9.8 times 15 ms is 10 N s: a
+        /// prim of 21 kg or more takes it all); lighter ones are not driven into what they lie on.
         /// </summary>
-        private const float PUSH_FORCE_PER_SPEED = 500.0f;
-
-        /// <summary>
-        /// The most our weight, standing on or pressing down on a prim, changes the prim's vertical
-        /// speed by in one move, m/s. Prims of more than about a kilogram feel the whole weight
-        /// (8.7 kg times 9.8 times 15 ms is 1.3 N s); lighter ones are not driven into what they lie on.
-        /// </summary>
-        private const float WEIGHT_MAX_SPEED_CHANGE = 1.0f;
+        private const float WEIGHT_MAX_SPEED_CHANGE = 0.5f;
 
         /// <summary>How much of the sideways distance from a prim's centre of mass to where we touched it a shove acts at.</summary>
         private const float PUSH_LEVER_SCALE = 0.25f;
@@ -1762,7 +1866,10 @@ namespace Halcyon.Physics
                 float speed = length / seconds;
                 float alreadyMoving = LibreMetaverse.Vector3.Dot(otherPrimActor.BodyLinearVelocity, direction);
                 float wanted = otherPrimActor.Mass * Math.Max(speed - alreadyMoving, 0f);
-                impulse = Math.Min(wanted, PUSH_FORCE_PER_SPEED * speed * seconds);
+                // The most force the foot can give is its grip on the ground, mu_s m g (ADR physics/0007 item 9): the avatar's own static friction (the shoes' row, 0.7: the ADR's 465 N at 67.8 kg
+                // uses it, not the pair with the terrain) times its weight. Whatever the speed: a heavy crate whose own friction holds it is not moved.
+                float grip = Material.AVATAR_SHOES.StaticFriction * _mass * Math.Abs(Settings.Instance.Gravity);
+                impulse = Math.Min(wanted, grip * seconds);
             }
 
             if (impulse > 0.0f && !float.IsInfinity(otherPrimActor.Mass))

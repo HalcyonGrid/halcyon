@@ -111,6 +111,18 @@ namespace Halcyon.Framework
             set { m_avatarHeight = value; }
         }
 
+        /// <summary>The avatar's mass in kilograms, from its sliders (<see cref="AvatarBody.Mass"/>): computed whenever it is asked for, never stored, and the same for the physics, <c>llGetObjectMass</c> and an attachment's <c>llGetMass</c>.</summary>
+        public virtual float Mass
+        {
+            get { return AvatarBody.Mass(m_visualparams); }
+        }
+
+        /// <summary>The hip joint's height above the sole in metres, from the sliders (<see cref="AvatarBody.HipHeight"/>): what the gait, the jump and the step-up scale with.</summary>
+        public virtual float HipHeight
+        {
+            get { return AvatarBody.HipHeight(m_visualparams); }
+        }
+
         public virtual float HipOffset
         {
             get { return m_hipOffset; }

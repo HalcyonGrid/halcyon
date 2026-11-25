@@ -196,7 +196,7 @@ namespace Halcyon.Region.Tests
             Update(AgentManager.ControlFlags.NONE, north);
 
             Vector3 velocity = Pushed(m_presence);
-            Assert.That(velocity.X, Is.GreaterThan(3f), "east: " + velocity);
+            Assert.That(velocity.X, Is.GreaterThan(1f), "east: " + velocity);
             Assert.That(System.Math.Abs(velocity.Y), Is.LessThan(0.2f), "not north or south: " + velocity);
         }
 
@@ -212,7 +212,7 @@ namespace Halcyon.Region.Tests
             keyed.AddToPhysicalScene(false);
             keyed.AddNewMovement(Vector3.UnitX, Quaternion.Identity);
 
-            Assert.That(walk.X, Is.GreaterThan(3f));
+            Assert.That(walk.X, Is.GreaterThan(1f));
             Assert.That(walk.X, Is.EqualTo(Pushed(keyed).X).Within(0.01f));
         }
 
@@ -223,7 +223,7 @@ namespace Halcyon.Region.Tests
             Go(100, 200);   // now due north
 
             Vector3 velocity = Pushed(m_presence);
-            Assert.That(velocity.Y, Is.GreaterThan(3f), velocity.ToString());
+            Assert.That(velocity.Y, Is.GreaterThan(1f), velocity.ToString());
             Assert.That(System.Math.Abs(velocity.X), Is.LessThan(0.2f), velocity.ToString());
         }
 
@@ -233,7 +233,7 @@ namespace Halcyon.Region.Tests
             Go(300, 128);   // 44 m beyond the east edge
 
             Assert.That(m_presence.AutoWalkActive, Is.True);
-            Assert.That(Pushed(m_presence).X, Is.GreaterThan(3f));
+            Assert.That(Pushed(m_presence).X, Is.GreaterThan(1f));
         }
     }
 }
