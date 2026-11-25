@@ -119,3 +119,82 @@ run x 2, fly x 4; a jump asks for at least 8.4 m/s upwards (3 x 2.8; 11.5 straig
 jump: to be measured in 79b); steps of 0.2 to 0.5 m are all climbed. *The last release* (v0.9.45, read from its constants; PhysX is not run here): densities stone 2400, metal 2700,
 glass 2500, wood 1000, flesh 1400, plastic 900, rubber 1100, ground 1200; the same friction and restitution presets, PhysX using the static coefficient until a contact slid (0.05 to
 0.1 higher in each preset); the same damping, 28 rad/s cap and avatar constants; an avatar's push of 100 x its mass per move with no bound on speed.
+
+## Decision
+
+### 1. Reference values
+
+Every real-world number in this record is listed here with its conditions and a source a reader can follow. A number with no source found is marked **unsourced**, with the value
+used; the unsourced ones are collected under "For the owner".
+
+| Quantity | Value used | Conditions | Source |
+| --- | --- | --- | --- |
+| Standard atmosphere | sea level 288.15 K, 101 325 Pa, 1.225 kg/m^3; lapse rate 6.5 K/km to 11 km; above it isothermal at 216.65 K (0.3639 kg/m^3 at 11 km) | geopotential altitude (8 km geometric is 8.010 km geopotential: the difference is ignored) | ISO 2533:1975 *Standard Atmosphere*; *U.S. Standard Atmosphere, 1976* (US GPO); the layer table as given in Wikipedia, "International Standard Atmosphere" |
+| Density of air by height | rho(h) = 1.225 (1 - 2.2558e-5 h)^4.2559 kg/m^3 to 11 km (0.81 at 4096 m, 0.51 at 8192 m), then 0.3639 exp(-(h - 11000) / 6341.6) | h above the region's water height | derived from the line above (exponent g0 / (R_specific L) - 1, g0 9.80665, R_specific 287.053) |
+| Seawater | density 1024.75 kg/m^3; dynamic viscosity 1.08e-3 Pa s (kinematic 1.05e-6 m^2/s) | 20 C, salinity 35 g/kg, atmospheric pressure | J&E Hall, *Sea Water, Physical Properties*, JEH-ES-02-006 Issue 01 (06/19), tables 2 and 4, which cite M. Hill (ed.), *The Sea* vol. 1 ch. 1 and vol. 4 pt. 1 ch. 18 (Wiley), and Cox et al., *Deep-Sea Research* 17 (1970) 679. Halcyon uses 1025 |
+| Densities of solids | steel 7700 to 7850; glass in sheets 2500; granite 2700 to 3000; dense limestone 2000 to 2900; normal concrete 2400; timber C24 420, D30 640 (classes 350 to 1080); acrylic sheet 1200; rubber 1000 to 1700 kg/m^3 | the standard's nominal weight densities in kN/m^3, read at its convention of 10 m/s^2 | EN 1991-1-1:2002 (Eurocode 1, *Actions on structures, part 1-1*), Annex A, tables A.1 to A.5 and A.12 |
+| Friction, dry and clean, static / kinetic | steel on steel 0.74 to 0.80 / 0.42 to 0.62; glass on glass 0.9 to 1.0 / 0.4; wood on wood 0.25 to 0.62 / 0.32 to 0.48; wood on metal 0.2 to 0.6 / 0.49; rubber on concrete 1.0 / 0.6 to 0.85; concrete on wood 0.62 / -; polyethylene on steel 0.2 / 0.2; PTFE on PTFE 0.04 / 0.04 | dry and clean | R. T. Barrett, *Fastener Design Manual*, NASA RP-1228 (1990), p. 16; RoyMech, "Friction Factors - Coefficients of Friction" (archived 2019-02-01); both as tabulated in Wikipedia, "Friction" |
+| Rolling resistance C_rr | hardened steel balls on steel 0.0010 to 0.0015; car tyres on concrete 0.010 to 0.015 | | Wikipedia, "Rolling resistance", citing the tribology-abc.com table and T. D. Gillespie, *Fundamentals of Vehicle Dynamics* (SAE, ISBN 1-56091-199-9) p. 117 |
+| Drag coefficients | sphere 0.47; cube face-on 1.05; square flat plate 1.17 | subcritical Reynolds number | **unsourced in a primary source**: the brief's values (commonly attributed to S. F. Hoerner, *Fluid-Dynamic Drag*, 1965, not checked); NASA Glenn, "Shape Effects on Drag", gives a flat plate 1.28 and a sphere 0.07 to 0.5 |
+| Magnus lift coefficient | C_L = 1.5 S for S < 0.1, 0.09 + 0.6 S above, S = r w / v | a spinning baseball | G. S. Sawicki, M. Hubbard and W. J. Stronge, "How to hit home runs", *American Journal of Physics* 71 (2003) 1152 (**recalled, not re-read**: check before 79a) |
+| Skin friction of a face | Cf 0.005 | turbulent flat plate, order of magnitude | **unsourced** |
+| Walking | Froude number v^2 / (g L) = 0.25; leg length L = the standing height of the greater trochanter (mean 0.88 m in that study) | treadmill, 1 g | J. M. Donelan and R. Kram, "The effect of reduced gravity on the kinematics of human walking", *Journal of Experimental Biology* 200 (1997) 3193 |
+| Walk to run | Froude number 0.5 | | R. Kram, A. Domingo and D. P. Ferris, "Effect of reduced gravity on the preferred walk-run transition speed", *Journal of Experimental Biology* 200 (1997) 821 |
+| Hip height to stature | 0.53 | adults | **unsourced here** (D. Drillis and R. Contini, 1966, as reproduced in D. A. Winter, *Biomechanics and Motor Control of Human Movement*: not checked) |
+| Skydiver's terminal speed | 53 to 56 m/s belly to earth (four of five textbooks; one 76); about 60 m/s | | G. Elert (ed.), *The Physics Factbook*, "Speed of a Skydiver (Terminal Velocity)"; arXiv:2202.10233, "A Dynamic Model of a Skydiver With Validation in Wind Tunnel and Free Fall" (not confirmed as peer-reviewed). Secondary sources only |
+| Body mass index classes | 18.5 to 24.9 normal; 25 to 29.9 overweight; 30 and over obese | adults | WHO, *Obesity: preventing and managing the global epidemic*, Technical Report Series 894 (2000) (**recalled**: check) |
+| Standing jump, stair riser, comfortable step | 0.4 to 0.5 m; at most 0.178 m (7 in); about 0.3 m | | **unsourced** (the 7 in riser is the International Building Code's limit as recalled, not checked) |
+| Restitution | none found | | **unsourced**: every restitution below is a placeholder |
+
+### 2. Materials
+
+**The eight presets get real densities**, chosen inside the sourced ranges:
+
+| Preset | Density, kg/m^3 | From |
+| --- | --- | --- |
+| stone | 2700 | granite, EN 1991-1-1 table A.2 (lower bound) |
+| metal | 7850 | steel, table A.4 |
+| glass | 2500 | glass in sheets, table A.5 |
+| wood | 600 | inside the timber classes of table A.3 (C24 420, D30 640) |
+| flesh | 1050 | **unsourced** (the spike's candidate) |
+| plastic | 1200 | acrylic sheet, table A.5 (the spike's 1050, ABS, is unsourced; both sink in the sea) |
+| rubber | 1150 | inside table A.12's 1000 to 1700 |
+| light | 2500, with glass's friction and restitution | **light is glass**: content uses the preset for lamps and glowing prims, and a lamp is glass |
+
+**A pair table.** Friction and restitution belong to the pair. Each preset, the terrain and the avatar carry their own values, which the combine rule below joins for any pair;
+the pairs the literature gives are set explicitly and override the rule.
+
+| | static | dynamic | restitution | Note |
+| --- | --- | --- | --- | --- |
+| stone | 0.6 | 0.5 | 0.6 | **unsourced** |
+| metal | 0.74 | 0.42 | 0.8 | steel on steel, lower ends of the sourced ranges; restitution **unsourced** |
+| glass | 0.9 | 0.4 | 0.85 | glass on glass; restitution **unsourced** |
+| wood | 0.5 | 0.4 | 0.5 | wood on wood, inside the sourced ranges; restitution **unsourced** |
+| flesh | 0.8 | 0.6 | 0.2 | **unsourced** |
+| plastic | 0.3 | 0.25 | 0.6 | **unsourced** (polyethylene on steel is sourced and set as a pair) |
+| rubber | 1.0 | 0.8 | 0.85 | rubber on concrete; restitution **unsourced** |
+| light | 0.9 | 0.4 | 0.85 | as glass |
+| terrain | 0.6 | 0.5 | 0.3 | **unsourced** (soil and grass) |
+| avatar (shoes) | 0.7 | 0.6 | 0.15 | **unsourced** (the brief's 0.7 of the push spike; 0.15 is today's) |
+
+Explicit pairs (sourced): wood on metal 0.6 / 0.49; rubber on terrain 1.0 / 0.8 (as concrete); stone on wood 0.62 / 0.5 (concrete on wood; the dynamic **unsourced**); plastic on
+metal 0.2 / 0.2. **Combine rule**, for every other pair and for custom materials set by `llSetPhysicsMaterial`: the **geometric mean** of the two values, for static friction, dynamic
+friction and restitution alike. The literature gives pairs, not a rule; its pairs show that a slippery side dominates (PTFE on PTFE 0.04, steel on steel 0.74, PTFE on steel 0.04 to
+0.2), which the geometric mean follows (0.17) and an average (0.39, today's rule) does not. Restitution has no sourced rule; the geometric mean is a modelling choice.
+
+Static and dynamic friction act per contact by S3's rule: the static value while the slip, measured from the velocities the previous step ended with, is under 0.03 m/s; the
+dynamic one above it. A custom material's static friction is the existing stored field `Material.StaticFriction`; `llSetPhysicsMaterial`'s friction sets the dynamic value as today
+and the static one to the same (no new script argument; a fine-tuning `hal` call may set them apart, item 6).
+
+**The minimum density goes below 1 kg/m^3, to 0.1.** A helium balloon is less dense than air, and the owner's rule is "more permissive unless physics suffers". The spikes went down to
+density 1 (a 1 m cube) and a 1 g sheet (density 8): both finite. 79a tests a body of 0.1 under the air model first; if it is not finite and stable, the minimum stays 1. The maximum
+stays Second Life's measured 22587.
+
+**The gravity multiplier is reinterpreted as the object's own weight trim.** Today it is one number per body, folded with `llSetBuoyancy` into `DG = GM - B` in `JoltPrim` (a
+compensating force (DG - 1) g m each step; gravity switched off when DG is 0). Second Life documents a range of -1 to 28 (recalled from its function's page; **not measured**); content
+uses it for floaty particles and balloons (below 1), moon jumps and heavier vehicles (above 1), weightlessness (0). In a realistic world it keeps a use close to that purpose: **it
+scales the object's weight, and nothing else.** Buoyancy in air and water does not scale with it, because the fluid's weight makes buoyancy: an object with a multiplier of 0 in the
+sea is pushed up by its displaced water's weight against no weight of its own, rises at the speed the water's drag allows and rests on the surface with no draft (the buoyancy goes to
+nothing as it surfaces, so it is not thrown out; not spiked: 79a tests it). Drag and wind ignore it too. When a scripted buoyancy is set (reading f), today's `DG = GM - B` stays the
+object's whole vertical rule. Decision 10 applies the multiplier through the viewer's panel and `llSetPhysicsMaterial` alike, with the same range and refusals, and the viewer's
+physics-data query answers the real multiplier instead of 1.0.
