@@ -1,5 +1,6 @@
 using System;
 using System.IO;
+using System.Linq;
 using MySqlConnector;
 
 namespace Halcyon.Database
@@ -240,6 +241,22 @@ namespace Halcyon.Database
                     if (SchemaInstaller.CountTables(connection, schema) == 0)
                     {
                         error.WriteLine("The database '{0}' has no tables. Create it with --init; --upgrade is for a database made by an older version.", schema);
+                        return 1;
+                    }
+                }
+                catch (MySqlException e)
+                {
+                    error.WriteLine("Unable to inspect the database: {0}", e.Message);
+                    return 1;
+                }
+
+                // Before any script runs: tables that are there under another letter case are named and nothing is applied (a Windows dump on a case-sensitive server).
+                try
+                {
+                    string caseProblem = TableNameCase.Check(connection, schema, new[] { SchemaKind.Core, SchemaKind.Region }.Where(k => k == SchemaKind.Core ? core : region));
+                    if (caseProblem != null)
+                    {
+                        error.WriteLine(caseProblem);
                         return 1;
                     }
                 }
