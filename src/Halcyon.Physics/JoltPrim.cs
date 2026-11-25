@@ -1748,6 +1748,9 @@ namespace Halcyon.Physics
                 resistance = _supportResistance;
             }
 
+            // the script's own C_rr, if it set one, takes the pair's place (ADR physics/0007 item 6)
+            lock (_properties) resistance = _properties.RollingResistance ?? resistance;
+
             float share = normal.Z;   // the normal's component against gravity (it points up into the body)
             if (share <= 0f || _mass <= 0f) return;
 

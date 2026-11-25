@@ -602,5 +602,19 @@ namespace Halcyon.Phlox.Glue
         Vector3 llGetRegionSunDirection();
         Vector3 llGetMoonDirection();
         Vector3 llGetRegionMoonDirection();
+        void halSetFeelsWind(int feels);
+        int halGetFeelsWind();
+        void halSetAirPressureCoefficient(float multiple);
+        float halGetAirPressureCoefficient();
+        void halSetAirSkinFriction(float multiple);
+        float halGetAirSkinFriction();
+        void halSetMagnus(int on);
+        int halGetMagnus();
+        void halSetWaterDrag(float multiple);
+        float halGetWaterDrag();
+        void halSetStaticFriction(float friction);
+        float halGetStaticFriction();
+        void halSetRollingResistance(float coefficient);
+        float halGetRollingResistance();
     }
 }

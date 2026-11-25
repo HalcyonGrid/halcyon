@@ -257,6 +257,34 @@ namespace Halcyon.Physics
         [ProtoMember(30)]
         public LibreMetaverse.Vector3 LockedAxes { get; set; }
 
+        // The per-object fine-tuning controls of the air and the sea (ADR physics/0007 item 6, brief 79c). Each is null while no script has set it, and a field that is absent in stored data
+        // (everything stored before these existed) reads as null: the default. Nullable, because the default of a multiple is 1 and not what an absent protobuf number is. 32 to 37; the numbers
+        // 3, 5, 9, 11, 17 and 29 are retired and never reused. A reader that does not know these numbers ignores them (ADR 0047).
+
+        /// <summary>Whether the body feels the air at all (wind, drag, lift, the air's buoyancy); null: it does. Off keeps Jolt's own damping.</summary>
+        [ProtoMember(32)]
+        public bool? FeelsWind { get; set; }
+
+        /// <summary>A multiple of the pressure coefficient Cp of the air's faces; null: 1.</summary>
+        [ProtoMember(33)]
+        public float? AirPressureScale { get; set; }
+
+        /// <summary>A multiple of the skin friction Cf of the air's faces; null: 1.</summary>
+        [ProtoMember(34)]
+        public float? AirSkinFrictionScale { get; set; }
+
+        /// <summary>Whether a round body's spin gives it the Magnus force; null: it does.</summary>
+        [ProtoMember(35)]
+        public bool? Magnus { get; set; }
+
+        /// <summary>A multiple of both of the sea's drags (the faces' in seawater and Jolt's two terms); null: 1.</summary>
+        [ProtoMember(36)]
+        public float? WaterDragScale { get; set; }
+
+        /// <summary>The coefficient of rolling resistance C_rr this body rolls with, in place of the pair's; null: the pair's.</summary>
+        [ProtoMember(37)]
+        public float? RollingResistance { get; set; }
+
 
         /// <summary>
         /// Fills out the physics material implementation from the description. Used when

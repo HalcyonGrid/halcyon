@@ -160,6 +160,18 @@ namespace Halcyon.Physics
         /// <summary>How often the air model's forces are applied: 1, 2, 4 or 8 steps, by how long the physics frames take (ADR physics/0007 item 6); the gauge <c>halcyon.physics.air.interval</c>.</summary>
         internal readonly AirCadence AirCadence = new AirCadence();
 
+        /// <summary>The interval the air forces are applied at now: 1, 2, 4 or 8 steps (the gauge's value).</summary>
+        public int AirInterval
+        {
+            get { return AirCadence.Interval; }
+        }
+
+        /// <summary>Holds the air forces' interval at 1, 2, 4 or 8 steps and stops it changing with the load. For tests that compare two bodies' paths, which a different phase of the air's impulses would part.</summary>
+        public void PinAirInterval(int interval)
+        {
+            AirCadence.Pin(interval);
+        }
+
         /// <summary>Whether a body asleep stays asleep while the wind's push is under what holds it (ADR physics/0007 item 6). On always; a test turns it off to measure what it saves.</summary>
         internal bool WindSleepRule = true;
 

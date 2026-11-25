@@ -4054,6 +4054,104 @@ namespace Halcyon.Phlox.Types
                 ParamNames = new string[] {},
                 TableIndex = 577
             }},
+            {"halSetFeelsWind", new FunctionSig {
+                FunctionName =  "halSetFeelsWind",
+                ReturnType = VarType.Void,
+                ParamTypes = new VarType[] {VarType.Integer},
+                ParamNames = new string[] {"feels"},
+                TableIndex = 578
+            }},
+            {"halGetFeelsWind", new FunctionSig {
+                FunctionName =  "halGetFeelsWind",
+                ReturnType = VarType.Integer,
+                ParamTypes = new VarType[] {},
+                ParamNames = new string[] {},
+                TableIndex = 579
+            }},
+            {"halSetAirPressureCoefficient", new FunctionSig {
+                FunctionName =  "halSetAirPressureCoefficient",
+                ReturnType = VarType.Void,
+                ParamTypes = new VarType[] {VarType.Float},
+                ParamNames = new string[] {"multiple"},
+                TableIndex = 580
+            }},
+            {"halGetAirPressureCoefficient", new FunctionSig {
+                FunctionName =  "halGetAirPressureCoefficient",
+                ReturnType = VarType.Float,
+                ParamTypes = new VarType[] {},
+                ParamNames = new string[] {},
+                TableIndex = 581
+            }},
+            {"halSetAirSkinFriction", new FunctionSig {
+                FunctionName =  "halSetAirSkinFriction",
+                ReturnType = VarType.Void,
+                ParamTypes = new VarType[] {VarType.Float},
+                ParamNames = new string[] {"multiple"},
+                TableIndex = 582
+            }},
+            {"halGetAirSkinFriction", new FunctionSig {
+                FunctionName =  "halGetAirSkinFriction",
+                ReturnType = VarType.Float,
+                ParamTypes = new VarType[] {},
+                ParamNames = new string[] {},
+                TableIndex = 583
+            }},
+            {"halSetMagnus", new FunctionSig {
+                FunctionName =  "halSetMagnus",
+                ReturnType = VarType.Void,
+                ParamTypes = new VarType[] {VarType.Integer},
+                ParamNames = new string[] {"on"},
+                TableIndex = 584
+            }},
+            {"halGetMagnus", new FunctionSig {
+                FunctionName =  "halGetMagnus",
+                ReturnType = VarType.Integer,
+                ParamTypes = new VarType[] {},
+                ParamNames = new string[] {},
+                TableIndex = 585
+            }},
+            {"halSetWaterDrag", new FunctionSig {
+                FunctionName =  "halSetWaterDrag",
+                ReturnType = VarType.Void,
+                ParamTypes = new VarType[] {VarType.Float},
+                ParamNames = new string[] {"multiple"},
+                TableIndex = 586
+            }},
+            {"halGetWaterDrag", new FunctionSig {
+                FunctionName =  "halGetWaterDrag",
+                ReturnType = VarType.Float,
+                ParamTypes = new VarType[] {},
+                ParamNames = new string[] {},
+                TableIndex = 587
+            }},
+            {"halSetStaticFriction", new FunctionSig {
+                FunctionName =  "halSetStaticFriction",
+                ReturnType = VarType.Void,
+                ParamTypes = new VarType[] {VarType.Float},
+                ParamNames = new string[] {"friction"},
+                TableIndex = 588
+            }},
+            {"halGetStaticFriction", new FunctionSig {
+                FunctionName =  "halGetStaticFriction",
+                ReturnType = VarType.Float,
+                ParamTypes = new VarType[] {},
+                ParamNames = new string[] {},
+                TableIndex = 589
+            }},
+            {"halSetRollingResistance", new FunctionSig {
+                FunctionName =  "halSetRollingResistance",
+                ReturnType = VarType.Void,
+                ParamTypes = new VarType[] {VarType.Float},
+                ParamNames = new string[] {"coefficient"},
+                TableIndex = 590
+            }},
+            {"halGetRollingResistance", new FunctionSig {
+                FunctionName =  "halGetRollingResistance",
+                ReturnType = VarType.Float,
+                ParamTypes = new VarType[] {},
+                ParamNames = new string[] {},
+                TableIndex = 591
+            }},
      };
 	}
 }

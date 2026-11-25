@@ -54,10 +54,19 @@ namespace Halcyon.Physics
             }
         }
 
-        /// <summary>Whether the air model acts on this body: a physical dynamic body that is not a vehicle.</summary>
-        internal bool UnderAirModel
+        /// <summary>Whether the sea acts on this body (its buoyancy and drags): a physical dynamic body that is not a vehicle. Whether the body feels the air is <see cref="UnderAirModel"/>.</summary>
+        internal bool UnderSeaModel
         {
             get { return IsFreeDynamic && !IsVehicle; }
+        }
+
+        /// <summary>
+        /// Whether the air model acts on this body: a physical dynamic body that is not a vehicle and whose script has not switched the air off (<see cref="FeelsWind"/>, which takes the body out of the wind, the
+        /// drag, the lift and the air's buoyancy and keeps Jolt's damping; the sea still acts on it).
+        /// </summary>
+        internal bool UnderAirModel
+        {
+            get { return UnderSeaModel && FeelsWind; }
         }
 
         /// <summary>
@@ -223,8 +232,9 @@ namespace Halcyon.Physics
         /// </summary>
         private void ApplyAir(float timeStep)
         {
-            if (!UnderAirModel || !(_mass > 0f)) return;
+            if (!UnderSeaModel || !(_mass > 0f)) return;
 
+            bool air = UnderAirModel;
             System.Numerics.Vector3 position = Bodies.GetPosition(_body);
             System.Numerics.Quaternion rotation = Bodies.GetRotation(_body);
             System.Numerics.Vector3 centre = Bodies.GetCenterOfMassPosition(_body);
@@ -248,7 +258,9 @@ namespace Halcyon.Physics
                 _airCountdown = interval;
                 float elapsed = _airElapsed;
                 _airElapsed = 0f;
-                ApplyAirForces(elapsed, position, rotation, centre, velocity, spin, rho, wind, sea, flow, centreWet);
+
+                // a body that does not feel the air has the faces' forces only where they are the sea's
+                if (air || _inSea || centreWet) ApplyAirForces(elapsed, air, position, rotation, centre, velocity, spin, rho, wind, sea, flow, centreWet);
             }
 
             if (UsesPhysicalBuoyancy && WantsGravity)
@@ -261,9 +273,20 @@ namespace Halcyon.Physics
         }
 
         /// <summary>The face model's forces and the Magnus force, as impulses of <paramref name="timeStep"/> (the time since the forces were last applied) for the next step, with the solver guards.</summary>
-        private void ApplyAirForces(float timeStep, System.Numerics.Vector3 position, System.Numerics.Quaternion rotation, System.Numerics.Vector3 centre, System.Numerics.Vector3 velocity,
+        private void ApplyAirForces(float timeStep, bool air, System.Numerics.Vector3 position, System.Numerics.Quaternion rotation, System.Numerics.Vector3 centre, System.Numerics.Vector3 velocity,
             System.Numerics.Vector3 spin, float rho, System.Numerics.Vector3 wind, Fluid sea, System.Numerics.Vector3 flow, bool centreWet)
         {
+            // the script's fine tuning: the multiples of Cp and Cf for a face in the air, and one multiple of both for a face in the sea
+            float cp, cf, waterScale;
+            bool magnus;
+            lock (_properties)
+            {
+                cp = AIR_CP * (_properties.AirPressureScale ?? 1f);
+                cf = AIR_CF * (_properties.AirSkinFrictionScale ?? 1f);
+                waterScale = _properties.WaterDragScale ?? 1f;
+                magnus = _properties.Magnus ?? true;
+            }
+
             System.Numerics.Vector3 force = System.Numerics.Vector3.Zero, torque = System.Numerics.Vector3.Zero;
             AirFace[] faces = _airFaces;
             for (int i = 0; i < faces.Length; i++)
@@ -275,15 +298,18 @@ namespace Halcyon.Physics
                 // a face whose centre is under the sea feels seawater, against the water's own velocity there (both drags of the sea, item 4; Jolt's are in ApplySea)
                 System.Numerics.Vector3 faceAt = centre + r;
                 bool wet = sea.Contains(faceAt);
+                if (!wet && !air) continue;   // a body out of the air model feels nothing of it
                 float fluidDensity = wet ? sea.Density : rho;
+                float faceCp = wet ? AIR_CP * waterScale : cp;
+                float faceCf = wet ? AIR_CF * waterScale : cf;
                 System.Numerics.Vector3 u = velocity + System.Numerics.Vector3.Cross(spin, r) - (wet ? sea.VelocityAt(faceAt) : wind);
                 float un = System.Numerics.Vector3.Dot(u, n);
 
                 System.Numerics.Vector3 ff = System.Numerics.Vector3.Zero;
-                if (un > 0f) ff -= 0.5f * fluidDensity * AIR_CP * f.Area * un * un * n;
+                if (un > 0f) ff -= 0.5f * fluidDensity * faceCp * f.Area * un * un * n;
 
                 System.Numerics.Vector3 ut = u - un * n;
-                ff -= 0.5f * fluidDensity * AIR_CF * f.Area * ut.Length() * ut;
+                ff -= 0.5f * fluidDensity * faceCf * f.Area * ut.Length() * ut;
 
                 force += ff;
                 torque += System.Numerics.Vector3.Cross(r, ff);
@@ -291,7 +317,7 @@ namespace Halcyon.Physics
 
             System.Numerics.Vector3 relative = velocity - flow;
             float relativeSpeed = relative.Length();
-            if (_magnusRadius > 0f && !centreWet && relativeSpeed > 1e-3f && spin.LengthSquared() > 1e-6f)
+            if (air && magnus && _magnusRadius > 0f && !centreWet && relativeSpeed > 1e-3f && spin.LengthSquared() > 1e-6f)
             {
                 // Sawicki, Hubbard and Stronge (2003): C_L = 1.5 S for S < 0.1, 0.09 + 0.6 S above, S = r w / v, w the spin across the velocity.
                 System.Numerics.Vector3 axis = System.Numerics.Vector3.Cross(spin, relative);
@@ -314,6 +340,99 @@ namespace Halcyon.Physics
 
             if (force != System.Numerics.Vector3.Zero) _scene.PendingImpulses.AddImpulse(_body, force * timeStep);
             if (torque != System.Numerics.Vector3.Zero) _scene.PendingImpulses.AddAngularImpulse(_body, torque * timeStep);
+        }
+
+        // ---- the per-object controls (ADR physics/0007 item 6): the whole set of fine tuning a script has beside the density, llSetBuoyancy and the gravity multiplier ----
+
+        /// <summary>The largest multiple of a coefficient a script may ask for (a tenfold drag is a parachute; the solver guards hold whatever it asks).</summary>
+        internal const float MAX_COEFFICIENT_SCALE = 100f;
+
+        /// <summary>The largest rolling resistance a script may ask for (a coefficient of 1 is a wheel in sand).</summary>
+        internal const float MAX_ROLLING_RESISTANCE = 1f;
+
+        /// <summary>Whether the body is out of Jolt's damping, which is what a body under the air model is; the other bodies have Jolt's own. For tests.</summary>
+        internal bool DampingIsJolts
+        {
+            get { return !_dampingOff; }
+        }
+
+        /// <summary>Whether the body feels the air: the wind, the drag, the lift and the air's buoyancy. True until a script switches it off, which also gives the body Jolt's own damping again; the sea still acts on it.</summary>
+        public bool FeelsWind
+        {
+            get { lock (_properties) return _properties.FeelsWind ?? true; }
+            set { SetControl(() => _properties.FeelsWind = value ? (bool?)null : false, true); }
+        }
+
+        /// <summary>A multiple of the air's pressure coefficient Cp for this body: 1 by default, 0 to 100; a negative value (HAL_DEFAULT) returns it to 1.</summary>
+        public float AirPressureScale
+        {
+            get { lock (_properties) return _properties.AirPressureScale ?? 1f; }
+            set { SetControl(() => _properties.AirPressureScale = ScaleOrDefault(value, _properties.AirPressureScale), false); }
+        }
+
+        /// <summary>A multiple of the air's skin friction Cf for this body: 1 by default, 0 to 100; a negative value (HAL_DEFAULT) returns it to 1.</summary>
+        public float AirSkinFrictionScale
+        {
+            get { lock (_properties) return _properties.AirSkinFrictionScale ?? 1f; }
+            set { SetControl(() => _properties.AirSkinFrictionScale = ScaleOrDefault(value, _properties.AirSkinFrictionScale), false); }
+        }
+
+        /// <summary>Whether a round body's spin gives it the Magnus force (a body that is not round has none). True by default.</summary>
+        public bool Magnus
+        {
+            get { lock (_properties) return _properties.Magnus ?? true; }
+            set { SetControl(() => _properties.Magnus = value ? (bool?)null : false, false); }
+        }
+
+        /// <summary>A multiple of both of the sea's drags (the faces' in seawater and Jolt's two terms) for this body: 1 by default, 0 to 100; a negative value (HAL_DEFAULT) returns it to 1.</summary>
+        public float WaterDragScale
+        {
+            get { lock (_properties) return _properties.WaterDragScale ?? 1f; }
+            set { SetControl(() => _properties.WaterDragScale = ScaleOrDefault(value, _properties.WaterDragScale), false); }
+        }
+
+        /// <summary>The rolling resistance C_rr this body rolls with in place of the pair's (0 to 1), or null while it has none; a negative value (HAL_DEFAULT) gives the override up.</summary>
+        public float? RollingResistanceOverride
+        {
+            get { lock (_properties) return _properties.RollingResistance; }
+            set
+            {
+                float v = value ?? -1f;
+                SetControl(() => _properties.RollingResistance = float.IsFinite(v) ? (v < 0f ? (float?)null : Math.Min(v, MAX_ROLLING_RESISTANCE)) : _properties.RollingResistance, false);
+            }
+        }
+
+        /// <summary>The value of a multiple a script asked for: held to 0 to 100, a negative one meaning "the default" (null: not stored, an absent field is the default), a value that is not a number changing nothing.</summary>
+        private static float? ScaleOrDefault(float asked, float? current)
+        {
+            if (!float.IsFinite(asked)) return current;
+            if (asked < 0f) return null;
+            return Math.Min(asked, MAX_COEFFICIENT_SCALE);
+        }
+
+        /// <summary>
+        /// Sets a control on the simulation thread, as every other property of the body is set. A control set while the body is not physical is kept for the day it is (as a scripted buoyancy is), and
+        /// the body is persisted when it is physical.
+        /// </summary>
+        private void SetControl(Action apply, bool refreshGravityAndDamping)
+        {
+            _scene.QueueCommand(new Commands.GenericSyncCmd(this, scene =>
+            {
+                lock (_properties)
+                {
+                    apply();
+                }
+
+                if (_isPhysical)
+                {
+                    if (refreshGravityAndDamping)
+                    {
+                        ChangeGravityIfNeeded();
+                    }
+
+                    RequestPhysicsNeedsPersistence();
+                }
+            }));
         }
 
         // ---- the sea (ADR physics/0007 item 4) ----
@@ -347,6 +466,8 @@ namespace Halcyon.Physics
 
             if (_properties.Buoyancy != 0f || !(_mass > 0f) || !(_displacedVolume > 0f)) return;
 
+            float waterScale;
+            lock (_properties) waterScale = _properties.WaterDragScale ?? 1f;
             float ratio = sea.Density * _displacedVolume / _mass;
             System.Numerics.Vector3 surface = sea.SurfacePoint, normal = sea.SurfaceNormal, current = sea.VelocityAt(centre);
             System.Numerics.Vector3 gravity = _scene.World.System.Gravity;
@@ -364,7 +485,7 @@ namespace Halcyon.Physics
                 try
                 {
                     if (bodyLock.Succeeded)
-                        bodyLock.Body.ApplyBuoyancyImpulse(surface, normal, ratio, SEA_LINEAR_DRAG, SEA_ANGULAR_DRAG, current, gravity, timeStep);
+                        bodyLock.Body.ApplyBuoyancyImpulse(surface, normal, ratio, SEA_LINEAR_DRAG * waterScale, SEA_ANGULAR_DRAG * waterScale, current, gravity, timeStep);
                 }
                 finally
                 {
@@ -405,7 +526,7 @@ namespace Halcyon.Physics
         /// </summary>
         private bool WakeIfTheWindPushesHarderThanWhatHolds()
         {
-            if (!UnderAirModel || !(_mass > 0f) || !(_airMaxArea > 0f)) return false;
+            if (!UnderSeaModel || !(_mass > 0f) || !(_airMaxArea > 0f) || (!_inSea && !UnderAirModel)) return false;
 
             System.Numerics.Vector3 centre = Bodies.GetCenterOfMassPosition(_body);
             Fluid sea = _scene.Sea;
@@ -419,11 +540,15 @@ namespace Halcyon.Physics
             _nextWindCheckStep = step + WIND_RECHECK_STEPS;
 
             float density = _inSea ? sea.Density : AirDensityAt(centre.Z);
-            float push = 0.5f * density * AIR_CP * _airMaxArea * flow.LengthSquared();
+            float cpScale;
+            lock (_properties) cpScale = _inSea ? (_properties.WaterDragScale ?? 1f) : (_properties.AirPressureScale ?? 1f);
+            float push = 0.5f * density * AIR_CP * cpScale * _airMaxArea * flow.LengthSquared();
             if (!(push > 0f)) return false;
 
             Material material = _properties.MaterialImpl;
-            float mu = RollsOnContacts ? Material.CombineRollingResistance(material, Material.GROUND) : Material.CombineStaticFriction(material, Material.GROUND);
+            float? own;
+            lock (_properties) own = _properties.RollingResistance;
+            float mu = RollsOnContacts ? (own ?? Material.CombineRollingResistance(material, Material.GROUND)) : Material.CombineStaticFriction(material, Material.GROUND);
             if (_scene.WindSleepRule && push <= mu * RestingWeight(sea)) return false;
 
             Bodies.ActivateBody(_body);

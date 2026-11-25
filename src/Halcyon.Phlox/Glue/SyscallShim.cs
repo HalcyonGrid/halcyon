@@ -638,6 +638,20 @@ namespace Halcyon.Phlox.Glue
 				Shim_llGetRegionSunDirection,   //575
 				Shim_llGetMoonDirection,        //576
 				Shim_llGetRegionMoonDirection,  //577
+				Shim_halSetFeelsWind,  //578
+				Shim_halGetFeelsWind,  //579
+				Shim_halSetAirPressureCoefficient,  //580
+				Shim_halGetAirPressureCoefficient,  //581
+				Shim_halSetAirSkinFriction,  //582
+				Shim_halGetAirSkinFriction,  //583
+				Shim_halSetMagnus,  //584
+				Shim_halGetMagnus,  //585
+				Shim_halSetWaterDrag,  //586
+				Shim_halGetWaterDrag,  //587
+				Shim_halSetStaticFriction,  //588
+				Shim_halGetStaticFriction,  //589
+				Shim_halSetRollingResistance,  //590
+				Shim_halGetRollingResistance,  //591
         };
 
         public void SetScriptEventFlags()
@@ -6096,6 +6110,111 @@ namespace Halcyon.Phlox.Glue
         {
 
             Vector3 ret = self._systemAPI.llGetMoonDirection();
+
+            self._interpreter.SafeOperandsPush(ConvToLSLType(ret));
+        }
+
+        static private void Shim_halSetFeelsWind(SyscallShim self)
+        {
+            int p0 = ConvToInt(self._interpreter.ScriptState.Operands.Pop());
+
+            self._systemAPI.halSetFeelsWind(p0);
+        }
+
+        static private void Shim_halGetFeelsWind(SyscallShim self)
+        {
+
+            int ret = self._systemAPI.halGetFeelsWind();
+
+            self._interpreter.SafeOperandsPush(ConvToLSLType(ret));
+        }
+
+        static private void Shim_halSetAirPressureCoefficient(SyscallShim self)
+        {
+            float p0 = ConvToFloat(self._interpreter.ScriptState.Operands.Pop());
+
+            self._systemAPI.halSetAirPressureCoefficient(p0);
+        }
+
+        static private void Shim_halGetAirPressureCoefficient(SyscallShim self)
+        {
+
+            float ret = self._systemAPI.halGetAirPressureCoefficient();
+
+            self._interpreter.SafeOperandsPush(ConvToLSLType(ret));
+        }
+
+        static private void Shim_halSetAirSkinFriction(SyscallShim self)
+        {
+            float p0 = ConvToFloat(self._interpreter.ScriptState.Operands.Pop());
+
+            self._systemAPI.halSetAirSkinFriction(p0);
+        }
+
+        static private void Shim_halGetAirSkinFriction(SyscallShim self)
+        {
+
+            float ret = self._systemAPI.halGetAirSkinFriction();
+
+            self._interpreter.SafeOperandsPush(ConvToLSLType(ret));
+        }
+
+        static private void Shim_halSetMagnus(SyscallShim self)
+        {
+            int p0 = ConvToInt(self._interpreter.ScriptState.Operands.Pop());
+
+            self._systemAPI.halSetMagnus(p0);
+        }
+
+        static private void Shim_halGetMagnus(SyscallShim self)
+        {
+
+            int ret = self._systemAPI.halGetMagnus();
+
+            self._interpreter.SafeOperandsPush(ConvToLSLType(ret));
+        }
+
+        static private void Shim_halSetWaterDrag(SyscallShim self)
+        {
+            float p0 = ConvToFloat(self._interpreter.ScriptState.Operands.Pop());
+
+            self._systemAPI.halSetWaterDrag(p0);
+        }
+
+        static private void Shim_halGetWaterDrag(SyscallShim self)
+        {
+
+            float ret = self._systemAPI.halGetWaterDrag();
+
+            self._interpreter.SafeOperandsPush(ConvToLSLType(ret));
+        }
+
+        static private void Shim_halSetStaticFriction(SyscallShim self)
+        {
+            float p0 = ConvToFloat(self._interpreter.ScriptState.Operands.Pop());
+
+            self._systemAPI.halSetStaticFriction(p0);
+        }
+
+        static private void Shim_halGetStaticFriction(SyscallShim self)
+        {
+
+            float ret = self._systemAPI.halGetStaticFriction();
+
+            self._interpreter.SafeOperandsPush(ConvToLSLType(ret));
+        }
+
+        static private void Shim_halSetRollingResistance(SyscallShim self)
+        {
+            float p0 = ConvToFloat(self._interpreter.ScriptState.Operands.Pop());
+
+            self._systemAPI.halSetRollingResistance(p0);
+        }
+
+        static private void Shim_halGetRollingResistance(SyscallShim self)
+        {
+
+            float ret = self._systemAPI.halGetRollingResistance();
 
             self._interpreter.SafeOperandsPush(ConvToLSLType(ret));
         }
