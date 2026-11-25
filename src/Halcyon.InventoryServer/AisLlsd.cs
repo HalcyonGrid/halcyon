@@ -41,10 +41,10 @@ namespace Halcyon.InventoryServer
     /// </summary>
     public static class AisLlsd
     {
-        /// <summary>The length of a folder's and an item's name column; longer names are cut, as the viewers cut them.</summary>
+        /// <summary>The length of a folder's and an item's name in code points (the column counts characters); longer names are cut, as the viewers cut them.</summary>
         public const int MaxNameLength = 63;
 
-        /// <summary>The length of an item's description column.</summary>
+        /// <summary>The length of an item's description in code points.</summary>
         public const int MaxDescriptionLength = 127;
 
         public static bool IsLink(InventoryItemBase item)
@@ -229,7 +229,7 @@ namespace Halcyon.InventoryServer
         {
             if (text == null)
                 return String.Empty;
-            return TextLimits.TruncateUtf16(text, length);
+            return TextLimits.TruncateCodePoints(text, length);
         }
 
         /// <summary>

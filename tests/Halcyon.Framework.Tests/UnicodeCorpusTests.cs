@@ -334,14 +334,28 @@ namespace Halcyon.Framework.Tests
         }
 
         [Test]
-        public void AnInventoryNameCutAtItsLimitKeepsAnEmojiWholeOrDropsIt()
+        public void AnInventoryNameCutAtItsLimitCountsCodePointsAndKeepsAnEmojiWholeOrDropsIt()
         {
-            // 63 letters then an emoji: the sixty-fourth unit is the emoji's first half.
+            // The item model's limit is 64 code points (brief 80; the column is varchar(64) in utf8mb4, which counts characters): 63 letters then an emoji is 64 characters and fits.
             Halcyon.Framework.InventoryItemBase item = new Halcyon.Framework.InventoryItemBase();
             item.Name = new string('a', 63) + "\U0001F600";
 
-            Assert.That(item.Name, Is.EqualTo(new string('a', 63)));
-            Assert.That(char.IsHighSurrogate(item.Name[item.Name.Length - 1]), Is.False);
+            Assert.That(item.Name, Is.EqualTo(new string('a', 63) + "\U0001F600"));
+
+            // 64 letters then an emoji: the emoji is the 65th character and goes whole.
+            item.Name = new string('a', 64) + "\U0001F600";
+
+            Assert.That(item.Name, Is.EqualTo(new string('a', 64)));
+            Assert.That(item.Name.Any(char.IsSurrogate), Is.False, "no half of a pair");
+
+            // Sixty-four emoji are kept (128 UTF-16 units; before brief 80 only 32 were).
+            string emoji = string.Concat(Enumerable.Repeat("\U0001F600", 64));
+            item.Name = emoji + emoji;
+
+            Assert.That(item.Name, Is.EqualTo(emoji));
+            Halcyon.Framework.InventoryFolderBase folder = new Halcyon.Framework.InventoryFolderBase();
+            folder.Name = emoji + "x";
+            Assert.That(folder.Name, Is.EqualTo(emoji), "a folder has the same limit");
         }
 
         [Test]
