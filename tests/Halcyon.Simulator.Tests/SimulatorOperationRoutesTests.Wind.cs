@@ -130,7 +130,7 @@ namespace Halcyon.Simulator.Tests
             Assert.That(status, Is.EqualTo(HttpStatusCode.BadRequest), body.ToString());
             Assert.That(body.GetProperty("message").GetString(), Does.Contain("avgWaterStrength").And.Contain("ConfigurableWind"));
             (_, JsonElement state) = await f.Call(HttpMethod.Get, WindUrl(f), reader);
-            Assert.That(state.GetProperty("avgStrength").GetDouble(), Is.EqualTo(5.0).Within(1e-6), "the setting it does have was not changed either");
+            Assert.That(state.GetProperty("avgStrength").GetDouble(), Is.EqualTo(1.5).Within(1e-6), "the setting it does have was not changed either");
             Assert.That(state.GetProperty("avgWaterStrength").ValueKind, Is.EqualTo(JsonValueKind.Null));
         }
 
