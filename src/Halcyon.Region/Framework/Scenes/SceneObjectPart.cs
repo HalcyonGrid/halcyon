@@ -2237,8 +2237,7 @@ namespace Halcyon.Region.Framework.Scenes
             {
                 PhysActor.OnRequestTerseUpdate -= this.PhysicsRequestingTerseUpdate;
                 PhysActor.OnRequestTerseUpdate += this.PhysicsRequestingTerseUpdate;
-                PhysActor.OnComplexityError -= new JoltPrim.ComplexityError(PhysActor_OnComplexityError);
-                PhysActor.OnComplexityError += new JoltPrim.ComplexityError(PhysActor_OnComplexityError);
+                SubscribeToComplexityEvents(PhysActor);
                 PhysActor.OnPhysicsRequestingOBB -= PhysActor_OnPhysicsRequestingOBB;
                 PhysActor.OnPhysicsRequestingOBB += PhysActor_OnPhysicsRequestingOBB;
             }
@@ -2252,6 +2251,37 @@ namespace Halcyon.Region.Framework.Scenes
         Halcyon.Framework.Geom.Box PhysActor_OnPhysicsRequestingOBB()
         {
             return this.ParentGroup.RelativeBoundingBox(false);
+        }
+
+        /// <summary>Once each: the body's two complexity events (a whole object refused, children left out of the body), however many times the object is made physical or static.</summary>
+        private void SubscribeToComplexityEvents(JoltPrim physActor)
+        {
+            physActor.OnComplexityError -= new JoltPrim.ComplexityError(PhysActor_OnComplexityError);
+            physActor.OnComplexityError += new JoltPrim.ComplexityError(PhysActor_OnComplexityError);
+            physActor.OnChildrenLeftOut -= new JoltPrim.ChildrenLeftOut(PhysActor_OnChildrenLeftOut);
+            physActor.OnChildrenLeftOut += new JoltPrim.ChildrenLeftOut(PhysActor_OnChildrenLeftOut);
+        }
+
+        private void UnsubscribeFromComplexityEvents(JoltPrim physActor)
+        {
+            physActor.OnComplexityError -= new JoltPrim.ComplexityError(PhysActor_OnComplexityError);
+            physActor.OnChildrenLeftOut -= new JoltPrim.ChildrenLeftOut(PhysActor_OnChildrenLeftOut);
+        }
+
+        /// <summary>
+        /// Prims were linked into a physical object past the hull cap and are out of its body, once for the link. The object stays physical (its body is the first 256 hulls), so the physical flag is
+        /// left as it is: it says what the engine does. The children are still linked.
+        /// </summary>
+        void PhysActor_OnChildrenLeftOut(int count)
+        {
+            IDialogModule dm = m_parentGroup.Scene.RequestModuleInterface<IDialogModule>();
+
+            if (dm == null)
+                return;
+
+            dm.SendAlertToUser(this.OwnerID, string.Format(
+                "Object is too complex to be physical as a whole: {0} linked {1} left out of its physical body (the limit is {2} convex hulls).",
+                count, count == 1 ? "part is" : "parts are", JoltPrim.MAX_DYNAMIC_COMPLEXITY));
         }
 
         void PhysActor_OnComplexityError(string info)
@@ -2441,13 +2471,13 @@ namespace Halcyon.Region.Framework.Scenes
                     if (useDynamics)
                     {
                         physActor.OnRequestTerseUpdate += this.PhysicsRequestingTerseUpdate;
-                        PhysActor.OnComplexityError += new JoltPrim.ComplexityError(PhysActor_OnComplexityError);
+                        SubscribeToComplexityEvents(physActor);
                         m_parentGroup.Scene.PhysicsScene.AddPhysicsActorTaint(physActor, TaintType.MadeDynamic);
                     }
                     else
                     {
                         physActor.OnRequestTerseUpdate -= this.PhysicsRequestingTerseUpdate;
-                        PhysActor.OnComplexityError -= new JoltPrim.ComplexityError(PhysActor_OnComplexityError);
+                        UnsubscribeFromComplexityEvents(physActor);
                         m_parentGroup.Scene.PhysicsScene.AddPhysicsActorTaint(physActor, TaintType.MadeStatic);
                     }
                 }

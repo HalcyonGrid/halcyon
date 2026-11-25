@@ -134,6 +134,7 @@ namespace Halcyon.Physics.Commands
 
                     FinalPrim = new JoltPrim(_parent, scene, _pbs, _position, _rotation, Shape, null, isPhysical, properties, collisionGroup);
                     _parent.LinkPrimAsChildSync(Shape, FinalPrim, _position, _rotation, false);
+                    _parent.ReportLeftOutChildren();
                 }
 
                 if (_hasVdSet)

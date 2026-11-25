@@ -34,6 +34,8 @@ namespace Halcyon.Physics.Tests.Spike84
             JoltPrim root = prims[0];
             List<string> warnings = new List<string>();
             root.OnComplexityError += message => { lock (warnings) warnings.Add(message); };
+            // brief 85: a child left out of the body is told once for a link, with the count, on its own event
+            root.OnChildrenLeftOut += count => { lock (warnings) warnings.Add("left out: " + count); };
 
             // linked one at a time, each waited for, as a script or a viewer link of one prim after another does
             int firstOut = -1;

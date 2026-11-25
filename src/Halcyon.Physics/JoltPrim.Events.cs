@@ -44,6 +44,13 @@ namespace Halcyon.Physics
         public delegate Halcyon.Framework.Geom.Box RequestOBB();
 
         public event ComplexityError OnComplexityError;
+
+        /// <summary>
+        /// Children of a physical object were linked into it and left out of its body because it would have more than <see cref="MAX_DYNAMIC_COMPLEXITY"/> convex hulls: once for a link
+        /// (or a batch of them), with the number left out. The object stays physical. <see cref="OnComplexityError"/> is the refusal of a whole object that was asked to become physical.
+        /// </summary>
+        public delegate void ChildrenLeftOut(int count);
+        public event ChildrenLeftOut OnChildrenLeftOut;
         public event GetCameraData OnPhysicsRequestingCameraData;
         public event RequestOBB OnPhysicsRequestingOBB;
 
@@ -67,6 +74,15 @@ namespace Halcyon.Physics
             if (handler != null)
             {
                 handler(errorMessage);
+            }
+        }
+
+        public void TriggerChildrenLeftOut(int count)
+        {
+            ChildrenLeftOut handler = OnChildrenLeftOut;
+            if (handler != null)
+            {
+                handler(count);
             }
         }
 

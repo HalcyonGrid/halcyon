@@ -746,6 +746,7 @@ namespace Halcyon.Physics
                 }
 
                 UpdateMassAndInertia();
+                ReportLeftOutChildren();
             }
 
             //make sure this is the last step so that all of our child shapes have been registered
@@ -2402,6 +2403,7 @@ namespace Halcyon.Physics
 
             if (_inertiaStale && !_disposed) UpdateMassAndInertia();
             _inertiaStale = false;
+            if (!_disposed) ReportLeftOutChildren();
         }
 
         /// <summary>The body's mass is out of date until <see cref="UpdateMassAndInertia"/> or the scene's next step, whichever comes first.</summary>
@@ -2448,9 +2450,10 @@ namespace Halcyon.Physics
             }
             else
             {
-                //too complex, free the child shape and issue a warning to the owner
+                //too complex, free the child shape: the child is in the link set and not in the body. The owner is told once for the operation (ReportLeftOutChildren), not once for each child.
                 _childShapes.Add(newChild, new RelatedShapes { ChildShape = childShape, Attached = false });
                 (_refusedSinceRecalc ??= new HashSet<JoltPrim>()).Add(newChild);
+                _leftOutChildren++;
 
                 childShape.DecRef();
             }
@@ -2463,14 +2466,23 @@ namespace Halcyon.Physics
         /// <returns>True if this actor is still under the limit with the shape installed, false if not</returns>
         private bool CheckComplexityLimitsWithNewChild(PhysicsShape childShape)
         {
-            int newComplexity = childShape.Complexity + this.TotalComplexity;
-            if (newComplexity > MAX_DYNAMIC_COMPLEXITY)
-            {
-                TriggerComplexityError(String.Format("Object was too complex to be made physical: ({0} of {1} convex hulls)", newComplexity, JoltPrim.MAX_DYNAMIC_COMPLEXITY));
-                return false;
-            }
+            return childShape.Complexity + this.TotalComplexity <= MAX_DYNAMIC_COMPLEXITY;
+        }
 
-            return true;
+        /// <summary>The children refused (too many hulls for the body) since the owner was last told. Simulation thread only.</summary>
+        private int _leftOutChildren;
+
+        /// <summary>
+        /// The end of an operation that put children into the set (a link, a batch of links, the rez of an object, a recombination of the body): if any were left out of the body, the owner's
+        /// side is told once, with the number. The object stays physical, with those children linked and out of the body.
+        /// </summary>
+        internal void ReportLeftOutChildren()
+        {
+            if (_leftOutChildren == 0) return;
+
+            int count = _leftOutChildren;
+            _leftOutChildren = 0;
+            TriggerChildrenLeftOut(count);
         }
 
         /// <summary>
@@ -2888,6 +2900,7 @@ namespace Halcyon.Physics
             }
 
             this.CombineChildShape(newShape, physxPrim, physxPrim.Position, physxPrim.Rotation, false);
+            ReportLeftOutChildren();
         }
 
         #region IDisposable Members
