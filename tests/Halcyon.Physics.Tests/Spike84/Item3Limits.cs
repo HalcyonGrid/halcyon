@@ -109,7 +109,9 @@ namespace Halcyon.Physics.Tests.Spike84
             string mode = Results.Env("SPIKE84_MODE", "settings");
             string phys = Results.Env("SPIKE84_PHYS", "0");
             bool dynamic = phys == "1";
-            string tag = $"I3raw n={n} mode={mode} phys={phys}";
+            // SPIKE84_LAYOUT=flat lays the parts in one sheet instead of a cube, so that as many parts as possible touch the ground at once
+            bool flat = Results.Env("SPIKE84_LAYOUT", "cube") == "flat";
+            string tag = $"I3raw n={n} mode={mode} phys={phys}" + (flat ? " layout=flat" : string.Empty);
 
             Results.Write("START " + tag);
             try
@@ -120,7 +122,7 @@ namespace Halcyon.Physics.Tests.Spike84
                 Array.Fill(heights, Rig.Ground);
                 world.SetTerrain(heights, 256);
 
-                int g = Rig.Side(n);
+                int g = flat ? (int)Math.Ceiling(Math.Sqrt(n)) : Rig.Side(n);
                 float half = Rig.Pitch / 2f;
                 using BoxShape box = new BoxShape(new Vector3(half), 0.005f);
 
@@ -130,7 +132,7 @@ namespace Halcyon.Physics.Tests.Spike84
                 {
                     using MutableCompoundShapeSettings settings = new MutableCompoundShapeSettings();
                     for (int i = 0; i < n; i++)
-                        settings.AddShape(Cell(i, g), Quaternion.Identity, box, (uint)i);
+                        settings.AddShape(Cell(i, g, flat), Quaternion.Identity, box, (uint)i);
                     compound = new MutableCompoundShape(settings);
                 }
                 else
@@ -138,7 +140,7 @@ namespace Halcyon.Physics.Tests.Spike84
                     using (MutableCompoundShapeSettings empty = new MutableCompoundShapeSettings())
                         compound = new MutableCompoundShape(empty);
                     for (int i = 0; i < n; i++)
-                        compound.AddShape(Cell(i, g), Quaternion.Identity, box, (uint)i);
+                        compound.AddShape(Cell(i, g, flat), Quaternion.Identity, box, (uint)i);
                 }
 
                 double buildMs = sw.Elapsed.TotalMilliseconds;
@@ -146,6 +148,7 @@ namespace Halcyon.Physics.Tests.Spike84
 
                 Shape body = new OffsetCenterOfMassShape(Vector3.Zero, compound);
                 float side = (g - 1) * Rig.Pitch;
+                // body origin at the corner cell; the set centred on the region's middle
                 Vector3 at = new Vector3(128f - side / 2f, 128f - side / 2f, Rig.Ground + half + (dynamic ? 0.3f : 0f));
                 MotionType motion = dynamic ? MotionType.Dynamic : MotionType.Static;
                 BodyID id;
@@ -182,13 +185,13 @@ namespace Halcyon.Physics.Tests.Spike84
                     sample = sample.OrderBy(i => random.Next()).Take(2000).ToList();
                 }
 
-                int layers = (n + g * g - 1) / (g * g);
+                int layers = flat ? 1 : (n + g * g - 1) / (g * g);
                 int ok = 0, wrongBody = 0, wrongPart = 0, missed = 0;
                 foreach (int i in sample)
                 {
                     int ix = i % g, iy = (i / g) % g;
-                    int top = ((n - 1 - ix - iy * g) / (g * g)) * g * g + ix + iy * g;   // the highest index in the column
-                    Vector3 origin = rest + Cell(i, g) + new Vector3(0f, 0f, layers * Rig.Pitch + 5f);
+                    int top = flat ? i : ((n - 1 - ix - iy * g) / (g * g)) * g * g + ix + iy * g;   // the highest index in the column
+                    Vector3 origin = rest + Cell(i, g, flat) + new Vector3(0f, 0f, layers * Rig.Pitch + 5f);
                     List<RayHit> hits = new List<RayHit>();
                     world.RayCastAll(origin, new Vector3(0f, 0f, -(layers * Rig.Pitch + 10f)), hits);
                     RayHit? first = hits.Cast<RayHit?>().FirstOrDefault(h => h.Value.Body == id);
@@ -199,7 +202,7 @@ namespace Halcyon.Physics.Tests.Spike84
                     else ok++;
                 }
 
-                Results.Write($"{tag} build_ms={Results.F(buildMs)} subshapes={count} step_median_ms={Results.F(Rig.Median(times))} step_worst_ms={Results.F(Rig.Worst(times))} held_awake_median_ms={Results.F(Rig.Median(awake))} held_awake_worst_ms={Results.F(Rig.Worst(awake))} rest_z={rest.Z:F3} finite={SpikeFinite(rest)} " +
+                Results.Write($"{tag} build_ms={Results.F(buildMs)} subshapes={count} step_median_ms={Results.F(Rig.Median(times))} step_worst_ms={Results.F(Rig.Worst(times))} landing_first40_mean_ms={Results.F(times.Take(40).Average())} landing_first40_max_ms={Results.F(times.Take(40).Max())} held_awake_median_ms={Results.F(Rig.Median(awake))} held_awake_worst_ms={Results.F(Rig.Worst(awake))} rest_z={rest.Z:F3} finite={SpikeFinite(rest)} " +
                               $"rays={sample.Count} ok={ok} wrong_part={wrongPart} wrong_body={wrongBody} missed={missed} jolt_asserts={JoltWorld.AssertFailures - asserts0}");
                 Results.Write("END ok " + tag);
             }
@@ -212,6 +215,6 @@ namespace Halcyon.Physics.Tests.Spike84
 
         private static bool SpikeFinite(Vector3 v) => float.IsFinite(v.X) && float.IsFinite(v.Y) && float.IsFinite(v.Z);
 
-        private static Vector3 Cell(int i, int g) => new Vector3(i % g * Rig.Pitch, i / g % g * Rig.Pitch, i / (g * g) * Rig.Pitch);
+        private static Vector3 Cell(int i, int g, bool flat = false) => flat ? new Vector3(i % g * Rig.Pitch, i / g * Rig.Pitch, 0f) : new Vector3(i % g * Rig.Pitch, i / g % g * Rig.Pitch, i / (g * g) * Rig.Pitch);
     }
 }
