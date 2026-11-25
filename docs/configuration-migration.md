@@ -3,8 +3,8 @@
 Halcyon reads its configuration from **TOML** files now (ADR 0016), not INI. The setting names are the same, so what
 you know about `Halcyon.ini` still holds. The format around them changed, and one command converts your files.
 
-This page is about the files. The upgrade as a whole, for a grid set up with the website toolkit, is in
-`docs/upgrading.md` when it is written (brief 09, part 2). Nothing the toolkit does with the region XML, the launch
+This page is about the files. The upgrade as a whole, for a grid set up with the website toolkit, is
+[upgrading.md](upgrading.md#upgrading-from-0945-to-1000). Nothing the toolkit does with the region XML, the launch
 line or the database changes (ADRs 0017 and 0018).
 
 ## The command

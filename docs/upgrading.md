@@ -72,7 +72,7 @@ The databases are upgraded with the new `hc-database` (`hc-database.exe` on Wind
    | core 3 | `botattachments.source` and `name` (additive) | [row 1](compatibility.md) |
    | core 4 | table `adminapi_pending_revocations` | [row 1](compatibility.md) |
    | core 5, rdb 1 | **49 text columns become `utf8mb4`** with `utf8mb4_unicode_520_ci`: a resident's text can hold an emoji | [Unicode everywhere](#unicode-everywhere-run-core-upgrade-19-handoff-brief-62-part-a), [row 1](compatibility.md) |
-   | core 6 | the offline message service's columns on `offlines` (a primary key: **the table is rebuilt once**) | [row 1](compatibility.md); "The offline message service", step 6 |
+   | core 6 | the offline message service's columns on `offlines` (a primary key and five columns, `fromAgentName` widens to `varchar(64)`: **the table is rebuilt once**) | [row 1](compatibility.md); "The offline message service", step 6 |
    | core 7 | the admin API's scope tables; **grants every scope to every account of god level 250 or more** | [row 12](compatibility.md), step 6 |
    | core 8 | `region_definitions` (a region's settings served by the admin API) | [row 3](compatibility.md) |
    | core 9, 10, 12 | the experimental instant-message bridge's table and two views | [the bridge item](#the-experimental-instant-message-bridge-is-built-from-source-handoff-brief-65-r9), [row 58](compatibility.md) |
@@ -185,6 +185,17 @@ A short checklist once the regions are up:
 - **`LegacyIniConfigSource`, `aperture.cfg`, and the settings ignored with a warning** are read through all of 10.x and removed in 11.0 ([ADR 0047](adr/0047-rolling-upgrades-within-a-major.md) point 7, [rows 4, 8](compatibility.md)).
 - **The two stored formats tolerate what a later minor adds** ([item](#two-stored-formats-tolerate-what-a-later-minor-adds-handoff-brief-65-r12)), and a Phlox compiler change within a major keeps old scripts running (the compiler-output item).
 - A removed route or setting costs 11.0; a rename inside 10.x is a two-step (the minor that renames reads both names with a warning, the next major drops the old one).
+
+### 12. For tool authors: what the canaries recorded since 0.9.45
+
+The tests that pin what operator tooling depends on ([compatibility.md](compatibility.md); AGENTS.md "Canaries for operator tooling") were written after `0.9.45` and have been changed on purpose only as follows. Everything else in them is unchanged, so a tool that read and wrote those tables, columns and files before still does.
+
+- **`SchemaContract.tsv`** (the 22 tables and every column's type; additive changes pass): three lines changed, all widenings: `offlines.binaryBucket` from `varchar(45)` to `text` (core 2), `offlines.fromAgentName` from `varchar(36)` to `varchar(64)` (core 6) and `agents.agentIP` from `varchar(16)` to `varchar(45)` (core 11; `LoginHistory.session_ip` widens with it and is not in the contract). Added without a changed line: `users.passwordHash2`, `passwordScheme` and `passwordMarker` (core 1), the `schema_version` table, `offlines.id` as primary key with four more columns (core 6) and the tables of the later upgrades ([rows 1, 2](compatibility.md)).
+- **`TextColumns.tsv`**: 49 text columns changed character set from `utf8` to `utf8mb4` with `utf8mb4_unicode_520_ci` (core 5, rdb 1), 28 of them columns the toolkit reads or writes; types, lengths and defaults are the same ([row 1](compatibility.md)); core 19 does the same for account and region names ([rows 36, 37](compatibility.md)).
+- **`WebsiteAccountTests`** (an account the toolkit registers logs in, resets and blocks as it expects): its cases and assertions are unchanged; its logins now run through the grid login only, because standalone mode is gone ([rows 2, 14](compatibility.md)). `PasswordStorageTests` is the new canary for the Argon2id upgrade.
+- **`LaunchLineTests`** (`--inimaster=..\Halcyon.ini --inifile=Region.ini`): kept passing on the TOML loader (it builds its switches through the loader's `CreateArgumentSource`), which reads the old `.ini` files with a warning ([row 4](compatibility.md)). **`RegionLoaderWebServerTests`** and **`EconomyTests`** were not changed on purpose ([rows 3, 5](compatibility.md)).
+- **`OfflineMessagesTests` and `ToolkitOfflineStatements`**: the toolkit's offline page runs its four statements verbatim on the extended `offlines` table ([rows 1, 28](compatibility.md)).
+- **Canaries added for changes that were made on purpose**: `AdminApiToolkitRecipeTests` and `AdminApiNoConsoleTests` (the grid manager's three actions through the admin API; the removed console answers `404`), `ObsoleteSettingsTests` (settings ignored with one warning), `GridModeSettingTests`, `CapabilityCanaryTests` with `capability-names.txt` (a capability is added on purpose) ([rows 9, 11, 14, 19](compatibility.md)).
 
 ## What 10.0.0 changes for a script
 
@@ -663,7 +674,7 @@ The inventory change touches no stored name (the limit applies when a name is se
 
 ### A process refuses to start on a database that was not upgraded (handoff brief 65 R3, ADR 0047)
 
-[database.md](database.md#the-schema-gate-a-process-does-not-start-on-a-database-it-was-not-built-for), [compatibility.md](compatibility.md) (row 60). **Run `hc-database --upgrade` before you start any process of this release** (step 2 of "Every upgrade" above: that was always the order, and now a process says so).
+[database.md](database.md#the-schema-gate-a-process-does-not-start-on-a-database-it-was-not-built-for), [compatibility.md](compatibility.md) (row 64). **Run `hc-database --upgrade` before you start any process of this release** (step 2 of "Every upgrade" above: that was always the order, and now a process says so).
 
 - **No process of this release starts on a database older than it needs.** The simulator, the user server, the grid server, the messaging server, the inventory service, the offline message service, the grid pages and the instant-message bridge each read `schema_version` once when they start, before they listen and before a region loads. For an `0.9.x` database that has not been upgraded, the line in the log and on the console is, with the numbers of the first series that is behind:
 
@@ -704,7 +715,7 @@ Nothing to run, no database upgrade, no setting. Behaviour that lost residents' 
 - **The same three fields appear everywhere the version does**: the version the viewer is told on arrival in a region (the channel version of `AgentMovementComplete`, which Firestorm compares for equality and displays), `llRequestSimulatorData(…, DATA_SIM_RELEASE)`, the `llHTTPRequest` default user agent (`Halcyon LSL/10.0.0 (Mozilla Compatible)`; `[Network] user_agent` still overrides it), the metrics resource attribute `service.version`, and the `Version` field of `GET /v1/process` and of the grid and user servers' status replies. A dashboard or alert that matched the old four-field text needs the new one.
 - **A region and a grid server of different majors refuse each other.** The interface version they compare is now the product's major (10), where it was 4 from 2015 on. A region of the `0.9.x` line that registers with a 10.0 grid server is refused with the grid server's "interface version" message (it names the version to change to); a 10.0 region registering with an old grid server is refused by that server's own check. There is no mixed grid across this boundary: upgrade every process, as the checklist above says. The interface version changes with the major and with nothing else.
 
-For whoever builds Halcyon: the `HalcyonRevision` build property is gone (a reproducible build needs nothing now: the version has no date in it), and `-p:HalcyonRelease=true` selects the release form of the version (above). The release workflow splits its tag into `VersionPrefix` and `VersionSuffix`, so a candidate tag `v10.0.0-rc.1` builds; the container build does the same with its `VERSION`. No table, column, setting, stored format or message other than the interface version changes, and the website toolkit's canaries are untouched ([compatibility.md](compatibility.md), row 58).
+For whoever builds Halcyon: the `HalcyonRevision` build property is gone (a reproducible build needs nothing now: the version has no date in it), and `-p:HalcyonRelease=true` selects the release form of the version (above). The release workflow splits its tag into `VersionPrefix` and `VersionSuffix`, so a candidate tag `v10.0.0-rc.1` builds; the container build does the same with its `VERSION`. No table, column, setting, stored format or message other than the interface version changes, and the website toolkit's canaries are untouched ([compatibility.md](compatibility.md), row 59).
 
 ### Security: a region or server with no grid key, or the key `null`, no longer starts (handoff brief 64 stage a)
 
