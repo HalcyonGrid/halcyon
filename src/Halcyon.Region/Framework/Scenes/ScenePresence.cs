@@ -252,7 +252,32 @@ namespace Halcyon.Region.Framework.Scenes
         public AvatarAppearance Appearance
         {
             get { return m_appearance; }
-            set { m_appearance = value; }
+            set
+            {
+                m_appearance = value;
+                ApplyBodyToPhysics();
+            }
+        }
+
+        /// <summary>
+        /// The avatar's mass in kilograms, from its sliders (ADR physics/0007 item 7): the one number the physics character, <c>llGetObjectMass</c> and an attachment's <c>llGetMass</c>
+        /// all answer. An avatar that has had no appearance message yet has the default appearance's.
+        /// </summary>
+        public float AvatarMass
+        {
+            get
+            {
+                AvatarAppearance appearance = m_appearance;
+                return appearance != null ? appearance.Mass : AvatarBody.DefaultMass;
+            }
+        }
+
+        /// <summary>Gives the physics character the body the appearance's sliders make: its mass. Called when the appearance changes, so a shape changed in a session weighs at once.</summary>
+        private void ApplyBodyToPhysics()
+        {
+            JoltCharacter pa = PhysicsActor;
+            if (pa != null && !IsChildAgent)
+                pa.Mass = AvatarMass;
         }
 
         public AgentPreferencesData m_agentPrefs;
@@ -1628,6 +1653,7 @@ namespace Halcyon.Region.Framework.Scenes
             if (pa != null && !IsChildAgent)
             {
                 pa.Size = new Vector3(0f, 0f, m_avHeight);
+                pa.Mass = AvatarMass;
             }
         }
 
@@ -4646,7 +4672,7 @@ namespace Halcyon.Region.Framework.Scenes
             LibreMetaverse.Quaternion pRot = Rotation;
             JoltCharacter pa = scene.AddAvatar(Firstname + "." + Lastname, pVec, pRot,
                                                 new Vector3(0, 0, m_avHeight), isFlying,
-                                                Velocity);
+                                                Velocity, AvatarMass);
 
             PhysicsActor = pa;
 

@@ -49,11 +49,11 @@ namespace Halcyon.Physics.Tests
         /// </summary>
         private static readonly Material Heavy = new Material(Material.WOOD.StaticFriction, Material.WOOD.DynamicFriction, 0f, 1.0e6f);
 
-        private JoltCharacter AddAvatar(Vector3 position, bool flying = false)
+        private JoltCharacter AddAvatar(Vector3 position, bool flying = false, float mass = 0f)
         {
-            // The simulator passes a size of (0, 0, height).
+            // The simulator passes a size of (0, 0, height) and the mass of the sliders (0: the default appearance's).
             System.Threading.Tasks.Task<JoltCharacter> add = System.Threading.Tasks.Task.Run(
-                () => m_scene.AddAvatar("Test Avatar", position, Quaternion.Identity, new Vector3(0f, 0f, AvatarHeight), flying, Vector3.Zero));
+                () => m_scene.AddAvatar("Test Avatar", position, Quaternion.Identity, new Vector3(0f, 0f, AvatarHeight), flying, Vector3.Zero, mass));
             Assert.That(add.Wait(10000), Is.True, "AddAvatar did not finish");
 
             JoltCharacter avatar = add.Result;
@@ -93,17 +93,28 @@ namespace Halcyon.Physics.Tests
         }
 
         /// <summary>
-        /// The physics character's own mass, which pushes, jumps and the weight on a seat use, is the capsule's (60 kg per cubic metre: about 10 kg for a 1.8 m avatar), NOT the number a script
-        /// reads for an avatar (brief 76: Second Life's llGetObjectMass of an avatar is a constant times its height, 94.43 kg for each metre in Halcyon's unit, 150 kg at 1.59 m). The script's
-        /// answer was aligned without touching this one (ADR physics/0005, Amendment 2026-11-24 (avatar mass)).
+        /// The physics character's mass is the avatar's mass from its sliders (brief 79b stage 1, ADR physics/0007 item 7: body mass index times the height squared), the one every other answer
+        /// gives too; it replaces the capsule's 60 kg per cubic metre (about 10 kg) and the script's 94.43 kg a metre. An avatar not given one has the default appearance's.
         /// </summary>
         [Test]
-        public void TheCharactersOwnMassIsTheCapsulesAndNotWhatAScriptReads()
+        public void TheCharactersMassIsTheOneItIsGivenAndTheDefaultAppearancesWhenNone()
         {
-            JoltCharacter avatar = AddAvatar(new Vector3(128f, 128f, Ground + 3f));
+            JoltCharacter given = AddAvatar(new Vector3(128f, 128f, Ground + 3f), mass: 82.5f);
+            Assert.That(given.Mass, Is.EqualTo(82.5f));
 
-            Assert.That(avatar.Mass, Is.InRange(5f, 12f), "about 10 kg for a 1.8 m avatar: the capsule's volume at 60 kg a cubic metre, " + avatar.Mass);
-            Assert.That(avatar.Mass, Is.LessThan(40f), "far from the script's 94.43 kg a metre of height");
+            JoltCharacter none = AddAvatar(new Vector3(140f, 128f, Ground + 3f));
+            Assert.That(none.Mass, Is.EqualTo(Halcyon.Framework.AvatarBody.DefaultMass));
+            Assert.That(none.Mass, Is.InRange(40f, 90f), "a person's, not the capsule's 10 kg");
+        }
+
+        /// <summary>A shape changed in a session changes the mass at once: the weight, the push and llPushObject use the new one.</summary>
+        [Test]
+        public void TheCharactersMassCanChangeInASession()
+        {
+            JoltCharacter avatar = AddAvatar(new Vector3(128f, 128f, Ground + 3f), mass: 60f);
+            avatar.Mass = 90f;
+            Seconds(0.1f);
+            Assert.That(avatar.Mass, Is.EqualTo(90f));
         }
 
         [Test]

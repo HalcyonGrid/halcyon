@@ -4251,21 +4251,15 @@ namespace Halcyon.Region.Framework.Scenes
             return rootpart != null ? rootpart.GetMass() : 0f;
         }
 
+        /// <summary>The mass of the avatar this attachment is worn by, in kilograms: the avatar's one mass from its sliders (ADR physics/0007 item 7), whether or not it has a physics body yet. An attachment adds nothing to it.</summary>
         public float GetAvatarMass()
         {
             SceneObjectPart rootpart = m_rootPart;
             if (rootpart != null)
             {
                 ScenePresence avatar = m_scene.GetScenePresence(rootpart.AttachedAvatar);
-                if (avatar != null)
-                {
-                    var phyActor = avatar.PhysicsActor;
-
-                    if (phyActor != null)
-                    {
-                        return phyActor.Mass;
-                    }
-                }
+                if (avatar != null && !avatar.IsChildAgent)
+                    return avatar.AvatarMass;
             }
 
             return 0;

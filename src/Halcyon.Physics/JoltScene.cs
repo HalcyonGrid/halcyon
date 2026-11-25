@@ -613,9 +613,9 @@ namespace Halcyon.Physics
             _kinematicManager.CheckForExipiredKinematics();
         }
 
-        public JoltCharacter AddAvatar(string avName, LibreMetaverse.Vector3 position, LibreMetaverse.Quaternion rotation, LibreMetaverse.Vector3 size, bool isFlying, LibreMetaverse.Vector3 initialVelocity)
+        public JoltCharacter AddAvatar(string avName, LibreMetaverse.Vector3 position, LibreMetaverse.Quaternion rotation, LibreMetaverse.Vector3 size, bool isFlying, LibreMetaverse.Vector3 initialVelocity, float massKg = 0f)
         {
-            Commands.CreateCharacterCmd cmd = new Commands.CreateCharacterCmd(size.Z, size.X, position, rotation, isFlying, initialVelocity);
+            Commands.CreateCharacterCmd cmd = new Commands.CreateCharacterCmd(size.Z, size.X, position, rotation, isFlying, initialVelocity, massKg);
             this.QueueCommand(cmd);
 
             cmd.FinshedEvent.Wait();

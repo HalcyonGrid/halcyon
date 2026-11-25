@@ -13035,13 +13035,6 @@ namespace Halcyon.Scripting
             return kg;      // kg / 100.0;
         }
 
-        /// <summary>
-        /// What a script reads as the mass of a standing avatar, in kilograms per metre of its height: Second Life's llGetObjectMass of an avatar is exactly proportional to the height from llGetAgentSize
-        /// (0.94430 in its llGetMass unit at all 11 standing avatars measured, 1.4120 to 2.2274 m; llGetMassMKS is 100 times that, which is Halcyon's kilograms). It is the number a script sees, not the
-        /// physics character's own mass, which pushes and jumps use (ADR physics/0005, Amendment 2026-11-24 (avatar mass)). llGetObjectMass takes it through Kilograms2Lindograms with every other mass.
-        /// </summary>
-        public const float AvatarMassMksPerMetre = 94.43f;
-
         public float GetObjectMassKG(string id)
         {
             UUID key = new UUID();
@@ -13060,12 +13053,9 @@ namespace Halcyon.Scripting
                             return 0.01f;   // as observed in SL
                         else
                         {
-                            // Second Life's number: a constant times the height llGetAgentSize gives, the same with or without a physics
-                            // body. The physics character's own mass (pushes, jumps) is not what a script sees.
-                            AvatarAppearance appearance = avatar.Appearance;
-                            if (appearance == null || !(appearance.AvatarHeight > 0f))
-                                return 0.01f;   // no height to go by: the child agent's value
-                            return AvatarMassMksPerMetre * appearance.AvatarHeight;
+                            // The avatar's one mass, from its sliders (ADR physics/0007 item 7): the same number the physics character weighs and an
+                            // attachment's llGetMass answers, with or without a physics body.
+                            return avatar.AvatarMass;
                         }
                     }
                 }

@@ -68,7 +68,6 @@ namespace Halcyon.Physics
 
         private const float MAX_WALKABLE_SLOPE = 65.0f;
         private const float TERMINAL_VELOCITY_GRAVITY = 55.0f;
-        private const float CHARACTER_DENSITY = 60.0f;
         private const float CONTACT_OFFSET = 0.015f;
 
         /// <summary>
@@ -130,7 +129,7 @@ namespace Halcyon.Physics
         /// The material the PhysX controller was given (the PhysX scene's default material), used
         /// where a prim's contact with the avatar's inner body combines friction and restitution.
         /// </summary>
-        internal static readonly Material MATERIAL = new Material(0.5f, 0.5f, 0.15f, CHARACTER_DENSITY);
+        internal static readonly Material MATERIAL = new Material(0.5f, 0.5f, 0.15f, 0.0f);
 
         /// <summary>
         /// The key that stands for the terrain in the sets of what the avatar touched, where the
@@ -295,7 +294,7 @@ namespace Halcyon.Physics
 
         public JoltCharacter(JoltScene scene, float height, float radius,
             LibreMetaverse.Vector3 position, LibreMetaverse.Quaternion rotation,
-            bool flying, LibreMetaverse.Vector3 initialVelocity)
+            bool flying, LibreMetaverse.Vector3 initialVelocity, float massKg = 0f)
         {
             _scene = scene;
             _rideOnBehavior = new CharacterRideOnBehavior(scene);
@@ -320,8 +319,8 @@ namespace Halcyon.Physics
 
             _flying = flying;
 
-            float volume = (float)(Math.PI * Math.Pow(_radius, 2) * this.CapsuleHeight);
-            _mass = CHARACTER_DENSITY * volume;
+            // The mass is the avatar's, from its sliders (ADR physics/0007 item 7); one that was not given is the default appearance's.
+            _mass = massKg > 0f ? massKg : Halcyon.Framework.AvatarBody.DefaultMass;
 
             _position = position;
             _rotation = rotation;
@@ -569,11 +568,20 @@ namespace Halcyon.Physics
             }
         }
 
+        /// <summary>
+        /// The avatar's mass in kilograms: the one its sliders give (ADR physics/0007 item 7), which the weight on a prim, the push and a scripted push all use. A shape changed in a
+        /// session sets it again; it takes effect at the next physics step.
+        /// </summary>
         public float Mass
         {
             get
             {
                 return _mass;
+            }
+            set
+            {
+                if (!(value > 0f) || float.IsInfinity(value)) return;
+                _mass = value;     // a float write is atomic; the physics thread reads it where it needs it
             }
         }
 
