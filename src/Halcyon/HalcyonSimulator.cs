@@ -207,7 +207,9 @@ namespace Halcyon
 
             m_console.Commands.AddCommand("region", false, "load oar",
                                           "load oar [--allow-reassign] [--ignore-errors] <oar name>",
-                                          "Load a region's data from OAR archive", LoadOar);
+                                          "Load a region's data from OAR archive",
+                                          "An object whose contents hold an item without the copy permission is left out (the log counts them) unless --allow-reassign is given: with it they are loaded too, " +
+                                          "which can duplicate a no-copy object when the archive is not your own. --ignore-errors skips an object that cannot be read.", LoadOar);
 
             m_console.Commands.AddCommand("region", false, "scan oar",
                                           "scan oar <oar name>",

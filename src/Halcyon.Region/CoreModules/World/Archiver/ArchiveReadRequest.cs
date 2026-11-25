@@ -326,7 +326,7 @@ namespace Halcyon.Region.CoreModules.World.Archiver
                             }
                             else
                             {
-                                SceneObjectGroup inventoryObject = DeserializeObject(part.OwnerID, item.ItemID, asset.Data);
+                                SceneObjectGroup inventoryObject = DeserializeObject(part.OwnerID, item.ItemID, asset.FullID, asset.Data);
                                 if (inventoryObject != null)
                                     ScanObjectForAssetCreatorIDs(inventoryObject);
                             }
@@ -464,7 +464,7 @@ namespace Halcyon.Region.CoreModules.World.Archiver
             }
         }
 
-        private SceneObjectGroup DeserializeObject(UUID ownerID, UUID itemId, byte[] bytes)
+        private SceneObjectGroup DeserializeObject(UUID ownerID, UUID itemId, UUID assetId, byte[] bytes)
         {
             SceneObjectGroup grp;
 
@@ -478,6 +478,7 @@ namespace Halcyon.Region.CoreModules.World.Archiver
                 string xmlData = Utils.BytesToString(bytes);
                 grp = SceneObjectSerializer.FromOriginalXmlFormat(itemId, xmlData);
             }
+            SceneObjectSerializer.WarnAboutRepeatedParts(assetId, grp);
             ResetGroupAfterDeserialization(ownerID, itemId, grp);
 
             return grp;
@@ -807,7 +808,7 @@ namespace Halcyon.Region.CoreModules.World.Archiver
             }
             else
             {
-                SceneObjectGroup inventoryObject = DeserializeObject(part.OwnerID, item.ItemID, asset.Data);
+                SceneObjectGroup inventoryObject = DeserializeObject(part.OwnerID, item.ItemID, asset.FullID, asset.Data);
                 if ((inventoryObject != null) && FilterObjectByCreators(inventoryObject, ownerID, depth + 1))
                 {
                     if (m_debugOars >= 1)
@@ -1181,6 +1182,9 @@ namespace Halcyon.Region.CoreModules.World.Archiver
 
             // sceneObject is the one from backup to restore to the scene
             int put = 0;
+            int skippedNoCopy = 0;
+            int alreadyExisted = 0;
+            List<UUID> skippedNoCopyIds = new List<UUID>();
             foreach (SceneObjectGroup backupObject in backupObjects)
             {
                 SceneObjectGroup existingObject = null;
@@ -1199,6 +1203,8 @@ namespace Halcyon.Region.CoreModules.World.Archiver
                         existingObject.AbsolutePosition = backupObject.AbsolutePosition;
                     }
                     // don't restore no-copy items
+                    skippedNoCopy++;
+                    skippedNoCopyIds.Add(originalUUID);
                 }
                 else
                 if (m_scene.AddRestoredSceneObject(backupObject, true, false))
@@ -1207,17 +1213,16 @@ namespace Halcyon.Region.CoreModules.World.Archiver
                     sceneObjectsLoadedCount++;
                     backupObject.CreateScriptInstances(0, ScriptStartFlags.PostOnRez, m_scene.DefaultScriptEngine, 0, null);
                 }
+                else
+                {
+                    alreadyExisted++;
+                }
                 if ((sceneObjectsLoadedCount % 1000) == 0)
                     m_log.InfoFormat("[ARCHIVER]: Loaded {0} of {1} scene objects...", sceneObjectsLoadedCount, backupObjects.Count);
                 m_progress?.Invoke(++put, backupObjects.Count);
             }
 
-            m_log.InfoFormat("[ARCHIVER]: Restored {0} scene objects to the scene", sceneObjectsLoadedCount);
-
-            int ignoredObjects = serializedSceneObjects.Count - sceneObjectsLoadedCount;
-
-            if (ignoredObjects > 0)
-                m_log.WarnFormat("[ARCHIVER]: Ignored {0} scene objects that already existed in the scene", ignoredObjects);
+            ReportObjectCounts(sceneObjectsLoadedCount, skippedNoCopy, skippedNoCopyIds, alreadyExisted);
 
             if (m_allowedUUIDs != null)
             {
@@ -1229,7 +1234,35 @@ namespace Halcyon.Region.CoreModules.World.Archiver
 
             m_log.InfoFormat("[ARCHIVER]: Successfully loaded archive");
             m_scene.EventManager.TriggerOarFileLoaded(m_requestId, m_errorMessage);
-            return new ArchiveLoadResult(serializedSceneObjects.Count, sceneObjectsLoadedCount, successfulAssetRestores, failedAssetRestores, false);
+            return new ArchiveLoadResult(serializedSceneObjects.Count, sceneObjectsLoadedCount, successfulAssetRestores, failedAssetRestores, false, skippedNoCopy, alreadyExisted);
+        }
+
+        /// <summary>The most ids of left-out objects the debug line names.</summary>
+        private const int MaxLoggedSkippedIds = 100;
+
+        /// <summary>
+        /// What a load did with the objects, one line for each kind, apart: the objects put in, the objects left out because their contents hold an item without the copy permission (said with how to load them;
+        /// their names and positions are never printed, their ids in the archive at debug level only) and the objects the region already held. A kind that is none is not written.
+        /// </summary>
+        internal static void ReportObjectCounts(int loaded, int skippedNoCopy, IReadOnlyList<UUID> skippedNoCopyIds, int alreadyExisted)
+        {
+            m_log.InfoFormat("[ARCHIVER]: Restored {0} scene objects to the scene", loaded);
+
+            if (skippedNoCopy > 0)
+            {
+                m_log.WarnFormat("[ARCHIVER]: Left out {0} scene objects because their contents hold an item without the copy permission. "
+                    + "To load them too, load the archive with --allow-reassign (the admin API's allowReassign); that can duplicate a no-copy object when the archive is not your own.", skippedNoCopy);
+                if (m_log.IsDebugEnabled)
+                {
+                    string ids = String.Join(", ", skippedNoCopyIds.Take(MaxLoggedSkippedIds));
+                    if (skippedNoCopyIds.Count > MaxLoggedSkippedIds)
+                        ids += " and " + (skippedNoCopyIds.Count - MaxLoggedSkippedIds) + " more";
+                    m_log.DebugFormat("[ARCHIVER]: Left out for the copy permission, ids in the archive: {0}", ids);
+                }
+            }
+
+            if (alreadyExisted > 0)
+                m_log.WarnFormat("[ARCHIVER]: Ignored {0} scene objects that already existed in the scene", alreadyExisted);
         }
 
         /// <summary>
