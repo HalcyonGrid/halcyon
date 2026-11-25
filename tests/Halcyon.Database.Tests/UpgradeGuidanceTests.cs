@@ -10,7 +10,7 @@ namespace Halcyon.Database.Tests
     public class UpgradeGuidanceTests
     {
         /// <summary>MySqlConnector makes its server errors itself; the constructor is not public.</summary>
-        private static MySqlException ServerError(MySqlErrorCode code, string message)
+        internal static MySqlException ServerError(MySqlErrorCode code, string message)
         {
             foreach (System.Reflection.ConstructorInfo constructor in typeof(MySqlException).GetConstructors(System.Reflection.BindingFlags.Instance | System.Reflection.BindingFlags.Public | System.Reflection.BindingFlags.NonPublic))
             {

@@ -1,5 +1,6 @@
 using System;
 using System.IO;
+using System.Linq;
 using MySqlConnector;
 
 namespace Halcyon.Database
@@ -249,6 +250,22 @@ namespace Halcyon.Database
                     return 1;
                 }
 
+                // Before any script runs: tables that are there under another letter case are named and nothing is applied (a Windows dump on a case-sensitive server).
+                try
+                {
+                    string caseProblem = TableNameCase.Check(connection, schema, new[] { SchemaKind.Core, SchemaKind.Region }.Where(k => k == SchemaKind.Core ? core : region));
+                    if (caseProblem != null)
+                    {
+                        error.WriteLine(caseProblem);
+                        return 1;
+                    }
+                }
+                catch (MySqlException e)
+                {
+                    error.WriteLine("Unable to inspect the database: {0}", e.Message);
+                    return 1;
+                }
+
                 foreach (SchemaKind kind in new[] { SchemaKind.Core, SchemaKind.Region })
                 {
                     if ((kind == SchemaKind.Core && !core) || (kind == SchemaKind.Region && !region))
@@ -264,13 +281,26 @@ namespace Halcyon.Database
                     }
                     catch (Exception e)
                     {
-                        error.WriteLine("Unable to upgrade the {0} schema: {1}{2}", Schemas.SeriesName(kind), e.Message, UpgradeHint(e));
+                        error.WriteLine("Unable to upgrade the {0} schema: {1}{2}", Schemas.SeriesName(kind), e.Message, UpgradeHint(e, TryTableNames(connection, schema)));
                         return 1;
                     }
                 }
             }
 
             return 0;
+        }
+
+        /// <summary>The schema's table names for the hint, or null when they cannot be read (the failure that is being explained may have taken the connection with it).</summary>
+        private static System.Collections.Generic.IReadOnlyList<string> TryTableNames(MySqlConnection connection, string schema)
+        {
+            try
+            {
+                return TableNameCase.TableNames(connection, schema);
+            }
+            catch (Exception)
+            {
+                return null;
+            }
         }
 
         private const string DuplicateIntro =
@@ -355,6 +385,15 @@ namespace Halcyon.Database
         /// <summary>The account that runs Halcyon has no right to change tables, by design (docs/database.md); an upgrade needs one that has.</summary>
         public static string UpgradeHint(Exception e)
         {
+            return UpgradeHint(e, null);
+        }
+
+        /// <summary>
+        /// The hint for a failed upgrade. <paramref name="schemaTables"/> are the names of the tables the schema holds when they could be read (null when not): a missing
+        /// table that the schema holds under another letter case then says so.
+        /// </summary>
+        public static string UpgradeHint(Exception e, System.Collections.Generic.IEnumerable<string> schemaTables)
+        {
             MySqlException mysql = e as MySqlException ?? e.InnerException as MySqlException;
             if (mysql == null)
                 return string.Empty;
@@ -380,7 +419,13 @@ namespace Halcyon.Database
             if ((int)mysql.ErrorCode == 1071)
                 return KeyTooLongHint;
 
-            if ((int)mysql.ErrorCode == 1146 || (int)mysql.ErrorCode == 1054)
+            if ((int)mysql.ErrorCode == 1146)
+            {
+                string twin = TableNameCase.HintSentence(TableNameCase.MissingTable(mysql.Message), schemaTables);
+                return twin == null ? NotMadeFromTheDumpHint : NotMadeFromTheDumpHint + "\n" + twin;
+            }
+
+            if ((int)mysql.ErrorCode == 1054)
                 return NotMadeFromTheDumpHint;
 
             if (mysql.ErrorCode == MySqlErrorCode.LockWaitTimeout)
