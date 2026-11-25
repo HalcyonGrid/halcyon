@@ -491,6 +491,7 @@ namespace Halcyon.Physics
 
         public float Simulate(float timeStep, uint ticksSinceLastSimulate, uint frameNum, bool dilated)
         {
+            WorkOutStaleInertia();
             PendingImpulses.Apply(_world.Bodies);
             StopLockedSpins();
             ApplyKinematicTargets();
@@ -539,6 +540,27 @@ namespace Halcyon.Physics
             {
                 if (!prim.Disposed) prim.UndoLockedTurnAfterStep();
             }
+        }
+
+        /// <summary>The root prims that have taken a child while a batch of links was still going, and whose mass, centre of mass and inertia are not worked out yet.</summary>
+        private readonly HashSet<JoltPrim> _staleInertiaPrims = new HashSet<JoltPrim>();
+
+        internal void InertiaStale(JoltPrim prim)
+        {
+            _staleInertiaPrims.Add(prim);
+        }
+
+        /// <summary>Before a step: a body whose mass is waiting for the end of a batch of links gets it now, so a step never runs on a compound the body's mass and bounds do not match.</summary>
+        private void WorkOutStaleInertia()
+        {
+            if (_staleInertiaPrims.Count == 0) return;
+
+            foreach (JoltPrim prim in _staleInertiaPrims)
+            {
+                if (!prim.Disposed && prim.InertiaStale) prim.UpdateMassAndInertia();
+            }
+
+            _staleInertiaPrims.Clear();
         }
 
         /// <summary>The objects that have an axis locked, which the scene clears of spin about it before each step.</summary>
@@ -1050,6 +1072,7 @@ namespace Halcyon.Physics
             _kinematicManager.KinematicRemoved(prim);
             _delayedCommands.Remove(prim);
             _axisLockedPrims.Remove(prim);
+            _staleInertiaPrims.Remove(prim);
             prim.Dispose();
         }
 

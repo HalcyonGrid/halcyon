@@ -73,6 +73,7 @@ namespace Halcyon.Physics.Commands
                 {
                     //a prim was deleted: nothing to link, and the request is over
                     _child.EndLinkRequest(_request);
+                    _parent.ReleaseLinkHold();
                     return;
                 }
 
@@ -103,13 +104,21 @@ namespace Halcyon.Physics.Commands
                     }
                     else
                     {
-                        _parent.LinkPrimAsChildSync(_newShape, _child, _localPos, _localRot, false);
+                        // The root's mass is worked out when the last request toward it is done, not after each child (ReleaseLinkHold).
+                        _parent.LinkPrimAsChildSync(_newShape, _child, _localPos, _localRot, true);
                     }
                 }
                 finally
                 {
-                    _child.EndLinkRequest(_request);
-                    _child.EndDelayCommands();
+                    try
+                    {
+                        _parent.ReleaseLinkHold();
+                    }
+                    finally
+                    {
+                        _child.EndLinkRequest(_request);
+                        _child.EndDelayCommands();
+                    }
                 }
             }
         }

@@ -2814,6 +2814,21 @@ namespace Halcyon.Region.Framework.Scenes
         /// <param name="objectGroup">The group of prims which should be linked to this group</param>
         public void LinkOtherGroupPrimsToThisGroup(SceneObjectGroup otherGroup)
         {
+            // the physics engine works the root's mass out once, when all the prims of the other group are in, not after each (llCreateLink of a group of many prims)
+            JoltPrim physicsRoot = m_rootPart?.PhysActor;
+            physicsRoot?.BeginLinkBatch();
+            try
+            {
+                LinkOtherGroupPrims(otherGroup);
+            }
+            finally
+            {
+                physicsRoot?.EndLinkBatch();
+            }
+        }
+
+        private void LinkOtherGroupPrims(SceneObjectGroup otherGroup)
+        {
             if (otherGroup.RootPart == this.RootPart)
                 return; // can't link that group to itself.
 
