@@ -23,3 +23,20 @@ U|index-b-after-zwsp|2
 U|index-composed-in-decomposed|-1
 U|index-decomposed-in-composed|-1
 U|index-emoji|3
+G|ord-emoji-length|1
+G|ord-emoji-0|128512
+G|ord-emoji-1|0
+G|ord-emoji-neg1|128512
+G|ord-a-emoji-b-1|128512
+G|ord-a-emoji-b-2|98
+G|ord-a-emoji-b-3|0
+G|ord-e-acute|233
+G|ord-out-of-range|0,0,0
+G|char-0-length|0
+G|char-97|[a] bytes=a
+G|char-neg1|[�] bytes=%EF%BF%BD
+G|char-d800|[�] bytes=%EF%BF%BD
+G|char-fffe|[�] bytes=%EF%BF%BD
+G|char-110000|[�] bytes=%EF%BF%BD
+G|char-1f600|[😀] bytes=%F0%9F%98%80 length=1
+G|ord-of-d800|65533

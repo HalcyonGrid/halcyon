@@ -15666,10 +15666,8 @@ namespace Halcyon.Scripting
 
         public int iwChar2Int(string src, int index)
         {
-            if (index < 0) index = src.Length + index;
-            if (Math.Abs(index) >= src.Length) return 0;
-            char c = src[index];
-            return (int)c;
+            // The index is a code point and the answer its code point, as llOrd's (brief 80); an index below the start answers 0 (it threw).
+            return llOrd(src, index);
         }
 
         public string iwInt2Char(int num)

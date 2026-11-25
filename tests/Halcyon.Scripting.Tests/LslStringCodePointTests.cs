@@ -89,6 +89,23 @@ namespace Halcyon.Scripting.Tests
             ["index-composed-in-decomposed"] = a => a.llSubStringIndex("x" + D, E),
             ["index-decomposed-in-composed"] = a => a.llSubStringIndex("x" + E, D),
             ["index-emoji"] = a => a.llSubStringIndex("ab" + G + "cd", "cd"),
+            ["ord-emoji-length"] = a => a.llStringLength(G),
+            ["ord-emoji-0"] = a => a.llOrd(G, 0),
+            ["ord-emoji-1"] = a => a.llOrd(G, 1),
+            ["ord-emoji-neg1"] = a => a.llOrd(G, -1),
+            ["ord-a-emoji-b-1"] = a => a.llOrd("a" + G + "b", 1),
+            ["ord-a-emoji-b-2"] = a => a.llOrd("a" + G + "b", 2),
+            ["ord-a-emoji-b-3"] = a => a.llOrd("a" + G + "b", 3),
+            ["ord-e-acute"] = a => a.llOrd(E, 0),
+            ["ord-out-of-range"] = a => a.llOrd("abc", 3) + "," + a.llOrd("abc", -4) + "," + a.llOrd(string.Empty, 0),
+            ["char-0-length"] = a => a.llStringLength(a.llChar(0)),
+            ["char-97"] = a => a.llChar(97),
+            ["char-neg1"] = a => a.llChar(-1),
+            ["char-d800"] = a => a.llChar(0xD800),
+            ["char-fffe"] = a => a.llChar(0xFFFE),
+            ["char-110000"] = a => a.llChar(0x110000),
+            ["char-1f600"] = a => a.llChar(0x1F600),
+            ["ord-of-d800"] = a => a.llOrd(a.llChar(0xD800), 0),
         };
 
         public sealed class Line
@@ -144,6 +161,8 @@ namespace Halcyon.Scripting.Tests
             Assert.That(Calls.ContainsKey(line.Id), Is.True, "no call for " + line.Raw);
             object got = Calls[line.Id](api);
             Assert.That(got is int ? got.ToString() : got, Is.EqualTo(line.Expected), line.Raw);
+            if (line.Length.HasValue)
+                Assert.That(api.llStringLength((string)got), Is.EqualTo(line.Length.Value), line.Raw + ": the length of the answer");
         }
 
         [Test]
@@ -230,6 +249,50 @@ namespace Halcyon.Scripting.Tests
             Assert.That(NotecardCache.GetLine(id, 0, 3, 99), Is.EqualTo(G + "c"));
             Assert.That(NotecardCache.GetLine(id, 0, 5, 1), Is.EqualTo(string.Empty), "no more data on the line");
             Assert.That(NotecardCache.GetLine(id, 0, 0, 255), Is.EqualTo(line));
+        }
+
+        [Test]
+        public void LlOrdIndexesCodePointsAndReadsALoneSurrogateAsAQuestionMark()
+        {
+            // Second Life's lines are the replay above. Not asked by the probes: a lone surrogate in a host string is one character whose llOrd is 63 (what the wiki says the surrogate range gives, and what
+            // llHash hashes for it); llOrd of the empty string is 0; an index below the start is 0 (as before).
+            string s = "a" + G + "\uD83D" + "b";   // four characters
+
+            Assert.That(api.llOrd(s, 1), Is.EqualTo(0x1F600));
+            Assert.That(api.llOrd(s, 2), Is.EqualTo(63));
+            Assert.That(api.llOrd(s, 3), Is.EqualTo(98));
+            Assert.That(api.llOrd(s, -3), Is.EqualTo(0x1F600));
+            Assert.That(api.llOrd(s, -5), Is.EqualTo(0));
+            Assert.That(api.llOrd(s, int.MinValue), Is.EqualTo(0));
+            Assert.That(api.llOrd(s, int.MaxValue), Is.EqualTo(0));
+            Assert.That(api.llOrd(string.Empty, 0), Is.EqualTo(0));
+        }
+
+        [Test]
+        public void LlCharOfAnEmojiIsOneCharacterAndRoundTripsThroughLlOrd()
+        {
+            foreach (int code in new[] { 0x41, 0xE9, 0x4F60, 0xFFFD, 0x10000, 0x1F600, 0x10FFFF })
+            {
+                string c = api.llChar(code);
+                Assert.That(api.llStringLength(c), Is.EqualTo(1), code.ToString("X"));
+                Assert.That(api.llOrd(c, 0), Is.EqualTo(code), code.ToString("X"));
+            }
+        }
+
+        [Test]
+        public void IwChar2IntFollowsLlOrdsIndexAndIsNoLongerAnExceptionBelowTheStart()
+        {
+            // iwChar2Int shares llOrd's index (code points; brief 80). Below the start it used to throw (an index of -(length + 1) became -1 and was read as a position); it answers 0 as llOrd does.
+            string s = "a" + G + "b";
+
+            Assert.That(api.iwChar2Int(s, 0), Is.EqualTo(97));
+            Assert.That(api.iwChar2Int(s, 1), Is.EqualTo(0x1F600));
+            Assert.That(api.iwChar2Int(s, 2), Is.EqualTo(98));
+            Assert.That(api.iwChar2Int(s, 3), Is.EqualTo(0));
+            Assert.That(api.iwChar2Int(s, -1), Is.EqualTo(98));
+            Assert.That(api.iwChar2Int(s, -2), Is.EqualTo(0x1F600));
+            Assert.That(api.iwChar2Int(s, -4), Is.EqualTo(0));
+            Assert.That(api.iwChar2Int(string.Empty, 0), Is.EqualTo(0));
         }
 
         [Test]

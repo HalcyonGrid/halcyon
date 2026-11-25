@@ -7,7 +7,7 @@ namespace Halcyon.Scripting.Tests
 {
     /// <summary>
     /// <c>llOrd</c>, <c>llChar</c>, <c>llReplaceSubString</c>, <c>llHash</c> and <c>llXorBase64</c> (the LSL gap check, docs/lsl-coverage.md), through the real compiler and VM: what the wiki documents for
-    /// each, every error path, hostile input, and the strings' units (UTF-16 code units, as <c>llStringLength</c> counts them).
+    /// each, every error path, hostile input, and the strings' unit (code points, as <c>llStringLength</c> counts them: brief 80; Second Life's lines are replayed by <c>LslStringCodePointTests</c>).
     /// </summary>
     [TestFixture]
     public class LslGapTextFunctionTests : LslGapFixture
@@ -52,14 +52,16 @@ namespace Halcyon.Scripting.Tests
         }
 
         [Test]
-        public void LlOrdReadsAWholeCodePointFromASurrogatePairAndSixtyThreeForAHalfOfOne()
+        public void LlOrdIndexesCodePointsSoAnEmojiIsOneCharacter()
         {
-            object[] g = Results("integer a; integer b; integer c; integer d; integer e; default { state_entry() { string s = \"a" + Emoji + "b\"; a = llOrd(s, 1); b = llOrd(s, 3); c = llOrd(s, 2); d = llOrd(s, -3); e = llOrd(s, -1); } }");
-            Assert.That(g[0], Is.EqualTo(0x1F600), "the pair at index 1 is one character");
+            // Second Life (63-lsl-gap, ord-a-emoji-b-1 to 3): "a", an emoji and "b" is three characters; the emoji is at 1, the b at 2, and index 3 is outside.
+            object[] g = Results("integer a; integer b; integer c; integer d; integer e; integer f; default { state_entry() { string s = \"a" + Emoji + "b\"; a = llOrd(s, 1); b = llOrd(s, 2); c = llOrd(s, 3); d = llOrd(s, -2); e = llOrd(s, -1); f = llStringLength(s); } }");
+            Assert.That(g[0], Is.EqualTo(0x1F600), "the emoji at index 1 is one character");
             Assert.That(g[1], Is.EqualTo(98));
-            Assert.That(g[2], Is.EqualTo(63), "the low half on its own is a surrogate: 63, as the wiki says of the surrogate range");
-            Assert.That(g[3], Is.EqualTo(0x1F600), "from the end the pair's first unit is index -3");
+            Assert.That(g[2], Is.EqualTo(0), "outside the string");
+            Assert.That(g[3], Is.EqualTo(0x1F600), "from the end the emoji is index -2");
             Assert.That(g[4], Is.EqualTo(98));
+            Assert.That(g[5], Is.EqualTo(3));
         }
 
         [Test]
