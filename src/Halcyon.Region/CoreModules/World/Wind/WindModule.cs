@@ -249,6 +249,14 @@ namespace Halcyon.Region.CoreModules
             }
         }
 
+        public IReadOnlyCollection<string> WindParamNames
+        {
+            get
+            {
+                return m_activeWindPlugin != null ? (IReadOnlyCollection<string>)new List<string>(m_activeWindPlugin.WindParams().Keys) : new string[0];
+            }
+        }
+
         #endregion
 
         /// <summary>

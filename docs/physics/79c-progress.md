@@ -10,7 +10,7 @@ Branch `brief79c`, from `modernize/dotnet11` at `8ff601d5`. One commit per stage
 | 2 every wind plugin feeds the physics; default wind; currents' strength a setting | done | see `git log` |
 | 3 sleep rule, load cadence, gauge | done | see `git log` |
 | 4 per-object controls (members 32 to 37), hal functions, round-trip test | done | see `git log` |
-| 5 operator controls: route, CLI, openapi | open | |
+| 5 operator controls: route, CLI, openapi | done | see `git log` |
 | 6 guards and docs for the hal rule; iw deprecated in the script docs | open | |
 | 7 docs, owner card 32 | open | |
 
@@ -48,6 +48,8 @@ Notes for the owner:
 
 - Stage 4: members 32 to 37 are nullable (`bool?`/`float?`: absent = default; `FeelsWind` and `Magnus` store only `false`). Table indexes 578 to 591 (14 functions), `HAL_DEFAULT` in `DefaultConstants` only (the `IW_`/`HAL_` constants are not in `LSL_Constants`). **Decision to confirm (the ADR is silent):** `halSetFeelsWind(FALSE)` takes the body out of the *air* (wind, drag, lift, air buoyancy, Magnus) and keeps Jolt's damping, but **not out of the sea**: it still floats and feels the currents (water drag is its own control); only vehicles are out of the sea. The sleep rule uses the control's Cp multiple. `halSetStaticFriction` acts on the calling prim as `llSetPhysicsMaterial` does; the other controls on the root body as `llSetBuoyancy` does; a phantom prim keeps nothing and its getters answer the defaults. Round-trip test: eight objects now (opted-out sheet and a sheet with all six controls, in a 12 m/s gale; the objects of those two kinds stand 6 m apart so the gale does not carry them out of the region); a scene test seam `JoltScene.PinAirInterval` pins the cadence there. Full `mise run test` green after this stage (Physics 948, Scripting 5293, Region 2407, Simulator 377, Phlox 918, Framework 2321).
 
+- Stage 5: `GET`/`PUT /v1/running-regions/{id}/wind` (`SimulatorWindRoutes`; read `diagnostics:read`, set `regions:control`; the eight Zephyr settings with ranges; not stored; 400 for a setting the active model lacks, refusing the whole request; new error code `wind_disabled` 409 when the module is off), `IWindModule.WindParamNames`, CLI `running-region wind-show` / `wind`, docs/admin-api.md, admin-cli.md, admin-operations.md. The route count guard in `SimulatorOperationRoutesTests` went 49 to 51. There is no `docs/openapi.json` file in the repo (it is served at `/v1/openapi.json`; the CLI table test holds the routes to it), so nothing to regenerate. Applies at the model's next update (no forced refresh).
+
 ## Next step
 
-Stage 5: the wind through the admin API (`SimulatorWindRoutes`, CLI `running-region wind` and `wind-show`, `IWindModule.WindParamNames`, error code `wind_disabled`), docs/admin-api.md, docs/admin-cli.md, tests (`SimulatorOperationRoutesTests.Wind.cs` written, not yet run).
+Stage 6: widen the compiler's hal guard test per ADR 0010 amendment item 2, and the two prefix-limited checks; deprecate `iw*`/`IW_*` in the script docs only.
