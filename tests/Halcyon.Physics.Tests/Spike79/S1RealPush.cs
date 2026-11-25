@@ -127,7 +127,7 @@ namespace Halcyon.Physics.Tests
         {
             // e: the combined restitution of the ball (0.1) and the avatar (0.15).
             const float E = 0.125f;
-            float mu = Material.CombineFriction(OfDensity(1f), Material.GROUND);
+            float mu = Material.CombineDynamicFriction(OfDensity(1f), Material.GROUND);
             TestContext.Out.WriteLine("MaxStrength " + S1MaxStrength + " N; mu(wood, ground) " + mu + "; box held if heavier than " + (S1MaxStrength / (mu * S1Gravity)) + " kg");
             TestContext.Out.WriteLine("kind kg speed phase | peakSpeed/v peakSurface/v peakSpin moved");
 

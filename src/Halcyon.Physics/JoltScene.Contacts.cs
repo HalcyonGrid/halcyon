@@ -264,7 +264,7 @@ namespace Halcyon.Physics
                     return;
                 }
 
-                ApplyContactSettings(side1, side2, ref settings);
+                ApplyContactSettings(system, body1, body2, manifold, side1, side2, ref settings);
 
                 _contactEvents.Enqueue(MakeEvent(ContactEventKind.Added, side1, manifold.SubShapeID1.Value, side2, manifold.SubShapeID2.Value, manifold.PointCount));
             }
@@ -285,7 +285,7 @@ namespace Halcyon.Physics
                 }
 
                 // Jolt hands every contact default settings each step.
-                ApplyContactSettings(side1, side2, ref settings);
+                ApplyContactSettings(system, body1, body2, manifold, side1, side2, ref settings);
 
                 ContactEvent ev = MakeEvent(ContactEventKind.Persisted, side1, manifold.SubShapeID1.Value, side2, manifold.SubShapeID2.Value, manifold.PointCount);
 
@@ -450,17 +450,32 @@ namespace Halcyon.Physics
         }
 
         /// <summary>
-        /// What PhysX did with each contact through its materials and the filter shader's pair
-        /// flags: averaged friction and restitution, and no response for groups that do not agree.
+        /// The slip speed, in m/s, under which a contact holds with its static friction coefficient and over which it slides with the dynamic one (ADR physics/0007 item 2, spike S3: the
+        /// angle a box starts to slide at and the deceleration of a slide are within 10% of atan(mu_s) and mu_k g for thresholds of 0.01, 0.03 and 0.05 alike).
         /// </summary>
-        private void ApplyContactSettings(in ContactSide side1, in ContactSide side2, ref ContactSettings settings)
+        internal const float STATIC_SLIP_THRESHOLD = 0.03f;
+
+        /// <summary>The length of the step being simulated, in seconds, for the contact callbacks (which run during <see cref="JoltWorld.Step"/>).</summary>
+        private volatile float _stepSeconds = TIMESTEP_IN_SECONDS;
+
+        /// <summary>
+        /// What PhysX did with each contact through its materials and the filter shader's pair
+        /// flags, now per contact: the pair's friction (static while the contact holds, dynamic once it slips, <see cref="Material"/>) and restitution, and no response for groups
+        /// that do not agree.
+        /// </summary>
+        private void ApplyContactSettings(PhysicsSystem system, in Body body1, in Body body2, in ContactManifold manifold, in ContactSide side1, in ContactSide side2, ref ContactSettings settings)
         {
             Material material1 = MaterialOf(side1);
             Material material2 = MaterialOf(side2);
 
             if (material1 != null && material2 != null)
             {
-                settings.CombinedFriction = Material.CombineFriction(material1, material2);
+                float dynamicFriction = Material.CombineDynamicFriction(material1, material2);
+                float staticFriction = Material.CombineStaticFriction(material1, material2);
+
+                settings.CombinedFriction = staticFriction > dynamicFriction && ContactHolds(system, body1, body2, manifold, side1, side2)
+                    ? staticFriction
+                    : dynamicFriction;
                 settings.CombinedRestitution = Material.CombineRestitution(material1, material2);
             }
 
@@ -472,6 +487,34 @@ namespace Halcyon.Physics
                 // PhysX cleared eRESOLVE_CONTACTS and kept notifying: a sensor contact.
                 settings.IsSensor = true;
             }
+        }
+
+        /// <summary>
+        /// Whether the two bodies are not sliding on each other at the contact: the largest tangential speed of the touching points, from the velocities the previous step ended with, is
+        /// under <see cref="STATIC_SLIP_THRESHOLD"/>. Jolt calls the contact callbacks after it has added the step's gravity to the velocities, so a body at rest reads g dt of slip
+        /// (0.15 m/s at 15 ms, spike S3's trap) until that is taken out again; the weight is the one the body's gravity factor gives it.
+        /// </summary>
+        private bool ContactHolds(PhysicsSystem system, in Body body1, in Body body2, in ContactManifold manifold, in ContactSide side1, in ContactSide side2)
+        {
+            System.Numerics.Vector3 gravityStep = system.Gravity * _stepSeconds;
+            System.Numerics.Vector3 gravity1 = body1.MotionType == MotionType.Dynamic ? gravityStep * GravityFactorOf(side1) : System.Numerics.Vector3.Zero;
+            System.Numerics.Vector3 gravity2 = body2.MotionType == MotionType.Dynamic ? gravityStep * GravityFactorOf(side2) : System.Numerics.Vector3.Zero;
+            System.Numerics.Vector3 n = manifold.WorldSpaceNormal;
+
+            for (uint i = 0; i < manifold.PointCount; i++)
+            {
+                System.Numerics.Vector3 p = manifold.GetWorldSpaceContactPointOn1(i);
+                System.Numerics.Vector3 relative = (body1.GetPointVelocity(p) - gravity1) - (body2.GetPointVelocity(p) - gravity2);
+                System.Numerics.Vector3 tangential = relative - System.Numerics.Vector3.Dot(relative, n) * n;
+                if (tangential.LengthSquared() >= STATIC_SLIP_THRESHOLD * STATIC_SLIP_THRESHOLD) return false;
+            }
+
+            return true;
+        }
+
+        private static float GravityFactorOf(in ContactSide side)
+        {
+            return side.Root != null ? side.Root.GravityFactor : 1f;
         }
 
         #endregion

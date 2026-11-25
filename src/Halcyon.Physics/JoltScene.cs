@@ -531,6 +531,7 @@ namespace Halcyon.Physics
         {
             try
             {
+                _stepSeconds = timeStep;
                 _world.Step(timeStep);
             }
             catch (InvalidOperationException e)

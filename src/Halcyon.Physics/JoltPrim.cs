@@ -3469,8 +3469,22 @@ namespace Halcyon.Physics
             {
                 //PhysX's DisableGravity flag; buoyancy and the gravity multiplier are forces
                 //applied in UpdateDynamicForVelocityTargets, as before
-                Bodies.SetGravityFactor(_body, this.WantsGravity ? 1.0f : 0.0f);
+                SetBodyGravityFactor(this.WantsGravity ? 1.0f : 0.0f);
             }
+        }
+
+        private volatile float _gravityFactor = 1.0f;
+
+        /// <summary>The factor the body's gravity has now (what <see cref="SetBodyGravityFactor"/> last set; 1 for a new body). Read by the contact callbacks, which cannot ask Jolt's locking interface.</summary>
+        internal float GravityFactor
+        {
+            get { return _gravityFactor; }
+        }
+
+        private void SetBodyGravityFactor(float factor)
+        {
+            _gravityFactor = factor;
+            Bodies.SetGravityFactor(_body, factor);
         }
 
         /// <summary>

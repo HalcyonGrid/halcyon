@@ -45,7 +45,7 @@ namespace Halcyon.Physics.Tests
                 }
 
                 TestContext.Out.WriteLine(string.Format("slide: {0} on wood starts at {1} deg (atan of the averaged dynamic friction {2:F2}: {3:F1})", name, first,
-                    Material.CombineFriction(m, Material.WOOD), Math.Atan(Material.CombineFriction(m, Material.WOOD)) * 180 / Math.PI));
+                    Material.CombineDynamicFriction(m, Material.WOOD), Math.Atan(Material.CombineDynamicFriction(m, Material.WOOD)) * 180 / Math.PI));
             }
 
             // Bounce: a 0.2 m ball of each preset dropped from 2 m onto the terrain; the first rebound's height.

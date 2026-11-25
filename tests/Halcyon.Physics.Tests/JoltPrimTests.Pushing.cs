@@ -234,8 +234,8 @@ namespace Halcyon.Physics.Tests
         [Test]
         public void AnAvatarWalkingIntoAHeavyCrateBarelyMovesIt([Values(0, 1, 2, 3)] int phase)
         {
-            // A cubic metre of wood. An avatar's shove is about 1.6 kN at a walk; friction holds a tonne to the ground.
-            PushResult result = WalkIntoPrim(ball: false, density: Material.WOOD.Density, speed: WalkSpeed, phase: phase);
+            // A cubic metre of a tonne a cubic metre. An avatar's shove is about 1.6 kN at a walk; friction holds a tonne to the ground.
+            PushResult result = WalkIntoPrim(ball: false, density: 1000f, speed: WalkSpeed, phase: phase);
 
             Assert.That(result.Mass, Is.EqualTo(1000f).Within(1).Percent);
             Assert.That(result.Moved, Is.LessThan(0.1f), "barely moved");
@@ -246,7 +246,7 @@ namespace Halcyon.Physics.Tests
         [Test]
         public void ARunIntoAHeavyCrateDoesNotShiftItFarEither([Values(0, 1, 2, 3)] int phase)
         {
-            PushResult result = WalkIntoPrim(ball: false, density: Material.WOOD.Density, speed: 2f * WalkSpeed, phase: phase);
+            PushResult result = WalkIntoPrim(ball: false, density: 1000f, speed: 2f * WalkSpeed, phase: phase);
 
             Assert.That(result.Moved, Is.LessThan(0.2f));
             Assert.That(result.PeakSpeed, Is.LessThan(0.5f));

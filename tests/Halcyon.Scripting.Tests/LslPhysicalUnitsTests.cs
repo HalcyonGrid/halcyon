@@ -47,6 +47,7 @@ namespace Halcyon.Scripting.Tests
                 Assert.That(part.PhysActor, Is.Not.Null, "the setup: the object has a physics body");
                 Assert.That(part.PhysActor.IsPhysical, Is.True, "the setup: and it is physical");
             }
+            if (part.PhysActor != null) GiveSecondLifeHomeMaterial(part);   // Second Life's density of 1000: the fixture's masses
             return part;
         }
 

@@ -232,7 +232,7 @@ namespace Halcyon.Physics.Tests
             JoltPrim box = AddPhysicalBox(new Vector3(128f, 128f, Ground + 0.5f), new Vector3(size, size, size));
 
             Assert.That(box.IsPhysical, Is.True);
-            Assert.That(box.Mass, Is.EqualTo(1000f * size * size * size).Within(1).Percent, "wood is 1000 kg/m^3");
+            Assert.That(box.Mass, Is.EqualTo(600f * size * size * size).Within(1).Percent, "wood is 600 kg/m^3");
 
             Seconds(3f);
 

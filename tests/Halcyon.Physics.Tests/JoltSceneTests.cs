@@ -132,7 +132,7 @@ namespace Halcyon.Physics.Tests
             System.Threading.Thread.Sleep(500);
 
             Assert.That(m_scene.SimulationFPS, Is.GreaterThan(0f));
-            Assert.That(m_scene.FindMaterialImpl(LibreMetaverse.Material.Wood).Density, Is.EqualTo(1000f));
+            Assert.That(m_scene.FindMaterialImpl(LibreMetaverse.Material.Wood).Density, Is.EqualTo(600f));
         }
     }
 

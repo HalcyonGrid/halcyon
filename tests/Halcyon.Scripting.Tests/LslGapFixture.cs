@@ -30,6 +30,23 @@ namespace Halcyon.Scripting.Tests
         protected readonly List<int> Delays = new List<int>();
         protected readonly UUID Owner = UUID.Random();
 
+        private static readonly Halcyon.Physics.Manager.MaterialDesc SecondLifeHome = new Halcyon.Physics.Manager.MaterialDesc
+        {
+            GravityMultiplier = 1f, Restitution = 0.5f, StaticFriction = 0.6f, DynamicFriction = 0.6f / 1.75f, Density = 1000f, MaterialPreset = Halcyon.Physics.Manager.MaterialDesc.NO_PRESET,
+        };
+
+        /// <summary>
+        /// Second Life's check ran on prims with its home values for every material (gravity 1, restitution 0.5, friction 0.6, density 1000, measured). Halcyon's presets have real ones now (ADR
+        /// physics/0007 item 2), so a test that replays Second Life's numbers gives the prim Second Life's, as a script's llSetPhysicsMaterial would: the fixtures' masses and values are then the expected ones.
+        /// </summary>
+        protected static void GiveSecondLifeHomeMaterial(SceneObjectPart part)
+        {
+            Assert.That(part.PhysActor, Is.Not.Null, "the setup: " + part.Name + " has a physics actor");
+            part.PhysActor.SetMaterial(SecondLifeHome, false, Halcyon.Physics.Manager.MaterialChanges.All);
+            Assert.That(System.Threading.SpinWait.SpinUntil(() => part.PhysActor.GetMaterial().Density == 1000f, 5000), Is.True, "the setup: " + part.Name + " has Second Life's home material");
+            System.Threading.Thread.Sleep(200);   // and the physics thread has weighed it again: the mass follows the density a moment after it
+        }
+
         protected sealed class Chat : IWorldComm
         {
             public readonly List<string> Debug = new List<string>();
