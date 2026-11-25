@@ -14,9 +14,10 @@ So the tests below are canaries, not guards: each fails loudly when something th
 A deliberate change to anything in the table updates, **in the same commit**:
 
 1. the canary test (or its data file),
-2. the upgrade guide, `docs/upgrading.md` (written after briefs 07 and 05 land; until then the bullets
-   below carry the lines the guide will need, each marked "Line for `docs/upgrading.md`"),
-3. the release notes.
+2. the upgrade guide, `docs/upgrading.md`: **an item** under the heading of the release ("10.0.0: the items", newest first),
+   **linked from the guide's step** where an operator meets it (and from "What 10.0.0 changes for a script" when a script can see it), and the **row's number cited** there as
+   `[row N](compatibility.md)`; `UpgradeGuideCoverageTests` (`tests/Halcyon.Framework.Tests`) fails when a row of this table is not cited or an item is not linked,
+3. the release notes, `docs/release-notes/<version>.md`.
 
 A canary that fails and was not meant to is a bug in the change, not in the test.
 
