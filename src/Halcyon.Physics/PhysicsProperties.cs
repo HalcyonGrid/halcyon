@@ -259,11 +259,15 @@ namespace Halcyon.Physics
 
         // The per-object fine-tuning controls of the air and the sea (ADR physics/0007 item 6, brief 79c). Each is null while no script has set it, and a field that is absent in stored data
         // (everything stored before these existed) reads as null: the default. Nullable, because the default of a multiple is 1 and not what an absent protobuf number is. 32 to 37; the numbers
-        // 3, 5, 9, 11, 17 and 29 are retired and never reused. A reader that does not know these numbers ignores them (ADR 0047).
+        // 3, 5, 9, 11, 17, 29 and 35 are retired and never reused. A reader that does not know these numbers ignores them (ADR 0047).
 
-        /// <summary>Whether the body feels the air at all (wind, drag, lift, the air's buoyancy); null: it does. Off keeps Jolt's own damping.</summary>
+        /// <summary>
+        /// The fluid model's bits (<see cref="FluidBits"/>: the wind, the faces' drag, buoyancy and Magnus in the air; the current, the faces' and Jolt's drag and buoyancy in the liquid) that a script has
+        /// switched <b>off</b>. Null: none, which is what stored data without the member means; a bit that was never named, or that a later release adds, is on. The meaning of a stored bit never changes.
+        /// It was a nullable boolean, "feels the wind", while the number was unreleased (brief 79c); brief 81 made it this mask.
+        /// </summary>
         [ProtoMember(32)]
-        public bool? FeelsWind { get; set; }
+        public int? FluidOff { get; set; }
 
         /// <summary>A multiple of the pressure coefficient Cp of the air's faces; null: 1.</summary>
         [ProtoMember(33)]
@@ -273,13 +277,11 @@ namespace Halcyon.Physics
         [ProtoMember(34)]
         public float? AirSkinFrictionScale { get; set; }
 
-        /// <summary>Whether a round body's spin gives it the Magnus force; null: it does.</summary>
-        [ProtoMember(35)]
-        public bool? Magnus { get; set; }
+        // 35 is retired (it was the Magnus switch, a bit of member 32 now) and never reused.
 
-        /// <summary>A multiple of both of the sea's drags (the faces' in seawater and Jolt's two terms); null: 1.</summary>
+        /// <summary>A multiple of both of the liquid's drags (the faces' in seawater and Jolt's two terms); null: 1.</summary>
         [ProtoMember(36)]
-        public float? WaterDragScale { get; set; }
+        public float? LiquidDragScale { get; set; }
 
         /// <summary>The coefficient of rolling resistance C_rr this body rolls with, in place of the pair's; null: the pair's.</summary>
         [ProtoMember(37)]

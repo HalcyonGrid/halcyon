@@ -44,9 +44,13 @@ namespace Halcyon.Region.CoreModules.World.Wind.Plugins
         private Vector2[] m_windSpeeds = new Vector2[16 * 16];
         //private Random m_rndnums = new Random(Environment.TickCount);
 
-        private float m_avgStrength = 5.0f; // Average magnitude of the wind vector
+        /// <summary>The defaults are Zephyr's, 1.5 and 0.4 m/s (a wind of 1.0 to 2.0): this plugin's field reaches every light object now, and a wind of 5 and 5 would slide a 6 kg box (brief 81, ADR physics/0007 item 6).</summary>
+        internal const float DefaultAvgStrength = ZephyrWind.DefaultAvgWindStrength;
+        internal const float DefaultVarStrength = ZephyrWind.DefaultVarWindStrength;
+
+        private float m_avgStrength = DefaultAvgStrength; // Average magnitude of the wind vector
         private float m_avgDirection = 0.0f; // Average direction of the wind in degrees
-        private float m_varStrength = 5.0f; // Max Strength  Variance  
+        private float m_varStrength = DefaultVarStrength; // Max Strength  Variance
         private float m_varDirection = 30.0f;// Max Direction Variance
         private float m_rateChange = 1.0f; // 
 
@@ -90,11 +94,11 @@ namespace Halcyon.Region.CoreModules.World.Wind.Plugins
             if (windConfig != null)
             {
                 // Uses strength value if avg_strength not specified
-                m_avgStrength = windConfig.GetFloat("strength", 5.0F);
-                m_avgStrength = windConfig.GetFloat("avg_strength", 5.0F);
+                m_avgStrength = windConfig.GetFloat("strength", DefaultAvgStrength);
+                m_avgStrength = windConfig.GetFloat("avg_strength", DefaultAvgStrength);
 
                 m_avgDirection = windConfig.GetFloat("avg_direction", 0.0F);
-                m_varStrength  = windConfig.GetFloat("var_strength", 5.0F);
+                m_varStrength  = windConfig.GetFloat("var_strength", DefaultVarStrength);
                 m_varDirection = windConfig.GetFloat("var_direction", 30.0F);
                 m_rateChange   = windConfig.GetFloat("rate_change", 1.0F);
 

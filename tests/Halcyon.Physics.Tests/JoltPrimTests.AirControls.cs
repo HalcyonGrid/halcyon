@@ -9,7 +9,7 @@ namespace Halcyon.Physics.Tests
 {
     /// <summary>
     /// Brief 79c stage 4 (ADR physics/0007 item 6): the per-object controls of the air and the sea. Each has a default that an absent stored field gives, a range, and an effect a test measures;
-    /// "feels the wind" off takes the body out of the air but not out of the sea.
+    /// all the air bits off take the body out of the air but not out of the sea.
     /// </summary>
     public partial class JoltPrimTests
     {
@@ -28,11 +28,10 @@ namespace Halcyon.Physics.Tests
             JoltPrim box = AddPhysicalBox(new Vector3(100f, 100f, Ground + 5f), new Vector3(1f, 1f, 1f));
             WaitFor(box);
 
-            Assert.That(box.FeelsWind, Is.True);
+            Assert.That(box.GetFluidModel(FluidBits.Defined), Is.True, "every bit is on");
             Assert.That(box.AirPressureScale, Is.EqualTo(1f));
             Assert.That(box.AirSkinFrictionScale, Is.EqualTo(1f));
-            Assert.That(box.Magnus, Is.True);
-            Assert.That(box.WaterDragScale, Is.EqualTo(1f));
+            Assert.That(box.LiquidDragScale, Is.EqualTo(1f));
             Assert.That(box.RollingResistanceOverride, Is.Null);
         }
 
@@ -44,26 +43,26 @@ namespace Halcyon.Physics.Tests
 
             box.AirPressureScale = 2.5f;
             box.AirSkinFrictionScale = 1000f;      // above the range: held to it
-            box.WaterDragScale = 0f;
+            box.LiquidDragScale = 0f;
             box.RollingResistanceOverride = 7f;    // above the range: held to 1
-            box.FeelsWind = false;
-            box.Magnus = false;
+            box.SetFluidModel(FluidBits.AirWind | FluidBits.AirMagnus, false);
             WaitFor(box);
 
             Assert.That(box.AirPressureScale, Is.EqualTo(2.5f));
             Assert.That(box.AirSkinFrictionScale, Is.EqualTo(100f));
-            Assert.That(box.WaterDragScale, Is.EqualTo(0f));
+            Assert.That(box.LiquidDragScale, Is.EqualTo(0f));
             Assert.That(box.RollingResistanceOverride, Is.EqualTo(1f));
-            Assert.That(box.FeelsWind, Is.False);
-            Assert.That(box.Magnus, Is.False);
+            Assert.That(box.GetFluidModel(FluidBits.AirWind), Is.False);
+            Assert.That(box.GetFluidModel(FluidBits.AirMagnus), Is.False);
+            Assert.That(box.GetFluidModel(FluidBits.AirDrag), Is.True, "the bits that were not named are as they were");
 
             // a negative value gives the override up (HAL_DEFAULT is -1); a value that is not a number changes nothing
             box.AirPressureScale = -1f;
-            box.WaterDragScale = float.NaN;
+            box.LiquidDragScale = float.NaN;
             box.RollingResistanceOverride = -1f;
             WaitFor(box);
             Assert.That(box.AirPressureScale, Is.EqualTo(1f));
-            Assert.That(box.WaterDragScale, Is.EqualTo(0f));
+            Assert.That(box.LiquidDragScale, Is.EqualTo(0f));
             Assert.That(box.RollingResistanceOverride, Is.Null);
         }
 
@@ -71,21 +70,19 @@ namespace Halcyon.Physics.Tests
         public void TheControlsAreStoredAndRestored()
         {
             JoltPrim box = AddPhysicalBox(new Vector3(100f, 100f, Ground + 5f), new Vector3(1f, 1f, 1f));
-            box.FeelsWind = false;
+            box.SetFluidModel(FluidBits.AirWind | FluidBits.AirMagnus, false);
             box.AirPressureScale = 3f;
             box.AirSkinFrictionScale = 0.5f;
-            box.Magnus = false;
-            box.WaterDragScale = 4f;
+            box.LiquidDragScale = 4f;
             box.RollingResistanceOverride = 0.01f;
             WaitFor(box);
 
             PhysicsProperties restored = PhysicsProperties.DeserializeOrCreateNew(Material.WOOD, box.GetSerializedPhysicsProperties());
 
-            Assert.That(restored.FeelsWind, Is.False);
+            Assert.That(restored.FluidOff, Is.EqualTo(FluidBits.AirWind | FluidBits.AirMagnus), "what is stored is the bits switched off");
             Assert.That(restored.AirPressureScale, Is.EqualTo(3f));
             Assert.That(restored.AirSkinFrictionScale, Is.EqualTo(0.5f));
-            Assert.That(restored.Magnus, Is.False);
-            Assert.That(restored.WaterDragScale, Is.EqualTo(4f));
+            Assert.That(restored.LiquidDragScale, Is.EqualTo(4f));
             Assert.That(restored.RollingResistance, Is.EqualTo(0.01f));
         }
 
@@ -104,13 +101,63 @@ namespace Halcyon.Physics.Tests
             PhysicsProperties read = PhysicsProperties.DeserializeOrCreateNew(Material.WOOD, bytes);
 
             Assert.That(read.Buoyancy, Is.EqualTo(0.5f));
-            Assert.That(read.FeelsWind, Is.Null);
+            Assert.That(read.FluidOff, Is.Null);
             Assert.That(read.AirPressureScale, Is.Null);
             Assert.That(read.AirSkinFrictionScale, Is.Null);
-            Assert.That(read.Magnus, Is.Null);
-            Assert.That(read.WaterDragScale, Is.Null);
+            Assert.That(read.LiquidDragScale, Is.Null);
             Assert.That(read.RollingResistance, Is.Null);
             Assert.That(bytes.Length, Is.EqualTo(SerializedLength(new PhysicsProperties { Buoyancy = 0.5f, Material = Material.STONE })), "and a body that sets none of them writes no byte for them");
+        }
+
+        /// <summary>
+        /// What is stored is the bits switched off, so a bit a later release adds is on for an object stored before it existed: stored with the wind off, read by code that defines one more bit (here 128), the
+        /// extra bit is on and the wind is still off. A mask of the bits switched on would have had the new bit off.
+        /// </summary>
+        [Test]
+        public void ABitAddedLaterIsOnForAnObjectStoredBeforeIt()
+        {
+            const int ExtraBit = 128;
+            PhysicsProperties old = new PhysicsProperties { Material = Material.STONE, FluidOff = FluidBits.AirWind };
+            byte[] bytes;
+            using (MemoryStream ms = new MemoryStream())
+            {
+                Serializer.Serialize(ms, old);
+                bytes = ms.ToArray();
+            }
+
+            PhysicsProperties read = PhysicsProperties.DeserializeOrCreateNew(Material.WOOD, bytes);
+            int on = FluidBits.OnBits(read.FluidOff, FluidBits.Defined | ExtraBit);
+
+            Assert.That(on & ExtraBit, Is.EqualTo(ExtraBit), "the new bit is on");
+            Assert.That(on & FluidBits.AirWind, Is.EqualTo(0), "the wind is still off");
+            Assert.That(on, Is.EqualTo((FluidBits.Defined | ExtraBit) & ~FluidBits.AirWind));
+            Assert.That(FluidBits.OnBits(null, FluidBits.Defined | ExtraBit), Is.EqualTo(FluidBits.Defined | ExtraBit), "and an object that never set anything has every bit on, the new one too");
+        }
+
+        /// <summary>Named bits only: a set leaves the others, a bit that is not defined is ignored, and switching everything back on stores nothing.</summary>
+        [Test]
+        public void ASetChangesOnlyTheNamedBitsAndStoresOnlyTheBitsSwitchedOff()
+        {
+            JoltPrim box = AddPhysicalBox(new Vector3(100f, 100f, Ground + 5f), new Vector3(1f, 1f, 1f));
+            WaitFor(box);
+
+            box.SetFluidModel(FluidBits.AirDrag | FluidBits.LiquidDrag, false);
+            box.SetFluidModel(FluidBits.LiquidDrag, true);
+            box.SetFluidModel(128, false);
+            box.SetFluidModel(0, false);
+            WaitFor(box);
+
+            Assert.That(box.GetFluidModel(FluidBits.AirDrag), Is.False);
+            Assert.That(box.GetFluidModel(FluidBits.LiquidDrag), Is.True);
+            Assert.That(box.GetFluidModel(FluidBits.AirDrag | FluidBits.LiquidDrag), Is.False, "every named bit must be on");
+            Assert.That(box.GetFluidModel(FluidBits.AirWind | FluidBits.Liquid), Is.True);
+            Assert.That(box.GetFluidModel(128), Is.False, "a bit that is not defined is never on");
+            Assert.That(box.GetFluidModel(0), Is.False, "none named");
+            Assert.That(PhysicsProperties.DeserializeOrCreateNew(Material.WOOD, box.GetSerializedPhysicsProperties()).FluidOff, Is.EqualTo(FluidBits.AirDrag));
+
+            box.SetFluidModel(FluidBits.AirDrag, true);
+            WaitFor(box);
+            Assert.That(PhysicsProperties.DeserializeOrCreateNew(Material.WOOD, box.GetSerializedPhysicsProperties()).FluidOff, Is.Null, "nothing switched off: nothing stored");
         }
 
         private static int SerializedLength(PhysicsProperties p)
@@ -129,7 +176,7 @@ namespace Halcyon.Physics.Tests
         [Test]
         public void AReaderThatDoesNotKnowTheFieldsIgnoresThem()
         {
-            PhysicsProperties written = new PhysicsProperties { Buoyancy = 0.25f, Material = Material.METAL, FeelsWind = false, AirPressureScale = 2f, AirSkinFrictionScale = 3f, Magnus = false, WaterDragScale = 5f, RollingResistance = 0.2f };
+            PhysicsProperties written = new PhysicsProperties { Buoyancy = 0.25f, Material = Material.METAL, FluidOff = FluidBits.AirWind | FluidBits.LiquidDrag, AirPressureScale = 2f, AirSkinFrictionScale = 3f, LiquidDragScale = 5f, RollingResistance = 0.2f };
             byte[] bytes;
             using (MemoryStream ms = new MemoryStream())
             {
@@ -167,8 +214,8 @@ namespace Halcyon.Physics.Tests
             JoltPrim sheet = AddBox(new Vector3(100f, 100f, Ground + 60f), new Vector3(1f, 1f, 0.01f), JoltScene.AddPrimShapeFlags.Physical, Dense(600f));
             JoltPrim balloon = AddShapedPrim(PrimitiveBaseShape.CreateBox(), new Vector3(120f, 100f, Ground + 60f), new Vector3(1f, 1f, 1f), true, Dense(1.2f));
             WaitFor(sheet, balloon);
-            sheet.FeelsWind = false;
-            balloon.FeelsWind = false;
+            sheet.SetFluidModel(FluidBits.Air, false);
+            balloon.SetFluidModel(FluidBits.Air, false);
             WaitFor(sheet, balloon);
             Seconds(3f);
 
@@ -184,12 +231,12 @@ namespace Halcyon.Physics.Tests
         public void ABodyThatFeelsTheWindAgainIsBackInTheModel()
         {
             JoltPrim balloon = AddShapedPrim(PrimitiveBaseShape.CreateBox(), new Vector3(120f, 100f, Ground + 60f), new Vector3(1f, 1f, 1f), true, Dense(1.2f));
-            balloon.FeelsWind = false;
+            balloon.SetFluidModel(FluidBits.Air, false);
             WaitFor(balloon);
             Seconds(0.2f);
             Assert.That(balloon.CurrentGravityFactor, Is.EqualTo(1f));
 
-            balloon.FeelsWind = true;
+            balloon.SetFluidModel(FluidBits.Air, true);
             WaitFor(balloon);
             Seconds(0.2f);
 
@@ -203,7 +250,7 @@ namespace Halcyon.Physics.Tests
         {
             MakeASea();
             JoltPrim box = AddShapedPrim(PrimitiveBaseShape.CreateBox(), new Vector3(100f, 128f, SeaSurfaceHeight + 0.5f), new Vector3(0.5f, 0.5f, 0.5f), true, Dense(600f));
-            box.FeelsWind = false;
+            box.SetFluidModel(FluidBits.Air, false);
             WaitFor(box);
             Seconds(10f);
 
@@ -276,7 +323,7 @@ namespace Halcyon.Physics.Tests
         public void ASpunBallWithMagnusOffGoesStraight()
         {
             JoltPrim ball = AddPhysicalSphere(new Vector3(50f, 128f, Ground + 40f), 0.22f, Dense(40f));
-            ball.Magnus = false;
+            ball.SetFluidModel(FluidBits.AirMagnus, false);
             WaitFor(ball);
             Seconds(0.1f);
             Vector3 start = PositionOf(ball);
@@ -294,11 +341,11 @@ namespace Halcyon.Physics.Tests
         /// </summary>
         [TestCase(0f, false)]
         [TestCase(1f, true)]
-        public void TheWaterDragScaleSetsHowFarTheCurrentCarriesABlock(float scale, bool moves)
+        public void TheLiquidDragScaleSetsHowFarTheCurrentCarriesABlock(float scale, bool moves)
         {
             MakeASea(0.5f);
             JoltPrim box = AddShapedPrim(PrimitiveBaseShape.CreateBox(), new Vector3(100f, 128f, SeaSurfaceHeight + 0.5f), new Vector3(0.5f, 0.5f, 0.5f), true, Dense(600f));
-            box.WaterDragScale = scale;
+            box.LiquidDragScale = scale;
             WaitFor(box);
             Seconds(8f);
             Vector3 start = PositionOf(box);
@@ -357,7 +404,7 @@ namespace Halcyon.Physics.Tests
         public void ABodyThatDoesNotFeelTheWindIsNotWokenByAGale()
         {
             JoltPrim box = RestingBox(50f);
-            box.FeelsWind = false;
+            box.SetFluidModel(FluidBits.Air, false);
             WaitFor(box);
             Seconds(4f);
             Assert.That(IsAsleep(box), Is.True);

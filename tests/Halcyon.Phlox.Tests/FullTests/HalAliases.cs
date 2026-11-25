@@ -208,7 +208,7 @@ namespace CompilerTests.FullTests
         [Test]
         public void TheAirControlsAreTheHalOnlyNamesTheGuardsSee()
         {
-            Assert.That(HalOnlyFunctions(), Does.Contain("halSetFeelsWind").And.Contain("halGetRollingResistance"));
+            Assert.That(HalOnlyFunctions(), Does.Contain("halSetFluidModel").And.Contain("halGetFluidModel").And.Contain("halGetRollingResistance"));
             Assert.That(HalOnlyConstants(), Does.Contain("HAL_DEFAULT"));
         }
 

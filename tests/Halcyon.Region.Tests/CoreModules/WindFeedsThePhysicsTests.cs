@@ -75,6 +75,45 @@ namespace Halcyon.Region.Tests.CoreModules
             }
         }
 
+        /// <summary>
+        /// ConfigurableWind's defaults are Zephyr's (brief 81): its field now reaches every light object, so a mean of 5 and a variation of 5 (up to 11.7 m/s) would slide a 6 kg box; a grid that set its own
+        /// values keeps them. With no section at all and with an empty one the plugin has the same low wind.
+        /// </summary>
+        [Test]
+        public void ConfigurableWindDefaultsToZephyrsLowWindAndAGridsOwnValuesStay()
+        {
+            ConfigurableWind none = new ConfigurableWind();
+            Assert.That(none.WindParamGet("avgStrength"), Is.EqualTo(1.5f), "no section: the field's own default");
+            Assert.That(none.WindParamGet("varStrength"), Is.EqualTo(0.4f));
+
+            ConfigurableWind empty = new ConfigurableWind();
+            empty.WindConfig(null, WindSection());
+            Assert.That(empty.WindParamGet("avgStrength"), Is.EqualTo(1.5f), "an empty section");
+            Assert.That(empty.WindParamGet("varStrength"), Is.EqualTo(0.4f));
+
+            ConfigurableWind own = new ConfigurableWind();
+            own.WindConfig(null, WindSection(("avg_strength", "5"), ("var_strength", "5")));
+            Assert.That(own.WindParamGet("avgStrength"), Is.EqualTo(5f), "a grid that set its own values keeps them");
+            Assert.That(own.WindParamGet("varStrength"), Is.EqualTo(5f));
+        }
+
+        /// <summary>The defaults of ConfigurableWind and ZephyrWind are one number each, so that they cannot part again.</summary>
+        [Test]
+        public void ConfigurableWindAndZephyrShareTheirDefaults()
+        {
+            Assert.That(ConfigurableWind.DefaultAvgStrength, Is.EqualTo(ZephyrWind.DefaultAvgWindStrength));
+            Assert.That(ConfigurableWind.DefaultVarStrength, Is.EqualTo(ZephyrWind.DefaultVarWindStrength));
+        }
+
+        /// <summary>SimpleRandomWind's default strength is 1: each component is -1 to 1, a field of at most 1.42 m/s, under Zephyr's high end of 2 m/s, so it stays.</summary>
+        [Test]
+        public void SimpleRandomWindDefaultsToAStrengthOfOneUnderZephyrsHighEnd()
+        {
+            SimpleRandomWind plugin = new SimpleRandomWind();
+            Assert.That(plugin.WindParamGet("strength"), Is.EqualTo(1f));
+            Assert.That(plugin.WindParamGet("strength") * Math.Sqrt(2.0), Is.LessThan(ZephyrWind.DefaultAvgWindStrength + ZephyrWind.DefaultVarWindStrength * 1.33), "the plugin's largest speed");
+        }
+
         [Test]
         public void SimpleRandomWindFeedsItsFieldToThePhysicsAloftAsAtTheGround()
         {
