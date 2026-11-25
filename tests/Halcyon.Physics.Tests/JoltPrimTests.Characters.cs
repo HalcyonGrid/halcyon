@@ -49,11 +49,11 @@ namespace Halcyon.Physics.Tests
         /// </summary>
         private static readonly Material Heavy = new Material(Material.WOOD.StaticFriction, Material.WOOD.DynamicFriction, 0f, 1.0e6f);
 
-        private JoltCharacter AddAvatar(Vector3 position, bool flying = false, float mass = 0f)
+        private JoltCharacter AddAvatar(Vector3 position, bool flying = false, float mass = 0f, float hipHeight = 0f)
         {
             // The simulator passes a size of (0, 0, height) and the mass of the sliders (0: the default appearance's).
             System.Threading.Tasks.Task<JoltCharacter> add = System.Threading.Tasks.Task.Run(
-                () => m_scene.AddAvatar("Test Avatar", position, Quaternion.Identity, new Vector3(0f, 0f, AvatarHeight), flying, Vector3.Zero, mass));
+                () => m_scene.AddAvatar("Test Avatar", position, Quaternion.Identity, new Vector3(0f, 0f, AvatarHeight), flying, Vector3.Zero, mass, hipHeight));
             Assert.That(add.Wait(10000), Is.True, "AddAvatar did not finish");
 
             JoltCharacter avatar = add.Result;

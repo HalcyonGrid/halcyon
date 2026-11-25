@@ -78,7 +78,8 @@ namespace Halcyon.Physics
         /// </summary>
         private const float CONTROLLER_MASS = 0.001f;
         private const float MIN_FORCE_MAG_BEFORE_ZEROING_SQUARED = 0.00625f;
-        private const float STEP_OFFSET = 0.45f;
+        /// <summary>How far down the controller sticks to the floor (a step down), m: unchanged. The step up is the hip height's third (<see cref="StepUpHeight"/>).</summary>
+        private const float STEP_DOWN = 0.45f;
         private const float ACCELERATION_COMPARISON_TOLERANCE = 0.006f;
 
         /// <summary>
@@ -136,17 +137,29 @@ namespace Halcyon.Physics
         /// </summary>
         private static readonly object TerrainKey = new object();
 
-        /// <summary>
-        /// The PhysX controller's step offset, up and down: Jolt's stair walking and floor sticking
-        /// are its up and down passes. The binding's defaults are along Y, which is not up here.
-        /// </summary>
-        private static readonly ExtendedUpdateSettings UPDATE_SETTINGS = new ExtendedUpdateSettings
-        {
-            StickToFloorStepDown = new System.Numerics.Vector3(0f, 0f, -STEP_OFFSET),
-            WalkStairsStepUp = new System.Numerics.Vector3(0f, 0f, STEP_OFFSET),
-        };
-
         private JoltScene _scene;
+
+        /// <summary>The hip joint's height above the sole, m (ADR physics/0007 item 8): the step-up is a third of it and a jump rises half of it. The middle sliders' until told.</summary>
+        private float _hipHeight;
+
+        /// <summary>The step-up the stair walking is asked for: 0.33 L (ADR physics/0007 item 8). The capsule's rounded foot climbs a sharp edge by itself a little more (r (1 - cos 65 degrees) = 0.115 m, measured: the highest step climbed is about 0.33 L + 0.12).</summary>
+        private float StepUpHeight { get { return Halcyon.Framework.AvatarBody.StepUp(_hipHeight); } }
+
+        /// <summary>
+        /// Jolt's stair walking and floor sticking are the controller's up and down passes; the binding's defaults are along Y, which is not up here. The step up is the avatar's own (0.33 L), the step
+        /// down the old 0.45 m.
+        /// </summary>
+        private ExtendedUpdateSettings UpdateSettings
+        {
+            get
+            {
+                return new ExtendedUpdateSettings
+                {
+                    StickToFloorStepDown = new System.Numerics.Vector3(0f, 0f, -STEP_DOWN),
+                    WalkStairsStepUp = new System.Numerics.Vector3(0f, 0f, StepUpHeight),
+                };
+            }
+        }
         private CharacterVirtual _character;
         private BodyID _innerBody;
 
@@ -293,9 +306,10 @@ namespace Halcyon.Physics
 
         public JoltCharacter(JoltScene scene, float height, float radius,
             LibreMetaverse.Vector3 position, LibreMetaverse.Quaternion rotation,
-            bool flying, LibreMetaverse.Vector3 initialVelocity, float massKg = 0f)
+            bool flying, LibreMetaverse.Vector3 initialVelocity, float massKg = 0f, float hipHeight = 0f)
         {
             _scene = scene;
+            _hipHeight = hipHeight > 0f ? hipHeight : Halcyon.Framework.AvatarBody.HipHeight(null);
             _rideOnBehavior = new CharacterRideOnBehavior(scene);
 
             _radius = Math.Max(radius, 0.2f);
@@ -582,6 +596,41 @@ namespace Halcyon.Physics
                 if (!(value > 0f) || float.IsInfinity(value)) return;
                 _mass = value;     // a float write is atomic; the physics thread reads it where it needs it
             }
+        }
+
+        /// <summary>The magnitude of the region's gravity, m/s^2: what the gait and the jump of an avatar are computed with (ADR physics/0007 item 8).</summary>
+        public static float GravityMagnitude
+        {
+            get { return Math.Abs(Settings.Instance.Gravity); }
+        }
+
+        /// <summary>The hip joint's height above the sole in metres (ADR physics/0007 item 8): the step-up is a third of it, a jump rises half of it. A shape changed in a session sets it again.</summary>
+        public float HipHeight
+        {
+            get { return _hipHeight; }
+            set
+            {
+                if (!(value > 0f) || float.IsInfinity(value)) return;
+                _hipHeight = value;
+            }
+        }
+
+        /// <summary>
+        /// A jump: the avatar leaves the ground at the given speed (sqrt(2 g x 0.5 L) for a jump of half the hip height, <see cref="Halcyon.Framework.AvatarBody.JumpSpeed"/>) and is then the
+        /// air's and gravity's: an impulse, not a target held for as long as a viewer repeats the key. It does nothing for an avatar that is not on the ground, or flying, or already rising.
+        /// </summary>
+        public void Jump(float takeOffSpeed)
+        {
+            if (!(takeOffSpeed > 0f)) return;
+            _scene.QueueCommand(new Commands.GenericSyncCmd((JoltScene scene) =>
+            {
+                if (_disposed || _flying || !_collidingGround || _vForces.Z > 0.1f || _vGravity.Z < -0.5f) return;
+                // The move that follows takes a step of gravity off the speed before the avatar moves: it is given back, so that the jump leaves the ground at the speed asked for.
+                _vForces = _vForces.WithZ(takeOffSpeed + Math.Abs(Settings.Instance.Gravity) * MIN_TIMESTEP);
+                _collidingGround = false;
+                _colliding = false;
+                _lastGroundContactTicks = 0;
+            }));
         }
 
         public LibreMetaverse.Vector3 Force
@@ -957,7 +1006,7 @@ namespace Halcyon.Physics
 
             _hits.Clear();
             _character.LinearVelocity = velocity;
-            _character.ExtendedUpdate(seconds, UPDATE_SETTINGS, JoltWorld.MovingLayer, _scene.World.System);
+            _character.ExtendedUpdate(seconds, UpdateSettings, JoltWorld.MovingLayer, _scene.World.System);
 
             AddAvatarsTouched(PhysUtil.OmvVectorToJolt(displacement));
             PlaceInnerBody(false);

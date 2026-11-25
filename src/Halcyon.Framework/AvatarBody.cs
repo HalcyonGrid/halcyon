@@ -96,6 +96,50 @@ namespace Halcyon.Framework
             return MassOf(HeightWithoutShoes(visualParams), BodyMassIndex(visualParams));
         }
 
+        // ---- gait (ADR physics/0007 item 8) ----
+
+        /// <summary>
+        /// The leg bones of the viewer's skeleton (<c>avatar_skeleton.xml</c>: the knee 0.491 m under the hip, the ankle 0.468 m under the knee, the sole 0.061 m under the ankle) and how the
+        /// two parameters that scale them lengthen them (<c>avatar_lad.xml</c>: id 33 Height 0.1 of the thigh and shin per unit over -2.3 to 2, id 692 Leg Length 0.2 per unit over -1 to 1).
+        /// A test rebuilds the hip height from both files.
+        /// </summary>
+        private const float THIGH = 0.491f, SHIN = 0.468f, SOLE = 0.061f;
+
+        /// <summary>The hip joint's height above the sole, in metres (L): 0.61 to 1.40, 1.006 at the middle sliders. It is 0.6076 + 0.4124 p25 + 0.3836 p125.</summary>
+        public static float HipHeight(byte[] visualParams)
+        {
+            float height = -2.3f + 4.3f * Slider(visualParams, BodyHeight);
+            float legs = -1f + 2f * Slider(visualParams, LegLength);
+            return SOLE + (THIGH + SHIN) * (1f + 0.1f * height + 0.2f * legs);
+        }
+
+        /// <summary>The walking speed by the Froude relation, v = sqrt(0.25 g L) (Donelan and Kram 1997), in metres a second: 1.57 at the middle sliders.</summary>
+        public static float WalkSpeed(float hipHeight, float gravity)
+        {
+            return (float)Math.Sqrt(0.25f * Math.Abs(gravity) * hipHeight);
+        }
+
+        /// <summary>Running is twice the walk: a Froude number of 1.0, above the walk-to-run transition at 0.5.</summary>
+        public static float RunSpeed(float hipHeight, float gravity)
+        {
+            return 2f * WalkSpeed(hipHeight, gravity);
+        }
+
+        /// <summary>Flying keeps the speed it has had (0.03 x 128 x 4 m/s), no longer tied to the walk.</summary>
+        public const float FlySpeed = 0.03f * 128f * 4f;
+
+        /// <summary>The take-off speed of a jump of half the hip height, sqrt(2 g x 0.5 L): 3.14 m/s and 0.50 m at the middle sliders.</summary>
+        public static float JumpSpeed(float hipHeight, float gravity)
+        {
+            return (float)Math.Sqrt(2f * Math.Abs(gravity) * 0.5f * hipHeight);
+        }
+
+        /// <summary>The highest step the avatar walks up, a third of the hip height: 0.33 m at the middle sliders.</summary>
+        public static float StepUp(float hipHeight)
+        {
+            return 0.33f * hipHeight;
+        }
+
         /// <summary>The mass of the default appearance, which an avatar has until its first appearance message.</summary>
         public static float DefaultMass
         {

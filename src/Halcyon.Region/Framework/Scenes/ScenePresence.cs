@@ -277,7 +277,20 @@ namespace Halcyon.Region.Framework.Scenes
         {
             JoltCharacter pa = PhysicsActor;
             if (pa != null && !IsChildAgent)
+            {
                 pa.Mass = AvatarMass;
+                pa.HipHeight = AvatarHipHeight;
+            }
+        }
+
+        /// <summary>The hip joint's height above the sole in metres, from the sliders (ADR physics/0007 item 8): what the walk, the jump and the step-up scale with.</summary>
+        public float AvatarHipHeight
+        {
+            get
+            {
+                AvatarAppearance appearance = m_appearance;
+                return appearance != null ? appearance.HipHeight : AvatarBody.HipHeight(null);
+            }
         }
 
         public AgentPreferencesData m_agentPrefs;
@@ -1654,6 +1667,7 @@ namespace Halcyon.Region.Framework.Scenes
             {
                 pa.Size = new Vector3(0f, 0f, m_avHeight);
                 pa.Mass = AvatarMass;
+                pa.HipHeight = AvatarHipHeight;
             }
         }
 
@@ -3413,6 +3427,38 @@ namespace Halcyon.Region.Framework.Scenes
             TrySetMovementAnimation(movementAnimation);
         }
 
+        /// <summary>The share of the movement vector's direction that is up above which the jump key is taken to be down (the old rule: 2 of the walk's 3.84 m/s, 0.52).</summary>
+        private const float JUMP_KEY_SHARE = 2.0f / 3.84f;
+
+        /// <summary>
+        /// What a movement asks of the physics character (ADR physics/0007 item 8): the target velocity and a jump's take-off speed. Walking is sqrt(0.25 g L) for the avatar's hip height L (the character
+        /// runs at twice that), flying the constant 15.36 m/s, both times a bot's speed modifier as the old walk was; a jump is a take-off speed of sqrt(2 g x 0.5 L) of its own, asked for when the key is down
+        /// on the ground (or a bot is told to jump), and no vertical target is held: a walker's target is along the ground.
+        /// </summary>
+        public Vector3 GaitTarget(Vector3 vec, Quaternion rotation, bool flying, bool onGround, out float jumpSpeed)
+        {
+            jumpSpeed = 0f;
+            Vector3 direc = vec * rotation;
+            float length = direc.Length();
+            if (!(length > 0f)) direc = Vector3.Zero; else direc /= length;
+
+            float gravity = JoltCharacter.GravityMagnitude;
+            float hip = AvatarHipHeight;
+            if (flying)
+                return direc * (AvatarBody.FlySpeed * m_speedModifier);
+
+            if ((onGround && direc.Z > JUMP_KEY_SHARE) || m_shouldJump)
+            {
+                jumpSpeed = AvatarBody.JumpSpeed(hip, gravity);
+                m_shouldJump = false;
+            }
+
+            Vector3 along = direc.WithZ(0f);
+            float alongLength = along.Length();
+            if (!(alongLength > 0f)) return Vector3.Zero;
+            return along / alongLength * (AvatarBody.WalkSpeed(hip, gravity) * m_speedModifier);
+        }
+
         /// <summary>
         /// Rotate the avatar to the given rotation and apply a movement in the given relative vector
         /// </summary>
@@ -3429,34 +3475,17 @@ namespace Halcyon.Region.Framework.Scenes
             m_perfMonMS = Environment.TickCount;
 
             m_rotation = rotation;
-            Vector3 direc = vec * rotation;
-            direc = Vector3.Normalize(direc);
-
-            direc *= 0.03f * 128f * m_speedModifier;
             JoltCharacter pa = PhysicsActor;
-            if (pa != null)
+            bool flying = pa != null && pa.Flying;
+            bool onGround = pa != null && !pa.Flying && pa.IsColliding;
+            Vector3 direc = GaitTarget(vec, rotation, flying, onGround, out float jumpSpeed);
+            if (pa != null && jumpSpeed > 0f)
             {
-                if (pa.Flying)
-                {
-                    direc *= 4;
-                }
-                else
-                {
-                    if (!pa.Flying && pa.IsColliding || m_shouldJump)
-                    {
-                        if (direc.Z > 2.0f || m_shouldJump)
-                        {
-                            if (m_shouldJump)
-                                direc = direc.WithZ(Math.Max(direc.Z, 2.8f));
-                            m_shouldJump = false;
-                            direc = direc.WithZ(direc.Z * 3);
-                            m_animPersistUntil = 0;    // abort any timed animation
-                            if (m_movementAnimation != "JUMP")
-                                TrySetMovementAnimation("PREJUMP");
-                            TrySetMovementAnimation("JUMP");
-                        }
-                    }
-                }
+                pa.Jump(jumpSpeed);
+                m_animPersistUntil = 0;    // abort any timed animation
+                if (m_movementAnimation != "JUMP")
+                    TrySetMovementAnimation("PREJUMP");
+                TrySetMovementAnimation("JUMP");
             }
 
             lock (m_forcesList)
@@ -4672,7 +4701,7 @@ namespace Halcyon.Region.Framework.Scenes
             LibreMetaverse.Quaternion pRot = Rotation;
             JoltCharacter pa = scene.AddAvatar(Firstname + "." + Lastname, pVec, pRot,
                                                 new Vector3(0, 0, m_avHeight), isFlying,
-                                                Velocity, AvatarMass);
+                                                Velocity, AvatarMass, AvatarHipHeight);
 
             PhysicsActor = pa;
 

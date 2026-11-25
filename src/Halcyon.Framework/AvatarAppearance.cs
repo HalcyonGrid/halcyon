@@ -117,6 +117,12 @@ namespace Halcyon.Framework
             get { return AvatarBody.Mass(m_visualparams); }
         }
 
+        /// <summary>The hip joint's height above the sole in metres, from the sliders (<see cref="AvatarBody.HipHeight"/>): what the gait, the jump and the step-up scale with.</summary>
+        public virtual float HipHeight
+        {
+            get { return AvatarBody.HipHeight(m_visualparams); }
+        }
+
         public virtual float HipOffset
         {
             get { return m_hipOffset; }
