@@ -1,6 +1,6 @@
 # 0010. `hal*` and `HAL_*` are compiler aliases of the `iw*` functions and `IW_*` constants
 
-- Status: Accepted
+- Status: Accepted. Amended 2026-11-24 (Proposed: the owner accepts), see "Amendment 2026-11-24" at the end
 - Date: 2026-11-16 (decided 2026-11-12, owner)
 
 ## Context
@@ -54,3 +54,40 @@ Halcyon.
 - The function and constant sets are equal to the branch's: every `iw` name in `Defaults.SystemMethods` and every `IW_` constant in
   `DefaultConstants.Constants` maps to a name in the branch, except the typo `halIntRange` in the branch's `funcs.txt` (its
   `Defaults.cs` says `halIntRandRange`).
+
+## Amendment 2026-11-24 (Proposed: the owner accepts)
+
+The text above is unchanged. This section adds to it; where the two disagree, this section rules. Cause: the owner decided on 2026-11-24 that "the `iw` prefix is on a retirement
+path" and that new LSL functions and constants take the `hal` / `HAL_` prefix. The wind and air controls of ADR physics/0007 (decision 6, "Script control") are the first such
+functions, and the decision above knows `hal` names only as aliases.
+
+### What is added
+
+1. **A new function or constant may be defined under its `hal` / `HAL_` name alone**, with no `iw` original and no alias. It is an ordinary system function or constant of the
+   tables (`ISystemAPI`, the shim and `Defaults.SystemMethods`; `DefaultConstants.Constants`) whose name starts `hal` followed by an upper-case letter, or `HAL_`. Nothing in the
+   compiler changes: `HalAliases` matches only `iw` and `IW_` names, so it gives such a name no alias, and `SymbolTable` and `BytecodeGenerator` already define any system name they
+   are given. Points 2 and 5 above stay true of the existing 81 functions and 85 constants; the sentence in point 3 that "a function or constant added later gets its alias" no
+   longer applies, because no `iw` name is added (item 3 below).
+2. **The guard test is to treat a `hal`-only name as legitimate, and to guard the new rules.** Today `NoHalNameExistsThatTheBranchDidNotHave` derives its names from the `iw`
+   functions and `IW_` constants, so a `hal`-only function is outside it and passes unnoticed; point 3 above and the test's name no longer describe the rule. A later brief is to
+   change it so that it: (a) keeps the check that the branch's 81 and 85 names are all aliases; (b) fails on any `iw` function or `IW_` constant that is not in a fixed list of
+   today's, which makes item 3 a rule the build enforces; (c) accepts a `hal`-only name, and requires it to start `hal` + an upper-case letter or `HAL_`; (d) fails when a
+   `hal`-only name equals the alias of an `iw` name (the name would be defined twice). `ALlFunctionIsNotGivenAHalName` (an `ll` function has no `hal` alias) is unchanged. Two other
+   checks look only at some prefixes (`ScriptRunHarness` logs calls of `ll*` and `iw*`; `EveryHalcyonOnlyFunctionAndItsHalAliasIsInTheFile` lists `iw*` and `bot*`) and are to take
+   the `hal*` names too. This amendment changes none of them.
+3. **No `iw` name is added from now on**, function or constant.
+4. **The existing `iw*` names and `IW_*` constants keep working, as point 4 above says, with no warning.** Their retirement is a direction, nothing more: this amendment sets no
+   schedule, no deprecation warning and no removal version, because the owner has not decided any. Point 4's "no deprecation" stands until the owner decides otherwise.
+5. **Whether `llWind` gets a `hal` spelling is open.** The options: (A) none: `llWind` stays the one name, as every `ll` function does (point 5 above); (B) a `halWind` that is a
+   second name of the same call, an exception to point 5, so that a script using the new `hal` controls can use `hal` names throughout; (C) a `halWind` that is a new function
+   with a meaning of its own, if the owner wants something `llWind` cannot return. Only this: A costs nothing and keeps point 5 whole.
+
+### Owner questions
+
+1. Is there to be a schedule for retiring `iw`: a deprecation warning, a date, a removal version? Not decided. The freeze rule applies: after 10.0 a removal of the `iw` names
+   is a breaking change that costs a major version.
+2. Does `llWind` get a `hal` spelling, and which of A, B or C in item 5?
+
+### Acceptance
+
+Accepted by the owner: ______ (date) ______ (any change to items 1 to 5)
