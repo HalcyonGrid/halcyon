@@ -1311,9 +1311,54 @@ namespace Halcyon.Region.Framework.Scenes
             set
             {
                 m_textColor = Util.DeserializeColor(value);
+                m_ownTextColorRead = true;
             }
 
         }
+
+        // An archive made by OpenSim writes the hover text colour as <Color><R/><G/><B/><A/></Color>, the alpha as Halcyon keeps it (255 minus the text's transparency); Halcyon
+        // writes XmlColorType. The OpenSim element is read, never written: DoPostDeserializationCleanups applies it only when the part held no XmlColorType (Halcyon's own wins).
+        private bool m_ownTextColorRead;
+        private Color? m_importedTextColor;
+
+        /// <summary>The channels of OpenSim's <c>Color</c> element, as text: the part is read by XmlSerializer, which throws out of a number property that cannot take its text, and the whole object would be lost for one odd element.</summary>
+        public sealed class ImportedColorElement
+        {
+            public string R { get; set; }
+            public string G { get; set; }
+            public string B { get; set; }
+            public string A { get; set; }
+
+            internal Color? ToColor()
+            {
+                if (TryChannel(A, out int a) && TryChannel(R, out int r) && TryChannel(G, out int g) && TryChannel(B, out int b))
+                    return Color.FromArgb(a, r, g, b);
+                return null;
+            }
+
+            private static bool TryChannel(string text, out int channel)
+            {
+                return int.TryParse(text, System.Globalization.NumberStyles.Integer, System.Globalization.CultureInfo.InvariantCulture, out channel) && channel >= 0 && channel <= 255;
+            }
+        }
+
+        [XmlElement("Color")]
+        public ImportedColorElement ImportedTextColor
+        {
+            get
+            {
+                return new ImportedColorElement
+                {
+                    R = m_textColor.R.ToString(System.Globalization.CultureInfo.InvariantCulture),
+                    G = m_textColor.G.ToString(System.Globalization.CultureInfo.InvariantCulture),
+                    B = m_textColor.B.ToString(System.Globalization.CultureInfo.InvariantCulture),
+                    A = m_textColor.A.ToString(System.Globalization.CultureInfo.InvariantCulture),
+                };
+            }
+            set { m_importedTextColor = value?.ToColor(); }
+        }
+
+        public bool ShouldSerializeImportedTextColor() { return false; }
 
         public string Text
         {
@@ -2511,6 +2556,11 @@ namespace Halcyon.Region.Framework.Scenes
         public void DoPostDeserializationCleanups(UUID fromUserInventoryItemId)
         {
             this.m_fromUserInventoryItemID = fromUserInventoryItemId;
+
+            // OpenSim's hover text colour, when the part has no colour of Halcyon's own (see ImportedTextColor).
+            if (m_importedTextColor.HasValue && !m_ownTextColorRead)
+                m_textColor = m_importedTextColor.Value;
+            m_importedTextColor = null;
 
             // The type an OpenSim archive carries on the part (see ImportedPhysicsShapeType): Prim is the default, so a shape that names another is Halcyon's own and wins.
             if (m_importedPhysicsShapeType.HasValue && Shape != null && Shape.PreferredPhysicsShape == PhysicsShapeType.Prim
