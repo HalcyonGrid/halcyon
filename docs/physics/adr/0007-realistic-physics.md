@@ -386,3 +386,90 @@ owner checks the look in Part 3.
 
 **`llPushObject` on an avatar** keeps its energy rule; the speed it gives is the impulse over the avatar's real mass, so a 70 kg avatar moves about seven times less than the
 10 kg one did. Riding is unchanged (check 19 of `docs/physics-validation.md` must still hold with the real weight on a 1000 kg platform, a 50 kg raft and a 2 kg board: 79b).
+
+### 10. How far Second Life is from reality: the comparison
+
+Second Life's column is what earlier checks measured (briefs 72 to 76, physics/0005's amendments) or "not measured"; check `79-air-water` (Part 2) fills the air, water, wind and
+roll rows when it runs. The real world's is item 1's (with its unsourced marks). "Last release" is v0.9.45 read from its constants; "today" is this branch's readings above.
+Part 3 copies this table into `docs/physics-validation.md`.
+
+| Quantity | Second Life | Real world | Halcyon last release | Halcyon today | Halcyon after |
+| --- | --- | --- | --- | --- | --- |
+| Mass unit of `llGetMass` | kg / 100 (measured) | - | kg | kg | kg (reading a) |
+| Preset densities | 1000 for every preset (measured) | wood 350 to 1080, stone 2000 to 3000, steel 7700 to 7850, glass 2500, rubber 1000 to 1700 | stone 2400, metal 2700, glass 2500, wood 1000, flesh 1400, plastic 900, rubber 1100 | 1000 for every preset | item 2 |
+| Friction | not measured | static above dynamic, a pair property | static then dynamic (PhysX), averaged | dynamic only, averaged | static and dynamic per pair, geometric mean |
+| Wood box starts to slide on wood | not measured | atan(0.25 to 0.62): 14 to 32 deg | atan 0.6: 31.0 deg (from constants) | 30 deg | atan 0.5: 26.6 deg |
+| Wood ball from 2 m on the terrain, bounce | not measured | unsourced | e 0.275: 0.15 m (from constants) | 0.175 m | e 0.387: 0.30 m (computed) |
+| Spin limit | 62.8 rad/s (measured) | none | 28 | 28 | 100 |
+| 0.2 m wood ball sent at 3 m/s on the terrain | not measured | stops in 1.4 v^2 / (2 C_rr g) | damping only (from constants) | 10.8 m in 10 s, still 0.73 m/s, skidding | stops in 12.9 m (C_rr 0.05, unsourced) |
+| 1 m wood cube falls 200 m | not measured | 6.62 s (Cd 1.05, unsourced) | about 6.4 s (damping) | 6.52 s | about 6.6 s (S4: the model within 1% of the analytic fall) |
+| A falling body's terminal speed | not measured | where 1/2 rho Cd A v^2 = m g | g / 0.02 = 490 m/s | 490, held at 500 | from the drag |
+| Lift, the arrow's turn, Magnus, wind on objects | not measured (Part 2) | yes | none | none | the face model |
+| Buoyancy in the sea, air buoyancy | not measured (Part 2) | Archimedes | none | none | Jolt's buoyancy fed by reading j; a gravity factor |
+| Avatar mass | `llGetObjectMass` 0.9443 x height in its unit (measured); physics not measured | 55 to 80 kg (unsourced) | physics about 10 kg | physics about 10 kg, scripts 94.43 kg a metre | BMI x H^2: 67.8 kg at the middle sliders, for both |
+| Avatar's push | not measured | the grip mu m g, about 400 to 550 N (unsourced) | 100 x the mass per move, no speed bound | 500 N per m/s, at most the avatar's speed | mu_s m g, at most the avatar's speed |
+| Walk | not measured | Froude 0.25: 1.47 m/s at L 0.88 | 3.84 m/s asked | 3.86 achieved (viewer 3.2) | 1.57 m/s at the middle |
+| Run | not measured | above Froude 0.5 | 7.68 m/s asked | 7.7 | 3.14 m/s |
+| Fly | not measured | - | 15.36 m/s asked | 15.36 | 15.36 |
+| Jump | not measured | 0.4 to 0.5 m (unsourced) | at least 8.4 m/s asked | the same (height not measured: 79b) | 3.14 m/s, 0.50 m at the middle |
+| Step-up | not measured | riser at most 0.18 m, a step about 0.3 (unsourced) | 0.45 m | 0.45 (0.5 climbed) | 0.33 m at the middle |
+| Avatar's terminal speed | not measured | 53 to 56 m/s (secondary) | 55 (clamp) | 55 (clamp) | 58 (drag) |
+| `llApplyImpulse` cap | not measured | none | 20000 | 20000 | none (500 m/s speed limit) |
+
+### 11. What content will notice (the upgrade note's text, written in Part 3)
+
+- Every physical object's mass changes with its material: a stone object is 2.7, a metal one 7.85 and a wooden one 0.6 times as heavy as today; scripts that scale by
+  `llGetMass()` are unaffected, **scripts that apply fixed numbers are unsupported** (decision 1).
+- A force or torque a script stored from the old mass (an `llSetForce` hover) is wrong until the script sets it again, and a region restart does not rerun `on_rez`.
+- `llApplyImpulse` has no magnitude cap any more; `llPushObject` moves an avatar about seven times less.
+- An attachment's `llGetMass`, and `llGetObjectMass` of an avatar, answer the avatar's computed mass (about 68 kg at the middle sliders), not 94.43 kg a metre of height.
+- Pushes, rolling, sliding, bouncing, walking speed and jumps change: a walk of about 1.6 m/s and a run of about 3.1 at the middle sliders, jumps of about 0.5 m where today's
+  reached several metres (79b measures both), balls that roll to a stop and spin up to 100 rad/s, objects that stick until they slip.
+- The step-up drops to about a third of the hip height (0.33 m at the middle sliders): prim stairs with tall risers can no longer be walked up.
+- Light objects feel the air and the wind; avatars feel them only while falling, and fall at about 58 m/s.
+- Physical objects float or sink in the sea by their material alone: hollow prims and linksets are not treated as enclosed, so a closed hull needs a scripted density or
+  `llSetBuoyancy`. Objects in the water drift with the current.
+- A scripted `llSetBuoyancy` overrides the physical buoyancy, and an object floating in the air by `llSetBuoyancy(1.0)` is moved by the wind unless its script opts it out.
+- The viewer's physics panel now sets density, friction and gravity (decision 10).
+
+### What this record supersedes in physics/0005
+
+By name: the **push decision** ("An avatar's push is bounded") **and its review-fix amendment** (the weight's speed-change rule is kept, as a solver guard, under item 9); the
+**density part of the units amendment** ("Every prim material has a density of 1000") **and that amendment's open unit decision** (reading a); the **avatar-mass amendment** (the
+94.43 kg a metre law, reading b); and **the open question of the calling-prim leftovers amendment, its item 3** (decision 10). The rest of physics/0005 stands.
+
+## Consequences
+
+- Part 3 implements this record in three briefs, as the brief plans: 79a the world (materials, pairs, air, sea, rolling, the spin limit, the stored-data fixes, the viewer's panel,
+  the hollow prim's mass), 79b the avatar (mass, push, gait, jump, step-up), 79c wind (the module, every plugin's field to the physics, borders, the sleep rule and cadence, the
+  `hal` controls). Each writes its tests red first from the spikes that pass, updates `docs/upgrading.md`, `docs/physics-validation.md` and the `docs/compatibility` rows, and ends
+  with an owner walk on the dev grid.
+- Second Life content tuned around Second Life's gaps (no buoyancy, no drag, 1000 kg/m^3 for everything) behaves differently, on purpose; check `79-air-water` records how far.
+- The physics costs more where things move: about 0.17 us a face a step for each body in the air model and nothing for a body asleep under the sleep rule (S6: 0.8 ms a step for 1250
+  bodies at 2 m/s).
+
+## For the owner
+
+1. **Unsourced numbers**, each used as stated: the cube's 1.05 and the plate's 1.17 in a primary source (NASA gives the plate 1.28); Cf 0.005; the hip-to-stature 0.53; every
+   restitution; the friction of stone, flesh, plastic, the terrain and the avatar's shoes; C_rr other than metal's and rubber's; the BMI weights 12, 5 and 3; the standing jump, the
+   stair riser and the comfortable step; flesh's density; Sawicki's C_L and the WHO classes as recalled (to re-read); Second Life's gravity multiplier range (recalled).
+2. **The hip height does not keep 0.53 of the height across the sliders** (item 8): the skeleton gives 0.49 to 0.62, 0.573 at the middle. Recommended: the skeleton's L, since it is
+   what the viewer animates; the alternative is L = 0.53 H whatever the legs look like.
+3. **The spin limit**: 100 rad/s at one collision step (recommended: Second Life's 62.8 has the same residual tunnelling), or 200 at two steps for about 50% more of Jolt's step.
+4. **The currents' default** (item 6): Zephyr's 1 to 3 m/s is strong for a sea; recommended low like the wind, and configurable.
+5. **`hal`-only functions under phlox ADR 0010** (reading i): the controls of item 6 need new functions that have no `iw` original. ADR 0010 defines `hal` names only as compiler
+   aliases of `iw` ones, and its guard test lists any `hal` name the 2018 branch did not have; a `hal`-only function cannot be added cleanly without amending it. Recommended: amend
+   ADR 0010 so that a new function may be defined under its `hal` name alone, with no `iw` alias; no `iw` name is added either way. Whether `llWind` gets a `hal` spelling is part of the same call.
+6. **Plastic at 1200** (acrylic, sourced) rather than the spike's 1050 (ABS, unsourced).
+7. **The gravity multiplier as a weight trim that buoyancy ignores** (item 2), and an object with a multiplier of 0 resting on the sea's surface.
+8. Found on the way, not decided here: JoltPhysicsSharp 2.23's `BodyInterface.ApplyBuoyancyImpulse` does nothing (S5); a 20-box stack jitters at one collision step and the height
+   field slows small fast balls (S2), both pre-existing.
+
+## Evidence
+
+- Spike code, `tests/Halcyon.Physics.Tests/Spike79/` (all `[Explicit]`, category `Spike79`): `S1RealPush.cs`, `S2SpinLimit.cs` and `S2SceneStack.cs`, `S3StaticFriction.cs`,
+  `AirModel.cs` and `S4Air.cs`, `S5Sea.cs` and `S5BuoyancyCall.cs`, `S6Wind.cs`, `HalcyonBefore.cs`, `SpikeWorld.cs` (the bare world), `ApiSurface.cs` (what the binding exposes).
+  Run one with `mise exec -- dotnet test tests/Halcyon.Physics.Tests --filter "FullyQualifiedName~Spike79"` and a detailed console logger; each prints its numbers.
+- The commits of brief 79 part 1 on its branch, one per spike and per section of this record.
+- The last release's constants: tag `v0.9.45`, `InWorldz/InWorldz.PhysxPhysics/Material.cs`, `PhysxActorFactory.cs`, `PhysxCharacter.cs`.
+- The visual parameters and the skeleton: the `avatar_lad.xml` and `avatar_skeleton.xml` LibreMetaverse ships; `AvatarAppearance.SetHeight`; Firestorm's `llkeyframewalkmotion.cpp`.
