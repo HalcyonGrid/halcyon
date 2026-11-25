@@ -198,3 +198,113 @@ sea is pushed up by its displaced water's weight against no weight of its own, r
 nothing as it surfaces, so it is not thrown out; not spiked: 79a tests it). Drag and wind ignore it too. When a scripted buoyancy is set (reading f), today's `DG = GM - B` stays the
 object's whole vertical rule. Decision 10 applies the multiplier through the viewer's panel and `llSetPhysicsMaterial` alike, with the same range and refusals, and the viewer's
 physics-data query answers the real multiplier instead of 1.0.
+
+### 3. The air model (S4)
+
+**The face model.** Every physical object that is not a vehicle, and an avatar while it falls, feels the air through its faces. A face is a flat plate of area A, outward normal n
+and centre r from the centre of mass. Its velocity into the air is u = v + w x r - wind. It feels **1/2 rho Cp A (u.n)^2 against its normal when u.n > 0** (its leeward side feels
+nothing) and **1/2 rho Cf A |u_t| u_t against its tangential velocity u_t**; the sum of the faces' forces is the drag and the lift, and the sum of r x F is the torque that turns an
+arrow point-first, damps a tumble and slows a spin. **Cp = 1.17** (the square plate's drag coefficient: one coefficient, never fitted per shape) and **Cf = 0.005** (unsourced).
+The faces are those of the object's **convex hulls** (each prim's physics shape, which Halcyon builds itself, merged per linkset; a box prim's six faces), capped at **48 faces a
+body**: the coarse sphere hull of S4 had 48 and landed 4.6% from the handbook's sphere, and the cost is about 0.17 us a face a step. A shape with more faces is reduced by merging
+nearly coplanar ones (to be built and measured in 79a). The faces and their areas are computed once per shape change, in the body's frame.
+
+**The Magnus force**: a body whose hull is nearly round (79a decides the test: the hull's extent along its axes within 10%) adds 1/2 rho A C_L |u|^2 along w x u, A its frontal
+area, with Sawicki's C_L (item 1). Other shapes get no separate Magnus term (their faces give what lift they give).
+
+**The atmosphere**: rho(h) of item 1, h the centre of mass's height above the region's water height; above 11 km the isothermal layer (Halcyon allows objects to 10 000 m, so the
+stratosphere is never reached today; the formula covers it). Drag uses the same density.
+
+**Air buoyancy** is applied as the body's gravity factor, not as a force each step: factor = GM - rho_air V / m, V the displacing volume of reading j; it is set again only when it
+moves by more than 0.1%, so a resting body is not woken. With a scripted buoyancy (reading f) and for vehicles, no air buoyancy.
+
+**Solver guards**: in one step the air's force never removes more than the body's speed relative to the air, and its torque never turns the body faster than its own spin or the
+flow's speed over its reach (half its bounding diagonal), whichever is more. The guard never acted in S4's cases; it is there for the light, thin and fast shapes the spikes did not cover.
+
+**Jolt's default damping** (linear 0.02/s, angular 0.05/s, `JoltActorFactory`) is set to 0 for every body under the air model, so drag is not counted twice. **Vehicles are exempt
+from the model (decision 8)** and keep today's damping and today's wind and current handling in `VehicleDynamics` unchanged, as do bodies whose air a script has switched off (item
+6), which keep Jolt's damping too, so that a body out of the model behaves as it does today.
+
+**Avatars (decision 12)**: the drag and the wind act on an avatar only while it is falling: in the air and not flying. Its faces are its bounding box, `llGetAgentSize`'s
+0.45 x 0.6 x height, upright (the physics character does not turn); with Cp 1.17 a 70 kg avatar of 1.8 m reaches 58 m/s (S4), against a skydiver's 53 to 56: **its terminal velocity
+comes from the drag, and `TERMINAL_VELOCITY_GRAVITY` (55 m/s) is removed** (as a clamp below the model's own 58 it would bite first). **A jump's airborne phase** is "falling" too and
+gets the same drag; at a jump's few m/s the drag is under 1% of the weight (1/2 x 1.225 x 1.17 x 0.27 x 5^2 = 4.8 N against 686 N), so a jump's height does not change measurably.
+The wind does push a jumping avatar sideways by that small amount; standing, walking, running and flying are the person's alone.
+
+**What the model gets wrong, on purpose.** A flat plate's force always acts at its centre, so the model has no movement of the centre of pressure with the angle of attack: a plate
+exactly on edge does not flutter, and **lift on real wings and keels is wrong at small angles**: gliders will not fly properly and a keel boat will not sail close to the wind. The air
+does not shelter: a body behind a wall feels the same wind (decision 15 keeps the default low enough that this does not show).
+
+### 4. The sea (S5)
+
+**Seawater**: 1025 kg/m^3 and a dynamic viscosity of 1.08e-3 Pa s (item 1). The model's drag is pressure drag and does not use the viscosity; the viscosity is carried in the data so
+that a later fluid can use it.
+
+**The fluid is data (reading h).** The buoyancy and drag code takes a `Fluid`: density, dynamic viscosity, surface plane (a point and a normal) and velocity at a point. The region's
+water body supplies it: the density and viscosity of seawater, the plane z = `RegionSettings.WaterHeight` with the normal up, and the velocity from the region's currents
+(`RegionWaterCurrents`, interpolated as `VehicleDynamics.BuildWindData` does). No code reads 1025 or the water height for itself. Fresh water is not documented and nothing hinders it.
+
+**The displaced volume (reading j)** is the volume that has mass: each prim's volume as its own shape parameters give it (a hollow prim's hollowed volume), summed over a linkset,
+whatever its collision shape is. It is fed to Jolt as the buoyancy ratio **rho_sea x V_displacing / m** through **`Body.ApplyBuoyancyImpulse` under a body write lock**, each step,
+for every body under the sea surface or touching it; the binding's `BodyInterface` form does nothing (S5) and is not used. A box or cylinder hollowed to 0.94 or more has one solid hull
+and, today, a solid's mass: **79a computes its mass from the hollowed volume**, after which the ratio floats it by its material (S5: without the fix a wood box hollowed to 0.95
+sinks). With a scripted buoyancy (reading f), for vehicles and for avatars (reading e), no sea buoyancy.
+
+**Drag in the water** is **both** of S5's: Jolt's own terms in the buoyancy call at their documented values (linear 0.5, angular 0.01), which damp the heave the flat sea cannot
+radiate away, **and** the face model with seawater's density for the faces whose centres are under the surface, against the water's velocity, which gives the keel its sideways
+resistance (S5: 0.21 of a sideways push kept against 0.53 along) and makes a body **drift with the current**. Either alone failed S5 (Jolt's alone let a raft fall asleep short of its
+waterline; the faces alone left a block bobbing). A floating body is **not allowed to sleep while its submerged volume is changing** (79a states the rule; S5's raft slept 3.6 mm high).
+
+**Halcyon's sea is flat and has no waves.** Nothing but the current moves the water.
+
+### 5. The spin limit (S2) and rolling resistance
+
+**The spin limit rises from 28 to 100 rad/s**, at one collision step. A ball rolls without slip up to v / r = 100 (a 0.1 m ball to 10 m/s), stacks are unchanged, and the residual
+risk is the one S2 found for a long thin body spinning at the limit: a 1 m rod tunnelled a 0.1 m wall in 1 of 8 starts at 100 as at Second Life's 62.8. 200 rad/s needs two collision
+steps (6 of 8 tunnelled at one step), which cost about 50% more of Jolt's step for free bodies and more with contacts; that is the owner's option, not the default.
+
+**Rolling resistance**: a torque of **C_rr N r** against a body's rolling, N the contact's normal force and r the distance from the centre of mass to the contact, for every contact a
+round body rolls on. C_rr belongs to the pair and is the **larger** of the two sides' values (the softer surface deforms; a modelling choice, **unsourced**): metal 0.0012 (hardened
+steel on steel, sourced), rubber 0.012 (tyres on concrete, sourced), glass 0.001, stone 0.002, wood 0.005, plastic 0.005, flesh 0.05, terrain 0.05 (all **unsourced**). Under it a
+rolling body stops in (1 + I / (m r^2)) v^2 / (2 C_rr g): 1.4 times v^2 / (2 C_rr g) for a solid ball, 5/3 for a hollow one, because it carries the energy of its spin too. 79a tests
+the distances. Two pre-existing findings stay out of scope: the height field's losses on a small fast ball (S2), and a ball's kick at a metre line of the terrain (physics/0005).
+
+### 6. Wind (S6)
+
+**The wind is Zephyr's field as it is (decision 14)**: its three zones (currents under the water, ground up to the water height + the cell's highest terrain + its range, aloft above)
+and its bilinear interpolation in 16 m cells, as `VehicleDynamics.BuildWindData` reads them, is the air's velocity in the face model. No height profile is added.
+
+**The sleep rule**: a body asleep on something stays asleep while the wind's largest push on it, 1/2 rho Cp A_max |w|^2 with A_max its largest face, is less than what holds it,
+mu_s m g (C_rr m g for a round body); the rule is checked again after 2 s, or at once when the wind at the body changes by more than 0.25 m/s. A body the rule wakes is in the model
+like any other until Jolt puts it to sleep again. **The load cadence**: the air forces are applied every 1, 2, 4 or 8 steps, as an impulse of that many steps; the region doubles the
+interval when its physics frame overruns its budget and halves it when there is room again (79c sets the thresholds). S6 measured the change as at most 3% for balloons and 13% for
+a falling sheet at 8. **The interval in use shows in the region's metrics** (an observable gauge in the physics metrics class, `docs/metrics.md`, rule 14).
+
+**The default strength (decision 15): 1.0 to 2.0 m/s at the ground and aloft** (Zephyr `avg_strength` 1.5 and `var_strength` 0.4, `avg_direction` and `var_direction` as today).
+At 2 m/s nothing resting moved in S6 and falling light things drift (a balloon 8.8 m in 6 s, a falling sheet 0.3 m in 30 m). Today's 5 and 5 (up to 11.7 m/s) would slide a 6 kg box
+of 0.5 m at its peak. **The currents** stay Zephyr's (1 + 2 x an offset, up to 3 m/s) for now; they are not configurable today, and 79c makes their strength a setting with a
+low default too (the owner's decision 15 speaks of the wind; the same reasoning applies; **owner to confirm**).
+
+**The other two wind plugins** (ConfigurableWind, SimpleRandomWind) make a field for the viewer and do not feed the physics. **A region running one of them gets that field in the
+physics as well**: 79c hands every plugin's ground field to the physics, aloft equal to ground and no currents, so that the plugin chosen decides the wind the viewer shows and the
+physics feels alike; no plugin is refused.
+
+**Region borders**: each region's Zephyr runs on its own clock and terrain, so a balloon crossing a border meets the neighbour's field at once, a step in its wind. Recorded, not fixed
+(decision 14).
+
+**Script control, at two levels.** *Per object*, through `hal` functions and constants (reading i: see "For the owner"), stored in new `PhysicsProperties` members from 32:
+
+| Control | Default | Stored |
+| --- | --- | --- |
+| feels the wind (on or off; off also takes it out of the whole air model and keeps Jolt's damping) | on | 32 |
+| air pressure coefficient (a multiple of Cp) | 1 | 33 |
+| air skin friction (a multiple of Cf) | 1 | 34 |
+| Magnus (on or off) | on for a round body | 35 |
+| water drag (a multiple of both water drags) | 1 | 36 |
+| static friction (apart from the dynamic one) | the dynamic one | the existing `Material.StaticFriction` |
+| rolling resistance C_rr | the pair's | 37 |
+
+With the density (`llSetPhysicsMaterial`), the gravity multiplier and `llSetBuoyancy`, these are **the whole set of fine-tuning controls a script has (decision 11)**. *The wind itself*:
+the region's Zephyr settings (strength, variation, direction, rates) through the CLI and the admin API first (79c: a route of a running region, `regions:control`); scripted local
+sources (a fan, a gust) later and only if the cost allows, with permission rules like those for setting the environment. **Reading the wind stays `llWind`**; a `hal` spelling of it is
+the owner's call (phlox ADR 0010 gives `ll` functions no aliases).

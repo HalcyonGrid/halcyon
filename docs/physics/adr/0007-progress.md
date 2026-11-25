@@ -20,6 +20,9 @@ Run one spike: `mise exec -- dotnet test tests/Halcyon.Physics.Tests --filter "F
 ## ADR sections written
 
 - Context (decisions, readings, stored data), "What the spikes found", "Halcyon before".
+- Decision 1 (reference values), 2 (materials), 3 (air), 4 (sea), 5 (spin limit, rolling), 6 (wind).
+- Remaining: 7 (avatar mass), 8 (gait), 9 (push, caps), 10 (comparison table), 11 (what content notices), supersedes, consequences,
+  for the owner, evidence; then the line at the top of 0005, the README row, delete this file.
 
 Sources found (2026-11-24, web): ISA (ISO 2533:1975, U.S. Standard Atmosphere 1976, via Wikipedia's table); seawater at 20 C, S 35: 1024.75 kg/m^3,
 1.08e-3 Pa s, 1.05e-6 m^2/s (J&E Hall JEH-ES-02-006 Issue 01 06/19, citing Hill, The Sea, and Cox et al. 1970 Deep-Sea Res. 17:679); densities
