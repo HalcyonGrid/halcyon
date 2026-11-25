@@ -1,7 +1,7 @@
 # 0005. The PhysX behaviours the port kept are fixed
 
 > **ADR physics/0007 (Accepted, 2026-11-24) supersedes parts of this record**: the push decision and its review-fix amendment, the density part of the units amendment and
-> its open unit decision, the avatar-mass amendment, and item 3 of the calling-prim leftovers amendment. Until 0007 is accepted, this record stands as written.
+> its open unit decision, the avatar-mass amendment, and item 3 of the calling-prim leftovers amendment. Where this record disagrees with 0007 on those, 0007 rules; the rest of this record stands as written.
 
 - Status: Accepted
 - Date: 2026-11-18
