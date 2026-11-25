@@ -12,9 +12,11 @@ namespace Halcyon.Region.CoreModules.World.Archiver
 
     /// <summary>
     /// What a load did. <see cref="Failed"/>: the archive could not be read or applied and, if it failed while reading, the region was not changed (if it failed applying the terrain or settings after the point of no return the objects were not replaced but the terrain or settings may be) (the log has the exception). Otherwise the objects the archive
-    /// held, the objects that went into the region, and the assets restored and refused.
+    /// held, the objects that went into the region, and the assets restored and refused. <see cref="ObjectsSkippedNoCopy"/>: the objects left out because their contents hold an item without the
+    /// copy permission (a load that reassigns owners puts them in); <see cref="ObjectsAlreadyExisted"/>: the objects the region already held, left out. An object a filtered load or an unreadable
+    /// group left out is in neither.
     /// </summary>
-    public sealed record ArchiveLoadResult(int ObjectsInArchive, int ObjectsLoaded, int AssetsRestored, int AssetsFailed, bool Failed);
+    public sealed record ArchiveLoadResult(int ObjectsInArchive, int ObjectsLoaded, int AssetsRestored, int AssetsFailed, bool Failed, int ObjectsSkippedNoCopy = 0, int ObjectsAlreadyExisted = 0);
 
     /// <summary>One creator an archive's assets name, and how many assets.</summary>
     public sealed record ArchiveCreator(Guid Id, int Assets);

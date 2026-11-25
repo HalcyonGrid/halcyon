@@ -34,7 +34,7 @@ namespace Halcyon
     public sealed record ArchiveLoadDryRun(bool DryRun, string File, int ArchiveObjects, int ArchiveAssets, bool ReplacesTerrain, bool ReplacesSettings, int RegionObjects);
 
     /// <summary>The result of a finished load job.</summary>
-    public sealed record ArchiveLoadJobResult(string File, int ObjectsInArchive, int ObjectsLoaded, int AssetsRestored, int AssetsFailed);
+    public sealed record ArchiveLoadJobResult(string File, int ObjectsInArchive, int ObjectsLoaded, int AssetsRestored, int AssetsFailed, int ObjectsSkippedNoCopy, int ObjectsAlreadyExisted);
 
     /// <summary>The result of a finished save job.</summary>
     public sealed record ArchiveSaveJobResult(string File, int Objects, int AssetsFound, int AssetsMissing);
@@ -291,7 +291,7 @@ namespace Halcyon
                     {
                         ArchiveLoadResult result = archiver.LoadArchive(resolved.FullPath, reassign, skipErrors, allowed, job.Cancel, () => reachedCommit = job.TryCommit(),
                             (done, total) => job.Progress(done, total, "objects loaded"), ctx.Limits);
-                        return (object)new ArchiveLoadJobResult(file, result.ObjectsInArchive, result.ObjectsLoaded, result.AssetsRestored, result.AssetsFailed);
+                        return (object)new ArchiveLoadJobResult(file, result.ObjectsInArchive, result.ObjectsLoaded, result.AssetsRestored, result.AssetsFailed, result.ObjectsSkippedNoCopy, result.ObjectsAlreadyExisted);
                     }
                     catch (OperationCanceledException)
                     {
