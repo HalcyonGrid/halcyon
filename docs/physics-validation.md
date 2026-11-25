@@ -52,17 +52,20 @@ difference, it says so.
 
 5. **Sliding.** Put physical boxes of each material (stone, metal, glass, wood, flesh,
    plastic, rubber) on a tilted prim and on a slope of terrain. Jolt has one friction
-   coefficient where PhysX had separate static and dynamic ones. The port uses the dynamic
-   one, so objects start sliding a little earlier: every preset's static friction was 0.05 to
-   0.1 higher. Two materials together are averaged, as under PhysX.
-   *Tune:* the material presets in `Material.cs`; `llSetPhysicsMaterial` per object.
+   coefficient where PhysX had separate static and dynamic ones; the contact callback
+   chooses the pair's static value while the contact holds and its dynamic value once it slips
+   (brief 79a: see check 35), and two materials together are combined by the geometric mean
+   (a slippery side dominates), no longer averaged.
+   *Tune:* the material presets and the pair table in `Material.cs`; `llSetPhysicsMaterial` per object.
 6. **Bouncing.** Drop balls of each material from 2 m and 10 m. The combined bounciness is the
-   average of the two materials, as before, but bounce heights will differ somewhat. A bounce
+   geometric mean of the two materials' (brief 79a), and bounce heights differ from before. A bounce
    is a real end and start of a collision (`collision_end`, then `collision_start`).
    *Tune:* material presets, as above.
 7. **Spinning.** Use `llSetAngularVelocity`, `llApplyRotationalImpulse` and a spinning
-   physical object (a top, a wheel). The spin cap is 28 rad/s, as the PhysX engine set it.
-   Spin slows at the same damping (angular 0.05, linear 0.02).
+   physical object (a top, a wheel). The spin cap is 100 rad/s (brief 79a; it was 28, as the PhysX engine set it).
+   Spin slows by the air's drag on the body's faces (Jolt's damping is off for a body under the air model,
+   brief 79a: see check 39), and a round body that rolls slows by its rolling resistance (check 37).
+   Vehicles keep Jolt's damping (angular 0.05, linear 0.02).
    *Tune:* constants `MAX_ANGULAR_VELOCITY`, `DEFAULT_ANGULAR_DAMPING`,
    `DEFAULT_LINEAR_DAMPING` in `JoltActorFactory.cs`.
 8. **Very fast objects.** Push a physical object above 500 m/s (an `llApplyImpulse`
@@ -444,9 +447,9 @@ two of angular deflection).
 ## Should not have changed
 
 33. A quick check that these are as before: gravity (`gravity`, default -9.8), units, mass from
-    density (`llGetMass` on boxes of each material: **now the same for every material**, 125 kg for a
-    0.5 m cube, as in Second Life, where PRIM_MATERIAL changes the friction and bounce and not the
-    mass; only `llSetPhysicsMaterial`'s density changes it, 1 to 22587, a value outside is refused; brief 74),
+    density (`llGetMass` on boxes of each material: **the material's own density now** (check 34; for
+    brief 74 to brief 79 it was 1000 for every material, 125 kg for a 0.5 m cube, as in Second Life),
+    and `llSetPhysicsMaterial`'s density, 0.1 to 22587 (1 to 22587 before brief 79a), a value outside is refused),
     **a linkset's mass (brief 75; ADR physics/0005, Amendment 2026-11-24 (linkset mass)): the root's `llGetMass` and `llGetObjectMass(root key)` are the sum of the prims (three 0.5 m boxes: 375 kg),
     a child's `llGetMass` and `llGetObjectMass(child key)` are its own (125 kg), never infinity, and a density set from one prim's script is that prim's alone (the root's 5000: 875 kg, not 1875);**
     **an avatar's mass as a script reads it (brief 76; ADR physics/0005, Amendment 2026-11-24 (avatar mass)): `llGetObjectMass` of an avatar is 94.43 kg for each metre of its height from
@@ -459,3 +462,64 @@ two of angular deflection).
     each step and puts back what the step turned about the axis (a contact's torque), about the
     centre of mass, before anything reads the pose. Grabbing an object (mouse drag) still
     overrides its locks, as before.
+
+## Realistic physics: the world (brief 79a, ADR physics/0007)
+
+Halcyon's physics uses real SI numbers instead of Second Life's: materials have their own densities, friction has a static and a sliding value per pair of surfaces, the air and the sea act on
+objects, a ball rolls to a stop. Checks 5 to 9, 33 and the older numbers above describe the engine before this; where one disagrees with this section, this section is right. The avatar's mass,
+push, gait, jump and step-up and the wind are separate changes. The numbers and their sources (a number with no source found is marked unsourced in the record) are in
+[physics/adr/0007](physics/adr/0007-realistic-physics.md); what a script sees is in [upgrading.md](upgrading.md#lsl-behaviour-changes-realistic-physics-the-world-handoff-brief-79a).
+
+### How far Second Life is from reality
+
+The record's table (item 10). "Second Life" is what the earlier checks measured or "not measured"; "Real world" is the sourced value; "Halcyon after" is what this change gives (the avatar rows are the avatar change's).
+
+| Quantity | Second Life | Real world | Halcyon last release | Halcyon before this change | Halcyon after |
+| --- | --- | --- | --- | --- | --- |
+| Mass unit of `llGetMass` | kg / 100 (measured) | - | kg | kg | kg |
+| Preset densities, kg/m^3 | 1000 for every preset (measured) | wood 350 to 1080, stone 2000 to 3000, steel 7700 to 7850, glass 2500, rubber 1000 to 1700 | stone 2400, metal 2700, glass 2500, wood 1000, flesh 1400, plastic 900, rubber 1100 | 1000 for every preset | stone 2700, metal 7850, glass 2500, wood 600, flesh 1050, plastic 1200, rubber 1150, light 2500 |
+| Friction | not measured | static above dynamic, a pair property | static then dynamic (PhysX), averaged | dynamic only, averaged | static (slip under 0.03 m/s) and dynamic per pair, geometric mean |
+| A wood box on a wood ramp starts to slide at | not measured | atan(0.25 to 0.62): 14 to 32 degrees | 31.0 degrees (from constants) | 30 degrees | 26.6 degrees (atan 0.5; the test holds at 24 and slides at 29) |
+| A wood ball dropped 2 m on the terrain bounces | not measured | unsourced | 0.15 m (from constants) | 0.175 m | about 0.30 m (restitution 0.387, computed from the table) |
+| Spin limit | 62.8 rad/s (measured) | none | 28 | 28 | 100 |
+| A 0.2 m wood ball sent rolling at 3 m/s | not measured | stops in 1.4 v^2 / (2 C_rr g) | damping only | 10.8 m in 10 s, still 0.73 m/s | 12.9 m on a floor of C_rr 0.05 (measured on a prim floor; the terrain's triangles lose more) |
+| A 1 m wood cube falls 200 m | not measured | 6.62 s (Cd 1.05, unsourced) | about 6.4 s | 6.52 s | about 6.6 s (the model within 1% of the analytic fall) |
+| A falling body's terminal speed | not measured | where 1/2 rho Cd A v^2 = m g | g / 0.02 = 490 m/s | 490, held at 500 | from the drag: a 20 kg/m^3 cube 16.0 m/s (handbook 17.1), a 0.5 m ball of 50 21.6 m/s (23.8), a wood sheet flat 9.1 m/s |
+| Lift, the arrow's turn, Magnus, wind on objects | not measured | yes | none | none | the face model (a tilted sheet glides, an arrow turns point-first, a ball spun at 30 rad/s curves 2 m in a second); wind: the wind change |
+| Buoyancy in the sea, in the air | not measured | Archimedes | none | none | Jolt's buoyancy fed by the volume that has mass; a gravity factor in the air |
+| Avatar mass, push, walk, run, fly, jump, step-up, terminal speed | see the record | see the record | see the record | see the record | the avatar change |
+| `llApplyImpulse` cap | not measured | none | 20000 | 20000 | none (500 m/s speed limit) |
+
+### Checks
+
+34. **Mass by material.** Rez a 0.5 m physical cube of each material (Build, Edit, Object: Material) and read `llGetMass()` in a script. *Expect:* stone 337.5 kg, metal 981, glass 312.5, wood 75, flesh 131,
+    plastic 150, rubber 144, light 312.5 (the cube's 0.125 m^3 times the density). A stone object is 2.7 times a wooden one's mass. *Tune:* the densities in `Material.cs` (a rebuild).
+35. **Friction on a slope.** Tilt a wooden ramp a degree at a time with a wooden box on it. *Expect:* it holds until about 26.6 degrees and then slides, and a slide slows at about 3.9 m/s^2 (0.4 g). A wooden box
+    on a metal ramp holds to 31, a stone box on wood to 32, plastic on metal slides at 11. Rubber on the terrain grips to 45 degrees. *Tune:* the pair table and the combine rule in `Material.cs`; the slip
+    threshold `STATIC_SLIP_THRESHOLD` in `JoltScene.Contacts.cs`.
+36. **Bounce.** Drop a 0.2 m ball of each material 2 m onto the terrain and onto a slab of the same material. *Expect:* hard materials (glass, metal) bounce high on each other, wood about 0.3 m on the terrain,
+    flesh hardly at all. Every restitution is unsourced: this is a look, not a measurement. *Tune:* restitution in `Material.cs`.
+37. **Rolling.** Roll a 0.2 m ball along a long slab. *Expect:* it rolls to a stop, a soft floor (flesh, the terrain: C_rr 0.05) in about 13 m from 3 m/s, a metal ball on a metal slab (0.0012) far farther, a hollow
+    ball farther than a solid one for the same start. *Tune:* `Material.RollingResistance`. A ball on the terrain also loses speed to the height field's triangles; that is not the rolling resistance.
+38. **Spin.** Spin a ball with `llSetAngularVelocity` to 90 rad/s. *Expect:* it keeps it (it was held to 28) and a ball that rolls at 10 m/s on r = 0.1 does not skid. Above 100 it is held to 100.
+    *Tune:* `MAX_ANGULAR_VELOCITY` in `JoltActorFactory.cs`.
+39. **Falling in the air.** Drop a 1 m cube of density 20, a 1 m wooden sheet flat and tilted 10 degrees, and a sheet of a gram (0.25 x 0.25 x 0.002 m, density 8) from 200 m. *Expect:* the cube settles near 16 m/s,
+    the flat sheet at 9 m/s, the tilted sheet glides sideways as it falls (about 20 m in 50 m), the gram sheet drifts down slowly and stays finite; nothing flickers or flies off. A 1 m stone cube falls
+    200 m in about 6.5 s. *Tune:* `AIR_CP` and `AIR_CF` in `JoltPrim.air.cs`.
+40. **A spun ball curves.** Throw a ball 0.22 m across (density 40) at 20 m/s with a spin of 30 rad/s about the vertical. *Expect:* it curves about 2 m sideways in a second, the other way for the opposite spin and
+    straight with none.
+41. **An arrow.** Build a shaft with two fins at the tail and a heavy point and shoot it at 40 m/s with its axis 30 degrees off the line of flight. *Expect:* it turns point-first and flies along its axis within
+    a third of a second, with a small weathercock wobble.
+42. **The thin air.** Rez a body of 1 kg per cubic metre at 500 m, at 2000 m and at 3000 m above the water. *Expect:* it rises below about 2064 m and sinks above it; a balloon of 0.1 kg/m^3 rises at about 4 m/s.
+    A body of 600 kg/m^3 does not notice.
+43. **The sea.** Drop blocks into the region's water: wood (600), plastic (1200), stone. *Expect:* wood floats about 59% under, the others sink. A wooden box hollowed to 0.5 or 0.95 floats as a solid one does, a stone
+    one sinks, because a hollow prim is not enclosed. A raft (2 x 2 x 0.1 m of wood) with a small box on it floats level with the box on it. A linked hull with a heavy keel, rolled 30 degrees, rights itself, drifts
+    with the region's current, and keeps less of a sideways push than of one along its length. A block on a region border floats as in the middle. A floating object bobs and settles: it does not stop above
+    its waterline. *Known:* an object whose gravity multiplier is 0 rises out of the water and flies on (the record expected it to rest on the surface; reported to the owner).
+44. **Scripted buoyancy and vehicles.** In the water, an object with `llSetBuoyancy(1.0)` hangs where it is whatever it is made of; with 0.5 a wooden one sinks. A vehicle (a boat script, a car) floats, sinks and
+    slows exactly as it did before: it is out of the air model and has no physical buoyancy.
+45. **The viewer's physics panel.** Select a prim, Build, Edit, Features, and set density, friction, restitution and gravity multiplier. *Expect:* all four apply to that prim only and `llGetPhysicsMaterial` in a
+    script of it reads them; reopening the panel shows the real gravity multiplier; a density below 0.1 or above 22587 changes nothing of the material (the shape type does change). Changing only the shape type of a
+    prim of a preset material does not turn the preset into a custom one.
+46. **Stored objects.** Take a physical object with a scripted buoyancy, a vehicle, a hovering force and a material of its own into inventory, rez it, export it in an OAR, import it elsewhere, duplicate it, make it
+    phantom and solid again, and restart the region. *Expect:* after ten seconds each behaves as an object that was never stored. A prim that is not physical and goes phantom keeps what it was given.

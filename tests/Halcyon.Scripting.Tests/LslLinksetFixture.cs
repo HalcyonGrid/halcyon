@@ -48,6 +48,9 @@ namespace Halcyon.Scripting.Tests
                 Assert.That(root.PhysActor, Is.Not.Null, "the setup: the object has a physics body");
                 Assert.That(root.PhysActor.IsPhysical, Is.True, "the setup: and it is physical");
             }
+
+            foreach (SceneObjectPart part in parts) GiveSecondLifeHomeMaterial(part);
+
             return parts.ToArray();
         }
     }

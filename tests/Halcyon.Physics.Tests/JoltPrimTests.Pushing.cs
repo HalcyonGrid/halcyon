@@ -101,6 +101,9 @@ namespace Halcyon.Physics.Tests
             JoltPrim prim = ball
                 ? AddPhysicalSphere(start, size, OfDensity(density))
                 : AddPhysicalBox(start, new Vector3(size, size, size), OfDensity(density));
+            // A ball lighter than the air (a gram at 0.6 m across is 0.009 kg/m^3: a soap bubble) would float up at 140 g under the air model's buoyancy, which is not what these tests ask about: a scripted
+            // buoyancy (here a hair above none) is the object's whole buoyancy and leaves it its weight, as llSetBuoyancy does; the air's drag still acts.
+            if (density < 2f) prim.Buoyancy = 1e-6f;
             JoltCharacter avatar = AddStandingAvatar(baseX, 128f);
 
             PushResult result = new PushResult { Mass = prim.Mass };
@@ -234,8 +237,8 @@ namespace Halcyon.Physics.Tests
         [Test]
         public void AnAvatarWalkingIntoAHeavyCrateBarelyMovesIt([Values(0, 1, 2, 3)] int phase)
         {
-            // A cubic metre of wood. An avatar's shove is about 1.6 kN at a walk; friction holds a tonne to the ground.
-            PushResult result = WalkIntoPrim(ball: false, density: Material.WOOD.Density, speed: WalkSpeed, phase: phase);
+            // A cubic metre of a tonne a cubic metre. An avatar's shove is about 1.6 kN at a walk; friction holds a tonne to the ground.
+            PushResult result = WalkIntoPrim(ball: false, density: 1000f, speed: WalkSpeed, phase: phase);
 
             Assert.That(result.Mass, Is.EqualTo(1000f).Within(1).Percent);
             Assert.That(result.Moved, Is.LessThan(0.1f), "barely moved");
@@ -246,7 +249,7 @@ namespace Halcyon.Physics.Tests
         [Test]
         public void ARunIntoAHeavyCrateDoesNotShiftItFarEither([Values(0, 1, 2, 3)] int phase)
         {
-            PushResult result = WalkIntoPrim(ball: false, density: Material.WOOD.Density, speed: 2f * WalkSpeed, phase: phase);
+            PushResult result = WalkIntoPrim(ball: false, density: 1000f, speed: 2f * WalkSpeed, phase: phase);
 
             Assert.That(result.Moved, Is.LessThan(0.2f));
             Assert.That(result.PeakSpeed, Is.LessThan(0.5f));

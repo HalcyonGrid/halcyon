@@ -4661,6 +4661,43 @@ namespace Halcyon.Region.Framework.Scenes
             return true;
         }
 
+        /// <summary>
+        /// The density, friction, restitution and gravity multiplier of the viewer's physics edit, applied to this prim alone, as the shape type is (the block describes the selected prim, brief 78;
+        /// decision 10 of ADR physics/0007: the panel sets all four, not the restitution only). The ranges and refusals are llSetPhysicsMaterial's: a density outside Material.MIN_DENSITY to
+        /// MAX_DENSITY refuses the whole material change (the shape type, applied by the caller, stays), friction and gravity are brought into their ranges by the physics layer. A value equal to
+        /// the prim's own is no change (the viewer sends back what the physics-data query showed it with every edit of the shape type, and a preset must not become a custom material by it).
+        /// </summary>
+        private void ApplyViewerMaterial(ObjectFlagUpdatePacket.ExtraPhysicsBlock block)
+        {
+            if (PhysActor == null) return;
+
+            if (!(block.Density >= Halcyon.Physics.Material.MIN_DENSITY && block.Density <= Halcyon.Physics.Material.MAX_DENSITY)
+                || !float.IsFinite(block.Friction) || !float.IsFinite(block.Restitution) || !float.IsFinite(block.GravityMultiplier))
+            {
+                return;
+            }
+
+            IMaterial current = PhysActor.GetMaterial();
+            const float same = 1e-4f;
+            MaterialChanges changes = MaterialChanges.None;
+            if (Math.Abs(block.Density - current.Density) > same * Math.Max(1f, current.Density)) changes |= MaterialChanges.Density;
+            if (Math.Abs(block.Friction - current.StaticFriction) > same) changes |= MaterialChanges.Friction;
+            if (Math.Abs(block.Restitution - current.Restitution) > same) changes |= MaterialChanges.Restitution;
+            if (Math.Abs(block.GravityMultiplier - current.GravityMultiplier) > same) changes |= MaterialChanges.GravityMultiplier;
+            if (changes == MaterialChanges.None) return;
+
+            PhysActor.SetMaterial(
+                new MaterialDesc
+                {
+                    Restitution = block.Restitution,
+                    StaticFriction = block.Friction,
+                    DynamicFriction = block.Friction / 1.75f,
+                    Density = block.Density,
+                    GravityMultiplier = block.GravityMultiplier,
+                    MaterialPreset = MaterialDesc.NO_PRESET
+                }, false, changes);   // this prim alone, as its shape type: the block describes the selected prim (brief 78)
+        }
+
         public void UpdatePrimFlags(bool UsePhysics, bool IsTemporary, bool IsPhantom, bool IsVD,
                                     ObjectFlagUpdatePacket.ExtraPhysicsBlock[] blocks)
         {
@@ -4679,20 +4716,7 @@ namespace Halcyon.Region.Framework.Scenes
                 }
                 PhysicsShapeChanged();
 
-                if (PhysActor != null)
-                {
-                    PhysActor.SetMaterial(
-                       new MaterialDesc
-                       {
-                           Restitution = block.Restitution,
-                           StaticFriction = block.Friction,
-                           DynamicFriction = block.Friction / 1.75f,
-                           Density = block.Density,
-                           GravityMultiplier = block.GravityMultiplier,
-                           MaterialPreset = MaterialDesc.NO_PRESET
-                       }, false, MaterialChanges.Restitution   // this prim alone, as its shape type above: the block describes the selected prim (brief 78)
-                       );
-                }
+                ApplyViewerMaterial(block);
             }
 
             if (!IsRootPart()) return;
@@ -4822,6 +4846,13 @@ namespace Halcyon.Region.Framework.Scenes
         {
             if (IsRootPart())
             {
+                // The body goes and takes its properties with it; each part keeps its blob for the next body (a prim that goes phantom and comes back is the prim it was, not a new one).
+                m_parentGroup.ForEachPart((SceneObjectPart part) =>
+                {
+                    byte[] blob = part.SerializedPhysicsData;
+                    if (blob != null) part._serializedPhysicsData = blob;
+                });
+
                 m_parentGroup.Scene.PhysicsScene.RemovePrim(physActor);
                 m_parentGroup.ForEachPart((SceneObjectPart part) =>
                 {

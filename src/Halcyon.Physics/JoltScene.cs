@@ -527,10 +527,38 @@ namespace Halcyon.Physics
             else _axisLockedPrims.Remove(prim);
         }
 
+        /// <summary>
+        /// The air's velocity at a point, m/s: the input of the air model's wind. Zero until the wind brief feeds it the region's field (ADR physics/0007 item 6); the air is still.
+        /// </summary>
+        internal System.Numerics.Vector3 AirVelocityAt(System.Numerics.Vector3 position)
+        {
+            return System.Numerics.Vector3.Zero;
+        }
+
+        /// <summary>The region's sea as a fluid: salt water to the region's water height, moved by the region's currents (ADR physics/0007 item 4). The one place the sea is made.</summary>
+        internal Fluid Sea
+        {
+            get
+            {
+                float height = RegionSettings != null ? (float)RegionSettings.WaterHeight : 0f;
+                return Fluid.Seawater(height, RegionWaterCurrents);
+            }
+        }
+
+        private int _stepSerial;
+
+        /// <summary>Counts the steps taken: what the contact callbacks stamp their notes with, so that the simulation thread reads only the ones the step just taken made.</summary>
+        internal int StepSerial
+        {
+            get { return System.Threading.Volatile.Read(ref _stepSerial); }
+        }
+
         private void StepWorld(float timeStep)
         {
             try
             {
+                _stepSeconds = timeStep;
+                System.Threading.Interlocked.Increment(ref _stepSerial);
                 _world.Step(timeStep);
             }
             catch (InvalidOperationException e)

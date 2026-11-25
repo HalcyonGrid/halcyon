@@ -336,13 +336,12 @@ namespace Halcyon.Physics.Tests
             Assert.That(boxLog.Count(CollisionEventUpdateType.LandCollisionBegan), Is.EqualTo(2), boxLog.Describe());
         }
 
-        [TestCase(true, TestName = "FrictionIsTheAverageOfTheTwoMaterials_MetalOnRubber")]
-        [TestCase(false, TestName = "FrictionIsTheAverageOfTheTwoMaterials_MetalOnGround")]
-        public void FrictionIsTheAverageOfTheTwoMaterials(bool onRubber)
+        [TestCase(true, TestName = "SlidingFrictionIsThePairsDynamicValue_MetalOnRubber")]
+        [TestCase(false, TestName = "SlidingFrictionIsThePairsDynamicValue_MetalOnGround")]
+        public void SlidingFrictionIsThePairsDynamicValue(bool onRubber)
         {
-            // A box pushed along a surface stops after v^2 / (2 mu g), mu the average of the
-            // two dynamic frictions as PhysX combined them (Jolt's own default is their geometric
-            // mean, which for metal on rubber would slide 20% further).
+            // A box pushed along a surface stops after v^2 / (2 mu_k g), mu_k the pair's dynamic friction: the geometric mean of the two (Material.CombineDynamicFriction, ADR
+            // physics/0007 item 2). Today's average would give metal on rubber 0.61 and the rule's 0.58.
             float surfaceZ = Ground;
             Material surface = Material.GROUND;
             if (onRubber)
@@ -360,7 +359,7 @@ namespace Halcyon.Physics.Tests
             box.AddForce(new Vector3(speed * box.Mass, 0f, 0f), ForceType.GlobalLinearImpulse);
             Seconds(3f);
 
-            float mu = (Material.METAL.DynamicFriction + surface.DynamicFriction) / 2f;
+            float mu = Material.CombineDynamicFriction(Material.METAL, surface);
             float expected = speed * speed / (2f * mu * 9.8f);
 
             Assert.That(PositionOf(box).X - start.X, Is.EqualTo(expected).Within(10).Percent);

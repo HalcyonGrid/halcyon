@@ -114,6 +114,175 @@ namespace Halcyon.Physics
         /// </summary>
         public int Complexity { get; set; }
 
+        /// <summary>
+        /// The volume that has mass, in m^3 at the shape's size, for a hollow prim whose hulls enclose its hollow: the prim's hollowed volume (ADR physics/0007, reading j). 0 when the hulls are
+        /// the volume (a solid prim, or a shape that was not asked). Set once, on the meshing thread, before the shape is handed out; not serialized: a shape that crossed a border gets it again
+        /// from the prim's own parameters.
+        /// </summary>
+        public float MassVolume { get; internal set; }
+
+        private bool? _isRound;
+        private float _roundRadius;
+        private readonly Dictionary<int, AirFace[]> _airFaces = new Dictionary<int, AirFace[]>();
+
+        /// <summary>The mean distance of a round shape's points from the middle of its box (m); 0 for a shape that is not round.</summary>
+        public float RoundRadius
+        {
+            get
+            {
+                bool round = IsRound;
+                return round ? _roundRadius : 0f;
+            }
+        }
+
+        /// <summary>
+        /// The faces of this shape for the air model, in the shape's frame, within <paramref name="budget"/>: a box's six, a sphere's from its hull, the hulls' otherwise (coplanar triangles merged, then the
+        /// nearest neighbours up to the budget). Empty for a mesh or no shape (those are static). Cached by budget.
+        /// </summary>
+        public AirFace[] AirFaces(int budget)
+        {
+            lock (_airFaces)
+            {
+                AirFace[] cached;
+                if (_airFaces.TryGetValue(budget, out cached)) return cached;
+
+                List<AirFace> faces = null;
+                if (_joltShape != null)
+                {
+                    switch (_shapeType)
+                    {
+                        case ShapeType.PrimitiveBox:
+                            BoxShape box = _joltShape as BoxShape;
+                            if (box != null) faces = AirFaceBuilder.BoxFaces(box.HalfExtent);
+                            break;
+
+                        case ShapeType.PrimitiveSphere:
+                            SphereShape sphere = _joltShape as SphereShape;
+                            if (sphere != null) faces = AirFaceBuilder.FromHull(AirFaceBuilder.SpherePoints(sphere.Radius), budget);
+                            break;
+
+                        case ShapeType.SingleConvex:
+                        case ShapeType.DecomposedConvexHulls:
+                            if (_hullPoints != null) faces = AirFaceBuilder.FromHulls(_hullPoints, budget);
+                            break;
+                    }
+                }
+
+                AirFace[] result = faces == null ? new AirFace[0] : faces.ToArray();
+                _airFaces[budget] = result;
+                return result;
+            }
+        }
+
+        /// <summary>
+        /// Whether the shape is nearly round (a ball): a sphere, or hulls whose every point lies within 10% of one radius from the middle of their box (a hollowed or cut sphere, a coarse ball). Only a round
+        /// body has rolling resistance and a Magnus force (ADR physics/0007 items 3 and 5); a cube, whose box has equal sides, is not round. Computed once.
+        /// </summary>
+        public bool IsRound
+        {
+            get
+            {
+                if (_isRound.HasValue) return _isRound.Value;
+
+                bool round = false;
+                if (_shapeType == ShapeType.PrimitiveSphere)
+                {
+                    round = true;
+                    SphereShape sphere = _joltShape as SphereShape;
+                    _roundRadius = sphere != null ? sphere.Radius : 0f;
+                }
+                else if (_hullPoints != null && _hullPoints.Count > 0)
+                {
+                    Vector3 min = new Vector3(float.MaxValue), max = new Vector3(float.MinValue);
+                    foreach (Vector3[] hull in _hullPoints)
+                        foreach (Vector3 p in hull)
+                        {
+                            min = Vector3.Min(min, p);
+                            max = Vector3.Max(max, p);
+                        }
+
+                    Vector3 middle = (min + max) * 0.5f;
+                    float smallest = float.MaxValue, largest = 0f;
+                    foreach (Vector3[] hull in _hullPoints)
+                        foreach (Vector3 p in hull)
+                        {
+                            float radius = (p - middle).Length();
+                            smallest = Math.Min(smallest, radius);
+                            largest = Math.Max(largest, radius);
+                        }
+
+                    round = largest > 0f && (largest - smallest) <= 0.1f * (largest + smallest);
+                    _roundRadius = 0.5f * (largest + smallest);
+                }
+
+                _isRound = round;
+                return round;
+            }
+        }
+
+        /// <summary>The centre of the volume of <see cref="MassVolume"/>, in the shape's frame (m). Only meaningful when <see cref="MassVolume"/> is above 0.</summary>
+        public Vector3 MassCentre { get; internal set; }
+
+        /// <summary>The inertia tensor of that volume about <see cref="MassCentre"/> at a density of 1 kg/m^3, in the shape's frame (kg m^2 per kg/m^3: row, column). Null when <see cref="MassVolume"/> is 0.</summary>
+        public double[,] MassInertia { get; internal set; }
+
+        /// <summary>
+        /// Measures a closed triangle mesh as a solid: its volume, the centre of that volume and its inertia tensor about the centre at unit density (signed tetrahedra with the origin: the volume of
+        /// each, the sums of x_i x_j over each, which are V/20 times the sum of the corners' outer products plus the outer product of their sum). A hollow prim's mesh has its hollow as an inward-facing
+        /// surface, so the cavity subtracts itself.
+        /// </summary>
+        internal static bool MeasureMesh(Vector3[] verts, int[] indexes, out float volume, out Vector3 centre, out double[,] inertia)
+        {
+            volume = 0f;
+            centre = Vector3.Zero;
+            inertia = null;
+
+            double v = 0, mx = 0, my = 0, mz = 0;
+            double[,] c = new double[3, 3];
+            for (int t = 0; t + 2 < indexes.Length; t += 3)
+            {
+                Vector3 a = verts[indexes[t]], b = verts[indexes[t + 1]], d = verts[indexes[t + 2]];
+                double tv = Vector3.Dot(a, Vector3.Cross(b, d)) / 6.0;
+                v += tv;
+                mx += tv * (a.X + b.X + d.X) / 4.0;
+                my += tv * (a.Y + b.Y + d.Y) / 4.0;
+                mz += tv * (a.Z + b.Z + d.Z) / 4.0;
+
+                double[][] p = { new double[] { a.X, a.Y, a.Z }, new double[] { b.X, b.Y, b.Z }, new double[] { d.X, d.Y, d.Z } };
+                double[] sum = { p[0][0] + p[1][0] + p[2][0], p[0][1] + p[1][1] + p[2][1], p[0][2] + p[1][2] + p[2][2] };
+                for (int i = 0; i < 3; i++)
+                    for (int j = 0; j < 3; j++)
+                        c[i, j] += tv / 20.0 * (p[0][i] * p[0][j] + p[1][i] * p[1][j] + p[2][i] * p[2][j] + sum[i] * sum[j]);
+            }
+
+            // a mesh wound inside out has a negative volume: take it the right way
+            if (v < 0)
+            {
+                v = -v; mx = -mx; my = -my; mz = -mz;
+                for (int i = 0; i < 3; i++)
+                    for (int j = 0; j < 3; j++)
+                        c[i, j] = -c[i, j];
+            }
+
+            if (!(v > 1e-9) || double.IsNaN(v)) return false;
+
+            double[] cm = { mx / v, my / v, mz / v };
+            double[,] about = new double[3, 3];
+            for (int i = 0; i < 3; i++)
+                for (int j = 0; j < 3; j++)
+                    about[i, j] = c[i, j] - v * cm[i] * cm[j];
+
+            double trace = about[0, 0] + about[1, 1] + about[2, 2];
+            inertia = new double[3, 3];
+            for (int i = 0; i < 3; i++)
+                for (int j = 0; j < 3; j++)
+                    inertia[i, j] = (i == j ? trace : 0.0) - about[i, j];
+
+            volume = (float)v;
+            centre = new Vector3((float)cm[0], (float)cm[1], (float)cm[2]);
+            return true;
+        }
+
         public static readonly PhysicsShape Null = new PhysicsShape();
 
         public PhysicsShape()

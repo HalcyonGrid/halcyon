@@ -25,8 +25,10 @@
  * SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
  */
 
+using System;
 using System.IO;
 using Halcyon.Physics.Vehicle;
+using System.Collections.Generic;
 using NUnit.Framework;
 using Halcyon.Physics.Manager.Vehicle;
 
@@ -35,38 +37,159 @@ namespace Halcyon.Physics.Tests
     [TestFixture]
     public class MaterialTests
     {
-        [Test]
-        public void FrictionAndRestitutionCombineByAverage()
-        {
-            // PhysX's default combine mode, which the plugin never changed. Jolt's own defaults
-            // (geometric mean, maximum) would make rubber on ice grippy and everything bouncier.
-            Material ice = new Material(0.05f, 0.02f, 0.1f, 900f);
-            Material rubber = Material.RUBBER;
+        // ---- The pair table and the combine rule (ADR physics/0007 item 2) ----
 
-            Assert.That(Material.CombineFriction(ice, rubber), Is.EqualTo((0.02f + 0.87f) / 2f).Within(1e-6f));
-            Assert.That(Material.CombineRestitution(ice, rubber), Is.EqualTo((0.1f + 0.9f) / 2f).Within(1e-6f));
+        private static readonly Material Ptfe = new Material(0.04f, 0.04f, 0.3f, 2200f);
+
+        /// <summary>A custom material and a preset, or two customs, combine by the geometric mean, for static friction, dynamic friction and restitution alike.</summary>
+        [Test]
+        public void CustomMaterialsCombineByTheGeometricMean()
+        {
+            Material ice = new Material(0.05f, 0.02f, 0.1f, 900f);
+            Material rubber = new Material(1.0f, 0.8f, 0.85f, 1150f);   // custom: the same numbers as the preset, but no preset number, so no explicit pair
+
+            Assert.That(Material.CombineStaticFriction(ice, rubber), Is.EqualTo(MathF.Sqrt(0.05f * 1.0f)).Within(1e-6f));
+            Assert.That(Material.CombineDynamicFriction(ice, rubber), Is.EqualTo(MathF.Sqrt(0.02f * 0.8f)).Within(1e-6f));
+            Assert.That(Material.CombineRestitution(ice, rubber), Is.EqualTo(MathF.Sqrt(0.1f * 0.85f)).Within(1e-6f));
+        }
+
+        /// <summary>The literature's pairs show that a slippery side dominates (PTFE on PTFE 0.04, steel on steel 0.74, PTFE on steel 0.04 to 0.2): the geometric mean follows (0.17), an average (0.39) does not.</summary>
+        [Test]
+        public void ASlipperySideDominates()
+        {
+            Material steel = new Material(0.74f, 0.42f, 0.8f, 7850f);
+
+            Assert.That(Material.CombineStaticFriction(Ptfe, steel), Is.EqualTo(0.172f).Within(0.001f));
+            Assert.That(Material.CombineStaticFriction(Ptfe, steel), Is.LessThan((0.04f + 0.74f) / 2f / 2f), "far from the average, which today's rule gave");
         }
 
         [Test]
         public void CombiningIsSymmetric()
         {
-            Assert.That(Material.CombineFriction(Material.GLASS, Material.WOOD), Is.EqualTo(Material.CombineFriction(Material.WOOD, Material.GLASS)));
-            Assert.That(Material.CombineRestitution(Material.GLASS, Material.WOOD), Is.EqualTo(Material.CombineRestitution(Material.WOOD, Material.GLASS)));
+            foreach (Material a in AllRows())
+                foreach (Material b in AllRows())
+                {
+                    Assert.That(Material.CombineStaticFriction(a, b), Is.EqualTo(Material.CombineStaticFriction(b, a)));
+                    Assert.That(Material.CombineDynamicFriction(a, b), Is.EqualTo(Material.CombineDynamicFriction(b, a)));
+                    Assert.That(Material.CombineRestitution(a, b), Is.EqualTo(Material.CombineRestitution(b, a)));
+                }
         }
 
-        /// <summary>Every preset has the same density: PRIM_MATERIAL does not change a mass (Second Life, measured 2026-11-24; ADR physics/0005, Amendment 2026-11-24 (units)).</summary>
-        [TestCase(LibreMetaverse.Material.Stone)]
-        [TestCase(LibreMetaverse.Material.Metal)]
-        [TestCase(LibreMetaverse.Material.Glass)]
-        [TestCase(LibreMetaverse.Material.Wood)]
-        [TestCase(LibreMetaverse.Material.Flesh)]
-        [TestCase(LibreMetaverse.Material.Plastic)]
-        [TestCase(LibreMetaverse.Material.Rubber)]
-        [TestCase(LibreMetaverse.Material.Light)]
-        public void PresetsAreFoundByViewerMaterialAndAllHaveTheSameDensity(LibreMetaverse.Material which)
+        private static IEnumerable<Material> AllRows()
         {
-            Assert.That(Material.FindImpl(which).Density, Is.EqualTo(Material.DEFAULT_DENSITY));
+            return new[] { Material.STONE, Material.METAL, Material.GLASS, Material.WOOD, Material.FLESH, Material.PLASTIC, Material.RUBBER, Material.LIGHT, Material.GROUND };
+        }
+
+        /// <summary>The four pairs the literature gives are set explicitly and override the rule (static, dynamic).</summary>
+        [TestCase(LibreMetaverse.Material.Wood, LibreMetaverse.Material.Metal, 0.6f, 0.49f)]
+        [TestCase(LibreMetaverse.Material.Stone, LibreMetaverse.Material.Wood, 0.62f, 0.5f)]
+        [TestCase(LibreMetaverse.Material.Plastic, LibreMetaverse.Material.Metal, 0.2f, 0.2f)]
+        public void TheExplicitPairsOverrideTheRule(LibreMetaverse.Material a, LibreMetaverse.Material b, float staticFriction, float dynamicFriction)
+        {
+            Material ma = (Material)Material.FindImpl(a), mb = (Material)Material.FindImpl(b);
+
+            Assert.That(Material.CombineStaticFriction(ma, mb), Is.EqualTo(staticFriction).Within(1e-6f));
+            Assert.That(Material.CombineDynamicFriction(ma, mb), Is.EqualTo(dynamicFriction).Within(1e-6f));
+            Assert.That(Material.CombineStaticFriction(mb, ma), Is.EqualTo(staticFriction).Within(1e-6f), "either way round");
+            Assert.That(Material.CombineDynamicFriction(mb, ma), Is.EqualTo(dynamicFriction).Within(1e-6f));
+            Assert.That(Material.CombineRestitution(ma, mb), Is.EqualTo(MathF.Sqrt(ma.Restitution * mb.Restitution)).Within(1e-6f), "restitution of these pairs has no sourced value: the rule");
+        }
+
+        [Test]
+        public void RubberOnTheTerrainIsConcrete()
+        {
+            Assert.That(Material.CombineStaticFriction(Material.RUBBER, Material.GROUND), Is.EqualTo(1.0f));
+            Assert.That(Material.CombineDynamicFriction(Material.RUBBER, Material.GROUND), Is.EqualTo(0.8f));
+            Assert.That(Material.CombineStaticFriction(Material.WOOD, Material.GROUND), Is.EqualTo(MathF.Sqrt(0.5f * 0.6f)).Within(1e-6f), "any other pair with the terrain follows the rule");
+        }
+
+        /// <summary>A custom material that happens to have a preset's numbers has no explicit pair: only a preset (or the terrain) does.</summary>
+        [Test]
+        public void ACustomMaterialHasNoExplicitPair()
+        {
+            Material customWood = new Material(0.5f, 0.4f, 0.5f, 600f);
+
+            Assert.That(Material.CombineStaticFriction(customWood, Material.METAL), Is.EqualTo(MathF.Sqrt(0.5f * 0.74f)).Within(1e-6f));
+            Assert.That(Material.CombineStaticFriction(Material.WOOD, Material.METAL), Is.EqualTo(0.6f));
+        }
+
+        /// <summary>The pair table: each preset's own static friction, dynamic friction and restitution, and the terrain's and the avatar's rows.</summary>
+        [TestCase(LibreMetaverse.Material.Stone, 0.6f, 0.5f, 0.6f)]
+        [TestCase(LibreMetaverse.Material.Metal, 0.74f, 0.42f, 0.8f)]
+        [TestCase(LibreMetaverse.Material.Glass, 0.9f, 0.4f, 0.85f)]
+        [TestCase(LibreMetaverse.Material.Wood, 0.5f, 0.4f, 0.5f)]
+        [TestCase(LibreMetaverse.Material.Flesh, 0.8f, 0.6f, 0.2f)]
+        [TestCase(LibreMetaverse.Material.Plastic, 0.3f, 0.25f, 0.6f)]
+        [TestCase(LibreMetaverse.Material.Rubber, 1.0f, 0.8f, 0.85f)]
+        [TestCase(LibreMetaverse.Material.Light, 0.9f, 0.4f, 0.85f)]
+        public void ThePairTableRows(LibreMetaverse.Material which, float staticFriction, float dynamicFriction, float restitution)
+        {
+            Material m = (Material)Material.FindImpl(which);
+
+            Assert.That(m.StaticFriction, Is.EqualTo(staticFriction));
+            Assert.That(m.DynamicFriction, Is.EqualTo(dynamicFriction));
+            Assert.That(m.Restitution, Is.EqualTo(restitution));
+        }
+
+        [Test]
+        public void TheTerrainAndAvatarRows()
+        {
+            Assert.That((Material.GROUND.StaticFriction, Material.GROUND.DynamicFriction, Material.GROUND.Restitution), Is.EqualTo((0.6f, 0.5f, 0.3f)));
+            Assert.That((Material.AVATAR_SHOES.StaticFriction, Material.AVATAR_SHOES.DynamicFriction, Material.AVATAR_SHOES.Restitution), Is.EqualTo((0.7f, 0.6f, 0.15f)));
+        }
+
+        /// <summary>Every static value is above its dynamic one or equal to it, as friction is.</summary>
+        [Test]
+        public void StaticFrictionIsNeverBelowDynamicFriction()
+        {
+            foreach (Material a in AllRows())
+                foreach (Material b in AllRows())
+                    Assert.That(Material.CombineStaticFriction(a, b), Is.GreaterThanOrEqualTo(Material.CombineDynamicFriction(a, b)), "a pair of the table");
+        }
+
+        /// <summary>The presets have real densities (ADR physics/0007 item 2); light is glass.</summary>
+        [TestCase(LibreMetaverse.Material.Stone, 2700f)]
+        [TestCase(LibreMetaverse.Material.Metal, 7850f)]
+        [TestCase(LibreMetaverse.Material.Glass, 2500f)]
+        [TestCase(LibreMetaverse.Material.Wood, 600f)]
+        [TestCase(LibreMetaverse.Material.Flesh, 1050f)]
+        [TestCase(LibreMetaverse.Material.Plastic, 1200f)]
+        [TestCase(LibreMetaverse.Material.Rubber, 1150f)]
+        [TestCase(LibreMetaverse.Material.Light, 2500f)]
+        public void PresetsAreFoundByViewerMaterialAndHaveRealDensities(LibreMetaverse.Material which, float density)
+        {
+            Assert.That(Material.FindImpl(which).Density, Is.EqualTo(density));
             Assert.That(Material.FindImpl(which).MaterialPreset, Is.EqualTo((int)which));
+        }
+
+        [Test]
+        public void LightIsGlass()
+        {
+            Assert.That(Material.LIGHT.Density, Is.EqualTo(Material.GLASS.Density));
+            Assert.That(Material.LIGHT.StaticFriction, Is.EqualTo(Material.GLASS.StaticFriction));
+            Assert.That(Material.LIGHT.DynamicFriction, Is.EqualTo(Material.GLASS.DynamicFriction));
+            Assert.That(Material.LIGHT.Restitution, Is.EqualTo(Material.GLASS.Restitution));
+        }
+
+        /// <summary>
+        /// A stored preset resolves to the code's table when loaded (brief 79 rule 2): an object stored while every preset was 1000 kg/m^3, or at the last release's numbers, gets today's.
+        /// A custom material keeps its stored values.
+        /// </summary>
+        [Test]
+        public void AStoredPresetTakesTheCodesTableAndACustomMaterialKeepsItsOwn()
+        {
+            PhysicsProperties old = new PhysicsProperties { MaterialImpl = new Material { MaterialPreset = (int)LibreMetaverse.Material.Stone, Density = 1000f, StaticFriction = 0.5f, DynamicFriction = 0.35f, Restitution = 0.05f } };
+            PhysicsProperties custom = new PhysicsProperties { MaterialImpl = new Material(0.3f, 0.2f, 0.1f, 1234f, 1.5f) };
+
+            PhysicsProperties backOld, backCustom;
+            using (System.IO.MemoryStream ms = new System.IO.MemoryStream()) { ProtoBuf.Serializer.Serialize(ms, old); backOld = PhysicsProperties.DeserializeOrCreateNew(Material.WOOD, ms.ToArray()); }
+            using (System.IO.MemoryStream ms = new System.IO.MemoryStream()) { ProtoBuf.Serializer.Serialize(ms, custom); backCustom = PhysicsProperties.DeserializeOrCreateNew(Material.WOOD, ms.ToArray()); }
+
+            Assert.That(backOld.MaterialImpl, Is.SameAs(Material.STONE));
+            Assert.That(backOld.MaterialImpl.Density, Is.EqualTo(2700f));
+            Assert.That(backCustom.MaterialImpl.Density, Is.EqualTo(1234f));
+            Assert.That(backCustom.MaterialImpl.StaticFriction, Is.EqualTo(0.3f));
+            Assert.That(backCustom.MaterialImpl.GravityMultiplier, Is.EqualTo(1.5f));
         }
 
         [Test]

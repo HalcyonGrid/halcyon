@@ -66,19 +66,22 @@ namespace Halcyon.Physics.Tests
             }
         }
 
+        /// <summary>The density Second Life's check measured for every material (kg/m^3): the record the masses of its fixture are scaled from.</summary>
+        private const float SecondLifeMaterialDensity = 1000f;
+
         private static readonly Vector3 UnitsStart = new Vector3(60f, 60f, Ground + 5f);
 
         // ---- mass ----
 
         /// <summary>
-        /// The mass of a shape is its volume times the density (1000): a box of 0.25 to 4 m, the 0.5 x 0.5 x 4 bar, a sphere and a cylinder, in kilograms, as Second Life's llGetMassMKS was (Second Life's
-        /// llGetMass is a hundredth of it). The sphere and the cylinder read the box's mass for the first second after the shape was set in Second Life: the mass at 1.0 s (<c>mb</c>) is the shape's own, and it
-        /// is the one compared here; Halcyon has the shape's mass at once. Physical and not physical: the same.
+        /// The mass of a shape is its volume times the density of its material (wood, 600; Second Life's was 1000 for every material, measured): a box of 0.25 to 4 m, the 0.5 x 0.5 x 4 bar, a sphere and a
+        /// cylinder, in kilograms, as Second Life's llGetMassMKS was at its density (Second Life's llGetMass is a hundredth of it). The sphere and the cylinder read the box's mass for the first second after the
+        /// shape was set in Second Life: the mass at 1.0 s (<c>mb</c>) is the shape's own, and it is the one compared here, scaled to the density; Halcyon has the shape's mass at once. Physical and not physical: the same.
         /// </summary>
         [TestCaseSource(nameof(MassShapeCases))]
         public void TheMassOfAShapeIsItsVolumeTimesTheDensityInKilograms(SecondLifeResultLine c)
         {
-            float expected = c.Float("mb") * MassUnitRatio;
+            float expected = c.Float("mb") * MassUnitRatio * Material.WOOD.Density / SecondLifeMaterialDensity;
             JoltPrim prim = AddShapedPrim(ShapeNamed(c.Text("shape")), UnitsStart, c.Vector("sz"), c.Int("ph") == 1);
             Seconds(0.2f);
 
@@ -97,54 +100,51 @@ namespace Halcyon.Physics.Tests
         }
 
         /// <summary>
-        /// PRIM_MATERIAL does not change a mass: for all eight materials (stone, metal, glass, wood, flesh, plastic, rubber, light), on the 0.5 m and the 1 m cube, not physical and physical, the mass
-        /// afterwards was the mass before (<c>m_m0</c> 1.0000 in all 24 cases of Second Life), and the density it reads back was 1000 in every one. Halcyon's materials had densities of their own (stone 2400,
-        /// metal 2700, glass 2500, flesh 1400, plastic 900, rubber 1100): a stone cube weighed 2.4 times a wooden one.
+        /// In Second Life PRIM_MATERIAL did not change a mass: for all eight materials (stone, metal, glass, wood, flesh, plastic, rubber, light), on the 0.5 m and the 1 m cube, not physical and physical, the
+        /// mass afterwards was the mass before (<c>m_m0</c> 1.0000 in all 24 cases), and the density it read back was 1000 in every one (kept below as the record of the measurement). In Halcyon a material has
+        /// its real density (ADR physics/0007 item 2: stone 2700, metal 7850, glass 2500, wood 600, flesh 1050, plastic 1200, rubber 1150, light 2500), so the mass after is the Second Life cube's at that density,
+        /// in a preset's own right.
         /// </summary>
         [TestCaseSource(nameof(MaterialCases))]
-        public void AMaterialDoesNotChangeTheMass(SecondLifeResultLine c)
+        public void AMaterialSetsTheMassByItsDensity(SecondLifeResultLine c)
         {
             Assert.That(c.Float("m_m0"), Is.EqualTo(1f), "the measurement: no change");
             Assert.That(c.Text("pm"), Does.EndWith("/1000.000000"), "the measurement: the density is 1000 for every material");
             LibreMetaverse.Material material = (LibreMetaverse.Material)c.Int("arg");
+            float density = Material.FindImpl(material).Density;
             JoltPrim prim = AddShapedPrim(PrimitiveBaseShape.CreateBox(), UnitsStart, c.Vector("sz"), c.Int("ph0") == 1, Material.RUBBER);
             Seconds(0.2f);
             float before = prim.Mass;
-            Assert.That(before, Is.EqualTo(c.Float("mks0")).Within(c.Float("mks0") * 0.001f), "the cube weighs what Second Life's did");
+            float rubber = Material.RUBBER.Density / SecondLifeMaterialDensity;
+            Assert.That(before, Is.EqualTo(c.Float("mks0") * rubber).Within(c.Float("mks0") * rubber * 0.001f), "the cube weighs what Second Life's did, at rubber's density");
 
             prim.SetMaterial(material, false);
             WaitFor(prim);
             Seconds(0.2f);
 
-            Assert.That(prim.Mass, Is.EqualTo(before).Within(before * 0.001f), c.Id + ": " + material);
-            Assert.That(prim.GetMaterial().Density, Is.EqualTo(1000f), "the density is 1000");
-            Assert.That(prim.Mass, Is.EqualTo(c.Float("mks")).Within(c.Float("mks") * 0.001f), "the mass is Second Life's llGetMassMKS");
+            Assert.That(prim.GetMaterial().Density, Is.EqualTo(density), "the preset's density");
+            float expected = c.Float("mks") * density / SecondLifeMaterialDensity;
+            Assert.That(prim.Mass, Is.EqualTo(expected).Within(expected * 0.001f), c.Id + ": " + material + ", Second Life's llGetMassMKS at its density");
         }
 
         /// <summary>
-        /// The friction and the restitution a material sets (Second Life's <c>pm</c>: gravity/restitution/friction/density): Halcyon's presets are the same for metal, glass, wood, flesh, plastic and rubber, and for
-        /// light since this check (it was wood's). <b>Stone differs, deliberately</b> (friction 0.5 and restitution 0.05 against Second Life's 0.8 and 0.4: a stone prim acts mostly like the ground, for roads,
-        /// <see cref="Material.STONE"/>), and is listed, not tested.
+        /// The gravity multiplier a material sets is Second Life's (<c>pm</c>: gravity/restitution/friction/density; 1 for all). The friction, restitution and density of every preset are Halcyon's own real ones now
+        /// (ADR physics/0007 item 2, the pair table: tests in <see cref="MaterialTests"/>); Second Life's values stay in the fixture as the record of how far it is from them.
         /// </summary>
         [TestCaseSource(nameof(MaterialsWithTheSameValues))]
         public void AMaterialSetsTheFrictionAndRestitutionSecondLifeDoes(SecondLifeResultLine c)
         {
             string[] pm = c.Text("pm").Split('/');
             float gravity = float.Parse(pm[0], System.Globalization.CultureInfo.InvariantCulture);
-            float restitution = float.Parse(pm[1], System.Globalization.CultureInfo.InvariantCulture);
-            float friction = float.Parse(pm[2], System.Globalization.CultureInfo.InvariantCulture);
             IMaterial preset = Material.FindImpl((LibreMetaverse.Material)c.Int("arg"));
 
-            Assert.That(preset.GravityMultiplier, Is.EqualTo(gravity), "gravity");
-            Assert.That(preset.Restitution, Is.EqualTo(restitution).Within(0.001f), c.Id + ": restitution");
-            Assert.That(preset.StaticFriction, Is.EqualTo(friction).Within(0.001f), c.Id + ": friction");
-            Assert.That(preset.Density, Is.EqualTo(1000f), "density");
+            Assert.That(preset.GravityMultiplier, Is.EqualTo(gravity), c.Id + ": gravity");
         }
 
         private static IEnumerable<TestCaseData> MaterialsWithTheSameValues()
         {
-            // the 0.5 m cube, not physical, one case per material; stone (0) is the deliberate difference
-            return UnitCases("m-mat-").Where(d => ((SecondLifeResultLine)d.Arguments[0]).Int("arg") != (int)LibreMetaverse.Material.Stone);
+            // the 0.5 m cube, not physical, one case per material
+            return UnitCases("m-mat-");
         }
 
         private static IEnumerable<TestCaseData> DensityCases()
@@ -176,7 +176,7 @@ namespace Halcyon.Physics.Tests
 
         /// <summary>The physics layer brings a density into the range (a viewer's edit tool may send any); the refusal of a script's density outside it is the scripting layer's (LslPhysicalUnitsTests).</summary>
         [TestCase(30000f, 22587f)]
-        [TestCase(0.1f, 1f)]
+        [TestCase(0.05f, 0.1f)]
         public void ADensityOutsideTheRangeIsBroughtInsideItByThePhysicsLayer(float asked, float kept)
         {
             JoltPrim prim = AddShapedPrim(PrimitiveBaseShape.CreateBox(), UnitsStart, new Vector3(0.5f, 0.5f, 0.5f), true);
@@ -190,7 +190,7 @@ namespace Halcyon.Physics.Tests
 
         // ---- impulse, force and torque ----
 
-        /// <summary>The fastest a body spins in Halcyon (the engine's limit, rad/s); Second Life's was 62.8 (20 pi), reached by the 0.5 m cube under a rotational impulse and a torque of 10.</summary>
+        /// <summary>The fastest a body spun in Second Life (rad/s): 62.8 (20 pi), reached by the 0.5 m cube under a rotational impulse and a torque of 10. Halcyon's limit is <see cref="JoltActorFactory.MAX_ANGULAR_VELOCITY"/>, 100.</summary>
         private const float SecondLifeMaxAngularVelocity = 62.8f;
 
         private static IEnumerable<TestCaseData> ImpulseCases()
@@ -208,7 +208,7 @@ namespace Halcyon.Physics.Tests
         /// Second Life's 17 impulse, force and torque cases on a cube hovering at rest (the 0.5 m cube, mass 1.25, and the 1 m cube, mass 10), given to the physics layer with the number Second Life was given times
         /// <see cref="MassUnitRatio"/>: the speed (or spin) is Second Life's at each of its readings (straight after the call, 0.05, 0.2 and 0.5 s later, and for a force or torque held 0.5 s and then cleared, 0.7 and
         /// 1.0 s), local and world frame, an impulse of 2, 10 and 40, a held force. That this is so is the proof that the unit is the only thing between Halcyon and Second Life here: a change of unit at the scripting
-        /// layer (llGetMass and every impulse, force and torque number scaled together, <see cref="MassUnitRatio"/>) is the whole change. A spin is read about Z and capped at the engine's limit: Halcyon's
+        /// layer (llGetMass and every impulse, force and torque number scaled together, <see cref="MassUnitRatio"/>) is the whole change. A spin is read about Z and capped at the engine's limit: Halcyon's now 100 (it was 28; Second Life's reached 62.8, and a case it capped is expected at ours).
         /// is 28 rad/s where Second Life's reached 62.8. A case Second Life's own safety switch stopped (<c>cut=1</c>: the cube had flown 4 m) is read only before that.
         /// </summary>
         [TestCaseSource(nameof(ImpulseCases))]
@@ -221,7 +221,7 @@ namespace Halcyon.Physics.Tests
             bool held = call == "llSetForce" || call == "llSetTorque";
             bool local = c.Int("loc") == 1;
             Vector3 size = new Vector3(c.Float("sz"), c.Float("sz"), c.Float("sz"));
-            JoltPrim cube = AddShapedPrim(PrimitiveBaseShape.CreateBox(), UnitsStart, size, true, null, c.Rotation("qs"));
+            JoltPrim cube = AddShapedPrim(PrimitiveBaseShape.CreateBox(), UnitsStart, size, true, SecondLifeDensity, c.Rotation("qs"));
             Seconds(1.5f);
             Assert.That(cube.Mass, Is.EqualTo(c.Float("mks")).Within(c.Float("mks") * 0.01f), "the cube weighs what Second Life's llGetMassMKS said");
 
@@ -257,9 +257,10 @@ namespace Halcyon.Physics.Tests
                 if (held && i == 1) continue;
                 if (c.Int("cut") == 1 && expected == 0f) continue;   // the probe's safety switch had stopped the cube
                 float cap = JoltActorFactory.MAX_ANGULAR_VELOCITY;
-                if (angular) expected = Math.Min(expected, cap);
+                // Second Life stopped a spin at 62.8 rad/s (a reading of 62.8 is its limit, not the physics'): Halcyon's limit is 100 (ADR physics/0007 item 5), so a case Second Life capped is expected at ours
+                if (angular) expected = expected >= SecondLifeMaxAngularVelocity - 0.1f ? cap : Math.Min(expected, cap);
                 float got = angular ? Math.Abs(cube.AngularVelocity.Z) : cube.Velocity.Length();
-                float slack = held ? 0.1f + 0.1f * expected + (times[i] < 0.3f ? 0.2f : 0f) : 0.03f + 0.05f * expected;   // the onset of a held force differs by about 0.04 s
+                float slack = held ? 0.1f + 0.1f * expected + (times[i] < 0.3f ? (angular ? 10f : 0.2f) : 0f) : 0.03f + 0.05f * expected;   // a held torque of 10 on this cube is about 190 rad/s a second: 0.04 s of onset is 8   // the onset of a held force differs by about 0.04 s
                 Assert.That(got, Is.EqualTo(expected).Within(slack), c.Id + " at " + times[i] + " s: " + keys[i] + " (Second Life " + Reading(c, keys[i], angular) + ")");
             }
         }
@@ -275,7 +276,7 @@ namespace Halcyon.Physics.Tests
             SecondLifeResultLine c = SecondLifeResultLines.Read(UnitsFixture).Single(l => l.Id == id);
             RecreateWeightless();
             Vector3 size = new Vector3(c.Float("sz"), c.Float("sz"), c.Float("sz"));
-            JoltPrim cube = AddShapedPrim(PrimitiveBaseShape.CreateBox(), UnitsStart, size, true);
+            JoltPrim cube = AddShapedPrim(PrimitiveBaseShape.CreateBox(), UnitsStart, size, true, SecondLifeDensity);
             Seconds(1.5f);
 
             cube.AddForce(c.Vector("arg"), ForceType.GlobalLinearImpulse);

@@ -64,11 +64,11 @@ namespace Halcyon.Physics
         private const float DEFAULT_LINEAR_DAMPING = 0.02f;
 
         /// <summary>
-        /// PhysX's default maximum angular velocity (7 rad/s), which the PhysX engine raised
-        /// fourfold for physical prims. Jolt's default is much higher; this keeps spinning
-        /// objects as they were.
+        /// The fastest a body may spin, rad/s: 100 (ADR physics/0007 item 5), where PhysX's was 28 and Second Life's 62.8. A ball rolls without slip to v / r = 100 (a 0.1 m ball to 10 m/s). Spike S2: stable
+        /// for rolling and stacks at one collision step; the residual risk is a long thin body spinning at the limit tunnelling a thin wall (1 of 8 starts for a 1 m rod at 0.1 m, as at Second Life's limit).
+        /// 200 rad/s would need two collision steps and is the owner's option, not the default.
         /// </summary>
-        internal const float MAX_ANGULAR_VELOCITY = 7.0f * 4;
+        internal const float MAX_ANGULAR_VELOCITY = 100.0f;
 
         /// <summary>
         /// A body that can be moved or simulated: PhysX's RigidDynamic, kinematic or not

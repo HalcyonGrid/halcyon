@@ -104,6 +104,7 @@ namespace Halcyon.Physics.Meshing
                     return false;
                 }
 
+                meshingStage.SetMassVolume(phyShape, PrimName, Shape, Size);
                 phyShape.AddRef();
 
                 //complex shapes are cached
@@ -185,6 +186,7 @@ namespace Halcyon.Physics.Meshing
                 }
                 else
                 {
+                    meshingStage.SetMassVolume(phyShape, PrimName, Shape, Size);
                     phyShape.AddRef();
 
                     //complex shapes are cached

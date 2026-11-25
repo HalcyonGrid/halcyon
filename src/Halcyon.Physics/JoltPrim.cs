@@ -456,15 +456,19 @@ namespace Halcyon.Physics
         {
             get
             {
-                float DG = -_properties.Buoyancy + _properties.Material.GravityMultiplier;
-                if (DG == 0.0 || _properties.MoveTargetTau > 0.0f || _hoverDisableGravity || _grabDisableGravity)
+                if (_properties.MoveTargetTau > 0.0f || _hoverDisableGravity || _grabDisableGravity)
                 {
                     return false;
                 }
-                else
+
+                // under the air model with no scripted buoyancy the weight trim and the air's buoyancy make the gravity factor, which may be 0 or less (a balloon): gravity stays on
+                if (UsesPhysicalBuoyancy)
                 {
                     return true;
                 }
+
+                float DG = -_properties.Buoyancy + _properties.Material.GravityMultiplier;
+                return DG != 0.0;
             }
         }
 
@@ -627,6 +631,7 @@ namespace Halcyon.Physics
                 _body = JoltActorFactory.CreateBody(_scene, myActor, _bodyShape, PartId);   //add to jolt world
                 _hasBody = true;
                 _isSensor = false;
+                _dampingOff = false;   // a new body has Jolt's defaults
                 _scene.RegisterBody(this);
             }
             else
@@ -1536,6 +1541,7 @@ namespace Halcyon.Physics
                 }
 
                 bool isSleeping = !Bodies.IsActive(_body);
+                if (isSleeping) KeepFloatingBodyAwake();
                 if ((isSleeping && _wasSleeping) || _suspended)
                 {
                     //actor is still asleep, ignore
@@ -1571,6 +1577,8 @@ namespace Halcyon.Physics
                 if (timeStep > 0.0f)
                 {
                     UpdateDynamicForVelocityTargets(timeStep);
+                    ApplyRollingResistance(timeStep);
+                    ApplyAir(timeStep);
                     UpdateDynamicForPIDTargets(timeStep, frameNum);   //inside JoltPrim.pid.cs
                     UpdateDynamicForVehicleDynamics(timeStep, frameNum);
                 }
@@ -1692,6 +1700,76 @@ namespace Halcyon.Physics
             }
         }
 
+        // ---- rolling resistance (ADR physics/0007 item 5) ----
+
+        /// <summary>Whether this body rolls: a free body of one round shape (a linkset is not a ball). Read by the contact callbacks.</summary>
+        internal bool RollsOnContacts
+        {
+            get { return IsFreeDynamic && _childShapes.Count == 0 && _myShape != null && _myShape.IsRound; }
+        }
+
+        private readonly object _rollingLock = new object();
+        private System.Numerics.Vector3 _supportNormal;
+        private float _supportReach, _supportResistance;
+        private int _supportStep = -1;
+
+        /// <summary>Called from Jolt's threads during the step: the contact that carries most of this body's weight, with the pair's rolling resistance.</summary>
+        internal void NoteRollingSupport(System.Numerics.Vector3 normalIntoBody, float reach, float rollingResistance, int step)
+        {
+            lock (_rollingLock)
+            {
+                if (_supportStep != step || normalIntoBody.Z > _supportNormal.Z)
+                {
+                    _supportNormal = normalIntoBody;
+                    _supportReach = reach;
+                    _supportResistance = rollingResistance;
+                    _supportStep = step;
+                }
+            }
+        }
+
+        /// <summary>
+        /// A torque of C_rr N r against the body's rolling, N the contact's normal force (the weight times the normal's share against gravity) and r the distance from the centre of mass to the contact, as an
+        /// angular impulse for the next step, about the axes the body rolls on (its spin without the part about the contact's normal) and never more than the spin there is (a body stops rolling; it
+        /// does not roll back). A ball that rolls stops in (1 + I / (m r^2)) v^2 / (2 C_rr g).
+        /// </summary>
+        private void ApplyRollingResistance(float timeStep)
+        {
+            if (!RollsOnContacts) return;
+
+            System.Numerics.Vector3 normal;
+            float reach, resistance;
+            lock (_rollingLock)
+            {
+                if (_supportStep != _scene.StepSerial) return;   // not touching anything it rolls on this step
+                normal = _supportNormal;
+                reach = _supportReach;
+                resistance = _supportResistance;
+            }
+
+            float share = normal.Z;   // the normal's component against gravity (it points up into the body)
+            if (share <= 0f || _mass <= 0f) return;
+
+            System.Numerics.Vector3 spin = Bodies.GetAngularVelocity(_body);
+            System.Numerics.Vector3 rolling = spin - System.Numerics.Vector3.Dot(spin, normal) * normal;
+            float rate = rolling.Length();
+            if (rate < 1e-3f) return;
+
+            float weightFactor = Math.Abs(_properties.Material.GravityMultiplier - _properties.Buoyancy);
+            float normalForce = _mass * Math.Abs(Settings.Instance.Gravity) * weightFactor * share;
+            float inertia = (_massSpaceInertiaTensor.X + _massSpaceInertiaTensor.Y + _massSpaceInertiaTensor.Z) / 3f;
+            if (!(inertia > 0f)) return;
+
+            float impulse = RollingImpulse(resistance, normalForce, reach, timeStep, inertia, rate);
+            _scene.PendingImpulses.AddAngularImpulse(_body, rolling * (-impulse / rate));
+        }
+
+        /// <summary>The angular impulse of rolling resistance for one step: the torque C_rr N r over the step, at most the angular momentum there is about the rolling axes (inertia times spin).</summary>
+        internal static float RollingImpulse(float resistance, float normalForce, float reach, float timeStep, float inertia, float rate)
+        {
+            return Math.Min(resistance * normalForce * reach * timeStep, inertia * rate);
+        }
+
         private void UpdateDynamicForVelocityTargets(float timeStep)
         {
             if (IsFreeDynamic)
@@ -1749,7 +1827,7 @@ namespace Halcyon.Physics
                     _scene.PendingImpulses.AddAngularImpulse(_body, PhysUtil.OmvVectorToJolt(_properties.Torque * timeStep));
                 }
 
-                if (this.WantsGravity)
+                if (this.WantsGravity && !UsesPhysicalBuoyancy)
                 {
                     // Buoyancy is bascially a negative gravity multiplier where B=1.0 exerts -1G. The Delta G is then
                     // the sum of negative bouyancy plus the gravity multiplier.
@@ -2372,6 +2450,8 @@ namespace Halcyon.Physics
             if (HasDynActor)
             {
                 CacheMassData();
+                RebuildAirFaces();
+                ChangeGravityIfNeeded();   // the weight trim over the displaced volume is part of the factor
 
                 // A prim that is not physical has a kinematic body, which keeps Jolt's own mass (the shape at its default density). What a script reads is the mass the prim
                 // would have, at the density of its material: in Second Life the mass of a cube that is not physical follows llSetPhysicsMaterial's density as a physical one's does
@@ -2402,6 +2482,15 @@ namespace Halcyon.Physics
                     ? AddMassPart(parts, kvp.Value.ChildShape, kvp.Key._position, kvp.Key._rotation, kvp.Key._properties.Material.Density, meshesToo)
                     : 0f;
             }
+
+            float volume = 0f;
+            if (_properties.Material.Density > 0f) volume += _ownMass / _properties.Material.Density;
+            foreach (KeyValuePair<JoltPrim, RelatedShapes> kvp in _childShapes)
+            {
+                if (kvp.Value.Attached && kvp.Key._properties.Material.Density > 0f) volume += kvp.Key._ownMass / kvp.Key._properties.Material.Density;
+            }
+
+            if (!meshesToo) _displacedVolume = volume;
 
             return CombineMassParts(parts, out result, out centerOfMass);
         }
@@ -2436,6 +2525,10 @@ namespace Halcyon.Physics
             MassProperties mp = joltShape.MassProperties;
             if (mp.Mass <= 0.0f) return 0f;
 
+            // A hollow prim's hulls enclose its hollow: its mass, centre and inertia are those of the volume it has (its own mesh, ADR physics/0007 reading j), not of the hulls.
+            if (shape.MassVolume > 0f && shape.MassInertia != null)
+                return AddMeshMassPart(parts, shape, localPos, localRot, density);
+
             // Jolt computes convex shapes at its default density; scale to the prim's.
             float scale = density / PhysicsShape.JOLT_DEFAULT_DENSITY;
 
@@ -2467,6 +2560,32 @@ namespace Halcyon.Physics
                 Inertia = inertia,
             });
             return mp.Mass * scale;
+        }
+
+        /// <summary>A part whose volume is measured from its mesh (a hollow prim): mass, centre and inertia of that volume at the prim's density.</summary>
+        private static float AddMeshMassPart(List<MassPart> parts, PhysicsShape shape, LibreMetaverse.Vector3 localPos, LibreMetaverse.Quaternion localRot, float density)
+        {
+            System.Numerics.Quaternion rot = PhysUtil.OmvRotationToJolt(localRot);
+            double[,] r = RotationMatrix(rot);
+            double[,] inertia = new double[3, 3];
+            for (int i = 0; i < 3; i++)
+                for (int j = 0; j < 3; j++)
+                {
+                    double sum = 0;
+                    for (int k = 0; k < 3; k++)
+                        for (int l = 0; l < 3; l++)
+                            sum += r[i, k] * shape.MassInertia[k, l] * r[j, l];
+                    inertia[i, j] = sum * density;
+                }
+
+            float mass = shape.MassVolume * density;
+            parts.Add(new MassPart
+            {
+                Mass = mass,
+                Center = PhysUtil.OmvVectorToJolt(localPos) + System.Numerics.Vector3.Transform(shape.MassCentre, rot),
+                Inertia = inertia,
+            });
+            return mass;
         }
 
         /// <summary>
@@ -3469,8 +3588,25 @@ namespace Halcyon.Physics
             {
                 //PhysX's DisableGravity flag; buoyancy and the gravity multiplier are forces
                 //applied in UpdateDynamicForVelocityTargets, as before
-                Bodies.SetGravityFactor(_body, this.WantsGravity ? 1.0f : 0.0f);
+                float factor = 0.0f;
+                if (this.WantsGravity) factor = UsesPhysicalBuoyancy ? PhysicalGravityFactor(_position.Z) : 1.0f;
+                SetBodyGravityFactor(factor);
+                UpdateDamping();
             }
+        }
+
+        private volatile float _gravityFactor = 1.0f;
+
+        /// <summary>The factor the body's gravity has now (what <see cref="SetBodyGravityFactor"/> last set; 1 for a new body). Read by the contact callbacks, which cannot ask Jolt's locking interface.</summary>
+        internal float GravityFactor
+        {
+            get { return _gravityFactor; }
+        }
+
+        private void SetBodyGravityFactor(float factor)
+        {
+            _gravityFactor = factor;
+            Bodies.SetGravityFactor(_body, factor);
         }
 
         /// <summary>
@@ -3557,6 +3693,7 @@ namespace Halcyon.Physics
             }
 
             if (oldMaterial.Density != material.Density) UpdateMassAndInertia();
+            else if (oldMaterial.GravityMultiplier != material.GravityMultiplier && affectedPrim == this) ChangeGravityIfNeeded();
         }
 
         /// <summary>
@@ -3830,6 +3967,8 @@ namespace Halcyon.Physics
                        {
                            CheckCreateVehicleProperties();
                            _properties.VehicleProps.Type = type;
+
+                           ChangeGravityIfNeeded();   // a vehicle is out of the air model: Jolt's damping, no physical buoyancy
 
                            CheckCreateVehicleDynamics();
                            Vehicle.VehicleDynamics.SetVehicleDefaults(_properties.VehicleProps);

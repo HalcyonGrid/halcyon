@@ -80,8 +80,9 @@ namespace Halcyon.Physics.Tests
                     map[x, y] = Ground;
             m_scene.TerrainChannel = new Halcyon.Region.Framework.Scenes.TerrainChannel(map);
 
-            // And its region settings (water height, for hovering).
-            m_scene.RegionSettings = new RegionSettings();
+            // And its region settings (water height, for hovering and the sea). The water stands 10 m under the ground: a body resting on land that is exactly at the water's height is in the sea (it
+            // touches the surface), and the tests of land physics are not about that.
+            m_scene.RegionSettings = new RegionSettings { WaterHeight = Ground - 10.0 };
         }
 
         [SetUp]
@@ -232,7 +233,7 @@ namespace Halcyon.Physics.Tests
             JoltPrim box = AddPhysicalBox(new Vector3(128f, 128f, Ground + 0.5f), new Vector3(size, size, size));
 
             Assert.That(box.IsPhysical, Is.True);
-            Assert.That(box.Mass, Is.EqualTo(1000f * size * size * size).Within(1).Percent, "wood is 1000 kg/m^3");
+            Assert.That(box.Mass, Is.EqualTo(600f * size * size * size).Within(1).Percent, "wood is 600 kg/m^3");
 
             Seconds(3f);
 
@@ -359,9 +360,10 @@ namespace Halcyon.Physics.Tests
 
             Vector3 moved = PositionOf(box) - new Vector3(30f, 30f, Ground + 10f);
 
-            // Linear damping (0.02/s, as the PhysX engine set it) slows it: v(t) = 2 e^(-0.02 t).
-            double speed = 2.0 * Math.Exp(-0.02 * 2.0);
-            double distance = 2.0 * (1.0 - Math.Exp(-0.02 * 2.0)) / 0.02;
+            // Only the air slows it (Jolt's damping is off under the air model): the drag of its face to the flow, 1/2 rho Cp A v^2 / m = k v^2, so v(t) = v0 / (1 + k v0 t) and the distance ln(1 + k v0 t) / k.
+            double k = 0.5 * Atmosphere.AirDensity(10f) * JoltPrim.AIR_CP * 1.0 / mass;
+            double speed = 2.0 / (1.0 + k * 2.0 * 2.0);
+            double distance = Math.Log(1.0 + k * 2.0 * 2.0) / k;
             Assert.That(moved.X, Is.EqualTo(distance).Within(0.5).Percent);
             Assert.That(Math.Abs(moved.Y), Is.LessThan(0.001f));
             Assert.That(Math.Abs(moved.Z), Is.LessThan(0.001f));

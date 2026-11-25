@@ -82,7 +82,14 @@ namespace Halcyon.Scripting.Tests
             bool physical = c.Int("ph") == 1;
             SceneObjectPart[] kit = Kit(physical);
 
+            // A material changes a mass in Halcyon (it has a density of its own, ADR physics/0007 item 2: metal 7850), where in Second Life no material did (the fixture's masses are the unchanged ones).
+            float[] ol = Slashed(c.Text("ol"));
+            float[] factor = { 1f, 1f, 1f };
+            float metal = Halcyon.Physics.Material.METAL.Density / 1000f;
+            if (c.Text("set") == "root-metal") factor[0] = metal;
+            if (c.Text("set") == "kids-metal") { factor[1] = metal; factor[2] = metal; }
             float sumMks = c.Float("mks");
+            for (int n = 0; n < 3; n++) sumMks += 125f * (factor[n] - 1f);   // a box of the kit is 125 kg at density 1000
             Run(kit[0], "default { state_entry() { " + SetScript(c.Text("set")) + " } }");
             WaitForMassKg(kit[0], sumMks);
 
@@ -95,14 +102,15 @@ namespace Halcyon.Scripting.Tests
             Assert.That(rootKey, Is.EqualTo(mass).Within(mass * 0.0001f), "llGetObjectMass of the root's own key is llGetMass: the whole object");
 
             // every number in llGetMass's own unit, whichever it is: Second Life's, scaled by what Halcyon's llGetMass makes of the same sum
-            float unit = mass / c.Float("m");
-            float[] ol = Slashed(c.Text("ol"));
+            float unit = mass / (c.Float("m") + 1.25f * ((factor[0] - 1f) + (factor[1] - 1f) + (factor[2] - 1f)));   // the whole object in Second Life's number, with what the material added
             float[] exl = Slashed(c.Text("exl"));
             float[] expected = new float[ol.Length];
             for (int n = 0; n < ol.Length; n++)
             {
                 bool secondLifeFirstReading = c.Id == "k-np-base" && n > 0;
-                expected[n] = unit * (secondLifeFirstReading ? exl[n] : ol[n]);
+                float own = secondLifeFirstReading ? exl[n] : ol[n];
+                // link 1 is the root's key: the whole object (Second Life's 3.75 is three boxes of 1.25); the others are one box each
+                expected[n] = unit * (n == 0 ? own + 1.25f * ((factor[0] - 1f) + (factor[1] - 1f) + (factor[2] - 1f)) : own * factor[n]);
             }
             for (int n = 0; n < ol.Length; n++)
                 Assert.That(linkKeys[n], Is.EqualTo(expected[n]).Within(expected[n] * 0.001f), c.Id + ": llGetObjectMass(llGetLinkKey(" + (n + 1) + ")), Second Life: " + ol[n]);
@@ -175,7 +183,7 @@ namespace Halcyon.Scripting.Tests
             float friction = kit[1].PhysActor.GetMaterial().DynamicFriction;
 
             Run(kit[0], "default { state_entry() { llSetPhysicsMaterial(DENSITY, 0.0, 0.0, 0.0, 5000.0); } }");
-            WaitForMassKg(kit[0], 875f);
+            WaitForMassKg(kit[0], 625f + 2f * Halcyon.Physics.Material.METAL.Density * 0.125f);   // the root's box at 5000 and two metal boxes
 
             Assert.That(kit[1].PhysActor.GetMaterial().Restitution, Is.EqualTo(Halcyon.Physics.Material.METAL.Restitution));
             Assert.That(kit[1].PhysActor.GetMaterial().DynamicFriction, Is.EqualTo(friction));

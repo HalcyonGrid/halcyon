@@ -196,7 +196,7 @@ namespace Halcyon.Physics.Tests
         [Test]
         public void ARunIntoAHeavyCrateStandsStillWithZeroVelocity()
         {
-            AddPhysicalBox(new Vector3(103f, 128f, Ground + 0.5f), new Vector3(1f, 1f, 1f), Material.WOOD);
+            AddPhysicalBox(new Vector3(103f, 128f, Ground + 0.5f), new Vector3(1f, 1f, 1f), OfDensity(1000f));   // a heavy crate: a tonne
             List<Sample> samples = RunInto(new Vector3(100f, 128f, 0f), Vector3.UnitX, 4f, false);
 
             Settled settled = Tail(samples, 2f);
