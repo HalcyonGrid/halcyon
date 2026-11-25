@@ -8,8 +8,8 @@ Worker: Sonnet, branch `brief79b` (worktree of modernize/dotnet11 at 8ff601d5). 
 | --- | --- | --- |
 | 1 avatar mass from the sliders | done, full unit run green | c74f103c |
 | 2 push and weight | done (weight guard 0.5, see below), full unit run green (Physics 1020, Scripting 5286, Region 2404, Simulator 377, 28 assemblies) | see git log |
-| 3 avatar in the air model | tests written in `JoltPrimTests.AvatarAir.cs` (uncommitted until the stage commit); production not started | |
-| 4 gait, jump, step-up | not started | |
+| 3 avatar in the air model | done: drag while falling, terminal 58.5 m/s at 70 kg and 1.56 m, clamp removed; full unit run green (28 assemblies) | see git log |
+| 4 gait, jump, step-up | tests written (AvatarGaitTests, JoltPrimTests.AvatarGait, AvatarGaitPresenceTests), production not started | |
 | 5 docs and owner cards | not started | |
 
 ## Stage 2 decisions (controller, 2026-11-25)

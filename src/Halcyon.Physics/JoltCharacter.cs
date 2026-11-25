@@ -67,7 +67,6 @@ namespace Halcyon.Physics
         //private static readonly ILog m_log = LogManager.GetLogger(MethodBase.GetCurrentMethod().DeclaringType);
 
         private const float MAX_WALKABLE_SLOPE = 65.0f;
-        private const float TERMINAL_VELOCITY_GRAVITY = 55.0f;
         private const float CONTACT_OFFSET = 0.015f;
 
         /// <summary>
@@ -836,6 +835,7 @@ namespace Halcyon.Physics
             }
 
             AccumulateGravity(secondsSinceLastSync);
+            ApplyFallingDrag(secondsSinceLastSync);
             DecayForces(secondsSinceLastSync);
 
             LibreMetaverse.Vector3 cforces = _cForcesAreLocal ? _cForces * _rotation : _cForces;
@@ -1612,11 +1612,62 @@ namespace Halcyon.Physics
                     _vForces = _vForces.WithZ(_vForces.Z + (Settings.Instance.Gravity + cforces.Z) * secondsSinceLastSync);
                     if (_vForces.Z < 0.0f) _vForces = _vForces.WithZ(0.0f);
                 }
-                else if (Math.Abs(_vGravity.Z) < TERMINAL_VELOCITY_GRAVITY)
+                else
                 {
                     _vGravity = _vGravity.WithZ(_vGravity.Z + (Settings.Instance.Gravity + cforces.Z) * secondsSinceLastSync);
                 }
             }
+        }
+
+        /// <summary>The avatar's body for the air: a box of <c>llGetAgentSize</c>'s width and depth, upright (the physics character does not turn but about the vertical).</summary>
+        private const float AGENT_HALF_WIDTH = 0.45f / 2f, AGENT_HALF_DEPTH = 0.6f / 2f;
+
+        /// <summary>
+        /// The air's drag on an avatar that is falling (ADR physics/0007 item 3, decision 12): in the air and not flying, a jump's airborne phase included; standing, walking, running and flying are the
+        /// person's alone. The faces are the avatar's bounding box with the air model's plate (Cp 1.17, Cf 0.005, density by height, the air's own velocity from the scene: still until the wind brief), and
+        /// the force slows the speed the avatar has by gravity and by a push: its terminal speed comes from the drag (58 m/s at 70 kg) where a clamp of 55 m/s was. The solver guard of the air model: in one move the
+        /// drag never removes more than the speed relative to the air.
+        /// </summary>
+        private void ApplyFallingDrag(float seconds)
+        {
+            if (_flying || _collidingGround || !(_mass > 0f)) return;
+
+            System.Numerics.Vector3 position = PhysUtil.OmvVectorToJolt(_position);
+            System.Numerics.Vector3 air = _scene.AirVelocityAt(position);
+            System.Numerics.Vector3 velocity = PhysUtil.OmvVectorToJolt(_vGravity + _vForces);
+            System.Numerics.Vector3 u = velocity - air;
+            float relativeSpeed = u.Length();
+            if (relativeSpeed < 1e-3f) return;
+
+            float height = Math.Max(_height, 0.1f);
+            float rho = Atmosphere.AirDensity(_position.Z - (_scene.RegionSettings != null ? (float)_scene.RegionSettings.WaterHeight : 0f));
+            System.Numerics.Quaternion yaw = PhysUtil.OmvRotationToJolt(_rotation);
+            System.Numerics.Vector3 force = System.Numerics.Vector3.Zero;
+            foreach (AirFace f in AirFaceBuilder.BoxFaces(new System.Numerics.Vector3(AGENT_HALF_WIDTH, AGENT_HALF_DEPTH, height / 2f)))
+            {
+                System.Numerics.Vector3 n = System.Numerics.Vector3.Transform(f.Normal, yaw);
+                float un = System.Numerics.Vector3.Dot(u, n);
+                if (un > 0f) force -= 0.5f * rho * JoltPrim.AIR_CP * f.Area * un * un * n;
+                System.Numerics.Vector3 ut = u - un * n;
+                force -= 0.5f * rho * JoltPrim.AIR_CF * f.Area * ut.Length() * ut;
+            }
+
+            System.Numerics.Vector3 dv = force * (seconds / _mass);
+            float dvLength = dv.Length();
+            if (dvLength > relativeSpeed && dvLength > 0f) dv *= relativeSpeed / dvLength;
+
+            LibreMetaverse.Vector3 change = PhysUtil.JoltVectorToOmv(dv);
+            // The vertical part goes to the speed that holds the vertical motion: a jump's rise, else the fall.
+            if (_vForces.Z > 0f)
+            {
+                _vForces = _vForces.WithZ(Math.Max(_vForces.Z + change.Z, 0f));
+            }
+            else
+            {
+                _vGravity = _vGravity.WithZ(Math.Min(_vGravity.Z + change.Z, 0f));
+            }
+
+            _vForces = _vForces.WithX(_vForces.X + change.X).WithY(_vForces.Y + change.Y);
         }
 
         private LibreMetaverse.Vector3 ApplyAirBrakes(LibreMetaverse.Vector3 velocity)
