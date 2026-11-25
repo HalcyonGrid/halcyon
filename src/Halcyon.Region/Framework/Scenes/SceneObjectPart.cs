@@ -4846,6 +4846,13 @@ namespace Halcyon.Region.Framework.Scenes
         {
             if (IsRootPart())
             {
+                // The body goes and takes its properties with it; each part keeps its blob for the next body (a prim that goes phantom and comes back is the prim it was, not a new one).
+                m_parentGroup.ForEachPart((SceneObjectPart part) =>
+                {
+                    byte[] blob = part.SerializedPhysicsData;
+                    if (blob != null) part._serializedPhysicsData = blob;
+                });
+
                 m_parentGroup.Scene.PhysicsScene.RemovePrim(physActor);
                 m_parentGroup.ForEachPart((SceneObjectPart part) =>
                 {
