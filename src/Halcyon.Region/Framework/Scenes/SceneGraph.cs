@@ -2128,20 +2128,8 @@ namespace Halcyon.Region.Framework.Scenes
                     }
                 }
 
-                // one batch for all the groups: the physics engine works the root's mass out once, when the last prim is in
-                JoltPrim physicsRoot = parentGroup.RootPart.PhysActor;
-                physicsRoot?.BeginLinkBatch();
-                try
-                {
-                    foreach (SceneObjectGroup child in childGroups)
-                    {
-                        parentGroup.LinkOtherGroupPrimsToThisGroup(child);
-                    }
-                }
-                finally
-                {
-                    physicsRoot?.EndLinkBatch();
-                }
+                // one pass for all the groups (the numbers, the box, the weights and the physics engine's mass are worked out once, not per group)
+                parentGroup.LinkOtherGroupsPrimsToThisGroup(childGroups);
 
                 // Now fix avatar link numbers
                 parentGroup.RecalcSeatedAvatarLinks();

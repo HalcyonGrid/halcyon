@@ -463,9 +463,14 @@ namespace Halcyon.Region.Framework.Scenes
             }
         }
 
+        /// <summary>How many times the weights have been worked out over all the prims: a count for the tests, which check that a link of many groups does it once.</summary>
+        internal int PrimWeightRecalculations;
+
         // Recalculate the Server, Streaming and Land Cost weights.
         public void RecalcPrimWeights()
         {
+            PrimWeightRecalculations++;
+
             float server_weight = 0.0f;
             float streaming_cost = 0.0f;
             float land_cost = 0.0f;
@@ -2814,12 +2819,23 @@ namespace Halcyon.Region.Framework.Scenes
         /// <param name="objectGroup">The group of prims which should be linked to this group</param>
         public void LinkOtherGroupPrimsToThisGroup(SceneObjectGroup otherGroup)
         {
-            // the physics engine works the root's mass out once, when all the prims of the other group are in, not after each (llCreateLink of a group of many prims)
+            LinkOtherGroupsPrimsToThisGroup(new[] { otherGroup });
+        }
+
+        /// <summary>
+        /// Link the prims of several groups to this group, in the order given, as linking them one at a time did: the group linked last is numbered first (right after the root), then the one
+        /// before it, and the prims that were here come after them all, each keeping its order. What the old per-group link did over every prim linked so far (renumber them, apply the root's
+        /// permissions to them, rebuild the bounding box, add up the prim weights, look for a scripted prim, mark every prim for an update, check the animations) is done once, after the last group.
+        /// A group that is this group, or appears twice, is skipped.
+        /// </summary>
+        public void LinkOtherGroupsPrimsToThisGroup(IReadOnlyList<SceneObjectGroup> otherGroups)
+        {
+            // the physics engine works the root's mass out once, when all the prims are in
             JoltPrim physicsRoot = m_rootPart?.PhysActor;
             physicsRoot?.BeginLinkBatch();
             try
             {
-                LinkOtherGroupPrims(otherGroup);
+                LinkGroups(otherGroups);
             }
             finally
             {
@@ -2827,104 +2843,144 @@ namespace Halcyon.Region.Framework.Scenes
             }
         }
 
-        private void LinkOtherGroupPrims(SceneObjectGroup otherGroup)
+        private void LinkGroups(IReadOnlyList<SceneObjectGroup> otherGroups)
         {
-            if (otherGroup.RootPart == this.RootPart)
-                return; // can't link that group to itself.
+            // the prims that were here and are not the root, to be moved up behind the new ones
+            List<SceneObjectPart> existing = null;
+
+            // each group that came in: its prims in the order they were numbered
+            List<List<SceneObjectPart>> blocks = new List<List<SceneObjectPart>>(otherGroups.Count);
+            HashSet<SceneObjectGroup> seen = new HashSet<SceneObjectGroup>();
+            int total = 0;
+
+            foreach (SceneObjectGroup otherGroup in otherGroups)
+            {
+                if (otherGroup.RootPart == this.RootPart)
+                    continue; // can't link that group to itself.
+
+                if (!seen.Add(otherGroup))
+                    continue; // already taken in by this batch: nothing of it is left
+
+                SceneObjectPart otherGroupRoot = otherGroup.m_rootPart;
+
+                Vector3 oldGroupPosition = otherGroupRoot.GroupPosition;
+                Quaternion oldRootRotation = otherGroupRoot.RotationOffset;
+
+                //calculate the difference between the other Groups Root position and ours,
+                //then, use that result to set the offset position for the other group root
+                otherGroupRoot.SetOffsetPositionDirect(otherGroupRoot.GroupPosition - AbsolutePosition);
+                otherGroupRoot.SetGroupPositionDirect(AbsolutePosition);
+
+                //use our new offset position that is now relative to our new parent which
+                //is this groups root
+                Vector3 axPos = otherGroupRoot.OffsetPosition;
 
 
-            SceneObjectPart otherGroupRoot = otherGroup.m_rootPart;
+                Quaternion parentRot = m_rootPart.RotationOffset;
+                axPos *= Quaternion.Inverse(parentRot);
 
-            Vector3 oldGroupPosition = otherGroupRoot.GroupPosition;
-            Quaternion oldRootRotation = otherGroupRoot.RotationOffset;
+                otherGroupRoot.SetOffsetPositionDirect(axPos);
+                Quaternion oldRot = otherGroupRoot.RotationOffset;
+                Quaternion newRot = Quaternion.Inverse(parentRot) * oldRot;
+                otherGroupRoot.SetRotationOffsetDirect(newRot);
 
-            //calculate the difference between the other Groups Root position and ours,
-            //then, use that result to set the offset position for the other group root
-            otherGroupRoot.SetOffsetPositionDirect(otherGroupRoot.GroupPosition - AbsolutePosition);
-            otherGroupRoot.SetGroupPositionDirect(AbsolutePosition);
+                otherGroupRoot.ParentID = m_rootPart.LocalId;
+                if (m_rootPart.LinkNum == 0)
+                    m_rootPart.LinkNum = 1;
 
-            //use our new offset position that is now relative to our new parent which
-            //is this groups root
-            Vector3 axPos = otherGroupRoot.OffsetPosition;
-
-
-            Quaternion parentRot = m_rootPart.RotationOffset;
-            axPos *= Quaternion.Inverse(parentRot);
-
-            otherGroupRoot.SetOffsetPositionDirect(axPos);
-            Quaternion oldRot = otherGroupRoot.RotationOffset;
-            Quaternion newRot = Quaternion.Inverse(parentRot) * oldRot;
-            otherGroupRoot.SetRotationOffsetDirect(newRot);
-
-            otherGroupRoot.ParentID = m_rootPart.LocalId;
-            if (m_rootPart.LinkNum == 0)
-                m_rootPart.LinkNum = 1;
-
-            m_childParts.AddPartIfNotExists(otherGroupRoot);
-
-            // Insert in terms of link numbers, the new links
-            // before the current ones (with the exception of 
-            // the root prim. Shuffle the old ones up
-            int otherGroupPrimCount = otherGroup.PartCount;
-                
-            m_childParts.ForEachPart((SceneObjectPart part) => {
-                if (part.LinkNum != 1)
+                if (existing == null)
                 {
-                    // Don't update root prim link number
-                    part.LinkNum += otherGroupPrimCount;
+                    existing = new List<SceneObjectPart>();
+                    m_childParts.ForEachPart((SceneObjectPart part) =>
+                    {
+                        if (part.LinkNum != 1)
+                            existing.Add(part);
+                    });
+                }
 
-                    // Repair any next permissions of child prims in the existing group
-                    // to match those of the root prim. Only update the ones that affect others.
-                    // The current user perms are not affected by a link.
+                m_childParts.AddPartIfNotExists(otherGroupRoot);
+
+                // Insert in terms of link numbers, the new links before the current ones (with the exception of
+                // the root prim): this group's prims are numbered from 2 as if it were the only one, and once all the
+                // groups are in, each is moved up behind the groups linked after it.
+                int otherGroupPrimCount = otherGroup.PartCount;
+                total += otherGroupPrimCount;
+
+                otherGroupRoot.LinkNum = 2;
+                List<SceneObjectPart> block = new List<SceneObjectPart>(otherGroupPrimCount) { otherGroupRoot };
+                blocks.Add(block);
+
+                // A child carries no animated mesh mark: only the root's means anything, and one read from storage is dropped the same way (AddPart).
+                if (otherGroupRoot.Shape != null && otherGroupRoot.Shape.ExtendedMeshFlags != 0)
+                    otherGroupRoot.Shape.ExtendedMeshFlags = 0;
+
+                otherGroupRoot.SetParentAndUpdatePhysics(this);
+                otherGroupRoot.ClearUndoState();
+                otherGroupRoot.AddFlag(PrimFlags.CreateSelected);
+
+                SetSitTarget(otherGroupRoot, otherGroupRoot.SitTargetActive, otherGroupRoot.SitTargetPosition, otherGroupRoot.SitTargetOrientation, false);
+
+                // rest of parts
+                int linkNum = 3;
+                otherGroup.m_childParts.ForEachPart((SceneObjectPart part) =>
+                {
+                    if (part.UUID != otherGroup.m_rootPart.UUID)
+                    {
+                        LinkNonRootPart(part, oldGroupPosition, oldRootRotation, linkNum++);
+                        block.Add(part);
+                    }
+
+                    // Now update permissions of child prims in the other group to match those of the new root prim.
+                    // Only update the ones that affect others. The current user perms are not affected by a link.
                     // part.BaseMask = this.RootPart.BaseMask & part.BaseMask;
                     // part.OwnerMask = this.RootPart.OwnerMask & part.BaseMask;
                     part.NextOwnerMask = m_rootPart.NextOwnerMask & part.BaseMask;
                     part.GroupMask = m_rootPart.GroupMask & part.BaseMask;
                     part.EveryoneMask = m_rootPart.EveryoneMask & part.BaseMask;
-                }
-            });
 
-            otherGroupRoot.LinkNum = 2;
+                    part.ClearUndoState();
 
-            // A child carries no animated mesh mark: only the root's means anything, and one read from storage is dropped the same way (AddPart).
-            if (otherGroupRoot.Shape != null && otherGroupRoot.Shape.ExtendedMeshFlags != 0)
-                otherGroupRoot.Shape.ExtendedMeshFlags = 0;
+                    SetSitTarget(part, part.SitTargetActive, part.SitTargetPosition, part.SitTargetOrientation, false);
+                });
 
-            otherGroupRoot.SetParentAndUpdatePhysics(this);
-            otherGroupRoot.ClearUndoState();
-            otherGroupRoot.AddFlag(PrimFlags.CreateSelected);
+                otherGroup.m_childParts.Clear();
 
-            SetSitTarget(otherGroupRoot, otherGroupRoot.SitTargetActive, otherGroupRoot.SitTargetPosition, otherGroupRoot.SitTargetOrientation, false);
+                m_scene.RemoveSceneObject(otherGroup, true, true, false);
+                otherGroup.m_isDeleted = true;
 
-            // rest of parts
-            int linkNum = 3;
-            otherGroup.m_childParts.ForEachPart((SceneObjectPart part) =>
+                // Can't do this yet since backup still makes use of the root part without any synchronization
+                //            objectGroup.m_rootPart = null;
+            }
+
+            if (blocks.Count == 0)
+                return;
+
+            // The numbers: the groups linked last come first, and the prims that were here come after all of them.
+            int behind = 0;
+            for (int i = blocks.Count - 1; i >= 0; i--)
             {
-                if (part.UUID != otherGroup.m_rootPart.UUID)
+                if (behind != 0)
                 {
-                    LinkNonRootPart(part, oldGroupPosition, oldRootRotation, linkNum++);
+                    foreach (SceneObjectPart part in blocks[i])
+                        part.LinkNum += behind;
                 }
 
-                // Now update permissions of child prims in the other group to match those of the new root prim.
-                // Only update the ones that affect others. The current user perms are not affected by a link.
+                behind += blocks[i].Count;
+            }
+
+            foreach (SceneObjectPart part in existing)
+            {
+                part.LinkNum += total;
+
+                // Repair any next permissions of child prims in the existing group
+                // to match those of the root prim. Only update the ones that affect others.
+                // The current user perms are not affected by a link.
                 // part.BaseMask = this.RootPart.BaseMask & part.BaseMask;
                 // part.OwnerMask = this.RootPart.OwnerMask & part.BaseMask;
                 part.NextOwnerMask = m_rootPart.NextOwnerMask & part.BaseMask;
                 part.GroupMask = m_rootPart.GroupMask & part.BaseMask;
                 part.EveryoneMask = m_rootPart.EveryoneMask & part.BaseMask;
-
-                part.ClearUndoState();
-
-                SetSitTarget(part, part.SitTargetActive, part.SitTargetPosition, part.SitTargetOrientation, false);
-            });            
-
-            otherGroup.m_childParts.Clear();
-
-            m_scene.RemoveSceneObject(otherGroup, true, true, false);
-            otherGroup.m_isDeleted = true;
-
-            // Can't do this yet since backup still makes use of the root part without any synchronization
-            //            objectGroup.m_rootPart = null;
+            }
 
             AttachToBackup();
             m_scene.InspectForAutoReturn(this);
