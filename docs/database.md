@@ -111,6 +111,29 @@ to upgrade. `--upgrade` on a database with no tables is refused: that is what `-
 A change to a table is therefore three things in one commit: the base dump, a new numbered script, and a row in this table.
 Run it with an account that may `ALTER` tables (the administrative one, not the limited one that runs Halcyon).
 
+### Table names and letter case
+
+A dump made on a Windows MySQL server can carry lower-case table names (`loginhistory` for the base schema's `LoginHistory`). A Linux server compares table names
+case-sensitively when `lower_case_table_names` is 0 (its default on Linux), so to it those are other tables, and
+a script that names `LoginHistory` would fail. `--upgrade` therefore checks first, for the types it was asked to upgrade: a table of the base schema that is absent under its
+exact name and present under a name that differs **only in letter case** stops the run **before any script is applied**, and the message names each one and prints the one statement that fixes
+them:
+
+```text
+The database 'halcyon' holds 2 tables of the base schema under a name that differs from the base schema's only in letter case:
+    found 'loginhistory', expected 'LoginHistory'
+    found 'rdbhosts', expected 'RdbHosts'
+This server compares table names case-sensitively when lower_case_table_names is 0, and its value is 0: ...
+Nothing was changed, and hc-database does not rename tables. After a backup, rename them yourself with this one statement, then run the upgrade again:
+    RENAME TABLE `halcyon`.`loginhistory` TO `halcyon`.`LoginHistory`, `halcyon`.`rdbhosts` TO `halcyon`.`RdbHosts`;
+```
+
+Run the statement with an account that may `ALTER` tables, then run `--upgrade` again. The tool never renames anything itself. The other way out is a server whose data directory was
+initialised with `lower_case_table_names=1` (MySQL fixes the setting when the data directory is created, so it cannot be changed on an existing server). A server whose setting is 1 or 2
+compares names without regard to case and the check does not apply. A table that is present under both spellings is left alone (the exact one is the one the scripts find), and a
+table that is missing under every spelling gets the "not made from the dump" hint of a failed script, which adds a sentence naming the twin if there is one.
+The upgrade guide has the same steps for the move from 0.9.45 ([upgrading.md](upgrading.md)).
+
 ### What a minor's script may do
 
 A script runs on a live grid from 10.1 on (an upgrade of the databases is the first step of a rolling upgrade: [ADR 0047](adr/0047-rolling-upgrades-within-a-major.md), [upgrading.md](upgrading.md#what-a-version-number-promises)),
