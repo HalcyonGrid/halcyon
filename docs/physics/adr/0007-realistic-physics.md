@@ -1,6 +1,6 @@
 # 0007. Realistic physics: real SI numbers instead of caps
 
-- Status: Proposed
+- Status: Accepted (2026-11-24), with every recommended answer to the questions of "For the owner" (the owner read it and accepted all)
 - Date: 2026-11-24
 
 ## Context
