@@ -2875,6 +2875,9 @@ namespace Halcyon.Scripting
         /// </summary>
         public string llGetSubString(string src, int start, int end)
         {
+            // Indices are code points, as in Second Life (brief 80): length is the code point count, and the cuts go through LslText.
+            int length = LslText.Length(src);
+
             // Normalize indices (if negative).
             // After normlaization they may still be
             // negative, but that is now relative to
@@ -2883,18 +2886,18 @@ namespace Halcyon.Scripting
 
             if (start < 0)
             {
-                start = src.Length + start;
+                start = length + start;
             }
             if (end < 0)
             {
-                end = src.Length + end;
+                end = length + end;
             }
 
             // Conventional substring
             if (start <= end)
             {
                 // Implies both bounds are out-of-range.
-                if (end < 0 || start >= src.Length)
+                if (end < 0 || start >= length)
                 {
                     return String.Empty;
                 }
@@ -2902,17 +2905,17 @@ namespace Halcyon.Scripting
                 // corresponds to the lengt of the substring
                 // needed (plus one of course). BUT, it
                 // must be within bounds.
-                if (end >= src.Length)
+                if (end >= length)
                 {
-                    end = src.Length - 1;
+                    end = length - 1;
                 }
 
                 if (start < 0)
                 {
-                    return src.Substring(0, end + 1);
+                    return LslText.Substring(src, 0, end + 1);
                 }
                 // Both indices are positive
-                return src.Substring(start, (end + 1) - start);
+                return LslText.Substring(src, start, (end + 1) - start);
             }
 
             // Inverted substring (end < start)
@@ -2929,16 +2932,16 @@ namespace Halcyon.Scripting
                 // If both indices are greater than the upper
                 // bound the result may seem initially counter
                 // intuitive.
-                if (end >= src.Length)
+                if (end >= length)
                 {
                     return src;
                 }
 
                 if (end < 0)
                 {
-                    if (start < src.Length)
+                    if (start < length)
                     {
-                        return src.Substring(start);
+                        return LslText.Substring(src, start);
                     }
                     else
                     {
@@ -2947,13 +2950,13 @@ namespace Halcyon.Scripting
                 }
                 else
                 {
-                    if (start < src.Length)
+                    if (start < length)
                     {
-                        return src.Substring(0, end + 1) + src.Substring(start);
+                        return LslText.Substring(src, 0, end + 1) + LslText.Substring(src, start);
                     }
                     else
                     {
-                        return src.Substring(0, end + 1);
+                        return LslText.Substring(src, 0, end + 1);
                     }
                 }
             }
@@ -2968,6 +2971,9 @@ namespace Halcyon.Scripting
 
         public string llDeleteSubString(string src, int start, int end)
         {
+            // Indices are code points, as in Second Life (brief 80): length is the code point count, and the cuts go through LslText.
+            int length = LslText.Length(src);
+
             // Normalize indices (if negative).
             // After normlaization they may still be
             // negative, but that is now relative to
@@ -2975,18 +2981,18 @@ namespace Halcyon.Scripting
             // sequence.
             if (start < 0)
             {
-                start = src.Length + start;
+                start = length + start;
             }
             if (end < 0)
             {
-                end = src.Length + end;
+                end = length + end;
             }
             // Conventionally delimited substring
             if (start <= end)
             {
                 // If both bounds are outside of the existing
                 // string, then return unchanges.
-                if (end < 0 || start >= src.Length)
+                if (end < 0 || start >= length)
                 {
                     return src;
                 }
@@ -2997,39 +3003,39 @@ namespace Halcyon.Scripting
                     start = 0;
                 }
 
-                if (end >= src.Length)
+                if (end >= length)
                 {
-                    end = src.Length - 1;
+                    end = length - 1;
                 }
 
-                return src.Remove(start, end - start + 1);
+                return LslText.Remove(src, start, end - start + 1);
             }
             // Inverted substring
             else
             {
                 // In this case, out of bounds means that
                 // the existing string is part of the cut.
-                if (start < 0 || end >= src.Length)
+                if (start < 0 || end >= length)
                 {
                     return String.Empty;
                 }
 
                 if (end > 0)
                 {
-                    if (start < src.Length)
+                    if (start < length)
                     {
-                        return src.Remove(start).Remove(0, end + 1);
+                        return LslText.Remove(LslText.Remove(src, start), 0, end + 1);
                     }
                     else
                     {
-                        return src.Remove(0, end + 1);
+                        return LslText.Remove(src, 0, end + 1);
                     }
                 }
                 else
                 {
-                    if (start < src.Length)
+                    if (start < length)
                     {
-                        return src.Remove(start);
+                        return LslText.Remove(src, start);
                     }
                     else
                     {
@@ -3048,6 +3054,9 @@ namespace Halcyon.Scripting
 
         public string llInsertString(string dest, int index, string src)
         {
+            // The index is in code points, as in Second Life (brief 80).
+            int length = LslText.Length(dest);
+
             // Normalize indices (if negative).
             // After normlaization they may still be
             // negative, but that is now relative to
@@ -3055,7 +3064,7 @@ namespace Halcyon.Scripting
             // sequence.
             if (index < 0)
             {
-                index = dest.Length + index;
+                index = length + index;
 
                 // Negative now means it is less than the lower
                 // bound of the string.
@@ -3067,7 +3076,7 @@ namespace Halcyon.Scripting
 
             }
 
-            if (index >= dest.Length)
+            if (index >= length)
             {
                 return dest + src;
             }
@@ -3077,7 +3086,7 @@ namespace Halcyon.Scripting
             // be assigned to the first character of the inserted string.
             // So unlike the other string operations, we do not add one
             // to get the correct string length.
-            return dest.Substring(0, index) + src + dest.Substring(index);
+            return LslText.Substring(dest, 0, index) + src + LslText.Substring(dest, index);
         }
 
         public string llToUpper(string src)
@@ -4190,7 +4199,7 @@ namespace Halcyon.Scripting
 
         public int llStringLength(string str)
         {
-            return str.Length;
+            return LslText.Length(str);
         }
 
         private void StartAnimation(SceneObjectPart part, string anim)
@@ -6557,15 +6566,16 @@ namespace Halcyon.Scripting
 
         public int llSubStringIndex(string source, string pattern)
         {
-            return source.IndexOf(pattern, StringComparison.Ordinal);
+            return LslText.IndexOf(source, pattern, 0);
         }
 
         public int iwSubStringIndex(string source, string pattern, int offset, int isCaseSensitive)
         {
+            // The offset and the result are code points, like llSubStringIndex's (brief 80).
             if (isCaseSensitive!=0)
-                return source.IndexOf(pattern, offset, StringComparison.Ordinal);
+                return LslText.IndexOf(source, pattern, offset);
 
-            return source.ToUpperInvariant().IndexOf(pattern.ToUpperInvariant(), offset, StringComparison.Ordinal);
+            return LslText.IndexOf(source.ToUpperInvariant(), pattern.ToUpperInvariant(), offset);
         }
 
         public string llGetOwnerKey(string id)
@@ -18808,13 +18818,15 @@ namespace Halcyon.Scripting
                 if (line >= m_Notecards[assetID].text.Length)
                     return "\n\n\n";
 
+                // The offset and the length are code points, as llStringLength counts (brief 80), so a cut never leaves half of an emoji.
                 data = m_Notecards[assetID].text[line];
-                if (startOffset >= data.Length)
+                int total = LslText.Length(data);
+                if (startOffset >= total)
                     return String.Empty;  // no more data
-                if (startOffset + maxLength > data.Length)
-                    maxLength = data.Length - startOffset;  // last bit of data on the line
+                if (startOffset + maxLength > total)
+                    maxLength = total - startOffset;  // last bit of data on the line
 
-                return data.Substring(startOffset, maxLength);
+                return LslText.Substring(data, startOffset, maxLength);
             }
         }
 

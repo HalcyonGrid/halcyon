@@ -19,10 +19,9 @@ using LSL_List = Halcyon.Phlox.Types.LSLList;
 namespace Halcyon.Scripting.Tests
 {
     /// <summary>
-    /// The round-trip corpus (handoff brief 62, <c>docs/unicode.md</c>) through the LSL functions that carry or compare text. What a function returns for a character outside the Basic Multilingual
-    /// Plane is the .NET string's, two UTF-16 units (<c>llStringLength</c>), and is a <b>characterisation</b> here, not a claim about Second Life: the check request <c>62-unicode-lsl</c> asks what
-    /// Second Life answers. What is asserted as right is what no reading of Second Life could change: text that goes in comes out, a comparison does not depend on the server's culture, and
-    /// a limit does not cut a character in half.
+    /// The round-trip corpus (handoff brief 62, <c>docs/unicode.md</c>) through the LSL functions that carry or compare text. The string functions count and cut in code points, as Second Life does (brief 80;
+    /// <c>LslStringCodePointTests</c> replays Second Life's lines). What is asserted here is what holds whatever the unit: text that goes in comes out, a comparison does not depend on the server's
+    /// culture, and a limit does not cut a character in half.
     /// </summary>
     [TestFixture]
     public class UnicodeLslTests
@@ -156,14 +155,14 @@ namespace Halcyon.Scripting.Tests
         }
 
         [TestCaseSource(typeof(UnicodeCorpus), nameof(UnicodeCorpus.Rows))]
-        public void ASubstringIndexIsAnOrdinalSearchOfTheUtf16Units(string name, string text)
+        public void ASubstringIndexIsAnOrdinalSearchAndItsIndexIsInTheUnitLlStringLengthCounts(string name, string text)
         {
-            // The index is in the same units llStringLength counts, whatever the text holds, so llGetSubString with it gives the pattern back.
+            // The index is in the unit llStringLength counts (code points), whatever the text holds, so llGetSubString with it gives the pattern back.
             string haystack = "x" + text + "yz";
             int at = api.llSubStringIndex(haystack, text);
             Assert.That(at, Is.EqualTo(1), name);
             Assert.That(api.llGetSubString(haystack, at, at + api.llStringLength(text) - 1), Is.EqualTo(text), name);
-            Assert.That(api.llSubStringIndex(haystack, "yz"), Is.EqualTo(haystack.Length - 2), name);
+            Assert.That(api.llSubStringIndex(haystack, "yz"), Is.EqualTo(api.llStringLength(haystack) - 2), name);
         }
 
         [Test]
@@ -376,10 +375,10 @@ namespace Halcyon.Scripting.Tests
         }
 
         [Test]
-        public void TheLengthOfAnEmojiIsTwoUtf16UnitsAsTheStringHoldsThem()
+        public void TheLengthOfAnEmojiIsOneCodePointAsSecondLifeCountsIt()
         {
-            // Characterisation, not a claim about Second Life (the check request 62-unicode-lsl asks): the unit llStringLength, llGetSubString and llDeleteSubString share.
-            Assert.That(api.llStringLength("\U0001F600"), Is.EqualTo(2));
+            // Measured on the beta grid (check 62-unicode-lsl; the lines are in tests/Fixtures/sl-unicode-lsl.txt and replayed by LslStringCodePointTests): an emoji is 1, e and a combining accent are 2.
+            Assert.That(api.llStringLength("\U0001F600"), Is.EqualTo(1));
             Assert.That(api.llStringLength("\u00E9"), Is.EqualTo(1));
             Assert.That(api.llStringLength("e\u0301"), Is.EqualTo(2));
         }

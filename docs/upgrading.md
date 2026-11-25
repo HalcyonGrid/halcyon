@@ -257,6 +257,26 @@ A script that told heavy avatars from light ones or divided something by an avat
 character's own mass, which the simulator uses for pushes, jumps and the weight on a seat (about 10 kg for 1.8 m), so how an avatar pushes and jumps is as before. **Known difference:** a *sitting* avatar measured 0.9531 of the law in
 Second Life (one avatar, cause not known); Halcyon answers the standing law for it.
 
+## LSL behaviour changes: strings are counted and cut in code points (handoff brief 80)
+
+[compatibility.md](compatibility.md) row 80 and later; [unicode.md](unicode.md#lsl) has the table. No database upgrade, no setting, and **no stored data changes: a saved script state holds strings, never an index** (checked: the
+state serializer writes a string as its text). Measured in Second Life (the beta grid, 2026-11-23): a string is counted and cut in **code points**, so no cut can fall inside a character. Halcyon counted UTF-16 units.
+
+| What a script does | A script saw before | A script sees now (as in Second Life) |
+| --- | --- | --- |
+| `llStringLength(emoji)` | 2 | **1** (`e` and a combining accent are still 2; a composed `é` 1) |
+| `llGetSubString(emoji, 0, 0)`; `llGetSubString(emoji, 1, 1)` | half of the emoji (U+FFFD); the other half | **the emoji; the empty string** |
+| `llGetSubString("ab" + emoji + "cd", 2, 3)` | the emoji only (units 2 and 3) | **the emoji and `c`** |
+| `llDeleteSubString(emoji + "x", 0, 0)`; `llInsertString(emoji, 1, "-")` | half an emoji remained; the text went between the halves | **`x`; the emoji and `-`** |
+| `llSubStringIndex("ab" + emoji + "cd", "cd")` | 4 | **3** |
+| `iwSubStringIndex(text, pattern, offset, caseSensitive)` | the offset and the result in UTF-16 units | **in code points**, like `llSubStringIndex` |
+| `iwGetNotecardSegment(name, line, offset, length)`, `llGetNotecardLine` (`NotecardLineReadCharsMax`, 255) | UTF-16 units: a segment could end inside an emoji | **code points**; an emoji is never cut |
+
+A script with no character outside the Basic Multilingual Plane (no emoji, no rare CJK, no mathematical letters) sees **no difference at all**: below U+10000 a code point is a UTF-16 unit. A script that handled an emoji by
+counting two for it (a loop to `llStringLength(s) * 2`, a hard-coded offset) must count one. Negative indexes, an index outside the string, an inverted range and an insert past either end keep the rule these functions always had,
+applied to code points (Second Life's probes asked none of them). A lone surrogate (a script cannot make one; a value from outside the script may be one) counts as one code point, and a search never finds a half inside a pair.
+**Not changed:** the limits of chat, instant messages, dialogs and hover text (UTF-16 units, cut between characters), and what `llToUpper`, search, sort, base64 and `llEscapeURL` do (equal already).
+
 ## Dead code removed before the 10.0 freeze (handoff brief 65)
 
 [compatibility.md](compatibility.md) row 69. No database upgrade and no stored data changes. Everything here was either unreachable or had no sender in this repository; the freeze rule is that a removal lands before 10.0, because after it a removal costs 11.0.

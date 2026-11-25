@@ -1,0 +1,25 @@
+# Second Life's answers for the LSL string functions on text outside ASCII (handoff brief 80), kept as the two probes said them: strings are counted and cut in code points.
+# One line per case: the probe's own `U|<id>|<answer>` or `G|<id>|<answer>` line, unchanged. A string answer is `[text] bytes=<llEscapeURL of it>`: the bytes are the answer (the viewer draws text badly), and a
+# line may add `length=<n>` (llStringLength of the answer). Read by LslStringCodePointTests, which has one call per case id and fails when a line has no call or a call has no line.
+# Source: check 62-unicode-lsl (probe unicode-probe 2, `U|` lines: the complete run `-2`, 45 lines) and check 63-lsl-gap (probe gap-probe 3, `G|` lines: llOrd and llChar), both run by halcyon-wire lsl-check on Second Life's
+# beta grid (sl-beta), viewer Firestorm-private 7.3.0.82968, 2026-11-23. Every answer is Measured. The arguments of each case are the probe's: e is U+00E9, d is e and U+0301, g is U+1F600, c is U+4F60 U+597D.
+# What the lines show: a string is counted and cut in code points (an emoji is 1, e and a combining accent are 2, no cut falls inside a character); llStringTrim removes ASCII white space only (a no-break, an
+# ideographic and a zero-width space stay); llUnescapeURL turns each byte that is not UTF-8 into `?`; llOrd indexes code points; llChar of an invalid code point is U+FFFD.
+# Not kept: the probes' other lines (case, codecs, JSON, sort, names), which other briefs own. Note for the reader: in the same run, llStringLength of an object's name read back (llGetObjectName, name-* lines of
+# check 62) counted bytes, 62 for 31 accented letters, where every string a script built counts code points; the cause is not known and nothing here relies on it.
+U|length-e-acute|1
+U|length-e-combining|2
+U|length-emoji|1
+U|length-two-emoji|2
+U|length-cjk|2
+U|sub-emoji-0-0|[😀] bytes=%F0%9F%98%80
+U|sub-emoji-1-1|[] bytes=
+U|sub-emoji-0-1|[😀] bytes=%F0%9F%98%80
+U|sub-ab-emoji-cd-2-3|[😀c] bytes=%F0%9F%98%80c
+U|delete-emoji-first-unit|[x] bytes=x
+U|insert-inside-emoji|[😀-] bytes=%F0%9F%98%80%2D
+U|index-zwsp-in-abc|-1
+U|index-b-after-zwsp|2
+U|index-composed-in-decomposed|-1
+U|index-decomposed-in-composed|-1
+U|index-emoji|3
