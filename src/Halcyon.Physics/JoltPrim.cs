@@ -2436,6 +2436,10 @@ namespace Halcyon.Physics
             MassProperties mp = joltShape.MassProperties;
             if (mp.Mass <= 0.0f) return 0f;
 
+            // A hollow prim's hulls enclose its hollow: its mass, centre and inertia are those of the volume it has (its own mesh, ADR physics/0007 reading j), not of the hulls.
+            if (shape.MassVolume > 0f && shape.MassInertia != null)
+                return AddMeshMassPart(parts, shape, localPos, localRot, density);
+
             // Jolt computes convex shapes at its default density; scale to the prim's.
             float scale = density / PhysicsShape.JOLT_DEFAULT_DENSITY;
 
@@ -2467,6 +2471,32 @@ namespace Halcyon.Physics
                 Inertia = inertia,
             });
             return mp.Mass * scale;
+        }
+
+        /// <summary>A part whose volume is measured from its mesh (a hollow prim): mass, centre and inertia of that volume at the prim's density.</summary>
+        private static float AddMeshMassPart(List<MassPart> parts, PhysicsShape shape, LibreMetaverse.Vector3 localPos, LibreMetaverse.Quaternion localRot, float density)
+        {
+            System.Numerics.Quaternion rot = PhysUtil.OmvRotationToJolt(localRot);
+            double[,] r = RotationMatrix(rot);
+            double[,] inertia = new double[3, 3];
+            for (int i = 0; i < 3; i++)
+                for (int j = 0; j < 3; j++)
+                {
+                    double sum = 0;
+                    for (int k = 0; k < 3; k++)
+                        for (int l = 0; l < 3; l++)
+                            sum += r[i, k] * shape.MassInertia[k, l] * r[j, l];
+                    inertia[i, j] = sum * density;
+                }
+
+            float mass = shape.MassVolume * density;
+            parts.Add(new MassPart
+            {
+                Mass = mass,
+                Center = PhysUtil.OmvVectorToJolt(localPos) + System.Numerics.Vector3.Transform(shape.MassCentre, rot),
+                Inertia = inertia,
+            });
+            return mass;
         }
 
         /// <summary>

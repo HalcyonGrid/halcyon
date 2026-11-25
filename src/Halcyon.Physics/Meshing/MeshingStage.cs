@@ -199,6 +199,39 @@ namespace Halcyon.Physics.Meshing
             }
         }
 
+        /// <summary>
+        /// Gives the hull shape of a hollow prim the volume it really has (<see cref="PhysicsShape.MassVolume"/>), its centre and its inertia: those of the prim's own mesh, whose hollow is a hollow. A box or cylinder
+        /// hollowed to 0.94 or more is one solid hull, and any decomposition's hulls only approximate the walls; the mass of the prim is its hollowed volume at its density, whatever its collision
+        /// shape. A solid prim, a sculpt or mesh, a primitive or a static mesh needs nothing (their volume is the shape's own).
+        /// </summary>
+        internal void SetMassVolume(PhysicsShape shape, string primName, PrimitiveBaseShape pbs, LibreMetaverse.Vector3 size)
+        {
+            if (shape == null || shape.MassVolume > 0f) return;
+            if (shape.Type != ShapeType.SingleConvex && shape.Type != ShapeType.DecomposedConvexHulls) return;
+            if (pbs.SculptEntry || pbs.ProfileHollow == 0) return;
+
+            try
+            {
+                MeshingResult result = _mesher.CreateMesh(primName, pbs, size, SCULPT_MESH_LOD, ShapeType.TriMesh, true);
+                IMesh mesh = result == null ? null : result.TriMesh;
+                if (mesh == null) return;
+
+                float volume;
+                System.Numerics.Vector3 centre;
+                double[,] inertia;
+                if (!PhysicsShape.MeasureMesh(PhysUtil.OmvVectorArrayToJolt(mesh.getVertexListAsArray()), mesh.getIndexListAsInt(), out volume, out centre, out inertia)) return;
+
+                shape.MassCentre = centre;
+                shape.MassInertia = inertia;
+                shape.MassVolume = volume;
+            }
+            catch (Exception e)
+            {
+                // the hulls' mass stands
+                m_log.WarnFormat("[Halcyon.Physics] The hollowed volume of {0} could not be measured: {1}", primName, e.Message);
+            }
+        }
+
         private PhysicsShape GenerateBasicShape(PrimitiveBaseShape primitiveBaseShape, ulong meshHash)
         {
             if (primitiveBaseShape.ProfileShape == ProfileShape.HalfCircle)

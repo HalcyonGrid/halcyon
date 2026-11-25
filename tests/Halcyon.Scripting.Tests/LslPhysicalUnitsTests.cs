@@ -244,6 +244,24 @@ namespace Halcyon.Scripting.Tests
         }
 
         /// <summary>
+        /// llApplyImpulse has no magnitude cap (ADR physics/0007 item 9; it was 20000): with real masses the cap stopped a 1 m metal cube (7850 kg) at 2.5 m/s, and broke a script that scales by llGetMass().
+        /// Jolt's own speed limit (500 m/s) is the guard. A script that asks for 5 m/s of a 7850 kg cube gets 5 m/s.
+        /// </summary>
+        [Test]
+        public void ANumberScaledByLlGetMassWorksOnA7850KilogramCube()
+        {
+            SceneObjectPart cube = CubeInScene(true, new Vector3(1f, 1f, 1f));
+            cube.PhysActor.SetMaterial(LibreMetaverse.Material.Metal, false);
+            Assert.That(SpinWait.SpinUntil(() => Math.Abs(cube.PhysActor.Mass - 7850f) < 8f, 5000), Is.True, "the setup: a metal cube of a cubic metre weighs " + cube.PhysActor.Mass);
+
+            World.PhysicsScene.Simulating = true;
+            Run(cube, "default { state_entry() { llApplyImpulse(<5.0, 0.0, 0.0> * llGetMass(), FALSE); } }");
+
+            Assert.That(SpinWait.SpinUntil(() => cube.PhysActor.Velocity.X > 2.6f, 5000), Is.True, "faster than the old cap allowed (2.5 m/s): " + cube.PhysActor.Velocity);
+            Assert.That(cube.PhysActor.Velocity.X, Is.EqualTo(5f).Within(0.5f), "the speed asked for");
+        }
+
+        /// <summary>
         /// 30000 is above Second Life's maximum density (22587): the call answers the debug channel with the text below and changes nothing, the density stays 1000 and the mass is as it was. A density
         /// under the documented minimum of 1 is refused the same way (not measured; the range is Second Life's own).
         /// </summary>

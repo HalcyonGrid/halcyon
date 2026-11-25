@@ -481,6 +481,25 @@ namespace Halcyon.Region.CoreModules.Capabilities
         } 
 
 
+        /// <summary>
+        /// What the viewer's physics edit shows of a prim: its shape type, density, friction (the static one: the viewer has one), restitution and its real gravity multiplier (the answer was 1.0
+        /// whatever it was until decision 10 of ADR physics/0007, when the panel began to set it). Null for a prim with no physics actor.
+        /// </summary>
+        internal static OSDMap PhysicsDataOf(SceneObjectPart item)
+        {
+            if (item == null || item.PhysActor == null) return null;
+
+            Physics.Manager.IMaterial material = item.PhysActor.Properties.Material;
+            OSDMap object_data = new OSDMap();
+
+            object_data["PhysicsShapeType"] = (byte)item.Shape.PreferredPhysicsShape;
+            object_data["Density"] = material.Density;
+            object_data["Friction"] = material.StaticFriction;
+            object_data["Restitution"] = material.Restitution;
+            object_data["GravityMultiplier"] = material.GravityMultiplier;
+            return object_data;
+        }
+
         protected string GetObjectPhysicsDataHandler(string request, string path, string param, OSHttpRequest httpRequest, OSHttpResponse httpResponse)
         {
             // m_log.DebugFormat("[ASSETCAPS] Got a GetObjectPhysicsData Packet {0}.", request);
@@ -494,17 +513,9 @@ namespace Halcyon.Region.CoreModules.Capabilities
                 UUID itemId = osdItemId.AsUUID();
                 SceneObjectPart item = m_Scene.GetSceneObjectPart(itemId);
 
-                if ((item != null) && (item.PhysActor != null))
+                OSDMap object_data = PhysicsDataOf(item);
+                if (object_data != null)
                 {
-                    Physics.Manager.IMaterial material = item.PhysActor.Properties.Material;
-                    OSDMap object_data = new OSDMap();
-
-                    object_data["PhysicsShapeType"] = (byte)item.Shape.PreferredPhysicsShape;       // obj.PhysicsShapeType;
-                    object_data["Density"] = material.Density;                                      // obj.Density;
-                    object_data["Friction"] = material.StaticFriction;                              // obj.Friction;
-                    object_data["Restitution"] = material.Restitution;                              // obj.Restitution;
-                    object_data["GravityMultiplier"] = 1.0f;                                        // material.obj.GravityModifier;
-
                     resp[itemId.ToString()] = object_data;
                 }
             }

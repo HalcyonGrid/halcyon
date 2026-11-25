@@ -2710,11 +2710,8 @@ namespace Halcyon.Scripting
 
         public void llApplyImpulse(LSL_Vector force, int local)
         {
-            if (force.Length() > 20000.0f)
-            {
-                force = Vector3.Normalize(force);
-                force = force * 20000.0f;
-            }
+            // No magnitude cap (it was 20000): with real masses it stopped a 1 m metal cube (7850 kg) at 2.5 m/s and broke a script that scales by llGetMass(). Jolt's speed limit
+            // (500 m/s) is the guard (ADR physics/0007 item 9).
             m_host.ApplyImpulse(force, local != 0);
 
             PhySleep();

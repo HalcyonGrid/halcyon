@@ -350,6 +350,73 @@ namespace Halcyon.Physics.Tests
             Assert.That(received.Complexity, Is.EqualTo(original.Complexity));
         }
 
+        // ---- The volume that has mass (ADR physics/0007, reading j; brief 79a stage 2) ----
+
+        /// <summary>
+        /// A hollow prim's hulls enclose its hollow (a box or cylinder hollowed to 0.94 or more is one solid hull, ADR physics/0006): its shape carries the volume it really has, its hollowed volume,
+        /// which its mass is computed from. A box of side 1 hollowed to h has 1 - h^2 of a cubic metre (the hole's area is h squared of the profile's).
+        /// </summary>
+        [TestCase(0.5f, 0.75f)]
+        [TestCase(0.9f, 0.19f)]
+        [TestCase(0.95f, 0.0975f)]
+        public void AHollowBoxCarriesItsHollowedVolume(float hollow, float expectedVolume)
+        {
+            PrimitiveBaseShape pbs = PrimitiveBaseShape.CreateBox();
+            pbs.SetScale(1f);
+            pbs.Hollow(hollow);
+
+            PhysicsShape shape = Mesh(pbs, true);
+
+            Assert.That(shape.Type, Is.EqualTo(ShapeType.SingleConvex).Or.EqualTo(ShapeType.DecomposedConvexHulls));
+            Assert.That(shape.MassVolume, Is.EqualTo(expectedVolume).Within(expectedVolume * 0.03f), "hollow " + hollow);
+        }
+
+        [Test]
+        public void AHollowCylinderCarriesItsHollowedVolume()
+        {
+            PrimitiveBaseShape pbs = PrimitiveBaseShape.CreateBox();
+            pbs.ProfileShape = ProfileShape.Circle;
+            pbs.SetScale(1f);
+            pbs.Hollow(0.5f);
+
+            PhysicsShape shape = Mesh(pbs, true);
+
+            // pi/4 of a cubic metre for the solid (a 24-gon: 1.1% under), three quarters of it
+            float expected = 0.75f * (float)Math.PI / 4f;
+            Assert.That(shape.MassVolume, Is.EqualTo(expected).Within(expected * 0.03f));
+        }
+
+        [Test]
+        public void ASolidPrimsShapeHasNoVolumeOfItsOwn()
+        {
+            PrimitiveBaseShape pbs = PrimitiveBaseShape.CreateBox();
+            pbs.SetScale(1f);
+            pbs.PathTwist = 20;
+
+            Assert.That(Mesh(pbs, true).MassVolume, Is.EqualTo(0f), "its hulls are its volume");
+        }
+
+        /// <summary>A shape that arrives from a crossing (its hulls serialized) has the volume too: the mass does not change at the border.</summary>
+        [Test]
+        public void ASerializedHollowShapeStillCarriesItsHollowedVolume()
+        {
+            PrimitiveBaseShape pbs = PrimitiveBaseShape.CreateBox();
+            pbs.SetScale(1f);
+            pbs.Hollow(0.95f);
+            PhysicsShape original = Mesh(pbs, true);
+            byte[] serialized = original.Serialize();
+
+            m_meshing.Stop();
+            m_meshing.Dispose();
+            m_meshing = new MeshingStage(new Meshmerizer());
+
+            PhysicsShape received = Mesh(pbs, true, serialized);
+
+            Assert.That(received, Is.Not.SameAs(original));
+            Assert.That(received.MassVolume, Is.EqualTo(original.MassVolume).Within(1e-5f));
+            Assert.That(received.MassVolume, Is.GreaterThan(0.05f));
+        }
+
         [Test]
         public void ConvexRadiusIsScaledToTheShape()
         {
