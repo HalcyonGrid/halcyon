@@ -47,6 +47,8 @@ namespace Halcyon.Region.Tests.OarCompat
         {
             IConfigSource config = new ConfigSource();
             config.AddConfig("Startup");
+            // The simulator registers its object serialization engine at start-up (the Thoosa module); the archive code reads objects held in prim inventories through it.
+            ProviderRegistry.Instance.RegisterInterface<Halcyon.Region.Framework.Scenes.Serialization.ISerializationEngine>(new Halcyon.Region.Data.Thoosa.Engines.SerializationEngine());
             Scene = SceneHelper.CreateFullScene(9000, x, y);
             m_terrain = new TerrainModule();
             m_terrain.Initialize(config);
@@ -74,6 +76,21 @@ namespace Halcyon.Region.Tests.OarCompat
 
     internal static class OarArchiveEntries
     {
+        /// <summary>The object files of an archive as text.</summary>
+        public static List<string> Objects(string path)
+        {
+            List<string> objects = new List<string>();
+            using Stream gz = new GZipStream(new FileStream(path, FileMode.Open, FileAccess.Read, FileShare.Read), CompressionMode.Decompress);
+            TarArchiveReader tar = new TarArchiveReader(gz) { MaxEntryBytes = 512L * 1024 * 1024, MaxTotalBytes = 4L * 1024 * 1024 * 1024 };
+            string name;
+            TarArchiveReader.TarEntryType type;
+            byte[] data;
+            while ((data = tar.ReadEntry(out name, out type)) != null)
+                if (type != TarArchiveReader.TarEntryType.TYPE_DIRECTORY && name.StartsWith(ArchiveConstants.OBJECTS_PATH, StringComparison.Ordinal))
+                    objects.Add(System.Text.Encoding.UTF8.GetString(data));
+            return objects;
+        }
+
         /// <summary>The asset entries of an archive (the bytes dropped as they are read), and with <paramref name="keep"/> the bytes of those it selects.</summary>
         public static List<OarAssetEntry> Assets(string path, Func<OarAssetEntry, bool> keep, Action<OarAssetEntry, byte[]> kept)
         {
