@@ -190,7 +190,7 @@ namespace Halcyon.Physics.Tests
 
         // ---- impulse, force and torque ----
 
-        /// <summary>The fastest a body spins in Halcyon (the engine's limit, rad/s); Second Life's was 62.8 (20 pi), reached by the 0.5 m cube under a rotational impulse and a torque of 10.</summary>
+        /// <summary>The fastest a body spun in Second Life (rad/s): 62.8 (20 pi), reached by the 0.5 m cube under a rotational impulse and a torque of 10. Halcyon's limit is <see cref="JoltActorFactory.MAX_ANGULAR_VELOCITY"/>, 100.</summary>
         private const float SecondLifeMaxAngularVelocity = 62.8f;
 
         private static IEnumerable<TestCaseData> ImpulseCases()
@@ -208,7 +208,7 @@ namespace Halcyon.Physics.Tests
         /// Second Life's 17 impulse, force and torque cases on a cube hovering at rest (the 0.5 m cube, mass 1.25, and the 1 m cube, mass 10), given to the physics layer with the number Second Life was given times
         /// <see cref="MassUnitRatio"/>: the speed (or spin) is Second Life's at each of its readings (straight after the call, 0.05, 0.2 and 0.5 s later, and for a force or torque held 0.5 s and then cleared, 0.7 and
         /// 1.0 s), local and world frame, an impulse of 2, 10 and 40, a held force. That this is so is the proof that the unit is the only thing between Halcyon and Second Life here: a change of unit at the scripting
-        /// layer (llGetMass and every impulse, force and torque number scaled together, <see cref="MassUnitRatio"/>) is the whole change. A spin is read about Z and capped at the engine's limit: Halcyon's
+        /// layer (llGetMass and every impulse, force and torque number scaled together, <see cref="MassUnitRatio"/>) is the whole change. A spin is read about Z and capped at the engine's limit: Halcyon's now 100 (it was 28; Second Life's reached 62.8, and a case it capped is expected at ours).
         /// is 28 rad/s where Second Life's reached 62.8. A case Second Life's own safety switch stopped (<c>cut=1</c>: the cube had flown 4 m) is read only before that.
         /// </summary>
         [TestCaseSource(nameof(ImpulseCases))]
@@ -257,9 +257,10 @@ namespace Halcyon.Physics.Tests
                 if (held && i == 1) continue;
                 if (c.Int("cut") == 1 && expected == 0f) continue;   // the probe's safety switch had stopped the cube
                 float cap = JoltActorFactory.MAX_ANGULAR_VELOCITY;
-                if (angular) expected = Math.Min(expected, cap);
+                // Second Life stopped a spin at 62.8 rad/s (a reading of 62.8 is its limit, not the physics'): Halcyon's limit is 100 (ADR physics/0007 item 5), so a case Second Life capped is expected at ours
+                if (angular) expected = expected >= SecondLifeMaxAngularVelocity - 0.1f ? cap : Math.Min(expected, cap);
                 float got = angular ? Math.Abs(cube.AngularVelocity.Z) : cube.Velocity.Length();
-                float slack = held ? 0.1f + 0.1f * expected + (times[i] < 0.3f ? 0.2f : 0f) : 0.03f + 0.05f * expected;   // the onset of a held force differs by about 0.04 s
+                float slack = held ? 0.1f + 0.1f * expected + (times[i] < 0.3f ? (angular ? 10f : 0.2f) : 0f) : 0.03f + 0.05f * expected;   // a held torque of 10 on this cube is about 190 rad/s a second: 0.04 s of onset is 8   // the onset of a held force differs by about 0.04 s
                 Assert.That(got, Is.EqualTo(expected).Within(slack), c.Id + " at " + times[i] + " s: " + keys[i] + " (Second Life " + Reading(c, keys[i], angular) + ")");
             }
         }

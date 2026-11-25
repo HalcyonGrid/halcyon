@@ -1571,6 +1571,7 @@ namespace Halcyon.Physics
                 if (timeStep > 0.0f)
                 {
                     UpdateDynamicForVelocityTargets(timeStep);
+                    ApplyRollingResistance(timeStep);
                     UpdateDynamicForPIDTargets(timeStep, frameNum);   //inside JoltPrim.pid.cs
                     UpdateDynamicForVehicleDynamics(timeStep, frameNum);
                 }
@@ -1690,6 +1691,76 @@ namespace Halcyon.Physics
             {
                 return PhysUtil.JoltVectorToOmv(Bodies.GetPosition(_parentPrim._body));
             }
+        }
+
+        // ---- rolling resistance (ADR physics/0007 item 5) ----
+
+        /// <summary>Whether this body rolls: a free body of one round shape (a linkset is not a ball). Read by the contact callbacks.</summary>
+        internal bool RollsOnContacts
+        {
+            get { return IsFreeDynamic && _childShapes.Count == 0 && _myShape != null && _myShape.IsRound; }
+        }
+
+        private readonly object _rollingLock = new object();
+        private System.Numerics.Vector3 _supportNormal;
+        private float _supportReach, _supportResistance;
+        private int _supportStep = -1;
+
+        /// <summary>Called from Jolt's threads during the step: the contact that carries most of this body's weight, with the pair's rolling resistance.</summary>
+        internal void NoteRollingSupport(System.Numerics.Vector3 normalIntoBody, float reach, float rollingResistance, int step)
+        {
+            lock (_rollingLock)
+            {
+                if (_supportStep != step || normalIntoBody.Z > _supportNormal.Z)
+                {
+                    _supportNormal = normalIntoBody;
+                    _supportReach = reach;
+                    _supportResistance = rollingResistance;
+                    _supportStep = step;
+                }
+            }
+        }
+
+        /// <summary>
+        /// A torque of C_rr N r against the body's rolling, N the contact's normal force (the weight times the normal's share against gravity) and r the distance from the centre of mass to the contact, as an
+        /// angular impulse for the next step, about the axes the body rolls on (its spin without the part about the contact's normal) and never more than the spin there is (a body stops rolling; it
+        /// does not roll back). A ball that rolls stops in (1 + I / (m r^2)) v^2 / (2 C_rr g).
+        /// </summary>
+        private void ApplyRollingResistance(float timeStep)
+        {
+            if (!RollsOnContacts) return;
+
+            System.Numerics.Vector3 normal;
+            float reach, resistance;
+            lock (_rollingLock)
+            {
+                if (_supportStep != _scene.StepSerial) return;   // not touching anything it rolls on this step
+                normal = _supportNormal;
+                reach = _supportReach;
+                resistance = _supportResistance;
+            }
+
+            float share = normal.Z;   // the normal's component against gravity (it points up into the body)
+            if (share <= 0f || _mass <= 0f) return;
+
+            System.Numerics.Vector3 spin = Bodies.GetAngularVelocity(_body);
+            System.Numerics.Vector3 rolling = spin - System.Numerics.Vector3.Dot(spin, normal) * normal;
+            float rate = rolling.Length();
+            if (rate < 1e-3f) return;
+
+            float weightFactor = Math.Abs(_properties.Material.GravityMultiplier - _properties.Buoyancy);
+            float normalForce = _mass * Math.Abs(Settings.Instance.Gravity) * weightFactor * share;
+            float inertia = (_massSpaceInertiaTensor.X + _massSpaceInertiaTensor.Y + _massSpaceInertiaTensor.Z) / 3f;
+            if (!(inertia > 0f)) return;
+
+            float impulse = RollingImpulse(resistance, normalForce, reach, timeStep, inertia, rate);
+            _scene.PendingImpulses.AddAngularImpulse(_body, rolling * (-impulse / rate));
+        }
+
+        /// <summary>The angular impulse of rolling resistance for one step: the torque C_rr N r over the step, at most the angular momentum there is about the rolling axes (inertia times spin).</summary>
+        internal static float RollingImpulse(float resistance, float normalForce, float reach, float timeStep, float inertia, float rate)
+        {
+            return Math.Min(resistance * normalForce * reach * timeStep, inertia * rate);
         }
 
         private void UpdateDynamicForVelocityTargets(float timeStep)

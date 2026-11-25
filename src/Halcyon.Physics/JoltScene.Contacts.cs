@@ -477,6 +477,12 @@ namespace Halcyon.Physics
                     ? staticFriction
                     : dynamicFriction;
                 settings.CombinedRestitution = Material.CombineRestitution(material1, material2);
+
+                float rolling = Material.CombineRollingResistance(material1, material2);
+                if (side1.Root != null && side1.Root.RollsOnContacts && body1.MotionType == MotionType.Dynamic)
+                    NoteRollingSupport(side1.Root, body1, -manifold.WorldSpaceNormal, manifold, false, rolling);
+                if (side2.Root != null && side2.Root.RollsOnContacts && body2.MotionType == MotionType.Dynamic)
+                    NoteRollingSupport(side2.Root, body2, manifold.WorldSpaceNormal, manifold, true, rolling);
             }
 
             CollisionFilter filter1 = FilterOf(side1);
@@ -510,6 +516,22 @@ namespace Halcyon.Physics
             }
 
             return true;
+        }
+
+        /// <summary>
+        /// Tells a round body what it rolls on: the contact's normal pointing into the body, the distance from its centre of mass to the touching points and the pair's C_rr. The body keeps the contact that
+        /// carries the most of its weight (the largest normal against gravity); <see cref="JoltPrim.ApplyRollingResistance"/> reads it after the step.
+        /// </summary>
+        private void NoteRollingSupport(JoltPrim prim, in Body body, System.Numerics.Vector3 normalIntoBody, in ContactManifold manifold, bool isBody2, float rollingResistance)
+        {
+            if (manifold.PointCount == 0) return;
+
+            System.Numerics.Vector3 sum = System.Numerics.Vector3.Zero;
+            for (uint i = 0; i < manifold.PointCount; i++)
+                sum += isBody2 ? manifold.GetWorldSpaceContactPointOn2(i) : manifold.GetWorldSpaceContactPointOn1(i);
+
+            float reach = (sum / manifold.PointCount - body.CenterOfMassPosition).Length();
+            prim.NoteRollingSupport(normalIntoBody, reach, rollingResistance, StepSerial);
         }
 
         private static float GravityFactorOf(in ContactSide side)

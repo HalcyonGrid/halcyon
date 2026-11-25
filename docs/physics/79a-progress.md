@@ -6,7 +6,7 @@ Branch `brief79a`, from modernize/dotnet11. Update at every commit.
 
 1. Materials: DONE (the commit "79a stage 1")
 2. Viewer physics panel and hollow prim mass: DONE (the commit "79a stage 2")
-3. Spin limit and rolling resistance: not started
+3. Spin limit and rolling resistance: DONE (the commit "79a stage 3")
 4. Air model: not started
 5. Sea: not started
 6. Stored-data fixes and round trips: not started
@@ -14,7 +14,7 @@ Branch `brief79a`, from modernize/dotnet11. Update at every commit.
 
 ## Next step
 
-Stage 3 (tests are in tests/Halcyon.Physics.Tests/JoltPrimTests.Rolling.cs, written, not yet run; commit them with the stage).
+Stage 4 (air model). When it removes Jolt damping for bodies under the model, change the damping arguments of `RollingDistance` in `JoltPrimTests.Rolling.cs` to 0 (the tests then expect the textbook distances: 12.86 m for the solid ball).
 
 ## Open findings and decisions
 
@@ -31,3 +31,8 @@ Stage 3 (tests are in tests/Halcyon.Physics.Tests/JoltPrimTests.Rolling.cs, writ
 Stage 1: Physics 829 (was 797), Scripting 5268 all pass, rest of `mise run test` unchanged and green.
 
 Stage 2: Physics 843, Scripting 5280, all other projects as stage 1; all green.
+
+Stage 3: Physics 852, Scripting 5280, Region 2400, Simulator 377, all other projects unchanged; all green.
+
+- Stage 3 findings: MAX_ANGULAR_VELOCITY is 100. Rolling resistance: `Material.RollingResistance` (table by preset, terrain 0.05, custom material 0.005 = wood, not stored), pair = larger of the two; `PhysicsShape.IsRound` (a sphere primitive, or hulls whose points lie within 10% of one radius from the middle of their box: a cube is not round); the contact callback notes the contact carrying most weight (`JoltPrim.NoteRollingSupport`), `JoltPrim.ApplyRollingResistance` applies C_rr N r as an angular impulse for the next step (about the axes the body rolls on, never more than the spin). Solid ball on a flesh floor: 11.08 m with Jolt damping on (12.86 m textbook; test expects the closed form with damping). A hollow ball cannot be measured rolling: a hollowed sphere is a compound of hulls (24-gon facets), which lose more to their facets than to the resistance (with a single hull forced: 3.5 m against 14.9); its inertia (a shell's) is tested in stage 2 and the torque law with the solid ball. Findings, not fixed: the terrain's height field slows a ball too (a 0.2 m wood ball sent at 3 m/s on flat terrain lost about 1 m/s in the first second against 0.35 m/s from resistance): the ADR's "12.9 m on the terrain" is the formula, not what the terrain gives. Metal-on-metal 0.0012 is smaller than Jolt's damping at the speeds tested, so only the table is tested for it (stage 4 removes the damping).
+- The SL fixture replays of a rotational impulse and torque (p-rimp-wz10-c05, p-tq-wz10-c05) expect Halcyon's limit (100) where Second Life capped at 62.8.

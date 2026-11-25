@@ -121,6 +121,51 @@ namespace Halcyon.Physics
         /// </summary>
         public float MassVolume { get; internal set; }
 
+        private bool? _isRound;
+
+        /// <summary>
+        /// Whether the shape is nearly round (a ball): a sphere, or hulls whose every point lies within 10% of one radius from the middle of their box (a hollowed or cut sphere, a coarse ball). Only a round
+        /// body has rolling resistance and a Magnus force (ADR physics/0007 items 3 and 5); a cube, whose box has equal sides, is not round. Computed once.
+        /// </summary>
+        public bool IsRound
+        {
+            get
+            {
+                if (_isRound.HasValue) return _isRound.Value;
+
+                bool round = false;
+                if (_shapeType == ShapeType.PrimitiveSphere)
+                {
+                    round = true;
+                }
+                else if (_hullPoints != null && _hullPoints.Count > 0)
+                {
+                    Vector3 min = new Vector3(float.MaxValue), max = new Vector3(float.MinValue);
+                    foreach (Vector3[] hull in _hullPoints)
+                        foreach (Vector3 p in hull)
+                        {
+                            min = Vector3.Min(min, p);
+                            max = Vector3.Max(max, p);
+                        }
+
+                    Vector3 middle = (min + max) * 0.5f;
+                    float smallest = float.MaxValue, largest = 0f;
+                    foreach (Vector3[] hull in _hullPoints)
+                        foreach (Vector3 p in hull)
+                        {
+                            float radius = (p - middle).Length();
+                            smallest = Math.Min(smallest, radius);
+                            largest = Math.Max(largest, radius);
+                        }
+
+                    round = largest > 0f && (largest - smallest) <= 0.1f * (largest + smallest);
+                }
+
+                _isRound = round;
+                return round;
+            }
+        }
+
         /// <summary>The centre of the volume of <see cref="MassVolume"/>, in the shape's frame (m). Only meaningful when <see cref="MassVolume"/> is above 0.</summary>
         public Vector3 MassCentre { get; internal set; }
 

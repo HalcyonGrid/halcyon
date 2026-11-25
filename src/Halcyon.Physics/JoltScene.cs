@@ -527,11 +527,20 @@ namespace Halcyon.Physics
             else _axisLockedPrims.Remove(prim);
         }
 
+        private int _stepSerial;
+
+        /// <summary>Counts the steps taken: what the contact callbacks stamp their notes with, so that the simulation thread reads only the ones the step just taken made.</summary>
+        internal int StepSerial
+        {
+            get { return System.Threading.Volatile.Read(ref _stepSerial); }
+        }
+
         private void StepWorld(float timeStep)
         {
             try
             {
                 _stepSeconds = timeStep;
+                System.Threading.Interlocked.Increment(ref _stepSerial);
                 _world.Step(timeStep);
             }
             catch (InvalidOperationException e)

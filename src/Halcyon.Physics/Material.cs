@@ -113,6 +113,40 @@ namespace Halcyon.Physics
             return MaterialsByOMVEnum[Halcyon.Framework.Util.Clamp<int>((int)materialEnum, 0, MaterialsByOMVEnum.Length - 1)];
         }
 
+        /// <summary>The rolling resistance of a custom material (it has no preset to take one from, and no stored field: per-object coefficients are a later brief's), wood's.</summary>
+        internal const float CUSTOM_ROLLING_RESISTANCE = 0.005f;
+
+        /// <summary>
+        /// The coefficient of rolling resistance C_rr of the material (ADR physics/0007 item 5): metal 0.0012 (hardened steel on steel, sourced), rubber 0.012 (tyres on concrete, sourced), glass and
+        /// light 0.001, stone 0.002, wood 0.005, plastic 0.005, flesh 0.05, the terrain 0.05 (unsourced). A custom material has <see cref="CUSTOM_ROLLING_RESISTANCE"/>. Not stored: a function of the preset.
+        /// </summary>
+        public float RollingResistance
+        {
+            get
+            {
+                if (ReferenceEquals(this, GROUND)) return 0.05f;
+
+                switch ((LibreMetaverse.Material)MaterialPreset)
+                {
+                    case LibreMetaverse.Material.Stone: return 0.002f;
+                    case LibreMetaverse.Material.Metal: return 0.0012f;
+                    case LibreMetaverse.Material.Glass: return 0.001f;
+                    case LibreMetaverse.Material.Wood: return 0.005f;
+                    case LibreMetaverse.Material.Flesh: return 0.05f;
+                    case LibreMetaverse.Material.Plastic: return 0.005f;
+                    case LibreMetaverse.Material.Rubber: return 0.012f;
+                    case LibreMetaverse.Material.Light: return 0.001f;
+                    default: return CUSTOM_ROLLING_RESISTANCE;
+                }
+            }
+        }
+
+        /// <summary>C_rr of a contact: the larger of the two sides' (the softer surface deforms; a modelling choice, unsourced).</summary>
+        public static float CombineRollingResistance(Material a, Material b)
+        {
+            return Math.Max(a.RollingResistance, b.RollingResistance);
+        }
+
         /// <summary>The key of a material in the pair table: a preset's number, the terrain's own, or none (a custom material has no explicit pair).</summary>
         private const int PAIR_TERRAIN = 100;
 
