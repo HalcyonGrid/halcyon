@@ -304,7 +304,7 @@ The WHIP server's password is in `config/whip/whip.cfg`; WHIP reads its configur
   pause container, the same trick a pod uses) and meet on `127.0.0.1`, as the processes of one machine would. `net` is
   also the only door: it publishes the ports above. MySQL, WHIP and Valkey are on the ordinary Compose network and found by name.
 - **Start-up order** is `depends_on` with health: MySQL and Valkey (which the user server and the regions wait for: their admin API will not start without its token store), then `db-init-core` and `db-init-rdb` (`hc-database --init
-  --if-empty`, which leaves an initialized database alone), then the user server, the grid server (and WHIP), the
+  --if-empty --upgrade-existing`: an empty database is created, one that has tables is upgraded to what the images need, so a volume kept from an older checkout starts), then the user server, the grid server (and WHIP), the
   messaging server, Aperture, the inventory service and the offline message service (each needs only the schema, so Compose starts them with the others), and the two regions (which wait for Aperture and the inventory service and not for the offline service: a region starts without it, and its module copes with it being away). No probe looks at a dependency; the order is Compose's.
 - **Read-only root filesystems.** Every Halcyon container runs with `read_only: true`, `/tmp` as a tmpfs, `/config`
   mounted read-only from [config/](config/) and `/data` a named volume. Nothing is written anywhere else.

@@ -38,6 +38,7 @@ namespace Halcyon.Database
             new Spec { Name = "ssl-mode", TakesValue = true, Description = "Whether the connection to the database server is encrypted: none, preferred (the default: encrypted when the server offers it) or required (refused when it cannot be)" },
             new Spec { Name = "account", TakesValue = true, Description = "The avatar's name for the --access-* commands, as \"First Last\" (--user is the database account)" },
             new Spec { Name = "if-empty", TakesValue = false, Description = "Does nothing, successfully, when the schema already has tables (for a command that runs on every start)" },
+            new Spec { Name = "upgrade-existing", TakesValue = false, Description = "With --init --if-empty: a schema that already has tables is upgraded (as --upgrade does) instead of left as it is; for the test grids' db-init step" },
             new Spec { Name = "help", Short = "?", TakesValue = false, Description = "Prints this help message" },
         };
 
@@ -69,6 +70,9 @@ namespace Halcyon.Database
 
         /// <summary>Succeed without doing anything when the schema already has tables, instead of refusing.</summary>
         public bool IfEmpty { get; private set; }
+
+        /// <summary>With <c>--init --if-empty</c>: upgrade a schema that already has tables instead of leaving it alone.</summary>
+        public bool UpgradeExisting { get; private set; }
 
         /// <summary>What was wrong with the command line, if anything. Parsing carries on so that every problem is reported.</summary>
         public List<string> Errors { get; } = new List<string>();
@@ -140,6 +144,9 @@ namespace Halcyon.Database
                 options.Apply(spec, value);
             }
 
+            if (options.UpgradeExisting && (options.Operation != DatabaseOperation.Init || !options.IfEmpty))
+                options.Errors.Add("--upgrade-existing goes with --init --if-empty: it upgrades a schema that already has tables instead of leaving it alone.");
+
             return options;
         }
 
@@ -189,6 +196,7 @@ namespace Halcyon.Database
                 case "password": Password = value; break;
                 case "schema": Schema = value; break;
                 case "if-empty": IfEmpty = true; break;
+                case "upgrade-existing": UpgradeExisting = true; break;
                 case "help": Help = true; break;
                 case "port":
                     if (int.TryParse(value, out int port) && port > 0 && port <= 65535)

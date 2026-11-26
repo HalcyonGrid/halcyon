@@ -155,7 +155,8 @@ services:
       start_period: 10s
 
   # Creates the two schemas, as root (the core schema's trigger needs SUPER). --if-empty makes it safe on every
-  # "up": a database that already has tables is left alone.
+  # "up", and --upgrade-existing brings a database that already has tables (a volume from an older checkout) up to
+  # date, so this test grid never meets a schema older than its code. A real grid upgrades by hand (docs/upgrading.md).
   db-init-core:
     image: ${HALCYON_REGISTRY:-ghcr.io/halcyongrid}/halcyon-tools:${HALCYON_TAG:-dev}
     read_only: true
@@ -163,7 +164,7 @@ services:
       - /tmp
     cap_drop:
       - ALL
-    command: ["--init", "--if-empty", "--type", "core", "--host", "mysql", "--user", "root", "--password", "${MYSQL_ROOT_PASSWORD:-halcyon-test-root}"]
+    command: ["--init", "--if-empty", "--upgrade-existing", "--type", "core", "--host", "mysql", "--user", "root", "--password", "${MYSQL_ROOT_PASSWORD:-halcyon-test-root}"]
     depends_on:
       mysql:
         condition: service_healthy
@@ -176,7 +177,7 @@ services:
       - /tmp
     cap_drop:
       - ALL
-    command: ["--init", "--if-empty", "--type", "rdb", "--host", "mysql", "--user", "root", "--password", "${MYSQL_ROOT_PASSWORD:-halcyon-test-root}"]
+    command: ["--init", "--if-empty", "--upgrade-existing", "--type", "rdb", "--host", "mysql", "--user", "root", "--password", "${MYSQL_ROOT_PASSWORD:-halcyon-test-root}"]
     depends_on:
       mysql:
         condition: service_healthy

@@ -23,6 +23,16 @@ namespace Halcyon.Database.Tests
         }
 
         [Test]
+        public void UpgradeExistingGoesWithInitAndIfEmpty()
+        {
+            Assert.That(Parse("--init", "--if-empty", "--upgrade-existing").UpgradeExisting, Is.True);
+            Assert.That(Parse("--init", "--if-empty", "--upgrade-existing").Errors, Is.Empty);
+            Assert.That(Parse("--init", "--if-empty").UpgradeExisting, Is.False);
+            Assert.That(Parse("--init", "--upgrade-existing").Errors, Is.Not.Empty);
+            Assert.That(Parse("--upgrade", "--if-empty", "--upgrade-existing").Errors, Is.Not.Empty);
+        }
+
+        [Test]
         public void SslModeIsNoneOrPreferredOrRequiredAndUnsetByDefault()
         {
             Assert.That(Parse("--init", "--ssl-mode=required").SslMode, Is.EqualTo("Required"));

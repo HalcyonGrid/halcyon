@@ -531,6 +531,31 @@ namespace Halcyon.IntegrationTests
         }
 
         [Test]
+        public void UpgradeExistingUpgradesAnOldDatabaseAndInitializesAnEmptyOne()
+        {
+            // The test grids' db-init step: --init --if-empty --upgrade-existing. An empty schema is loaded from the current dump (so it needs no upgrade);
+            // one that has tables is brought up to date; a third run changes nothing.
+            string[] fresh = InitArguments("core", "tool_auto_fresh").Concat(new[] { "--if-empty", "--upgrade-existing" }).ToArray();
+            var created = RunTool(fresh);
+            Assert.That(created.ExitCode, Is.EqualTo(0), created.Output);
+            Assert.That(created.Output, Does.Contain("Loaded the core schema").And.Not.Contain("upgrading it"));
+
+            MakeAnOldDatabase("tool_auto_old");
+            Assert.That(PendingRevocationColumns("tool_auto_old"), Is.Empty);
+            string[] old = InitArguments("core", "tool_auto_old").Concat(new[] { "--if-empty", "--upgrade-existing" }).ToArray();
+
+            var upgraded = RunTool(old);
+
+            Assert.That(upgraded.ExitCode, Is.EqualTo(0), upgraded.Output);
+            Assert.That(upgraded.Output, Does.Contain("upgrading it").And.Contain("Applied core upgrade 4: adminapi-pending-revocations"));
+            Assert.That(PendingRevocationColumns("tool_auto_old"), Is.EqualTo(s_pendingRevocationColumns));
+
+            var again = RunTool(old);
+            Assert.That(again.ExitCode, Is.EqualTo(0), again.Output);
+            Assert.That(again.Output, Does.Not.Contain("Applied"));
+        }
+
+        [Test]
         public void AWrongPasswordIsReportedAndExitsOne()
         {
             var result = RunTool("--init", "--type=core", "--host=" + m_container.Hostname, "--port=" + Port, "--user=root", "--password=wrong");

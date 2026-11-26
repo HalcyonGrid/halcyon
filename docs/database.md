@@ -44,6 +44,7 @@ mise run db:init -- --init --type core --host localhost --user root --password s
 | `-p`, `--password` | Its password. Default: none. |
 | `-s`, `--schema` | The database to create (`CREATE DATABASE IF NOT EXISTS`) and load. Default `halcyon` for `core` and `both`, `halcyon_rdb` for `rdb`. |
 | `--if-empty` | When the schema already has tables, do nothing and exit 0 instead of refusing. For a command that runs on every start, such as the container grids' `db-init` step. |
+| `--upgrade-existing` | With `--init --if-empty`: when the schema already has tables, upgrade it (as `--upgrade` does) instead of leaving it as it is. Only for the Compose test grids' `db-init` step, so that a grid started on an older volume upgrades itself; a real grid upgrades its databases by hand, in the order of [upgrading](upgrading.md). |
 | `-?`, `--help` | The list above. |
 
 Every spelling hc-database.exe accepted works: `--host=db`, `--host:db`, `--host db`, `-h db`, `-hdb`, `-host db`

@@ -127,6 +127,12 @@ namespace Halcyon.Database
                     return 1;
                 }
 
+                if (existing > 0 && options.IfEmpty && options.UpgradeExisting)
+                {
+                    output.WriteLine("The database '{0}' already has {1} tables: upgrading it.", schema, existing);
+                    return Upgrade(options, output, error);
+                }
+
                 if (existing > 0 && options.IfEmpty)
                 {
                     output.WriteLine("The database '{0}' already has {1} tables: left as it is.", schema, existing);

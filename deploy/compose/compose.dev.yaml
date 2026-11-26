@@ -82,14 +82,14 @@ services:
   db-init-core:
     <<: *dev-service
     entrypoint: ["dotnet", "/app/hc-database.dll"]
-    command: ["--init", "--if-empty", "--type", "core", "--host", "127.0.0.1", "--port", "${HALCYON_DEV_MYSQL_PORT:-3306}", "--user", "root", "--password", "${MYSQL_ROOT_PASSWORD:-halcyon-test-root}"]
+    command: ["--init", "--if-empty", "--upgrade-existing", "--type", "core", "--host", "127.0.0.1", "--port", "${HALCYON_DEV_MYSQL_PORT:-3306}", "--user", "root", "--password", "${MYSQL_ROOT_PASSWORD:-halcyon-test-root}"]
     volumes:
       - ../../artifacts/bin/Halcyon.Database/debug:/app:ro
 
   db-init-rdb:
     <<: *dev-service
     entrypoint: ["dotnet", "/app/hc-database.dll"]
-    command: ["--init", "--if-empty", "--type", "rdb", "--host", "127.0.0.1", "--port", "${HALCYON_DEV_MYSQL_PORT:-3306}", "--user", "root", "--password", "${MYSQL_ROOT_PASSWORD:-halcyon-test-root}"]
+    command: ["--init", "--if-empty", "--upgrade-existing", "--type", "rdb", "--host", "127.0.0.1", "--port", "${HALCYON_DEV_MYSQL_PORT:-3306}", "--user", "root", "--password", "${MYSQL_ROOT_PASSWORD:-halcyon-test-root}"]
     volumes:
       - ../../artifacts/bin/Halcyon.Database/debug:/app:ro
 
