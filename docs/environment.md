@@ -37,7 +37,7 @@ takes a region as EEP-capable when it offers `ExtEnvironment`, and as able to ho
     day_cycle: { ...a day cycle settings map... } } }
 ```
 
-The viewer ignores an answer whose `region_id` is not the region it is in (an absent or null one is taken). With no `day_cycle` it treats a parcel as having no
+The viewer ignores an answer whose `region_id` is not the region it is in (an absent or null one is taken), and it learns its region's id only from the `RegionHandshake`, which Halcyon sends when the agent's circuit opens. A viewer asks for the environment as soon as it has its capabilities, which on a fast link is **before** the circuit exists (**Documented**: `LLEnvironment::recordEnvironment`, and the first walk with a real Firestorm 7.2.5 showed it: its log said `Requested environmend region id: ... agent is on: 00000000-...` and it kept its built-in sky for a quarter of an hour), and it does not ask again until a `RegionInfo` arrives. So Halcyon sends a null `region_id` to an agent that has no presence in the region yet, and the region's id to every later request. With no `day_cycle` it treats a parcel as having no
 environment of its own (the region's applies) and a region as **having none at all**: for a region it then keeps the viewer's built-in default only in Second Life, and
 does nothing in the OpenSim build (`LLEnvironment::recordEnvironment`, Firestorm's `#ifdef`'d branch). So Halcyon **always** sends a region's day cycle inline.
 

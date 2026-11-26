@@ -200,5 +200,26 @@ namespace Halcyon.Region.Tests.CoreModules
             Assert.That(Status(For(m_owner).Set(new NameValueCollection { ["parcelid"] = "77" }, Body("x"))), Is.EqualTo(HttpStatusCode.NotFound), "the same answer whoever asks");
             Assert.That(Status(For(m_owner).Set(new NameValueCollection { ["parcelid"] = "x" }, Body("x"))), Is.EqualTo(HttpStatusCode.BadRequest));
         }
+
+        private static UUID RegionIdOf(CapsAnswer answer)
+        {
+            OSDMap body = (OSDMap)OSDParser.DeserializeLLSDXml(answer.Body);
+            return ((OSDMap)body["environment"])["region_id"].AsUUID();
+        }
+
+        [Test]
+        public void AnAgentWhoseCircuitIsNotOpenYetIsToldNoRegionIdSoTheViewerDoesNotDropTheAnswer()
+        {
+            // A viewer learns its region's id from the RegionHandshake, sent when its circuit opens; an answer that names the region before then is dropped by the viewer, which keeps its own sky.
+            UUID agent = UUID.Random();
+            Assert.That(RegionIdOf(For(agent).Read(new NameValueCollection())), Is.EqualTo(UUID.Zero), "no presence yet");
+            Assert.That(RegionIdOf(For(agent).Read(Parcel)), Is.EqualTo(UUID.Zero), "a parcel's answer is checked the same way");
+
+            MockClientAPI client = new MockClientAPI { AgentId = agent, Scene = m_scene };
+            m_scene.SceneContents.AddScenePresence(new ScenePresence(m_scene, 256f, client) { UUID = agent, LocalId = 901, IsChildAgent = false });
+
+            Assert.That(RegionIdOf(For(agent).Read(new NameValueCollection())), Is.EqualTo(m_regionId), "once the viewer has its handshake the answer names the region, so a stale answer from another region is still dropped");
+            Assert.That(RegionIdOf(For(agent).Read(Parcel)), Is.EqualTo(m_regionId));
+        }
     }
 }
