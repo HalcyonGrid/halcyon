@@ -68,8 +68,7 @@ namespace Halcyon.Region.Tests.CoreModules
                 File.WriteAllBytes(Path.Combine(directory, DefaultEnvironments.FileNameOf(SettingsKind.DayCycle)), DefaultEnvironments.AssetBytesOf(SettingsKind.DayCycle));
                 foreach (DefaultEnvironments.Preset preset in DefaultEnvironments.Presets)
                     File.WriteAllBytes(Path.Combine(directory, preset.FileName), preset.AssetBytes());
-                using (SKBitmap noise = SkyTextures.CloudNoise())
-                    File.WriteAllBytes(Path.Combine(directory, CloudNoiseFile), J2K.Encode(noise, true));
+                File.WriteAllBytes(Path.Combine(directory, CloudNoiseFile), SkyTextures.CloudNoiseFile());
             }
 
             ConfigSource list = SectionXmlFile.Read(Path.Combine(directory, "EnvironmentPresetsAssetSet.xml"));
@@ -221,7 +220,7 @@ namespace Halcyon.Region.Tests.CoreModules
                     Assert.That(shipped.Height, Is.EqualTo(noise.Height));
                     for (int y = 0; y < noise.Height; y += 7)
                         for (int x = 0; x < noise.Width; x += 3)
-                            Assert.That(shipped.GetPixel(x, y).Red, Is.EqualTo(noise.GetPixel(x, y).Red), "(" + x + "," + y + ")");
+                            Assert.That(shipped.GetPixel(x, y).Red, Is.EqualTo(noise.GetPixel(x, y).Red).Within(2), "(" + x + "," + y + "): the 9/7 at a fine step is within a level or two");
                 }
             }
 

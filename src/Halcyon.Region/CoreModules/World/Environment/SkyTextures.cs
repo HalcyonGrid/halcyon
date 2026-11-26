@@ -1,6 +1,7 @@
 // Copyright (c) InWorldz Halcyon Developers. All rights reserved. Licensed under the BSD 3-clause licence in the repository's LICENSE file.
 
 using System;
+using Halcyon.Framework;
 using SkiaSharp;
 
 namespace Halcyon.Region.CoreModules.World.LightShare
@@ -249,6 +250,54 @@ namespace Halcyon.Region.CoreModules.World.LightShare
         private static byte Mix(byte a, byte b, byte c, byte d, double fx, double fy)
         {
             return (byte)Math.Round(Lerp(Lerp(a, b, fx), Lerp(c, d, fx), fy));
+        }
+
+        #endregion
+
+        #region The files a viewer reads
+
+        // A viewer's JPEG 2000 reader takes a bare codestream (Halcyon.Framework.J2K writes one, LRCP, 5 levels, 64 by 64 blocks, 5 layers), so every file here is the one J2K layout: the smooth pictures (the cloud
+        // noise, the bloom and the moon) in the irreversible 9/7 with a quantisation step fine enough that the decoded picture is within a few levels of the drawn one, the halo and the rainbow (whose black has to
+        // stay black and which are tiny) in the reversible 5/3. The rate is a ceiling that the step stays well under, so it never cuts a picture short.
+
+        /// <summary>The ceiling, in bits per pixel over all components, of the lossy files: above what any of them needs at its quantisation step.</summary>
+        public const double LossyRate = 8.0;
+
+        /// <summary>The quantisation steps (a fraction of the sample range) of the lossy files; the decoded picture is within 1 level of the drawn cloud noise and bloom and 4 of the moon.</summary>
+        public const float CloudStep = 1f / 512, BloomStep = 1f / 512, MoonStep = 1f / 256;
+
+        /// <summary>The cloud noise as a texture file (the same bytes every time).</summary>
+        public static byte[] CloudNoiseFile()
+        {
+            using (SKBitmap image = CloudNoise())
+                return J2K.EncodeLossy(image, LossyRate, CloudStep);
+        }
+
+        /// <summary>The halo as a texture file: lossless, so that the black around the ring stays black.</summary>
+        public static byte[] HaloFile()
+        {
+            using (SKBitmap image = Halo())
+                return J2K.Encode(image, true);
+        }
+
+        /// <summary>The rainbow as a texture file: lossless.</summary>
+        public static byte[] RainbowFile()
+        {
+            using (SKBitmap image = Rainbow())
+                return J2K.Encode(image, true);
+        }
+
+        /// <summary>The star bloom as a texture file.</summary>
+        public static byte[] BloomFile()
+        {
+            using (SKBitmap image = Bloom())
+                return J2K.EncodeLossy(image, LossyRate, BloomStep);
+        }
+
+        /// <summary>A moon image (<see cref="TwoMoons"/>) as a texture file.</summary>
+        public static byte[] MoonFile(SKBitmap moon)
+        {
+            return J2K.EncodeLossy(moon, LossyRate, MoonStep);
         }
 
         #endregion

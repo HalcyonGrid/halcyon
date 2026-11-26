@@ -80,6 +80,35 @@ namespace Halcyon.Framework
         }
 
         /// <summary>
+        /// Decodes a codestream at a reduced resolution, as a viewer does for a texture it draws small or far away (its discard level is the decoder's reduce factor: the picture halved that many times,
+        /// rounded up), and says what size came out. False for anything that does not decode at that level.
+        /// </summary>
+        public static bool TryDecodeReduced(byte[] j2kData, int reduce, out int width, out int height)
+        {
+            width = height = 0;
+            if (j2kData == null || j2kData.Length == 0 || reduce < 0 || !J2KLayout.TryRead(j2kData, out J2KLayout layout) || reduce > layout.DecompositionLevels)
+                return false;
+
+            try
+            {
+                // CoreJ2K numbers resolution levels from the smallest picture (0) up to the whole one (the number of decomposition levels), where a viewer's reduce factor counts down from the whole one.
+                CoreJ2K.J2kDecodeResult result = CoreJ2K.J2kImage.DecodeBytes(j2kData, new CoreJ2K.Configuration.J2KDecoderConfiguration().WithResolutionLevel(layout.DecompositionLevels - reduce));
+                using (CoreJ2K.Util.InterleavedImage image = result.Image)
+                {
+                    if (image == null)
+                        return false;
+                    width = image.Width;
+                    height = image.Height;
+                    return true;
+                }
+            }
+            catch (Exception)
+            {
+                return false;
+            }
+        }
+
+        /// <summary>
         /// Decodes a codestream that came from someone who is not trusted, only to learn that it decodes and how big it is: the decoder refuses (<c>false</c>) what would be more than
         /// <paramref name="maxPixels"/> pixels or <paramref name="maxMemoryBytes"/> of working memory or more than <paramref name="maxTileComponents"/> tile-components before it allocates for them,
         /// uses one thread, and stops with an <see cref="OperationCanceledException"/> soon after <paramref name="cancel"/> is cancelled (CoreJ2K observes the token while it decodes). False for anything
@@ -142,10 +171,15 @@ namespace Halcyon.Framework
         {
             if (!(bitsPerPixel > 0))
                 throw new ArgumentOutOfRangeException(nameof(bitsPerPixel), "a lossy rate is above zero; lossless is Encode(bitmap, true)");
-            return EncodeLayout(bitmap, bitsPerPixel);
+            return EncodeLayout(bitmap, bitsPerPixel, 0);
         }
 
-        private static byte[] EncodeLayout(SKBitmap bitmap, double bitsPerPixel)
+        public static byte[] EncodeLossy(SKBitmap bitmap, double bitsPerPixel, float step)
+        {
+            return EncodeLayout(bitmap, bitsPerPixel, step);
+        }
+
+        private static byte[] EncodeLayout(SKBitmap bitmap, double bitsPerPixel, float step = 0)
         {
             if (bitmap == null)
                 throw new ArgumentNullException(nameof(bitmap));
@@ -179,6 +213,8 @@ namespace Halcyon.Framework
                 config = config.WithLossless();
             else
                 config = config.WithBitrate((float)bitsPerPixel);
+            if (step > 0 && !lossless)
+                config = config.WithQuantization(q => q.WithBaseStepSize(step));
 
             return bitmap.EncodeToJ2K(config);
         }
