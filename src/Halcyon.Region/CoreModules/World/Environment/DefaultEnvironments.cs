@@ -20,13 +20,28 @@ namespace Halcyon.Region.CoreModules.World.LightShare
         /// <summary>The namespace of the ids: they are version 5 UUIDs of a name inside it, so they are the same in every grid and every build.</summary>
         private static readonly Guid IdNamespace = new Guid("c1d6f7a0-3a52-5b0e-9d6c-4e0a1f2b7c93");
 
-        public static readonly UUID SkyAssetId = AssetId("sky:clear-day:1");
-        public static readonly UUID WaterAssetId = AssetId("water:calm:1");
-        public static readonly UUID DayCycleAssetId = AssetId("daycycle:halcyon-day:1");
+        /// <summary>
+        /// The first release's sky and day cycle (version 1): their cloud texture is a picture of one cloud, not a seamless noise, and a viewer draws it as hard-edged blobs in a repeating pattern. The files
+        /// are kept as they shipped (<c>bin/assets/EnvironmentAssetSet</c>) because items and stored environments name them, and an asset store never replaces an asset; the defaults are the
+        /// version 2 assets below, in <c>bin/assets/EnvironmentPresetsAssetSet</c>.
+        /// </summary>
+        public static readonly UUID SkyAssetIdV1 = AssetId("sky:clear-day:1");
+        public static readonly UUID DayCycleAssetIdV1 = AssetId("daycycle:halcyon-day:1");
 
-        /// <summary>The textures the defaults point at are shipped with Halcyon (the texture asset sets): the bloom, the cloud and the moon, and the viewers' water normal map and blank texture.</summary>
+        public static readonly UUID SkyAssetId = AssetId("sky:clear-day:2");
+        public static readonly UUID WaterAssetId = AssetId("water:calm:1");
+        public static readonly UUID DayCycleAssetId = AssetId("daycycle:halcyon-day:2");
+
+        /// <summary>The textures the defaults point at are shipped with Halcyon (the texture asset sets and the presets set): the bloom and the moon, Halcyon's own cloud noise, and the viewers' water normal map and blank texture.</summary>
         public static readonly UUID BloomTexture = new UUID("3c59f7fe-9dc8-47f9-8aaf-a9dd1fbc3bef");
-        public static readonly UUID CloudTexture = new UUID("dc4b9f0b-d008-45c6-96a4-01dd947ac621");
+        public static readonly UUID CloudTexture = AssetId("texture:cloud-noise:1");
+
+        /// <summary>
+        /// The id a viewer names for its own default cloud noise (<c>LLSettingsSky::GetDefaultCloudNoiseTextureId</c>): the viewer's built-in sky, a legacy sky it converts and a sky saved from Second Life all use it.
+        /// It is an identifier only; Halcyon answers it with <see cref="CloudTexture"/>'s image, which is Halcyon's own work (<see cref="SkyTextures"/>), the way the blank PBR material answers the viewers' own id.
+        /// </summary>
+        public static readonly UUID ViewerCloudTexture = new UUID("1dc1368f-e8fe-f02d-a08d-9d9f11c1af6b");
+
         public static readonly UUID MoonTexture = new UUID("ec4b9f0b-d008-45c6-96a4-01dd947ac621");
         public static readonly UUID WaterNormalMap = new UUID("822ded49-9a6c-f61c-cb89-6df54f42cdf4");
         public static readonly UUID BlankTexture = new UUID("5748decc-f629-461c-9a36-a35a221fe21f");
@@ -42,10 +57,10 @@ namespace Halcyon.Region.CoreModules.World.LightShare
             }
         }
 
-        /// <summary>True for the id of one of the three shipped defaults (library assets any agent may use).</summary>
+        /// <summary>True for the id of one of the shipped defaults (library assets any agent may use): the three current ones and the two of the first release.</summary>
         public static bool IsDefaultAsset(UUID id)
         {
-            return id == SkyAssetId || id == WaterAssetId || id == DayCycleAssetId;
+            return id == SkyAssetId || id == WaterAssetId || id == DayCycleAssetId || id == SkyAssetIdV1 || id == DayCycleAssetIdV1;
         }
 
         public static string AssetNameOf(SettingsKind kind)
@@ -176,7 +191,7 @@ namespace Halcyon.Region.CoreModules.World.LightShare
         #region Sky
 
         /// <summary>One sky of the day: where the sun and moon are, and the colours of the air at that hour.</summary>
-        private sealed class Hour
+        internal sealed class Hour
         {
             public string Name;
             public double SunAltitude;
@@ -220,6 +235,54 @@ namespace Halcyon.Region.CoreModules.World.LightShare
             Name = "Halcyon Night", SunAltitude = 1.5 * Math.PI,
             Sunlight = new[] { 0.10, 0.12, 0.22, 0.0 }, Ambient = new[] { 0.08, 0.10, 0.20, 1.0 }, BlueHorizon = new[] { 0.05, 0.07, 0.16 }, BlueDensity = new[] { 0.03, 0.05, 0.12 },
             HazeHorizon = 0.10, HazeDensity = 0.4, CloudColor = new[] { 0.10, 0.11, 0.16, 0.0 }, Stars = 250, MoonBrightness = 0.8,
+        };
+
+        /// <summary>The viewers' "Midday (Legacy)": a brighter, bluer and hazier noon than the default's, the look the old Windlight skies had.</summary>
+        private static readonly Hour LegacyNoon = new Hour
+        {
+            Name = "Halcyon Midday (Legacy)", SunAltitude = 1.15,
+            Sunlight = new[] { 1.05, 1.02, 0.94, 0.0 }, Ambient = new[] { 0.90, 0.92, 1.0, 1.0 }, BlueHorizon = new[] { 0.26, 0.46, 0.86 }, BlueDensity = new[] { 0.16, 0.36, 0.80 },
+            HazeHorizon = 0.19, HazeDensity = 0.7, CloudColor = new[] { 0.86, 0.86, 0.88, 0.0 }, Stars = 0, MoonBrightness = 0.0,
+        };
+
+        /// <summary>
+        /// One of the five skies a viewer's World, Environment menu offers (Sunrise, Midday, Midday (Legacy), Sunset, Midnight). The viewer does not ask the region for them: it loads each by a
+        /// fixed asset id it has built in (<c>LLEnvironment::KNOWN_SKY_*</c>) and shows "Could not load the settings for ... from the database" when the grid has nothing under that id. The ids are
+        /// identifiers only; the content is Halcyon's own, drawn from the same hours as the default day, and shipped as assets of type 56 in <c>bin/assets/EnvironmentPresetsAssetSet</c>.
+        /// </summary>
+        public sealed class Preset
+        {
+            public readonly UUID Id;
+            public readonly string Name;
+            public readonly string FileName;
+            private readonly Hour m_hour;
+
+            internal Preset(string id, string name, string fileName, Hour hour)
+            {
+                Id = new UUID(id);
+                Name = name;
+                FileName = fileName;
+                m_hour = hour;
+            }
+
+            public OSDMap Sky()
+            {
+                OSDMap sky = SkyOf(m_hour);
+                sky["name"] = OSD.FromString(Name);
+                return sky;
+            }
+
+            public byte[] AssetBytes() { return SettingsAsset.ToAssetBytes(Sky()); }
+        }
+
+        /// <summary>The five presets, in the order of the viewer's menu. (Declared after the hours: a static field is initialised in the order it is written.)</summary>
+        public static readonly Preset[] Presets =
+        {
+            new Preset("01e41537-ff51-2f1f-8ef7-17e4df760bfb", "Halcyon Sunrise", "preset-sunrise.llsd", Sunrise),
+            new Preset("c46226b4-0e43-5a56-9708-d27ca1df3292", "Halcyon Midday", "preset-midday.llsd", Noon),
+            new Preset("6c83e853-e7f8-cad7-8ee6-5f31c453721c", "Halcyon Midday (Legacy)", "preset-midday-legacy.llsd", LegacyNoon),
+            new Preset("084e26cd-a900-28e8-08d0-64a9de5c15e2", "Halcyon Sunset", "preset-sunset.llsd", Sunset),
+            new Preset("8a01b97a-cb20-c1ea-ac63-f7ea84ad0090", "Halcyon Midnight", "preset-midnight.llsd", Midnight),
         };
 
         private static OSDMap SkyOf(Hour h)

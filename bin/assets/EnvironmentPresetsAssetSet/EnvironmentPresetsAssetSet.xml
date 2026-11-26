@@ -1,0 +1,72 @@
+<Nini>
+  <!--
+    Halcyon's current default sky and day cycle (version 2), the five skies of a viewer's World, Environment menu, and the seamless cloud noise their clouds are drawn from (docs/environment.md).
+    The settings files and the texture are GENERATED from src/Halcyon.Region/CoreModules/World/Environment (DefaultEnvironments.cs, SkyTextures.cs) by the test DefaultEnvironmentsTests (set
+    HALCYON_UPDATE_ENVIRONMENT_ASSETS=1 to rewrite them); the test fails when a file differs from the code or an id here differs from the code's. Everything here is Halcyon's own work.
+
+    The ids are fixed: Halcyon's own are made from a name inside a namespace and never change once shipped (an asset store never replaces an asset: a changed default takes a new name, and so a
+    new id). The five presets and the second cloud texture are stored under ids that are the viewer's own constants, which Halcyon cannot choose (a viewer loads them by those ids and says
+    "Could not load the settings for ... from the database" when the grid has nothing there); they are identifiers only, the content is ours.
+
+    This is a set of its own, not an addition to EnvironmentAssetSet: a grid stores a set once, by its name in AssetSets.xml, so assets added to a set it already stored would never reach it.
+    A grid that overrides AssetSets.xml adds this set to its own.
+  -->
+  <Section Name="Halcyon Clear Day">
+    <Key Name="assetID" Value="f3c17b89-6e71-5833-b1cd-992a5df4fa4a"/>
+    <Key Name="name" Value="Halcyon Clear Day"/>
+    <Key Name="assetType" Value="56"/>
+    <Key Name="fileName" Value="clear-day-sky.llsd"/>
+  </Section>
+  <Section Name="Halcyon Day">
+    <Key Name="assetID" Value="44928d3b-c6de-5c5f-8d76-7c349e8cf782"/>
+    <Key Name="name" Value="Halcyon Day"/>
+    <Key Name="assetType" Value="56"/>
+    <Key Name="fileName" Value="halcyon-day.llsd"/>
+  </Section>
+
+  <!-- The viewers' menu: Sunrise, Midday, Midday (Legacy), Sunset, Midnight, by the ids the viewer has built in. -->
+  <Section Name="Halcyon Sunrise">
+    <Key Name="assetID" Value="01e41537-ff51-2f1f-8ef7-17e4df760bfb"/>
+    <Key Name="name" Value="Halcyon Sunrise"/>
+    <Key Name="assetType" Value="56"/>
+    <Key Name="fileName" Value="preset-sunrise.llsd"/>
+  </Section>
+  <Section Name="Halcyon Midday">
+    <Key Name="assetID" Value="c46226b4-0e43-5a56-9708-d27ca1df3292"/>
+    <Key Name="name" Value="Halcyon Midday"/>
+    <Key Name="assetType" Value="56"/>
+    <Key Name="fileName" Value="preset-midday.llsd"/>
+  </Section>
+  <Section Name="Halcyon Midday (Legacy)">
+    <Key Name="assetID" Value="6c83e853-e7f8-cad7-8ee6-5f31c453721c"/>
+    <Key Name="name" Value="Halcyon Midday (Legacy)"/>
+    <Key Name="assetType" Value="56"/>
+    <Key Name="fileName" Value="preset-midday-legacy.llsd"/>
+  </Section>
+  <Section Name="Halcyon Sunset">
+    <Key Name="assetID" Value="084e26cd-a900-28e8-08d0-64a9de5c15e2"/>
+    <Key Name="name" Value="Halcyon Sunset"/>
+    <Key Name="assetType" Value="56"/>
+    <Key Name="fileName" Value="preset-sunset.llsd"/>
+  </Section>
+  <Section Name="Halcyon Midnight">
+    <Key Name="assetID" Value="8a01b97a-cb20-c1ea-ac63-f7ea84ad0090"/>
+    <Key Name="name" Value="Halcyon Midnight"/>
+    <Key Name="assetType" Value="56"/>
+    <Key Name="fileName" Value="preset-midnight.llsd"/>
+  </Section>
+
+  <!-- The cloud noise: under Halcyon's own id, which the skies above name, and under the id a viewer's built-in sky, a converted legacy sky and a sky saved from Second Life name. -->
+  <Section Name="Halcyon Cloud Noise">
+    <Key Name="assetID" Value="b49c653b-99f8-530a-8980-788734103cea"/>
+    <Key Name="name" Value="Halcyon Cloud Noise"/>
+    <Key Name="assetType" Value="0"/>
+    <Key Name="fileName" Value="cloud-noise.j2c"/>
+  </Section>
+  <Section Name="Halcyon Cloud Noise (the viewers' default id)">
+    <Key Name="assetID" Value="1dc1368f-e8fe-f02d-a08d-9d9f11c1af6b"/>
+    <Key Name="name" Value="Halcyon Cloud Noise (the viewers' default id)"/>
+    <Key Name="assetType" Value="0"/>
+    <Key Name="fileName" Value="cloud-noise.j2c"/>
+  </Section>
+</Nini>

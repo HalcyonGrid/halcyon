@@ -1,8 +1,9 @@
 <Nini>
   <!--
     Halcyon's default environments: a clear daytime sky, a calm water and a day cycle of one 24-hour day (docs/environment.md), as settings assets (asset type 56).
-    The files are GENERATED from src/Halcyon.Region/CoreModules/World/Environment/DefaultEnvironments.cs by the test DefaultEnvironmentsTests (set
-    HALCYON_UPDATE_ENVIRONMENT_ASSETS=1 to rewrite them); the test fails when a file differs from the code or an id here differs from the code's.
+    THE FIRST RELEASE'S SKY AND DAY CYCLE ARE FROZEN as they shipped: their clouds are a texture that is a picture of one cloud (a viewer draws it as hard-edged blobs), but items and stored
+    environments name them and an asset store never replaces an asset, so they stay. The current sky and day cycle are version 2, in bin/assets/EnvironmentPresetsAssetSet. The water is unchanged and is
+    still generated from src/Halcyon.Region/CoreModules/World/Environment/DefaultEnvironments.cs by the test DefaultEnvironmentsTests (HALCYON_UPDATE_ENVIRONMENT_ASSETS=1 rewrites it).
     The asset ids are fixed: they are made from a name inside a namespace and never change once shipped (an asset store never replaces an asset: a changed
     default takes a new name, and so a new id).
   -->
