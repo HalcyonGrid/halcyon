@@ -144,7 +144,7 @@ namespace Halcyon.Framework.Materials
             return -1;
         }
 
-        /// <summary>The strict reader: an optional header line, <c>{</c>, a count of at most eight, then that many <c>k</c> keys each followed by an <c>s</c> string, <c>}</c> and the end. Nothing else is accepted.</summary>
+        /// <summary>The strict reader: an optional header line, <c>{</c>, a count of at most eight, then that many <c>k</c> keys each followed by an <c>s</c> string, <c>}</c> and the end, which may be one NUL byte (a 7.2.5 viewer's). Nothing else is accepted.</summary>
         private static bool TryReadBinaryWrapper(byte[] bytes, out Dictionary<string, string> map)
         {
             map = null;
@@ -182,6 +182,10 @@ namespace Halcyon.Framework.Materials
             if (pos >= bytes.Length || bytes[pos] != (byte)'}')
                 return false;
             pos++;
+            // A stock 7.2.5 viewer posts the std::string's terminating NUL after the map (LLBufferedAssetUploadInfo::prepareUpload wrote length() + 1; 7.3.0 and later do not), and Second Life accepts it:
+            // exactly one 0x00 at the very end is the viewer's, nothing else may follow the brace. What is stored is the rewrite, so the byte is never kept.
+            if (pos == bytes.Length - 1 && bytes[pos] == 0)
+                pos++;
             if (pos != bytes.Length)
                 return false;
 
