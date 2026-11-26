@@ -101,7 +101,7 @@ namespace Halcyon.Region.Tests.CoreModules
         [Test]
         public void TheFirstReleasesFilesAreKeptAndTheWaterIsStillTheCurrentOne()
         {
-            // The sky and the day cycle of the first release name a cloud texture that is a picture of one cloud; they stay as shipped, because items and stored environments name them.
+            // The sky and the day cycle of the first release name the cloud texture by the id it was shipped under (the file under that id is now the generated noise); they stay as shipped, because items and stored environments name them.
             ConfigSource list = SectionXmlFile.Read(Path.Combine(FirstDirectory(), "EnvironmentAssetSet.xml"));
             Assert.That(list.Configs.Count, Is.EqualTo(3));
             Assert.That(list.Configs["Halcyon Clear Day"].GetString("assetID", ""), Is.EqualTo(DefaultEnvironments.SkyAssetIdV1.ToString()));

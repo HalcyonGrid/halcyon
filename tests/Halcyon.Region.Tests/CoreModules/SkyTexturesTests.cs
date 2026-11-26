@@ -351,6 +351,44 @@ namespace Halcyon.Region.Tests.CoreModules
         }
 
         [Test]
+        public void TheFirstReleasesCloudAndMoonImagesAreReplacedByHalcyonsOwnUnderTheSameIds()
+        {
+            // The first release's sky and day cycle (frozen in EnvironmentAssetSet) name a cloud picture and a moon picture of no recorded origin by ids that stay; the files under those ids are now
+            // Halcyon's own, so that a new grid never holds the old pictures and a stored version 1 environment shows soft clouds and the two moons.
+            byte[] cloudNoise = File.ReadAllBytes(Path.Combine(Presets(), "cloud-noise.j2c"));
+            byte[] twoMoons = File.ReadAllBytes(Path.Combine(Presets(), MoonFile));
+            foreach (string set in new[] { "TexturesAssetSet", "HalcyonAssetSet" })
+            {
+                Assert.That(File.ReadAllBytes(Path.Combine(Assets(), set, "cloud.jp2")), Is.EqualTo(cloudNoise), set + "/cloud.jp2 is the generated noise");
+                Assert.That(File.ReadAllBytes(Path.Combine(Assets(), set, "moon.jp2")), Is.EqualTo(twoMoons), set + "/moon.jp2 is the generated moon image");
+            }
+
+            // The ids stay as they were shipped and still name those files.
+            ConfigSource textures = SectionXmlFile.Read(Path.Combine(Assets(), "TexturesAssetSet", "TexturesAssetSet.xml"));
+            IConfig cloud = textures.Configs.Cast<IConfig>().Single(c => c.GetString("assetID", "") == "dc4b9f0b-d008-45c6-96a4-01dd947ac621");
+            IConfig moon = textures.Configs.Cast<IConfig>().Single(c => c.GetString("assetID", "") == "ec4b9f0b-d008-45c6-96a4-01dd947ac621");
+            Assert.That(cloud.GetString("fileName", ""), Is.EqualTo("cloud.jp2"));
+            Assert.That(moon.GetString("fileName", ""), Is.EqualTo("moon.jp2"));
+
+            // Version 1 of the default sky still names the cloud id, and the noise under it is seamless.
+            Assert.That(File.ReadAllText(Path.Combine(Assets(), "EnvironmentAssetSet", "clear-day-sky.llsd")), Does.Contain("dc4b9f0b-d008-45c6-96a4-01dd947ac621"));
+            using (SKBitmap noise = J2K.Decode(File.ReadAllBytes(Path.Combine(Assets(), "TexturesAssetSet", "cloud.jp2"))))
+            {
+                Assert.That(noise.Width, Is.EqualTo(256));
+                double seam = 0, step = 0;
+                for (int y = 0; y < noise.Height; y++)
+                {
+                    seam += Math.Abs(noise.GetPixel(0, y).Red - noise.GetPixel(noise.Width - 1, y).Red);
+                    for (int x = 0; x < noise.Width - 1; x++)
+                        step += Math.Abs(noise.GetPixel(x, y).Red - noise.GetPixel(x + 1, y).Red);
+                }
+
+                double seamStep = seam / noise.Height, usualStep = step / (noise.Height * (noise.Width - 1.0));
+                Assert.That(seamStep, Is.LessThan(usualStep * 2), "no hard edge where the picture wraps (the picture of one cloud had a step of half the range there)");
+            }
+        }
+
+        [Test]
         public void TheShippedImagesArePinnedByHash()
         {
             // Drawn with only addition, subtraction, multiplication, division and square roots (the halo, the rainbow and the bloom), which every machine rounds the same, so the pixels are the same everywhere;
