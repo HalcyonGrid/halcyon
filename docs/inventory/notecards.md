@@ -66,6 +66,10 @@ What the rows show:
 - **Normalisation.** `AssetStore.AddAsset` rewrites a notecard's line endings and its `Text length` header (`TextAssetLineEndings`); the
   embedded block is read before that and is not affected. The record is made from the bytes as uploaded and the stored ones differ only in
   line endings.
+- **The viewer's NUL.** A Firestorm 7.2.5 viewer ends every buffered upload (a notecard, a script, a setting, a material) with one 0x00 byte after the content
+  (`LLBufferedAssetUploadInfo::prepareUpload` writes `length() + 1` bytes; 7.3.0 does not). The notecard and script capabilities drop exactly one trailing NUL of the
+  body before it is recorded and stored (`BufferedUploadNul`; the notecard's record is of the stored bytes); a NUL inside the text, a second one and a NUL on any other asset type stay.
+  A notecard or script stored before that carries the NUL and still reads: the notecard reader and the compiler ignore it (`TrailingNulReadTests`).
 - **Rule (b) on the AISv3 path** (W6) is the one place the ADR's design cannot know the replaced item. The notecard saved there keeps the
   entitlements rule (a) gave it at upload. The inventory service therefore carries the replaced notecard's rows to the new asset on a `hash_id`
   update (the review's fix 2). Since stage 3 the region offers both notecard capabilities, so a Linden-derived viewer does not take this path for

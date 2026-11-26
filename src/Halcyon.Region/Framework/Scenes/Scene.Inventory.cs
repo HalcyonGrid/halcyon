@@ -241,6 +241,9 @@ namespace Halcyon.Region.Framework.Scenes
                         }
                     }
 
+                    // A stock 7.2.5 viewer ends every buffered upload with one NUL that is not part of the text (BufferedUploadNul).
+                    data = BufferedUploadNul.StripOne((sbyte)item.AssetType, data);
+
                     AssetBase asset =
                         CreateAsset(item.Name, item.Description, (sbyte)item.AssetType, data);
 
@@ -376,6 +379,9 @@ namespace Halcyon.Region.Framework.Scenes
                 remoteClient.SendAgentAlertMessage("That item is not a script.", false);
                 return new UpdateItemResponse();
             }
+
+            // A stock 7.2.5 viewer ends every buffered upload with one NUL that is not part of the script (BufferedUploadNul).
+            data = BufferedUploadNul.StripOne((sbyte)AssetType.LSLText, data);
 
             AssetBase asset = CreateAsset(item.Name, item.Description, (sbyte)AssetType.LSLText, data);
             m_log.InfoFormat("[ASSETS]: CapsUpdateTaskInventoryScriptAsset created new asset {0} -> {1} for {2}", item.AssetID, asset.FullID, item.Name);
