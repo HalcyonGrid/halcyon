@@ -69,4 +69,29 @@
     <Key Name="assetType" Value="0"/>
     <Key Name="fileName" Value="cloud-noise.j2c"/>
   </Section>
+
+  <!--
+    The moon, the halo and the rainbow a viewer's built-in sky asks for by ids of its own, so that a viewer that shows its built-in sky, a converted legacy sky or a sky saved from Second Life finds them
+    here (the ids are identifiers; the images are not Linden Lab's). The halo and the rainbow are drawn by SkyTextures from nothing; the moon is one image of two discs, Luna's near side large and its far side
+    small, projected by SkyTextures.TwoMoons from NASA's CGI Moon Kit colour map, which is in the public domain (docs/asset-provenance.md has the source, the terms and the credit). The viewer's star bloom,
+    3c59f7fe-9dc8-47f9-8aaf-a9dd1fbc3bef, is in TexturesAssetSet, where it always was, now holding the glow SkyTextures draws.
+  -->
+  <Section Name="Halcyon Moon">
+    <Key Name="assetID" Value="d07f6eed-b96a-47cd-b51d-400ad4a1c428"/>
+    <Key Name="name" Value="Halcyon Moon"/>
+    <Key Name="assetType" Value="0"/>
+    <Key Name="fileName" Value="moon.j2c"/>
+  </Section>
+  <Section Name="Halcyon Halo">
+    <Key Name="assetID" Value="12149143-f599-91a7-77ac-b52a3c0f59cd"/>
+    <Key Name="name" Value="Halcyon Halo"/>
+    <Key Name="assetType" Value="0"/>
+    <Key Name="fileName" Value="halo.j2c"/>
+  </Section>
+  <Section Name="Halcyon Rainbow">
+    <Key Name="assetID" Value="11b4c57c-56b3-04ed-1f82-2004363882e4"/>
+    <Key Name="name" Value="Halcyon Rainbow"/>
+    <Key Name="assetType" Value="0"/>
+    <Key Name="fileName" Value="rainbow.j2c"/>
+  </Section>
 </Nini>

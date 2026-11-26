@@ -73,7 +73,7 @@ namespace Halcyon.Region.Tests.CoreModules
             }
 
             ConfigSource list = SectionXmlFile.Read(Path.Combine(directory, "EnvironmentPresetsAssetSet.xml"));
-            Assert.That(list.Configs.Count, Is.EqualTo(2 + DefaultEnvironments.Presets.Length + 2), "the sky and the day cycle, the five presets, the cloud noise under Halcyon's id and under the viewers'");
+            Assert.That(list.Configs.Count, Is.EqualTo(2 + DefaultEnvironments.Presets.Length + 2 + 3), "the sky and the day cycle, the five presets, the cloud noise under Halcyon's id and under the viewers', the moon, the halo and the rainbow");
 
             foreach (SettingsKind kind in new[] { SettingsKind.Sky, SettingsKind.DayCycle })
             {
@@ -101,7 +101,7 @@ namespace Halcyon.Region.Tests.CoreModules
         [Test]
         public void TheFirstReleasesFilesAreKeptAndTheWaterIsStillTheCurrentOne()
         {
-            // The sky and the day cycle of the first release name a cloud texture that is a picture of one cloud; they stay as shipped, because items and stored environments name them.
+            // The sky and the day cycle of the first release name the cloud texture by the id it was shipped under (the file under that id is now the generated noise); they stay as shipped, because items and stored environments name them.
             ConfigSource list = SectionXmlFile.Read(Path.Combine(FirstDirectory(), "EnvironmentAssetSet.xml"));
             Assert.That(list.Configs.Count, Is.EqualTo(3));
             Assert.That(list.Configs["Halcyon Clear Day"].GetString("assetID", ""), Is.EqualTo(DefaultEnvironments.SkyAssetIdV1.ToString()));

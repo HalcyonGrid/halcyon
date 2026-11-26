@@ -193,5 +193,9 @@ say what changed and why; `git log` is the progress log.
 - Commit to `master`, push, or open pull requests unless asked.
 - Run `find`/`rm` from the repository root without excluding `./.claude`
   (agent worktrees live there).
+- Add a binary asset (an image, sound, animation, mesh or body shape) without its origin stated in
+  [docs/asset-provenance.md](docs/asset-provenance.md): a generator in the repository (checked in with a test that
+  regenerates it) or a recorded licence or release; nothing from Second Life or Linden Lab unless a documented
+  release or permissive licence for that item is cited there.
 - Delete the untracked `obj/` and `*.csproj.user` leftovers in old directories;
   they belong to the owner's working copy.
