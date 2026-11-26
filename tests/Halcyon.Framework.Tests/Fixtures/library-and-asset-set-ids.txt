@@ -71,6 +71,8 @@ asset 0becc7fe-c93b-5ae0-8326-b11d3f46e5a1 type 13 file starter_eyes.dat
 asset 0cb7b00a-4c10-6948-84de-a93c09af2ba9 type 1 file OSSndObjectDelete.ogg
 asset 104974e3-dfda-428b-99ee-b0d4e748d3a3 type 1 file OSSndMoneyChangeDown.ogg
 asset 10d2a01a-0818-84b9-4b96-c2eb63256519 type 0 file 10d2a01a-0818-84b9-4b96-c2eb63256519.j2c
+asset 11b4c57c-56b3-04ed-1f82-2004363882e4 type 0 file rainbow.j2c
+asset 12149143-f599-91a7-77ac-b52a3c0f59cd type 0 file halo.j2c
 asset 1578a2b1-5179-4b53-b618-fe00ca5a5594 type 0 file default_alpha.jp2
 asset 179cdabd-398a-9b6b-1391-4dc333ba321f type 0 file Terrain Mountain-179cdabd-398a-9b6b-1391-4dc333ba321f.texture
 asset 18fb888b-e8f1-dce7-7da7-321d651ea6b0 type 0 file 18fb888b-e8f1-dce7-7da7-321d651ea6b0.j2c
@@ -276,6 +278,7 @@ asset c825dfbc-9827-7e02-6507-3713d18916c1 type 1 file OSSndStartIM.ogg
 asset ca4e8c27-473c-eb1c-2f5d-50ee3f07d85c type 0 file ca4e8c27-473c-eb1c-2f5d-50ee3f07d85c.j2c
 asset cce0e317-2c49-411e-8716-f9ce3007c715 type 21 file Wave.dat
 asset cdd9a9fc-6d0b-f90d-8416-c72b6019bca8 type 0 file cdd9a9fc-6d0b-f90d-8416-c72b6019bca8.j2c
+asset d07f6eed-b96a-47cd-b51d-400ad4a1c428 type 0 file moon.j2c
 asset d082bd28-f655-43b7-a0eb-cb80db03753e type 21 file take_it_outside.dat
 asset d166039b-b4f5-c2ec-4911-c85c727b016c type 1 file OSSndPieMenuSliceHighlight.ogg
 asset d21e44ca-ff1c-a96e-b2ef-c0753426b7d9 type 0 file d21e44ca-ff1c-a96e-b2ef-c0753426b7d9.j2c

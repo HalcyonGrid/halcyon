@@ -73,7 +73,7 @@ namespace Halcyon.Region.Tests.CoreModules
             }
 
             ConfigSource list = SectionXmlFile.Read(Path.Combine(directory, "EnvironmentPresetsAssetSet.xml"));
-            Assert.That(list.Configs.Count, Is.EqualTo(2 + DefaultEnvironments.Presets.Length + 2), "the sky and the day cycle, the five presets, the cloud noise under Halcyon's id and under the viewers'");
+            Assert.That(list.Configs.Count, Is.EqualTo(2 + DefaultEnvironments.Presets.Length + 2 + 3), "the sky and the day cycle, the five presets, the cloud noise under Halcyon's id and under the viewers', the moon, the halo and the rainbow");
 
             foreach (SettingsKind kind in new[] { SettingsKind.Sky, SettingsKind.DayCycle })
             {
