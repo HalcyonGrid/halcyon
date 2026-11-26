@@ -633,6 +633,75 @@ namespace Halcyon.Framework.Tests
             Assert.That(GltfMaterialDocument.TryReadAsset(bad, out _, out _), Is.False, "invalid UTF-8");
         }
 
+        // ---- the bytes a stock 7.2.5 viewer sends (brief 91) ----
+        // LLBufferedAssetUploadInfo::prepareUpload in Firestorm_Release_7.2.5.81788 writes `mContents.length() + 1` bytes, the std::string's terminating NUL included, so a buffered upload (a material's
+        // asset among them) ends in one 0x00 after the map's closing brace; 7.3.0 (Linden's "Stop appending NUL bytes to buffered asset uploads", 2026-11-02) writes `length()`. Second Life accepts both, so
+        // Halcyon must. The map is a std::map, so the keys come sorted: data, type, version. Both bodies below are the whole file the viewer posts, written out byte for byte from
+        // LLSDBinaryFormatter (the header line, '{', a big-endian count, 'k' and 's' with big-endian lengths, '}') and tinygltf 2.x's writer (defaults left out: a new empty material is
+        // {"asset":{"version":"2.0"},"materials":[{}]}), not made by the code under test.
+
+        private const string Viewer725NewEmptyMaterialHex =
+            "3c3f204c4c53442f42696e617279203f3e0a7b000000036b0000000464617461730000002c7b226173736574223a7b2276657273696f6e223a22322e30227d2c226d6174657269616c73223a5b7b7d5d7d"
+            + "6b00000004747970657300000008474c544620322e306b0000000776657273696f6e7300000003312e317d00";
+
+        private const string Viewer725BaseColourMaterialHex =
+            "3c3f204c4c53442f42696e617279203f3e0a7b000000036b0000000464617461730000006a7b226173736574223a7b2276657273696f6e223a22322e30227d2c226d6174657269616c73223a5b7b227062724d6574616c6c6963526f7567686e657373223a7b2262617365436f6c6f72466163746f72223a5b302e352c302e32352c302e37352c312e305d7d7d5d7d"
+            + "6b00000004747970657300000008474c544620322e306b0000000776657273696f6e7300000003312e317d00";
+
+        [Test]
+        public void ANewEmptyMaterialAsA725ViewerSendsItReadsAsTheBlankMaterial()
+        {
+            byte[] sent = Convert.FromHexString(Viewer725NewEmptyMaterialHex);
+            Assert.That(sent[^1], Is.EqualTo((byte)0), "the viewer's own trailing NUL");
+            Assert.That(sent[^2], Is.EqualTo((byte)'}'));
+
+            AssertRead(sent, new GltfMaterialValues());
+        }
+
+        [Test]
+        public void AMaterialWithABaseColourAsA725ViewerSendsItReads()
+        {
+            byte[] sent = Convert.FromHexString(Viewer725BaseColourMaterialHex);
+            Assert.That(sent[^1], Is.EqualTo((byte)0));
+
+            GltfMaterialValues expected = new GltfMaterialValues();
+            Array.Copy(new[] { 0.5f, 0.25f, 0.75f, 1f }, expected.BaseColor, 4);
+            AssertRead(sent, expected);
+        }
+
+        [Test]
+        public void The730BodyWithNoTrailingNulStillReadsAndBothFormsStoreTheSameBytes()
+        {
+            byte[] with = Convert.FromHexString(Viewer725BaseColourMaterialHex);
+            byte[] without = with.Take(with.Length - 1).ToArray();
+
+            Assert.That(GltfMaterialDocument.TryReadAsset(with, out GltfMaterialValues a, out string reason), Is.True, reason);
+            Assert.That(GltfMaterialDocument.TryReadAsset(without, out GltfMaterialValues b, out reason), Is.True, reason);
+            Assert.That(a, Is.EqualTo(b));
+            Assert.That(GltfMaterialDocument.ToAssetBytes(a), Is.EqualTo(GltfMaterialDocument.ToAssetBytes(b)), "what is stored is Halcyon's rewrite, never the bytes that came, so the NUL is not kept");
+            Assert.That(GltfMaterialDocument.ToAssetBytes(a)[^1], Is.EqualTo((byte)'}'));
+        }
+
+        [Test]
+        public void OnlyOneTrailingNulIsTheViewersAndAnythingMoreIsStillRefused()
+        {
+            byte[] good = Wrap(ViewerJson);
+
+            Assert.That(GltfMaterialDocument.TryReadAsset(good.Concat(new byte[] { 0 }).ToArray(), out _, out _), Is.True, "one NUL");
+            Assert.That(GltfMaterialDocument.TryReadAsset(good.Concat(new byte[] { 0, 0 }).ToArray(), out _, out string reason), Is.False, "two NULs");
+            Assert.That(reason, Is.Not.Empty);
+            Assert.That(GltfMaterialDocument.TryReadAsset(good.Concat(new byte[] { 0, 0x7b }).ToArray(), out _, out _), Is.False, "a NUL and another byte");
+            Assert.That(GltfMaterialDocument.TryReadAsset(good.Concat(new byte[] { 0x0a }).ToArray(), out _, out _), Is.False, "a newline is not the viewer's byte");
+            Assert.That(GltfMaterialDocument.TryReadAsset(good.Concat(new byte[] { 0x7b, 0 }).ToArray(), out _, out _), Is.False, "a byte and then a NUL");
+
+            // a NUL inside the structure is no help either: the closing brace must be there for the one NUL to follow
+            byte[] noBrace = good.Take(good.Length - 1).Concat(new byte[] { 0 }).ToArray();
+            Assert.That(GltfMaterialDocument.TryReadAsset(noBrace, out _, out _), Is.False, "a NUL in place of the brace");
+
+            // a bare NUL after a truncated map
+            Assert.That(GltfMaterialDocument.TryReadAsset(good.Take(40).Concat(new byte[] { 0 }).ToArray(), out _, out _), Is.False, "truncated, then a NUL");
+        }
+
         [Test]
         public void ADuplicateKeyInABinaryMapIsRefused()
         {
