@@ -369,6 +369,28 @@ namespace Halcyon.Region.Tests.CoreModules
         }
 
         [Test]
+        public void ABodyAStock725ViewerPostsEndsInANulAndIsStoredAsTheSameRewriteAsTheBodyWithout()
+        {
+            // Firestorm 7.2.5 writes length() + 1 bytes of a buffered upload (brief 91): the NUL after the map. The new empty material is {"asset":{"version":"2.0"},"materials":[{}]}.
+            byte[] without = Wrapper("{\"asset\":{\"version\":\"2.0\"},\"materials\":[{}]}");
+            byte[] with725 = without.Concat(new byte[] { 0 }).ToArray();
+            InventoryItemBase agentItem = AgentItem(m_agent);
+            TaskInventoryItem taskItem = TaskItem();
+
+            OSDMap done = Post(PathOf(Ask(NewCaps(m_agent), "UpdateMaterialAgentInventory", agentItem.ID)), with725);
+            Assert.That(done["state"].AsString(), Is.EqualTo("complete"));
+            byte[] storedFor725 = Stored(new UUID(done["new_asset"].AsString())).Data;
+
+            OSDMap doneTask = Post(PathOf(Ask(NewCaps(m_agent), "UpdateMaterialTaskInventory", taskItem.ItemID, m_part.UUID)), with725);
+            Assert.That(doneTask["state"].AsString(), Is.EqualTo("complete"));
+
+            OSDMap doneWithout = Post(PathOf(Ask(NewCaps(m_agent), "UpdateMaterialAgentInventory", agentItem.ID)), without);
+            Assert.That(doneWithout["state"].AsString(), Is.EqualTo("complete"));
+            Assert.That(Stored(new UUID(doneWithout["new_asset"].AsString())).Data, Is.EqualTo(storedFor725));
+            Assert.That(storedFor725[^1], Is.EqualTo((byte)'}'), "the NUL is not stored");
+        }
+
+        [Test]
         public void AMaterialItemUpdatedThroughTheNotecardCapabilitysPathStoresTheRewriteToo()
         {
             // UpdateNotecardAgentInventory is the one capability a viewer can post a material item to without the material uploader: Scene.CapsUpdateInventoryItemAsset, whose asset goes through the store.
