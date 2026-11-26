@@ -177,6 +177,7 @@ namespace Halcyon.Aperture {
 				if (negCacheContainsId) {
 					errHandler(new AssetError {
 						Error = AssetErrorType.AssetTypeWrong,
+						Message = $"{kind.Parameter}={assetId}: an asset of a type that is not served (remembered from an earlier request)",
 					});
 					return;
 				}
@@ -199,6 +200,7 @@ namespace Halcyon.Aperture {
 
 							errHandler(new AssetError {
 								Error = AssetErrorType.AssetTypeWrong,
+								Message = $"{kind.Parameter}={assetId}: the asset is of type {asset.Type}, which is never served or not among the allowed types",
 							});
 							return;
 						}
@@ -209,6 +211,7 @@ namespace Halcyon.Aperture {
 						else {
 							errHandler(new AssetError {
 								Error = AssetErrorType.AssetTypeWrong,
+								Message = $"{kind.Parameter}={assetId}: the asset is of type {asset.Type}, which a {kind.Parameter} request is not answered with",
 							});
 						}
 					},

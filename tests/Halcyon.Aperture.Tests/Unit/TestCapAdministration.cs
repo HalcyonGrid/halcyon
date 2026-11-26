@@ -660,6 +660,18 @@ namespace Halcyon.Aperture.Tests.Unit {
 
 
 		[Test]
+		public void TestCapAdmin_RequestTextureAssetOnCap_badAssetType_MessageNamesTheParameterTheIdAndTheType() {
+			// A viewer asks for an asset of the wrong kind more often than one would think (a terrain texture asked for as a material, a material asked for as a texture); the log line has to say which.
+			var capId = Guid.NewGuid();
+			_capAdmin.AddCap(ADMIN_TOKEN, capId);
+
+			var message = string.Empty;
+			_capAdmin.RequestTextureAssetOnCap(capId, _knownMeshAsset.Id, a => { }, a => message = a.Message);
+
+			Assert.That(() => message, Does.Contain("texture_id=" + _knownMeshAsset.Id).And.Contain("type 49").After(100).MilliSeconds);
+		}
+
+		[Test]
 		public void TestCapAdmin_RequestTextureAssetOnCap_badCap_CallsErrHandler() {
 			var capId = Guid.NewGuid();
 			_capAdmin.AddCap(ADMIN_TOKEN, capId);

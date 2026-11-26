@@ -467,7 +467,16 @@ namespace Halcyon.Region.CoreModules.World.LightShare
                 if (!Resolve(query, out UUID parcelId, out int localId, out _, out _, out CapsAnswer refusal))
                     return refusal;
 
-                return Reply((int)HttpStatusCode.OK, new OSDMap { ["success"] = OSD.FromBoolean(true), ["environment"] = m_state.Describe(parcelId, localId) });
+                OSDMap environment = m_state.Describe(parcelId, localId);
+
+                // A viewer drops an answer whose region_id is not the id of the region it is in, and it learns that id from the RegionHandshake, which it is sent when its circuit opens
+                // (a presence is made first: Scene.AddNewClient). A viewer on a fast link asks for the environment as soon as it has its capabilities, before the circuit exists, and an answer
+                // that names the region then is thrown away and never asked for again until a RegionInfo arrives: the viewer keeps its built-in sky. A null id is taken
+                // (llenvironment.cpp, LLEnvironment::recordEnvironment), so an agent with no presence yet is told none.
+                if (m_scene.GetScenePresence(m_agentId) == null)
+                    environment["region_id"] = OSD.FromUUID(UUID.Zero);
+
+                return Reply((int)HttpStatusCode.OK, new OSDMap { ["success"] = OSD.FromBoolean(true), ["environment"] = environment });
             }
             catch (Exception e)
             {

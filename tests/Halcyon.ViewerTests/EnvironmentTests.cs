@@ -55,16 +55,19 @@ namespace Halcyon.IntegrationTests.Viewer
                 await LoginTests.WaitFor(() => GodRezObjectTests.Scalar("SELECT COUNT(*) FROM estate_managers WHERE uuid = @a", m_manager) != "0", "the estate manager to be added");
             }
 
-            // The test simulators leave the default asset sets out (loading them is slow), so the three defaults the region hands out are stored here, from the shipped files, with the
-            // ids the shipped list gives them: what loading the asset set does.
-            foreach (var section in System.Xml.Linq.XDocument.Load(Repo("bin", "assets", "EnvironmentAssetSet", "EnvironmentAssetSet.xml")).Descendants("Section"))
+            // The test simulators leave the default asset sets out (loading them is slow), so the defaults the region hands out are stored here, from the shipped files, with the
+            // ids the shipped lists give them: what loading the asset sets does. The first release's set holds the water, the presets set the current sky and day cycle.
+            foreach (string set in new[] { "EnvironmentAssetSet", "EnvironmentPresetsAssetSet" })
             {
-                string Key(string name) { return section.Elements("Key").Single(k => (string)k.Attribute("Name") == name).Attribute("Value").Value; }
-                World.Assets.AddAsset(new AssetBase
+                foreach (var section in System.Xml.Linq.XDocument.Load(Repo("bin", "assets", set, set + ".xml")).Descendants("Section"))
                 {
-                    FullID = new UUID(Key("assetID")), Name = Key("name"), Type = sbyte.Parse(Key("assetType")),
-                    Data = File.ReadAllBytes(Repo("bin", "assets", "EnvironmentAssetSet", Key("fileName"))),
-                }, AssetRequestInfo.InternalRequest());
+                    string Key(string name) { return section.Elements("Key").Single(k => (string)k.Attribute("Name") == name).Attribute("Value").Value; }
+                    World.Assets.AddAsset(new AssetBase
+                    {
+                        FullID = new UUID(Key("assetID")), Name = Key("name"), Type = sbyte.Parse(Key("assetType")),
+                        Data = File.ReadAllBytes(Repo("bin", "assets", set, Key("fileName"))),
+                    }, AssetRequestInfo.InternalRequest());
+                }
             }
         }
 
@@ -144,7 +147,9 @@ namespace Halcyon.IntegrationTests.Viewer
         /// <summary>One of Halcyon's shipped default settings, as the LLSD a viewer would send.</summary>
         private static OSDMap Shipped(string file)
         {
-            string text = File.ReadAllText(Repo("bin", "assets", "EnvironmentAssetSet", file));
+            // The current sky and day cycle are in the presets set; the water is still in the first release's set.
+            string path = Repo("bin", "assets", "EnvironmentPresetsAssetSet", file);
+            string text = File.ReadAllText(File.Exists(path) ? path : Repo("bin", "assets", "EnvironmentAssetSet", file));
             return (OSDMap)OSDParser.DeserializeLLSDNotation(text.Substring(text.IndexOf('\n') + 1));
         }
 

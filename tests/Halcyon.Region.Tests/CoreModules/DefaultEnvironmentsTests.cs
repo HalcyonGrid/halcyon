@@ -8,6 +8,7 @@ using Halcyon.Region.CoreModules.World.LightShare;
 using LibreMetaverse;
 using LibreMetaverse.StructuredData;
 using NUnit.Framework;
+using SkiaSharp;
 
 namespace Halcyon.Region.Tests.CoreModules
 {
@@ -18,41 +19,63 @@ namespace Halcyon.Region.Tests.CoreModules
     [TestFixture]
     public class DefaultEnvironmentsTests
     {
-        private static string AssetSetDirectory([CallerFilePath] string thisFile = "")
+        private static string Assets([CallerFilePath] string thisFile = "")
         {
-            return Path.GetFullPath(Path.Combine(Path.GetDirectoryName(thisFile), "..", "..", "..", "bin", "assets", "EnvironmentAssetSet"));
+            return Path.GetFullPath(Path.Combine(Path.GetDirectoryName(thisFile), "..", "..", "..", "bin", "assets"));
         }
 
+        /// <summary>The first release's set: its files are frozen (an asset store never replaces an asset), apart from the water, which is still the current one.</summary>
+        private static string FirstDirectory() { return Path.Combine(Assets(), "EnvironmentAssetSet"); }
+
+        /// <summary>The set of the current sky and day cycle, the viewers' five sky presets and the cloud noise.</summary>
+        private static string PresetsDirectory() { return Path.Combine(Assets(), "EnvironmentPresetsAssetSet"); }
+
         private static readonly SettingsKind[] Kinds = { SettingsKind.Sky, SettingsKind.Water, SettingsKind.DayCycle };
+
+        private const string CloudNoiseFile = "cloud-noise.j2c";
+
+        private static bool Updating { get { return Environment.GetEnvironmentVariable("HALCYON_UPDATE_ENVIRONMENT_ASSETS") == "1"; } }
 
         [Test]
         public void TheIdsAreTheOnesThatShippedAndNeverChange()
         {
             // Pinned on purpose: an id in a grid's inventory and in a region's stored day cycle must still name the same asset in every later build.
-            Assert.That(DefaultEnvironments.SkyAssetId.ToString(), Is.EqualTo("7b3a4999-6a36-5378-879c-a5bf2557841f"));
+            Assert.That(DefaultEnvironments.SkyAssetIdV1.ToString(), Is.EqualTo("7b3a4999-6a36-5378-879c-a5bf2557841f"), "the first release's sky");
+            Assert.That(DefaultEnvironments.DayCycleAssetIdV1.ToString(), Is.EqualTo("513448de-c4fb-55a6-8207-0588766a03f2"), "the first release's day cycle");
             Assert.That(DefaultEnvironments.WaterAssetId.ToString(), Is.EqualTo("bba468d9-d840-557b-825f-eba336ecb704"));
-            Assert.That(DefaultEnvironments.DayCycleAssetId.ToString(), Is.EqualTo("513448de-c4fb-55a6-8207-0588766a03f2"));
+            Assert.That(DefaultEnvironments.SkyAssetId.ToString(), Is.EqualTo("f3c17b89-6e71-5833-b1cd-992a5df4fa4a"));
+            Assert.That(DefaultEnvironments.DayCycleAssetId.ToString(), Is.EqualTo("44928d3b-c6de-5c5f-8d76-7c349e8cf782"));
+            Assert.That(DefaultEnvironments.CloudTexture.ToString(), Is.EqualTo("b49c653b-99f8-530a-8980-788734103cea"));
 
             // The inventory service names the same assets for a settings item made through AIS (it cannot see this project).
             Assert.That(Halcyon.Framework.DefaultSettingsAssets.Sky, Is.EqualTo(DefaultEnvironments.SkyAssetId));
             Assert.That(Halcyon.Framework.DefaultSettingsAssets.Water, Is.EqualTo(DefaultEnvironments.WaterAssetId));
             Assert.That(Halcyon.Framework.DefaultSettingsAssets.DayCycle, Is.EqualTo(DefaultEnvironments.DayCycleAssetId));
             Assert.That(Halcyon.Framework.DefaultSettingsAssets.ForSubType(3), Is.EqualTo(UUID.Zero));
+
+            // Any agent may name a default, the first release's included.
+            foreach (UUID id in new[] { DefaultEnvironments.SkyAssetId, DefaultEnvironments.WaterAssetId, DefaultEnvironments.DayCycleAssetId, DefaultEnvironments.SkyAssetIdV1, DefaultEnvironments.DayCycleAssetIdV1 })
+                Assert.That(DefaultEnvironments.IsDefaultAsset(id), Is.True, id.ToString());
         }
 
         [Test]
-        public void TheShippedFilesAreWhatTheCodeGeneratesAndTheListNamesTheCodesIds()
+        public void TheCurrentSettingsFilesAreWhatTheCodeGeneratesAndTheListNamesTheCodesIds()
         {
-            string directory = AssetSetDirectory();
-            if (Environment.GetEnvironmentVariable("HALCYON_UPDATE_ENVIRONMENT_ASSETS") == "1")
+            string directory = PresetsDirectory();
+            if (Updating)
             {
-                foreach (SettingsKind kind in Kinds)
-                    File.WriteAllBytes(Path.Combine(directory, DefaultEnvironments.FileNameOf(kind)), DefaultEnvironments.AssetBytesOf(kind));
+                File.WriteAllBytes(Path.Combine(directory, DefaultEnvironments.FileNameOf(SettingsKind.Sky)), DefaultEnvironments.AssetBytesOf(SettingsKind.Sky));
+                File.WriteAllBytes(Path.Combine(directory, DefaultEnvironments.FileNameOf(SettingsKind.DayCycle)), DefaultEnvironments.AssetBytesOf(SettingsKind.DayCycle));
+                foreach (DefaultEnvironments.Preset preset in DefaultEnvironments.Presets)
+                    File.WriteAllBytes(Path.Combine(directory, preset.FileName), preset.AssetBytes());
+                using (SKBitmap noise = SkyTextures.CloudNoise())
+                    File.WriteAllBytes(Path.Combine(directory, CloudNoiseFile), J2K.Encode(noise, true));
             }
 
-            ConfigSource list = SectionXmlFile.Read(Path.Combine(directory, "EnvironmentAssetSet.xml"));
-            Assert.That(list.Configs.Count, Is.EqualTo(3));
-            foreach (SettingsKind kind in Kinds)
+            ConfigSource list = SectionXmlFile.Read(Path.Combine(directory, "EnvironmentPresetsAssetSet.xml"));
+            Assert.That(list.Configs.Count, Is.EqualTo(2 + DefaultEnvironments.Presets.Length + 2), "the sky and the day cycle, the five presets, the cloud noise under Halcyon's id and under the viewers'");
+
+            foreach (SettingsKind kind in new[] { SettingsKind.Sky, SettingsKind.DayCycle })
             {
                 IConfig section = list.Configs[DefaultEnvironments.AssetNameOf(kind)];
                 Assert.That(section, Is.Not.Null, kind.ToString());
@@ -60,14 +83,45 @@ namespace Halcyon.Region.Tests.CoreModules
                 Assert.That(section.GetInt("assetType", 0), Is.EqualTo(56));
                 Assert.That(section.GetString("fileName", ""), Is.EqualTo(DefaultEnvironments.FileNameOf(kind)));
                 Assert.That(File.ReadAllBytes(Path.Combine(directory, section.GetString("fileName", ""))), Is.EqualTo(DefaultEnvironments.AssetBytesOf(kind)),
-                    "the file differs from what DefaultEnvironments generates (HALCYON_UPDATE_ENVIRONMENT_ASSETS=1 rewrites it, and a new asset needs a new id)");
+                    "the file differs from what DefaultEnvironments generates (HALCYON_UPDATE_ENVIRONMENT_ASSETS=1 rewrites it, and a changed asset needs a new id)");
             }
+
+            foreach (DefaultEnvironments.Preset preset in DefaultEnvironments.Presets)
+            {
+                IConfig section = list.Configs[preset.Name];
+                Assert.That(section, Is.Not.Null, preset.Name);
+                Assert.That(section.GetString("assetID", ""), Is.EqualTo(preset.Id.ToString()), preset.Name + " id");
+                Assert.That(section.GetInt("assetType", 0), Is.EqualTo(56));
+                Assert.That(section.GetString("fileName", ""), Is.EqualTo(preset.FileName));
+                Assert.That(File.ReadAllBytes(Path.Combine(directory, preset.FileName)), Is.EqualTo(preset.AssetBytes()),
+                    "the file differs from what DefaultEnvironments generates (HALCYON_UPDATE_ENVIRONMENT_ASSETS=1 rewrites it, and a changed asset needs a new id)");
+            }
+        }
+
+        [Test]
+        public void TheFirstReleasesFilesAreKeptAndTheWaterIsStillTheCurrentOne()
+        {
+            // The sky and the day cycle of the first release name a cloud texture that is a picture of one cloud; they stay as shipped, because items and stored environments name them.
+            ConfigSource list = SectionXmlFile.Read(Path.Combine(FirstDirectory(), "EnvironmentAssetSet.xml"));
+            Assert.That(list.Configs.Count, Is.EqualTo(3));
+            Assert.That(list.Configs["Halcyon Clear Day"].GetString("assetID", ""), Is.EqualTo(DefaultEnvironments.SkyAssetIdV1.ToString()));
+            Assert.That(list.Configs["Halcyon Day"].GetString("assetID", ""), Is.EqualTo(DefaultEnvironments.DayCycleAssetIdV1.ToString()));
+            Assert.That(list.Configs["Halcyon Calm Water"].GetString("assetID", ""), Is.EqualTo(DefaultEnvironments.WaterAssetId.ToString()));
+
+            foreach (IConfig section in list.Configs)
+            {
+                SettingsCheck check = SettingsAsset.Check(File.ReadAllBytes(Path.Combine(FirstDirectory(), section.GetString("fileName", ""))));
+                Assert.That(check.Ok, Is.True, section.Name + ": " + check.Error);
+            }
+
+            Assert.That(File.ReadAllBytes(Path.Combine(FirstDirectory(), "calm-water.llsd")), Is.EqualTo(DefaultEnvironments.AssetBytesOf(SettingsKind.Water)), "the water did not change, so it is not given a new id");
+            Assert.That(File.ReadAllText(Path.Combine(FirstDirectory(), "clear-day-sky.llsd")), Does.Contain("dc4b9f0b-d008-45c6-96a4-01dd947ac621"), "frozen as it shipped");
         }
 
         [Test]
         public void TheLibrarysSettingsFolderHoldsTheThreeDefaultsWithTheirAssetIdsAndSubTypes()
         {
-            string library = Path.Combine(AssetSetDirectory(), "..", "..", "inventory", "SettingsLibrary");
+            string library = Path.Combine(Assets(), "..", "inventory", "SettingsLibrary");
             IConfig folder = SectionXmlFile.Read(Path.Combine(library, "SettingsLibraryFolders.xml")).Configs["Settings Library"];
             Assert.That(folder.GetInt("type", 0), Is.EqualTo(56), "the viewers' settings folder type");
             ConfigSource items = SectionXmlFile.Read(Path.Combine(library, "SettingsLibraryItems.xml"));
@@ -77,12 +131,116 @@ namespace Halcyon.Region.Tests.CoreModules
             {
                 IConfig item = items.Configs[DefaultEnvironments.AssetNameOf(kind)];
                 Assert.That(item, Is.Not.Null, kind.ToString());
-                Assert.That(item.GetString("assetID", ""), Is.EqualTo(DefaultEnvironments.AssetIdOf(kind).ToString()), "the item names the shipped asset");
+                Assert.That(item.GetString("assetID", ""), Is.EqualTo(DefaultEnvironments.AssetIdOf(kind).ToString()), "the item names the current asset");
                 Assert.That(item.GetString("folderID", ""), Is.EqualTo(folder.GetString("folderID", "")));
                 Assert.That(item.GetInt("assetType", 0), Is.EqualTo(56));
                 Assert.That(item.GetInt("inventoryType", 0), Is.EqualTo(25));
                 Assert.That(item.GetInt("flags", -1), Is.EqualTo(kind == SettingsKind.Sky ? 0 : kind == SettingsKind.Water ? 1 : 2), "the sub type is in the flags");
             }
+        }
+
+        [Test]
+        public void TheViewersFiveSkyPresetsAreServedUnderTheIdsTheViewerHasBuiltIn()
+        {
+            // Pinned on purpose: these are the viewer's constants (the World, Environment menu loads a sky by each), not ours, so they cannot be renamed.
+            Assert.That(DefaultEnvironments.Presets.Select(p => p.Id.ToString()), Is.EqualTo(new[]
+            {
+                "01e41537-ff51-2f1f-8ef7-17e4df760bfb",   // Sunrise
+                "c46226b4-0e43-5a56-9708-d27ca1df3292",   // Midday
+                "6c83e853-e7f8-cad7-8ee6-5f31c453721c",   // Midday (Legacy)
+                "084e26cd-a900-28e8-08d0-64a9de5c15e2",   // Sunset
+                "8a01b97a-cb20-c1ea-ac63-f7ea84ad0090",   // Midnight
+            }));
+
+            foreach (DefaultEnvironments.Preset preset in DefaultEnvironments.Presets)
+            {
+                SettingsCheck check = SettingsAsset.Check(preset.AssetBytes());
+                Assert.That(check.Ok, Is.True, preset.Name + ": " + check.Error);
+                Assert.That(check.Kind, Is.EqualTo(SettingsKind.Sky), preset.Name);
+                Assert.That(check.Name, Is.EqualTo(preset.Name));
+                Assert.That(check.Settings["cloud_id"].AsUUID(), Is.EqualTo(DefaultEnvironments.CloudTexture), preset.Name + " clouds are the seamless noise");
+            }
+
+            Assert.That(DefaultEnvironments.Presets.Select(p => p.Name).Distinct().Count(), Is.EqualTo(5));
+            var sunrise = Rotate((OSDArray)DefaultEnvironments.Presets[0].Sky()["sun_rotation"]);
+            var midday = Rotate((OSDArray)DefaultEnvironments.Presets[1].Sky()["sun_rotation"]);
+            var sunset = Rotate((OSDArray)DefaultEnvironments.Presets[3].Sky()["sun_rotation"]);
+            var midnight = Rotate((OSDArray)DefaultEnvironments.Presets[4].Sky()["sun_rotation"]);
+            Assert.That(sunrise.z, Is.InRange(0.0, 0.2));
+            Assert.That(midday.z, Is.GreaterThan(0.9));
+            Assert.That(sunset.z, Is.InRange(0.0, 0.2));
+            Assert.That(midnight.z, Is.LessThan(-0.99));
+            Assert.That(DefaultEnvironments.Presets[2].Sky()["sunlight_color"].ToString(), Is.Not.EqualTo(DefaultEnvironments.Presets[1].Sky()["sunlight_color"].ToString()), "the legacy midday is its own sky");
+        }
+
+        [Test]
+        public void TheCloudTextureIsASeamlessNoiseNotAPictureOfACloud()
+        {
+            // What the viewer's cloud shader does with it: it reads the red channel as a height field around one half, wraps it, and shifts it along the sky.
+            using (SKBitmap noise = SkyTextures.CloudNoise())
+            {
+                int n = noise.Width;
+                Assert.That(noise.Height, Is.EqualTo(n));
+                double sum = 0, squares = 0, seams = 0, neighbours = 0;
+                int[] histogram = new int[8];
+                for (int y = 0; y < n; y++)
+                {
+                    for (int x = 0; x < n; x++)
+                    {
+                        double v = noise.GetPixel(x, y).Red / 255.0;
+                        sum += v;
+                        squares += v * v;
+                        seams += Math.Abs(v - noise.GetPixel((x + 1) % n, y).Red / 255.0) + Math.Abs(v - noise.GetPixel(x, (y + 1) % n).Red / 255.0);
+                        neighbours += Math.Abs(v - noise.GetPixel(Math.Min(x + 1, n - 1), y).Red / 255.0) + Math.Abs(v - noise.GetPixel(x, Math.Min(y + 1, n - 1)).Red / 255.0);
+                        histogram[noise.GetPixel(x, y).Red / 32]++;
+                        Assert.That(noise.GetPixel(x, y).Alpha, Is.EqualTo(255));
+                    }
+                }
+
+                double mean = sum / (n * n), deviation = Math.Sqrt(squares / (n * n) - mean * mean);
+                Assert.That(mean, Is.EqualTo(0.5).Within(0.02), "centred, so about half of it is cloud");
+                Assert.That(deviation, Is.InRange(0.12, 0.22), "it varies, but not into a mask");
+
+                // The step across the wrapped edge is no bigger than a step anywhere else, so tiling shows no seam. (The first release's picture of a cloud had a step of half the range there.)
+                Assert.That(seams, Is.EqualTo(neighbours).Within(neighbours * 0.05));
+
+                // The first release's picture was only ever black or one light grey.
+                Assert.That(histogram.Count(c => c > 0), Is.GreaterThanOrEqualTo(4), "a spread of values");
+            }
+        }
+
+        [Test]
+        public void TheShippedCloudTextureIsTheNoiseTheCodeDrawsUnderBothIds()
+        {
+            using (SKBitmap noise = SkyTextures.CloudNoise())
+            {
+                byte[] file = File.ReadAllBytes(Path.Combine(PresetsDirectory(), CloudNoiseFile));
+                using (SKBitmap shipped = J2K.Decode(file))
+                {
+                    Assert.That(shipped.Width, Is.EqualTo(noise.Width));
+                    Assert.That(shipped.Height, Is.EqualTo(noise.Height));
+                    for (int y = 0; y < noise.Height; y += 7)
+                        for (int x = 0; x < noise.Width; x += 3)
+                            Assert.That(shipped.GetPixel(x, y).Red, Is.EqualTo(noise.GetPixel(x, y).Red), "(" + x + "," + y + ")");
+                }
+            }
+
+            ConfigSource list = SectionXmlFile.Read(Path.Combine(PresetsDirectory(), "EnvironmentPresetsAssetSet.xml"));
+            foreach (UUID id in new[] { DefaultEnvironments.CloudTexture, DefaultEnvironments.ViewerCloudTexture })
+            {
+                IConfig section = list.Configs.Cast<IConfig>().SingleOrDefault(c => c.GetString("assetID", "") == id.ToString());
+                Assert.That(section, Is.Not.Null, id.ToString());
+                Assert.That(section.GetInt("assetType", -1), Is.EqualTo(0), "a texture");
+                Assert.That(section.GetString("fileName", ""), Is.EqualTo(CloudNoiseFile));
+            }
+        }
+
+        [Test]
+        public void TheCloudNoiseIsTheSameEveryTime()
+        {
+            using (SKBitmap a = SkyTextures.CloudNoise())
+            using (SKBitmap b = SkyTextures.CloudNoise())
+                Assert.That(a.Bytes, Is.EqualTo(b.Bytes));
         }
 
         [Test]
@@ -157,10 +315,10 @@ namespace Halcyon.Region.Tests.CoreModules
         public void EveryTextureTheDefaultsNameIsOneHalcyonShips()
         {
             // The textures are ids in the texture asset sets; a default that points at one that is not shipped draws nothing.
-            string sets = Path.GetFullPath(Path.Combine(AssetSetDirectory(), ".."));
+            string sets = Assets();
             string shipped = string.Concat(Directory.GetFiles(sets, "*.xml", SearchOption.AllDirectories).Select(File.ReadAllText)).ToLowerInvariant();
 
-            foreach (UUID texture in new[] { DefaultEnvironments.BloomTexture, DefaultEnvironments.CloudTexture, DefaultEnvironments.MoonTexture, DefaultEnvironments.WaterNormalMap, DefaultEnvironments.BlankTexture })
+            foreach (UUID texture in new[] { DefaultEnvironments.BloomTexture, DefaultEnvironments.CloudTexture, DefaultEnvironments.ViewerCloudTexture, DefaultEnvironments.MoonTexture, DefaultEnvironments.WaterNormalMap, DefaultEnvironments.BlankTexture })
                 Assert.That(shipped, Does.Contain(texture.ToString()), texture + " is not in a shipped asset set");
         }
     }

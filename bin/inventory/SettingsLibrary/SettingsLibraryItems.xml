@@ -1,11 +1,11 @@
 <Nini>
   <!--
     The default environments as library items (docs/environment.md). The inventory ids are fixed UUIDs made from a name; the asset ids are those of
-    bin/assets/EnvironmentAssetSet (DefaultEnvironments.cs). Asset type 56 (settings), inventory type 25; the sub type is in the flags: 0 sky, 1 water, 2 day cycle.
+    bin/assets/EnvironmentPresetsAssetSet for the sky and the day cycle and bin/assets/EnvironmentAssetSet for the water (DefaultEnvironments.cs). Asset type 56 (settings), inventory type 25; the sub type is in the flags: 0 sky, 1 water, 2 day cycle.
   -->
   <Section Name="Halcyon Clear Day">
     <Key Name="inventoryID" Value="d371e17a-187b-5ff8-8f55-83c4f8802bbd" />
-    <Key Name="assetID" Value="7b3a4999-6a36-5378-879c-a5bf2557841f" />
+    <Key Name="assetID" Value="f3c17b89-6e71-5833-b1cd-992a5df4fa4a" />
     <Key Name="folderID" Value="8329c135-0d93-57fc-b3da-a747692c78ce"/>
     <Key Name="description" Value="Halcyon's default sky: a clear day" />
     <Key Name="name" Value="Halcyon Clear Day" />
@@ -25,7 +25,7 @@
   </Section>
   <Section Name="Halcyon Day">
     <Key Name="inventoryID" Value="ec62527c-6ff5-5193-9057-a816393f680b" />
-    <Key Name="assetID" Value="513448de-c4fb-55a6-8207-0588766a03f2" />
+    <Key Name="assetID" Value="44928d3b-c6de-5c5f-8d76-7c349e8cf782" />
     <Key Name="folderID" Value="8329c135-0d93-57fc-b3da-a747692c78ce"/>
     <Key Name="description" Value="Halcyon's default day cycle: sunrise, noon, sunset and night over 24 hours" />
     <Key Name="name" Value="Halcyon Day" />
