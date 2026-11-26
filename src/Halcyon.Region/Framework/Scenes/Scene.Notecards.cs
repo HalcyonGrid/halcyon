@@ -134,6 +134,8 @@ namespace Halcyon.Region.Framework.Scenes
             if (!TryFindTaskNotecardToSave(remoteClient, primId, itemId, out part, out item))
                 return new UpdateItemResponse();
 
+            // A stock 7.2.5 viewer ends every buffered upload with one NUL that is not part of the notecard: not stored, not recorded (BufferedUploadNul).
+            data = BufferedUploadNul.StripOne((sbyte)AssetType.Notecard, data);
             AssetBase asset = CreateAsset(item.Name, item.Description, (sbyte)AssetType.Notecard, data);
 
             if (!RecordNotecardSave(remoteClient, remoteClient.AgentId, asset.FullID, data, item.AssetID))
