@@ -38,7 +38,7 @@ namespace Halcyon.Region.Tests.CoreModules
             using (SKBitmap bitmap = Picture(width, height))
             {
                 if (tile == 0)
-                    return J2K.Encode(bitmap, true);
+                    return CoreJ2K.Skia.SKBitmapJ2kExtensions.EncodeToJ2KLossless(bitmap);
                 return bitmap.EncodeToJ2K(new CoreJ2K.Configuration.J2KEncoderConfiguration().WithLossless().WithFileFormat(true).WithTiles(t => t.SetSize(tile, tile)));
             }
         }
