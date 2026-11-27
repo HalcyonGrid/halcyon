@@ -15,7 +15,7 @@ namespace Halcyon.Region.Tests.CoreModules
     /// <summary>
     /// Who may change an environment, as <c>llSetEnvironment</c> asks it of the script's OWNER (docs/environment.md "llSetEnvironment"): the pure rule <see cref="EnvironmentPermission.MayChange"/> against the
     /// real permissions module the simulator loads. It is the rule the <c>ExtEnvironment</c> capability applies to a person, so a script can do nothing its owner could not do from the viewer: a region by an
-    /// estate manager (the estate owner, a god); a parcel by its owner, a member of the owning group with the land-environment power (group power 46), an estate manager or a god, and, once an estate manager
+    /// estate manager (the estate owner, a god); a parcel by its owner, a member of the owning group with the land-environment power (group power 46) or a god (an estate manager only when one of those holds for them: brief 98), and, once an estate manager
     /// has switched parcel environments off, by a god only.
     /// </summary>
     [TestFixture]
@@ -118,10 +118,56 @@ namespace Halcyon.Region.Tests.CoreModules
         }
 
         [Test]
-        public void AParcelsEnvironmentMayBeChangedByAnEstateManagerWhoIsNotAGodAndByAGod()
+        public void AParcelsEnvironmentMayBeChangedByAGod()
         {
-            Assert.That(May(m_manager, m_parcel), Is.True);
             Assert.That(May(m_god, m_parcel), Is.True);
+        }
+
+        [Test]
+        public void AnEstateManagerWithNoRightOnAParcelMayNotChangeItEvenThoughTheRegionsIsTheirs()
+        {
+            // Brief 98, measured in Second Life: an estate manager who is no more than a member of the group that owns the parcel changes nothing there. There is no estate-manager clause for a parcel.
+            Assert.That(May(m_manager, m_parcel), Is.False, "resident-owned land (not measured in Second Life: the same rule)");
+            Assert.That(May(m_estateOwner, m_parcel), Is.False, "the estate owner is an estate manager too");
+            Assert.That(May(m_manager, null), Is.True, "the region's own environment stays theirs");
+
+            m_land.GroupID = m_group;
+            m_land.IsGroupOwned = true;
+            m_land.OwnerID = m_group;
+            Assert.That(May(m_manager, m_parcel), Is.False, "group-owned land and no group power");
+        }
+
+        [Test]
+        public void AnEstateManagerWhoIsAlsoAMemberOfTheOwningGroupNeedsThePowerLikeAnyoneElse()
+        {
+            UUID withoutPower = UUID.Random();
+            m_scene.RegionInfo.EstateSettings.AddEstateManager(withoutPower);
+            GroupOwns(withoutPower, (1UL << 45) | (1UL << 47));
+            Assert.That(May(withoutPower, m_parcel), Is.False, "a plain member of the group, with a neighbouring power");
+
+            UUID withPower = UUID.Random();
+            m_scene.RegionInfo.EstateSettings.AddEstateManager(withPower);
+            GroupOwns(withPower, ExtEnvironmentModule.LandEnvironmentPower);
+            Assert.That(May(withPower, m_parcel), Is.True, "a group member with power 46 keeps it whether or not they manage the estate");
+        }
+
+        [Test]
+        public void AnEstateManagerWhoOwnsTheParcelMayChangeIt()
+        {
+            m_land.OwnerID = m_manager;
+            Assert.That(May(m_manager, m_parcel), Is.True);
+
+            m_land.OwnerID = m_estateOwner;
+            Assert.That(May(m_estateOwner, m_parcel), Is.True);
+        }
+
+        [Test]
+        public void AnEstateManagerWhoseScriptIsDeededToTheOwningGroupMayStillBeTheGroupsScript()
+        {
+            // The script's owner is then the group, which is not an estate manager.
+            GroupOwns(m_manager, 0);
+            Assert.That(May(m_group, m_parcel), Is.True);
+            Assert.That(May(m_manager, m_parcel), Is.False);
         }
 
         [Test]
@@ -229,6 +275,9 @@ namespace Halcyon.Region.Tests.CoreModules
         public void WithParcelEnvironmentsSwitchedOffOnlyAGodMayChangeAParcel()
         {
             Assert.That(May(m_god, m_parcel, allowParcelOverride: false), Is.True, "the viewers' own rule: a god always");
+            m_land.OwnerID = m_manager;
+            Assert.That(May(m_manager, m_parcel, allowParcelOverride: false), Is.False, "an estate manager who owns the parcel is told no too");
+            m_land.OwnerID = m_owner;
             Assert.That(May(m_owner, m_parcel, allowParcelOverride: false), Is.False);
             Assert.That(May(m_manager, m_parcel, allowParcelOverride: false), Is.False, "an estate manager too, as the viewers have it");
             Assert.That(May(m_stranger, m_parcel, allowParcelOverride: false), Is.False);

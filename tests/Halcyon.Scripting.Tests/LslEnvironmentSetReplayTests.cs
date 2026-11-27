@@ -110,10 +110,8 @@ namespace Halcyon.Scripting.Tests
             module = new ExtEnvironmentModule { Clock = () => now };
             module.Initialize(new ConfigSource());
             module.AddRegion(world);
-            // Second Life refused every call on a parcel (-9) to this script's owner, an estate manager who owns none of them, and the run does not say why: the parcel was not his, or the region's parcel
-            // environments were off. Halcyon would let an estate manager change a parcel, so the replay refuses parcels the other way (the switch off): what it compares is the answer a refused call gets and the
-            // order of the checks, not who may. That question is a difference of its own (the reconcile entry of brief 96), not replayed.
-            module.SetAllowParcelEnvironment(false);
+            // Second Life refused every call on a parcel (-9) to this script's owner, an estate manager who owns none of them. Halcyon now refuses it too, by the same rule (brief 98: an estate manager has no
+            // right on a parcel of someone else's, whether or not the region allows parcel environments), so no switch is needed here.
 
             // The harness cube: the texture item tex-a and the two notecards the harness reads.
             host = SceneUtil.RandomSOP("Root", 1);
