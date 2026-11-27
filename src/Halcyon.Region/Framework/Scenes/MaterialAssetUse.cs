@@ -71,6 +71,13 @@ namespace Halcyon.Region.Framework.Scenes
             m_leaveWait = leaveWait;
         }
 
+        /// <summary>The rule for a terrain slot, which asks only the asset store (<see cref="MayNameOnLand"/>): nothing else is wired.</summary>
+        /// <param name="isStoredMaterial">Is the asset stored, of type 57, and does it pass the checker? Asked once for each distinct id.</param>
+        public MaterialAssetUse(Func<UUID, bool> isStoredMaterial)
+            : this(null, null, isStoredMaterial, 0)
+        {
+        }
+
         /// <summary>
         /// May an item of the agent's own inventory let it name its asset (rule 4): the agent's, a material item (asset type 57, inventory type 26), and the agent holds copy, modify and transfer in its current
         /// permissions. An item that lacks one has to go into the object first (rule 3), which is the viewer's own protection.
@@ -93,36 +100,15 @@ namespace Halcyon.Region.Framework.Scenes
         }
 
         /// <summary>
-        /// May an item of the agent's own inventory let it name its asset for a <b>terrain slot</b> (ADR 0043 point 4, the owner's decision of 2026-11-21): the agent's, a material item, and the agent holds
-        /// <b>copy</b> in its current permissions. Modify and transfer are not required: land has no next owner to carry restrictions to, a material is shown to everyone in view whatever its permissions, and
-        /// Cool VL Viewer's own terrain picker asks for copy alone. The face rule (<see cref="AgentItemMayBeUsed"/>) is unchanged.
+        /// May the caller name this asset in a terrain slot (ADR 0043 point 4, rule 3 withdrawn for land by the owner on 2026-11-27, "for now")? Every id must be a stored, type 57 material that passes the checker
+        /// (read once for each distinct id in the message, shared with the caller's classification: at most one asset read an id, never a second). <b>Nothing else is asked</b>: no item of the caller's inventory, no
+        /// library item, no permission, because the legacy terrain texture path asks none of them and a material is shown to every viewer whatever its permissions. The blank material and an asset the region's
+        /// set already has are checked like any other (a store that lost an asset, or a hand-edited row, must not pass). There is no contents rule, no wait and no gate: there is no object and nothing arrives.
+        /// The null id is not a material for a slot. A refusal says nothing of whether an id exists.
         /// </summary>
-        public static bool AgentItemMayBeUsedOnLand(InventoryItemBase item, UUID agentId)
+        public bool MayNameOnLand(UUID assetId)
         {
-            const uint needed = (uint)PermissionMask.Copy;
-            return item != null && item.Owner == agentId && IsMaterialItem(item) && (item.CurrentPermissions & needed) == needed;
-        }
-
-        /// <summary>
-        /// May the caller name this asset in a terrain slot (ADR 0043 point 4)? <b>Every</b> id must be a stored, type 57 material that passes the checker (read once for each distinct id in the message, shared
-        /// with the caller's classification: at most one asset read an id, never a second): the blank material and an asset the region's current set (<paramref name="regionHas"/>) already has in any slot are
-        /// named without an inventory read, but they are checked too (a held id was checked when it was set, and a store that lost the asset or a hand-edited row can break that; the blank material ships
-        /// as a default asset). Any other id also needs either an item of the caller's own with copy or a library item (the inventory and the library are read once for the whole message, from the shared
-        /// budget). There is no contents rule, no wait and no gate: there is no object and nothing arrives. The null id is not a material for a slot. A refusal says nothing of whether an id exists.
-        /// </summary>
-        public bool MayNameOnLand(UUID assetId, IReadOnlyCollection<UUID> regionHas)
-        {
-            if (assetId == UUID.Zero)
-                return false;
-
-            // Whatever names it, it must be a stored material: an id that is not costs one asset read and never an inventory read.
-            if (!IsStoredMaterial(assetId))
-                return false;
-
-            if (assetId == GltfMaterialDocument.BlankAssetId || (regionHas != null && regionHas.Contains(assetId)))
-                return true;
-
-            return OwnRights(assetId);
+            return assetId != UUID.Zero && IsStoredMaterial(assetId);
         }
 
         /// <summary>May the agent name this asset on a face of the group's prims? Asked once for each entry of a request.</summary>

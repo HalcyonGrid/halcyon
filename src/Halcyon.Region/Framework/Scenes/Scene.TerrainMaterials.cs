@@ -84,22 +84,12 @@ namespace Halcyon.Region.Framework.Scenes
         }
 
         /// <summary>
-        /// The rule for which material assets <paramref name="agentId"/> may name in a terrain slot, for one message (<see cref="MaterialAssetUse.MayNameOnLand"/>): wired to the probe's shared read, the
-        /// agent's own inventory (an item with <b>copy</b>) and the library; the inventory read spends the agent's shared budget. There is no wait.
+        /// The rule for which material assets a terrain slot may name, for one message (<see cref="MaterialAssetUse.MayNameOnLand"/>): wired to the probe's shared read and nothing else. Brief 98: no inventory
+        /// or library read, so no agent and no budget; the permission to change the terrain is the caller's (<c>CanIssueEstateCommand</c>).
         /// </summary>
-        public MaterialAssetUse NewTerrainMaterialAssetUse(UUID agentId, TerrainAssetProbe probe)
+        public MaterialAssetUse NewTerrainMaterialAssetUse(TerrainAssetProbe probe)
         {
-            return new MaterialAssetUse(() => AgentMaterialAssetsForLand(agentId), () => LibraryMaterialAssets(CommsManager.LibraryRoot), probe.IsStoredMaterial, 0,
-                mayReadInventory: () => GltfMaterials.TryTakeInventoryRead(agentId));
-        }
-
-        /// <summary>The asset ids of the material items of the agent's own inventory that the agent may name on land (<see cref="MaterialAssetUse.AgentItemMayBeUsedOnLand"/>): one read. A storage failure is none.</summary>
-        private ISet<UUID> AgentMaterialAssetsForLand(UUID agentId)
-        {
-            CachedUserInfo userInfo = CommsManager.UserService.GetUserDetails(agentId);
-            return userInfo == null
-                ? new HashSet<UUID>()
-                : userInfo.AssetIdsOfItems((int)AssetType.Material, item => MaterialAssetUse.AgentItemMayBeUsedOnLand(item, agentId));
+            return new MaterialAssetUse(probe.IsStoredMaterial);
         }
     }
 }
