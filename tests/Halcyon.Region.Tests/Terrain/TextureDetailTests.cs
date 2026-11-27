@@ -643,16 +643,18 @@ namespace Halcyon.Region.Tests.Terrain
         }
 
         [Test]
-        public void ATextureMessageThatChangesNoIdDoesNotClearTheSet()
+        public void ATextureMessageThatChangesNoIdStillClearsTheSet()
         {
+            // Brief 95: this was "does not clear" (a manager editing the heights "sends the ids it was given"). A region with a set tells the materials, never the legacy ids, so no viewer holds
+            // these ids to send back: a message of textures is the manager's choice of textures.
             UUID[] textures = { StoreTexture(), StoreTexture(), StoreTexture(), StoreTexture() };
             SetLegacy(textures);
             Send(m_manager, OwnMaterials());
 
-            Send(m_manager, textures);   // a manager editing the heights sends the ids it was given
+            Send(m_manager, textures);
 
-            Assert.That(m_scene.TerrainMaterials.HasMaterials, Is.True);
-            Assert.That(Client(m_manager).Alerts, Is.Empty);
+            Assert.That(m_scene.TerrainMaterials.HasMaterials, Is.False);
+            Assert.That(Client(m_manager).Alerts, Is.EqualTo(new[] { WereCleared }));
         }
 
         [Test]
