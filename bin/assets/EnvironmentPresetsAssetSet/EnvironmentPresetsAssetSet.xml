@@ -60,7 +60,7 @@
 
   <!-- The cloud noise: under Halcyon's own id, which the skies above name. -->
   <Section Name="Halcyon Cloud Noise">
-    <Key Name="assetID" Value="b49c653b-99f8-530a-8980-788734103cea"/>
+    <Key Name="assetID" Value="ac0087d7-7494-56c7-87c9-fa57a060731d"/>
     <Key Name="name" Value="Halcyon Cloud Noise"/>
     <Key Name="assetType" Value="0"/>
     <Key Name="fileName" Value="cloud-noise.j2c"/>

@@ -45,7 +45,7 @@ namespace Halcyon.Region.Tests.CoreModules
             Assert.That(DefaultEnvironments.WaterAssetId.ToString(), Is.EqualTo("bba468d9-d840-557b-825f-eba336ecb704"));
             Assert.That(DefaultEnvironments.SkyAssetId.ToString(), Is.EqualTo("f3c17b89-6e71-5833-b1cd-992a5df4fa4a"));
             Assert.That(DefaultEnvironments.DayCycleAssetId.ToString(), Is.EqualTo("44928d3b-c6de-5c5f-8d76-7c349e8cf782"));
-            Assert.That(DefaultEnvironments.CloudTexture.ToString(), Is.EqualTo("b49c653b-99f8-530a-8980-788734103cea"));
+            Assert.That(DefaultEnvironments.CloudTexture.ToString(), Is.EqualTo("ac0087d7-7494-56c7-87c9-fa57a060731d"));
 
             // The inventory service names the same assets for a settings item made through AIS (it cannot see this project).
             Assert.That(Halcyon.Framework.DefaultSettingsAssets.Sky, Is.EqualTo(DefaultEnvironments.SkyAssetId));
@@ -65,7 +65,7 @@ namespace Halcyon.Region.Tests.CoreModules
             Assert.That(DefaultEnvironments.BloomTexture.ToString(), Is.EqualTo("22b8a443-20a6-52e1-9c6e-3b6ee897e5eb"));
             Assert.That(DefaultEnvironments.HaloTexture.ToString(), Is.EqualTo("6b75aad1-9104-5419-9b0e-5dfb90faa342"));
             Assert.That(DefaultEnvironments.RainbowTexture.ToString(), Is.EqualTo("fe784f4a-c6c3-57bf-933c-d5668547eb84"));
-            Assert.That(DefaultEnvironments.CloudTexture.ToString(), Is.EqualTo("b49c653b-99f8-530a-8980-788734103cea"));
+            Assert.That(DefaultEnvironments.CloudTexture.ToString(), Is.EqualTo("ac0087d7-7494-56c7-87c9-fa57a060731d"));
             Assert.That(DefaultEnvironments.MoonTexture.ToString(), Is.EqualTo("ec4b9f0b-d008-45c6-96a4-01dd947ac621"));
         }
 
@@ -323,7 +323,8 @@ namespace Halcyon.Region.Tests.CoreModules
 
                 double mean = sum / (n * n), deviation = Math.Sqrt(squares / (n * n) - mean * mean);
                 Assert.That(mean, Is.EqualTo(0.5).Within(0.02), "centred, so about half of it is cloud");
-                Assert.That(deviation, Is.InRange(0.12, 0.22), "it varies, but not into a mask");
+                Assert.That(noise.Width, Is.EqualTo(512));
+                Assert.That(deviation, Is.InRange(0.085, 0.115), "it varies, but gently (a narrow spread keeps the edges of the shader's clouds gradual), not into a mask");
 
                 // The step across the wrapped edge is no bigger than a step anywhere else, so tiling shows no seam. (The first release's picture of a cloud had a step of half the range there.)
                 Assert.That(seams, Is.EqualTo(neighbours).Within(neighbours * 0.05));

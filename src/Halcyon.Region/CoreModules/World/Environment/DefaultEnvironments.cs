@@ -40,7 +40,7 @@ namespace Halcyon.Region.CoreModules.World.LightShare
         public static readonly UUID BloomTexture = AssetId("texture:star-bloom:1");
         public static readonly UUID HaloTexture = AssetId("texture:halo:1");
         public static readonly UUID RainbowTexture = AssetId("texture:rainbow:1");
-        public static readonly UUID CloudTexture = AssetId("texture:cloud-noise:1");
+        public static readonly UUID CloudTexture = AssetId("texture:cloud-noise:2");
 
         public static readonly UUID MoonTexture = new UUID("ec4b9f0b-d008-45c6-96a4-01dd947ac621");
         public static readonly UUID WaterNormalMap = AssetId("texture:water-normal:1");
