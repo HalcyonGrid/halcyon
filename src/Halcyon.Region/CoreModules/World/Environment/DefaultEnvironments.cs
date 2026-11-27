@@ -34,8 +34,8 @@ namespace Halcyon.Region.CoreModules.World.LightShare
 
         /// <summary>
         /// The textures the defaults point at are shipped with Halcyon (the texture asset sets and the presets set), **all under Halcyon's own ids**: the star bloom, the halo, the rainbow, the cloud noise and the moon
-        /// (the sun has no texture, its id is null), plus the viewers' water normal map and blank texture. A viewer keeps one texture cache for every grid, keyed by the id alone, so a sky never names an id a viewer has
-        /// built in (a test holds every shipped sky and asset set to that): Halcyon's pictures would sit in the cache under another grid's id, and a built-in default sky would show them.
+        /// (the sun has no texture, its id is null), the water's normal map (<c>WaterTextures</c>, also under Halcyon's own id) and LSL's blank texture. A viewer keeps one texture cache for every grid, keyed by the id alone, so a sky never names an id a viewer has
+        /// built in, for a sky or for the water (a test holds every shipped sky, water and asset set to that): Halcyon's pictures would sit in the cache under another grid's id, and a built-in default sky would show them.
         /// </summary>
         public static readonly UUID BloomTexture = AssetId("texture:star-bloom:1");
         public static readonly UUID HaloTexture = AssetId("texture:halo:1");
@@ -43,7 +43,7 @@ namespace Halcyon.Region.CoreModules.World.LightShare
         public static readonly UUID CloudTexture = AssetId("texture:cloud-noise:1");
 
         public static readonly UUID MoonTexture = new UUID("ec4b9f0b-d008-45c6-96a4-01dd947ac621");
-        public static readonly UUID WaterNormalMap = new UUID("822ded49-9a6c-f61c-cb89-6df54f42cdf4");
+        public static readonly UUID WaterNormalMap = AssetId("texture:water-normal:1");
         public static readonly UUID BlankTexture = new UUID("5748decc-f629-461c-9a36-a35a221fe21f");
 
         /// <summary>The ids as a lookup by the sub type a settings item carries.</summary>

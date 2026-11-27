@@ -144,6 +144,45 @@ namespace Halcyon.Region.Tests.CoreModules
             Assert.That(skies, Is.EqualTo(1 + 4), "the version 1 sky and the four skies of its day");
         }
 
+        /// <summary>Every water a settings asset holds: the water itself, or each water frame of a day cycle.</summary>
+        private static System.Collections.Generic.IEnumerable<(string Where, OSDMap Water)> WatersOf(string where, byte[] asset)
+        {
+            SettingsCheck check = SettingsAsset.Check(asset);
+            Assert.That(check.Ok, Is.True, where + ": " + check.Error);
+            if (check.Kind == SettingsKind.Water)
+                yield return (where, check.Settings);
+            else if (check.Kind == SettingsKind.DayCycle)
+                foreach (var frame in (System.Collections.Generic.IDictionary<string, OSD>)(OSDMap)check.Settings["frames"])
+                    if (frame.Value is OSDMap map && map["type"].AsString() == "water")
+                        yield return (where + " / " + frame.Key, map);
+        }
+
+        [Test]
+        public void TheWaterNormalMapIsHalcyonsOwnIdAndEveryWaterNamesIt()
+        {
+            // Pinned on purpose: a water or day cycle stored in a grid names it. A version 5 name inside Halcyon's namespace, the scheme of the sky's textures; never the id a viewer has built in for its default water.
+            Assert.That(DefaultEnvironments.WaterNormalMap.ToString(), Is.EqualTo("60c1bc21-3363-5e73-a52b-06e527c48a78"));
+            Assert.That(DefaultEnvironments.WaterNormalMap.ToString(), Is.Not.EqualTo("822ded49-9a6c-f61c-cb89-6df54f42cdf4"));
+            Assert.That(DefaultEnvironments.BlankTexture.ToString(), Is.EqualTo("5748decc-f629-461c-9a36-a35a221fe21f"), "the blank texture is LSL's TEXTURE_BLANK and stays");
+
+            int waters = 0;
+            var files = new System.Collections.Generic.List<(string Where, byte[] Bytes)>();
+            foreach (var kind in new[] { SettingsKind.Water, SettingsKind.DayCycle })
+                files.Add(("generated " + kind, DefaultEnvironments.AssetBytesOf(kind)));
+            foreach (string name in new[] { "calm-water.llsd", "halcyon-day.llsd" })
+                files.Add(("version 1 set " + name, File.ReadAllBytes(Path.Combine(FirstDirectory(), name))));
+            files.Add(("presets set halcyon-day.llsd", File.ReadAllBytes(Path.Combine(PresetsDirectory(), "halcyon-day.llsd"))));
+
+            foreach (var file in files)
+                foreach (var water in WatersOf(file.Where, file.Bytes))
+                {
+                    Assert.That(water.Water["normal_map"].AsUUID(), Is.EqualTo(DefaultEnvironments.WaterNormalMap), water.Where);
+                    waters++;
+                }
+
+            Assert.That(waters, Is.EqualTo(5), "the water and the water frame of the day cycle, generated; the same two in version 1's set; the day cycle of the presets set");
+        }
+
         [Test]
         public void TheCurrentSettingsFilesAreWhatTheCodeGeneratesAndTheListNamesTheCodesIds()
         {
@@ -158,7 +197,7 @@ namespace Halcyon.Region.Tests.CoreModules
             }
 
             ConfigSource list = SectionXmlFile.Read(Path.Combine(directory, "EnvironmentPresetsAssetSet.xml"));
-            Assert.That(list.Configs.Count, Is.EqualTo(2 + DefaultEnvironments.Presets.Length + 1 + 3), "the sky and the day cycle, the five presets, the cloud noise, and the star bloom, halo and rainbow (all under Halcyon's own ids: none is a viewer's)");
+            Assert.That(list.Configs.Count, Is.EqualTo(2 + DefaultEnvironments.Presets.Length + 1 + 3 + 1), "the sky and the day cycle, the five presets, the cloud noise, the star bloom, halo and rainbow and the water normal map (all under Halcyon's own ids: none is a viewer's)");
 
             foreach (SettingsKind kind in new[] { SettingsKind.Sky, SettingsKind.DayCycle })
             {

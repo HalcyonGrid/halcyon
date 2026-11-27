@@ -123,8 +123,20 @@ namespace Halcyon.Region.Tests.CoreModules
             Assert.That(water["water_fog_density"].AsReal(), Is.EqualTo(16.0), "copied as the viewers copy it");
             Assert.That(((OSDArray)water["water_fog_color"]).Select(x => x.AsReal()), Is.EqualTo(new[] { 0.0157, 0.14902, 0.25098 }), "the fourth component is dropped");
             Assert.That(((OSDArray)water["wave1_direction"]).Select(x => x.AsReal()), Is.EqualTo(new[] { 1.05, -0.42 }));
-            Assert.That(water["normal_map"].AsUUID(), Is.EqualTo(DefaultEnvironments.WaterNormalMap));
+            Assert.That(water["normal_map"].AsUUID(), Is.EqualTo(DefaultEnvironments.WaterNormalMap), "the row names the id a viewer has built in for its default water, which Halcyon does not serve: it becomes Halcyon's own normal map");
             Assert.That(water["type"].AsString(), Is.EqualTo("water"));
+        }
+
+        [Test]
+        public void AnotherNormalMapThePathNamesIsKeptAsItIs()
+        {
+            // Only the one id a viewer has built in is swapped (an exact id, not a guess); a normal map a region chose for itself is the region's.
+            const string Viewers = "822ded49-9a6c-f61c-cb89-6df54f42cdf4", Chosen = "7c9d3a40-5b1e-4f6a-9c2d-8e1f0a3b5d77";
+            Assert.That(Row(), Does.Contain(Viewers), "the fixture's row names the viewer's default water");
+            WindlightResult result = WindlightConverter.Convert(Row().Replace(Viewers, Chosen));
+            Assert.That(result.Error, Is.Null);
+            OSDMap water = (OSDMap)((OSDMap)result.DayCycle["frames"])["water:Region Water"];
+            Assert.That(water["normal_map"].AsUUID().ToString(), Is.EqualTo(Chosen));
         }
 
         [Test]
