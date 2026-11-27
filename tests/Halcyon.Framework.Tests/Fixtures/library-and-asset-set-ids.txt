@@ -202,10 +202,10 @@ asset a35f44fc-4aff-56f3-b3cb-a318ae4fe772 type 5 file starter_shirt.dat
 asset a6162133-724b-54df-a12f-51cd070ad6f3 type 0 file a6162133-724b-54df-a12f-51cd070ad6f3.j2c
 asset a85ac674-cb75-4af6-9499-df7c5aaf7a28 type 0 file a85ac674-cb75-4af6-9499-df7c5aaf7a28.j2c
 asset abb783e6-3e93-26c0-248a-247666855da3 type 0 file Terrain Grass-abb783e6-3e93-26c0-248a-247666855da3.texture
+asset ac0087d7-7494-56c7-87c9-fa57a060731d type 0 file cloud-noise.j2c
 asset ae2de45c-d252-50b8-5c6e-19f39ce79317 type 0 file FALLBACK_BAKED_UPPER_32X32.j2k
 asset ae874d1a-93ef-54fb-5fd3-eb0cb156afc0 type 0 file ae874d1a-93ef-54fb-5fd3-eb0cb156afc0.j2c
 asset b22af34d-740a-286f-f20a-e0818d91735e type 20 file give_and_handshake.dat
-asset b49c653b-99f8-530a-8980-788734103cea type 0 file cloud-noise.j2c
 asset b4ba225c-373f-446d-9f7e-6cb7b5cf9b3d type 0 file b4ba225c-373f-446d-9f7e-6cb7b5cf9b3d.j2c
 asset b8d3965a-ad78-bf43-699b-bff8eca6c975 type 0 file Terrain Dirt-b8d3965a-ad78-bf43-699b-bff8eca6c975.texture
 asset b8eed5f0-64b7-6e12-b67f-43fa8e773440 type 0 file b8eed5f0-64b7-6e12-b67f-43fa8e773440.j2c

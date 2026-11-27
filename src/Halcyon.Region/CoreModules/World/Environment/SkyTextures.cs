@@ -7,19 +7,40 @@ using SkiaSharp;
 namespace Halcyon.Region.CoreModules.World.LightShare
 {
     /// <summary>
-    /// The texture of Halcyon's own default sky that a viewer's cloud shader needs: a seamless noise (docs/environment.md). The shader reads the red channel as a height field, wraps it
-    /// (the viewer sets the address mode to repeat) and shifts it along the sky, so a cloud texture has to tile and to vary smoothly around the middle of its range; a picture of one cloud
-    /// does not, and draws hard-edged blobs in a repeating pattern. Drawn by code, from nothing but the pixel's position: no random generator, no clock, no input file, so the same code
-    /// gives the same pixels and the texture is Halcyon's own work (no licence to carry). A test generates it and compares it with the shipped file.
+    /// The texture of Halcyon's own default sky that a viewer's cloud shader needs: a seamless noise (docs/environment.md). The shader (<c>cloudsF.glsl</c>) reads the red channel as a height field, wraps it
+    /// (the viewer sets the address mode to repeat) and shifts it along the sky: it adds one sample of the texture over the dome (about one tile across it, at the sky's cloud scale) to a second sample of the same
+    /// texture at sixteen times that frequency (so about fifteen tiles across the dome), multiplies the sum by ten around its middle and smooths the result, so a cloud is where the sum is above the middle and its edge
+    /// is where the texture crosses it. A texture whose largest features are strong, or that has one dominant size of feature, shows as the same blobs again and again; a picture of one cloud does not tile at all.
+    /// Drawn by code, from nothing but the pixel's position: no random generator, no clock, no input file, so the same code gives the same pixels and the texture is Halcyon's own work (no licence to carry).
+    /// A test generates it and compares it with the shipped file.
     /// </summary>
     public static class SkyTextures
     {
-        public const int CloudSize = 256;
+        public const int CloudSize = 512;
 
-        /// <summary>Octaves of periodic value noise: cells across the texture for each, and the weight of each (falling by about half). Every cell count divides the size, so each octave tiles.</summary>
-        private static readonly int[] Cells = { 8, 16, 32, 64, 128 };
+        /// <summary>
+        /// Octaves of periodic gradient noise: cells across the texture for each (two, so a wavelength of half the tile, up to 128, a wavelength of four texels) and the weight of each. The weights rise from the largest
+        /// features to a peak at 16 cells, then fall: the shader looks at the texture at two scales and the sixteen times finer one repeats the tile about fifteen times over the sky, so the largest features are kept faint
+        /// and the weight sits at the middle scales, where no one size of feature dominates. Every cell count divides the size, so each octave tiles.
+        /// </summary>
+        private static readonly int[] CloudCells = { 2, 4, 8, 16, 32, 64, 128 };
+        private static readonly double[] CloudWeights = { 0.4, 0.6, 0.85, 1.0, 0.65, 0.3, 0.12 };
 
-        private const double Spread = 0.17;   // the standard deviation of the result around 0.5: the shader makes a cloud where the noise is above about half, in a band of a tenth either way
+        /// <summary>How far each octave's lookup is moved by the octave below it, in the cells of the octave being looked up: the lattice is bent so that its straight rows never line up (domain warping). Periodic, as the fields that move it are.</summary>
+        private const double CloudWarp = 0.5;
+
+        /// <summary>
+        /// The standard deviation of the result around 0.5, after the tails are eased in. The shader makes a cloud where the sum of its two samples is above the middle and goes from clear to solid over a tenth of a
+        /// unit, so a narrow spread (0.10; the first generator's was 0.17) puts about a quarter of the sky in the gradual part of that range (the first generator's put about a seventh), instead of a hard edge between solid and clear.
+        /// </summary>
+        private const double CloudSpread = 0.10;
+
+        /// <summary>The gradient directions of the noise, sixteen unit vectors a sixteenth of a turn apart (written out, so that no sine or cosine, which machines round differently, is in the result).</summary>
+        private static readonly (double X, double Y)[] Directions =
+        {
+            (1.0, 0.0), (0.923879533, 0.382683432), (0.707106781, 0.707106781), (0.382683432, 0.923879533), (0.0, 1.0), (-0.382683432, 0.923879533), (-0.707106781, 0.707106781), (-0.923879533, 0.382683432),
+            (-1.0, 0.0), (-0.923879533, -0.382683432), (-0.707106781, -0.707106781), (-0.382683432, -0.923879533), (0.0, -1.0), (0.382683432, -0.923879533), (0.707106781, -0.707106781), (0.923879533, -0.382683432),
+        };
 
         /// <summary>A grey seamless noise of mean 0.5, opaque, <see cref="CloudSize"/> square.</summary>
         public static SKBitmap CloudNoise()
@@ -31,15 +52,18 @@ namespace Halcyon.Region.CoreModules.World.LightShare
             {
                 for (int x = 0; x < n; x++)
                 {
-                    double v = 0, weight = 1, total = 0;
-                    for (int octave = 0; octave < Cells.Length; octave++)
+                    double v = 0, warpX = 0, warpY = 0;
+                    for (int octave = 0; octave < CloudCells.Length; octave++)
                     {
-                        v += weight * Periodic(x * Cells[octave] / (double)n, y * Cells[octave] / (double)n, Cells[octave], (uint)octave);
-                        total += weight;
-                        weight *= 0.55;
+                        int cells = CloudCells[octave];
+                        double px = x * cells / (double)n, py = y * cells / (double)n;
+                        v += CloudWeights[octave] * Gradient(px + warpX, py + warpY, cells, 20u + (uint)octave);
+
+                        // The fields that bend the next octave's lookup: this octave's lattice, two other seeds, in the next octave's cells (the next lookup moves by this many of its own cells).
+                        warpX = CloudWarp * 2 * Gradient(px, py, cells, 120u + (uint)octave);
+                        warpY = CloudWarp * 2 * Gradient(px, py, cells, 220u + (uint)octave);
                     }
 
-                    v /= total;
                     value[y * n + x] = v;
                     sum += v;
                     sumSquares += v * v;
@@ -49,12 +73,25 @@ namespace Halcyon.Region.CoreModules.World.LightShare
             double mean = sum / value.Length;
             double deviation = Math.Sqrt(Math.Max(1e-12, sumSquares / value.Length - mean * mean));
 
+            // Ease the tails in (a value far from the middle is pulled toward it: x / (1 + |x| / 3)), then scale to the spread, so that the field has a broad, flat-topped histogram and few extremes.
+            double[] eased = new double[value.Length];
+            double easedSumSquares = 0;
+            for (int i = 0; i < value.Length; i++)
+            {
+                double z = (value[i] - mean) / deviation;
+                z /= 1 + Math.Abs(z) / 3;
+                eased[i] = z;
+                easedSumSquares += z * z;
+            }
+
+            double easedDeviation = Math.Sqrt(Math.Max(1e-12, easedSumSquares / eased.Length));
+
             SKBitmap bitmap = new SKBitmap(new SKImageInfo(n, n, SKColorType.Rgba8888, SKAlphaType.Opaque));
             for (int y = 0; y < n; y++)
             {
                 for (int x = 0; x < n; x++)
                 {
-                    double v = 0.5 + (value[y * n + x] - mean) / deviation * Spread;
+                    double v = 0.5 + eased[y * n + x] / easedDeviation * CloudSpread;
                     byte b = (byte)Math.Round(Math.Max(0, Math.Min(1, v)) * 255);
                     bitmap.SetPixel(x, y, new SKColor(b, b, b, 255));
                 }
@@ -62,20 +99,41 @@ namespace Halcyon.Region.CoreModules.World.LightShare
             return bitmap;
         }
 
-        /// <summary>Value noise on a lattice of <paramref name="period"/> cells that wraps, smoothly interpolated.</summary>
-        private static double Periodic(double x, double y, int period, uint seed)
+        /// <summary>Gradient noise on a lattice of <paramref name="period"/> cells that wraps, smoothly (quintic) interpolated: about -0.7 to 0.7, mean 0.</summary>
+        private static double Gradient(double x, double y, int period, uint seed)
         {
-            int x0 = (int)Math.Floor(x), y0 = (int)Math.Floor(y);
-            double fx = Smooth(x - x0), fy = Smooth(y - y0);
+            double fx0 = Math.Floor(x), fy0 = Math.Floor(y);
+            double fx = x - fx0, fy = y - fy0;
+            int x0 = (int)fx0, y0 = (int)fy0;
             int xa = Wrap(x0, period), xb = Wrap(x0 + 1, period), ya = Wrap(y0, period), yb = Wrap(y0 + 1, period);
-            double top = Lerp(Lattice(xa, ya, seed), Lattice(xb, ya, seed), fx);
-            double bottom = Lerp(Lattice(xa, yb, seed), Lattice(xb, yb, seed), fx);
-            return Lerp(top, bottom, fy);
+            double n00 = Corner(xa, ya, seed, fx, fy), n10 = Corner(xb, ya, seed, fx - 1, fy);
+            double n01 = Corner(xa, yb, seed, fx, fy - 1), n11 = Corner(xb, yb, seed, fx - 1, fy - 1);
+            double u = Quintic(fx), v = Quintic(fy);
+            return Lerp(Lerp(n00, n10, u), Lerp(n01, n11, u), v);
+        }
+
+        private static double Corner(int ix, int iy, uint seed, double dx, double dy)
+        {
+            (double X, double Y) g = Directions[Hash(ix, iy, seed) >> 28];
+            return g.X * dx + g.Y * dy;
+        }
+
+        private static double Quintic(double t) { return t * t * t * (t * (t * 6 - 15) + 10); }
+
+        /// <summary>A well mixed 32-bit number that is a function of the lattice point and the seed (two rounds of the murmur3 finaliser, the second after the row is folded in: the first generator's single weak round left lattice rows alike, which showed as a cross of bright spots recurring across the tile).</summary>
+        internal static uint Hash(int x, int y, uint seed)
+        {
+            unchecked
+            {
+                uint h = (uint)x * 374761393u + ((uint)y * 668265263u + (seed + 1u) * 2246822519u);
+                h ^= h >> 16; h *= 0x85ebca6bu; h ^= h >> 13; h *= 0xc2b2ae35u; h ^= h >> 16;
+                h += (uint)y * 2654435761u;
+                h ^= h >> 15; h *= 0x2c1b3c6du; h ^= h >> 12; h *= 0x297a2d39u; h ^= h >> 15;
+                return h;
+            }
         }
 
         internal static int Wrap(int i, int period) { return ((i % period) + period) % period; }
-
-        private static double Smooth(double t) { return t * t * (3 - 2 * t); }
 
         private static double Lerp(double a, double b, double t) { return a + (b - a) * t; }
 

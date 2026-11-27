@@ -381,7 +381,7 @@ namespace Halcyon.Region.Tests.CoreModules
             // The noise under the first release's cloud id is seamless (a grid that stored the first release's skies still names that id).
             using (SKBitmap noise = J2K.Decode(File.ReadAllBytes(Path.Combine(Assets(), "TexturesAssetSet", "cloud.jp2"))))
             {
-                Assert.That(noise.Width, Is.EqualTo(256));
+                Assert.That(noise.Width, Is.EqualTo(512));
                 double seam = 0, step = 0;
                 for (int y = 0; y < noise.Height; y++)
                 {
@@ -422,11 +422,11 @@ namespace Halcyon.Region.Tests.CoreModules
             {
                 (Path.Combine(Presets(), "halo.j2c"), 4, true, 256),
                 (Path.Combine(Presets(), "rainbow.j2c"), 4, true, 256),
-                (Path.Combine(Presets(), "cloud-noise.j2c"), 3, false, 256),
+                (Path.Combine(Presets(), "cloud-noise.j2c"), 3, false, 512),
                 (BloomFile(), 4, false, 256),
-                (Path.Combine(Assets(), "TexturesAssetSet", "cloud.jp2"), 3, false, 256),
+                (Path.Combine(Assets(), "TexturesAssetSet", "cloud.jp2"), 3, false, 512),
                 (Path.Combine(Assets(), "TexturesAssetSet", "moon.jp2"), 4, false, 512),
-                (Path.Combine(Assets(), "HalcyonAssetSet", "cloud.jp2"), 3, false, 256),
+                (Path.Combine(Assets(), "HalcyonAssetSet", "cloud.jp2"), 3, false, 512),
                 (Path.Combine(Assets(), "HalcyonAssetSet", "moon.jp2"), 4, false, 512),
             };
 
@@ -481,6 +481,297 @@ namespace Halcyon.Region.Tests.CoreModules
                 AssertViewerLayout(SkyTextures.MoonFile(moon), 4, reversible: false, "moon");
         }
 
+        #region How much the cloud noise repeats
+
+        /// <summary>
+        /// The first generator (brief 90), kept here as the yardstick: periodic value noise with a cubic ease and the one-round hash <see cref="SkyTextures.Lattice"/>, five octaves of 8 to 128 cells over 256 texels, each weighted
+        /// 0.55 of the one below, scaled to a standard deviation of 0.17 around one half. The weights and cell counts are the old generator's own; a test below checks that this copy reproduces its numbers.
+        /// </summary>
+        private static double[,] FirstGeneratorsCloud()
+        {
+            const int n = 256;
+            int[] cells = { 8, 16, 32, 64, 128 };
+            double[,] value = new double[n, n];
+            double sum = 0, squares = 0;
+            for (int y = 0; y < n; y++)
+                for (int x = 0; x < n; x++)
+                {
+                    double v = 0, weight = 1, total = 0;
+                    for (int octave = 0; octave < cells.Length; octave++)
+                    {
+                        v += weight * FirstPeriodic(x * cells[octave] / (double)n, y * cells[octave] / (double)n, cells[octave], (uint)octave);
+                        total += weight;
+                        weight *= 0.55;
+                    }
+
+                    v /= total;
+                    value[y, x] = v;
+                    sum += v;
+                    squares += v * v;
+                }
+
+            double mean = sum / (n * n), deviation = Math.Sqrt(Math.Max(1e-12, squares / (n * n) - mean * mean));
+            for (int y = 0; y < n; y++)
+                for (int x = 0; x < n; x++)
+                    value[y, x] = Math.Round(Math.Max(0, Math.Min(1, 0.5 + (value[y, x] - mean) / deviation * 0.17)) * 255) / 255;
+            return value;
+        }
+
+        private static double FirstPeriodic(double x, double y, int period, uint seed)
+        {
+            double Ease(double t) { return t * t * (3 - 2 * t); }
+            double Mix(double a, double b, double t) { return a + (b - a) * t; }
+            int x0 = (int)Math.Floor(x), y0 = (int)Math.Floor(y);
+            double fx = Ease(x - x0), fy = Ease(y - y0);
+            int xa = SkyTextures.Wrap(x0, period), xb = SkyTextures.Wrap(x0 + 1, period), ya = SkyTextures.Wrap(y0, period), yb = SkyTextures.Wrap(y0 + 1, period);
+            return Mix(Mix(SkyTextures.Lattice(xa, ya, seed), SkyTextures.Lattice(xb, ya, seed), fx), Mix(SkyTextures.Lattice(xa, yb, seed), SkyTextures.Lattice(xb, yb, seed), fx), fy);
+        }
+
+        private static double[,] RedOf(SKBitmap bitmap)
+        {
+            double[,] red = new double[bitmap.Height, bitmap.Width];
+            for (int y = 0; y < bitmap.Height; y++)
+                for (int x = 0; x < bitmap.Width; x++)
+                    red[y, x] = bitmap.GetPixel(x, y).Red / 255.0;
+            return red;
+        }
+
+        /// <summary>
+        /// The visible repetition of a tiled texture, measured: how well the texture matches a copy of itself moved by a whole number of <c>1/divisions</c> of its width and height (circular autocorrelation, 1 for the
+        /// texture itself and about 0 for unrelated patterns), as the root mean square over every such shift but none. A texture whose lattice or one dominant size of feature repeats shows high values at the half, quarter
+        /// and eighth tile; a noise whose features are independent of each other shows only the chance agreement of a few hundred features.
+        /// </summary>
+        private static double RepeatAtShiftsOfATile(double[,] red, int divisions)
+        {
+            int n = red.GetLength(0);
+            double mean = 0;
+            foreach (double v in red)
+                mean += v;
+            mean /= n * n;
+            double variance = 0;
+            foreach (double v in red)
+                variance += (v - mean) * (v - mean);
+
+            double squares = 0;
+            int count = 0;
+            for (int j = 0; j < divisions; j++)
+                for (int i = 0; i < divisions; i++)
+                {
+                    if (i == 0 && j == 0)
+                        continue;
+                    int dx = i * n / divisions, dy = j * n / divisions;
+                    double covariance = 0;
+                    for (int y = 0; y < n; y++)
+                        for (int x = 0; x < n; x++)
+                            covariance += (red[y, x] - mean) * (red[(y + dy) % n, (x + dx) % n] - mean);
+                    double r = covariance / variance;
+                    squares += r * r;
+                    count++;
+                }
+
+            return Math.Sqrt(squares / count);
+        }
+
+        [Test]
+        public void TheFirstGeneratorsYardstickIsTheFirstGeneratorsTexture()
+        {
+            // Its numbers, from the generator as shipped in brief 90 (the file that a grid of the first build stored: 256 by 256, red channel).
+            double[,] first = FirstGeneratorsCloud();
+            double mean = 0, squares = 0;
+            foreach (double v in first)
+            {
+                mean += v;
+                squares += v * v;
+            }
+
+            mean /= first.Length;
+            Assert.That(mean, Is.EqualTo(0.5).Within(0.01));
+            Assert.That(Math.Sqrt(squares / first.Length - mean * mean), Is.EqualTo(0.17).Within(0.005));
+            Assert.That(RepeatAtShiftsOfATile(first, 2), Is.EqualTo(0.194).Within(0.005), "the first generator at the half tile");
+            Assert.That(RepeatAtShiftsOfATile(first, 4), Is.EqualTo(0.123).Within(0.005), "at the quarter tile");
+            Assert.That(RepeatAtShiftsOfATile(first, 8), Is.EqualTo(0.094).Within(0.005), "at the eighth tile");
+        }
+
+        [Test]
+        public void TheCloudNoiseRepeatsAtLeastTwoAndAHalfTimesLessThanTheFirstGeneratorsAtTheHalfAndAQuarterTile()
+        {
+            // The owner saw the same blobs recur across the sky (brief 102): the viewer tiles the texture about fifteen times over the dome at the detail scale, so what the tile repeats shows. The first generator's
+            // lattice rows were alike (a weak hash), which put a cross of bright spots at every eighth of the tile, and its largest features were strong. Measured at the shifts of 1/2, 1/4 and 1/8 of the tile.
+            double[,] first = FirstGeneratorsCloud();
+            using (SKBitmap bitmap = SkyTextures.CloudNoise())
+            {
+                double[,] now = RedOf(bitmap);
+                double firstHalf = RepeatAtShiftsOfATile(first, 2), nowHalf = RepeatAtShiftsOfATile(now, 2);
+                double firstQuarter = RepeatAtShiftsOfATile(first, 4), nowQuarter = RepeatAtShiftsOfATile(now, 4);
+                double firstEighth = RepeatAtShiftsOfATile(first, 8), nowEighth = RepeatAtShiftsOfATile(now, 8);
+                TestContext.Out.WriteLine("repeat (rms autocorrelation at shifts of a tile) half {0:F3} -> {1:F3}, quarter {2:F3} -> {3:F3}, eighth {4:F3} -> {5:F3}", firstHalf, nowHalf, firstQuarter, nowQuarter, firstEighth, nowEighth);
+
+                Assert.That(nowHalf, Is.LessThanOrEqualTo(firstHalf / 2.5), "at the half tile");
+                Assert.That(nowQuarter, Is.LessThanOrEqualTo(firstQuarter / 1.8), "at the quarter tile");
+                Assert.That(nowEighth, Is.LessThanOrEqualTo(firstEighth * 0.75), "at the eighth tile");
+                Assert.That(nowHalf, Is.LessThan(0.08), "an absolute ceiling at the half tile");
+                Assert.That(nowQuarter, Is.LessThan(0.08), "and at the quarter tile");
+            }
+        }
+
+        [Test]
+        public void TheCloudNoiseSpansSixToEightOctavesAndNoOneSizeOfFeatureDominates()
+        {
+            // The share of the texture's variance at each size of feature (the power spectrum in octave bands of spatial frequency): spread over the scales from two cells across to over a hundred, where the first
+            // generator had nearly half of it in one band.
+            double Peak(double[,] red, out double[] bands)
+            {
+                int n = red.GetLength(0);
+                double[] re = new double[n * n], im = new double[n * n];
+                double mean = 0;
+                foreach (double v in red)
+                    mean += v;
+                mean /= n * n;
+                for (int y = 0; y < n; y++)
+                    for (int x = 0; x < n; x++)
+                        re[y * n + x] = red[y, x] - mean;
+                Fft2(re, im, n);
+                bands = new double[9];
+                double total = 0;
+                for (int ky = 0; ky < n; ky++)
+                    for (int kx = 0; kx < n; kx++)
+                    {
+                        if (kx == 0 && ky == 0)
+                            continue;
+                        double fx = kx > n / 2 ? kx - n : kx, fy = ky > n / 2 ? ky - n : ky;
+                        double power = re[ky * n + kx] * re[ky * n + kx] + im[ky * n + kx] * im[ky * n + kx];
+                        int band = Math.Min(8, (int)Math.Floor(Math.Log2(Math.Sqrt(fx * fx + fy * fy))));
+                        bands[band] += power;
+                        total += power;
+                    }
+
+                for (int b = 0; b < bands.Length; b++)
+                    bands[b] /= total;
+                return bands.Max();
+            }
+
+            double firstPeak = Peak(FirstGeneratorsCloud(), out double[] firstBands);
+            using (SKBitmap bitmap = SkyTextures.CloudNoise())
+            {
+                double nowPeak = Peak(RedOf(bitmap), out double[] nowBands);
+                TestContext.Out.WriteLine("share of the variance in the busiest octave band: {0:F2} -> {1:F2}; bands (1-2, 2-4, ... cycles per tile) now: {2}", firstPeak, nowPeak, string.Join(" ", nowBands.Select(b => b.ToString("F2"))));
+                Assert.That(firstPeak, Is.GreaterThan(0.4), "the first generator: one band held about 44 percent");
+                Assert.That(nowPeak, Is.LessThan(0.33));
+
+                // Features from half the tile (a band of 1 to 2 cycles per tile) to a few texels (the last band) are all present.
+                Assert.That(nowBands.Count(b => b > 0.02), Is.GreaterThanOrEqualTo(6), "six or more octaves each with its own share");
+                Assert.That(nowBands[1], Is.GreaterThan(0.03), "the half-tile and quarter-tile features exist, faintly");
+                Assert.That(nowBands[1], Is.LessThan(0.35));
+            }
+        }
+
+        /// <summary>An in-place radix-2 two-dimensional FFT of an n by n array (n a power of two): rows, then columns.</summary>
+        private static void Fft2(double[] re, double[] im, int n)
+        {
+            double[] rowRe = new double[n], rowIm = new double[n];
+            for (int pass = 0; pass < 2; pass++)
+            {
+                for (int a = 0; a < n; a++)
+                {
+                    for (int b = 0; b < n; b++)
+                    {
+                        int index = pass == 0 ? a * n + b : b * n + a;
+                        rowRe[b] = re[index];
+                        rowIm[b] = im[index];
+                    }
+
+                    Fft(rowRe, rowIm);
+                    for (int b = 0; b < n; b++)
+                    {
+                        int index = pass == 0 ? a * n + b : b * n + a;
+                        re[index] = rowRe[b];
+                        im[index] = rowIm[b];
+                    }
+                }
+            }
+        }
+
+        private static void Fft(double[] re, double[] im)
+        {
+            int n = re.Length;
+            for (int i = 1, j = 0; i < n; i++)
+            {
+                int bit = n >> 1;
+                for (; (j & bit) != 0; bit >>= 1)
+                    j ^= bit;
+                j ^= bit;
+                if (i < j)
+                {
+                    (re[i], re[j]) = (re[j], re[i]);
+                    (im[i], im[j]) = (im[j], im[i]);
+                }
+            }
+
+            for (int length = 2; length <= n; length <<= 1)
+            {
+                double angle = -2 * Math.PI / length;
+                for (int i = 0; i < n; i += length)
+                    for (int k = 0; k < length / 2; k++)
+                    {
+                        double wr = Math.Cos(angle * k), wi = Math.Sin(angle * k);
+                        int u = i + k, v = i + k + length / 2;
+                        double tr = re[v] * wr - im[v] * wi, ti = re[v] * wi + im[v] * wr;
+                        re[v] = re[u] - tr;
+                        im[v] = im[u] - ti;
+                        re[u] += tr;
+                        im[u] += ti;
+                    }
+            }
+        }
+
+        [Test]
+        public void TheCloudNoiseHasABroadHistogramSoTheShadersThresholdsAreSoft()
+        {
+            // The shader adds two samples, multiplies the sum around its middle by ten and clamps it: a cloud goes from clear to solid over a tenth of a unit of the sum. With a spread of 0.10 per sample a quarter
+            // of the sky is in that gradual range; with the first generator's 0.17 it was about a seventh.
+            double[,] first = FirstGeneratorsCloud();
+            using (SKBitmap bitmap = SkyTextures.CloudNoise())
+            {
+                double[,] now = RedOf(bitmap);
+                double Gradual(double[,] red)
+                {
+                    int n = red.GetLength(0), gradual = 0, total = 0;
+                    for (int y = 0; y < n; y++)
+                        for (int x = 0; x < n; x++)
+                        {
+                            // the sample at this texel and the one a sixteenth of the tile away stand for the shader's two samples
+                            double sum = (red[y, x] - 0.5) + (red[(y + 5 * n / 16) % n, (x + 7 * n / 16) % n] - 0.5);
+                            total++;
+                            if (sum > 0 && sum < 0.1)
+                                gradual++;
+                        }
+
+                    return gradual / (double)total;
+                }
+
+                double firstGradual = Gradual(first), nowGradual = Gradual(now);
+                TestContext.Out.WriteLine("share of the sky in the gradual part of the shader's ramp: {0:F2} -> {1:F2}", firstGradual, nowGradual);
+                Assert.That(nowGradual, Is.GreaterThan(firstGradual * 1.5));
+                Assert.That(nowGradual, Is.GreaterThan(0.22));
+
+                // A flat-topped histogram, not a bell and not a pile at either end: the four tenths from 0.3 to 0.7 each hold a good share, and nothing is clipped.
+                int[] tenths = new int[10];
+                int clipped = 0;
+                foreach (double v in now)
+                {
+                    tenths[Math.Min(9, (int)(v * 10))]++;
+                    if (v <= 0 || v >= 1)
+                        clipped++;
+                }
+
+                for (int i = 3; i < 7; i++)
+                    Assert.That(tenths[i] / (double)now.Length, Is.InRange(0.10, 0.32), "the tenth from " + i / 10.0);
+                Assert.That(clipped, Is.EqualTo(0));
+            }
+        }
+
+        #endregion
+
         private static string FileHash(string path) { return Convert.ToHexString(SHA256.HashData(File.ReadAllBytes(path))).ToLowerInvariant(); }
 
         [Test]
@@ -499,6 +790,8 @@ namespace Halcyon.Region.Tests.CoreModules
                 Assert.That(Hash(SkyTextures.Halo()), Is.EqualTo(Pinned.Halo), "halo");
                 Assert.That(Hash(SkyTextures.Rainbow()), Is.EqualTo(Pinned.Rainbow), "rainbow");
                 Assert.That(Hash(SkyTextures.Bloom()), Is.EqualTo(Pinned.Bloom), "bloom");
+                using (SKBitmap cloud = SkyTextures.CloudNoise())
+                    Assert.That(Hash(cloud), Is.EqualTo(Pinned.Cloud), "cloud noise");
             });
         }
 
@@ -508,10 +801,11 @@ namespace Halcyon.Region.Tests.CoreModules
             public const string HaloFile = "408ff1751397d3feb261e8f9bd7c4921d74e6e32b6ce8d0f3cf4997730e58c35";
             public const string RainbowFile = "afcb257b6f4c3fe73e14a1ca717d5b7d6f10f7bf31545d411df47498552f5c82";
             public const string BloomFile = "8a587ec594bf07fcd75badd322e6e221919cc7ddc4f76c051600d95a9b4134e9";
-            public const string CloudFile = "85d4d42aef65dccefd02b915cd3b8a734c3870a679b9b1bb3bc0eceebe8b873f";
+            public const string CloudFile = "5a704705ef879017b590c97dd609858a646925b7ccb962770d30d9a86006dc46";
             public const string Halo = "7dbd334aeca0adbef40be860483d8ef5326a360dc0ef48c2751f091258c6c36e";
             public const string Rainbow = "a99189009bcb19df55f7c4eaca21c014d7aed9f6cd6fefbb7e3b02b8a94b9f55";
             public const string Bloom = "6776fa97390546a5e2f8b77d446e04f0ebb91d28ab59fd0c0d55bed6f5bd457e";
+            public const string Cloud = "4fb0198836f67e69b4cd1b94fb0c1a30b615f879487f83323e383e8f1faa3d25";
         }
     }
 }
