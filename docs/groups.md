@@ -29,7 +29,7 @@ The website toolkit writes `osgroupmembership` and `osgrouprolemembership` too; 
 
 [configuration.md](configuration.md#groups) has the table. The point: **nothing is needed**. No `[Groups]` section means groups on, the
 FlexiGroups module, the `Native` provider and the core database (`[Startup] core_connection_string`, the string the region already needs).
-`Enabled = false` turns groups off. `InviteTtlDays` (90) and `NoticeTtlDays` (0, keep) are the only limits a grid may want to change.
+`Enabled = false` turns groups off. `InviteTtlDays` (90) and `NoticeTtlDays` (14; 0 keeps notices for ever) are the only limits a grid may want to change.
 
 A group database that cannot be opened **when the region starts** stops the region with one line that names the setting and the exception's
 type and never prints the connection string; a `Provider` or `NativeProviderDBType` that is not valid stops it too and names the valid
@@ -135,7 +135,7 @@ Group data is in MySQL and is read by every process; a few things are held in a 
 | The push after a role or power change | the process where the change was made | every online member **in that process** is sent their group data again; the first change in a second goes at once and the rest as one push a second later. Members in other processes learn at their next group data update (login, crossing). A cross-process push is a later design and would use the shared store of ADR 0034 or the optional broker of ADR 0029 |
 | Pending notice items (`PendingNoticeAttachments`) | each process | 1,000 entries, 24 hours, 20 for each member, oldest first; an entry answers only to the member the notice was sent to, once. An accept after the member moved to another process says "The notice is no longer pending; open it again from the group's notice list." and re-opening the notice from the list refills it. A notice sent to more than 1,000 local members at once can push the oldest out |
 | Group chat sessions (`m_agentsInGroupSession`, `m_agentsDroppedSession`) | each process | for the life of the process, one entry for each member in a session; nothing in them is needed for delivery |
-| Invitations and notices | MySQL | `InviteTtlDays` (90) and `NoticeTtlDays` (0: kept). Ages are the **database's clock** (`NOW()`, `UNIX_TIMESTAMP()`), so a region with a wrong clock can neither hide nor purge a row. Every region deletes expired rows at start-up and then daily, 500 rows at a time; the statement is idempotent and never touches a row that is still good, so any number of regions may run it. A purged notice's item stays in the group's inventory. |
+| Invitations and notices | MySQL | `InviteTtlDays` (90) and `NoticeTtlDays` (14; 0: kept for ever; the viewer's own notices dialog tells residents "Notices are kept for 14 days", and the default makes that true). Ages are the **database's clock** (`NOW()`, `UNIX_TIMESTAMP()`), so a region with a wrong clock can neither hide nor purge a row. Every region deletes expired rows at start-up and then daily, 500 rows at a time; the statement is idempotent and never touches a row that is still good, so any number of regions may run it. A purged notice's item stays in the group's inventory. |
 
 ## Group chat across processes, and what it costs
 
@@ -170,8 +170,9 @@ between the check and the write is negligible beside it. The service's `core_con
 - **Group voice.** (`GroupAPIv1`, the invitation capabilities and the member list's paging are above and in [invitations.md](invitations.md).)
 - **Cross-process role push** and **cross-process chat session state** (above): by design not done; delivery works without them.
 - **The notices' limits and life in Second Life** (how long a subject and a message may be, how many the list shows, whether a departed member still
-  sees them) have not been measured; no Second Life number is used in code or in these docs until it is. Halcyon keeps notices for ever,
-  caps them at 200 a group and stores a subject up to 255 characters.
+  sees them) have not been measured; no Second Life number is used in code or in these docs until it is. Halcyon deletes a notice after 14 days
+  (`NoticeTtlDays`, the number the viewer's own notices dialog gives, "Notices are kept for 14 days"; 0 keeps them for ever), holds at most 200 notices
+  in all for a group (not per day) and stores a subject up to 255 characters.
 - **Removed or kept by the owner:** the `XmlRpc` provider is kept (the owner may delete it); the stub groups module is gone.
 - **An inviter column** (core upgrade, a new column in `osgroupinvite`) would let an owner be invited to the Owners role; today the invitee joins
   as a member and an owner gives the role.

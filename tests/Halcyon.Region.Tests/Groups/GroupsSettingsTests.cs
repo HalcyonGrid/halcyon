@@ -222,12 +222,23 @@ namespace Halcyon.Region.Tests.Groups
         // ---- the limits of brief 38 stage 3 (decision 11) ----
 
         [Test]
-        public void InvitationsLastNinetyDaysAndNoticesAreKeptByDefault()
+        public void InvitationsLastNinetyDaysAndNoticesFourteenByDefault()
         {
             IConfigSource config = With(CoreString(Unreachable));
 
             Assert.That(GroupsSettings.InviteTtlDays(config), Is.EqualTo(90));
-            Assert.That(GroupsSettings.NoticeTtlDays(config), Is.EqualTo(0), "0 keeps notices for ever");
+            Assert.That(GroupsSettings.NoticeTtlDays(config), Is.EqualTo(14), "the viewer's own dialog says notices are kept for 14 days");
+            Assert.That(GroupsSettings.NoticeTtlDays(With("[Groups]\nEnabled = true\n")), Is.EqualTo(14), "a [Groups] section with no NoticeTtlDays is the default too");
+            Assert.That(GroupsSettings.NoticeTtlDays(With("[Groups]\nNoticeTtlDays = \"\"\n")), Is.EqualTo(14), "an empty value is no value");
+        }
+
+        [Test]
+        public void ANoticeLifeAnOperatorSetsIsKeptAndZeroStillMeansForEver()
+        {
+            Assert.That(GroupsSettings.NoticeTtlDays(With("[Groups]\nNoticeTtlDays = 0\n")), Is.Zero, "0 keeps notices for ever");
+            Assert.That(GroupsSettings.NoticeTtlDays(With("[Groups]\nNoticeTtlDays = 1\n")), Is.EqualTo(1));
+            Assert.That(GroupsSettings.NoticeTtlDays(With("[Groups]\nNoticeTtlDays = 14\n")), Is.EqualTo(14));
+            Assert.That(GroupsSettings.NoticeTtlDays(With("[Groups]\nNoticeTtlDays = 365\n")), Is.EqualTo(365));
         }
 
         [Test]
@@ -247,7 +258,10 @@ namespace Halcyon.Region.Tests.Groups
             Assert.That(GroupsSettings.InviteTtlDays(With("[Groups]\nInviteTtlDays = 3651\n")), Is.EqualTo(90));
             Assert.That(GroupsSettings.InviteTtlDays(With("[Groups]\nInviteTtlDays = 2147483647\n")), Is.EqualTo(90));
             Assert.That(GroupsSettings.NoticeTtlDays(With("[Groups]\nNoticeTtlDays = 3650\n")), Is.EqualTo(3650));
-            Assert.That(GroupsSettings.NoticeTtlDays(With("[Groups]\nNoticeTtlDays = 3651\n")), Is.Zero);
+            // A notice life is the one limit whose default deletes, so a life too long for the database is the longest usable one, never the default.
+            Assert.That(GroupsSettings.NoticeTtlDays(With("[Groups]\nNoticeTtlDays = 3651\n")), Is.EqualTo(3650));
+            Assert.That(GroupsSettings.NoticeTtlDays(With("[Groups]\nNoticeTtlDays = 2147483647\n")), Is.EqualTo(3650));
+            Assert.That(GroupsSettings.NoticeTtlDays(With("[Groups]\nNoticeTtlDays = 99999999999\n")), Is.EqualTo(3650));
         }
 
         [Test]
@@ -256,8 +270,8 @@ namespace Halcyon.Region.Tests.Groups
             Assert.That(GroupsSettings.InviteTtlDays(With("[Groups]\nInviteTtlDays = 0\n")), Is.Zero);
             Assert.That(GroupsSettings.InviteTtlDays(With("[Groups]\nInviteTtlDays = -5\n")), Is.EqualTo(90));
             Assert.That(GroupsSettings.InviteTtlDays(With("[Groups]\nInviteTtlDays = \"soon\"\n")), Is.EqualTo(90));
-            Assert.That(GroupsSettings.NoticeTtlDays(With("[Groups]\nNoticeTtlDays = -1\n")), Is.Zero);
-            Assert.That(GroupsSettings.NoticeTtlDays(With("[Groups]\nNoticeTtlDays = \"never\"\n")), Is.Zero);
+            Assert.That(GroupsSettings.NoticeTtlDays(With("[Groups]\nNoticeTtlDays = -1\n")), Is.EqualTo(14));
+            Assert.That(GroupsSettings.NoticeTtlDays(With("[Groups]\nNoticeTtlDays = \"never\"\n")), Is.EqualTo(14));
         }
     }
 }
