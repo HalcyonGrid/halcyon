@@ -77,13 +77,13 @@ namespace Halcyon.Region.Tests.CoreModules
             Assert.That(Encoding.UTF8.GetString(AvatarProfileRules.CharterMemberBytes(captioned)).TrimEnd('\0'), Is.EqualTo("Grid Operator"));
         }
 
-        /// <summary>A picture as Halcyon's encoder writes it: a JP2 file (boxes around the codestream).</summary>
+        /// <summary>A picture as a JP2 file (boxes around the codestream): what a client may upload, though Halcyon's own encoder writes a bare codestream (J2K.Encode).</summary>
         private static byte[] Jp2(int width, int height)
         {
             using (SKBitmap bitmap = new SKBitmap(width, height))
             {
                 bitmap.Erase(new SKColor(10, 120, 200));
-                return J2K.Encode(bitmap, true);
+                return CoreJ2K.Skia.SKBitmapJ2kExtensions.EncodeToJ2KLossless(bitmap);
             }
         }
 

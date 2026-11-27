@@ -34,11 +34,11 @@ namespace Halcyon.Region.Tests.CoreModules
 
         private const string BloomId = "3c59f7fe-9dc8-47f9-8aaf-a9dd1fbc3bef";
 
-        /// <summary>The viewer's constants for its default halo and rainbow (LLSettingsSky); identifiers only, the images are ours.</summary>
-        private static readonly (string Name, string Id, string File, Func<SKBitmap> Draw)[] Shipped =
+        /// <summary>The viewer's constants for its default halo and rainbow (LLSettingsSky); identifiers only, the images are ours. Lossless, so the decoded file is the drawn picture.</summary>
+        private static readonly (string Name, string Id, string File, Func<SKBitmap> Draw, Func<byte[]> Encode)[] Shipped =
         {
-            ("Halcyon Halo", "12149143-f599-91a7-77ac-b52a3c0f59cd", "halo.j2c", SkyTextures.Halo),
-            ("Halcyon Rainbow", "11b4c57c-56b3-04ed-1f82-2004363882e4", "rainbow.j2c", SkyTextures.Rainbow),
+            ("Halcyon Halo", "12149143-f599-91a7-77ac-b52a3c0f59cd", "halo.j2c", SkyTextures.Halo, SkyTextures.HaloFile),
+            ("Halcyon Rainbow", "11b4c57c-56b3-04ed-1f82-2004363882e4", "rainbow.j2c", SkyTextures.Rainbow, SkyTextures.RainbowFile),
         };
 
         /// <summary>The viewer's constant for its default moon (<c>DEFAULT_MOON_ID</c>).</summary>
@@ -95,9 +95,9 @@ namespace Halcyon.Region.Tests.CoreModules
                 Assert.That(moon.Width, Is.EqualTo(MoonSize));
                 Assert.That(moon.Height, Is.EqualTo(MoonSize));
                 foreach (var corner in new[] { (0, 0), (MoonSize - 1, 0), (0, MoonSize - 1), (MoonSize - 1, MoonSize - 1) })
-                    Assert.That(moon.GetPixel(corner.Item1, corner.Item2).Alpha, Is.EqualTo(0));
-                Assert.That(moon.GetPixel(BigX, BigY).Alpha, Is.EqualTo(255));
-                Assert.That(moon.GetPixel(SmallX, SmallY).Alpha, Is.EqualTo(255));
+                    Assert.That(moon.GetPixel(corner.Item1, corner.Item2).Alpha, Is.LessThanOrEqualTo(2), "the file is the 9/7 at a fine step, so a clear pixel may be a level or two off; the shader discards 2/255 and less");
+                Assert.That(moon.GetPixel(BigX, BigY).Alpha, Is.GreaterThanOrEqualTo(253));
+                Assert.That(moon.GetPixel(SmallX, SmallY).Alpha, Is.GreaterThanOrEqualTo(253));
 
                 // The bounding box of each disc: a pixel within the small disc's reach is the small one's, any other the large one's (they do not touch).
                 int[] box = { MoonSize, MoonSize, -1, -1, MoonSize, MoonSize, -1, -1 };
@@ -128,12 +128,12 @@ namespace Halcyon.Region.Tests.CoreModules
                 int partial = 0;
                 for (int y = 0; y < MoonSize; y++)
                     for (int x = 0; x < MoonSize; x++)
-                        if (moon.GetPixel(x, y).Alpha is > 0 and < 255)
+                        if (moon.GetPixel(x, y).Alpha is > 4 and < 251)
                             partial++;
                 Assert.That(partial, Is.InRange(600, 3000));
 
                 // Nothing between them.
-                Assert.That(moon.GetPixel(300, 110).Alpha, Is.EqualTo(0));
+                Assert.That(moon.GetPixel(300, 110).Alpha, Is.LessThanOrEqualTo(2));
             }
         }
 
@@ -281,7 +281,7 @@ namespace Halcyon.Region.Tests.CoreModules
                 using (SKBitmap drawn = texture.Draw())
                 {
                     if (Updating)
-                        File.WriteAllBytes(path, J2K.Encode(drawn, true));
+                        File.WriteAllBytes(path, texture.Encode());
                     SameAsFile(drawn, path);
                 }
 
@@ -301,8 +301,8 @@ namespace Halcyon.Region.Tests.CoreModules
             using (SKBitmap bloom = SkyTextures.Bloom())
             {
                 if (Updating)
-                    File.WriteAllBytes(BloomFile(), J2K.Encode(bloom, true));
-                SameAsFile(bloom, BloomFile());
+                    File.WriteAllBytes(BloomFile(), SkyTextures.BloomFile());
+                SameAsFile(bloom, BloomFile(), tolerance: 1);
             }
 
             IConfig bloomSection = SectionXmlFile.Read(Path.Combine(Assets(), "TexturesAssetSet", "TexturesAssetSet.xml")).Configs.Cast<IConfig>().Single(c => c.GetString("assetID", "") == BloomId);
@@ -343,10 +343,12 @@ namespace Halcyon.Region.Tests.CoreModules
                 Assert.That(source.Height, Is.EqualTo(1024));
                 string file = Path.Combine(Presets(), MoonFile);
                 if (Updating)
-                    File.WriteAllBytes(file, J2K.Encode(moon, true));
+                    File.WriteAllBytes(file, SkyTextures.MoonFile(moon));
 
-                // The projection uses sine, cosine and arc functions, which machines may round differently in the last place: a level of difference is allowed.
-                SameAsFile(moon, file, tolerance: 1);
+                // The file is the irreversible 9/7 at a fine step (within 4 levels of the drawn image), and the projection uses sine, cosine and arc functions, which machines may round differently in the last place.
+                SameAsFile(moon, file, tolerance: 6);
+                AssertViewerLayout(File.ReadAllBytes(file), 4, reversible: false, "the file written from the map");
+                AssertViewerLayout(SkyTextures.MoonFile(moon), 4, reversible: false, "a regeneration from the map");
             }
         }
 
@@ -355,6 +357,15 @@ namespace Halcyon.Region.Tests.CoreModules
         {
             // The first release's sky and day cycle (frozen in EnvironmentAssetSet) name a cloud picture and a moon picture of no recorded origin by ids that stay; the files under those ids are now
             // Halcyon's own, so that a new grid never holds the old pictures and a stored version 1 environment shows soft clouds and the two moons.
+            if (Updating)
+            {
+                foreach (string set in new[] { "TexturesAssetSet", "HalcyonAssetSet" })
+                {
+                    File.Copy(Path.Combine(Presets(), "cloud-noise.j2c"), Path.Combine(Assets(), set, "cloud.jp2"), true);
+                    File.Copy(Path.Combine(Presets(), MoonFile), Path.Combine(Assets(), set, "moon.jp2"), true);
+                }
+            }
+
             byte[] cloudNoise = File.ReadAllBytes(Path.Combine(Presets(), "cloud-noise.j2c"));
             byte[] twoMoons = File.ReadAllBytes(Path.Combine(Presets(), MoonFile));
             foreach (string set in new[] { "TexturesAssetSet", "HalcyonAssetSet" })
@@ -388,15 +399,108 @@ namespace Halcyon.Region.Tests.CoreModules
             }
         }
 
+        /// <summary>
+        /// What a viewer's decoder needs (docs/aperture/api.md, "The JPEG 2000 layout a viewer reads"): a bare codestream (its OpenJPEG wrapper opens a raw codestream decoder, so a JP2 file does not decode and the
+        /// texture stays the grey placeholder), LRCP, 5 decomposition levels, 64 by 64 code blocks, 5 quality layers, the alpha as the fourth component, and the filter the content calls for.
+        /// </summary>
+        private static void AssertViewerLayout(byte[] file, int components, bool reversible, string what)
+        {
+            Assert.That(file[..4], Is.EqualTo(new byte[] { 0xFF, 0x4F, 0xFF, 0x51 }), what + ": a bare codestream starts with SOC and SIZ, no JP2 box");
+            Assert.That(J2KLayout.TryRead(file, out J2KLayout layout), Is.True, what);
+            Assert.That(layout.Wrapped, Is.False, what);
+            Assert.That(layout.Progression, Is.EqualTo(J2KProgression.LRCP), what);
+            Assert.That(layout.DecompositionLevels, Is.EqualTo(5), what);
+            Assert.That(layout.CodeBlockWidth, Is.EqualTo(64), what);
+            Assert.That(layout.CodeBlockHeight, Is.EqualTo(64), what);
+            Assert.That(layout.Layers, Is.EqualTo(5), what);
+            Assert.That(layout.Components, Is.EqualTo(components), what);
+            Assert.That(layout.Reversible, Is.EqualTo(reversible), what);
+            Assert.That(layout.TileWidth, Is.GreaterThanOrEqualTo(layout.Width), what + ": one tile");
+        }
+
+        [Test]
+        public void EveryShippedSkyTextureIsInTheLayoutAViewerReads()
+        {
+            // What each holds, and whether it is the reversible filter: the halo and the rainbow are lossless, the rest are 9/7. The cloud noise is opaque (three components), the others have an alpha.
+            var files = new (string Path, int Components, bool Reversible, int Size)[]
+            {
+                (Path.Combine(Presets(), "halo.j2c"), 4, true, 256),
+                (Path.Combine(Presets(), "rainbow.j2c"), 4, true, 256),
+                (Path.Combine(Presets(), "moon.j2c"), 4, false, 512),
+                (Path.Combine(Presets(), "cloud-noise.j2c"), 3, false, 256),
+                (BloomFile(), 4, false, 256),
+                (Path.Combine(Assets(), "TexturesAssetSet", "cloud.jp2"), 3, false, 256),
+                (Path.Combine(Assets(), "TexturesAssetSet", "moon.jp2"), 4, false, 512),
+                (Path.Combine(Assets(), "HalcyonAssetSet", "cloud.jp2"), 3, false, 256),
+                (Path.Combine(Assets(), "HalcyonAssetSet", "moon.jp2"), 4, false, 512),
+            };
+
+            foreach (var f in files)
+            {
+                byte[] bytes = File.ReadAllBytes(f.Path);
+                string name = Path.GetFileName(f.Path);
+                AssertViewerLayout(bytes, f.Components, f.Reversible, name);
+                Assert.That(J2KLayout.TryRead(bytes, out J2KLayout layout), Is.True);
+                Assert.That(layout.Width, Is.EqualTo(f.Size), name);
+                Assert.That(layout.Height, Is.EqualTo(f.Size), name);
+
+                // It decodes whole, to the size it declares.
+                using (SKBitmap decoded = J2K.Decode(bytes))
+                {
+                    Assert.That(decoded.Width, Is.EqualTo(f.Size), name);
+                    Assert.That(decoded.Height, Is.EqualTo(f.Size), name);
+                }
+
+                // The viewer asks for a discard level 0 to 5 (the decoder's reduce factor): every one decodes, to the size halved that many times (rounded up). Each is a decode of the whole file at that resolution.
+                for (int discard = 0; discard <= 5; discard++)
+                {
+                    int expected = Math.Max(1, (f.Size + (1 << discard) - 1) >> discard);
+                    Assert.That(J2K.TryDecodeReduced(bytes, discard, out int w, out int h), Is.True, name + " at discard " + discard);
+                    Assert.That(w, Is.EqualTo(expected), name + " at discard " + discard);
+                    Assert.That(h, Is.EqualTo(expected), name + " at discard " + discard);
+                }
+            }
+        }
+
+        [Test]
+        public void TheEncodedFilesAreTheSameEveryTime()
+        {
+            Assert.That(SkyTextures.HaloFile(), Is.EqualTo(SkyTextures.HaloFile()));
+            Assert.That(SkyTextures.RainbowFile(), Is.EqualTo(SkyTextures.RainbowFile()));
+            Assert.That(SkyTextures.BloomFile(), Is.EqualTo(SkyTextures.BloomFile()));
+            Assert.That(SkyTextures.CloudNoiseFile(), Is.EqualTo(SkyTextures.CloudNoiseFile()));
+
+            // The moon from the shipped file's own pixels (the map is not in the repository): the same bytes twice.
+            using (SKBitmap moon = ShippedMoon())
+                Assert.That(SkyTextures.MoonFile(moon), Is.EqualTo(SkyTextures.MoonFile(moon)));
+        }
+
+        [Test]
+        public void TheEncodedFilesAreInTheViewersLayoutToo()
+        {
+            AssertViewerLayout(SkyTextures.HaloFile(), 4, reversible: true, "halo");
+            AssertViewerLayout(SkyTextures.RainbowFile(), 4, reversible: true, "rainbow");
+            AssertViewerLayout(SkyTextures.BloomFile(), 4, reversible: false, "bloom");
+            AssertViewerLayout(SkyTextures.CloudNoiseFile(), 3, reversible: false, "cloud noise");
+            using (SKBitmap moon = ShippedMoon())
+                AssertViewerLayout(SkyTextures.MoonFile(moon), 4, reversible: false, "moon");
+        }
+
+        private static string FileHash(string path) { return Convert.ToHexString(SHA256.HashData(File.ReadAllBytes(path))).ToLowerInvariant(); }
+
         [Test]
         public void TheShippedImagesArePinnedByHash()
         {
-            // Drawn with only addition, subtraction, multiplication, division and square roots (the halo, the rainbow and the bloom), which every machine rounds the same, so the pixels are the same everywhere;
-            // the moon is the decoded file. A change of the generator changes the hash on purpose: update it, and give the changed asset a new id (an asset store never replaces one).
+            // The drawn pictures use only addition, subtraction, multiplication, division and square roots, which every machine rounds the same, so the pixels are the same everywhere; the files are pinned by the hash
+            // of their bytes (a lossy file's bytes can differ with the encoder's floating point, so a regeneration is compared by decoding, above). A change of the generator changes a hash on purpose: update it, and give the
+            // changed asset a new id (an asset store never replaces one).
             Assert.Multiple(() =>
             {
-                using (SKBitmap moon = ShippedMoon())
-                    Assert.That(Hash(moon), Is.EqualTo(Pinned.Moon), "moon");
+                Assert.That(FileHash(Path.Combine(Presets(), MoonFile)), Is.EqualTo(Pinned.MoonFile), "moon file");
+                Assert.That(FileHash(Path.Combine(Presets(), "halo.j2c")), Is.EqualTo(Pinned.HaloFile), "halo file");
+                Assert.That(FileHash(Path.Combine(Presets(), "rainbow.j2c")), Is.EqualTo(Pinned.RainbowFile), "rainbow file");
+                Assert.That(FileHash(BloomFile()), Is.EqualTo(Pinned.BloomFile), "bloom file");
+                Assert.That(FileHash(Path.Combine(Presets(), "cloud-noise.j2c")), Is.EqualTo(Pinned.CloudFile), "cloud noise file");
                 Assert.That(Hash(SkyTextures.Halo()), Is.EqualTo(Pinned.Halo), "halo");
                 Assert.That(Hash(SkyTextures.Rainbow()), Is.EqualTo(Pinned.Rainbow), "rainbow");
                 Assert.That(Hash(SkyTextures.Bloom()), Is.EqualTo(Pinned.Bloom), "bloom");
@@ -405,7 +509,11 @@ namespace Halcyon.Region.Tests.CoreModules
 
         private static class Pinned
         {
-            public const string Moon = "b4253acf36dbe0915e7502e70b52bbf7c89a4e42f4322b72172268756986656c";
+            public const string MoonFile = "463c899ef7f6ecae83a7bc78a5fba62adab2b7756960018a85a09aaf0e1fa5b4";
+            public const string HaloFile = "408ff1751397d3feb261e8f9bd7c4921d74e6e32b6ce8d0f3cf4997730e58c35";
+            public const string RainbowFile = "afcb257b6f4c3fe73e14a1ca717d5b7d6f10f7bf31545d411df47498552f5c82";
+            public const string BloomFile = "8a587ec594bf07fcd75badd322e6e221919cc7ddc4f76c051600d95a9b4134e9";
+            public const string CloudFile = "85d4d42aef65dccefd02b915cd3b8a734c3870a679b9b1bb3bc0eceebe8b873f";
             public const string Halo = "7dbd334aeca0adbef40be860483d8ef5326a360dc0ef48c2751f091258c6c36e";
             public const string Rainbow = "a99189009bcb19df55f7c4eaca21c014d7aed9f6cd6fefbb7e3b02b8a94b9f55";
             public const string Bloom = "6776fa97390546a5e2f8b77d446e04f0ebb91d28ab59fd0c0d55bed6f5bd457e";

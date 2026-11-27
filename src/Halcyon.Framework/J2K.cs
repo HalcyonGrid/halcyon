@@ -80,6 +80,35 @@ namespace Halcyon.Framework
         }
 
         /// <summary>
+        /// Decodes a codestream at a reduced resolution, as a viewer does for a texture it draws small or far away (its discard level is the decoder's reduce factor: the picture halved that many times,
+        /// rounded up), and says what size came out. False for anything that does not decode at that level.
+        /// </summary>
+        public static bool TryDecodeReduced(byte[] j2kData, int reduce, out int width, out int height)
+        {
+            width = height = 0;
+            if (j2kData == null || j2kData.Length == 0 || reduce < 0 || !J2KLayout.TryRead(j2kData, out J2KLayout layout) || reduce > layout.DecompositionLevels)
+                return false;
+
+            try
+            {
+                // CoreJ2K numbers resolution levels from the smallest picture (0) up to the whole one (the number of decomposition levels), where a viewer's reduce factor counts down from the whole one.
+                CoreJ2K.J2kDecodeResult result = CoreJ2K.J2kImage.DecodeBytes(j2kData, new CoreJ2K.Configuration.J2KDecoderConfiguration().WithResolutionLevel(layout.DecompositionLevels - reduce));
+                using (CoreJ2K.Util.InterleavedImage image = result.Image)
+                {
+                    if (image == null)
+                        return false;
+                    width = image.Width;
+                    height = image.Height;
+                    return true;
+                }
+            }
+            catch (Exception)
+            {
+                return false;
+            }
+        }
+
+        /// <summary>
         /// Decodes a codestream that came from someone who is not trusted, only to learn that it decodes and how big it is: the decoder refuses (<c>false</c>) what would be more than
         /// <paramref name="maxPixels"/> pixels or <paramref name="maxMemoryBytes"/> of working memory or more than <paramref name="maxTileComponents"/> tile-components before it allocates for them,
         /// uses one thread, and stops with an <see cref="OperationCanceledException"/> soon after <paramref name="cancel"/> is cancelled (CoreJ2K observes the token while it decodes). False for anything
@@ -117,12 +146,77 @@ namespace Halcyon.Framework
             }
         }
 
+        /// <summary>The rate, in bits per pixel over all components, that <see cref="Encode(SKBitmap, bool)"/> uses when it is not asked for lossless.</summary>
+        public const double DefaultLossyBitsPerPixel = 4.0;
+
+        /// <summary>The decomposition levels, quality layers and code block side of every texture Halcyon writes (docs/aperture/api.md, "The JPEG 2000 layout a viewer reads").</summary>
+        public const int ViewerLevels = 5, ViewerLayers = 5, ViewerBlockSide = 64;
+
         /// <summary>
-        /// Encodes a bitmap as a JPEG 2000 codestream suitable for a texture asset.
+        /// Encodes a bitmap as a JPEG 2000 texture asset in the layout a viewer reads: <b>a bare codestream</b>, never a JP2 file (a viewer's OpenJPEG wrapper opens the decoder as a raw codestream decoder, so a
+        /// wrapped file does not decode and the texture shows as the viewer's grey placeholder), progression LRCP, 5 decomposition levels (fewer for an image too small for them), 64 by 64 code blocks, 5 quality layers,
+        /// one tile, the red, green and blue colour-transformed and the alpha, if the bitmap is not opaque, the fourth component. Lossless is the reversible 5/3 filter; otherwise the irreversible 9/7 at
+        /// <see cref="DefaultLossyBitsPerPixel"/>. The same bitmap gives the same bytes every time.
         /// </summary>
         public static byte[] Encode(SKBitmap bitmap, bool lossless)
         {
-            return lossless ? bitmap.EncodeToJ2KLossless() : bitmap.EncodeToJ2KHighQuality();
+            return lossless ? EncodeLayout(bitmap, 0) : EncodeLayout(bitmap, DefaultLossyBitsPerPixel);
+        }
+
+        /// <summary>
+        /// Encodes as <see cref="Encode(SKBitmap, bool)"/> does, lossy (the irreversible 9/7), with the whole file limited to <paramref name="bitsPerPixel"/> bits for each pixel (all components together:
+        /// 4 is about one bit short of a 24 bit picture kept near-lossless for smooth content).
+        /// </summary>
+        public static byte[] EncodeLossy(SKBitmap bitmap, double bitsPerPixel)
+        {
+            if (!(bitsPerPixel > 0))
+                throw new ArgumentOutOfRangeException(nameof(bitsPerPixel), "a lossy rate is above zero; lossless is Encode(bitmap, true)");
+            return EncodeLayout(bitmap, bitsPerPixel, 0);
+        }
+
+        public static byte[] EncodeLossy(SKBitmap bitmap, double bitsPerPixel, float step)
+        {
+            return EncodeLayout(bitmap, bitsPerPixel, step);
+        }
+
+        private static byte[] EncodeLayout(SKBitmap bitmap, double bitsPerPixel, float step = 0)
+        {
+            if (bitmap == null)
+                throw new ArgumentNullException(nameof(bitmap));
+
+            bool lossless = bitsPerPixel <= 0;
+
+            // A level halves the image, so an image of 16 pixels has four at most; the viewer's own encoder does the same for a small image.
+            int smallest = Math.Max(1, Math.Min(bitmap.Width, bitmap.Height));
+            int levels = Math.Max(1, Math.Min(ViewerLevels, (int)Math.Floor(Math.Log2(smallest))));
+
+            // The rate of each layer, cumulative, in bits per pixel: the whole rate, and fractions of it down to a sixteenth, so that a fetch of the first part of the file is the picture at low quality.
+            // Lossless has no rate: its layers are fixed rates, and a last layer takes the rest.
+            float[] layers;
+            if (lossless)
+            {
+                layers = new[] { 0.5f, 1f, 2f, 3f };   // the encoder adds the layer that holds everything else: five in all for a picture that needs more than three bits a pixel
+            }
+            else
+            {
+                layers = new float[ViewerLayers];
+                for (int i = 0; i < ViewerLayers; i++)
+                    layers[i] = (float)(bitsPerPixel / (1 << (ViewerLayers - 1 - i)));
+            }
+
+            CoreJ2K.Configuration.J2KEncoderConfiguration config = new CoreJ2K.Configuration.J2KEncoderConfiguration()
+                .WithFileFormat(false)
+                .WithProgression(p => p.WithOrder(CoreJ2K.Configuration.ProgressionOrder.LRCP).WithQualityLayers(layers))
+                .WithWavelet(w => (lossless ? w.UseReversible53() : w.UseIrreversible97()).WithDecompositionLevels(levels))
+                .WithCodeBlocks(c => c.SetSize(ViewerBlockSide, ViewerBlockSide));
+            if (lossless)
+                config = config.WithLossless();
+            else
+                config = config.WithBitrate((float)bitsPerPixel);
+            if (step > 0 && !lossless)
+                config = config.WithQuantization(q => q.WithBaseStepSize(step));
+
+            return bitmap.EncodeToJ2K(config);
         }
 
         /// <summary>

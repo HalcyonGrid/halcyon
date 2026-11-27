@@ -19,7 +19,7 @@ A unit test (`tests/Halcyon.StarterOutfit.Tests`, `TheCheckedInFilesAreWhatARege
 | File | What it is |
 | --- | --- |
 | `bin/assets/StarterOutfitAssetSet/starter_shape.dat`, `starter_skin.dat`, `starter_hair.dat`, `starter_eyes.dat`, `starter_shirt.dat`, `starter_pants.dat` | The six wearables, in the viewer's text format (`LLWearable version 22`): name, permissions, type, every visual parameter's value, the texture ids |
-| `bin/assets/StarterOutfitAssetSet/starter_shirt.jp2`, `starter_pants.jp2` | The two clothing textures, 512 x 512, JPEG 2000 (the framework's one entry point, `Halcyon.Framework.J2K`) |
+| `bin/assets/StarterOutfitAssetSet/starter_shirt.jp2`, `starter_pants.jp2` | The two clothing textures, 512 x 512, JPEG 2000 as a bare codestream (the framework's one entry point, `Halcyon.Framework.J2K`) |
 | `bin/assets/StarterOutfitAssetSet/StarterOutfitAssetSet.xml` | The asset set listing: id, name, type and file of each. `bin/assets/AssetSets.xml` names it, so the first region to start against an empty asset store loads it |
 | `bin/inventory/InitialOutfitsLibrary/InitialOutfitsLibraryItems.xml` | The library items of `Initial Outfits/Default`: one per wearable, the wearable type in `flags`. The folders file next to it is written by hand and does not change |
 
@@ -116,7 +116,7 @@ generator (value noise from an integer hash), no clock, so a regeneration writes
 - **Not done**: shoes and underwear (the dressing code takes them as further items; adding them is a pair of wearables, a pair of textures and two library entries, and changes the counts in the tests that count an outfit's items: 6
   wearables, 12 links, 22 folders, 18 items); vertical seams and pockets (their place on the layout needs a viewer to find); a shirt or trousers alpha.
 
-The two textures are encoded lossy (the framework's high-quality setting, about 130 KB each) and the bytes can depend on the JPEG 2000 encoder (CoreJ2K, pinned in `Directory.Packages.props`) and on the
+The two textures are encoded lossy (the framework's one entry point at its default rate, a bare codestream in the layout a viewer decodes: LRCP, 5 levels, 64 by 64 blocks, 5 layers, [docs/aperture/api.md](aperture/api.md#the-jpeg-2000-layout-a-viewer-reads); 39 and 66 KB; they were JP2 files, which a viewer cannot decode, until revision 2) and the bytes can depend on the JPEG 2000 encoder (CoreJ2K, pinned in `Directory.Packages.props`) and on the
 platform's floating-point library. So the "checked in equals a regeneration" checks (the unit test and `starter-outfit:check`) compare the textures by their **decoded pixels** (the same size, no channel more than
 4 levels of 255 apart, mean difference at most 0.25: rounding noise of the coder passes, any change of a colour, a cut position or a weave number does not) and the text files byte for byte. A test that two
 regenerations in one process write the same bytes keeps the generator deterministic. The text files must be checked out with LF line endings (a regeneration writes LF): `.gitattributes` pins the generated files

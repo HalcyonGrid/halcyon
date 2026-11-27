@@ -111,7 +111,7 @@ library inventory), not build output; `database/` holds the MySQL schema dumps.
 7. **No asset caching in the simulator.** Assets are read and written through
    `Halcyon.Framework.AssetStore` (Chattel). Do not add a cache of assets, or of
    "asset not found", in front of it; see ADR assets/0002.
-8. **One JPEG 2000 entry point.** Use `Halcyon.Framework.J2K`. Images are
+8. **One JPEG 2000 entry point.** Use `Halcyon.Framework.J2K`: its `Encode` writes the bare LRCP codestream a viewer decodes (a JP2 file, which the CoreJ2K helpers write by default, does not decode in a viewer: [docs/aperture/api.md](docs/aperture/api.md#the-jpeg-2000-layout-a-viewer-reads), `TextureLayoutGuardTests`). Images are
    SkiaSharp; `System.Drawing.Color`/`Point`/`Rectangle` are fine, GDI+
    (`Bitmap`, `Graphics`) is not available on Linux and must not come back.
 9. **Legacy files have mixed line endings and BOMs.** Preserve what a file
