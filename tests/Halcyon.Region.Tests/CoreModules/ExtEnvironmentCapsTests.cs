@@ -157,9 +157,30 @@ namespace Halcyon.Region.Tests.CoreModules
         }
 
         [Test]
-        public void AnEstateManagerWhoIsNotAGodMayChangeAParcelWhileTheRegionAllowsParcelEnvironments()
+        public void AnEstateManagerWithNoRightOnTheParcelIsRefusedItThroughTheViewerAsItIsByScript()
         {
-            Assert.That(Status(For(m_manager).Set(Parcel, Body("Manager's parcel day"))), Is.EqualTo(HttpStatusCode.OK));
+            // Brief 98, measured in Second Life: every control of About Land > Environment is disabled for an estate manager who is no more than a member of the owning group.
+            CapsAnswer set = For(m_manager).Set(Parcel, Body("Manager's parcel day"));
+            Assert.That(Status(set), Is.EqualTo(HttpStatusCode.Forbidden));
+            Assert.That(set.Body, Does.Contain("may not change the environment of this parcel"));
+            Assert.That(Status(For(m_manager).Reset(Parcel)), Is.EqualTo(HttpStatusCode.Forbidden));
+            Assert.That(Status(For(m_estateOwner).Set(Parcel, Body("Estate owner's day"))), Is.EqualTo(HttpStatusCode.Forbidden));
+            Assert.That(m_state.ParcelVersion(m_land.GlobalID), Is.EqualTo(EnvironmentState.UnsetVersion), "nothing was stored");
+
+            GroupOwns(m_manager, 0);
+            Assert.That(Status(For(m_manager).Set(Parcel, Body("Member's day"))), Is.EqualTo(HttpStatusCode.Forbidden), "group-owned land, a member with no power");
+        }
+
+        [Test]
+        public void AnEstateManagerWhoOwnsTheParcelOrHoldsPowerFortySixChangesIt()
+        {
+            m_land.OwnerID = m_manager;
+            Assert.That(Status(For(m_manager).Set(Parcel, Body("Mine"))), Is.EqualTo(HttpStatusCode.OK));
+
+            UUID member = UUID.Random();
+            m_scene.RegionInfo.EstateSettings.AddEstateManager(member);
+            GroupOwns(member, 1UL << 46);
+            Assert.That(Status(For(member).Set(Parcel, Body("The group's"))), Is.EqualTo(HttpStatusCode.OK));
         }
 
         [Test]

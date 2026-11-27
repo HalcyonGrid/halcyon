@@ -185,7 +185,7 @@ namespace Halcyon.Region.CoreModules.World.Estate
         /// <b>once</b> through the asset store, a material when stored with type 57), then:
         /// <list type="bullet">
         /// <item><b>all textures</b>: today's behaviour exactly, per entry; then the material set and its overrides are cleared (whatever the ids: brief 95) and the manager is told, when there was something to clear;</item>
-        /// <item><b>all four materials</b>, every one passing the asset rule for land (<see cref="MaterialAssetUse.MayNameOnLand"/>): the set is stored (nothing is written for the set the region
+        /// <item><b>all four materials</b>, every one stored, of type 57 and passing the checker (<see cref="MaterialAssetUse.MayNameOnLand"/>; no inventory or copy test, as the legacy texture path has none: brief 98): the set is stored (nothing is written for the set the region
         /// already has; the overrides are kept);</item>
         /// <item><b>anything else</b> (a mixture, fewer than four slots, a refused id, a read that failed: an outage must not turn four materials into four "textures" over the legacy slots): the
         /// whole message is refused, nothing changes, and the manager is told with a fixed phrase that says nothing of whether an id exists.</item>
@@ -280,9 +280,8 @@ namespace Halcyon.Region.CoreModules.World.Estate
                 bool allowed;
                 try
                 {
-                    MaterialAssetUse use = m_scene.NewTerrainMaterialAssetUse(remoteClient.AgentId, probe);
-                    IReadOnlyCollection<UUID> held = current ?? new UUID[0];
-                    allowed = ids.All(id => use.MayNameOnLand(id, held));
+                    MaterialAssetUse use = m_scene.NewTerrainMaterialAssetUse(probe);
+                    allowed = ids.All(use.MayNameOnLand);
                 }
                 catch (Exception e)
                 {

@@ -41,8 +41,10 @@ namespace Halcyon.Region.CoreModules.World.LightShare
     {
         /// <summary>
         /// May <paramref name="user"/> change the environment of the region (<paramref name="parcel"/> null) or of that parcel? A region's: an estate manager (the estate owner, a god). A parcel's: a god always,
-        /// as the viewers have it (<c>LLEnvironment::canAgentUpdateParcelEnvironment</c>); anyone else only while the region allows parcel environments, and then the parcel's owner, a member of the owning
-        /// group with the land-environment power (group power 46), or an estate manager. For a script <paramref name="user"/> is the script's owner (the group, for an object deeded to one).
+        /// as the viewers have it (<c>LLEnvironment::canAgentUpdateParcelEnvironment</c>); anyone else only while the region allows parcel environments, and then the parcel's owner or a member of the owning
+        /// group with the land-environment power (group power 46): <b>no estate-manager clause</b>, so an estate manager changes a parcel only when one of those holds for them (measured in Second Life, brief 98:
+        /// an estate manager who is a plain member of the owning group has every control disabled, and a script of theirs is refused). <c>Permissions.CanEditParcel</c>, which every other parcel rule uses, has that
+        /// clause, so this asks <c>CanEditParcelAsOwner</c>. For a script <paramref name="user"/> is the script's owner (the group, for an object deeded to one).
         /// </summary>
         public static bool MayChange(Scene scene, bool allowParcelOverride, UUID user, ILandObject parcel)
         {
@@ -54,7 +56,7 @@ namespace Halcyon.Region.CoreModules.World.LightShare
                 return true;
             if (!allowParcelOverride)
                 return false;
-            return scene.Permissions.CanEditParcel(user, parcel, (GroupPowers)ExtEnvironmentModule.LandEnvironmentPower);
+            return scene.Permissions.CanEditParcelAsOwner(user, parcel, (GroupPowers)ExtEnvironmentModule.LandEnvironmentPower);
         }
     }
 

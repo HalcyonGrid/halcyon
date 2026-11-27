@@ -144,6 +144,7 @@ namespace Halcyon.Region.CoreModules.World.Permissions
             m_scene.Permissions.OnDeleteObject += CanDeleteObject;
             m_scene.Permissions.OnEditObject += CanEditObject;
             m_scene.Permissions.OnEditParcel += CanEditParcel;
+            m_scene.Permissions.OnEditParcelAsOwner += CanEditParcelAsOwner;
             m_scene.Permissions.OnInstantMessage += CanInstantMessage;
             m_scene.Permissions.OnInventoryTransfer += CanInventoryTransfer; //NOT YET IMPLEMENTED
             m_scene.Permissions.OnIssueEstateCommand += CanIssueEstateCommand; //FULLY IMPLEMENTED
@@ -955,6 +956,21 @@ namespace Halcyon.Region.CoreModules.World.Permissions
             if (parcel == null)
                 return false;
 
+            if (ParcelOwnerOrGroupPower(user, parcel, groupPowers))
+                return true;
+
+            if (m_scene.IsEstateManager(user))
+                return true;
+
+            if (IsGodUser(user))
+                return true;
+
+            return false;
+        }
+
+        /// <summary>The part of <see cref="GenericParcelOwnerPermission"/> that is about the parcel itself: its owner, or a member of the owning group with the power. No estate-manager and no god clause.</summary>
+        private bool ParcelOwnerOrGroupPower(UUID user, ILandObject parcel, ulong groupPowers)
+        {
             // First the simple check, calling context matches the land owner.
             // This also includes group-deeded objects on group-deeded land.
             if (parcel.landData.OwnerID == user)
@@ -981,12 +997,6 @@ namespace Halcyon.Region.CoreModules.World.Permissions
                         return true;
                 }
             }
-
-            if (m_scene.IsEstateManager(user))
-                return true;
-
-            if (IsGodUser(user))
-                return true;
 
             return false;
         }
@@ -1167,6 +1177,15 @@ namespace Halcyon.Region.CoreModules.World.Permissions
             if (m_bypassPermissions) return m_bypassPermissionsValue;
 
             return GenericParcelOwnerPermission(user, parcel, (ulong)p);
+        }
+
+        /// <summary>Owner or group power only: what <c>CanEditParcel</c> says without its estate-manager and god clauses (<see cref="ScenePermissions.CanEditParcelAsOwner"/>).</summary>
+        private bool CanEditParcelAsOwner(UUID user, ILandObject parcel, GroupPowers p, Scene scene)
+        {
+            DebugPermissionInformation(MethodInfo.GetCurrentMethod().Name);
+            if (m_bypassPermissions) return m_bypassPermissionsValue;
+
+            return parcel != null && ParcelOwnerOrGroupPower(user, parcel, (ulong)p);
         }
 
         /// <summary>

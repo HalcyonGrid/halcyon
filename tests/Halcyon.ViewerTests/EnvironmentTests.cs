@@ -356,8 +356,10 @@ namespace Halcyon.IntegrationTests.Viewer
                 {
                     Assert.That(manager.RegionFlags & (1u << 9), Is.Not.EqualTo(0u), "the handshake announces REGION_FLAGS_ALLOW_ENVIRONMENT_OVERRIDE, which enables a parcel's Environment tab");
 
-                    Environment(await manager.Put(new OSDMap { ["day_cycle"] = NamedDay("Manager's parcel day") }, query));
-                    Assert.That(((OSDMap)Environment(await second.Get(query))["day_cycle"])["name"].AsString(), Is.EqualTo("Manager's parcel day"));
+                    // Brief 98: an estate manager has no right on a parcel that is not theirs (no estate-manager clause for a parcel), switch on or off; only a god, its owner or a group power does.
+                    Assert.That((await manager.Put(new OSDMap { ["day_cycle"] = NamedDay("Manager's parcel day") }, query)).Status, Is.EqualTo(HttpStatusCode.Forbidden));
+                    Environment(await god.Put(new OSDMap { ["day_cycle"] = NamedDay("A god's first parcel day") }, query));
+                    Assert.That(((OSDMap)Environment(await second.Get(query))["day_cycle"])["name"].AsString(), Is.EqualTo("A god's first parcel day"));
 
                     int infos = second.RegionInfos;
                     await SetParcelEnvironmentsAllowed(manager, false);
@@ -376,7 +378,7 @@ namespace Halcyon.IntegrationTests.Viewer
                     await SetParcelEnvironmentsAllowed(manager, true);
                     Assert.That(((OSDMap)Environment(await second.Get(query))["day_cycle"])["name"].AsString(), Is.EqualTo("A god's parcel day"), "switched back on, the parcel's environment is shown again");
                     Assert.That(manager.RegionFlags & (1u << 9), Is.Not.EqualTo(0u));
-                    Environment(await manager.Delete(query));
+                    Assert.That((await manager.Delete(query)).Status, Is.EqualTo(HttpStatusCode.Forbidden), "switched on again, still no right on a parcel that is not theirs");
                 }
                 finally
                 {

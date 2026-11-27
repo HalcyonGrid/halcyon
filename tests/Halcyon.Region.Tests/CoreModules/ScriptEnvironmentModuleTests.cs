@@ -419,9 +419,23 @@ namespace Halcyon.Region.Tests.CoreModules
         }
 
         [Test]
-        public void AnEstateManagerWhoIsNotTheParcelsOwnerMayChangeTheParcel()
+        public void AnEstateManagerWhoIsNotTheParcelsOwnerNorHoldsPowerFortySixMayNotChangeTheParcel()
         {
             GiveTheParcelADay();
+
+            Assert.That(Set(m_manager, m_scriptA, OnParcel, EnvironmentRule.SKY_GAMMA, 7f), Is.EqualTo(EnvironmentStatus.NoPermissions));
+            Assert.That(Gamma(OnParcel), Is.Not.EqualTo(7));
+            Assert.That(Set(m_manager, m_scriptA, Region, EnvironmentRule.SKY_GAMMA, 7f), Is.EqualTo(EnvironmentStatus.Ok), "the region's own is still theirs");
+        }
+
+        [Test]
+        public void AnEstateManagerWhoHoldsPowerFortySixInTheOwningGroupMayChangeTheParcel()
+        {
+            GiveTheParcelADay();
+            m_land.GroupID = m_group;
+            m_land.IsGroupOwned = true;
+            m_land.OwnerID = m_group;
+            m_groups.GetMembershipData(m_manager).Returns(new[] { new GroupMembershipData { GroupID = m_group, GroupPowers = ExtEnvironmentModule.LandEnvironmentPower } });
 
             Assert.That(Set(m_manager, m_scriptA, OnParcel, EnvironmentRule.SKY_GAMMA, 7f), Is.EqualTo(EnvironmentStatus.Ok));
         }

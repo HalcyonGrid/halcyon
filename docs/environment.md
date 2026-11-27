@@ -91,6 +91,10 @@ So Halcyon: after a **region** change it re-sends `RegionInfo` to every agent (t
 - The **region**'s environment is changed by a god or an estate manager (the estate owner included).
 - A **parcel**'s is changed by a god (always: `canAgentUpdateParcelEnvironment` returns true for a god before it looks at the flag), or, **while the region's override flag is on**, by anyone who is allowed to
   change the parcel: its owner, or a member of the owning group with the land-environment power. With the flag **off** the viewer offers it to nobody but a god.
+- **An estate manager has no right on a parcel as such** (**Measured** in Second Life, 2026-11-27, on group-owned land, by an estate manager who was a plain member of the owning group with a role that lacks "Modify
+  environment settings and day cycle"): with the estate's parcel switch off, About Land > Environment showed only the viewer's line "The estate manager does not allow changing parcel environments in this region"; with it
+  on, the values were shown and **every control was disabled**, and an estate manager's script was refused (`-9`). So Halcyon has **no estate-manager clause for a parcel's environment** (below). A parcel owned by a
+  resident rather than a group has **not been measured**; it follows the same rule.
 - Everybody may **read** a region's or a parcel's environment: it is what they see.
 
 ### Which assets a set may name
@@ -126,7 +130,7 @@ the whole flags word back; LibreMetaverse names the bit `NullLayer`). Halcyon re
   `RegionAllowEnvironmentOverride` too).
 - **It is stored per region**, in the region's `region_environment` row (`allow_parcel_override`, true until someone clears it; a region with no row yet gets one with no day cycle of its own, so the version does not
   rise, and that row does **not** stop the one-time conversion of the region's legacy Windlight row at the next start: only a row that holds a day cycle or has been changed does). Viewers show the checkbox as an estate setting; in Halcyon each region of an estate has its own, set from whichever region the manager is standing in. No schema change.
-- **While it is off** (the reviewer's recommendation, adopted as the owner's decision): a parcel's environment is **refused for everybody but a god** (an estate manager included, as the viewer's own rule has it) and **hidden**: a
+- **While it is off** (the reviewer's recommendation, adopted as the owner's decision): a parcel's environment is **refused for everybody but a god** (an estate manager included, as the viewer's own rule has it, and an owner too) and **hidden**: a
   read of a parcel answers as if it had none of its own (no day cycle, the unset version) and its `ParcelProperties` carries the unset version, so a viewer shows the region's. The parcel's row is kept; switching the
   switch back on shows it again. The region's own environment is the estate manager's whatever the switch says.
 - An older viewer that rebuilds the flags word from the bits it knows would clear the bit with any other estate change; the viewers read here send back what they were given.
@@ -293,8 +297,10 @@ a region's or a parcel's environment**):
 | Scope | Allowed |
 | --- | --- |
 | the region (`<-1,-1,z>`) | an estate manager, the estate owner, a god |
-| a parcel | a god always; anyone else only **while the region allows parcel environments**: the parcel's owner, a member of the owning group with the land-environment power (group power 46), an estate manager. A script **deeded to the group** that owns the parcel acts as the group (the owner is the group; see below) |
+| a parcel | a god always; anyone else only **while the region allows parcel environments**: the parcel's owner, or a member of the owning group with the land-environment power (group power 46). **An estate manager only when one of those holds for them** (an estate manager who owns the parcel, or holds power 46 in the owning group, may; one who is neither may not: **Measured** on group-owned land, not measured on resident-owned land, which follows the same rule). A script **deeded to the group** that owns the parcel acts as the group (the owner is the group; see below) |
 | the switch off | a god only; the owner and an estate manager are refused |
+
+The parcel rule is not `Permissions.CanEditParcel`, which every other parcel rule (land options, bans, and so on) uses and which gives an estate manager the run of every parcel: `EnvironmentPermission.MayChange` asks `Permissions.CanEditParcelAsOwner` (the owner or the group power, and nothing else) and checks a god itself.
 
 **A member of the owning group needs no active agent in the region.** (The wiki says the owner "has an active agent in the sim"; Halcyon does not require it.) With the owner in the region the viewer's own group powers are used; with the
 owner **logged out, elsewhere, or a group** the permissions module asks the groups service who the owner is a member of and with which powers. A group-owned parcel's check for an owner that is **not a member** therefore **fails

@@ -150,6 +150,23 @@ namespace Halcyon.Region.Tests.Terrain
             return asset.FullID;
         }
 
+        /// <summary>
+        /// An id the store answers with a type 57 asset whose bytes the checker refuses (the store itself refuses to write one, so it is what an asset from before the store checked, or one written outside
+        /// a region, would be): the terrain read is made to answer it. Replaces the read for every id, so a test that also sets <c>TerrainAssetRead</c> sets it after.
+        /// </summary>
+        private UUID StoreInvalidMaterial()
+        {
+            AssetBase bad = new AssetBase { FullID = UUID.Random(), Name = "bad material", Type = (sbyte)AssetType.Material, Data = new byte[] { 1, 2, 3, 4, 5 } };
+            m_scene.TerrainAssetRead = id =>
+            {
+                if (id == bad.FullID)
+                    return bad;
+                m_scene.CommsManager.AssetCache.TryGetAsset(id, AssetRequestInfo.InternalRequest(), out AssetBase asset);
+                return asset;
+            };
+            return bad.FullID;
+        }
+
         private UUID StoreTexture()
         {
             AssetBase asset = new AssetBase { FullID = UUID.Random(), Name = "texture", Type = (sbyte)AssetType.Texture, Data = new byte[] { 1, 2, 3, 4 } };
@@ -271,15 +288,16 @@ namespace Halcyon.Region.Tests.Terrain
         // ---- all materials
 
         [Test]
-        public void FourOfTheManagersOwnMaterialsWithCopyBecomeTheSetWithFourAssetReadsAndOneInventoryRead()
+        public void FourStoredMaterialsBecomeTheSetWithFourAssetReadsAndNoInventoryRead()
         {
             UUID[] ids = OwnMaterials(CopyOnly);
 
             Send(m_manager, ids);
 
-            Assert.That(m_scene.TerrainMaterials.Ids(), Is.EqualTo(ids), "copy is enough: modify and transfer are not required");
+            Assert.That(m_scene.TerrainMaterials.Ids(), Is.EqualTo(ids));
             Assert.That(m_scene.StoredMaterialReads, Is.EqualTo(4));
-            m_inventory.Received(1).GetAllFolders(m_manager);
+            m_inventory.DidNotReceive().GetAllFolders(Arg.Any<UUID>());   // brief 98: the manager's inventory is not asked about a terrain material
+            m_inventory.DidNotReceive().GetItemsInFolders(Arg.Any<IEnumerable<UUID>>());
             Assert.That(Client(m_manager).Alerts, Is.Empty);
             Assert.That(m_store.LoadTerrainMaterials(m_regionId).Materials, Is.EqualTo(ids));
         }
@@ -350,29 +368,44 @@ namespace Halcyon.Region.Tests.Terrain
             Assert.That(m_store.RegionSettingsStores, Is.EqualTo(settings));
         }
 
+        // Brief 98 (owner decision 2026-11-27, "for now"): no inventory or copy check on a terrain material, as the legacy texture path has none. These replace three tests that pinned the old refusal:
+        // AMaterialTheManagerHasNoCopyOfIsRefusedWholeWithTheFixedAlertAndNoId and AStoredMaterialThatIsNotInTheManagersInventoryIsRefused (now these two), and Brief95ANoCopyMaterialThatIsNotAlreadyShownIsRefused...
         [Test]
-        public void AMaterialTheManagerHasNoCopyOfIsRefusedWholeWithTheFixedAlertAndNoId()
+        public void ANoCopyMaterialAppliesToTheTerrain()
         {
             UUID[] good = OwnMaterials();
             UUID noCopy = OwnMaterial((uint)(PermissionMask.Modify | PermissionMask.Transfer));
+            UUID noPermissions = OwnMaterial(0);
 
-            Send(m_manager, good[0], good[1], good[2], noCopy);
+            Send(m_manager, good[0], good[1], noCopy, noPermissions);
 
-            Assert.That(m_scene.TerrainMaterials.HasMaterials, Is.False);
-            Assert.That(Client(m_manager).Alerts, Is.EqualTo(new[] { CouldNotBeSet }));
-            Assert.That(Client(m_manager).Alerts.Single(), Does.Not.Contain(noCopy.ToString()));
+            Assert.That(m_scene.TerrainMaterials.Ids(), Is.EqualTo(new[] { good[0], good[1], noCopy, noPermissions }));
+            Assert.That(Client(m_manager).Alerts, Is.Empty);
         }
 
         [Test]
-        public void AStoredMaterialThatIsNotInTheManagersInventoryIsRefused()
+        public void AStoredMaterialThatIsNotInTheManagersInventoryAppliesToTheTerrainAsAnyTextureIdWould()
         {
             UUID[] ids = OwnMaterials();
             UUID foreign = StoreMaterial();
 
             Send(m_manager, ids[0], ids[1], ids[2], foreign);
 
+            Assert.That(m_scene.TerrainMaterials.Ids(), Is.EqualTo(new[] { ids[0], ids[1], ids[2], foreign }));
+            Assert.That(Client(m_manager).Alerts, Is.Empty);
+        }
+
+        [Test]
+        public void AMaterialThatFailsTheCheckerIsStillRefusedWholeWithTheFixedAlertAndNoId()
+        {
+            UUID[] good = OwnMaterials();
+            UUID invalid = StoreInvalidMaterial();
+
+            Send(m_manager, good[0], good[1], good[2], invalid);
+
             Assert.That(m_scene.TerrainMaterials.HasMaterials, Is.False);
             Assert.That(Client(m_manager).Alerts, Is.EqualTo(new[] { CouldNotBeSet }));
+            Assert.That(Client(m_manager).Alerts.Single(), Does.Not.Contain(invalid.ToString()));
         }
 
         [Test]
@@ -391,7 +424,7 @@ namespace Halcyon.Region.Tests.Terrain
         [Test]
         public void EveryRefusalIsTheOneFixedAlertWhateverTheReason()
         {
-            // The alert carries no id and no reason: an id that is not stored, a stored material the manager has no right to, a texture among materials, too few slots, a slot out of range and an
+            // The alert carries no id and no reason: an id that is not stored, a material that fails the checker, a texture among materials, too few slots, a slot out of range and an
             // asset read that failed are told apart by nothing the manager is shown. (What a mixed message does with a probe id is the next test, and is the one thing that does tell.)
             UUID[] own = OwnMaterials();
             List<string> alerts = new List<string>();
@@ -403,7 +436,7 @@ namespace Halcyon.Region.Tests.Terrain
             }
 
             Refused(() => Send(m_manager, own[0], own[1], own[2], UUID.Random()));
-            Refused(() => Send(m_manager, own[0], own[1], own[2], StoreMaterial()));
+            Refused(() => Send(m_manager, own[0], own[1], own[2], StoreInvalidMaterial()));
             Refused(() => Send(m_manager, own[0], own[1], own[2], StoreTexture()));
             Refused(() => Send(m_manager, own[0], own[1], own[2]));
             Refused(() => Client(m_manager).RaiseTerrainDetailTextures(new List<KeyValuePair<int, UUID>> { new KeyValuePair<int, UUID>(7, own[0]) }));
@@ -498,7 +531,7 @@ namespace Halcyon.Region.Tests.Terrain
             Assert.That(Client(m_manager).Alerts, Is.Empty, "an id that is not stored: saved, silently");
             Send(m_manager, textures[0], textures[1], textures[2], StoreTexture());          // a texture
             Assert.That(Client(m_manager).Alerts, Is.Empty, "a texture: saved, silently");
-            Send(m_manager, textures[0], textures[1], textures[2], StoreMaterial());         // a stored material the manager has no right to
+            Send(m_manager, textures[0], textures[1], textures[2], StoreMaterial());         // a stored material
             Assert.That(Client(m_manager).Alerts, Is.EqualTo(new[] { CouldNotBeSet }), "a stored material: the one fixed alert");
         }
 
@@ -778,9 +811,7 @@ namespace Halcyon.Region.Tests.Terrain
             Assert.That(Client(m_manager).Alerts, Is.Empty, "nothing was cleared, so nothing is said");
         }
 
-        // The no-copy rule (ADR 0043 point 4): the viewer sends asset ids, never item ids, so the region can name an item only by the asset it holds. Rule 2 names an asset the region's current set
-        // already holds, with no look at the manager's inventory (a second manager who owns none of the materials must be able to press Apply after editing the heights). These two pin what the rule
-        // is, so that the walk line "a material the manager has no copy of" is tried with a material the region does not already show.
+        // The no-copy rule of ADR 0043 point 4 is withdrawn for land (brief 98): a material the region already shows is reapplied whatever its item has since lost, and so is any other stored material.
         [Test]
         public void Brief95AMaterialTheRegionAlreadyShowsIsReappliedEvenWhenItsItemHasSinceLostCopy()
         {
@@ -792,22 +823,8 @@ namespace Halcyon.Region.Tests.Terrain
 
             Send(m_manager, mats[0], mats[1], mats[2], mats[3]);
 
-            Assert.That(Client(m_manager).Alerts, Is.Empty, "named by rule 2: the region already shows the asset");
+            Assert.That(Client(m_manager).Alerts, Is.Empty);
             Assert.That(m_scene.TerrainMaterials.Ids(), Is.EqualTo(mats));
-        }
-
-        [Test]
-        public void Brief95ANoCopyMaterialThatIsNotAlreadyShownIsRefusedEvenWhenTheOtherThreeAre()
-        {
-            UUID[] mats = OwnMaterials();
-            Send(m_manager, mats);
-            UUID noCopy = OwnMaterial((uint)(PermissionMask.Modify | PermissionMask.Transfer));
-            Client(m_manager).Alerts.Clear();
-
-            Send(m_manager, noCopy, mats[1], mats[2], mats[3]);
-
-            Assert.That(Client(m_manager).Alerts, Is.EqualTo(new[] { CouldNotBeSet }));
-            Assert.That(m_scene.TerrainMaterials.Ids(), Is.EqualTo(mats), "the terrain stays as it was");
         }
 
         [Test]

@@ -125,6 +125,7 @@ namespace Halcyon.Region.Framework.Scenes
         public event IsGodHandler OnIsGod;
         public event HasGodLevelHandler OnHasGodLevel;
         public event EditParcelHandler OnEditParcel;
+        public event EditParcelHandler OnEditParcelAsOwner;
 //        public event SellParcelHandler OnSellParcel;
         public event AbandonParcelHandler OnAbandonParcel;
         public event ReclaimParcelHandler OnReclaimParcel;
@@ -676,6 +677,25 @@ namespace Halcyon.Region.Framework.Scenes
             {
                 Delegate[] list = handler.GetInvocationList();
                 foreach (EditParcelHandler h in list)
+                {
+                    if (h(user, parcel, p, m_scene) == false)
+                        return false;
+                }
+            }
+            return true;
+        }
+
+        /// <summary>
+        /// May <paramref name="user"/> edit the parcel as its owner would: the owner, or a member of the owning group holding <paramref name="p"/>, and nothing else? <see cref="CanEditParcel"/> also says yes to an
+        /// estate manager and to a god, for the many rules (land options, bans, and so on) that give an estate manager the run of every parcel; this does not, for the rule that does not (the parcel's environment:
+        /// <c>EnvironmentPermission</c>). The caller asks for a god itself.
+        /// </summary>
+        public bool CanEditParcelAsOwner(UUID user, ILandObject parcel, GroupPowers p)
+        {
+            EditParcelHandler handler = OnEditParcelAsOwner;
+            if (handler != null)
+            {
+                foreach (EditParcelHandler h in handler.GetInvocationList())
                 {
                     if (h(user, parcel, p, m_scene) == false)
                         return false;
