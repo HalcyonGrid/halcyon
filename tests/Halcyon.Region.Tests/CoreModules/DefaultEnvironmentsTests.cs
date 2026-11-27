@@ -24,7 +24,7 @@ namespace Halcyon.Region.Tests.CoreModules
             return Path.GetFullPath(Path.Combine(Path.GetDirectoryName(thisFile), "..", "..", "..", "bin", "assets"));
         }
 
-        /// <summary>The first release's set: its files are frozen (an asset store never replaces an asset), apart from the water, which is still the current one.</summary>
+        /// <summary>The first release's set: the version 1 sky and day cycle, kept under their ids (the water in it is still the current one). Version 1 was never in a release, so its texture ids follow the current sky's.</summary>
         private static string FirstDirectory() { return Path.Combine(Assets(), "EnvironmentAssetSet"); }
 
         /// <summary>The set of the current sky and day cycle, the viewers' five sky presets and the cloud noise.</summary>
@@ -129,6 +129,22 @@ namespace Halcyon.Region.Tests.CoreModules
         }
 
         [Test]
+        public void TheFirstReleasesSkyAndDayCycleNameHalcyonsOwnFiveTexturesToo()
+        {
+            // Version 1 was only ever on the development line of 10.0 (no release holds it), so it is not a frozen contract: it names the same five textures as the current sky. A grid that stored it
+            // before keeps its stored copy (an asset store never replaces by id); a grid that stores it now gets these.
+            int skies = 0;
+            foreach (string file in new[] { "clear-day-sky.llsd", "halcyon-day.llsd" })
+                foreach (var sky in SkiesOf(file, File.ReadAllBytes(Path.Combine(FirstDirectory(), file))))
+                {
+                    AssertOwnTextures(sky.Where, sky.Sky);
+                    skies++;
+                }
+
+            Assert.That(skies, Is.EqualTo(1 + 4), "the version 1 sky and the four skies of its day");
+        }
+
+        [Test]
         public void TheCurrentSettingsFilesAreWhatTheCodeGeneratesAndTheListNamesTheCodesIds()
         {
             string directory = PresetsDirectory();
@@ -184,7 +200,7 @@ namespace Halcyon.Region.Tests.CoreModules
             }
 
             Assert.That(File.ReadAllBytes(Path.Combine(FirstDirectory(), "calm-water.llsd")), Is.EqualTo(DefaultEnvironments.AssetBytesOf(SettingsKind.Water)), "the water did not change, so it is not given a new id");
-            Assert.That(File.ReadAllText(Path.Combine(FirstDirectory(), "clear-day-sky.llsd")), Does.Contain("dc4b9f0b-d008-45c6-96a4-01dd947ac621"), "frozen as it shipped");
+            Assert.That(File.ReadAllText(Path.Combine(FirstDirectory(), "clear-day-sky.llsd")), Does.Contain(DefaultEnvironments.CloudTexture.ToString()), "version 1 names the generated noise by Halcyon's own id, as the current sky does");
         }
 
         [Test]
