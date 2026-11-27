@@ -32,15 +32,15 @@ namespace Halcyon.Region.CoreModules.World.LightShare
         public static readonly UUID WaterAssetId = AssetId("water:calm:1");
         public static readonly UUID DayCycleAssetId = AssetId("daycycle:halcyon-day:2");
 
-        /// <summary>The textures the defaults point at are shipped with Halcyon (the texture asset sets and the presets set): the bloom and the moon, Halcyon's own cloud noise, and the viewers' water normal map and blank texture.</summary>
-        public static readonly UUID BloomTexture = new UUID("3c59f7fe-9dc8-47f9-8aaf-a9dd1fbc3bef");
-        public static readonly UUID CloudTexture = AssetId("texture:cloud-noise:1");
-
         /// <summary>
-        /// The id a viewer names for its own default cloud noise (<c>LLSettingsSky::GetDefaultCloudNoiseTextureId</c>): the viewer's built-in sky, a legacy sky it converts and a sky saved from Second Life all use it.
-        /// It is an identifier only; Halcyon answers it with <see cref="CloudTexture"/>'s image, which is Halcyon's own work (<see cref="SkyTextures"/>), the way the blank PBR material answers the viewers' own id.
+        /// The textures the defaults point at are shipped with Halcyon (the texture asset sets and the presets set), **all under Halcyon's own ids**: the star bloom, the halo, the rainbow, the cloud noise and the moon
+        /// (the sun has no texture, its id is null), plus the viewers' water normal map and blank texture. A viewer keeps one texture cache for every grid, keyed by the id alone, so a sky never names an id a viewer has
+        /// built in (a test holds every shipped sky and asset set to that): Halcyon's pictures would sit in the cache under another grid's id, and a built-in default sky would show them.
         /// </summary>
-        public static readonly UUID ViewerCloudTexture = new UUID("1dc1368f-e8fe-f02d-a08d-9d9f11c1af6b");
+        public static readonly UUID BloomTexture = AssetId("texture:star-bloom:1");
+        public static readonly UUID HaloTexture = AssetId("texture:halo:1");
+        public static readonly UUID RainbowTexture = AssetId("texture:rainbow:1");
+        public static readonly UUID CloudTexture = AssetId("texture:cloud-noise:1");
 
         public static readonly UUID MoonTexture = new UUID("ec4b9f0b-d008-45c6-96a4-01dd947ac621");
         public static readonly UUID WaterNormalMap = new UUID("822ded49-9a6c-f61c-cb89-6df54f42cdf4");
@@ -292,6 +292,8 @@ namespace Halcyon.Region.CoreModules.World.LightShare
                 ["type"] = OSD.FromString("sky"),
                 ["name"] = OSD.FromString(h.Name),
                 ["bloom_id"] = OSD.FromUUID(BloomTexture),
+                ["halo_id"] = OSD.FromUUID(HaloTexture),
+                ["rainbow_id"] = OSD.FromUUID(RainbowTexture),
                 ["cloud_id"] = OSD.FromUUID(CloudTexture),
                 ["moon_id"] = OSD.FromUUID(MoonTexture),
                 ["sun_id"] = OSD.FromUUID(UUID.Zero),

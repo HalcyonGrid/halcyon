@@ -1,15 +1,17 @@
 <Nini>
   <!--
-    Halcyon's current default sky and day cycle (version 2), the five skies of a viewer's World, Environment menu, and the seamless cloud noise their clouds are drawn from (docs/environment.md).
-    The settings files and the texture are GENERATED from src/Halcyon.Region/CoreModules/World/Environment (DefaultEnvironments.cs, SkyTextures.cs) by the test DefaultEnvironmentsTests (set
-    HALCYON_UPDATE_ENVIRONMENT_ASSETS=1 to rewrite them); the test fails when a file differs from the code or an id here differs from the code's. Everything here is Halcyon's own work.
+    Halcyon's current default sky and day cycle (version 2), the five skies of a viewer's World, Environment menu, and the textures they name: the seamless cloud noise, the star bloom, the halo and the
+    rainbow (docs/environment.md). The settings files and the textures are GENERATED from src/Halcyon.Region/CoreModules/World/Environment (DefaultEnvironments.cs, SkyTextures.cs) by the tests
+    DefaultEnvironmentsTests and SkyTexturesTests (set HALCYON_UPDATE_ENVIRONMENT_ASSETS=1 to rewrite them); a test fails when a file differs from the code or an id here differs from the code's.
+    Everything here is Halcyon's own work.
 
     The ids are fixed: Halcyon's own are made from a name inside a namespace and never change once shipped (an asset store never replaces an asset: a changed default takes a new name, and so a
-    new id). The five presets and the second cloud texture are stored under ids that are the viewer's own constants, which Halcyon cannot choose (a viewer loads them by those ids and says
-    "Could not load the settings for ... from the database" when the grid has nothing there); they are identifiers only, the content is ours.
+    new id). The five presets are stored under ids that are the viewer's own constants, which Halcyon cannot choose (a viewer loads them by those ids and says "Could not load the settings for ... from
+    the database" when the grid has nothing there); they are identifiers only, the content is ours. **No texture is stored under an id a viewer has built in**: every sky here names Halcyon's own ids for
+    all five of its textures, and ViewerBuiltInTextureIdsTests holds every asset set and settings asset to that.
 
     This is a set of its own, not an addition to EnvironmentAssetSet: a grid stores a set once, by its name in AssetSets.xml, so assets added to a set it already stored would never reach it.
-    A grid that overrides AssetSets.xml adds this set to its own.
+    A grid that overrides AssetSets.xml adds this set to its own. The moon is in TexturesAssetSet (moon.jp2, id ec4b9f0b-...).
   -->
   <Section Name="Halcyon Clear Day">
     <Key Name="assetID" Value="f3c17b89-6e71-5833-b1cd-992a5df4fa4a"/>
@@ -56,41 +58,30 @@
     <Key Name="fileName" Value="preset-midnight.llsd"/>
   </Section>
 
-  <!-- The cloud noise: under Halcyon's own id, which the skies above name, and under the id a viewer's built-in sky, a converted legacy sky and a sky saved from Second Life name. -->
+  <!-- The cloud noise: under Halcyon's own id, which the skies above name. -->
   <Section Name="Halcyon Cloud Noise">
     <Key Name="assetID" Value="b49c653b-99f8-530a-8980-788734103cea"/>
     <Key Name="name" Value="Halcyon Cloud Noise"/>
     <Key Name="assetType" Value="0"/>
     <Key Name="fileName" Value="cloud-noise.j2c"/>
   </Section>
-  <Section Name="Halcyon Cloud Noise (the viewers' default id)">
-    <Key Name="assetID" Value="1dc1368f-e8fe-f02d-a08d-9d9f11c1af6b"/>
-    <Key Name="name" Value="Halcyon Cloud Noise (the viewers' default id)"/>
-    <Key Name="assetType" Value="0"/>
-    <Key Name="fileName" Value="cloud-noise.j2c"/>
-  </Section>
 
-  <!--
-    The moon, the halo and the rainbow a viewer's built-in sky asks for by ids of its own, so that a viewer that shows its built-in sky, a converted legacy sky or a sky saved from Second Life finds them
-    here (the ids are identifiers; the images are not Linden Lab's). The halo and the rainbow are drawn by SkyTextures from nothing; the moon is one image of two discs, Luna's near side large and its far side
-    small, projected by SkyTextures.TwoMoons from NASA's CGI Moon Kit colour map, which is in the public domain (docs/asset-provenance.md has the source, the terms and the credit). The viewer's star bloom,
-    3c59f7fe-9dc8-47f9-8aaf-a9dd1fbc3bef, is in TexturesAssetSet, where it always was, now holding the glow SkyTextures draws.
-  -->
-  <Section Name="Halcyon Moon">
-    <Key Name="assetID" Value="d07f6eed-b96a-47cd-b51d-400ad4a1c428"/>
-    <Key Name="name" Value="Halcyon Moon"/>
+  <!-- The star bloom, the halo and the rainbow of the skies above, under Halcyon's own ids (DefaultEnvironments.BloomTexture, HaloTexture, RainbowTexture), drawn by SkyTextures from nothing. -->
+  <Section Name="Halcyon Star Bloom">
+    <Key Name="assetID" Value="22b8a443-20a6-52e1-9c6e-3b6ee897e5eb"/>
+    <Key Name="name" Value="Halcyon Star Bloom"/>
     <Key Name="assetType" Value="0"/>
-    <Key Name="fileName" Value="moon.j2c"/>
+    <Key Name="fileName" Value="bloom.j2c"/>
   </Section>
-  <Section Name="Halcyon Halo">
-    <Key Name="assetID" Value="12149143-f599-91a7-77ac-b52a3c0f59cd"/>
-    <Key Name="name" Value="Halcyon Halo"/>
+  <Section Name="Halcyon Sky Halo">
+    <Key Name="assetID" Value="6b75aad1-9104-5419-9b0e-5dfb90faa342"/>
+    <Key Name="name" Value="Halcyon Sky Halo"/>
     <Key Name="assetType" Value="0"/>
     <Key Name="fileName" Value="halo.j2c"/>
   </Section>
-  <Section Name="Halcyon Rainbow">
-    <Key Name="assetID" Value="11b4c57c-56b3-04ed-1f82-2004363882e4"/>
-    <Key Name="name" Value="Halcyon Rainbow"/>
+  <Section Name="Halcyon Sky Rainbow">
+    <Key Name="assetID" Value="fe784f4a-c6c3-57bf-933c-d5668547eb84"/>
+    <Key Name="name" Value="Halcyon Sky Rainbow"/>
     <Key Name="assetType" Value="0"/>
     <Key Name="fileName" Value="rainbow.j2c"/>
   </Section>

@@ -91,9 +91,9 @@ namespace Halcyon.Region.CoreModules.World.LightShare
             }
         }
 
-        #region The textures a viewer's built-in sky asks for by ids of its own
+        #region The halo, the rainbow, the star bloom and the moon of Halcyon's skies
 
-        // A viewer loads these by constants of its own (LLSettingsSky and LLEnvironment); Halcyon stores its own images under those ids (docs/asset-provenance.md). The halo, the rainbow and the bloom are drawn here
+        // A sky names these by Halcyon's own ids (DefaultEnvironments), never by an id a viewer has built in (docs/environment.md, docs/asset-provenance.md). The halo, the rainbow and the bloom are drawn here
         // from the pixel's position alone, with only addition, subtraction, multiplication, division and square roots (which every machine rounds alike), so the same code gives the same pixels everywhere.
 
         /// <summary>The size of the halo, the rainbow and the bloom.</summary>

@@ -32,7 +32,7 @@ namespace Halcyon.Framework
         /// <summary>The most frames a day cycle may hold (the settings asset check's <c>SettingsAsset.MaxFrames</c> takes its value from here, so the node limit and the check cannot drift apart).</summary>
         public const int MaxDayFrames = 300;
 
-        /// <summary>The nodes of the largest sky frame a viewer makes (232 measured), with room for a few keys it does not know.</summary>
+        /// <summary>The nodes of the largest sky frame a viewer makes (234 measured), with room for a few keys it does not know.</summary>
         public const int MaxFrameNodes = 250;
 
         /// <summary>The nodes of a day cycle around its frames: its tracks (5 of 56 keys, 3 nodes a key) and its own keys.</summary>
