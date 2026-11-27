@@ -200,5 +200,45 @@ namespace Halcyon.StarterOutfit.Tests
             for (int i = 0; i < Files.Count; i++)
                 Assert.That(again[i].Bytes, Is.EqualTo(Files[i].Bytes), Files[i].Path);
         }
+
+        /// <summary>
+        /// A viewer's JPEG 2000 reader opens a bare codestream and nothing else (its OpenJPEG wrapper creates a raw codestream decoder, so a JP2 file does not decode and the texture shows as the grey placeholder):
+        /// the textures are written, and checked in, as a bare codestream, LRCP, 5 levels, 64 by 64 blocks, 5 layers, the irreversible 9/7 (docs/aperture/api.md, "The JPEG 2000 layout a viewer reads").
+        /// </summary>
+        private static void AssertViewerLayout(byte[] bytes, string what)
+        {
+            Assert.That(bytes[..4], Is.EqualTo(new byte[] { 0xFF, 0x4F, 0xFF, 0x51 }), what + ": bare codestream");
+            Assert.That(J2KLayout.TryRead(bytes, out J2KLayout layout), Is.True, what);
+            Assert.That(layout.Wrapped, Is.False, what);
+            Assert.That(layout.Progression, Is.EqualTo(J2KProgression.LRCP), what);
+            Assert.That(layout.DecompositionLevels, Is.EqualTo(5), what);
+            Assert.That(layout.CodeBlockWidth, Is.EqualTo(64), what);
+            Assert.That(layout.CodeBlockHeight, Is.EqualTo(64), what);
+            Assert.That(layout.Layers, Is.EqualTo(5), what);
+            Assert.That(layout.Components, Is.EqualTo(3), what + ": opaque");
+            Assert.That(layout.Reversible, Is.False, what);
+            Assert.That(layout.Width, Is.EqualTo(512), what);
+            Assert.That(layout.Height, Is.EqualTo(512), what);
+            for (int discard = 0; discard <= 5; discard++)
+            {
+                Assert.That(J2K.TryDecodeReduced(bytes, discard, out int w, out int h), Is.True, what + " at discard " + discard);
+                Assert.That(w, Is.EqualTo(512 >> discard), what + " at discard " + discard);
+                Assert.That(h, Is.EqualTo(512 >> discard), what + " at discard " + discard);
+            }
+        }
+
+        [Test]
+        public void TheGeneratedTexturesAreInTheLayoutAViewerReads()
+        {
+            foreach (OutfitFile file in Files)
+                AssertViewerLayout(file.Bytes, file.Path);
+        }
+
+        [Test]
+        public void TheCheckedInTexturesAreInTheLayoutAViewerReadsToo()
+        {
+            foreach (string name in new[] { "starter_shirt.jp2", "starter_pants.jp2" })
+                AssertViewerLayout(System.IO.File.ReadAllBytes(Repo.FromRoot("bin", "assets", "StarterOutfitAssetSet", name)), name);
+        }
     }
 }

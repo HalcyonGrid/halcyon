@@ -5,49 +5,49 @@
     (docs/starter-outfit.md), so a regeneration writes the same ones.
   -->
   <Section Name="Starter Shape">
-    <Key Name="assetID" Value="4f066c35-efa5-54f9-b8aa-7c2911e32bb0"/>
+    <Key Name="assetID" Value="308b5b60-5c42-57b0-aa78-522c59e98e07"/>
     <Key Name="name" Value="Starter Shape"/>
     <Key Name="assetType" Value="13"/>
     <Key Name="fileName" Value="starter_shape.dat"/>
   </Section>
   <Section Name="Starter Skin">
-    <Key Name="assetID" Value="281bf22c-bfb8-5f00-b72e-48e3d01dfe7e"/>
+    <Key Name="assetID" Value="64c7dfd7-1528-57ee-944b-734ccf6fe610"/>
     <Key Name="name" Value="Starter Skin"/>
     <Key Name="assetType" Value="13"/>
     <Key Name="fileName" Value="starter_skin.dat"/>
   </Section>
   <Section Name="Starter Hair">
-    <Key Name="assetID" Value="96013094-0481-5d02-87df-edf28ee8a23f"/>
+    <Key Name="assetID" Value="737d975f-180a-5b8b-9508-56a56c34ce02"/>
     <Key Name="name" Value="Starter Hair"/>
     <Key Name="assetType" Value="13"/>
     <Key Name="fileName" Value="starter_hair.dat"/>
   </Section>
   <Section Name="Starter Eyes">
-    <Key Name="assetID" Value="0becc7fe-c93b-5ae0-8326-b11d3f46e5a1"/>
+    <Key Name="assetID" Value="2c7c8cf3-e8da-5557-b09e-1317d5addd3a"/>
     <Key Name="name" Value="Starter Eyes"/>
     <Key Name="assetType" Value="13"/>
     <Key Name="fileName" Value="starter_eyes.dat"/>
   </Section>
   <Section Name="Starter Shirt">
-    <Key Name="assetID" Value="0add46f6-be3d-5582-b008-ecf9f1986b60"/>
+    <Key Name="assetID" Value="a35f44fc-4aff-56f3-b3cb-a318ae4fe772"/>
     <Key Name="name" Value="Starter Shirt"/>
     <Key Name="assetType" Value="5"/>
     <Key Name="fileName" Value="starter_shirt.dat"/>
   </Section>
   <Section Name="Starter Trousers">
-    <Key Name="assetID" Value="07f244d7-4d3c-5229-87a5-4c87121dab88"/>
+    <Key Name="assetID" Value="01f81af6-6fc4-59e9-87ff-22221314337f"/>
     <Key Name="name" Value="Starter Trousers"/>
     <Key Name="assetType" Value="5"/>
     <Key Name="fileName" Value="starter_pants.dat"/>
   </Section>
   <Section Name="Starter Shirt Texture">
-    <Key Name="assetID" Value="328ea6e7-e26e-5c70-ba44-d2cb0fa7699e"/>
+    <Key Name="assetID" Value="6dd25584-e6ee-5e86-b3ba-d0675b048e88"/>
     <Key Name="name" Value="Starter Shirt Texture"/>
     <Key Name="assetType" Value="0"/>
     <Key Name="fileName" Value="starter_shirt.jp2"/>
   </Section>
   <Section Name="Starter Trousers Texture">
-    <Key Name="assetID" Value="f44541c5-61b7-5816-af10-03660da416c1"/>
+    <Key Name="assetID" Value="76dbd072-af20-5c8f-9b1d-2579bfff491e"/>
     <Key Name="name" Value="Starter Trousers Texture"/>
     <Key Name="assetType" Value="0"/>
     <Key Name="fileName" Value="starter_pants.jp2"/>

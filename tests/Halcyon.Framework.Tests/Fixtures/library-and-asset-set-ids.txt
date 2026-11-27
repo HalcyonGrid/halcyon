@@ -59,15 +59,13 @@ asset 00000000-38f9-1111-024e-222222111120 type 5 file newpants.dat
 asset 01645eeb-8c51-60dc-58cc-b9512f05afc0 type 20 file tpose2.dat
 asset 0187babf-6c0d-5891-ebed-4ecab1426683 type 0 file 0187babf-6c0d-5891-ebed-4ecab1426683.j2c
 asset 01e41537-ff51-2f1f-8ef7-17e4df760bfb type 56 file preset-sunrise.llsd
+asset 01f81af6-6fc4-59e9-87ff-22221314337f type 5 file starter_pants.dat
 asset 03642e83-2bd1-4eb9-34b4-4c47ed586d2d type 0 file FALLBACK_BAKED_AUX2_32X32.j2k
 asset 058c75c0-a0d5-f2f8-43f3-e9699a89c2fc type 0 file 058c75c0-a0d5-f2f8-43f3-e9699a89c2fc.j2c
 asset 073c9723-540c-5449-cdd4-0e87fdc159e3 type 0 file 073c9723-540c-5449-cdd4-0e87fdc159e3.j2c
-asset 07f244d7-4d3c-5229-87a5-4c87121dab88 type 5 file starter_pants.dat
 asset 084e26cd-a900-28e8-08d0-64a9de5c15e2 type 56 file preset-sunset.llsd
 asset 09aac1fb-6bce-0bee-7d44-caac6dbb6c63 type 0 file FALLBACK_BAKED_HAIR_32X32.j2k
 asset 09b2184e-8601-44e2-afbb-ce37434b8ba1 type 1 file OSSndPieMenuSliceHighlight.ogg
-asset 0add46f6-be3d-5582-b008-ecf9f1986b60 type 5 file starter_shirt.dat
-asset 0becc7fe-c93b-5ae0-8326-b11d3f46e5a1 type 13 file starter_eyes.dat
 asset 0cb7b00a-4c10-6948-84de-a93c09af2ba9 type 1 file OSSndObjectDelete.ogg
 asset 104974e3-dfda-428b-99ee-b0d4e748d3a3 type 1 file OSSndMoneyChangeDown.ogg
 asset 10d2a01a-0818-84b9-4b96-c2eb63256519 type 0 file 10d2a01a-0818-84b9-4b96-c2eb63256519.j2c
@@ -82,19 +80,19 @@ asset 219c5d93-6c09-31c5-fb3f-c5fe7495c115 type 1 file OSSndHealthReductionF.ogg
 asset 220baef9-b376-11dc-8314-0800200c9a66 type 10 file llSetRot.lsl
 asset 242af82b-43c2-9a3b-e108-3b0c7e384981 type 1 file OSSndPieMenuSliceHighlight.ogg
 asset 24daea5f-0539-cfcf-047f-fbc40b2786ba type 0 file FALLBACK_BAKED_LOWER_32X32.j2k
-asset 281bf22c-bfb8-5f00-b72e-48e3d01dfe7e type 13 file starter_skin.dat
 asset 299b2101-b392-11dc-8314-0800200c9a66 type 10 file llRemoveFromLandBanList.lsl
 asset 299b2103-b392-11dc-8314-0800200c9a66 type 10 file llRemoveFromLandPassList.lsl
 asset 2a4880b6-b7a3-690a-2049-bfbe38eafb9f type 0 file 2a4880b6-b7a3-690a-2049-bfbe38eafb9f.j2c
 asset 2bfd3884-7e27-69b9-ba3a-3e673f680004 type 0 file water3.jp2
 asset 2c346eda-b60c-ab33-1119-b8941916a499 type 1 file OSSndWindowClose.ogg
+asset 2c7c8cf3-e8da-5557-b09e-1317d5addd3a type 13 file starter_eyes.dat
 asset 2ca849ba-2885-4bc3-90ef-d4987a5b983a type 1 file OSSndBadKeystroke.ogg
 asset 2caf1179-7861-6ff3-4b7d-46e17780bdfa type 0 file 2caf1179-7861-6ff3-4b7d-46e17780bdfa.j2c
 asset 2d0819cf-452b-4db8-b7ac-cda443bc89e7 type 21 file raise_hand.dat
 asset 2d784476-d0db-9979-0cff-9408745a7cf3 type 0 file 2d784476-d0db-9979-0cff-9408745a7cf3.j2c
 asset 2e349029-118a-995e-a7bf-d4fa32c1e9aa type 20 file bouncy_ball_right.dat
 asset 30047cec-269d-408e-0c30-b2603b887268 type 0 file 30047cec-269d-408e-0c30-b2603b887268.j2c
-asset 328ea6e7-e26e-5c70-ba44-d2cb0fa7699e type 0 file starter_shirt.jp2
+asset 308b5b60-5c42-57b0-aa78-522c59e98e07 type 13 file starter_shape.dat
 asset 3603a4f8-b360-11dc-8314-0800200c9a66 type 10 file llSetParcelMusicURL.lsl
 asset 366ac8e7-b391-11dc-8314-0800200c9a66 type 10 file llResetLandBanList.lsl
 asset 366ac8e9-b391-11dc-8314-0800200c9a66 type 10 file llResetLandPassList.lsl
@@ -129,7 +127,6 @@ asset 44928d3b-c6de-5c5f-8d76-7c349e8cf782 type 56 file halcyon-day.llsd
 asset 4726f13e-bd07-f2fb-feb0-bfa2ac58ab61 type 0 file 4726f13e-bd07-f2fb-feb0-bfa2ac58ab61.j2c
 asset 4bb6fa4d-1cd2-498a-a84c-95c1a0e745a7 type 13 file base_eyes.dat
 asset 4c8c3c77-de8d-bde2-b9b8-32635e0fd4a6 type 1 file OSSndClick.ogg
-asset 4f066c35-efa5-54f9-b8aa-7c2911e32bb0 type 13 file starter_shape.dat
 asset 513448de-c4fb-55a6-8207-0588766a03f2 type 56 file halcyon-day.llsd
 asset 52cc6bb6-2ee5-e632-d3ad-50197b1dcb8a type 0 file FALLBACK_BAKED_EYES_32X32.j2k
 asset 53339f20-1811-f774-0768-0989f5e57df2 type 20 file bouncy_ball_left.dat
@@ -145,6 +142,7 @@ asset 5e191c7b-8996-9ced-a177-b2ac32bfea06 type 1 file OSSndTyping.ogg
 asset 609047e7-b390-11dc-8314-0800200c9a66 type 10 file llAddToLandPassList.lsl
 asset 626d9b8f-124f-f571-fc84-002bf28b9395 type 20 file autograph_right.dat
 asset 64367bd1-697e-b3e6-0b65-3f862a577366 type 0 file 64367bd1-697e-b3e6-0b65-3f862a577366.j2c
+asset 64c7dfd7-1528-57ee-944b-734ccf6fe610 type 13 file starter_skin.dat
 asset 6519bf39-b19f-11dc-8314-0800200c9a66 type 10 file llAcos.lsl
 asset 6522e74d-1660-4e7f-b601-6f48c1659a77 type 0 file default_iris.jp2
 asset 652475bc-ffb7-4a18-b6bb-7731ddeb6a51 type 21 file me_.dat
@@ -158,10 +156,13 @@ asset 6c4727b8-ac79-ba44-3b81-f9aa887b47eb type 0 file 6c4727b8-ac79-ba44-3b81-f
 asset 6c4727b8-ac79-ba44-3b81-f9aa887b47eb type 0 file 6c4727b8-ac79-ba44-3b81-f9aa887b47eb.j2c
 asset 6c83e853-e7f8-cad7-8ee6-5f31c453721c type 56 file preset-midday-legacy.llsd
 asset 6c9fa78a-1c69-2168-325b-3e03ffa348ce type 0 file 6c9fa78a-1c69-2168-325b-3e03ffa348ce.j2c
+asset 6dd25584-e6ee-5e86-b3ba-d0675b048e88 type 0 file starter_shirt.jp2
 asset 6de37e4e-7029-61f5-54b8-f5e63f983f58 type 0 file 6de37e4e-7029-61f5-54b8-f5e63f983f58.j2c
 asset 712e81fd-a215-498c-ab1a-caf1f5bf950d type 21 file clap.dat
 asset 714ec679-b419-11dc-8314-0800200c9a66 type 10 file llApplyImpulse.lsl
 asset 735198cf-6ea0-2550-e222-21d3c6a341ae type 0 file 735198cf-6ea0-2550-e222-21d3c6a341ae.j2c
+asset 737d975f-180a-5b8b-9508-56a56c34ce02 type 13 file starter_hair.dat
+asset 76dbd072-af20-5c8f-9b1d-2579bfff491e type 0 file starter_pants.jp2
 asset 77a018af-098e-c037-51a6-178f05877c6f type 1 file OSSndMoneyChangeUp.ogg
 asset 77c41e39-38f9-f75a-024e-585989bbabbb type 13 file base_skin.dat
 asset 79504bf5-c3ec-0763-6563-d843de66d0a1 type 0 file 79504bf5-c3ec-0763-6563-d843de66d0a1.j2c
@@ -189,7 +190,6 @@ asset 8e915e25-31d1-cc95-ae08-d58a47488251 type 0 file FALLBACK_BAKED_LEFTLEG_32
 asset 8eaed61f-92ff-6485-de83-4dcc938a478e type 1 file OSSndPieMenuAppear.ogg
 asset 8f458549-173b-23ff-d4ff-bfaa5ea2371b type 0 file 8f458549-173b-23ff-d4ff-bfaa5ea2371b.j2c
 asset 92e66e00-f56f-598a-7997-048aa64cde18 type 0 file 92e66e00-f56f-598a-7997-048aa64cde18.j2c
-asset 96013094-0481-5d02-87df-edf28ee8a23f type 13 file starter_hair.dat
 asset 968cbad0-4dad-d64e-71b5-72bf13ad051a type 57 file blank-material.llsd
 asset 96b4de31-f4fa-337d-ec78-451e3609769e type 0 file 96b4de31-f4fa-337d-ec78-451e3609769e.j2c
 asset 9742065b-19b5-297c-858a-29711d539043 type 0 file FALLBACK_BAKED_AUX1_32X32.j2k
@@ -200,6 +200,7 @@ asset 9deab416-9c63-78d6-d558-9a156f12044c type 0 file 9deab416-9c63-78d6-d558-9
 asset 9e06424c-0178-82eb-ff21-6c0e4e5a7e6d type 20 file tpose.dat
 asset 9f2e3814-fc16-0b90-eeb8-5cf8a37fa3bd type 20 file bouncy_ball_run.dat
 asset a0e08d1b-1f4b-5bae-8942-25ea578c80f6 type 20 file windsurf_left.dat
+asset a35f44fc-4aff-56f3-b3cb-a318ae4fe772 type 5 file starter_shirt.dat
 asset a6162133-724b-54df-a12f-51cd070ad6f3 type 0 file a6162133-724b-54df-a12f-51cd070ad6f3.j2c
 asset a85ac674-cb75-4af6-9499-df7c5aaf7a28 type 0 file a85ac674-cb75-4af6-9499-df7c5aaf7a28.j2c
 asset abb783e6-3e93-26c0-248a-247666855da3 type 0 file Terrain Grass-abb783e6-3e93-26c0-248a-247666855da3.texture
@@ -299,7 +300,6 @@ asset ed124764-705d-d497-167a-182cd9fa2e6c type 1 file OSSndAlert.ogg
 asset edd51b77-fc10-ce7a-4b3d-011dfc349e4f type 0 file FALLBACK_BAKED_AUX3_32X32.j2k
 asset f2d7b6f6-4200-1e9a-fd5b-96459e950f94 type 0 file f2d7b6f6-4200-1e9a-fd5b-96459e950f94.j2c
 asset f3c17b89-6e71-5833-b1cd-992a5df4fa4a type 56 file clear-day-sky.llsd
-asset f44541c5-61b7-5816-af10-03660da416c1 type 0 file starter_pants.jp2
 asset f4a0660f-5446-dea2-80b7-6482a082803c type 1 file OSSndObjectCreate.ogg
 asset f6ba9816-dcaf-f755-7b67-51b31b6233e5 type 1 file OSSndPieMenuSliceHighlight.ogg
 asset fb2ae204-3fd1-df33-594f-c9f882830e66 type 0 file fb2ae204-3fd1-df33-594f-c9f882830e66.j2c
@@ -388,15 +388,15 @@ item 00000000-0000-2222-9999-000000000014 asset 43c32285-d658-1793-c123-bf86315d
 item 022fa770-abb1-4266-963a-4ece4747b748 asset 392c292f-3d27-45ff-9437-c79c06699237 folder 8e1e3a30-b9bf-11dc-95ff-0800200c9a66 type 21/20
 item 02da80eb-cad0-4cd1-9ff7-d3d3dd150fbc asset 9bc46cd2-95cb-456d-9070-a4439e42af9e folder 8e1e3a30-b9bf-11dc-95ff-0800200c9a66 type 21/20
 item 05e53736-dacb-4935-a1e9-d9897b35b962 asset fd9ad83a-4921-4b6e-8b8e-558556d9f503 folder 8e1e3a30-b9bf-11dc-95ff-0800200c9a66 type 21/20
-item 06c2da2c-3ad8-5fcc-b784-b1e97d6ea2ab asset 0add46f6-be3d-5582-b008-ecf9f1986b60 folder 49a10001-b9bf-11dc-95ff-0800200c9a66 type 5/18
+item 06c2da2c-3ad8-5fcc-b784-b1e97d6ea2ab asset a35f44fc-4aff-56f3-b3cb-a318ae4fe772 folder 49a10001-b9bf-11dc-95ff-0800200c9a66 type 5/18
 item 10f8fdbb-466d-df61-cfc6-cb75b43d141c asset 9e06424c-0178-82eb-ff21-6c0e4e5a7e6d folder f0908f10-b9bf-11dc-95ff-0800200c9a66 type 20/19
 item 120fb1f3-112b-4bc4-a7d3-a784ecc360af asset dbaf104b-cba8-4df7-b5d3-0cb57d0d63b2 folder 8e1e3a30-b9bf-11dc-95ff-0800200c9a66 type 21/20
 item 1488b988-c300-4c2e-b48a-3b8eacb93659 asset d082bd28-f655-43b7-a0eb-cb80db03753e folder 8e1e3a30-b9bf-11dc-95ff-0800200c9a66 type 21/20
 item 18c1a2fc-17f6-4af4-a519-827b272feaac asset 7f7384c0-848c-4bf0-8e83-50879981e1a4 folder 8e1e3a30-b9bf-11dc-95ff-0800200c9a66 type 21/20
-item 1b17ee32-a15a-50d1-96d1-f707a973e47d asset 07f244d7-4d3c-5229-87a5-4c87121dab88 folder 49a10001-b9bf-11dc-95ff-0800200c9a66 type 5/18
+item 1b17ee32-a15a-50d1-96d1-f707a973e47d asset 01f81af6-6fc4-59e9-87ff-22221314337f folder 49a10001-b9bf-11dc-95ff-0800200c9a66 type 5/18
 item 1ca0e368-5a11-4da1-8503-925a55e7c45f asset 3bd1792a-6756-4ee0-a54e-3ae6493c2036 folder 8e1e3a30-b9bf-11dc-95ff-0800200c9a66 type 21/20
 item 1d4c71d8-b428-11dc-8314-0800200c9a66 asset 1d4c71d9-b428-11dc-8314-0800200c9a66 folder 30000112-000f-0000-0000-000100bba004 type 10/10
-item 202e7fda-e26b-5aa7-b7a1-1906255e06dd asset 4f066c35-efa5-54f9-b8aa-7c2911e32bb0 folder 49a10001-b9bf-11dc-95ff-0800200c9a66 type 13/18
+item 202e7fda-e26b-5aa7-b7a1-1906255e06dd asset 308b5b60-5c42-57b0-aa78-522c59e98e07 folder 49a10001-b9bf-11dc-95ff-0800200c9a66 type 13/18
 item 220baef8-b376-11dc-8314-0800200c9a66 asset 220baef9-b376-11dc-8314-0800200c9a66 folder 30000112-000f-0000-0000-000100bba018 type 10/10
 item 299b2100-b392-11dc-8314-0800200c9a66 asset 299b2101-b392-11dc-8314-0800200c9a66 folder 30000112-000f-0000-0000-000100bba017 type 10/10
 item 299b2102-b392-11dc-8314-0800200c9a66 asset 299b2103-b392-11dc-8314-0800200c9a66 folder 30000112-000f-0000-0000-000100bba017 type 10/10
@@ -425,7 +425,7 @@ item 42b6ac7f-d21f-11dd-ad8b-0800200c9a66 asset 42b6ac7f-d21f-11dd-ad8b-0800200c
 item 42e422aa-4620-14b5-c7c0-ead9ccfd2df5 asset a0e08d1b-1f4b-5bae-8942-25ea578c80f6 folder f0908f10-b9bf-11dc-95ff-0800200c9a66 type 20/19
 item 43534bdd-d00c-a9d1-874f-b83543352d54 asset 01645eeb-8c51-60dc-58cc-b9512f05afc0 folder f0908f10-b9bf-11dc-95ff-0800200c9a66 type 20/19
 item 4c141851-1bef-4c00-9058-8c4d97ab48fe asset 652475bc-ffb7-4a18-b6bb-7731ddeb6a51 folder 8e1e3a30-b9bf-11dc-95ff-0800200c9a66 type 21/20
-item 4fa13fd0-9240-5db6-bc3e-439fbc18ce3e asset 0becc7fe-c93b-5ae0-8326-b11d3f46e5a1 folder 49a10001-b9bf-11dc-95ff-0800200c9a66 type 13/18
+item 4fa13fd0-9240-5db6-bc3e-439fbc18ce3e asset 2c7c8cf3-e8da-5557-b09e-1317d5addd3a folder 49a10001-b9bf-11dc-95ff-0800200c9a66 type 13/18
 item 514b3ca6-1571-4f58-a24e-f58eb5cb8460 asset 6c123970-0f5a-448e-920a-07bae9aadf4c folder 8e1e3a30-b9bf-11dc-95ff-0800200c9a66 type 21/20
 item 54d6962c-b394-11dc-8314-0800200c9a66 asset 54d6962d-b394-11dc-8314-0800200c9a66 folder 30000112-000f-0000-0000-000100bba003 type 10/10
 item 56df4bcc-b393-11dc-8314-0800200c9a66 asset 56df4bcd-b393-11dc-8314-0800200c9a66 folder 30000112-000f-0000-0000-000100bba003 type 10/10
@@ -440,7 +440,7 @@ item 6b341608-b34e-11dc-8314-0800200c9a66 asset 6b341609-b34e-11dc-8314-0800200c
 item 6d108351-1e10-e4f2-fe37-8e59ea890835 asset 53339f20-1811-f774-0768-0989f5e57df2 folder f0908f10-b9bf-11dc-95ff-0800200c9a66 type 20/19
 item 6f3642e6-de37-7ad2-8fa2-6e1310a76e84 asset be7b9b16-5c88-2862-2d20-ec4b939d6a8e folder f0908f10-b9bf-11dc-95ff-0800200c9a66 type 20/19
 item 714ec678-b419-11dc-8314-0800200c9a66 asset 714ec679-b419-11dc-8314-0800200c9a66 folder 30000112-000f-0000-0000-000100bba003 type 10/10
-item 78d4384c-b4b2-5466-bb85-e3c3969ce899 asset 281bf22c-bfb8-5f00-b72e-48e3d01dfe7e folder 49a10001-b9bf-11dc-95ff-0800200c9a66 type 13/18
+item 78d4384c-b4b2-5466-bb85-e3c3969ce899 asset 64c7dfd7-1528-57ee-944b-734ccf6fe610 folder 49a10001-b9bf-11dc-95ff-0800200c9a66 type 13/18
 item 7ceba3f0-b1a0-11dc-8314-0800200c9a66 asset 7ceba3f1-b1a0-11dc-8314-0800200c9a66 folder 30000112-000f-0000-0000-000100bba003 type 10/10
 item 7e7422ec-b425-11dc-8314-0800200c9a66 asset 7e7422ed-b425-11dc-8314-0800200c9a66 folder 30000112-000f-0000-0000-000100bba003 type 10/10
 item 7e7422ee-b425-11dc-8314-0800200c9a66 asset 7e7422ef-b425-11dc-8314-0800200c9a66 folder 30000112-000f-0000-0000-000100bba003 type 10/10
@@ -450,7 +450,7 @@ item 94a2e1bf-e31f-1cb6-de62-37527283cdc6 asset ddc2400f-ecdb-b00e-aee7-442ff99d
 item 95b4febe-0385-e1b7-e70d-71325d2beea9 asset 8ceccb12-5aee-3584-e4a5-66973a844296 folder f0908f10-b9bf-11dc-95ff-0800200c9a66 type 20/19
 item 9ffe3767-74fa-4c64-a046-18ccf50b9eac asset 5954170e-e6bc-44f6-96a9-2c02a382165a folder 8e1e3a30-b9bf-11dc-95ff-0800200c9a66 type 21/20
 item a170ffc0-b9c7-11dc-95ff-0800200c9a66 asset 8d1ada50-b9c7-11dc-95ff-0800200c9a66 folder 33cbd240-b9bf-11dc-95ff-0800200c9a66 type 7/7
-item a317c133-faa9-5aa4-8577-ef28506f1091 asset 96013094-0481-5d02-87df-edf28ee8a23f folder 49a10001-b9bf-11dc-95ff-0800200c9a66 type 13/18
+item a317c133-faa9-5aa4-8577-ef28506f1091 asset 737d975f-180a-5b8b-9508-56a56c34ce02 folder 49a10001-b9bf-11dc-95ff-0800200c9a66 type 13/18
 item a5a30fdb-613f-44fa-8bc2-7806e4da67f6 asset 712e81fd-a215-498c-ab1a-caf1f5bf950d folder 8e1e3a30-b9bf-11dc-95ff-0800200c9a66 type 21/20
 item ba33e8ab-b816-4ead-9302-c8475deb1845 asset 67d47cd0-9634-4c99-97db-ddce9bda467c folder 8e1e3a30-b9bf-11dc-95ff-0800200c9a66 type 21/20
 item c8048a47-90a2-4d07-123f-d81e758d3054 asset 626d9b8f-124f-f571-fc84-002bf28b9395 folder f0908f10-b9bf-11dc-95ff-0800200c9a66 type 20/19
