@@ -73,14 +73,14 @@ namespace Halcyon.Region.CoreModules.World.LightShare
             return Lerp(top, bottom, fy);
         }
 
-        private static int Wrap(int i, int period) { return ((i % period) + period) % period; }
+        internal static int Wrap(int i, int period) { return ((i % period) + period) % period; }
 
         private static double Smooth(double t) { return t * t * (3 - 2 * t); }
 
         private static double Lerp(double a, double b, double t) { return a + (b - a) * t; }
 
         /// <summary>A number in [0, 1) that is a function of the lattice point and the seed (an integer hash).</summary>
-        private static double Lattice(int x, int y, uint seed)
+        internal static double Lattice(int x, int y, uint seed)
         {
             unchecked
             {

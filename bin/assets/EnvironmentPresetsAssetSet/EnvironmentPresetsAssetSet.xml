@@ -85,4 +85,11 @@
     <Key Name="assetType" Value="0"/>
     <Key Name="fileName" Value="rainbow.j2c"/>
   </Section>
+  <!-- The water's normal map, under Halcyon's own id (DefaultEnvironments.WaterNormalMap), drawn by WaterTextures from nothing: a seamless map of soft overlapping waves. -->
+  <Section Name="Halcyon Water Normal Map">
+    <Key Name="assetID" Value="60c1bc21-3363-5e73-a52b-06e527c48a78"/>
+    <Key Name="name" Value="Halcyon Water Normal Map"/>
+    <Key Name="assetType" Value="0"/>
+    <Key Name="fileName" Value="water-normal.j2c"/>
+  </Section>
 </Nini>

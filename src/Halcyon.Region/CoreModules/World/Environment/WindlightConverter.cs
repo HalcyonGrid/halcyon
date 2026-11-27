@@ -224,6 +224,9 @@ namespace Halcyon.Region.CoreModules.World.LightShare
             sky["moon_rotation"] = DefaultEnvironments.Rotation(azimuth + Math.PI, -altitude);
         }
 
+        /// <summary>The id a viewer has built in for its default water normal map; a legacy row's usual value.</summary>
+        private static readonly UUID ViewerDefaultWaterNormalMap = new UUID("822ded49-9a6c-f61c-cb89-6df54f42cdf4");
+
         private static OSDMap Water(OSDMap legacy, string name)
         {
             OSDMap water = DefaultEnvironments.CalmWater();
@@ -241,7 +244,14 @@ namespace Halcyon.Region.CoreModules.World.LightShare
             Set(water, "wave1_direction", Components(legacy, "wave1Dir", 2));
             Set(water, "wave2_direction", Components(legacy, "wave2Dir", 2));
             if (legacy.TryGetValue("normalMap", out OSD map) && (map.Type == OSDType.UUID || (map.Type == OSDType.String && UUID.TryParse(map.AsString(), out _))))
-                water["normal_map"] = OSD.FromUUID(map.AsUUID());
+            {
+                // A row nearly always names the id a viewer has built in for its default water. Halcyon serves nothing under it (handoff brief 100: a viewer's texture cache is shared by every grid), so that
+                // exact id becomes Halcyon's own normal map, which the default water already holds; any other id is the region's own choice and is kept.
+                UUID chosen = map.AsUUID();
+                if (chosen != ViewerDefaultWaterNormalMap)
+                    water["normal_map"] = OSD.FromUUID(chosen);
+            }
+
             return water;
         }
     }

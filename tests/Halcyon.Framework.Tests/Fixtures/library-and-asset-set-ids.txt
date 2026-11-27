@@ -137,6 +137,7 @@ asset 5a9f4a74-30f2-821c-b88d-70499d3e7183 type 0 file FALLBACK_BAKED_HEAD_32X32
 asset 5bc11cd6-2f40-071e-a8da-0903394204f9 type 0 file 5bc11cd6-2f40-071e-a8da-0903394204f9.j2c
 asset 5e191c7b-8996-9ced-a177-b2ac32bfea06 type 1 file OSSndTyping.ogg
 asset 609047e7-b390-11dc-8314-0800200c9a66 type 10 file llAddToLandPassList.lsl
+asset 60c1bc21-3363-5e73-a52b-06e527c48a78 type 0 file water-normal.j2c
 asset 626d9b8f-124f-f571-fc84-002bf28b9395 type 20 file autograph_right.dat
 asset 64367bd1-697e-b3e6-0b65-3f862a577366 type 0 file 64367bd1-697e-b3e6-0b65-3f862a577366.j2c
 asset 64c7dfd7-1528-57ee-944b-734ccf6fe610 type 13 file starter_skin.dat
@@ -173,7 +174,6 @@ asset 7ceba3f1-b1a0-11dc-8314-0800200c9a66 type 10 file llAddToLandBanList.lsl
 asset 7e7422ed-b425-11dc-8314-0800200c9a66 type 10 file llAsin.lsl
 asset 7e7422ef-b425-11dc-8314-0800200c9a66 type 10 file llAtan2.lsl
 asset 7f7384c0-848c-4bf0-8e83-50879981e1a4 type 21 file whoohoo_.dat
-asset 822ded49-9a6c-f61c-cb89-6df54f42cdf4 type 0 file 822ded49-9a6c-f61c-cb89-6df54f42cdf4.j2c
 asset 8293c1a1-b7c8-26d8-b1e7-0512509112a5 type 20 file bouncy_ball_super.dat
 asset 83b77fc6-10b4-63ec-4de7-f40629f238c5 type 0 file 83b77fc6-10b4-63ec-4de7-f40629f238c5.j2c
 asset 8872f2b8-31db-42d8-580a-b3e4a91262de type 0 file 8872f2b8-31db-42d8-580a-b3e4a91262de.j2c
