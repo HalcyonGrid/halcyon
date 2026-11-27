@@ -204,7 +204,25 @@ namespace Halcyon.Region.CoreModules.World.LightShare
             public double[] CloudColor;
             public double Stars;
             public double MoonBrightness;
+
+            /// <summary>The z of <c>cloud_pos_density1</c> (the UI's cloud density D): 1 at every hour but the night's, which was measured at 0.88.</summary>
+            public double CloudDensity = 1.0;
         }
+
+        /// <summary>
+        /// The clouds of every sky Halcyon makes (handoff brief 103): values read in a Second Life sky editor, which equal the viewer's own code defaults (<c>llsettingssky.cpp</c>: scale 0.4199, shadow 0.2699,
+        /// density (1, 0.526, 1), variance 0), except the detail layer's weight: <c>cloud_pos_density2</c> z, the UI's "Detail D", is 0.12 where the viewer's code default is 1. The cloud shader adds a read of the
+        /// texture at sixteen times the frequency weighted by it, so the fine layer, where any repeat of the texture shows, is 12 percent instead of full. See docs/environment.md, "Why the clouds are as they are".
+        /// </summary>
+        public const double CloudScale = 0.4199;
+        public const double CloudShadow = 0.2699;
+        public const double CloudDensityY = 0.526;
+        public const double CloudDetailWeight = 0.12;
+
+        /// <summary>
+        /// The clouds' scroll (<c>cloud_scroll_rate</c>, x and y): (0, 0) as measured, so Halcyon's default clouds are static. The viewer's own default is (0.2, 0.01); this is the one place to choose it.
+        /// </summary>
+        public static readonly double[] CloudScrollRate = { 0.0, 0.0 };
 
         // The sun climbs from the east, crosses the sky a little to the south of overhead and sets in the west; the moon is opposite.
         private const double Azimuth = 0.35;
@@ -234,7 +252,7 @@ namespace Halcyon.Region.CoreModules.World.LightShare
         {
             Name = "Halcyon Night", SunAltitude = 1.5 * Math.PI,
             Sunlight = new[] { 0.10, 0.12, 0.22, 0.0 }, Ambient = new[] { 0.08, 0.10, 0.20, 1.0 }, BlueHorizon = new[] { 0.05, 0.07, 0.16 }, BlueDensity = new[] { 0.03, 0.05, 0.12 },
-            HazeHorizon = 0.10, HazeDensity = 0.4, CloudColor = new[] { 0.10, 0.11, 0.16, 0.0 }, Stars = 250, MoonBrightness = 0.8,
+            HazeHorizon = 0.10, HazeDensity = 0.4, CloudColor = new[] { 0.10, 0.11, 0.16, 0.0 }, Stars = 500, MoonBrightness = 0.5, CloudDensity = 0.88,
         };
 
         /// <summary>The viewers' "Midday (Legacy)": a brighter, bluer and hazier noon than the default's, the look the old Windlight skies had.</summary>
@@ -298,11 +316,11 @@ namespace Halcyon.Region.CoreModules.World.LightShare
                 ["moon_id"] = OSD.FromUUID(MoonTexture),
                 ["sun_id"] = OSD.FromUUID(UUID.Zero),
                 ["cloud_color"] = Numbers(h.CloudColor),
-                ["cloud_pos_density1"] = Numbers(1.0, 0.5, 1.0, 0.0),
-                ["cloud_pos_density2"] = Numbers(1.0, 0.5, 1.0, 0.0),
-                ["cloud_scale"] = OSD.FromReal(0.4),
-                ["cloud_scroll_rate"] = Numbers(0.25, 0.02),
-                ["cloud_shadow"] = OSD.FromReal(0.25),
+                ["cloud_pos_density1"] = Numbers(1.0, CloudDensityY, h.CloudDensity, 0.0),
+                ["cloud_pos_density2"] = Numbers(1.0, CloudDensityY, CloudDetailWeight, 0.0),
+                ["cloud_scale"] = OSD.FromReal(CloudScale),
+                ["cloud_scroll_rate"] = Numbers(CloudScrollRate),
+                ["cloud_shadow"] = OSD.FromReal(CloudShadow),
                 ["cloud_variance"] = OSD.FromReal(0.0),
                 ["gamma"] = OSD.FromReal(1.0),
                 ["glow"] = Numbers(4.0, 0.002, -0.45, 1.0),
