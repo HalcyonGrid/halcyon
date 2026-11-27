@@ -296,6 +296,10 @@ the override and the others keep it.
 keyword file and the wiki have no `DAYINFO_*` constants: `ENVIRONMENT_DAYINFO` is the one.) The new constants are `SKY_CLOUD_TEXTURE` 19, `SKY_MOON_TEXTURE` 20, `SKY_SUN_TEXTURE` 21, `SKY_BLUE` 22, `SKY_HAZE` 23,
 `WATER_NORMAL_TEXTURE` 107, `ENV_OK` 1, `ENV_NO_ENVIRONMENT` -3, `ENV_INVALID_RULE` -5, `ENV_VALIDATION_FAIL` -6, `ENV_THROTTLE` -8 and `ENV_NO_PERMISSIONS` -9; `llGetEnvironment` still answers none of the first five.
 
+**Known differences from Second Life** (**Measured** in Second Life on 2026-11-26 with a script owned by an estate manager, replayed against Halcyon; the owner chose to keep Halcyon's behaviour in both):
+- `SKY_DOME`: Halcyon stores all three values. Second Life took only the third (max altitude): set to `[0.5, 1500, 5000]` it read back `[0.96, 15000, 5000]`, the first two as the sky already had them. A script that reads `SKY_DOME` back after setting it sees its own offset and radius on Halcyon, and not on Second Life.
+- `SKY_GLOW`: Halcyon takes the wiki's range (size 0.2 to 40) and refuses a value outside it with `ENV_VALIDATION_FAIL`. Second Life answered `ENV_OK` and clamped the size to 1.99 (set `[10, -2]`, read back `[1.99, -2]`), at least for the glow; other rules were not measured for refuse against clamp. A size between 1.99 and 40 is stored as set on Halcyon and reads back as 1.99 on Second Life.
+
 **Values, and what is refused** (a script can set nothing a viewer could not: every checked value goes through `SettingsAsset`, which is also what `llGetEnvironment` and the viewers read):
 
 - A list is a rule number, then its values, rule after rule. **`ENV_INVALID_RULE`**: a rule that is not an integer, unknown or read-only, a missing value, a value of the wrong type (a vector for a float, a string for a
