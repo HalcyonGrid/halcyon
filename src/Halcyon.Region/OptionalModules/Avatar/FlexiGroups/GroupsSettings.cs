@@ -73,19 +73,36 @@ namespace Halcyon.Region.OptionalModules.Avatar.FlexiGroups
             return Days(source, "InviteTtlDays", DefaultInviteTtlDays);
         }
 
-        /// <summary>How long a group notice is kept and shown, in days; 0 (the default) keeps it for ever. Not a number, or below 0: the default.</summary>
+        /// <summary>
+        /// The life of a group notice when a grid sets none: 14 days, the number the viewer's own notices dialog tells every resident ("Notices are kept for
+        /// 14 days"). Before 10.0 notices were kept for ever by default.
+        /// </summary>
+        public const int DefaultNoticeTtlDays = 14;
+
+        /// <summary>
+        /// How long a group notice is kept and shown, in days (default 14); 0 keeps it for ever. Not a number, or below 0: the default. A number past
+        /// the longest usable life is that life, not the default: this is the one limit whose default deletes, and a long life is the operator saying keep.
+        /// </summary>
         public static int NoticeTtlDays(IConfigSource source)
         {
-            return Days(source, "NoticeTtlDays", 0);
+            return Days(source, "NoticeTtlDays", DefaultNoticeTtlDays, true);
         }
 
-        private static int Days(IConfigSource source, string key, int fallback)
+        /// <summary>True when the configuration sets a notice life itself (the start-up log says which life is in force and why).</summary>
+        public static bool NoticeTtlDaysIsSet(IConfigSource source)
+        {
+            return Get(source, "NoticeTtlDays", null) != null;
+        }
+
+        private static int Days(IConfigSource source, string key, int fallback, bool clampHigh = false)
         {
             string text = Get(source, key, null);
-            int days;
-            if (text == null || !int.TryParse(text.Trim(), System.Globalization.NumberStyles.Integer, System.Globalization.CultureInfo.InvariantCulture, out days) || days < 0 || days > MaximumDays)
+            long days;
+            if (text == null || !long.TryParse(text.Trim(), System.Globalization.NumberStyles.Integer, System.Globalization.CultureInfo.InvariantCulture, out days) || days < 0)
                 return fallback;
-            return days;
+            if (days > MaximumDays)
+                return clampHigh ? MaximumDays : fallback;
+            return (int)days;
         }
 
         private static string Get(IConfigSource source, string key, string fallback)

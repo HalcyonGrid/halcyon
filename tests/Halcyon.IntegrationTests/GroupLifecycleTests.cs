@@ -580,6 +580,27 @@ namespace Halcyon.IntegrationTests
             Assert.That(m_module.PurgeExpired(), Is.Zero);
         }
 
+        [Test]
+        public void TheDefaultNoticeLifeOfFourteenDaysShowsAndPurgesByTheDay()
+        {
+            AddNotice("Fifteen days");
+            AddNotice("Thirteen days");
+            AgeNotices("Fifteen days", 15);
+            AgeNotices("Thirteen days", 13);
+
+            m_groups.NoticeTtlDays = GroupsSettings.DefaultNoticeTtlDays;
+            m_groups.InviteTtlDays = 0;
+            Assert.That(m_groups.NoticeTtlDays, Is.EqualTo(14));
+            Assert.That(m_module.GroupNoticesListRequest(m_bob, m_group).Select(n => n.Subject), Is.EqualTo(new[] { "Thirteen days" }));
+            Assert.That(m_module.PurgeExpired(), Is.EqualTo(1), "the notice past 14 days is deleted");
+            Assert.That(Count("SELECT COUNT(*) FROM osgroupnotice WHERE GroupID = @g"), Is.EqualTo(1));
+
+            m_groups.NoticeTtlDays = 0;
+            AgeNotices("Thirteen days", 400);
+            Assert.That(m_module.PurgeExpired(), Is.Zero, "0 keeps notices for ever, as before");
+            Assert.That(Count("SELECT COUNT(*) FROM osgroupnotice WHERE GroupID = @g"), Is.EqualTo(1));
+        }
+
         // ---- checks that a power stands behind ----
 
         [Test]

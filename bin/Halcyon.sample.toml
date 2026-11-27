@@ -692,9 +692,10 @@
     #NativeProviderDBType = "MySQL"
     # Leave unset to use the core database. Set it only to keep group data in another MySQL database.
     #NativeProviderConnString = ""
-    # Days an invitation to join a group stays good (0 keeps it for ever) and days a group notice is kept (0 keeps it for ever).
+    # Days an invitation to join a group stays good (0 keeps it for ever) and days a group notice is kept (the viewer's notices dialog says 14).
+    # Notices older than NoticeTtlDays are deleted at start-up and then daily; 0 keeps them for ever.
     #InviteTtlDays = 90
-    #NoticeTtlDays = 0
+    #NoticeTtlDays = 14
 
     # This makes the XmlRpcGroups modules very chatty on the console.
     XmlRpcDebugEnabled     = false

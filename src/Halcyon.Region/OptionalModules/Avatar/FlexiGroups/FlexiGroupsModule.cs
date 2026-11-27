@@ -149,6 +149,11 @@ namespace Halcyon.Region.OptionalModules.Avatar.FlexiGroups
             m_groupData = ProviderFactory.GetProvider(m_log, config);
             m_groupData.InviteTtlDays = GroupsSettings.InviteTtlDays(config);
             m_groupData.NoticeTtlDays = GroupsSettings.NoticeTtlDays(config);
+            if (m_groupData.NoticeTtlDays == 0)
+                m_log.Info("[GROUPS]: Group notices are kept for ever ([Groups] NoticeTtlDays = 0)");
+            else
+                m_log.InfoFormat("[GROUPS]: Group notices older than {0} days are deleted by the purge that runs at start-up and then daily ({1}; [Groups] NoticeTtlDays = 0 keeps them for ever)",
+                    m_groupData.NoticeTtlDays, GroupsSettings.NoticeTtlDaysIsSet(config) ? "[Groups] NoticeTtlDays" : "the default, as the setting is not set");
 
             IConfig groupsConfig = config.Configs["Groups"];
             if (groupsConfig != null)
