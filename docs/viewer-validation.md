@@ -393,33 +393,48 @@ The harness (`EnvironmentTests`) drives the capabilities with a headless viewer'
 real viewer draws has not been seen by anyone: these are the owner's checks, with Firestorm 7's OpenSim build (and Cool VL Viewer if there is time), on a grid that has run
 `hc-database --upgrade --type rdb` (region upgrade 2). Two viewers in the same region, one an estate manager.
 
-- [ ] **The default sky.** Log in to a region that never had an environment set: a clear blue sky, a sun, clouds and calm water (World > Environment > Environment Editor shows "Halcyon Day").
-- [ ] **A sky seen by others.** As the estate manager, World > Region/Estate > Environment: choose the sky or day cycle you made (or World > Environment > Environments Editor, edit, apply to the region):
+- [-] **The default sky.** Log in to a region that never had an environment set: a clear blue sky, a sun, clouds and calm water (World > Environment > Environment Editor shows "Halcyon Day").
+      - Halcyon commit af9970c9
+        - The clouds look wrong, tessellated with hard edges.
+        - There is no "Environment Editor" in that menu: World > Environment > [Sunrise, Midday, Midday (Legacy), Sunset, Midnight, (checked) Use Shared Environment, |, My Environments, Personal Lighting, |, Pause Clouds, Bulk Import > [Days..., Skies..., Water...]]
+          - Attempting to select any of the presets in the first part of the menu resulting in the message "Could not load the settings for <UUID> from the database." - where the UUID is different for each entry.
+      - Halcyon commit 1293429f
+        - Region looks good at default.
+        - Setting the preset environments works and looks fine - though even though I ran the grid via `mise run grid:dev:reset` and then `mise run grid:dev`, I still only see a single moon. Viewer cache limitation? Indeed: cleared cache and only see a grey square where the moon should be. Should have been a double moon.
+- [x] **A sky seen by others.** As the estate manager, World > Region/Estate > Environment: choose the sky or day cycle you made (or World > Environment > Environments Editor, edit, apply to the region):
       the second viewer's sky changes within a few seconds and stays after a relog.
-- [ ] **The day cycle runs.** Set the day length to 4 hours and an offset; watch the sun cross the sky and set, the stars come out, the sun rise again; the second viewer sees the same time of day.
-- [ ] **Altitude tracks.** Set three altitudes in the region's Environment tab, fly up through them: the sky changes at each.
+- [x] **The day cycle runs.** Set the day length to 4 hours and an offset; watch the sun cross the sky and set, the stars come out, the sun rise again; the second viewer sees the same time of day.
+- [x] **Altitude tracks.** Set three altitudes in the region's Environment tab, fly up through them: the sky changes at each.
 - [ ] **A parcel's environment.** As the parcel's owner (not an estate manager), About Land > Environment: give the parcel its own sky; the second viewer standing on it sees it, one standing next door does
       not; reset it and both see the region's. (The estate's "Allow parcel environment" checkbox is session 2: until then every region allows it.)
 - [ ] **A parcel's owner may not change the region's** and a resident who owns no land may not change a parcel's: the viewer's apply fails with a message, nothing changes.
-- [ ] **New sky, new water, new day cycle** (Inventory > + > New Settings): each is made with the default and opens in its editor; edit one, save, close, reopen: the change is kept; relog: still kept.
-- [ ] **Settings in an object.** Drop a settings item into a box, edit it from the box's Content, save: the change is kept.
+- [x] **New sky, new water, new day cycle** (Inventory > + > New Settings): each is made with the default and opens in its editor; edit one, save, close, reopen: the change is kept; relog: still kept.
+- [-] **Settings in an object.** Drop a settings item into a box, edit it from the box's Content, save: the change is kept.
+      - Settings cannot be edited from prim inventory. This appears to be a viewer limitation.
 - [ ] **A region that had Windlight settings** (a region database from before this brief with a saved `regionenvironment` row): after the upgrade and a restart the region shows the same skies
       as before, as an environment of the day cycle "Region (converted from Windlight)".
+
+TESTED ON
+
+- Halcyon commit af9970c9
+- Firestorm 7.2.5 (81788) Oct 19 2026 14:34:24 (64bit / AVX2-LTO) (Firestorm-Releasex64) with OpenSimulator support
 
 ### Brief 16: environments (EEP), session 2
 
 The harness (`EnvironmentTests`) covers the estate checkbox's messages, a real estate manager who is not a god, Save As, the uploaders' limits and the size bounds; what a viewer draws and shows is the owner's. Same setup as session 1
 (Firestorm 7's OpenSim build, two viewers, one an estate manager who is not a god).
 
-- [ ] **The parcel Environment tab is enabled.** As a parcel's owner (not an estate manager), About Land > Environment is usable on a fresh region (it was greyed out for everyone before the region announced bit 9).
-- [ ] **Allow parcel environment, off.** As the estate manager, World > Region/Estate > Environment: untick "Allow parcel environment" and confirm. The parcel owner's tab greys out, a parcel that had its own environment shows the
+- [x] **The parcel Environment tab is enabled.** As a parcel's owner (not an estate manager), About Land > Environment is usable on a fresh region (it was greyed out for everyone before the region announced bit 9).
+- [x] **Allow parcel environment, off.** As the estate manager, World > Region/Estate > Environment: untick "Allow parcel environment" and confirm. The parcel owner's tab greys out, a parcel that had its own environment shows the
       region's (also in the second viewer), and an apply from the tab fails with the region's message. As a god, if you have one, the parcel can still be changed. Tick it again: the parcel's own environment is back.
-- [ ] **Save As and new settings from the editor.** In the sky, water and day cycle editors: Save As a new name, and "save" of a brand-new setting made from the editor: the new inventory item appears, holds what you edited
+- [x] **Save As and new settings from the editor.** In the sky, water and day cycle editors: Save As a new name, and "save" of a brand-new setting made from the editor: the new inventory item appears, holds what you edited
       after you reopen it, and survives a relog (this failed in the first session's build).
-- [ ] **The Settings library folder.** Library > Settings has "Halcyon Clear Day", "Halcyon Calm Water" and "Halcyon Day"; apply one to your parcel or the region from the library.
+- [x] **The Settings library folder.** Library > Settings has "Halcyon Clear Day", "Halcyon Calm Water" and "Halcyon Day"; apply one to your parcel or the region from the library.
 - [ ] **A Windlight viewer** (a viewer that only knows Windlight, if you have one): the region's sky is the ground-level sky track; an EEP viewer changes the region's day and the legacy viewer, after a relog, sees it.
-- [ ] **llGetEnvironment.** A script `llOwnerSay(llList2CSV(llGetEnvironment(<-1,-1,0>, [SKY_SUN, ENVIRONMENT_DAYINFO])))` in your region answers a rotation, a float, a vector, an integer, two vectors, and the day length, offset
+- [x] **llGetEnvironment.** A script `llOwnerSay(llList2CSV(llGetEnvironment(<-1,-1,0>, [SKY_SUN, ENVIRONMENT_DAYINFO])))` in your region answers a rotation, a float, a vector, an integer, two vectors, and the day length, offset
       and time into the day; with the day shortened to four hours the time moves with the sun.
+      - `<0, -0.589396, 0.067153, 0.805048>, 1, <1.5, 0, 0>, 0, <0.29620513, 0.10812277, 0.94898415>, <3.18512E-07, 0.890625, 0>, <1.5, 0, 0>, 14400, 57600, 5952.662`
+      - `<0, -0.4450571, -0.7601252, 0.4734278>, 1, <1.2524723, 0.8458975, 0.59752774>, 1, <-0.5517323, -0.7197288, 0.4214048>, <0.6049086, 0.5573629, 0.63031167>, <1.2524723, 0.8458975, 0.59752774>, 14400, 57600, 6019.7783`
 - [ ] **A region archive.** Save an OAR of a region whose environment you set, change the environment, load the archive: the environment you saved is back, in both viewers.
 
 ### Brief 15 session 1: Bakes on Mesh
@@ -577,30 +592,42 @@ The harness (`PbrMaterialTests`, `PbrMaterialInventoryTests`) drives the capabil
 Firestorm's OpenSim build, **with stages 17c and 17d on the grid together**, two viewers in one region and a texture or two in the inventory ([pbr-materials.md](pbr-materials.md)). The override of a face is stored but not yet sent to
 the other viewer (stage 17e): checks that need the second viewer to see an override wait for it.
 
-- [ ] **The editor and the PBR tab are there.** Inventory > New > New Material: an item appears. Open it: the material editor opens, with base colour, metallic-roughness, emissive and normal slots; set a base colour and a
+- [x] **The editor and the PBR tab are there.** Inventory > New > New Material: an item appears. Open it: the material editor opens, with base colour, metallic-roughness, emissive and normal slots; set a base colour and a
       metallic value, Save: the item keeps it (close and reopen). Edit a prim: the Texture tab has a PBR option (Materials / PBR radio buttons).
-- [ ] **Apply a material to a face.** With the PBR option on, drag the saved material from the inventory onto one face of a cube (or choose it in the PBR tab). The face draws the material in your view **and in the second viewer's**.
+      - Halcyon commit af9970c9. Firestorm reported the following three times in the system error log: "That material cannot be saved: the wrapper is not the LLSD binary map of a material" The it opped a modal that said "Unable to upload <UUID> due to the following reason: Error in upload request."
+      - Halcyon commit 1293429f. Saved without error. Open shows same data. Texture tab indeed has PBR options.
+- [x] **Apply a material to a face.** With the PBR option on, drag the saved material from the inventory onto one face of a cube (or choose it in the PBR tab). The face draws the material in your view **and in the second viewer's**.
       Select the whole cube and apply: every face. Remove the material (the PBR tab's "Blank"/clear): the face draws its old texture again in both.
-- [ ] **An override.** In the PBR tab change the base colour or roughness of the face: it changes in your view. Relog: the face still has the change (the override is stored). The other viewer does not see it until stage 17e.
-- [ ] **A material that is not free.** Make a material, then give it **no modify** and **no transfer** in its properties (or take a copy-only one from someone). Apply it to a cube you own: it applies, and the item is
+      - Halcyon commit 1293429f. All changes showed instantly in both viewers.
+- [x] **An override.** In the PBR tab change the base colour or roughness of the face: it changes in your view. Relog: the face still has the change (the override is stored). The other viewer does not see it until stage 17e.
+      - Halcyon commit 1293429f. Both viewer see the override as soon as the change is made. Relog keeps it.
+- [x] **A material that is not free.** Make a material, then give it **no modify** and **no transfer** in its properties (or take a copy-only one from someone). Apply it to a cube you own: it applies, and the item is
       in the cube's Contents afterwards (the viewer puts it there first). A **no-copy** material moves out of your inventory into the cube. Applying one to a worn attachment is refused by the viewer unless it is a library or a full-permission material.
-- [ ] **Someone else's object.** The second viewer, not a friend, selects your cube and tries to apply a material: nothing changes, in either view, and the second viewer's selection shows the cube as it was. A friend who was given
+      - Halcyon commit 1293429f. A Material I created I can only set the next owner perms on. Changing those to copy only and applying it to a prim I created didn't make a copy in the prim's inventory. However I sent a copy of that copy-only material to Friend and had them apply it to one of their own created prims and it copied into the inventory. I sent a copy of that trans-only material to Friend and had them apply it to one of their own created prims and it moved into the inventory with a viewer warning.
+- [x] **Someone else's object.** The second viewer, not a friend, selects your cube and tries to apply a material: nothing changes, in either view, and the second viewer's selection shows the cube as it was. A friend who was given
       the edit right may apply; one who was not may not.
-- [ ] **A library material.** Apply a material from the Library's Materials folder (if the grid has one): it applies without having to be in the cube's Contents. Record anything that differs.
+      - Halcyon commit 1293429f. Works as expected.
+- [-] **A library material.** Apply a material from the Library's Materials folder (if the grid has one): it applies without having to be in the cube's Contents. Record anything that differs.
+      - Halcyon commit 1293429f. There are no materials in the Library.
 - [ ] **A face drawn without the PBR renderer.** In Cool VL Viewer with its default renderer (`RenderUsePBR` off, [viewer-support.md](viewer-support.md#cool-vl-viewer-as-read)) a face you applied a material to shows its own texture and colour, or, when its own texture is blank, the material's base colour texture and colour (setting `RenderUseBasecolorAsDiffuse`, default 1). Its legacy texture, colour and Blinn-Phong fields are unchanged (check them in Firestorm's build tool). Record what you see against that.
+
+TESTED ON
+
+- Halcyon commit af9970c9
+- Firestorm 7.2.5 (81788) Oct 19 2026 14:34:24 (64bit / AVX2-LTO) (Firestorm-Releasex64) with OpenSimulator support
 
 ### Brief 17: PBR materials
 
 The whole feature as the owner checks it, with **Firestorm's OpenSim build** and **Cool VL Viewer**, two avatars in one region (two accounts, two viewers), with stages 17a to 17e on the grid. The harness (`PbrMaterialTests`,
 `PbrMaterialInventoryTests`, `PbrOverrideTests`) drives the capabilities and the message as LibreMetaverse does, and reads what a second client is sent; it cannot draw ([pbr-materials.md](pbr-materials.md)). Record anything that differs.
 
-- [ ] **Make a material and save it.** In Firestorm: Inventory > New > New Material, set a base colour, a metallic and a roughness value, Save. The item is in the inventory and keeps its values (close and reopen it).
-- [ ] **Apply it to a face and see it drawn.** Drag the material onto one face of a cube you own (or choose it in the PBR tab of the build tool). The face draws the material in your view. Select the whole cube and apply: every face.
-- [ ] **A second Firestorm sees it.** The second avatar, in view of the cube, sees the face drawn with the material, and sees it removed when you remove it.
-- [ ] **Override a colour and the second viewer sees it change.** In the PBR tab change the base colour (or the roughness) of the face: it changes in your view and, within a second, in the second viewer's. Change it again and
+- [x] **Make a material and save it.** In Firestorm: Inventory > New > New Material, set a base colour, a metallic and a roughness value, Save. The item is in the inventory and keeps its values (close and reopen it).
+- [x] **Apply it to a face and see it drawn.** Drag the material onto one face of a cube you own (or choose it in the PBR tab of the build tool). The face draws the material in your view. Select the whole cube and apply: every face.
+- [x] **A second Firestorm sees it.** The second avatar, in view of the cube, sees the face drawn with the material, and sees it removed when you remove it.
+- [x] **Override a colour and the second viewer sees it change.** In the PBR tab change the base colour (or the roughness) of the face: it changes in your view and, within a second, in the second viewer's. Change it again and
       watch: the second viewer follows to the last value. Clear the override (reset the face's change): the face goes back to the material's own colour in both.
-- [ ] **Relog and both still see it.** Both avatars log out and in. The cube, its material and its override are drawn as before, in both views, with the override showing from the first frame or soon after.
-- [ ] **A mixed object.** Make a cube with one face a PBR material and another face a legacy texture with a Blinn-Phong material (bump, shininess). Both faces look right in both viewers, and the legacy face is unchanged by the PBR face.
+- [x] **Relog and both still see it.** Both avatars log out and in. The cube, its material and its override are drawn as before, in both views, with the override showing from the first frame or soon after.
+- [x] **A mixed object.** Make a cube with one face a PBR material and another face a legacy texture with a Blinn-Phong material (bump, shininess). Both faces look right in both viewers, and the legacy face is unchanged by the PBR face.
 - [ ] **Cool VL Viewer, default renderer, shows the fallback.** Log in with Cool VL Viewer in the same region, with its PBR renderer off: the PBR face shows its legacy texture and colour, or the material's base colour when its own texture is blank (it does draw PBR in its PBR renderer, next item), the object is otherwise normal, and nothing
       is reported as an error.
 - [ ] **Cool VL Viewer, PBR renderer, draws the material.** In Cool VL Viewer's graphics preferences tick the PBR renderer (OpenGL 3.1 or better; restart if it asks): the face is drawn with the material, an override made in Firestorm follows within a second, and its material editor opens, saves and applies a material. Record anything that differs; this is not run anywhere yet ([viewer-support.md](viewer-support.md#cool-vl-viewer-as-read)).
@@ -608,22 +635,25 @@ The whole feature as the owner checks it, with **Firestorm's OpenSim build** and
 - [ ] **PBR terrain, Cool VL Viewer and transform-only changes** (ADR 0043's recorded limit: Cool VL Viewer reads a region's terrain overrides only when a handshake changed its terrain ids or heights). With two Cool VL Viewers in the region, change only a transform in Firestorm's Terrain tab and Apply: do both Cool VL Viewers follow? Record the result either way; if they do not, say so, and the owner decides whether the null-id handshake candidate is built.
 - [ ] **PBR terrain, Cool VL Viewer logging in to a region that has a set.** Log in with Cool VL Viewer while a material set and a transform exist: is the transform there at arrival, or only after the next change? Record it (the order-of-arrival case: the viewer may be handshaken before it holds `ModifyRegion`, and reads the overrides only when its terrain changed).
 - [ ] **A copy-only material from the inventory.** Take a material that is copy-only (no modify, no transfer) and apply it to your own object: it applies, and **the item is in the object's Contents** afterwards.
-- [ ] **Someone else's object.** The second avatar, who may not edit your cube, tries to apply a material or an override to it: nothing changes in either view, and the second viewer's panel shows the cube as it was.
-- [ ] **Edit a material in an object's Contents.** Open a material that is in the cube's Contents, change a value, Save: the face drawing it changes, in both viewers.
-- [ ] **Take it and rez it.** Take the cube into your inventory, rez it again: the materials and the overrides are on it, in both viewers.
+      - As noted previously, if I created the material that's not the case, if my active perms are that then it does.
+- [x] **Someone else's object.** The second avatar, who may not edit your cube, tries to apply a material or an override to it: nothing changes in either view, and the second viewer's panel shows the cube as it was.
+- [-] **Edit a material in an object's Contents.** Open a material that is in the cube's Contents, change a value, Save: the face drawing it changes, in both viewers.
+      - No change to the instance on the prim. A relog shows the one in the Prim Inventory to still have the modified values. However I think this makes some sense: assets are immutable, so thus saving a material creates a new asset, while the surface still referenecs the older asset.
+- [x] **Take it and rez it.** Take the cube into your inventory, rez it again: the materials and the overrides are on it, in both viewers.
 
 ### Brief 17f: PBR from scripts
 
 The functions and rules are tested through the compiler and the VM (`GltfMaterialFunctionTests`); what a viewer draws is the owner's check, with **Firestorm's OpenSim build**, two avatars in one region, stages 17a to 17f on the grid
 ([pbr-materials.md](pbr-materials.md#what-a-script-sees)). Record anything that differs.
 
-- [ ] **A script sets a base colour that both viewers see.** In a cube that has a material applied to a face (any saved material), put a script with
+- [x] **A script sets a base colour that both viewers see.** In a cube that has a material applied to a face (any saved material), put a script with
       `llSetLinkGLTFOverrides(LINK_THIS, 0, [OVERRIDE_GLTF_BASE_COLOR_FACTOR, <1.0, 0.0, 0.0>]);` in `state_entry`. The face turns red in your view and, within a second, in the second viewer's. Change it again from the script
       (a touch that picks another colour): both follow. Relog: the colour is still there.
-- [ ] **`llSetRenderMaterial` by the name of a material in the contents.** Put a saved material named `bark` in the cube's Contents with a script that calls `llSetRenderMaterial("bark", ALL_SIDES);` on touch: touching draws every
+- [x] **`llSetRenderMaterial` by the name of a material in the contents.** Put a saved material named `bark` in the cube's Contents with a script that calls `llSetRenderMaterial("bark", ALL_SIDES);` on touch: touching draws every
       face with the material in both viewers. `llSetRenderMaterial(NULL_KEY, ALL_SIDES)` takes it off again. A name that is not in the contents, or the name of a texture, prints an error on the debug channel and changes nothing.
-- [ ] **A key you were not given.** `llSetRenderMaterial("<the key of a material that is in your inventory and not in the cube>", 0)` prints an error and changes nothing; the same key of a material that is in the cube's Contents
+- [!] **A key you were not given.** `llSetRenderMaterial("<the key of a material that is in your inventory and not in the cube>", 0)` prints an error and changes nothing; the same key of a material that is in the cube's Contents
       works.
+      - Halcyon commit af9970c9: A key is a direct bypass, does not require the asset to be in the prim or prim owner's inventory. This is expected is it not? This is how texture script commands work...
 
 ### Brief 62 part A: Unicode text
 
@@ -708,17 +738,22 @@ Automated: `PbrTerrainTests` (a manager sends `texturedetail`, `textureheights`,
 message change nothing; hostile bodies are refused; four textures clear the set; the announcement), `TerrainModifyRegionTests`, `TextureDetailTests`, `TerrainHandshakeTests` and `ArchiveTerrainMaterialsTests` in the region's unit tests. What a real viewer draws and
 does is the owner's check, with **Firestorm's OpenSim build** (two accounts in one region, one of them an estate manager) and, where it says so, **Cool VL Viewer**; the region's database has had region upgrade 4.
 
-- [ ] **The Terrain tab offers materials.** As the estate manager open World > Region/Estate > Terrain in Firestorm: the **material** check box is there and, with it ticked, the transform panel (scale, rotation, offset for each slot). A region
+- [x] **The Terrain tab offers materials.** As the estate manager open World > Region/Estate > Terrain in Firestorm: the **material** check box is there and, with it ticked, the transform panel (scale, rotation, offset for each slot). A region
       whose database has not had region upgrade 4 shows neither.
-- [ ] **Four materials, a transform, Apply.** Pick four material items from your inventory (they need copy, nothing else), set a scale or a rotation on one slot, press Apply. The terrain changes to the four materials by height.
-- [ ] **A second Firestorm sees it.** A second avatar's Firestorm in the same region draws the same terrain, with the transform, within a few seconds, without a relog.
+- [x] **Four materials, a transform, Apply.** Pick four material items from your inventory (they need copy, nothing else), set a scale or a rotation on one slot, press Apply. The terrain changes to the four materials by height.
+- [x] **A second Firestorm sees it.** A second avatar's Firestorm in the same region draws the same terrain, with the transform, within a few seconds, without a relog.
 - [ ] **Log in fresh.** A third avatar logs in to the region for the first time: the terrain is drawn with the materials **and the transform at arrival** (the order-of-arrival case: the viewer may be handshaken before it holds `ModifyRegion`; the region sends one more handshake when its `SimulatorFeatures` request comes).
-- [ ] **Relog and a restart.** Log out and in as the manager and as the others, then restart the region (or take it offline and online): the materials and the transform are still there, and the Terrain tab shows the same four materials.
-- [ ] **Back to textures.** The manager unticks the material check box, picks four textures and presses Apply: the PBR set is gone, the textures are drawn for everyone, and the manager was told the terrain materials were cleared.
-- [ ] **Someone who is not a manager.** A third avatar who is no estate manager opens the Terrain tab: the controls are disabled, and nothing changes for anyone.
-- [ ] **A material the manager has no copy of.** Try to Apply with a material that is no-copy: the region refuses the whole change with "The terrain materials could not be set." and the terrain stays as it was.
+- [x] **Relog and a restart.** Log out and in as the manager and as the others, then restart the region (or take it offline and online): the materials and the transform are still there, and the Terrain tab shows the same four materials.
+- [-] **Back to textures.** The manager unticks the material check box, picks four textures and presses Apply: the PBR set is gone, the textures are drawn for everyone, and the manager was told the terrain materials were cleared.
+      - Halcyon commit 1293429f. Clearing the checkbox the textures were blank. Setting new textures and hitting apply the dialog refreshed to show the checkbox active again and the PBR materials selected. Can't go from PBR to textures.
+- [x] **Someone who is not a manager.** A third avatar who is no estate manager opens the Terrain tab: the controls are disabled, and nothing changes for anyone.
+- [-] **A material the manager has no copy of.** Try to Apply with a material that is no-copy: the region refuses the whole change with "The terrain materials could not be set." and the terrain stays as it was.
+      - Halcyon commit 1293429f. Applies no problem.
 - [ ] **An archive.** Save an OAR from a region with PBR terrain and load it on an empty region (or after switching the first back to textures): the terrain, its materials and its transform come back.
 - [ ] **Cool VL Viewer, a transform-only change.** With two Cool VL Viewers in the region, change **only** a transform (not a material): note whether the second Cool VL Viewer follows. It re-reads the overrides only when a handshake changed its terrain ids or heights (a recorded limit, [pbr-materials.md](pbr-materials.md#known-limits-of-terrain-pbr)): if it does not follow, say so, and the owner decides whether to build the null-id handshake. (The other Cool VL Viewer terrain lines, its default renderer and PBR renderer, and arriving with a set, are in Brief 17 above.)
+TESTED ON
+
+- Firestorm 7.2.5 (81788) Oct 19 2026 14:34:24 (64bit / AVX2-LTO) (Firestorm-Releasex64) with OpenSimulator support
 
 ### Brief 19, second change: the five UDP inventory writers retired (owner decision, 2026-11-22)
 
