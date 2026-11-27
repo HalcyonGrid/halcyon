@@ -9,7 +9,7 @@ namespace Halcyon.Region.CoreModules.Avatar.Profiles
     /// <summary>
     /// What a profile picture upload must be before it is stored as an asset (handoff brief 20 item 2, <c>docs/profiles.md</c>). The viewer converts the picture to JPEG 2000 at most 256 by 256
     /// pixels and posts it (<c>LLProfileImagePicker::notify</c>: <c>MAX_DIM</c> 256, content type <c>application/jp2</c>); the region does not trust that: the bytes are a
-    /// JPEG 2000 codestream (the start of image marker, then the size marker), bare or in a JP2 file (the boxes are walked to the codestream box; the file Halcyon's own encoder writes is one),
+    /// JPEG 2000 codestream (the start of image marker, then the size marker), bare or in a JP2 file (the boxes are walked to the codestream box; a client's upload may be one, Halcyon's own encoder writes the bare form),
     /// within the byte limit, with sides within the pixel limit, one to four components, a tile size of at least 64 (unless the picture is smaller) and at most 256 tiles, a main header that ends
     /// in a tile-part, tile-parts that end where they say and an end-of-codestream marker after the last: all read from the header and the markers, before anything is decoded, so a small file that
     /// claims a huge picture or a huge number of tiles, or ends where it should not, is refused without paying for it. Then it must decode, within a slot of <see cref="ProfileImageDecodeGate"/>
