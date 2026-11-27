@@ -41,9 +41,9 @@ namespace Halcyon.Region.Tests.CoreModules
             ("Halcyon Sky Rainbow", "fe784f4a-c6c3-57bf-933c-d5668547eb84", "rainbow.j2c", SkyTextures.Rainbow, SkyTextures.RainbowFile),
         };
 
-        /// <summary>The viewer's constant for its default moon (<c>DEFAULT_MOON_ID</c>).</summary>
-        private const string MoonId = "d07f6eed-b96a-47cd-b51d-400ad4a1c428";
-        private const string MoonFile = "moon.j2c";
+        /// <summary>Halcyon's own moon id (DefaultEnvironments.MoonTexture): the two-disc moon is stored in the texture set as moon.jp2 (a bare codestream, as every texture here).</summary>
+        private const string MoonId = "ec4b9f0b-d008-45c6-96a4-01dd947ac621";
+        private static string MoonPath() { return Path.Combine(Assets(), "TexturesAssetSet", "moon.jp2"); }
 
         /// <summary>
         /// The source map: NASA Scientific Visualization Studio, CGI Moon Kit (ID 4720), lroc_color_2k.jpg (2048x1024, the 2025 colour map, equirectangular, centred on 0 degrees longitude), which is not in the
@@ -81,7 +81,7 @@ namespace Halcyon.Region.Tests.CoreModules
             }
         }
 
-        private static SKBitmap ShippedMoon() { return J2K.Decode(File.ReadAllBytes(Path.Combine(Presets(), MoonFile))); }
+        private static SKBitmap ShippedMoon() { return J2K.Decode(File.ReadAllBytes(MoonPath())); }
 
         // The layout the owner asked for: one image, a large disc low on the left and a small one high on the right, on nothing.
         private const int MoonSize = 512, BigX = 200, BigY = 312, BigRadius = 180, SmallX = 420, SmallY = 92, SmallRadius = 77;
@@ -292,11 +292,9 @@ namespace Halcyon.Region.Tests.CoreModules
                 Assert.That(section.GetString("fileName", ""), Is.EqualTo(texture.File));
             }
 
-            IConfig moonSection = list.Configs["Halcyon Moon"];
-            Assert.That(moonSection, Is.Not.Null);
-            Assert.That(moonSection.GetString("assetID", ""), Is.EqualTo(MoonId), "stored under the viewer's default moon id");
+            IConfig moonSection = SectionXmlFile.Read(Path.Combine(Assets(), "TexturesAssetSet", "TexturesAssetSet.xml")).Configs.Cast<IConfig>().Single(c => c.GetString("assetID", "") == MoonId);
             Assert.That(moonSection.GetInt("assetType", -1), Is.EqualTo(0));
-            Assert.That(moonSection.GetString("fileName", ""), Is.EqualTo(MoonFile));
+            Assert.That(moonSection.GetString("fileName", ""), Is.EqualTo("moon.jp2"), "the moon is stored in the texture set under Halcyon's own id");
 
             using (SKBitmap bloom = SkyTextures.Bloom())
             {
@@ -342,7 +340,7 @@ namespace Halcyon.Region.Tests.CoreModules
             {
                 Assert.That(source.Width, Is.EqualTo(2048));
                 Assert.That(source.Height, Is.EqualTo(1024));
-                string file = Path.Combine(Presets(), MoonFile);
+                string file = MoonPath();
                 if (Updating)
                     File.WriteAllBytes(file, SkyTextures.MoonFile(moon));
 
@@ -361,14 +359,12 @@ namespace Halcyon.Region.Tests.CoreModules
             if (Updating)
             {
                 foreach (string set in new[] { "TexturesAssetSet", "HalcyonAssetSet" })
-                {
                     File.Copy(Path.Combine(Presets(), "cloud-noise.j2c"), Path.Combine(Assets(), set, "cloud.jp2"), true);
-                    File.Copy(Path.Combine(Presets(), MoonFile), Path.Combine(Assets(), set, "moon.jp2"), true);
-                }
+                File.Copy(MoonPath(), Path.Combine(Assets(), "HalcyonAssetSet", "moon.jp2"), true);
             }
 
             byte[] cloudNoise = File.ReadAllBytes(Path.Combine(Presets(), "cloud-noise.j2c"));
-            byte[] twoMoons = File.ReadAllBytes(Path.Combine(Presets(), MoonFile));
+            byte[] twoMoons = File.ReadAllBytes(MoonPath());
             foreach (string set in new[] { "TexturesAssetSet", "HalcyonAssetSet" })
             {
                 Assert.That(File.ReadAllBytes(Path.Combine(Assets(), set, "cloud.jp2")), Is.EqualTo(cloudNoise), set + "/cloud.jp2 is the generated noise");
@@ -426,7 +422,6 @@ namespace Halcyon.Region.Tests.CoreModules
             {
                 (Path.Combine(Presets(), "halo.j2c"), 4, true, 256),
                 (Path.Combine(Presets(), "rainbow.j2c"), 4, true, 256),
-                (Path.Combine(Presets(), "moon.j2c"), 4, false, 512),
                 (Path.Combine(Presets(), "cloud-noise.j2c"), 3, false, 256),
                 (BloomFile(), 4, false, 256),
                 (Path.Combine(Assets(), "TexturesAssetSet", "cloud.jp2"), 3, false, 256),
@@ -496,7 +491,7 @@ namespace Halcyon.Region.Tests.CoreModules
             // changed asset a new id (an asset store never replaces one).
             Assert.Multiple(() =>
             {
-                Assert.That(FileHash(Path.Combine(Presets(), MoonFile)), Is.EqualTo(Pinned.MoonFile), "moon file");
+                Assert.That(FileHash(MoonPath()), Is.EqualTo(Pinned.MoonFile), "moon file");
                 Assert.That(FileHash(Path.Combine(Presets(), "halo.j2c")), Is.EqualTo(Pinned.HaloFile), "halo file");
                 Assert.That(FileHash(Path.Combine(Presets(), "rainbow.j2c")), Is.EqualTo(Pinned.RainbowFile), "rainbow file");
                 Assert.That(FileHash(BloomFile()), Is.EqualTo(Pinned.BloomFile), "bloom file");

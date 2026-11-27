@@ -42,12 +42,6 @@ namespace Halcyon.Region.CoreModules.World.LightShare
         public static readonly UUID RainbowTexture = AssetId("texture:rainbow:1");
         public static readonly UUID CloudTexture = AssetId("texture:cloud-noise:1");
 
-        /// <summary>
-        /// The id a viewer names for its own default cloud noise (<c>LLSettingsSky::GetDefaultCloudNoiseTextureId</c>): the viewer's built-in sky, a legacy sky it converts and a sky saved from Second Life all use it.
-        /// It is an identifier only; Halcyon answers it with <see cref="CloudTexture"/>'s image, which is Halcyon's own work (<see cref="SkyTextures"/>), the way the blank PBR material answers the viewers' own id.
-        /// </summary>
-        public static readonly UUID ViewerCloudTexture = new UUID("1dc1368f-e8fe-f02d-a08d-9d9f11c1af6b");
-
         public static readonly UUID MoonTexture = new UUID("ec4b9f0b-d008-45c6-96a4-01dd947ac621");
         public static readonly UUID WaterNormalMap = new UUID("822ded49-9a6c-f61c-cb89-6df54f42cdf4");
         public static readonly UUID BlankTexture = new UUID("5748decc-f629-461c-9a36-a35a221fe21f");

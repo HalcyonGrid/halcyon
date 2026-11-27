@@ -158,7 +158,7 @@ namespace Halcyon.Region.Tests.CoreModules
             }
 
             ConfigSource list = SectionXmlFile.Read(Path.Combine(directory, "EnvironmentPresetsAssetSet.xml"));
-            Assert.That(list.Configs.Count, Is.EqualTo(2 + DefaultEnvironments.Presets.Length + 2 + 3 + 3), "the sky and the day cycle, the five presets, the cloud noise under Halcyon's id and under the viewers', the moon, the halo and the rainbow under the viewers' ids, and the star bloom, halo and rainbow under Halcyon's");
+            Assert.That(list.Configs.Count, Is.EqualTo(2 + DefaultEnvironments.Presets.Length + 1 + 3), "the sky and the day cycle, the five presets, the cloud noise, and the star bloom, halo and rainbow (all under Halcyon's own ids: none is a viewer's)");
 
             foreach (SettingsKind kind in new[] { SettingsKind.Sky, SettingsKind.DayCycle })
             {
@@ -295,7 +295,7 @@ namespace Halcyon.Region.Tests.CoreModules
         }
 
         [Test]
-        public void TheShippedCloudTextureIsTheNoiseTheCodeDrawsUnderBothIds()
+        public void TheShippedCloudTextureIsTheNoiseTheCodeDraws()
         {
             using (SKBitmap noise = SkyTextures.CloudNoise())
             {
@@ -311,7 +311,7 @@ namespace Halcyon.Region.Tests.CoreModules
             }
 
             ConfigSource list = SectionXmlFile.Read(Path.Combine(PresetsDirectory(), "EnvironmentPresetsAssetSet.xml"));
-            foreach (UUID id in new[] { DefaultEnvironments.CloudTexture, DefaultEnvironments.ViewerCloudTexture })
+            foreach (UUID id in new[] { DefaultEnvironments.CloudTexture })
             {
                 IConfig section = list.Configs.Cast<IConfig>().SingleOrDefault(c => c.GetString("assetID", "") == id.ToString());
                 Assert.That(section, Is.Not.Null, id.ToString());
@@ -403,7 +403,7 @@ namespace Halcyon.Region.Tests.CoreModules
             string sets = Assets();
             string shipped = string.Concat(Directory.GetFiles(sets, "*.xml", SearchOption.AllDirectories).Select(File.ReadAllText)).ToLowerInvariant();
 
-            foreach (UUID texture in new[] { DefaultEnvironments.BloomTexture, DefaultEnvironments.CloudTexture, DefaultEnvironments.ViewerCloudTexture, DefaultEnvironments.MoonTexture, DefaultEnvironments.WaterNormalMap, DefaultEnvironments.BlankTexture })
+            foreach (UUID texture in new[] { DefaultEnvironments.BloomTexture, DefaultEnvironments.HaloTexture, DefaultEnvironments.RainbowTexture, DefaultEnvironments.CloudTexture, DefaultEnvironments.MoonTexture, DefaultEnvironments.WaterNormalMap, DefaultEnvironments.BlankTexture })
                 Assert.That(shipped, Does.Contain(texture.ToString()), texture + " is not in a shipped asset set");
         }
     }
