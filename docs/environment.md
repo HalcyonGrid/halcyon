@@ -149,8 +149,8 @@ the whole flags word back; LibreMetaverse names the bit `NullLayer`). Halcyon re
   would be stored, so an asset applied to a day that is already big, which makes a combined day over the limit, is refused (`400`) **before** anything is written. A request body bigger than 1 MiB (an LLSD XML
   request carries up to twice the notation size) is refused with `413` before it is read to the end, and so is an upload of more than 512 KiB to a settings uploader (opt-in `MaxRequestBytes` on the HTTP handlers; the
   rest of the framework's handlers are not bounded by it).
-  **Values.** A parsed document is also held to **152000 values** (`LlsdGuard.MaxNodes`: every map, array and scalar), sized from measurement: the shipped sky frame is 105 values and the water 26; the largest sky a viewer can make
-  is the shipped one with each of its three atmosphere configurations at the 8 layers allowed (a layer is a map of five numbers, six with anisotropy): 105 - 28 + 49 + 49 + 57 = **232**, rounded up to 250 for a few extra keys.
+  **Values.** A parsed document is also held to **152000 values** (`LlsdGuard.MaxNodes`: every map, array and scalar), sized from measurement: the shipped sky frame is 107 values and the water 26; the largest sky a viewer can make
+  is the shipped one with each of its three atmosphere configurations at the 8 layers allowed (a layer is a map of five numbers, six with anisotropy): 107 - 28 + 49 + 49 + 57 = **234**, rounded up to 250 for a few extra keys.
   300 frames x 250 = 75000, plus 1000 for a day's tracks (5 x 56 keys x 3 values = 840, and the maps round them), is 76000; twice that is the limit, so the largest realistic day fits with 100% to spare. The byte limit (512 KiB)
   still bounds what is read first (300 default-sized frames are about 470 KB; 300 of the largest are over it, so bytes are the binding limit for real documents); the value limit bounds the tree a terse document
   (two bytes a value in notation) could build from those bytes.

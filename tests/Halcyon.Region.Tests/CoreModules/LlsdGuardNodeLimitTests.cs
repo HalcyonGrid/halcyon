@@ -8,8 +8,8 @@ using NUnit.Framework;
 namespace Halcyon.Region.Tests.CoreModules
 {
     /// <summary>
-    /// The node limit of <see cref="LlsdGuard"/> is sized from measured frames, not guessed (docs/environment.md, "Size"): the shipped default sky is 105 nodes and the water 26; the most a viewer-made sky can
-    /// hold is the default with each of the three atmosphere configurations at the 8 layers we allow, 232 nodes; 300 frames of that size must fit with room to spare.
+    /// The node limit of <see cref="LlsdGuard"/> is sized from measured frames, not guessed (docs/environment.md, "Size"): the shipped default sky is 107 nodes and the water 26; the most a viewer-made sky can
+    /// hold is the default with each of the three atmosphere configurations at the 8 layers we allow, 234 nodes; 300 frames of that size must fit with room to spare.
     /// </summary>
     [TestFixture]
     public class LlsdGuardNodeLimitTests
@@ -62,9 +62,9 @@ namespace Halcyon.Region.Tests.CoreModules
         [Test]
         public void TheMeasuredFramesAreWhatTheLimitIsSizedFrom()
         {
-            Assert.That(LlsdGuard.CountNodes(DefaultEnvironments.ClearDaySky()), Is.EqualTo(105), "the shipped sky frame");
+            Assert.That(LlsdGuard.CountNodes(DefaultEnvironments.ClearDaySky()), Is.EqualTo(107), "the shipped sky frame");
             Assert.That(LlsdGuard.CountNodes(DefaultEnvironments.CalmWater()), Is.EqualTo(26), "the shipped water frame");
-            Assert.That(LlsdGuard.CountNodes(MaximalSky()), Is.EqualTo(232), "the largest sky a viewer can make");
+            Assert.That(LlsdGuard.CountNodes(MaximalSky()), Is.EqualTo(234), "the largest sky a viewer can make");
             Assert.That(LlsdGuard.CountNodes(MaximalSky()), Is.LessThanOrEqualTo(LlsdGuard.MaxFrameNodes));
         }
 
@@ -75,7 +75,7 @@ namespace Halcyon.Region.Tests.CoreModules
 
             Assert.That(LlsdGuard.TryParse(body, false, out OSD parsed, out string error), Is.True, error);
             int nodes = LlsdGuard.CountNodes(parsed);
-            Assert.That(nodes, Is.GreaterThan(SettingsAsset.MaxFrames * 232));
+            Assert.That(nodes, Is.GreaterThan(SettingsAsset.MaxFrames * 234));
             Assert.That(nodes * 2, Is.LessThanOrEqualTo(LlsdGuard.MaxNodes), "at least double the headroom");
         }
 

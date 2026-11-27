@@ -94,4 +94,23 @@
     <Key Name="assetType" Value="0"/>
     <Key Name="fileName" Value="rainbow.j2c"/>
   </Section>
+  <!-- The star bloom, the halo and the rainbow of the skies above, under Halcyon's own ids (DefaultEnvironments.BloomTexture, HaloTexture, RainbowTexture), drawn by SkyTextures from nothing. -->
+  <Section Name="Halcyon Star Bloom">
+    <Key Name="assetID" Value="22b8a443-20a6-52e1-9c6e-3b6ee897e5eb"/>
+    <Key Name="name" Value="Halcyon Star Bloom"/>
+    <Key Name="assetType" Value="0"/>
+    <Key Name="fileName" Value="bloom.j2c"/>
+  </Section>
+  <Section Name="Halcyon Sky Halo">
+    <Key Name="assetID" Value="6b75aad1-9104-5419-9b0e-5dfb90faa342"/>
+    <Key Name="name" Value="Halcyon Sky Halo"/>
+    <Key Name="assetType" Value="0"/>
+    <Key Name="fileName" Value="halo.j2c"/>
+  </Section>
+  <Section Name="Halcyon Sky Rainbow">
+    <Key Name="assetID" Value="fe784f4a-c6c3-57bf-933c-d5668547eb84"/>
+    <Key Name="name" Value="Halcyon Sky Rainbow"/>
+    <Key Name="assetType" Value="0"/>
+    <Key Name="fileName" Value="rainbow.j2c"/>
+  </Section>
 </Nini>

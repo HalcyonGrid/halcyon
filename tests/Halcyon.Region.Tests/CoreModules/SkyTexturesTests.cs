@@ -29,16 +29,16 @@ namespace Halcyon.Region.Tests.CoreModules
 
         private static string Presets() { return Path.Combine(Assets(), "EnvironmentPresetsAssetSet"); }
 
-        /// <summary>The bloom is the one texture stored in a set that already existed: the viewer's own id for it was shipped (with an older picture) in the texture set.</summary>
-        private static string BloomFile() { return Path.Combine(Assets(), "TexturesAssetSet", "IMG_BLOOM1.jp2"); }
+        private static string BloomFile() { return Path.Combine(Presets(), "bloom.j2c"); }
 
-        private const string BloomId = "3c59f7fe-9dc8-47f9-8aaf-a9dd1fbc3bef";
+        /// <summary>Halcyon's own ids of the star bloom, the halo and the rainbow (DefaultEnvironments); the skies name them.</summary>
+        private const string BloomId = "22b8a443-20a6-52e1-9c6e-3b6ee897e5eb";
 
-        /// <summary>The viewer's constants for its default halo and rainbow (LLSettingsSky); identifiers only, the images are ours. Lossless, so the decoded file is the drawn picture.</summary>
+        /// <summary>The halo and the rainbow, under Halcyon's own ids. Lossless, so the decoded file is the drawn picture.</summary>
         private static readonly (string Name, string Id, string File, Func<SKBitmap> Draw, Func<byte[]> Encode)[] Shipped =
         {
-            ("Halcyon Halo", "12149143-f599-91a7-77ac-b52a3c0f59cd", "halo.j2c", SkyTextures.Halo, SkyTextures.HaloFile),
-            ("Halcyon Rainbow", "11b4c57c-56b3-04ed-1f82-2004363882e4", "rainbow.j2c", SkyTextures.Rainbow, SkyTextures.RainbowFile),
+            ("Halcyon Sky Halo", "6b75aad1-9104-5419-9b0e-5dfb90faa342", "halo.j2c", SkyTextures.Halo, SkyTextures.HaloFile),
+            ("Halcyon Sky Rainbow", "fe784f4a-c6c3-57bf-933c-d5668547eb84", "rainbow.j2c", SkyTextures.Rainbow, SkyTextures.RainbowFile),
         };
 
         /// <summary>The viewer's constant for its default moon (<c>DEFAULT_MOON_ID</c>).</summary>
@@ -287,7 +287,7 @@ namespace Halcyon.Region.Tests.CoreModules
 
                 IConfig section = list.Configs[texture.Name];
                 Assert.That(section, Is.Not.Null, texture.Name);
-                Assert.That(section.GetString("assetID", ""), Is.EqualTo(texture.Id), texture.Name + " is stored under the viewer's id for it");
+                Assert.That(section.GetString("assetID", ""), Is.EqualTo(texture.Id), texture.Name + " is stored under Halcyon's own id");
                 Assert.That(section.GetInt("assetType", -1), Is.EqualTo(0), "a texture");
                 Assert.That(section.GetString("fileName", ""), Is.EqualTo(texture.File));
             }
@@ -305,8 +305,9 @@ namespace Halcyon.Region.Tests.CoreModules
                 SameAsFile(bloom, BloomFile(), tolerance: 1);
             }
 
-            IConfig bloomSection = SectionXmlFile.Read(Path.Combine(Assets(), "TexturesAssetSet", "TexturesAssetSet.xml")).Configs.Cast<IConfig>().Single(c => c.GetString("assetID", "") == BloomId);
-            Assert.That(bloomSection.GetString("fileName", ""), Is.EqualTo("IMG_BLOOM1.jp2"), "the viewer's bloom id keeps its place in the texture set, now holding Halcyon's own glow");
+            IConfig bloomSection = list.Configs.Cast<IConfig>().Single(c => c.GetString("assetID", "") == BloomId);
+            Assert.That(bloomSection.GetString("fileName", ""), Is.EqualTo("bloom.j2c"), "the star bloom is stored in the presets set under Halcyon's own id");
+            Assert.That(bloomSection.GetInt("assetType", -1), Is.EqualTo(0), "a texture");
         }
 
         private static void SameAsFile(SKBitmap drawn, string path, int tolerance = 0)

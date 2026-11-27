@@ -59,6 +59,76 @@ namespace Halcyon.Region.Tests.CoreModules
         }
 
         [Test]
+        public void TheFiveTextureIdsAreHalcyonsOwnAndNeverChange()
+        {
+            // Halcyon's own ids (version 5 UUIDs of a name inside Halcyon's namespace; the moon's and the cloud noise's are older). Pinned on purpose: a sky stored in a grid names them.
+            Assert.That(DefaultEnvironments.BloomTexture.ToString(), Is.EqualTo("22b8a443-20a6-52e1-9c6e-3b6ee897e5eb"));
+            Assert.That(DefaultEnvironments.HaloTexture.ToString(), Is.EqualTo("6b75aad1-9104-5419-9b0e-5dfb90faa342"));
+            Assert.That(DefaultEnvironments.RainbowTexture.ToString(), Is.EqualTo("fe784f4a-c6c3-57bf-933c-d5668547eb84"));
+            Assert.That(DefaultEnvironments.CloudTexture.ToString(), Is.EqualTo("b49c653b-99f8-530a-8980-788734103cea"));
+            Assert.That(DefaultEnvironments.MoonTexture.ToString(), Is.EqualTo("ec4b9f0b-d008-45c6-96a4-01dd947ac621"));
+        }
+
+        /// <summary>Every sky a settings asset holds: the sky itself, or each sky frame of a day cycle.</summary>
+        private static System.Collections.Generic.IEnumerable<(string Where, OSDMap Sky)> SkiesOf(string where, byte[] asset)
+        {
+            SettingsCheck check = SettingsAsset.Check(asset);
+            Assert.That(check.Ok, Is.True, where + ": " + check.Error);
+            if (check.Kind == SettingsKind.Sky)
+                yield return (where, check.Settings);
+            else if (check.Kind == SettingsKind.DayCycle)
+                foreach (var frame in (System.Collections.Generic.IDictionary<string, OSD>)(OSDMap)check.Settings["frames"])
+                    if (frame.Value is OSDMap map && map["type"].AsString() == "sky")
+                        yield return (where + " / " + frame.Key, map);
+        }
+
+        private static void AssertOwnTextures(string where, OSDMap sky)
+        {
+            Assert.That(sky.ContainsKey("halo_id") && sky.ContainsKey("rainbow_id"), Is.True, where + " names a halo and a rainbow, so that a viewer does not fall back to textures of its own");
+            Assert.That(sky["bloom_id"].AsUUID(), Is.EqualTo(DefaultEnvironments.BloomTexture), where + " bloom");
+            Assert.That(sky["halo_id"].AsUUID(), Is.EqualTo(DefaultEnvironments.HaloTexture), where + " halo");
+            Assert.That(sky["rainbow_id"].AsUUID(), Is.EqualTo(DefaultEnvironments.RainbowTexture), where + " rainbow");
+            Assert.That(sky["cloud_id"].AsUUID(), Is.EqualTo(DefaultEnvironments.CloudTexture), where + " cloud");
+            Assert.That(sky["moon_id"].AsUUID(), Is.EqualTo(DefaultEnvironments.MoonTexture), where + " moon");
+            Assert.That(sky["sun_id"].AsUUID(), Is.EqualTo(UUID.Zero), where + " sun: no sun texture exists");
+        }
+
+        [Test]
+        public void EveryCodeGeneratedSkyNamesHalcyonsOwnFiveTextures()
+        {
+            int skies = 0;
+            foreach (var kind in new[] { SettingsKind.Sky, SettingsKind.DayCycle })
+                foreach (var sky in SkiesOf(kind.ToString(), DefaultEnvironments.AssetBytesOf(kind)))
+                {
+                    AssertOwnTextures(sky.Where, sky.Sky);
+                    skies++;
+                }
+
+            foreach (DefaultEnvironments.Preset preset in DefaultEnvironments.Presets)
+                foreach (var sky in SkiesOf(preset.Name, preset.AssetBytes()))
+                {
+                    AssertOwnTextures(sky.Where, sky.Sky);
+                    skies++;
+                }
+
+            Assert.That(skies, Is.EqualTo(1 + 4 + 5), "the default sky, the four skies of the default day and the five presets");
+        }
+
+        [Test]
+        public void EverySkySettingsFileInTheCurrentSetNamesHalcyonsOwnFiveTextures()
+        {
+            int skies = 0;
+            foreach (string file in Directory.GetFiles(PresetsDirectory(), "*.llsd"))
+                foreach (var sky in SkiesOf(Path.GetFileName(file), File.ReadAllBytes(file)))
+                {
+                    AssertOwnTextures(sky.Where, sky.Sky);
+                    skies++;
+                }
+
+            Assert.That(skies, Is.EqualTo(1 + 4 + 5), "the default sky, the four skies of the default day and the five presets");
+        }
+
+        [Test]
         public void TheCurrentSettingsFilesAreWhatTheCodeGeneratesAndTheListNamesTheCodesIds()
         {
             string directory = PresetsDirectory();
@@ -72,7 +142,7 @@ namespace Halcyon.Region.Tests.CoreModules
             }
 
             ConfigSource list = SectionXmlFile.Read(Path.Combine(directory, "EnvironmentPresetsAssetSet.xml"));
-            Assert.That(list.Configs.Count, Is.EqualTo(2 + DefaultEnvironments.Presets.Length + 2 + 3), "the sky and the day cycle, the five presets, the cloud noise under Halcyon's id and under the viewers', the moon, the halo and the rainbow");
+            Assert.That(list.Configs.Count, Is.EqualTo(2 + DefaultEnvironments.Presets.Length + 2 + 3 + 3), "the sky and the day cycle, the five presets, the cloud noise under Halcyon's id and under the viewers', the moon, the halo and the rainbow under the viewers' ids, and the star bloom, halo and rainbow under Halcyon's");
 
             foreach (SettingsKind kind in new[] { SettingsKind.Sky, SettingsKind.DayCycle })
             {

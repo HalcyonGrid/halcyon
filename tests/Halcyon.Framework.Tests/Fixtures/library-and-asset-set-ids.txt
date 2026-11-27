@@ -78,6 +78,7 @@ asset 1d4c71d9-b428-11dc-8314-0800200c9a66 type 10 file llBase64ToString.lsl
 asset 1dc1368f-e8fe-f02d-a08d-9d9f11c1af6b type 0 file cloud-noise.j2c
 asset 219c5d93-6c09-31c5-fb3f-c5fe7495c115 type 1 file OSSndHealthReductionF.ogg
 asset 220baef9-b376-11dc-8314-0800200c9a66 type 10 file llSetRot.lsl
+asset 22b8a443-20a6-52e1-9c6e-3b6ee897e5eb type 0 file bloom.j2c
 asset 242af82b-43c2-9a3b-e108-3b0c7e384981 type 1 file OSSndPieMenuSliceHighlight.ogg
 asset 24daea5f-0539-cfcf-047f-fbc40b2786ba type 0 file FALLBACK_BAKED_LOWER_32X32.j2k
 asset 299b2101-b392-11dc-8314-0800200c9a66 type 10 file llRemoveFromLandBanList.lsl
@@ -101,7 +102,6 @@ asset 3a367d1c-bef1-6d43-7595-e88c1e3aadb3 type 0 file default_clear.jp2
 asset 3af51d21-b38f-11dc-8314-0800200c9a66 type 10 file llSay.lsl
 asset 3b055e3f-b19d-11dc-8314-0800200c9a66 type 10 file llAbs.lsl
 asset 3bd1792a-6756-4ee0-a54e-3ae6493c2036 type 21 file dance2.dat
-asset 3c59f7fe-9dc8-47f9-8aaf-a9dd1fbc3bef type 0 file IMG_BLOOM1.jp2
 asset 3c8fc726-1fd6-862d-fa01-16c5b2568db6 type 1 file OSSndObjectRezIn.ogg
 asset 3d09f582-3851-c0e0-f5ba-277ac5c73fb4 type 1 file OSSndSnapshot.ogg
 asset 4174f859-0d3d-c517-c424-72923dc21f65 type 1 file OSSndInvalidOp.ogg
@@ -151,6 +151,7 @@ asset 67931331-0c02-4876-1255-28770896c6a2 type 0 file 67931331-0c02-4876-1255-2
 asset 67cc2844-00f3-2b3c-b991-6418d01e1bb7 type 1 file OSSndNewIncomingIMSession.ogg
 asset 67d47cd0-9634-4c99-97db-ddce9bda467c type 21 file wink_.dat
 asset 6b341609-b34e-11dc-8314-0800200c9a66 type 10 file llAngleBetween.lsl
+asset 6b75aad1-9104-5419-9b0e-5dfb90faa342 type 0 file halo.j2c
 asset 6c123970-0f5a-448e-920a-07bae9aadf4c type 21 file no.dat
 asset 6c4727b8-ac79-ba44-3b81-f9aa887b47eb type 0 file 6c4727b8-ac79-ba44-3b81-f9aa887b47eb.j2c
 asset 6c4727b8-ac79-ba44-3b81-f9aa887b47eb type 0 file 6c4727b8-ac79-ba44-3b81-f9aa887b47eb.j2c
@@ -304,6 +305,7 @@ asset f4a0660f-5446-dea2-80b7-6482a082803c type 1 file OSSndObjectCreate.ogg
 asset f6ba9816-dcaf-f755-7b67-51b31b6233e5 type 1 file OSSndPieMenuSliceHighlight.ogg
 asset fb2ae204-3fd1-df33-594f-c9f882830e66 type 0 file fb2ae204-3fd1-df33-594f-c9f882830e66.j2c
 asset fd9ad83a-4921-4b6e-8b8e-558556d9f503 type 21 file dance3.dat
+asset fe784f4a-c6c3-57bf-933c-d5668547eb84 type 0 file rainbow.j2c
 asset ff62763f-d60a-9855-890b-0c96f8f8cd98 type 0 file FALLBACK_BAKED_LEFTARM_32X32.j2k
 folder 00000112-000f-0000-0000-000100bba000 parent 00000000-0000-0000-0000-000000000000 type 8
 folder 00000112-000f-0000-0000-000100bba001 parent 00000112-000f-0000-0000-000100bba000 type 0

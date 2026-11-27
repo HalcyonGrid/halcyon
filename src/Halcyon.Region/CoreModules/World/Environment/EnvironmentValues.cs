@@ -210,8 +210,8 @@ namespace Halcyon.Region.CoreModules.World.LightShare
                         break;
                     case EnvironmentRule.SKY_TEXTURE_DEFAULTS:
                         values.Add(IsDefaultTexture(sky, "bloom_id", DefaultEnvironments.BloomTexture) ? 1 : 0);
-                        values.Add(IsDefaultTexture(sky, "halo_id", UUID.Zero) ? 1 : 0);
-                        values.Add(IsDefaultTexture(sky, "rainbow_id", UUID.Zero) ? 1 : 0);
+                        values.Add(IsDefaultTexture(sky, "halo_id", DefaultEnvironments.HaloTexture) ? 1 : 0);
+                        values.Add(IsDefaultTexture(sky, "rainbow_id", DefaultEnvironments.RainbowTexture) ? 1 : 0);
                         break;
                     case EnvironmentRule.SKY_CLOUDS:
                     {
