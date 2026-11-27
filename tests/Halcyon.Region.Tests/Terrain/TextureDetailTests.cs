@@ -643,16 +643,18 @@ namespace Halcyon.Region.Tests.Terrain
         }
 
         [Test]
-        public void ATextureMessageThatChangesNoIdDoesNotClearTheSet()
+        public void ATextureMessageThatChangesNoIdStillClearsTheSet()
         {
+            // Brief 95: this was "does not clear" (a manager editing the heights "sends the ids it was given"). A region with a set tells the materials, never the legacy ids, so no viewer holds
+            // these ids to send back: a message of textures is the manager's choice of textures.
             UUID[] textures = { StoreTexture(), StoreTexture(), StoreTexture(), StoreTexture() };
             SetLegacy(textures);
             Send(m_manager, OwnMaterials());
 
-            Send(m_manager, textures);   // a manager editing the heights sends the ids it was given
+            Send(m_manager, textures);
 
-            Assert.That(m_scene.TerrainMaterials.HasMaterials, Is.True);
-            Assert.That(Client(m_manager).Alerts, Is.Empty);
+            Assert.That(m_scene.TerrainMaterials.HasMaterials, Is.False);
+            Assert.That(Client(m_manager).Alerts, Is.EqualTo(new[] { WereCleared }));
         }
 
         [Test]
@@ -676,6 +678,136 @@ namespace Halcyon.Region.Tests.Terrain
             Send(m_manager, mats);
 
             Assert.That(m_scene.StoredMaterialReads - reads, Is.LessThanOrEqualTo(4));
+        }
+
+        // ---- brief 95: what stock Firestorm 7.2.5 sends when the material box is unticked and Apply is pressed
+
+        // LLPanelRegionTerrainInfo::sendUpdate sends, in this order: an EstateOwnerMessage "texturedetail" whose four parameters are "%d %s" (slot, the picker's asset id as lower-case text), each
+        // null-terminated by the message system; "textureheights" (four "%d %f %f"); "texturecommit" (no parameters). With the box unticked the ids are those of the four TEXTURE pickers, which
+        // after a refresh from a region that told materials hold the viewer's own default terrain textures until the manager picks others; a picker left empty sends the null id, which the region's parse drops.
+        private static readonly UUID[] ViewerDefaultTextures =
+        {
+            new UUID("0bc58228-74a0-7e83-89bc-5c23464bcec5"), new UUID("63338ede-0037-c4fd-855b-015d77112fc8"), new UUID("303cd381-8560-7579-23f1-f0a880799740"), new UUID("53a2f406-4895-1d13-d541-d2e3b86bc19c"),
+        };
+
+        /// <summary>The bytes of the viewer's parameters for these four picker ids, through the region's own parse, then the event the client stack raises.</summary>
+        private void ViewerAppliesTextures(UUID agent, params UUID[] pickerIds)
+        {
+            List<byte[]> parameters = pickerIds.Select((id, slot) => System.Text.Encoding.UTF8.GetBytes(slot + " " + id.ToString() + "\0")).ToList();
+            Assert.That(global::Halcyon.Region.ClientStack.LindenUDP.TerrainDetailMessage.TryParse(parameters, out List<KeyValuePair<int, UUID>> entries), Is.True);
+            if (entries.Count > 0)
+                Client(agent).RaiseTerrainDetailTextures(entries);
+            m_estate.sendRegionHandshakeToAll();   // "texturecommit"
+        }
+
+        private UUID[] LastHandshakeIds(UUID agent)
+        {
+            RegionHandshakeArgs args = Client(agent).RegionHandshakes.Last();
+            return new[] { args.terrainDetail0, args.terrainDetail1, args.terrainDetail2, args.terrainDetail3 };
+        }
+
+        [Test]
+        public void Brief95BackToTexturesWithFourNewTexturesClearsTheSetAndEveryViewerIsToldTheTextures()
+        {
+            UUID[] mats = OwnMaterials();
+            Send(m_manager, mats);
+            m_scene.TerrainMaterials.SetOverrides(new List<GltfOverride> { new GltfOverride { Face = 2, Roughness = 0.5f } });
+            UUID[] textures = { StoreTexture(), StoreTexture(), StoreTexture(), StoreTexture() };
+            Client(m_estateOwner);   // a second viewer in the region
+            Client(m_manager).Alerts.Clear();
+
+            ViewerAppliesTextures(m_manager, textures);
+
+            Assert.That(m_scene.TerrainMaterials.HasMaterials, Is.False);
+            Assert.That(m_scene.TerrainMaterials.Overrides(), Is.Empty);
+            Assert.That(Client(m_manager).Alerts, Is.EqualTo(new[] { WereCleared }));
+            Assert.That(LastHandshakeIds(m_manager), Is.EqualTo(textures));
+            Assert.That(LastHandshakeIds(m_estateOwner), Is.EqualTo(textures));
+        }
+
+        [Test]
+        public void Brief95BackToTexturesWithTheViewersDefaultTexturesTheRegionHasNeverStoredClearsTheSet()
+        {
+            Send(m_manager, OwnMaterials());
+            Client(m_manager).Alerts.Clear();
+
+            ViewerAppliesTextures(m_manager, ViewerDefaultTextures);
+
+            Assert.That(m_scene.TerrainMaterials.HasMaterials, Is.False);
+            Assert.That(Client(m_manager).Alerts, Is.EqualTo(new[] { WereCleared }));
+            Assert.That(LastHandshakeIds(m_manager), Is.EqualTo(ViewerDefaultTextures));
+        }
+
+        [Test]
+        public void Brief95BackToTexturesWithOnePickerChosenAndThreeEmptyClearsTheSet()
+        {
+            Send(m_manager, OwnMaterials());
+            Client(m_manager).Alerts.Clear();
+
+            ViewerAppliesTextures(m_manager, StoreTexture(), UUID.Zero, UUID.Zero, UUID.Zero);
+
+            Assert.That(m_scene.TerrainMaterials.HasMaterials, Is.False);
+            Assert.That(Client(m_manager).Alerts, Is.EqualTo(new[] { WereCleared }));
+        }
+
+        [Test]
+        public void Brief95BackToTexturesWithTheTexturesTheRegionKeptAsItsLegacyOnesStillClearsTheSet()
+        {
+            // The region never tells the legacy ids while it has a set, so a viewer in texture mode was not "given" them: choosing them is the manager's choice of textures, and the PBR set must go.
+           
+            UUID[] textures = { StoreTexture(), StoreTexture(), StoreTexture(), StoreTexture() };
+            SetLegacy(textures);
+            Send(m_manager, OwnMaterials());
+            Client(m_manager).Alerts.Clear();
+
+            ViewerAppliesTextures(m_manager, textures);
+
+            Assert.That(m_scene.TerrainMaterials.HasMaterials, Is.False, "the set is gone");
+            Assert.That(Client(m_manager).Alerts, Is.EqualTo(new[] { WereCleared }));
+            Assert.That(LastHandshakeIds(m_manager), Is.EqualTo(textures), "and every viewer is told the textures");
+        }
+
+        [Test]
+        public void ARegionWithNoSetStaysSilentWhenTheTexturesAreTheOnesItHas()
+        {
+            UUID[] textures = { StoreTexture(), StoreTexture(), StoreTexture(), StoreTexture() };
+            SetLegacy(textures);
+
+            ViewerAppliesTextures(m_manager, textures);
+
+            Assert.That(Client(m_manager).Alerts, Is.Empty, "nothing was cleared, so nothing is said");
+        }
+
+        // The no-copy rule (ADR 0043 point 4): the viewer sends asset ids, never item ids, so the region can name an item only by the asset it holds. Rule 2 names an asset the region's current set
+        // already holds, with no look at the manager's inventory (a second manager who owns none of the materials must be able to press Apply after editing the heights). These two pin what the rule
+        // is, so that the walk line "a material the manager has no copy of" is tried with a material the region does not already show.
+        [Test]
+        public void Brief95AMaterialTheRegionAlreadyShowsIsReappliedEvenWhenItsItemHasSinceLostCopy()
+        {
+            UUID[] mats = OwnMaterials();
+            Send(m_manager, mats);
+            foreach (InventoryItemBase item in m_items)
+                item.CurrentPermissions &= ~(uint)PermissionMask.Copy;   // the manager unticks Copy in the item's properties
+            Client(m_manager).Alerts.Clear();
+
+            Send(m_manager, mats[0], mats[1], mats[2], mats[3]);
+
+            Assert.That(Client(m_manager).Alerts, Is.Empty, "named by rule 2: the region already shows the asset");
+            Assert.That(m_scene.TerrainMaterials.Ids(), Is.EqualTo(mats));
+        }
+
+        [Test]
+        public void Brief95ANoCopyMaterialThatIsNotAlreadyShownIsRefusedEvenWhenTheOtherThreeAre()
+        {
+            UUID[] mats = OwnMaterials();
+            Send(m_manager, mats);
+            UUID noCopy = OwnMaterial((uint)(PermissionMask.Modify | PermissionMask.Transfer));
+            Client(m_manager).Alerts.Clear();
+
+            Send(m_manager, noCopy, mats[1], mats[2], mats[3]);
+
+            Assert.That(Client(m_manager).Alerts, Is.EqualTo(new[] { CouldNotBeSet }));
+            Assert.That(m_scene.TerrainMaterials.Ids(), Is.EqualTo(mats), "the terrain stays as it was");
         }
 
         [Test]

@@ -184,7 +184,7 @@ namespace Halcyon.Region.CoreModules.World.Estate
         /// read</b>, then each id is classified (a material: the blank material or an id of the region's current set, no read; a texture: an id equal to a current legacy id, no read; otherwise read
         /// <b>once</b> through the asset store, a material when stored with type 57), then:
         /// <list type="bullet">
-        /// <item><b>all textures</b>: today's behaviour exactly, per entry; if an id differs from the stored legacy one the material set and its overrides are cleared and the manager is told;</item>
+        /// <item><b>all textures</b>: today's behaviour exactly, per entry; then the material set and its overrides are cleared (whatever the ids: brief 95) and the manager is told, when there was something to clear;</item>
         /// <item><b>all four materials</b>, every one passing the asset rule for land (<see cref="MaterialAssetUse.MayNameOnLand"/>): the set is stored (nothing is written for the set the region
         /// already has; the overrides are kept);</item>
         /// <item><b>anything else</b> (a mixture, fewer than four slots, a refused id, a read that failed: an outage must not turn four materials into four "textures" over the legacy slots): the
@@ -294,6 +294,7 @@ namespace Halcyon.Region.CoreModules.World.Estate
                     return;
             }
 
+            m_log.InfoFormat("[TERRAIN MATERIALS]: Region {0}: a terrain message of {1} ({2} entries) was refused", m_scene.RegionInfo.RegionID, remoteClient.AgentId, entries.Count);
             remoteClient.SendAgentAlertMessage(TerrainRefusedAlert, false);
         }
 
@@ -310,10 +311,17 @@ namespace Halcyon.Region.CoreModules.World.Estate
                 setEstateTerrainBaseTexture(remoteClient, entry.Key, entry.Value);
             }
 
+            // A message of textures is the manager choosing textures, whatever the ids: while the region has a set it tells every viewer the materials and never the legacy ids, so a viewer in texture
+            // mode was not "given" these ids and cannot be sending them back unchanged. (Brief 95: the guard "only when an id differs from the stored legacy one" left the set in place when the manager
+            // chose exactly the textures the region had kept.) Clear changes nothing, writes nothing and says nothing when there is no set and no override.
             TerrainMaterialService terrain = m_scene.TerrainMaterials;
-            if (differs && terrain.Available)
+            if (terrain.Available)
             {
-                switch (terrain.Clear())
+                bool hadSet = terrain.HasMaterials;
+                TerrainChange change = terrain.Clear();
+                m_log.InfoFormat("[TERRAIN MATERIALS]: Region {0}: {1} chose {2} textures ({3} differ from the legacy ones; the region had a material set: {4}): {5}",
+                    m_scene.RegionInfo.RegionID, remoteClient.AgentId, entries.Count, differs ? "some" : "none", hadSet, change);
+                switch (change)
                 {
                     case TerrainChange.Changed:
                         remoteClient.SendAgentAlertMessage(TerrainClearedAlert, false);
