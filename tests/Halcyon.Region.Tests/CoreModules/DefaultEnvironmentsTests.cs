@@ -194,7 +194,7 @@ namespace Halcyon.Region.Tests.CoreModules
             ("cloud_variance", new[] { 0.0 }),
             ("cloud_pos_density1", new[] { 1.0, 0.526, 1.0 }),
             ("cloud_pos_density2", new[] { 1.0, 0.526, 0.12 }),
-            ("cloud_scroll_rate", new[] { 0.0, 0.0 }),
+            ("cloud_scroll_rate", new[] { 0.2, 0.01 }),   // not the measured (0, 0): the viewer scrolls only the large layer through the fixed detail layer, so the clouds reform (owner's observation of Second Life)
         };
 
         private static bool IsNight(OSDMap sky)
@@ -248,9 +248,9 @@ namespace Halcyon.Region.Tests.CoreModules
         }
 
         [Test]
-        public void TheCloudScrollIsOneConstantAndTheMeasuredDayCycleHoldsStill()
+        public void TheCloudScrollIsOneConstantAndIsTheViewersOwnDefault()
         {
-            Assert.That(DefaultEnvironments.CloudScrollRate, Is.EqualTo(new[] { 0.0, 0.0 }), "static clouds, as measured; the viewer's own default is (0.2, 0.01)");
+            Assert.That(DefaultEnvironments.CloudScrollRate, Is.EqualTo(new[] { 0.2, 0.01 }), "the viewer's own default scroll, not the (0, 0) read in the owner's cycle: a non-zero scroll is what makes the lower clouds reform");
             foreach (var sky in SkiesOf("generated", DefaultEnvironments.AssetBytesOf(SettingsKind.DayCycle)))
                 Assert.That(((OSDArray)sky.Sky["cloud_scroll_rate"]).Select(v => v.AsReal()), Is.EqualTo(DefaultEnvironments.CloudScrollRate), sky.Where);
         }

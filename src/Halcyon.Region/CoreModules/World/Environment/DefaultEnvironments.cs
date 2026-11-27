@@ -220,9 +220,11 @@ namespace Halcyon.Region.CoreModules.World.LightShare
         public const double CloudDetailWeight = 0.12;
 
         /// <summary>
-        /// The clouds' scroll (<c>cloud_scroll_rate</c>, x and y): (0, 0) as measured, so Halcyon's default clouds are static. The viewer's own default is (0.2, 0.01); this is the one place to choose it.
+        /// The clouds' scroll (<c>cloud_scroll_rate</c>, x and y): the viewer's own default, (0.2, 0.01), in every sky; the one place to choose another value. The owner's Second Life day cycle reads (0, 0), but the
+        /// viewer scrolls only the <c>cloud_pos_density1</c> layer (<c>llsettingsvo.cpp</c>: the scroll delta is added to <c>cloud_pos_density1</c> x and y) and keeps the detail layer (<c>cloud_pos_density2</c>) fixed, so a non-zero
+        /// scroll slides the large layer through the fixed detail layer and the lower clouds keep reforming, which is what the owner sees in Second Life.
         /// </summary>
-        public static readonly double[] CloudScrollRate = { 0.0, 0.0 };
+        public static readonly double[] CloudScrollRate = { 0.2, 0.01 };
 
         // The sun climbs from the east, crosses the sky a little to the south of overhead and sets in the west; the moon is opposite.
         private const double Azimuth = 0.35;

@@ -190,7 +190,9 @@ The cloud values of every sky Halcyon makes were measured in Second Life (the nu
 across the dome), so it is where any repeat of the texture shows. The viewer's code default is 1 (the fine layer as strong as the coarse one) and the measured value is **0.12**: the fine layer is a tenth of the sum, and the repeat is
 not seen. Halcyon's skies carried 1 until brief 103. The night keyframe's `cloud_pos_density1` z (Density D) is 0.88 as measured and every other hour's is 1.
 
-**The scroll is (0, 0)**, as measured, so Halcyon's default clouds are static; the viewer's own default is (0.2, 0.01), and `DefaultEnvironments.CloudScrollRate` is the one constant to change to choose another. A
+**The scroll is (0.2, 0.01)**, the viewer's own default, in every sky. The cycle that was measured reads (0, 0), but the owner sees Second Life's lower clouds constantly reform, and the viewer explains it: it scrolls only
+the `cloud_pos_density1` layer (`llsettingsvo.cpp`: the scroll delta is added to that layer's x and y) and keeps the detail layer (`cloud_pos_density2`) fixed, so a non-zero scroll slides the large layer through the fixed
+detail layer, and with the detail at 0.12 that is the whole motion of the clouds. `DefaultEnvironments.CloudScrollRate` is the one constant to change to choose another. A
 script or an edited sky may set any scroll (`SKY_CLOUDS`, -50 to 50), and the version 1 and 2 default sky and day cycles, the five presets and every frame of a day cycle carry the same values (`DefaultEnvironmentsTests`
 holds them in one table). At night the moon's brightness is 0.5 and the star brightness 500, as measured; the other hours' moon and star values are unchanged (a moon below the horizon in daylight is invisible).
 
