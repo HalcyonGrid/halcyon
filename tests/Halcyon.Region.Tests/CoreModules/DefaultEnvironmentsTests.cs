@@ -183,6 +183,78 @@ namespace Halcyon.Region.Tests.CoreModules
             Assert.That(waters, Is.EqualTo(5), "the water and the water frame of the day cycle, generated; the same two in version 1's set; the day cycle of the presets set");
         }
 
+        /// <summary>
+        /// The cloud values of every shipped sky, in one table (handoff brief 103): numbers read in a Second Life sky editor (UI values) on a day cycle's keyframes and checked against the viewer's
+        /// code defaults, so the clouds match what a viewer draws there. The detail layer's weight (<c>cloud_pos_density2</c> z, the UI's "Detail D") is 0.12: the shader's sixteen-times-finer read, where any repeat lives, is 12 percent, not full.
+        /// </summary>
+        private static readonly (string Key, double[] Expected)[] MeasuredClouds =
+        {
+            ("cloud_scale", new[] { 0.4199 }),
+            ("cloud_shadow", new[] { 0.2699 }),
+            ("cloud_variance", new[] { 0.0 }),
+            ("cloud_pos_density1", new[] { 1.0, 0.526, 1.0 }),
+            ("cloud_pos_density2", new[] { 1.0, 0.526, 0.12 }),
+            ("cloud_scroll_rate", new[] { 0.2, 0.01 }),   // not the measured (0, 0): the viewer scrolls only the large layer through the fixed detail layer, so the clouds reform (owner's observation of Second Life)
+        };
+
+        private static bool IsNight(OSDMap sky)
+        {
+            // "Halcyon Night" (the day cycle's keyframe) and "Halcyon Midnight" (the preset)
+            return sky["name"].AsString().EndsWith("night", StringComparison.OrdinalIgnoreCase);
+        }
+
+        private static void AssertMeasuredCloudsAndNight(string where, OSDMap sky)
+        {
+            foreach (var (key, expected) in MeasuredClouds)
+            {
+                double[] actual = sky[key] is OSDArray a ? a.Take(expected.Length).Select(v => v.AsReal()).ToArray() : new[] { sky[key].AsReal() };
+                double[] want = (double[])expected.Clone();
+                if (key == "cloud_pos_density1" && IsNight(sky))
+                    want[2] = 0.88;   // measured at the night keyframe only
+                Assert.That(actual, Is.EqualTo(want).Within(1e-9), where + " " + key);
+            }
+
+            if (IsNight(sky))
+            {
+                Assert.That(sky["moon_brightness"].AsReal(), Is.EqualTo(0.5), where + " moon brightness at night");
+                Assert.That(sky["star_brightness"].AsReal(), Is.EqualTo(500), where + " star brightness at night");
+            }
+        }
+
+        [Test]
+        public void EveryShippedSkyHasTheMeasuredCloudValuesAndTheNightHasTheMeasuredMoonAndStars()
+        {
+            int skies = 0, nights = 0;
+            var all = new System.Collections.Generic.List<(string Where, OSDMap Sky)>();
+            foreach (var kind in new[] { SettingsKind.Sky, SettingsKind.DayCycle })
+                all.AddRange(SkiesOf("generated " + kind, DefaultEnvironments.AssetBytesOf(kind)));
+            foreach (DefaultEnvironments.Preset preset in DefaultEnvironments.Presets)
+                all.AddRange(SkiesOf("generated " + preset.Name, preset.AssetBytes()));
+            foreach (string directory in new[] { FirstDirectory(), PresetsDirectory() })
+                foreach (string file in Directory.GetFiles(directory, "*.llsd"))
+                    all.AddRange(SkiesOf(Path.GetFileName(directory) + "/" + Path.GetFileName(file), File.ReadAllBytes(file)));
+
+            foreach (var sky in all)
+            {
+                AssertMeasuredCloudsAndNight(sky.Where, sky.Sky);
+                skies++;
+                if (IsNight(sky.Sky))
+                    nights++;
+            }
+
+            // generated: 1 + 4 + 5; version 1 files: 1 + 4; presets files: the sky, the four of the day, the five presets
+            Assert.That(skies, Is.EqualTo(10 + 5 + 10));
+            Assert.That(nights, Is.EqualTo(2 + 1 + 2), "the night of the day cycle and the midnight preset when generated, the night of version 1's day cycle, and the same two files of the presets set");
+        }
+
+        [Test]
+        public void TheCloudScrollIsOneConstantAndIsTheViewersOwnDefault()
+        {
+            Assert.That(DefaultEnvironments.CloudScrollRate, Is.EqualTo(new[] { 0.2, 0.01 }), "the viewer's own default scroll, not the (0, 0) read in the owner's cycle: a non-zero scroll is what makes the lower clouds reform");
+            foreach (var sky in SkiesOf("generated", DefaultEnvironments.AssetBytesOf(SettingsKind.DayCycle)))
+                Assert.That(((OSDArray)sky.Sky["cloud_scroll_rate"]).Select(v => v.AsReal()), Is.EqualTo(DefaultEnvironments.CloudScrollRate), sky.Where);
+        }
+
         [Test]
         public void TheCurrentSettingsFilesAreWhatTheCodeGeneratesAndTheListNamesTheCodesIds()
         {
@@ -194,6 +266,9 @@ namespace Halcyon.Region.Tests.CoreModules
                 foreach (DefaultEnvironments.Preset preset in DefaultEnvironments.Presets)
                     File.WriteAllBytes(Path.Combine(directory, preset.FileName), preset.AssetBytes());
                 File.WriteAllBytes(Path.Combine(directory, CloudNoiseFile), SkyTextures.CloudNoiseFile());
+                // version 1's sky and day cycle are the same content under their own ids
+                File.WriteAllBytes(Path.Combine(FirstDirectory(), DefaultEnvironments.FileNameOf(SettingsKind.Sky)), DefaultEnvironments.AssetBytesOf(SettingsKind.Sky));
+                File.WriteAllBytes(Path.Combine(FirstDirectory(), DefaultEnvironments.FileNameOf(SettingsKind.DayCycle)), DefaultEnvironments.AssetBytesOf(SettingsKind.DayCycle));
             }
 
             ConfigSource list = SectionXmlFile.Read(Path.Combine(directory, "EnvironmentPresetsAssetSet.xml"));
@@ -240,6 +315,9 @@ namespace Halcyon.Region.Tests.CoreModules
 
             Assert.That(File.ReadAllBytes(Path.Combine(FirstDirectory(), "calm-water.llsd")), Is.EqualTo(DefaultEnvironments.AssetBytesOf(SettingsKind.Water)), "the water did not change, so it is not given a new id");
             Assert.That(File.ReadAllText(Path.Combine(FirstDirectory(), "clear-day-sky.llsd")), Does.Contain(DefaultEnvironments.CloudTexture.ToString()), "version 1 names the generated noise by Halcyon's own id, as the current sky does");
+            foreach (SettingsKind kind in new[] { SettingsKind.Sky, SettingsKind.DayCycle })
+                Assert.That(File.ReadAllBytes(Path.Combine(FirstDirectory(), DefaultEnvironments.FileNameOf(kind))), Is.EqualTo(DefaultEnvironments.AssetBytesOf(kind)),
+                    "version 1's " + kind + " holds the current content under its own id (HALCYON_UPDATE_ENVIRONMENT_ASSETS=1 rewrites it)");
         }
 
         [Test]
