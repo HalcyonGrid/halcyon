@@ -23,7 +23,7 @@ namespace Halcyon.WireCompare.Tests
             return Path.GetFullPath(Path.Combine(Path.GetDirectoryName(thisFile), "..", "..", "tools", "Halcyon.WireCompare", "scenarios"));
         }
 
-        private static readonly string[] Expected = { "chat-im", "cross-region", "idle-60", "inventory-rez", "login-cold", "login-warm", "sit-stand", "tp-short", "walk-flat", "walk-wall" };
+        private static readonly string[] Expected = { "chat-im", "cross-region", "flight-movement", "idle-60", "inventory-rez", "login-cold", "login-warm", "sit-stand", "tp-short", "walk-flat", "walk-wall" };
 
         [Test]
         public void The_kit_holds_the_scenarios_the_decision_names_and_the_files_are_the_embedded_ones()
@@ -44,6 +44,34 @@ namespace Halcyon.WireCompare.Tests
             List<string> problems = ScenarioKit.Validate(json, out ScenarioFile s);
             Assert.That(problems, Is.Empty, string.Join("; ", problems));
             Assert.That(s.Name, Is.EqualTo(name));
+        }
+
+        [Test]
+        public void Every_flight_measurement_requires_a_fresh_owner_confirmation()
+        {
+            ScenarioFile scenario = ScenarioKit.Find("flight-movement");
+            var confirmed = false;
+            var marked = false;
+            var trials = 0;
+            foreach (ScenarioStep step in scenario.Steps)
+            {
+                if (step.Op == "hand")
+                {
+                    confirmed = true;
+                    marked = false;
+                }
+                else if (step.Op == "mark")
+                {
+                    Assert.That(confirmed && !marked, Is.True, step.Name);
+                    marked = true;
+                    trials++;
+                }
+                else if (step.Op is "move" or "fly")
+                {
+                    Assert.That(confirmed && marked, Is.True, step.Op);
+                }
+            }
+            Assert.That(trials, Is.EqualTo(6));
         }
 
         [TestCaseSource(nameof(Expected))]

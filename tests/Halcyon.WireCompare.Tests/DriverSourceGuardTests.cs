@@ -40,7 +40,7 @@ namespace Halcyon.WireCompare.Tests
         private static readonly string[] DriverFiles =
         {
             "Leap/Driver.cs", "Leap/ScenarioRunner.cs", "Leap/ViewerApi.cs", "Leap/LeapChannel.cs", "Leap/Llsd.cs", "Leap/DriverLog.cs", "Leap/GridGuard.cs", "Leap/PrivateFiles.cs",
-            "Leap/CheckRunner.cs", "Leap/CheckBundle.cs", "Leap/CheckLog.cs", "Leap/HarnessCodes.cs",
+            "Leap/CheckRunner.cs", "Leap/CheckBundle.cs", "Leap/CheckLog.cs", "Leap/HarnessCodes.cs", "Leap/FlightCapture.cs",
         };
 
         /// <summary>The orchestrator of the Second Life LSL checks (brief 66 stage 3) and the parts it is made of. It is an ordinary process, not the driver: it may start the checks helper (and only in LslCheckCommand.cs) and write the owner's files.</summary>

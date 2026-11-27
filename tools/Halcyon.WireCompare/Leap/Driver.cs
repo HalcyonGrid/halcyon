@@ -86,8 +86,8 @@ namespace Halcyon.WireCompare.Leap
     /// <summary>
     /// The LEAP child (brief 51 stage C): <c>halcyon-wire drive</c>. The viewer starts it with <c>--leap</c> and speaks LEAP on its standard input and output; it executes a scenario's steps through the patch's <c>FSTest</c> and the viewer's
     /// own stock APIs, on the owner's command and on nothing else. **It takes input from the viewer's pipe, from the catalogue's embedded scenarios and, only when the viewer has no patch, from the private trigger pipe; it opens no socket; the
-    /// one chat it sends is the marker line; it acts on a chat line, a name or an id the viewer reports never.** The commands (<c>/wire</c> or the trigger pipe) are <c>&lt;scenario&gt; [runs]</c>, <c>stop</c>, <c>next</c>, <c>list</c> and
-    /// <c>status</c>; anything else gets a fixed local notice that repeats none of it. Exit codes: 0 the viewer closed the pipe, 1 a fault (the viewer broke the protocol, the patch is another version), 3 an unattended run refused.
+    /// one chat it sends is the marker line.** The flight probe's measurements are captured through a separate read-only subscription that never drives the viewer. The commands are <c>&lt;scenario&gt; [runs]</c>, <c>stop</c>, <c>next</c>,
+    /// <c>list</c>, <c>status</c>, and the viewer-only <c>flight-capture</c>. Exit codes: 0 the viewer closed the pipe, 1 a fault (the viewer broke the protocol, the patch is another version), 3 an unattended run refused.
     /// </summary>
     [System.Runtime.Versioning.UnsupportedOSPlatform("windows")]
     internal static class Driver
@@ -154,6 +154,10 @@ namespace Halcyon.WireCompare.Leap
         private readonly HandSignal _hand = new HandSignal();
         private readonly Channel<WorkItem> _requests = Channel.CreateBounded<WorkItem>(1);
         private readonly object _gate = new object();
+        private readonly SemaphoreSlim _flightCaptureGate = new SemaphoreSlim(1, 1);
+        private readonly CancellationTokenSource _flightCaptureStop = new CancellationTokenSource();
+        private Task _flightCapture;
+        private string _flightCaptureName;
         private bool _hasFsTest;
         private bool _hasHarness;
         private string _viewerBuild = "unknown";
@@ -206,6 +210,20 @@ namespace Halcyon.WireCompare.Leap
             }
             finally
             {
+                await _flightCaptureGate.WaitAsync().ConfigureAwait(false);
+                try
+                {
+                    if (!_session.Ended)
+                        _flightCaptureStop.Cancel();
+                    if (_flightCapture != null)
+                        await _flightCapture.ConfigureAwait(false);
+                    _flightCaptureStop.Dispose();
+                }
+                finally
+                {
+                    _flightCaptureGate.Release();
+                }
+
                 // A status left behind would say a viewer is in the world long after the driver is gone. The heartbeat and the in-world announcement are tasks of their own and may still be mid-write: the gate is taken, the status is
                 // closed (no later write is made) and only then removed.
                 if (_options.Directory != null)
@@ -537,6 +555,56 @@ namespace Halcyon.WireCompare.Leap
             _options.Log.WriteLine("halcyon-wire: " + ViewerApi.Clean(text));
         }
 
+        private async Task<bool> StartFlightCaptureAsync(CancellationToken cancellation)
+        {
+            await _flightCaptureGate.WaitAsync(cancellation).ConfigureAwait(false);
+            try
+            {
+                if (_flightCapture != null)
+                {
+                    bool active = !_flightCapture.IsCompleted;
+                    await SayAsync(active ? "flight captures go to " + _flightCaptureName : "flight capture ended. Relaunch the viewer to start a new capture.", cancellation).ConfigureAwait(false);
+                    return active;
+                }
+
+                if (!_options.Attended || !_hasFsTest || _options.Directory == null || _session.Ended
+                    || await _api.StatusAsync(cancellation).ConfigureAwait(false) is not { InWorld: true } status)
+                {
+                    await SayAsync("flight capture needs the attended patched viewer, a results directory, and an avatar in world.", cancellation).ConfigureAwait(false);
+                    return false;
+                }
+
+                string name = "flight-" + _labels.LabelOf(status.Grid) + "-" + DriverStatus.NewInstance() + ".txt";
+                ChannelReader<LlsdMap> messages = _session.Subscribe("LLChat", 256);
+                LlsdMap reply = await _session.RequestAsync(_session.CommandPump, "listen", new LlsdMap { ["source"] = "LLChat", ["listener"] = "halcyon-wire.flight" }, _options.RequestTimeout, cancellation).ConfigureAwait(false);
+                if (reply["status"] is not true)
+                {
+                    await SayAsync("the viewer refused the flight capture subscription.", cancellation).ConfigureAwait(false);
+                    return false;
+                }
+
+                TextWriter output;
+                try
+                {
+                    output = ResultFiles.CreateWriter(_options.Directory, name);
+                }
+                catch (Exception e) when (e is IOException or UnauthorizedAccessException or PrivatePathException)
+                {
+                    await SayAsync("the flight capture file could not be created.", cancellation).ConfigureAwait(false);
+                    return false;
+                }
+
+                _flightCaptureName = name;
+                _flightCapture = new FlightCapture().CollectAsync(messages, output, _options.Log, stop => SayAsync("flight trial saved", stop), _flightCaptureStop.Token);
+                await SayAsync("flight captures go to " + name, cancellation).ConfigureAwait(false);
+                return true;
+            }
+            finally
+            {
+                _flightCaptureGate.Release();
+            }
+        }
+
         /// <summary>One command, from <c>/wire</c> or the trigger pipe. A command that is not one is told apart from an unknown one and neither is repeated.</summary>
         internal async Task HandleAsync(WireCommand command, CommandSource source, CancellationToken cancellation)
         {
@@ -582,6 +650,12 @@ namespace Halcyon.WireCompare.Leap
                     return;
                 case "check":
                     await StartCheckAsync(command, source, cancellation).ConfigureAwait(false);
+                    return;
+                case "flight-capture":
+                    if (source == CommandSource.Viewer && command.Args.Count == 0)
+                        await StartFlightCaptureAsync(cancellation).ConfigureAwait(false);
+                    else
+                        await SayAsync("type /wire flight-capture in the viewer.", cancellation).ConfigureAwait(false);
                     return;
             }
 
@@ -868,6 +942,9 @@ namespace Halcyon.WireCompare.Leap
                     await SayAsync(scenario.Name + " on " + _gridLabel + ": run 1 of " + runs.ToString(CultureInfo.InvariantCulture) + " INCOMPLETE (stopped)", cancellation).ConfigureAwait(false);
                     return;
                 }
+
+                if (scenario.Name == FlightCapture.Scenario && !await StartFlightCaptureAsync(cancellation).ConfigureAwait(false))
+                    return;
 
                 for (int run = 1; run <= runs && !stop.IsCancellationRequested; run++)
                 {

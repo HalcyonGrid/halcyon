@@ -88,6 +88,7 @@ namespace Halcyon.WireCompare.Tests
                 case double d: return Real(d);
                 case float f: return Real(f);
                 case string s: return Str(s);
+                case Guid g: return Cat(new[] { (byte)'u' }, g.ToByteArray(bigEndian: true));
                 case IDictionary<string, object> map: return Map(map.Select(p => (p.Key, Encode(p.Value))).ToArray());
                 case IEnumerable<object> list: return Array(list.Select(Encode).ToArray());
                 default: throw new ArgumentException("no LLSD form for " + value.GetType().Name);
