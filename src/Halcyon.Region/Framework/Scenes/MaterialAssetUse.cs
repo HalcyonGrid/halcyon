@@ -134,9 +134,9 @@ namespace Halcyon.Region.Framework.Scenes
         }
 
         /// <summary>
-        /// The rule a <b>script</b> is held to (ADR 0042 point 7, stage 17f): rules 1 to 3 only. The null id, the blank material, an asset a face of the linkset has, or a material item in the contents of a prim
-        /// of the linkset names; never the agent's own inventory or the library (a script is not an agent at a viewer), and <b>never a wait</b> (a script's item is in its object already). The asset is read from
-        /// the store, and only when one of those rules has already named it: an asset nothing names is refused without being read, so a script cannot make the region fetch any id it likes.
+        /// The rule a <b>script</b> is held to for a material it names by <b>name</b> (ADR 0042 point 7, stage 17f, as amended 2026-11-23: a key is taken as it is and never comes here): the null id,
+        /// the blank material, or a material item in the contents of a prim of the linkset; never the agent's own inventory or the library (a script is not an agent at a viewer), and <b>never a wait</b>.
+        /// The asset is read from the store, and only when one of those rules has already named it.
         /// </summary>
         public bool MayNameHeld(SceneObjectGroup group, UUID assetId)
         {

@@ -20,10 +20,10 @@ namespace Halcyon.Scripting
     /// <c>llIsLinkGLTFMaterial</c>. Every change goes through <see cref="GltfMaterialService"/>, the one apply path a viewer's request also takes, so the invariants, the storage, the marking, the
     /// coalescing and the messages to the viewers are the same for a script as for a viewer.
     /// <para>
-    /// <b>Security.</b> The material a script may name is held to <see cref="MaterialAssetUse.MayNameHeld"/>: the <b>name</b> of a material item (asset type 57, inventory type 26) in the script's <b>own prim's</b>
-    /// contents, or a key the linkset already holds (a face of it, or a material item in any prim's contents) or the blank material, or the null key to remove one; the asset is then read through the asset
-    /// store and checked. Nothing else: a script handed a key it has no right to cannot apply it, and cannot make the region read it. An override's texture is a texture item of the prim or any key, as
-    /// <c>PRIM_TEXTURE</c> takes (it is the viewer's own override path: a texture id carries no right). A refusal is an error on the debug channel that is a fixed phrase and never echoes a name, a key or a number.
+    /// <b>Security.</b> A material named by <b>name</b> is held to <see cref="MaterialAssetUse.MayNameHeld"/>: a material item (asset type 57, inventory type 26) in the script's <b>own prim's</b>
+    /// contents; the asset is then read through the asset store and checked. A material given as a <b>key</b> is taken as it is, with no check and no read (ADR 0042, amendment of 2026-11-23: as a texture
+    /// key is, and as the Second Life documentation has it: a UUID has no new asset permission consequences), and so are the blank material and the null key that removes one. An override's texture is a
+    /// texture item of the prim or any key, as <c>PRIM_TEXTURE</c> takes. A refusal is an error on the debug channel that is a fixed phrase and never echoes a name, a key or a number.
     /// </para>
     /// </summary>
     public partial class LSLSystemAPI
@@ -32,7 +32,7 @@ namespace Halcyon.Scripting
         private const int RenderMaterialDelayMs = 200;
 
         // The fixed phrases: none of them carries anything the script passed.
-        private const string GltfMaterialRefused = "that material cannot be used: it must be a material in this prim's inventory, or a key this object already holds";
+        private const string GltfMaterialRefused = "that material cannot be used: a name must be a material in this prim's inventory";
         private const string GltfTextureRefused = "that texture is not a texture in this prim's inventory or a key";
         private const string GltfValuesInvalid = "the parameters are too few or of the wrong type";
         private const string GltfNoMaterialOnFace = "the face has no material to override";
