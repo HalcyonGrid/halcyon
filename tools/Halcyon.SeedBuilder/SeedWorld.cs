@@ -12,7 +12,7 @@ namespace Halcyon.SeedBuilder
     /// size are checked by the compiler and by the tests; the scripts and the notecards are readable files in <c>deploy/compose/seed/</c>.
     /// <para>Region A, north is +y: the welcome sign at the landing point (128, 128 is where a new avatar arrives), the chair, the Hello box, the giver box and the teleporter pad in a row 6 m south of the
     /// border path, the no-copy cube beside them; the shape gallery and the texture wall to the north, the mesh ramp north-east, the contents test box (a hundred items inside it) 8 m west of the welcome sign, the physical objects south-west of the flat 80 m square build area (x 150 to 230,
-    /// y 20 to 100), and a physical ball 6 m from the border. The border path runs east along y = 128 from the middle of A into B, and crosses the border over a trench 5 m deep (16 m along the path, 20 m across, with a walk-out ramp at its west end): the tiles are a bridge at the path height, so a fall through at the crossing is visible.</para>
+    /// y 20 to 100), and a physical ball 6 m from the border. The ride platform (<see cref="RidePlatform"/>, a box that carries a rider over the border and back) waits at A 226, 104. The border path runs east along y = 128 from the middle of A into B, and crosses the border over a trench 5 m deep (16 m along the path, 20 m across, with a walk-out ramp at its west end): the tiles are a bridge at the path height, so a fall through at the crossing is visible.</para>
     /// </summary>
     public static class SeedWorld
     {
@@ -50,6 +50,7 @@ namespace Halcyon.SeedBuilder
             WelcomeSign(b);
             BorderPath(b, 'A', firstCentreX: 136f, count: 8, markerX: 248f, markerText: "Region A\nThe border is 8 m east: walk on into Region B.\nThe path crosses it over a trench.", markerRed: 255, markerGreen: 90, markerBlue: 90);
             CrossingBridge.Build(b, 'A');
+            RidePlatform.Build(b);
             Chair(b);
             HelloBox(b, 136f, 122f);
             GiverBox(b);

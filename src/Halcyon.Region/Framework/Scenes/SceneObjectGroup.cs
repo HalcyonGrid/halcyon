@@ -612,6 +612,31 @@ namespace Halcyon.Region.Framework.Scenes
             }
         }
 
+        /// <summary>The things <see cref="IsFirstSinceCrossing"/> is asked about.</summary>
+        public const int CrossedFirstMoveToTarget = 1;
+
+        private int m_crossedFirstDone;
+
+        /// <summary>
+        /// True the first time it is asked, for each of the things of the <c>CrossedFirst...</c> constants, by an object that came from another region; false every other time and for an object that did not cross.
+        /// For the debug line of the first thing a crossed object's script does in the region it entered (handoff brief 63d).
+        /// </summary>
+        public bool IsFirstSinceCrossing(int thing)
+        {
+            if (!FromCrossing)
+                return false;
+
+            int before;
+            do
+            {
+                before = Volatile.Read(ref m_crossedFirstDone);
+                if ((before & thing) != 0)
+                    return false;
+            }
+            while (Interlocked.CompareExchange(ref m_crossedFirstDone, before | thing, before) != before);
+            return true;
+        }
+
         public void SetAbsolutePosition(Vector3 val, bool physicsTriggered)
         {
             if (m_scene == null)
@@ -773,9 +798,18 @@ namespace Halcyon.Region.Framework.Scenes
             return false;
         }
 
+        private int m_forcedBackCount;
+
+        /// <summary>How many times <see cref="ForcePositionInRegion"/> has put this group back into its region (a test seam: a refused crossing puts the object back once, not once for each reason or sitter).</summary>
+        internal int ForcedBackCount
+        {
+            get { return Volatile.Read(ref m_forcedBackCount); }
+        }
+
         // We could use _lastGoodPosition, but let physics handle the position instead
         public void ForcePositionInRegion()
         {
+            Interlocked.Increment(ref m_forcedBackCount);
             if (!IsDeleted)
             {
                 JoltPrim physActor = RootPart.PhysActor;
@@ -804,24 +838,23 @@ namespace Halcyon.Region.Framework.Scenes
             }
 
             //if there are any avatars currently in the region, sitting on this prim that
-            //still have connections establishing, fail the crossing and let them establish
+            //still have connections establishing, fail the crossing and let them establish.
+            //(The check is a flag read out of the lambda: a return in a lambda leaves only the lambda,
+            //and the crossing used to start anyway, fail its precheck and force the object back twice.)
+            bool sitterCannotLeave = false;
             this.ForEachSittingAvatar(delegate (ScenePresence avatar)
             {
-                if (!avatar.CanExitRegion)
-                {
-                    // avatar.ControllingClient.SendAlertMessage("Can not move to a new region, still entering this one");
-                    ForcePositionInRegion();
-                    return;
-                }
-
-
-                if (avatar.RemotePresences.HasConnectionsEstablishing())
-                {
-                    // avatar.ControllingClient.SendAlertMessage("Can not move to a new region, connections are still being established");
-                    ForcePositionInRegion();
-                    return;
-                }
+                // avatar.ControllingClient.SendAlertMessage("Can not move to a new region, still entering this one")
+                // or "... connections are still being established"
+                if (!avatar.CanExitRegion || avatar.RemotePresences.HasConnectionsEstablishing())
+                    sitterCannotLeave = true;
             });
+
+            if (sitterCannotLeave)
+            {
+                ForcePositionInRegion();
+                return;
+            }
 
             //don't allow an object to quickly recross if it just got here and there
             //crossing avatars aboard

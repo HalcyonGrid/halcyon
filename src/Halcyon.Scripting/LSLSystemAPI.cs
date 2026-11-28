@@ -2699,6 +2699,12 @@ namespace Halcyon.Scripting
                 Util.ForceValidRegionXYZ(ref target);
             }
             
+            if (m_log.IsDebugEnabled && m_host.ParentGroup.IsFirstSinceCrossing(SceneObjectGroup.CrossedFirstMoveToTarget))
+            {
+                // The first llMoveToTarget of an object in the region it crossed into (handoff brief 63d): the group's id and the time only.
+                m_log.DebugFormat(System.Globalization.CultureInfo.InvariantCulture, "[CROSSING]: {0} first llMoveToTarget after the crossing at {1}", m_host.ParentGroup.UUID, DateTimeOffset.UtcNow.ToUnixTimeMilliseconds());
+            }
+
             m_host.MoveToTarget(new Vector3(target.X, target.Y, target.Z), tau);
         }
 

@@ -32,8 +32,8 @@ namespace Halcyon.SeedBuilder.Tests
         [Test]
         public void TheWorldHasTheObjectsOfEveryStationAndNoMore()
         {
-            Assert.That(A.Objects.Count, Is.EqualTo(51), "region A: the contents test box 1, the sign 1, the path 8, the crossing bridge 1 and its sign 1, the post 1, the chair 1, the Hello box 1, the giver 1, the pad 1, the no-copy cube 1, the gallery 15, the wall 10, the physical objects 7, the ramp 1");
-            Assert.That(A.PrimCount, Is.EqualTo(56), "the chair is six prims");
+            Assert.That(A.Objects.Count, Is.EqualTo(53), "region A: the contents test box 1, the sign 1, the path 8, the crossing bridge 1 and its sign 1, the ride platform 1 and its sign 1, the post 1, the chair 1, the Hello box 1, the giver 1, the pad 1, the no-copy cube 1, the gallery 15, the wall 10, the physical objects 7, the ramp 1");
+            Assert.That(A.PrimCount, Is.EqualTo(58), "the chair is six prims");
             Assert.That(B.Objects.Count, Is.EqualTo(45), "region B: the path 6, the crossing bridge 1, the post 1, the sign 1, the pad 1, the Hello box 1, the walk field 34");
             Assert.That(B.PrimCount, Is.EqualTo(52), "the walk field has 34 objects in 41 prims: the corner, the two doorways and the fence are linksets");
         }

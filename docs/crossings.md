@@ -350,7 +350,7 @@ HALCYON_CROSSING_LATENCY_MS=250 HALCYON_CROSSING_LATENCY_SCENARIOS="walk,fly,veh
 
 The regions' new debug lines (the agent's or object's id and numbers only, [AGENTS.md](../AGENTS.md) rule 14 and the never-log rules): `[CROSSING]: <agent> controls <flags in hex> applied at <Unix ms>` when `ScenePresence.HandleAgentUpdate` applies a change of control
 flags (the time is the machine's clock, which the harness shares); `[CROSSING]: <object> object transit: <ms> from the suspend to the send, <ms> from the receipt to the add` in the region an object enters, and `[CROSSING]: object interpolated for <ms> from its receipt` from
-the physics (no id: the physics actor has none yet when it runs); `[CROSSING]: <item> script running <ms> after its start was requested` when a script started from a crossing is running. The object's message gained one optional protobuf field (5, the milliseconds the sender had
+the physics (no id: the physics actor has none yet when it runs); `[CROSSING]: <item> script running <ms> after its start was requested (at <Unix ms>)` when a script started from a crossing is running (the time was added in brief 63d). The object's message gained one optional protobuf field (5, the milliseconds the sender had
 the object suspended before it wrote the message: a duration, so that no clock has to agree; it is not read for the interpolation until 63c-4), and the avatar's `prepare` is recorded in two halves, `suspend` and `flush` (the catalog row in [metrics.md](metrics.md)).
 
 ### Where `prepare` goes: the flush is the callback's wait (hypothesis confirmed)
@@ -492,6 +492,59 @@ vehicle guards that came after the load rose, **each with the harness's world-br
 | Attachments (10, 5 scripted) | `attachments` 7.6 to 43.4 ms; scripts running 52 to 76 ms after the root began to rez | | | **measured**; no pre-warm needed |
 
 
+## Riding a platform across a border (handoff brief 63d, stage A)
+
+The owner's test of 2026-11-27 (a 2 m physical box moved by `llMoveToTarget` over the A/B border) showed three things in Firestorm 7.2.5: alone the platform crossed smoothly; with the owner **standing** on it the avatar "hit a wall at the region boundary and was left behind standing directly on the boundary"; **seated** on it
+there was "a short jerk of the platform motion, like it stopped moving then caught up". Stage A of brief 63d gave the project that platform as test content, a harness that records a ride, and the first read of the code. Stages B (a design: what of a ride survives a crossing, and how a standing rider
+crosses) and C (the build) follow it.
+
+### The platform
+
+The seed world has it in region A (`tools/Halcyon.SeedBuilder/RidePlatform.cs`, the script `deploy/compose/seed/scripts/ride-platform.lsl`, [the test world](../deploy/compose/README.md#the-test-world)): a 2 m by 2 m by 0.4 m box on the lane y = 104, whose centre is at A x 226 (30 m west of the border), with a sign beside it at A 221, 107. It waits at home **non-physical**, and when it is started
+turns physical (rotation locked, buoyancy 1), runs 60 m east (30 m into region B) and back at 2 m/s by a move target held in global coordinates and set every 0.1 s with tau 0.3, which is the owner's script, then turns non-physical again at its home and stops. Its speed, travel and round trips are its description, `<2.0, 60.0, 1.0>`, read each time it starts. It is
+started by a **sit** (click it, "Ride": it leaves 2 s later), by the pie menu's **Touch** or by **`/7062 go`** (it leaves 5 s later: step onto it, a 0.4 m step, and stand still in the middle); `/7062 home` sends it home early. Its home is global, so a restart or a run that ends in the other region cannot creep it. The lane is
+clear of the harness's lanes (y 110 to 130), the trench (rim y 115 to 141) and the build area, and the land under all of it is level 25 m. The owner's checks are the block "Brief 63d" in [viewer-validation.md](viewer-validation.md) and check 62 in [physics-validation.md](physics-validation.md#riding-a-platform-across-a-border-brief-63d).
+
+### What the harness records
+
+`CrossingPlatformTests` (`[Explicit]`, `[NonParallelizable]`, on `CrossingMeasurement`'s world start; characterisations until stage C turns them into guards) logs a viewer in to region A and records a session: the platform started, 60 m out and back, so each session is an **east and then a west crossing** (the west one is the second crossing of
+the session, which the harness's client does not always complete: [Known limits](#known-limits)). Three fixtures, `HALCYON_CROSSING_LATENCY_REPETITIONS` (3) sessions each, `HALCYON_CROSSING_LATENCY_MS` for the one-way delay:
+
+```sh
+# seated on it, at 0 and at 100 ms one way (about 10 minutes)
+mise exec -- dotnet test tests/Halcyon.ViewerTests --filter "FullyQualifiedName~SeatedOnThePlatform" --logger "console;verbosity=detailed"
+# standing still at its middle (about 5 minutes); alone, the reference (about 5 minutes)
+mise exec -- dotnet test tests/Halcyon.ViewerTests --filter "FullyQualifiedName~StandingOnThePlatform" --logger "console;verbosity=detailed"
+mise exec -- dotnet test tests/Halcyon.ViewerTests --filter "FullyQualifiedName~AloneOnThePlatformTheReference" --logger "console;verbosity=detailed"
+```
+
+Each crossing is a row of the table with the platform's series (pop, dip, speed, gap), the avatar's series when it stands, an outcome and, for a standing rider, which of **rode across**, **rider left behind** (and where), **rider fell** and **rider stopped at the line** it was. A second table gives the platform's lowest reported speed around the border against its
+cruise, how long it was under three quarters of it, and the script's times. Beside the tables, `artifacts/crossing/<time>/CrossingPlatformTests/messages/<scenario>-<east|west>-<n>.txt` has **every message the rider's viewer got about the platform and about itself** from a second before the platform passed the border to three after it, in order, with the region
+that sent each: the full, compressed and terse object updates (local id, parent id, position, velocity), the kills, the avatar's animations, the sit response, `CrossedRegion` and `AgentMovementComplete`.
+
+The regions' new debug lines (the object's or item's id and a time only) give the script's side of a crossing: `[CROSSING]: <object> object scripts stopped for the crossing at <Unix ms>` in the region left, `[CROSSING]: <item> script running <ms> after its start was requested (at <Unix ms>)` (the line of 63c-0, now with its time) and `[CROSSING]: <item> first timer event after the crossing at <Unix ms>` and
+`[CROSSING]: <object> first llMoveToTarget after the crossing at <Unix ms>` in the region entered. The harness reads them for the platform's table.
+
+### What the code says (read in stage A; nothing here is measured yet)
+
+The fixtures were written and compiled in stage A, **and not run**: they need the viewer-test world (MySQL, WHIP and the grid servers in containers). The first run is the owner's, on a quiet machine, with `/proc/loadavg` in the table's load column. What the code says to expect, and what in the messages would show each hypothesis of the brief:
+
+| | the code | what the messages and the table would show |
+| --- | --- | --- |
+| **h1, the move target freezes** | `JoltPrim.SuspendPhysicsSync` wraps the PID's target into the neighbour's coordinates and **nothing else moves it**; the target is then fixed until the script runs `llMoveToTarget` again. The script is stopped when the transit begins and started after the object is added to the region entered, and it advances its target one step (v x 0.1 s) for each timer event, not for the time that passed, so the dead time (the time since its last tick, the restart, and the first timer event after it) is never made up: the platform decelerates towards a target v x tau (0.6 m) ahead of where it was, then recovers over about tau. The interpolation on arrival moves the object on by the time since the receipt, not by the dead time | the platform's terse updates after the border carry a speed under cruise for a few tenths of a second (the "lowest speed" and "seconds below 3/4" columns), and the script's lines say how long the move target was not updated (stopped to first `llMoveToTarget`). The alone run is the reference: the same dip there makes h1 the platform's own and not the rider's |
+| **h2, B's first update carries a wrong velocity** | the immediate full update to the rider is sent in `Scene.IncomingCreateObject` after the object is added and its scripts are asked for, before the interpolation resumes the physics | the first `ObjectUpdate` from B has a velocity of zero (or far from the last of A) |
+| **h3, a kill or a late update from A after B's** | `Scene.SendKillObject` sends nothing to an avatar in transit (`client.IsInTransit`) and nothing to one for whom the destination is still within its draw distance, so by the code a rider is not sent a kill by this path | a `KillObject` for the platform's local id in A's region after B's first update, or an A terse update after B's |
+| **h4, the rider's own updates change the seat** | not read in stage A | an `ObjectUpdate` of the avatar with parent id 0 or a different parent, or an `AvatarAnimation` that stands the rider, between A's last update and B's first |
+
+### The latent bug, fixed in stage A: a sitter who could not leave forced the object back twice
+
+`SceneObjectGroup.TestForAndBeginCrossing` checked each sitter in a `ForEachSittingAvatar` lambda, and its `return` left only the lambda: a sitter who could not leave yet (`!CanExitRegion`, or its connections still being established) got the object forced back into the region (`JoltPrim.CrossingFailure`: to 255 minus its half-size), and the crossing started anyway,
+failed `PrecheckCrossing` and forced it back a second time. A ridden object was snapped back 1 to 2 m at the border, again and again, for as long as the check failed. The check is now read out of the lambda: one sitter who cannot leave refuses the crossing once, no transit starts and the object is put back once (`SeatedCrossingRefusalTests`).
+
+### What is left for stage B
+
+Whether the moving target is the seated jerk's cause is open until the first run; stage A changed no behaviour of a crossing but the refusal above. The standing case (the carried speed lost on the first move in the region entered, the carry that starts from nothing, the avatar and its platform crossing separately) is stage B's design and stage C's build.
+
 ## Known limits
 
 Found by stage 63a and still open (the run state and the fly boost, the other two findings, are in "What the first measurement found"):
@@ -501,7 +554,7 @@ Found by stage 63a and still open (the run state and the fly boost, the other tw
 2. **The harness at 0 ms is the best case** ("Latency" has the others). On loopback the viewer's `CompleteAgentMovement` reaches the neighbour 1.2 ms after the child agent update is accepted (`viewer_arrival`): on a network that is the event queue's long poll plus one
    round trip, tens to hundreds of milliseconds during which the avatar's physics is stopped in the region it left and not yet running in the one it enters (steps 3 to 9 above), and the viewer's own controls still go to the region it left.
    The viewers extrapolate for at most one second, so a stall under that is hidden and a longer one stops the avatar. The latency mode shows the shape of it; `viewer_arrival` in the metrics, on a real grid, gives the number.
-3. **One crossing per session**, because LibreMetaverse 3.3.0 does not always complete the second or third crossing of a session: two crossings in a row (a vehicle crossing a corner, a long ride) are not measured.
+3. **One crossing per session**, because LibreMetaverse 3.3.0 does not always complete the second or third crossing of a session: two crossings in a row (a vehicle crossing a corner, a long ride) are not measured by the guards. The ride platform's characterisations ("Riding a platform across a border") make a west crossing as the second of a session on purpose, and say so on its row.
 4. **What the eye sees is not measured**: the animation, the camera, a physical vehicle against the other side's collision. `docs/viewer-validation.md`, "Brief 63" and "Brief 63a2", is the owner's check.
 
 ### Candidate causes to test in stage 63b
