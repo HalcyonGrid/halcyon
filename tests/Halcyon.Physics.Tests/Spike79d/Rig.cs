@@ -121,14 +121,19 @@ namespace Halcyon.Physics.Tests
             public float LargestDv;
 
             public JoltScene Scene;
+
+            /// <summary>The scene's own map of body user data to actors, read as its contact callbacks read it.</summary>
+            public Dictionary<ulong, PhysicsActor> Owners;
         }
+
+        private static readonly FieldInfo s79dBodyOwners = typeof(JoltScene).GetField("_bodyOwners", BindingFlags.NonPublic | BindingFlags.Instance);
 
         private ContactPush79d m79dPush;
 
         /// <summary>Puts option (a) on the scene for the given avatars.</summary>
         private ContactPush79d UseContactPush79d(params JoltCharacter[] avatars)
         {
-            ContactPush79d push = new ContactPush79d { Scene = m_scene };
+            ContactPush79d push = new ContactPush79d { Scene = m_scene, Owners = (Dictionary<ulong, PhysicsActor>)s79dBodyOwners.GetValue(m_scene) };
             foreach (JoltCharacter a in avatars) push.Avatars[a.InnerBody.ID] = a;
             m79dPush = push;
 
@@ -155,7 +160,9 @@ namespace Halcyon.Physics.Tests
 
             JoltPhysicsSharp.Body primBody = avatarIs2 ? body1 : body2;
             if (primBody.MotionType != MotionType.Dynamic) return;
-            JoltPrim prim = push.Scene.ActorForBody(primBody.ID) as JoltPrim;
+            // Not the scene's ActorForBody: it asks Jolt's locking body interface, which deadlocks inside a contact callback.
+            push.Owners.TryGetValue(primBody.GetUserData(), out PhysicsActor owner);
+            JoltPrim prim = owner as JoltPrim;
             if (prim == null || manifold.PointCount == 0) return;
 
             // Jolt's normal points from body 1 into body 2: from the prim into the avatar when the avatar is body 2.

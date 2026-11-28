@@ -6,7 +6,8 @@ Run one: `mise exec -- dotnet test tests/Halcyon.Physics.Tests --filter "FullyQu
 
 ## Done
 
-- Rig (`Spike79d/Rig.cs`): option (a) put on the production avatar from the test (a second contact subscriber, the impulse after each step), option (c) (Jolt's controller push), the three bodies.
+- Rig (`Spike79d/Rig.cs`): option (a) put on the production avatar from the test (a second contact subscriber, the impulse after each step), option (c) (Jolt's controller push), the three bodies. `f15a098d`.
+- Spike code for D2 to D6 written (candidates put on the production avatar through its private fields between frames). Commit after this line.
 
 ## Next
 
@@ -14,4 +15,4 @@ Run one: `mise exec -- dotnet test tests/Halcyon.Physics.Tests --filter "FullyQu
 
 ## Open findings
 
-- (none yet)
+- A contact callback must not call `JoltScene.ActorForBody`: it asks Jolt's locking body interface and deadlocks the step (the first D1 run hung). Part 2's callback resolves the prim as `ResolveSide` does (the body's own user data).
