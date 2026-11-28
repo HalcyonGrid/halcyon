@@ -197,6 +197,16 @@ namespace Halcyon.IntegrationTests.Viewer
 
             public double Now { get { return m_clock.Elapsed.TotalSeconds; } }
 
+            /// <summary>Brief 63d: the avatar's own updates are kept as samples although a body (the platform) is tracked too (a rider standing on it); a seated rider's are positions relative to the seat, which are never kept.</summary>
+            public bool KeepAvatarSamples;
+
+            /// <summary>The time a viewer would have a message that has just arrived (now plus the one-way delay, never before the one stamped ahead of it): for the wire log of <see cref="CrossingWire"/>, which stamps as the samples are.</summary>
+            public double Arrival()
+            {
+                lock (m_lock)
+                    return Stamp();
+            }
+
             /// <summary>The Unix time in milliseconds of a moment on this recorder's clock: the regions' control lines carry the machine's clock, which is the same one.</summary>
             public double UnixMillisecondsAt(double t) { return m_unixMillisecondsAtStart + t * 1000.0; }
 
@@ -241,7 +251,7 @@ namespace Halcyon.IntegrationTests.Viewer
                 {
                     if (e.Update.Avatar)
                     {
-                        if (m_vehicle_id != UUID.Zero)
+                        if (m_vehicle_id != UUID.Zero && !KeepAvatarSamples)
                             m_avatarTimes.Add((Stamp(), e.Simulator.Name));
                         else
                             m_avatar.Add(Make(e.Simulator, false, e.Update.Position, e.Update.Velocity));
@@ -272,7 +282,7 @@ namespace Halcyon.IntegrationTests.Viewer
 
                 lock (m_lock)
                 {
-                    if (m_vehicle_id != UUID.Zero || e.Avatar.ParentID != 0)
+                    if ((m_vehicle_id != UUID.Zero && !KeepAvatarSamples) || e.Avatar.ParentID != 0)
                         m_avatarTimes.Add((Stamp(), e.Simulator.Name));
                     else
                         m_avatar.Add(Make(e.Simulator, true, e.Avatar.Position, e.Avatar.Velocity));

@@ -1,0 +1,395 @@
+using System;
+using System.Collections.Generic;
+using System.Globalization;
+using System.IO;
+using System.Linq;
+using System.Text;
+using System.Text.RegularExpressions;
+using System.Threading.Tasks;
+using LibreMetaverse;
+using NUnit.Framework;
+
+namespace Halcyon.IntegrationTests.Viewer
+{
+    /// <summary>
+    /// A rider on the seed world's ride platform across the border (handoff brief 63d, stage A; the fixture is <see cref="CrossingPlatformTests"/>, the platform is <c>tools/Halcyon.SeedBuilder/RidePlatform.cs</c> and its script
+    /// <c>deploy/compose/seed/scripts/ride-platform.lsl</c>, docs/crossings.md "Riding a platform across a border"). One session logs a viewer in to region A, seated on the platform, standing on it or beside it, starts the platform,
+    /// and records the whole round trip: the border is crossed east and, a minute later, west. A crossing is the first of a session of its own in the other fixtures (the harness's client does not always send the new region its
+    /// CompleteAgentMovement after the second or third crossing of one session); here the west crossing is the second of the session, and a run that comes out "disconnected" or "never sent an update" on it says so.
+    /// <para>What is recorded: the platform's series and the avatar's, as the other fixtures record them (<see cref="Recorder"/>), and <b>every message the rider's viewer gets</b> about them (<see cref="CrossingWire"/>), written for each
+    /// crossing from a second before the border to three after it to <c>artifacts/crossing/&lt;time&gt;/&lt;fixture&gt;/messages/</c>. From the regions' debug lines: when the platform's script stopped in the region it left, when it was running in the region
+    /// entered, and when its first timer event and its first <c>llMoveToTarget</c> there came.</para>
+    /// </summary>
+    public abstract partial class CrossingMeasurement
+    {
+        /// <summary>How the rider is on the platform.</summary>
+        internal enum PlatformRide { Seated, Standing, Alone }
+
+        private const int PlatformChannel = 7062;
+        private const double PlatformHomeX = 226.0, PlatformLane = 104.0;
+
+        private static readonly Regex StoppedLine = new Regex(@"\[CROSSING\]: [0-9a-f-]{36} object scripts stopped for the crossing at (?<at>[0-9]+)", RegexOptions.Compiled);
+        private static readonly Regex RunningLine = new Regex(@"\[CROSSING\]: [0-9a-f-]{36} script running [0-9.]+ ms after its start was requested \(at (?<at>[0-9]+)\)", RegexOptions.Compiled);
+        private static readonly Regex FirstTimerLine = new Regex(@"\[CROSSING\]: [0-9a-f-]{36} first timer event after the crossing at (?<at>[0-9]+)", RegexOptions.Compiled);
+        private static readonly Regex FirstMoveLine = new Regex(@"\[CROSSING\]: [0-9a-f-]{36} first llMoveToTarget after the crossing at (?<at>[0-9]+)", RegexOptions.Compiled);
+
+        /// <summary>What a crossing of the platform came to beyond the table's columns.</summary>
+        internal sealed record PlatformStats(double CruiseSpeed, double MinSpeedInWindow, double SecondsBelowThreeQuarters, double LastOldSpeed, double FirstNewSpeed,
+            double StoppedToRunningMs, double StoppedToTimerMs, double StoppedToMoveMs, string Rider);
+
+        private readonly Dictionary<CrossingRun, PlatformStats> m_platformStats = new Dictionary<CrossingRun, PlatformStats>();
+
+        /// <summary>
+        /// The platform ride, <paramref name="repetitions"/> sessions of it (<c>HALCYON_CROSSING_LATENCY_REPETITIONS</c>, 3), each giving an east and a west crossing. Waits for a quiet machine before each session and retries one
+        /// the harness could not make once, saying so.
+        /// </summary>
+        internal async Task<List<CrossingRun>> MeasurePlatform(PlatformRide ride, int repetitions = 0)
+        {
+            List<CrossingRun> all = new List<CrossingRun>();
+            if (repetitions <= 0)
+                repetitions = CharacterisationRepetitions;
+
+            for (int i = 1; i <= repetitions; i++)
+            {
+                await WaitForQuietMachine();
+                CrossingRun[] pair = await RideOrFail(ride, i);
+                if (pair.Any(r => r.Outcome.StartsWith("harness failed", StringComparison.Ordinal)))
+                {
+                    TestContext.Out.WriteLine(string.Join("\n", pair.Select(Line)));
+                    pair = await RideOrFail(ride, i);
+                    foreach (CrossingRun again in pair)
+                        again.Notes = "retried after a session the harness could not make; " + again.Notes;
+                }
+
+                foreach (CrossingRun run in pair)
+                {
+                    all.Add(run);
+                    lock (m_runs)
+                        m_runs.Add(run);
+                    TestContext.Out.WriteLine(Line(run));
+                }
+            }
+
+            TestContext.Out.WriteLine(Table(all));
+            TestContext.Out.WriteLine(PlatformTable(all));
+            WriteArtifacts();
+            return all;
+        }
+
+        private async Task<CrossingRun[]> RideOrFail(PlatformRide ride, int repetition)
+        {
+            try
+            {
+                return await RideOnce(ride, repetition);
+            }
+            catch (Exception e)
+            {
+                string name = "platform " + ride.ToString().ToLowerInvariant() + m_latency.Label;
+                return new[] { true, false }.Select(east => new CrossingRun { Scenario = name, East = east, Repetition = repetition, Outcome = "harness failed: " + e.GetType().Name, Notes = e.Message, Load = LoadNow(), LatencyMilliseconds = m_latency.OneWayMilliseconds }).ToArray();
+            }
+        }
+
+        private async Task<LibreMetaverse.Primitive> FindPlatform(GodRezObjectTests.Visitor visitor)
+        {
+            LibreMetaverse.Primitive found = null;
+            await LoginTests.WaitFor(() =>
+            {
+                lock (visitor.Objects)
+                    found = visitor.Objects.Values.FirstOrDefault(p => p.Text != null && p.Text.StartsWith("Ride platform", StringComparison.Ordinal));
+                return found != null;
+            }, "the ride platform to be in view (is the seed world loaded in this region?)");
+            return found;
+        }
+
+        private async Task<CrossingRun[]> RideOnce(PlatformRide ride, int repetition)
+        {
+            string name = "platform " + ride.ToString().ToLowerInvariant() + m_latency.Label;
+            double originX = m_blockX * 256.0, originY = 1000 * 256.0;
+            CrossingRun[] runs = new[] { true, false }.Select(east => new CrossingRun { Scenario = name, East = east, Repetition = repetition, Load = LoadNow(), LatencyMilliseconds = m_latency.OneWayMilliseconds, LogMarks = LogMarks() }).ToArray();
+            CrossingRun eastRun = runs[0], westRun = runs[1];
+
+            // Seated: 4 m west of the platform's middle, where a rider arrives. Standing: over its middle (it falls the 1.5 m onto it). Alone: well clear of it, 6 m south.
+            string start = ride == PlatformRide.Seated ? "222&104&27" : ride == PlatformRide.Standing ? "226&104&27" : "232&98&27";
+            ViewerAccount account = await World.CreateReturningAccount();
+            GodRezObjectTests.Visitor visitor = await GodRezObjectTests.Visitor.Enter(account, m_nameA, start, client =>
+            {
+                EventQueueTap.Attach(client, connectNeighbours: true);
+                HoldCrossings(client);
+            });
+
+            CrossingSample[] platformSeries, avatarSeries;
+            (double T, string Region)[] avatarTimes;
+            CrossingWire.Message[] messages;
+            string disconnected;
+            UUID platformId;
+            try
+            {
+                GridClient client = visitor.Viewer.Client;
+                Assert.That(await EventQueueTap.WaitForSimulator(client, m_nameB), Is.Not.Null, "the viewer did not connect to " + m_nameB + "\n" + World.Logs(m_regionB));
+                await Task.Delay(3000);   // the avatar has landed (on the platform, when standing)
+
+                LibreMetaverse.Primitive platform = await FindPlatform(visitor);
+                platformId = platform.ID;
+                using (Recorder recorder = new Recorder(client, originX, originY, m_latency) { KeepAvatarSamples = ride == PlatformRide.Standing })
+                using (CrossingWire wire = new CrossingWire(client, recorder.Arrival))
+                {
+                    wire.TrackPlatform(platform.ID);
+                    wire.Learn(client.Network.CurrentSim, platform.LocalID, "platform");
+                    wire.Learn(client.Network.CurrentSim, client.Self.LocalID, "avatar");
+                    recorder.TrackVehicle(platform.ID, client.Network.CurrentSim.Handle, platform.LocalID);
+
+                    if (ride == PlatformRide.Seated)
+                    {
+                        client.Self.RequestSit(platform.ID, Vector3.Zero);
+                        client.Self.Sit();
+                        await LoginTests.WaitFor(() => visitor.HeardStartingWith("Ride platform: a rider sat") != null, "the platform's script to see the avatar sit");
+                    }
+                    else
+                    {
+                        await visitor.Say("go", PlatformChannel);
+                    }
+                    await LoginTests.WaitFor(() => visitor.HeardStartingWith("Ride platform: off at") != null, "the platform to start");
+
+                    // Until the platform has been out to the far end (25 m into region B) and back west of 20 m before the border (a trip of 60 m each way at 2 m/s is 60 s), or two and a half minutes.
+                    double began = recorder.Now, lastIdle = recorder.Now;
+                    bool far = false;
+                    while (recorder.Now - began < 150)
+                    {
+                        CrossingSample p = recorder.LastVehicle;
+                        if (p.Region != null)
+                        {
+                            far |= p.X > Border + 25;
+                            if (far && p.X < Border - 20)
+                                break;
+                        }
+                        if (ride == PlatformRide.Standing && recorder.Now - lastIdle >= 1.0)
+                        {
+                            recorder.Send(false, false, false, 0.0, false);   // a viewer's idle AgentUpdate, standing still
+                            lastIdle = recorder.Now;
+                        }
+                        await Task.Delay(100);
+                    }
+                    Assert.That(far, Is.True, "the platform never got 25 m into " + m_nameB + "\n" + World.Logs(m_regionA));
+                    await Task.Delay(3500);   // the three seconds after the west crossing
+
+                    platformSeries = recorder.Vehicle;
+                    avatarSeries = recorder.Avatar;
+                    avatarTimes = recorder.AvatarTimes;
+                    messages = wire.Messages;
+                    disconnected = recorder.DisconnectedBecause;
+                }
+
+                await Task.Delay(500);
+                UUID self = client.Self.AgentID;
+                foreach (CrossingRun run in runs)
+                    run.Subjects = new[] { platformId, self };
+                ReadServerTimings(eastRun, eastRun.LogMarks, platformId, self);   // the server's phases of both crossings of the session are on the A to B row
+            }
+            finally
+            {
+                await visitor.DisposeAsync();
+            }
+
+            // The turning point: the platform's furthest sample east. Before it is the east crossing, after it the west one.
+            int turn = 0;
+            for (int i = 1; i < platformSeries.Length; i++)
+                if (platformSeries[i].X > platformSeries[turn].X)
+                    turn = i;
+            double turnT = platformSeries.Length == 0 ? 0.0 : platformSeries[turn].T;
+
+            List<(string Region, string What, long At)> timeline = ReadScriptTimeline(eastRun.LogMarks);
+            string[] regionsOf = { m_nameA, m_nameB };
+            for (int leg = 0; leg < 2; leg++)
+            {
+                bool east = leg == 0;
+                CrossingRun run = runs[leg];
+                string old = east ? m_nameA : m_nameB, other = east ? m_nameB : m_nameA;
+                CrossingSample[] platformLeg = platformSeries.Where(s => east ? s.T <= turnT : s.T > turnT).ToArray();
+                CrossingSample[] avatarLeg = avatarSeries.Where(s => east ? s.T <= turnT : s.T > turnT).ToArray();
+                run.VehicleSeries = platformLeg;
+                run.AvatarSeries = avatarLeg;
+                run.Avatar = CrossingAnalysis.Analyse(platformLeg, east, old, other);
+
+                (double T, string Region)[] times = avatarTimes.Where(t => east ? t.T <= turnT : t.T > turnT).ToArray();
+                string rider = RiderOutcome(ride, east, run.Avatar, platformLeg, avatarLeg, times, other);
+                run.Outcome = disconnected != null ? "disconnected" : rider == "clean" ? "clean" : rider;
+                if (disconnected != null)
+                    run.Notes += "disconnected: " + disconnected + "; ";
+                if (!east)
+                    run.Notes += "the second crossing of the session (see the note in CrossingMeasurement.Platform.cs); ";
+
+                PlatformStats stats = StatsOf(run, platformLeg, east, timeline, leg, old, other, rider);
+                m_platformStats[run] = stats;
+                run.Extra = DescribeStats(stats);
+
+                if (!double.IsNaN(run.Avatar.BorderTime))
+                    WriteMessages(name, east, repetition, messages, run.Avatar.BorderTime);
+            }
+
+            return runs;
+        }
+
+        /// <summary>How the rider came out of one crossing, from the platform's and the avatar's tracks in the crossing's leg of the session.</summary>
+        private string RiderOutcome(PlatformRide ride, bool east, CrossingAnalysis platform, CrossingSample[] platformLeg, CrossingSample[] avatarLeg, (double T, string Region)[] avatarTimes, string other)
+        {
+            if (platform.Updates == 0)
+                return "no updates";
+            if (platform.BorderPasses == 0)
+                return "stuck at the border";
+            if (platform.BorderPasses >= 2)
+                return "bounced back";
+            if (double.IsNaN(platform.BorderToFirstUpdate))
+                return "crossed but the new region never sent an update";
+
+            switch (ride)
+            {
+                case PlatformRide.Alone:
+                    return "clean";
+
+                case PlatformRide.Seated:
+                    return avatarTimes.Any(t => t.Region == other) ? "clean" : "platform crossed, rider left behind (no update of it from " + other + ")";
+
+                default:
+                    if (avatarLeg.Length == 0)
+                        return "rider: no updates";
+                    CrossingSample rider = avatarLeg[^1], carrier = platformLeg[^1];
+                    if (avatarLeg.Min(s => s.Z) < 23.5)
+                        return "rider fell (lowest z " + F(avatarLeg.Min(s => s.Z)) + " m)";
+                    double apart = Math.Sqrt((rider.X - carrier.X) * (rider.X - carrier.X) + (rider.Y - carrier.Y) * (rider.Y - carrier.Y));
+                    if (apart <= 2.5)
+                        return "clean";
+                    if (Math.Abs(rider.X - Border) <= 3.0)
+                        return "rider stopped at the line (x " + F(rider.X) + " m; platform at " + F(carrier.X) + " m)";
+                    return "rider left behind (x " + F(rider.X) + " m; platform at " + F(carrier.X) + " m)";
+            }
+        }
+
+        private static double Speed(CrossingSample s)
+        {
+            return Math.Sqrt(s.Vx * s.Vx + s.Vy * s.Vy);
+        }
+
+        // The numbers that read h1 (the move target freezing): the platform's reported speed around the border against its cruise, and the script's times from the lines of the regions.
+        private static PlatformStats StatsOf(CrossingRun run, CrossingSample[] leg, bool east, List<(string Region, string What, long At)> timeline, int index, string old, string other, string rider)
+        {
+            double cruise = double.NaN, min = double.NaN, below = 0.0, lastOld = double.NaN, firstNew = double.NaN;
+            CrossingSample[] steady = leg.Where(s => Math.Abs(s.X - Border) > 8.0 && Speed(s) > 0.2).ToArray();
+            if (steady.Length > 0)
+                cruise = CrossingAnalysis.Spread(steady.Select(Speed)).Median;
+
+            double bt = run.Avatar.BorderTime;
+            if (!double.IsNaN(bt) && !double.IsNaN(cruise))
+            {
+                CrossingSample[] window = leg.Where(s => s.T >= bt - 0.5 && s.T <= bt + 2.0).ToArray();
+                if (window.Length > 0)
+                    min = window.Min(Speed);
+                for (int i = 0; i < leg.Length; i++)
+                {
+                    double from = Math.Max(leg[i].T, bt - 0.5);
+                    double to = Math.Min(i + 1 < leg.Length ? leg[i + 1].T : leg[i].T, bt + 2.0);
+                    if (to > from && Speed(leg[i]) < 0.75 * cruise)
+                        below += to - from;
+                }
+            }
+
+            CrossingSample[] fromOld = leg.Where(s => s.Region == old).ToArray(), fromNew = leg.Where(s => s.Region == other).ToArray();
+            if (fromOld.Length > 0)
+                lastOld = Speed(fromOld[^1]);
+            if (fromNew.Length > 0)
+                firstNew = Speed(fromNew[0]);
+
+            // The script's lines of this crossing: from its stop in the region left to the next stop (the next crossing).
+            double running = double.NaN, timer = double.NaN, move = double.NaN;
+            List<(string Region, string What, long At)> stops = timeline.Where(t => t.What == "stopped").OrderBy(t => t.At).ToList();
+            if (index < stops.Count)
+            {
+                long stopped = stops[index].At;
+                long until = index + 1 < stops.Count ? stops[index + 1].At : long.MaxValue;
+                double First(string what)
+                {
+                    long[] found = timeline.Where(t => t.What == what && t.At >= stopped && t.At < until).Select(t => t.At).OrderBy(t => t).ToArray();
+                    return found.Length == 0 ? double.NaN : found[0] - stopped;
+                }
+                running = First("running");
+                timer = First("first timer event");
+                move = First("first llMoveToTarget");
+            }
+
+            return new PlatformStats(cruise, min, below, lastOld, firstNew, running, timer, move, rider);
+        }
+
+        private static string DescribeStats(PlatformStats s)
+        {
+            return string.Format(CultureInfo.InvariantCulture,
+                "platform speed: cruise {0} m/s, lowest within 0.5 s before to 2 s after the border {1} m/s, below three quarters of cruise for {2} s; last update of the region left {3} m/s, first of the region entered {4} m/s; script: from stopped to running {5} ms, to its first timer event {6} ms, to its first llMoveToTarget {7} ms; rider: {8}",
+                F(s.CruiseSpeed), F(s.MinSpeedInWindow), F(s.SecondsBelowThreeQuarters), F(s.LastOldSpeed), F(s.FirstNewSpeed), F(s.StoppedToRunningMs, "0"), F(s.StoppedToTimerMs, "0"), F(s.StoppedToMoveMs, "0"), s.Rider);
+        }
+
+        /// <summary>The script lines of the regions since <paramref name="from"/>: where, what and when (Unix milliseconds on the machine's clock, which both regions and the harness share).</summary>
+        private List<(string Region, string What, long At)> ReadScriptTimeline((int A, int B) from)
+        {
+            List<(string, string, long)> found = new List<(string, string, long)>();
+            foreach ((ChildProcess process, string region, int start) in new[] { (m_regionA, m_nameA, from.A), (m_regionB, m_nameB, from.B) })
+            {
+                string output = process.Output();
+                foreach (string line in output.Substring(Math.Min(start, output.Length)).Split('\n'))
+                {
+                    if (!line.Contains("[CROSSING]", StringComparison.Ordinal))
+                        continue;
+                    foreach ((Regex pattern, string what) in new[] { (StoppedLine, "stopped"), (RunningLine, "running"), (FirstTimerLine, "first timer event"), (FirstMoveLine, "first llMoveToTarget") })
+                    {
+                        Match match = pattern.Match(line);
+                        if (match.Success)
+                        {
+                            found.Add((region, what, long.Parse(match.Groups["at"].Value, CultureInfo.InvariantCulture)));
+                            break;
+                        }
+                    }
+                }
+            }
+            return found;
+        }
+
+        private void WriteMessages(string scenario, bool east, int repetition, CrossingWire.Message[] messages, double borderTime)
+        {
+            if (HalcyonDatabase.RepositoryRoot == null)
+                return;
+
+            try
+            {
+                string directory = Path.Combine(HalcyonDatabase.RepositoryRoot, "artifacts", "crossing", s_stamp, GetType().Name, "messages");
+                Directory.CreateDirectory(directory);
+                string file = (scenario + "-" + (east ? "east" : "west") + "-" + repetition).Replace(' ', '_').Replace('/', '_').Replace('@', '_') + ".txt";
+                StringBuilder text = new StringBuilder();
+                text.AppendLine("What the rider's viewer was told, from 1 s before the platform passed the border to 3 s after it (time 0 is the platform passing it, on the viewer's clock). Regions: " + m_nameA + " is A, " + m_nameB + " is B.");
+                text.Append(CrossingWire.Format(messages, borderTime - CrossingAnalysis.WindowBefore, borderTime + CrossingAnalysis.WindowAfter, borderTime));
+                File.WriteAllText(Path.Combine(directory, file), text.ToString());
+            }
+            catch (IOException)
+            {
+                // The artifact is for reading; a run is not failed because it could not be written.
+            }
+        }
+
+        /// <summary>The platform's own numbers per scenario and direction: the lowest speed it reported around the border against its cruise, how long it was under three quarters of it, and the script's times.</summary>
+        internal string PlatformTable(IEnumerable<CrossingRun> runs)
+        {
+            StringBuilder text = new StringBuilder();
+            text.AppendLine("| scenario | direction | runs | outcomes | cruise m/s | lowest speed around the border m/s | seconds below 3/4 of cruise | script stopped to running ms | stopped to first timer ms | stopped to first llMoveToTarget ms |");
+            text.AppendLine("| --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |");
+            foreach (IGrouping<(string, bool), CrossingRun> group in runs.GroupBy(r => (r.Scenario, r.East)))
+            {
+                PlatformStats[] stats = group.Where(r => m_platformStats.ContainsKey(r)).Select(r => m_platformStats[r]).ToArray();
+                text.AppendFormat(CultureInfo.InvariantCulture, "| {0} | {1} | {2} | {3} | {4} | {5} | {6} | {7} | {8} | {9} |\n", group.Key.Item1, group.Key.Item2 ? "A to B" : "B to A", group.Count(),
+                    string.Join(", ", group.GroupBy(r => r.Outcome).Select(o => o.Count() + " " + o.Key)),
+                    Cell(CrossingAnalysis.Spread(stats.Select(s => s.CruiseSpeed))),
+                    Cell(CrossingAnalysis.Spread(stats.Select(s => s.MinSpeedInWindow))),
+                    Cell(CrossingAnalysis.Spread(stats.Select(s => s.SecondsBelowThreeQuarters))),
+                    Cell(CrossingAnalysis.Spread(stats.Select(s => s.StoppedToRunningMs)), "0"),
+                    Cell(CrossingAnalysis.Spread(stats.Select(s => s.StoppedToTimerMs)), "0"),
+                    Cell(CrossingAnalysis.Spread(stats.Select(s => s.StoppedToMoveMs)), "0"));
+            }
+            return text.ToString();
+        }
+    }
+}
