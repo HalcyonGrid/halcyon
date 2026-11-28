@@ -393,7 +393,7 @@ The harness (`EnvironmentTests`) drives the capabilities with a headless viewer'
 real viewer draws has not been seen by anyone: these are the owner's checks, with Firestorm 7's OpenSim build (and Cool VL Viewer if there is time), on a grid that has run
 `hc-database --upgrade --type rdb` (region upgrade 2). Two viewers in the same region, one an estate manager.
 
-- [-] **The default sky.** Log in to a region that never had an environment set: a clear blue sky, a sun, clouds and calm water (World > Environment > Environment Editor shows "Halcyon Day").
+- [-] **The default sky.** Log in to a region that never had an environment set: a clear blue sky, a sun, clouds and calm water (the World > Environment menu has Sunrise, Midday, Sunset, Midnight, Use Shared Environment, My Environments and Personal Lighting; it has no "Environment Editor" entry).
       - Halcyon commit af9970c9
         - The clouds look wrong, tessellated with hard edges.
         - There is no "Environment Editor" in that menu: World > Environment > [Sunrise, Midday, Midday (Legacy), Sunset, Midnight, (checked) Use Shared Environment, |, My Environments, Personal Lighting, |, Pause Clouds, Bulk Import > [Days..., Skies..., Water...]]
@@ -602,12 +602,12 @@ the other viewer (stage 17e): checks that need the second viewer to see an overr
 - [x] **An override.** In the PBR tab change the base colour or roughness of the face: it changes in your view. Relog: the face still has the change (the override is stored). The other viewer does not see it until stage 17e.
       - Halcyon commit 1293429f. Both viewer see the override as soon as the change is made. Relog keeps it.
 - [x] **A material that is not free.** Make a material, then give it **no modify** and **no transfer** in its properties (or take a copy-only one from someone). Apply it to a cube you own: it applies, and the item is
-      in the cube's Contents afterwards (the viewer puts it there first). A **no-copy** material moves out of your inventory into the cube. Applying one to a worn attachment is refused by the viewer unless it is a library or a full-permission material.
+      in the cube's Contents afterwards **if the viewer puts it there** (the viewer decides, by the permissions: a copy-only material applied to your own prim may leave no item in its Contents; record what you see). A **no-copy** material moves out of your inventory into the cube. Applying one to a worn attachment is refused by the viewer unless it is a library or a full-permission material.
       - Halcyon commit 1293429f. A Material I created I can only set the next owner perms on. Changing those to copy only and applying it to a prim I created didn't make a copy in the prim's inventory. However I sent a copy of that copy-only material to Friend and had them apply it to one of their own created prims and it copied into the inventory. I sent a copy of that trans-only material to Friend and had them apply it to one of their own created prims and it moved into the inventory with a viewer warning.
 - [x] **Someone else's object.** The second viewer, not a friend, selects your cube and tries to apply a material: nothing changes, in either view, and the second viewer's selection shows the cube as it was. A friend who was given
       the edit right may apply; one who was not may not.
       - Halcyon commit 1293429f. Works as expected.
-- [-] **A library material.** Apply a material from the Library's Materials folder (if the grid has one): it applies without having to be in the cube's Contents. Record anything that differs.
+- [-] **A library material.** Apply a material from the Library's Materials folder (the stock Library has none: skip this line when the folder is empty): it applies without having to be in the cube's Contents. Record anything that differs.
       - Halcyon commit 1293429f. There are no materials in the Library.
 - [ ] **A face drawn without the PBR renderer.** In Cool VL Viewer with its default renderer (`RenderUsePBR` off, [viewer-support.md](viewer-support.md#cool-vl-viewer-as-read)) a face you applied a material to shows its own texture and colour, or, when its own texture is blank, the material's base colour texture and colour (setting `RenderUseBasecolorAsDiffuse`, default 1). Its legacy texture, colour and Blinn-Phong fields are unchanged (check them in Firestorm's build tool). Record what you see against that.
 
@@ -651,8 +651,7 @@ The functions and rules are tested through the compiler and the VM (`GltfMateria
       (a touch that picks another colour): both follow. Relog: the colour is still there.
 - [x] **`llSetRenderMaterial` by the name of a material in the contents.** Put a saved material named `bark` in the cube's Contents with a script that calls `llSetRenderMaterial("bark", ALL_SIDES);` on touch: touching draws every
       face with the material in both viewers. `llSetRenderMaterial(NULL_KEY, ALL_SIDES)` takes it off again. A name that is not in the contents, or the name of a texture, prints an error on the debug channel and changes nothing.
-- [!] **A key you were not given.** `llSetRenderMaterial("<the key of a material that is in your inventory and not in the cube>", 0)` prints an error and changes nothing; the same key of a material that is in the cube's Contents
-      works.
+- [!] **A key you were not given.** `llSetRenderMaterial("<the key of a material that is not in the cube's Contents>", 0)` **applies** (a key is taken as it is, as a texture key is in `llSetTexture`; the Second Life wiki says a UUID has no new asset-permission consequences). Only a **name** needs the material to be an item in the cube's Contents: a name that is not there, or the name of a texture, prints an error and changes nothing.
       - Halcyon commit af9970c9: A key is a direct bypass, does not require the asset to be in the prim or prim owner's inventory. This is expected is it not? This is how texture script commands work...
 
 ### Brief 62 part A: Unicode text
@@ -747,7 +746,7 @@ does is the owner's check, with **Firestorm's OpenSim build** (two accounts in o
 - [-] **Back to textures.** The manager unticks the material check box, picks four textures and presses Apply: the PBR set is gone, the textures are drawn for everyone, and the manager was told the terrain materials were cleared.
       - Halcyon commit 1293429f. Clearing the checkbox the textures were blank. Setting new textures and hitting apply the dialog refreshed to show the checkbox active again and the PBR materials selected. Can't go from PBR to textures.
 - [x] **Someone who is not a manager.** A third avatar who is no estate manager opens the Terrain tab: the controls are disabled, and nothing changes for anyone.
-- [-] **A material the manager has no copy of.** Try to Apply with a material that is no-copy: the region refuses the whole change with "The terrain materials could not be set." and the terrain stays as it was.
+- [-] **A material the manager has no copy of.** Try to Apply with a material that is no-copy: it applies, as a texture does on the non-PBR terrain (owner decision 2026-11-27, for now: Second Life could not be measured). A material the region cannot read, or a message that is not four materials, is still refused with "The terrain materials could not be set." and the terrain stays as it was.
       - Halcyon commit 1293429f. Applies no problem.
 - [ ] **An archive.** Save an OAR from a region with PBR terrain and load it on an empty region (or after switching the first back to textures): the terrain, its materials and its transform come back.
 - [ ] **Cool VL Viewer, a transform-only change.** With two Cool VL Viewers in the region, change **only** a transform (not a material): note whether the second Cool VL Viewer follows. It re-reads the overrides only when a handshake changed its terrain ids or heights (a recorded limit, [pbr-materials.md](pbr-materials.md#known-limits-of-terrain-pbr)): if it does not follow, say so, and the owner decides whether to build the null-id handshake. (The other Cool VL Viewer terrain lines, its default renderer and PBR renderer, and arriving with a set, are in Brief 17 above.)
