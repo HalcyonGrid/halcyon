@@ -841,6 +841,17 @@ Automated: `AutoWalkTests` and `AutoWalkPresenceTests` (the decoding of the `aut
 - [ ] **Towards the border.** Pick a spot in the next region (the map, or a point past the border): the avatar walks to the border and crosses it as for a held key, then stands in the next region; it does not walk on to the spot there (not built). Note what you see.
 - [ ] **Flying.** Fly, then Go Here at a spot above the ground: the avatar flies there in a straight line (note whether the viewer's own flight controls differ).
 
+### Brief 63d: riding a platform across a border (stage A)
+
+Automated: `SeatedCrossingRefusalTests` and `CrossedFirstTests` in the region's unit tests, the seed world's tests for the platform (`SeedWorldTests.RidePlatform.cs`), and the `[Explicit]` characterisations of `CrossingPlatformTests` (a headless viewer seated on, standing on, and beside the platform; their messages are in `artifacts/crossing/`: [crossings.md](crossings.md#riding-a-platform-across-a-border-handoff-brief-63d-stage-a)).
+What the eye sees is the owner's check, with **Firestorm** on the test world (the platform is in region A, 30 m west of the border, on the lane y = 104, with a sign beside it at 221, 107), the camera locked on the platform (Alt-click it). Do each twice, east and west of the border being the two halves of one trip.
+
+- [ ] **Sit on it.** Click the platform ("Ride"). It leaves 2 s later, runs 60 m east over the border and back at 2 m/s. *Good:* it keeps its speed through the border, with no stop and no catch-up, and you stay seated. **Record** a jerk (a stop, then a catch-up), and whether it was going east or west.
+- [ ] **Stand on it.** Right-click it, Touch (or say `/7062 go`), step onto its middle within 5 s and stand still. *Good:* you ride across with it, with no wall, no fall and no step back at the border. **Record** which you see: left standing on the boundary, fell to the ground, stopped at the line, or came with it, and the direction.
+- [ ] **Alone.** Stand beside it and start it with `/7062 go`, watching it with the camera locked on it. *Good:* it crosses smoothly. A slowing of the platform at the border here would be its own, not the rider's.
+- [ ] **Home.** After the trip it comes back to where it started, non-physical, and stops: you can walk up its 0.4 m step again. `/7062 home` sends it back early.
+- [ ] **Speed and travel.** Change its description (Edit, General: `<speed m/s, travel m, round trips>`, for example `<10.0, 60.0, 2.0>`) and ride again: the speed, the travel and the number of round trips follow.
+
 ### Brief 31: TLS in front of the grid (ADR 0030)
 
 Automated: `TlsViewerTests` (the pinned Caddy in `tls internal` mode in the layout of ADR 0030 decision 9, two host names and a route per region process; a headless viewer logs in over

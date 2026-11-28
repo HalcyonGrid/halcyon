@@ -618,3 +618,14 @@ reach it), a mesh part can be many; and only a physical object has it (a static 
     Take it into inventory and rez it: it comes back physical with the same 256 hulls. *Tune:* `MAX_DYNAMIC_COMPLEXITY` in `JoltPrim.cs` (a rebuild).
 61. **Making too many physical at once.** Link 257 non-physical boxes and tick Physical. *Expect:* one alert, `Object was too complex to be made physical: (257 of 256 convex hulls)`, the object stays
     unticked and static, and after unlinking one box it can be made physical.
+
+## Riding a platform across a border (brief 63d)
+
+The seed world's ride platform ([crossings.md](crossings.md#riding-a-platform-across-a-border-handoff-brief-63d-stage-a), [the test world](../deploy/compose/README.md#the-test-world)): a 2 m physical box that carries a rider over the A/B border and back. It tests what a ridden physical object does at a border, standing and seated.
+
+### Checks
+
+62. **Riding the platform across the border.** In the test world, region A, go to the sign beside the platform (A 221, 107). Camera locked on the platform (Firestorm: Alt-click it), do each: **(a) Sit.** Click it ("Ride"): it leaves 2 s later, runs 60 m east over the border, 30 m into region B, and comes home.
+    **(b) Stand.** Right-click it, Touch (or say `/7062 go`), step onto its middle within 5 s and stand still: the same trip. *Expect:* **seated**, the platform keeps its speed through the border (2 m/s) with no stop and no catch-up, and you stay on the seat; **standing**, you ride across with it, with no wall, no fall and no step
+    back at the border. *Known before the first run (brief 63d):* standing, an avatar crosses by its own position and the platform by its own, and the avatar loses its carried speed on its first move in the region entered, so it is left standing on the boundary; seated, a short jerk was seen once. **Record** what you see, which
+    of the two, and in which direction (east or west). **Compare** with the same ride in Second Life if you can. *Tune:* nothing yet: the design is stage B of brief 63d. *Speed and travel:* the platform's description, `<speed m/s, travel m, round trips>`, in the Edit floater.
