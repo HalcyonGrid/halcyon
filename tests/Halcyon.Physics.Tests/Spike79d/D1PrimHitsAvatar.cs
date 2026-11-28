@@ -202,7 +202,7 @@ namespace Halcyon.Physics.Tests
         public void Spike79d_D1_PressedByAForceAndAHeavyBall()
         {
             TestContext.Out.WriteLine("mode body force N | avatar moved in 2 s | expected if pushed: (F - mu_k m_a g) / (m_p + m_a) t^2 / 2");
-            foreach (Push79d mode in new[] { Push79d.Today, Push79d.OptionA })
+            foreach (Push79d mode in new[] { Push79d.Today, Push79d.OptionA, Push79d.OptionAMoving })
             {
                 foreach (Body79d body in Bodies79d)
                 {
@@ -210,7 +210,9 @@ namespace Halcyon.Physics.Tests
                     {
                         Recreate79d();
                         JoltCharacter avatar = AddStanding79d(100f, 128f, body);
-                        if (mode == Push79d.OptionA) UseContactPush79d(avatar);
+                        if (mode != Push79d.Today) UseContactPush79d(avatar).InnerBodyMoves = Environment.GetEnvironmentVariable("SPIKE79D_INNERMOVES") == "1";
+                        // "OptionAMoving" here: option (a) without the zeroing guard of a slow own velocity (MIN_FORCE_MAG_BEFORE_ZEROING_SQUARED, 0.079 m/s), which the test undoes after each move
+                        if (mode == Push79d.OptionAMoving) UndoSlowZeroing79d(avatar);
                         JoltPrim box = AddPhysicalBox(new Vector3(100f - 0.2f - 0.25f - 0.01f, 128f, Ground + 0.25f), new Vector3(0.5f, 0.5f, 0.5f), Frictionless79d(80f));
                         Seconds79d(0.2f);
                         float start = Where(avatar).X;
@@ -242,6 +244,57 @@ namespace Halcyon.Physics.Tests
                 }
                 TestContext.Out.WriteLine(string.Format("{0} | {1:F3} {2:F3} {3:F3}", mode, peak, Where(avatar).X - start, ball.BodyLinearVelocity.X));
             }
+        }
+
+        /// <summary>
+        /// Undoes, after each move, the character's zeroing of an own velocity under 0.079 m/s (<c>DecayForces</c>): what the move's friction (mu_k g over the move) would have left is put back.
+        /// </summary>
+        private void UndoSlowZeroing79d(JoltCharacter avatar)
+        {
+            Vector3 before = Vector3.Zero;
+            Action<JoltScene, uint> after = m79dAfterStep;
+            m79dBeforeStep = (scene, frame) => { if (frame % 2 == 0) before = Get79d(s79dVForces, avatar); };
+            m79dAfterStep = (scene, frame) =>
+            {
+                if (frame % 2 == 0 && avatar.CollidingGround && Get79d(s79dVForces, avatar) == Vector3.Zero && before != Vector3.Zero)
+                {
+                    Vector3 along = before.WithZ(0f);
+                    float slow = Mu79dDynamic * G79d * 0.03f;
+                    if (along.Length() > slow) Set79d(s79dVForces, avatar, along * (1f - slow / along.Length()));
+                }
+                after?.Invoke(scene, frame);
+            };
+        }
+
+        /// <summary>The press of 600 N on the middle avatar, frame by frame: what the exchange does.</summary>
+        [Test, Explicit, Category("Spike79d")]
+        public void Spike79d_D1_PressTrace()
+        {
+            Recreate79d();
+            JoltCharacter avatar = AddStanding79d(100f, 128f, Middle79d);
+            ContactPush79d push = UseContactPush79d(avatar);
+            push.Absolute = Environment.GetEnvironmentVariable("SPIKE79D_ABSOLUTE") == "1";
+            JoltPrim box = AddPhysicalBox(new Vector3(100f - 0.2f - 0.25f - 0.01f, 128f, Ground + 0.25f), new Vector3(0.5f, 0.5f, 0.5f), Frictionless79d(80f));
+            Seconds79d(0.2f);
+            float force = float.Parse(Environment.GetEnvironmentVariable("SPIKE79D_FORCE") ?? "600", System.Globalization.CultureInfo.InvariantCulture);
+            if (Environment.GetEnvironmentVariable("SPIKE79D_WOOD") == "1")
+            {
+                // a 50 kg box of wood's friction instead (density 400): the free acceleration of a pressed prim is then (F - mu m g) / m, not F / 10
+                m_scene.RemovePrimSync(box);
+                box = AddPhysicalBox(new Vector3(100f - 0.2f - 0.25f - 0.01f, 128f, Ground + 0.25f), new Vector3(0.5f, 0.5f, 0.5f), OfDensity(400f));
+                Seconds79d(0.2f);
+            }
+            float start = Where(avatar).X;
+            box.AddForce(new Vector3(force, 0f, 0f), ForceType.ConstantGlobalLinearForce);
+            for (int i = 0; i < 133; i++)
+            {
+                int held = push.Held, pushed = push.Pushed;
+                Step79d(1);
+                Vector3 own = Vector3.Zero, bv = Vector3.Zero, bp = Vector3.Zero, ap = Vector3.Zero;
+                RunSync(scene => { own = Get79d(s79dVForces, avatar); bv = box.BodyLinearVelocity; bp = box.Position; ap = avatar.Position; });
+                TestContext.Out.WriteLine(string.Format("{0} own {1:F3} box v {2:F3} gap {3:F3} held+{4} pushed+{5} ground {6}", i, own.X, bv.X, ap.X - bp.X - 0.25f - 0.2f, push.Held - held, push.Pushed - pushed, avatar.CollidingGround));
+            }
+            TestContext.Out.WriteLine(string.Format("force {0} N: avatar moved {1:F3} m in 2 s, box {2:F3} m", force, Where(avatar).X - start, PositionOf(box).X - (100f - 0.46f)));
         }
 
         /// <summary>A 50 kg box dropped onto the head from 2 m, a little off the avatar's axis.</summary>

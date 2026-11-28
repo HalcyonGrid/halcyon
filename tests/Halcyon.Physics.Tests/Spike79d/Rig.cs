@@ -117,6 +117,12 @@ namespace Halcyon.Physics.Tests
             /// <summary>The avatar's speed in the exchange is its reported velocity and the pending impulses (see <see cref="OwnVelocity79d"/>).</summary>
             public bool UseReportedVelocity;
 
+            /// <summary>The prim's speed along n is set to its speed before the step less J / m_p (the first form), which also takes away the friction the solver gave it on the ground in the step.</summary>
+            public bool Absolute;
+
+            /// <summary>A press is reduced by the prim's own friction on the ground (see <see cref="AfterStep79d"/>).</summary>
+            public bool PrimFriction = true;
+
             /// <summary>The avatars whose inner bodies the rig watches, by inner body id.</summary>
             public readonly Dictionary<uint, JoltCharacter> Avatars = new Dictionary<uint, JoltCharacter>();
 
@@ -236,7 +242,8 @@ namespace Halcyon.Physics.Tests
         ///   prim keeps the solver's result (it bounced off the avatar as off the ground).
         /// - On the ground, the avatar holds while the impulse an anchored avatar takes, (1 + e) m_p delta along the ground, is within its grip over the step, mu_s m_a g dt. The prim keeps the solver's result.
         /// - Otherwise the two-body impulse J = (1 + e) m_p m_a delta / (m_p + m_a) goes to the avatar (on the ground its horizontal part; in the air all of it) through AddForceSync (the 500 m/s bound), and the
-        ///   prim's speed along n is set to the finite-mass result, its speed less J / m_p (also when J is 0: the solver stopped it on an inner body that does not move during the step).
+        ///   prim's speed along n is set to the finite-mass result, its speed less J / m_p (also when J is 0: the solver stopped it on an inner body that does not move during the step), but no faster
+        ///   than the avatar's own speed along n after the impulse.
         /// e is the pair's restitution above Jolt's 1 m/s threshold for restitution, else 0, as Jolt itself does.
         /// </summary>
         private void AfterStep79d(JoltScene scene, uint frame)
@@ -271,6 +278,15 @@ namespace Halcyon.Physics.Tests
 
                 float mp = prim.Mass, ma = avatar.Mass;
                 Material primMaterial = prim.JoltProperties.MaterialImpl ?? Material.WOOD;
+
+                // A press (under Jolt's 1 m/s restitution threshold): the prim's speed in the callback has the step's forces in it but not its own friction on what it rests on, which the solver applies
+                // after; that much of the press never reaches the avatar. Taken out with the prim's pair against the terrain (static while the avatar is still, sliding once it moves), for a prim on the ground.
+                if (push.PrimFriction && delta > 0f && delta < 1f && prim.Position.Z - prim.WorldExtents.Z < Ground + 0.05f)
+                {
+                    bool still = Get79d(s79dVForces, avatar).WithZ(0f).Length() < 0.05f;
+                    float mu = still ? Material.CombineStaticFriction(primMaterial, Material.GROUND) : Material.CombineDynamicFriction(primMaterial, Material.GROUND);
+                    delta = Math.Max(delta - mu * G79d * JoltScene.TIMESTEP_IN_SECONDS, 0f);
+                }
                 float e = delta >= 1f ? Material.CombineRestitution(primMaterial, Material.AVATAR_SHOES) : 0f;
                 float j = delta > 0f ? (1f + e) * mp * ma * delta / (mp + ma) : 0f;
 
@@ -303,10 +319,17 @@ namespace Halcyon.Physics.Tests
                     if (push.Log.Count < 40) push.Log.Add(string.Format("frame {0}: m_p {1:F1} delta {2:F3} e {3:F3} J {4:F2} -> dv {5:F4}", frame, mp, delta, e, j, dv.Length()));
                 }
 
-                // The prim's speed along n: the finite-mass result.
+                // The prim's speed along n: the finite-mass result, and never faster into the avatar than the avatar now moves away (the inner body stands still until the avatar's next move, so a
+                // prim given more would overlap it and be pushed out sideways, or push the avatar by the controller's penetration recovery, for nothing).
                 System.Numerics.Vector3 v = scene.World.Bodies.GetLinearVelocity(prim.Body);
-                float wanted = hit.PrimSpeed - j / mp;
+                float avatarAfter = hit.AvatarSpeed + (j / ma) * System.Numerics.Vector3.Dot(dir, n);
                 float now = System.Numerics.Vector3.Dot(v, n);
+                // Additive: the solver met an inner body standing still and gave the prim (1 + e_wall) u_p back (e_wall Jolt's own, the pair's above 1 m/s); what it did besides (the prim's friction on
+                // the ground acts along the same line) is kept, and only the difference from the finite-mass exchange is put back.
+                float up = Math.Max(hit.PrimSpeed, 0f);
+                float wall = (1f + (up >= 1f ? Material.CombineRestitution(primMaterial, Material.AVATAR_SHOES) : 0f)) * up;
+                float wanted = push.Absolute ? hit.PrimSpeed - j / mp : now + wall - j / mp;
+                wanted = Math.Min(wanted, Math.Max(avatarAfter, 0f));
                 if (wanted > now)
                 {
                     scene.World.Bodies.SetLinearVelocity(prim.Body, v + (wanted - now) * n);

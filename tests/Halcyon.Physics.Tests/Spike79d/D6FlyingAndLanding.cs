@@ -21,7 +21,9 @@ namespace Halcyon.Physics.Tests
 
         private struct FlyResult79d
         {
-            public int FramesNotFlying;     // moves in which the character was not flying while the viewer's control said fly
+            public int TouchesEnded;        // moves in which the character's own code ended flight while the viewer's control said fly
+            public int FramesNotFlying;     // moves after which the character was not flying while the viewer's control said fly (what the animation follows)
+            public float HighestFeet;
             public int Launches;
             public bool Landed;
             public float LowestFeet, EndZ;
@@ -39,9 +41,10 @@ namespace Halcyon.Physics.Tests
                 Vector3 at = avatar.Position;
                 float feet = at.Z - StandingCentre - groundUnder();
                 r.LowestFeet = Math.Min(r.LowestFeet, feet);
+                r.HighestFeet = Math.Max(r.HighestFeet, feet);
                 // the viewer's auto-land
                 if (flag && downKey && feet < 0.25f && Horizontal79d(avatar.Velocity) < 4f) { flag = false; r.Landed = true; avatar.Velocity = Vector3.Zero; }
-                if (flag && !avatar.Flying) r.FramesNotFlying++;
+                if (flag && !avatar.Flying) r.TouchesEnded++;
                 switch (mode)
                 {
                     case Fly79d.Today:
@@ -58,6 +61,7 @@ namespace Halcyon.Physics.Tests
                         s79dFlying.SetValue(avatar, flag);
                         break;
                 }
+                if (flag && !avatar.Flying) r.FramesNotFlying++;
             };
             Seconds79d(seconds);
             r.EndZ = avatar.Position.Z - StandingCentre - groundUnder();
@@ -69,7 +73,7 @@ namespace Halcyon.Physics.Tests
         public void Spike79d_D6_FlyingAndLanding()
         {
             float fly = AvatarBody.FlySpeed;
-            TestContext.Out.WriteLine("mode case | moves not flying while the viewer flies | launches | landed | lowest feet above what is under | feet at the end");
+            TestContext.Out.WriteLine("mode case | touches that ended flight, moves left not flying while the viewer flies | launches | landed | lowest, highest feet above what is under | feet at the end");
             foreach (Fly79d mode in new[] { Fly79d.Today, Fly79d.TodayNoRepeat, Fly79d.Candidate })
             {
                 // skimming the terrain: level at its standing height, then a little lower
@@ -118,7 +122,7 @@ namespace Halcyon.Physics.Tests
 
         private static void Report79d(Fly79d mode, string name, FlyResult79d r)
         {
-            TestContext.Out.WriteLine(string.Format("{0} {1} | {2} | {3} | {4} | {5:F3} | {6:F3}", mode, name, r.FramesNotFlying, r.Launches, r.Landed, r.LowestFeet, r.EndZ));
+            TestContext.Out.WriteLine(string.Format("{0} {1} | {2}, {3} | {4} | {5} | {6:F3}, {7:F3} | {8:F3}", mode, name, r.TouchesEnded, r.FramesNotFlying, r.Launches, r.Landed, r.LowestFeet, r.HighestFeet, r.EndZ));
         }
     }
 }
