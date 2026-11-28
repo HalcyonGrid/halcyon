@@ -67,6 +67,8 @@ namespace Halcyon.Physics.Tests
                     JoltCharacter walker = AddAvatar(new Vector3(100f, 128f, Ground + StandingCentre + 0.3f), false, p.walker.Mass, p.walker.Hip);
                     Seconds79d(1.5f);
                     UseAvatarPushRule79d(walker, stander, rule, p.sits);
+                    // the character zeroes an own velocity under 0.079 m/s after each move's friction: a push whose net gain in a move is less never builds up (undone here when asked)
+                    if (rule != AvatarRule79d.Today && Environment.GetEnvironmentVariable("SPIKE79D_NOZERO") == "1") UndoSlowZeroing79d(stander);
                     float s0 = Where(stander).X, w0 = Where(walker).X, top = 0f;
                     walker.SetAlwaysRun = p.run;
                     walker.Velocity = new Vector3(AvatarBody.WalkSpeed(p.walker.Hip, G79d), 0f, 0f);

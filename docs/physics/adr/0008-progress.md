@@ -17,6 +17,9 @@ Run one: `mise exec -- dotnet test tests/Halcyon.Physics.Tests --filter "FullyQu
 - D5 done: the region lifts and lowers the avatar with each 0.3 m step within one physics step, never loses the ground, sends no vertical speed: the jitter is not in this design (viewer interpolation of placed steps and the update timing). Stop on item 9.
 - D6 done: today a downward skim ends flight on every move (100 of 100) and, with the viewer's flag re-applied, launches the avatar 2 m/s up each time; the candidate (flight is the viewer's control alone) 0 and 0; the down-key landing works either way.
 
+- D4 rerun with the character's zeroing of a slow own velocity (0.079 m/s) undone: the passive rule (stander resists with mu_k) keeps check 18 (middle pushes middle 2.79 m in 4 s at a walk, 5.07 running; light cannot push heavy; heavy pushes light 4.82; a ground-sitter is never moved); grip against grip still pushes no equal avatar.
+- D7 (for "What a crossing needs"): today an avatar on a platform moving at 1 m/s lags 1.07 m (the one-second rule), and a new character made on it (a crossing) 1.02 m; riding from the first touch: 0.07 m (the settle); a new character seeded with the velocity as its own and riding at once: 0.07 m ahead (its own velocity on top of the ride until friction takes it): seed the velocity relative to the floor.
+
 ## Next
 
 - Write ADR physics/0008 (Proposed), the README row, the pointer in 0005; STATUS entry; delete this file in the last commit.
