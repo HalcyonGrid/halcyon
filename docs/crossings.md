@@ -350,7 +350,7 @@ HALCYON_CROSSING_LATENCY_MS=250 HALCYON_CROSSING_LATENCY_SCENARIOS="walk,fly,veh
 
 The regions' new debug lines (the agent's or object's id and numbers only, [AGENTS.md](../AGENTS.md) rule 14 and the never-log rules): `[CROSSING]: <agent> controls <flags in hex> applied at <Unix ms>` when `ScenePresence.HandleAgentUpdate` applies a change of control
 flags (the time is the machine's clock, which the harness shares); `[CROSSING]: <object> object transit: <ms> from the suspend to the send, <ms> from the receipt to the add` in the region an object enters, and `[CROSSING]: object interpolated for <ms> from its receipt` from
-the physics (no id: the physics actor has none yet when it runs); `[CROSSING]: <item> script running <ms> after its start was requested` when a script started from a crossing is running. The object's message gained one optional protobuf field (5, the milliseconds the sender had
+the physics (no id: the physics actor has none yet when it runs); `[CROSSING]: <item> script running <ms> after its start was requested (at <Unix ms>)` when a script started from a crossing is running (the time was added in brief 63d). The object's message gained one optional protobuf field (5, the milliseconds the sender had
 the object suspended before it wrote the message: a duration, so that no clock has to agree; it is not read for the interpolation until 63c-4), and the avatar's `prepare` is recorded in two halves, `suspend` and `flush` (the catalog row in [metrics.md](metrics.md)).
 
 ### Where `prepare` goes: the flush is the callback's wait (hypothesis confirmed)
