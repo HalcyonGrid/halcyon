@@ -107,6 +107,16 @@ namespace Halcyon.Physics.Tests
             /// <summary>The rule of no feedback: a contact the avatar's own move caused gets no reaction (brief 79d D1). Off only to show what it prevents.</summary>
             public bool NoFeedback = true;
 
+            /// <summary>
+            /// The inner body moves with the avatar's velocity during the step (a kinematic body's velocity, the placement at each move correcting any drift), and a touch the avatar's own move drives
+            /// into a prim is a sensor contact (no response: the shove is KickOrRideOnPrim's alone). Without it the inner body stands still between the avatar's moves, a prim carried along with the avatar
+            /// overlaps it, and the controller's penetration recovery moves the avatar out of the prim with no momentum exchanged.
+            /// </summary>
+            public bool InnerBodyMoves;
+
+            /// <summary>The avatar's speed in the exchange is its reported velocity and the pending impulses (see <see cref="OwnVelocity79d"/>).</summary>
+            public bool UseReportedVelocity;
+
             /// <summary>The avatars whose inner bodies the rig watches, by inner body id.</summary>
             public readonly Dictionary<uint, JoltCharacter> Avatars = new Dictionary<uint, JoltCharacter>();
 
@@ -144,7 +154,36 @@ namespace Halcyon.Physics.Tests
             });
 
             m79dAfterStep = (scene, frame) => AfterStep79d(scene, frame);
+            m79dBeforeStep = (scene, frame) =>
+            {
+                if (!push.InnerBodyMoves) return;
+                foreach (JoltCharacter a in push.Avatars.Values)
+                {
+                    if (a.Disposed) continue;
+                    scene.World.Bodies.SetLinearVelocity(a.InnerBody, PhysUtil.OmvVectorToJolt(OwnVelocity79d(a, push)));
+                }
+            };
             return push;
+        }
+
+        /// <summary>
+        /// The velocity the avatar will move at: its own (pushed) velocity, the fall and the command (the run doubles it; the walk's ramp is left out), which the impulses given since it last moved are
+        /// already in (AddForceSync adds them to <c>_vForces</c>). Not the reported velocity: that carries what the move achieved beyond the command, and a prim pressed into the controller is
+        /// pushed out of it by Jolt's penetration recovery, which reads as speed the avatar has, so the prim would give it less than the exchange and push it along for nothing.
+        /// When <see cref="ContactPush79d.UseReportedVelocity"/> is set, the reported velocity and the pending impulses instead (the first form the spike tried).
+        /// </summary>
+        private static Vector3 OwnVelocity79d(JoltCharacter avatar, ContactPush79d push)
+        {
+            if (push.UseReportedVelocity)
+            {
+                Vector3 pending;
+                lock (push.Pending) push.Pending.TryGetValue(avatar, out pending);
+                return avatar.Velocity + pending;
+            }
+
+            Vector3 target = Get79d(s79dVTarget, avatar);
+            if (avatar.SetAlwaysRun && !avatar.Flying) target *= 2f;
+            return Get79d(s79dVForces, avatar) + Get79d(s79dVGravity, avatar) + target;
         }
 
         private void OnContact79d(PhysicsSystem system, in JoltPhysicsSharp.Body body1, in JoltPhysicsSharp.Body body2, in ContactManifold manifold, ref ContactSettings settings)
@@ -175,9 +214,10 @@ namespace Halcyon.Physics.Tests
             // The callback runs after Jolt has added the step's gravity (ADR physics/0007 S3's trap): it is taken out.
             System.Numerics.Vector3 vp = primBody.GetPointVelocity(p) - system.Gravity * JoltScene.TIMESTEP_IN_SECONDS * prim.GravityFactor;
 
-            Vector3 pending;
-            lock (push.Pending) push.Pending.TryGetValue(avatar, out pending);
-            Vector3 va = avatar.Velocity + pending;
+            Vector3 va = OwnVelocity79d(avatar, push);
+
+            float primSpeed = System.Numerics.Vector3.Dot(vp, n), avatarSpeed = System.Numerics.Vector3.Dot(PhysUtil.OmvVectorToJolt(va), n);
+            if (push.InnerBodyMoves && avatarSpeed < 0f && primSpeed <= -avatarSpeed) settings.IsSensor = true;     // the avatar's own move into the prim
 
             push.Hits.Enqueue(new Hit79d
             {

@@ -24,7 +24,7 @@ namespace Halcyon.Physics.Tests
             CreateScene(new ConfigSource());
         }
 
-        private enum Push79d { Today, OptionA, OptionAWithFeedback, OptionC }
+        private enum Push79d { Today, OptionA, OptionAWithFeedback, OptionC, OptionAMoving, OptionAReported }
 
         private struct HitResult79d
         {
@@ -43,10 +43,12 @@ namespace Halcyon.Physics.Tests
         {
             Recreate79d();
             JoltCharacter avatar = AddStanding79d(100f, 128f, body);
-            if (mode == Push79d.OptionA || mode == Push79d.OptionAWithFeedback)
+            if (mode == Push79d.OptionA || mode == Push79d.OptionAWithFeedback || mode == Push79d.OptionAMoving || mode == Push79d.OptionAReported)
             {
                 ContactPush79d push = UseContactPush79d(avatar);
-                push.NoFeedback = mode == Push79d.OptionA;
+                push.NoFeedback = mode != Push79d.OptionAWithFeedback;
+                push.InnerBodyMoves = mode == Push79d.OptionAMoving;
+                push.UseReportedVelocity = mode == Push79d.OptionAReported;
             }
             if (mode == Push79d.OptionC) UseJoltsOwnPush79d(avatar, mass > 0f ? body.Mass : 0.001f);
 
@@ -116,9 +118,12 @@ namespace Halcyon.Physics.Tests
             TestContext.Out.WriteLine("mode body kind kg v deg | expected dv, measured peak dv | prim after (expected) | momentum before, after | avatar moved (slide v^2/2 mu_k g)");
 
             var cases = new (bool ball, float kg, float v)[] { (true, 1f, 10f), (false, 10f, 5f), (false, 100f, 2f), (false, 1000f, 1f) };
-            foreach (Push79d mode in new[] { Push79d.Today, Push79d.OptionA, Push79d.OptionC })
+            Push79d[] modes = Environment.GetEnvironmentVariable("SPIKE79D_MODES") is string m && m.Length > 0
+                ? Array.ConvertAll(m.Split(','), x => Enum.Parse<Push79d>(x))
+                : new[] { Push79d.Today, Push79d.OptionAReported, Push79d.OptionA, Push79d.OptionAMoving, Push79d.OptionC };
+            foreach (Push79d mode in modes)
             {
-                foreach (Body79d body in mode == Push79d.OptionA ? Bodies79d : new[] { Middle79d })
+                foreach (Body79d body in mode == Push79d.OptionA || mode == Push79d.OptionAMoving || mode == Push79d.OptionAReported ? Bodies79d : new[] { Middle79d })
                 {
                     foreach (var c in cases)
                     {
@@ -172,7 +177,11 @@ namespace Halcyon.Physics.Tests
                     Recreate79d();
                     JoltPrim crate = AddPhysicalBox(new Vector3(102f, 128f, Ground + 0.3f), new Vector3(0.6f, 0.6f, 0.6f), OfDensity(kg / 0.216f));
                     JoltCharacter avatar = AddStanding79d(100f, 128f, Middle79d);
-                    if (mode != Push79d.Today) UseContactPush79d(avatar).NoFeedback = mode == Push79d.OptionA;
+                    if (mode != Push79d.Today)
+                    {
+                        ContactPush79d push = UseContactPush79d(avatar);
+                        push.NoFeedback = mode != Push79d.OptionAWithFeedback;
+                    }
                     float crateStart = PositionOf(crate).X, avatarStart = Where(avatar).X;
                     avatar.Velocity = new Vector3(walk, 0f, 0f);
                     float back = 0f;
