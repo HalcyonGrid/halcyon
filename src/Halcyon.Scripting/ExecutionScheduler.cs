@@ -424,8 +424,10 @@ namespace Halcyon.Scripting
             {
                 // A crossed script is running (handoff brief 63c-0, docs/crossings.md): the time from its start being asked for, when the avatar's attachments or the object were put into the region,
                 // to here, which is its asset being read and compiled and its state set up. The item's id and the number only.
-                _log.DebugFormat(System.Globalization.CultureInfo.InvariantCulture, "[CROSSING]: {0} script running {1:0.0} ms after its start was requested",
-                    loadRequest.ItemId, System.Diagnostics.Stopwatch.GetElapsedTime(loadRequest.QueuedTimestamp).TotalMilliseconds);
+                _log.DebugFormat(System.Globalization.CultureInfo.InvariantCulture, "[CROSSING]: {0} script running {1:0.0} ms after its start was requested (at {2})",
+                    loadRequest.ItemId, System.Diagnostics.Stopwatch.GetElapsedTime(loadRequest.QueuedTimestamp).TotalMilliseconds, DateTimeOffset.UtcNow.ToUnixTimeMilliseconds());
+                lock (_crossedAwaitingFirstTimer)
+                    _crossedAwaitingFirstTimer.Add(loadRequest.ItemId);
             }
 
             _workArrived();
@@ -1230,10 +1232,22 @@ namespace Halcyon.Scripting
             
         }
 
+        /// <summary>The crossed scripts whose first timer event in this region has not run yet (handoff brief 63d: when a crossed script's timer first fires again, for the debug line).</summary>
+        private readonly HashSet<UUID> _crossedAwaitingFirstTimer = new HashSet<UUID>();
+
         private void StartEvent(Halcyon.Phlox.VM.PostedEvent eventInfo, Halcyon.Phlox.VM.Interpreter script, Halcyon.Phlox.VM.EventInfo eventCallInfo)
         {
             try
             {
+                if (eventCallInfo.EventType == (int)Halcyon.Phlox.Types.SupportedEventList.Events.TIMER && _log.IsDebugEnabled)
+                {
+                    bool first;
+                    lock (_crossedAwaitingFirstTimer)
+                        first = _crossedAwaitingFirstTimer.Remove(script.ItemId);
+                    if (first)
+                        _log.DebugFormat(System.Globalization.CultureInfo.InvariantCulture, "[CROSSING]: {0} first timer event after the crossing at {1}", script.ItemId, DateTimeOffset.UtcNow.ToUnixTimeMilliseconds());
+                }
+
                 script.ScriptState.DoEvent(eventCallInfo, eventInfo, eventInfo.Args);
                 this.CheckAndResetTimerWait(script, eventCallInfo);
 

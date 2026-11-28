@@ -227,6 +227,12 @@ namespace Halcyon.Scripting
 
         void EventManager_OnGroupBeginInTransit(SceneObjectGroup sog)
         {
+            if (_log.IsDebugEnabled && !sog.IsAttachment)
+            {
+                // The object's scripts stop here for the crossing (handoff brief 63d, docs/crossings.md): the group's id and the time only.
+                _log.DebugFormat(System.Globalization.CultureInfo.InvariantCulture, "[CROSSING]: {0} object scripts stopped for the crossing at {1}", sog.UUID, DateTimeOffset.UtcNow.ToUnixTimeMilliseconds());
+            }
+
             sog.ForEachPart(delegate(SceneObjectPart part)
             {
                 foreach (TaskInventoryItem script in part.Inventory.GetScripts())

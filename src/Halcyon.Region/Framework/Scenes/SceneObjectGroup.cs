@@ -612,6 +612,31 @@ namespace Halcyon.Region.Framework.Scenes
             }
         }
 
+        /// <summary>The things <see cref="IsFirstSinceCrossing"/> is asked about.</summary>
+        public const int CrossedFirstMoveToTarget = 1;
+
+        private int m_crossedFirstDone;
+
+        /// <summary>
+        /// True the first time it is asked, for each of the things of the <c>CrossedFirst...</c> constants, by an object that came from another region; false every other time and for an object that did not cross.
+        /// For the debug line of the first thing a crossed object's script does in the region it entered (handoff brief 63d).
+        /// </summary>
+        public bool IsFirstSinceCrossing(int thing)
+        {
+            if (!FromCrossing)
+                return false;
+
+            int before;
+            do
+            {
+                before = Volatile.Read(ref m_crossedFirstDone);
+                if ((before & thing) != 0)
+                    return false;
+            }
+            while (Interlocked.CompareExchange(ref m_crossedFirstDone, before | thing, before) != before);
+            return true;
+        }
+
         public void SetAbsolutePosition(Vector3 val, bool physicsTriggered)
         {
             if (m_scene == null)
