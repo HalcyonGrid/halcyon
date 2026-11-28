@@ -50,6 +50,7 @@ namespace Halcyon.SeedBuilder
             WelcomeSign(b);
             BorderPath(b, 'A', firstCentreX: 136f, count: 8, markerX: 248f, markerText: "Region A\nThe border is 8 m east: walk on into Region B.\nThe path crosses it over a trench.", markerRed: 255, markerGreen: 90, markerBlue: 90);
             CrossingBridge.Build(b, 'A');
+            RidePlatform.Build(b);
             Chair(b);
             HelloBox(b, 136f, 122f);
             GiverBox(b);
