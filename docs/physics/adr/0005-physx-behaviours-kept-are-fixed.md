@@ -1,5 +1,7 @@
 # 0005. The PhysX behaviours the port kept are fixed
 
+> **ADR physics/0008 (Proposed, 2026-11-27) would supersede the immovable avatar of "An avatar's push is bounded"** (a prim's hit and press move the avatar by both masses); until it is accepted this record and 0007 rule.
+>
 > **ADR physics/0007 (Accepted, 2026-11-24) supersedes parts of this record**: the push decision and its review-fix amendment, the density part of the units amendment and
 > its open unit decision, the avatar-mass amendment, and item 3 of the calling-prim leftovers amendment. Where this record disagrees with 0007 on those, 0007 rules; the rest of this record stands as written.
 
