@@ -68,6 +68,13 @@ namespace Halcyon.Region.Data.Thoosa.Serialization
         [ProtoMember(4)]
         public bool TempAttachment;
 
+        /// <summary>
+        /// The group's linkset data store (handoff brief 105 batch S2-1, ADR scripting/0003): Halcyon's one byte layout, version 1, unchanged. Omitted when the store is empty, so an object
+        /// without one is the same bytes as before. A reader checks it and drops it whole if it fails; an older reader skips the member.
+        /// </summary>
+        [ProtoMember(5)]
+        public byte[] LinksetData;
+
 
         static SceneObjectGroupSnapshot()
         {
@@ -111,6 +118,7 @@ namespace Halcyon.Region.Data.Thoosa.Serialization
             }
 
             snapshot.ChildParts = partsSnap;
+            snapshot.LinksetData = sog.LinksetData.ToBytes();   // null for an empty store
 
             if (sog.IsAttachment && sog.HasGroupChanged)
             {
@@ -172,6 +180,8 @@ namespace Halcyon.Region.Data.Thoosa.Serialization
 
             sog.TaintedAttachment = this.TaintedAttachment;
             sog.IsTempAttachment = this.TempAttachment;
+            if (LinksetData != null)
+                sog.LoadLinksetData(LinksetData, "Thoosa");
 
             return sog;
         }

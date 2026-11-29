@@ -212,6 +212,7 @@ CREATE TABLE `prims` (
   `StreamingCost` double DEFAULT '0',
   `KeyframeAnimation` blob,
   `ServerFlags` int(11) NOT NULL DEFAULT '0',
+  `LinksetData` mediumblob,
   PRIMARY KEY (`UUID`),
   KEY `prims_regionuuid` (`RegionUUID`),
   KEY `prims_scenegroupid` (`SceneGroupID`)

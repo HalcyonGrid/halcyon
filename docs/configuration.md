@@ -1048,13 +1048,13 @@ set, or a `$NAME` that resolved to nothing, is refused even then. The defaults o
 A region's HTTP port is open to every process of the grid (and, unless you firewall it, more). Every call another region, the user server, the messaging server or the instant-message bridge makes to it must carry
 `Authorization: Basic base64(key:key)` with the grid key, which the region checks **from the headers, before it reads the body**: no or a wrong key is `401`, and a body longer than the bound is `413`, unread. The
 bounds were chosen from the sizes measured by `InterregionBodySizeTests` (a linkset of 256 prims with a full texture entry, media, a particle system and six inventory items per prim; an avatar with 38
-attachments of 40 prims each, 42 groups, 20 wearable layers and 253 visual parameters; a script is counted at 128 KiB, the VM's 64 KiB memory limit with its bytecode), each with at least a factor of two to spare:
+attachments of 40 prims each, 42 groups, 20 wearable layers and 253 visual parameters; a script is counted at 128 KiB, the VM's 64 KiB memory limit with its bytecode, and every group and every attachment a full linkset data store of 262,145 bytes, [ADR scripting/0003](scripting/adr/0003-linkset-data.md)), each with at least a factor of two to spare:
 
 | Endpoint | Methods | Bound | The largest body measured |
 | --- | --- | --- | --- |
-| `/agent/{id}/{handle}/` | `POST` (an agent circuit), `PUT`, `DELETE` (`GET` and `/object/` are gone: handoff brief 64 stage b) | 32 MiB | 13.3 MB (a `PUT` with 38 attachments); a `POST` with a full appearance is 444 bytes |
-| `/agent2/{id}/{handle}/` | `PUT`, `GET` | 32 MiB (`PUT`) | 13.6 MB (protobuf, 38 attachments) |
-| `/object2/{id}/{handle}/` | `POST`, `DELETE` | 32 MiB (`POST`); at most 256 parts, counted on the wire format before anything is built; an attachment is `400`; `503` when 256 creates are already being handled | 13.9 MB (256 prims, 100 scripts, protobuf) |
+| `/agent/{id}/{handle}/` | `POST` (an agent circuit), `PUT`, `DELETE` (`GET` and `/object/` are gone: handoff brief 64 stage b) | 64 MiB (32 MiB before linkset data) | 26.6 MB (a `PUT` with 38 attachments, each with a full linkset data store); a `POST` with a full appearance is 444 bytes |
+| `/agent2/{id}/{handle}/` | `PUT`, `GET` | 64 MiB (`PUT`; 32 MiB before linkset data) | 23.6 MB (protobuf, 38 attachments, each with a full linkset data store) |
+| `/object2/{id}/{handle}/` | `POST`, `DELETE` | 32 MiB (`POST`); at most 256 parts, counted on the wire format before anything is built; an attachment is `400`; `503` when 256 creates are already being handled | 14.2 MB (256 prims, 100 scripts, a full linkset data store, protobuf) |
 | `/region2/heartbeat`, `/region2/regionup`, `/region2/regiondown` | `POST` | 16 KiB | a few hundred bytes (a region info) |
 | `/plus/claim_parcel`, `/plus/abandon_parcel` | `POST` | 16 KiB | two ids |
 | XML-RPC `expect_user`, `grid_instant_message`, `presence_update_bulk`, `terminate_friend`, `land_data`, `gridwide_host_ban`, `logoff_user` | `POST` at `/xmlrpc/<method>` | 1 MiB | `expect_user` 16 KB; `grid_instant_message` 6.7 KB; `presence_update_bulk` for 500 friends 129 KB |

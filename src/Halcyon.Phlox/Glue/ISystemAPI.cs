@@ -630,5 +630,18 @@ namespace Halcyon.Phlox.Glue
         string llGetNotecardLineSync(string name, int line);
         LSLList llFindNotecardTextSync(string name, string pattern, int start, int count, LSLList options);
         string llFindNotecardTextCount(string name, string pattern, LSLList options);
+        int llLinksetDataWrite(string name, string value);
+        int llLinksetDataWriteProtected(string name, string value, string pass);
+        string llLinksetDataRead(string name);
+        string llLinksetDataReadProtected(string name, string pass);
+        int llLinksetDataDelete(string name);
+        int llLinksetDataDeleteProtected(string name, string pass);
+        LSLList llLinksetDataDeleteFound(string pattern, string pass);
+        LSLList llLinksetDataFindKeys(string pattern, int start, int count);
+        LSLList llLinksetDataListKeys(int start, int count);
+        int llLinksetDataCountKeys();
+        int llLinksetDataCountFound(string pattern);
+        int llLinksetDataAvailable();
+        void llLinksetDataReset();
     }
 }

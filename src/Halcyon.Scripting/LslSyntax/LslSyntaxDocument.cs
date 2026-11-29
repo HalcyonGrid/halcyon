@@ -68,6 +68,7 @@ namespace Halcyon.Scripting.LslSyntax
             ["land_collision_end"] = new[] { "pos" },
             ["land_collision_start"] = new[] { "pos" },
             ["link_message"] = new[] { "sender_num", "num", "str", "id" },
+            ["linkset_data"] = new[] { "action", "name", "value" },
             ["listen"] = new[] { "channel", "name", "id", "message" },
             ["money"] = new[] { "id", "amount" },
             ["moving_end"] = new string[0],

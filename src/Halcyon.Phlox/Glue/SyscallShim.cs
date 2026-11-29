@@ -666,6 +666,19 @@ namespace Halcyon.Phlox.Glue
 				Shim_llGetNotecardLineSync,  //603
 				Shim_llFindNotecardTextSync,  //604
 				Shim_llFindNotecardTextCount,  //605
+				Shim_llLinksetDataWrite,  //606
+				Shim_llLinksetDataWriteProtected,  //607
+				Shim_llLinksetDataRead,  //608
+				Shim_llLinksetDataReadProtected,  //609
+				Shim_llLinksetDataDelete,  //610
+				Shim_llLinksetDataDeleteProtected,  //611
+				Shim_llLinksetDataDeleteFound,  //612
+				Shim_llLinksetDataFindKeys,  //613
+				Shim_llLinksetDataListKeys,  //614
+				Shim_llLinksetDataCountKeys,  //615
+				Shim_llLinksetDataCountFound,  //616
+				Shim_llLinksetDataAvailable,  //617
+				Shim_llLinksetDataReset,  //618
         };
 
         public void SetScriptEventFlags()
@@ -6279,6 +6292,127 @@ namespace Halcyon.Phlox.Glue
             LSLList ret = self._systemAPI.llGetAttachedListFiltered(p0, p1);
 
             self._interpreter.SafeOperandsPush(ConvToLSLType(ret));
+        }
+
+        static private void Shim_llLinksetDataWrite(SyscallShim self)
+        {
+            string p1 = ConvToString(self._interpreter.ScriptState.Operands.Pop());
+            string p0 = ConvToString(self._interpreter.ScriptState.Operands.Pop());
+
+            int ret = self._systemAPI.llLinksetDataWrite(p0, p1);
+
+            self._interpreter.SafeOperandsPush(ConvToLSLType(ret));
+        }
+
+        static private void Shim_llLinksetDataWriteProtected(SyscallShim self)
+        {
+            string p2 = ConvToString(self._interpreter.ScriptState.Operands.Pop());
+            string p1 = ConvToString(self._interpreter.ScriptState.Operands.Pop());
+            string p0 = ConvToString(self._interpreter.ScriptState.Operands.Pop());
+
+            int ret = self._systemAPI.llLinksetDataWriteProtected(p0, p1, p2);
+
+            self._interpreter.SafeOperandsPush(ConvToLSLType(ret));
+        }
+
+        static private void Shim_llLinksetDataRead(SyscallShim self)
+        {
+            string p0 = ConvToString(self._interpreter.ScriptState.Operands.Pop());
+
+            string ret = self._systemAPI.llLinksetDataRead(p0);
+
+            self._interpreter.SafeOperandsPush(ConvToLSLType(ret));
+        }
+
+        static private void Shim_llLinksetDataReadProtected(SyscallShim self)
+        {
+            string p1 = ConvToString(self._interpreter.ScriptState.Operands.Pop());
+            string p0 = ConvToString(self._interpreter.ScriptState.Operands.Pop());
+
+            string ret = self._systemAPI.llLinksetDataReadProtected(p0, p1);
+
+            self._interpreter.SafeOperandsPush(ConvToLSLType(ret));
+        }
+
+        static private void Shim_llLinksetDataDelete(SyscallShim self)
+        {
+            string p0 = ConvToString(self._interpreter.ScriptState.Operands.Pop());
+
+            int ret = self._systemAPI.llLinksetDataDelete(p0);
+
+            self._interpreter.SafeOperandsPush(ConvToLSLType(ret));
+        }
+
+        static private void Shim_llLinksetDataDeleteProtected(SyscallShim self)
+        {
+            string p1 = ConvToString(self._interpreter.ScriptState.Operands.Pop());
+            string p0 = ConvToString(self._interpreter.ScriptState.Operands.Pop());
+
+            int ret = self._systemAPI.llLinksetDataDeleteProtected(p0, p1);
+
+            self._interpreter.SafeOperandsPush(ConvToLSLType(ret));
+        }
+
+        static private void Shim_llLinksetDataDeleteFound(SyscallShim self)
+        {
+            string p1 = ConvToString(self._interpreter.ScriptState.Operands.Pop());
+            string p0 = ConvToString(self._interpreter.ScriptState.Operands.Pop());
+
+            LSLList ret = self._systemAPI.llLinksetDataDeleteFound(p0, p1);
+
+            self._interpreter.SafeOperandsPush(ConvToLSLType(ret));
+        }
+
+        static private void Shim_llLinksetDataFindKeys(SyscallShim self)
+        {
+            int p2 = ConvToInt(self._interpreter.ScriptState.Operands.Pop());
+            int p1 = ConvToInt(self._interpreter.ScriptState.Operands.Pop());
+            string p0 = ConvToString(self._interpreter.ScriptState.Operands.Pop());
+
+            LSLList ret = self._systemAPI.llLinksetDataFindKeys(p0, p1, p2);
+
+            self._interpreter.SafeOperandsPush(ConvToLSLType(ret));
+        }
+
+        static private void Shim_llLinksetDataListKeys(SyscallShim self)
+        {
+            int p1 = ConvToInt(self._interpreter.ScriptState.Operands.Pop());
+            int p0 = ConvToInt(self._interpreter.ScriptState.Operands.Pop());
+
+            LSLList ret = self._systemAPI.llLinksetDataListKeys(p0, p1);
+
+            self._interpreter.SafeOperandsPush(ConvToLSLType(ret));
+        }
+
+        static private void Shim_llLinksetDataCountKeys(SyscallShim self)
+        {
+
+            int ret = self._systemAPI.llLinksetDataCountKeys();
+
+            self._interpreter.SafeOperandsPush(ConvToLSLType(ret));
+        }
+
+        static private void Shim_llLinksetDataCountFound(SyscallShim self)
+        {
+            string p0 = ConvToString(self._interpreter.ScriptState.Operands.Pop());
+
+            int ret = self._systemAPI.llLinksetDataCountFound(p0);
+
+            self._interpreter.SafeOperandsPush(ConvToLSLType(ret));
+        }
+
+        static private void Shim_llLinksetDataAvailable(SyscallShim self)
+        {
+
+            int ret = self._systemAPI.llLinksetDataAvailable();
+
+            self._interpreter.SafeOperandsPush(ConvToLSLType(ret));
+        }
+
+        static private void Shim_llLinksetDataReset(SyscallShim self)
+        {
+
+            self._systemAPI.llLinksetDataReset();
         }
 
         static private void Shim_llRequestUserKey(SyscallShim self)

@@ -45,11 +45,14 @@ namespace Halcyon.Region.CoreModules.ServiceConnectors.Interregion
         /// <summary>The XML-RPC calls of the region: <c>expect_user</c> (an agent circuit with its appearance), <c>logoff_user</c>, <c>grid_instant_message</c>, <c>presence_update_bulk</c>, <c>terminate_friend</c>, <c>land_data</c>, <c>check</c>.</summary>
         public const long XmlRpcControlBytes = 1024 * 1024;
 
-        /// <summary><c>/agent/</c> (POST: an agent circuit; PUT: an agent's data with its attachments), JSON.</summary>
-        public const long AgentBytes = 32L * 1024 * 1024;
+        /// <summary>
+        /// <c>/agent/</c> (POST: an agent circuit; PUT: an agent's data with its attachments), JSON. 64 MiB since linkset data (handoff brief 105 batch S2-1, ADR scripting/0003 point 11): 38 attachments
+        /// that each hold a full store (262,145 bytes, base64 in JSON) make 26.6 MB, which no longer keeps the factor of two at 32 MiB.
+        /// </summary>
+        public const long AgentBytes = 64L * 1024 * 1024;
 
-        /// <summary><c>/agent2/</c> PUT: an agent's data with its attachments, protobuf.</summary>
-        public const long Agent2Bytes = 32L * 1024 * 1024;
+        /// <summary><c>/agent2/</c> PUT: an agent's data with its attachments, protobuf. 64 MiB for the same reason as <see cref="AgentBytes"/> (23.6 MB with 38 full stores).</summary>
+        public const long Agent2Bytes = 64L * 1024 * 1024;
 
         /// <summary><c>/object2/</c> POST: a scene object group, protobuf.</summary>
         public const long Object2Bytes = 32L * 1024 * 1024;

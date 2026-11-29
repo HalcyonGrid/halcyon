@@ -1,0 +1,164 @@
+== diagnostics
+== assembly
+.globals 3
+.statedef default
+linit.g 0
+iinit.g 1
+sinit.g 2
+halt
+.evt default/state_entry: args=0, locals=0
+sconst "count"
+sconst "1"
+syscall llLinksetDataWrite()
+gstore 1
+sconst "secret"
+sconst "value"
+sconst "pass phrase"
+syscall llLinksetDataWriteProtected()
+gstore 1
+sconst "count"
+syscall llLinksetDataRead()
+gstore 2
+sconst "secret"
+sconst "pass phrase"
+syscall llLinksetDataReadProtected()
+gstore 2
+sconst "count"
+syscall llLinksetDataDelete()
+gstore 1
+sconst "secret"
+sconst "pass phrase"
+syscall llLinksetDataDeleteProtected()
+gstore 1
+sconst "^tmp_"
+sconst ""
+syscall llLinksetDataDeleteFound()
+gstore 0
+sconst "(?i)^[[:alpha:]]+$"
+iconst 0
+iconst 10
+syscall llLinksetDataFindKeys()
+gstore 0
+iconst 0
+iconst 0
+syscall llLinksetDataListKeys()
+gstore 0
+syscall llLinksetDataCountKeys()
+gstore 1
+sconst "^k"
+syscall llLinksetDataCountFound()
+gstore 1
+syscall llLinksetDataAvailable()
+gstore 1
+syscall llLinksetDataReset()
+gload 1
+iconst 0
+ieq
+gload 1
+iconst 1
+ieq
+ilor
+gload 1
+iconst 2
+ieq
+ilor
+gload 1
+iconst 3
+ieq
+ilor
+gload 1
+iconst 4
+ieq
+ilor
+gload 1
+iconst 5
+ieq
+ilor
+brf if_else_1
+sconst "return code"
+gstore 2
+jmp if_end_0
+if_else_1:
+if_end_0:
+ret
+.evt default/linkset_data: args=3, locals=0
+load 0
+iconst 0
+ieq
+brf if_else_9
+sconst "reset"
+gstore 2
+jmp if_end_8
+if_else_9:
+load 0
+iconst 1
+ieq
+brf if_else_7
+load 1
+sconst "="
+sconcat
+load 2
+sconcat
+gstore 2
+jmp if_end_6
+if_else_7:
+load 0
+iconst 2
+ieq
+brf if_else_5
+sconst "deleted "
+load 1
+sconcat
+gstore 2
+jmp if_end_4
+if_else_5:
+load 0
+iconst 3
+ieq
+brf if_else_3
+sconst "deleted "
+load 1
+sconcat
+gstore 2
+jmp if_end_2
+if_else_3:
+if_end_2:
+if_end_4:
+if_end_6:
+if_end_8:
+ret
+== script
+version 1
+globals 3
+const 0 string "count"
+const 1 string "1"
+const 2 string "secret"
+const 3 string "value"
+const 4 string "pass phrase"
+const 5 string "^tmp_"
+const 6 string ""
+const 7 string "(?i)^[[:alpha:]]+$"
+const 8 string "^k"
+const 9 string "return code"
+const 10 string "reset"
+const 11 string "="
+const 12 string "deleted "
+event state=0 name=state_entry type=29 args=0 locals=0 address=16
+event state=0 name=linkset_data type=37 args=3 locals=0 address=328
+bytecode 477
+  7900000000740000000178000000025f0b000000000b000000015e0000025e07
+  000000010b000000020b000000030b000000045e0000025f07000000010b0000
+  00005e0000026007000000020b000000020b000000045e000002610700000002
+  0b000000005e0000026207000000010b000000020b000000045e000002630700
+  0000010b000000050b000000065e0000026407000000000b0000000709000000
+  00090000000a5e000002650700000000090000000009000000005e0000026607
+  000000005e0000026707000000010b000000085e0000026807000000015e0000
+  026907000000015e0000026a0500000001090000000039050000000109000000
+  0139330500000001090000000239330500000001090000000339330500000001
+  090000000439330500000001090000000539336b000001470b00000009070000
+  00025b000001475d01000000000900000000396b000001670b0000000a070000
+  00025b000001dc01000000000900000001396b0000019201000000010b000000
+  0b4c01000000024c07000000025b000001dc01000000000900000002396b0000
+  01b70b0000000c01000000014c07000000025b000001dc010000000009000000
+  03396b000001dc0b0000000c01000000014c07000000025b000001dc5d
+protobuf 658 sha256 51dec9672f64a98733a9f4303a13c318e9216e63be146d7ee0f6ee927c1585c6
