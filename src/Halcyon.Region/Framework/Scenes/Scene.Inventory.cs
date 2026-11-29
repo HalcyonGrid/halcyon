@@ -4443,6 +4443,49 @@ namespace Halcyon.Region.Framework.Scenes
             return null;
         }
 
+        /// <summary>
+        /// <c>DEREZ_TO_INVENTORY</c> (handoff brief 105 batch S1-4): stores the object's present state as a new asset, points the item it was rezzed from at that asset, and takes the object out of
+        /// the scene. The caller has already decided that the script may do this (the rezzer, the owner, copyable, modifiable: <c>llDerezObject</c>); this checks what only the scene can: the item is
+        /// still in that prim, is one object and not a coalesced set, and the asset was stored. Nothing is deleted unless the item now holds the new asset, so a failure loses no object.
+        /// </summary>
+        /// <returns>true when the item holds the object's state and the object is gone</returns>
+        public bool ReplaceTaskObjectItemWithRezzed(SceneObjectPart holder, UUID itemId, SceneObjectGroup group)
+        {
+            TaskInventoryItem item = holder.Inventory.GetInventoryItem(itemId);
+            if (item == null || item.InvType != (int)InventoryType.Object || item.Type != (int)AssetType.Object || item.ContainsMultipleItems)
+                return false;
+            if (group == null || group.IsDeleted || group.IsAttachment || group.InTransit)
+                return false;
+
+            byte[] bytes;
+            try
+            {
+                bytes = this.DoSerializeSingleGroup(group, SerializationFlags.None);
+            }
+            catch (Exception e)
+            {
+                m_log.ErrorFormat("[SCENE]: could not serialize object {0} to return it to its rezzer's inventory: {1}", group.UUID, e.GetType().Name);
+                return false;
+            }
+
+            AssetBase asset = CreateAsset(item.Name, item.Description ?? string.Empty, (sbyte)AssetType.Object, bytes);
+            try
+            {
+                CommsManager.AssetCache.AddAsset(asset, AssetRequestInfo.InternalRequest());
+            }
+            catch (AssetServerException e)
+            {
+                m_log.ErrorFormat("[SCENE]: could not store the asset of object {0} returned to its rezzer's inventory: {1}", group.UUID, e.GetType().Name);
+                return false;
+            }
+
+            if (!holder.Inventory.UpdateTaskInventoryItemAsset(holder.UUID, itemId, asset.FullID))
+                return false;
+
+            DeleteSceneObject(group, false);
+            return true;
+        }
+
         public virtual SceneObjectGroup RezPrim(SceneObjectPart sourcePart, SceneObjectPart newPart, int param, out string reason)
         {
             // Rez object
