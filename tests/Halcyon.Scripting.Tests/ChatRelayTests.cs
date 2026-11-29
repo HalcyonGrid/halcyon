@@ -568,6 +568,37 @@ namespace Halcyon.Scripting.Tests
         }
 
         [Test]
+        public void SeveralNeighboursTogetherAreHeldToTheRegionsTotal()
+        {
+            using (ChatProcess south = new ChatProcess((1001, 999)))
+            using (ChatProcess north = new ChatProcess((1001, 1001)))
+            {
+                ChatProcess.BecomeNeighbours(south, _east);
+                ChatProcess.BecomeNeighbours(north, _east);
+                long clock = 0;
+                int delivered = 0;
+                ChatRelayEndpoint endpoint = new ChatRelayEndpoint(ChatProcess.GridKey, h => h == _east.Scene.RegionInfo.RegionHandle ? _east.Scene : null, (s, m) => delivered++, () => clock);
+                Hashtable headers = new Hashtable { { "authorization", Util.GenerateHttpAuthorization(ChatProcess.GridKey) } };
+                string[] bodies =
+                {
+                    Encoding.UTF8.GetString(Message(_west.Scene, _east.Scene).ToBytes()),
+                    Encoding.UTF8.GetString(Message(south.Scene, _east.Scene).ToBytes()),
+                    Encoding.UTF8.GetString(Message(north.Scene, _east.Scene).ToBytes()),
+                };
+
+                // each neighbour sends as much as it may at once
+                int accepted = 0;
+                for (int i = 0; i < ChatRelayRules.InboundBurst; i++)
+                    foreach (string body in bodies)
+                        if ((int)endpoint.Handle(Request(headers, body))["int_response_code"] == 200)
+                            accepted++;
+
+                Assert.That(accepted, Is.EqualTo(ChatRelayRules.InboundTotalBurst), "three neighbours could have had 600; the region's total is 400");
+                Assert.That(delivered, Is.EqualTo(ChatRelayRules.InboundTotalBurst));
+            }
+        }
+
+        [Test]
         public void ASenderTheGridHasNotRegisteredCostsTheGridAFewQueriesAndNoMore()
         {
             long clock = 0;
