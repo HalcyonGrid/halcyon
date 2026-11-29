@@ -297,10 +297,19 @@ namespace Halcyon.Physics
         /// <param name="direction">Direction and length: the ray ends at origin + direction.</param>
         public void RayCastAll(Vector3 origin, Vector3 direction, List<RayHit> hits)
         {
+            RayCastAll(origin, direction, hits, new RayCastSettings());
+        }
+
+        /// <summary>
+        /// <see cref="RayCastAll(Vector3, Vector3, List{RayHit})"/> with the ray's own settings: whether a ray that starts inside a convex body hits it (at fraction 0) and whether it
+        /// hits the back of a triangle. The climb's probe asks for both (a wall taller than its reach is a ray that starts inside it).
+        /// </summary>
+        public void RayCastAll(Vector3 origin, Vector3 direction, List<RayHit> hits, RayCastSettings settings)
+        {
             Ray ray = new Ray(origin, direction);
             List<RayCastResult> results = new List<RayCastResult>();
 
-            System.NarrowPhaseQuery.CastRay(ray, new RayCastSettings(), CollisionCollectorType.AllHitSorted, results);
+            System.NarrowPhaseQuery.CastRay(ray, settings, CollisionCollectorType.AllHitSorted, results);
 
             BodyLockInterface locks = System.BodyLockInterface;
             HashSet<BodyID> seen = new HashSet<BodyID>();
@@ -364,6 +373,34 @@ namespace Halcyon.Physics
             // at the origin). Handing it the transpose cancels that out. OverlapFindsWhatIsThere
             // in the tests will fail if a later version of the binding changes this.
             System.NarrowPhaseQuery.CollideShape(shape, Vector3.One, Matrix4x4.Transpose(transform), settings, Vector3.Zero, CollisionCollectorType.AllHit, results);
+        }
+
+        /// <summary>
+        /// Everything a shape meets when moved from a position and rotation along a displacement (a swept test, so a wall of any thickness is met), nearest first: a hit's
+        /// <see cref="ShapeCastResult.Fraction"/> is how far along the displacement the shape first touches (0 for a body it already overlaps, such as the avatar's own inner body, which
+        /// the caller leaves out). A body appears once per sub-shape hit. Back faces count, as in <see cref="Overlap"/>.
+        /// </summary>
+        public bool CastShape(Shape shape, Vector3 position, Quaternion rotation, Vector3 displacement, ICollection<ShapeCastResult> results)
+        {
+            ShapeCastSettings settings = new ShapeCastSettings
+            {
+                ActiveEdgeMode = ActiveEdgeMode.CollideWithAll,
+                CollectFacesMode = CollectFacesMode.NoFaces,
+                CollisionTolerance = Foundation.DefaultCollisionTolerance,
+                PenetrationTolerance = Foundation.DefaultPenetrationTolerance,
+                BackFaceModeTriangles = BackFaceMode.CollideWithBackFaces,
+                BackFaceModeConvex = BackFaceMode.CollideWithBackFaces,
+                UseShrunkenShapeAndConvexRadius = false,
+                ReturnDeepestPoint = false,
+            };
+
+            Matrix4x4 transform = Matrix4x4.CreateFromQuaternion(rotation) * Matrix4x4.CreateTranslation(position);
+            // JoltPhysicsSharp 2.23 transposes the matrix on this call path too, as on CollideShape (see Overlap): without the transpose a sweep starts at the origin. The test
+            // CastShapeFindsWhatIsInTheWayAtTheRightFraction fails if a later version of the binding changes this.
+            transform = Matrix4x4.Transpose(transform);
+            Vector3 offset = Vector3.Zero;
+
+            return System.NarrowPhaseQuery.CastShape(shape, ref transform, ref displacement, settings, ref offset, CollisionCollectorType.AllHitSorted, results);
         }
 
         // CompoundShape queries that JoltPhysicsSharp 2.23 does not wrap; libjoltc exports them.

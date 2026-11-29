@@ -388,6 +388,40 @@ namespace Halcyon.Physics.Tests
         }
 
         [Test]
+        public void CastShapeFindsWhatIsInTheWayAtTheRightFraction()
+        {
+            // Guards JoltWorld.CastShape the way OverlapFindsWhatIsThere guards Overlap (ADR physics/0009 section 3): a capsule swept along +X at a box a known distance away
+            // finds the box at the fraction of that distance, one swept past it (at another height, in the other direction, or too short to reach) finds nothing.
+            Vector3 centre = new Vector3(40f, 200f, Height(40f, 200f) + 30f);
+            Shape capsule = JoltWorld.CreateUprightCapsule(0.5f, 0.2f);
+            BodyID box = AddBox(centre + new Vector3(3f, 0f, 0f), 0.5f, MotionType.Static);     // its near face is 2.5 m from the capsule's axis
+
+            List<ShapeCastResult> hits = new List<ShapeCastResult>();
+            Assert.That(m_world.CastShape(capsule, centre, Quaternion.Identity, new Vector3(4f, 0f, 0f), hits), Is.True);
+            Assert.That(hits, Has.Count.GreaterThan(0));
+            Assert.That(hits[0].BodyID2, Is.EqualTo(box), "the box and nothing else is in the way");
+            Assert.That(hits[0].Fraction * 4f, Is.EqualTo(2.5f - 0.2f).Within(0.02f), "the capsule's surface meets the box's face after 2.3 m of the 4 m");
+
+            hits.Clear();
+            Assert.That(m_world.CastShape(capsule, centre + new Vector3(0f, 0f, 5f), Quaternion.Identity, new Vector3(4f, 0f, 0f), hits), Is.False, "swept over the box");
+            Assert.That(hits, Is.Empty);
+
+            hits.Clear();
+            Assert.That(m_world.CastShape(capsule, centre, Quaternion.Identity, new Vector3(-4f, 0f, 0f), hits), Is.False, "swept the other way");
+            Assert.That(hits, Is.Empty);
+
+            hits.Clear();
+            Assert.That(m_world.CastShape(capsule, centre, Quaternion.Identity, new Vector3(2f, 0f, 0f), hits), Is.False, "swept 2 m: short of it");
+            Assert.That(hits, Is.Empty);
+
+            // Any direction: up from 4 m below the box's line, the capsule's top (0.7 m over its axis) meets the box's underside (0.5 m under its centre) after 4 - 0.7 - 0.5 = 2.8 m of 8
+            hits.Clear();
+            Assert.That(m_world.CastShape(capsule, centre + new Vector3(3f, 0f, -4f), Quaternion.Identity, new Vector3(0f, 0f, 8f), hits), Is.True);
+            Assert.That(hits[0].BodyID2, Is.EqualTo(box));
+            Assert.That(hits[0].Fraction * 8f, Is.EqualTo(2.8f).Within(0.02f));
+        }
+
+        [Test]
         public void OverlapFindsTheTerrainAShapeIsBuriedIn()
         {
             // Jolt treats the terrain's triangles as back faces of a shape whose centre is under

@@ -121,6 +121,49 @@ namespace Halcyon.Physics.Tests
             Assert.That(AvatarBody.StepUp(AvatarBody.HipHeight(Sliders(255, 255))), Is.EqualTo(0.46f).Within(0.01f));
         }
 
+        /// <summary>The four shapes of ADR physics/0009's context table: every slider at its minimum, the default appearance, every slider at the middle, every slider at its maximum.</summary>
+        private static byte[] Shape(string shape)
+        {
+            switch (shape)
+            {
+                case "minimum": return Sliders(0, 0);
+                case "default": return AvatarAppearance.GetDefaultVisualParams();
+                case "middle": return Sliders(128, 128);
+                default: return Sliders(255, 255);
+            }
+        }
+
+        /// <summary>
+        /// ADR physics/0009 section 2 and its table: the climb starts above what the avatar walks up (0.33 L + r (1 - cos 65 degrees), r = 0.2 m: 0.115 m), reaches 1.2 L (never above the cap of
+        /// 1.7 m, which no slider shape reaches) and moves at the walk's speed.
+        /// </summary>
+        [TestCase("minimum", 0.608f, 0.316f, 0.73f, 1.22f)]
+        [TestCase("default", 0.920f, 0.419f, 1.10f, 1.50f)]
+        [TestCase("middle", 1.006f, 0.447f, 1.21f, 1.57f)]
+        [TestCase("maximum", 1.404f, 0.578f, 1.68f, 1.85f)]
+        public void TheClimbsNumbersForTheFourShapesAreTheDocumentedOnes(string shape, float hip, float minimum, float reach, float speed)
+        {
+            float l = AvatarBody.HipHeight(Shape(shape));
+            Assert.That(l, Is.EqualTo(hip).Within(0.004f), shape + " hip height");
+            Assert.That(AvatarBody.ClimbMinimum(l, 0.2f), Is.EqualTo(minimum).Within(0.004f), shape + ": the highest edge walked up (0.33 L + 0.115)");
+            Assert.That(AvatarBody.ClimbMinimum(l, 0.2f), Is.EqualTo(AvatarBody.StepUp(l) + 0.2f * (1f - (float)Math.Cos(65.0 * Math.PI / 180.0))).Within(1e-5f));
+            Assert.That(AvatarBody.ClimbReach(l), Is.EqualTo(reach).Within(0.006f), shape + ": 1.2 L");
+            Assert.That(AvatarBody.ClimbReach(l), Is.EqualTo(1.2f * l).Within(1e-5f), shape + ": the cap binds for no slider shape");
+            Assert.That(AvatarBody.ClimbSpeed(l, G), Is.EqualTo(speed).Within(0.01f), shape + ": the walk's speed");
+            Assert.That(AvatarBody.ClimbSpeed(l, G), Is.EqualTo(AvatarBody.WalkSpeed(l, G)));
+            Assert.That(AvatarBody.ClimbReach(l), Is.GreaterThan(AvatarBody.ClimbMinimum(l, 0.2f)), "there is a band to climb in");
+        }
+
+        /// <summary>The cap of 1.7 m (1.2 times the largest hip height the sliders give, rounded up) is a guard: a body that is taller than the sliders make is held to it.</summary>
+        [Test]
+        public void TheClimbReachIsHeldToTheCap()
+        {
+            Assert.That(AvatarBody.ClimbReachCap, Is.EqualTo(1.7f));
+            Assert.That(AvatarBody.ClimbReach(1.5f), Is.EqualTo(1.7f), "1.2 x 1.5 is 1.8");
+            Assert.That(AvatarBody.ClimbReach(1.4f), Is.EqualTo(1.68f).Within(1e-5f), "just under it: not held");
+            Assert.That(AvatarBody.ClimbReach(AvatarBody.HipHeight(Sliders(255, 255))), Is.LessThan(AvatarBody.ClimbReachCap), "no slider shape reaches it");
+        }
+
         [Test]
         public void TheDefaultAppearancesHipHeightIsTheDefaultSlidersAndAMessageTooShortReadsDefaults()
         {

@@ -140,6 +140,39 @@ namespace Halcyon.Framework
             return 0.33f * hipHeight;
         }
 
+        // ---- the climb (ADR physics/0009) ----
+
+        /// <summary>The climb's reach is 1.2 times the hip height (a tunable guess, tuned on the owner's card): between the skeleton's waist and chest, the jump's 0.5 L and the arms' 0.7 L.</summary>
+        public const float ClimbReachFactor = 1.2f;
+
+        /// <summary>The most a climb reaches, 1.7 m: 1.2 times the largest hip height the sliders give (1.404 m), rounded up. It binds for no slider shape; it is a guard, and bounds the lengths the probe uses.</summary>
+        public const float ClimbReachCap = 1.7f;
+
+        /// <summary>The steepest slope the controller walks, which the rounded foot climbs a sharp edge on (<c>JoltCharacter.MAX_WALKABLE_SLOPE</c>), degrees.</summary>
+        private const float FOOT_SLOPE_DEGREES = 65f;
+
+        /// <summary>
+        /// The least height of a top, above the feet, that the avatar climbs: above the highest sharp edge it walks up by itself, which is the step-up (<see cref="StepUp"/>) plus what its rounded
+        /// foot climbs of an edge, r (1 - cos 65 degrees), 0.115 m for the radius of 0.2 m (the measured walk limits of check 56: 0.30, 0.45 and 0.60 m at L 0.61, 1.006 and 1.4). At or below it
+        /// the avatar walks up and the jump key is a jump.
+        /// </summary>
+        public static float ClimbMinimum(float hipHeight, float radius)
+        {
+            return StepUp(hipHeight) + radius * (1f - (float)Math.Cos(FOOT_SLOPE_DEGREES * Math.PI / 180.0));
+        }
+
+        /// <summary>The highest top, above the feet, that the avatar climbs: min(1.2 L, 1.7 m): 0.73, 1.10, 1.21 and 1.68 m for the four shapes of ADR physics/0009's table.</summary>
+        public static float ClimbReach(float hipHeight)
+        {
+            return Math.Min(ClimbReachFactor * hipHeight, ClimbReachCap);
+        }
+
+        /// <summary>How fast the climb goes, up and then over: the avatar's walk (a tunable guess: a climb takes a time that scales with sqrt(L / g), as a stride does).</summary>
+        public static float ClimbSpeed(float hipHeight, float gravity)
+        {
+            return WalkSpeed(hipHeight, gravity);
+        }
+
         /// <summary>The mass of the default appearance, which an avatar has until its first appearance message.</summary>
         public static float DefaultMass
         {
