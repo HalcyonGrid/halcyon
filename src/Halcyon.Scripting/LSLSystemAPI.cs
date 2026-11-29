@@ -2848,21 +2848,6 @@ namespace Halcyon.Scripting
             m_host.SendSound(KeyOrName(sound).ToString(), volume, true, (byte)SoundFlags.None);
         }
 
-        public void llLoopSoundMaster(string sound, float volume)
-        {
-            NotImplemented("llLoopSoundMaster");
-        }
-
-        public void llLoopSoundSlave(string sound, float volume)
-        {
-            NotImplemented("llLoopSoundSlave");
-        }
-
-        public void llPlaySoundSlave(string sound, float volume)
-        {
-            NotImplemented("llPlaySoundSlave");
-        }
-
         public void llSound(string sound, float volume, int queue, int loop)
         {
             // This function has been deprecated
@@ -7353,18 +7338,12 @@ namespace Halcyon.Scripting
 
         public void llSetSoundQueueing(int queue)
         {
-            if (queue == 0)
-                m_host.SoundOptions &= (byte)~SoundFlags.Queue;
-            else
-                m_host.SoundOptions |= (byte)SoundFlags.Queue;
-            m_host.ParentGroup.HasGroupChanged = true;
-            m_host.ScheduleFullUpdate(PrimUpdateFlags.Sound);
+            SetSoundQueueing(m_host, queue);
         }
 
         public void llSetSoundRadius(float radius)
         {
-            m_host.SoundRadius = radius;
-            m_host.ScheduleFullUpdate(PrimUpdateFlags.Sound);
+            SetSoundRadius(m_host, radius);
         }
 
         public string llKey2Name(string id)
@@ -7422,13 +7401,6 @@ namespace Halcyon.Scripting
 
             foreach (SceneObjectPart part in parts)
                 SetPrimTextureAnim(part, mode, face, sizex, sizey, start, length, rate);
-        }
-
-        public void llTriggerSoundLimited(string sound, float volume, LSL_Vector top_north_east,
-                                          LSL_Vector bottom_south_west)
-        {
-            
-            NotImplemented("llTriggerSoundLimited");
         }
 
         public void llEjectFromLand(string pest)
@@ -9628,6 +9600,15 @@ namespace Halcyon.Scripting
                             }
                         }
                         break;
+                    case (int)ScriptBaseClass.PRIM_COLLISION_SOUND:
+                        // [ PRIM_COLLISION_SOUND, string sound, float volume ]: what llCollisionSound sets, for each linked prim (brief 105 batch S1-1: LSLSystemAPI.LinkSound.cs)
+                        if (remain < 2)
+                            return;
+
+                        string collisionSound = rules.GetLSLStringItem(idx++).ToString();
+                        float collisionVolume = (float)rules.GetLSLFloatItem(idx++);
+                        SetCollisionSoundRule(links, collisionSound, collisionVolume);
+                        break;
                     case (int)ScriptBaseClass.PRIM_PHYSICS_SHAPE_TYPE:
                         if (remain < 1)
                             return;
@@ -11123,6 +11104,16 @@ namespace Halcyon.Scripting
                                 GetAvatarAsPrimParam(o as ScenePresence, ref res, code);
                             else
                                 res.Add(GetPartLocalRot(o as SceneObjectPart));
+                        break;
+
+                    case (int)ScriptBaseClass.PRIM_COLLISION_SOUND:
+                        foreach (object o in parts)
+                        {
+                            if (o is ScenePresence)
+                                GetAvatarAsPrimParam(o as ScenePresence, ref res, code);
+                            else
+                                AddCollisionSoundRule(o as SceneObjectPart, res);
+                        }
                         break;
 
                     case (int)ScriptBaseClass.PRIM_PHYSICS_SHAPE_TYPE:
