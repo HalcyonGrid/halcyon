@@ -3576,7 +3576,7 @@ namespace Halcyon.Region.Framework.Scenes
             UUID RayTargetID, byte BypassRayCast, byte bRayEndIsIntersection,
             bool RezSelected, bool attachment, Vector3 pos, string name,
             string description, IInventoryItem item, ItemPermissionBlock itemPermissions,
-            int? startParam, UUID? newAvatarGroupId, UUID? rezzedByObjectUUID, bool coalesced = false)
+            int? startParam, UUID? newAvatarGroupId, UUID? rezzedByObjectUUID, bool coalesced = false, Action<SceneObjectGroup> afterAdd = null)
         {
             bool ownerChanged = false;  // record this for the CHANGED_OWNER changed event
 
@@ -3698,8 +3698,25 @@ namespace Halcyon.Region.Framework.Scenes
                 }
             }
 
+            // How it was rezzed (batch S1-4): an avatar who rezzes from an inventory is the rezzer, with no start string (a rez from an object's contents set both before it came here). A rez sets
+            // them afresh whatever the stored copy held, so a taken object never brings its old rezzer or string back.
+            if (!attachment && !rezzedByObjectUUID.HasValue && remoteClient != null)
+                group.SetRezOrigin(remoteClient.AgentId, null);
+
             if (this.AddObjectToSceneIfPermitted(group, remoteClient, pos, attachment, rezzedByObjectUUID))
             {
+                if (afterAdd != null)
+                {
+                    try
+                    {
+                        afterAdd(group);
+                    }
+                    catch (Exception e)
+                    {
+                        m_log.ErrorFormat("[SCENE]: finishing the rez of object {0} failed: {1}", group.UUID, e.GetType().Name);
+                    }
+                }
+
                 if (ownerChanged)
                 {
                     foreach (SceneObjectPart part in partList)
@@ -4174,7 +4191,7 @@ namespace Halcyon.Region.Framework.Scenes
             byte BypassRayCast, byte bRayEndIsIntersection, 
             bool RezSelected, bool rezAtRoot, Vector3 pos, 
             IInventoryItem item, int? startParam, UUID? newAvatarGroupId,
-            UUID? rezzedByObjectUUID)
+            UUID? rezzedByObjectUUID, Action<SceneObjectGroup> afterAdd = null)
         {
             //determine the bounding box of the entire set
             Box coBoundingBox = obj.GetBoundingBox();
@@ -4209,7 +4226,7 @@ namespace Halcyon.Region.Framework.Scenes
                 (this.RezSingleObjectToWorld(remoteClient, itemID, group, RayEnd, RayStart, RayTargetID,
                     BypassRayCast, bRayEndIsIntersection, RezSelected, false, group.AbsolutePosition+rezAtRootOffset,
                     group.RootPart.Name, group.RootPart.Description, item, obj.FindPermissions(group.UUID),
-                    startParam, newAvatarGroupId, rezzedByObjectUUID, coalesced: true)) != null;
+                    startParam, newAvatarGroupId, rezzedByObjectUUID, coalesced: true, afterAdd: afterAdd)) != null;
             }
 
             return success;
@@ -4271,7 +4288,7 @@ namespace Halcyon.Region.Framework.Scenes
         /// 
         public virtual IEnumerable<SceneObjectGroup> RezObject(
             SceneObjectPart sourcePart, TaskInventoryItem item, bool rezAtRoot,
-            Vector3 pos, Quaternion rot, Vector3 vel, int? param, out string reason)
+            Vector3 pos, Quaternion rot, Vector3 vel, int? param, out string reason, RezExtras extras = null)
         {
             // Rez object
             if (item != null)
@@ -4311,6 +4328,19 @@ namespace Halcyon.Region.Framework.Scenes
                         isTemp = (grp.RootPart.GetEffectiveObjectFlags() & PrimFlags.TemporaryOnRez) != 0;
                         allGroups.Add(grp);
                     }
+
+                    // How they were rezzed (batch S1-4): by the object that holds the item, with the start string a script gave. Set before any check or add, so that the first event of a script in
+                    // the new object reads it; a rez that fails leaves nothing behind (the groups are dropped).
+                    UUID rezzerId = sourcePart.ParentGroup.UUID;
+                    foreach (SceneObjectGroup rezzed in allGroups)
+                    {
+                        rezzed.SetRezOrigin(rezzerId, extras?.StartString);
+                        if (!item.ContainsMultipleItems)
+                            rezzed.RezzedFromItemId = item.ItemID;
+                    }
+
+                    // A rez never starts an object faster than the engine's speed bound, and a velocity that is not a number is none (the wiki gives about 200 m/s for llRezObject).
+                    vel = RezLimits.BoundVelocity(vel);
 
                     ILandObject parcel = LandChannel.GetLandObject(pos.X, pos.Y);
                     if (parcel == null)
@@ -4371,13 +4401,13 @@ namespace Halcyon.Region.Framework.Scenes
                             actualPos += (grp.RootPart.AbsolutePosition - grp.BoundingBox().Center);
                         rezSucceeded = this.RezSingleObjectToWorld(null, item.ItemID, grp, actualPos, actualPos, UUID.Zero, (byte)1, (byte)1, false, false, actualPos,
                             grp.Name, grp.RootPart.Description, item, ItemPermissionBlock.FromOther(item), param, 
-                            sourcePart.ParentGroup.RootPart.GroupID, sourcePart.UUID) != null;
+                            sourcePart.ParentGroup.RootPart.GroupID, sourcePart.UUID, afterAdd: extras?.AfterAdd) != null;
                     }
                     else
                     {
                         //rez the coalesced
                         rezSucceeded = this.RezCoalescedObject(null, item.ItemID, cobj, pos, pos, UUID.Zero, (byte)1, (byte)1, 
-                            false, rezAtRoot, pos, item, param, sourcePart.ParentGroup.RootPart.GroupID, sourcePart.UUID);
+                            false, rezAtRoot, pos, item, param, sourcePart.ParentGroup.RootPart.GroupID, sourcePart.UUID, extras?.AfterAdd);
                     }
 
                     if (!rezSucceeded)
