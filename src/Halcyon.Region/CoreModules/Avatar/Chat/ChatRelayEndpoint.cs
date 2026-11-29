@@ -21,7 +21,7 @@ namespace Halcyon.Region.CoreModules.Avatar.Chat
     /// <item>The message is for one of this process's regions (<c>421</c> when it is not) and names a <b>sender that is a neighbour of that region</b>, by handle (<c>403</c> when it is the region itself or not adjacent).</item>
     /// <item>The sender is a <b>registered</b> region: a neighbour this region already knows (itself taken from the grid's record), otherwise the grid's record through <see cref="RegisteredRegions"/>, and a handle
     /// the grid does not know is refused (<c>403</c>). Lookups of senders not yet known are limited to <see cref="ChatRelayRules.UnknownSenderLookupsPerSecond"/> a second (<c>429</c>).</item>
-    /// <item>No more than <see cref="ChatRelayRules.InboundPerSecond"/> messages a second from one sender (<c>429</c>).</item>
+    /// <item>No more than <see cref="ChatRelayRules.InboundPerSecond"/> messages a second from one sender, and <see cref="ChatRelayRules.InboundTotalPerSecond"/> from all senders together (<c>429</c>).</item>
     /// <item>The speaker's claimed position is inside the sender's own square (plus <see cref="ChatRelayRules.SenderSlackMetres"/>): a neighbour cannot speak from inside this region (<c>403</c>).</item>
     /// </list>
     /// Then the message is delivered as if it had been spoken at that position, by this region's own distance rules; the message carries no range, and is never relayed onward. Every refusal is a fixed word and
@@ -38,6 +38,7 @@ namespace Halcyon.Region.CoreModules.Avatar.Chat
         private readonly Action<Scene, ChatRelayMessage> _deliver;
         private readonly Func<long> _nowMilliseconds;
         private readonly Dictionary<(ulong Target, ulong Sender), Bucket> _senders = new Dictionary<(ulong, ulong), Bucket>();
+        private readonly Dictionary<ulong, Bucket> _totals = new Dictionary<ulong, Bucket>();
         private readonly Bucket _lookups;
         private readonly double _inboundPerSecond;
         private readonly double _inboundBurst;
@@ -141,9 +142,15 @@ namespace Halcyon.Region.CoreModules.Avatar.Chat
             lock (_senders)
             {
                 long now = _nowMilliseconds();
+                // only adjacent registered regions get here: at most eight senders a region, so these tables stay as small
                 if (!_senders.TryGetValue((target, sender), out Bucket bucket))
-                    _senders[(target, sender)] = bucket = new Bucket(_inboundBurst, _inboundPerSecond, now);   // only adjacent registered regions get here: at most eight a region
-                return bucket.TryTake(now);
+                    _senders[(target, sender)] = bucket = new Bucket(_inboundBurst, _inboundPerSecond, now);
+                if (!bucket.TryTake(now))
+                    return false;
+
+                if (!_totals.TryGetValue(target, out Bucket total))
+                    _totals[target] = total = new Bucket(_inboundBurst * 2, _inboundPerSecond * 2, now);
+                return total.TryTake(now);
             }
         }
 

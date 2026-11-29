@@ -41,6 +41,11 @@ namespace Halcyon.Region.CoreModules.Avatar.Chat
 
         public const int InboundBurst = 200;
 
+        /// <summary>The most messages a region takes from all its neighbours together in a second (and at once): two neighbours' worth, so that a flood from several regions cannot make a region's viewers more than that.</summary>
+        public const int InboundTotalPerSecond = 2 * InboundPerSecond;
+
+        public const int InboundTotalBurst = 2 * InboundBurst;
+
         /// <summary>The most senders that are not known neighbours a region looks up in the grid's record in a second (a flood of invented handles costs one query at a time, and no more than this many).</summary>
         public const int UnknownSenderLookupsPerSecond = 5;
 
