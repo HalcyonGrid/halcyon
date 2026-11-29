@@ -317,5 +317,44 @@ namespace Halcyon.Physics.Tests
             Seconds(1f);
             Assert.That(Where(avatar).Y - y0, Is.GreaterThan(0.5f), "and a key still walks it (it never moved again)");
         }
+
+        // ---- review of brief 111: a script push that keeps coming is a push that goes on ----
+
+        /// <summary>
+        /// A script that pushes an avatar again and again (llPushObject in a timer, an attachment's llApplyImpulse) pushes it as it did before braking existed: the impulses 2.5 moves apart keep the avatar
+        /// on its sliding grip, as a prim or an avatar that keeps pushing does. 1 m/s every 5 frames for 3 s took the avatar 16.1 m before braking and 0.79 m with braking and no exemption (the
+        /// review's probe); a single push is still braked.
+        /// </summary>
+        [TestCase(5)]
+        [TestCase(1)]
+        public void ARepeatingScriptPushMovesTheAvatarAsFarAsItDidBeforeBraking(int everyFrames)
+        {
+            JoltCharacter avatar = StandAvatar(MiddleBody, 100f, 128f);
+            float x0 = Where(avatar).X;
+            float each = everyFrames == 1 ? 0.25f : 1f;
+            for (int i = 0; i < 135; i++)
+            {
+                if (i % everyFrames == 0) avatar.AddForce(new Vector3(each * MiddleBody.mass, 0f, 0f), ForceType.GlobalLinearImpulse);
+                Step(1);
+            }
+
+            // 1 m/s every 5 frames (75 ms) against 5.9 m/s^2: the avatar's speed settles near 1 - 5.9 x 0.075 / 2 ... and carries it 16 m; at 0.25 every frame the same push rate, 0.25 / 0.015 = 17 m/s^2
+            Assert.That(Where(avatar).X - x0, Is.GreaterThan(10f), "pushed along (0.79 m when it was braked at k mu g between the pushes)");
+        }
+
+        /// <summary>A push that does not keep coming is braked each time: 3 m/s once a second goes 0.29 m each, not the 3 m/s x 0.5 s a sliding block would.</summary>
+        [Test]
+        public void APushOnceASecondIsBrakedEachTime()
+        {
+            JoltCharacter avatar = StandAvatar(MiddleBody, 100f, 128f);
+            float x0 = Where(avatar).X;
+            for (int push = 0; push < 3; push++)
+            {
+                avatar.AddForce(new Vector3(3f * MiddleBody.mass, 0f, 0f), ForceType.GlobalLinearImpulse);
+                Seconds(1f);
+            }
+
+            Assert.That(Where(avatar).X - x0, Is.EqualTo(3f * 0.29f).Within(0.25f), "three pushes, each stopped in a step or two");
+        }
     }
 }
