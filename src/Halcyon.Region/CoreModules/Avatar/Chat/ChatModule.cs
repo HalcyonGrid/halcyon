@@ -378,10 +378,13 @@ namespace Halcyon.Region.CoreModules.Avatar.Chat
         
         #region Chat relayed to and from the neighbouring regions (handoff brief 110)
 
-        /// <summary>Whether this process relays chat to neighbouring regions in other processes and takes it from them (<c>[Chat] relay_across_borders</c>).</summary>
+        /// <summary>
+        /// Whether chat is relayed across borders (<c>[Chat] relay_across_borders</c>): to the listens of the other regions of this process always, and to regions in other processes when there is a grid key
+        /// to send and take it with (<see cref="Relay"/> is null without one).
+        /// </summary>
         public bool RelayAcrossBorders
         {
-            get { return m_relay != null; }
+            get { return m_relayAcrossBorders; }
         }
 
         /// <summary>The endpoint a neighbour's chat arrives at, for the tests that call it as the HTTP server does.</summary>
@@ -470,7 +473,7 @@ namespace Halcyon.Region.CoreModules.Avatar.Chat
 
         private void RelayAvatarChat(Scene scene, OSChatMessage c)
         {
-            if (m_relay == null || !ChatRelayRules.CarriesType((int)c.Type) || c.Channel == DEBUG_CHANNEL || string.IsNullOrEmpty(c.Message))
+            if (!m_relayAcrossBorders || !ChatRelayRules.CarriesType((int)c.Type) || c.Channel == DEBUG_CHANNEL || string.IsNullOrEmpty(c.Message))
                 return;
 
             ScenePresence avatar;
@@ -483,7 +486,7 @@ namespace Halcyon.Region.CoreModules.Avatar.Chat
         private void RelayObjectChat(OSChatMessage c)
         {
             Scene scene = c.Scene as Scene;
-            if (m_relay == null || scene == null || !ChatRelayRules.CarriesType((int)c.Type) || c.Channel == DEBUG_CHANNEL || string.IsNullOrEmpty(c.Message))
+            if (!m_relayAcrossBorders || scene == null || !ChatRelayRules.CarriesType((int)c.Type) || c.Channel == DEBUG_CHANNEL || string.IsNullOrEmpty(c.Message))
                 return;
 
             RelayChat(scene, c.Type, c.Channel, ChatSourceType.Object, c.From ?? string.Empty, c.SenderUUID, c.GeneratingAvatarID, c.DestinationUUID, c.Position, c.Message);
@@ -536,8 +539,8 @@ namespace Halcyon.Region.CoreModules.Avatar.Chat
                     continue;
                 }
 
-                // Only a neighbour the region knows is up is sent anything.
-                if (scene.SurroundingRegions != null && scene.SurroundingRegions.GetKnownNeighborByHandle(handle) != null)
+                // Only a neighbour the region knows is up is sent anything, and nothing is sent at all without a grid key (there is then no sender).
+                if (m_relay != null && scene.SurroundingRegions != null && scene.SurroundingRegions.GetKnownNeighborByHandle(handle) != null)
                     remote.Add(handle);
             }
 

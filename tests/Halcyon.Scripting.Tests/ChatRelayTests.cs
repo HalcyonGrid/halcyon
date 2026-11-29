@@ -995,6 +995,25 @@ namespace Halcyon.Scripting.Tests
         }
 
         [Test]
+        public void TheListensOfAnotherRegionOfTheProcessHearWithNoGridKeyToo()
+        {
+            // no key: nothing can be sent to another process, and nothing is asked of the key for a region of this one
+            using (ChatProcess process = new ChatProcess(c => c.Configs["Network"].Set("grid_send_key", ""), (1000, 1000), (1001, 1000)))
+            {
+                SceneObjectPart speaker = process.AddPrim(process.Scenes[0], WestOfTheBorder, "Talker");
+                SceneObjectPart host = process.AddPrim(process.Scenes[1], EastOfTheBorder, "Hearer");
+                process.AddListen(process.Scenes[1], host, 5);
+                MockClientAPI speakerAvatar = process.AddAvatar(process.Scenes[0], WestOfTheBorder, "Sally Speaker");
+
+                process.ObjectSays(speaker, "psst", ChatTypeEnum.Say, 5);
+                process.AvatarSays(speakerAvatar, "and me", ChatTypeEnum.Say, 5);
+
+                Assert.That(process.Chat.Relay, Is.Null, "no sender without a key");
+                Assert.That(process.HeardBy(process.Scenes[1]).Select(h => h.Message), Is.EqualTo(new[] { "psst", "and me" }));
+            }
+        }
+
+        [Test]
         public void WithTheRelayOffTheListensOfAnotherRegionOfTheProcessHearNothingAsBefore()
         {
             using (ChatProcess process = new ChatProcess(RelayOff(), (1000, 1000), (1001, 1000)))
