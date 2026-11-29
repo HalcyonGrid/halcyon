@@ -9,10 +9,20 @@ using System.Threading.Tasks;
 
 namespace Halcyon.WireCompare.Leap
 {
+    internal static class FlightScenarios
+    {
+        public static readonly string[] Ladder = { "fall-low", "fall-mid", "fall-high" };
+
+        public static bool Has(string scenario) => scenario == "flight-movement" || System.Array.IndexOf(Ladder, scenario) >= 0;
+    }
+
     /// <summary>Writes only complete Card 36 records from the probe's owner chat. Sender metadata is used to match a trial and is discarded.</summary>
     internal sealed class FlightCapture
     {
         public const string Scenario = "flight-movement";
+
+        /// <summary>True for the scenarios whose run saves the probe's records: Card 36's and the fall ladder's three (brief 114, the same probe, the same file, the same capture). A method of its own class so that asking costs no regex.</summary>
+        public static bool IsCaptured(string scenario) => FlightScenarios.Has(scenario);
         private const int MaxSamples = 270;
         private const int MaxChunks = 64;
         private const int MaxBytes = 2 * 1024 * 1024;
@@ -20,11 +30,13 @@ namespace Halcyon.WireCompare.Leap
         private const int ChatTypeOwner = 8;
 
         private static readonly Regex Frame = Pattern(@"F36\|1\|([1-9][0-9]{0,8})\|(begin|data|end)\|([^\r\n]*)");
-        private static readonly Regex Begin = Pattern(@"(?:(?:walk|run|coast|climb|descend|carry|release-off)\|-|look-(?:up|down)\|(?:orbit|steer|mouse)|(?:short|long|recover)\|(?:terrain|prim))\|[01]");
+        private static readonly Regex Begin = Pattern(@"(?:(?:walk|run|coast|climb|descend|carry|release-off)\|-|look-(?:up|down)\|(?:orbit|steer|mouse)|(?:short|long|recover)\|(?:terrain|prim)|fall\|(?:still|held)-(?:0p5|1p5|[0-9]{1,2}))\|[01]");
         private static readonly Regex End = Pattern(@"(?:ok|moving-at-start|wrong-camera-mode|released-too-early|release-before-flight-off|forward-pressed-again|input-during-drop|left-course|stopped|lost-permissions|avatar-unavailable|timeout)\|([0-9]{1,3})\|([0-9]{1,2})");
         private static readonly Regex Sample = Pattern(@"S,[0-9]{1,5},[0-9]{1,2},[0-9]{1,4}(?:,-?[0-9]{1,9}){8},[0-9]{1,4}");
         private static readonly Regex Edge = Pattern(@"K,[0-9]{1,5},[0-9]{1,2},[0-9]{1,2}");
         private static readonly Regex Event = Pattern(@"E,[0-9]{1,5},(?:prepare|start-cue|held|action-cue|released|look-end|flight-off|contact)");
+        private static readonly Regex Ground = Pattern(@"G,[0-9]{1,5},-?[0-9]{1,6}");
+        private static readonly Regex AnimationList = Pattern(@"L,[0-9]{1,5},(?:[0-9a-f]{8}(?:\+[0-9a-f]{8}){0,15})?");
         private static readonly Regex Animation = Pattern(@"A,[0-9]{1,5},(?:Crouching|CrouchWalking|Falling(?: Down)?|Flying(?:Slow)?|Hovering(?: Up| Down)?|Jumping|Landing|PreJumping|Running|Sitting(?: on Ground)?|Soft Landing|Standing(?: Up)?|Striding|Taking Off|Turning (?:Left|Right)|Walking)?");
 
         private readonly List<string> _lines = new();
@@ -136,7 +148,7 @@ namespace Halcyon.WireCompare.Leap
             {
                 if (Sample.IsMatch(row))
                     _samples++;
-                else if (!Event.IsMatch(row) && !Edge.IsMatch(row) && !Animation.IsMatch(row))
+                else if (!Event.IsMatch(row) && !Edge.IsMatch(row) && !Animation.IsMatch(row) && !Ground.IsMatch(row) && !AnimationList.IsMatch(row))
                     return false;
             }
 

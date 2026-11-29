@@ -163,6 +163,9 @@ namespace Halcyon.Region.Framework.Scenes
         private string m_movementAnimation = "DEFAULT";
         private string m_previousMovement = String.Empty;        // this doubles as our thread reentrancy lock (critical region) on anim updates
         private long m_animPersistUntil = 0;
+
+        /// <summary>The clock the timed movement animations read, in ticks of 100 ns (the wall clock). A test sets it to a clock it keeps, so that a fall of a given length is timed by the physics steps it ran and not by how fast the test ran them (brief 114).</summary>
+        internal Func<long> AnimationClock { get; set; } = () => DateTime.Now.Ticks;
         private bool m_allowFalling = false;
         private bool m_useFlySlow = false;
         private bool m_usePreJump = false;
@@ -3197,7 +3200,7 @@ namespace Halcyon.Region.Framework.Scenes
         /// </summary>
         public string GetMovementAnimation()
         {
-            if ((m_animPersistUntil > 0) && (m_animPersistUntil > DateTime.Now.Ticks))
+            if ((m_animPersistUntil > 0) && (m_animPersistUntil > AnimationClock()))
             {
                 //We don't want our existing state to end yet.
                 return m_movementAnimation;
@@ -3330,7 +3333,7 @@ namespace Halcyon.Region.Framework.Scenes
 
                         //Record the time we enter this state so we know whether to "land" or not
                         if (m_movementAnimation != "FALLDOWN")
-                            m_animPersistUntil = DateTime.Now.Ticks;
+                            m_animPersistUntil = AnimationClock();
                         return "FALLDOWN";
 
                     }
@@ -3346,11 +3349,11 @@ namespace Halcyon.Region.Framework.Scenes
                     if (m_movementAnimation == "FALLDOWN")
                     {
                         //We're re-using the m_animPersistUntil value here to see how long we've been falling
-                        if ((DateTime.Now.Ticks - m_animPersistUntil) > TimeSpan.TicksPerSecond)
+                        if ((AnimationClock() - m_animPersistUntil) > TimeSpan.TicksPerSecond)
                         {
                             //Make sure we don't change state for a bit
                             if (m_movementAnimation != "LAND")
-                                m_animPersistUntil = DateTime.Now.Ticks + TimeSpan.TicksPerSecond;
+                                m_animPersistUntil = AnimationClock() + TimeSpan.TicksPerSecond;
                             return "LAND";
                         }
                         else
@@ -3367,7 +3370,7 @@ namespace Halcyon.Region.Framework.Scenes
                     {
                         //Make sure we don't change state for a bit
                         if (m_movementAnimation != "SOFT_LAND")
-                            m_animPersistUntil = DateTime.Now.Ticks + (1 * TimeSpan.TicksPerSecond);
+                            m_animPersistUntil = AnimationClock() + (1 * TimeSpan.TicksPerSecond);
                         return "SOFT_LAND";
 
                     }
@@ -3418,7 +3421,7 @@ namespace Halcyon.Region.Framework.Scenes
                     {
                         //Record the time we enter this state so we know whether to "land" or not
                         if (m_movementAnimation != "FALLDOWN")
-                            m_animPersistUntil = DateTime.Now.Ticks;
+                            m_animPersistUntil = AnimationClock();
                         return "FALLDOWN";
                     }
                 }
