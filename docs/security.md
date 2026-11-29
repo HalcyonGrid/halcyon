@@ -639,6 +639,47 @@ The reviews of stages a and b left small things, each confirmed by a test before
    is refused on the first check, with the same answer. Red first: 20 wrong sessions made 40 checks. Not measured: the flush matters only for a session minted by another copy, which
    [scaling.md](scaling.md) found was the agent cache's fault (off now), so a loss from the window is not expected.
 
+## Chat relayed between regions (handoff brief 110)
+
+A region sends the chat of a speaker near a border to the region next door, and takes the chat a neighbour sends it ([crossings.md](crossings.md#chat-across-a-border-handoff-brief-110)). The sender is a region of this grid and
+the channel is the existing grid-key channel (ADR 0045 point 8: the trust model is that a region on the grid is trusted and the key says "one of ours"; ADR 0046 stays shelved, so a request is not signed). No new kind of
+secret is added. The reason for the limits below is a region that is **wrong** (a bug, a runaway script that shouts in a loop beside a border) and anything else that can reach a region's port, not a hostile region.
+
+**The endpoint.** `POST /chat/` on a region's HTTP port, JSON, one line of chat. **It is there only when `[Chat] relay_across_borders` is `true` (the default)**: switched off, the path answers `404`, which a sender
+of this version takes as "no relay there" and leaves that neighbour alone for 60 s (ADR 0047), and a region of the previous minor, which has no such path, answers it the same way. What it accepts, **in this order**:
+
+1. **The grid key, from the headers, before the body is read** (`HttpHandlerGuard`, as every interregion handler): a missing or wrong key is `401` and the body is never read.
+2. **A body of at most 16 KiB** (`InterregionBounds.ChatBytes`), refused unread as `413`. The longest body a sound sender writes is about 7 KB (1,023 control characters, each six bytes in JSON); the bound keeps the factor of two (`ChatRelayRulesTests` measures it).
+3. **The key again, in the handler** (tests and anything else call the handler directly), the verb (`POST` only: `405`) and the length of the body it was given.
+4. **The body is read as JSON** (depth 4; a member of the wrong type, a missing member, a number that is not finite or a nesting too deep is `400`; a member a later minor adds is ignored) and every field held to its bound: the type
+   is a whisper, say, shout or the obsolete say (3), never typing, debug, region, owner, direct or broadcast; the channel is not the debug channel; the source is an avatar or an object; **the text is 1 to 4,096 UTF-8 bytes** (a
+   script says at most 1,023 UTF-16 units; a count of characters would let a 3-byte character make a text three times the bound), **the name 256 bytes**, the three ids parse, and the position (grid metres) is a finite number in the grid's span.
+   **The message carries no range**: the receiving region measures from the position with its **own** `say_distance`, `whisper_distance` and `shout_distance` (and its listens' own), so a sender cannot reach further than the receiver's
+   settings allow, whatever it claims. The obsolete say (3) is delivered as a say, not as the unlimited-range line the old path gave it.
+5. **The message is for a region of this process** (`421` when the target handle is not one of them) and **its sender is a neighbour of that region** by handle: one of the eight around it, never the region itself (`403`).
+6. **The sender is a registered region, by handle** (`403` otherwise): a neighbour this region already knows (itself taken from the grid server's record, as for a heartbeat), or else what the grid server's record says
+   through `RegisteredRegions`, the grid's own host and ports and never an address from the message. A region that is not yet known costs the grid one query, and **at most 5 such lookups a second** are made (`429` beyond): a
+   flood of invented handles costs no more than that.
+7. **A rate**: at most **200 messages a second from one neighbour** (and 200 at once), and **400 a second from all neighbours together** (`429` beyond; counted, delivered to nobody). Eight neighbours cannot make a region's viewers more than 400 lines a second.
+8. **The claimed position is inside the sender's own square** (8 m of slack for an object just over the line): a neighbour cannot speak from inside this region, and what it can reach is what a speaker at its own border could.
+
+Then the message is delivered **as if it had been spoken at that position** (converted into this region's frame): to the root agents in range (channel 0 only), through `TrySendChatMessage`'s distance rule, and to the region's
+listens through `WorldCommModule`, with every listen filter (channel, name, id, text) applying as for chat spoken here. **It is never relayed onward**: a delivered message goes to no other region.
+
+**The sender** keeps one ordered queue of 256 messages for each neighbour in another process and sends them one request at a time; when it is full the **oldest** is dropped and counted. A neighbour that answers `404` is not asked
+again for 60 s, one that does not answer for 5 s; a message for either is dropped and counted. A message is sent only to a neighbour the region knows is up. A neighbour in **the same process** is not sent anything over the network.
+
+**What a holder of the grid key can still do.** Speak, from a position within 8 m of its own square, under any name and id, to this region's avatars within *this* region's distances, up to 400 lines a second; and make
+the region do one grid query for each of five invented handles a second. It cannot reach beyond what its border allows, address another region than this one, be heard in a region it is not next to, move or change anything
+but a line of chat, or make the region allocate more than a body of 16 KiB and a message in flight. It can still name any avatar as the speaker: a region is trusted to say who is speaking, as it is for a crossing's
+`/agent/` call.
+
+**Nothing of a message is logged**: no text, no name, no id (AGENTS.md rule 14). A refusal is a status and a fixed word; the metrics count, by region, the lines relayed out, relayed in and dropped
+([metrics.md](metrics.md)); the debug log says once when a neighbour has no relay and for how long it is left alone, with handles and numbers.
+
+**Not private.** Until a per-parcel setting exists (a later 10.x), **a land holder cannot stop chat leaving a parcel at a region border**: a line that is in range of the border is relayed to the avatars and the scripts' listens
+on the far side, which is Second Life's default. An operator who does not want it sets `[Chat] relay_across_borders = false`.
+
 ## A user who is not in a group is not a member of it
 
 Fixed: the permissions module's "is this user in the group?" question used to be answered **yes** for any user the region had no presence for (no avatar in the region: the offline owner of a script, a user
