@@ -58,13 +58,13 @@ namespace Halcyon.Scripting.Tests
         [Test]
         public void TheCeilingsDebtIsBoundedWhateverTheOwnersSharesCanPay()
         {
-            // A hundred owners, each with a full share of 300 ms: the sum is 30 s. The ceiling lets in its burst and one more burst of debt, then refuses even a share.
+            // A hundred owners, each with a full share of 300 ms: the sum is 30 s. The ceiling lets in its burst and its debt, then refuses even a share.
             double admitted = 0;
             for (int i = 0; i < 100; i++)
                 if (Take(UUID.Random(), 270.0))
                     admitted += 270.0;
 
-            Assert.That(admitted, Is.LessThanOrEqualTo(ScriptRegionLimits.CeilingBurstMs * 2 + 270.0), "the burst and the debt");
+            Assert.That(admitted, Is.LessThanOrEqualTo(ScriptRegionLimits.CeilingBurstMs + ScriptRegionLimits.CeilingDebtFloorMs + 270.0), "the burst and the debt");
             Assert.That(admitted, Is.GreaterThan(ScriptRegionLimits.CeilingBurstMs), "the shares are used");
         }
 
@@ -76,7 +76,7 @@ namespace Halcyon.Scripting.Tests
             UUID late = UUID.Random();
             Assert.That(Take(late, 270.0), Is.False, "at the floor");
 
-            now += 3_000;   // the ceiling's 500 ms a second: 1500 ms back, out of a debt of 1000
+            now += 5_000;   // the ceiling's 500 ms a second: 2500 ms back, out of a debt of 2000 and more
 
             Assert.That(Take(late, 270.0), Is.True);
         }
@@ -97,7 +97,7 @@ namespace Halcyon.Scripting.Tests
                     // 50 attempts a second of 5 ms: far more than an owner's cap, share or pool
             }
 
-            double ceilingLike = ScriptRegionLimits.CeilingBurstMs * 2 + ScriptRegionLimits.CeilingMsPerSecond * 30 + owners * ScriptRegionLimits.GuaranteeBurstMs * 0;
+            double ceilingLike = ScriptRegionLimits.CeilingBurstMs + ScriptRegionLimits.CeilingDebtFloorMs + ScriptRegionLimits.CeilingMsPerSecond * 30;
             Assert.That(total, Is.LessThanOrEqualTo(ceilingLike + 500), owners + " owners asking as fast as they can over 30 s: " + total + " ms of thread time at most the ceiling's " + ceilingLike);
             Assert.That(total, Is.GreaterThan(ScriptRegionLimits.CeilingMsPerSecond * 30 * 0.7), "and the region's allowance is used");
         }

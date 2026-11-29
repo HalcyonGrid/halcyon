@@ -282,14 +282,14 @@ namespace Halcyon.Scripting.Tests
         }
 
         [Test]
-        public void TwentyOwnersAtOnceShareTheCeilingsBurstNotTwentyBursts()
+        public void TwentyOwnersAtOnceShareTheCeilingsBurstAndDebtNotTwentyBursts()
         {
             string pem = Key4096.ExportRSAPrivateKeyPem();
             int total = 0;
             for (int i = 0; i < 20; i++)
                 total += SignsUntilRefused(ApiOf(LibreMetaverse.UUID.Random()), pem, 2);
 
-            Assert.That(total, Is.InRange(3, 4), "the region's burst is a second of half a thread: three 4096-bit calls, however many owners ask");
+            Assert.That(total, Is.InRange(10, 12), "the region's burst and its debt are three seconds of half a thread (eleven 4096-bit calls), however many owners ask");
         }
 
         [Test]
@@ -472,13 +472,12 @@ namespace Halcyon.Scripting.Tests
             }
 
             double charged = served * LSLSystemAPI.RsaCostMs(2048);
-            Assert.That(charged, Is.LessThanOrEqualTo(1000 + 500 * 10 + LSLSystemAPI.RsaCostMs(2048)), "at most half a script thread over ten seconds (500 ms a second and a burst of one): " + served + " calls");
+            Assert.That(charged, Is.LessThanOrEqualTo(1000 + 2000 + 500 * 10 + LSLSystemAPI.RsaCostMs(2048)), "at most half a script thread over ten seconds (500 ms a second, a burst of one second and a debt of two): " + served + " calls");
             Assert.That(served, Is.GreaterThan(100), "and it is used");
 
             Say.Debug.Clear();
             LSLSystemAPI late = ApiOf(LibreMetaverse.UUID.Random());
-            Assert.That(late.llVerifyRSA(pub, "m", signature, "sha256"), Is.Zero, "with the ceiling reached every further call is refused, a first call of a new owner too");
-            Assert.That(Say.Debug, Has.Some.Contains("too many"));
+            Assert.That(late.llVerifyRSA(pub, "m", signature, "sha256"), Is.EqualTo(1), "a quiet owner's own share is honoured at the ceiling too (it goes into the ceiling's debt)");
         }
 
         [Test]
@@ -554,7 +553,7 @@ namespace Halcyon.Scripting.Tests
             }
 
             // 5 s at 500 ms a second, the burst of 1 s, a debt of 1 s, and a call or two over (each is charged the time it took, so the sum of the charges is the thread time).
-            Assert.That(sw.ElapsedMilliseconds, Is.LessThan(5 * 500 + 1000 + 1000 + 1000), owners + " owners: " + sw.ElapsedMilliseconds + " ms of real thread time");
+            Assert.That(sw.ElapsedMilliseconds, Is.LessThan(5 * 500 + 1000 + 2000 + 1000), owners + " owners: " + sw.ElapsedMilliseconds + " ms of real thread time");
         }
     }
 }

@@ -61,11 +61,30 @@ namespace Halcyon.Scripting
 
         /// <summary>
         /// The **ceiling** over the owners' own shares and the shared pool together (all four heavy calls): at most half a script thread, <see cref="CeilingMsPerSecond"/> with a burst of
-        /// <see cref="CeilingBurstMs"/>. An owner's own share is honoured only while the region is under it; at the ceiling every further call is refused, a first call of a new owner too.
-        /// So no number of accounts takes more than half of the thread.
+        /// <see cref="CeilingBurstMs"/>. A call paid from the shared pool needs its whole cost free in the ceiling. **A call paid from the own share of an owner that has been quiet does not**
+        /// (its share is at least nine tenths full: an owner that spends its share as it comes has none to spare): many owners taking small bites keep the ceiling below the cost of one honest call, and the honest owner's
+        /// share must still pay for it; it is admitted while the ceiling's debt is above <see cref="CeilingDebtFloorMs"/> and goes into that debt, which the ceiling's refill pays off. An overrun (a garbage collection
+        /// inside one honest call, say) is charged to the ceiling as well and refuses the region's calls for about as long as it was: at worst four seconds for the region (the floor), and for the owner that made it four
+        /// (its cap's debt). **The shares are sized so that they and the pool fit the ceiling**: the owners' shares together are at most <see cref="ShareBudgetMsPerSecond"/>, the ceiling less
+        /// the pool, so the region's use stays at half a thread however many owners ask: an owner's share is <see cref="GuaranteeMsPerSecond"/> while few owners are active and shrinks, to all the active owners'
+        /// share of the budget, as more are (a quiet owner's burst of <see cref="GuaranteeBurstMs"/> is its own, whatever the rate).
         /// </summary>
         public const double CeilingBurstMs = 1000;
         public const double CeilingMsPerSecond = 500;
+
+        /// <summary>How far into debt the ceiling goes for the calls its quiet owners' shares pay: twice its burst. At worst the whole region waits this long (four seconds) to be out of it.</summary>
+        public const double CeilingDebtFloorMs = 2000;
+
+        /// <summary>What the ceiling leaves for the owners' own shares, all together, after the pool.</summary>
+        public const double ShareBudgetMsPerSecond = CeilingMsPerSecond - SharedMsPerSecond;
+
+        /// <summary>An owner is quiet, and its own share may pay when the ceiling is short, while the share is at least this full: one that spends it as it comes has none to spare, and each of many hogs may take only a tenth of its share before that is so.</summary>
+        private const double QuietShareFraction = 0.9;
+
+        /// <summary>An owner counts as active for its share's rate for this long after its last call.</summary>
+        private const long ActiveWindowMs = 10_000;
+
+        private long m_ratesSetAtMs;
 
         public enum ThreadTimePayer { None, OwnShare, Shared }
 
@@ -119,10 +138,27 @@ namespace Halcyon.Scripting
                     UUID oldest = m_threadTime.OrderBy(kv => kv.Value.Cap.LastUsedMs).First().Key;
                     m_threadTime.Remove(oldest);
                 }
-                t = new ThreadTimeOwner { Cap = new TokenBucket(OwnerBurstMs, OwnerMsPerSecond, nowMs), Share = new TokenBucket(GuaranteeBurstMs, GuaranteeMsPerSecond, nowMs) };
+                t = new ThreadTimeOwner { Cap = new TokenBucket(OwnerBurstMs, OwnerMsPerSecond, nowMs), Share = new TokenBucket(GuaranteeBurstMs, m_shareRate, nowMs) };
                 m_threadTime[owner] = t;
             }
             return t;
+        }
+
+        private double m_shareRate = GuaranteeMsPerSecond;
+
+        /// <summary>
+        /// Once a second, sizes the owners' shares so that all of them together fit <see cref="ShareBudgetMsPerSecond"/>: each active owner's share rate is the budget over the number of active owners, at most
+        /// <see cref="GuaranteeMsPerSecond"/>. An owner is active for ten seconds after its last call. Caller holds the lock.
+        /// </summary>
+        private void SizeTheShares(long nowMs)
+        {
+            if (nowMs - m_ratesSetAtMs < 1000 && m_ratesSetAtMs != 0)
+                return;
+            m_ratesSetAtMs = nowMs;
+            int active = Math.Max(1, m_threadTime.Values.Count(o => nowMs - o.Cap.LastUsedMs <= ActiveWindowMs));
+            m_shareRate = Math.Min(GuaranteeMsPerSecond, ShareBudgetMsPerSecond / active);
+            foreach (ThreadTimeOwner o in m_threadTime.Values)
+                o.Share.SetRate(nowMs, m_shareRate);
         }
 
         /// <summary>Spends <paramref name="costMs"/> of <paramref name="owner"/>'s thread time; false (nothing spent) when the owner's cap, or its own share and the shared pool, cannot pay it.</summary>
@@ -132,29 +168,34 @@ namespace Halcyon.Scripting
             {
                 long nowMs = Clock();
                 ThreadTimeOwner t = ThreadTimeOf(owner, nowMs);
+                SizeTheShares(nowMs);
                 payer = ThreadTimePayer.None;
                 if (!t.Cap.TryTake(nowMs, costMs))
                     return false;
-                if (t.Share.TryTake(nowMs, costMs))
+
+                // The owner's own share first. An owner that has been quiet (a share at least half full) is admitted whatever the ceiling holds, while its debt is above the floor, and the call goes into that debt;
+                // one that spends its share as it comes needs the cost free in the ceiling like the pool's calls.
+                double ceiling = m_ceiling.Available(nowMs);
+                bool quiet = t.Share.Available(nowMs) >= GuaranteeBurstMs * QuietShareFraction;
+                if ((quiet ? ceiling > -CeilingDebtFloorMs : ceiling >= costMs) && t.Share.TryTake(nowMs, costMs))
+                {
+                    m_ceiling.Debit(nowMs, costMs, -CeilingDebtFloorMs);
                     payer = ThreadTimePayer.OwnShare;
-                else if (m_shared.TryTake(nowMs, costMs))
-                    payer = ThreadTimePayer.Shared;
-                else
-                {
-                    t.Cap.Refund(costMs);
-                    return false;
+                    return true;
                 }
-                if (!m_ceiling.TryTake(nowMs, costMs))
+
+                // Then the shared pool, which needs the whole cost free in the ceiling.
+                if (m_shared.TryTake(nowMs, costMs))
                 {
-                    t.Cap.Refund(costMs);
-                    if (payer == ThreadTimePayer.OwnShare)
-                        t.Share.Refund(costMs);
-                    else
-                        m_shared.Refund(costMs);
-                    payer = ThreadTimePayer.None;
-                    return false;
+                    if (m_ceiling.TryTake(nowMs, costMs))
+                    {
+                        payer = ThreadTimePayer.Shared;
+                        return true;
+                    }
+                    m_shared.Refund(costMs);
                 }
-                return true;
+                t.Cap.Refund(costMs);
+                return false;
             }
         }
 
@@ -194,7 +235,11 @@ namespace Halcyon.Scripting
             {
                 long nowMs = Clock();
                 ThreadTimeOwner t = ThreadTimeOf(owner, nowMs);
-                return t.Cap.Available(nowMs) > 0 && m_ceiling.Available(nowMs) > 0 && (t.Share.Available(nowMs) > 0 || m_shared.Available(nowMs) > 0);
+                SizeTheShares(nowMs);
+                double ceiling = m_ceiling.Available(nowMs);
+                double share = t.Share.Available(nowMs);
+                bool shareCan = share > 0 && (share >= GuaranteeBurstMs * QuietShareFraction ? ceiling > -CeilingDebtFloorMs : ceiling > 0);
+                return t.Cap.Available(nowMs) > 0 && (shareCan || (m_shared.Available(nowMs) > 0 && ceiling > 0));
             }
         }
 
@@ -210,7 +255,7 @@ namespace Halcyon.Scripting
                     t.Share.Debit(nowMs, usedMs);
                 else
                     m_shared.Debit(nowMs, usedMs);
-                m_ceiling.Debit(nowMs, usedMs);
+                m_ceiling.Debit(nowMs, usedMs, -CeilingDebtFloorMs);
             }
         }
     }
@@ -219,7 +264,7 @@ namespace Halcyon.Scripting
     internal sealed class TokenBucket
     {
         private readonly double m_capacity;
-        private readonly double m_perSecond;
+        private double m_perSecond;
         private double m_tokens;
         private long m_lastMs;
 
@@ -267,8 +312,21 @@ namespace Halcyon.Scripting
         /// <summary>Takes what was used, whatever is left: the bucket may go into debt, by at most its capacity, and is refused until it is out of it.</summary>
         public void Debit(long nowMs, double amount)
         {
+            Debit(nowMs, amount, -m_capacity);
+        }
+
+        /// <summary>As <see cref="Debit(long, double)"/> with a floor of its own.</summary>
+        public void Debit(long nowMs, double amount, double floor)
+        {
             Available(nowMs);
-            m_tokens = Math.Max(-m_capacity, m_tokens - amount);
+            m_tokens = Math.Max(floor, m_tokens - amount);
+        }
+
+        /// <summary>Changes the refill rate from now on (the tokens up to now are counted at the old one).</summary>
+        public void SetRate(long nowMs, double perSecond)
+        {
+            Available(nowMs);
+            m_perSecond = perSecond;
         }
 
         public void Refund(double cost)
