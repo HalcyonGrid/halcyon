@@ -140,6 +140,25 @@ namespace Halcyon.Framework
             return 0.33f * hipHeight;
         }
 
+        // ---- the climb (ADR physics/0009): not built yet, the red commit ----
+
+        public const float ClimbReachCap = 1.7f;
+
+        public static float ClimbMinimum(float hipHeight, float radius)
+        {
+            throw new NotImplementedException();
+        }
+
+        public static float ClimbReach(float hipHeight)
+        {
+            throw new NotImplementedException();
+        }
+
+        public static float ClimbSpeed(float hipHeight, float gravity)
+        {
+            throw new NotImplementedException();
+        }
+
         /// <summary>The mass of the default appearance, which an avatar has until its first appearance message.</summary>
         public static float DefaultMass
         {
