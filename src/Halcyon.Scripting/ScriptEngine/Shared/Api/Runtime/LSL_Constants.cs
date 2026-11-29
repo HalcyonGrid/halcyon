@@ -211,6 +211,7 @@ namespace Halcyon.Scripting.Shared.ScriptBase
         public const int INVENTORY_ANIMATION = 20;
         public const int INVENTORY_GESTURE = 21;
         public const int INVENTORY_MATERIAL = 57;
+        public const int INVENTORY_SETTING = 56;
 
         public const int ATTACH_CHEST = 1;
         public const int ATTACH_HEAD = 2;
@@ -268,6 +269,24 @@ namespace Halcyon.Scripting.Shared.ScriptBase
         public const int ATTACH_GROIN = 53;
         public const int ATTACH_HIND_LFOOT = 54;
         public const int ATTACH_HIND_RFOOT = 55;
+        public const int ATTACH_ANY_HUD = -1;
+
+        // llGetAttachedListFiltered (brief 105 batch S1-2)
+        public const int FILTER_INCLUDE = 1;
+        public const int FILTER_FLAGS = 2;
+        public const int BEACON_MAP = 1;   // llMapBeacon
+        // linkset data (brief 105 batch S2-1): the returns of the write and delete functions, then the actions of the linkset_data event
+        public const int LINKSETDATA_OK = 0;
+        public const int LINKSETDATA_EMEMORY = 1;
+        public const int LINKSETDATA_ENOKEY = 2;
+        public const int LINKSETDATA_EPROTECTED = 3;
+        public const int LINKSETDATA_NOTFOUND = 4;
+        public const int LINKSETDATA_NOUPDATE = 5;
+        public const int LINKSETDATA_RESET = 0;
+        public const int LINKSETDATA_UPDATE = 1;
+        public const int LINKSETDATA_DELETE = 2;
+        public const int LINKSETDATA_MULTIDELETE = 3;
+        public const int FILTER_FLAG_HUDS = 0x0001;
 
         public const int LAND_LEVEL = 0;
         public const int LAND_RAISE = 1;
@@ -275,6 +294,9 @@ namespace Halcyon.Scripting.Shared.ScriptBase
         public const int LAND_SMOOTH = 3;
         public const int LAND_NOISE = 4;
         public const int LAND_REVERT = 5;
+        public const int LAND_BRUSH_SMALL = 0;
+        public const int LAND_BRUSH_MEDIUM = 1;
+        public const int LAND_BRUSH_LARGE = 2;
         public const int LAND_SMALL_BRUSH = 1;
         public const int LAND_MEDIUM_BRUSH = 2;
         public const int LAND_LARGE_BRUSH = 3;
@@ -290,6 +312,9 @@ namespace Halcyon.Scripting.Shared.ScriptBase
         public const int DATA_PAYINFO = 8;
         public const int DATA_SIM_RELEASE = 128;
         public const int DATA_ACCOUNT_TYPE = 11001;
+        public const int DATA_RESERVED_0 = 9;
+        public const int PAYMENT_INFO_ON_FILE = 1;
+        public const int PAYMENT_INFO_USED = 2;
 
         public const int ANIM_ON = 1;
         public const int LOOP = 2;
@@ -369,6 +394,12 @@ namespace Halcyon.Scripting.Shared.ScriptBase
         public const int PRIM_ALLOW_UNSIT = 39;
         public const int PRIM_SCRIPTED_SIT_ONLY = 40;
         public const int PRIM_SIT_TARGET = 41;
+        public const int PRIM_CLICK_ACTION = 43;
+        public const int PRIM_COLLISION_SOUND = 53;
+        public const int SOUND_PLAY = 0;
+        public const int SOUND_LOOP = 1;
+        public const int SOUND_TRIGGER = 2;
+        public const int SOUND_SYNC = 4;
 
         public const int PRIM_GLTF_NORMAL = 45;
         public const int PRIM_GLTF_EMISSIVE = 46;
@@ -548,6 +579,7 @@ namespace Halcyon.Scripting.Shared.ScriptBase
 
         public const string NULL_KEY = "00000000-0000-0000-0000-000000000000";
         public const string EOF = "\n\n\n";
+        public const string NAK = "\n\u0015\n";
         public const double PI = 3.14159274f;
         public const double TWO_PI = 6.28318548f;
         public const double PI_BY_TWO = 1.57079637f;
@@ -609,6 +641,29 @@ namespace Halcyon.Scripting.Shared.ScriptBase
         public const int OBJECT_BODY_SHAPE_TYPE = 26;
         public const int OBJECT_LAST_OWNER_ID = 27;
         public const int OBJECT_CLICK_ACTION = 28;
+        // llGetObjectDetails details added by brief 105 batch S1-2
+        public const int OBJECT_OMEGA = 29;
+        public const int OBJECT_PRIM_COUNT = 30;
+        public const int OBJECT_TOTAL_INVENTORY_COUNT = 31;
+        public const int OBJECT_GROUP_TAG = 33;
+        public const int OBJECT_TEMP_ATTACHED = 34;
+        public const int OBJECT_CREATION_TIME = 36;
+        public const int OBJECT_SIT_COUNT = 38;
+        public const int OBJECT_ANIMATED_COUNT = 39;
+        public const int OBJECT_ANIMATED_SLOTS_AVAILABLE = 40;
+        public const int OBJECT_ACCOUNT_LEVEL = 41;
+        public const int OBJECT_MATERIAL = 42;
+        public const int OBJECT_MASS = 43;
+        public const int OBJECT_TEXT = 44;
+        public const int OBJECT_REZ_TIME = 45;
+        public const int OBJECT_LINK_NUMBER = 46;
+        public const int OBJECT_SCALE = 47;
+        public const int OBJECT_TEXT_COLOR = 48;
+        public const int OBJECT_TEXT_ALPHA = 49;
+        public const int OBJECT_PERMS = 53;
+        public const int OBJECT_PERMS_COMBINED = 54;
+        public const int OBJECT_VOLUME_DETECT = 56;
+        public const int OBJECT_UNKNOWN_DETAIL = -1;
         public const int IW_OBJECT_SCRIPT_MEMORY_USED = 10001;
 
         // Values for llGetObjectDetails(OBJECT_PATHFINDING_TYPE) above
@@ -669,6 +724,8 @@ namespace Halcyon.Scripting.Shared.ScriptBase
         public const int CLICK_ACTION_PLAY = 5;
         public const int CLICK_ACTION_OPEN_MEDIA = 6;
         public const int CLICK_ACTION_ZOOM = 7;
+        public const int CLICK_ACTION_DISABLED = 8;
+        public const int CLICK_ACTION_IGNORE = 9;
 
         // constants for the llDetectedTouch* functions
         public const int TOUCH_INVALID_FACE = -1;
@@ -722,14 +779,13 @@ namespace Halcyon.Scripting.Shared.ScriptBase
         public const int AGENT_LIST_PARCEL_OWNER = 2;
         public const int AGENT_LIST_REGION = 4;
 
-        // For llManageEstateAccess -- Warning, the constant values do not match SL, they should have been bit masks
-        // to permit simultaneous add/remove, but it is too late to change that
-        public const int ESTATE_ACCESS_ALLOWED_AGENT_ADD = 0;
-        public const int ESTATE_ACCESS_ALLOWED_AGENT_REMOVE = 1;
-        public const int ESTATE_ACCESS_ALLOWED_GROUP_ADD = 2;
-        public const int ESTATE_ACCESS_ALLOWED_GROUP_REMOVE = 3;
-        public const int ESTATE_ACCESS_BANNED_AGENT_ADD = 4;
-        public const int ESTATE_ACCESS_BANNED_AGENT_REMOVE = 5;
+        // For llManageEstateAccess: Second Life's bit mask values (compiler-output version 2; version 1 inlined 0 to 5: see LSLSystemAPI.LegacyEstateAccessAction).
+        public const int ESTATE_ACCESS_ALLOWED_AGENT_ADD = 4;
+        public const int ESTATE_ACCESS_ALLOWED_AGENT_REMOVE = 8;
+        public const int ESTATE_ACCESS_ALLOWED_GROUP_ADD = 16;
+        public const int ESTATE_ACCESS_ALLOWED_GROUP_REMOVE = 32;
+        public const int ESTATE_ACCESS_BANNED_AGENT_ADD = 64;
+        public const int ESTATE_ACCESS_BANNED_AGENT_REMOVE = 128;
         /// \xrefitem lslconst "ESTATE_ACCESS_QUERY_CAN_MANAGE" ""
         /// Whether the script can manage the estate.
         public const int ESTATE_ACCESS_QUERY_CAN_MANAGE = 11000;

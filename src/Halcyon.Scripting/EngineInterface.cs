@@ -70,6 +70,7 @@ namespace Halcyon.Scripting
         SupportedEventList _eventList = new SupportedEventList();
         EventRouter _eventRouter;
         StateManager _stateManager;
+        RegionScriptTime _scriptTime;
 
         private IConfigSource _configSource;
         public IConfig _scriptConfigSource;
@@ -181,6 +182,8 @@ namespace Halcyon.Scripting
             _scene = scene;
             
             _exeScheduler = new ExecutionScheduler(this.WorkArrived, this, comms);
+            _scriptTime = new RegionScriptTime(scene.RegionInfo.RegionID, scene.RegionInfo.RegionName);
+            _exeScheduler.ScriptTime = _scriptTime;
             _stateManager = new StateManager(_exeScheduler);
             _exeScheduler.StateManager = _stateManager;
 
@@ -201,8 +204,12 @@ namespace Halcyon.Scripting
             _scene.EventManager.OnGroupCrossedToNewParcel += new EventManager.GroupCrossedToNewParcelDelegate(EventManager_OnGroupCrossedToNewParcel);
             _scene.EventManager.OnSOGOwnerGroupChanged += new EventManager.SOGOwnerGroupChangedDelegate(EventManager_OnSOGOwnerGroupChanged);
             _scene.EventManager.OnCrossedAvatarReady += OnCrossedAvatarReady;
+            _scene.EventManager.OnPrepareScriptPrograms += EventManager_OnPrepareScriptPrograms;
             _scene.EventManager.OnGroupBeginInTransit += EventManager_OnGroupBeginInTransit;
             _scene.EventManager.OnGroupEndInTransit += EventManager_OnGroupEndInTransit;
+
+            // Last, so that nothing above can throw after the region is observed and leave its entry in the metrics (nothing unregisters a region whose engine did not start).
+            ScriptingMetrics.Register(_scriptTime);
 
             _masterScheduler.Start();
 
@@ -223,6 +230,22 @@ namespace Halcyon.Scripting
                     }
                 });
             }
+        }
+
+        /// <summary>A crossed object has arrived: the loader starts getting the programs of its scripts ready while the object is built into the region (handoff brief 109).</summary>
+        void EventManager_OnPrepareScriptPrograms(SceneObjectGroup sog)
+        {
+            if (!_scene.ScriptsEnabled || _scene.RegionInfo.RegionSettings.DisableScripts)
+                return;     // the scripts will not start, so nothing is made ready for them
+
+            List<UUID> assetIds = new List<UUID>();
+            sog.ForEachPart(delegate(SceneObjectPart part)
+            {
+                foreach (TaskInventoryItem script in part.Inventory.GetScripts())
+                    assetIds.Add(script.AssetID);
+            });
+
+            _scriptLoader.PostPrepareRequest(assetIds.Distinct());
         }
 
         void EventManager_OnGroupBeginInTransit(SceneObjectGroup sog)
@@ -427,6 +450,7 @@ namespace Halcyon.Scripting
                 StartLocalDisabled = startDisabled,
                 StartGlobalDisabled = (startFlags & ScriptStartFlags.StartGloballyDisabled) != 0,
                 FromCrossing = (startFlags & ScriptStartFlags.FromCrossing) != 0,
+                ScriptsStopped = (startFlags & ScriptStartFlags.FromCrossing) != 0 ? part.ParentGroup.ScriptsStoppedByCrossing : null,
                 CallbackParams = new LoadUnloadRequest.UnloadCallbackParams
                 {
                     Prim = part,
@@ -479,6 +503,8 @@ namespace Halcyon.Scripting
             if (_masterScheduler == null)
                 return; // happens under Phlox if disabled
             _masterScheduler.Stop();
+            if (_scriptTime != null)
+                ScriptingMetrics.Unregister(_scriptTime);
         }
 
         public void RegionLoaded(Scene scene)

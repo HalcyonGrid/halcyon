@@ -25,9 +25,13 @@ namespace Halcyon.Testing
 
         public IScriptModule ScriptModule { get; }
 
+        /// <summary>The events functions posted to a script, in order (a <c>linkset_data</c> event, for one).</summary>
+        public System.Collections.Generic.List<(UUID ItemId, EventParams Event)> PostedScriptEvents { get; } = new System.Collections.Generic.List<(UUID, EventParams)>();
+
         public bool PostScriptEvent(UUID itemID, EventParams parms)
         {
-            throw new System.NotImplementedException();
+            PostedScriptEvents.Add((itemID, parms));
+            return true;
         }
 
         /// <summary>The events functions posted to their object, in order (a <c>dataserver</c> answer, for one).</summary>

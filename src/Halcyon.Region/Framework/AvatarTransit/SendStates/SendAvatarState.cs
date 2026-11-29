@@ -248,10 +248,12 @@ namespace Halcyon.Region.Framework.AvatarTransit.SendStates
             }
 
             List<byte[]> serializedAttachments = new List<byte[]>();
+            List<long> transitStarted = new List<long>();
             foreach (var att in attachments)
             {
                 //mark the SOG in-transit. this along with the serialization below sends a disable to the script engine, but they are not cumulative 
                 att.StartTransit();
+                transitStarted.Add(att.TransitStartedTimestamp);   // the message says how long ago, as it is written: the receiving region gives the scripts' timers the time back (handoff brief 109)
 
                 //we are stopping the scripts as part of the serialization process here
                 //this means that later on, should the remote creation call fail, we need to re-enable them
@@ -261,6 +263,7 @@ namespace Halcyon.Region.Framework.AvatarTransit.SendStates
             }
 
             cAgent.SerializedAttachments = serializedAttachments;
+            cAgent.AttachmentTransitStartedTimestamps = transitStarted;
             
             var scene = agent.Scene;
 

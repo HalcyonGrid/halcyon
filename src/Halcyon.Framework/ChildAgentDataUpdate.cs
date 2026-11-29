@@ -311,6 +311,15 @@ namespace Halcyon.Framework
 
         public List<byte[]> SerializedAttachments;
 
+        /// <summary>
+        /// What the sender of the update records when it stops each attachment's scripts for the crossing: the <see cref="System.Diagnostics.Stopwatch"/> timestamp, one for each of
+        /// <see cref="SerializedAttachments"/>. Not sent as it is (a timestamp means nothing in another process): the message turns it into <see cref="AttachmentStoppedMilliseconds"/> as it is written.
+        /// </summary>
+        public List<long> AttachmentTransitStartedTimestamps;
+
+        /// <summary>For each of <see cref="SerializedAttachments"/>, how long its scripts had been stopped when the sender wrote the update: null when the sender does not say (handoff brief 109).</summary>
+        public List<double> AttachmentStoppedMilliseconds;
+
         public AgentLocomotionFlags LocomotionFlags;
 
         public List<RemotePresenceInfo> RemoteAgents;

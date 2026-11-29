@@ -614,5 +614,34 @@ namespace Halcyon.Phlox.Glue
         float halGetStaticFriction();
         void halSetRollingResistance(float coefficient);
         float halGetRollingResistance();
+        void llLinkPlaySound(int link, string sound, float volume, int flags);
+        void llLinkStopSound(int link);
+        void llLinkSetSoundQueueing(int link, int queue);
+        void llLinkSetSoundRadius(int link, float radius);
+        void llLinkAdjustSoundVolume(int link, float volume);
+        LSLList llGetVisualParams(string agent, LSLList parameters);
+        LSLList llGetAttachedListFiltered(string avatar, LSLList options);
+        void llRequestUserKey(string username);
+        int llIsFriend(string agent);
+        void llSetAgentRot(Quaternion rot, int flags);
+        void llMapBeacon(string regionName, Vector3 pos, LSLList options);
+        string llSignRSA(string privateKey, string msg, string algorithm);
+        int llVerifyRSA(string publicKey, string msg, string signature, string algorithm);
+        string llGetNotecardLineSync(string name, int line);
+        LSLList llFindNotecardTextSync(string name, string pattern, int start, int count, LSLList options);
+        string llFindNotecardTextCount(string name, string pattern, LSLList options);
+        int llLinksetDataWrite(string name, string value);
+        int llLinksetDataWriteProtected(string name, string value, string pass);
+        string llLinksetDataRead(string name);
+        string llLinksetDataReadProtected(string name, string pass);
+        int llLinksetDataDelete(string name);
+        int llLinksetDataDeleteProtected(string name, string pass);
+        LSLList llLinksetDataDeleteFound(string pattern, string pass);
+        LSLList llLinksetDataFindKeys(string pattern, int start, int count);
+        LSLList llLinksetDataListKeys(int start, int count);
+        int llLinksetDataCountKeys();
+        int llLinksetDataCountFound(string pattern);
+        int llLinksetDataAvailable();
+        void llLinksetDataReset();
     }
 }

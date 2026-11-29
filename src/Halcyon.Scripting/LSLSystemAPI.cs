@@ -2848,21 +2848,6 @@ namespace Halcyon.Scripting
             m_host.SendSound(KeyOrName(sound).ToString(), volume, true, (byte)SoundFlags.None);
         }
 
-        public void llLoopSoundMaster(string sound, float volume)
-        {
-            NotImplemented("llLoopSoundMaster");
-        }
-
-        public void llLoopSoundSlave(string sound, float volume)
-        {
-            NotImplemented("llLoopSoundSlave");
-        }
-
-        public void llPlaySoundSlave(string sound, float volume)
-        {
-            NotImplemented("llPlaySoundSlave");
-        }
-
         public void llSound(string sound, float volume, int queue, int loop)
         {
             // This function has been deprecated
@@ -3700,11 +3685,6 @@ namespace Halcyon.Scripting
             int msSleep = (int)(sec * 1000);
 
             this.ScriptSleep(msSleep);
-        }
-
-        public void llCollisionFilter(string name, string id, int accept)
-        {
-            NotImplemented("llCollisionFilter");
         }
 
         private void TakeControlsInternal(int oldControls, int oldPassOn, int controls, int accept, int pass_on, bool fromCrossing, UUID requiredAvatar)
@@ -5931,7 +5911,11 @@ namespace Halcyon.Scripting
             ITerrainModule tm = m_ScriptEngine.World.RequestModuleInterface<ITerrainModule>();
             if (tm != null)
             {
-                tm.ModifyTerrain(m_host.OwnerID, m_host.AbsolutePosition, (byte)brush, (byte)action, m_host.OwnerID);
+                // The brush is a size class, not a radius (brush 105 S1-2): 0 small, 1 medium, 2 large, a footprint of 2, 4 and 8 m (the wiki), so a radius of 1, 2 and 4 m. The deprecated
+                // LAND_*_BRUSH (1, 2, 3) are those numbers too: Second Life documents them as incorrect, they give a medium, a large and a large brush. A number outside is the nearest class.
+                int sizeClass = Math.Max(0, Math.Min(2, brush));
+                float radius = 1f * (1 << sizeClass);
+                tm.ModifyTerrain(m_host.OwnerID, m_host.AbsolutePosition, (byte)sizeClass, (byte)action, m_host.OwnerID, radius);
             }
         }
 
@@ -6600,12 +6584,6 @@ namespace Halcyon.Scripting
             {
                 return UUID.Zero.ToString();
             }
-        }
-
-        public LSL_Vector llGetCenterOfMass()
-        {
-            NotImplemented("llGetCenterOfMass");
-            return new LSL_Vector();
         }
 
         public LSL_List llListSort(LSL_List src, int stride, int ascending)
@@ -7353,18 +7331,12 @@ namespace Halcyon.Scripting
 
         public void llSetSoundQueueing(int queue)
         {
-            if (queue == 0)
-                m_host.SoundOptions &= (byte)~SoundFlags.Queue;
-            else
-                m_host.SoundOptions |= (byte)SoundFlags.Queue;
-            m_host.ParentGroup.HasGroupChanged = true;
-            m_host.ScheduleFullUpdate(PrimUpdateFlags.Sound);
+            SetSoundQueueing(m_host, queue);
         }
 
         public void llSetSoundRadius(float radius)
         {
-            m_host.SoundRadius = radius;
-            m_host.ScheduleFullUpdate(PrimUpdateFlags.Sound);
+            SetSoundRadius(m_host, radius);
         }
 
         public string llKey2Name(string id)
@@ -7422,13 +7394,6 @@ namespace Halcyon.Scripting
 
             foreach (SceneObjectPart part in parts)
                 SetPrimTextureAnim(part, mode, face, sizex, sizey, start, length, rate);
-        }
-
-        public void llTriggerSoundLimited(string sound, float volume, LSL_Vector top_north_east,
-                                          LSL_Vector bottom_south_west)
-        {
-            
-            NotImplemented("llTriggerSoundLimited");
         }
 
         public void llEjectFromLand(string pest)
@@ -9628,6 +9593,31 @@ namespace Halcyon.Scripting
                             }
                         }
                         break;
+                    case (int)ScriptBaseClass.PRIM_CLICK_ACTION:
+                        // [ PRIM_CLICK_ACTION, integer action ]: what llSetClickAction sets, for each linked prim (brief 105 batch S1-2); 8 and 9 are resolved by the viewer
+                        if (remain < 1)
+                            return;
+
+                        byte clickAction = (byte)rules.GetLSLIntegerItem(idx++);
+                        foreach (var o in links)
+                        {
+                            if (o is SceneObjectPart clickPart)
+                            {
+                                clickPart.ClickAction = clickAction;
+                                if (clickPart.ParentGroup != null) clickPart.ParentGroup.HasGroupChanged = true;
+                                clickPart.ScheduleFullUpdate(PrimUpdateFlags.FindBest);
+                            }
+                        }
+                        break;
+                    case (int)ScriptBaseClass.PRIM_COLLISION_SOUND:
+                        // [ PRIM_COLLISION_SOUND, string sound, float volume ]: what llCollisionSound sets, for each linked prim (brief 105 batch S1-1: LSLSystemAPI.LinkSound.cs)
+                        if (remain < 2)
+                            return;
+
+                        string collisionSound = rules.GetLSLStringItem(idx++).ToString();
+                        float collisionVolume = (float)rules.GetLSLFloatItem(idx++);
+                        SetCollisionSoundRule(links, collisionSound, collisionVolume);
+                        break;
                     case (int)ScriptBaseClass.PRIM_PHYSICS_SHAPE_TYPE:
                         if (remain < 1)
                             return;
@@ -10952,6 +10942,9 @@ namespace Halcyon.Scripting
                 case ScriptBaseClass.PRIM_MATERIAL:
                     res.Add((int)ScriptBaseClass.PRIM_MATERIAL_FLESH);
                     break;
+                case ScriptBaseClass.PRIM_CLICK_ACTION:
+                    res.Add(ScriptBaseClass.CLICK_ACTION_NONE);   // an avatar is not clicked for an action
+                    break;
                 case ScriptBaseClass.PRIM_TEMP_ON_REZ:
                     res.Add(ScriptBaseClass.FALSE);
                     break;
@@ -11123,6 +11116,26 @@ namespace Halcyon.Scripting
                                 GetAvatarAsPrimParam(o as ScenePresence, ref res, code);
                             else
                                 res.Add(GetPartLocalRot(o as SceneObjectPart));
+                        break;
+
+                    case (int)ScriptBaseClass.PRIM_CLICK_ACTION:
+                        foreach (object o in parts)
+                        {
+                            if (o is ScenePresence)
+                                GetAvatarAsPrimParam(o as ScenePresence, ref res, code);
+                            else
+                                res.Add((int)(o as SceneObjectPart).ClickAction);
+                        }
+                        break;
+
+                    case (int)ScriptBaseClass.PRIM_COLLISION_SOUND:
+                        foreach (object o in parts)
+                        {
+                            if (o is ScenePresence)
+                                GetAvatarAsPrimParam(o as ScenePresence, ref res, code);
+                            else
+                                AddCollisionSoundRule(o as SceneObjectPart, res);
+                        }
                         break;
 
                     case (int)ScriptBaseClass.PRIM_PHYSICS_SHAPE_TYPE:
@@ -13929,21 +13942,18 @@ namespace Halcyon.Scripting
 
         public string llXorBase64StringsCorrect(string str1, string str2)
         {
+            // The decoded bytes are xored (brief 105 S1-2: it xored the text a UTF-8 reading made of them, so a byte above 0x7F was lost), the second string repeating; an empty argument leaves the
+            // first string as it was. Decoded as llXorBase64 does (LSLSystemAPI.GapText.cs).
             if (String.IsNullOrEmpty(str1) || String.IsNullOrEmpty(str2))
                 return str1;
-            string ret = String.Empty;
-            string src1 = llBase64ToString(str1);
-            string src2 = llBase64ToString(str2);
-            int c = 0;
-            for (int i = 0; i < src1.Length; i++)
+            byte[] a = DecodeBase64Prefix(str1);
+            byte[] b = DecodeBase64Prefix(str2);
+            if (b.Length > 0)
             {
-                ret += (char)(src1[i] ^ src2[c]);
-
-                c++;
-                if (c >= src2.Length)
-                    c = 0;
+                for (int i = 0; i < a.Length; i++)
+                    a[i] ^= b[i % b.Length];
             }
-            return llStringToBase64(ret);
+            return Convert.ToBase64String(a);
         }
 
         public string llHTTPRequest(string url, LSL_List parameters, string body)
@@ -14449,6 +14459,10 @@ namespace Halcyon.Scripting
                     case ScriptBaseClass.OBJECT_CLICK_ACTION:
                         ret.Add(0);
                         break;
+                    default:
+                        if (!AddAgentDetail(ret, av, param) && IsIntegerEntry(args, idx))
+                            ret.Add(ScriptBaseClass.OBJECT_UNKNOWN_DETAIL);
+                        break;
                 }
             }
 
@@ -14580,7 +14594,10 @@ namespace Halcyon.Scripting
                             case ScriptBaseClass.OBJECT_CLICK_ACTION:
                                 ret.Add(Convert.ToInt32(part.ClickAction));
                                 break;
-
+                            default:
+                                if (!AddObjectDetail(ret, part, param) && IsIntegerEntry(args, idx))
+                                    ret.Add(ScriptBaseClass.OBJECT_UNKNOWN_DETAIL);
+                                break;
                         }
                     }
                     return new LSL_List(ret);
@@ -15469,8 +15486,29 @@ namespace Halcyon.Scripting
             return group.GroupName;
         }
 
+        /// <summary>
+        /// A program compiled by compiler-output version 1 (a 0.9.x script) holds the old ESTATE_ACCESS_*_ADD/REMOVE numbers (0 to 5; Second Life's are the bit masks 4 to 128, brief 105 S1-2): a script saved
+        /// on such a program goes on running on it (ADR 0047), so its number is read as it was written. 4 and 5 were the ban pair and are the allow pair now, which is why this cannot be told from the
+        /// number alone. A program of the current compiler, or of none (a test's), is read as Second Life's.
+        /// </summary>
+        private int LegacyEstateAccessAction(int action)
+        {
+            if (PhloxConstants.CompilerOutputVersionOf(_thisScript == null ? null : _thisScript.Script) >= 2 || action < 0 || action > 5)
+                return action;
+            switch (action)
+            {
+                case 0: return ScriptBaseClass.ESTATE_ACCESS_ALLOWED_AGENT_ADD;
+                case 1: return ScriptBaseClass.ESTATE_ACCESS_ALLOWED_AGENT_REMOVE;
+                case 2: return ScriptBaseClass.ESTATE_ACCESS_ALLOWED_GROUP_ADD;
+                case 3: return ScriptBaseClass.ESTATE_ACCESS_ALLOWED_GROUP_REMOVE;
+                case 4: return ScriptBaseClass.ESTATE_ACCESS_BANNED_AGENT_ADD;
+                default: return ScriptBaseClass.ESTATE_ACCESS_BANNED_AGENT_REMOVE;
+            }
+        }
+
         public void llManageEstateAccess(int action, string avatarIdStr)
         {
+            action = LegacyEstateAccessAction(action);
             int delay = 0;
             int rc = 0;
 

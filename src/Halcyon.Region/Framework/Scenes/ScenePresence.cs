@@ -1339,11 +1339,14 @@ namespace Halcyon.Region.Framework.Scenes
                     m_serializedAttachmentData.Count, this.UUID);
 
                 HashSet<UUID> itemsThisUpdate = new HashSet<UUID>();
-                foreach (byte[] attData in LimitIncomingAttachments(m_serializedAttachmentData))
+                List<byte[]> incoming = LimitIncomingAttachments(m_serializedAttachmentData);
+                for (int index = 0; index < incoming.Count; index++)
                 {
                     // What the previous region sent is checked before it is rezzed (handoff brief 64 stage b, item 2).
-                    if (!TryAcceptIncomingAttachment(attData, out SceneObjectGroup attachment, itemsThisUpdate))
+                    if (!TryAcceptIncomingAttachment(incoming[index], out SceneObjectGroup attachment, itemsThisUpdate))
                         continue;
+
+                    attachment.ScriptsStoppedByCrossing = CrossingStop.From(m_attachmentsStoppedBySender, index, m_attachmentsReceivedTimestamp);
 
                     if (m_scene.AddSceneObjectFromOtherRegion(attachment.UUID, attachment, (m_locomotionFlags & AgentLocomotionFlags.Teleport) != 0))
                     {
@@ -1356,10 +1359,12 @@ namespace Halcyon.Region.Framework.Scenes
                         }
 
                         attachment.CreateScriptInstances(0, ScriptStartFlags.FromCrossing, m_scene.DefaultScriptEngine, (int)ScriptStateSource.PrimData, null);
+                        attachment.ScriptsStoppedByCrossing = null;   // each script's load request holds it now (handoff brief 109)
                     }
                 }
 
                 m_serializedAttachmentData = null;
+                m_attachmentsStoppedBySender = null;
 
                 if (attachedByCrossing)
                     CrossingTimer.RecordPhase(Scene.StatsReporter?.Measurements, m_requestedSitTargetID != 0 ? CrossingKind.AvatarSeated : CrossingKind.Avatar, UUID, CrossingPhase.Attachments, System.Diagnostics.Stopwatch.GetElapsedTime(attachmentsTimestamp));
@@ -4631,6 +4636,12 @@ namespace Halcyon.Region.Framework.Scenes
             }
 
             m_serializedAttachmentData = cAgent.SerializedAttachments;
+            // At most as many entries as attachments are considered (RemoteObjectRules.MaxAttachments).
+            m_attachmentsStoppedBySender = cAgent.AttachmentStoppedMilliseconds != null && cAgent.AttachmentStoppedMilliseconds.Count > RemoteObjectRules.MaxAttachments
+                ? cAgent.AttachmentStoppedMilliseconds.GetRange(0, RemoteObjectRules.MaxAttachments)
+                : cAgent.AttachmentStoppedMilliseconds;
+            if (cAgent.SerializedAttachments != null)
+                m_attachmentsReceivedTimestamp = System.Diagnostics.Stopwatch.GetTimestamp();
             m_locomotionFlags = cAgent.LocomotionFlags;
 
             if (cAgent.RemoteAgents != null && !IsBot)
@@ -5612,6 +5623,10 @@ namespace Halcyon.Region.Framework.Scenes
         //
         static private Dictionary<UUID, ulong> s_needsInitialRez = new Dictionary<UUID, ulong>();
         private List<byte[]> m_serializedAttachmentData;
+
+        /// <summary>For each of <see cref="m_serializedAttachmentData"/>, how long the sender had its scripts stopped when it wrote the update (handoff brief 109), and when this region received it.</summary>
+        private List<double> m_attachmentsStoppedBySender;
+        private long m_attachmentsReceivedTimestamp;
         private AgentLocomotionFlags m_locomotionFlags;
 
         /// <summary>When (<see cref="System.Diagnostics.Stopwatch.GetTimestamp"/>) this region accepted the child agent update of a crossing into it, 0 if it has not: the viewer's arrival is timed from here (docs/crossings.md).</summary>

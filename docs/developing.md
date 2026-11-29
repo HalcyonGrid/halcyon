@@ -158,6 +158,8 @@ image has diagnostics off, `DOTNET_EnableDiagnostics=0`, so that nothing in a co
 the port: the Compose test grid (`mise run grid:down`), another developer grid, or a process from `grid:host` that was
 not stopped.
 
+**After pulling a change to an unreleased upgrade script, reset your region database.** Every 10.0 upgrade script is unreleased and a change to one is made in place (AGENTS.md rule 16), so a database that already ran it does not get the change: a region started on one made before the nullable column `prims.LinksetData` was added to region upgrade 4 stops at its first load with one message that says so (and without the column a backup would fail). `mise run grid:dev:reset` makes both databases again; for a database of your own, drop and create it again with `hc-database --init --type rdb`.
+
 ## Unit tests that listen
 
 `mise run test` runs the test projects as parallel processes, so a unit test that binds a port it chose itself (9000, 9201 ...)

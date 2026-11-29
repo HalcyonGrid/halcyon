@@ -37,6 +37,7 @@ using System.Reflection;
 
 using LibreMetaverse;
 using Halcyon.Framework;
+using Halcyon.Region.Framework;
 using Halcyon.Region.Framework.Interfaces;
 using System.IO;
 
@@ -269,6 +270,9 @@ namespace Halcyon.Scripting
 
         public bool TraceExecution { get; set; }
 
+        /// <summary>The time this region's scripts have run, which every time slice adds to (null for a scheduler no region owns, in a test).</summary>
+        internal RegionScriptTime ScriptTime { get; set; }
+
         private Queue<PendingCommand> _pendingCommands = new Queue<PendingCommand>();
 
 
@@ -417,7 +421,7 @@ namespace Halcyon.Scripting
             // We may have altered the ScriptState flags above. Do this again to update the flags.
             interp.SetScriptEventFlags();
 
-            this.InjectScript(interp, loadRequest.FromCrossing);
+            this.InjectScript(interp, loadRequest.FromCrossing, MillisecondsStoppedAfterCapture(loadRequest.ScriptsStopped, interp.ScriptState.StoppedAtCaptureMilliseconds, System.Diagnostics.Stopwatch.GetTimestamp()));
             this.InjectDeferredEvents(interp);
 
             if (loadRequest.FromCrossing && _log.IsDebugEnabled)
@@ -431,6 +435,19 @@ namespace Halcyon.Scripting
             }
 
             _workArrived();
+        }
+
+        /// <summary>
+        /// The milliseconds a crossed script was stopped that its state's timer wait does not hold: what the sender says (from the script's stop to the message being written) plus the time this region
+        /// took from the receipt to <paramref name="nowTimestamp"/>, less the part of the sender's time that had passed before the state was captured (<paramref name="stoppedAtCapture"/>: the timer's wait,
+        /// taken at the capture, already counts that). 0 when the sender says nothing, which is how a crossing was before.
+        /// </summary>
+        internal static double MillisecondsStoppedAfterCapture(CrossingStop? stop, int stoppedAtCapture, long nowTimestamp)
+        {
+            if (stop == null)
+                return 0;
+
+            return Math.Max(0, stop.Value.MillisecondsAt(nowTimestamp) - stoppedAtCapture);
         }
 
         /// <summary>
@@ -464,7 +481,8 @@ namespace Halcyon.Scripting
         /// Schedules events or puts the script into the proper runstate
         /// </summary>
         /// <param name="interp"></param>
-        private void InjectScript(Halcyon.Phlox.VM.Interpreter interp, bool fromCrossing)
+        /// <param name="stoppedMilliseconds">For a script that crossed: the time it was stopped that its state's own wait has not counted (<see cref="MillisecondsStoppedAfterCapture"/>); 0 for any other.</param>
+        private void InjectScript(Halcyon.Phlox.VM.Interpreter interp, bool fromCrossing, double stoppedMilliseconds = 0)
         {
             if (interp.ScriptState.Enabled)
             {
@@ -502,9 +520,23 @@ namespace Halcyon.Scripting
                 {
                     //compare the time the state was captured on to the time the timer was scheduled
                     //subtract the difference from the sleeper and add a new wakeup
+                    //
+                    //a timer goes on running while the script is stopped for a crossing (handoff brief 109): the time from the capture to here, which the state's own wait
+                    //cannot hold, is taken off too. A timer that fell due while the script was away fires once, at once, as an overdue timer does (the event is not queued again
+                    //while one is queued, and the next wait is a whole interval from that event).
                     Int64 preSaveWaitAmount = (Int64)interp.ScriptState.StateCapturedOn - (Int64)interp.ScriptState.TimerLastScheduledOn;
-                    UInt64 readyOn = (UInt64)((Int64)Halcyon.Framework.Util.GetLongTickCount() + ((Int64)interp.ScriptState.TimerInterval - preSaveWaitAmount));
+                    Int64 remaining = (Int64)interp.ScriptState.TimerInterval - preSaveWaitAmount - (Int64)Math.Round(stoppedMilliseconds);
+                    if (remaining < 0)
+                        remaining = 0;
+                    UInt64 readyOn = (UInt64)((Int64)Halcyon.Framework.Util.GetLongTickCount() + remaining);
                     this.SetAndTrackTimer(interp, readyOn, true);
+
+                    if (fromCrossing && stoppedMilliseconds > 0 && _log.IsDebugEnabled)
+                    {
+                        // The item's id and numbers only.
+                        _log.DebugFormat(System.Globalization.CultureInfo.InvariantCulture, "[CROSSING]: {0} timer of {1} ms kept {2:0.0} ms of the stop: {3} ms to its first event",
+                            interp.ItemId, interp.ScriptState.TimerInterval, stoppedMilliseconds, remaining);
+                    }
                 }
 
                 //this will reset listeners and other stored attributes
@@ -1435,6 +1467,7 @@ namespace Halcyon.Scripting
                 }
 
                 _sliceWatch.Stop();
+                ScriptTime?.Add(_sliceWatch.ElapsedTicks);
 
                 //profiling
                 _nextScheduledScript.Value.AddExecutionTime(_sliceWatch.Elapsed.TotalMilliseconds);

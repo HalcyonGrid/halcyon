@@ -16,7 +16,7 @@ namespace Halcyon.Testing
         public List<ILandObject> AllParcels() { return new List<ILandObject>(); }
         public ILandObject GetLandObject(int x, int y) { return null; }
         public ILandObject GetLandObject(int localID) { return null; }
-        public ILandObject GetLandObject(float x, float y) { return null; }
+        public virtual ILandObject GetLandObject(float x, float y) { return null; }
         public ILandObject GetNearestLandObjectInRegion(float x, float y) { return null; }
         public bool IsLandPrimCountTainted() { return false; }
         public bool IsForcefulBansAllowed() { return false; }

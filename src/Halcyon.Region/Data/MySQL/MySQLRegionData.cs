@@ -155,46 +155,85 @@ namespace Halcyon.Data.MySQL
 
         public void Dispose() {}
 
+        // The prims insert and its update list: the LinksetData column is last in each (handoff brief 105 batch S2-1).
+        internal const string PrimInsertPrefix =
+            "INSERT INTO prims (" +
+                "UUID, CreationDate, " +
+                "Name, Text, Description, " +
+                "SitName, TouchName, ObjectFlags, " +
+                "OwnerMask, NextOwnerMask, GroupMask, " +
+                "EveryoneMask, BaseMask, PositionX, " +
+                "PositionY, PositionZ, GroupPositionX, " +
+                "GroupPositionY, GroupPositionZ, VelocityX, " +
+                "VelocityY, VelocityZ, AngularVelocityX, " +
+                "AngularVelocityY, AngularVelocityZ, " +
+                "AccelerationX, AccelerationY, " +
+                "AccelerationZ, RotationX, " +
+                "RotationY, RotationZ, " +
+                "RotationW, SitTargetOffsetX, " +
+                "SitTargetOffsetY, SitTargetOffsetZ, " +
+                "SitTargetOrientW, SitTargetOrientX, " +
+                "SitTargetOrientY, SitTargetOrientZ, " +
+                "RegionUUID, CreatorID, " +
+                "OwnerID, GroupID, " +
+                "LastOwnerID, SceneGroupID, " +
+                "PayPrice, PayButton1, " +
+                "PayButton2, PayButton3, " +
+                "PayButton4, LoopedSound, " +
+                "LoopedSoundGain, TextureAnimation, " +
+                "OmegaX, OmegaY, OmegaZ, " +
+                "CameraEyeOffsetX, CameraEyeOffsetY, " +
+                "CameraEyeOffsetZ, CameraAtOffsetX, " +
+                "CameraAtOffsetY, CameraAtOffsetZ, " +
+                "ForceMouselook, ScriptAccessPin, " +
+                "AllowedDrop, DieAtEdge, " +
+                "SalePrice, SaleType, " +
+                "ColorR, ColorG, ColorB, ColorA, " +
+                "ParticleSystem, ClickAction, Material, " +
+                "CollisionSound, CollisionSoundVolume, " +
+                "LinkNumber, PassTouches, " +
+                "ServerWeight, StreamingCost, KeyframeAnimation, LinksetData) VALUES ";
+
+        internal const string PrimUpsertSuffix =
+            " ON DUPLICATE KEY UPDATE " +
+                "CreationDate=VALUES(CreationDate), " +
+                "Name=VALUES(Name), Text=VALUES(Text), Description=VALUES(Description), " +
+                "SitName=VALUES(SitName), TouchName=VALUES(TouchName), ObjectFlags=VALUES(ObjectFlags), " +
+                "OwnerMask=VALUES(OwnerMask), NextOwnerMask=VALUES(NextOwnerMask), GroupMask=VALUES(GroupMask), " +
+                "EveryoneMask=VALUES(EveryoneMask), BaseMask=VALUES(BaseMask), PositionX=VALUES(PositionX), " +
+                "PositionY=VALUES(PositionY), PositionZ=VALUES(PositionZ), GroupPositionX=VALUES(GroupPositionX), " +
+                "GroupPositionY=VALUES(GroupPositionY), GroupPositionZ=VALUES(GroupPositionZ), VelocityX=VALUES(VelocityX), " +
+                "VelocityY=VALUES(VelocityY), VelocityZ=VALUES(VelocityZ), AngularVelocityX=VALUES(AngularVelocityX), " +
+                "AngularVelocityY=VALUES(AngularVelocityY), AngularVelocityZ=VALUES(AngularVelocityZ), " +
+                "AccelerationX=VALUES(AccelerationX), AccelerationY=VALUES(AccelerationY), " +
+                "AccelerationZ=VALUES(AccelerationZ), RotationX=VALUES(RotationX), " +
+                "RotationY=VALUES(RotationY), RotationZ=VALUES(RotationZ), " +
+                "RotationW=VALUES(RotationW), SitTargetOffsetX=VALUES(SitTargetOffsetX), " +
+                "SitTargetOffsetY=VALUES(SitTargetOffsetY), SitTargetOffsetZ=VALUES(SitTargetOffsetZ), " +
+                "SitTargetOrientW=VALUES(SitTargetOrientW), SitTargetOrientX=VALUES(SitTargetOrientX), " +
+                "SitTargetOrientY=VALUES(SitTargetOrientY), SitTargetOrientZ=VALUES(SitTargetOrientZ), " +
+                "RegionUUID=VALUES(RegionUUID), CreatorID=VALUES(CreatorID), " +
+                "OwnerID=VALUES(OwnerID), GroupID=VALUES(GroupID), " +
+                "LastOwnerID=VALUES(LastOwnerID), SceneGroupID=VALUES(SceneGroupID), " +
+                "PayPrice=VALUES(PayPrice), PayButton1=VALUES(PayButton1), " +
+                "PayButton2=VALUES(PayButton2), PayButton3=VALUES(PayButton3), " +
+                "PayButton4=VALUES(PayButton4), LoopedSound=VALUES(LoopedSound), " +
+                "LoopedSoundGain=VALUES(LoopedSoundGain), TextureAnimation=VALUES(TextureAnimation), " +
+                "OmegaX=VALUES(OmegaX), OmegaY=VALUES(OmegaY), OmegaZ=VALUES(OmegaZ), " +
+                "CameraEyeOffsetX=VALUES(CameraEyeOffsetX), CameraEyeOffsetY=VALUES(CameraEyeOffsetY), " +
+                "CameraEyeOffsetZ=VALUES(CameraEyeOffsetZ), CameraAtOffsetX=VALUES(CameraAtOffsetX), " +
+                "CameraAtOffsetY=VALUES(CameraAtOffsetY), CameraAtOffsetZ=VALUES(CameraAtOffsetZ), " +
+                "ForceMouselook=VALUES(ForceMouseLook), ScriptAccessPin=VALUES(ScriptAccessPin), " +
+                "AllowedDrop=VALUES(AllowedDrop), DieAtEdge=VALUES(DieAtEdge), " +
+                "SalePrice=VALUES(SalePrice), SaleType=VALUES(SaleType), " +
+                "ColorR=VALUES(ColorR), ColorG=VALUES(ColorG), ColorB=VALUES(ColorB), ColorA=VALUES(ColorA), " +
+                "ParticleSystem=VALUES(ParticleSystem), ClickAction=VALUES(ClickAction), Material=VALUES(Material), " +
+                "CollisionSound=VALUES(CollisionSound), CollisionSoundVolume=VALUES(CollisionSoundVolume), " +
+                "LinkNumber=VALUES(LinkNumber), PassTouches=VALUES(PassTouches), " +
+                "ServerWeight=VALUES(ServerWeight), StreamingCost=VALUES(StreamingCost), KeyframeAnimation=VALUES(KeyframeAnimation), LinksetData=VALUES(LinksetData)";
+
         public void BulkStoreObjects(IEnumerable<SceneObjectGroup> groups)
         {
-            const string basePrimQuery =
-                "INSERT INTO prims (" +
-                    "UUID, CreationDate, " +
-                    "Name, Text, Description, " +
-                    "SitName, TouchName, ObjectFlags, " +
-                    "OwnerMask, NextOwnerMask, GroupMask, " +
-                    "EveryoneMask, BaseMask, PositionX, " +
-                    "PositionY, PositionZ, GroupPositionX, " +
-                    "GroupPositionY, GroupPositionZ, VelocityX, " +
-                    "VelocityY, VelocityZ, AngularVelocityX, " +
-                    "AngularVelocityY, AngularVelocityZ, " +
-                    "AccelerationX, AccelerationY, " +
-                    "AccelerationZ, RotationX, " +
-                    "RotationY, RotationZ, " +
-                    "RotationW, SitTargetOffsetX, " +
-                    "SitTargetOffsetY, SitTargetOffsetZ, " +
-                    "SitTargetOrientW, SitTargetOrientX, " +
-                    "SitTargetOrientY, SitTargetOrientZ, " +
-                    "RegionUUID, CreatorID, " +
-                    "OwnerID, GroupID, " +
-                    "LastOwnerID, SceneGroupID, " +
-                    "PayPrice, PayButton1, " +
-                    "PayButton2, PayButton3, " +
-                    "PayButton4, LoopedSound, " +
-                    "LoopedSoundGain, TextureAnimation, " +
-                    "OmegaX, OmegaY, OmegaZ, " +
-                    "CameraEyeOffsetX, CameraEyeOffsetY, " +
-                    "CameraEyeOffsetZ, CameraAtOffsetX, " +
-                    "CameraAtOffsetY, CameraAtOffsetZ, " +
-                    "ForceMouselook, ScriptAccessPin, " +
-                    "AllowedDrop, DieAtEdge, " +
-                    "SalePrice, SaleType, " +
-                    "ColorR, ColorG, ColorB, ColorA, " +
-                    "ParticleSystem, ClickAction, Material, " +
-                    "CollisionSound, CollisionSoundVolume, " +
-                    "LinkNumber, PassTouches, " +
-                    "ServerWeight, StreamingCost, KeyframeAnimation) VALUES ";
-
             const string baseShapesQuery =
                 "INSERT INTO primshapes (" +
                 "UUID, Shape, ScaleX, ScaleY, " +
@@ -208,44 +247,6 @@ namespace Halcyon.Data.MySQL
                 "ExtraParams, Media, Materials, State, PhysicsData, " +
                 "PreferredPhysicsShape, VertexCount, HighLODBytes, " +
                 "MidLODBytes, LowLODBytes, LowestLODBytes) values ";
-
-            const string primQueryEpilogue =
-                " ON DUPLICATE KEY UPDATE " +
-                    "CreationDate=VALUES(CreationDate), " +
-                    "Name=VALUES(Name), Text=VALUES(Text), Description=VALUES(Description), " +
-                    "SitName=VALUES(SitName), TouchName=VALUES(TouchName), ObjectFlags=VALUES(ObjectFlags), " +
-                    "OwnerMask=VALUES(OwnerMask), NextOwnerMask=VALUES(NextOwnerMask), GroupMask=VALUES(GroupMask), " +
-                    "EveryoneMask=VALUES(EveryoneMask), BaseMask=VALUES(BaseMask), PositionX=VALUES(PositionX), " +
-                    "PositionY=VALUES(PositionY), PositionZ=VALUES(PositionZ), GroupPositionX=VALUES(GroupPositionX), " +
-                    "GroupPositionY=VALUES(GroupPositionY), GroupPositionZ=VALUES(GroupPositionZ), VelocityX=VALUES(VelocityX), " +
-                    "VelocityY=VALUES(VelocityY), VelocityZ=VALUES(VelocityZ), AngularVelocityX=VALUES(AngularVelocityX), " +
-                    "AngularVelocityY=VALUES(AngularVelocityY), AngularVelocityZ=VALUES(AngularVelocityZ), " +
-                    "AccelerationX=VALUES(AccelerationX), AccelerationY=VALUES(AccelerationY), " +
-                    "AccelerationZ=VALUES(AccelerationZ), RotationX=VALUES(RotationX), " +
-                    "RotationY=VALUES(RotationY), RotationZ=VALUES(RotationZ), " +
-                    "RotationW=VALUES(RotationW), SitTargetOffsetX=VALUES(SitTargetOffsetX), " +
-                    "SitTargetOffsetY=VALUES(SitTargetOffsetY), SitTargetOffsetZ=VALUES(SitTargetOffsetZ), " +
-                    "SitTargetOrientW=VALUES(SitTargetOrientW), SitTargetOrientX=VALUES(SitTargetOrientX), " +
-                    "SitTargetOrientY=VALUES(SitTargetOrientY), SitTargetOrientZ=VALUES(SitTargetOrientZ), " +
-                    "RegionUUID=VALUES(RegionUUID), CreatorID=VALUES(CreatorID), " +
-                    "OwnerID=VALUES(OwnerID), GroupID=VALUES(GroupID), " +
-                    "LastOwnerID=VALUES(LastOwnerID), SceneGroupID=VALUES(SceneGroupID), " +
-                    "PayPrice=VALUES(PayPrice), PayButton1=VALUES(PayButton1), " +
-                    "PayButton2=VALUES(PayButton2), PayButton3=VALUES(PayButton3), " +
-                    "PayButton4=VALUES(PayButton4), LoopedSound=VALUES(LoopedSound), " +
-                    "LoopedSoundGain=VALUES(LoopedSoundGain), TextureAnimation=VALUES(TextureAnimation), " +
-                    "OmegaX=VALUES(OmegaX), OmegaY=VALUES(OmegaY), OmegaZ=VALUES(OmegaZ), " +
-                    "CameraEyeOffsetX=VALUES(CameraEyeOffsetX), CameraEyeOffsetY=VALUES(CameraEyeOffsetY), " +
-                    "CameraEyeOffsetZ=VALUES(CameraEyeOffsetZ), CameraAtOffsetX=VALUES(CameraAtOffsetX), " +
-                    "CameraAtOffsetY=VALUES(CameraAtOffsetY), CameraAtOffsetZ=VALUES(CameraAtOffsetZ), " +
-                    "ForceMouselook=VALUES(ForceMouseLook), ScriptAccessPin=VALUES(ScriptAccessPin), " +
-                    "AllowedDrop=VALUES(AllowedDrop), DieAtEdge=VALUES(DieAtEdge), " +
-                    "SalePrice=VALUES(SalePrice), SaleType=VALUES(SaleType), " +
-                    "ColorR=VALUES(ColorR), ColorG=VALUES(ColorG), ColorB=VALUES(ColorB), ColorA=VALUES(ColorA), " +
-                    "ParticleSystem=VALUES(ParticleSystem), ClickAction=VALUES(ClickAction), Material=VALUES(Material), " +
-                    "CollisionSound=VALUES(CollisionSound), CollisionSoundVolume=VALUES(CollisionSoundVolume), " +
-                    "LinkNumber=VALUES(LinkNumber), PassTouches=VALUES(PassTouches), " +
-                    "ServerWeight=VALUES(ServerWeight), StreamingCost=VALUES(StreamingCost), KeyframeAnimation=VALUES(KeyframeAnimation)";
 
             const string shapeQueryEpilogue =
                 " ON DUPLICATE KEY UPDATE " +
@@ -261,11 +262,11 @@ namespace Halcyon.Data.MySQL
                 "PhysicsData=VALUES(PhysicsData), PreferredPhysicsShape=VALUES(PreferredPhysicsShape), VertexCount=VALUES(VertexCount), " +
                 "HighLODBytes=VALUES(HighLODBytes), MidLODBytes=VALUES(MidLODBytes), LowLODBytes=VALUES(LowLODBytes), LowestLODBytes=VALUES(LowestLODBytes);";
 
-            StringBuilder currentPrimQuery = new StringBuilder(basePrimQuery);
+            StringBuilder currentPrimQuery = new StringBuilder(PrimInsertPrefix);
             StringBuilder currentShapesQuery = new StringBuilder(baseShapesQuery);
 
             int i = 0;
-            const int MAX_PRIMS = 128;
+            long storeBytes = 0;   // the linkset data in the statement being built: it is closed at 8 MiB, so that 128 full stores never make one statement of 32 MiB
 
             lock (m_PrimDBLock)
             {
@@ -278,15 +279,18 @@ namespace Halcyon.Data.MySQL
                         {
                             foreach (SceneObjectPart prim in group.GetParts())
                             {
-                                currentPrimQuery.Append(this.GeneratePrimValuesBlock(i));
-                                this.FillPrimCommandNumbered(primCommand, prim, group.UUID, group.RegionUUID, i);
+                                currentPrimQuery.Append(PrimValuesBlock(i));
+                                byte[] linksetData = LinksetDataColumn.ValueFor(group, prim);   // the root's row only; every other row is NULL
+                                if (linksetData != null)
+                                    storeBytes += linksetData.Length;
+                                this.FillPrimCommandNumbered(primCommand, prim, group.UUID, group.RegionUUID, i, linksetData);
 
                                 currentShapesQuery.Append(this.GenerateShapeValuesBlock(i));
                                 this.FillShapeCommandNumbered(shapeCommand, prim, i);
 
-                                if (i == MAX_PRIMS)
+                                if (LinksetDataColumn.StatementIsFull(i + 1, storeBytes))
                                 {
-                                    currentPrimQuery.Append(primQueryEpilogue);
+                                    currentPrimQuery.Append(PrimUpsertSuffix);
                                     currentShapesQuery.Append(shapeQueryEpilogue);
                                     primCommand.CommandText = currentPrimQuery.ToString();
                                     shapeCommand.CommandText = currentShapesQuery.ToString();
@@ -298,12 +302,13 @@ namespace Halcyon.Data.MySQL
                                     shapeCommand.Parameters.Clear();
 
                                     currentPrimQuery.Length = 0;
-                                    currentPrimQuery.Append(basePrimQuery);
+                                    currentPrimQuery.Append(PrimInsertPrefix);
 
                                     currentShapesQuery.Length = 0;
                                     currentShapesQuery.Append(baseShapesQuery);
 
                                     i = 0;
+                                    storeBytes = 0;
                                 }
                                 else
                                 {
@@ -314,7 +319,7 @@ namespace Halcyon.Data.MySQL
 
                         if (i != 0)
                         {
-                            currentPrimQuery.Append(primQueryEpilogue);
+                            currentPrimQuery.Append(PrimUpsertSuffix);
                             currentShapesQuery.Append(shapeQueryEpilogue);
                             primCommand.CommandText = currentPrimQuery.ToString();
                             shapeCommand.CommandText = currentShapesQuery.ToString();
@@ -386,7 +391,7 @@ namespace Halcyon.Data.MySQL
             cmd.Parameters.AddValue("LowestLODBytes" + numString, s.LowestLODBytes);
         }
 
-        private void FillPrimCommandNumbered(MySqlCommand cmd, SceneObjectPart prim, UUID sceneGroupID, UUID regionUUID, int number)
+        private void FillPrimCommandNumbered(MySqlCommand cmd, SceneObjectPart prim, UUID sceneGroupID, UUID regionUUID, int number, byte[] linksetData)
         {
             string numString = Convert.ToString(number);
 
@@ -525,6 +530,9 @@ namespace Halcyon.Data.MySQL
 
             // Server-use flags (per-prim persistence storage). Currently just enabled TRUE/FALSE for sit target.
             cmd.Parameters.AddValue("ServerFlags" + numString, prim.ServerFlags);
+
+            // The linkset's key-value store, on the root's row only (null on every other row).
+            cmd.Parameters.AddValue(LinksetDataColumn.Name + numString, linksetData);
         }
 
         private StringBuilder GenerateShapeValuesBlock(int number)
@@ -553,7 +561,7 @@ namespace Halcyon.Data.MySQL
             return values;
         }
 
-        private StringBuilder GeneratePrimValuesBlock(int number)
+        internal static StringBuilder PrimValuesBlock(int number)
         {
 
             const string VALUES_INIT = 
@@ -589,7 +597,7 @@ namespace Halcyon.Data.MySQL
                              "?ColorB, ?ColorA, ?ParticleSystem, " +
                              "?ClickAction, ?Material, ?CollisionSound, " +
                              "?CollisionSoundVolume, ?LinkNumber, ?PassTouches, " +
-                             "?ServerWeight, ?StreamingCost, ?KeyframeAnimation)";
+                             "?ServerWeight, ?StreamingCost, ?KeyframeAnimation, ?LinksetData)";
 
             const int SZ_PAD = 250;
             StringBuilder values = new StringBuilder(VALUES_INIT, VALUES_INIT.Length + SZ_PAD);
@@ -849,11 +857,19 @@ namespace Halcyon.Data.MySQL
 
             Dictionary<UUID, List<TaggedPart>> rawGroups = new Dictionary<UUID, List<TaggedPart>>();
             Dictionary<UUID, SceneObjectPart> allParts = new Dictionary<UUID, SceneObjectPart>();
+            Dictionary<UUID, byte[]> linksetStores = new Dictionary<UUID, byte[]>();   // the stores of the roots' rows, by group
 
             lock (m_PrimDBLock)
             {
                 using (MySqlConnection conn = GetConnection())
                 {
+                    // the column of linkset data, once: a database made before it was added to the unreleased region upgrade 4 is refused here with a clear message
+                    using (MySqlCommand check = conn.CreateCommand())
+                    {
+                        check.CommandText = LinksetDataColumn.PresenceQuery;
+                        LinksetDataColumn.RequirePresent(Convert.ToInt64(check.ExecuteScalar()));
+                    }
+
                     //Clean dropped attachments
                     using (MySqlCommand attachmentDeleteCmd = conn.CreateCommand())
                     {
@@ -904,6 +920,10 @@ namespace Halcyon.Data.MySQL
                                             partList = new List<TaggedPart>();
                                             rawGroups[SceneGroupID] = partList;
                                         }
+
+                                        // the store is read from the row of the root only: a value on any other row (one that was a root under another build) is ignored
+                                        if (LinksetDataColumn.IsRootRow(prim.UUID, SceneGroupID) && reader[LinksetDataColumn.Name] is byte[] storeBytes)
+                                            linksetStores[SceneGroupID] = storeBytes;
 
                                         partList.Add(new TaggedPart { GroupId = SceneGroupID, IsConfirmedRoot = (prim.UUID == SceneGroupID), Part = prim });
                                         allParts.Add(prim.UUID, prim);
@@ -962,6 +982,9 @@ namespace Halcyon.Data.MySQL
                         prim.LinkNum = link;
                     }
                 }
+
+                if (linksetStores.TryGetValue(rawParts.Key, out byte[] store))
+                    LinksetDataColumn.Restore(grp, store);
 
                 finalGroups.Add(grp);
             }

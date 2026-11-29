@@ -507,7 +507,7 @@ clear of the harness's lanes (y 110 to 130), the trench (rim y 115 to 141) and t
 
 ### What the harness records
 
-`CrossingPlatformTests` (`[Explicit]`, `[NonParallelizable]`, on `CrossingMeasurement`'s world start; characterisations until stage C turns them into guards) logs a viewer in to region A and records a session: the platform started, 60 m out and back, so each session is an **east and then a west crossing** (the west one is the second crossing of
+`CrossingPlatformTests` (`[Explicit]`, `[NonParallelizable]`, on `CrossingMeasurement`'s world start; characterisations until stage C turns them into guards) logs a viewer in to region A, **rezzes its own platform** (the seed platform's script and description, on the lane y = 80 at A 226; see below for why it is not the seed world's) and records a session: the platform started, 60 m out and back, so each session is an **east and then a west crossing** (the west one is the second crossing of
 the session, which the harness's client does not always complete: [Known limits](#known-limits)). Three fixtures, `HALCYON_CROSSING_LATENCY_REPETITIONS` (3) sessions each, `HALCYON_CROSSING_LATENCY_MS` for the one-way delay:
 
 ```sh
@@ -525,9 +525,9 @@ that sent each: the full, compressed and terse object updates (local id, parent 
 The regions' new debug lines (the object's or item's id and a time only) give the script's side of a crossing: `[CROSSING]: <object> object scripts stopped for the crossing at <Unix ms>` in the region left, `[CROSSING]: <item> script running <ms> after its start was requested (at <Unix ms>)` (the line of 63c-0, now with its time) and `[CROSSING]: <item> first timer event after the crossing at <Unix ms>` and
 `[CROSSING]: <object> first llMoveToTarget after the crossing at <Unix ms>` in the region entered. The harness reads them for the platform's table.
 
-### What the code says (read in stage A; nothing here is measured yet)
+### What the code said, and what the messages showed (stages A and A2)
 
-The fixtures were written and compiled in stage A, **and not run**: they need the viewer-test world (MySQL, WHIP and the grid servers in containers). The first run is the owner's, on a quiet machine, with `/proc/loadavg` in the table's load column. What the code says to expect, and what in the messages would show each hypothesis of the brief:
+Stage A wrote the fixtures; stage A2 ran them (below). The table says what the code predicted and what the messages showed:
 
 | | the code | what the messages and the table would show |
 | --- | --- | --- |
@@ -536,6 +536,54 @@ The fixtures were written and compiled in stage A, **and not run**: they need th
 | **h3, a kill or a late update from A after B's** | `Scene.SendKillObject` sends nothing to an avatar in transit (`client.IsInTransit`) and nothing to one for whom the destination is still within its draw distance, so by the code a rider is not sent a kill by this path | a `KillObject` for the platform's local id in A's region after B's first update, or an A terse update after B's |
 | **h4, the rider's own updates change the seat** | not read in stage A | an `ObjectUpdate` of the avatar with parent id 0 or a different parent, or an `AvatarAnimation` that stands the rider, between A's last update and B's first |
 
+### Measured (stage A2, 2026-11-29)
+
+**What was wrong with the first run of the fixtures.** All three failed before measuring, in two ways, one after the other. (1) The platform was looked up in the visitor's table of objects, which starts listening after the login returns, after the region's first burst of full updates had come: it was never in view. It is now read from the viewer's own table of the region's objects. (2) The seed world's platform **cannot cross in the harness's grid**: its owner is the seed's test account, which the harness's grid does not have, and a region refuses an object whose owner it does not know
+(`[SCENE]: Object denied entry at ...: the object's owner is not an account the grid knows`): every crossing failed in 2 ms, rolled back, and was tried again each tick. (In the Compose grid the test account exists, so the seed platform crosses there.) The fixture therefore rezzes its own platform as the visitor, with the script of the seed platform and its description, on the lane y = 80 (24 m south of the seed platform, which stays inert). A standing rider is
+logged in 5 m west of it and walks onto its middle before the start. Runs: one machine, other workers' tests active, the load average in each row's `load` column (0.7 to 4.0; the platform's own numbers did not move with it). Region logs at DEBUG (the harness's default), so the `[CROSSING]` lines show.
+
+**The tables** (3 sessions each, an east and a west crossing per session; the west one is the second crossing of its session). *Platform columns:* cruise m/s, the lowest speed it reported from 0.5 s before to 2 s after the border (the 0.1 s move-target tick makes its speed a sawtooth of 1.4 to 2.4 m/s at cruise 1.97, so about 1.5 is the baseline low), seconds under 3/4 of cruise, and the script's times from its stop in the region left.
+
+| scenario | dir. | outcomes | cruise | lowest speed | s under 3/4 | script: stopped to running ms | to first timer ms | to first `llMoveToTarget` ms |
+| --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| alone (1 session) | A to B | 1 clean | 1.97 | 1.48 | 0.00 | 111 | 120 | 121 |
+| alone | B to A | 1 clean | 1.98 | 1.60 | 0.00 | 102 | 116 | 116 |
+| seated, 0 ms | A to B | 3 clean | 1.97 / 1.98 / 1.99 | 0.81 / 1.56 / 1.63 | 0.00 / 0.00 / 0.29 | 9 / 31 / 162 | 59 / 75 / 185 | 59 / 75 / 186 |
+| seated, 0 ms | B to A | 3 clean | 1.97 / 1.97 / 1.98 | 1.53 / 1.62 / 1.65 | 0.00 / 0.00 / 0.00 | 2 / 4 / 74 | 29 / 82 / 97 | 29 / 82 / 97 |
+| seated, 100 ms | A to B | 3 clean | 1.97 / 1.98 / 1.98 | 1.41 / 1.62 / 1.65 | 0.00 / 0.00 / 0.01 | 8 / 11 / 15 | 28 / 48 / 54 | 28 / 48 / 54 |
+| seated, 100 ms | B to A | 3 clean | 1.98 / 1.99 / 1.99 | 1.62 / 1.62 / 1.65 | 0.00 / 0.00 / 0.00 | 2 / 2 / 3 | 16 / 16 / 95 | 16 / 16 / 96 |
+| **standing**, 0 ms | A to B | 1 clean, **2 rider stopped at the line** (x 255.9 and 254.0 m; platform at 285.5 and 300.9 m) | 1.96 / 1.97 / 2.21 | 1.40 / 1.58 / 2.18 | 0.00 / 0.01 / 0.03 | 8 | 106 | 106 |
+| **standing**, 0 ms | B to A | 1 clean, 1 rider: no updates, **1 rider left behind** (x 260.6 m; platform at 248.6 m) | 1.98 / 1.98 / 2.00 | 0.00 / 0.01 / 1.63 | 0.00 / 0.09 / 0.35 | 5 / 47 / 88 | 53 / 88 / 122 | 53 / 88 / 123 |
+
+Other numbers of the seated runs (the guards' columns, platform series): pop 0.02 to 0.11 m, dip 0.00, border to the first update of the region entered 0.003 to 0.113 s, longest gap in the window 0.06 to 0.11 s, no update out of order; the viewer's `viewer_arrival` for the seated avatar 1 to 14 ms at 0 ms and 202 ms at 100 ms one way. The server's phases of a seated crossing: the object's `child_update` 2 to 99 ms, the rider's `avatar_seated` prepare 5 to 108 ms (**the first crossing of the process is the slow one**: `child_update` 98.6 ms, the rider's prepare 107.5 ms, the script's stop to running 162 ms; the later ones are 2 to 60 ms).
+
+**The message sequence of a seated crossing** (east, the first of a process; time 0 is the platform passing the border; `ObjectUpdate`s are full updates). The whole window is in `artifacts/crossing/<time>/CrossingPlatformTests/messages/platform_seated-east-1.txt`:
+
+```
+ -0.030 s  A  TerseUpdate        platform pos (255.969, 80.0, 25.2)   vel (2.299, 0.0, 0.0)
+ +0.000 s  A  TerseUpdate        platform pos (256.013, 79.994, 25.210) vel (0.709, -0.389, 0.674)     the last of A: a velocity from the suspend, not the platform's
+ +0.113 s  B  ObjectUpdate       platform local 3002684692 parent 0  pos (0.162, 79.996, 25.208) vel (2.041, 0.019, -0.034)   113 ms of silence
+ +0.129 s  B  ObjectUpdate       platform ... vel (2.041, ...)                                           the same again
+ +0.160 s  B  TerseUpdate        platform pos (0.234, ...)  vel (1.369, ...)                              the move target is stale: the speed falls
+ +0.165 s  A  CrossedRegion      (the rider's own crossing)
+ +0.177 s  B  AgentMovementComplete  position (0.254, 79.996, 26.206)
+ +0.186 s  B  ObjectUpdate       avatar parent 3002684692 pos (0, 0, 1.0) vel 0                            the rider arrives on the seat, one full update
+ +0.189 s  B  AvatarAnimation    avatar: SIT#2
+ +0.221 s  B  ObjectUpdate       platform pos (0.310, ...) vel (1.116, ...)                                 1.1 m/s, 55 per cent of cruise, before it recovers
+```
+
+**The sequence of a standing crossing that fails** (east, session 2; the avatar stands on the middle of the platform, still): the platform and the avatar move together at 2 m/s in A, both updated every 30 ms. At +0.000 the platform's last update from A. At +0.029 the avatar's last update with a velocity; at **+0.058 the avatar's update has velocity (0, 0, 0)**, 0.1 m short of the border (x 255.91), z falling 0.4 m: it stands where it was, and **no message of a crossing ever follows for it** (no `CrossedRegion`, no `AgentMovementComplete`); the platform's updates come on from B from +0.042. That is the owner's "wall at the boundary": the platform has crossed on its own, the avatar's carried speed (the platform's) is gone the moment the platform leaves, and it stands on the line.
+
+**The verdict on h1 to h4.**
+- **h1, the move target freezes: the mechanism is confirmed; it is large only when the dead time is.** The script is off 2 to 162 ms (stopped to running) plus 8 to 50 ms more to its first timer event; the platform's speed in B after the crossing falls with the stale target (to 1.1 m/s in the sequence above, 0.81 m/s in the one run at 162 ms, 0.29 s under 3/4 of cruise) and recovers within about tau. A crossing with a script off 30 ms or less shows nothing beyond the sawtooth (1.5 to 1.65 m/s). Alone, at 100 to 120 ms, the dip was small (1.48 and 1.60 m/s): so the platform's own dip is real, the cold crossing's is the one a rider would see, and the rider's own crossing (the avatar's `avatar_seated` prepare of 72 to 108 ms in the same crossing) adds to the object's dead time.
+- **h2, a wrong velocity in the first update from B: no.** B's first full update carries the right velocity (2.04). **But the last update from A can carry a wrong one**, from the suspend: (0.709, -0.389, 0.674) in the sequence above, 0.81 m/s, in one of three seated east crossings, and a vertical 0.16 m/s in a standing one; a viewer extrapolates on it for the 113 ms of silence.
+- **h3, a kill or a late update from A after B's: no.** No `KillObject` for the platform in any crossing; no update from A after B's first.
+- **h4, the rider's own updates change the seat: no.** The rider's one full update has the platform as its parent and the sit animation is sent once after it; no stand, no other parent.
+
+Not fixed in stage A2: the dip's size is the dead time's, which the owner's grid shows at 90 to 120 ms and a warm harness at 2 to 30 ms, and only one run in twelve of the seated ones shows it; a change to the PID (carry the target on at its last rate of change until the script's first move) is small but its effect was not measured, so it is not made here. The standing case is stage B's.
+
+**Two anomalies for the next reading.** Standing, east, session 3: the platform's first updates from B carry velocities of 497 and 128 m/s (clamped) and positions 15 to 45 m into B within 0.1 s: the platform was thrown, with the avatar still standing in A at 253.8 m, walking at 3 to 4 m/s on it (it was still moving on the platform). Standing, west, session 3: the avatar crossed on its own ahead of the platform at 7.8 m/s (its `CrossedRegion` 59 ms before the platform's arrival) and 23 updates came out of order.
+
 ### The latent bug, fixed in stage A: a sitter who could not leave forced the object back twice
 
 `SceneObjectGroup.TestForAndBeginCrossing` checked each sitter in a `ForEachSittingAvatar` lambda, and its `return` left only the lambda: a sitter who could not leave yet (`!CanExitRegion`, or its connections still being established) got the object forced back into the region (`JoltPrim.CrossingFailure`: to 255 minus its half-size), and the crossing started anyway,
@@ -543,7 +591,65 @@ failed `PrecheckCrossing` and forced it back a second time. A ridden object was 
 
 ### What is left for stage B
 
-Whether the moving target is the seated jerk's cause is open until the first run; stage A changed no behaviour of a crossing but the refusal above. The standing case (the carried speed lost on the first move in the region entered, the carry that starts from nothing, the avatar and its platform crossing separately) is stage B's design and stage C's build.
+Stage A changed no behaviour of a crossing but the refusal above, and stage A2 none at all. The standing case (the carried speed lost on the first move in the region entered, the carry that starts from nothing, the avatar and its platform crossing separately) is stage B's design and stage C's build.
+
+## What a script loses at a crossing, and what it keeps (handoff brief 109)
+
+A crossing costs a script little in bytes or compile time (a crossed script ran 2 to 31 ms after its start was requested in a warm region process, 162 ms in the first crossing of a script into one: [Measured (stage A2)](#measured-stage-a2-2026-11-29)). The harm is in the time the script is stopped, between the snapshot of its state in the region left and its first slice in the region entered: what is addressed to the script in that time, and the time itself. `ScriptsAtACrossingTests` (`tests/Halcyon.Scripting.Tests`) lists them with **two real regions of one process, each with its own script engine, loader, scheduler and master thread**: an object with one script is started in the first, stopped as its transit begins (`StartTransit`), its state taken as the object's message takes it, the script unloaded there, and loaded in the second from the state the object carries, with the compiled program taken out of the shared disk cache so that the second region compiles it. A script reports by `llRegionSay` on channel 7; the tests read what it said and when. Nothing here needs Docker or a viewer.
+
+### What is lost today (Part 1, the 10.x fix is brief 109 Part 2.2)
+
+The tests of the losses are `[Explicit]` (the repository's convention for a known defect it lists on request: `LslParityTests`): they assert what the fix will deliver and fail today. Run them with `mise exec -- dotnet test tests/Halcyon.Scripting.Tests --filter "Name=<the test's name>"`.
+
+| What is addressed to the script after its state was taken | Test | Result today |
+| --- | --- | --- |
+| An event posted to it (a `touch_start`) | `AnEventPostedToTheScriptAfterTheSnapshotReachesItInTheRegionEntered` | **Lost**: the script in the region entered never runs the handler. The event is queued in the interpreter of the region left, which is discarded with the object. |
+| The reply to an `llHTTPRequest` it made | `AnHttpResponseThatComesAfterTheSnapshotReachesTheScriptInTheRegionEntered` | **Cancelled and lost**: unloading the script in the region left tells that region's HTTP module to stop the request (once), and a reply that came would reach nobody (no `http_response` in the region entered). |
+| A `dataserver` answer to a request outstanding at the snapshot | `ADataserverReplyOutstandingAtTheSnapshotReachesTheScriptInTheRegionEntered` | **Lost**: the unload removed the request from the region left's dataserver table, and the region entered never knew of it. |
+
+By the owner's rule of 2026-11-23 a lost reply is a bug whatever Second Life does (Second Life's behaviour is Recalled only; a check request is written for the beta grid and does not hold the build). The fix (10.x) keeps a forwarding entry in the region left for the HTTP timeout, forwards each event with a sequence number over the grid-key channel of ADR 0045 point 8, and does not cancel the requests of a script unloaded for a crossing. **The snapshot does not move**: the script still stops when its state is captured, because the object's message is the hand-over of authority (ADR 0045); running on in the region left would lose that work.
+
+**What a crossing keeps** (guards, which run in `mise run test`): the script's listens (`ListensAndTheSensorRepeatAreBackAfterACrossing`: the region entered listens on the channel again and the sensor repeat is set again), and the controls it took (`TheControlsAScriptTookAreInTheStateTheObjectCarries`: the state carries them through the protobuf of the object's message, as `OnScriptInjected` reads them).
+
+### Timers keep their time
+
+A script's timer is the third thing a crossing used to cost, and the only one that every timer script pays. The region entered counted the timer's remaining wait from the load (the interval less what the state said had passed at its capture), so the time from the capture to the load was added to every timer, and a timer that had fallen due while the script was away waited a whole interval more. Measured in the test (`ATimerKeepsItsTimeWhileTheScriptIsStopped`: interval 1.5 s, the script stopped 0.4 s after the timer was set, the region entered takes 0.6 s from the receipt to the load):
+
+| | the first `timer()` after the crossing | |
+| --- | --- | --- |
+| before (a message that carries no stopped time, which is how a neighbour of the previous minor sends one) | 2.12 s after the timer was set | late by 0.62 s: the stopped time after the capture |
+| now | **1.50 s** after the timer was set | on time |
+| a timer that fell due while the script was away (interval 1.0 s, stopped from 0.3 s, 2.5 s from the receipt to the load) | before: 0.70 s after the load; now: **at the load**, then every 1.0 s | fires once, never once for each interval that passed |
+| stopped 0.8 s before the state was taken (interval 2.0 s) | 2.00 s | the part of the stopped time that the state's own wait already counts is not counted twice |
+
+**What is carried.** The time the script was stopped is a **duration**, never a clock (no clock agrees between regions). The region left records it at the send: for an object, the object's message field 5 (`SuspendedMilliseconds`, from the suspend of its physics, which is the stop of its scripts within the scheduler's pickup of the stop); for an attachment, a new optional field 40 of the agent message, one entry for each attachment, taken as the message is written. The region entered adds its own time from the receipt of the message to the load of the script (`CrossingStop`), and takes off what the state's own wait had already counted: the script's state gained an optional field 23, the milliseconds the script had been stopped when its state was captured (0, and not written, for any other state). The timer's remaining wait is the interval less the state's wait, less that sum; a result at or below zero is "due now", and the event is queued once, as an overdue timer's is. Only the time the message is on the wire is not counted (a LAN's sub-millisecond; a timer is late by that much). The fields are optional and added in place (AGENTS.md rules 5 and 16): a message without them leaves the timer as it was. A script that sets its timer again in `on_rez` or `changed(CHANGED_REGION)` replaces its timer and still has one (`ATimerTheScriptSetsAgainAfterTheCrossingIsOneTimerNotTwo`, both events). The regions say, at debug level, `[CROSSING]: <item> timer of <ms> ms kept <ms> ms of the stop: <ms> ms to its first event`. A crossing inside one process (`LocalInterregionComms`) sends no message and leaves the timers as they were (a copy of a group carries no stop, and the stop is cleared once an arrived object's scripts are queued: `ACopyOfACrossedObjectForACrossingInsideTheProcessCarriesNoStoppedTime`); so does a failed crossing (the script is re-enabled where it was, and its timer is scheduled from there).
+
+**Two biases, accepted.** (1) The sender's time starts at `StartTransit`, and the scheduler stops the script, and captures its state, a moment later (the scheduler's pickup of the stop: usually well under a millisecond, as long as a compile when the script thread is busy). That gap is counted twice, once in the state's own wait and once in the sender's time, so a timer can fire **early** by it. (2) The region entered decodes the message before it stamps the receipt (`RESTInterregionComms`), and that time is counted nowhere, so a timer is **late** by it. **Still late by the stopped time, and not changed here**: the wake-up of an `llSleep` and the period of a sensor repeat. **What the tests prove and what they do not**: the harness sets the stop on the object by hand and raises the prepare event through the region's own arrival code only in some tests, so the wiring (field 5 into the object, `SendAvatarState` into field 40 and `ScenePresence.CopyFrom` into the attachment of that index, and the real order of the stop and the state request in the scheduler) is proven by the run of the 63d seated fixture on a grid, not by a unit test; the field's round trip and the per-index reading are unit tests (`AgentPutMessageAttachmentTimeTests`, `CrossingStopTests`).
+
+### The program is got ready as the object arrives
+
+A script's first load in a region process fetches its asset and compiles it on the region's script thread after the object has been built into the region, in series. The region now raises `OnPrepareScriptPrograms` when a crossed object has been received and **accepted** (`Scene.IncomingCreateObject`: its owner is known, not banned, the region lets it in, it was not too long coming), before the object is added; an object the region turns away at these checks prepares nothing (one refusal still comes after it: the parcel's object-entry setting can only be asked once the object is in the scene, so an object it refuses has had its programs prepared: at most 32 assets, once each), and the loader reads the programs of its scripts from its disk cache, or fetches and compiles them, at once, with no script waiting for them: the program ends in the cache of unloaded programs, which a load looks in before it looks anywhere else. A load that comes while the asset is being read, or after it was read and before its compile starts, joins that work (one read and one compile, not two: a load used to join only the read). Nothing is done for a program already loaded or recently unloaded, none for a region whose scripts are off, and at most 32 programs for one object. The object's own message is read first: the program is not guessed before the object arrives (ADR 0045 rejected a pre-warm on measurement, and this is not one).
+
+Measured with `TheFirstLoadOfACrossedScriptInARegionWithAndWithoutItsProgramGotReady` (`[Explicit]`; two regions of one process, a script of 300 functions that takes about 300 ms to compile in a warm process, the asset in the local store; five runs each, the time the region itself reports as "script running ... ms after its start was requested"):
+
+| | median | runs |
+| --- | --- | --- |
+| compile in the region, program not prepared (the object takes 50 ms to be built in) | **314 ms** | 298, 304, 314, 331, 678 |
+| prepared on receipt, the load 50 ms later | **272 ms** | 267, 267, 272, 273, 287 |
+| prepared on receipt, the load at once | 323 ms | 321, 322, 323, 324, 331 (it waits for the compile in flight: no loss) |
+| prepared on receipt, the load 400 ms later | **0.4 ms** | 0.4 in all five |
+| program on the region's disk, not prepared | 0.6 ms | 0.6, 0.6, 0.6, 0.8, 2.0 |
+| program on the region's disk, prepared | 0.4 ms | 0.4 in all five |
+
+The gain is the time between the receipt and the load, as far as the program's work goes: the 22 to 68 ms from the receipt to the add measured for the first object crossing into a region process ([above](#the-objects-transit-time-is-not-the-40-ms-pops-excess-hypothesis-refuted-for-a-warm-process)), when the program is cold; it is nothing when the program is already on the disk (a read of a few hundred microseconds). In the dev grid's log the first crossing of the 63d platform's script compiled in 23 ms: preparing it overlaps that compile (and the read of the asset) with the building of the object, and how much of the 162 ms goes is for a run of the fixture to say. An **attachment** gets no such head start (it is built into the region when the avatar's viewer completes the arrival, not when the update is received). Not measured on a grid: the first seated crossing of the 63d fixture, which shows it as `[CROSSING]: <item> script running <ms> after its start was requested`.
+
+### The cost of a script is the region's it is in
+
+`halcyon.script.execution.time` (seconds; an observable counter over one `Interlocked` total per region's engine, published by the Scripting meter; the only attribute is the region, [metrics.md](metrics.md)) counts the time slices the region's scripts ran. `TheTimeAScriptRunsCountsInTheRegionItsObjectIsInFromItsFirstSliceThereAndNoLongerInTheRegionLeft` crosses a busy script and checks that the region entered's total starts to grow with the script's first slice there and the region left's stays where it was when the script left. An operator reads from its rate how much of its scripts' time a region carries.
+
+### A process configured with two region files does not run both (the finding for Part 3)
+
+It does not start. `RegionLoaderFileSystem` reads every `*.toml` (and the older `*.xml` with no `.toml` of the same name) in the regions folder, and `LoadRegionsStartup.PostInitialize` runs `CheckRegionsForSanity` on them: for more than one region it logs `Loading more than one region per simulator is not supported`, then `Halting startup due to conflicts in region configurations`, and the process exits with code 1 (the duplicate-ID, location and port checks after it are unreachable and untested). The loop that creates the regions, and the online route's `409 too_many_regions`, are written for one region and would run several once the check goes. What a process with several regions would need that the script engine does not have today (found by reading, for Part 3 and for lifting the limit): `AsyncCommandManager` is static, and polls the HTTP and XML-RPC replies of **the first engine only** (`m_ScriptEngines[0]`), so a second region's `http_response` events would never be posted; and it offers an `http_response` to each engine in turn by local ID, which two regions can share. The code's own comment gives the physics library's thread safety as the reason for the limit, which the physics engine of 10.0 (Jolt) may no longer share. Part 3 (handing a running script over inside one process) is therefore held, as brief 109 says; and it does nothing for the dev grid or the Compose grid, which run one region to a process.
 
 ## Known limits
 

@@ -2910,6 +2910,38 @@ namespace Halcyon.Region.Framework.Scenes
             }
         }
 
+        /// <summary>A collision filter (<c>llCollisionFilter</c>): not stored, and gone when the region restarts. Null means no filter.</summary>
+        private sealed class CollisionFilterRule
+        {
+            public string Name;
+            public UUID Id;
+            public bool Accept;
+        }
+
+        private volatile CollisionFilterRule m_collisionFilter;
+
+        /// <summary>
+        /// Sets (or, with a blank name and key and accept, clears) the filter on which collisions this prim's scripts hear. A blank name and a blank key match every collision; a collision matches when its
+        /// object's name is the name (if there is one) and its key or its group is the key (if there is one). Accepting keeps only matching collisions, refusing drops them.
+        /// </summary>
+        public void SetCollisionFilter(string name, UUID id, bool accept)
+        {
+            if (string.IsNullOrEmpty(name) && id == UUID.Zero && accept)
+                m_collisionFilter = null;
+            else
+                m_collisionFilter = new CollisionFilterRule { Name = name ?? string.Empty, Id = id, Accept = accept };
+        }
+
+        private bool CollisionPasses(DetectedObject collider)
+        {
+            CollisionFilterRule rule = m_collisionFilter;
+            if (rule == null)
+                return true;
+            bool matches = (rule.Name.Length == 0 || string.Equals(collider.nameStr, rule.Name, StringComparison.Ordinal))
+                && (rule.Id == UUID.Zero || collider.keyUUID == rule.Id || collider.groupUUID == rule.Id);
+            return matches == rule.Accept;
+        }
+
         private void HandleCharacterCollisionEnded(CollisionEventUpdate update)
         {
             HandleGenericCollisionEvent(update, Scenes.ScriptEvents.collision_end,
@@ -3007,6 +3039,10 @@ namespace Halcyon.Region.Framework.Scenes
                 }
             }
             
+
+            // llCollisionFilter: the prim that handles the event decides which colliders it hears.
+            if (handlingPart.m_collisionFilter != null)
+                colliding.RemoveAll(c => !handlingPart.CollisionPasses(c));
 
             if (colliding.Count > 0)
             {
@@ -3525,6 +3561,25 @@ namespace Halcyon.Region.Framework.Scenes
         }
 
         /// <summary>
+        /// Trigger a sound at this part's position that only the avatars inside the box between the two corners (region coordinates, either order) hear: <c>llTriggerSoundLimited</c>.
+        /// </summary>
+        public void SendSoundLimited(UUID soundID, float volume, Vector3 cornerA, Vector3 cornerB)
+        {
+            if (volume > 1)
+                volume = 1;
+            if (volume < 0)
+                volume = 0;
+
+            UUID parentID = GetRootPartUUID();
+            if (parentID == UUID)
+                parentID = UUID.Zero;   // SL sends a null key for sounds from the root prim
+
+            ISoundModule soundModule = m_parentGroup.Scene.RequestModuleInterface<ISoundModule>();
+            if (soundModule != null)
+                soundModule.TriggerSoundLimited(soundID, _ownerID, UUID, parentID, volume, AbsolutePosition, m_parentGroup.Scene.RegionInfo.RegionHandle, cornerA, cornerB);
+        }
+
+        /// <summary>
         /// Trigger or play an attached sound in this part's inventory.
         /// </summary>
         /// <param name="sound"></param>
@@ -3576,7 +3631,7 @@ namespace Halcyon.Region.Framework.Scenes
             SendSound(soundID, volume, newFlags, false);
 
             // Next figure out what should persist in the prim.
-            if (flags == SoundFlags.Loop)
+            if ((flags & SoundFlags.Loop) != 0)   // a loop (a sync master or slave too) is kept; a sound that plays once is not
                 Sound = soundID;
             else
                 Sound = UUID.Zero;

@@ -376,6 +376,14 @@ namespace Halcyon.Region.Framework.Scenes
         public delegate void OnGroupEndInTransitDelegate(SceneObjectGroup sog, bool transitSuccess);
         public event OnGroupEndInTransitDelegate OnGroupEndInTransit;
 
+        public delegate void PrepareScriptProgramsDelegate(SceneObjectGroup sog);
+
+        /// <summary>
+        /// A crossed object has been received and its scripts are about to be started: the script engine may begin fetching and compiling their programs now, so that the work overlaps the object being
+        /// put into the region instead of following it (handoff brief 109, docs/crossings.md). Raised by <see cref="Scene.IncomingCreateObject"/> before the object is added; it changes nothing the object does.
+        /// </summary>
+        public event PrepareScriptProgramsDelegate OnPrepareScriptPrograms;
+
         public delegate bool OnAuthorizeUserDelegate(UUID agentID, string firstName, string lastName, string clientVersion, ref string reason);
         public event OnAuthorizeUserDelegate OnAuthorizeUser;
 
@@ -1375,6 +1383,13 @@ namespace Halcyon.Region.Framework.Scenes
             AvatarLeavingRegion handlerAvatarLeavingRegion = OnAvatarLeavingRegion;
             if (handlerAvatarLeavingRegion != null)
                 handlerAvatarLeavingRegion(agent, newRegion);
+        }
+
+        public void TriggerPrepareScriptPrograms(SceneObjectGroup sog)
+        {
+            PrepareScriptProgramsDelegate handler = OnPrepareScriptPrograms;
+            if (handler != null)
+                handler(sog);
         }
 
         public void TriggerOnGroupBeginInTransit(SceneObjectGroup sog)

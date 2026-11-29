@@ -18,7 +18,7 @@ namespace Halcyon.Phlox.Compiler
 
             {"TOUCH_INVALID_TEXCOORD",     new ConstantSymbol("TOUCH_INVALID_TEXCOORD", SymbolTable.VECTOR, "<-1.0,-1.0,0.0>")},
             {"TOUCH_INVALID_VECTOR",       new ConstantSymbol("TOUCH_INVALID_VECTOR", SymbolTable.VECTOR, "<0.0,0.0,0.0>")},
-            {"TOUCH_INVALID_FACE",         new ConstantSymbol("TOUCH_INVALID_FACE", SymbolTable.INT, "0x7FFFFFFF")},
+            {"TOUCH_INVALID_FACE",         new ConstantSymbol("TOUCH_INVALID_FACE", SymbolTable.INT, "-1")},   // Second Life's value, and what llDetectedTouchFace answers (compiler-output version 3; it was 0x7FFFFFFF)
 
 
             {"PAY_HIDE", new ConstantSymbol("PAY_HIDE", SymbolTable.INT, "-1")},
@@ -195,6 +195,7 @@ namespace Halcyon.Phlox.Compiler
             {"INVENTORY_ANIMATION", new ConstantSymbol("INVENTORY_ANIMATION", SymbolTable.INT, "20")},
             {"INVENTORY_GESTURE", new ConstantSymbol("INVENTORY_GESTURE", SymbolTable.INT, "21")},
             {"INVENTORY_MATERIAL", new ConstantSymbol("INVENTORY_MATERIAL", SymbolTable.INT, "57")},
+            {"INVENTORY_SETTING", new ConstantSymbol("INVENTORY_SETTING", SymbolTable.INT, "56")},   // an environment settings item (brief 105 batch S1-2)
             {"ATTACH_CHEST", new ConstantSymbol("ATTACH_CHEST", SymbolTable.INT, "1")},
             {"ATTACH_HEAD", new ConstantSymbol("ATTACH_HEAD", SymbolTable.INT, "2")},
             {"ATTACH_LSHOULDER", new ConstantSymbol("ATTACH_LSHOULDER", SymbolTable.INT, "3")},
@@ -256,12 +257,31 @@ namespace Halcyon.Phlox.Compiler
             {"ATTACH_GROIN", new ConstantSymbol("ATTACH_GROIN", SymbolTable.INT, "53")},
             {"ATTACH_HIND_LFOOT", new ConstantSymbol("ATTACH_HIND_LFOOT", SymbolTable.INT, "54")},
             {"ATTACH_HIND_RFOOT", new ConstantSymbol("ATTACH_HIND_RFOOT", SymbolTable.INT, "55")},
+            {"ATTACH_ANY_HUD", new ConstantSymbol("ATTACH_ANY_HUD", SymbolTable.INT, "-1")},   // every HUD point, for llGetAttachedListFiltered (brief 105 batch S1-2)
+            {"FILTER_INCLUDE", new ConstantSymbol("FILTER_INCLUDE", SymbolTable.INT, "1")},
+            {"FILTER_FLAGS", new ConstantSymbol("FILTER_FLAGS", SymbolTable.INT, "2")},
+            {"BEACON_MAP", new ConstantSymbol("BEACON_MAP", SymbolTable.INT, "1")},   // llMapBeacon (brief 105 batch S1-2)
+            {"LINKSETDATA_OK", new ConstantSymbol("LINKSETDATA_OK", SymbolTable.INT, "0")},
+            {"LINKSETDATA_EMEMORY", new ConstantSymbol("LINKSETDATA_EMEMORY", SymbolTable.INT, "1")},
+            {"LINKSETDATA_ENOKEY", new ConstantSymbol("LINKSETDATA_ENOKEY", SymbolTable.INT, "2")},
+            {"LINKSETDATA_EPROTECTED", new ConstantSymbol("LINKSETDATA_EPROTECTED", SymbolTable.INT, "3")},
+            {"LINKSETDATA_NOTFOUND", new ConstantSymbol("LINKSETDATA_NOTFOUND", SymbolTable.INT, "4")},
+            {"LINKSETDATA_NOUPDATE", new ConstantSymbol("LINKSETDATA_NOUPDATE", SymbolTable.INT, "5")},
+            {"LINKSETDATA_RESET", new ConstantSymbol("LINKSETDATA_RESET", SymbolTable.INT, "0")},
+            {"LINKSETDATA_UPDATE", new ConstantSymbol("LINKSETDATA_UPDATE", SymbolTable.INT, "1")},
+            {"LINKSETDATA_DELETE", new ConstantSymbol("LINKSETDATA_DELETE", SymbolTable.INT, "2")},
+            {"LINKSETDATA_MULTIDELETE", new ConstantSymbol("LINKSETDATA_MULTIDELETE", SymbolTable.INT, "3")},
+            {"FILTER_FLAG_HUDS", new ConstantSymbol("FILTER_FLAG_HUDS", SymbolTable.INT, "0x0001")},
             {"LAND_LEVEL", new ConstantSymbol("LAND_LEVEL", SymbolTable.INT, "0")},
             {"LAND_RAISE", new ConstantSymbol("LAND_RAISE", SymbolTable.INT, "1")},
             {"LAND_LOWER", new ConstantSymbol("LAND_LOWER", SymbolTable.INT, "2")},
             {"LAND_SMOOTH", new ConstantSymbol("LAND_SMOOTH", SymbolTable.INT, "3")},
             {"LAND_NOISE", new ConstantSymbol("LAND_NOISE", SymbolTable.INT, "4")},
             {"LAND_REVERT", new ConstantSymbol("LAND_REVERT", SymbolTable.INT, "5")},
+            // The brush size classes (Second Life's values); the three LAND_*_BRUSH below are deprecated and have values Second Life calls incorrect (1, 2, 3).
+            {"LAND_BRUSH_SMALL", new ConstantSymbol("LAND_BRUSH_SMALL", SymbolTable.INT, "0")},
+            {"LAND_BRUSH_MEDIUM", new ConstantSymbol("LAND_BRUSH_MEDIUM", SymbolTable.INT, "1")},
+            {"LAND_BRUSH_LARGE", new ConstantSymbol("LAND_BRUSH_LARGE", SymbolTable.INT, "2")},
             {"LAND_SMALL_BRUSH", new ConstantSymbol("LAND_SMALL_BRUSH", SymbolTable.INT, "1")},
             {"LAND_MEDIUM_BRUSH", new ConstantSymbol("LAND_MEDIUM_BRUSH", SymbolTable.INT, "2")},
             {"LAND_LARGE_BRUSH", new ConstantSymbol("LAND_LARGE_BRUSH", SymbolTable.INT, "3")},
@@ -275,6 +295,9 @@ namespace Halcyon.Phlox.Compiler
             {"DATA_PAYINFO", new ConstantSymbol("DATA_PAYINFO", SymbolTable.INT, "8")},
             {"DATA_SIM_RELEASE", new ConstantSymbol("DATA_SIM_RELEASE", SymbolTable.INT, "128")},
             {"DATA_ACCOUNT_TYPE", new ConstantSymbol("DATA_ACCOUNT_TYPE", SymbolTable.INT, "11001")},
+            {"DATA_RESERVED_0", new ConstantSymbol("DATA_RESERVED_0", SymbolTable.INT, "9")},   // reserved by Second Life: asking for it raises no event, as for any number Halcyon does not know (brief 105 batch S1-2)
+            {"PAYMENT_INFO_ON_FILE", new ConstantSymbol("PAYMENT_INFO_ON_FILE", SymbolTable.INT, "1")},   // the bits of DATA_PAYINFO; Halcyon keeps no payment information and answers 0
+            {"PAYMENT_INFO_USED", new ConstantSymbol("PAYMENT_INFO_USED", SymbolTable.INT, "2")},
             {"ANIM_ON", new ConstantSymbol("ANIM_ON", SymbolTable.INT, "1")},
             {"LOOP", new ConstantSymbol("LOOP", SymbolTable.INT, "2")},
             {"REVERSE", new ConstantSymbol("REVERSE", SymbolTable.INT, "4")},
@@ -377,6 +400,14 @@ namespace Halcyon.Phlox.Compiler
             { "PRIM_ALLOW_UNSIT", new ConstantSymbol("PRIM_ALLOW_UNSIT", SymbolTable.INT, "39")},
             { "PRIM_SCRIPTED_SIT_ONLY", new ConstantSymbol("PRIM_SCRIPTED_SIT_ONLY", SymbolTable.INT, "40")},
             { "PRIM_SIT_TARGET", new ConstantSymbol("PRIM_SIT_TARGET", SymbolTable.INT, "41")},
+            // The collision sound of a prim: [ PRIM_COLLISION_SOUND, string sound, float volume ] (the sound and volume llCollisionSound sets), brief 105 batch S1-1.
+            {"PRIM_COLLISION_SOUND", new ConstantSymbol("PRIM_COLLISION_SOUND", SymbolTable.INT, "53")},
+            {"PRIM_CLICK_ACTION", new ConstantSymbol("PRIM_CLICK_ACTION", SymbolTable.INT, "43")},   // [PRIM_CLICK_ACTION, integer action] (brief 105 batch S1-2)
+            // The flags of llLinkPlaySound (the LSL values: the flags a viewer is sent are not these).
+            {"SOUND_PLAY", new ConstantSymbol("SOUND_PLAY", SymbolTable.INT, "0")},
+            {"SOUND_LOOP", new ConstantSymbol("SOUND_LOOP", SymbolTable.INT, "1")},
+            {"SOUND_TRIGGER", new ConstantSymbol("SOUND_TRIGGER", SymbolTable.INT, "2")},
+            {"SOUND_SYNC", new ConstantSymbol("SOUND_SYNC", SymbolTable.INT, "4")},
 
             {"PRIM_GLTF_NORMAL", new ConstantSymbol("PRIM_GLTF_NORMAL", SymbolTable.INT, "45")},
             {"PRIM_GLTF_EMISSIVE", new ConstantSymbol("PRIM_GLTF_EMISSIVE", SymbolTable.INT, "46")},
@@ -508,6 +539,8 @@ namespace Halcyon.Phlox.Compiler
             {"REGION_FLAG_ALLOW_DIRECT_TELEPORT", new ConstantSymbol("REGION_FLAG_ALLOW_DIRECT_TELEPORT", SymbolTable.INT, "0x100000")},
             {"REGION_FLAG_RESTRICT_PUSHOBJECT", new ConstantSymbol("REGION_FLAG_RESTRICT_PUSHOBJECT", SymbolTable.INT, "0x400000")},
             {"EOF", new ConstantSymbol("EOF", SymbolTable.STRING, "\\n\\n\\n")},
+            // What the synchronous notecard functions answer for a notecard the region does not hold: a line feed, the control character NAK (21), a line feed (brief 105 batch S1-2).
+            {"NAK", new ConstantSymbol("NAK", SymbolTable.STRING, "\\n\u0015\\n")},
             {"PI", new ConstantSymbol("PI", SymbolTable.FLOAT, "3.14159274")},
             {"TWO_PI", new ConstantSymbol("TWO_PI", SymbolTable.FLOAT, "6.28318548")},
             {"PI_BY_TWO", new ConstantSymbol("PI_BY_TWO", SymbolTable.FLOAT, "1.57079637")},
@@ -565,6 +598,29 @@ namespace Halcyon.Phlox.Compiler
             {"OBJECT_BODY_SHAPE_TYPE", new ConstantSymbol("OBJECT_BODY_SHAPE_TYPE", SymbolTable.INT, "26")},
             {"OBJECT_LAST_OWNER_ID", new ConstantSymbol("OBJECT_LAST_OWNER_ID", SymbolTable.INT, "27")},
             {"OBJECT_CLICK_ACTION", new ConstantSymbol("OBJECT_CLICK_ACTION", SymbolTable.INT, "28")},
+            // llGetObjectDetails details added by brief 105 batch S1-2 (Second Life's numbers)
+            {"OBJECT_OMEGA", new ConstantSymbol("OBJECT_OMEGA", SymbolTable.INT, "29")},
+            {"OBJECT_PRIM_COUNT", new ConstantSymbol("OBJECT_PRIM_COUNT", SymbolTable.INT, "30")},
+            {"OBJECT_TOTAL_INVENTORY_COUNT", new ConstantSymbol("OBJECT_TOTAL_INVENTORY_COUNT", SymbolTable.INT, "31")},
+            {"OBJECT_GROUP_TAG", new ConstantSymbol("OBJECT_GROUP_TAG", SymbolTable.INT, "33")},
+            {"OBJECT_TEMP_ATTACHED", new ConstantSymbol("OBJECT_TEMP_ATTACHED", SymbolTable.INT, "34")},
+            {"OBJECT_CREATION_TIME", new ConstantSymbol("OBJECT_CREATION_TIME", SymbolTable.INT, "36")},
+            {"OBJECT_SIT_COUNT", new ConstantSymbol("OBJECT_SIT_COUNT", SymbolTable.INT, "38")},
+            {"OBJECT_ANIMATED_COUNT", new ConstantSymbol("OBJECT_ANIMATED_COUNT", SymbolTable.INT, "39")},
+            {"OBJECT_ANIMATED_SLOTS_AVAILABLE", new ConstantSymbol("OBJECT_ANIMATED_SLOTS_AVAILABLE", SymbolTable.INT, "40")},
+            {"OBJECT_ACCOUNT_LEVEL", new ConstantSymbol("OBJECT_ACCOUNT_LEVEL", SymbolTable.INT, "41")},
+            {"OBJECT_MATERIAL", new ConstantSymbol("OBJECT_MATERIAL", SymbolTable.INT, "42")},
+            {"OBJECT_MASS", new ConstantSymbol("OBJECT_MASS", SymbolTable.INT, "43")},
+            {"OBJECT_TEXT", new ConstantSymbol("OBJECT_TEXT", SymbolTable.INT, "44")},
+            {"OBJECT_REZ_TIME", new ConstantSymbol("OBJECT_REZ_TIME", SymbolTable.INT, "45")},
+            {"OBJECT_LINK_NUMBER", new ConstantSymbol("OBJECT_LINK_NUMBER", SymbolTable.INT, "46")},
+            {"OBJECT_SCALE", new ConstantSymbol("OBJECT_SCALE", SymbolTable.INT, "47")},
+            {"OBJECT_TEXT_COLOR", new ConstantSymbol("OBJECT_TEXT_COLOR", SymbolTable.INT, "48")},
+            {"OBJECT_TEXT_ALPHA", new ConstantSymbol("OBJECT_TEXT_ALPHA", SymbolTable.INT, "49")},
+            {"OBJECT_PERMS", new ConstantSymbol("OBJECT_PERMS", SymbolTable.INT, "53")},
+            {"OBJECT_PERMS_COMBINED", new ConstantSymbol("OBJECT_PERMS_COMBINED", SymbolTable.INT, "54")},
+            {"OBJECT_VOLUME_DETECT", new ConstantSymbol("OBJECT_VOLUME_DETECT", SymbolTable.INT, "56")},
+            {"OBJECT_UNKNOWN_DETAIL", new ConstantSymbol("OBJECT_UNKNOWN_DETAIL", SymbolTable.INT, "-1")},
             {"IW_OBJECT_SCRIPT_MEMORY_USED", new ConstantSymbol("IW_OBJECT_SCRIPT_MEMORY_USED", SymbolTable.INT, "10001") },
 
             // IW extensions to the OBJECT_CONSTANTS at out-of-range unexpected values
@@ -618,6 +674,8 @@ namespace Halcyon.Phlox.Compiler
             {"CLICK_ACTION_PLAY", new ConstantSymbol("CLICK_ACTION_PLAY", SymbolTable.INT, "5")},
             {"CLICK_ACTION_OPEN_MEDIA", new ConstantSymbol("CLICK_ACTION_OPEN_MEDIA", SymbolTable.INT, "6")},
             {"CLICK_ACTION_ZOOM", new ConstantSymbol("CLICK_ACTION_ZOOM", SymbolTable.INT, "7")},
+            {"CLICK_ACTION_DISABLED", new ConstantSymbol("CLICK_ACTION_DISABLED", SymbolTable.INT, "8")},   // the viewer resolves these two: no touch is sent (brief 105 batch S1-2)
+            {"CLICK_ACTION_IGNORE", new ConstantSymbol("CLICK_ACTION_IGNORE", SymbolTable.INT, "9")},
             {"TEXTURE_BLANK", new ConstantSymbol("TEXTURE_BLANK", SymbolTable.KEY, "5748decc-f629-461c-9a36-a35a221fe21f")},
             {"TEXTURE_DEFAULT", new ConstantSymbol("TEXTURE_DEFAULT", SymbolTable.KEY, "89556747-24cb-43ed-920b-47caed15465f")},
             {"TEXTURE_PLYWOOD", new ConstantSymbol("TEXTURE_PLYWOOD", SymbolTable.KEY, "89556747-24cb-43ed-920b-47caed15465f")},
@@ -667,12 +725,13 @@ namespace Halcyon.Phlox.Compiler
             {"AGENT_LIST_PARCEL_OWNER", new ConstantSymbol("AGENT_LIST_PARCEL_OWNER", SymbolTable.INT, "2")},
             {"AGENT_LIST_REGION", new ConstantSymbol("AGENT_LIST_REGION", SymbolTable.INT, "4")},
 
-            {"ESTATE_ACCESS_ALLOWED_AGENT_ADD", new ConstantSymbol("ESTATE_ACCESS_ALLOWED_AGENT_ADD", SymbolTable.INT, "0")},
-            {"ESTATE_ACCESS_ALLOWED_AGENT_REMOVE", new ConstantSymbol("ESTATE_ACCESS_ALLOWED_AGENT_REMOVE", SymbolTable.INT, "1")},
-            {"ESTATE_ACCESS_ALLOWED_GROUP_ADD", new ConstantSymbol("ESTATE_ACCESS_ALLOWED_GROUP_ADD", SymbolTable.INT, "2")},
-            {"ESTATE_ACCESS_ALLOWED_GROUP_REMOVE", new ConstantSymbol("ESTATE_ACCESS_ALLOWED_GROUP_REMOVE", SymbolTable.INT, "3")},
-            {"ESTATE_ACCESS_BANNED_AGENT_ADD", new ConstantSymbol("ESTATE_ACCESS_BANNED_AGENT_ADD", SymbolTable.INT, "4")},
-            {"ESTATE_ACCESS_BANNED_AGENT_REMOVE", new ConstantSymbol("ESTATE_ACCESS_BANNED_AGENT_REMOVE", SymbolTable.INT, "5")},
+            // Second Life's values (compiler-output version 2; version 1 inlined 0 to 5, which llManageEstateAccess still reads for a program of that version).
+            {"ESTATE_ACCESS_ALLOWED_AGENT_ADD", new ConstantSymbol("ESTATE_ACCESS_ALLOWED_AGENT_ADD", SymbolTable.INT, "4")},
+            {"ESTATE_ACCESS_ALLOWED_AGENT_REMOVE", new ConstantSymbol("ESTATE_ACCESS_ALLOWED_AGENT_REMOVE", SymbolTable.INT, "8")},
+            {"ESTATE_ACCESS_ALLOWED_GROUP_ADD", new ConstantSymbol("ESTATE_ACCESS_ALLOWED_GROUP_ADD", SymbolTable.INT, "16")},
+            {"ESTATE_ACCESS_ALLOWED_GROUP_REMOVE", new ConstantSymbol("ESTATE_ACCESS_ALLOWED_GROUP_REMOVE", SymbolTable.INT, "32")},
+            {"ESTATE_ACCESS_BANNED_AGENT_ADD", new ConstantSymbol("ESTATE_ACCESS_BANNED_AGENT_ADD", SymbolTable.INT, "64")},
+            {"ESTATE_ACCESS_BANNED_AGENT_REMOVE", new ConstantSymbol("ESTATE_ACCESS_BANNED_AGENT_REMOVE", SymbolTable.INT, "128")},
             {"ESTATE_ACCESS_QUERY_CAN_MANAGE", new ConstantSymbol("ESTATE_ACCESS_QUERY_CAN_MANAGE", SymbolTable.INT, "11000")},
             {"ESTATE_ACCESS_QUERY_ALLOWED_AGENT", new ConstantSymbol("ESTATE_ACCESS_QUERY_ALLOWED_AGENT", SymbolTable.INT, "11001")},
             {"ESTATE_ACCESS_QUERY_ALLOWED_GROUP", new ConstantSymbol("ESTATE_ACCESS_QUERY_ALLOWED_GROUP", SymbolTable.INT, "11002")},

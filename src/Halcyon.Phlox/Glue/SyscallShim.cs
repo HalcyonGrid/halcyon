@@ -650,6 +650,35 @@ namespace Halcyon.Phlox.Glue
 				Shim_halGetStaticFriction,  //587
 				Shim_halSetRollingResistance,  //588
 				Shim_halGetRollingResistance,  //589
+				Shim_llLinkPlaySound,  //590
+				Shim_llLinkStopSound,  //591
+				Shim_llLinkSetSoundQueueing,  //592
+				Shim_llLinkSetSoundRadius,  //593
+				Shim_llLinkAdjustSoundVolume,  //594
+				Shim_llGetVisualParams,  //595
+				Shim_llGetAttachedListFiltered,  //596
+				Shim_llRequestUserKey,  //597
+				Shim_llIsFriend,  //598
+				Shim_llSetAgentRot,  //599
+				Shim_llMapBeacon,  //600
+				Shim_llSignRSA,  //601
+				Shim_llVerifyRSA,  //602
+				Shim_llGetNotecardLineSync,  //603
+				Shim_llFindNotecardTextSync,  //604
+				Shim_llFindNotecardTextCount,  //605
+				Shim_llLinksetDataWrite,  //606
+				Shim_llLinksetDataWriteProtected,  //607
+				Shim_llLinksetDataRead,  //608
+				Shim_llLinksetDataReadProtected,  //609
+				Shim_llLinksetDataDelete,  //610
+				Shim_llLinksetDataDeleteProtected,  //611
+				Shim_llLinksetDataDeleteFound,  //612
+				Shim_llLinksetDataFindKeys,  //613
+				Shim_llLinksetDataListKeys,  //614
+				Shim_llLinksetDataCountKeys,  //615
+				Shim_llLinksetDataCountFound,  //616
+				Shim_llLinksetDataAvailable,  //617
+				Shim_llLinksetDataReset,  //618
         };
 
         public void SetScriptEventFlags()
@@ -6200,6 +6229,284 @@ namespace Halcyon.Phlox.Glue
         {
 
             float ret = self._systemAPI.halGetRollingResistance();
+
+            self._interpreter.SafeOperandsPush(ConvToLSLType(ret));
+        }
+
+        static private void Shim_llLinkPlaySound(SyscallShim self)
+        {
+            int p3 = ConvToInt(self._interpreter.ScriptState.Operands.Pop());
+            float p2 = ConvToFloat(self._interpreter.ScriptState.Operands.Pop());
+            string p1 = ConvToString(self._interpreter.ScriptState.Operands.Pop());
+            int p0 = ConvToInt(self._interpreter.ScriptState.Operands.Pop());
+
+            self._systemAPI.llLinkPlaySound(p0, p1, p2, p3);
+        }
+
+        static private void Shim_llLinkStopSound(SyscallShim self)
+        {
+            int p0 = ConvToInt(self._interpreter.ScriptState.Operands.Pop());
+
+            self._systemAPI.llLinkStopSound(p0);
+        }
+
+        static private void Shim_llLinkSetSoundQueueing(SyscallShim self)
+        {
+            int p1 = ConvToInt(self._interpreter.ScriptState.Operands.Pop());
+            int p0 = ConvToInt(self._interpreter.ScriptState.Operands.Pop());
+
+            self._systemAPI.llLinkSetSoundQueueing(p0, p1);
+        }
+
+        static private void Shim_llLinkSetSoundRadius(SyscallShim self)
+        {
+            float p1 = ConvToFloat(self._interpreter.ScriptState.Operands.Pop());
+            int p0 = ConvToInt(self._interpreter.ScriptState.Operands.Pop());
+
+            self._systemAPI.llLinkSetSoundRadius(p0, p1);
+        }
+
+        static private void Shim_llLinkAdjustSoundVolume(SyscallShim self)
+        {
+            float p1 = ConvToFloat(self._interpreter.ScriptState.Operands.Pop());
+            int p0 = ConvToInt(self._interpreter.ScriptState.Operands.Pop());
+
+            self._systemAPI.llLinkAdjustSoundVolume(p0, p1);
+        }
+
+        static private void Shim_llGetVisualParams(SyscallShim self)
+        {
+            LSLList p1 = ConvToLSLList(self._interpreter.ScriptState.Operands.Pop());
+            string p0 = ConvToString(self._interpreter.ScriptState.Operands.Pop());
+
+            LSLList ret = self._systemAPI.llGetVisualParams(p0, p1);
+
+            self._interpreter.SafeOperandsPush(ConvToLSLType(ret));
+        }
+
+        static private void Shim_llGetAttachedListFiltered(SyscallShim self)
+        {
+            LSLList p1 = ConvToLSLList(self._interpreter.ScriptState.Operands.Pop());
+            string p0 = ConvToString(self._interpreter.ScriptState.Operands.Pop());
+
+            LSLList ret = self._systemAPI.llGetAttachedListFiltered(p0, p1);
+
+            self._interpreter.SafeOperandsPush(ConvToLSLType(ret));
+        }
+
+        static private void Shim_llLinksetDataWrite(SyscallShim self)
+        {
+            string p1 = ConvToString(self._interpreter.ScriptState.Operands.Pop());
+            string p0 = ConvToString(self._interpreter.ScriptState.Operands.Pop());
+
+            int ret = self._systemAPI.llLinksetDataWrite(p0, p1);
+
+            self._interpreter.SafeOperandsPush(ConvToLSLType(ret));
+        }
+
+        static private void Shim_llLinksetDataWriteProtected(SyscallShim self)
+        {
+            string p2 = ConvToString(self._interpreter.ScriptState.Operands.Pop());
+            string p1 = ConvToString(self._interpreter.ScriptState.Operands.Pop());
+            string p0 = ConvToString(self._interpreter.ScriptState.Operands.Pop());
+
+            int ret = self._systemAPI.llLinksetDataWriteProtected(p0, p1, p2);
+
+            self._interpreter.SafeOperandsPush(ConvToLSLType(ret));
+        }
+
+        static private void Shim_llLinksetDataRead(SyscallShim self)
+        {
+            string p0 = ConvToString(self._interpreter.ScriptState.Operands.Pop());
+
+            string ret = self._systemAPI.llLinksetDataRead(p0);
+
+            self._interpreter.SafeOperandsPush(ConvToLSLType(ret));
+        }
+
+        static private void Shim_llLinksetDataReadProtected(SyscallShim self)
+        {
+            string p1 = ConvToString(self._interpreter.ScriptState.Operands.Pop());
+            string p0 = ConvToString(self._interpreter.ScriptState.Operands.Pop());
+
+            string ret = self._systemAPI.llLinksetDataReadProtected(p0, p1);
+
+            self._interpreter.SafeOperandsPush(ConvToLSLType(ret));
+        }
+
+        static private void Shim_llLinksetDataDelete(SyscallShim self)
+        {
+            string p0 = ConvToString(self._interpreter.ScriptState.Operands.Pop());
+
+            int ret = self._systemAPI.llLinksetDataDelete(p0);
+
+            self._interpreter.SafeOperandsPush(ConvToLSLType(ret));
+        }
+
+        static private void Shim_llLinksetDataDeleteProtected(SyscallShim self)
+        {
+            string p1 = ConvToString(self._interpreter.ScriptState.Operands.Pop());
+            string p0 = ConvToString(self._interpreter.ScriptState.Operands.Pop());
+
+            int ret = self._systemAPI.llLinksetDataDeleteProtected(p0, p1);
+
+            self._interpreter.SafeOperandsPush(ConvToLSLType(ret));
+        }
+
+        static private void Shim_llLinksetDataDeleteFound(SyscallShim self)
+        {
+            string p1 = ConvToString(self._interpreter.ScriptState.Operands.Pop());
+            string p0 = ConvToString(self._interpreter.ScriptState.Operands.Pop());
+
+            LSLList ret = self._systemAPI.llLinksetDataDeleteFound(p0, p1);
+
+            self._interpreter.SafeOperandsPush(ConvToLSLType(ret));
+        }
+
+        static private void Shim_llLinksetDataFindKeys(SyscallShim self)
+        {
+            int p2 = ConvToInt(self._interpreter.ScriptState.Operands.Pop());
+            int p1 = ConvToInt(self._interpreter.ScriptState.Operands.Pop());
+            string p0 = ConvToString(self._interpreter.ScriptState.Operands.Pop());
+
+            LSLList ret = self._systemAPI.llLinksetDataFindKeys(p0, p1, p2);
+
+            self._interpreter.SafeOperandsPush(ConvToLSLType(ret));
+        }
+
+        static private void Shim_llLinksetDataListKeys(SyscallShim self)
+        {
+            int p1 = ConvToInt(self._interpreter.ScriptState.Operands.Pop());
+            int p0 = ConvToInt(self._interpreter.ScriptState.Operands.Pop());
+
+            LSLList ret = self._systemAPI.llLinksetDataListKeys(p0, p1);
+
+            self._interpreter.SafeOperandsPush(ConvToLSLType(ret));
+        }
+
+        static private void Shim_llLinksetDataCountKeys(SyscallShim self)
+        {
+
+            int ret = self._systemAPI.llLinksetDataCountKeys();
+
+            self._interpreter.SafeOperandsPush(ConvToLSLType(ret));
+        }
+
+        static private void Shim_llLinksetDataCountFound(SyscallShim self)
+        {
+            string p0 = ConvToString(self._interpreter.ScriptState.Operands.Pop());
+
+            int ret = self._systemAPI.llLinksetDataCountFound(p0);
+
+            self._interpreter.SafeOperandsPush(ConvToLSLType(ret));
+        }
+
+        static private void Shim_llLinksetDataAvailable(SyscallShim self)
+        {
+
+            int ret = self._systemAPI.llLinksetDataAvailable();
+
+            self._interpreter.SafeOperandsPush(ConvToLSLType(ret));
+        }
+
+        static private void Shim_llLinksetDataReset(SyscallShim self)
+        {
+
+            self._systemAPI.llLinksetDataReset();
+        }
+
+        static private void Shim_llRequestUserKey(SyscallShim self)
+        {
+            string p0 = ConvToString(self._interpreter.ScriptState.Operands.Pop());
+
+            //set the script to long running syscall and call the function async: the user server may be asked
+            self._interpreter.ScriptState.RunState = VM.RuntimeState.Status.Syscall;
+
+            self._asyncCallDelegate(delegate()
+            {
+                self._systemAPI.llRequestUserKey(p0);
+            });
+        }
+
+        static private void Shim_llIsFriend(SyscallShim self)
+        {
+            string p0 = ConvToString(self._interpreter.ScriptState.Operands.Pop());
+
+            int ret = self._systemAPI.llIsFriend(p0);
+
+            self._interpreter.SafeOperandsPush(ConvToLSLType(ret));
+        }
+
+        static private void Shim_llSetAgentRot(SyscallShim self)
+        {
+            int p1 = ConvToInt(self._interpreter.ScriptState.Operands.Pop());
+            Quaternion p0 = ConvToQuat(self._interpreter.ScriptState.Operands.Pop());
+
+            self._systemAPI.llSetAgentRot(p0, p1);
+        }
+
+        static private void Shim_llMapBeacon(SyscallShim self)
+        {
+            LSLList p2 = ConvToLSLList(self._interpreter.ScriptState.Operands.Pop());
+            Vector3 p1 = ConvToVector(self._interpreter.ScriptState.Operands.Pop());
+            string p0 = ConvToString(self._interpreter.ScriptState.Operands.Pop());
+
+            self._systemAPI.llMapBeacon(p0, p1, p2);
+        }
+
+        static private void Shim_llSignRSA(SyscallShim self)
+        {
+            string p2 = ConvToString(self._interpreter.ScriptState.Operands.Pop());
+            string p1 = ConvToString(self._interpreter.ScriptState.Operands.Pop());
+            string p0 = ConvToString(self._interpreter.ScriptState.Operands.Pop());
+
+            string ret = self._systemAPI.llSignRSA(p0, p1, p2);
+
+            self._interpreter.SafeOperandsPush(ConvToLSLType(ret));
+        }
+
+        static private void Shim_llVerifyRSA(SyscallShim self)
+        {
+            string p3 = ConvToString(self._interpreter.ScriptState.Operands.Pop());
+            string p2 = ConvToString(self._interpreter.ScriptState.Operands.Pop());
+            string p1 = ConvToString(self._interpreter.ScriptState.Operands.Pop());
+            string p0 = ConvToString(self._interpreter.ScriptState.Operands.Pop());
+
+            int ret = self._systemAPI.llVerifyRSA(p0, p1, p2, p3);
+
+            self._interpreter.SafeOperandsPush(ConvToLSLType(ret));
+        }
+
+        static private void Shim_llGetNotecardLineSync(SyscallShim self)
+        {
+            int p1 = ConvToInt(self._interpreter.ScriptState.Operands.Pop());
+            string p0 = ConvToString(self._interpreter.ScriptState.Operands.Pop());
+
+            string ret = self._systemAPI.llGetNotecardLineSync(p0, p1);
+
+            self._interpreter.SafeOperandsPush(ConvToLSLType(ret));
+        }
+
+        static private void Shim_llFindNotecardTextSync(SyscallShim self)
+        {
+            LSLList p4 = ConvToLSLList(self._interpreter.ScriptState.Operands.Pop());
+            int p3 = ConvToInt(self._interpreter.ScriptState.Operands.Pop());
+            int p2 = ConvToInt(self._interpreter.ScriptState.Operands.Pop());
+            string p1 = ConvToString(self._interpreter.ScriptState.Operands.Pop());
+            string p0 = ConvToString(self._interpreter.ScriptState.Operands.Pop());
+
+            LSLList ret = self._systemAPI.llFindNotecardTextSync(p0, p1, p2, p3, p4);
+
+            self._interpreter.SafeOperandsPush(ConvToLSLType(ret));
+        }
+
+        static private void Shim_llFindNotecardTextCount(SyscallShim self)
+        {
+            LSLList p2 = ConvToLSLList(self._interpreter.ScriptState.Operands.Pop());
+            string p1 = ConvToString(self._interpreter.ScriptState.Operands.Pop());
+            string p0 = ConvToString(self._interpreter.ScriptState.Operands.Pop());
+
+            string ret = self._systemAPI.llFindNotecardTextCount(p0, p1, p2);
 
             self._interpreter.SafeOperandsPush(ConvToLSLType(ret));
         }

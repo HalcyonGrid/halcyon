@@ -58,27 +58,16 @@ namespace Halcyon.Scripting.Tests
         public static readonly ParityGroup[] Planned =
         {
             new ParityGroup(
-                "S1-1",
-                "Link sound functions, SOUND_* and PRIM_COLLISION_SOUND (and the four sound stubs that shout \"not implemented\": llLoopSoundMaster, llLoopSoundSlave, llPlaySoundSlave, llTriggerSoundLimited)",
+                "S1-2b",
+                "What batch S1-2 left (docs/lsl-coverage.md): llGetInventoryAcquireTime (a stored per-item time, AGENTS.md rule 5) and the constants whose feature is not there yet (OBJECT_LOCKED, OBJECT_SELECT_COUNT, OBJECT_ATTACHED_SLOTS_AVAILABLE, the PASS_* tri-state, the HTTP_* parameters, the sculpt and projector rules, the AGENT_* flags and the rest)",
                 "",
-                "llLinkPlaySound llLinkStopSound llLinkSetSoundQueueing llLinkSetSoundRadius llLinkAdjustSoundVolume llLoopSoundMaster llLoopSoundSlave " +
-                "llPlaySoundSlave llTriggerSoundLimited",
-                "PRIM_COLLISION_SOUND SOUND_LOOP SOUND_PLAY SOUND_SYNC SOUND_TRIGGER",
-                ""),
-            new ParityGroup(
-                "S1-2",
-                "The small functions, the remaining Other and Object details constants (and the stubs llCollisionFilter and llGetCenterOfMass)",
-                "",
-                "llRequestUserKey llIsFriend llGetInventoryAcquireTime llSetAgentRot llMapBeacon llSignRSA llVerifyRSA llGetVisualParams llGetAttachedListFiltered " +
-                "llFindNotecardTextCount llFindNotecardTextSync llGetNotecardLineSync llCollisionFilter llGetCenterOfMass",
-                "OBJECT_ACCOUNT_LEVEL OBJECT_ANIMATED_COUNT OBJECT_ANIMATED_SLOTS_AVAILABLE OBJECT_ATTACHED_SLOTS_AVAILABLE OBJECT_CREATION_TIME OBJECT_GROUP_TAG " +
-                "OBJECT_LINK_NUMBER OBJECT_LOCKED OBJECT_MASS OBJECT_MATERIAL OBJECT_OMEGA OBJECT_PERMS OBJECT_PERMS_COMBINED OBJECT_PRIM_COUNT OBJECT_REZ_TIME " +
-                "OBJECT_SCALE OBJECT_SELECT_COUNT OBJECT_SIT_COUNT OBJECT_TEMP_ATTACHED OBJECT_TEXT OBJECT_TEXT_ALPHA OBJECT_TEXT_COLOR OBJECT_TOTAL_INVENTORY_COUNT " +
-                "OBJECT_UNKNOWN_DETAIL OBJECT_VOLUME_DETECT AGENT_AUTOMATED AGENT_AUTOPILOT AGENT_BY_LEGACY_NAME AGENT_BY_USERNAME " +
-                "AGENT_FLOATING_VIA_SCRIPTED_ATTACHMENT ATTACH_ANY_HUD BEACON_MAP CHANGED_RENDER_MATERIAL CLICK_ACTION_DISABLED CLICK_ACTION_IGNORE DATA_RESERVED_0 " +
-                "FILTER_FLAGS FILTER_FLAG_HUDS FILTER_INCLUDE HTTP_ACCEPT HTTP_BODY_TRUNCATED HTTP_EXTENDED_ERROR HTTP_USER_AGENT INVENTORY_SETTING LAND_BRUSH_LARGE " +
-                "LAND_BRUSH_MEDIUM LAND_BRUSH_SMALL MASK_COMBINED NAK PASS_ALWAYS PASS_IF_NOT_HANDLED PASS_NEVER PAYMENT_INFO_ON_FILE PAYMENT_INFO_USED " +
-                "PERMISSION_PRIVILEGED_LAND_ACCESS PRIM_CLICK_ACTION PRIM_PROJECTOR PRIM_SCULPT_FLAG_ANIMESH PRIM_SCULPT_TYPE_MASK PRIM_SCULPT_TYPE_MESH " +
+                "llGetInventoryAcquireTime",
+                "OBJECT_ATTACHED_SLOTS_AVAILABLE OBJECT_LOCKED OBJECT_SELECT_COUNT " +
+                "AGENT_AUTOMATED AGENT_AUTOPILOT AGENT_BY_LEGACY_NAME AGENT_BY_USERNAME " +
+                "AGENT_FLOATING_VIA_SCRIPTED_ATTACHMENT CHANGED_RENDER_MATERIAL " +
+                "HTTP_ACCEPT HTTP_BODY_TRUNCATED HTTP_EXTENDED_ERROR HTTP_USER_AGENT " +
+                "MASK_COMBINED PASS_ALWAYS PASS_IF_NOT_HANDLED PASS_NEVER " +
+                "PERMISSION_PRIVILEGED_LAND_ACCESS PRIM_PROJECTOR PRIM_SCULPT_FLAG_ANIMESH PRIM_SCULPT_TYPE_MASK PRIM_SCULPT_TYPE_MESH " +
                 "STATUS_DIE_AT_NO_ENTRY VEHICLE_FLAG_BLOCK_INTERFERENCE",
                 ""),
             new ParityGroup(
@@ -152,16 +141,6 @@ namespace Halcyon.Scripting.Tests
                 "PRIM_MEDIA_MAX_HEIGHT_PIXELS PRIM_MEDIA_MAX_URL_LENGTH PRIM_MEDIA_MAX_WHITELIST_COUNT PRIM_MEDIA_MAX_WHITELIST_SIZE PRIM_MEDIA_MAX_WIDTH_PIXELS " +
                 "PRIM_MEDIA_PARAM_MAX",
                 ""),
-            new ParityGroup(
-                "S2-1",
-                "Linkset data (llLinksetData*, linkset_data, LINKSETDATA_*)",
-                "",
-                "llLinksetDataAvailable llLinksetDataCountFound llLinksetDataCountKeys llLinksetDataDelete llLinksetDataDeleteFound llLinksetDataDeleteProtected " +
-                "llLinksetDataFindKeys llLinksetDataListKeys llLinksetDataRead llLinksetDataReadProtected llLinksetDataReset llLinksetDataWrite " +
-                "llLinksetDataWriteProtected",
-                "LINKSETDATA_DELETE LINKSETDATA_EMEMORY LINKSETDATA_ENOKEY LINKSETDATA_EPROTECTED LINKSETDATA_MULTIDELETE LINKSETDATA_NOTFOUND LINKSETDATA_NOUPDATE " +
-                "LINKSETDATA_OK LINKSETDATA_RESET LINKSETDATA_UPDATE",
-                "linkset_data"),
             new ParityGroup(
                 "S2-2",
                 "Damage and health (llAdjustDamage, llDamage, llDetectedDamage, llGetHealth, llSetDamage which is a stub today, on_damage, on_death, final_damage, DAMAGE_TYPE_*, DAMAGEABLE, COMBAT_*)",

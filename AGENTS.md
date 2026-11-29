@@ -163,6 +163,8 @@ library inventory), not build output; `database/` holds the MySQL schema dumps.
     itself (a notecard capability stores notecards only, a script capability scripts only) and looks the object up before asking a permission test that reads a zero object
     as "the agent's inventory" (`CanEditNotecard`): a zero ID finds no object, so it never reaches the test. Never log a notecard's text, an embedded item's name or an asset's bytes: IDs and exception types.
 
+16. **A version number rises only for released code** (the owner's rule, 2026-11-29). Version numbers (the compiler-output version, a schema or upgrade script's number and a major's line in `database/upgrades/majors.toml`, a format's version byte, a versioned asset or settings id) exist so that data written by a *released* build is read by the next one. Something that was only ever built and tested locally is not that data: while a version is unreleased, change what it means in place and update its golden hashes, fixtures and docs, and reset the local data (a developer's database, cache and grid volumes) instead of adding a new step, version or id, keeping a shim for the old one, or writing an upgrade note for a state no release ever held. The last release is the git tag `v0.9.45`: what exists in it is released; what does not is not. (ADR 0047's rolling-upgrade rules bind from the first 10.0 release onward.)
+
 ## Canaries for operator tooling
 
 The website toolkit most grids use reads and writes the database, serves region

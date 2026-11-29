@@ -117,11 +117,12 @@ namespace Halcyon.Scripting.Tests
         }
 
         /// <summary>Compiles the source (it must compile), runs its state_entry in the host and returns the interpreter, whose globals are the results.</summary>
-        protected Interpreter Run(SceneObjectPart host, string source, UUID? item = null)
+        protected Interpreter Run(SceneObjectPart host, string source, UUID? item = null, int programVersion = 0)
         {
             var errors = new Errors();
             CompiledScript script = new MCompilerFrontend(errors).Compile(source);
             Assert.That(script, Is.Not.Null, string.Join("; ", errors.Messages));
+            script.CompilerOutputVersion = programVersion;   // 0 is the current compiler's, as a program the loader did not load; a test of an older program's constants says which
 
             var api = new LSLSystemAPI(Engine, host, host.LocalId, item ?? UUID.Random());
             var shim = new SyscallShim(call => { });
@@ -137,9 +138,10 @@ namespace Halcyon.Scripting.Tests
         }
 
         /// <summary>An API bound to a script that does nothing, for calling a function directly with an argument no script could build.</summary>
-        protected LSLSystemAPI ApiFor(SceneObjectPart host)
+        protected LSLSystemAPI ApiFor(SceneObjectPart host, int programVersion = 0)
         {
             CompiledScript script = new MCompilerFrontend(new Errors()).Compile("default { state_entry() { } }");
+            script.CompilerOutputVersion = programVersion;
             var api = new LSLSystemAPI(Engine, host, host.LocalId, UUID.Random());
             var shim = new SyscallShim(call => { });
             shim.SystemAPI = api;

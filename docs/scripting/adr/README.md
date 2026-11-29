@@ -8,3 +8,4 @@ Numbers are local to this series, which has no gaps. Cite a record from anywhere
 | --- | --- | --- | --- |
 | 0001 | [System.Text.Json replaces LitJson for the LSL JSON functions, and the odd results go with it](0001-system-text-json-for-lsl-json.md) | Accepted | 2026-11-14 |
 | 0002 | [`iwStringCodec` AES becomes authenticated encryption; old ciphertext stays readable](0002-authenticated-encryption-for-iwstringcodec-aes.md) | Implemented 2026-11-16, amended the same day (version marker is the suffix `:HAL2`) | 2026-11-16 |
+| 0003 | [Linkset data: a store per linkset, kept with its root in one compact format, travelling with the object](0003-linkset-data.md) | Accepted | 2026-11-29 |
