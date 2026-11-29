@@ -643,5 +643,8 @@ namespace Halcyon.Phlox.Glue
         int llLinksetDataCountFound(string pattern);
         int llLinksetDataAvailable();
         void llLinksetDataReset();
+        float llGetCameraAspect();
+        float llGetCameraFOV();
+        Vector3 llWorldPosToHUD(Vector3 world_pos);
     }
 }

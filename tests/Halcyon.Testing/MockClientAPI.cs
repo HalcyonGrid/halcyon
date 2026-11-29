@@ -224,6 +224,14 @@ namespace Halcyon.Testing
         public event GenericCall2 OnCompleteMovementToRegion;
 
         public event UpdateAgent OnAgentUpdate;
+        public event AgentFOV OnAgentFOV;
+        public event AgentHeightWidth OnAgentHeightWidth;
+
+        /// <summary>Raises what the viewer's AgentFOV message would (a test of the client stack's consumer).</summary>
+        public void RaiseAgentFOV(float verticalAngle) { OnAgentFOV?.Invoke(this, verticalAngle); }
+
+        /// <summary>Raises what the viewer's AgentHeightWidth message would.</summary>
+        public void RaiseAgentHeightWidth(ushort height, ushort width) { OnAgentHeightWidth?.Invoke(this, height, width); }
 
         public event AgentRequestSit OnAgentRequestSit;
 

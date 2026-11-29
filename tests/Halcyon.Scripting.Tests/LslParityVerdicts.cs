@@ -71,13 +71,6 @@ namespace Halcyon.Scripting.Tests
                 "STATUS_DIE_AT_NO_ENTRY VEHICLE_FLAG_BLOCK_INTERFERENCE",
                 ""),
             new ParityGroup(
-                "S1-3",
-                "Camera: llGetCameraAspect, llGetCameraFOV, llWorldPosToHUD",
-                "",
-                "llGetCameraAspect llGetCameraFOV llWorldPosToHUD",
-                "",
-                ""),
-            new ParityGroup(
                 "S1-4",
                 "Rez and derez: llRezObjectWithParams, llGetStartString, llDerezObject, llDetectedRezzer, REZ_*, DEREZ_*, OBJECT_REZZER_KEY (SECURITY: derez)",
                 "",

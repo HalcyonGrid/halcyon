@@ -306,7 +306,9 @@ namespace Halcyon.Region.ClientStack.LindenUDP
         private UUID m_frozenBy = UUID.Zero;
         private string m_frozenByName = String.Empty;
 
-        protected uint m_agentFOVCounter;
+        // The generation counters of the viewer's AgentFOV and AgentHeightWidth messages (a late one does not overwrite a newer).
+        private readonly ViewerGenCounter m_agentFOVCounter = new ViewerGenCounter();
+        private readonly ViewerGenCounter m_agentHeightWidthCounter = new ViewerGenCounter();
 
 
 
@@ -1290,6 +1292,7 @@ namespace Halcyon.Region.ClientStack.LindenUDP
 
         public event PlacesQuery OnPlacesQuery;
         public event AgentFOV OnAgentFOV;
+        public event AgentHeightWidth OnAgentHeightWidth;
 
         public event GrantUserRights OnGrantUserRights;
 
@@ -4964,6 +4967,19 @@ namespace Halcyon.Region.ClientStack.LindenUDP
 
         private bool HandleAgentHeightWidth(IClientAPI sender, Packet Pack)
         {
+            AgentHeightWidthPacket sizePacket = (AgentHeightWidthPacket)Pack;
+
+            // A message that names another avatar or session is not this viewer's: dropped, and nothing of it is logged (a session id is a credential).
+            if (sizePacket.AgentData.AgentID != AgentId || sizePacket.AgentData.SessionID != SessionId)
+                return false;
+
+            if (m_agentHeightWidthCounter.TakeIfNewer(sizePacket.HeightWidthBlock.GenCounter))
+            {
+                // The numbers are the viewer's own and unchecked here: the presence holds them to ViewerCameraSettings' bounds.
+                AgentHeightWidth handlerAgentHeightWidth = OnAgentHeightWidth;
+                if (handlerAgentHeightWidth != null)
+                    handlerAgentHeightWidth(this, sizePacket.HeightWidthBlock.Height, sizePacket.HeightWidthBlock.Width);
+            }
             return true;
         }
 
@@ -5004,9 +5020,11 @@ namespace Halcyon.Region.ClientStack.LindenUDP
         {
             AgentFOVPacket fovPacket = (AgentFOVPacket)Pack;
 
-            if (fovPacket.FOVBlock.GenCounter > m_agentFOVCounter)
+            if (fovPacket.AgentData.AgentID != AgentId || fovPacket.AgentData.SessionID != SessionId)
+                return false;
+
+            if (m_agentFOVCounter.TakeIfNewer(fovPacket.FOVBlock.GenCounter))
             {
-                m_agentFOVCounter = fovPacket.FOVBlock.GenCounter;
                 AgentFOV handlerAgentFOV = OnAgentFOV;
                 if (handlerAgentFOV != null)
                 {
