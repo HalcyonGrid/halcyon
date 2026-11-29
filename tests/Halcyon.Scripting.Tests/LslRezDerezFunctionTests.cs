@@ -286,6 +286,7 @@ namespace Halcyon.Scripting.Tests
 
             SceneObjectGroup rezzed = Rezzed(RezWith(api, "thing", 7, new Vector3(0f, 0f, 1f), 1, 2f, 1f, 10, "thud", 0.5f, 9, whoosh.ToString(), 2f, 1, 1, ScriptBaseClass.REZ_FLAG_PHYSICAL, 11, new Vector3(1f, 1f, 0f)));
 
+            Assert.That(System.Threading.SpinWait.SpinUntil(() => rezzed.RootPart.AngularVelocity.Length() > 0f, 5000), Is.True, "the physics thread took the spin");
             Assert.That(rezzed.RootPart.AngularVelocity.Z, Is.EqualTo(2f).Within(0.01f).Or.EqualTo(2f * 1f).Within(0.01f));
             Assert.That(rezzed.RootPart.CollisionSound, Is.EqualTo(thud), "a sound by the name of an item of the rezzing prim");
             Assert.That(rezzed.RootPart.CollisionSoundVolume, Is.EqualTo(0.5f));
@@ -546,6 +547,49 @@ namespace Halcyon.Scripting.Tests
 
             LSLList standing = asker.llGetObjectDetails(id.ToString(), new LSLList(new object[] { ScriptBaseClass.OBJECT_REZZER_KEY }));
             Assert.That(standing.Data.Single().ToString(), Is.EqualTo(UUID.Zero.ToString()), "not sitting: none (the wiki is silent)");
+        }
+
+        // ---------------------------------------------------------------- REZ_OMEGA is bounded as each case computes the spin (review finding A2)
+
+        [Test]
+        public void ASpinOnANonPhysicalObjectIsBoundedAlthoughItsGainIsIgnoredThere()
+        {
+            var (rezzer, api) = Rezzer();
+
+            // a non-physical object spins at axis * spin whatever the gain is (unless it is 0): a tiny gain must not hide a huge axis
+            SceneObjectGroup rezzed = Rezzed(RezWith(api, "thing", 7, new Vector3(1e6f, 0f, 0f), 1, 100.0f, 1e-8f));
+
+            Assert.That(System.Threading.SpinWait.SpinUntil(() => rezzed.RootPart.AngularVelocity.Length() > 0f, 5000), Is.True, "it still spins (the physics thread takes it a moment after the rez)");
+            Assert.That(rezzed.RootPart.AngularVelocity.Length(), Is.LessThanOrEqualTo(LSLSystemAPI.MaxRezSpin + 0.01f));
+        }
+
+        [Test]
+        public void ASpinOnAPhysicalObjectIsBoundedWithItsGainMultipliedIn()
+        {
+            var (rezzer, api) = Rezzer();
+
+            SceneObjectGroup rezzed = Rezzed(RezWith(api, "thing", 1, ScriptBaseClass.REZ_FLAG_PHYSICAL, 7, new Vector3(1e6f, 0f, 0f), 1, 100.0f, 1e6f));
+            Assert.That(System.Threading.SpinWait.SpinUntil(() => rezzed.RootPart.AngularVelocity.Length() > 0f, 5000), Is.True, "the physics thread took the spin");
+
+            Assert.That(rezzed.RootPart.AngularVelocity.Length(), Is.LessThanOrEqualTo(LSLSystemAPI.MaxRezSpin + 0.01f));
+        }
+
+        // BoundSpin(axis length, spin, gain, physical): what llTargetOmega computes is |axis| * spin * gain for a physical object and |axis| * spin for any other (gain only matters there when it is 0)
+        [TestCase(1f, 3f, 1f, false, 3f)]
+        [TestCase(1f, 3f, 0.5f, false, 3f)]          // the gain is ignored off physics
+        [TestCase(1f, 3f, 0.5f, true, 3f)]           // the spin is not touched when the product is inside the bound: the call multiplies the gain itself
+        [TestCase(1f, -200f, 1f, false, -100f)]
+        [TestCase(1e6f, 100f, 1e-8f, false, 1e-4f)]  // a huge axis with a tiny gain: the spin is cut so that |axis| * spin is 100
+        [TestCase(1e6f, 100f, 1e6f, true, 1e-10f)]
+        [TestCase(1f, 100f, 1e6f, true, 1e-4f)]
+        [TestCase(1f, 100f, 0f, true, 100f)]
+        public void TheSpinIsCutSoThatTheSpeedTheCallComputesNeverExceedsTheBound(float axisLength, float spin, float gain, bool physical, float expectedSpin)
+        {
+            float bounded = LSLSystemAPI.BoundSpin(axisLength, spin, gain, physical);
+
+            Assert.That(bounded, Is.EqualTo(expectedSpin).Within(Math.Abs(expectedSpin) * 1e-3f + 1e-6f));
+            double speed = axisLength * Math.Abs((double)bounded) * (physical ? Math.Abs(gain) : (gain == 0f ? 0.0 : 1.0));
+            Assert.That(speed, Is.LessThanOrEqualTo(LSLSystemAPI.MaxRezSpin * 1.001));
         }
 
         // ---------------------------------------------------------------- llDerezObject: the permission table

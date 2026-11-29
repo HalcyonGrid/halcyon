@@ -114,12 +114,17 @@ namespace Halcyon.Scripting
             if (set.HasOmega)
             {
                 LSL_Vector axis = set.OmegaLocal ? set.OmegaAxis : set.OmegaAxis * Quaternion.Inverse(group.GroupRotation);
-                float spin = Math.Clamp(set.OmegaSpin, -MaxRezSpin, MaxRezSpin);
-                float gain = Math.Clamp(set.OmegaGain, -MaxRezSpin, MaxRezSpin);
-                float speed = axis.Length() * Math.Abs(spin) * Math.Abs(gain);
-                if (speed > MaxRezSpin)
-                    spin *= MaxRezSpin / speed;   // the physical case multiplies the three: never more than the engine's bound
-                PrimTargetOmega(root, axis, spin, gain);
+                JoltPrim spinActor = root.PhysActor;
+                bool spinsPhysically = spinActor != null && spinActor.IsPhysical;   // the test PrimTargetOmega makes, at the same moment
+                float spin = BoundSpin(axis.Length(), set.OmegaSpin, set.OmegaGain, spinsPhysically);
+                if (!spinsPhysically && (set.Flags & ScriptBaseClass.REZ_FLAG_PHYSICAL) != 0)
+                {
+                    // asked to be physical and the physics thread has not made it so yet: it may be when llTargetOmega looks, so the smaller of the two bounds holds in either case
+                    float other = BoundSpin(axis.Length(), set.OmegaSpin, set.OmegaGain, true);
+                    if (Math.Abs(other) < Math.Abs(spin))
+                        spin = other;
+                }
+                PrimTargetOmega(root, axis, spin, set.OmegaGain);
             }
 
             if (set.HasLockAxes)
@@ -137,6 +142,19 @@ namespace Halcyon.Scripting
                 root.CollisionSound = collide;
                 root.CollisionSoundVolume = Math.Clamp(set.CollideVolume, 0f, 1f);
             }
+        }
+
+        /// <summary>
+        /// The spin <c>REZ_OMEGA</c> may pass to <c>llTargetOmega</c>: cut so that the speed the call computes never exceeds <see cref="MaxRezSpin"/> (the physics engine's own bound). The call computes
+        /// |axis| * spin * gain for a physical object and |axis| * spin for any other, where the gain matters only when it is 0 (it stops the spin), so the bound is worked out for the case that is true.
+        /// </summary>
+        internal static float BoundSpin(float axisLength, float spin, float gain, bool physical)
+        {
+            double factor = physical ? Math.Abs((double)gain) : (gain == 0f ? 0.0 : 1.0);
+            double speed = axisLength * Math.Abs((double)spin) * factor;
+            if (speed <= MaxRezSpin)
+                return spin;
+            return (float)(spin * (MaxRezSpin / speed));
         }
 
         private static LSL_Vector BoundForce(LSL_Vector force)
