@@ -2,6 +2,7 @@ using System;
 using System.Linq;
 using System.Text;
 using Halcyon.Data.MySQL;
+using Halcyon.Framework;
 using Halcyon.Region.Framework.Scenes;
 using LibreMetaverse;
 using NUnit.Framework;

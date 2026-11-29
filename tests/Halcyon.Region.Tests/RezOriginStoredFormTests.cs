@@ -243,7 +243,7 @@ namespace Halcyon.Region.Tests
         [Test]
         public void ThoosaSerializedThroughTheEngineKeepsTheOriginOfEachGroup()
         {
-            Halcyon.Region.Framework.Interfaces.ISerializationEngine engine = new Halcyon.Region.Data.Thoosa.Engines.SerializationEngine();
+            ISerializationEngine engine = new Halcyon.Region.Data.Thoosa.Engines.SerializationEngine();
             SceneObjectGroup g = Group("a", 2);
             UUID rezzer = UUID.Random();
             g.SetRezOrigin(rezzer, "s");

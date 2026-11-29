@@ -213,6 +213,8 @@ CREATE TABLE `prims` (
   `KeyframeAnimation` blob,
   `ServerFlags` int(11) NOT NULL DEFAULT '0',
   `LinksetData` mediumblob,
+  `RezzerKey` binary(16) DEFAULT NULL,
+  `StartString` varbinary(1024) DEFAULT NULL,
   PRIMARY KEY (`UUID`),
   KEY `prims_regionuuid` (`RegionUUID`),
   KEY `prims_scenegroupid` (`SceneGroupID`)
