@@ -418,6 +418,33 @@ namespace Halcyon.Scripting.Tests
             release.Set();
         }
 
+        [Test]
+        public void TheCapOnFetchesInFlightHoldsWhenOwnersAskAtTheSameTime()
+        {
+            var release = new System.Threading.ManualResetEventSlim();
+            int started = 0;
+            ScriptRegionLimits.For(World).Friends.Run = work => new System.Threading.Thread(() => work()) { IsBackground = true }.Start();
+            ScriptRegionLimits.For(World).Friends.Source = owner =>
+            {
+                System.Threading.Interlocked.Increment(ref started);
+                release.Wait(5000);
+                return new UUID[0];
+            };
+            UUID agent = UUID.Random();
+            var owners = Enumerable.Range(0, 200).Select(_ => UUID.Random()).ToList();
+            long start = Environment.TickCount64 + 10;
+            long ticks = 0;
+            ScriptRegionLimits.For(World).Clock = () => start + System.Threading.Interlocked.Add(ref ticks, 1000);   // every look at the clock is a second later: the region's allowance of reads is never the limit
+
+            ScriptFriendsCache cache = ScriptRegionLimits.For(World).Friends;
+            System.Threading.Tasks.Parallel.ForEach(owners, new System.Threading.Tasks.ParallelOptions { MaxDegreeOfParallelism = 16 }, owner => cache.IsFriend(owner, agent));
+            System.Threading.Thread.Sleep(300);
+
+            Assert.That(started, Is.LessThanOrEqualTo(8), "checked and counted in one step");
+            Assert.That(started, Is.GreaterThan(0));
+            release.Set();
+        }
+
         // ---- llSetAgentRot
 
         private (SceneObjectPart host, UUID item) Granted(UUID granter, int mask = 16 /* PERMISSION_TRIGGER_ANIMATION */)
