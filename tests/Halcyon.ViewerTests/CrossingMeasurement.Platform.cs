@@ -26,7 +26,7 @@ namespace Halcyon.IntegrationTests.Viewer
         internal enum PlatformRide { Seated, Standing, Alone }
 
         private const int PlatformChannel = 7062;
-        private const double PlatformHomeX = 226.0, PlatformLane = 104.0;
+        private const double PlatformHomeX = 226.0, PlatformLane = 80.0;   // the harness's own platform: 24 m south of the seed world's (see RezPlatform)
 
         private static readonly Regex StoppedLine = new Regex(@"\[CROSSING\]: [0-9a-f-]{36} object scripts stopped for the crossing at (?<at>[0-9]+)", RegexOptions.Compiled);
         private static readonly Regex RunningLine = new Regex(@"\[CROSSING\]: [0-9a-f-]{36} script running [0-9.]+ ms after its start was requested \(at (?<at>[0-9]+)\)", RegexOptions.Compiled);
@@ -89,16 +89,28 @@ namespace Halcyon.IntegrationTests.Viewer
             }
         }
 
-        private async Task<LibreMetaverse.Primitive> FindPlatform(GodRezObjectTests.Visitor visitor)
+        /// <summary>
+        /// The visitor rezzes the platform itself, with the script of the seed world's platform (<c>ride-platform.lsl</c>) and its description, 2 m by 2 m by 0.4 m at its home on the lane y = 80. The seed world's own platform cannot be used
+        /// here: its owner is the seed's test account, which the harness's grid does not have, and a region refuses an object whose owner it does not know when it crosses a border ("the object's owner is not an account the grid knows"):
+        /// every crossing of it failed in 2 ms and rolled back. The lane is 24 m south of the seed platform's so that the two do not overlap.
+        /// </summary>
+        private async Task<LibreMetaverse.Primitive> RezPlatform(GodRezObjectTests.Visitor visitor)
         {
-            LibreMetaverse.Primitive found = null;
-            await LoginTests.WaitFor(() =>
-            {
-                lock (visitor.Objects)
-                    found = visitor.Objects.Values.FirstOrDefault(p => p.Text != null && p.Text.StartsWith("Ride platform", StringComparison.Ordinal));
-                return found != null;
-            }, "the ride platform to be in view (is the seed world loaded in this region?)");
-            return found;
+            GridClient client = visitor.Viewer.Client;
+            string script = File.ReadAllText(Path.Combine(HalcyonDatabase.RepositoryRoot, "deploy", "compose", "seed", "scripts", "ride-platform.lsl"));
+            const string entry = "        Idle();\n    }\n\n    on_rez";
+            script = script.Replace("\r\n", "\n");
+            Assert.That(script, Does.Contain(entry), "the platform script's state_entry is not the one this fixture adds its ready line to");
+            script = script.Replace(entry, "        Idle();\n        llSay(0, \"ready\");\n    }\n\n    on_rez");
+
+            LibreMetaverse.Primitive box = await GodRezObjectTests.RezBox(visitor.Viewer, visitor.Account);
+            Simulator sim = client.Network.CurrentSim;
+            client.Objects.SetScale(sim, box.LocalID, new Vector3(2f, 2f, 0.4f), false, false);
+            client.Objects.SetPosition(sim, box.LocalID, new Vector3((float)PlatformHomeX, (float)PlatformLane, 25.2f));
+            client.Objects.SetDescription(sim, box.LocalID, "<2.0, 60.0, 1.0>");
+            await Task.Delay(1000);
+            await GodRezObjectTests.InstallScriptInto(visitor, box, script);   // its home is where it is when it starts
+            return box;
         }
 
         private async Task<CrossingRun[]> RideOnce(PlatformRide ride, int repetition)
@@ -109,7 +121,7 @@ namespace Halcyon.IntegrationTests.Viewer
             CrossingRun eastRun = runs[0], westRun = runs[1];
 
             // Seated: 4 m west of the platform's middle, where a rider arrives. Standing: over its middle (it falls the 1.5 m onto it). Alone: well clear of it, 6 m south.
-            string start = ride == PlatformRide.Seated ? "222&104&27" : ride == PlatformRide.Standing ? "226&104&27" : "232&98&27";
+            string start = ride == PlatformRide.Seated ? "222&80&27" : ride == PlatformRide.Standing ? "221&80&27" : "232&74&27";
             ViewerAccount account = await World.CreateReturningAccount();
             GodRezObjectTests.Visitor visitor = await GodRezObjectTests.Visitor.Enter(account, m_nameA, start, client =>
             {
@@ -128,7 +140,7 @@ namespace Halcyon.IntegrationTests.Viewer
                 Assert.That(await EventQueueTap.WaitForSimulator(client, m_nameB), Is.Not.Null, "the viewer did not connect to " + m_nameB + "\n" + World.Logs(m_regionB));
                 await Task.Delay(3000);   // the avatar has landed (on the platform, when standing)
 
-                LibreMetaverse.Primitive platform = await FindPlatform(visitor);
+                LibreMetaverse.Primitive platform = await RezPlatform(visitor);
                 platformId = platform.ID;
                 using (Recorder recorder = new Recorder(client, originX, originY, m_latency) { KeepAvatarSamples = ride == PlatformRide.Standing })
                 using (CrossingWire wire = new CrossingWire(client, recorder.Arrival))
@@ -146,6 +158,21 @@ namespace Halcyon.IntegrationTests.Viewer
                     }
                     else
                     {
+                        if (ride == PlatformRide.Standing)
+                        {
+                            // The platform was rezzed after the avatar landed, 5 m east of it: walk onto its middle (a 0.4 m step) and stand still there.
+                            double walking = recorder.Now;
+                            while (recorder.Now - walking < 12)
+                            {
+                                CrossingSample at = recorder.LastAvatar;
+                                if (at.Region != null && at.X + at.Vx * (recorder.Now - at.T) >= PlatformHomeX - 0.1)
+                                    break;
+                                recorder.Send(true, false, false, 0.0, false);
+                                await Task.Delay(100);
+                            }
+                            recorder.Send(false, false, false, 0.0, false);
+                            await Task.Delay(2500);
+                        }
                         await visitor.Say("go", PlatformChannel);
                     }
                     await LoginTests.WaitFor(() => visitor.HeardStartingWith("Ride platform: off at") != null, "the platform to start");
@@ -169,7 +196,7 @@ namespace Halcyon.IntegrationTests.Viewer
                         }
                         await Task.Delay(100);
                     }
-                    Assert.That(far, Is.True, "the platform never got 25 m into " + m_nameB + "\n" + World.Logs(m_regionA));
+                    Assert.That(far, Is.True, "the platform never got 25 m into " + m_nameB + "\n--- region A ---\n" + World.Logs(m_regionA) + "\n--- region B ---\n" + World.Logs(m_regionB));
                     await Task.Delay(3500);   // the three seconds after the west crossing
 
                     platformSeries = recorder.Vehicle;
