@@ -2089,11 +2089,12 @@ namespace Halcyon.Physics
             float g = Math.Abs(Settings.Instance.Gravity);
             Material primMaterial = prim.JoltProperties.MaterialImpl ?? Material.WOOD;
 
-            if (delta > 0f && delta < RESTITUTION_MIN_SPEED && RestsOnTerrain(prim))
+            Material support = delta > 0f && delta < RESTITUTION_MIN_SPEED ? SupportOf(scene, prim) : null;
+            if (support != null)
             {
                 bool still = _vForces.WithZ(0f).Length() < AT_REST_SPEED;
-                float mu = still ? Material.CombineStaticFriction(primMaterial, Material.GROUND) : Material.CombineDynamicFriction(primMaterial, Material.GROUND);
-                delta = Math.Max(delta - mu * g * JoltScene.TIMESTEP_IN_SECONDS, 0f);
+                float mu = still ? Material.CombineStaticFriction(primMaterial, support) : Material.CombineDynamicFriction(primMaterial, support);
+                delta = Math.Max(delta - mu * g * scene.StepSeconds, 0f);
             }
 
             float restitution = delta >= RESTITUTION_MIN_SPEED ? Material.CombineRestitution(primMaterial, MATERIAL) : 0f;
@@ -2105,7 +2106,7 @@ namespace Halcyon.Physics
             if (onGround)
             {
                 float anchored = (1f + restitution) * mp * Math.Max(delta, 0f) * along;
-                if (_vForces.WithZ(0f).Length() < AT_REST_SPEED && anchored <= MATERIAL.StaticFriction * ma * g * JoltScene.TIMESTEP_IN_SECONDS)
+                if (_vForces.WithZ(0f).Length() < AT_REST_SPEED && anchored <= MATERIAL.StaticFriction * ma * g * scene.StepSeconds)
                 {
                     return;     // held: the prim keeps the solver's result
                 }
@@ -2128,14 +2129,33 @@ namespace Halcyon.Physics
             }
         }
 
-        /// <summary>Whether a prim lies on the terrain (its lowest point within 5 cm of it): the support whose friction a press on the avatar is reduced by.</summary>
-        private bool RestsOnTerrain(JoltPrim prim)
+        /// <summary>
+        /// The material of what a prim rests on, for the friction a press on the avatar is reduced by (the callback sees the step's forces in the prim's speed, not the friction the solver applies
+        /// afterwards): the terrain, or a prim under it that is static or at least as heavy as the prim (a lighter free prim under it is carried along and gives it no hold). Found by a ray down from the
+        /// prim's centre to just under its bottom; the support's own part's material is used where the ray names the part, the pressing prim's is its root's. Null when nothing is under it.
+        /// </summary>
+        private Material SupportOf(JoltScene scene, JoltPrim prim)
         {
-            if (_scene.TerrainChannel == null) return false;
-
             LibreMetaverse.Vector3 at = prim.Position;
-            return at.Z - prim.WorldExtents.Z < _scene.TerrainChannel.CalculateHeightAt(at.X, at.Y) + 0.05f;
+            List<RayHit> hits = new List<RayHit>();
+            scene.World.RayCastAll(PhysUtil.OmvVectorToJolt(at), new System.Numerics.Vector3(0f, 0f, -(prim.WorldExtents.Z + 0.06f)), hits);
+
+            foreach (RayHit hit in hits)
+            {
+                if (hit.Body == prim.Body) continue;
+                if (scene.World.IsTerrain(hit.Body)) return Material.GROUND;
+
+                JoltPrim under = scene.ActorForBody(hit.Body) as JoltPrim;
+                if (under == null || under.ContactFilter.Group != CollisionGroupFlag.Normal) continue;
+                if (under.IsPhysical && !(under.Mass >= prim.Mass)) return null;
+
+                JoltPrim part = under.PartForSubShape(hit.SubShape.Value) ?? under;
+                return part.JoltProperties.MaterialImpl ?? under.JoltProperties.MaterialImpl ?? Material.WOOD;
+            }
+
+            return null;
         }
+
 
         public void Dispose()
         {

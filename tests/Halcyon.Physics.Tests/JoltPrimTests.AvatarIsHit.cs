@@ -235,5 +235,38 @@ namespace Halcyon.Physics.Tests
 
             Assert.That(peak, Is.GreaterThan(1f), "a 100 kg box at 2 m/s carries a 70 kg avatar along: about 1.5 m/s less the foot's first slowing");
         }
+
+        /// <summary>
+        /// A press is reduced by the friction of what the prim rests on, whatever that is (review of brief 79d: it was the terrain alone): a 50 kg box of wood pressed at 600 N is held by its own friction and
+        /// the avatar's grip on a floor of prims as it is on the terrain (it moved the avatar 1.4 m in 2 s on a prim floor).
+        /// </summary>
+        [TestCase("terrain", 0f, 0.05f)]
+        [TestCase("static", 0f, 0.05f)]
+        [TestCase("heavy", 0f, 0.05f)]
+        public void APressIsReducedByTheFrictionOfWhatThePrimRestsOn(string support, float atLeast, float atMost)
+        {
+            float top = Ground;
+            if (support == "static")
+            {
+                top = Ground + 1.5f;
+                AddBox(new Vector3(100f, 128f, Ground + 1.25f), new Vector3(10f, 10f, 0.5f), JoltScene.AddPrimShapeFlags.None, Material.WOOD);
+            }
+            else if (support == "heavy")
+            {
+                top = Ground + 0.5f;
+                AddPhysicalBox(new Vector3(100f, 128f, Ground + 0.25f), new Vector3(10f, 10f, 0.5f), OfDensity(2000f));
+            }
+
+            Seconds(0.5f);
+            JoltCharacter avatar = StandAvatar(MiddleBody, 100f, 128f, top);
+            JoltPrim box = AddPhysicalBox(new Vector3(100f - 0.2f - 0.25f - 0.002f, 128f, top + 0.25f), new Vector3(0.5f, 0.5f, 0.5f), OfDensity(400f));
+            Seconds(0.2f);
+
+            float start = Where(avatar).X;
+            box.AddForce(new Vector3(600f, 0f, 0f), ForceType.ConstantGlobalLinearForce);
+            Seconds(2f);
+
+            Assert.That(Where(avatar).X - start, Is.GreaterThanOrEqualTo(atLeast).And.LessThanOrEqualTo(atMost));
+        }
     }
 }

@@ -460,6 +460,9 @@ namespace Halcyon.Physics
         /// <summary>The length of the step being simulated, in seconds, for the contact callbacks (which run during <see cref="JoltWorld.Step"/>).</summary>
         private volatile float _stepSeconds = TIMESTEP_IN_SECONDS;
 
+        /// <summary>The length of the step just simulated (it is longer in a dilated one): what the avatar's hold and the press's friction are taken over.</summary>
+        internal float StepSeconds { get { return _stepSeconds; } }
+
         /// <summary>
         /// What PhysX did with each contact through its materials and the filter shader's pair
         /// flags, now per contact: the pair's friction (static while the contact holds, dynamic once it slips, <see cref="Material"/>) and restitution, and no response for groups
