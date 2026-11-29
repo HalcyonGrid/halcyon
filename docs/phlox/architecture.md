@@ -71,7 +71,7 @@ A script's saved state is a position in the code the compiler emitted (an instru
   `ScriptLoaderOlderProgramTests`).
 - **The test that keeps the number honest** is `PhloxCompilerOutputGoldenTests` (`tests/Halcyon.Scripting.Tests`): it compiles every `*.lsl` of the golden corpus below with the real compiler, hashes the protobuf form
   of each result and compares one hash over all of them with the committed one for the current version. A compiler change that alters any output fails it ("the compiler's output changed: bump
-  `PhloxConstants.CompilerOutputVersion` and update the golden hash"); the commit that bumps the version adds the new hash beside the old ones. The bump is also the commit that adds fixtures of the version it left (the
+  `PhloxConstants.CompilerOutputVersion` and update the golden hash"); the commit that bumps the version adds the new hash beside the old ones. **A version is raised only for a release** (the owner's rule, 2026-11-29): while a version is unreleased, a change to what the compiler emits updates the golden hash of the current version in place and does not bump it (a developer's local state is reset), so a release holds one step from the last release, not one per change made on the way. The bump is also the commit that adds fixtures of the version it left (the
   programs, runs and states of `CompiledV1`'s kind) if that version is to stay supported: the guard above only covers the versions that have fixtures.
 
 ## Which entries of a list are keys

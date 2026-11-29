@@ -76,7 +76,7 @@ namespace Halcyon.Scripting.Tests
         /// </summary>
         private static readonly string[] KnownConstantValueDifferences =
         {
-            // None since brief 105 batch S1-2 aligned ESTATE_ACCESS_*_ADD/REMOVE and TOUCH_INVALID_FACE (compiler-output version 3).
+            // None since brief 105 batch S1-2 aligned ESTATE_ACCESS_*_ADD/REMOVE and TOUCH_INVALID_FACE (compiler-output version 2).
         };
 
         private sealed class SecondLifeName

@@ -14,7 +14,7 @@ namespace Halcyon.Scripting.Tests
 {
     /// <summary>
     /// Handoff brief 105 batch S1-2, the controller's decisions on constants: the <c>ESTATE_ACCESS_*_ADD/REMOVE</c> values and <c>TOUCH_INVALID_FACE</c> are Second Life's, a program compiled before
-    /// (compiler-output version 2 or older) keeps meaning what it meant, <c>LAND_BRUSH_*</c> exist and <c>llModifyLand</c> maps the brush number to a radius, and
+    /// (compiler-output version 1) keeps meaning what it meant, <c>LAND_BRUSH_*</c> exist and <c>llModifyLand</c> maps the brush number to a radius, and
     /// <c>llXorBase64StringsCorrect</c> xors bytes. Through the real compiler and VM.
     /// </summary>
     [TestFixture]
@@ -126,7 +126,7 @@ namespace Halcyon.Scripting.Tests
         {
             // Version 2 and older inlined 0 to 5; a saved script goes on running on that program (ADR 0047), and 4 and 5 are now ALLOWED_AGENT_ADD and ..._REMOVE for a new one.
             UUID target = UUID.Random();
-            ApiFor(Placed(), programVersion: 2).llManageEstateAccess(legacyNumber, target.ToString());
+            ApiFor(Placed(), programVersion: 1).llManageEstateAccess(legacyNumber, target.ToString());
 
             if (list == "ban")
                 estate.Received(1).EstateBanUser(target, add);
@@ -151,9 +151,9 @@ namespace Halcyon.Scripting.Tests
         }
 
         [Test]
-        public void TheCompilerOutputVersionWasBumpedForTheNewConstants()
+        public void TheCompilerOutputVersionIsPastTheOneARelease09ScriptHolds()
         {
-            Assert.That(PhloxConstants.CompilerOutputVersion, Is.GreaterThanOrEqualTo(3), "a constant is inlined into the program: new values are a new compiler output");
+            Assert.That(PhloxConstants.CompilerOutputVersion, Is.GreaterThanOrEqualTo(2), "a constant is inlined into the program: a 0.9.x script (version 1) holds the old numbers and a script of this build the new ones");
         }
 
         // ---- llModifyLand: the brush number is a size class, not a radius

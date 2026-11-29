@@ -768,7 +768,7 @@ namespace Halcyon.Scripting.Shared.ScriptBase
         public const int AGENT_LIST_PARCEL_OWNER = 2;
         public const int AGENT_LIST_REGION = 4;
 
-        // For llManageEstateAccess: Second Life's bit mask values (compiler-output version 3; versions 1 and 2 inlined 0 to 5: see LSLSystemAPI.LegacyEstateAccessAction).
+        // For llManageEstateAccess: Second Life's bit mask values (compiler-output version 2; version 1 inlined 0 to 5: see LSLSystemAPI.LegacyEstateAccessAction).
         public const int ESTATE_ACCESS_ALLOWED_AGENT_ADD = 4;
         public const int ESTATE_ACCESS_ALLOWED_AGENT_REMOVE = 8;
         public const int ESTATE_ACCESS_ALLOWED_GROUP_ADD = 16;
