@@ -196,6 +196,33 @@ namespace Halcyon.Scripting
             Directory.CreateDirectory(this.CurrentCacheDir);
         }
 
+        /// <summary>The most programs one crossed object's arrival gets ready ahead of its scripts (the rest load as they always did).</summary>
+        internal const int MAX_PREPARED_PER_OBJECT = 32;
+
+        private readonly Queue<UUID> _outstandingPrepare = new Queue<UUID>();
+
+        /// <summary>
+        /// Asks the loader to get the programs of the script assets ready (handoff brief 109): a crossed object has arrived and its scripts will be asked to load once it is in the region, which is
+        /// after the time it takes to build it into the scene. A program that is not loaded, not recently unloaded and not on disk is read and compiled now, and one that is on disk is read now, so that
+        /// the load finds it in the cache of unloaded programs instead of doing that work then. Only asks: the work is the loader's, on its own thread.
+        /// </summary>
+        public void PostPrepareRequest(IEnumerable<UUID> assetIds)
+        {
+            int count = 0;
+            lock (_outstandingPrepare)
+            {
+                foreach (UUID assetId in assetIds)
+                {
+                    if (assetId == UUID.Zero || ++count > MAX_PREPARED_PER_OBJECT)
+                        continue;
+                    _outstandingPrepare.Enqueue(assetId);
+                }
+            }
+
+            if (count > 0)
+                _workArrived();
+        }
+
         public void PostLoadUnloadRequest(LoadUnloadRequest req)
         {
             lock (_outstandingLoadUnloadRequests)
@@ -208,6 +235,9 @@ namespace Halcyon.Scripting
 
         public WorkStatus DoWork()
         {
+            //programs to get ready ahead of their scripts? (before the loads, which they are for)
+            bool prepareStatus = CheckAndPrepareProgram();
+
             //do we have outstanding unload requests?
             bool lrqStatus = CheckAndPerformLoadUnloadRequest();
 
@@ -219,7 +249,7 @@ namespace Halcyon.Scripting
 
             return new WorkStatus
             {
-                WorkWasDone = lrqStatus || compStatus || byteCodeReqStatus,
+                WorkWasDone = prepareStatus || lrqStatus || compStatus || byteCodeReqStatus,
                 WorkIsPending = this.WorkIsPending(), 
                 NextWakeUpTime = UInt64.MaxValue
             };
@@ -279,6 +309,58 @@ namespace Halcyon.Scripting
         internal int ReferenceCount(UUID assetId, int version)
         {
             return _loadedScripts.TryGetValue(new ProgramKey(assetId, version), out LoadedScript loaded) ? loaded.RefCount : 0;
+        }
+
+        private bool CheckAndPrepareProgram()
+        {
+            UUID assetId;
+            lock (_outstandingPrepare)
+            {
+                if (_outstandingPrepare.Count == 0)
+                    return false;
+                assetId = _outstandingPrepare.Dequeue();
+            }
+
+            try
+            {
+                this.PrepareProgram(assetId);
+            }
+            catch (Exception e) when (!(e is OutOfMemoryException))
+            {
+                // Only a head start: the script loads as it always did, and says why it cannot. IDs and the exception's type.
+                _log.DebugFormat("[Phlox]: Preparing the program of script asset {0} failed ({1}); it loads when the script does", assetId, e.GetType().Name);
+            }
+
+            return true;
+        }
+
+        /// <summary>
+        /// A program the scripts of an arriving object will want. In memory (loaded, or recently unloaded): nothing to do. On disk: read into the cache of unloaded programs, which is where a load looks
+        /// before it looks at the disk. Nowhere: fetched and compiled as a load would (<see cref="AssetReceived"/>, <see cref="CheckAndCompileScript"/>), with no request waiting on it, so that the
+        /// program ends in that cache; a load that comes while the asset is being fetched joins the wait (<see cref="AddAssetWait"/>) and gets the same compile.
+        /// </summary>
+        private void PrepareProgram(UUID assetId)
+        {
+            ProgramKey key = new ProgramKey(assetId, PhloxConstants.CompilerOutputVersion);
+            if (_loadedScripts.ContainsKey(key) || _unloadedScriptCache.Contains(key))
+                return;
+
+            if (this.ScriptIsCached(assetId))
+            {
+                CompiledScript fromDisk = this.LoadScriptFromDisk(assetId);
+                fromDisk.CompilerOutputVersion = PhloxConstants.CompilerOutputVersion;
+                _unloadedScriptCache.Add(key, fromDisk);
+                return;
+            }
+
+            lock (_assetAndCompileLock)
+            {
+                if (_waitingForAssetServer.ContainsKey(assetId))
+                    return;     // a load is already waiting on it
+                _waitingForAssetServer.Add(assetId, new List<LoadUnloadRequest>());
+            }
+
+            _assetCache.GetAsset(assetId, delegate(UUID i, AssetBase a) { this.AssetReceived(0, UUID.Zero, i, a); }, AssetRequestInfo.InternalRequest());
         }
 
         private bool CheckAndCompileScript()
@@ -342,7 +424,15 @@ namespace Halcyon.Scripting
                         this.BeginScriptRun(request, comp);
                     }
 
-                    _loadedScripts[ProgramKey.Of(comp)] = new LoadedScript { Script = comp, RefCount = loadedScript.Requests.Count };
+                    if (loadedScript.Requests.Count == 0)
+                    {
+                        // Compiled ahead of its scripts (PrepareProgram): nothing runs it yet, and it waits where a program no script holds waits, for the load.
+                        _unloadedScriptCache.Add(ProgramKey.Of(comp), comp);
+                    }
+                    else
+                    {
+                        _loadedScripts[ProgramKey.Of(comp)] = new LoadedScript { Script = comp, RefCount = loadedScript.Requests.Count };
+                    }
                 }
                 else
                 {
@@ -731,6 +821,16 @@ namespace Halcyon.Scripting
                 }
                 else
                 {
+                    //the asset was read and is waiting for its compile: the load joins that compile (one compile for the asset, not a second read and a second compile)
+                    foreach (LoadedAsset waitingToCompile in _waitingForCompilation)
+                    {
+                        if (waitingToCompile.AssetId == scriptAssetId)
+                        {
+                            waitingToCompile.Requests.Add(lrq);
+                            return false;
+                        }
+                    }
+
                     //no one waiting for this asset yet, create a new entry
                     _waitingForAssetServer.Add(scriptAssetId, new List<LoadUnloadRequest>() { lrq });
                     return true;
@@ -1012,6 +1112,14 @@ namespace Halcyon.Scripting
             lock (_outstandingLoadUnloadRequests)
             {
                 if (_outstandingLoadUnloadRequests.Count > 0 || _waitingForCompilation.Count > 0)
+                {
+                    return true;
+                }
+            }
+
+            lock (_outstandingPrepare)
+            {
+                if (_outstandingPrepare.Count > 0)
                 {
                     return true;
                 }

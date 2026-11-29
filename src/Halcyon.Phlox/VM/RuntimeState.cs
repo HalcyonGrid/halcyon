@@ -115,6 +115,9 @@ namespace Halcyon.Phlox.VM
         /// </summary>
         public UInt64 TimerLastScheduledOn;
 
+        /// <summary>For a state restored from one captured while the script was stopped for a crossing: the milliseconds it had been stopped when it was captured (0 for any other). Handoff brief 109.</summary>
+        public int StoppedAtCaptureMilliseconds;
+
         /// <summary>
         /// Interval of the set timer in ms
         /// </summary>
@@ -296,6 +299,7 @@ namespace Halcyon.Phlox.VM
             NextWakeup = 0;
             StateCapturedOn = 0;
             TimerLastScheduledOn = 0;
+            StoppedAtCaptureMilliseconds = 0;
             TimerInterval = 0;
             RunningEvent = null;
             PermsGranter = String.Empty;

@@ -668,6 +668,8 @@ namespace Halcyon.Region.CoreModules.ServiceConnectors.Interregion
                 // The number of parts is checked on the serialised form, before any part is built (handoff brief 64 stage b, item 5).
                 sog = engine.SceneObjectSerializer.DeserializeGroupFromBytes(message.Sog, RemoteObjectRules.MaxParts);
                 sog.TimeReceived = createTime;
+                // How long the sender had the object's scripts stopped when it wrote the message; this region adds its own time from here to the scripts' load (handoff brief 109).
+                sog.ScriptsStoppedByCrossing = Halcyon.Region.Framework.CrossingStop.From(message.SuspendedMilliseconds, System.Diagnostics.Stopwatch.GetTimestamp());
                 sog.NonceID = nonceID;
             }
             catch (InvalidDataException ex)

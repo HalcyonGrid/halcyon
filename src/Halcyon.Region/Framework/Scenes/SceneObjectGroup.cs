@@ -602,6 +602,18 @@ namespace Halcyon.Region.Framework.Scenes
         public ulong TimeReceived { get; set; }
 
         /// <summary>
+        /// For an object received from another region, how long its scripts had been stopped when the sender wrote its message, and when this region received it (null for an object that did not
+        /// cross, or whose sender does not say): the time the scripts' timers are given back (handoff brief 109, <see cref="CrossingStop"/>). Set before the object's scripts are started.
+        /// </summary>
+        public CrossingStop? ScriptsStoppedByCrossing { get; set; }
+
+        /// <summary>The <see cref="System.Diagnostics.Stopwatch"/> timestamp of <see cref="StartTransit"/> (0 when the group is not in transit): the start of the time its scripts are stopped.</summary>
+        public long TransitStartedTimestamp
+        {
+            get { return Interlocked.Read(ref m_transitStartedTimestamp); }
+        }
+
+        /// <summary>
         /// Whether this group was created by a region crossing
         /// </summary>
         public bool FromCrossing
@@ -2195,6 +2207,7 @@ namespace Halcyon.Region.Framework.Scenes
             SceneObjectGroup dupe = (SceneObjectGroup)MemberwiseClone();
             dupe.m_InTransition = 0;
             dupe.m_isBackedUp = false;
+            dupe.ScriptsStoppedByCrossing = null;   // the stop belongs to the one arrival that set it: a copy (a crossing inside this process) carries none
 
             // The MemberwiseClone() above is a shallow copy. All of the object references from the old SOG need new instances.
             dupe.m_childParts = new GroupPartsCollection();

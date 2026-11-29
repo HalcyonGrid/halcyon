@@ -83,6 +83,14 @@ namespace Halcyon.Phlox.Serialization
         [ProtoMember(22)]
         public int CompilerOutputVersion;
 
+        /// <summary>
+        /// For a state captured while the script was stopped for a crossing: the milliseconds it had been stopped when it was captured (0, and so not written, for any other state). An optional, additive
+        /// field a previous minor ignores (handoff brief 109, ADR 0047 point 3; AGENTS.md rule 16: added in place, as nothing that carries it has been released). The region entered takes it from the
+        /// time the sender says the script was stopped, to count the time after the capture only, which is what the timer's own clock has not counted.
+        /// </summary>
+        [ProtoMember(23)]
+        public int StoppedAtCaptureMilliseconds;
+
         public SerializedRuntimeState()
         {
         }
@@ -138,6 +146,11 @@ namespace Halcyon.Phlox.Serialization
             serState.TimerLastScheduledOn = Util.Clock.TickCountToDateTime(state.TimerLastScheduledOn, tickCountNow);
 
             serState.TimerInterval = state.TimerInterval;
+
+            // A script stopped for a crossing records the instant it was stopped (the scheduler does, in StateCapturedOn); how long ago that was is the time already passed that the
+            // timer's own wait (StateCapturedOn - TimerLastScheduledOn, taken at the capture) counts.
+            if ((state.LocalDisable & VM.RuntimeState.LocalDisableFlag.CrossingWait) != 0 && state.StateCapturedOn != 0 && tickCountNow > state.StateCapturedOn)
+                serState.StoppedAtCaptureMilliseconds = (int)Math.Min((UInt64)int.MaxValue, tickCountNow - state.StateCapturedOn);
             serState.RunningEvent = SerializedPostedEvent.FromPostedEvent(state.RunningEvent);
             serState.ActiveListens = new Dictionary<int, VM.ActiveListen>(state.ActiveListens);
             serState.StartParameter = state.StartParameter;
@@ -215,6 +228,7 @@ namespace Halcyon.Phlox.Serialization
 
             state.TimerLastScheduledOn = (UInt64)relativeTimerLastScheduledOn;
             state.TimerInterval = this.TimerInterval;
+            state.StoppedAtCaptureMilliseconds = this.StoppedAtCaptureMilliseconds;
 
             if (this.RunningEvent != null)
             {
