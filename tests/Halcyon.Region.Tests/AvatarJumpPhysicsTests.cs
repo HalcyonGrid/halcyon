@@ -15,6 +15,7 @@ namespace Halcyon.Region.Tests
     /// Before this the key also gave an old 8 m/s impulse that Jump's own guard then refused to add to: a jump of about 3 m.
     /// </summary>
     [TestFixture]
+    [NonParallelizable]   // the region gravity of the physics is one setting for the process; one test changes it
     public class AvatarJumpPhysicsTests
     {
         private Scene m_scene;
@@ -39,6 +40,7 @@ namespace Halcyon.Region.Tests
         [TearDown]
         public void TearDown()
         {
+            Halcyon.Physics.Settings.Instance.Gravity = -9.8f;
             SceneHelper.TearDownScene(m_scene);
         }
 
@@ -142,6 +144,34 @@ namespace Halcyon.Region.Tests
             Assert.That(apex, Is.EqualTo(DesignedRise).Within(0.01f), "the same rise while walking");
             Assert.That(atApex.Y - start.Y, Is.GreaterThan(0.05f), "it moved along the heading (+Y)");
             Assert.That(Math.Abs(atApex.X - start.X), Is.LessThan(0.02f), "and not sideways");
+        }
+
+        /// <summary>The jump follows the body and the world: the apex is half the hip height of the avatar's shape, whatever the region's gravity (the take-off is sqrt(2 g x 0.5 L)).</summary>
+        [TestCase((byte)0, (byte)0, -9.8f, 0f)]
+        [TestCase((byte)127, (byte)127, -9.8f, 60f)]
+        [TestCase((byte)255, (byte)255, -9.8f, 0f)]
+        [TestCase((byte)255, (byte)255, -9.8f, -60f)]
+        [TestCase((byte)0, (byte)0, -4.9f, 0f)]
+        [TestCase((byte)127, (byte)127, -4.9f, 0f)]
+        [TestCase((byte)255, (byte)255, -4.9f, 60f)]
+        [TestCase((byte)127, (byte)127, -19.6f, 0f)]
+        [TestCase((byte)0, (byte)255, -19.6f, 60f)]
+        [TestCase((byte)255, (byte)0, -3.7f, 0f)]
+        public void TheApexIsHalfTheHipHeightOfTheBodyWhateverTheRegionsGravity(byte height, byte legs, float gravity, float pitch)
+        {
+            byte[] sliders = AvatarAppearance.GetDefaultVisualParams();
+            sliders[AvatarBody.BodyHeight] = height;
+            sliders[AvatarBody.LegLength] = legs;
+            m_presence.Appearance = new AvatarAppearance(UUID.Zero, null, null, sliders);
+            Halcyon.Physics.Settings.Instance.Gravity = gravity;
+            float hip = AvatarBody.HipHeight(sliders);
+            Assert.That(m_presence.AvatarHipHeight, Is.EqualTo(hip).Within(1e-4f), "the presence has the hip height of the sliders");
+
+            Jump(AgentManager.ControlFlags.AGENT_CONTROL_UP_POS, Pose(0f, pitch), false, out float apex, out float horizontal, out _, out _);
+
+            TestContext.Out.WriteLine("BODYJUMP height " + height + " legs " + legs + " g " + gravity + " pitch " + pitch + ": hip " + hip + " apex " + apex + " designed " + (0.5f * hip));
+            Assert.That(apex, Is.EqualTo(0.5f * hip).Within(0.01f), "half the hip height");
+            Assert.That(horizontal, Is.LessThanOrEqualTo(0.01f), "straight up");
         }
     }
 }
