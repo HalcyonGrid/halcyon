@@ -68,6 +68,9 @@ namespace Halcyon.Physics
 
         private readonly ConcurrentQueue<AvatarHit> _avatarHits = new ConcurrentQueue<AvatarHit>();
 
+        /// <summary>The strongest hit of each avatar and prim in the step, kept between steps so that a contact that lasts allocates nothing (simulation thread only).</summary>
+        private readonly Dictionary<(JoltCharacter, JoltPrim), AvatarHit> _strongestAvatarHits = new Dictionary<(JoltCharacter, JoltPrim), AvatarHit>();
+
         /// <summary>Whether a prim's hit moves an avatar at all; a test may turn it off to see what the exchange changes.</summary>
         internal bool PrimsMoveAvatars = true;
 
@@ -121,7 +124,8 @@ namespace Halcyon.Physics
         {
             if (_avatarHits.IsEmpty) return;
 
-            Dictionary<(JoltCharacter, JoltPrim), AvatarHit> strongest = new Dictionary<(JoltCharacter, JoltPrim), AvatarHit>();
+            Dictionary<(JoltCharacter, JoltPrim), AvatarHit> strongest = _strongestAvatarHits;
+            strongest.Clear();
             while (_avatarHits.TryDequeue(out AvatarHit hit))
             {
                 (JoltCharacter, JoltPrim) key = (hit.Avatar, hit.Prim);
