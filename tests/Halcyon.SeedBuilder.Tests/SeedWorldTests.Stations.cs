@@ -32,8 +32,8 @@ namespace Halcyon.SeedBuilder.Tests
         [Test]
         public void TheWorldHasTheObjectsOfEveryStationAndNoMore()
         {
-            Assert.That(A.Objects.Count, Is.EqualTo(53), "region A: the contents test box 1, the sign 1, the path 8, the crossing bridge 1 and its sign 1, the ride platform 1 and its sign 1, the post 1, the chair 1, the Hello box 1, the giver 1, the pad 1, the no-copy cube 1, the gallery 15, the wall 10, the physical objects 7, the ramp 1");
-            Assert.That(A.PrimCount, Is.EqualTo(58), "the chair is six prims");
+            Assert.That(A.Objects.Count, Is.EqualTo(56), "region A: the contents test box 1, the sign 1, the path 8, the crossing bridge 1 and its sign 1, the ride platform 1 and its sign 1, the post 1, the chair 1, the Hello box 1, the giver 1, the pad 1, the no-copy cube 1, the gallery 15, the wall 10, the physical objects 10, the ramp 1");
+            Assert.That(A.PrimCount, Is.EqualTo(61), "the chair is six prims");
             Assert.That(B.Objects.Count, Is.EqualTo(45), "region B: the path 6, the crossing bridge 1, the post 1, the sign 1, the pad 1, the Hello box 1, the walk field 34");
             Assert.That(B.PrimCount, Is.EqualTo(52), "the walk field has 34 objects in 41 prims: the corner, the two doorways and the fence are linksets");
         }
@@ -225,14 +225,15 @@ namespace Halcyon.SeedBuilder.Tests
         }
 
         [Test]
-        public void ThePhysicalObjectsAreAStackOfFiveBoxesAndABallNearTheBuildAreaAndABallSixMetresFromTheBorder()
+        public void ThePhysicalObjectsAreAStackOfEightLightBoxesAndABallNearTheBuildAreaAndABallSixMetresFromTheBorder()
         {
             List<SceneObjectGroup> boxes = Named(A, "Physical box ").OrderBy(o => o.RootPart.GroupPosition.Z).ToList();
-            Assert.That(boxes, Has.Count.EqualTo(5));
-            for (int i = 1; i < 5; i++)
+            Assert.That(boxes, Has.Count.EqualTo(8));
+            for (int i = 1; i < 8; i++)
             {
                 Assert.That(boxes[i].RootPart.GroupPosition.X, Is.EqualTo(boxes[0].RootPart.GroupPosition.X), "one stack");
-                Assert.That(boxes[i].RootPart.GroupPosition.Z - boxes[i - 1].RootPart.GroupPosition.Z, Is.EqualTo(1f).Within(0.001), "each box on the one below");
+                Assert.That(boxes[i].RootPart.GroupPosition.Z - boxes[i - 1].RootPart.GroupPosition.Z, Is.EqualTo(0.3f).Within(0.001), "each box on the one below");
+                Assert.That(boxes[i].RootPart.Scale.Z, Is.EqualTo(0.3f).Within(0.001), "a box of 0.3 m: 16 kg of wood, which a person can topple");
             }
 
             SceneObjectGroup ball = Find(A, "Physical ball");
