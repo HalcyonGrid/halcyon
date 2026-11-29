@@ -679,6 +679,9 @@ namespace Halcyon.Phlox.Glue
 				Shim_llLinksetDataCountFound,  //616
 				Shim_llLinksetDataAvailable,  //617
 				Shim_llLinksetDataReset,  //618
+				Shim_llGetCameraAspect,  //619
+				Shim_llGetCameraFOV,  //620
+				Shim_llWorldPosToHUD,  //621
         };
 
         public void SetScriptEventFlags()
@@ -6413,6 +6416,31 @@ namespace Halcyon.Phlox.Glue
         {
 
             self._systemAPI.llLinksetDataReset();
+        }
+
+        static private void Shim_llGetCameraAspect(SyscallShim self)
+        {
+
+            float ret = self._systemAPI.llGetCameraAspect();
+
+            self._interpreter.SafeOperandsPush(ConvToLSLType(ret));
+        }
+
+        static private void Shim_llGetCameraFOV(SyscallShim self)
+        {
+
+            float ret = self._systemAPI.llGetCameraFOV();
+
+            self._interpreter.SafeOperandsPush(ConvToLSLType(ret));
+        }
+
+        static private void Shim_llWorldPosToHUD(SyscallShim self)
+        {
+            Vector3 p0 = ConvToVector(self._interpreter.ScriptState.Operands.Pop());
+
+            Vector3 ret = self._systemAPI.llWorldPosToHUD(p0);
+
+            self._interpreter.SafeOperandsPush(ConvToLSLType(ret));
         }
 
         static private void Shim_llRequestUserKey(SyscallShim self)

@@ -4341,6 +4341,27 @@ namespace Halcyon.Phlox.Types
                 ParamNames = new string[] {},
                 TableIndex = 618
             }},
+            {"llGetCameraAspect", new FunctionSig {
+                FunctionName =  "llGetCameraAspect",
+                ReturnType = VarType.Float,
+                ParamTypes = new VarType[] {},
+                ParamNames = new string[] {},
+                TableIndex = 619
+            }},
+            {"llGetCameraFOV", new FunctionSig {
+                FunctionName =  "llGetCameraFOV",
+                ReturnType = VarType.Float,
+                ParamTypes = new VarType[] {},
+                ParamNames = new string[] {},
+                TableIndex = 620
+            }},
+            {"llWorldPosToHUD", new FunctionSig {
+                FunctionName =  "llWorldPosToHUD",
+                ReturnType = VarType.Vector,
+                ParamTypes = new VarType[] {VarType.Vector},
+                ParamNames = new string[] {"world_pos"},
+                TableIndex = 621
+            }},
      };
 	}
 }
