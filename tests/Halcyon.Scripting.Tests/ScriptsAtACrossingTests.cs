@@ -1,0 +1,231 @@
+using System;
+using System.Collections.Generic;
+using System.Linq;
+using Halcyon.Region.CoreModules.Scripting.HttpRequest;
+using Halcyon.Region.Framework;
+using Halcyon.Region.Framework.Interfaces;
+using LibreMetaverse;
+using NUnit.Framework;
+
+namespace Halcyon.Scripting.Tests
+{
+    /// <summary>
+    /// What a script keeps and loses at a region crossing (handoff brief 109, docs/crossings.md "What a script loses at a crossing"): two real regions of one process, each with its own script
+    /// engine, and an object with one script that crosses from the first to the second as the object's message carries it (the scripts stopped when the transit begins, the state taken at the send,
+    /// the left region's script unloaded, the entered region loading the script from the state the object carries).
+    /// <para>
+    /// The tests marked <c>[Explicit]</c> are known defects, run on request to list what is lost today: the replies and events of a crossed script are lost (fixed by brief 109 Part 2.2, a 10.x item, which
+    /// removes the marks). They assert what the fix will deliver, so each one fails today with the line the script did not say.
+    /// </para>
+    /// </summary>
+    [TestFixture]
+    public class ScriptsAtACrossingTests
+    {
+        private const string Known = "A known defect, listed on request: a crossed script loses what was addressed to it after the state was taken (brief 109 Part 2.2, a 10.x fix, removes this mark)";
+
+        private UUID _item;
+        private UUID _asset;
+        private CrossingRegion _left;
+        private CrossingRegion _entered;
+
+        [SetUp]
+        public void SetUp()
+        {
+            _item = UUID.Random();
+            _asset = UUID.Random();
+        }
+
+        [TearDown]
+        public void TearDown()
+        {
+            _left?.Dispose();
+            _entered?.Dispose();
+        }
+
+        private CrossingRegion Left(string source)
+        {
+            _left = new CrossingRegion(1000, "Left");
+            _left.RezObject(_item, _asset, source);
+            _left.StartScripts(ScriptStartFlags.None);
+            Assert.That(_left.WaitFor("started"), Is.True, "the setup: the script runs in the region it starts in\n" + _left.LogText());
+            return _left;
+        }
+
+        private bool Running(CrossingRegion region)
+        {
+            IDictionary<UUID, bool> running = region.Engine.GetScriptsRunning(new[] { _item });
+            return running != null && running.TryGetValue(_item, out bool on) && on;
+        }
+
+        /// <summary>The region left's side of an object's crossing: its scripts stop when the transit begins and the state is taken as the object's message is written.</summary>
+        private byte[] Leave(out double stoppedMilliseconds)
+        {
+            Assert.That(_left.Group.StartTransit(), Is.True);
+            Assert.That(System.Threading.SpinWait.SpinUntil(() => !Running(_left), 10000), Is.True, "the script stops when the transit begins");
+            byte[] state = _left.Part.Inventory.GetBinaryScriptStates(StopScriptReason.None)[_item];
+            stoppedMilliseconds = _left.Group.MillisecondsInTransit.Value;
+            return state;
+        }
+
+        /// <summary>The object is deleted in the region left, which unloads the script there (what a reply addressed to it does after that is the question of some tests).</summary>
+        private void Unload()
+        {
+            using System.Threading.ManualResetEventSlim unloaded = new System.Threading.ManualResetEventSlim(false);
+            _left.Scene.EventManager.TriggerRemoveScript(_left.Part.LocalId, _item, _left.Part, (part, item, allowedDrop, fireEvents, replaceArgs) => unloaded.Set(), null, false, false);
+            Assert.That(unloaded.Wait(10000), Is.True, "the script is unloaded");
+        }
+
+        /// <summary>The region entered's side: the object with the state it carries, and the scripts started as a crossing starts them.</summary>
+        private CrossingRegion Enter(string source, byte[] state, double stoppedMilliseconds, int millisecondsBeforeTheLoad = 0)
+        {
+            _entered = new CrossingRegion(1001, "Entered");
+            _entered.RezObject(_item, _asset, source);
+            _entered.Part.SetSavedScriptStates(new Dictionary<UUID, byte[]> { [_item] = state });
+            Received(_entered, stoppedMilliseconds);
+            if (millisecondsBeforeTheLoad > 0)
+                System.Threading.Thread.Sleep(millisecondsBeforeTheLoad);
+            _entered.StartScripts(ScriptStartFlags.FromCrossing);
+            Assert.That(System.Threading.SpinWait.SpinUntil(() => Running(_entered), 20000), Is.True, "the script runs in the region entered\n" + _entered.LogText());
+            return _entered;
+        }
+
+        /// <summary>The object's message has been received in the region entered (what the message carries of the time the sender had the scripts stopped is set here).</summary>
+        private static void Received(CrossingRegion region, double stoppedMilliseconds)
+        {
+        }
+
+        private static void Post(CrossingRegion region, UUID item, string name, params object[] args)
+        {
+            Assert.That(region.Engine.PostScriptEvent(item, name, args), Is.True);
+        }
+
+        // ---- the losses: known defects, run on request -----------------------------------------------------------------------------------------------------------------
+
+        private const string Events = "default { state_entry() { llRegionSay(7, \"started\"); } touch_start(integer n) { llRegionSay(7, \"touched\"); } touch_end(integer n) { llRegionSay(7, \"alive\"); } }";
+
+        [Test, Explicit(Known)]
+        public void AnEventPostedToTheScriptAfterTheSnapshotReachesItInTheRegionEntered()
+        {
+            Left(Events);
+            byte[] state = Leave(out double stopped);
+            Post(_left, _item, "touch_start", 1);   // after the snapshot, before the unload: it is queued for a script that waits for its crossing
+            Unload();
+
+            Enter(Events, state, stopped);
+            Post(_entered, _item, "touch_end", 1);
+            Assert.That(_entered.WaitFor("alive"), Is.True, "the setup: the script in the region entered runs events\n" + _entered.LogText());
+
+            Assert.That(_entered.Said, Does.Contain("touched"), "the event the left region queued after the snapshot: today it stays in the interpreter that is discarded with the object");
+        }
+
+        private const string Http = "default { state_entry() { llHTTPRequest(\"http://example.invalid/\", [], \"\"); llRegionSay(7, \"started\"); } http_response(key r, integer s, list m, string b) { llRegionSay(7, \"reply:\" + b); } touch_end(integer n) { llRegionSay(7, \"alive\"); } }";
+
+        [Test, Explicit(Known)]
+        public void AnHttpResponseThatComesAfterTheSnapshotReachesTheScriptInTheRegionEntered()
+        {
+            Left(Http);
+            Assert.That(System.Threading.SpinWait.SpinUntil(() => { lock (_left.HttpModule.Started) return _left.HttpModule.Started.Count == 1; }, 10000), Is.True, "the setup: the request is made");
+            (UUID reqId, uint localId, UUID _) = _left.HttpModule.Started.Single();
+            byte[] state = Leave(out double stopped);
+            Unload();
+
+            List<(uint LocalId, UUID ItemId)> stops;
+            lock (_left.HttpModule.Stopped)
+                stops = _left.HttpModule.Stopped.ToList();
+
+            Enter(Http, state, stopped);
+            // The reply arrives: the region left's HTTP module has it (what its poller reads, run here by hand).
+            _left.HttpModule.Completed.Enqueue(new HttpRequestObject { ReqID = reqId, LocalID = localId, ItemID = _item, Status = 200, ResponseBody = "pong" });
+            new Halcyon.Scripting.Shared.Api.AsyncCommandManager(_left.Engine).HttpRequestPlugin.CheckHttpRequests();
+            Post(_entered, _item, "touch_end", 1);
+            Assert.That(_entered.WaitFor("alive"), Is.True, "the setup: the script in the region entered runs events");
+
+            Assert.Multiple(() =>
+            {
+                Assert.That(stops, Is.Empty, "the crossing does not cancel the request (today the unload does: the region's HTTP module is told to stop it)");
+                Assert.That(_entered.Said, Does.Contain("reply:pong"), "the reply that came after the snapshot: today nothing delivers it to the region entered");
+            });
+        }
+
+        private const string Dataserver = "default { state_entry() { llRegionSay(7, \"started\"); } dataserver(key q, string d) { llRegionSay(7, \"data:\" + d); } touch_end(integer n) { llRegionSay(7, \"alive\"); } }";
+
+        [Test, Explicit(Known)]
+        public void ADataserverReplyOutstandingAtTheSnapshotReachesTheScriptInTheRegionEntered()
+        {
+            Left(Dataserver);
+            Halcyon.Scripting.Shared.Api.AsyncCommandManager commands = new Halcyon.Scripting.Shared.Api.AsyncCommandManager(_left.Engine);
+            commands.DataserverPlugin.RegisterRequest(_left.Part.LocalId, _item, "request-1");   // what a script's llGetNotecardLine or llRequestAgentData leaves outstanding
+            byte[] state = Leave(out double stopped);
+            Unload();
+
+            Enter(Dataserver, state, stopped);
+            commands.DataserverPlugin.DataserverReply("request-1", "hello");   // the answer arrives in the region left
+            Post(_entered, _item, "touch_end", 1);
+            Assert.That(_entered.WaitFor("alive"), Is.True, "the setup: the script in the region entered runs events");
+
+            Assert.That(_entered.Said, Does.Contain("data:hello"), "the answer: today the unload removed the request, and the region entered never knew of it");
+        }
+
+        // ---- the timer: late by the time the script was stopped ----------------------------------------------------------------------------------------------------------
+
+        private const string Timer = "default { state_entry() { llSetTimerEvent(1.5); llRegionSay(7, \"started\"); } timer() { llRegionSay(7, \"tick\"); } }";
+
+        private double SecondsFromTheTimerBeingSet(CrossingRegion region, string line, int which)
+        {
+            long set = _left.Chat.Said.First(s => s.Text == "started").Timestamp;
+            long said = region.Chat.Said.Where(s => s.Text == line).ElementAt(which).Timestamp;
+            return System.Diagnostics.Stopwatch.GetElapsedTime(set, said).TotalSeconds;
+        }
+
+        [Test, Explicit(Known)]
+        public void ATimerKeepsItsTimeWhileTheScriptIsStopped()
+        {
+            Left(Timer);
+            System.Threading.Thread.Sleep(400);
+            byte[] state = Leave(out double stopped);
+            Enter(Timer, state, stopped, millisecondsBeforeTheLoad: 600);   // the region entered takes 0.6 s before the scripts load, and the script compiles there
+            Assert.That(System.Threading.SpinWait.SpinUntil(() => _entered.Chat.Said.Any(s => s.Text == "tick"), 15000), Is.True, "the timer fires in the region entered");
+
+            double first = SecondsFromTheTimerBeingSet(_entered, "tick", 0);
+            TestContext.Out.WriteLine("The first tick after the crossing: {0:0.00} s after the timer was set; its interval is 1.5 s, and the script was stopped from 0.4 s (the state taken at {1:0.00} s)", first, 0.4);
+            Assert.That(first, Is.EqualTo(1.5).Within(0.35), "the first tick comes one interval after the timer was set, whatever the script was doing: late by the stopped time today");
+        }
+
+        // ---- what a crossing carries, and must go on carrying (the guard of Part 2) ---------------------------------------------------------------------------------------
+
+        private const string Holds = "default { state_entry() { llListen(5, \"\", NULL_KEY, \"\"); llSensorRepeat(\"\", NULL_KEY, AGENT, 20.0, PI, 2.0); llRegionSay(7, \"started\"); } }";
+
+        [Test]
+        public void ListensAndTheSensorRepeatAreBackAfterACrossing()
+        {
+            Left(Holds);
+            Assert.That(_left.Chat.Listens.Count, Is.EqualTo(1), "the setup: the script listens in the region it starts in");
+            byte[] state = Leave(out double stopped);
+            Unload();
+
+            Enter(Holds, state, stopped);
+
+            Assert.That(System.Threading.SpinWait.SpinUntil(() => { lock (_entered.Chat.Listens) return _entered.Chat.Listens.Count == 1; }, 10000), Is.True, "the listen is made again in the region entered");
+            Assert.That(_entered.Chat.Listens.Single().Channel, Is.EqualTo(5));
+            Assert.That(Halcyon.Scripting.Shared.Api.AsyncCommandManager.GetSerializationData(_entered.Engine, _item), Is.Not.Empty, "the sensor repeat is set again (it serialises as a 'sensor' entry)");
+        }
+
+        [Test]
+        public void TheControlsAScriptTookAreInTheStateTheObjectCarries()
+        {
+            // What the region entered restores them from (LSLSystemAPI.OnScriptInjected reads the Control entry): the script's state, through the protobuf the object's message holds.
+            Halcyon.Phlox.VM.CompiledScript program = new Halcyon.Phlox.VM.CompiledScript { ByteCode = new byte[16], ConstPool = new object[0], StateEvents = new[] { new Halcyon.Phlox.VM.EventInfo[0] }, NumGlobals = 0, AssetId = UUID.Random() };
+            Halcyon.Phlox.VM.RuntimeState taken = new Halcyon.Phlox.VM.Interpreter(program, null).ScriptState;
+            taken.MiscAttributes[(int)Halcyon.Phlox.VM.RuntimeState.MiscAttr.Control] = new object[] { 0x40, 1, 0 };
+
+            Halcyon.Phlox.Serialization.SerializedRuntimeState sent = Halcyon.Phlox.Serialization.SerializedRuntimeState.FromRuntimeState(taken);
+            using System.IO.MemoryStream wire = new System.IO.MemoryStream();
+            ProtoBuf.Serializer.Serialize(wire, sent);
+            wire.Position = 0;
+            Halcyon.Phlox.VM.RuntimeState received = ProtoBuf.Serializer.Deserialize<Halcyon.Phlox.Serialization.SerializedRuntimeState>(wire).ToRuntimeState();
+
+            object[] control = received.MiscAttributes[(int)Halcyon.Phlox.VM.RuntimeState.MiscAttr.Control];
+            Assert.That(control.Select(v => Convert.ToInt32(v)), Is.EqualTo(new[] { 0x40, 1, 0 }));
+        }
+    }
+}
