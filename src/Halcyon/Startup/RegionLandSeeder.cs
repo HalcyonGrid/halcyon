@@ -64,7 +64,7 @@ namespace Halcyon.ApplicationPlugins.SeedRegion
         public const int MaxParcels = 64 * 64;
         public const int MaxRectangles = 64 * 64;
         public const int MaxNameChars = 127;
-        public const int MaxDescriptionChars = 255;
+        public const int MaxDescriptionChars = 254;
         private const int GridCells = 64;
 
         /// <summary>The file <c>[Startup] seed_land</c> names as a full path (a relative path is read from the configuration directory), or null when it is not set.</summary>
