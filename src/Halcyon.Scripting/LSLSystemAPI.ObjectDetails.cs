@@ -8,6 +8,7 @@ using Halcyon.Framework;
 using Halcyon.Region.Framework.Scenes;
 using Halcyon.Scripting.Shared.ScriptBase;
 using LibreMetaverse;
+using LSL_Key = Halcyon.Phlox.Types.LSLKeyValue;
 using LSL_List = Halcyon.Phlox.Types.LSLList;
 using LSL_Vector = LibreMetaverse.Vector3;
 
@@ -124,6 +125,9 @@ namespace Halcyon.Scripting
                 case ScriptBaseClass.OBJECT_VOLUME_DETECT:
                     ret.Add((group.RootPart ?? part).VolumeDetectActive ? 1 : 0);
                     return true;
+                case ScriptBaseClass.OBJECT_REZZER_KEY:
+                    ret.Add(new LSL_Key(group.RezzerId));   // the group's, whichever prim is asked about: the null key when it was never recorded (docs/lsl-coverage.md, batch S1-4)
+                    return true;
             }
             return false;
         }
@@ -137,6 +141,13 @@ namespace Halcyon.Scripting
         {
             switch (param)
             {
+                case ScriptBaseClass.OBJECT_REZZER_KEY:
+                    {
+                        // an avatar sitting on an object answers what that object's root answers (the wiki); any other avatar has none (the wiki is silent: listed for the check request)
+                        SceneObjectPart seat = av.GetPosInfo().Parent;
+                        ret.Add(new LSL_Key(seat?.ParentGroup != null ? seat.ParentGroup.RezzerId : UUID.Zero));
+                        return true;
+                    }
                 case ScriptBaseClass.OBJECT_OMEGA:
                     ret.Add(new LSL_Vector(Vector3.Zero));
                     return true;

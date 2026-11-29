@@ -33,7 +33,7 @@ namespace Halcyon.Scripting.Tests
         private static readonly Dictionary<int, string> GoldenHashes = new Dictionary<int, string>
         {
             [1] = "1f476d1598bbd336487eadbf94850587638e19abc3bc51a3694263d73d02b491",
-            [2] = "066f8f4f129315e791bbea21a8a8349f89ef4938348589df7f86533630f8b45c",
+            [2] = "bd939decd5e0518f7195fc79d34416132af0dee868201d724566cbddc1bf17cf",
         };
 
         /// <summary>Halcyon.Framework registers its protobuf surrogates when it loads and cannot once a serializer exists: load it before any script is serialised.</summary>

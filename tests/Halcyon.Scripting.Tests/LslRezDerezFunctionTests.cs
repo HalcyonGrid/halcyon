@@ -2,6 +2,7 @@ using System;
 using System.Collections.Generic;
 using System.Linq;
 using System.Reflection;
+using Halcyon.Configuration;
 using Halcyon.Framework;
 using Halcyon.Phlox.Types;
 using Halcyon.Phlox.VM;
@@ -83,6 +84,24 @@ namespace Halcyon.Scripting.Tests
             Put(rezzer, item, template, permissions);
             World.DeleteSceneObject(template, false);
             return (rezzer, ApiFor(rezzer.RootPart));
+        }
+
+        /// <summary>Whether the script was made to sleep by its last call (a call made directly sets the state; the harness pumps only the scripts it runs itself).</summary>
+        private static bool Slept(LSLSystemAPI api)
+        {
+            return api.Script.ScriptState.RunState == RuntimeState.Status.Sleeping;
+        }
+
+        private static TaskInventoryItem ItemNamed(SceneObjectGroup holder, string name)
+        {
+            lock (holder.RootPart.TaskInventory)
+                return holder.RootPart.TaskInventory.Values.Single(i => i.Name == name);
+        }
+
+        private static int ItemsNamed(SceneObjectGroup holder, string name)
+        {
+            lock (holder.RootPart.TaskInventory)
+                return holder.RootPart.TaskInventory.Values.Count(i => i.Name == name);
         }
 
         private string RezWith(LSLSystemAPI api, string name, params object[] options)
@@ -225,11 +244,13 @@ namespace Halcyon.Scripting.Tests
         {
             var (rezzer, api) = Rezzer();
 
-            SceneObjectGroup rezzed = Rezzed(RezWith(api, "thing", 1, ScriptBaseClass.REZ_FLAG_TEMP | ScriptBaseClass.REZ_FLAG_PHANTOM | ScriptBaseClass.REZ_FLAG_BLOCK_GRAB_OBJECT));
+            SceneObjectGroup rezzed = Rezzed(RezWith(api, "thing", 1, ScriptBaseClass.REZ_FLAG_TEMP | ScriptBaseClass.REZ_FLAG_PHANTOM));
+            SceneObjectGroup grabProof = Rezzed(RezWith(api, "thing", 1, ScriptBaseClass.REZ_FLAG_BLOCK_GRAB_OBJECT));
 
             Assert.That(rezzed.RootPart.Flags & PrimFlags.TemporaryOnRez, Is.EqualTo(PrimFlags.TemporaryOnRez));
             Assert.That(rezzed.RootPart.Flags & PrimFlags.Phantom, Is.EqualTo(PrimFlags.Phantom));
-            Assert.That(rezzed.RootPart.GetBlockGrabObject(), Is.True);
+            Assert.That(grabProof.RootPart.GetBlockGrabObject(), Is.True);
+            Assert.That(rezzed.RootPart.GetBlockGrabObject(), Is.False, "not asked for");
             Assert.That(rezzed.RootPart.Flags & PrimFlags.Physics, Is.EqualTo((PrimFlags)0), "not asked for");
         }
 
@@ -302,7 +323,7 @@ namespace Halcyon.Scripting.Tests
         public void AListThatIsWrongRezzesNothingUsesUpNoItemAndShoutsOneFixedPhrase()
         {
             var (rezzer, api) = Rezzer(permissions: All & ~(uint)PermissionMask.Copy);
-            TaskInventoryItem item = rezzer.RootPart.Inventory.GetInventoryItems().Single(i => i.Name == "thing");
+            TaskInventoryItem item = ItemNamed(rezzer, "thing");
 
             foreach (object[] bad in new[] { new object[] { 99, 1 }, new object[] { 2, "<1,2,3>", 0, 0 }, new object[] { 4, new Vector3(float.NaN, 0f, 0f), 0, 0 }, new object[] { 8, 5f }, new object[] { 0 } })
             {
@@ -354,6 +375,7 @@ namespace Halcyon.Scripting.Tests
         [Test]
         public void ANoCopyItemIsUsedUpByTheFirstRezAndTheSecondFindsNothing()
         {
+            World.Permissions.OnBypassPermissions += () => false;   // the rule is the permission module's: a scene that checks
             var (rezzer, api) = Rezzer(permissions: All & ~(uint)PermissionMask.Copy);
 
             Assert.That(RezWith(api, "thing"), Is.Not.Empty);
@@ -411,21 +433,14 @@ namespace Halcyon.Scripting.Tests
         }
 
         [Test]
-        public void TheGreyGooFenceOfLlRezObjectStopsARunawayRezHere()
+        public void TheGreyGooFenceOfLlRezObjectStopsAnObjectThatIsTooManyGenerationsDeep()
         {
             var (rezzer, api) = Rezzer();
-            int rezzed = 0;
-            string last = null;
-            for (int i = 0; i < 400 && last != string.Empty; i++)
-            {
-                last = RezWith(api, "thing");
-                if (last != string.Empty)
-                    rezzed++;
-            }
+            rezzer.RootPart.Generation = SceneObjectPart.MAX_GENERATION - 1;   // it is itself the fourth generation of rezzing
 
-            Assert.That(last, Is.EqualTo(string.Empty), "a fence stops it, as it stops llRezObject");
-            Assert.That(Say.Debug.Last(), Does.Contain("grey goo"));
-            Assert.That(rezzed, Is.GreaterThan(0));
+            Assert.That(RezWith(api, "thing"), Is.EqualTo(string.Empty), "its child would be the fifth: the fence of llRezObject");
+            Assert.That(Say.Debug.Single(), Does.Contain("grey goo"));
+            Assert.That(ObjectsNamedThing(), Is.Zero);
         }
 
         // ---------------------------------------------------------------- llDetectedRezzer and OBJECT_REZZER_KEY
@@ -570,7 +585,7 @@ namespace Halcyon.Scripting.Tests
                 Assert.That(World.SceneContents.GetGroupByPrim(target.RootPart.UUID), Is.SameAs(target), "DEREZ_MAKE_TEMP leaves it for the region's cleaner");
                 Assert.That(target.RootPart.Flags & PrimFlags.TemporaryOnRez, Is.EqualTo(PrimFlags.TemporaryOnRez));
             }
-            Assert.That(Delays, Is.Empty, "the wiki: no forced delay");
+            Assert.That(Slept(api), Is.False, "the wiki: no forced delay");
         }
 
         [Test]
@@ -718,7 +733,7 @@ namespace Halcyon.Scripting.Tests
             int[] answers = { api.llDerezObject(strangers.RootPart.UUID.ToString(), 0), api.llDerezObject(ownButNotRezzed.RootPart.UUID.ToString(), 0), api.llDerezObject(UUID.Random().ToString(), 0), api.llDerezObject("junk", 0) };
 
             Assert.That(answers, Is.All.Zero);
-            Assert.That(Delays, Is.Empty);
+            Assert.That(Slept(api), Is.False);
             Assert.That(Say.Debug, Is.Empty);
             Assert.That(Engine.PostedObjectEvents.Count(e => e.Event.EventName != "object_rez"), Is.Zero);
         }
@@ -729,21 +744,21 @@ namespace Halcyon.Scripting.Tests
         public void ToInventoryReplacesTheItemItWasRezzedFromWithTheObjectsPresentStateAndTakesItOutOfTheWorld()
         {
             var (rezzer, api, target) = Pair();
-            TaskInventoryItem item = rezzer.RootPart.Inventory.GetInventoryItems().Single(i => i.Name == "thing");
+            TaskInventoryItem item = ItemNamed(rezzer, "thing");
             UUID before = item.AssetID;
             target.LinksetData.Write("state", "the present one", out _);
-            target.RootPart.Description = "changed since the rez";
+            target.RootPart.Scale = new Vector3(2f, 3f, 4f);
 
             Assert.That(api.llDerezObject(target.RootPart.UUID.ToString(), ScriptBaseClass.DEREZ_TO_INVENTORY), Is.EqualTo(1));
 
             Assert.That(World.SceneContents.GetGroupByPrim(target.RootPart.UUID), Is.Null, "out of the world");
             Assert.That(item.AssetID, Is.Not.EqualTo(before), "the item points at the new asset");
-            Assert.That(rezzer.RootPart.Inventory.GetInventoryItems().Count(i => i.Name == "thing"), Is.EqualTo(1), "one item, not two");
-            Assert.That(Delays, Is.EqualTo(new[] { 100 }).Within(5), "an asset was written: a little delay");
+            Assert.That(ItemsNamed(rezzer, "thing"), Is.EqualTo(1), "one item, not two");
+            Assert.That(Slept(api), Is.True, "an asset was written: a little delay");
 
             SceneObjectGroup again = Rezzed(RezWith(api, "thing"));
             Assert.That(again.LinksetData.Read("state"), Is.EqualTo("the present one"), "rezzing the item gives the saved state");
-            Assert.That(again.RootPart.Description, Is.EqualTo("changed since the rez"));
+            Assert.That(again.RootPart.Scale, Is.EqualTo(new Vector3(2f, 3f, 4f)));
             Assert.That(again.RezzerId, Is.EqualTo(rezzer.UUID), "a rez is a rez: the rezzer of this one");
         }
 
@@ -765,7 +780,7 @@ namespace Halcyon.Scripting.Tests
         public void ToInventoryNeedsTheItemItWasRezzedFromToBeStillThereAndToBeOneObject()
         {
             var (rezzer, api, target) = Pair();
-            TaskInventoryItem item = rezzer.RootPart.Inventory.GetInventoryItems().Single(i => i.Name == "thing");
+            TaskInventoryItem item = ItemNamed(rezzer, "thing");
             UUID asset = item.AssetID;
 
             rezzer.RootPart.Inventory.RemoveInventoryItem(item.ItemID);
@@ -788,7 +803,7 @@ namespace Halcyon.Scripting.Tests
         public void ToInventoryOfAnItemThatIsNotAnObjectIsRefusedAndNothingIsLost()
         {
             var (rezzer, api, target) = Pair();
-            TaskInventoryItem item = rezzer.RootPart.Inventory.GetInventoryItems().Single(i => i.Name == "thing");
+            TaskInventoryItem item = ItemNamed(rezzer, "thing");
             item.InvType = (int)InventoryType.Notecard;
 
             AssertRefused(api, target, ScriptBaseClass.DEREZ_TO_INVENTORY, "not an object item");

@@ -4362,6 +4362,34 @@ namespace Halcyon.Phlox.Types
                 ParamNames = new string[] {"world_pos"},
                 TableIndex = 621
             }},
+            {"llRezObjectWithParams", new FunctionSig {
+                FunctionName =  "llRezObjectWithParams",
+                ReturnType = VarType.Key,
+                ParamTypes = new VarType[] {VarType.String, VarType.List},
+                ParamNames = new string[] {"inventory", "params"},
+                TableIndex = 622
+            }},
+            {"llGetStartString", new FunctionSig {
+                FunctionName =  "llGetStartString",
+                ReturnType = VarType.String,
+                ParamTypes = new VarType[] {},
+                ParamNames = new string[] {},
+                TableIndex = 623
+            }},
+            {"llDerezObject", new FunctionSig {
+                FunctionName =  "llDerezObject",
+                ReturnType = VarType.Integer,
+                ParamTypes = new VarType[] {VarType.Key, VarType.Integer},
+                ParamNames = new string[] {"id", "flag"},
+                TableIndex = 624
+            }},
+            {"llDetectedRezzer", new FunctionSig {
+                FunctionName =  "llDetectedRezzer",
+                ReturnType = VarType.Key,
+                ParamTypes = new VarType[] {VarType.Integer},
+                ParamNames = new string[] {"number"},
+                TableIndex = 625
+            }},
      };
 	}
 }
