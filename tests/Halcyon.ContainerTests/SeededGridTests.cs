@@ -132,10 +132,10 @@ namespace Halcyon.ContainerTests
                 Assert.That(double.Parse(Mysql("halcyon_rdb", "SELECT water_height FROM regionsettings WHERE regionUUID = '" + id + "'").Trim(), System.Globalization.CultureInfo.InvariantCulture),
                     Is.EqualTo(region.GetProperty("waterHeight").GetDouble()), who + " water height");
 
-                // Registered in the core registry at its cell (the grid keeps locations in metres: a cell is 256 m).
+                // Registered in the core registry at its cell: regions.locX and locY hold the cell numbers (1010, 1000), as the grid server reads them (GetRegions(locX - 1, ...)) and makes the region handle from them (locX * 256 is in the handle, not in the column).
                 JsonElement cell = region.GetProperty("cell");
                 string registered = Mysql("halcyon", "SELECT locX, locY FROM regions WHERE uuid = '" + id + "'").Trim();
-                Assert.That(registered, Is.EqualTo(cell.GetProperty("x").GetInt32() * 256 + "\t" + cell.GetProperty("y").GetInt32() * 256), who + " is not registered at its cell");
+                Assert.That(registered, Is.EqualTo(cell.GetProperty("x").GetInt32() + "\t" + cell.GetProperty("y").GetInt32()), who + " is not registered at its cell");
             }
 
             // The block's six are at six adjacent cells: x 1020 to 1022, y 1000 and 1001.

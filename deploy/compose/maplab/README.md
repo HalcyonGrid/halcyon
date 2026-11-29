@@ -142,15 +142,19 @@ after the archive, once (marker `seed/<region UUID>.land.done`), to a region who
 for that region (the only route that deletes content), delete its marker (`seed/<region UUID>.done` in the `region-lab-NN-data` volume), and start the
 service: it is empty and seeds again. (Not run on a live grid when this page was written.)
 
-## Not yet measured
+## What has run, and what has not
 
-Stage 1 was built without a running grid, so these are unmeasured, and the controller or owner should run them before the stage is relied on:
+Run on 2026-11-29 from the tip of stage 2c (by the controller, with Docker): `mise run test:containers` (the eleven lab services healthy, every region's prims, plants,
+terrain, water height and registry cell, the region environments, the parcels in `land` and `parcel_environment`, the switch and 06's override, the markers) and
+`mise run test:containers:tls` (9 of 9) passed, apart from one assertion about the registry's cell numbers (the registry stores the cell numbers, `1010` and `1000`, not metres:
+the test was corrected) and one test of the seed world's walk field that is not the lab's.
 
-1. **Start-up time to ready.** `time docker compose -f deploy/compose/compose.yaml up --wait` from nothing (`mise run grid:down -- -v` first), once with the
-   lab (this commit) and once at the commit before the lab (`git stash` or a checkout of `b581566d`), each with the images built. Compare.
+Not measured yet:
+
+1. **Start-up time to ready.** `time docker compose -f deploy/compose/compose.yaml up --wait` from nothing (`mise run grid:down -- -v` first), once at the lab's tip and once at
+   the commit before the lab (`b581566d`), each with the images built. Compare.
 2. **Idle memory per region container.** With the grid up and idle for two minutes: `docker stats --no-stream --format '{{.Name}} {{.MemUsage}}' $(docker ps --format '{{.Names}}' | grep region)`.
-   Eleven regions' worth is added to the two test regions' 2 x the figure; on a 16 GiB machine the question is whether the whole grid still fits with a viewer
+   Eleven lab regions are added to the two test regions; on a 16 GiB machine the question is whether the whole grid still fits with a viewer
    running. If it does not, stop and say so with the numbers: there is no opt-out by design.
-3. **The seed and the registry.** After `mise run grid:up`: `SeededGridTests` (`mise run test:containers`) checks every region's prims, plants, terrain,
-   water height and cell against `maplab-manifest.json`.
+3. **By hand, with a viewer:** the block (Night, Fog, Dusk and Edge look different where they meet; the lamps at night in 04), the parcels of 07 and the fog alone in 08, 06's red water.
 4. **What offline and crashed leave behind** is stage 3.
