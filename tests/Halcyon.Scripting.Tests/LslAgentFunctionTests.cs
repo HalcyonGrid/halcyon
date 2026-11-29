@@ -27,6 +27,7 @@ namespace Halcyon.Scripting.Tests
         {
             now = 1_000_000;
             ScriptRegionLimits.For(World).Clock = () => now;
+            ScriptRegionLimits.For(World).Friends.Run = work => work();   // the friends list is read on the spot, so a test sees the answer of the call that asked; the tests of a slow user server use the pool
         }
 
         private ScenePresence Avatar(string first = "Ava", string last = "Tar", MockClientAPI client = null, UUID? id = null)
@@ -338,6 +339,7 @@ namespace Halcyon.Scripting.Tests
             ScenePresence friend = Avatar();
             var release = new System.Threading.ManualResetEventSlim();
             int started = 0;
+            ScriptRegionLimits.For(World).Friends.Run = ScriptFriendsCache.OnThreadPool;
             ScriptRegionLimits.For(World).Friends.Source = owner =>
             {
                 System.Threading.Interlocked.Increment(ref started);
@@ -368,6 +370,7 @@ namespace Halcyon.Scripting.Tests
             ScenePresence friend = Avatar();
             var release = new System.Threading.ManualResetEventSlim();
             bool slow = false;
+            ScriptRegionLimits.For(World).Friends.Run = ScriptFriendsCache.OnThreadPool;
             ScriptRegionLimits.For(World).Friends.Source = owner =>
             {
                 if (slow)

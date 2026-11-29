@@ -4,6 +4,7 @@ using System;
 using System.Collections.Generic;
 using System.Linq;
 using System.Runtime.CompilerServices;
+using System.Threading;
 using Halcyon.Framework;
 using Halcyon.Region.Framework.Scenes;
 using LibreMetaverse;
@@ -156,12 +157,21 @@ namespace Halcyon.Scripting
     /// The friends of script owners, for <c>llIsFriend</c>: one list per owner, kept <see cref="LifetimeMs"/> (so a friendship made or ended shows to scripts within that, in this region), asked of the
     /// user server by one caller at a time per owner, at most <see cref="QueriesPerSecond"/> times a second for the whole region; what cannot be asked is answered from the last list, or with no
     /// friends when there is none. A user server that fails is not asked again for <see cref="FailureBackoffMs"/>.
+    /// <para>
+    /// **A call never waits for the user server** (the independent review of batch S1-2, finding B3: the question is a synchronous XML-RPC call, and the script thread is the region's only one): a
+    /// list that is missing or stale is asked for on a pool thread (<see cref="Run"/>), and the call answers from what the cache holds at that moment: the stale list while it is refreshed, or no friends
+    /// when no list has ever been read (the first call of an owner after the region started, or after the cache let the owner go), so a friend is answered FALSE by that call and TRUE by the next
+    /// after the list arrived (the user server's own time, a few milliseconds when it is well).
+    /// </para>
     /// </summary>
     internal sealed class ScriptFriendsCache
     {
         public const long LifetimeMs = 30_000;
         public const long FailureBackoffMs = 10_000;
         public const int QueriesPerSecond = 5;
+
+        /// <summary>A question to the user server that has not come back in this long is given up on (the next call may ask again); the call itself has a limit of its own, this is the cache's.</summary>
+        public const long GiveUpMs = 60_000;
         private const int MaxOwners = 2048;
 
         private sealed class Entry
@@ -169,7 +179,8 @@ namespace Halcyon.Scripting
             public HashSet<UUID> Friends;       // null until a list was read
             public long ReadAtMs;
             public long RetryAfterMs;
-            public readonly object Refresh = new object();   // one query for an owner at a time
+            public bool Refreshing;             // one query for an owner at a time
+            public long RefreshStartedMs;
         }
 
         private readonly Func<long> m_clock;
@@ -178,6 +189,14 @@ namespace Halcyon.Scripting
 
         /// <summary>Where a list comes from: the user server, and a test's own.</summary>
         public Func<UUID, IEnumerable<UUID>> Source;
+
+        /// <summary>Where a query runs: on a pool thread (<see cref="OnThreadPool"/>), and in a test, where it may run on the spot.</summary>
+        public Action<Action> Run = OnThreadPool;
+
+        public static void OnThreadPool(Action work)
+        {
+            ThreadPool.UnsafeQueueUserWorkItem(_ => work(), null);
+        }
 
         public ScriptFriendsCache(Func<long> clock, Func<UUID, IEnumerable<UUID>> source)
         {
@@ -189,23 +208,64 @@ namespace Halcyon.Scripting
         public bool IsFriend(UUID owner, UUID other)
         {
             Entry entry = EntryFor(owner);
-            lock (entry.Refresh)
+            long now = m_clock();
+            bool start = false;
+            lock (entry)
             {
-                long now = m_clock();
                 bool fresh = entry.Friends != null && now - entry.ReadAtMs < LifetimeMs;
-                if (!fresh && now >= entry.RetryAfterMs && TakeQuery(now))
+                bool busy = entry.Refreshing && now - entry.RefreshStartedMs < GiveUpMs;
+                if (!fresh && !busy && now >= entry.RetryAfterMs && TakeQuery(now))
                 {
-                    try
-                    {
-                        entry.Friends = new HashSet<UUID>(Source(owner) ?? Enumerable.Empty<UUID>());
-                        entry.ReadAtMs = now;
-                    }
-                    catch (Exception)
-                    {
-                        entry.RetryAfterMs = now + FailureBackoffMs;   // the stale list (if any) stands
-                    }
+                    entry.Refreshing = true;
+                    entry.RefreshStartedMs = now;
+                    start = true;
                 }
+            }
+
+            if (start)
+            {
+                try
+                {
+                    Run(() => Refresh(entry, owner, now));
+                }
+                catch (Exception)
+                {
+                    Finish(entry, null, now);   // the pool would not take it: as a failure
+                }
+            }
+
+            lock (entry)
                 return entry.Friends != null && entry.Friends.Contains(other);
+        }
+
+        private void Refresh(Entry entry, UUID owner, long startedMs)
+        {
+            HashSet<UUID> list = null;
+            try
+            {
+                list = new HashSet<UUID>(Source(owner) ?? Enumerable.Empty<UUID>());
+            }
+            catch (Exception)
+            {
+                // a failure: the stale list (if any) stands and the user server is left alone for a while
+            }
+            Finish(entry, list, startedMs);
+        }
+
+        private static void Finish(Entry entry, HashSet<UUID> list, long startedMs)
+        {
+            lock (entry)
+            {
+                entry.Refreshing = false;
+                if (list != null)
+                {
+                    entry.Friends = list;
+                    entry.ReadAtMs = startedMs;
+                }
+                else
+                {
+                    entry.RetryAfterMs = startedMs + FailureBackoffMs;
+                }
             }
         }
 
