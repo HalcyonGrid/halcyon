@@ -97,6 +97,10 @@ namespace Halcyon.SeedBuilder
                     LabEdgeKit.Build(lab, HeightsOf);
                     LabPlants.BuildGrove(lab);
                     LabPlants.BuildEdges(lab);
+                    if (region.Number == 0x04)
+                        LabLamps.Build(lab);
+                    if (region.Number == 0x07 || region.Number == 0x08)
+                        LabPlants.BuildParcelBoundaries(lab);
                     break;
             }
 
@@ -108,7 +112,7 @@ namespace Halcyon.SeedBuilder
 
             // A settings entry only where the lab region differs from a new region (its water height or its terrain textures).
             bool settings = water != LabTerrain.DefaultWater || region.Number == 0x01;
-            BuiltRegion archive = lab.Builder.FinishLab(region.ArchiveName, "lab-" + region.Hex, lab.Heights, settings ? new LabSettings(water, textures) : null, materials);
+            BuiltRegion archive = lab.Builder.FinishLab(region.ArchiveName, "lab-" + region.Hex, lab.Heights, settings ? new LabSettings(water, textures) : null, materials, LabEnvironments.EntryXml(region.Number));
             return new LabBuilt { Region = region, Archive = archive, Records = lab.Records, NotedAssets = lab.NotedAssets, Heights = lab.Heights, Water = water, TerrainTextures = textures };
         }
     }

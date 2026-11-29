@@ -99,18 +99,18 @@ namespace Halcyon.SeedBuilder
             new LabRegion(0x02, "Map Lab Shapes", 1010, 1010, LabGroup.Isolated, "every primitive shape, size, altitude and linkset arrangement"),
             // The one name with text outside ASCII (an accented letter and an emoji): names are utf8mb4.
             new LabRegion(0x03, "Map Lab Matériaux \U0001F3A8", 1010, 1020, LabGroup.Isolated, "textures, transparency, glow, missing and broken assets"),
-            new LabRegion(0x04, "Map Lab Night", 1020, 1000, LabGroup.Block, "block: the shared scene (a night environment and the lamps follow in stage 2)"),
-            new LabRegion(0x05, "Map Lab Fog", 1021, 1000, LabGroup.Block, "block: the shared scene (dense fog follows in stage 2)"),
-            new LabRegion(0x06, "Map Lab Dusk", 1020, 1001, LabGroup.Block, "block: the shared scene (a dusk cycle follows in stage 2)"),
-            new LabRegion(0x07, "Map Lab Parcels", 1020, 1010, LabGroup.Isolated, "isolated: the shared scene and parcels (stage 2)"),
-            new LabRegion(0x08, "Map Lab Parcels Locked", 1030, 1010, LabGroup.Isolated, "isolated: the shared scene and the same parcels, parcels may not override (stage 2)"),
+            new LabRegion(0x04, "Map Lab Night", 1020, 1000, LabGroup.Block, "block: the shared scene under a night environment, and 200 lamps"),
+            new LabRegion(0x05, "Map Lab Fog", 1021, 1000, LabGroup.Block, "block: the shared scene under dense fog and murky water"),
+            new LabRegion(0x06, "Map Lab Dusk", 1020, 1001, LabGroup.Block, "block: the shared scene under a dusk cycle whose highest sun is at 0.62 of the day"),
+            new LabRegion(0x07, "Map Lab Parcels", 1020, 1010, LabGroup.Isolated, "isolated: the shared scene, the default region environment"),
+            new LabRegion(0x08, "Map Lab Parcels Locked", 1030, 1010, LabGroup.Isolated, "isolated: the shared scene under the fog of region 05"),
             new LabRegion(0x09, "Map Lab Offline", 1022, 1000, LabGroup.Block, "block: the edge kit and the terrain; to be stopped cleanly (stage 3)"),
             new LabRegion(0x0a, "Map Lab Crashed", 1022, 1001, LabGroup.Block, "block: the edge kit and the terrain; to be killed (stage 3)"),
             new LabRegion(0x0b, "Map Lab Edge", 1021, 1001, LabGroup.Block, "block: the shared scene under the default environment; the middle of the block"),
         };
 
-        /// <summary>The regions this build writes archives for: stage 1 is 01 to 06, 09, 0a and 0b; 07 and 08 come with stage 2.</summary>
-        public static IReadOnlyList<LabRegion> Built { get { return Regions.Where(r => r.Number != 0x07 && r.Number != 0x08).ToArray(); } }
+        /// <summary>The regions this build writes archives for: all eleven.</summary>
+        public static IReadOnlyList<LabRegion> Built { get { return Regions; } }
 
         /// <summary>The block's regions.</summary>
         public static IReadOnlyList<LabRegion> Block { get { return Regions.Where(r => r.Group == LabGroup.Block).ToArray(); } }

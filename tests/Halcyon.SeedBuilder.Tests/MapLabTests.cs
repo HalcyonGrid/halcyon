@@ -162,9 +162,9 @@ namespace Halcyon.SeedBuilder.Tests
         }
 
         [Test]
-        public void StageOneBuildsNineRegionsAndLeavesTheParcelRegionsForStageTwo()
+        public void TheBuildHoldsAllElevenRegionsInTheOrderOfTheTable()
         {
-            Assert.That(s_lab.Select(l => l.Region.Number), Is.EqualTo(new[] { 1, 2, 3, 4, 5, 6, 9, 0x0a, 0x0b }));
+            Assert.That(s_lab.Select(l => l.Region.Number), Is.EqualTo(new[] { 1, 2, 3, 4, 5, 6, 7, 8, 9, 0x0a, 0x0b }));
         }
 
         // ---- the build -------------------------------------------------------------------------------------
@@ -316,7 +316,7 @@ namespace Halcyon.SeedBuilder.Tests
         [Test]
         public void TheWaterHeightsAre40InTerrain30InOfflineAnd20ElsewhereAndTheTexturesOfTerrainAreFourDifferentDefaultTextures()
         {
-            Assert.That(s_lab.ToDictionary(l => l.Region.Number, l => l.Water), Is.EqualTo(new Dictionary<int, double> { [1] = 40, [2] = 20, [3] = 20, [4] = 20, [5] = 20, [6] = 20, [9] = 30, [0x0a] = 20, [0x0b] = 20 }));
+            Assert.That(s_lab.ToDictionary(l => l.Region.Number, l => l.Water), Is.EqualTo(new Dictionary<int, double> { [1] = 40, [2] = 20, [3] = 20, [4] = 20, [5] = 20, [6] = 20, [7] = 20, [8] = 20, [9] = 30, [0x0a] = 20, [0x0b] = 20 }));
             Assert.That(Lab(1).TerrainTextures, Is.Unique);
             Assert.That(Lab(1).TerrainTextures.All(t => DefaultTextures.Names.ContainsKey(t)), Is.True, "default textures of the grid");
             Assert.That(Lab(1).TerrainTextures.Intersect(new[] { Halcyon.Framework.RegionSettings.DEFAULT_TERRAIN_TEXTURE_1, Halcyon.Framework.RegionSettings.DEFAULT_TERRAIN_TEXTURE_2 }), Is.Empty);
@@ -766,7 +766,7 @@ namespace Halcyon.SeedBuilder.Tests
         public void TheManifestNamesTheRegionsTheirPlaceTheirPortsAndTheirCounts()
         {
             Assert.That(s_manifest.GetProperty("owner").GetString(), Is.EqualTo("5d8a2c10-0000-4000-8000-000000ac0001"));
-            Assert.That(s_manifest.GetProperty("regions").GetArrayLength(), Is.EqualTo(9));
+            Assert.That(s_manifest.GetProperty("regions").GetArrayLength(), Is.EqualTo(11));
             foreach (LabBuilt lab in s_lab)
             {
                 JsonElement r = RegionOfManifest(lab.Region);

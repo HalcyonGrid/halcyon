@@ -42,6 +42,9 @@ namespace Halcyon.SeedBuilder
         /// <summary>The four terrain material ids (assets of type 57 the archive carries) of a terrain material set, or null for none.</summary>
         public UUID[] TerrainMaterials { get; init; }
 
+        /// <summary>The region's environment as the archive's <c>environment/</c> entry (LLSD XML), or null for the default (no entry).</summary>
+        public string EnvironmentXml { get; init; }
+
         /// <summary>The prims in all the objects: what the region's database holds a row for.</summary>
         public int PrimCount
         {
@@ -269,7 +272,7 @@ namespace Halcyon.SeedBuilder
         }
 
         /// <summary>A lab region's archive: its own land, entry name and settings.</summary>
-        public BuiltRegion FinishLab(string archiveName, string entryName, float[,] heights, LabSettings settings, UUID[] terrainMaterials = null)
+        public BuiltRegion FinishLab(string archiveName, string entryName, float[,] heights, LabSettings settings, UUID[] terrainMaterials = null, string environmentXml = null)
         {
             return new BuiltRegion
             {
@@ -282,6 +285,7 @@ namespace Halcyon.SeedBuilder
                 Heights = heights,
                 Settings = settings,
                 TerrainMaterials = terrainMaterials,
+                EnvironmentXml = environmentXml,
             };
         }
 

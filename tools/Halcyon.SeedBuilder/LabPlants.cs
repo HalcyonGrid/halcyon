@@ -19,7 +19,7 @@ namespace Halcyon.SeedBuilder
     public static class LabPlants
     {
         public const string Grove = "plants/grove", GroveHighest = "plants/grove-highest", GroveWaterLine = "plants/grove-water-line", GrovePond = "plants/grove-pond", EdgeInside = "plants/edge-inside", EdgeBoundary = "plants/edge-on-boundary",
-            EdgeRow = "plants/edge-row", EdgeCorner = "plants/edge-corner", EdgeCornerExact = "plants/edge-corner-exact";
+            EdgeRow = "plants/edge-row", ParcelBoundary = "plants/parcel-boundary", EdgeCorner = "plants/edge-corner", EdgeCornerExact = "plants/edge-corner-exact";
 
         /// <summary>The scale of a large plant, as many times the default.</summary>
         public const float LargeFactor = 3f;
@@ -228,6 +228,18 @@ namespace Halcyon.SeedBuilder
                     float ex = sx == LabSide.East ? 255.999f : 0f, ey = sy == LabSide.North ? 255.999f : 0f;
                     Place(lab, EdgeCornerExact, PCode.NewTree, (byte)TreeSpecies[index++ % TreeSpecies.Length], true, ex, ey, "exactly at the " + corner + " corner", true, ("corner", corner), ("sharedWith", sharedWith));
                 }
+        }
+
+        /// <summary>
+        /// For the parcel regions (07, 08): plants centred exactly on the lines that split the region into the quadrants the parcels will be (x = 128 and y = 128), on each half of each line (so on the boundary of
+        /// every pair of parcels that differ in their environments), one large tree each.
+        /// </summary>
+        public static void BuildParcelBoundaries(LabBuilder lab)
+        {
+            (float x, float y, string line)[] places = { (128f, 190f, "x = 128, north"), (128f, 60f, "x = 128, south"), (60f, 128f, "y = 128, west"), (200f, 128f, "y = 128, east") };
+            int i = 0;
+            foreach ((float x, float y, string line) in places)
+                Place(lab, ParcelBoundary, PCode.NewTree, (byte)TreeSpecies[i++ % TreeSpecies.Length], true, x, y, "on the parcel boundary " + line, false, ("line", line));
         }
 
         /// <summary>Every plant in a built region (root part with a plant PCode).</summary>
