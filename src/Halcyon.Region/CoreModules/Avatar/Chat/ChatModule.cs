@@ -33,6 +33,8 @@ using log4net;
 using Halcyon.Configuration;
 using LibreMetaverse;
 using Halcyon.Framework;
+using Halcyon.Framework.Servers.HttpServer;
+using Halcyon.Region.CoreModules.Scripting.WorldComm;
 using Halcyon.Region.Framework.Interfaces;
 using Halcyon.Region.Framework.Scenes;
 
@@ -51,6 +53,13 @@ namespace Halcyon.Region.CoreModules.Avatar.Chat
         private int m_whisperdistance = 10;
         private List<Scene> m_scenes = new List<Scene>();
 
+        // Chat relayed to the neighbouring regions in other processes (handoff brief 110): [Chat] relay_across_borders, on by default. Off, nothing is sent and the endpoint is not there (a
+        // neighbour that asks is answered 404, which it takes as "no relay here"), and the listens of the other regions of this process hear nothing of this region either: chat is as it was.
+        private bool m_relayAcrossBorders = true;
+        private ChatRelay m_relay;
+        private ChatRelayEndpoint m_relayEndpoint;
+        private readonly HashSet<object> m_relayServers = new HashSet<object>();
+
         internal object m_syncInit = new object();
 
         #region IRegionModule Members
@@ -66,6 +75,7 @@ namespace Halcyon.Region.CoreModules.Avatar.Chat
                 m_whisperdistance = config.Configs["Chat"].GetInt("whisper_distance", m_whisperdistance);
                 m_saydistance = config.Configs["Chat"].GetInt("say_distance", m_saydistance);
                 m_shoutdistance = config.Configs["Chat"].GetInt("shout_distance", m_shoutdistance);
+                m_relayAcrossBorders = config.Configs["Chat"].GetBoolean("relay_across_borders", m_relayAcrossBorders);
             }
             catch (Exception)
             {
@@ -73,6 +83,7 @@ namespace Halcyon.Region.CoreModules.Avatar.Chat
 
             lock (m_syncInit)
             {
+                PruneClosedScenes();
                 if (!m_scenes.Contains(scene))
                 {
                     m_scenes.Add(scene);
@@ -80,6 +91,7 @@ namespace Halcyon.Region.CoreModules.Avatar.Chat
                     scene.EventManager.OnChatFromWorld += OnChatFromWorld;
                     scene.EventManager.OnChatBroadcast += OnChatBroadcast;
                     scene.RegisterModuleInterface<IChatModule>(this);
+                    StartRelay(scene, config);
                 }
             }
 
@@ -93,6 +105,7 @@ namespace Halcyon.Region.CoreModules.Avatar.Chat
 
         public virtual void Close()
         {
+            m_relay?.Dispose();
         }
 
         public virtual string Name
@@ -147,9 +160,17 @@ namespace Halcyon.Region.CoreModules.Avatar.Chat
             if (await PrefilterChat(sender, c))
                 return;
 
+            // The obsolete chat type 3 is a say, here and everywhere (owner decision on the review of handoff brief 110): it had no distance of its own, so a line of it reached every avatar of the region
+            // and of the co-hosted ones, and no listen heard it. It is made a say before anyone sees it, so the avatars, the listens and the relay all treat it as one.
+            if ((int)c.Type == 3)
+                c.Type = ChatTypeEnum.Say;
+
             // redistribute to interested subscribers
             Scene scene = (Scene)c.Scene;
             scene.EventManager.TriggerOnChatFromClient(sender, c);
+
+            // to the neighbouring regions, on any channel but the debug channel: a listen there hears it as one here does
+            RelayAvatarChat(scene, c);
 
             // early return if not on public or debug channel
             if (c.Channel != 0 && c.Channel != DEBUG_CHANNEL) return;
@@ -166,6 +187,12 @@ namespace Halcyon.Region.CoreModules.Avatar.Chat
 
         public virtual void OnChatFromWorld(Object sender, OSChatMessage c)
         {
+            if ((int)c.Type == 3)
+                c.Type = ChatTypeEnum.Say;   // see OnChatFromClientInternal
+
+            // to the neighbouring regions, on any channel but the debug channel: a listen there hears it as one here does
+            RelayObjectChat(c);
+
             // early return if not on public or debug channel
             if (c.Channel != 0 && c.Channel != DEBUG_CHANNEL) return;
 
@@ -323,6 +350,9 @@ namespace Halcyon.Region.CoreModules.Avatar.Chat
                                                   UUID fromAgentID, string fromName, UUID ownerID, ChatTypeEnum type,
                                                   string message, ChatSourceType src)
         {
+            if ((int)type == 3)
+                type = ChatTypeEnum.Say;   // a caller that did not go through the hooks above: still a say
+
             if ((presence.Scene.RegionInfo.RegionLocX != ((uint)regionPos.X) / Constants.RegionSize) ||
                 (presence.Scene.RegionInfo.RegionLocY != ((uint)regionPos.Y) / Constants.RegionSize))
             {   // Different region?
@@ -357,6 +387,258 @@ namespace Halcyon.Region.CoreModules.Avatar.Chat
                                                        ownerID, (byte)src, (byte)ChatAudibleLevel.Fully);
         }
         
+        #region Chat relayed to and from the neighbouring regions (handoff brief 110)
+
+        /// <summary>
+        /// Whether chat is relayed across borders (<c>[Chat] relay_across_borders</c>): to the listens of the other regions of this process always, and to regions in other processes when there is a grid key
+        /// to send and take it with (<see cref="Relay"/> is null without one).
+        /// </summary>
+        public bool RelayAcrossBorders
+        {
+            get { return m_relayAcrossBorders; }
+        }
+
+        /// <summary>The endpoint a neighbour's chat arrives at, for the tests that call it as the HTTP server does.</summary>
+        internal ChatRelayEndpoint RelayEndpoint
+        {
+            get { return m_relayEndpoint; }
+        }
+
+        internal ChatRelay Relay
+        {
+            get { return m_relay; }
+        }
+
+        /// <summary>
+        /// Sets the relay up for a scene's process: the sender with its queues, and the endpoint on the scene's HTTP server, behind the grid key and the body bound before anything is read (the
+        /// first scene of each server; a process has one). Nothing is set up when the operator turned the relay off, or when no grid key is configured (a request could not be authenticated).
+        /// </summary>
+        private void StartRelay(Scene scene, IConfigSource config)
+        {
+            if (!m_relayAcrossBorders)
+                return;
+
+            string key = null;
+            try
+            {
+                key = config.Configs["Network"].GetString("grid_send_key");
+            }
+            catch (Exception)
+            {
+            }
+            if (string.IsNullOrEmpty(key))
+            {
+                m_log.Info("[CHAT]: Chat is not relayed to neighbouring regions: no [Network] grid_send_key is set");
+                return;
+            }
+
+            if (m_relay == null)
+            {
+                m_relay = new ChatRelay(key);
+                m_relayEndpoint = new ChatRelayEndpoint(key, SceneOfHandle, DeliverRelayed);
+            }
+
+            // A neighbour that comes up again (started, or restarted on another build) may have the endpoint now: its silence ends.
+            if (scene.SurroundingRegions != null)
+            {
+                ulong self = scene.RegionInfo.RegionHandle;
+                scene.SurroundingRegions.OnNeighborStateChange += (neighbour, change) =>
+                {
+                    if (change == NeighborStateChangeType.NeighborUp)
+                        m_relay?.NeighbourIsUp(self, neighbour.RegionHandle);
+                };
+            }
+
+            IHttpServer server = scene.CommsManager?.HttpServer;
+            if (server is BaseHttpServer http && m_relayServers.Add(http))
+            {
+                http.AddHTTPHandler(ChatRelayEndpoint.Path, m_relayEndpoint.Handle, new HttpHandlerGuard
+                {
+                    Authorize = headers => Util.CheckHttpAuthorization(key, headers),
+                    MaxRequestBytes = Halcyon.Region.CoreModules.ServiceConnectors.Interregion.InterregionBounds.ChatBytes,
+                });
+            }
+        }
+
+        /// <summary>
+        /// The region of this process with a handle, or null. A region that was closed is not one: the simulator closes a region (to move it to another process, or to start it again) without telling
+        /// this shared module, so a closed scene is skipped here and left out of the list, as the next scene of the same handle (a region that came back) must be found first.
+        /// </summary>
+        private Scene SceneOfHandle(ulong handle)
+        {
+            lock (m_syncInit)
+            {
+                Scene found = null;
+                bool closed = false;
+                foreach (Scene scene in m_scenes)
+                {
+                    if (scene.ShuttingDown)
+                        closed = true;
+                    else if (found == null && scene.RegionInfo.RegionHandle == handle)
+                        found = scene;
+                }
+                if (closed)
+                    PruneClosedScenes();
+                return found;
+            }
+        }
+
+        /// <summary>Drops the scenes that were closed from the list. The list is replaced, not changed, so a loop over it elsewhere in the module goes on over the list it began with.</summary>
+        private void PruneClosedScenes()
+        {
+            lock (m_syncInit)
+            {
+                if (m_scenes.Exists(s => s.ShuttingDown))
+                    m_scenes = m_scenes.FindAll(s => !s.ShuttingDown);
+            }
+        }
+
+        private void RelayAvatarChat(Scene scene, OSChatMessage c)
+        {
+            if (!m_relayAcrossBorders || !ChatRelayRules.CarriesType((int)c.Type) || c.Channel == DEBUG_CHANNEL || string.IsNullOrEmpty(c.Message))
+                return;
+
+            ScenePresence avatar;
+            if (!scene.TryGetAvatar(c.SenderUUID, out avatar))
+                return;
+
+            RelayChat(scene, c.Type, c.Channel, ChatSourceType.Agent, avatar.Name, avatar.UUID, avatar.UUID, UUID.Zero, avatar.AbsolutePosition, c.Message);
+        }
+
+        private void RelayObjectChat(OSChatMessage c)
+        {
+            Scene scene = c.Scene as Scene;
+            if (!m_relayAcrossBorders || scene == null || !ChatRelayRules.CarriesType((int)c.Type) || c.Channel == DEBUG_CHANNEL || string.IsNullOrEmpty(c.Message))
+                return;
+
+            RelayChat(scene, c.Type, c.Channel, ChatSourceType.Object, c.From ?? string.Empty, c.SenderUUID, c.GeneratingAvatarID, c.DestinationUUID, c.Position, c.Message);
+        }
+
+        /// <summary>The distance chat of a type travels; the obsolete type 3 is a say.</summary>
+        private int RangeOf(ChatTypeEnum type)
+        {
+            switch (type)
+            {
+                case ChatTypeEnum.Whisper: return m_whisperdistance;
+                case ChatTypeEnum.Shout: return m_shoutdistance;
+                default: return m_saydistance;
+            }
+        }
+
+        /// <summary>
+        /// A line spoken in <paramref name="scene"/> goes to each of the eight neighbouring regions whose square is within the type's distance of the speaker. A neighbour in this process hears it through the
+        /// loop that already serves its avatars (channel 0), and here through its listens, directly; a neighbour in another process is sent it, on its queue. It is never relayed onward: what arrives is
+        /// delivered and goes no further.
+        /// </summary>
+        private void RelayChat(Scene scene, ChatTypeEnum type, int channel, ChatSourceType source, string name, UUID id, UUID owner, UUID destination, Vector3 position, string text)
+        {
+            if (float.IsNaN(position.X) || float.IsNaN(position.Y) || float.IsNaN(position.Z) || float.IsInfinity(position.X) || float.IsInfinity(position.Y) || float.IsInfinity(position.Z))
+                return;
+
+            uint locX = scene.RegionInfo.RegionLocX, locY = scene.RegionInfo.RegionLocY;
+            double x = locX * (double)Constants.RegionSize + position.X;
+            double y = locY * (double)Constants.RegionSize + position.Y;
+            List<(int Dx, int Dy)> reached = ChatRelayRules.NeighboursInRange(x, y, locX, locY, RangeOf(type));
+            if (reached.Count == 0)
+                return;
+
+            ChatRelayMessage message = new ChatRelayMessage
+            {
+                SenderRegion = scene.RegionInfo.RegionHandle, TargetRegion = 0, Type = (int)type, Channel = channel, Source = (int)source,
+                Name = TextLimits.TruncateUtf8(name ?? string.Empty, ChatRelayRules.NameBytes), Id = id.ToString(), Owner = owner.ToString(),
+                Destination = destination == UUID.Zero ? null : destination.ToString(),
+                X = x, Y = y, Z = position.Z, Text = TextLimits.TruncateUtf8(text, ChatRelayRules.TextBytes),
+            };
+
+            List<ulong> remote = new List<ulong>(3);
+            foreach ((int dx, int dy) in reached)
+            {
+                ulong handle = Util.RegionHandleFromLocation((uint)(locX + dx), (uint)(locY + dy));
+                Scene local = SceneOfHandle(handle);
+                if (local != null)
+                {
+                    DeliverToListens(local, message);
+                    continue;
+                }
+
+                // Only a neighbour the region knows is up is sent anything, and nothing is sent at all without a grid key (there is then no sender).
+                if (m_relay != null && scene.SurroundingRegions != null && scene.SurroundingRegions.GetKnownNeighborByHandle(handle) != null)
+                    remote.Add(handle);
+            }
+
+            if (remote.Count == 0)
+                return;
+
+            // One speaker may put only so many lines a second on the queues, however many neighbours they reach: a script that shouts in a loop fills its own bucket and no more of the lane.
+            bool isAvatar = source == ChatSourceType.Agent;
+            if (!m_relay.AdmitSpeaker(id, isAvatar))
+            {
+                scene.StatsReporter?.Measurements.ChatWasDropped();
+                return;
+            }
+
+            // A body the receiver would refuse (a text of control characters is six bytes a character in JSON) is cut until it fits, measured with the longest handle there is: heard here, heard next door.
+            message.TargetRegion = ulong.MaxValue;
+            for (int attempt = 0; message.ToBytes().Length > Halcyon.Region.CoreModules.ServiceConnectors.Interregion.InterregionBounds.ChatBytes; attempt++)
+            {
+                int bytes = System.Text.Encoding.UTF8.GetByteCount(message.Text);
+                message.Text = attempt < 16 ? TextLimits.TruncateUtf8(message.Text, bytes * 3 / 4) : string.Empty;
+                if (message.Text.Length == 0)
+                {
+                    scene.StatsReporter?.Measurements.ChatWasDropped();
+                    return;
+                }
+            }
+
+            foreach (ulong handle in remote)
+            {
+                message.TargetRegion = handle;
+                m_relay.Send(scene, handle, message.ToBytes(), isAvatar);
+            }
+        }
+
+        /// <summary>
+        /// A message from a neighbouring region arrived (the endpoint has made every check): it is delivered as if spoken at its position, by this region's own distances, to the avatars here
+        /// (channel 0) and to the listens here (every channel). The position is converted into this region's frame, which the viewers and the listens measure from.
+        /// </summary>
+        private void DeliverRelayed(Scene target, ChatRelayMessage message)
+        {
+            ChatTypeEnum type = message.Type == 3 ? ChatTypeEnum.Say : (ChatTypeEnum)message.Type;   // a sender that still writes the obsolete type: a say
+            Vector3 origin = new Vector3(target.RegionInfo.RegionLocX * (float)Constants.RegionSize, target.RegionInfo.RegionLocY * (float)Constants.RegionSize, 0f);
+            Vector3 position = new Vector3((float)(message.X - origin.X), (float)(message.Y - origin.Y), (float)message.Z);
+            UUID id = message.IdKey, owner = message.OwnerKey, destination = message.DestinationKey;
+            ChatSourceType source = (ChatSourceType)message.Source;
+
+            if (message.Channel == 0)
+            {
+                target.ForEachScenePresence(delegate(ScenePresence presence)
+                {
+                    if (!presence.IsChildAgent && (destination == UUID.Zero || destination == presence.UUID))
+                        TrySendChatMessage(presence, position, origin, id, message.Name, owner, type, message.Text, source);
+                });
+            }
+
+            DeliverToListens(target, type, message.Channel, message.Name, id, message.Text, position, destination);
+        }
+
+        /// <summary>The listens of a region in this process hear a line spoken in a neighbouring region of it (its avatars are served by the loop that serves them all).</summary>
+        private void DeliverToListens(Scene target, ChatRelayMessage message)
+        {
+            Vector3 origin = new Vector3(target.RegionInfo.RegionLocX * (float)Constants.RegionSize, target.RegionInfo.RegionLocY * (float)Constants.RegionSize, 0f);
+            Vector3 position = new Vector3((float)(message.X - origin.X), (float)(message.Y - origin.Y), (float)message.Z);
+            ChatTypeEnum type = message.Type == 3 ? ChatTypeEnum.Say : (ChatTypeEnum)message.Type;
+            DeliverToListens(target, type, message.Channel, message.Name, message.IdKey, message.Text, position, message.DestinationKey);
+        }
+
+        private static void DeliverToListens(Scene target, ChatTypeEnum type, int channel, string name, UUID id, string text, Vector3 position, UUID destination)
+        {
+            // The region's listens (llListen): the same filters as for chat spoken here (channel, name, id, text), measured from the position in this region's frame.
+            WorldCommModule listens = target.RequestModuleInterface<IWorldComm>() as WorldCommModule;
+            listens?.DeliverMessage(type, channel, name, id, text, position, destination);
+        }
+
+        #endregion
+
         private List<SceneObjectGroup> FindMatchingObjects(string name, UUID agentId)
         {
             List<SceneObjectGroup> results = new List<SceneObjectGroup>();

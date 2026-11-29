@@ -426,6 +426,10 @@
     # Distance in meters that shouts should travel.  Default is 100m.
     shout_distance = 100
 
+    # Whether chat crosses a region border: a whisper, say or shout (an avatar's or an object's, on any channel but the debug channel) reaches the regions next to
+    # this one that are within its distance of the speaker, to avatars in range and to scripts' listens. Default is true.  Set false to relay nothing and take nothing.
+    relay_across_borders = true
+
 
 [Messaging]
     # Control which region module is used for instant messaging.
