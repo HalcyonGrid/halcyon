@@ -35,6 +35,13 @@ namespace Halcyon.Region.Framework.Interfaces
         void PlayAttachedSound(UUID soundID, UUID ownerID, UUID objectID, float gain, Vector3 position, byte flags);
         
         void TriggerSound(
-            UUID soundId, UUID ownerID, UUID objectID, UUID parentID, float gain, Vector3 position, UInt64 handle);        
+            UUID soundId, UUID ownerID, UUID objectID, UUID parentID, float gain, Vector3 position, UInt64 handle);
+
+        /// <summary>
+        /// A triggered sound heard only by the avatars (agents in the region, never child agents) whose own position is inside the box between the two corners, in region coordinates, edges
+        /// included and the corners in either order. The test is the avatar's position, not its camera's.
+        /// </summary>
+        void TriggerSoundLimited(
+            UUID soundId, UUID ownerID, UUID objectID, UUID parentID, float gain, Vector3 position, UInt64 handle, Vector3 cornerA, Vector3 cornerB);
     }
 }
