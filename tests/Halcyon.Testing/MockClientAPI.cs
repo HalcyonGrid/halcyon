@@ -1266,9 +1266,13 @@ namespace Halcyon.Testing
             
         }
 
+        /// <summary>What a script asked this viewer to show on the map (llMapDestination, llMapBeacon).</summary>
+        public System.Collections.Generic.List<(string Object, string Sim, LibreMetaverse.Vector3 Pos, LibreMetaverse.Vector3 LookAt)> ScriptTeleportRequests { get; } =
+            new System.Collections.Generic.List<(string, string, LibreMetaverse.Vector3, LibreMetaverse.Vector3)>();
+
         public void SendScriptTeleportRequest(string objName, string simName, LibreMetaverse.Vector3 pos, LibreMetaverse.Vector3 lookAt)
         {
-            
+            ScriptTeleportRequests.Add((objName, simName, pos, lookAt));
         }
 
         public void SendDirPlacesReply(LibreMetaverse.UUID queryID, DirPlacesReplyData[] data)

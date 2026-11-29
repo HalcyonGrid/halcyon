@@ -273,6 +273,7 @@ namespace Halcyon.Scripting.Shared.ScriptBase
         // llGetAttachedListFiltered (brief 105 batch S1-2)
         public const int FILTER_INCLUDE = 1;
         public const int FILTER_FLAGS = 2;
+        public const int BEACON_MAP = 1;   // llMapBeacon
         public const int FILTER_FLAG_HUDS = 0x0001;
 
         public const int LAND_LEVEL = 0;

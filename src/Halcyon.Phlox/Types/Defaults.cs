@@ -4187,6 +4187,34 @@ namespace Halcyon.Phlox.Types
                 ParamNames = new string[] {"avatar", "options"},
                 TableIndex = 596
             }},
+            {"llRequestUserKey", new FunctionSig {
+                FunctionName =  "llRequestUserKey",
+                ReturnType = VarType.Key,
+                ParamTypes = new VarType[] {VarType.String},
+                ParamNames = new string[] {"username"},
+                TableIndex = 597
+            }},
+            {"llIsFriend", new FunctionSig {
+                FunctionName =  "llIsFriend",
+                ReturnType = VarType.Integer,
+                ParamTypes = new VarType[] {VarType.Key},
+                ParamNames = new string[] {"agent_id"},
+                TableIndex = 598
+            }},
+            {"llSetAgentRot", new FunctionSig {
+                FunctionName =  "llSetAgentRot",
+                ReturnType = VarType.Void,
+                ParamTypes = new VarType[] {VarType.Rotation, VarType.Integer},
+                ParamNames = new string[] {"rot", "flags"},
+                TableIndex = 599
+            }},
+            {"llMapBeacon", new FunctionSig {
+                FunctionName =  "llMapBeacon",
+                ReturnType = VarType.Void,
+                ParamTypes = new VarType[] {VarType.String, VarType.Vector, VarType.List},
+                ParamNames = new string[] {"region_name", "pos", "options"},
+                TableIndex = 600
+            }},
      };
 	}
 }

@@ -657,6 +657,10 @@ namespace Halcyon.Phlox.Glue
 				Shim_llLinkAdjustSoundVolume,  //594
 				Shim_llGetVisualParams,  //595
 				Shim_llGetAttachedListFiltered,  //596
+				Shim_llRequestUserKey,  //597
+				Shim_llIsFriend,  //598
+				Shim_llSetAgentRot,  //599
+				Shim_llMapBeacon,  //600
         };
 
         public void SetScriptEventFlags()
@@ -6270,6 +6274,45 @@ namespace Halcyon.Phlox.Glue
             LSLList ret = self._systemAPI.llGetAttachedListFiltered(p0, p1);
 
             self._interpreter.SafeOperandsPush(ConvToLSLType(ret));
+        }
+
+        static private void Shim_llRequestUserKey(SyscallShim self)
+        {
+            string p0 = ConvToString(self._interpreter.ScriptState.Operands.Pop());
+
+            //set the script to long running syscall and call the function async: the user server may be asked
+            self._interpreter.ScriptState.RunState = VM.RuntimeState.Status.Syscall;
+
+            self._asyncCallDelegate(delegate()
+            {
+                self._systemAPI.llRequestUserKey(p0);
+            });
+        }
+
+        static private void Shim_llIsFriend(SyscallShim self)
+        {
+            string p0 = ConvToString(self._interpreter.ScriptState.Operands.Pop());
+
+            int ret = self._systemAPI.llIsFriend(p0);
+
+            self._interpreter.SafeOperandsPush(ConvToLSLType(ret));
+        }
+
+        static private void Shim_llSetAgentRot(SyscallShim self)
+        {
+            int p1 = ConvToInt(self._interpreter.ScriptState.Operands.Pop());
+            Quaternion p0 = ConvToQuat(self._interpreter.ScriptState.Operands.Pop());
+
+            self._systemAPI.llSetAgentRot(p0, p1);
+        }
+
+        static private void Shim_llMapBeacon(SyscallShim self)
+        {
+            LSLList p2 = ConvToLSLList(self._interpreter.ScriptState.Operands.Pop());
+            Vector3 p1 = ConvToVector(self._interpreter.ScriptState.Operands.Pop());
+            string p0 = ConvToString(self._interpreter.ScriptState.Operands.Pop());
+
+            self._systemAPI.llMapBeacon(p0, p1, p2);
         }
 
         static private void Shim_llGetRegionMoonDirection(SyscallShim self)

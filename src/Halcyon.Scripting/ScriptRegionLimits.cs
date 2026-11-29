@@ -1,0 +1,182 @@
+// Copyright (c) InWorldz Halcyon Developers. All rights reserved. Licensed under the BSD 3-clause licence in the repository's LICENSE file.
+
+using System;
+using System.Collections.Generic;
+using System.Linq;
+using System.Runtime.CompilerServices;
+using Halcyon.Framework;
+using Halcyon.Region.Framework.Scenes;
+using LibreMetaverse;
+
+namespace Halcyon.Scripting
+{
+    /// <summary>
+    /// What scripts of one region share to keep a loop from becoming a flood to the user server (handoff brief 105 batch S1-2): the friends cache <c>llIsFriend</c> asks, and the per-owner
+    /// allowance <c>llRequestUserKey</c> spends. One per region (scaling: per-instance state of a region process, ADR 0032 does not apply to a region), made on first use. Nothing is stored.
+    /// </summary>
+    internal sealed class ScriptRegionLimits
+    {
+        private static readonly ConditionalWeakTable<Scene, ScriptRegionLimits> s_byRegion = new ConditionalWeakTable<Scene, ScriptRegionLimits>();
+
+        public static ScriptRegionLimits For(Scene scene)
+        {
+            return s_byRegion.GetValue(scene, s => new ScriptRegionLimits(s));
+        }
+
+        /// <summary>The clock the limits read, in milliseconds: the process's tick count, and a test's own.</summary>
+        public Func<long> Clock = () => Environment.TickCount64;
+
+        public readonly ScriptFriendsCache Friends;
+
+        /// <summary>The wiki's observed allowance for <c>llRequestUserKey</c>: a burst of 20 and an average of 1.9 a second, for one owner in one region (all of the owner's objects share it).</summary>
+        public const double UserKeyBurst = 20;
+        public const double UserKeyPerSecond = 1.9;
+
+        /// <summary>The most owners the allowance table holds: beyond it the oldest entry goes (an owner that comes back starts with a full allowance, which is the burst and no more).</summary>
+        private const int MaxOwners = 4096;
+
+        private readonly Dictionary<UUID, TokenBucket> m_userKeyBuckets = new Dictionary<UUID, TokenBucket>();
+
+        private ScriptRegionLimits(Scene scene)
+        {
+            Friends = new ScriptFriendsCache(() => Clock(), owner =>
+            {
+                List<FriendListItem> list = scene.CommsManager.GetUserFriendList(owner);
+                return list == null ? Enumerable.Empty<UUID>() : list.Select(f => f.Friend).ToList();
+            });
+        }
+
+        /// <summary>Spends one request of <paramref name="owner"/>'s allowance of user key lookups; false when it is used up.</summary>
+        public bool TryTakeUserKeyRequest(UUID owner)
+        {
+            lock (m_userKeyBuckets)
+            {
+                long nowMs = Clock();
+                if (!m_userKeyBuckets.TryGetValue(owner, out TokenBucket bucket))
+                {
+                    if (m_userKeyBuckets.Count >= MaxOwners)
+                    {
+                        UUID oldest = m_userKeyBuckets.OrderBy(kv => kv.Value.LastUsedMs).First().Key;
+                        m_userKeyBuckets.Remove(oldest);
+                    }
+                    bucket = new TokenBucket(UserKeyBurst, UserKeyPerSecond, nowMs);
+                    m_userKeyBuckets[owner] = bucket;
+                }
+                return bucket.TryTake(nowMs);
+            }
+        }
+    }
+
+    /// <summary>A token bucket: <c>capacity</c> tokens at most, refilled at <c>perSecond</c>. Not thread safe: its owner locks.</summary>
+    internal sealed class TokenBucket
+    {
+        private readonly double m_capacity;
+        private readonly double m_perSecond;
+        private double m_tokens;
+        private long m_lastMs;
+
+        public TokenBucket(double capacity, double perSecond, long nowMs)
+        {
+            m_capacity = capacity;
+            m_perSecond = perSecond;
+            m_tokens = capacity;
+            m_lastMs = nowMs;
+        }
+
+        public long LastUsedMs { get { return m_lastMs; } }
+
+        public bool TryTake(long nowMs)
+        {
+            if (nowMs > m_lastMs)
+            {
+                m_tokens = Math.Min(m_capacity, m_tokens + (nowMs - m_lastMs) / 1000.0 * m_perSecond);
+                m_lastMs = nowMs;
+            }
+            if (m_tokens < 1.0)
+                return false;
+            m_tokens -= 1.0;
+            return true;
+        }
+    }
+
+    /// <summary>
+    /// The friends of script owners, for <c>llIsFriend</c>: one list per owner, kept <see cref="LifetimeMs"/> (so a friendship made or ended shows to scripts within that, in this region), asked of the
+    /// user server by one caller at a time per owner, at most <see cref="QueriesPerSecond"/> times a second for the whole region; what cannot be asked is answered from the last list, or with no
+    /// friends when there is none. A user server that fails is not asked again for <see cref="FailureBackoffMs"/>.
+    /// </summary>
+    internal sealed class ScriptFriendsCache
+    {
+        public const long LifetimeMs = 30_000;
+        public const long FailureBackoffMs = 10_000;
+        public const int QueriesPerSecond = 5;
+        private const int MaxOwners = 2048;
+
+        private sealed class Entry
+        {
+            public HashSet<UUID> Friends;       // null until a list was read
+            public long ReadAtMs;
+            public long RetryAfterMs;
+            public readonly object Refresh = new object();   // one query for an owner at a time
+        }
+
+        private readonly Func<long> m_clock;
+        private readonly Dictionary<UUID, Entry> m_entries = new Dictionary<UUID, Entry>();
+        private readonly TokenBucket m_queries;
+
+        /// <summary>Where a list comes from: the user server, and a test's own.</summary>
+        public Func<UUID, IEnumerable<UUID>> Source;
+
+        public ScriptFriendsCache(Func<long> clock, Func<UUID, IEnumerable<UUID>> source)
+        {
+            m_clock = clock;
+            Source = source;
+            m_queries = new TokenBucket(QueriesPerSecond, QueriesPerSecond, clock());
+        }
+
+        public bool IsFriend(UUID owner, UUID other)
+        {
+            Entry entry = EntryFor(owner);
+            lock (entry.Refresh)
+            {
+                long now = m_clock();
+                bool fresh = entry.Friends != null && now - entry.ReadAtMs < LifetimeMs;
+                if (!fresh && now >= entry.RetryAfterMs && TakeQuery(now))
+                {
+                    try
+                    {
+                        entry.Friends = new HashSet<UUID>(Source(owner) ?? Enumerable.Empty<UUID>());
+                        entry.ReadAtMs = now;
+                    }
+                    catch (Exception)
+                    {
+                        entry.RetryAfterMs = now + FailureBackoffMs;   // the stale list (if any) stands
+                    }
+                }
+                return entry.Friends != null && entry.Friends.Contains(other);
+            }
+        }
+
+        private bool TakeQuery(long now)
+        {
+            lock (m_queries)
+                return m_queries.TryTake(now);
+        }
+
+        private Entry EntryFor(UUID owner)
+        {
+            lock (m_entries)
+            {
+                if (m_entries.TryGetValue(owner, out Entry entry))
+                    return entry;
+                if (m_entries.Count >= MaxOwners)
+                {
+                    UUID oldest = m_entries.OrderBy(kv => kv.Value.ReadAtMs).First().Key;
+                    m_entries.Remove(oldest);
+                }
+                entry = new Entry();
+                m_entries[owner] = entry;
+                return entry;
+            }
+        }
+    }
+}
