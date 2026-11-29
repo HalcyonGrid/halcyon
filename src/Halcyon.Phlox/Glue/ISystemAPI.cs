@@ -619,5 +619,16 @@ namespace Halcyon.Phlox.Glue
         void llLinkSetSoundQueueing(int link, int queue);
         void llLinkSetSoundRadius(int link, float radius);
         void llLinkAdjustSoundVolume(int link, float volume);
+        LSLList llGetVisualParams(string agent, LSLList parameters);
+        LSLList llGetAttachedListFiltered(string avatar, LSLList options);
+        void llRequestUserKey(string username);
+        int llIsFriend(string agent);
+        void llSetAgentRot(Quaternion rot, int flags);
+        void llMapBeacon(string regionName, Vector3 pos, LSLList options);
+        string llSignRSA(string privateKey, string msg, string algorithm);
+        int llVerifyRSA(string publicKey, string msg, string signature, string algorithm);
+        string llGetNotecardLineSync(string name, int line);
+        LSLList llFindNotecardTextSync(string name, string pattern, int start, int count, LSLList options);
+        string llFindNotecardTextCount(string name, string pattern, LSLList options);
     }
 }

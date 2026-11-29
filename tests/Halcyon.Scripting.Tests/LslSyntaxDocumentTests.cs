@@ -146,6 +146,12 @@ namespace Halcyon.Scripting.Tests
             Assert.That(functions.Keys.Where(k => !known.Contains(k)), Is.Empty, "a name the compiler would reject is not offered");
         }
 
+        /// <summary>The file is XML: a control character in a value (NAK is U+0015) is written <c>\xNN</c>.</summary>
+        private static string Shown(string value)
+        {
+            return string.Concat(value.Select(c => c < ' ' && c != '\t' && c != '\n' && c != '\r' ? "\\x" + ((int)c).ToString("X2") : c.ToString()));
+        }
+
         [Test]
         public void EveryPhloxConstantAndItsHalAliasIsInTheFileWithTypeAndValue()
         {
@@ -164,7 +170,7 @@ namespace Halcyon.Scripting.Tests
                     OSDMap entry = (OSDMap)found;
                     if (entry["type"].AsString() != constant.Type.Name)
                         problems.Add(name + ": type " + entry["type"].AsString());
-                    if (entry["value"].AsString() != constant.ConstValue)
+                    if (entry["value"].AsString() != Shown(constant.ConstValue))
                         problems.Add(name + ": value " + entry["value"].AsString());
                 }
             }

@@ -73,7 +73,12 @@ namespace Halcyon.Region.Framework.Interfaces
 
         /// <summary>Loads the revert map into the heightmap.</summary>
         void Revert();
-        void ModifyTerrain(UUID user, Vector3 pos, byte size, byte action, UUID agentId);
+        
+        /// <summary>
+        /// A scripted terrain change (llModifyLand). <paramref name="size"/> is the brush's size class (0 small, 1 medium, 2 large: what a viewer's brush sends as its size) and
+        /// <paramref name="radius"/> the brush's radius in metres.
+        /// </summary>
+        void ModifyTerrain(UUID user, Vector3 pos, byte size, byte action, UUID agentId, float radius);
         bool SetTerrain(UUID user, int x1, int y1, int x2, int y2, float height);   // returns false for invalid args
 
         /// <summary>

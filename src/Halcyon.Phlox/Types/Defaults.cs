@@ -4173,6 +4173,83 @@ namespace Halcyon.Phlox.Types
                 ParamNames = new string[] {"link", "volume"},
                 TableIndex = 594
             }},
+            {"llGetVisualParams", new FunctionSig {
+                FunctionName =  "llGetVisualParams",
+                ReturnType = VarType.List,
+                ParamTypes = new VarType[] {VarType.Key, VarType.List},
+                ParamNames = new string[] {"agentid", "params"},
+                TableIndex = 595
+            }},
+            {"llGetAttachedListFiltered", new FunctionSig {
+                FunctionName =  "llGetAttachedListFiltered",
+                ReturnType = VarType.List,
+                ParamTypes = new VarType[] {VarType.Key, VarType.List},
+                ParamNames = new string[] {"avatar", "options"},
+                TableIndex = 596
+            }},
+            {"llRequestUserKey", new FunctionSig {
+                FunctionName =  "llRequestUserKey",
+                ReturnType = VarType.Key,
+                ParamTypes = new VarType[] {VarType.String},
+                ParamNames = new string[] {"username"},
+                TableIndex = 597
+            }},
+            {"llIsFriend", new FunctionSig {
+                FunctionName =  "llIsFriend",
+                ReturnType = VarType.Integer,
+                ParamTypes = new VarType[] {VarType.Key},
+                ParamNames = new string[] {"agent_id"},
+                TableIndex = 598
+            }},
+            {"llSetAgentRot", new FunctionSig {
+                FunctionName =  "llSetAgentRot",
+                ReturnType = VarType.Void,
+                ParamTypes = new VarType[] {VarType.Rotation, VarType.Integer},
+                ParamNames = new string[] {"rot", "flags"},
+                TableIndex = 599
+            }},
+            {"llMapBeacon", new FunctionSig {
+                FunctionName =  "llMapBeacon",
+                ReturnType = VarType.Void,
+                ParamTypes = new VarType[] {VarType.String, VarType.Vector, VarType.List},
+                ParamNames = new string[] {"region_name", "pos", "options"},
+                TableIndex = 600
+            }},
+            {"llSignRSA", new FunctionSig {
+                FunctionName =  "llSignRSA",
+                ReturnType = VarType.String,
+                ParamTypes = new VarType[] {VarType.String, VarType.String, VarType.String},
+                ParamNames = new string[] {"private_key", "msg", "algorithm"},
+                TableIndex = 601
+            }},
+            {"llVerifyRSA", new FunctionSig {
+                FunctionName =  "llVerifyRSA",
+                ReturnType = VarType.Integer,
+                ParamTypes = new VarType[] {VarType.String, VarType.String, VarType.String, VarType.String},
+                ParamNames = new string[] {"public_key", "msg", "signature", "algorithm"},
+                TableIndex = 602
+            }},
+            {"llGetNotecardLineSync", new FunctionSig {
+                FunctionName =  "llGetNotecardLineSync",
+                ReturnType = VarType.String,
+                ParamTypes = new VarType[] {VarType.String, VarType.Integer},
+                ParamNames = new string[] {"name", "line"},
+                TableIndex = 603
+            }},
+            {"llFindNotecardTextSync", new FunctionSig {
+                FunctionName =  "llFindNotecardTextSync",
+                ReturnType = VarType.List,
+                ParamTypes = new VarType[] {VarType.String, VarType.String, VarType.Integer, VarType.Integer, VarType.List},
+                ParamNames = new string[] {"name", "pattern", "start", "count", "options"},
+                TableIndex = 604
+            }},
+            {"llFindNotecardTextCount", new FunctionSig {
+                FunctionName =  "llFindNotecardTextCount",
+                ReturnType = VarType.Key,
+                ParamTypes = new VarType[] {VarType.String, VarType.String, VarType.List},
+                ParamNames = new string[] {"notecardname", "pattern", "options"},
+                TableIndex = 605
+            }},
      };
 	}
 }

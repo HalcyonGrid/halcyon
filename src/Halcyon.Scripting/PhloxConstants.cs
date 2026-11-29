@@ -58,7 +58,7 @@ namespace Halcyon.Scripting
         /// grows), and why a compiler change whose output the VM cannot run the way it ran the old one is a major-version event that raises <see cref="OldestSupportedCompilerOutputVersion"/>.
         /// A state with no version (0) was saved by a build before the stamp and counts as version 1.
         /// </summary>
-        public const int CompilerOutputVersion = 2;
+        public const int CompilerOutputVersion = 3;
 
         /// <summary>
         /// The oldest compiler-output version this build still runs: the VM executes the compiled programs of every version from this one to <see cref="CompilerOutputVersion"/>
