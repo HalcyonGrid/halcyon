@@ -258,6 +258,9 @@ namespace Halcyon.Scripting
         public const long FailureBackoffMs = 10_000;
         public const int QueriesPerSecond = 5;
 
+        /// <summary>The most questions to the user server in flight at once, for the whole region: each holds a pool thread until the user server answers (or gives up), so a slow one cannot take the pool.</summary>
+        public const int MaxConcurrentQueries = 8;
+
         /// <summary>A question to the user server that has not come back in this long is given up on (the next call may ask again); the call itself has a limit of its own, this is the cache's.</summary>
         public const long GiveUpMs = 60_000;
         private const int MaxOwners = 2048;
@@ -274,6 +277,7 @@ namespace Halcyon.Scripting
         private readonly Func<long> m_clock;
         private readonly Dictionary<UUID, Entry> m_entries = new Dictionary<UUID, Entry>();
         private readonly TokenBucket m_queries;
+        private int m_inFlight;
 
         /// <summary>Where a list comes from: the user server, and a test's own.</summary>
         public Func<UUID, IEnumerable<UUID>> Source;
@@ -302,10 +306,11 @@ namespace Halcyon.Scripting
             {
                 bool fresh = entry.Friends != null && now - entry.ReadAtMs < LifetimeMs;
                 bool busy = entry.Refreshing && now - entry.RefreshStartedMs < GiveUpMs;
-                if (!fresh && !busy && now >= entry.RetryAfterMs && TakeQuery(now))
+                if (!fresh && !busy && now >= entry.RetryAfterMs && Volatile.Read(ref m_inFlight) < MaxConcurrentQueries && TakeQuery(now))
                 {
                     entry.Refreshing = true;
                     entry.RefreshStartedMs = now;
+                    Interlocked.Increment(ref m_inFlight);
                     start = true;
                 }
             }
@@ -340,8 +345,9 @@ namespace Halcyon.Scripting
             Finish(entry, list, startedMs);
         }
 
-        private static void Finish(Entry entry, HashSet<UUID> list, long startedMs)
+        private void Finish(Entry entry, HashSet<UUID> list, long startedMs)
         {
+            Interlocked.Decrement(ref m_inFlight);
             lock (entry)
             {
                 entry.Refreshing = false;
