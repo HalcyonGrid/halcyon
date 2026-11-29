@@ -220,15 +220,32 @@ services:
   # The regions send their offline IMs to the bridge, not to the offline message service (a region cannot use both: they are exclusive). Nothing waits for the bridge: a
   # region whose offline URL is not answering tells the sender "Message not saved" and carries on.
   region-a:
-    environment:
+    environment: &bridge-region-environment
       HALCYON__MESSAGING__OFFLINEMESSAGESERVICE: ""
       HALCYON__MESSAGING__OFFLINEMESSAGETOKEN: ""
       HALCYON__MESSAGING__OFFLINEMESSAGEURL: http://127.0.0.1:8011/offline-hook/${HALCYON_OFFLINE_HOOK_SECRET:-halcyon-test-offline-hook-secret-0123456789}
   region-b:
-    environment:
-      HALCYON__MESSAGING__OFFLINEMESSAGESERVICE: ""
-      HALCYON__MESSAGING__OFFLINEMESSAGETOKEN: ""
-      HALCYON__MESSAGING__OFFLINEMESSAGEURL: http://127.0.0.1:8011/offline-hook/${HALCYON_OFFLINE_HOOK_SECRET:-halcyon-test-offline-hook-secret-0123456789}
+    environment: *bridge-region-environment
+
+  # The map lab's regions (handoff brief 107) are regions of the grid like the two above.
+  region-lab-01:
+    environment: *bridge-region-environment
+  region-lab-02:
+    environment: *bridge-region-environment
+  region-lab-03:
+    environment: *bridge-region-environment
+  region-lab-04:
+    environment: *bridge-region-environment
+  region-lab-05:
+    environment: *bridge-region-environment
+  region-lab-06:
+    environment: *bridge-region-environment
+  region-lab-09:
+    environment: *bridge-region-environment
+  region-lab-0a:
+    environment: *bridge-region-environment
+  region-lab-0b:
+    environment: *bridge-region-environment
 
 volumes:
   ejabberd-data:

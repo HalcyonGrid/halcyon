@@ -11,8 +11,8 @@ namespace Halcyon.SeedBuilder
     /// <summary>
     /// The Linden plants (brief 107): the simulator's tree and grass objects. A plant is one prim whose shape has <see cref="PCode"/> <c>Tree</c> (255, the old tree), <c>NewTree</c> (111) or <c>Grass</c> (95) and whose
     /// <c>State</c> byte is the species (<c>Tree</c> for both tree codes, <c>Grass</c> for grass: the enumerations of the libraries the simulator uses). The simulator makes one phantom when a viewer rezzes it
-    /// (<c>VegetationModule</c>), a tree's size is a default of 4 m (a cypress 10 m tall), and a plant is never a child of a linkset: all stored here as the module stores them. The map's own rule leaves plants out
-    /// of the objects it draws (<c>Scene.MarkMapTileTainted</c>), which is the reason for the cases.
+    /// (<c>VegetationModule</c>), a tree's size is a default of 4 m (a cypress 10 m tall), and a plant is never a child of a linkset: all stored here as the module stores them. The simulator's own map-tile rule (<c>Scene.MarkMapTileTainted</c>)
+    /// leaves plants out.
     /// <para><b>The grove</b>: one of every species, at two scales, in each of the two tree codes, spread over the ground classes; and one on the highest ground, on the water line and in the pond.
     /// <b>The edges</b>: on every side that has a neighbour (every side, for an isolated region), centred 1, 5 and 20 m inside at two scales, centred on the boundary, and a row along the boundary, and at every corner shared with another region.</para>
     /// </summary>

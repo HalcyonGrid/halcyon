@@ -9,7 +9,7 @@
 # Halcyon images are built on) with your build output, artifacts/bin/<Project>/debug, mounted read-only at /app, and
 # the run-time data (bin/assets, bin/inventory, bin/data) at /work. `develop.watch` restarts a service when `mise run
 # build` (or your IDE) changes its output directory: a change to Halcyon.Framework is copied into every project's
-# output, so everything restarts; a change to the simulator restarts the two regions only.
+# output, so everything restarts; a change to the simulator restarts the regions only (the two test regions and the map lab's).
 #
 # Host networking. Every Halcyon service shares the host's network, so a service running on the host (`mise run
 # grid:host -- <service>`, under `dotnet watch` or a debugger) and its neighbours in containers meet on 127.0.0.1 at
@@ -19,8 +19,9 @@
 #
 #   login (user server) 8002   grid server 8001   messaging server 8006   Aperture 8000
 #   inventory service 8004 (viewers) and 8005 (regions)   offline message service 8008   grid pages 8009   Test Region A 9000 (TCP and UDP)   Test Region B 9001
+#   the map lab (deploy/compose/maplab/README.md): region-lab-NN at 9002 + NN - 1 (TCP and UDP)
 #   MySQL 3306   WHIP 32700   Valkey 6379
-#   admin API (docs/admin-api.md): user server 9701, Test Region A 9702, Test Region B 9703
+#   admin API (docs/admin-api.md): user server 9701, Test Region A 9702, Test Region B 9703, the map lab 9704 on (9704 + NN - 1)
 #
 # It cannot run beside the Compose test grid (the same ports). The data lives in named volumes (database, assets) and in
 # run/<service>/var (HALCYON_DEV_RUN names another directory); `mise run grid:dev:reset` deletes both.
@@ -334,6 +335,222 @@ services:
       - ../../bin/data:/work/data:ro
       - ../../bin/Halcyon.sample.toml:/work/Halcyon.sample.toml:ro
       - ${HALCYON_DEV_RUN:-../../run}/region-b/var:/data
+    healthcheck: *dev-healthcheck-region
+    depends_on: *dev-region-dependencies
+    develop:
+      watch:
+        - action: restart
+          path: ../../artifacts/bin/Halcyon/debug
+          ignore: ["**/*.pdb"]
+
+  region-lab-01:
+    <<: *dev-service
+    entrypoint: ["dotnet", "/app/Halcyon.dll"]
+    command: ["-background=true", "-config_master=/work/Halcyon.sample.toml"]
+    environment:
+      <<: *dev-simulator-environment
+      HALCYON_HEALTHCHECK_URL: http://127.0.0.1:9002/health/ready
+      HALCYON__ADMINAPI__LISTEN: 127.0.0.1:9704
+    volumes:
+      - ../../artifacts/bin/Halcyon/debug:/app:ro
+      - ../docker/log4net.halcyon.config:/app/Halcyon.dll.config:ro
+      - ../../bin/assets:/work/assets:ro
+      - ../../bin/inventory:/work/inventory:ro
+      - ../../bin/data:/work/data:ro
+      - ../../bin/Halcyon.sample.toml:/work/Halcyon.sample.toml:ro
+      - ${HALCYON_DEV_RUN:-../../run}/region-lab-01/var:/data
+    healthcheck: *dev-healthcheck-region
+    depends_on: *dev-region-dependencies
+    develop:
+      watch:
+        - action: restart
+          path: ../../artifacts/bin/Halcyon/debug
+          ignore: ["**/*.pdb"]
+
+  region-lab-02:
+    <<: *dev-service
+    entrypoint: ["dotnet", "/app/Halcyon.dll"]
+    command: ["-background=true", "-config_master=/work/Halcyon.sample.toml"]
+    environment:
+      <<: *dev-simulator-environment
+      HALCYON_HEALTHCHECK_URL: http://127.0.0.1:9003/health/ready
+      HALCYON__ADMINAPI__LISTEN: 127.0.0.1:9705
+    volumes:
+      - ../../artifacts/bin/Halcyon/debug:/app:ro
+      - ../docker/log4net.halcyon.config:/app/Halcyon.dll.config:ro
+      - ../../bin/assets:/work/assets:ro
+      - ../../bin/inventory:/work/inventory:ro
+      - ../../bin/data:/work/data:ro
+      - ../../bin/Halcyon.sample.toml:/work/Halcyon.sample.toml:ro
+      - ${HALCYON_DEV_RUN:-../../run}/region-lab-02/var:/data
+    healthcheck: *dev-healthcheck-region
+    depends_on: *dev-region-dependencies
+    develop:
+      watch:
+        - action: restart
+          path: ../../artifacts/bin/Halcyon/debug
+          ignore: ["**/*.pdb"]
+
+  region-lab-03:
+    <<: *dev-service
+    entrypoint: ["dotnet", "/app/Halcyon.dll"]
+    command: ["-background=true", "-config_master=/work/Halcyon.sample.toml"]
+    environment:
+      <<: *dev-simulator-environment
+      HALCYON_HEALTHCHECK_URL: http://127.0.0.1:9004/health/ready
+      HALCYON__ADMINAPI__LISTEN: 127.0.0.1:9706
+    volumes:
+      - ../../artifacts/bin/Halcyon/debug:/app:ro
+      - ../docker/log4net.halcyon.config:/app/Halcyon.dll.config:ro
+      - ../../bin/assets:/work/assets:ro
+      - ../../bin/inventory:/work/inventory:ro
+      - ../../bin/data:/work/data:ro
+      - ../../bin/Halcyon.sample.toml:/work/Halcyon.sample.toml:ro
+      - ${HALCYON_DEV_RUN:-../../run}/region-lab-03/var:/data
+    healthcheck: *dev-healthcheck-region
+    depends_on: *dev-region-dependencies
+    develop:
+      watch:
+        - action: restart
+          path: ../../artifacts/bin/Halcyon/debug
+          ignore: ["**/*.pdb"]
+
+  region-lab-04:
+    <<: *dev-service
+    entrypoint: ["dotnet", "/app/Halcyon.dll"]
+    command: ["-background=true", "-config_master=/work/Halcyon.sample.toml"]
+    environment:
+      <<: *dev-simulator-environment
+      HALCYON_HEALTHCHECK_URL: http://127.0.0.1:9005/health/ready
+      HALCYON__ADMINAPI__LISTEN: 127.0.0.1:9707
+    volumes:
+      - ../../artifacts/bin/Halcyon/debug:/app:ro
+      - ../docker/log4net.halcyon.config:/app/Halcyon.dll.config:ro
+      - ../../bin/assets:/work/assets:ro
+      - ../../bin/inventory:/work/inventory:ro
+      - ../../bin/data:/work/data:ro
+      - ../../bin/Halcyon.sample.toml:/work/Halcyon.sample.toml:ro
+      - ${HALCYON_DEV_RUN:-../../run}/region-lab-04/var:/data
+    healthcheck: *dev-healthcheck-region
+    depends_on: *dev-region-dependencies
+    develop:
+      watch:
+        - action: restart
+          path: ../../artifacts/bin/Halcyon/debug
+          ignore: ["**/*.pdb"]
+
+  region-lab-05:
+    <<: *dev-service
+    entrypoint: ["dotnet", "/app/Halcyon.dll"]
+    command: ["-background=true", "-config_master=/work/Halcyon.sample.toml"]
+    environment:
+      <<: *dev-simulator-environment
+      HALCYON_HEALTHCHECK_URL: http://127.0.0.1:9006/health/ready
+      HALCYON__ADMINAPI__LISTEN: 127.0.0.1:9708
+    volumes:
+      - ../../artifacts/bin/Halcyon/debug:/app:ro
+      - ../docker/log4net.halcyon.config:/app/Halcyon.dll.config:ro
+      - ../../bin/assets:/work/assets:ro
+      - ../../bin/inventory:/work/inventory:ro
+      - ../../bin/data:/work/data:ro
+      - ../../bin/Halcyon.sample.toml:/work/Halcyon.sample.toml:ro
+      - ${HALCYON_DEV_RUN:-../../run}/region-lab-05/var:/data
+    healthcheck: *dev-healthcheck-region
+    depends_on: *dev-region-dependencies
+    develop:
+      watch:
+        - action: restart
+          path: ../../artifacts/bin/Halcyon/debug
+          ignore: ["**/*.pdb"]
+
+  region-lab-06:
+    <<: *dev-service
+    entrypoint: ["dotnet", "/app/Halcyon.dll"]
+    command: ["-background=true", "-config_master=/work/Halcyon.sample.toml"]
+    environment:
+      <<: *dev-simulator-environment
+      HALCYON_HEALTHCHECK_URL: http://127.0.0.1:9007/health/ready
+      HALCYON__ADMINAPI__LISTEN: 127.0.0.1:9709
+    volumes:
+      - ../../artifacts/bin/Halcyon/debug:/app:ro
+      - ../docker/log4net.halcyon.config:/app/Halcyon.dll.config:ro
+      - ../../bin/assets:/work/assets:ro
+      - ../../bin/inventory:/work/inventory:ro
+      - ../../bin/data:/work/data:ro
+      - ../../bin/Halcyon.sample.toml:/work/Halcyon.sample.toml:ro
+      - ${HALCYON_DEV_RUN:-../../run}/region-lab-06/var:/data
+    healthcheck: *dev-healthcheck-region
+    depends_on: *dev-region-dependencies
+    develop:
+      watch:
+        - action: restart
+          path: ../../artifacts/bin/Halcyon/debug
+          ignore: ["**/*.pdb"]
+
+  region-lab-09:
+    <<: *dev-service
+    entrypoint: ["dotnet", "/app/Halcyon.dll"]
+    command: ["-background=true", "-config_master=/work/Halcyon.sample.toml"]
+    environment:
+      <<: *dev-simulator-environment
+      HALCYON_HEALTHCHECK_URL: http://127.0.0.1:9010/health/ready
+      HALCYON__ADMINAPI__LISTEN: 127.0.0.1:9712
+    volumes:
+      - ../../artifacts/bin/Halcyon/debug:/app:ro
+      - ../docker/log4net.halcyon.config:/app/Halcyon.dll.config:ro
+      - ../../bin/assets:/work/assets:ro
+      - ../../bin/inventory:/work/inventory:ro
+      - ../../bin/data:/work/data:ro
+      - ../../bin/Halcyon.sample.toml:/work/Halcyon.sample.toml:ro
+      - ${HALCYON_DEV_RUN:-../../run}/region-lab-09/var:/data
+    healthcheck: *dev-healthcheck-region
+    depends_on: *dev-region-dependencies
+    develop:
+      watch:
+        - action: restart
+          path: ../../artifacts/bin/Halcyon/debug
+          ignore: ["**/*.pdb"]
+
+  region-lab-0a:
+    <<: *dev-service
+    entrypoint: ["dotnet", "/app/Halcyon.dll"]
+    command: ["-background=true", "-config_master=/work/Halcyon.sample.toml"]
+    environment:
+      <<: *dev-simulator-environment
+      HALCYON_HEALTHCHECK_URL: http://127.0.0.1:9011/health/ready
+      HALCYON__ADMINAPI__LISTEN: 127.0.0.1:9713
+    volumes:
+      - ../../artifacts/bin/Halcyon/debug:/app:ro
+      - ../docker/log4net.halcyon.config:/app/Halcyon.dll.config:ro
+      - ../../bin/assets:/work/assets:ro
+      - ../../bin/inventory:/work/inventory:ro
+      - ../../bin/data:/work/data:ro
+      - ../../bin/Halcyon.sample.toml:/work/Halcyon.sample.toml:ro
+      - ${HALCYON_DEV_RUN:-../../run}/region-lab-0a/var:/data
+    healthcheck: *dev-healthcheck-region
+    depends_on: *dev-region-dependencies
+    develop:
+      watch:
+        - action: restart
+          path: ../../artifacts/bin/Halcyon/debug
+          ignore: ["**/*.pdb"]
+
+  region-lab-0b:
+    <<: *dev-service
+    entrypoint: ["dotnet", "/app/Halcyon.dll"]
+    command: ["-background=true", "-config_master=/work/Halcyon.sample.toml"]
+    environment:
+      <<: *dev-simulator-environment
+      HALCYON_HEALTHCHECK_URL: http://127.0.0.1:9012/health/ready
+      HALCYON__ADMINAPI__LISTEN: 127.0.0.1:9714
+    volumes:
+      - ../../artifacts/bin/Halcyon/debug:/app:ro
+      - ../docker/log4net.halcyon.config:/app/Halcyon.dll.config:ro
+      - ../../bin/assets:/work/assets:ro
+      - ../../bin/inventory:/work/inventory:ro
+      - ../../bin/data:/work/data:ro
+      - ../../bin/Halcyon.sample.toml:/work/Halcyon.sample.toml:ro
+      - ${HALCYON_DEV_RUN:-../../run}/region-lab-0b/var:/data
     healthcheck: *dev-healthcheck-region
     depends_on: *dev-region-dependencies
     develop:

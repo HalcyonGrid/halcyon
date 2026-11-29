@@ -7,7 +7,7 @@
 #                                       /aperture   Aperture (textures and meshes)
 #                                       /inventory  the inventory service's viewer port
 #                                       (none)      the grid pages
-#   the regions'  HALCYON_REGION_HOST   /region-a, /region-b   one route per region PROCESS, named for the process (never for a region:
+#   the regions'  HALCYON_REGION_HOST   /region-a, /region-b, /region-lab-01 ...   one route per region PROCESS (the map lab's too), named for the process (never for a region:
 #                                       moving a region to another process changes no route)
 #
 # An overlay on compose.yaml (use both files, the overlay last):
@@ -19,7 +19,7 @@
 #   * `proxy` (Caddy; its routing table, config/proxy/Caddyfile, is GENERATED: do not edit it) listens on 443 and nothing else. It runs in
 #     a container of its own, because the other Halcyon containers share the `net` container's network namespace and would clash on the
 #     ports; it reaches them across the `edge` network (a fixed address each, below).
-#   * The plain TCP viewer ports are no longer published: only the proxy publishes 443. The regions' UDP ports (9000/udp, 9001/udp) are
+#   * The plain TCP viewer ports are no longer published: only the proxy publishes 443. The regions' UDP ports (9000/udp, 9001/udp and the map lab's from 9002/udp) are
 #     still published by `net`: the viewer's circuit is not covered by TLS (nothing encrypts it in any viewer), and neither is any call
 #     from one Halcyon process to another, which stays plain HTTP on the private network inside the shared namespace.
 #   * Every address a viewer is handed is the proxy's, with the prefix of its route: each region's `[Network] public_url`,
@@ -49,7 +49,7 @@
 #   HALCYON_BIND             the address the ports are published on, default 127.0.0.1 (0.0.0.0 for a grid anyone can reach)
 #   HALCYON_TLS_PORT         the published port for 443 (unset: 443, and the addresses viewers are given carry no port; a value puts it in
 #                            every address; the ACME authority itself needs 443)
-#   HALCYON_REGION_A_PORT, HALCYON_REGION_B_PORT   the published UDP port of each region, as in compose.yaml
+#   HALCYON_REGION_A_PORT, HALCYON_REGION_B_PORT, HALCYON_REGION_LAB_01_PORT ...   the published UDP port of each region, as in compose.yaml
 #   HALCYON_EDGE_SUBNET, HALCYON_EDGE_NET_IP, HALCYON_EDGE_PROXY_IP
 #                            the `edge` network's subnet and the addresses of `net` and `proxy` in it (defaults 172.30.91.0/28, .2 and .3);
 #                            change all three together if the subnet clashes with another network
@@ -83,6 +83,15 @@ services:
     ports: !override
       - "${HALCYON_BIND:-127.0.0.1}:${HALCYON_REGION_A_PORT:-9000}:9000/udp"
       - "${HALCYON_BIND:-127.0.0.1}:${HALCYON_REGION_B_PORT:-9001}:9001/udp"
+      - "${HALCYON_BIND:-127.0.0.1}:${HALCYON_REGION_LAB_01_PORT:-9002}:9002/udp"
+      - "${HALCYON_BIND:-127.0.0.1}:${HALCYON_REGION_LAB_02_PORT:-9003}:9003/udp"
+      - "${HALCYON_BIND:-127.0.0.1}:${HALCYON_REGION_LAB_03_PORT:-9004}:9004/udp"
+      - "${HALCYON_BIND:-127.0.0.1}:${HALCYON_REGION_LAB_04_PORT:-9005}:9005/udp"
+      - "${HALCYON_BIND:-127.0.0.1}:${HALCYON_REGION_LAB_05_PORT:-9006}:9006/udp"
+      - "${HALCYON_BIND:-127.0.0.1}:${HALCYON_REGION_LAB_06_PORT:-9007}:9007/udp"
+      - "${HALCYON_BIND:-127.0.0.1}:${HALCYON_REGION_LAB_09_PORT:-9010}:9010/udp"
+      - "${HALCYON_BIND:-127.0.0.1}:${HALCYON_REGION_LAB_0A_PORT:-9011}:9011/udp"
+      - "${HALCYON_BIND:-127.0.0.1}:${HALCYON_REGION_LAB_0B_PORT:-9012}:9012/udp"
     networks:
       default: {}
       edge:
@@ -148,6 +157,51 @@ services:
     environment:
       <<: *region-public
       HALCYON__NETWORK__PUBLIC_URL: https://${HALCYON_REGION_HOST:?}${HALCYON_TLS_PORT:+:}${HALCYON_TLS_PORT:-}/region-b
+
+  region-lab-01:
+    environment:
+      <<: *region-public
+      HALCYON__NETWORK__PUBLIC_URL: https://${HALCYON_REGION_HOST:?}${HALCYON_TLS_PORT:+:}${HALCYON_TLS_PORT:-}/region-lab-01
+
+  region-lab-02:
+    environment:
+      <<: *region-public
+      HALCYON__NETWORK__PUBLIC_URL: https://${HALCYON_REGION_HOST:?}${HALCYON_TLS_PORT:+:}${HALCYON_TLS_PORT:-}/region-lab-02
+
+  region-lab-03:
+    environment:
+      <<: *region-public
+      HALCYON__NETWORK__PUBLIC_URL: https://${HALCYON_REGION_HOST:?}${HALCYON_TLS_PORT:+:}${HALCYON_TLS_PORT:-}/region-lab-03
+
+  region-lab-04:
+    environment:
+      <<: *region-public
+      HALCYON__NETWORK__PUBLIC_URL: https://${HALCYON_REGION_HOST:?}${HALCYON_TLS_PORT:+:}${HALCYON_TLS_PORT:-}/region-lab-04
+
+  region-lab-05:
+    environment:
+      <<: *region-public
+      HALCYON__NETWORK__PUBLIC_URL: https://${HALCYON_REGION_HOST:?}${HALCYON_TLS_PORT:+:}${HALCYON_TLS_PORT:-}/region-lab-05
+
+  region-lab-06:
+    environment:
+      <<: *region-public
+      HALCYON__NETWORK__PUBLIC_URL: https://${HALCYON_REGION_HOST:?}${HALCYON_TLS_PORT:+:}${HALCYON_TLS_PORT:-}/region-lab-06
+
+  region-lab-09:
+    environment:
+      <<: *region-public
+      HALCYON__NETWORK__PUBLIC_URL: https://${HALCYON_REGION_HOST:?}${HALCYON_TLS_PORT:+:}${HALCYON_TLS_PORT:-}/region-lab-09
+
+  region-lab-0a:
+    environment:
+      <<: *region-public
+      HALCYON__NETWORK__PUBLIC_URL: https://${HALCYON_REGION_HOST:?}${HALCYON_TLS_PORT:+:}${HALCYON_TLS_PORT:-}/region-lab-0a
+
+  region-lab-0b:
+    environment:
+      <<: *region-public
+      HALCYON__NETWORK__PUBLIC_URL: https://${HALCYON_REGION_HOST:?}${HALCYON_TLS_PORT:+:}${HALCYON_TLS_PORT:-}/region-lab-0b
 
 networks:
   edge:

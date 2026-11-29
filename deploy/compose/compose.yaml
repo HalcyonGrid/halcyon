@@ -78,6 +78,22 @@ x-simulator-environment: &simulator-environment
   # publishes the page addresses in get_grid_info from the same setting (an explicit [GridInfo] key always wins).
   HALCYON__GRIDPAGES__PUBLIC_URL: http://${HALCYON_PUBLIC_HOST:-127.0.0.1}:8009
 
+# The map lab's regions (handoff brief 107, deploy/compose/maplab/README.md): what every one of them shares. They are ordinary regions of the grid, one process each, started by `up` with the rest.
+x-lab-region: &lab-region
+  <<: *halcyon-service
+  image: ${HALCYON_REGISTRY:-ghcr.io/halcyongrid}/halcyon-simulator:${HALCYON_TAG:-dev}
+  command: ["-background=true", "-config_master=/app/Halcyon.sample.toml"]
+  healthcheck:
+    interval: 5s
+  stop_grace_period: ${HALCYON_REGION_GRACE:-60s}
+  depends_on:
+    aperture:
+      condition: service_healthy
+    inventoryserver:
+      condition: service_healthy
+    valkey:
+      condition: service_healthy
+
 services:
   # ---- the network the Halcyon processes share --------------------------------------------------
   # The grid servers call the regions back at the address the regions advertise to viewers (HALCYON_PUBLIC_HOST),
@@ -108,8 +124,27 @@ services:
       - "${HALCYON_BIND:-127.0.0.1}:${HALCYON_REGION_A_PORT:-9000}:9000/udp"
       - "${HALCYON_BIND:-127.0.0.1}:${HALCYON_REGION_B_PORT:-9001}:9001"
       - "${HALCYON_BIND:-127.0.0.1}:${HALCYON_REGION_B_PORT:-9001}:9001/udp"
+      # The map lab's regions (deploy/compose/maplab/README.md): HTTP and the viewers' UDP port of each, 9002 on, the same number on the host unless the variable moves it.
+      - "${HALCYON_BIND:-127.0.0.1}:${HALCYON_REGION_LAB_01_PORT:-9002}:9002"
+      - "${HALCYON_BIND:-127.0.0.1}:${HALCYON_REGION_LAB_01_PORT:-9002}:9002/udp"
+      - "${HALCYON_BIND:-127.0.0.1}:${HALCYON_REGION_LAB_02_PORT:-9003}:9003"
+      - "${HALCYON_BIND:-127.0.0.1}:${HALCYON_REGION_LAB_02_PORT:-9003}:9003/udp"
+      - "${HALCYON_BIND:-127.0.0.1}:${HALCYON_REGION_LAB_03_PORT:-9004}:9004"
+      - "${HALCYON_BIND:-127.0.0.1}:${HALCYON_REGION_LAB_03_PORT:-9004}:9004/udp"
+      - "${HALCYON_BIND:-127.0.0.1}:${HALCYON_REGION_LAB_04_PORT:-9005}:9005"
+      - "${HALCYON_BIND:-127.0.0.1}:${HALCYON_REGION_LAB_04_PORT:-9005}:9005/udp"
+      - "${HALCYON_BIND:-127.0.0.1}:${HALCYON_REGION_LAB_05_PORT:-9006}:9006"
+      - "${HALCYON_BIND:-127.0.0.1}:${HALCYON_REGION_LAB_05_PORT:-9006}:9006/udp"
+      - "${HALCYON_BIND:-127.0.0.1}:${HALCYON_REGION_LAB_06_PORT:-9007}:9007"
+      - "${HALCYON_BIND:-127.0.0.1}:${HALCYON_REGION_LAB_06_PORT:-9007}:9007/udp"
+      - "${HALCYON_BIND:-127.0.0.1}:${HALCYON_REGION_LAB_09_PORT:-9010}:9010"
+      - "${HALCYON_BIND:-127.0.0.1}:${HALCYON_REGION_LAB_09_PORT:-9010}:9010/udp"
+      - "${HALCYON_BIND:-127.0.0.1}:${HALCYON_REGION_LAB_0A_PORT:-9011}:9011"
+      - "${HALCYON_BIND:-127.0.0.1}:${HALCYON_REGION_LAB_0A_PORT:-9011}:9011/udp"
+      - "${HALCYON_BIND:-127.0.0.1}:${HALCYON_REGION_LAB_0B_PORT:-9012}:9012"
+      - "${HALCYON_BIND:-127.0.0.1}:${HALCYON_REGION_LAB_0B_PORT:-9012}:9012/udp"
       # The host side of each port can be moved, which the tests that run beside a developer's grid do. The regions
-      # still advertise 9000 and 9001 (and the inventory capabilities 8004), so a moved grid is for a client that is
+      # still advertise 9000, 9001 and the lab's 9002 on (and the inventory capabilities 8004), so a moved grid is for a client that is
       # told its ports, not for a viewer.
 
   # ---- the databases and the asset server ------------------------------------------------------
@@ -438,6 +473,136 @@ services:
     stop_grace_period: ${HALCYON_REGION_GRACE:-60s}
     depends_on: *region-dependencies
 
+  # ---- the map lab: the regions that are not the two test regions (handoff brief 107) -------------------------------------
+  # Part of the grid like the two above: `up` starts them, each seeded from its own archive (artifacts/seed/lab-NN.oar, `mise run seed:build`) by the same rule as the test
+  # regions (HALCYON_SEED set and not empty, an empty region, once), and empty under HALCYON_SEED=0 or a bare `docker compose up`. One process each, ports from 9002 (HTTP and
+  # the viewers' UDP port) and 9704 (the admin API). deploy/compose/maplab/README.md says what each region is for.
+  region-lab-01:
+    <<: *lab-region
+    environment:
+      <<: [*simulator-environment, *admin-api-environment]
+      HALCYON__ADMINAPI__LISTEN: "*:9704"
+      HALCYON__NETWORK__HTTP_LISTENER_PORT: "9002"
+      HALCYON_HEALTHCHECK_URL: http://127.0.0.1:9002/health/ready
+      HALCYON__STARTUP__SEED_OAR: ${HALCYON_SEED:+/config/seed/lab-01.oar}
+    volumes:
+      - ./config/simulator/Halcyon.toml:/config/Halcyon.toml:ro
+      - ./config/regions/region-lab-01.toml:/config/Regions/region-lab-01.toml:ro
+      - ${HALCYON_SEED_DIR:-./config/seed}:/config/seed:ro
+      - region-lab-01-data:/data
+
+  region-lab-02:
+    <<: *lab-region
+    environment:
+      <<: [*simulator-environment, *admin-api-environment]
+      HALCYON__ADMINAPI__LISTEN: "*:9705"
+      HALCYON__NETWORK__HTTP_LISTENER_PORT: "9003"
+      HALCYON_HEALTHCHECK_URL: http://127.0.0.1:9003/health/ready
+      HALCYON__STARTUP__SEED_OAR: ${HALCYON_SEED:+/config/seed/lab-02.oar}
+    volumes:
+      - ./config/simulator/Halcyon.toml:/config/Halcyon.toml:ro
+      - ./config/regions/region-lab-02.toml:/config/Regions/region-lab-02.toml:ro
+      - ${HALCYON_SEED_DIR:-./config/seed}:/config/seed:ro
+      - region-lab-02-data:/data
+
+  region-lab-03:
+    <<: *lab-region
+    environment:
+      <<: [*simulator-environment, *admin-api-environment]
+      HALCYON__ADMINAPI__LISTEN: "*:9706"
+      HALCYON__NETWORK__HTTP_LISTENER_PORT: "9004"
+      HALCYON_HEALTHCHECK_URL: http://127.0.0.1:9004/health/ready
+      HALCYON__STARTUP__SEED_OAR: ${HALCYON_SEED:+/config/seed/lab-03.oar}
+    volumes:
+      - ./config/simulator/Halcyon.toml:/config/Halcyon.toml:ro
+      - ./config/regions/region-lab-03.toml:/config/Regions/region-lab-03.toml:ro
+      - ${HALCYON_SEED_DIR:-./config/seed}:/config/seed:ro
+      - region-lab-03-data:/data
+
+  region-lab-04:
+    <<: *lab-region
+    environment:
+      <<: [*simulator-environment, *admin-api-environment]
+      HALCYON__ADMINAPI__LISTEN: "*:9707"
+      HALCYON__NETWORK__HTTP_LISTENER_PORT: "9005"
+      HALCYON_HEALTHCHECK_URL: http://127.0.0.1:9005/health/ready
+      HALCYON__STARTUP__SEED_OAR: ${HALCYON_SEED:+/config/seed/lab-04.oar}
+    volumes:
+      - ./config/simulator/Halcyon.toml:/config/Halcyon.toml:ro
+      - ./config/regions/region-lab-04.toml:/config/Regions/region-lab-04.toml:ro
+      - ${HALCYON_SEED_DIR:-./config/seed}:/config/seed:ro
+      - region-lab-04-data:/data
+
+  region-lab-05:
+    <<: *lab-region
+    environment:
+      <<: [*simulator-environment, *admin-api-environment]
+      HALCYON__ADMINAPI__LISTEN: "*:9708"
+      HALCYON__NETWORK__HTTP_LISTENER_PORT: "9006"
+      HALCYON_HEALTHCHECK_URL: http://127.0.0.1:9006/health/ready
+      HALCYON__STARTUP__SEED_OAR: ${HALCYON_SEED:+/config/seed/lab-05.oar}
+    volumes:
+      - ./config/simulator/Halcyon.toml:/config/Halcyon.toml:ro
+      - ./config/regions/region-lab-05.toml:/config/Regions/region-lab-05.toml:ro
+      - ${HALCYON_SEED_DIR:-./config/seed}:/config/seed:ro
+      - region-lab-05-data:/data
+
+  region-lab-06:
+    <<: *lab-region
+    environment:
+      <<: [*simulator-environment, *admin-api-environment]
+      HALCYON__ADMINAPI__LISTEN: "*:9709"
+      HALCYON__NETWORK__HTTP_LISTENER_PORT: "9007"
+      HALCYON_HEALTHCHECK_URL: http://127.0.0.1:9007/health/ready
+      HALCYON__STARTUP__SEED_OAR: ${HALCYON_SEED:+/config/seed/lab-06.oar}
+    volumes:
+      - ./config/simulator/Halcyon.toml:/config/Halcyon.toml:ro
+      - ./config/regions/region-lab-06.toml:/config/Regions/region-lab-06.toml:ro
+      - ${HALCYON_SEED_DIR:-./config/seed}:/config/seed:ro
+      - region-lab-06-data:/data
+
+  region-lab-09:
+    <<: *lab-region
+    environment:
+      <<: [*simulator-environment, *admin-api-environment]
+      HALCYON__ADMINAPI__LISTEN: "*:9712"
+      HALCYON__NETWORK__HTTP_LISTENER_PORT: "9010"
+      HALCYON_HEALTHCHECK_URL: http://127.0.0.1:9010/health/ready
+      HALCYON__STARTUP__SEED_OAR: ${HALCYON_SEED:+/config/seed/lab-09.oar}
+    volumes:
+      - ./config/simulator/Halcyon.toml:/config/Halcyon.toml:ro
+      - ./config/regions/region-lab-09.toml:/config/Regions/region-lab-09.toml:ro
+      - ${HALCYON_SEED_DIR:-./config/seed}:/config/seed:ro
+      - region-lab-09-data:/data
+
+  region-lab-0a:
+    <<: *lab-region
+    environment:
+      <<: [*simulator-environment, *admin-api-environment]
+      HALCYON__ADMINAPI__LISTEN: "*:9713"
+      HALCYON__NETWORK__HTTP_LISTENER_PORT: "9011"
+      HALCYON_HEALTHCHECK_URL: http://127.0.0.1:9011/health/ready
+      HALCYON__STARTUP__SEED_OAR: ${HALCYON_SEED:+/config/seed/lab-0a.oar}
+    volumes:
+      - ./config/simulator/Halcyon.toml:/config/Halcyon.toml:ro
+      - ./config/regions/region-lab-0a.toml:/config/Regions/region-lab-0a.toml:ro
+      - ${HALCYON_SEED_DIR:-./config/seed}:/config/seed:ro
+      - region-lab-0a-data:/data
+
+  region-lab-0b:
+    <<: *lab-region
+    environment:
+      <<: [*simulator-environment, *admin-api-environment]
+      HALCYON__ADMINAPI__LISTEN: "*:9714"
+      HALCYON__NETWORK__HTTP_LISTENER_PORT: "9012"
+      HALCYON_HEALTHCHECK_URL: http://127.0.0.1:9012/health/ready
+      HALCYON__STARTUP__SEED_OAR: ${HALCYON_SEED:+/config/seed/lab-0b.oar}
+    volumes:
+      - ./config/simulator/Halcyon.toml:/config/Halcyon.toml:ro
+      - ./config/regions/region-lab-0b.toml:/config/Regions/region-lab-0b.toml:ro
+      - ${HALCYON_SEED_DIR:-./config/seed}:/config/seed:ro
+      - region-lab-0b-data:/data
+
   # ---- metrics (the `metrics` profile; off unless asked: docker compose --profile metrics up) ----------------------
   # Prometheus 3 with its OTLP receiver: the Halcyon processes push to it (nothing is scraped), and Grafana reads it with
   # one starter dashboard (docs/metrics.md). A test grid's receiver: no authentication, kept 7 days. The two ports are on the
@@ -498,5 +663,14 @@ volumes:
   aperture-cache:
   region-a-data:
   region-b-data:
+  region-lab-01-data:
+  region-lab-02-data:
+  region-lab-03-data:
+  region-lab-04-data:
+  region-lab-05-data:
+  region-lab-06-data:
+  region-lab-09-data:
+  region-lab-0a-data:
+  region-lab-0b-data:
   prometheus-data:
   grafana-data:
