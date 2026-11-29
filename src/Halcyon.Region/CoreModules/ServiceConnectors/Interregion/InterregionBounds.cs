@@ -59,8 +59,8 @@ namespace Halcyon.Region.CoreModules.ServiceConnectors.Interregion
 
         /// <summary>
         /// <c>/chat/</c> POST (handoff brief 110): one line of chat relayed to a neighbouring region, JSON. The longest text the endpoint takes is <c>ChatRelayRules.TextBytes</c> (4,096 UTF-8 bytes, over the
-        /// 1,023 characters a script or a viewer can say) and the longest name <c>ChatRelayRules.NameBytes</c>; a JSON string escapes a control character as six bytes, so the longest body a sound sender writes is
-        /// about 7 KB (<c>ChatRelayTests</c> measures it). 16 KiB keeps the factor of two.
+        /// 1,023 characters a script or a viewer can say) and the longest name <c>ChatRelayRules.NameBytes</c>; a JSON string escapes a control character as six bytes, so the sender cuts a text until its body fits, and the
+        /// longest body of an object's line (1,023 control characters) is about 6.3 KB (<c>ChatRelayRulesTests</c> measures it). 16 KiB keeps the factor of two.
         /// </summary>
         public const long ChatBytes = 16 * 1024;
 

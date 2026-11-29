@@ -552,6 +552,19 @@ namespace Halcyon.Region.CoreModules.Avatar.Chat
                 return;
             }
 
+            // A body the receiver would refuse (a text of control characters is six bytes a character in JSON) is cut until it fits, measured with the longest handle there is: heard here, heard next door.
+            message.TargetRegion = ulong.MaxValue;
+            for (int attempt = 0; message.ToBytes().Length > Halcyon.Region.CoreModules.ServiceConnectors.Interregion.InterregionBounds.ChatBytes; attempt++)
+            {
+                int bytes = System.Text.Encoding.UTF8.GetByteCount(message.Text);
+                message.Text = attempt < 16 ? TextLimits.TruncateUtf8(message.Text, bytes * 3 / 4) : string.Empty;
+                if (message.Text.Length == 0)
+                {
+                    scene.StatsReporter?.Measurements.ChatWasDropped();
+                    return;
+                }
+            }
+
             foreach (ulong handle in remote)
             {
                 message.TargetRegion = handle;

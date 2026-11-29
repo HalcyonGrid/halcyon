@@ -1050,6 +1050,59 @@ namespace Halcyon.Scripting.Tests
         }
     }
 
+    /// <summary>A line whose JSON is longer than the receiver's bound (review of handoff brief 110, finding 4): the sender cuts it until it fits, so that a line heard here is not refused next door.</summary>
+    [TestFixture]
+    [NonParallelizable]
+    public class ChatRelayBodyFitTests
+    {
+        [TestCase(1, 3000)]
+        [TestCase(1, 4096)]
+        [TestCase(34, 4000)]
+        [TestCase(92, 4000)]
+        public void ALineWhoseBodyWouldBeTooLongIsCutToFitAndHeardNextDoor(int code, int count)
+        {
+            char c = (char)code;
+            using (ChatProcess west = new ChatProcess((1000, 1000)))
+            using (ChatProcess east = new ChatProcess((1001, 1000)))
+            {
+                ChatProcess.BecomeNeighbours(west, east);
+                MockClientAPI speaker = west.AddAvatar(new Vector3(251f, 128f, 30f), "Sally Speaker");
+                MockClientAPI listener = east.AddAvatar(new Vector3(5f, 128f, 30f), "Lena Listener");
+                List<int> sizes = new List<int>();
+                Func<SimpleRegionInfo, byte[], Task<int>> real = west.Chat.Relay.Post;
+                west.Chat.Relay.Post = (target, body) => { lock (sizes) sizes.Add(body.Length); return real(target, body); };
+
+                west.AvatarSays(speaker, new string(c, count));
+
+                Assert.That(ChatProcess.Eventually(() => listener.ChatLines.Count == 1), Is.True, "heard next door, as here");
+                lock (sizes)
+                    Assert.That(sizes.Single(), Is.LessThanOrEqualTo(InterregionBounds.ChatBytes), "no body over the receiver's bound");
+                string heard = listener.ChatLines[0].Message;
+                Assert.That(heard, Is.Not.Empty);
+                Assert.That(heard, Is.EqualTo(new string(c, heard.Length)), "the start of the line");
+                Assert.That(heard.Length, Is.LessThanOrEqualTo(count));
+            }
+        }
+
+        [Test]
+        public void ALineThatFitsIsNotCut()
+        {
+            using (ChatProcess west = new ChatProcess((1000, 1000)))
+            using (ChatProcess east = new ChatProcess((1001, 1000)))
+            {
+                ChatProcess.BecomeNeighbours(west, east);
+                MockClientAPI speaker = west.AddAvatar(new Vector3(251f, 128f, 30f), "Sally Speaker");
+                MockClientAPI listener = east.AddAvatar(new Vector3(5f, 128f, 30f), "Lena Listener");
+                string line = new string('\u0001', 1023);   // 6,138 bytes in JSON: the longest an object can say
+
+                west.AvatarSays(speaker, line);
+
+                Assert.That(ChatProcess.Eventually(() => listener.ChatLines.Count == 1), Is.True);
+                Assert.That(listener.ChatLines[0].Message, Is.EqualTo(line));
+            }
+        }
+    }
+
     /// <summary>
     /// One speaker cannot fill a neighbour's lane, and avatar chat is not lost to object chat (review of handoff brief 110, finding 2). All channels share one queue and one receiver limit, so five prims
     /// shouting on a channel nobody listens to once made half of an avatar's lines vanish across the border.
