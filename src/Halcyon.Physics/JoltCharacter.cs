@@ -747,6 +747,18 @@ namespace Halcyon.Physics
             }
         }
 
+        /// <summary>
+        /// The avatar is sitting on the ground (<c>SIT_GROUND_CONSTRAINED</c>) and is held (ADR physics/0008 item 6): it does not slide on any slope and nothing moves it, not another avatar, not a prim's
+        /// hit and not <c>llPushObject</c> (the owner's decision of 2026-11-28). A sit on a prim is not this: the avatar moves with the prim.
+        /// </summary>
+        public bool GroundSitHeld
+        {
+            get { return _groundSitHeld; }
+            set { _groundSitHeld = value; }
+        }
+
+        private volatile bool _groundSitHeld;
+
         public bool SetAirBrakes
         {
             get
@@ -906,6 +918,7 @@ namespace Halcyon.Physics
             AccumulateGravity(secondsSinceLastSync);
             ApplyFallingDrag(secondsSinceLastSync);
             DecayForces(secondsSinceLastSync);
+            HoldOrSlideOnSlope(secondsSinceLastSync);
 
             LibreMetaverse.Vector3 cforces = _cForcesAreLocal ? _cForces * _rotation : _cForces;
             cforces = cforces.WithZ(0);
@@ -1637,6 +1650,86 @@ namespace Halcyon.Physics
             }
         }
 
+        /// <summary>The sliding speed along the slope's fall line of a still avatar that cannot stand on it (ADR physics/0008 item 5), m/s.</summary>
+        private float _slideSpeed;
+
+        /// <summary>The material of what the avatar stands on: the terrain's, the prim's, or the shoes' own for another avatar.</summary>
+        private Material GroundMaterial()
+        {
+            BodyID ground = new BodyID(_character.GroundBodyId);
+            if (_scene.World.IsTerrain(ground)) return Material.GROUND;
+
+            PhysicsActor actor = _scene.ActorForBody(ground);
+            JoltPrim prim = actor as JoltPrim;
+            if (prim != null) return prim.JoltProperties.MaterialImpl ?? Material.WOOD;
+
+            return MATERIAL;
+        }
+
+        /// <summary>
+        /// Friction holds a standing avatar on a slope (ADR physics/0008 item 5). A still avatar (no key down) on ground or a prim tilted less than the friction angle of its pair, atan(mu_s) with the
+        /// shoes' row against what it stands on, does not move: the step of gravity it would be moved by along the slope is not applied. Above that angle it slides along the fall line at
+        /// g (sin theta - mu_k cos theta), as its own velocity. Walking is as ever (to the walkable slope, 65 degrees): an avatar walks up a slope it slides down once it stops. A ground-sitter is held at
+        /// any angle.
+        /// </summary>
+        private void HoldOrSlideOnSlope(float seconds)
+        {
+            bool still = _vTarget.X == 0f && _vTarget.Y == 0f;
+            if (_flying || !_collidingGround || !still)
+            {
+                _slideSpeed = 0f;
+                return;
+            }
+
+            GroundState state = _character.GroundState;
+            if (state != GroundState.OnGround && state != GroundState.OnSteepGround)
+            {
+                _slideSpeed = 0f;
+                return;
+            }
+
+            System.Numerics.Vector3 normal = _character.GroundNormal;
+            float cos = normal.Z;
+            if (cos >= 0.9999f || cos <= 0f)
+            {
+                _slideSpeed = 0f;
+                return;
+            }
+
+            float sin = (float)Math.Sqrt(Math.Max(0f, 1f - cos * cos));
+            Material pair = GroundMaterial();
+            float muS = Material.CombineStaticFriction(MATERIAL, pair);
+            float muK = Material.CombineDynamicFriction(MATERIAL, pair);
+
+            // gravity's step is what would move it along the slope
+            _vGravity = LibreMetaverse.Vector3.Zero;
+
+            if (_groundSitHeld)
+            {
+                _slideSpeed = 0f;
+                _vForces = _vForces.WithX(0f).WithY(0f);
+                return;
+            }
+
+            if (sin <= muS * cos)
+            {
+                _slideSpeed = 0f;
+                return;
+            }
+
+            _slideSpeed += Math.Abs(Settings.Instance.Gravity) * (sin - muK * cos) * seconds;
+            float horizontal = (float)Math.Sqrt(normal.X * normal.X + normal.Y * normal.Y);
+            if (horizontal < 1e-4f) return;
+
+            float dx = normal.X / horizontal, dy = normal.Y / horizontal;
+            float want = _slideSpeed * cos;
+            float along = _vForces.X * dx + _vForces.Y * dy;
+            if (along < want)
+            {
+                _vForces = _vForces.WithX(_vForces.X + dx * (want - along)).WithY(_vForces.Y + dy * (want - along));
+            }
+        }
+
         /// <summary>Not flying and not on the ground: falling, or in a jump.</summary>
         private bool IsInTheAir
         {
@@ -1880,6 +1973,9 @@ namespace Halcyon.Physics
             // every way a force or an impulse reaches the avatar comes through here: held to the speed limit, as what it adds up to is (the moves below)
             Force = LimitSpeed(Force / _mass);
 
+            // A ground-sitter is held: nothing pushes it (a prim's hit, llPushObject, another avatar). A constant force is the attachment's script's own and is not an impulse.
+            if (_groundSitHeld && (type == ForceType.GlobalLinearImpulse || type == ForceType.LocalLinearImpulse)) return;
+
             switch (type)
             {
                 case ForceType.ConstantLocalLinearForce:
@@ -1950,7 +2046,7 @@ namespace Halcyon.Physics
         /// </remarks>
         internal void ReceivePrimHit(JoltScene scene, JoltPrim prim, System.Numerics.Vector3 n, float primSpeed, float avatarSpeed)
         {
-            if (_disposed || _suspended) return;
+            if (_disposed || _suspended || _groundSitHeld) return;
 
             float mp = prim.Mass, ma = _mass;
             if (!(mp > 0f) || float.IsInfinity(mp) || !(ma > 0f)) return;

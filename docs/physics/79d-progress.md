@@ -7,10 +7,10 @@ Branch `brief79d`, from `modernize/dotnet11` at d881bc44. Design: ADR physics/00
 - Stage 1, prims push the avatar (items 1 and 2): commit: see `git log` (the stage 1 commit). The rule is `JoltCharacter.ReceivePrimHit`, called after the step from `JoltScene.ApplyAvatarHits`, fed by `NoteAvatarHit` in the contact callbacks. Tests `JoltPrimTests.AvatarIsHit.cs`.
 
 - Stage 2, momentum in the air and the airborne shove (items 3 and 4): `JoltCharacter.CarryMomentumIntoTheAir` (flight off, off a ledge, a jump, a key held in the air), `TakeTheKeysWalkOffTheCarriedVelocity` on landing, the shove's momentum limit in `KickOrRideOnPrim`. Tests `JoltPrimTests.AvatarMomentum.cs`.
+- Stage 3, slopes, the ground sit and riding from the first touch (items 5 and 6, "Riding"): `JoltCharacter.HoldOrSlideOnSlope`, `GroundSitHeld` (set by `ScenePresence.SetSittingGround`), the one-second rule gone from `CharacterRideOnBehavior`. Tests `JoltPrimTests.AvatarOnSlopes.cs`. `JoltPrimTests.RealAvatar`'s riding test: the upper bound on how far ahead of the platform the avatar may be is 0.25 m (was 0.1: the avatar now rides from its first touch).
 
 ## Next
 
-- Stage 3: slopes, the ground sit, and the end of the one-second ride rule (items 5 and 6, "Riding").
 - Stage 4: avatar on avatar by mass (item 7).
 - Stage 5: flying ends on a landing (item 8).
 - Stage 6: none (the elevator is out).
