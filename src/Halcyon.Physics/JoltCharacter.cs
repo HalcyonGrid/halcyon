@@ -966,12 +966,12 @@ namespace Halcyon.Physics
                 {
                     _collidingGround = true;
                     _lastGroundContactTicks = _scene.CharacterTicks();
-                    _flying = false;
-                    _wasFlying = false;     // a touch ended it: not the viewer turning flight off, so nothing is carried
 
+                    // Flying does not end on a touch (ADR physics/0008 item 8): flight is the viewer's fly control alone, which the region applies at each agent update, and a viewer lands by its own
+                    // rule (the down control held, its feet within 0.25 m of what is under it, under 4 m/s across). Brushing the ground or a prim while moving level keeps the avatar flying.
                     _vGravity = LibreMetaverse.Vector3.Zero;
                     _vForces = _vForces.WithZ(0.0f);
-                    _vTarget = _vTarget.WithZ(0.0f);
+                    if (!_flying) _vTarget = _vTarget.WithZ(0.0f);
 
                     // Landing with a key still down: the walk the key gave in the air is the key's again, not carried as well (the avatar would double its speed at every curb).
                     if (_fallingMove) TakeTheKeysWalkOffTheCarriedVelocity();
