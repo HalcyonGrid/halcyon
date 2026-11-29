@@ -1,6 +1,6 @@
 # 0003. Linkset data: a store per linkset, kept with its root in one compact format, travelling with the object
 
-- Status: Accepted 2026-11-29 (proposed the same day). The owner accepted the proposed answers to every question under "Questions for the owner" (AGENTS.md rule 5: a stored format changes, so the owner accepts this record before the build starts). Built 2026-11-29 (handoff brief 105 batch S2-1); where the build differs from the text below, the amendment at the end says so and the text below is not edited.
+- Status: Accepted 2026-11-29 (proposed the same day); implemented 2026-11-29. The owner accepted the proposed answers to every question under "Questions for the owner" (AGENTS.md rule 5: a stored format changes, so the owner accepts this record before the build starts). Built 2026-11-29 (handoff brief 105 batch S2-1); where the build differs from the text below, the amendment at the end says so and the text below is not edited.
 - Closes, when built: issue #141 ("Linkset data") and issue #160 ("Linkset data reserved characters", part of #141's design; its suggestion of JSON for the whole store is answered under "Alternatives considered"). The build's commit message says `Closes #141` and `Closes #160`, and `issue-triage.md` rows 141 and 160 are updated in the same commit.
 - Date: 2026-11-29
 - Decided by: the owner, on acceptance (handoff brief 105, batch S2-1; the design is the worker's)
