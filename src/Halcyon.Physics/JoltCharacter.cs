@@ -1037,11 +1037,16 @@ namespace Halcyon.Physics
             // ground under us is added instead. It is read again here because the step has
             // moved things since the last move.
             _character.UpdateGroundVelocity();
+            _rideBody = default(BodyID);
+            _rideSpin = System.Numerics.Vector3.Zero;
             if (_character.GroundState == GroundState.OnGround)
             {
                 if (_rideOnBehavior.IsRideOnBody(new BodyID(_character.GroundBodyId)))
                 {
                     velocity += _character.GroundVelocity;
+                    _rideBody = new BodyID(_character.GroundBodyId);
+                    // what the floor's own spin adds at the avatar's feet to the body's linear velocity (the hit rule reads the body's velocity as it is during the step, not as the move left it)
+                    _rideSpin = _character.GroundVelocity - _scene.World.Bodies.GetLinearVelocity(_rideBody);
                 }
 
                 velocity = KeepSpeedUpWalkableSlope(velocity);
@@ -1997,6 +2002,21 @@ namespace Halcyon.Physics
                 return _vForces + _vGravity + target;
             }
         }
+
+        /// <summary>
+        /// The velocity of the floor the avatar rides (the ground velocity its move adds to its own), as the step has it now: the linear velocity of the floor's body and the spin's share at the avatar's
+        /// feet as the last move left it. Added to <see cref="OwnVelocity"/> it is the speed the exchange of
+        /// <see cref="ReceivePrimHit"/> uses. A thing that moves with the platform (a rail, a wall, cargo) is at rest relative to the avatar, and a wall that moves into it relative to the deck pushes it
+        /// (ADR physics/0008, amendment of 2026-11-28).
+        /// </summary>
+        internal System.Numerics.Vector3 FloorVelocity(PhysicsSystem system)
+        {
+            if (_rideBody.IsInvalid) return System.Numerics.Vector3.Zero;
+            return system.BodyInterfaceNoLock.GetLinearVelocity(_rideBody) + _rideSpin;
+        }
+
+        private BodyID _rideBody;
+        private System.Numerics.Vector3 _rideSpin;
 
         /// <summary>The own velocity apart from the fall and the command: a push, a jump's rise, a carried run or flight, a slide (<c>_vForces</c>).</summary>
         internal LibreMetaverse.Vector3 CarriedVelocity

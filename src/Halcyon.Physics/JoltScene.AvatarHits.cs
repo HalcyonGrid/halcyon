@@ -62,7 +62,7 @@ namespace Halcyon.Physics
             /// <summary>The prim's speed along the normal before the step: its velocity at the touching point less the step's gravity.</summary>
             public float PrimSpeed;
 
-            /// <summary>The avatar's own speed along the normal (<see cref="JoltCharacter.OwnVelocity"/>: never its reported velocity, which carries what a prim pressed into the controller was pushed out by).</summary>
+            /// <summary>The avatar's own speed along the normal (<see cref="JoltCharacter.VelocityForHits"/>, its own velocity and the floor it rides: never its reported velocity, which carries what a prim pressed into the controller was pushed out by).</summary>
             public float AvatarSpeed;
         }
 
@@ -102,7 +102,7 @@ namespace Halcyon.Physics
             // The callback runs after Jolt has added the step's gravity (ADR physics/0007 S3's trap): it is taken out.
             System.Numerics.Vector3 vp = primBody.GetPointVelocity(p) - system.Gravity * _stepSeconds * prim.GravityFactor;
 
-            System.Numerics.Vector3 va = PhysUtil.OmvVectorToJolt(avatar.OwnVelocity);
+            System.Numerics.Vector3 va = PhysUtil.OmvVectorToJolt(avatar.OwnVelocity) + avatar.FloorVelocity(system);
 
             _avatarHits.Enqueue(new AvatarHit
             {
