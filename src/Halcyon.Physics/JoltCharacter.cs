@@ -224,12 +224,6 @@ namespace Halcyon.Physics
         private LibreMetaverse.Vector3 _acceleration;
 
         /// <summary>
-        /// Displacement another avatar gave this one by walking into it, applied with this
-        /// avatar's next move.
-        /// </summary>
-        private LibreMetaverse.Vector3 _pushedBy;
-
-        /// <summary>
         /// Whether the avatar was flying, and whether it was in the air (not flying and not on the ground), at the start of its last move: the moves in which it turns flight off, leaves the ground or
         /// lands are where its whole velocity becomes its own, or the key's walk is taken off it again (ADR physics/0008 item 3).
         /// </summary>
@@ -926,7 +920,7 @@ namespace Halcyon.Physics
             LibreMetaverse.Vector3 vCombined = LimitSpeed(ApplyAirBrakes(_vGravity + _vForces + cforces + this.CommandVelocity)) * secondsSinceLastSync;
             //m_log.DebugFormat("[CHAR]: vGrav: {0}, vForces: {1}, cForces: {2}, vTarget {3}", _vGravity, _vForces, cforces, this.VTargetWithRunAndRamp);
 
-            if (vCombined == LibreMetaverse.Vector3.Zero && _pushedBy == LibreMetaverse.Vector3.Zero)
+            if (vCombined == LibreMetaverse.Vector3.Zero)
             {
                 _achievedShortfall = LibreMetaverse.Vector3.Zero;
                 SetVelocityAndRequestTerseUpdate(secondsSinceLastSync, LibreMetaverse.Vector3.Zero, false);
@@ -1036,9 +1030,6 @@ namespace Halcyon.Physics
         /// </summary>
         private void Move(LibreMetaverse.Vector3 displacement, float seconds)
         {
-            displacement += _pushedBy;
-            _pushedBy = LibreMetaverse.Vector3.Zero;
-
             System.Numerics.Vector3 velocity = PhysUtil.OmvVectorToJolt(displacement) / seconds;
 
             // PhysX carried a controller with what it stood on when the behaviour callback said
@@ -1260,14 +1251,8 @@ namespace Halcyon.Physics
                 JoltCharacter otherChar = otherActor as JoltCharacter;
                 if (otherChar != null && seen.Add((otherChar, verticalDirection)))
                 {
-                    if (verticalDirection != 0)
-                    {
-                        OnControllerHit(otherChar, new LibreMetaverse.Vector3(0f, 0f, verticalDirection) * Math.Abs(displacement.Z));
-                    }
-                    else
-                    {
-                        OnControllerHit(otherChar, side);
-                    }
+                    // Standing on another avatar's head or under its feet pushes nothing sideways: the capsules are rounded and slide apart.
+                    OnControllerHit(otherChar, verticalDirection != 0 ? LibreMetaverse.Vector3.Zero : side, seconds);
                 }
             }
 
@@ -2129,18 +2114,41 @@ namespace Halcyon.Physics
         }
 
         /// <summary>
-        /// PhysX's controller-on-controller hit: the other avatar is pushed by the part of our
-        /// move that ran into it, and both record the touch.
+        /// PhysX's controller-on-controller hit: the other avatar is shoved by the part of our move that ran into it, and both record the touch.
         /// </summary>
-        private void OnControllerHit(JoltCharacter other, LibreMetaverse.Vector3 push)
+        private void OnControllerHit(JoltCharacter other, LibreMetaverse.Vector3 push, float seconds)
         {
-            // PhysX moved the other controller there and then, inside this one's move. Here it
-            // moves with its own next move, at most one avatar frame (about 33 ms) later.
-            other._pushedBy += push;
             _collisionsLastFrame.Add(other);
+            other.ShovedBy(this, push, seconds);
 
             //let the other controller know we collided with them
             other.HitByOtherCharacter(this);
+        }
+
+        /// <summary>
+        /// An avatar that walks into this one shoves it by mass (ADR physics/0008 item 7): the walker brings this avatar up to the walker's speed along the push and no faster, by at most the
+        /// walker's grip, mu_s m_w g over its move, and the shove goes into this avatar's own velocity. A stander with a key down is braced and holds while the shove is within its static grip,
+        /// mu_s m g; one with no key down resists with its sliding grip, mu_k m g (grip against grip would let no avatar push one of its own mass; check 18 needs two avatars of the middle sliders to
+        /// push one along). A ground-sitter is held (<see cref="AddForceSync"/> ignores impulses while it is). A heavier avatar moves a lighter one more easily, a lighter cannot move a heavier.
+        /// </summary>
+        private void ShovedBy(JoltCharacter walker, LibreMetaverse.Vector3 push, float seconds)
+        {
+            if (_groundSitHeld || !(seconds > 0f)) return;
+
+            LibreMetaverse.Vector3 side = push.WithZ(0f);
+            float length = side.Length();
+            if (length < 1e-6f) return;
+
+            LibreMetaverse.Vector3 direction = side / length;
+            float g = Math.Abs(Settings.Instance.Gravity);
+            float wanted = _mass * Math.Max(length / seconds - LibreMetaverse.Vector3.Dot(_vForces, direction), 0f);
+            float shove = Math.Min(wanted, MATERIAL.StaticFriction * walker._mass * g * seconds);
+
+            bool braced = _vTarget.X != 0f || _vTarget.Y != 0f;
+            float resist = (braced ? MATERIAL.StaticFriction : MATERIAL.DynamicFriction) * _mass * g * seconds;
+            if (_vForces.WithZ(0f).Length() < AT_REST_SPEED && shove <= resist) return;
+
+            AddForceSync(direction * shove, LibreMetaverse.Vector3.Zero, ForceType.GlobalLinearImpulse);
         }
 
         /// <summary>
