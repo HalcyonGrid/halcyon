@@ -83,6 +83,7 @@ namespace Halcyon.Region.CoreModules.Avatar.Chat
 
             lock (m_syncInit)
             {
+                PruneClosedScenes();
                 if (!m_scenes.Contains(scene))
                 {
                     m_scenes.Add(scene);
@@ -434,15 +435,37 @@ namespace Halcyon.Region.CoreModules.Avatar.Chat
             }
         }
 
+        /// <summary>
+        /// The region of this process with a handle, or null. A region that was closed is not one: the simulator closes a region (to move it to another process, or to start it again) without telling
+        /// this shared module, so a closed scene is skipped here and left out of the list, as the next scene of the same handle (a region that came back) must be found first.
+        /// </summary>
         private Scene SceneOfHandle(ulong handle)
         {
             lock (m_syncInit)
             {
+                Scene found = null;
+                bool closed = false;
                 foreach (Scene scene in m_scenes)
-                    if (scene.RegionInfo.RegionHandle == handle)
-                        return scene;
+                {
+                    if (scene.ShuttingDown)
+                        closed = true;
+                    else if (found == null && scene.RegionInfo.RegionHandle == handle)
+                        found = scene;
+                }
+                if (closed)
+                    PruneClosedScenes();
+                return found;
             }
-            return null;
+        }
+
+        /// <summary>Drops the scenes that were closed from the list. The list is replaced, not changed, so a loop over it elsewhere in the module goes on over the list it began with.</summary>
+        private void PruneClosedScenes()
+        {
+            lock (m_syncInit)
+            {
+                if (m_scenes.Exists(s => s.ShuttingDown))
+                    m_scenes = m_scenes.FindAll(s => !s.ShuttingDown);
+            }
         }
 
         private void RelayAvatarChat(Scene scene, OSChatMessage c)

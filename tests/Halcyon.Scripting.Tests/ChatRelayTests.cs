@@ -1035,6 +1035,89 @@ namespace Halcyon.Scripting.Tests
     }
 
     /// <summary>
+    /// A region that leaves a process and one that comes back (review of handoff brief 110, finding 1). The chat module is shared by the regions of a process and is not told when one closes (the simulator's
+    /// <c>CloseRegion</c> tells no module), so a region that was closed must not be taken for a region of this process, and a region that returns must not be spoken for by its dead scene.
+    /// </summary>
+    [TestFixture]
+    [NonParallelizable]
+    public class ChatRelayRegionLifecycleTests
+    {
+        private static readonly Vector3 WestOfTheBorder = new Vector3(251f, 128f, 30f);
+        private static readonly Vector3 EastOfTheBorder = new Vector3(5f, 128f, 30f);
+
+        [Test]
+        public void ARegionMovedToAnotherProcessIsSentToOverTheNetwork()
+        {
+            using (ChatProcess p = new ChatProcess((1000, 1000), (1001, 1000)))
+            using (ChatProcess q = new ChatProcess((1001, 1000)))
+            {
+                p.CloseRegion(p.Scenes[1]);
+                p.Introduce(p.Scenes[0], q.Scene);
+                q.Introduce(q.Scene, p.Scenes[0]);
+                MockClientAPI speaker = p.AddAvatar(p.Scenes[0], WestOfTheBorder, "Sally Speaker");
+                MockClientAPI listener = q.AddAvatar(EastOfTheBorder, "Lena Listener");
+
+                p.AvatarSays(speaker, "after the move");
+
+                Assert.That(ChatProcess.Eventually(() => listener.ChatLines.Count == 1), Is.True, "the line arrived in the other process");
+                Assert.That(listener.ChatLines[0].Message, Is.EqualTo("after the move"));
+            }
+        }
+
+        [Test]
+        public void ARegionThatReturnsInTheSameProcessIsServedByItsNewSceneAndNotTheDeadOne()
+        {
+            using (ChatProcess p = new ChatProcess((1000, 1000), (1001, 1000)))
+            {
+                SceneObjectPart deadHost = p.AddPrim(p.Scenes[1], EastOfTheBorder, "Old Hearer");
+                p.AddListen(p.Scenes[1], deadHost, 0);
+                Scene dead = p.Scenes[1];
+                p.CloseRegion(dead);
+                Scene back = p.AddRegion(1001, 1000);
+                SceneObjectPart host = p.AddPrim(back, EastOfTheBorder, "New Hearer");
+                p.AddListen(back, host, 0);
+                MockClientAPI speaker = p.AddAvatar(p.Scenes[0], WestOfTheBorder, "Sally Speaker");
+                MockClientAPI neighbour = p.AddAvatar(back, EastOfTheBorder, "Lena Listener");
+
+                p.AvatarSays(speaker, "welcome back");
+
+                Assert.That(neighbour.ChatLines.Select(l => l.Message), Is.EqualTo(new[] { "welcome back" }));
+                Assert.That(p.HeardBy(back).Select(h => h.Message), Is.EqualTo(new[] { "welcome back" }), "the new scene's listen heard it");
+
+                // and the other way
+                MockClientAPI west = p.AddAvatar(p.Scenes[0], new Vector3(250f, 128f, 30f), "West Listener");
+                p.AvatarSays(neighbour, "and back again");
+                Assert.That(west.ChatLines.Select(l => l.Message), Is.EqualTo(new[] { "and back again" }));
+            }
+        }
+
+        [Test]
+        public void ARegionThatReturnsKeepsItsQueueToANeighbourInAnotherProcess()
+        {
+            using (ChatProcess p = new ChatProcess((1000, 1000)))
+            using (ChatProcess q = new ChatProcess((1001, 1000)))
+            {
+                ChatProcess.BecomeNeighbours(p, q);
+                MockClientAPI listener = q.AddAvatar(EastOfTheBorder, "Lena Listener");
+                MockClientAPI first = p.AddAvatar(WestOfTheBorder, "Sally Speaker");
+                p.AvatarSays(first, "before");
+                Assert.That(ChatProcess.Eventually(() => listener.ChatLines.Count == 1), Is.True);
+
+                p.CloseRegion(p.Scenes[0]);
+                Scene back = p.AddRegion(1000, 1000);
+                p.Introduce(back, q.Scene);
+                q.Introduce(q.Scene, back);
+                MockClientAPI second = p.AddAvatar(back, WestOfTheBorder, "Sally Again");
+                p.AvatarSays(second, "after");
+
+                Assert.That(ChatProcess.Eventually(() => listener.ChatLines.Count == 2), Is.True, "the returned region's line arrived");
+                Assert.That(listener.ChatLines[1].Message, Is.EqualTo("after"));
+                Assert.That(back.StatsReporter.Measurements.ChatRelayedOut, Is.EqualTo(1), "counted on the region that sent it");
+            }
+        }
+    }
+
+    /// <summary>
     /// How fast one queue sends (handoff brief 110 part 2: "measure the rate a queue sustains"). An explicit measurement, not a test of a number: it prints messages a second for one queue over the loopback,
     /// against an endpoint with no rate limit (the real one takes <see cref="ChatRelayRules.InboundPerSecond"/> a second from one neighbour). The figure goes in docs/crossings.md.
     /// </summary>

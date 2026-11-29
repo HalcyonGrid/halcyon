@@ -51,7 +51,21 @@ namespace Halcyon.Region.CoreModules.Avatar.Chat
             if (_disposed)
                 return false;
 
-            Queue queue = _queues.GetOrAdd((from.RegionInfo.RegionHandle, to), key => new Queue(this, from, to));
+            (ulong, ulong) key = (from.RegionInfo.RegionHandle, to);
+            Queue queue = _queues.GetOrAdd(key, k => new Queue(this, from, to));
+            if (!ReferenceEquals(queue.From, from))
+            {
+                // The region was closed and came back (or moved away and returned) in this process: its new scene speaks for it, on a queue of its own (the old one belongs to a scene that is gone).
+                lock (_queues)
+                {
+                    if (_queues.TryGetValue(key, out queue) && !ReferenceEquals(queue.From, from))
+                    {
+                        queue.Complete();
+                        queue = new Queue(this, from, to);
+                        _queues[key] = queue;
+                    }
+                }
+            }
             if (NowMilliseconds() < queue.SilentUntil)
             {
                 from.StatsReporter?.Measurements.ChatWasDropped();
@@ -140,6 +154,11 @@ namespace Halcyon.Region.CoreModules.Avatar.Chat
                         _from.StatsReporter?.Measurements.ChatWasDropped();
                     });
                 Task.Run(Pump);
+            }
+
+            public Scene From
+            {
+                get { return _from; }
             }
 
             public long SilentUntil

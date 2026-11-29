@@ -50,21 +50,38 @@ namespace Halcyon.Scripting.Tests
             configure?.Invoke(Config);
 
             foreach ((uint x, uint y) in regions)
-            {
-                Scene scene = SceneHelper.CreateFullScene(0, x, y, UUID.Random(), "Chat " + x + "," + y);
-                // What a neighbour is told to call this region at (the real regions get it from their configuration).
-                scene.RegionInfo.ExternalHostName = "127.0.0.1";
-                scene.RegionInfo.HttpPort = Port(scene);
-                scene.GridSendKey = GridKey;
-                Scenes.Add(scene);
+                AddRegion(x, y);
+        }
 
-                WorldCommModule comm = new WorldCommModule();
-                comm.Initialize(scene, Config);
-                comm.SetWorkArrivedDelegate(() => { });
-                Comms[scene] = comm;
+        private readonly HashSet<Scene> _closed = new HashSet<Scene>();
 
-                Chat.Initialize(scene, Config);
-            }
+        /// <summary>Brings a region up in this process (a region started later, or one that came back after it was closed).</summary>
+        public Scene AddRegion(uint x, uint y)
+        {
+            Scene scene = SceneHelper.CreateFullScene(0, x, y, UUID.Random(), "Chat " + x + "," + y);
+            // What a neighbour is told to call this region at (the real regions get it from their configuration).
+            scene.RegionInfo.ExternalHostName = "127.0.0.1";
+            scene.RegionInfo.HttpPort = Port(scene);
+            scene.GridSendKey = GridKey;
+            Scenes.Add(scene);
+
+            WorldCommModule comm = new WorldCommModule();
+            comm.Initialize(scene, Config);
+            comm.SetWorkArrivedDelegate(() => { });
+            Comms[scene] = comm;
+
+            Chat.Initialize(scene, Config);
+            return scene;
+        }
+
+        /// <summary>Closes a region of this process as the simulator does (<c>Scene.Close</c>) and takes it out of <see cref="Scenes"/>: the module is not told, as in the simulator.</summary>
+        public void CloseRegion(Scene scene)
+        {
+            scene.Close();
+            ((BaseHttpServer)scene.CommsManager.HttpServer).Stop();
+            Scenes.Remove(scene);
+            Comms.Remove(scene);
+            _closed.Add(scene);
         }
 
         public static uint Port(Scene scene)
@@ -204,6 +221,8 @@ namespace Halcyon.Scripting.Tests
             Chat.Close();
             foreach (Scene scene in Scenes)
                 SceneHelper.TearDownScene(scene);
+            foreach (Scene scene in _closed)
+                ((BaseHttpServer)scene.CommsManager.HttpServer).Stop();
         }
     }
 }
