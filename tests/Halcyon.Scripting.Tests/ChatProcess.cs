@@ -158,12 +158,13 @@ namespace Halcyon.Scripting.Tests
             foreach (Scene a in first.Scenes)
                 foreach (Scene b in second.Scenes)
                 {
-                    first.TellUp(a, b);
-                    second.TellUp(b, a);
+                    first.Introduce(a, b);
+                    second.Introduce(b, a);
                 }
         }
 
-        private void TellUp(Scene told, Scene up)
+        /// <summary>Tells <paramref name="told"/> that <paramref name="up"/> is a registered neighbour that is up (the grid's record and the up message).</summary>
+        public void Introduce(Scene told, Scene up)
         {
             RegionInfo record = new RegionInfo
             {

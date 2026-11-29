@@ -9,9 +9,9 @@ using NUnit.Framework;
 namespace Halcyon.Scripting.Tests
 {
     /// <summary>
-    /// Handoff brief 110, part 1: what chat does at a region border, region by region, before and after the relay. Second Life carries whisper, say and shout across a border, from the chat bar and from scripts
-    /// alike (measured by the owner on 2026-11-29: see docs/compatibility.md); Halcyon carried it only between regions of one process. The tests that pass say what stays as it is; those marked
-    /// <c>[Explicit]</c> are the defect part 2 fixes (a gap test is red until its fix is in, and an explicit test is not run by <c>mise run test</c>), and part 2 takes the mark off.
+    /// Handoff brief 110, parts 1 and 2: what chat does at a region border, region by region. Second Life carries whisper, say and shout across a border, from the chat bar and from scripts alike
+    /// (measured by the owner on 2026-11-29: see docs/compatibility.md); Halcyon carried it only between regions of one process. Part 1 wrote these as characterisations (what worked, and what did not, as
+    /// <c>[Explicit]</c> tests that were red); part 2 relays chat to a neighbour in another process and to the listens of a neighbour in this one, and the explicit tests became ordinary ones.
     /// <para>
     /// Two of <see cref="ChatProcess"/> are two processes on a grid, a region each, neighbours of each other and answering on their own HTTP ports; one with two regions is two regions co-hosted in a process. The
     /// avatars stand 5 m either side of the border between region (1000, 1000) and region (1001, 1000), 10 m apart.
@@ -21,8 +21,6 @@ namespace Halcyon.Scripting.Tests
     [NonParallelizable]
     public class ChatAcrossBordersTests
     {
-        private const string Defect = "Brief 110 part 2: chat does not cross to a region in another process (and listens never hear another region's chat)";
-
         private static readonly Vector3 WestOfTheBorder = new Vector3(251f, 128f, 30f);
         private static readonly Vector3 EastOfTheBorder = new Vector3(5f, 128f, 30f);
 
@@ -90,7 +88,6 @@ namespace Halcyon.Scripting.Tests
 
         [TestCase(0)]
         [TestCase(5)]
-        [Explicit(Defect)]
         public void AListenInTheNeighbouringRegionOfTheSameProcessHearsAnObjectsSay(int channel)
         {
             using ChatProcess process = new ChatProcess((1000, 1000), (1001, 1000));
@@ -114,7 +111,6 @@ namespace Halcyon.Scripting.Tests
         }
 
         [Test]
-        [Explicit(Defect)]
         public void AnAvatarsSayIsHeardByAnAvatarInANeighbouringProcess()
         {
             (ChatProcess west, ChatProcess east) = TwoProcesses();
@@ -133,7 +129,6 @@ namespace Halcyon.Scripting.Tests
         }
 
         [Test]
-        [Explicit(Defect)]
         public void AnObjectsSayOnChannelZeroIsHeardByAnAvatarInANeighbouringProcess()
         {
             (ChatProcess west, ChatProcess east) = TwoProcesses();
@@ -153,7 +148,6 @@ namespace Halcyon.Scripting.Tests
 
         [TestCase(0)]
         [TestCase(5)]
-        [Explicit(Defect)]
         public void AListenInANeighbouringProcessHearsAnObjectsSay(int channel)
         {
             (ChatProcess west, ChatProcess east) = TwoProcesses();
