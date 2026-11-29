@@ -3576,7 +3576,7 @@ namespace Halcyon.Region.Framework.Scenes
             UUID RayTargetID, byte BypassRayCast, byte bRayEndIsIntersection,
             bool RezSelected, bool attachment, Vector3 pos, string name,
             string description, IInventoryItem item, ItemPermissionBlock itemPermissions,
-            int? startParam, UUID? newAvatarGroupId, UUID? rezzedByObjectUUID, bool coalesced = false)
+            int? startParam, UUID? newAvatarGroupId, UUID? rezzedByObjectUUID, bool coalesced = false, Action<SceneObjectGroup> afterAdd = null)
         {
             bool ownerChanged = false;  // record this for the CHANGED_OWNER changed event
 
@@ -3698,8 +3698,27 @@ namespace Halcyon.Region.Framework.Scenes
                 }
             }
 
+            // How it was rezzed (batch S1-4): an avatar who rezzes or wears from an inventory is the rezzer, with no start string (a rez from an object's contents set both before it came here). A rez sets
+            // them afresh whatever the stored copy held, so a taken object never brings its old rezzer or string back.
+            // An attachment too: an object the avatar wears from an inventory is rezzed by the avatar, not by what rezzed it before it was taken (worn and then dropped, it would otherwise keep that
+            // rezzer, which could then derez it). A worn object that drops to the ground is rezzed by the avatar again (SceneObjectGroup.DetachToGround).
+            if (!rezzedByObjectUUID.HasValue && remoteClient != null)
+                group.SetRezOrigin(remoteClient.AgentId, null);
+
             if (this.AddObjectToSceneIfPermitted(group, remoteClient, pos, attachment, rezzedByObjectUUID))
             {
+                if (afterAdd != null)
+                {
+                    try
+                    {
+                        afterAdd(group);
+                    }
+                    catch (Exception e)
+                    {
+                        m_log.ErrorFormat("[SCENE]: finishing the rez of object {0} failed: {1}", group.UUID, e.GetType().Name);
+                    }
+                }
+
                 if (ownerChanged)
                 {
                     foreach (SceneObjectPart part in partList)
@@ -4174,7 +4193,7 @@ namespace Halcyon.Region.Framework.Scenes
             byte BypassRayCast, byte bRayEndIsIntersection, 
             bool RezSelected, bool rezAtRoot, Vector3 pos, 
             IInventoryItem item, int? startParam, UUID? newAvatarGroupId,
-            UUID? rezzedByObjectUUID)
+            UUID? rezzedByObjectUUID, Action<SceneObjectGroup> afterAdd = null)
         {
             //determine the bounding box of the entire set
             Box coBoundingBox = obj.GetBoundingBox();
@@ -4209,7 +4228,7 @@ namespace Halcyon.Region.Framework.Scenes
                 (this.RezSingleObjectToWorld(remoteClient, itemID, group, RayEnd, RayStart, RayTargetID,
                     BypassRayCast, bRayEndIsIntersection, RezSelected, false, group.AbsolutePosition+rezAtRootOffset,
                     group.RootPart.Name, group.RootPart.Description, item, obj.FindPermissions(group.UUID),
-                    startParam, newAvatarGroupId, rezzedByObjectUUID, coalesced: true)) != null;
+                    startParam, newAvatarGroupId, rezzedByObjectUUID, coalesced: true, afterAdd: afterAdd)) != null;
             }
 
             return success;
@@ -4271,7 +4290,7 @@ namespace Halcyon.Region.Framework.Scenes
         /// 
         public virtual IEnumerable<SceneObjectGroup> RezObject(
             SceneObjectPart sourcePart, TaskInventoryItem item, bool rezAtRoot,
-            Vector3 pos, Quaternion rot, Vector3 vel, int? param, out string reason)
+            Vector3 pos, Quaternion rot, Vector3 vel, int? param, out string reason, RezExtras extras = null)
         {
             // Rez object
             if (item != null)
@@ -4311,6 +4330,19 @@ namespace Halcyon.Region.Framework.Scenes
                         isTemp = (grp.RootPart.GetEffectiveObjectFlags() & PrimFlags.TemporaryOnRez) != 0;
                         allGroups.Add(grp);
                     }
+
+                    // How they were rezzed (batch S1-4): by the object that holds the item, with the start string a script gave. Set before any check or add, so that the first event of a script in
+                    // the new object reads it; a rez that fails leaves nothing behind (the groups are dropped).
+                    UUID rezzerId = sourcePart.ParentGroup.UUID;
+                    foreach (SceneObjectGroup rezzed in allGroups)
+                    {
+                        rezzed.SetRezOrigin(rezzerId, extras?.StartString);
+                        if (!item.ContainsMultipleItems)
+                            rezzed.RezzedFromItemId = item.ItemID;
+                    }
+
+                    // A rez never starts an object faster than the engine's speed bound, and a velocity that is not a number is none (the wiki gives about 200 m/s for llRezObject).
+                    vel = RezLimits.BoundVelocity(vel);
 
                     ILandObject parcel = LandChannel.GetLandObject(pos.X, pos.Y);
                     if (parcel == null)
@@ -4371,13 +4403,13 @@ namespace Halcyon.Region.Framework.Scenes
                             actualPos += (grp.RootPart.AbsolutePosition - grp.BoundingBox().Center);
                         rezSucceeded = this.RezSingleObjectToWorld(null, item.ItemID, grp, actualPos, actualPos, UUID.Zero, (byte)1, (byte)1, false, false, actualPos,
                             grp.Name, grp.RootPart.Description, item, ItemPermissionBlock.FromOther(item), param, 
-                            sourcePart.ParentGroup.RootPart.GroupID, sourcePart.UUID) != null;
+                            sourcePart.ParentGroup.RootPart.GroupID, sourcePart.UUID, afterAdd: extras?.AfterAdd) != null;
                     }
                     else
                     {
                         //rez the coalesced
                         rezSucceeded = this.RezCoalescedObject(null, item.ItemID, cobj, pos, pos, UUID.Zero, (byte)1, (byte)1, 
-                            false, rezAtRoot, pos, item, param, sourcePart.ParentGroup.RootPart.GroupID, sourcePart.UUID);
+                            false, rezAtRoot, pos, item, param, sourcePart.ParentGroup.RootPart.GroupID, sourcePart.UUID, extras?.AfterAdd);
                     }
 
                     if (!rezSucceeded)
@@ -4411,6 +4443,57 @@ namespace Halcyon.Region.Framework.Scenes
 
             reason = "item";
             return null;
+        }
+
+        /// <summary>
+        /// <c>DEREZ_TO_INVENTORY</c> (handoff brief 105 batch S1-4): stores the object's present state as a new asset, points the item it was rezzed from at that asset, and takes the object out of
+        /// the scene. The caller has already decided that the script may do this (the rezzer, the owner, copyable, modifiable: <c>llDerezObject</c>); this checks what only the scene can: the item is
+        /// still in that prim, is one object and not a coalesced set, and the asset was stored. Nothing is deleted unless the item now holds the new asset, so a failure loses no object.
+        /// </summary>
+        /// <returns>true when the item holds the object's state and the object is gone</returns>
+        public bool ReplaceTaskObjectItemWithRezzed(SceneObjectPart holder, UUID itemId, SceneObjectGroup group)
+        {
+            TaskInventoryItem item = holder.Inventory.GetInventoryItem(itemId);
+            if (item == null || item.InvType != (int)InventoryType.Object || item.Type != (int)AssetType.Object || item.ContainsMultipleItems)
+                return false;
+            if (group == null || group.IsDeleted || group.IsAttachment || group.InTransit)
+                return false;
+
+            byte[] bytes;
+            try
+            {
+                bytes = this.DoSerializeSingleGroup(group, SerializationFlags.None);
+            }
+            catch (Exception e)
+            {
+                m_log.ErrorFormat("[SCENE]: could not serialize object {0} to return it to its rezzer's inventory: {1}", group.UUID, e.GetType().Name);
+                return false;
+            }
+
+            AssetBase asset = CreateAsset(item.Name, item.Description ?? string.Empty, (sbyte)AssetType.Object, bytes);
+            try
+            {
+                CommsManager.AssetCache.AddAsset(asset, AssetRequestInfo.InternalRequest());
+            }
+            catch (Exception e)   // any failure of the store (an asset server's, a disk's, a time out) is the same refusal: the object stays and the item is as it was
+            {
+                m_log.ErrorFormat("[SCENE]: could not store the asset of object {0} returned to its rezzer's inventory: {1}", group.UUID, e.GetType().Name);
+                return false;
+            }
+
+            if (!holder.Inventory.UpdateTaskInventoryItemAsset(holder.UUID, itemId, asset.FullID))
+                return false;
+
+            // The item now holds an object with whatever it holds now: its permissions are what a take of that object writes (the folded permissions of the parts and the contents), and never more than the
+            // item had. A derez only ever takes permissions away: a no-transfer item or prim put into the object since the rez, or a next-owner restriction, can never be washed out by it.
+            ItemPermissionBlock folded = group.GetNewItemPermissions(item.OwnerID);
+            const uint permissionBits = (uint)(PermissionMask.All | PermissionMask.Export);
+            item.BasePermissions = (item.BasePermissions & ~permissionBits) | (item.BasePermissions & folded.BasePermissions & permissionBits);
+            item.CurrentPermissions = (item.CurrentPermissions & ~permissionBits) | (item.CurrentPermissions & folded.CurrentPermissions & permissionBits);
+            item.NextPermissions = (item.NextPermissions & ~permissionBits) | (item.NextPermissions & folded.NextPermissions & permissionBits);
+
+            DeleteSceneObject(group, false);
+            return true;
         }
 
         public virtual SceneObjectGroup RezPrim(SceneObjectPart sourcePart, SceneObjectPart newPart, int param, out string reason)

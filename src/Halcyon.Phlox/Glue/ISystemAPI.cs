@@ -646,5 +646,9 @@ namespace Halcyon.Phlox.Glue
         float llGetCameraAspect();
         float llGetCameraFOV();
         Vector3 llWorldPosToHUD(Vector3 world_pos);
+        void llRezObjectWithParams(string inventory, LSLList options);
+        string llGetStartString();
+        int llDerezObject(string id, int flag);
+        string llDetectedRezzer(int number);
     }
 }

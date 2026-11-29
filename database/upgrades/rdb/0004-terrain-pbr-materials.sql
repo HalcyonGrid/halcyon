@@ -12,13 +12,18 @@
 -- written by this script. Safe to run twice (CREATE TABLE IF NOT EXISTS). A region whose database has not had this upgrade logs one error that says to run
 -- hc-database --upgrade --type rdb, serves no ModifyRegion capability and announces neither terrain PBR key; everything else is as before.
 --
--- The last statement belongs to the linkset-data change (handoff brief 105 batch S2-1, ADR scripting/0003 point 10), not to terrain materials: this script and every other region upgrade
--- of 10.0 are unreleased, so the column is added here in place and no step of its own was made (AGENTS.md rule 16). It adds one nullable column to prims, last in the table:
+-- The last statements belong to two changes that are not terrain materials. This script and every other region upgrade of 10.0 are unreleased, so their columns are added here in place and no
+-- step of their own was made (AGENTS.md rule 16). Each adds nullable columns to prims, last in the table, looked up in information_schema first, so the script is safe to run twice and a database made
+-- from the base dump already has them; no value is written by this script, and a region of an earlier build writes prims by a named column list and leaves them as they were:
 --
---   LinksetData   the encoded store of a linkset (Halcyon's byte layout, version 1; at most 262,145 bytes), on the row of the linkset's root prim only (the row whose UUID equals its
---                 SceneGroupID) and NULL on every other row. NULL means an empty store. A region reads it from the root's row only and checks every byte; a value that fails a check is
---                 dropped whole, with one log line, and the object loads with an empty store. No value is written by this script; the column is looked up in information_schema first, so the
---                 script is safe to run twice, and a database made from the base dump already has it. A region of an earlier build writes prims by a named column list and leaves it as it was.
+--   LinksetData   (handoff brief 105 batch S2-1, ADR scripting/0003 point 10) the encoded store of a linkset (Halcyon's byte layout, version 1; at most 262,145 bytes), on the row of the linkset's
+--                 root prim only (the row whose UUID equals its SceneGroupID) and NULL on every other row. NULL means an empty store. A region reads it from the root's row only and checks every
+--                 byte; a value that fails a check is dropped whole, with one log line, and the object loads with an empty store.
+--
+--   RezzerKey     (handoff brief 105 batch S1-4) binary(16): the key of the object or avatar that rezzed the object (llDetectedRezzer, OBJECT_REZZER_KEY), the 16 bytes of the UUID, on the
+--   StartString   root's row only. StartString is varbinary(1024): the UTF-8 bytes of the string the object was rezzed with (REZ_PARAM_STRING, llGetStartString), at most 1024, on the root's
+--                 row only. NULL means none for each. Both are bytes, not text: no collation applies. A region reads each from the root's row only; a key that is not 16 bytes, or a string that
+--                 is over the limit or not UTF-8, is dropped alone, with one log line that names no text.
 
 CREATE TABLE IF NOT EXISTS `region_terrain_materials` (
   `region_id` char(36) CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_520_ci NOT NULL,
@@ -33,6 +38,18 @@ CREATE TABLE IF NOT EXISTS `region_terrain_materials` (
 
 SET @halcyon_exists := (SELECT COUNT(*) FROM information_schema.columns WHERE table_schema = DATABASE() AND table_name = 'prims' AND column_name = 'LinksetData');
 SET @halcyon_sql := IF(@halcyon_exists = 0, 'ALTER TABLE `prims` ADD COLUMN `LinksetData` mediumblob NULL, ALGORITHM=INSTANT', 'DO 0');
+PREPARE halcyon_stmt FROM @halcyon_sql;
+EXECUTE halcyon_stmt;
+DEALLOCATE PREPARE halcyon_stmt;
+
+SET @halcyon_exists := (SELECT COUNT(*) FROM information_schema.columns WHERE table_schema = DATABASE() AND table_name = 'prims' AND column_name = 'RezzerKey');
+SET @halcyon_sql := IF(@halcyon_exists = 0, 'ALTER TABLE `prims` ADD COLUMN `RezzerKey` binary(16) NULL, ALGORITHM=INSTANT', 'DO 0');
+PREPARE halcyon_stmt FROM @halcyon_sql;
+EXECUTE halcyon_stmt;
+DEALLOCATE PREPARE halcyon_stmt;
+
+SET @halcyon_exists := (SELECT COUNT(*) FROM information_schema.columns WHERE table_schema = DATABASE() AND table_name = 'prims' AND column_name = 'StartString');
+SET @halcyon_sql := IF(@halcyon_exists = 0, 'ALTER TABLE `prims` ADD COLUMN `StartString` varbinary(1024) NULL, ALGORITHM=INSTANT', 'DO 0');
 PREPARE halcyon_stmt FROM @halcyon_sql;
 EXECUTE halcyon_stmt;
 DEALLOCATE PREPARE halcyon_stmt;

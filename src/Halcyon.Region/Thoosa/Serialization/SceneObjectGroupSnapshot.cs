@@ -75,6 +75,19 @@ namespace Halcyon.Region.Data.Thoosa.Serialization
         [ProtoMember(5)]
         public byte[] LinksetData;
 
+        /// <summary>
+        /// The key of the object or avatar that rezzed the group (handoff brief 105 batch S1-4). Omitted when there is none, so an object that was not rezzed with one is the same bytes as before;
+        /// an older reader skips the member.
+        /// </summary>
+        [ProtoMember(6)]
+        public Guid? RezzerId;
+
+        /// <summary>
+        /// The group's start string as UTF-8 bytes, at most 1024 (<c>REZ_PARAM_STRING</c>). Omitted when empty. A reader drops a value over the limit or that is not UTF-8 and loads the object without it.
+        /// </summary>
+        [ProtoMember(7)]
+        public byte[] StartString;
+
 
         static SceneObjectGroupSnapshot()
         {
@@ -119,6 +132,8 @@ namespace Halcyon.Region.Data.Thoosa.Serialization
 
             snapshot.ChildParts = partsSnap;
             snapshot.LinksetData = sog.LinksetData.ToBytes();   // null for an empty store
+            snapshot.RezzerId = sog.RezzerId == LibreMetaverse.UUID.Zero ? (Guid?)null : sog.RezzerId.Guid;   // null for none
+            snapshot.StartString = sog.StartString.Length == 0 ? null : System.Text.Encoding.UTF8.GetBytes(sog.StartString);
 
             if (sog.IsAttachment && sog.HasGroupChanged)
             {
@@ -182,6 +197,10 @@ namespace Halcyon.Region.Data.Thoosa.Serialization
             sog.IsTempAttachment = this.TempAttachment;
             if (LinksetData != null)
                 sog.LoadLinksetData(LinksetData, "Thoosa");
+            if (RezzerId.HasValue)
+                sog.LoadRezzerId(new LibreMetaverse.UUID(RezzerId.Value));
+            if (StartString != null)
+                sog.LoadStartString(StartString, "Thoosa");
 
             return sog;
         }
