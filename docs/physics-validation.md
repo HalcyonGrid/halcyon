@@ -650,6 +650,12 @@ of its part 1); what a script and a person see is in [upgrading.md](upgrading.md
 | A person sitting on the ground | "sitting should lock me" (the owner's note) | held by friction | slides | **held** (slopes, avatars, prims, `llPushObject`) |
 | One avatar pushes another | not measured | by mass and grip | the other is displaced at the walker's speed whatever the masses | **by mass**: 2.8 m in 4 s for two of the middle sliders at a walk; a heavy avatar moves a light one, a light cannot move a heavy |
 
+### Known glitch: a moving floor carries an avatar rigidly (not fixed; a later version may correct it)
+
+Physical items on a moving physical surface ride by friction, so a sudden stop or a fast turn moves them only when the deceleration or the sideways acceleration is more than the pair's grip allows (about 6 m/s² for wood on wood), as in life. **An avatar does not.** While it stands on a moving floor it takes the floor's velocity and spin directly (the ride), so it is carried through a sudden stop or a fast turn at any rate without sliding, stumbling or being thrown off, where a person on a braking vehicle would slip forward and one on a tight turn would slide outward. This is a known simplification: nothing breaks, but it is not real. A later version may give the standing avatar the same friction rule as everything else (its velocity relative to the floor kept while the floor's acceleration stays within the foot's static grip, a slide at the kinetic grip beyond it).
+
+Related and also not changed: a floor moved only by `llSetPos` steps has no velocity (it is placed), so an avatar or loose items on it feel the corrections, not a smooth carry (an elevator's jitter); and a physical platform moving through still air gives loose cargo on it a headwind from the air model (turn it off for that object with the `AIR_DRAG` bit of `halSetFluidModel`; vehicles are exempt).
+
 ### Checks
 
 63. **A thing hits you.** In the test world's region A, roll the physical ball (A 250, 144) into yourself from a few metres away, and push the 0.3 m boxes of the stack (A 140, 106) over onto yourself. In a build area, drop a
