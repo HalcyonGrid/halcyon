@@ -70,6 +70,7 @@ namespace Halcyon.Scripting
         SupportedEventList _eventList = new SupportedEventList();
         EventRouter _eventRouter;
         StateManager _stateManager;
+        RegionScriptTime _scriptTime;
 
         private IConfigSource _configSource;
         public IConfig _scriptConfigSource;
@@ -181,6 +182,9 @@ namespace Halcyon.Scripting
             _scene = scene;
             
             _exeScheduler = new ExecutionScheduler(this.WorkArrived, this, comms);
+            _scriptTime = new RegionScriptTime(scene.RegionInfo.RegionID, scene.RegionInfo.RegionName);
+            _exeScheduler.ScriptTime = _scriptTime;
+            ScriptingMetrics.Register(_scriptTime);
             _stateManager = new StateManager(_exeScheduler);
             _exeScheduler.StateManager = _stateManager;
 
@@ -479,6 +483,8 @@ namespace Halcyon.Scripting
             if (_masterScheduler == null)
                 return; // happens under Phlox if disabled
             _masterScheduler.Stop();
+            if (_scriptTime != null)
+                ScriptingMetrics.Unregister(_scriptTime);
         }
 
         public void RegionLoaded(Scene scene)

@@ -269,6 +269,9 @@ namespace Halcyon.Scripting
 
         public bool TraceExecution { get; set; }
 
+        /// <summary>The time this region's scripts have run, which every time slice adds to (null for a scheduler no region owns, in a test).</summary>
+        internal RegionScriptTime ScriptTime { get; set; }
+
         private Queue<PendingCommand> _pendingCommands = new Queue<PendingCommand>();
 
 
@@ -1435,6 +1438,7 @@ namespace Halcyon.Scripting
                 }
 
                 _sliceWatch.Stop();
+                ScriptTime?.Add(_sliceWatch.ElapsedTicks);
 
                 //profiling
                 _nextScheduledScript.Value.AddExecutionTime(_sliceWatch.Elapsed.TotalMilliseconds);
