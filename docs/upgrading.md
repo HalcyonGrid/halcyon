@@ -226,6 +226,7 @@ Every change a script can see, grouped, one line each, with the item that holds 
 ### New functions and constants
 
 - **26 Second Life functions Halcyon lacked**, table entries 549 to 574: `llOrd`, `llChar`, `llReplaceSubString`, `llHash`, `llXorBase64`, `llList2ListSlice`, `llListFindStrided`, `llListFindListNext`, `llListSortStrided`, `llComputeHash`, `llHMAC`, `llSHA256String`, `llsRGB2Linear`, `llLinear2sRGB`, `llGetInventoryDesc`, `llGetObjectLinkKey`, `llName2Key`, the day, region day and time-of-day functions, and the sun and moon rotations ([item](#lsl-gap-check-26-new-functions-nothing-to-run), [row 43](compatibility.md)); `llGetRegionSunDirection`, `llGetMoonDirection` and `llGetRegionMoonDirection` are entries 575 to 577 ([item](#lsl-behaviour-changes-what-a-script-now-sees-handoff-brief-67), [row 72](compatibility.md)).
+- **Link sound**: `llLinkPlaySound`, `llLinkStopSound`, `llLinkSetSoundQueueing`, `llLinkSetSoundRadius` and `llLinkAdjustSoundVolume` (590 to 594), the constants `SOUND_PLAY`, `SOUND_LOOP`, `SOUND_TRIGGER`, `SOUND_SYNC` and `PRIM_COLLISION_SOUND`, and four sound functions that used to answer "not implemented" and work now: `llLoopSoundMaster`, `llLoopSoundSlave`, `llPlaySoundSlave` and `llTriggerSoundLimited` ([item](#lsl-link-sound-five-new-functions-four-that-did-nothing-now-work-nothing-to-run), [row 113](compatibility.md)).
 - **PBR from LSL**: `llSetRenderMaterial`, `llSetLinkRenderMaterial`, `llGetRenderMaterial`, `llSetLinkGLTFOverrides`, `llIsLinkGLTFMaterial` (543 to 547), the rules `PRIM_RENDER_MATERIAL` and `PRIM_GLTF_*` and their constants ([item](#pbr-materials-lsl-nothing-to-run-handoff-brief-17-stage-f), [row 31](compatibility.md)). **Animated mesh**: `llStartObjectAnimation`, `llStopObjectAnimation`, `llGetObjectAnimationNames` (540 to 542; [row 23](compatibility.md)).
 - **`llSetEnvironment`** and its constants (`SKY_*`, `WATER_NORMAL_TEXTURE`, the `ENV_*` returns); `llReplaceAgentEnvironment` is not available. It needs region upgrade 3 ([item](#llsetenvironment-run-region-database-upgrade-3-handoff-brief-16), [EEP](#extended-environments-eep-region-upgrade-2-handoff-brief-16), [row 40](compatibility.md)).
 - **Controls of the air and the sea**: `halSetFluidModel` and `halGetFluidModel`, and the pairs for the air pressure coefficient, air skin friction, liquid drag, static friction and rolling resistance, with `HAL_DEFAULT` and the seven fluid-model bits ([item](#realistic-physics-the-wind-and-the-controls-handoff-brief-79c), [row 91](compatibility.md)).
@@ -1033,6 +1034,17 @@ copy, task inventory, notecards), parcels set to a group and the group-owner tes
 Now the groups service is asked and the answer fails closed. What you may notice: a script owned by someone who is **not in the group** can no longer modify, copy or edit the inventory of a group-shared object, and
 one owned by a real member still can; a script deeded to a group returns objects with `PERMISSION_RETURN_OBJECTS` only when the granter is in the Owners role. The groups service is asked once per user and group for 15
 seconds, as before; a region with no groups module has no group members at all for these checks. No setting, table or stored data changes.
+
+### LSL link sound: five new functions, four that did nothing now work, nothing to run
+
+**Scripts can now call `llLinkPlaySound`, `llLinkStopSound`, `llLinkSetSoundQueueing`, `llLinkSetSoundRadius` and `llLinkAdjustSoundVolume`** (function table entries 590 to 594; a script compiled before keeps working and no old entry moved), and use `SOUND_PLAY`, `SOUND_LOOP`,
+`SOUND_TRIGGER`, `SOUND_SYNC` and `PRIM_COLLISION_SOUND`. **`llLoopSoundMaster`, `llLoopSoundSlave`, `llPlaySoundSlave` and `llTriggerSoundLimited` are real now**: they used to shout "Command not implemented" on the debug channel and do nothing, so a script
+that called one (and was told so) now plays the sound. **No table, column, setting, stored format or message changes**: nothing to run, and the website toolkit's canaries are untouched. The script editor's keyword file (`LSLSyntax`) lists the
+new names; viewers fetch it again because its id is the hash of the file.
+
+Things a script author may notice: a sound named in these functions must be a **sound** in the script's own prim's inventory (a notecard of that name is not one) or a key; anything else is one error on the debug channel and the call does
+nothing. `llLinkAdjustSoundVolume` sleeps a tenth of a second, as `llAdjustSoundVolume` does; the others have no delay. Halcyon has no per-object limit on how many sounds a script may start (Second Life averages 22 a second); see
+[lsl-coverage.md](lsl-coverage.md#added-in-batch-s1-1-link-sound-function-table-590-to-594).
 
 ### LSL gap check: 26 new functions, nothing to run
 
