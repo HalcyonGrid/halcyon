@@ -156,6 +156,56 @@ namespace Halcyon.ContainerTests
         }
 
         [Test, Order(1)]
+        public void TheMapLabLandFilesWereAppliedTheParcelsAndTheirEnvironmentsAndTheSwitchAreInTheRegionDatabase()
+        {
+            // Handoff brief 107, stage 2b: [Startup] seed_land (06, 07 and 08). Every cell is in exactly one parcel, a parcel is the manifest's, an environment is a row, the switch is the file's.
+            foreach (JsonElement region in m_labManifest.GetProperty("regions").EnumerateArray().Where(r => r.TryGetProperty("land", out JsonElement l) && l.ValueKind == JsonValueKind.Object))
+            {
+                string id = region.GetProperty("uuid").GetString();
+                string number = region.GetProperty("number").GetString();
+                string who = "region-lab-" + number;
+                JsonElement land = region.GetProperty("land");
+                JsonElement[] expected = land.GetProperty("parcels").EnumerateArray().ToArray();
+
+                string[] rows = Mysql("halcyon_rdb", "SELECT UUID, Name, OwnerUUID, IsGroupOwned, HEX(Bitmap) FROM land WHERE RegionUUID = '" + id + "'").Split('\n', StringSplitOptions.RemoveEmptyEntries);
+                Assert.That(rows.Length, Is.EqualTo(land.GetProperty("parcelCount").GetInt32()), who + " parcels\n" + Logs(who));
+                int[] covered = new int[4096];
+                foreach (string row in rows)
+                {
+                    string[] f = row.Split('\t');
+                    JsonElement parcel = expected.Single(p => p.GetProperty("id").GetString() == f[0]);
+                    Assert.That(f[1], Is.EqualTo(parcel.GetProperty("name").GetString()), who);
+                    Assert.That(f[2], Is.EqualTo(parcel.GetProperty("ownerId").GetString()), who);
+                    Assert.That(f[3] == "1", Is.EqualTo(parcel.GetProperty("groupOwned").GetBoolean()), who + " " + f[1]);
+                    byte[] bitmap = Convert.FromHexString(f[4]);
+                    Assert.That(bitmap.Length, Is.EqualTo(512), who + " the bitmap is 64 by 64 bits");
+                    int cells = 0;
+                    for (int bit = 0; bit < 4096; bit++)
+                        if ((bitmap[bit / 8] & (1 << (bit % 8))) != 0)
+                        {
+                            covered[bit]++;
+                            cells++;
+                        }
+                    Assert.That(cells, Is.EqualTo(parcel.GetProperty("cellCount").GetInt32()), who + " " + f[1]);
+                }
+                Assert.That(covered, Has.All.EqualTo(1), who + ": the bitmaps cover all 4096 cells exactly once");
+
+                int withEnvironment = expected.Count(p => p.GetProperty("environment").GetString() != "none of its own");
+                Assert.That(int.Parse(Mysql("halcyon_rdb", "SELECT COUNT(*) FROM parcel_environment WHERE region_id = '" + id + "' AND day_cycle IS NOT NULL").Trim()), Is.EqualTo(withEnvironment), who + " parcel_environment rows");
+
+                if (land.TryGetProperty("allowParcelEnvironment", out JsonElement allow) && allow.ValueKind != JsonValueKind.Null)
+                {
+                    // 07 stores no region environment row at all (the default, parcels allowed); 08 stores its fog with the switch off.
+                    string flag = Mysql("halcyon_rdb", "SELECT allow_parcel_override FROM region_environment WHERE region_id = '" + id + "'").Trim();
+                    Assert.That(flag == "" ? true : flag == "1", Is.EqualTo(allow.GetBoolean()), who + " the switch \"parcels may override\"");
+                }
+                if (land.TryGetProperty("regionScriptOverride", out JsonElement overrideText) && overrideText.ValueKind == JsonValueKind.String)
+                    Assert.That(Mysql("halcyon_rdb", "SELECT script_overrides FROM region_environment WHERE region_id = '" + id + "'"), Does.Contain("water_fog_color"), who + " the red water fog");
+                Assert.That(MarkerExists(who, id, ".land.done"), Is.True, who + " no land marker");
+            }
+        }
+
+        [Test, Order(1)]
         public void TheWalkFieldOfRegionBIsInItsDatabaseAsTheManifestListsItWithItsHoverTextAndItsPhysicalObjects()
         {
             JsonElement field = Expected("Test Region B").GetProperty("walkField");
@@ -279,12 +329,12 @@ namespace Halcyon.ContainerTests
         }
 
         /// <summary>Whether <c>/data/seed/ID.done</c> is in the region's volume (docker cp needs no shell in the image).</summary>
-        private bool MarkerExists(string service, string regionId)
+        private bool MarkerExists(string service, string regionId, string suffix = ".done")
         {
             string target = Path.Combine(Path.GetTempPath(), "halcyon-marker-" + Guid.NewGuid().ToString("N"));
             try
             {
-                return Compose(TimeSpan.FromSeconds(60), "cp", service + ":/data/seed/" + regionId + ".done", target).ExitCode == 0 && File.Exists(target);
+                return Compose(TimeSpan.FromSeconds(60), "cp", service + ":/data/seed/" + regionId + suffix, target).ExitCode == 0 && File.Exists(target);
             }
             finally
             {

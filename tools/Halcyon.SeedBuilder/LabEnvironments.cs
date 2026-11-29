@@ -139,6 +139,32 @@ namespace Halcyon.SeedBuilder
             return Cycle("Lab Dusk", skies, Copy(DefaultEnvironments.CalmWater()));
         }
 
+        /// <summary>The default day with a murky green water fog: the environment of the stripe parcel.</summary>
+        public static OSDMap MurkyStripe()
+        {
+            OSDMap day = Copy(DefaultEnvironments.DefaultDayCycle());
+            day["name"] = OSD.FromString("Lab Murky Stripe");
+            OSDMap water = WaterOf(day);
+            water["water_fog_color"] = V(0.20, 0.30, 0.05);
+            water["water_fog_density"] = OSD.FromReal(60);
+            return day;
+        }
+
+        /// <summary>A small environment of its own for one parcel of the strip: one sky keyframe, the sun at a height that depends on <paramref name="index"/>, and the calm water.</summary>
+        public static OSDMap Tiny(int index)
+        {
+            double sun = -10 + (index % 90);
+            OSDMap sky = Sky("Lab Tiny Sky " + index, sun, new[] { 0.9, 0.8 - 0.002 * index, 0.6, 0.0 }, new[] { 0.4, 0.45, 0.5 }, new[] { 0.3, 0.4, 0.6 }, new[] { 0.2, 0.3, 0.5 }, 0.2, 0.7, 0, 0);
+            OSDMap water = Copy(DefaultEnvironments.CalmWater());
+            return Cycle("Lab Tiny " + index, new List<(double, OSDMap)> { (0.0, sky) }, water);
+        }
+
+        /// <summary>An environment as the archive's environment entry (and a parcel's in a land file) holds it: LLSD XML.</summary>
+        public static string Xml(OSDMap day)
+        {
+            return OSDParser.SerializeLLSDXmlString(new OSDMap { ["environment"] = new OSDMap { ["day_cycle"] = day } });
+        }
+
         // ---- reading ---------------------------------------------------------------------------------------------
 
         /// <summary>The sky frames of a day cycle's ground-level track, in keyframe order, with their keyframe positions (0 to 1).</summary>

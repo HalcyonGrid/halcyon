@@ -559,6 +559,8 @@ services:
       HALCYON__NETWORK__HTTP_LISTENER_PORT: "9007"
       HALCYON_HEALTHCHECK_URL: http://127.0.0.1:9007/health/ready
       HALCYON__STARTUP__SEED_OAR: ${HALCYON_SEED:+/config/seed/lab-06.oar}
+      # This region has parcels and an environment layer that an archive cannot carry: its land file (handoff brief 107), applied right after the archive, under the same conditions.
+      HALCYON__STARTUP__SEED_LAND: ${HALCYON_SEED:+/config/seed/lab-06.land.json}
     volumes:
       - ./config/simulator/Halcyon.toml:/config/Halcyon.toml:ro
       - ./config/regions/region-lab-06.toml:/config/Regions/region-lab-06.toml:ro
@@ -615,6 +617,8 @@ services:
       HALCYON__NETWORK__HTTP_LISTENER_PORT: "9008"
       HALCYON_HEALTHCHECK_URL: http://127.0.0.1:9008/health/ready
       HALCYON__STARTUP__SEED_OAR: ${HALCYON_SEED:+/config/seed/lab-07.oar}
+      # This region has parcels and an environment layer that an archive cannot carry: its land file (handoff brief 107), applied right after the archive, under the same conditions.
+      HALCYON__STARTUP__SEED_LAND: ${HALCYON_SEED:+/config/seed/lab-07.land.json}
     volumes:
       - ./config/simulator/Halcyon.toml:/config/Halcyon.toml:ro
       - ./config/regions/region-lab-07.toml:/config/Regions/region-lab-07.toml:ro
@@ -629,6 +633,8 @@ services:
       HALCYON__NETWORK__HTTP_LISTENER_PORT: "9009"
       HALCYON_HEALTHCHECK_URL: http://127.0.0.1:9009/health/ready
       HALCYON__STARTUP__SEED_OAR: ${HALCYON_SEED:+/config/seed/lab-08.oar}
+      # This region has parcels and an environment layer that an archive cannot carry: its land file (handoff brief 107), applied right after the archive, under the same conditions.
+      HALCYON__STARTUP__SEED_LAND: ${HALCYON_SEED:+/config/seed/lab-08.land.json}
     volumes:
       - ./config/simulator/Halcyon.toml:/config/Halcyon.toml:ro
       - ./config/regions/region-lab-08.toml:/config/Regions/region-lab-08.toml:ro

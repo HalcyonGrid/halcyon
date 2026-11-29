@@ -84,7 +84,8 @@ namespace Halcyon.SeedBuilder
                     textures = b.TerrainTextures.Select(t => t.ToString()).ToArray(),
                 },
                 environment = LabEnvironments.Summary(r.Number),
-                parcels = "one parcel over the whole region: an archive carries no parcels (the loader neither reads nor writes land data)",
+                parcels = LabLand.Has(r.Number) ? "see land: the parcels of the region's land file (an archive carries none)" : "one parcel over the whole region: an archive carries no parcels (the loader neither reads nor writes land data)",
+                land = LabLand.Summary(r.Number),
                 counts = new { objects = b.Archive.Objects.Count, prims = b.Archive.PrimCount, plants, assets = b.Archive.Assets.Count, cited = b.Records.Count },
                 generatedAssets = b.NotedAssets.Select(a => new { name = a.Name, id = a.Id.ToString(), kind = a.Kind, width = a.Width, height = a.Height, bytes = a.Bytes }).ToArray(),
                 features = b.Records.GroupBy(c => c.Feature).OrderBy(g => g.Key, StringComparer.Ordinal).Select(g => new

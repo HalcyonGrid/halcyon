@@ -29,8 +29,8 @@ the table, so a region built later never moves another's port).
 | 0b | Map Lab Edge | 1021,1001 | block | the shared scene, the edge kit, the plants; the default environment; the middle of the block |
 | 09 | Map Lab Offline | 1022,1000 | block | the edge kit and the plants, not the scene; water height 30; a hollow below that on its west edge. It is to be stopped cleanly (stage 3) |
 | 0a | Map Lab Crashed | 1022,1001 | block | the edge kit and the plants, not the scene. It is to be killed (stage 3) |
-| 07 | Map Lab Parcels | 1020,1010 | isolated | the shared scene, the plants (and four on the lines where the parcels will split the region), the default region environment. Parcels: see "Parcels" below |
-| 08 | Map Lab Parcels Locked | 1030,1010 | isolated | the same scene and plants, under region 05's fog. Parcels: see "Parcels" below |
+| 07 | Map Lab Parcels | 1020,1010 | isolated | the shared scene, the plants (and four on the lines where the parcels split the region), the default region environment; the parcels of its land file, the switch on |
+| 08 | Map Lab Parcels Locked | 1030,1010 | isolated | the same scene and plants, under region 05's fog; the same parcels, the switch off |
 
 No lab region is within one cell of A (1000,1000) or B (1001,1000), diagonals included. Five (01, 02, 03, 07, 08) are within one cell of no other lab
 region. The other six are **the block**: the cells x 1020 to 1022 and y 1000 and 1001. A 3 by 2 block cannot have every cell within one cell of every
@@ -116,16 +116,25 @@ named as a texture, and a texture cut to 40% of its bytes. Every texture is gene
 - **A mesh with several levels of detail.** The ramp mesh has one level.
 - **A greyscale texture of one component.** The builder's JPEG 2000 writer takes RGB (with alpha): the grey texture has equal channels.
 - **One terrain material slot alone.** The archive entry holds four ids or none: the set is four materials.
-- **Parcels, the parcel switch and the dusk region's script override:** see "Parcels" below.
+- **An override-only parcel:** cannot exist (see "Parcels").
 
 - **Measured numbers.** See the end of this page.
 
-## Parcels
+## Parcels, the switch and the dusk override: `[Startup] seed_land`
 
-**Not built yet, and it is a decision.** An archive carries no parcels: the loader neither reads nor writes land data (`ArchiveReadRequest` has no land entry and
-`ArchiveConstants` no path for one), so the parcel split of 07 and 08, their parcel environments and the switch "parcels may override" cannot ride in the OAR. The
-region environments can (they are applied through `EnvironmentState.ApplyArchiveEntry`, and stored with source 1, as a viewer's are), and are in the archives. What
-the parcels and the dusk region's script override (an archive's environment is the day only) need is written in the STATUS entry of stage 2.
+An archive carries no parcels (the loader neither reads nor writes land data), so regions 06, 07 and 08 each have a **land file**, `artifacts/seed/lab-NN.land.json`, that `[Startup] seed_land` applies right
+after the archive, once (marker `seed/<region UUID>.land.done`), to a region whose land is still the one a new region has (one parcel over every cell). The format and the bounds are in
+[docs/environment.md](../../../docs/environment.md#a-regions-land-from-a-file); `HALCYON_SEED=0` and a bare `docker compose up` leave it unset. The parcels have fixed ids, which are also their rows in `land`.
+
+- **07 and 08** (the same parcels; 07 has the switch "parcels may override" on and the default region environment, 08 has it off and region 05's fog as its own): a north-west quadrant with Night's cycle, a
+  north-east with Fog's (deeded to the test account's group, `Halcyon Testers`), a south-west with Dusk's, and a south-east with none of its own; in the south-east a **5 by 5 cell parcel** (x 176 to 196, y 48 to 68)
+  and, along the quadrant's north edge, a stripe one cell wide (y 124 to 128) with a murky-water environment; and along the south edge **a strip of 130 one-cell parcels** (the first two rows of cells and two of the
+  third), each with a tiny environment of its own. Everything else is owned by the test account.
+  **The 5 by 5 parcel has no environment at all, not "only a script override":** a parcel with none of its own has no day to layer an override on (`EnvironmentState.ApplyScriptOverrides` refuses it, and a stored override on such a row
+  is read as none), so an override-only parcel cannot exist; the parcel shows the region's environment, which is what was asked of it.
+- **06**: one parcel over the whole region (fixed id, owned by the test account) and, as the layer scripts put on the region's environment, a **red water fog** (0.85, 0.10, 0.10; density 3; underwater modifier 1) on every track.
+  The switch is left as it is.
+- Plants stand centred on the lines x = 128 and y = 128 of 07 and 08, each between two parcels that differ in their environments.
 
 ## Resetting a lab region
 

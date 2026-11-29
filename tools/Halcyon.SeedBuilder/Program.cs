@@ -67,6 +67,8 @@ namespace Halcyon.SeedBuilder
                 OarWriter.Write(Path.Combine(outputDirectory, region.Archive.ArchiveName), region.Archive);
                 Console.WriteLine(region.Archive.ArchiveName + ": " + region.Region.Name + ", " + region.Archive.Objects.Count + " objects (" + region.Archive.PrimCount + " prims), " + region.Archive.Assets.Count + " assets");
             }
+            foreach (int number in LabLand.Numbers)
+                File.WriteAllText(Path.Combine(outputDirectory, LabWorld.ByNumber(number).LandFileName), LabLand.FileText(number));
             LabManifest.Write(Path.Combine(outputDirectory, LabWorld.ManifestName), lab);
         }
     }

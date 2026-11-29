@@ -33,6 +33,9 @@ namespace Halcyon.SeedBuilder
         /// <summary>The archive file, <c>lab-NN.oar</c>.</summary>
         public string ArchiveName { get { return "lab-" + Hex + ".oar"; } }
 
+        /// <summary>The land file <c>[Startup] seed_land</c> reads, <c>lab-NN.land.json</c> (only 06, 07 and 08 have one).</summary>
+        public string LandFileName { get { return "lab-" + Hex + ".land.json"; } }
+
         /// <summary>The Compose service (and the region file's name under <c>config/regions</c>), <c>region-lab-NN</c>.</summary>
         public string Service { get { return "region-lab-" + Hex; } }
 
