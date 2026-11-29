@@ -566,6 +566,29 @@ namespace Halcyon.Physics
             }
         }
 
+        /// <summary>
+        /// A position set further than this from where the avatar is (a teleport, a sit's move, a relocation by fiat) is not a correction: the momentum the avatar carried is not carried to the new place.
+        /// Corrections of a flying avatar's stale position are a few metres at most.
+        /// </summary>
+        private const float RELOCATION_DISTANCE = 8f;
+
+        /// <summary>
+        /// The avatar's own velocity (a push, carried flight, a fall, a slide) is dropped: it has been put somewhere by fiat (a teleport within the region, ADR physics/0008 item 3 and review of brief 79d) and
+        /// the momentum it had does not go with it. The command (the keys) is the caller's.
+        /// </summary>
+        public void ClearCarriedVelocity()
+        {
+            _scene.QueueCommand(new Commands.GenericSyncCmd((JoltScene scene) => { if (!_disposed) DropCarriedVelocity(); }));
+        }
+
+        private void DropCarriedVelocity()
+        {
+            _vForces = LibreMetaverse.Vector3.Zero;
+            _vGravity = LibreMetaverse.Vector3.Zero;
+            _slideSpeed = 0f;
+            _wasAirborne = false;
+        }
+
         public override LibreMetaverse.Vector3 Position
         {
             get
@@ -574,6 +597,7 @@ namespace Halcyon.Physics
             }
             set
             {
+                bool relocated = LibreMetaverse.Vector3.Distance(_position, value) > RELOCATION_DISTANCE;
                 _position = value;
 
                 _scene.QueueCommand(
@@ -581,6 +605,7 @@ namespace Halcyon.Physics
                         {
                             if (_disposed) return;
 
+                            if (relocated) DropCarriedVelocity();
                             _position = value;
                             _character.Position = PhysUtil.OmvVectorToJolt(value);
                             DoZDepenetration();     // places the inner body too

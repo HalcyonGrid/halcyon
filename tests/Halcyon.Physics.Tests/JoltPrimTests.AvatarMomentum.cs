@@ -306,5 +306,36 @@ namespace Halcyon.Physics.Tests
                 Assert.That(Vector3.Distance(PositionOf(boxes[i]), starts[i]), Is.LessThan(0.6f), "box " + i + " stands");
             }
         }
+
+        /// <summary>
+        /// The momentum an avatar carries does not go with it when it is put somewhere by fiat (a teleport within the region, a sit's move): flight turned off at 15 m/s and then relocated, it lands where it
+        /// was put and stays (it slid 14.7 m further).
+        /// </summary>
+        [TestCase(false)]
+        [TestCase(true)]
+        public void CarriedMomentumIsDroppedWhenTheAvatarIsRelocated(bool explicitClear)
+        {
+            JoltCharacter avatar = AddAvatar(new Vector3(60f, 128f, Ground + 6f), true, MiddleBody.mass, MiddleBody.hip);
+            avatar.Velocity = new Vector3(AvatarBody.FlySpeed, 0f, 0f);
+            Seconds(0.5f);
+            avatar.Flying = false;
+            avatar.Velocity = Vector3.Zero;
+            Seconds(0.1f);
+
+            Vector3 to = new Vector3(100f, 150f, Ground + 6f);
+            if (explicitClear)
+            {
+                avatar.ClearCarriedVelocity();
+                avatar.Position = to + new Vector3(0f, 0f, 0.001f);
+            }
+            else
+            {
+                avatar.Position = to;
+            }
+
+            Seconds(4f);
+            Assert.That(Where(avatar).X, Is.EqualTo(100f).Within(0.5f), "it fell where it was put and did not slide on");
+            Assert.That(avatar.CollidingGround, Is.True);
+        }
     }
 }

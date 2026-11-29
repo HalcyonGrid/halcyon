@@ -1637,6 +1637,7 @@ namespace Halcyon.Region.Framework.Scenes
             if (pos.Z < zmin + (boundingBox.Extent.Z / 2))
                 pos = pos.WithZ(zmin + (boundingBox.Extent.Z / 2));
             Velocity = Vector3.Zero;
+            PhysicsActor?.ClearCarriedVelocity();     // the momentum it had does not go with it (ADR physics/0008)
             AbsolutePosition = pos;
 
             SendTerseUpdateToAllClients();
