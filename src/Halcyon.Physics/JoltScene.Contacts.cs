@@ -265,6 +265,7 @@ namespace Halcyon.Physics
                 }
 
                 ApplyContactSettings(system, body1, body2, manifold, side1, side2, ref settings);
+                NoteAvatarHit(system, body1, body2, manifold, side1, side2, settings);
 
                 _contactEvents.Enqueue(MakeEvent(ContactEventKind.Added, side1, manifold.SubShapeID1.Value, side2, manifold.SubShapeID2.Value, manifold.PointCount));
             }
@@ -286,6 +287,7 @@ namespace Halcyon.Physics
 
                 // Jolt hands every contact default settings each step.
                 ApplyContactSettings(system, body1, body2, manifold, side1, side2, ref settings);
+                NoteAvatarHit(system, body1, body2, manifold, side1, side2, settings);
 
                 ContactEvent ev = MakeEvent(ContactEventKind.Persisted, side1, manifold.SubShapeID1.Value, side2, manifold.SubShapeID2.Value, manifold.PointCount);
 
