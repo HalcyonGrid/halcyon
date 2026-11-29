@@ -226,6 +226,61 @@ namespace Halcyon.Region.Tests
             Assert.That(rezzed.StartString, Is.EqualTo(string.Empty));
         }
 
+        // ---------------------------------------------------------------- worn and dropped objects (review finding A3)
+
+        private ScenePresence Avatar(UUID id)
+        {
+            var client = new MockClientAPI { AgentId = id, Scene = m_scene };
+            ScenePresence presence = new ScenePresence(m_scene, 256f, client) { UUID = id, LocalId = 92000, IsChildAgent = false, Firstname = "Wear", Lastname = "Er" };
+            presence.RegisterToEvents();
+            presence.Appearance = new AvatarAppearance(UUID.Zero, null, null, AvatarAppearance.GetDefaultVisualParams());
+            m_scene.SceneContents.AddScenePresence(presence);
+            return presence;
+        }
+
+        [Test]
+        public void AnObjectAnAvatarWearsFromItsInventoryIsNoLongerRezzedByTheObjectThatRezzedItBeforeItWasTaken()
+        {
+            SceneObjectGroup oldRezzer = Group("old rezzer");
+            SceneObjectGroup template = Group("template");
+            template.SetRezOrigin(oldRezzer.UUID, "old start");
+            SceneObjectGroup holder = Group("holder");
+            TaskInventoryItem item = ItemHolding(holder, template);
+            SceneObjectGroup toWear = Halcyon.Region.Framework.Scenes.Serialization.SceneObjectSerializer.FromXml2Format(Halcyon.Region.Framework.Scenes.Serialization.SceneObjectSerializer.ToXml2Format(template, false));
+            Assert.That(toWear.RezzerId, Is.EqualTo(oldRezzer.UUID), "the setup: the stored copy carries the old rezzer");
+            toWear.ResetIDs();
+            MockClientAPI client = new MockClientAPI { AgentId = m_owner, Scene = m_scene };
+
+            try
+            {
+                CallScene<SceneObjectGroup>("RezSingleObjectToWorld", client, item.ItemID, toWear, new Vector3(120f, 110f, 40f), Vector3.Zero, UUID.Zero, (byte)1, (byte)1, false, true,
+                    new Vector3(120f, 110f, 40f), "worn", "", item, ItemPermissionBlock.FromOther(item), (int?)null, (UUID?)null, (UUID?)null, false, (Action<SceneObjectGroup>)null);
+            }
+            catch (TargetInvocationException)
+            {
+                // the attach may need more of an avatar than a mock has: the origin is set before the add either way
+            }
+
+            Assert.That(toWear.RezzerId, Is.EqualTo(m_owner), "the avatar who wore it");
+            Assert.That(toWear.StartString, Is.EqualTo(string.Empty));
+        }
+
+        [Test]
+        public void AnAttachmentDroppedToTheGroundIsRezzedByTheAvatarWhoDroppedIt()
+        {
+            ScenePresence avatar = Avatar(m_owner);
+            SceneObjectGroup oldRezzer = Group("old rezzer");
+            SceneObjectGroup worn = Group("worn");
+            worn.SetRezOrigin(oldRezzer.UUID, "old start");
+            worn.RootPart.Shape.PCode = (byte)PCode.Prim;
+            worn.RootPart.Shape.State = 35;   // worn on a HUD point: an attachment of its owner
+
+            worn.DetachToGround();
+
+            Assert.That(worn.RezzerId, Is.EqualTo(m_owner), "an object an avatar puts on the ground is rezzed by that avatar, not by what rezzed it before it was worn");
+            Assert.That(worn.StartString, Is.EqualTo(string.Empty));
+        }
+
         // ---------------------------------------------------------------- the start velocity
 
         [TestCase(0f, 0f, 0f, 0f, 0f, 0f)]
