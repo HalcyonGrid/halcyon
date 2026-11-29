@@ -256,6 +256,10 @@ namespace Halcyon.Phlox.Compiler
             {"ATTACH_GROIN", new ConstantSymbol("ATTACH_GROIN", SymbolTable.INT, "53")},
             {"ATTACH_HIND_LFOOT", new ConstantSymbol("ATTACH_HIND_LFOOT", SymbolTable.INT, "54")},
             {"ATTACH_HIND_RFOOT", new ConstantSymbol("ATTACH_HIND_RFOOT", SymbolTable.INT, "55")},
+            {"ATTACH_ANY_HUD", new ConstantSymbol("ATTACH_ANY_HUD", SymbolTable.INT, "-1")},   // every HUD point, for llGetAttachedListFiltered (brief 105 batch S1-2)
+            {"FILTER_INCLUDE", new ConstantSymbol("FILTER_INCLUDE", SymbolTable.INT, "1")},
+            {"FILTER_FLAGS", new ConstantSymbol("FILTER_FLAGS", SymbolTable.INT, "2")},
+            {"FILTER_FLAG_HUDS", new ConstantSymbol("FILTER_FLAG_HUDS", SymbolTable.INT, "0x0001")},
             {"LAND_LEVEL", new ConstantSymbol("LAND_LEVEL", SymbolTable.INT, "0")},
             {"LAND_RAISE", new ConstantSymbol("LAND_RAISE", SymbolTable.INT, "1")},
             {"LAND_LOWER", new ConstantSymbol("LAND_LOWER", SymbolTable.INT, "2")},

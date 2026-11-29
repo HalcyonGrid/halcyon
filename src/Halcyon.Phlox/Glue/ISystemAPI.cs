@@ -619,5 +619,7 @@ namespace Halcyon.Phlox.Glue
         void llLinkSetSoundQueueing(int link, int queue);
         void llLinkSetSoundRadius(int link, float radius);
         void llLinkAdjustSoundVolume(int link, float volume);
+        LSLList llGetVisualParams(string agent, LSLList parameters);
+        LSLList llGetAttachedListFiltered(string avatar, LSLList options);
     }
 }

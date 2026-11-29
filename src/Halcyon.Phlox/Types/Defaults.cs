@@ -4173,6 +4173,20 @@ namespace Halcyon.Phlox.Types
                 ParamNames = new string[] {"link", "volume"},
                 TableIndex = 594
             }},
+            {"llGetVisualParams", new FunctionSig {
+                FunctionName =  "llGetVisualParams",
+                ReturnType = VarType.List,
+                ParamTypes = new VarType[] {VarType.Key, VarType.List},
+                ParamNames = new string[] {"agentid", "params"},
+                TableIndex = 595
+            }},
+            {"llGetAttachedListFiltered", new FunctionSig {
+                FunctionName =  "llGetAttachedListFiltered",
+                ReturnType = VarType.List,
+                ParamTypes = new VarType[] {VarType.Key, VarType.List},
+                ParamNames = new string[] {"avatar", "options"},
+                TableIndex = 596
+            }},
      };
 	}
 }

@@ -2910,6 +2910,38 @@ namespace Halcyon.Region.Framework.Scenes
             }
         }
 
+        /// <summary>A collision filter (<c>llCollisionFilter</c>): not stored, and gone when the region restarts. Null means no filter.</summary>
+        private sealed class CollisionFilterRule
+        {
+            public string Name;
+            public UUID Id;
+            public bool Accept;
+        }
+
+        private volatile CollisionFilterRule m_collisionFilter;
+
+        /// <summary>
+        /// Sets (or, with a blank name and key and accept, clears) the filter on which collisions this prim's scripts hear. A blank name and a blank key match every collision; a collision matches when its
+        /// object's name is the name (if there is one) and its key or its group is the key (if there is one). Accepting keeps only matching collisions, refusing drops them.
+        /// </summary>
+        public void SetCollisionFilter(string name, UUID id, bool accept)
+        {
+            if (string.IsNullOrEmpty(name) && id == UUID.Zero && accept)
+                m_collisionFilter = null;
+            else
+                m_collisionFilter = new CollisionFilterRule { Name = name ?? string.Empty, Id = id, Accept = accept };
+        }
+
+        private bool CollisionPasses(DetectedObject collider)
+        {
+            CollisionFilterRule rule = m_collisionFilter;
+            if (rule == null)
+                return true;
+            bool matches = (rule.Name.Length == 0 || string.Equals(collider.nameStr, rule.Name, StringComparison.Ordinal))
+                && (rule.Id == UUID.Zero || collider.keyUUID == rule.Id || collider.groupUUID == rule.Id);
+            return matches == rule.Accept;
+        }
+
         private void HandleCharacterCollisionEnded(CollisionEventUpdate update)
         {
             HandleGenericCollisionEvent(update, Scenes.ScriptEvents.collision_end,
@@ -3007,6 +3039,10 @@ namespace Halcyon.Region.Framework.Scenes
                 }
             }
             
+
+            // llCollisionFilter: the prim that handles the event decides which colliders it hears.
+            if (handlingPart.m_collisionFilter != null)
+                colliding.RemoveAll(c => !handlingPart.CollisionPasses(c));
 
             if (colliding.Count > 0)
             {

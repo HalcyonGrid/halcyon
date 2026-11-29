@@ -268,6 +268,12 @@ namespace Halcyon.Scripting.Shared.ScriptBase
         public const int ATTACH_GROIN = 53;
         public const int ATTACH_HIND_LFOOT = 54;
         public const int ATTACH_HIND_RFOOT = 55;
+        public const int ATTACH_ANY_HUD = -1;
+
+        // llGetAttachedListFiltered (brief 105 batch S1-2)
+        public const int FILTER_INCLUDE = 1;
+        public const int FILTER_FLAGS = 2;
+        public const int FILTER_FLAG_HUDS = 0x0001;
 
         public const int LAND_LEVEL = 0;
         public const int LAND_RAISE = 1;

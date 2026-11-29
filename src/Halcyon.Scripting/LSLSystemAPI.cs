@@ -3687,11 +3687,6 @@ namespace Halcyon.Scripting
             this.ScriptSleep(msSleep);
         }
 
-        public void llCollisionFilter(string name, string id, int accept)
-        {
-            NotImplemented("llCollisionFilter");
-        }
-
         private void TakeControlsInternal(int oldControls, int oldPassOn, int controls, int accept, int pass_on, bool fromCrossing, UUID requiredAvatar)
         {
             TaskInventoryItem item;
@@ -6589,12 +6584,6 @@ namespace Halcyon.Scripting
             {
                 return UUID.Zero.ToString();
             }
-        }
-
-        public LSL_Vector llGetCenterOfMass()
-        {
-            NotImplemented("llGetCenterOfMass");
-            return new LSL_Vector();
         }
 
         public LSL_List llListSort(LSL_List src, int stride, int ascending)
