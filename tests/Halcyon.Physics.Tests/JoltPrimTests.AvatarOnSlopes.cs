@@ -159,6 +159,27 @@ namespace Halcyon.Physics.Tests
             Assert.That(HorizontalSpeed(avatar.Velocity), Is.LessThan(0.05f));
         }
 
+        /// <summary>A constant force set or cleared during a ground sit is recorded and does not act while it sits: the force it has when it stands is the last one set (it came back as the old one).</summary>
+        [TestCase(0f, 0.3f)]
+        [TestCase(300f, 99f)]
+        public void AConstantForceSetDuringAGroundSitIsKeptForWhenItStands(float setDuringTheSit, float movesAtMost)
+        {
+            JoltCharacter avatar = StandAvatar(MiddleBody, 100f, 128f);
+            avatar.AddForce(new Vector3(300f, 0f, 0f), ForceType.ConstantGlobalLinearForce);
+            Seconds(0.1f);
+            avatar.GroundSitHeld = true;
+            Seconds(0.2f);
+            Vector3 sat = Where(avatar);
+            avatar.AddForce(new Vector3(setDuringTheSit, 0f, 0f), ForceType.ConstantGlobalLinearForce);
+            Seconds(1f);
+            Assert.That(Where(avatar).X - sat.X, Is.LessThan(0.05f), "it does not act while it sits");
+
+            avatar.GroundSitHeld = false;
+            Seconds(2f);
+            Assert.That(Where(avatar).X - sat.X, Is.LessThan(movesAtMost), setDuringTheSit == 0f ? "cleared during the sit: nothing moves it when it stands" : "set during the sit: it moves when it stands");
+            if (setDuringTheSit > 0f) Assert.That(Where(avatar).X - sat.X, Is.GreaterThan(1f));
+        }
+
         /// <summary>
         /// An avatar walks up a slope that it cannot stand on (walking is allowed to 65 degrees) and slides back down it once it stops, at the real rate (the owner kept this, ADR physics/0008 "For the
         /// owner" 2): on the terrain at 40 degrees it climbs about 4 m in 3 s and slides back 2 m or more in the next 3.

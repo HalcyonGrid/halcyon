@@ -337,5 +337,24 @@ namespace Halcyon.Physics.Tests
             Assert.That(Where(avatar).X, Is.EqualTo(100f).Within(0.5f), "it fell where it was put and did not slide on");
             Assert.That(avatar.CollidingGround, Is.True);
         }
+
+        /// <summary>Flight that ends right after a teleport does not take the old reported velocity back (it slid 15.6 m after arriving).</summary>
+        [Test]
+        public void FlightEndingRightAfterATeleportCarriesNothingToTheNewPlace()
+        {
+            JoltCharacter avatar = AddAvatar(new Vector3(60f, 128f, Ground + 6f), true, MiddleBody.mass, MiddleBody.hip);
+            avatar.Velocity = new Vector3(AvatarBody.FlySpeed, 0f, 0f);
+            Seconds(0.5f);
+
+            // what ScenePresence.Teleport does, and the Fly button at once
+            avatar.Velocity = Vector3.Zero;
+            avatar.ClearCarriedVelocity();
+            avatar.Position = new Vector3(100f, 150f, Ground + 6f);
+            avatar.Flying = false;
+
+            Seconds(4f);
+            Assert.That(Where(avatar).X, Is.EqualTo(100f).Within(0.5f), "it fell where it was put");
+            Assert.That(avatar.CollidingGround, Is.True);
+        }
     }
 }

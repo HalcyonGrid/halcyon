@@ -588,6 +588,9 @@ namespace Halcyon.Physics
             _slideSpeed = 0f;
             _foldedFloor = LibreMetaverse.Vector3.Zero;
             _wasAirborne = false;
+            // what the avatar was reported at is its momentum too: a flight that ends right after (a teleport and then the Fly button) would take it back as the velocity it had
+            _velocity = LibreMetaverse.Vector3.Zero;
+            _wasFlying = _flying;
         }
 
         public override LibreMetaverse.Vector3 Position
@@ -2020,9 +2023,10 @@ namespace Halcyon.Physics
             // every way a force or an impulse reaches the avatar comes through here: held to the speed limit, as what it adds up to is (the moves below)
             Force = LimitSpeed(Force / _mass);
 
-            // A ground-sitter is held against everything (the owner's decision of 2026-11-28): no impulse and no constant force moves it, whoever sends it, a prim's hit, `llPushObject`, another avatar or the
-            // sitter's own attachment (`llApplyImpulse`, `llSetForce`). A constant force it already had waits, ignored while it sits.
-            if (_groundSitHeld) return;
+            // A ground-sitter is held against everything (the owner's decision of 2026-11-28): no impulse moves it, whoever sends it, a prim's hit, `llPushObject`, another avatar or the sitter's own
+            // attachment (`llApplyImpulse`). A constant force (`llSetForce`) is still recorded, so that a force set or cleared during the sit is the one it has when it stands, but it does not act while it
+            // sits (the moves leave it out).
+            if (_groundSitHeld && (type == ForceType.GlobalLinearImpulse || type == ForceType.LocalLinearImpulse)) return;
 
             switch (type)
             {

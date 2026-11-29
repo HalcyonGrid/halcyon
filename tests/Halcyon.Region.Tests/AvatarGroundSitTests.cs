@@ -69,5 +69,20 @@ namespace Halcyon.Region.Tests
 
             Assert.That(m_presence.PhysicsActor.GroundSitHeld, Is.True);
         }
+
+        /// <summary>The constant force a presence carries (a new character restores it) is recorded by a character that is held: it is the one it has when it stands.</summary>
+        [Test]
+        public void ANewCharacterOfASittingPresenceRestoresItsConstantForce()
+        {
+            typeof(ScenePresence).GetField("m_restoredConstantForce", System.Reflection.BindingFlags.NonPublic | System.Reflection.BindingFlags.Instance).SetValue(m_presence, new Vector3(300f, 0f, 0f));
+            Update(AgentManager.ControlFlags.AGENT_CONTROL_SIT_ON_GROUND);
+
+            m_presence.AddToPhysicalScene(false);
+
+            // the force is given to the character as a command on the physics thread
+            for (int i = 0; i < 200 && m_presence.PhysicsActor.ConstantForce.X != 300f; i++) System.Threading.Thread.Sleep(10);
+            Assert.That(m_presence.PhysicsActor.GroundSitHeld, Is.True);
+            Assert.That(m_presence.PhysicsActor.ConstantForce.X, Is.EqualTo(300f / m_presence.PhysicsActor.Mass).Within(0.01f), "recorded (as the speed it gives), though it does not act while it sits");
+        }
     }
 }
