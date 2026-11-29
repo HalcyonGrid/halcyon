@@ -76,7 +76,7 @@ namespace Halcyon.Scripting.Tests
         }
 
         /// <summary>The region entered's side: the object with the state it carries, and the scripts started as a crossing starts them.</summary>
-        private CrossingRegion Enter(string source, byte[] state, double stoppedMilliseconds, int millisecondsBeforeTheLoad = 0)
+        private CrossingRegion Enter(string source, byte[] state, double? stoppedMilliseconds, int millisecondsBeforeTheLoad = 0)
         {
             _entered = new CrossingRegion(1001, "Entered");
             _entered.RezObject(_item, _asset, source);
@@ -90,8 +90,9 @@ namespace Halcyon.Scripting.Tests
         }
 
         /// <summary>The object's message has been received in the region entered (what the message carries of the time the sender had the scripts stopped is set here).</summary>
-        private static void Received(CrossingRegion region, double stoppedMilliseconds)
+        private static void Received(CrossingRegion region, double? stoppedMilliseconds)
         {
+            region.Group.ScriptsStoppedByCrossing = CrossingStop.From(stoppedMilliseconds, System.Diagnostics.Stopwatch.GetTimestamp());
         }
 
         private static void Post(CrossingRegion region, UUID item, string name, params object[] args)
@@ -177,7 +178,7 @@ namespace Halcyon.Scripting.Tests
             return System.Diagnostics.Stopwatch.GetElapsedTime(set, said).TotalSeconds;
         }
 
-        [Test, Explicit(Known)]
+        [Test]
         public void ATimerKeepsItsTimeWhileTheScriptIsStopped()
         {
             Left(Timer);
@@ -188,7 +189,78 @@ namespace Halcyon.Scripting.Tests
 
             double first = SecondsFromTheTimerBeingSet(_entered, "tick", 0);
             TestContext.Out.WriteLine("The first tick after the crossing: {0:0.00} s after the timer was set; its interval is 1.5 s, and the script was stopped from 0.4 s (the state taken at {1:0.00} s)", first, 0.4);
-            Assert.That(first, Is.EqualTo(1.5).Within(0.35), "the first tick comes one interval after the timer was set, whatever the script was doing: late by the stopped time today");
+            Assert.That(first, Is.EqualTo(1.5).Within(0.35), "the first tick comes one interval after the timer was set, whatever the script was doing: late by the stopped time before this was fixed");
+        }
+
+        [Test]
+        public void AMessageThatCarriesNoStoppedTimeLeavesTheTimerAsItWas()
+        {
+            Left(Timer);
+            System.Threading.Thread.Sleep(400);
+            byte[] state = Leave(out double _);
+            Enter(Timer, state, null, millisecondsBeforeTheLoad: 600);   // a neighbour of the previous minor sends no time
+            Assert.That(System.Threading.SpinWait.SpinUntil(() => _entered.Chat.Said.Any(s => s.Text == "tick"), 15000), Is.True);
+
+            double first = SecondsFromTheTimerBeingSet(_entered, "tick", 0);
+            Assert.That(first, Is.GreaterThan(2.0), "as before: the wait counts from the load, so the tick is late by what the region entered took (0.6 s and the load: " + first.ToString("0.00") + " s)");
+        }
+
+        private const string Timer1 = "default { state_entry() { llSetTimerEvent(1.0); llRegionSay(7, \"started\"); } timer() { llRegionSay(7, \"tick\"); } }";
+
+        [Test]
+        public void ATimerThatFellDueWhileTheScriptWasStoppedFiresOnceAtOnceAndThenKeepsItsInterval()
+        {
+            Left(Timer1);
+            System.Threading.Thread.Sleep(300);
+            byte[] state = Leave(out double stopped);
+            Enter(Timer1, state, stopped, millisecondsBeforeTheLoad: 2500);   // it fell due 1.2 s before the load, and a second after it
+            long loaded = System.Diagnostics.Stopwatch.GetTimestamp();
+
+            Assert.That(System.Threading.SpinWait.SpinUntil(() => _entered.Chat.Said.Any(s => s.Text == "tick"), 15000), Is.True, "the timer fires");
+            long first = _entered.Chat.Said.First(s => s.Text == "tick").Timestamp;
+            Assert.That(System.Diagnostics.Stopwatch.GetElapsedTime(loaded, first).TotalSeconds, Is.LessThan(0.6), "at once: it was already due when the script was loaded");
+
+            System.Threading.Thread.Sleep(1700);
+            List<long> ticks = _entered.Chat.Said.Where(s => s.Text == "tick").Select(s => s.Timestamp).ToList();
+            Assert.That(ticks.Count, Is.InRange(2, 3), "once, not once for every interval that fell due: then one a second");
+            Assert.That(System.Diagnostics.Stopwatch.GetElapsedTime(ticks[0], ticks[1]).TotalSeconds, Is.EqualTo(1.0).Within(0.35), "the interval is kept");
+        }
+
+        [Test]
+        public void TheTimeBeforeTheStateWasTakenIsNotCountedTwice()
+        {
+            const string slow = "default { state_entry() { llSetTimerEvent(2.0); llRegionSay(7, \"started\"); } timer() { llRegionSay(7, \"tick\"); } }";
+            Left(slow);
+            System.Threading.Thread.Sleep(300);
+            Assert.That(_left.Group.StartTransit(), Is.True);
+            Assert.That(System.Threading.SpinWait.SpinUntil(() => !Running(_left), 10000), Is.True);
+            System.Threading.Thread.Sleep(800);   // stopped for 0.8 s before the state is taken: the wait the state carries already counts it
+            byte[] state = _left.Part.Inventory.GetBinaryScriptStates(StopScriptReason.None)[_item];
+            double stopped = _left.Group.MillisecondsInTransit.Value;
+
+            Enter(slow, state, stopped);
+            Assert.That(System.Threading.SpinWait.SpinUntil(() => _entered.Chat.Said.Any(s => s.Text == "tick"), 15000), Is.True);
+
+            double first = SecondsFromTheTimerBeingSet(_entered, "tick", 0);
+            Assert.That(first, Is.EqualTo(2.0).Within(0.4), "one interval after the timer was set: counted twice it would fire early, at " + first.ToString("0.00") + " s");
+        }
+
+        [Test]
+        public void ATimerTheScriptSetsAgainWhenItsRegionChangesIsOneTimerNotTwo()
+        {
+            const string rearms = "default { state_entry() { llSetTimerEvent(1.0); llRegionSay(7, \"started\"); } changed(integer c) { if (c & CHANGED_REGION) { llSetTimerEvent(1.0); llRegionSay(7, \"rearmed\"); } } timer() { llRegionSay(7, \"tick\"); } }";
+            Left(rearms);
+            System.Threading.Thread.Sleep(300);
+            byte[] state = Leave(out double stopped);
+            Enter(rearms, state, stopped, millisecondsBeforeTheLoad: 200);
+            Post(_entered, _item, "changed", 0x100);   // CHANGED_REGION, which the region entered raises for the object
+            Assert.That(_entered.WaitFor("rearmed"), Is.True, "the setup: the script sets its timer again\n" + _entered.LogText());
+
+            long rearmed = _entered.Chat.Said.First(s => s.Text == "rearmed").Timestamp;
+            System.Threading.Thread.Sleep(3500);
+            int afterwards = _entered.Chat.Said.Count(s => s.Text == "tick" && s.Timestamp > rearmed);
+
+            Assert.That(afterwards, Is.InRange(2, 4), "one timer of one second in 3.5 s, not two (which would be about 6): " + afterwards);
         }
 
         // ---- the cost of a script stays with the region its object is in ----------------------------------------------------------------------------------------------------
