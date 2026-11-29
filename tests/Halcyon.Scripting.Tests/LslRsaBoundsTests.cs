@@ -307,5 +307,74 @@ namespace Halcyon.Scripting.Tests
             Assert.That(Say.Debug[0], Does.Contain("too many"));
             Assert.That(ok, Is.GreaterThan(50), "a 1024-bit verify costs a sixty-fourth of a 4096-bit one: many fit in the allowance");
         }
+
+        // ---- the re-verification: a refused call is cheap, and owners within their allowance cannot starve another
+
+        [Test]
+        public void ACallRefusedForTheAllowanceCostsMicrosecondsNotTheKeyCheck()
+        {
+            LSLSystemAPI api = Api();
+            string priv = Key4096.ExportRSAPrivateKeyPem();
+            string pub = Key4096.ExportSubjectPublicKeyInfoPem();
+            string signature = api.llSignRSA(priv, "m", "sha256");
+            int guard = 0;
+            while (api.llVerifyRSA(pub, "m", signature, "sha256") == 1 && ++guard < 50) { }
+            Assert.That(guard, Is.LessThan(50), "the allowance runs out");
+
+            Say.Debug.Clear();
+            Stopwatch sw = Stopwatch.StartNew();
+            for (int i = 0; i < 50; i++)
+            {
+                Assert.That(api.llVerifyRSA(pub, "m", signature, "sha256"), Is.Zero);
+                Assert.That(api.llSignRSA(priv, "m", "sha256"), Is.Empty);
+            }
+            long took = sw.ElapsedMilliseconds;
+
+            Assert.That(Say.Debug, Has.Count.EqualTo(100));
+            Assert.That(Say.Debug, Has.All.Contain("too many"));
+            Assert.That(took, Is.LessThan(50), "100 refused calls; the library's check of a 4096-bit modulus (about 130 ms) must not run for them");
+        }
+
+        [Test]
+        public void AKeyTheLibraryRefusesQuicklyIsNotChargedAgainstTheAllowance()
+        {
+            // An odd 4096-bit modulus with the small factor 3: the structure is right, the library refuses it in a fraction of a millisecond.
+            BigInteger n = new BigInteger(4094, Rng).SetBit(4093).SetBit(0).Multiply(BigInteger.Three);
+            string pem = Pem("RSA PUBLIC KEY", new RsaPublicKeyStructure(n, BigInteger.ValueOf(65537)).GetDerEncoded());
+            LSLSystemAPI api = Api();
+
+            for (int i = 0; i < 100; i++)
+            {
+                Say.Debug.Clear();
+                Assert.That(api.llVerifyRSA(pem, "m", Convert.ToBase64String(new byte[512]), "sha256"), Is.Zero);
+                Assert.That(Say.Debug, Has.Count.EqualTo(1));
+                Assert.That(Say.Debug[0], Does.Contain("failed to import public key"), "call " + i + ": a key that is refused is not a call that used the allowance");
+            }
+        }
+
+        [Test]
+        public void ThreeOwnersLoopingAtTheirAllowanceDoNotStarveAnHonestFourth()
+        {
+            string pub = Key2048.ExportSubjectPublicKeyInfoPem();
+            LSLSystemAPI victim = Api();
+            string signature = victim.llSignRSA(Key2048.ExportRSAPrivateKeyPem(), "m", "sha256");
+            LSLSystemAPI[] hogs = { ApiOf(LibreMetaverse.UUID.Random()), ApiOf(LibreMetaverse.UUID.Random()), ApiOf(LibreMetaverse.UUID.Random()) };
+            int honest = 0, honestTrue = 0;
+            for (int second = 0; second < 10; second++)
+            {
+                now += 1_000;
+                foreach (LSLSystemAPI hog in hogs)
+                    for (int k = 0; k < 40; k++)
+                        hog.llVerifyRSA(pub, "m", signature, "sha256");
+                if (second % 2 == 1)
+                {
+                    honest++;
+                    honestTrue += victim.llVerifyRSA(pub, "m", signature, "sha256");
+                }
+            }
+
+            Assert.That(honest, Is.EqualTo(5));
+            Assert.That(honestTrue, Is.EqualTo(honest), "an owner asking at a modest rate is served whatever the others do");
+        }
     }
 }
