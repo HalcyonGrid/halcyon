@@ -204,7 +204,11 @@ namespace Halcyon.ContainerTests
                 // The status sees every service of the grid up ...
                 string up = await client.GetStringAsync("http://127.0.0.1:8009/status");
                 Assert.That(up, Does.Contain("<strong class=\"up\">up</strong>"), up + "\n" + Logs("gridpages"));
-                Assert.That(System.Text.RegularExpressions.Regex.Matches(up, "<tr><td>[^<]+</td><td class=\"up\">up</td></tr>").Count, Is.EqualTo(8), "every service of the grid is listed, up");
+                // The number of services the status lists is the number gridpages.toml names (the core services, the two test regions and the map lab's regions): read from the file, never a literal that goes stale.
+                string statusFile = File.ReadAllText(Path.Combine(RepositoryRoot(), "deploy", "compose", "config", "gridpages", "gridpages.toml"));
+                int listed = System.Text.RegularExpressions.Regex.Matches(statusFile, "(?m)^\\s*\"[A-Za-z0-9-]+=http://[^\"]+/health/ready\",?\\s*$").Count;
+                Assert.That(listed, Is.GreaterThanOrEqualTo(6 + 2 + MapLab.Numbers.Length), "gridpages.toml lists the six core services, the two test regions and every lab region");
+                Assert.That(System.Text.RegularExpressions.Regex.Matches(up, "<tr><td>[^<]+</td><td class=\"up\">up</td></tr>").Count, Is.EqualTo(listed), "every service gridpages.toml lists is listed, up");
                 Assert.That(up, Does.Match("Registered regions: ([2-9]|\\d\\d+) "), "at least the two test regions are registered");
 
                 // ... and, with one stopped, "degraded" within the status cache (10 s) and a margin.
