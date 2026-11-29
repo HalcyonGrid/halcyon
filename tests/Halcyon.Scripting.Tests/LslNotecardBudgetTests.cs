@@ -25,10 +25,13 @@ namespace Halcyon.Scripting.Tests
         private const string Slow = "(?:.*q)?.";
 
         private SceneObjectPart host;
+        private long now;
 
         [SetUp]
         public void SetUpHost()
         {
+            now = 1_000_000;
+            ScriptRegionLimits.For(World).Clock = () => now;
             host = SceneUtil.RandomSOP("Root", 1);
             host.OwnerID = Owner;
             World.AddNewSceneObject(new SceneObjectGroup(host), false);
@@ -214,6 +217,99 @@ namespace Halcyon.Scripting.Tests
             Assert.That(Say.Debug, Is.Empty);
             (found, _) = Find(api, "at", 2, 2);
             Assert.That(found.Data, Is.EqualTo(new object[] { 1, 8, 2, 2, 8, 2 }));
+        }
+
+        // ---- the re-verification: the calls are rate limited by the time they use
+
+        private int SlowCallsUntilRefused(LSLSystemAPI api, int most)
+        {
+            int served = 0;
+            for (int i = 0; i < most; i++)
+            {
+                Say.Debug.Clear();
+                if (i % 2 == 0)
+                    api.llFindNotecardTextCount("card", Slow, new LSLList());
+                else
+                    api.llFindNotecardTextSync("card", Slow, 0, 64, new LSLList());
+                if (Say.Debug.Any(m => m.Contains("too many calls")))
+                    return served;
+                served++;
+            }
+            return served;
+        }
+
+        [Test]
+        public void AnOwnerWhoSearchesInALoopIsHeldToAFractionOfTheScriptThread()
+        {
+            LSLSystemAPI api = Held(new string('a', 60000));
+
+            Stopwatch sw = Stopwatch.StartNew();
+            int served = SlowCallsUntilRefused(api, 12);
+            long took = sw.ElapsedMilliseconds;
+
+            Assert.That(served, Is.InRange(2, 6), "a burst of a few calls that each use their whole budget, then refused with the clock still");
+            Assert.That(took, Is.LessThan(2000), "the review measured eight such calls in a row at 1336 ms and more");
+            now += 4_000;
+            Assert.That(SlowCallsUntilRefused(api, 12), Is.InRange(1, 2), "four seconds later the allowance is a second of the thread's time: about four more at 250 ms, shared with the burst's leftover");
+        }
+
+        [Test]
+        public void ARefusedSearchAnswersNullKeyOrAnEmptyListWithOneMessage()
+        {
+            LSLSystemAPI api = Held(new string('a', 60000));
+            SlowCallsUntilRefused(api, 12);
+
+            Say.Debug.Clear();
+            Assert.That(api.llFindNotecardTextCount("card", Slow, new LSLList()), Is.EqualTo(UUID.Zero.ToString()));
+            Assert.That(Say.Debug, Is.EqualTo(new[] { "llFindNotecardTextCount: too many calls, wait a moment" }));
+            Say.Debug.Clear();
+            Assert.That(api.llFindNotecardTextSync("card", Slow, 0, 64, new LSLList()).Length, Is.Zero);
+            Assert.That(Say.Debug, Is.EqualTo(new[] { "llFindNotecardTextSync: too many calls, wait a moment" }));
+        }
+
+        [Test]
+        public void OrdinarySearchesAreNotHeldBack()
+        {
+            LSLSystemAPI api = Held("cat cat\ndog\ncat");
+
+            for (int i = 0; i < 300; i++)
+            {
+                Assert.That(api.llFindNotecardTextSync("card", "cat", 0, 10, new LSLList()).Length, Is.EqualTo(9));
+                Assert.That(api.llFindNotecardTextCount("card", "cat", new LSLList()), Is.Not.EqualTo(UUID.Zero.ToString()));
+            }
+            Assert.That(Say.Debug, Is.Empty, "600 cheap calls inside the same second");
+        }
+
+        [Test]
+        public void ThreeOwnersLoopingDoNotKeepAnotherOwnerFromSearching()
+        {
+            LSLSystemAPI[] apis = new LSLSystemAPI[3];
+            for (int i = 0; i < 3; i++)
+            {
+                SceneObjectPart h = SceneUtil.RandomSOP("Root", 1);
+                h.OwnerID = UUID.Random();
+                World.AddNewSceneObject(new SceneObjectGroup(h), false);
+                UUID a = UUID.Random();
+                h.Inventory.AddInventoryItem(new TaskInventoryItem { ItemID = UUID.Random(), Name = "card", Type = (int)AssetType.Notecard, InvType = (int)InventoryType.Notecard, AssetID = a }, false, false);
+                NotecardCache.Cache(a, Notecard(new string('a', 60000)));
+                apis[i] = ApiFor(h);
+            }
+            LSLSystemAPI honest = Held("cat\ndog");
+
+            int honestServed = 0;
+            for (int second = 0; second < 6; second++)
+            {
+                now += 1_000;
+                foreach (LSLSystemAPI hog in apis)
+                    for (int k = 0; k < 3; k++)
+                        hog.llFindNotecardTextSync("card", Slow, 0, 64, new LSLList());
+                Say.Debug.Clear();
+                honest.llFindNotecardTextSync("card", "cat", 0, 10, new LSLList());
+                if (Say.Debug.Count == 0)
+                    honestServed++;
+            }
+
+            Assert.That(honestServed, Is.EqualTo(6), "an owner that searches a little is served whatever the others do");
         }
     }
 }
