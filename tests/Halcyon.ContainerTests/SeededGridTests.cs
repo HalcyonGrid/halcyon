@@ -112,8 +112,16 @@ namespace Halcyon.ContainerTests
             Assert.That(objects.Sum(o => o.GetProperty("prims").GetInt32()), Is.GreaterThanOrEqualTo(30));
 
             // Hover text on every object of the field (the roots; the parts of a linkset have none), as built.
-            Assert.That(int.Parse(Mysql("halcyon_rdb", "SELECT COUNT(*) FROM prims WHERE RegionUUID = '" + RegionBId + "' AND Name LIKE 'Walk field: %' AND Text LIKE '%Walk into me: %'").Trim()),
-                Is.EqualTo(objects.Length), "an object of the field lost its hover text");
+            // Each object's own hover text, byte for byte as the manifest has it (not every object's text has the same words: the bot partner's is "Bot partner (check 18): touch, or say ..."),
+            // so one that lost its text, or whose text was changed, is named.
+            foreach (JsonElement o in objects)
+            {
+                string name = o.GetProperty("name").GetString();
+                string expectedHex = Convert.ToHexString(Encoding.UTF8.GetBytes(o.GetProperty("text").GetString()));
+                string[] stored = Mysql("halcyon_rdb", "SELECT HEX(Text) FROM prims WHERE RegionUUID = '" + RegionBId + "' AND Name = '" + name.Replace("'", "''") + "' AND Text IS NOT NULL AND Text <> ''")
+                    .Split('\n', StringSplitOptions.RemoveEmptyEntries).Select(n => n.Trim()).ToArray();
+                Assert.That(stored, Does.Contain(expectedHex), name + " lost its hover text or it was changed");
+            }
 
             // The physical ones (ObjectFlags bit 1 is Physics) are exactly the ones the manifest says.
             string[] physical = Mysql("halcyon_rdb", "SELECT Name FROM prims WHERE RegionUUID = '" + RegionBId + "' AND Name LIKE 'Walk field: %' AND (ObjectFlags & 1) = 1 ORDER BY Name")
