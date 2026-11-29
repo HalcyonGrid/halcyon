@@ -1,3 +1,4 @@
+using System;
 using System.Collections.Generic;
 using System.Linq;
 using Halcyon.Framework;
@@ -86,6 +87,30 @@ namespace Halcyon.Scripting.Tests
             Assert.That(listener.ChatLines.Count, Is.EqualTo(heard ? 1 : 0));
             if (heard)
                 Assert.That(listener.ChatLines[0].Type, Is.EqualTo((byte)ChatTypeEnum.Say), "and it is shown as a say");
+        }
+
+        // One line is one line: never delivered twice (the loop over the process's regions, the relay and the listens are three paths to the same avatar).
+        [TestCase(1, true)]
+        [TestCase(1, false)]
+        [TestCase(3, true)]
+        [TestCase(3, false)]
+        [TestCase(0, true)]
+        [TestCase(2, false)]
+        public void AnAvatarsLineIsShownOnceToAnAvatarOfTheNeighbouringRegionOfTheSameProcessWithTheRelayOnOrOff(int type, bool relay)
+        {
+            Action<Halcyon.Configuration.IConfigSource> config = c => c.Configs["Chat"].Set("relay_across_borders", relay ? "true" : "false");
+            using ChatProcess process = new ChatProcess(config, (1000, 1000), (1001, 1000));
+            MockClientAPI speaker = process.AddAvatar(process.Scenes[0], new Vector3(255f, 128f, 30f), "Sally Speaker");
+            MockClientAPI listener = process.AddAvatar(process.Scenes[1], new Vector3(2f, 128f, 30f), "Lena Listener");
+            MockClientAPI sameRegion = process.AddAvatar(process.Scenes[0], new Vector3(250f, 128f, 30f), "Same Region");
+            SceneObjectPart talker = process.AddPrim(process.Scenes[0], new Vector3(255f, 130f, 30f), "Talker");
+
+            process.AvatarSays(speaker, "from an avatar", (ChatTypeEnum)type);
+            process.ObjectSays(talker, "from an object", (ChatTypeEnum)type == (ChatTypeEnum)3 ? ChatTypeEnum.Say : (ChatTypeEnum)type);
+
+            Assert.That(listener.ChatLines.Select(l => l.Message), Is.EqualTo(new[] { "from an avatar", "from an object" }));
+            Assert.That(sameRegion.ChatLines.Select(l => l.Message), Is.EqualTo(new[] { "from an avatar", "from an object" }));
+            Assert.That(speaker.ChatLines.Select(l => l.Message), Is.EqualTo(new[] { "from an avatar", "from an object" }), "the speaker too, once");
         }
 
         [Test]
