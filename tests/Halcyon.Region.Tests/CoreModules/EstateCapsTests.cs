@@ -389,6 +389,8 @@ namespace Halcyon.Region.Tests.CoreModules
             public int SetEnvironment(UUID ownerId, UUID scriptId, Vector3 position, IReadOnlyList<object> rules, System.Func<string, UUID?> resolveTexture, out string reason) { reason = null; return -3; }
             public string ExportRegionEnvironment() { return null; }
             public bool ImportRegionEnvironment(string llsdXml) { return false; }
+            public bool ImportParcelEnvironment(UUID parcelId, int parcelLocalId, string llsdXml) { return false; }
+            public bool ImportScriptOverrides(UUID parcelId, int parcelLocalId, IReadOnlyList<object> rules) { return false; }
         }
 
         private EnvironmentThatCannotBeSwitched Unswitchable(bool allowed)
