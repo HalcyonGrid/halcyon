@@ -595,8 +595,8 @@ namespace Halcyon.Physics
             _vForces = LibreMetaverse.Vector3.Zero;
             _vGravity = LibreMetaverse.Vector3.Zero;
             _slideSpeed = 0f;
-            _pushStreak = 0;
-            _pushedFor = 0;
+            _movesSincePush = PUSH_MEMORY + 1;
+            _pushGoingOn = false;
             _pushedSinceLastMove = false;
             _foldedFloor = LibreMetaverse.Vector3.Zero;
             _wasAirborne = false;
@@ -1896,29 +1896,35 @@ namespace Halcyon.Physics
             }
         }
 
-        /// <summary>Set when an avatar's shove or a prim's exchange gave this avatar an impulse since its last move (<see cref="NotePushing"/> reads and clears it).</summary>
+        /// <summary>Set when an impulse reached this avatar since its last move: another avatar's shove, a prim's exchange, a script's <c>llPushObject</c> or an attachment's <c>llApplyImpulse</c> (<see cref="AddForceSync"/> sets it; <see cref="NotePushing"/> reads and clears it).</summary>
         private bool _pushedSinceLastMove;
 
-        /// <summary>The moves in a row that had an impulse, and the moves left of a sustained push's memory.</summary>
-        private int _pushStreak, _pushedFor;
+        /// <summary>The moves since the last impulse (held at <see cref="PUSH_MEMORY"/> + 1), and whether the push goes on.</summary>
+        private int _movesSincePush = PUSH_MEMORY + 1;
+        private bool _pushGoingOn;
 
         /// <summary>
-        /// An impulse in this many moves in a row is a push that goes on (a script's force pressing a prim into the avatar, another avatar walking into it), not a hit (one exchange, over in a step or
-        /// two): a solver guard, 2 (an avatar and a prim move every other step, so two is one lull of the move cadence's own).
+        /// An impulse within this many moves of the one before it is a push that goes on (a script's force pressing a prim into the avatar, another avatar walking into it, a script that pushes it
+        /// again and again), not a hit (one exchange, over in a step or two): and a push that goes on goes on until this many moves pass without an impulse. A solver guard, 2: an avatar and a prim
+        /// are moved every other step, so an impulse every step, every other step or every third step is one push, and a prim that falls behind the avatar and catches up is not a new one.
         /// </summary>
-        private const int PUSH_STREAK = 2;
-
-        /// <summary>How many moves without an impulse a push that goes on is still taken to go on for, so that a prim that falls behind the avatar and catches up (a solver guard, 2).</summary>
         private const int PUSH_MEMORY = 2;
 
-        /// <summary>Called once at the start of every move: counts the moves with an impulse in a row and keeps the memory of a push that goes on.</summary>
+        /// <summary>Called once at the start of every move: tells a push that goes on from a single hit.</summary>
         private void NotePushing()
         {
-            _pushStreak = _pushedSinceLastMove ? _pushStreak + 1 : 0;
-            _pushedSinceLastMove = false;
+            if (_pushedSinceLastMove)
+            {
+                if (_movesSincePush <= PUSH_MEMORY) _pushGoingOn = true;
+                _movesSincePush = 0;
+            }
+            else if (_movesSincePush <= PUSH_MEMORY)
+            {
+                _movesSincePush++;
+                if (_movesSincePush > PUSH_MEMORY) _pushGoingOn = false;
+            }
 
-            if (_pushStreak >= PUSH_STREAK) _pushedFor = PUSH_MEMORY;
-            else if (_pushedFor > 0) _pushedFor--;
+            _pushedSinceLastMove = false;
         }
 
         /// <summary>
@@ -1935,7 +1941,7 @@ namespace Halcyon.Physics
             float block = Material.AVATAR_SHOES.DynamicFriction * g;
 
             bool still = _vTarget.X == 0f && _vTarget.Y == 0f;
-            if (!still || _flying || _groundSitHeld || _pushedFor > 0 || _character.GroundState != GroundState.OnGround) return block;
+            if (!still || _flying || _groundSitHeld || _pushGoingOn || _character.GroundState != GroundState.OnGround) return block;
 
             Material pair = GroundMaterial();
             float cos = _character.GroundNormal.Z;
@@ -2099,6 +2105,9 @@ namespace Halcyon.Physics
             // sits (the moves leave it out).
             if (_groundSitHeld && (type == ForceType.GlobalLinearImpulse || type == ForceType.LocalLinearImpulse)) return;
 
+            // An impulse that moves the avatar is a push (brief 111): see PUSH_MEMORY. A force that is set (llSetForce) is not an impulse, and an impulse of nothing is no push.
+            if ((type == ForceType.GlobalLinearImpulse || type == ForceType.LocalLinearImpulse) && Force != LibreMetaverse.Vector3.Zero) _pushedSinceLastMove = true;
+
             switch (type)
             {
                 case ForceType.ConstantLocalLinearForce:
@@ -2225,7 +2234,6 @@ namespace Halcyon.Physics
 
             if (j > 0f)
             {
-                _pushedSinceLastMove = true;
                 AddForceSync(PhysUtil.JoltVectorToOmv(dir * j), LibreMetaverse.Vector3.Zero, ForceType.GlobalLinearImpulse);
             }
 
@@ -2325,7 +2333,6 @@ namespace Halcyon.Physics
             float resist = (braced ? MATERIAL.StaticFriction : MATERIAL.DynamicFriction) * _mass * g * seconds;
             if (_vForces.WithZ(0f).Length() < AT_REST_SPEED && shove <= resist) return;
 
-            _pushedSinceLastMove = true;
             AddForceSync(direction * shove, LibreMetaverse.Vector3.Zero, ForceType.GlobalLinearImpulse);
         }
 

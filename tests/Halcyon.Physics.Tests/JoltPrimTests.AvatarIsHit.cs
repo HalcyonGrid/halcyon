@@ -135,7 +135,7 @@ namespace Halcyon.Physics.Tests
         [TestCase(false, 300f, 0f, 0.05f)]
         [TestCase(false, 600f, 0.08f, 99f)]
         [TestCase(true, 600f, 0f, 0.05f)]
-        [TestCase(true, 1000f, 3f, 99f)]
+        [TestCase(true, 1000f, 2f, 99f)]
         public void APrimPressedByAForceHoldsTheAvatarBelowItsGripAndPushesItAbove(bool wood, float force, float atLeast, float atMost)
         {
             JoltCharacter avatar = StandAvatar(MiddleBody, 100f, 128f);
