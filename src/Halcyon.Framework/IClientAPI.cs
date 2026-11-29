@@ -452,6 +452,7 @@ namespace Halcyon.Framework
 
     public delegate void PlacesQuery(UUID QueryID, UUID TransactionID, string QueryText, uint QueryFlags, byte Category, string SimName, IClientAPI client);
     public delegate void AgentFOV(IClientAPI client, float verticalAngle);
+    public delegate void AgentHeightWidth(IClientAPI client, ushort height, ushort width);
     public delegate void GrantUserRights(IClientAPI sender, LibreMetaverse.UUID grantor, LibreMetaverse.UUID grantee, int rights);
 
 
@@ -658,6 +659,10 @@ namespace Halcyon.Framework
         event GenericCall2 OnRequestWearables;
         event GenericCall2 OnCompleteMovementToRegion;
         event UpdateAgent OnAgentUpdate;
+        /// <summary>The viewer's vertical field of view in radians, as it sent it (unchecked: the presence bounds it).</summary>
+        event AgentFOV OnAgentFOV;
+        /// <summary>The size of the viewer's window in pixels, as it sent it (unchecked: the presence bounds it).</summary>
+        event AgentHeightWidth OnAgentHeightWidth;
         event AgentRequestSit OnAgentRequestSit;
         event AgentSit OnAgentSit;
         event AvatarPickerRequest OnAvatarPickerRequest;

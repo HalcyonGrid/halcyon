@@ -424,6 +424,57 @@ namespace Halcyon.Region.Framework.Scenes
             get { return Util.Axes2Rot(m_CameraAtAxis, m_CameraLeftAxis, m_CameraUpAxis); }
         }
 
+        /// <summary>The three axes of the viewer's camera as the last agent update sent them (zero before the first one).</summary>
+        public Vector3 CameraAtAxis { get { return m_CameraAtAxis; } }
+        public Vector3 CameraLeftAxis { get { return m_CameraLeftAxis; } }
+        public Vector3 CameraUpAxis { get { return m_CameraUpAxis; } }
+
+        // The viewer's vertical field of view in radians and the aspect ratio of its window (width over height), as its AgentFOV and AgentHeightWidth messages said, after the bounds of
+        // ViewerCameraSettings. Zero until the viewer has sent one. Runtime only: never stored, never in a crossing (the viewer sends both again on entering a region).
+        private float m_cameraFieldOfView;
+        private float m_cameraAspect;
+
+        /// <summary>Keeps where the viewer's camera is and the three vectors that say what it looks at (the agent update's camera block).</summary>
+        public void SetCameraFrame(Vector3 center, Vector3 at, Vector3 left, Vector3 up)
+        {
+            m_CameraCenter = center;
+            m_CameraAtAxis = at;
+            m_CameraLeftAxis = left;
+            m_CameraUpAxis = up;
+        }
+
+        /// <summary>The viewer's vertical field of view in radians (llGetCameraFOV), 0 until the viewer has sent it.</summary>
+        public float CameraFieldOfView { get { return m_cameraFieldOfView; } }
+
+        /// <summary>The aspect ratio of the viewer's window, width over height (llGetCameraAspect), 0 until the viewer has sent it.</summary>
+        public float CameraAspect { get { return m_cameraAspect; } }
+
+        /// <summary>Keeps the field of view an AgentFOV message carried: a value that is not a finite number is dropped (the old one stays), any other is held to the bounds of <see cref="ViewerCameraSettings"/>.</summary>
+        public void SetCameraFieldOfView(float verticalAngle)
+        {
+            float fov;
+            if (ViewerCameraSettings.TryReadFieldOfView(verticalAngle, out fov))
+                m_cameraFieldOfView = fov;
+        }
+
+        /// <summary>Keeps the window size an AgentHeightWidth message carried as an aspect ratio: a zero side is dropped (the old value stays), any other ratio is held to the bounds of <see cref="ViewerCameraSettings"/>.</summary>
+        public void SetCameraWindowSize(ushort height, ushort width)
+        {
+            float aspect;
+            if (ViewerCameraSettings.TryReadAspect(width, height, out aspect))
+                m_cameraAspect = aspect;
+        }
+
+        private void HandleAgentFieldOfView(IClientAPI client, float verticalAngle)
+        {
+            SetCameraFieldOfView(verticalAngle);
+        }
+
+        private void HandleAgentHeightWidth(IClientAPI client, ushort height, ushort width)
+        {
+            SetCameraWindowSize(height, width);
+        }
+
         public Vector3 Lookat
         {
             get
@@ -1095,6 +1146,8 @@ namespace Halcyon.Region.Framework.Scenes
             m_controllingClient.OnSetAppearance += SetAppearance;
             m_controllingClient.OnCompleteMovementToRegion += CompleteMovement;
             m_controllingClient.OnAgentUpdate += FilterAgentUpdate;
+            m_controllingClient.OnAgentFOV += HandleAgentFieldOfView;
+            m_controllingClient.OnAgentHeightWidth += HandleAgentHeightWidth;
             m_controllingClient.OnAgentRequestSit += HandleAgentRequestSit;
             m_controllingClient.OnAgentSit += HandleAgentSit;
             m_controllingClient.OnSetAlwaysRun += HandleSetAlwaysRun;
@@ -2019,13 +2072,7 @@ namespace Halcyon.Region.Framework.Scenes
 
 
 
-            m_CameraCenter = agentData.CameraCenter;
-
-            // Use these three vectors to figure out what the agent is looking at
-            // Convert it to a Matrix and/or Quaternion
-            m_CameraAtAxis = agentData.CameraAtAxis;
-            m_CameraLeftAxis = agentData.CameraLeftAxis;
-            m_CameraUpAxis = agentData.CameraUpAxis;
+            SetCameraFrame(agentData.CameraCenter, agentData.CameraAtAxis, agentData.CameraLeftAxis, agentData.CameraUpAxis);
 
 
             // check if the Agent's Draw distance setting has changed

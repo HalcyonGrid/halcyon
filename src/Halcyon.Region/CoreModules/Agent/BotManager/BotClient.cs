@@ -525,6 +525,8 @@ namespace Halcyon.Region.CoreModules.Agent.BotManager
         public event GenericCall2 OnCompleteMovementToRegion;
 
         public event UpdateAgent OnAgentUpdate;
+        public event AgentFOV OnAgentFOV;
+        public event AgentHeightWidth OnAgentHeightWidth;
 
         public event AgentRequestSit OnAgentRequestSit;
 
