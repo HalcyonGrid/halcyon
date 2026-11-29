@@ -128,6 +128,15 @@ namespace Halcyon.Region.CoreModules.Avatar.Chat
             return _queues.TryGetValue((from, to), out Queue queue) ? Math.Max(0, queue.SilentUntil - NowMilliseconds()) : 0;
         }
 
+        /// <summary>
+        /// A neighbour said it is up (its up message: it started, or restarted on another build): the silence its <c>404</c> or its silence earned ends, as it may have the endpoint now.
+        /// </summary>
+        public void NeighbourIsUp(ulong from, ulong to)
+        {
+            if (_queues.TryGetValue((from, to), out Queue queue))
+                queue.EndSilence();
+        }
+
         /// <summary>The messages waiting in the queue to a neighbour (tests).</summary>
         internal int Waiting(ulong from, ulong to)
         {
@@ -246,6 +255,11 @@ namespace Halcyon.Region.CoreModules.Avatar.Chat
                     _from.StatsReporter?.Measurements.ChatWasDropped();
                 else
                     _signal.Release();
+            }
+
+            public void EndSilence()
+            {
+                System.Threading.Volatile.Write(ref _silentUntil, 0);
             }
 
             /// <summary>Stops the queue: what it still holds is not sent (a closed region's, or a disposed module's).</summary>

@@ -427,6 +427,17 @@ namespace Halcyon.Region.CoreModules.Avatar.Chat
                 m_relayEndpoint = new ChatRelayEndpoint(key, SceneOfHandle, DeliverRelayed);
             }
 
+            // A neighbour that comes up again (started, or restarted on another build) may have the endpoint now: its silence ends.
+            if (scene.SurroundingRegions != null)
+            {
+                ulong self = scene.RegionInfo.RegionHandle;
+                scene.SurroundingRegions.OnNeighborStateChange += (neighbour, change) =>
+                {
+                    if (change == NeighborStateChangeType.NeighborUp)
+                        m_relay?.NeighbourIsUp(self, neighbour.RegionHandle);
+                };
+            }
+
             IHttpServer server = scene.CommsManager?.HttpServer;
             if (server is BaseHttpServer http && m_relayServers.Add(http))
             {

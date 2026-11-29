@@ -154,7 +154,10 @@ namespace Halcyon.Region.CoreModules.Avatar.Chat
 
                 if (!_totals.TryGetValue(target, out ChatRelayBucket total))
                     _totals[target] = total = new ChatRelayBucket(_inboundBurst * 2, _inboundPerSecond * 2, now);
-                return total.TryTake(now);
+                if (total.TryTake(now))
+                    return true;
+                bucket.Refund();   // the region's total refused it: the sender's own allowance is not spent on a line nobody was given
+                return false;
             }
         }
 

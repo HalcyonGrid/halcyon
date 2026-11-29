@@ -659,7 +659,8 @@ of this version takes as "no relay there" and leaves that neighbour alone for 60
 5. **The message is for a region of this process** (`421` when the target handle is not one of them) and **its sender is a neighbour of that region** by handle: one of the eight around it, never the region itself (`403`).
 6. **The sender is a registered region, by handle** (`403` otherwise): a neighbour this region already knows (itself taken from the grid server's record, as for a heartbeat), or else what the grid server's record says
    through `RegisteredRegions`, the grid's own host and ports and never an address from the message. A region that is not yet known costs the grid one query, and **at most 5 such lookups a second** are made (`429` beyond): a
-   flood of invented handles costs no more than that.
+   flood of invented handles costs no more than that. **A known bound, left as it is:** such a lookup is made on the HTTP thread that took the request and waits for the grid server (its own time-out is 5 s), so a grid server that is
+   slow holds up to five handler threads at a time for the chat endpoint (behind the key, for adjacent handles only, and never for a neighbour already known).
 7. **A rate**: at most **200 messages a second from one neighbour** (and 200 at once), and **400 a second from all neighbours together** (`429` beyond; counted, delivered to nobody). Eight neighbours cannot make a region's viewers more than 400 lines a second.
 8. **The claimed position is inside the sender's own square** (8 m of slack for an object just over the line): a neighbour cannot speak from inside this region, and what it can reach is what a speaker at its own border could.
 
@@ -677,7 +678,7 @@ but a line of chat, or make the region allocate more than a body of 16 KiB and a
 `/agent/` call.
 
 **Nothing of a message is logged**: no text, no name, no id (AGENTS.md rule 14). A refusal is a status and a fixed word; the metrics count, by region, the lines relayed out, relayed in and dropped
-([metrics.md](metrics.md)); the debug log says once when a neighbour has no relay and for how long it is left alone, with handles and numbers.
+([metrics.md](metrics.md)); the debug log says, **once for each 60-second silence of each region and neighbour** (not once for all time), that a neighbour has no relay and for how long it is left alone, with handles and numbers; and each region says **once at start** at information level, when no `[Network] grid_send_key` is set, that chat is not sent to or taken from other processes.
 
 **Not private.** Until a per-parcel setting exists (a later 10.x), **a land holder cannot stop chat leaving a parcel at a region border**: a line that is in range of the border is relayed to the avatars and the scripts' listens
 on the far side, which is Second Life's default. An operator who does not want it sets `[Chat] relay_across_borders = false`.

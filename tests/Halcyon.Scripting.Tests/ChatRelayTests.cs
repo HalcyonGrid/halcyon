@@ -599,6 +599,42 @@ namespace Halcyon.Scripting.Tests
         }
 
         [Test]
+        public void ASenderIsNotChargedForALineTheRegionsTotalRefused()
+        {
+            using (ChatProcess south = new ChatProcess((1001, 999)))
+            using (ChatProcess north = new ChatProcess((1001, 1001)))
+            {
+                ChatProcess.BecomeNeighbours(south, _east);
+                ChatProcess.BecomeNeighbours(north, _east);
+                long clock = 0;
+                int delivered = 0;
+                ChatRelayEndpoint endpoint = new ChatRelayEndpoint(ChatProcess.GridKey, h => h == _east.Scene.RegionInfo.RegionHandle ? _east.Scene : null, (s, m) => delivered++, () => clock);
+                Hashtable headers = new Hashtable { { "authorization", Util.GenerateHttpAuthorization(ChatProcess.GridKey) } };
+                string west = Encoding.UTF8.GetString(Message(_west.Scene, _east.Scene).ToBytes());
+                string southBody = Encoding.UTF8.GetString(Message(south.Scene, _east.Scene).ToBytes());
+                string northBody = Encoding.UTF8.GetString(Message(north.Scene, _east.Scene).ToBytes());
+
+                // two neighbours use the region's whole total at once; the third, whose own bucket is full, is refused for the total
+                for (int i = 0; i < ChatRelayRules.InboundBurst; i++)
+                {
+                    endpoint.Handle(Request(headers, southBody));
+                    endpoint.Handle(Request(headers, northBody));
+                }
+                for (int i = 0; i < ChatRelayRules.InboundBurst; i++)
+                    Assert.That(endpoint.Handle(Request(headers, west))["int_response_code"], Is.EqualTo(429));
+
+                // half a second later the total has 200 again: the third neighbour's own bucket is as full as it was (what was refused cost it nothing), so it may use them all
+                clock += 500;
+                int accepted = 0;
+                for (int i = 0; i < ChatRelayRules.InboundBurst + 50; i++)
+                    if ((int)endpoint.Handle(Request(headers, west))["int_response_code"] == 200)
+                        accepted++;
+
+                Assert.That(accepted, Is.EqualTo(ChatRelayRules.InboundBurst));
+            }
+        }
+
+        [Test]
         public void ASenderTheGridHasNotRegisteredCostsTheGridAFewQueriesAndNoMore()
         {
             long clock = 0;
@@ -769,6 +805,25 @@ namespace Halcyon.Scripting.Tests
             Interlocked.Add(ref _clock, 2000);   // 61 s since the 404
             _west.AvatarSays(_speaker, "fifth");
             Assert.That(ChatProcess.Eventually(() => PostedCount() == 2), Is.True, "asked again after the minute");
+        }
+
+        [Test]
+        public void ANeighbourThatSaysItIsUpAgainIsAskedAgainAtOnce()
+        {
+            // a neighbour restarted on the new minor within the minute: its up message ends the silence its 404 earned (the manager takes an up message within 5 s of the last as a heartbeat)
+            Answer(() => 404);
+            _west.AvatarSays(_speaker, "first");
+            Assert.That(ChatProcess.Eventually(() => Measured.ChatRelayDropped == 1), Is.True);
+            ulong from = _west.Scene.RegionInfo.RegionHandle, to = _east.Scene.RegionInfo.RegionHandle;
+            Assert.That(_west.Chat.Relay.BackoffLeft(from, to), Is.GreaterThan(50000));
+
+            Thread.Sleep(5300);
+            _west.Introduce(_west.Scene, _east.Scene);
+
+            Assert.That(_west.Chat.Relay.BackoffLeft(from, to), Is.EqualTo(0), "the silence ended with its up message");
+            Answer(() => 200);
+            _west.AvatarSays(_speaker, "second");
+            Assert.That(ChatProcess.Eventually(() => PostedCount() == 2), Is.True, "and the next line was sent");
         }
 
         [Test]
