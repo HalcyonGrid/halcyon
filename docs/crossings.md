@@ -114,8 +114,11 @@ endpoint and every check). A neighbour of the previous minor has no endpoint: it
 
 **The rate.** A queue sends one request at a time, so a queue's rate is one over the time of a round trip. **Measured (2026-11-29, one queue to one neighbour over the loopback, an endpoint with no limit, 2,000 lines three times):
 2,982, 3,270 and 3,059 messages a second, about 0.3 ms a line** (`ChatRelayRateMeasurement`, an explicit test); across a network it is one over the round trip, 1,000 a second at 1 ms, 100 a second at 10 ms. **The receiving region takes
-200 a second from one neighbour** (400 from all together), so a script that shouts in a loop beside a border is limited to that on the far side and costs the sender one small request per line, never more. The refused lines are counted
-(`halcyon.region.chat.dropped`, [metrics.md](metrics.md)). Ordinary chat is a handful of lines a minute.
+200 a second from one neighbour** (400 from all together). Before a line is queued it must pass **its speaker's own bucket**: an object (by its key) may say 20 lines at once and then 10 a second, an avatar 40 at once and then 20 a second,
+counted once however many neighbours the line reaches; a script that shouts in a loop beside a border is held to that and costs the sender one small request per line it lets through, never more, and cannot fill the lane that
+an avatar's lines share with it (all channels use one queue to a neighbour). **When the queue of 256 is full, the oldest line of an object is dropped first, and an avatar's only when no object's line is left.** Every line dropped,
+by a bucket, a full queue, a refusal or a neighbour that is not there, is counted (`halcyon.region.chat.dropped`, [metrics.md](metrics.md)). Ordinary chat is a handful of lines a minute. The rate was measured on a busy machine at
+2,300 to 3,300 a second.
 
 **What it does not do (yet).** A parcel's "Avatars on other parcels can see and chat with avatars on this parcel" is not offered or obeyed: until the per-parcel control (a later 10.x), **a land holder cannot stop chat leaving a parcel at a
 region border**, which is Second Life's default. The same applies to chat between parcels inside one region.

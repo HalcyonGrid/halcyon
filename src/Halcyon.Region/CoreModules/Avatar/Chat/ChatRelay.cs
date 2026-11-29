@@ -1,9 +1,10 @@
 using System;
 using System.Collections.Concurrent;
+using System.Collections.Generic;
+using LibreMetaverse;
 using System.IO;
 using System.Net;
 using System.Reflection;
-using System.Threading.Channels;
 using System.Threading.Tasks;
 using Halcyon.Framework;
 using Halcyon.Region.Framework.Scenes;
@@ -44,9 +45,10 @@ namespace Halcyon.Region.CoreModules.Avatar.Chat
 
         /// <summary>
         /// Queues one message from <paramref name="from"/> for the neighbour with the handle <paramref name="to"/>. Returns false, and counts a drop, when the neighbour is in its back-off. The
-        /// neighbour's address is looked up when the message is sent (<c>from.SurroundingRegions</c>: the neighbours the region knows are up).
+        /// neighbour's address is looked up when the message is sent (<c>from.SurroundingRegions</c>: the neighbours the region knows are up). When the queue is full the oldest line of an
+        /// <b>object</b> is dropped to take a new one, an avatar's only when the queue holds nothing else: <paramref name="avatar"/> says whose line this is.
         /// </summary>
-        public bool Send(Scene from, ulong to, byte[] body)
+        public bool Send(Scene from, ulong to, byte[] body, bool avatar = false)
         {
             if (_disposed)
                 return false;
@@ -72,8 +74,52 @@ namespace Halcyon.Region.CoreModules.Avatar.Chat
                 return false;
             }
 
-            queue.Enqueue(body);
+            queue.Enqueue(body, avatar);
             return true;
+        }
+
+        private readonly Dictionary<UUID, ChatRelayBucket> _speakers = new Dictionary<UUID, ChatRelayBucket>();
+        private long _lastSweep;
+
+        /// <summary>
+        /// Whether a speaker may put another line on the queues to the neighbours: a bucket of its own (<see cref="ChatRelayRules.ObjectBurst"/> and <see cref="ChatRelayRules.ObjectPerSecond"/> for an object,
+        /// the avatar figures for an avatar), so that one speaker, however many lines a script makes it say, cannot fill a neighbour's lane. The table of speakers is bounded.
+        /// </summary>
+        public bool AdmitSpeaker(UUID speaker, bool avatar)
+        {
+            lock (_speakers)
+            {
+                long now = NowMilliseconds();
+                if (!_speakers.TryGetValue(speaker, out ChatRelayBucket bucket))
+                {
+                    if (_speakers.Count >= ChatRelayRules.SpeakerTable)
+                    {
+                        // forget those quiet long enough to have their whole burst again (they would be new ones), at most four times a second
+                        if (now - _lastSweep >= 250)
+                        {
+                            _lastSweep = now;
+                            List<UUID> quiet = new List<UUID>();
+                            foreach (KeyValuePair<UUID, ChatRelayBucket> pair in _speakers)
+                                if (pair.Value.IsFull(now))
+                                    quiet.Add(pair.Key);
+                            foreach (UUID key in quiet)
+                                _speakers.Remove(key);
+                        }
+                        if (_speakers.Count >= ChatRelayRules.SpeakerTable)
+                            return false;
+                    }
+                    _speakers[speaker] = bucket = avatar
+                        ? new ChatRelayBucket(ChatRelayRules.AvatarBurst, ChatRelayRules.AvatarPerSecond, now)
+                        : new ChatRelayBucket(ChatRelayRules.ObjectBurst, ChatRelayRules.ObjectPerSecond, now);
+                }
+                return bucket.TryTake(now);
+            }
+        }
+
+        /// <summary>The speakers the limiter holds a bucket for (tests).</summary>
+        internal int SpeakersTracked
+        {
+            get { lock (_speakers) return _speakers.Count; }
         }
 
         /// <summary>How long ago, if ever, a neighbour answered 404 and so is left alone; for the tests: milliseconds the back-off has left, 0 when none.</summary>
@@ -137,22 +183,17 @@ namespace Halcyon.Region.CoreModules.Avatar.Chat
             private readonly ChatRelay _owner;
             private readonly Scene _from;
             private readonly ulong _to;
-            private readonly Channel<byte[]> _channel;
+            private readonly object _lock = new object();
+            private readonly LinkedList<(byte[] Body, bool Avatar)> _items = new LinkedList<(byte[], bool)>();
+            private readonly System.Threading.SemaphoreSlim _signal = new System.Threading.SemaphoreSlim(0);
+            private bool _complete;
             private long _silentUntil;
-            private int _count;
 
             public Queue(ChatRelay owner, Scene from, ulong to)
             {
                 _owner = owner;
                 _from = from;
                 _to = to;
-                _channel = Channel.CreateBounded<byte[]>(
-                    new BoundedChannelOptions(ChatRelayRules.QueueLength) { FullMode = BoundedChannelFullMode.DropOldest, SingleReader = true, SingleWriter = false },
-                    dropped =>
-                    {
-                        System.Threading.Interlocked.Decrement(ref _count);
-                        _from.StatsReporter?.Measurements.ChatWasDropped();
-                    });
                 Task.Run(Pump);
             }
 
@@ -168,34 +209,72 @@ namespace Halcyon.Region.CoreModules.Avatar.Chat
 
             public int Count
             {
-                get { return System.Threading.Volatile.Read(ref _count); }
+                get { lock (_lock) return _items.Count; }
             }
 
-            public void Enqueue(byte[] body)
+            /// <summary>Adds a line at the end. When the queue is full its oldest line goes first: the oldest object's, and an avatar's only when there is no object's left.</summary>
+            public void Enqueue(byte[] body, bool avatar)
             {
-                System.Threading.Interlocked.Increment(ref _count);
-                if (!_channel.Writer.TryWrite(body))
+                bool dropped = false;
+                lock (_lock)
                 {
-                    System.Threading.Interlocked.Decrement(ref _count);
-                    _from.StatsReporter?.Measurements.ChatWasDropped();
+                    if (_complete)
+                        dropped = true;
+                    else
+                    {
+                        if (_items.Count >= ChatRelayRules.QueueLength)
+                        {
+                            LinkedListNode<(byte[] Body, bool Avatar)> victim = _items.First;
+                            for (LinkedListNode<(byte[] Body, bool Avatar)> node = _items.First; node != null; node = node.Next)
+                            {
+                                if (!node.Value.Avatar)
+                                {
+                                    victim = node;
+                                    break;
+                                }
+                            }
+                            _items.Remove(victim);
+                            _from.StatsReporter?.Measurements.ChatWasDropped();
+                            _items.AddLast((body, avatar));
+                            return;   // the count did not change: the pump has a signal for each line that is there
+                        }
+                        _items.AddLast((body, avatar));
+                    }
                 }
+
+                if (dropped)
+                    _from.StatsReporter?.Measurements.ChatWasDropped();
+                else
+                    _signal.Release();
             }
 
+            /// <summary>Stops the queue: what it still holds is not sent (a closed region's, or a disposed module's).</summary>
             public void Complete()
             {
-                _channel.Writer.TryComplete();
+                lock (_lock)
+                {
+                    _complete = true;
+                    _items.Clear();
+                }
+                _signal.Release();
             }
 
             private async Task Pump()
             {
-                ChannelReader<byte[]> reader = _channel.Reader;
-                while (await reader.WaitToReadAsync().ConfigureAwait(false))
+                while (true)
                 {
-                    while (reader.TryRead(out byte[] body))
+                    await _signal.WaitAsync().ConfigureAwait(false);
+                    byte[] body;
+                    lock (_lock)
                     {
-                        System.Threading.Interlocked.Decrement(ref _count);
-                        await SendOne(body).ConfigureAwait(false);
+                        if (_complete)
+                            return;
+                        if (_items.Count == 0)
+                            continue;
+                        body = _items.First.Value.Body;
+                        _items.RemoveFirst();
                     }
+                    await SendOne(body).ConfigureAwait(false);
                 }
             }
 

@@ -46,6 +46,21 @@ namespace Halcyon.Region.CoreModules.Avatar.Chat
 
         public const int InboundTotalBurst = 2 * InboundBurst;
 
+        /// <summary>
+        /// What one speaker may put on the queue to the neighbours (per speaker, counted once however many neighbours it reaches): an object's key, an avatar's id. Lines over it are dropped before they are
+        /// queued, and counted. An object may say 20 lines at once and then 10 a second; an avatar, which no viewer makes say more than a few a second, 40 at once and 20 a second.
+        /// </summary>
+        public const int ObjectBurst = 20;
+
+        public const int ObjectPerSecond = 10;
+
+        public const int AvatarBurst = 40;
+
+        public const int AvatarPerSecond = 20;
+
+        /// <summary>The most speakers the sender tracks at once. A speaker that has been quiet long enough to have its whole burst again is forgotten; with this many busy ones, a new one is dropped until one is.</summary>
+        public const int SpeakerTable = 1024;
+
         /// <summary>The most senders that are not known neighbours a region looks up in the grid's record in a second (a flood of invented handles costs one query at a time, and no more than this many).</summary>
         public const int UnknownSenderLookupsPerSecond = 5;
 

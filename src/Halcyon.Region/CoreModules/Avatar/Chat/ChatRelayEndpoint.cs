@@ -37,9 +37,9 @@ namespace Halcyon.Region.CoreModules.Avatar.Chat
         private readonly Func<ulong, Scene> _sceneOf;
         private readonly Action<Scene, ChatRelayMessage> _deliver;
         private readonly Func<long> _nowMilliseconds;
-        private readonly Dictionary<(ulong Target, ulong Sender), Bucket> _senders = new Dictionary<(ulong, ulong), Bucket>();
-        private readonly Dictionary<ulong, Bucket> _totals = new Dictionary<ulong, Bucket>();
-        private readonly Bucket _lookups;
+        private readonly Dictionary<(ulong Target, ulong Sender), ChatRelayBucket> _senders = new Dictionary<(ulong, ulong), ChatRelayBucket>();
+        private readonly Dictionary<ulong, ChatRelayBucket> _totals = new Dictionary<ulong, ChatRelayBucket>();
+        private readonly ChatRelayBucket _lookups;
         private readonly double _inboundPerSecond;
         private readonly double _inboundBurst;
 
@@ -56,7 +56,7 @@ namespace Halcyon.Region.CoreModules.Avatar.Chat
             _sceneOf = sceneOf;
             _deliver = deliver;
             _nowMilliseconds = nowMilliseconds ?? (() => Environment.TickCount64);
-            _lookups = new Bucket(ChatRelayRules.UnknownSenderLookupsPerSecond, ChatRelayRules.UnknownSenderLookupsPerSecond, _nowMilliseconds());
+            _lookups = new ChatRelayBucket(ChatRelayRules.UnknownSenderLookupsPerSecond, ChatRelayRules.UnknownSenderLookupsPerSecond, _nowMilliseconds());
         }
 
         /// <summary>The handler the HTTP server calls (its guard has already checked the key and the length from the headers).</summary>
@@ -143,13 +143,13 @@ namespace Halcyon.Region.CoreModules.Avatar.Chat
             {
                 long now = _nowMilliseconds();
                 // only adjacent registered regions get here: at most eight senders a region, so these tables stay as small
-                if (!_senders.TryGetValue((target, sender), out Bucket bucket))
-                    _senders[(target, sender)] = bucket = new Bucket(_inboundBurst, _inboundPerSecond, now);
+                if (!_senders.TryGetValue((target, sender), out ChatRelayBucket bucket))
+                    _senders[(target, sender)] = bucket = new ChatRelayBucket(_inboundBurst, _inboundPerSecond, now);
                 if (!bucket.TryTake(now))
                     return false;
 
-                if (!_totals.TryGetValue(target, out Bucket total))
-                    _totals[target] = total = new Bucket(_inboundBurst * 2, _inboundPerSecond * 2, now);
+                if (!_totals.TryGetValue(target, out ChatRelayBucket total))
+                    _totals[target] = total = new ChatRelayBucket(_inboundBurst * 2, _inboundPerSecond * 2, now);
                 return total.TryTake(now);
             }
         }
@@ -163,36 +163,6 @@ namespace Halcyon.Region.CoreModules.Avatar.Chat
         private static Hashtable Reply(int status, string word)
         {
             return new Hashtable { { "int_response_code", status }, { "str_response_string", word }, { "content_type", "text/plain" } };
-        }
-
-        /// <summary>A token bucket: <paramref name="capacity"/> at once, <paramref name="perSecond"/> more every second.</summary>
-        private sealed class Bucket
-        {
-            private readonly double _capacity;
-            private readonly double _perSecond;
-            private double _tokens;
-            private long _at;
-
-            public Bucket(double capacity, double perSecond, long now)
-            {
-                _capacity = capacity;
-                _perSecond = perSecond;
-                _tokens = capacity;
-                _at = now;
-            }
-
-            public bool TryTake(long now)
-            {
-                if (now > _at)
-                {
-                    _tokens = Math.Min(_capacity, _tokens + (now - _at) * _perSecond / 1000.0);
-                    _at = now;
-                }
-                if (_tokens < 1.0)
-                    return false;
-                _tokens -= 1.0;
-                return true;
-            }
         }
     }
 }

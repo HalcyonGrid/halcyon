@@ -666,7 +666,9 @@ of this version takes as "no relay there" and leaves that neighbour alone for 60
 Then the message is delivered **as if it had been spoken at that position** (converted into this region's frame): to the root agents in range (channel 0 only), through `TrySendChatMessage`'s distance rule, and to the region's
 listens through `WorldCommModule`, with every listen filter (channel, name, id, text) applying as for chat spoken here. **It is never relayed onward**: a delivered message goes to no other region.
 
-**The sender** keeps one ordered queue of 256 messages for each neighbour in another process and sends them one request at a time; when it is full the **oldest** is dropped and counted. A neighbour that answers `404` is not asked
+**The sender** keeps one ordered queue of 256 messages for each neighbour in another process and sends them one request at a time. **Each speaker has a bucket**: an object (by its key) 20 lines at once and 10 a second, an
+avatar 40 at once and 20 a second (counted once whatever the number of neighbours it reaches; at most 1,024 speakers are tracked, a new one is dropped while all of them are busy), so that one script that shouts in a loop, on any
+channel, cannot fill the lane every channel shares. When the queue is full the **oldest object line** is dropped and counted, and an avatar's line only when the queue holds nothing else. A neighbour that answers `404` is not asked
 again for 60 s, one that does not answer for 5 s; a message for either is dropped and counted. A message is sent only to a neighbour the region knows is up. A neighbour in **the same process** is not sent anything over the network.
 
 **What a holder of the grid key can still do.** Speak, from a position within 8 m of its own square, under any name and id, to this region's avatars within *this* region's distances, up to 400 lines a second; and make

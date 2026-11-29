@@ -667,6 +667,11 @@ namespace Halcyon.Scripting.Tests
             _east.Dispose();
         }
 
+        private ChatRelayMessage Message(string text)
+        {
+            return ChatRelayEndpointTests.Message(_west.Scene, _east.Scene, text);
+        }
+
         private void Answer(Func<int> status)
         {
             _west.Chat.Relay.Post = (target, body) =>
@@ -694,13 +699,15 @@ namespace Halcyon.Scripting.Tests
         {
             Answer(() => 200);
 
-            for (int i = 0; i < 100; i++)
+            // an avatar's burst: more lines than that at once are the speaker's own limit's business (ChatRelaySpeakerLimitTests)
+            int lines = ChatRelayRules.AvatarBurst;
+            for (int i = 0; i < lines; i++)
                 _west.AvatarSays(_speaker, "line " + i);
 
-            Assert.That(ChatProcess.Eventually(() => PostedCount() == 100), Is.True);
+            Assert.That(ChatProcess.Eventually(() => PostedCount() == lines), Is.True);
             lock (_posted)
-                Assert.That(_posted.Select(p => p.Text), Is.EqualTo(Enumerable.Range(0, 100).Select(i => "line " + i)));
-            Assert.That(Measured.ChatRelayedOut, Is.EqualTo(100));
+                Assert.That(_posted.Select(p => p.Text), Is.EqualTo(Enumerable.Range(0, lines).Select(i => "line " + i)));
+            Assert.That(Measured.ChatRelayedOut, Is.EqualTo(lines));
             Assert.That(Measured.ChatRelayDropped, Is.EqualTo(0));
         }
 
@@ -722,8 +729,9 @@ namespace Halcyon.Scripting.Tests
 
             _west.AvatarSays(_speaker, "in flight");
             Assert.That(ChatProcess.Eventually(() => Volatile.Read(ref calls) == 1), Is.True, "the first message is on its way");
+            ChatRelayMessage Line(string text) { return Message(text); }
             for (int i = 0; i < ChatRelayRules.QueueLength + 20; i++)
-                _west.AvatarSays(_speaker, "queued " + i);
+                _west.Chat.Relay.Send(_west.Scene, to, Line("queued " + i).ToBytes());
 
             Assert.That(_west.Chat.Relay.Waiting(from, to), Is.EqualTo(ChatRelayRules.QueueLength));
             Assert.That(Measured.ChatRelayDropped, Is.EqualTo(20), "the twenty oldest went");
@@ -850,7 +858,7 @@ namespace Halcyon.Scripting.Tests
         }
 
         [Test]
-        public void AScriptThatShoutsInALoopCostsOneRequestPerMessage()
+        public void AScriptThatShoutsInALoopIsHeldToItsOwnBucketAndCostsOneRequestPerLineSent()
         {
             Answer(() => 200);
             SceneObjectPart shouter = _west.AddPrim(new Vector3(251f, 128f, 30f), "Shouter");
@@ -858,9 +866,12 @@ namespace Halcyon.Scripting.Tests
             for (int i = 0; i < 200; i++)
                 _west.ObjectSays(shouter, "n" + i, ChatTypeEnum.Shout, 5);
 
-            Assert.That(ChatProcess.Eventually(() => PostedCount() == 200), Is.True);
-            Thread.Sleep(100);
-            Assert.That(PostedCount(), Is.EqualTo(200));
+            Assert.That(ChatProcess.Eventually(() => PostedCount() >= ChatRelayRules.ObjectBurst), Is.True);
+            Thread.Sleep(200);
+            Assert.That(PostedCount(), Is.InRange(ChatRelayRules.ObjectBurst, ChatRelayRules.ObjectBurst + 5), "its burst, and what the bucket refilled while the loop ran");
+            Assert.That(Measured.ChatRelayDropped, Is.EqualTo(200 - PostedCount()), "every other line counted, once");
+            lock (_posted)
+                Assert.That(_posted.Select(p => p.Text), Is.EqualTo(Enumerable.Range(0, PostedCount()).Select(i => "n" + i)), "the first lines went, in order");
         }
     }
 
@@ -888,15 +899,16 @@ namespace Halcyon.Scripting.Tests
                 ChatProcess.BecomeNeighbours(west, east);
                 MockClientAPI speaker = west.AddAvatar(WestOfTheBorder);
                 MockClientAPI listener = east.AddAvatar(EastOfTheBorder);
-                // the rate a neighbour takes: a hundred lines at once are inside its burst
+                // an avatar's burst: lines at once inside it are all sent
+                int lines = ChatRelayRules.AvatarBurst;
 
-                for (int i = 0; i < 100; i++)
+                for (int i = 0; i < lines; i++)
                     west.AvatarSays(speaker, "line " + i);
 
-                Assert.That(ChatProcess.Eventually(() => listener.ChatLines.Count == 100), Is.True);
-                Assert.That(listener.ChatLines.Select(l => l.Message), Is.EqualTo(Enumerable.Range(0, 100).Select(i => "line " + i)));
-                Assert.That(west.Scene.StatsReporter.Measurements.ChatRelayedOut, Is.EqualTo(100));
-                Assert.That(east.Scene.StatsReporter.Measurements.ChatRelayedIn, Is.EqualTo(100));
+                Assert.That(ChatProcess.Eventually(() => listener.ChatLines.Count == lines), Is.True);
+                Assert.That(listener.ChatLines.Select(l => l.Message), Is.EqualTo(Enumerable.Range(0, lines).Select(i => "line " + i)));
+                Assert.That(west.Scene.StatsReporter.Measurements.ChatRelayedOut, Is.EqualTo(lines));
+                Assert.That(east.Scene.StatsReporter.Measurements.ChatRelayedIn, Is.EqualTo(lines));
                 Assert.That(west.Scene.StatsReporter.Measurements.ChatRelayDropped, Is.EqualTo(0));
             }
         }
@@ -1035,6 +1047,172 @@ namespace Halcyon.Scripting.Tests
     }
 
     /// <summary>
+    /// One speaker cannot fill a neighbour's lane, and avatar chat is not lost to object chat (review of handoff brief 110, finding 2). All channels share one queue and one receiver limit, so five prims
+    /// shouting on a channel nobody listens to once made half of an avatar's lines vanish across the border.
+    /// </summary>
+    [TestFixture]
+    [NonParallelizable]
+    public class ChatRelaySpeakerLimitTests
+    {
+        private static readonly Vector3 WestOfTheBorder = new Vector3(251f, 128f, 30f);
+        private static readonly Vector3 EastOfTheBorder = new Vector3(5f, 128f, 30f);
+
+        [Test]
+        public void FiveObjectsSpammingAChannelNobodyListensToDoNotCostAnAvatarALine()
+        {
+            using (ChatProcess west = new ChatProcess((1000, 1000)))
+            using (ChatProcess east = new ChatProcess((1001, 1000)))
+            {
+                ChatProcess.BecomeNeighbours(west, east);
+                MockClientAPI speaker = west.AddAvatar(WestOfTheBorder, "Sally Speaker");
+                MockClientAPI listener = east.AddAvatar(EastOfTheBorder, "Lena Listener");
+                List<SceneObjectPart> spammers = Enumerable.Range(0, 5).Select(i => west.AddPrim(WestOfTheBorder, "Spammer " + i)).ToList();
+
+                for (int i = 0; i < 400; i++)
+                {
+                    foreach (SceneObjectPart spammer in spammers)
+                        west.ObjectSays(spammer, "spam " + i, ChatTypeEnum.Shout, -42);
+                    if (i % 13 == 0 && i / 13 < 30)
+                        west.AvatarSays(speaker, "avatar line " + i / 13);
+                }
+                for (int line = (400 - 1) / 13 + 1; line < 30; line++)
+                    west.AvatarSays(speaker, "avatar line " + line);
+
+                Assert.That(ChatProcess.Eventually(() => listener.ChatLines.Count >= 30, 15000), Is.True, "the avatar's lines arrived: " + listener.ChatLines.Count);
+                Thread.Sleep(300);
+                Assert.That(listener.ChatLines.Select(l => l.Message), Is.EqualTo(Enumerable.Range(0, 30).Select(i => "avatar line " + i)), "all thirty, in order");
+                Assert.That(west.Scene.StatsReporter.Measurements.ChatRelayDropped, Is.GreaterThan(0), "the spam was dropped, and counted");
+            }
+        }
+
+        [Test]
+        public void ADisposedRelaySendsNothingMore()
+        {
+            using (ChatProcess west = new ChatProcess((1000, 1000)))
+            using (ChatProcess east = new ChatProcess((1001, 1000)))
+            {
+                ChatProcess.BecomeNeighbours(west, east);
+                ManualResetEventSlim release = new ManualResetEventSlim(false);
+                int calls = 0;
+                west.Chat.Relay.Post = (target, body) => { Interlocked.Increment(ref calls); release.Wait(); return Task.FromResult(200); };
+                Scene from = west.Scene;
+                ulong to = east.Scene.RegionInfo.RegionHandle;
+                byte[] body = ChatRelayEndpointTests.Message(from, east.Scene).ToBytes();
+
+                west.Chat.Relay.Send(from, to, body);
+                Assert.That(ChatProcess.Eventually(() => Volatile.Read(ref calls) == 1), Is.True);
+                for (int i = 0; i < 5; i++)
+                    west.Chat.Relay.Send(from, to, body);
+                west.Chat.Close();
+                release.Set();
+                Thread.Sleep(300);
+
+                Assert.That(Volatile.Read(ref calls), Is.EqualTo(1), "what was queued when the module closed is not sent");
+            }
+        }
+
+        [Test]
+        public void ASpeakerHasABurstAndARateOfItsOwn()
+        {
+            using (ChatProcess west = new ChatProcess((1000, 1000)))
+            {
+                long clock = 1000000;
+                ChatRelay relay = west.Chat.Relay;
+                relay.NowMilliseconds = () => Interlocked.Read(ref clock);
+                UUID object1 = UUID.Random(), object2 = UUID.Random(), avatar = UUID.Random();
+
+                int first = 0;
+                while (first < 1000 && relay.AdmitSpeaker(object1, false))
+                    first++;
+                Assert.That(first, Is.EqualTo(ChatRelayRules.ObjectBurst), "an object's burst");
+                Assert.That(relay.AdmitSpeaker(object2, false), Is.True, "another object has its own");
+
+                Interlocked.Add(ref clock, 1000);
+                int later = 0;
+                while (later < 1000 && relay.AdmitSpeaker(object1, false))
+                    later++;
+                Assert.That(later, Is.EqualTo(ChatRelayRules.ObjectPerSecond), "a second later, the rate");
+
+                int lines = 0;
+                while (lines < 1000 && relay.AdmitSpeaker(avatar, true))
+                    lines++;
+                Assert.That(lines, Is.EqualTo(ChatRelayRules.AvatarBurst), "an avatar's burst is larger");
+                Assert.That(ChatRelayRules.AvatarBurst, Is.GreaterThan(ChatRelayRules.ObjectBurst));
+            }
+        }
+
+        [Test]
+        public void TheTableOfSpeakersIsBounded()
+        {
+            using (ChatProcess west = new ChatProcess((1000, 1000)))
+            {
+                long clock = 1000000;
+                ChatRelay relay = west.Chat.Relay;
+                relay.NowMilliseconds = () => Interlocked.Read(ref clock);
+
+                // a flood of one-line objects (a region that rezzes and drops them): the table does not grow with them for ever
+                for (int i = 0; i < ChatRelayRules.SpeakerTable * 5; i++)
+                {
+                    relay.AdmitSpeaker(UUID.Random(), false);
+                    if (i % 100 == 0)
+                        Interlocked.Add(ref clock, 1500);
+                }
+
+                Assert.That(relay.SpeakersTracked, Is.LessThanOrEqualTo(ChatRelayRules.SpeakerTable));
+            }
+        }
+
+        [Test]
+        public void AFullQueueDropsAnObjectsLineBeforeAnAvatarsAndKeepsTheOrder()
+        {
+            using (ChatProcess west = new ChatProcess((1000, 1000)))
+            using (ChatProcess east = new ChatProcess((1001, 1000)))
+            {
+                ChatProcess.BecomeNeighbours(west, east);
+                ManualResetEventSlim release = new ManualResetEventSlim(false);
+                List<string> posted = new List<string>();
+                int calls = 0;
+                west.Chat.Relay.Post = (target, body) =>
+                {
+                    lock (posted)
+                        posted.Add(ChatRelayMessage.Parse(Encoding.UTF8.GetString(body)).Text);
+                    Interlocked.Increment(ref calls);
+                    release.Wait();
+                    return Task.FromResult(200);
+                };
+                Scene from = west.Scene;
+                ulong to = east.Scene.RegionInfo.RegionHandle;
+                Func<string, byte[]> body = text =>
+                {
+                    ChatRelayMessage m = ChatRelayEndpointTests.Message(from, east.Scene, text);
+                    return m.ToBytes();
+                };
+
+                west.Chat.Relay.Send(from, to, body("in flight"), false);
+                Assert.That(ChatProcess.Eventually(() => Volatile.Read(ref calls) == 1), Is.True);
+                for (int i = 0; i < ChatRelayRules.QueueLength - 6; i++)
+                    west.Chat.Relay.Send(from, to, body("object " + i), false);
+                for (int i = 0; i < 10; i++)
+                    west.Chat.Relay.Send(from, to, body("avatar " + i), true);
+                for (int i = 0; i < 20; i++)
+                    west.Chat.Relay.Send(from, to, body("object late " + i), false);
+
+                Assert.That(west.Chat.Relay.Waiting(from.RegionInfo.RegionHandle, to), Is.EqualTo(ChatRelayRules.QueueLength));
+                release.Set();
+                Assert.That(ChatProcess.Eventually(() => { lock (posted) return posted.Count == 1 + ChatRelayRules.QueueLength; }), Is.True);
+                lock (posted)
+                {
+                    Assert.That(posted.Where(t => t.StartsWith("avatar")), Is.EqualTo(Enumerable.Range(0, 10).Select(i => "avatar " + i)), "every avatar line survived, in order");
+                    Assert.That(posted.Count(t => t.StartsWith("object ") && !t.StartsWith("object late")) + posted.Count(t => t.StartsWith("object late")), Is.EqualTo(ChatRelayRules.QueueLength - 10));
+                    Assert.That(posted.Last(), Is.EqualTo("object late 19"), "the newest object lines kept");
+                    Assert.That(posted.IndexOf("avatar 0"), Is.LessThan(posted.IndexOf("object late 0")), "arrival order kept between the kinds");
+                }
+                Assert.That(from.StatsReporter.Measurements.ChatRelayDropped, Is.EqualTo(24), "the 24 oldest object lines went: the queue had room for 6 of the 10 avatar lines and 0 of the 20 late ones");
+            }
+        }
+    }
+
+    /// <summary>
     /// A region that leaves a process and one that comes back (review of handoff brief 110, finding 1). The chat module is shared by the regions of a process and is not told when one closes (the simulator's
     /// <c>CloseRegion</c> tells no module), so a region that was closed must not be taken for a region of this process, and a region that returns must not be spoken for by its dead scene.
     /// </summary>
@@ -1139,9 +1317,10 @@ namespace Halcyon.Scripting.Tests
                 ((BaseHttpServer)east.Scene.CommsManager.HttpServer).AddHTTPHandler(ChatRelayEndpoint.Path, open.Handle,
                     new HttpHandlerGuard { Authorize = h => Util.CheckHttpAuthorization(ChatProcess.GridKey, h), MaxRequestBytes = InterregionBounds.ChatBytes });
 
-                MockClientAPI speaker = west.AddAvatar(new Vector3(251f, 128f, 30f));
-                SceneObjectPart shouter = west.AddPrim(new Vector3(251f, 128f, 30f), "Shouter");
-                west.ObjectSays(shouter, "warm up", ChatTypeEnum.Say, 5);
+                // lines straight onto the queue (a speaker's own limit would hold a script to its bucket: ChatRelaySpeakerLimitTests)
+                ulong toHandle = east.Scene.RegionInfo.RegionHandle;
+                byte[] line = ChatRelayEndpointTests.Message(west.Scene, east.Scene, "a line of chat, as long as one usually is", 1, 5).ToBytes();
+                west.Chat.Relay.Send(west.Scene, toHandle, line);
                 Assert.That(ChatProcess.Eventually(() => Volatile.Read(ref received) == 1), Is.True);
 
                 foreach (int count in new[] { 2000, 2000, 2000 })
@@ -1154,7 +1333,7 @@ namespace Halcyon.Scripting.Tests
                     {
                         if (west.Chat.Relay.Waiting(west.Scene.RegionInfo.RegionHandle, east.Scene.RegionInfo.RegionHandle) < ChatRelayRules.QueueLength / 2)
                         {
-                            west.ObjectSays(shouter, "n" + sent, ChatTypeEnum.Say, 5);
+                            west.Chat.Relay.Send(west.Scene, toHandle, line);
                             sent++;
                         }
                         else

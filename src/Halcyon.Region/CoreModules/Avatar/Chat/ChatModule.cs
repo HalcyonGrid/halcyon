@@ -525,6 +525,7 @@ namespace Halcyon.Region.CoreModules.Avatar.Chat
                 X = x, Y = y, Z = position.Z, Text = TextLimits.TruncateUtf8(text, ChatRelayRules.TextBytes),
             };
 
+            List<ulong> remote = new List<ulong>(3);
             foreach ((int dx, int dy) in reached)
             {
                 ulong handle = Util.RegionHandleFromLocation((uint)(locX + dx), (uint)(locY + dy));
@@ -536,11 +537,25 @@ namespace Halcyon.Region.CoreModules.Avatar.Chat
                 }
 
                 // Only a neighbour the region knows is up is sent anything.
-                if (scene.SurroundingRegions == null || scene.SurroundingRegions.GetKnownNeighborByHandle(handle) == null)
-                    continue;
+                if (scene.SurroundingRegions != null && scene.SurroundingRegions.GetKnownNeighborByHandle(handle) != null)
+                    remote.Add(handle);
+            }
 
+            if (remote.Count == 0)
+                return;
+
+            // One speaker may put only so many lines a second on the queues, however many neighbours they reach: a script that shouts in a loop fills its own bucket and no more of the lane.
+            bool isAvatar = source == ChatSourceType.Agent;
+            if (!m_relay.AdmitSpeaker(id, isAvatar))
+            {
+                scene.StatsReporter?.Measurements.ChatWasDropped();
+                return;
+            }
+
+            foreach (ulong handle in remote)
+            {
                 message.TargetRegion = handle;
-                m_relay.Send(scene, handle, message.ToBytes());
+                m_relay.Send(scene, handle, message.ToBytes(), isAvatar);
             }
         }
 
