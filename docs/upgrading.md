@@ -284,7 +284,7 @@ Every change a script can see, grouped, one line each, with the item that holds 
 - **The gait comes from the legs**: walking speed is sqrt(0.25 g L) with L the hip height, 1.57 m/s at the middle (it was 3.86), running twice that, 3.14 m/s, flying 15.36 m/s as before; a jump is half the hip height, 0.50 m at the middle (0.01 to 0.36 m before), and the viewer's walk animation plays at about half its old rate. **Step-up is a third of the hip height** (0.30, 0.45 and 0.60 m measured), so **prim stairs with tall risers can no longer be walked up** (a riser of 0.18 m or less always works). Walking into a physical prim pushes with at most the foot's grip, 465 N at the middle: a crate of about 90 kg of wood on the terrain is not moved.
 - A bot's speed (`SpeedModifier`) multiplies the gait's speed.
 
-**Camera pitch steers nothing, and the jump is the designed jump** ([item](#avatars-camera-pitch-no-longer-steers-walking-jumping-or-flight-handoff-brief-112), [row 123](compatibility.md))
+**Camera pitch steers nothing, and the jump is the designed jump** ([item](#avatars-camera-pitch-no-longer-steers-walking-jumping-or-flight-the-jump-is-the-designed-jump-handoff-brief-112), [row 123](compatibility.md))
 - **A walk, a run, a jump and a flight no longer follow how far the camera is pitched up or down** (in any camera mode, mouselook included), as in Second Life: a jump is straight up, a forward key is never a jump (a pitch up past about 31 degrees made it one), and a flight climbs and dives only with the up and down keys.
 - **The jump is the designed half-hip-height jump**, 0.46 m at the middle sliders: on the 10.0 branch it was about 3 m until now (an old impulse on top of the designed take-off), so **a jump is much smaller than you may have seen**.
 

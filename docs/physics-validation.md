@@ -678,7 +678,7 @@ Related and also not changed: a floor moved only by `llSetPos` steps has no velo
 
 ## Avatar movement does not follow the camera's pitch (brief 112)
 
-A walk, a run, a jump and a flight take their direction from the way the avatar faces on the ground (its yaw), and their vertical part from the jump, up and down keys alone: how far the camera is pitched up or down, in any camera mode, steers nothing. This is Second Life's behaviour. What a script and a person see is in [upgrading.md](upgrading.md#avatars-camera-pitch-no-longer-steers-walking-jumping-or-flight-handoff-brief-112).
+A walk, a run, a jump and a flight take their direction from the way the avatar faces on the ground (its yaw), and their vertical part from the jump, up and down keys alone: how far the camera is pitched up or down, in any camera mode, steers nothing. This is Second Life's behaviour. What a script and a person see is in [upgrading.md](upgrading.md#avatars-camera-pitch-no-longer-steers-walking-jumping-or-flight-the-jump-is-the-designed-jump-handoff-brief-112).
 
 ### Checks
 
