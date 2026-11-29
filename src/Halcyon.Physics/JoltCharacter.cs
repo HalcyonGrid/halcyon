@@ -131,6 +131,15 @@ namespace Halcyon.Physics
         internal static readonly Material MATERIAL = Material.AVATAR_SHOES;
 
         /// <summary>
+        /// How much more than a sliding block a grounded avatar with no movement key down brakes (ADR physics/0008, amendment of brief 111): its deceleration is k times mu g, mu the friction of the shoes
+        /// with what it stands on. A person stops with planted steps, not with the sole sliding: the peak ground reaction of a braking step is two to three body weights, so the friction the foot can give is
+        /// that much more than the weight's (mu m g). **An estimate, 2.5, the middle of that range**, to be tuned by the owner's walk (card 37 of the owner's run book); change it here and rebuild. It
+        /// applies only to the avatar's own velocity on the ground with no key down (after a landing, a hit or a shove): never to a key held, the air, a sit, a ride, a slope the shoes cannot hold, the
+        /// push of an avatar or a prim that goes on pushing.
+        /// </summary>
+        internal const float BRAKING_FACTOR = 2.5f;
+
+        /// <summary>
         /// The key that stands for the terrain in the sets of what the avatar touched, where the
         /// PhysX engine kept the terrain's shape.
         /// </summary>
