@@ -74,12 +74,15 @@ namespace Halcyon.Region.Tests
                         yield return new TestCaseData(yaw, pitch, roll);
         }
 
-        private static void AssertNear(Vector3 actual, Vector3 expected, string message = null)
+        private static void AssertNear(Vector3 actual, Vector3 expected, string message = null, float eps = Eps)
         {
-            Assert.That(actual.X, Is.EqualTo(expected.X).Within(Eps), "X " + message);
-            Assert.That(actual.Y, Is.EqualTo(expected.Y).Within(Eps), "Y " + message);
-            Assert.That(actual.Z, Is.EqualTo(expected.Z).Within(Eps), "Z " + message);
+            Assert.That(actual.X, Is.EqualTo(expected.X).Within(eps), "X " + message);
+            Assert.That(actual.Y, Is.EqualTo(expected.Y).Within(eps), "Y " + message);
+            Assert.That(actual.Z, Is.EqualTo(expected.Z).Within(eps), "Z " + message);
         }
+
+        /// <summary>The tolerance near the poles: the single-precision quaternion of a pose within 0.2 degrees of straight up leaves the heading a few thousandths of a degree uncertain, 1e-3 m/s at a flight's speed.</summary>
+        private const float PoleEps = 2e-3f;
 
         [Test]
         public void ThePoseBuilderPutsTheAvatarsForwardWhereTheViewerLooks()
@@ -225,9 +228,9 @@ namespace Halcyon.Region.Tests
                     Vector3 fly = m_presence.GaitTarget(new Vector3(1f, 0f, 1f), pose, true, false, out float j2);
 
                     Assert.That(float.IsFinite(walk.X) && float.IsFinite(walk.Y) && float.IsFinite(walk.Z), Is.True, "NaN at pitch " + signed);
-                    AssertNear(walk, Heading(yaw) * Walk, "walk at pitch " + signed);
+                    AssertNear(walk, Heading(yaw) * Walk, "walk at pitch " + signed, PoleEps);
                     float share = AvatarBody.FlySpeed / (float)Math.Sqrt(2.0);
-                    AssertNear(fly, new Vector3(Heading(yaw).X * share, Heading(yaw).Y * share, share), "fly at pitch " + signed);
+                    AssertNear(fly, new Vector3(Heading(yaw).X * share, Heading(yaw).Y * share, share), "fly at pitch " + signed, PoleEps);
                 }
             }
         }
@@ -240,7 +243,7 @@ namespace Halcyon.Region.Tests
             foreach (float pitch in new[] { 90f, -90f, 89.99f, -89.99f, 89.999f, -89.999f })
             {
                 Vector3 walk = m_presence.GaitTarget(new Vector3(1f, 0f, 0f), Pose(yaw, pitch), false, true, out float j1);
-                AssertNear(walk, Heading(yaw) * Walk, "pitch " + pitch);
+                AssertNear(walk, Heading(yaw) * Walk, "pitch " + pitch, PoleEps);
             }
         }
 
