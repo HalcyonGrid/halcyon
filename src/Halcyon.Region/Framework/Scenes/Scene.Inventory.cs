@@ -4482,6 +4482,14 @@ namespace Halcyon.Region.Framework.Scenes
             if (!holder.Inventory.UpdateTaskInventoryItemAsset(holder.UUID, itemId, asset.FullID))
                 return false;
 
+            // The item now holds an object with whatever it holds now: its permissions are what a take of that object writes (the folded permissions of the parts and the contents), and never more than the
+            // item had. A derez only ever takes permissions away: a no-transfer item or prim put into the object since the rez, or a next-owner restriction, can never be washed out by it.
+            ItemPermissionBlock folded = group.GetNewItemPermissions(item.OwnerID);
+            const uint permissionBits = (uint)(PermissionMask.All | PermissionMask.Export);
+            item.BasePermissions = (item.BasePermissions & ~permissionBits) | (item.BasePermissions & folded.BasePermissions & permissionBits);
+            item.CurrentPermissions = (item.CurrentPermissions & ~permissionBits) | (item.CurrentPermissions & folded.CurrentPermissions & permissionBits);
+            item.NextPermissions = (item.NextPermissions & ~permissionBits) | (item.NextPermissions & folded.NextPermissions & permissionBits);
+
             DeleteSceneObject(group, false);
             return true;
         }
