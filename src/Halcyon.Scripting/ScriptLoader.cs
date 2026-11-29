@@ -821,6 +821,16 @@ namespace Halcyon.Scripting
                 }
                 else
                 {
+                    //the asset was read and is waiting for its compile: the load joins that compile (one compile for the asset, not a second read and a second compile)
+                    foreach (LoadedAsset waitingToCompile in _waitingForCompilation)
+                    {
+                        if (waitingToCompile.AssetId == scriptAssetId)
+                        {
+                            waitingToCompile.Requests.Add(lrq);
+                            return false;
+                        }
+                    }
+
                     //no one waiting for this asset yet, create a new entry
                     _waitingForAssetServer.Add(scriptAssetId, new List<LoadUnloadRequest>() { lrq });
                     return true;
