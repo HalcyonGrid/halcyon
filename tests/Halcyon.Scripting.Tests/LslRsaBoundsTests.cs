@@ -1,5 +1,6 @@
 using System;
 using System.Diagnostics;
+using System.Linq;
 using System.Security.Cryptography;
 using System.Text;
 using Halcyon.Region.Framework.Scenes;
@@ -381,6 +382,107 @@ namespace Halcyon.Scripting.Tests
 
             Assert.That(honest, Is.EqualTo(5));
             Assert.That(honestTrue, Is.EqualTo(honest), "an owner asking at a modest rate is served whatever the others do");
+        }
+
+        // ---- round 2: the charge is the time it took, a hard ceiling over the shares, the many cheap refusals
+
+        [TestCase(512)]
+        [TestCase(768)]
+        [TestCase(1024)]
+        public void APrimeModulusIsChargedTheTimeTheLibraryTookNotTheEstimate(int bits)
+        {
+            // The library refuses a prime modulus only after its primality work: 42 ms at 512 bits against an estimate of 1 ms. An owner's allowance must be spent in real thread time.
+            BigInteger n = BigInteger.ProbablePrime(bits, Rng);
+            string pem = Pem("RSA PUBLIC KEY", new RsaPublicKeyStructure(n, BigInteger.ValueOf(65537)).GetDerEncoded());
+            string signature = Convert.ToBase64String(n.ShiftRight(1).ToByteArrayUnsigned());
+            LSLSystemAPI api = Api();
+            api.llVerifyRSA(pem, "m", signature, "sha256");   // the library is warm
+            now += 100_000;
+            Say.Debug.Clear();
+
+            Stopwatch sw = Stopwatch.StartNew();
+            for (int i = 0; i < 300; i++)
+                api.llVerifyRSA(pem, "m", signature, "sha256");
+            long took = sw.ElapsedMilliseconds;
+
+            Assert.That(Say.Debug.Count(m => m.Contains("too many")), Is.GreaterThan(0), "the loop is stopped");
+            Assert.That(took, Is.LessThan(1000 + 400), "an owner's cap is a second of thread time (and the allowance of one call over it), whatever the estimate of the call: it took " + took + " ms");
+        }
+
+        [Test]
+        public void TenThousandCallsWithAKeyTheLibraryRefusesAtOnceAreLimited()
+        {
+            BigInteger n = new BigInteger(2046, Rng).SetBit(2045).SetBit(0).Multiply(BigInteger.Three);   // an odd modulus with the small factor 3
+            string pem = Pem("RSA PUBLIC KEY", new RsaPublicKeyStructure(n, BigInteger.ValueOf(65537)).GetDerEncoded());
+            LSLSystemAPI api = Api();
+            string signature = Convert.ToBase64String(new byte[256]);
+            api.llVerifyRSA(pem, "m", signature, "sha256");
+            now += 100_000;
+            Say.Debug.Clear();
+
+            Stopwatch sw = Stopwatch.StartNew();
+            for (int i = 0; i < 10_000; i++)
+                api.llVerifyRSA(pem, "m", signature, "sha256");
+
+            Assert.That(Say.Debug.Count(m => m.Contains("too many")), Is.GreaterThan(0), "not every one of 10,000 calls got through: each is charged the time it took, 0.1 ms at least");
+            Assert.That(Say.Debug.Count(m => m.Contains("failed to import public key")), Is.GreaterThan(100), "and the first are answered as before");
+            Assert.That(sw.ElapsedMilliseconds, Is.LessThan(10_000));
+        }
+
+        private int ServedInASecondOfCalls(LSLSystemAPI[] owners, string pub, string signature, int attempts)
+        {
+            int served = 0;
+            foreach (LSLSystemAPI owner in owners)
+                for (int k = 0; k < attempts; k++)
+                    served += owner.llVerifyRSA(pub, "m", signature, "sha256");
+            return served;
+        }
+
+        [Test]
+        public void FortyOwnersAtTheirOwnSharesCannotExceedTheRegionsCeiling()
+        {
+            string pub = Key2048.ExportSubjectPublicKeyInfoPem();
+            string signature = Api().llSignRSA(Key2048.ExportRSAPrivateKeyPem(), "m", "sha256");
+            LSLSystemAPI[] owners = Enumerable.Range(0, 40).Select(_ => ApiOf(LibreMetaverse.UUID.Random())).ToArray();
+            now += 100_000;
+
+            int served = 0;
+            for (int second = 0; second < 10; second++)
+            {
+                now += 1_000;
+                served += ServedInASecondOfCalls(owners, pub, signature, 3);
+            }
+
+            double charged = served * LSLSystemAPI.RsaCostMs(2048);
+            Assert.That(charged, Is.LessThanOrEqualTo(1000 + 500 * 10 + LSLSystemAPI.RsaCostMs(2048)), "at most half a script thread over ten seconds (500 ms a second and a burst of one): " + served + " calls");
+            Assert.That(served, Is.GreaterThan(100), "and it is used");
+
+            Say.Debug.Clear();
+            LSLSystemAPI late = ApiOf(LibreMetaverse.UUID.Random());
+            Assert.That(late.llVerifyRSA(pub, "m", signature, "sha256"), Is.Zero, "with the ceiling reached every further call is refused, a first call of a new owner too");
+            Assert.That(Say.Debug, Has.Some.Contains("too many"));
+        }
+
+        [Test]
+        public void AnHonestOwnerAtALowRateIsServedWhileAFewOthersHog()
+        {
+            string pub = Key2048.ExportSubjectPublicKeyInfoPem();
+            LSLSystemAPI honest = Api();
+            string signature = honest.llSignRSA(Key2048.ExportRSAPrivateKeyPem(), "m", "sha256");
+            LSLSystemAPI[] hogs = Enumerable.Range(0, 3).Select(_ => ApiOf(LibreMetaverse.UUID.Random())).ToArray();
+            int asked = 0, served = 0;
+            for (int second = 0; second < 20; second++)
+            {
+                now += 1_000;
+                ServedInASecondOfCalls(hogs, pub, signature, 20);
+                if (second % 3 == 2)
+                {
+                    asked++;
+                    served += honest.llVerifyRSA(pub, "m", signature, "sha256");
+                }
+            }
+
+            Assert.That(served, Is.EqualTo(asked));
         }
     }
 }
