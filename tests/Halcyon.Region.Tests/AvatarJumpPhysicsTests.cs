@@ -10,7 +10,7 @@ using NUnit.Framework;
 namespace Halcyon.Region.Tests
 {
     /// <summary>
-    /// Brief 112 (the owner's decision of 2026-11-29): the jump key is the designed jump, a take-off of sqrt(2 g x 0.5 L) that rises half the hip height (about 0.46 m at the middle sliders; ADR physics/0007
+    /// Brief 112 (the owner's decision of 2026-11-29): the jump key is the designed jump, a take-off of sqrt(2 g x 0.5 L) that rises half the hip height (about 0.46 m with the default shape, 0.50 m at the middle sliders; ADR physics/0007
     /// item 8), straight up whatever the camera's pitch, and walking keeps it. Run through the presence and the real character, with the physics stepped at its own 15 ms step on a clock the test keeps.
     /// Before this the key also gave an old 8 m/s impulse that Jump's own guard then refused to add to: a jump of about 3 m.
     /// </summary>
