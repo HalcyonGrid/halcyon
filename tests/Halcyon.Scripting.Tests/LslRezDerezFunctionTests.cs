@@ -809,6 +809,107 @@ namespace Halcyon.Scripting.Tests
             AssertRefused(api, target, ScriptBaseClass.DEREZ_TO_INVENTORY, "not an object item");
         }
 
+        // ---------------------------------------------------------------- DEREZ_TO_INVENTORY never loosens the item's permissions (review finding A1)
+
+        private const uint NoTransfer = All & ~(uint)PermissionMask.Transfer;
+
+        private void PutNotecard(SceneObjectPart part, uint permissions)
+        {
+            part.Inventory.AddInventoryItem(new TaskInventoryItem
+            {
+                ItemID = UUID.Random(), Name = "someone else's thing", Type = (int)AssetType.Notecard, InvType = (int)InventoryType.Notecard, AssetID = UUID.Random(), OwnerID = Owner,
+                CreatorID = UUID.Random(), BasePermissions = permissions, CurrentPermissions = permissions, NextPermissions = permissions,
+            }, false, false);
+        }
+
+        /// <summary>What an ordinary take of the object would write, and what a stranger could be given from the rezzer's item afterwards.</summary>
+        private bool CanBeGivenToAStranger(SceneObjectGroup rezzer, TaskInventoryItem item)
+        {
+            MethodInfo give = typeof(Scene).GetMethod("CreateAgentInventoryItemFromTask", BindingFlags.NonPublic | BindingFlags.Instance);
+            object[] args = { UUID.Random(), rezzer.RootPart, item.ItemID, null };
+            return give.Invoke(World, args) != null;
+        }
+
+        [Test]
+        public void ToInventoryOfAnObjectHoldingANoTransferItemLeavesAnItemThatCannotBeTransferred()
+        {
+            var (rezzer, api, target) = Pair();
+            TaskInventoryItem item = ItemNamed(rezzer, "thing");
+            PutNotecard(target.RootPart, NoTransfer);
+            ItemPermissionBlock take = target.GetNewItemPermissions(Owner);
+            Assert.That(take.CurrentPermissions & (uint)PermissionMask.Transfer, Is.Zero, "the setup: a take of this object is no-transfer");
+
+            Assert.That(api.llDerezObject(target.RootPart.UUID.ToString(), ScriptBaseClass.DEREZ_TO_INVENTORY), Is.EqualTo(1), "it is still allowed: the object is copyable");
+
+            Assert.That(item.CurrentPermissions & (uint)PermissionMask.Transfer, Is.Zero, "current");
+            Assert.That(item.BasePermissions & (uint)PermissionMask.Transfer, Is.Zero, "base");
+            Assert.That(item.NextPermissions & (uint)PermissionMask.Transfer, Is.Zero, "next owner");
+            Assert.That(CanBeGivenToAStranger(rezzer, item), Is.False, "a stranger cannot be handed the item that carries a no-transfer item");
+        }
+
+        [Test]
+        public void ToInventoryOfALinkedPrimThatCannotBeTransferredLeavesAnItemThatCannotBeTransferred()
+        {
+            var (rezzer, api, target) = Pair();
+            TaskInventoryItem item = ItemNamed(rezzer, "thing");
+            SceneObjectPart child = new SceneObjectPart(Owner, PrimitiveBaseShape.CreateBox(), new Vector3(101f, 100f, 40f), Quaternion.Identity, Vector3.Zero, false) { Name = "no-transfer child", OwnerID = Owner };
+            target.AddPart(child);
+            child.OwnerMask &= ~(uint)PermissionMask.Transfer;
+            Assert.That(target.GetNewItemPermissions(Owner).CurrentPermissions & (uint)PermissionMask.Transfer, Is.Zero, "the setup");
+
+            Assert.That(api.llDerezObject(target.RootPart.UUID.ToString(), ScriptBaseClass.DEREZ_TO_INVENTORY), Is.EqualTo(1));
+
+            Assert.That(item.CurrentPermissions & (uint)PermissionMask.Transfer, Is.Zero);
+            Assert.That(item.BasePermissions & (uint)PermissionMask.Transfer, Is.Zero);
+            Assert.That(CanBeGivenToAStranger(rezzer, item), Is.False);
+        }
+
+        [Test]
+        public void ToInventoryCarriesTheNextOwnerRestrictionsOfTheObjectsPartsAndItsContents()
+        {
+            var (rezzer, api, target) = Pair();
+            TaskInventoryItem item = ItemNamed(rezzer, "thing");
+            Assert.That(item.NextPermissions, Is.EqualTo(All), "the setup: the item let the next owner do everything");
+            target.RootPart.NextOwnerMask &= ~((uint)PermissionMask.Modify | (uint)PermissionMask.Transfer);
+            PutNotecard(target.RootPart, All);
+            lock (target.RootPart.TaskInventory)
+                target.RootPart.TaskInventory.Values.Single(i => i.Name == "someone else's thing").NextPermissions = All & ~(uint)PermissionMask.Copy;   // an item inside that the next owner may not copy
+            uint expected = target.GetNewItemPermissions(Owner).NextPermissions;
+
+            Assert.That(api.llDerezObject(target.RootPart.UUID.ToString(), ScriptBaseClass.DEREZ_TO_INVENTORY), Is.EqualTo(1));
+
+            Assert.That(item.NextPermissions & (uint)(PermissionMask.All | PermissionMask.Export), Is.EqualTo(expected & (uint)(PermissionMask.All | PermissionMask.Export)));
+            Assert.That(item.NextPermissions & (uint)PermissionMask.Modify, Is.Zero);
+            Assert.That(item.NextPermissions & (uint)PermissionMask.Transfer, Is.Zero);
+            Assert.That(item.NextPermissions & (uint)PermissionMask.Copy, Is.Zero, "from the contents");
+        }
+
+        [Test]
+        public void ToInventoryNeverLoosensAnItemThatWasMoreRestrictedThanTheObject()
+        {
+            var (rezzer, api, target) = Pair();
+            TaskInventoryItem item = ItemNamed(rezzer, "thing");
+            item.CurrentPermissions = All & ~(uint)PermissionMask.Modify;
+            item.NextPermissions = All & ~(uint)PermissionMask.Transfer;
+
+            Assert.That(api.llDerezObject(target.RootPart.UUID.ToString(), ScriptBaseClass.DEREZ_TO_INVENTORY), Is.EqualTo(1));
+
+            Assert.That(item.CurrentPermissions & (uint)PermissionMask.Modify, Is.Zero, "a derez only ever takes permissions away");
+            Assert.That(item.NextPermissions & (uint)PermissionMask.Transfer, Is.Zero);
+        }
+
+        [Test]
+        public void ToInventoryOfAnObjectWithNothingToRestrictLeavesTheItemsPermissionsAsTheyWere()
+        {
+            var (rezzer, api, target) = Pair();
+            TaskInventoryItem item = ItemNamed(rezzer, "thing");
+            uint current = item.CurrentPermissions, next = item.NextPermissions, baseMask = item.BasePermissions;
+
+            Assert.That(api.llDerezObject(target.RootPart.UUID.ToString(), ScriptBaseClass.DEREZ_TO_INVENTORY), Is.EqualTo(1));
+
+            Assert.That((item.CurrentPermissions, item.NextPermissions, item.BasePermissions), Is.EqualTo((current, next, baseMask)));
+        }
+
         // ---------------------------------------------------------------- llDerezObject through a script
 
         [Test]
