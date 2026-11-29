@@ -205,6 +205,7 @@ namespace Halcyon.Scripting
             _scene.EventManager.OnGroupCrossedToNewParcel += new EventManager.GroupCrossedToNewParcelDelegate(EventManager_OnGroupCrossedToNewParcel);
             _scene.EventManager.OnSOGOwnerGroupChanged += new EventManager.SOGOwnerGroupChangedDelegate(EventManager_OnSOGOwnerGroupChanged);
             _scene.EventManager.OnCrossedAvatarReady += OnCrossedAvatarReady;
+            _scene.EventManager.OnPrepareScriptPrograms += EventManager_OnPrepareScriptPrograms;
             _scene.EventManager.OnGroupBeginInTransit += EventManager_OnGroupBeginInTransit;
             _scene.EventManager.OnGroupEndInTransit += EventManager_OnGroupEndInTransit;
 
@@ -227,6 +228,22 @@ namespace Halcyon.Scripting
                     }
                 });
             }
+        }
+
+        /// <summary>A crossed object has arrived: the loader starts getting the programs of its scripts ready while the object is built into the region (handoff brief 109).</summary>
+        void EventManager_OnPrepareScriptPrograms(SceneObjectGroup sog)
+        {
+            if (!_scene.ScriptsEnabled || _scene.RegionInfo.RegionSettings.DisableScripts)
+                return;     // the scripts will not start, so nothing is made ready for them
+
+            List<UUID> assetIds = new List<UUID>();
+            sog.ForEachPart(delegate(SceneObjectPart part)
+            {
+                foreach (TaskInventoryItem script in part.Inventory.GetScripts())
+                    assetIds.Add(script.AssetID);
+            });
+
+            _scriptLoader.PostPrepareRequest(assetIds.Distinct());
         }
 
         void EventManager_OnGroupBeginInTransit(SceneObjectGroup sog)
