@@ -191,6 +191,37 @@ namespace Halcyon.Scripting.Tests
             Assert.That(first, Is.EqualTo(1.5).Within(0.35), "the first tick comes one interval after the timer was set, whatever the script was doing: late by the stopped time today");
         }
 
+        // ---- the cost of a script stays with the region its object is in ----------------------------------------------------------------------------------------------------
+
+        private const string Busy = "default { state_entry() { llSetTimerEvent(0.1); llRegionSay(7, \"started\"); } timer() { integer i; for (i = 0; i < 20000; ++i) { } } }";
+
+        [Test]
+        public void TheTimeAScriptRunsCountsInTheRegionItsObjectIsInFromItsFirstSliceThereAndNoLongerInTheRegionLeft()
+        {
+            using Microsoft.Extensions.Diagnostics.Metrics.Testing.MetricCollector<double> time = new Microsoft.Extensions.Diagnostics.Metrics.Testing.MetricCollector<double>(null, ScriptingMetrics.MeterName, "halcyon.script.execution.time");
+            double Seconds(string region)
+            {
+                time.RecordObservableInstruments();
+                var measurement = time.GetMeasurementSnapshot().Last(m => (string)m.Tags["halcyon.region.name"] == region);
+                Assert.That(measurement.Tags.Keys, Is.EquivalentTo(new[] { "halcyon.region.id", "halcyon.region.name" }), "the region is the only attribute: no item, owner or object");
+                return measurement.Value;
+            }
+
+            Left(Busy);
+            Assert.That(System.Threading.SpinWait.SpinUntil(() => Seconds("Left") > 0, 10000), Is.True, "the script's time counts in the region it runs in");
+            byte[] state = Leave(out double stopped);
+            Unload();
+            System.Threading.Thread.Sleep(300);
+            double leftWhenItLeft = Seconds("Left");
+
+            Enter(Busy, state, stopped);
+            Assert.That(System.Threading.SpinWait.SpinUntil(() => Seconds("Entered") > 0, 10000), Is.True, "and from its first slice in the region entered it counts there");
+            System.Threading.Thread.Sleep(1000);
+
+            Assert.That(Seconds("Left"), Is.EqualTo(leftWhenItLeft), "and no longer in the region left");
+            Assert.That(Seconds("Entered"), Is.LessThan(30), "seconds");
+        }
+
         // ---- what a crossing carries, and must go on carrying (the guard of Part 2) ---------------------------------------------------------------------------------------
 
         private const string Holds = "default { state_entry() { llListen(5, \"\", NULL_KEY, \"\"); llSensorRepeat(\"\", NULL_KEY, AGENT, 20.0, PI, 2.0); llRegionSay(7, \"started\"); } }";
