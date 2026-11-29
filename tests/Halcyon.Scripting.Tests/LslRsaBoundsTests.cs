@@ -294,8 +294,8 @@ namespace Halcyon.Scripting.Tests
         public void VerifyingIsRateLimitedToo()
         {
             LSLSystemAPI api = Api();
-            string signature = api.llSignRSA(Key4096.ExportRSAPrivateKeyPem(), "m", "sha256");
-            string pub = Key4096.ExportSubjectPublicKeyInfoPem();
+            string signature = api.llSignRSA(Key1024.ExportRSAPrivateKeyPem(), "m", "sha256");
+            string pub = Key1024.ExportSubjectPublicKeyInfoPem();
             now += 60_000;
             Say.Debug.Clear();
 
@@ -305,7 +305,7 @@ namespace Halcyon.Scripting.Tests
 
             Assert.That(Say.Debug, Has.Count.EqualTo(1), "a loop of verifies is stopped");
             Assert.That(Say.Debug[0], Does.Contain("too many"));
-            Assert.That(ok, Is.GreaterThan(50), "an honest verify (a 65537 exponent) is cheap: many fit in the allowance");
+            Assert.That(ok, Is.GreaterThan(50), "a 1024-bit verify costs a sixty-fourth of a 4096-bit one: many fit in the allowance");
         }
     }
 }
