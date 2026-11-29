@@ -193,8 +193,12 @@ namespace Halcyon.Scripting
         /// <summary>The cost charged for a call with a 4096-bit key: the slowest measured (docs/lsl-coverage.md, the security fixes of batch S1-2).</summary>
         internal const double RsaFullKeyCostMs = 270.0;
 
-        /// <summary>A key the library refuses in less than this many milliseconds (even, a small factor) is given its charge back: it cost nothing. One it refuses after the long check (a prime modulus) keeps the charge.</summary>
-        private const int RefundBelowMs = 2;
+        /// <summary>
+        /// The least a call that got as far as the library is charged, in milliseconds. A call is charged the **larger of the estimate (<see cref="RsaCostMs"/>) and the time it took**, so that the allowance is spent in
+        /// real thread time: the library refuses a prime modulus only after its primality work (42 ms at 512 bits against an estimate of 1 ms); a key it refuses at once (an even modulus, a small factor) is charged
+        /// the time it took, never less than this, so that no call is free.
+        /// </summary>
+        private const double RefusedKeyFloorMs = 0.1;
 
         private const string ValidAlgorithms = "sha1, sha224, sha256, sha384, sha512";
 
@@ -222,15 +226,14 @@ namespace Halcyon.Scripting
                 return string.Empty;
             }
             RsaPrivateCrtKeyParameters key;
-            Stopwatch made = Stopwatch.StartNew();
+            Stopwatch used = Stopwatch.StartNew();
             try
             {
                 key = new RsaPrivateCrtKeyParameters(parts.Modulus, parts.PublicExponent, parts.PrivateExponent, parts.Prime1, parts.Prime2, parts.Exponent1, parts.Exponent2, parts.Coefficient);
             }
             catch (Exception)
             {
-                if (made.ElapsedMilliseconds < RefundBelowMs)
-                    limits.RefundThreadTime(m_host.OwnerID, cost, payer);   // refused at once (even, a small factor): it used nothing
+                limits.SettleThreadTime(m_host.OwnerID, cost, Math.Max(RefusedKeyFloorMs, used.Elapsed.TotalMilliseconds), payer);
                 ScriptShoutError("llSignRSA: failed to import key");
                 return string.Empty;
             }
@@ -241,10 +244,13 @@ namespace Halcyon.Scripting
                 signer.Init(true, key);
                 byte[] data = Encoding.UTF8.GetBytes(msg ?? string.Empty);
                 signer.BlockUpdate(data, 0, data.Length);
-                return Convert.ToBase64String(signer.GenerateSignature());
+                string signature = Convert.ToBase64String(signer.GenerateSignature());
+                limits.SettleThreadTime(m_host.OwnerID, cost, Math.Max(cost, used.Elapsed.TotalMilliseconds), payer);
+                return signature;
             }
             catch (Exception)
             {
+                limits.SettleThreadTime(m_host.OwnerID, cost, Math.Max(RefusedKeyFloorMs, used.Elapsed.TotalMilliseconds), payer);
                 ScriptShoutError("llSignRSA: failed to sign");   // a key too short for the digest, say: no detail of the key
                 return string.Empty;
             }
@@ -284,15 +290,14 @@ namespace Halcyon.Scripting
                     return 0;
                 }
                 RsaKeyParameters key;
-                Stopwatch made = Stopwatch.StartNew();
+                Stopwatch used = Stopwatch.StartNew();
                 try
                 {
                     key = new RsaKeyParameters(false, parts.Modulus, parts.PublicExponent);
                 }
                 catch (Exception)
                 {
-                    if (made.ElapsedMilliseconds < RefundBelowMs)
-                        limits.RefundThreadTime(m_host.OwnerID, cost, payer);
+                    limits.SettleThreadTime(m_host.OwnerID, cost, Math.Max(RefusedKeyFloorMs, used.Elapsed.TotalMilliseconds), payer);
                     ScriptShoutError("llVerifyRSA: failed to import public key");
                     return 0;
                 }
@@ -301,7 +306,9 @@ namespace Halcyon.Scripting
                 verifier.Init(false, key);
                 byte[] data = Encoding.UTF8.GetBytes(msg ?? string.Empty);
                 verifier.BlockUpdate(data, 0, data.Length);
-                return verifier.VerifySignature(sig) ? 1 : 0;
+                bool verified = verifier.VerifySignature(sig);
+                limits.SettleThreadTime(m_host.OwnerID, cost, Math.Max(cost, used.Elapsed.TotalMilliseconds), payer);
+                return verified ? 1 : 0;
             }
             catch (Exception)
             {

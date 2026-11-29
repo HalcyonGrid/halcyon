@@ -277,24 +277,41 @@ namespace Halcyon.Scripting.Tests
             int firstBurst = SignsUntilRefused(first, pem, 200);
 
             Assert.That(firstBurst, Is.GreaterThan(0));
+            now += 2_000;   // the first owner's burst was all of the region's (a ceiling of a second's burst); a moment later the second has its own cap and share
             Assert.That(SignsUntilRefused(second, pem, 200), Is.GreaterThan(0), "the second owner is not held back by the first");
         }
 
         [Test]
-        public void ManyOwnersAtOnceGetTheirOwnSharesAndTheRegionsPoolBetweenThem()
+        public void TwentyOwnersAtOnceShareTheCeilingsBurstNotTwentyBursts()
         {
             string pem = Key4096.ExportRSAPrivateKeyPem();
-            int total = 0, served = 0;
+            int total = 0;
             for (int i = 0; i < 20; i++)
+                total += SignsUntilRefused(ApiOf(LibreMetaverse.UUID.Random()), pem, 2);
+
+            Assert.That(total, Is.InRange(3, 4), "the region's burst is a second of half a thread: three 4096-bit calls, however many owners ask");
+        }
+
+        [Test]
+        public void TwentyOwnersAskingAtTheirOwnSharesAreAllServed()
+        {
+            string pub = Key2048.ExportSubjectPublicKeyInfoPem();
+            string signature = Api().llSignRSA(Key2048.ExportRSAPrivateKeyPem(), "m", "sha256");
+            LSLSystemAPI[] owners = Enumerable.Range(0, 20).Select(_ => ApiOf(LibreMetaverse.UUID.Random())).ToArray();
+            now += 100_000;
+
+            int asked = 0, served = 0;
+            for (int round = 0; round < 5; round++)
             {
-                int ok = SignsUntilRefused(ApiOf(LibreMetaverse.UUID.Random()), pem, 2);
-                total += ok;
-                if (ok > 0)
-                    served++;
+                now += 3_000;   // 20 owners, a 2048-bit call each every three seconds: 11 ms a second each, under their own shares of 30, 230 ms a second together, under the ceiling
+                foreach (LSLSystemAPI owner in owners)
+                {
+                    asked++;
+                    served += owner.llVerifyRSA(pub, "m", signature, "sha256");
+                }
             }
 
-            Assert.That(served, Is.EqualTo(20), "every owner gets its own share: one 4096-bit call");
-            Assert.That(total, Is.InRange(20, 27), "and the shared pool (a burst of 1600 ms, about five more) is all that is shared: twenty owners do not get twenty bursts");
+            Assert.That(served, Is.EqualTo(asked));
         }
 
         [Test]

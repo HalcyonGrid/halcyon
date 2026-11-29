@@ -43,10 +43,11 @@ namespace Halcyon.Scripting
         /// the calls are synchronous on the script thread, which one region has. Three allowances, so that neither one owner nor a few can take the thread from the rest:
         /// <list type="bullet">
         /// <item>an owner's **cap**: <see cref="OwnerMsPerSecond"/> (a quarter of a thread) with a burst of <see cref="OwnerBurstMs"/> (one second of thread time);</item>
-        /// <item>an owner's **own share** of the region's: <see cref="GuaranteeMsPerSecond"/> (2.5 percent) with a burst of <see cref="GuaranteeBurstMs"/> (one 4096-bit call), spendable by that owner alone: an owner who asks a
+        /// <item>an owner's **own share** of the region's: <see cref="GuaranteeMsPerSecond"/> (3 percent) with a burst of <see cref="GuaranteeBurstMs"/> (one 4096-bit call), spendable by that owner alone: an owner who asks a
         /// little is served whatever the others do;</item>
-        /// <item>the **shared** pool of the region: <see cref="SharedMsPerSecond"/> (40 percent) with a burst of <see cref="SharedBurstMs"/>, which an owner spends when its own share is used up, within its cap: owners who
-        /// ask for more than their share compete for it, so the region's use is at most the shared pool plus the shares of the owners that use them (an attacker needs many accounts to take more than the pool).</item>
+        /// <item>the **shared** pool of the region: <see cref="SharedMsPerSecond"/> (30 percent) with a small burst of <see cref="SharedBurstMs"/> (a stock would let a few hogs spend the whole ceiling for seconds), which an owner spends
+        /// when its own share is used up, within its cap: owners who ask for more than their share compete for it;</item>
+        /// <item>and the **ceiling** over both (below).</item>
         /// </list>
         /// A call is admitted when the cap and a payer have the time and charged either before (a fixed estimate: <see cref="TryTakeThreadTime"/>) or after, for the time it used
         /// (<see cref="TryBeginThreadTime"/> and <see cref="ChargeThreadTime"/>: the balance may go below zero by one call, and the next is refused until it is back).
@@ -54,9 +55,17 @@ namespace Halcyon.Scripting
         public const double OwnerBurstMs = 1000;
         public const double OwnerMsPerSecond = 250;
         public const double GuaranteeBurstMs = 300;
-        public const double GuaranteeMsPerSecond = 25;
-        public const double SharedBurstMs = 1600;
-        public const double SharedMsPerSecond = 400;
+        public const double GuaranteeMsPerSecond = 30;
+        public const double SharedBurstMs = 300;
+        public const double SharedMsPerSecond = 300;
+
+        /// <summary>
+        /// The **ceiling** over the owners' own shares and the shared pool together (all four heavy calls): at most half a script thread, <see cref="CeilingMsPerSecond"/> with a burst of
+        /// <see cref="CeilingBurstMs"/>. An owner's own share is honoured only while the region is under it; at the ceiling every further call is refused, a first call of a new owner too.
+        /// So no number of accounts takes more than half of the thread.
+        /// </summary>
+        public const double CeilingBurstMs = 1000;
+        public const double CeilingMsPerSecond = 500;
 
         public enum ThreadTimePayer { None, OwnShare, Shared }
 
@@ -68,6 +77,7 @@ namespace Halcyon.Scripting
 
         private readonly Dictionary<UUID, ThreadTimeOwner> m_threadTime = new Dictionary<UUID, ThreadTimeOwner>();
         private TokenBucket m_shared;
+        private TokenBucket m_ceiling;
 
         private ScriptRegionLimits(Scene scene)
         {
@@ -101,6 +111,7 @@ namespace Halcyon.Scripting
         private ThreadTimeOwner ThreadTimeOf(UUID owner, long nowMs)
         {
             m_shared ??= new TokenBucket(SharedBurstMs, SharedMsPerSecond, nowMs);
+            m_ceiling ??= new TokenBucket(CeilingBurstMs, CeilingMsPerSecond, nowMs);
             if (!m_threadTime.TryGetValue(owner, out ThreadTimeOwner t))
             {
                 if (m_threadTime.Count >= MaxOwners)
@@ -133,6 +144,16 @@ namespace Halcyon.Scripting
                     t.Cap.Refund(costMs);
                     return false;
                 }
+                if (!m_ceiling.TryTake(nowMs, costMs))
+                {
+                    t.Cap.Refund(costMs);
+                    if (payer == ThreadTimePayer.OwnShare)
+                        t.Share.Refund(costMs);
+                    else
+                        m_shared.Refund(costMs);
+                    payer = ThreadTimePayer.None;
+                    return false;
+                }
                 return true;
             }
         }
@@ -149,7 +170,21 @@ namespace Halcyon.Scripting
                     t.Share.Refund(costMs);
                 else if (payer == ThreadTimePayer.Shared)
                     m_shared.Refund(costMs);
+                m_ceiling.Refund(costMs);
             }
+        }
+
+        /// <summary>
+        /// Settles a call that was charged <paramref name="reservedMs"/> up front (<see cref="TryTakeThreadTime"/>) with the time it really took: the difference is given back, or charged on top (the balance may go
+        /// into debt, which refuses the owner's next calls until it is paid).
+        /// </summary>
+        public void SettleThreadTime(UUID owner, double reservedMs, double usedMs, ThreadTimePayer payer)
+        {
+            double difference = reservedMs - usedMs;
+            if (difference > 0)
+                RefundThreadTime(owner, difference, payer);
+            else if (difference < 0)
+                ChargeThreadTime(owner, -difference);
         }
 
         /// <summary>True when <paramref name="owner"/> has thread time to spend (a positive balance in its cap and in its own share or the shared pool): the call that follows is charged for what it uses.</summary>
@@ -159,7 +194,7 @@ namespace Halcyon.Scripting
             {
                 long nowMs = Clock();
                 ThreadTimeOwner t = ThreadTimeOf(owner, nowMs);
-                return t.Cap.Available(nowMs) > 0 && (t.Share.Available(nowMs) > 0 || m_shared.Available(nowMs) > 0);
+                return t.Cap.Available(nowMs) > 0 && m_ceiling.Available(nowMs) > 0 && (t.Share.Available(nowMs) > 0 || m_shared.Available(nowMs) > 0);
             }
         }
 
@@ -175,6 +210,7 @@ namespace Halcyon.Scripting
                     t.Share.Debit(nowMs, usedMs);
                 else
                     m_shared.Debit(nowMs, usedMs);
+                m_ceiling.Debit(nowMs, usedMs);
             }
         }
     }
@@ -306,12 +342,19 @@ namespace Halcyon.Scripting
             {
                 bool fresh = entry.Friends != null && now - entry.ReadAtMs < LifetimeMs;
                 bool busy = entry.Refreshing && now - entry.RefreshStartedMs < GiveUpMs;
-                if (!fresh && !busy && now >= entry.RetryAfterMs && Volatile.Read(ref m_inFlight) < MaxConcurrentQueries && TakeQuery(now))
+                if (!fresh && !busy && now >= entry.RetryAfterMs)
                 {
-                    entry.Refreshing = true;
-                    entry.RefreshStartedMs = now;
-                    Interlocked.Increment(ref m_inFlight);
-                    start = true;
+                    // The place among the fetches in flight is taken in one step (the count and the cap are not looked at apart), and given back when the region's allowance of reads says no.
+                    if (Interlocked.Increment(ref m_inFlight) <= MaxConcurrentQueries && TakeQuery(now))
+                    {
+                        entry.Refreshing = true;
+                        entry.RefreshStartedMs = now;
+                        start = true;
+                    }
+                    else
+                    {
+                        Interlocked.Decrement(ref m_inFlight);
+                    }
                 }
             }
 
