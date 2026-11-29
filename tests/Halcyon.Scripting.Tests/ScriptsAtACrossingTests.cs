@@ -44,6 +44,8 @@ namespace Halcyon.Scripting.Tests
 
         private CrossingRegion Left(string source)
         {
+            // Both regions are made before the script starts: making one takes seconds (the engine prepares its code), which are no part of what the tests time.
+            _entered = new CrossingRegion(1001, "Entered");
             _left = new CrossingRegion(1000, "Left");
             _left.RezObject(_item, _asset, source);
             _left.StartScripts(ScriptStartFlags.None);
@@ -78,7 +80,6 @@ namespace Halcyon.Scripting.Tests
         /// <summary>The region entered's side: the object with the state it carries, and the scripts started as a crossing starts them.</summary>
         private CrossingRegion Enter(string source, byte[] state, double? stoppedMilliseconds, int millisecondsBeforeTheLoad = 0)
         {
-            _entered = new CrossingRegion(1001, "Entered");
             _entered.RezObject(_item, _asset, source);
             _entered.Part.SetSavedScriptStates(new Dictionary<UUID, byte[]> { [_item] = state });
             Received(_entered, stoppedMilliseconds);
@@ -202,6 +203,7 @@ namespace Halcyon.Scripting.Tests
             Assert.That(System.Threading.SpinWait.SpinUntil(() => _entered.Chat.Said.Any(s => s.Text == "tick"), 15000), Is.True);
 
             double first = SecondsFromTheTimerBeingSet(_entered, "tick", 0);
+            TestContext.Out.WriteLine("No time sent: the first tick came {0:0.00} s after the timer was set (interval 1.5 s)", first);
             Assert.That(first, Is.GreaterThan(2.0), "as before: the wait counts from the load, so the tick is late by what the region entered took (0.6 s and the load: " + first.ToString("0.00") + " s)");
         }
 
@@ -218,6 +220,7 @@ namespace Halcyon.Scripting.Tests
 
             Assert.That(System.Threading.SpinWait.SpinUntil(() => _entered.Chat.Said.Any(s => s.Text == "tick"), 15000), Is.True, "the timer fires");
             long first = _entered.Chat.Said.First(s => s.Text == "tick").Timestamp;
+            TestContext.Out.WriteLine("The overdue timer's first event: {0:0.00} s after the script was running in the region entered", System.Diagnostics.Stopwatch.GetElapsedTime(loaded, first).TotalSeconds);
             Assert.That(System.Diagnostics.Stopwatch.GetElapsedTime(loaded, first).TotalSeconds, Is.LessThan(0.6), "at once: it was already due when the script was loaded");
 
             System.Threading.Thread.Sleep(1700);
@@ -242,6 +245,7 @@ namespace Halcyon.Scripting.Tests
             Assert.That(System.Threading.SpinWait.SpinUntil(() => _entered.Chat.Said.Any(s => s.Text == "tick"), 15000), Is.True);
 
             double first = SecondsFromTheTimerBeingSet(_entered, "tick", 0);
+            TestContext.Out.WriteLine("Stopped 0.8 s before the state was taken: the first tick came {0:0.00} s after the timer was set (interval 2.0 s)", first);
             Assert.That(first, Is.EqualTo(2.0).Within(0.4), "one interval after the timer was set: counted twice it would fire early, at " + first.ToString("0.00") + " s");
         }
 
