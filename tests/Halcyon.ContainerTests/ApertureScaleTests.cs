@@ -79,6 +79,9 @@ namespace Halcyon.ContainerTests
             env.AppendLine("HALCYON_INVENTORY_PORT=" + InventoryPort);
             env.AppendLine("HALCYON_REGION_A_PORT=" + RegionAPort);
             env.AppendLine("HALCYON_REGION_B_PORT=" + RegionBPort);
+            // The map lab's regions (handoff brief 107) are regions of the grid: their published ports move too, so that the project can run beside a grid that is up.
+            foreach (KeyValuePair<string, string> lab in MapLab.MovedPorts(19010))
+                env.AppendLine(lab.Key + "=" + lab.Value);
             env.AppendLine("HALCYON_APERTURE_RESYNC_SECONDS=3");
             string tag = Environment.GetEnvironmentVariable("HALCYON_TAG");
             if (!string.IsNullOrEmpty(tag))
@@ -107,7 +110,7 @@ namespace Halcyon.ContainerTests
         {
             Dictionary<string, JsonElement> services = Services();
 
-            foreach (string name in new[] { "aperture", "aperture-2", "aperture-balancer", "region-a", "region-b" })
+            foreach (string name in new[] { "aperture", "aperture-2", "aperture-balancer" }.Concat(MapLab.AllRegionServices))
             {
                 Assert.That(services.ContainsKey(name), Is.True, name + " is not running.\n" + Logs());
                 Assert.That(services[name].GetProperty("Health").GetString(), Is.EqualTo("healthy"), name + "\n" + Logs(name));

@@ -6,7 +6,7 @@ using System.Text.Json;
 namespace Halcyon.SeedBuilder
 {
     /// <summary>
-    /// <c>Halcyon.SeedBuilder [--content DIR] [--output DIR]</c>: writes <c>region-a.oar</c>, <c>region-b.oar</c> and <c>manifest.json</c> (what is in them, for the tests that check a running grid against it) to
+    /// <c>Halcyon.SeedBuilder [--content DIR] [--output DIR]</c>: writes <c>region-a.oar</c>, <c>region-b.oar</c> and <c>manifest.json</c> (what is in them, for the tests that check a running grid against it), and the map lab's <c>lab-NN.oar</c> archives and <c>maplab-manifest.json</c>, to
     /// the output directory (default <c>artifacts/seed</c>), from the scripts and notecards in the content directory (default <c>deploy/compose/seed</c>). Run from the repository root by
     /// <c>mise run seed:build</c>. Exit code 0 on success, 2 for a bad command line, 1 for anything else.
     /// </summary>
@@ -59,6 +59,17 @@ namespace Halcyon.SeedBuilder
             }
 
             File.WriteAllText(Path.Combine(outputDirectory, "manifest.json"), JsonSerializer.Serialize(new { owner = SeedIds.TestAccount.ToString(), regions = manifest }, new JsonSerializerOptions { WriteIndented = true }) + "\n");
+
+            // The map lab (handoff brief 107): an archive for each of its regions and its own manifest, beside the seed world's.
+            LabBuilt[] lab = LabBuild.Build(new ContentFiles(contentDirectory));
+            foreach (LabBuilt region in lab)
+            {
+                OarWriter.Write(Path.Combine(outputDirectory, region.Archive.ArchiveName), region.Archive);
+                Console.WriteLine(region.Archive.ArchiveName + ": " + region.Region.Name + ", " + region.Archive.Objects.Count + " objects (" + region.Archive.PrimCount + " prims), " + region.Archive.Assets.Count + " assets");
+            }
+            foreach (int number in LabLand.Numbers)
+                File.WriteAllText(Path.Combine(outputDirectory, LabWorld.ByNumber(number).LandFileName), LabLand.FileText(number));
+            LabManifest.Write(Path.Combine(outputDirectory, LabWorld.ManifestName), lab);
         }
     }
 }

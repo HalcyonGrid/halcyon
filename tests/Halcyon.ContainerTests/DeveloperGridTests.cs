@@ -34,8 +34,9 @@ namespace Halcyon.ContainerTests
         // Pinned by digest; curl 8.23.0, 2026-10-28.
         private const string CurlImage = "curlimages/curl@sha256:3fb7e13e5d179a845c97d78204f3f1064d1907037f26a3ebf91710571151fd93";
 
+        // Every Halcyon service: the grid's own, the two test regions and the map lab's regions (handoff brief 107).
         private static readonly string[] HalcyonServices =
-            { "userserver", "gridserver", "messagingserver", "aperture", "inventoryserver", "offlinemessages", "gridpages", "region-a", "region-b" };
+            new[] { "userserver", "gridserver", "messagingserver", "aperture", "inventoryserver", "offlinemessages", "gridpages" }.Concat(MapLab.AllRegionServices).ToArray();
 
         private string m_project;
         private int m_portShift;
@@ -148,14 +149,14 @@ namespace Halcyon.ContainerTests
             foreach (string untouched in HalcyonServices.Where(s => s != "gridserver"))
                 Assert.That(after[untouched], Is.EqualTo(before[untouched]), untouched + " restarted for a change to the grid server's output.\n" + m_watchOutput);
 
-            // The simulator's output: both regions, nothing else.
+            // The simulator's output: every region (the two test regions and the map lab's), nothing else.
             before = StartTimes();
             stopwatch.Restart();
             Touch(Path.Combine(bin, "Halcyon", "debug", "Halcyon.dll"));
-            WaitUntilRestarted(before, "region-a", "region-b");
-            TestContext.Out.WriteLine("region-a and region-b: changed build output to healthy again in {0:0.0} s", stopwatch.Elapsed.TotalSeconds);
+            WaitUntilRestarted(before, MapLab.AllRegionServices);
+            TestContext.Out.WriteLine("every region: changed build output to healthy again in {0:0.0} s", stopwatch.Elapsed.TotalSeconds);
             after = StartTimes();
-            foreach (string untouched in HalcyonServices.Where(s => s != "region-a" && s != "region-b"))
+            foreach (string untouched in HalcyonServices.Except(MapLab.AllRegionServices))
                 Assert.That(after[untouched], Is.EqualTo(before[untouched]), untouched + " restarted for a change to the simulator's output.\n" + m_watchOutput);
         }
 

@@ -71,6 +71,14 @@ namespace Halcyon.GridInit.Tests
             return JsonDocument.Parse(output).RootElement.GetProperty("services").Clone();
         }
 
+        /// <summary>Every region service of the grid: the two test regions and the map lab's (handoff brief 107), each a process with its own route.</summary>
+        private static string[] RegionServices(JsonElement services)
+        {
+            string[] regions = services.EnumerateObject().Select(p => p.Name).Where(n => n.StartsWith("region-", StringComparison.Ordinal)).ToArray();
+            Assert.That(regions, Does.Contain("region-a").And.Contain("region-b").And.Contain("region-lab-01"), "the lab's regions are services of the grid");
+            return regions;
+        }
+
         private static string Env(JsonElement services, string service, string name)
         {
             return services.GetProperty(service).GetProperty("environment").TryGetProperty(name, out JsonElement value) ? value.GetString() : null;
@@ -122,8 +130,9 @@ namespace Halcyon.GridInit.Tests
         {
             JsonElement services = Services(Both);
             ProxyTable table = ProxyRoutes.TestGridTable();
-            string[] regionServices = { "region-a", "region-b" };
-            Dictionary<string, int> listenerPort = new Dictionary<string, int> { ["region-a"] = 9000, ["region-b"] = 9001 };
+            string[] regionServices = RegionServices(services);
+            Dictionary<string, int> listenerPort = regionServices.ToDictionary(r => r, r => int.Parse(Env(services, r, "HALCYON__NETWORK__HTTP_LISTENER_PORT")));
+            Assert.That(listenerPort.Values, Is.Unique, "one listener port for each region process");
 
             foreach (string region in regionServices)
             {
@@ -155,7 +164,7 @@ namespace Halcyon.GridInit.Tests
         {
             JsonElement services = Services(Both);
 
-            foreach (string region in new[] { "region-a", "region-b" })
+            foreach (string region in RegionServices(services))
             {
                 // The hairpin: the regions' own host for server-to-server calls is the shared namespace, and viewers' UDP goes to the address given.
                 Assert.That(Env(services, region, "HALCYON__NETWORK__HOSTNAME"), Is.EqualTo("127.0.0.1"), region);
@@ -170,7 +179,7 @@ namespace Halcyon.GridInit.Tests
             // ADR 0030 decision 3: outside_ip is an IPv4 address or a DNS name; the overlay neither resolves nor rejects it, the region does at each registration.
             JsonElement services = Services("HALCYON_PUBLIC_HOST=grid.example.org", "HALCYON_REGION_HOST=sim.example.org", "HALCYON_REGION_IP=udp.sim.example.org");
 
-            foreach (string region in new[] { "region-a", "region-b" })
+            foreach (string region in RegionServices(services))
                 Assert.That(Env(services, region, "HALCYON_REGION_IP"), Is.EqualTo("udp.sim.example.org"), region);
         }
 
@@ -199,7 +208,7 @@ namespace Halcyon.GridInit.Tests
             // The plain TCP viewer ports are not published; the regions' UDP is (nothing encrypts it in any viewer).
             JsonElement net = services.GetProperty("net").GetProperty("ports");
             Assert.That(net.EnumerateArray().Select(p => p.GetProperty("protocol").GetString()), Has.All.EqualTo("udp"));
-            Assert.That(net.EnumerateArray().Select(p => p.GetProperty("target").GetInt32()), Is.EquivalentTo(new[] { 9000, 9001 }));
+            Assert.That(net.EnumerateArray().Select(p => p.GetProperty("target").GetInt32()), Is.EquivalentTo(new[] { 9000, 9001, 9002, 9003, 9004, 9005, 9006, 9007, 9008, 9009, 9010, 9011, 9012 }), "the two test regions and the map lab's (9002 + NN - 1)");
         }
 
         [Test]

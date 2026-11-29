@@ -262,7 +262,7 @@ HALCYON_PUBLIC_HOST=grid.example.org HALCYON_REGION_HOST=sim.example.org HALCYON
 ```
 
 **Two host names, both required, neither derived from the other** (the overlay refuses to start without them): the grid's (`/login`, `/aperture`, `/inventory`, and the grid pages on the root)
-and the regions' (`/region-a`, `/region-b`: one route per region *process*, named for the process, never for a region, so moving a region between processes changes no route). The regions
+and the regions' (`/region-a`, `/region-b`, and `/region-lab-01` on for the map lab: one route per region *process*, named for the process, never for a region, so moving a region between processes changes no route). The regions
 have a host of their own because a script can serve HTML from a region's address ([security.md](security.md)). A viewer logs in at `https://grid.example.org/login` (or is given only
 `https://grid.example.org`, where `/get_grid_info` is the user server's). The third variable, `HALCYON_REGION_IP`, is where viewers send UDP (the regions' `outside_ip`): an IPv4 address or a DNS name; see "The hairpin" below.
 
@@ -324,7 +324,7 @@ their own host, a stopped process leaving the rotation, nothing under `/config`.
   `password` (`HALCYON_TEST_PASSWORD`): a test default that must never be used on a grid that is reachable from outside. A grid
   made by `halcyon-admin grid init` has no such account.
 - **The test world.** The Compose grids' regions load a ready-made world into themselves once ([the test world](../deploy/compose/README.md#the-test-world)): `compose.yaml` mounts a folder read-only at **`/config/seed`**
-  (`artifacts/seed`, where `mise run seed:build` writes `region-a.oar` and `region-b.oar`, when `HALCYON_SEED_DIR` names it; an empty folder in the repository otherwise, so Docker never creates a
+  (`artifacts/seed`, where `mise run seed:build` writes `region-a.oar`, `region-b.oar` and the map lab's `lab-NN.oar`, when `HALCYON_SEED_DIR` names it; an empty folder in the repository otherwise, so Docker never creates a
   host folder as root) and sets `HALCYON__STARTUP__SEED_OAR` to the region's archive only when `HALCYON_SEED` is set and not empty (`${HALCYON_SEED:+/config/seed/region-a.oar}`; the mise tasks set it unless
   `HALCYON_SEED=0`). The region, which is the one component that may keep a state of its own (ADR 0032), writes the marker `seed/<region UUID>.done` under **`/data`**, in its own volume: a region that has
   the marker, or has content, is not seeded, and `grid:down -- -v` deletes the marker with the volume ([configuration.md](configuration.md), `seed_oar`). The seed is a Compose test-grid convenience:
@@ -355,7 +355,7 @@ made harmless:
 | Crash reports (`save_crashes`, `crash_dir`), off by default | set `crash_dir` under `/data` if you turn them on |
 | The admin API's content folder, `[AdminApi] content_directory`: archives and heightmaps an administrator puts there and collects, and what a save through the API wrote | `/data/admin-content`; **a region container's folder is its own**: mount a volume there (or point `HALCYON__ADMINAPI__CONTENT_DIRECTORY` at one) to put an archive in and take one out; a save's temporary files (`.partial-*`) are removed at start-up |
 | `terrain.raw` and other files the console commands write beside the process | `/data` (`dataDir()`); OAR and XML saves go where the command names |
-| The seed marker of a region, `seed/<region UUID>.done`, written after `[Startup] seed_oar` has loaded its archive into an empty region | `/data/seed/` (`Util.dataDir()`); it is what stops the seed coming back after the region was cleared, so it lives and dies with the region's volume |
+| The seed markers of a region, `seed/<region UUID>.done`, written after `[Startup] seed_oar` has loaded its archive into an empty region, and `seed/<region UUID>.land.done`, written after `[Startup] seed_land` has applied the land file | `/data/seed/` (`Util.dataDir()`); it is what stops the seed coming back after the region was cleared, so it lives and dies with the region's volume |
 | Aperture's cache of assets it read | `[AssetsRead] CachePath`, `/data/aperture-cache` in the Compose grid |
 | The TLS proxy's certificates and ACME account (the `proxy` service of the TLS overlay) | `/data/caddy`, the `proxy-data` volume; its own `/config` and `/tmp` are never written to a place worth keeping |
 | The .NET runtime's diagnostics sockets | switched off (`DOTNET_EnableDiagnostics=0`); `/tmp` is writable anyway |
@@ -378,7 +378,7 @@ BuildKit cache mount, so a second build restores nothing. A cold build of the fi
 was measured on. The release workflow (`cd.yaml`) builds and pushes them on a version tag.
 
 **The release also carries the seed world** (ADR 0047 point 6): the Linux job of `cd.yaml` runs `mise run seed:build` and attaches `halcyon-seed-<version>.tar.gz` to the draft release (and so to `SHA256SUMS`), a folder
-`seed/` holding `region-a.oar`, `region-b.oar` and `manifest.json`, the three files the Compose test grid's regions load ([the test world](../deploy/compose/README.md#the-test-world)). The test of a rolling upgrade
+`seed/` holding `region-a.oar`, `region-b.oar`, `manifest.json` and, since the map lab (handoff brief 107), its `lab-NN.oar` and `maplab-manifest.json`, the files the Compose test grid's regions load ([the test world](../deploy/compose/README.md#the-test-world)). The test of a rolling upgrade
 seeds the *previous* release's grid with the previous release's own archives (an archive made by a newer build is not promised to load in an older region), so it downloads this file for the version it starts from:
 `gh release download v10.0.0 --pattern 'halcyon-seed-*'`, `tar xzf` it, and point `HALCYON_SEED_DIR` at the `seed` folder it makes. It is an input for tests and for trying a release on a Compose grid, not something a
 production grid runs.

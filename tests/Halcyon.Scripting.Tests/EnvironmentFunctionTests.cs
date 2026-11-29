@@ -159,6 +159,8 @@ default
             }
             public string ExportRegionEnvironment() { return null; }
             public bool ImportRegionEnvironment(string llsdXml) { return false; }
+            public bool ImportParcelEnvironment(UUID parcelId, int parcelLocalId, string llsdXml) { return false; }
+            public bool ImportScriptOverrides(UUID parcelId, int parcelLocalId, IReadOnlyList<object> rules) { return false; }
         }
 
         [Test]

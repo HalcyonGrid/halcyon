@@ -30,6 +30,7 @@ namespace Halcyon.ContainerTests
         private string m_composeFile;
         private string m_project;
         private JsonElement m_manifest;
+        private JsonElement m_labManifest;
         private readonly Dictionary<string, string> m_environment = new Dictionary<string, string>();
 
         [OneTimeSetUp]
@@ -39,6 +40,9 @@ namespace Halcyon.ContainerTests
             string manifest = Path.Combine(seed, "manifest.json");
             Assert.That(File.Exists(manifest), Is.True, "Not found: " + manifest + ". Run `mise run seed:build` first (`mise run test:containers` does).");
             m_manifest = JsonDocument.Parse(File.ReadAllText(manifest)).RootElement.Clone();
+            string labManifest = Path.Combine(seed, "maplab-manifest.json");
+            Assert.That(File.Exists(labManifest), Is.True, "Not found: " + labManifest + ". Run `mise run seed:build` first (`mise run test:containers` does).");
+            m_labManifest = JsonDocument.Parse(File.ReadAllText(labManifest)).RootElement.Clone();
 
             m_composeFile = Path.Combine(RepositoryRoot(), "deploy", "compose", "compose.yaml");
             m_project = "halcyon-seed-" + Guid.NewGuid().ToString("N").Substring(0, 8);
@@ -99,6 +103,114 @@ namespace Halcyon.ContainerTests
         }
 
         [Test, Order(1)]
+        public void TheMapLabRegionsHoldTheirObjectsTheirTerrainAndTheirWaterHeightAndAreRegisteredAtTheirCells()
+        {
+            // The regions of the map lab (handoff brief 107, stage 1) are services of the grid, seeded like the two test regions: what the lab's manifest says of each is in the databases.
+            JsonElement[] regions = m_labManifest.GetProperty("regions").EnumerateArray().ToArray();
+            Assert.That(regions.Select(r => r.GetProperty("number").GetString()), Is.EquivalentTo(MapLab.Numbers));
+
+            foreach (JsonElement region in regions)
+            {
+                string id = region.GetProperty("uuid").GetString();
+                string number = region.GetProperty("number").GetString();
+                string who = "region-lab-" + number;
+                int prims = region.GetProperty("counts").GetProperty("prims").GetInt32();
+                Assert.That(Prims(id), Is.EqualTo(prims), who + " does not hold the prims of its archive\n" + Logs(who));
+                if (prims > 0)
+                    Assert.That(Mysql("halcyon_rdb", "SELECT DISTINCT OwnerID, CreatorID FROM prims WHERE RegionUUID = '" + id + "'").Trim(), Is.EqualTo(TestAccount + "\t" + TestAccount), who);
+
+                // The plants are stored as the simulator stores them: the shape table (primshapes, keyed by the prim's UUID) holds PCode 255, 111 or 95 and the species in State.
+                int plants = region.GetProperty("counts").GetProperty("plants").GetInt32();
+                string ofRegion = "UUID IN (SELECT UUID FROM prims WHERE RegionUUID = '" + id + "')";
+                Assert.That(int.Parse(Mysql("halcyon_rdb", "SELECT COUNT(*) FROM primshapes WHERE PCode IN (255, 111, 95) AND " + ofRegion).Trim()), Is.EqualTo(plants), who + " plants");
+                string[] species = Mysql("halcyon_rdb", "SELECT DISTINCT PCode, State FROM primshapes WHERE PCode IN (255, 111, 95) AND " + ofRegion).Split('\n', StringSplitOptions.RemoveEmptyEntries).Select(r => r.Trim().Replace('\t', ',')).OrderBy(r => r, StringComparer.Ordinal).ToArray();
+                string[] cited = region.GetProperty("features").EnumerateArray().SelectMany(f => f.GetProperty("objects").EnumerateArray())
+                    .Where(o => o.TryGetProperty("pcode", out _) && o.TryGetProperty("state", out _)).Select(o => o.GetProperty("pcode").GetInt32() + "," + o.GetProperty("state").GetInt32()).Distinct().OrderBy(r => r, StringComparer.Ordinal).ToArray();
+                Assert.That(species, Is.EqualTo(cited), who + ": the species (PCode and State) the manifest cites are the ones stored");
+
+                Assert.That(int.Parse(Mysql("halcyon_rdb", "SELECT COUNT(*) FROM terrain WHERE RegionUUID = '" + id + "'").Trim()), Is.EqualTo(1), who + " has no stored terrain");
+                Assert.That(double.Parse(Mysql("halcyon_rdb", "SELECT water_height FROM regionsettings WHERE regionUUID = '" + id + "'").Trim(), System.Globalization.CultureInfo.InvariantCulture),
+                    Is.EqualTo(region.GetProperty("waterHeight").GetDouble()), who + " water height");
+
+                // Registered in the core registry at its cell: regions.locX and locY hold the cell numbers (1010, 1000), as the grid server reads them (GetRegions(locX - 1, ...)) and makes the region handle from them (locX * 256 is in the handle, not in the column).
+                JsonElement cell = region.GetProperty("cell");
+                string registered = Mysql("halcyon", "SELECT locX, locY FROM regions WHERE uuid = '" + id + "'").Trim();
+                Assert.That(registered, Is.EqualTo(cell.GetProperty("x").GetInt32() + "\t" + cell.GetProperty("y").GetInt32()), who + " is not registered at its cell");
+            }
+
+            // The block's six are at six adjacent cells: x 1020 to 1022, y 1000 and 1001.
+            string[] block = regions.Where(r => r.GetProperty("group").GetString() == "block").Select(r => r.GetProperty("cell").GetProperty("x").GetInt32() + "," + r.GetProperty("cell").GetProperty("y").GetInt32()).OrderBy(c => c).ToArray();
+            Assert.That(block, Is.EqualTo(new[] { "1020,1000", "1020,1001", "1021,1000", "1021,1001", "1022,1000", "1022,1001" }));
+            Assert.That(regions.Single(r => r.GetProperty("number").GetString() == "01").GetProperty("counts").GetProperty("objects").GetInt32(), Is.EqualTo(0), "region 01 holds no objects at all");
+        }
+
+        [Test, Order(1)]
+        public void TheMapLabRegionEnvironmentsAreStoredAsAViewerSetsThemAndTheDefaultRegionsHaveNone()
+        {
+            // Handoff brief 107, stage 2: the archive's environment entry is applied through the environment store, which stores source 1 (a viewer's); a region with the default has no row.
+            foreach (JsonElement region in m_labManifest.GetProperty("regions").EnumerateArray())
+            {
+                string id = region.GetProperty("uuid").GetString();
+                string kind = region.GetProperty("environment").GetProperty("kind").GetString();
+                string row = Mysql("halcyon_rdb", "SELECT source, (day_cycle IS NOT NULL) FROM region_environment WHERE region_id = '" + id + "'").Trim();
+                if (kind == "default")
+                    Assert.That(row, Is.Empty, region.GetProperty("name").GetString() + " has the default environment and no row");
+                else
+                    Assert.That(row, Is.EqualTo("1\t1"), region.GetProperty("name").GetString() + ": " + kind + "\n" + Logs("region-lab-" + region.GetProperty("number").GetString()));
+            }
+        }
+
+        [Test, Order(1)]
+        public void TheMapLabLandFilesWereAppliedTheParcelsAndTheirEnvironmentsAndTheSwitchAreInTheRegionDatabase()
+        {
+            // Handoff brief 107, stage 2b: [Startup] seed_land (06, 07 and 08). Every cell is in exactly one parcel, a parcel is the manifest's, an environment is a row, the switch is the file's.
+            foreach (JsonElement region in m_labManifest.GetProperty("regions").EnumerateArray().Where(r => r.TryGetProperty("land", out JsonElement l) && l.ValueKind == JsonValueKind.Object))
+            {
+                string id = region.GetProperty("uuid").GetString();
+                string number = region.GetProperty("number").GetString();
+                string who = "region-lab-" + number;
+                JsonElement land = region.GetProperty("land");
+                JsonElement[] expected = land.GetProperty("parcels").EnumerateArray().ToArray();
+
+                string[] rows = Mysql("halcyon_rdb", "SELECT UUID, Name, OwnerUUID, IsGroupOwned, HEX(Bitmap) FROM land WHERE RegionUUID = '" + id + "'").Split('\n', StringSplitOptions.RemoveEmptyEntries);
+                Assert.That(rows.Length, Is.EqualTo(land.GetProperty("parcelCount").GetInt32()), who + " parcels\n" + Logs(who));
+                int[] covered = new int[4096];
+                foreach (string row in rows)
+                {
+                    string[] f = row.Split('\t');
+                    JsonElement parcel = expected.Single(p => p.GetProperty("id").GetString() == f[0]);
+                    Assert.That(f[1], Is.EqualTo(parcel.GetProperty("name").GetString()), who);
+                    Assert.That(f[2], Is.EqualTo(parcel.GetProperty("ownerId").GetString()), who);
+                    Assert.That(f[3] == "1", Is.EqualTo(parcel.GetProperty("groupOwned").GetBoolean()), who + " " + f[1]);
+                    byte[] bitmap = Convert.FromHexString(f[4]);
+                    Assert.That(bitmap.Length, Is.EqualTo(512), who + " the bitmap is 64 by 64 bits");
+                    int cells = 0;
+                    for (int bit = 0; bit < 4096; bit++)
+                        if ((bitmap[bit / 8] & (1 << (bit % 8))) != 0)
+                        {
+                            covered[bit]++;
+                            cells++;
+                        }
+                    Assert.That(cells, Is.EqualTo(parcel.GetProperty("cellCount").GetInt32()), who + " " + f[1]);
+                }
+                Assert.That(covered, Has.All.EqualTo(1), who + ": the bitmaps cover all 4096 cells exactly once");
+
+                int withEnvironment = expected.Count(p => p.GetProperty("environment").GetString() != "none of its own");
+                Assert.That(int.Parse(Mysql("halcyon_rdb", "SELECT COUNT(*) FROM parcel_environment WHERE region_id = '" + id + "' AND day_cycle IS NOT NULL").Trim()), Is.EqualTo(withEnvironment), who + " parcel_environment rows");
+
+                if (land.TryGetProperty("allowParcelEnvironment", out JsonElement allow) && allow.ValueKind != JsonValueKind.Null)
+                {
+                    // 07 stores no region environment row at all (the default, parcels allowed); 08 stores its fog with the switch off.
+                    string flag = Mysql("halcyon_rdb", "SELECT allow_parcel_override FROM region_environment WHERE region_id = '" + id + "'").Trim();
+                    Assert.That(flag == "" ? true : flag == "1", Is.EqualTo(allow.GetBoolean()), who + " the switch \"parcels may override\"");
+                }
+                if (land.TryGetProperty("regionScriptOverride", out JsonElement overrideText) && overrideText.ValueKind == JsonValueKind.String)
+                    Assert.That(Mysql("halcyon_rdb", "SELECT script_overrides FROM region_environment WHERE region_id = '" + id + "'"), Does.Contain("water_fog_color"), who + " the red water fog");
+                Assert.That(MarkerExists(who, id, ".land.done"), Is.True, who + " no land marker");
+            }
+        }
+
+        [Test, Order(1)]
         public void TheWalkFieldOfRegionBIsInItsDatabaseAsTheManifestListsItWithItsHoverTextAndItsPhysicalObjects()
         {
             JsonElement field = Expected("Test Region B").GetProperty("walkField");
@@ -149,7 +261,7 @@ namespace Halcyon.ContainerTests
         [Test, Order(2)]
         public void EachRegionWroteItsMarkerAndSaidSoOnceInItsLog()
         {
-            foreach ((string service, string id) in new[] { ("region-a", RegionAId), ("region-b", RegionBId) })
+            foreach ((string service, string id) in new[] { ("region-a", RegionAId), ("region-b", RegionBId) }.Concat(m_labManifest.GetProperty("regions").EnumerateArray().Select(r => ("region-lab-" + r.GetProperty("number").GetString(), r.GetProperty("uuid").GetString()))))
             {
                 string log = Logs(service);
                 Assert.That(log, Does.Contain("[SEED]: Region ").And.Contain(" is seeded: ").And.Contain("[ARCHIVER]: Terrain loaded."), service + "\n" + log);
@@ -230,12 +342,12 @@ namespace Halcyon.ContainerTests
         }
 
         /// <summary>Whether <c>/data/seed/ID.done</c> is in the region's volume (docker cp needs no shell in the image).</summary>
-        private bool MarkerExists(string service, string regionId)
+        private bool MarkerExists(string service, string regionId, string suffix = ".done")
         {
             string target = Path.Combine(Path.GetTempPath(), "halcyon-marker-" + Guid.NewGuid().ToString("N"));
             try
             {
-                return Compose(TimeSpan.FromSeconds(60), "cp", service + ":/data/seed/" + regionId + ".done", target).ExitCode == 0 && File.Exists(target);
+                return Compose(TimeSpan.FromSeconds(60), "cp", service + ":/data/seed/" + regionId + suffix, target).ExitCode == 0 && File.Exists(target);
             }
             finally
             {

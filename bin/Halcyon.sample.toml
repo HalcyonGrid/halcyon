@@ -80,6 +80,15 @@
     #  on a real grid. A process that runs more than one region must not set it.
     #seed_oar = "seed/region-a.oar"
 
+    # A JSON file of this region's parcels, their environments and the switch
+    #  "parcels may override" (an archive carries no parcels), applied once
+    #  right after seed_oar, when the region's land is still a new region's:
+    #  one parcel over every cell. The file seed/<region UUID>.land.done under
+    #  the data directory says it has been used. For a test grid; leave it
+    #  unset on a real grid. A process that runs more than one region must not
+    #  set it. The format is in docs/environment.md.
+    #seed_land = "seed/region-a.land.json"
+
     # ##
     # ## REGIONS
     # ##

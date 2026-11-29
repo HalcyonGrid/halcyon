@@ -1,7 +1,7 @@
 # The Halcyon test grid (Docker Compose)
 
 A complete Halcyon grid on one machine: MySQL, a WHIP asset server, the user, grid and messaging servers, Aperture,
-the inventory service, the offline message service, the grid pages and two adjacent regions (`Test Region A` at 1000,1000 and `Test Region B` at 1001,1000). It is for developers and
+the inventory service, the offline message service, the grid pages and two adjacent regions (`Test Region A` at 1000,1000 and `Test Region B` at 1001,1000), and the **map lab**: more regions, apart from those two, built to exercise map rendering ([maplab/README.md](maplab/README.md)). It is for developers and
 small test grids. Grid mode only. The images, the health endpoints and everything behind this file are described in
 [docs/containers.md](../../docs/containers.md); the decisions are in [ADR 0028](../../docs/adr/0028-container-images-health-endpoints-and-kubernetes.md).
 
@@ -137,7 +137,7 @@ floor is x 248 to 264, its walk-out ramp is level with the land 20 m west of the
 width, 2.5 m south of the border path's tiles (y 126 to 130), so the two crossings can be walked side by side: the grey tiles (each region owns its own, and they meet at the border) and the cedar plank (the other half of which you cannot see).
 The hover text on the plank, at the border, says what it is; the sign at 244, 110 names both bridges. Each plank's description names its twin.
 
-**How it works.** `mise run seed:build` writes `artifacts/seed/region-a.oar`, `region-b.oar` and `manifest.json` (nothing is committed: the archives are build output). The regions mount `artifacts/seed` at
+**How it works.** `mise run seed:build` writes `artifacts/seed/region-a.oar`, `region-b.oar`, `manifest.json` and the map lab's `lab-NN.oar` and `maplab-manifest.json` (nothing is committed: the archives are build output). The regions mount `artifacts/seed` at
 `/config/seed` read-only and are given `[Startup] seed_oar` (`HALCYON__STARTUP__SEED_OAR=/config/seed/region-a.oar`) only when `HALCYON_SEED` is set and not empty; `mise run grid:up`, `grid:up:metrics` and
 `grid:dev` set it (and `HALCYON_SEED_DIR` to the archives' folder) unless `HALCYON_SEED=0`, in [seed-switch.sh](seed-switch.sh). A bare `docker compose up` sets neither, mounts the empty folder
 [config/seed](config/seed) and starts empty regions. The region loads the archive **once, into an empty region, and never over content**: "empty" is no objects and the terrain a new region is given;
@@ -159,6 +159,7 @@ On `127.0.0.1` only, unless `HALCYON_BIND=0.0.0.0`:
 | 8002 | login (the user server); `HALCYON_LOGIN_PORT` changes the host side |
 | 9000 TCP and UDP | Test Region A: HTTP and the viewers' UDP port |
 | 9001 TCP and UDP | Test Region B |
+| 9002 to 9012 TCP and UDP | the map lab's regions, `region-lab-NN` at 9002 + NN - 1 (`HALCYON_REGION_LAB_NN_PORT` moves the host side) |
 | 8000 | Aperture, textures and meshes |
 | 8004 | The inventory service's viewer port: the inventory capabilities (AISv3). Its internal port 8005, where the regions register capabilities and the health endpoints are, is not published |
 | 8009 | The grid pages: splash, terms, about, help, destinations and status, public with no token ([docs/grid-pages.md](../../docs/grid-pages.md)); `HALCYON_PAGES_PORT` changes the host side. `get_grid_info` points viewers at it, from `HALCYON_PUBLIC_HOST` |
@@ -169,12 +170,12 @@ to this machine's address, before you start the grid: the regions register that 
 
 ## The admin API
 
-The [admin API](../../docs/admin-api.md) is on in the user server (port 9701: log in there), Test Region A (9702) and Test
-Region B (9703), with its tokens in the `valkey` service, so a token from the user server's login works on both regions'
+The [admin API](../../docs/admin-api.md) is on in the user server (port 9701: log in there), Test Region A (9702), Test
+Region B (9703) and the map lab's regions (9704 + NN - 1), with its tokens in the `valkey` service, so a token from the user server's login works on both regions'
 typed operations (`GET /v1/process`, `POST /v1/process/alerts`, ...; there is no remote console) and a revoke is seen by all three at once. The ports are
 **not published**: a container on the Compose network reaches them on the `net` service (`http://net:9701/`), and a port line
 on `net` (`"127.0.0.1:9701:9701"`) publishes one to this machine. Without TLS the API is for a test grid only (the processes
-say so in their logs). The developer grid (`compose.dev.yaml`) listens on `127.0.0.1:9701` to `9703` and publishes Valkey on
+say so in their logs). The developer grid (`compose.dev.yaml`) listens on `127.0.0.1:9701` to `9714` and publishes Valkey on
 `127.0.0.1:6379` (`HALCYON_DEV_VALKEY_PORT` moves it). Test User has been granted no scope, so it cannot log in to the API (access follows the scopes an account was granted, not its god level;
 [admin-api.md](../../docs/admin-api.md#what-a-login-gets)); to give it the `administrator` template, run the schema tool once against the
 Compose database (it is the same image and credentials that made the schema):
@@ -235,7 +236,7 @@ regions', `HALCYON_REGION_HOST`. Routes are by host and path prefix:
 | the grid's | `/login` (and `/get_grid_info`) | the user server: the login URI to give a viewer is `https://grid.example.org/login` |
 | the grid's | `/aperture`, `/inventory` | Aperture; the inventory service's viewer port |
 | the grid's | none | the grid pages |
-| the regions' | `/region-a`, `/region-b` | one route per region **process**, never per region: moving a region to another process changes no route |
+| the regions' | `/region-a`, `/region-b`, `/region-lab-01` on | one route per region **process**, never per region: moving a region to another process changes no route |
 
 The regions have a host of their own because a script can serve HTML from a region's address, and cookies are scoped by host, not port ([docs/security.md](../../docs/security.md)).
 
@@ -281,7 +282,7 @@ Set them in the environment or in a `.env` file beside `compose.yaml`.
 | `HALCYON_PUBLIC_HOST` | `127.0.0.1` | The address regions advertise to viewers. With the TLS overlay: the grid's DNS name (required), with `HALCYON_REGION_HOST` and `HALCYON_REGION_IP`, above. |
 | `HALCYON_BIND` | `127.0.0.1` | The host address the ports are published on. |
 | `HALCYON_LOGIN_PORT` | `8002` | The host port of the login. |
-| `HALCYON_APERTURE_PORT`, `HALCYON_INVENTORY_PORT`, `HALCYON_REGION_A_PORT`, `HALCYON_REGION_B_PORT` | `8000`, `8004`, `9000`, `9001` | The host port of Aperture, the inventory service's viewer port and the two regions (TCP and UDP). The grid still advertises 9000, 9001 and 8004, so moving them is for a client that is told the ports (the tests that run beside a developer's grid), not for a viewer. |
+| `HALCYON_APERTURE_PORT`, `HALCYON_INVENTORY_PORT`, `HALCYON_REGION_A_PORT`, `HALCYON_REGION_B_PORT`, `HALCYON_REGION_LAB_NN_PORT` | `8000`, `8004`, `9000`, `9001`, `9002` on | The host port of Aperture, the inventory service's viewer port, the two regions and each map lab region (TCP and UDP). The grid still advertises 9000, 9001 and 8004, so moving them is for a client that is told the ports (the tests that run beside a developer's grid), not for a viewer. |
 | `HALCYON_REGISTRY`, `HALCYON_TAG` | `ghcr.io/halcyongrid`, `dev` | Which images to run. |
 | `HALCYON_REGION_GRACE` | `60s` | How long a region has to stop before it is killed. |
 | `MYSQL_ROOT_PASSWORD`, `HALCYON_DB_PASSWORD` | throwaways | MySQL's root and the account Halcyon runs as. Set before the first `up`: MySQL keeps the first ones in its volume. |
@@ -347,6 +348,6 @@ service is healthy, both regions are in the grid database and answer their three
 the console, logs it in, reads its inventory through the AISv3 capability the login's seed offers on port 8004, stops a region and checks it exited 0 inside its grace period, and takes everything down.
 `SeededGridTests` brings the grid up with the seed world and checks the objects in `halcyon_rdb` against `artifacts/seed/manifest.json`, that they are Test User's, that a restart does not load the archive again and
 that a region with content and no marker is not seeded over; a grid without it holds no objects.
-It needs ports 8000, 8002, 8004, 9000 and 9001 on 127.0.0.1 free, so stop this grid first.
+It needs ports 8000, 8002, 8004 and 9000 to 9012 on 127.0.0.1 free, so stop this grid first.
 `ApertureScaleTests` does the same for the two-instance overlay above, in a project of its own with every published port
-moved (18000 to 18010, 19000, 19001), so it can run beside a grid you have up.
+moved (18000 to 18010, 19000, 19001, 19010 to 19018), so it can run beside a grid you have up.

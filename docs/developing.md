@@ -24,7 +24,7 @@ grid and keeps its database and assets, `mise run grid:dev:reset` stops it and d
 The tasks run `docker compose` through `hc-devgrid compose`, which sets `HALCYON_DEV_UID` and `HALCYON_DEV_GID` to your
 user and group (the containers run as you, so the files under `run/` and your build output are yours; both default to
 1000) and creates `run/<service>/var` first (Docker would make a missing directory as root). To run the two files by
-hand, do the same: `mkdir -p run/{userserver,gridserver,messagingserver,aperture,inventoryserver,offlinemessages,region-a,region-b}/var`,
+hand, do the same: `mkdir -p run/{userserver,gridserver,messagingserver,aperture,inventoryserver,offlinemessages,region-a,region-b,region-lab-{01,02,03,04,05,06,07,08,09,0a,0b}}/var`,
 then `HALCYON_DEV_UID=$(id -u) HALCYON_DEV_GID=$(id -g) docker compose -f deploy/compose/compose.yaml -f
 deploy/compose/compose.dev.yaml up --wait`.
 
@@ -62,6 +62,7 @@ cannot be shared with the Compose test grid, which uses some of the same ones. S
 | 8008 | the offline message service: the regions' calls and health |
 | 9000 TCP and UDP | Test Region A (1000, 1000) |
 | 9001 TCP and UDP | Test Region B (1001, 1000) |
+| 9002 to 9012 TCP and UDP | the map lab's regions (`region-lab-NN` at 9002 + NN - 1; [deploy/compose/maplab/README.md](../deploy/compose/maplab/README.md)) |
 | 3306 | MySQL (published on `127.0.0.1` only; `HALCYON_DEV_MYSQL_PORT` moves it) |
 | 32700 | the WHIP test server (published on `127.0.0.1` only) |
 | 9090, 3000 | with the `metrics` profile only: Prometheus (`HALCYON_PROMETHEUS_PORT`) and Grafana (`HALCYON_GRAFANA_PORT`), published on `127.0.0.1` |
@@ -140,7 +141,7 @@ files (they are read at start) and it does not reach a service that is in a cont
 ### Attaching the debugger
 
 `.vscode/launch.json` has a **Dev grid: ... (host)** entry per service (user server, grid server, messaging server,
-inventory service, offline message service, Aperture, Region A, Region B). It is the same thing for a debugger: before it launches, a task builds
+inventory service, offline message service, Aperture, Region A, Region B and the map lab's regions). It is the same thing for a debugger: before it launches, a task builds
 and runs `mise run grid:stage -- <service>` (the container steps aside and `run/<service>/` is written); it then launches
 the build output with `cwd` and `envFile` set to that directory, so breakpoints work against the running grid; when the
 session ends the container comes back. The grid has to be up first. These entries pass no `-background=true`, so the

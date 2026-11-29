@@ -41,6 +41,20 @@ namespace Halcyon.Region.Framework.Interfaces
 
         /// <summary>A region archive's environment is applied as a viewer's request is, checked whole before anything is stored. False, and nothing changed, when it is not acceptable.</summary>
         bool ImportRegionEnvironment(string llsdXml);
+
+        /// <summary>
+        /// <b>Trusted: for the start-up step that seeds a region's land (handoff brief 107), called by no capability, script function or admin route</b> (a test holds the surface). A parcel's environment, <c>{ environment: ... }</c> as
+        /// <see cref="ImportRegionEnvironment"/> takes it, applied through the store's trusted path and stored as a viewer's is (source 1), checked whole before anything is stored; the agents on the parcel are told. False, and nothing
+        /// changed, when the parcel is not in the region (<paramref name="parcelId"/> is its global id, <paramref name="parcelLocalId"/> its local one) or the environment is not acceptable.
+        /// </summary>
+        bool ImportParcelEnvironment(UUID parcelId, int parcelLocalId, string llsdXml);
+
+        /// <summary>
+        /// <b>Trusted, as <see cref="ImportParcelEnvironment"/>.</b> The layer a script puts on an environment (<c>llSetEnvironment</c>'s rules, the list it takes) laid on the region's (<paramref name="parcelId"/> zero) or a parcel's day,
+        /// on every track, without the owner, permission and throttle checks of a script: the operator's. Checked whole (a bad rule or an out of range value refuses the list). A parcel with no environment of its own has no day to
+        /// layer on, and is refused. False, and nothing changed, when it is not applied.
+        /// </summary>
+        bool ImportScriptOverrides(UUID parcelId, int parcelLocalId, System.Collections.Generic.IReadOnlyList<object> rules);
     }
 }
 

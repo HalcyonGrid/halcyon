@@ -99,5 +99,49 @@ services:
     environment: *scale-environment
     depends_on: *scale-dependencies
 
+  region-lab-01:
+    environment: *scale-environment
+    depends_on: *scale-dependencies
+
+  region-lab-02:
+    environment: *scale-environment
+    depends_on: *scale-dependencies
+
+  region-lab-03:
+    environment: *scale-environment
+    depends_on: *scale-dependencies
+
+  region-lab-04:
+    environment: *scale-environment
+    depends_on: *scale-dependencies
+
+  region-lab-05:
+    environment: *scale-environment
+    depends_on: *scale-dependencies
+
+  region-lab-06:
+    environment: *scale-environment
+    depends_on: *scale-dependencies
+
+  region-lab-09:
+    environment: *scale-environment
+    depends_on: *scale-dependencies
+
+  region-lab-0a:
+    environment: *scale-environment
+    depends_on: *scale-dependencies
+
+  region-lab-0b:
+    environment: *scale-environment
+    depends_on: *scale-dependencies
+
+  region-lab-07:
+    environment: *scale-environment
+    depends_on: *scale-dependencies
+
+  region-lab-08:
+    environment: *scale-environment
+    depends_on: *scale-dependencies
+
 volumes:
   aperture-2-cache:

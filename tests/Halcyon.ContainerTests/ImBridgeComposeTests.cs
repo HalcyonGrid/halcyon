@@ -60,6 +60,8 @@ namespace Halcyon.ContainerTests
             env.AppendLine("HALCYON_PAGES_PORT=18209");
             env.AppendLine("HALCYON_REGION_A_PORT=19200");
             env.AppendLine("HALCYON_REGION_B_PORT=19201");
+            foreach (KeyValuePair<string, string> lab in MapLab.MovedPorts(19210))
+                env.AppendLine(lab.Key + "=" + lab.Value);
             env.AppendLine("HALCYON_XMPP_PORT=" + XmppPort);
             env.AppendLine("HALCYON_XMPP_INVITE_PORT=" + InvitePort);
             env.AppendLine("HALCYON_IMBRIDGE_PING_SECONDS=3");

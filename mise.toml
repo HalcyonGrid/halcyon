@@ -99,7 +99,7 @@ description = "Build every release image and the experimental bridge image, tagg
 run = "docker buildx bake -f deploy/docker/docker-bake.hcl all"
 
 [tasks."seed:build"]
-description = "Build the Compose test grid's seed world: artifacts/seed/region-a.oar and region-b.oar (and manifest.json) from the sources in tools/Halcyon.SeedBuilder and deploy/compose/seed"
+description = "Build the Compose test grid's seed world: artifacts/seed/region-a.oar and region-b.oar (and manifest.json), and the map lab's lab-NN.oar (and maplab-manifest.json), from the sources in tools/Halcyon.SeedBuilder and deploy/compose/seed"
 run = "dotnet run --project tools/Halcyon.SeedBuilder -- --content deploy/compose/seed --output artifacts/seed"
 
 [tasks."starter-outfit:build"]

@@ -104,8 +104,8 @@ jobs:
             || gh release create "$GITHUB_REF_NAME" --draft --generate-notes ${HALCYON_PRERELEASE} --title "Halcyon ${HALCYON_VERSION}"
           gh release upload "$GITHUB_REF_NAME" halcyon-"${HALCYON_VERSION}"-"${{ matrix.rid }}".* --clobber
 
-      # The seed world of the Compose test grid (tools/Halcyon.SeedBuilder, `mise run seed:build`), built once, on the Linux runner: region-a.oar, region-b.oar
-      # and manifest.json, in a folder named seed (what compose.yaml mounts at /config/seed through HALCYON_SEED_DIR). The rolling-upgrade test (ADR 0047 point 6)
+      # The seed world of the Compose test grid (tools/Halcyon.SeedBuilder, `mise run seed:build`), built once, on the Linux runner: region-a.oar, region-b.oar,
+      # manifest.json and the map lab's lab-NN.oar and maplab-manifest.json (handoff brief 107), in a folder named seed (what compose.yaml mounts at /config/seed through HALCYON_SEED_DIR). The rolling-upgrade test (ADR 0047 point 6)
       # seeds the previous release's grid with the previous release's own world, which a newer build is not promised to be able to read back.
       - name: Seed archives
         if: runner.os == 'Linux'

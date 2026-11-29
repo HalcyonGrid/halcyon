@@ -305,6 +305,61 @@ namespace Halcyon.Region.CoreModules.World.LightShare
             return true;
         }
 
+        public bool ImportParcelEnvironment(UUID parcelId, int parcelLocalId, string llsdXml)
+        {
+            Scene scene = m_scene;
+            EnvironmentState state = m_state;
+            if (state == null || scene == null || parcelId == UUID.Zero || llsdXml == null)
+                return false;
+            ILandObject parcel = ParcelOf(scene, parcelId);
+            if (parcel == null)
+                return false;
+
+            EnvironmentUpdate update = state.ApplyTrusted(parcelId, parcelLocalId, -1, llsdXml);
+            if (!update.Ok)
+            {
+                m_log.WarnFormat("[ENVIRONMENT]: A parcel's environment was not applied to {0}: {1}", scene.RegionInfo.RegionName, update.Message);
+                return false;
+            }
+            if (update.Changed)
+                ParcelChanged(parcel);
+            return true;
+        }
+
+        public bool ImportScriptOverrides(UUID parcelId, int parcelLocalId, IReadOnlyList<object> rules)
+        {
+            Scene scene = m_scene;
+            EnvironmentState state = m_state;
+            if (state == null || scene == null || rules == null || rules.Count == 0)
+                return false;
+            ILandObject parcel = null;
+            if (parcelId != UUID.Zero && (parcel = ParcelOf(scene, parcelId)) == null)
+                return false;
+
+            ScriptEnvironmentChange change = ScriptEnvironmentRules.Parse(rules, null);
+            if (change.Status != EnvironmentStatus.Ok)
+                return false;
+            EnvironmentUpdate update = state.ApplyScriptOverrides(parcelId, parcelLocalId, -1, change);
+            if (!update.Ok)
+                return false;
+            if (update.Changed)
+            {
+                if (parcel == null)
+                    RegionChanged();
+                else
+                    ParcelChanged(parcel);
+            }
+            return true;
+        }
+
+        private static ILandObject ParcelOf(Scene scene, UUID parcelId)
+        {
+            foreach (ILandObject parcel in scene.LandChannel.AllParcels())
+                if (parcel.landData.GlobalID == parcelId)
+                    return parcel;
+            return null;
+        }
+
         #endregion
 
         private AssetBase ReadAsset(UUID id)

@@ -25,7 +25,7 @@
 # Ports (HALCYON_BIND changes the address for all of them, as in compose.yaml):
 #   HALCYON_INVENTORY_PORT   the balancer's published port, default 8004; the regions' public_url uses it
 #   HALCYON_LOGIN_PORT       the login port, as in compose.yaml
-# The other ports are the grid's own (8000, 9000, 9001) and are republished here because the `net` container's list has to
+# The other ports are the grid's own (8000, 9000, 9001 and the map lab's from 9002) and are republished here because the `net` container's list has to
 # be replaced to drop 8004; to run beside another grid, use a project of your own (`-p`) and expect the same clashes
 # compose.yaml has on those ports.
 #
@@ -125,9 +125,64 @@ services:
       - "${HALCYON_BIND:-127.0.0.1}:9000:9000/udp"
       - "${HALCYON_BIND:-127.0.0.1}:9001:9001"
       - "${HALCYON_BIND:-127.0.0.1}:9001:9001/udp"
+      - "${HALCYON_BIND:-127.0.0.1}:9002:9002"
+      - "${HALCYON_BIND:-127.0.0.1}:9002:9002/udp"
+      - "${HALCYON_BIND:-127.0.0.1}:9003:9003"
+      - "${HALCYON_BIND:-127.0.0.1}:9003:9003/udp"
+      - "${HALCYON_BIND:-127.0.0.1}:9004:9004"
+      - "${HALCYON_BIND:-127.0.0.1}:9004:9004/udp"
+      - "${HALCYON_BIND:-127.0.0.1}:9005:9005"
+      - "${HALCYON_BIND:-127.0.0.1}:9005:9005/udp"
+      - "${HALCYON_BIND:-127.0.0.1}:9006:9006"
+      - "${HALCYON_BIND:-127.0.0.1}:9006:9006/udp"
+      - "${HALCYON_BIND:-127.0.0.1}:9007:9007"
+      - "${HALCYON_BIND:-127.0.0.1}:9007:9007/udp"
+      - "${HALCYON_BIND:-127.0.0.1}:9010:9010"
+      - "${HALCYON_BIND:-127.0.0.1}:9010:9010/udp"
+      - "${HALCYON_BIND:-127.0.0.1}:9011:9011"
+      - "${HALCYON_BIND:-127.0.0.1}:9011:9011/udp"
+      - "${HALCYON_BIND:-127.0.0.1}:9012:9012"
+      - "${HALCYON_BIND:-127.0.0.1}:9012:9012/udp"
+      - "${HALCYON_BIND:-127.0.0.1}:9008:9008"
+      - "${HALCYON_BIND:-127.0.0.1}:9008:9008/udp"
+      - "${HALCYON_BIND:-127.0.0.1}:9009:9009"
+      - "${HALCYON_BIND:-127.0.0.1}:9009:9009/udp"
 
   region-a:
     <<: *inventory-regions
 
   region-b:
+    <<: *inventory-regions
+
+  region-lab-01:
+    <<: *inventory-regions
+
+  region-lab-02:
+    <<: *inventory-regions
+
+  region-lab-03:
+    <<: *inventory-regions
+
+  region-lab-04:
+    <<: *inventory-regions
+
+  region-lab-05:
+    <<: *inventory-regions
+
+  region-lab-06:
+    <<: *inventory-regions
+
+  region-lab-09:
+    <<: *inventory-regions
+
+  region-lab-0a:
+    <<: *inventory-regions
+
+  region-lab-0b:
+    <<: *inventory-regions
+
+  region-lab-07:
+    <<: *inventory-regions
+
+  region-lab-08:
     <<: *inventory-regions

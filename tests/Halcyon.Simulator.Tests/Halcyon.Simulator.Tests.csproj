@@ -13,6 +13,8 @@
     <ProjectReference Include="../../src/Halcyon/Halcyon.csproj" />
     <!-- The shared scene stand-ins, for the metrics cardinality test (two regions in one process). -->
     <ProjectReference Include="../Halcyon.Testing/Halcyon.Testing.csproj" />
+    <!-- The map lab's region 01 (handoff brief 107): an archive with no objects, to seed with, so that the marker alone stops the second load. -->
+    <ProjectReference Include="../../tools/Halcyon.SeedBuilder/Halcyon.SeedBuilder.csproj" />
   </ItemGroup>
 
   <ItemGroup>

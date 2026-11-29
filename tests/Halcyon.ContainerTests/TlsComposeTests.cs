@@ -77,6 +77,8 @@ namespace Halcyon.ContainerTests
             m_environment["HALCYON_TLS_PORT"] = m_front.ToString();
             m_environment["HALCYON_REGION_A_PORT"] = FreePort().ToString();
             m_environment["HALCYON_REGION_B_PORT"] = FreePort().ToString();
+            foreach (string number in MapLab.Numbers)
+                m_environment[MapLab.PortVariable(number)] = FreePort().ToString();
             m_environment["HALCYON_EDGE_SUBNET"] = "172.30." + third + ".0/28";
             m_environment["HALCYON_EDGE_NET_IP"] = "172.30." + third + ".2";
             m_environment["HALCYON_EDGE_PROXY_IP"] = m_proxyIp;
@@ -100,7 +102,7 @@ namespace Halcyon.ContainerTests
         /// </summary>
         private void WaitForTheProxyToSeeEveryBackend()
         {
-            string[] routes = { Grid("/login/health/ready"), Grid("/aperture/health/ready"), Grid("/status"), Grid("/inventory/"), Regions("/region-a/health/ready"), Regions("/region-b/health/ready") };
+            string[] routes = new[] { Grid("/login/health/ready"), Grid("/aperture/health/ready"), Grid("/status"), Grid("/inventory/") }.Concat(MapLab.AllRegionServices.Select(s => Regions("/" + s + "/health/ready"))).ToArray();
             using (HttpClient client = TrustingClient())
             {
                 DateTime until = DateTime.UtcNow.AddSeconds(90);
@@ -199,7 +201,7 @@ namespace Halcyon.ContainerTests
         public void TheProxyIsHealthyAndEveryProcessStillIs()
         {
             ProcessResult ps = Compose(TimeSpan.FromSeconds(30), "ps", "-a", "--format", "{{.Service}} {{.Health}}");
-            foreach (string name in new[] { "proxy", "userserver", "gridserver", "aperture", "inventoryserver", "region-a", "region-b", "gridpages" })
+            foreach (string name in new[] { "proxy", "userserver", "gridserver", "aperture", "inventoryserver", "gridpages" }.Concat(MapLab.AllRegionServices))
                 Assert.That(ps.Output, Does.Match("(?m)^" + Regex.Escape(name) + " healthy$"), name + "\n" + ps.Output + "\n" + Logs(name));
         }
 
@@ -216,7 +218,7 @@ namespace Halcyon.ContainerTests
                 Uri seedUri = new Uri(seed.Groups[1].Value);
                 Assert.That(seedUri.Scheme, Is.EqualTo("https"), "the login's seed capability is the region's public address (the grid carries it)\n" + seed.Groups[1].Value);
                 Assert.That(seedUri.Host, Is.EqualTo(RegionName), "a region's capabilities are on the regions' host\n" + seed.Groups[1].Value);
-                Assert.That(seedUri.AbsolutePath, Does.StartWith("/region-a/").Or.StartWith("/region-b/"), "under the process's name\n" + seed.Groups[1].Value);
+                Assert.That(seedUri.AbsolutePath, Does.StartWith("/region-a/").Or.StartWith("/region-b/"), "under the process's name (the login sends a viewer to a test region)\n" + seed.Groups[1].Value);
 
                 // Every capability in the seed response, and every address inside it: https, on one of the two hosts, under the prefix of a route.
                 using (HttpResponseMessage caps = await client.PostAsync(seed.Groups[1].Value, new StringContent(
@@ -258,7 +260,7 @@ namespace Halcyon.ContainerTests
             using (HttpClient client = TrustingClient())
             {
                 // The prefix is stripped: the health endpoint of each process is at its prefix.
-                foreach (string url in new[] { Grid("/login/health/ready"), Grid("/aperture/health/ready"), Regions("/region-a/health/ready"), Regions("/region-b/health/ready") })
+                foreach (string url in new[] { Grid("/login/health/ready"), Grid("/aperture/health/ready") }.Concat(MapLab.AllRegionServices.Select(s => Regions("/" + s + "/health/ready"))))
                     using (HttpResponseMessage response = await client.GetAsync(url))
                     {
                         Assert.That((int)response.StatusCode, Is.EqualTo(200), url + "\n" + Logs("proxy"));

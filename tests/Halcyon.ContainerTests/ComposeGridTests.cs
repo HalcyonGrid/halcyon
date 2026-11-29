@@ -71,7 +71,7 @@ namespace Halcyon.ContainerTests
         {
             Dictionary<string, JsonElement> services = Services();
 
-            foreach (string name in new[] { "mysql", "whip", "valkey", "userserver", "gridserver", "messagingserver", "aperture", "inventoryserver", "offlinemessages", "gridpages", "region-a", "region-b", "prometheus", "grafana" })
+            foreach (string name in new[] { "mysql", "whip", "valkey", "userserver", "gridserver", "messagingserver", "aperture", "inventoryserver", "offlinemessages", "gridpages", "region-a", "region-b", "prometheus", "grafana" }.Concat(MapLab.Services))
             {
                 Assert.That(services.ContainsKey(name), Is.True, name + " is not running.\n" + Logs());
                 Assert.That(services[name].GetProperty("Health").GetString(), Is.EqualTo("healthy"), name + "\n" + Logs(name));
@@ -91,13 +91,16 @@ namespace Halcyon.ContainerTests
             string rows = Mysql("halcyon", "SELECT regionName, locX, locY, serverPort FROM regions ORDER BY locX");
 
             Assert.That(rows, Does.Contain("Test Region A").And.Contain("Test Region B"), rows + "\n" + Logs());
+
+            // The map lab's regions (handoff brief 107) are regions of the grid like the two test regions: each is registered, at the cell of its row in deploy/compose/maplab/README.md.
+            Assert.That(int.Parse(Mysql("halcyon", "SELECT COUNT(*) FROM regions WHERE regionName LIKE 'Map Lab %'").Trim()), Is.EqualTo(MapLab.Numbers.Length), rows + "\n" + Logs());
         }
 
         [Test, Order(2)]
         public void AGridStartedWithoutTheSeedHasNoObjectsAndNoSeedWasTried()
         {
             Assert.That(Mysql("halcyon_rdb", "SELECT COUNT(*) FROM prims").Trim(), Is.EqualTo("0"), "a grid started without HALCYON_SEED has a seeded world");
-            Assert.That(Logs("region-a") + Logs("region-b"), Does.Not.Contain("[SEED]"), "a region tried to seed with no seed_oar set");
+            Assert.That(Logs("region-a") + Logs("region-b") + string.Concat(MapLab.Services.Select(s => Logs(s))), Does.Not.Contain("[SEED]"), "a region tried to seed with no seed_oar set");
         }
 
         [Test, Order(3)]
@@ -201,7 +204,11 @@ namespace Halcyon.ContainerTests
                 // The status sees every service of the grid up ...
                 string up = await client.GetStringAsync("http://127.0.0.1:8009/status");
                 Assert.That(up, Does.Contain("<strong class=\"up\">up</strong>"), up + "\n" + Logs("gridpages"));
-                Assert.That(System.Text.RegularExpressions.Regex.Matches(up, "<tr><td>[^<]+</td><td class=\"up\">up</td></tr>").Count, Is.EqualTo(8), "every service of the grid is listed, up");
+                // The number of services the status lists is the number gridpages.toml names (the core services, the two test regions and the map lab's regions): read from the file, never a literal that goes stale.
+                string statusFile = File.ReadAllText(Path.Combine(RepositoryRoot(), "deploy", "compose", "config", "gridpages", "gridpages.toml"));
+                int listed = System.Text.RegularExpressions.Regex.Matches(statusFile, "(?m)^\\s*\"[A-Za-z0-9-]+=http://[^\"]+/health/ready\",?\\s*$").Count;
+                Assert.That(listed, Is.GreaterThanOrEqualTo(6 + 2 + MapLab.Numbers.Length), "gridpages.toml lists the six core services, the two test regions and every lab region");
+                Assert.That(System.Text.RegularExpressions.Regex.Matches(up, "<tr><td>[^<]+</td><td class=\"up\">up</td></tr>").Count, Is.EqualTo(listed), "every service gridpages.toml lists is listed, up");
                 Assert.That(up, Does.Match("Registered regions: ([2-9]|\\d\\d+) "), "at least the two test regions are registered");
 
                 // ... and, with one stopped, "degraded" within the status cache (10 s) and a margin.

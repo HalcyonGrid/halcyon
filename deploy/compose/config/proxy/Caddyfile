@@ -112,6 +112,17 @@ http://127.0.0.1:2020 {
 	@encoded_path expression `{http.request.uri}.matches('^[^?]*%(?i:2f|5c|2e)')`
 	@region-a path /region-a /region-a/*
 	@region-b path /region-b /region-b/*
+	@region-lab-01 path /region-lab-01 /region-lab-01/*
+	@region-lab-02 path /region-lab-02 /region-lab-02/*
+	@region-lab-03 path /region-lab-03 /region-lab-03/*
+	@region-lab-04 path /region-lab-04 /region-lab-04/*
+	@region-lab-05 path /region-lab-05 /region-lab-05/*
+	@region-lab-06 path /region-lab-06 /region-lab-06/*
+	@region-lab-09 path /region-lab-09 /region-lab-09/*
+	@region-lab-0a path /region-lab-0a /region-lab-0a/*
+	@region-lab-0b path /region-lab-0b /region-lab-0b/*
+	@region-lab-07 path /region-lab-07 /region-lab-07/*
+	@region-lab-08 path /region-lab-08 /region-lab-08/*
 	handle @encoded_path {
 		respond 400
 	}
@@ -127,6 +138,105 @@ http://127.0.0.1:2020 {
 	handle @region-b {
 		uri strip_prefix /region-b
 		reverse_proxy net:9001 {
+			health_uri /health/ready
+			health_interval 2s
+			health_timeout 2s
+			health_status 2xx
+		}
+	}
+	handle @region-lab-01 {
+		uri strip_prefix /region-lab-01
+		reverse_proxy net:9002 {
+			health_uri /health/ready
+			health_interval 2s
+			health_timeout 2s
+			health_status 2xx
+		}
+	}
+	handle @region-lab-02 {
+		uri strip_prefix /region-lab-02
+		reverse_proxy net:9003 {
+			health_uri /health/ready
+			health_interval 2s
+			health_timeout 2s
+			health_status 2xx
+		}
+	}
+	handle @region-lab-03 {
+		uri strip_prefix /region-lab-03
+		reverse_proxy net:9004 {
+			health_uri /health/ready
+			health_interval 2s
+			health_timeout 2s
+			health_status 2xx
+		}
+	}
+	handle @region-lab-04 {
+		uri strip_prefix /region-lab-04
+		reverse_proxy net:9005 {
+			health_uri /health/ready
+			health_interval 2s
+			health_timeout 2s
+			health_status 2xx
+		}
+	}
+	handle @region-lab-05 {
+		uri strip_prefix /region-lab-05
+		reverse_proxy net:9006 {
+			health_uri /health/ready
+			health_interval 2s
+			health_timeout 2s
+			health_status 2xx
+		}
+	}
+	handle @region-lab-06 {
+		uri strip_prefix /region-lab-06
+		reverse_proxy net:9007 {
+			health_uri /health/ready
+			health_interval 2s
+			health_timeout 2s
+			health_status 2xx
+		}
+	}
+	handle @region-lab-09 {
+		uri strip_prefix /region-lab-09
+		reverse_proxy net:9010 {
+			health_uri /health/ready
+			health_interval 2s
+			health_timeout 2s
+			health_status 2xx
+		}
+	}
+	handle @region-lab-0a {
+		uri strip_prefix /region-lab-0a
+		reverse_proxy net:9011 {
+			health_uri /health/ready
+			health_interval 2s
+			health_timeout 2s
+			health_status 2xx
+		}
+	}
+	handle @region-lab-0b {
+		uri strip_prefix /region-lab-0b
+		reverse_proxy net:9012 {
+			health_uri /health/ready
+			health_interval 2s
+			health_timeout 2s
+			health_status 2xx
+		}
+	}
+	handle @region-lab-07 {
+		uri strip_prefix /region-lab-07
+		reverse_proxy net:9008 {
+			health_uri /health/ready
+			health_interval 2s
+			health_timeout 2s
+			health_status 2xx
+		}
+	}
+	handle @region-lab-08 {
+		uri strip_prefix /region-lab-08
+		reverse_proxy net:9009 {
 			health_uri /health/ready
 			health_interval 2s
 			health_timeout 2s

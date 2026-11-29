@@ -167,6 +167,171 @@
             "command": "mise run grid:container -- region-b",
             "presentation": { "reveal": "silent" },
             "problemMatcher": []
+        },
+        {
+            "label": "grid:stage:region-lab-01",
+            "type": "shell",
+            "command": "mise run grid:stage -- region-lab-01",
+            "dependsOn": "build",
+            "presentation": { "reveal": "silent" },
+            "problemMatcher": []
+        },
+        {
+            "label": "grid:container:region-lab-01",
+            "type": "shell",
+            "command": "mise run grid:container -- region-lab-01",
+            "presentation": { "reveal": "silent" },
+            "problemMatcher": []
+        },
+        {
+            "label": "grid:stage:region-lab-02",
+            "type": "shell",
+            "command": "mise run grid:stage -- region-lab-02",
+            "dependsOn": "build",
+            "presentation": { "reveal": "silent" },
+            "problemMatcher": []
+        },
+        {
+            "label": "grid:container:region-lab-02",
+            "type": "shell",
+            "command": "mise run grid:container -- region-lab-02",
+            "presentation": { "reveal": "silent" },
+            "problemMatcher": []
+        },
+        {
+            "label": "grid:stage:region-lab-03",
+            "type": "shell",
+            "command": "mise run grid:stage -- region-lab-03",
+            "dependsOn": "build",
+            "presentation": { "reveal": "silent" },
+            "problemMatcher": []
+        },
+        {
+            "label": "grid:container:region-lab-03",
+            "type": "shell",
+            "command": "mise run grid:container -- region-lab-03",
+            "presentation": { "reveal": "silent" },
+            "problemMatcher": []
+        },
+        {
+            "label": "grid:stage:region-lab-04",
+            "type": "shell",
+            "command": "mise run grid:stage -- region-lab-04",
+            "dependsOn": "build",
+            "presentation": { "reveal": "silent" },
+            "problemMatcher": []
+        },
+        {
+            "label": "grid:container:region-lab-04",
+            "type": "shell",
+            "command": "mise run grid:container -- region-lab-04",
+            "presentation": { "reveal": "silent" },
+            "problemMatcher": []
+        },
+        {
+            "label": "grid:stage:region-lab-05",
+            "type": "shell",
+            "command": "mise run grid:stage -- region-lab-05",
+            "dependsOn": "build",
+            "presentation": { "reveal": "silent" },
+            "problemMatcher": []
+        },
+        {
+            "label": "grid:container:region-lab-05",
+            "type": "shell",
+            "command": "mise run grid:container -- region-lab-05",
+            "presentation": { "reveal": "silent" },
+            "problemMatcher": []
+        },
+        {
+            "label": "grid:stage:region-lab-06",
+            "type": "shell",
+            "command": "mise run grid:stage -- region-lab-06",
+            "dependsOn": "build",
+            "presentation": { "reveal": "silent" },
+            "problemMatcher": []
+        },
+        {
+            "label": "grid:container:region-lab-06",
+            "type": "shell",
+            "command": "mise run grid:container -- region-lab-06",
+            "presentation": { "reveal": "silent" },
+            "problemMatcher": []
+        },
+        {
+            "label": "grid:stage:region-lab-09",
+            "type": "shell",
+            "command": "mise run grid:stage -- region-lab-09",
+            "dependsOn": "build",
+            "presentation": { "reveal": "silent" },
+            "problemMatcher": []
+        },
+        {
+            "label": "grid:container:region-lab-09",
+            "type": "shell",
+            "command": "mise run grid:container -- region-lab-09",
+            "presentation": { "reveal": "silent" },
+            "problemMatcher": []
+        },
+        {
+            "label": "grid:stage:region-lab-0a",
+            "type": "shell",
+            "command": "mise run grid:stage -- region-lab-0a",
+            "dependsOn": "build",
+            "presentation": { "reveal": "silent" },
+            "problemMatcher": []
+        },
+        {
+            "label": "grid:container:region-lab-0a",
+            "type": "shell",
+            "command": "mise run grid:container -- region-lab-0a",
+            "presentation": { "reveal": "silent" },
+            "problemMatcher": []
+        },
+        {
+            "label": "grid:stage:region-lab-0b",
+            "type": "shell",
+            "command": "mise run grid:stage -- region-lab-0b",
+            "dependsOn": "build",
+            "presentation": { "reveal": "silent" },
+            "problemMatcher": []
+        },
+        {
+            "label": "grid:container:region-lab-0b",
+            "type": "shell",
+            "command": "mise run grid:container -- region-lab-0b",
+            "presentation": { "reveal": "silent" },
+            "problemMatcher": []
+        },
+        {
+            "label": "grid:stage:region-lab-07",
+            "type": "shell",
+            "command": "mise run grid:stage -- region-lab-07",
+            "dependsOn": "build",
+            "presentation": { "reveal": "silent" },
+            "problemMatcher": []
+        },
+        {
+            "label": "grid:container:region-lab-07",
+            "type": "shell",
+            "command": "mise run grid:container -- region-lab-07",
+            "presentation": { "reveal": "silent" },
+            "problemMatcher": []
+        },
+        {
+            "label": "grid:stage:region-lab-08",
+            "type": "shell",
+            "command": "mise run grid:stage -- region-lab-08",
+            "dependsOn": "build",
+            "presentation": { "reveal": "silent" },
+            "problemMatcher": []
+        },
+        {
+            "label": "grid:container:region-lab-08",
+            "type": "shell",
+            "command": "mise run grid:container -- region-lab-08",
+            "presentation": { "reveal": "silent" },
+            "problemMatcher": []
         }
     ]
 }
