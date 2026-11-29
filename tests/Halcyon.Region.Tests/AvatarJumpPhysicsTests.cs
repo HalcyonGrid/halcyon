@@ -125,7 +125,7 @@ namespace Halcyon.Region.Tests
             Jump(AgentManager.ControlFlags.AGENT_CONTROL_UP_POS, Pose(0f, pitch), mouseLook, out float apex, out float horizontal, out _, out _);
 
             TestContext.Out.WriteLine("JUMP pitch " + pitch + " mouselook " + mouseLook + ": apex " + apex + " m, designed " + DesignedRise + " m, horizontal " + horizontal + " m");
-            Assert.That(apex, Is.EqualTo(DesignedRise).Within(0.03f), "the designed jump, half the hip height");
+            Assert.That(apex, Is.EqualTo(DesignedRise).Within(0.01f), "the designed jump, half the hip height");
             Assert.That(horizontal, Is.LessThanOrEqualTo(0.01f), "straight up");
         }
 
@@ -139,7 +139,7 @@ namespace Halcyon.Region.Tests
             Jump(AgentManager.ControlFlags.AGENT_CONTROL_UP_POS | AgentManager.ControlFlags.AGENT_CONTROL_AT_POS, Pose(90f, pitch), false, out float apex, out _, out Vector3 start, out Vector3 atApex);
 
             TestContext.Out.WriteLine("WALKJUMP pitch " + pitch + ": apex " + apex + " m, moved " + (atApex - start));
-            Assert.That(apex, Is.EqualTo(DesignedRise).Within(0.03f), "the same rise while walking");
+            Assert.That(apex, Is.EqualTo(DesignedRise).Within(0.01f), "the same rise while walking");
             Assert.That(atApex.Y - start.Y, Is.GreaterThan(0.05f), "it moved along the heading (+Y)");
             Assert.That(Math.Abs(atApex.X - start.X), Is.LessThan(0.02f), "and not sideways");
         }

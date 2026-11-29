@@ -387,6 +387,30 @@ namespace Halcyon.Region.Tests
             }
         }
 
+        /// <summary>The move-to-position path (a bot's or a script's walk to a spot, the viewer's autopilot message) converts the world direction with the heading, so that the gait turns it back whatever the body's pitch.</summary>
+        [TestCaseSource(nameof(Poses))]
+        public void AMoveToPositionWalksToTheTargetWhateverThePitchOfTheBody(float yaw, float pitch, float roll)
+        {
+            OnGround();
+            string x = (256000.0 + 150.0).ToString(System.Globalization.CultureInfo.InvariantCulture);
+            string y = (256000.0 + 128.0).ToString(System.Globalization.CultureInfo.InvariantCulture);
+            m_presence.DoMoveToPosition(m_client, "autopilot", new List<string> { x, y, "30" });   // due east of (100, 128, 30)
+
+            // the arrival test reads the avatar's box, which looks for the ground-sit animation in the table the test run does not load
+            bool added = AnimationSet.Animations.AnimsUUID.TryAdd("SIT_GROUND_CONSTRAINED", UUID.Random());
+            try
+            {
+                Update(0, Pose(yaw, pitch, roll));
+            }
+            finally
+            {
+                if (added) AnimationSet.Animations.AnimsUUID.Remove("SIT_GROUND_CONSTRAINED");
+            }
+
+            AssertNear(Pushed(), new Vector3(Walk, 0f, 0f), "toward +X");
+            Assert.That(m_presence.GetMovementAnimation(), Is.Not.EqualTo("JUMP").And.Not.EqualTo("PREJUMP"), "a level target is no jump");
+        }
+
         [Test]
         public void AClickToWalkKeepsItsWorldDirectionWhateverThePitchOfTheViewersBody()
         {

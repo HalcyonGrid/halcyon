@@ -94,7 +94,6 @@ namespace Halcyon.Region.Framework.Scenes
     public class ScenePresence : EntityBase
     {
         const float DEFAULT_AV_HEIGHT = 1.56f;
-        const float JUMP_FORCE = 8.0f;
         const float FLY_LAUNCH_FORCE = 2.0f;
         const float NUDGE_DURATION_AT = 100;            // Fwd/back nudge interval (keep it small for accurate positioning)
         const float NUDGE_DURATION_LR = 350;            // Strafe left/right nudge interval.
@@ -2194,12 +2193,8 @@ namespace Halcyon.Region.Framework.Scenes
                                     if (!nudgeStarted) _nudgeStart = 0;
                                 }
 
-                                if (((DCF & Dir_ControlFlags.DIR_CONTROL_FLAG_UP) != 0) && physActor.CollidingGround && !physActor.Flying)
-                                {
-                                    //begin a jump
-                                    // straight up in the world: a local impulse would be turned by the body's pitch and roll
-                                    physActor.AddForce(new Vector3(0.0f, 0.0f, JUMP_FORCE) * physActor.Mass, ForceType.GlobalLinearImpulse);
-                                }
+                                // The jump key's take-off is AddNewMovement's (GaitTarget asks for it, the character's Jump gives it): sqrt(2 g x 0.5 L), a rise of half the hip height. An older 8 m/s impulse was added here
+                                // too, ahead of it, and made the jump about 3 m (ADR physics/0007 item 8).
                             }
                         }
                         else
@@ -4631,6 +4626,7 @@ namespace Halcyon.Region.Framework.Scenes
 
                 m_headrotation = cAgent.HeadRotation;
                 m_bodyRot = cAgent.BodyRotation;
+                HeadingOf(m_bodyRot);   // the heading a crossing keeps, for the rotation that gives none
                 m_AgentControlFlags = cAgent.ControlFlags; 
                 m_avHeight = cAgent.Size.Z;
 
