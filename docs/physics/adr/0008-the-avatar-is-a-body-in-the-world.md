@@ -1,7 +1,7 @@
 # 0008. The avatar is a body in the world
 
-- Status: Proposed
-- Date: 2026-11-27
+- Status: Accepted 2026-11-28
+- Date: 2026-11-27 (proposed); 2026-11-28 (accepted)
 
 ## Context
 
@@ -203,6 +203,10 @@ For brief 63d's stage B, which designs what of this survives a region crossing:
 5. **The elevator's jitter (item 9)** is not in this design: the region lifts the avatar with each 0.3 m step within one physics step (D5). It comes from a platform placed 0.3 m at a time with no speed every 0.2 s and from the separate update timing of the platform and the avatar. Recommended: nothing in 10.0; a later look compares a viewer on the elevator in Halcyon and in Second Life (`halcyon-wire`), and the seed's elevator could move by a smooth method. The owner decides whether that is wanted.
 6. **The hold threshold is per physics step** (a solver guard): a hit whose impulse is within the grip over 15 ms (about 7.2 N s for a 70 kg avatar, a 1 kg ball at 5.7 m/s) does not move a still avatar, where a real person would move a few millimetres.
 7. **Unsourced numbers used**: the shoes' row of physics/0007 item 2 (0.7, 0.6, restitution 0.15), now also the avatar's resistance to hits and presses, its hold on slopes (atan 0.648 = 32.9 degrees on the terrain) and its slide.
+
+### The owner's answers (2026-11-28)
+
+The owner accepted the record and took every recommendation of "For the owner": (1) a ground-sitter is held against prims and `llPushObject` as well as slopes and avatars; (2) walking up a slope that cannot be stood on stays, with the slide at the real rate; (3) the avatar-on-avatar rule is the passive sliding grip; (4) in Part 2 the seed's box stack gets boxes a person can topple, measured before the walk card says what a good look is; (5) the elevator's jitter is not in this design and nothing is built for it in 10.0; (6) and (7) are noted as stated.
 
 ## Consequences
 
