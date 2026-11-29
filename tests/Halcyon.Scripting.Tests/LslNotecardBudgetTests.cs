@@ -230,7 +230,7 @@ namespace Halcyon.Scripting.Tests
                 if (i % 2 == 0)
                     api.llFindNotecardTextCount("card", Slow, new LSLList());
                 else
-                    api.llFindNotecardTextSync("card", Slow, 0, 64, new LSLList());
+                    api.llFindNotecardTextSync("card", Slow, 100000, 64, new LSLList());   // skipping matches uses the whole budget, as a count does (64 matches alone take 30 to 80 ms)
                 if (Say.Debug.Any(m => m.Contains("too many calls")))
                     return served;
                 served++;
