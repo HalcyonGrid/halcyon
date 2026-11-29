@@ -367,11 +367,31 @@ namespace Halcyon.Physics
         }
 
         /// <summary>
-        /// Everything a shape meets when moved along a displacement, nearest first, at its fractions of the displacement. NOT BUILT YET (the red commit of brief 113's probe).
+        /// Everything a shape meets when moved from a position and rotation along a displacement (a swept test, so a wall of any thickness is met), nearest first: a hit's
+        /// <see cref="ShapeCastResult.Fraction"/> is how far along the displacement the shape first touches (0 for a body it already overlaps, such as the avatar's own inner body, which
+        /// the caller leaves out). A body appears once per sub-shape hit. Back faces count, as in <see cref="Overlap"/>.
         /// </summary>
         public bool CastShape(Shape shape, Vector3 position, Quaternion rotation, Vector3 displacement, ICollection<ShapeCastResult> results)
         {
-            throw new NotImplementedException();
+            ShapeCastSettings settings = new ShapeCastSettings
+            {
+                ActiveEdgeMode = ActiveEdgeMode.CollideWithAll,
+                CollectFacesMode = CollectFacesMode.NoFaces,
+                CollisionTolerance = Foundation.DefaultCollisionTolerance,
+                PenetrationTolerance = Foundation.DefaultPenetrationTolerance,
+                BackFaceModeTriangles = BackFaceMode.CollideWithBackFaces,
+                BackFaceModeConvex = BackFaceMode.CollideWithBackFaces,
+                UseShrunkenShapeAndConvexRadius = false,
+                ReturnDeepestPoint = false,
+            };
+
+            Matrix4x4 transform = Matrix4x4.CreateFromQuaternion(rotation) * Matrix4x4.CreateTranslation(position);
+            // JoltPhysicsSharp 2.23 transposes the matrix on this call path too, as on CollideShape (see Overlap): without the transpose a sweep starts at the origin. The test
+            // CastShapeFindsWhatIsInTheWayAtTheRightFraction fails if a later version of the binding changes this.
+            transform = Matrix4x4.Transpose(transform);
+            Vector3 offset = Vector3.Zero;
+
+            return System.NarrowPhaseQuery.CastShape(shape, ref transform, ref displacement, settings, ref offset, CollisionCollectorType.AllHitSorted, results);
         }
 
         // CompoundShape queries that JoltPhysicsSharp 2.23 does not wrap; libjoltc exports them.
