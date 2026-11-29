@@ -774,7 +774,14 @@ namespace Halcyon.Physics
         public bool GroundSitHeld
         {
             get { return _groundSitHeld; }
-            set { _groundSitHeld = value; }
+            set
+            {
+                bool sat = value && !_groundSitHeld;
+                _groundSitHeld = value;
+
+                // An avatar that sits while it slides stops where it is: the hold is against anything that would move it, the velocity it had included.
+                if (sat) ClearCarriedVelocity();
+            }
         }
 
         private volatile bool _groundSitHeld;
@@ -941,7 +948,7 @@ namespace Halcyon.Physics
             HoldOrSlideOnSlope(secondsSinceLastSync);
 
             LibreMetaverse.Vector3 cforces = _cForcesAreLocal ? _cForces * _rotation : _cForces;
-            cforces = cforces.WithZ(0);
+            cforces = _groundSitHeld ? LibreMetaverse.Vector3.Zero : cforces.WithZ(0);
 
             LibreMetaverse.Vector3 vCombined = LimitSpeed(ApplyAirBrakes(_vGravity + _vForces + cforces + this.CommandVelocity)) * secondsSinceLastSync;
             //m_log.DebugFormat("[CHAR]: vGrav: {0}, vForces: {1}, cForces: {2}, vTarget {3}", _vGravity, _vForces, cforces, this.VTargetWithRunAndRamp);
@@ -1613,7 +1620,7 @@ namespace Halcyon.Physics
         private void SetVelocityAndRequestTerseUpdate(float secondsSinceLastSync, LibreMetaverse.Vector3 achievedShortfall, bool onGround)
         {
             LibreMetaverse.Vector3 cforces = _cForcesAreLocal ? _cForces * _rotation : _cForces;
-            cforces = cforces.WithZ(0);
+            cforces = _groundSitHeld ? LibreMetaverse.Vector3.Zero : cforces.WithZ(0);
 
             LibreMetaverse.Vector3 oldVelocity = _velocity;
             _velocity = LimitSpeed(ApplyAirBrakes(_vGravity + _vForces + cforces + this.CommandVelocity)) + achievedShortfall;
@@ -2013,8 +2020,9 @@ namespace Halcyon.Physics
             // every way a force or an impulse reaches the avatar comes through here: held to the speed limit, as what it adds up to is (the moves below)
             Force = LimitSpeed(Force / _mass);
 
-            // A ground-sitter is held: nothing pushes it (a prim's hit, llPushObject, another avatar). A constant force is the attachment's script's own and is not an impulse.
-            if (_groundSitHeld && (type == ForceType.GlobalLinearImpulse || type == ForceType.LocalLinearImpulse)) return;
+            // A ground-sitter is held against everything (the owner's decision of 2026-11-28): no impulse and no constant force moves it, whoever sends it, a prim's hit, `llPushObject`, another avatar or the
+            // sitter's own attachment (`llApplyImpulse`, `llSetForce`). A constant force it already had waits, ignored while it sits.
+            if (_groundSitHeld) return;
 
             switch (type)
             {

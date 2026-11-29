@@ -140,6 +140,25 @@ namespace Halcyon.Physics.Tests
             Assert.That(Where(avatar).X - start.X, Is.GreaterThan(0.5f), "standing up it is moved by a push again");
         }
 
+        /// <summary>A ground-sitter is held against every force that is sent to it, the sitter's own attachment's (llApplyImpulse, llSetForce) included, and one that sits while it slides stops where it is.</summary>
+        [Test]
+        public void AGroundSitterIsHeldAgainstEveryForceAndStopsWhereItSat()
+        {
+            JoltCharacter avatar = StandAvatar(MiddleBody, 100f, 128f);
+            avatar.AddForce(new Vector3(6f * MiddleBody.mass, 0f, 0f), ForceType.GlobalLinearImpulse);
+            Seconds(0.1f);
+            avatar.GroundSitHeld = true;
+            Vector3 sat = Where(avatar);
+            Seconds(0.5f);
+            Assert.That(Where(avatar).X - sat.X, Is.LessThan(0.05f), "it stopped where it sat, not slid on");
+
+            avatar.AddForce(new Vector3(4f * MiddleBody.mass, 0f, 0f), ForceType.LocalLinearImpulse);
+            avatar.AddForce(new Vector3(600f, 0f, 0f), ForceType.ConstantGlobalLinearForce);
+            Seconds(1f);
+            Assert.That(Where(avatar).X - sat.X, Is.LessThan(0.05f), "no impulse and no constant force moves it");
+            Assert.That(HorizontalSpeed(avatar.Velocity), Is.LessThan(0.05f));
+        }
+
         /// <summary>
         /// An avatar walks up a slope that it cannot stand on (walking is allowed to 65 degrees) and slides back down it once it stops, at the real rate (the owner kept this, ADR physics/0008 "For the
         /// owner" 2): on the terrain at 40 degrees it climbs about 4 m in 3 s and slides back 2 m or more in the next 3.
