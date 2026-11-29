@@ -160,6 +160,11 @@ namespace Halcyon.Region.CoreModules.Avatar.Chat
             if (await PrefilterChat(sender, c))
                 return;
 
+            // The obsolete chat type 3 is a say, here and everywhere (owner decision on the review of handoff brief 110): it had no distance of its own, so a line of it reached every avatar of the region
+            // and of the co-hosted ones, and no listen heard it. It is made a say before anyone sees it, so the avatars, the listens and the relay all treat it as one.
+            if ((int)c.Type == 3)
+                c.Type = ChatTypeEnum.Say;
+
             // redistribute to interested subscribers
             Scene scene = (Scene)c.Scene;
             scene.EventManager.TriggerOnChatFromClient(sender, c);
@@ -182,6 +187,9 @@ namespace Halcyon.Region.CoreModules.Avatar.Chat
 
         public virtual void OnChatFromWorld(Object sender, OSChatMessage c)
         {
+            if ((int)c.Type == 3)
+                c.Type = ChatTypeEnum.Say;   // see OnChatFromClientInternal
+
             // to the neighbouring regions, on any channel but the debug channel: a listen there hears it as one here does
             RelayObjectChat(c);
 
@@ -342,6 +350,9 @@ namespace Halcyon.Region.CoreModules.Avatar.Chat
                                                   UUID fromAgentID, string fromName, UUID ownerID, ChatTypeEnum type,
                                                   string message, ChatSourceType src)
         {
+            if ((int)type == 3)
+                type = ChatTypeEnum.Say;   // a caller that did not go through the hooks above: still a say
+
             if ((presence.Scene.RegionInfo.RegionLocX != ((uint)regionPos.X) / Constants.RegionSize) ||
                 (presence.Scene.RegionInfo.RegionLocY != ((uint)regionPos.Y) / Constants.RegionSize))
             {   // Different region?
@@ -592,7 +603,7 @@ namespace Halcyon.Region.CoreModules.Avatar.Chat
         /// </summary>
         private void DeliverRelayed(Scene target, ChatRelayMessage message)
         {
-            ChatTypeEnum type = message.Type == 3 ? ChatTypeEnum.Say : (ChatTypeEnum)message.Type;   // the obsolete say has no distance of its own: it is a say
+            ChatTypeEnum type = message.Type == 3 ? ChatTypeEnum.Say : (ChatTypeEnum)message.Type;   // a sender that still writes the obsolete type: a say
             Vector3 origin = new Vector3(target.RegionInfo.RegionLocX * (float)Constants.RegionSize, target.RegionInfo.RegionLocY * (float)Constants.RegionSize, 0f);
             Vector3 position = new Vector3((float)(message.X - origin.X), (float)(message.Y - origin.Y), (float)message.Z);
             UUID id = message.IdKey, owner = message.OwnerKey, destination = message.DestinationKey;

@@ -71,6 +71,52 @@ namespace Halcyon.Scripting.Tests
             Assert.That(listener.ChatLines.Count, Is.EqualTo(heard ? 1 : 0));
         }
 
+        // The obsolete chat type 3 is a say, everywhere (owner decision on the review of brief 110, finding 5): it had no distance of its own, and reached every avatar of a region and of the co-hosted ones.
+
+        [TestCase(10f, 250f, false)]   // speaker 10 m inside the west region, listener 250 m inside the east one: 496 m apart
+        [TestCase(251f, 20f, true)]    // 5 + 20 = 25 m
+        public void TheObsoleteTypeIsASayForAnAvatarInANeighbouringRegionOfTheSameProcess(float speakerX, float listenerX, bool heard)
+        {
+            using ChatProcess process = new ChatProcess((1000, 1000), (1001, 1000));
+            MockClientAPI speaker = process.AddAvatar(process.Scenes[0], new Vector3(speakerX, 128f, 30f), "Sally Speaker");
+            MockClientAPI listener = process.AddAvatar(process.Scenes[1], new Vector3(listenerX, 128f, 30f), "Lena Listener");
+
+            process.AvatarSays(speaker, "old kind of say", (ChatTypeEnum)3);
+
+            Assert.That(listener.ChatLines.Count, Is.EqualTo(heard ? 1 : 0));
+            if (heard)
+                Assert.That(listener.ChatLines[0].Type, Is.EqualTo((byte)ChatTypeEnum.Say), "and it is shown as a say");
+        }
+
+        [Test]
+        public void TheObsoleteTypeIsASayInOneRegionToo()
+        {
+            using ChatProcess process = new ChatProcess((1000, 1000));
+            MockClientAPI speaker = process.AddAvatar(new Vector3(20f, 128f, 30f));
+            MockClientAPI near = process.AddAvatar(new Vector3(40f, 128f, 30f));
+            MockClientAPI far = process.AddAvatar(new Vector3(200f, 128f, 30f));
+
+            process.AvatarSays(speaker, "old kind of say", (ChatTypeEnum)3);
+
+            Assert.That(near.ChatLines.Count, Is.EqualTo(1));
+            Assert.That(far.ChatLines, Is.Empty);
+        }
+
+        [Test]
+        public void ALineOfTheObsoleteTypeIsHeardByAListenAsASay()
+        {
+            using ChatProcess process = new ChatProcess((1000, 1000));
+            MockClientAPI speaker = process.AddAvatar(new Vector3(20f, 128f, 30f), "Sally Speaker");
+            SceneObjectPart near = process.AddPrim(new Vector3(40f, 128f, 30f), "Near");
+            SceneObjectPart far = process.AddPrim(new Vector3(200f, 128f, 30f), "Far");
+            process.AddListen(process.Scene, near, 0);
+            process.AddListen(process.Scene, far, 0);
+
+            process.AvatarSays(speaker, "old kind of say", (ChatTypeEnum)3);
+
+            Assert.That(process.HeardBy(process.Scene).Count, Is.EqualTo(1), "the listen in say range heard it, the one 180 m away did not");
+        }
+
         [Test]
         public void TypingAndTheDebugChannelStayInTheirRegion()
         {

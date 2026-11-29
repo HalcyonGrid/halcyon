@@ -106,7 +106,7 @@ see an avatar across a border; `llRegionSay` on channel 0 is refused).
 
 **How far.** A line goes to each neighbouring region whose square is within the distance of its kind of the speaker, measured in the plane: a speaker near a corner reaches up to three neighbours. **A distance larger than a
 region's width still reaches only the eight regions around the speaker's**, never a region two away (with `[Chat] say_distance = 600` a say reaches the regions around the speaker's, and not a region two away). The receiving region applies its own
-distances to its own avatars and listens. Distances: [configuration.md](configuration.md#chat).
+distances to its own avatars and listens. The obsolete chat type 3 is a say (it used to have no range at all). Distances: [configuration.md](configuration.md#chat).
 
 **How.** In the same process the regions already heard each other's avatars (nothing is sent; a neighbouring region's listens now hear it as well, directly). To a neighbour in another process the sending region puts the line on an
 ordered queue for that neighbour (256 lines; when it is full the oldest is dropped and counted) and sends one `POST /chat/` per line, in order ([security.md](security.md#chat-relayed-between-regions-handoff-brief-110) has the
