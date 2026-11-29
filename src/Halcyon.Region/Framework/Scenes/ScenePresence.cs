@@ -743,6 +743,7 @@ namespace Halcyon.Region.Framework.Scenes
                         if (posForced && pa != null) // in case it changed
                         {
                             pa.Position = pos;
+                            pa.ClearCarriedVelocity();     // put back by fiat: the momentum does not go with it
                         }
                     }
                 }
@@ -4174,6 +4175,7 @@ namespace Halcyon.Region.Framework.Scenes
                                                     pos.X + 3 * fix[0],
                                                     pos.Y + 3 * fix[1],
                                                     pos.Z);
+                    PhysicsActor.ClearCarriedVelocity();     // bounced back from an edge with no neighbour: as a teleport
                 }
             }
 
