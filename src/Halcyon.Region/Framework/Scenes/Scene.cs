@@ -3134,6 +3134,9 @@ namespace Halcyon.Region.Framework.Scenes
                 return false;
             }
 
+            // The scripts' programs are got ready while the rest of the arrival runs (handoff brief 109): the engine starts reading and compiling them now, and the load that follows the object being added finds them.
+            EventManager.TriggerPrepareScriptPrograms(newObject);
+
             string reason = "error";
             // Check this *before* calling TriggerIncomingAvatarsOnGroup
             if (!this.AuthorizeUserObject(newObject, avatars, out reason))
