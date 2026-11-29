@@ -598,43 +598,6 @@ The record's table (item 10), with what is measured on this branch. "Today" is t
 58. **Falling.** Fall from a few hundred metres (a prim platform at 500 m, step off). *Expect:* a speed that climbs and settles near 58 m/s at the ground, not 55; a jump or a fall of a few metres is not slowed
     noticeably; flying and walking feel nothing. *Tune:* `ApplyFallingDrag` in `JoltCharacter.cs`.
 
-## Realistic physics: the avatar is a body in the world (brief 79d, ADR physics/0008)
-
-An avatar is a body that physical things push, that keeps its momentum in the air and that friction holds. The design is [physics/adr/0008](physics/adr/0008-the-avatar-is-a-body-in-the-world.md) (its numbers are from the spikes
-of its part 1); what a script and a person see is in [upgrading.md](upgrading.md#lsl-behaviour-changes-realistic-physics-the-avatar-is-a-body-in-the-world-handoff-brief-79d). Checks 18 to 20 above describe the avatar before this where they disagree.
-
-### How far Second Life is from reality: the avatar in the world
-
-| Quantity | Second Life | Real world | Halcyon today (before this change) | Halcyon after |
-| --- | --- | --- | --- | --- |
-| A physical thing hits a person | an object pushes an avatar (seen by the owner 2026-11-27; not measured) | the exchange of momentum with both masses | nothing moves the avatar; the object bounces as off a wall | **(1 + e) m_p v / (m_p + m_a)** along the hit: 0.8 m/s for a 10 kg box at 5 m/s, 1.5 m/s for a 100 kg box at 2 m/s (70 kg avatar), then the foot's friction |
-| A thing pressed into a person | not measured | holds up to the grip mu_s m g, about 400 to 550 N (unsourced) | never moves | **holds to 465 N at the middle sliders, pushed above it** |
-| Flight turned off at 15.36 m/s | not measured | ballistic, with drag | falls from rest (0 m across in 2 s) | **ballistic**: 14.6 m across and 5.2 m down in the first second (level); slides about 10 m on landing |
-| Run off a 3 m ledge at 3.14 m/s | not measured | 2.5 m beyond the edge (ballistic) | 2.65 m with the key held, straight down with it let go | **2.6 m either way** |
-| A still person on a slope | not measured | holds to atan(mu_s) of the pair | slides down every slope (0.26 m in 5 s at 10 degrees) | **holds to 32.9 degrees on the terrain, 30.6 on wood**; slides above at g (sin theta - mu_k cos theta) |
-| A person sitting on the ground | "sitting should lock me" (the owner's note) | held by friction | slides | **held** (slopes, avatars, prims, `llPushObject`) |
-| One avatar pushes another | not measured | by mass and grip | the other is displaced at the walker's speed whatever the masses | **by mass**: 2.8 m in 4 s for two of the middle sliders at a walk; a heavy avatar moves a light one, a light cannot move a heavy |
-
-### Checks
-
-63. **A thing hits you.** In the test world's region A, roll the physical ball (A 250, 144) into yourself from a few metres away, and push the 0.3 m boxes of the stack (A 140, 106) over onto yourself. In a build area, drop a
-    50 kg box on your head from 2 m. *Expect:* a small ball nudges you at most; a heavy thing (a 100 kg box, a crate) moves you along and you slide a short way to a stop (about 6 m/s^2 of deceleration, so about a body length for a
-    2 m/s hit); `llGetVel(llGetOwner())` in a script shows the speed; the thing does not bounce off as off a wall (a crate hardly slows); the box dropped on your head slides off and does not move you or knock you over. Walking
-    into a crate gives no backward kick. *Tune:* `JoltCharacter.ReceivePrimHit` and `JoltScene.NoteAvatarHit`.
-64. **Momentum in the air.** Fly at full speed and turn flight off (Fly button), letting go of every key; again climbing at 45 degrees; again diving. Run off the edge of a 3 m platform, and let go of the key as you leave it.
-    *Expect:* you carry on in the direction you were going and fall in an arc, not straight down; you slide on landing (about 10 m from a full-speed flight); a key held while you fall does not stop you, and landing with a key
-    held does not make a burst of speed; a key pressed in mid-air gives the walking speed. Fly into a heavy crate: it moves (a 300 kg one at about 3.5 m/s); a walk or a run into the same crate moves it by the foot's grip only.
-    *Tune:* `JoltCharacter.CarryMomentumIntoTheAir`, `KickOrRideOnPrim`.
-65. **Slopes and the ground sit.** Stand still on the mesh ramp (A 205, 150: about 20 degrees) and on a box tilted 40 degrees that you build; stand still on terrain you raise to 40 degrees. Sit on the ground (the Sit on
-    Ground button) on each and have a script `llPushObject` you, and have the box of check 63 hit you. *Expect:* standing, you hold on the ramp and slide on the 40 degree surfaces (a walk up still works, and you slide back when you stop;
-    the crouch while sliding is the viewer's animation and should go when the slide stops); sitting on the ground you do not move on any of them and `llPushObject` and the box do nothing. Standing on a moving large prim you
-    are carried at once. *Tune:* `JoltCharacter.HoldOrSlideOnSlope`.
-66. **Avatars and avatars, by mass.** With the bot partner (B 107, 124; `/7018 make`, `/7018 walk at me`, `/7018 stand`): walk into it standing still: it is pushed along at a walk; with a key held on it (it walks at you) it holds;
-    run into it: it is pushed along faster. Sit it on the ground: nothing moves it. With two accounts of different builds (the lightest and the heaviest shapes): the heavy one pushes the light one easily and the light cannot move
-    the heavy one. *Tune:* `JoltCharacter.ShovedBy`.
-67. **Flying near the ground.** Fly a metre above the ground at full speed, brushing it (move the camera down), skim a low prim and fly along a wall. *Expect:* you stay flying (the flying pose does not drop to a standing
-    one); press the down key close to the ground and slow: you land. *Tune:* nothing: flight is the viewer's fly control.
-
 ## Large link sets and the 256-hull cap (brief 85)
 
 Halcyon announces no limit on the prims of a link set and refuses no link: the limit is the viewer's own (10000 prims outside Second Life), and what a large set costs. The cost of making it is
@@ -669,3 +632,40 @@ The seed world's ride platform ([crossings.md](crossings.md#riding-a-platform-ac
     **(b) Stand.** Right-click it, Touch (or say `/7062 go`), step onto its middle within 5 s and stand still: the same trip. *Expect:* **seated**, the platform keeps its speed through the border (2 m/s) with no stop and no catch-up, and you stay on the seat; **standing**, you ride across with it, with no wall, no fall and no step
     back at the border. *Known before the first run (brief 63d):* standing, an avatar crosses by its own position and the platform by its own, and the avatar loses its carried speed on its first move in the region entered, so it is left standing on the boundary; seated, a short jerk was seen once. **Record** what you see, which
     of the two, and in which direction (east or west). **Compare** with the same ride in Second Life if you can. *Tune:* nothing yet: the design is stage B of brief 63d. *Speed and travel:* the platform's description, `<speed m/s, travel m, round trips>`, in the Edit floater.
+
+## Realistic physics: the avatar is a body in the world (brief 79d, ADR physics/0008)
+
+An avatar is a body that physical things push, that keeps its momentum in the air and that friction holds. The design is [physics/adr/0008](physics/adr/0008-the-avatar-is-a-body-in-the-world.md) (its numbers are from the spikes
+of its part 1); what a script and a person see is in [upgrading.md](upgrading.md#lsl-behaviour-changes-realistic-physics-the-avatar-is-a-body-in-the-world-handoff-brief-79d). Checks 18 to 20 above describe the avatar before this where they disagree.
+
+### How far Second Life is from reality: the avatar in the world
+
+| Quantity | Second Life | Real world | Halcyon today (before this change) | Halcyon after |
+| --- | --- | --- | --- | --- |
+| A physical thing hits a person | an object pushes an avatar (seen by the owner 2026-11-27; not measured) | the exchange of momentum with both masses | nothing moves the avatar; the object bounces as off a wall | **(1 + e) m_p v / (m_p + m_a)** along the hit: 0.8 m/s for a 10 kg box at 5 m/s, 1.5 m/s for a 100 kg box at 2 m/s (70 kg avatar), then the foot's friction |
+| A thing pressed into a person | not measured | holds up to the grip mu_s m g, about 400 to 550 N (unsourced) | never moves | **holds to 465 N at the middle sliders, pushed above it** |
+| Flight turned off at 15.36 m/s | not measured | ballistic, with drag | falls from rest (0 m across in 2 s) | **ballistic**: 14.6 m across and 5.2 m down in the first second (level); slides about 10 m on landing |
+| Run off a 3 m ledge at 3.14 m/s | not measured | 2.5 m beyond the edge (ballistic) | 2.65 m with the key held, straight down with it let go | **2.6 m either way** |
+| A still person on a slope | not measured | holds to atan(mu_s) of the pair | slides down every slope (0.26 m in 5 s at 10 degrees) | **holds to 32.9 degrees on the terrain, 30.6 on wood**; slides above at g (sin theta - mu_k cos theta) |
+| A person sitting on the ground | "sitting should lock me" (the owner's note) | held by friction | slides | **held** (slopes, avatars, prims, `llPushObject`) |
+| One avatar pushes another | not measured | by mass and grip | the other is displaced at the walker's speed whatever the masses | **by mass**: 2.8 m in 4 s for two of the middle sliders at a walk; a heavy avatar moves a light one, a light cannot move a heavy |
+
+### Checks
+
+63. **A thing hits you.** In the test world's region A, roll the physical ball (A 250, 144) into yourself from a few metres away, and push the 0.3 m boxes of the stack (A 140, 106) over onto yourself. In a build area, drop a
+    50 kg box on your head from 2 m. *Expect:* a small ball nudges you at most; a heavy thing (a 100 kg box, a crate) moves you along and you slide a short way to a stop (about 6 m/s^2 of deceleration: a hit of 1.5 to 2 m/s slides you 0.2 to 0.35 m, a few
+    steps' worth of a stagger rather than a body length); `llGetVel(llGetOwner())` in a script shows the speed; the thing does not bounce off as off a wall (a crate hardly slows); the box dropped on your head slides off and does not move you or knock you over. Walking
+    into a crate gives no backward kick. *Tune:* `JoltCharacter.ReceivePrimHit` and `JoltScene.NoteAvatarHit`.
+64. **Momentum in the air.** Fly at full speed and turn flight off (Fly button), letting go of every key; again climbing at 45 degrees; again diving. Run off the edge of a 3 m platform, and let go of the key as you leave it.
+    *Expect:* you carry on in the direction you were going and fall in an arc, not straight down; you slide on landing (about 10 m from a full-speed flight); a key held while you fall does not stop you, and landing with a key
+    held does not make a burst of speed; a key pressed in mid-air gives the walking speed. Fly into a heavy crate: it moves (a 300 kg one at about 3.5 m/s); a walk or a run into the same crate moves it by the foot's grip only.
+    *Tune:* `JoltCharacter.CarryMomentumIntoTheAir`, `KickOrRideOnPrim`.
+65. **Slopes and the ground sit.** Stand still on the mesh ramp (A 205, 150: about 20 degrees) and on a box tilted 40 degrees that you build; stand still on terrain you raise to 40 degrees. Sit on the ground (the Sit on
+    Ground button) on each and have a script `llPushObject` you (with a real impulse, `<200,0,0>`), have an attachment of yours call `llApplyImpulse`, and have the box of check 63 hit you. *Expect:* standing, you hold on the ramp and slide on the 40 degree surfaces (a walk up still works, and you slide back when you stop;
+    the crouch while sliding is the viewer's animation and should go when the slide stops); sitting on the ground you do not move on any of them and `llPushObject`, your attachment's `llApplyImpulse` and the box do nothing. Standing on a moving large prim you
+    are carried at once. *Tune:* `JoltCharacter.HoldOrSlideOnSlope`.
+66. **Avatars and avatars, by mass.** With the bot partner (B 107, 124; `/7018 make`, `/7018 walk at me`, `/7018 stand`; it has no sit command): `/7018 stand` and walk into it: it is pushed along at a walk (it has no key down);
+    `/7018 walk at me` while you hold a key against it: it is braced (a key down) and holds, and so do you; run into it: it is pushed along faster. Sit on the ground yourself and have the bot walk into you: it does not move you. With two accounts of different builds (the lightest and the heaviest shapes): the heavy one pushes the light one easily and the light cannot move
+    the heavy one. *Tune:* `JoltCharacter.ShovedBy`.
+67. **Flying near the ground.** Fly a metre above the ground at full speed, brushing it (move the camera down), skim a low prim and fly along a wall. *Expect:* you stay flying (the flying pose does not drop to a standing
+    one); press the down key close to the ground and slow: you land. *Tune:* nothing: flight is the viewer's fly control.
