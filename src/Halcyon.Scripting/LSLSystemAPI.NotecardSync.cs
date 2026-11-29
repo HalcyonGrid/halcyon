@@ -31,7 +31,12 @@ namespace Halcyon.Scripting
         private const int NotecardSearchMaxMatches = 64;
 
         private const int NotecardPatternCodePoints = 1024;
-        private static readonly TimeSpan NotecardSearchBudget = TimeSpan.FromMilliseconds(250);
+        /// <summary>The time one search call may take (a test sets a shorter one).</summary>
+        internal TimeSpan NotecardSearchBudget { get; set; } = TimeSpan.FromMilliseconds(250);
+
+        /// <summary>The most matches <c>llFindNotecardTextCount</c> counts (a test sets a smaller one).</summary>
+        internal int NotecardCountMaxMatches { get; set; } = 100_000;
+
         private static readonly TimeSpan NotecardPatternTimeout = TimeSpan.FromMilliseconds(50);
 
         /// <summary>The asset of a notecard in this prim named by its name or given as a key; zero (with the error) when there is none.</summary>
