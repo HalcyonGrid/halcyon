@@ -943,7 +943,7 @@ namespace Halcyon.WireCompare.Leap
                     return;
                 }
 
-                if (scenario.Name == FlightCapture.Scenario && !await StartFlightCaptureAsync(cancellation).ConfigureAwait(false))
+                if (FlightCapture.IsCaptured(scenario.Name) && !await StartFlightCaptureAsync(cancellation).ConfigureAwait(false))
                     return;
 
                 for (int run = 1; run <= runs && !stop.IsCancellationRequested; run++)

@@ -12,6 +12,8 @@ namespace Halcyon.WireCompare.Tests
     [UnsupportedOSPlatform("windows")]
     public class FlightCaptureTests
     {
+        internal static readonly string[] LadderNames = { "fall-low", "fall-mid", "fall-high" };
+
         private const string Sample = "S,50,1,257,23,0,0,946,0,0,0,0,1000";
         private static readonly Guid Probe = Guid.Parse("d1945db6-b9fe-9292-f4cb-0ae06ea58d57");
         private static readonly Guid Other = Guid.Parse("e451b21d-baa2-425d-b7d2-ec2ddd6847a4");
@@ -70,6 +72,40 @@ namespace Halcyon.WireCompare.Tests
             Assert.That(Directory.GetFiles(h.Directory, "flight-sl-beta-*.txt"), Has.Length.EqualTo(1));
             Assert.That(h.Viewer.Requests.Count(IsChatSubscription), Is.EqualTo(1));
             Assert.That(h.Viewer.Requests.Any(r => r.Op is "move" or "fly" or "run"), Is.False);
+        }
+
+        [Test]
+        public async Task A_fall_ladder_scenario_saves_the_probes_ground_and_animation_list_rows_and_refuses_a_row_outside_them()
+        {
+            await using DriverHarness h = await DriverHarness.Start(v => v.Grid = "aditi");
+            await h.WaitForNotice("ready:");
+            h.Viewer.Wire("fall-low");
+            await h.WaitForNotice("flight captures go to flight-sl-beta-");
+            string file = Directory.GetFiles(h.Directory, "flight-sl-beta-*.txt").Single();
+
+            string rows = Sample + ";G,50,312;L,50,2408fe9e+aec4610c;L,100,;E,100,flight-off;A,100,Falling Down;";
+            Chat(h, "F36|1|1|begin|fall|still-0p5|1");
+            Chat(h, "F36|1|1|data|0|" + rows);
+            Chat(h, "F36|1|1|end|ok|1|1");
+            Chat(h, "F36|1|2|begin|fall|held-45|1");
+            Chat(h, "F36|1|2|data|0|" + Sample + ";L,50,2408fe9e-aec4610c;");
+            Chat(h, "F36|1|2|end|ok|1|1");
+            Chat(h, "F36|1|3|begin|fall|still-7p5|1");
+            Chat(h, "F36|1|3|data|0|" + Sample + ";");
+            Chat(h, "F36|1|3|end|ok|1|1");
+            Chat(h, "F36|1|4|begin|fall|held-3|1");
+            Chat(h, "F36|1|4|data|0|" + Sample + ";G,50,12.5;");
+            Chat(h, "F36|1|4|end|ok|1|1");
+            Chat(h, "F36|1|5|begin|fall|held-3|1");
+            Chat(h, "F36|1|5|data|0|" + Sample + ";");
+            Chat(h, "F36|1|5|end|ok|1|1");
+            await h.Viewer.WaitUntilAsync(() => h.Viewer.Notices.Count(n => n == "flight trial saved") == 2, "the two good trials' acknowledgements");
+
+            Assert.That(File.ReadAllLines(file), Is.EqualTo(new[]
+            {
+                "F36|1|1|begin|fall|still-0p5|1", "F36|1|1|data|0|" + rows, "F36|1|1|end|ok|1|1",
+                "F36|1|5|begin|fall|held-3|1", "F36|1|5|data|0|" + Sample + ";", "F36|1|5|end|ok|1|1",
+            }));
         }
 
         private static bool IsChatSubscription(FakeRequest request) => request.Op == "listen" && request.Data.TryGetValue("source", out object source) && Equals(source, "LLChat");

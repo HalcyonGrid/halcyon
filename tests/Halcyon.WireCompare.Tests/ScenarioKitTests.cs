@@ -23,7 +23,7 @@ namespace Halcyon.WireCompare.Tests
             return Path.GetFullPath(Path.Combine(Path.GetDirectoryName(thisFile), "..", "..", "tools", "Halcyon.WireCompare", "scenarios"));
         }
 
-        private static readonly string[] Expected = { "chat-im", "cross-region", "flight-movement", "idle-60", "inventory-rez", "login-cold", "login-warm", "sit-stand", "tp-short", "walk-flat", "walk-wall" };
+        private static readonly string[] Expected = { "chat-im", "cross-region", "fall-high", "fall-low", "fall-mid", "flight-movement", "idle-60", "inventory-rez", "login-cold", "login-warm", "sit-stand", "tp-short", "walk-flat", "walk-wall" };
 
         [Test]
         public void The_kit_holds_the_scenarios_the_decision_names_and_the_files_are_the_embedded_ones()
@@ -72,6 +72,45 @@ namespace Halcyon.WireCompare.Tests
                 }
             }
             Assert.That(trials, Is.EqualTo(6));
+        }
+
+        [Test]
+        public void The_fall_ladder_is_every_rung_three_times_with_a_held_drop_on_every_other_rung_and_each_drop_is_confirmed_and_marked()
+        {
+            string[] rungs = { "0p5", "1", "1p5", "2", "3", "4", "6", "8", "12", "16", "20", "30", "45" };
+            List<string> marks = new List<string>();
+            foreach (string name in FlightCaptureTests.LadderNames)
+            {
+                ScenarioFile scenario = ScenarioKit.Find(name);
+                bool confirmed = false;
+                string last = null;
+                for (int i = 0; i < scenario.Steps.Count; i++)
+                {
+                    ScenarioStep step = scenario.Steps[i];
+                    if (step.Op == "hand")
+                        confirmed = true;
+                    else if (step.Op == "mark")
+                    {
+                        Assert.That(confirmed, Is.True, "the owner confirms the hover before " + step.Name);
+                        confirmed = false;
+                        Assert.That(scenario.Steps[i + 1].Op, Is.EqualTo("wait"), "the probe's 1.25 s of preparation and its start cue");
+                        Assert.That(scenario.Steps[i + 2].Op, Is.EqualTo("fly"));
+                        Assert.That(scenario.Steps[i + 2].On, Is.False, "the drop is a flight-off from a hover, never a walk off a platform");
+                        marks.Add(step.Name);
+                        last = step.Name;
+                    }
+                    else if (step.Op == "move")
+                        Assert.That(last, Does.Contain("-held-"), "a key goes down only in a held drop");
+                }
+            }
+
+            foreach (string rung in rungs)
+            {
+                Assert.That(marks.Where(m => m.StartsWith("f36-fall-" + rung + "-still-", StringComparison.Ordinal)), Is.EqualTo(new[] { "f36-fall-" + rung + "-still-1", "f36-fall-" + rung + "-still-2", "f36-fall-" + rung + "-still-3" }), rung);
+                Assert.That(marks.Where(m => m.StartsWith("f36-fall-" + rung + "-held-", StringComparison.Ordinal)), Is.EqualTo(Array.IndexOf(rungs, rung) % 2 == 0 ? new[] { "f36-fall-" + rung + "-held-1" } : new string[0]), rung);
+            }
+
+            Assert.That(marks, Has.Count.EqualTo(13 * 3 + 7));
         }
 
         [TestCaseSource(nameof(Expected))]

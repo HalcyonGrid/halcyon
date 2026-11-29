@@ -570,6 +570,9 @@ every marker of the steps in order, a key twice in any object of the file (the d
 | --- | --- | --- | --- | --- | --- |
 | `chat-im` | 60 | warm | yes | no | none |
 | `cross-region` | 40 | warm | no | yes | none |
+| `fall-high` | 249 | warm | no | yes | none |
+| `fall-low` | 196 | warm | no | yes | none |
+| `fall-mid` | 196 | warm | no | yes | none |
 | `flight-movement` | 105 | warm | no | yes | none |
 | `idle-60` | 70 | warm | no | no | none |
 | `inventory-rez` | 60 | warm | no | no | none |
@@ -585,6 +588,8 @@ a straight walk out and back; `walk-wall` walks into the course wall, holds forw
 takes it down; `cross-region` walks over a region border along a fixed line. `walk-wall`, `walk-flat` and `idle-60` switch the viewer's per-update record on first and off last (so they need the patch, and fill the report's Viewer updates section); a hand-run of them has no record. Each file's `look_at` says which sections of the report to read first for it. A phase of a login or a teleport is named `login-...` or `tp-...` so that the comparer compares the order of its messages.
 
 `flight-movement` supplies timed movement for the owner runbook's Card 36 LSL attachment. On the patched viewer launched through `halcyon-wire viewer`, type `/wire flight-movement`. The driver waits for `/wire next` after you clear each runway or drop area. It then sends a marker to start the attachment's measurements and carries out the timed inputs. Keep each run inside one region. The driver saves complete attachment records to `flight-<grid>-<suffix>.txt` in `--dir`, mode 0600, and announces the file and each saved trial in the viewer. Capture continues for the guided trials in the same viewer session. `/wire flight-capture` starts the same capture for a guided-only session. The attachment supplies the measurements directly, so the scenario can run without `halcyon-wire run` or a packet capture.
+
+`fall-low`, `fall-mid` and `fall-high` are the fall ladder (the owner runbook's Card 39) for the same attachment: each rung from 0.5 to 45 m is dropped three times from a hover with flight turned off and no key held, and on every other rung once more with the forward key held from a quarter of a second before touchdown, 46 drops in three scenarios of at most 100 steps each. The owner hovers at each rung by hand and confirms with `/wire next`; the driver sends the marker, waits for the probe's start cue and turns flight off. The attachment's rows for these drops add the height above the surface and the list of every animation playing, as the first eight hexadecimal digits of each id, to the rows of Card 36; the capture saves them to the same file with the same checks. A packet capture of the run (`halcyon-wire run`) adds what the simulator told the viewer (`AvatarAnimation`), by built-in animation name, with its time.
 
 ### The step vocabulary
 

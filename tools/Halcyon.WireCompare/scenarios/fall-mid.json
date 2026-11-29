@@ -1,0 +1,344 @@
+{
+  "name": "fall-mid",
+  "purpose": "A fall ladder for the owner's Card 39: from each rung of 3, 4, 6, 8 m the avatar turns flight off from a hover and the Card 36 probe records every animation it is playing, its height and speed to the landing and after; three drops with no key per rung, and one with the forward key held at touchdown on some rungs. The driver holds the keys; the owner hovers at each rung by hand.",
+  "grids": [
+    "halcyon",
+    "sl"
+  ],
+  "duration_seconds": 196,
+  "cache": "warm",
+  "second_avatar": false,
+  "leaves_test_space": true,
+  "space": null,
+  "course": [],
+  "viewer_settings": {},
+  "prerequisites": [
+    "Wear the Card 36 flight probe (the script of Card 39) and let it report ready. Disable animation overriders and flight assists. Use the same viewer and settings on both grids.",
+    "This course leaves the usual 10 m test space: the drops are straight down from a hover, over clear and level ground or a broad solid prim, inside one region. Before each confirmation check the landing area and wait for the previous probe end line."
+  ],
+  "steps": [
+    {
+      "op": "hand",
+      "text": "Rung 3 m, no key, drop 1 of 3: hover with feet 3 m above clear ground (/36036 height reads it), hands off. Confirm with /wire next or end with /wire stop.",
+      "timeout_seconds": 300
+    },
+    {
+      "op": "mark",
+      "name": "f36-fall-3-still-1"
+    },
+    {
+      "op": "wait",
+      "seconds": 2.25
+    },
+    {
+      "op": "fly",
+      "on": false
+    },
+    {
+      "op": "wait",
+      "seconds": 11
+    },
+    {
+      "op": "hand",
+      "text": "Rung 3 m, no key, drop 2 of 3: hover with feet 3 m above clear ground (/36036 height reads it), hands off. Confirm with /wire next or end with /wire stop.",
+      "timeout_seconds": 300
+    },
+    {
+      "op": "mark",
+      "name": "f36-fall-3-still-2"
+    },
+    {
+      "op": "wait",
+      "seconds": 2.25
+    },
+    {
+      "op": "fly",
+      "on": false
+    },
+    {
+      "op": "wait",
+      "seconds": 11
+    },
+    {
+      "op": "hand",
+      "text": "Rung 3 m, no key, drop 3 of 3: hover with feet 3 m above clear ground (/36036 height reads it), hands off. Confirm with /wire next or end with /wire stop.",
+      "timeout_seconds": 300
+    },
+    {
+      "op": "mark",
+      "name": "f36-fall-3-still-3"
+    },
+    {
+      "op": "wait",
+      "seconds": 2.25
+    },
+    {
+      "op": "fly",
+      "on": false
+    },
+    {
+      "op": "wait",
+      "seconds": 11
+    },
+    {
+      "op": "hand",
+      "text": "Rung 3 m, key held at touchdown: hover with feet 3 m above clear ground (/36036 height reads it); the driver holds forward before landing. Confirm with /wire next or end with /wire stop.",
+      "timeout_seconds": 300
+    },
+    {
+      "op": "mark",
+      "name": "f36-fall-3-held-1"
+    },
+    {
+      "op": "wait",
+      "seconds": 2.25
+    },
+    {
+      "op": "fly",
+      "on": false
+    },
+    {
+      "op": "wait",
+      "seconds": 0.48
+    },
+    {
+      "op": "move",
+      "at": 1,
+      "seconds": 1.5
+    },
+    {
+      "op": "wait",
+      "seconds": 9.02
+    },
+    {
+      "op": "hand",
+      "text": "Rung 4 m, no key, drop 1 of 3: hover with feet 4 m above clear ground (/36036 height reads it), hands off. Confirm with /wire next or end with /wire stop.",
+      "timeout_seconds": 300
+    },
+    {
+      "op": "mark",
+      "name": "f36-fall-4-still-1"
+    },
+    {
+      "op": "wait",
+      "seconds": 2.25
+    },
+    {
+      "op": "fly",
+      "on": false
+    },
+    {
+      "op": "wait",
+      "seconds": 11
+    },
+    {
+      "op": "hand",
+      "text": "Rung 4 m, no key, drop 2 of 3: hover with feet 4 m above clear ground (/36036 height reads it), hands off. Confirm with /wire next or end with /wire stop.",
+      "timeout_seconds": 300
+    },
+    {
+      "op": "mark",
+      "name": "f36-fall-4-still-2"
+    },
+    {
+      "op": "wait",
+      "seconds": 2.25
+    },
+    {
+      "op": "fly",
+      "on": false
+    },
+    {
+      "op": "wait",
+      "seconds": 11
+    },
+    {
+      "op": "hand",
+      "text": "Rung 4 m, no key, drop 3 of 3: hover with feet 4 m above clear ground (/36036 height reads it), hands off. Confirm with /wire next or end with /wire stop.",
+      "timeout_seconds": 300
+    },
+    {
+      "op": "mark",
+      "name": "f36-fall-4-still-3"
+    },
+    {
+      "op": "wait",
+      "seconds": 2.25
+    },
+    {
+      "op": "fly",
+      "on": false
+    },
+    {
+      "op": "wait",
+      "seconds": 11
+    },
+    {
+      "op": "hand",
+      "text": "Rung 6 m, no key, drop 1 of 3: hover with feet 6 m above clear ground (/36036 height reads it), hands off. Confirm with /wire next or end with /wire stop.",
+      "timeout_seconds": 300
+    },
+    {
+      "op": "mark",
+      "name": "f36-fall-6-still-1"
+    },
+    {
+      "op": "wait",
+      "seconds": 2.25
+    },
+    {
+      "op": "fly",
+      "on": false
+    },
+    {
+      "op": "wait",
+      "seconds": 11
+    },
+    {
+      "op": "hand",
+      "text": "Rung 6 m, no key, drop 2 of 3: hover with feet 6 m above clear ground (/36036 height reads it), hands off. Confirm with /wire next or end with /wire stop.",
+      "timeout_seconds": 300
+    },
+    {
+      "op": "mark",
+      "name": "f36-fall-6-still-2"
+    },
+    {
+      "op": "wait",
+      "seconds": 2.25
+    },
+    {
+      "op": "fly",
+      "on": false
+    },
+    {
+      "op": "wait",
+      "seconds": 11
+    },
+    {
+      "op": "hand",
+      "text": "Rung 6 m, no key, drop 3 of 3: hover with feet 6 m above clear ground (/36036 height reads it), hands off. Confirm with /wire next or end with /wire stop.",
+      "timeout_seconds": 300
+    },
+    {
+      "op": "mark",
+      "name": "f36-fall-6-still-3"
+    },
+    {
+      "op": "wait",
+      "seconds": 2.25
+    },
+    {
+      "op": "fly",
+      "on": false
+    },
+    {
+      "op": "wait",
+      "seconds": 11
+    },
+    {
+      "op": "hand",
+      "text": "Rung 6 m, key held at touchdown: hover with feet 6 m above clear ground (/36036 height reads it); the driver holds forward before landing. Confirm with /wire next or end with /wire stop.",
+      "timeout_seconds": 300
+    },
+    {
+      "op": "mark",
+      "name": "f36-fall-6-held-1"
+    },
+    {
+      "op": "wait",
+      "seconds": 2.25
+    },
+    {
+      "op": "fly",
+      "on": false
+    },
+    {
+      "op": "wait",
+      "seconds": 0.81
+    },
+    {
+      "op": "move",
+      "at": 1,
+      "seconds": 1.5
+    },
+    {
+      "op": "wait",
+      "seconds": 8.69
+    },
+    {
+      "op": "hand",
+      "text": "Rung 8 m, no key, drop 1 of 3: hover with feet 8 m above clear ground (/36036 height reads it), hands off. Confirm with /wire next or end with /wire stop.",
+      "timeout_seconds": 300
+    },
+    {
+      "op": "mark",
+      "name": "f36-fall-8-still-1"
+    },
+    {
+      "op": "wait",
+      "seconds": 2.25
+    },
+    {
+      "op": "fly",
+      "on": false
+    },
+    {
+      "op": "wait",
+      "seconds": 11
+    },
+    {
+      "op": "hand",
+      "text": "Rung 8 m, no key, drop 2 of 3: hover with feet 8 m above clear ground (/36036 height reads it), hands off. Confirm with /wire next or end with /wire stop.",
+      "timeout_seconds": 300
+    },
+    {
+      "op": "mark",
+      "name": "f36-fall-8-still-2"
+    },
+    {
+      "op": "wait",
+      "seconds": 2.25
+    },
+    {
+      "op": "fly",
+      "on": false
+    },
+    {
+      "op": "wait",
+      "seconds": 11
+    },
+    {
+      "op": "hand",
+      "text": "Rung 8 m, no key, drop 3 of 3: hover with feet 8 m above clear ground (/36036 height reads it), hands off. Confirm with /wire next or end with /wire stop.",
+      "timeout_seconds": 300
+    },
+    {
+      "op": "mark",
+      "name": "f36-fall-8-still-3"
+    },
+    {
+      "op": "wait",
+      "seconds": 2.25
+    },
+    {
+      "op": "fly",
+      "on": false
+    },
+    {
+      "op": "wait",
+      "seconds": 11
+    }
+  ],
+  "manual": [
+    "Rung 3 m. Hover with your feet 3 m above clear ground (type /36036 height to read it). Type /7041 mark f36-fall-3-still-1, wait 2 s, switch flight off and touch nothing. Type /7041 mark f36-fall-3-still-2, wait 2 s, switch flight off and touch nothing. Type /7041 mark f36-fall-3-still-3, wait 2 s, switch flight off and touch nothing. Type /7041 mark f36-fall-3-held-1, wait 2 s, switch flight off and touch nothing; then hold forward from about a quarter of a second before you land for 1.5 s.",
+    "Rung 4 m. Hover with your feet 4 m above clear ground (type /36036 height to read it). Type /7041 mark f36-fall-4-still-1, wait 2 s, switch flight off and touch nothing. Type /7041 mark f36-fall-4-still-2, wait 2 s, switch flight off and touch nothing. Type /7041 mark f36-fall-4-still-3, wait 2 s, switch flight off and touch nothing.",
+    "Rung 6 m. Hover with your feet 6 m above clear ground (type /36036 height to read it). Type /7041 mark f36-fall-6-still-1, wait 2 s, switch flight off and touch nothing. Type /7041 mark f36-fall-6-still-2, wait 2 s, switch flight off and touch nothing. Type /7041 mark f36-fall-6-still-3, wait 2 s, switch flight off and touch nothing. Type /7041 mark f36-fall-6-held-1, wait 2 s, switch flight off and touch nothing; then hold forward from about a quarter of a second before you land for 1.5 s.",
+    "Rung 8 m. Hover with your feet 8 m above clear ground (type /36036 height to read it). Type /7041 mark f36-fall-8-still-1, wait 2 s, switch flight off and touch nothing. Type /7041 mark f36-fall-8-still-2, wait 2 s, switch flight off and touch nothing. Type /7041 mark f36-fall-8-still-3, wait 2 s, switch flight off and touch nothing."
+  ],
+  "look_at": [
+    "Own avatar",
+    "Input",
+    "Timing"
+  ]
+}
