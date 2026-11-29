@@ -39,17 +39,35 @@ namespace Halcyon.Scripting
         private readonly Dictionary<UUID, TokenBucket> m_userKeyBuckets = new Dictionary<UUID, TokenBucket>();
 
         /// <summary>
-        /// The script thread time RSA calls may use, in milliseconds of estimated cost (<see cref="LSLSystemAPI.RsaCostMs"/>: the size of the key): an owner's allowance refills at a quarter of a second a second (a quarter of
-        /// one script thread: an honest 4096-bit signature, about 270 ms, about once a second; a 2048-bit one about seven times a second) with a burst of one second (three 4096-bit signatures); the region's
-        /// refills at half a second a second (half of the thread, however many owners) with a burst of two seconds (two owners' bursts: a third has to wait). The calls are synchronous on the script thread, which one region has.
+        /// The script thread time the heavy calls (<c>llSignRSA</c>, <c>llVerifyRSA</c>, <c>llFindNotecardTextSync</c>, <c>llFindNotecardTextCount</c>) may use, in milliseconds of the time they take:
+        /// the calls are synchronous on the script thread, which one region has. Three allowances, so that neither one owner nor a few can take the thread from the rest:
+        /// <list type="bullet">
+        /// <item>an owner's **cap**: <see cref="OwnerMsPerSecond"/> (a quarter of a thread) with a burst of <see cref="OwnerBurstMs"/> (one second of thread time);</item>
+        /// <item>an owner's **own share** of the region's: <see cref="GuaranteeMsPerSecond"/> (2.5 percent) with a burst of <see cref="GuaranteeBurstMs"/> (one 4096-bit call), spendable by that owner alone: an owner who asks a
+        /// little is served whatever the others do;</item>
+        /// <item>the **shared** pool of the region: <see cref="SharedMsPerSecond"/> (40 percent) with a burst of <see cref="SharedBurstMs"/>, which an owner spends when its own share is used up, within its cap: owners who
+        /// ask for more than their share compete for it, so the region's use is at most the shared pool plus the shares of the owners that use them (an attacker needs many accounts to take more than the pool).</item>
+        /// </list>
+        /// A call is admitted when the cap and a payer have the time and charged either before (a fixed estimate: <see cref="TryTakeThreadTime"/>) or after, for the time it used
+        /// (<see cref="TryBeginThreadTime"/> and <see cref="ChargeThreadTime"/>: the balance may go below zero by one call, and the next is refused until it is back).
         /// </summary>
-        public const double RsaOwnerBurstMs = 1000;
-        public const double RsaOwnerMsPerSecond = 250;
-        public const double RsaRegionBurstMs = 2000;
-        public const double RsaRegionMsPerSecond = 500;
+        public const double OwnerBurstMs = 1000;
+        public const double OwnerMsPerSecond = 250;
+        public const double GuaranteeBurstMs = 300;
+        public const double GuaranteeMsPerSecond = 25;
+        public const double SharedBurstMs = 1600;
+        public const double SharedMsPerSecond = 400;
 
-        private readonly Dictionary<UUID, TokenBucket> m_rsaBuckets = new Dictionary<UUID, TokenBucket>();
-        private TokenBucket m_rsaRegion;
+        public enum ThreadTimePayer { None, OwnShare, Shared }
+
+        private sealed class ThreadTimeOwner
+        {
+            public TokenBucket Cap;
+            public TokenBucket Share;
+        }
+
+        private readonly Dictionary<UUID, ThreadTimeOwner> m_threadTime = new Dictionary<UUID, ThreadTimeOwner>();
+        private TokenBucket m_shared;
 
         private ScriptRegionLimits(Scene scene)
         {
@@ -80,31 +98,83 @@ namespace Halcyon.Scripting
             }
         }
 
-        /// <summary>Spends <paramref name="costMs"/> of <paramref name="owner"/>'s and the region's allowance of RSA time; false (nothing spent) when either is used up.</summary>
-        public bool TryTakeRsa(UUID owner, double costMs)
+        private ThreadTimeOwner ThreadTimeOf(UUID owner, long nowMs)
         {
-            lock (m_rsaBuckets)
+            m_shared ??= new TokenBucket(SharedBurstMs, SharedMsPerSecond, nowMs);
+            if (!m_threadTime.TryGetValue(owner, out ThreadTimeOwner t))
+            {
+                if (m_threadTime.Count >= MaxOwners)
+                {
+                    UUID oldest = m_threadTime.OrderBy(kv => kv.Value.Cap.LastUsedMs).First().Key;
+                    m_threadTime.Remove(oldest);
+                }
+                t = new ThreadTimeOwner { Cap = new TokenBucket(OwnerBurstMs, OwnerMsPerSecond, nowMs), Share = new TokenBucket(GuaranteeBurstMs, GuaranteeMsPerSecond, nowMs) };
+                m_threadTime[owner] = t;
+            }
+            return t;
+        }
+
+        /// <summary>Spends <paramref name="costMs"/> of <paramref name="owner"/>'s thread time; false (nothing spent) when the owner's cap, or its own share and the shared pool, cannot pay it.</summary>
+        public bool TryTakeThreadTime(UUID owner, double costMs, out ThreadTimePayer payer)
+        {
+            lock (m_threadTime)
             {
                 long nowMs = Clock();
-                m_rsaRegion ??= new TokenBucket(RsaRegionBurstMs, RsaRegionMsPerSecond, nowMs);
-                if (!m_rsaBuckets.TryGetValue(owner, out TokenBucket bucket))
-                {
-                    if (m_rsaBuckets.Count >= MaxOwners)
-                    {
-                        UUID oldest = m_rsaBuckets.OrderBy(kv => kv.Value.LastUsedMs).First().Key;
-                        m_rsaBuckets.Remove(oldest);
-                    }
-                    bucket = new TokenBucket(RsaOwnerBurstMs, RsaOwnerMsPerSecond, nowMs);
-                    m_rsaBuckets[owner] = bucket;
-                }
-                if (!bucket.TryTake(nowMs, costMs))
+                ThreadTimeOwner t = ThreadTimeOf(owner, nowMs);
+                payer = ThreadTimePayer.None;
+                if (!t.Cap.TryTake(nowMs, costMs))
                     return false;
-                if (!m_rsaRegion.TryTake(nowMs, costMs))
+                if (t.Share.TryTake(nowMs, costMs))
+                    payer = ThreadTimePayer.OwnShare;
+                else if (m_shared.TryTake(nowMs, costMs))
+                    payer = ThreadTimePayer.Shared;
+                else
                 {
-                    bucket.Refund(costMs);
+                    t.Cap.Refund(costMs);
                     return false;
                 }
                 return true;
+            }
+        }
+
+        /// <summary>Gives back what <see cref="TryTakeThreadTime"/> took, for a call that did nothing.</summary>
+        public void RefundThreadTime(UUID owner, double costMs, ThreadTimePayer payer)
+        {
+            lock (m_threadTime)
+            {
+                if (!m_threadTime.TryGetValue(owner, out ThreadTimeOwner t))
+                    return;
+                t.Cap.Refund(costMs);
+                if (payer == ThreadTimePayer.OwnShare)
+                    t.Share.Refund(costMs);
+                else if (payer == ThreadTimePayer.Shared)
+                    m_shared.Refund(costMs);
+            }
+        }
+
+        /// <summary>True when <paramref name="owner"/> has thread time to spend (a positive balance in its cap and in its own share or the shared pool): the call that follows is charged for what it uses.</summary>
+        public bool TryBeginThreadTime(UUID owner)
+        {
+            lock (m_threadTime)
+            {
+                long nowMs = Clock();
+                ThreadTimeOwner t = ThreadTimeOf(owner, nowMs);
+                return t.Cap.Available(nowMs) > 0 && (t.Share.Available(nowMs) > 0 || m_shared.Available(nowMs) > 0);
+            }
+        }
+
+        /// <summary>Charges <paramref name="owner"/> the time a call used: against its cap, and against its own share while that has any, else against the shared pool.</summary>
+        public void ChargeThreadTime(UUID owner, double usedMs)
+        {
+            lock (m_threadTime)
+            {
+                long nowMs = Clock();
+                ThreadTimeOwner t = ThreadTimeOf(owner, nowMs);
+                t.Cap.Debit(nowMs, usedMs);
+                if (t.Share.Available(nowMs) > 0)
+                    t.Share.Debit(nowMs, usedMs);
+                else
+                    m_shared.Debit(nowMs, usedMs);
             }
         }
     }
@@ -145,6 +215,24 @@ namespace Halcyon.Scripting
                 return false;
             m_tokens -= cost;
             return true;
+        }
+
+        /// <summary>The tokens now (after the refill); negative when a debit left it in debt.</summary>
+        public double Available(long nowMs)
+        {
+            if (nowMs > m_lastMs)
+            {
+                m_tokens = Math.Min(m_capacity, m_tokens + (nowMs - m_lastMs) / 1000.0 * m_perSecond);
+                m_lastMs = nowMs;
+            }
+            return m_tokens;
+        }
+
+        /// <summary>Takes what was used, whatever is left: the bucket may go into debt, by at most its capacity, and is refused until it is out of it.</summary>
+        public void Debit(long nowMs, double amount)
+        {
+            Available(nowMs);
+            m_tokens = Math.Max(-m_capacity, m_tokens - amount);
         }
 
         public void Refund(double cost)

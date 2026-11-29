@@ -280,14 +280,20 @@ namespace Halcyon.Scripting.Tests
         }
 
         [Test]
-        public void ManyOwnersTogetherAreHeldToHalfOfAScriptThread()
+        public void ManyOwnersAtOnceGetTheirOwnSharesAndTheRegionsPoolBetweenThem()
         {
             string pem = Key4096.ExportRSAPrivateKeyPem();
-            int total = 0;
+            int total = 0, served = 0;
             for (int i = 0; i < 20; i++)
-                total += SignsUntilRefused(ApiOf(LibreMetaverse.UUID.Random()), pem, 2);
+            {
+                int ok = SignsUntilRefused(ApiOf(LibreMetaverse.UUID.Random()), pem, 2);
+                total += ok;
+                if (ok > 0)
+                    served++;
+            }
 
-            Assert.That(total, Is.InRange(1, 8), "twenty owners at once get the region's allowance between them, not twenty bursts");
+            Assert.That(served, Is.EqualTo(20), "every owner gets its own share: one 4096-bit call");
+            Assert.That(total, Is.InRange(20, 27), "and the shared pool (a burst of 1600 ms, about five more) is all that is shared: twenty owners do not get twenty bursts");
         }
 
         [Test]

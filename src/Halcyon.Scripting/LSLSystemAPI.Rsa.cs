@@ -2,6 +2,7 @@
 
 using System;
 using System.Collections.Generic;
+using System.Diagnostics;
 using System.Text;
 using System.Text.RegularExpressions;
 using Org.BouncyCastle.Asn1;
@@ -22,7 +23,7 @@ namespace Halcyon.Scripting
     /// the .NET RSA class has no SHA-224). The key is bounded (<see cref="MaxKeyBits"/>), the PEM text is bounded, nothing is logged, and a failure is a fixed message and an empty result.
     /// The call is synchronous on the script thread, so its cost is bounded three ways: a key whose parts are larger than an honest key's (the CRT parts, the private exponent, a public exponent of more than
     /// <see cref="MaxExponentBits"/> bits) is refused before any big-integer work (<see cref="PrivateKeyParts"/>), a call with an honest key costs at most about 0.3 s (a 4096-bit key: the library's check of the modulus is most of it, a verification included), and the operations
-    /// an owner and a region may ask for are rate limited by that cost (<see cref="ScriptRegionLimits.TryTakeRsa"/>).
+    /// an owner and a region may ask for are rate limited by that cost (<see cref="ScriptRegionLimits.TryTakeThreadTime"/>).
     /// </summary>
     public partial class LSLSystemAPI
     {
@@ -103,7 +104,8 @@ namespace Halcyon.Scripting
             return p.Multiply(q).Equals(n);
         }
 
-        private static RsaKeyParameters ReadPrivateKey(string pem, out bool tooLarge)
+        /// <summary>The structure of a private key whose parts are the size of an honest key's (see <see cref="PrivateKeyParts"/>), or null: **no library key object is made**, so nothing has been spent yet.</summary>
+        private static RsaPrivateKeyStructure ReadPrivateKey(string pem, out bool tooLarge)
         {
             tooLarge = false;
             byte[] der = PemBody(pem, new[] { "RSA PRIVATE KEY", "PRIVATE KEY" }, out string label);
@@ -131,7 +133,7 @@ namespace Halcyon.Scripting
                 }
                 if (!PrivateKeyParts(k.Modulus, k.PublicExponent, k.PrivateExponent, k.Prime1, k.Prime2, k.Exponent1, k.Exponent2, k.Coefficient))
                     return null;
-                return new RsaPrivateCrtKeyParameters(k.Modulus, k.PublicExponent, k.PrivateExponent, k.Prime1, k.Prime2, k.Exponent1, k.Exponent2, k.Coefficient);
+                return k;
             }
             catch (Exception)
             {
@@ -139,7 +141,8 @@ namespace Halcyon.Scripting
             }
         }
 
-        private static RsaKeyParameters ReadPublicKey(string pem, out bool tooLarge)
+        /// <summary>The structure of a public key of an allowed size and exponent, or null; no library key object is made.</summary>
+        private static RsaPublicKeyStructure ReadPublicKey(string pem, out bool tooLarge)
         {
             tooLarge = false;
             byte[] der = PemBody(pem, new[] { "PUBLIC KEY", "RSA PUBLIC KEY" }, out string label);
@@ -167,7 +170,7 @@ namespace Halcyon.Scripting
                 }
                 if (k.Modulus.BitLength < MinKeyBits || !k.Modulus.TestBit(0) || !PublicExponentAllowed(k.Modulus, k.PublicExponent))
                     return null;
-                return new RsaKeyParameters(false, k.Modulus, k.PublicExponent);
+                return k;
             }
             catch (Exception)
             {
@@ -176,7 +179,7 @@ namespace Halcyon.Scripting
         }
 
         /// <summary>
-        /// What one call is charged against the owner's and the region's allowance (<see cref="ScriptRegionLimits.TryTakeRsa"/>), in milliseconds of script thread, from the size of the modulus alone:
+        /// What one call is charged against the owner's and the region's thread time (<see cref="ScriptRegionLimits.TryTakeThreadTime"/>), in milliseconds of script thread, from the size of the modulus alone:
         /// measured, a call with a 4096-bit key takes 180 to 270 ms, **a verification as much as a signature** (the library checks a modulus when it makes the key, which costs about as much as the private
         /// operation: a public exponent of 65537 or of 64 bits makes no difference), and the work grows with the cube of the size (about an eighth for 2048 bits). At least a millisecond, so that a loop of
         /// anything is bounded.
@@ -190,6 +193,9 @@ namespace Halcyon.Scripting
         /// <summary>The cost charged for a call with a 4096-bit key: the slowest measured (docs/lsl-coverage.md, the security fixes of batch S1-2).</summary>
         internal const double RsaFullKeyCostMs = 270.0;
 
+        /// <summary>A key the library refuses in less than this many milliseconds (even, a small factor) is given its charge back: it cost nothing. One it refuses after the long check (a prime modulus) keeps the charge.</summary>
+        private const int RefundBelowMs = 2;
+
         private const string ValidAlgorithms = "sha1, sha224, sha256, sha384, sha512";
 
         public string llSignRSA(string private_key, string msg, string algorithm)
@@ -201,15 +207,31 @@ namespace Halcyon.Scripting
                 return string.Empty;
             }
 
-            RsaKeyParameters key = ReadPrivateKey(private_key, out bool tooLarge);
-            if (key == null || !key.IsPrivate)
+            RsaPrivateKeyStructure parts = ReadPrivateKey(private_key, out bool tooLarge);
+            if (parts == null)
             {
                 ScriptShoutError(tooLarge ? "llSignRSA: the key is larger than " + MaxKeyBits + " bits" : "llSignRSA: failed to import key");
                 return string.Empty;
             }
-            if (!ScriptRegionLimits.For(World).TryTakeRsa(m_host.OwnerID, RsaCostMs(key.Modulus.BitLength)))
+            // The allowance is taken from the size alone, before the library makes its key: that check of the modulus costs most of a call (about 130 ms at 4096 bits), so a call that is refused must not run it.
+            double cost = RsaCostMs(parts.Modulus.BitLength);
+            ScriptRegionLimits limits = ScriptRegionLimits.For(World);
+            if (!limits.TryTakeThreadTime(m_host.OwnerID, cost, out ScriptRegionLimits.ThreadTimePayer payer))
             {
                 ScriptShoutError("llSignRSA: too many calls, wait a moment");
+                return string.Empty;
+            }
+            RsaPrivateCrtKeyParameters key;
+            Stopwatch made = Stopwatch.StartNew();
+            try
+            {
+                key = new RsaPrivateCrtKeyParameters(parts.Modulus, parts.PublicExponent, parts.PrivateExponent, parts.Prime1, parts.Prime2, parts.Exponent1, parts.Exponent2, parts.Coefficient);
+            }
+            catch (Exception)
+            {
+                if (made.ElapsedMilliseconds < RefundBelowMs)
+                    limits.RefundThreadTime(m_host.OwnerID, cost, payer);   // refused at once (even, a small factor): it used nothing
+                ScriptShoutError("llSignRSA: failed to import key");
                 return string.Empty;
             }
 
@@ -237,16 +259,11 @@ namespace Halcyon.Scripting
                 return 0;
             }
 
-            RsaKeyParameters key = ReadPublicKey(public_key, out bool tooLarge);
-            if (key == null || key.IsPrivate)
+            RsaPublicKeyStructure parts = ReadPublicKey(public_key, out bool tooLarge);
+            if (parts == null)
             {
                 ScriptShoutError(tooLarge ? "llVerifyRSA: the key is larger than " + MaxKeyBits + " bits" : "llVerifyRSA: failed to import public key");
                 return 0;
-            }
-            if (!ScriptRegionLimits.For(World).TryTakeRsa(m_host.OwnerID, RsaCostMs(key.Modulus.BitLength)))
-            {
-                ScriptShoutError("llVerifyRSA: too many calls, wait a moment");
-                return 0;   // not verified: a script that is throttled must not read the answer as a good signature
             }
 
             try
@@ -257,6 +274,28 @@ namespace Halcyon.Scripting
                 string text = Regex.Replace(signature, @"\s+", string.Empty);
                 text = text.PadRight((text.Length + 3) / 4 * 4, '=');
                 byte[] sig = Convert.FromBase64String(text);
+
+                // Charged from the size alone before the library makes its key (see llSignRSA). A throttled verification answers 0 (not verified): Second Life's return value has no other way to say "not now".
+                double cost = RsaCostMs(parts.Modulus.BitLength);
+                ScriptRegionLimits limits = ScriptRegionLimits.For(World);
+                if (!limits.TryTakeThreadTime(m_host.OwnerID, cost, out ScriptRegionLimits.ThreadTimePayer payer))
+                {
+                    ScriptShoutError("llVerifyRSA: too many calls, wait a moment");
+                    return 0;
+                }
+                RsaKeyParameters key;
+                Stopwatch made = Stopwatch.StartNew();
+                try
+                {
+                    key = new RsaKeyParameters(false, parts.Modulus, parts.PublicExponent);
+                }
+                catch (Exception)
+                {
+                    if (made.ElapsedMilliseconds < RefundBelowMs)
+                        limits.RefundThreadTime(m_host.OwnerID, cost, payer);
+                    ScriptShoutError("llVerifyRSA: failed to import public key");
+                    return 0;
+                }
 
                 RsaDigestSigner verifier = new RsaDigestSigner(digest);
                 verifier.Init(false, key);
