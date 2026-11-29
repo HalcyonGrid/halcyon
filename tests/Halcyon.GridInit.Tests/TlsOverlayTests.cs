@@ -208,7 +208,7 @@ namespace Halcyon.GridInit.Tests
             // The plain TCP viewer ports are not published; the regions' UDP is (nothing encrypts it in any viewer).
             JsonElement net = services.GetProperty("net").GetProperty("ports");
             Assert.That(net.EnumerateArray().Select(p => p.GetProperty("protocol").GetString()), Has.All.EqualTo("udp"));
-            Assert.That(net.EnumerateArray().Select(p => p.GetProperty("target").GetInt32()), Is.EquivalentTo(new[] { 9000, 9001, 9002, 9003, 9004, 9005, 9006, 9007, 9010, 9011, 9012 }), "the two test regions and the map lab's (9002 + NN - 1)");
+            Assert.That(net.EnumerateArray().Select(p => p.GetProperty("target").GetInt32()), Is.EquivalentTo(new[] { 9000, 9001, 9002, 9003, 9004, 9005, 9006, 9007, 9008, 9009, 9010, 9011, 9012 }), "the two test regions and the map lab's (9002 + NN - 1)");
         }
 
         [Test]

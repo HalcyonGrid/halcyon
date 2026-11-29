@@ -135,7 +135,7 @@ namespace Halcyon.GridPages.Tests
             GridPagesSettings settings = GridPagesSettings.FromConfig(Halcyon.Configuration.TomlConfigSource.Parse(toml, "gridpages.toml"));
 
             Assert.That(settings.StatusServiceProblems, Is.Empty);
-            Assert.That(settings.StatusServices.Select(s => s.Name), Is.EqualTo(new[] { "user", "grid", "messaging", "inventory", "aperture", "offline-messages", "region-a", "region-b", "region-lab-01", "region-lab-02", "region-lab-03", "region-lab-04", "region-lab-05", "region-lab-06", "region-lab-09", "region-lab-0a", "region-lab-0b" }), "the services of the grid: the map lab's regions are regions of the grid (handoff brief 107)");
+            Assert.That(settings.StatusServices.Select(s => s.Name), Is.EqualTo(new[] { "user", "grid", "messaging", "inventory", "aperture", "offline-messages", "region-a", "region-b", "region-lab-01", "region-lab-02", "region-lab-03", "region-lab-04", "region-lab-05", "region-lab-06", "region-lab-09", "region-lab-0a", "region-lab-0b", "region-lab-07", "region-lab-08" }), "the services of the grid: the map lab's regions are regions of the grid (handoff brief 107)");
             Assert.That(settings.StatusServices.All(s => s.HealthUrl.EndsWith("/health/ready", StringComparison.Ordinal)), Is.True);
             Assert.That(settings.ContentDir, Is.EqualTo("/config/pages"));
         }

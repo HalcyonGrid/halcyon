@@ -92,6 +92,8 @@ services:
       - "${HALCYON_BIND:-127.0.0.1}:${HALCYON_REGION_LAB_09_PORT:-9010}:9010/udp"
       - "${HALCYON_BIND:-127.0.0.1}:${HALCYON_REGION_LAB_0A_PORT:-9011}:9011/udp"
       - "${HALCYON_BIND:-127.0.0.1}:${HALCYON_REGION_LAB_0B_PORT:-9012}:9012/udp"
+      - "${HALCYON_BIND:-127.0.0.1}:${HALCYON_REGION_LAB_07_PORT:-9008}:9008/udp"
+      - "${HALCYON_BIND:-127.0.0.1}:${HALCYON_REGION_LAB_08_PORT:-9009}:9009/udp"
     networks:
       default: {}
       edge:
@@ -202,6 +204,16 @@ services:
     environment:
       <<: *region-public
       HALCYON__NETWORK__PUBLIC_URL: https://${HALCYON_REGION_HOST:?}${HALCYON_TLS_PORT:+:}${HALCYON_TLS_PORT:-}/region-lab-0b
+
+  region-lab-07:
+    environment:
+      <<: *region-public
+      HALCYON__NETWORK__PUBLIC_URL: https://${HALCYON_REGION_HOST:?}${HALCYON_TLS_PORT:+:}${HALCYON_TLS_PORT:-}/region-lab-07
+
+  region-lab-08:
+    environment:
+      <<: *region-public
+      HALCYON__NETWORK__PUBLIC_URL: https://${HALCYON_REGION_HOST:?}${HALCYON_TLS_PORT:+:}${HALCYON_TLS_PORT:-}/region-lab-08
 
 networks:
   edge:

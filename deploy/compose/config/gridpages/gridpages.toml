@@ -27,4 +27,6 @@ status_services = [
     "region-lab-09=http://127.0.0.1:9010/health/ready",
     "region-lab-0a=http://127.0.0.1:9011/health/ready",
     "region-lab-0b=http://127.0.0.1:9012/health/ready",
+    "region-lab-07=http://127.0.0.1:9008/health/ready",
+    "region-lab-08=http://127.0.0.1:9009/health/ready",
 ]

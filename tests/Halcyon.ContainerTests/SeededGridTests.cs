@@ -107,7 +107,7 @@ namespace Halcyon.ContainerTests
         {
             // The regions of the map lab (handoff brief 107, stage 1) are services of the grid, seeded like the two test regions: what the lab's manifest says of each is in the databases.
             JsonElement[] regions = m_labManifest.GetProperty("regions").EnumerateArray().ToArray();
-            Assert.That(regions.Select(r => r.GetProperty("number").GetString()), Is.EqualTo(MapLab.Numbers));
+            Assert.That(regions.Select(r => r.GetProperty("number").GetString()), Is.EquivalentTo(MapLab.Numbers));
 
             foreach (JsonElement region in regions)
             {
@@ -137,6 +137,22 @@ namespace Halcyon.ContainerTests
             string[] block = regions.Where(r => r.GetProperty("group").GetString() == "block").Select(r => r.GetProperty("cell").GetProperty("x").GetInt32() + "," + r.GetProperty("cell").GetProperty("y").GetInt32()).OrderBy(c => c).ToArray();
             Assert.That(block, Is.EqualTo(new[] { "1020,1000", "1020,1001", "1021,1000", "1021,1001", "1022,1000", "1022,1001" }));
             Assert.That(regions.Single(r => r.GetProperty("number").GetString() == "01").GetProperty("counts").GetProperty("objects").GetInt32(), Is.EqualTo(0), "region 01 holds no objects at all");
+        }
+
+        [Test, Order(1)]
+        public void TheMapLabRegionEnvironmentsAreStoredAsAViewerSetsThemAndTheDefaultRegionsHaveNone()
+        {
+            // Handoff brief 107, stage 2: the archive's environment entry is applied through the environment store, which stores source 1 (a viewer's); a region with the default has no row.
+            foreach (JsonElement region in m_labManifest.GetProperty("regions").EnumerateArray())
+            {
+                string id = region.GetProperty("uuid").GetString();
+                string kind = region.GetProperty("environment").GetProperty("kind").GetString();
+                string row = Mysql("halcyon_rdb", "SELECT source, (day_cycle IS NOT NULL) FROM region_environment WHERE region_id = '" + id + "'").Trim();
+                if (kind == "default")
+                    Assert.That(row, Is.Empty, region.GetProperty("name").GetString() + " has the default environment and no row");
+                else
+                    Assert.That(row, Is.EqualTo("1\t1"), region.GetProperty("name").GetString() + ": " + kind + "\n" + Logs("region-lab-" + region.GetProperty("number").GetString()));
+            }
         }
 
         [Test, Order(1)]

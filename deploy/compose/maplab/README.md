@@ -23,14 +23,14 @@ the table, so a region built later never moves another's port).
 | 01 | Map Lab Terrain | 1010,1000 | isolated | terrain and water only: no objects at all; water height 40 |
 | 02 | Map Lab Shapes | 1010,1010 | isolated | every primitive shape, size, altitude and linkset arrangement; the plants |
 | 03 | Map Lab Matériaux 🎨 | 1010,1020 | isolated | textures, transparency, glow, missing and broken assets; the plants. (The one name with text outside ASCII.) |
-| 04 | Map Lab Night | 1020,1000 | block | the shared scene, the edge kit, the plants. A night environment and 200 lamps follow in stage 2 |
-| 05 | Map Lab Fog | 1021,1000 | block | the shared scene, the edge kit, the plants; a hollow below its water height on its east edge. Dense fog follows in stage 2 |
-| 06 | Map Lab Dusk | 1020,1001 | block | the shared scene, the edge kit, the plants. A dusk cycle follows in stage 2 |
+| 04 | Map Lab Night | 1020,1000 | block | the shared scene, the edge kit, the plants; a night environment (the sun under the horizon in every keyframe, a moon up, dark ambient); 200 lamps in a spiral and six odd ones |
+| 05 | Map Lab Fog | 1021,1000 | block | the shared scene, the edge kit, the plants; a hollow below its water height on its east edge; dense fog and a murky green water fog under a daytime sun |
+| 06 | Map Lab Dusk | 1020,1001 | block | the shared scene, the edge kit, the plants; a dusk cycle of six keyframes whose highest sun is at 0.62 of the day and 12 degrees up |
 | 0b | Map Lab Edge | 1021,1001 | block | the shared scene, the edge kit, the plants; the default environment; the middle of the block |
 | 09 | Map Lab Offline | 1022,1000 | block | the edge kit and the plants, not the scene; water height 30; a hollow below that on its west edge. It is to be stopped cleanly (stage 3) |
 | 0a | Map Lab Crashed | 1022,1001 | block | the edge kit and the plants, not the scene. It is to be killed (stage 3) |
-| 07 | Map Lab Parcels | 1020,1010 | isolated | stage 2: the shared scene, many parcel environments, parcels may override |
-| 08 | Map Lab Parcels Locked | 1030,1010 | isolated | stage 2: the same parcels, the region's own environment, parcels may not override |
+| 07 | Map Lab Parcels | 1020,1010 | isolated | the shared scene, the plants (and four on the lines where the parcels will split the region), the default region environment. Parcels: see "Parcels" below |
+| 08 | Map Lab Parcels Locked | 1030,1010 | isolated | the same scene and plants, under region 05's fog. Parcels: see "Parcels" below |
 
 No lab region is within one cell of A (1000,1000) or B (1001,1000), diagonals included. Five (01, 02, 03, 07, 08) are within one cell of no other lab
 region. The other six are **the block**: the cells x 1020 to 1022 and y 1000 and 1001. A 3 by 2 block cannot have every cell within one cell of every
@@ -38,7 +38,7 @@ other (its two ends are two cells apart); in it every region has a neighbour eas
 cells (05 and 0b) meet the others at two **four-way corners** (at the global points x 1021, y 1001 and x 1022, y 1001, in cell coordinates).
 The table in `tools/Halcyon.SeedBuilder/LabRegions.cs` holds both properties, and `MapLabTests` computes them.
 
-Stage 1 builds nine of the eleven (all but 07 and 08). In stage 1 the block's regions have the default environment and 09 and 0a are up like the rest.
+All eleven are built. 09 and 0a are up like the rest until stage 3.
 
 ## Finding an object in a database
 
@@ -74,7 +74,7 @@ archive's entry holds four ids or none, so a single slot cannot be set). The reg
 (`LabTerrain.IsRaised`). Both owners of a boundary see the neighbour 110 m higher or lower than themselves. 05 and 09 have different water heights (20 m
 and 30 m) and a hollow each at the boundary: one wet in 05 and dry in 09, one the other way.
 
-**The shared scene** (04, 05, 06, 0b; 07 and 08 in stage 2), placed identically: twelve towers 5 to 60 m tall on ground that rises and falls (long
+**The shared scene** (04, 05, 06, 0b, 07 and 08), placed identically: twelve towers 5 to 60 m tall on ground that rises and falls (long
 shadows), a pond with a pier of twelve planks centred on the water height (half sunk) and four posts, a box on the bottom of the pond, a translucent
 glass dome, a fullbright sign and a glow sign, and a ring of sixteen lamps.
 
@@ -116,8 +116,16 @@ named as a texture, and a texture cut to 40% of its bytes. Every texture is gene
 - **A mesh with several levels of detail.** The ramp mesh has one level.
 - **A greyscale texture of one component.** The builder's JPEG 2000 writer takes RGB (with alpha): the grey texture has equal channels.
 - **One terrain material slot alone.** The archive entry holds four ids or none: the set is four materials.
-- **The 130-parcel strip, and everything about parcels and environments:** stage 2.
+- **Parcels, the parcel switch and the dusk region's script override:** see "Parcels" below.
+
 - **Measured numbers.** See the end of this page.
+
+## Parcels
+
+**Not built yet, and it is a decision.** An archive carries no parcels: the loader neither reads nor writes land data (`ArchiveReadRequest` has no land entry and
+`ArchiveConstants` no path for one), so the parcel split of 07 and 08, their parcel environments and the switch "parcels may override" cannot ride in the OAR. The
+region environments can (they are applied through `EnvironmentState.ApplyArchiveEntry`, and stored with source 1, as a viewer's are), and are in the archives. What
+the parcels and the dusk region's script override (an archive's environment is the day only) need is written in the STATUS entry of stage 2.
 
 ## Resetting a lab region
 

@@ -558,3 +558,51 @@ services:
         - action: restart
           path: ../../artifacts/bin/Halcyon/debug
           ignore: ["**/*.pdb"]
+
+  region-lab-07:
+    <<: *dev-service
+    entrypoint: ["dotnet", "/app/Halcyon.dll"]
+    command: ["-background=true", "-config_master=/work/Halcyon.sample.toml"]
+    environment:
+      <<: *dev-simulator-environment
+      HALCYON_HEALTHCHECK_URL: http://127.0.0.1:9008/health/ready
+      HALCYON__ADMINAPI__LISTEN: 127.0.0.1:9710
+    volumes:
+      - ../../artifacts/bin/Halcyon/debug:/app:ro
+      - ../docker/log4net.halcyon.config:/app/Halcyon.dll.config:ro
+      - ../../bin/assets:/work/assets:ro
+      - ../../bin/inventory:/work/inventory:ro
+      - ../../bin/data:/work/data:ro
+      - ../../bin/Halcyon.sample.toml:/work/Halcyon.sample.toml:ro
+      - ${HALCYON_DEV_RUN:-../../run}/region-lab-07/var:/data
+    healthcheck: *dev-healthcheck-region
+    depends_on: *dev-region-dependencies
+    develop:
+      watch:
+        - action: restart
+          path: ../../artifacts/bin/Halcyon/debug
+          ignore: ["**/*.pdb"]
+
+  region-lab-08:
+    <<: *dev-service
+    entrypoint: ["dotnet", "/app/Halcyon.dll"]
+    command: ["-background=true", "-config_master=/work/Halcyon.sample.toml"]
+    environment:
+      <<: *dev-simulator-environment
+      HALCYON_HEALTHCHECK_URL: http://127.0.0.1:9009/health/ready
+      HALCYON__ADMINAPI__LISTEN: 127.0.0.1:9711
+    volumes:
+      - ../../artifacts/bin/Halcyon/debug:/app:ro
+      - ../docker/log4net.halcyon.config:/app/Halcyon.dll.config:ro
+      - ../../bin/assets:/work/assets:ro
+      - ../../bin/inventory:/work/inventory:ro
+      - ../../bin/data:/work/data:ro
+      - ../../bin/Halcyon.sample.toml:/work/Halcyon.sample.toml:ro
+      - ${HALCYON_DEV_RUN:-../../run}/region-lab-08/var:/data
+    healthcheck: *dev-healthcheck-region
+    depends_on: *dev-region-dependencies
+    develop:
+      watch:
+        - action: restart
+          path: ../../artifacts/bin/Halcyon/debug
+          ignore: ["**/*.pdb"]

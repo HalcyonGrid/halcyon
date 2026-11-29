@@ -10,8 +10,8 @@ namespace Halcyon.ContainerTests
     /// </summary>
     internal static class MapLab
     {
-        /// <summary>The lab numbers of the regions that are services of the grid: stage 1 has nine (01 to 06, 09, 0a and 0b); 07 and 08 follow in stage 2.</summary>
-        public static readonly string[] Numbers = { "01", "02", "03", "04", "05", "06", "09", "0a", "0b" };
+        /// <summary>The lab numbers of the regions that are services of the grid: all eleven, in the order the compose files list them (01 to 06, 09, 0a, 0b, then 07 and 08).</summary>
+        public static readonly string[] Numbers = { "01", "02", "03", "04", "05", "06", "09", "0a", "0b", "07", "08" };
 
         /// <summary>The Compose services, <c>region-lab-NN</c>.</summary>
         public static readonly string[] Services = Numbers.Select(n => "region-lab-" + n).ToArray();

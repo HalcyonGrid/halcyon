@@ -143,6 +143,10 @@ services:
       - "${HALCYON_BIND:-127.0.0.1}:${HALCYON_REGION_LAB_0A_PORT:-9011}:9011/udp"
       - "${HALCYON_BIND:-127.0.0.1}:${HALCYON_REGION_LAB_0B_PORT:-9012}:9012"
       - "${HALCYON_BIND:-127.0.0.1}:${HALCYON_REGION_LAB_0B_PORT:-9012}:9012/udp"
+      - "${HALCYON_BIND:-127.0.0.1}:${HALCYON_REGION_LAB_07_PORT:-9008}:9008"
+      - "${HALCYON_BIND:-127.0.0.1}:${HALCYON_REGION_LAB_07_PORT:-9008}:9008/udp"
+      - "${HALCYON_BIND:-127.0.0.1}:${HALCYON_REGION_LAB_08_PORT:-9009}:9009"
+      - "${HALCYON_BIND:-127.0.0.1}:${HALCYON_REGION_LAB_08_PORT:-9009}:9009/udp"
       # The host side of each port can be moved, which the tests that run beside a developer's grid do. The regions
       # still advertise 9000, 9001 and the lab's 9002 on (and the inventory capabilities 8004), so a moved grid is for a client that is
       # told its ports, not for a viewer.
@@ -603,6 +607,34 @@ services:
       - ${HALCYON_SEED_DIR:-./config/seed}:/config/seed:ro
       - region-lab-0b-data:/data
 
+  region-lab-07:
+    <<: *lab-region
+    environment:
+      <<: [*simulator-environment, *admin-api-environment]
+      HALCYON__ADMINAPI__LISTEN: "*:9710"
+      HALCYON__NETWORK__HTTP_LISTENER_PORT: "9008"
+      HALCYON_HEALTHCHECK_URL: http://127.0.0.1:9008/health/ready
+      HALCYON__STARTUP__SEED_OAR: ${HALCYON_SEED:+/config/seed/lab-07.oar}
+    volumes:
+      - ./config/simulator/Halcyon.toml:/config/Halcyon.toml:ro
+      - ./config/regions/region-lab-07.toml:/config/Regions/region-lab-07.toml:ro
+      - ${HALCYON_SEED_DIR:-./config/seed}:/config/seed:ro
+      - region-lab-07-data:/data
+
+  region-lab-08:
+    <<: *lab-region
+    environment:
+      <<: [*simulator-environment, *admin-api-environment]
+      HALCYON__ADMINAPI__LISTEN: "*:9711"
+      HALCYON__NETWORK__HTTP_LISTENER_PORT: "9009"
+      HALCYON_HEALTHCHECK_URL: http://127.0.0.1:9009/health/ready
+      HALCYON__STARTUP__SEED_OAR: ${HALCYON_SEED:+/config/seed/lab-08.oar}
+    volumes:
+      - ./config/simulator/Halcyon.toml:/config/Halcyon.toml:ro
+      - ./config/regions/region-lab-08.toml:/config/Regions/region-lab-08.toml:ro
+      - ${HALCYON_SEED_DIR:-./config/seed}:/config/seed:ro
+      - region-lab-08-data:/data
+
   # ---- metrics (the `metrics` profile; off unless asked: docker compose --profile metrics up) ----------------------
   # Prometheus 3 with its OTLP receiver: the Halcyon processes push to it (nothing is scraped), and Grafana reads it with
   # one starter dashboard (docs/metrics.md). A test grid's receiver: no authentication, kept 7 days. The two ports are on the
@@ -672,5 +704,7 @@ volumes:
   region-lab-09-data:
   region-lab-0a-data:
   region-lab-0b-data:
+  region-lab-07-data:
+  region-lab-08-data:
   prometheus-data:
   grafana-data:

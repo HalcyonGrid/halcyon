@@ -24,7 +24,7 @@ grid and keeps its database and assets, `mise run grid:dev:reset` stops it and d
 The tasks run `docker compose` through `hc-devgrid compose`, which sets `HALCYON_DEV_UID` and `HALCYON_DEV_GID` to your
 user and group (the containers run as you, so the files under `run/` and your build output are yours; both default to
 1000) and creates `run/<service>/var` first (Docker would make a missing directory as root). To run the two files by
-hand, do the same: `mkdir -p run/{userserver,gridserver,messagingserver,aperture,inventoryserver,offlinemessages,region-a,region-b,region-lab-{01,02,03,04,05,06,09,0a,0b}}/var`,
+hand, do the same: `mkdir -p run/{userserver,gridserver,messagingserver,aperture,inventoryserver,offlinemessages,region-a,region-b,region-lab-{01,02,03,04,05,06,07,08,09,0a,0b}}/var`,
 then `HALCYON_DEV_UID=$(id -u) HALCYON_DEV_GID=$(id -g) docker compose -f deploy/compose/compose.yaml -f
 deploy/compose/compose.dev.yaml up --wait`.
 

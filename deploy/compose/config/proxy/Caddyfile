@@ -121,6 +121,8 @@ http://127.0.0.1:2020 {
 	@region-lab-09 path /region-lab-09 /region-lab-09/*
 	@region-lab-0a path /region-lab-0a /region-lab-0a/*
 	@region-lab-0b path /region-lab-0b /region-lab-0b/*
+	@region-lab-07 path /region-lab-07 /region-lab-07/*
+	@region-lab-08 path /region-lab-08 /region-lab-08/*
 	handle @encoded_path {
 		respond 400
 	}
@@ -217,6 +219,24 @@ http://127.0.0.1:2020 {
 	handle @region-lab-0b {
 		uri strip_prefix /region-lab-0b
 		reverse_proxy net:9012 {
+			health_uri /health/ready
+			health_interval 2s
+			health_timeout 2s
+			health_status 2xx
+		}
+	}
+	handle @region-lab-07 {
+		uri strip_prefix /region-lab-07
+		reverse_proxy net:9008 {
+			health_uri /health/ready
+			health_interval 2s
+			health_timeout 2s
+			health_status 2xx
+		}
+	}
+	handle @region-lab-08 {
+		uri strip_prefix /region-lab-08
+		reverse_proxy net:9009 {
 			health_uri /health/ready
 			health_interval 2s
 			health_timeout 2s

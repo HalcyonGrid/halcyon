@@ -246,6 +246,10 @@ services:
     environment: *bridge-region-environment
   region-lab-0b:
     environment: *bridge-region-environment
+  region-lab-07:
+    environment: *bridge-region-environment
+  region-lab-08:
+    environment: *bridge-region-environment
 
 volumes:
   ejabberd-data:

@@ -260,6 +260,30 @@
             "postDebugTask": "grid:container:region-lab-0b"
         },
         {
+            "name": "Dev grid: Map Lab 07 Parcels (host)",
+            "type": "coreclr",
+            "request": "launch",
+            "preLaunchTask": "grid:stage:region-lab-07",
+            "program": "${workspaceFolder}/artifacts/bin/Halcyon/debug/Halcyon.dll",
+            "args": ["-config_master=${workspaceFolder}/run/region-lab-07/Halcyon.sample.toml"],
+            "cwd": "${workspaceFolder}/run/region-lab-07",
+            "envFile": "${workspaceFolder}/run/region-lab-07/.env",
+            "console": "integratedTerminal",
+            "postDebugTask": "grid:container:region-lab-07"
+        },
+        {
+            "name": "Dev grid: Map Lab 08 Parcels Locked (host)",
+            "type": "coreclr",
+            "request": "launch",
+            "preLaunchTask": "grid:stage:region-lab-08",
+            "program": "${workspaceFolder}/artifacts/bin/Halcyon/debug/Halcyon.dll",
+            "args": ["-config_master=${workspaceFolder}/run/region-lab-08/Halcyon.sample.toml"],
+            "cwd": "${workspaceFolder}/run/region-lab-08",
+            "envFile": "${workspaceFolder}/run/region-lab-08/.env",
+            "console": "integratedTerminal",
+            "postDebugTask": "grid:container:region-lab-08"
+        },
+        {
             "name": "Attach to process",
             "type": "coreclr",
             "request": "attach"
