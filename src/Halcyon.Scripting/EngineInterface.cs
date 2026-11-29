@@ -184,7 +184,6 @@ namespace Halcyon.Scripting
             _exeScheduler = new ExecutionScheduler(this.WorkArrived, this, comms);
             _scriptTime = new RegionScriptTime(scene.RegionInfo.RegionID, scene.RegionInfo.RegionName);
             _exeScheduler.ScriptTime = _scriptTime;
-            ScriptingMetrics.Register(_scriptTime);
             _stateManager = new StateManager(_exeScheduler);
             _exeScheduler.StateManager = _stateManager;
 
@@ -208,6 +207,9 @@ namespace Halcyon.Scripting
             _scene.EventManager.OnPrepareScriptPrograms += EventManager_OnPrepareScriptPrograms;
             _scene.EventManager.OnGroupBeginInTransit += EventManager_OnGroupBeginInTransit;
             _scene.EventManager.OnGroupEndInTransit += EventManager_OnGroupEndInTransit;
+
+            // Last, so that nothing above can throw after the region is observed and leave its entry in the metrics (nothing unregisters a region whose engine did not start).
+            ScriptingMetrics.Register(_scriptTime);
 
             _masterScheduler.Start();
 
