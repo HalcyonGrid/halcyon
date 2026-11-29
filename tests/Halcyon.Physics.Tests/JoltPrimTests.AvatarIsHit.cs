@@ -39,13 +39,13 @@ namespace Halcyon.Physics.Tests
         /// Launches a frictionless prim of the given mass at a standing avatar from just behind it along +x, and returns the most speed along x the avatar's own velocity reached and the prim's speed along x
         /// once it had left the avatar.
         /// </summary>
-        private (float avatarPeak, float primAfter, float avatarMoved) HitStandingAvatar((float mass, float hip) body, bool ball, float kg, float speed, float seconds = 2f)
+        private (float avatarPeak, float primAfter, float avatarMoved) HitStandingAvatar((float mass, float hip) body, bool ball, float kg, float speed, float seconds = 2f, bool wood = false)
         {
             JoltCharacter avatar = StandAvatar(body, 100f, 128f);
 
             float size = ball ? 0.22f * (float)Math.Pow(kg, 1.0 / 3.0) : (kg <= 10f ? 0.5f : kg <= 100f ? 0.8f : 1f);
             float volume = ball ? (float)(Math.PI / 6.0 * size * size * size) : size * size * size;
-            Material material = Frictionless(kg / volume);
+            Material material = wood ? OfDensity(kg / volume) : Frictionless(kg / volume);
 
             Vector3 start = new Vector3(100f - 0.2f - size / 2f - 0.05f, 128f, Ground + size / 2f);
             JoltPrim prim = ball ? AddPhysicalSphere(start, size, material) : AddPhysicalBox(start, new Vector3(size, size, size), material);
@@ -82,7 +82,7 @@ namespace Halcyon.Physics.Tests
             var r = HitStandingAvatar(MiddleBody, ball, kg, speed);
 
             Assert.That(r.avatarPeak, Is.EqualTo(expected).Within(tolerance), "the avatar's change in speed is (1 + e) m_p v / (m_p + m_a)");
-            if (!ball) Assert.That(r.avatarMoved, Is.GreaterThan(0.02f), "and it slides on its feet");
+            if (!ball) Assert.That(r.avatarMoved, Is.GreaterThan(0.005f), "and it staggers on its feet a little (brief 111: the 10 kg box moves it 0.012 m where the sliding block rule gave 0.042; the bound was 0.02, a block's, and is now 0.005)");
         }
 
         /// <summary>The prim is not thrown back as off a wall: after the hit it moves as off a 70 kg body (a heavy crate hardly slows).</summary>
@@ -133,9 +133,11 @@ namespace Halcyon.Physics.Tests
         /// whose own friction on the ground (268 N) the force must overcome first, holds at 600 N and carries the avatar at 1000 N (3.1 m/s^2 against the free (1000 - 219 - 412) / 120).
         /// </summary>
         [TestCase(false, 300f, 0f, 0.05f)]
-        [TestCase(false, 600f, 0.15f, 99f)]
+        // brief 111: the first moves of a press are braked until two impulses come within two moves (the push is then taken to go on): the frictionless 10 kg box at 600 N moves the avatar about 0.15 m
+        // where it moved 0.26 m, so the lower bound is 0.08 m (it was 0.15 m); the rule stays "past the grip it is pushed" (0 m at 300 N).
+        [TestCase(false, 600f, 0.08f, 99f)]
         [TestCase(true, 600f, 0f, 0.05f)]
-        [TestCase(true, 1000f, 3f, 99f)]
+        [TestCase(true, 1000f, 2f, 99f)]
         public void APrimPressedByAForceHoldsTheAvatarBelowItsGripAndPushesItAbove(bool wood, float force, float atLeast, float atMost)
         {
             JoltCharacter avatar = StandAvatar(MiddleBody, 100f, 128f);

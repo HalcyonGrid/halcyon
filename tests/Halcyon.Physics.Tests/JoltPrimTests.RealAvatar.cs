@@ -249,8 +249,8 @@ namespace Halcyon.Physics.Tests
         }
 
         /// <summary>
-        /// A pushed avatar (llPushObject, a script's impulse) slows on the ground by the foot's friction, a steady mu_k g = 5.9 m/s^2, and stops: 5 m/s takes 0.85 s and 2.1 m (the old decay was
-        /// 2 a second in proportion to the speed, which never stops).
+        /// A pushed avatar (llPushObject, a script's impulse) with no key down brakes on the ground like a person, a steady k mu g = 13.4 m/s^2 on the terrain, and stops: 5 m/s takes 0.37 s and 0.93 m
+        /// (brief 111; the foot's sliding friction, mu_k g = 5.9 m/s^2, took 0.85 s and 2.1 m, and the decay before it, 2 a second in proportion to the speed, never stopped).
         /// </summary>
         [Test]
         public void APushedAvatarSlowsOnTheGroundByTheFootsFriction()
@@ -260,17 +260,17 @@ namespace Halcyon.Physics.Tests
             float x0 = Where(avatar).X;
             avatar.AddForce(new Vector3(RealMass * 5f, 0f, 0f), ForceType.GlobalLinearImpulse);
 
-            Seconds(0.4f);
-            float v04 = avatar.Velocity.X;
-            Seconds(0.6f);
+            Seconds(0.2f);
+            float v02 = avatar.Velocity.X;
+            Seconds(0.8f);
             float v10 = avatar.Velocity.X;
             Seconds(1f);
             float travelled = Where(avatar).X - x0;
 
-            float decel = 0.6f * G;
-            Assert.That(v04, Is.EqualTo(5f - decel * 0.4f).Within(0.45f), "a steady deceleration, not a proportional one");
+            float decel = BrakingOnTerrain();
+            Assert.That(v02, Is.EqualTo(5f - decel * 0.2f).Within(0.6f), "a steady deceleration, not a proportional one");
             Assert.That(v10, Is.EqualTo(0f).Within(0.1f), "stopped within a second");
-            Assert.That(travelled, Is.EqualTo(5f * 5f / (2f * decel)).Within(0.35f), "2.1 m");
+            Assert.That(travelled, Is.EqualTo(5f * 5f / (2f * decel)).Within(0.25f), "0.93 m by the formula, 0.86 m measured: the friction step runs before the move, so a short slide is a little shorter (the numbers follow BrakingOnTerrain(), k, by design)");
         }
     }
 }

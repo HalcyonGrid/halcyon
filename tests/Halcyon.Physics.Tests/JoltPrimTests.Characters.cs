@@ -466,7 +466,7 @@ namespace Halcyon.Physics.Tests
             int ended = ballLog.Count(CollisionEventUpdateType.CharacterCollisionEnded, avatar.LocalID);
             Vector3 ballAt = PositionOf(ball);
             float apart = (float)Math.Sqrt(Math.Pow(ballAt.X - Where(avatar).X, 2) + Math.Pow(ballAt.Y - Where(avatar).Y, 2));
-            bool stillTouching = apart < 0.2f + 0.15f * (float)Math.Sqrt(2) + 0.05f;
+            bool stillTouching = apart < 0.2f + 0.15f * (float)Math.Sqrt(2) + 0.02f;     // the capsule's radius and the box's corner, and a contact offset of 2 cm. Brief 111: the avatar the ball slides off now brakes and ends nearer where it was, so the ball came to rest 3.3 cm clear of its side (0.445 m off the axis against the 0.412 m of corner contact), which the old margin of 5 cm counted as still touching; the geometry of contact is unchanged, only the margin is no longer looser than the contact offset
             Assert.That(ended, Is.EqualTo(stillTouching ? began - 1 : began), "each touch ended (the ball is " + apart + " m off the avatar's axis): " + ballLog.Describe());
             Assert.That(PositionOf(ball).Z, Is.EqualTo(Ground + 0.15f).Within(0.02f), "it fell off, onto the ground");
             Assert.That(Where(avatar).Z, Is.EqualTo(Ground + StandingCentre).Within(0.03f), "the avatar was not knocked down");
