@@ -48,13 +48,14 @@ namespace Halcyon.Scripting
         /// Marks the group for backup and posts the event to every script of the linkset in link order (the root first, then link numbers ascending; within a prim in the order llMessageLinked uses).
         /// A script whose current state has no handler is dropped by the script engine, so it is not queued to and spends nothing.
         /// </summary>
-        private void AfterLinksetChange(LinksetEvent evt)
+        private void AfterLinksetChange(LinksetEvent evt, bool markGroupChanged = true)
         {
             if (!evt.Raised)
                 return;
 
             SceneObjectGroup group = m_host.ParentGroup;
-            group.HasGroupChanged = true;
+            if (markGroupChanged)
+                group.HasGroupChanged = true;
 
             List<SceneObjectPart> parts = group.GetParts().OrderBy(p => p.IsRootPart() ? 0 : p.LinkNum).ToList();
             foreach (SceneObjectPart part in parts)
@@ -159,18 +160,8 @@ namespace Halcyon.Scripting
         {
             bool hadPairs = !Store.IsEmpty;
             LinksetEvent evt = Store.Reset();
-            if (hadPairs)
-                AfterLinksetChange(evt);
-            else if (evt.Raised)
-                AfterEventOnly(evt);
-        }
-
-        /// <summary>A reset of an empty store changes nothing to keep but is still an event.</summary>
-        private void AfterEventOnly(LinksetEvent evt)
-        {
-            bool changed = m_host.ParentGroup.HasGroupChanged;
-            AfterLinksetChange(evt);
-            m_host.ParentGroup.HasGroupChanged = changed;
+            // a reset of an empty store is an event and nothing else: the group's backup schedule is not touched at all
+            AfterLinksetChange(evt, markGroupChanged: hadPairs);
         }
     }
 }

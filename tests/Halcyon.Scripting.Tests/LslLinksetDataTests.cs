@@ -310,6 +310,27 @@ namespace Halcyon.Scripting.Tests
             Assert.That(Store.HasGroupChanged, Is.False, "NOUPDATE changes nothing");
         }
 
+        [Test]
+        public void AResetOfAnEmptyStoreDoesNotTouchTheGroupsBackupSchedule()
+        {
+            System.Reflection.FieldInfo lastChanged = typeof(SceneObjectGroup).GetField("timeLastChanged", System.Reflection.BindingFlags.NonPublic | System.Reflection.BindingFlags.Instance);
+            Assert.That(lastChanged, Is.Not.Null, "the setup: the field the backup schedule reads");
+            Scripts(kit[0]);   // (adding an item to a prim marks the group as changed: set the sentinel after)
+            Engine.PostedScriptEvents.Clear();
+            Store.HasGroupChanged = false;
+            lastChanged.SetValue(Store, 12345L);
+
+            Globals("integer a;", "llLinksetDataReset();");
+
+            Assert.That(Events().Select(e => e.action), Is.EqualTo(new[] { LinksetData.ActionReset }), "the event is still raised");
+            Assert.That(lastChanged.GetValue(Store), Is.EqualTo(12345L), "but nothing marked the group as changed, not even for a moment");
+            Assert.That(Store.HasGroupChanged, Is.False);
+
+            Store.LinksetData.Write("k", "v", out _);
+            Globals("integer a;", "llLinksetDataReset();");
+            Assert.That(lastChanged.GetValue(Store), Is.Not.EqualTo(12345L), "a reset that removed something does");
+        }
+
         // ---------------------------------------------------------------- the event
 
         private List<UUID> Scripts(params SceneObjectPart[] parts)
