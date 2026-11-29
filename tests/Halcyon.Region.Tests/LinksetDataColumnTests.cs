@@ -36,10 +36,10 @@ namespace Halcyon.Region.Tests
             string block = MySQLDataStore.PrimValuesBlock(3).ToString();
             int placeholders = block.Count(c => c == '?');
 
-            Assert.That(names.Last(), Is.EqualTo("LinksetData"));
+            Assert.That(names.TakeLast(3).First(), Is.EqualTo("LinksetData"), "followed by the two columns of the rez origin (RezOriginColumnTests)");
             Assert.That(placeholders, Is.EqualTo(names.Length), "one placeholder for each column");
-            Assert.That(block.TrimEnd(), Does.EndWith("?LinksetData3)"), "numbered like the others, last");
-            Assert.That(MySQLDataStore.PrimUpsertSuffix, Does.EndWith("LinksetData=VALUES(LinksetData)"));
+            Assert.That(block.TrimEnd(), Does.EndWith("?LinksetData3, ?RezzerKey3, ?StartString3)"), "numbered like the others");
+            Assert.That(MySQLDataStore.PrimUpsertSuffix, Does.Contain("LinksetData=VALUES(LinksetData), RezzerKey=VALUES(RezzerKey)"));
             Assert.That(names.Distinct().Count(), Is.EqualTo(names.Length));
         }
 

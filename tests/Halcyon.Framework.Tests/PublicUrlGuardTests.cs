@@ -104,6 +104,7 @@ namespace Halcyon.Framework.Tests
             {
                 "AvatarRemotePresences.cs", "AvatarRemoteCommandModule.cs", "RegionClient.cs", "RegionInfo.cs", "SendAvatarState.cs", "SurroundingRegionManager.cs",
                 "Scene.cs",   // the release address, resolved by the receiving region (handoff brief 64 stage b)
+                "ChatRelay.cs",   // a region's chat sent to a neighbour in another process (handoff brief 110)
             }), "a new reader of InsecurePublicHTTPServerURI must be a call from one Halcyon process to another; a viewer's address is PublicHTTPServerURI");
         }
 

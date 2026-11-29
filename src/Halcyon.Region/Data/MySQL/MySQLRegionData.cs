@@ -192,7 +192,7 @@ namespace Halcyon.Data.MySQL
                 "ParticleSystem, ClickAction, Material, " +
                 "CollisionSound, CollisionSoundVolume, " +
                 "LinkNumber, PassTouches, " +
-                "ServerWeight, StreamingCost, KeyframeAnimation, LinksetData) VALUES ";
+                "ServerWeight, StreamingCost, KeyframeAnimation, LinksetData, RezzerKey, StartString) VALUES ";
 
         internal const string PrimUpsertSuffix =
             " ON DUPLICATE KEY UPDATE " +
@@ -230,7 +230,8 @@ namespace Halcyon.Data.MySQL
                 "ParticleSystem=VALUES(ParticleSystem), ClickAction=VALUES(ClickAction), Material=VALUES(Material), " +
                 "CollisionSound=VALUES(CollisionSound), CollisionSoundVolume=VALUES(CollisionSoundVolume), " +
                 "LinkNumber=VALUES(LinkNumber), PassTouches=VALUES(PassTouches), " +
-                "ServerWeight=VALUES(ServerWeight), StreamingCost=VALUES(StreamingCost), KeyframeAnimation=VALUES(KeyframeAnimation), LinksetData=VALUES(LinksetData)";
+                "ServerWeight=VALUES(ServerWeight), StreamingCost=VALUES(StreamingCost), KeyframeAnimation=VALUES(KeyframeAnimation), LinksetData=VALUES(LinksetData), " +
+                "RezzerKey=VALUES(RezzerKey), StartString=VALUES(StartString)";
 
         public void BulkStoreObjects(IEnumerable<SceneObjectGroup> groups)
         {
@@ -283,7 +284,7 @@ namespace Halcyon.Data.MySQL
                                 byte[] linksetData = LinksetDataColumn.ValueFor(group, prim);   // the root's row only; every other row is NULL
                                 if (linksetData != null)
                                     storeBytes += linksetData.Length;
-                                this.FillPrimCommandNumbered(primCommand, prim, group.UUID, group.RegionUUID, i, linksetData);
+                                this.FillPrimCommandNumbered(primCommand, prim, group.UUID, group.RegionUUID, i, linksetData, RezOriginColumns.RezzerValueFor(group, prim), RezOriginColumns.StartStringValueFor(group, prim));
 
                                 currentShapesQuery.Append(this.GenerateShapeValuesBlock(i));
                                 this.FillShapeCommandNumbered(shapeCommand, prim, i);
@@ -391,7 +392,7 @@ namespace Halcyon.Data.MySQL
             cmd.Parameters.AddValue("LowestLODBytes" + numString, s.LowestLODBytes);
         }
 
-        private void FillPrimCommandNumbered(MySqlCommand cmd, SceneObjectPart prim, UUID sceneGroupID, UUID regionUUID, int number, byte[] linksetData)
+        private void FillPrimCommandNumbered(MySqlCommand cmd, SceneObjectPart prim, UUID sceneGroupID, UUID regionUUID, int number, byte[] linksetData, byte[] rezzerKey, byte[] startString)
         {
             string numString = Convert.ToString(number);
 
@@ -533,6 +534,10 @@ namespace Halcyon.Data.MySQL
 
             // The linkset's key-value store, on the root's row only (null on every other row).
             cmd.Parameters.AddValue(LinksetDataColumn.Name + numString, linksetData);
+
+            // How the group was rezzed (batch S1-4): the rezzer's key and the start string, on the root's row only (null on every other row).
+            cmd.Parameters.AddValue(RezOriginColumns.RezzerName + numString, rezzerKey);
+            cmd.Parameters.AddValue(RezOriginColumns.StartStringName + numString, startString);
         }
 
         private StringBuilder GenerateShapeValuesBlock(int number)
@@ -597,7 +602,7 @@ namespace Halcyon.Data.MySQL
                              "?ColorB, ?ColorA, ?ParticleSystem, " +
                              "?ClickAction, ?Material, ?CollisionSound, " +
                              "?CollisionSoundVolume, ?LinkNumber, ?PassTouches, " +
-                             "?ServerWeight, ?StreamingCost, ?KeyframeAnimation, ?LinksetData)";
+                             "?ServerWeight, ?StreamingCost, ?KeyframeAnimation, ?LinksetData, ?RezzerKey, ?StartString)";
 
             const int SZ_PAD = 250;
             StringBuilder values = new StringBuilder(VALUES_INIT, VALUES_INIT.Length + SZ_PAD);
@@ -858,6 +863,7 @@ namespace Halcyon.Data.MySQL
             Dictionary<UUID, List<TaggedPart>> rawGroups = new Dictionary<UUID, List<TaggedPart>>();
             Dictionary<UUID, SceneObjectPart> allParts = new Dictionary<UUID, SceneObjectPart>();
             Dictionary<UUID, byte[]> linksetStores = new Dictionary<UUID, byte[]>();   // the stores of the roots' rows, by group
+            Dictionary<UUID, (object Rezzer, object Start)> rezOrigins = new Dictionary<UUID, (object, object)>();   // how the roots' rows say their groups were rezzed
 
             lock (m_PrimDBLock)
             {
@@ -868,6 +874,13 @@ namespace Halcyon.Data.MySQL
                     {
                         check.CommandText = LinksetDataColumn.PresenceQuery;
                         LinksetDataColumn.RequirePresent(Convert.ToInt64(check.ExecuteScalar()));
+                    }
+
+                    // and the two columns of the rez origin, once, the same way
+                    using (MySqlCommand check = conn.CreateCommand())
+                    {
+                        check.CommandText = RezOriginColumns.PresenceQuery;
+                        RezOriginColumns.RequirePresent(Convert.ToInt64(check.ExecuteScalar()));
                     }
 
                     //Clean dropped attachments
@@ -924,6 +937,8 @@ namespace Halcyon.Data.MySQL
                                         // the store is read from the row of the root only: a value on any other row (one that was a root under another build) is ignored
                                         if (LinksetDataColumn.IsRootRow(prim.UUID, SceneGroupID) && reader[LinksetDataColumn.Name] is byte[] storeBytes)
                                             linksetStores[SceneGroupID] = storeBytes;
+                                        if (LinksetDataColumn.IsRootRow(prim.UUID, SceneGroupID))
+                                            rezOrigins[SceneGroupID] = (reader[RezOriginColumns.RezzerName], reader[RezOriginColumns.StartStringName]);
 
                                         partList.Add(new TaggedPart { GroupId = SceneGroupID, IsConfirmedRoot = (prim.UUID == SceneGroupID), Part = prim });
                                         allParts.Add(prim.UUID, prim);
@@ -985,6 +1000,8 @@ namespace Halcyon.Data.MySQL
 
                 if (linksetStores.TryGetValue(rawParts.Key, out byte[] store))
                     LinksetDataColumn.Restore(grp, store);
+                if (rezOrigins.TryGetValue(rawParts.Key, out var origin))
+                    RezOriginColumns.Restore(grp, origin.Rezzer, origin.Start);
 
                 finalGroups.Add(grp);
             }

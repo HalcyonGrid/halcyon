@@ -530,6 +530,15 @@ namespace Halcyon.Scripting
             get { return this; }
         }
 
+        /// <summary>What <c>llDetectedRezzer</c> answers for the detected object: the rezzer its group recorded, read now, while the event is posted (an object that dies on its first collision is still known). Null for no object, an avatar or no rezzer.</summary>
+        private string RezzerOf(UUID detectedKey)
+        {
+            if (detectedKey == UUID.Zero)
+                return null;
+            SceneObjectGroup group = _scene.SceneContents.GetGroupByPrim(detectedKey);
+            return group == null || group.RezzerId == UUID.Zero ? null : group.RezzerId.ToString();
+        }
+
         Halcyon.Phlox.VM.DetectVariables DetectParamsToDetectVariables(Halcyon.Scripting.Shared.DetectParams parm)
         {
             return new Halcyon.Phlox.VM.DetectVariables
@@ -550,7 +559,8 @@ namespace Halcyon.Scripting
                 TouchNormal = parm.TouchNormal,
                 TouchPos = parm.TouchPos,
                 TouchST = parm.TouchST,
-                TouchUV = parm.TouchUV
+                TouchUV = parm.TouchUV,
+                Rezzer = RezzerOf(parm.Key)
             };
 
         }

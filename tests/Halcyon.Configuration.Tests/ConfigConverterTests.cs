@@ -116,10 +116,11 @@ namespace Halcyon.Configuration.Tests
 
         private static readonly string[] LibraryKeysMovedToTheLibrarySection = { "LibraryName", "LibrariesXMLFile", "AssetSetsXMLFile" };
 
-        /// <summary>Settings the shipped samples set that the ini samples never had: the packaged grid's offline message service address (brief 37 stage 3, ADR 0033 point 6).</summary>
+        /// <summary>Settings the shipped samples set that the ini samples never had: the packaged grid's offline message service address (brief 37 stage 3, ADR 0033 point 6), and the switch of chat across region borders (brief 110).</summary>
         private static readonly HashSet<string> AddedToTheSamples = new HashSet<string>(StringComparer.OrdinalIgnoreCase)
         {
             "Messaging.OfflineMessageService",
+            "Chat.relay_across_borders",
         };
 
         [Test]

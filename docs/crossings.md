@@ -97,6 +97,32 @@ baseline to compare against when the viewer tests are next run.
   groups database once per teleport arrival (before stage b a teleport arrival used the table the sender put in the circuit and made no read), and a child agent update that names an active group the avatar is not in
   costs at most one more per 10 s. Neither read is measured.
 
+## Chat across a border (handoff brief 110)
+
+**What a resident sees.** Two avatars a few metres apart on either side of a region border hear each other's whisper, say and shout, and a script's `llWhisper`, `llSay` and `llShout`; a script's `llListen` in one region hears chat
+spoken in the next, on channel 0 and on any other channel, with the usual filters. Second Life does the same for avatars and objects (measured by the owner on 2026-11-29). Whether its listens hear across a border has **not** been measured: it is
+built as the common pattern of relays on a private channel (*Recalled*), and a measurement may turn it off. It stays in its own region, as in Second Life: `llRegionSay`, `llRegionSayTo`, `llOwnerSay`, the debug channel, typing and sensors (a sensor does not
+see an avatar across a border; `llRegionSay` on channel 0 is refused).
+
+**How far.** A line goes to each neighbouring region whose square is within the distance of its kind of the speaker, measured in the plane: a speaker near a corner reaches up to three neighbours. **A distance larger than a
+region's width still reaches only the eight regions around the speaker's**, never a region two away (with `[Chat] say_distance = 600` a say reaches the regions around the speaker's, and not a region two away). The receiving region applies its own
+distances to its own avatars and listens. The obsolete chat type 3 is a say (it used to have no range at all). Distances: [configuration.md](configuration.md#chat).
+
+**How.** In the same process the regions already heard each other's avatars (nothing is sent; a neighbouring region's listens now hear it as well, directly). To a neighbour in another process the sending region puts the line on an
+ordered queue for that neighbour (256 lines; when it is full the oldest is dropped and counted) and sends one `POST /chat/` per line, in order ([security.md](security.md#chat-relayed-between-regions-handoff-brief-110) has the
+endpoint and every check). A neighbour of the previous minor has no endpoint: its `404` is "not there", the line is dropped as it always was, and it is not asked again for 60 s (ADR 0047). `[Chat] relay_across_borders = false` switches the whole thing off.
+
+**The rate.** A queue sends one request at a time, so a queue's rate is one over the time of a round trip. **Measured (2026-11-29, one queue to one neighbour over the loopback, an endpoint with no limit, 2,000 lines three times):
+2,982, 3,270 and 3,059 messages a second, about 0.3 ms a line** (`ChatRelayRateMeasurement`, an explicit test); across a network it is one over the round trip, 1,000 a second at 1 ms, 100 a second at 10 ms. **The receiving region takes
+200 a second from one neighbour** (400 from all together). Before a line is queued it must pass **its speaker's own bucket**: an object (by its key) may say 20 lines at once and then 10 a second, an avatar 40 at once and then 20 a second,
+counted once however many neighbours the line reaches; a script that shouts in a loop beside a border is held to that and costs the sender one small request per line it lets through, never more, and cannot fill the lane that
+an avatar's lines share with it (all channels use one queue to a neighbour). **When the queue of 256 is full, the oldest line of an object is dropped first, and an avatar's only when no object's line is left.** Every line dropped,
+by a bucket, a full queue, a refusal or a neighbour that is not there, is counted (`halcyon.region.chat.dropped`, [metrics.md](metrics.md)). Ordinary chat is a handful of lines a minute. The rate was measured on a busy machine at
+2,300 to 3,300 a second.
+
+**What it does not do (yet).** A parcel's "Avatars on other parcels can see and chat with avatars on this parcel" is not offered or obeyed: until the per-parcel control (a later 10.x), **a land holder cannot stop chat leaving a parcel at a
+region border**, which is Second Life's default. The same applies to chat between parcels inside one region.
+
 ## The check
 
 The `CrossingSmoothness...Tests` fixtures (`tests/Halcyon.ViewerTests/`) are the check that tells how smooth a crossing is and fails when it gets worse. There are four, on one base class `CrossingMeasurement` (the world, the recording, the analysis, the guard

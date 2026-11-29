@@ -94,7 +94,6 @@ namespace Halcyon.Region.Framework.Scenes
     public class ScenePresence : EntityBase
     {
         const float DEFAULT_AV_HEIGHT = 1.56f;
-        const float JUMP_FORCE = 8.0f;
         const float FLY_LAUNCH_FORCE = 2.0f;
         const float NUDGE_DURATION_AT = 100;            // Fwd/back nudge interval (keep it small for accurate positioning)
         const float NUDGE_DURATION_LR = 350;            // Strafe left/right nudge interval.
@@ -1001,7 +1000,6 @@ namespace Halcyon.Region.Framework.Scenes
         }
 
         private bool m_mouseLook;
-        private bool m_leftButtonDown;
 
         private AgentInRegionFlags m_AgentInRegionFlags = AgentInRegionFlags.None;
         public AgentInRegionFlags AgentInRegion
@@ -1228,28 +1226,6 @@ namespace Halcyon.Region.Framework.Scenes
             Dir_Vectors[9] = new Vector3(-2, 0, 0); //BACK
             Dir_Vectors[10] = new Vector3(0, 6, 0); // LEFT_Nudge        -- Strafe nudge is faster than fwd/back nudges
             Dir_Vectors[11] = new Vector3(0, -6, 0); // RIGHT_Nudge     --
-        }
-
-        /// <summary>
-        /// Mouselook camera walk direction array
-        /// </summary>
-        /// <returns>Vector array of camera directions</returns>
-        private Vector3[] GetWalkDirectionVectors()
-        {
-            Vector3[] vector = new Vector3[MaxControlElements];
-            vector[0] = new Vector3(m_CameraUpAxis.Z, 0, -m_CameraAtAxis.Z); //FORWARD
-            vector[1] = new Vector3(-m_CameraUpAxis.Z, 0, m_CameraAtAxis.Z); //BACK
-            vector[2] = new Vector3(0, 1, 0); //LEFT
-            vector[3] = new Vector3(0, -1, 0); //RIGHT
-            vector[4] = new Vector3(m_CameraAtAxis.Z, 0, m_CameraUpAxis.Z); //UP
-            vector[5] = new Vector3(-m_CameraAtAxis.Z, 0, -m_CameraUpAxis.Z); //DOWN
-            vector[6] = new Vector3(m_CameraAtAxis.Z, 0, m_CameraUpAxis.Z); //UP_Nudge
-            vector[7] = new Vector3(-m_CameraAtAxis.Z, 0, -m_CameraUpAxis.Z); //DOWN_Nudge
-            vector[8] = (new Vector3(m_CameraUpAxis.Z, 0f, -m_CameraAtAxis.Z) * 2); //FORWARD Nudge
-            vector[9] = new Vector3(-m_CameraUpAxis.Z, 0f, m_CameraAtAxis.Z); //BACK Nudge
-            vector[10] = new Vector3(0, 1, 0); //LEFT_Nudge
-            vector[11] = new Vector3(0, -1, 0); //RIGHT_Nudge
-            return vector;
         }
 
 #endregion
@@ -2091,8 +2067,6 @@ namespace Halcyon.Region.Framework.Scenes
 
             m_mouseLook = (flags & (uint) AgentManager.ControlFlags.AGENT_CONTROL_MOUSELOOK) != 0;
 
-            m_leftButtonDown = (flags & (uint)AgentManager.ControlFlags.AGENT_CONTROL_LBUTTON_DOWN) != 0;
-
             lock (m_scriptedcontrols)
             {
                 if (m_scriptedcontrols.Count > 0)
@@ -2176,14 +2150,8 @@ namespace Halcyon.Region.Framework.Scenes
                     bool bAllowUpdateMoveToPosition = false;
                     bool bResetMoveToPosition = false;
 
-                    Vector3[] dirVectors;
-
-                    // use camera up angle when in mouselook and not flying or when holding the left mouse button down and not flying
-                    // this prevents 'jumping' in inappropriate situations.
-                    if ((m_mouseLook || m_leftButtonDown) && !physActor.Flying)
-                        dirVectors = GetWalkDirectionVectors();
-                    else
-                        dirVectors = Dir_Vectors;
+                    // The keys' vectors are the same in every camera mode: the body's pitch is no part of a movement (GaitTarget takes the heading from its yaw alone).
+                    Vector3[] dirVectors = Dir_Vectors;
 
                     bool nudgeStarted = false;
                     for (int i=0; i<Dir_Flags.Length; ++i)
@@ -2225,11 +2193,8 @@ namespace Halcyon.Region.Framework.Scenes
                                     if (!nudgeStarted) _nudgeStart = 0;
                                 }
 
-                                if (((DCF & Dir_ControlFlags.DIR_CONTROL_FLAG_UP) != 0) && physActor.CollidingGround && !physActor.Flying)
-                                {
-                                    //begin a jump
-                                    physActor.AddForce(new Vector3(0.0f, 0.0f, JUMP_FORCE) * physActor.Mass, ForceType.LocalLinearImpulse);
-                                }
+                                // The jump key's take-off is AddNewMovement's (GaitTarget asks for it, the character's Jump gives it): sqrt(2 g x 0.5 L), a rise of half the hip height. An older 8 m/s impulse was added here
+                                // too, ahead of it, and made the jump about 3 m (ADR physics/0007 item 8).
                             }
                         }
                         else
@@ -2291,8 +2256,7 @@ namespace Halcyon.Region.Framework.Scenes
                                 // unknown forces are acting on the avatar and we need to adaptively respond
                                 // to such forces, but the following simple approach seems to works fine.
                                 Vector3 LocalVectorToTarget =
-                                    (m_moveToPositionTarget - AbsolutePosition) // vector from cur. pos to target in global coords
-                                    * Matrix4.CreateFromQuaternion(Quaternion.Inverse(bodyRotation)); // change to avatar coords
+                                    ToHeadingFrame(m_moveToPositionTarget - AbsolutePosition, HeadingOf(bodyRotation)); // vector from cur. pos to target in global coords, turned to the avatar's heading frame (the vertical part is the world's)
                                 LocalVectorToTarget = Vector3.Normalize(LocalVectorToTarget);
                                 agent_control_v3 += LocalVectorToTarget;
 
@@ -2557,7 +2521,7 @@ namespace Halcyon.Region.Framework.Scenes
             }
             if (direction == Vector3.Zero)
                 return Vector3.Zero;
-            return direction * Quaternion.Inverse(bodyRotation);
+            return ToHeadingFrame(direction, HeadingOf(bodyRotation));
         }
 
         private void ApplyAutoWalk(Quaternion bodyRotation)
@@ -3492,15 +3456,61 @@ namespace Halcyon.Region.Framework.Scenes
         /// <summary>The share of the movement vector's direction that is up above which the jump key is taken to be down (the old rule: 2 of the walk's 3.84 m/s, 0.52).</summary>
         private const float JUMP_KEY_SHARE = 2.0f / 3.84f;
 
+        /// <summary>The last usable heading (a unit vector in the horizontal plane): kept when a rotation says none.</summary>
+        private Vector3 m_lastHeading = Vector3.UnitX;
+
+        /// <summary>The smallest share of its length that an axis of the body must lie in the horizontal plane to give the heading.</summary>
+        private const float HEADING_AXIS_MIN = 1e-3f;
+
+        /// <summary>
+        /// The heading of a body rotation: the unit vector in the horizontal plane that the avatar faces, from the yaw alone (brief 112: the pitch and roll of the viewer's rotation, its camera's up and down,
+        /// steer no movement). The forward axis projected on the plane gives it; when the body points almost straight up or down that axis is no source (it is a point), and the left axis, which the pitch does
+        /// not move, projected and turned a quarter, gives it; a rotation that gives neither (zero, not a number) keeps the last heading.
+        /// </summary>
+        internal Vector3 HeadingOf(Quaternion body)
+        {
+            Vector3 forward = Vector3.UnitX * body;
+            float length = forward.Length();
+            if (length > 0f && float.IsFinite(length))
+            {
+                float horizontal = (float)Math.Sqrt(forward.X * forward.X + forward.Y * forward.Y);
+                if (horizontal >= HEADING_AXIS_MIN * length)
+                    return m_lastHeading = new Vector3(forward.X / horizontal, forward.Y / horizontal, 0f);
+
+                Vector3 left = Vector3.UnitY * body;
+                float leftLength = left.Length();
+                if (leftLength > 0f && float.IsFinite(leftLength))
+                {
+                    float leftHorizontal = (float)Math.Sqrt(left.X * left.X + left.Y * left.Y);
+                    if (leftHorizontal >= HEADING_AXIS_MIN * leftLength)
+                        return m_lastHeading = new Vector3(left.Y / leftHorizontal, -left.X / leftHorizontal, 0f);
+                }
+            }
+            return m_lastHeading;
+        }
+
+        /// <summary>A vector in the avatar's heading frame (x forward, y left, z the world's up) in the world: the horizontal part is turned by the heading, the vertical part is not.</summary>
+        private static Vector3 FromHeadingFrame(Vector3 local, Vector3 heading)
+        {
+            return new Vector3(local.X * heading.X - local.Y * heading.Y, local.X * heading.Y + local.Y * heading.X, local.Z);
+        }
+
+        /// <summary>The reverse of <see cref="FromHeadingFrame"/>: a world vector in the avatar's heading frame.</summary>
+        private static Vector3 ToHeadingFrame(Vector3 world, Vector3 heading)
+        {
+            return new Vector3(world.X * heading.X + world.Y * heading.Y, world.Y * heading.X - world.X * heading.Y, world.Z);
+        }
+
         /// <summary>
         /// What a movement asks of the physics character (ADR physics/0007 item 8): the target velocity and a jump's take-off speed. Walking is sqrt(0.25 g L) for the avatar's hip height L (the character
         /// runs at twice that), flying the constant 15.36 m/s, both times a bot's speed modifier as the old walk was; a jump is a take-off speed of sqrt(2 g x 0.5 L) of its own, asked for when the key is down
-        /// on the ground (or a bot is told to jump), and no vertical target is held: a walker's target is along the ground.
+        /// on the ground (or a bot is told to jump), and no vertical target is held: a walker's target is along the ground. The direction is the heading of the rotation (its yaw alone: the pitch and roll of a viewer's
+        /// camera steer nothing, as in Second Life) for the horizontal keys, and the world's vertical for the up and down keys; the jump key is the share of the vector's own up part.
         /// </summary>
         public Vector3 GaitTarget(Vector3 vec, Quaternion rotation, bool flying, bool onGround, out float jumpSpeed)
         {
             jumpSpeed = 0f;
-            Vector3 direc = vec * rotation;
+            Vector3 direc = FromHeadingFrame(vec, HeadingOf(rotation));
             float length = direc.Length();
             if (!(length > 0f)) direc = Vector3.Zero; else direc /= length;
 
@@ -3524,7 +3534,7 @@ namespace Halcyon.Region.Framework.Scenes
         /// <summary>
         /// Rotate the avatar to the given rotation and apply a movement in the given relative vector
         /// </summary>
-        /// <param name="vec">The vector in which to move.  This is relative to the rotation argument</param>
+        /// <param name="vec">The vector in which to move.  Its horizontal part is relative to the yaw of the rotation argument (its pitch and roll are no part of a movement), its vertical part is the world's</param>
         /// <param name="rotation">The direction in which this avatar should now face.</param>        
         public void AddNewMovement(Vector3 vec, Quaternion rotation)
         {
@@ -4616,6 +4626,7 @@ namespace Halcyon.Region.Framework.Scenes
 
                 m_headrotation = cAgent.HeadRotation;
                 m_bodyRot = cAgent.BodyRotation;
+                HeadingOf(m_bodyRot);   // the heading a crossing keeps, for the rotation that gives none
                 m_AgentControlFlags = cAgent.ControlFlags; 
                 m_avHeight = cAgent.Size.Z;
 

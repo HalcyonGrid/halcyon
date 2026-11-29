@@ -679,9 +679,15 @@ namespace Halcyon.Testing
             OnSetEstateTerrainDetailTextures?.Invoke(this, entries);
         }
 
+        /// <summary>The chat lines sent to this client, in order (what its viewer would show).</summary>
+        public List<ChatLine> ChatLines { get; } = new List<ChatLine>();
+
+        public readonly record struct ChatLine(string Message, byte Type, LibreMetaverse.Vector3 FromPos, string FromName, LibreMetaverse.UUID FromAgentID, LibreMetaverse.UUID OwnerID, byte Source);
+
         public void SendChatMessage(string message, byte type, LibreMetaverse.Vector3 fromPos, string fromName, LibreMetaverse.UUID fromAgentID, LibreMetaverse.UUID ownerID, byte source, byte audible)
         {
-            
+            lock (ChatLines)
+                ChatLines.Add(new ChatLine(message, type, fromPos, fromName, fromAgentID, ownerID, source));
         }
 
         /// <summary>The instant messages sent to this client.</summary>

@@ -79,6 +79,18 @@ namespace Halcyon.Region.Framework.Scenes
         public static readonly Histogram<double> CrossingPhaseDuration = Meter.CreateHistogram<double>(
             "halcyon.region.crossing.phase.duration", "s", "How long one phase of a crossing took in this region, by kind and phase", null, CrossingBuckets);
 
+        public static readonly ObservableCounter<long> ChatRelayedOut = Meter.CreateObservableCounter<long>(
+            "halcyon.region.chat.relayed_out", () => Observe("halcyon.region.chat.relayed_out", m => m.ChatRelayedOut), "{message}",
+            "Chat messages this region sent to a neighbouring region in another process (handoff brief 110), since the region started");
+
+        public static readonly ObservableCounter<long> ChatRelayedIn = Meter.CreateObservableCounter<long>(
+            "halcyon.region.chat.relayed_in", () => Observe("halcyon.region.chat.relayed_in", m => m.ChatRelayedIn), "{message}",
+            "Chat messages this region took from a neighbouring region in another process and delivered, since the region started");
+
+        public static readonly ObservableCounter<long> ChatRelayDropped = Meter.CreateObservableCounter<long>(
+            "halcyon.region.chat.dropped", () => Observe("halcyon.region.chat.dropped", m => m.ChatRelayDropped), "{message}",
+            "Chat messages for a neighbouring region that were not delivered, or that this region refused from one (queue full, refused, neighbour not there, over the rate), since the region started");
+
         /// <summary>The attribute value of <c>halcyon.frame.phase</c> for the periodic work of a frame (updates, events, backup, terrain, land).</summary>
         public const string PhaseOther = "other";
 
@@ -227,6 +239,9 @@ namespace Halcyon.Region.Framework.Scenes
         private long m_packetsReceived;
         private long m_packetsSent;
         private long m_unackedBytes;
+        private long m_chatRelayedOut;
+        private long m_chatRelayedIn;
+        private long m_chatRelayDropped;
 
         public RegionMeasurements(UUID regionId, string regionName)
         {
@@ -263,6 +278,9 @@ namespace Halcyon.Region.Framework.Scenes
         internal long PacketsReceived { get { return Interlocked.Read(ref m_packetsReceived); } }
         internal long PacketsSent { get { return Interlocked.Read(ref m_packetsSent); } }
         internal long UnackedBytes { get { return Interlocked.Read(ref m_unackedBytes); } }
+        internal long ChatRelayedOut { get { return Interlocked.Read(ref m_chatRelayedOut); } }
+        internal long ChatRelayedIn { get { return Interlocked.Read(ref m_chatRelayedIn); } }
+        internal long ChatRelayDropped { get { return Interlocked.Read(ref m_chatRelayDropped); } }
 
         /// <summary>Starts being observed: called when the scene starts.</summary>
         public void Register()
@@ -349,6 +367,12 @@ namespace Halcyon.Region.Framework.Scenes
         public void PacketReceived() { Interlocked.Increment(ref m_packetsReceived); }
         public void PacketSent() { Interlocked.Increment(ref m_packetsSent); }
         public void UnackedChanged(int delta) { Interlocked.Add(ref m_unackedBytes, delta); }
+
+        // Chat relayed to and from the neighbouring regions (handoff brief 110): totals added with one Interlocked add per message and published by the observable counters, never a Counter.Add.
+
+        public void ChatWasRelayedOut() { Interlocked.Increment(ref m_chatRelayedOut); }
+        public void ChatWasRelayedIn() { Interlocked.Increment(ref m_chatRelayedIn); }
+        public void ChatWasDropped() { Interlocked.Increment(ref m_chatRelayDropped); }
 
         /// <summary>The value a client's unacknowledged-bytes count holds once the client is closed: nothing is added to it after that.</summary>
         private const int UnackedClosed = int.MinValue;

@@ -682,6 +682,10 @@ namespace Halcyon.Phlox.Glue
 				Shim_llGetCameraAspect,  //619
 				Shim_llGetCameraFOV,  //620
 				Shim_llWorldPosToHUD,  //621
+				Shim_llRezObjectWithParams,  //622
+				Shim_llGetStartString,  //623
+				Shim_llDerezObject,  //624
+				Shim_llDetectedRezzer,  //625
         };
 
         public void SetScriptEventFlags()
@@ -6439,6 +6443,47 @@ namespace Halcyon.Phlox.Glue
             Vector3 p0 = ConvToVector(self._interpreter.ScriptState.Operands.Pop());
 
             Vector3 ret = self._systemAPI.llWorldPosToHUD(p0);
+
+            self._interpreter.SafeOperandsPush(ConvToLSLType(ret));
+        }
+
+        static private void Shim_llRezObjectWithParams(SyscallShim self)
+        {
+            LSLList p1 = ConvToLSLList(self._interpreter.ScriptState.Operands.Pop());
+            string p0 = ConvToString(self._interpreter.ScriptState.Operands.Pop());
+
+            //set the script to long running syscall and call the function async
+            self._interpreter.ScriptState.RunState = VM.RuntimeState.Status.Syscall;
+
+            self._asyncCallDelegate(delegate()
+            {
+                self._systemAPI.llRezObjectWithParams(p0, p1);
+            });
+        }
+
+        static private void Shim_llGetStartString(SyscallShim self)
+        {
+
+            string ret = self._systemAPI.llGetStartString();
+
+            self._interpreter.SafeOperandsPush(ConvToLSLType(ret));
+        }
+
+        static private void Shim_llDerezObject(SyscallShim self)
+        {
+            int p1 = ConvToInt(self._interpreter.ScriptState.Operands.Pop());
+            string p0 = ConvToString(self._interpreter.ScriptState.Operands.Pop());
+
+            int ret = self._systemAPI.llDerezObject(p0, p1);
+
+            self._interpreter.SafeOperandsPush(ConvToLSLType(ret));
+        }
+
+        static private void Shim_llDetectedRezzer(SyscallShim self)
+        {
+            int p0 = ConvToInt(self._interpreter.ScriptState.Operands.Pop());
+
+            string ret = self._systemAPI.llDetectedRezzer(p0);
 
             self._interpreter.SafeOperandsPush(ConvToLSLType(ret));
         }

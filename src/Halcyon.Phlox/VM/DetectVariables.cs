@@ -260,5 +260,12 @@ namespace Halcyon.Phlox.VM
         /// </summary>
         [ProtoMember(26)]
         public string BotID;
+
+        /// <summary>
+        /// The key of the object or avatar that rezzed the detected object, as text, read when the event was posted (<c>llDetectedRezzer</c>, handoff brief 105 batch S1-4). Null when there is none or
+        /// the thing detected is an avatar, which is not written, so a script state written before this member reads the same. A reader that does not know the member skips it.
+        /// </summary>
+        [ProtoMember(27)]
+        public string Rezzer;
     }
 }
