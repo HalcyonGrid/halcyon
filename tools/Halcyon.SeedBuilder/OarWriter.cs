@@ -22,7 +22,7 @@ namespace Halcyon.SeedBuilder
         /// <summary>The name of the terrain entry, <c>terrains/NAME.r32</c>: little-endian single-precision heights, one row after another from y = 0, x from 0 in each.</summary>
         public static string TerrainEntryName(BuiltRegion region)
         {
-            return ArchiveConstants.TERRAINS_PATH + region.Name + ".r32";
+            return ArchiveConstants.TERRAINS_PATH + (region.EntryName ?? region.Name) + ".r32";
         }
 
         public static void Write(string path, BuiltRegion region)
@@ -38,6 +38,10 @@ namespace Halcyon.SeedBuilder
                 {
                     TarArchiveWriter tar = new TarArchiveWriter(gzip);
                     tar.WriteFile(ArchiveConstants.CONTROL_FILE_PATH, Encoding.ASCII.GetBytes(ControlFile(region)));
+                    if (region.Settings != null)
+                        tar.WriteFile(ArchiveConstants.SETTINGS_PATH + (region.EntryName ?? region.Name) + ".xml", Encoding.UTF8.GetBytes(Settings(region.Settings)));
+                    if (region.TerrainMaterials != null)
+                        tar.WriteFile(ArchiveConstants.TERRAIN_MATERIALS_PATH + (region.EntryName ?? region.Name) + ".xml", Encoding.UTF8.GetBytes(Halcyon.Region.CoreModules.World.Archiver.TerrainMaterialArchive.Write(region.TerrainMaterials, new System.Collections.Generic.List<Halcyon.Framework.Materials.GltfOverride>())));
                     tar.WriteFile(TerrainEntryName(region), Terrain(region.Heights));
 
                     foreach (SeedAsset asset in region.Assets)
@@ -68,6 +72,20 @@ namespace Halcyon.SeedBuilder
         private static string EntrySafe(string name)
         {
             return name.Replace('/', '_').Replace('\\', '_');
+        }
+
+        // The settings of a new region with the water height and the terrain textures of the lab region: what the load copies is every field of the entry, so the rest are a new region's own.
+        private static string Settings(LabSettings settings)
+        {
+            Halcyon.Framework.RegionSettings regionSettings = new Halcyon.Framework.RegionSettings
+            {
+                WaterHeight = settings.WaterHeight,
+                TerrainTexture1 = settings.TerrainTextures[0],
+                TerrainTexture2 = settings.TerrainTextures[1],
+                TerrainTexture3 = settings.TerrainTextures[2],
+                TerrainTexture4 = settings.TerrainTextures[3],
+            };
+            return Halcyon.Framework.Serialization.External.RegionSettingsSerializer.Serialize(regionSettings);
         }
 
         private static byte[] Terrain(float[,] heights)

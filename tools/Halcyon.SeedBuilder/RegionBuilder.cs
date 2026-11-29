@@ -33,12 +33,24 @@ namespace Halcyon.SeedBuilder
         /// <summary>The land, <c>[x, y]</c> in metres, x to the east.</summary>
         public float[,] Heights { get; init; }
 
+        /// <summary>The name the archive's terrain and settings entries carry, when it is not <see cref="Name"/> (an entry name is ASCII in a tar header; null means <see cref="Name"/>).</summary>
+        public string EntryName { get; init; }
+
+        /// <summary>The region settings the archive carries (a settings entry), or null for none: the seed world's two regions carry none and keep the region's own.</summary>
+        public LabSettings Settings { get; init; }
+
+        /// <summary>The four terrain material ids (assets of type 57 the archive carries) of a terrain material set, or null for none.</summary>
+        public UUID[] TerrainMaterials { get; init; }
+
         /// <summary>The prims in all the objects: what the region's database holds a row for.</summary>
         public int PrimCount
         {
             get { return Objects.Sum(o => o.GetParts().Count); }
         }
     }
+
+    /// <summary>The region settings of a lab region's archive that differ from a new region's: the water height and the four terrain textures.</summary>
+    public sealed record LabSettings(double WaterHeight, UUID[] TerrainTextures);
 
     /// <summary>
     /// The shorthand the world is built with: a prim of a shape at a place (in region metres), more prims linked to it, hover text, a sit target, and what is inside (a script, a notecard, an object). Everything is
@@ -254,6 +266,23 @@ namespace Halcyon.SeedBuilder
             byte[] bytes = Encoding.UTF8.GetBytes(text);
             string document = "Linden text version 2\n{\nLLEmbeddedItems version 1\n{\ncount 0\n}\nText length " + bytes.Length + "\n" + text + "}\n";
             return new UTF8Encoding(false).GetBytes(document);
+        }
+
+        /// <summary>A lab region's archive: its own land, entry name and settings.</summary>
+        public BuiltRegion FinishLab(string archiveName, string entryName, float[,] heights, LabSettings settings, UUID[] terrainMaterials = null)
+        {
+            return new BuiltRegion
+            {
+                Name = m_name,
+                ArchiveName = archiveName,
+                EntryName = entryName,
+                Column = 0,
+                Objects = m_objects.ToArray(),
+                Assets = m_assets.Values.OrderBy(a => a.Id.ToString(), StringComparer.Ordinal).ToArray(),
+                Heights = heights,
+                Settings = settings,
+                TerrainMaterials = terrainMaterials,
+            };
         }
 
         public BuiltRegion Finish(string archiveName, int column)
