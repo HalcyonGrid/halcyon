@@ -863,6 +863,13 @@ namespace Halcyon.Data.MySQL
             {
                 using (MySqlConnection conn = GetConnection())
                 {
+                    // the column of linkset data, once: a database made before it was added to the unreleased region upgrade 4 is refused here with a clear message
+                    using (MySqlCommand check = conn.CreateCommand())
+                    {
+                        check.CommandText = LinksetDataColumn.PresenceQuery;
+                        LinksetDataColumn.RequirePresent(Convert.ToInt64(check.ExecuteScalar()));
+                    }
+
                     //Clean dropped attachments
                     using (MySqlCommand attachmentDeleteCmd = conn.CreateCommand())
                     {

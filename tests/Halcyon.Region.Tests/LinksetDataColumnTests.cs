@@ -101,6 +101,25 @@ namespace Halcyon.Region.Tests
         }
 
         [Test]
+        public void ADatabaseWithoutTheColumnIsRefusedWithOneClearMessageThatNamesTheRemedy()
+        {
+            // a local database that ran the unreleased region upgrade 4 before the column was added to it (AGENTS.md rule 16): the region says so at start and does not fail later in the driver's words
+            InvalidOperationException e = Assert.Throws<InvalidOperationException>(() => LinksetDataColumn.RequirePresent(0));
+
+            Assert.That(e.Message, Does.Contain("prims.LinksetData").And.Contain("region database").And.Contain("hc-database"), "what is missing and what to do");
+            Assert.That(e.Message, Does.Contain("developing.md"));
+            Assert.That(e.Message, Does.Not.Contain("MySql").And.Not.Contain("IndexOutOfRange").And.Not.Contain("   at "), "no driver text, no stack");
+            Assert.That(e.InnerException, Is.Null);
+            Assert.DoesNotThrow(() => LinksetDataColumn.RequirePresent(1));
+        }
+
+        [Test]
+        public void TheCheckAsksTheDatabaseForTheColumnOfPrimsOnce()
+        {
+            Assert.That(LinksetDataColumn.PresenceQuery, Does.Contain("information_schema.columns").And.Contain("table_schema = DATABASE()").And.Contain("table_name = 'prims'").And.Contain("column_name = 'LinksetData'"));
+        }
+
+        [Test]
         public void AStatementIsClosedAtOneHundredTwentyNinePrimsOrEightMebibytesOfStores()
         {
             Assert.That(LinksetDataColumn.MaxStoreBytesPerStatement, Is.EqualTo(8 * 1024 * 1024));

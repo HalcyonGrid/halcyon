@@ -21,6 +21,20 @@ namespace Halcyon.Data.MySQL
         /// <summary>The prims in one statement before it is closed (129: the count the store has always used).</summary>
         private const int MaxPrimsPerStatement = 129;
 
+        /// <summary>The question a region asks once when it loads its objects: does <c>prims</c> have the column.</summary>
+        public const string PresenceQuery = "SELECT COUNT(*) FROM information_schema.columns WHERE table_schema = DATABASE() AND table_name = 'prims' AND column_name = 'LinksetData'";
+
+        /// <summary>
+        /// Stops a region that starts on a database that ran region upgrade 4 before the column was added to that (unreleased) script, with one clear message and not the driver's: the remedy is to
+        /// reset the database (AGENTS.md rule 16, docs/developing.md).
+        /// </summary>
+        public static void RequirePresent(long columns)
+        {
+            if (columns <= 0)
+                throw new InvalidOperationException("The region database has no prims.LinksetData column: it was made by an earlier build of region upgrade 4, which gained the column after it was unreleased. "
+                    + "Reset the region database (drop and create it again with hc-database --init --type rdb; docs/developing.md, \"Resetting\").");
+        }
+
         /// <summary>The bytes for the prim's row: the store for the root's row (null when the store is empty), null for every other row.</summary>
         public static byte[] ValueFor(SceneObjectGroup group, SceneObjectPart prim)
         {
