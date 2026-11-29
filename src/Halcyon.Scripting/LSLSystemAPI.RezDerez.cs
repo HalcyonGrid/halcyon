@@ -94,6 +94,8 @@ namespace Halcyon.Scripting
             // not enforced yet (they need the collision and damage rules of a later batch: docs/lsl-coverage.md), which can only leave an object alive and colliding as any rezzed object does
             bool temporary = (set.Flags & ScriptBaseClass.REZ_FLAG_TEMP) != 0 || (root.Flags & PrimFlags.TemporaryOnRez) != 0;
             bool physical = (set.Flags & ScriptBaseClass.REZ_FLAG_PHYSICAL) != 0 || (root.Flags & PrimFlags.Physics) != 0;
+            if (physical && (root.Flags & PrimFlags.Physics) == 0 && ExceedsPhysicalLimit(group))
+                physical = false;   // llSetStatus(STATUS_PHYSICS) refuses an object with a part over the region's physical size limit, silently: so does this
             bool phantom = (set.Flags & ScriptBaseClass.REZ_FLAG_PHANTOM) != 0 || (root.Flags & PrimFlags.Phantom) != 0;
             if ((set.Flags & (ScriptBaseClass.REZ_FLAG_TEMP | ScriptBaseClass.REZ_FLAG_PHYSICAL | ScriptBaseClass.REZ_FLAG_PHANTOM)) != 0)
                 group.UpdateFlags(physical, temporary, phantom, root.VolumeDetectActive, null);
@@ -155,6 +157,17 @@ namespace Halcyon.Scripting
             if (speed <= MaxRezSpin)
                 return spin;
             return (float)(spin * (MaxRezSpin / speed));
+        }
+
+        /// <summary>Whether a part of the object is larger than the region's physical size limit on any side (the test of <c>llSetStatus(STATUS_PHYSICS, TRUE)</c>).</summary>
+        private bool ExceedsPhysicalLimit(SceneObjectGroup group)
+        {
+            foreach (SceneObjectPart part in group.GetParts())
+            {
+                if (part.Scale.X > World.m_maxPhys || part.Scale.Y > World.m_maxPhys || part.Scale.Z > World.m_maxPhys)
+                    return true;
+            }
+            return false;
         }
 
         private static LSL_Vector BoundForce(LSL_Vector force)

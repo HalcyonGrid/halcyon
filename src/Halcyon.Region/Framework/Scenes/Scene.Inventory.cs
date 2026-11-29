@@ -4475,7 +4475,7 @@ namespace Halcyon.Region.Framework.Scenes
             {
                 CommsManager.AssetCache.AddAsset(asset, AssetRequestInfo.InternalRequest());
             }
-            catch (AssetServerException e)
+            catch (Exception e)   // any failure of the store (an asset server's, a disk's, a time out) is the same refusal: the object stays and the item is as it was
             {
                 m_log.ErrorFormat("[SCENE]: could not store the asset of object {0} returned to its rezzer's inventory: {1}", group.UUID, e.GetType().Name);
                 return false;

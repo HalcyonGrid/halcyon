@@ -261,7 +261,7 @@ namespace Halcyon.Scripting.Tests
             float old = World.m_maxPhys;
             try
             {
-                World.m_maxPhys = 0.25f;   // the test box is 0.5 m
+                World.m_maxPhys = 0.0005f;   // the test box is 1 mm
                 SceneObjectGroup tooBig = Rezzed(RezWith(api, "thing", 1, ScriptBaseClass.REZ_FLAG_PHYSICAL | ScriptBaseClass.REZ_FLAG_TEMP));
 
                 Assert.That(tooBig.RootPart.Flags & PrimFlags.Physics, Is.EqualTo((PrimFlags)0), "not physical: a part is over the limit");

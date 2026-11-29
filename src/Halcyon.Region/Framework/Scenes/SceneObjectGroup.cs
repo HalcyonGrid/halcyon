@@ -2324,6 +2324,7 @@ namespace Halcyon.Region.Framework.Scenes
             dupe.m_targets.InsertRange(0, m_targets);
             dupe.m_rotTargets.InsertRange(0, m_rotTargets);
             dupe.m_linksetData = m_linksetData.Copy();   // its own store, equal to this one's now: the bytes are copied, never the index
+            dupe.RezzedFromItemId = UUID.Zero;   // runtime only (a MemberwiseClone carries it): a copy, as a crossing, does not know the item the original came from
             dupe.m_rezzerId = m_rezzerId;   // a copy is of the object: it keeps how the object was rezzed, until it is rezzed again
             dupe.m_startString = m_startString;
 
