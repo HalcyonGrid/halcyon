@@ -297,10 +297,19 @@ namespace Halcyon.Physics
         /// <param name="direction">Direction and length: the ray ends at origin + direction.</param>
         public void RayCastAll(Vector3 origin, Vector3 direction, List<RayHit> hits)
         {
+            RayCastAll(origin, direction, hits, new RayCastSettings());
+        }
+
+        /// <summary>
+        /// <see cref="RayCastAll(Vector3, Vector3, List{RayHit})"/> with the ray's own settings: whether a ray that starts inside a convex body hits it (at fraction 0) and whether it
+        /// hits the back of a triangle. The climb's probe asks for both (a wall taller than its reach is a ray that starts inside it).
+        /// </summary>
+        public void RayCastAll(Vector3 origin, Vector3 direction, List<RayHit> hits, RayCastSettings settings)
+        {
             Ray ray = new Ray(origin, direction);
             List<RayCastResult> results = new List<RayCastResult>();
 
-            System.NarrowPhaseQuery.CastRay(ray, new RayCastSettings(), CollisionCollectorType.AllHitSorted, results);
+            System.NarrowPhaseQuery.CastRay(ray, settings, CollisionCollectorType.AllHitSorted, results);
 
             BodyLockInterface locks = System.BodyLockInterface;
             HashSet<BodyID> seen = new HashSet<BodyID>();

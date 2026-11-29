@@ -62,7 +62,7 @@ namespace Halcyon.Physics
     /// <see cref="CharacterVirtual.ExtendedUpdate"/>.
     /// </para>
     /// </remarks>
-    public class JoltCharacter : PhysicsActor, IDisposable
+    public partial class JoltCharacter : PhysicsActor, IDisposable
     {
         //private static readonly ILog m_log = LogManager.GetLogger(MethodBase.GetCurrentMethod().DeclaringType);
 
