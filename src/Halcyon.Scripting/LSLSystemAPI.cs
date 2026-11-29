@@ -14441,6 +14441,10 @@ namespace Halcyon.Scripting
                     case ScriptBaseClass.OBJECT_CLICK_ACTION:
                         ret.Add(0);
                         break;
+                    default:
+                        if (!AddAgentDetail(ret, av, param) && IsIntegerEntry(args, idx))
+                            ret.Add(ScriptBaseClass.OBJECT_UNKNOWN_DETAIL);
+                        break;
                 }
             }
 
@@ -14572,7 +14576,10 @@ namespace Halcyon.Scripting
                             case ScriptBaseClass.OBJECT_CLICK_ACTION:
                                 ret.Add(Convert.ToInt32(part.ClickAction));
                                 break;
-
+                            default:
+                                if (!AddObjectDetail(ret, part, param) && IsIntegerEntry(args, idx))
+                                    ret.Add(ScriptBaseClass.OBJECT_UNKNOWN_DETAIL);
+                                break;
                         }
                     }
                     return new LSL_List(ret);

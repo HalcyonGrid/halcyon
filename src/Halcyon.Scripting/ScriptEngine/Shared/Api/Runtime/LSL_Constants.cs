@@ -617,6 +617,29 @@ namespace Halcyon.Scripting.Shared.ScriptBase
         public const int OBJECT_BODY_SHAPE_TYPE = 26;
         public const int OBJECT_LAST_OWNER_ID = 27;
         public const int OBJECT_CLICK_ACTION = 28;
+        // llGetObjectDetails details added by brief 105 batch S1-2
+        public const int OBJECT_OMEGA = 29;
+        public const int OBJECT_PRIM_COUNT = 30;
+        public const int OBJECT_TOTAL_INVENTORY_COUNT = 31;
+        public const int OBJECT_GROUP_TAG = 33;
+        public const int OBJECT_TEMP_ATTACHED = 34;
+        public const int OBJECT_CREATION_TIME = 36;
+        public const int OBJECT_SIT_COUNT = 38;
+        public const int OBJECT_ANIMATED_COUNT = 39;
+        public const int OBJECT_ANIMATED_SLOTS_AVAILABLE = 40;
+        public const int OBJECT_ACCOUNT_LEVEL = 41;
+        public const int OBJECT_MATERIAL = 42;
+        public const int OBJECT_MASS = 43;
+        public const int OBJECT_TEXT = 44;
+        public const int OBJECT_REZ_TIME = 45;
+        public const int OBJECT_LINK_NUMBER = 46;
+        public const int OBJECT_SCALE = 47;
+        public const int OBJECT_TEXT_COLOR = 48;
+        public const int OBJECT_TEXT_ALPHA = 49;
+        public const int OBJECT_PERMS = 53;
+        public const int OBJECT_PERMS_COMBINED = 54;
+        public const int OBJECT_VOLUME_DETECT = 56;
+        public const int OBJECT_UNKNOWN_DETAIL = -1;
         public const int IW_OBJECT_SCRIPT_MEMORY_USED = 10001;
 
         // Values for llGetObjectDetails(OBJECT_PATHFINDING_TYPE) above
