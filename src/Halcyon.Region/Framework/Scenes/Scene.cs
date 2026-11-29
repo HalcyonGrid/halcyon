@@ -3134,9 +3134,6 @@ namespace Halcyon.Region.Framework.Scenes
                 return false;
             }
 
-            // The scripts' programs are got ready while the rest of the arrival runs (handoff brief 109): the engine starts reading and compiling them now, and the load that follows the object being added finds them.
-            EventManager.TriggerPrepareScriptPrograms(newObject);
-
             string reason = "error";
             // Check this *before* calling TriggerIncomingAvatarsOnGroup
             if (!this.AuthorizeUserObject(newObject, avatars, out reason))
@@ -3146,6 +3143,14 @@ namespace Halcyon.Region.Framework.Scenes
                 return false;
             }
 
+            // The region's own checks of an object that comes in, which AddSceneObjectFromOtherRegion would make: an object they turn away is sent back and costs nothing more (handoff brief 109, review F3).
+            if (!this.MayEnterFromOtherRegion(newObject))
+                return false;
+
+            // The scripts' programs are got ready while the object is built into the region (handoff brief 109): the engine starts reading and compiling them now, and the load that follows the object being
+            // added finds them. Only for an object the region has accepted: one it refuses prepares nothing.
+            EventManager.TriggerPrepareScriptPrograms(newObject);
+
             newObject.RootPart.ResetExpire();   // don't expire during transit or immediately after
 
             if (newObject.AvatarsToExpect > 0)
@@ -3154,7 +3159,7 @@ namespace Halcyon.Region.Framework.Scenes
                 EventManager.TriggerIncomingAvatarsOnGroup(newObject, newObject.AvatarsToExpect);
             }
 
-            if (!AddSceneObjectFromOtherRegion(newObject.UUID, newObject, false))
+            if (!AddSceneObjectFromOtherRegion(newObject.UUID, newObject, false, entryChecked: true))
             {
                 // Shouldn't really happen after the AuthorizeUserObject check above.
                 m_log.ErrorFormat("[SCENE]: Problem adding scene object {0} in {1} ", sog.UUID.ToString(), RegionInfo.RegionName);
@@ -3165,6 +3170,7 @@ namespace Halcyon.Region.Framework.Scenes
             if (newObject.AvatarsToExpect > 0)
             {
                 newObject.RootPart.ParentGroup.CreateScriptInstances(null, ScriptStartFlags.FromCrossing, DefaultScriptEngine, (int)ScriptStateSource.PrimData, null);
+                newObject.ScriptsStoppedByCrossing = null;   // each script's load request holds it now (handoff brief 109)
 
                 //there are avatars coming over, they need an immediate update
                 foreach (var userId in avatars)
@@ -3177,6 +3183,7 @@ namespace Halcyon.Region.Framework.Scenes
             else
             {
                 newObject.RootPart.ParentGroup.CreateScriptInstances(null, ScriptStartFlags.FromCrossing, DefaultScriptEngine, (int)ScriptStateSource.PrimData, null);
+                newObject.ScriptsStoppedByCrossing = null;
             }
 
 
@@ -3184,6 +3191,15 @@ namespace Halcyon.Region.Framework.Scenes
         }
 
         public bool AddSceneObjectFromOtherRegion(UUID primID, SceneObjectGroup sceneObject, bool fromTeleport)
+        {
+            return AddSceneObjectFromOtherRegion(primID, sceneObject, fromTeleport, entryChecked: false);
+        }
+
+        /// <summary>
+        /// The checks a region makes of an object that comes in from another (not an attachment, which arrives with its avatar): it was not too long in coming, its owner is not banned, and the region's
+        /// product access lets it in. False, with the reason logged, for an object that is turned away.
+        /// </summary>
+        private bool MayEnterFromOtherRegion(SceneObjectGroup sceneObject)
         {
             if (!sceneObject.IsAttachment)
             {
@@ -3230,6 +3246,14 @@ namespace Halcyon.Region.Framework.Scenes
                     }
                 }
             }
+
+            return true;
+        }
+
+        internal bool AddSceneObjectFromOtherRegion(UUID primID, SceneObjectGroup sceneObject, bool fromTeleport, bool entryChecked)
+        {
+            if (!entryChecked && !MayEnterFromOtherRegion(sceneObject))
+                return false;
 
             // Force allocation of new LocalId
             //

@@ -1359,10 +1359,12 @@ namespace Halcyon.Region.Framework.Scenes
                         }
 
                         attachment.CreateScriptInstances(0, ScriptStartFlags.FromCrossing, m_scene.DefaultScriptEngine, (int)ScriptStateSource.PrimData, null);
+                        attachment.ScriptsStoppedByCrossing = null;   // each script's load request holds it now (handoff brief 109)
                     }
                 }
 
                 m_serializedAttachmentData = null;
+                m_attachmentsStoppedBySender = null;
 
                 if (attachedByCrossing)
                     CrossingTimer.RecordPhase(Scene.StatsReporter?.Measurements, m_requestedSitTargetID != 0 ? CrossingKind.AvatarSeated : CrossingKind.Avatar, UUID, CrossingPhase.Attachments, System.Diagnostics.Stopwatch.GetElapsedTime(attachmentsTimestamp));
@@ -4634,7 +4636,10 @@ namespace Halcyon.Region.Framework.Scenes
             }
 
             m_serializedAttachmentData = cAgent.SerializedAttachments;
-            m_attachmentsStoppedBySender = cAgent.AttachmentStoppedMilliseconds;
+            // At most as many entries as attachments are considered (RemoteObjectRules.MaxAttachments).
+            m_attachmentsStoppedBySender = cAgent.AttachmentStoppedMilliseconds != null && cAgent.AttachmentStoppedMilliseconds.Count > RemoteObjectRules.MaxAttachments
+                ? cAgent.AttachmentStoppedMilliseconds.GetRange(0, RemoteObjectRules.MaxAttachments)
+                : cAgent.AttachmentStoppedMilliseconds;
             if (cAgent.SerializedAttachments != null)
                 m_attachmentsReceivedTimestamp = System.Diagnostics.Stopwatch.GetTimestamp();
             m_locomotionFlags = cAgent.LocomotionFlags;

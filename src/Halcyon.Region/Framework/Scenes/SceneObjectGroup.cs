@@ -2207,6 +2207,7 @@ namespace Halcyon.Region.Framework.Scenes
             SceneObjectGroup dupe = (SceneObjectGroup)MemberwiseClone();
             dupe.m_InTransition = 0;
             dupe.m_isBackedUp = false;
+            dupe.ScriptsStoppedByCrossing = null;   // the stop belongs to the one arrival that set it: a copy (a crossing inside this process) carries none
 
             // The MemberwiseClone() above is a shallow copy. All of the object references from the old SOG need new instances.
             dupe.m_childParts = new GroupPartsCollection();
