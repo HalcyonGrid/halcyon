@@ -275,6 +275,17 @@ namespace Halcyon.Scripting.Shared.ScriptBase
         public const int FILTER_INCLUDE = 1;
         public const int FILTER_FLAGS = 2;
         public const int BEACON_MAP = 1;   // llMapBeacon
+        // linkset data (brief 105 batch S2-1): the returns of the write and delete functions, then the actions of the linkset_data event
+        public const int LINKSETDATA_OK = 0;
+        public const int LINKSETDATA_EMEMORY = 1;
+        public const int LINKSETDATA_ENOKEY = 2;
+        public const int LINKSETDATA_EPROTECTED = 3;
+        public const int LINKSETDATA_NOTFOUND = 4;
+        public const int LINKSETDATA_NOUPDATE = 5;
+        public const int LINKSETDATA_RESET = 0;
+        public const int LINKSETDATA_UPDATE = 1;
+        public const int LINKSETDATA_DELETE = 2;
+        public const int LINKSETDATA_MULTIDELETE = 3;
         public const int FILTER_FLAG_HUDS = 0x0001;
 
         public const int LAND_LEVEL = 0;

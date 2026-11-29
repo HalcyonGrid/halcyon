@@ -4250,6 +4250,97 @@ namespace Halcyon.Phlox.Types
                 ParamNames = new string[] {"notecardname", "pattern", "options"},
                 TableIndex = 605
             }},
+            {"llLinksetDataWrite", new FunctionSig {
+                FunctionName =  "llLinksetDataWrite",
+                ReturnType = VarType.Integer,
+                ParamTypes = new VarType[] {VarType.String, VarType.String},
+                ParamNames = new string[] {"name", "value"},
+                TableIndex = 606
+            }},
+            {"llLinksetDataWriteProtected", new FunctionSig {
+                FunctionName =  "llLinksetDataWriteProtected",
+                ReturnType = VarType.Integer,
+                ParamTypes = new VarType[] {VarType.String, VarType.String, VarType.String},
+                ParamNames = new string[] {"name", "value", "pass"},
+                TableIndex = 607
+            }},
+            {"llLinksetDataRead", new FunctionSig {
+                FunctionName =  "llLinksetDataRead",
+                ReturnType = VarType.String,
+                ParamTypes = new VarType[] {VarType.String},
+                ParamNames = new string[] {"name"},
+                TableIndex = 608
+            }},
+            {"llLinksetDataReadProtected", new FunctionSig {
+                FunctionName =  "llLinksetDataReadProtected",
+                ReturnType = VarType.String,
+                ParamTypes = new VarType[] {VarType.String, VarType.String},
+                ParamNames = new string[] {"name", "pass"},
+                TableIndex = 609
+            }},
+            {"llLinksetDataDelete", new FunctionSig {
+                FunctionName =  "llLinksetDataDelete",
+                ReturnType = VarType.Integer,
+                ParamTypes = new VarType[] {VarType.String},
+                ParamNames = new string[] {"name"},
+                TableIndex = 610
+            }},
+            {"llLinksetDataDeleteProtected", new FunctionSig {
+                FunctionName =  "llLinksetDataDeleteProtected",
+                ReturnType = VarType.Integer,
+                ParamTypes = new VarType[] {VarType.String, VarType.String},
+                ParamNames = new string[] {"name", "pass"},
+                TableIndex = 611
+            }},
+            {"llLinksetDataDeleteFound", new FunctionSig {
+                FunctionName =  "llLinksetDataDeleteFound",
+                ReturnType = VarType.List,
+                ParamTypes = new VarType[] {VarType.String, VarType.String},
+                ParamNames = new string[] {"pattern", "pass"},
+                TableIndex = 612
+            }},
+            {"llLinksetDataFindKeys", new FunctionSig {
+                FunctionName =  "llLinksetDataFindKeys",
+                ReturnType = VarType.List,
+                ParamTypes = new VarType[] {VarType.String, VarType.Integer, VarType.Integer},
+                ParamNames = new string[] {"pattern", "start", "count"},
+                TableIndex = 613
+            }},
+            {"llLinksetDataListKeys", new FunctionSig {
+                FunctionName =  "llLinksetDataListKeys",
+                ReturnType = VarType.List,
+                ParamTypes = new VarType[] {VarType.Integer, VarType.Integer},
+                ParamNames = new string[] {"start", "count"},
+                TableIndex = 614
+            }},
+            {"llLinksetDataCountKeys", new FunctionSig {
+                FunctionName =  "llLinksetDataCountKeys",
+                ReturnType = VarType.Integer,
+                ParamTypes = new VarType[] {},
+                ParamNames = new string[] {},
+                TableIndex = 615
+            }},
+            {"llLinksetDataCountFound", new FunctionSig {
+                FunctionName =  "llLinksetDataCountFound",
+                ReturnType = VarType.Integer,
+                ParamTypes = new VarType[] {VarType.String},
+                ParamNames = new string[] {"pattern"},
+                TableIndex = 616
+            }},
+            {"llLinksetDataAvailable", new FunctionSig {
+                FunctionName =  "llLinksetDataAvailable",
+                ReturnType = VarType.Integer,
+                ParamTypes = new VarType[] {},
+                ParamNames = new string[] {},
+                TableIndex = 617
+            }},
+            {"llLinksetDataReset", new FunctionSig {
+                FunctionName =  "llLinksetDataReset",
+                ReturnType = VarType.Void,
+                ParamTypes = new VarType[] {},
+                ParamNames = new string[] {},
+                TableIndex = 618
+            }},
      };
 	}
 }

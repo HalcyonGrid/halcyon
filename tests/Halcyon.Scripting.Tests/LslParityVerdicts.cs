@@ -142,16 +142,6 @@ namespace Halcyon.Scripting.Tests
                 "PRIM_MEDIA_PARAM_MAX",
                 ""),
             new ParityGroup(
-                "S2-1",
-                "Linkset data (llLinksetData*, linkset_data, LINKSETDATA_*)",
-                "",
-                "llLinksetDataAvailable llLinksetDataCountFound llLinksetDataCountKeys llLinksetDataDelete llLinksetDataDeleteFound llLinksetDataDeleteProtected " +
-                "llLinksetDataFindKeys llLinksetDataListKeys llLinksetDataRead llLinksetDataReadProtected llLinksetDataReset llLinksetDataWrite " +
-                "llLinksetDataWriteProtected",
-                "LINKSETDATA_DELETE LINKSETDATA_EMEMORY LINKSETDATA_ENOKEY LINKSETDATA_EPROTECTED LINKSETDATA_MULTIDELETE LINKSETDATA_NOTFOUND LINKSETDATA_NOUPDATE " +
-                "LINKSETDATA_OK LINKSETDATA_RESET LINKSETDATA_UPDATE",
-                "linkset_data"),
-            new ParityGroup(
                 "S2-2",
                 "Damage and health (llAdjustDamage, llDamage, llDetectedDamage, llGetHealth, llSetDamage which is a stub today, on_damage, on_death, final_damage, DAMAGE_TYPE_*, DAMAGEABLE, COMBAT_*)",
                 "",
