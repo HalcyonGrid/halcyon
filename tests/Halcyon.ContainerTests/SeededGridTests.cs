@@ -119,9 +119,14 @@ namespace Halcyon.ContainerTests
                 if (prims > 0)
                     Assert.That(Mysql("halcyon_rdb", "SELECT DISTINCT OwnerID, CreatorID FROM prims WHERE RegionUUID = '" + id + "'").Trim(), Is.EqualTo(TestAccount + "\t" + TestAccount), who);
 
-                // The plants are stored as the simulator stores them: PCode 255, 111 or 95 (the shape's own column) and the species in State.
+                // The plants are stored as the simulator stores them: the shape table (primshapes, keyed by the prim's UUID) holds PCode 255, 111 or 95 and the species in State.
                 int plants = region.GetProperty("counts").GetProperty("plants").GetInt32();
-                Assert.That(int.Parse(Mysql("halcyon_rdb", "SELECT COUNT(*) FROM prims WHERE RegionUUID = '" + id + "' AND PCode IN (255, 111, 95)").Trim()), Is.EqualTo(plants), who + " plants");
+                string ofRegion = "UUID IN (SELECT UUID FROM prims WHERE RegionUUID = '" + id + "')";
+                Assert.That(int.Parse(Mysql("halcyon_rdb", "SELECT COUNT(*) FROM primshapes WHERE PCode IN (255, 111, 95) AND " + ofRegion).Trim()), Is.EqualTo(plants), who + " plants");
+                string[] species = Mysql("halcyon_rdb", "SELECT DISTINCT PCode, State FROM primshapes WHERE PCode IN (255, 111, 95) AND " + ofRegion).Split('\n', StringSplitOptions.RemoveEmptyEntries).Select(r => r.Trim().Replace('\t', ',')).OrderBy(r => r, StringComparer.Ordinal).ToArray();
+                string[] cited = region.GetProperty("features").EnumerateArray().SelectMany(f => f.GetProperty("objects").EnumerateArray())
+                    .Where(o => o.TryGetProperty("pcode", out _) && o.TryGetProperty("state", out _)).Select(o => o.GetProperty("pcode").GetInt32() + "," + o.GetProperty("state").GetInt32()).Distinct().OrderBy(r => r, StringComparer.Ordinal).ToArray();
+                Assert.That(species, Is.EqualTo(cited), who + ": the species (PCode and State) the manifest cites are the ones stored");
 
                 Assert.That(int.Parse(Mysql("halcyon_rdb", "SELECT COUNT(*) FROM terrain WHERE RegionUUID = '" + id + "'").Trim()), Is.EqualTo(1), who + " has no stored terrain");
                 Assert.That(double.Parse(Mysql("halcyon_rdb", "SELECT water_height FROM regionsettings WHERE regionUUID = '" + id + "'").Trim(), System.Globalization.CultureInfo.InvariantCulture),
