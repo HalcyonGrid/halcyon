@@ -32,6 +32,14 @@ namespace Halcyon.Physics
         LightTop,
     }
 
+    /// <summary>What a climb came to (the label of <c>halcyon.physics.avatar.climbs</c>).</summary>
+    internal enum ClimbOutcome
+    {
+        Climbed,
+        Aborted,
+        Refused,
+    }
+
     /// <summary>The probe's answer: a destination or a refusal. It moves nothing.</summary>
     internal readonly struct ClimbProbe
     {
@@ -303,5 +311,15 @@ namespace Halcyon.Physics
 
             return new ClimbProbe(ClimbRefusal.None, top, faceDistance, over, new LibreMetaverse.Vector3(up.X + dx * over, up.Y + dy * over, up.Z));
         }
+
+        /// <summary>STUB (red commit): a jump.</summary>
+        public void JumpOrClimb(float takeOffSpeed, LibreMetaverse.Vector3 heading, bool allowClimb = true)
+        {
+            Jump(takeOffSpeed);
+        }
+
+        public bool IsClimbing { get { return false; } }
+
+        public bool TakeClimbArrival() { return false; }
     }
 }

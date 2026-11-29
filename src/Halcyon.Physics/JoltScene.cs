@@ -160,6 +160,11 @@ namespace Halcyon.Physics
         /// <summary>How often the air model's forces are applied: 1, 2, 4 or 8 steps, by how long the physics frames take (ADR physics/0007 item 6); the gauge <c>halcyon.physics.air.interval</c>.</summary>
         internal readonly AirCadence AirCadence = new AirCadence();
 
+        /// <summary>STUB (red commit).</summary>
+        internal long ClimbCount(ClimbOutcome outcome) { return 0; }
+        internal long ClimbProbesTotal { get { return 0; } }
+        internal int MostClimbProbesInAStep { get { return 0; } }
+
         /// <summary>The interval the air forces are applied at now: 1, 2, 4 or 8 steps (the gauge's value).</summary>
         public int AirInterval
         {
