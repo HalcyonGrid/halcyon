@@ -136,6 +136,7 @@ namespace Halcyon.Region.Framework.Scenes.Serialization
                 // ever a problem.
                 sceneObject.LoadScriptState(doc);
                 ReadLinksetData(doc, sceneObject);
+                ReadRezOrigin(doc, sceneObject);
 
                 //m_log.DebugFormat("[SERIALIZER]: Finished deserialization of SOG {0}, {1}ms", Name, System.Environment.TickCount - time);
                 return sceneObject;
@@ -205,6 +206,7 @@ namespace Halcyon.Region.Framework.Scenes.Serialization
 
             writer.WriteEndElement(); // OtherParts
             WriteLinksetData(writer, sceneObject);
+            WriteRezOrigin(writer, sceneObject);
             // sceneObject.SaveScriptedState(writer, stopScriptReason);
             writer.WriteEndElement(); // SceneObjectGroup
 
@@ -260,6 +262,68 @@ namespace Halcyon.Region.Framework.Scenes.Serialization
 
                 sceneObject.LoadLinksetData(bytes, "object XML");
                 return;
+            }
+        }
+
+        /// <summary>The group-level elements that hold how a group was rezzed (handoff brief 105 batch S1-4): Halcyon's own names. The key is a UUID in text; the start string is the base64 of its UTF-8 bytes, so that no character can break the XML.</summary>
+        internal const string RezzerKeyElement = "HalcyonRezzerKey";
+        internal const string StartStringElement = "HalcyonStartString";
+
+        /// <summary>Base64 of the longest legal start string, and a little room for whitespace: a longer text is refused before it is decoded.</summary>
+        private const int MaxStartStringText = (SceneObjectGroup.MaxStartStringBytes + 2) / 3 * 4 + 16;
+
+        /// <summary>Writes each element only when it has a value, so an object that was not rezzed with them is the XML it was before.</summary>
+        private static void WriteRezOrigin(XmlTextWriter writer, SceneObjectGroup sceneObject)
+        {
+            if (sceneObject.RezzerId != UUID.Zero)
+                writer.WriteElementString(RezzerKeyElement, sceneObject.RezzerId.ToString());
+            if (sceneObject.StartString.Length > 0)
+                writer.WriteElementString(StartStringElement, Convert.ToBase64String(System.Text.Encoding.UTF8.GetBytes(sceneObject.StartString)));
+        }
+
+        /// <summary>
+        /// Reads the two elements from direct children of the group (never ones tucked inside a part or a task inventory item), the first of each kind. A bad value drops that value only; the log line says
+        /// which object and what failed, never a key or a text.
+        /// </summary>
+        private static void ReadRezOrigin(XmlDocument doc, SceneObjectGroup sceneObject)
+        {
+            XmlElement root = doc.DocumentElement;
+            if (root == null)
+                return;
+
+            bool sawKey = false, sawString = false;
+            foreach (XmlNode node in root.ChildNodes)
+            {
+                if (node.NodeType != XmlNodeType.Element)
+                    continue;
+
+                if (node.Name == RezzerKeyElement && !sawKey)
+                {
+                    sawKey = true;
+                    if (UUID.TryParse(node.InnerText.Trim(), out UUID rezzer))
+                        sceneObject.LoadRezzerId(rezzer);
+                    else
+                        m_log.WarnFormat("[REZ ORIGIN]: dropped the stored rezzer of object {0} read from object XML: not a key", sceneObject.UUID);
+                }
+                else if (node.Name == StartStringElement && !sawString)
+                {
+                    sawString = true;
+                    string text = node.InnerText;
+                    if (text.Length > MaxStartStringText)
+                    {
+                        m_log.WarnFormat("[REZ ORIGIN]: dropped the stored start string of object {0} read from object XML: longer than {1} bytes", sceneObject.UUID, SceneObjectGroup.MaxStartStringBytes);
+                        continue;
+                    }
+
+                    try
+                    {
+                        sceneObject.LoadStartString(Convert.FromBase64String(text), "object XML");
+                    }
+                    catch (FormatException)
+                    {
+                        m_log.WarnFormat("[REZ ORIGIN]: dropped the stored start string of object {0} read from object XML: not base64", sceneObject.UUID);
+                    }
+                }
             }
         }
 
@@ -322,6 +386,7 @@ namespace Halcyon.Region.Framework.Scenes.Serialization
 
                 sceneObject.LoadScriptState(doc);
                 ReadLinksetData(doc, sceneObject);
+                ReadRezOrigin(doc, sceneObject);
                 //m_log.DebugFormat("[SERIALIZER]: Finished deserialization of SOG {0}, {1}ms", Name, System.Environment.TickCount - time);
                 return sceneObject;
             }
@@ -385,6 +450,7 @@ namespace Halcyon.Region.Framework.Scenes.Serialization
 
             writer.WriteEndElement(); // End of OtherParts
             WriteLinksetData(writer, sceneObject);
+            WriteRezOrigin(writer, sceneObject);
             if (saveScriptState)
             {
                 sceneObject.SaveScriptedState(writer, stopScriptReason);

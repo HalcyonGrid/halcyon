@@ -192,6 +192,10 @@ namespace Halcyon.Region.Framework.Scenes
         // The linkset's key-value store (handoff brief 105 batch S2-1, ADR scripting/0003): the group's, kept with its root wherever a form is per prim.
         private LinksetData m_linksetData = new LinksetData();
 
+        // How the group was rezzed (handoff brief 105 batch S1-4): the key of the object or avatar that rezzed it and the start string a script gave it. Held per group (the root's), stored with it.
+        private UUID m_rezzerId = UUID.Zero;
+        private string m_startString = string.Empty;
+
         private Box _calculatedBoundingBox = null;
         private object _bbLock = new object();  // this is a leaf lock, careful what is called from inside it
         private Vector3 _bbPos = Vector3.Zero;
@@ -1122,6 +1126,81 @@ namespace Halcyon.Region.Framework.Scenes
             get { return m_linksetData; }
         }
 
+        /// <summary>The most bytes (UTF-8) of start string a group keeps: the limit of <c>REZ_PARAM_STRING</c>.</summary>
+        public const int MaxStartStringBytes = 1024;
+
+        /// <summary>
+        /// The key of the object or avatar that rezzed this group (<c>llDetectedRezzer</c>, <c>OBJECT_REZZER_KEY</c>): the root of the rezzing object for a script's rez, the avatar for a rez from an inventory,
+        /// and the zero key for an object that was never rezzed that way (or whose rezzer was not recorded). Stored with the group. A rez sets it afresh, whatever a stored copy of the object held.
+        /// </summary>
+        public UUID RezzerId
+        {
+            get { return m_rezzerId; }
+        }
+
+        /// <summary>The string the object was rezzed with (<c>REZ_PARAM_STRING</c>, read by <c>llGetStartString</c>): empty when there is none, at most <see cref="MaxStartStringBytes"/> bytes of UTF-8. Never null.</summary>
+        public string StartString
+        {
+            get { return m_startString; }
+        }
+
+        /// <summary>The inventory item of the rezzing prim this group was rezzed from (a script's rez of one object): not stored, so it is lost when the region restarts or the object crosses; <c>DEREZ_TO_INVENTORY</c> needs it.</summary>
+        public UUID RezzedFromItemId { get; internal set; }
+
+        /// <summary>
+        /// Records how the group was rezzed. The string is cut to <see cref="MaxStartStringBytes"/> bytes between characters, and a character that is no scalar value (a lone surrogate) becomes the
+        /// replacement character, so that what is stored reads back equal. A null string is no string.
+        /// </summary>
+        public void SetRezOrigin(UUID rezzer, string startString)
+        {
+            m_rezzerId = rezzer;
+            m_startString = NormalizeStartString(startString);
+        }
+
+        private static string NormalizeStartString(string startString)
+        {
+            if (string.IsNullOrEmpty(startString))
+                return string.Empty;
+            string cut = TextLimits.TruncateUtf8(startString, MaxStartStringBytes);
+            return System.Text.Encoding.UTF8.GetString(System.Text.Encoding.UTF8.GetBytes(cut));
+        }
+
+        /// <summary>Installs the rezzer a stored form carried: the zero key is none.</summary>
+        internal void LoadRezzerId(UUID rezzer)
+        {
+            m_rezzerId = rezzer;
+        }
+
+        /// <summary>
+        /// Installs the start string a stored form carried (UTF-8 bytes). A value over the limit or that is not strict UTF-8 is dropped alone, with one log line that names the object and the source and
+        /// never the text.
+        /// </summary>
+        internal void LoadStartString(byte[] bytes, string source)
+        {
+            if (bytes == null || bytes.Length == 0)
+            {
+                m_startString = string.Empty;
+                return;
+            }
+
+            if (bytes.Length > MaxStartStringBytes)
+            {
+                m_log.WarnFormat("[REZ ORIGIN]: dropped the stored start string of object {0} read from {1}: longer than {2} bytes", UUID, source, MaxStartStringBytes);
+                m_startString = string.Empty;
+                return;
+            }
+
+            try
+            {
+                m_startString = new System.Text.UTF8Encoding(false, true).GetString(bytes);
+            }
+            catch (System.ArgumentException)
+            {
+                m_log.WarnFormat("[REZ ORIGIN]: dropped the stored start string of object {0} read from {1}: not UTF-8", UUID, source);
+                m_startString = string.Empty;
+            }
+        }
+
         /// <summary>
         /// Installs the store a stored form carried (the database column, a Thoosa body, an object XML element). A buffer that fails any check of the layout is dropped whole and the
         /// object has an empty store; the one log line names the object, the source and the check that failed, never a name, a value or a pass phrase.
@@ -1571,6 +1650,9 @@ namespace Halcyon.Region.Framework.Scenes
                 return;
 
             avatar.RemoveAttachment(this);
+
+            // an object an avatar puts on the ground is rezzed by that avatar from now on, whatever rezzed it before it was taken and worn (rez origin, handoff brief 105 batch S1-4)
+            SetRezOrigin(avatar.UUID, null);
 
             Vector3 detachedpos = new Vector3(127f, 127f, 127f);
             if (avatar == null)
@@ -2242,6 +2324,9 @@ namespace Halcyon.Region.Framework.Scenes
             dupe.m_targets.InsertRange(0, m_targets);
             dupe.m_rotTargets.InsertRange(0, m_rotTargets);
             dupe.m_linksetData = m_linksetData.Copy();   // its own store, equal to this one's now: the bytes are copied, never the index
+            dupe.RezzedFromItemId = UUID.Zero;   // runtime only (a MemberwiseClone carries it): a copy, as a crossing, does not know the item the original came from
+            dupe.m_rezzerId = m_rezzerId;   // a copy is of the object: it keeps how the object was rezzed, until it is rezzed again
+            dupe.m_startString = m_startString;
 
             dupe.CopyRootPart(m_rootPart, OwnerID, GroupID, userExposed, serializePhysicsState);
             // dupe.ParentGroup is set now.

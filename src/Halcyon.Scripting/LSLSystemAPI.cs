@@ -3265,7 +3265,7 @@ namespace Halcyon.Scripting
         }
 
         public string iwRezAt(string inventory, bool rezAtRoot, LSL_Vector pos, LSL_Vector vel, LSL_Rotation rot, int param,
-            out int sleepTime)
+            out int sleepTime, RezExtras extras = null)
         {
             string result = UUID.Zero.ToString();
 
@@ -3317,7 +3317,7 @@ namespace Halcyon.Scripting
                     }
 
                     string reason = "success";
-                    IEnumerable<SceneObjectGroup> new_group = World.RezObject(m_host, inv.Value, rezAtRoot, llpos, Rot2Quaternion(rot), vel, param, out reason);
+                    IEnumerable<SceneObjectGroup> new_group = World.RezObject(m_host, inv.Value, rezAtRoot, llpos, Rot2Quaternion(rot), vel, param, out reason, extras);
                     // If either of these are null, then there was an unknown error.
                     if (new_group == null)
                     {
