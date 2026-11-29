@@ -3,6 +3,7 @@ using System.Collections.Generic;
 using System.Linq;
 using Halcyon.Region.CoreModules.Scripting.HttpRequest;
 using Halcyon.Region.Framework;
+using Halcyon.Framework;
 using Halcyon.Region.Framework.Interfaces;
 using Halcyon.Region.Framework.Scenes;
 using LibreMetaverse;
@@ -342,6 +343,27 @@ namespace Halcyon.Scripting.Tests
             System.Threading.Thread.Sleep(500);
 
             Assert.That(_entered.Compiles(_asset), Is.EqualTo(compiledBefore + 1), "one compile, the one the load waited for");
+        }
+
+        [Test]
+        public void TwoScriptsOfOneAssetThatLoadTogetherShareOneCompile()
+        {
+            // The window between an asset being read and its compile starting: a load that comes in it used to start a second read and a second compile (review of brief 109, F4).
+            using CrossingRegion region = new CrossingRegion(1002, "Alone");
+            region.RezObject(_item, _asset, Timer);
+            UUID secondItem = UUID.Random();
+            region.Part.Inventory.AddInventoryItem(new TaskInventoryItem
+            {
+                ItemID = secondItem, AssetID = _asset, Name = "script 2", OwnerID = region.Owner, CreatorID = region.Owner, ParentID = region.Part.UUID, ParentPartID = region.Part.UUID,
+                Type = (int)AssetType.LSLText, InvType = (int)InventoryType.LSL, BasePermissions = 0x7fffffff, CurrentPermissions = 0x7fffffff,
+            }, false, false);
+            CrossingRegion.ForgetCompiledProgram(_asset);
+            int compiledBefore = region.Compiles(_asset);
+
+            region.StartScripts(ScriptStartFlags.None);
+            Assert.That(System.Threading.SpinWait.SpinUntil(() => region.Chat.Said.Count(s => s.Text == "started") == 2, 20000), Is.True, "both scripts run\n" + region.LogText());
+
+            Assert.That(region.Compiles(_asset), Is.EqualTo(compiledBefore + 1), "one read and one compile for the two");
         }
 
         [Test]
