@@ -78,7 +78,7 @@ namespace Halcyon.Physics.Tests
         private void AssertRefusedWith(ClimbProbe probe, ClimbRefusal reason, string because)
         {
             Assert.That(probe.Climbable, Is.False, because + ": " + probe.Refusal);
-            Assert.That(probe.Refusal, Is.EqualTo(reason), because);
+            Assert.That(probe.Refusal, Is.EqualTo(reason), because + " (the probe said " + probe.Refusal + ")");
         }
 
         // ---- the positive rows ----
@@ -87,6 +87,7 @@ namespace Halcyon.Physics.Tests
         /// Static boxes 2 m wide with tops at just above the walked edge, 0.6 L, 0.9 L and 1.19 L, the avatar standing 0.05 m from the face, for each of the three bodies: the probe finds the top at its
         /// height above the feet, the destination 0.05 m over it and x_d = 0.515 m ahead of the axis, and moves nothing.
         /// </summary>
+        [Category("Climb")]
         [Test]
         public void ATopWithinTheReachHasADestinationOverIt([Values(0, 1, 2)] int bodyIndex, [Values(0, 1, 2, 3)] int kind)
         {
@@ -108,10 +109,11 @@ namespace Halcyon.Physics.Tests
             Assert.That(probe.Destination.Z - AvatarHeight / 2f, Is.EqualTo(Ground + top + 0.05f).Within(0.04f), "the feet 0.05 m over the top");
 
             Seconds(0.5f);
-            Assert.That(Where(avatar), Is.EqualTo(before).Within(0.001f), "the probe moved nothing");
+            Assert.That(Vector3.Distance(Where(avatar), before), Is.LessThan(0.001f), "the probe moved nothing");
             Assert.That(avatar.CollidingGround, Is.True);
         }
 
+        [Category("Climb")]
         [Test]
         public void TheProbeMovesNothingAndCanBeAskedAgain()
         {
@@ -121,14 +123,15 @@ namespace Halcyon.Physics.Tests
 
             ClimbProbe first = Probe(avatar), second = Probe(avatar);
 
-            Assert.That(first.Climbable, Is.True);
-            Assert.That(second.Destination, Is.EqualTo(first.Destination));
+            Assert.That(first.Climbable, Is.True, first.Refusal.ToString());
+            Assert.That(second.Destination == first.Destination, Is.True);
             Assert.That(second.TopHeight, Is.EqualTo(first.TopHeight));
-            Assert.That(Where(avatar), Is.EqualTo(before));
+            Assert.That(Where(avatar) == before, Is.True);
             Assert.That(avatar.Velocity.Length(), Is.LessThan(0.05f));
         }
 
         /// <summary>A face turned 30 degrees off the heading is climbed; at 50 degrees it is not a face the avatar faces (45 degrees is the limit).</summary>
+        [Category("Climb")]
         [TestCase(30f, true)]
         [TestCase(40f, true)]
         [TestCase(50f, false)]
@@ -149,6 +152,27 @@ namespace Halcyon.Physics.Tests
             else AssertRefusedWith(probe, ClimbRefusal.NoLedge, "a face turned " + degrees + " degrees");
         }
 
+        /// <summary>The probe looks along the heading it is given, not along +X: a ledge to the north is found facing north and not facing east.</summary>
+        [Category("Climb")]
+        [Test]
+        public void TheProbeLooksAlongTheHeadingItIsGiven()
+        {
+            float top = 0.9f * MiddleBody.hip;
+            AddBox(new Vector3(128f, 128f + 0.25f + 1f, Ground + top / 2f), new Vector3(2f, 2f, top), JoltScene.AddPrimShapeFlags.FromSceneStartup);
+            JoltCharacter avatar = ClimbAvatar(MiddleBody, 128f, 128f);
+            Vector3 at = Where(avatar);
+
+            ClimbProbe north = ProbeToward(avatar, new LibreMetaverse.Vector3(0f, 1f, 0f));
+            Assert.That(north.Climbable, Is.True, north.Refusal.ToString());
+            Assert.That(north.Destination.X, Is.EqualTo(at.X).Within(0.001f));
+            Assert.That(north.Destination.Y - at.Y, Is.EqualTo(Over).Within(0.05f));
+
+            AssertRefusedWith(ProbeToward(avatar, East), ClimbRefusal.NoLedge, "facing east, nothing is ahead");
+            AssertRefusedWith(ProbeToward(avatar, new LibreMetaverse.Vector3(0f, -1f, 0f)), ClimbRefusal.NoLedge, "facing south");
+            AssertRefusedWith(ProbeToward(avatar, LibreMetaverse.Vector3.Zero), ClimbRefusal.NoLedge, "no heading");
+        }
+
+        [Category("Climb")]
         [Test]
         public void ATerrainStepIsAWalkableSlopeNotAFace()
         {
@@ -181,6 +205,7 @@ namespace Halcyon.Physics.Tests
         }
 
         /// <summary>A physical crate of 300 kg (more than the avatar's 70) with a top of 0.9 L is a ledge.</summary>
+        [Category("Climb")]
         [Test]
         public void AHeavyCrateIsClimbed()
         {
@@ -197,6 +222,7 @@ namespace Halcyon.Physics.Tests
 
         // ---- the refusals ----
 
+        [Category("Climb")]
         [Test]
         public void ATopAboveTheReachIsTooHigh([Values(0, 1, 2)] int bodyIndex)
         {
@@ -207,6 +233,7 @@ namespace Halcyon.Physics.Tests
             AssertRefusedWith(Probe(avatar), ClimbRefusal.TooHigh, "a top at 1.25 L (the reach is 1.2 L above the feet)");
         }
 
+        [Category("Climb")]
         [Test]
         public void ATallWallIsTooHigh()
         {
@@ -217,6 +244,7 @@ namespace Halcyon.Physics.Tests
         }
 
         /// <summary>A curb the avatar walks up by itself (0.25 L, and one just under what its foot climbs of a sharp edge): no face in the band, so the key is a jump.</summary>
+        [Category("Climb")]
         [TestCase(0.25f)]
         [TestCase(0.9f)]
         public void AnEdgeBelowWhatTheAvatarWalksUpIsNotALedge(float shareOfTheMinimum)
@@ -229,6 +257,7 @@ namespace Halcyon.Physics.Tests
             AssertRefusedWith(Probe(avatar), ClimbRefusal.NoLedge, "a curb of " + top + " m");
         }
 
+        [Category("Climb")]
         [Test]
         public void ANarrowRailIsNotAFootprint()
         {
@@ -240,6 +269,7 @@ namespace Halcyon.Physics.Tests
             AssertRefusedWith(Probe(avatar), ClimbRefusal.NoFootprint, "a rail 0.05 m wide");
         }
 
+        [Category("Climb")]
         [Test]
         public void AThinBoardSeenEdgeOnHasNoTopAtTheDestination()
         {
@@ -250,6 +280,7 @@ namespace Halcyon.Physics.Tests
             AssertRefusedWith(Probe(avatar), ClimbRefusal.NoTop, "a fence board 0.05 m thick");
         }
 
+        [Category("Climb")]
         [Test]
         public void ADropBehindTheFaceHasNoTop()
         {
@@ -261,6 +292,7 @@ namespace Halcyon.Physics.Tests
         }
 
         /// <summary>A face leaning back at 70 degrees: its top is steeper than the 65 degrees the controller walks (and the lowest of the three face rays is at the foot of it).</summary>
+        [Category("Climb")]
         [Test]
         public void ATopSteeperThanTheControllerWalksIsTooSteep()
         {
@@ -278,6 +310,7 @@ namespace Halcyon.Physics.Tests
         }
 
         /// <summary>A slab over the top that leaves the avatar's height less 0.1 m: the avatar would not stand up there.</summary>
+        [Category("Climb")]
         [Test]
         public void ASlabOverTheTopLeavesNoHeadroom()
         {
@@ -290,18 +323,20 @@ namespace Halcyon.Physics.Tests
         }
 
         /// <summary>A ceiling over the avatar, under the height the climb rises to.</summary>
+        [Category("Climb")]
         [Test]
         public void ACeilingOverTheAvatarStopsTheWayUp()
         {
             float top = 0.9f * MiddleBody.hip;
             Ledge(top);
-            AddBox(new Vector3(99.7f, 128f, Ground + AvatarHeight + 0.3f), new Vector3(1f, 2f, 0.1f), JoltScene.AddPrimShapeFlags.FromSceneStartup);
             JoltCharacter avatar = ClimbAvatar(MiddleBody);
+            AddBox(new Vector3(99.7f, 128f, Ground + AvatarHeight + 0.3f), new Vector3(1f, 2f, 0.1f), JoltScene.AddPrimShapeFlags.FromSceneStartup);     // after it has settled: it spawns 0.3 m up
 
             AssertRefusedWith(Probe(avatar), ClimbRefusal.NoHeadroom, "a ceiling 0.3 m over the avatar's head");
         }
 
         /// <summary>A wall standing on the top just behind the edge with a slot of 0.3 m, narrower than the body (0.4 m): swept, so a wall of any thickness is met.</summary>
+        [Category("Climb")]
         [Test]
         public void ASlotNarrowerThanTheBodyBlocksTheWay()
         {
@@ -317,6 +352,7 @@ namespace Halcyon.Physics.Tests
         }
 
         /// <summary>A wall 0.01 m thick on the top at the destination: nothing is tested only at its ends.</summary>
+        [Category("Climb")]
         [Test]
         public void AThinWallOnTheTopIsMetBySweep()
         {
@@ -329,6 +365,7 @@ namespace Halcyon.Physics.Tests
         }
 
         /// <summary>Phantom and volume-detect boxes are not ledges: the avatar passes through them as it does when it walks.</summary>
+        [Category("Climb")]
         [Test]
         public void APhantomBoxIsNotALedge()
         {
@@ -339,6 +376,7 @@ namespace Halcyon.Physics.Tests
             AssertRefusedWith(Probe(avatar), ClimbRefusal.NoLedge, "a phantom box");
         }
 
+        [Category("Climb")]
         [Test]
         public void APhysicalPhantomBoxIsNotALedge()
         {
@@ -351,6 +389,7 @@ namespace Halcyon.Physics.Tests
             AssertRefusedWith(Probe(avatar), ClimbRefusal.NoLedge, "a physical phantom box");
         }
 
+        [Category("Climb")]
         [Test]
         public void AVolumeDetectBoxIsNotALedge()
         {
@@ -364,6 +403,7 @@ namespace Halcyon.Physics.Tests
         }
 
         /// <summary>What is not a surface does not hide one: a phantom in front of a real ledge is passed by every ray and sweep.</summary>
+        [Category("Climb")]
         [Test]
         public void APhantomInFrontOfARealLedgeHidesNothing()
         {
@@ -372,10 +412,12 @@ namespace Halcyon.Physics.Tests
             AddBox(new Vector3(FaceX + 0.05f, 128f, Ground + 1.5f), new Vector3(0.1f, 2f, 3f), JoltScene.AddPrimShapeFlags.FromSceneStartup | JoltScene.AddPrimShapeFlags.Phantom);
             JoltCharacter avatar = ClimbAvatar(MiddleBody);
 
-            Assert.That(Probe(avatar).Climbable, Is.True);
+            ClimbProbe seen = Probe(avatar);
+            Assert.That(seen.Climbable, Is.True, seen.Refusal.ToString());
         }
 
         /// <summary>Another avatar standing on the top is in the destination's place, and one standing between the avatar and the face is in the rays': neither is climbed onto, over or through.</summary>
+        [Category("Climb")]
         [Test]
         public void AnotherAvatarOnTheTopBlocksTheClimb()
         {
@@ -388,6 +430,7 @@ namespace Halcyon.Physics.Tests
             AssertRefusedWith(Probe(avatar), ClimbRefusal.AvatarInTheWay, "an avatar on the top");
         }
 
+        [Category("Climb")]
         [Test]
         public void AnotherAvatarBetweenTheAvatarAndTheFaceBlocksTheClimb()
         {
@@ -401,6 +444,7 @@ namespace Halcyon.Physics.Tests
         }
 
         /// <summary>A free body lighter than the avatar would be pulled over: 10 kg at 0.8 L is refused (a 300 kg crate is climbed: <see cref="AHeavyCrateIsClimbed"/>).</summary>
+        [Category("Climb")]
         [Test]
         public void ALightPhysicalBoxIsRefused()
         {
@@ -413,6 +457,7 @@ namespace Halcyon.Physics.Tests
         }
 
         /// <summary>A platform sliding past at 1 m/s, the avatar on the terrain: its top moves relative to the floor the avatar stands on.</summary>
+        [Category("Climb")]
         [Test]
         public void ATopThatMovesIsRefused()
         {
@@ -420,7 +465,8 @@ namespace Halcyon.Physics.Tests
             JoltPrim platform = AddPhysicalBox(new Vector3(FaceX + 1f, 128f, Ground + top / 2f + 0.01f), new Vector3(2f, 4f, top), Heavy);
             JoltCharacter avatar = ClimbAvatar(MiddleBody);
             Seconds(1f);
-            Assert.That(Probe(avatar).Climbable, Is.True, "at rest it is a ledge");
+            ClimbProbe atRest = Probe(avatar);
+            Assert.That(atRest.Climbable, Is.True, "at rest it is a ledge: " + atRest.Refusal);
 
             RunSync(scene => scene.World.Bodies.SetLinearAndAngularVelocity(platform.Body, new System.Numerics.Vector3(0f, 1f, 0f), System.Numerics.Vector3.Zero));
 
@@ -430,6 +476,7 @@ namespace Halcyon.Physics.Tests
         /// <summary>
         /// The speed is relative to the floor the avatar stands on: a box that moves with the deck the avatar rides is at rest (climbed), one that does not is moving (refused).
         /// </summary>
+        [Category("Climb")]
         [Test]
         public void ATopIsMovingRelativeToTheFloorTheAvatarRides()
         {
@@ -466,6 +513,7 @@ namespace Halcyon.Physics.Tests
         }
 
         /// <summary>The band's own limits: a top at the reach is a climb and a hair over it is not, for the lightest and the heaviest body.</summary>
+        [Category("Climb")]
         [TestCase(0)]
         [TestCase(2)]
         public void TheReachIsWhereTheNumbersSayItIs(int bodyIndex)
@@ -476,7 +524,8 @@ namespace Halcyon.Physics.Tests
             JoltCharacter avatar = ClimbAvatar(body);
             float feet = FeetOf(avatar) - Ground;
 
-            Assert.That(Probe(avatar).Climbable, Is.True, "0.03 m under the reach (plus the feet's " + feet + " m)");
+            ClimbProbe under = Probe(avatar);
+            Assert.That(under.Climbable, Is.True, "0.03 m under the reach (plus the feet's " + feet + " m): " + under.Refusal);
 
             m_scene.Dispose();
             CreateScene();
@@ -517,6 +566,7 @@ namespace Halcyon.Physics.Tests
         }
 
         /// <summary>The measurement of the ADR's budget of 0.2 ms a probe: prints the cost of a thousand probes at a climbable ledge and at open ground in a scene of 2000 prims.</summary>
+        [Category("Climb")]
         [Test, Explicit("a measurement: prints the cost of the probe against the ADR's 0.2 ms budget")]
         public void TheProbeCostIsPrinted()
         {
@@ -525,6 +575,7 @@ namespace Halcyon.Physics.Tests
         }
 
         /// <summary>A loose bound on the same measurement, for a loaded machine: five times the budget.</summary>
+        [Category("Climb")]
         [Test]
         public void TheProbeStaysWithinAFewTimesItsBudget()
         {
