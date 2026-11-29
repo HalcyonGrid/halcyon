@@ -311,5 +311,20 @@ namespace Halcyon.Scripting.Tests
 
             Assert.That(honestServed, Is.EqualTo(6), "an owner that searches a little is served whatever the others do");
         }
+
+        [Test]
+        public void CountsOfANotecardTheEngineDoesNotHoldAreAdmittedAtTheirFullBudgetWhileTheyAreInFlight()
+        {
+            UUID asset = UUID.Random();
+            host.Inventory.AddInventoryItem(new TaskInventoryItem { ItemID = UUID.Random(), Name = "far", Type = (int)AssetType.Notecard, InvType = (int)InventoryType.Notecard, AssetID = asset }, false, false);
+            LSLSystemAPI api = ApiFor(host);
+
+            int admitted = 0;
+            for (int i = 0; i < 20; i++)
+                if (api.llFindNotecardTextCount("far", "cat", new LSLList()) != UUID.Zero.ToString())
+                    admitted++;
+
+            Assert.That(admitted, Is.InRange(1, 5), "the charge of a count lands in the asset callback; until then each counts at the full 250 ms budget, so a burst of a second's worth is all that gets in");
+        }
     }
 }
