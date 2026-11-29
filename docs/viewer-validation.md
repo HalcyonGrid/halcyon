@@ -64,7 +64,7 @@ Each line is one thing to try and what "works" means.
       - works fine.
       - Standing still on a ground slope causes me to slide down it. Nope, should not. Ditto for a prim slope - same problem, except weirder as my avatar crouches as it slides down.
 - [x] **Fly.** Fly up and down, hover, land. Flying over the region edge is covered by
-      "cross regions".
+      "cross regions". After brief 79d: skimming the ground or a prim while flying level keeps you flying (flight ends only when you come down onto the ground with the down key, or the fly control is turned off), and turning flight off at speed carries your whole velocity into the fall (card 37 of the runbook).
       - Seems to work. Gonna need to test in SL but it sure seams like there should be momentum from flying at speed carried over into falling.
       - Flying while touching the ground or a prim changes animation away from flying to something vertical. In SL in the same viewer you stay in the flying pose.
 - [x] **Sit.** Right-click a prim, Sit Here: the avatar sits, the sit animation plays; Stand Up.
@@ -286,8 +286,8 @@ Two accounts. The creator makes a box (next owner may copy and transfer, not mod
 - [x] **A teleporter pad.** Touch the pad at 156, 122 (Region B's, at 32, 122, in B): the world map opens at the other region and its Teleport button arrives at its landing point.
 - [x] **The giver box's contents (task inventory).** Open the Content tab of the giver box (right-click, Edit, Content): the notecard, the cube and the script are listed; copy the cube
       from it into your inventory by dragging.
-- [x] **Physical objects.** Push the physical ball at 250, 144 east over the border: it rolls across and keeps rolling in Region B (nothing returns it to inventory); knock down the stack of five
-      boxes at 140, 106.
+- [x] **Physical objects.** Push the physical ball at 250, 144 east over the border: it rolls across and keeps rolling in Region B (nothing returns it to inventory); knock down the stack of eight
+      light boxes at 140, 106 (0.3 m, 16 kg each: a walk, a run or a flight into them topples it; brief 79d replaced the five 1 m boxes of 3 t, which nothing could move).
       - One issue: the stack of boxes wont budge. I'm wondering if the calc is wrong - perhaps we've weakened the agent too much - the agent should have a pushing strength, impact mass when flying/falling, etc and the objects should have mass and momentum too. The avatar is driven yes, but the interactions should feel real, with physical items and avatars moving per mass, impact, and friction.
 
 ### Brief 32: the flat walk field (avatars against objects)
@@ -306,16 +306,16 @@ something else, that is the finding. Walk east along y = 128; walk each object f
 - [x] **Weaving (check 17).** Walk between the five round posts (152 to 164): no catching, no stuck at a post.
 - [x] **Phantom and volume (checks 13, 14 and 17).** The phantom box (176, 134) lets you straight through. The volume box (176, 128) does too, and says in chat `<your name> went in` and `came out`.
 - [~] **Pushing physical objects (check 17).** Through the gate (west side of the fence, 187, 130) walk into the balls and crates: the light ball (0.4 m) and the wooden ball (1 m) roll a few metres and
-      stay inside the fence; the light crate moves and may tip; the heavy metal ball and crate (2 m) hardly move; the stack of four crates (199, 127) topples and settles to rest. Balls and crates spin when
+      stay inside the fence; the light crate moves and may tip; the heavy metal ball and crate (2 m) hardly move; the stack of four crates (199, 127) stands against a walk or a run and loses its top crates to a flying avatar (brief 79d: the crates are 307 kg each and the avatar pushes by momentum). Balls and crates spin when
       pushed (kept from PhysX, check 17). A hard shove that takes a ball out of the gate leaves it on the level field, where it stops: note how far it went.
       - As noted above the objects seem a bit too massy.
       - Crouching while walking might be a fun way to lower the walk-over height and allow pushing smaller objects.
       - The mid size ball rolled a long ways, but maybe expected? It stopped at <151.96738, 151.34682, 25.49916>.
-- [x] **Avatars and avatars (check 18).** Two avatars on the avatar pair spot (112, 124): walk into each other and push one along. Each is told once; the walker does not pass through.
+- [x] **Avatars and avatars (check 18).** Two avatars on the avatar pair spot (112, 124): walk into each other and push one along (brief 79d: a standing avatar resists with its sliding grip, so one of equal weight is pushed about 2.8 m in 4 s at a walk and 5 m at a run, a heavier avatar moves a lighter one more easily, and a ground-sitter is not moved at all). Each is told once; the walker does not pass through.
       With one viewer: stand on the spot and touch the Bot partner box beside it (107, 124), or say `/7018 make`: a bot, Pair Partner, wearing your appearance, appears on the far side of the
       spot and faces you. `/7018 walk at me` and `/7018 walk through` make it walk into you; `/7018 stand` keeps it still so that you can push it; `/7018 follow me` and `/7018 remove` do what
       they say. It is removed on its own after 10 minutes without a command.
-- [x] **Riding (check 19).** Step on the elevator (176, 118) and stand still: it lifts you 3 m, waits and brings you down. Step on the slider (176, 110): it moves 6 m east and back; it does
+- [x] **Riding (check 19).** Step on the elevator (176, 118) and stand still: it lifts you 3 m, waits and brings you down (brief 79d: you ride from the first touch; the one-second wait is gone). Step on the slider (176, 110): it moves 6 m east and back; it does
       not carry you sideways, so you may be left behind. Both are non-physical and move by a script (`mover`, steps of `llSetPos`), as residents' elevators do. There is no moving physical platform
       in the field: a large physical platform of your own (more than 1.25 m across) is the other half of check 19.
       - The elevator works but there's jitter on the avatar we might be able to tune out. That said it works and using the same setup in SL dumps the avatar - +1 to halcyon.
