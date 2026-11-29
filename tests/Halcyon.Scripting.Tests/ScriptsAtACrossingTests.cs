@@ -4,6 +4,7 @@ using System.Linq;
 using Halcyon.Region.CoreModules.Scripting.HttpRequest;
 using Halcyon.Region.Framework;
 using Halcyon.Region.Framework.Interfaces;
+using Halcyon.Region.Framework.Scenes;
 using LibreMetaverse;
 using NUnit.Framework;
 
@@ -415,6 +416,72 @@ namespace Halcyon.Scripting.Tests
                 compiled.Sort();
                 TestContext.Out.WriteLine("{0,-75} median {1,6:0.0} ms   (all: {2}; the compile: {3} ms)", c.Case, measured[measured.Count / 2], string.Join(", ", measured.Select(m => m.ToString("0.0"))), string.Join(", ", compiled.Select(m => m.ToString("0"))));
             }
+        }
+
+        // ---- the stop belongs to one arrival, and a refused object prepares nothing (review of brief 109) ---------------------------------------------------------------
+
+        /// <summary>The region entered receives the object as the message handler hands it over: not yet in the scene, its state on it, the stop and the receipt set, and the region's own arrival code run.</summary>
+        private bool Arrive(byte[] state, double stopped, bool ownerKnown, out SceneObjectGroup arrived)
+        {
+            arrived = _entered.BuildObject(_item, _asset, Timer, false);
+            arrived.RootPart.SetSavedScriptStates(new Dictionary<UUID, byte[]> { [_item] = state });
+            if (ownerKnown)
+                arrived.RootPart.GroupID = _entered.Owner;   // deeded to a group: the region takes the owner as known without asking the (absent) user service
+            arrived.TimeReceived = Halcyon.Framework.Util.GetLongTickCount();
+            arrived.ScriptsStoppedByCrossing = CrossingStop.From(stopped, System.Diagnostics.Stopwatch.GetTimestamp());
+            return _entered.Scene.IncomingCreateObject(arrived, new List<UUID>());
+        }
+
+        [Test]
+        public void ACopyOfACrossedObjectForACrossingInsideTheProcessCarriesNoStoppedTime()
+        {
+            Left(Timer);
+            _left.Group.ScriptsStoppedByCrossing = CrossingStop.From(500, System.Diagnostics.Stopwatch.GetTimestamp());
+
+            SceneObjectGroup copy = (SceneObjectGroup)_left.Group.CloneForNewScene();
+
+            Assert.That(copy.ScriptsStoppedByCrossing, Is.Null, "the old sender's time and the time since the first receipt would make every timer fire at once");
+        }
+
+        [Test]
+        public void TheStoppedTimeIsGoneOnceTheArrivedObjectsScriptsAreQueued()
+        {
+            Left(Timer);
+            byte[] state = Leave(out double stopped);
+
+            Assert.That(Arrive(state, stopped, true, out SceneObjectGroup arrived), Is.True, "the setup: the region accepts the object\n" + _entered.LogText());
+
+            Assert.That(arrived.ScriptsStoppedByCrossing, Is.Null, "the object that crossed in is no longer one that crossed: the next crossing starts afresh");
+            Assert.That(System.Threading.SpinWait.SpinUntil(() => Running(_entered), 15000), Is.True, "and the script runs");
+        }
+
+        [Test]
+        public void AnObjectTheRegionRefusesPreparesNothing()
+        {
+            Left(Timer);
+            byte[] state = Leave(out double stopped);
+            CrossingRegion.ForgetCompiledProgram(_asset);
+            int compiledBefore = _entered.Compiles(_asset);
+
+            Assert.That(Arrive(state, stopped, false, out SceneObjectGroup _), Is.False, "the setup: an owner the grid does not know is refused");
+            System.Threading.Thread.Sleep(1500);
+
+            Assert.That(_entered.Compiles(_asset), Is.EqualTo(compiledBefore), "no fetch and no compile for an object that is sent back");
+        }
+
+        [Test]
+        public void AnObjectOfABannedOwnerPreparesNothing()
+        {
+            Left(Timer);
+            byte[] state = Leave(out double stopped);
+            CrossingRegion.ForgetCompiledProgram(_asset);
+            int compiledBefore = _entered.Compiles(_asset);
+            _entered.Scene.RegionInfo.EstateSettings.AddBan(new Halcyon.Framework.EstateBan { BannedUserID = _entered.Owner });
+
+            Assert.That(Arrive(state, stopped, true, out SceneObjectGroup _), Is.False, "the setup: the region's own check of the object turns it away\n" + _entered.LogText());
+            System.Threading.Thread.Sleep(1500);
+
+            Assert.That(_entered.Compiles(_asset), Is.EqualTo(compiledBefore), "nothing was prepared for it");
         }
 
         // ---- what a crossing carries, and must go on carrying (the guard of Part 2) ---------------------------------------------------------------------------------------

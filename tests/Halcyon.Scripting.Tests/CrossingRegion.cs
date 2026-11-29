@@ -163,20 +163,30 @@ namespace Halcyon.Scripting.Tests
         /// <summary>Puts a new object holding the script in the region, without starting it. The script's asset is stored where the engine reads it from.</summary>
         public void RezObject(UUID itemId, UUID assetId, string source)
         {
+            Group = BuildObject(itemId, assetId, source, true);
+            Part = Group.RootPart;
+            Item = Part.Inventory.GetInventoryItem(itemId);
+        }
+
+        /// <summary>An object holding the script, made for this region: in the scene when <paramref name="inScene"/> (as <see cref="RezObject"/> puts it), or not yet, as an object that has arrived from another region is until the region adds it.</summary>
+        public SceneObjectGroup BuildObject(UUID itemId, UUID assetId, string source, bool inScene)
+        {
             Scene.CommsManager.AssetCache.AddAsset(
                 new AssetBase(assetId, "script", (sbyte)AssetType.LSLText, UUID.Zero.ToString()) { Data = System.Text.Encoding.UTF8.GetBytes(source) }, AssetRequestInfo.InternalRequest());
 
             UUID owner = Owner;
-            Part = new SceneObjectPart(owner, PrimitiveBaseShape.CreateBox(), new Vector3(128, 128, 30), Quaternion.Identity, Vector3.Zero, false) { Name = "crossing box" };
-            Part.OwnerID = owner;
-            Group = new SceneObjectGroup(Part);
-            Scene.AddNewSceneObject(Group, false);
-            Item = new TaskInventoryItem
+            SceneObjectPart part = new SceneObjectPart(owner, PrimitiveBaseShape.CreateBox(), new Vector3(128, 128, 30), Quaternion.Identity, Vector3.Zero, false) { Name = "crossing box" };
+            part.OwnerID = owner;
+            SceneObjectGroup group = new SceneObjectGroup(part);
+            if (inScene)
+                Scene.AddNewSceneObject(group, false);
+            TaskInventoryItem item = new TaskInventoryItem
             {
-                ItemID = itemId, AssetID = assetId, Name = "script", OwnerID = owner, CreatorID = owner, ParentID = Part.UUID, ParentPartID = Part.UUID,
+                ItemID = itemId, AssetID = assetId, Name = "script", OwnerID = owner, CreatorID = owner, ParentID = part.UUID, ParentPartID = part.UUID,
                 Type = (int)AssetType.LSLText, InvType = (int)InventoryType.LSL, BasePermissions = 0x7fffffff, CurrentPermissions = 0x7fffffff,
             };
-            Part.Inventory.AddInventoryItem(Item, false, false);
+            part.Inventory.AddInventoryItem(item, false, false);
+            return group;
         }
 
         /// <summary>Starts the object's scripts as a region starts a crossed object's: from the state the object carries (none: a new script), with the flag of a crossing.</summary>
