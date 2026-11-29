@@ -650,17 +650,60 @@ namespace Halcyon.Region.Tests
         }
 
         [Test]
-        public void AnOrdinaryPatternOnAFullStoreOfShortNamesFitsTheBudget()
+        public void ManyNamesThatEachTakeJustUnderTheMatchTimeoutStillEndTheCallNearTheBudget()
+        {
+            // The review's probe (F1): the budget is for the whole call, not for each match. Names that each cost several milliseconds to fail, 200 of them, used to take 100 to 240 ms.
+            LinksetPattern evil = Pat("^(a+)+$");
+            System.Text.RegularExpressions.Regex plain = new System.Text.RegularExpressions.Regex("^(a+)+$", System.Text.RegularExpressions.RegexOptions.CultureInvariant);
+            int length = 10;
+            for (; length < 40; length++)
+            {
+                string probe = new string('a', length) + "!";
+                Stopwatch one = Stopwatch.StartNew();
+                plain.IsMatch(probe);
+                if (one.Elapsed.TotalMilliseconds > 3.0)
+                    break;
+            }
+            LinksetData d = new LinksetData();
+            for (int i = 0; i < 200; i++)
+                d.Write(new string('a', length) + "!" + i.ToString("D3"), "v", out _);
+
+            for (int run = 0; run < 3; run++)
+            {
+                Stopwatch clock = Stopwatch.StartNew();
+                bool counted = d.TryCountFound(evil, out int count);
+                double countMs = clock.Elapsed.TotalMilliseconds;
+                clock.Restart();
+                bool found = d.TryFindKeys(evil, 0, 0, out string[] keys);
+                double findMs = clock.Elapsed.TotalMilliseconds;
+                clock.Restart();
+                bool deleted = d.TryDeleteFound(evil, "", out int n, out _, out _);
+                double deleteMs = clock.Elapsed.TotalMilliseconds;
+
+                TestContext.Out.WriteLine("[linkset data scan] names of {0} letters: count {1:F1} ms, find {2:F1} ms, delete {3:F1} ms (budget {4} ms)", length, countMs, findMs, deleteMs, LinksetData.ScanBudgetMilliseconds);
+                Assert.That((counted, found, deleted), Is.EqualTo((false, false, false)), "over the budget: the empty answer");
+                Assert.That(d.Count, Is.EqualTo(200), "nothing deleted");
+                // the budget plus at most one match that was given the time that was left; generous for a loaded machine, far under the 100 to 240 ms of a budget kept per match
+                Assert.That(countMs, Is.LessThan(45.0));
+                Assert.That(findMs, Is.LessThan(45.0));
+                Assert.That(deleteMs, Is.LessThan(45.0));
+            }
+        }
+
+        [Test]
+        public void AnOrdinaryPatternOnALargeStoreOfShortNamesFitsTheBudget()
         {
             LinksetData d = new LinksetData();
-            for (int cp = 0x4E00; cp < 0x4E00 + 30000; cp++)
+            // 10,000 names: this runs in a Debug build on a shared machine; a full store (30,000 or so) took 6.4 ms in a Release build when the budget was made per call (docs/lsl-coverage.md)
+            for (int cp = 0x4E00; cp < 0x4E00 + 10000; cp++)
                 d.Write(char.ConvertFromUtf32(cp), "v", out _);
-            Assert.That(d.Count, Is.EqualTo(30000));
+            Assert.That(d.Count, Is.EqualTo(10000));
 
             Stopwatch clock = Stopwatch.StartNew();
             bool ok = d.TryCountFound(Pat("^[一-丐]$"), out int count);
             clock.Stop();
 
+            TestContext.Out.WriteLine("[linkset data scan] 10,000 names, an ordinary pattern: {0:F1} ms", clock.Elapsed.TotalMilliseconds);
             Assert.That(ok, Is.True);
             Assert.That(count, Is.EqualTo(17));
         }

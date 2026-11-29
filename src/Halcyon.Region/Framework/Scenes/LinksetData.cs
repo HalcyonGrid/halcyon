@@ -412,8 +412,15 @@ namespace Halcyon.Region.Framework.Scenes
 
         private ReadOnlySpan<byte> NameAt(int index)
         {
-            Parse(m_buf, m_off[index], out int nameStart, out int nameLength, out _, out _, out _);
-            return new ReadOnlySpan<byte>(m_buf, nameStart, nameLength);
+            // the name is all a search needs: its length is one byte for any name of up to 63 bytes (the common case), read without parsing the rest of the record
+            byte[] buf = m_buf;
+            int at = m_off[index];
+            int first = buf[at];
+            if (first < 0x80)
+                return new ReadOnlySpan<byte>(buf, at + 1, first >> 1);
+
+            Parse(buf, at, out int nameStart, out int nameLength, out _, out _, out _);
+            return new ReadOnlySpan<byte>(buf, nameStart, nameLength);
         }
 
         /// <summary>The index of the pair named <paramref name="name"/>, or where it would go.</summary>
@@ -757,7 +764,9 @@ namespace Halcyon.Region.Framework.Scenes
             if (m_len == 0)
                 return true;
             EnsureIndex();
-            Stopwatch clock = Stopwatch.StartNew();
+            // The budget is for the whole call: the clock is read after every match and each match is given only the time that is left (its timeout is a bucket no longer than that), so the worst
+            // case is the budget plus the overshoot of one match's timeout, not the budget for each name.
+            long start = Stopwatch.GetTimestamp();
             long budget = Stopwatch.Frequency * ScanBudgetMilliseconds / 1000;
             char[] rented = null;
             try
@@ -765,7 +774,8 @@ namespace Halcyon.Region.Framework.Scenes
                 Span<char> small = stackalloc char[256];
                 for (int i = 0; i < m_count; i++)
                 {
-                    if ((i & 63) == 0 && clock.ElapsedTicks > budget)
+                    long remaining = budget - (Stopwatch.GetTimestamp() - start);
+                    if (remaining <= 0)
                         return false;
 
                     ReadOnlySpan<byte> name = NameAt(i);
@@ -781,8 +791,9 @@ namespace Halcyon.Region.Framework.Scenes
                         chars = rented;
                     }
 
-                    int length = Utf8.GetChars(name, chars);
-                    if (!pattern.TryIsMatch(chars.Slice(0, length), out bool matched))
+                    // the names are valid UTF-8 (the reader checked them), so the transcoding cannot fail
+                    System.Text.Unicode.Utf8.ToUtf16(name, chars, out _, out int length, replaceInvalidSequences: false);
+                    if (!pattern.TryIsMatch(chars.Slice(0, length), remaining * 1000.0 / Stopwatch.Frequency, out bool matched))
                         return false;
                     if (matched)
                     {
@@ -1014,18 +1025,23 @@ namespace Halcyon.Region.Framework.Scenes
             { "word", "a-zA-Z0-9_" },
         };
 
-        private readonly Regex m_regex;
+        /// <summary>The match timeouts a call may give one match, in milliseconds, longest first: a match gets the longest that is no more than the time left in the call's budget.</summary>
+        private static readonly int[] TimeoutBucketsMs = { LinksetData.ScanBudgetMilliseconds, 5, 2, 1 };
 
-        private LinksetPattern(string source, Regex regex)
+        private readonly string m_rewritten;
+        private readonly Regex[] m_regexes = new Regex[TimeoutBucketsMs.Length];
+
+        private LinksetPattern(string source, string rewritten, Regex first)
         {
             Source = source;
-            m_regex = regex;
+            m_rewritten = rewritten;
+            m_regexes[0] = first;
         }
 
         /// <summary>The script's own text.</summary>
         public string Source { get; }
 
-        /// <summary>Compiles a pattern; false for an invalid one or one of more than 1024 code points.</summary>
+        /// <summary>Compiles a pattern; false for an invalid one (an unknown POSIX class included) or one of more than 1024 code points.</summary>
         public static bool TryCreate(string pattern, out LinksetPattern result)
         {
             result = null;
@@ -1041,8 +1057,11 @@ namespace Halcyon.Region.Framework.Scenes
 
             try
             {
-                Regex regex = new Regex(RewritePosixClasses(pattern), RegexOptions.CultureInvariant, TimeSpan.FromMilliseconds(LinksetData.ScanBudgetMilliseconds));
-                result = new LinksetPattern(pattern, regex);
+                string rewritten = RewritePosixClasses(pattern);
+                if (rewritten == null)
+                    return false;
+                Regex regex = new Regex(rewritten, RegexOptions.CultureInvariant, TimeSpan.FromMilliseconds(TimeoutBucketsMs[0]));
+                result = new LinksetPattern(pattern, rewritten, regex);
                 return true;
             }
             catch (ArgumentException)
@@ -1051,17 +1070,33 @@ namespace Halcyon.Region.Framework.Scenes
             }
         }
 
-        /// <summary>Whether the pattern matches anywhere in the name; false when the match ran out of time.</summary>
-        internal bool TryIsMatch(ReadOnlySpan<char> name, out bool matched)
+        /// <summary>
+        /// Whether the pattern matches anywhere in the name, with at most <paramref name="remainingMs"/> milliseconds for this match (the time left in the call's budget). False when the match ran out
+        /// of time: the call is then over its budget.
+        /// </summary>
+        internal bool TryIsMatch(ReadOnlySpan<char> name, double remainingMs, out bool matched)
         {
+            matched = false;
+            int bucket = -1;
+            for (int i = 0; i < TimeoutBucketsMs.Length; i++)
+            {
+                if (TimeoutBucketsMs[i] <= remainingMs)
+                {
+                    bucket = i;
+                    break;
+                }
+            }
+            if (bucket < 0)
+                bucket = TimeoutBucketsMs.Length - 1;   // under a millisecond left: the shortest timeout, so the call overshoots its budget by at most that
+
+            Regex regex = m_regexes[bucket] ?? (m_regexes[bucket] = new Regex(m_rewritten, RegexOptions.CultureInvariant, TimeSpan.FromMilliseconds(TimeoutBucketsMs[bucket])));
             try
             {
-                matched = m_regex.IsMatch(name);
+                matched = regex.IsMatch(name);
                 return true;
             }
             catch (RegexMatchTimeoutException)
             {
-                matched = false;
                 return false;
             }
         }
