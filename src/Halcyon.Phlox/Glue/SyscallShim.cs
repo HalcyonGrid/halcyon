@@ -650,6 +650,11 @@ namespace Halcyon.Phlox.Glue
 				Shim_halGetStaticFriction,  //587
 				Shim_halSetRollingResistance,  //588
 				Shim_halGetRollingResistance,  //589
+				Shim_llLinkPlaySound,  //590
+				Shim_llLinkStopSound,  //591
+				Shim_llLinkSetSoundQueueing,  //592
+				Shim_llLinkSetSoundRadius,  //593
+				Shim_llLinkAdjustSoundVolume,  //594
         };
 
         public void SetScriptEventFlags()
@@ -6202,6 +6207,47 @@ namespace Halcyon.Phlox.Glue
             float ret = self._systemAPI.halGetRollingResistance();
 
             self._interpreter.SafeOperandsPush(ConvToLSLType(ret));
+        }
+
+        static private void Shim_llLinkPlaySound(SyscallShim self)
+        {
+            int p3 = ConvToInt(self._interpreter.ScriptState.Operands.Pop());
+            float p2 = ConvToFloat(self._interpreter.ScriptState.Operands.Pop());
+            string p1 = ConvToString(self._interpreter.ScriptState.Operands.Pop());
+            int p0 = ConvToInt(self._interpreter.ScriptState.Operands.Pop());
+
+            self._systemAPI.llLinkPlaySound(p0, p1, p2, p3);
+        }
+
+        static private void Shim_llLinkStopSound(SyscallShim self)
+        {
+            int p0 = ConvToInt(self._interpreter.ScriptState.Operands.Pop());
+
+            self._systemAPI.llLinkStopSound(p0);
+        }
+
+        static private void Shim_llLinkSetSoundQueueing(SyscallShim self)
+        {
+            int p1 = ConvToInt(self._interpreter.ScriptState.Operands.Pop());
+            int p0 = ConvToInt(self._interpreter.ScriptState.Operands.Pop());
+
+            self._systemAPI.llLinkSetSoundQueueing(p0, p1);
+        }
+
+        static private void Shim_llLinkSetSoundRadius(SyscallShim self)
+        {
+            float p1 = ConvToFloat(self._interpreter.ScriptState.Operands.Pop());
+            int p0 = ConvToInt(self._interpreter.ScriptState.Operands.Pop());
+
+            self._systemAPI.llLinkSetSoundRadius(p0, p1);
+        }
+
+        static private void Shim_llLinkAdjustSoundVolume(SyscallShim self)
+        {
+            float p1 = ConvToFloat(self._interpreter.ScriptState.Operands.Pop());
+            int p0 = ConvToInt(self._interpreter.ScriptState.Operands.Pop());
+
+            self._systemAPI.llLinkAdjustSoundVolume(p0, p1);
         }
 
         static private void Shim_llGetRegionMoonDirection(SyscallShim self)

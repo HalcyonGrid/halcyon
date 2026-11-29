@@ -910,19 +910,28 @@ namespace Halcyon.Testing
             
         }
 
+        /// <summary>The attached sounds the region sent this client, in order.</summary>
+        public List<(LibreMetaverse.UUID SoundId, LibreMetaverse.UUID ObjectId, float Gain, byte Flags)> AttachedSounds { get; } = new List<(LibreMetaverse.UUID, LibreMetaverse.UUID, float, byte)>();
+
+        /// <summary>The triggered sounds the region sent this client, in order.</summary>
+        public List<(LibreMetaverse.UUID SoundId, LibreMetaverse.UUID ObjectId, LibreMetaverse.UUID ParentId, LibreMetaverse.Vector3 Position, float Gain)> TriggeredSounds { get; } = new List<(LibreMetaverse.UUID, LibreMetaverse.UUID, LibreMetaverse.UUID, LibreMetaverse.Vector3, float)>();
+
+        /// <summary>The gain changes of attached sounds the region sent this client, in order.</summary>
+        public List<(LibreMetaverse.UUID ObjectId, float Gain)> SoundGainChanges { get; } = new List<(LibreMetaverse.UUID, float)>();
+
         public void SendPlayAttachedSound(LibreMetaverse.UUID soundID, LibreMetaverse.UUID objectID, LibreMetaverse.UUID ownerID, float gain, byte flags)
         {
-            
+            AttachedSounds.Add((soundID, objectID, gain, flags));
         }
 
         public void SendTriggeredSound(LibreMetaverse.UUID soundID, LibreMetaverse.UUID ownerID, LibreMetaverse.UUID objectID, LibreMetaverse.UUID parentID, ulong handle, LibreMetaverse.Vector3 position, float gain)
         {
-            
+            TriggeredSounds.Add((soundID, objectID, parentID, position, gain));
         }
 
         public void SendAttachedSoundGainChange(LibreMetaverse.UUID objectID, float gain)
         {
-            
+            SoundGainChanges.Add((objectID, gain));
         }
 
         /// <summary>The names the region answered to name requests, in order.</summary>

@@ -614,5 +614,10 @@ namespace Halcyon.Phlox.Glue
         float halGetStaticFriction();
         void halSetRollingResistance(float coefficient);
         float halGetRollingResistance();
+        void llLinkPlaySound(int link, string sound, float volume, int flags);
+        void llLinkStopSound(int link);
+        void llLinkSetSoundQueueing(int link, int queue);
+        void llLinkSetSoundRadius(int link, float radius);
+        void llLinkAdjustSoundVolume(int link, float volume);
     }
 }

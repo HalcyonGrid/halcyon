@@ -377,6 +377,13 @@ namespace Halcyon.Phlox.Compiler
             { "PRIM_ALLOW_UNSIT", new ConstantSymbol("PRIM_ALLOW_UNSIT", SymbolTable.INT, "39")},
             { "PRIM_SCRIPTED_SIT_ONLY", new ConstantSymbol("PRIM_SCRIPTED_SIT_ONLY", SymbolTable.INT, "40")},
             { "PRIM_SIT_TARGET", new ConstantSymbol("PRIM_SIT_TARGET", SymbolTable.INT, "41")},
+            // The collision sound of a prim: [ PRIM_COLLISION_SOUND, string sound, float volume ] (the sound and volume llCollisionSound sets), brief 105 batch S1-1.
+            {"PRIM_COLLISION_SOUND", new ConstantSymbol("PRIM_COLLISION_SOUND", SymbolTable.INT, "53")},
+            // The flags of llLinkPlaySound (the LSL values: the flags a viewer is sent are not these).
+            {"SOUND_PLAY", new ConstantSymbol("SOUND_PLAY", SymbolTable.INT, "0")},
+            {"SOUND_LOOP", new ConstantSymbol("SOUND_LOOP", SymbolTable.INT, "1")},
+            {"SOUND_TRIGGER", new ConstantSymbol("SOUND_TRIGGER", SymbolTable.INT, "2")},
+            {"SOUND_SYNC", new ConstantSymbol("SOUND_SYNC", SymbolTable.INT, "4")},
 
             {"PRIM_GLTF_NORMAL", new ConstantSymbol("PRIM_GLTF_NORMAL", SymbolTable.INT, "45")},
             {"PRIM_GLTF_EMISSIVE", new ConstantSymbol("PRIM_GLTF_EMISSIVE", SymbolTable.INT, "46")},

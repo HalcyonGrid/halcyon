@@ -58,14 +58,6 @@ namespace Halcyon.Scripting.Tests
         public static readonly ParityGroup[] Planned =
         {
             new ParityGroup(
-                "S1-1",
-                "Link sound functions, SOUND_* and PRIM_COLLISION_SOUND (and the four sound stubs that shout \"not implemented\": llLoopSoundMaster, llLoopSoundSlave, llPlaySoundSlave, llTriggerSoundLimited)",
-                "",
-                "llLinkPlaySound llLinkStopSound llLinkSetSoundQueueing llLinkSetSoundRadius llLinkAdjustSoundVolume llLoopSoundMaster llLoopSoundSlave " +
-                "llPlaySoundSlave llTriggerSoundLimited",
-                "PRIM_COLLISION_SOUND SOUND_LOOP SOUND_PLAY SOUND_SYNC SOUND_TRIGGER",
-                ""),
-            new ParityGroup(
                 "S1-2",
                 "The small functions, the remaining Other and Object details constants (and the stubs llCollisionFilter and llGetCenterOfMass)",
                 "",

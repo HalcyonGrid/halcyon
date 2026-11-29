@@ -4138,6 +4138,41 @@ namespace Halcyon.Phlox.Types
                 ParamNames = new string[] {},
                 TableIndex = 589
             }},
+            {"llLinkPlaySound", new FunctionSig {
+                FunctionName =  "llLinkPlaySound",
+                ReturnType = VarType.Void,
+                ParamTypes = new VarType[] {VarType.Integer, VarType.String, VarType.Float, VarType.Integer},
+                ParamNames = new string[] {"link", "sound", "volume", "flags"},
+                TableIndex = 590
+            }},
+            {"llLinkStopSound", new FunctionSig {
+                FunctionName =  "llLinkStopSound",
+                ReturnType = VarType.Void,
+                ParamTypes = new VarType[] {VarType.Integer},
+                ParamNames = new string[] {"link"},
+                TableIndex = 591
+            }},
+            {"llLinkSetSoundQueueing", new FunctionSig {
+                FunctionName =  "llLinkSetSoundQueueing",
+                ReturnType = VarType.Void,
+                ParamTypes = new VarType[] {VarType.Integer, VarType.Integer},
+                ParamNames = new string[] {"link", "queue"},
+                TableIndex = 592
+            }},
+            {"llLinkSetSoundRadius", new FunctionSig {
+                FunctionName =  "llLinkSetSoundRadius",
+                ReturnType = VarType.Void,
+                ParamTypes = new VarType[] {VarType.Integer, VarType.Float},
+                ParamNames = new string[] {"link", "radius"},
+                TableIndex = 593
+            }},
+            {"llLinkAdjustSoundVolume", new FunctionSig {
+                FunctionName =  "llLinkAdjustSoundVolume",
+                ReturnType = VarType.Void,
+                ParamTypes = new VarType[] {VarType.Integer, VarType.Float},
+                ParamNames = new string[] {"link", "volume"},
+                TableIndex = 594
+            }},
      };
 	}
 }

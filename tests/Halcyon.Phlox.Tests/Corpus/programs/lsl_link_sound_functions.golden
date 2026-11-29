@@ -1,0 +1,92 @@
+== diagnostics
+== assembly
+.globals 2
+.statedef default
+linit.g 0
+iinit.g 1
+halt
+.evt default/state_entry: args=0, locals=0
+iconst -1
+sconst "boom"
+fconst 0.5
+iconst 0
+syscall llLinkPlaySound()
+iconst 2
+sconst "boom"
+fconst 1.0
+iconst 1
+iconst 4
+ibor
+syscall llLinkPlaySound()
+iconst -4
+sconst "boom"
+fconst 1.0
+iconst 2
+syscall llLinkPlaySound()
+iconst -2
+syscall llLinkStopSound()
+iconst -1
+iconst 1
+syscall llLinkSetSoundQueueing()
+iconst -3
+fconst 12.5
+syscall llLinkSetSoundRadius()
+iconst 1
+fconst 0.25
+syscall llLinkAdjustSoundVolume()
+sconst "boom"
+fconst 1.0
+syscall llLoopSoundMaster()
+sconst "boom"
+fconst 1.0
+syscall llLoopSoundSlave()
+sconst "boom"
+fconst 1.0
+syscall llPlaySoundSlave()
+sconst "boom"
+fconst 1.0
+vconst <110.0,120.0,40.0>
+vconst <100.0,100.0,30.0>
+syscall llTriggerSoundLimited()
+iconst 53
+sconst "boom"
+fconst 0.4
+buildlist 3
+syscall llSetPrimitiveParams()
+iconst 53
+buildlist 1
+syscall llGetPrimitiveParams()
+gstore 0
+iconst 0
+iconst 1
+iadd
+iconst 2
+iadd
+iconst 4
+iadd
+gstore 1
+ret
+== script
+version 1
+globals 2
+const 0 string "boom"
+const 1 float 0.5(3f000000)
+const 2 float 1(3f800000)
+const 3 float 12.5(41480000)
+const 4 float 0.25(3e800000)
+const 5 vector 110(42dc0000) 120(42f00000) 40(42200000)
+const 6 vector 100(42c80000) 100(42c80000) 30(41f00000)
+const 7 float 0.4(3ecccccd)
+event state=0 name=state_entry type=29 args=0 locals=0 address=11
+bytecode 291
+  790000000074000000015f09ffffffff0b000000000a0000000109000000005e
+  0000024e09000000020b000000000a0000000209000000010900000004145e00
+  00024e09fffffffc0b000000000a0000000209000000025e0000024e09ffffff
+  fe5e0000024f09ffffffff09000000015e0000025009fffffffd0a000000035e
+  0000025109000000010a000000045e000002520b000000000a000000025e0000
+  00580b000000000a000000025e000000590b000000000a000000025e0000005a
+  0b000000000a000000020c000000050c000000065e000000d409000000350b00
+  0000000a0000000768000000035e00000101090000003568000000015e000001
+  140700000000090000000009000000010f09000000020f09000000040f070000
+  00015d
+protobuf 400 sha256 f3fee0bb9efc0f781be3115faac8c05db06fb46aec3e6c0e888adc7072879c67
