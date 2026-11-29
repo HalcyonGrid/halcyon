@@ -96,20 +96,31 @@ namespace Halcyon.Physics
         [ProtoMember(1)]
         public int MaterialPreset { get; set; }
 
+        // A value that is not finite (a NaN a script made with (float)"nan", which Utils.Clamp lets through, a stored or received infinity) never stays in a material: it becomes the default (wood's),
+        // so that no combine of friction or restitution, no mass and no gravity factor handed to Jolt can be NaN (brief 111, review: a NaN friction froze an avatar for good).
+        private const float DEFAULT_DENSITY = 600.0f, DEFAULT_STATIC_FRICTION = 0.5f, DEFAULT_DYNAMIC_FRICTION = 0.4f, DEFAULT_RESTITUTION = 0.5f;
+
+        private float _density, _staticFriction, _dynamicFriction, _restitution, _gravityMultiplier;
+
+        private static float FiniteOr(float value, float fallback)
+        {
+            return float.IsFinite(value) ? value : fallback;
+        }
+
         [ProtoMember(2)]
-        public float Density { get; set; }
+        public float Density { get { return _density; } set { _density = FiniteOr(value, DEFAULT_DENSITY); } }
 
         [ProtoMember(3)]
-        public float StaticFriction { get; set; }
+        public float StaticFriction { get { return _staticFriction; } set { _staticFriction = FiniteOr(value, DEFAULT_STATIC_FRICTION); } }
 
         [ProtoMember(4)]
-        public float DynamicFriction { get; set; }
+        public float DynamicFriction { get { return _dynamicFriction; } set { _dynamicFriction = FiniteOr(value, DEFAULT_DYNAMIC_FRICTION); } }
 
         [ProtoMember(5)]
-        public float Restitution { get; set; }
+        public float Restitution { get { return _restitution; } set { _restitution = FiniteOr(value, DEFAULT_RESTITUTION); } }
 
         [ProtoMember(6)]
-        public float GravityMultiplier { get; set; }
+        public float GravityMultiplier { get { return _gravityMultiplier; } set { _gravityMultiplier = FiniteOr(value, GRAVITY_MULTIPLIER_DEFAULT); } }
 
         internal static IMaterial FindImpl(LibreMetaverse.Material materialEnum)
         {

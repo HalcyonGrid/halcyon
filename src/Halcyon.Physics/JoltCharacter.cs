@@ -1945,7 +1945,11 @@ namespace Halcyon.Physics
                 if (cos <= 0f || sin > Material.CombineStaticFriction(MATERIAL, pair) * cos) return block;
             }
 
-            return BRAKING_FACTOR * Material.CombineDynamicFriction(MATERIAL, pair) * g;
+            // A friction that is not a number or is negative never reaches the avatar's velocity (a NaN there would stay for good: `speed <= NaN` is false): the block's rate then. A material holds
+            // only finite values already (Material's setters), so this is the second lock.
+            float mu = Material.CombineDynamicFriction(MATERIAL, pair);
+            float braking = BRAKING_FACTOR * mu * g;
+            return float.IsFinite(braking) && mu >= 0f ? braking : block;
         }
 
         /// <summary>Where the controller's contacts of the move were, as normals pointing out of the touched thing, for <see cref="LoseVelocityIntoTouched"/> (<see cref="ProcessHits"/> empties <see cref="_hits"/>).</summary>
