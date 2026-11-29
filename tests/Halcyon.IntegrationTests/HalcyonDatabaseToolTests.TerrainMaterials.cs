@@ -58,5 +58,26 @@ namespace Halcyon.IntegrationTests
             Assert.That(again.ExitCode, Is.EqualTo(0), again.Output);
             Assert.That(Query("SELECT CAST(material_1 AS CHAR) FROM " + schema + ".region_terrain_materials"), Is.EqualTo(new[] { "eeeeeeee-eeee-eeee-eeee-eeeeeeeeeeee" }), "a row is not lost by running the script again");
         }
+
+        [Test]
+        public void TheFourthRegionUpgradeAddsTheLinksetDataColumnLastInPrimsAndLeavesAnExistingValueAlone()
+        {
+            // The column belongs to the linkset-data change (handoff brief 105 batch S2-1, ADR scripting/0003) and is in region upgrade 4, which is unreleased (AGENTS.md rule 16).
+            string schema = "tool_linkset_upgrade";
+            Assert.That(RunTool(InitArguments("rdb", schema)).ExitCode, Is.EqualTo(0));
+            string column = "SELECT CONCAT(column_name, ' ', column_type, ' ', is_nullable, ' ', IFNULL(column_default, '-')) FROM information_schema.columns WHERE table_schema = '" + schema + "' AND table_name = 'prims' ORDER BY ordinal_position DESC LIMIT 1";
+            Assert.That(Query(column), Is.EqualTo(new[] { "LinksetData mediumblob YES -" }), "a database made from the dump has it, last in the table");
+
+            Execute("ALTER TABLE prims DROP COLUMN LinksetData", schema);
+            Execute("DELETE FROM schema_version WHERE series = 'rdb' AND version = 4", schema);
+            var result = RunTool(UpgradeArguments("rdb", schema));
+            Assert.That(result.ExitCode, Is.EqualTo(0), result.Output);
+            Assert.That(Query(column), Is.EqualTo(new[] { "LinksetData mediumblob YES -" }), "the script adds it, last");
+
+            Execute("INSERT INTO prims (UUID, LinksetData) VALUES ('66666666-6666-6666-6666-666666666666', 0x010203)", schema);
+            Execute("DELETE FROM schema_version WHERE series = 'rdb' AND version = 4", schema);
+            Assert.That(RunTool(UpgradeArguments("rdb", schema)).ExitCode, Is.EqualTo(0), "safe to run twice");
+            Assert.That(Query("SELECT HEX(LinksetData) FROM " + schema + ".prims WHERE UUID = '66666666-6666-6666-6666-666666666666'"), Is.EqualTo(new[] { "010203" }), "a value is not touched");
+        }
     }
 }
