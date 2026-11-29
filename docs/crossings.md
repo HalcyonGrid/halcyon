@@ -507,7 +507,7 @@ clear of the harness's lanes (y 110 to 130), the trench (rim y 115 to 141) and t
 
 ### What the harness records
 
-`CrossingPlatformTests` (`[Explicit]`, `[NonParallelizable]`, on `CrossingMeasurement`'s world start; characterisations until stage C turns them into guards) logs a viewer in to region A and records a session: the platform started, 60 m out and back, so each session is an **east and then a west crossing** (the west one is the second crossing of
+`CrossingPlatformTests` (`[Explicit]`, `[NonParallelizable]`, on `CrossingMeasurement`'s world start; characterisations until stage C turns them into guards) logs a viewer in to region A, **rezzes its own platform** (the seed platform's script and description, on the lane y = 80 at A 226; see below for why it is not the seed world's) and records a session: the platform started, 60 m out and back, so each session is an **east and then a west crossing** (the west one is the second crossing of
 the session, which the harness's client does not always complete: [Known limits](#known-limits)). Three fixtures, `HALCYON_CROSSING_LATENCY_REPETITIONS` (3) sessions each, `HALCYON_CROSSING_LATENCY_MS` for the one-way delay:
 
 ```sh
@@ -525,9 +525,9 @@ that sent each: the full, compressed and terse object updates (local id, parent 
 The regions' new debug lines (the object's or item's id and a time only) give the script's side of a crossing: `[CROSSING]: <object> object scripts stopped for the crossing at <Unix ms>` in the region left, `[CROSSING]: <item> script running <ms> after its start was requested (at <Unix ms>)` (the line of 63c-0, now with its time) and `[CROSSING]: <item> first timer event after the crossing at <Unix ms>` and
 `[CROSSING]: <object> first llMoveToTarget after the crossing at <Unix ms>` in the region entered. The harness reads them for the platform's table.
 
-### What the code says (read in stage A; nothing here is measured yet)
+### What the code said, and what the messages showed (stages A and A2)
 
-The fixtures were written and compiled in stage A, **and not run**: they need the viewer-test world (MySQL, WHIP and the grid servers in containers). The first run is the owner's, on a quiet machine, with `/proc/loadavg` in the table's load column. What the code says to expect, and what in the messages would show each hypothesis of the brief:
+Stage A wrote the fixtures; stage A2 ran them (below). The table says what the code predicted and what the messages showed:
 
 | | the code | what the messages and the table would show |
 | --- | --- | --- |
@@ -536,6 +536,54 @@ The fixtures were written and compiled in stage A, **and not run**: they need th
 | **h3, a kill or a late update from A after B's** | `Scene.SendKillObject` sends nothing to an avatar in transit (`client.IsInTransit`) and nothing to one for whom the destination is still within its draw distance, so by the code a rider is not sent a kill by this path | a `KillObject` for the platform's local id in A's region after B's first update, or an A terse update after B's |
 | **h4, the rider's own updates change the seat** | not read in stage A | an `ObjectUpdate` of the avatar with parent id 0 or a different parent, or an `AvatarAnimation` that stands the rider, between A's last update and B's first |
 
+### Measured (stage A2, 2026-11-29)
+
+**What was wrong with the first run of the fixtures.** All three failed before measuring, in two ways, one after the other. (1) The platform was looked up in the visitor's table of objects, which starts listening after the login returns, after the region's first burst of full updates had come: it was never in view. It is now read from the viewer's own table of the region's objects. (2) The seed world's platform **cannot cross in the harness's grid**: its owner is the seed's test account, which the harness's grid does not have, and a region refuses an object whose owner it does not know
+(`[SCENE]: Object denied entry at ...: the object's owner is not an account the grid knows`): every crossing failed in 2 ms, rolled back, and was tried again each tick. (In the Compose grid the test account exists, so the seed platform crosses there.) The fixture therefore rezzes its own platform as the visitor, with the script of the seed platform and its description, on the lane y = 80 (24 m south of the seed platform, which stays inert). A standing rider is
+logged in 5 m west of it and walks onto its middle before the start. Runs: one machine, other workers' tests active, the load average in each row's `load` column (0.7 to 4.0; the platform's own numbers did not move with it). Region logs at DEBUG (the harness's default), so the `[CROSSING]` lines show.
+
+**The tables** (3 sessions each, an east and a west crossing per session; the west one is the second crossing of its session). *Platform columns:* cruise m/s, the lowest speed it reported from 0.5 s before to 2 s after the border (the 0.1 s move-target tick makes its speed a sawtooth of 1.4 to 2.4 m/s at cruise 1.97, so about 1.5 is the baseline low), seconds under 3/4 of cruise, and the script's times from its stop in the region left.
+
+| scenario | dir. | outcomes | cruise | lowest speed | s under 3/4 | script: stopped to running ms | to first timer ms | to first `llMoveToTarget` ms |
+| --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| alone (1 session) | A to B | 1 clean | 1.97 | 1.48 | 0.00 | 111 | 120 | 121 |
+| alone | B to A | 1 clean | 1.98 | 1.60 | 0.00 | 102 | 116 | 116 |
+| seated, 0 ms | A to B | 3 clean | 1.97 / 1.98 / 1.99 | 0.81 / 1.56 / 1.63 | 0.00 / 0.00 / 0.29 | 9 / 31 / 162 | 59 / 75 / 185 | 59 / 75 / 186 |
+| seated, 0 ms | B to A | 3 clean | 1.97 / 1.97 / 1.98 | 1.53 / 1.62 / 1.65 | 0.00 / 0.00 / 0.00 | 2 / 4 / 74 | 29 / 82 / 97 | 29 / 82 / 97 |
+| seated, 100 ms | A to B | 3 clean | 1.97 / 1.98 / 1.98 | 1.41 / 1.62 / 1.65 | 0.00 / 0.00 / 0.01 | 8 / 11 / 15 | 28 / 48 / 54 | 28 / 48 / 54 |
+| seated, 100 ms | B to A | 3 clean | 1.98 / 1.99 / 1.99 | 1.62 / 1.62 / 1.65 | 0.00 / 0.00 / 0.00 | 2 / 2 / 3 | 16 / 16 / 95 | 16 / 16 / 96 |
+| **standing**, 0 ms | A to B | 1 clean, **2 rider stopped at the line** (x 255.9 and 254.0 m; platform at 285.5 and 300.9 m) | 1.96 / 1.97 / 2.21 | 1.40 / 1.58 / 2.18 | 0.00 / 0.01 / 0.03 | 8 | 106 | 106 |
+| **standing**, 0 ms | B to A | 1 clean, 1 rider: no updates, **1 rider left behind** (x 260.6 m; platform at 248.6 m) | 1.98 / 1.98 / 2.00 | 0.00 / 0.01 / 1.63 | 0.00 / 0.09 / 0.35 | 5 / 47 / 88 | 53 / 88 / 122 | 53 / 88 / 123 |
+
+Other numbers of the seated runs (the guards' columns, platform series): pop 0.02 to 0.11 m, dip 0.00, border to the first update of the region entered 0.003 to 0.113 s, longest gap in the window 0.06 to 0.11 s, no update out of order; the viewer's `viewer_arrival` for the seated avatar 1 to 14 ms at 0 ms and 202 ms at 100 ms one way. The server's phases of a seated crossing: the object's `child_update` 2 to 99 ms, the rider's `avatar_seated` prepare 5 to 108 ms (**the first crossing of the process is the slow one**: `child_update` 98.6 ms, the rider's prepare 107.5 ms, the script's stop to running 162 ms; the later ones are 2 to 60 ms).
+
+**The message sequence of a seated crossing** (east, the first of a process; time 0 is the platform passing the border; `ObjectUpdate`s are full updates). The whole window is in `artifacts/crossing/<time>/CrossingPlatformTests/messages/platform_seated-east-1.txt`:
+
+```
+ -0.030 s  A  TerseUpdate        platform pos (255.969, 80.0, 25.2)   vel (2.299, 0.0, 0.0)
+ +0.000 s  A  TerseUpdate        platform pos (256.013, 79.994, 25.210) vel (0.709, -0.389, 0.674)     the last of A: a velocity from the suspend, not the platform's
+ +0.113 s  B  ObjectUpdate       platform local 3002684692 parent 0  pos (0.162, 79.996, 25.208) vel (2.041, 0.019, -0.034)   113 ms of silence
+ +0.129 s  B  ObjectUpdate       platform ... vel (2.041, ...)                                           the same again
+ +0.160 s  B  TerseUpdate        platform pos (0.234, ...)  vel (1.369, ...)                              the move target is stale: the speed falls
+ +0.165 s  A  CrossedRegion      (the rider's own crossing)
+ +0.177 s  B  AgentMovementComplete  position (0.254, 79.996, 26.206)
+ +0.186 s  B  ObjectUpdate       avatar parent 3002684692 pos (0, 0, 1.0) vel 0                            the rider arrives on the seat, one full update
+ +0.189 s  B  AvatarAnimation    avatar: SIT#2
+ +0.221 s  B  ObjectUpdate       platform pos (0.310, ...) vel (1.116, ...)                                 1.1 m/s, 55 per cent of cruise, before it recovers
+```
+
+**The sequence of a standing crossing that fails** (east, session 2; the avatar stands on the middle of the platform, still): the platform and the avatar move together at 2 m/s in A, both updated every 30 ms. At +0.000 the platform's last update from A. At +0.029 the avatar's last update with a velocity; at **+0.058 the avatar's update has velocity (0, 0, 0)**, 0.1 m short of the border (x 255.91), z falling 0.4 m: it stands where it was, and **no message of a crossing ever follows for it** (no `CrossedRegion`, no `AgentMovementComplete`); the platform's updates come on from B from +0.042. That is the owner's "wall at the boundary": the platform has crossed on its own, the avatar's carried speed (the platform's) is gone the moment the platform leaves, and it stands on the line.
+
+**The verdict on h1 to h4.**
+- **h1, the move target freezes: the mechanism is confirmed; it is large only when the dead time is.** The script is off 2 to 162 ms (stopped to running) plus 8 to 50 ms more to its first timer event; the platform's speed in B after the crossing falls with the stale target (to 1.1 m/s in the sequence above, 0.81 m/s in the one run at 162 ms, 0.29 s under 3/4 of cruise) and recovers within about tau. A crossing with a script off 30 ms or less shows nothing beyond the sawtooth (1.5 to 1.65 m/s). Alone, at 100 to 120 ms, the dip was small (1.48 and 1.60 m/s): so the platform's own dip is real, the cold crossing's is the one a rider would see, and the rider's own crossing (the avatar's `avatar_seated` prepare of 72 to 108 ms in the same crossing) adds to the object's dead time.
+- **h2, a wrong velocity in the first update from B: no.** B's first full update carries the right velocity (2.04). **But the last update from A can carry a wrong one**, from the suspend: (0.709, -0.389, 0.674) in the sequence above, 0.81 m/s, in one of three seated east crossings, and a vertical 0.16 m/s in a standing one; a viewer extrapolates on it for the 113 ms of silence.
+- **h3, a kill or a late update from A after B's: no.** No `KillObject` for the platform in any crossing; no update from A after B's first.
+- **h4, the rider's own updates change the seat: no.** The rider's one full update has the platform as its parent and the sit animation is sent once after it; no stand, no other parent.
+
+Not fixed in stage A2: the dip's size is the dead time's, which the owner's grid shows at 90 to 120 ms and a warm harness at 2 to 30 ms, and only one run in twelve of the seated ones shows it; a change to the PID (carry the target on at its last rate of change until the script's first move) is small but its effect was not measured, so it is not made here. The standing case is stage B's.
+
+**Two anomalies for the next reading.** Standing, east, session 3: the platform's first updates from B carry velocities of 497 and 128 m/s (clamped) and positions 15 to 45 m into B within 0.1 s: the platform was thrown, with the avatar still standing in A at 253.8 m, walking at 3 to 4 m/s on it (it was still moving on the platform). Standing, west, session 3: the avatar crossed on its own ahead of the platform at 7.8 m/s (its `CrossedRegion` 59 ms before the platform's arrival) and 23 updates came out of order.
+
 ### The latent bug, fixed in stage A: a sitter who could not leave forced the object back twice
 
 `SceneObjectGroup.TestForAndBeginCrossing` checked each sitter in a `ForEachSittingAvatar` lambda, and its `return` left only the lambda: a sitter who could not leave yet (`!CanExitRegion`, or its connections still being established) got the object forced back into the region (`JoltPrim.CrossingFailure`: to 255 minus its half-size), and the crossing started anyway,
@@ -543,7 +591,7 @@ failed `PrecheckCrossing` and forced it back a second time. A ridden object was 
 
 ### What is left for stage B
 
-Whether the moving target is the seated jerk's cause is open until the first run; stage A changed no behaviour of a crossing but the refusal above. The standing case (the carried speed lost on the first move in the region entered, the carry that starts from nothing, the avatar and its platform crossing separately) is stage B's design and stage C's build.
+Stage A changed no behaviour of a crossing but the refusal above, and stage A2 none at all. The standing case (the carried speed lost on the first move in the region entered, the carry that starts from nothing, the avatar and its platform crossing separately) is stage B's design and stage C's build.
 
 ## Known limits
 
