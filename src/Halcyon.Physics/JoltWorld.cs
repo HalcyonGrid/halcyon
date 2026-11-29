@@ -366,6 +366,14 @@ namespace Halcyon.Physics
             System.NarrowPhaseQuery.CollideShape(shape, Vector3.One, Matrix4x4.Transpose(transform), settings, Vector3.Zero, CollisionCollectorType.AllHit, results);
         }
 
+        /// <summary>
+        /// Everything a shape meets when moved along a displacement, nearest first, at its fractions of the displacement. NOT BUILT YET (the red commit of brief 113's probe).
+        /// </summary>
+        public bool CastShape(Shape shape, Vector3 position, Quaternion rotation, Vector3 displacement, ICollection<ShapeCastResult> results)
+        {
+            throw new NotImplementedException();
+        }
+
         // CompoundShape queries that JoltPhysicsSharp 2.23 does not wrap; libjoltc exports them.
         // CompoundShapeQueriesMatchTheCompound in the tests guards the signatures.
 
