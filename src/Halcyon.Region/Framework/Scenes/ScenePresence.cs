@@ -356,6 +356,14 @@ namespace Halcyon.Region.Framework.Scenes
 
         private bool m_sittingGround;
 
+        /// <summary>Sits on or stands up from the ground, and tells the physics character: a ground-sitter is held (ADR physics/0008 item 6).</summary>
+        private void SetSittingGround(bool value)
+        {
+            m_sittingGround = value;
+            JoltCharacter physActor = PhysicsActor;
+            if (physActor != null) physActor.GroundSitHeld = value;
+        }
+
         private AgentUpdateArgs m_lastAgentUpdate;
 
         private bool m_closed = false;
@@ -735,6 +743,7 @@ namespace Halcyon.Region.Framework.Scenes
                         if (posForced && pa != null) // in case it changed
                         {
                             pa.Position = pos;
+                            pa.ClearCarriedVelocity();     // put back by fiat: the momentum does not go with it
                         }
                     }
                 }
@@ -1629,6 +1638,7 @@ namespace Halcyon.Region.Framework.Scenes
             if (pos.Z < zmin + (boundingBox.Extent.Z / 2))
                 pos = pos.WithZ(zmin + (boundingBox.Extent.Z / 2));
             Velocity = Vector3.Zero;
+            PhysicsActor?.ClearCarriedVelocity();     // the momentum it had does not go with it (ADR physics/0008)
             AbsolutePosition = pos;
 
             SendTerseUpdateToAllClients();
@@ -2062,7 +2072,7 @@ namespace Halcyon.Region.Framework.Scenes
             {
                 m_animPersistUntil = 0;    // abort any timed animation
                 TrySetMovementAnimation("SIT_GROUND_CONSTRAINED");
-                m_sittingGround = true;
+                SetSittingGround(true);
             }
             // In the future, these values might need to go global.
             // Here's where you get them.
@@ -2598,7 +2608,7 @@ namespace Halcyon.Region.Framework.Scenes
             //standing from ground?
             if (m_sittingGround)
             {
-                m_sittingGround = false;
+                SetSittingGround(false);
                 TrySetMovementAnimation("STAND");
                 return;
             }
@@ -2932,7 +2942,7 @@ namespace Halcyon.Region.Framework.Scenes
 
             //we're sitting on a prim, so definitely not on the ground anymore
             //this should've been cleared by a previous sit request, but setting here is safe
-            m_sittingGround = false;
+            SetSittingGround(false);
 
             HandleAgentSit(remoteClient, UUID);
             ControllingClient.SendSitResponse(vParentID, vPos, vRot, false, cameraAtOffset, cameraEyeOffset, forceMouselook);
@@ -4165,6 +4175,7 @@ namespace Halcyon.Region.Framework.Scenes
                                                     pos.X + 3 * fix[0],
                                                     pos.Y + 3 * fix[1],
                                                     pos.Z);
+                    PhysicsActor.ClearCarriedVelocity();     // bounced back from an edge with no neighbour: as a teleport
                 }
             }
 
@@ -4708,6 +4719,7 @@ namespace Halcyon.Region.Framework.Scenes
             // The run state lives on the presence (it travels in AgentData.AlwaysRun, and a SetAlwaysRun can arrive before there is a character):
             // a new character is told it, or an avatar that ran drops to walking speed at a region border (brief 63a2).
             pa.SetAlwaysRun = m_setAlwaysRun;
+            pa.GroundSitHeld = m_sittingGround;
 
             pa.OnRequestTerseUpdate += SendPhysicsTerseUpdate;
             pa.OnPositionUpdate += new PositionUpdate(m_physicsActor_OnPositionUpdate);

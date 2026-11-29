@@ -258,13 +258,19 @@ namespace Halcyon.SeedBuilder
             }
         }
 
-        // Item 10: a stack of five physical boxes and a physical ball near the build area, and a physical ball 6 m from the border.
+        /// <summary>The boxes of region A's stack: eight of 0.3 m.</summary>
+        internal const int StackBoxes = 8;
+        internal const float StackBoxSize = 0.3f;
+
+        // Item 10: a stack of eight physical boxes and a physical ball near the build area, and a physical ball 6 m from the border. The boxes are 0.3 m of wood, 16 kg each: a person can topple them (brief 79d,
+        // ADR physics/0008: an avatar is a body of 68 kg, and the old stack of five 1 m boxes weighed 3 tonnes and stood against a walk, a run and a flight; boxes of 0.5 m, 75 kg each, still stand against a
+        // walk and a run and fall only to an avatar flying into them).
         private static void PhysicalObjects(RegionBuilder b)
         {
-            for (int i = 0; i < 5; i++)
+            for (int i = 0; i < StackBoxes; i++)
             {
-                SceneObjectGroup box = b.Add("Physical box " + (i + 1), RegionBuilder.Box(), new Vector3(1f, 1f, 1f), new Vector3(140f, 106f, OnGround(1f) + i));
-                RegionBuilder.Colour(box.RootPart, 0.3f, 0.5f + 0.1f * i, 0.9f - 0.1f * i);
+                SceneObjectGroup box = b.Add("Physical box " + (i + 1), RegionBuilder.Box(), new Vector3(StackBoxSize, StackBoxSize, StackBoxSize), new Vector3(140f, 106f, OnGround(StackBoxSize) + StackBoxSize * i));
+                RegionBuilder.Colour(box.RootPart, 0.3f, 0.5f + 0.05f * i, 0.9f - 0.05f * i);
                 RegionBuilder.Physical(box);
             }
 

@@ -225,7 +225,7 @@ namespace Halcyon.Physics.Tests
 
             Assert.That(platformMoved, Is.GreaterThan(5f), "the platform moved about 6 m in 6 s (the ground's friction takes a little of each step)");
             Assert.That(avatarMoved, Is.GreaterThan(platformMoved - 2f), "carried for all but the first second or so");
-            Assert.That(avatarMoved, Is.LessThan(platformMoved + 0.1f));
+            Assert.That(avatarMoved, Is.LessThan(platformMoved + 0.25f), "within the settling of its first touch (brief 79d: it rides from the first touch, not after a second)");
             Assert.That(Where(avatar).Z, Is.EqualTo(Ground + 0.5f + StandingCentre).Within(0.05f), "still standing on it");
         }
 

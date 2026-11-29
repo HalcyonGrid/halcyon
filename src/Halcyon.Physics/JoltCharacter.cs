@@ -77,7 +77,6 @@ namespace Halcyon.Physics
         /// PhysX engine applied it, so the controller is given a token mass.
         /// </summary>
         private const float CONTROLLER_MASS = 0.001f;
-        private const float MIN_FORCE_MAG_BEFORE_ZEROING_SQUARED = 0.00625f;
         /// <summary>How far down the controller sticks to the floor (a step down), m: unchanged. The step up is the hip height's third (<see cref="StepUpHeight"/>).</summary>
         private const float STEP_DOWN = 0.45f;
         private const float ACCELERATION_COMPARISON_TOLERANCE = 0.006f;
@@ -225,10 +224,20 @@ namespace Halcyon.Physics
         private LibreMetaverse.Vector3 _acceleration;
 
         /// <summary>
-        /// Displacement another avatar gave this one by walking into it, applied with this
-        /// avatar's next move.
+        /// Whether the avatar was flying, and whether it was in the air (not flying and not on the ground), at the start of its last move: the moves in which it turns flight off, leaves the ground or
+        /// lands are where its whole velocity becomes its own, or the key's walk is taken off it again (ADR physics/0008 item 3).
         /// </summary>
-        private LibreMetaverse.Vector3 _pushedBy;
+        private bool _wasFlying;
+        private bool _wasAirborne;
+
+        /// <summary>Whether the move being made is one of an avatar not on the ground (falling, jumping or flying): its shove is bounded by its momentum, not by a grip it does not have (item 4).</summary>
+        private bool _airborneMove;
+
+        /// <summary>The move being made started in the air and not in flight: falling or in a jump.</summary>
+        private bool _fallingMove;
+
+        /// <summary>The velocity the last move reported, as the current move starts: how fast the avatar was going into what it now touches.</summary>
+        private LibreMetaverse.Vector3 _velocityAtMoveStart;
 
         private volatile bool _colliding = false;
         private volatile bool _collidingGround = false;
@@ -557,6 +566,33 @@ namespace Halcyon.Physics
             }
         }
 
+        /// <summary>
+        /// A position set further than this from where the avatar is (a teleport, a sit's move, a relocation by fiat) is not a correction: the momentum the avatar carried is not carried to the new place.
+        /// Corrections of a flying avatar's stale position are a few metres at most.
+        /// </summary>
+        private const float RELOCATION_DISTANCE = 8f;
+
+        /// <summary>
+        /// The avatar's own velocity (a push, carried flight, a fall, a slide) is dropped: it has been put somewhere by fiat (a teleport within the region, ADR physics/0008 item 3 and review of brief 79d) and
+        /// the momentum it had does not go with it. The command (the keys) is the caller's.
+        /// </summary>
+        public void ClearCarriedVelocity()
+        {
+            _scene.QueueCommand(new Commands.GenericSyncCmd((JoltScene scene) => { if (!_disposed) DropCarriedVelocity(); }));
+        }
+
+        private void DropCarriedVelocity()
+        {
+            _vForces = LibreMetaverse.Vector3.Zero;
+            _vGravity = LibreMetaverse.Vector3.Zero;
+            _slideSpeed = 0f;
+            _foldedFloor = LibreMetaverse.Vector3.Zero;
+            _wasAirborne = false;
+            // what the avatar was reported at is its momentum too: a flight that ends right after (a teleport and then the Fly button) would take it back as the velocity it had
+            _velocity = LibreMetaverse.Vector3.Zero;
+            _wasFlying = _flying;
+        }
+
         public override LibreMetaverse.Vector3 Position
         {
             get
@@ -565,6 +601,7 @@ namespace Halcyon.Physics
             }
             set
             {
+                bool relocated = LibreMetaverse.Vector3.Distance(_position, value) > RELOCATION_DISTANCE;
                 _position = value;
 
                 _scene.QueueCommand(
@@ -572,6 +609,7 @@ namespace Halcyon.Physics
                         {
                             if (_disposed) return;
 
+                            if (relocated) DropCarriedVelocity();
                             _position = value;
                             _character.Position = PhysUtil.OmvVectorToJolt(value);
                             DoZDepenetration();     // places the inner body too
@@ -732,6 +770,25 @@ namespace Halcyon.Physics
             }
         }
 
+        /// <summary>
+        /// The avatar is sitting on the ground (<c>SIT_GROUND_CONSTRAINED</c>) and is held (ADR physics/0008 item 6): it does not slide on any slope and nothing moves it, not another avatar, not a prim's
+        /// hit and not <c>llPushObject</c> (the owner's decision of 2026-11-28). A sit on a prim is not this: the avatar moves with the prim.
+        /// </summary>
+        public bool GroundSitHeld
+        {
+            get { return _groundSitHeld; }
+            set
+            {
+                bool sat = value && !_groundSitHeld;
+                _groundSitHeld = value;
+
+                // An avatar that sits while it slides stops where it is: the hold is against anything that would move it, the velocity it had included.
+                if (sat) ClearCarriedVelocity();
+            }
+        }
+
+        private volatile bool _groundSitHeld;
+
         public bool SetAirBrakes
         {
             get
@@ -883,17 +940,23 @@ namespace Halcyon.Physics
                 secondsSinceLastSync = MIN_TIMESTEP;
             }
 
+            _velocityAtMoveStart = _velocity;
+            CarryMomentumIntoTheAir();
+            _fallingMove = IsInTheAir;
+            _airborneMove = _flying || !_collidingGround;
+
             AccumulateGravity(secondsSinceLastSync);
             ApplyFallingDrag(secondsSinceLastSync);
             DecayForces(secondsSinceLastSync);
+            HoldOrSlideOnSlope(secondsSinceLastSync);
 
             LibreMetaverse.Vector3 cforces = _cForcesAreLocal ? _cForces * _rotation : _cForces;
-            cforces = cforces.WithZ(0);
+            cforces = _groundSitHeld ? LibreMetaverse.Vector3.Zero : cforces.WithZ(0);
 
-            LibreMetaverse.Vector3 vCombined = LimitSpeed(ApplyAirBrakes(_vGravity + _vForces + cforces + this.VTargetWithRunAndRamp)) * secondsSinceLastSync;
+            LibreMetaverse.Vector3 vCombined = LimitSpeed(ApplyAirBrakes(_vGravity + _vForces + cforces + this.CommandVelocity)) * secondsSinceLastSync;
             //m_log.DebugFormat("[CHAR]: vGrav: {0}, vForces: {1}, cForces: {2}, vTarget {3}", _vGravity, _vForces, cforces, this.VTargetWithRunAndRamp);
 
-            if (vCombined == LibreMetaverse.Vector3.Zero && _pushedBy == LibreMetaverse.Vector3.Zero)
+            if (vCombined == LibreMetaverse.Vector3.Zero)
             {
                 _achievedShortfall = LibreMetaverse.Vector3.Zero;
                 SetVelocityAndRequestTerseUpdate(secondsSinceLastSync, LibreMetaverse.Vector3.Zero, false);
@@ -915,8 +978,13 @@ namespace Halcyon.Physics
             // The PhysX controller's collision flags: down (it stands on something, walkable or
             // not), or any collision at all.
             GroundState groundState = _character.GroundState;
-            bool collidingDown = groundState == GroundState.OnGround || groundState == GroundState.OnSteepGround;
+            // Steep ground counts as standing on something, unless the avatar is rising: a jump that touches the side of a prim with the foot's hemisphere (a prim that hit the avatar in mid-jump) is not
+            // standing on it, and was cut short at the touch, the rise zeroed and the stick-to-floor pass pulling the avatar down (brief 79d: a hit cut a jump from 0.50 to 0.44 m).
+            bool collidingDown = groundState == GroundState.OnGround || (groundState == GroundState.OnSteepGround && _vForces.Z <= 0f);
             bool collided = _hits.Count > 0 || groundState != GroundState.InAir;
+
+            _hitNormals.Clear();
+            foreach (CharacterContact hit in _hits) _hitNormals.Add(PhysUtil.JoltVectorToOmv(hit.ContactNormal));
 
             ProcessHits(vCombined, collidingDown, secondsSinceLastSync);
 
@@ -934,17 +1002,32 @@ namespace Halcyon.Physics
                 {
                     _collidingGround = true;
                     _lastGroundContactTicks = _scene.CharacterTicks();
-                    _flying = false;
 
+                    // Flying does not end on a touch (ADR physics/0008 item 8): flight is the viewer's fly control alone, which the region applies at each agent update, and a viewer lands by its own
+                    // rule (the down control held, its feet within 0.25 m of what is under it, under 4 m/s across). Brushing the ground or a prim while moving level keeps the avatar flying.
                     _vGravity = LibreMetaverse.Vector3.Zero;
                     _vForces = _vForces.WithZ(0.0f);
-                    _vTarget = _vTarget.WithZ(0.0f);
+                    if (!_flying) _vTarget = _vTarget.WithZ(0.0f);
+
+                    // Landing with a key still down: the walk the key gave in the air is the key's again, not carried as well (the avatar would double its speed at every curb).
+                    if (_fallingMove)
+                    {
+                        TakeTheKeysWalkOffTheCarriedVelocity();
+                        // Landing on a floor that rides: its velocity is added to the avatar's by the next move, so what the avatar carries from it is not carried twice.
+                        if (_foldedFloor != LibreMetaverse.Vector3.Zero && FloorRides())
+                        {
+                            _vForces = _vForces.WithX(_vForces.X - _foldedFloor.X).WithY(_vForces.Y - _foldedFloor.Y);
+                        }
+
+                        _foldedFloor = LibreMetaverse.Vector3.Zero;
+                    }
                 }
                 else
                 {
                     _collidingGround = false;
-                    //if we're colliding with anything but the ground, zero out other forces
-                    _vForces = LibreMetaverse.Vector3.Zero;
+                    // A touch of anything but the ground takes off the own velocity only what ran into the touched thing (ADR physics/0008 item 3): it used to zero all of it, so that a hit
+                    // in the air cut a jump short and a push by a prim was undone by the next touch.
+                    LoseVelocityIntoTouched();
                 }
             }
             else
@@ -958,8 +1041,18 @@ namespace Halcyon.Physics
                     && Math.Abs(_position.Z - lastPosition.Z) < GROUND_CONTACT_GRACE_MAX_RISE;
                 if (!onTheGroundStill)
                 {
+                    bool leftTheGround = _collidingGround && !_flying;
                     _colliding = false;
                     _collidingGround = false;
+
+                    if (leftTheGround)
+                    {
+                        // Off a ledge: what the key gives is the avatar's own from the move it left in, so that letting the key go at the edge keeps it.
+                        LibreMetaverse.Vector3 walk = this.VTargetWithRunAndRamp + _rideVelocity;
+                        _vForces = _vForces.WithX(_vForces.X + walk.X).WithY(_vForces.Y + walk.Y);
+                        _foldedFloor = _rideVelocity.WithZ(0f);
+                        _wasAirborne = true;
+                    }
                 }
             }
 
@@ -984,9 +1077,6 @@ namespace Halcyon.Physics
         /// </summary>
         private void Move(LibreMetaverse.Vector3 displacement, float seconds)
         {
-            displacement += _pushedBy;
-            _pushedBy = LibreMetaverse.Vector3.Zero;
-
             System.Numerics.Vector3 velocity = PhysUtil.OmvVectorToJolt(displacement) / seconds;
 
             // PhysX carried a controller with what it stood on when the behaviour callback said
@@ -994,11 +1084,18 @@ namespace Halcyon.Physics
             // ground under us is added instead. It is read again here because the step has
             // moved things since the last move.
             _character.UpdateGroundVelocity();
+            _rideBody = default(BodyID);
+            _rideSpin = System.Numerics.Vector3.Zero;
+            _rideVelocity = LibreMetaverse.Vector3.Zero;
             if (_character.GroundState == GroundState.OnGround)
             {
                 if (_rideOnBehavior.IsRideOnBody(new BodyID(_character.GroundBodyId)))
                 {
                     velocity += _character.GroundVelocity;
+                    _rideVelocity = PhysUtil.JoltVectorToOmv(_character.GroundVelocity);
+                    _rideBody = new BodyID(_character.GroundBodyId);
+                    // what the floor's own spin adds at the avatar's feet to the body's linear velocity (the hit rule reads the body's velocity as it is during the step, not as the move left it)
+                    _rideSpin = _character.GroundVelocity - _scene.World.Bodies.GetLinearVelocity(_rideBody);
                 }
 
                 velocity = KeepSpeedUpWalkableSlope(velocity);
@@ -1208,14 +1305,8 @@ namespace Halcyon.Physics
                 JoltCharacter otherChar = otherActor as JoltCharacter;
                 if (otherChar != null && seen.Add((otherChar, verticalDirection)))
                 {
-                    if (verticalDirection != 0)
-                    {
-                        OnControllerHit(otherChar, new LibreMetaverse.Vector3(0f, 0f, verticalDirection) * Math.Abs(displacement.Z));
-                    }
-                    else
-                    {
-                        OnControllerHit(otherChar, side);
-                    }
+                    // Standing on another avatar's head or under its feet pushes nothing sideways: the capsules are rounded and slide apart.
+                    OnControllerHit(otherChar, verticalDirection != 0 ? LibreMetaverse.Vector3.Zero : side, seconds);
                 }
             }
 
@@ -1532,10 +1623,10 @@ namespace Halcyon.Physics
         private void SetVelocityAndRequestTerseUpdate(float secondsSinceLastSync, LibreMetaverse.Vector3 achievedShortfall, bool onGround)
         {
             LibreMetaverse.Vector3 cforces = _cForcesAreLocal ? _cForces * _rotation : _cForces;
-            cforces = cforces.WithZ(0);
+            cforces = _groundSitHeld ? LibreMetaverse.Vector3.Zero : cforces.WithZ(0);
 
             LibreMetaverse.Vector3 oldVelocity = _velocity;
-            _velocity = LimitSpeed(ApplyAirBrakes(_vGravity + _vForces + cforces + this.VTargetWithRunAndRamp)) + achievedShortfall;
+            _velocity = LimitSpeed(ApplyAirBrakes(_vGravity + _vForces + cforces + this.CommandVelocity)) + achievedShortfall;
 
             if (onGround && _velocity.Z == 0f && (_velocity.X != 0f || _velocity.Y != 0f))
             {
@@ -1598,49 +1689,208 @@ namespace Halcyon.Physics
             }
         }
 
+        /// <summary>The sliding speed along the slope's fall line of a still avatar that cannot stand on it (ADR physics/0008 item 5), m/s.</summary>
+        private float _slideSpeed;
+
+        /// <summary>The material of what the avatar stands on: the terrain's, the prim's, or the shoes' own for another avatar.</summary>
+        private Material GroundMaterial()
+        {
+            BodyID ground = new BodyID(_character.GroundBodyId);
+            if (_scene.World.IsTerrain(ground)) return Material.GROUND;
+
+            PhysicsActor actor = _scene.ActorForBody(ground);
+            JoltPrim prim = actor as JoltPrim;
+            if (prim != null) return prim.JoltProperties.MaterialImpl ?? Material.WOOD;
+
+            return MATERIAL;
+        }
+
+        /// <summary>
+        /// Friction holds a standing avatar on a slope (ADR physics/0008 item 5). A still avatar (no key down) on ground or a prim tilted less than the friction angle of its pair, atan(mu_s) with the
+        /// shoes' row against what it stands on, does not move: the step of gravity it would be moved by along the slope is not applied. Above that angle it slides along the fall line at
+        /// g (sin theta - mu_k cos theta), as its own velocity. Walking is as ever (to the walkable slope, 65 degrees): an avatar walks up a slope it slides down once it stops. A ground-sitter is held at
+        /// any angle.
+        /// </summary>
+        private void HoldOrSlideOnSlope(float seconds)
+        {
+            bool still = _vTarget.X == 0f && _vTarget.Y == 0f;
+            if (_flying || !_collidingGround || !still)
+            {
+                _slideSpeed = 0f;
+                return;
+            }
+
+            GroundState state = _character.GroundState;
+            if (state != GroundState.OnGround && state != GroundState.OnSteepGround)
+            {
+                _slideSpeed = 0f;
+                return;
+            }
+
+            System.Numerics.Vector3 normal = _character.GroundNormal;
+            float cos = normal.Z;
+            if (cos >= 0.9999f || cos <= 0f)
+            {
+                _slideSpeed = 0f;
+                return;
+            }
+
+            float sin = (float)Math.Sqrt(Math.Max(0f, 1f - cos * cos));
+            Material pair = GroundMaterial();
+            float muS = Material.CombineStaticFriction(MATERIAL, pair);
+            float muK = Material.CombineDynamicFriction(MATERIAL, pair);
+
+            // gravity's step is what would move it along the slope
+            _vGravity = LibreMetaverse.Vector3.Zero;
+
+            if (_groundSitHeld)
+            {
+                _slideSpeed = 0f;
+                _vForces = _vForces.WithX(0f).WithY(0f);
+                return;
+            }
+
+            if (sin <= muS * cos)
+            {
+                _slideSpeed = 0f;
+                return;
+            }
+
+            _slideSpeed += Math.Abs(Settings.Instance.Gravity) * (sin - muK * cos) * seconds;
+            float horizontal = (float)Math.Sqrt(normal.X * normal.X + normal.Y * normal.Y);
+            if (horizontal < 1e-4f) return;
+
+            float dx = normal.X / horizontal, dy = normal.Y / horizontal;
+            float want = _slideSpeed * cos;
+            float along = _vForces.X * dx + _vForces.Y * dy;
+            if (along < want)
+            {
+                _vForces = _vForces.WithX(_vForces.X + dx * (want - along)).WithY(_vForces.Y + dy * (want - along));
+            }
+        }
+
+        /// <summary>Not flying and not on the ground: falling, or in a jump.</summary>
+        private bool IsInTheAir
+        {
+            get { return !_flying && !_collidingGround; }
+        }
+
+        /// <summary>
+        /// What the command adds to the velocity of a move. On the ground and in flight it is the key's, as ever. In the air the key's walk has been folded into the avatar's own velocity
+        /// (<see cref="CarryMomentumIntoTheAir"/>), so that it is kept when the key is let go, and the command adds nothing sideways.
+        /// </summary>
+        private LibreMetaverse.Vector3 CommandVelocity
+        {
+            get
+            {
+                LibreMetaverse.Vector3 command = this.VTargetWithRunAndRamp;
+                return IsInTheAir ? command.WithX(0f).WithY(0f) : command;
+            }
+        }
+
+        /// <summary>
+        /// The avatar keeps its momentum in the air (ADR physics/0008 item 3). Every way into falling keeps the whole velocity: flight turned off takes the velocity it was reported at into its own
+        /// (the upward and sideways part into <c>_vForces</c>, the downward part into <c>_vGravity</c>); leaving the ground (walking or running off a ledge, a jump's take-off) takes the key's walk into
+        /// it. Then only gravity and the air act on it. A key held in the air moves the avatar at the larger of its own speed and the walk along the key's direction and never adds to what it carries; a
+        /// key pressed from a standstill in mid-air gives the walk, which is kept when the key is let go.
+        /// </summary>
+        private void CarryMomentumIntoTheAir()
+        {
+            bool flightEnded = _wasFlying && !_flying;
+            bool inTheAir = IsInTheAir;
+
+            if (flightEnded)
+            {
+                // The velocity the avatar was reported at, command included, is its own now.
+                LibreMetaverse.Vector3 v = _velocity;
+                _vForces = new LibreMetaverse.Vector3(v.X, v.Y, Math.Max(v.Z, 0f));
+                _vGravity = new LibreMetaverse.Vector3(0f, 0f, Math.Min(v.Z, 0f));
+            }
+            else if (inTheAir && !_wasAirborne)
+            {
+                // Off a ledge or into a jump: what the key gave on the ground is the avatar's own from here.
+                // The floor's own velocity goes with the avatar too (a jump from a moving platform keeps the platform's speed).
+                LibreMetaverse.Vector3 walk = this.VTargetWithRunAndRamp + _rideVelocity;
+                _vForces = _vForces.WithX(_vForces.X + walk.X).WithY(_vForces.Y + walk.Y);
+                _foldedFloor = _rideVelocity.WithZ(0f);
+            }
+            else if (inTheAir)
+            {
+                // A key held: the larger of the avatar's own speed and the walk along the key's direction.
+                LibreMetaverse.Vector3 walk = this.VTargetWithRunAndRamp;
+                float speed = (float)Math.Sqrt(walk.X * walk.X + walk.Y * walk.Y);
+                if (speed > 1e-4f)
+                {
+                    float dx = walk.X / speed, dy = walk.Y / speed;
+                    float along = _vForces.X * dx + _vForces.Y * dy;
+                    if (along < speed) _vForces = _vForces.WithX(_vForces.X + dx * (speed - along)).WithY(_vForces.Y + dy * (speed - along));
+                }
+            }
+
+            _wasFlying = _flying;
+            _wasAirborne = inTheAir || (flightEnded && !_collidingGround);
+        }
+
+        private bool FloorRides()
+        {
+            _character.UpdateGroundVelocity();
+            return _character.GroundState == GroundState.OnGround && _rideOnBehavior.IsRideOnBody(new BodyID(_character.GroundBodyId));
+        }
+
+        /// <summary>The floor's velocity that went into the avatar's own at take-off: given back when it lands on a floor that rides (the next move adds that floor's).</summary>
+        private LibreMetaverse.Vector3 _foldedFloor;
+
+        /// <summary>On landing with a key down: the part of the carried velocity along the key's direction that is the walk the key gave in the air goes back to the key.</summary>
+        private void TakeTheKeysWalkOffTheCarriedVelocity()
+        {
+            LibreMetaverse.Vector3 walk = this.VTargetWithRunAndRamp;
+            float speed = (float)Math.Sqrt(walk.X * walk.X + walk.Y * walk.Y);
+            if (speed <= 1e-4f) return;
+
+            float dx = walk.X / speed, dy = walk.Y / speed;
+            float along = _vForces.X * dx + _vForces.Y * dy;
+            float take = Math.Min(Math.Max(along, 0f), speed);
+            _vForces = _vForces.WithX(_vForces.X - dx * take).WithY(_vForces.Y - dy * take);
+        }
+
         private void DecayForces(float secondsSinceLastSync)
         {
-            if (_vForces != LibreMetaverse.Vector3.Zero)
-            {
-                if (_vTarget != LibreMetaverse.Vector3.Zero)
-                {
+            if (_vForces == LibreMetaverse.Vector3.Zero) return;
 
-                    if (!_flying)
-                    {
-                        //user movement instantly cancels any x or y axis movement, but
-                        //it does not cancel z axis movement while jumping. This allows the user to have
-                        //a nice jump while walking
-                        _vForces = _vForces.WithX(0f).WithY(0f);
-                    }
-                    else
-                    {
-                        _vForces = LibreMetaverse.Vector3.Zero;
-                    }
+            if (_flying)
+            {
+                // Flight is driven by the keys: a key takes over from anything pushed.
+                if (_vTarget != LibreMetaverse.Vector3.Zero) _vForces = LibreMetaverse.Vector3.Zero;
+            }
+            else if (_collidingGround)
+            {
+                // The foot's friction slows the avatar's own velocity on the ground, a steady mu_k g, **whether or not a key is held** (ADR physics/0007 item 9, ADR physics/0008 item 1): a held
+                // key adds the walk to it and no longer cancels it. The old decay was 2 a second of the speed, which never stops, and the zeroing of a velocity under 0.079 m/s kept a slow
+                // push from ever building up: the friction step stops a slow avatar by itself. In the air nothing slows it here: the drag of a falling avatar is the air model's.
+                float slow = Material.AVATAR_SHOES.DynamicFriction * Math.Abs(Settings.Instance.Gravity) * secondsSinceLastSync;
+                LibreMetaverse.Vector3 along = _vForces.WithZ(0f);
+                float speed = along.Length();
+                if (speed <= slow)
+                {
+                    _vForces = LibreMetaverse.Vector3.Zero.WithZ(_vForces.Z);
                 }
                 else
                 {
-                    // A pushed avatar slows by the foot's friction on the ground: a steady mu_k g (ADR physics/0007 item 9; the old decay was 2 a second of the speed, which never stops).
-                    // In the air nothing slows it here: the drag of a falling avatar is the air model's.
-                    if (_collidingGround)
-                    {
-                        float slow = Material.AVATAR_SHOES.DynamicFriction * Math.Abs(Settings.Instance.Gravity) * secondsSinceLastSync;
-                        LibreMetaverse.Vector3 along = _vForces.WithZ(0f);
-                        float speed = along.Length();
-                        if (speed <= slow)
-                        {
-                            _vForces = LibreMetaverse.Vector3.Zero.WithZ(_vForces.Z);
-                        }
-                        else
-                        {
-                            _vForces -= along * (slow / speed);
-                        }
-                    }
-
-                    if (_vForces.LengthSquared() < MIN_FORCE_MAG_BEFORE_ZEROING_SQUARED)
-                    {
-                        _vForces = LibreMetaverse.Vector3.Zero;
-                    }
+                    _vForces -= along * (slow / speed);
                 }
+            }
+        }
+
+        /// <summary>Where the controller's contacts of the move were, as normals pointing out of the touched thing, for <see cref="LoseVelocityIntoTouched"/> (<see cref="ProcessHits"/> empties <see cref="_hits"/>).</summary>
+        private readonly List<LibreMetaverse.Vector3> _hitNormals = new List<LibreMetaverse.Vector3>();
+
+        /// <summary>An avatar in the air that touched something loses the part of its own velocity that went into it, and nothing else.</summary>
+        private void LoseVelocityIntoTouched()
+        {
+            foreach (LibreMetaverse.Vector3 normal in _hitNormals)
+            {
+                float into = LibreMetaverse.Vector3.Dot(_vForces, normal);
+                if (into < 0f) _vForces -= normal * into;
             }
         }
 
@@ -1773,6 +2023,11 @@ namespace Halcyon.Physics
             // every way a force or an impulse reaches the avatar comes through here: held to the speed limit, as what it adds up to is (the moves below)
             Force = LimitSpeed(Force / _mass);
 
+            // A ground-sitter is held against everything (the owner's decision of 2026-11-28): no impulse moves it, whoever sends it, a prim's hit, `llPushObject`, another avatar or the sitter's own
+            // attachment (`llApplyImpulse`). A constant force (`llSetForce`) is still recorded, so that a force set or cleared during the sit is the one it has when it stands, but it does not act while it
+            // sits (the moves leave it out).
+            if (_groundSitHeld && (type == ForceType.GlobalLinearImpulse || type == ForceType.LocalLinearImpulse)) return;
+
             switch (type)
             {
                 case ForceType.ConstantLocalLinearForce:
@@ -1794,6 +2049,153 @@ namespace Halcyon.Physics
                     break;
             }
         }
+
+        /// <summary>
+        /// The velocity the avatar moves at on its own account: its own (pushed or carried) velocity, its fall and its command (a run doubles it; the walk's ramp is left out). The impulses given since
+        /// its last move are already in it (<see cref="AddForceSync"/> adds them to the own velocity). Not <see cref="Velocity"/>, the reported one: that carries what a move achieved beyond its command,
+        /// and a prim pressed into the controller is pushed out of it by Jolt's penetration recovery, which reads as speed the avatar already has.
+        /// </summary>
+        internal LibreMetaverse.Vector3 OwnVelocity
+        {
+            get
+            {
+                LibreMetaverse.Vector3 target = _vTarget;
+                if (_running && !_flying) target *= 2f;
+                return _vForces + _vGravity + target;
+            }
+        }
+
+        /// <summary>
+        /// The velocity of the floor the avatar rides (the ground velocity its move adds to its own), as the step has it now: the linear velocity of the floor's body and the spin's share at the avatar's
+        /// feet as the last move left it. Added to <see cref="OwnVelocity"/> it is the speed the exchange of
+        /// <see cref="ReceivePrimHit"/> uses. A thing that moves with the platform (a rail, a wall, cargo) is at rest relative to the avatar, and a wall that moves into it relative to the deck pushes it
+        /// (ADR physics/0008, amendment of 2026-11-28).
+        /// </summary>
+        internal System.Numerics.Vector3 FloorVelocity(PhysicsSystem system)
+        {
+            if (_rideBody.IsInvalid) return System.Numerics.Vector3.Zero;
+            return system.BodyInterfaceNoLock.GetLinearVelocity(_rideBody) + _rideSpin;
+        }
+
+        private BodyID _rideBody;
+
+        /// <summary>The ground velocity the last move added to the avatar's own: what a jump or a step off a moving platform takes with it.</summary>
+        private LibreMetaverse.Vector3 _rideVelocity;
+        private System.Numerics.Vector3 _rideSpin;
+
+        /// <summary>The own velocity apart from the fall and the command: a push, a jump's rise, a carried run or flight, a slide (<c>_vForces</c>).</summary>
+        internal LibreMetaverse.Vector3 CarriedVelocity
+        {
+            get { return _vForces; }
+        }
+
+        private static readonly float COS_WALKABLE_SLOPE = (float)Math.Cos(MAX_WALKABLE_SLOPE * LibreMetaverse.Utils.DEG_TO_RAD);
+
+        /// <summary>The own horizontal velocity under which an avatar on the ground is at rest for the hold of <see cref="ReceivePrimHit"/>: a solver guard, 0.05 m/s.</summary>
+        private const float AT_REST_SPEED = 0.05f;
+
+        /// <summary>Jolt's own <c>MinVelocityForRestitution</c> (1 m/s, which Halcyon does not change): a hit slower than this has no restitution, here as in the solver.</summary>
+        private const float RESTITUTION_MIN_SPEED = 1f;
+
+        /// <summary>
+        /// A prim that hit this avatar's inner body in the step moves it (ADR physics/0008 items 1 and 2). Called by the scene after the step, once for each prim that touched.
+        /// </summary>
+        /// <param name="n">The contact normal, from the prim into the avatar</param>
+        /// <param name="primSpeed">The prim's speed along n before the step (less the step's gravity)</param>
+        /// <param name="avatarSpeed">This avatar's own speed along n</param>
+        /// <remarks>
+        /// <para>
+        /// No feedback: the closing speed is the prim's less the avatar's speed into the prim, so an avatar that walked into a prim takes no reaction from it (its shove is <see cref="KickOrRideOnPrim"/>'s and
+        /// its reaction is the foot's grip). A press (a closing speed under the restitution threshold) of a prim resting on the terrain is reduced by that prim's own friction on it (the callback sees the
+        /// step's forces in the prim's speed, not the friction the solver applies afterwards). A touch from above or below an avatar on the ground goes into what it stands on. An avatar on the ground and at rest
+        /// holds while the impulse it would take along the ground is within its grip over the step, mu_s m g dt (a solver guard in its use of the step's length). Otherwise the two-body impulse
+        /// J = (1 + e) m_p m_a delta / (m_p + m_a) goes to the avatar along n (its horizontal part on the ground) through <see cref="AddForceSync"/>, and the prim's speed along n is corrected, additively
+        /// (the solver met an inner body standing still and gave the prim (1 + e) u back), to the finite-mass result, and never faster into the avatar than the avatar now moves away: the inner body does not
+        /// move between the avatar's moves, so a prim given more would overlap it and be pushed out sideways.
+        /// </para>
+        /// </remarks>
+        internal void ReceivePrimHit(JoltScene scene, JoltPrim prim, System.Numerics.Vector3 n, float primSpeed, float avatarSpeed)
+        {
+            if (_disposed || _suspended || _groundSitHeld) return;
+
+            float mp = prim.Mass, ma = _mass;
+            if (!(mp > 0f) || float.IsInfinity(mp) || !(ma > 0f)) return;
+
+            float delta = primSpeed - Math.Max(avatarSpeed, 0f);
+            bool onGround = _collidingGround && !_flying;
+
+            if (onGround && Math.Abs(n.Z) >= COS_WALKABLE_SLOPE) return;     // from above or below: into the ground
+
+            float g = Math.Abs(Settings.Instance.Gravity);
+            Material primMaterial = prim.JoltProperties.MaterialImpl ?? Material.WOOD;
+
+            Material support = delta > 0f && delta < RESTITUTION_MIN_SPEED ? SupportOf(scene, prim) : null;
+            if (support != null)
+            {
+                bool still = _vForces.WithZ(0f).Length() < AT_REST_SPEED;
+                float mu = still ? Material.CombineStaticFriction(primMaterial, support) : Material.CombineDynamicFriction(primMaterial, support);
+                delta = Math.Max(delta - mu * g * scene.StepSeconds, 0f);
+            }
+
+            float restitution = delta >= RESTITUTION_MIN_SPEED ? Material.CombineRestitution(primMaterial, MATERIAL) : 0f;
+            float j = delta > 0f ? (1f + restitution) * mp * ma * delta / (mp + ma) : 0f;
+
+            System.Numerics.Vector3 dir = onGround ? new System.Numerics.Vector3(n.X, n.Y, 0f) : n;
+            float along = dir.Length();
+
+            if (onGround)
+            {
+                float anchored = (1f + restitution) * mp * Math.Max(delta, 0f) * along;
+                if (_vForces.WithZ(0f).Length() < AT_REST_SPEED && anchored <= MATERIAL.StaticFriction * ma * g * scene.StepSeconds)
+                {
+                    return;     // held: the prim keeps the solver's result
+                }
+            }
+
+            if (j > 0f)
+            {
+                AddForceSync(PhysUtil.JoltVectorToOmv(dir * j), LibreMetaverse.Vector3.Zero, ForceType.GlobalLinearImpulse);
+            }
+
+            System.Numerics.Vector3 v = scene.World.Bodies.GetLinearVelocity(prim.Body);
+            float avatarAfter = avatarSpeed + (j / ma) * System.Numerics.Vector3.Dot(dir, n);
+            float now = System.Numerics.Vector3.Dot(v, n);
+            float up = Math.Max(primSpeed, 0f);
+            float wall = (1f + (up >= RESTITUTION_MIN_SPEED ? Material.CombineRestitution(primMaterial, MATERIAL) : 0f)) * up;
+            float wanted = Math.Min(now + wall - j / mp, Math.Max(avatarAfter, 0f));
+            if (wanted > now)
+            {
+                scene.World.Bodies.SetLinearVelocity(prim.Body, v + (wanted - now) * n);
+            }
+        }
+
+        /// <summary>
+        /// The material of what a prim rests on, for the friction a press on the avatar is reduced by (the callback sees the step's forces in the prim's speed, not the friction the solver applies
+        /// afterwards): the terrain, or a prim under it that is static or at least as heavy as the prim (a lighter free prim under it is carried along and gives it no hold). Found by a ray down from the
+        /// prim's centre to just under its bottom; the support's own part's material is used where the ray names the part, the pressing prim's is its root's. Null when nothing is under it.
+        /// </summary>
+        private Material SupportOf(JoltScene scene, JoltPrim prim)
+        {
+            LibreMetaverse.Vector3 at = prim.Position;
+            List<RayHit> hits = new List<RayHit>();
+            scene.World.RayCastAll(PhysUtil.OmvVectorToJolt(at), new System.Numerics.Vector3(0f, 0f, -(prim.WorldExtents.Z + 0.06f)), hits);
+
+            foreach (RayHit hit in hits)
+            {
+                if (hit.Body == prim.Body) continue;
+                if (scene.World.IsTerrain(hit.Body)) return Material.GROUND;
+
+                JoltPrim under = scene.ActorForBody(hit.Body) as JoltPrim;
+                if (under == null || under.ContactFilter.Group != CollisionGroupFlag.Normal) continue;
+                if (under.IsPhysical && !(under.Mass >= prim.Mass)) return null;
+
+                JoltPrim part = under.PartForSubShape(hit.SubShape.Value) ?? under;
+                return part.JoltProperties.MaterialImpl ?? under.JoltProperties.MaterialImpl ?? Material.WOOD;
+            }
+
+            return null;
+        }
+
 
         public void Dispose()
         {
@@ -1817,18 +2219,41 @@ namespace Halcyon.Physics
         }
 
         /// <summary>
-        /// PhysX's controller-on-controller hit: the other avatar is pushed by the part of our
-        /// move that ran into it, and both record the touch.
+        /// PhysX's controller-on-controller hit: the other avatar is shoved by the part of our move that ran into it, and both record the touch.
         /// </summary>
-        private void OnControllerHit(JoltCharacter other, LibreMetaverse.Vector3 push)
+        private void OnControllerHit(JoltCharacter other, LibreMetaverse.Vector3 push, float seconds)
         {
-            // PhysX moved the other controller there and then, inside this one's move. Here it
-            // moves with its own next move, at most one avatar frame (about 33 ms) later.
-            other._pushedBy += push;
             _collisionsLastFrame.Add(other);
+            other.ShovedBy(this, push, seconds);
 
             //let the other controller know we collided with them
             other.HitByOtherCharacter(this);
+        }
+
+        /// <summary>
+        /// An avatar that walks into this one shoves it by mass (ADR physics/0008 item 7): the walker brings this avatar up to the walker's speed along the push and no faster, by at most the
+        /// walker's grip, mu_s m_w g over its move, and the shove goes into this avatar's own velocity. A stander with a key down is braced and holds while the shove is within its static grip,
+        /// mu_s m g; one with no key down resists with its sliding grip, mu_k m g (grip against grip would let no avatar push one of its own mass; check 18 needs two avatars of the middle sliders to
+        /// push one along). A ground-sitter is held (<see cref="AddForceSync"/> ignores impulses while it is). A heavier avatar moves a lighter one more easily, a lighter cannot move a heavier.
+        /// </summary>
+        private void ShovedBy(JoltCharacter walker, LibreMetaverse.Vector3 push, float seconds)
+        {
+            if (_groundSitHeld || !(seconds > 0f)) return;
+
+            LibreMetaverse.Vector3 side = push.WithZ(0f);
+            float length = side.Length();
+            if (length < 1e-6f) return;
+
+            LibreMetaverse.Vector3 direction = side / length;
+            float g = Math.Abs(Settings.Instance.Gravity);
+            float wanted = _mass * Math.Max(length / seconds - LibreMetaverse.Vector3.Dot(_vForces, direction), 0f);
+            float shove = Math.Min(wanted, MATERIAL.StaticFriction * walker._mass * g * seconds);
+
+            bool braced = _vTarget.X != 0f || _vTarget.Y != 0f;
+            float resist = (braced ? MATERIAL.StaticFriction : MATERIAL.DynamicFriction) * _mass * g * seconds;
+            if (_vForces.WithZ(0f).Length() < AT_REST_SPEED && shove <= resist) return;
+
+            AddForceSync(direction * shove, LibreMetaverse.Vector3.Zero, ForceType.GlobalLinearImpulse);
         }
 
         /// <summary>
@@ -1895,7 +2320,15 @@ namespace Halcyon.Physics
                 // The most force the foot can give is its grip on the ground, mu_s m g (ADR physics/0007 item 9): the avatar's own static friction (the shoes' row, 0.7: the ADR's 465 N at 67.8 kg
                 // uses it, not the pair with the terrain) times its weight. Whatever the speed: a heavy crate whose own friction holds it is not moved.
                 float grip = Material.AVATAR_SHOES.StaticFriction * _mass * Math.Abs(Settings.Instance.Gravity);
-                impulse = Math.Min(wanted, grip * seconds);
+                float most = grip * seconds;
+                if (_airborneMove)
+                {
+                    // An avatar that is not on the ground (falling, jumping, flying) has no grip to push against: what it can give is its momentum into the prim, m_a times the speed it had into it before
+                    // the move (ADR physics/0008 item 4). A press it holds afterwards gives little: it is stopped by what it touched, and its speed into the prim is then the speed it achieved.
+                    most = _mass * Math.Max(LibreMetaverse.Vector3.Dot(_velocityAtMoveStart, direction), 0f);
+                }
+
+                impulse = Math.Min(wanted, most);
             }
 
             if (impulse > 0.0f && !float.IsInfinity(otherPrimActor.Mass))

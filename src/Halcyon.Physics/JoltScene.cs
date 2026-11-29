@@ -511,6 +511,9 @@ namespace Halcyon.Physics
                 ProcessAvatarDynamics(timeStep, ticksSinceLastSimulate, frameNum);
             }
 
+            // What the avatars met in the step moves them and corrects the prims (ADR physics/0008 item 1), after their own moves: the impulse is in the next one.
+            ApplyAvatarHits();
+
             return 0.0f;
         }
 

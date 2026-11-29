@@ -265,6 +265,7 @@ namespace Halcyon.Physics
                 }
 
                 ApplyContactSettings(system, body1, body2, manifold, side1, side2, ref settings);
+                NoteAvatarHit(system, body1, body2, manifold, side1, side2, settings);
 
                 _contactEvents.Enqueue(MakeEvent(ContactEventKind.Added, side1, manifold.SubShapeID1.Value, side2, manifold.SubShapeID2.Value, manifold.PointCount));
             }
@@ -286,6 +287,7 @@ namespace Halcyon.Physics
 
                 // Jolt hands every contact default settings each step.
                 ApplyContactSettings(system, body1, body2, manifold, side1, side2, ref settings);
+                NoteAvatarHit(system, body1, body2, manifold, side1, side2, settings);
 
                 ContactEvent ev = MakeEvent(ContactEventKind.Persisted, side1, manifold.SubShapeID1.Value, side2, manifold.SubShapeID2.Value, manifold.PointCount);
 
@@ -457,6 +459,9 @@ namespace Halcyon.Physics
 
         /// <summary>The length of the step being simulated, in seconds, for the contact callbacks (which run during <see cref="JoltWorld.Step"/>).</summary>
         private volatile float _stepSeconds = TIMESTEP_IN_SECONDS;
+
+        /// <summary>The length of the step just simulated (it is longer in a dilated one): what the avatar's hold and the press's friction are taken over.</summary>
+        internal float StepSeconds { get { return _stepSeconds; } }
 
         /// <summary>
         /// What PhysX did with each contact through its materials and the filter shader's pair

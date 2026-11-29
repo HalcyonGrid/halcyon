@@ -37,20 +37,15 @@ using JoltPhysicsSharp;
 namespace Halcyon.Physics
 {
     /// <summary>
-    /// Decides whether an avatar is carried by the physical prim it stands on: only once it has
-    /// stood on that prim for a second. Under PhysX this was the controller's behaviour callback
+    /// Decides whether an avatar is carried by the physical prim it stands on: from the first touch
+    /// (ADR physics/0008, "Riding": the foot's static friction holds a real person; the old rule waited
+    /// a second). Under PhysX this was the controller's behaviour callback
     /// (ride on the touched object, or not); <see cref="JoltCharacter"/> asks
     /// <see cref="IsRideOnBody"/> before each move and adds the ground's velocity when it says so.
     /// </summary>
     class CharacterRideOnBehavior
     {
-        /// <summary>
-        /// The amount of time that a user must stay standing on top of an object before
-        /// </summary>
-        private const uint MIN_TIME_TO_STICK_TO_OBJECT = 1000;
-
         private readonly JoltScene _scene;
-        private ulong _timeBeganStandingOnPrim;
         private JoltPrim _standingOnPrim;
 
         public CharacterRideOnBehavior(JoltScene scene)
@@ -60,17 +55,12 @@ namespace Halcyon.Physics
 
         public void AvatarStandingOn(JoltPrim prim)
         {
-            if (_standingOnPrim != prim)
-            {
-                _timeBeganStandingOnPrim = _scene.CharacterTicks();
-                _standingOnPrim = prim;
-            }
+            _standingOnPrim = prim;
         }
 
         public void AvatarNotStandingOnPrim()
         {
             _standingOnPrim = null;
-            _timeBeganStandingOnPrim = 0;
         }
 
         /// <summary>
@@ -90,12 +80,7 @@ namespace Halcyon.Physics
 
         public bool IsRideOnPrim(JoltPrim shapePrim)
         {
-            if (shapePrim == _standingOnPrim && _scene.CharacterTicks() - _timeBeganStandingOnPrim > MIN_TIME_TO_STICK_TO_OBJECT)
-            {
-                return true;
-            }
-
-            return false;
+            return shapePrim != null && shapePrim == _standingOnPrim;
         }
     }
 }

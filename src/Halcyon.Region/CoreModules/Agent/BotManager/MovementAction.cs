@@ -233,7 +233,13 @@ namespace Halcyon.Region.CoreModules.Agent.BotManager
             presence.UpdateMovementAnimations();
         }
 
-        // Makes the bot fly to the specified destination
+        /// <summary>Whether a bot that stops keeps the fly control set: only while it is in the air.</summary>
+        internal static bool KeepsFlyingWhenStopped(bool wasFlying, bool touchingGround)
+        {
+            return wasFlying && !touchingGround;
+        }
+
+        // Stops the bot (and lands it if it is flying on the ground)
         public void StopMoving(ScenePresence botPresence, bool fly, bool clearPath)
         {
             if (m_hasStoppedMoving)
@@ -245,7 +251,9 @@ namespace Halcyon.Region.CoreModules.Agent.BotManager
                 m_nodeGraph.Clear();
             //Send the stop message
             m_movementFlag = (uint)AgentManager.ControlFlags.NONE;
-            if (fly)
+            // A bot has no viewer to land it: the physics character used to end its flight on a touch of the ground, and does not any more (ADR physics/0008 item 8: flight is the fly control alone), so a
+            // bot that has arrived on the ground stops flying here and lands, as it did.
+            if (KeepsFlyingWhenStopped(fly, botPresence.PhysicsActor != null && botPresence.PhysicsActor.CollidingGround))
             {
                 m_movementFlag |= (uint)AgentManager.ControlFlags.AGENT_CONTROL_FLY;
             }
