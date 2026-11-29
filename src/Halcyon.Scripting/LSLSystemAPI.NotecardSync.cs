@@ -260,6 +260,18 @@ namespace Halcyon.Scripting
             return found;
         }
 
+        /// <summary>
+        /// Whether the owner has script thread time for a search (the allowances of <see cref="ScriptRegionLimits"/>: a cap per owner, an own share, the region's shared pool): a search is charged the time it
+        /// used, so ordinary searches of a short notecard are never held back and a loop of long ones is. When not: one message and the caller answers as for an error (an empty list, NULL_KEY).
+        /// </summary>
+        private bool NotecardCallAllowed(string function)
+        {
+            if (ScriptRegionLimits.For(World).TryBeginThreadTime(m_host.OwnerID))
+                return true;
+            ScriptShoutError(function + ": too many calls, wait a moment");
+            return false;
+        }
+
         public LSL_List llFindNotecardTextSync(string name, string pattern, int start, int count, LSL_List options)
         {
             UUID assetId = NotecardAssetOf("llFindNotecardTextSync", name);
@@ -270,7 +282,12 @@ namespace Halcyon.Scripting
             if (regex == null || count <= 0)
                 return new LSL_List();
 
+            if (!NotecardCallAllowed("llFindNotecardTextSync"))
+                return new LSL_List();
+
+            Stopwatch used = Stopwatch.StartNew();
             List<int> found = SearchNotecard("llFindNotecardTextSync", assetId, regex, Math.Max(0, start), Math.Min(count, NotecardSearchMaxMatches));
+            ScriptRegionLimits.For(World).ChargeThreadTime(m_host.OwnerID, used.Elapsed.TotalMilliseconds);
             return new LSL_List(found.ConvertAll(v => (object)v));
         }
 
@@ -285,6 +302,9 @@ namespace Halcyon.Scripting
                 return UUID.Zero.ToString();
             Regex regex = NotecardPattern("llFindNotecardTextCount", pattern);
             if (regex == null)
+                return UUID.Zero.ToString();
+
+            if (!NotecardCallAllowed("llFindNotecardTextCount"))
                 return UUID.Zero.ToString();
 
             string reqIdentifier = UUID.Random().ToString();
@@ -316,6 +336,19 @@ namespace Halcyon.Scripting
         /// waiting for it is not left waiting, and the wiki names no other answer).
         /// </summary>
         private string CountNotecardMatches(UUID assetId, Regex regex)
+        {
+            Stopwatch used = Stopwatch.StartNew();
+            try
+            {
+                return CountNotecardMatchesWithinBudget(assetId, regex);
+            }
+            finally
+            {
+                ScriptRegionLimits.For(World).ChargeThreadTime(m_host.OwnerID, used.Elapsed.TotalMilliseconds);
+            }
+        }
+
+        private string CountNotecardMatchesWithinBudget(UUID assetId, Regex regex)
         {
             int total = 0;
             int lines = NotecardCache.GetLines(assetId);
