@@ -255,6 +255,30 @@ namespace Halcyon.Scripting.Tests
         }
 
         [Test]
+        public void ThePhysicalFlagIsRefusedForAnObjectLargerThanTheRegionsPhysicalLimitAsLlSetStatusRefusesIt()
+        {
+            var (rezzer, api) = Rezzer();
+            float old = World.m_maxPhys;
+            try
+            {
+                World.m_maxPhys = 0.25f;   // the test box is 0.5 m
+                SceneObjectGroup tooBig = Rezzed(RezWith(api, "thing", 1, ScriptBaseClass.REZ_FLAG_PHYSICAL | ScriptBaseClass.REZ_FLAG_TEMP));
+
+                Assert.That(tooBig.RootPart.Flags & PrimFlags.Physics, Is.EqualTo((PrimFlags)0), "not physical: a part is over the limit");
+                Assert.That(tooBig.RootPart.Flags & PrimFlags.TemporaryOnRez, Is.EqualTo(PrimFlags.TemporaryOnRez), "the other flags are still applied");
+                Assert.That(Say.Debug, Is.Empty, "silent, as llSetStatus is");
+
+                World.m_maxPhys = 10f;
+                SceneObjectGroup fits = Rezzed(RezWith(api, "thing", 1, ScriptBaseClass.REZ_FLAG_PHYSICAL));
+                Assert.That(fits.RootPart.Flags & PrimFlags.Physics, Is.EqualTo(PrimFlags.Physics));
+            }
+            finally
+            {
+                World.m_maxPhys = old;
+            }
+        }
+
+        [Test]
         public void ThePhysicalFlagMakesItPhysicalAndAFlagBitNoOneKnowsIsIgnored()
         {
             var (rezzer, api) = Rezzer();

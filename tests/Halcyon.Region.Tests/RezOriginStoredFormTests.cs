@@ -138,6 +138,17 @@ namespace Halcyon.Region.Tests
             Assert.That(original.StartString, Is.EqualTo("start"));
         }
 
+        [Test]
+        public void ACopyDoesNotKnowTheItemTheOriginalWasRezzedFromBecauseThatIsNotStoredEither()
+        {
+            SceneObjectGroup original = Group("a", 1, inScene: true);
+            original.RezzedFromItemId = UUID.Random();
+
+            Assert.That(original.Copy(m_owner, UUID.Zero, false, true).RezzedFromItemId, Is.EqualTo(UUID.Zero), "a copy made for a crossing or a backup");
+            Assert.That(original.Copy(m_owner, UUID.Zero, true).RezzedFromItemId, Is.EqualTo(UUID.Zero), "a duplicate");
+            Assert.That(original.RezzedFromItemId, Is.Not.EqualTo(UUID.Zero), "the original keeps it");
+        }
+
         // ---------------------------------------------------------------- Thoosa
 
         [Test]
