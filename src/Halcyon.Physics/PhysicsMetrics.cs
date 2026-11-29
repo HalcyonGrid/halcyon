@@ -24,6 +24,10 @@ namespace Halcyon.Physics
             "halcyon.physics.air.interval", ObserveAirInterval, "{step}",
             "How often the air model's forces are applied: 1, 2, 4 or 8 steps; it doubles when the physics frame overruns its budget and halves when there is room");
 
+        public static readonly ObservableCounter<long> AvatarClimbs = Meter.CreateObservableCounter<long>(
+            "halcyon.physics.avatar.climbs", ObserveAvatarClimbs, "{climb}",
+            "Climbs of avatars onto ledges (ADR physics/0009) since the region started, by outcome: climbed (arrived on the top), aborted (let go: blocked, knocked off, flight, a sit, a teleport, a crossing) and refused (a ledge was found and the climb refused: too high, no room to stand, the way blocked, a moving or light top, an avatar in the way, the cooldown)");
+
         internal static void Register(JoltScene scene)
         {
             Live[scene.RegionID] = scene;
@@ -33,6 +37,28 @@ namespace Halcyon.Physics
         internal static void Unregister(JoltScene scene)
         {
             Live.TryRemove(new KeyValuePair<UUID, JoltScene>(scene.RegionID, scene));
+        }
+
+        private static IEnumerable<Measurement<long>> ObserveAvatarClimbs()
+        {
+            try
+            {
+                List<Measurement<long>> measurements = new List<Measurement<long>>(Live.Count * 3);
+                foreach (KeyValuePair<UUID, JoltScene> scene in Live)
+                {
+                    string region = scene.Key.ToString();
+                    measurements.Add(new Measurement<long>(scene.Value.ClimbCount(ClimbOutcome.Climbed), new KeyValuePair<string, object>("halcyon.region.id", region), new KeyValuePair<string, object>("outcome", "climbed")));
+                    measurements.Add(new Measurement<long>(scene.Value.ClimbCount(ClimbOutcome.Aborted), new KeyValuePair<string, object>("halcyon.region.id", region), new KeyValuePair<string, object>("outcome", "aborted")));
+                    measurements.Add(new Measurement<long>(scene.Value.ClimbCount(ClimbOutcome.Refused), new KeyValuePair<string, object>("halcyon.region.id", region), new KeyValuePair<string, object>("outcome", "refused")));
+                }
+
+                return measurements;
+            }
+            catch (Exception)
+            {
+                // a metrics fault never reaches the exporter's thread as an exception (ADR 0038 point 6)
+                return Array.Empty<Measurement<long>>();
+            }
         }
 
         private static IEnumerable<Measurement<int>> ObserveAirInterval()

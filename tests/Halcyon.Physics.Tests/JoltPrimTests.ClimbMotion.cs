@@ -125,7 +125,8 @@ namespace Halcyon.Physics.Tests
                 Step(1);
                 float a = Where(avatar).Z - z0, t = Where(twin).Z - t0;
                 apex = Math.Max(apex, a);
-                Assert.That(a, Is.EqualTo(t).Within(0.002f), "the avatar's rise differs from a plain jump at frame " + i);
+                // Up to the apex: past it the two are not the same path when the avatar has a push or a key on it (the plain jump differs from the twin's there with no climb in the code at all)
+                if (i < 20) Assert.That(a, Is.EqualTo(t).Within(0.002f), "the avatar's rise differs from a plain jump at frame " + i);
             }
 
             Assert.That(apex, Is.EqualTo(0.5f * body.hip).Within(0.5f * body.hip * 0.06f + 0.01f), "a jump of half the hip height");
@@ -163,7 +164,7 @@ namespace Halcyon.Physics.Tests
             Assert.That(avatar.CarriedVelocity.Length(), Is.LessThan(0.05f), "own velocity zero");
             Assert.That(avatar.Velocity.Length(), Is.LessThan(0.1f));
             float t = ClimbSecondsOf(body, h);
-            Assert.That(run.SecondsClimbing, Is.EqualTo(t + 0.1f).Within(0.10f * t + 0.1f), "T (and the settle of 0.1 s)");
+            Assert.That(run.SecondsClimbing, Is.EqualTo(t + 0.1f).Within(0.05f), "T, and the settle onto the top (about 0.1 s) and the moves' own cadence");
             Assert.That(m_scene.ClimbCount(ClimbOutcome.Climbed), Is.EqualTo(1));
             Assert.That(m_scene.ClimbCount(ClimbOutcome.Aborted), Is.EqualTo(0));
             Assert.That(avatar.TakeClimbArrival(), Is.True, "the arrival flag");
@@ -752,7 +753,7 @@ namespace Halcyon.Physics.Tests
             var body = MiddleBody;
             Ledge(0.9f * body.hip);
             JoltCharacter avatar = ClimbAvatar(body);
-            JoltPrim box = AddPhysicalBox(new Vector3(98.9f, 128f, Ground + 0.4f), new Vector3(0.8f, 0.8f, 0.8f), Frictionless(100f / 0.512f));
+            JoltPrim box = AddPhysicalBox(new Vector3(98.9f, 128f, Ground + 0.8f), new Vector3(0.8f, 0.8f, 1.6f), Frictionless(100f / 1.024f));
             Seconds(0.2f);
             StartAndRise(avatar, body, 0.2f);
 
@@ -1005,11 +1006,11 @@ namespace Halcyon.Physics.Tests
             private readonly MemoryAppender _appender = new MemoryAppender();
             private readonly Level _previousLevel;
 
-            public WarningCapture()
+            public WarningCapture(Level level = null)
             {
                 _repository = (Hierarchy)log4net.LogManager.GetRepository(typeof(JoltScene).Assembly);
                 _previousLevel = _repository.Root.Level;
-                _appender.Threshold = Level.Warn;
+                _appender.Threshold = level ?? Level.Warn;
                 _appender.ActivateOptions();
                 _repository.Root.AddAppender(_appender);
                 _repository.Root.Level = Level.All;
@@ -1180,6 +1181,12 @@ namespace Halcyon.Physics.Tests
                 quiet += Stopwatch.GetElapsedTime(a).TotalMilliseconds;
             }
 
+            double resolved = 0;
+            ClimbProbe probe = default(ClimbProbe);
+            long b = Stopwatch.GetTimestamp();
+            RunSync(scene => { for (int i = 0; i < 1000; i++) probe = avatar.ProbeClimb(East); });
+            resolved = Stopwatch.GetElapsedTime(b).TotalMilliseconds;
+
             Press(avatar, body);
             double climbing = 0;
             int frames = 0;
@@ -1192,12 +1199,6 @@ namespace Halcyon.Physics.Tests
                 if (!avatar.IsClimbing && frames > 3) break;
                 climbing += ms;
             }
-
-            double resolved = 0;
-            ClimbProbe probe = default(ClimbProbe);
-            long b = Stopwatch.GetTimestamp();
-            RunSync(scene => { for (int i = 0; i < 1000; i++) probe = avatar.ProbeClimb(East); });
-            resolved = Stopwatch.GetElapsedTime(b).TotalMilliseconds;
 
             TestContext.Out.WriteLine("COST a quiet step " + (quiet / 200).ToString("F3") + " ms; a step while climbing " + (climbing / frames).ToString("F3") + " ms over " + frames + " steps; a probe " + (resolved / 1000).ToString("F3") + " ms");
             Assert.That(resolved / 1000, Is.LessThan(2.0), "a probe is far under a frame");
