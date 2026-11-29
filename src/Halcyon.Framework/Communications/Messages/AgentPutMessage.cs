@@ -168,6 +168,14 @@ namespace Halcyon.Framework.Communications.Messages
         [ProtoMember(39)]
         public PackedAgentPrefs AgentPrefs;
 
+        /// <summary>
+        /// Optional: for each of <see cref="SerializedAttachments"/>, in order, the milliseconds between the sender stopping that attachment's scripts for the crossing and writing this message: a
+        /// duration and not a clock, as <c>ObjectPostMessage.SuspendedMilliseconds</c> is for an object. A sender of a release before it leaves it null, and a region that does not know it ignores it
+        /// (handoff brief 109; AGENTS.md rule 5: an optional field; the region entered gives the attachments' timers the time back).
+        /// </summary>
+        [ProtoMember(40)]
+        public List<double> AttachmentStoppedMilliseconds;
+
         static AgentPutMessage()
         {
             ProtoBuf.Serializer.PrepareSerializer<AgentPutMessage>();
@@ -215,10 +223,23 @@ namespace Halcyon.Framework.Communications.Messages
                 ConstantForces = data.ConstantForces,
                 ConstantForcesAreLocal = data.ConstantForcesAreLocal,
                 PresenceFlags = data.PresenceFlags,
-                AvatarAsAPrim = data.AvatarAsAPrim
+                AvatarAsAPrim = data.AvatarAsAPrim,
+                AttachmentStoppedMilliseconds = StoppedNow(data.AttachmentTransitStartedTimestamps)
             };
 
             return message;
+        }
+
+        /// <summary>How long each attachment's scripts have been stopped now, the moment the message is written (null when no attachment says when it was stopped).</summary>
+        private static List<double> StoppedNow(List<long> startedTimestamps)
+        {
+            if (startedTimestamps == null)
+                return null;
+
+            List<double> stopped = new List<double>(startedTimestamps.Count);
+            foreach (long started in startedTimestamps)
+                stopped.Add(started == 0 ? 0 : System.Diagnostics.Stopwatch.GetElapsedTime(started).TotalMilliseconds);
+            return stopped;
         }
 
         public AgentData ToAgentData()
@@ -266,7 +287,8 @@ namespace Halcyon.Framework.Communications.Messages
                 ConstantForces = this.ConstantForces,
                 ConstantForcesAreLocal = this.ConstantForcesAreLocal,
                 PresenceFlags = this.PresenceFlags,
-                AvatarAsAPrim = this.AvatarAsAPrim
+                AvatarAsAPrim = this.AvatarAsAPrim,
+                AttachmentStoppedMilliseconds = this.AttachmentStoppedMilliseconds
             };
 
             return agentData;

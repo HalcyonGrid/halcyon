@@ -431,6 +431,7 @@ namespace Halcyon.Scripting
                 StartLocalDisabled = startDisabled,
                 StartGlobalDisabled = (startFlags & ScriptStartFlags.StartGloballyDisabled) != 0,
                 FromCrossing = (startFlags & ScriptStartFlags.FromCrossing) != 0,
+                ScriptsStopped = (startFlags & ScriptStartFlags.FromCrossing) != 0 ? part.ParentGroup.ScriptsStoppedByCrossing : null,
                 CallbackParams = new LoadUnloadRequest.UnloadCallbackParams
                 {
                     Prim = part,
