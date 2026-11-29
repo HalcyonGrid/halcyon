@@ -58,8 +58,8 @@ namespace Halcyon.Scripting.Tests
         public static readonly ParityGroup[] Planned =
         {
             new ParityGroup(
-                "S1-2",
-                "The small functions, the remaining Other and Object details constants (and the stubs llCollisionFilter and llGetCenterOfMass)",
+                "S1-2b",
+                "What batch S1-2 left (docs/lsl-coverage.md): llGetInventoryAcquireTime (a stored per-item time, AGENTS.md rule 5) and the constants whose feature is not there yet (OBJECT_LOCKED, OBJECT_SELECT_COUNT, OBJECT_ATTACHED_SLOTS_AVAILABLE, the PASS_* tri-state, the HTTP_* parameters, the sculpt and projector rules, the AGENT_* flags and the rest)",
                 "",
                 "llGetInventoryAcquireTime",
                 "OBJECT_ATTACHED_SLOTS_AVAILABLE OBJECT_LOCKED OBJECT_SELECT_COUNT " +
