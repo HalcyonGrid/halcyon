@@ -14,3 +14,4 @@ Numbers are local to this series, which has no gaps. Cite a record from anywhere
 | 0006 | [Parameters beyond Second Life's range: kept, with two bounds in the physics path](0006-parameters-beyond-second-lifes-range.md) | Accepted | 2026-11-23 |
 | 0007 | [Realistic physics: real SI numbers instead of caps](0007-realistic-physics.md) | Accepted 2026-11-24; supersedes parts of physics/0005; amended 2026-11-25 (what the world's implementation found) | 2026-11-24 (accepted) |
 | 0008 | [The avatar is a body in the world](0008-the-avatar-is-a-body-in-the-world.md) | Accepted; supersedes physics/0005's immovable avatar and amends physics/0007 item 9 | 2026-11-27 (proposed), 2026-11-28 (accepted) |
+| 0009 | [A jump at a ledge climbs it](0009-a-jump-at-a-ledge-climbs-it.md) | Proposed | 2026-11-29 (proposed) |
