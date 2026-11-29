@@ -3698,9 +3698,11 @@ namespace Halcyon.Region.Framework.Scenes
                 }
             }
 
-            // How it was rezzed (batch S1-4): an avatar who rezzes from an inventory is the rezzer, with no start string (a rez from an object's contents set both before it came here). A rez sets
+            // How it was rezzed (batch S1-4): an avatar who rezzes or wears from an inventory is the rezzer, with no start string (a rez from an object's contents set both before it came here). A rez sets
             // them afresh whatever the stored copy held, so a taken object never brings its old rezzer or string back.
-            if (!attachment && !rezzedByObjectUUID.HasValue && remoteClient != null)
+            // An attachment too: an object the avatar wears from an inventory is rezzed by the avatar, not by what rezzed it before it was taken (worn and then dropped, it would otherwise keep that
+            // rezzer, which could then derez it). A worn object that drops to the ground is rezzed by the avatar again (SceneObjectGroup.DetachToGround).
+            if (!rezzedByObjectUUID.HasValue && remoteClient != null)
                 group.SetRezOrigin(remoteClient.AgentId, null);
 
             if (this.AddObjectToSceneIfPermitted(group, remoteClient, pos, attachment, rezzedByObjectUUID))

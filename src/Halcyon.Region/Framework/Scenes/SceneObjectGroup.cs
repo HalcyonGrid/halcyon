@@ -1651,6 +1651,9 @@ namespace Halcyon.Region.Framework.Scenes
 
             avatar.RemoveAttachment(this);
 
+            // an object an avatar puts on the ground is rezzed by that avatar from now on, whatever rezzed it before it was taken and worn (rez origin, handoff brief 105 batch S1-4)
+            SetRezOrigin(avatar.UUID, null);
+
             Vector3 detachedpos = new Vector3(127f, 127f, 127f);
             if (avatar == null)
                 return;
