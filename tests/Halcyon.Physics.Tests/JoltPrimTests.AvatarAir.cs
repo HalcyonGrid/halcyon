@@ -68,7 +68,7 @@ namespace Halcyon.Physics.Tests
             Assert.That(avatar.Velocity.X, Is.EqualTo(v0).Within(0.3f), "no drag while flying");
         }
 
-        /// <summary>Standing on the ground the drag does not act: the avatar's pushed speed falls by the foot's friction only (a steady 5.9 m/s^2), which the drag of 20 m/s would add 4 m/s^2 to.</summary>
+        /// <summary>Standing on the ground the drag does not act: the avatar's pushed speed falls by the foot's braking only (a steady k mu g, 13.4 m/s^2 on the terrain, brief 111), which the drag of 20 m/s would add 4 m/s^2 to.</summary>
         [Test]
         public void AnAvatarOnTheGroundFeelsOnlyTheFoot()
         {
@@ -79,7 +79,7 @@ namespace Halcyon.Physics.Tests
             float v0 = avatar.Velocity.X;
             Seconds(0.5f);
 
-            Assert.That(v0 - avatar.Velocity.X, Is.EqualTo(0.6f * 9.8f * 0.5f).Within(0.5f), "a steady foot friction");
+            Assert.That(v0 - avatar.Velocity.X, Is.EqualTo(BrakingOnTerrain() * 0.5f).Within(0.5f), "a steady foot friction");
         }
 
         /// <summary>The wind is an input that is zero until the wind brief: nothing in the avatar's fall moves it sideways today.</summary>

@@ -595,6 +595,9 @@ namespace Halcyon.Physics
             _vForces = LibreMetaverse.Vector3.Zero;
             _vGravity = LibreMetaverse.Vector3.Zero;
             _slideSpeed = 0f;
+            _pushStreak = 0;
+            _pushedFor = 0;
+            _pushedSinceLastMove = false;
             _foldedFloor = LibreMetaverse.Vector3.Zero;
             _wasAirborne = false;
             // what the avatar was reported at is its momentum too: a flight that ends right after (a teleport and then the Fly button) would take it back as the velocity it had
@@ -1864,6 +1867,8 @@ namespace Halcyon.Physics
 
         private void DecayForces(float secondsSinceLastSync)
         {
+            NotePushing();
+
             if (_vForces == LibreMetaverse.Vector3.Zero) return;
 
             if (_flying)
@@ -1873,10 +1878,11 @@ namespace Halcyon.Physics
             }
             else if (_collidingGround)
             {
-                // The foot's friction slows the avatar's own velocity on the ground, a steady mu_k g, **whether or not a key is held** (ADR physics/0007 item 9, ADR physics/0008 item 1): a held
-                // key adds the walk to it and no longer cancels it. The old decay was 2 a second of the speed, which never stops, and the zeroing of a velocity under 0.079 m/s kept a slow
-                // push from ever building up: the friction step stops a slow avatar by itself. In the air nothing slows it here: the drag of a falling avatar is the air model's.
-                float slow = Material.AVATAR_SHOES.DynamicFriction * Math.Abs(Settings.Instance.Gravity) * secondsSinceLastSync;
+                // The foot slows the avatar's own velocity on the ground **whether or not a key is held** (ADR physics/0007 item 9, ADR physics/0008 item 1): a held key adds the walk to it and no
+                // longer cancels it. The rate is steady (mu_k g, or k mu g for an avatar braking with no key down: brief 111), never a share of the speed, which would never stop it, and no zeroing of a
+                // slow velocity is needed (it kept a slow push from ever building up): the step stops a slow avatar by itself. In the air nothing slows it here: the drag of a falling avatar is the
+                // air model's.
+                float slow = OwnVelocityDeceleration() * secondsSinceLastSync;
                 LibreMetaverse.Vector3 along = _vForces.WithZ(0f);
                 float speed = along.Length();
                 if (speed <= slow)
@@ -1888,6 +1894,58 @@ namespace Halcyon.Physics
                     _vForces -= along * (slow / speed);
                 }
             }
+        }
+
+        /// <summary>Set when an avatar's shove or a prim's exchange gave this avatar an impulse since its last move (<see cref="NotePushing"/> reads and clears it).</summary>
+        private bool _pushedSinceLastMove;
+
+        /// <summary>The moves in a row that had an impulse, and the moves left of a sustained push's memory.</summary>
+        private int _pushStreak, _pushedFor;
+
+        /// <summary>
+        /// An impulse in this many moves in a row is a push that goes on (a script's force pressing a prim into the avatar, another avatar walking into it), not a hit (one exchange, over in a step or
+        /// two): a solver guard, 2 (an avatar and a prim move every other step, so two is one lull of the move cadence's own).
+        /// </summary>
+        private const int PUSH_STREAK = 2;
+
+        /// <summary>How many moves without an impulse a push that goes on is still taken to go on for, so that a prim that falls behind the avatar and catches up (a solver guard, 2).</summary>
+        private const int PUSH_MEMORY = 2;
+
+        /// <summary>Called once at the start of every move: counts the moves with an impulse in a row and keeps the memory of a push that goes on.</summary>
+        private void NotePushing()
+        {
+            _pushStreak = _pushedSinceLastMove ? _pushStreak + 1 : 0;
+            _pushedSinceLastMove = false;
+
+            if (_pushStreak >= PUSH_STREAK) _pushedFor = PUSH_MEMORY;
+            else if (_pushedFor > 0) _pushedFor--;
+        }
+
+        /// <summary>
+        /// How fast the avatar's own horizontal velocity on the ground is slowed, m/s^2. **An avatar standing with no key down brakes like a person (brief 111): k mu g**, <see cref="BRAKING_FACTOR"/>
+        /// times the sliding friction mu of the shoes with what it stands on (the terrain, a prim's own material, another avatar's shoes), so that a hit or a landing is stopped in a few steps and a
+        /// slippery surface still skids. Otherwise the foot's sliding friction as ADR physics/0008 item 1 made it, mu_k g with the shoes' own row, a block's: with a key down (the walk adds to it), on a
+        /// slope the shoes cannot hold (tan theta over mu_s of the pair: no planted step grips either, and <see cref="HoldOrSlideOnSlope"/> keeps the real slide), and while a push goes on (an avatar or a
+        /// prim that keeps pushing: the avatar resists with its sliding grip, which keeps check 18 and the presses of ADR physics/0008 item 2 as they were). Not here at all: the air and flight, a ground
+        /// sit, a ride (the floor's velocity is the controller's, not the avatar's own, which brakes against the floor), a sit on a prim (no character).
+        /// </summary>
+        private float OwnVelocityDeceleration()
+        {
+            float g = Math.Abs(Settings.Instance.Gravity);
+            float block = Material.AVATAR_SHOES.DynamicFriction * g;
+
+            bool still = _vTarget.X == 0f && _vTarget.Y == 0f;
+            if (!still || _flying || _groundSitHeld || _pushedFor > 0 || _character.GroundState != GroundState.OnGround) return block;
+
+            Material pair = GroundMaterial();
+            float cos = _character.GroundNormal.Z;
+            if (cos < 0.9999f)
+            {
+                float sin = (float)Math.Sqrt(Math.Max(0f, 1f - cos * cos));
+                if (cos <= 0f || sin > Material.CombineStaticFriction(MATERIAL, pair) * cos) return block;
+            }
+
+            return BRAKING_FACTOR * Material.CombineDynamicFriction(MATERIAL, pair) * g;
         }
 
         /// <summary>Where the controller's contacts of the move were, as normals pointing out of the touched thing, for <see cref="LoseVelocityIntoTouched"/> (<see cref="ProcessHits"/> empties <see cref="_hits"/>).</summary>
@@ -2163,6 +2221,7 @@ namespace Halcyon.Physics
 
             if (j > 0f)
             {
+                _pushedSinceLastMove = true;
                 AddForceSync(PhysUtil.JoltVectorToOmv(dir * j), LibreMetaverse.Vector3.Zero, ForceType.GlobalLinearImpulse);
             }
 
@@ -2262,6 +2321,7 @@ namespace Halcyon.Physics
             float resist = (braced ? MATERIAL.StaticFriction : MATERIAL.DynamicFriction) * _mass * g * seconds;
             if (_vForces.WithZ(0f).Length() < AT_REST_SPEED && shove <= resist) return;
 
+            _pushedSinceLastMove = true;
             AddForceSync(direction * shove, LibreMetaverse.Vector3.Zero, ForceType.GlobalLinearImpulse);
         }
 

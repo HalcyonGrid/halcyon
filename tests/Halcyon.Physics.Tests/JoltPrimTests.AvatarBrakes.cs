@@ -55,15 +55,16 @@ namespace Halcyon.Physics.Tests
         }
 
         /// <summary>
-        /// A hit on a standing avatar slides it v^2 / (2 k mu g) with v its change in speed (the exchange's numbers of D1 are unchanged: 0.795, 1.498 and 0.171 m/s), about 2 cm for the 10 kg box at 5 m/s and
-        /// 8 cm for the 100 kg box at 2 m/s (they were 4 cm and 43 cm: the avatar slid like a block). The 1 kg ball at 10 m/s moves it too little to see.
+        /// A hit on a standing avatar slides it about v^2 / (2 k mu g) with v its change in speed (the exchange's numbers of D1 are unchanged), 1 to 3 cm for the 10 kg frictionless box at 5 m/s (a block slid
+        /// 4 cm) and 2 to 6 cm for a 100 kg box of wood at 2 m/s, which reaches it at about 1.3 m/s (a block slid 8 cm). The 1 kg ball at 10 m/s moves it too little to see. A frictionless box that goes on
+        /// sliding after the hit keeps pushing: that is the avatar-and-prim rule below, not braking.
         /// </summary>
-        [TestCase(false, 10f, 5f, 0.0f, 0.035f)]
-        [TestCase(false, 100f, 2f, 0.03f, 0.20f)]
-        [TestCase(true, 1f, 10f, 0.0f, 0.01f)]
-        public void AHitSlidesAnAvatarLikeAPersonStoppingAndNotLikeABlock(bool ball, float kg, float speed, float atLeast, float atMost)
+        [TestCase(false, false, 10f, 5f, 0.0f, 0.03f)]
+        [TestCase(false, true, 100f, 2f, 0.01f, 0.06f)]
+        [TestCase(true, false, 1f, 10f, 0.0f, 0.01f)]
+        public void AHitSlidesAnAvatarLikeAPersonStoppingAndNotLikeABlock(bool ball, bool wood, float kg, float speed, float atLeast, float atMost)
         {
-            var r = HitStandingAvatar(MiddleBody, ball, kg, speed, 3f);
+            var r = HitStandingAvatar(MiddleBody, ball, kg, speed, 3f, wood);
 
             float block = r.avatarPeak * r.avatarPeak / (2f * Material.AVATAR_SHOES.DynamicFriction * Hit79Gravity);
             Assert.That(r.avatarMoved, Is.InRange(atLeast, atMost), "slid (a block would slide " + block.ToString("F3") + " m)");
@@ -187,6 +188,64 @@ namespace Halcyon.Physics.Tests
             Seconds(0.6f);
 
             Assert.That(avatar.CarriedVelocity.X, Is.GreaterThan(7.2f), "carried on (the drag of a falling avatar only)");
+        }
+
+        /// <summary>
+        /// While an avatar goes on pushing another it resists with its sliding grip, mu_k m g (ADR physics/0008 item 7; check 18 holds: two avatars of the middle sliders push one along, 2.8 m in 4 s,
+        /// which braking at k mu g would make impossible: 6.9 m/s^2 of shove against 13.4 of braking); when the push ends the pushed avatar brakes like any other and stops in a few cm, not a stride.
+        /// </summary>
+        [Test]
+        public void ThePushedAvatarBrakesWhenTheWalkerLetsGo()
+        {
+            JoltCharacter stander = AddAvatar(new Vector3(102f, 128f, Ground + StandingCentre + 0.3f), false, MiddleBody.mass, MiddleBody.hip);
+            JoltCharacter walker = AddAvatar(new Vector3(100f, 128f, Ground + StandingCentre + 0.3f), false, MiddleBody.mass, MiddleBody.hip);
+            Seconds(1.5f);
+            float s0 = Where(stander).X;
+            walker.Velocity = new Vector3(AvatarBody.WalkSpeed(MiddleBody.hip, Hit79Gravity), 0f, 0f);
+            Seconds(4f);
+            float pushed = Where(stander).X - s0;
+            float going = HorizontalSpeed(stander.CarriedVelocity);
+
+            walker.Velocity = Vector3.Zero;
+            Seconds(0.15f);
+            float after = HorizontalSpeed(stander.CarriedVelocity);
+            float at = Where(stander).X;
+            Seconds(1f);
+
+            Assert.That(pushed, Is.GreaterThan(1.2f), "pushed along while the walker went on (check 18)");
+            Assert.That(going, Is.GreaterThan(1f), "and moving at about the walker's speed");
+            Assert.That(after, Is.LessThan(0.1f), "stopped within 0.15 s of the walker letting go (a block's slowing: 0.5 m/s left)");
+            Assert.That(Where(stander).X - at, Is.LessThan(0.03f));
+        }
+
+        /// <summary>
+        /// On a slope the shoes can hold (20 degrees on the terrain, under atan 0.648 = 32.9) a push down it is braked like one on the flat; on a slope they cannot (40 degrees) no planted step grips and
+        /// the push is slowed as a block's, while the avatar slides at the real rate (the existing slope tests). 5 m/s downhill, 0.2 s later: 2.3 m/s braking, 3.9 m/s or more not.
+        /// </summary>
+        [TestCase(20f, true)]
+        [TestCase(40f, false)]
+        public void OnASlopeTheStepsBrakeOnlyWhereTheShoesCanHoldIt(float degrees, bool brakes)
+        {
+            JoltCharacter avatar = AvatarOnSlope(true, degrees);
+            Seconds(1f);
+            avatar.AddForce(new Vector3(-5f * MiddleBody.mass, 0f, 0f), ForceType.GlobalLinearImpulse);
+            Seconds(0.2f);
+
+            float speed = HorizontalSpeed(avatar.CarriedVelocity);
+            if (brakes) Assert.That(speed, Is.LessThan(3.0f), "braked at k mu g");
+            else Assert.That(speed, Is.GreaterThan(3.5f), "slowed as a block, and sliding on");
+        }
+
+        /// <summary>A ground-sitter is held: braking has nothing to do, and a push does nothing (the 79d rule, unchanged).</summary>
+        [Test]
+        public void AGroundSitterIsStillHeldNotBraked()
+        {
+            JoltCharacter avatar = StandAvatar(MiddleBody, 100f, 128f);
+            avatar.GroundSitHeld = true;
+            avatar.AddForce(new Vector3(5f * MiddleBody.mass, 0f, 0f), ForceType.GlobalLinearImpulse);
+            Seconds(0.5f);
+
+            Assert.That(avatar.CarriedVelocity.X, Is.EqualTo(0f).Within(0.001f));
         }
     }
 }

@@ -98,7 +98,7 @@ namespace Halcyon.Physics.Tests
             Assert.That(r.moved.Z, Is.EqualTo(-9.07f).Within(0.5f), "it falls on at the dive's speed (from rest it would fall 1.2 m)");
         }
 
-        /// <summary>On landing the horizontal part carries on and the foot's friction stops it: v^2 / (2 mu_k g) after the landing.</summary>
+        /// <summary>On landing the horizontal part carries on and the avatar brakes like a person, no key down: v^2 / (2 k mu g) after the landing (brief 111; it was the block's v^2 / (2 mu_k g)).</summary>
         [Test]
         public void ALandingSlidesOnBythePushedAvatarsRuleOfTheFootsFriction()
         {
@@ -122,7 +122,7 @@ namespace Halcyon.Physics.Tests
             Assert.That(landedX, Is.Not.NaN, "it landed");
             Seconds(4f);
             float slid = Where(avatar).X - landedX;
-            float expected = landSpeed * landSpeed / (2f * Material.AVATAR_SHOES.DynamicFriction * Hit79Gravity);
+            float expected = landSpeed * landSpeed / (2f * BrakingOnTerrain());
             Assert.That(landSpeed, Is.GreaterThan(5f), "it landed with the speed it carried");
             Assert.That(slid, Is.EqualTo(expected).Within(expected * 0.2f + 0.3f));
         }
