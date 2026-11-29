@@ -247,5 +247,75 @@ namespace Halcyon.Physics.Tests
 
             Assert.That(avatar.CarriedVelocity.X, Is.EqualTo(0f).Within(0.001f));
         }
+
+        // ---- review of brief 111: a friction that is not a number must not freeze an avatar ----
+
+        private static void AssertFinite(IMaterial m, string where)
+        {
+            Assert.That(float.IsFinite(m.StaticFriction), Is.True, where + ": static friction " + m.StaticFriction);
+            Assert.That(float.IsFinite(m.DynamicFriction), Is.True, where + ": dynamic friction " + m.DynamicFriction);
+            Assert.That(float.IsFinite(m.Restitution), Is.True, where + ": restitution " + m.Restitution);
+            Assert.That(float.IsFinite(m.Density), Is.True, where + ": density " + m.Density);
+            Assert.That(float.IsFinite(m.GravityMultiplier), Is.True, where + ": gravity multiplier " + m.GravityMultiplier);
+        }
+
+        /// <summary>A material never holds a value that is not finite: a stored or received NaN or infinity becomes the default, so that no combine of friction can be NaN.</summary>
+        [TestCase(float.NaN)]
+        [TestCase(float.PositiveInfinity)]
+        [TestCase(float.NegativeInfinity)]
+        public void AMaterialNeverHoldsAValueThatIsNotFinite(float bad)
+        {
+            AssertFinite(new Material(bad, bad, bad, bad, bad), "constructed");
+
+            Material m = new Material(0.5f, 0.4f, 0.3f, 600f, 1f);
+            m.StaticFriction = bad;
+            m.DynamicFriction = bad;
+            m.Restitution = bad;
+            m.Density = bad;
+            m.GravityMultiplier = bad;
+            AssertFinite(m, "set");
+
+            Assert.That(float.IsFinite(Material.CombineDynamicFriction(Material.AVATAR_SHOES, m)), Is.True);
+            Assert.That(float.IsFinite(Material.CombineStaticFriction(Material.AVATAR_SHOES, m)), Is.True);
+            Assert.That(float.IsFinite(Material.CombineRestitution(Material.AVATAR_SHOES, m)), Is.True);
+        }
+
+        /// <summary>What a script's llSetPhysicsMaterial sends (Utils.Clamp lets NaN through) never reaches a prim's material as NaN: (float)"nan" in a script makes one.</summary>
+        [Test]
+        public void ANotANumberFromAScriptNeverReachesAPrimsMaterial()
+        {
+            JoltPrim prim = AddBox(new Vector3(100f, 128f, Ground + 0.5f), new Vector3(1f, 1f, 1f), JoltScene.AddPrimShapeFlags.FromSceneStartup);
+            prim.SetMaterial(new MaterialDesc
+            {
+                Restitution = float.NaN,
+                StaticFriction = float.NaN,
+                DynamicFriction = float.NaN,
+                Density = 1000f,
+                GravityMultiplier = float.NaN,
+                MaterialPreset = MaterialDesc.NO_PRESET
+            }, false, MaterialChanges.Friction | MaterialChanges.Restitution | MaterialChanges.GravityMultiplier);
+            Seconds(0.2f);
+
+            AssertFinite(prim.GetMaterial(), "after llSetPhysicsMaterial of NaN");
+        }
+
+        /// <summary>The probe of the review: an avatar standing on a floor whose friction is NaN is not frozen: a push is braked to a stop, and a key still walks it.</summary>
+        [Test]
+        public void AnAvatarOnAFloorOfNotANumberFrictionStillStopsAndWalks()
+        {
+            Material bad = new Material(float.NaN, float.NaN, 0.1f, 1000f);
+            AddBox(new Vector3(100f, 128f, Ground + 0.5f), new Vector3(30f, 30f, 1f), JoltScene.AddPrimShapeFlags.FromSceneStartup, bad);
+            JoltCharacter avatar = StandAvatar(MiddleBody, 100f, 128f, Ground + 1f);
+            avatar.AddForce(new Vector3(3f * MiddleBody.mass, 0f, 0f), ForceType.GlobalLinearImpulse);
+            Seconds(1.5f);
+
+            Assert.That(float.IsFinite(avatar.CarriedVelocity.X) && float.IsFinite(Where(avatar).X), Is.True, "still finite");
+            Assert.That(avatar.CarriedVelocity.X, Is.EqualTo(0f).Within(0.01f), "the push was spent");
+
+            float y0 = Where(avatar).Y;
+            avatar.Velocity = new Vector3(0f, AvatarBody.WalkSpeed(MiddleBody.hip, Hit79Gravity), 0f);
+            Seconds(1f);
+            Assert.That(Where(avatar).Y - y0, Is.GreaterThan(0.5f), "and a key still walks it (it never moved again)");
+        }
     }
 }
