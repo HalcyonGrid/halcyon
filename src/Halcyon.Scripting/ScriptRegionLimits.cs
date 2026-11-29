@@ -11,8 +11,8 @@ using LibreMetaverse;
 namespace Halcyon.Scripting
 {
     /// <summary>
-    /// What scripts of one region share to keep a loop from becoming a flood to the user server (handoff brief 105 batch S1-2): the friends cache <c>llIsFriend</c> asks, and the per-owner
-    /// allowance <c>llRequestUserKey</c> spends. One per region (scaling: per-instance state of a region process, ADR 0032 does not apply to a region), made on first use. Nothing is stored.
+    /// What scripts of one region share to keep a loop from becoming a flood to the user server (handoff brief 105 batch S1-2): the friends cache <c>llIsFriend</c> asks, the per-owner
+    /// allowance <c>llRequestUserKey</c> spends, and the allowances of script thread time <c>llSignRSA</c> and <c>llVerifyRSA</c> spend. One per region (scaling: per-instance state of a region process, ADR 0032 does not apply to a region), made on first use. Nothing is stored.
     /// </summary>
     internal sealed class ScriptRegionLimits
     {
@@ -36,6 +36,19 @@ namespace Halcyon.Scripting
         private const int MaxOwners = 4096;
 
         private readonly Dictionary<UUID, TokenBucket> m_userKeyBuckets = new Dictionary<UUID, TokenBucket>();
+
+        /// <summary>
+        /// The script thread time RSA calls may use, in milliseconds of estimated cost (<see cref="LSLSystemAPI.RsaCostMs"/>: the size of the key): an owner's allowance refills at a quarter of a second a second (a quarter of
+        /// one script thread: an honest 4096-bit signature, about 270 ms, about once a second; a 2048-bit one about seven times a second) with a burst of one second (three 4096-bit signatures); the region's
+        /// refills at half a second a second (half of the thread, however many owners) with a burst of two seconds (two owners' bursts: a third has to wait). The calls are synchronous on the script thread, which one region has.
+        /// </summary>
+        public const double RsaOwnerBurstMs = 1000;
+        public const double RsaOwnerMsPerSecond = 250;
+        public const double RsaRegionBurstMs = 2000;
+        public const double RsaRegionMsPerSecond = 500;
+
+        private readonly Dictionary<UUID, TokenBucket> m_rsaBuckets = new Dictionary<UUID, TokenBucket>();
+        private TokenBucket m_rsaRegion;
 
         private ScriptRegionLimits(Scene scene)
         {
@@ -65,6 +78,34 @@ namespace Halcyon.Scripting
                 return bucket.TryTake(nowMs);
             }
         }
+
+        /// <summary>Spends <paramref name="costMs"/> of <paramref name="owner"/>'s and the region's allowance of RSA time; false (nothing spent) when either is used up.</summary>
+        public bool TryTakeRsa(UUID owner, double costMs)
+        {
+            lock (m_rsaBuckets)
+            {
+                long nowMs = Clock();
+                m_rsaRegion ??= new TokenBucket(RsaRegionBurstMs, RsaRegionMsPerSecond, nowMs);
+                if (!m_rsaBuckets.TryGetValue(owner, out TokenBucket bucket))
+                {
+                    if (m_rsaBuckets.Count >= MaxOwners)
+                    {
+                        UUID oldest = m_rsaBuckets.OrderBy(kv => kv.Value.LastUsedMs).First().Key;
+                        m_rsaBuckets.Remove(oldest);
+                    }
+                    bucket = new TokenBucket(RsaOwnerBurstMs, RsaOwnerMsPerSecond, nowMs);
+                    m_rsaBuckets[owner] = bucket;
+                }
+                if (!bucket.TryTake(nowMs, costMs))
+                    return false;
+                if (!m_rsaRegion.TryTake(nowMs, costMs))
+                {
+                    bucket.Refund(costMs);
+                    return false;
+                }
+                return true;
+            }
+        }
     }
 
     /// <summary>A token bucket: <c>capacity</c> tokens at most, refilled at <c>perSecond</c>. Not thread safe: its owner locks.</summary>
@@ -87,15 +128,27 @@ namespace Halcyon.Scripting
 
         public bool TryTake(long nowMs)
         {
+            return TryTake(nowMs, 1.0);
+        }
+
+        /// <summary>Takes <paramref name="cost"/> tokens (a cost above the capacity is taken from a full bucket, as the bucket allows nothing larger than it is).</summary>
+        public bool TryTake(long nowMs, double cost)
+        {
             if (nowMs > m_lastMs)
             {
                 m_tokens = Math.Min(m_capacity, m_tokens + (nowMs - m_lastMs) / 1000.0 * m_perSecond);
                 m_lastMs = nowMs;
             }
-            if (m_tokens < 1.0)
+            cost = Math.Min(cost, m_capacity);
+            if (m_tokens < cost)
                 return false;
-            m_tokens -= 1.0;
+            m_tokens -= cost;
             return true;
+        }
+
+        public void Refund(double cost)
+        {
+            m_tokens = Math.Min(m_capacity, m_tokens + Math.Min(cost, m_capacity));
         }
     }
 
