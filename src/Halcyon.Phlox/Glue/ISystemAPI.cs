@@ -627,5 +627,8 @@ namespace Halcyon.Phlox.Glue
         void llMapBeacon(string regionName, Vector3 pos, LSLList options);
         string llSignRSA(string privateKey, string msg, string algorithm);
         int llVerifyRSA(string publicKey, string msg, string signature, string algorithm);
+        string llGetNotecardLineSync(string name, int line);
+        LSLList llFindNotecardTextSync(string name, string pattern, int start, int count, LSLList options);
+        string llFindNotecardTextCount(string name, string pattern, LSLList options);
     }
 }

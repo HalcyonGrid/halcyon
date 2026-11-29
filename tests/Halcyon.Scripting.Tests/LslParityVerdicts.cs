@@ -61,13 +61,12 @@ namespace Halcyon.Scripting.Tests
                 "S1-2",
                 "The small functions, the remaining Other and Object details constants (and the stubs llCollisionFilter and llGetCenterOfMass)",
                 "",
-                "llGetInventoryAcquireTime " +
-                "llFindNotecardTextCount llFindNotecardTextSync llGetNotecardLineSync",
+                "llGetInventoryAcquireTime",
                 "OBJECT_ATTACHED_SLOTS_AVAILABLE OBJECT_LOCKED OBJECT_SELECT_COUNT " +
                 "AGENT_AUTOMATED AGENT_AUTOPILOT AGENT_BY_LEGACY_NAME AGENT_BY_USERNAME " +
                 "AGENT_FLOATING_VIA_SCRIPTED_ATTACHMENT CHANGED_RENDER_MATERIAL CLICK_ACTION_DISABLED CLICK_ACTION_IGNORE DATA_RESERVED_0 " +
                 "HTTP_ACCEPT HTTP_BODY_TRUNCATED HTTP_EXTENDED_ERROR HTTP_USER_AGENT INVENTORY_SETTING " +
-                "MASK_COMBINED NAK PASS_ALWAYS PASS_IF_NOT_HANDLED PASS_NEVER PAYMENT_INFO_ON_FILE PAYMENT_INFO_USED " +
+                "MASK_COMBINED PASS_ALWAYS PASS_IF_NOT_HANDLED PASS_NEVER PAYMENT_INFO_ON_FILE PAYMENT_INFO_USED " +
                 "PERMISSION_PRIVILEGED_LAND_ACCESS PRIM_CLICK_ACTION PRIM_PROJECTOR PRIM_SCULPT_FLAG_ANIMESH PRIM_SCULPT_TYPE_MASK PRIM_SCULPT_TYPE_MESH " +
                 "STATUS_DIE_AT_NO_ENTRY VEHICLE_FLAG_BLOCK_INTERFERENCE",
                 ""),

@@ -524,6 +524,8 @@ namespace Halcyon.Phlox.Compiler
             {"REGION_FLAG_ALLOW_DIRECT_TELEPORT", new ConstantSymbol("REGION_FLAG_ALLOW_DIRECT_TELEPORT", SymbolTable.INT, "0x100000")},
             {"REGION_FLAG_RESTRICT_PUSHOBJECT", new ConstantSymbol("REGION_FLAG_RESTRICT_PUSHOBJECT", SymbolTable.INT, "0x400000")},
             {"EOF", new ConstantSymbol("EOF", SymbolTable.STRING, "\\n\\n\\n")},
+            // What the synchronous notecard functions answer for a notecard the region does not hold: a line feed, the control character NAK (21), a line feed (brief 105 batch S1-2).
+            {"NAK", new ConstantSymbol("NAK", SymbolTable.STRING, "\\n\u0015\\n")},
             {"PI", new ConstantSymbol("PI", SymbolTable.FLOAT, "3.14159274")},
             {"TWO_PI", new ConstantSymbol("TWO_PI", SymbolTable.FLOAT, "6.28318548")},
             {"PI_BY_TWO", new ConstantSymbol("PI_BY_TWO", SymbolTable.FLOAT, "1.57079637")},

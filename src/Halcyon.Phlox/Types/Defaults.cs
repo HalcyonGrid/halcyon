@@ -4229,6 +4229,27 @@ namespace Halcyon.Phlox.Types
                 ParamNames = new string[] {"public_key", "msg", "signature", "algorithm"},
                 TableIndex = 602
             }},
+            {"llGetNotecardLineSync", new FunctionSig {
+                FunctionName =  "llGetNotecardLineSync",
+                ReturnType = VarType.String,
+                ParamTypes = new VarType[] {VarType.String, VarType.Integer},
+                ParamNames = new string[] {"name", "line"},
+                TableIndex = 603
+            }},
+            {"llFindNotecardTextSync", new FunctionSig {
+                FunctionName =  "llFindNotecardTextSync",
+                ReturnType = VarType.List,
+                ParamTypes = new VarType[] {VarType.String, VarType.String, VarType.Integer, VarType.Integer, VarType.List},
+                ParamNames = new string[] {"name", "pattern", "start", "count", "options"},
+                TableIndex = 604
+            }},
+            {"llFindNotecardTextCount", new FunctionSig {
+                FunctionName =  "llFindNotecardTextCount",
+                ReturnType = VarType.Key,
+                ParamTypes = new VarType[] {VarType.String, VarType.String, VarType.List},
+                ParamNames = new string[] {"notecardname", "pattern", "options"},
+                TableIndex = 605
+            }},
      };
 	}
 }
