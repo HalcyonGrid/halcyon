@@ -76,13 +76,7 @@ namespace Halcyon.Scripting.Tests
         /// </summary>
         private static readonly string[] KnownConstantValueDifferences =
         {
-            "ESTATE_ACCESS_ALLOWED_AGENT_ADD",
-            "ESTATE_ACCESS_ALLOWED_AGENT_REMOVE",
-            "ESTATE_ACCESS_ALLOWED_GROUP_ADD",
-            "ESTATE_ACCESS_ALLOWED_GROUP_REMOVE",
-            "ESTATE_ACCESS_BANNED_AGENT_ADD",
-            "ESTATE_ACCESS_BANNED_AGENT_REMOVE",
-            "TOUCH_INVALID_FACE",
+            // None since brief 105 batch S1-2 aligned ESTATE_ACCESS_*_ADD/REMOVE and TOUCH_INVALID_FACE (compiler-output version 3).
         };
 
         private sealed class SecondLifeName

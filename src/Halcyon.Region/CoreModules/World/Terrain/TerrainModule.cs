@@ -345,15 +345,16 @@ namespace Halcyon.Region.CoreModules.World.Terrain
         /// Modify Land
         /// </summary>
         /// <param name="pos">Land-position (X,Y,0)</param>
-        /// <param name="size">The size of the brush (0=small, 1=medium, 2=large)</param>
+        /// <param name="size">The size class of the brush (0=small, 1=medium, 2=large)</param>
         /// <param name="action">0=LAND_LEVEL, 1=LAND_RAISE, 2=LAND_LOWER, 3=LAND_SMOOTH, 4=LAND_NOISE, 5=LAND_REVERT</param>
         /// <param name="agentId">UUID of script-owner</param>
-        public void ModifyTerrain(UUID user, Vector3 pos, byte size, byte action, UUID agentId)
+        /// <param name="radius">The radius of the brush in metres</param>
+        public void ModifyTerrain(UUID user, Vector3 pos, byte size, byte action, UUID agentId, float radius)
         {
             float duration = 0.25f;
             if (action == 0)
                 duration = 4.0f;
-            client_OnModifyTerrain(user, (float)pos.Z, duration, size, action, pos.Y, pos.X, pos.Y, pos.X, -1, agentId, size);
+            client_OnModifyTerrain(user, (float)pos.Z, duration, size, action, pos.Y, pos.X, pos.Y, pos.X, -1, agentId, radius);
         }
 
         /// <summary>

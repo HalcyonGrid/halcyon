@@ -5916,7 +5916,11 @@ namespace Halcyon.Scripting
             ITerrainModule tm = m_ScriptEngine.World.RequestModuleInterface<ITerrainModule>();
             if (tm != null)
             {
-                tm.ModifyTerrain(m_host.OwnerID, m_host.AbsolutePosition, (byte)brush, (byte)action, m_host.OwnerID);
+                // The brush is a size class, not a radius (brush 105 S1-2): 0 small, 1 medium, 2 large, a footprint of 2, 4 and 8 m (the wiki), so a radius of 1, 2 and 4 m. The deprecated
+                // LAND_*_BRUSH (1, 2, 3) are those numbers too: Second Life documents them as incorrect, they give a medium, a large and a large brush. A number outside is the nearest class.
+                int sizeClass = Math.Max(0, Math.Min(2, brush));
+                float radius = 1f * (1 << sizeClass);
+                tm.ModifyTerrain(m_host.OwnerID, m_host.AbsolutePosition, (byte)sizeClass, (byte)action, m_host.OwnerID, radius);
             }
         }
 
@@ -13920,21 +13924,18 @@ namespace Halcyon.Scripting
 
         public string llXorBase64StringsCorrect(string str1, string str2)
         {
+            // The decoded bytes are xored (brief 105 S1-2: it xored the text a UTF-8 reading made of them, so a byte above 0x7F was lost), the second string repeating; an empty argument leaves the
+            // first string as it was. Decoded as llXorBase64 does (LSLSystemAPI.GapText.cs).
             if (String.IsNullOrEmpty(str1) || String.IsNullOrEmpty(str2))
                 return str1;
-            string ret = String.Empty;
-            string src1 = llBase64ToString(str1);
-            string src2 = llBase64ToString(str2);
-            int c = 0;
-            for (int i = 0; i < src1.Length; i++)
+            byte[] a = DecodeBase64Prefix(str1);
+            byte[] b = DecodeBase64Prefix(str2);
+            if (b.Length > 0)
             {
-                ret += (char)(src1[i] ^ src2[c]);
-
-                c++;
-                if (c >= src2.Length)
-                    c = 0;
+                for (int i = 0; i < a.Length; i++)
+                    a[i] ^= b[i % b.Length];
             }
-            return llStringToBase64(ret);
+            return Convert.ToBase64String(a);
         }
 
         public string llHTTPRequest(string url, LSL_List parameters, string body)
@@ -15460,8 +15461,29 @@ namespace Halcyon.Scripting
             return group.GroupName;
         }
 
+        /// <summary>
+        /// A program compiled by compiler-output version 2 or older holds the old ESTATE_ACCESS_*_ADD/REMOVE numbers (0 to 5; Second Life's are the bit masks 4 to 128, brief 105 S1-2): a script saved
+        /// on such a program goes on running on it (ADR 0047), so its number is read as it was written. 4 and 5 were the ban pair and are the allow pair now, which is why this cannot be told from the
+        /// number alone. A program of the current compiler, or of none (a test's), is read as Second Life's.
+        /// </summary>
+        private int LegacyEstateAccessAction(int action)
+        {
+            if (PhloxConstants.CompilerOutputVersionOf(_thisScript == null ? null : _thisScript.Script) >= 3 || action < 0 || action > 5)
+                return action;
+            switch (action)
+            {
+                case 0: return ScriptBaseClass.ESTATE_ACCESS_ALLOWED_AGENT_ADD;
+                case 1: return ScriptBaseClass.ESTATE_ACCESS_ALLOWED_AGENT_REMOVE;
+                case 2: return ScriptBaseClass.ESTATE_ACCESS_ALLOWED_GROUP_ADD;
+                case 3: return ScriptBaseClass.ESTATE_ACCESS_ALLOWED_GROUP_REMOVE;
+                case 4: return ScriptBaseClass.ESTATE_ACCESS_BANNED_AGENT_ADD;
+                default: return ScriptBaseClass.ESTATE_ACCESS_BANNED_AGENT_REMOVE;
+            }
+        }
+
         public void llManageEstateAccess(int action, string avatarIdStr)
         {
+            action = LegacyEstateAccessAction(action);
             int delay = 0;
             int rc = 0;
 

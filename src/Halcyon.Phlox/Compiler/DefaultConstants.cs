@@ -18,7 +18,7 @@ namespace Halcyon.Phlox.Compiler
 
             {"TOUCH_INVALID_TEXCOORD",     new ConstantSymbol("TOUCH_INVALID_TEXCOORD", SymbolTable.VECTOR, "<-1.0,-1.0,0.0>")},
             {"TOUCH_INVALID_VECTOR",       new ConstantSymbol("TOUCH_INVALID_VECTOR", SymbolTable.VECTOR, "<0.0,0.0,0.0>")},
-            {"TOUCH_INVALID_FACE",         new ConstantSymbol("TOUCH_INVALID_FACE", SymbolTable.INT, "0x7FFFFFFF")},
+            {"TOUCH_INVALID_FACE",         new ConstantSymbol("TOUCH_INVALID_FACE", SymbolTable.INT, "-1")},   // Second Life's value, and what llDetectedTouchFace answers (compiler-output version 3; it was 0x7FFFFFFF)
 
 
             {"PAY_HIDE", new ConstantSymbol("PAY_HIDE", SymbolTable.INT, "-1")},
@@ -262,6 +262,10 @@ namespace Halcyon.Phlox.Compiler
             {"LAND_SMOOTH", new ConstantSymbol("LAND_SMOOTH", SymbolTable.INT, "3")},
             {"LAND_NOISE", new ConstantSymbol("LAND_NOISE", SymbolTable.INT, "4")},
             {"LAND_REVERT", new ConstantSymbol("LAND_REVERT", SymbolTable.INT, "5")},
+            // The brush size classes (Second Life's values); the three LAND_*_BRUSH below are deprecated and have values Second Life calls incorrect (1, 2, 3).
+            {"LAND_BRUSH_SMALL", new ConstantSymbol("LAND_BRUSH_SMALL", SymbolTable.INT, "0")},
+            {"LAND_BRUSH_MEDIUM", new ConstantSymbol("LAND_BRUSH_MEDIUM", SymbolTable.INT, "1")},
+            {"LAND_BRUSH_LARGE", new ConstantSymbol("LAND_BRUSH_LARGE", SymbolTable.INT, "2")},
             {"LAND_SMALL_BRUSH", new ConstantSymbol("LAND_SMALL_BRUSH", SymbolTable.INT, "1")},
             {"LAND_MEDIUM_BRUSH", new ConstantSymbol("LAND_MEDIUM_BRUSH", SymbolTable.INT, "2")},
             {"LAND_LARGE_BRUSH", new ConstantSymbol("LAND_LARGE_BRUSH", SymbolTable.INT, "3")},
@@ -674,12 +678,13 @@ namespace Halcyon.Phlox.Compiler
             {"AGENT_LIST_PARCEL_OWNER", new ConstantSymbol("AGENT_LIST_PARCEL_OWNER", SymbolTable.INT, "2")},
             {"AGENT_LIST_REGION", new ConstantSymbol("AGENT_LIST_REGION", SymbolTable.INT, "4")},
 
-            {"ESTATE_ACCESS_ALLOWED_AGENT_ADD", new ConstantSymbol("ESTATE_ACCESS_ALLOWED_AGENT_ADD", SymbolTable.INT, "0")},
-            {"ESTATE_ACCESS_ALLOWED_AGENT_REMOVE", new ConstantSymbol("ESTATE_ACCESS_ALLOWED_AGENT_REMOVE", SymbolTable.INT, "1")},
-            {"ESTATE_ACCESS_ALLOWED_GROUP_ADD", new ConstantSymbol("ESTATE_ACCESS_ALLOWED_GROUP_ADD", SymbolTable.INT, "2")},
-            {"ESTATE_ACCESS_ALLOWED_GROUP_REMOVE", new ConstantSymbol("ESTATE_ACCESS_ALLOWED_GROUP_REMOVE", SymbolTable.INT, "3")},
-            {"ESTATE_ACCESS_BANNED_AGENT_ADD", new ConstantSymbol("ESTATE_ACCESS_BANNED_AGENT_ADD", SymbolTable.INT, "4")},
-            {"ESTATE_ACCESS_BANNED_AGENT_REMOVE", new ConstantSymbol("ESTATE_ACCESS_BANNED_AGENT_REMOVE", SymbolTable.INT, "5")},
+            // Second Life's values (compiler-output version 3; versions 1 and 2 inlined 0 to 5, which llManageEstateAccess still reads for a program of those versions).
+            {"ESTATE_ACCESS_ALLOWED_AGENT_ADD", new ConstantSymbol("ESTATE_ACCESS_ALLOWED_AGENT_ADD", SymbolTable.INT, "4")},
+            {"ESTATE_ACCESS_ALLOWED_AGENT_REMOVE", new ConstantSymbol("ESTATE_ACCESS_ALLOWED_AGENT_REMOVE", SymbolTable.INT, "8")},
+            {"ESTATE_ACCESS_ALLOWED_GROUP_ADD", new ConstantSymbol("ESTATE_ACCESS_ALLOWED_GROUP_ADD", SymbolTable.INT, "16")},
+            {"ESTATE_ACCESS_ALLOWED_GROUP_REMOVE", new ConstantSymbol("ESTATE_ACCESS_ALLOWED_GROUP_REMOVE", SymbolTable.INT, "32")},
+            {"ESTATE_ACCESS_BANNED_AGENT_ADD", new ConstantSymbol("ESTATE_ACCESS_BANNED_AGENT_ADD", SymbolTable.INT, "64")},
+            {"ESTATE_ACCESS_BANNED_AGENT_REMOVE", new ConstantSymbol("ESTATE_ACCESS_BANNED_AGENT_REMOVE", SymbolTable.INT, "128")},
             {"ESTATE_ACCESS_QUERY_CAN_MANAGE", new ConstantSymbol("ESTATE_ACCESS_QUERY_CAN_MANAGE", SymbolTable.INT, "11000")},
             {"ESTATE_ACCESS_QUERY_ALLOWED_AGENT", new ConstantSymbol("ESTATE_ACCESS_QUERY_ALLOWED_AGENT", SymbolTable.INT, "11001")},
             {"ESTATE_ACCESS_QUERY_ALLOWED_GROUP", new ConstantSymbol("ESTATE_ACCESS_QUERY_ALLOWED_GROUP", SymbolTable.INT, "11002")},

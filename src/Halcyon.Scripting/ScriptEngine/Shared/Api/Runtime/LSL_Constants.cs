@@ -275,6 +275,9 @@ namespace Halcyon.Scripting.Shared.ScriptBase
         public const int LAND_SMOOTH = 3;
         public const int LAND_NOISE = 4;
         public const int LAND_REVERT = 5;
+        public const int LAND_BRUSH_SMALL = 0;
+        public const int LAND_BRUSH_MEDIUM = 1;
+        public const int LAND_BRUSH_LARGE = 2;
         public const int LAND_SMALL_BRUSH = 1;
         public const int LAND_MEDIUM_BRUSH = 2;
         public const int LAND_LARGE_BRUSH = 3;
@@ -727,14 +730,13 @@ namespace Halcyon.Scripting.Shared.ScriptBase
         public const int AGENT_LIST_PARCEL_OWNER = 2;
         public const int AGENT_LIST_REGION = 4;
 
-        // For llManageEstateAccess -- Warning, the constant values do not match SL, they should have been bit masks
-        // to permit simultaneous add/remove, but it is too late to change that
-        public const int ESTATE_ACCESS_ALLOWED_AGENT_ADD = 0;
-        public const int ESTATE_ACCESS_ALLOWED_AGENT_REMOVE = 1;
-        public const int ESTATE_ACCESS_ALLOWED_GROUP_ADD = 2;
-        public const int ESTATE_ACCESS_ALLOWED_GROUP_REMOVE = 3;
-        public const int ESTATE_ACCESS_BANNED_AGENT_ADD = 4;
-        public const int ESTATE_ACCESS_BANNED_AGENT_REMOVE = 5;
+        // For llManageEstateAccess: Second Life's bit mask values (compiler-output version 3; versions 1 and 2 inlined 0 to 5: see LSLSystemAPI.LegacyEstateAccessAction).
+        public const int ESTATE_ACCESS_ALLOWED_AGENT_ADD = 4;
+        public const int ESTATE_ACCESS_ALLOWED_AGENT_REMOVE = 8;
+        public const int ESTATE_ACCESS_ALLOWED_GROUP_ADD = 16;
+        public const int ESTATE_ACCESS_ALLOWED_GROUP_REMOVE = 32;
+        public const int ESTATE_ACCESS_BANNED_AGENT_ADD = 64;
+        public const int ESTATE_ACCESS_BANNED_AGENT_REMOVE = 128;
         /// \xrefitem lslconst "ESTATE_ACCESS_QUERY_CAN_MANAGE" ""
         /// Whether the script can manage the estate.
         public const int ESTATE_ACCESS_QUERY_CAN_MANAGE = 11000;
