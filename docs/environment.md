@@ -229,6 +229,26 @@ as it always did, leaving the region's environment as it was; a merge load does 
 (it holds no land data), so their environments are not either. A settings asset in an object's contents has an archive file extension now (`_settings.llsd`), so an archive of an object that holds one saves whole.
 An older simulator reading a new archive ignores the entry.
 
+## A region's land from a file
+
+An archive carries no parcels (the loader neither reads nor writes land data), so a test grid that needs parcels, parcel environments or the switch "parcels may override" seeds them from a JSON file named by
+`[Startup] seed_land` ([configuration.md](configuration.md)), applied once after `seed_oar` by `RegionLandSeeder` in the simulator executable. It uses the region's own land module and two **trusted** imports on
+`IExtEnvironment`, beside `ImportRegionEnvironment`: `ImportParcelEnvironment` (a parcel's environment, applied through the store's trusted path and stored as a viewer's is: source 1) and `ImportScriptOverrides`
+(the layer scripts put on an environment, on every track, without the owner, permission and throttle checks of a script). **Nothing a viewer, a script or an admin route can reach calls them**; a test holds that. A parcel
+with no environment of its own has no day to layer an override on (an override-only parcel cannot exist), so the file refuses one.
+
+```
+{ "version": 1,
+  "allowParcelEnvironment": true,                       optional: the switch
+  "regionScriptOverrides": [ { "rule": "WATER_FOG", "args": [[0.9, 0.1, 0.1], 3.0, 1.0] } ],   optional
+  "parcels": [ { "id": "UUID", "name": "...", "description": "...", "ownerId": "UUID", "groupOwned": false,
+                 "cells": [[x0, y0, x1, y1], ...],       rectangles of the 64 by 64 cells (4 m), ends included, row 0 at the south
+                 "environment": "<llsd>...</llsd>",      optional: an archive's environment entry as text
+                 "scriptOverrides": [ ... ] } ] }        optional, only with an environment
+```
+
+`rule` is the name of a constant of `EnvironmentRule`; `args` are the arguments `llSetEnvironment` takes, in order (a vector is three numbers, a rotation four). Every cell must be in exactly one parcel.
+
 ## Parcels that go
 
 A parcel's environment is keyed by the parcel's global id and goes with the parcel: removing a parcel (a join) and resetting the region's land announce it, and the row and the in-memory entry are deleted. **A parcel made by

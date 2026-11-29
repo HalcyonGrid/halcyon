@@ -254,6 +254,8 @@ namespace Halcyon
                 regionLoading,
                 // After the regions have loaded their content and before anything else can change it: the admin API starts listening in the next step.
                 new RegionSeedStartup(),
+                // Right after it: an archive carries no parcels, so a region's land is seeded from its own file, under the same conditions ([Startup] seed_land).
+                new RegionLandSeedStartup(),
                 m_adminApiStartup,
                 new ChatLogFileBackend(),
             };
