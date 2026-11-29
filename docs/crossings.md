@@ -593,6 +593,62 @@ failed `PrecheckCrossing` and forced it back a second time. A ridden object was 
 
 Stage A changed no behaviour of a crossing but the refusal above, and stage A2 none at all. The standing case (the carried speed lost on the first move in the region entered, the carry that starts from nothing, the avatar and its platform crossing separately) is stage B's design and stage C's build.
 
+## What a script loses at a crossing, and what it keeps (handoff brief 109)
+
+A crossing costs a script little in bytes or compile time (a crossed script ran 2 to 31 ms after its start was requested in a warm region process, 162 ms in the first crossing of a script into one: [Measured (stage A2)](#measured-stage-a2-2026-11-29)). The harm is in the time the script is stopped, between the snapshot of its state in the region left and its first slice in the region entered: what is addressed to the script in that time, and the time itself. `ScriptsAtACrossingTests` (`tests/Halcyon.Scripting.Tests`) lists them with **two real regions of one process, each with its own script engine, loader, scheduler and master thread**: an object with one script is started in the first, stopped as its transit begins (`StartTransit`), its state taken as the object's message takes it, the script unloaded there, and loaded in the second from the state the object carries, with the compiled program taken out of the shared disk cache so that the second region compiles it. A script reports by `llRegionSay` on channel 7; the tests read what it said and when. Nothing here needs Docker or a viewer.
+
+### What is lost today (Part 1, the 10.x fix is brief 109 Part 2.2)
+
+The tests of the losses are `[Explicit]` (the repository's convention for a known defect it lists on request: `LslParityTests`): they assert what the fix will deliver and fail today. Run them with `mise exec -- dotnet test tests/Halcyon.Scripting.Tests --filter "Name=<the test's name>"`.
+
+| What is addressed to the script after its state was taken | Test | Result today |
+| --- | --- | --- |
+| An event posted to it (a `touch_start`) | `AnEventPostedToTheScriptAfterTheSnapshotReachesItInTheRegionEntered` | **Lost**: the script in the region entered never runs the handler. The event is queued in the interpreter of the region left, which is discarded with the object. |
+| The reply to an `llHTTPRequest` it made | `AnHttpResponseThatComesAfterTheSnapshotReachesTheScriptInTheRegionEntered` | **Cancelled and lost**: unloading the script in the region left tells that region's HTTP module to stop the request (once), and a reply that came would reach nobody (no `http_response` in the region entered). |
+| A `dataserver` answer to a request outstanding at the snapshot | `ADataserverReplyOutstandingAtTheSnapshotReachesTheScriptInTheRegionEntered` | **Lost**: the unload removed the request from the region left's dataserver table, and the region entered never knew of it. |
+
+By the owner's rule of 2026-11-23 a lost reply is a bug whatever Second Life does (Second Life's behaviour is Recalled only; a check request is written for the beta grid and does not hold the build). The fix (10.x) keeps a forwarding entry in the region left for the HTTP timeout, forwards each event with a sequence number over the grid-key channel of ADR 0045 point 8, and does not cancel the requests of a script unloaded for a crossing. **The snapshot does not move**: the script still stops when its state is captured, because the object's message is the hand-over of authority (ADR 0045); running on in the region left would lose that work.
+
+**What a crossing keeps** (guards, which run in `mise run test`): the script's listens (`ListensAndTheSensorRepeatAreBackAfterACrossing`: the region entered listens on the channel again and the sensor repeat is set again), and the controls it took (`TheControlsAScriptTookAreInTheStateTheObjectCarries`: the state carries them through the protobuf of the object's message, as `OnScriptInjected` reads them).
+
+### Timers keep their time
+
+A script's timer is the third thing a crossing used to cost, and the only one that every timer script pays. The region entered counted the timer's remaining wait from the load (the interval less what the state said had passed at its capture), so the time from the capture to the load was added to every timer, and a timer that had fallen due while the script was away waited a whole interval more. Measured in the test (`ATimerKeepsItsTimeWhileTheScriptIsStopped`: interval 1.5 s, the script stopped 0.4 s after the timer was set, the region entered takes 0.6 s from the receipt to the load):
+
+| | the first `timer()` after the crossing | |
+| --- | --- | --- |
+| before (a message that carries no stopped time, which is how a neighbour of the previous minor sends one) | 2.12 s after the timer was set | late by 0.62 s: the stopped time after the capture |
+| now | **1.50 s** after the timer was set | on time |
+| a timer that fell due while the script was away (interval 1.0 s, stopped from 0.3 s, 2.5 s from the receipt to the load) | before: 0.70 s after the load; now: **at the load**, then every 1.0 s | fires once, never once for each interval that passed |
+| stopped 0.8 s before the state was taken (interval 2.0 s) | 2.00 s | the part of the stopped time that the state's own wait already counts is not counted twice |
+
+**What is carried.** The time the script was stopped is a **duration**, never a clock (no clock agrees between regions). The region left records it at the send: for an object, the object's message field 5 (`SuspendedMilliseconds`, from the suspend of its physics, which is the stop of its scripts within the scheduler's pickup of the stop); for an attachment, a new optional field 40 of the agent message, one entry for each attachment, taken as the message is written. The region entered adds its own time from the receipt of the message to the load of the script (`CrossingStop`), and takes off what the state's own wait had already counted: the script's state gained an optional field 23, the milliseconds the script had been stopped when its state was captured (0, and not written, for any other state). The timer's remaining wait is the interval less the state's wait, less that sum; a result at or below zero is "due now", and the event is queued once, as an overdue timer's is. Only the time the message is on the wire is not counted (a LAN's sub-millisecond; a timer is late by that much). The fields are optional and added in place (AGENTS.md rules 5 and 16): a message without them leaves the timer as it was. A script that sets its timer again in `state_entry`, `on_rez` or `changed(CHANGED_REGION)` replaces its timer and still has one (`ATimerTheScriptSetsAgainWhenItsRegionChangesIsOneTimerNotTwo`). The regions say, at debug level, `[CROSSING]: <item> timer of <ms> ms kept <ms> ms of the stop: <ms> ms to its first event`. A crossing inside one process (`LocalInterregionComms`) sends no message and leaves the timers as they were; so does a failed crossing (the script is re-enabled where it was, and its timer is scheduled from there).
+
+### The program is got ready as the object arrives
+
+A script's first load in a region process fetches its asset and compiles it on the region's script thread after the object has been built into the region, in series. The region now raises `OnPrepareScriptPrograms` when a crossed object is received (`Scene.IncomingCreateObject`), before the object is added, and the loader reads the programs of its scripts from its disk cache, or fetches and compiles them, at once, with no script waiting for them: the program ends in the cache of unloaded programs, which a load looks in before it looks anywhere else. A load that comes while the program is being compiled joins that compile (one compile, not two). Nothing is done for a program already loaded or recently unloaded, none for a region whose scripts are off, and at most 32 programs for one object. The object's own message is read first: the program is not guessed before the object arrives (ADR 0045 rejected a pre-warm on measurement, and this is not one).
+
+Measured with `TheFirstLoadOfACrossedScriptInARegionWithAndWithoutItsProgramGotReady` (`[Explicit]`; two regions of one process, a script of 300 functions that takes about 300 ms to compile in a warm process, the asset in the local store; five runs each, the time the region itself reports as "script running ... ms after its start was requested"):
+
+| | median | runs |
+| --- | --- | --- |
+| compile in the region, program not prepared (the object takes 50 ms to be built in) | **314 ms** | 298, 304, 314, 331, 678 |
+| prepared on receipt, the load 50 ms later | **272 ms** | 267, 267, 272, 273, 287 |
+| prepared on receipt, the load at once | 323 ms | 321, 322, 323, 324, 331 (it waits for the compile in flight: no loss) |
+| prepared on receipt, the load 400 ms later | **0.4 ms** | 0.4 in all five |
+| program on the region's disk, not prepared | 0.6 ms | 0.6, 0.6, 0.6, 0.8, 2.0 |
+| program on the region's disk, prepared | 0.4 ms | 0.4 in all five |
+
+The gain is the time between the receipt and the load, as far as the program's work goes: the 22 to 68 ms from the receipt to the add measured for the first object crossing into a region process ([above](#the-objects-transit-time-is-not-the-40-ms-pops-excess-hypothesis-refuted-for-a-warm-process)), when the program is cold; it is nothing when the program is already on the disk (a read of a few hundred microseconds). In the dev grid's log the first crossing of the 63d platform's script compiled in 23 ms: preparing it overlaps that compile (and the read of the asset) with the building of the object, and how much of the 162 ms goes is for a run of the fixture to say. An **attachment** gets no such head start (it is built into the region when the avatar's viewer completes the arrival, not when the update is received). Not measured on a grid: the first seated crossing of the 63d fixture, which shows it as `[CROSSING]: <item> script running <ms> after its start was requested`.
+
+### The cost of a script is the region's it is in
+
+`halcyon.script.execution.time` (seconds; an observable counter over one `Interlocked` total per region's engine, published by the Scripting meter; the only attribute is the region, [metrics.md](metrics.md)) counts the time slices the region's scripts ran. `TheTimeAScriptRunsCountsInTheRegionItsObjectIsInFromItsFirstSliceThereAndNoLongerInTheRegionLeft` crosses a busy script and checks that the region entered's total starts to grow with the script's first slice there and the region left's stays where it was when the script left. An operator reads from its rate how much of its scripts' time a region carries.
+
+### A process configured with two region files does not run both (the finding for Part 3)
+
+It does not start. `RegionLoaderFileSystem` reads every `*.toml` (and the older `*.xml` with no `.toml` of the same name) in the regions folder, and `LoadRegionsStartup.PostInitialize` runs `CheckRegionsForSanity` on them: for more than one region it logs `Loading more than one region per simulator is not supported`, then `Halting startup due to conflicts in region configurations`, and the process exits with code 1 (the duplicate-ID, location and port checks after it are unreachable and untested). The loop that creates the regions, and the online route's `409 too_many_regions`, are written for one region and would run several once the check goes. What a process with several regions would need that the script engine does not have today (found by reading, for Part 3 and for lifting the limit): `AsyncCommandManager` is static, and polls the HTTP and XML-RPC replies of **the first engine only** (`m_ScriptEngines[0]`), so a second region's `http_response` events would never be posted; and it offers an `http_response` to each engine in turn by local ID, which two regions can share. The code's own comment gives the physics library's thread safety as the reason for the limit, which the physics engine of 10.0 (Jolt) may no longer share. Part 3 (handing a running script over inside one process) is therefore held, as brief 109 says; and it does nothing for the dev grid or the Compose grid, which run one region to a process.
+
 ## Known limits
 
 Found by stage 63a and still open (the run state and the fly boost, the other two findings, are in "What the first measurement found"):
