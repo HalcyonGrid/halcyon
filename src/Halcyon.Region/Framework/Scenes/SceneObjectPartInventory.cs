@@ -620,8 +620,8 @@ namespace Halcyon.Region.Framework.Scenes
                 {
                     m_log.ErrorFormat(
                         "[PRIM INVENTORY]: " +
-                        "Tried to retrieve item ID {0} from prim {1}, {2} but the item does not exist in this inventory",
-                        ItemID, m_part.Name, m_part.UUID);
+                        "Tried to retrieve item ID {0} from prim {1} but the item does not exist in this inventory",
+                        ItemID, m_part.UUID);
                 }
             }
 

@@ -1,0 +1,122 @@
+== diagnostics
+== assembly
+.globals 5
+.statedef default
+kinit.g 0
+sinit.g 1
+iinit.g 2
+kinit.g 3
+linit.g 4
+halt
+.evt default/state_entry: args=0, locals=0
+sconst "bullet"
+iconst 0
+iconst 7
+iconst 1
+iconst 1
+iconst 2
+ibor
+iconst 4
+ibor
+iconst 8
+ibor
+iconst 16
+ibor
+iconst 32
+ibor
+iconst 64
+ibor
+iconst 128
+ibor
+iconst 2
+vconst <1.0,0.0,0.5>
+iconst 1
+iconst 0
+iconst 3
+rconst <0.0,0.0,0.0,1.0>
+iconst 1
+iconst 4
+vconst <10.0,0.0,0.0>
+iconst 1
+iconst 0
+iconst 5
+vconst <0.0,0.0,1.0>
+iconst 0
+iconst 7
+vconst <0.0,0.0,1.0>
+iconst 1
+fconst 3.0
+fconst 1.0
+iconst 9
+sconst "whoosh"
+fconst 1.0
+iconst 1
+iconst 10
+sconst "thud"
+fconst 0.5
+iconst 11
+vconst <1.0,1.0,0.0>
+iconst 13
+sconst "hello"
+buildlist 34
+syscall llRezObjectWithParams()
+gstore 0
+gload 0
+iconst 0
+syscall llDerezObject()
+gload 0
+iconst 1
+syscall llDerezObject()
+iadd
+gload 0
+iconst 2
+syscall llDerezObject()
+iadd
+gstore 2
+gload 0
+iconst 32
+buildlist 1
+syscall llGetObjectDetails()
+gstore 4
+ret
+.evt default/on_rez: args=1, locals=0
+syscall llGetStartString()
+gstore 1
+ret
+.evt default/collision_start: args=1, locals=0
+iconst 0
+syscall llDetectedRezzer()
+gstore 3
+ret
+== script
+version 1
+globals 5
+const 0 string "bullet"
+const 1 vector 1(3f800000) 0(00000000) 0.5(3f000000)
+const 2 rotation 0(00000000) 0(00000000) 0(00000000) 1(3f800000)
+const 3 vector 10(41200000) 0(00000000) 0(00000000)
+const 4 vector 0(00000000) 0(00000000) 1(3f800000)
+const 5 float 3(40400000)
+const 6 float 1(3f800000)
+const 7 string "whoosh"
+const 8 string "thud"
+const 9 float 0.5(3f000000)
+const 10 vector 1(3f800000) 1(3f800000) 0(00000000)
+const 11 string "hello"
+event state=0 name=state_entry type=29 args=0 locals=0 address=26
+event state=0 name=on_rez type=25 args=1 locals=0 address=336
+event state=0 name=collision_start type=7 args=1 locals=0 address=347
+bytecode 363
+  810000000078000000017400000002810000000379000000045f0b0000000009
+  0000000009000000070900000001090000000109000000021409000000041409
+  0000000814090000001014090000002014090000004014090000008014090000
+  00020c000000010900000001090000000009000000030d000000020900000001
+  09000000040c000000030900000001090000000009000000050c000000040900
+  00000009000000070c0000000409000000010a000000050a0000000609000000
+  090b000000070a000000060900000001090000000a0b000000080a0000000909
+  0000000b0c0000000a090000000d0b0000000b68000000225e0000026e070000
+  0000050000000009000000005e00000270050000000009000000015e00000270
+  0f050000000009000000025e000002700f070000000205000000000900000020
+  68000000015e0000014907000000045d5e0000026f07000000015d0900000000
+  5e0000027107000000035d
+protobuf 592 sha256 c93e2de3e393c1bad2133c71c3d81bf676e3a1d47d8a72e161f4113d9ff6ff6a

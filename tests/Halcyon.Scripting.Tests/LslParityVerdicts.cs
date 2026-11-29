@@ -71,15 +71,6 @@ namespace Halcyon.Scripting.Tests
                 "STATUS_DIE_AT_NO_ENTRY VEHICLE_FLAG_BLOCK_INTERFERENCE",
                 ""),
             new ParityGroup(
-                "S1-4",
-                "Rez and derez: llRezObjectWithParams, llGetStartString, llDerezObject, llDetectedRezzer, REZ_*, DEREZ_*, OBJECT_REZZER_KEY (SECURITY: derez)",
-                "",
-                "llRezObjectWithParams llGetStartString llDerezObject llDetectedRezzer",
-                "DEREZ_DIE DEREZ_MAKE_TEMP DEREZ_TO_INVENTORY REZ_ACCEL REZ_FLAGS REZ_FLAG_BLOCK_GRAB_OBJECT REZ_FLAG_DIE_ON_COLLIDE REZ_FLAG_DIE_ON_NOENTRY " +
-                "REZ_FLAG_NO_COLLIDE_FAMILY REZ_FLAG_NO_COLLIDE_OWNER REZ_FLAG_PHANTOM REZ_FLAG_PHYSICAL REZ_FLAG_TEMP REZ_LOCK_AXES REZ_OMEGA REZ_PARAM " +
-                "REZ_PARAM_STRING REZ_POS REZ_ROT REZ_SOUND REZ_SOUND_COLLIDE REZ_VEL OBJECT_REZZER_KEY",
-                ""),
-            new ParityGroup(
                 "S1-5",
                 "Parcel and region: PARCEL_DETAILS_*, llSetParcelForSale, llSetGroundTexture and TERRAIN_*, llGetSimStats and SIM_STAT_*",
                 "",
