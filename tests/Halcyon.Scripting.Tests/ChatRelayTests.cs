@@ -606,6 +606,7 @@ namespace Halcyon.Scripting.Tests
             Hashtable headers = new Hashtable { { "authorization", Util.GenerateHttpAuthorization(ChatProcess.GridKey) } };
             RegisteredRegions registered = _east.Scene.SurroundingRegions.Registered;
             int before = registered.Queries;
+            int refused = 0, slowed = 0;
 
             // invented neighbours: adjacent locations, each a new handle
             for (int i = 0; i < 100; i++)
@@ -614,10 +615,13 @@ namespace Halcyon.Scripting.Tests
                 message.SenderRegion = Util.RegionHandleFromLocation(1002, (uint)(999 + i % 3));
                 message.X = 1002 * 256.0 + 3;
                 message.Y = (999 + i % 3) * 256.0 + 128;
-                Assert.That(endpoint.Handle(Request(headers, Encoding.UTF8.GetString(message.ToBytes())))["int_response_code"], Is.EqualTo(403));
+                int status = (int)endpoint.Handle(Request(headers, Encoding.UTF8.GetString(message.ToBytes())))["int_response_code"];
+                if (status == 403) refused++; else if (status == 429) slowed++;
             }
 
             Assert.That(registered.Queries - before, Is.LessThanOrEqualTo(ChatRelayRules.UnknownSenderLookupsPerSecond));
+            Assert.That(refused, Is.EqualTo(ChatRelayRules.UnknownSenderLookupsPerSecond), "the lookups made were answered: the grid does not know the region (403)");
+            Assert.That(slowed, Is.EqualTo(100 - ChatRelayRules.UnknownSenderLookupsPerSecond), "the rest were turned away for the budget with the retryable code (429)");
         }
 
         // ---- type 3

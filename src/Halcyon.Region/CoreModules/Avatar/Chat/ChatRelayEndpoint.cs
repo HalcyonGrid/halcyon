@@ -90,8 +90,8 @@ namespace Halcyon.Region.CoreModules.Avatar.Chat
             if (sender == target.RegionInfo.RegionHandle || !ChatRelayRules.AreNeighbours(target.RegionInfo.RegionLocX, target.RegionInfo.RegionLocY, senderLocX, senderLocY))
                 return Refused(target, 403, "Unknown region");
 
-            if (!Registered(target, sender))
-                return Refused(target, 403, "Unknown region");
+            if (!Registered(target, sender, out bool overBudget))
+                return overBudget ? Refused(target, 429, "Slow down") : Refused(target, 403, "Unknown region");
 
             if (!Admit(target.RegionInfo.RegionHandle, sender))
                 return Refused(target, 429, "Slow down");
@@ -120,8 +120,9 @@ namespace Halcyon.Region.CoreModules.Avatar.Chat
         }
 
         /// <summary>The sender is a region the grid has registered, near this one: a neighbour already known, or one the grid's record names.</summary>
-        private bool Registered(Scene target, ulong sender)
+        private bool Registered(Scene target, ulong sender, out bool overBudget)
         {
+            overBudget = false;
             SurroundingRegionManager neighbours = target.SurroundingRegions;
             if (neighbours == null)
                 return false;
@@ -131,7 +132,10 @@ namespace Halcyon.Region.CoreModules.Avatar.Chat
             lock (_lookups)
             {
                 if (!_lookups.TryTake(_nowMilliseconds()))
+                {
+                    overBudget = true;   // not "the grid does not know it": this region did not ask (retryable)
                     return false;
+                }
             }
             RegisteredRegions registered = neighbours.Registered;
             return registered != null && registered.Resolve(sender, registered.Now()) != null;
