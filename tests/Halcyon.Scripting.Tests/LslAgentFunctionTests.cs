@@ -388,6 +388,36 @@ namespace Halcyon.Scripting.Tests
             release.Set();
         }
 
+        [Test]
+        public void ManyOwnersWithASlowUserServerHoldNoMoreThanEightThreads()
+        {
+            var release = new System.Threading.ManualResetEventSlim();
+            int started = 0;
+            // A thread each (the pool would add its own threads only slowly, which hides the count).
+            ScriptRegionLimits.For(World).Friends.Run = work => new System.Threading.Thread(() => work()) { IsBackground = true }.Start();
+            ScriptRegionLimits.For(World).Friends.Source = owner =>
+            {
+                System.Threading.Interlocked.Increment(ref started);
+                release.Wait(5000);
+                return new UUID[0];
+            };
+            now = Environment.TickCount64 + 10;   // the region's bucket of reads counts from the real clock it was made with
+            ScenePresence agent = Avatar();
+            for (int owner = 0; owner < 60; owner++)
+            {
+                SceneObjectPart host = Placed(UUID.Random());
+                Avatar(id: host.OwnerID);
+                IsFriend(host, agent.UUID);
+                if (owner % 5 == 4)
+                    now += 1_000;   // the region's allowance of reads comes back: the cap on threads is what is tested
+            }
+            System.Threading.Thread.Sleep(300);
+
+            Assert.That(started, Is.LessThanOrEqualTo(8), "fetches in flight at once, region wide");
+            Assert.That(started, Is.GreaterThan(0));
+            release.Set();
+        }
+
         // ---- llSetAgentRot
 
         private (SceneObjectPart host, UUID item) Granted(UUID granter, int mask = 16 /* PERMISSION_TRIGGER_ANIMATION */)
