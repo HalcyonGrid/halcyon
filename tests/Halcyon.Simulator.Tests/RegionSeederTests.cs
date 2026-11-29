@@ -183,6 +183,43 @@ namespace Halcyon.Simulator.Tests
             Assert.That(RegionSeeder.Problem(ConfigWith(null), 2), Is.Null, "the key is not set: two regions are not this step's business");
         }
 
+        [TestCase(1, TestName = "AMapLabRegionWithNoObjectsAtAllIsSeededOnceAndOnlyTheMarkerStopsTheSecondLoad")]
+        [TestCase(0x0b, TestName = "AMapLabRegionWithObjectsIsSeededOnceAndTheMarkerStopsTheSecondLoad")]
+        public void AMapLabRegionIsSeededOnceAndTheMarkerStopsTheSecondLoad(int labNumber)
+        {
+            // The lab's region 01 has terrain and water and no objects (handoff brief 107): the seed condition "no objects" is true before and after the load, so the marker, written only after the store, is what must stop a second load.
+            DirectoryInfo root = new DirectoryInfo(AppContext.BaseDirectory);
+            while (root != null && !File.Exists(Path.Combine(root.FullName, "Halcyon.slnx")))
+                root = root.Parent;
+            Halcyon.SeedBuilder.LabBuilt lab = Halcyon.SeedBuilder.LabBuild.Build(Halcyon.SeedBuilder.LabWorld.ByNumber(labNumber), new Halcyon.SeedBuilder.ContentFiles(Path.Combine(root.FullName, "deploy", "compose", "seed")));
+            string archive = Path.Combine(m_dir, "lab.oar");
+            Halcyon.SeedBuilder.OarWriter.Write(archive, lab.Archive);
+
+            UUID labId = lab.Region.Id;
+            Scene first = NewScene(labId, new RecordingDataStore(), out _, out _);
+            Scene second = null;
+            try
+            {
+                ((TestCommunicationsManager)first.CommsManager).Profiles.Set(new UUID("5d8a2c10-0000-4000-8000-000000ac0001"), 0);
+                Assert.That(RegionSeeder.Seed(first, archive, m_dataDir), Is.EqualTo(SeedOutcome.Seeded));
+                Assert.That(first.CountAllObjects(), Is.EqualTo(lab.Archive.Objects.Count));
+                Assert.That(first.RegionInfo.RegionSettings.WaterHeight, Is.EqualTo(lab.Water));
+                Assert.That(File.Exists(RegionSeeder.MarkerPath(m_dataDir, labId)), Is.True);
+
+                // A new process on the same data directory: the region is empty again as far as the seeder can tell (no objects for region 01, a new region's terrain), and only the marker says it was used.
+                second = NewScene(labId, new RecordingDataStore(), out _, out _);
+                Assert.That(second.CountAllObjects(), Is.EqualTo(0));
+                Assert.That(RegionSeeder.Seed(second, archive, m_dataDir), Is.EqualTo(SeedOutcome.AlreadySeeded));
+                Assert.That(second.CountAllObjects(), Is.EqualTo(0), "nothing was loaded");
+            }
+            finally
+            {
+                SceneHelper.TearDownScene(first);
+                if (second != null)
+                    SceneHelper.TearDownScene(second);
+            }
+        }
+
         [Test]
         public void AnEmptyRegionIsSeededAndTheMarkerIsWritten()
         {

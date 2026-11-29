@@ -71,7 +71,7 @@ namespace Halcyon.ContainerTests
         {
             Dictionary<string, JsonElement> services = Services();
 
-            foreach (string name in new[] { "mysql", "whip", "valkey", "userserver", "gridserver", "messagingserver", "aperture", "inventoryserver", "offlinemessages", "gridpages", "region-a", "region-b", "prometheus", "grafana" })
+            foreach (string name in new[] { "mysql", "whip", "valkey", "userserver", "gridserver", "messagingserver", "aperture", "inventoryserver", "offlinemessages", "gridpages", "region-a", "region-b", "prometheus", "grafana" }.Concat(MapLab.Services))
             {
                 Assert.That(services.ContainsKey(name), Is.True, name + " is not running.\n" + Logs());
                 Assert.That(services[name].GetProperty("Health").GetString(), Is.EqualTo("healthy"), name + "\n" + Logs(name));
@@ -91,13 +91,16 @@ namespace Halcyon.ContainerTests
             string rows = Mysql("halcyon", "SELECT regionName, locX, locY, serverPort FROM regions ORDER BY locX");
 
             Assert.That(rows, Does.Contain("Test Region A").And.Contain("Test Region B"), rows + "\n" + Logs());
+
+            // The map lab's regions (handoff brief 107) are regions of the grid like the two test regions: each is registered, at the cell of its row in deploy/compose/maplab/README.md.
+            Assert.That(int.Parse(Mysql("halcyon", "SELECT COUNT(*) FROM regions WHERE regionName LIKE 'Map Lab %'").Trim()), Is.EqualTo(MapLab.Numbers.Length), rows + "\n" + Logs());
         }
 
         [Test, Order(2)]
         public void AGridStartedWithoutTheSeedHasNoObjectsAndNoSeedWasTried()
         {
             Assert.That(Mysql("halcyon_rdb", "SELECT COUNT(*) FROM prims").Trim(), Is.EqualTo("0"), "a grid started without HALCYON_SEED has a seeded world");
-            Assert.That(Logs("region-a") + Logs("region-b"), Does.Not.Contain("[SEED]"), "a region tried to seed with no seed_oar set");
+            Assert.That(Logs("region-a") + Logs("region-b") + string.Concat(MapLab.Services.Select(s => Logs(s))), Does.Not.Contain("[SEED]"), "a region tried to seed with no seed_oar set");
         }
 
         [Test, Order(3)]

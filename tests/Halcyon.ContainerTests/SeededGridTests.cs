@@ -30,6 +30,7 @@ namespace Halcyon.ContainerTests
         private string m_composeFile;
         private string m_project;
         private JsonElement m_manifest;
+        private JsonElement m_labManifest;
         private readonly Dictionary<string, string> m_environment = new Dictionary<string, string>();
 
         [OneTimeSetUp]
@@ -39,6 +40,9 @@ namespace Halcyon.ContainerTests
             string manifest = Path.Combine(seed, "manifest.json");
             Assert.That(File.Exists(manifest), Is.True, "Not found: " + manifest + ". Run `mise run seed:build` first (`mise run test:containers` does).");
             m_manifest = JsonDocument.Parse(File.ReadAllText(manifest)).RootElement.Clone();
+            string labManifest = Path.Combine(seed, "maplab-manifest.json");
+            Assert.That(File.Exists(labManifest), Is.True, "Not found: " + labManifest + ". Run `mise run seed:build` first (`mise run test:containers` does).");
+            m_labManifest = JsonDocument.Parse(File.ReadAllText(labManifest)).RootElement.Clone();
 
             m_composeFile = Path.Combine(RepositoryRoot(), "deploy", "compose", "compose.yaml");
             m_project = "halcyon-seed-" + Guid.NewGuid().ToString("N").Substring(0, 8);
@@ -99,6 +103,43 @@ namespace Halcyon.ContainerTests
         }
 
         [Test, Order(1)]
+        public void TheMapLabRegionsHoldTheirObjectsTheirTerrainAndTheirWaterHeightAndAreRegisteredAtTheirCells()
+        {
+            // The regions of the map lab (handoff brief 107, stage 1) are services of the grid, seeded like the two test regions: what the lab's manifest says of each is in the databases.
+            JsonElement[] regions = m_labManifest.GetProperty("regions").EnumerateArray().ToArray();
+            Assert.That(regions.Select(r => r.GetProperty("number").GetString()), Is.EqualTo(MapLab.Numbers));
+
+            foreach (JsonElement region in regions)
+            {
+                string id = region.GetProperty("uuid").GetString();
+                string number = region.GetProperty("number").GetString();
+                string who = "region-lab-" + number;
+                int prims = region.GetProperty("counts").GetProperty("prims").GetInt32();
+                Assert.That(Prims(id), Is.EqualTo(prims), who + " does not hold the prims of its archive\n" + Logs(who));
+                if (prims > 0)
+                    Assert.That(Mysql("halcyon_rdb", "SELECT DISTINCT OwnerID, CreatorID FROM prims WHERE RegionUUID = '" + id + "'").Trim(), Is.EqualTo(TestAccount + "\t" + TestAccount), who);
+
+                // The plants are stored as the simulator stores them: PCode 255, 111 or 95 (the shape's own column) and the species in State.
+                int plants = region.GetProperty("counts").GetProperty("plants").GetInt32();
+                Assert.That(int.Parse(Mysql("halcyon_rdb", "SELECT COUNT(*) FROM prims WHERE RegionUUID = '" + id + "' AND PCode IN (255, 111, 95)").Trim()), Is.EqualTo(plants), who + " plants");
+
+                Assert.That(int.Parse(Mysql("halcyon_rdb", "SELECT COUNT(*) FROM terrain WHERE RegionUUID = '" + id + "'").Trim()), Is.EqualTo(1), who + " has no stored terrain");
+                Assert.That(double.Parse(Mysql("halcyon_rdb", "SELECT water_height FROM regionsettings WHERE regionUUID = '" + id + "'").Trim(), System.Globalization.CultureInfo.InvariantCulture),
+                    Is.EqualTo(region.GetProperty("waterHeight").GetDouble()), who + " water height");
+
+                // Registered in the core registry at its cell (the grid keeps locations in metres: a cell is 256 m).
+                JsonElement cell = region.GetProperty("cell");
+                string registered = Mysql("halcyon", "SELECT locX, locY FROM regions WHERE uuid = '" + id + "'").Trim();
+                Assert.That(registered, Is.EqualTo(cell.GetProperty("x").GetInt32() * 256 + "\t" + cell.GetProperty("y").GetInt32() * 256), who + " is not registered at its cell");
+            }
+
+            // The block's six are at six adjacent cells: x 1020 to 1022, y 1000 and 1001.
+            string[] block = regions.Where(r => r.GetProperty("group").GetString() == "block").Select(r => r.GetProperty("cell").GetProperty("x").GetInt32() + "," + r.GetProperty("cell").GetProperty("y").GetInt32()).OrderBy(c => c).ToArray();
+            Assert.That(block, Is.EqualTo(new[] { "1020,1000", "1020,1001", "1021,1000", "1021,1001", "1022,1000", "1022,1001" }));
+            Assert.That(regions.Single(r => r.GetProperty("number").GetString() == "01").GetProperty("counts").GetProperty("objects").GetInt32(), Is.EqualTo(0), "region 01 holds no objects at all");
+        }
+
+        [Test, Order(1)]
         public void TheWalkFieldOfRegionBIsInItsDatabaseAsTheManifestListsItWithItsHoverTextAndItsPhysicalObjects()
         {
             JsonElement field = Expected("Test Region B").GetProperty("walkField");
@@ -141,7 +182,7 @@ namespace Halcyon.ContainerTests
         [Test, Order(2)]
         public void EachRegionWroteItsMarkerAndSaidSoOnceInItsLog()
         {
-            foreach ((string service, string id) in new[] { ("region-a", RegionAId), ("region-b", RegionBId) })
+            foreach ((string service, string id) in new[] { ("region-a", RegionAId), ("region-b", RegionBId) }.Concat(m_labManifest.GetProperty("regions").EnumerateArray().Select(r => ("region-lab-" + r.GetProperty("number").GetString(), r.GetProperty("uuid").GetString()))))
             {
                 string log = Logs(service);
                 Assert.That(log, Does.Contain("[SEED]: Region ").And.Contain(" is seeded: ").And.Contain("[ARCHIVER]: Terrain loaded."), service + "\n" + log);
