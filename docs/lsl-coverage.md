@@ -296,7 +296,7 @@ The rule is the wiki's and nothing more; **every case the wiki does not allow is
 | The target was rezzed by an avatar (from an inventory, **worn from an inventory, or a worn object dropped to the ground**), or has no recorded rezzer (a build, an object from before this field) | FALSE | FALSE | FALSE |
 | The target is owned by anyone but the script's owner (sold, given, or rezzed under another owner), whoever rezzed it | FALSE | FALSE | FALSE |
 | The script's prim belongs to another owner than the target (a scripted prim sold on) | FALSE | FALSE | FALSE |
-| The target is an attachment (including one that was rezzed by this object, taken, worn and is now on the ground: **it is rezzed by the avatar who wore or dropped it, so this row's recorded-rezzer rule refuses it**) | FALSE | FALSE | FALSE |
+| The target is an attachment | FALSE | FALSE | FALSE |
 | The target (or something inside it) is not copyable | FALSE | FALSE | FALSE |
 | The target is the rezzer itself, is already gone, is being taken, is in transit between regions, or the key is not an object's (a bad string, the null key, an avatar, another region's) | FALSE | FALSE | FALSE |
 | The flag is not 0, 1 or 2 | FALSE | FALSE | FALSE |
