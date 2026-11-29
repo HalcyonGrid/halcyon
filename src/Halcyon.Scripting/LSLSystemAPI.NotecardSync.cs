@@ -304,15 +304,32 @@ namespace Halcyon.Scripting
             if (regex == null)
                 return UUID.Zero.ToString();
 
-            if (!NotecardCallAllowed("llFindNotecardTextCount"))
+            ScriptRegionLimits limits = ScriptRegionLimits.For(World);
+            UUID owner = m_host.OwnerID;
+            bool held = NotecardCache.IsCached(assetId);
+            ScriptRegionLimits.ThreadTimePayer payer = ScriptRegionLimits.ThreadTimePayer.None;
+            double reserved = NotecardSearchBudget.TotalMilliseconds;
+            if (held)
+            {
+                if (!NotecardCallAllowed("llFindNotecardTextCount"))
+                    return UUID.Zero.ToString();
+            }
+            else if (!limits.TryTakeThreadTime(owner, reserved, out payer))
+            {
+                // The count is made when the asset arrives, and charged then: until it is, the call counts at its whole budget, so that a burst of calls while the first is on its way is not all let in.
+                ScriptShoutError("llFindNotecardTextCount: too many calls, wait a moment");
                 return UUID.Zero.ToString();
+            }
 
             string reqIdentifier = UUID.Random().ToString();
             UUID tid = AsyncCommands.DataserverPlugin.RegisterRequest(m_localID, m_itemID, reqIdentifier);
 
-            if (NotecardCache.IsCached(assetId))
+            if (held)
             {
-                AsyncCommands.DataserverPlugin.DataserverReply(reqIdentifier, CountNotecardMatches(assetId, regex));
+                Stopwatch used = Stopwatch.StartNew();
+                string count = CountNotecardMatches(assetId, regex);
+                limits.ChargeThreadTime(owner, used.Elapsed.TotalMilliseconds);
+                AsyncCommands.DataserverPlugin.DataserverReply(reqIdentifier, count);
                 return tid.ToString();
             }
 
@@ -320,11 +337,15 @@ namespace Halcyon.Scripting
             {
                 if (a == null || a.Type != 7)
                 {
+                    limits.SettleThreadTime(owner, reserved, RefusedNotecardMs, payer);
                     ScriptShoutError("llFindNotecardTextCount: the notecard could not be found");
                     return;
                 }
                 NotecardCache.Cache(id, a.Data);
-                AsyncCommands.DataserverPlugin.DataserverReply(reqIdentifier, CountNotecardMatches(id, regex));
+                Stopwatch used = Stopwatch.StartNew();
+                string count = CountNotecardMatches(id, regex);
+                limits.SettleThreadTime(owner, reserved, used.Elapsed.TotalMilliseconds, payer);
+                AsyncCommands.DataserverPlugin.DataserverReply(reqIdentifier, count);
             });
             NotecardCache.CacheCheck();   // in the script engine thread, as the other notecard reads do
             return tid.ToString();
@@ -335,20 +356,10 @@ namespace Halcyon.Scripting
         /// counted (<see cref="NotecardCountMaxMatches"/>). A count that runs out of either is the count so far, with one message on the debug channel (the dataserver event still comes: a script
         /// waiting for it is not left waiting, and the wiki names no other answer).
         /// </summary>
-        private string CountNotecardMatches(UUID assetId, Regex regex)
-        {
-            Stopwatch used = Stopwatch.StartNew();
-            try
-            {
-                return CountNotecardMatchesWithinBudget(assetId, regex);
-            }
-            finally
-            {
-                ScriptRegionLimits.For(World).ChargeThreadTime(m_host.OwnerID, used.Elapsed.TotalMilliseconds);
-            }
-        }
+        /// <summary>What a count of a notecard that turned out not to be there is charged, in milliseconds.</summary>
+        private const double RefusedNotecardMs = 0.1;
 
-        private string CountNotecardMatchesWithinBudget(UUID assetId, Regex regex)
+        private string CountNotecardMatches(UUID assetId, Regex regex)
         {
             int total = 0;
             int lines = NotecardCache.GetLines(assetId);

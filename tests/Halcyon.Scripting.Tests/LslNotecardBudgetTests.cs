@@ -249,8 +249,8 @@ namespace Halcyon.Scripting.Tests
 
             Assert.That(served, Is.InRange(2, 6), "a burst of a few calls that each use their whole budget, then refused with the clock still");
             Assert.That(took, Is.LessThan(2000), "the review measured eight such calls in a row at 1336 ms and more");
-            now += 4_000;
-            Assert.That(SlowCallsUntilRefused(api, 12), Is.InRange(3, 6), "four seconds later the allowance is a second of the thread's time: about four more at 250 ms (a call admitted with a little time left may overrun it)");
+            now += 1_000;
+            Assert.That(SlowCallsUntilRefused(api, 12), Is.InRange(1, 2), "a second later the owner's cap has a quarter of a second back and the pool and the share a little more: about one more call (a call admitted with a little time left may overrun it)");
         }
 
         [Test]
