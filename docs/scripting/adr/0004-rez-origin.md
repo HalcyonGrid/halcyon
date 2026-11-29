@@ -1,8 +1,8 @@
 # 0004. Rez origin: the rezzer's key and the start string, kept with the group
 
-- Status: Proposed 2026-11-29; built in the same session (the owner has said stored-data changes are allowed on this major-revision branch, and AGENTS.md rule 5 asks for a record before a stored format changes: this is it, for the owner to accept or tighten).
+- Status: Accepted 2026-11-29 (proposed the same day); implemented 2026-11-29 and reviewed (a fresh-context security review, findings A1 to A4, fixed). The owner answered question 3 (see "Owner's answers"); AGENTS.md rule 5 asks for a record before a stored format changes and this is it.
 - Date: 2026-11-29
-- Decided by: the owner, on acceptance (handoff brief 105, batch S1-4; the design is the worker's)
+- Decided by: the owner (handoff brief 105, batch S1-4; the design is the worker's)
 - Builds on: thoosa/0001 (a new member, never a reused number), 0047 (a minor's schema script may add a nullable column last with `ALGORITHM=INSTANT`), scripting/0003 (the same place and the same rules: the root's row, a group-level element, a Thoosa group member)
 - Read with: [lsl-coverage.md](../../lsl-coverage.md#added-in-batch-s1-4-rez-and-derez-function-table-622-to-625) (every rule and the permission table)
 
@@ -32,3 +32,13 @@ Second Life lets a script rez an object with a string (`llRezObjectWithParams`, 
 1. **The storage above (two nullable binary columns in region upgrade 4, Thoosa group members 6 and 7, two group-level XML elements, `DetectVariables` member 27)?** Recommendation: **yes**: additive, unreleased, tested byte for byte against the old form.
 2. **The rezzer of a script's rez is the root key of the rezzing object (not the key of the prim whose script rezzed it)?** It is Proposed (the wiki says "the object"); the Second Life check request asks. Recommendation: **yes**: `llDerezObject` then works from any script of the rezzing linkset.
 3. **Should `DEREZ_TO_INVENTORY` survive a restart (store the item id)?** Recommendation: **no** until a scripter asks.
+
+## Owner's answers (2026-11-29)
+
+3. **`DEREZ_TO_INVENTORY` and a restart or a crossing: accepted for 10.0.** The item an object was rezzed from is **not stored**; `DEREZ_TO_INVENTORY` answers FALSE after a restart or a crossing (and for a copy), the other two flags do not need the item. May be revisited later (one more stored value, a Thoosa member and a column) if scripters ask.
+
+Questions 1 and 2 stand as recommended: the storage above, and the root key of the rezzing object as the rezzer (the Second Life check request asks whether the prim's key is meant).
+
+## Review fixes (2026-11-29)
+
+A fresh-context security review of the build found, and the build fixed: (A1) `DEREZ_TO_INVENTORY` kept the item's old permissions, so a no-transfer item or prim put into the object since the rez, or a next-owner restriction, was washed out: it now ANDs the item's base, current and next-owner permissions with what a take of the object would write (it never loosens; chosen over refusing because a legitimate derez of an object that gained a restriction still works, and the item only gets more restricted); (A2) the `REZ_OMEGA` bound is worked out the way `llTargetOmega` computes the spin for a physical and a non-physical object; (A3) an object worn from an inventory, and a worn object dropped to the ground, record the avatar as the rezzer (point 4); (A4) a copy forgets the runtime-only item id (point 6), `REZ_FLAG_PHYSICAL` honours the region's physical size limit as `llSetStatus` does, and any asset store failure is the same silent refusal.
