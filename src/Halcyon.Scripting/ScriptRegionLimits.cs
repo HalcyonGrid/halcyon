@@ -4,6 +4,7 @@ using System;
 using System.Collections.Generic;
 using System.Linq;
 using System.Runtime.CompilerServices;
+using System.Threading;
 using Halcyon.Framework;
 using Halcyon.Region.Framework.Scenes;
 using LibreMetaverse;
@@ -11,8 +12,8 @@ using LibreMetaverse;
 namespace Halcyon.Scripting
 {
     /// <summary>
-    /// What scripts of one region share to keep a loop from becoming a flood to the user server (handoff brief 105 batch S1-2): the friends cache <c>llIsFriend</c> asks, and the per-owner
-    /// allowance <c>llRequestUserKey</c> spends. One per region (scaling: per-instance state of a region process, ADR 0032 does not apply to a region), made on first use. Nothing is stored.
+    /// What scripts of one region share to keep a loop from becoming a flood to the user server (handoff brief 105 batch S1-2): the friends cache <c>llIsFriend</c> asks, the per-owner
+    /// allowance <c>llRequestUserKey</c> spends, and the allowances of script thread time <c>llSignRSA</c> and <c>llVerifyRSA</c> spend. One per region (scaling: per-instance state of a region process, ADR 0032 does not apply to a region), made on first use. Nothing is stored.
     /// </summary>
     internal sealed class ScriptRegionLimits
     {
@@ -36,6 +37,47 @@ namespace Halcyon.Scripting
         private const int MaxOwners = 4096;
 
         private readonly Dictionary<UUID, TokenBucket> m_userKeyBuckets = new Dictionary<UUID, TokenBucket>();
+
+        /// <summary>
+        /// The script thread time the heavy calls (<c>llSignRSA</c>, <c>llVerifyRSA</c>, <c>llFindNotecardTextSync</c>, <c>llFindNotecardTextCount</c>) may use, in milliseconds of the time they take:
+        /// the calls are synchronous on the script thread, which one region has. Three allowances, so that neither one owner nor a few can take the thread from the rest:
+        /// <list type="bullet">
+        /// <item>an owner's **cap**: <see cref="OwnerMsPerSecond"/> (a quarter of a thread) with a burst of <see cref="OwnerBurstMs"/> (one second of thread time);</item>
+        /// <item>an owner's **own share** of the region's: <see cref="GuaranteeMsPerSecond"/> (3 percent) with a burst of <see cref="GuaranteeBurstMs"/> (one 4096-bit call), spendable by that owner alone: an owner who asks a
+        /// little is served whatever the others do;</item>
+        /// <item>the **shared** pool of the region: <see cref="SharedMsPerSecond"/> (30 percent) with a small burst of <see cref="SharedBurstMs"/> (a stock would let a few hogs spend the whole ceiling for seconds), which an owner spends
+        /// when its own share is used up, within its cap: owners who ask for more than their share compete for it;</item>
+        /// <item>and the **ceiling** over both (below).</item>
+        /// </list>
+        /// A call is admitted when the cap and a payer have the time and charged either before (a fixed estimate: <see cref="TryTakeThreadTime"/>) or after, for the time it used
+        /// (<see cref="TryBeginThreadTime"/> and <see cref="ChargeThreadTime"/>: the balance may go below zero by one call, and the next is refused until it is back).
+        /// </summary>
+        public const double OwnerBurstMs = 1000;
+        public const double OwnerMsPerSecond = 250;
+        public const double GuaranteeBurstMs = 300;
+        public const double GuaranteeMsPerSecond = 30;
+        public const double SharedBurstMs = 300;
+        public const double SharedMsPerSecond = 300;
+
+        /// <summary>
+        /// The **ceiling** over the owners' own shares and the shared pool together (all four heavy calls): at most half a script thread, <see cref="CeilingMsPerSecond"/> with a burst of
+        /// <see cref="CeilingBurstMs"/>. An owner's own share is honoured only while the region is under it; at the ceiling every further call is refused, a first call of a new owner too.
+        /// So no number of accounts takes more than half of the thread.
+        /// </summary>
+        public const double CeilingBurstMs = 1000;
+        public const double CeilingMsPerSecond = 500;
+
+        public enum ThreadTimePayer { None, OwnShare, Shared }
+
+        private sealed class ThreadTimeOwner
+        {
+            public TokenBucket Cap;
+            public TokenBucket Share;
+        }
+
+        private readonly Dictionary<UUID, ThreadTimeOwner> m_threadTime = new Dictionary<UUID, ThreadTimeOwner>();
+        private TokenBucket m_shared;
+        private TokenBucket m_ceiling;
 
         private ScriptRegionLimits(Scene scene)
         {
@@ -65,6 +107,112 @@ namespace Halcyon.Scripting
                 return bucket.TryTake(nowMs);
             }
         }
+
+        private ThreadTimeOwner ThreadTimeOf(UUID owner, long nowMs)
+        {
+            m_shared ??= new TokenBucket(SharedBurstMs, SharedMsPerSecond, nowMs);
+            m_ceiling ??= new TokenBucket(CeilingBurstMs, CeilingMsPerSecond, nowMs);
+            if (!m_threadTime.TryGetValue(owner, out ThreadTimeOwner t))
+            {
+                if (m_threadTime.Count >= MaxOwners)
+                {
+                    UUID oldest = m_threadTime.OrderBy(kv => kv.Value.Cap.LastUsedMs).First().Key;
+                    m_threadTime.Remove(oldest);
+                }
+                t = new ThreadTimeOwner { Cap = new TokenBucket(OwnerBurstMs, OwnerMsPerSecond, nowMs), Share = new TokenBucket(GuaranteeBurstMs, GuaranteeMsPerSecond, nowMs) };
+                m_threadTime[owner] = t;
+            }
+            return t;
+        }
+
+        /// <summary>Spends <paramref name="costMs"/> of <paramref name="owner"/>'s thread time; false (nothing spent) when the owner's cap, or its own share and the shared pool, cannot pay it.</summary>
+        public bool TryTakeThreadTime(UUID owner, double costMs, out ThreadTimePayer payer)
+        {
+            lock (m_threadTime)
+            {
+                long nowMs = Clock();
+                ThreadTimeOwner t = ThreadTimeOf(owner, nowMs);
+                payer = ThreadTimePayer.None;
+                if (!t.Cap.TryTake(nowMs, costMs))
+                    return false;
+                if (t.Share.TryTake(nowMs, costMs))
+                    payer = ThreadTimePayer.OwnShare;
+                else if (m_shared.TryTake(nowMs, costMs))
+                    payer = ThreadTimePayer.Shared;
+                else
+                {
+                    t.Cap.Refund(costMs);
+                    return false;
+                }
+                if (!m_ceiling.TryTake(nowMs, costMs))
+                {
+                    t.Cap.Refund(costMs);
+                    if (payer == ThreadTimePayer.OwnShare)
+                        t.Share.Refund(costMs);
+                    else
+                        m_shared.Refund(costMs);
+                    payer = ThreadTimePayer.None;
+                    return false;
+                }
+                return true;
+            }
+        }
+
+        /// <summary>Gives back what <see cref="TryTakeThreadTime"/> took, for a call that did nothing.</summary>
+        public void RefundThreadTime(UUID owner, double costMs, ThreadTimePayer payer)
+        {
+            lock (m_threadTime)
+            {
+                if (!m_threadTime.TryGetValue(owner, out ThreadTimeOwner t))
+                    return;
+                t.Cap.Refund(costMs);
+                if (payer == ThreadTimePayer.OwnShare)
+                    t.Share.Refund(costMs);
+                else if (payer == ThreadTimePayer.Shared)
+                    m_shared.Refund(costMs);
+                m_ceiling.Refund(costMs);
+            }
+        }
+
+        /// <summary>
+        /// Settles a call that was charged <paramref name="reservedMs"/> up front (<see cref="TryTakeThreadTime"/>) with the time it really took: the difference is given back, or charged on top (the balance may go
+        /// into debt, which refuses the owner's next calls until it is paid).
+        /// </summary>
+        public void SettleThreadTime(UUID owner, double reservedMs, double usedMs, ThreadTimePayer payer)
+        {
+            double difference = reservedMs - usedMs;
+            if (difference > 0)
+                RefundThreadTime(owner, difference, payer);
+            else if (difference < 0)
+                ChargeThreadTime(owner, -difference);
+        }
+
+        /// <summary>True when <paramref name="owner"/> has thread time to spend (a positive balance in its cap and in its own share or the shared pool): the call that follows is charged for what it uses.</summary>
+        public bool TryBeginThreadTime(UUID owner)
+        {
+            lock (m_threadTime)
+            {
+                long nowMs = Clock();
+                ThreadTimeOwner t = ThreadTimeOf(owner, nowMs);
+                return t.Cap.Available(nowMs) > 0 && m_ceiling.Available(nowMs) > 0 && (t.Share.Available(nowMs) > 0 || m_shared.Available(nowMs) > 0);
+            }
+        }
+
+        /// <summary>Charges <paramref name="owner"/> the time a call used: against its cap, and against its own share while that has any, else against the shared pool.</summary>
+        public void ChargeThreadTime(UUID owner, double usedMs)
+        {
+            lock (m_threadTime)
+            {
+                long nowMs = Clock();
+                ThreadTimeOwner t = ThreadTimeOf(owner, nowMs);
+                t.Cap.Debit(nowMs, usedMs);
+                if (t.Share.Available(nowMs) > 0)
+                    t.Share.Debit(nowMs, usedMs);
+                else
+                    m_shared.Debit(nowMs, usedMs);
+                m_ceiling.Debit(nowMs, usedMs);
+            }
+        }
     }
 
     /// <summary>A token bucket: <c>capacity</c> tokens at most, refilled at <c>perSecond</c>. Not thread safe: its owner locks.</summary>
@@ -87,15 +235,45 @@ namespace Halcyon.Scripting
 
         public bool TryTake(long nowMs)
         {
+            return TryTake(nowMs, 1.0);
+        }
+
+        /// <summary>Takes <paramref name="cost"/> tokens (a cost above the capacity is taken from a full bucket, as the bucket allows nothing larger than it is).</summary>
+        public bool TryTake(long nowMs, double cost)
+        {
             if (nowMs > m_lastMs)
             {
                 m_tokens = Math.Min(m_capacity, m_tokens + (nowMs - m_lastMs) / 1000.0 * m_perSecond);
                 m_lastMs = nowMs;
             }
-            if (m_tokens < 1.0)
+            cost = Math.Min(cost, m_capacity);
+            if (m_tokens < cost)
                 return false;
-            m_tokens -= 1.0;
+            m_tokens -= cost;
             return true;
+        }
+
+        /// <summary>The tokens now (after the refill); negative when a debit left it in debt.</summary>
+        public double Available(long nowMs)
+        {
+            if (nowMs > m_lastMs)
+            {
+                m_tokens = Math.Min(m_capacity, m_tokens + (nowMs - m_lastMs) / 1000.0 * m_perSecond);
+                m_lastMs = nowMs;
+            }
+            return m_tokens;
+        }
+
+        /// <summary>Takes what was used, whatever is left: the bucket may go into debt, by at most its capacity, and is refused until it is out of it.</summary>
+        public void Debit(long nowMs, double amount)
+        {
+            Available(nowMs);
+            m_tokens = Math.Max(-m_capacity, m_tokens - amount);
+        }
+
+        public void Refund(double cost)
+        {
+            m_tokens = Math.Min(m_capacity, m_tokens + Math.Min(cost, m_capacity));
         }
     }
 
@@ -103,12 +281,24 @@ namespace Halcyon.Scripting
     /// The friends of script owners, for <c>llIsFriend</c>: one list per owner, kept <see cref="LifetimeMs"/> (so a friendship made or ended shows to scripts within that, in this region), asked of the
     /// user server by one caller at a time per owner, at most <see cref="QueriesPerSecond"/> times a second for the whole region; what cannot be asked is answered from the last list, or with no
     /// friends when there is none. A user server that fails is not asked again for <see cref="FailureBackoffMs"/>.
+    /// <para>
+    /// **A call never waits for the user server** (the independent review of batch S1-2, finding B3: the question is a synchronous XML-RPC call, and the script thread is the region's only one): a
+    /// list that is missing or stale is asked for on a pool thread (<see cref="Run"/>), and the call answers from what the cache holds at that moment: the stale list while it is refreshed, or no friends
+    /// when no list has ever been read (the first call of an owner after the region started, or after the cache let the owner go), so a friend is answered FALSE by that call and TRUE by the next
+    /// after the list arrived (the user server's own time, a few milliseconds when it is well).
+    /// </para>
     /// </summary>
     internal sealed class ScriptFriendsCache
     {
         public const long LifetimeMs = 30_000;
         public const long FailureBackoffMs = 10_000;
         public const int QueriesPerSecond = 5;
+
+        /// <summary>The most questions to the user server in flight at once, for the whole region: each holds a pool thread until the user server answers (or gives up), so a slow one cannot take the pool.</summary>
+        public const int MaxConcurrentQueries = 8;
+
+        /// <summary>A question to the user server that has not come back in this long is given up on (the next call may ask again); the call itself has a limit of its own, this is the cache's.</summary>
+        public const long GiveUpMs = 60_000;
         private const int MaxOwners = 2048;
 
         private sealed class Entry
@@ -116,15 +306,25 @@ namespace Halcyon.Scripting
             public HashSet<UUID> Friends;       // null until a list was read
             public long ReadAtMs;
             public long RetryAfterMs;
-            public readonly object Refresh = new object();   // one query for an owner at a time
+            public bool Refreshing;             // one query for an owner at a time
+            public long RefreshStartedMs;
         }
 
         private readonly Func<long> m_clock;
         private readonly Dictionary<UUID, Entry> m_entries = new Dictionary<UUID, Entry>();
         private readonly TokenBucket m_queries;
+        private int m_inFlight;
 
         /// <summary>Where a list comes from: the user server, and a test's own.</summary>
         public Func<UUID, IEnumerable<UUID>> Source;
+
+        /// <summary>Where a query runs: on a pool thread (<see cref="OnThreadPool"/>), and in a test, where it may run on the spot.</summary>
+        public Action<Action> Run = OnThreadPool;
+
+        public static void OnThreadPool(Action work)
+        {
+            ThreadPool.UnsafeQueueUserWorkItem(_ => work(), null);
+        }
 
         public ScriptFriendsCache(Func<long> clock, Func<UUID, IEnumerable<UUID>> source)
         {
@@ -136,23 +336,73 @@ namespace Halcyon.Scripting
         public bool IsFriend(UUID owner, UUID other)
         {
             Entry entry = EntryFor(owner);
-            lock (entry.Refresh)
+            long now = m_clock();
+            bool start = false;
+            lock (entry)
             {
-                long now = m_clock();
                 bool fresh = entry.Friends != null && now - entry.ReadAtMs < LifetimeMs;
-                if (!fresh && now >= entry.RetryAfterMs && TakeQuery(now))
+                bool busy = entry.Refreshing && now - entry.RefreshStartedMs < GiveUpMs;
+                if (!fresh && !busy && now >= entry.RetryAfterMs)
                 {
-                    try
+                    // The place among the fetches in flight is taken in one step (the count and the cap are not looked at apart), and given back when the region's allowance of reads says no.
+                    if (Interlocked.Increment(ref m_inFlight) <= MaxConcurrentQueries && TakeQuery(now))
                     {
-                        entry.Friends = new HashSet<UUID>(Source(owner) ?? Enumerable.Empty<UUID>());
-                        entry.ReadAtMs = now;
+                        entry.Refreshing = true;
+                        entry.RefreshStartedMs = now;
+                        start = true;
                     }
-                    catch (Exception)
+                    else
                     {
-                        entry.RetryAfterMs = now + FailureBackoffMs;   // the stale list (if any) stands
+                        Interlocked.Decrement(ref m_inFlight);
                     }
                 }
+            }
+
+            if (start)
+            {
+                try
+                {
+                    Run(() => Refresh(entry, owner, now));
+                }
+                catch (Exception)
+                {
+                    Finish(entry, null, now);   // the pool would not take it: as a failure
+                }
+            }
+
+            lock (entry)
                 return entry.Friends != null && entry.Friends.Contains(other);
+        }
+
+        private void Refresh(Entry entry, UUID owner, long startedMs)
+        {
+            HashSet<UUID> list = null;
+            try
+            {
+                list = new HashSet<UUID>(Source(owner) ?? Enumerable.Empty<UUID>());
+            }
+            catch (Exception)
+            {
+                // a failure: the stale list (if any) stands and the user server is left alone for a while
+            }
+            Finish(entry, list, startedMs);
+        }
+
+        private void Finish(Entry entry, HashSet<UUID> list, long startedMs)
+        {
+            Interlocked.Decrement(ref m_inFlight);
+            lock (entry)
+            {
+                entry.Refreshing = false;
+                if (list != null)
+                {
+                    entry.Friends = list;
+                    entry.ReadAtMs = startedMs;
+                }
+                else
+                {
+                    entry.RetryAfterMs = startedMs + FailureBackoffMs;
+                }
             }
         }
 

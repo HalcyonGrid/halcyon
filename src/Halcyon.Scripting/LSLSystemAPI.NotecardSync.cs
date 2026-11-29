@@ -20,7 +20,7 @@ namespace Halcyon.Scripting
     /// The synchronous two answer from the notecard text the script engine already holds (<see cref="NotecardCache"/>, filled by <c>llGetNotecardLine</c> and <c>llGetNumberOfNotecardLines</c>, kept
     /// 60 seconds: this adds no cache, AGENTS.md rule 7) and say <c>NAK</c> for a notecard it does not hold, as the wiki says Second Life does: a script is to fall back to the dataserver
     /// functions. A notecard that does not exist is an error on the debug channel (a fixed phrase, never the notecard's name) and <c>NAK</c>. The search is a regular expression of the
-    /// wiki's cheat sheet, bounded in size and in time. The wiki lists no forced delay for any of them.
+    /// wiki's cheat sheet, bounded in size and in time: the pattern at 1024 code points, **one budget of 250 ms for the whole call** (read after every match, a match given the time that remains; the review of the batch found the budget was read only between lines) and, for a count, at most 100,000 matches. The wiki lists no forced delay for any of them.
     /// </summary>
     public partial class LSLSystemAPI
     {
@@ -31,7 +31,12 @@ namespace Halcyon.Scripting
         private const int NotecardSearchMaxMatches = 64;
 
         private const int NotecardPatternCodePoints = 1024;
-        private static readonly TimeSpan NotecardSearchBudget = TimeSpan.FromMilliseconds(250);
+        /// <summary>The time one search call may take (a test sets a shorter one).</summary>
+        internal TimeSpan NotecardSearchBudget { get; set; } = TimeSpan.FromMilliseconds(250);
+
+        /// <summary>The most matches <c>llFindNotecardTextCount</c> counts (a test sets a smaller one).</summary>
+        internal int NotecardCountMaxMatches { get; set; } = 100_000;
+
         private static readonly TimeSpan NotecardPatternTimeout = TimeSpan.FromMilliseconds(50);
 
         /// <summary>The asset of a notecard in this prim named by its name or given as a key; zero (with the error) when there is none.</summary>
@@ -166,42 +171,105 @@ namespace Halcyon.Scripting
         }
 
         /// <summary>
-        /// The matches of the pattern in every line of a held notecard, as (row, column, length) in order: rows from 0 as <c>llGetNotecardLine</c> counts, columns and lengths in code points. A search that
-        /// takes longer than the budget stops with what it has found and says so. Stops at <paramref name="limit"/> matches.
+        /// Gives a regular expression the time that remains of a call's budget. A match is stopped at the end of the budget, never later: the pattern's own limit (<see cref="NotecardPatternTimeout"/>)
+        /// is the most one match gets, and as the budget runs low the expression is made again with the time that is left (the library fixes a limit when the expression is made).
+        /// </summary>
+        private sealed class DeadlineMatcher
+        {
+            private readonly string m_pattern;
+            private readonly RegexOptions m_options;
+            private readonly Stopwatch m_clock;
+            private readonly TimeSpan m_budget;
+            private Regex m_regex;
+
+            public DeadlineMatcher(Regex regex, Stopwatch clock, TimeSpan budget)
+            {
+                m_regex = regex;
+                m_pattern = regex.ToString();
+                m_options = regex.Options;
+                m_clock = clock;
+                m_budget = budget;
+                LimitMs = (int)regex.MatchTimeout.TotalMilliseconds;
+            }
+
+            /// <summary>The limit of the match that is running, in milliseconds: the pattern's own while the budget is ample, the time that is left after.</summary>
+            public int LimitMs { get; private set; }
+
+            public bool Expired { get { return m_clock.Elapsed >= m_budget; } }
+
+            /// <summary>The first match at or after <paramref name="start"/>; throws <see cref="RegexMatchTimeoutException"/> at the match's limit.</summary>
+            public Match Next(string text, int start)
+            {
+                int want = (int)Math.Min(NotecardPatternTimeout.TotalMilliseconds, Math.Max(1.0, Math.Ceiling((m_budget - m_clock.Elapsed).TotalMilliseconds)));
+                if (want < LimitMs - 4 || (want == 1 && LimitMs > 1))
+                {
+                    m_regex = new Regex(m_pattern, m_options, TimeSpan.FromMilliseconds(want));
+                    LimitMs = want;
+                }
+                return m_regex.Match(text, start);
+            }
+        }
+
+        /// <summary>Where the next match is looked for after <paramref name="m"/>: at its end, or one character on when it was empty (what the library's own enumeration does).</summary>
+        private static int After(Match m)
+        {
+            return m.Length == 0 ? m.Index + 1 : m.Index + m.Length;
+        }
+
+        /// <summary>
+        /// The matches of the pattern in every line of a held notecard, as (row, column, length) in order: rows from 0 as <c>llGetNotecardLine</c> counts, columns and lengths in code points. The call has
+        /// one budget (<see cref="NotecardSearchBudget"/>) for the whole of it, read after every match, matches skipped included: a search that takes longer stops with what it has found and says so.
+        /// Stops at <paramref name="limit"/> matches.
         /// </summary>
         private List<int> SearchNotecard(string function, UUID assetId, Regex regex, int skip, int limit)
         {
             List<int> found = new List<int>();
             int lines = NotecardCache.GetLines(assetId);
             Stopwatch clock = Stopwatch.StartNew();
+            DeadlineMatcher matcher = new DeadlineMatcher(regex, clock, NotecardSearchBudget);
             int seen = 0;
             try
             {
                 for (int row = 0; row < lines && found.Count / 3 < limit; row++)
                 {
                     string text = NotecardCache.GetLine(assetId, row, 0, int.MaxValue / 2);
-                    foreach (Match m in regex.Matches(text))
+                    int pos = 0;
+                    while (pos <= text.Length && found.Count / 3 < limit)
                     {
+                        if (matcher.Expired)
+                        {
+                            ScriptShoutError(function + ": the search took too long");
+                            return found;
+                        }
+                        Match m = matcher.Next(text, pos);
+                        if (!m.Success)
+                            break;
+                        pos = After(m);
                         if (seen++ < skip)
                             continue;
                         found.Add(row);
                         found.Add(LslText.CodePointsBefore(text, m.Index));
                         found.Add(LslText.CodePointsBefore(m.Value, m.Value.Length));
-                        if (found.Count / 3 >= limit)
-                            break;
-                    }
-                    if (clock.Elapsed > NotecardSearchBudget)
-                    {
-                        ScriptShoutError(function + ": the search took too long");
-                        break;
                     }
                 }
             }
             catch (RegexMatchTimeoutException)
             {
-                ScriptShoutError(function + ": the pattern took too long");
+                ScriptShoutError(function + (matcher.LimitMs >= NotecardPatternTimeout.TotalMilliseconds ? ": the pattern took too long" : ": the search took too long"));
             }
             return found;
+        }
+
+        /// <summary>
+        /// Whether the owner has script thread time for a search (the allowances of <see cref="ScriptRegionLimits"/>: a cap per owner, an own share, the region's shared pool): a search is charged the time it
+        /// used, so ordinary searches of a short notecard are never held back and a loop of long ones is. When not: one message and the caller answers as for an error (an empty list, NULL_KEY).
+        /// </summary>
+        private bool NotecardCallAllowed(string function)
+        {
+            if (ScriptRegionLimits.For(World).TryBeginThreadTime(m_host.OwnerID))
+                return true;
+            ScriptShoutError(function + ": too many calls, wait a moment");
+            return false;
         }
 
         public LSL_List llFindNotecardTextSync(string name, string pattern, int start, int count, LSL_List options)
@@ -214,7 +282,12 @@ namespace Halcyon.Scripting
             if (regex == null || count <= 0)
                 return new LSL_List();
 
+            if (!NotecardCallAllowed("llFindNotecardTextSync"))
+                return new LSL_List();
+
+            Stopwatch used = Stopwatch.StartNew();
             List<int> found = SearchNotecard("llFindNotecardTextSync", assetId, regex, Math.Max(0, start), Math.Min(count, NotecardSearchMaxMatches));
+            ScriptRegionLimits.For(World).ChargeThreadTime(m_host.OwnerID, used.Elapsed.TotalMilliseconds);
             return new LSL_List(found.ConvertAll(v => (object)v));
         }
 
@@ -231,12 +304,32 @@ namespace Halcyon.Scripting
             if (regex == null)
                 return UUID.Zero.ToString();
 
+            ScriptRegionLimits limits = ScriptRegionLimits.For(World);
+            UUID owner = m_host.OwnerID;
+            bool held = NotecardCache.IsCached(assetId);
+            ScriptRegionLimits.ThreadTimePayer payer = ScriptRegionLimits.ThreadTimePayer.None;
+            double reserved = NotecardSearchBudget.TotalMilliseconds;
+            if (held)
+            {
+                if (!NotecardCallAllowed("llFindNotecardTextCount"))
+                    return UUID.Zero.ToString();
+            }
+            else if (!limits.TryTakeThreadTime(owner, reserved, out payer))
+            {
+                // The count is made when the asset arrives, and charged then: until it is, the call counts at its whole budget, so that a burst of calls while the first is on its way is not all let in.
+                ScriptShoutError("llFindNotecardTextCount: too many calls, wait a moment");
+                return UUID.Zero.ToString();
+            }
+
             string reqIdentifier = UUID.Random().ToString();
             UUID tid = AsyncCommands.DataserverPlugin.RegisterRequest(m_localID, m_itemID, reqIdentifier);
 
-            if (NotecardCache.IsCached(assetId))
+            if (held)
             {
-                AsyncCommands.DataserverPlugin.DataserverReply(reqIdentifier, CountNotecardMatches(assetId, regex));
+                Stopwatch used = Stopwatch.StartNew();
+                string count = CountNotecardMatches(assetId, regex);
+                limits.ChargeThreadTime(owner, used.Elapsed.TotalMilliseconds);
+                AsyncCommands.DataserverPlugin.DataserverReply(reqIdentifier, count);
                 return tid.ToString();
             }
 
@@ -244,29 +337,63 @@ namespace Halcyon.Scripting
             {
                 if (a == null || a.Type != 7)
                 {
+                    limits.SettleThreadTime(owner, reserved, RefusedNotecardMs, payer);
                     ScriptShoutError("llFindNotecardTextCount: the notecard could not be found");
                     return;
                 }
                 NotecardCache.Cache(id, a.Data);
-                AsyncCommands.DataserverPlugin.DataserverReply(reqIdentifier, CountNotecardMatches(id, regex));
+                Stopwatch used = Stopwatch.StartNew();
+                string count = CountNotecardMatches(id, regex);
+                limits.SettleThreadTime(owner, reserved, used.Elapsed.TotalMilliseconds, payer);
+                AsyncCommands.DataserverPlugin.DataserverReply(reqIdentifier, count);
             });
             NotecardCache.CacheCheck();   // in the script engine thread, as the other notecard reads do
             return tid.ToString();
         }
+
+        /// <summary>
+        /// The number of matches in the whole notecard, counted one match at a time under the call's one budget (<see cref="NotecardSearchBudget"/>, read after every match) and a cap on the matches
+        /// counted (<see cref="NotecardCountMaxMatches"/>). A count that runs out of either is the count so far, with one message on the debug channel (the dataserver event still comes: a script
+        /// waiting for it is not left waiting, and the wiki names no other answer).
+        /// </summary>
+        /// <summary>What a count of a notecard that turned out not to be there is charged, in milliseconds.</summary>
+        private const double RefusedNotecardMs = 0.1;
 
         private string CountNotecardMatches(UUID assetId, Regex regex)
         {
             int total = 0;
             int lines = NotecardCache.GetLines(assetId);
             Stopwatch clock = Stopwatch.StartNew();
+            DeadlineMatcher matcher = new DeadlineMatcher(regex, clock, NotecardSearchBudget);
             try
             {
-                for (int row = 0; row < lines && clock.Elapsed <= NotecardSearchBudget; row++)
-                    total += regex.Matches(NotecardCache.GetLine(assetId, row, 0, int.MaxValue / 2)).Count;
+                for (int row = 0; row < lines; row++)
+                {
+                    string text = NotecardCache.GetLine(assetId, row, 0, int.MaxValue / 2);
+                    int pos = 0;
+                    while (pos <= text.Length)
+                    {
+                        if (matcher.Expired)
+                        {
+                            ScriptShoutError("llFindNotecardTextCount: the search took too long, the count is partial");
+                            return total.ToString(CultureInfo.InvariantCulture);
+                        }
+                        Match m = matcher.Next(text, pos);
+                        if (!m.Success)
+                            break;
+                        if (total >= NotecardCountMaxMatches)
+                        {
+                            ScriptShoutError("llFindNotecardTextCount: too many matches, the count stops at " + NotecardCountMaxMatches.ToString(CultureInfo.InvariantCulture));
+                            return total.ToString(CultureInfo.InvariantCulture);
+                        }
+                        total++;
+                        pos = After(m);
+                    }
+                }
             }
             catch (RegexMatchTimeoutException)
             {
-                ScriptShoutError("llFindNotecardTextCount: the pattern took too long");
+                ScriptShoutError("llFindNotecardTextCount: " + (matcher.LimitMs >= NotecardPatternTimeout.TotalMilliseconds ? "the pattern took too long" : "the search took too long") + ", the count is partial");
             }
             return total.ToString(CultureInfo.InvariantCulture);
         }

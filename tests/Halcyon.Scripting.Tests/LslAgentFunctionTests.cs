@@ -27,6 +27,7 @@ namespace Halcyon.Scripting.Tests
         {
             now = 1_000_000;
             ScriptRegionLimits.For(World).Clock = () => now;
+            ScriptRegionLimits.For(World).Friends.Run = work => work();   // the friends list is read on the spot, so a test sees the answer of the call that asked; the tests of a slow user server use the pool
         }
 
         private ScenePresence Avatar(string first = "Ava", string last = "Tar", MockClientAPI client = null, UUID? id = null)
@@ -331,6 +332,119 @@ namespace Halcyon.Scripting.Tests
             Assert.That(calls, Is.EqualTo(afterFailure), "no hammering a server that is down");
         }
 
+        [Test]
+        public void ASlowUserServerNeverBlocksTheCallAndAMissIsFalseUntilTheListArrives()
+        {
+            Avatar(id: Owner);
+            ScenePresence friend = Avatar();
+            var release = new System.Threading.ManualResetEventSlim();
+            int started = 0;
+            ScriptRegionLimits.For(World).Friends.Run = ScriptFriendsCache.OnThreadPool;
+            ScriptRegionLimits.For(World).Friends.Source = owner =>
+            {
+                System.Threading.Interlocked.Increment(ref started);
+                release.Wait(3000);
+                return new[] { friend.UUID };
+            };
+            SceneObjectPart host = Placed();
+
+            var clock = System.Diagnostics.Stopwatch.StartNew();
+            int first = IsFriend(host, friend.UUID);
+            long took = clock.ElapsedMilliseconds;
+            for (int i = 0; i < 100; i++)
+                IsFriend(host, friend.UUID);
+
+            Assert.That(took, Is.LessThan(300), "the engine thread never waits for the user server");
+            Assert.That(clock.ElapsedMilliseconds, Is.LessThan(500), "nor do the calls while the list is on its way");
+            Assert.That(first, Is.Zero, "a list that has never been read answers FALSE");
+            Assert.That(started, Is.LessThanOrEqualTo(1), "one question to the user server at a time");
+
+            release.Set();
+            Assert.That(System.Threading.SpinWait.SpinUntil(() => IsFriend(host, friend.UUID) == 1, 5000), Is.True, "the next call after the list arrived answers from it");
+        }
+
+        [Test]
+        public void ASlowUserServerLeavesTheStaleListInForceWhileItRefreshes()
+        {
+            Avatar(id: Owner);
+            ScenePresence friend = Avatar();
+            var release = new System.Threading.ManualResetEventSlim();
+            bool slow = false;
+            ScriptRegionLimits.For(World).Friends.Run = ScriptFriendsCache.OnThreadPool;
+            ScriptRegionLimits.For(World).Friends.Source = owner =>
+            {
+                if (slow)
+                    release.Wait(3000);
+                return new[] { friend.UUID };
+            };
+            SceneObjectPart host = Placed();
+            Assert.That(System.Threading.SpinWait.SpinUntil(() => IsFriend(host, friend.UUID) == 1, 5000), Is.True, "the first list");
+
+            slow = true;
+            now += ScriptFriendsCache.LifetimeMs + 1;
+            var clock = System.Diagnostics.Stopwatch.StartNew();
+            Assert.That(IsFriend(host, friend.UUID), Is.EqualTo(1), "the stale list answers while the new one is fetched");
+            Assert.That(clock.ElapsedMilliseconds, Is.LessThan(300));
+            release.Set();
+        }
+
+        [Test]
+        public void ManyOwnersWithASlowUserServerHoldNoMoreThanEightThreads()
+        {
+            var release = new System.Threading.ManualResetEventSlim();
+            int started = 0;
+            // A thread each (the pool would add its own threads only slowly, which hides the count).
+            ScriptRegionLimits.For(World).Friends.Run = work => new System.Threading.Thread(() => work()) { IsBackground = true }.Start();
+            ScriptRegionLimits.For(World).Friends.Source = owner =>
+            {
+                System.Threading.Interlocked.Increment(ref started);
+                release.Wait(5000);
+                return new UUID[0];
+            };
+            now = Environment.TickCount64 + 10;   // the region's bucket of reads counts from the real clock it was made with
+            ScenePresence agent = Avatar();
+            for (int owner = 0; owner < 60; owner++)
+            {
+                SceneObjectPart host = Placed(UUID.Random());
+                Avatar(id: host.OwnerID);
+                IsFriend(host, agent.UUID);
+                if (owner % 5 == 4)
+                    now += 1_000;   // the region's allowance of reads comes back: the cap on threads is what is tested
+            }
+            System.Threading.Thread.Sleep(300);
+
+            Assert.That(started, Is.LessThanOrEqualTo(8), "fetches in flight at once, region wide");
+            Assert.That(started, Is.GreaterThan(0));
+            release.Set();
+        }
+
+        [Test]
+        public void TheCapOnFetchesInFlightHoldsWhenOwnersAskAtTheSameTime()
+        {
+            var release = new System.Threading.ManualResetEventSlim();
+            int started = 0;
+            ScriptRegionLimits.For(World).Friends.Run = work => new System.Threading.Thread(() => work()) { IsBackground = true }.Start();
+            ScriptRegionLimits.For(World).Friends.Source = owner =>
+            {
+                System.Threading.Interlocked.Increment(ref started);
+                release.Wait(5000);
+                return new UUID[0];
+            };
+            UUID agent = UUID.Random();
+            var owners = Enumerable.Range(0, 200).Select(_ => UUID.Random()).ToList();
+            long start = Environment.TickCount64 + 10;
+            long ticks = 0;
+            ScriptRegionLimits.For(World).Clock = () => start + System.Threading.Interlocked.Add(ref ticks, 1000);   // every look at the clock is a second later: the region's allowance of reads is never the limit
+
+            ScriptFriendsCache cache = ScriptRegionLimits.For(World).Friends;
+            System.Threading.Tasks.Parallel.ForEach(owners, new System.Threading.Tasks.ParallelOptions { MaxDegreeOfParallelism = 16 }, owner => cache.IsFriend(owner, agent));
+            System.Threading.Thread.Sleep(300);
+
+            Assert.That(started, Is.LessThanOrEqualTo(8), "checked and counted in one step");
+            Assert.That(started, Is.GreaterThan(0));
+            release.Set();
+        }
+
         // ---- llSetAgentRot
 
         private (SceneObjectPart host, UUID item) Granted(UUID granter, int mask = 16 /* PERMISSION_TRIGGER_ANIMATION */)
@@ -482,6 +596,51 @@ namespace Halcyon.Scripting.Tests
             Run(Placed(), "default { state_entry() { llMapBeacon(\"Far Region\", <10, 20, 30>, []); llMapBeacon(\"Far Region\", <10, 20, 30>, [7, 1]); } }");
 
             Assert.That(viewer.ScriptTeleportRequests, Is.Empty);
+        }
+
+        private void BeaconIn(SceneObjectPart host, SupportedEventList.Events eventType, UUID detected)
+        {
+            LSLSystemAPI api = ApiFor(host);
+            api.Script.ScriptState.RunningEvent = new Halcyon.Phlox.VM.PostedEvent
+            {
+                EventType = eventType,
+                Args = new object[] { 1 },
+                DetectVars = new[] { new Halcyon.Phlox.VM.DetectVariables { Key = detected.ToString() } },
+            };
+            api.llMapBeacon("Far Region", new Vector3(1, 2, 3), new LSLList(new object[] { 1 }));
+        }
+
+        [TestCase(SupportedEventList.Events.TOUCH_START)]
+        [TestCase(SupportedEventList.Events.TOUCH)]
+        [TestCase(SupportedEventList.Events.TOUCH_END)]
+        public void InATouchEventTheToucherIsShownTheBeaconAndTheOwnerIsNot(SupportedEventList.Events touch)
+        {
+            MockClientAPI ownerViewer = new MockClientAPI { AgentId = Owner, Scene = World };
+            Avatar(client: ownerViewer, id: Owner);
+            MockClientAPI toucherViewer = new MockClientAPI { AgentId = UUID.Random(), Scene = World };
+            Avatar(client: toucherViewer, id: toucherViewer.AgentId);
+
+            BeaconIn(Placed(), touch, toucherViewer.AgentId);
+
+            Assert.That(toucherViewer.ScriptTeleportRequests, Has.Count.EqualTo(1));
+            Assert.That(ownerViewer.ScriptTeleportRequests, Is.Empty);
+        }
+
+        [TestCase(SupportedEventList.Events.SENSOR)]
+        [TestCase(SupportedEventList.Events.COLLISION_START)]
+        [TestCase(SupportedEventList.Events.COLLISION)]
+        [TestCase(SupportedEventList.Events.COLLISION_END)]
+        public void InASensorOrACollisionEventTheDetectedAvatarIsNotShownAnythingAndTheOwnerIs(SupportedEventList.Events detection)
+        {
+            MockClientAPI ownerViewer = new MockClientAPI { AgentId = Owner, Scene = World };
+            Avatar(client: ownerViewer, id: Owner);
+            MockClientAPI passerby = new MockClientAPI { AgentId = UUID.Random(), Scene = World };
+            Avatar(client: passerby, id: passerby.AgentId);
+
+            BeaconIn(Placed(), detection, passerby.AgentId);
+
+            Assert.That(passerby.ScriptTeleportRequests, Is.Empty, "a script cannot steer the map of whoever walks past or is swept by a sensor");
+            Assert.That(ownerViewer.ScriptTeleportRequests, Has.Count.EqualTo(1));
         }
 
         [Test]
