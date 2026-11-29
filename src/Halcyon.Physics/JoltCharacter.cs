@@ -586,6 +586,7 @@ namespace Halcyon.Physics
             _vForces = LibreMetaverse.Vector3.Zero;
             _vGravity = LibreMetaverse.Vector3.Zero;
             _slideSpeed = 0f;
+            _foldedFloor = LibreMetaverse.Vector3.Zero;
             _wasAirborne = false;
         }
 
@@ -999,7 +1000,17 @@ namespace Halcyon.Physics
                     if (!_flying) _vTarget = _vTarget.WithZ(0.0f);
 
                     // Landing with a key still down: the walk the key gave in the air is the key's again, not carried as well (the avatar would double its speed at every curb).
-                    if (_fallingMove) TakeTheKeysWalkOffTheCarriedVelocity();
+                    if (_fallingMove)
+                    {
+                        TakeTheKeysWalkOffTheCarriedVelocity();
+                        // Landing on a floor that rides: its velocity is added to the avatar's by the next move, so what the avatar carries from it is not carried twice.
+                        if (_foldedFloor != LibreMetaverse.Vector3.Zero && FloorRides())
+                        {
+                            _vForces = _vForces.WithX(_vForces.X - _foldedFloor.X).WithY(_vForces.Y - _foldedFloor.Y);
+                        }
+
+                        _foldedFloor = LibreMetaverse.Vector3.Zero;
+                    }
                 }
                 else
                 {
@@ -1027,8 +1038,9 @@ namespace Halcyon.Physics
                     if (leftTheGround)
                     {
                         // Off a ledge: what the key gives is the avatar's own from the move it left in, so that letting the key go at the edge keeps it.
-                        LibreMetaverse.Vector3 walk = this.VTargetWithRunAndRamp;
+                        LibreMetaverse.Vector3 walk = this.VTargetWithRunAndRamp + _rideVelocity;
                         _vForces = _vForces.WithX(_vForces.X + walk.X).WithY(_vForces.Y + walk.Y);
+                        _foldedFloor = _rideVelocity.WithZ(0f);
                         _wasAirborne = true;
                     }
                 }
@@ -1064,11 +1076,13 @@ namespace Halcyon.Physics
             _character.UpdateGroundVelocity();
             _rideBody = default(BodyID);
             _rideSpin = System.Numerics.Vector3.Zero;
+            _rideVelocity = LibreMetaverse.Vector3.Zero;
             if (_character.GroundState == GroundState.OnGround)
             {
                 if (_rideOnBehavior.IsRideOnBody(new BodyID(_character.GroundBodyId)))
                 {
                     velocity += _character.GroundVelocity;
+                    _rideVelocity = PhysUtil.JoltVectorToOmv(_character.GroundVelocity);
                     _rideBody = new BodyID(_character.GroundBodyId);
                     // what the floor's own spin adds at the avatar's feet to the body's linear velocity (the hit rule reads the body's velocity as it is during the step, not as the move left it)
                     _rideSpin = _character.GroundVelocity - _scene.World.Bodies.GetLinearVelocity(_rideBody);
@@ -1785,8 +1799,10 @@ namespace Halcyon.Physics
             else if (inTheAir && !_wasAirborne)
             {
                 // Off a ledge or into a jump: what the key gave on the ground is the avatar's own from here.
-                LibreMetaverse.Vector3 walk = this.VTargetWithRunAndRamp;
+                // The floor's own velocity goes with the avatar too (a jump from a moving platform keeps the platform's speed).
+                LibreMetaverse.Vector3 walk = this.VTargetWithRunAndRamp + _rideVelocity;
                 _vForces = _vForces.WithX(_vForces.X + walk.X).WithY(_vForces.Y + walk.Y);
+                _foldedFloor = _rideVelocity.WithZ(0f);
             }
             else if (inTheAir)
             {
@@ -1804,6 +1820,15 @@ namespace Halcyon.Physics
             _wasFlying = _flying;
             _wasAirborne = inTheAir || (flightEnded && !_collidingGround);
         }
+
+        private bool FloorRides()
+        {
+            _character.UpdateGroundVelocity();
+            return _character.GroundState == GroundState.OnGround && _rideOnBehavior.IsRideOnBody(new BodyID(_character.GroundBodyId));
+        }
+
+        /// <summary>The floor's velocity that went into the avatar's own at take-off: given back when it lands on a floor that rides (the next move adds that floor's).</summary>
+        private LibreMetaverse.Vector3 _foldedFloor;
 
         /// <summary>On landing with a key down: the part of the carried velocity along the key's direction that is the walk the key gave in the air goes back to the key.</summary>
         private void TakeTheKeysWalkOffTheCarriedVelocity()
@@ -2041,6 +2066,9 @@ namespace Halcyon.Physics
         }
 
         private BodyID _rideBody;
+
+        /// <summary>The ground velocity the last move added to the avatar's own: what a jump or a step off a moving platform takes with it.</summary>
+        private LibreMetaverse.Vector3 _rideVelocity;
         private System.Numerics.Vector3 _rideSpin;
 
         /// <summary>The own velocity apart from the fall and the command: a push, a jump's rise, a carried run or flight, a slide (<c>_vForces</c>).</summary>
