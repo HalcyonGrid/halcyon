@@ -185,6 +185,24 @@ namespace Halcyon.Scripting.Tests
             Group.CreateScriptInstances(null, flags, Scene.DefaultScriptEngine, (int)ScriptStateSource.PrimData, null);
         }
 
+        /// <summary>
+        /// Takes the compiled program of the script asset out of the compile cache on disk, which every engine of the process shares: what is left is the state of a region process that has never run the
+        /// script (the first crossing of a script into a region, which compiles it there).
+        /// </summary>
+        public static void ForgetCompiledProgram(UUID assetId)
+        {
+            string directory = System.IO.Path.Combine(PhloxConstants.COMPILE_CACHE_DIR, assetId.ToString().Substring(0, PhloxConstants.CACHE_PREFIX_LEN));
+            string file = System.IO.Path.Combine(directory, assetId.ToString() + PhloxConstants.COMPILED_SCRIPT_EXTENSION);
+            if (System.IO.File.Exists(file))
+                System.IO.File.Delete(file);
+        }
+
+        /// <summary>How many times the engines of the process have said they compiled the asset.</summary>
+        public int Compiles(UUID assetId)
+        {
+            return Log.GetEvents().Count(e => e.RenderedMessage.StartsWith("[Phlox]: Compiled script " + assetId));
+        }
+
         /// <summary>What the script has said so far.</summary>
         public List<string> Said { get { return Chat.Said.Select(s => s.Text).ToList(); } }
 

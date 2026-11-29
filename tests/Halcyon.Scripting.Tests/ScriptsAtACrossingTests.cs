@@ -78,16 +78,24 @@ namespace Halcyon.Scripting.Tests
         }
 
         /// <summary>The region entered's side: the object with the state it carries, and the scripts started as a crossing starts them.</summary>
-        private CrossingRegion Enter(string source, byte[] state, double? stoppedMilliseconds, int millisecondsBeforeTheLoad = 0)
+        private CrossingRegion Enter(string source, byte[] state, double? stoppedMilliseconds, int millisecondsBeforeTheLoad = 0, bool prepare = false)
         {
             _entered.RezObject(_item, _asset, source);
             _entered.Part.SetSavedScriptStates(new Dictionary<UUID, byte[]> { [_item] = state });
             Received(_entered, stoppedMilliseconds);
+            if (prepare)
+                Prepare(_entered);
             if (millisecondsBeforeTheLoad > 0)
                 System.Threading.Thread.Sleep(millisecondsBeforeTheLoad);
             _entered.StartScripts(ScriptStartFlags.FromCrossing);
             Assert.That(System.Threading.SpinWait.SpinUntil(() => Running(_entered), 20000), Is.True, "the script runs in the region entered\n" + _entered.LogText());
             return _entered;
+        }
+
+        /// <summary>What the region does when the object has arrived and is about to be put in (Scene.IncomingCreateObject): the engine is told the scripts are coming.</summary>
+        private static void Prepare(CrossingRegion region)
+        {
+            region.Scene.EventManager.TriggerPrepareScriptPrograms(region.Group);
         }
 
         /// <summary>The object's message has been received in the region entered (what the message carries of the time the sender had the scripts stopped is set here).</summary>
@@ -296,6 +304,58 @@ namespace Halcyon.Scripting.Tests
 
             Assert.That(Seconds("Left"), Is.EqualTo(leftWhenItLeft), "and no longer in the region left");
             Assert.That(Seconds("Entered"), Is.LessThan(30), "seconds");
+        }
+
+        // ---- the program is got ready while the object arrives ----------------------------------------------------------------------------------------------------------------
+
+        [Test]
+        public void AProgramTheRegionEnteredHasNeverRunIsCompiledWhileTheObjectArrivesAndTheLoadFindsItReady()
+        {
+            Left(Timer);
+            byte[] state = Leave(out double stopped);
+            CrossingRegion.ForgetCompiledProgram(_asset);
+            int compiledBefore = _entered.Compiles(_asset);
+
+            _entered.RezObject(_item, _asset, Timer);
+            _entered.Part.SetSavedScriptStates(new Dictionary<UUID, byte[]> { [_item] = state });
+            Received(_entered, stopped);
+            Prepare(_entered);
+
+            Assert.That(System.Threading.SpinWait.SpinUntil(() => _entered.Compiles(_asset) == compiledBefore + 1, 15000), Is.True, "the program is compiled before anything asks for the script to load\n" + _entered.LogText());
+            _entered.StartScripts(ScriptStartFlags.FromCrossing);
+            Assert.That(System.Threading.SpinWait.SpinUntil(() => Running(_entered), 15000), Is.True);
+
+            Assert.That(_entered.LogText(), Does.Contain("Starting recovered script " + _asset), "the load took the program that was got ready");
+            Assert.That(_entered.Compiles(_asset), Is.EqualTo(compiledBefore + 1), "and did not compile it again");
+        }
+
+        [Test]
+        public void AScriptThatLoadsWhileItsProgramIsStillBeingGotReadyWaitsForThatCompileAndDoesNotStartAnother()
+        {
+            Left(Timer);
+            byte[] state = Leave(out double stopped);
+            CrossingRegion.ForgetCompiledProgram(_asset);
+            int compiledBefore = _entered.Compiles(_asset);
+
+            Enter(Timer, state, stopped, prepare: true);   // the load follows the preparation at once
+            System.Threading.Thread.Sleep(500);
+
+            Assert.That(_entered.Compiles(_asset), Is.EqualTo(compiledBefore + 1), "one compile, the one the load waited for");
+        }
+
+        [Test]
+        public void ProgramsAlreadyInMemoryOrOnDiskAreNotCompiledAgainByTheArrivalOfAnObject()
+        {
+            Left(Timer);
+            int compiledBefore = _left.Compiles(_asset);
+
+            Prepare(_left);   // the program is loaded in this region: an object of the same script arrives
+            byte[] state = Leave(out double stopped);
+            Enter(Timer, state, stopped, prepare: true);   // and the region entered finds it on disk, where the first compile left it
+            System.Threading.Thread.Sleep(500);
+
+            Assert.That(_left.Compiles(_asset), Is.EqualTo(compiledBefore), "nothing was compiled for either arrival");
+            Assert.That(_entered.LogText(), Does.Not.Contain("Compilation failed"));
         }
 
         // ---- what a crossing carries, and must go on carrying (the guard of Part 2) ---------------------------------------------------------------------------------------
