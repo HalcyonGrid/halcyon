@@ -39,11 +39,18 @@ namespace Halcyon.Region.CoreModules.Avatar.Chat
         private readonly Func<long> _nowMilliseconds;
         private readonly Dictionary<(ulong Target, ulong Sender), Bucket> _senders = new Dictionary<(ulong, ulong), Bucket>();
         private readonly Bucket _lookups;
+        private readonly double _inboundPerSecond;
+        private readonly double _inboundBurst;
 
         /// <param name="sceneOf">The region of this process with a handle, or null.</param>
         /// <param name="deliver">Delivers an accepted message to the region's avatars and listens.</param>
-        public ChatRelayEndpoint(string gridKey, Func<ulong, Scene> sceneOf, Action<Scene, ChatRelayMessage> deliver, Func<long> nowMilliseconds = null)
+        /// <param name="nowMilliseconds">The clock (tests).</param>
+        /// <param name="inboundPerSecond">The most messages a second from one neighbour, and <paramref name="inboundBurst"/> at once: <see cref="ChatRelayRules"/> unless a measurement says otherwise.</param>
+        public ChatRelayEndpoint(string gridKey, Func<ulong, Scene> sceneOf, Action<Scene, ChatRelayMessage> deliver, Func<long> nowMilliseconds = null,
+            double inboundPerSecond = ChatRelayRules.InboundPerSecond, double inboundBurst = ChatRelayRules.InboundBurst)
         {
+            _inboundPerSecond = inboundPerSecond;
+            _inboundBurst = inboundBurst;
             _gridKey = gridKey;
             _sceneOf = sceneOf;
             _deliver = deliver;
@@ -135,7 +142,7 @@ namespace Halcyon.Region.CoreModules.Avatar.Chat
             {
                 long now = _nowMilliseconds();
                 if (!_senders.TryGetValue((target, sender), out Bucket bucket))
-                    _senders[(target, sender)] = bucket = new Bucket(ChatRelayRules.InboundBurst, ChatRelayRules.InboundPerSecond, now);   // only adjacent registered regions get here: at most eight a region
+                    _senders[(target, sender)] = bucket = new Bucket(_inboundBurst, _inboundPerSecond, now);   // only adjacent registered regions get here: at most eight a region
                 return bucket.TryTake(now);
             }
         }
