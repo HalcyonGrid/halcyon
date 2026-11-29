@@ -82,7 +82,7 @@ namespace Halcyon.Physics.Tests
             var r = HitStandingAvatar(MiddleBody, ball, kg, speed);
 
             Assert.That(r.avatarPeak, Is.EqualTo(expected).Within(tolerance), "the avatar's change in speed is (1 + e) m_p v / (m_p + m_a)");
-            if (!ball) Assert.That(r.avatarMoved, Is.GreaterThan(0.005f), "and it staggers on its feet a little (brief 111: it braked, it did not slide like a block)");
+            if (!ball) Assert.That(r.avatarMoved, Is.GreaterThan(0.005f), "and it staggers on its feet a little (brief 111: the 10 kg box moves it 0.012 m where the sliding block rule gave 0.042; the bound was 0.02, a block's, and is now 0.005)");
         }
 
         /// <summary>The prim is not thrown back as off a wall: after the hit it moves as off a 70 kg body (a heavy crate hardly slows).</summary>
@@ -133,6 +133,8 @@ namespace Halcyon.Physics.Tests
         /// whose own friction on the ground (268 N) the force must overcome first, holds at 600 N and carries the avatar at 1000 N (3.1 m/s^2 against the free (1000 - 219 - 412) / 120).
         /// </summary>
         [TestCase(false, 300f, 0f, 0.05f)]
+        // brief 111: the first moves of a press are braked until two impulses come within two moves (the push is then taken to go on): the frictionless 10 kg box at 600 N moves the avatar about 0.15 m
+        // where it moved 0.26 m, so the lower bound is 0.08 m (it was 0.15 m); the rule stays "past the grip it is pushed" (0 m at 300 N).
         [TestCase(false, 600f, 0.08f, 99f)]
         [TestCase(true, 600f, 0f, 0.05f)]
         [TestCase(true, 1000f, 2f, 99f)]

@@ -270,7 +270,7 @@ namespace Halcyon.Physics.Tests
             float decel = BrakingOnTerrain();
             Assert.That(v02, Is.EqualTo(5f - decel * 0.2f).Within(0.6f), "a steady deceleration, not a proportional one");
             Assert.That(v10, Is.EqualTo(0f).Within(0.1f), "stopped within a second");
-            Assert.That(travelled, Is.EqualTo(5f * 5f / (2f * decel)).Within(0.25f), "0.93 m");
+            Assert.That(travelled, Is.EqualTo(5f * 5f / (2f * decel)).Within(0.25f), "0.93 m by the formula, 0.86 m measured: the friction step runs before the move, so a short slide is a little shorter (the numbers follow BrakingOnTerrain(), k, by design)");
         }
     }
 }
