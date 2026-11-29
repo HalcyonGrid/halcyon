@@ -159,7 +159,7 @@ namespace Halcyon.Scripting.Tests
         [Test]
         public void TheStartStringIsCutAt1024BytesBetweenCharacters()
         {
-            Assert.That(Parse(ParamString, new string('a', 100000)).StartString.Length, Is.EqualTo(1024));
+            Assert.That(Parse(ParamString, new string((char)97, 3000)).StartString.Length, Is.EqualTo(1024));
             Assert.That(Parse(ParamString, new string('a', 1023) + "\U0001F600").StartString, Is.EqualTo(new string('a', 1023)));
             Assert.That(Parse(ParamString, "").StartString, Is.EqualTo(string.Empty), "an empty string is a string, and no string");
         }
