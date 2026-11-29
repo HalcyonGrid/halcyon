@@ -229,6 +229,22 @@ namespace Halcyon.Physics
         /// </summary>
         private LibreMetaverse.Vector3 _pushedBy;
 
+        /// <summary>
+        /// Whether the avatar was flying, and whether it was in the air (not flying and not on the ground), at the start of its last move: the moves in which it turns flight off, leaves the ground or
+        /// lands are where its whole velocity becomes its own, or the key's walk is taken off it again (ADR physics/0008 item 3).
+        /// </summary>
+        private bool _wasFlying;
+        private bool _wasAirborne;
+
+        /// <summary>Whether the move being made is one of an avatar not on the ground (falling, jumping or flying): its shove is bounded by its momentum, not by a grip it does not have (item 4).</summary>
+        private bool _airborneMove;
+
+        /// <summary>The move being made started in the air and not in flight: falling or in a jump.</summary>
+        private bool _fallingMove;
+
+        /// <summary>The velocity the last move reported, as the current move starts: how fast the avatar was going into what it now touches.</summary>
+        private LibreMetaverse.Vector3 _velocityAtMoveStart;
+
         private volatile bool _colliding = false;
         private volatile bool _collidingGround = false;
 
@@ -882,6 +898,11 @@ namespace Halcyon.Physics
                 secondsSinceLastSync = MIN_TIMESTEP;
             }
 
+            _velocityAtMoveStart = _velocity;
+            CarryMomentumIntoTheAir();
+            _fallingMove = IsInTheAir;
+            _airborneMove = _flying || !_collidingGround;
+
             AccumulateGravity(secondsSinceLastSync);
             ApplyFallingDrag(secondsSinceLastSync);
             DecayForces(secondsSinceLastSync);
@@ -889,7 +910,7 @@ namespace Halcyon.Physics
             LibreMetaverse.Vector3 cforces = _cForcesAreLocal ? _cForces * _rotation : _cForces;
             cforces = cforces.WithZ(0);
 
-            LibreMetaverse.Vector3 vCombined = LimitSpeed(ApplyAirBrakes(_vGravity + _vForces + cforces + this.VTargetWithRunAndRamp)) * secondsSinceLastSync;
+            LibreMetaverse.Vector3 vCombined = LimitSpeed(ApplyAirBrakes(_vGravity + _vForces + cforces + this.CommandVelocity)) * secondsSinceLastSync;
             //m_log.DebugFormat("[CHAR]: vGrav: {0}, vForces: {1}, cForces: {2}, vTarget {3}", _vGravity, _vForces, cforces, this.VTargetWithRunAndRamp);
 
             if (vCombined == LibreMetaverse.Vector3.Zero && _pushedBy == LibreMetaverse.Vector3.Zero)
@@ -939,10 +960,14 @@ namespace Halcyon.Physics
                     _collidingGround = true;
                     _lastGroundContactTicks = _scene.CharacterTicks();
                     _flying = false;
+                    _wasFlying = false;     // a touch ended it: not the viewer turning flight off, so nothing is carried
 
                     _vGravity = LibreMetaverse.Vector3.Zero;
                     _vForces = _vForces.WithZ(0.0f);
                     _vTarget = _vTarget.WithZ(0.0f);
+
+                    // Landing with a key still down: the walk the key gave in the air is the key's again, not carried as well (the avatar would double its speed at every curb).
+                    if (_fallingMove) TakeTheKeysWalkOffTheCarriedVelocity();
                 }
                 else
                 {
@@ -963,8 +988,17 @@ namespace Halcyon.Physics
                     && Math.Abs(_position.Z - lastPosition.Z) < GROUND_CONTACT_GRACE_MAX_RISE;
                 if (!onTheGroundStill)
                 {
+                    bool leftTheGround = _collidingGround && !_flying;
                     _colliding = false;
                     _collidingGround = false;
+
+                    if (leftTheGround)
+                    {
+                        // Off a ledge: what the key gives is the avatar's own from the move it left in, so that letting the key go at the edge keeps it.
+                        LibreMetaverse.Vector3 walk = this.VTargetWithRunAndRamp;
+                        _vForces = _vForces.WithX(_vForces.X + walk.X).WithY(_vForces.Y + walk.Y);
+                        _wasAirborne = true;
+                    }
                 }
             }
 
@@ -1540,7 +1574,7 @@ namespace Halcyon.Physics
             cforces = cforces.WithZ(0);
 
             LibreMetaverse.Vector3 oldVelocity = _velocity;
-            _velocity = LimitSpeed(ApplyAirBrakes(_vGravity + _vForces + cforces + this.VTargetWithRunAndRamp)) + achievedShortfall;
+            _velocity = LimitSpeed(ApplyAirBrakes(_vGravity + _vForces + cforces + this.CommandVelocity)) + achievedShortfall;
 
             if (onGround && _velocity.Z == 0f && (_velocity.X != 0f || _velocity.Y != 0f))
             {
@@ -1603,24 +1637,87 @@ namespace Halcyon.Physics
             }
         }
 
+        /// <summary>Not flying and not on the ground: falling, or in a jump.</summary>
+        private bool IsInTheAir
+        {
+            get { return !_flying && !_collidingGround; }
+        }
+
+        /// <summary>
+        /// What the command adds to the velocity of a move. On the ground and in flight it is the key's, as ever. In the air the key's walk has been folded into the avatar's own velocity
+        /// (<see cref="CarryMomentumIntoTheAir"/>), so that it is kept when the key is let go, and the command adds nothing sideways.
+        /// </summary>
+        private LibreMetaverse.Vector3 CommandVelocity
+        {
+            get
+            {
+                LibreMetaverse.Vector3 command = this.VTargetWithRunAndRamp;
+                return IsInTheAir ? command.WithX(0f).WithY(0f) : command;
+            }
+        }
+
+        /// <summary>
+        /// The avatar keeps its momentum in the air (ADR physics/0008 item 3). Every way into falling keeps the whole velocity: flight turned off takes the velocity it was reported at into its own
+        /// (the upward and sideways part into <c>_vForces</c>, the downward part into <c>_vGravity</c>); leaving the ground (walking or running off a ledge, a jump's take-off) takes the key's walk into
+        /// it. Then only gravity and the air act on it. A key held in the air moves the avatar at the larger of its own speed and the walk along the key's direction and never adds to what it carries; a
+        /// key pressed from a standstill in mid-air gives the walk, which is kept when the key is let go.
+        /// </summary>
+        private void CarryMomentumIntoTheAir()
+        {
+            bool flightEnded = _wasFlying && !_flying;
+            bool inTheAir = IsInTheAir;
+
+            if (flightEnded)
+            {
+                // The velocity the avatar was reported at, command included, is its own now.
+                LibreMetaverse.Vector3 v = _velocity;
+                _vForces = new LibreMetaverse.Vector3(v.X, v.Y, Math.Max(v.Z, 0f));
+                _vGravity = new LibreMetaverse.Vector3(0f, 0f, Math.Min(v.Z, 0f));
+            }
+            else if (inTheAir && !_wasAirborne)
+            {
+                // Off a ledge or into a jump: what the key gave on the ground is the avatar's own from here.
+                LibreMetaverse.Vector3 walk = this.VTargetWithRunAndRamp;
+                _vForces = _vForces.WithX(_vForces.X + walk.X).WithY(_vForces.Y + walk.Y);
+            }
+            else if (inTheAir)
+            {
+                // A key held: the larger of the avatar's own speed and the walk along the key's direction.
+                LibreMetaverse.Vector3 walk = this.VTargetWithRunAndRamp;
+                float speed = (float)Math.Sqrt(walk.X * walk.X + walk.Y * walk.Y);
+                if (speed > 1e-4f)
+                {
+                    float dx = walk.X / speed, dy = walk.Y / speed;
+                    float along = _vForces.X * dx + _vForces.Y * dy;
+                    if (along < speed) _vForces = _vForces.WithX(_vForces.X + dx * (speed - along)).WithY(_vForces.Y + dy * (speed - along));
+                }
+            }
+
+            _wasFlying = _flying;
+            _wasAirborne = inTheAir || (flightEnded && !_collidingGround);
+        }
+
+        /// <summary>On landing with a key down: the part of the carried velocity along the key's direction that is the walk the key gave in the air goes back to the key.</summary>
+        private void TakeTheKeysWalkOffTheCarriedVelocity()
+        {
+            LibreMetaverse.Vector3 walk = this.VTargetWithRunAndRamp;
+            float speed = (float)Math.Sqrt(walk.X * walk.X + walk.Y * walk.Y);
+            if (speed <= 1e-4f) return;
+
+            float dx = walk.X / speed, dy = walk.Y / speed;
+            float along = _vForces.X * dx + _vForces.Y * dy;
+            float take = Math.Min(Math.Max(along, 0f), speed);
+            _vForces = _vForces.WithX(_vForces.X - dx * take).WithY(_vForces.Y - dy * take);
+        }
+
         private void DecayForces(float secondsSinceLastSync)
         {
             if (_vForces == LibreMetaverse.Vector3.Zero) return;
 
-            if (_vTarget != LibreMetaverse.Vector3.Zero && (_flying || !_collidingGround))
+            if (_flying)
             {
-                // In the air a key still takes over: ADR physics/0008 item 3 changes that with the momentum in the air.
-                if (!_flying)
-                {
-                    //user movement instantly cancels any x or y axis movement, but
-                    //it does not cancel z axis movement while jumping. This allows the user to have
-                    //a nice jump while walking
-                    _vForces = _vForces.WithX(0f).WithY(0f);
-                }
-                else
-                {
-                    _vForces = LibreMetaverse.Vector3.Zero;
-                }
+                // Flight is driven by the keys: a key takes over from anything pushed.
+                if (_vTarget != LibreMetaverse.Vector3.Zero) _vForces = LibreMetaverse.Vector3.Zero;
             }
             else if (_collidingGround)
             {
@@ -2014,7 +2111,15 @@ namespace Halcyon.Physics
                 // The most force the foot can give is its grip on the ground, mu_s m g (ADR physics/0007 item 9): the avatar's own static friction (the shoes' row, 0.7: the ADR's 465 N at 67.8 kg
                 // uses it, not the pair with the terrain) times its weight. Whatever the speed: a heavy crate whose own friction holds it is not moved.
                 float grip = Material.AVATAR_SHOES.StaticFriction * _mass * Math.Abs(Settings.Instance.Gravity);
-                impulse = Math.Min(wanted, grip * seconds);
+                float most = grip * seconds;
+                if (_airborneMove)
+                {
+                    // An avatar that is not on the ground (falling, jumping, flying) has no grip to push against: what it can give is its momentum into the prim, m_a times the speed it had into it before
+                    // the move (ADR physics/0008 item 4). A press it holds afterwards gives little: it is stopped by what it touched, and its speed into the prim is then the speed it achieved.
+                    most = _mass * Math.Max(LibreMetaverse.Vector3.Dot(_velocityAtMoveStart, direction), 0f);
+                }
+
+                impulse = Math.Min(wanted, most);
             }
 
             if (impulse > 0.0f && !float.IsInfinity(otherPrimActor.Mass))
