@@ -189,6 +189,9 @@ namespace Halcyon.Region.Framework.Scenes
 
         public Dictionary<UUID, string> m_savedScriptState = null;
 
+        // The linkset's key-value store (handoff brief 105 batch S2-1, ADR scripting/0003): the group's, kept with its root wherever a form is per prim.
+        private LinksetData m_linksetData = new LinksetData();
+
         private Box _calculatedBoundingBox = null;
         private object _bbLock = new object();  // this is a leaf lock, careful what is called from inside it
         private Vector3 _bbPos = Vector3.Zero;
@@ -1099,6 +1102,24 @@ namespace Halcyon.Region.Framework.Scenes
                 part.ResetInstance(isNewInstance, isScriptReset, itemId);
                 this.SetSitTarget(part, part.SitTargetActive, part.SitTargetPosition, part.SitTargetOrientation, false);
             });
+        }
+
+        /// <summary>The linkset data store of this group: shared by the scripts of the linkset, and only by them.</summary>
+        public LinksetData LinksetData
+        {
+            get { return m_linksetData; }
+        }
+
+        /// <summary>
+        /// Installs the store a stored form carried (the database column, a Thoosa body, an object XML element). A buffer that fails any check of the layout is dropped whole and the
+        /// object has an empty store; the one log line names the object, the source and the check that failed, never a name, a value or a pass phrase.
+        /// </summary>
+        internal void LoadLinksetData(byte[] bytes, string source)
+        {
+            LinksetStoreError error = LinksetData.TryRead(bytes, out LinksetData data);
+            if (error != LinksetStoreError.None)
+                m_log.WarnFormat("[LINKSET DATA]: dropped the stored linkset data of object {0} read from {1}: {2}", UUID, source, error);
+            m_linksetData = data;
         }
 
         public void LoadScriptState(XmlDocument doc)
@@ -2207,6 +2228,7 @@ namespace Halcyon.Region.Framework.Scenes
 
             dupe.m_targets.InsertRange(0, m_targets);
             dupe.m_rotTargets.InsertRange(0, m_rotTargets);
+            dupe.m_linksetData = m_linksetData.Copy();   // its own store, equal to this one's now: the bytes are copied, never the index
 
             dupe.CopyRootPart(m_rootPart, OwnerID, GroupID, userExposed, serializePhysicsState);
             // dupe.ParentGroup is set now.
@@ -2999,6 +3021,11 @@ namespace Halcyon.Region.Framework.Scenes
                 });
 
                 otherGroup.m_childParts.Clear();
+
+                // the linkset linked to keeps its store; the other's pairs join it in key order, a name already here keeps this value, what does not fit is dropped (ADR scripting/0003 point 9)
+                int droppedPairs = m_linksetData.Merge(otherGroup.m_linksetData);
+                if (droppedPairs > 0)
+                    m_log.InfoFormat("[LINKSET DATA]: linking object {0} into {1} dropped {2} pairs that did not fit the store", otherGroup.UUID, UUID, droppedPairs);
 
                 m_scene.RemoveSceneObject(otherGroup, true, true, false);
                 otherGroup.m_isDeleted = true;

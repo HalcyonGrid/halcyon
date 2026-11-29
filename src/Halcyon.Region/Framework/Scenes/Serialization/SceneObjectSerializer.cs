@@ -135,6 +135,7 @@ namespace Halcyon.Region.Framework.Scenes.Serialization
                 // Script state may, or may not, exist. Not having any, is NOT
                 // ever a problem.
                 sceneObject.LoadScriptState(doc);
+                ReadLinksetData(doc, sceneObject);
 
                 //m_log.DebugFormat("[SERIALIZER]: Finished deserialization of SOG {0}, {1}ms", Name, System.Environment.TickCount - time);
                 return sceneObject;
@@ -203,12 +204,65 @@ namespace Halcyon.Region.Framework.Scenes.Serialization
             }
 
             writer.WriteEndElement(); // OtherParts
+            WriteLinksetData(writer, sceneObject);
             // sceneObject.SaveScriptedState(writer, stopScriptReason);
             writer.WriteEndElement(); // SceneObjectGroup
 
             //m_log.DebugFormat("[SERIALIZER]: Finished serialization of SOG {0}, {1}ms", Name, System.Environment.TickCount - time);
         }
         
+        /// <summary>The group-level element that holds a linkset's key-value store (handoff brief 105 batch S2-1, ADR scripting/0003): Halcyon's own name, so that it cannot collide with another server's element for the same feature.</summary>
+        internal const string LinksetDataElement = "HalcyonLinksetData";
+
+        /// <summary>Base64 of the longest legal store, and a little room for whitespace: a longer text is refused before it is decoded.</summary>
+        private const int MaxLinksetDataText = (LinksetData.MaxEncodedBytes + 2) / 3 * 4 + 64;
+
+        /// <summary>Writes the store as the base64 of its encoded bytes, only when it is not empty, so an object without one is the XML it was before.</summary>
+        private static void WriteLinksetData(XmlTextWriter writer, SceneObjectGroup sceneObject)
+        {
+            byte[] bytes = sceneObject.LinksetData.ToBytes();
+            if (bytes != null)
+                writer.WriteElementString(LinksetDataElement, Convert.ToBase64String(bytes));
+        }
+
+        /// <summary>
+        /// Reads the store from the element that is a direct child of the group (never one tucked inside a part). A text that is not base64, or bytes that fail a check of the layout, drop the
+        /// store only; the log line says which object and which check, never a name, a value or a pass phrase.
+        /// </summary>
+        private static void ReadLinksetData(XmlDocument doc, SceneObjectGroup sceneObject)
+        {
+            XmlElement root = doc.DocumentElement;
+            if (root == null)
+                return;
+
+            foreach (XmlNode node in root.ChildNodes)
+            {
+                if (node.NodeType != XmlNodeType.Element || node.Name != LinksetDataElement)
+                    continue;
+
+                string text = node.InnerText;
+                byte[] bytes = null;
+                if (text.Length > MaxLinksetDataText)
+                {
+                    m_log.WarnFormat("[LINKSET DATA]: dropped the stored linkset data of object {0} read from object XML: {1}", sceneObject.UUID, LinksetStoreError.TooLong);
+                    return;
+                }
+
+                try
+                {
+                    bytes = Convert.FromBase64String(text);
+                }
+                catch (FormatException)
+                {
+                    m_log.WarnFormat("[LINKSET DATA]: dropped the stored linkset data of object {0} read from object XML: not base64", sceneObject.UUID);
+                    return;
+                }
+
+                sceneObject.LoadLinksetData(bytes, "object XML");
+                return;
+            }
+        }
+
         public static SceneObjectGroup FromXml2Format(string xmlData)
         {
             //m_log.DebugFormat("[SOG]: Starting deserialization of SOG");
@@ -267,6 +321,7 @@ namespace Halcyon.Region.Framework.Scenes.Serialization
                 // ever a problem.
 
                 sceneObject.LoadScriptState(doc);
+                ReadLinksetData(doc, sceneObject);
                 //m_log.DebugFormat("[SERIALIZER]: Finished deserialization of SOG {0}, {1}ms", Name, System.Environment.TickCount - time);
                 return sceneObject;
             }
@@ -329,6 +384,7 @@ namespace Halcyon.Region.Framework.Scenes.Serialization
             }
 
             writer.WriteEndElement(); // End of OtherParts
+            WriteLinksetData(writer, sceneObject);
             if (saveScriptState)
             {
                 sceneObject.SaveScriptedState(writer, stopScriptReason);
