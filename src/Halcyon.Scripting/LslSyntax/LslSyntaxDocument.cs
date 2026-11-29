@@ -150,6 +150,24 @@ namespace Halcyon.Scripting.LslSyntax
         }
 
         /// <summary>The file for the given tables. Public for the tests, which hold a table with one more entry to the file.</summary>
+        /// <summary>
+        /// A constant's value as the file shows it: the file is XML, which cannot carry a control character (NAK, U+0015, is one), so one is written as <c>\xNN</c>; the value the compiler uses is not changed.
+        /// </summary>
+        private static string DisplayValue(string value)
+        {
+            if (value == null || value.All(c => c >= ' ' || c == '\t' || c == '\n' || c == '\r'))
+                return value;
+            System.Text.StringBuilder shown = new System.Text.StringBuilder(value.Length + 4);
+            foreach (char c in value)
+            {
+                if (c < ' ' && c != '\t' && c != '\n' && c != '\r')
+                    shown.Append("\\x").Append(((int)c).ToString("X2", System.Globalization.CultureInfo.InvariantCulture));
+                else
+                    shown.Append(c);
+            }
+            return shown.ToString();
+        }
+
         public static LslSyntaxDocument Build(IReadOnlyDictionary<string, FunctionSig> functions, IEnumerable<ConstantSymbol> constants, IEnumerable<FunctionSig> events)
         {
             // Every name with what it is. Sorted ordinally: the order of the file does not depend on the order of any table or dictionary.
@@ -157,10 +175,10 @@ namespace Halcyon.Scripting.LslSyntax
             foreach (ConstantSymbol constant in constants)
             {
                 string type = constant.Type.Name;
-                constantEntries[constant.Name] = Entry(("type", Text(type)), ("value", Text(constant.ConstValue)));
+                constantEntries[constant.Name] = Entry(("type", Text(type)), ("value", Text(DisplayValue(constant.ConstValue))));
                 string alias = HalAliases.ForConstant(constant.Name);
                 if (alias != null)
-                    constantEntries[alias] = Entry(("tooltip", Text("Another name for " + constant.Name + ": the same constant.")), ("type", Text(type)), ("value", Text(constant.ConstValue)));
+                    constantEntries[alias] = Entry(("tooltip", Text("Another name for " + constant.Name + ": the same constant.")), ("type", Text(type)), ("value", Text(DisplayValue(constant.ConstValue))));
             }
 
             SortedDictionary<string, string> functionEntries = new SortedDictionary<string, string>(StringComparer.Ordinal);

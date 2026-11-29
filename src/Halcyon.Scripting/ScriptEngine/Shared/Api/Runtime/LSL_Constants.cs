@@ -211,6 +211,7 @@ namespace Halcyon.Scripting.Shared.ScriptBase
         public const int INVENTORY_ANIMATION = 20;
         public const int INVENTORY_GESTURE = 21;
         public const int INVENTORY_MATERIAL = 57;
+        public const int INVENTORY_SETTING = 56;
 
         public const int ATTACH_CHEST = 1;
         public const int ATTACH_HEAD = 2;
@@ -300,6 +301,9 @@ namespace Halcyon.Scripting.Shared.ScriptBase
         public const int DATA_PAYINFO = 8;
         public const int DATA_SIM_RELEASE = 128;
         public const int DATA_ACCOUNT_TYPE = 11001;
+        public const int DATA_RESERVED_0 = 9;
+        public const int PAYMENT_INFO_ON_FILE = 1;
+        public const int PAYMENT_INFO_USED = 2;
 
         public const int ANIM_ON = 1;
         public const int LOOP = 2;
@@ -379,6 +383,7 @@ namespace Halcyon.Scripting.Shared.ScriptBase
         public const int PRIM_ALLOW_UNSIT = 39;
         public const int PRIM_SCRIPTED_SIT_ONLY = 40;
         public const int PRIM_SIT_TARGET = 41;
+        public const int PRIM_CLICK_ACTION = 43;
         public const int PRIM_COLLISION_SOUND = 53;
         public const int SOUND_PLAY = 0;
         public const int SOUND_LOOP = 1;
@@ -708,6 +713,8 @@ namespace Halcyon.Scripting.Shared.ScriptBase
         public const int CLICK_ACTION_PLAY = 5;
         public const int CLICK_ACTION_OPEN_MEDIA = 6;
         public const int CLICK_ACTION_ZOOM = 7;
+        public const int CLICK_ACTION_DISABLED = 8;
+        public const int CLICK_ACTION_IGNORE = 9;
 
         // constants for the llDetectedTouch* functions
         public const int TOUCH_INVALID_FACE = -1;

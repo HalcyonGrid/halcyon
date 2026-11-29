@@ -9593,6 +9593,22 @@ namespace Halcyon.Scripting
                             }
                         }
                         break;
+                    case (int)ScriptBaseClass.PRIM_CLICK_ACTION:
+                        // [ PRIM_CLICK_ACTION, integer action ]: what llSetClickAction sets, for each linked prim (brief 105 batch S1-2); 8 and 9 are resolved by the viewer
+                        if (remain < 1)
+                            return;
+
+                        byte clickAction = (byte)rules.GetLSLIntegerItem(idx++);
+                        foreach (var o in links)
+                        {
+                            if (o is SceneObjectPart clickPart)
+                            {
+                                clickPart.ClickAction = clickAction;
+                                if (clickPart.ParentGroup != null) clickPart.ParentGroup.HasGroupChanged = true;
+                                clickPart.ScheduleFullUpdate(PrimUpdateFlags.FindBest);
+                            }
+                        }
+                        break;
                     case (int)ScriptBaseClass.PRIM_COLLISION_SOUND:
                         // [ PRIM_COLLISION_SOUND, string sound, float volume ]: what llCollisionSound sets, for each linked prim (brief 105 batch S1-1: LSLSystemAPI.LinkSound.cs)
                         if (remain < 2)
@@ -10926,6 +10942,9 @@ namespace Halcyon.Scripting
                 case ScriptBaseClass.PRIM_MATERIAL:
                     res.Add((int)ScriptBaseClass.PRIM_MATERIAL_FLESH);
                     break;
+                case ScriptBaseClass.PRIM_CLICK_ACTION:
+                    res.Add(ScriptBaseClass.CLICK_ACTION_NONE);   // an avatar is not clicked for an action
+                    break;
                 case ScriptBaseClass.PRIM_TEMP_ON_REZ:
                     res.Add(ScriptBaseClass.FALSE);
                     break;
@@ -11097,6 +11116,16 @@ namespace Halcyon.Scripting
                                 GetAvatarAsPrimParam(o as ScenePresence, ref res, code);
                             else
                                 res.Add(GetPartLocalRot(o as SceneObjectPart));
+                        break;
+
+                    case (int)ScriptBaseClass.PRIM_CLICK_ACTION:
+                        foreach (object o in parts)
+                        {
+                            if (o is ScenePresence)
+                                GetAvatarAsPrimParam(o as ScenePresence, ref res, code);
+                            else
+                                res.Add((int)(o as SceneObjectPart).ClickAction);
+                        }
                         break;
 
                     case (int)ScriptBaseClass.PRIM_COLLISION_SOUND:

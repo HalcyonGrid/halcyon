@@ -195,6 +195,7 @@ namespace Halcyon.Phlox.Compiler
             {"INVENTORY_ANIMATION", new ConstantSymbol("INVENTORY_ANIMATION", SymbolTable.INT, "20")},
             {"INVENTORY_GESTURE", new ConstantSymbol("INVENTORY_GESTURE", SymbolTable.INT, "21")},
             {"INVENTORY_MATERIAL", new ConstantSymbol("INVENTORY_MATERIAL", SymbolTable.INT, "57")},
+            {"INVENTORY_SETTING", new ConstantSymbol("INVENTORY_SETTING", SymbolTable.INT, "56")},   // an environment settings item (brief 105 batch S1-2)
             {"ATTACH_CHEST", new ConstantSymbol("ATTACH_CHEST", SymbolTable.INT, "1")},
             {"ATTACH_HEAD", new ConstantSymbol("ATTACH_HEAD", SymbolTable.INT, "2")},
             {"ATTACH_LSHOULDER", new ConstantSymbol("ATTACH_LSHOULDER", SymbolTable.INT, "3")},
@@ -284,6 +285,9 @@ namespace Halcyon.Phlox.Compiler
             {"DATA_PAYINFO", new ConstantSymbol("DATA_PAYINFO", SymbolTable.INT, "8")},
             {"DATA_SIM_RELEASE", new ConstantSymbol("DATA_SIM_RELEASE", SymbolTable.INT, "128")},
             {"DATA_ACCOUNT_TYPE", new ConstantSymbol("DATA_ACCOUNT_TYPE", SymbolTable.INT, "11001")},
+            {"DATA_RESERVED_0", new ConstantSymbol("DATA_RESERVED_0", SymbolTable.INT, "9")},   // reserved by Second Life: asking for it raises no event, as for any number Halcyon does not know (brief 105 batch S1-2)
+            {"PAYMENT_INFO_ON_FILE", new ConstantSymbol("PAYMENT_INFO_ON_FILE", SymbolTable.INT, "1")},   // the bits of DATA_PAYINFO; Halcyon keeps no payment information and answers 0
+            {"PAYMENT_INFO_USED", new ConstantSymbol("PAYMENT_INFO_USED", SymbolTable.INT, "2")},
             {"ANIM_ON", new ConstantSymbol("ANIM_ON", SymbolTable.INT, "1")},
             {"LOOP", new ConstantSymbol("LOOP", SymbolTable.INT, "2")},
             {"REVERSE", new ConstantSymbol("REVERSE", SymbolTable.INT, "4")},
@@ -388,6 +392,7 @@ namespace Halcyon.Phlox.Compiler
             { "PRIM_SIT_TARGET", new ConstantSymbol("PRIM_SIT_TARGET", SymbolTable.INT, "41")},
             // The collision sound of a prim: [ PRIM_COLLISION_SOUND, string sound, float volume ] (the sound and volume llCollisionSound sets), brief 105 batch S1-1.
             {"PRIM_COLLISION_SOUND", new ConstantSymbol("PRIM_COLLISION_SOUND", SymbolTable.INT, "53")},
+            {"PRIM_CLICK_ACTION", new ConstantSymbol("PRIM_CLICK_ACTION", SymbolTable.INT, "43")},   // [PRIM_CLICK_ACTION, integer action] (brief 105 batch S1-2)
             // The flags of llLinkPlaySound (the LSL values: the flags a viewer is sent are not these).
             {"SOUND_PLAY", new ConstantSymbol("SOUND_PLAY", SymbolTable.INT, "0")},
             {"SOUND_LOOP", new ConstantSymbol("SOUND_LOOP", SymbolTable.INT, "1")},
@@ -659,6 +664,8 @@ namespace Halcyon.Phlox.Compiler
             {"CLICK_ACTION_PLAY", new ConstantSymbol("CLICK_ACTION_PLAY", SymbolTable.INT, "5")},
             {"CLICK_ACTION_OPEN_MEDIA", new ConstantSymbol("CLICK_ACTION_OPEN_MEDIA", SymbolTable.INT, "6")},
             {"CLICK_ACTION_ZOOM", new ConstantSymbol("CLICK_ACTION_ZOOM", SymbolTable.INT, "7")},
+            {"CLICK_ACTION_DISABLED", new ConstantSymbol("CLICK_ACTION_DISABLED", SymbolTable.INT, "8")},   // the viewer resolves these two: no touch is sent (brief 105 batch S1-2)
+            {"CLICK_ACTION_IGNORE", new ConstantSymbol("CLICK_ACTION_IGNORE", SymbolTable.INT, "9")},
             {"TEXTURE_BLANK", new ConstantSymbol("TEXTURE_BLANK", SymbolTable.KEY, "5748decc-f629-461c-9a36-a35a221fe21f")},
             {"TEXTURE_DEFAULT", new ConstantSymbol("TEXTURE_DEFAULT", SymbolTable.KEY, "89556747-24cb-43ed-920b-47caed15465f")},
             {"TEXTURE_PLYWOOD", new ConstantSymbol("TEXTURE_PLYWOOD", SymbolTable.KEY, "89556747-24cb-43ed-920b-47caed15465f")},
