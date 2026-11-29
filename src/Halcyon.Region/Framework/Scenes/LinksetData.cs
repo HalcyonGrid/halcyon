@@ -1101,7 +1101,10 @@ namespace Halcyon.Region.Framework.Scenes
             }
         }
 
-        /// <summary>Rewrites the POSIX classes inside bracket expressions to their ASCII ranges (.NET has none of them).</summary>
+        /// <summary>
+        /// Rewrites the POSIX classes inside bracket expressions to their ASCII ranges (.NET has none of them). Null when a class name is not on the cheat sheet (an invalid pattern, the documented
+        /// failure). A pattern with no <c>[:</c> is returned as it is, and .NET's class subtraction (<c>[a-z-[aeiou]]</c>) is left as .NET reads it wherever it is.
+        /// </summary>
         internal static string RewritePosixClasses(string pattern)
         {
             if (pattern.IndexOf("[:", StringComparison.Ordinal) < 0)
@@ -1122,6 +1125,8 @@ namespace Halcyon.Region.Framework.Scenes
                 else if (c == '[')
                 {
                     i = CopyBracketExpression(pattern, i, sb);
+                    if (i < 0)
+                        return null;
                 }
                 else
                 {
@@ -1132,6 +1137,7 @@ namespace Halcyon.Region.Framework.Scenes
             return sb.ToString();
         }
 
+        /// <summary>Copies the bracket expression that starts at <paramref name="i"/>, rewriting its POSIX classes; answers the index after it, or -1 for an unknown class.</summary>
         private static int CopyBracketExpression(string p, int i, StringBuilder sb)
         {
             sb.Append('[');
@@ -1163,19 +1169,30 @@ namespace Halcyon.Region.Framework.Scenes
                     i += 2;
                     continue;
                 }
+                if (c == '-' && i + 2 < p.Length && p[i + 1] == '[' && p[i + 2] != ':')
+                {
+                    // .NET's class subtraction: the class after the hyphen is copied as a class of its own and the outer class ends after it
+                    sb.Append('-');
+                    i = CopyBracketExpression(p, i + 1, sb);
+                    if (i < 0)
+                        return -1;
+                    continue;
+                }
                 if (c == '[')
                 {
                     if (i + 1 < p.Length && p[i + 1] == ':')
                     {
                         int end = p.IndexOf(":]", i + 2, StringComparison.Ordinal);
-                        if (end > 0 && Posix.TryGetValue(p.Substring(i + 2, end - (i + 2)), out string ranges))
+                        if (end > 0)
                         {
+                            if (!Posix.TryGetValue(p.Substring(i + 2, end - (i + 2)), out string ranges))
+                                return -1;
                             sb.Append(ranges);
                             i = end + 2;
                             continue;
                         }
                     }
-                    sb.Append("\\[");   // a letter inside a set (and never .NET's set subtraction)
+                    sb.Append("\\[");   // a letter inside a set
                     i++;
                     continue;
                 }

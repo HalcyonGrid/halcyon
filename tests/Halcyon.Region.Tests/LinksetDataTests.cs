@@ -603,6 +603,27 @@ namespace Halcyon.Region.Tests
         }
 
         [Test]
+        public void NetClassSubtractionIsLeftAloneEvenWhenAPosixClassIsInThePatternToo()
+        {
+            LinksetData d = Names("b7", "a7", "e7", "b", "z9");
+
+            Assert.That(Find(d, "^[a-z-[aeiou]][[:digit:]]$"), Is.EqualTo(new[] { "b7", "z9" }), "the first class is a to z less the vowels, as .NET reads it");
+            Assert.That(Find(d, "^[a-z-[aeiou]]$"), Is.EqualTo(new[] { "b" }), "and without a POSIX class in the pattern, as before");
+            Assert.That(Find(d, "^[[:alpha:]-[aeiou]]7$"), Is.EqualTo(new[] { "b7" }), "a POSIX class on the left of a subtraction");
+        }
+
+        [Test]
+        public void AnUnknownPosixClassIsAnInvalidPatternNotALiteralSet()
+        {
+            Assert.That(LinksetPattern.TryCreate("[[:bogus:]]", out _), Is.False);
+            Assert.That(LinksetPattern.TryCreate("^[a[:digitt:]]$", out _), Is.False);
+            Assert.That(LinksetPattern.TryCreate("[[:^alpha:]]", out _), Is.False, "a negated class is not in the cheat sheet");
+            Assert.That(LinksetPattern.TryCreate("[[:alpha:]]", out _), Is.True);
+            Assert.That(LinksetPattern.TryCreate("[[:alpha]", out _), Is.True, "no closing :] is a plain set, as in POSIX");
+            Assert.That(LinksetPattern.TryCreate("\\[:bogus:]", out _), Is.True, "outside a bracket expression nothing is a class");
+        }
+
+        [Test]
         public void AnInvalidPatternDoesNotCompileAndALongOneNeither()
         {
             Assert.That(LinksetPattern.TryCreate("(", out _), Is.False);
