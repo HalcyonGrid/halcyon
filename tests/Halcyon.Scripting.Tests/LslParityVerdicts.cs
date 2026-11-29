@@ -61,7 +61,7 @@ namespace Halcyon.Scripting.Tests
                 "S1-2",
                 "The small functions, the remaining Other and Object details constants (and the stubs llCollisionFilter and llGetCenterOfMass)",
                 "",
-                "llGetInventoryAcquireTime llSignRSA llVerifyRSA " +
+                "llGetInventoryAcquireTime " +
                 "llFindNotecardTextCount llFindNotecardTextSync llGetNotecardLineSync",
                 "OBJECT_ATTACHED_SLOTS_AVAILABLE OBJECT_LOCKED OBJECT_SELECT_COUNT " +
                 "AGENT_AUTOMATED AGENT_AUTOPILOT AGENT_BY_LEGACY_NAME AGENT_BY_USERNAME " +

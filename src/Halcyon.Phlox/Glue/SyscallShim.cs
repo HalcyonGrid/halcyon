@@ -661,6 +661,8 @@ namespace Halcyon.Phlox.Glue
 				Shim_llIsFriend,  //598
 				Shim_llSetAgentRot,  //599
 				Shim_llMapBeacon,  //600
+				Shim_llSignRSA,  //601
+				Shim_llVerifyRSA,  //602
         };
 
         public void SetScriptEventFlags()
@@ -6313,6 +6315,29 @@ namespace Halcyon.Phlox.Glue
             string p0 = ConvToString(self._interpreter.ScriptState.Operands.Pop());
 
             self._systemAPI.llMapBeacon(p0, p1, p2);
+        }
+
+        static private void Shim_llSignRSA(SyscallShim self)
+        {
+            string p2 = ConvToString(self._interpreter.ScriptState.Operands.Pop());
+            string p1 = ConvToString(self._interpreter.ScriptState.Operands.Pop());
+            string p0 = ConvToString(self._interpreter.ScriptState.Operands.Pop());
+
+            string ret = self._systemAPI.llSignRSA(p0, p1, p2);
+
+            self._interpreter.SafeOperandsPush(ConvToLSLType(ret));
+        }
+
+        static private void Shim_llVerifyRSA(SyscallShim self)
+        {
+            string p3 = ConvToString(self._interpreter.ScriptState.Operands.Pop());
+            string p2 = ConvToString(self._interpreter.ScriptState.Operands.Pop());
+            string p1 = ConvToString(self._interpreter.ScriptState.Operands.Pop());
+            string p0 = ConvToString(self._interpreter.ScriptState.Operands.Pop());
+
+            int ret = self._systemAPI.llVerifyRSA(p0, p1, p2, p3);
+
+            self._interpreter.SafeOperandsPush(ConvToLSLType(ret));
         }
 
         static private void Shim_llGetRegionMoonDirection(SyscallShim self)

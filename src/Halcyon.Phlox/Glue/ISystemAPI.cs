@@ -625,5 +625,7 @@ namespace Halcyon.Phlox.Glue
         int llIsFriend(string agent);
         void llSetAgentRot(Quaternion rot, int flags);
         void llMapBeacon(string regionName, Vector3 pos, LSLList options);
+        string llSignRSA(string privateKey, string msg, string algorithm);
+        int llVerifyRSA(string publicKey, string msg, string signature, string algorithm);
     }
 }

@@ -4215,6 +4215,20 @@ namespace Halcyon.Phlox.Types
                 ParamNames = new string[] {"region_name", "pos", "options"},
                 TableIndex = 600
             }},
+            {"llSignRSA", new FunctionSig {
+                FunctionName =  "llSignRSA",
+                ReturnType = VarType.String,
+                ParamTypes = new VarType[] {VarType.String, VarType.String, VarType.String},
+                ParamNames = new string[] {"private_key", "msg", "algorithm"},
+                TableIndex = 601
+            }},
+            {"llVerifyRSA", new FunctionSig {
+                FunctionName =  "llVerifyRSA",
+                ReturnType = VarType.Integer,
+                ParamTypes = new VarType[] {VarType.String, VarType.String, VarType.String, VarType.String},
+                ParamNames = new string[] {"public_key", "msg", "signature", "algorithm"},
+                TableIndex = 602
+            }},
      };
 	}
 }
