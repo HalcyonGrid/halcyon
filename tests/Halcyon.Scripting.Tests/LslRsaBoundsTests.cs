@@ -502,5 +502,59 @@ namespace Halcyon.Scripting.Tests
 
             Assert.That(served, Is.GreaterThanOrEqualTo(asked - 1), "(one refusal is allowed: calls are charged the time they really took, which on a busy machine runs over the estimate)");
         }
+
+        [TestCase(3)]
+        [TestCase(20)]
+        [TestCase(40)]
+        public void AnHonestOwnersFirstCallIsServedWhileHogsTakeSmallBites(int hogCount)
+        {
+            string pub = Key4096.ExportSubjectPublicKeyInfoPem();
+            LSLSystemAPI honest = Api();
+            string signature = honest.llSignRSA(Key4096.ExportRSAPrivateKeyPem(), "m", "sha256");
+            string smallPub = Key1024.ExportSubjectPublicKeyInfoPem();
+            string smallSignature = Convert.ToBase64String(Key1024.SignData(new byte[] { (byte)'m' }, HashAlgorithmName.SHA256, RSASignaturePadding.Pkcs1));
+            LSLSystemAPI[] hogs = Enumerable.Range(0, hogCount).Select(_ => ApiOf(LibreMetaverse.UUID.Random())).ToArray();
+            now += 60_000;   // the honest owner has been quiet
+
+            for (int step = 0; step < 30; step++)   // 100 ms steps, 3 s, every hog asks three times a step
+            {
+                now += 100;
+                foreach (LSLSystemAPI hog in hogs)
+                    for (int k = 0; k < 3; k++)
+                        hog.llVerifyRSA(smallPub, "m", smallSignature, "sha256");
+            }
+
+            Say.Debug.Clear();
+            Assert.That(honest.llVerifyRSA(pub, "m", signature, "sha256"), Is.EqualTo(1), hogCount + " hogs with 1024-bit calls: " + string.Join("|", Say.Debug));
+        }
+
+        [TestCase(40)]
+        [TestCase(100)]
+        public void ManyOwnersLoopingWithPrimeModuliStayUnderTheCeilingPlusItsBursts(int owners)
+        {
+            BigInteger n = BigInteger.ProbablePrime(768, Rng);
+            string pem = Pem("RSA PUBLIC KEY", new RsaPublicKeyStructure(n, BigInteger.ValueOf(65537)).GetDerEncoded());
+            string signature = Convert.ToBase64String(n.ShiftRight(1).ToByteArrayUnsigned());
+            LSLSystemAPI[] apis = Enumerable.Range(0, owners).Select(_ => ApiOf(LibreMetaverse.UUID.Random())).ToArray();
+            apis[0].llVerifyRSA(pem, "m", signature, "sha256");
+            now += 100_000;
+
+            Stopwatch sw = Stopwatch.StartNew();
+            for (int second = 0; second < 5; second++)
+            {
+                now += 1_000;
+                foreach (LSLSystemAPI api in apis)
+                    for (int k = 0; k < 400; k++)
+                    {
+                        int before = Say.Debug.Count;
+                        api.llVerifyRSA(pem, "m", signature, "sha256");
+                        if (Say.Debug.Count > before && Say.Debug[Say.Debug.Count - 1].Contains("too many"))
+                            break;
+                    }
+            }
+
+            // 5 s at 500 ms a second, the burst of 1 s, a debt of 1 s, and a call or two over (each is charged the time it took, so the sum of the charges is the thread time).
+            Assert.That(sw.ElapsedMilliseconds, Is.LessThan(5 * 500 + 1000 + 1000 + 1000), owners + " owners: " + sw.ElapsedMilliseconds + " ms of real thread time");
+        }
     }
 }
