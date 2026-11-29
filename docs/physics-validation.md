@@ -675,3 +675,11 @@ Related and also not changed: a floor moved only by `llSetPos` steps has no velo
     the heavy one. *Tune:* `JoltCharacter.ShovedBy`.
 67. **Flying near the ground.** Fly a metre above the ground at full speed, brushing it (move the camera down), skim a low prim and fly along a wall. *Expect:* you stay flying (the flying pose does not drop to a standing
     one); press the down key close to the ground and slow: you land. *Tune:* nothing: flight is the viewer's fly control.
+
+## Avatar movement does not follow the camera's pitch (brief 112)
+
+A walk, a run, a jump and a flight take their direction from the way the avatar faces on the ground (its yaw), and their vertical part from the jump, up and down keys alone: how far the camera is pitched up or down, in any camera mode, steers nothing. This is Second Life's behaviour. What a script and a person see is in [upgrading.md](upgrading.md#avatars-camera-pitch-no-longer-steers-walking-jumping-or-flight-handoff-brief-112).
+
+### Checks
+
+70. **The camera's pitch steers nothing.** Run it in Second Life first if you want the reference, then in the test world, with the same viewer. **(a) Jump.** Drag the camera until it points straight down, press the jump key: *expect* a jump straight up, as when the camera is level (the same as Second Life); do it again with the camera straight up, at 45 degrees down, in mouselook (looking down) and in a third-person turn with the left button held. **(b) Walk and run.** Walk, then run (Ctrl-R), a few metres on level ground while you drag the camera down and up and back, and again in mouselook: *expect* the avatar walks and runs exactly level in the direction you face, with no start of a crouch when the camera goes down and no hop when it goes up, and the same speed as with the camera level. **(c) Flight.** Fly forward with the camera pitched down, then up: *expect* you fly level (the camera's pitch does not climb or dive you); the Page Up and Page Down (or `E` and `C`) keys climb and descend, and forward with Page Up climbs along the facing. Then crouch with the Page Down key on the ground and walk: *expect* the crouch and the crouch walk, with the camera at any pitch. *Tune:* nothing: the direction is the avatar's yaw (`ScenePresence.HeadingOf`).

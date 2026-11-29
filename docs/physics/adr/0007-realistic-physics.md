@@ -355,6 +355,8 @@ walk-to-run transition at 0.5 (Kram et al.; the choice of 1.0 is **unsourced**: 
 
 **Flying keeps today's m/s (reading c)**: 0.03 x 128 x 4 = 15.36 m/s as the simulator asks, now a constant of its own rather than 4 x the walk.
 
+**The direction of a movement is the avatar's heading, and its vertical part is the world's** (brief 112, 2026-11-29): the horizontal keys (forward, back, left, right) are turned by the **yaw** of the viewer's body rotation alone, so that how far the camera is pitched (or rolled) steers no walk, run or flight, as in Second Life; the up key (the jump, and the climb in flight) and the down key are the world's vertical and are never turned. The jump key is the share of the movement vector's own up part, not of its rotated direction. Near straight up or down the body's forward axis is no source of a yaw, and the left axis gives it; a rotation that gives none keeps the last heading.
+
 **The jump and the step-up scale with the body (reading d)**: a jump's take-off speed is **sqrt(2 g x 0.5 L)**, a jump of 0.5 L (0.50 m at the middle sliders, 0.30 to 0.70 over
 the range; a standing jump of 0.4 to 0.5 m, **unsourced**), against today's target of at least 8.4 m/s; the step-up is **0.33 L** (0.33 m at the middle, 0.20 to 0.46), against
 today's 0.45 m for every avatar; a stair riser is 0.18 m at most (**unsourced**), so every built stair still works and a knee-high prim no longer does.
