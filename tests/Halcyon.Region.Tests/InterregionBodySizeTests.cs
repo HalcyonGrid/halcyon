@@ -20,6 +20,7 @@ namespace Halcyon.Region.Tests
     /// <c>/agent/</c> bodies, the XML-RPC <c>expect_user</c> request) and prints each size (the report quotes them: <c>--logger "console;verbosity=detailed"</c>).
     /// A script's state and bytecode are added as a stated allowance, because the script engine is not part of a unit test: <see cref="InterregionBounds.ScriptAllowanceBytes"/> per script (the VM's memory limit is
     /// 64 KiB, and its bytecode is smaller than its state).
+    /// Every group and every attachment is also given a full linkset data store (<see cref="LinksetData.MaxEncodedBytes"/>, handoff brief 105 batch S2-1, ADR scripting/0003 point 11): 38 attachments with a full store each add 10 MB to an avatar's body.
     /// Then the bound of each handler must hold the measured size with at least a factor of <see cref="Headroom"/> to spare.
     /// </summary>
     [TestFixture]
@@ -88,7 +89,7 @@ namespace Halcyon.Region.Tests
             using (MemoryStream body = new MemoryStream())
             {
                 ProtoBuf.Serializer.Serialize(body, message);
-                return (int)body.Length + scripts * InterregionBounds.ScriptAllowanceBytes;
+                return (int)body.Length + scripts * InterregionBounds.ScriptAllowanceBytes + LinksetData.MaxEncodedBytes;   // and a full linkset data store in the group (brief 105 batch S2-1)
             }
         }
 
@@ -132,7 +133,7 @@ namespace Halcyon.Region.Tests
             using (MemoryStream body = new MemoryStream())
             {
                 ProtoBuf.Serializer.Serialize(body, AgentPutMessage.FromAgentData(data));
-                return (int)body.Length + scripts * InterregionBounds.ScriptAllowanceBytes;
+                return (int)body.Length + scripts * InterregionBounds.ScriptAllowanceBytes + data.SerializedAttachments.Count * LinksetData.MaxEncodedBytes;   // and a full linkset data store in every attachment
             }
         }
 
@@ -167,8 +168,8 @@ namespace Halcyon.Region.Tests
             int typicalPb = ProtobufAgentBytes(typical, typicalScripts);
             int ceilingPb = ProtobufAgentBytes(ceiling, ceilingScripts);
             // The /agent/ PUT body is the JSON pack of the same data, whose attachments are carried as base64 text.
-            int typicalJson = Encoding.UTF8.GetByteCount(OSDParser.SerializeJsonString(typical.Pack())) + typicalScripts * InterregionBounds.ScriptAllowanceBytes * 4 / 3;
-            int ceilingJson = Encoding.UTF8.GetByteCount(OSDParser.SerializeJsonString(ceiling.Pack())) + ceilingScripts * InterregionBounds.ScriptAllowanceBytes * 4 / 3;
+            int typicalJson = Encoding.UTF8.GetByteCount(OSDParser.SerializeJsonString(typical.Pack())) + (typicalScripts * InterregionBounds.ScriptAllowanceBytes + typical.SerializedAttachments.Count * LinksetData.MaxEncodedBytes) * 4 / 3;
+            int ceilingJson = Encoding.UTF8.GetByteCount(OSDParser.SerializeJsonString(ceiling.Pack())) + (ceilingScripts * InterregionBounds.ScriptAllowanceBytes + ceiling.SerializedAttachments.Count * LinksetData.MaxEncodedBytes) * 4 / 3;
 
             Report("/agent2/ PUT, 12 attachments of 8 prims (protobuf)", typicalPb, InterregionBounds.Agent2Bytes);
             Report("/agent2/ PUT, 38 attachments of 40 prims (protobuf)", ceilingPb, InterregionBounds.Agent2Bytes);
