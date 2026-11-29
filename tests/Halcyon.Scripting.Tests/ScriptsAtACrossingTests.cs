@@ -358,6 +358,65 @@ namespace Halcyon.Scripting.Tests
             Assert.That(_entered.LogText(), Does.Not.Contain("Compilation failed"));
         }
 
+        /// <summary>Milliseconds from a crossed script's load being requested to it running, as the region says (the debug line of brief 63c-0), for the script of the last <see cref="Enter"/>.</summary>
+        private double MillisecondsToRunning()
+        {
+            System.Text.RegularExpressions.Match match = System.Text.RegularExpressions.Regex.Match(_entered.LogText(), @"\[CROSSING\]: " + _item + @" script running ([0-9.]+) ms");
+            Assert.That(match.Success, Is.True, "the region said when the script was running");
+            return double.Parse(match.Groups[1].Value, System.Globalization.CultureInfo.InvariantCulture);
+        }
+
+        /// <summary>A script of a size that takes a while to compile (a few hundred functions, about 40 kB of text), with the timer script's events.</summary>
+        private static string BigScript(int functions)
+        {
+            System.Text.StringBuilder source = new System.Text.StringBuilder();
+            for (int i = 0; i < functions; i++)
+                source.Append("integer f").Append(i).Append("(integer x) { integer i; list l = [x, \"a\", 1.5]; for (i = 0; i < x; ++i) { x += i * 2; if (x > 100) { x -= 3; } else { l += [x]; } } return x + llGetListLength(l); }\n");
+            source.Append(Timer);
+            return source.ToString();
+        }
+
+        [Test, Explicit("A measurement, not a test: about two minutes; prints the time from a crossed script's load being requested to it running, with and without the program being got ready while the object arrives (docs/crossings.md)")]
+        public void TheFirstLoadOfACrossedScriptInARegionWithAndWithoutItsProgramGotReady()
+        {
+            List<(string Case, bool Cold, bool Prepare, int Lead)> cases = new List<(string, bool, bool, int)>
+            {
+                ("compile in the region, program not prepared (the arrival takes 50 ms)", true, false, 50),
+                ("compile in the region, prepared on receipt, load 50 ms later", true, true, 50),
+                ("compile in the region, prepared on receipt, load at once", true, true, 0),
+                ("compile in the region, prepared on receipt, load 400 ms later", true, true, 400),
+                ("program on the region's disk, not prepared", false, false, 50),
+                ("program on the region's disk, prepared on receipt, load 50 ms later", false, true, 50),
+            };
+            foreach (var c in cases)
+            {
+                List<double> measured = new List<double>();
+                List<double> compiled = new List<double>();
+                for (int trial = 0; trial < 5; trial++)
+                {
+                    SetUp();
+                    try
+                    {
+                        string big = BigScript(300);
+                        Left(big);
+                        byte[] state = Leave(out double stopped);
+                        if (c.Cold)
+                            CrossingRegion.ForgetCompiledProgram(_asset);
+                        Enter(big, state, stopped, c.Lead, c.Prepare);
+                        measured.Add(MillisecondsToRunning());
+                        compiled.Add(System.Text.RegularExpressions.Regex.Matches(_entered.LogText(), @"Compiled script " + _asset + @" \(([0-9]+)ms\)").Cast<System.Text.RegularExpressions.Match>().Select(m => double.Parse(m.Groups[1].Value)).DefaultIfEmpty(0).Last());
+                    }
+                    finally
+                    {
+                        TearDown();
+                    }
+                }
+                measured.Sort();
+                compiled.Sort();
+                TestContext.Out.WriteLine("{0,-75} median {1,6:0.0} ms   (all: {2}; the compile: {3} ms)", c.Case, measured[measured.Count / 2], string.Join(", ", measured.Select(m => m.ToString("0.0"))), string.Join(", ", compiled.Select(m => m.ToString("0"))));
+            }
+        }
+
         // ---- what a crossing carries, and must go on carrying (the guard of Part 2) ---------------------------------------------------------------------------------------
 
         private const string Holds = "default { state_entry() { llListen(5, \"\", NULL_KEY, \"\"); llSensorRepeat(\"\", NULL_KEY, AGENT, 20.0, PI, 2.0); llRegionSay(7, \"started\"); } }";
