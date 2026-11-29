@@ -715,7 +715,7 @@ namespace Halcyon.Phlox.Compiler
             {"AGENT_LIST_PARCEL_OWNER", new ConstantSymbol("AGENT_LIST_PARCEL_OWNER", SymbolTable.INT, "2")},
             {"AGENT_LIST_REGION", new ConstantSymbol("AGENT_LIST_REGION", SymbolTable.INT, "4")},
 
-            // Second Life's values (compiler-output version 3; versions 1 and 2 inlined 0 to 5, which llManageEstateAccess still reads for a program of those versions).
+            // Second Life's values (compiler-output version 2; version 1 inlined 0 to 5, which llManageEstateAccess still reads for a program of that version).
             {"ESTATE_ACCESS_ALLOWED_AGENT_ADD", new ConstantSymbol("ESTATE_ACCESS_ALLOWED_AGENT_ADD", SymbolTable.INT, "4")},
             {"ESTATE_ACCESS_ALLOWED_AGENT_REMOVE", new ConstantSymbol("ESTATE_ACCESS_ALLOWED_AGENT_REMOVE", SymbolTable.INT, "8")},
             {"ESTATE_ACCESS_ALLOWED_GROUP_ADD", new ConstantSymbol("ESTATE_ACCESS_ALLOWED_GROUP_ADD", SymbolTable.INT, "16")},

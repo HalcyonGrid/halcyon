@@ -15487,13 +15487,13 @@ namespace Halcyon.Scripting
         }
 
         /// <summary>
-        /// A program compiled by compiler-output version 2 or older holds the old ESTATE_ACCESS_*_ADD/REMOVE numbers (0 to 5; Second Life's are the bit masks 4 to 128, brief 105 S1-2): a script saved
+        /// A program compiled by compiler-output version 1 (a 0.9.x script) holds the old ESTATE_ACCESS_*_ADD/REMOVE numbers (0 to 5; Second Life's are the bit masks 4 to 128, brief 105 S1-2): a script saved
         /// on such a program goes on running on it (ADR 0047), so its number is read as it was written. 4 and 5 were the ban pair and are the allow pair now, which is why this cannot be told from the
         /// number alone. A program of the current compiler, or of none (a test's), is read as Second Life's.
         /// </summary>
         private int LegacyEstateAccessAction(int action)
         {
-            if (PhloxConstants.CompilerOutputVersionOf(_thisScript == null ? null : _thisScript.Script) >= 3 || action < 0 || action > 5)
+            if (PhloxConstants.CompilerOutputVersionOf(_thisScript == null ? null : _thisScript.Script) >= 2 || action < 0 || action > 5)
                 return action;
             switch (action)
             {

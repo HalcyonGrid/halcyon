@@ -1049,12 +1049,12 @@ Things a script author may notice: a sound named in these functions must be a **
 nothing. `llLinkAdjustSoundVolume` sleeps a tenth of a second, as `llAdjustSoundVolume` does; the others have no delay. Halcyon has no per-object limit on how many sounds a script may start (Second Life averages 22 a second); see
 [lsl-coverage.md](lsl-coverage.md#added-in-batch-s1-1-link-sound-function-table-590-to-594).
 
-### LSL constants have Second Life's values: the compiler-output version is 3 (handoff brief 105 batch S1-2)
+### LSL constants have Second Life's values: the compiler-output version is 2 (handoff brief 105 batch S1-2)
 
 **What changed.** `ESTATE_ACCESS_ALLOWED_AGENT_ADD`, `_ALLOWED_AGENT_REMOVE`, `_ALLOWED_GROUP_ADD`, `_ALLOWED_GROUP_REMOVE`, `_BANNED_AGENT_ADD` and `_BANNED_AGENT_REMOVE` were 0 to 5 and are 4, 8, 16, 32, 64 and 128, and `TOUCH_INVALID_FACE` was `0x7FFFFFFF` and is -1. A constant is written into a compiled script, so the
-**compiler-output version is 3** ([the compiler-output item](#scripts-carry-a-compiler-output-version-a-saved-script-state-keeps-running-on-the-program-it-was-saved-on-adr-0047)): the compiled programs of new scripts are kept in `ScriptEngines/Phlox/cache/v3/` (keep the older directories: saved scripts run on them).
+**compiler-output version is 2** ([the compiler-output item](#scripts-carry-a-compiler-output-version-a-saved-script-state-keeps-running-on-the-program-it-was-saved-on-adr-0047)): the compiled programs of new scripts are kept in `ScriptEngines/Phlox/cache/v2/` (keep the older directories: saved scripts run on them).
 
-**What an operator must do: nothing.** A script saved on a version-1 or version-2 program goes on running on it, and `llManageEstateAccess` reads the old numbers 0 to 5 for such a program (4 and 5 were the ban pair and are the allow pair now: the program's own version tells which). **What a scripter may notice:** a script that passes a bare number to `llManageEstateAccess` (not the constant's name) means something else the next time it is compiled
+**What an operator must do: nothing.** A script saved by a 0.9.x build (a version-1 program) goes on running on it, and `llManageEstateAccess` reads the old numbers 0 to 5 for such a program (4 and 5 were the ban pair and are the allow pair now: the program's own version tells which). **What a scripter may notice:** a script that passes a bare number to `llManageEstateAccess` (not the constant's name) means something else the next time it is compiled
 (an edit, a new copy): write the names; a compare of `llDetectedTouchFace(0)` with `TOUCH_INVALID_FACE` now matches (it never did: the function answers -1). No table, column, setting or stored format changes. [row 114](compatibility.md), [lsl-coverage.md](lsl-coverage.md#added-in-batch-s1-2-the-small-functions-and-constants-function-table-595-to-605).
 
 ### LSL behaviour changes: `llModifyLand` brush classes, `llXorBase64StringsCorrect` bytes and the unknown detail (handoff brief 105 batch S1-2)
