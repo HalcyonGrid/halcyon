@@ -162,8 +162,15 @@ namespace Halcyon.Scripting
             presence.Rotation = Quaternion.CreateFromAxisAngle(Vector3.UnitZ, yaw);
         }
 
+        /// <summary>True while the script runs a touch event: the only one whose first detected avatar is a person who pointed at the object.</summary>
+        private bool InTouchEvent()
+        {
+            Halcyon.Phlox.VM.PostedEvent running = _thisScript.ScriptState.RunningEvent;
+            return running != null && (running.EventType == Halcyon.Phlox.Types.SupportedEventList.Events.TOUCH || running.EventType == Halcyon.Phlox.Types.SupportedEventList.Events.TOUCH_START || running.EventType == Halcyon.Phlox.Types.SupportedEventList.Events.TOUCH_END);
+        }
+
         /// <summary>
-        /// Shows the owner (or, in a touch event, the toucher: the wiki's "first or last touch") a map beacon at the position in the named region. Halcyon has one viewer message for this, the one
+        /// Shows the owner (or, in a touch event (<c>touch_start</c>, <c>touch</c>, <c>touch_end</c>) only, the toucher: the wiki's "first or last touch") a map beacon at the position in the named region. Halcyon has one viewer message for this, the one
         /// <c>llMapDestination</c> sends, which also opens the map: the options' open and focus flags are not separate (listed for the check request). Nothing is shown to anyone else and no
         /// permission is asked (the wiki lists none). The script sleeps a second.
         /// </summary>
@@ -171,10 +178,14 @@ namespace Halcyon.Scripting
         {
             if (options.Length >= 1 && options.GetLSLIntegerItem(0) == ScriptBaseClass.BEACON_MAP)
             {
+                // The toucher only in a touch event: a sensor or a collision detects whoever is near or walks past, and a script is not to steer their map.
                 UUID target = m_host.OwnerID;
-                Halcyon.Phlox.VM.DetectVariables detected = _thisScript.ScriptState.GetDetectVariables(0);
-                if (detected != null && UUID.TryParse(detected.Key, out UUID toucher) && toucher != UUID.Zero)
-                    target = toucher;
+                if (InTouchEvent())
+                {
+                    Halcyon.Phlox.VM.DetectVariables detected = _thisScript.ScriptState.GetDetectVariables(0);
+                    if (detected != null && UUID.TryParse(detected.Key, out UUID toucher) && toucher != UUID.Zero)
+                        target = toucher;
+                }
 
                 ScenePresence avatar = World.GetScenePresence(target);
                 if (avatar != null && !avatar.IsChildAgent && avatar.ControllingClient != null)
