@@ -43,7 +43,7 @@ namespace Halcyon.StarterOutfit.Tests
 
         private static AssetWearable Parse(string slot, string file)
         {
-            AssetWearable wearable = Make(file, new UUID(StarterIds.Asset(Settings.Revision, slot)), File(file).Bytes);
+            AssetWearable wearable = Make(file, new UUID(StarterIds.Asset(slot)), File(file).Bytes);
             Assert.That(wearable.Decode(), Is.True, file + " parses");
             return wearable;
         }
@@ -109,10 +109,10 @@ namespace Halcyon.StarterOutfit.Tests
             Assert.That(hair, Is.EqualTo(new Dictionary<int, string> { [4] = "7ca39b4c-bd19-4699-aff7-f93fd03d3e7b" }));
 
             Dictionary<int, string> shirt = Parse("shirt", "starter_shirt.dat").Textures.ToDictionary(t => (int)t.Key, t => t.Value.ToString());
-            Assert.That(shirt, Is.EqualTo(new Dictionary<int, string> { [1] = StarterIds.Asset(Settings.Revision, "shirt_texture") }));
+            Assert.That(shirt, Is.EqualTo(new Dictionary<int, string> { [1] = StarterIds.Asset("shirt_texture") }));
 
             Dictionary<int, string> pants = Parse("pants", "starter_pants.dat").Textures.ToDictionary(t => (int)t.Key, t => t.Value.ToString());
-            Assert.That(pants, Is.EqualTo(new Dictionary<int, string> { [2] = StarterIds.Asset(Settings.Revision, "pants_texture") }));
+            Assert.That(pants, Is.EqualTo(new Dictionary<int, string> { [2] = StarterIds.Asset("pants_texture") }));
 
             Assert.That(Parse("shape", "starter_shape.dat").Textures, Is.Empty);
         }

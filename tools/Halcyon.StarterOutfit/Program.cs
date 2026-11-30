@@ -51,7 +51,7 @@ namespace Halcyon.StarterOutfit
                 double height = model.BodyHeight(settings.Parameters["shape"]);
                 IReadOnlyList<OutfitFile> files = OutfitBuilder.Build(settings);
 
-                output.WriteLine(parameters + " (revision " + settings.Revision.ToString(CultureInfo.InvariantCulture) + ")");
+                output.WriteLine(parameters);
                 output.WriteLine("  shape height: " + height.ToString("0.00", CultureInfo.InvariantCulture) + " m");
 
                 if (check)

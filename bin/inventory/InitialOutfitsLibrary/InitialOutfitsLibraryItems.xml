@@ -9,7 +9,7 @@
   -->
   <Section Name="Starter Shape">
     <Key Name="inventoryID" Value="202e7fda-e26b-5aa7-b7a1-1906255e06dd"/>
-    <Key Name="assetID" Value="308b5b60-5c42-57b0-aa78-522c59e98e07"/>
+    <Key Name="assetID" Value="17507219-cd30-5057-961a-8b1138cf25ca"/>
     <Key Name="folderID" Value="49a10001-b9bf-11dc-95ff-0800200c9a66"/>
     <Key Name="description" Value="Starter Shape"/>
     <Key Name="name" Value="Starter Shape"/>
@@ -19,7 +19,7 @@
   </Section>
   <Section Name="Starter Skin">
     <Key Name="inventoryID" Value="78d4384c-b4b2-5466-bb85-e3c3969ce899"/>
-    <Key Name="assetID" Value="64c7dfd7-1528-57ee-944b-734ccf6fe610"/>
+    <Key Name="assetID" Value="50466b70-99b3-5217-bc60-1faea4a8c80f"/>
     <Key Name="folderID" Value="49a10001-b9bf-11dc-95ff-0800200c9a66"/>
     <Key Name="description" Value="Starter Skin"/>
     <Key Name="name" Value="Starter Skin"/>
@@ -29,7 +29,7 @@
   </Section>
   <Section Name="Starter Hair">
     <Key Name="inventoryID" Value="a317c133-faa9-5aa4-8577-ef28506f1091"/>
-    <Key Name="assetID" Value="737d975f-180a-5b8b-9508-56a56c34ce02"/>
+    <Key Name="assetID" Value="b940033e-b243-5dd9-8f98-e73216c3cf91"/>
     <Key Name="folderID" Value="49a10001-b9bf-11dc-95ff-0800200c9a66"/>
     <Key Name="description" Value="Starter Hair"/>
     <Key Name="name" Value="Starter Hair"/>
@@ -39,7 +39,7 @@
   </Section>
   <Section Name="Starter Eyes">
     <Key Name="inventoryID" Value="4fa13fd0-9240-5db6-bc3e-439fbc18ce3e"/>
-    <Key Name="assetID" Value="2c7c8cf3-e8da-5557-b09e-1317d5addd3a"/>
+    <Key Name="assetID" Value="9ac9916c-1c5e-518d-bf24-c487bc625af4"/>
     <Key Name="folderID" Value="49a10001-b9bf-11dc-95ff-0800200c9a66"/>
     <Key Name="description" Value="Starter Eyes"/>
     <Key Name="name" Value="Starter Eyes"/>
@@ -49,7 +49,7 @@
   </Section>
   <Section Name="Starter Shirt">
     <Key Name="inventoryID" Value="06c2da2c-3ad8-5fcc-b784-b1e97d6ea2ab"/>
-    <Key Name="assetID" Value="a35f44fc-4aff-56f3-b3cb-a318ae4fe772"/>
+    <Key Name="assetID" Value="a246817f-6b01-5e77-b465-4e241a173d6c"/>
     <Key Name="folderID" Value="49a10001-b9bf-11dc-95ff-0800200c9a66"/>
     <Key Name="description" Value="Starter Shirt"/>
     <Key Name="name" Value="Starter Shirt"/>
@@ -59,7 +59,7 @@
   </Section>
   <Section Name="Starter Trousers">
     <Key Name="inventoryID" Value="1b17ee32-a15a-50d1-96d1-f707a973e47d"/>
-    <Key Name="assetID" Value="01f81af6-6fc4-59e9-87ff-22221314337f"/>
+    <Key Name="assetID" Value="8614cd95-3a79-58da-a4bf-180d0311f7c9"/>
     <Key Name="folderID" Value="49a10001-b9bf-11dc-95ff-0800200c9a66"/>
     <Key Name="description" Value="Starter Trousers"/>
     <Key Name="name" Value="Starter Trousers"/>

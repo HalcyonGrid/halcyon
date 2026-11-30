@@ -22,7 +22,6 @@ namespace Halcyon.StarterOutfit.Tests
         {
             OutfitSettings settings = OutfitSettings.Load(Repo.ParameterFile, Model);
 
-            Assert.That(settings.Revision, Is.GreaterThanOrEqualTo(1));
             foreach (string wearable in Wearables)
             {
                 Assert.That(settings.Names[wearable], Is.Not.Empty, wearable + " has a name");
