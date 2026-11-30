@@ -87,14 +87,14 @@ namespace Halcyon.IntegrationTests
             string account = "22222222-bbbb-4bbb-8bbb-000000000001";
 
             Execute("ALTER TABLE economy_transaction AUTO_INCREMENT = 3000000000", schema);
-            Credit(schema, Mint, account, int.MaxValue, 5000000000L);     // year 2128, and the second below
+            Credit(schema, Mint, account, int.MaxValue, 5000000000L);     // the year 2128
             Credit(schema, Mint, account, int.MaxValue, 5000000001L);
 
-            Assert.That(Query("SELECT CAST(id AS CHAR) FROM " + schema + ".economy_transaction WHERE destAvatarID = '" + account + "' ORDER BY id"), Is.EqualTo(new[] { "3000000000", "3000000001" }), "an id past 2^31 and past 2^32 - 1 is not 4294967295");
+            Assert.That(Query("SELECT CAST(id AS CHAR) FROM " + schema + ".economy_transaction WHERE destAvatarID = '" + account + "' ORDER BY id"), Is.EqualTo(new[] { "3000000000", "3000000001" }), "an id past 2^31 - 1 and past 2^32 - 1");
             Assert.That(Query("SELECT CAST(timeOccurred AS CHAR) FROM " + schema + ".economy_transaction WHERE destAvatarID = '" + account + "' ORDER BY id"), Is.EqualTo(new[] { "5000000000", "5000000001" }), "a time after 2038 round-trips");
             Assert.That(Total(schema, account), Is.EqualTo("4294967294"), "a balance above 2^31 - 1 is kept in full");
 
-            // and the rest of the id space: the last 64-bit id
+            // and a very large id (the 64-bit space is far from used)
             Execute("ALTER TABLE economy_transaction AUTO_INCREMENT = 9000000000000000000", schema);
             Credit(schema, Mint, account, 1, 1);
             Assert.That(Query("SELECT CAST(MAX(id) AS CHAR) FROM " + schema + ".economy_transaction"), Is.EqualTo(new[] { "9000000000000000000" }));

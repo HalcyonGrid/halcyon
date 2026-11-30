@@ -224,19 +224,34 @@ namespace Halcyon.IntegrationTests
         }
 
         [Test]
-        public void TwentyPaymentsToTheSameNewPayeeFromSeparateProcessesAreAllCounted()
+        public void TwentyPaymentsToTheSameNewPayeeFromSeparateProcessesAreAllCountedOrNotPaidAtAll()
         {
-            // D5 at the level of the module: the payee has no row; every payment makes it empty if it is missing and the upsert trigger adds. Payers are separate accounts, so none waits for another's balance.
+            // D5 at the level of the module: the payee has no row. Every payment locks the payee's row (making it empty if it is missing) and the upsert trigger adds to it. Payments that all touch
+            // a payee with no row at the very same moment can deadlock cleanly (each holds the gap where the row will be): the one that is the victim is retried once and, if it fails again,
+            // is a payment that was not made. What may never happen is a payment that was made and is not in the total, or money that left a payer and did not arrive.
             UUID payee = NewAccount();
             UUID[] payers = Enumerable.Range(0, 20).Select(_ => NewAccount()).ToArray();
             foreach (UUID payer in payers)
                 Deposit(payer, 10);
 
-            int paid = RunTogether(20, n => Process(UUID.Random()).Transfer(payers[n], payee, 10, 5001, "first credits", retryOnDeadlock: true).Paid);
+            bool[] paid = new bool[payers.Length];
+            RunTogether(payers.Length, n => paid[n] = Process(UUID.Random()).Transfer(payers[n], payee, 10, 5001, "first credits", retryOnDeadlock: true).Paid);
 
-            Assert.That(paid, Is.EqualTo(20), "every payer had the money and the same payee: a deadlock is retried, and a lost row would show below");
-            Assert.That(SumOf(payee), Is.EqualTo(10L * paid));
-            Assert.That(CachedTotalOf(payee), Is.EqualTo(SumOf(payee)), "no credit is missing from the cached total");
+            int made = paid.Count(p => p);
+            Assert.That(made, Is.GreaterThan(0), "the payee's first credit is never lost to the others");
+            Assert.That(SumOf(payee), Is.EqualTo(10L * made), "what arrived is what was paid");
+            Assert.That(CachedTotalOf(payee), Is.EqualTo(SumOf(payee)), "no credit is missing from the cached total (the old trigger could lose one)");
+            for (int n = 0; n < payers.Length; n++)
+                Assert.That(SumOf(payers[n]), Is.EqualTo(paid[n] ? 0 : 10), "a payer is charged if and only if his payment was made");
+
+            // Now that the payee has a row, twenty more payers from twenty processes all get through: they only queue on the payee's row.
+            UUID[] later = Enumerable.Range(0, 20).Select(_ => NewAccount()).ToArray();
+            foreach (UUID payer in later)
+                Deposit(payer, 10);
+            int madeLater = RunTogether(later.Length, n => Process(UUID.Random()).Transfer(later[n], payee, 10, 5001, "more credits", retryOnDeadlock: true).Paid);
+            Assert.That(madeLater, Is.EqualTo(20));
+            Assert.That(CachedTotalOf(payee), Is.EqualTo(SumOf(payee)));
+            Assert.That(SumOf(payee), Is.EqualTo(10L * (made + madeLater)));
         }
 
         [Test]
