@@ -175,7 +175,7 @@ namespace Halcyon.Physics
         /// <summary>Takes one of the step's probes: false when the step's budget is spent. Physics thread only.</summary>
         internal bool TryTakeClimbProbe()
         {
-            if (_climbProbesThisStep >= CLIMB_PROBES_PER_STEP) return false;
+            if (_climbProbesThisStep >= ClimbProbeBudget) return false;
 
             _climbProbesThisStep++;
             if (_climbProbesThisStep > _mostClimbProbes) Volatile.Write(ref _mostClimbProbes, _climbProbesThisStep);

@@ -2087,6 +2087,10 @@ namespace Halcyon.Region.Framework.Scenes
                 m_log.DebugFormat(System.Globalization.CultureInfo.InvariantCulture, "[CROSSING]: {0} controls {1:X} applied at {2}", UUID, flags, DateTimeOffset.UtcNow.ToUnixTimeMilliseconds());
             }
 
+            // The jump key's edge belongs to the update that put the key down and to the movement call of that update: none is kept for a later one (a ground sit makes no movement call)
+            m_jumpKeyEdge = false;
+            m_jumpKeyEdgeWhileScriptMoved = false;
+
             m_AgentControlFlags = flags;
             m_headrotation = agentData.HeadRotation;
             m_state = (AgentState)agentData.State;
@@ -2385,6 +2389,10 @@ namespace Halcyon.Region.Framework.Scenes
 //                    m_log.WarnFormat("[SP]: HandleAgentUpdate: Sending terse update vel={0}",this.Velocity);
                     SendTerseUpdateToAllClients();
                 }
+
+                // an edge no movement call took (the avatar sits on the ground, say) is gone with this update
+                m_jumpKeyEdge = false;
+                m_jumpKeyEdgeWhileScriptMoved = false;
             }
 
             m_scene.EventManager.TriggerOnClientMovement(this);
@@ -3670,7 +3678,9 @@ namespace Halcyon.Region.Framework.Scenes
             if (pa != null && jumpSpeed > 0f)
             {
                 // brief 113: the jump key's edge at a ledge is a climb when everything the presence checks allows it, and the jump of brief 112 everywhere else (the character says which, as it knows what it faces)
-                pa.JumpOrClimb(jumpSpeed, HeadingOf(rotation), keyEdge && MayClimb(pa, HeadingOf(rotation), scriptMoved));
+                bool climb = keyEdge && MayClimb(pa, HeadingOf(rotation), scriptMoved);
+                // The land and the region's edge were tested at this place, now: the character gives the request up as the jump if the avatar is put somewhere else before it resolves it (a teleport, a relocation)
+                pa.JumpOrClimb(jumpSpeed, HeadingOf(rotation), climb, pa.Position);
                 m_animPersistUntil = 0;    // abort any timed animation
                 if (m_movementAnimation != "JUMP")
                     TrySetMovementAnimation("PREJUMP");

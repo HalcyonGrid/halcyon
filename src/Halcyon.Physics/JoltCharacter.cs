@@ -624,11 +624,18 @@ namespace Halcyon.Physics
 
                             // A position set that puts the avatar somewhere else ends a climb, and nothing goes with it; one that puts it where it is does not
                             if (_climbPhase != CLIMB_NONE && LibreMetaverse.Vector3.Distance(PhysUtil.JoltVectorToOmv(_character.Position), value) > CLIMB_POSITION_ECHO) LetGoOfTheClimb("a position set", false);
+                            // A jump or climb asked for before the avatar was put somewhere else was tested where it stood: it is the plain jump, here
+                            bool dropRequest = _jumpPending && LibreMetaverse.Vector3.Distance(PhysUtil.JoltVectorToOmv(_character.Position), value) > CLIMB_POSITION_ECHO;
                             if (relocated) DropCarriedVelocity();
                             _position = value;
                             _character.Position = PhysUtil.OmvVectorToJolt(value);
                             DoZDepenetration();     // places the inner body too
                             RequestPhysicsTerseUpdate();
+                            if (dropRequest)
+                            {
+                                _jumpPending = false;
+                                TakeOff(_pendingTakeOff);
+                            }
                         }
                 ));
             }

@@ -124,11 +124,20 @@ namespace Halcyon.Physics.Tests
             var body = MiddleBody;
             Ledge(0.9f * body.hip);
             JoltCharacter avatar = ClimbAvatar(body);
-            JoltCharacter twin = Twin(body);
             m_scene.ClimbProbeBudget = 0;   // every step's probes are spent
+            float z0 = Where(avatar).Z;
 
-            AssertTheKeyWasTheJump(avatar, twin, body);
+            Press(avatar, body);
+            float apex = 0f;
+            for (int i = 0; i < 100; i++)
+            {
+                Step(1);
+                Assert.That(avatar.IsClimbing, Is.False, "never a climb");
+                apex = Math.Max(apex, Where(avatar).Z - z0);
+            }
 
+            Assert.That(apex, Is.EqualTo(0.5f * body.hip).Within(0.5f * body.hip * 0.06f + 0.01f), "the request was given up as the jump after the quarter second");
+            Assert.That(Where(avatar).X, Is.EqualTo(100f).Within(0.05f), "and did not go over the ledge");
             Assert.That(m_scene.ClimbProbesTotal, Is.Zero);
             Assert.That(m_scene.ClimbCount(ClimbOutcome.Climbed), Is.Zero);
         }

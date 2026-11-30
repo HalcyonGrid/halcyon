@@ -365,6 +365,18 @@ namespace Halcyon.Physics
         private bool _jumpPending;
         private float _pendingTakeOff;
         private LibreMetaverse.Vector3 _pendingHeading;
+        private bool _pendingHasPlace;
+        private LibreMetaverse.Vector3 _pendingPlace;
+        private ulong _pendingSince;
+
+        /// <summary>
+        /// How far, m, the avatar may be from where the scene presence tested a request (its land, its region's edge) when the request is resolved: a walker's move or a platform's carry since the key,
+        /// not a relocation. Over it the request is the plain jump (ADR physics/0009, session 3's review: the presence's tests were made at the key's edge).
+        /// </summary>
+        internal const float CLIMB_REQUEST_DRIFT = 0.25f;
+
+        /// <summary>How long, ms, a request may wait (for the step's probe budget) before it is given up as the plain jump: the probe guard's interval, a request is never older than the guard's own rate.</summary>
+        internal const ulong CLIMB_REQUEST_LIFETIME = CLIMB_PROBE_INTERVAL;
 
         /// <summary>Whether a climb is under way: the rise, the move over, or the settle onto the top. The scene presence reads it to keep the jump's animation.</summary>
         public bool IsClimbing
@@ -385,7 +397,8 @@ namespace Halcyon.Physics
         /// The jump key's edge (ADR physics/0009 sections 1 and 4): a climb when the avatar faces a ledge it can climb and every condition of the character holds, else brief 112's jump, exactly
         /// (<see cref="Jump"/>). <paramref name="heading"/> is the avatar's heading (the yaw of its body rotation: its horizontal part). <paramref name="allowClimb"/> false is the plain jump: the scene
         /// presence says it for a bot and for anything the presence's own conditions refuse (flight, a sit, a script that holds the avatar, land the avatar may not enter, a region's edge).
-        /// The request is decided at the avatar's next move, where the probe's budget of a step is counted.
+        /// The request is decided at the avatar's next move, where the probe's budget of a step is counted. <paramref name="testedAt"/> is where the presence made its tests: a request resolved
+        /// more than <see cref="CLIMB_REQUEST_DRIFT"/> from it (a relocation since the key), or one that has waited <see cref="CLIMB_REQUEST_LIFETIME"/> ms for the budget, is the plain jump.
         /// </summary>
         public void JumpOrClimb(float takeOffSpeed, LibreMetaverse.Vector3 heading, bool allowClimb = true, LibreMetaverse.Vector3? testedAt = null)
         {
@@ -402,6 +415,9 @@ namespace Halcyon.Physics
                 _jumpPending = true;
                 _pendingTakeOff = takeOffSpeed;
                 _pendingHeading = heading;
+                _pendingHasPlace = testedAt.HasValue;
+                _pendingPlace = testedAt ?? LibreMetaverse.Vector3.Zero;
+                _pendingSince = _scene.CharacterTicks();
             }));
         }
 
@@ -428,6 +444,16 @@ namespace Halcyon.Physics
             if (!_jumpPending) return;
 
             ulong now = _scene.CharacterTicks();
+            bool stale = now - _pendingSince > CLIMB_REQUEST_LIFETIME
+                || (_pendingHasPlace && LibreMetaverse.Vector3.Distance(PhysUtil.JoltVectorToOmv(_character.Position), _pendingPlace) > CLIMB_REQUEST_DRIFT);
+            if (stale)
+            {
+                // The presence's tests were made at the key, somewhere else or a while ago: the key is the jump it always was
+                _jumpPending = false;
+                TakeOff(_pendingTakeOff);
+                return;
+            }
+
             if (MayClimb() && (!_hasProbed || now - _lastProbeTicks >= CLIMB_PROBE_INTERVAL))
             {
                 if (now < _climbCooldownUntil)
