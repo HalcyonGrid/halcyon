@@ -60,6 +60,12 @@ namespace Halcyon.Region.Tests.CoreModules
         /// <summary>Once any transaction has committed, a read that does not lock throws, as a database that went away after the commit does (brief 117 review F1: the balance sent to the viewer is read on a new connection).</summary>
         public bool FailPlainReadsAfterCommit;
 
+        /// <summary>
+        /// How many locking reads (<c>SELECT ... FOR UPDATE</c>) found no row. Under REPEATABLE READ such a read on a key that is not there locks the gap it would be in, and first touches of different new accounts
+        /// in the same gap then deadlock (clean, but a failed payment): a transfer makes the rows it needs before its transaction begins, so this stays 0 (brief 117 review F6).
+        /// </summary>
+        public int MissingRowLockReads;
+
         /// <summary>Whether any transaction has been committed.</summary>
         public bool Committed;
 
@@ -245,6 +251,8 @@ namespace Halcyon.Region.Tests.CoreModules
                             Lock(who);
                         }
                         result = m_ledger.m_totals.TryGetValue(who, out long total) ? new List<Dictionary<string, string>> { Row("total", total) } : new List<Dictionary<string, string>>();
+                        if (forUpdate && result.Count == 0)
+                            m_ledger.MissingRowLockReads++;
                         slipIn = !forUpdate;   // a read that holds nothing lets another session in before the caller acts on it
                     }
                     else if (queryText.Contains("LAST_INSERT_ID"))

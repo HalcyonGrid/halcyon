@@ -236,7 +236,7 @@ namespace Halcyon.Region.Tests.CoreModules
 
             Assert.That(move.Outcome, Is.EqualTo(AvatarCurrency.MoneyMoveOutcome.InsufficientFunds));
             Assert.That(m_ledger.Log.Any(l => l.StartsWith("INSERT IGNORE INTO economy_totals", StringComparison.Ordinal)), Is.True, "the row to lock was made empty (a plain zero)");
-            Assert.That(m_ledger.HasTotalsRow(payer), Is.False, "and the refusal rolled the whole transaction back: nothing is left");
+            Assert.That(m_ledger.HasTotalsRow(payer), Is.True, "before the transaction began, so the refusal's rollback leaves it (an empty row is the truth about an account never paid)");
             Assert.That(m_ledger.BalanceOf(payer), Is.EqualTo(0));
             Assert.That(m_ledger.Moved, Is.Empty);
         }
@@ -254,6 +254,51 @@ namespace Halcyon.Region.Tests.CoreModules
             Assert.That(m_ledger.BalanceOf(payer), Is.EqualTo(60));
             Assert.That(m_ledger.BalanceOf(payee), Is.EqualTo(40));
             Assert.That(m_ledger.BalanceOf(payee), Is.EqualTo(m_ledger.SumOf(payee)));
+        }
+
+        [Test]
+        public void TheRowsAnAccountNeedsAreMadeBeforeTheTransactionBeginsSoNoLockingReadTouchesAMissingKey()
+        {
+            // Review F6: SELECT ... FOR UPDATE on a key that is not there takes a gap lock under REPEATABLE READ, and the first touches of two different new accounts in one gap deadlock.
+            UUID payer = UUID.Random();
+            UUID payee = UUID.Random();
+            m_ledger.AddUser(payer);
+            m_ledger.AddUser(payee);
+            m_ledger.ClearLog();
+
+            AvatarCurrency.MoneyMove move = m_currency.Transfer(payer, payee, 10, 5001, "gift");
+
+            Assert.That(move.Outcome, Is.EqualTo(AvatarCurrency.MoneyMoveOutcome.InsufficientFunds));
+            Assert.That(m_ledger.MissingRowLockReads, Is.EqualTo(0), "every locking read found its row");
+            string[] log = m_ledger.Log.ToArray();
+            int begin = Array.IndexOf(log, "BEGIN");
+            int[] inserts = Enumerable.Range(0, log.Length).Where(i => log[i].StartsWith("INSERT IGNORE INTO economy_totals", StringComparison.Ordinal)).ToArray();
+            Assert.That(inserts, Has.Length.EqualTo(2), "one empty row for each of the two");
+            Assert.That(inserts, Is.All.LessThan(begin), "both before BEGIN: in autocommit, so nothing is held when the locking reads run");
+        }
+
+        [Test]
+        public void AnAccountThatAlreadyHasARowGetsNoInsertAndNoLockOnAMissingKey()
+        {
+            UUID payer = Account(100);
+            UUID payee = Account(5);
+            m_ledger.ClearLog();
+
+            Assert.That(m_currency.Transfer(payer, payee, 10, 5001, "gift").Paid, Is.True);
+
+            Assert.That(m_ledger.Log.Where(l => l.StartsWith("INSERT IGNORE INTO economy_totals", StringComparison.Ordinal)), Is.Empty);
+            Assert.That(m_ledger.MissingRowLockReads, Is.EqualTo(0));
+        }
+
+        [Test]
+        public void ANonexistentPartyGetsNoBalanceRow()
+        {
+            UUID payer = Account(100);
+            UUID ghost = UUID.Random();   // not in users
+
+            Assert.That(m_currency.Transfer(payer, ghost, 10, 5001, "gift").Outcome, Is.EqualTo(AvatarCurrency.MoneyMoveOutcome.InvalidParty));
+
+            Assert.That(m_ledger.HasTotalsRow(ghost), Is.False, "an id that is no account is never given a row");
         }
 
         [Test]
