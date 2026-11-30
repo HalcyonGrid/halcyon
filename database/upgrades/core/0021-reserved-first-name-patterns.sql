@@ -1,4 +1,4 @@
--- Core upgrade 21: reserved name patterns for a name that begins with a staff word (handoff brief 62, part B review; docs/unicode.md "The reserved name patterns").
+-- Core upgrade 21, part 1: reserved name patterns for a name that begins with a staff word (handoff brief 62, part B review; docs/unicode.md "The reserved name patterns"). Part 2, below, is the economy tables.
 --
 -- Reserved patterns are matched against the canonical user name of an account, `first.last` (or `first` alone for a single-name account). Core upgrade 20 seeded the whole-name words
 -- (`admin`, `staff`, ...), which stop the single-name account "Admin" but not "Admin Smith", whose canonical name is `admin.smith`: the first-name impersonation of staff. This upgrade seeds the

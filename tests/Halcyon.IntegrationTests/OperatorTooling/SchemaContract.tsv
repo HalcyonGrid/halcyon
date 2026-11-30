@@ -16,6 +16,8 @@
 # Changed on purpose 2026-11-17 (brief 35 stage 2, core upgrade 11): core agents agentIP was varchar(16), now varchar(45) (a widening: an IPv6 client address is up to 39
 # characters, 45 with the dotted form of a mapped one, and the user server stores the client address a load balancer forwards). The toolkit writes an IPv4 address
 # into it, which the wider column holds (WebsiteAccountTests inserts an agents row verbatim).
+# Changed on purpose 2026-11-30 (brief 117 stage 4, core upgrade 21, the owner's decision that money matters more than this canary): core economy_transaction id and timeOccurred were int, now bigint (a widening: an id
+# past 2,147,483,647 and a time after January 2038 fit; the values written so far are unchanged), and the trigger that keeps economy_totals is an upsert. A writer that inserts one row to credit an account still works.
 rdb	land	UUID	varchar(255)
 rdb	land	RegionUUID	varchar(255)
 rdb	land	LocalLandID	int
@@ -205,13 +207,13 @@ core	agents	currentPos	varchar(64)
 core	agents	currentLookAt	varchar(36)
 core	economy_totals	user_id	char(36)
 core	economy_totals	total	bigint
-core	economy_transaction	id	int
+core	economy_transaction	id	bigint
 core	economy_transaction	sourceAvatarID	varchar(36)
 core	economy_transaction	destAvatarID	varchar(36)
 core	economy_transaction	transactionAmount	int
 core	economy_transaction	transactionType	int
 core	economy_transaction	transactionDescription	varchar(255)
-core	economy_transaction	timeOccurred	int
+core	economy_transaction	timeOccurred	bigint
 core	estate_map	RegionID	varchar(36)
 core	estate_map	EstateID	int
 core	estate_settings	EstateID	int unsigned

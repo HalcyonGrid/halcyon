@@ -45,6 +45,12 @@ namespace Halcyon.IntegrationTests.OperatorTooling
     /// shows a balance from economy_totals and a history from the rows with a positive amount
     /// (TransHist.aspx.vb). Here the simulator's AvatarCurrency module does a transfer against a real MySQL
     /// and the rows are read the way the website reads them. A canary, not a guard: ADR 0018.
+    /// <para>
+    /// Changed on purpose with core upgrade 21 (handoff brief 117 stage 4, the owner's decision that the safety of money matters more than this canary): <c>economy_transaction.id</c> and
+    /// <c>timeOccurred</c> are BIGINT (a driver hands them back as 64-bit numbers, which the reads below now take), and the trigger that keeps <c>economy_totals</c> is an upsert. The canary is KEPT, not removed:
+    /// everything the website does here still works, a single INSERT that credits an account most of all, and now it works for the first two credits of a new account at the same moment too. What a toolkit
+    /// has to change is in docs/upgrading.md.
+    /// </para>
     /// </summary>
     [TestFixture]
     public class EconomyTests
@@ -151,6 +157,7 @@ namespace Halcyon.IntegrationTests.OperatorTooling
                 ("@p", payer.ToString()));
 
             Assert.That(rows, Has.Count.EqualTo(2));
+            Assert.That(rows[0][0], Is.TypeOf<long>(), "the id is a BIGINT: a 64-bit number to a reader");
             Assert.That(Convert.ToUInt64(rows[0][0]), Is.EqualTo(transaction.GetULong()));
             Assert.That(rows[0][1], Is.EqualTo(payer.ToString()));
             Assert.That(rows[0][2], Is.EqualTo(_bank.ToString()));
@@ -159,7 +166,8 @@ namespace Halcyon.IntegrationTests.OperatorTooling
             Assert.That(rows[1][1], Is.EqualTo(_bank.ToString()));
             Assert.That(rows[1][2], Is.EqualTo(payer.ToString()));
             Assert.That(Convert.ToInt32(rows[1][3]), Is.EqualTo(-40));
-            Assert.That(Convert.ToInt32(rows[1][6]), Is.GreaterThan(1_600_000_000), "timeOccurred is a Unix time in seconds");
+            Assert.That(rows[1][6], Is.TypeOf<long>(), "timeOccurred is a BIGINT: past 2038 it does not wrap");
+            Assert.That(Convert.ToInt64(rows[1][6]), Is.GreaterThan(1_600_000_000), "timeOccurred is a Unix time in seconds");
 
             // economy_totals, kept by the schema's trigger, as the website's Account page reads it.
             Assert.That(Total(payer), Is.EqualTo(60));
@@ -172,6 +180,32 @@ namespace Halcyon.IntegrationTests.OperatorTooling
 
             Assert.That(_currency.AmountCovered(payer, 60), Is.True);
             Assert.That(_currency.AmountCovered(payer, 61), Is.False);
+        }
+
+        [Test]
+        public void TheWebsitesSingleRowCreditsOfANewAccountAreBothCountedByTheTrigger()
+        {
+            // IPN.aspx.vb credits with one INSERT and nothing else: the upsert trigger makes the account's row at the first credit and adds the second to it.
+            UUID avatar = WebsiteAccountTests.RegisterLikeTheWebsite("Fresh", WebsiteAccountTests.UniqueSurname(), "pw", "fresh@example.org");
+
+            CreditLikeTheWebsite(avatar, 10);
+            CreditLikeTheWebsite(avatar, 15);
+
+            Assert.That(Total(avatar), Is.EqualTo(25));
+            Assert.That(_currency.AmountCovered(avatar, 25), Is.True);
+            Assert.That(_currency.AmountCovered(avatar, 26), Is.False);
+        }
+
+        [Test]
+        public void ACreditTheWebsiteWritesAfterTheSimulatorsTransferAddsToTheSameTotal()
+        {
+            UUID avatar = WebsiteAccountTests.RegisterLikeTheWebsite("Mixed", WebsiteAccountTests.UniqueSurname(), "pw", "mixed@example.org");
+            CreditLikeTheWebsite(avatar, 100);
+            Assert.That(_currency.ApplyCharge(avatar, ChargeType, 30, "Upload fee"), Is.Not.EqualTo(UUID.Zero));
+
+            CreditLikeTheWebsite(avatar, 5);
+
+            Assert.That(Total(avatar), Is.EqualTo(75));
         }
 
         [Test]

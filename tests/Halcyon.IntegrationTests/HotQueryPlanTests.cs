@@ -51,6 +51,8 @@ namespace Halcyon.IntegrationTests
                 core.QueryNoResults("DELETE FROM users WHERE username LIKE '" + s_marker + "%'");
                 core.QueryNoResults("DELETE FROM inventoryitems WHERE inventoryName LIKE '" + s_marker + "%'");
                 core.QueryNoResults("DELETE FROM inventoryfolders WHERE folderName LIKE '" + s_marker + "%'");
+                // the trigger made a totals row for each of the 3000 credited accounts (and the transfer's lock reads a row by its key): remove those first
+                core.QueryNoResults("DELETE FROM economy_totals WHERE user_id IN (SELECT destAvatarID FROM economy_transaction WHERE transactionDescription LIKE '" + s_marker + "%')");
                 core.QueryNoResults("DELETE FROM economy_transaction WHERE transactionDescription LIKE '" + s_marker + "%'");
                 core.QueryNoResults("DELETE FROM offlines WHERE fromAgentName = '" + s_marker + "'");
             }
@@ -66,6 +68,10 @@ namespace Halcyon.IntegrationTests
             yield return new TestCaseData("core", "SELECT inventoryName FROM inventoryitems WHERE avatarID = '" + Zero + "'").SetName("Plan_inventoryitems_by_avatarID");
             yield return new TestCaseData("core", "SELECT folderName FROM inventoryfolders WHERE agentID = '" + Zero + "'").SetName("Plan_inventoryfolders_by_agentID");
             yield return new TestCaseData("core", "SELECT transactionDescription FROM economy_transaction WHERE destAvatarID = '" + Zero + "'").SetName("Plan_economy_transaction_by_destAvatarID");
+            // brief 117 stage 4: the statements of a transfer. The balance lock reads one row by its key (with the session's text type), the check "enough money" locks nothing else.
+            yield return new TestCaseData("core", "SELECT total FROM economy_totals WHERE user_id = '" + Zero + "' FOR UPDATE").SetName("Plan_economy_totals_lock_by_user_id");
+            yield return new TestCaseData("core", "SELECT total FROM economy_totals WHERE user_id = '" + Zero + "'").SetName("Plan_economy_totals_read_by_user_id");
+            yield return new TestCaseData("core", "SELECT COUNT(*) FROM users WHERE UUID IN ('" + Zero + "', '" + Zero + "')").SetName("Plan_users_both_parties_of_a_transfer");
             yield return new TestCaseData("core", "SELECT offlineMessage FROM offlines WHERE toAgentId = '" + Zero + "'").SetName("Plan_offlines_by_toAgentId");
             yield return new TestCaseData("rdb", "SELECT Name FROM prims WHERE RegionUUID = '" + Zero + "' LIMIT 10").SetName("Plan_prims_by_RegionUUID");
         }
