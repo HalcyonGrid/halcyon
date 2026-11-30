@@ -160,6 +160,53 @@ namespace Halcyon.Physics
         /// <summary>How often the air model's forces are applied: 1, 2, 4 or 8 steps, by how long the physics frames take (ADR physics/0007 item 6); the gauge <c>halcyon.physics.air.interval</c>.</summary>
         internal readonly AirCadence AirCadence = new AirCadence();
 
+        /// <summary>
+        /// The most probes of a climb the characters of a region make in one physics step (ADR physics/0009 section 3: a budget guard; a probe is 8 rays and 2 capsule sweeps and the budget is 0.2 ms
+        /// a probe). A request over it waits for the avatar's next move.
+        /// </summary>
+        internal const int CLIMB_PROBES_PER_STEP = 8;
+
+        private long _climbsClimbed, _climbsAborted, _climbsRefused, _climbProbes;
+        private int _climbProbesThisStep, _mostClimbProbes;
+
+        /// <summary>Takes one of the step's probes: false when the step's budget is spent. Physics thread only.</summary>
+        internal bool TryTakeClimbProbe()
+        {
+            if (_climbProbesThisStep >= CLIMB_PROBES_PER_STEP) return false;
+
+            _climbProbesThisStep++;
+            if (_climbProbesThisStep > _mostClimbProbes) Volatile.Write(ref _mostClimbProbes, _climbProbesThisStep);
+            Interlocked.Increment(ref _climbProbes);
+            return true;
+        }
+
+        /// <summary>Counts one climb's outcome: the totals the metric <c>halcyon.physics.avatar.climbs</c> reads (ADR 0038 point 6: fields only).</summary>
+        internal void NoteClimb(ClimbOutcome outcome)
+        {
+            switch (outcome)
+            {
+                case ClimbOutcome.Climbed: Interlocked.Increment(ref _climbsClimbed); break;
+                case ClimbOutcome.Aborted: Interlocked.Increment(ref _climbsAborted); break;
+                default: Interlocked.Increment(ref _climbsRefused); break;
+            }
+        }
+
+        internal long ClimbCount(ClimbOutcome outcome)
+        {
+            switch (outcome)
+            {
+                case ClimbOutcome.Climbed: return Interlocked.Read(ref _climbsClimbed);
+                case ClimbOutcome.Aborted: return Interlocked.Read(ref _climbsAborted);
+                default: return Interlocked.Read(ref _climbsRefused);
+            }
+        }
+
+        /// <summary>The probes made since the scene started (what the budget and the per-avatar guard let through).</summary>
+        internal long ClimbProbesTotal { get { return Interlocked.Read(ref _climbProbes); } }
+
+        /// <summary>The most probes made in any one step so far: never over <see cref="CLIMB_PROBES_PER_STEP"/>.</summary>
+        internal int MostClimbProbesInAStep { get { return Volatile.Read(ref _mostClimbProbes); } }
+
         /// <summary>The interval the air forces are applied at now: 1, 2, 4 or 8 steps (the gauge's value).</summary>
         public int AirInterval
         {
@@ -491,6 +538,7 @@ namespace Halcyon.Physics
 
         public float Simulate(float timeStep, uint ticksSinceLastSimulate, uint frameNum, bool dilated)
         {
+            _climbProbesThisStep = 0;
             WorkOutStaleInertia();
             PendingImpulses.Apply(_world.Bodies);
             StopLockedSpins();

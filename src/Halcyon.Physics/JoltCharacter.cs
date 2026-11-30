@@ -543,6 +543,7 @@ namespace Halcyon.Physics
 
                             if (_height != value.Z)
                             {
+                                LetGoOfTheClimb("a size change", true);
                                 _height = value.Z;
 
                                 // PhysX changed the controller's height in place. A Jolt
@@ -621,6 +622,8 @@ namespace Halcyon.Physics
                         {
                             if (_disposed) return;
 
+                            // A position set that puts the avatar somewhere else ends a climb, and nothing goes with it; one that puts it where it is does not
+                            if (_climbPhase != CLIMB_NONE && LibreMetaverse.Vector3.Distance(PhysUtil.JoltVectorToOmv(_character.Position), value) > CLIMB_POSITION_ECHO) LetGoOfTheClimb("a position set", false);
                             if (relocated) DropCarriedVelocity();
                             _position = value;
                             _character.Position = PhysUtil.OmvVectorToJolt(value);
@@ -672,15 +675,18 @@ namespace Halcyon.Physics
         public void Jump(float takeOffSpeed)
         {
             if (!(takeOffSpeed > 0f)) return;
-            _scene.QueueCommand(new Commands.GenericSyncCmd((JoltScene scene) =>
-            {
-                if (_disposed || _flying || !_collidingGround || _vForces.Z > 0.1f || _vGravity.Z < -0.5f) return;
-                // The move that follows takes a step of gravity off the speed before the avatar moves: it is given back, so that the jump leaves the ground at the speed asked for.
-                _vForces = _vForces.WithZ(takeOffSpeed + Math.Abs(Settings.Instance.Gravity) * MIN_TIMESTEP);
-                _collidingGround = false;
-                _colliding = false;
-                _lastGroundContactTicks = 0;
-            }));
+            _scene.QueueCommand(new Commands.GenericSyncCmd((JoltScene scene) => TakeOff(takeOffSpeed)));
+        }
+
+        /// <summary>The jump itself, on the physics thread: what <see cref="Jump"/> asks and what a climb that is refused falls back to (<see cref="JumpOrClimb"/>).</summary>
+        private void TakeOff(float takeOffSpeed)
+        {
+            if (_disposed || _flying || !_collidingGround || _vForces.Z > 0.1f || _vGravity.Z < -0.5f) return;
+            // The move that follows takes a step of gravity off the speed before the avatar moves: it is given back, so that the jump leaves the ground at the speed asked for.
+            _vForces = _vForces.WithZ(takeOffSpeed + Math.Abs(Settings.Instance.Gravity) * MIN_TIMESTEP);
+            _collidingGround = false;
+            _colliding = false;
+            _lastGroundContactTicks = 0;
         }
 
         public LibreMetaverse.Vector3 Force
@@ -952,6 +958,9 @@ namespace Halcyon.Physics
                 secondsSinceLastSync = MIN_TIMESTEP;
             }
 
+            ResolveJumpRequest();
+            if ((_climbPhase == CLIMB_RISE || _climbPhase == CLIMB_OVER) && ClimbMove(secondsSinceLastSync, frameNum)) return;
+
             _velocityAtMoveStart = _velocity;
             CarryMomentumIntoTheAir();
             _fallingMove = IsInTheAir;
@@ -973,6 +982,7 @@ namespace Halcyon.Physics
                 _achievedShortfall = LibreMetaverse.Vector3.Zero;
                 SetVelocityAndRequestTerseUpdate(secondsSinceLastSync, LibreMetaverse.Vector3.Zero, false);
                 ReportCollisionsFromLastFrame(frameNum);
+                if (_climbPhase == CLIMB_SETTLE) CheckSettled();
                 return;
             }
 
@@ -1080,6 +1090,8 @@ namespace Halcyon.Physics
             {
                 RequestPhysicsPositionUpdate();
             }
+
+            if (_climbPhase == CLIMB_SETTLE) CheckSettled();
         }
 
         /// <summary>
@@ -1638,7 +1650,10 @@ namespace Halcyon.Physics
             cforces = _groundSitHeld ? LibreMetaverse.Vector3.Zero : cforces.WithZ(0);
 
             LibreMetaverse.Vector3 oldVelocity = _velocity;
-            _velocity = LimitSpeed(ApplyAirBrakes(_vGravity + _vForces + cforces + this.CommandVelocity)) + achievedShortfall;
+            // A climb's moves are the climb's own velocity, never what the keys ask: that is what a viewer follows
+            _velocity = _climbPhase == CLIMB_RISE || _climbPhase == CLIMB_OVER
+                ? _climbVelocity
+                : LimitSpeed(ApplyAirBrakes(_vGravity + _vForces + cforces + this.CommandVelocity)) + achievedShortfall;
 
             if (onGround && _velocity.Z == 0f && (_velocity.X != 0f || _velocity.Y != 0f))
             {
@@ -2106,7 +2121,11 @@ namespace Halcyon.Physics
             if (_groundSitHeld && (type == ForceType.GlobalLinearImpulse || type == ForceType.LocalLinearImpulse)) return;
 
             // An impulse that moves the avatar is a push (brief 111): see PUSH_MEMORY. A force that is set (llSetForce) is not an impulse, and an impulse of nothing is no push.
-            if ((type == ForceType.GlobalLinearImpulse || type == ForceType.LocalLinearImpulse) && Force != LibreMetaverse.Vector3.Zero) _pushedSinceLastMove = true;
+            bool impulse = type == ForceType.GlobalLinearImpulse || type == ForceType.LocalLinearImpulse;
+            if (impulse && Force != LibreMetaverse.Vector3.Zero) _pushedSinceLastMove = true;
+
+            // Anything from outside that would move the avatar knocks a climber off: the climb is let go, and the impulse or force acts on it from then on
+            if ((_climbPhase == CLIMB_RISE || _climbPhase == CLIMB_OVER) && Force != LibreMetaverse.Vector3.Zero) LetGoOfTheClimb(impulse ? "an impulse" : "a force", true);
 
             switch (type)
             {
@@ -2139,6 +2158,9 @@ namespace Halcyon.Physics
         {
             get
             {
+                // A climber moves at the climb's speed (its keys are kept and not applied): a floor it rises from is moving away from it, not into it
+                if (_climbPhase == CLIMB_RISE || _climbPhase == CLIMB_OVER) return _climbOwnVelocity;
+
                 LibreMetaverse.Vector3 target = _vTarget;
                 if (_running && !_flying) target *= 2f;
                 return _vForces + _vGravity + target;
@@ -2204,7 +2226,9 @@ namespace Halcyon.Physics
             float delta = primSpeed - Math.Max(avatarSpeed, 0f);
             bool onGround = _collidingGround && !_flying;
 
-            if (onGround && Math.Abs(n.Z) >= COS_WALKABLE_SLOPE) return;     // from above or below: into the ground
+            // from above or below: into the ground. A climber is held to the same: the floor it rises from and the top it passes over are not hits (its velocity is the climb's own), a prim from the side is
+            bool climbing = _climbPhase == CLIMB_RISE || _climbPhase == CLIMB_OVER;
+            if ((onGround || climbing) && Math.Abs(n.Z) >= COS_WALKABLE_SLOPE) return;
 
             float g = Math.Abs(Settings.Instance.Gravity);
             Material primMaterial = prim.JoltProperties.MaterialImpl ?? Material.WOOD;
@@ -2281,6 +2305,7 @@ namespace Halcyon.Physics
         {
             if (!_disposed)
             {
+                LetGoOfTheClimb("removed", false);
                 InformCollidersOfRemoval();
                 _scene.RemoveCharacterSync(this);
                 DestroyController();
@@ -2546,6 +2571,9 @@ namespace Halcyon.Physics
             _scene.QueueCommand(new Commands.GenericSyncCmd(
                 (JoltScene scene) =>
                 {
+                    // A crossing begins: the climb is gone before anything is sent, and the avatar crosses as a falling one with the floor's velocity
+                    _jumpPending = false;
+                    LetGoOfTheClimb("suspended", true);
                     _suspended = true;
                 }
             ));

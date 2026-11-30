@@ -1,7 +1,11 @@
 using System;
 using System.Collections.Generic;
+using System.Reflection;
+using System.Threading;
+using Halcyon.Framework;
 using Halcyon.Physics.Manager;
 using JoltPhysicsSharp;
+using log4net;
 
 namespace Halcyon.Physics
 {
@@ -30,6 +34,14 @@ namespace Halcyon.Physics
         MovingTop,
         /// <summary>A free body lighter than the avatar.</summary>
         LightTop,
+    }
+
+    /// <summary>What a climb came to (the label of <c>halcyon.physics.avatar.climbs</c>).</summary>
+    internal enum ClimbOutcome
+    {
+        Climbed,
+        Aborted,
+        Refused,
     }
 
     /// <summary>The probe's answer: a destination or a refusal. It moves nothing.</summary>
@@ -302,6 +314,373 @@ namespace Halcyon.Physics
             }
 
             return new ClimbProbe(ClimbRefusal.None, top, faceDistance, over, new LibreMetaverse.Vector3(up.X + dx * over, up.Y + dy * over, up.Z));
+        }
+
+        // ---- the motion (ADR physics/0009 sections 1, 4 and 5) ----
+
+        private static readonly ILog m_climbLog = LogManager.GetLogger(MethodBase.GetCurrentMethod().DeclaringType);
+
+        /// <summary>No climb under way; the rise (straight up); the move over (along the heading); the settle (the 0.05 m drop onto the top, the ordinary move).</summary>
+        private const int CLIMB_NONE = 0, CLIMB_RISE = 1, CLIMB_OVER = 2, CLIMB_SETTLE = 3;
+
+        /// <summary>The wait after a climb ends before the next may start, ms (ADR physics/0009 section 5: a tunable guess): a staircase of thin prims then rises at most at the cooldown's rate.</summary>
+        internal const ulong CLIMB_COOLDOWN = 1000;
+
+        /// <summary>The fewest ms between two probes of one avatar (a guard): a key edge sooner is a jump with no probe.</summary>
+        internal const ulong CLIMB_PROBE_INTERVAL = 250;
+
+        /// <summary>Moves in a row that achieve less than half of what they asked, along the phase's direction, that abandon the climb (a solver guard: the moves' own cadence).</summary>
+        private const int CLIMB_BLOCKED_MOVES = 2;
+
+        /// <summary>A climb that has run 1.5 T + 0.1 s is let go (a guard).</summary>
+        private const float CLIMB_RUN_LIMIT_FACTOR = 1.5f, CLIMB_RUN_LIMIT_EXTRA = 0.1f;
+
+        /// <summary>An avatar whose own horizontal velocity is at or over this, m/s, is moving on a push or a slide and does not climb.</summary>
+        private const float CLIMB_AT_REST_SPEED = 0.1f;
+
+        /// <summary>At walking pace or slower: the key's speed is at most this share more than the walk (a run is twice it).</summary>
+        private const float CLIMB_WALK_SHARE = 1.05f;
+
+        /// <summary>The settle (the drop of 0.05 m onto the top) gets this long, ms, and no more than this far under the destination, m, before the top is taken to be gone.</summary>
+        private const ulong CLIMB_SETTLE_TIME = 1000;
+        private const float CLIMB_SETTLE_DROP = 0.5f;
+
+        /// <summary>A position set within this far, m, of where the avatar is is the presence putting it where it already is, not a relocation: it does not end a climb.</summary>
+        private const float CLIMB_POSITION_ECHO = 0.5f;
+
+        /// <summary>More than this many climbs in this long, ms, is logged as a warning, at most once in the quiet time, ms (a detection threshold and not a limit: ADR physics/0009 section 5).</summary>
+        private const int CLIMB_WARN_COUNT = 20;
+        private const ulong CLIMB_WARN_WINDOW = 60000, CLIMB_WARN_QUIET = 600000;
+
+        private int _climbPhase = CLIMB_NONE;
+        private float _climbRiseLeft, _climbOverLeft, _climbSpeed, _climbRunLimit, _climbTop, _climbDestinationZ;
+        private float _climbDx, _climbDy;
+        private int _climbBlocked;
+        private ulong _climbStartTicks, _climbSettleTicks, _climbCooldownUntil, _lastProbeTicks, _lastClimbWarn;
+        private bool _hasProbed, _hasWarned;
+        private LibreMetaverse.Vector3 _climbVelocity, _climbOwnVelocity;
+        private int _climbArrived;
+        private readonly Queue<ulong> _recentClimbs = new Queue<ulong>();
+
+        private bool _jumpPending;
+        private float _pendingTakeOff;
+        private LibreMetaverse.Vector3 _pendingHeading;
+
+        /// <summary>Whether a climb is under way: the rise, the move over, or the settle onto the top. The scene presence reads it to keep the jump's animation.</summary>
+        public bool IsClimbing
+        {
+            get { return Volatile.Read(ref _climbPhase) != CLIMB_NONE; }
+        }
+
+        /// <summary>
+        /// Whether the last climb arrived (the avatar stands on the top), once: the scene presence takes it to end the climb with its stand-up animation. An abandoned climb sets nothing: the avatar lands
+        /// as after any fall.
+        /// </summary>
+        public bool TakeClimbArrival()
+        {
+            return Interlocked.Exchange(ref _climbArrived, 0) != 0;
+        }
+
+        /// <summary>
+        /// The jump key's edge (ADR physics/0009 sections 1 and 4): a climb when the avatar faces a ledge it can climb and every condition of the character holds, else brief 112's jump, exactly
+        /// (<see cref="Jump"/>). <paramref name="heading"/> is the avatar's heading (the yaw of its body rotation: its horizontal part). <paramref name="allowClimb"/> false is the plain jump: the scene
+        /// presence says it for a bot and for anything the presence's own conditions refuse (flight, a sit, a script that holds the avatar, land the avatar may not enter, a region's edge).
+        /// The request is decided at the avatar's next move, where the probe's budget of a step is counted.
+        /// </summary>
+        public void JumpOrClimb(float takeOffSpeed, LibreMetaverse.Vector3 heading, bool allowClimb = true)
+        {
+            if (!(takeOffSpeed > 0f)) return;
+            _scene.QueueCommand(new Commands.GenericSyncCmd((JoltScene scene) =>
+            {
+                if (_disposed) return;
+                if (!allowClimb)
+                {
+                    TakeOff(takeOffSpeed);
+                    return;
+                }
+
+                _jumpPending = true;
+                _pendingTakeOff = takeOffSpeed;
+                _pendingHeading = heading;
+            }));
+        }
+
+        /// <summary>The conditions of the character for a climb (ADR physics/0009 section 1), beyond those of the jump it falls back to.</summary>
+        private bool MayClimb()
+        {
+            if (_flying || _groundSitHeld || _climbPhase != CLIMB_NONE) return false;
+            // the jump's own conditions: a refused climb is that jump, and an avatar that could not jump could not climb
+            if (!_collidingGround || _vForces.Z > 0.1f || _vGravity.Z < -0.5f) return false;
+            // standing: the last move's ground state (not steep ground, not the grace of the ground contact)
+            if (_character.GroundState != GroundState.OnGround) return false;
+            // not being pushed: no velocity of its own, no impulse going on (brief 111's push memory), no force a script holds on it
+            if (_vForces.WithZ(0f).Length() >= CLIMB_AT_REST_SPEED) return false;
+            if (_pushGoingOn || (_pushedSinceLastMove && _movesSincePush <= PUSH_MEMORY)) return false;
+            if (_cForces != LibreMetaverse.Vector3.Zero) return false;
+            // at a walk or slower: a run is a jump
+            float key = (float)Math.Sqrt(_vTarget.X * _vTarget.X + _vTarget.Y * _vTarget.Y) * (_running ? 2f : 1f);
+            return key <= CLIMB_WALK_SHARE * Halcyon.Framework.AvatarBody.ClimbSpeed(_hipHeight, Settings.Instance.Gravity);
+        }
+
+        /// <summary>At the start of a move: the key's edge asked since the last one becomes a climb or the jump.</summary>
+        private void ResolveJumpRequest()
+        {
+            if (!_jumpPending) return;
+
+            ulong now = _scene.CharacterTicks();
+            if (MayClimb() && (!_hasProbed || now - _lastProbeTicks >= CLIMB_PROBE_INTERVAL))
+            {
+                if (now < _climbCooldownUntil)
+                {
+                    // counted at the probe guard's rate: a key held down through the cooldown is not a refusal a frame
+                    _hasProbed = true;
+                    _lastProbeTicks = now;
+                    RefusedClimb("the cooldown");
+                }
+                else
+                {
+                    // over the step's budget: the request waits for the avatar's next move, and the jump or climb with it
+                    if (!_scene.TryTakeClimbProbe()) return;
+
+                    _hasProbed = true;
+                    _lastProbeTicks = now;
+                    ClimbProbe probe = ProbeClimb(_pendingHeading);
+                    if (probe.Climbable)
+                    {
+                        _jumpPending = false;
+                        BeginClimb(probe, _pendingHeading, now);
+                        return;
+                    }
+
+                    if (probe.Refusal != ClimbRefusal.NoLedge) RefusedClimb(probe.Refusal.ToString());
+                }
+            }
+
+            _jumpPending = false;
+            TakeOff(_pendingTakeOff);
+        }
+
+        private void RefusedClimb(string reason)
+        {
+            _scene.NoteClimb(ClimbOutcome.Refused);
+            if (m_climbLog.IsDebugEnabled) m_climbLog.DebugFormat("[CLIMB]: avatar {0} refused: {1}", LocalID, reason);
+        }
+
+        private void BeginClimb(ClimbProbe probe, LibreMetaverse.Vector3 heading, ulong now)
+        {
+            float length = (float)Math.Sqrt(heading.X * heading.X + heading.Y * heading.Y);
+            _climbDx = heading.X / length;
+            _climbDy = heading.Y / length;
+            _climbTop = probe.TopHeight;
+            _climbRiseLeft = probe.TopHeight + CLIMB_TOP_CLEARANCE;
+            _climbOverLeft = probe.Over;
+            _climbDestinationZ = probe.Destination.Z;
+            _climbSpeed = Halcyon.Framework.AvatarBody.ClimbSpeed(_hipHeight, Settings.Instance.Gravity);
+            _climbRunLimit = CLIMB_RUN_LIMIT_FACTOR * (_climbRiseLeft + _climbOverLeft) / _climbSpeed + CLIMB_RUN_LIMIT_EXTRA;
+            _climbStartTicks = now;
+            _climbBlocked = 0;
+            _climbVelocity = LibreMetaverse.Vector3.Zero;
+            _climbOwnVelocity = LibreMetaverse.Vector3.Zero;
+
+            // The floor it stands on carries it (a platform, a ship's deck): found as a move finds it, kept for the climb
+            _character.UpdateGroundVelocity();
+            _rideBody = default(BodyID);
+            _rideSpin = System.Numerics.Vector3.Zero;
+            _rideVelocity = LibreMetaverse.Vector3.Zero;
+            if (_character.GroundState == GroundState.OnGround && _rideOnBehavior.IsRideOnBody(new BodyID(_character.GroundBodyId)))
+            {
+                _rideVelocity = PhysUtil.JoltVectorToOmv(_character.GroundVelocity);
+                _rideBody = new BodyID(_character.GroundBodyId);
+                _rideSpin = _character.GroundVelocity - _scene.World.Bodies.GetLinearVelocity(_rideBody);
+            }
+
+            // No velocity of its own for the climb: gravity does not build up, the keys' command is kept and not applied
+            _vForces = LibreMetaverse.Vector3.Zero;
+            _vGravity = LibreMetaverse.Vector3.Zero;
+            _foldedFloor = LibreMetaverse.Vector3.Zero;
+            _slideSpeed = 0f;
+            _wasFlying = _flying;
+            _wasAirborne = true;
+
+            // in the air for the climb, as for a jump
+            _collidingGround = false;
+            _colliding = false;
+            _lastGroundContactTicks = 0;
+
+            Volatile.Write(ref _climbPhase, CLIMB_RISE);
+        }
+
+        /// <summary>The velocity of the floor the climb started on, as the step has it now: zero when it was not riding anything or the body is gone.</summary>
+        private System.Numerics.Vector3 ClimbFloorVelocity()
+        {
+            if (_rideBody.IsInvalid || !_scene.World.Bodies.IsAdded(_rideBody)) return System.Numerics.Vector3.Zero;
+            return FloorVelocity(_scene.World.System);
+        }
+
+        private ExtendedUpdateSettings ClimbUpdateSettings(bool over)
+        {
+            // No stick to the floor (the climber is above what it climbs onto, and the pass would pull it down onto the edge); a small thing on the top is still stepped onto, as by any walker
+            return new ExtendedUpdateSettings
+            {
+                WalkStairsStepUp = over ? new System.Numerics.Vector3(0f, 0f, StepUpHeight) : System.Numerics.Vector3.Zero,
+            };
+        }
+
+        /// <summary>
+        /// One move of the rise or the move over: an ordinary swept move of the controller at the climb's speed, with the carried floor's velocity added, never placed. Returns false when the climb was
+        /// abandoned before the move (flight, a sit, a climb that ran long), and the ordinary move follows.
+        /// </summary>
+        private bool ClimbMove(float seconds, uint frameNum)
+        {
+            ulong now = _scene.CharacterTicks();
+            if (_flying || _groundSitHeld || (now - _climbStartTicks) * 0.001f > _climbRunLimit)
+            {
+                AbandonClimb(_flying ? "flight" : _groundSitHeld ? "a sit" : "it ran long", true);
+                return false;
+            }
+
+            bool rising = _climbPhase == CLIMB_RISE;
+            float left = rising ? _climbRiseLeft : _climbOverLeft;
+            float asked = Math.Min(_climbSpeed * seconds, left);
+            System.Numerics.Vector3 direction = rising ? System.Numerics.Vector3.UnitZ : new System.Numerics.Vector3(_climbDx, _climbDy, 0f);
+            System.Numerics.Vector3 floor = ClimbFloorVelocity();
+            System.Numerics.Vector3 own = direction * (asked / seconds);
+            System.Numerics.Vector3 before = _character.Position;
+
+            _velocityAtMoveStart = _velocity;
+            _airborneMove = true;
+            _fallingMove = false;
+            _hits.Clear();
+            _character.LinearVelocity = own + floor;
+            _character.ExtendedUpdate(seconds, ClimbUpdateSettings(!rising), JoltWorld.MovingLayer, _scene.World.System);
+
+            System.Numerics.Vector3 moved = _character.Position - before;
+            AddAvatarsTouched(moved);
+            PlaceInnerBody(false);
+
+            LibreMetaverse.Vector3 lastPosition = _position;
+            _position = PhysUtil.JoltVectorToOmv(_character.Position);
+            _lastSync = _scene.CharacterTicks();
+
+            // along the phase's direction, relative to the floor that carries it
+            float achieved = System.Numerics.Vector3.Dot(moved - floor * seconds, direction);
+            if (asked > 1e-5f) _climbBlocked = achieved < 0.5f * asked ? _climbBlocked + 1 : 0;
+            left -= Math.Min(Math.Max(achieved, 0f), left);
+
+            // in the air for the whole climb; what it touched is reported as a walker's touches are
+            _colliding = false;
+            _collidingGround = false;
+            ProcessHits(PhysUtil.JoltVectorToOmv(moved), false, seconds);
+            _rideOnBehavior.AvatarNotStandingOnPrim();
+
+            _climbOwnVelocity = PhysUtil.JoltVectorToOmv(own);
+            _climbVelocity = PhysUtil.JoltVectorToOmv(own + floor);
+            SetVelocityAndRequestTerseUpdate(seconds, LibreMetaverse.Vector3.Zero, false);
+            ReportCollisionsFromLastFrame(frameNum);
+            if (!_position.ApproxEquals(lastPosition, POSITION_COMPARISON_TOLERANCE)) RequestPhysicsPositionUpdate();
+
+            if (rising) _climbRiseLeft = left;
+            else _climbOverLeft = left;
+
+            if (_climbBlocked >= CLIMB_BLOCKED_MOVES)
+            {
+                AbandonClimb("blocked", true);
+            }
+            else if (left <= 1e-4f)
+            {
+                if (rising)
+                {
+                    Volatile.Write(ref _climbPhase, CLIMB_OVER);
+                    _climbBlocked = 0;
+                }
+                else
+                {
+                    // Over: gravity resumes from zero and the avatar settles the 0.05 m onto the top as a short drop, landing as from any fall. What the key gave and the floor's velocity are the avatar's
+                    // own as it would be leaving the ground (the next move folds them in, and the landing gives them back).
+                    _vForces = LibreMetaverse.Vector3.Zero;
+                    _vGravity = LibreMetaverse.Vector3.Zero;
+                    _rideVelocity = PhysUtil.JoltVectorToOmv(floor);
+                    _wasAirborne = false;
+                    _climbSettleTicks = _scene.CharacterTicks();
+                    Volatile.Write(ref _climbPhase, CLIMB_SETTLE);
+                }
+            }
+
+            return true;
+        }
+
+        /// <summary>The end of an ordinary move in the settle: it lands, or the top is gone and the avatar is let go.</summary>
+        private void CheckSettled()
+        {
+            ulong now = _scene.CharacterTicks();
+            if (_flying || _groundSitHeld || now - _climbSettleTicks > CLIMB_SETTLE_TIME || _position.Z < _climbDestinationZ - CLIMB_SETTLE_DROP)
+            {
+                AbandonClimb(_flying ? "flight" : _groundSitHeld ? "a sit" : "the top was gone", true);
+            }
+            else if (_collidingGround)
+            {
+                EndClimb(true, "climbed");
+            }
+        }
+
+        /// <summary>
+        /// The avatar lets go (ADR physics/0009 section 4): its own velocity becomes the carried floor's and nothing else, and gravity acts. It falls from where it is; the controller never went
+        /// through anything, so it ends inside nothing. Counted <c>aborted</c>; no arrival. Safe to call when no climb is under way.
+        /// </summary>
+        /// <param name="carryFloor">False for a position set (a teleport): no velocity goes with the avatar.</param>
+        private void AbandonClimb(string reason, bool carryFloor)
+        {
+            if (_climbPhase == CLIMB_NONE) return;
+
+            _vForces = LibreMetaverse.Vector3.Zero;
+            _vGravity = LibreMetaverse.Vector3.Zero;
+            _wasAirborne = false;
+            if (carryFloor)
+            {
+                _rideVelocity = PhysUtil.JoltVectorToOmv(ClimbFloorVelocity());
+            }
+            else
+            {
+                _rideVelocity = LibreMetaverse.Vector3.Zero;
+                _foldedFloor = LibreMetaverse.Vector3.Zero;
+            }
+
+            EndClimb(false, reason);
+        }
+
+        private void EndClimb(bool arrived, string reason)
+        {
+            ulong now = _scene.CharacterTicks();
+            float seconds = (now - _climbStartTicks) * 0.001f;
+            Volatile.Write(ref _climbPhase, CLIMB_NONE);
+            _climbCooldownUntil = now + CLIMB_COOLDOWN;
+            _climbBlocked = 0;
+
+            if (!arrived)
+            {
+                _scene.NoteClimb(ClimbOutcome.Aborted);
+                if (m_climbLog.IsDebugEnabled) m_climbLog.DebugFormat("[CLIMB]: avatar {0} aborted: {1}, top {2:F2} m, after {3:F2} s", LocalID, reason, _climbTop, seconds);
+                return;
+            }
+
+            Interlocked.Exchange(ref _climbArrived, 1);
+            _scene.NoteClimb(ClimbOutcome.Climbed);
+            if (m_climbLog.IsDebugEnabled) m_climbLog.DebugFormat("[CLIMB]: avatar {0} climbed: top {1:F2} m, in {2:F2} s", LocalID, _climbTop, seconds);
+
+            _recentClimbs.Enqueue(now);
+            while (_recentClimbs.Count > 0 && now - _recentClimbs.Peek() > CLIMB_WARN_WINDOW) _recentClimbs.Dequeue();
+            if (_recentClimbs.Count > CLIMB_WARN_COUNT && (!_hasWarned || now - _lastClimbWarn >= CLIMB_WARN_QUIET))
+            {
+                _hasWarned = true;
+                _lastClimbWarn = now;
+                m_climbLog.WarnFormat("[CLIMB]: avatar {0} made {1} climbs in 60 s", LocalID, _recentClimbs.Count);
+            }
+        }
+
+        /// <summary>The abandon rules that act from outside the character's own move (an impulse, a force, a position set, a new controller, a suspend, removal).</summary>
+        private void LetGoOfTheClimb(string reason, bool carryFloor)
+        {
+            AbandonClimb(reason, carryFloor);
         }
     }
 }
