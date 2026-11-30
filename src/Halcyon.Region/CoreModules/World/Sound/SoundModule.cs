@@ -92,9 +92,18 @@ namespace Halcyon.Region.CoreModules.World.Sound
             }            
         }  
 
+        private static bool IsFinite(Vector3 v)
+        {
+            return float.IsFinite(v.X) && float.IsFinite(v.Y) && float.IsFinite(v.Z);
+        }
+
         public virtual void TriggerSoundLimited(
             UUID soundId, UUID ownerID, UUID objectID, UUID parentID, float gain, Vector3 position, UInt64 handle, Vector3 cornerA, Vector3 cornerB)
         {
+            // a corner that is not a number (NaN, an infinity) makes no box: every comparison with NaN is false, so the test below would have let everyone in
+            if (!IsFinite(cornerA) || !IsFinite(cornerB))
+                return;
+
             // forgiving input: the two corners are the box's in either order
             Vector3 low = new Vector3(Math.Min(cornerA.X, cornerB.X), Math.Min(cornerA.Y, cornerB.Y), Math.Min(cornerA.Z, cornerB.Z));
             Vector3 high = new Vector3(Math.Max(cornerA.X, cornerB.X), Math.Max(cornerA.Y, cornerB.Y), Math.Max(cornerA.Z, cornerB.Z));
@@ -105,8 +114,8 @@ namespace Halcyon.Region.CoreModules.World.Sound
                     continue;   // a child agent is the neighbour's avatar: it has no position in this region
 
                 Vector3 at = avatar.AbsolutePosition;
-                if (at.X < low.X || at.X > high.X || at.Y < low.Y || at.Y > high.Y || at.Z < low.Z || at.Z > high.Z)
-                    continue;
+                if (!(at.X >= low.X && at.X <= high.X && at.Y >= low.Y && at.Y <= high.Y && at.Z >= low.Z && at.Z <= high.Z))
+                    continue;   // written so that a position that is not a number is outside
 
                 avatar.ControllingClient.SendTriggeredSound(
                     soundId, ownerID, objectID, parentID, handle, position, gain);

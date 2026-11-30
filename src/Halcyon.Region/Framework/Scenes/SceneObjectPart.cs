@@ -210,8 +210,22 @@ namespace Halcyon.Region.Framework.Scenes
         //        for SL compatibility it should be persisted though (set sound / displaytext / particlesystem, kill script)
         public UUID Sound;
         public byte SoundOptions;   // See LibreMetaverse.SoundFlags
-        public float SoundGain;
-        public float SoundRadius = 20.0f;  // default sound radius from LSLSystemAPI.cs (moved here).
+        private float m_soundGain;
+        private float m_soundRadius = SoundLimits.DefaultRadius;   // default sound radius from LSLSystemAPI.cs (moved here).
+
+        /// <summary>The volume of the kept sound, 0 to 1: what is set, loaded or deserialized is made safe (<see cref="SoundLimits.Volume(float)"/>), so a NaN is never stored.</summary>
+        public float SoundGain
+        {
+            get { return m_soundGain; }
+            set { m_soundGain = SoundLimits.Volume(value); }
+        }
+
+        /// <summary>The sound's cutoff radius in metres (<see cref="SoundLimits.Radius"/>): a value that is not a number is the default, a negative one 0, a huge one the cap.</summary>
+        public float SoundRadius
+        {
+            get { return m_soundRadius; }
+            set { m_soundRadius = SoundLimits.Radius(value); }
+        }
 
         [XmlIgnore]
         private uint TimeStampRezzed = (uint)Util.UnixTimeSinceEpoch();  // for dating the age of a group
@@ -1891,7 +1905,7 @@ namespace Halcyon.Region.Framework.Scenes
         public float CollisionSoundVolume
         {
             get { return m_collisionSoundVolume; }
-            set { m_collisionSoundVolume = value; }
+            set { m_collisionSoundVolume = SoundLimits.Volume(value); }
         }
 
         #endregion Public Properties with only Get
@@ -2137,16 +2151,13 @@ namespace Halcyon.Region.Framework.Scenes
 
         public void AdjustSoundGain(double volume)
         {
-            if (volume > 1)
-                volume = 1;
-            if (volume < 0)
-                volume = 0;
+            float gain = SoundLimits.Volume(volume);
 
             List<ScenePresence> avatars = m_parentGroup.Scene.GetAvatars();
             foreach (ScenePresence avatar in avatars)
             {
                 if ((!avatar.IsDeleted) && (!avatar.IsInTransit))
-                    avatar.ControllingClient.SendAttachedSoundGainChange(UUID, (float)volume);
+                    avatar.ControllingClient.SendAttachedSoundGainChange(UUID, gain);
             }
         }
 
@@ -3619,10 +3630,7 @@ namespace Halcyon.Region.Framework.Scenes
         /// <param name="flags"></param>
         public void SendSound(UUID soundID, float volume, byte flags, bool triggered)
         {
-            if (volume > 1)
-                volume = 1;
-            if (volume < 0)
-                volume = 0;
+            volume = SoundLimits.Volume(volume);
 
             Vector3 position = AbsolutePosition; // region local
             UUID parentID = GetRootPartUUID();
@@ -3644,10 +3652,7 @@ namespace Halcyon.Region.Framework.Scenes
         /// </summary>
         public void SendSoundLimited(UUID soundID, float volume, Vector3 cornerA, Vector3 cornerB)
         {
-            if (volume > 1)
-                volume = 1;
-            if (volume < 0)
-                volume = 0;
+            volume = SoundLimits.Volume(volume);
 
             UUID parentID = GetRootPartUUID();
             if (parentID == UUID)
@@ -3696,10 +3701,7 @@ namespace Halcyon.Region.Framework.Scenes
         /// <param name="flags"></param>
         public void UpdateSound(UUID soundID, float volume, SoundFlags flags)
         {
-            if (volume > 1)
-                volume = 1;
-            if (volume < 0)
-                volume = 0;
+            volume = SoundLimits.Volume(volume);
 
             // First, figure out what we should send for a sound.
             byte newFlags = (byte)SoundOptions;

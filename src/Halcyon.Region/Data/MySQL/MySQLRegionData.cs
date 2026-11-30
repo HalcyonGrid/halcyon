@@ -466,7 +466,7 @@ namespace Halcyon.Data.MySQL
             if ((prim.SoundOptions & (byte)SoundFlags.Loop) == (byte)SoundFlags.Loop)
             {
                 cmd.Parameters.AddValue("LoopedSound" + numString, prim.Sound.ToString());
-                cmd.Parameters.AddValue("LoopedSoundGain" + numString, prim.SoundGain);
+                cmd.Parameters.AddValue("LoopedSoundGain" + numString, FixFloat(prim.SoundGain));
             }
             else
             {
@@ -515,7 +515,7 @@ namespace Halcyon.Data.MySQL
             cmd.Parameters.AddValue("Material" + numString, prim.Material);
 
             cmd.Parameters.AddValue("CollisionSound" + numString, prim.CollisionSound.ToString());
-            cmd.Parameters.AddValue("CollisionSoundVolume" + numString, prim.CollisionSoundVolume);
+            cmd.Parameters.AddValue("CollisionSoundVolume" + numString, FixFloat(prim.CollisionSoundVolume));
             cmd.Parameters.AddValue("LinkNumber" + numString, prim.LinkNum);
 
             byte passTouches = prim.PassTouches ? (byte)1 : (byte)0;
@@ -1722,7 +1722,7 @@ namespace Halcyon.Data.MySQL
             }
             else
             {
-                prim.SoundGain = Convert.ToSingle(row["LoopedSoundGain"]);
+                prim.SoundGain = Convert.ToSingle(row["LoopedSoundGain"]);   // the setter makes a stored NaN (an old database) 0 and holds the rest to 0..1
                 // There is no SoundFlags persistence in the MySQL data. Fabricate one. (Another Thoosa improvement.)
                 prim.SoundOptions = (byte)SoundFlags.Loop; // If it's persisted at all, it's looped
             }
@@ -1770,7 +1770,7 @@ namespace Halcyon.Data.MySQL
                 prim.ClickAction = (byte)Convert.ToByte(row["ClickAction"]);
 
             prim.CollisionSound = new UUID(row["CollisionSound"].ToString());
-            prim.CollisionSoundVolume = Convert.ToSingle(row["CollisionSoundVolume"]);
+            prim.CollisionSoundVolume = Convert.ToSingle(row["CollisionSoundVolume"]);   // as the sound gain: a stored NaN loads as 0
             prim.LinkNum = Convert.ToInt32(row["LinkNumber"]);
 
             prim.PassTouches = Convert.ToInt32(row["PassTouches"]) != 0;

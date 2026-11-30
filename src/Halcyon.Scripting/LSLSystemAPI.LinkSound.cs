@@ -18,8 +18,8 @@ namespace Halcyon.Scripting
     /// prim's own sound methods, so the one-prim and the link functions cannot disagree.
     /// <para>
     /// A sound is named the way llPlaySound names it, with two differences the wiki documents for these functions: only an item that is a sound counts, and a name that is neither such an item
-    /// nor a key is an error shouted once on the debug channel (the call then does nothing). A link number that is no prim does nothing, quietly. The volume is held to 0 to 1 (the wiki
-    /// does not say; llPlaySound's existing behaviour).
+    /// nor a key is an error shouted once on the debug channel (the call then does nothing). A link number that is no prim does nothing, quietly. The volume is held to 0 to 1, and one that is not a number or is infinite is 0 (the wiki
+    /// does not say; llPlaySound's existing behaviour for the range, <see cref="SoundLimits"/> for the rest).
     /// </para>
     /// </summary>
     public partial class LSLSystemAPI
@@ -152,7 +152,7 @@ namespace Halcyon.Scripting
             UUID soundId = UUID.Zero;
             if (sound.Length > 0 && !TryFindSound(sound, "PRIM_COLLISION_SOUND", out soundId))
                 return;
-            volume = Math.Min(1f, Math.Max(0f, volume));
+            volume = SoundLimits.Volume(volume);
 
             foreach (object o in links)
             {
