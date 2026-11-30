@@ -363,7 +363,7 @@ namespace Halcyon.WireCompare.Leap
             }
             catch (TimeoutException)
             {
-                await NoticeAsync("No answer from the flight probe. Check that Preferences > Chat > Route llOwnerSay to script debug window is off, the probe is not muted, its prim is named exactly Flight probe, and its script is running (Reset Scripts; read the ready line for free memory). Stand still on the landing surface.", stop).ConfigureAwait(false);
+                await NoticeAsync("No answer from the flight probe. Check that Preferences > Chat > Route llOwnerSay to script debug window is off, the probe is not muted, its prim is named exactly Flight probe (the viewer log names any other name it heard), and its script is running (Reset Scripts; read the ready line for free memory). Stand still on the landing surface.", stop).ConfigureAwait(false);
                 return "timeout";
             }
             finally

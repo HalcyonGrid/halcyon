@@ -2,6 +2,7 @@ using System;
 using System.Collections.Generic;
 using System.Globalization;
 using System.IO;
+using System.Linq;
 using System.Text.RegularExpressions;
 using System.Threading;
 using System.Threading.Channels;
@@ -123,8 +124,23 @@ namespace Halcyon.WireCompare.Leap
                 Drop(log);
         }
 
+        private readonly HashSet<string> _misnamed = new();
+
+        /// <summary>An owner-say that looks like the probe's but comes from an object of another name: said once per name in the viewer log, so that a wrongly named prim is not a silent failure. The name is the owner's own object's, cut to printable ASCII.</summary>
+        private void NoteMisnamed(LlsdMap message, TextWriter log)
+        {
+            if (message["source"] is not ChatSourceObject || message["chat_type"] is not ChatTypeOwner
+                || message["from"] is not string name || name == "Flight probe"
+                || message["message"] is not string text || !text.StartsWith("F36", StringComparison.Ordinal) || _misnamed.Count >= 8)
+                return;
+            string shown = new string(name.Take(40).Select(c => c >= ' ' && c <= '~' ? c : '?').ToArray());
+            if (_misnamed.Add(shown))
+                log.WriteLine("halcyon-wire: flight probe lines came from an object named '" + shown + "', so they were ignored: the prim must be named exactly Flight probe (capital F, one space).");
+        }
+
         private string Accept(LlsdMap message, TextWriter log)
         {
+            NoteMisnamed(message, log);
             if (message["source"] is not ChatSourceObject || message["chat_type"] is not ChatTypeOwner
                 || message["from"] is not "Flight probe" || message["from_id"] is not Guid sender || sender == Guid.Empty
                 || message["message"] is not string text || text.Length > 920)

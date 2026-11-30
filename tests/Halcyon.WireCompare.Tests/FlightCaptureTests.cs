@@ -176,6 +176,28 @@ namespace Halcyon.WireCompare.Tests
             Assert.That(h.Viewer.Requests.Any(r => IsFlight(r, false)), Is.False);
         }
 
+        [Test]
+        public async Task A_probe_prim_with_another_name_is_ignored_and_the_log_says_what_name_it_heard()
+        {
+            StringWriter log = new();
+            await using DriverHarness h = await DriverHarness.Start(v => v.Grid = "agni",
+                options: dir => DriverHarness.DefaultOptions(dir, Path.Combine(dir, "grids"), TextWriter.Synchronized(log), delay: DriverHarness.PollingDelay));
+            await h.WaitForNotice("ready:");
+            h.Viewer.Wire("flight-movement");
+            await h.WaitForNotice("flight captures go to flight-sl-");
+
+            Chat(h, "F36|1|1|begin|walk|-|1", from: "flight-probe");
+            Chat(h, "F36|1|1|data|0|" + Sample + ";", from: "flight-probe");
+            Chat(h, "F36|1|1|end|ok|1|1", from: "flight-probe");
+            Chat(h, "Hello", from: "Somebody else");
+            Chat(h, "F36|1|2|begin|walk|-|1", from: "flight-probe");
+            await h.Viewer.WaitUntilAsync(() => log.ToString().Contains("named 'flight-probe'"), "the log's note about the wrongly named prim");
+
+            Assert.That(log.ToString().Split("named 'flight-probe'").Length, Is.EqualTo(2), "said once per name");
+            Assert.That(log.ToString(), Does.Not.Contain("Somebody else"));
+            Assert.That(h.Viewer.Notices.Count(n => n == "flight trial saved"), Is.Zero);
+        }
+
         private static bool IsMarker(FakeRequest request, string marker) => request.Pump == "LLCommandDispatcher" && request.Op == "dispatch"
             && request.Data["params"] is List<object> parameters && parameters.Contains("mark%20" + marker);
 
@@ -183,13 +205,13 @@ namespace Halcyon.WireCompare.Tests
 
         private static bool IsChatSubscription(FakeRequest request) => request.Op == "listen" && request.Data.TryGetValue("source", out object source) && Equals(source, "LLChat");
 
-        private static void Chat(DriverHarness h, string text, int chatType = 8, Guid? fromId = null)
+        private static void Chat(DriverHarness h, string text, int chatType = 8, Guid? fromId = null, string from = "Flight probe")
         {
             h.Viewer.Send("LLChat", new Dictionary<string, object>
             {
                 ["source"] = 2,
                 ["chat_type"] = chatType,
-                ["from"] = "Flight probe",
+                ["from"] = from,
                 ["from_id"] = fromId ?? Probe,
                 ["sender_slurl"] = "private-location",
                 ["message"] = text,
