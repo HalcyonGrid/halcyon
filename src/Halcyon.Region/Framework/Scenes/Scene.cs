@@ -6065,7 +6065,16 @@ namespace Halcyon.Region.Framework.Scenes
                         // an item the store did not complete is refused here, the buyer is told, and the payment goes back.
                         if (!InventoryWriteGuard.Run(remoteClient, "Storing the item bought as " + item.ID, () => userInfo.AddItem(item)))
                             return false;
-                        remoteClient.SendInventoryItemCreateUpdate(item, 0);
+
+                        // The item is stored: that is the delivery. The viewer's notice of it must not undo it (an exception here would refund a buyer who now has the item).
+                        try
+                        {
+                            remoteClient.SendInventoryItemCreateUpdate(item, 0);
+                        }
+                        catch (Exception e)
+                        {
+                            m_log.WarnFormat("[PURCHASE] The viewer was not told of the item {0} it bought, which is stored: {1}", item.ID, e.GetType().Name);
+                        }
                     }
                     else
                     {

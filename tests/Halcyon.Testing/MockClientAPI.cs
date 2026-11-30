@@ -858,8 +858,13 @@ namespace Halcyon.Testing
         /// <summary>The items sent to this client as created or updated.</summary>
         public List<InventoryItemBase> InventoryItemUpdates { get; } = new List<InventoryItemBase>();
 
+        /// <summary>When set, <see cref="SendInventoryItemCreateUpdate"/> throws it (tests: a viewer send that fails after the item was stored).</summary>
+        public System.Exception SendInventoryItemCreateUpdateFailure { get; set; }
+
         public void SendInventoryItemCreateUpdate(InventoryItemBase Item, uint callbackId)
         {
+            if (SendInventoryItemCreateUpdateFailure != null)
+                throw SendInventoryItemCreateUpdateFailure;
             InventoryItemUpdates.Add(Item);
         }
 

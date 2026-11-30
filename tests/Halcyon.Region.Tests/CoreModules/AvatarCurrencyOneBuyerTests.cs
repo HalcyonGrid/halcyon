@@ -4,6 +4,7 @@ using System.Linq;
 using System.Threading;
 using System.Threading.Tasks;
 using Halcyon.Configuration;
+using Halcyon.Data;
 using Halcyon.Framework;
 using Halcyon.Region.CoreModules.Avatar.Currency;
 using Halcyon.Region.CoreModules.World.Land;
@@ -217,6 +218,31 @@ namespace Halcyon.Region.Tests.CoreModules
             Buy(buyer, vendor, 10);
 
             Assert.That(SaleLock.InUse, Is.EqualTo(before), "the table does not grow with the number of objects sold");
+        }
+
+        // ---------------------------------------------------------------- F5(b)
+
+        [Test]
+        public void ACopyThatWasStoredIsDeliveredEvenWhenTheViewersNoticeOfItFails()
+        {
+            // Review F5(b): PerformObjectBuy case 2 stores the copy and then tells the viewer; a send that throws must not turn a delivered copy into a refund (the buyer would have the item and his money).
+            UUID buyer = Account(100);
+            UUID seller = Account(0, inRegion: false);
+            SceneObjectGroup vendor = Vendor(seller, 10, saleType: 2);
+            m_clients[buyer].SendInventoryItemCreateUpdateFailure = new InvalidOperationException("the viewer went away");
+            IInventoryStorage storage = Substitute.For<IInventoryStorage>();
+            storage.FindFolderForType(Arg.Any<UUID>(), Arg.Any<AssetType>()).Returns(ci => new InventoryFolderBase(UUID.Random(), "Objects", ci.ArgAt<UUID>(0), (short)AssetType.Object, UUID.Random(), 1));
+            using (new InventoryProvidersSwap(new InventoryProviders(storage)))
+            {
+                TestCommunicationsManager comms = (TestCommunicationsManager)m_scene.CommsManager;
+                comms.Profiles.Set(buyer, 0);
+                comms.Profiles.SetFriendRights(buyer, UUID.Random(), 0);   // gives the account a cached user info over the stubbed storage
+
+                bool delivered = false;
+                Assert.DoesNotThrow(() => delivered = m_scene.PerformObjectBuy(m_clients[buyer], UUID.Zero, vendor.RootPart.LocalId, 2));
+
+                Assert.That(delivered, Is.True, "the item was stored: that is a delivery");
+            }
         }
 
         // ---------------------------------------------------------------- F2, parcels
