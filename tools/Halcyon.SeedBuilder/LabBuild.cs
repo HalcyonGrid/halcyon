@@ -98,7 +98,10 @@ namespace Halcyon.SeedBuilder
                     LabPlants.BuildGrove(lab);
                     LabPlants.BuildEdges(lab);
                     if (region.Number == 0x04)
+                    {
                         LabLamps.Build(lab);
+                        LabProjectors.Build(lab, HeightsOf);
+                    }
                     if (region.Number == 0x07 || region.Number == 0x08)
                         LabPlants.BuildParcelBoundaries(lab);
                     break;
