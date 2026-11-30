@@ -194,7 +194,7 @@ named as a texture, and a texture cut to 40% of its bytes. Every texture is gene
   becomes 3, the others stay): they are left out because they are not among the fourteen cases and a non-finite number is not a projector a map reader should have to meet. The tests show what the
   simulator does with them; adding a case is a few lines in `LabProjectors`.
 
-- **Measured numbers.** See [Start-up time and memory](#start-up-time-and-memory-not-measured-yet) below.
+- **Measured numbers.** See [Start-up time and memory](#start-up-time-and-memory) below.
 
 ## Parcels, the switch and the dusk override: `[Startup] seed_land`
 
@@ -264,9 +264,11 @@ docker compose -f deploy/compose/compose.yaml logs --no-color --tail 40 region-l
 What is **not** known: what a crash leaves in the shared store (`valkey`) or in the log directory, whether a restarted 0a re-registers cleanly over its stale row (the container test starts both again and asserts one
 registry row each), and how a viewer standing in 05 sees an offline 09 and a crashed 0a (hand proof, below).
 
-## Start-up time and memory (not measured yet)
+## Start-up time and memory
 
-The brief asks for two numbers before and after the lab; **neither has been taken** (every session that touched the lab ran without Docker). The test that takes them is `MapLabMeasurementTests` (explicit: it is a measurement,
+**Measured on 2026-11-30 at the lab's tip** (`MapLabMeasurementTests`, a 125 GiB machine with the developer's other work idle): `docker compose up --wait` from nothing with the images present took **78.4 s** for 24 containers (13 regions); the take-down step took **2.7 s**. After 120 s idle every container held about **3.27 GiB in all** (the 13 regions 2.15 GiB: the two test regions 338 MiB, the eleven lab regions 1.82 GiB, **about 170 MiB each**; MySQL 610 MiB; the services 40 to 114 MiB each), and **2.87 GiB after the step** (the stopped regions hold none). So the whole grid fits a 16 GiB machine with a viewer running with room to spare. The "before the lab" baseline below has not been taken.
+
+The brief asked for two numbers before and after the lab; the **before** half has not been taken. The test that takes them is `MapLabMeasurementTests` (explicit: it is a measurement,
 not a check):
 
 ```sh
