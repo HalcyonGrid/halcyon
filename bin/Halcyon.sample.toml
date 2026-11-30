@@ -680,6 +680,17 @@
     #  (the login screen). Set both to the same text (docs/configuration.md, "The currency symbol").
     #CurrencySymbol = "hal$"
 
+    # The account that receives fees (uploads, a classified, the creation of a group) and pays
+    #  refunds: its avatar UUID (preferred) or its name as the grid shows it ("Bank Account",
+    #  "bank.account", or "Treasury" for a single-name account). It must be an account that
+    #  exists. A name is resolved to the account's id once, at start; a name that no account has,
+    #  or that more than one has, means nothing priced is charged (one Error in the log), never
+    #  the default id. To re-use an account your economy already has, put its id or name here
+    #  (docs/configuration.md, "[Economy]"). Unset: efbfe4e6-95c2-4af3-9d27-25a35c2fd575, an
+    #  account nobody creates, so set it before setting a price.
+    #CurrencyAccount = "efbfe4e6-95c2-4af3-9d27-25a35c2fd575"
+    #CurrencyAccount = "Bank Account"
+
     # Money Unit fee to upload textures, animations etc
     PriceUpload = 0
 
