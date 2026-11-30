@@ -140,6 +140,24 @@ namespace Halcyon.Physics
         internal const float BRAKING_FACTOR = 2.5f;
 
         /// <summary>
+        /// How fast a grounded avatar's own walk can change, as a multiple of mu g (ADR physics/0008, amendment of brief 116): its acceleration is limited by traction, a_max = k mu g, mu the sliding
+        /// friction of the shoes with what it stands on (the pair of brief 111). **A tunable guess, 1.6**, chosen so that the terrain (mu 0.548, mu g = 5.4 m/s^2, a_max 8.6) does not change: the walk's
+        /// ramp asks 2.6 m/s^2 of a walk and 5.2 of a run at the middle sliders, 3.1 and 6.2 at the tallest legs (0.6 s from rest to the speed), so every dry surface still gets what it got, and
+        /// only a slippery one bites. Change it here and rebuild; brief 108 (the avatar as a dynamic body) replaces the rule.
+        /// </summary>
+        internal const float TRACTION_FACTOR = 1.6f;
+
+        /// <summary>The least acceleration a floor gives, m/s^2: a floor of no friction at all still lets the avatar get going, slowly (a_max is never below it).</summary>
+        internal const float MIN_TRACTION_ACCELERATION = 0.2f;
+
+        /// <summary>
+        /// A turn, a reversal or a slowing with the key held pivots on the planted foot, which grips far better than the push-off of a start: its limit is this many times a_max on a surface as
+        /// grippy as the terrain, so that a turn on the terrain takes a frame or two as it always did (the brief's rule: dry ground is not slowed), and fades away as the surface gets slippery
+        /// (the share of the terrain's a_max, squared), so that a turn on ice skids wide. A rough number, 8, for brief 108 to replace.
+        /// </summary>
+        internal const float TRACTION_TURN_BOOST = 8f;
+
+        /// <summary>
         /// The key that stands for the terrain in the sets of what the avatar touched, where the
         /// PhysX engine kept the terrain's shape.
         /// </summary>
@@ -368,6 +386,7 @@ namespace Halcyon.Physics
             {
                 //hack to continue at velocity until the controller picks up
                 _lastVelocityNonZero = _scene.CharacterTicks() - VELOCITY_RAMPUP_TIME;
+                _command = initialVelocity;
             }
         }
 
@@ -874,7 +893,23 @@ namespace Halcyon.Physics
             }
         }
 
+        /// <summary>
+        /// The walk the key gives, as the avatar has it now: the ramped target (<see cref="RampedTarget"/>) with its change limited by traction (<see cref="UpdateCommandVelocity"/>, brief 116). It is
+        /// worked out once at the start of each move and is the same for every reader in that move.
+        /// </summary>
         private LibreMetaverse.Vector3 VTargetWithRunAndRamp
+        {
+            get { return _command; }
+        }
+
+        /// <summary>The walk the key gives as the avatar has it after the last move (its change a move is limited by traction: brief 116).</summary>
+        private LibreMetaverse.Vector3 _command;
+
+        /// <summary>A turn, reversal or slowing with the key held is under way: it has the pivot's limit until the walk reaches its target (<see cref="UpdateCommandVelocity"/>).</summary>
+        private bool _pivoting;
+
+        /// <summary>What the key asks for, ramped from a standstill over <see cref="VELOCITY_RAMPUP_TIME"/> (the upper bound of what a person manages: the traction limit only bites below it).</summary>
+        private LibreMetaverse.Vector3 RampedTarget
         {
             get
             {
@@ -890,6 +925,81 @@ namespace Halcyon.Physics
 
                 return ComputeVelocityRamp(baseTarget);
             }
+        }
+
+        /// <summary>
+        /// Called once at the start of every move (brief 116): the walk the key gives moves toward the ramped target by no more than traction allows. Where the rule does not apply (see
+        /// <see cref="TractionAcceleration"/>) the walk is the ramped target, as it always was; a key let go is zero at once, as it always was.
+        /// </summary>
+        private void UpdateCommandVelocity(float seconds)
+        {
+            LibreMetaverse.Vector3 target = RampedTarget;
+            float aMax;
+            if (target == LibreMetaverse.Vector3.Zero || !(seconds > 0f) || !TractionAcceleration(out aMax))
+            {
+                _command = target;
+                _pivoting = false;
+                return;
+            }
+
+            float cx = _command.X, cy = _command.Y;
+            float dx = target.X - cx, dy = target.Y - cy;
+            float speed = (float)Math.Sqrt(cx * cx + cy * cy);
+            float length = (float)Math.Sqrt(dx * dx + dy * dy);
+
+            // A start, or more speed in about the direction it has: the push-off, a_max. A turn, a reversal or a slowing with the key held: the planted foot pivots and brakes, which grips far better
+            // (TRACTION_TURN_BOOST times a_max on a surface as grippy as the terrain: a turn there takes a frame or two as it always did; the share of the terrain's a_max, squared, on a slipperier one).
+            float pivotShare = 0f;
+            if (speed >= 1e-3f)
+            {
+                float tspeed = (float)Math.Sqrt(target.X * target.X + target.Y * target.Y);
+                float cos = tspeed > 1e-3f ? (cx * target.X + cy * target.Y) / (speed * tspeed) : -1f;
+                pivotShare = (dx * cx + dy * cy) < 0f ? 1f : Math.Min(1f, Math.Max(0f, 1f - cos));
+            }
+
+            // A turn goes on until the walk has arrived at its target: a reversal passes through a standstill and the second half of it is still the turn, not a start.
+            if (_pivoting) pivotShare = 1f;
+            else if (pivotShare > 0f) _pivoting = true;
+
+            float grip = Math.Min(1f, aMax / TractionLimit(Material.GROUND));
+            float allowed = aMax * seconds * (1f + (TRACTION_TURN_BOOST - 1f) * grip * grip * pivotShare);
+            if (length > allowed)
+            {
+                dx *= allowed / length;
+                dy *= allowed / length;
+            }
+            else
+            {
+                _pivoting = false;
+            }
+
+            _command = new LibreMetaverse.Vector3(cx + dx, cy + dy, target.Z);
+        }
+
+        /// <summary>a_max, m/s^2, of a surface: k mu g of the shoes' pair with it, never below <see cref="MIN_TRACTION_ACCELERATION"/>; a friction that is not a number or is negative is the shoes' own row's.</summary>
+        private static float TractionLimit(Material surface)
+        {
+            float g = Math.Abs(Settings.Instance.Gravity);
+            float mu = Material.CombineDynamicFriction(MATERIAL, surface);
+            if (!float.IsFinite(mu) || mu < 0f) mu = MATERIAL.DynamicFriction;
+            float limit = TRACTION_FACTOR * mu * g;
+            if (!float.IsFinite(limit)) limit = TRACTION_FACTOR * MATERIAL.DynamicFriction * g;
+            return Math.Max(limit, MIN_TRACTION_ACCELERATION);
+        }
+
+        /// <summary>
+        /// Whether the traction limit applies to the avatar's own walk in this move, and its a_max (brief 116). It applies on the ground the controller reports standing on (<c>OnGround</c>), with the pair of
+        /// brief 111. Not in flight, in the air (a jump or a fall keeps its momentum), on a ground sit, on a slope the shoes cannot hold, while a push goes on; a sit on a prim has no character. A ride is not
+        /// exempt: the walk is the avatar's own on the floor, the floor's velocity is added to it and is not the avatar's to limit.
+        /// </summary>
+        private bool TractionAcceleration(out float aMax)
+        {
+            aMax = 0f;
+            Material pair;
+            if (_flying || _groundSitHeld || _pushGoingOn || !_collidingGround || !ShoesHoldTheGround(out pair)) return false;
+
+            aMax = TractionLimit(pair);
+            return true;
         }
 
         private LibreMetaverse.Vector3 ComputeVelocityRamp(LibreMetaverse.Vector3 baseTarget)
@@ -965,6 +1075,7 @@ namespace Halcyon.Physics
                 secondsSinceLastSync = MIN_TIMESTEP;
             }
 
+            UpdateCommandVelocity(secondsSinceLastSync);
             ResolveJumpRequest();
             if ((_climbPhase == CLIMB_RISE || _climbPhase == CLIMB_OVER) && ClimbMove(secondsSinceLastSync, frameNum)) return;
 
@@ -1953,6 +2064,26 @@ namespace Halcyon.Physics
         }
 
         /// <summary>
+        /// The controller reports the avatar standing on ground (<c>OnGround</c>) that the shoes can hold: flat, or tilted less than the friction angle of the pair (tan theta at most mu_s). The
+        /// material of what it stands on is the pair's other half. Brief 111's braking and brief 116's traction limit both stand on it.
+        /// </summary>
+        private bool ShoesHoldTheGround(out Material pair)
+        {
+            pair = null;
+            if (_character.GroundState != GroundState.OnGround) return false;
+
+            pair = GroundMaterial();
+            float cos = _character.GroundNormal.Z;
+            if (cos < 0.9999f)
+            {
+                float sin = (float)Math.Sqrt(Math.Max(0f, 1f - cos * cos));
+                if (cos <= 0f || sin > Material.CombineStaticFriction(MATERIAL, pair) * cos) return false;
+            }
+
+            return true;
+        }
+
+        /// <summary>
         /// How fast the avatar's own horizontal velocity on the ground is slowed, m/s^2. **An avatar standing with no key down brakes like a person (brief 111): k mu g**, <see cref="BRAKING_FACTOR"/>
         /// times the sliding friction mu of the shoes with what it stands on (the terrain, a prim's own material, another avatar's shoes), so that a hit or a landing is stopped in a few steps and a
         /// slippery surface still skids. Otherwise the foot's sliding friction as ADR physics/0008 item 1 made it, mu_k g with the shoes' own row, a block's: with a key down (the walk adds to it), on a
@@ -1966,15 +2097,8 @@ namespace Halcyon.Physics
             float block = Material.AVATAR_SHOES.DynamicFriction * g;
 
             bool still = _vTarget.X == 0f && _vTarget.Y == 0f;
-            if (!still || _flying || _groundSitHeld || _pushGoingOn || _character.GroundState != GroundState.OnGround) return block;
-
-            Material pair = GroundMaterial();
-            float cos = _character.GroundNormal.Z;
-            if (cos < 0.9999f)
-            {
-                float sin = (float)Math.Sqrt(Math.Max(0f, 1f - cos * cos));
-                if (cos <= 0f || sin > Material.CombineStaticFriction(MATERIAL, pair) * cos) return block;
-            }
+            Material pair;
+            if (!still || _flying || _groundSitHeld || _pushGoingOn || !ShoesHoldTheGround(out pair)) return block;
 
             // A friction that is not a number or is negative never reaches the avatar's velocity (a NaN there would stay for good: `speed <= NaN` is false): the block's rate then. A material holds
             // only finite values already (Material's setters), so this is the second lock.
