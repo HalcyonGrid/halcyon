@@ -207,5 +207,53 @@ namespace Halcyon.IntegrationTests
             Assert.That(currency.ApplyCharge(rich, 5001, int.MaxValue, "big"), Is.Not.EqualTo(UUID.Zero), "an amount above the account's 32-bit rows is a normal payment");
             Assert.That(currency.CurrentBalance(rich), Is.EqualTo(4500000000L - int.MaxValue));
         }
+
+        // ---- core upgrade 21's economy part (brief 117 stage 4): a missing balance row is an empty one, and rows are 64-bit
+
+        [Test]
+        public void AnAccountThatNeverTookPartInAPaymentHasNoRowAndPaysAsAnEmptyOneAndReadsZero()
+        {
+            UUID nobody = NewAccount();
+            UUID payee = NewAccount();
+            AvatarCurrency currency = Process(payee);
+            Assert.That(CachedTotalOf(nobody), Is.EqualTo(0));
+
+            Assert.That(currency.CurrentBalance(nobody), Is.EqualTo(0), "no row: zero, and the read made none");
+            Assert.That(currency.ApplyCharge(nobody, 5001, 10, "pay"), Is.EqualTo(UUID.Zero), "an empty account pays nothing");
+            Assert.That(SumOf(nobody), Is.EqualTo(0));
+        }
+
+        [Test]
+        public void TwentyPaymentsToTheSameNewPayeeFromSeparateProcessesAreAllCounted()
+        {
+            // D5 at the level of the module: the payee has no row; every payment makes it empty if it is missing and the upsert trigger adds. Payers are separate accounts, so none waits for another's balance.
+            UUID payee = NewAccount();
+            UUID[] payers = Enumerable.Range(0, 20).Select(_ => NewAccount()).ToArray();
+            foreach (UUID payer in payers)
+                Deposit(payer, 10);
+
+            int paid = RunTogether(20, n => Process(UUID.Random()).Transfer(payers[n], payee, 10, 5001, "first credits", retryOnDeadlock: true).Paid);
+
+            Assert.That(paid, Is.EqualTo(20), "every payer had the money and the same payee: a deadlock is retried, and a lost row would show below");
+            Assert.That(SumOf(payee), Is.EqualTo(10L * paid));
+            Assert.That(CachedTotalOf(payee), Is.EqualTo(SumOf(payee)), "no credit is missing from the cached total");
+        }
+
+        [Test]
+        public void ATransferNowRecordsTheWallClockInSeconds()
+        {
+            UUID payer = NewAccount();
+            UUID payee = NewAccount();
+            Deposit(payer, 100);
+            long before = DateTimeOffset.UtcNow.ToUnixTimeSeconds();
+
+            Assert.That(Process(payee).ApplyCharge(payer, 5001, 10, "now"), Is.Not.EqualTo(UUID.Zero));
+
+            using (ISimpleDB db = Connections.GetConnection())
+            {
+                var rows = db.QueryWithResults("SELECT timeOccurred FROM economy_transaction WHERE sourceAvatarID = ?id AND transactionDescription = 'now'", new Dictionary<string, object> { { "?id", payer } });
+                Assert.That(Convert.ToInt64(rows.Single()["timeOccurred"]), Is.InRange(before, before + 60));
+            }
+        }
     }
 }

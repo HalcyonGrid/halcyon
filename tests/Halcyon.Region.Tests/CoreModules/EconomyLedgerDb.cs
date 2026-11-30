@@ -11,7 +11,8 @@ namespace Halcyon.Region.Tests.CoreModules
 {
     /// <summary>
     /// A stand-in economy database for the tests of <c>AvatarCurrency</c> (handoff brief 117): the <c>users</c>, <c>economy_transaction</c> and <c>economy_totals</c> tables and the trigger that keeps the totals
-    /// (an insert credits the row's destination), behind the statements the module sends. A connection is one session: a transaction undoes its writes when it is rolled back (the session's autocommit otherwise),
+    /// (an insert credits the row's destination: an upsert, <c>ON DUPLICATE KEY UPDATE total = total + NEW.transactionAmount</c>, as core upgrade 21 leaves it), behind the statements the module sends.
+    /// Every account that has rows has a totals row (core upgrade 21 back-fills the accounts of an older database), so the stand-in knows no statement that makes a balance from a sum: a module that sent one fails the test. A connection is one session: a transaction undoes its writes when it is rolled back (the session's autocommit otherwise),
     /// and a <c>SELECT ... FOR UPDATE</c> of a totals row holds that row until the transaction ends, so another session's locking read waits, as a row lock does. A read that does not lock lets other sessions
     /// in before it answers, so a payment that reads a balance without holding it is overdrawn by a second thread. A statement the module is not known to send fails the test.
     /// </summary>
@@ -24,7 +25,7 @@ namespace Halcyon.Region.Tests.CoreModules
             public long Amount;
             public int Type;
             public string Description;
-            public int Time;
+            public long Time;
             public bool Seed;
         }
 
@@ -50,10 +51,10 @@ namespace Halcyon.Region.Tests.CoreModules
         /// <summary>How many lock requests gave up waiting (a deadlock would show here: the stand-in does not detect one).</summary>
         public int LockTimeouts;
 
-        /// <summary>An account whose balance row does not exist, as one with transactions from before the totals trigger.</summary>
-        public void DropTotalsRow(UUID id)
+        /// <summary>Whether the account has a balance row (an account that never took part in a payment has none).</summary>
+        public bool HasTotalsRow(UUID id)
         {
-            lock (m_gate) { m_totals.Remove(id); }
+            lock (m_gate) { return m_totals.ContainsKey(id); }
         }
 
         /// <summary>The nth insert into <c>economy_transaction</c> (1 is the first after this is set; 0 is never) throws, as a database failing between the two rows of a transfer does.</summary>
@@ -109,7 +110,7 @@ namespace Halcyon.Region.Tests.CoreModules
             lock (m_gate) { m_log.Clear(); }
         }
 
-        private void Insert(Connection by, UUID source, UUID dest, long amount, int type, string description, int time, bool seed = false)
+        private void Insert(Connection by, UUID source, UUID dest, long amount, int type, string description, long time, bool seed = false)
         {
             if (!seed)
             {
@@ -126,9 +127,9 @@ namespace Halcyon.Region.Tests.CoreModules
                 by.Undo(() => m_rows.Remove(row));
             }
 
-            // the trigger: the destination's total, made from the rows on its first credit and otherwise added to
+            // the trigger: an upsert, the destination's row is made with this amount on its first credit and otherwise added to
             bool had = m_totals.TryGetValue(dest, out long old);
-            m_totals[dest] = had ? old + amount : m_rows.Where(r => r.Dest == dest).Sum(r => r.Amount);
+            m_totals[dest] = had ? old + amount : amount;
             if (by != null)
                 by.Undo(() => { if (had) m_totals[dest] = old; else m_totals.Remove(dest); });
         }
@@ -282,10 +283,13 @@ namespace Halcyon.Region.Tests.CoreModules
                     m_ledger.m_log.Add(queryText);
                     if (queryText.StartsWith("INSERT IGNORE INTO economy_totals", StringComparison.OrdinalIgnoreCase))
                     {
+                        // only the empty row: core upgrade 21 back-fills every account that has rows, so no statement sums them
+                        if (queryText.IndexOf("SUM(", StringComparison.OrdinalIgnoreCase) >= 0 || !Regex.IsMatch(queryText, @"VALUES\s*\(\s*\?avatarID\s*,\s*0\s*\)", RegexOptions.IgnoreCase))
+                            throw new NotSupportedException("the stand-in economy database makes a balance row only empty: " + queryText);
                         UUID who = Id(parms, "?avatarID");
                         if (m_ledger.m_totals.ContainsKey(who))
                             return 0;
-                        m_ledger.m_totals[who] = m_ledger.m_rows.Where(r => r.Dest == who).Sum(r => r.Amount);
+                        m_ledger.m_totals[who] = 0;
                         Undo(() => m_ledger.m_totals.Remove(who));
                         return 1;
                     }
@@ -295,7 +299,7 @@ namespace Halcyon.Region.Tests.CoreModules
                         // VALUES (?source, ?dest, ?amount, ?type, ?description, ?time): the names say which parameter is which
                         string[] names = Regex.Matches(queryText.Substring(queryText.IndexOf("VALUES", StringComparison.OrdinalIgnoreCase)), @"\?\w+").Select(m => m.Value).ToArray();
                         m_ledger.Insert(this, (UUID)parms[names[0]], (UUID)parms[names[1]], Convert.ToInt64(parms[names[2]]), Convert.ToInt32(parms[names[3]]),
-                            Convert.ToString(parms[names[4]]), Convert.ToInt32(parms[names[5]]));
+                            Convert.ToString(parms[names[4]]), Convert.ToInt64(parms[names[5]]));
                         return 1;
                     }
                 }

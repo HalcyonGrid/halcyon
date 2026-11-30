@@ -222,27 +222,84 @@ namespace Halcyon.Region.Tests.CoreModules
             Assert.That(none.Transfer(UUID.Random(), UUID.Random(), 0, 5001, "free").Paid, Is.True, "a free one needs no database");
         }
 
+        // ---------------------------------------------------------------- a missing balance row is an empty one (core upgrade 21 back-fills the rest)
+
         [Test]
-        public void AnAccountWhoseBalanceRowIsMissingHasItMadeFromItsRowsAndThenPays()
+        public void APayerWithNoBalanceRowHasAnEmptyOneMadeAndIsRefused()
+        {
+            UUID payer = UUID.Random();
+            m_ledger.AddUser(payer);
+            UUID payee = Account(0);
+            Assert.That(m_ledger.HasTotalsRow(payer), Is.False);
+
+            AvatarCurrency.MoneyMove move = m_currency.Transfer(payer, payee, 10, 5001, "gift");
+
+            Assert.That(move.Outcome, Is.EqualTo(AvatarCurrency.MoneyMoveOutcome.InsufficientFunds));
+            Assert.That(m_ledger.HasTotalsRow(payer), Is.True, "the row to lock is made empty");
+            Assert.That(m_ledger.BalanceOf(payer), Is.EqualTo(0));
+            Assert.That(m_ledger.Moved, Is.Empty);
+        }
+
+        [Test]
+        public void APayeeWithNoBalanceRowHasAnEmptyOneMadeAndThenTheCreditAddsToIt()
         {
             UUID payer = Account(100);
-            UUID payee = Account(0);
-            m_ledger.DropTotalsRow(payer);
-            m_ledger.DropTotalsRow(payee);
+            UUID payee = UUID.Random();
+            m_ledger.AddUser(payee);
 
             AvatarCurrency.MoneyMove move = m_currency.Transfer(payer, payee, 40, 5001, "gift");
 
             Assert.That(move.Paid, Is.True);
             Assert.That(m_ledger.BalanceOf(payer), Is.EqualTo(60));
-            Assert.That(m_ledger.BalanceOf(payer), Is.EqualTo(m_ledger.SumOf(payer)));
             Assert.That(m_ledger.BalanceOf(payee), Is.EqualTo(40));
+            Assert.That(m_ledger.BalanceOf(payee), Is.EqualTo(m_ledger.SumOf(payee)));
         }
 
         [Test]
-        public void TheBalanceOfAnAccountWithNoRowIsReadFromItsTransactions()
+        public void NoStatementOfATransferSumsTheTransactions()
+        {
+            UUID payer = Account(100);
+            UUID payee = UUID.Random();
+            m_ledger.AddUser(payee);
+            m_ledger.ClearLog();
+
+            m_currency.Transfer(payer, payee, 40, 5001, "gift");
+            m_currency.CurrentBalance(UUID.Random());
+
+            Assert.That(m_ledger.Log.Where(l => l.IndexOf("SUM(", StringComparison.OrdinalIgnoreCase) >= 0), Is.Empty, "the totals trigger and the upgrade's back-fill keep every account's row: a missing one is a zero");
+        }
+
+        [Test]
+        public void TheBalanceOfAnAccountWithNoRowIsZeroAndReadingItWritesNothing()
+        {
+            UUID nobody = UUID.Random();
+            m_ledger.AddUser(nobody);
+            m_ledger.ClearLog();
+
+            Assert.That(m_currency.CurrentBalance(nobody), Is.EqualTo(0));
+
+            Assert.That(m_ledger.Log.Where(l => l.IndexOf("INSERT", StringComparison.OrdinalIgnoreCase) >= 0), Is.Empty, "a read is a read");
+            Assert.That(m_ledger.HasTotalsRow(nobody), Is.False);
+        }
+
+        [Test]
+        public void TwoFirstCreditsToAnAccountWithNoRowAreBothCounted()
+        {
+            UUID payer = Account(100);
+            UUID payee = UUID.Random();
+            m_ledger.AddUser(payee);
+
+            Assert.That(m_currency.Transfer(payer, payee, 10, 5001, "one").Paid, Is.True);
+            Assert.That(m_currency.Transfer(payer, payee, 15, 5001, "two").Paid, Is.True);
+
+            Assert.That(m_ledger.BalanceOf(payee), Is.EqualTo(25));
+            Assert.That(m_ledger.BalanceOf(payee), Is.EqualTo(m_ledger.SumOf(payee)));
+        }
+
+        [Test]
+        public void TheBalanceOfAnAccountAbove2To31IsReadInFull()
         {
             UUID rich = Account(3000000000L);
-            m_ledger.DropTotalsRow(rich);
 
             Assert.That(m_currency.CurrentBalance(rich), Is.EqualTo(3000000000L));
         }

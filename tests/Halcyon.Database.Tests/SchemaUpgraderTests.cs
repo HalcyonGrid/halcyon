@@ -1,3 +1,4 @@
+using System;
 using System.IO;
 using System.Linq;
 using System.Text.RegularExpressions;
@@ -357,9 +358,10 @@ namespace Halcyon.Database.Tests
         }
 
         [Test]
-        public void TheTwentyFirstCoreUpgradeSeedsTheStaffWordsFollowedByAnyLastNameAndChangesNoTableNorRow()
+        public void TheTwentyFirstCoreUpgradeSeedsTheStaffWordsFollowedByAnyLastName()
         {
-            // Review of brief 62 part B: the whole-name seeds stop the single name "Admin" but not "Admin Smith", whose canonical name is admin.smith. Data only: INSERT IGNORE, and 0020 is not edited.
+            // Review of brief 62 part B: the whole-name seeds stop the single name "Admin" but not "Admin Smith", whose canonical name is admin.smith. INSERT IGNORE, and 0020 is not edited.
+            // (Brief 117 stage 4 adds the economy statements to this same unreleased script, AGENTS.md rule 16; their test is the next one.)
             UpgradeScript script = SchemaUpgrader.Scripts(SchemaKind.Core).Single(s => s.Version == 21);
             string text = script.Read();
 
@@ -367,7 +369,6 @@ namespace Halcyon.Database.Tests
             foreach (string pattern in new[] { "'admin.*'", "'administrator.*'", "'staff.*'", "'operator.*'", "'moderator.*'", "'system.*'", "'support.*'" })
                 Assert.That(text, Does.Contain(pattern), "the seeded pattern " + pattern);
             Assert.That(text, Does.Contain("INSERT IGNORE INTO `reserved_name_patterns`"), "safe to run twice");
-            Assert.That(text, Does.Not.Contain("CREATE ").And.Not.Contain("ALTER TABLE").And.Not.Contain("DROP ").And.Not.Contain("TRUNCATE").And.Not.Contain("UPDATE `").And.Not.Contain("DELETE"), "no table or existing row is changed");
             Assert.That(text, Does.Not.Contain("\r"), "LF line endings");
 
             string twentieth = SchemaUpgrader.Scripts(SchemaKind.Core).Single(s => s.Version == 20).Read();
@@ -379,6 +380,42 @@ namespace Halcyon.Database.Tests
             foreach (string pattern in new[] { "('admin.*',", "('administrator.*',", "('staff.*',", "('operator.*',", "('moderator.*',", "('system.*',", "('support.*'," })
                 Assert.That(dump, Does.Contain(pattern), "a new database has " + pattern);
             Assert.That(dump, Does.Contain("VALUES ('core', 21, 'reserved-first-name-patterns'"), "the dump records the upgrade, so a new database is not upgraded again");
+        }
+
+        [Test]
+        public void TheTwentyFirstCoreUpgradeWidensTheEconomyColumnsMakesTheTotalsTriggerAnUpsertAndBackFillsTheTotals()
+        {
+            // Brief 117 stage 4 (S1, S2), in place in the unreleased script 21 (AGENTS.md rule 16: no extra version). The order matters: the table is rebuilt first, then the trigger,
+            // then the back-fill; each is safe to run again.
+            string text = SchemaUpgrader.Scripts(SchemaKind.Core).Single(s => s.Version == 21).Read();
+
+            // S2: one ALTER (one rebuild), guarded so that a second run does not rebuild a table that is already wide.
+            Assert.That(text, Does.Contain("information_schema.columns").And.Contain("'economy_transaction'"), "looked up first: no ALTER ... IF in MySQL");
+            Assert.That(text, Does.Contain("ALTER TABLE `economy_transaction` MODIFY COLUMN `id` bigint NOT NULL AUTO_INCREMENT, MODIFY COLUMN `timeOccurred` bigint NOT NULL"), "one statement, one rebuild");
+            Assert.That(text, Does.Not.Contain("bigint(20)"), "no display width (deprecated)");
+
+            // S1: the trigger is replaced by an upsert, and every account with transactions gets a row.
+            Assert.That(text, Does.Contain("DROP TRIGGER IF EXISTS `upd_total_on_new_trans`"));
+            Assert.That(text, Does.Contain("CREATE TRIGGER `upd_total_on_new_trans`").And.Contain("AFTER INSERT ON `economy_transaction`"));
+            Assert.That(text, Does.Contain("ON DUPLICATE KEY UPDATE `total` = `total` + NEW.`transactionAmount`"));
+            Assert.That(text, Does.Not.Contain("COUNT(*)"), "the count-then-insert of the old trigger is what raced");
+            Assert.That(text, Does.Contain("INSERT IGNORE INTO `economy_totals` (`user_id`, `total`)").And.Contain("GROUP BY `destAvatarID`"), "back-fill: an existing row is left alone");
+            Assert.That(text, Does.Not.Contain("UPDATE `economy_totals`").And.Not.Contain("REPLACE INTO").And.Not.Contain("DELETE").And.Not.Contain("TRUNCATE"), "an existing total is never changed: the tool reports a mismatch instead");
+
+            int alter = text.IndexOf("ALTER TABLE `economy_transaction`", StringComparison.Ordinal);
+            int drop = text.IndexOf("DROP TRIGGER IF EXISTS", StringComparison.Ordinal);
+            int create = text.IndexOf("CREATE TRIGGER", StringComparison.Ordinal);
+            int backfill = text.IndexOf("INSERT IGNORE INTO `economy_totals`", StringComparison.Ordinal);
+            Assert.That(new[] { alter, drop, create, backfill }, Is.Ordered.Ascending.And.All.GreaterThan(0), "rebuild, trigger, back-fill");
+
+            // The splitter hands each statement to the server whole.
+            Assert.That(SqlScript.Split(text).Count(st => st.StartsWith("CREATE TRIGGER", StringComparison.Ordinal)), Is.EqualTo(1));
+
+            string dump = Schemas.Read(SchemaKind.Core);
+            Assert.That(dump, Does.Contain("`id` bigint(20) NOT NULL AUTO_INCREMENT,\n  `sourceAvatarID` varchar(36) NOT NULL,").Or.Contain("`id` bigint(20) NOT NULL AUTO_INCREMENT,\r\n  `sourceAvatarID` varchar(36) NOT NULL,"), "a new database has the wide id");
+            Assert.That(dump, Does.Contain("`timeOccurred` bigint(20) NOT NULL,"));
+            Assert.That(dump, Does.Contain("ON DUPLICATE KEY UPDATE total = total + NEW.transactionAmount"), "and the upsert trigger");
+            Assert.That(dump, Does.Not.Contain("SELECT COUNT(*) FROM economy_totals"), "not the count-then-insert one");
         }
 
         [Test]

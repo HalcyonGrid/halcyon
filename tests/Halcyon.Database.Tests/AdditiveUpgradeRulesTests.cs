@@ -308,11 +308,12 @@ namespace Halcyon.Database.Tests
             (SchemaKind.Core, 11, "MODIFY"),
             (SchemaKind.Core, 15, "DELETE"),
             (SchemaKind.Core, 19, "MODIFY"),
+            (SchemaKind.Core, 21, "MODIFY"),   // brief 117 stage 4: the economy statements, in place in the unreleased script (rule 16)
             (SchemaKind.Region, 1, "MODIFY"),
         };
 
         [Test]
-        public void TheRulesRejectTheSevenScriptsThatNeededTheGridStoppedEachForItsReason()
+        public void TheRulesRejectTheEightScriptsThatNeededTheGridStoppedEachForItsReason()
         {
             foreach ((SchemaKind kind, int version, string why) in WereAMajors)
             {
@@ -327,12 +328,12 @@ namespace Halcyon.Database.Tests
         [Test]
         public void ExactlyTheseOldScriptsAreRejectedAndTheOthersPass()
         {
-            // The scripts that changed what existed are the seven above. Four more are rejected for a lesser reason, which the ADR does not list and which is honest to say:
+            // The scripts that changed what existed are the eight above (core 21 became one when brief 117 put the economy columns and trigger in it). Four more are rejected for a lesser reason, which the ADR does not list and which is honest to say:
             // they only ever added, but they predate the rule that an added column states ALGORITHM=INSTANT (core 1, 3, rdb 3), that DDL is not built with CONCAT (core 3) and that a
             // new table is utf8mb4 (core 4, written as utf8 before AGENTS.md rule 5). None of the four is a stop-the-grid script. The rest of the history passes, which shows the
             // rules accept the forms the minors will use.
-            string[] rejected = { "core 1", "core 2", "core 3", "core 4", "core 5", "core 6", "core 11", "core 15", "core 19", "rdb 1", "rdb 3" };
-            string[] changeExisting = { "core 2", "core 5", "core 6", "core 11", "core 15", "core 19", "rdb 1" };
+            string[] rejected = { "core 1", "core 2", "core 3", "core 4", "core 5", "core 6", "core 11", "core 15", "core 19", "core 21", "rdb 1", "rdb 3" };
+            string[] changeExisting = { "core 2", "core 5", "core 6", "core 11", "core 15", "core 19", "core 21", "rdb 1" };
 
             List<string> actualRejected = new List<string>();
             List<string> actualChanging = new List<string>();
@@ -349,14 +350,14 @@ namespace Halcyon.Database.Tests
             }
 
             Assert.That(actualRejected, Is.EquivalentTo(rejected));
-            Assert.That(actualChanging, Is.EquivalentTo(changeExisting), "the ADR's list of the seven is complete and none of the others changes what exists");
+            Assert.That(actualChanging, Is.EquivalentTo(changeExisting), "the list of the eight is complete and none of the others changes what exists");
         }
 
         [Test]
         public void TheScriptsAFreshMinorWouldCopyAreTheOnesTheRulesAccept()
         {
-            // Core 7 to 10, 12 to 14, 16 to 18, 20 and 21 and rdb 2 and 4 are the shapes (new tables, a view, INSERT IGNORE ... SELECT, seed rows) a minor's script has.
-            foreach ((SchemaKind kind, int version) in new[] { (SchemaKind.Core, 7), (SchemaKind.Core, 10), (SchemaKind.Core, 12), (SchemaKind.Core, 20), (SchemaKind.Core, 21), (SchemaKind.Region, 2), (SchemaKind.Region, 4) })
+            // Core 7 to 10, 12 to 14, 16 to 18 and 20 and rdb 2 and 4 are the shapes (new tables, a view, INSERT IGNORE ... SELECT, seed rows) a minor's script has.
+            foreach ((SchemaKind kind, int version) in new[] { (SchemaKind.Core, 7), (SchemaKind.Core, 10), (SchemaKind.Core, 12), (SchemaKind.Core, 20), (SchemaKind.Region, 2), (SchemaKind.Region, 4) })
             {
                 UpgradeScript script = SchemaUpgrader.Scripts(kind).Single(s => s.Version == version);
 
