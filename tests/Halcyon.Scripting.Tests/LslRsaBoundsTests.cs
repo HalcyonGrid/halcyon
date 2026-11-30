@@ -44,6 +44,16 @@ namespace Halcyon.Scripting.Tests
             ScriptRegionLimits.For(World).Clock = () => now;
         }
 
+        /// <summary>
+        /// The tests of the allowances charge every call its estimate (<see cref="LSLSystemAPI.RsaCostMs"/>, or the least a call is charged) and not the wall-clock time it took: a call is charged the larger of
+        /// the two, so on a loaded machine a call that was descheduled mid-way was charged more than its estimate, the ceiling went into debt and an honest owner was refused (which these tests had to allow
+        /// for with an off-by-one). A test that is about the real time a call took (a prime modulus, a refusal's speed) keeps the real meter.
+        /// </summary>
+        private void NominalCharges()
+        {
+            ScriptRegionLimits.For(World).Meter = elapsedMs => 0.0;
+        }
+
         private LSLSystemAPI Api()
         {
             return ApiOf(Owner);
@@ -241,6 +251,7 @@ namespace Halcyon.Scripting.Tests
         [Test]
         public void AnOwnerWhoSignsInALoopIsHeldToAFractionOfTheScriptThread()
         {
+            NominalCharges();
             LSLSystemAPI api = Api();
             string pem = Key4096.ExportRSAPrivateKeyPem();
 
@@ -258,6 +269,7 @@ namespace Halcyon.Scripting.Tests
         [Test]
         public void ASmallerKeyCostsLessSoItSignsMoreOften()
         {
+            NominalCharges();
             LSLSystemAPI api = Api();
 
             int big = SignsUntilRefused(api, Key4096.ExportRSAPrivateKeyPem(), 20);
@@ -270,6 +282,7 @@ namespace Halcyon.Scripting.Tests
         [Test]
         public void AnotherOwnerHasAnAllowanceOfItsOwn()
         {
+            NominalCharges();
             LSLSystemAPI first = Api();
             LSLSystemAPI second = ApiOf(LibreMetaverse.UUID.Random());
             string pem = Key2048.ExportRSAPrivateKeyPem();
@@ -284,6 +297,7 @@ namespace Halcyon.Scripting.Tests
         [Test]
         public void TwentyOwnersAtOnceShareTheCeilingsBurstAndDebtNotTwentyBursts()
         {
+            NominalCharges();
             string pem = Key4096.ExportRSAPrivateKeyPem();
             int total = 0;
             for (int i = 0; i < 20; i++)
@@ -295,6 +309,7 @@ namespace Halcyon.Scripting.Tests
         [Test]
         public void TwentyOwnersAskingAtTheirOwnSharesAreAllServed()
         {
+            NominalCharges();
             string pub = Key2048.ExportSubjectPublicKeyInfoPem();
             string signature = Api().llSignRSA(Key2048.ExportRSAPrivateKeyPem(), "m", "sha256");
             LSLSystemAPI[] owners = Enumerable.Range(0, 20).Select(_ => ApiOf(LibreMetaverse.UUID.Random())).ToArray();
@@ -317,6 +332,7 @@ namespace Halcyon.Scripting.Tests
         [Test]
         public void VerifyingIsRateLimitedToo()
         {
+            NominalCharges();
             LSLSystemAPI api = Api();
             string signature = api.llSignRSA(Key1024.ExportRSAPrivateKeyPem(), "m", "sha256");
             string pub = Key1024.ExportSubjectPublicKeyInfoPem();
@@ -379,6 +395,7 @@ namespace Halcyon.Scripting.Tests
         [Test]
         public void ThreeOwnersLoopingAtTheirAllowanceDoNotStarveAnHonestFourth()
         {
+            NominalCharges();
             string pub = Key2048.ExportSubjectPublicKeyInfoPem();
             LSLSystemAPI victim = Api();
             string signature = victim.llSignRSA(Key2048.ExportRSAPrivateKeyPem(), "m", "sha256");
@@ -397,9 +414,9 @@ namespace Halcyon.Scripting.Tests
                 }
             }
 
-            // Calls are charged the time they really took, so on a machine busy with other work the hogs' charges run over their estimates and the ceiling is in debt now and then: one refusal is allowed for that.
+            // Every call is charged its estimate (NominalCharges), so the ceiling never runs into a debt a busy machine made, and the honest owner is served every time.
             Assert.That(honest, Is.EqualTo(4));
-            Assert.That(honestTrue, Is.GreaterThanOrEqualTo(honest - 1), "an owner asking at a modest rate is served whatever the others do (0 of 20 before the shares)");
+            Assert.That(honestTrue, Is.EqualTo(honest), "an owner asking at a modest rate is served whatever the others do (0 of 20 before the shares)");
         }
 
         // ---- round 2: the charge is the time it took, a hard ceiling over the shares, the many cheap refusals
@@ -459,6 +476,7 @@ namespace Halcyon.Scripting.Tests
         [Test]
         public void FortyOwnersAtTheirOwnSharesCannotExceedTheRegionsCeiling()
         {
+            NominalCharges();
             string pub = Key2048.ExportSubjectPublicKeyInfoPem();
             string signature = Api().llSignRSA(Key2048.ExportRSAPrivateKeyPem(), "m", "sha256");
             LSLSystemAPI[] owners = Enumerable.Range(0, 40).Select(_ => ApiOf(LibreMetaverse.UUID.Random())).ToArray();
@@ -483,6 +501,7 @@ namespace Halcyon.Scripting.Tests
         [Test]
         public void AnHonestOwnerAtALowRateIsServedWhileAFewOthersHog()
         {
+            NominalCharges();
             string pub = Key2048.ExportSubjectPublicKeyInfoPem();
             LSLSystemAPI honest = Api();
             string signature = honest.llSignRSA(Key2048.ExportRSAPrivateKeyPem(), "m", "sha256");
@@ -499,7 +518,7 @@ namespace Halcyon.Scripting.Tests
                 }
             }
 
-            Assert.That(served, Is.GreaterThanOrEqualTo(asked - 1), "(one refusal is allowed: calls are charged the time they really took, which on a busy machine runs over the estimate)");
+            Assert.That(served, Is.EqualTo(asked), "an owner asking at a low rate is served every time (every call is charged its estimate: NominalCharges)");
         }
 
         [TestCase(3)]
@@ -507,6 +526,7 @@ namespace Halcyon.Scripting.Tests
         [TestCase(40)]
         public void AnHonestOwnersFirstCallIsServedWhileHogsTakeSmallBites(int hogCount)
         {
+            NominalCharges();
             string pub = Key4096.ExportSubjectPublicKeyInfoPem();
             LSLSystemAPI honest = Api();
             string signature = honest.llSignRSA(Key4096.ExportRSAPrivateKeyPem(), "m", "sha256");

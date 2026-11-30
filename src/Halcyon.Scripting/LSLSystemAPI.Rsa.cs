@@ -233,7 +233,7 @@ namespace Halcyon.Scripting
             }
             catch (Exception)
             {
-                limits.SettleThreadTime(m_host.OwnerID, cost, Math.Max(RefusedKeyFloorMs, used.Elapsed.TotalMilliseconds), payer);
+                limits.SettleThreadTime(m_host.OwnerID, cost, Math.Max(RefusedKeyFloorMs, limits.UsedMs(used)), payer);
                 ScriptShoutError("llSignRSA: failed to import key");
                 return string.Empty;
             }
@@ -245,12 +245,12 @@ namespace Halcyon.Scripting
                 byte[] data = Encoding.UTF8.GetBytes(msg ?? string.Empty);
                 signer.BlockUpdate(data, 0, data.Length);
                 string signature = Convert.ToBase64String(signer.GenerateSignature());
-                limits.SettleThreadTime(m_host.OwnerID, cost, Math.Max(cost, used.Elapsed.TotalMilliseconds), payer);
+                limits.SettleThreadTime(m_host.OwnerID, cost, Math.Max(cost, limits.UsedMs(used)), payer);
                 return signature;
             }
             catch (Exception)
             {
-                limits.SettleThreadTime(m_host.OwnerID, cost, Math.Max(RefusedKeyFloorMs, used.Elapsed.TotalMilliseconds), payer);
+                limits.SettleThreadTime(m_host.OwnerID, cost, Math.Max(RefusedKeyFloorMs, limits.UsedMs(used)), payer);
                 ScriptShoutError("llSignRSA: failed to sign");   // a key too short for the digest, say: no detail of the key
                 return string.Empty;
             }
@@ -297,7 +297,7 @@ namespace Halcyon.Scripting
                 }
                 catch (Exception)
                 {
-                    limits.SettleThreadTime(m_host.OwnerID, cost, Math.Max(RefusedKeyFloorMs, used.Elapsed.TotalMilliseconds), payer);
+                    limits.SettleThreadTime(m_host.OwnerID, cost, Math.Max(RefusedKeyFloorMs, limits.UsedMs(used)), payer);
                     ScriptShoutError("llVerifyRSA: failed to import public key");
                     return 0;
                 }
@@ -307,7 +307,7 @@ namespace Halcyon.Scripting
                 byte[] data = Encoding.UTF8.GetBytes(msg ?? string.Empty);
                 verifier.BlockUpdate(data, 0, data.Length);
                 bool verified = verifier.VerifySignature(sig);
-                limits.SettleThreadTime(m_host.OwnerID, cost, Math.Max(cost, used.Elapsed.TotalMilliseconds), payer);
+                limits.SettleThreadTime(m_host.OwnerID, cost, Math.Max(cost, limits.UsedMs(used)), payer);
                 return verified ? 1 : 0;
             }
             catch (Exception)

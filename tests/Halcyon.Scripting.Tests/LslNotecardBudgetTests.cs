@@ -32,6 +32,9 @@ namespace Halcyon.Scripting.Tests
         {
             now = 1_000_000;
             ScriptRegionLimits.For(World).Clock = () => now;
+            // What a call is charged is a function of what it did, not of how busy the machine was: a search that ran into its budget used the budget (250 ms, whatever the wait for the processor added
+            // to the wall clock), and a short one a sliver, so that a thread descheduled in the middle of an ordinary call is not charged for the wait (600 of those in a second would be a refusal).
+            ScriptRegionLimits.For(World).Meter = elapsedMs => elapsedMs >= 200 ? 250.0 : Math.Min(elapsedMs, 0.05);
             host = SceneUtil.RandomSOP("Root", 1);
             host.OwnerID = Owner;
             World.AddNewSceneObject(new SceneObjectGroup(host), false);

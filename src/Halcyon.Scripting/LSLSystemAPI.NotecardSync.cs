@@ -287,7 +287,8 @@ namespace Halcyon.Scripting
 
             Stopwatch used = Stopwatch.StartNew();
             List<int> found = SearchNotecard("llFindNotecardTextSync", assetId, regex, Math.Max(0, start), Math.Min(count, NotecardSearchMaxMatches));
-            ScriptRegionLimits.For(World).ChargeThreadTime(m_host.OwnerID, used.Elapsed.TotalMilliseconds);
+            ScriptRegionLimits limitsOfRegion = ScriptRegionLimits.For(World);
+            limitsOfRegion.ChargeThreadTime(m_host.OwnerID, limitsOfRegion.UsedMs(used));
             return new LSL_List(found.ConvertAll(v => (object)v));
         }
 
@@ -328,7 +329,7 @@ namespace Halcyon.Scripting
             {
                 Stopwatch used = Stopwatch.StartNew();
                 string count = CountNotecardMatches(assetId, regex);
-                limits.ChargeThreadTime(owner, used.Elapsed.TotalMilliseconds);
+                limits.ChargeThreadTime(owner, limits.UsedMs(used));
                 AsyncCommands.DataserverPlugin.DataserverReply(reqIdentifier, count);
                 return tid.ToString();
             }
@@ -344,7 +345,7 @@ namespace Halcyon.Scripting
                 NotecardCache.Cache(id, a.Data);
                 Stopwatch used = Stopwatch.StartNew();
                 string count = CountNotecardMatches(id, regex);
-                limits.SettleThreadTime(owner, reserved, used.Elapsed.TotalMilliseconds, payer);
+                limits.SettleThreadTime(owner, reserved, limits.UsedMs(used), payer);
                 AsyncCommands.DataserverPlugin.DataserverReply(reqIdentifier, count);
             });
             NotecardCache.CacheCheck();   // in the script engine thread, as the other notecard reads do

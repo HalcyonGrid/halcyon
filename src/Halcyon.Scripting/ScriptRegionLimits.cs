@@ -2,6 +2,7 @@
 
 using System;
 using System.Collections.Generic;
+using System.Diagnostics;
 using System.Linq;
 using System.Runtime.CompilerServices;
 using System.Threading;
@@ -26,6 +27,19 @@ namespace Halcyon.Scripting
 
         /// <summary>The clock the limits read, in milliseconds: the process's tick count, and a test's own.</summary>
         public Func<long> Clock = () => Environment.TickCount64;
+
+        /// <summary>
+        /// A test seam: what a call that held the script thread for <c>elapsedMs</c> milliseconds of the wall clock is charged, in milliseconds. Production charges the time as it was (the identity); a test that is
+        /// about the allowances, not about how fast the machine is, gives a meter whose answer does not depend on how busy the machine was (a call that ran into its budget costs the budget, a short one a
+        /// nominal sliver), so that a thread the machine descheduled for a while is not charged for the wait.
+        /// </summary>
+        public Func<double, double> Meter = elapsedMs => elapsedMs;
+
+        /// <summary>The thread time a call that started <paramref name="used"/> has taken, as the limits charge it (<see cref="Meter"/>).</summary>
+        public double UsedMs(Stopwatch used)
+        {
+            return Meter(used.Elapsed.TotalMilliseconds);
+        }
 
         public readonly ScriptFriendsCache Friends;
 
