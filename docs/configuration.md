@@ -636,7 +636,7 @@ The in-world economy (`AvatarCurrency`). Prices are in the grid's currency units
 | `EconomyConnString` | none | MySQL connection string of the economy tables (`economy_transaction`, `economy_totals`). |
 | `CurrencySymbol` | `hal$` | The symbol shown beside amounts in the region's messages and announced to viewers as `OpenSimExtras.currency` (the viewer then shows it in place of its own `OS$` for every price in world). **The user server's `currency_symbol` must say the same**: [The currency symbol](#the-currency-symbol). Environment: `HALCYON__ECONOMY__CURRENCYSYMBOL`. |
 | `CurrencyAccount` | `efbfe4e6-95c2-4af3-9d27-25a35c2fd575` | The avatar UUID that receives fees. |
-| `MinDebugMoney` | `Int32.MinValue` | Debt a debug account may run to. |
+| `MinDebugMoney` | `Int32.MinValue` | **For test grids only: it lets an account overdraw.** An account's balance is read as at least this number, so every account can pay down to it (and a test grid's accounts have money without a deposit); it makes money out of nothing, so a grid with real balances never sets it. |
 | `PriceUpload` | `0` | Fee to upload textures, animations and so on. |
 | `PriceGroupCreate` | `-1` | Fee to create a group. Zero and below (the default, `-1`, included) mean free; only a value above 0 charges, and with no money anywhere in the grid yet nobody can then create a group. |
 | `PriceEnergyUnit` | `100` | Price of an energy unit. |
