@@ -775,6 +775,12 @@ namespace Halcyon.Region.CoreModules.Avatar.Currency
             return false;
         }
 
+        /// <summary>
+        /// What a payer or buyer is told when the object is owned by a group (deeded to it). A group has no account yet, so nothing can be paid to one: no money moves, nothing is delivered and no
+        /// <c>money</c> event is raised, the same rule group land already has. A price of 0 pays nobody and is not refused.
+        /// </summary>
+        private const string GroupOwnedObjectRefusal = "Group-owned objects cannot be paid until group money exists.";
+
         /// <summary>What the payer is told when a transfer that was asked for did not happen.</summary>
         private static string RefusalText(MoneyMoveOutcome outcome)
         {
@@ -832,6 +838,13 @@ namespace Halcyon.Region.CoreModules.Avatar.Currency
                 if (!CheckPayObjectAmount(part, e.amount))
                 {
                     sourceAvatarClient.SendAgentAlertMessage("Invalid amount used for payment to object.", false);
+                    return;
+                }
+
+                // An object deeded to a group has a group for an owner, and a group has no account to pay.
+                if (transAmount > 0 && part.ParentGroup.RootPart.IsGroupDeeded)
+                {
+                    sourceAvatarClient.SendAgentAlertMessage(GroupOwnedObjectRefusal, false);
                     return;
                 }
 
@@ -1031,6 +1044,13 @@ namespace Halcyon.Region.CoreModules.Avatar.Currency
             if (salePrice != objectPart.SalePrice)
             {
                 remoteClient.SendAgentAlertMessage("Purchase failed.  The payment price does not match the sale price.", false);
+                return;
+            }
+
+            // An object deeded to a group has a group for an owner, and a group has no account to pay (a free one pays nobody).
+            if (salePrice > 0 && objectPart.ParentGroup.RootPart.IsGroupDeeded)
+            {
+                remoteClient.SendAgentAlertMessage("Purchase failed. " + GroupOwnedObjectRefusal, false);
                 return;
             }
 
