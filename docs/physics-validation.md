@@ -303,7 +303,7 @@ what PhysX did.
     capsule is rounded), as under PhysX, and a hit from above goes into what the avatar stands on. **A
     physical object that hits an avatar from the side now moves it, by both masses** (it bounced off as off a
     wall under PhysX, and until brief 79d): checks 63 and 64.
-21. **Flying, landing, sitting, changing height.** Fly, stop flying and land. Sit on and stand
+21. **Flying, landing, sitting, changing height.** Fly, stop flying and land. Hover at 12 m and turn flight off with no key: *expect* a fall of about 1.6 s from rest (no 2.4 m jump down first), and a "Landing" animation for a second after it; from 4 m, about 0.9 s and none (handoff brief 114, `JoltPrimTests.FallAfterIdle`). Sit on and stand
     up from objects. Change shape (avatar height). A height change rebuilds the avatar's
     collision shape and keeps its touches without new events.
 22. **Logging in or teleporting into the ground.** An avatar placed inside the terrain or a

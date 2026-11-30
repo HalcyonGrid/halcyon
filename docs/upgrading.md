@@ -322,6 +322,14 @@ One item for each deliberate change since `0.9.45` that an operator, a scripter 
 
 **What a scripter and a viewer notice.** A script that takes the controls (`llTakeControls`) sees the same control flags; the avatar's own rotation, as `llGetRot` and the terse updates report it, is the viewer's body rotation as before (the physics character also still carries that rotation, for a local constant force and the box of its air drag). A flight that followed the camera's pitch with the forward key alone now needs the up and down keys to climb and dive, as in Second Life.
 
+### Avatars: a fall that follows a hover starts from rest (handoff brief 114)
+
+[row 125](compatibility.md), [physics-validation.md](physics-validation.md) check 21. **Nothing to run**; no database upgrade, no setting, no stored format changes.
+
+**What changed.** An avatar that hovered (flying with nothing commanded) and then stopped flying, in the air, dropped 2.43 m in its very first step at 4.85 m/s, whatever the height, because the character's clock was not read again on a move of zero length and the next move integrated the capped 0.5 s at once. This was so in the released line too. Now it falls from rest: **a fall of 12 m takes about 1.6 s (it took 1.0 s), a fall of 45 m about 3.1 s (2.6 s), and a fall of 2 m or less takes its own time (0.6 s for 2 m) where it was over in the first step.** A fall from a ledge, from a platform taken away or with a key held was not affected.
+
+**What a viewer and a scripter notice.** After a flight-off at height the avatar is seen to fall from where it hovered, not to jump down 2.4 m first; `llGetVel` and the terse updates start from zero. **LAND ("Landing", held 1 s) now follows a fall of over 4.9 m with no key held**; it followed one of over about 11 m. A scripter's `llGetAnimation` after a fall of 5 to 11 m reads "Landing" where it read "Standing". Nothing else about the animations changed (STANDUP is still not played by any fall).
+
 ### A crossed script keeps its timer's time, its program is got ready as the object arrives, and a region counts its scripts' time (handoff brief 109)
 
 [row 118](compatibility.md). **Nothing to run**; no database upgrade, no setting, no stored format changes in a way an older region cannot read. **Mixing is harmless, and upgrading the regions of a grid together is not required**: a crossing between a new and an old region leaves the timers as they were (a region of the previous minor ignores the new fields and sends none).
