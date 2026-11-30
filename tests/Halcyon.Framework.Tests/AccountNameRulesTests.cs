@@ -248,5 +248,30 @@ namespace Halcyon.Framework.Tests
             Assert.That(AccountRules.IsResidentLookalike(new string('R', 1000)), Is.False);
             Assert.That(AccountRules.IsValidName(new string('R', 1000)), Is.False);
         }
+
+        [TestCase("Bob Smith", "Bob", "Smith")]
+        [TestCase("bob.smith", "bob", "smith")]
+        [TestCase("Bob", "Bob", "Resident")]
+        [TestCase("Bob Resident", "Bob", "Resident")]
+        [TestCase("bob.resident", "bob", "resident")]
+        [TestCase("Mary Ann.Smith", "Mary", "Ann.Smith")]
+        [TestCase("mary.ann.smith", "mary", "ann.smith")]
+        [TestCase("Bob  Smith ", "Bob", "Smith")]
+        public void ANameAsTheGridShowsItSplitsIntoTheFirstAndLastNameAsStored(string name, string first, string last)
+        {
+            AccountRules.SplitUserName(name, out string f, out string l);
+            Assert.That((f, l), Is.EqualTo((first, last)));
+        }
+
+        [Test]
+        public void ASingleNameAndAUnicodeNameSplitTheSameWay()
+        {
+            string han = U(0x738B, 0x5C0F, 0x660E);
+            AccountRules.SplitUserName(han, out string f, out string l);
+            Assert.That((f, l), Is.EqualTo((han, "Resident")), "a single-name account is stored with the placeholder last name");
+
+            AccountRules.SplitUserName(U(0x41, 0x2D, 0xE9) + "." + U(0x42B), out f, out l);
+            Assert.That((f, l), Is.EqualTo((U(0x41, 0x2D, 0xE9), U(0x42B))));
+        }
     }
 }

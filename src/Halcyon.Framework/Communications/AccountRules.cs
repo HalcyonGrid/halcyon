@@ -89,6 +89,37 @@ namespace Halcyon.Framework.Communications
             }
         }
 
+        /// <summary>
+        /// Splits a name as the grid shows it (an NFC text: <see cref="NormalizeName"/> first) into the first and last name an account is stored under: <c>First Last</c> at the first space,
+        /// <c>first.last</c> at the first dot (a first name holds none), and <c>First</c> alone as a single-name account, whose last name is <see cref="SingleNameLastName"/>. The one
+        /// reading of a typed or configured name that <c>llRequestUserKey</c> and the economy module's <c>[Economy] CurrencyAccount</c> share; it validates nothing (the lookup finds the account or not).
+        /// </summary>
+        public static void SplitUserName(string name, out string first, out string last)
+        {
+            int space = name.IndexOf(' ');
+            if (space > 0)
+            {
+                first = name.Substring(0, space);
+                last = name.Substring(space + 1).Trim();
+            }
+            else
+            {
+                int dot = name.IndexOf('.');
+                if (dot > 0)
+                {
+                    first = name.Substring(0, dot);
+                    last = name.Substring(dot + 1);
+                }
+                else
+                {
+                    first = name;
+                    last = string.Empty;
+                }
+            }
+
+            last = StoredLastName(last);
+        }
+
         /// <summary>A first name: <see cref="IsValidName"/> and no <c>.</c> (the user name <c>first.last</c> is split at its first dot).</summary>
         public static bool IsValidFirstName(string name)
         {
