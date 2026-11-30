@@ -298,6 +298,9 @@ Every change a script can see, grouped, one line each, with the item that holds 
 **The landing animation after a fall follows Second Life's** ([item](#avatars-the-landing-animation-after-a-fall-follows-second-life-handoff-brief-115), [row 127](compatibility.md))
 - **After a fall the avatar plays "Landing" (0.45 s) for a fall of up to about 7 m, "Soft Landing" (1.16 s) up to about 14 m and "Standing Up" (2.47 s) beyond**, as Second Life measured; it played "Landing" only after over about 11 m (4.9 m on this branch) and the other two never after a fall. A key held at touchdown cuts "Landing" short and does not cut the other two.
 
+**Starting and turning on a slippery surface take longer** ([item](#lsl-behaviour-changes-starting-and-turning-on-a-slippery-surface-take-longer-handoff-brief-116), [row 128](compatibility.md))
+- **A grounded avatar's walk gets going at the pace the surface's grip allows**: the terrain and wood are as before (0.57 s to a walk or a run), a very slippery floor takes seconds to start and its turns are wide; flight, the air, a ground sit and a push that goes on are as before. `llGetVel` of an avatar rises over seconds on a very slippery floor.
+
 **An avatar is a body in the world** ([item](#lsl-behaviour-changes-realistic-physics-the-avatar-is-a-body-in-the-world-handoff-brief-79d), [rows 109, 110, 111, 112](compatibility.md); and it brakes like a person: [item](#lsl-behaviour-changes-a-grounded-avatar-brakes-like-a-person-handoff-brief-111), [row 124](compatibility.md))
 - **A physical object that hits an avatar moves it, by both masses**, and `llGetVel` of the avatar shows it: a 100 kg crate at 2 m/s carries a 70 kg avatar along at 1.5 m/s, a 10 kg box at 5 m/s gives it 0.8 m/s, a small ball hardly anything. The object rebounds as off a person, not as off a wall. A script that presses an object into an avatar with a force over about 465 N pushes it; below that the avatar holds.
 - **An avatar keeps its momentum in the air**: turning flight off at speed, running off a ledge and a jump all carry on ballistically, and `llGetVel` shows the speed (it showed none after flight was turned off); the avatar slides a little on landing. **An avatar that is not on the ground gives what it moves its momentum**: a flying avatar moves a heavy crate it flies into.
@@ -836,6 +839,25 @@ the object's physics data gains optional fields (members 32 to 34, 36 and 37 of 
 **Unchanged:** a movement key held (the walk adds to the push, which slows as a block), the air and flight, a ground sit (held), a sit on a prim, riding a moving floor (the avatar brakes against the floor), a slope the shoes cannot hold (the slide of the item above), the exchange of a hit, and **a push that goes on**: another avatar walking into it, a prim pressed in by a script's force and a script that keeps pushing it (an `llPushObject` or an attachment's `llApplyImpulse` every few frames, 15 m in 3 s for 1 m/s every 5 frames) are resisted with the sliding grip as before: two avatars of the middle sliders still push one along (2.75 m in 4 s at a walk, check 18) and a script's force of 1000 N pressing a 50 kg box of wood into an avatar still pushes it. A push that does not keep coming (once a second, or every 8 frames) is braked each time. The avatar's stand animation still plays while it slides (no stumble or skid animation exists).
 
 **What to change:** nothing is required. A script that read `llGetVel` of an avatar for a second after a shove reads zero sooner; a test that measured how far a shoved avatar slides sees the shorter number.
+
+### LSL behaviour changes: starting and turning on a slippery surface take longer (handoff brief 116)
+
+[compatibility.md](compatibility.md) row 128; [physics/adr/0008](physics/adr/0008-the-avatar-is-a-body-in-the-world.md) has the amendment of 2026-11-29 (brief 116) with the numbers, the calibration and the list of what is rough; [physics-validation.md](physics-validation.md) check 72. No database upgrade, no setting, no stored field changes: it is computed in the physics step.
+
+**Until now the walk's 0.6 s ramp from a standstill and an immediate change of direction were the same on every surface**: on ice an avatar started, steered and reached its walk as on dry ground and only the stop skidded. A person's acceleration on the ground is limited by traction, so the walk the key gives now changes by at most **a_max x dt** a step, a_max = k mu g with k = 1.6 (`JoltCharacter.TRACTION_FACTOR`, a tunable guess) and mu the sliding friction of the shoes with what the avatar stands on (the pair of the braking item above), and never below 0.2 m/s^2.
+
+| What a script or a person sees | Before | Now |
+| --- | --- | --- |
+| a walk or a run from rest on the terrain or wood | 0.57 s to the speed | **the same** (a_max 8.6 on the terrain, 7.7 on wood, against the ramp's 2.6 to 6.2) |
+| a run on a prim of friction 0.05 (a pair of 0.17, a_max 2.7) | 0.57 s | **1.2 s** (a walk is not slowed) |
+| a walk, a run on a prim of friction 0.01 (a_max 1.2) | 0.57 s | **1.3 s, 2.6 s** |
+| a prim of friction 0 | 0.57 s | 7.8 s to a walk (0.2 m/s^2 at least) |
+| a 90 degree turn at a run, a reversal at a run, on the terrain | one step | **0.075 s, 0.105 s** (a few frames) |
+| a 90 degree turn, a reversal at a walk on the prim of friction 0.01 | one step | **1.6 s, 2.3 s** |
+
+**Unchanged:** flight and hover, the air (a jump or a fall keeps its momentum), a ground sit, a slope the shoes cannot hold, a push that goes on, a sit on a prim, a rider's carry (the floor's velocity is added as before; only the avatar's own walk on the floor is limited), a key let go (the walk stops at once), click to walk (it is the same walk and arrives, more slowly on ice). **Known limits:** the walk animation plays a full stride on ice while the avatar moves slowly, the viewer's own prediction of the avatar lags a little while the speed rises, a walk does not skid after the key is let go; the numbers are a rough first version that waits for the avatar as a dynamic body (brief 108).
+
+**What to change:** nothing is required. A script that read `llGetVel` of an avatar walking on a very slippery prim sees the speed rise over seconds; a floor made slippery on purpose (`llSetPhysicsMaterial` friction below about 0.05) now feels icy to walk on, which it did not.
 
 ### LSL behaviour changes: strings are counted and cut in code points (handoff brief 80)
 

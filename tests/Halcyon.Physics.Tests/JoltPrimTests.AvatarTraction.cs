@@ -93,10 +93,11 @@ namespace Halcyon.Physics.Tests
             Assert.That(t, Is.EqualTo(RampSeconds).Within(OneStepOrFivePercent(RampSeconds)));
         }
 
-        [Test]
-        public void OnWoodARunIsNotSlowedEither()
+        [TestCase("wood")]
+        [TestCase("plastic")]
+        public void OnWoodAndPlasticARunIsNotSlowedEither(string name)
         {
-            JoltCharacter avatar = StandOnFloor(null, floor: Material.WOOD);
+            JoltCharacter avatar = StandOnFloor(null, floor: name == "wood" ? Material.WOOD : Material.PLASTIC);
 
             float t = SecondsToSpeed(avatar, new Vector3(Walk(), 0f, 0f), true);
 
