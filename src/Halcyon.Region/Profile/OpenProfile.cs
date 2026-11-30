@@ -412,12 +412,20 @@ namespace Halcyon.Region.CoreModules.Avatar.Profiles
                 }
                 EventManager.ClassifiedPaymentArgs paymentArgs = new EventManager.ClassifiedPaymentArgs(remoteClient.AgentId, queryclassifiedID, origPrice, queryclassifiedPrice, transactionDesc, true);
 
+                bool charged = false;
                 if (costToApply > 0)
                 {
                     // Now check whether the payment is authorized by the currency system.
                     ((Scene)remoteClient.Scene).EventManager.TriggerClassifiedPayment(remoteClient, paymentArgs);
                     if (!paymentArgs.mIsAuthorized)
                         return; // already reported to user by the check above.
+
+                    // Charge first, save second: the classified is written only once its fee is paid, and the fee goes back if the write fails.
+                    paymentArgs.mIsPreCheck = false;    // now call it again but for real this time
+                    ((Scene)remoteClient.Scene).EventManager.TriggerClassifiedPayment(remoteClient, paymentArgs);
+                    if (!paymentArgs.mIsAuthorized)
+                        return; // the charge could not be made: reported to the user by the payment request above.
+                    charged = true;
                 }
 
                 string query;
@@ -435,14 +443,19 @@ namespace Halcyon.Region.CoreModules.Avatar.Profiles
                             "VALUES (?classifiedID, ?avatarID, ?creationDate, ?expirationDate, ?category, ?name, ?description, ?parcelID, " +
                             "?parentEstate, ?snapshotID, ?regionName, ?globalPos, ?name, ?classifiedFlags, ?classifiedPrice)";
                 }
-                db.QueryNoResults(query, parms);
-
-                if (costToApply > 0)    // no refunds for lower prices
+                try
                 {
-                    // Handle the actual money transaction here.
-                    paymentArgs.mIsPreCheck = false;    // now call it again but for real this time
-                    ((Scene)remoteClient.Scene).EventManager.TriggerClassifiedPayment(remoteClient, paymentArgs);
-                    // Errors reported by the payment request above.
+                    db.QueryNoResults(query, parms);
+                }
+                catch (Exception e) when (charged)
+                {
+                    // The fee was paid and the classified was not saved: the fee goes back (and the failure is logged by its type only).
+                    m_log.ErrorFormat("[CLASSIFIED]: saving classified {0} for {1} failed after its fee was charged: {2}", queryclassifiedID, avatarID, e.GetType().Name);
+                    IMoneyModule money = ((Scene)remoteClient.Scene).RequestModuleInterface<IMoneyModule>();
+                    bool refunded = money != null && money.RefundCharge(avatarID, costToApply, "Classified charge refunded");
+                    remoteClient.SendAgentAlertMessage(refunded
+                        ? "The classified ad could not be saved. Your payment has been refunded."
+                        : "The classified ad could not be saved and your payment could not be refunded. Please report this to the grid operator.", false);
                 }
             }
 

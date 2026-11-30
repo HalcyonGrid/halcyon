@@ -587,7 +587,7 @@ namespace Halcyon.Region.CoreModules.Capabilities
 
                 sbyte assType = (sbyte)AssetType.Texture;
                 sbyte inType = (sbyte)InventoryType.Texture;
-                int meshCount = 0, textureCount = 0;   // of a mesh upload: billed after the item is stored, below
+                int meshCount = 0, textureCount = 0;   // of a mesh upload: billed before the item is stored, below
 
                 if (inventoryType == "sound")
                 {
@@ -665,34 +665,41 @@ namespace Halcyon.Region.CoreModules.Capabilities
 
                 IClientAPI client = m_Scene.TryGetClientOrNull(m_Caps.AgentID);
 
-                // An item the store did not complete is logged and the viewer told, nothing is sent as created, and nothing is
-                // charged: the upload is billed after the asset and the item are stored (owner decision, review of brief 36, A5).
-                bool stored = false;
-                if (!InventoryWriteGuard.Run(client, "Storing the uploaded item " + item.ID + " for " + m_Caps.AgentID, () => stored = m_Scene.AddInventoryItem(m_Caps.AgentID, item)) || !stored)
-                    return;
-
-                // Bill for upload (mesh is separately billed). The charge cannot say it failed; an exception from it is the
-                // asset-write failure path: logged (the type only), the viewer told, and the upload stands.
+                // Charge first, store second (handoff brief 117): an upload is stored only once it is paid for (the mesh upload's charge also notifies the user), and the charge goes back when the store did not
+                // complete the item. An item the store did not complete is logged and the viewer told, and nothing is sent as created.
                 IMoneyModule mm = m_Scene.RequestModuleInterface<IMoneyModule>();
                 bool meshUpload = meshCount > 0 || textureCount > 0;
+                bool charged = false;
                 if (mm != null && (meshUpload || mm.UploadChargeApplies((AssetType)assType)))
                 {
                     try
                     {
-                        bool charged = meshUpload
-                            ? ApplyMeshCharges(m_Caps.AgentID, meshCount, textureCount)   // also notifies the user
+                        charged = meshUpload
+                            ? ApplyMeshCharges(m_Caps.AgentID, meshCount, textureCount)
                             : mm.ApplyUploadCharge(m_Caps.AgentID);
-                        if (!charged)
-                        {
-                            m_log.ErrorFormat("[CAPS UPLOAD] The upload charge for {0} could not be made after the item {1} was stored", m_Caps.AgentID, item.ID);
-                            if (client != null) client.SendAgentAlertMessage("The upload charge could not be applied.", false);
-                        }
                     }
                     catch (Exception e)
                     {
-                        m_log.ErrorFormat("[CAPS UPLOAD] The upload charge for {0} failed after the item {1} was stored: {2}", m_Caps.AgentID, item.ID, e.GetType().Name);
-                        if (client != null) client.SendAgentAlertMessage("The upload charge could not be applied.", false);
+                        // an exception from the charge is the asset-write failure path: logged (the type only), the viewer told, and no item is made
+                        m_log.ErrorFormat("[CAPS UPLOAD] The upload charge for {0} failed before the item {1} was stored: {2}", m_Caps.AgentID, item.ID, e.GetType().Name);
                     }
+
+                    if (!charged)
+                    {
+                        if (client != null) client.SendAgentAlertMessage("Unable to upload asset. The upload charge could not be made.", false);
+                        return;
+                    }
+                }
+
+                bool stored = false;
+                if (!InventoryWriteGuard.Run(client, "Storing the uploaded item " + item.ID + " for " + m_Caps.AgentID, () => stored = m_Scene.AddInventoryItem(m_Caps.AgentID, item)) || !stored)
+                {
+                    if (charged)
+                    {
+                        int paid = meshUpload ? mm.MeshUploadCharge(meshCount, textureCount) : mm.GetEconomyData().PriceUpload;
+                        mm.RefundCharge(m_Caps.AgentID, paid, "Upload charge refunded");
+                    }
+                    return;
                 }
 
                 if (client != null)

@@ -82,6 +82,8 @@ namespace Halcyon.IntegrationTests
             m_money.Charges = 0;
             m_money.MeshCharges = 0;
             m_money.MeshAmount = 0;
+            m_money.Refunded = 0;
+            m_money.MeshAmount = 0;
             m_failing = new FailingWritesInventoryStorage(m_storage);
             m_swap = new InventoryProvidersSwap(new InventoryProviders(m_failing));
         }
@@ -93,13 +95,17 @@ namespace Halcyon.IntegrationTests
         }
 
 
-        /// <summary>A money module that only counts the upload charges.</summary>
+        /// <summary>A money module that only counts the upload charges and the refunds (handoff brief 117: an upload is charged first and refunded when the item was not stored, so what a failed store costs is the net).</summary>
         private sealed class RecordingMoney : IMoneyModule
         {
+            public const int UploadPrice = 7;
             public int Charges;
             public int MeshCharges;
             public int MeshAmount;
             public int MeshCount, TextureCount;
+            public int Refunded;
+            /// <summary>What the agent paid in the end: the charges less the refunds.</summary>
+            public int Net { get { return Charges * UploadPrice + MeshAmount - Refunded; } }
             public string GetCurrencySymbol() { return "$"; }
             public bool UploadChargeApplies(AssetType type) { return true; }
             public bool UploadCovered(UUID agentID) { return true; }
@@ -111,9 +117,9 @@ namespace Halcyon.IntegrationTests
             public bool ApplyGroupCreationCharge(UUID agentID) { return true; }
             public bool AmountCovered(UUID agentID, int amount) { return true; }
             public UUID ApplyCharge(UUID agentID, int transCode, int transAmount, string transDesc) { return UUID.Zero; }
-            public bool RefundCharge(UUID agentID, int amount, string transDesc) { return true; }
+            public bool RefundCharge(UUID agentID, int amount, string transDesc) { Refunded += amount; return true; }
             public string ObjectGiveMoney(UUID objectID, UUID fromID, UUID toID, int amount, out string reason) { reason = ""; return ""; }
-            public EconomyData GetEconomyData() { return new EconomyData(); }
+            public EconomyData GetEconomyData() { return new EconomyData { PriceUpload = UploadPrice }; }
             public event ObjectPaid OnObjectPaid { add { } remove { } }
         }
 
@@ -447,7 +453,7 @@ namespace Halcyon.IntegrationTests
             bool bought = true;
             Assert.That(() => bought = m_scene.PerformObjectBuy(m_client, Objects.ID, part.LocalId, 2), Throws.Nothing);
 
-            Assert.That(bought, Is.False, "AvatarCurrency charges only after PerformObjectBuy answers true");
+            Assert.That(bought, Is.False, "AvatarCurrency reverses the charge when PerformObjectBuy answers false");
             Assert.That(ItemsOf(m_agent), Is.EqualTo(0));
             Assert.That(m_client.InventoryItemUpdates, Is.Empty);
         }
@@ -455,7 +461,7 @@ namespace Halcyon.IntegrationTests
         [Test]
         public void ABuyOfContentsTheStoreFailsToWriteIsRefusedBeforeAnyChargeAndTheBuyerIsTold()
         {
-            // Review of brief 36, A1: AvatarCurrency charges after PerformObjectBuy answers true; case 3 ignored a UUID.Zero.
+            // Review of brief 36, A1: case 3 ignored a UUID.Zero (a delivery that failed); AvatarCurrency reverses the charge of a delivery that answers false.
             TaskInventoryItem taskItem;
             SceneObjectPart part = PartWithAnItem(UUID.Random(), out taskItem, (uint)(PermissionMask.Transfer | PermissionMask.Copy));
             m_failing.FailWrites = true;
@@ -463,7 +469,7 @@ namespace Halcyon.IntegrationTests
             bool bought = true;
             Assert.That(() => bought = m_scene.PerformObjectBuy(m_client, Objects.ID, part.LocalId, 3), Throws.Nothing);
 
-            Assert.That(bought, Is.False, "no charge follows a false");
+            Assert.That(bought, Is.False, "a false is a failed delivery, and AvatarCurrency refunds what it charged");
             Assert.That(m_client.Alerts.Any(a => a.StartsWith("Purchase failed")), Is.True, string.Join(" | ", m_client.Alerts));
             Assert.That(part.Inventory.GetInventoryItem(taskItem.ItemID), Is.Not.Null);
         }
@@ -802,7 +808,7 @@ namespace Halcyon.IntegrationTests
         [Test]
         public void AnUploadedItemTheStoreFailsToWriteIsNotChargedForAndTheViewerIsTold()
         {
-            // The charge follows the add in AssetXferUploader.DoCreateItem: a failed add means no charge.
+            // The charge comes before the add in AssetXferUploader.DoCreateItem and is refunded when the add fails: the upload costs nothing in the end.
             m_failing.FailWrites = true;
             MockClientAPI client = new MockClientAPI { AgentId = m_agent };
             AssetTransactionModule module = new AssetTransactionModule();
@@ -817,7 +823,7 @@ namespace Halcyon.IntegrationTests
             Assert.That(client.Alerts, Is.EqualTo(s_alert));
             Assert.That(client.InventoryItemUpdates, Is.Empty);
             Assert.That(m_storage.GetItemsInFolders(new[] { Notecards.ID }), Is.Empty);
-            Assert.That(m_money.Charges, Is.EqualTo(0), "the charge follows the add");
+            Assert.That(m_money.Net, Is.EqualTo(0), "charged, then refunded");
         }
 
         /// <summary>The LLSD a viewer sends for a mesh upload: one mesh, one texture, one prim.</summary>
@@ -883,14 +889,13 @@ namespace Halcyon.IntegrationTests
         [Test]
         public void AMeshUploadWhoseItemTheStoreFailsToWriteIsNotChargedFor()
         {
-            // Review of brief 36 (final), item 1: the mesh charge was applied inside ObjectUploadComplete, before the item.
+            // Review of brief 36 (final), item 1, and brief 117: the charge is made before the item is stored and refunded when the store fails, so the upload costs nothing in the end.
             UUID item = UUID.Random();
             m_failing.FailWrites = true;
 
             Assert.That(() => MeshUpload(item, Objects.ID), Throws.Nothing);
 
-            Assert.That(m_money.MeshCharges, Is.EqualTo(0));
-            Assert.That(m_money.Charges, Is.EqualTo(0));
+            Assert.That(m_money.Net, Is.EqualTo(0), "charged, then refunded");
             Assert.That(StoredItem(item), Is.Null);
         }
 
@@ -902,12 +907,12 @@ namespace Halcyon.IntegrationTests
             // The texture and the mesh are stored (two writes), the whole object's asset is refused: the last of the three writes.
             MeshUpload(item, Objects.ID, assetStoreFails: true, acceptedWrites: 2);
 
-            Assert.That(m_money.MeshCharges, Is.EqualTo(0));
+            Assert.That(m_money.MeshCharges, Is.EqualTo(0), "the asset is refused before the charge is made");
             Assert.That(StoredItem(item), Is.Null);
         }
 
         [Test]
-        public void AMeshUploadThatWorksIsChargedForExactlyOnceAfterTheItemWithTheRightCounts()
+        public void AMeshUploadThatWorksIsChargedForExactlyOnceWithTheRightCounts()
         {
             UUID item = UUID.Random();
 
@@ -934,18 +939,18 @@ namespace Halcyon.IntegrationTests
         [Test]
         public void ACapsUploadWhoseItemTheStoreFailsToWriteIsNotChargedFor()
         {
-            // Review of brief 36, A5: a failed add must not cost money.
+            // Review of brief 36, A5, and brief 117: a failed add must not cost money (the charge is made first and refunded).
             UUID item = UUID.Random();
             m_failing.FailWrites = true;
 
             Assert.That(() => CapsUpload(item, Notecards.ID), Throws.Nothing);
 
-            Assert.That(m_money.Charges, Is.EqualTo(0));
+            Assert.That(m_money.Net, Is.EqualTo(0), "charged, then refunded");
             Assert.That(StoredItem(item), Is.Null);
         }
 
         [Test]
-        public void ACapsUploadThatWorksIsChargedForOnceAfterTheAdd()
+        public void ACapsUploadThatWorksIsChargedForOnceAndNotRefunded()
         {
             UUID item = UUID.Random();
 
@@ -953,6 +958,7 @@ namespace Halcyon.IntegrationTests
 
             Assert.That(StoredItem(item), Is.Not.Null);
             Assert.That(m_money.Charges, Is.EqualTo(1));
+            Assert.That(m_money.Refunded, Is.EqualTo(0));
         }
 
         // ---- the archive loader ----

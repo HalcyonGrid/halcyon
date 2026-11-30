@@ -1154,23 +1154,31 @@ namespace Halcyon.Region.OptionalModules.Avatar.FlexiGroups
                 return UUID.Zero;
             }
 
+            // Charge first, create second (handoff brief 117): a group is created only once it is paid for, and the charge goes back when it could not be created (a name that cannot be used
+            // included: when creation is priced, such an attempt leaves a charge and its refund on the record). Where creation is free (the default) there is nothing to charge or give back.
+            if (!mm.ApplyGroupCreationCharge(remoteClient.AgentId))
+            {
+                remoteClient.SendAgentAlertMessage("Unable to create group. The fee could not be charged.", false);
+                return UUID.Zero;
+            }
+
             UUID groupID = m_groupData.CreateGroup(grID, name, charter, showInList, insigniaID, membershipFee, openEnrollment, allowPublish, maturePublish, remoteClient.AgentId);
             if (groupID == UUID.Zero && (m_groupData as NativeGroupDataProvider)?.TakeNameRefusal() == true)
             {
-                // A look-alike of another group's name, or a reserved one (handoff brief 62, part B): one answer that says neither which rule nor which group. Nothing was charged.
+                // A look-alike of another group's name, or a reserved one (handoff brief 62, part B): one answer that says neither which rule nor which group. The fee goes back.
+                mm.RefundCharge(remoteClient.AgentId, mm.GetEconomyData().PriceGroupCreate, "Group creation charge refunded");
                 remoteClient.SendCreateGroupReply(UUID.Zero, false, "That group name cannot be used.");
                 return UUID.Zero;
             }
 
             if (groupID == UUID.Zero)
             {
+                mm.RefundCharge(remoteClient.AgentId, mm.GetEconomyData().PriceGroupCreate, "Group creation charge refunded");
                 AlertIfUnavailable(remoteClient);
                 remoteClient.SendCreateGroupReply(groupID, true, "Server error attempting to create group (try again later).");
                 return UUID.Zero;
             }
 
-            if (!mm.ApplyGroupCreationCharge(remoteClient.AgentId))
-                m_log.ErrorFormat("[GROUPS]: The charge for creating group {0} could not be made for {1}", groupID, remoteClient.AgentId);
             remoteClient.SendCreateGroupReply(groupID, true, "Group created successfully.");
 
             // Update the founder with new group information.

@@ -320,22 +320,26 @@ namespace Halcyon.Region.CoreModules.Agent.AssetTransaction
 
                 item.CreationDate = Util.UnixTimeSinceEpoch();
 
-                // The charge below follows the add: an item the store did not complete is not charged for, and the viewer is told.
-                if (!InventoryWriteGuard.Run(ourClient, "Storing the uploaded item " + item.ID, () => userInfo.AddItem(item)))
-                    return true;   // the upload itself worked; the viewer has been told the item was not stored
-                ourClient.SendInventoryItemCreateUpdate(item, callbackID);
-
-                // Charge for the upload if appropriate.
+                // Charge first, store second (handoff brief 117): an upload is stored only once it is paid for, and the charge goes back when the store did not complete the item (the viewer is told).
                 IMoneyModule mm = ourClient.Scene.RequestModuleInterface<IMoneyModule>();
-                if (mm != null)
+                bool charged = false;
+                if (mm != null && mm.UploadChargeApplies((AssetType)m_asset.Type) && !m_asset.Temporary)
                 {
-                    if (mm.UploadChargeApplies((AssetType)m_asset.Type) && !m_asset.Temporary
-                        && !mm.ApplyUploadCharge(ourClient.AgentId))
+                    if (!mm.ApplyUploadCharge(ourClient.AgentId))
                     {
-                        m_log.ErrorFormat("[ASSET TRANSACTIONS]: The upload charge for {0} could not be made after the item {1} was stored", ourClient.AgentId, item.ID);
-                        ourClient.SendAgentAlertMessage("The upload charge could not be applied.", false);
+                        ourClient.SendAgentAlertMessage("Unable to upload asset. The upload charge could not be made.", false);
+                        return true;   // the asset was received; no item is made for an upload that was not paid for
                     }
+                    charged = true;
                 }
+
+                if (!InventoryWriteGuard.Run(ourClient, "Storing the uploaded item " + item.ID, () => userInfo.AddItem(item)))
+                {
+                    if (charged)
+                        mm.RefundCharge(ourClient.AgentId, mm.GetEconomyData().PriceUpload, "Upload charge refunded");
+                    return true;   // the upload itself worked; the viewer has been told the item was not stored
+                }
+                ourClient.SendInventoryItemCreateUpdate(item, callbackID);
             }
             else
             {

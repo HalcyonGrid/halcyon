@@ -5912,6 +5912,68 @@ namespace Halcyon.Region.Framework.Scenes
             part.GetProperties(client);
         }
 
+        /// <summary>
+        /// Asks everything a sale must satisfy before anything is charged or handed over (handoff brief 117): the object's permissions for this kind of sale, the buyer's inventory, and, for
+        /// contents, the permissions of each item. Changes nothing; the buyer is told why when the answer is false. <see cref="PerformObjectBuy"/> asks the same again as it delivers (nothing
+        /// changes between the two but the clock, and the delivery's own failures are the economy's to reverse): the two lists are one list, keep them so.
+        /// </summary>
+        public bool CheckObjectBuy(IClientAPI remoteClient, uint localID, byte saleType)
+        {
+            SceneObjectPart part = GetSceneObjectPart(localID);
+            if (part == null || part.ParentGroup == null)
+                return false;
+
+            SceneObjectGroup group = part.ParentGroup;
+            switch (saleType)
+            {
+                case 1: // Sell as original (in-place sale)
+                    if (remoteClient.AgentId == group.OwnerID)
+                    {
+                        remoteClient.SendAgentAlertMessage("You already own this item.", false);
+                        return false;
+                    }
+                    if ((group.GetEffectivePermissions(true) & (uint)PermissionMask.Transfer) == 0)
+                    {
+                        remoteClient.SendAgentAlertMessage("This item (or something in the Contents of one of the prims) does not appear to be transferable.", false);
+                        return false;
+                    }
+                    return true;
+
+                case 2: // Sell a copy
+                    if (CommsManager.UserService.GetUserDetails(remoteClient.AgentId) == null)
+                    {
+                        remoteClient.SendAgentAlertMessage("Cannot buy now. Your inventory is unavailable", false);
+                        return false;
+                    }
+                    uint eperms = group.GetEffectivePermissions(true);
+                    if ((eperms & (uint)PermissionMask.Copy) == 0)
+                    {
+                        remoteClient.SendAgentAlertMessage("This item doesn't appear to be copyable.", false);
+                        return false;
+                    }
+                    if ((remoteClient.AgentId != group.OwnerID) && ((eperms & (uint)PermissionMask.Transfer) == 0))
+                    {
+                        remoteClient.SendAgentAlertMessage("This item doesn't appear to be transferable.", false);
+                        return false;
+                    }
+                    return true;
+
+                case 3: // Sell contents
+                    foreach (UUID invID in part.Inventory.GetInventoryList())
+                    {
+                        TaskInventoryItem item = part.Inventory.GetInventoryItem(invID);
+                        if (((item.CurrentPermissions & (uint)PermissionMask.Transfer) == 0) || ((item.CurrentPermissions & (uint)PermissionMask.Copy) == 0))
+                        {
+                            remoteClient.SendAgentAlertMessage("This item's inventory doesn't appear to be copyable and transferable.", false);
+                            return false;
+                        }
+                    }
+                    return true;
+            }
+
+            return true;
+        }
+
         public bool PerformObjectBuy(IClientAPI remoteClient, UUID categoryID,
                 uint localID, byte saleType)
         {
@@ -5932,6 +5994,10 @@ namespace Halcyon.Region.Framework.Scenes
                     {
                         return false;
                     }
+
+                    // ChangeLiveSOGOwner says true whether or not the owner changed: a sale that did not hand the object over is not a delivery.
+                    if (group.OwnerID != remoteClient.AgentId)
+                        return false;
 
                     break;
 
@@ -5992,8 +6058,8 @@ namespace Halcyon.Region.Framework.Scenes
 
                         item.CreationDate = Util.UnixTimeSinceEpoch();
 
-                        // The buyer is charged only after this method answers true (AvatarCurrency): an item the store did not
-                        // complete is refused here, the buyer is told, and nothing is charged.
+                        // The buyer is charged before this method runs (AvatarCurrency, handoff brief 117) and refunded when it answers false:
+                        // an item the store did not complete is refused here, the buyer is told, and the payment goes back.
                         if (!InventoryWriteGuard.Run(remoteClient, "Storing the item bought as " + item.ID, () => userInfo.AddItem(item)))
                             return false;
                         remoteClient.SendInventoryItemCreateUpdate(item, 0);
@@ -6027,8 +6093,8 @@ namespace Halcyon.Region.Framework.Scenes
                         return false;
                     }
 
-                    // AvatarCurrency charges after this returns true: contents that could not be delivered (the store did not
-                    // complete the write, or the folder was refused) are not sold, and nothing is charged.
+                    // AvatarCurrency refunds the buyer when this returns false: contents that could not be delivered (the store did not
+                    // complete the write, or the folder was refused) are not sold.
                     if (invList.Count > 0
                         && MoveTaskInventoryItems(remoteClient.AgentId, part.Name, part, invList) == UUID.Zero)
                     {

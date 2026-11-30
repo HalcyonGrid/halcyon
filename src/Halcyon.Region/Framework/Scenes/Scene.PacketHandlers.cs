@@ -240,11 +240,25 @@ namespace Halcyon.Region.Framework.Scenes
                                                                          removeContribution, parcelLocalID, parcelArea, 
                                                                          parcelPrice, authenticated);
 
+            ProcessParcelBuy(args);
+        }
+
+        /// <summary>
+        /// A parcel purchase in three steps that do not depend on the order modules were loaded in (handoff brief 117): the validators (land, then economy) say whether it may happen; the economy charges
+        /// the buyer (<see cref="EventManager.OnLandBuy"/>) and says what it debited in <see cref="EventManager.LandBuyArgs.amountDebited"/>; and only when it did, the parcel changes hands
+        /// (<see cref="EventManager.OnLandBuyPaid"/>). A parcel that was not paid for stays with its seller.
+        /// </summary>
+        public virtual void ProcessParcelBuy(EventManager.LandBuyArgs args)
+        {
             // First, allow all validators a stab at it
             m_eventManager.TriggerValidateLandBuy(this, args);
 
-            // Then, check validation and transfer
+            // Then the economy charges the buyer
             m_eventManager.TriggerLandBuy(this, args);
+
+            // Then, and only if he was charged, the land changes hands
+            if (args.amountDebited >= 0)
+                m_eventManager.TriggerLandBuyPaid(this, args);
         }
 
         public virtual void ProcessObjectGrab(uint localID, Vector3 offsetPos, IClientAPI remoteClient, List<SurfaceTouchEventArgs> surfaceArgs)

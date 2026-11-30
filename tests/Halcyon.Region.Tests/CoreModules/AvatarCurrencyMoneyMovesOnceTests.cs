@@ -307,17 +307,16 @@ namespace Halcyon.Region.Tests.CoreModules
             {
                 parcel = sale.Parcel, originalParcelOwner = seller, originalParcelPrice = price, landValidated = true,
             };
-            // the scene's order: the economy validates, then the economy's handler (charging) runs before the land module's (transferring); the land module's is added here after the economy's, as the catalog does
+            // the scene's own order: validate, charge, and only then transfer (the land module listens for the last step)
             LandManagementModule land = new LandManagementModule();
-            m_scene.EventManager.OnLandBuy += land.handleLandBuyRequest;
+            m_scene.EventManager.OnLandBuyPaid += land.handleLandBuyRequest;
             try
             {
-                m_scene.EventManager.TriggerValidateLandBuy(m_scene, sale.Args);
-                m_scene.EventManager.TriggerLandBuy(m_scene, sale.Args);
+                m_scene.ProcessParcelBuy(sale.Args);
             }
             finally
             {
-                m_scene.EventManager.OnLandBuy -= land.handleLandBuyRequest;
+                m_scene.EventManager.OnLandBuyPaid -= land.handleLandBuyRequest;
             }
             return sale;
         }
@@ -407,8 +406,7 @@ namespace Halcyon.Region.Tests.CoreModules
             sale.Parcel.landData.Returns(new LandData { OwnerID = someoneElse, SalePrice = 50 });   // sold to someone else since the validation
             sale.Args = new EventManager.LandBuyArgs(buyer, UUID.Zero, true, false, false, 1, 256, 50, true) { parcel = sale.Parcel, originalParcelOwner = seller, originalParcelPrice = 50, landValidated = true };
 
-            m_scene.EventManager.TriggerValidateLandBuy(m_scene, sale.Args);
-            m_scene.EventManager.TriggerLandBuy(m_scene, sale.Args);
+            m_scene.ProcessParcelBuy(sale.Args);
 
             Assert.That(m_ledger.Moved, Is.Empty, "the buyer paid nobody");
             Assert.That(sale.Args.amountDebited, Is.EqualTo(-1));

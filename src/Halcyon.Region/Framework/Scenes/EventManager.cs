@@ -461,7 +461,8 @@ namespace Halcyon.Region.Framework.Scenes
             public bool landValidated = false;
             public bool economyValidated = false;
             public int transactionID = 0;
-            public int amountDebited = 0;
+            // What the economy charged the buyer: -1 until it has charged him (0 is a parcel sold at no price). The land module transfers the parcel only when this is not negative.
+            public int amountDebited = -1;
 
             public LandBuyArgs(UUID pagentId, UUID pgroupId, bool pfinal, bool pbuyForGroup,
                 bool premoveContribution, int prequestLocalID, int prequestArea, int prequestPrice,
@@ -487,6 +488,8 @@ namespace Halcyon.Region.Framework.Scenes
         public event MoneyTransferEvent OnMoneyTransfer;
         public event ClassifiedPaymentEvent OnClassifiedPayment;
         public event LandBuy OnLandBuy;
+        /// <summary>Raised after <see cref="OnLandBuy"/> when the economy charged the buyer: the land changes hands (handoff brief 117).</summary>
+        public event LandBuy OnLandBuyPaid;
         public event LandBuy OnValidateLandBuy;
 
         /* Designated Event Deletage Instances */
@@ -1046,6 +1049,15 @@ namespace Halcyon.Region.Framework.Scenes
             if (handlerLandBuy != null)
             {
                 handlerLandBuy(sender, e);
+            }
+        }
+
+        public void TriggerLandBuyPaid(Object sender, LandBuyArgs e)
+        {
+            LandBuy handler = OnLandBuyPaid;
+            if (handler != null)
+            {
+                handler(sender, e);
             }
         }
 

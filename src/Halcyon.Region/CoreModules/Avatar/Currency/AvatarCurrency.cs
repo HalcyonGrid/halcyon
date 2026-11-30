@@ -596,6 +596,8 @@ namespace Halcyon.Region.CoreModules.Avatar.Currency
                 return new MoneyMove(MoneyMoveOutcome.Paid, 0);
             if (m_openEconomy == null)
                 return new MoneyMove(MoneyMoveOutcome.ServiceError, 0);    // no economy database: nothing can be recorded
+            if (description != null && description.Length > 255)
+                description = TextLimits.TruncateUtf16(description, 255);   // the column holds 255
 
             for (int attempt = 0; ; attempt++)
             {
@@ -964,10 +966,19 @@ namespace Halcyon.Region.CoreModules.Avatar.Currency
         /// <summary>Hands a bought object, copy or contents to the buyer (<see cref="Scene.PerformObjectBuy"/>); tests: a delivery that fails.</summary>
         internal Func<Scene, IClientAPI, UUID, uint, byte, bool> ObjectDelivery = (scene, client, category, localID, saleType) => scene.PerformObjectBuy(client, category, localID, saleType);
 
-        /// <summary>Gives back a charge made in favour of the system account (an upload, a classified, a group's creation) whose service was not delivered. True when the money went back.</summary>
+        /// <summary>
+        /// Gives back a charge made in favour of the system account (an upload, a classified, a group's creation) whose service was not delivered: the amount moves from the system account to the agent as a refund,
+        /// and is never refused for the system account's balance. True when the money went back (and when there was nothing to give back); false is logged at Error with the agent and the amount, for someone to put right.
+        /// </summary>
         public bool RefundCharge(UUID agentID, int amount, string transDesc)
         {
-            return false;
+            if (amount <= 0)
+                return true;
+
+            MoneyMove move = Transfer(CurrencyAccountID, agentID, amount, (int)MoneyTransactionType.RefundPurchase, transDesc, retryOnDeadlock: true, allowOverdraw: true);
+            if (!move.Paid)
+                m_log.ErrorFormat("[CURRENCY]: a charge of {0} to {1} could not be refunded after its service failed ({2}): put it right by hand", amount, agentID, move.Outcome);
+            return move.Paid;
         }
 
         public void ObjectBuy(IClientAPI remoteClient, UUID agentID, UUID sessionID, UUID groupID, UUID categoryID,
@@ -987,15 +998,14 @@ namespace Halcyon.Region.CoreModules.Avatar.Currency
                 }
             }
 
-            IClientAPI sourceAvatarClient = LocateClientObject(remoteClient.AgentId);
-            if (sourceAvatarClient == null)
-            {
-                sourceAvatarClient.SendAgentAlertMessage("Purchase failed. No Controlling client found for sourceAvatar!", false);
-                return;
-            }
+            IClientAPI sourceAvatarClient = LocateClientObject(remoteClient.AgentId) ?? remoteClient;
 
             Scene s = LocateSceneClientIn(remoteClient.AgentId);
-            //Scene s = GetScenePresence(remoteClient.AgentId);
+            if (s == null)
+            {
+                sourceAvatarClient.SendAgentAlertMessage("Purchase failed. You are not in a region that can sell this.", false);
+                return;
+            }
 
             SceneObjectPart objectPart = s.GetSceneObjectPart(localID);
             if (objectPart == null)
@@ -1036,57 +1046,91 @@ namespace Halcyon.Region.CoreModules.Avatar.Currency
 
             int transType = (int)MoneyTransactionType.ObjectSale;
             UUID transID = UUID.Zero;
+            UUID originalOwnerID = objectPart.OwnerID;  // the seller: the owner changes when the object is sold as the original
 
             TransactionInfoBlock transInfo = new TransactionInfoBlock();
             transInfo.Amount = salePrice;
             transInfo.TransactionType = transType;
             transInfo.SourceID = remoteClient.AgentId;
-            transInfo.DestID = objectPart.OwnerID;
+            transInfo.DestID = originalOwnerID;
             transInfo.IsSourceGroup = false;
             transInfo.IsDestGroup = false;
             transInfo.ItemDescription = Util.StringToBytes256(objName);
 
-            if (agentID == objectPart.OwnerID)
+            if (agentID == originalOwnerID)
             {
                 // we'll let them test the buy, but nothing happens money wise.
                 if (!ObjectDelivery(s, remoteClient, categoryID, localID, saleType))
                     return;
                 sourceAvatarClient.SendBlueBoxMessage(agentID, String.Empty, sourceAlertText);
-            }
-            else
-            {
-                if (salePrice == 0)
-                {
-                    // We need to add a counter here for Freebies thus bypassing the DB for transactions cause
-                    // Freebies are a pain to have to track in the transaction history.
-                    if (!ObjectDelivery(s, remoteClient, categoryID, localID, saleType))
-                        return;
-                }
-                else
-                {
-                    UUID originalOwnerID = objectPart.OwnerID;  // capture the original seller's UUID for the money transfer
-                    if (!ObjectDelivery(s, remoteClient, categoryID, localID, saleType))    // changes objectPart.OwnerID
-                        return;
-                    MoneyMove move = Transfer(remoteClient.AgentId, originalOwnerID, salePrice, transType, transDesc, retryOnDeadlock: true);
-                    if (!move.Paid)
-                    {
-                        remoteClient.SendAgentAlertMessage("The payment for " + objName + " could not be made. " + RefusalText(move.Outcome), false);
-                        return;
-                    }
-                    transID = move.Id;
-                }
-                SendMoneyBalanceTransaction(sourceAvatarClient, transID, true, sourceAlertText, transInfo);
-            }
-
-            IClientAPI destAvatarClient = LocateClientObject(objectPart.OwnerID);
-            if (destAvatarClient == null)
-            {
                 return;
             }
+
+            if (salePrice == 0)
+            {
+                // We need to add a counter here for Freebies thus bypassing the DB for transactions cause
+                // Freebies are a pain to have to track in the transaction history.
+                if (!ObjectDelivery(s, remoteClient, categoryID, localID, saleType))
+                    return;
+            }
             else
             {
-                SendMoneyBalanceTransaction(destAvatarClient, transID, true, destAlertText, transInfo);
+                // Every check on the sale first, then the charge, then the delivery: nothing is handed over that was not paid for, and nothing is paid
+                // for that cannot be handed over. A delivery that fails after the charge is reversed below.
+                if (!s.CheckObjectBuy(remoteClient, localID, saleType))
+                    return;
+
+                MoneyMove move = Transfer(remoteClient.AgentId, originalOwnerID, salePrice, transType, transDesc, retryOnDeadlock: true);
+                if (!move.Paid)
+                {
+                    remoteClient.SendAgentAlertMessage("The payment for " + objName + " could not be made. " + RefusalText(move.Outcome), false);
+                    return;
+                }
+                transID = move.Id;
+
+                bool delivered = false;
+                try
+                {
+                    delivered = ObjectDelivery(s, remoteClient, categoryID, localID, saleType);
+                }
+                catch (Exception e)
+                {
+                    m_log.ErrorFormat("[CURRENCY]: the delivery of a bought object threw after the buyer was charged: {0}", e.GetType().Name);
+                }
+
+                if (!delivered)
+                {
+                    ReverseSale(remoteClient, objectPart.UUID, originalOwnerID, salePrice, transDesc, move);
+                    return;
+                }
             }
+            SendMoneyBalanceTransaction(sourceAvatarClient, transID, true, sourceAlertText, transInfo);
+
+            // the seller (not the object's new owner)
+            IClientAPI destAvatarClient = LocateClientObject(originalOwnerID);
+            if (destAvatarClient != null)
+                SendMoneyBalanceTransaction(destAvatarClient, transID, true, destAlertText, transInfo);
+        }
+
+        /// <summary>
+        /// A sale was charged and could not be delivered: the payment goes back from the seller to the buyer as a refund, <b>even if that puts the seller below zero</b> (he was paid for a sale that did not
+        /// happen and may have spent it already; the buyer is not left short because of that; no row lock is held while the delivery runs, so the money was the seller's to spend in between). It is logged
+        /// at Error whether or not the refund worked, and the buyer is told which. A refund that fails is for someone to put right by hand, and the buyer is told to report it.
+        /// </summary>
+        private void ReverseSale(IClientAPI buyer, UUID objectId, UUID seller, int price, string description, MoneyMove charge)
+        {
+            MoneyMove back = Transfer(seller, buyer.AgentId, price, (int)MoneyTransactionType.RefundPurchase, "Refund: " + description, retryOnDeadlock: true, allowOverdraw: true);
+            if (back.Paid)
+            {
+                m_log.ErrorFormat("[CURRENCY]: object {0} was charged to {1} (transaction {2}) and could not be delivered; the payment was refunded (transaction {3})", objectId, buyer.AgentId, charge.Number, back.Number);
+                buyer.SendAgentAlertMessage("The purchase could not be completed. Your payment of " + CurrencySymbol + price + " has been refunded.", false);
+            }
+            else
+            {
+                m_log.ErrorFormat("[CURRENCY]: object {0} was charged to {1} (transaction {2}), could not be delivered, and the refund of {3} FAILED ({4}): put it right by hand", objectId, buyer.AgentId, charge.Number, price, back.Outcome);
+                buyer.SendAgentAlertMessage("The purchase could not be completed and your payment could not be refunded. Please report this to the grid operator (transaction " + charge.Number + ").", false);
+            }
+            SendMoneyBalance(buyer);
         }
 
         // This method is called after LandManagementModule's handleLandValidationRequest() method has performed that.
@@ -1137,6 +1181,14 @@ namespace Halcyon.Region.CoreModules.Avatar.Currency
             if ((e.parcel == null) || (!e.landValidated))
                 return;
 
+            // The parcel as validated is the parcel as it is now: one that changed hands since (another buyer, its owner) is not charged for.
+            if (e.parcel.landData.OwnerID != e.originalParcelOwner)
+            {
+                if (sourceClient != null)
+                    sourceClient.SendAgentAlertMessage("That parcel is no longer for sale by the same owner. You have not been charged.", false);
+                return;
+            }
+
             LandData parcel = e.parcel.landData;
             int transAmount = e.originalParcelPrice;
             UUID transID = UUID.Zero;
@@ -1161,6 +1213,7 @@ namespace Halcyon.Region.CoreModules.Avatar.Currency
                 return;
             }
             transID = move.Id;
+            e.amountDebited = transAmount;   // the land module transfers the parcel on this and on nothing else
 
             TransactionInfoBlock transInfo = new TransactionInfoBlock();
             transInfo.Amount = transAmount;
