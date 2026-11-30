@@ -161,6 +161,32 @@ namespace Halcyon.ContainerTests
         }
 
         [Test, Order(1)]
+        public void TheProjectorsOfRegionNightAreInItsDatabaseWithTheExtraParamsBytesTheBuilderWrote()
+        {
+            // Handoff brief 107, stage 2e: region 04 holds the projectors, found by name (the archive loader gives every object a new identifier, so the name is the key); each prim's stored extra parameters
+            // (the light parameter and the light-image parameter, ExtraParams) are the bytes the builder wrote, which the manifest gives as hexadecimal.
+            JsonElement night = m_labManifest.GetProperty("regions").EnumerateArray().Single(r => r.GetProperty("number").GetString() == "04");
+            string id = night.GetProperty("uuid").GetString();
+            JsonElement[] projectors = night.GetProperty("features").EnumerateArray().Where(f => f.GetProperty("feature").GetString() == "projectors").SelectMany(f => f.GetProperty("objects").EnumerateArray()).ToArray();
+            Assert.That(projectors.Select(p => p.GetProperty("item").GetInt32()).Distinct().OrderBy(i => i), Is.EqualTo(Enumerable.Range(1, 14)), "the manifest lists the 14 cases");
+            Assert.That(projectors, Has.Length.EqualTo(17));
+
+            foreach (JsonElement projector in projectors)
+            {
+                string name = projector.GetProperty("carrier").GetString().Replace("'", "''");
+                string rows = Mysql("halcyon_rdb", "SELECT HEX(s.ExtraParams) FROM prims p JOIN primshapes s ON s.UUID = p.UUID WHERE p.RegionUUID = '" + id + "' AND p.Name = '" + name + "'");
+                string[] stored = rows.Split('\n', StringSplitOptions.RemoveEmptyEntries).Select(r => r.Trim()).ToArray();
+                Assert.That(stored, Has.Length.EqualTo(1), projector.GetProperty("carrier").GetString() + " is not in the database exactly once\n" + Logs("region-lab-04"));
+                Assert.That(stored[0], Is.EqualTo(projector.GetProperty("extraParams").GetString()).IgnoreCase, projector.GetProperty("carrier").GetString() + " stored other extra parameters than the builder wrote");
+            }
+
+            // The two plain cases: a light-image parameter naming the null UUID beside a light, and one with no light parameter at all.
+            string zeroTexture = projectors.Single(p => p.GetProperty("item").GetInt32() == 12).GetProperty("extraParams").GetString();
+            Assert.That(zeroTexture, Does.Contain("00000000000000000000000000000000"), "the null texture UUID is in the parameter");
+            Assert.That(projectors.Single(p => p.GetProperty("item").GetInt32() == 13).GetProperty("extraParams").GetString(), Does.StartWith("014000"), "one parameter, the light image alone");
+        }
+
+        [Test, Order(1)]
         public void TheMapLabLandFilesWereAppliedTheParcelsAndTheirEnvironmentsAndTheSwitchAreInTheRegionDatabase()
         {
             // Handoff brief 107, stage 2b: [Startup] seed_land (06, 07 and 08). Every cell is in exactly one parcel, a parcel is the manifest's, an environment is a row, the switch is the file's.
