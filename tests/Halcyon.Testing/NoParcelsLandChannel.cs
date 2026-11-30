@@ -29,7 +29,7 @@ namespace Halcyon.Testing
         public void setSimulatorObjectMaxOverride(overrideSimulatorMaxPrimCountDelegate overrideDel) { }
         public void SetParcelOtherCleanTime(IClientAPI remoteClient, int localID, int otherCleanTime) { }
         public void RefreshParcelInfo(IClientAPI remoteClient, bool force) { }
-        public float GetBanHeight(bool isBanned) { return 0f; }
+        public virtual float GetBanHeight(bool isBanned) { return 0f; }
         public void RemoveAvatarFromParcel(UUID userID) { }
         public LandData ClaimPlusParcel(UUID parcelID, UUID userID) { return null; }
         public LandData AbandonPlusParcel(UUID parcelID) { return null; }
