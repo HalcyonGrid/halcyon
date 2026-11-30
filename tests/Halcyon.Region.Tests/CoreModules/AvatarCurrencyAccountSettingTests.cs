@@ -229,7 +229,7 @@ namespace Halcyon.Region.Tests.CoreModules
         [Test]
         public void ANameThatFindsMoreThanOneAccountIsRefusedWithOneError()
         {
-            // the collation reads "Bank Account" and "bank account" as one name: accounts made outside the name policy, or by a toolkit, can share it
+            // not reachable with the stock schema (users has a unique key on the name under the same collation), so this is the defence for a database that lost the key: two rows for one name
             Account("Bank", "Account");
             Account("bank", "account");
 

@@ -11,8 +11,8 @@ namespace Halcyon.IntegrationTests
 {
     /// <summary>
     /// <c>[Economy] CurrencyAccount</c> as an account's name, against MySQL (handoff brief 118): the name is resolved through the real <c>users</c> table and its collation, so the claims here are the ones a
-    /// stand-in cannot make: a name differing in case and a decomposed spelling find the account stored composed, a single-name account is found by its first name, and two accounts the collation reads
-    /// as one name are refused. Needs Docker (the grid's MySQL): <b>written for the controller to run, not run by the worker</b>.
+    /// stand-in cannot make: a name differing in case and a decomposed spelling find the account stored composed, a single-name account is found by its first name, and the unique key on the name columns
+    /// leaves a name at most one account. Needs Docker (the grid's MySQL): <b>written for the controller to run, not run by the worker</b>.
     /// </summary>
     [TestFixture]
     public class AvatarCurrencyAccountNameIntegrationTests
@@ -84,14 +84,30 @@ namespace Halcyon.IntegrationTests
         }
 
         [Test]
-        public void ANameNoAccountHasAndANameTwoAccountsShareAreBothRefused()
+        public void ANameNoAccountHasIsRefused()
         {
             Assert.That(ModuleFor(Unique() + " Nobody").CurrencyAccountID, Is.EqualTo(UUID.Zero));
+        }
 
+        [Test]
+        public void TwoAccountsCannotShareANameSoANameFindsAtMostOneAccount()
+        {
+            // `users` has a unique key (username, lastname) under the columns' own collation (utf8mb4_unicode_520_ci), which ignores case and accents: the second account below is refused by
+            // the database (the data layer logs it and goes on), so "a name that two accounts have" cannot be made here, and the name finds the first account. The module's refusal of two
+            // rows is only for a database that lost that key (the stand-in tests cover it).
             string first = Unique();
-            NewAccount(first, "Twin");
-            NewAccount(first.ToLowerInvariant(), "twin");     // read as the same name by the collation (an account made outside the name policy)
-            Assert.That(ModuleFor(first + " Twin").CurrencyAccountID, Is.EqualTo(UUID.Zero));
+            UUID one = NewAccount(first, "Twin");
+            UUID two = NewAccount(first.ToLowerInvariant(), "twin");
+
+            using (ISimpleDB db = Connections.GetConnection())
+            {
+                var rows = db.QueryWithResults("SELECT UUID FROM users WHERE username = ?first AND lastname = 'TWIN'", new Dictionary<string, object> { { "?first", first } });
+                Assert.That(rows.Count, Is.EqualTo(1), "one row for the name under the collation: the unique key refused the other");
+                Assert.That(rows[0]["UUID"], Is.EqualTo(one.ToString()).IgnoreCase);
+            }
+
+            Assert.That(two, Is.Not.EqualTo(one));
+            Assert.That(ModuleFor(first + " Twin").CurrencyAccountID, Is.EqualTo(one));
         }
     }
 }
