@@ -121,6 +121,8 @@ run = '''
 set -e
 . deploy/compose/seed-switch.sh
 docker compose -f deploy/compose/compose.yaml up --wait
+# After readiness (a stopped service would fail `up --wait`): the map lab's offline region is stopped cleanly and its crashed one is killed (deploy/compose/maplab/README.md).
+sh deploy/compose/maplab/take-down.sh docker compose -f deploy/compose/compose.yaml
 echo
 echo "The grid is ready."
 echo "  Grid URI (login URI in the viewer): http://${HALCYON_PUBLIC_HOST:-127.0.0.1}:${HALCYON_LOGIN_PORT:-8002}/"
@@ -130,6 +132,7 @@ if [ -n "${HALCYON_SEED:-}" ]; then
 else
   echo "  The regions are empty (HALCYON_SEED=0)."
 fi
+echo "  The map lab's region-lab-09 is offline (stopped) and region-lab-0a is crashed (killed) on purpose: deploy/compose/maplab/README.md."
 echo "  More accounts: docker attach halcyon-testgrid-userserver-1, then: create user First Last password 1000 1000 you@example.com"
 echo "  (detach with Ctrl-P Ctrl-Q; see deploy/compose/README.md)"
 '''
@@ -143,6 +146,7 @@ run = '''
 set -e
 . deploy/compose/seed-switch.sh
 docker compose -f deploy/compose/compose.yaml --profile metrics up --wait
+sh deploy/compose/maplab/take-down.sh docker compose -f deploy/compose/compose.yaml --profile metrics
 echo
 echo "The grid is ready, with metrics."
 echo "  Grafana: http://${HALCYON_PUBLIC_HOST:-127.0.0.1}:${HALCYON_GRAFANA_PORT:-3000}/ (admin, password ${HALCYON_GRAFANA_PASSWORD:-halcyon-test-grafana}); Prometheus: http://${HALCYON_PUBLIC_HOST:-127.0.0.1}:${HALCYON_PROMETHEUS_PORT:-9090}/"
@@ -152,6 +156,17 @@ echo "  Grafana: http://${HALCYON_PUBLIC_HOST:-127.0.0.1}:${HALCYON_GRAFANA_PORT
 [tasks."grid:down"]
 description = "Stop the Compose test grid, and its metrics profile if that was started (keeps its data; pass -v to delete it)"
 run = "docker compose -f deploy/compose/compose.yaml --profile metrics down"
+
+# The map lab's two regions in their states (deploy/compose/maplab/README.md): grid:up and grid:dev do this after the grid is ready. Run it again after
+# `docker compose up` started them (or after anything else brought them up); it leaves a region that is already down as it is. To start them again:
+# docker compose -f deploy/compose/compose.yaml up -d --wait region-lab-09 region-lab-0a
+[tasks."grid:lab:offline"]
+description = "Put the map lab's region-lab-09 offline (stopped cleanly) and region-lab-0a in the crashed state (killed) on the Compose test grid, and print what the databases hold before and after; a region already down is left alone"
+run = "sh deploy/compose/maplab/take-down.sh docker compose -f deploy/compose/compose.yaml"
+
+[tasks."grid:dev:lab:offline"]
+description = "The same as grid:lab:offline on the developer grid (mise run grid:dev does it after the grid is ready)"
+run = "sh deploy/compose/maplab/take-down.sh dotnet run --project tools/Halcyon.DevGrid -- compose"
 
 [tasks."grid:logs"]
 description = "Follow the logs of the Compose test grid (name a service to follow only that one)"
@@ -167,6 +182,8 @@ set -e
 . deploy/compose/seed-switch.sh
 dotnet run --project tools/Halcyon.DevGrid -- prepare
 dotnet run --project tools/Halcyon.DevGrid -- compose up --wait
+# After readiness (a stopped service would fail `up --wait`): the map lab's offline region is stopped cleanly and its crashed one is killed (deploy/compose/maplab/README.md).
+sh deploy/compose/maplab/take-down.sh dotnet run --project tools/Halcyon.DevGrid -- compose
 echo
 echo "The developer grid is ready."
 echo "  Grid URI (login URI in the viewer): http://127.0.0.1:8002/    Account: Test User, password ${HALCYON_TEST_PASSWORD:-password}"

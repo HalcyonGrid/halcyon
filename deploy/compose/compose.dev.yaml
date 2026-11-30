@@ -505,11 +505,8 @@ services:
       - ${HALCYON_DEV_RUN:-../../run}/region-lab-09/var:/data
     healthcheck: *dev-healthcheck-region
     depends_on: *dev-region-dependencies
-    develop:
-      watch:
-        - action: restart
-          path: ../../artifacts/bin/Halcyon/debug
-          ignore: ["**/*.pdb"]
+    # No develop.watch: a build would restart this region, which could start it again, and this one is taken down on purpose after the grid is ready
+    # (deploy/compose/maplab/take-down.sh). A build reaches it the next time it is started: `mise run grid:dev` starts it from the build output again.
 
   region-lab-0a:
     <<: *dev-service
@@ -529,11 +526,8 @@ services:
       - ${HALCYON_DEV_RUN:-../../run}/region-lab-0a/var:/data
     healthcheck: *dev-healthcheck-region
     depends_on: *dev-region-dependencies
-    develop:
-      watch:
-        - action: restart
-          path: ../../artifacts/bin/Halcyon/debug
-          ignore: ["**/*.pdb"]
+    # No develop.watch: a build would restart this region, which could start it again, and this one is taken down on purpose after the grid is ready
+    # (deploy/compose/maplab/take-down.sh). A build reaches it the next time it is started: `mise run grid:dev` starts it from the build output again.
 
   region-lab-0b:
     <<: *dev-service
