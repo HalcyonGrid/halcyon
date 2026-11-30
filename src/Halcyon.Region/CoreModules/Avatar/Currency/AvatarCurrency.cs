@@ -1049,6 +1049,16 @@ namespace Halcyon.Region.CoreModules.Avatar.Currency
                 return;
             }
 
+            // One buyer at a time for one object: everything from here to the reversal is under the object's lock, so every fact below is read after any earlier buyer finished (an object sold as the
+            // original is then no longer for sale, and its owner is the first buyer), and a second buyer is refused before he is charged (handoff brief 117, review finding F2).
+            using (SaleLock.Hold(objectPart.ParentGroup.UUID))
+                ObjectBuyUnderLock(remoteClient, agentID, categoryID, localID, saleType, salePrice, s, sourceAvatarClient, objectPart);
+        }
+
+        /// <summary>The checks, the charge, the delivery and the reversal of a purchase, under the object's <see cref="SaleLock"/>.</summary>
+        private void ObjectBuyUnderLock(IClientAPI remoteClient, UUID agentID, UUID categoryID, uint localID, byte saleType, int salePrice,
+                Scene s, IClientAPI sourceAvatarClient, SceneObjectPart objectPart)
+        {
             /////  Prevent purchase spoofing, as well as viewer bugs.  /////
             // Verify that the object is actually for sale
             if (objectPart.ObjectSaleType == (byte)SaleType.Not)

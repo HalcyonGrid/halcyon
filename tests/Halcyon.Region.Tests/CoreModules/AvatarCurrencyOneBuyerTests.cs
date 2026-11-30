@@ -189,6 +189,36 @@ namespace Halcyon.Region.Tests.CoreModules
             Assert.That(m_ledger.BalanceOf(buyer), Is.EqualTo(100));
         }
 
+        [Test]
+        public void AnOwnerChangeThatSaysTrueAndChangesNothingIsNotADeliveryAndTheBuyerIsRefunded()
+        {
+            // The check after the owner change in PerformObjectBuy (a mutation that removes it survived the review): the change says true, the owner is still the seller.
+            UUID buyer = Account(100);
+            UUID seller = Account(0, inRegion: false);
+            SceneObjectGroup vendor = Vendor(seller, 10);
+            m_scene.LiveOwnerChange = (client, part, group) => true;
+
+            Buy(buyer, vendor, 10);
+
+            Assert.That(vendor.OwnerID, Is.EqualTo(seller), "nothing was handed over");
+            Assert.That(m_ledger.BalanceOf(buyer), Is.EqualTo(100), "so the payment went back");
+            Assert.That(m_ledger.BalanceOf(seller), Is.EqualTo(0));
+            Assert.That(m_ledger.Moved.Count(r => r.Type == 5005), Is.EqualTo(2), "as a refund: two rows of type 5005");
+        }
+
+        [Test]
+        public void TheSaleLocksAreDroppedWhenTheLastBuyerLeaves()
+        {
+            UUID buyer = Account(100);
+            UUID seller = Account(0, inRegion: false);
+            SceneObjectGroup vendor = Vendor(seller, 10);
+            int before = SaleLock.InUse;
+
+            Buy(buyer, vendor, 10);
+
+            Assert.That(SaleLock.InUse, Is.EqualTo(before), "the table does not grow with the number of objects sold");
+        }
+
         // ---------------------------------------------------------------- F2, parcels
 
         private sealed class Parcel

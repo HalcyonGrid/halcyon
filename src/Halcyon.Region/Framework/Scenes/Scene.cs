@@ -5974,6 +5974,9 @@ namespace Halcyon.Region.Framework.Scenes
             return true;
         }
 
+        /// <summary>How a bought original's owner is changed (<see cref="ChangeLiveSOGOwner"/> when null); tests: an owner change that says true and changes nothing.</summary>
+        internal Func<IClientAPI, SceneObjectPart, SceneObjectGroup, bool> LiveOwnerChange;
+
         public bool PerformObjectBuy(IClientAPI remoteClient, UUID categoryID,
                 uint localID, byte saleType)
         {
@@ -5990,7 +5993,7 @@ namespace Halcyon.Region.Framework.Scenes
             switch (saleType)
             {
                 case 1: // Sell as original (in-place sale)
-                    if (! ChangeLiveSOGOwner(remoteClient, part, group))
+                    if (! (LiveOwnerChange ?? ChangeLiveSOGOwner)(remoteClient, part, group))
                     {
                         return false;
                     }
