@@ -316,13 +316,13 @@ DROP TABLE IF EXISTS `economy_transaction`;
 /*!40101 SET @saved_cs_client     = @@character_set_client */;
 /*!40101 SET character_set_client = utf8 */;
 CREATE TABLE `economy_transaction` (
-  `id` int(11) NOT NULL AUTO_INCREMENT,
+  `id` bigint(20) NOT NULL AUTO_INCREMENT,
   `sourceAvatarID` varchar(36) NOT NULL,
   `destAvatarID` varchar(36) NOT NULL,
   `transactionAmount` int(11) NOT NULL,
   `transactionType` int(11) NOT NULL,
   `transactionDescription` varchar(255) CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_520_ci DEFAULT NULL,
-  `timeOccurred` int(11) NOT NULL,
+  `timeOccurred` bigint(20) NOT NULL,
   PRIMARY KEY (`id`),
   KEY `IDX_destination` (`destAvatarID`),
   KEY `IDX_source` (`sourceAvatarID`)
@@ -341,11 +341,8 @@ CREATE TRIGGER `upd_total_on_new_trans`
 AFTER INSERT ON `economy_transaction`
 FOR EACH ROW
 BEGIN
-  IF (SELECT COUNT(*) FROM economy_totals WHERE user_id = NEW.destAvatarId) = 0 THEN
-		INSERT IGNORE INTO economy_totals SELECT NEW.destAvatarId, SUM(transactionAmount) FROM economy_transaction WHERE destAvatarID = NEW.destAvatarId;
-  ELSE
-		UPDATE economy_totals SET total = total + NEW.transactionAmount WHERE user_id = NEW.destAvatarId;
-  END IF;
+  INSERT INTO economy_totals (user_id, total) VALUES (NEW.destAvatarID, NEW.transactionAmount)
+    ON DUPLICATE KEY UPDATE total = total + NEW.transactionAmount;
 END;;
 DELIMITER ;
 /*!50003 SET sql_mode              = @saved_sql_mode */ ;

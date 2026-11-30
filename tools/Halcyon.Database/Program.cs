@@ -282,6 +282,9 @@ namespace Halcyon.Database
                         System.Collections.Generic.List<UpgradeScript> applied = SchemaUpgrader.Apply(connection, schema, kind);
                         foreach (UpgradeScript script in applied)
                             output.WriteLine("Applied {0} upgrade {1}: {2}.", script.Series, script.Version, script.Name);
+                        // After the economy part of core 21 (it back-fills the balance rows): say which cached totals disagree with their transactions. Changes nothing.
+                        if (kind == SchemaKind.Core && applied.Any(s => s.Version == EconomyAudit.AfterCoreUpgrade))
+                            EconomyAudit.Run(connection, output);
                         if (applied.Count == 0)
                             output.WriteLine("The {0} schema in '{1}' is up to date.", Schemas.SeriesName(kind), schema);
                     }

@@ -413,31 +413,13 @@ namespace Halcyon.Region.CoreModules.Avatar.Currency
                 {
                     avatarFunds = Convert.ToInt64(fundsResult[0]["total"], CultureInfo.InvariantCulture);
                 }
-                else if (fundsResult.Count == 0)
-                {
-                    //this user does not yet have a totals entry, we need to insert one
-                    db.QueryNoResults(TOTALS_POPULATOR, parms);
-
-                    //search again for the new total we just inserted
-                    fundsResult = db.QueryWithResults(TOTALS_SEARCH, parms);
-
-                    if (fundsResult.Count == 0)
-                    {
-                        //something is horribly wrong
-                        m_log.ErrorFormat("[CURRENCY]: Could not obtain currency total for avatar {0} after initial population", avatarID);
-                        avatarFunds = 0;
-                    }
-                    else
-                    {
-                        avatarFunds = Convert.ToInt64(fundsResult[0]["total"], CultureInfo.InvariantCulture);
-                    }
-                }
-                else
+                else if (fundsResult.Count > 1)
                 {
                     //something is horribly wrong
                     m_log.ErrorFormat("[CURRENCY]: Multiple currency totals found for {0}. Table corrupt?", avatarID);
                     avatarFunds = 0;
                 }
+                // no row: the account has never taken part in a payment, a balance of nothing (core upgrade 21 made a row for every account that has transactions, and the totals trigger makes one at an account's first credit); a read writes nothing
 
 
                 if (avatarFunds < MinDebugMoney)    // only if configfile has MinDebugMoney=nnn
@@ -447,10 +429,9 @@ namespace Halcyon.Region.CoreModules.Avatar.Currency
             }
         }
 
-        // The balance row of an account that has none, made from the account's rows (an account's first credit makes it through the trigger; one with rows from before the trigger has none).
-        private const string TOTALS_POPULATOR =
-            "INSERT IGNORE INTO economy_totals(user_id, total) " +
-            "SELECT ?avatarID, COALESCE(SUM(transactionAmount), 0) FROM economy_transaction WHERE destAvatarID = ?avatarID;";
+        // The balance row of an account that has none, made empty. Every account that has transactions has a row (core upgrade 21 back-fills them and its trigger is an upsert: an account's first credit makes the row),
+        // so a missing row is an account that has never been paid, and nothing but zero is true of it. INSERT IGNORE: another process may make it at the same moment.
+        private const string TOTALS_EMPTY_ROW = "INSERT IGNORE INTO economy_totals (user_id, total) VALUES (?avatarID, 0);";
 
         /// <summary>
         /// Send the Balance to the viewer
@@ -507,15 +488,15 @@ namespace Halcyon.Region.CoreModules.Avatar.Currency
         /// The rows of <c>economy_totals</c> are locked with <c>SELECT ... FOR UPDATE</c> before anything is written, the payer's and the payee's, <b>always in the same order (by account id)</b>, so a second payment
         /// from the same account, in this process or another, waits for this one to commit and then reads the balance it left (the check "enough money" and the two rows that spend it cannot be separated by anyone
         /// else's payment: no overdraw), and two payments that cross each other (A pays B while B pays A) take the same two locks in the same order and cannot deadlock on them. The totals trigger then
-        /// updates rows this transaction already holds. The credit and the debit are committed together or not at all. An account that has no balance row yet gets one made from its rows (<c>INSERT IGNORE</c>, so a
-        /// concurrent maker is no error), then the lock is asked for again: while the trigger of the schema is "count, then insert or add" that is the only way to be sure the row to lock is there (core upgrade 22
-        /// will back-fill every account and make the trigger an upsert, after which a missing row is made empty and nothing more is needed here). What can still go wrong is the database's, and fails cleanly (the exception is thrown with nothing kept; <see cref="Transfer"/> runs an avatar's payment again once): a deadlock with a writer
+        /// updates rows this transaction already holds. The credit and the debit are committed together or not at all. An account that has no balance row yet gets an empty one (<c>INSERT IGNORE</c>, so a
+        /// concurrent maker is no error), then the lock is asked for again. (Core upgrade 21 back-filled every account that has transactions and made the trigger an upsert, so a missing row is an account that was never paid:
+        /// it is empty, not summed.) What can still go wrong is the database's, and fails cleanly (the exception is thrown with nothing kept; <see cref="Transfer"/> runs an avatar's payment again once): a deadlock with a writer
         /// outside this code, two payments that first touch the same account at the same moment while it has no balance row (each holds the gap where the row will be, and each insert waits for the other),
         /// and a lock wait that times out.
         /// The balance is the larger of the stored total and <paramref name="minDebugMoney"/> (the test setting's floor), and with <paramref name="allowOverdraw"/> (a reversal of a payment) it is not checked at all:
         /// a reversal gives money back and cannot be refused for the account that must give it.
         /// </summary>
-        internal static MoneyMoveOutcome MoveMoney(ISimpleDB db, UUID sourceAvatarID, UUID destAvatarID, int amount, int type, string description, int minDebugMoney, int unixTime, out ulong transactionNumber, bool allowOverdraw = false)
+        internal static MoneyMoveOutcome MoveMoney(ISimpleDB db, UUID sourceAvatarID, UUID destAvatarID, int amount, int type, string description, int minDebugMoney, long unixTime, out ulong transactionNumber, bool allowOverdraw = false)
         {
             transactionNumber = 0;
             if (amount <= 0)
@@ -568,7 +549,7 @@ namespace Halcyon.Region.CoreModules.Avatar.Currency
             }
         }
 
-        /// <summary>Locks an account's balance row (<c>FOR UPDATE</c>) and reads it, making the row first when the account has none. Inside a transaction.</summary>
+        /// <summary>Locks an account's balance row (<c>FOR UPDATE</c>) and reads it, making an empty row first when the account has none (an account that was never paid). Inside a transaction.</summary>
         private static long LockBalance(ISimpleDB db, UUID accountId)
         {
             const string LOCK = "SELECT total FROM economy_totals WHERE user_id = ?avatarID FOR UPDATE";
@@ -576,7 +557,7 @@ namespace Halcyon.Region.CoreModules.Avatar.Currency
             List<Dictionary<string, string>> totals = db.QueryWithResults(LOCK, account);
             if (totals.Count == 0)
             {
-                db.QueryNoResults(TOTALS_POPULATOR, account);
+                db.QueryNoResults(TOTALS_EMPTY_ROW, account);
                 totals = db.QueryWithResults(LOCK, account);
             }
             return totals.Count == 1 ? Convert.ToInt64(totals[0]["total"], CultureInfo.InvariantCulture) : 0L;
@@ -606,7 +587,7 @@ namespace Halcyon.Region.CoreModules.Avatar.Currency
                 {
                     using (ISimpleDB db = m_openEconomy())
                     {
-                        MoneyMoveOutcome outcome = MoveMoney(db, from, to, amount, type, description, MinDebugMoney, Util.ToUnixTime(DateTime.Now), out ulong number, allowOverdraw);
+                        MoneyMoveOutcome outcome = MoveMoney(db, from, to, amount, type, description, MinDebugMoney, DateTimeOffset.UtcNow.ToUnixTimeSeconds(), out ulong number, allowOverdraw);
                         return new MoneyMove(outcome, number);
                     }
                 }

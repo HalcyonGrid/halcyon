@@ -235,7 +235,8 @@ namespace Halcyon.Region.Tests.CoreModules
             AvatarCurrency.MoneyMove move = m_currency.Transfer(payer, payee, 10, 5001, "gift");
 
             Assert.That(move.Outcome, Is.EqualTo(AvatarCurrency.MoneyMoveOutcome.InsufficientFunds));
-            Assert.That(m_ledger.HasTotalsRow(payer), Is.True, "the row to lock is made empty");
+            Assert.That(m_ledger.Log.Any(l => l.StartsWith("INSERT IGNORE INTO economy_totals", StringComparison.Ordinal)), Is.True, "the row to lock was made empty (a plain zero)");
+            Assert.That(m_ledger.HasTotalsRow(payer), Is.False, "and the refusal rolled the whole transaction back: nothing is left");
             Assert.That(m_ledger.BalanceOf(payer), Is.EqualTo(0));
             Assert.That(m_ledger.Moved, Is.Empty);
         }
@@ -302,6 +303,21 @@ namespace Halcyon.Region.Tests.CoreModules
             UUID rich = Account(3000000000L);
 
             Assert.That(m_currency.CurrentBalance(rich), Is.EqualTo(3000000000L));
+        }
+
+        [Test]
+        public void ATimeAfter2038IsRecordedInFullAndTheClockIsTheWallClockInSeconds()
+        {
+            UUID payer = Account(100);
+            UUID payee = Account(0);
+            using (Halcyon.Data.SimpleDB.ISimpleDB db = m_ledger.Open())
+                Assert.That(AvatarCurrency.MoveMoney(db, payer, payee, 10, 5001, "far future", int.MinValue, 5000000000L, out _), Is.EqualTo(AvatarCurrency.MoneyMoveOutcome.Paid));
+            Assert.That(m_ledger.Moved.Select(r => r.Time), Is.All.EqualTo(5000000000L), "not cut to 32 bits");
+
+            long before = DateTimeOffset.UtcNow.ToUnixTimeSeconds();
+            Assert.That(m_currency.Transfer(payer, payee, 10, 5001, "now").Paid, Is.True);
+            long after = DateTimeOffset.UtcNow.ToUnixTimeSeconds();
+            Assert.That(m_ledger.Moved.Where(r => r.Description == "now").Select(r => r.Time), Is.All.InRange(before, after), "the same clock the viewer's seconds are");
         }
 
         // ---------------------------------------------------------------- the charges say whether they were made

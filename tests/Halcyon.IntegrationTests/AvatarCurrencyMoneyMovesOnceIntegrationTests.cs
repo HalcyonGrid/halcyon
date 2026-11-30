@@ -240,6 +240,25 @@ namespace Halcyon.IntegrationTests
         }
 
         [Test]
+        public void ATransferRecordsATimeAfter2038AndTheNumberItReturnsIsTheFirstRowsId()
+        {
+            UUID payer = NewAccount();
+            UUID payee = NewAccount();
+            Deposit(payer, 100);
+            ulong number;
+            using (ISimpleDB db = Connections.GetConnection())
+                Assert.That(AvatarCurrency.MoveMoney(db, payer, payee, 10, 5001, "far future", int.MinValue, 5000000000L, out number), Is.EqualTo(AvatarCurrency.MoneyMoveOutcome.Paid));
+
+            using (ISimpleDB db = Connections.GetConnection())
+            {
+                var rows = db.QueryWithResults("SELECT id, timeOccurred FROM economy_transaction WHERE destAvatarID = ?id AND transactionDescription = 'far future'", new Dictionary<string, object> { { "?id", payee } });
+                Assert.That(rows, Has.Count.EqualTo(1));
+                Assert.That(Convert.ToUInt64(rows[0]["id"]), Is.EqualTo(number));
+                Assert.That(Convert.ToInt64(rows[0]["timeOccurred"]), Is.EqualTo(5000000000L), "not cut to 32 bits");
+            }
+        }
+
+        [Test]
         public void ATransferNowRecordsTheWallClockInSeconds()
         {
             UUID payer = NewAccount();

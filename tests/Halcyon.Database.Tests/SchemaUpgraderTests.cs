@@ -398,7 +398,7 @@ namespace Halcyon.Database.Tests
             Assert.That(text, Does.Contain("DROP TRIGGER IF EXISTS `upd_total_on_new_trans`"));
             Assert.That(text, Does.Contain("CREATE TRIGGER `upd_total_on_new_trans`").And.Contain("AFTER INSERT ON `economy_transaction`"));
             Assert.That(text, Does.Contain("ON DUPLICATE KEY UPDATE `total` = `total` + NEW.`transactionAmount`"));
-            Assert.That(text, Does.Not.Contain("COUNT(*)"), "the count-then-insert of the old trigger is what raced");
+            Assert.That(text, Does.Not.Contain("FROM `economy_totals` WHERE").And.Not.Contain("FROM economy_totals WHERE"), "the count-then-insert of the old trigger is what raced");
             Assert.That(text, Does.Contain("INSERT IGNORE INTO `economy_totals` (`user_id`, `total`)").And.Contain("GROUP BY `destAvatarID`"), "back-fill: an existing row is left alone");
             Assert.That(text, Does.Not.Contain("UPDATE `economy_totals`").And.Not.Contain("REPLACE INTO").And.Not.Contain("DELETE").And.Not.Contain("TRUNCATE"), "an existing total is never changed: the tool reports a mismatch instead");
 
