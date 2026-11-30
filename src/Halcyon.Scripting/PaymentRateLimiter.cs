@@ -8,8 +8,9 @@ namespace Halcyon.Scripting
 {
     /// <summary>
     /// The payment limit of <c>llGiveMoney</c> and <c>llTransferLindenDollars</c> (handoff brief 105 batch S1-11, SECURITY): at most <see cref="MaxPayments"/> payments in <see cref="WindowSeconds"/> seconds
-    /// for all the scripts one owner has in one region (the wiki's documented limit). A sliding window of the times of the payments that were allowed; a payment the economy then refused is given back
-    /// (<see cref="Refund"/>), so only payments that moved money count. The first refusal of a spell says so and the rest are silent (the caller's <c>announce</c>), so a script that pays in a loop cannot flood the
+    /// for all the scripts one owner has in one region (the wiki's documented limit). A sliding window of the times of the attempts that were allowed to reach the economy. <b>An attempt counts whatever the
+    /// economy answers</b> (the review's finding: a script looping on a payment that is refused for too little money, or to a payee who does not exist, made unlimited calls into the database, so a refusal
+    /// must cost a turn too); an attempt the script's own checks refuse (no permission, a bad amount, a bad payee) never reaches the economy and costs nothing. The first refusal of a spell says so and the rest are silent (the caller's <c>announce</c>), so a script that pays in a loop cannot flood the
     /// debug channel. Memory is bounded by the owners who paid in the last window: an owner whose window is empty is forgotten, and a sweep runs at most once a second.
     /// </summary>
     internal static class PaymentRateLimiter
@@ -81,23 +82,6 @@ namespace Halcyon.Scripting
                 window.Times.Enqueue(now);
                 window.Announced = false;
                 return true;
-            }
-        }
-
-        /// <summary>Gives back the most recent turn of an owner whose payment the economy refused.</summary>
-        internal static void Refund(UUID region, UUID owner)
-        {
-            lock (Gate)
-            {
-                if (!Windows.TryGetValue((region, owner), out Window window) || window.Times.Count == 0)
-                    return;
-                // A queue gives up its oldest first: rebuild without the newest (a refund is rare, a window at most 30 long).
-                long[] times = window.Times.ToArray();
-                window.Times.Clear();
-                for (int i = 0; i < times.Length - 1; i++)
-                    window.Times.Enqueue(times[i]);
-                if (window.Times.Count == 0)
-                    Windows.Remove((region, owner));
             }
         }
 

@@ -3090,7 +3090,7 @@ namespace Halcyon.Scripting
         /// <summary>
         /// Everything a payment needs before the economy is asked, in one place for <c>llGiveMoney</c>, <c>llTransferLindenDollars</c> and <c>iwGiveMoney</c> (handoff brief 105 batch S1-11, SECURITY). The money is the
         /// <b>object's owner's</b> and nobody else's: the script must be the owner's own (a script of another avatar dropped into the object is not), the owner must have granted <c>PERMISSION_DEBIT</c> to it,
-        /// and an object deeded to a group cannot pay (a group cannot grant it). The amount is positive and the payee a real, non-null key; 30 payments in 30 seconds per owner per region
+        /// and an object deeded to a group cannot pay (a group cannot grant it). The amount is positive and the payee a real, non-null key; 30 attempts in 30 seconds per owner per region that reach the economy
         /// (<see cref="PaymentRateLimiter"/>). Returns the failure tag a <c>transaction_result</c> carries, or null when the economy may be asked.
         /// </summary>
         private string CheckPayment(string who, string destination, int amount, out UUID payer, out UUID payee, out IMoneyModule money)
@@ -3148,21 +3148,10 @@ namespace Halcyon.Scripting
             return null;
         }
 
-        /// <summary>Asks the economy, and gives the payment's turn back to the owner when the economy said no (nothing moved, so nothing counts).</summary>
+        /// <summary>Asks the economy. The turn the owner took in <see cref="CheckPayment"/> is spent whatever the economy answers: every attempt that reaches it is a call into a database, and a script looping on refused payments must not make unlimited ones.</summary>
         private string Pay(IMoneyModule money, UUID payer, UUID payee, int amount, out string reason)
         {
-            string transactionID = null;
-            reason = "SERVICE_ERROR";
-            try
-            {
-                transactionID = money.ObjectGiveMoney(m_host.ParentGroup.RootPart.UUID, payer, payee, amount, out reason);
-            }
-            finally
-            {
-                if (String.IsNullOrEmpty(transactionID))
-                    PaymentRateLimiter.Refund(World.RegionInfo.RegionID, payer);
-            }
-            return transactionID;
+            return money.ObjectGiveMoney(m_host.ParentGroup.RootPart.UUID, payer, payee, amount, out reason);
         }
 
         public int llGiveMoney(string destination, int amount)
@@ -4663,6 +4652,13 @@ namespace Halcyon.Scripting
                 }
             }
 
+            // PERMISSION_DEBIT moves the owner's money: only the object's owner can grant it, and a group cannot. A request for it from anyone else is asked without it; a request for nothing else is refused.
+            if ((perm & ScriptBaseClass.PERMISSION_DEBIT) != 0 && agentID != UUID.Zero && !MayGrantDebit(agentID))
+            {
+                ScriptShoutError("llRequestPermissions: PERMISSION_DEBIT can only be granted by the object's owner");
+                perm &= ~ScriptBaseClass.PERMISSION_DEBIT;
+            }
+
             if (agentID == UUID.Zero || perm == 0) // Releasing permissions
             {
                 ReleaseControlsInternal(false, true, false, false);
@@ -4724,8 +4720,18 @@ namespace Halcyon.Scripting
                 m_waitingForScriptAnswer = presence.ControllingClient;
             }
 
+            m_requestedPerms = perm;   // what the answer may hold: the viewer's answer is data, not a grant
             presence.ControllingClient.SendScriptQuestion(
                 m_host.UUID, m_host.ParentGroup.RootPart.Name, ownerName, invItemID, perm);
+        }
+
+        private int m_requestedPerms;
+
+        /// <summary>May this avatar grant a script of this object PERMISSION_DEBIT? Only the object's owner, and a group never (a deeded object cannot pay).</summary>
+        private bool MayGrantDebit(UUID agentID)
+        {
+            SceneObjectPart root = m_host.ParentGroup.RootPart;
+            return agentID == root.OwnerID && root.OwnerID != root.GroupID;
         }
 
         private void ClearWaitingForScriptAnswer(IClientAPI client)
@@ -4749,6 +4755,12 @@ namespace Halcyon.Scripting
                 return;
 
             ClearWaitingForScriptAnswer(client);
+
+            // The answer holds nothing that was not asked for, and no debit permission unless the owner gave it.
+            answer &= m_requestedPerms;
+            m_requestedPerms = 0;
+            if (!MayGrantDebit(client.AgentId))
+                answer &= ~ScriptBaseClass.PERMISSION_DEBIT;
 
             UUID invItemID = InventorySelf();
             if (invItemID == UUID.Zero)
