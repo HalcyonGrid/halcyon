@@ -567,8 +567,11 @@ services:
       - ${HALCYON_SEED_DIR:-./config/seed}:/config/seed:ro
       - region-lab-06-data:/data
 
+  # Taken down AFTER the grid is ready by deploy/compose/maplab/take-down.sh (mise run grid:up and grid:dev run it): this one is offline: stopped cleanly. It starts, seeds and becomes ready like the rest,
+  # so `up --wait` is satisfied; `restart: "no"` keeps Docker from starting it again (unless-stopped would start a killed container at once). A plain `docker compose up` leaves it up.
   region-lab-09:
     <<: *lab-region
+    restart: "no"
     environment:
       <<: [*simulator-environment, *admin-api-environment]
       HALCYON__ADMINAPI__LISTEN: "*:9712"
@@ -581,8 +584,11 @@ services:
       - ${HALCYON_SEED_DIR:-./config/seed}:/config/seed:ro
       - region-lab-09-data:/data
 
+  # Taken down AFTER the grid is ready by deploy/compose/maplab/take-down.sh (mise run grid:up and grid:dev run it): this one is crashed: killed. It starts, seeds and becomes ready like the rest,
+  # so `up --wait` is satisfied; `restart: "no"` keeps Docker from starting it again (unless-stopped would start a killed container at once). A plain `docker compose up` leaves it up.
   region-lab-0a:
     <<: *lab-region
+    restart: "no"
     environment:
       <<: [*simulator-environment, *admin-api-environment]
       HALCYON__ADMINAPI__LISTEN: "*:9713"

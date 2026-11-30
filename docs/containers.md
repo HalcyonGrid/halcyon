@@ -329,6 +329,13 @@ their own host, a stopped process leaving the rotation, nothing under `/config`.
   `HALCYON_SEED=0`). The region, which is the one component that may keep a state of its own (ADR 0032), writes the marker `seed/<region UUID>.done` under **`/data`**, in its own volume: a region that has
   the marker, or has content, is not seeded, and `grid:down -- -v` deletes the marker with the volume ([configuration.md](configuration.md), `seed_oar`). The seed is a Compose test-grid convenience:
   `halcyon-admin grid init --emit compose` renders no seed, no `HALCYON_SEED` and no fixed test account, and the Helm chart (when there is one) does not seed either.
+- **The map lab's offline and crashed regions, and the step after readiness.** Two of the lab's regions, `region-lab-09` and `region-lab-0a` ([deploy/compose/maplab/README.md](../deploy/compose/maplab/README.md)), are
+  ordinary services that start, seed and report ready like every other, so `docker compose up --wait` is satisfied; **after it**, `mise run grid:up`, `grid:up:metrics` and `grid:dev` run
+  `deploy/compose/maplab/take-down.sh`, which stops `region-lab-09` cleanly (SIGTERM: the region closes, deregisters from the grid, exit 0) and kills `region-lab-0a` (SIGKILL: exit 137, its registry row stays), so that
+  their neighbours meet an offline and a crashed neighbour whose objects stay in the region database. The step goes **after** the wait because a stopped service would fail `--wait`; both services have
+  `restart: "no"` (Docker would start a killed container under `unless-stopped` at once); it is idempotent (a region already down is left alone; `up` starts both again, the marker stops a second seed, the step takes them down
+  again; `mise run grid:lab:offline` and `grid:dev:lab:offline` run it by hand); it changes no database and no volume; and the developer grid's `compose.dev.yaml` gives the two no `develop.watch`, so a build does not start
+  them. A plain `docker compose up` leaves them up. No health or readiness check knows about any of this (the checks of rule 10 read their own process): the two are ready until the step stops them.
 - **Aperture's cache directory and WHIP host** are `HALCYON__ASSETSREAD__CACHEPATH` and `HALCYON__ASSETWHIP1__HOST`
   in the Compose files, not in `aperture.toml`: a path of the container has no place in a file the developer grid also
   runs on the host.

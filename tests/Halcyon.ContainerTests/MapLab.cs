@@ -13,6 +13,18 @@ namespace Halcyon.ContainerTests
         /// <summary>The lab numbers of the regions that are services of the grid: all eleven, in the order the compose files list them (01 to 06, 09, 0a, 0b, then 07 and 08).</summary>
         public static readonly string[] Numbers = { "01", "02", "03", "04", "05", "06", "09", "0a", "0b", "07", "08" };
 
+        /// <summary>The block's offline region: <c>up --wait</c> finds it ready like every other service, and <c>deploy/compose/maplab/take-down.sh</c> stops it cleanly afterwards (exit code 0).</summary>
+        public const string OfflineService = "region-lab-09";
+
+        /// <summary>The block's crashed region: ready at <c>up --wait</c> too, and killed afterwards by the same step (SIGKILL, exit code 137).</summary>
+        public const string CrashedService = "region-lab-0a";
+
+        /// <summary>
+        /// The two services the grid tasks take down after the readiness wait. Every test that brings the grid up with <c>up --wait</c> and expects every service healthy runs no such step, so it finds all of them
+        /// healthy and needs no exception; only the tests of the step itself (<c>SeededGridTests</c>, <c>MapLabMeasurementTests</c>) look at the two states.
+        /// </summary>
+        public static readonly string[] TakenDown = { OfflineService, CrashedService };
+
         /// <summary>The Compose services, <c>region-lab-NN</c>.</summary>
         public static readonly string[] Services = Numbers.Select(n => "region-lab-" + n).ToArray();
 
