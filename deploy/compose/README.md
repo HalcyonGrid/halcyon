@@ -1,7 +1,7 @@
 # The Halcyon test grid (Docker Compose)
 
 A complete Halcyon grid on one machine: MySQL, a WHIP asset server, the user, grid and messaging servers, Aperture,
-the inventory service, the offline message service, the grid pages and two adjacent regions (`Test Region A` at 1000,1000 and `Test Region B` at 1001,1000), and the **map lab**: more regions, apart from those two, built to exercise map rendering ([maplab/README.md](maplab/README.md)). It is for developers and
+the inventory service, the offline message service, the grid pages and two adjacent regions (`Test Region A` at 1000,1000 and `Test Region B` at 1001,1000), and the **map lab**: more regions, apart from those two, built to exercise map rendering ([maplab/README.md](maplab/README.md)). Two of the lab's regions are taken down on purpose after the grid is ready (`region-lab-09` stopped cleanly, `region-lab-0a` killed): `mise run grid:up` and `grid:dev` run [maplab/take-down.sh](maplab/take-down.sh) after `up --wait`, and a plain `docker compose up` leaves them up. It is for developers and
 small test grids. Grid mode only. The images, the health endpoints and everything behind this file are described in
 [docs/containers.md](../../docs/containers.md); the decisions are in [ADR 0028](../../docs/adr/0028-container-images-health-endpoints-and-kubernetes.md).
 

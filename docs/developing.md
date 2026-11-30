@@ -15,7 +15,7 @@ compiles the C++ server).
 mise run grid:dev          # build, start the grid, wait until it is ready, then watch the build output
 ```
 
-`grid:dev` is `mise run build`, `mise run seed:build` (unless `HALCYON_SEED=0`), then `docker compose -f compose.yaml -f compose.dev.yaml up --wait`, then `docker
+`grid:dev` is `mise run build`, `mise run seed:build` (unless `HALCYON_SEED=0`), then `docker compose -f compose.yaml -f compose.dev.yaml up --wait`, then the map lab's step (`deploy/compose/maplab/take-down.sh` stops `region-lab-09` cleanly and kills `region-lab-0a` after the grid is ready, on purpose; `mise run grid:dev:lab:offline` runs it again, and the two are not watched, so a build does not start them), then `docker
 compose watch`. (`up --wait` and `up --watch` cannot be combined in Compose 5.7, so they are two steps.) When it prints
 that the grid is ready, log in (below). **Ctrl-C stops the watching, not the grid**; `mise run grid:dev:down` stops the
 grid and keeps its database and assets, `mise run grid:dev:reset` stops it and deletes both and the state under
