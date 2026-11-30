@@ -2170,6 +2170,14 @@ namespace Halcyon.Region.Framework.Scenes
                             
                             if ((m_movementflag & (uint) DCF) == 0)
                             {
+                                if (DCF == Dir_ControlFlags.DIR_CONTROL_FLAG_UP)
+                                {
+                                    // The jump key's edge (ADR physics/0009 section 1): the update in which the key goes from up to down. AddNewMovement asks for a climb at the edge and for nothing else.
+                                    // An autopilot of a script's llMoveToTarget still under way is read here, before this update's key ends it.
+                                    m_jumpKeyEdge = true;
+                                    m_jumpKeyEdgeWhileScriptMoved = m_moveToPositionInProgress;
+                                }
+
                                 m_movementflag += (uint)DCF & PrimaryMovements;   // This is an abomination.
                                 update_movementflag = true;
 
@@ -3213,6 +3221,12 @@ namespace Halcyon.Region.Framework.Scenes
                     return "SIT";
                 return m_movementAnimation;
             }
+            else if (PhysicsActor != null && PhysicsActor.IsClimbing && !PhysicsActor.Flying)
+            {
+                // A climb (brief 113) is a jump that goes up a ledge: the character reports itself in the air through it, and in its settle onto the top it touches what it climbed; the jump's pose is held
+                // until the arrival, which UpdateMovementAnimations ends with CLIMB_ENDING_ANIMATION.
+                return "JUMP";
+            }
             else if (m_movementflag != 0)
             {
                 //We're moving
@@ -3436,7 +3450,18 @@ namespace Halcyon.Region.Framework.Scenes
             if (IsInTransit)
                 return;
 
-            string movementAnimation = GetMovementAnimation();
+            string movementAnimation;
+            JoltCharacter arrived = PhysicsActor;
+            if (arrived != null && arrived.TakeClimbArrival())
+            {
+                // The climb ended on its top: the ending animation, held as long as LAND and SOFT_LAND are (a key pressed meanwhile does not cut it short); an abandoned climb sets no arrival and ends as a fall does.
+                m_animPersistUntil = AnimationClock() + (long)(CLIMB_STANDUP_HOLD * TimeSpan.TicksPerSecond);
+                movementAnimation = CLIMB_ENDING_ANIMATION;
+            }
+            else
+            {
+                movementAnimation = GetMovementAnimation();
+            }
             // if we ignore this calculated movementAnimation, we need to also clear m_animPersistUntil
         
             if (movementAnimation == "FALLDOWN" && m_allowFalling == false)
@@ -3505,6 +3530,90 @@ namespace Halcyon.Region.Framework.Scenes
         }
 
         /// <summary>
+        /// The animation that ends a climb (ADR physics/0009 section 6, the owner's answer 1): the viewer's built-in "Standing Up" that Second Life plays after a hard landing. One place: the owner is measuring Second Life's
+        /// fall-landing sequence and may change it, and a first-party climb animation replaces it in 10.x.
+        /// </summary>
+        internal const string CLIMB_ENDING_ANIMATION = "STANDUP";
+
+        /// <summary>How long the ending animation is held, in seconds: the second LAND and SOFT_LAND are held for (a tunable guess; the animation's own length is the viewer's).</summary>
+        internal const float CLIMB_STANDUP_HOLD = 1.0f;
+
+        /// <summary>How far ahead of the avatar's axis the land under a climb is tested: the destination's far side, x_d + r at most (0.665 + 0.2, ADR physics/0009 section 5).</summary>
+        private const float CLIMB_FOOTPRINT_AHEAD = 0.87f;
+
+        /// <summary>How far to each side of the axis the land under a climb is tested: the capsule's radius.</summary>
+        private const float CLIMB_FOOTPRINT_SIDE = 0.2f;
+
+        /// <summary>A climb is refused when its footprint is this close to a region's edge, in metres (with or without a neighbour): a climb never crosses.</summary>
+        private const float CLIMB_EDGE_MARGIN = 0.5f;
+
+        /// <summary>The update that put the jump key down is being applied (set at the key's edge, taken by <see cref="AddNewMovement"/>).</summary>
+        private volatile bool m_jumpKeyEdge;
+
+        /// <summary>The autopilot of a script's llMoveToTarget was under way at the key's edge (the key ends it, the climb must not start from it).</summary>
+        private volatile bool m_jumpKeyEdgeWhileScriptMoved;
+
+        /// <summary>
+        /// Whether the presence lets a jump key's edge be a climb (ADR physics/0009 section 1, the presence's conditions): a root agent that is not a bot, not in transit, not sitting, not flying, not held by a script
+        /// (an autopilot or a constant force on it), with movement allowed, and with land it may enter under the climb's footprint and clear of a region's edge. The character decides the rest (it knows what it faces).
+        /// </summary>
+        private bool MayClimb(JoltCharacter pa, Vector3 heading, bool scriptMoved)
+        {
+            if (IsBot || m_isChildAgent || IsInTransit || IsInTransitOnPrim)
+                return false;
+            if (m_posInfo.Parent != null || m_sittingGround || !m_allowMovement)
+                return false;
+            if (pa.Flying || m_forceFly)
+                return false;
+            if (scriptMoved || m_moveToPositionInProgress || pa.ConstantForce != Vector3.Zero)
+                return false;
+            return ClimbFootprintIsOpen(heading);
+        }
+
+        /// <summary>
+        /// The land under a climb (ADR physics/0009 section 5): the bounding box of the rectangle from the avatar's axis to <see cref="CLIMB_FOOTPRINT_AHEAD"/> ahead and <see cref="CLIMB_FOOTPRINT_SIDE"/> to each side. Land is in 4 m
+        /// cells, so every cell the rectangle touches holds a corner of its box: each of the four corners is asked, at the avatar's own height, the question a walk into it would meet (<see cref="Scene.TestBelowHeightLimit"/>:
+        /// a ban, an access list, a group-only parcel), and a corner within <see cref="CLIMB_EDGE_MARGIN"/> of a region's edge refuses the climb. Conservative, and it needs no round trip from the physics thread.
+        /// </summary>
+        private bool ClimbFootprintIsOpen(Vector3 heading)
+        {
+            Vector3 position = AbsolutePosition;
+            Vector3 side = new Vector3(-heading.Y, heading.X, 0f);
+            float minX = float.MaxValue, minY = float.MaxValue, maxX = float.MinValue, maxY = float.MinValue;
+            foreach (float ahead in new[] { 0f, CLIMB_FOOTPRINT_AHEAD })
+            {
+                foreach (float across in new[] { -CLIMB_FOOTPRINT_SIDE, CLIMB_FOOTPRINT_SIDE })
+                {
+                    float x = position.X + heading.X * ahead + side.X * across;
+                    float y = position.Y + heading.Y * ahead + side.Y * across;
+                    minX = Math.Min(minX, x);
+                    maxX = Math.Max(maxX, x);
+                    minY = Math.Min(minY, y);
+                    maxY = Math.Max(maxY, y);
+                }
+            }
+
+            float edge = (float)Constants.RegionSize - CLIMB_EDGE_MARGIN;
+            if (minX < CLIMB_EDGE_MARGIN || minY < CLIMB_EDGE_MARGIN || maxX > edge || maxY > edge)
+                return false;
+
+            ILandChannel land = m_scene.LandChannel;
+            if (land == null)
+                return true;
+            foreach (float x in new[] { minX, maxX })
+            {
+                foreach (float y in new[] { minY, maxY })
+                {
+                    ILandObject parcel = land.GetLandObject(x, y);
+                    if (parcel != null && m_scene.TestBelowHeightLimit(UUID, new Vector3(x, y, position.Z), parcel, out float _, out ParcelPropertiesStatus _))
+                        return false;
+                }
+            }
+
+            return true;
+        }
+
+        /// <summary>
         /// What a movement asks of the physics character (ADR physics/0007 item 8): the target velocity and a jump's take-off speed. Walking is sqrt(0.25 g L) for the avatar's hip height L (the character
         /// runs at twice that), flying the constant 15.36 m/s, both times a bot's speed modifier as the old walk was; a jump is a take-off speed of sqrt(2 g x 0.5 L) of its own, asked for when the key is down
         /// on the ground (or a bot is told to jump), and no vertical target is held: a walker's target is along the ground. The direction is the heading of the rotation (its yaw alone: the pitch and roll of a viewer's
@@ -3554,9 +3663,14 @@ namespace Halcyon.Region.Framework.Scenes
             bool flying = pa != null && pa.Flying;
             bool onGround = pa != null && !pa.Flying && pa.IsColliding;
             Vector3 direc = GaitTarget(vec, rotation, flying, onGround, out float jumpSpeed);
+            bool keyEdge = m_jumpKeyEdge;
+            bool scriptMoved = m_jumpKeyEdgeWhileScriptMoved;
+            m_jumpKeyEdge = false;
+            m_jumpKeyEdgeWhileScriptMoved = false;
             if (pa != null && jumpSpeed > 0f)
             {
-                pa.Jump(jumpSpeed);
+                // brief 113: the jump key's edge at a ledge is a climb when everything the presence checks allows it, and the jump of brief 112 everywhere else (the character says which, as it knows what it faces)
+                pa.JumpOrClimb(jumpSpeed, HeadingOf(rotation), keyEdge && MayClimb(pa, HeadingOf(rotation), scriptMoved));
                 m_animPersistUntil = 0;    // abort any timed animation
                 if (m_movementAnimation != "JUMP")
                     TrySetMovementAnimation("PREJUMP");

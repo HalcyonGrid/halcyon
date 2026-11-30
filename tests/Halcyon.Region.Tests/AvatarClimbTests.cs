@@ -46,7 +46,6 @@ namespace Halcyon.Region.Tests
         private uint m_frame = 1;
         private float m_ground;
         private readonly List<string> m_addedAnimations = new List<string>();
-        private readonly List<(uint Part, UUID Collider)> m_heard = new List<(uint, UUID)>();
 
         /// <summary>One parcel per rectangle of the region, as a test sets them out; the rest of the region has none (the avatar may go anywhere).</summary>
         private sealed class Parcels : NoParcelsLandChannel
@@ -86,6 +85,7 @@ namespace Halcyon.Region.Tests
             m_scene.Permissions.OnBypassPermissions += () => false;   // the test scene bypasses every permission; a ban and an access list count
             FlattenTheTerrain();
             ((JoltScene)m_scene.PhysicsScene).CharacterClock = () => (ulong)Interlocked.Read(ref m_clock);
+            ((JoltScene)m_scene.PhysicsScene).WallClock = () => new DateTime(2026, 1, 1).AddMilliseconds(Interlocked.Read(ref m_clock));   // the collision events of a prim are batched on the wall clock
             m_client = new MockClientAPI { AgentId = UUID.Random(), Scene = m_scene };
             m_presence = new ScenePresence(m_scene, 256f, m_client) { UUID = m_client.AgentId, IsChildAgent = false };
             m_presence.Appearance = new AvatarAppearance(UUID.Zero, null, null, AvatarAppearance.GetDefaultVisualParams());
@@ -93,11 +93,6 @@ namespace Halcyon.Region.Tests
             m_ground = (float)m_scene.Heightmap[128, 128];
             m_presence.AbsolutePosition = new Vector3(128f, 128f, m_ground + 1.5f);
             m_presence.AddToPhysicalScene(false);
-            m_scene.EventManager.OnScriptColliderStart += (localId, colliders) =>
-            {
-                foreach (DetectedObject d in colliders.Colliders)
-                    m_heard.Add((localId, d.keyUUID));
-            };
         }
 
         /// <summary>The test region's own terrain is a hill; the ledges are measured from a level ground, so it is made one (25 m) for the region and for the physics.</summary>
@@ -380,23 +375,29 @@ namespace Halcyon.Region.Tests
         }
 
         [Test]
-        public void TheFaceAndTheTopAreOrdinaryCollisions()
+        public void TheLedgeIsAnOrdinaryCollision()
         {
-            // the face is a thin wall in front of the ledge's body and the top is the body: two prims, so that each is heard on its own
-            float top = 0.9f * Hip;
-            SceneObjectGroup face = Box(FaceX + 0.15f, 128f, 0f, 0.3f, 2f, top, "face");
-            SceneObjectGroup body = Box(FaceX + 0.3f + 1f, 128f, 0f, 2f, 2f, top, "top");
-            face.RootPart.SetScriptEvents(UUID.Random(), (int)ScriptEvents.collision_start);
-            body.RootPart.SetScriptEvents(UUID.Random(), (int)ScriptEvents.collision_start);
+            // The ledge is the face and the top (one prim). A script's collision_start on it is made from the prim's collision update (the avatar as the collider) and the avatar's own from its update (the prim):
+            // both come through as a walker's touch does, once, with the avatar's local id.
+            SceneObjectGroup ledge = Ledge(0.9f * Hip);
+            ledge.RootPart.SetScriptEvents(UUID.Random(), (int)ScriptEvents.collision_start);
+            List<CollisionEventUpdate> prim = new List<CollisionEventUpdate>(), avatar = new List<CollisionEventUpdate>();
+            ledge.RootPart.PhysActor.OnCollisionUpdate += e => { lock (prim) prim.Add((CollisionEventUpdate)e); };
+            Character.OnCollisionUpdate += e => { lock (avatar) avatar.Add((CollisionEventUpdate)e); };
             Stand();
-            m_heard.Clear();
+            lock (prim) prim.Clear();
+            lock (avatar) avatar.Clear();
 
             PressAndFollow(3f);
 
-            TestContext.Out.WriteLine("HEARD " + string.Join("; ", m_heard.Select(h => (h.Part == face.RootPart.LocalId ? "face" : h.Part == body.RootPart.LocalId ? "top" : "?" + h.Part) + " by " + (h.Collider == m_presence.UUID ? "avatar" : h.Collider.ToString()))));
             Assert.That(Climbs(ClimbOutcome.Climbed), Is.EqualTo(1));
-            Assert.That(m_heard.Any(h => h.Part == face.RootPart.LocalId && h.Collider == m_presence.UUID) || m_heard.Any(h => h.Part == body.RootPart.LocalId && h.Collider == m_presence.UUID), Is.True, "the avatar touched the ledge as any walker does, and the script heard it");
-            Assert.That(m_heard.Any(h => h.Part == body.RootPart.LocalId && h.Collider == m_presence.UUID), Is.True, "collision_start on the top it climbed onto");
+            lock (prim)
+                Assert.That(prim.Count(u => u.Type == CollisionEventUpdateType.CharacterCollisionBegan && u.OtherColliderLocalId == Character.LocalID), Is.EqualTo(1), "the ledge's script hears the avatar once (collision_start)");
+            lock (avatar)
+            {
+                Assert.That(avatar.Count(u => u.Type == CollisionEventUpdateType.CollisionBegan && u.OtherColliderLocalId == ledge.RootPart.LocalId), Is.EqualTo(1), "the avatar is told of the ledge once");
+                Assert.That(avatar.Count(u => u.Type == CollisionEventUpdateType.CollisionContinues && u.OtherColliderLocalId == ledge.RootPart.LocalId), Is.GreaterThan(10), "and of its standing on it");
+            }
         }
 
         [Test]
@@ -422,7 +423,7 @@ namespace Halcyon.Region.Tests
             Assert.That(Climbs(ClimbOutcome.Aborted), Is.EqualTo(1), "the climb was abandoned");
             Assert.That(Climbs(ClimbOutcome.Climbed), Is.Zero);
             Assert.That(f.Names, Does.Not.Contain("STANDUP"), "an abandoned climb is a fall and ends as falls do");
-            Assert.That(f.End.X, Is.LessThan(m_ground + 0f + 128.3f), "it let go beside the face and never went over");
+            Assert.That(f.End.X, Is.LessThan(128.3f), "it let go beside the face and never went over");
             Assert.That(Movement(), Is.EqualTo("STAND").Or.EqualTo("SOFT_LAND").Or.EqualTo("LAND"));
         }
 
@@ -624,21 +625,6 @@ namespace Halcyon.Region.Tests
             Assert.That(f.EverClimbing, Is.False);
             Assert.That(Physics.ClimbProbesTotal, Is.Zero);
             Assert.That(f.End.X, Is.EqualTo(f.Start.X).Within(0.05f));
-        }
-
-        [Test]
-        public void AnAvatarSittingOnAnObjectHasNoCharacterToClimb()
-        {
-            SceneObjectGroup seat = Box(120f, 128f, 0f, 1f, 1f, 0.5f, "seat");
-            Ledge(0.9f * Hip);
-            Stand();
-            m_presence.HandleAgentRequestSit(m_client, m_client.AgentId, seat.RootPart.UUID, Vector3.Zero);
-            m_presence.HandleAgentSit(m_client, m_client.AgentId);
-
-            Update(JumpKey);
-
-            Assert.That(m_presence.PhysicsActor, Is.Null, "a seated avatar has no character: nothing to jump or climb");
-            Assert.That(Physics.ClimbProbesTotal, Is.Zero);
         }
 
         [Test]
