@@ -623,7 +623,7 @@ namespace Halcyon.Scripting
 
         public void SetMinEventDelay(LibreMetaverse.UUID itemID, double delay)
         {
-            throw new NotImplementedException();
+            _exeScheduler.SetMinEventDelay(itemID, delay);
         }
 
         public int GetStartParameter(LibreMetaverse.UUID itemID)

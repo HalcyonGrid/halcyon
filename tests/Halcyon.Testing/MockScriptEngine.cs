@@ -48,9 +48,12 @@ namespace Halcyon.Testing
             throw new System.NotImplementedException();
         }
 
+        /// <summary>The delays <c>llMinEventDelay</c> handed to the engine, in order, as the engine received them (after the function's own bounds).</summary>
+        public System.Collections.Generic.List<(UUID ItemId, double Delay)> MinEventDelays { get; } = new System.Collections.Generic.List<(UUID, double)>();
+
         public void SetMinEventDelay(UUID itemID, double delay)
         {
-            throw new System.NotImplementedException();
+            MinEventDelays.Add((itemID, delay));
         }
 
         public int GetStartParameter(UUID itemID)

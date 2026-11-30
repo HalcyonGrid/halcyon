@@ -1556,14 +1556,16 @@ namespace Halcyon.Scripting
                     m_host.SetDieAtEdge(false);
             }
 
+            // Both are bits of the root prim's stored object flags, set from any prim's script and only on the script's own object: the region enforces them
+            // (STATUS_RETURN_AT_EDGE: Scene.CheckReturnAtEdge, an object that leaves the world goes back to its owner; STATUS_SANDBOX: SceneObjectGroup.HoldInSandbox).
             if ((status & ScriptBaseClass.STATUS_RETURN_AT_EDGE) == ScriptBaseClass.STATUS_RETURN_AT_EDGE)
             {
-                NotImplemented("llSetStatus - STATUS_RETURN_AT_EDGE");
+                m_host.SetReturnAtEdge(value != 0);
             }
 
             if ((status & ScriptBaseClass.STATUS_SANDBOX) == ScriptBaseClass.STATUS_SANDBOX)
             {
-                NotImplemented("llSetStatus - STATUS_SANDBOX");
+                m_host.SetSandbox(value != 0);
             }
 
             if (statusrotationaxis != 0)
@@ -1660,8 +1662,7 @@ namespace Halcyon.Scripting
                         return 0;
 
                 case ScriptBaseClass.STATUS_RETURN_AT_EDGE:
-                    NotImplemented("llGetStatus - STATUS_RETURN_AT_EDGE");
-                    return 0;
+                    return m_host.GetReturnAtEdge() ? 1 : 0;
 
                 case ScriptBaseClass.STATUS_ROTATE_X:
                     return (int)(1.0f - lockedaxis.X);
@@ -1673,8 +1674,7 @@ namespace Halcyon.Scripting
                     return (int)(1.0f - lockedaxis.Z);
 
                 case ScriptBaseClass.STATUS_SANDBOX:
-                    NotImplemented("llGetStatus - STATUS_SANDBOX");
-                    return 0;
+                    return m_host.GetSandbox() ? 1 : 0;
             }
             return 0;
         }
@@ -3087,44 +3087,88 @@ namespace Halcyon.Scripting
             return src.ToLowerInvariant();
         }
 
-        public int llGiveMoney(string destination, int amount)
+        /// <summary>
+        /// Everything a payment needs before the economy is asked, in one place for <c>llGiveMoney</c>, <c>llTransferLindenDollars</c> and <c>iwGiveMoney</c> (handoff brief 105 batch S1-11, SECURITY). The money is the
+        /// <b>object's owner's</b> and nobody else's: the script must be the owner's own (a script of another avatar dropped into the object is not), the owner must have granted <c>PERMISSION_DEBIT</c> to it,
+        /// and an object deeded to a group cannot pay (a group cannot grant it). The amount is positive and the payee a real, non-null key; 30 attempts in 30 seconds per owner per region that reach the economy
+        /// (<see cref="PaymentRateLimiter"/>). Returns the failure tag a <c>transaction_result</c> carries, or null when the economy may be asked.
+        /// </summary>
+        private string CheckPayment(string who, string destination, int amount, out UUID payer, out UUID payee, out IMoneyModule money)
         {
+            payer = UUID.Zero;
+            payee = UUID.Zero;
+            money = null;
+
             UUID invItemID = InventorySelf();
             if (invItemID == UUID.Zero)
             {
                 LSLError("No item found from which to give money");
-                return 0;
+                return "SERVICE_ERROR";
             }
 
             TaskInventoryItem item;
             lock (m_host.TaskInventory)
             {
-                item = m_host.TaskInventory[invItemID];
+                if (!m_host.TaskInventory.TryGetValue(invItemID, out item))
+                {
+                    LSLError("No item found from which to give money");
+                    return "SERVICE_ERROR";
+                }
             }
 
-            if (!CheckRuntimePerms(item, item.OwnerID, ScriptBaseClass.PERMISSION_DEBIT))
+            SceneObjectPart root = m_host.ParentGroup.RootPart;
+            UUID owner = root.OwnerID;
+            if (owner == root.GroupID || item.OwnerID != owner || !CheckRuntimePerms(item, owner, ScriptBaseClass.PERMISSION_DEBIT))
             {
                 LSLError("No permissions to give money");
-                return 0;
+                return "MISSING_PERMISSION_DEBIT";
             }
 
-            UUID toID = new UUID();
-            if (!UUID.TryParse(destination, out toID))
+            if (!UUID.TryParse(destination, out payee) || payee == UUID.Zero)
             {
-                LSLError("Bad key in llGiveMoney");
-                return 0;
+                LSLError("Bad key in " + who);
+                return "INVALID_DESTINATION";
             }
 
-            IMoneyModule money = World.RequestModuleInterface<IMoneyModule>();
+            if (amount <= 0)
+                return "INVALID_AMOUNT";
+
+            money = World.RequestModuleInterface<IMoneyModule>();
             if (money == null)
+                return "SERVICE_ERROR";   // no economy at all: the documented failure, not a shout
+
+            if (!PaymentRateLimiter.TryAcquire(World.RegionInfo.RegionID, owner, out bool announce))
             {
-                NotImplemented("llGiveMoney");
-                return 0;
+                if (announce)
+                    LSLError(who + ": more than " + PaymentRateLimiter.MaxPayments + " payments in " + PaymentRateLimiter.WindowSeconds + " seconds from this owner in this region; payments stop until the rate drops");
+                return "THROTTLED";
             }
 
-            string reason;
-            string transactionID = money.ObjectGiveMoney(m_host.ParentGroup.RootPart.UUID, m_host.ParentGroup.RootPart.OwnerID, toID, amount, out reason);
-            return String.IsNullOrEmpty(transactionID) ? 0 : 1;
+            payer = owner;
+            return null;
+        }
+
+        /// <summary>Asks the economy. The turn the owner took in <see cref="CheckPayment"/> is spent whatever the economy answers: every attempt that reaches it is a call into a database, and a script looping on refused payments must not make unlimited ones.</summary>
+        private string Pay(IMoneyModule money, UUID payer, UUID payee, int amount, out string reason)
+        {
+            return money.ObjectGiveMoney(m_host.ParentGroup.RootPart.UUID, payer, payee, amount, out reason);
+        }
+
+        public int llGiveMoney(string destination, int amount)
+        {
+            if (CheckPayment("llGiveMoney", destination, amount, out UUID payer, out UUID payee, out IMoneyModule money) != null)
+                return 0;
+
+            try
+            {
+                string transactionID = Pay(money, payer, payee, amount, out string reason);
+                return String.IsNullOrEmpty(transactionID) ? 0 : 1;
+            }
+            catch (Exception e)
+            {
+                m_log.ErrorFormat("[SCRIPT]: llGiveMoney exception: {0}", e.ToString());
+                return 0;
+            }
         }
 
         // If sendEvent is true, returns the transaction_result event key, event has error status.
@@ -3133,55 +3177,25 @@ namespace Halcyon.Scripting
         {
             UUID eventID = UUID.Random();           // transaction_result event key
             string transactionID = String.Empty;    // actual currency transaction ID
-            UUID invItemID = InventorySelf();
             int success = 0;
             string data = String.Empty;
             try
             {
-                if (invItemID == UUID.Zero)
+                string failure = CheckPayment(sendEvent ? "llTransferLindenDollars" : "iwGiveMoney", destination, amount, out UUID payer, out UUID payee, out IMoneyModule money);
+                if (failure != null)
                 {
-                    LSLError("No item found from which to give money");
-                    data = "SERVICE_ERROR";
-                    return sendEvent ? eventID.ToString() : data;
-                }
-
-                TaskInventoryItem item;
-                lock (m_host.TaskInventory)
-                {
-                    item = m_host.TaskInventory[invItemID];
-                }
-
-                if (!CheckRuntimePerms(item, item.OwnerID, ScriptBaseClass.PERMISSION_DEBIT))
-                {
-                    LSLError("No permissions to give money");
-                    data = "MISSING_PERMISSION_DEBIT";
-                    return sendEvent ? eventID.ToString() : data;
-                }
-
-                UUID toID = new UUID();
-                if (!UUID.TryParse(destination, out toID))
-                {
-                    LSLError("Bad key in llGiveMoney");
-                    data = "INVALID_DESTINATION";
-                    return sendEvent ? eventID.ToString() : data;
-                }
-
-                IMoneyModule money = World.RequestModuleInterface<IMoneyModule>();
-                if (money == null)
-                {
-                    NotImplemented("llGiveMoney");
-                    data = "SERVICE_ERROR";
+                    data = failure;
                     return sendEvent ? eventID.ToString() : data;
                 }
 
                 string reason;
-                transactionID = money.ObjectGiveMoney(m_host.ParentGroup.RootPart.UUID, m_host.ParentGroup.RootPart.OwnerID, toID, amount, out reason);
+                transactionID = Pay(money, payer, payee, amount, out reason);
                 success = String.IsNullOrEmpty(transactionID) ? 0 : 1;
                 if (success != 0)
                     data = String.Format("{0},{1}", transactionID, amount);
                 else
-                    data = reason;
-                return sendEvent ? eventID.ToString() : transactionID;
+                    data = String.IsNullOrEmpty(reason) ? "SERVICE_ERROR" : reason;
+                return sendEvent ? eventID.ToString() : (success != 0 ? transactionID : data);
             }
             catch (Exception e)
             {
@@ -4142,16 +4156,9 @@ namespace Halcyon.Scripting
 
         public void llMinEventDelay(float delay)
         {
-            
-            try
-            {
-                m_ScriptEngine.SetMinEventDelay(m_itemID, delay);
-            }
-            catch (NotImplementedException)
-            {
-                // Currently not implemented in DotNetEngine only XEngine
-                NotImplemented("llMinEventDelay");
-            }
+            // A floor on how often this script's events are handled (EventDelayGate). The value a script may ask for is held to 0 .. MinEventDelay.MaxSeconds: not a number, negative and infinity are
+            // not a request a script can make, and a delay only ever removes work, so no value can starve the region or another script.
+            m_ScriptEngine.SetMinEventDelay(m_itemID, MinEventDelay.Clamp(delay));
         }
 
         /// <summary>
@@ -4645,6 +4652,13 @@ namespace Halcyon.Scripting
                 }
             }
 
+            // PERMISSION_DEBIT moves the owner's money: only the object's owner can grant it, and a group cannot. A request for it from anyone else is asked without it; a request for nothing else is refused.
+            if ((perm & ScriptBaseClass.PERMISSION_DEBIT) != 0 && agentID != UUID.Zero && !MayGrantDebit(agentID))
+            {
+                ScriptShoutError("llRequestPermissions: PERMISSION_DEBIT can only be granted by the object's owner");
+                perm &= ~ScriptBaseClass.PERMISSION_DEBIT;
+            }
+
             if (agentID == UUID.Zero || perm == 0) // Releasing permissions
             {
                 ReleaseControlsInternal(false, true, false, false);
@@ -4706,8 +4720,18 @@ namespace Halcyon.Scripting
                 m_waitingForScriptAnswer = presence.ControllingClient;
             }
 
+            m_requestedPerms = perm;   // what the answer may hold: the viewer's answer is data, not a grant
             presence.ControllingClient.SendScriptQuestion(
                 m_host.UUID, m_host.ParentGroup.RootPart.Name, ownerName, invItemID, perm);
+        }
+
+        private int m_requestedPerms;
+
+        /// <summary>May this avatar grant a script of this object PERMISSION_DEBIT? Only the object's owner, and a group never (a deeded object cannot pay).</summary>
+        private bool MayGrantDebit(UUID agentID)
+        {
+            SceneObjectPart root = m_host.ParentGroup.RootPart;
+            return agentID == root.OwnerID && root.OwnerID != root.GroupID;
         }
 
         private void ClearWaitingForScriptAnswer(IClientAPI client)
@@ -4731,6 +4755,12 @@ namespace Halcyon.Scripting
                 return;
 
             ClearWaitingForScriptAnswer(client);
+
+            // The answer holds nothing that was not asked for, and no debit permission unless the owner gave it.
+            answer &= m_requestedPerms;
+            m_requestedPerms = 0;
+            if (!MayGrantDebit(client.AgentId))
+                answer &= ~ScriptBaseClass.PERMISSION_DEBIT;
 
             UUID invItemID = InventorySelf();
             if (invItemID == UUID.Zero)
@@ -8706,10 +8736,6 @@ namespace Halcyon.Scripting
                 {
                     m_host.ParentGroup.RootPart.SetVehicleFlags((VehicleFlags)flags);
                 }
-
-                // Not implemented
-                if ((flags & (int)VehicleFlags.CameraDecoupled) != 0)
-                    LSLError("VEHICLE_FLAG_CAMERA_DECOUPLED is not implemented.");
             }
         }
 
@@ -11993,8 +12019,7 @@ namespace Halcyon.Scripting
                 switch (code)
                 {
                     case ScriptBaseClass.PRIM_MEDIA_ALT_IMAGE_ENABLE:
-                        // Not implemented
-                        res.Add((int)0);
+                        res.Add(me.EnableAlternativeImage ? ScriptBaseClass.TRUE : ScriptBaseClass.FALSE);
                         break;
 
                     case ScriptBaseClass.PRIM_MEDIA_CONTROLS:
@@ -13229,6 +13254,8 @@ namespace Halcyon.Scripting
 
             for (int i = 0; i < commandList.Data.Length; i++)
             {
+                if (!(commandList.Data[i] is int))
+                    continue;   // a command is an integer; an entry of another type is skipped (it used to read as 0, which is STOP)
                 ParcelMediaCommandEnum command = (ParcelMediaCommandEnum)commandList.GetLSLIntegerItem(i);
                 switch (command)
                 {
@@ -13366,7 +13393,8 @@ namespace Halcyon.Scripting
                         break;
 
                     default:
-                        NotImplemented("llParcelMediaCommandList parameter not supported yet: " + Enum.Parse(typeof(ParcelMediaCommandEnum), commandList.Data[i].ToString()).ToString());
+                        // A number nobody documented: skipped, as a list entry the function has no case for. Not a shout per entry (a script's list is its own and may be long),
+                        // and never a parse of the script's own value. PARCEL_MEDIA_COMMAND_LOOP_SET (13) is batch S1-5's, with its constant and the parcel field it sets.
                         break;
                 }//end switch
             }//end for
@@ -13472,7 +13500,7 @@ namespace Halcyon.Scripting
             for (int i = 0; i < aList.Data.Length; i++)
             {
 
-                if (aList.Data[i] != null)
+                if (aList.Data[i] is int)
                 {
                     switch ((ParcelMediaCommandEnum)aList.GetLSLIntegerItem(i))
                     {
@@ -13493,9 +13521,7 @@ namespace Halcyon.Scripting
                             list.Add(World.GetLandData(m_host.AbsolutePosition.X, m_host.AbsolutePosition.Y).MediaHeight);
                             break;
                         default:
-                            ParcelMediaCommandEnum mediaCommandEnum = ParcelMediaCommandEnum.Url;
-                            NotImplemented("llParcelMediaQuery parameter do not supported yet: " + Enum.Parse(mediaCommandEnum.GetType(), aList.Data[i].ToString()).ToString());
-                            break;
+                            break;   // a command the query does not answer (the wiki documents TEXTURE, URL, TYPE, SIZE, DESC and LOOP_SET): nothing is added for it
                     }
 
                 }

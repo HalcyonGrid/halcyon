@@ -656,6 +656,71 @@ namespace Halcyon.Region.Framework.Scenes
             return true;
         }
 
+        /// <summary>How far from where it started a sandboxed object (STATUS_SANDBOX) may go, in metres.</summary>
+        public const float SandboxRadius = 10f;
+
+        // The centre of the sandbox. Runtime only: the flag is stored (PrimFlags.Sandbox) and the centre is where the object is when the flag is set, or, for an object loaded with the flag, where it is the first time
+        // anything moves it. A float cell in a lock-free pair is not needed: a position is set from one thread at a time for one object (the script thread, or the physics thread for a physical one).
+        private Vector3 m_sandboxCentre;
+        private bool m_hasSandboxCentre;
+
+        public void SetSandboxCentre()
+        {
+            if (m_rootPart == null)
+                return;
+            m_sandboxCentre = m_rootPart.GroupPositionNoUpdate;
+            m_hasSandboxCentre = true;
+        }
+
+        public void ClearSandboxCentre()
+        {
+            m_hasSandboxCentre = false;
+        }
+
+        /// <summary>
+        /// STATUS_SANDBOX: where an object that is asked to go to <paramref name="val"/> may go. Within <see cref="SandboxRadius"/> of the centre and inside the region (so it never starts a crossing); a position that is
+        /// not a number is taken as the centre's own coordinate. A physical object that the physics engine carried out of the sandbox is put back at the held point and stopped.
+        /// </summary>
+        public Vector3 HoldInSandbox(Vector3 val, bool physicsTriggered)
+        {
+            if (!m_hasSandboxCentre)
+            {
+                m_sandboxCentre = m_rootPart.GroupPositionNoUpdate;   // an object loaded with the flag: the centre is where it stands when it first moves
+                m_hasSandboxCentre = true;
+            }
+
+            Vector3 centre = m_sandboxCentre;
+            float x = float.IsFinite(val.X) ? val.X : centre.X;
+            float y = float.IsFinite(val.Y) ? val.Y : centre.Y;
+            float z = float.IsFinite(val.Z) ? val.Z : centre.Z;
+            Vector3 held = new Vector3(x, y, z);
+
+            Vector3 offset = held - centre;
+            float length = offset.Length();
+            if (length > SandboxRadius)
+                held = centre + offset * (SandboxRadius / length);
+            Util.ForceValidRegionXYZ(ref held);
+
+            if (physicsTriggered && held != val)
+            {
+                JoltPrim physActor = m_rootPart.PhysActor;
+                if (physActor != null)
+                {
+                    physActor.Position = held;                       // the body goes back to the held point and stops, rather than going on to where it was carried
+                    physActor.SetVelocity(Vector3.Zero, false);
+                }
+            }
+            return held;
+        }
+
+        private int m_returnAtEdgeQueued;
+
+        /// <summary>True once for a group: the first time the edge of the world asks for it to be returned (STATUS_RETURN_AT_EDGE), so a body pushed against the edge on every frame is returned once.</summary>
+        internal bool TakeReturnAtEdgeTurn()
+        {
+            return Interlocked.CompareExchange(ref m_returnAtEdgeQueued, 1, 0) == 0;
+        }
+
         public void SetAbsolutePosition(Vector3 val, bool physicsTriggered)
         {
             if (m_scene == null)
@@ -675,6 +740,9 @@ namespace Halcyon.Region.Framework.Scenes
                 m_rootPart.SetGroupPosition(val, false, physicsTriggered);
                 return;
             }
+
+            if ((m_rootPart.Flags & PrimFlags.Sandbox) != 0)
+                val = HoldInSandbox(val, physicsTriggered);   // never beyond the sandbox, never out of the region
 
             if (physicsTriggered &&
                 (val.Z < Halcyon.Region.Framework.Scenes.Scene.NEGATIVE_OFFWORLD_Z ||
@@ -848,11 +916,22 @@ namespace Halcyon.Region.Framework.Scenes
 
         private void TestForAndBeginCrossing(Vector3 val, bool physicsTriggered)
         {
+            // STATUS_RETURN_AT_EDGE: the border of the region is the edge, whether or not a region waits beyond it (as Second Life's objects that die at the edge die at any border they reach). The object is put
+            // back inside the region and returned to its owner instead of crossing; its riders are let go in this region (no transit starts). STATUS_DIE_AT_EDGE comes first: delete and do not return.
+            if (!IsAttachment && (RootPart.Flags & PrimFlags.ReturnAtEdge) != 0)
+            {
+                ForcePositionInRegion();
+                Scene.CheckDieAtEdge(this);
+                Scene.CheckReturnAtEdge(this);
+                return;
+            }
+
             SimpleRegionInfo destRegion = this.Scene.GetNeighborAtPosition(val.X, val.Y);
             if (destRegion == null)
             {
                 ForcePositionInRegion();
                 Scene.CheckDieAtEdge(this);
+                Scene.CheckReturnAtEdge(this);
                 return;
             }
 

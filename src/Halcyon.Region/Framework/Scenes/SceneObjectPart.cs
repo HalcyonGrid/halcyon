@@ -2583,6 +2583,58 @@ namespace Halcyon.Region.Framework.Scenes
             return m_parentGroup.RootPart.DIE_AT_EDGE;
         }
 
+        /// <summary>
+        /// STATUS_RETURN_AT_EDGE: the object is returned to its owner when it leaves the world. A bit of the root prim's stored object flags (<see cref="PrimFlags.ReturnAtEdge"/>), so a stored object carries
+        /// it with no column of its own, and the object's own prim holds it whichever prim's script asks (as <see cref="GetDieAtEdge"/>).
+        /// </summary>
+        public bool GetReturnAtEdge()
+        {
+            if (m_parentGroup == null || m_parentGroup.IsDeleted)
+                return false;
+            return (m_parentGroup.RootPart._flags & PrimFlags.ReturnAtEdge) != 0;
+        }
+
+        public void SetReturnAtEdge(bool on)
+        {
+            if (m_parentGroup == null || m_parentGroup.IsDeleted)
+                return;
+            SetRootStatusFlag(PrimFlags.ReturnAtEdge, on);
+        }
+
+        /// <summary>
+        /// STATUS_SANDBOX: the object is kept within 10 m of where it was when the flag was set, and in its region (<see cref="SceneObjectGroup.HoldInSandbox"/>). A bit of the root prim's stored object flags
+        /// (<see cref="PrimFlags.Sandbox"/>). Turning it on makes the object's position now the centre of the sandbox.
+        /// </summary>
+        public bool GetSandbox()
+        {
+            if (m_parentGroup == null || m_parentGroup.IsDeleted)
+                return false;
+            return (m_parentGroup.RootPart._flags & PrimFlags.Sandbox) != 0;
+        }
+
+        public void SetSandbox(bool on)
+        {
+            if (m_parentGroup == null || m_parentGroup.IsDeleted)
+                return;
+            SetRootStatusFlag(PrimFlags.Sandbox, on);
+            if (on)
+                m_parentGroup.SetSandboxCentre();
+            else
+                m_parentGroup.ClearSandboxCentre();
+        }
+
+        private void SetRootStatusFlag(PrimFlags flag, bool on)
+        {
+            SceneObjectPart root = m_parentGroup.RootPart;
+            PrimFlags before = root._flags;
+            if (on)
+                root._flags |= flag;
+            else
+                root._flags &= ~flag;
+            if (root._flags != before)
+                m_parentGroup.HasGroupChanged = true;   // the flag is stored: the object is saved with it
+        }
+
         /// <summary>STATUS_BLOCK_GRAB: this prim cannot be grabbed (kept in this prim's own body properties).</summary>
         public bool GetBlockGrab()
         {
@@ -2616,7 +2668,34 @@ namespace Halcyon.Region.Framework.Scenes
 
         public PrimFlags GetEffectiveObjectFlags()
         {
-            return _flags | LocalFlags;
+            PrimFlags flags = _flags | LocalFlags;
+            if (VehicleCameraDecoupled)
+                flags |= PrimFlags.CameraDecoupled;   // sent to the viewer, never stored (the vehicle's own flags are what is stored)
+            return flags;
+        }
+
+        // VEHICLE_FLAG_CAMERA_DECOUPLED: -1 until a script says (the physics body's stored vehicle flags are then the answer), then 0 or 1. Runtime state; llSetVehicleFlags and llRemoveVehicleFlags keep it.
+        private int m_vehicleCameraDecoupled = -1;
+
+        /// <summary>Whether the viewer is told to decouple a seated avatar's mouselook camera from this vehicle's rotation: <c>VEHICLE_FLAG_CAMERA_DECOUPLED</c>, which has no server-side consequence.</summary>
+        public bool VehicleCameraDecoupled
+        {
+            get
+            {
+                int known = Volatile.Read(ref m_vehicleCameraDecoupled);
+                if (known >= 0)
+                    return known != 0;
+                JoltPrim physActor = PhysActor;
+                return physActor != null && physActor.VehicleCameraDecoupled;
+            }
+        }
+
+        private void SetVehicleCameraDecoupled(bool on)
+        {
+            bool before = VehicleCameraDecoupled;
+            Volatile.Write(ref m_vehicleCameraDecoupled, on ? 1 : 0);
+            if (on != before)
+                ScheduleFullUpdate(PrimUpdateFlags.FindBest);   // the bit rides on the object update
         }
 
         public Vector3 GetGeometricCenter()
@@ -3779,6 +3858,9 @@ namespace Halcyon.Region.Framework.Scenes
 
         public void SetVehicleType(Physics.Manager.Vehicle.VehicleType type)
         {
+            // A vehicle type puts the vehicle's flags back to the type's own, which have no camera flag.
+            if (m_parentGroup != null && this == m_parentGroup.RootPart)
+                SetVehicleCameraDecoupled(false);
             JoltPrim physActor = PhysActor;
             if (physActor != null)
             {
@@ -3815,6 +3897,8 @@ namespace Halcyon.Region.Framework.Scenes
 
         public void SetVehicleFlags(Physics.Manager.Vehicle.VehicleFlags vehicleFlags)
         {
+            if ((vehicleFlags & Physics.Manager.Vehicle.VehicleFlags.CameraDecoupled) != 0)
+                SetVehicleCameraDecoupled(true);
             JoltPrim physActor = PhysActor;
             if (physActor != null)
             {
@@ -3824,6 +3908,8 @@ namespace Halcyon.Region.Framework.Scenes
 
         public void RemoveVehicleFlags(Physics.Manager.Vehicle.VehicleFlags vehicleFlags)
         {
+            if ((vehicleFlags & Physics.Manager.Vehicle.VehicleFlags.CameraDecoupled) != 0)
+                SetVehicleCameraDecoupled(false);
             JoltPrim physActor = PhysActor;
             if (physActor != null)
             {

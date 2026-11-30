@@ -4086,6 +4086,16 @@ namespace Halcyon.Physics
             );
         }
 
+        /// <summary>Whether the vehicle's flags (stored with the body) hold <c>VEHICLE_FLAG_CAMERA_DECOUPLED</c>: the viewer is told, the physics does nothing with it.</summary>
+        public bool VehicleCameraDecoupled
+        {
+            get
+            {
+                Vehicle.VehicleProperties vehicle = _properties?.VehicleProps;
+                return vehicle != null && (vehicle.Flags & VehicleFlags.CameraDecoupled) != 0;
+            }
+        }
+
         public void SetVehicleFlags(VehicleFlags flags)
         {
             _scene.QueueCommand(

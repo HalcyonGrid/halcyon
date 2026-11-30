@@ -293,6 +293,15 @@ namespace Halcyon.Scripting
         /// </summary>
         /// <param name="itemId"></param>
         /// <param name="eventInfo"></param>
+        /// <summary>The floors <c>llMinEventDelay</c> set: only a script that asked for one has an entry (handoff brief 105 batch S1-11).</summary>
+        private readonly EventDelayGate _eventDelays = new EventDelayGate(() => (long)Halcyon.Framework.Util.GetLongTickCount());
+
+        /// <summary>llMinEventDelay: a floor, in seconds, on how often this script's events are handled; 0 takes it away.</summary>
+        public void SetMinEventDelay(UUID itemId, double seconds)
+        {
+            _eventDelays.Set(itemId, seconds);
+        }
+
         public void PostEvent(UUID itemId, Halcyon.Phlox.VM.PostedEvent eventInfo)
         {
             lock (_pendingEvents)
@@ -1218,6 +1227,10 @@ namespace Halcyon.Scripting
                         }
                     }
 
+                    //llMinEventDelay: an event sooner than the script's floor after the last handled one is lost
+                    if (!_eventDelays.Admit(pendingEvt.ItemId, pendingEvt.EventInfo.EventType))
+                        continue;
+
                     //transitioning here seems wrong, but a state entry event means the script must already
                     //be in wait
                     Halcyon.Phlox.VM.EventInfo eventCallInfo = DoStateTransitionAndFindEventHandler(pendingEvt.EventInfo, script);
@@ -1548,6 +1561,9 @@ namespace Halcyon.Scripting
                 //remove all pending events
                 UnregisterScriptFromNotifications(script);
 
+                //a reset script has asked for no floor on its events
+                _eventDelays.Remove(resetId);
+
                 script.Reset();
                 script.SetScriptEventFlags();
 
@@ -1773,6 +1789,7 @@ namespace Halcyon.Scripting
 
                 //finally remove from all scripts
                 _allScripts.Remove(itemId);
+                _eventDelays.Remove(itemId);
             }
             else
             {

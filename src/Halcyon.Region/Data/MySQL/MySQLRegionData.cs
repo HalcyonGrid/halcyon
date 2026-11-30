@@ -2282,8 +2282,11 @@ namespace Halcyon.Data.MySQL
             cmd.Parameters.AddValue("groupPermissions" + numString, taskItem.GroupPermissions);
             cmd.Parameters.AddValue("flags" + numString, taskItem.Flags);
 
+            // One bit and no granter is stored, and a row read back names the item's owner as the granter: so the bit is written only for a grant the owner made. A script may ask any avatar for the
+            // debit permission; written for a stranger's grant, it would read back after a restart as the owner's own and the script would pay from the owner's account with no question asked.
+            // (The column and its meaning are unchanged: this writes less, never more.)
             int debitOwner = 0;
-            if ((taskItem.PermsMask & PERMISSION_DEBIT) != 0)
+            if ((taskItem.PermsMask & PERMISSION_DEBIT) != 0 && taskItem.PermsGranter == taskItem.OwnerID && taskItem.PermsGranter != UUID.Zero)
             {
                 debitOwner = 1;
             }
