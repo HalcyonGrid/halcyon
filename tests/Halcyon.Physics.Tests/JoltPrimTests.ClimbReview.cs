@@ -262,5 +262,30 @@ namespace Halcyon.Physics.Tests
             Assert.That(m_scene.ClimbCount(ClimbOutcome.Aborted), Is.EqualTo(1));
             Assert.That(avatar.TakeClimbArrival(), Is.False);
         }
+
+        /// <summary>
+        /// The probe guard binds when a key edge is asked while the avatar stands: a refused climb is the jump, which takes it off the ground for longer than the guard's quarter second, so the guard is
+        /// reached only by an avatar whose jump does not get away: here a ceiling over its head gives it a hop of a few centimetres.
+        /// </summary>
+        [Category("Climb")]
+        [Test]
+        public void KeySpamUnderALowCeilingProbesAtMostOnceInAQuarterSecond()
+        {
+            var body = MiddleBody;
+            Ledge(1.25f * body.hip);
+            JoltCharacter avatar = ClimbAvatar(body);
+            AddBox(new Vector3(100f, 128f, Ground + StandingCentre + AvatarHeight / 2f + 0.07f + 0.1f), new Vector3(1f, 1f, 0.2f), JoltScene.AddPrimShapeFlags.FromSceneStartup);
+            Seconds(0.5f);
+
+            for (int i = 0; i < 60; i++)
+            {
+                Press(avatar, body);
+                Seconds(0.1f);
+            }
+
+            long probes = m_scene.ClimbProbesTotal;
+            Assert.That(probes, Is.LessThanOrEqualTo(25), "6 s at one probe in 0.25 s");
+            Assert.That(probes, Is.GreaterThanOrEqualTo(8), "it did probe, at the guard's rate");
+        }
     }
 }

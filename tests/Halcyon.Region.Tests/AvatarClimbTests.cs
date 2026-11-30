@@ -913,5 +913,23 @@ namespace Halcyon.Region.Tests
             Assert.That(stateAtHold, Is.EqualTo("Standing Up"), "llGetAnimation during the hold");
             Assert.That(stateAfter, Is.EqualTo("Standing"));
         }
+
+        [Test]
+        public void ASmallRelocationTowardsTheEdgeBetweenTheKeyAndTheNextMoveIsAJump()
+        {
+            // 0.4 m is under the 0.5 m that ends a climb already under way and over the drift a request allows: the footprint was open at 254.4 (0.73 m from the edge) and is not at 254.8 (0.33 m)
+            PlaceAt(254.4f, 128f);
+            Ledge(0.9f * Hip, faceX: 255.05f, depth: 0.9f);
+            Stand();
+            float standZ = Character.Position.Z;
+
+            Update(JumpKey);
+            m_presence.AbsolutePosition = new Vector3(254.8f, 128f, standZ);
+            Update(0);
+            bool climbed = false;
+            for (int i = 0; i < 200; i++) { Step(); climbed |= Character.IsClimbing; }
+
+            Assert.That(climbed, Is.False, "the request was tested 0.4 m from where the avatar is");
+        }
     }
 }
