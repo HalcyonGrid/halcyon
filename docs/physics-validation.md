@@ -303,7 +303,11 @@ what PhysX did.
     capsule is rounded), as under PhysX, and a hit from above goes into what the avatar stands on. **A
     physical object that hits an avatar from the side now moves it, by both masses** (it bounced off as off a
     wall under PhysX, and until brief 79d): checks 63 and 64.
-21. **Flying, landing, sitting, changing height.** Fly, stop flying and land. Hover at 12 m and turn flight off with no key: *expect* a fall of about 1.6 s from rest (no 2.4 m jump down first), and a "Landing" animation for a second after it; from 4 m, about 0.9 s and none (handoff brief 114, `JoltPrimTests.FallAfterIdle`). Sit on and stand
+21. **Flying, landing, sitting, changing height.** Fly, stop flying and land. Hover at 12 m and turn flight off with no key: *expect* a fall of about 1.6 s from rest (no 2.4 m jump down first; handoff brief 114, `JoltPrimTests.FallAfterIdle`). **The animation sequence after a fall follows
+    Second Life's, measured on its beta grid (handoff brief 115):** no key held, the avatar plays FALLDOWN for the fall and then **LAND ("Landing") for 0.45 s** after a fall of up to 1.2 s (about 7 m: 0.5, 1, 2, 4 and
+    6 m all land; the shortest fall it plays is 0.25 s), **SOFT_LAND ("Soft Landing") for 1.16 s** after one of 1.2 to 1.7 s (about 7 to 14 m: 8 and 12 m), **STANDUP ("Standing Up") for 2.47 s** after a longer one (about 14 m and more: 16, 20, 30
+    and 45 m), then Standing (the viewer may follow STANDUP with its own dusting-off). With the forward key down at touchdown LAND is cut short at once (the walk begins) and SOFT_LAND and STANDUP run their holds all the same. The two
+    thresholds (1.2 s and 1.7 s) are the midpoints of the gaps Second Life's ladder left (6 to 8 m and 12 to 16 m), so a drop near 7 m or 14 m may differ from Second Life's by one band (`AvatarFallAnimationLadderTests`). Sit on and stand
     up from objects. Change shape (avatar height). A height change rebuilds the avatar's
     collision shape and keeps its touches without new events.
 22. **Logging in or teleporting into the ground.** An avatar placed inside the terrain or a
