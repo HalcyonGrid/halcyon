@@ -289,8 +289,10 @@ namespace Halcyon.Region.Tests
 
         /// <summary>
         /// The sequence Halcyon plays today, by rung (the owner's card prints the same table for Second Life). A drop with no key: FALLDOWN, then STAND, or LAND (held 1.0 s) when the fall lasted over 1 s. A drop with the
-        /// forward key held at touchdown: FALLDOWN, then WALK, then STAND, never LAND. STANDUP is never played. The rung where STAND gives way to LAND here is the rung where the fall passes 1 s on the character's clock, which
-        /// is later than a free fall's (4.9 m) because the first step after flight-off falls 2.4 m at once (a hover is an idle character: JoltCharacter.SyncWithPhysics returns early on a zero move without refreshing its last-sync time, so the first move after it integrates the capped 0.5 s step); when that is fixed the rung moves down and this table changes.
+        /// forward key held at touchdown: FALLDOWN, then WALK, then STAND, never LAND. STANDUP is never played. The rung where STAND gives way to LAND is derived from the code and not fitted: GetMovementAnimation
+        /// returns LAND at the touchdown when the avatar has been in FALLDOWN for more than one second (TicksPerSecond), and a body falling from rest for 1 s has fallen g t^2 / 2 = 4.9 m at the region's 9.8 m/s^2; the
+        /// air's drag at the 10 m/s reached is under 1% of that. So 4 m (0.90 s) stands and 6 m (1.10 s) lands; the unfitted rule is asserted below as "the fall's own height is over g / 2".
+        /// (Before the character refreshed its clock on an idle move the first step after flight-off fell 2.4 m at once and the rung was about 11 m.)
         /// </summary>
         [TestCaseSource(nameof(Heights))]
         public void HalcyonsAnimationsAtThisFallHeight(float height, bool held)
@@ -302,9 +304,11 @@ namespace Halcyon.Region.Tests
 
             Assert.That(d.StartHeight, Is.EqualTo(height).Within(0.2f), "the rung");
             Assert.That(d.Sets.Any(x => x.Set.Contains("STANDUP")), Is.False, "Halcyon plays STANDUP nowhere");
-            string expected = held ? "FALLDOWN > WALK > STAND" : d.FallSeconds > 1.0f ? "FALLDOWN > LAND > STAND" : "FALLDOWN > STAND";
+            float landRung = 0.5f * JoltCharacter.GravityMagnitude;   // metres fallen in 1 s from rest
+            string expected = held ? "FALLDOWN > WALK > STAND" : d.StartHeight > landRung ? "FALLDOWN > LAND > STAND" : "FALLDOWN > STAND";
+            Assert.That(d.FallSeconds, Is.EqualTo((float)Math.Sqrt(2.0 * d.StartHeight / JoltCharacter.GravityMagnitude)).Within(0.04f * d.FallSeconds + 0.05f), "a fall from a hover is a free fall (the drag adds a little)");
             Assert.That(d.Movements, Is.EqualTo(expected), "the movement animations, by the fall's length: " + d.FallSeconds + " s");
-            if (!held && d.FallSeconds > 1.0f)
+            if (!held && d.StartHeight > landRung)
             {
                 float landStart = d.Sets.First(x => x.Set.StartsWith("LAND", StringComparison.Ordinal)).T;
                 float landEnd = d.Sets.First(x => x.T > landStart && !x.Set.StartsWith("LAND", StringComparison.Ordinal)).T;

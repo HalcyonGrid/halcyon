@@ -970,6 +970,9 @@ namespace Halcyon.Physics
 
             if (vCombined == LibreMetaverse.Vector3.Zero)
             {
+                // An idle move (hovering, with nothing commanded) is a move that took the time since the last one: the clock is read again here, or the next move after a stretch of idleness, a flight turned
+                // off in the air, integrated up to the cap of 0.5 s at once (the first step of a fall from a hover dropped 2.43 m at 4.85 m/s, whatever the height: brief 114).
+                _lastSync = _scene.CharacterTicks();
                 _achievedShortfall = LibreMetaverse.Vector3.Zero;
                 SetVelocityAndRequestTerseUpdate(secondsSinceLastSync, LibreMetaverse.Vector3.Zero, false);
                 ReportCollisionsFromLastFrame(frameNum);

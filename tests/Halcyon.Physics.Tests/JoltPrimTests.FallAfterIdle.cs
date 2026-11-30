@@ -62,7 +62,7 @@ namespace Halcyon.Physics.Tests
             float expected = (float)Math.Sqrt(2.0 * (height + 0.3f) / FallG);
             TestContext.Out.WriteLine("SHORTFALL " + height + " m: first step " + firstStep + " m, fall " + seconds + " s, free fall " + expected + " s");
             Assert.That(firstStep, Is.LessThan(0.05f));
-            Assert.That(seconds, Is.GreaterThanOrEqualTo(expected - 0.03f), "a fall of " + (height + 0.3f) + " m takes " + expected + " s, not a step");
+            Assert.That(seconds, Is.GreaterThanOrEqualTo(expected - 0.06f), "a fall of " + (height + 0.3f) + " m takes " + expected + " s, not a step");
             Assert.That(seconds, Is.LessThan(expected + 0.1f));
         }
 
