@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using System.Data.Common;
 using System.Globalization;
 using System.IO;
 using System.Linq;
@@ -42,16 +43,25 @@ namespace Halcyon.Database
             "LEFT JOIN (SELECT `destAvatarID` AS `account`, SUM(`transactionAmount`) AS `summed` FROM `economy_transaction` GROUP BY `destAvatarID`) s ON s.`account` = t.`user_id` " +
             "WHERE t.`total` <> COALESCE(s.`summed`, 0) ORDER BY t.`user_id`";
 
-        /// <summary>Runs the comparison on the connection's current schema and writes the answer. Never changes a row, and never fails the upgrade: a check that cannot run says so.</summary>
+        /// <summary>
+        /// Runs the comparison on the connection's current schema and writes the answer. Never changes a row, and <b>never throws</b>: the upgrade has already been applied and recorded when this runs,
+        /// so whatever goes wrong here (a query, a value the driver returns as another type) is one line that says the check could not be run and why, and the tool still exits 0.
+        /// </summary>
         public static void Run(MySqlConnection connection, TextWriter output)
+        {
+            Run(() => Find(connection), () => CountAccounts(connection), output);
+        }
+
+        /// <summary>The check over what finds the mismatches and counts the accounts (tests give both).</summary>
+        public static void Run(Func<List<EconomyMismatch>> find, Func<int> count, TextWriter output)
         {
             try
             {
-                List<EconomyMismatch> mismatches = Find(connection);
-                int accounts = CountAccounts(connection);
+                List<EconomyMismatch> mismatches = find();
+                int accounts = count();
                 output.Write(Format(accounts, mismatches));
             }
-            catch (MySqlException e)
+            catch (Exception e)
             {
                 output.WriteLine("Economy check: could not be run ({0}). The upgrade itself is done. Compare the totals by hand:", e.Message);
                 output.WriteLine("    {0}", CompareSql);
@@ -60,15 +70,27 @@ namespace Halcyon.Database
 
         public static List<EconomyMismatch> Find(MySqlConnection connection)
         {
-            List<EconomyMismatch> found = new List<EconomyMismatch>();
             using (MySqlCommand command = connection.CreateCommand())
             {
                 command.CommandText = CompareSql;
                 using (MySqlDataReader reader = command.ExecuteReader())
-                {
-                    while (reader.Read())
-                        found.Add(new EconomyMismatch(reader.GetString(0), reader.GetInt64(1), Convert.ToInt64(reader.GetValue(2), CultureInfo.InvariantCulture)));
-                }
+                    return Read(reader);
+            }
+        }
+
+        /// <summary>
+        /// The rows of the comparison. A <c>CHAR(36)</c> id comes back from MySqlConnector as a <see cref="Guid"/> (its default), and a <c>SUM</c> as a <see cref="decimal"/>: every value is read as an object and converted,
+        /// never with <c>GetString</c> (which throws on a Guid: found by the run against MySQL).
+        /// </summary>
+        public static List<EconomyMismatch> Read(DbDataReader reader)
+        {
+            List<EconomyMismatch> found = new List<EconomyMismatch>();
+            while (reader.Read())
+            {
+                found.Add(new EconomyMismatch(
+                    Convert.ToString(reader.GetValue(0), CultureInfo.InvariantCulture),
+                    Convert.ToInt64(reader.GetValue(1), CultureInfo.InvariantCulture),
+                    Convert.ToInt64(reader.GetValue(2), CultureInfo.InvariantCulture)));
             }
             return found;
         }

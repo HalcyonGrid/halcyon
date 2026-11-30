@@ -1,4 +1,7 @@
+using System;
 using System.Collections.Generic;
+using System.Data;
+using System.IO;
 using System.Linq;
 using NUnit.Framework;
 
@@ -51,6 +54,42 @@ namespace Halcyon.Database.Tests
         {
             Assert.That(EconomyAudit.AfterCoreUpgrade, Is.EqualTo(21));
             Assert.That(SchemaUpgrader.Scripts(SchemaKind.Core).Single(s => s.Version == EconomyAudit.AfterCoreUpgrade).Read(), Does.Contain("economy_transaction"), "that script is the one that changes the economy");
+        }
+
+        [Test]
+        public void ACharIdTheDriverReturnsAsAGuidIsReadAsItsText()
+        {
+            // Found by the run against MySQL: MySqlConnector hands a CHAR(36) back as a Guid, and GetString on it throws "Can't convert Guid to String".
+            Guid account = Guid.Parse("11111111-aaaa-4aaa-8aaa-000000000004");
+            DataTable table = new DataTable();
+            table.Columns.Add("user_id", typeof(Guid));
+            table.Columns.Add("total", typeof(long));
+            table.Columns.Add("summed", typeof(decimal));
+            table.Rows.Add(account, 999L, 100m);
+
+            using (DataTableReader reader = table.CreateDataReader())
+            {
+                List<EconomyMismatch> found = EconomyAudit.Read(reader);
+
+                Assert.That(found, Has.Count.EqualTo(1));
+                Assert.That(found[0].Account, Is.EqualTo("11111111-aaaa-4aaa-8aaa-000000000004"));
+                Assert.That(found[0].Cached, Is.EqualTo(999));
+                Assert.That(found[0].Summed, Is.EqualTo(100), "the sum is a DECIMAL to the driver");
+            }
+        }
+
+        [Test]
+        public void ACheckThatFailsSaysSoAndNeverThrowsSoTheUpgradeKeepsItsSuccess()
+        {
+            StringWriter output = new StringWriter();
+
+            Assert.DoesNotThrow(() => EconomyAudit.Run(() => throw new InvalidCastException("Can't convert Guid to String"), () => 1, output));
+            Assert.DoesNotThrow(() => EconomyAudit.Run(() => new List<EconomyMismatch>(), () => throw new InvalidOperationException("the connection went away"), output));
+
+            string text = output.ToString();
+            Assert.That(text, Does.Contain("Economy check: could not be run"));
+            Assert.That(text, Does.Contain("The upgrade itself is done"));
+            Assert.That(text, Does.Contain("Can't convert Guid to String").And.Contain("the connection went away"), "the reason is given");
         }
     }
 }
