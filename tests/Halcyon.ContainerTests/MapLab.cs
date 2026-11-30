@@ -31,6 +31,12 @@ namespace Halcyon.ContainerTests
         /// <summary>Every region service of the grid: the two test regions and the lab's.</summary>
         public static readonly string[] AllRegionServices = new[] { "region-a", "region-b" }.Concat(Services).ToArray();
 
+        /// <summary>
+        /// The region services the developer overlay (<c>compose.dev.yaml</c>) watches: every region but the two taken down, which have no <c>develop.watch</c> (and <c>restart: "no"</c>) so that a build cannot start them again.
+        /// A changed simulator output restarts exactly these; <c>MapLabTakeDownTests</c> (Halcyon.DevGrid.Tests) checks this list against the overlay.
+        /// </summary>
+        public static readonly string[] Watched = AllRegionServices.Except(TakenDown).ToArray();
+
         /// <summary>The variable that moves the host side of a lab region's published port (<c>HALCYON_REGION_LAB_01_PORT</c>), for the tests that run beside a grid someone has up.</summary>
         public static string PortVariable(string number)
         {
