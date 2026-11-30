@@ -392,5 +392,20 @@ namespace Halcyon.Scripting.Tests
             Assert.That(api.llWorldPosToHUD(new Vector3(10f, float.PositiveInfinity, 0f)), Is.EqualTo(Vector3.Zero));
             Assert.That(api.llWorldPosToHUD(new Vector3(10f, 0f, float.NegativeInfinity)), Is.EqualTo(Vector3.Zero));
         }
+
+        [Test]
+        public void APointSoFarToTheSideThatTheHudCoordinateOverflowsGivesTheZeroVectorNotAnInfinity()
+        {
+            // the finite-output check of llWorldPosToHUD is reachable: a finite point a hair in front of a narrow lens and 3e38 m to the left divides to more than a float holds
+            ScenePresence av = Avatar();
+            Camera(av, fov: ViewerCameraSettings.MinFieldOfView);
+            var (host, item) = Granted(av.UUID, hud: true);
+            var api = new LSLSystemAPI(Engine, host, host.LocalId, item);
+
+            Vector3 v = api.llWorldPosToHUD(new Vector3(0.001f, 3e38f, 0f));
+
+            Assert.That(v, Is.EqualTo(Vector3.Zero));
+            Assert.That(float.IsFinite(api.llWorldPosToHUD(new Vector3(0.001f, 0f, -3e38f)).Z), Is.True);
+        }
     }
 }
