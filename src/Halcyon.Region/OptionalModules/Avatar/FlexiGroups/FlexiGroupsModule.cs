@@ -1162,7 +1162,19 @@ namespace Halcyon.Region.OptionalModules.Avatar.FlexiGroups
                 return UUID.Zero;
             }
 
-            UUID groupID = m_groupData.CreateGroup(grID, name, charter, showInList, insigniaID, membershipFee, openEnrollment, allowPublish, maturePublish, remoteClient.AgentId);
+            UUID groupID;
+            try
+            {
+                groupID = m_groupData.CreateGroup(grID, name, charter, showInList, insigniaID, membershipFee, openEnrollment, allowPublish, maturePublish, remoteClient.AgentId);
+            }
+            catch (Exception e)
+            {
+                // The store threw after the fee was taken (review F5(c)): no group was made that this code knows of, so the fee goes back, and the viewer is told as for any other failure.
+                m_log.ErrorFormat("[GROUPS]: Creating a group failed after its fee was charged ({0}); the fee is refunded", e.GetType().Name);
+                mm.RefundCharge(remoteClient.AgentId, mm.GetEconomyData().PriceGroupCreate, "Group creation charge refunded");
+                remoteClient.SendCreateGroupReply(UUID.Zero, false, "Server error attempting to create group (try again later).");
+                return UUID.Zero;
+            }
             if (groupID == UUID.Zero && (m_groupData as NativeGroupDataProvider)?.TakeNameRefusal() == true)
             {
                 // A look-alike of another group's name, or a reserved one (handoff brief 62, part B): one answer that says neither which rule nor which group. The fee goes back.
