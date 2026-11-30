@@ -488,7 +488,58 @@ namespace Halcyon.Region.CoreModules.Avatar.Currency
             SendMoneyBalanceTransaction(client, UUID.Zero, true, String.Empty, null);
         }
 
-        private readonly object m_objectPayLock = new object();
+        /// <summary>What <see cref="MoveObjectMoney"/> did.</summary>
+        internal enum ObjectPayOutcome { Paid, InvalidAmount, InvalidParty, InsufficientFunds }
+
+        /// <summary>
+        /// The money an object pays, moved in <b>one database transaction</b> that holds the payer's balance row (handoff brief 105 batch S1-11, SECURITY). The payer's <c>economy_totals</c> row is read with
+        /// <c>FOR UPDATE</c> before anything is written, so a second payment from the same account, in this process or in another region process, waits for this one to commit and then reads the balance it left:
+        /// the check "enough money" and the two rows that spend it cannot be separated by anyone else's payment, and the account cannot be overdrawn. The credit and the debit are committed together or not at all.
+        /// A deadlock between two payments crossing each other's accounts rolls one back and is an exception (nothing moved). Nothing here needs a lock of the process. The balance is the larger of the stored total and
+        /// <paramref name="minDebugMoney"/> (the test setting's floor).
+        /// </summary>
+        internal static ObjectPayOutcome MoveObjectMoney(ISimpleDB db, UUID sourceAvatarID, UUID destAvatarID, int amount, int type, string description, int minDebugMoney, int unixTime, out ulong transactionNumber)
+        {
+            transactionNumber = 0;
+            if (amount <= 0)
+                return ObjectPayOutcome.InvalidAmount;
+
+            using (ITransaction transaction = db.BeginTransaction())
+            {
+                // both must be accounts (a payer who pays himself is one row)
+                Dictionary<string, object> who = new Dictionary<string, object> { { "?sourceAvatarID", sourceAvatarID }, { "?destAvatarID", destAvatarID } };
+                List<Dictionary<string, string>> found = db.QueryWithResults("SELECT COUNT(*) as matchCount FROM users WHERE UUID IN (?sourceAvatarID, ?destAvatarID);", who);
+                string expected = sourceAvatarID == destAvatarID ? "1" : "2";
+                if (found.Count != 1 || found[0]["matchCount"] != expected)
+                    return ObjectPayOutcome.InvalidParty;
+
+                // the payer's balance row exists (it is made from the account's transactions the first time), then it is locked and read
+                Dictionary<string, object> payer = new Dictionary<string, object> { { "?avatarID", sourceAvatarID } };
+                db.QueryNoResults("INSERT IGNORE INTO economy_totals(user_id, total) SELECT ?avatarID, COALESCE(SUM(transactionAmount), 0) FROM economy_transaction WHERE destAvatarID = ?avatarID;", payer);
+                List<Dictionary<string, string>> totals = db.QueryWithResults("SELECT total FROM economy_totals WHERE user_id = ?avatarID FOR UPDATE", payer);
+                long balance = totals.Count == 1 ? Convert.ToInt64(totals[0]["total"]) : 0L;
+                if (balance < minDebugMoney)
+                    balance = minDebugMoney;
+                if (balance < amount)
+                    return ObjectPayOutcome.InsufficientFunds;
+
+                Dictionary<string, object> parms = new Dictionary<string, object>
+                {
+                    { "?sourceAvatarID", sourceAvatarID }, { "?destAvatarID", destAvatarID }, { "?amount", amount }, { "?debit", -amount },
+                    { "?type", type }, { "?description", description }, { "?time", unixTime },
+                };
+                db.QueryNoResults("insert into economy_transaction (sourceAvatarID, destAvatarID, transactionAmount, transactionType, transactionDescription, timeOccurred) " +
+                    "VALUES (?sourceAvatarID, ?destAvatarID, ?amount, ?type, ?description, ?time)", parms);
+                List<Dictionary<string, string>> last = db.QueryWithResults("SELECT LAST_INSERT_ID() AS id;", new Dictionary<string, object>());
+                ulong number = Convert.ToUInt64(last[0]["id"]);
+                db.QueryNoResults("insert into economy_transaction (sourceAvatarID, destAvatarID, transactionAmount, transactionType, transactionDescription, timeOccurred) " +
+                    "VALUES (?destAvatarID, ?sourceAvatarID, ?debit, ?type, ?description, ?time)", parms);
+
+                transaction.Commit();
+                transactionNumber = number;
+                return ObjectPayOutcome.Paid;
+            }
+        }
 
         // Returns the transaction ID that shows up in the transaction history.
         public string ObjectGiveMoney(UUID objectID, UUID sourceAvatarID, UUID destAvatarID, int amount, out string reason)
@@ -525,30 +576,33 @@ namespace Halcyon.Region.CoreModules.Avatar.Currency
                 part.ParentGroup.Scene.RegionInfo.RegionName, posx, posy, posz);
             int transType = (int)MoneyTransactionType.ObjectPays;
 
-            UUID transID;
-            // The balance is read and the money moved in one step: two scripts of one owner paying at once cannot both see the same balance and both pay it.
-            lock (m_objectPayLock)
+            // Everything that needs no database is done: the money moves in one transaction that holds the payer's balance (MoveObjectMoney).
+            ObjectPayOutcome outcome;
+            ulong transactionNumber;
+            try
             {
-                if (amount > 0)
-                {   // allow users with negative balances to buy freebies
-                    int sourceAvatarFunds = getCurrentBalance(sourceAvatarID);
-                    if (sourceAvatarFunds < amount)
-                    {
-                        reason = "LINDENDOLLAR_INSUFFICIENTFUNDS";
-                        return String.Empty;
-                    }
+                using (ISimpleDB db = _connFactory.GetConnection())
+                {
+                    outcome = MoveObjectMoney(db, sourceAvatarID, destAvatarID, amount, transType, description, MinDebugMoney, Util.ToUnixTime(DateTime.Now), out transactionNumber);
                 }
-
-                transID = doMoneyTransfer(sourceAvatarID, destAvatarID, amount, transType, description);
             }
-
-            if (transID == UUID.Zero)
+            catch (Exception e)
             {
-                // The ledger refused (no such avatar to pay, or to pay from): nothing moved, and it is not the success "0" it used to be taken for.
-                reason = "INVALID_DESTINATION";
+                // A failed or deadlocked transaction was rolled back: nothing moved. Never the exception's text (it can carry the statement and its values).
+                m_log.ErrorFormat("[CURRENCY]: an object's payment failed and was rolled back: {0}", e.GetType().Name);
+                reason = "SERVICE_ERROR";
                 return String.Empty;
             }
 
+            if (outcome != ObjectPayOutcome.Paid)
+            {
+                // Nothing moved: not enough money, no such avatar to pay or to pay from (it is not the success "0" it was once taken for), or an amount that is not above zero.
+                reason = outcome == ObjectPayOutcome.InsufficientFunds ? "LINDENDOLLAR_INSUFFICIENTFUNDS"
+                    : outcome == ObjectPayOutcome.InvalidAmount ? "INVALID_AMOUNT" : "INVALID_DESTINATION";
+                return String.Empty;
+            }
+
+            UUID transID = new UUID(transactionNumber);
             // the transID UUID is actually a ulong stored in a UUID.
             string result = transID.GetULong().ToString();
             reason = String.Empty;
