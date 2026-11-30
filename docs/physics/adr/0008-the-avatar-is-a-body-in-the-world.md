@@ -293,3 +293,38 @@ The distance is v squared / (2 k mu g) less what the move's order costs: the fri
 **A known limit, not fixed: the animation.** The avatar's stand animation keeps playing while it slides the few centimetres to a metre of the numbers above: with no movement flag and the ground under it `ScenePresence.GetMovementAnimation` returns STAND (or LAND / SOFT_LAND for a second after a fall or a jump) whatever the avatar's velocity. A person would show a stumble or a skid; the avatar animation set the region carries has no stumble, skid or hard-landing animation (the nearest are SOFT_LAND, LAND, CROUCH, FALLDOWN and STRIDE), so a better look is a new animation with a documented origin first, then a rule (a movement animation while the speed over the ground is above a walk, say), and neither is part of this change.
 
 **For the owner.** k = 2.5 is an estimate, the middle of two to three body weights, with no better source: card 37 asks for the feel of a shove and a landing and says how to change the constant (`JoltCharacter.BRAKING_FACTOR`, a rebuild). **No stored data changes**, no setting, no schema, no version number (the physics is not a stored format).
+
+## Amendment 2026-11-29 (brief 115: the landing animations after a fall follow what Second Life plays)
+
+The record above is not rewritten. This amendment owns the fall-landing animations (the "known limit, not fixed: the animation" paragraph of the brief 111 amendment named LAND and SOFT_LAND; ADR physics/0009 section 6 named STANDUP). It adds nothing to the physics.
+
+**The measurement.** The owner's fall ladder on Second Life's beta grid (46 drops, 13 heights from 0.5 to 45 m, three repeats each, and a held-key drop at seven heights; every drop a flight-off from a hover, never a walk off a platform; check "the fall ladder", card 39, 2026-11-29) gave, with no key held at touchdown:
+
+| Fall | Fall time (s) | After touchdown |
+| --- | --- | --- |
+| 0.5, 1, 1.5, 2, 3, 4 and 6 m | 0.31 to 1.16 | LAND ("Landing") for 0.44 to 0.49 s, then Standing |
+| 8 and 12 m | 1.29 and 1.60 | SOFT_LAND ("Soft Landing") for 1.16 s (all six drops), then Standing |
+| 16, 20, 30 and 45 m | 1.84 to 3.15 | STANDUP ("Standing Up") for 2.44 to 2.47 s, then Standing; BRUSH (the dusting-off, about 1.6 s) followed in about half the drops and is the viewer's own doing (the region sends nothing) |
+
+With a key held at touchdown: LAND was cut short at once (0.04 to 0.09 s, then the walk); SOFT_LAND (12 m) ran 1.13 s; STANDUP (20 and 45 m) ran its full 2.44 to 2.47 s. The switches lie inside two gaps the ladder did not narrow: LAND to SOFT_LAND between 6 and 8 m (a fall of 1.16 to 1.29 s, a touchdown speed of 10.4 to 11.6 m/s) and SOFT_LAND to STANDUP between 12 and 16 m (1.60 to 1.84 s, 14.7 to 16.9 m/s).
+
+**What Halcyon did.** FALLDOWN after the flight-off; LAND held 1.0 s after more than 1 s of FALLDOWN (4.9 m since row 125; about 11 m before it) with no key held, the walk with a key held; nothing after a shorter fall; SOFT_LAND only after a jump or HOVER_DOWN; STANDUP never (the climb's ending apart). It differed from Second Life at every height.
+
+**Decision.** By the owner's rule that Second Life's behaviour is the contract unless physics suffers (it does not: this is an animation), the landing animation is chosen by the **duration of the FALLDOWN**, the time-based approach the code already had, in three bands with named constants in `ScenePresence`:
+
+| Constant | Value | Meaning |
+| --- | --- | --- |
+| `LAND_HOLD` | 0.45 s | LAND's hold |
+| `SOFT_LAND_HOLD` | 1.16 s | SOFT_LAND's hold |
+| `STANDUP_HOLD` | 2.47 s | STANDUP's hold after a fall |
+| `SOFT_LAND_FALL` | 1.2 s | LAND to SOFT_LAND: **the midpoint of the measured gap, 1.16 to 1.29 s** (a fall of about 7 m) |
+| `STANDUP_FALL` | 1.7 s | SOFT_LAND to STANDUP: **the midpoint of the measured gap, 1.60 to 1.84 s** (about 14 m) |
+| `LAND_MIN_FALL` | 0.25 s | **Not measured**: just under the shortest fall of the ladder (0.31 s, which played LAND); a shorter FALLDOWN is a bump or a slope and stands |
+
+The two thresholds are guesses inside gaps, not measured edges: a drop that falls between the rungs the owner measured may be in the neighbouring band to Second Life's. A second ladder at 6.5, 7, 7.5, 13, 14 and 15 m would narrow them; the constants are the only place to change.
+
+With a key held at touchdown (the avatar is moving and on the ground): a fall of the LAND band plays the walk at once as before (LAND cut short); a fall of the SOFT_LAND or STANDUP band plays that animation for its full hold whatever the key does, and the walk, run or crouch follows. (A jump pressed in the hold ends it, as every jump aborts a timed animation; not measured.)
+
+**Not changed.** The jump's landing (SOFT_LAND held 1.0 s after a JUMP or HOVER_DOWN: the ladder did not measure it), running and walking landings, water, moving platforms, a sit. **The climb's ending** (ADR physics/0009 section 6) stays STANDUP held `CLIMB_STANDUP_HOLD`, 1.0 s, a separate constant: Second Life holds the same animation **2.47 s** after a long fall, and the owner decides the climb's hold after the climb's own measurement (card 40).
+
+**Tests.** `AvatarFallAnimationLadderTests` replays the ladder at the physics' own step: every rung, still and held, expects the band the presence's own FALLDOWN duration gives (and that duration against free fall, so no rung is fitted), the hold of each, the held-key rules, the jump's landing, and the thresholds.
