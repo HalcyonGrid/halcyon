@@ -267,6 +267,7 @@ namespace Halcyon.Physics
             if (--_airCountdown <= 0)
             {
                 _airCountdown = interval;
+                _scene.AirApplications++;
                 float elapsed = _airElapsed;
                 _airElapsed = 0f;
 

@@ -38,7 +38,7 @@ namespace Halcyon.Framework.Tests
             ("Halcyon.ImBridge/Xmpp/ComponentStream.cs", @"jittered = .*Random\.Shared", "reconnect back-off jitter"),
             ("Halcyon.OfflineMessages/OfflinePurgeService.cs", @"Random\.Shared\.NextDouble", "purge interval jitter"),
             ("Halcyon.OfflineMessages/OfflineStore.cs", @"Task\.Delay\(Random\.Shared", "retry back-off jitter"),
-            ("Halcyon.Physics/JoltPrim.cs", @"_PrimRand = Random\.Shared", "the size of a nudge that separates overlapping prims"),
+            ("Halcyon.Physics/JoltPrim.cs", @"DepenetrationRandom = Random\.Shared", "the size of a nudge that separates overlapping prims (a test seam: seeded in the physics tests)"),
             ("Halcyon.Region/ClientStack/LindenUDP/LLUDPClient.cs", @"_rand = Random\.Shared", "which outgoing queue is served first, so that none starves"),
             ("Halcyon.Region/CoreModules/Agent/BotManager/WanderingAction.cs", @"Util\.RandomClass\.NextDouble", "where a wandering bot walks to"),
             ("Halcyon.Region/CoreModules/Scripting/DynamicTexture/DynamicTextureModule.cs", "Util\\.RandomClass\\.Next\\(1, 10000\\)", "a display name (the asset's id is UUID.Random())"),

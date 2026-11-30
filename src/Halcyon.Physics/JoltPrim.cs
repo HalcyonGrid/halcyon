@@ -1606,7 +1606,11 @@ namespace Halcyon.Physics
                 _vehicleDynamics.Simulate(timeStep, frameNum);
         }
 
-        private static readonly Random _PrimRand = Random.Shared;
+        /// <summary>
+        /// Where the random kick that frees a prim whose contacts were killed comes from: the shared generator in production; a test gives a seeded one (<c>JoltPrimTests</c>), so that a stuck prim is freed the same
+        /// way in every run of the same test. The kick is the one thing in a step that is random.
+        /// </summary>
+        internal static Random DepenetrationRandom = Random.Shared;
 
         private void AddDepenetrationForce()
         {
@@ -1617,9 +1621,9 @@ namespace Halcyon.Physics
             {
                 LibreMetaverse.Vector3 bb = GetWorldBounds().Extents * 2.0f;
 
-                float fx = (float)_PrimRand.NextDouble() * (bb.X * MAX_DEPEN_MULTIPLIER - bb.X * MIN_DEPEN_MULTIPLIER) + bb.X * MIN_DEPEN_MULTIPLIER;
-                float fy = (float)_PrimRand.NextDouble() * (bb.Y * MAX_DEPEN_MULTIPLIER - bb.Y * MIN_DEPEN_MULTIPLIER) + bb.Y * MIN_DEPEN_MULTIPLIER;
-                float fz = (float)_PrimRand.NextDouble() * (bb.Z * MAX_DEPEN_MULTIPLIER - bb.Z) + bb.Z;
+                float fx = (float)DepenetrationRandom.NextDouble() * (bb.X * MAX_DEPEN_MULTIPLIER - bb.X * MIN_DEPEN_MULTIPLIER) + bb.X * MIN_DEPEN_MULTIPLIER;
+                float fy = (float)DepenetrationRandom.NextDouble() * (bb.Y * MAX_DEPEN_MULTIPLIER - bb.Y * MIN_DEPEN_MULTIPLIER) + bb.Y * MIN_DEPEN_MULTIPLIER;
+                float fz = (float)DepenetrationRandom.NextDouble() * (bb.Z * MAX_DEPEN_MULTIPLIER - bb.Z) + bb.Z;
 
                 System.Numerics.Vector3 f2 = new System.Numerics.Vector3(fx,fy,fz);
 

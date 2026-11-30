@@ -222,6 +222,12 @@ namespace Halcyon.Physics
             AirCadence.Pin(interval);
         }
 
+        /// <summary>
+        /// How many times a body's air forces have been worked out since the scene started (what the load cadence thins out: one per body every 1, 2, 4 or 8 steps). Written on the simulation thread only. A
+        /// test of what the cadence saves counts these, the work, where the time a step took says as much about the machine.
+        /// </summary>
+        internal long AirApplications;
+
         /// <summary>Whether a body asleep stays asleep while the wind's push is under what holds it (ADR physics/0007 item 6). On always; a test turns it off to measure what it saves.</summary>
         internal bool WindSleepRule = true;
 
