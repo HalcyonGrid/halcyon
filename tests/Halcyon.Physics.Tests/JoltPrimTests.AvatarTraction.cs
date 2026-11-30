@@ -361,11 +361,12 @@ namespace Halcyon.Physics.Tests
 
         // ---- safety ----
 
-        /// <summary>A floor with no friction at all: the avatar still gets going (at least 0.2 m/s^2) and gets there in the end.</summary>
-        [Test]
-        public void AFloorOfNoFrictionNeverStopsTheAvatarForGood()
+        /// <summary>A floor with no friction at all (a negative one is the same: the combine of friction is zero for it): the avatar still gets going (at least 0.2 m/s^2) and gets there in the end.</summary>
+        [TestCase(0f)]
+        [TestCase(-1f)]
+        public void AFloorOfNoFrictionNeverStopsTheAvatarForGood(float friction)
         {
-            Material none = new Material(0f, 0f, 0.1f, 1000f);
+            Material none = new Material(friction, friction, 0.1f, 1000f);
             JoltCharacter avatar = StandOnFloor(null, floor: none);
 
             float t = SecondsToSpeed(avatar, new Vector3(Walk(), 0f, 0f), false, 0.99f, 12f);
@@ -380,7 +381,6 @@ namespace Halcyon.Physics.Tests
         [TestCase(float.NaN)]
         [TestCase(float.PositiveInfinity)]
         [TestCase(float.NegativeInfinity)]
-        [TestCase(-1f)]
         public void AFloorOfFrictionThatIsNotANumberWalksLikeTheDefault(float bad)
         {
             Material floor = new Material(0.5f, 0.4f, 0.1f, 1000f);
