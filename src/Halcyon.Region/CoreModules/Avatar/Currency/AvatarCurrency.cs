@@ -509,8 +509,9 @@ namespace Halcyon.Region.CoreModules.Avatar.Currency
         /// else's payment: no overdraw), and two payments that cross each other (A pays B while B pays A) take the same two locks in the same order and cannot deadlock on them. The totals trigger then
         /// updates rows this transaction already holds. The credit and the debit are committed together or not at all. An account that has no balance row yet gets one made from its rows (<c>INSERT IGNORE</c>, so a
         /// concurrent maker is no error), then the lock is asked for again: while the trigger of the schema is "count, then insert or add" that is the only way to be sure the row to lock is there (core upgrade 22
-        /// will back-fill every account and make the trigger an upsert, after which a missing row is made empty and nothing more is needed here). What can still go wrong is the database's: a deadlock with a writer outside
-        /// this code (the exception is thrown with nothing kept; <see cref="Transfer"/> runs a payment again once), or a lock wait that times out.
+        /// will back-fill every account and make the trigger an upsert, after which a missing row is made empty and nothing more is needed here). What can still go wrong is the database's, and fails cleanly (the exception is thrown with nothing kept; <see cref="Transfer"/> runs an avatar's payment again once): a deadlock with a writer
+        /// outside this code, two payments that first touch the same account at the same moment while it has no balance row (each holds the gap where the row will be, and each insert waits for the other),
+        /// and a lock wait that times out.
         /// The balance is the larger of the stored total and <paramref name="minDebugMoney"/> (the test setting's floor), and with <paramref name="allowOverdraw"/> (a reversal of a payment) it is not checked at all:
         /// a reversal gives money back and cannot be refused for the account that must give it.
         /// </summary>
@@ -835,6 +836,12 @@ namespace Halcyon.Region.CoreModules.Avatar.Currency
             if (transType == (int)MoneyTransactionType.PayObject)
             {
                 SceneObjectPart part = findPrim(e.receiver);
+                if (part == null)
+                {
+                    sourceAvatarClient.SendAgentAlertMessage("Payment failed. That object is not here.", false);
+                    return;
+                }
+
                 if (!CheckPayObjectAmount(part, e.amount))
                 {
                     sourceAvatarClient.SendAgentAlertMessage("Invalid amount used for payment to object.", false);

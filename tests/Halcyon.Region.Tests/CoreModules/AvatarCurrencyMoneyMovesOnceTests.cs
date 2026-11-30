@@ -258,6 +258,20 @@ namespace Halcyon.Region.Tests.CoreModules
             Assert.That(m_ledger.BalanceOf(seller), Is.EqualTo(10));
         }
 
+        [Test]
+        public void APaymentToAnObjectThatIsNotThereIsRefusedAndNothingMoves()
+        {
+            UUID payer = Account(100);
+            List<int> paid = new List<int>();
+            m_currency.OnObjectPaid += (obj, agent, amount) => paid.Add(amount);
+
+            Assert.DoesNotThrow(() => Pay(payer, UUID.Random(), 10, PayObject), "a viewer can name an object that is not there");
+
+            Assert.That(paid, Is.Empty);
+            Assert.That(m_ledger.Moved, Is.Empty);
+            Assert.That(m_clients[payer].Alerts, Is.Not.Empty);
+        }
+
         // ---------------------------------------------------------------- D7: the server decides what a payment is
 
         [Test]
