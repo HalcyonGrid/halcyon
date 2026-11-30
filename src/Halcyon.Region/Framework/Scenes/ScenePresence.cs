@@ -3242,6 +3242,18 @@ namespace Halcyon.Region.Framework.Scenes
                 JoltCharacter pa = PhysicsActor;
                 if (pa != null && pa.IsColliding)
                 {
+                    // Brief 115: a fall that ends on the ground with a key down. Second Life cuts LAND short at once (the walk begins: no case below) but runs SOFT_LAND and STANDUP to their ends
+                    // whatever the key does (measured, card 39), so those two are returned here, with their hold, ahead of the key's own animation.
+                    if (m_movementAnimation == "FALLDOWN" && !pa.Flying)
+                    {
+                        string landing = LandingAfterFall(FallDuration(), out float landingHold);
+                        if (landing == "SOFT_LAND" || landing == "STANDUP")
+                        {
+                            m_animPersistUntil = AnimationClock() + (long)(landingHold * TimeSpan.TicksPerSecond);
+                            return landing;
+                        }
+                    }
+
                     //And colliding. Can you guess what it is yet?
                     if ((m_movementflag & (uint)AgentManager.ControlFlags.AGENT_CONTROL_UP_NEG) != 0)
                     {
@@ -3370,13 +3382,13 @@ namespace Halcyon.Region.Framework.Scenes
                     //But we are colliding.
                     if (m_movementAnimation == "FALLDOWN")
                     {
-                        //We're re-using the m_animPersistUntil value here to see how long we've been falling
-                        if ((AnimationClock() - m_animPersistUntil) > TimeSpan.TicksPerSecond)
+                        // Brief 115: the landing animation is chosen by how long the fall lasted, as Second Life's is (LandingAfterFall).
+                        string landing = LandingAfterFall(FallDuration(), out float landingHold);
+                        if (landing != null)
                         {
                             //Make sure we don't change state for a bit
-                            if (m_movementAnimation != "LAND")
-                                m_animPersistUntil = AnimationClock() + TimeSpan.TicksPerSecond;
-                            return "LAND";
+                            m_animPersistUntil = AnimationClock() + (long)(landingHold * TimeSpan.TicksPerSecond);
+                            return landing;
                         }
                         else
                         {
@@ -3448,6 +3460,69 @@ namespace Halcyon.Region.Framework.Scenes
                     }
                 }
             }
+        }
+
+        /// <summary>How long LAND is held after a short fall, in seconds (Second Life: about 0.45 s, card 39: 0.44 to 0.49 s over 30 drops from 0.5 to 6 m).</summary>
+        internal const float LAND_HOLD = 0.45f;
+
+        /// <summary>How long SOFT_LAND is held after a fall of the middle band, in seconds (Second Life: about 1.16 s, card 39: 1.16 s in all six drops at 8 and 12 m, 1.13 s with a key held).</summary>
+        internal const float SOFT_LAND_HOLD = 1.16f;
+
+        /// <summary>
+        /// How long STANDUP is held after a long fall, in seconds (Second Life: 2.44 to 2.47 s, card 39, with a key held or not). The climb's ending (<see cref="CLIMB_STANDUP_HOLD"/>) is a separate constant: Second Life
+        /// holds the same animation this long, and the owner decides the climb's after card 40.
+        /// </summary>
+        internal const float STANDUP_HOLD = 2.47f;
+
+        /// <summary>
+        /// The fall duration, in seconds, from which SOFT_LAND replaces LAND: the midpoint of the measured gap (Second Life: LAND at a fall of 1.16 s, 6 m; SOFT_LAND at 1.29 s, 8 m; card 39, so 1.16 to 1.29 s, a touchdown
+        /// speed of 10.4 to 11.6 m/s). A tunable guess inside the gap, not a measured edge.
+        /// </summary>
+        internal const float SOFT_LAND_FALL = 1.2f;
+
+        /// <summary>
+        /// The fall duration, in seconds, from which STANDUP replaces SOFT_LAND: the midpoint of the measured gap (Second Life: SOFT_LAND at a fall of 1.60 s, 12 m; STANDUP at 1.84 s, 16 m; card 39, so 1.60 to 1.84 s, a
+        /// touchdown speed of 14.7 to 16.9 m/s). A tunable guess inside the gap, not a measured edge.
+        /// </summary>
+        internal const float STANDUP_FALL = 1.7f;
+
+        /// <summary>
+        /// The shortest fall, in seconds, that plays a landing animation. Not measured: the shortest drop on card 39 fell 0.31 s (0.5 m) and played LAND, so this is set just under it; a shorter FALLDOWN is an
+        /// avatar that lost the ground for a few steps over a bump or down a slope, which stands (the rule the 1 s of the old LAND test also served).
+        /// </summary>
+        internal const float LAND_MIN_FALL = 0.25f;
+
+        /// <summary>
+        /// The landing animation after a fall that lasted <paramref name="fallTicks"/> (brief 115, Second Life's measured table, card 39): LAND below <see cref="SOFT_LAND_FALL"/>, SOFT_LAND below
+        /// <see cref="STANDUP_FALL"/>, STANDUP from there; null for a fall under <see cref="LAND_MIN_FALL"/> (no landing). <paramref name="hold"/> is how long the animation is held, in seconds.
+        /// </summary>
+        internal static string LandingAfterFall(long fallTicks, out float hold)
+        {
+            float seconds = (float)((double)fallTicks / TimeSpan.TicksPerSecond);
+            if (seconds >= STANDUP_FALL)
+            {
+                hold = STANDUP_HOLD;
+                return "STANDUP";
+            }
+            if (seconds >= SOFT_LAND_FALL)
+            {
+                hold = SOFT_LAND_HOLD;
+                return "SOFT_LAND";
+            }
+            if (seconds >= LAND_MIN_FALL)
+            {
+                hold = LAND_HOLD;
+                return "LAND";
+            }
+
+            hold = 0f;
+            return null;
+        }
+
+        /// <summary>How long the avatar has been in FALLDOWN, in ticks: m_animPersistUntil holds the time the state was entered while it lasts (zero, a timed animation aborted, is no fall).</summary>
+        private long FallDuration()
+        {
+            return m_animPersistUntil > 0 ? AnimationClock() - m_animPersistUntil : 0;
         }
 
         /// <summary>

@@ -22,7 +22,9 @@ namespace Halcyon.Region.Tests
     /// drops), or with the forward key pressed a quarter of a second before touchdown and held 1.5 s (the "held" drops). The real presence and the real character run at the physics' own 15 ms step on clocks the
     /// test keeps (the character's and the presence's timed animations), so the 1 s rule of LAND is timed by the steps run and never by how fast the test ran them. The sequence is the movement animation the
     /// presence set at each step and the whole set the viewer is told, relative to the touchdown.
-    /// The sequence pinned here is what Halcyon plays <em>today</em>. It is not a statement of what Second Life plays: that is the owner's measurement, still to come.
+    /// Brief 115: the sequence pinned here is what Second Life plays, measured on its beta grid by the owner (card 39, 46 drops): LAND about 0.45 s after a fall of up to about 6 m, SOFT_LAND about 1.16 s
+    /// after about 8 to 12 m, STANDUP about 2.47 s after about 16 m and more; a key held at touchdown cuts LAND short at once and does not cut SOFT_LAND or STANDUP short. The bands are by the fall's duration,
+    /// derived below from the free fall of each rung and never fitted to a rung.
     /// </summary>
     [TestFixture]
     [NonParallelizable]   // the physics gravity is one setting for the process
@@ -288,11 +290,11 @@ namespace Halcyon.Region.Tests
         }
 
         /// <summary>
-        /// The sequence Halcyon plays today, by rung (the owner's card prints the same table for Second Life). A drop with no key: FALLDOWN, then STAND, or LAND (held 1.0 s) when the fall lasted over 1 s. A drop with the
-        /// forward key held at touchdown: FALLDOWN, then WALK, then STAND, never LAND. STANDUP is never played. The rung where STAND gives way to LAND is derived from the code and not fitted: GetMovementAnimation
-        /// returns LAND at the touchdown when the avatar has been in FALLDOWN for more than one second (TicksPerSecond), and a body falling from rest for 1 s has fallen g t^2 / 2 = 4.9 m at the region's 9.8 m/s^2; the
-        /// air's drag at the 10 m/s reached is under 1% of that. So 4 m (0.90 s) stands and 6 m (1.10 s) lands; the unfitted rule is asserted below as "the fall's own height is over g / 2".
-        /// (Before the character refreshed its clock on an idle move the first step after flight-off fell 2.4 m at once and the rung was about 11 m.)
+        /// The sequence Halcyon plays after a fall, by the fall's duration (brief 115; Second Life's measured table, ADR physics/0008 amendment of brief 115). The band is chosen from the FALLDOWN the presence
+        /// itself plays (its own duration, read from the sequence), and that duration is checked against the free fall of the rung (g t^2 / 2 = h, the drag adding a little), so no rung is fitted. A drop with no
+        /// key: FALLDOWN, then LAND (0.45 s) below <see cref="ScenePresence.SOFT_LAND_FALL"/>, SOFT_LAND (1.16 s) below <see cref="ScenePresence.STANDUP_FALL"/>, STANDUP (2.47 s) above, then STAND. A drop with
+        /// the forward key down at touchdown (down 0.25 s before it, up 1.25 s after it): LAND is cut short at once (WALK); SOFT_LAND and STANDUP run their holds whatever the key does (the key is up again
+        /// before STANDUP has ended, so no WALK follows it).
         /// </summary>
         [TestCaseSource(nameof(Heights))]
         public void HalcyonsAnimationsAtThisFallHeight(float height, bool held)
@@ -303,18 +305,147 @@ namespace Halcyon.Region.Tests
                 + "|from " + d.StartHeight.ToString("0.00", CultureInfo.InvariantCulture) + " m|fall " + d.FallSeconds.ToString("0.00", CultureInfo.InvariantCulture) + " s|impact " + d.ImpactSpeed.ToString("0.0", CultureInfo.InvariantCulture) + " m/s|" + d.Movements + "|" + d.Timeline());
 
             Assert.That(d.StartHeight, Is.EqualTo(height).Within(0.2f), "the rung");
-            Assert.That(d.Sets.Any(x => x.Set.Contains("STANDUP")), Is.False, "Halcyon plays STANDUP nowhere");
-            float landRung = 0.5f * JoltCharacter.GravityMagnitude;   // metres fallen in 1 s from rest
-            string expected = held ? "FALLDOWN > WALK > STAND" : d.StartHeight > landRung ? "FALLDOWN > LAND > STAND" : "FALLDOWN > STAND";
             Assert.That(d.FallSeconds, Is.EqualTo((float)Math.Sqrt(2.0 * d.StartHeight / JoltCharacter.GravityMagnitude)).Within(0.04f * d.FallSeconds + 0.05f), "a fall from a hover is a free fall (the drag adds a little)");
-            Assert.That(d.Movements, Is.EqualTo(expected), "the movement animations, by the fall's length: " + d.FallSeconds + " s");
-            if (!held && d.StartHeight > landRung)
+
+            // The fall as the presence saw it: the time it played FALLDOWN.
+            float fallStart = d.Sets.First(x => x.Set.StartsWith("FALLDOWN", StringComparison.Ordinal)).T;
+            float fallSeconds = -fallStart;
+            Assert.That(Math.Abs(fallSeconds - ScenePresence.SOFT_LAND_FALL), Is.GreaterThan(0.03f), "no rung falls within two steps of the LAND/SOFT_LAND threshold (the test would be a coin toss)");
+            Assert.That(Math.Abs(fallSeconds - ScenePresence.STANDUP_FALL), Is.GreaterThan(0.03f), "no rung falls within two steps of the SOFT_LAND/STANDUP threshold (the test would be a coin toss)");
+
+            string landing;
+            float hold;
+            if (fallSeconds < ScenePresence.SOFT_LAND_FALL)
             {
-                float landStart = d.Sets.First(x => x.Set.StartsWith("LAND", StringComparison.Ordinal)).T;
-                float landEnd = d.Sets.First(x => x.T > landStart && !x.Set.StartsWith("LAND", StringComparison.Ordinal)).T;
-                Assert.That(landStart, Is.EqualTo(0f).Within(0.05f), "LAND starts at the touchdown");
-                Assert.That(landEnd - landStart, Is.EqualTo(1.0f).Within(0.05f), "LAND is held for 1 s");
+                landing = "LAND";
+                hold = ScenePresence.LAND_HOLD;
             }
+            else if (fallSeconds < ScenePresence.STANDUP_FALL)
+            {
+                landing = "SOFT_LAND";
+                hold = ScenePresence.SOFT_LAND_HOLD;
+            }
+            else
+            {
+                landing = "STANDUP";
+                hold = ScenePresence.STANDUP_HOLD;
+            }
+
+            // The key is up again 1.25 s after the touchdown: a SOFT_LAND (1.16 s) is followed by the walk for the last 0.09 s, a STANDUP (2.47 s) by nothing but the stand.
+            string expected;
+            if (!held)
+                expected = "FALLDOWN > " + landing + " > STAND";
+            else if (landing == "LAND")
+                expected = "FALLDOWN > WALK > STAND";
+            else if (landing == "SOFT_LAND")
+                expected = "FALLDOWN > SOFT_LAND > WALK > STAND";
+            else
+                expected = "FALLDOWN > STANDUP > STAND";
+            Assert.That(d.Movements, Is.EqualTo(expected), "the movement animations, by the fall's length: " + fallSeconds + " s");
+
+            if (!held || landing != "LAND")
+            {
+                float landStart = d.Sets.First(x => x.Set.StartsWith(landing, StringComparison.Ordinal)).T;
+                float landEnd = d.Sets.First(x => x.T > landStart && !x.Set.StartsWith(landing, StringComparison.Ordinal)).T;
+                Assert.That(landStart, Is.EqualTo(0f).Within(0.05f), landing + " starts at the touchdown");
+                Assert.That(landEnd - landStart, Is.EqualTo(hold).Within(0.05f), landing + " is held for " + hold + " s");
+            }
+            else
+            {
+                float walkStart = d.Sets.First(x => x.Set.StartsWith("WALK", StringComparison.Ordinal)).T;
+                Assert.That(walkStart, Is.EqualTo(0f).Within(0.05f), "a key held at touchdown cuts LAND short at once: the walk starts at the touchdown");
+            }
+        }
+
+        /// <summary>The rungs of the ladder fall on both sides of each threshold (6 m below 1.2 s, 8 m above; 12 m below 1.7 s, 16 m above): the three bands are all played by some rung, so the test above covers each.</summary>
+        [Test]
+        public void TheLadderHasARungInEveryBand()
+        {
+            float Free(float h) { return (float)Math.Sqrt(2.0 * h / JoltCharacter.GravityMagnitude); }
+            Assert.That(Free(5.98f), Is.LessThan(ScenePresence.SOFT_LAND_FALL));
+            Assert.That(Free(7.82f), Is.GreaterThan(ScenePresence.SOFT_LAND_FALL));
+            Assert.That(Free(11.97f), Is.LessThan(ScenePresence.STANDUP_FALL));
+            Assert.That(Free(16.12f), Is.GreaterThan(ScenePresence.STANDUP_FALL));
+        }
+
+        [TestCase(0.0f, null, 0f)]
+        [TestCase(0.1f, null, 0f)]
+        [TestCase(0.249f, null, 0f)]
+        [TestCase(0.25f, "LAND", 0.45f)]
+        [TestCase(0.31f, "LAND", 0.45f)]
+        [TestCase(1.16f, "LAND", 0.45f)]
+        [TestCase(1.199f, "LAND", 0.45f)]
+        [TestCase(1.2f, "SOFT_LAND", 1.16f)]
+        [TestCase(1.60f, "SOFT_LAND", 1.16f)]
+        [TestCase(1.699f, "SOFT_LAND", 1.16f)]
+        [TestCase(1.7f, "STANDUP", 2.47f)]
+        [TestCase(3.15f, "STANDUP", 2.47f)]
+        [TestCase(30f, "STANDUP", 2.47f)]
+        public void TheBandsAreChosenByTheFallsDuration(float seconds, string expected, float expectedHold)
+        {
+            string landing = ScenePresence.LandingAfterFall((long)(seconds * TimeSpan.TicksPerSecond), out float hold);
+            Assert.That(landing, Is.EqualTo(expected));
+            Assert.That(hold, Is.EqualTo(expectedHold));
+        }
+
+        [Test]
+        public void TheConstantsAreSecondLifesMeasuredNumbers()
+        {
+            Assert.That(ScenePresence.LAND_HOLD, Is.EqualTo(0.45f));
+            Assert.That(ScenePresence.SOFT_LAND_HOLD, Is.EqualTo(1.16f));
+            Assert.That(ScenePresence.STANDUP_HOLD, Is.EqualTo(2.47f));
+            Assert.That(ScenePresence.SOFT_LAND_FALL, Is.EqualTo(1.2f));
+            Assert.That(ScenePresence.STANDUP_FALL, Is.EqualTo(1.7f));
+            Assert.That(ScenePresence.CLIMB_STANDUP_HOLD, Is.EqualTo(1.0f), "the climb's own hold is not changed by brief 115 (the owner decides after card 40)");
+        }
+
+        /// <summary>
+        /// The jump's own landing is not part of the measured ladder and is not changed by brief 115: a jump with the up key pressed and let go lands in SOFT_LAND, held for 1.0 s (the older rule, from the jump,
+        /// not from the fall's duration: a jump is a short fall and the fall's bands would not give it SOFT_LAND).
+        /// </summary>
+        [Test]
+        public void TheJumpsLandingIsStillSoftLandHeldForOneSecond()
+        {
+            Update(0);
+            for (int i = 0; i < 120; i++)
+                Step();
+            Assert.That(m_presence.PhysicsActor.CollidingGround, Is.True);
+
+            List<(float T, string Name)> seen = new List<(float, string)>();
+            string last = null;
+            float time = 0f;
+            void Note()
+            {
+                string name = Movement();
+                if (name != last)
+                {
+                    seen.Add((time, name));
+                    last = name;
+                }
+            }
+
+            Update(AgentManager.ControlFlags.AGENT_CONTROL_UP_POS);
+            for (int i = 0; i < 4; i++)
+            {
+                Step();
+                time += JoltScene.TIMESTEP_IN_SECONDS;
+                Note();
+            }
+
+            Update(0);
+            for (int i = 0; i < 400; i++)
+            {
+                Step();
+                time += JoltScene.TIMESTEP_IN_SECONDS;
+                Note();
+            }
+
+            TestContext.Out.WriteLine("JUMP|" + string.Join(" > ", seen.Select(x => x.Name + " " + x.T.ToString("0.00", CultureInfo.InvariantCulture))));
+            Assert.That(seen.Select(x => x.Name), Does.Contain("JUMP"));
+            int softLand = seen.FindIndex(x => x.Name == "SOFT_LAND");
+            Assert.That(softLand, Is.GreaterThan(0), "the jump lands in SOFT_LAND");
+            Assert.That(seen[softLand + 1].Name, Is.EqualTo("STAND"));
+            Assert.That(seen[softLand + 1].T - seen[softLand].T, Is.EqualTo(1.0f).Within(0.05f), "held for 1 s");
         }
     }
 }
