@@ -47,6 +47,19 @@ namespace Halcyon.Scripting.Tests
             System.Threading.Thread.Sleep(200);   // and the physics thread has weighed it again: the mass follows the density a moment after it
         }
 
+        /// <summary>
+        /// Waits until the physics thread has run every command queued before this call. Adding an item to a prim queues a collision-event command that the physics thread runs a moment later and that
+        /// marks the prim's group as changed; a test that sets a sentinel on the group, or reads its change state, drains first, or on a loaded machine the command lands after the sentinel.
+        /// </summary>
+        protected void DrainPhysics()
+        {
+            using (System.Threading.ManualResetEventSlim done = new System.Threading.ManualResetEventSlim())
+            {
+                ((Halcyon.Physics.JoltScene)World.PhysicsScene).QueueCommand(new Halcyon.Physics.Commands.GenericSyncCmd(scene => done.Set()));
+                Assert.That(done.Wait(30000), Is.True, "the setup: the physics thread ran its queue");
+            }
+        }
+
         protected sealed class Chat : IWorldComm
         {
             public readonly List<string> Debug = new List<string>();
