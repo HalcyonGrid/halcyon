@@ -76,7 +76,6 @@ asset 18fb888b-e8f1-dce7-7da7-321d651ea6b0 type 0 file 18fb888b-e8f1-dce7-7da7-3
 asset 1d4c71d9-b428-11dc-8314-0800200c9a66 type 10 file llBase64ToString.lsl
 asset 219c5d93-6c09-31c5-fb3f-c5fe7495c115 type 1 file OSSndHealthReductionF.ogg
 asset 220baef9-b376-11dc-8314-0800200c9a66 type 10 file llSetRot.lsl
-asset 22b8a443-20a6-52e1-9c6e-3b6ee897e5eb type 0 file bloom.j2c
 asset 242af82b-43c2-9a3b-e108-3b0c7e384981 type 1 file OSSndPieMenuSliceHighlight.ogg
 asset 24daea5f-0539-cfcf-047f-fbc40b2786ba type 0 file FALLBACK_BAKED_LOWER_32X32.j2k
 asset 299b2101-b392-11dc-8314-0800200c9a66 type 10 file llRemoveFromLandBanList.lsl
@@ -120,7 +119,7 @@ asset 42b6ac7e-d21f-11dd-ad8b-0800200c9a66 type 10 file KanEd-Test15.lsl
 asset 42b6ac7f-d21f-11dd-ad8b-0800200c9a66 type 10 file KanEd-Test16.lsl
 asset 43529ce8-7faa-ad92-165a-bc4078371687 type 0 file FALLBACK_BAKED_SKIRT_32X32.j2k
 asset 43c32285-d658-1793-c123-bf86315de055 type 0 file 43c32285-d658-1793-c123-bf86315de055.j2c
-asset 44928d3b-c6de-5c5f-8d76-7c349e8cf782 type 56 file halcyon-day.llsd
+asset 44452053-e1d5-5a13-baab-68776261dd79 type 0 file water-normal.j2c
 asset 4726f13e-bd07-f2fb-feb0-bfa2ac58ab61 type 0 file 4726f13e-bd07-f2fb-feb0-bfa2ac58ab61.j2c
 asset 4bb6fa4d-1cd2-498a-a84c-95c1a0e745a7 type 13 file base_eyes.dat
 asset 4c8c3c77-de8d-bde2-b9b8-32635e0fd4a6 type 1 file OSSndClick.ogg
@@ -137,7 +136,6 @@ asset 5a9f4a74-30f2-821c-b88d-70499d3e7183 type 0 file FALLBACK_BAKED_HEAD_32X32
 asset 5bc11cd6-2f40-071e-a8da-0903394204f9 type 0 file 5bc11cd6-2f40-071e-a8da-0903394204f9.j2c
 asset 5e191c7b-8996-9ced-a177-b2ac32bfea06 type 1 file OSSndTyping.ogg
 asset 609047e7-b390-11dc-8314-0800200c9a66 type 10 file llAddToLandPassList.lsl
-asset 60c1bc21-3363-5e73-a52b-06e527c48a78 type 0 file water-normal.j2c
 asset 626d9b8f-124f-f571-fc84-002bf28b9395 type 20 file autograph_right.dat
 asset 64367bd1-697e-b3e6-0b65-3f862a577366 type 0 file 64367bd1-697e-b3e6-0b65-3f862a577366.j2c
 asset 6519bf39-b19f-11dc-8314-0800200c9a66 type 10 file llAcos.lsl
@@ -147,8 +145,8 @@ asset 66c41e39-38f9-f75a-024e-585989bfab73 type 13 file base_shape.dat
 asset 67931331-0c02-4876-1255-28770896c6a2 type 0 file 67931331-0c02-4876-1255-28770896c6a2.j2c
 asset 67cc2844-00f3-2b3c-b991-6418d01e1bb7 type 1 file OSSndNewIncomingIMSession.ogg
 asset 67d47cd0-9634-4c99-97db-ddce9bda467c type 21 file wink_.dat
+asset 6a3c53a5-64b6-5399-931b-4cdd07a3c288 type 0 file bloom.j2c
 asset 6b341609-b34e-11dc-8314-0800200c9a66 type 10 file llAngleBetween.lsl
-asset 6b75aad1-9104-5419-9b0e-5dfb90faa342 type 0 file halo.j2c
 asset 6c123970-0f5a-448e-920a-07bae9aadf4c type 21 file no.dat
 asset 6c4727b8-ac79-ba44-3b81-f9aa887b47eb type 0 file 6c4727b8-ac79-ba44-3b81-f9aa887b47eb.j2c
 asset 6c4727b8-ac79-ba44-3b81-f9aa887b47eb type 0 file 6c4727b8-ac79-ba44-3b81-f9aa887b47eb.j2c
@@ -189,8 +187,10 @@ asset 96b4de31-f4fa-337d-ec78-451e3609769e type 0 file 96b4de31-f4fa-337d-ec78-4
 asset 9742065b-19b5-297c-858a-29711d539043 type 0 file FALLBACK_BAKED_AUX1_32X32.j2k
 asset 99bd60a2-3250-efc9-2e39-2fbcadefbecc type 0 file 99bd60a2-3250-efc9-2e39-2fbcadefbecc.j2c
 asset 9ac9916c-1c5e-518d-bf24-c487bc625af4 type 13 file starter_eyes.dat
+asset 9b4624ff-d694-5279-a170-ffdeb779f940 type 0 file halo.j2c
 asset 9bc46cd2-95cb-456d-9070-a4439e42af9e type 21 file not_sure.dat
 asset 9cc5bb24-bacf-44f9-a1d0-d409e6ccfa6c type 21 file dance1.dat
+asset 9d9d1bce-5423-5afe-b01a-ef4cef2cca61 type 56 file halcyon-day.llsd
 asset 9deab416-9c63-78d6-d558-9a156f12044c type 0 file 9deab416-9c63-78d6-d558-9a156f12044c.j2c
 asset 9e06424c-0178-82eb-ff21-6c0e4e5a7e6d type 20 file tpose.dat
 asset 9f2e3814-fc16-0b90-eeb8-5cf8a37fa3bd type 20 file bouncy_ball_run.dat
@@ -206,8 +206,8 @@ asset b4ba225c-373f-446d-9f7e-6cb7b5cf9b3d type 0 file b4ba225c-373f-446d-9f7e-6
 asset b8d3965a-ad78-bf43-699b-bff8eca6c975 type 0 file Terrain Dirt-b8d3965a-ad78-bf43-699b-bff8eca6c975.texture
 asset b8eed5f0-64b7-6e12-b67f-43fa8e773440 type 0 file b8eed5f0-64b7-6e12-b67f-43fa8e773440.j2c
 asset b940033e-b243-5dd9-8f98-e73216c3cf91 type 13 file starter_hair.dat
-asset bba468d9-d840-557b-825f-eba336ecb704 type 56 file calm-water.llsd
 asset bbe4c7fc-7044-b05e-7b89-36924a67593c type 1 file OSSndPieMenuSliceHighlight.ogg
+asset bd395aaa-4a6a-50d7-97a0-07dfb296b220 type 56 file calm-water.llsd
 asset be7295c0-a158-11e1-b3dd-0800200c9a66 type 1 file snd_StoneStone.ogg
 asset be7295c0-a158-11e1-b3dd-0800201c9a66 type 1 file snd_StoneMetal.ogg
 asset be7295c0-a158-11e1-b3dd-0800202c9a66 type 1 file snd_StoneGlass.ogg
@@ -275,6 +275,7 @@ asset c825dfbc-9827-7e02-6507-3713d18916c1 type 1 file OSSndStartIM.ogg
 asset ca4e8c27-473c-eb1c-2f5d-50ee3f07d85c type 0 file ca4e8c27-473c-eb1c-2f5d-50ee3f07d85c.j2c
 asset cce0e317-2c49-411e-8716-f9ce3007c715 type 21 file Wave.dat
 asset cdd9a9fc-6d0b-f90d-8416-c72b6019bca8 type 0 file cdd9a9fc-6d0b-f90d-8416-c72b6019bca8.j2c
+asset ce03aad4-9a54-5fa2-9128-7f7217859cf9 type 56 file clear-day-sky.llsd
 asset d082bd28-f655-43b7-a0eb-cb80db03753e type 21 file take_it_outside.dat
 asset d166039b-b4f5-c2ec-4911-c85c727b016c type 1 file OSSndPieMenuSliceHighlight.ogg
 asset d21e44ca-ff1c-a96e-b2ef-c0753426b7d9 type 0 file d21e44ca-ff1c-a96e-b2ef-c0753426b7d9.j2c
@@ -293,13 +294,12 @@ asset e569711a-27c2-aad4-9246-0c910239a179 type 0 file e569711a-27c2-aad4-9246-0
 asset ec4b9f0b-d008-45c6-96a4-01dd947ac621 type 0 file moon.jp2
 asset ed124764-705d-d497-167a-182cd9fa2e6c type 1 file OSSndAlert.ogg
 asset edd51b77-fc10-ce7a-4b3d-011dfc349e4f type 0 file FALLBACK_BAKED_AUX3_32X32.j2k
+asset ee294f69-07cd-54e6-ab63-cfc997cabad5 type 0 file rainbow.j2c
 asset f2d7b6f6-4200-1e9a-fd5b-96459e950f94 type 0 file f2d7b6f6-4200-1e9a-fd5b-96459e950f94.j2c
-asset f3c17b89-6e71-5833-b1cd-992a5df4fa4a type 56 file clear-day-sky.llsd
 asset f4a0660f-5446-dea2-80b7-6482a082803c type 1 file OSSndObjectCreate.ogg
 asset f6ba9816-dcaf-f755-7b67-51b31b6233e5 type 1 file OSSndPieMenuSliceHighlight.ogg
 asset fb2ae204-3fd1-df33-594f-c9f882830e66 type 0 file fb2ae204-3fd1-df33-594f-c9f882830e66.j2c
 asset fd9ad83a-4921-4b6e-8b8e-558556d9f503 type 21 file dance3.dat
-asset fe784f4a-c6c3-57bf-933c-d5668547eb84 type 0 file rainbow.j2c
 asset ff62763f-d60a-9855-890b-0c96f8f8cd98 type 0 file FALLBACK_BAKED_LEFTARM_32X32.j2k
 folder 00000112-000f-0000-0000-000100bba000 parent 00000000-0000-0000-0000-000000000000 type 8
 folder 00000112-000f-0000-0000-000100bba001 parent 00000112-000f-0000-0000-000100bba000 type 0
@@ -450,7 +450,7 @@ item a317c133-faa9-5aa4-8577-ef28506f1091 asset b940033e-b243-5dd9-8f98-e73216c3
 item a5a30fdb-613f-44fa-8bc2-7806e4da67f6 asset 712e81fd-a215-498c-ab1a-caf1f5bf950d folder 8e1e3a30-b9bf-11dc-95ff-0800200c9a66 type 21/20
 item ba33e8ab-b816-4ead-9302-c8475deb1845 asset 67d47cd0-9634-4c99-97db-ddce9bda467c folder 8e1e3a30-b9bf-11dc-95ff-0800200c9a66 type 21/20
 item c8048a47-90a2-4d07-123f-d81e758d3054 asset 626d9b8f-124f-f571-fc84-002bf28b9395 folder f0908f10-b9bf-11dc-95ff-0800200c9a66 type 20/19
-item d371e17a-187b-5ff8-8f55-83c4f8802bbd asset f3c17b89-6e71-5833-b1cd-992a5df4fa4a folder 8329c135-0d93-57fc-b3da-a747692c78ce type 56/25
-item e412bc0a-c640-569e-a2e7-5f885c2e35ff asset bba468d9-d840-557b-825f-eba336ecb704 folder 8329c135-0d93-57fc-b3da-a747692c78ce type 56/25
-item ec62527c-6ff5-5193-9057-a816393f680b asset 44928d3b-c6de-5c5f-8d76-7c349e8cf782 folder 8329c135-0d93-57fc-b3da-a747692c78ce type 56/25
+item d371e17a-187b-5ff8-8f55-83c4f8802bbd asset ce03aad4-9a54-5fa2-9128-7f7217859cf9 folder 8329c135-0d93-57fc-b3da-a747692c78ce type 56/25
+item e412bc0a-c640-569e-a2e7-5f885c2e35ff asset bd395aaa-4a6a-50d7-97a0-07dfb296b220 folder 8329c135-0d93-57fc-b3da-a747692c78ce type 56/25
+item ec62527c-6ff5-5193-9057-a816393f680b asset 9d9d1bce-5423-5afe-b01a-ef4cef2cca61 folder 8329c135-0d93-57fc-b3da-a747692c78ce type 56/25
 item f2e62518-0285-80c0-3530-abc6fe15ccf6 asset 9f2e3814-fc16-0b90-eeb8-5cf8a37fa3bd folder f0908f10-b9bf-11dc-95ff-0800200c9a66 type 20/19

@@ -32,13 +32,13 @@ namespace Halcyon.Region.Tests.CoreModules
         private static string BloomFile() { return Path.Combine(Presets(), "bloom.j2c"); }
 
         /// <summary>Halcyon's own ids of the star bloom, the halo and the rainbow (DefaultEnvironments); the skies name them.</summary>
-        private const string BloomId = "22b8a443-20a6-52e1-9c6e-3b6ee897e5eb";
+        private const string BloomId = "6a3c53a5-64b6-5399-931b-4cdd07a3c288";
 
         /// <summary>The halo and the rainbow, under Halcyon's own ids. Lossless, so the decoded file is the drawn picture.</summary>
         private static readonly (string Name, string Id, string File, Func<SKBitmap> Draw, Func<byte[]> Encode)[] Shipped =
         {
-            ("Halcyon Sky Halo", "6b75aad1-9104-5419-9b0e-5dfb90faa342", "halo.j2c", SkyTextures.Halo, SkyTextures.HaloFile),
-            ("Halcyon Sky Rainbow", "fe784f4a-c6c3-57bf-933c-d5668547eb84", "rainbow.j2c", SkyTextures.Rainbow, SkyTextures.RainbowFile),
+            ("Halcyon Sky Halo", "9b4624ff-d694-5279-a170-ffdeb779f940", "halo.j2c", SkyTextures.Halo, SkyTextures.HaloFile),
+            ("Halcyon Sky Rainbow", "ee294f69-07cd-54e6-ab63-cfc997cabad5", "rainbow.j2c", SkyTextures.Rainbow, SkyTextures.RainbowFile),
         };
 
         /// <summary>Halcyon's own moon id (DefaultEnvironments.MoonTexture): the two-disc moon is stored in the texture set as moon.jp2 (a bare codestream, as every texture here).</summary>

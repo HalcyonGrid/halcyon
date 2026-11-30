@@ -1,0 +1,2 @@
+<? llsd/notation ?>
+{'type':'water','name':'Halcyon Calm Water','blur_multiplier':r0.04,'water_fog_color':[r0.03,r0.18,r0.28],'water_fog_density':r2,'underwater_fog_mod':r0.25,'fresnel_offset':r0.5,'fresnel_scale':r0.4,'normal_map':u44452053-e1d5-5a13-baab-68776261dd79,'normal_scale':[r2,r2,r2],'scale_above':r0.03,'scale_below':r0.2,'transparent_texture':u5748decc-f629-461c-9a36-a35a221fe21f,'wave1_direction':[r1.05,r-0.42],'wave2_direction':[r1.1,r-1.16]}
