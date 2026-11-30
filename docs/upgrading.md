@@ -289,6 +289,9 @@ Every change a script can see, grouped, one line each, with the item that holds 
 - **A walk, a run, a jump and a flight no longer follow how far the camera is pitched up or down** (in any camera mode, mouselook included), as in Second Life: a jump is straight up, a forward key is never a jump (a pitch up past about 31 degrees made it one), and a flight climbs and dives only with the up and down keys.
 - **The jump is the designed half-hip-height jump** (about 0.46 m with the default shape): on the 10.0 branch it was about 3 m until now (an old impulse on top of the designed take-off), so **a jump is much smaller than you may have seen**.
 
+**A jump at a ledge climbs it** ([item](#avatars-a-jump-at-a-ledge-climbs-it-handoff-brief-113), [row 126](compatibility.md))
+- **The jump key pressed while you face a wall, a crate, a table or a stage with room to stand on top climbs it**, up to 1.2 times your hip height (1.10 m with the default shape), in about a second; anywhere else, and running, flying, sitting or pushed, it is the jump. The climb ends with the stand-up of a long fall. On by default; no setting.
+
 **A fall that follows a hover starts from rest** ([item](#avatars-a-fall-that-follows-a-hover-starts-from-rest-handoff-brief-114), [row 125](compatibility.md))
 - **Turning flight off in the air no longer drops the avatar 2.4 m in its first step**: a fall from a hover takes its free-fall time (12 m about 1.6 s, it took 1.0 s; 45 m about 3.1 s, it took 2.6 s), and a fall of 2 m or less is no longer instant. This was so in 0.9.45 too. **"Landing" now follows a fall of over 4.9 m** with no key held (about 11 m before).
 
@@ -324,6 +327,16 @@ One item for each deliberate change since `0.9.45` that an operator, a scripter 
 **The jump is the designed jump.** The jump key gives the take-off of ADR physics/0007 item 8, sqrt(2 g x 0.5 L): **a rise of half the hip height (about 0.46 m with the default shape, 0.50 m at the middle sliders; it follows the avatar's legs and the region's gravity)**, the same walking or standing, at any camera pitch. Until now the key also added an 8 m/s impulse ahead of that take-off, which then refused to run: **the jump was about 3 m (3.04 to 3.11 m measured through the real character)**. That was an old fault, now fixed; **a jump is much smaller than it was**, which you will notice at once. A bot's jump is the same take-off.
 
 **What a scripter and a viewer notice.** A script that takes the controls (`llTakeControls`) sees the same control flags; the avatar's own rotation, as `llGetRot` and the terse updates report it, is the viewer's body rotation as before (the physics character also still carries that rotation, for a local constant force and the box of its air drag). A flight that followed the camera's pitch with the forward key alone now needs the up and down keys to climb and dive, as in Second Life.
+
+### Avatars: a jump at a ledge climbs it (handoff brief 113)
+
+[row 126](compatibility.md), [physics-validation.md](physics-validation.md#a-jump-at-a-ledge-climbs-it-brief-113-adr-physics0009) (check 71), [ADR physics/0009](physics/adr/0009-a-jump-at-a-ledge-climbs-it.md). **Nothing to run**; no database upgrade, no setting (the climb is on for everyone), no stored format changes.
+
+**What changed.** The jump is the designed jump, half your hip height (0.46 m with the default shape, 0.50 m at the middle sliders; [the item above](#avatars-camera-pitch-no-longer-steers-walking-jumping-or-flight-the-jump-is-the-designed-jump-handoff-brief-112)). In its place, **press the jump key while you face a wall, a crate, a table or a stage with room to stand on top, standing or walking up to it, and you climb onto it**: up to 1.2 times your hip height (1.10 m with the default shape, 1.21 m at the middle sliders; 0.73 m for the smallest shape, 1.68 m for the tallest), in about a second (up at your walking speed, then over the edge). A top lower than what you walk up by yourself (about 0.42 m with the default shape) is walked or jumped, as before. Running, flying, sitting, being pushed, or held by a script, the key is the jump. A second climb has to wait a second.
+
+**What a climb will not do.** It does not go into land you may not enter (a ban, an access list, a group-only parcel under it), within half a metre of a region's edge, onto another avatar, onto something moving or a free object lighter than you, or through a wall: a climb that meets something in its way lets you go beside it, and you fall.
+
+**What a scripter and a viewer notice.** Nothing is new to call. A script sees a movement: `llGetPos` and `llGetVel` follow the climb, `llGetAgentInfo` has `AGENT_IN_AIR` during it as for a jump, the objects climbed report collisions as they do for a walker, and `llGetAnimation` reads `Jumping` during the climb and `Standing Up` for a second at its end. The viewer shows the jump's pose while the avatar rises and goes over, then **the stand-up of a long fall** (a built-in animation Halcyon never played before; the viewer may follow it with its own dusting-off). Climbing animations of its own come in a later 10.x release. The climb is counted by the metric `halcyon.physics.avatar.climbs` (outcomes `climbed`, `aborted`, `refused`).
 
 ### Avatars: a fall that follows a hover starts from rest (handoff brief 114)
 
