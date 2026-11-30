@@ -124,7 +124,7 @@ estates, regions, servers, page content, OAR clean-up).
 | --- | --- | --- | --- |
 | 35 | Balances, payments, buying objects, fees | Complete | `AvatarCurrency` over `economy_transaction` and `economy_totals` (a trigger keeps the totals): every payment is one checked transfer that locks both balances, a sale is charged before it is delivered and refunded when delivery fails, and an object owned by a group cannot be bought or paid at a price until group money exists |
 | 36 | The buy-land dialog's pre-flight | Partial | The simulator completes a parcel purchase (`AvatarCurrency.processLandBuy`). The viewer's pre-flight call is answered by the toolkit's `LandTool.aspx` at `[GridInfo] economy`; `[Economy] LandServer` is read by nothing |
-| 37 | Putting currency into the economy | Toolkit only | The toolkit: `Buy`, `IPN`, `Sell` and the economy administration pages. Halcyon: no way to create currency but SQL; `MinDebugMoney` fakes a floor for test grids |
+| 37 | Putting currency into the economy | Toolkit only | The toolkit: `Buy`, `IPN`, `Sell` and the economy administration pages. Halcyon: no way to create currency but SQL; `MinDebugMoney` fakes a floor for test grids. A grid whose money the toolkit already runs names its bank or system account in `[Economy] CurrencyAccount` (UUID or name) to receive fees and pay refunds |
 | 38 | Transaction history and accounting | Toolkit only | `TransHist.aspx`, `Administration/Accounting.aspx` over `economy_transaction` |
 
 ### Inventory, appearance and assets

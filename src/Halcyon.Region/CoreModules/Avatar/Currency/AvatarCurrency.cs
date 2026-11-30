@@ -42,6 +42,7 @@ using TransactionInfoBlock = LibreMetaverse.Packets.MoneyBalanceReplyPacket.Tran
 using log4net;
 using Halcyon.Configuration;
 using Halcyon.Framework;
+using Halcyon.Framework.Communications;
 using Halcyon.Region.Framework.Interfaces;
 using Halcyon.Region.Framework.Scenes;
 using Halcyon.Framework.Servers.HttpServer;
@@ -68,10 +69,14 @@ namespace Halcyon.Region.CoreModules.Avatar.Currency
         /// <summary>Opens a connection to the economy database; null when no economy database is configured.</summary>
         private Func<ISimpleDB> m_openEconomy;
 
-        /// <summary>Tests: the economy database is this one (a stand-in or a connection factory of their own).</summary>
+        /// <summary>
+        /// Tests: the economy database is this one (a stand-in or a connection factory of their own). As <see cref="Initialize"/> does with a connection string, a <c>CurrencyAccount</c> that is a name and
+        /// is not resolved yet is resolved now.
+        /// </summary>
         internal void UseEconomyDatabase(Func<ISimpleDB> open)
         {
             m_openEconomy = open;
+            ResolveCurrencyAccount();
         }
 
         public static UUID DEFAULT_CURRENCY_ACCOUNT_ID = new UUID("efbfe4e6-95c2-4af3-9d27-25a35c2fd575");
@@ -81,7 +86,33 @@ namespace Halcyon.Region.CoreModules.Avatar.Currency
         /// </summary>
         ///
 
-        public UUID CurrencyAccountID = DEFAULT_CURRENCY_ACCOUNT_ID;
+        // [Economy] CurrencyAccount: an id (the default when the setting is absent), or an account's name resolved once, when the module loads (ResolveCurrencyAccount), to the id.
+        // The id is UUID.Zero while a name is not resolved: it finds no account, so every charge and refund is refused as when the fee account does not exist.
+        private UUID m_currencyAccountId = DEFAULT_CURRENCY_ACCOUNT_ID;
+        private string m_currencyAccountName;       // the setting's text when it is a name that is not resolved yet (null otherwise)
+        private bool m_currencyAccountRead;         // the setting was read (Initialize runs once for each region of the process; it is read once)
+        private bool m_currencyAccountSettled;      // a name has been resolved, or found to name no account or several: not asked again until the process starts
+        private readonly object m_currencyAccountLock = new object();
+
+        /// <summary>
+        /// The account that receives fees and pays refunds: <b>the one place every payer reads it</b> (a charge, a classified, a refund, a reversal). The configured id, or the id the configured name resolved
+        /// to at start; <see cref="UUID.Zero"/> when the name is not resolved (it found no account, found more than one, or could not be looked up: the module then cannot charge and logged why), and then
+        /// <see cref="Transfer"/> refuses every payment that names it. Never the default id when a value was given. The setter is for tests.
+        /// </summary>
+        public UUID CurrencyAccountID
+        {
+            get { lock (m_currencyAccountLock) { return m_currencyAccountId; } }
+            internal set
+            {
+                lock (m_currencyAccountLock)
+                {
+                    m_currencyAccountId = value;
+                    m_currencyAccountName = null;
+                    m_currencyAccountRead = true;
+                    m_currencyAccountSettled = true;
+                }
+            }
+        }
 
         private float EnergyEfficiency = 0f;
         //private ObjectPaid handlerOnObjectPaid;
@@ -178,15 +209,14 @@ namespace Halcyon.Region.CoreModules.Avatar.Currency
 
             CurrencySymbol = economyConfig.GetString("CurrencySymbol", CurrencySymbol);
 
-            string option = economyConfig.GetString("CurrencyAccount", DEFAULT_CURRENCY_ACCOUNT_ID.ToString()).Trim();
-            if (!UUID.TryParse(option, out CurrencyAccountID)) {
-                CurrencyAccountID = DEFAULT_CURRENCY_ACCOUNT_ID;
-            }
+            ReadCurrencyAccountSetting(economyConfig);
 
             // easy way for all accounts on debug servers to have some cash to test Buy operations and transfers
             MinDebugMoney = economyConfig.GetInt("MinDebugMoney", Int32.MinValue);
             if (MinDebugMoney != Int32.MinValue)
                 m_log.InfoFormat("[CURRENCY] MinDebugMoney activated at: {0}", MinDebugMoney);
+
+            ResolveCurrencyAccount();
 
             scene.RegisterModuleInterface<IMoneyModule>(this);
             IHttpServer httpServer = scene.CommsManager.HttpServer;
@@ -212,6 +242,97 @@ namespace Halcyon.Region.CoreModules.Avatar.Currency
             scene.EventManager.OnClientClosed += ClientLoggedOut;
             */
 
+        }
+
+        /// <summary>
+        /// Reads <c>[Economy] CurrencyAccount</c> once (the module is initialised for each region of the process, with the same configuration): absent or empty is the default id; a value that parses
+        /// as a UUID is the id, <b>never looked up by name</b> even if an account has that name; anything else is an account's name, resolved by <see cref="ResolveCurrencyAccount"/>. A value that was given
+        /// is never replaced by the default id.
+        /// </summary>
+        private void ReadCurrencyAccountSetting(IConfig economyConfig)
+        {
+            lock (m_currencyAccountLock)
+            {
+                if (m_currencyAccountRead)
+                    return;
+                m_currencyAccountRead = true;
+
+                string option = economyConfig.GetString("CurrencyAccount", String.Empty).Trim();
+                if (option.Length == 0)
+                {
+                    m_currencyAccountId = DEFAULT_CURRENCY_ACCOUNT_ID;
+                    m_currencyAccountSettled = true;
+                }
+                else if (UUID.TryParse(option, out UUID id))
+                {
+                    m_currencyAccountId = id;
+                    m_currencyAccountSettled = true;
+                }
+                else
+                {
+                    m_currencyAccountId = UUID.Zero;
+                    m_currencyAccountName = option;
+                    m_currencyAccountSettled = false;
+                }
+            }
+        }
+
+        /// <summary>
+        /// Resolves <c>[Economy] CurrencyAccount</c> to an id when it is a name: <b>once</b>, when the module loads with its economy database (never per payment), through the table the economy reads for accounts (<c>users</c>:
+        /// the account's first and last name as stored, a single-name account's last name being <c>Resident</c>, the name composed as every name lookup does it, matched by the column's collation as a login is).
+        /// One account is the answer; none and more than one are each one Error naming the setting and the value and nothing else, and leave the id unresolved (<see cref="UUID.Zero"/>: nothing is charged, the same as a fee account
+        /// that does not exist); a lookup that failed is one Error naming the exception's type (not its text) and is tried again the next time the module loads. With no economy database nothing is resolved and nothing is
+        /// logged: there is no economy to charge in. A name found or refused stays so until the process restarts.
+        /// </summary>
+        private void ResolveCurrencyAccount()
+        {
+            lock (m_currencyAccountLock)
+            {
+                if (m_currencyAccountSettled || m_currencyAccountName == null || m_openEconomy == null)
+                    return;
+
+                string setting = m_currencyAccountName;
+                string name = AccountRules.NormalizeName(setting);
+                if (name == null)
+                {
+                    // an unpaired surrogate is no one's name: nothing to ask the database
+                    m_log.ErrorFormat("[CURRENCY]: [Economy] CurrencyAccount \"{0}\" names no account: the fee account does not exist, so nothing priced can be charged. Create it, or set CurrencyAccount to the id of one that exists.", setting);
+                    m_currencyAccountSettled = true;
+                    return;
+                }
+
+                AccountRules.SplitUserName(name, out string first, out string last);
+                List<Dictionary<string, string>> found;
+                try
+                {
+                    using (ISimpleDB db = m_openEconomy())
+                    {
+                        found = db.QueryWithResults("SELECT UUID FROM users WHERE username = ?first AND lastname = ?last LIMIT 2",
+                            new Dictionary<string, object> { { "?first", first }, { "?last", last } });
+                    }
+                }
+                catch (Exception e)
+                {
+                    // never the exception's text (it can carry the statement and its values); not settled: the next load asks again
+                    m_log.ErrorFormat("[CURRENCY]: [Economy] CurrencyAccount \"{0}\" could not be looked up ({1}): nothing priced can be charged until it is.", setting, e.GetType().Name);
+                    return;
+                }
+
+                m_currencyAccountSettled = true;
+                if (found.Count == 1 && UUID.TryParse(found[0]["UUID"], out UUID id) && id != UUID.Zero)
+                {
+                    m_currencyAccountId = id;
+                    m_log.InfoFormat("[CURRENCY]: [Economy] CurrencyAccount \"{0}\" is the account {1}", setting, id);
+                }
+                else if (found.Count > 1)
+                {
+                    m_log.ErrorFormat("[CURRENCY]: [Economy] CurrencyAccount \"{0}\" names more than one account, so nothing priced can be charged. Set CurrencyAccount to the id of the one meant.", setting);
+                }
+                else
+                {
+                    m_log.ErrorFormat("[CURRENCY]: [Economy] CurrencyAccount \"{0}\" names no account: the fee account does not exist, so nothing priced can be charged. Create it, or set CurrencyAccount to the id of one that exists.", setting);
+                }
+            }
         }
 
         public string GetCurrencySymbol()
@@ -614,6 +735,8 @@ namespace Halcyon.Region.CoreModules.Avatar.Currency
                 return new MoneyMove(MoneyMoveOutcome.Paid, 0);
             if (m_openEconomy == null)
                 return new MoneyMove(MoneyMoveOutcome.ServiceError, 0);    // no economy database: nothing can be recorded
+            if (from == UUID.Zero || to == UUID.Zero)
+                return new MoneyMove(MoneyMoveOutcome.InvalidParty, 0);    // no account has the zero id: among others the fee account whose name was not resolved (CurrencyAccountID)
             if (description != null && description.Length > 255)
                 description = TextLimits.TruncateUtf16(description, 255);   // the column holds 255
 

@@ -4,6 +4,7 @@ using System;
 using System.Collections.Generic;
 using System.Text;
 using Halcyon.Framework;
+using Halcyon.Framework.Communications;
 using Halcyon.Region.Framework.Scenes;
 using Halcyon.Scripting.Shared;
 using Halcyon.Scripting.Shared.ScriptBase;
@@ -76,29 +77,7 @@ namespace Halcyon.Scripting
             }
 
             // "First Last", "first.last" or "First" (whose last name is Resident). Account names are one word each.
-            string first, last;
-            int space = normalized.IndexOf(' ');
-            if (space > 0)
-            {
-                first = normalized.Substring(0, space);
-                last = normalized.Substring(space + 1).Trim();
-            }
-            else
-            {
-                int dot = normalized.IndexOf('.');
-                if (dot > 0)
-                {
-                    first = normalized.Substring(0, dot);
-                    last = normalized.Substring(dot + 1);
-                }
-                else
-                {
-                    first = normalized;
-                    last = string.Empty;
-                }
-            }
-            if (last.Length == 0)
-                last = "Resident";
+            AccountRules.SplitUserName(normalized, out string first, out string last);
 
             Func<string, string, UUID> lookup = UserKeyLookup ?? ((f, l) => World.CommsManager.UserService.Name2Key(f, l));
             return lookup(first, last);

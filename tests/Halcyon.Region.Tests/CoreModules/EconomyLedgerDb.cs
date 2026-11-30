@@ -31,6 +31,7 @@ namespace Halcyon.Region.Tests.CoreModules
 
         private readonly object m_gate = new object();
         private readonly HashSet<UUID> m_users = new HashSet<UUID>();
+        private readonly List<(UUID Id, string First, string Last)> m_names = new List<(UUID, string, string)>();
         private readonly List<Row> m_rows = new List<Row>();
         private readonly Dictionary<UUID, long> m_totals = new Dictionary<UUID, long>();
         private readonly Dictionary<UUID, object> m_rowLocks = new Dictionary<UUID, object>();
@@ -75,11 +76,27 @@ namespace Halcyon.Region.Tests.CoreModules
         /// <summary>The next this many lock requests are a deadlock victim (the session's transaction is rolled back by the server).</summary>
         public int DeadlockVictims;
 
+        /// <summary>How many statements looked an account up by its name (<c>username</c> and <c>lastname</c>): the module does it once, at start, never per payment (the fee account's setting may be a name).</summary>
+        public int NameLookups;
+
+        /// <summary>The next this many lookups by name fail as a database that is not there does.</summary>
+        public int FailNameLookups;
+
         public ISimpleDB Open() { return new Connection(this); }
 
         public void AddUser(UUID id)
         {
             lock (m_gate) { m_users.Add(id); }
+        }
+
+        /// <summary>An account with a name (<c>users.username</c> and <c>lastname</c>; a single-name account's last name is <c>Resident</c>). Two may share a name: the stand-in compares as the column's collation does, ignoring case.</summary>
+        public void AddUser(UUID id, string first, string last)
+        {
+            lock (m_gate)
+            {
+                m_users.Add(id);
+                m_names.Add((id, first, last));
+            }
         }
 
         /// <summary>An account that holds <paramref name="balance"/>: a user row and, when not zero, a deposit from the mint.</summary>
@@ -228,7 +245,24 @@ namespace Halcyon.Region.Tests.CoreModules
                 lock (m_ledger.m_gate)
                 {
                     m_ledger.m_log.Add(queryText);
-                    if (queryText.Contains("FROM users"))
+                    if (queryText.Contains("FROM users WHERE username"))
+                    {
+                        // SELECT UUID FROM users WHERE username = ?first AND lastname = ?last LIMIT 2
+                        m_ledger.NameLookups++;
+                        if (m_ledger.FailNameLookups > 0)
+                        {
+                            m_ledger.FailNameLookups--;
+                            throw new InvalidOperationException("the database is not there");
+                        }
+                        string first = ((string)parms["?first"]).Normalize(System.Text.NormalizationForm.FormC);
+                        string last = ((string)parms["?last"]).Normalize(System.Text.NormalizationForm.FormC);
+                        result = m_ledger.m_names
+                            .Where(n => string.Equals(n.First.Normalize(System.Text.NormalizationForm.FormC), first, StringComparison.OrdinalIgnoreCase)
+                                && string.Equals(n.Last.Normalize(System.Text.NormalizationForm.FormC), last, StringComparison.OrdinalIgnoreCase))
+                            .Take(queryText.Contains("LIMIT 2") ? 2 : int.MaxValue)
+                            .Select(n => Row("UUID", n.Id.ToString())).ToList();
+                    }
+                    else if (queryText.Contains("FROM users"))
                     {
                         HashSet<UUID> asked = new HashSet<UUID> { Id(parms, "?sourceAvatarID"), Id(parms, "?destAvatarID") };
                         result = new List<Dictionary<string, string>> { Row("matchCount", asked.Count(m_ledger.m_users.Contains)) };
