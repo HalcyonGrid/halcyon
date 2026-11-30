@@ -1051,6 +1051,15 @@ namespace Halcyon.Region.Framework.Scenes
         /// <summary>Compiles a pattern; false for an invalid one (an unknown POSIX class included) or one of more than 1024 code points.</summary>
         public static bool TryCreate(string pattern, out LinksetPattern result)
         {
+            return TryCreate(pattern, out result, TimeSpan.FromMilliseconds(TimeoutBucketsMs[0]));
+        }
+
+        /// <summary>
+        /// As <see cref="TryCreate(string, out LinksetPattern)"/> with the time one match may run for given: a test seam (the public one gives the budget). A test that is not about the time a match takes
+        /// passes <see cref="Regex.InfiniteMatchTimeout"/>, so that a thread the machine descheduled in the middle of a match of three letters cannot end the call as over its budget.
+        /// </summary>
+        internal static bool TryCreate(string pattern, out LinksetPattern result, TimeSpan firstMatchTimeout)
+        {
             result = null;
             if (pattern == null)
                 pattern = string.Empty;
@@ -1067,7 +1076,7 @@ namespace Halcyon.Region.Framework.Scenes
                 string rewritten = RewritePosixClasses(pattern);
                 if (rewritten == null)
                     return false;
-                Regex regex = new Regex(rewritten, RegexOptions.CultureInvariant, TimeSpan.FromMilliseconds(TimeoutBucketsMs[0]));
+                Regex regex = new Regex(rewritten, RegexOptions.CultureInvariant, firstMatchTimeout);
                 result = new LinksetPattern(pattern, rewritten, regex);
                 return true;
             }

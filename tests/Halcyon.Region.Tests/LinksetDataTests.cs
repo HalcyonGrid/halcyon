@@ -495,7 +495,7 @@ namespace Halcyon.Region.Tests
 
             Assert.That(d.ListKeys(0, 0), Is.EqualTo(new[] { "a", "b" }));
             Assert.That(d.Count, Is.EqualTo(2));
-            Assert.That(LinksetPattern.TryCreate("^b$", out LinksetPattern p), Is.True);
+            LinksetPattern p = Pat("^b$");
             Assert.That(d.TryCountFound(p, out int found) && found == 1, Is.True);
         }
 
@@ -516,7 +516,15 @@ namespace Halcyon.Region.Tests
 
         // ---------------------------------------------------------------- patterns
 
+        /// <summary>A pattern whose matches have no time limit of their own (see <see cref="Quiet"/>: the tests that use it are about what is matched; the two that are about the limits use <see cref="PatTimed"/>).</summary>
         private static LinksetPattern Pat(string text)
+        {
+            Assert.That(LinksetPattern.TryCreate(text, out LinksetPattern p, System.Text.RegularExpressions.Regex.InfiniteMatchTimeout), Is.True, text);
+            return p;
+        }
+
+        /// <summary>A pattern as a script gets it, with the match timeout of the budget.</summary>
+        private static LinksetPattern PatTimed(string text)
         {
             Assert.That(LinksetPattern.TryCreate(text, out LinksetPattern p), Is.True, text);
             return p;
@@ -663,7 +671,7 @@ namespace Halcyon.Region.Tests
         {
             LinksetData d = Names("aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa!", "b");
             d.Clock = null;   // the real clock: the budget is what this test is about
-            LinksetPattern evil = Pat("^(a+)+$");
+            LinksetPattern evil = PatTimed("^(a+)+$");
             byte[] before = d.ToBytes();
 
             Stopwatch clock = Stopwatch.StartNew();
@@ -685,7 +693,7 @@ namespace Halcyon.Region.Tests
         public void ManyNamesThatEachTakeJustUnderTheMatchTimeoutStillEndTheCallNearTheBudget()
         {
             // The review's probe (F1): the budget is for the whole call, not for each match. Names that each cost several milliseconds to fail, 200 of them, used to take 100 to 240 ms.
-            LinksetPattern evil = Pat("^(a+)+$");
+            LinksetPattern evil = PatTimed("^(a+)+$");
             System.Text.RegularExpressions.Regex plain = new System.Text.RegularExpressions.Regex("^(a+)+$", System.Text.RegularExpressions.RegexOptions.CultureInvariant);
             int length = 10;
             for (; length < 40; length++)
