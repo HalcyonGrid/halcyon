@@ -71,6 +71,32 @@ namespace Halcyon.DevGrid.Tests
         }
 
         [Test]
+        public void TheContainerTestsExpectExactlyTheRegionsTheDeveloperOverlayWatchesToRestart()
+        {
+            // The developer-grid container test waits for MapLab.Watched to restart when the simulator's output changes. That list must be the overlay's regions with a watch entry, no more and no fewer.
+            string overlay = File.ReadAllText(Path.Combine(RepositoryRoot(), "deploy", "compose", "compose.dev.yaml"));
+            List<string> watched = new List<string>();
+            List<string> unwatched = new List<string>();
+            foreach (Match m in Regex.Matches(overlay, "^  (region-[a-z0-9-]+):\\s*$", RegexOptions.Multiline))
+                (Regex.IsMatch(Service("compose.dev.yaml", m.Groups[1].Value), "^\\s+watch:\\s*$", RegexOptions.Multiline) ? watched : unwatched).Add(m.Groups[1].Value);
+
+            string labSource = File.ReadAllText(Path.Combine(RepositoryRoot(), "tests", "Halcyon.ContainerTests", "MapLab.cs"));
+            Assert.That(labSource, Does.Contain("Watched = AllRegionServices.Except(TakenDown)"), "MapLab.Watched is derived from the services and the taken-down list");
+            Match taken = Regex.Match(labSource, "TakenDown = \\{ ([^}]*) \\}");
+            Assert.That(taken.Success, Is.True);
+            Assert.That(taken.Groups[1].Value, Is.EqualTo("OfflineService, CrashedService"));
+            Assert.That(labSource, Does.Contain("OfflineService = \"" + Offline + "\"").And.Contain("CrashedService = \"" + Crashed + "\""));
+
+            Assert.That(unwatched, Is.EquivalentTo(new[] { Offline, Crashed }), "the overlay's regions without a watch are the two taken down");
+            string[] expected = new[] { "region-a", "region-b" }.Concat(LabNumbers.Select(n => "region-lab-" + n)).Except(new[] { Offline, Crashed }).ToArray();
+            Assert.That(watched, Is.EquivalentTo(expected), "the regions the overlay watches");
+
+            string developerGrid = File.ReadAllText(Path.Combine(RepositoryRoot(), "tests", "Halcyon.ContainerTests", "DeveloperGridTests.cs"));
+            Assert.That(developerGrid, Does.Contain("WaitUntilRestarted(before, MapLab.Watched)"), "the test waits for the watched regions, not every region");
+            Assert.That(developerGrid, Does.Not.Contain("WaitUntilRestarted(before, MapLab.AllRegionServices)"));
+        }
+
+        [Test]
         public void TheGridTasksRunTheStepAfterTheReadinessWaitAndNeverBefore()
         {
             string mise = File.ReadAllText(Path.Combine(RepositoryRoot(), "mise.toml"));

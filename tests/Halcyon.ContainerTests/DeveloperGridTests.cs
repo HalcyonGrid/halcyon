@@ -17,7 +17,7 @@ namespace Halcyon.ContainerTests
     /// The developer grid (deploy/compose/compose.dev.yaml, ADR 0028, docs/developing.md): the Compose grid run from the build
     /// output in artifacts/bin. `up --wait` returns when every service is healthy, the test account can log in, and a changed
     /// build output restarts exactly the services built from it: one grid server's output restarts that service only, the
-    /// simulator's output restarts the two regions.
+    /// simulator's output restarts the watched regions (all but the map lab's two that are taken down).
     ///
     /// It needs `mise run build` first (the build output is what runs; no image is built), the host ports of the grid free,
     /// and no developer grid running. Its run directory is a temporary one, run/halcyon-dt-<id> (HALCYON_DEV_RUN), so a developer's run/<service> is untouched.
@@ -149,14 +149,15 @@ namespace Halcyon.ContainerTests
             foreach (string untouched in HalcyonServices.Where(s => s != "gridserver"))
                 Assert.That(after[untouched], Is.EqualTo(before[untouched]), untouched + " restarted for a change to the grid server's output.\n" + m_watchOutput);
 
-            // The simulator's output: every region (the two test regions and the map lab's), nothing else.
+            // The simulator's output: every region the developer overlay watches (the two test regions and the map lab's), nothing else. region-lab-09 and region-lab-0a are not
+            // watched (brief 107 stage 3: restart "no" and no develop.watch, so a build cannot start the regions the grid tasks take down on purpose), so they stay as they are.
             before = StartTimes();
             stopwatch.Restart();
             Touch(Path.Combine(bin, "Halcyon", "debug", "Halcyon.dll"));
-            WaitUntilRestarted(before, MapLab.AllRegionServices);
+            WaitUntilRestarted(before, MapLab.Watched);
             TestContext.Out.WriteLine("every region: changed build output to healthy again in {0:0.0} s", stopwatch.Elapsed.TotalSeconds);
             after = StartTimes();
-            foreach (string untouched in HalcyonServices.Except(MapLab.AllRegionServices))
+            foreach (string untouched in HalcyonServices.Except(MapLab.Watched))
                 Assert.That(after[untouched], Is.EqualTo(before[untouched]), untouched + " restarted for a change to the simulator's output.\n" + m_watchOutput);
         }
 

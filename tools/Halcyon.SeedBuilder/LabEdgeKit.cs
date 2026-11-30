@@ -164,11 +164,14 @@ namespace Halcyon.SeedBuilder
 
         // ---- item 8: excluded kinds ----------------------------------------------------------------------
 
+        // The physical box is deliberately not at rest: it stands 1 m inside the boundary on the owner's ground and reaches 1 m over it, where the neighbour's ground differs (item 4), so the physics
+        // pushes it across and back again for as long as the region runs. That is what the item is for (a physical object at an edge); a box that could never move would test nothing. The manifest says so
+        // ("mayMove"), and a count of what a region stores must not expect the box in any one region: the container tests count it lab-wide.
         private static void PhysicalAndPhantom(LabBuilder lab, LabSide side, LabRegion neighbour)
         {
             (float px, float py) = Local(side, 1f, PhysicalT);
             SceneObjectGroup physical = lab.BoxOnGround(PhysicalPrim, "Edge physical " + SideName(side), px, py, new Vector3(4f, 4f, 4f), 1f, 0.2f, 0.9f, 0.4f, true,
-                ("side", SideName(side)), ("neighbour", neighbour.Hex), ("physical", true));
+                ("side", SideName(side)), ("neighbour", neighbour.Hex), ("physical", true), ("mayMove", true));
             RegionBuilder.Physical(physical);
 
             (float hx, float hy) = Local(side, 1f, PhantomT);
