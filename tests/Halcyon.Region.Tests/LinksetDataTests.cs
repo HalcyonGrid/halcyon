@@ -175,7 +175,7 @@ namespace Halcyon.Region.Tests
         [Test]
         public void ACostIsTheNameAndValueInUtf8WithOneToFourByteCharacters()
         {
-            LinksetData d = new LinksetData();
+            LinksetData d = Quiet();
 
             Assert.That(W(d, "a", "b"), Is.EqualTo(LinksetData.Ok));                                  // 1 + 1
             Assert.That(W(d, "é", "é"), Is.EqualTo(LinksetData.Ok));                        // 2 + 2
@@ -189,7 +189,7 @@ namespace Halcyon.Region.Tests
         [Test]
         public void AProtectedPairCostsThirtyTwoMoreAndThePassPhraseIsNotCounted()
         {
-            LinksetData d = new LinksetData();
+            LinksetData d = Quiet();
 
             WP(d, "k", "v", "a pass phrase of some length");
 
@@ -199,7 +199,7 @@ namespace Halcyon.Region.Tests
         [Test]
         public void ALoneSurrogateIsStoredCountedAndReadBackAsTheReplacementCharacter()
         {
-            LinksetData d = new LinksetData();
+            LinksetData d = Quiet();
             string loneHigh = "x\uD83D";
             string loneLow = "\uDE00y";
 
@@ -215,7 +215,7 @@ namespace Halcyon.Region.Tests
         [Test]
         public void AWriteThatDoesNotFitIsRefusedAndChangesNothing()
         {
-            LinksetData d = new LinksetData();
+            LinksetData d = Quiet();
             Assert.That(W(d, "big", new string('x', 131072 - 3)), Is.EqualTo(LinksetData.Ok));
             Assert.That(d.Available, Is.EqualTo(0), "exactly full is allowed");
             byte[] before = d.ToBytes();
@@ -229,7 +229,7 @@ namespace Halcyon.Region.Tests
         [Test]
         public void ReplacingAValueWithAShorterOneFreesTheDifference()
         {
-            LinksetData d = new LinksetData();
+            LinksetData d = Quiet();
             W(d, "k", new string('x', 1000));
             Assert.That(W(d, "k", "y"), Is.EqualTo(LinksetData.Ok));
             Assert.That(d.Cost, Is.EqualTo(2));
@@ -240,7 +240,7 @@ namespace Halcyon.Region.Tests
         [Test]
         public void NamesAreOrderedByTheirUtf8BytesWhichIsCodePointOrder()
         {
-            LinksetData d = new LinksetData();
+            LinksetData d = Quiet();
             foreach (string n in new[] { "b", "a", "B", "A", "é", "€", "�", "\U0001F600", "1", "_", "ab", "a" })
                 W(d, n, "v");
 
@@ -252,7 +252,7 @@ namespace Halcyon.Region.Tests
         [Test]
         public void ACharacterOutsideTheBasicMultilingualPlaneSortsAfterTheReplacementCharacter()
         {
-            LinksetData d = new LinksetData();
+            LinksetData d = Quiet();
             W(d, "\U0001F600", "v");
             W(d, "�", "v");
             W(d, "～", "v");
@@ -265,7 +265,7 @@ namespace Halcyon.Region.Tests
         [Test]
         public void WritingFollowsTheDocumentedCodes()
         {
-            LinksetData d = new LinksetData();
+            LinksetData d = Quiet();
 
             Assert.That(d.Write("", "v", out LinksetEvent none), Is.EqualTo(LinksetData.ENoKey));
             Assert.That(none.Raised, Is.False);
@@ -288,7 +288,7 @@ namespace Halcyon.Region.Tests
         [Test]
         public void ACaseSensitiveNameIsAnotherName()
         {
-            LinksetData d = new LinksetData();
+            LinksetData d = Quiet();
             W(d, "Key", "1");
             W(d, "key", "2");
 
@@ -300,7 +300,7 @@ namespace Halcyon.Region.Tests
         [Test]
         public void NulAControlCharacterANewlineAndACommaAreStoredUnchanged()
         {
-            LinksetData d = new LinksetData();
+            LinksetData d = Quiet();
             string name = "a\0b,c\nd\u0001";
             string value = "v\0\r\n,\t";
 
@@ -314,7 +314,7 @@ namespace Halcyon.Region.Tests
         {
             Random rng = new Random(7);
             SortedDictionary<string, string> model = new SortedDictionary<string, string>(StringComparer.Ordinal);
-            LinksetData d = new LinksetData();
+            LinksetData d = Quiet();
             for (int i = 0; i < 3000; i++)
             {
                 string name = "k" + rng.Next(400);
@@ -345,7 +345,7 @@ namespace Halcyon.Region.Tests
         [Test]
         public void AProtectedPairIsReadChangedAndDeletedOnlyWithItsPassPhrase()
         {
-            LinksetData d = new LinksetData();
+            LinksetData d = Quiet();
             Assert.That(d.WriteProtected("secret", "v1", "pw", out LinksetEvent made), Is.EqualTo(LinksetData.Ok));
             Assert.That((made.Action, made.Name, made.Value), Is.EqualTo((LinksetData.ActionUpdate, "secret", string.Empty)), "the event's value is always empty for a protected pair");
 
@@ -376,7 +376,7 @@ namespace Halcyon.Region.Tests
         [Test]
         public void ARightPassPhraseWithAnEmptyValueDeletesAProtectedPair()
         {
-            LinksetData d = new LinksetData();
+            LinksetData d = Quiet();
             WP(d, "s", "v", "pw");
 
             Assert.That(d.WriteProtected("s", "", "pw", out LinksetEvent gone), Is.EqualTo(LinksetData.Ok));
@@ -388,7 +388,7 @@ namespace Halcyon.Region.Tests
         [Test]
         public void AnEmptyPassPhraseMakesAnOrdinaryWrite()
         {
-            LinksetData d = new LinksetData();
+            LinksetData d = Quiet();
 
             Assert.That(d.WriteProtected("k", "v", "", out LinksetEvent evt), Is.EqualTo(LinksetData.Ok));
 
@@ -400,7 +400,7 @@ namespace Halcyon.Region.Tests
         [Test]
         public void AProtectedWriteOfAnUnprotectedPairTakesItAndCostsThirtyTwoMore()
         {
-            LinksetData d = new LinksetData();
+            LinksetData d = Quiet();
             W(d, "k", "v");
 
             Assert.That(d.WriteProtected("k", "v", "pw", out LinksetEvent evt), Is.EqualTo(LinksetData.Ok), "even with the same value");
@@ -414,7 +414,7 @@ namespace Halcyon.Region.Tests
         [Test]
         public void ReadingAndDeletingAnUnprotectedPairWithAPassPhraseIsAllowed()
         {
-            LinksetData d = new LinksetData();
+            LinksetData d = Quiet();
             W(d, "k", "v");
 
             Assert.That(d.ReadProtected("k", "anything"), Is.EqualTo("v"));
@@ -425,7 +425,7 @@ namespace Halcyon.Region.Tests
         [Test]
         public void TheCheckIsTheSha256OfPrefixNameAndPassPhraseAndMovesWithItsPair()
         {
-            LinksetData d = new LinksetData();
+            LinksetData d = Quiet();
             WP(d, "name", "value", "pw");
             byte[] expected;
             using (System.Security.Cryptography.SHA256 sha = System.Security.Cryptography.SHA256.Create())
@@ -461,7 +461,7 @@ namespace Halcyon.Region.Tests
         [Test]
         public void NoPassPhraseIsInAnyStoredByte()
         {
-            LinksetData d = new LinksetData();
+            LinksetData d = Quiet();
             WP(d, "name", "value", "hunter2-sentinel-pass");
 
             byte[] bytes = d.ToBytes();
@@ -474,7 +474,7 @@ namespace Halcyon.Region.Tests
         [Test]
         public void ListingPagesFromStartAndWholeWhenCountIsBelowOne()
         {
-            LinksetData d = new LinksetData();
+            LinksetData d = Quiet();
             foreach (string n in new[] { "c", "a", "d", "b", "e" }) W(d, n, "v");
 
             Assert.That(d.ListKeys(0, 0), Is.EqualTo(new[] { "a", "b", "c", "d", "e" }));
@@ -489,7 +489,7 @@ namespace Halcyon.Region.Tests
         [Test]
         public void ProtectedNamesAreListedAndCounted()
         {
-            LinksetData d = new LinksetData();
+            LinksetData d = Quiet();
             W(d, "a", "1");
             WP(d, "b", "2", "pw");
 
@@ -502,7 +502,7 @@ namespace Halcyon.Region.Tests
         [Test]
         public void ResetRemovesEverythingProtectedPairsTooAndTheEventIsRaisedEvenWhenEmpty()
         {
-            LinksetData d = new LinksetData();
+            LinksetData d = Quiet();
             W(d, "a", "1");
             WP(d, "b", "2", "pw");
 
@@ -522,9 +522,19 @@ namespace Halcyon.Region.Tests
             return p;
         }
 
+        /// <summary>
+        /// A store whose scan budget is measured with a frozen clock: these tests are about what a pattern matches, not about how long a scan took, and on a machine under load a thread that is
+        /// descheduled for ten milliseconds (or one that builds the pattern's shorter-timeout regex inside the budget) would otherwise spend the whole budget on three short names. The budget itself
+        /// is tested with the real clock, in the tests that say so.
+        /// </summary>
+        private static LinksetData Quiet()
+        {
+            return new LinksetData { Clock = () => 0L };
+        }
+
         private static LinksetData Names(params string[] names)
         {
-            LinksetData d = new LinksetData();
+            LinksetData d = Quiet();
             foreach (string n in names) W(d, n, "v");
             return d;
         }
@@ -652,6 +662,7 @@ namespace Halcyon.Region.Tests
         public void ACatastrophicPatternIsStoppedByTheBudgetAndChangesNothing()
         {
             LinksetData d = Names("aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa!", "b");
+            d.Clock = null;   // the real clock: the budget is what this test is about
             LinksetPattern evil = Pat("^(a+)+$");
             byte[] before = d.ToBytes();
 
@@ -715,18 +726,26 @@ namespace Halcyon.Region.Tests
         public void AnOrdinaryPatternOnALargeStoreOfShortNamesFitsTheBudget()
         {
             LinksetData d = new LinksetData();
-            // 10,000 names: this runs in a Debug build on a shared machine; a full store (30,000 or so) took 6.4 ms in a Release build when the budget was made per call (docs/lsl-coverage.md)
+            // 10,000 names: a full store (30,000 or so) took 6.4 ms in a Release build when the budget was made per call (docs/lsl-coverage.md)
             for (int cp = 0x4E00; cp < 0x4E00 + 10000; cp++)
                 d.Write(char.ConvertFromUtf32(cp), "v", out _);
             Assert.That(d.Count, Is.EqualTo(10000));
 
-            Stopwatch clock = Stopwatch.StartNew();
+            // The claim is that the budget is for the whole call and an ordinary match costs far less than a name's share of it, so the scan reaches the end. That is a statement about the work, not
+            // the wall clock (which on a loaded machine, or in a Debug build, says nothing about the code): the clock is simulated, and advances by half a microsecond, the nominal cost of one
+            // short name's match (about 0.2 us measured in a Release build), at every reading, which the scan makes once for each name. Ten thousand names are then 5 ms of the 10 ms budget; a scan
+            // that took the budget for each name, or read the clock more than twice a name, would fail on this clock whatever the machine.
+            long ticks = 0;
+            long halfMicrosecond = Stopwatch.Frequency / 2_000_000;
+            d.Clock = () => ticks += halfMicrosecond;
+            Stopwatch real = Stopwatch.StartNew();
             bool ok = d.TryCountFound(Pat("^[一-丐]$"), out int count);
-            clock.Stop();
+            real.Stop();
 
-            TestContext.Out.WriteLine("[linkset data scan] 10,000 names, an ordinary pattern: {0:F1} ms", clock.Elapsed.TotalMilliseconds);
+            TestContext.Out.WriteLine("[linkset data scan] 10,000 names, an ordinary pattern: {0:F1} ms real, {1:F1} ms on the simulated clock", real.Elapsed.TotalMilliseconds, ticks * 1000.0 / Stopwatch.Frequency);
             Assert.That(ok, Is.True);
             Assert.That(count, Is.EqualTo(17));
+            Assert.That(ticks * 1000.0 / Stopwatch.Frequency, Is.LessThan(LinksetData.ScanBudgetMilliseconds), "the scan stayed inside its budget, read once a name");
         }
 
         // ---------------------------------------------------------------- DeleteFound
