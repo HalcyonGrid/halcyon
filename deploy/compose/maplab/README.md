@@ -84,7 +84,9 @@ along the boundary 0.5 m inside; a linkset with a root in one region and childre
 (centred 1 m inside both edges) and, where three regions meet, a linkset whose children reach each of the others; at the two four-way corners a 256 m
 megaprim centred 10 m inside the corner of the south-west region and an 80 m tall slender prim at the corner; two prims 255.5 and 256.5 m above their
 owner's lowest ground under them, where the neighbour's ground is about 100 m higher and again where it is lower (the manifest states both grounds); a
-physical prim and a phantom prim across every boundary; a column of 60 ten-metre boxes straddling the boundary of 04 and 05; the boxes over the
+physical prim and a phantom prim across every boundary (the physical 4 m box stands 1 m inside the boundary where the neighbour's ground differs, so it does not stay put: it
+crosses and comes back as long as the region runs, which is what the item is for; the manifest marks it `mayMove`, and a count of what a region stores leaves these boxes out and
+counts them lab-wide); a column of 60 ten-metre boxes straddling the boundary of 04 and 05; the boxes over the
 water seam of 05 and 09. Objects cross into 09 and 0a and out of them.
 
 **The Linden plants** (every region with objects). The grove: one of every tree species and every grass type the simulator's libraries define, each

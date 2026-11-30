@@ -637,7 +637,11 @@ namespace Halcyon.SeedBuilder.Tests
             foreach (LabBuilt lab in s_lab.Where(l => l.Region.Group == LabGroup.Block))
             {
                 foreach (LabRecord physical in Kit(lab, LabEdgeKit.PhysicalPrim))
+                {
                     Assert.That((physical.Group.RootPart.ObjectFlags & (uint)PrimFlags.Physics) != 0, Is.True);
+                    Assert.That(Fact(physical, "mayMove"), Is.EqualTo(true.ToString()), "the manifest says the physical edge box is not expected to stay in its region (the container tests count it lab-wide)");
+                    Assert.That(physical.Group.Name, Does.StartWith("Edge physical "), "the container tests find the box by this name");
+                }
                 foreach (LabRecord phantom in Kit(lab, LabEdgeKit.PhantomPrim))
                     Assert.That((phantom.Group.RootPart.ObjectFlags & (uint)PrimFlags.Phantom) != 0, Is.True);
                 foreach (SceneObjectGroup plant in lab.Archive.Objects.Where(LabPlants.IsPlant))

@@ -7,6 +7,7 @@ using System.Security.Cryptography;
 using System.Text;
 using System.Text.Json;
 using System.Text.RegularExpressions;
+using System.Threading;
 using System.Threading.Tasks;
 using NUnit.Framework;
 using static Halcyon.ContainerTests.Processes;
@@ -109,13 +110,22 @@ namespace Halcyon.ContainerTests
             JsonElement[] regions = m_labManifest.GetProperty("regions").EnumerateArray().ToArray();
             Assert.That(regions.Select(r => r.GetProperty("number").GetString()), Is.EquivalentTo(MapLab.Numbers));
 
+            // The lab's physical edge boxes ("Edge physical <side>", feature edge-kit/physical-prim) are physical objects 1 m from a boundary, over a neighbour whose ground differs on purpose: they
+            // cross it and come back for as long as the grid runs (the point of the item), and an object in a crossing is in neither region's database for a moment. So a region's count is exact for
+            // everything else, and the physical edge boxes are counted together: each lab-wide, once, below (polled, since a crossing in progress is not a failure). A box may also be stored in a
+            // neighbour of its home region, which is why they are left out of every region's count rather than counted per region.
+            const string EdgePhysical = "Edge physical %";
+            int edgePhysicalExpected = 0;
             foreach (JsonElement region in regions)
             {
                 string id = region.GetProperty("uuid").GetString();
                 string number = region.GetProperty("number").GetString();
                 string who = "region-lab-" + number;
-                int prims = region.GetProperty("counts").GetProperty("prims").GetInt32();
-                Assert.That(Prims(id), Is.EqualTo(prims), who + " does not hold the prims of its archive\n" + Logs(who));
+                int edgePhysical = region.GetProperty("features").EnumerateArray().Where(f => f.GetProperty("feature").GetString() == "edge-kit/physical-prim").Sum(f => f.GetProperty("count").GetInt32());
+                edgePhysicalExpected += edgePhysical;
+                int prims = region.GetProperty("counts").GetProperty("prims").GetInt32() - edgePhysical;
+                int stored = int.Parse(Mysql("halcyon_rdb", "SELECT COUNT(*) FROM prims WHERE RegionUUID = '" + id + "' AND Name NOT LIKE '" + EdgePhysical + "'").Trim()); // one query: a box moving between two would be counted wrongly
+                Assert.That(stored, Is.EqualTo(prims), who + " does not hold the prims of its archive (the physical edge boxes aside)\n" + Logs(who));
                 if (prims > 0)
                     Assert.That(Mysql("halcyon_rdb", "SELECT DISTINCT OwnerID, CreatorID FROM prims WHERE RegionUUID = '" + id + "'").Trim(), Is.EqualTo(TestAccount + "\t" + TestAccount), who);
 
@@ -137,6 +147,18 @@ namespace Halcyon.ContainerTests
                 string registered = Mysql("halcyon", "SELECT locX, locY FROM regions WHERE uuid = '" + id + "'").Trim();
                 Assert.That(registered, Is.EqualTo(cell.GetProperty("x").GetInt32() + "\t" + cell.GetProperty("y").GetInt32()), who + " is not registered at its cell");
             }
+
+            // Every physical edge box is stored exactly once somewhere in the lab: a read that catches one in transit finds none, so the count is retried for up to a minute; one that stays missing
+            // (destroyed, or lost under the world) or is stored twice (a duplicate) fails.
+            string allIds = string.Join(", ", regions.Select(r => "'" + r.GetProperty("uuid").GetString() + "'"));
+            int edgeStored = -1;
+            for (int attempt = 0; attempt < 120 && edgeStored != edgePhysicalExpected; attempt++)
+            {
+                if (attempt > 0)
+                    Thread.Sleep(500);
+                edgeStored = int.Parse(Mysql("halcyon_rdb", "SELECT COUNT(*) FROM prims WHERE RegionUUID IN (" + allIds + ") AND Name LIKE '" + EdgePhysical + "'").Trim());
+            }
+            Assert.That(edgeStored, Is.EqualTo(edgePhysicalExpected), "the physical edge boxes are each stored once in the lab, in a crossing or not");
 
             // The block's six are at six adjacent cells: x 1020 to 1022, y 1000 and 1001.
             string[] block = regions.Where(r => r.GetProperty("group").GetString() == "block").Select(r => r.GetProperty("cell").GetProperty("x").GetInt32() + "," + r.GetProperty("cell").GetProperty("y").GetInt32()).OrderBy(c => c).ToArray();
