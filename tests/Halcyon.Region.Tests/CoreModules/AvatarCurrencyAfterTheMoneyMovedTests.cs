@@ -135,14 +135,23 @@ namespace Halcyon.Region.Tests.CoreModules
         }
 
         [Test]
-        public void AnUploadAndAGroupCreationChargeSaySoWhateverTheDatabaseDoesAfterTheCommit()
+        public void AnUploadChargeSaysSoWhateverTheDatabaseDoesAfterTheCommit()
         {
             UUID agent = Account(100);
             m_ledger.FailPlainReadsAfterCommit = true;
 
             Assert.That(m_currency.ApplyUploadCharge(agent), Is.True);
+            Assert.That(m_ledger.BalanceOf(agent), Is.EqualTo(90));
+        }
+
+        [Test]
+        public void AGroupCreationChargeSaysSoWhateverTheDatabaseDoesAfterTheCommit()
+        {
+            UUID agent = Account(100);
+            m_ledger.FailPlainReadsAfterCommit = true;
+
             Assert.That(m_currency.ApplyGroupCreationCharge(agent), Is.True);
-            Assert.That(m_ledger.BalanceOf(agent), Is.EqualTo(65));
+            Assert.That(m_ledger.BalanceOf(agent), Is.EqualTo(75));
         }
 
         [Test]

@@ -515,11 +515,10 @@ namespace Halcyon.Region.CoreModules.Avatar.Currency
         /// The rows of <c>economy_totals</c> are locked with <c>SELECT ... FOR UPDATE</c> before anything is written, the payer's and the payee's, <b>always in the same order (by account id)</b>, so a second payment
         /// from the same account, in this process or another, waits for this one to commit and then reads the balance it left (the check "enough money" and the two rows that spend it cannot be separated by anyone
         /// else's payment: no overdraw), and two payments that cross each other (A pays B while B pays A) take the same two locks in the same order and cannot deadlock on them. The totals trigger then
-        /// updates rows this transaction already holds. The credit and the debit are committed together or not at all. An account that has no balance row yet gets an empty one (<c>INSERT IGNORE</c>, so a
-        /// concurrent maker is no error), then the lock is asked for again. (Core upgrade 21 back-filled every account that has transactions and made the trigger an upsert, so a missing row is an account that was never paid:
-        /// it is empty, not summed.) What can still go wrong is the database's, and fails cleanly (the exception is thrown with nothing kept; <see cref="Transfer"/> runs an avatar's payment again once): a deadlock with a writer
-        /// outside this code, two payments that first touch the same account at the same moment while it has no balance row (each holds the gap where the row will be, and each insert waits for the other),
-        /// and a lock wait that times out.
+        /// updates rows this transaction already holds. The credit and the debit are committed together or not at all. An account that has no balance row yet gets an empty one <b>before the transaction begins</b> (autocommit <c>INSERT IGNORE</c>, so a
+        /// concurrent maker is no error): a locking read of a key that is not there locks the gap it would be in, and first touches of different new accounts then deadlock. (Core upgrade 21 back-filled every account that has
+        /// transactions and made the trigger an upsert, so a missing row is an account that was never paid: it is empty, not summed.) What can still go wrong is the database's, and fails cleanly (the exception is thrown
+        /// with nothing kept; <see cref="Transfer"/> runs an avatar's payment again once): a deadlock with a writer outside this code, and a lock wait that times out.
         /// The balance is the larger of the stored total and <paramref name="minDebugMoney"/> (the test setting's floor), and with <paramref name="allowOverdraw"/> (a reversal of a payment) it is not checked at all:
         /// a reversal gives money back and cannot be refused for the account that must give it.
         /// </summary>
@@ -529,15 +528,25 @@ namespace Halcyon.Region.CoreModules.Avatar.Currency
             if (amount <= 0)
                 return MoneyMoveOutcome.InvalidAmount;
 
+            // Before the transaction, in autocommit, so that nothing is held while the rows are locked below: both must be accounts (a payer who pays himself is one row) ...
+            Dictionary<string, object> who = new Dictionary<string, object> { { "?sourceAvatarID", sourceAvatarID }, { "?destAvatarID", destAvatarID } };
+            List<Dictionary<string, string>> found = db.QueryWithResults("SELECT COUNT(*) as matchCount FROM users WHERE UUID IN (?sourceAvatarID, ?destAvatarID);", who);
+            string expected = sourceAvatarID == destAvatarID ? "1" : "2";
+            if (found.Count != 1 || found[0]["matchCount"] != expected)
+                return MoneyMoveOutcome.InvalidParty;
+
+            // ... and an account that has no balance row gets an empty one now. SELECT ... FOR UPDATE on a key that is not there locks the gap it would be in (REPEATABLE READ), and the first
+            // touches of two different new accounts in one gap deadlock (review F6): with the rows made first every locking read below finds its row. An empty row is the truth about an account
+            // that was never paid, so it is made even when the payment is then refused.
+            foreach (UUID party in sourceAvatarID == destAvatarID ? new[] { sourceAvatarID } : new[] { sourceAvatarID, destAvatarID })
+            {
+                Dictionary<string, object> account = new Dictionary<string, object> { { "?avatarID", party } };
+                if (db.QueryWithResults("SELECT total FROM economy_totals WHERE user_id = ?avatarID", account).Count == 0)
+                    db.QueryNoResults(TOTALS_EMPTY_ROW, account);
+            }
+
             using (ITransaction transaction = db.BeginTransaction())
             {
-                // both must be accounts (a payer who pays himself is one row)
-                Dictionary<string, object> who = new Dictionary<string, object> { { "?sourceAvatarID", sourceAvatarID }, { "?destAvatarID", destAvatarID } };
-                List<Dictionary<string, string>> found = db.QueryWithResults("SELECT COUNT(*) as matchCount FROM users WHERE UUID IN (?sourceAvatarID, ?destAvatarID);", who);
-                string expected = sourceAvatarID == destAvatarID ? "1" : "2";
-                if (found.Count != 1 || found[0]["matchCount"] != expected)
-                    return MoneyMoveOutcome.InvalidParty;
-
                 // the balance rows, locked in one order for every payment
                 long payerBalance = 0;
                 UUID[] order = string.CompareOrdinal(sourceAvatarID.ToString(), destAvatarID.ToString()) <= 0 ? new[] { sourceAvatarID, destAvatarID } : new[] { destAvatarID, sourceAvatarID };

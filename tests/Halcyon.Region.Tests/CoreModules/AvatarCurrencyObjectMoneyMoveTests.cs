@@ -50,7 +50,13 @@ namespace Halcyon.Region.Tests.CoreModules
 
             private void Record(string sql)
             {
-                Assert.That(Transaction, Is.Not.Null, "every statement of a payment is inside the transaction: " + sql);
+                if (Transaction == null)
+                {
+                    // before the transaction, in autocommit, and nothing that locks or writes a payment: who the parties are, and an empty balance row for an account without one
+                    Assert.That(sql.Contains("FOR UPDATE") || sql.Contains("economy_transaction"), Is.False, "nothing that spends money is outside the transaction: " + sql);
+                    Statements.Add(sql);
+                    return;
+                }
                 Assert.That(Transaction.Committed || Transaction.RolledBack, Is.False, "and before it ends: " + sql);
                 Statements.Add(sql);
             }
@@ -97,7 +103,9 @@ namespace Halcyon.Region.Tests.CoreModules
 
             Assert.That(Move(db, 40), Is.EqualTo(AvatarCurrency.MoneyMoveOutcome.Paid));
 
-            Assert.That(db.Statements.First(), Is.EqualTo("BEGIN"));
+            int begin = db.Statements.IndexOf("BEGIN");
+            Assert.That(begin, Is.GreaterThan(0), "the parties are checked and the missing balance rows made before the transaction begins (review F6)");
+            Assert.That(db.Statements.Take(begin).All(st => !st.Contains("FOR UPDATE") && st.IndexOf("INTO economy_transaction", StringComparison.OrdinalIgnoreCase) < 0), Is.True);
             Assert.That(db.Transaction.Committed, Is.True);
             int lockAt = db.Statements.FindIndex(s => s.Contains("FROM economy_totals") && s.Contains("FOR UPDATE"));
             int firstInsert = db.Statements.FindIndex(s => s.IndexOf("INTO economy_transaction", StringComparison.OrdinalIgnoreCase) >= 0);
@@ -152,7 +160,8 @@ namespace Halcyon.Region.Tests.CoreModules
                 FakeDb db = new FakeDb { UsersFound = found };
                 Assert.That(Move(db, 5), Is.EqualTo(AvatarCurrency.MoneyMoveOutcome.InvalidParty), "found " + found);
                 Assert.That(db.Inserts, Is.EqualTo(0));
-                Assert.That(db.Transaction.Committed, Is.False);
+                Assert.That(db.Transaction, Is.Null, "the parties are checked before any transaction begins: none was begun, nothing was locked");
+                Assert.That(db.Statements.Any(st => st.Contains("economy_totals")), Is.False, "and no balance row was looked at, let alone made, for an id that is no account");
             }
         }
 
