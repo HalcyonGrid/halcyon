@@ -105,7 +105,7 @@ namespace Halcyon.Region.CoreModules.World.Land
             m_scene.EventManager.OnParcelPrimCountUpdate += UpdateLandPrimCounts;
             m_scene.EventManager.OnAvatarEnteringNewParcel += new EventManager.AvatarEnteringNewParcel(handleAvatarChangingParcel);
             m_scene.EventManager.OnValidateLandBuy += handleLandValidationRequest;
-            m_scene.EventManager.OnLandBuy += handleLandBuyRequest;
+            m_scene.EventManager.OnLandBuyPaid += handleLandBuyRequest;
             m_scene.EventManager.OnNewClient += new EventManager.OnNewClientDelegate(EventManager_OnNewClient);
             m_scene.EventManager.OnSignificantClientMovement += handleSignificantClientMovement;
             m_scene.EventManager.OnObjectBeingRemovedFromScene += RemovePrimFromLandPrimCounts;
@@ -1453,11 +1453,12 @@ namespace Halcyon.Region.CoreModules.World.Land
             }
         }
 
-        // If the economy has been validated by the economy module, and land
-        // has been validated as well, this method transfersthe land ownership.
+        // If the economy has been validated by the economy module, land has been validated as well, and
+        // the economy module has charged the buyer (amountDebited is set), this method transfers the land ownership.
+        // It is raised by Scene.ProcessParcelBuy after the economy's handler, whatever order the modules were loaded in.
         public void handleLandBuyRequest(Object o, EventManager.LandBuyArgs e)
         {
-            if (e.economyValidated && e.landValidated && e.parcel != null && e.parcel.landData != null)
+            if (e.economyValidated && e.landValidated && e.amountDebited >= 0 && e.parcel != null && e.parcel.landData != null)
             {
                 Scene scene = (Scene)o;
                 e.parcel.updateLandSold(e.agentId, e.groupId, e.buyForGroup);

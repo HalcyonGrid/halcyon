@@ -2805,6 +2805,14 @@ namespace Halcyon.Region.Framework.Scenes
                 }
             }
 
+            // An object that changes hands is not for sale by its new owner, who did not put it up (a sale as the original must not leave it for sale at the price it was bought at: a third avatar
+            // would buy it from the new owner). Rationalize clears this when the owner it is given differs from the part's, which is never the case here: the owner was set above.
+            ForEachPart(delegate(SceneObjectPart part)
+            {
+                part.ObjectSaleType = 0;
+                part.SalePrice = 10;
+            });
+
             this.Rationalize(AgentId, false);
             this.HasGroupChanged = true;
             this.RezzedFromFolderId = UUID.Zero;

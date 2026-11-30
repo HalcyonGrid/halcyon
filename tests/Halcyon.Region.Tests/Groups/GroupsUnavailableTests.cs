@@ -51,19 +51,23 @@ namespace Halcyon.Region.Tests.Groups
             public string GetCurrencySymbol() { return "$"; }
             public bool UploadChargeApplies(AssetType type) { return false; }
             public bool UploadCovered(UUID agentID) { return true; }
-            public void ApplyUploadCharge(UUID agentID) { }
+            public bool ApplyUploadCharge(UUID agentID) { return true; }
             public int MeshUploadCharge(int meshCount, int textureCount) { return 0; }
             public bool MeshUploadCovered(UUID agentID, int meshCount, int textureCount) { return true; }
-            public void ApplyMeshUploadCharge(UUID agentID, int meshCount, int textureCount) { }
+            public bool ApplyMeshUploadCharge(UUID agentID, int meshCount, int textureCount) { return true; }
             public bool GroupCreationCovered(UUID agentID) { return true; }
-            public void ApplyGroupCreationCharge(UUID agentID) { }
+            public int Charges;
+            public readonly List<int> Refunds = new List<int>();
+            public bool ApplyGroupCreationCharge(UUID agentID) { Charges++; return true; }
             public bool AmountCovered(UUID agentID, int amount) { return true; }
             public UUID ApplyCharge(UUID agentID, int transCode, int transAmount, string transDesc) { return UUID.Zero; }
+            public bool RefundCharge(UUID agentID, int amount, string transDesc) { Refunds.Add(amount); return true; }
             public string ObjectGiveMoney(UUID objectID, UUID fromID, UUID toID, int amount, out string reason) { reason = null; return null; }
-            public EconomyData GetEconomyData() { return default; }
+            public EconomyData GetEconomyData() { EconomyData data = default; data.PriceGroupCreate = 25; return data; }
         }
 
         private Scene m_scene;
+        private FreeMoney m_money;
         private MemoryAppender m_log;
         private Logger m_logger;
         private NativeGroupDataProvider m_provider;
@@ -76,7 +80,8 @@ namespace Halcyon.Region.Tests.Groups
         {
             m_scene = SceneHelper.CreateFullScene(ScenePort, 1000, 1000);
             m_scene.RegisterModuleInterface<IMessageTransferModule>(new RecordingTransfer());
-            m_scene.RegisterModuleInterface<IMoneyModule>(new FreeMoney());
+            m_money = new FreeMoney();
+            m_scene.RegisterModuleInterface<IMoneyModule>(m_money);
         }
 
         [OneTimeTearDown]
@@ -178,6 +183,33 @@ namespace Halcyon.Region.Tests.Groups
             m_module.CreateGroup(m_client, "A group " + Guid.NewGuid().ToString("N"), "charter", true, UUID.Zero, 0, true, false, false);
 
             Assert.That(m_client.Alerts, Does.Contain(Alert));
+        }
+
+        /// <summary>A group data provider (a dynamic proxy: the interface is large) whose creation throws and which answers nothing else.</summary>
+        public class ThrowingGroups : DispatchProxy
+        {
+            protected override object Invoke(MethodInfo targetMethod, object[] args)
+            {
+                if (targetMethod.Name == "CreateGroup")
+                    throw new InvalidOperationException("the store failed in the middle of creating the group");
+                return targetMethod.ReturnType.IsValueType && targetMethod.ReturnType != typeof(void) ? Activator.CreateInstance(targetMethod.ReturnType) : null;
+            }
+        }
+
+        [Test]
+        public void ACreationThatThrowsAfterTheFeeWasTakenGivesTheFeeBack()
+        {
+            // Review F5(c): the data layer throws after the charge. The fee goes back, the group is not made, and the viewer is not left with an exception.
+            typeof(FlexiGroupsModule).GetField("m_groupData", BindingFlags.NonPublic | BindingFlags.Instance).SetValue(m_module, DispatchProxy.Create<IGroupDataProvider, ThrowingGroups>());
+            int refundsBefore = m_money.Refunds.Count;
+            int chargesBefore = m_money.Charges;
+            UUID created = UUID.Random();
+
+            Assert.DoesNotThrow(() => created = m_module.CreateGroup(m_client, "A group " + Guid.NewGuid().ToString("N"), "charter", true, UUID.Zero, 0, true, false, false));
+
+            Assert.That(created, Is.EqualTo(UUID.Zero));
+            Assert.That(m_money.Charges, Is.EqualTo(chargesBefore + 1), "the fee was asked for first");
+            Assert.That(m_money.Refunds.Skip(refundsBefore), Is.EqualTo(new[] { 25 }), "and given back in full");
         }
 
         [Test]

@@ -50,7 +50,13 @@ namespace Halcyon.Region.Tests.CoreModules
 
             private void Record(string sql)
             {
-                Assert.That(Transaction, Is.Not.Null, "every statement of a payment is inside the transaction: " + sql);
+                if (Transaction == null)
+                {
+                    // before the transaction, in autocommit, and nothing that locks or writes a payment: who the parties are, and an empty balance row for an account without one
+                    Assert.That(sql.Contains("FOR UPDATE") || sql.Contains("economy_transaction"), Is.False, "nothing that spends money is outside the transaction: " + sql);
+                    Statements.Add(sql);
+                    return;
+                }
                 Assert.That(Transaction.Committed || Transaction.RolledBack, Is.False, "and before it ends: " + sql);
                 Statements.Add(sql);
             }
@@ -85,9 +91,9 @@ namespace Halcyon.Region.Tests.CoreModules
         private static readonly UUID From = UUID.Random();
         private static readonly UUID To = UUID.Random();
 
-        private static AvatarCurrency.ObjectPayOutcome Move(FakeDb db, int amount, int minDebug = int.MinValue)
+        private static AvatarCurrency.MoneyMoveOutcome Move(FakeDb db, int amount, int minDebug = int.MinValue)
         {
-            return AvatarCurrency.MoveObjectMoney(db, From, To, amount, 5, "Paid", minDebug, 1700000000, out _);
+            return AvatarCurrency.MoveMoney(db, From, To, amount, 5, "Paid", minDebug, 1700000000, out _);
         }
 
         [Test]
@@ -95,9 +101,11 @@ namespace Halcyon.Region.Tests.CoreModules
         {
             FakeDb db = new FakeDb { Balance = "100" };
 
-            Assert.That(Move(db, 40), Is.EqualTo(AvatarCurrency.ObjectPayOutcome.Paid));
+            Assert.That(Move(db, 40), Is.EqualTo(AvatarCurrency.MoneyMoveOutcome.Paid));
 
-            Assert.That(db.Statements.First(), Is.EqualTo("BEGIN"));
+            int begin = db.Statements.IndexOf("BEGIN");
+            Assert.That(begin, Is.GreaterThan(0), "the parties are checked and the missing balance rows made before the transaction begins (review F6)");
+            Assert.That(db.Statements.Take(begin).All(st => !st.Contains("FOR UPDATE") && st.IndexOf("INTO economy_transaction", StringComparison.OrdinalIgnoreCase) < 0), Is.True);
             Assert.That(db.Transaction.Committed, Is.True);
             int lockAt = db.Statements.FindIndex(s => s.Contains("FROM economy_totals") && s.Contains("FOR UPDATE"));
             int firstInsert = db.Statements.FindIndex(s => s.IndexOf("INTO economy_transaction", StringComparison.OrdinalIgnoreCase) >= 0);
@@ -111,7 +119,7 @@ namespace Halcyon.Region.Tests.CoreModules
         {
             FakeDb db = new FakeDb { Balance = "9" };
 
-            Assert.That(Move(db, 10), Is.EqualTo(AvatarCurrency.ObjectPayOutcome.InsufficientFunds));
+            Assert.That(Move(db, 10), Is.EqualTo(AvatarCurrency.MoneyMoveOutcome.InsufficientFunds));
 
             Assert.That(db.Inserts, Is.EqualTo(0));
             Assert.That(db.Transaction.Committed, Is.False);
@@ -120,10 +128,10 @@ namespace Halcyon.Region.Tests.CoreModules
         [Test]
         public void AnAmountEqualToTheBalanceIsPaidAndOneMoreIsNot()
         {
-            Assert.That(Move(new FakeDb { Balance = "10" }, 10), Is.EqualTo(AvatarCurrency.ObjectPayOutcome.Paid));
-            Assert.That(Move(new FakeDb { Balance = "10" }, 11), Is.EqualTo(AvatarCurrency.ObjectPayOutcome.InsufficientFunds));
-            Assert.That(Move(new FakeDb { Balance = "-5" }, 1), Is.EqualTo(AvatarCurrency.ObjectPayOutcome.InsufficientFunds), "a negative balance pays nothing");
-            Assert.That(Move(new FakeDb { Balance = "9999999999" }, int.MaxValue), Is.EqualTo(AvatarCurrency.ObjectPayOutcome.Paid), "balances are 64-bit: no wrap");
+            Assert.That(Move(new FakeDb { Balance = "10" }, 10), Is.EqualTo(AvatarCurrency.MoneyMoveOutcome.Paid));
+            Assert.That(Move(new FakeDb { Balance = "10" }, 11), Is.EqualTo(AvatarCurrency.MoneyMoveOutcome.InsufficientFunds));
+            Assert.That(Move(new FakeDb { Balance = "-5" }, 1), Is.EqualTo(AvatarCurrency.MoneyMoveOutcome.InsufficientFunds), "a negative balance pays nothing");
+            Assert.That(Move(new FakeDb { Balance = "9999999999" }, int.MaxValue), Is.EqualTo(AvatarCurrency.MoneyMoveOutcome.Paid), "balances are 64-bit: no wrap");
         }
 
         [Test]
@@ -132,7 +140,7 @@ namespace Halcyon.Region.Tests.CoreModules
             foreach (int amount in new[] { 0, -1, int.MinValue })
             {
                 FakeDb db = new FakeDb { Balance = "100" };
-                Assert.That(Move(db, amount), Is.EqualTo(AvatarCurrency.ObjectPayOutcome.InvalidAmount), "amount " + amount);
+                Assert.That(Move(db, amount), Is.EqualTo(AvatarCurrency.MoneyMoveOutcome.InvalidAmount), "amount " + amount);
                 Assert.That(db.Inserts, Is.EqualTo(0));
             }
         }
@@ -140,8 +148,8 @@ namespace Halcyon.Region.Tests.CoreModules
         [Test]
         public void TheDebugBalanceIsAFloorOnTheBalanceAsBefore()
         {
-            Assert.That(Move(new FakeDb { Balance = "0" }, 50, minDebug: 100), Is.EqualTo(AvatarCurrency.ObjectPayOutcome.Paid));
-            Assert.That(Move(new FakeDb { Balance = "0" }, 150, minDebug: 100), Is.EqualTo(AvatarCurrency.ObjectPayOutcome.InsufficientFunds));
+            Assert.That(Move(new FakeDb { Balance = "0" }, 50, minDebug: 100), Is.EqualTo(AvatarCurrency.MoneyMoveOutcome.Paid));
+            Assert.That(Move(new FakeDb { Balance = "0" }, 150, minDebug: 100), Is.EqualTo(AvatarCurrency.MoneyMoveOutcome.InsufficientFunds));
         }
 
         [Test]
@@ -150,9 +158,10 @@ namespace Halcyon.Region.Tests.CoreModules
             foreach (string found in new[] { "0", "1" })
             {
                 FakeDb db = new FakeDb { UsersFound = found };
-                Assert.That(Move(db, 5), Is.EqualTo(AvatarCurrency.ObjectPayOutcome.InvalidParty), "found " + found);
+                Assert.That(Move(db, 5), Is.EqualTo(AvatarCurrency.MoneyMoveOutcome.InvalidParty), "found " + found);
                 Assert.That(db.Inserts, Is.EqualTo(0));
-                Assert.That(db.Transaction.Committed, Is.False);
+                Assert.That(db.Transaction, Is.Null, "the parties are checked before any transaction begins: none was begun, nothing was locked");
+                Assert.That(db.Statements.Any(st => st.Contains("economy_totals")), Is.False, "and no balance row was looked at, let alone made, for an id that is no account");
             }
         }
 
@@ -160,7 +169,7 @@ namespace Halcyon.Region.Tests.CoreModules
         public void APayerWhoPaysHimselfIsOneUserAndIsFound()
         {
             FakeDb db = new FakeDb { UsersFound = "1" };
-            Assert.That(AvatarCurrency.MoveObjectMoney(db, From, From, 5, 5, "Paid", int.MinValue, 1700000000, out _), Is.EqualTo(AvatarCurrency.ObjectPayOutcome.Paid));
+            Assert.That(AvatarCurrency.MoveMoney(db, From, From, 5, 5, "Paid", int.MinValue, 1700000000, out _), Is.EqualTo(AvatarCurrency.MoneyMoveOutcome.Paid));
         }
 
         [Test]
@@ -177,7 +186,7 @@ namespace Halcyon.Region.Tests.CoreModules
         public void TheTransactionNumberIsTheFirstRowsId()
         {
             FakeDb db = new FakeDb();
-            AvatarCurrency.MoveObjectMoney(db, From, To, 5, 5, "Paid", int.MinValue, 1700000000, out ulong id);
+            AvatarCurrency.MoveMoney(db, From, To, 5, 5, "Paid", int.MinValue, 1700000000, out ulong id);
             Assert.That(id, Is.EqualTo(77UL));
         }
     }

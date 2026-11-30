@@ -197,6 +197,7 @@ namespace Halcyon.IntegrationTests
             Execute("DROP TABLE name_skeletons", schema);   // core upgrade 20 undone
             Execute("DROP TABLE reserved_name_patterns", schema);   // and its other table
             UndoCoreUpgrade19(schema);
+            UndoCoreUpgrade21Economy(schema);
             Execute("ALTER TABLE agents MODIFY COLUMN agentIP varchar(16) NOT NULL", schema);   // core upgrade 11 undone
             Execute("ALTER TABLE LoginHistory MODIFY COLUMN session_ip varchar(16) CHARACTER SET utf8mb3 COLLATE utf8mb3_unicode_ci NOT NULL", schema);   // and its other half
             MakeTheOfflinesTableAsTheToolkitHadIt(schema);

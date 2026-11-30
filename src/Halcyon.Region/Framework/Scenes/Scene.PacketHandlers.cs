@@ -240,11 +240,30 @@ namespace Halcyon.Region.Framework.Scenes
                                                                          removeContribution, parcelLocalID, parcelArea, 
                                                                          parcelPrice, authenticated);
 
-            // First, allow all validators a stab at it
-            m_eventManager.TriggerValidateLandBuy(this, args);
+            ProcessParcelBuy(args);
+        }
 
-            // Then, check validation and transfer
-            m_eventManager.TriggerLandBuy(this, args);
+        /// <summary>
+        /// A parcel purchase in three steps that do not depend on the order modules were loaded in (handoff brief 117): the validators (land, then economy) say whether it may happen; the economy charges
+        /// the buyer (<see cref="EventManager.OnLandBuy"/>) and says what it debited in <see cref="EventManager.LandBuyArgs.amountDebited"/>; and only when it did, the parcel changes hands
+        /// (<see cref="EventManager.OnLandBuyPaid"/>). A parcel that was not paid for stays with its seller.
+        /// </summary>
+        public virtual void ProcessParcelBuy(EventManager.LandBuyArgs args)
+        {
+            // A parcel belongs to this region: one buyer at a time, from the first look at the parcel to its transfer, so a second buyer is validated after the first one's purchase finished (the parcel
+            // is then the first buyer's and no longer for sale) and is not charged (handoff brief 117, review finding F2). No database lock is held here: the economy's transfer takes its own.
+            using (SaleLock.Hold((RegionInfo.RegionID, args.requestLocalID)))
+            {
+                // First, allow all validators a stab at it
+                m_eventManager.TriggerValidateLandBuy(this, args);
+
+                // Then the economy charges the buyer
+                m_eventManager.TriggerLandBuy(this, args);
+
+                // Then, and only if he was charged, the land changes hands
+                if (args.amountDebited >= 0)
+                    m_eventManager.TriggerLandBuyPaid(this, args);
+            }
         }
 
         public virtual void ProcessObjectGrab(uint localID, Vector3 offsetPos, IClientAPI remoteClient, List<SurfaceTouchEventArgs> surfaceArgs)

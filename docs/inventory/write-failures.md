@@ -105,10 +105,10 @@ another project is named.
 | H9 | `RemoveInventoryItem` (UDP delete; **retired 2026-11-22** as a viewer message, AIS `DELETE /item` is the viewer's; `Scene.RemoveInventoryItem` stays for the no-copy item a prim took) | `userInfo.DeleteItem` | silent | policy 4 |
 | H10 | `CapsUpdateInventoryItemAsset` (caps) | `userInfo.UpdateItem` after the asset was stored | silent | policy 4: an empty `UpdateItemResponse` |
 | H11 | `FixupItemFlagsOnWearableTypeMismatch` | `uinfo.UpdateItem` inside `catch (Exception e)` | logged | already guarded (a failure is a failed hot-patch: returns false) |
-| H12 | `InventoryCapsModule.UploadCompleteHandler`, `ObjectUploadComplete`, `CopyInventoryFromNotecard` | `Scene.AddInventoryItem(agent, item)` | silent; the upload charge used to be applied **before** the add: it now follows the stored asset and the stored item (`ACapsUploadWhoseItemTheStoreFailsToWriteIsNotChargedFor`); a charge that throws after that is logged (type only), the viewer is told, the upload stands | policy 4 per call; a failed add sends nothing as created |
+| H12 | `InventoryCapsModule.UploadCompleteHandler`, `ObjectUploadComplete`, `CopyInventoryFromNotecard` | `Scene.AddInventoryItem(agent, item)` | silent; the upload charge is made after the asset is stored and **before** the item is added, and **refunded** when the add fails (`ACapsUploadWhoseItemTheStoreFailsToWriteIsNotChargedFor`: the net cost is nothing); a charge that cannot be made stops the upload and tells the viewer | policy 4 per call; a failed add sends nothing as created |
 | H13 | `GesturesModule.ActivateGestures`, `DeactivateGesture` | `provider.ActivateGestures`, `DeactivateGestures` | silent | policy 4 and 6 (stops at the first failure) |
 | H14 | `InventoryTransferModule.TaskInventoryOfferDecline` | `MoveItemToTrash`, `AddInventoryItem`, `MoveFolder` | silent | policy 4: "Unable to decline received inventory." |
-| H15 | `Scene.PerformObjectBuy` (`AvatarCurrency` charges **after** it returns true) | case 2: `userInfo.AddItem`; case 3: `MoveTaskInventoryItems` | silent | case 2: policy 4 and returns false, so no charge; case 3: see the owner list |
+| H15 | `Scene.PerformObjectBuy` (`AvatarCurrency` charges **before** it runs and **refunds** when it returns false) | case 2: `userInfo.AddItem`; case 3: `MoveTaskInventoryItems` | silent | case 2: policy 4 and returns false, so the charge is reversed; case 3: see the owner list |
 
 ### Takes, rezzes, attachments, derez
 
@@ -130,7 +130,7 @@ another project is named.
 | Q1 | `Scene.DeliverItem` (give; also group notice delivery with `senderUserInfo == null`) | `recipientUserInfo.AddItem(copy)`, then `senderUserInfo.DeleteItem(item)` of a no-copy original | both silent: the recipient had a copy and the sender kept the original | policy 6(a). Tests in the table below |
 | Q2 | `Scene.CheckDeliverGroupItem` (group notice delivered to a recipient; `FlexiGroupsModule.DeliverGroupInventory` calls it) | `recipientUserInfo.AddItem` | silent | returns null, which `HandleGroupNoticeAccept` already answers with "Attachment not saved - delivery failed." and an error line; **no `FlexiGroupsModule` change** |
 | Q3 | `Scene.GiveInventoryFolder` | `recipientUserInfo.CreateFolder` (now throws) then `GiveInventoryFolder`/`GiveInventoryItem` recursion | silent | returns null with one log line |
-| Q4 | `AssetXferUploader.DoCreateItem` | `userInfo.AddItem`, then `ApplyUploadCharge` | silent; the charge followed a failed add | policy 4; no charge when the add fails (the add is **before** the charge here) |
+| Q4 | `AssetXferUploader.DoCreateItem` | `ApplyUploadCharge`, then `userInfo.AddItem` | silent | policy 4; the charge is refunded when the add fails (the charge is **before** the add here) |
 | Q5 | `AgentAssetsTransactions.RequestUpdateInventoryItem` (**retired 2026-11-22** with the UDP `UpdateInventoryItem`: AIS applies a `hash_id` in the request, no thread waits) | `userInfo.UpdateItem` on the inventory write pool, then `waitEvent.Set()`; the calling thread `waitEvent.Wait()` with no timeout | silent | **a hang if `UpdateItem` throws**: `Set()` in a `finally`, the failure guarded (policy 4). Tests in the table below |
 
 ### Scripts and bots
@@ -197,10 +197,12 @@ another project is named.
   gone. A stored copy is deleted from the scene and an unstored one is restored: a no-copy object is never in two places and
   never invisible. **Limit:** the serialization that a take does stops the scripts in the object; the script engine has no
   restart for a derez stop, so a restored object's scripts stay stopped until it is reset.
-- **Money.** `AvatarCurrency` charges after `PerformObjectBuy` returns true (case 2 and case 3 now return false when the
-  item or the contents were not stored). A caps upload is charged after its asset and its item are stored; a charge that
-  throws after that is logged by type and the viewer is told, and the upload stands. `AssetXferUploader` already charged
-  after the add. The mesh upload charge is a separate path.
+- **Money.** `AvatarCurrency` runs every check on a sale (`Scene.CheckObjectBuy`), charges the buyer, then delivers with
+  `PerformObjectBuy` (case 2 and case 3 return false when the item or the contents were not stored), and a delivery that
+  answers false or throws is reversed with a refund from the seller to the buyer (handoff brief 117). A caps upload and a UDP
+  upload are charged after their asset is stored and before the item is added, and the charge is refunded when the add
+  fails (`IMoneyModule.RefundCharge`); a charge that cannot be made stops the upload. The mesh upload charge is the same
+  path with the mesh counts.
 - **Accounts.** `AddUser` answers the account's real id when only its starting inventory fails (the row exists; a retry is
   refused with "name taken", correctly), logs once, and purges the partial skeleton; `RepairRoot` does the same when its
   no-folders skeleton stops half-way. The admin API answers `201` with `"inventory": "pending"`; the first login builds the
@@ -215,10 +217,10 @@ another project is named.
   (a throw that may still have committed): a duplicate is preferred to a loss, accepted.
 - **A purchase of contents can deliver part of them unpaid.** `PerformObjectBuy` case 3 gives the contents one item at a time
   (`MoveTaskInventoryItems`); a failure on item N leaves items 1 to N-1 in the buyer's new folder, the purchase answers false
-  and the buyer is not charged. Not fixed: no money moves and the seller's items are copies, so the cost is some copies given
+  and the buyer's payment is refunded. Not fixed: the seller's items are copies, so the cost is some copies given
   away; rolling back the delivered ones would need a delete that can itself fail.
-- **A mesh upload is charged after its item** (as every other upload), through `ObjectUploadComplete`'s returned counts, with the
-  same discipline as the texture charge.
+- **A mesh upload is charged before its item is stored and refunded when the store fails** (as every other upload), through
+  `ObjectUploadComplete`'s returned counts, with the same discipline as the texture charge.
 - **`FindFolderForType` for a legacy root** (type 9) is made right although the branch is not reachable today:
   `findUserFolderForType(8)` answers the zero-parent root by convention.
 

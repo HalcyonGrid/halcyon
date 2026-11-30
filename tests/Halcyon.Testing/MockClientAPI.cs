@@ -858,8 +858,13 @@ namespace Halcyon.Testing
         /// <summary>The items sent to this client as created or updated.</summary>
         public List<InventoryItemBase> InventoryItemUpdates { get; } = new List<InventoryItemBase>();
 
+        /// <summary>When set, <see cref="SendInventoryItemCreateUpdate"/> throws it (tests: a viewer send that fails after the item was stored).</summary>
+        public System.Exception SendInventoryItemCreateUpdateFailure { get; set; }
+
         public void SendInventoryItemCreateUpdate(InventoryItemBase Item, uint callbackId)
         {
+            if (SendInventoryItemCreateUpdateFailure != null)
+                throw SendInventoryItemCreateUpdateFailure;
             InventoryItemUpdates.Add(Item);
         }
 
@@ -1516,8 +1521,12 @@ namespace Halcyon.Testing
         }
 
 
+        /// <summary>The balance replies sent to this client: the description of each, the balance and whether it was a success.</summary>
+        public List<(string Description, int Balance, bool Success)> MoneyBalances { get; } = new List<(string, int, bool)>();
+
         public void SendMoneyBalance(LibreMetaverse.UUID transaction, bool success, string description, int balance, LibreMetaverse.Packets.MoneyBalanceReplyPacket.TransactionInfoBlock transInfo)
         {
+            MoneyBalances.Add((description, balance, success));
         }
 
 

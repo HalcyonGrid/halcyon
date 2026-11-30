@@ -65,7 +65,14 @@ namespace Halcyon.Region.CoreModules.Avatar.Currency
         private Dictionary<ulong, Scene> m_scenel = new Dictionary<ulong, Scene>();
 
 
-        private ConnectionFactory _connFactory;
+        /// <summary>Opens a connection to the economy database; null when no economy database is configured.</summary>
+        private Func<ISimpleDB> m_openEconomy;
+
+        /// <summary>Tests: the economy database is this one (a stand-in or a connection factory of their own).</summary>
+        internal void UseEconomyDatabase(Func<ISimpleDB> open)
+        {
+            m_openEconomy = open;
+        }
 
         public static UUID DEFAULT_CURRENCY_ACCOUNT_ID = new UUID("efbfe4e6-95c2-4af3-9d27-25a35c2fd575");
 
@@ -125,7 +132,15 @@ namespace Halcyon.Region.CoreModules.Avatar.Currency
             }
 
             // With no connection string there is no economy database: balances are zero and nothing is recorded.
-            _connFactory = (connstr.Length > 0) ? new ConnectionFactory("MySQL", connstr) : null;
+            if (connstr.Length > 0)
+            {
+                ConnectionFactory connections = new ConnectionFactory("MySQL", connstr);
+                m_openEconomy = connections.GetConnection;
+            }
+            else
+            {
+                m_openEconomy = null;
+            }
 
             m_log.Info("[CURRENCY] Currency module is activated");
 
@@ -217,10 +232,13 @@ namespace Halcyon.Region.CoreModules.Avatar.Currency
             return AmountCovered(agentID, PriceUpload);
         }
 
-        public void ApplyUploadCharge(UUID agentID)
+        /// <summary>Charges an upload. False when the charge could not be made (the account does not cover it, or the economy failed): nothing was charged.</summary>
+        public bool ApplyUploadCharge(UUID agentID)
         {
-            if (PriceUpload > 0)
-                ApplyCharge(agentID, (int)MoneyTransactionType.UploadCharge, PriceUpload, "upload");
+            if (PriceUpload <= 0)
+                return true;    // nothing to charge
+
+            return ApplyCharge(agentID, (int)MoneyTransactionType.UploadCharge, PriceUpload, "upload") != UUID.Zero;
         }
 
         public int MeshUploadCharge(int meshCount, int textureCount)
@@ -234,37 +252,44 @@ namespace Halcyon.Region.CoreModules.Avatar.Currency
             return AmountCovered(agentID, amount);
         }
 
-        public void ApplyMeshUploadCharge(UUID agentID, int meshCount, int textureCount)
+        /// <summary>Charges a mesh upload and tells the viewer. False when the charge could not be made: nothing was charged.</summary>
+        public bool ApplyMeshUploadCharge(UUID agentID, int meshCount, int textureCount)
         {
             int transAmount = MeshUploadCharge(meshCount, textureCount);
             if (transAmount <= 0)
-                return;
+                return true;    // nothing to charge
 
             string transDesc = "mesh upload";
             int transCode = (int)MoneyTransactionType.UploadCharge;
             UUID transID = ApplyCharge(agentID, transCode, transAmount, transDesc);
+            if (transID == UUID.Zero)
+                return false;
 
             // The viewer notifies the user for most upload transactions, except for mesh uploads.
             // So if there's a client, notify them now.
-            IClientAPI client = LocateClientObject(agentID);
-            if (client != null)
+            AfterPayment("the mesh upload's notice", () =>
             {
-                TransactionInfoBlock transInfo = new TransactionInfoBlock();
-                transInfo.Amount = transAmount;
-                transInfo.TransactionType = transCode;
-                transInfo.SourceID = agentID;
-                transInfo.DestID = UUID.Zero;
-                transInfo.IsSourceGroup = false;
-                transInfo.IsDestGroup = false;
-                transInfo.ItemDescription = Util.StringToBytes256(transDesc);
+                IClientAPI client = LocateClientObject(agentID);
+                if (client != null)
+                {
+                    TransactionInfoBlock transInfo = new TransactionInfoBlock();
+                    transInfo.Amount = transAmount;
+                    transInfo.TransactionType = transCode;
+                    transInfo.SourceID = agentID;
+                    transInfo.DestID = UUID.Zero;
+                    transInfo.IsSourceGroup = false;
+                    transInfo.IsDestGroup = false;
+                    transInfo.ItemDescription = Util.StringToBytes256(transDesc);
 
-                string message;
-                if (String.IsNullOrEmpty(transDesc))
-                    message = "You paid " + CurrencySymbol + transAmount.ToString() + ".";
-                else
-                    message = "You paid " + CurrencySymbol + transAmount.ToString() + " for " + transDesc + ".";
-                SendMoneyBalanceTransaction(client, transID, true, message, transInfo);
-            }
+                    string message;
+                    if (String.IsNullOrEmpty(transDesc))
+                        message = "You paid " + CurrencySymbol + transAmount.ToString() + ".";
+                    else
+                        message = "You paid " + CurrencySymbol + transAmount.ToString() + " for " + transDesc + ".";
+                    SendMoneyBalanceTransaction(client, transID, true, message, transInfo);
+                }
+            });
+            return true;
         }
 
         public bool GroupCreationCovered(UUID agentID)
@@ -272,19 +297,25 @@ namespace Halcyon.Region.CoreModules.Avatar.Currency
             return AmountCovered(agentID, PriceGroupCreate);
         }
 
-        public void ApplyGroupCreationCharge(UUID agentID)
+        /// <summary>Charges the creation of a group. False when the charge could not be made: nothing was charged.</summary>
+        public bool ApplyGroupCreationCharge(UUID agentID)
         {
-            if (PriceGroupCreate > 0)
-                ApplyCharge(agentID, (int)MoneyTransactionType.GroupCreate, PriceGroupCreate, "group creation");
+            if (PriceGroupCreate <= 0)
+                return true;    // nothing to charge
+
+            return ApplyCharge(agentID, (int)MoneyTransactionType.GroupCreate, PriceGroupCreate, "group creation") != UUID.Zero;
         }
 
+        /// <summary>
+        /// Charges <paramref name="agentID"/> <paramref name="transAmount"/> in favour of the system account, as one transfer (<see cref="Transfer"/>). The transaction number as a UUID; <see cref="UUID.Zero"/>
+        /// when nothing was charged: the account does not cover it, the economy is not there or failed, or the amount is not above zero (there is nothing to charge). Never an exception.
+        /// </summary>
         // transCode is the transaction code, e.g. 1101 for uploads
         public UUID ApplyCharge(UUID agentID, int transCode, int transAmount, string transDesc)
         {
             // for transCodes, see comments at EOF
-            UUID transID = doMoneyTransfer(agentID, CurrencyAccountID, transAmount, transCode, transDesc);
-
-            return transID;
+            MoneyMove move = Transfer(agentID, CurrencyAccountID, transAmount, transCode, transDesc, retryOnDeadlock: true);
+            return move.Paid ? move.Id : UUID.Zero;
         }
 
         public void PostInitialize()
@@ -361,14 +392,19 @@ namespace Halcyon.Region.CoreModules.Avatar.Currency
         /// </summary>
         /// <param name="avatarID">UUID of the avatar we're getting balance for</param>
         /// <returns></returns>
-        private int getCurrentBalance(UUID avatarID)
+        internal long CurrentBalance(UUID avatarID)
         {
-            int avatarFunds = 0;
+            return getCurrentBalance(avatarID);
+        }
 
-            if (_connFactory == null)
+        private long getCurrentBalance(UUID avatarID)
+        {
+            long avatarFunds = 0;
+
+            if (m_openEconomy == null)
                 return Math.Max(avatarFunds, MinDebugMoney);    // no economy database: nobody has anything
 
-            using (ISimpleDB db = _connFactory.GetConnection())
+            using (ISimpleDB db = m_openEconomy())
             {
                 const string TOTALS_SEARCH = "SELECT total FROM economy_totals WHERE user_id=?avatarID";
                 Dictionary<string, object> parms = new Dictionary<string, object>();
@@ -378,36 +414,15 @@ namespace Halcyon.Region.CoreModules.Avatar.Currency
 
                 if (fundsResult.Count == 1)
                 {
-                    avatarFunds = Convert.ToInt32(fundsResult[0]["total"]);
+                    avatarFunds = Convert.ToInt64(fundsResult[0]["total"], CultureInfo.InvariantCulture);
                 }
-                else if (fundsResult.Count == 0)
-                {
-                    //this user does not yet have a totals entry, we need to insert one
-                    const string TOTALS_POPULATOR =
-                        "INSERT IGNORE INTO economy_totals(user_id, total) " +
-                        "SELECT ?avatarID, SUM(transactionAmount) FROM economy_transaction WHERE destAvatarID = ?avatarID;";
-                    db.QueryNoResults(TOTALS_POPULATOR, parms);
-
-                    //search again for the new total we just inserted
-                    fundsResult = db.QueryWithResults(TOTALS_SEARCH, parms);
-
-                    if (fundsResult.Count == 0)
-                    {
-                        //something is horribly wrong
-                        m_log.ErrorFormat("[CURRENCY]: Could not obtain currency total for avatar {0} after initial population", avatarID);
-                        avatarFunds = 0;
-                    }
-                    else
-                    {
-                        avatarFunds = Convert.ToInt32(fundsResult[0]["total"]);
-                    }
-                }
-                else
+                else if (fundsResult.Count > 1)
                 {
                     //something is horribly wrong
                     m_log.ErrorFormat("[CURRENCY]: Multiple currency totals found for {0}. Table corrupt?", avatarID);
                     avatarFunds = 0;
                 }
+                // no row: the account has never taken part in a payment, a balance of nothing (core upgrade 21 made a row for every account that has transactions, and the totals trigger makes one at an account's first credit); a read writes nothing
 
 
                 if (avatarFunds < MinDebugMoney)    // only if configfile has MinDebugMoney=nnn
@@ -417,69 +432,44 @@ namespace Halcyon.Region.CoreModules.Avatar.Currency
             }
         }
 
-        // See comments at the end of this file for the meaning of 'type' here (transaction type).
-        private UUID doMoneyTransfer(UUID sourceAvatarID, UUID destAvatarID, int amount, int type, string description)
-        {
-            if (amount < 0) return UUID.Zero;
-            if (_connFactory == null) return UUID.Zero;    // no economy database: nothing can be recorded
-
-            // This is where we do all transfers of monies. This is a two step process, one to update the giver, and one
-            // to update the recipient.
-
-            using (ISimpleDB db = _connFactory.GetConnection())
-            {
-                //verify the existance of the source and destination avatars
-                Dictionary<string, object> testParms = new Dictionary<string, object>();
-                testParms.Add("?sourceAvatarID", sourceAvatarID);
-                testParms.Add("?destAvatarID", destAvatarID);
-
-                List<Dictionary<string, string>> results
-                    = db.QueryWithResults("SELECT COUNT(*) as matchCount FROM users WHERE UUID IN (?sourceAvatarID, ?destAvatarID);", testParms);
-
-                if (results[0]["matchCount"] != "2")
-                {
-                    if ((sourceAvatarID != destAvatarID) || (results[0]["matchCount"] != "1"))  // don't report user paying themself
-                        m_log.Debug("[CURRENCY]: Source or destination avatar(s) do not exist in transaction.  This is most likely a spoofed destination.");
-                    return UUID.Zero;
-                }
-
-                DateTime saveNow = DateTime.Now;
-                int saveTime = Util.ToUnixTime(saveNow);
-
-                Dictionary<string, object> parms = new Dictionary<string, object>();
-                parms.Add("?sourceAvatarID", sourceAvatarID);
-                parms.Add("?destAvatarID", destAvatarID);
-                parms.Add("?amount", amount);
-                parms.Add("?debit", -amount);
-                parms.Add("?type", type);
-                parms.Add("?description", description);
-                parms.Add("?time", saveTime);
-
-                string bankQuery1 = "insert into economy_transaction (sourceAvatarID, destAvatarID, transactionAmount, transactionType, transactionDescription, timeOccurred) " +
-                    "VALUES (?sourceAvatarID, ?destAvatarID, ?amount, ?type, ?description, ?time)";
-                db.QueryNoResults(bankQuery1, parms);
-
-                testParms.Clear();
-                results = db.QueryWithResults("SELECT LAST_INSERT_ID() AS id;", testParms);
-                ulong transationID = Convert.ToUInt64(results[0]["id"]);
-
-                string bankQuery2 = "insert into economy_transaction (sourceAvatarID, destAvatarID, transactionAmount, transactionType, transactionDescription, timeOccurred) " +
-                    "VALUES (?destAvatarID, ?sourceAvatarID, ?debit, ?type, ?description, ?time)";
-                db.QueryNoResults(bankQuery2, parms);
-
-                return new UUID(transationID);
-            }
-        }
+        // The balance row of an account that has none, made empty. Every account that has transactions has a row (core upgrade 21 back-fills them and its trigger is an upsert: an account's first credit makes the row),
+        // so a missing row is an account that has never been paid, and nothing but zero is true of it. INSERT IGNORE: another process may make it at the same moment.
+        private const string TOTALS_EMPTY_ROW = "INSERT IGNORE INTO economy_totals (user_id, total) VALUES (?avatarID, 0);";
 
         /// <summary>
         /// Send the Balance to the viewer
         /// </summary>
         /// <param name="client">Client requesting information</param>
+        /// <remarks>
+        /// <b>Never throws</b> (handoff brief 117 review F1): it runs after money moved, and the balance is read on a new connection and the viewer's send can fail. A payment is made or it is not; an exception
+        /// here would turn a payment that was made into a failed purchase (a buyer charged and the parcel, the classified or the mesh not delivered, a script told of an error for money that moved).
+        /// A notification that could not be sent is logged at Warning, by the type of its exception only.
+        /// </remarks>
         private void SendMoneyBalanceTransaction(IClientAPI client, UUID transaction, bool success, string transactionDescription, TransactionInfoBlock transInfo)
         {
-            UUID avatarID = client.AgentId;
-            int avatarFunds = getCurrentBalance(avatarID);
-            client.SendMoneyBalance(transaction, success, transactionDescription, avatarFunds, transInfo);
+            AfterPayment("the balance notification", () =>
+            {
+                UUID avatarID = client.AgentId;
+                long avatarFunds = getCurrentBalance(avatarID);
+                // the viewer's balance is a signed 32-bit number
+                client.SendMoneyBalance(transaction, success, transactionDescription, (int)Math.Clamp(avatarFunds, int.MinValue, int.MaxValue), transInfo);
+            });
+        }
+
+        /// <summary>
+        /// Runs something that follows a payment that was made (a message, a balance, an event for a script) so that it cannot undo it: whatever it throws is logged at Warning (the exception's type only: its text
+        /// can carry a statement and its values) and the caller goes on. Every step after a successful <see cref="Transfer"/> that is not itself the delivery runs through this.
+        /// </summary>
+        private void AfterPayment(string what, Action tell)
+        {
+            try
+            {
+                tell();
+            }
+            catch (Exception e)
+            {
+                m_log.WarnFormat("[CURRENCY]: {0} could not be sent after the payment was made: {1}", what, e.GetType().Name);
+            }
         }
 
         // Send a pure balance notification only.
@@ -488,40 +478,94 @@ namespace Halcyon.Region.CoreModules.Avatar.Currency
             SendMoneyBalanceTransaction(client, UUID.Zero, true, String.Empty, null);
         }
 
-        /// <summary>What <see cref="MoveObjectMoney"/> did.</summary>
-        internal enum ObjectPayOutcome { Paid, InvalidAmount, InvalidParty, InsufficientFunds }
+        /// <summary>What <see cref="MoveMoney"/> did. <c>Paid</c> is the only outcome in which money moved.</summary>
+        internal enum MoneyMoveOutcome { Paid, InvalidAmount, InvalidParty, InsufficientFunds, ServiceError }
+
+        /// <summary>The answer of <see cref="Transfer"/>: whether the money moved, and the number of the transaction it was recorded as (0 for a move of nothing).</summary>
+        internal readonly struct MoneyMove
+        {
+            public readonly MoneyMoveOutcome Outcome;
+            public readonly ulong Number;
+
+            public MoneyMove(MoneyMoveOutcome outcome, ulong number)
+            {
+                Outcome = outcome;
+                Number = number;
+            }
+
+            public bool Paid { get { return Outcome == MoneyMoveOutcome.Paid; } }
+
+            /// <summary>The transaction number in a UUID (the form the viewer takes), <see cref="UUID.Zero"/> when none was recorded.</summary>
+            public UUID Id { get { return Number == 0 ? UUID.Zero : new UUID(Number); } }
+        }
+
+        /// <summary>Whether an exception is the database saying a deadlock rolled the transaction back (error 1213): nothing of it was kept, so all of it may be run again.</summary>
+        internal static bool IsDeadlock(Exception e)
+        {
+            for (Exception cause = e; cause != null; cause = cause.InnerException)
+            {
+                if (cause is MySqlConnector.MySqlException mysql && mysql.Number == 1213)
+                    return true;
+            }
+            return false;
+        }
 
         /// <summary>
-        /// The money an object pays, moved in <b>one database transaction</b> that holds the payer's balance row (handoff brief 105 batch S1-11, SECURITY). The payer's <c>economy_totals</c> row is read with
-        /// <c>FOR UPDATE</c> before anything is written, so a second payment from the same account, in this process or in another region process, waits for this one to commit and then reads the balance it left:
-        /// the check "enough money" and the two rows that spend it cannot be separated by anyone else's payment, and the account cannot be overdrawn. The credit and the debit are committed together or not at all.
-        /// A deadlock between two payments crossing each other's accounts rolls one back and is an exception (nothing moved). Nothing here needs a lock of the process. The balance is the larger of the stored total and
-        /// <paramref name="minDebugMoney"/> (the test setting's floor).
+        /// <b>The one way money moves between accounts</b> (handoff briefs 105 S1-11 and 117): <paramref name="amount"/> from one account to another in <b>one database transaction</b> that holds both balance rows.
+        /// The rows of <c>economy_totals</c> are locked with <c>SELECT ... FOR UPDATE</c> before anything is written, the payer's and the payee's, <b>always in the same order (by account id)</b>, so a second payment
+        /// from the same account, in this process or another, waits for this one to commit and then reads the balance it left (the check "enough money" and the two rows that spend it cannot be separated by anyone
+        /// else's payment: no overdraw), and two payments that cross each other (A pays B while B pays A) take the same two locks in the same order and cannot deadlock on them. The totals trigger then
+        /// updates rows this transaction already holds. The credit and the debit are committed together or not at all. An account that has no balance row yet gets an empty one <b>before the transaction begins</b> (autocommit <c>INSERT IGNORE</c>, so a
+        /// concurrent maker is no error): a locking read of a key that is not there locks the gap it would be in, and first touches of different new accounts then deadlock. (Core upgrade 21 back-filled every account that has
+        /// transactions and made the trigger an upsert, so a missing row is an account that was never paid: it is empty, not summed.) What can still go wrong is the database's, and fails cleanly (the exception is thrown
+        /// with nothing kept; <see cref="Transfer"/> runs an avatar's payment again once): a deadlock with a writer outside this code, and a lock wait that times out.
+        /// The balance is the larger of the stored total and <paramref name="minDebugMoney"/> (the test setting's floor), and with <paramref name="allowOverdraw"/> (a reversal of a payment) it is not checked at all:
+        /// a reversal gives money back and cannot be refused for the account that must give it.
         /// </summary>
-        internal static ObjectPayOutcome MoveObjectMoney(ISimpleDB db, UUID sourceAvatarID, UUID destAvatarID, int amount, int type, string description, int minDebugMoney, int unixTime, out ulong transactionNumber)
+        internal static MoneyMoveOutcome MoveMoney(ISimpleDB db, UUID sourceAvatarID, UUID destAvatarID, int amount, int type, string description, int minDebugMoney, long unixTime, out ulong transactionNumber, bool allowOverdraw = false)
         {
             transactionNumber = 0;
             if (amount <= 0)
-                return ObjectPayOutcome.InvalidAmount;
+                return MoneyMoveOutcome.InvalidAmount;
+
+            // Before the transaction, in autocommit, so that nothing is held while the rows are locked below: both must be accounts (a payer who pays himself is one row) ...
+            Dictionary<string, object> who = new Dictionary<string, object> { { "?sourceAvatarID", sourceAvatarID }, { "?destAvatarID", destAvatarID } };
+            List<Dictionary<string, string>> found = db.QueryWithResults("SELECT COUNT(*) as matchCount FROM users WHERE UUID IN (?sourceAvatarID, ?destAvatarID);", who);
+            string expected = sourceAvatarID == destAvatarID ? "1" : "2";
+            if (found.Count != 1 || found[0]["matchCount"] != expected)
+                return MoneyMoveOutcome.InvalidParty;
+
+            // ... and an account that has no balance row gets an empty one now. SELECT ... FOR UPDATE on a key that is not there locks the gap it would be in (REPEATABLE READ), and the first
+            // touches of two different new accounts in one gap deadlock (review F6): with the rows made first every locking read below finds its row. An empty row is the truth about an account
+            // that was never paid, so it is made even when the payment is then refused.
+            foreach (UUID party in sourceAvatarID == destAvatarID ? new[] { sourceAvatarID } : new[] { sourceAvatarID, destAvatarID })
+            {
+                Dictionary<string, object> account = new Dictionary<string, object> { { "?avatarID", party } };
+                if (db.QueryWithResults("SELECT total FROM economy_totals WHERE user_id = ?avatarID", account).Count == 0)
+                    db.QueryNoResults(TOTALS_EMPTY_ROW, account);
+            }
 
             using (ITransaction transaction = db.BeginTransaction())
             {
-                // both must be accounts (a payer who pays himself is one row)
-                Dictionary<string, object> who = new Dictionary<string, object> { { "?sourceAvatarID", sourceAvatarID }, { "?destAvatarID", destAvatarID } };
-                List<Dictionary<string, string>> found = db.QueryWithResults("SELECT COUNT(*) as matchCount FROM users WHERE UUID IN (?sourceAvatarID, ?destAvatarID);", who);
-                string expected = sourceAvatarID == destAvatarID ? "1" : "2";
-                if (found.Count != 1 || found[0]["matchCount"] != expected)
-                    return ObjectPayOutcome.InvalidParty;
+                // the balance rows, locked in one order for every payment
+                long payerBalance = 0;
+                UUID[] order = string.CompareOrdinal(sourceAvatarID.ToString(), destAvatarID.ToString()) <= 0 ? new[] { sourceAvatarID, destAvatarID } : new[] { destAvatarID, sourceAvatarID };
+                for (int i = 0; i < order.Length; i++)
+                {
+                    if (i > 0 && order[i] == order[0])
+                        break;      // paying himself: one row
+                    long balance = LockBalance(db, order[i]);
+                    if (order[i] == sourceAvatarID)
+                        payerBalance = balance;
+                }
 
-                // the payer's balance row exists (it is made from the account's transactions the first time), then it is locked and read
-                Dictionary<string, object> payer = new Dictionary<string, object> { { "?avatarID", sourceAvatarID } };
-                db.QueryNoResults("INSERT IGNORE INTO economy_totals(user_id, total) SELECT ?avatarID, COALESCE(SUM(transactionAmount), 0) FROM economy_transaction WHERE destAvatarID = ?avatarID;", payer);
-                List<Dictionary<string, string>> totals = db.QueryWithResults("SELECT total FROM economy_totals WHERE user_id = ?avatarID FOR UPDATE", payer);
-                long balance = totals.Count == 1 ? Convert.ToInt64(totals[0]["total"]) : 0L;
-                if (balance < minDebugMoney)
-                    balance = minDebugMoney;
-                if (balance < amount)
-                    return ObjectPayOutcome.InsufficientFunds;
+                if (!allowOverdraw)
+                {
+                    if (payerBalance < minDebugMoney)
+                        payerBalance = minDebugMoney;
+                    if (payerBalance < amount)
+                        return MoneyMoveOutcome.InsufficientFunds;
+                }
 
                 Dictionary<string, object> parms = new Dictionary<string, object>
                 {
@@ -531,13 +575,70 @@ namespace Halcyon.Region.CoreModules.Avatar.Currency
                 db.QueryNoResults("insert into economy_transaction (sourceAvatarID, destAvatarID, transactionAmount, transactionType, transactionDescription, timeOccurred) " +
                     "VALUES (?sourceAvatarID, ?destAvatarID, ?amount, ?type, ?description, ?time)", parms);
                 List<Dictionary<string, string>> last = db.QueryWithResults("SELECT LAST_INSERT_ID() AS id;", new Dictionary<string, object>());
-                ulong number = Convert.ToUInt64(last[0]["id"]);
+                ulong number = Convert.ToUInt64(last[0]["id"], CultureInfo.InvariantCulture);
                 db.QueryNoResults("insert into economy_transaction (sourceAvatarID, destAvatarID, transactionAmount, transactionType, transactionDescription, timeOccurred) " +
                     "VALUES (?destAvatarID, ?sourceAvatarID, ?debit, ?type, ?description, ?time)", parms);
 
                 transaction.Commit();
                 transactionNumber = number;
-                return ObjectPayOutcome.Paid;
+                return MoneyMoveOutcome.Paid;
+            }
+        }
+
+        /// <summary>Locks an account's balance row (<c>FOR UPDATE</c>) and reads it, making an empty row first when the account has none (an account that was never paid). Inside a transaction.</summary>
+        private static long LockBalance(ISimpleDB db, UUID accountId)
+        {
+            const string LOCK = "SELECT total FROM economy_totals WHERE user_id = ?avatarID FOR UPDATE";
+            Dictionary<string, object> account = new Dictionary<string, object> { { "?avatarID", accountId } };
+            List<Dictionary<string, string>> totals = db.QueryWithResults(LOCK, account);
+            if (totals.Count == 0)
+            {
+                db.QueryNoResults(TOTALS_EMPTY_ROW, account);
+                totals = db.QueryWithResults(LOCK, account);
+            }
+            return totals.Count == 1 ? Convert.ToInt64(totals[0]["total"], CultureInfo.InvariantCulture) : 0L;
+        }
+
+        /// <summary>
+        /// Moves <paramref name="amount"/> from one account to another through <see cref="MoveMoney"/>, and says what happened: never an exception, and money moved if and only if the answer is <c>Paid</c>.
+        /// An amount of 0 moves nothing and records nothing (<c>Paid</c>, no transaction number: a free sale or a parcel at no price needs no row). A negative amount is refused. With no economy database
+        /// nothing can be recorded and no payment is made. A database failure is <c>ServiceError</c> (logged by its type only: its text can carry the statement and its values), the transaction rolled back.
+        /// <paramref name="retryOnDeadlock"/> (for a payment an avatar asked for) runs the whole transfer once more when the database rolled it back as a deadlock victim: after a rollback nothing was kept, so
+        /// running it again cannot pay twice. A reversal (<paramref name="allowOverdraw"/>) gives money back to an account that paid and is not refused for the balance of the one that must return it.
+        /// </summary>
+        internal MoneyMove Transfer(UUID from, UUID to, int amount, int type, string description, bool retryOnDeadlock = false, bool allowOverdraw = false)
+        {
+            if (amount < 0)
+                return new MoneyMove(MoneyMoveOutcome.InvalidAmount, 0);
+            if (amount == 0)
+                return new MoneyMove(MoneyMoveOutcome.Paid, 0);
+            if (m_openEconomy == null)
+                return new MoneyMove(MoneyMoveOutcome.ServiceError, 0);    // no economy database: nothing can be recorded
+            if (description != null && description.Length > 255)
+                description = TextLimits.TruncateUtf16(description, 255);   // the column holds 255
+
+            for (int attempt = 0; ; attempt++)
+            {
+                try
+                {
+                    using (ISimpleDB db = m_openEconomy())
+                    {
+                        MoneyMoveOutcome outcome = MoveMoney(db, from, to, amount, type, description, MinDebugMoney, DateTimeOffset.UtcNow.ToUnixTimeSeconds(), out ulong number, allowOverdraw);
+                        return new MoneyMove(outcome, number);
+                    }
+                }
+                catch (Exception e)
+                {
+                    if (retryOnDeadlock && attempt == 0 && IsDeadlock(e))
+                    {
+                        m_log.Debug("[CURRENCY]: a payment was the victim of a deadlock and is run again");
+                        continue;
+                    }
+
+                    // A failed or deadlocked transaction was rolled back: nothing moved. Never the exception's text (it can carry the statement and its values).
+                    m_log.ErrorFormat("[CURRENCY]: a payment failed and was rolled back: {0}", e.GetType().Name);
+                    return new MoneyMove(MoneyMoveOutcome.ServiceError, 0);
+                }
             }
         }
 
@@ -551,7 +652,7 @@ namespace Halcyon.Region.CoreModules.Avatar.Currency
                 return String.Empty;
             }
 
-            if (_connFactory == null)
+            if (m_openEconomy == null)
             {
                 // No economy database: no balances are kept and nothing can be recorded, so nothing can be paid (a MinDebugMoney balance is a balance of nothing: the payment
                 // would "succeed" and no money would move).
@@ -576,68 +677,58 @@ namespace Halcyon.Region.CoreModules.Avatar.Currency
                 part.ParentGroup.Scene.RegionInfo.RegionName, posx, posy, posz);
             int transType = (int)MoneyTransactionType.ObjectPays;
 
-            // Everything that needs no database is done: the money moves in one transaction that holds the payer's balance (MoveObjectMoney).
-            ObjectPayOutcome outcome;
-            ulong transactionNumber;
-            try
+            // Everything that needs no database is done: the money moves in one transaction (Transfer). A script that is refused is told and may ask again; nothing is run again here.
+            MoneyMove move = Transfer(sourceAvatarID, destAvatarID, amount, transType, description);
+            if (!move.Paid)
             {
-                using (ISimpleDB db = _connFactory.GetConnection())
-                {
-                    outcome = MoveObjectMoney(db, sourceAvatarID, destAvatarID, amount, transType, description, MinDebugMoney, Util.ToUnixTime(DateTime.Now), out transactionNumber);
-                }
-            }
-            catch (Exception e)
-            {
-                // A failed or deadlocked transaction was rolled back: nothing moved. Never the exception's text (it can carry the statement and its values).
-                m_log.ErrorFormat("[CURRENCY]: an object's payment failed and was rolled back: {0}", e.GetType().Name);
-                reason = "SERVICE_ERROR";
+                // Nothing moved: not enough money, no such avatar to pay or to pay from (it is not the success "0" it was once taken for), an amount that is not above zero, or the economy failed.
+                reason = move.Outcome == MoneyMoveOutcome.InsufficientFunds ? "LINDENDOLLAR_INSUFFICIENTFUNDS"
+                    : move.Outcome == MoneyMoveOutcome.InvalidAmount ? "INVALID_AMOUNT"
+                    : move.Outcome == MoneyMoveOutcome.InvalidParty ? "INVALID_DESTINATION" : "SERVICE_ERROR";
                 return String.Empty;
             }
 
-            if (outcome != ObjectPayOutcome.Paid)
-            {
-                // Nothing moved: not enough money, no such avatar to pay or to pay from (it is not the success "0" it was once taken for), or an amount that is not above zero.
-                reason = outcome == ObjectPayOutcome.InsufficientFunds ? "LINDENDOLLAR_INSUFFICIENTFUNDS"
-                    : outcome == ObjectPayOutcome.InvalidAmount ? "INVALID_AMOUNT" : "INVALID_DESTINATION";
-                return String.Empty;
-            }
-
+            ulong transactionNumber = move.Number;
             UUID transID = new UUID(transactionNumber);
             // the transID UUID is actually a ulong stored in a UUID.
             string result = transID.GetULong().ToString();
             reason = String.Empty;
 
-            TransactionInfoBlock transInfo = new TransactionInfoBlock();
-            transInfo.Amount = amount;
-            transInfo.TransactionType = transType;
-            transInfo.SourceID = sourceAvatarID;
-            transInfo.DestID = destAvatarID;
-            transInfo.IsSourceGroup = false;
-            transInfo.IsDestGroup = false;
-            transInfo.ItemDescription = Util.StringToBytes256(objName);
+            // The money moved: the script is told so whatever the notices below do (it would pay again if it were told of an exception).
+            AfterPayment("the notices of a script's payment", () =>
+            {
+                TransactionInfoBlock transInfo = new TransactionInfoBlock();
+                transInfo.Amount = amount;
+                transInfo.TransactionType = transType;
+                transInfo.SourceID = sourceAvatarID;
+                transInfo.DestID = destAvatarID;
+                transInfo.IsSourceGroup = false;
+                transInfo.IsDestGroup = false;
+                transInfo.ItemDescription = Util.StringToBytes256(objName);
 
-            IClientAPI sourceAvatarClient = LocateClientObject(sourceAvatarID);
-            if (sourceAvatarClient == null)
-            {
-                // Just a quick catch for a null reference, just cause they can't be found doesn't
-                // mean the item can't pay out the money.
-            }
-            else
-            {
-                string sourceText = objName + " paid out " + CurrencySymbol + amount + " to " + resolveAgentName(destAvatarID);
-                SendMoneyBalanceTransaction(sourceAvatarClient, transID, true, sourceText, transInfo);
-            }
+                IClientAPI sourceAvatarClient = LocateClientObject(sourceAvatarID);
+                if (sourceAvatarClient == null)
+                {
+                    // Just a quick catch for a null reference, just cause they can't be found doesn't
+                    // mean the item can't pay out the money.
+                }
+                else
+                {
+                    string sourceText = objName + " paid out " + CurrencySymbol + amount + " to " + resolveAgentName(destAvatarID);
+                    SendMoneyBalanceTransaction(sourceAvatarClient, transID, true, sourceText, transInfo);
+                }
 
-            IClientAPI destAvatarClient = LocateClientObject(destAvatarID);
-            if(destAvatarClient == null)
-            {
-                // Quick catch due to scene issues, don't want to it to fall down if
-                // the destination avatar is not in the same scene list or online at all.
-            } else
-            {
-                string destText = "You were paid " + CurrencySymbol + amount + " by " + part.ParentGroup.Name;
-                SendMoneyBalanceTransaction(destAvatarClient, transID, true, destText, transInfo);
-            }
+                IClientAPI destAvatarClient = LocateClientObject(destAvatarID);
+                if(destAvatarClient == null)
+                {
+                    // Quick catch due to scene issues, don't want to it to fall down if
+                    // the destination avatar is not in the same scene list or online at all.
+                } else
+                {
+                    string destText = "You were paid " + CurrencySymbol + amount + " by " + part.ParentGroup.Name;
+                    SendMoneyBalanceTransaction(destAvatarClient, transID, true, destText, transInfo);
+                }
+            });
 
             return result;
         }
@@ -706,6 +797,24 @@ namespace Halcyon.Region.CoreModules.Avatar.Currency
             return false;
         }
 
+        /// <summary>
+        /// What a payer or buyer is told when the object is owned by a group (deeded to it). A group has no account yet, so nothing can be paid to one: no money moves, nothing is delivered and no
+        /// <c>money</c> event is raised, the same rule group land already has. A price of 0 pays nobody and is not refused.
+        /// </summary>
+        private const string GroupOwnedObjectRefusal = "Group-owned objects cannot be paid until group money exists.";
+
+        /// <summary>What the payer is told when a transfer that was asked for did not happen.</summary>
+        private static string RefusalText(MoneyMoveOutcome outcome)
+        {
+            switch (outcome)
+            {
+                case MoneyMoveOutcome.InsufficientFunds: return "Insufficient funds at this time";
+                case MoneyMoveOutcome.InvalidParty: return "Payment failed. The payee cannot be paid.";
+                case MoneyMoveOutcome.InvalidAmount: return "Payment failed. That amount cannot be paid.";
+                default: return "Payment failed. Please try again later.";
+            }
+        }
+
         private void MoneyTransferAction(Object osender, EventManager.MoneyTransferArgs e)
         {
             if (e.amount < 0) return;
@@ -738,12 +847,32 @@ namespace Halcyon.Region.CoreModules.Avatar.Currency
                 return;
             }
 
+            // The viewer asks for one of two things, a gift to an avatar or a payment to an object; the server decides what every other transaction is. A type it chose is not stored.
+            if (transType != (int)MoneyTransactionType.Gift && transType != (int)MoneyTransactionType.PayObject)
+            {
+                sourceAvatarClient.SendAgentAlertMessage("That kind of payment cannot be made this way.", false);
+                return;
+            }
+
             if (transType == (int)MoneyTransactionType.PayObject)
             {
                 SceneObjectPart part = findPrim(e.receiver);
+                if (part == null)
+                {
+                    sourceAvatarClient.SendAgentAlertMessage("Payment failed. That object is not here.", false);
+                    return;
+                }
+
                 if (!CheckPayObjectAmount(part, e.amount))
                 {
                     sourceAvatarClient.SendAgentAlertMessage("Invalid amount used for payment to object.", false);
+                    return;
+                }
+
+                // An object deeded to a group has a group for an owner, and a group has no account to pay.
+                if (transAmount > 0 && part.ParentGroup.RootPart.IsGroupDeeded)
+                {
+                    sourceAvatarClient.SendAgentAlertMessage(GroupOwnedObjectRefusal, false);
                     return;
                 }
 
@@ -788,7 +917,7 @@ namespace Halcyon.Region.CoreModules.Avatar.Currency
 
             if (transAmount > 0)
             {   // allow users with negative balances to buy freebies
-                int avatarFunds = getCurrentBalance(sourceAvatarID);
+                long avatarFunds = getCurrentBalance(sourceAvatarID);
                 if (avatarFunds < transAmount)
                 {
                     sourceAvatarClient.SendAgentAlertMessage("Insufficient funds at this time", false);
@@ -796,27 +925,27 @@ namespace Halcyon.Region.CoreModules.Avatar.Currency
                 }
             }
 
-            UUID transID;
-            bool success;
-            if (sourceAvatarID == destAvatarID)
+            UUID transID = UUID.Zero;
+            if (sourceAvatarID != destAvatarID)
             {
-                // catching here, they can test but no reason to stuff crap in the db for testing
-                transID = UUID.Zero;
-                success = true;
+                // The one transfer checks the balance again under its lock, so a payment that raced another is refused here, and nothing below happens unless the money moved.
+                MoneyMove move = Transfer(sourceAvatarID, destAvatarID, transAmount, transType, transDesc, retryOnDeadlock: true);
+                if (!move.Paid)
+                {
+                    sourceAvatarClient.SendAgentAlertMessage(RefusalText(move.Outcome), false);
+                    return;
+                }
+                transID = move.Id;
             }
-            else
-            {
-                transID = doMoneyTransfer(sourceAvatarID, destAvatarID, transAmount, transType, transDesc);
-                success = (transID != UUID.Zero);
-            }
+            // else: catching here, they can test but no reason to stuff crap in the db for testing
 
             //if this is a scripted transaction let the script know money has changed hands
             if (transType == (int)MoneyTransactionType.PayObject)
             {
-                this.OnObjectPaid(e.receiver, sourceAvatarID, transAmount);
+                AfterPayment("the money event", () => OnObjectPaid?.Invoke(e.receiver, sourceAvatarID, transAmount));
             }
 
-            SendMoneyBalanceTransaction(sourceAvatarClient, transID, success, sourceText, transInfo);
+            SendMoneyBalanceTransaction(sourceAvatarClient, transID, true, sourceText, transInfo);
 
             if (destAvatarClient == null)
             {
@@ -825,7 +954,7 @@ namespace Halcyon.Region.CoreModules.Avatar.Currency
             }
             else
             {
-                SendMoneyBalanceTransaction(destAvatarClient, transID, success, destText, transInfo);
+                SendMoneyBalanceTransaction(destAvatarClient, transID, true, destText, transInfo);
             }
 
         }
@@ -839,7 +968,7 @@ namespace Halcyon.Region.CoreModules.Avatar.Currency
             if (costToApply > 0)    // no refunds for lower prices
             {
                 // Handle the actual money transaction here.
-                int avatarFunds = getCurrentBalance(e.mBuyerID);
+                long avatarFunds = getCurrentBalance(e.mBuyerID);
                 if (avatarFunds < costToApply)
                 {
                     string costText = String.Empty;
@@ -850,18 +979,50 @@ namespace Halcyon.Region.CoreModules.Avatar.Currency
                 }
             }
 
-            e.mIsAuthorized = true;
             if (e.mIsPreCheck)
+            {
+                e.mIsAuthorized = true;
                 return;
+            }
 
-            // perform actual money transaction
-            doMoneyTransfer(e.mBuyerID, CurrencyAccountID, costToApply, (int)MoneyTransactionType.ClassifiedCharge, e.mDescription);
+            // perform actual money transaction: the classified is authorised only when the charge was made
+            if (costToApply > 0)
+            {
+                MoneyMove move = Transfer(e.mBuyerID, CurrencyAccountID, costToApply, (int)MoneyTransactionType.ClassifiedCharge, e.mDescription, retryOnDeadlock: true);
+                if (!move.Paid)
+                {
+                    remoteClient.SendAgentAlertMessage("The classified ad could not be paid for. " + RefusalText(move.Outcome), false);
+                    return;
+                }
+            }
+            e.mIsAuthorized = true;
             SendMoneyBalance(remoteClient);   // send balance update
 
-            if (e.mOrigPrice == 0) // this is an initial classified charge.
-                remoteClient.SendAgentAlertMessage("You have paid " + CurrencySymbol + costToApply.ToString() + " for this classified ad.", false);
-            else  // this is an updated classified
-                remoteClient.SendAgentAlertMessage("You have paid an additional " + CurrencySymbol + costToApply.ToString() + " for this classified ad.", false);
+            AfterPayment("the classified's notice", () =>
+            {
+                if (e.mOrigPrice == 0) // this is an initial classified charge.
+                    remoteClient.SendAgentAlertMessage("You have paid " + CurrencySymbol + costToApply.ToString() + " for this classified ad.", false);
+                else  // this is an updated classified
+                    remoteClient.SendAgentAlertMessage("You have paid an additional " + CurrencySymbol + costToApply.ToString() + " for this classified ad.", false);
+            });
+        }
+
+        /// <summary>Hands a bought object, copy or contents to the buyer (<see cref="Scene.PerformObjectBuy"/>); tests: a delivery that fails.</summary>
+        internal Func<Scene, IClientAPI, UUID, uint, byte, bool> ObjectDelivery = (scene, client, category, localID, saleType) => scene.PerformObjectBuy(client, category, localID, saleType);
+
+        /// <summary>
+        /// Gives back a charge made in favour of the system account (an upload, a classified, a group's creation) whose service was not delivered: the amount moves from the system account to the agent as a refund,
+        /// and is never refused for the system account's balance. True when the money went back (and when there was nothing to give back); false is logged at Error with the agent and the amount, for someone to put right.
+        /// </summary>
+        public bool RefundCharge(UUID agentID, int amount, string transDesc)
+        {
+            if (amount <= 0)
+                return true;
+
+            MoneyMove move = Transfer(CurrencyAccountID, agentID, amount, (int)MoneyTransactionType.RefundPurchase, transDesc, retryOnDeadlock: true, allowOverdraw: true);
+            if (!move.Paid)
+                m_log.ErrorFormat("[CURRENCY]: a charge of {0} to {1} could not be refunded after its service failed ({2}): put it right by hand", amount, agentID, move.Outcome);
+            return move.Paid;
         }
 
         public void ObjectBuy(IClientAPI remoteClient, UUID agentID, UUID sessionID, UUID groupID, UUID categoryID,
@@ -871,7 +1032,7 @@ namespace Halcyon.Region.CoreModules.Avatar.Currency
 
             if (salePrice > 0)
             {   // allow users with negative balances to buy freebies
-                int avatarFunds = getCurrentBalance(agentID);
+                long avatarFunds = getCurrentBalance(agentID);
                 if (avatarFunds < salePrice)
                 {
                     // The viewer runs a check on monies balance, however, let's make sure another viewer
@@ -881,15 +1042,14 @@ namespace Halcyon.Region.CoreModules.Avatar.Currency
                 }
             }
 
-            IClientAPI sourceAvatarClient = LocateClientObject(remoteClient.AgentId);
-            if (sourceAvatarClient == null)
-            {
-                sourceAvatarClient.SendAgentAlertMessage("Purchase failed. No Controlling client found for sourceAvatar!", false);
-                return;
-            }
+            IClientAPI sourceAvatarClient = LocateClientObject(remoteClient.AgentId) ?? remoteClient;
 
             Scene s = LocateSceneClientIn(remoteClient.AgentId);
-            //Scene s = GetScenePresence(remoteClient.AgentId);
+            if (s == null)
+            {
+                sourceAvatarClient.SendAgentAlertMessage("Purchase failed. You are not in a region that can sell this.", false);
+                return;
+            }
 
             SceneObjectPart objectPart = s.GetSceneObjectPart(localID);
             if (objectPart == null)
@@ -898,6 +1058,16 @@ namespace Halcyon.Region.CoreModules.Avatar.Currency
                 return;
             }
 
+            // One buyer at a time for one object: everything from here to the reversal is under the object's lock, so every fact below is read after any earlier buyer finished (an object sold as the
+            // original is then no longer for sale, and its owner is the first buyer), and a second buyer is refused before he is charged (handoff brief 117, review finding F2).
+            using (SaleLock.Hold(objectPart.ParentGroup.UUID))
+                ObjectBuyUnderLock(remoteClient, agentID, categoryID, localID, saleType, salePrice, s, sourceAvatarClient, objectPart);
+        }
+
+        /// <summary>The checks, the charge, the delivery and the reversal of a purchase, under the object's <see cref="SaleLock"/>.</summary>
+        private void ObjectBuyUnderLock(IClientAPI remoteClient, UUID agentID, UUID categoryID, uint localID, byte saleType, int salePrice,
+                Scene s, IClientAPI sourceAvatarClient, SceneObjectPart objectPart)
+        {
             /////  Prevent purchase spoofing, as well as viewer bugs.  /////
             // Verify that the object is actually for sale
             if (objectPart.ObjectSaleType == (byte)SaleType.Not)
@@ -918,6 +1088,13 @@ namespace Halcyon.Region.CoreModules.Avatar.Currency
                 return;
             }
 
+            // An object deeded to a group has a group for an owner, and a group has no account to pay (a free one pays nobody).
+            if (salePrice > 0 && objectPart.ParentGroup.RootPart.IsGroupDeeded)
+            {
+                remoteClient.SendAgentAlertMessage("Purchase failed. " + GroupOwnedObjectRefusal, false);
+                return;
+            }
+
             string objName = objectPart.ParentGroup.RootPart.Name;
             Vector3 pos = objectPart.AbsolutePosition;
             int posx = (int)(pos.X + 0.5);
@@ -930,51 +1107,94 @@ namespace Halcyon.Region.CoreModules.Avatar.Currency
 
             int transType = (int)MoneyTransactionType.ObjectSale;
             UUID transID = UUID.Zero;
+            UUID originalOwnerID = objectPart.OwnerID;  // the seller: the owner changes when the object is sold as the original
 
             TransactionInfoBlock transInfo = new TransactionInfoBlock();
             transInfo.Amount = salePrice;
             transInfo.TransactionType = transType;
             transInfo.SourceID = remoteClient.AgentId;
-            transInfo.DestID = objectPart.OwnerID;
+            transInfo.DestID = originalOwnerID;
             transInfo.IsSourceGroup = false;
             transInfo.IsDestGroup = false;
             transInfo.ItemDescription = Util.StringToBytes256(objName);
 
-            if (agentID == objectPart.OwnerID)
+            if (agentID == originalOwnerID)
             {
                 // we'll let them test the buy, but nothing happens money wise.
-                if (!s.PerformObjectBuy(remoteClient, categoryID, localID, saleType))
+                if (!ObjectDelivery(s, remoteClient, categoryID, localID, saleType))
                     return;
                 sourceAvatarClient.SendBlueBoxMessage(agentID, String.Empty, sourceAlertText);
-            }
-            else
-            {
-                if (salePrice == 0)
-                {
-                    // We need to add a counter here for Freebies thus bypassing the DB for transactions cause
-                    // Freebies are a pain to have to track in the transaction history.
-                    if (!s.PerformObjectBuy(remoteClient, categoryID, localID, saleType))
-                        return;
-                }
-                else
-                {
-                    UUID originalOwnerID = objectPart.OwnerID;  // capture the original seller's UUID for the money transfer
-                    if (!s.PerformObjectBuy(remoteClient, categoryID, localID, saleType))    // changes objectPart.OwnerID
-                        return;
-                    transID = doMoneyTransfer(remoteClient.AgentId, originalOwnerID, salePrice, transType, transDesc);
-                }
-                SendMoneyBalanceTransaction(sourceAvatarClient, transID, true, sourceAlertText, transInfo);
-            }
-
-            IClientAPI destAvatarClient = LocateClientObject(objectPart.OwnerID);
-            if (destAvatarClient == null)
-            {
                 return;
             }
+
+            if (salePrice == 0)
+            {
+                // We need to add a counter here for Freebies thus bypassing the DB for transactions cause
+                // Freebies are a pain to have to track in the transaction history.
+                if (!ObjectDelivery(s, remoteClient, categoryID, localID, saleType))
+                    return;
+            }
             else
             {
-                SendMoneyBalanceTransaction(destAvatarClient, transID, true, destAlertText, transInfo);
+                // Every check on the sale first, then the charge, then the delivery: nothing is handed over that was not paid for, and nothing is paid
+                // for that cannot be handed over. A delivery that fails after the charge is reversed below.
+                if (!s.CheckObjectBuy(remoteClient, localID, saleType))
+                    return;
+
+                MoneyMove move = Transfer(remoteClient.AgentId, originalOwnerID, salePrice, transType, transDesc, retryOnDeadlock: true);
+                if (!move.Paid)
+                {
+                    remoteClient.SendAgentAlertMessage("The payment for " + objName + " could not be made. " + RefusalText(move.Outcome), false);
+                    return;
+                }
+                transID = move.Id;
+
+                bool delivered = false;
+                try
+                {
+                    delivered = ObjectDelivery(s, remoteClient, categoryID, localID, saleType);
+                }
+                catch (Exception e)
+                {
+                    m_log.ErrorFormat("[CURRENCY]: the delivery of a bought object threw after the buyer was charged: {0}", e.GetType().Name);
+                }
+
+                if (!delivered)
+                {
+                    ReverseSale(remoteClient, objectPart.UUID, originalOwnerID, salePrice, transDesc, move);
+                    return;
+                }
             }
+            AfterPayment("the notices of a purchase", () =>
+            {
+                SendMoneyBalanceTransaction(sourceAvatarClient, transID, true, sourceAlertText, transInfo);
+
+                // the seller (not the object's new owner)
+                IClientAPI destAvatarClient = LocateClientObject(originalOwnerID);
+                if (destAvatarClient != null)
+                    SendMoneyBalanceTransaction(destAvatarClient, transID, true, destAlertText, transInfo);
+            });
+        }
+
+        /// <summary>
+        /// A sale was charged and could not be delivered: the payment goes back from the seller to the buyer as a refund, <b>even if that puts the seller below zero</b> (he was paid for a sale that did not
+        /// happen and may have spent it already; the buyer is not left short because of that; no row lock is held while the delivery runs, so the money was the seller's to spend in between). It is logged
+        /// at Error whether or not the refund worked, and the buyer is told which. A refund that fails is for someone to put right by hand, and the buyer is told to report it.
+        /// </summary>
+        private void ReverseSale(IClientAPI buyer, UUID objectId, UUID seller, int price, string description, MoneyMove charge)
+        {
+            MoneyMove back = Transfer(seller, buyer.AgentId, price, (int)MoneyTransactionType.RefundPurchase, "Refund: " + description, retryOnDeadlock: true, allowOverdraw: true);
+            if (back.Paid)
+            {
+                m_log.ErrorFormat("[CURRENCY]: object {0} was charged to {1} (transaction {2}) and could not be delivered; the payment was refunded (transaction {3})", objectId, buyer.AgentId, charge.Number, back.Number);
+                AfterPayment("the refund notice", () => buyer.SendAgentAlertMessage("The purchase could not be completed. Your payment of " + CurrencySymbol + price + " has been refunded.", false));
+            }
+            else
+            {
+                m_log.ErrorFormat("[CURRENCY]: object {0} was charged to {1} (transaction {2}), could not be delivered, and the refund of {3} FAILED ({4}): put it right by hand", objectId, buyer.AgentId, charge.Number, price, back.Outcome);
+                AfterPayment("the failed-refund notice", () => buyer.SendAgentAlertMessage("The purchase could not be completed and your payment could not be refunded. Please report this to the grid operator (transaction " + charge.Number + ").", false));
+            }
+            SendMoneyBalance(buyer);
         }
 
         // This method is called after LandManagementModule's handleLandValidationRequest() method has performed that.
@@ -986,7 +1206,7 @@ namespace Halcyon.Region.CoreModules.Avatar.Currency
             if (e.landValidated && e.parcel != null)
             {
                 UUID sourceClientID = e.agentId;    // this viewer parameter has been validated by LLCV
-                int avatarFunds = getCurrentBalance(sourceClientID);
+                long avatarFunds = getCurrentBalance(sourceClientID);
                 LandData parcel = e.parcel.landData;
 
                 UUID destClientID = parcel.OwnerID;
@@ -1025,6 +1245,14 @@ namespace Halcyon.Region.CoreModules.Avatar.Currency
             if ((e.parcel == null) || (!e.landValidated))
                 return;
 
+            // The parcel as validated is the parcel as it is now: one that changed hands since (another buyer, its owner) is not charged for.
+            if (e.parcel.landData.OwnerID != e.originalParcelOwner)
+            {
+                if (sourceClient != null)
+                    sourceClient.SendAgentAlertMessage("That parcel is no longer for sale by the same owner. You have not been charged.", false);
+                return;
+            }
+
             LandData parcel = e.parcel.landData;
             int transAmount = e.originalParcelPrice;
             UUID transID = UUID.Zero;
@@ -1041,7 +1269,15 @@ namespace Halcyon.Region.CoreModules.Avatar.Currency
                 transDesc = TextLimits.TruncateUtf16(transDesc, 255);
 
             // requires 2 users: source and dest clients must both be users (not groups, not same)
-            transID = doMoneyTransfer(sourceClientID, destClientID, transAmount, transType, transDesc);
+            MoneyMove move = Transfer(sourceClientID, destClientID, transAmount, transType, transDesc, retryOnDeadlock: true);
+            if (!move.Paid)
+            {
+                if (sourceClient != null)
+                    sourceClient.SendAgentAlertMessage("The parcel could not be paid for. " + RefusalText(move.Outcome), false);
+                return;
+            }
+            transID = move.Id;
+            e.amountDebited = transAmount;   // the land module transfers the parcel on this and on nothing else
 
             TransactionInfoBlock transInfo = new TransactionInfoBlock();
             transInfo.Amount = transAmount;
@@ -1053,7 +1289,7 @@ namespace Halcyon.Region.CoreModules.Avatar.Currency
             if (e.originalIsGroup)
             {
                 // not currently supported (blocked in LandManagementModule handleLandValidationRequest())
-                // unless price is 0, because we cannot pass a group ID to doMoneyTransfer above.
+                // unless price is 0, because a group is no account that Transfer above could pay.
                 transInfo.IsDestGroup = true;
             }
             else
@@ -1061,20 +1297,24 @@ namespace Halcyon.Region.CoreModules.Avatar.Currency
                 transInfo.IsDestGroup = false;
             }
 
-            if (sourceClient != null)
+            // The parcel is charged for: its notices cannot stop it changing hands (the land module acts on amountDebited, after this handler returns).
+            AfterPayment("the notices of a parcel purchase", () =>
             {
-                string destName = resolveAgentName(destClientID);
-                if (String.IsNullOrEmpty(destName)) destName = "a group (or unknown user)";
-                string sourceText = "You paid " + CurrencySymbol + transAmount + " to " + destName + " for a parcel of land.";
-                SendMoneyBalanceTransaction(sourceClient, transID, true, sourceText, transInfo);
-            }
-            if (destClient != null)
-            {
-                string destName = resolveAgentName(sourceClientID);
-                if (String.IsNullOrEmpty(destName)) destName = "a group (or unknown user)";
-                string destText = "You were paid " + CurrencySymbol + transAmount + " by " + destName + " for a parcel of land.";
-                SendMoneyBalanceTransaction(destClient, transID, true, destText, transInfo);
-            }
+                if (sourceClient != null)
+                {
+                    string destName = resolveAgentName(destClientID);
+                    if (String.IsNullOrEmpty(destName)) destName = "a group (or unknown user)";
+                    string sourceText = "You paid " + CurrencySymbol + transAmount + " to " + destName + " for a parcel of land.";
+                    SendMoneyBalanceTransaction(sourceClient, transID, true, sourceText, transInfo);
+                }
+                if (destClient != null)
+                {
+                    string destName = resolveAgentName(sourceClientID);
+                    if (String.IsNullOrEmpty(destName)) destName = "a group (or unknown user)";
+                    string destText = "You were paid " + CurrencySymbol + transAmount + " by " + destName + " for a parcel of land.";
+                    SendMoneyBalanceTransaction(destClient, transID, true, destText, transInfo);
+                }
+            });
         }
 
         public bool AmountCovered(UUID agentID, int amount)
@@ -1082,7 +1322,7 @@ namespace Halcyon.Region.CoreModules.Avatar.Currency
             if (amount <= 0)
                 return true;    // allow users with 0 or negative balance to buy freebies
 
-            int avatarFunds = getCurrentBalance(agentID);
+            long avatarFunds = getCurrentBalance(agentID);
             return avatarFunds >= amount;
         }
 

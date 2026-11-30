@@ -28,14 +28,15 @@ namespace Halcyon.Scripting.Tests
             public string GetCurrencySymbol() { return "L$"; }
             public bool UploadChargeApplies(AssetType type) { return false; }
             public bool UploadCovered(UUID agentID) { return true; }
-            public void ApplyUploadCharge(UUID agentID) { }
+            public bool ApplyUploadCharge(UUID agentID) { return true; }
             public int MeshUploadCharge(int meshCount, int textureCount) { return 0; }
             public bool MeshUploadCovered(UUID agentID, int meshCount, int textureCount) { return true; }
-            public void ApplyMeshUploadCharge(UUID agentID, int meshCount, int textureCount) { }
+            public bool ApplyMeshUploadCharge(UUID agentID, int meshCount, int textureCount) { return true; }
             public bool GroupCreationCovered(UUID agentID) { return true; }
-            public void ApplyGroupCreationCharge(UUID agentID) { }
+            public bool ApplyGroupCreationCharge(UUID agentID) { return true; }
             public bool AmountCovered(UUID agentID, int amount) { return true; }
             public UUID ApplyCharge(UUID agentID, int transCode, int transAmount, string transDesc) { return UUID.Zero; }
+            public bool RefundCharge(UUID agentID, int amount, string transDesc) { return true; }
             public EconomyData GetEconomyData() { return new EconomyData(); }
             public event ObjectPaid OnObjectPaid { add { } remove { } }
 

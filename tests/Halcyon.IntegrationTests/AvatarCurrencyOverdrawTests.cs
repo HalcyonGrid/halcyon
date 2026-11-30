@@ -66,7 +66,7 @@ namespace Halcyon.IntegrationTests
                         go.Wait();
                         try
                         {
-                            if (AvatarCurrency.MoveObjectMoney(db, payer, payee, 10, 5, "Paid", int.MinValue, 1700000000, out _) == AvatarCurrency.ObjectPayOutcome.Paid)
+                            if (AvatarCurrency.MoveMoney(db, payer, payee, 10, 5, "Paid", int.MinValue, 1700000000, out _) == AvatarCurrency.MoneyMoveOutcome.Paid)
                                 Interlocked.Increment(ref paid);
                         }
                         catch (Exception)
