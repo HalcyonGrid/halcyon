@@ -74,7 +74,7 @@ namespace Halcyon.IntegrationTests
         public void NewAccount()
         {
             m_agent = NewAgent("Handler");
-            m_client = new MockClientAPI { AgentId = m_agent };
+            m_client = new MockClientAPI { AgentId = m_agent, Scene = m_scene };   // a client of a region has its scene: the charge-first upload path asks it for the money module
             List<InventoryFolderBase> all = m_storage.GetAllFolders(m_agent);
             m_root = all.Single(f => f.ParentID == UUID.Zero);
             m_system = all.Where(f => f.ParentID == m_root.ID).ToDictionary(f => f.Type);
@@ -810,7 +810,7 @@ namespace Halcyon.IntegrationTests
         {
             // The charge comes before the add in AssetXferUploader.DoCreateItem and is refunded when the add fails: the upload costs nothing in the end.
             m_failing.FailWrites = true;
-            MockClientAPI client = new MockClientAPI { AgentId = m_agent };
+            MockClientAPI client = new MockClientAPI { AgentId = m_agent, Scene = m_scene };   // AssetXferUploader.DoCreateItem asks the client's scene for the money module (before the charge-first order it was only reached after the store succeeded)
             AssetTransactionModule module = new AssetTransactionModule();
             typeof(AssetTransactionModule).GetField("m_scene", BindingFlags.Instance | BindingFlags.NonPublic).SetValue(module, m_scene);
             AgentAssetTransactions transactions = new AgentAssetTransactions(m_agent, module);
