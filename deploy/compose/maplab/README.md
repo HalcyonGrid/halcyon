@@ -27,8 +27,8 @@ the table, so a region built later never moves another's port).
 | 05 | Map Lab Fog | 1021,1000 | block | the shared scene, the edge kit, the plants; a hollow below its water height on its east edge; dense fog and a murky green water fog under a daytime sun |
 | 06 | Map Lab Dusk | 1020,1001 | block | the shared scene, the edge kit, the plants; a dusk cycle of six keyframes whose highest sun is at 0.62 of the day and 12 degrees up |
 | 0b | Map Lab Edge | 1021,1001 | block | the shared scene, the edge kit, the plants; the default environment; the middle of the block |
-| 09 | Map Lab Offline | 1022,1000 | block | the edge kit and the plants, not the scene; water height 30; a hollow below that on its west edge. It is to be stopped cleanly (stage 3) |
-| 0a | Map Lab Crashed | 1022,1001 | block | the edge kit and the plants, not the scene. It is to be killed (stage 3) |
+| 09 | Map Lab Offline | 1022,1000 | block | the edge kit and the plants, not the scene; water height 30; a hollow below that on its west edge. **Offline:** it starts, seeds and becomes ready like the rest, then a step after the readiness wait stops it cleanly ([below](#offline-and-crashed-region-lab-09-and-region-lab-0a)) |
+| 0a | Map Lab Crashed | 1022,1001 | block | the edge kit and the plants, not the scene. **Crashed:** the same step kills it (SIGKILL) |
 | 07 | Map Lab Parcels | 1020,1010 | isolated | the shared scene, the plants (and four on the lines where the parcels split the region), the default region environment; the parcels of its land file, the switch on |
 | 08 | Map Lab Parcels Locked | 1030,1010 | isolated | the same scene and plants, under region 05's fog; the same parcels, the switch off |
 
@@ -38,7 +38,7 @@ other (its two ends are two cells apart); in it every region has a neighbour eas
 cells (05 and 0b) meet the others at two **four-way corners** (at the global points x 1021, y 1001 and x 1022, y 1001, in cell coordinates).
 The table in `tools/Halcyon.SeedBuilder/LabRegions.cs` holds both properties, and `MapLabTests` computes them.
 
-All eleven are built. 09 and 0a are up like the rest until stage 3.
+All eleven are built. 09 and 0a start, seed and become ready like the rest, and are taken down by a step after the readiness wait: [Offline and crashed](#offline-and-crashed-region-lab-09-and-region-lab-0a).
 
 ## Finding an object in a database
 
@@ -192,7 +192,7 @@ named as a texture, and a texture cut to 40% of its bytes. Every texture is gene
   becomes 3, the others stay): they are left out because they are not among the fourteen cases and a non-finite number is not a projector a map reader should have to meet. The tests show what the
   simulator does with them; adding a case is a few lines in `LabProjectors`.
 
-- **Measured numbers.** See the end of this page.
+- **Measured numbers.** See [Start-up time and memory](#start-up-time-and-memory-not-measured-yet) below.
 
 ## Parcels, the switch and the dusk override: `[Startup] seed_land`
 
@@ -209,6 +209,111 @@ after the archive, once (marker `seed/<region UUID>.land.done`), to a region who
 - **06**: one parcel over the whole region (fixed id, owned by the test account) and, as the layer scripts put on the region's environment, a **red water fog** (0.85, 0.10, 0.10; density 3; underwater modifier 1) on every track.
   The switch is left as it is.
 - Plants stand centred on the lines x = 128 and y = 128 of 07 and 08, each between two parcels that differ in their environments.
+
+## Offline and crashed: `region-lab-09` and `region-lab-0a`
+
+The block's two eastern regions are *states*, not content: both are seeded like the rest (the edge kit and the plants, the terrain; no scene) and then a step takes them down, so that their live
+neighbours (05, 0b, and each other's) meet an offline and a crashed neighbour whose objects are still in the region database.
+
+| | `region-lab-09` Map Lab Offline | `region-lab-0a` Map Lab Crashed |
+| --- | --- | --- |
+| How it is taken down | `docker compose stop --timeout 60` (SIGTERM, then SIGKILL only after 60 s, the grid's own grace period: `HALCYON_LAB_STOP_TIMEOUT`) | `docker compose kill -s SIGKILL` |
+| What the process does | closes its region: kicks agents, saves every changed object, tells the neighbours, **deregisters the region from the grid** (`SceneCommunicationService.Close` sends `simulator_after_region_moved`, the grid server deletes the row of `regions`), exits | nothing: it never runs another instruction |
+| Container state afterwards | `exited`, exit code **0** | `exited`, exit code **137** (128 + 9) |
+| Core registry (`halcyon.regions`) | **no row** for the region's UUID (by reading the code; measure it: below) | **the row stays**: the registry still names the region, at the address and port it registered with, and nothing listens there |
+| Region database (`halcyon_rdb`) | everything stays: `prims`, `primshapes`, `primitems`, `terrain`, `regionsettings`, `land`, `region_environment` | the same: the seed was in the database before the grid was ready (the container tests assert it when `up --wait` returns), so a kill loses nothing of the seed |
+| `/data` volume | the seed marker `seed/<UUID>.done` stays, so the region is not seeded again | the same |
+| Docker restart policy | `restart: "no"` | `restart: "no"` |
+
+**The step is `deploy/compose/maplab/take-down.sh`, run after the readiness wait.** `mise run grid:up` (and `grid:up:metrics`) runs it after `docker compose up --wait`, and `mise run grid:dev` after the developer grid's
+`up --wait`, before it starts watching: `sh deploy/compose/maplab/take-down.sh COMPOSE...` with the grid's `docker compose` command line as its words. Reading the script is the shortest way to know what it does. In short:
+
+- **The readiness check includes both regions.** A stopped service would fail `up --wait`, so the two are not taken down *before* it: they start, run their seed and report ready (`/health/ready`) like every other
+  region, `up --wait` returns, and only then are they stopped. Nothing waits for them afterwards, and no health or readiness check anywhere (AGENTS.md rule 10) knows about the step. `grid:up` ends with the
+  step's report and a line saying the two are down on purpose; the grid is "ready" in every other respect.
+- **`restart: "no"` on the two services** (in `compose.yaml`, so the developer grid inherits it). Under `unless-stopped` a clean stop would stay down (Docker honours a manual stop), but a **kill is not a manual stop**: Docker
+  would start a killed container again at once. The only effects of `"no"` otherwise are that these two stay down if they crash on their own, and across a Docker restart.
+- **Idempotent and repeatable.** A region that is not running is left as it is (and its state printed); one that is running is taken down. `mise run grid:up` again starts both (`up --wait` starts stopped containers, the
+  marker stops a second seed) and takes them down again; so does `mise run grid:lab:offline` (`grid:dev:lab:offline` for the developer grid) on a grid that is up, which is how to put them back in their states after
+  anything started them (a plain `docker compose up`, for one). A Docker restart does not start them: `restart: "no"`. It never changes a database or a volume.
+- **It prints what the databases hold**, before and after, as one row per region: registry rows, prims, terrain rows, region settings rows, land rows. Expected (not yet seen): before, `1, N, 1, 1, 1` for both; after, offline
+  `0, N, 1, 1, 1`, crashed `1, N, 1, 1, 1` (N is the region's prim count, in the manifest's `counts`; the land is the one parcel a new region has).
+- **The developer grid** does not watch these two (`compose.dev.yaml` has no `develop.watch` for them): a build restarts the live regions and must not start a stopped one again. A build reaches them the next time they
+  are started: `mise run grid:dev` starts them from the build output and takes them down again.
+- **To bring them back up** (to work on one, or to see what a live 09 and 0a look like): `docker compose -f deploy/compose/compose.yaml up -d --wait region-lab-09 region-lab-0a` (for the developer grid use
+  `mise run grid:dev`'s two files: `dotnet run --project tools/Halcyon.DevGrid -- compose up -d --wait region-lab-09 region-lab-0a`). A plain `docker compose up` also leaves them up: no step runs.
+- **`HALCYON_SEED=0` or a bare `docker compose up`:** the regions are empty (no seed), and the step still takes the two down; the printed rows then show no prims.
+
+**What the live neighbours can and cannot see.** Both regions' prims stay in `halcyon_rdb.prims` under their region UUIDs, so a reader of the region database finds them whether the region is up or not; what differs is the
+registry: 0a's row is a region that is registered at a port nobody listens on (a **stale** registration), 09's row is gone (an **unregistered** region with content). A viewer should not be able to enter either (expected from the code, not tried: a login to 09 finds no region; to 0a the grid server's
+`simstatus` call to its HTTP port fails and the login is refused). The grid pages' status page lists both services (it polls them and shows them down); no readiness probe of a running service looks at them.
+
+**What was measured.** Nothing yet: the step and its tests were written without Docker. `SeededGridTests` (the container gate) asserts the states above: exit codes 0 and 137, the registry rows (0 for 09, 1 for 0a),
+the region database untouched, the markers, `up --wait` with both down succeeding, no second seed, and the step taking them down again. **If the registry row of 09 turns out to stay, or 0a's to go, this section is wrong
+and the test says which.** By hand, on a grid that `grid:up` brought up:
+
+```sh
+docker compose -f deploy/compose/compose.yaml ps -a --format '{{.Service}} {{.State}} {{.ExitCode}}' | grep 'region-lab-0[9a]'   # region-lab-09 exited 0; region-lab-0a exited 137
+docker compose -f deploy/compose/compose.yaml exec -T -e MYSQL_PWD=halcyon-test-root mysql mysql -uroot -N halcyon -e \
+  "SELECT regionName, locX, locY, serverIP, serverPort, serverHttpPort FROM regions WHERE regionName LIKE 'Map Lab%' ORDER BY locX, locY"   # 0a is there, 09 is not
+docker compose -f deploy/compose/compose.yaml logs --no-color --tail 40 region-lab-09                                                      # the orderly shutdown ("[SHUTDOWN]" lines)
+```
+
+What is **not** known: what a crash leaves in the shared store (`valkey`) or in the log directory, whether a restarted 0a re-registers cleanly over its stale row (the container test starts both again and asserts one
+registry row each), and how a viewer standing in 05 sees an offline 09 and a crashed 0a (hand proof, below).
+
+## Start-up time and memory (not measured yet)
+
+The brief asks for two numbers before and after the lab; **neither has been taken** (every session that touched the lab ran without Docker). The test that takes them is `MapLabMeasurementTests` (explicit: it is a measurement,
+not a check):
+
+```sh
+mise run seed:build && mise run images:build:all
+dotnet test tests/Halcyon.ContainerTests --filter "FullyQualifiedName~MapLabMeasurementTests"      # about ten minutes; no other grid may be up (ports 8000, 8002, 8004, 9000, 9001 and the lab's)
+cat artifacts/maplab-measurements.txt
+```
+
+It brings up its own seeded grid (project `halcyon-maplab-measure-ID`, taken down with its volumes at the end), times `docker compose up --wait` from nothing, waits two minutes (`HALCYON_MEASURE_IDLE_SECONDS`), reads
+`docker stats --no-stream` for every container, runs the take-down step (timed), and reads the stats again (a stopped container holds no memory). The comparison with the grid **before** the lab is the same two readings
+on a checkout of `b581566d` (the commit before the lab), by hand, because the test is not in that tree; images are tagged `:dev` either way, so build and measure one after the other, not side by side:
+
+```sh
+git worktree add ../halcyon-before b581566d && cd ../halcyon-before
+mise run images:build && mise run seed:build && . deploy/compose/seed-switch.sh      # sets HALCYON_SEED and HALCYON_SEED_DIR as grid:up does
+time docker compose -f deploy/compose/compose.yaml up --wait
+sleep 120 && docker stats --no-stream --format '{{.Name}} {{.MemUsage}}' $(docker ps --format '{{.Names}}')
+docker compose -f deploy/compose/compose.yaml down -v                                  # then rebuild the images at the lab's tip and run the test
+```
+
+| | Before the lab (`b581566d`: two regions) | At the lab's tip (thirteen regions) |
+| --- | --- | --- |
+| `up --wait` from nothing, seconds | *not measured* | *not measured* |
+| Idle memory, the two test regions, MiB each | *not measured* | *not measured* |
+| Idle memory, a lab region, MiB each (average) | | *not measured* |
+| Idle memory, the whole grid, MiB | *not measured* | *not measured* |
+| Memory freed by the step (09 and 0a down), MiB | | *not measured* |
+| Machine memory (`MemTotal`) | | |
+
+**If the whole grid does not fit a 16 GiB machine with a viewer running, stop and report the numbers: there is no opt-out by design (brief 107, decision 2).** The step frees about two regions' worth of it, which
+counts for the developer who runs `grid:up` and not for `docker compose up`.
+
+## Hand proof: what the owner or controller must do
+
+Nothing here has been done; it needs a viewer. With a grid up from nothing (`mise run grid:down -- -v`, then `mise run grid:up`, which ends with the step), log in as `Test User` (password `password` unless `HALCYON_TEST_PASSWORD`
+says otherwise) and look at each item. Cells are `x,y` grid cells; the map (world map) or the Map lab's names in the destination list find them.
+
+1. **The grid is ready with two regions down.** `docker compose ps -a` shows 09 `exited (0)` and 0a `exited (137)`; every other service is healthy; the login works. (The container gate asserts all of that; the
+   point of looking is how it reads to someone starting the grid.)
+2. **The block** at 1020 to 1022 and 1000 and 1001: from 05 (1021,1000) and 0b (1021,1001), whose east neighbours are 09 and 0a: whether the edge-kit objects that reach 09 and 0a (the boxes 1 m inside, the corner
+   boxes, the 256 m megaprim at the four-way corner) are drawn on the live side of the seam, and what the viewer shows past the seam where the region is down (nothing, water, an empty parcel). **A viewer is not
+   expected to draw a neighbour's objects across the border on its own account: what is seen is what the viewer does today, written down as it is.**
+3. **Offline versus crashed from the viewer's side:** try to teleport to 09 and to 0a (the destination list or the map). Expected: a refusal for both, a different message or the same; write down which.
+4. **The two states come back:** `docker compose -f deploy/compose/compose.yaml up -d --wait region-lab-09 region-lab-0a`, then walk east from 05 into 09 and 0a (they are live, with no scene: terrain, edge kit and plants) and
+   look at the neighbours' objects across the seam from the other side; then `mise run grid:lab:offline` puts them back.
+5. **The earlier hand checks from stages 1 and 2** (Night, Fog, Dusk and Edge look different where they meet; the lamps and the projectors at night in 04; the parcels of 07, the fog alone in 08, 06's red water) if
+   they were not done yet. The README's "What has run, and what has not" says which.
+
+Write what was seen, with the date and the viewer's version, under "What has run, and what has not".
 
 ## Resetting a lab region
 
@@ -234,7 +339,7 @@ HALCYON_SEED=1 HALCYON_SEED_DIR="$PWD/artifacts/seed" $C up -d --wait region-lab
 ```
 
 The region starts, finds no objects, the terrain of a new region and no marker, loads `lab-04.oar` (objects, assets, terrain and the night environment) and writes its marker. Its parcel and settings rows are
-untouched (04 has no land file and keeps the default water height). For another region change the number, the volume and the UUID; for 06, 07 and 08 also delete the region's rows of `land` and `parcel_environment` (`WHERE RegionUUID` and `WHERE region_id`)
+untouched (04 has no land file and keeps the default water height). For another region change the number, the volume and the UUID (for 09 and 0a the service is stopped or killed already, so the `stop` is a no-op; `up -d --wait` starts it again, and `mise run grid:lab:offline` takes it down again); for 06, 07 and 08 also delete the region's rows of `land` and `parcel_environment` (`WHERE RegionUUID` and `WHERE region_id`)
 and its `seed/<UUID>.land.done` marker, since their land file is applied only to a region that still has the land of a new one. **This was not run** when this was written (the session that wrote it had no Docker); the statements
 are the ones `ContainerTests` already run (the marker removal and the `mysql` call of `SeededGridTests`) on the tables of `database/halcyon-rdb-base.sql`.
 
@@ -248,6 +353,8 @@ the test was corrected) and one test of the seed world's walk field that is not 
 Stage 2e (the projectors) was written without Docker: `SeedBuilder.Tests` run (every projector loads at its place with the stored bytes; the format and the clamps); the `ContainerTests` addition (region 04's prim rows hold
 the projectors found by name, with the builder's `ExtraParams` bytes) is **written and compiles, and has not been run**; the reset steps above have not been run.
 
+Stage 3 (the offline and crashed regions, `take-down.sh`, the tests of the states, the measurement test) was also written without Docker: `MapLabTakeDownTests` (in `tests/Halcyon.DevGrid.Tests`, the script against a stand-in for `docker compose`) run and pass; the container tests of the states in `SeededGridTests` (Order 6 and 7) and `MapLabMeasurementTests` are **written and compile, and have not been run**.
+
 Not measured yet:
 
 1. **Start-up time to ready.** `time docker compose -f deploy/compose/compose.yaml up --wait` from nothing (`mise run grid:down -- -v` first), once at the lab's tip and once at
@@ -256,4 +363,5 @@ Not measured yet:
    Eleven lab regions are added to the two test regions; on a 16 GiB machine the question is whether the whole grid still fits with a viewer
    running. If it does not, stop and say so with the numbers: there is no opt-out by design.
 3. **By hand, with a viewer:** the block (Night, Fog, Dusk and Edge look different where they meet; the lamps at night in 04), the parcels of 07 and the fog alone in 08, 06's red water.
-4. **What offline and crashed leave behind** is stage 3.
+4. **What offline and crashed leave behind, measured:** the commands are in [Offline and crashed](#offline-and-crashed-region-lab-09-and-region-lab-0a); the section above gives what the code says and the container gate asserts it.
+5. **The hand proof** of the previous section.
