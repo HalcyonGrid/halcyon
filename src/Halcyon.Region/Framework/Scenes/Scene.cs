@@ -3099,7 +3099,8 @@ namespace Halcyon.Region.Framework.Scenes
         }
 
         /// <summary>
-        /// STATUS_RETURN_AT_EDGE: an object that has gone off the edge of the world is returned to its owner, through the same <see cref="returnObjects(SceneObjectGroup[], string)"/> the off-world return of
+        /// STATUS_RETURN_AT_EDGE: an object that has reached the border of its region (whether or not a region lies beyond it: <see cref="SceneObjectGroup"/> calls this before it would start a crossing, and after a
+        /// crossing that failed) is returned to its owner, through the same <see cref="returnObjects(SceneObjectGroup[], string)"/> the off-world return of
         /// <see cref="CheckIsOffworld"/> uses, and to no one else (an object is returned to the owner it has, never to the owner of the script, the region or whoever was riding it). DIE_AT_EDGE comes first (it is
         /// "delete and do not return"). A temporary object has no inventory to go to and is deleted, as off world. An attachment never reaches an edge. Once per object: a body pushed against the edge on every
         /// frame is returned once. The return runs on the pool: the call may come from the physics thread, and returning an object with a rider waits for that thread.

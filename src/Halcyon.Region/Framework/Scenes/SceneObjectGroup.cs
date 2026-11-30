@@ -916,6 +916,16 @@ namespace Halcyon.Region.Framework.Scenes
 
         private void TestForAndBeginCrossing(Vector3 val, bool physicsTriggered)
         {
+            // STATUS_RETURN_AT_EDGE: the border of the region is the edge, whether or not a region waits beyond it (as Second Life's objects that die at the edge die at any border they reach). The object is put
+            // back inside the region and returned to its owner instead of crossing; its riders are let go in this region (no transit starts). STATUS_DIE_AT_EDGE comes first: delete and do not return.
+            if (!IsAttachment && (RootPart.Flags & PrimFlags.ReturnAtEdge) != 0)
+            {
+                ForcePositionInRegion();
+                Scene.CheckDieAtEdge(this);
+                Scene.CheckReturnAtEdge(this);
+                return;
+            }
+
             SimpleRegionInfo destRegion = this.Scene.GetNeighborAtPosition(val.X, val.Y);
             if (destRegion == null)
             {
