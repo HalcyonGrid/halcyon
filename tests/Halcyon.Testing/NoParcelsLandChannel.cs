@@ -20,7 +20,7 @@ namespace Halcyon.Testing
         public ILandObject GetNearestLandObjectInRegion(float x, float y) { return null; }
         public bool IsLandPrimCountTainted() { return false; }
         public bool IsForcefulBansAllowed() { return false; }
-        public void UpdateLandObject(int localID, LandData data) { }
+        public virtual void UpdateLandObject(int localID, LandData data) { }
         public void UpdateLandPrimCounts() { }
         public void ReturnObjectsInParcel(int localID, uint returnType, UUID[] agentIDs, UUID[] taskIDs, IClientAPI remoteClient) { }
         public int ScriptedReturnObjectsInParcelByOwner(TaskInventoryItem scriptItem, UUID targetAgentID, LandData parcel, bool sameOwner) { return 0; }

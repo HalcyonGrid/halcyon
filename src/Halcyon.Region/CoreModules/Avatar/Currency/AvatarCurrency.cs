@@ -65,7 +65,14 @@ namespace Halcyon.Region.CoreModules.Avatar.Currency
         private Dictionary<ulong, Scene> m_scenel = new Dictionary<ulong, Scene>();
 
 
-        private ConnectionFactory _connFactory;
+        /// <summary>Opens a connection to the economy database; null when no economy database is configured.</summary>
+        private Func<ISimpleDB> m_openEconomy;
+
+        /// <summary>Tests: the economy database is this one (a stand-in or a connection factory of their own).</summary>
+        internal void UseEconomyDatabase(Func<ISimpleDB> open)
+        {
+            m_openEconomy = open;
+        }
 
         public static UUID DEFAULT_CURRENCY_ACCOUNT_ID = new UUID("efbfe4e6-95c2-4af3-9d27-25a35c2fd575");
 
@@ -125,7 +132,15 @@ namespace Halcyon.Region.CoreModules.Avatar.Currency
             }
 
             // With no connection string there is no economy database: balances are zero and nothing is recorded.
-            _connFactory = (connstr.Length > 0) ? new ConnectionFactory("MySQL", connstr) : null;
+            if (connstr.Length > 0)
+            {
+                ConnectionFactory connections = new ConnectionFactory("MySQL", connstr);
+                m_openEconomy = connections.GetConnection;
+            }
+            else
+            {
+                m_openEconomy = null;
+            }
 
             m_log.Info("[CURRENCY] Currency module is activated");
 
@@ -361,14 +376,19 @@ namespace Halcyon.Region.CoreModules.Avatar.Currency
         /// </summary>
         /// <param name="avatarID">UUID of the avatar we're getting balance for</param>
         /// <returns></returns>
+        internal int CurrentBalance(UUID avatarID)
+        {
+            return getCurrentBalance(avatarID);
+        }
+
         private int getCurrentBalance(UUID avatarID)
         {
             int avatarFunds = 0;
 
-            if (_connFactory == null)
+            if (m_openEconomy == null)
                 return Math.Max(avatarFunds, MinDebugMoney);    // no economy database: nobody has anything
 
-            using (ISimpleDB db = _connFactory.GetConnection())
+            using (ISimpleDB db = m_openEconomy())
             {
                 const string TOTALS_SEARCH = "SELECT total FROM economy_totals WHERE user_id=?avatarID";
                 Dictionary<string, object> parms = new Dictionary<string, object>();
@@ -421,12 +441,12 @@ namespace Halcyon.Region.CoreModules.Avatar.Currency
         private UUID doMoneyTransfer(UUID sourceAvatarID, UUID destAvatarID, int amount, int type, string description)
         {
             if (amount < 0) return UUID.Zero;
-            if (_connFactory == null) return UUID.Zero;    // no economy database: nothing can be recorded
+            if (m_openEconomy == null) return UUID.Zero;    // no economy database: nothing can be recorded
 
             // This is where we do all transfers of monies. This is a two step process, one to update the giver, and one
             // to update the recipient.
 
-            using (ISimpleDB db = _connFactory.GetConnection())
+            using (ISimpleDB db = m_openEconomy())
             {
                 //verify the existance of the source and destination avatars
                 Dictionary<string, object> testParms = new Dictionary<string, object>();
@@ -551,7 +571,7 @@ namespace Halcyon.Region.CoreModules.Avatar.Currency
                 return String.Empty;
             }
 
-            if (_connFactory == null)
+            if (m_openEconomy == null)
             {
                 // No economy database: no balances are kept and nothing can be recorded, so nothing can be paid (a MinDebugMoney balance is a balance of nothing: the payment
                 // would "succeed" and no money would move).
@@ -581,7 +601,7 @@ namespace Halcyon.Region.CoreModules.Avatar.Currency
             ulong transactionNumber;
             try
             {
-                using (ISimpleDB db = _connFactory.GetConnection())
+                using (ISimpleDB db = m_openEconomy())
                 {
                     outcome = MoveObjectMoney(db, sourceAvatarID, destAvatarID, amount, transType, description, MinDebugMoney, Util.ToUnixTime(DateTime.Now), out transactionNumber);
                 }
