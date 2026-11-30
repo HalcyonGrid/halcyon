@@ -140,6 +140,24 @@ namespace Halcyon.Physics
         internal const float BRAKING_FACTOR = 2.5f;
 
         /// <summary>
+        /// How fast a grounded avatar's own walk can change, as a multiple of mu g (ADR physics/0008, amendment of brief 116): its acceleration is limited by traction, a_max = k mu g, mu the sliding
+        /// friction of the shoes with what it stands on (the pair of brief 111). **A tunable guess, 1.6**, chosen so that the terrain (mu 0.548, mu g = 5.4 m/s^2, a_max 8.6) does not change: the walk's
+        /// ramp asks 2.6 m/s^2 of a walk and 5.2 of a run at the middle sliders, 3.1 and 6.2 at the tallest legs (0.6 s from rest to the speed), so every dry surface still gets what it got, and
+        /// only a slippery one bites. Change it here and rebuild; brief 108 (the avatar as a dynamic body) replaces the rule.
+        /// </summary>
+        internal const float TRACTION_FACTOR = 1.6f;
+
+        /// <summary>The least acceleration a floor gives, m/s^2: a floor of no friction at all still lets the avatar get going, slowly (a_max is never below it).</summary>
+        internal const float MIN_TRACTION_ACCELERATION = 0.2f;
+
+        /// <summary>
+        /// A turn, a reversal or a slowing with the key held pivots on the planted foot, which grips far better than the push-off of a start: its limit is this many times a_max on a surface as
+        /// grippy as the terrain, so that a turn on the terrain takes a frame or two as it always did (the brief's rule: dry ground is not slowed), and fades away as the surface gets slippery
+        /// (the share of the terrain's a_max, squared), so that a turn on ice skids wide. A rough number, 8, for brief 108 to replace.
+        /// </summary>
+        internal const float TRACTION_TURN_BOOST = 8f;
+
+        /// <summary>
         /// The key that stands for the terrain in the sets of what the avatar touched, where the
         /// PhysX engine kept the terrain's shape.
         /// </summary>
