@@ -57,6 +57,12 @@ namespace Halcyon.Region.Tests.CoreModules
             lock (m_gate) { return m_totals.ContainsKey(id); }
         }
 
+        /// <summary>Once any transaction has committed, a read that does not lock throws, as a database that went away after the commit does (brief 117 review F1: the balance sent to the viewer is read on a new connection).</summary>
+        public bool FailPlainReadsAfterCommit;
+
+        /// <summary>Whether any transaction has been committed.</summary>
+        public bool Committed;
+
         /// <summary>The nth insert into <c>economy_transaction</c> (1 is the first after this is set; 0 is never) throws, as a database failing between the two rows of a transfer does.</summary>
         public int FailOnInsertNumber;
 
@@ -180,6 +186,8 @@ namespace Halcyon.Region.Tests.CoreModules
                 lock (m_ledger.m_gate)
                 {
                     m_ledger.m_log.Add(commit ? "COMMIT" : "ROLLBACK");
+                    if (commit)
+                        m_ledger.Committed = true;
                     if (!commit)
                     {
                         for (int i = m_undo.Count - 1; i >= 0; i--)
@@ -223,6 +231,8 @@ namespace Halcyon.Region.Tests.CoreModules
                     {
                         UUID who = Id(parms, "?avatarID");
                         bool forUpdate = queryText.Contains("FOR UPDATE");
+                        if (!forUpdate && m_ledger.FailPlainReadsAfterCommit && m_ledger.Committed)
+                            throw new InvalidOperationException("the database went away after the commit");
                         if (forUpdate)
                         {
                             if (m_ledger.DeadlockVictims > 0)
