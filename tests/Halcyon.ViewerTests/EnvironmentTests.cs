@@ -56,8 +56,8 @@ namespace Halcyon.IntegrationTests.Viewer
             }
 
             // The test simulators leave the default asset sets out (loading them is slow), so the defaults the region hands out are stored here, from the shipped files, with the
-            // ids the shipped lists give them: what loading the asset sets does. The first release's set holds the water, the presets set the current sky and day cycle.
-            foreach (string set in new[] { "EnvironmentAssetSet", "EnvironmentPresetsAssetSet" })
+            // ids the shipped lists give them: what loading the asset sets does. The one environment set holds the sky, the water and the day cycle.
+            foreach (string set in new[] { "EnvironmentPresetsAssetSet" })
             {
                 foreach (var section in System.Xml.Linq.XDocument.Load(Repo("bin", "assets", set, set + ".xml")).Descendants("Section"))
                 {
@@ -147,9 +147,8 @@ namespace Halcyon.IntegrationTests.Viewer
         /// <summary>One of Halcyon's shipped default settings, as the LLSD a viewer would send.</summary>
         private static OSDMap Shipped(string file)
         {
-            // The current sky and day cycle are in the presets set; the water is still in the first release's set.
-            string path = Repo("bin", "assets", "EnvironmentPresetsAssetSet", file);
-            string text = File.ReadAllText(File.Exists(path) ? path : Repo("bin", "assets", "EnvironmentAssetSet", file));
+            // The sky, water and day cycle are all in the one environment set.
+            string text = File.ReadAllText(Repo("bin", "assets", "EnvironmentPresetsAssetSet", file));
             return (OSDMap)OSDParser.DeserializeLLSDNotation(text.Substring(text.IndexOf('\n') + 1));
         }
 

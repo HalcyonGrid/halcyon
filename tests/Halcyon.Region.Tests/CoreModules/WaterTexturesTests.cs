@@ -31,8 +31,8 @@ namespace Halcyon.Region.Tests.CoreModules
 
         private static string NormalFile() { return Path.Combine(Presets(), "water-normal.j2c"); }
 
-        /// <summary>Halcyon's own id of the water normal map (DefaultEnvironments.WaterNormalMap, the version 5 name <c>texture:water-normal:1</c>); the water settings name it.</summary>
-        private const string NormalId = "60c1bc21-3363-5e73-a52b-06e527c48a78";
+        /// <summary>Halcyon's own id of the water normal map (DefaultEnvironments.WaterNormalMap, the version 5 name <c>texture:water-normal</c>); the water settings name it.</summary>
+        private const string NormalId = "44452053-e1d5-5a13-baab-68776261dd79";
 
         /// <summary>The id a viewer has built in for its default water normal map: nothing Halcyon ships may name or store it (ViewerBuiltInTextureIdsTests).</summary>
         private const string ViewerWaterId = "822ded49-9a6c-f61c-cb89-6df54f42cdf4";

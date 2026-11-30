@@ -43,14 +43,14 @@ namespace Halcyon.StarterOutfit.Tests
             Assert.That(assets.Select(a => a["assetID"]).Distinct().Count(), Is.EqualTo(8), "every asset id is different");
 
             Dictionary<string, Dictionary<string, string>> byFile = assets.ToDictionary(a => a["fileName"]);
-            Assert.That(byFile["starter_shape.dat"]["assetID"], Is.EqualTo(StarterIds.Asset(Settings.Revision, "shape")));
+            Assert.That(byFile["starter_shape.dat"]["assetID"], Is.EqualTo(StarterIds.Asset("shape")));
             Assert.That(byFile["starter_shape.dat"]["assetType"], Is.EqualTo("13"));
             Assert.That(byFile["starter_skin.dat"]["assetType"], Is.EqualTo("13"));
             Assert.That(byFile["starter_hair.dat"]["assetType"], Is.EqualTo("13"));
             Assert.That(byFile["starter_eyes.dat"]["assetType"], Is.EqualTo("13"));
             Assert.That(byFile["starter_shirt.dat"]["assetType"], Is.EqualTo("5"), "clothing");
             Assert.That(byFile["starter_pants.dat"]["assetType"], Is.EqualTo("5"), "clothing");
-            Assert.That(byFile["starter_shirt.jp2"]["assetID"], Is.EqualTo(StarterIds.Asset(Settings.Revision, "shirt_texture")));
+            Assert.That(byFile["starter_shirt.jp2"]["assetID"], Is.EqualTo(StarterIds.Asset("shirt_texture")));
             Assert.That(byFile["starter_shirt.jp2"]["assetType"], Is.EqualTo("0"), "texture");
             Assert.That(byFile["starter_pants.jp2"]["assetType"], Is.EqualTo("0"), "texture");
             Assert.That(assets.All(a => a["name"].Length > 0), Is.True);

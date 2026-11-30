@@ -29,7 +29,7 @@ The old starter assets (`BodyPartsAssetSet`, `ClothingAssetSet`, the stage 1 pla
 
 Six sections hold the visual parameters of the six wearables, and three more hold what is not a parameter:
 
-- **`[outfit]` `revision`** and **`[names]`**: the revision (below) and the six names the wearables have in an inventory.
+- **`[names]`**: the six names the wearables have in an inventory.
 - **`[shape]`, `[skin]`, `[hair]`, `[eyes]`, `[shirt]`, `[pants]`**: **every** visual parameter the standard avatar gives that wearable (169 in all), one line each, with a comment above it that
   gives its name, what its two ends look like, its range and its default. A key is the parameter's name from the avatar definition in lower case followed by its id (`height_33`, `torso_muscles_649`).
 - **`[shirt_texture]`, `[pants_texture]`**: the colours (`#RRGGBB`) and the weave, trim and stitching numbers of the two textures.
@@ -116,7 +116,7 @@ generator (value noise from an integer hash), no clock, so a regeneration writes
 - **Not done**: shoes and underwear (the dressing code takes them as further items; adding them is a pair of wearables, a pair of textures and two library entries, and changes the counts in the tests that count an outfit's items: 6
   wearables, 12 links, 22 folders, 18 items); vertical seams and pockets (their place on the layout needs a viewer to find); a shirt or trousers alpha.
 
-The two textures are encoded lossy (the framework's one entry point at its default rate, a bare codestream in the layout a viewer decodes: LRCP, 5 levels, 64 by 64 blocks, 5 layers, [docs/aperture/api.md](aperture/api.md#the-jpeg-2000-layout-a-viewer-reads); 39 and 66 KB; they were JP2 files, which a viewer cannot decode, until revision 2) and the bytes can depend on the JPEG 2000 encoder (CoreJ2K, pinned in `Directory.Packages.props`) and on the
+The two textures are encoded lossy (the framework's one entry point at its default rate, a bare codestream in the layout a viewer decodes: LRCP, 5 levels, 64 by 64 blocks, 5 layers, [docs/aperture/api.md](aperture/api.md#the-jpeg-2000-layout-a-viewer-reads); 39 and 66 KB; a JP2 file would not decode in a viewer) and the bytes can depend on the JPEG 2000 encoder (CoreJ2K, pinned in `Directory.Packages.props`) and on the
 platform's floating-point library. So the "checked in equals a regeneration" checks (the unit test and `starter-outfit:check`) compare the textures by their **decoded pixels** (the same size, no channel more than
 4 levels of 255 apart, mean difference at most 0.25: rounding noise of the coder passes, any change of a colour, a cut position or a weave number does not) and the text files byte for byte. A test that two
 regenerations in one process write the same bytes keeps the generator deterministic. The text files must be checked out with LF line endings (a regeneration writes LF): `.gitattributes` pins the generated files
@@ -124,21 +124,18 @@ regenerations in one process write the same bytes keeps the generator determinis
 holds a carriage return. If a clone made before that rule has CRLF files, run `git add --renormalize .` and check them out again.
 The encoder prints a harmless `Specified bit-rate applies only on the codestream` warning.
 
-## Identifiers, revision and existing grids
+## Identifiers and existing grids
 
 Every identifier is a name-based UUID (RFC 4122 version 5, SHA-1) of a name in the namespace `7a3c1b52-2d0e-4f6a-9b1c-5e8d0a4f3c21` (a random version 4 UUID chosen once for this tool), so a regeneration reproduces them:
 
-- a **library item** id is `item:<slot>` (`item:shape`, ...), and never changes;
-- an **asset** id is `asset:r<revision>:<slot>` (`asset:r1:shape`, `asset:r1:shirt_texture`, ...).
+- a **library item** id is `item:<slot>` (`item:shape`, ...);
+- an **asset** id is `asset:<slot>` (`asset:shape`, `asset:shirt_texture`, ...).
 
-An asset store never replaces an asset it holds, so a grid that has stored revision 1 keeps revision 1's content whatever you change in the file afterwards. **If you change the content of a wearable or
-a texture after a grid has loaded the outfit, raise `[outfit] revision`**: the asset ids change, the library items (whose ids do not) point at the new assets, and the library ids fixture
-(`tests/Halcyon.Framework.Tests/Fixtures/library-and-asset-set-ids.txt`) needs the new asset lines (`HALCYON_UPDATE_LIBRARY_IDS=1 mise exec -- dotnet test tests/Halcyon.Framework.Tests --filter LibraryAndAssetSetIdsTests`).
-Accounts already dressed keep the items (and the asset ids) they were given.
-
-**The library owner change (ADR inventory/0005) changed the bytes of the six wearable `.dat` files without a revision bump**: their text names the library's new owner id as creator and owner, under the same asset ids. As above, an asset
-store never replaces an asset it holds, so a grid that already loaded the outfit keeps the old text (the old id inside) and a fresh grid gets the new. This is harmless (nothing parses a wearable's text for an owner) and needs no action; a
-bump would only have given the same wearables new asset ids.
+There is one generation of the outfit and no revision in a name: no release holds it (the last release, `0.9.45`, has no starter outfit), so a change to a wearable or a texture is made in place, regenerated with
+`mise run starter-outfit:build`, and the library ids fixture (`tests/Halcyon.Framework.Tests/Fixtures/library-and-asset-set-ids.txt`) is rewritten when an id changes
+(`HALCYON_UPDATE_LIBRARY_IDS=1 mise exec -- dotnet test tests/Halcyon.Framework.Tests --filter LibraryAndAssetSetIdsTests`). A grid or asset store that an earlier build of the branch filled is reset, not migrated
+([developing.md](developing.md), AGENTS.md rule 16): an asset store never replaces an asset it holds. Once a release holds the outfit, content that changes needs new asset ids (a name that carries a revision again), because
+a grid that stored the old content would keep serving it.
 
 The default asset sets are stored by the first region to start against an asset store, and a marker file (`AssetSets.xml.loaded`, in `HALCYON_DATA_DIR` when that is set) names the sets stored, one per line. A start stores
 the sets in `AssetSets.xml` that the marker does not name, so **a grid that has run before loads this set by itself at its first region start** (the marker an older version wrote is empty: every set is tried once and the

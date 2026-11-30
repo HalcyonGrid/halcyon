@@ -1,5 +1,5 @@
 <Nini>
-  <!-- The default environments, as the Settings folder of the library (docs/environment.md): the settings assets are in bin/assets/EnvironmentPresetsAssetSet (the sky and the day cycle) and bin/assets/EnvironmentAssetSet (the water), their ids are fixed (a shipped id never changes). -->
+  <!-- The default environments, as the Settings folder of the library (docs/environment.md): the settings assets are in bin/assets/EnvironmentPresetsAssetSet, their ids are fixed (a shipped id never changes). -->
   <Section Name="Settings Library">
     <Key Name="folderID" Value="8329c135-0d93-57fc-b3da-a747692c78ce"/>
     <Key Name="parentFolderID" Value="00000112-000f-0000-0000-000100bba000"/>

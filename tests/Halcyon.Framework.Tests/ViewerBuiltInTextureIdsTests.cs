@@ -45,7 +45,7 @@ namespace Halcyon.Framework.Tests
             List<string> files = new[] { Path.Combine(root, "bin", "assets"), Path.Combine(root, "bin", "inventory") }
                 .SelectMany(d => text.SelectMany(pattern => Directory.EnumerateFiles(d, pattern, SearchOption.AllDirectories)))
                 .ToList();
-            Assert.That(files.Count(f => f.EndsWith(".llsd", StringComparison.Ordinal)), Is.GreaterThanOrEqualTo(11), "the settings assets were read (version 1 and 2)");
+            Assert.That(files.Count(f => f.EndsWith(".llsd", StringComparison.Ordinal)), Is.GreaterThanOrEqualTo(9), "the settings assets were read");
             Assert.That(files.Count(f => f.EndsWith("AssetSet.xml", StringComparison.Ordinal)), Is.GreaterThanOrEqualTo(5), "the asset sets were read");
 
             var found = new List<string>();

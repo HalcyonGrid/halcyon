@@ -1,5 +1,4 @@
 using System;
-using System.Globalization;
 using System.Security.Cryptography;
 using System.Text;
 
@@ -31,10 +30,13 @@ namespace Halcyon.StarterOutfit
             return hex.Substring(0, 8) + "-" + hex.Substring(8, 4) + "-" + hex.Substring(12, 4) + "-" + hex.Substring(16, 4) + "-" + hex.Substring(20, 12);
         }
 
-        /// <summary>The identifier of an asset of the outfit: it depends on the revision (assets are never replaced in a store, so changed content needs a new identifier).</summary>
-        public static string Asset(int revision, string slot)
+        /// <summary>
+        /// The identifier of an asset of the outfit. It carries no revision: no release holds the outfit, so its content is changed in place and a grid that stored an earlier build of it is reset (AGENTS.md rule 16,
+        /// docs/developing.md). Once a release holds the outfit, content that changes would need a new name here, since an asset store never replaces an asset.
+        /// </summary>
+        public static string Asset(string slot)
         {
-            return Version5(Namespace, "asset:r" + revision.ToString(CultureInfo.InvariantCulture) + ":" + slot);
+            return Version5(Namespace, "asset:" + slot);
         }
 
         /// <summary>The identifier of a library item of the outfit. It does not depend on the revision.</summary>

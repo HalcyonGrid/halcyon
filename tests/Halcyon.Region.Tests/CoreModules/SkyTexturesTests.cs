@@ -32,13 +32,13 @@ namespace Halcyon.Region.Tests.CoreModules
         private static string BloomFile() { return Path.Combine(Presets(), "bloom.j2c"); }
 
         /// <summary>Halcyon's own ids of the star bloom, the halo and the rainbow (DefaultEnvironments); the skies name them.</summary>
-        private const string BloomId = "22b8a443-20a6-52e1-9c6e-3b6ee897e5eb";
+        private const string BloomId = "6a3c53a5-64b6-5399-931b-4cdd07a3c288";
 
         /// <summary>The halo and the rainbow, under Halcyon's own ids. Lossless, so the decoded file is the drawn picture.</summary>
         private static readonly (string Name, string Id, string File, Func<SKBitmap> Draw, Func<byte[]> Encode)[] Shipped =
         {
-            ("Halcyon Sky Halo", "6b75aad1-9104-5419-9b0e-5dfb90faa342", "halo.j2c", SkyTextures.Halo, SkyTextures.HaloFile),
-            ("Halcyon Sky Rainbow", "fe784f4a-c6c3-57bf-933c-d5668547eb84", "rainbow.j2c", SkyTextures.Rainbow, SkyTextures.RainbowFile),
+            ("Halcyon Sky Halo", "9b4624ff-d694-5279-a170-ffdeb779f940", "halo.j2c", SkyTextures.Halo, SkyTextures.HaloFile),
+            ("Halcyon Sky Rainbow", "ee294f69-07cd-54e6-ab63-cfc997cabad5", "rainbow.j2c", SkyTextures.Rainbow, SkyTextures.RainbowFile),
         };
 
         /// <summary>Halcyon's own moon id (DefaultEnvironments.MoonTexture): the two-disc moon is stored in the texture set as moon.jp2 (a bare codestream, as every texture here).</summary>
@@ -354,8 +354,8 @@ namespace Halcyon.Region.Tests.CoreModules
         [Test]
         public void TheFirstReleasesCloudAndMoonImagesAreReplacedByHalcyonsOwnUnderTheSameIds()
         {
-            // The first release's sky and day cycle (a grid that stored them keeps them, and they named it) name a cloud picture and a moon picture of no recorded origin by ids that stay; the files under those ids are now
-            // Halcyon's own, so that a new grid never holds the old pictures and a stored version 1 environment shows soft clouds and the two moons.
+            // 0.9.45's sky named a cloud picture and a moon picture of no recorded origin by ids that stay (the login response names them for legacy viewers); the files under those ids are now
+            // Halcyon's own, so that a new grid never holds the old pictures.
             if (Updating)
             {
                 foreach (string set in new[] { "TexturesAssetSet", "HalcyonAssetSet" })
@@ -378,7 +378,7 @@ namespace Halcyon.Region.Tests.CoreModules
             Assert.That(cloud.GetString("fileName", ""), Is.EqualTo("cloud.jp2"));
             Assert.That(moon.GetString("fileName", ""), Is.EqualTo("moon.jp2"));
 
-            // The noise under the first release's cloud id is seamless (a grid that stored the first release's skies still names that id).
+            // The noise under 0.9.45's cloud id is seamless.
             using (SKBitmap noise = J2K.Decode(File.ReadAllBytes(Path.Combine(Assets(), "TexturesAssetSet", "cloud.jp2"))))
             {
                 Assert.That(noise.Width, Is.EqualTo(512));

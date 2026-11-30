@@ -15,12 +15,6 @@
 # What to try first: height_33, male_80 and body_fat_637 (the build), pigment_111 (skin), blonde_hair_114 (hair colour), eye_color_99, and the colours in
 # [shirt_texture] and [pants_texture].
 
-[outfit]
-# Bump this number whenever you change the content of a wearable or a texture AFTER a grid has stored the outfit. Assets are never replaced in a grid's asset store (an asset
-# that is there is kept), so changed content needs new asset ids; the revision is part of every asset id. The library item ids do not depend on it (a library item is
-# found by its position in the library, and every account already dressed keeps the items it was given).
-revision = 2
-
 [names]
 # The names the wearables have in a new account's inventory and in the library.
 shape = "Starter Shape"

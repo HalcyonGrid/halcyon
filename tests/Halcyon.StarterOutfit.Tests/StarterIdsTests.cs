@@ -25,23 +25,16 @@ namespace Halcyon.StarterOutfit.Tests
         [Test]
         public void TheSameNameGivesTheSameIdentifierAndDifferentNamesDifferentOnes()
         {
-            Assert.That(StarterIds.Asset(1, "shape"), Is.EqualTo(StarterIds.Asset(1, "shape")));
-            Assert.That(StarterIds.Asset(1, "shape"), Is.Not.EqualTo(StarterIds.Asset(1, "skin")));
-            Assert.That(StarterIds.Asset(1, "shape"), Is.Not.EqualTo(StarterIds.Item("shape")), "an item and its asset are different things");
+            Assert.That(StarterIds.Asset("shape"), Is.EqualTo(StarterIds.Asset("shape")));
+            Assert.That(StarterIds.Asset("shape"), Is.Not.EqualTo(StarterIds.Asset("skin")));
+            Assert.That(StarterIds.Asset("shape"), Is.Not.EqualTo(StarterIds.Item("shape")), "an item and its asset are different things");
         }
 
         [Test]
-        public void AnAssetIdentifierFollowsTheRevisionAndAnItemIdentifierDoesNot()
+        public void TheIdentifiersAreTheNameOfTheSlotAndNothingElse()
         {
-            Assert.That(StarterIds.Asset(2, "shape"), Is.Not.EqualTo(StarterIds.Asset(1, "shape")));
-            Assert.That(StarterIds.Item("shape"), Is.EqualTo(StarterIds.Item("shape")));
-        }
-
-        [Test]
-        public void TheIdentifiersAreFixedForTheShippedRevision()
-        {
-            // A change here changes every library and asset id of the outfit (and the library ids test): do it on purpose.
-            Assert.That(StarterIds.Asset(1, "shape"), Is.EqualTo(StarterIds.Version5(StarterIds.Namespace, "asset:r1:shape")));
+            // No revision is in a name: no release holds the outfit, so there is one generation of it (AGENTS.md rule 16). A change here changes every library and asset id of the outfit (and the library ids test): do it on purpose.
+            Assert.That(StarterIds.Asset("shape"), Is.EqualTo(StarterIds.Version5(StarterIds.Namespace, "asset:shape")));
             Assert.That(StarterIds.Item("shape"), Is.EqualTo(StarterIds.Version5(StarterIds.Namespace, "item:shape")));
         }
     }

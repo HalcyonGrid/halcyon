@@ -59,8 +59,6 @@ namespace Halcyon.StarterOutfit
         /// <summary>The six wearables, in the order of their slots in the outfit: shape 0, skin 1, hair 2, eyes 3, shirt 4, pants 5.</summary>
         public static readonly string[] Wearables = { "shape", "skin", "hair", "eyes", "shirt", "pants" };
 
-        public int Revision;
-
         /// <summary>The wearable names by slot: shape, skin, hair, eyes, shirt, pants.</summary>
         public IReadOnlyDictionary<string, string> Names;
 
@@ -88,7 +86,7 @@ namespace Halcyon.StarterOutfit
                 throw new OutfitException(sourceName + "(" + e.Line + "," + e.Column + "): " + e.Message);
             }
 
-            string[] known = new[] { "outfit", "names", "shirt_texture", "pants_texture" }.Concat(Wearables).ToArray();
+            string[] known = new[] { "names", "shirt_texture", "pants_texture" }.Concat(Wearables).ToArray();
             foreach (string name in root.Keys)
             {
                 if (!known.Contains(name))
@@ -96,9 +94,6 @@ namespace Halcyon.StarterOutfit
             }
 
             OutfitSettings settings = new OutfitSettings();
-
-            TomlTable outfit = Section(root, "outfit", "revision");
-            settings.Revision = Integer(outfit, "outfit", "revision", 1, 1000000);
 
             TomlTable names = Section(root, "names", Wearables);
             settings.Names = Wearables.ToDictionary(w => w, w => Text(names, "names", w));
