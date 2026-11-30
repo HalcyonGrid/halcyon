@@ -74,12 +74,12 @@ namespace Halcyon.Region.Tests.CoreModules
             public int QueryNoResults(string queryText, Dictionary<string, object> parms)
             {
                 Record(queryText);
-                if (queryText.Contains("INTO economy_transaction") && FailOnSecondInsert && ++m_inserts == 2)
+                if (queryText.IndexOf("INTO economy_transaction", StringComparison.OrdinalIgnoreCase) >= 0 && FailOnSecondInsert && ++m_inserts == 2)
                     throw new InvalidOperationException("the second insert fails");
                 return 1;
             }
 
-            public int Inserts { get { return Statements.Count(s => s.Contains("INTO economy_transaction")); } }
+            public int Inserts { get { return Statements.Count(s => s.IndexOf("INTO economy_transaction", StringComparison.OrdinalIgnoreCase) >= 0); } }
         }
 
         private static readonly UUID From = UUID.Random();
@@ -100,7 +100,7 @@ namespace Halcyon.Region.Tests.CoreModules
             Assert.That(db.Statements.First(), Is.EqualTo("BEGIN"));
             Assert.That(db.Transaction.Committed, Is.True);
             int lockAt = db.Statements.FindIndex(s => s.Contains("FROM economy_totals") && s.Contains("FOR UPDATE"));
-            int firstInsert = db.Statements.FindIndex(s => s.Contains("INTO economy_transaction"));
+            int firstInsert = db.Statements.FindIndex(s => s.IndexOf("INTO economy_transaction", StringComparison.OrdinalIgnoreCase) >= 0);
             Assert.That(lockAt, Is.GreaterThan(0), "the balance row is read with FOR UPDATE");
             Assert.That(lockAt, Is.LessThan(firstInsert), "before the first insert, so a second process waits for this one and then sees the balance it left");
             Assert.That(db.Inserts, Is.EqualTo(2), "the credit and the debit");
@@ -174,7 +174,7 @@ namespace Halcyon.Region.Tests.CoreModules
         }
 
         [Test]
-        public void TheTransactionIdIsTheDebitsFirstRow()
+        public void TheTransactionNumberIsTheFirstRowsId()
         {
             FakeDb db = new FakeDb();
             AvatarCurrency.MoveObjectMoney(db, From, To, 5, 5, "Paid", int.MinValue, 1700000000, out ulong id);

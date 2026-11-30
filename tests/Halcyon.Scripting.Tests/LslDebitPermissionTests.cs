@@ -34,6 +34,7 @@ namespace Halcyon.Scripting.Tests
         private (SceneObjectPart Host, UUID Item, TaskInventoryItem Entry) ScriptedPrim()
         {
             SceneObjectPart host = Host();
+            World.AddNewSceneObject(host.ParentGroup, false);   // in the scene: a permission question looks the avatar's mute list up there
             UUID item = UUID.Random();
             TaskInventoryItem entry = new TaskInventoryItem
             {

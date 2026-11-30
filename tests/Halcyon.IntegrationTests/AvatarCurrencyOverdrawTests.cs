@@ -58,7 +58,7 @@ namespace Halcyon.IntegrationTests
             int paid = 0;
             using (ManualResetEventSlim go = new ManualResetEventSlim(false))
             {
-                Task[] processes = Enumerable.Range(0, 20).Select(_ => Task.Run(() =>
+                Task[] processes = Enumerable.Range(0, 20).Select(n => Task.Run(() =>
                 {
                     // each task is "a region process": its own connection factory and connection
                     using (ISimpleDB db = new ConnectionFactory("MySQL", HalcyonDatabase.CoreConnectionString).GetConnection())
