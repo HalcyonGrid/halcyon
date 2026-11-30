@@ -103,12 +103,12 @@ namespace Halcyon.IntegrationTests
             public string GetCurrencySymbol() { return "$"; }
             public bool UploadChargeApplies(AssetType type) { return true; }
             public bool UploadCovered(UUID agentID) { return true; }
-            public void ApplyUploadCharge(UUID agentID) { Charges++; }
+            public bool ApplyUploadCharge(UUID agentID) { Charges++; return true; }
             public int MeshUploadCharge(int meshCount, int textureCount) { return meshCount * 20 + textureCount * 10; }
             public bool MeshUploadCovered(UUID agentID, int meshCount, int textureCount) { return true; }
-            public void ApplyMeshUploadCharge(UUID agentID, int meshCount, int textureCount) { MeshCharges++; MeshCount = meshCount; TextureCount = textureCount; MeshAmount += MeshUploadCharge(meshCount, textureCount); }
+            public bool ApplyMeshUploadCharge(UUID agentID, int meshCount, int textureCount) { MeshCharges++; MeshCount = meshCount; TextureCount = textureCount; MeshAmount += MeshUploadCharge(meshCount, textureCount); return true; }
             public bool GroupCreationCovered(UUID agentID) { return true; }
-            public void ApplyGroupCreationCharge(UUID agentID) { }
+            public bool ApplyGroupCreationCharge(UUID agentID) { return true; }
             public bool AmountCovered(UUID agentID, int amount) { return true; }
             public UUID ApplyCharge(UUID agentID, int transCode, int transAmount, string transDesc) { return UUID.Zero; }
             public string ObjectGiveMoney(UUID objectID, UUID fromID, UUID toID, int amount, out string reason) { reason = ""; return ""; }

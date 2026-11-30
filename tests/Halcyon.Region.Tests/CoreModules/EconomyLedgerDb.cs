@@ -34,11 +34,27 @@ namespace Halcyon.Region.Tests.CoreModules
         private readonly Dictionary<UUID, long> m_totals = new Dictionary<UUID, long>();
         private readonly Dictionary<UUID, object> m_rowLocks = new Dictionary<UUID, object>();
         private readonly List<string> m_log = new List<string>();
+        private readonly List<UUID> m_lockOrder = new List<UUID>();
         private long m_nextId = 1;
         private int m_inserts;
 
         /// <summary>The system account the seeded balances come from.</summary>
         public static readonly UUID Mint = UUID.Random();
+
+        /// <summary>The balance rows locked with <c>FOR UPDATE</c>, in the order they were asked for.</summary>
+        public IReadOnlyList<UUID> LockOrder
+        {
+            get { lock (m_gate) { return m_lockOrder.ToList(); } }
+        }
+
+        /// <summary>How many lock requests gave up waiting (a deadlock would show here: the stand-in does not detect one).</summary>
+        public int LockTimeouts;
+
+        /// <summary>An account whose balance row does not exist, as one with transactions from before the totals trigger.</summary>
+        public void DropTotalsRow(UUID id)
+        {
+            lock (m_gate) { m_totals.Remove(id); }
+        }
 
         /// <summary>The nth insert into <c>economy_transaction</c> (1 is the first after this is set; 0 is never) throws, as a database failing between the two rows of a transfer does.</summary>
         public int FailOnInsertNumber;
@@ -214,6 +230,7 @@ namespace Halcyon.Region.Tests.CoreModules
                                 End(false);
                                 throw m_ledger.DeadlockException();
                             }
+                            m_ledger.m_lockOrder.Add(who);
                             Lock(who);
                         }
                         result = m_ledger.m_totals.TryGetValue(who, out long total) ? new List<Dictionary<string, string>> { Row("total", total) } : new List<Dictionary<string, string>>();
@@ -245,11 +262,14 @@ namespace Halcyon.Region.Tests.CoreModules
                     return;
                 }
 
-                DateTime until = DateTime.UtcNow.AddSeconds(10);
+                DateTime until = DateTime.UtcNow.AddSeconds(3);
                 while (m_ledger.m_rowLocks.TryGetValue(row, out owner) && owner != this)
                 {
-                    if (!Monitor.Wait(m_ledger.m_gate, 200) && DateTime.UtcNow > until)
+                    if (!Monitor.Wait(m_ledger.m_gate, 100) && DateTime.UtcNow > until)
+                    {
+                        m_ledger.LockTimeouts++;
                         throw new TimeoutException("a row lock was never released");
+                    }
                 }
                 m_ledger.m_rowLocks[row] = this;
                 m_held.Add(row);

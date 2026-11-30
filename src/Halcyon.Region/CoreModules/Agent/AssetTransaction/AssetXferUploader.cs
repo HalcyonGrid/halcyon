@@ -329,8 +329,12 @@ namespace Halcyon.Region.CoreModules.Agent.AssetTransaction
                 IMoneyModule mm = ourClient.Scene.RequestModuleInterface<IMoneyModule>();
                 if (mm != null)
                 {
-                    if (mm.UploadChargeApplies((AssetType)m_asset.Type) && !m_asset.Temporary)
-                        mm.ApplyUploadCharge(ourClient.AgentId);
+                    if (mm.UploadChargeApplies((AssetType)m_asset.Type) && !m_asset.Temporary
+                        && !mm.ApplyUploadCharge(ourClient.AgentId))
+                    {
+                        m_log.ErrorFormat("[ASSET TRANSACTIONS]: The upload charge for {0} could not be made after the item {1} was stored", ourClient.AgentId, item.ID);
+                        ourClient.SendAgentAlertMessage("The upload charge could not be applied.", false);
+                    }
                 }
             }
             else

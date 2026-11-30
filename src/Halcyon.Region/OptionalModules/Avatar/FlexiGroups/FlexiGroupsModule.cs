@@ -1169,7 +1169,8 @@ namespace Halcyon.Region.OptionalModules.Avatar.FlexiGroups
                 return UUID.Zero;
             }
 
-            mm.ApplyGroupCreationCharge(remoteClient.AgentId);
+            if (!mm.ApplyGroupCreationCharge(remoteClient.AgentId))
+                m_log.ErrorFormat("[GROUPS]: The charge for creating group {0} could not be made for {1}", groupID, remoteClient.AgentId);
             remoteClient.SendCreateGroupReply(groupID, true, "Group created successfully.");
 
             // Update the founder with new group information.

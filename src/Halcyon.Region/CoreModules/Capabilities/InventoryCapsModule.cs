@@ -415,12 +415,11 @@ namespace Halcyon.Region.CoreModules.Capabilities
                 }
             }
 
-            private void ApplyMeshCharges(UUID agentID, int meshCount, int textureCount)
+            private bool ApplyMeshCharges(UUID agentID, int meshCount, int textureCount)
             {
                 IMoneyModule mm = m_Scene.RequestModuleInterface<IMoneyModule>();
 
-                if (mm != null)
-                    mm.ApplyMeshUploadCharge(agentID, meshCount, textureCount);
+                return mm == null || mm.ApplyMeshUploadCharge(agentID, meshCount, textureCount);
             }
 
             /// <summary>
@@ -680,10 +679,14 @@ namespace Halcyon.Region.CoreModules.Capabilities
                 {
                     try
                     {
-                        if (meshUpload)
-                            ApplyMeshCharges(m_Caps.AgentID, meshCount, textureCount);   // also notifies the user
-                        else
-                            mm.ApplyUploadCharge(m_Caps.AgentID);
+                        bool charged = meshUpload
+                            ? ApplyMeshCharges(m_Caps.AgentID, meshCount, textureCount)   // also notifies the user
+                            : mm.ApplyUploadCharge(m_Caps.AgentID);
+                        if (!charged)
+                        {
+                            m_log.ErrorFormat("[CAPS UPLOAD] The upload charge for {0} could not be made after the item {1} was stored", m_Caps.AgentID, item.ID);
+                            if (client != null) client.SendAgentAlertMessage("The upload charge could not be applied.", false);
+                        }
                     }
                     catch (Exception e)
                     {
