@@ -210,8 +210,22 @@ namespace Halcyon.Region.Framework.Scenes
         //        for SL compatibility it should be persisted though (set sound / displaytext / particlesystem, kill script)
         public UUID Sound;
         public byte SoundOptions;   // See LibreMetaverse.SoundFlags
-        public float SoundGain;
-        public float SoundRadius = 20.0f;  // default sound radius from LSLSystemAPI.cs (moved here).
+        private float m_soundGain;
+        private float m_soundRadius = SoundLimits.DefaultRadius;   // default sound radius from LSLSystemAPI.cs (moved here).
+
+        /// <summary>The volume of the kept sound. A script's value is held to 0 to 1 before it gets here (<see cref="SoundLimits.Volume(float)"/>); what is loaded or deserialized is kept as it is unless it is not a number, which is 0 (<see cref="SoundLimits.FiniteOr"/>), so a NaN is never stored.</summary>
+        public float SoundGain
+        {
+            get { return m_soundGain; }
+            set { m_soundGain = SoundLimits.FiniteOr(value, 0.0f); }
+        }
+
+        /// <summary>The sound's cutoff radius in metres. A script's value is held to the range (<see cref="SoundLimits.Radius"/>) before it gets here; what is loaded is kept as it is unless it is not a number, which is the default.</summary>
+        public float SoundRadius
+        {
+            get { return m_soundRadius; }
+            set { m_soundRadius = SoundLimits.FiniteOr(value, SoundLimits.DefaultRadius); }
+        }
 
         [XmlIgnore]
         private uint TimeStampRezzed = (uint)Util.UnixTimeSinceEpoch();  // for dating the age of a group
@@ -1891,7 +1905,7 @@ namespace Halcyon.Region.Framework.Scenes
         public float CollisionSoundVolume
         {
             get { return m_collisionSoundVolume; }
-            set { m_collisionSoundVolume = value; }
+            set { m_collisionSoundVolume = SoundLimits.FiniteOr(value, 0.0f); }
         }
 
         #endregion Public Properties with only Get
@@ -2137,16 +2151,16 @@ namespace Halcyon.Region.Framework.Scenes
 
         public void AdjustSoundGain(double volume)
         {
-            if (volume > 1)
-                volume = 1;
-            if (volume < 0)
-                volume = 0;
+            if (!SoundMaySend())
+                return;
+
+            float gain = SoundLimits.Volume(volume);
 
             List<ScenePresence> avatars = m_parentGroup.Scene.GetAvatars();
             foreach (ScenePresence avatar in avatars)
             {
                 if ((!avatar.IsDeleted) && (!avatar.IsInTransit))
-                    avatar.ControllingClient.SendAttachedSoundGainChange(UUID, (float)volume);
+                    avatar.ControllingClient.SendAttachedSoundGainChange(UUID, gain);
             }
         }
 
@@ -3619,10 +3633,36 @@ namespace Halcyon.Region.Framework.Scenes
         /// <param name="flags"></param>
         public void SendSound(UUID soundID, float volume, byte flags, bool triggered)
         {
-            if (volume > 1)
-                volume = 1;
-            if (volume < 0)
-                volume = 0;
+            TrySendSound(soundID, volume, flags, triggered);
+        }
+
+        /// <summary>
+        /// Takes one of the object's sound tokens (<see cref="SoundRateLimit"/>) for a sound packet this prim is about to send to viewers. When the object is over Second Life's 22 sounds a second the
+        /// sound is dropped, not queued: it is counted in the region's sound-dropped metric, and the first drop of a spell is one debug line (the object's id, never a name).
+        /// </summary>
+        private bool SoundMaySend()
+        {
+            SceneObjectGroup group = m_parentGroup;
+            if (group == null)
+                return true;
+
+            SoundRateVerdict verdict = group.SoundRate.TryAcquire();
+            if (verdict == SoundRateVerdict.Allowed)
+                return true;
+
+            group.Scene?.StatsReporter?.Measurements.SoundWasDropped();
+            if (verdict == SoundRateVerdict.DroppedFirstOfSpell)
+                m_log.DebugFormat("[SOUND]: Object {0} sends more than {1} sounds a second; its sounds are dropped until it slows down.", group.UUID, SoundRateLimit.SoundsPerSecond);
+            return false;
+        }
+
+        /// <summary>Sends the sound unless the object is over its rate; answers whether it was sent.</summary>
+        private bool TrySendSound(UUID soundID, float volume, byte flags, bool triggered)
+        {
+            if (!SoundMaySend())
+                return false;
+
+            volume = SoundLimits.Volume(volume);
 
             Vector3 position = AbsolutePosition; // region local
             UUID parentID = GetRootPartUUID();
@@ -3637,6 +3677,7 @@ namespace Halcyon.Region.Framework.Scenes
                 else
                     soundModule.PlayAttachedSound(soundID, _ownerID, UUID, volume, position, flags);
             }
+            return true;
         }
 
         /// <summary>
@@ -3644,10 +3685,10 @@ namespace Halcyon.Region.Framework.Scenes
         /// </summary>
         public void SendSoundLimited(UUID soundID, float volume, Vector3 cornerA, Vector3 cornerB)
         {
-            if (volume > 1)
-                volume = 1;
-            if (volume < 0)
-                volume = 0;
+            if (!SoundMaySend())
+                return;
+
+            volume = SoundLimits.Volume(volume);
 
             UUID parentID = GetRootPartUUID();
             if (parentID == UUID)
@@ -3696,10 +3737,7 @@ namespace Halcyon.Region.Framework.Scenes
         /// <param name="flags"></param>
         public void UpdateSound(UUID soundID, float volume, SoundFlags flags)
         {
-            if (volume > 1)
-                volume = 1;
-            if (volume < 0)
-                volume = 0;
+            volume = SoundLimits.Volume(volume);
 
             // First, figure out what we should send for a sound.
             byte newFlags = (byte)SoundOptions;
@@ -3707,7 +3745,7 @@ namespace Halcyon.Region.Framework.Scenes
             newFlags &= (byte)SoundFlags.Queue;
             // Add the specified new flags from the parameter.
             newFlags |= (byte)flags;
-            SendSound(soundID, volume, newFlags, false);
+            bool sent = TrySendSound(soundID, volume, newFlags, false);
 
             // Next figure out what should persist in the prim.
             if ((flags & SoundFlags.Loop) != 0)   // a loop (a sync master or slave too) is kept; a sound that plays once is not
@@ -3718,8 +3756,8 @@ namespace Halcyon.Region.Framework.Scenes
             SoundOptions = newFlags;
             ParentGroup.HasGroupChanged = true;
             // v1 viewers seem to require the update in order to stop playing the sound.
-            if (Sound == UUID.Zero)
-                ScheduleFullUpdate(PrimUpdateFlags.Sound);
+            if (Sound == UUID.Zero || !sent)
+                ScheduleFullUpdate(PrimUpdateFlags.Sound);   // a sound the rate dropped still reaches the viewers: the object update carries the kept sound
         }
 
         /// <summary>

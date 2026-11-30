@@ -5976,7 +5976,7 @@ namespace Halcyon.Scripting
                 }
             }
             m_host.CollisionSound = soundId;
-            m_host.CollisionSoundVolume = impact_volume;
+            m_host.CollisionSoundVolume = SoundLimits.Volume(impact_volume);
         }
 
         public void llCollisionSprite(string impact_sprite)

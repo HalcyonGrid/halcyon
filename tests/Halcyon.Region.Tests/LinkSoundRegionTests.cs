@@ -1,8 +1,10 @@
 using System.Collections.Generic;
+using System.Linq;
 using System.Text.RegularExpressions;
 using Halcyon.Configuration;
 using Halcyon.Region.CoreModules.World.Sound;
 using Halcyon.Region.Framework.Scenes;
+using Halcyon.Region.Data.Thoosa.Serialization;
 using Halcyon.Region.Framework.Scenes.Serialization;
 using Halcyon.Testing;
 using LibreMetaverse;
@@ -222,6 +224,111 @@ namespace Halcyon.Region.Tests
             SceneObjectGroup back = SceneObjectSerializer.FromXml2Format(older);
             Assert.That(back.RootPart.CollisionSound, Is.EqualTo(UUID.Zero));
             Assert.That(back.RootPart.CollisionSoundVolume, Is.EqualTo(0f));
+        }
+
+        // ---- a volume or radius that is not a number is never stored or loaded (security review, 2026-11-30)
+
+        [Test]
+        public void APartsSoundValuesThatAreNotNumbersAreMadeSafeWhereverTheyAreSetAndNumbersAreKept()
+        {
+            SceneObjectPart part = SceneUtil.RandomSOP("Root", 1);
+
+            part.SoundGain = float.NaN;
+            part.CollisionSoundVolume = float.PositiveInfinity;
+            part.SoundRadius = float.NaN;
+            Assert.That(part.SoundGain, Is.EqualTo(0f));
+            Assert.That(part.CollisionSoundVolume, Is.EqualTo(0f));
+            Assert.That(part.SoundRadius, Is.EqualTo(20f), "the default");
+
+            // a stored number is read back as it was written (a stored form is a contract); the range is held where a script sets a value
+            part.SoundGain = 3.4f;
+            part.CollisionSoundVolume = 2f;
+            part.SoundRadius = 5000f;
+            Assert.That(part.SoundGain, Is.EqualTo(3.4f));
+            Assert.That(part.CollisionSoundVolume, Is.EqualTo(2f));
+            Assert.That(part.SoundRadius, Is.EqualTo(5000f));
+
+            Assert.That(SoundLimits.Volume(9f), Is.EqualTo(1f));
+            Assert.That(SoundLimits.Volume(-1f), Is.EqualTo(0f));
+            Assert.That(SoundLimits.Volume(double.NaN), Is.EqualTo(0f));
+            Assert.That(SoundLimits.Volume(2.0), Is.EqualTo(1f));
+            Assert.That(SoundLimits.Radius(-5f), Is.EqualTo(0f));
+            Assert.That(SoundLimits.Radius(1e30f), Is.EqualTo(SoundLimits.MaxRadius));
+            Assert.That(SoundLimits.Radius(float.NaN), Is.EqualTo(SoundLimits.DefaultRadius));
+        }
+
+        [Test]
+        public void ASoundWithAVolumeThatIsNotANumberIsSentAsSilenceAndKeptAsSilence()
+        {
+            SceneObjectPart part = Prim(new Vector3(128, 128, 30));
+            MockClientAPI ear = Present(new Vector3(128, 128, 30));
+
+            part.SendSound(UUID.Random(), float.NaN, (byte)SoundFlags.None, true);
+            part.UpdateSound(UUID.Random(), float.NaN, SoundFlags.Loop);
+            part.AdjustSoundGain(double.NaN);
+            part.SendSoundLimited(UUID.Random(), float.PositiveInfinity, new Vector3(0, 0, 0), new Vector3(256, 256, 4096));
+
+            Assert.That(ear.TriggeredSounds.Select(s => s.Gain), Has.All.EqualTo(0f));
+            Assert.That(ear.AttachedSounds.Select(s => s.Gain), Has.All.EqualTo(0f));
+            Assert.That(ear.SoundGainChanges.Select(s => s.Gain), Has.All.EqualTo(0f));
+            Assert.That(ear.TriggeredSounds.Count + ear.AttachedSounds.Count + ear.SoundGainChanges.Count, Is.EqualTo(4));
+            Assert.That(part.SoundGain, Is.EqualTo(0f));
+        }
+
+        [Test]
+        public void ALimitedTriggerWithACornerThatIsNotANumberGoesToNobody()
+        {
+            SceneObjectPart part = Prim(new Vector3(128, 128, 30));
+            MockClientAPI ear = Present(new Vector3(128, 128, 30));
+
+            part.SendSoundLimited(UUID.Random(), 1f, new Vector3(float.NaN, 200, 200), new Vector3(0, 0, 0));
+            part.SendSoundLimited(UUID.Random(), 1f, new Vector3(200, 200, 200), new Vector3(0, float.NegativeInfinity, 0));
+
+            Assert.That(ear.TriggeredSounds, Is.Empty);
+        }
+
+        [Test]
+        public void ALimitedTriggerDoesNotReachAnAvatarWhosePositionIsNotANumber()
+        {
+            SceneObjectPart part = Prim(new Vector3(128, 128, 30));
+            MockClientAPI ear = Present(new Vector3(float.NaN, 128, 30));
+
+            part.SendSoundLimited(UUID.Random(), 1f, new Vector3(0, 0, 0), new Vector3(256, 256, 4096));
+
+            Assert.That(ear.TriggeredSounds, Is.Empty);
+        }
+
+        [Test]
+        public void AStoredNaNInTheObjectXmlLoadsAsSilenceAndTheDefaultRadius()
+        {
+            SceneObjectGroup group = StoredGroup(out SceneObjectPart part);
+            string xml = SceneObjectSerializer.ToXml2Format(group, true);
+            string poisoned = Regex.Replace(xml, @"<SoundGain>.*?</SoundGain>", "<SoundGain>NaN</SoundGain>", RegexOptions.Singleline);
+            poisoned = Regex.Replace(poisoned, @"<CollisionSoundVolume>.*?</CollisionSoundVolume>", "<CollisionSoundVolume>NaN</CollisionSoundVolume>", RegexOptions.Singleline);
+            poisoned = Regex.Replace(poisoned, @"<SoundRadius>.*?</SoundRadius>", "<SoundRadius>NaN</SoundRadius>", RegexOptions.Singleline);
+
+            Assert.That(poisoned, Is.Not.EqualTo(xml), "the setup: the elements were there to change");
+            SceneObjectPart back = SceneObjectSerializer.FromXml2Format(poisoned).RootPart;
+
+            Assert.That(back.SoundGain, Is.EqualTo(0f));
+            Assert.That(back.CollisionSoundVolume, Is.EqualTo(0f));
+            Assert.That(back.SoundRadius, Is.EqualTo(20f));
+        }
+
+        [Test]
+        public void AStoredNaNInTheProtobufFormLoadsAsSilenceAndTheDefaultRadius()
+        {
+            StoredGroup(out SceneObjectPart part);
+            SceneObjectPartSnapshot snapshot = SceneObjectPartSnapshot.FromSceneObjectPart(part, SerializationFlags.None);
+            snapshot.SoundGain = float.NaN;
+            snapshot.CollisionSoundVolume = float.NaN;
+            snapshot.SoundRadius = float.PositiveInfinity;
+
+            SceneObjectPart back = snapshot.ToSceneObjectPart();
+
+            Assert.That(back.SoundGain, Is.EqualTo(0f));
+            Assert.That(back.CollisionSoundVolume, Is.EqualTo(0f));
+            Assert.That(back.SoundRadius, Is.EqualTo(20f));
         }
     }
 }

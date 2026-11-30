@@ -137,12 +137,12 @@ namespace Halcyon.Scripting
             }
 
             if (set.HasSound && FindRezSound(set.Sound, out UUID sound))
-                root.UpdateSound(sound, Math.Clamp(set.SoundVolume, 0f, 1f), set.SoundLoop ? SoundFlags.Loop : SoundFlags.None);
+                root.UpdateSound(sound, SoundLimits.Volume(set.SoundVolume), set.SoundLoop ? SoundFlags.Loop : SoundFlags.None);
 
             if (set.HasCollideSound && FindRezSound(set.CollideSound, out UUID collide))
             {
                 root.CollisionSound = collide;
-                root.CollisionSoundVolume = Math.Clamp(set.CollideVolume, 0f, 1f);
+                root.CollisionSoundVolume = SoundLimits.Volume(set.CollideVolume);
             }
         }
 
