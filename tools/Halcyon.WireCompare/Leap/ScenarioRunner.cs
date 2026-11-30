@@ -95,6 +95,8 @@ namespace Halcyon.WireCompare.Leap
         /// <summary>The owner's <c>/wire next</c>.</summary>
         public HandSignal Hand { get; init; } = new HandSignal();
 
+        public FlightCapture FlightProbe { get; init; }
+
         /// <summary>Waiting. Every wait of a run goes through it, so that a test can make a 5 second wait short.</summary>
         public Func<TimeSpan, CancellationToken, Task> Delay { get; init; } = (t, c) => Task.Delay(t, c);
 
@@ -114,7 +116,7 @@ namespace Halcyon.WireCompare.Leap
     /// <summary>
     /// Executes a scenario's steps (brief 51 stage C), the closed step set of the kit and nothing else, against the viewer: <c>mark</c> through the command dispatcher, the moves and the record through <c>FSTest</c>, the sit
     /// and stand through the viewer's stock agent API, <c>hand</c> as a prompt the owner answers with <c>/wire next</c>, and <c>world</c> as a wait for the avatar to be in the world. **Every wait has a timeout, a failed step ends
-    /// the run as incomplete, and the owner's stop ends the step at once** (the movement is released with <c>FSTest</c> <c>stop</c>). Nothing the viewer says is acted on: replies are read into closed shapes, and the
+    /// the run as incomplete, and the owner's stop ends the step at once** (the movement is released with <c>FSTest</c> <c>stop</c>). Replies and flight probe confirmations are read into closed shapes, and the
     /// log gets the step, a code of a closed set and the viewer's own records made relative.
     /// </summary>
     internal sealed class ScenarioRunner
@@ -152,7 +154,7 @@ namespace Halcyon.WireCompare.Leap
             // The kit's validator refuses a step outside the closed set when a scenario is loaded; a scenario built any other way is checked again before the first step, and a run with a step outside the set does nothing at all.
             if (scenario.Steps == null || scenario.Steps.Count == 0 || scenario.Steps.Any(s => ScenarioKit.Steps.All(x => x.Op != s.Op)))
                 return new RunOutcome { Reason = "refused" };
-            if (ScenarioKit.SitWithoutHand(scenario.Steps))
+            if (ScenarioKit.SitWithoutHand(scenario.Steps) || ScenarioKit.DropWithoutHand(scenario.Steps))
                 return new RunOutcome { Reason = "refused" };
             if (NeedsPatch(scenario, _options.HasFsTest).Count > 0)
                 return new RunOutcome { Reason = "unsupported" };
@@ -234,6 +236,8 @@ namespace Halcyon.WireCompare.Leap
                         return Code(await _api.StopAsync(stop).ConfigureAwait(false));
                     case "fly":
                         return Code(await _api.FlyAsync(step.On, stop).ConfigureAwait(false));
+                    case "drop":
+                        return await DropAsync(step.Name, stop).ConfigureAwait(false);
                     case "run":
                         return Code(await _api.RunAsync(step.On, stop).ConfigureAwait(false));
                     case "jump":
@@ -328,6 +332,55 @@ namespace Halcyon.WireCompare.Leap
             }
 
             return Code(await move.ConfigureAwait(false));
+        }
+
+        private async Task<string> DropAsync(string marker, CancellationToken stop)
+        {
+            FlightCapture probe = _options.FlightProbe;
+            if (probe == null)
+                return "refused";
+
+            FlightDropSignal signal = probe.WatchDrop(marker);
+            bool released = false;
+            try
+            {
+                _log.Mark(marker);
+                await _api.MarkAsync(marker, stop).ConfigureAwait(false);
+                if (!await signal.Floor.Task.WaitAsync(TimeSpan.FromSeconds(6), stop).ConfigureAwait(false))
+                    return "refused";
+
+                FsReply fly = await _api.FlyAsync(true, stop).ConfigureAwait(false);
+                if (!fly.Ok)
+                    return fly.Code;
+
+                if (!await signal.Hover.Task.WaitAsync(TimeSpan.FromSeconds(45), stop).ConfigureAwait(false))
+                    return "refused";
+
+                stop.ThrowIfCancellationRequested();
+                FsReply drop = await _api.FlyAsync(false, stop).ConfigureAwait(false);
+                released = drop.Ok;
+                return Code(drop);
+            }
+            catch (TimeoutException)
+            {
+                await NoticeAsync("No answer from the flight probe. Check that Preferences > Chat > Route llOwnerSay to script debug window is off, the probe is not muted, its prim is named exactly Flight probe, and its script is running (Reset Scripts; read the ready line for free memory). Stand still on the landing surface.", stop).ConfigureAwait(false);
+                return "timeout";
+            }
+            finally
+            {
+                probe.ForgetDrop(signal);
+                if (!released)
+                {
+                    using CancellationTokenSource limit = new(TimeSpan.FromSeconds(5));
+                    try
+                    {
+                        await _api.MarkAsync("f36-stop", limit.Token).ConfigureAwait(false);
+                    }
+                    catch (Exception e) when (e is LeapClosedException or LeapTimeoutException or LeapProtocolException or OperationCanceledException)
+                    {
+                    }
+                }
+            }
         }
 
         private async Task<string> RecordAsync(bool on, CancellationToken stop)

@@ -86,7 +86,7 @@ namespace Halcyon.WireCompare.Leap
     /// <summary>
     /// The LEAP child (brief 51 stage C): <c>halcyon-wire drive</c>. The viewer starts it with <c>--leap</c> and speaks LEAP on its standard input and output; it executes a scenario's steps through the patch's <c>FSTest</c> and the viewer's
     /// own stock APIs, on the owner's command and on nothing else. **It takes input from the viewer's pipe, from the catalogue's embedded scenarios and, only when the viewer has no patch, from the private trigger pipe; it opens no socket; the
-    /// one chat it sends is the marker line.** The flight probe's measurements are captured through a separate read-only subscription that never drives the viewer. The commands are <c>&lt;scenario&gt; [runs]</c>, <c>stop</c>, <c>next</c>,
+    /// one chat format it sends is the marker line.** A separate subscription receives the flight probe's measurements and drop confirmations. The commands are <c>&lt;scenario&gt; [runs]</c>, <c>stop</c>, <c>next</c>,
     /// <c>list</c>, <c>status</c>, and the viewer-only <c>flight-capture</c>. Exit codes: 0 the viewer closed the pipe, 1 a fault (the viewer broke the protocol, the patch is another version), 3 an unattended run refused.
     /// </summary>
     [System.Runtime.Versioning.UnsupportedOSPlatform("windows")]
@@ -157,6 +157,7 @@ namespace Halcyon.WireCompare.Leap
         private readonly SemaphoreSlim _flightCaptureGate = new SemaphoreSlim(1, 1);
         private readonly CancellationTokenSource _flightCaptureStop = new CancellationTokenSource();
         private Task _flightCapture;
+        private FlightCapture _flightProbe;
         private string _flightCaptureName;
         private bool _hasFsTest;
         private bool _hasHarness;
@@ -595,7 +596,8 @@ namespace Halcyon.WireCompare.Leap
                 }
 
                 _flightCaptureName = name;
-                _flightCapture = new FlightCapture().CollectAsync(messages, output, _options.Log, stop => SayAsync("flight trial saved", stop), _flightCaptureStop.Token);
+                _flightProbe = new FlightCapture();
+                _flightCapture = _flightProbe.CollectAsync(messages, output, _options.Log, stop => SayAsync("flight trial saved", stop), _flightCaptureStop.Token);
                 await SayAsync("flight captures go to " + name, cancellation).ConfigureAwait(false);
                 return true;
             }
@@ -1035,6 +1037,7 @@ namespace Halcyon.WireCompare.Leap
                     Records = _records,
                     StartupStates = _startup,
                     Hand = _hand,
+                    FlightProbe = _flightProbe,
                     Notice = SayAsync,
                     Delay = _options.Delay,
                     MoveMargin = _options.MoveMargin,

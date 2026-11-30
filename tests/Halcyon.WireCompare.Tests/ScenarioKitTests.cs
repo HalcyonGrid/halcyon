@@ -23,7 +23,7 @@ namespace Halcyon.WireCompare.Tests
             return Path.GetFullPath(Path.Combine(Path.GetDirectoryName(thisFile), "..", "..", "tools", "Halcyon.WireCompare", "scenarios"));
         }
 
-        private static readonly string[] Expected = { "chat-im", "cross-region", "fall-high", "fall-low", "fall-mid", "flight-movement", "idle-60", "inventory-rez", "login-cold", "login-warm", "sit-stand", "tp-short", "walk-flat", "walk-wall" };
+        private static readonly string[] Expected = { "chat-im", "cross-region", "fall-high", "fall-low", "fall-mid", "flight-drops", "flight-movement", "idle-60", "inventory-rez", "login-cold", "login-warm", "sit-stand", "tp-short", "walk-flat", "walk-wall" };
 
         [Test]
         public void The_kit_holds_the_scenarios_the_decision_names_and_the_files_are_the_embedded_ones()
@@ -60,7 +60,7 @@ namespace Halcyon.WireCompare.Tests
                     confirmed = true;
                     marked = false;
                 }
-                else if (step.Op == "mark")
+                else if (step.Op is "mark" or "drop")
                 {
                     Assert.That(confirmed && !marked, Is.True, step.Name);
                     marked = true;
@@ -89,13 +89,11 @@ namespace Halcyon.WireCompare.Tests
                     ScenarioStep step = scenario.Steps[i];
                     if (step.Op == "hand")
                         confirmed = true;
-                    else if (step.Op == "mark")
+                    else if (step.Op == "drop")
                     {
-                        Assert.That(confirmed, Is.True, "the owner confirms the hover before " + step.Name);
+                        Assert.That(confirmed, Is.True, "the owner confirms the landing spot before " + step.Name);
+                        Assert.That(scenario.Steps[i - 1].Op, Is.EqualTo("hand"));
                         confirmed = false;
-                        Assert.That(scenario.Steps[i + 1].Op, Is.EqualTo("wait"), "the probe's 1.25 s of preparation and its start cue");
-                        Assert.That(scenario.Steps[i + 2].Op, Is.EqualTo("fly"));
-                        Assert.That(scenario.Steps[i + 2].On, Is.False, "the drop is a flight-off from a hover, never a walk off a platform");
                         marks.Add(step.Name);
                         last = step.Name;
                     }
@@ -117,7 +115,7 @@ namespace Halcyon.WireCompare.Tests
         public void The_manual_procedure_types_every_marker_the_steps_make_and_no_other(string name)
         {
             ScenarioFile s = ScenarioKit.Find(name);
-            string[] steps = s.Steps.Where(x => x.Op == "mark").Select(x => x.Name).ToArray();
+            string[] steps = s.Steps.Select(ScenarioStep.Marker).Where(name => name != null).ToArray();
             Assert.That(steps, Is.Unique, "a marker name is used once in a scenario");
             string[] typed = s.Manual.SelectMany(l => Regex.Matches(l, @"/7041 mark ([a-z0-9-]+)").Select(m => m.Groups[1].Value)).ToArray();
             Assert.That(typed, Is.EqualTo(steps), "the manual types the markers in the order of the steps");
@@ -177,8 +175,8 @@ namespace Halcyon.WireCompare.Tests
         public void The_steps_that_need_the_viewer_patch_and_the_ones_done_by_hand_are_told_apart()
         {
             // The contract of the viewer patch (version 1) has move, stop, fly, run, jump, record, notify and listen; there is no teleport and no chat. What the driver cannot do, the owner does at a prompt.
-            Assert.That(ScenarioKit.Steps.Where(x => x.NeedsPatch).Select(x => x.Op).OrderBy(o => o, StringComparer.Ordinal), Is.EqualTo(new[] { "fly", "jump", "move", "record", "run", "stop" }));
-            Assert.That(ScenarioKit.Steps.Select(x => x.Op), Is.EquivalentTo(new[] { "mark", "wait", "move", "stop", "fly", "run", "jump", "record", "notify", "hand", "world", "sit", "stand" }));
+            Assert.That(ScenarioKit.Steps.Where(x => x.NeedsPatch).Select(x => x.Op).OrderBy(o => o, StringComparer.Ordinal), Is.EqualTo(new[] { "drop", "fly", "jump", "move", "record", "run", "stop" }));
+            Assert.That(ScenarioKit.Steps.Select(x => x.Op), Is.EquivalentTo(new[] { "mark", "wait", "move", "stop", "fly", "drop", "run", "jump", "record", "notify", "hand", "world", "sit", "stand" }));
             // Stage C added three that use the viewer's own stock operations (the start-up state, the agent's sit and stand requests), so none of them needs the patch.
             Assert.That(ScenarioKit.Steps.Where(x => x.Op is "world" or "sit" or "stand").Select(x => x.NeedsPatch), Is.EqualTo(new[] { false, false, false }));
             Assert.That(ScenarioKit.Steps.Select(x => x.Op), Is.Unique);

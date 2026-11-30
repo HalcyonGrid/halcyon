@@ -40,6 +40,8 @@ namespace Halcyon.WireCompare.Kit
         public double LeftMetres { get; init; }
 
         public double UpMetres { get; init; }
+
+        public static string Marker(ScenarioStep step) => step.Op is "mark" or "drop" ? step.Name : null;
     }
 
     internal sealed class ScenarioSpace
@@ -144,6 +146,7 @@ namespace Halcyon.WireCompare.Kit
             new StepInfo("move", "at, left, up, yaw (each -1, 0 or 1), seconds (0.05 to 60)", "hold those movement controls for that long, as a held key would, then release them and wait for the reply", true),
             new StepInfo("stop", "none", "end a move at once and stop the autopilot", true),
             new StepInfo("fly", "on", "turn flying on or off", true),
+            new StepInfo("drop", "name", "after a hand confirmation, send a Card 36 or fall ladder marker, wait for the worn probe to confirm the floor and the settled hover, and turn flight off", true),
             new StepInfo("run", "on", "turn always-run on or off", true),
             new StepInfo("jump", "none", "one jump, the way the jump key does it", true),
             new StepInfo("record", "on", "start or stop the viewer's per-update record of the own avatar (merged into the signature by stage C)", true),
@@ -281,7 +284,9 @@ namespace Halcyon.WireCompare.Kit
                 double timed = steps.Where(s => s.Op == "wait" || s.Op == "move").Sum(s => s.Seconds);
                 if (duration < timed)
                     problems.Add("The duration is shorter than the waits and moves of the steps.");
-                string[] made = steps.Where(s => s.Op == "mark").Select(s => s.Name).ToArray();
+                if (steps.Any(s => s.Op == "drop") && (!leaves || DropWithoutHand(steps)))
+                    problems.Add("A drop leaves the test space and must immediately follow a hand confirmation.");
+                string[] made = steps.Select(ScenarioStep.Marker).Where(name => name != null).ToArray();
                 string[] typed = manual.SelectMany(l => TypedMarker.Matches(l).Select(m => m.Groups[1].Value)).ToArray();
                 if (manual.Count == 0)
                     problems.Add("A scenario has a manual procedure.");
@@ -551,6 +556,7 @@ namespace Halcyon.WireCompare.Kit
             ["move"] = new[] { "op", "at", "left", "up", "yaw", "seconds" },
             ["stop"] = new[] { "op" },
             ["fly"] = new[] { "op", "on" },
+            ["drop"] = new[] { "op", "name" },
             ["run"] = new[] { "op", "on" },
             ["jump"] = new[] { "op" },
             ["record"] = new[] { "op", "on" },
@@ -575,6 +581,19 @@ namespace Halcyon.WireCompare.Kit
 
             return false;
         }
+
+        public static bool DropWithoutHand(IReadOnlyList<ScenarioStep> steps)
+        {
+            for (int i = 0; i < steps.Count; i++)
+            {
+                if (steps[i].Op == "drop" && (i == 0 || steps[i - 1].Op != "hand"))
+                    return true;
+            }
+
+            return false;
+        }
+
+        private static readonly Regex DropMarker = new Regex(@"\Af36-(?:(?:short|long)(?:-prim)?|recover-(?:terrain|prim)|fall-(?:0p5|1|1p5|2|3|4|6|8|12|16|20|30|45)-(?:still-[1-3]|held-1))\z", RegexOptions.CultureInvariant);
 
         private static List<ScenarioStep> ReadSteps(JsonElement root, List<string> problems)
         {
@@ -622,6 +641,11 @@ namespace Halcyon.WireCompare.Kit
                     if (name != null && !SignatureWriter.IsMarkerName(name))
                         problems.Add(where + "a marker name is a-z, 0-9 and '-', up to 32 characters.");
                     return new ScenarioStep { Op = op, Name = name };
+                case "drop":
+                    string drop = StepText(s, "name", where, problems, 32);
+                    if (drop != null && !DropMarker.IsMatch(drop))
+                        problems.Add(where + "a drop uses a Card 36 or fall ladder marker.");
+                    return new ScenarioStep { Op = op, Name = drop };
                 case "wait":
                     return new ScenarioStep { Op = op, Seconds = StepNumber(s, "seconds", where, problems, 0.1, 120, required: true) };
                 case "move":
@@ -760,7 +784,7 @@ namespace Halcyon.WireCompare.Kit
             bool patch = Steps.First(x => x.Op == s.Op).NeedsPatch;
             string args = s.Op switch
             {
-                "mark" => s.Name,
+                "mark" or "drop" => s.Name,
                 "wait" => s.Seconds.ToString("0.##", CultureInfo.InvariantCulture) + " s",
                 "move" => "at=" + s.At.ToString(CultureInfo.InvariantCulture) + " left=" + s.Left.ToString(CultureInfo.InvariantCulture) + " up=" + s.Up.ToString(CultureInfo.InvariantCulture) + " yaw=" + s.Yaw.ToString(CultureInfo.InvariantCulture)
                     + " for " + s.Seconds.ToString("0.##", CultureInfo.InvariantCulture) + " s",

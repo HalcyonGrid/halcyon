@@ -13,7 +13,33 @@ namespace Halcyon.WireCompare.Leap
     {
         public static readonly string[] Ladder = { "fall-low", "fall-mid", "fall-high" };
 
-        public static bool Has(string scenario) => scenario == "flight-movement" || System.Array.IndexOf(Ladder, scenario) >= 0;
+        public static bool Has(string scenario) => scenario is "flight-movement" or "flight-drops" || Array.IndexOf(Ladder, scenario) >= 0;
+    }
+
+    /// <summary>The two acknowledgements for a single confirmed drop. Only the probe that reported the floor can report the hover.</summary>
+    internal sealed class FlightDropSignal(string marker)
+    {
+        private Guid _sender;
+
+        public string Marker { get; } = marker;
+        public TaskCompletionSource<bool> Floor { get; } = new(TaskCreationOptions.RunContinuationsAsynchronously);
+        public TaskCompletionSource<bool> Hover { get; } = new(TaskCreationOptions.RunContinuationsAsynchronously);
+
+        public void Accept(Guid sender, string status)
+        {
+            if (status == "floor" && _sender == Guid.Empty)
+            {
+                _sender = sender;
+                Floor.TrySetResult(true);
+            }
+            else if (status == "hover" && _sender == sender)
+                Hover.TrySetResult(true);
+            else if (status == "failed" && (_sender == Guid.Empty || _sender == sender))
+            {
+                Floor.TrySetResult(false);
+                Hover.TrySetResult(false);
+            }
+        }
     }
 
     /// <summary>Writes only complete Card 36 records from the probe's owner chat. Sender metadata is used to match a trial and is discarded.</summary>
@@ -44,8 +70,18 @@ namespace Halcyon.WireCompare.Leap
         private string _trial;
         private int _chunks;
         private int _samples;
+        private FlightDropSignal _drop;
 
         private static Regex Pattern(string value) => new Regex(@"\A" + value + @"\z", RegexOptions.CultureInvariant | RegexOptions.NonBacktracking);
+
+        public FlightDropSignal WatchDrop(string marker)
+        {
+            FlightDropSignal drop = new(marker);
+            Volatile.Write(ref _drop, drop);
+            return drop;
+        }
+
+        public void ForgetDrop(FlightDropSignal drop) => Interlocked.CompareExchange(ref _drop, null, drop);
 
         public async Task CollectAsync(ChannelReader<LlsdMap> messages, TextWriter output, TextWriter log, Func<CancellationToken, Task> saved, CancellationToken cancellation)
         {
@@ -91,7 +127,20 @@ namespace Halcyon.WireCompare.Leap
         {
             if (message["source"] is not ChatSourceObject || message["chat_type"] is not ChatTypeOwner
                 || message["from"] is not "Flight probe" || message["from_id"] is not Guid sender || sender == Guid.Empty
-                || message["message"] is not string text || text.Length > 920 || !text.StartsWith("F36|", StringComparison.Ordinal))
+                || message["message"] is not string text || text.Length > 920)
+                return null;
+
+            if (text.StartsWith("F36-DROP|", StringComparison.Ordinal))
+            {
+                FlightDropSignal drop = Volatile.Read(ref _drop);
+                string[] fields = text.Split('|', 3);
+                if (drop != null && fields.Length == 3 && fields[1] == drop.Marker
+                    && (fields[2] != "hover" || (_trial != null && _sender == sender)))
+                    drop.Accept(sender, fields[2]);
+                return null;
+            }
+
+            if (!text.StartsWith("F36|", StringComparison.Ordinal))
                 return null;
 
             Match frame = Frame.Match(text);

@@ -15,6 +15,7 @@ namespace Halcyon.WireCompare.Tests
         internal static readonly string[] LadderNames = { "fall-low", "fall-mid", "fall-high" };
 
         private const string Sample = "S,50,1,257,23,0,0,946,0,0,0,0,1000";
+        private const string FirstDrop = "f36-fall-0p5-still-1";
         private static readonly Guid Probe = Guid.Parse("d1945db6-b9fe-9292-f4cb-0ae06ea58d57");
         private static readonly Guid Other = Guid.Parse("e451b21d-baa2-425d-b7d2-ec2ddd6847a4");
 
@@ -107,6 +108,78 @@ namespace Halcyon.WireCompare.Tests
                 "F36|1|5|begin|fall|held-3|1", "F36|1|5|data|0|" + Sample + ";", "F36|1|5|end|ok|1|1",
             }));
         }
+
+        [TestCase("fall-low", FirstDrop, "drop 1 of 3", "drop 2 of 3", "fall|still-0p5")]
+        [TestCase("flight-drops", "f36-short", "For the 3 m drop,", "For the 45 m drop,", "short|terrain")]
+        public async Task The_drop_waits_for_the_confirmed_floor_and_hover_and_keeps_control_messages_out_of_the_capture(
+            string scenario, string marker, string firstPrompt, string secondPrompt, string trial)
+        {
+            await using DriverHarness h = await DriverHarness.Start(v => v.Grid = "agni",
+                options: dir => DriverHarness.DefaultOptions(dir, Path.Combine(dir, "grids"), TextWriter.Null, delay: DriverHarness.PollingDelay));
+            await h.WaitForNotice("ready:");
+            h.Viewer.Wire(scenario);
+            await h.WaitForNotice(firstPrompt);
+            Assert.That(h.Viewer.Requests.Any(r => r.Op == "fly" || IsMarker(r, marker)), Is.False);
+            h.Viewer.Wire("next");
+            await h.Viewer.WaitUntilAsync(() => h.Viewer.Requests.Any(r => IsMarker(r, marker)), "the drop marker");
+            Assert.That(h.Viewer.Requests.Any(r => r.Op == "fly"), Is.False);
+
+            Chat(h, "F36-DROP|" + marker + "|floor");
+            await h.Viewer.WaitUntilAsync(() => h.Viewer.Requests.Any(r => IsFlight(r, true)), "flight enabled");
+            Assert.That(h.Viewer.Requests.Any(r => IsFlight(r, false)), Is.False);
+            Chat(h, "F36-DROP|" + marker + "|hover", fromId: Other);
+            Chat(h, "F36-DROP|" + marker + "|hover", chatType: 1);
+            Chat(h, "F36-DROP|f36-fall-1-still-1|hover");
+
+            Chat(h, "F36|1|1|begin|walk|-|0");
+            Chat(h, "F36|1|1|data|0|" + Sample + ";");
+            Chat(h, "F36|1|1|end|ok|1|1");
+            await h.WaitForNotice("flight trial saved");
+            Assert.That(h.Viewer.Requests.Any(r => IsFlight(r, false)), Is.False);
+
+            string start = "F36|1|2|begin|" + trial + "|1";
+            Chat(h, start);
+            Chat(h, "F36-DROP|" + marker + "|hover");
+            await h.Viewer.WaitUntilAsync(() => h.Viewer.Requests.Any(r => IsFlight(r, false)), "flight disabled for the drop");
+            Chat(h, "F36|1|2|data|0|" + Sample + ";");
+            Chat(h, "F36|1|2|end|ok|1|1");
+            await h.Viewer.WaitUntilAsync(() => h.Viewer.Notices.Count(n => n == "flight trial saved") == 2, "the drop capture acknowledgement");
+            await h.WaitForNotice(secondPrompt);
+            string file = Directory.GetFiles(h.Directory, "flight-sl-*.txt").Single();
+            Assert.That(File.ReadAllLines(file), Is.EqualTo(new[]
+            {
+                "F36|1|1|begin|walk|-|0", "F36|1|1|data|0|" + Sample + ";", "F36|1|1|end|ok|1|1",
+                start, "F36|1|2|data|0|" + Sample + ";", "F36|1|2|end|ok|1|1",
+            }));
+        }
+
+        [TestCase(true)]
+        [TestCase(false)]
+        public async Task A_stopped_or_failed_climb_cancels_the_probe_without_turning_flight_off(bool stoppedByOwner)
+        {
+            await using DriverHarness h = await DriverHarness.Start(v => v.Grid = "agni");
+            await h.WaitForNotice("ready:");
+            h.Viewer.Wire("fall-low");
+            await h.WaitForNotice("drop 1 of 3");
+            h.Viewer.Wire("next");
+            await h.Viewer.WaitUntilAsync(() => h.Viewer.Requests.Any(r => IsMarker(r, FirstDrop)), "the drop marker");
+            Chat(h, "F36-DROP|" + FirstDrop + "|floor");
+            await h.Viewer.WaitUntilAsync(() => h.Viewer.Requests.Any(r => IsFlight(r, true)), "flight enabled");
+
+            if (stoppedByOwner)
+                h.Viewer.Wire("stop");
+            else
+                Chat(h, "F36-DROP|" + FirstDrop + "|failed");
+
+            await h.WaitForNotice(stoppedByOwner ? "INCOMPLETE (stopped)" : "INCOMPLETE (step-failed)");
+            Assert.That(h.Viewer.Requests.Any(r => IsMarker(r, "f36-stop")), Is.True);
+            Assert.That(h.Viewer.Requests.Any(r => IsFlight(r, false)), Is.False);
+        }
+
+        private static bool IsMarker(FakeRequest request, string marker) => request.Pump == "LLCommandDispatcher" && request.Op == "dispatch"
+            && request.Data["params"] is List<object> parameters && parameters.Contains("mark%20" + marker);
+
+        private static bool IsFlight(FakeRequest request, bool on) => request.Op == "fly" && Equals(request.Data["on"], on);
 
         private static bool IsChatSubscription(FakeRequest request) => request.Op == "listen" && request.Data.TryGetValue("source", out object source) && Equals(source, "LLChat");
 

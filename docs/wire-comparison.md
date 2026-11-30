@@ -570,10 +570,11 @@ every marker of the steps in order, a key twice in any object of the file (the d
 | --- | --- | --- | --- | --- | --- |
 | `chat-im` | 60 | warm | yes | no | none |
 | `cross-region` | 40 | warm | no | yes | none |
-| `fall-high` | 249 | warm | no | yes | none |
-| `fall-low` | 196 | warm | no | yes | none |
-| `fall-mid` | 196 | warm | no | yes | none |
-| `flight-movement` | 105 | warm | no | yes | none |
+| `fall-high` | 430 | warm | no | yes | none |
+| `fall-low` | 260 | warm | no | yes | none |
+| `fall-mid` | 280 | warm | no | yes | none |
+| `flight-drops` | 195 | warm | no | yes | none |
+| `flight-movement` | 140 | warm | no | yes | none |
 | `idle-60` | 70 | warm | no | no | none |
 | `inventory-rez` | 60 | warm | no | no | none |
 | `login-cold` | 150 | cold | no | no | none |
@@ -589,7 +590,11 @@ takes it down; `cross-region` walks over a region border along a fixed line. `wa
 
 `flight-movement` supplies timed movement for the owner runbook's Card 36 LSL attachment. On the patched viewer launched through `halcyon-wire viewer`, type `/wire flight-movement`. The driver waits for `/wire next` after you clear each runway or drop area. It then sends a marker to start the attachment's measurements and carries out the timed inputs. Keep each run inside one region. The driver saves complete attachment records to `flight-<grid>-<suffix>.txt` in `--dir`, mode 0600, and announces the file and each saved trial in the viewer. Capture continues for the guided trials in the same viewer session. `/wire flight-capture` starts the same capture for a guided-only session. The attachment supplies the measurements directly, so the scenario can run without `halcyon-wire run` or a packet capture.
 
-`fall-low`, `fall-mid` and `fall-high` are the fall ladder (the owner runbook's Card 39) for the same attachment: each rung from 0.5 to 45 m is dropped three times from a hover with flight turned off and no key held, and on every other rung once more with the forward key held from a quarter of a second before touchdown, 46 drops in three scenarios of at most 100 steps each. The owner hovers at each rung by hand and confirms with `/wire next`; the driver sends the marker, waits for the probe's start cue and turns flight off. The attachment's rows for these drops add the height above the surface and the list of every animation playing, as the first eight hexadecimal digits of each id, to the rows of Card 36; the capture saves them to the same file with the same checks. A packet capture of the run (`halcyon-wire run`) adds what the simulator told the viewer (`AvatarAnimation`), by built-in animation name, with its time.
+`fall-low`, `fall-mid` and `fall-high` are the fall ladder (the owner runbook's Card 39). Each rung from 0.5 to 45 m has three drops with no key held. Every other rung also has a drop with forward held before touchdown, for 46 drops in total. The attachment records height above the surface and the list of animations playing. A packet capture of the run (`halcyon-wire run`) adds the simulator's `AvatarAnimation` messages and their times.
+
+For those drops and Card 36's 3 m and 45 m drops, wear the updated flight probe, stand still on the landing surface with flight off, and type `/wire next` when prompted. The probe measures the rise from your standing position. The driver turns flight off only after the probe confirms a stationary hover within 0.15 m of the target and has begun sampling. Keep the landing spot and the air above it clear and leave the movement keys released. `/wire stop` cancels the setup. The probe's floor and hover confirmations stay out of the capture file, and a packet signature includes the positioning after the drop marker.
+
+Type `/wire flight-drops` for just the Card 36 landings. It runs 3 m and 45 m drops over terrain and a solid prim, plus a 45 m recovery trial over each surface. For recovery, hold forward when the probe says it detected touchdown.
 
 ### The step vocabulary
 
@@ -602,6 +607,7 @@ A scenario's steps are a closed set: the ones the viewer patch's contract (below
 | `move` | at, left, up, yaw (each -1, 0 or 1), seconds (0.05 to 60) | yes | hold those movement controls for that long, as a held key would, then release them and wait for the reply |
 | `stop` | none | yes | end a move at once and stop the autopilot |
 | `fly` | on | yes | turn flying on or off |
+| `drop` | name | yes | after a hand confirmation, send a Card 36 or fall ladder marker, wait for the worn probe to confirm the floor and the settled hover, and turn flight off |
 | `run` | on | yes | turn always-run on or off |
 | `jump` | none | yes | one jump, the way the jump key does it |
 | `record` | on | yes | start or stop the viewer's per-update record of the own avatar (merged into the signature by stage C) |
