@@ -345,6 +345,70 @@ namespace Halcyon.ContainerTests
             Assert.That(MarkerExists("region-a", RegionAId), Is.False, "a skipped region is not marked");
         }
 
+        [Test, Order(6)]
+        public void TheTakeDownStepStopsTheOfflineRegionCleanlyAndKillsTheCrashedOneAndTheirContentStaysInTheDatabase()
+        {
+            // Handoff brief 107, stage 3: after the readiness wait (which this fixture has passed with both regions healthy) deploy/compose/maplab/take-down.sh, the step grid:up runs, takes the two down.
+            JsonElement offline = LabRegion(MapLab.OfflineService);
+            JsonElement crashed = LabRegion(MapLab.CrashedService);
+            string[] before = ContainerStates();
+            Assert.That(before, Does.Contain(MapLab.OfflineService + " running 0").And.Contain(MapLab.CrashedService + " running 0"), "both are ready before the step\n" + string.Join("\n", before));
+
+            ProcessResult step = TakeDown();
+            Assert.That(step.ExitCode, Is.EqualTo(0), step.Output);
+
+            string[] after = ContainerStates();
+            Assert.That(after, Does.Contain(MapLab.OfflineService + " exited 0"), "a SIGTERM is an orderly exit, 0\n" + step.Output + string.Join("\n", after));
+            Assert.That(after, Does.Contain(MapLab.CrashedService + " exited 137"), "a SIGKILL is 128 + 9\n" + step.Output + string.Join("\n", after));
+            Assert.That(after.Where(l => l.StartsWith("region-") && l.Contains(" running ")).Select(l => l.Split(' ')[0]), Is.EquivalentTo(MapLab.AllRegionServices.Except(MapLab.TakenDown)), "every other region is still running");
+
+            // What each leaves behind. The registry: a clean stop closes the region, which deregisters it from the grid (the row of `regions` is deleted); a kill leaves the row. The region database keeps everything in both cases.
+            Assert.That(RegistryRows(offline.GetProperty("uuid").GetString()), Is.EqualTo(0), "a clean stop deregisters the region: if this row stays, the README's account of offline is wrong\n" + Logs(MapLab.OfflineService));
+            Assert.That(RegistryRows(crashed.GetProperty("uuid").GetString()), Is.EqualTo(1), "a killed region is still registered");
+            foreach (JsonElement region in new[] { offline, crashed })
+            {
+                string id = region.GetProperty("uuid").GetString();
+                string who = region.GetProperty("name").GetString();
+                Assert.That(Prims(id), Is.EqualTo(region.GetProperty("counts").GetProperty("prims").GetInt32()), who + " keeps every prim");
+                Assert.That(int.Parse(Mysql("halcyon_rdb", "SELECT COUNT(*) FROM terrain WHERE RegionUUID = '" + id + "'").Trim()), Is.EqualTo(1), who + " keeps its terrain");
+                Assert.That(int.Parse(Mysql("halcyon_rdb", "SELECT COUNT(*) FROM regionsettings WHERE regionUUID = '" + id + "'").Trim()), Is.EqualTo(1), who + " keeps its settings");
+                Assert.That(int.Parse(Mysql("halcyon_rdb", "SELECT COUNT(*) FROM land WHERE RegionUUID = '" + id + "'").Trim()), Is.GreaterThanOrEqualTo(1), who + " keeps its parcel");
+                Assert.That(MarkerExists("region-lab-" + region.GetProperty("number").GetString(), id), Is.True, who + " keeps its seed marker, so it is not seeded again");
+            }
+        }
+
+        [Test, Order(7)]
+        public void TheStepIsRepeatableUpStartsBothAgainWithoutSeedingTwiceAndTheStepTakesThemDownAgain()
+        {
+            JsonElement offline = LabRegion(MapLab.OfflineService);
+            JsonElement crashed = LabRegion(MapLab.CrashedService);
+            int offlinePrims = Prims(offline.GetProperty("uuid").GetString());
+            int crashedPrims = Prims(crashed.GetProperty("uuid").GetString());
+
+            // Again with both down: nothing to stop or kill, and the step still succeeds.
+            ProcessResult again = TakeDown();
+            Assert.That(again.ExitCode, Is.EqualTo(0), again.Output);
+            Assert.That(again.Output, Does.Contain(MapLab.OfflineService + " is not running: left as it is.").And.Contain(MapLab.CrashedService + " is not running: left as it is."));
+            Assert.That(ContainerStates(), Does.Contain(MapLab.OfflineService + " exited 0").And.Contain(MapLab.CrashedService + " exited 137"), "left as they were");
+
+            // `up --wait` of the whole grid is what grid:up does: with both down it must succeed (they are started again and become ready).
+            ProcessResult up = Compose(UpTimeLimit, "up", "--wait", "--quiet-pull");
+            Assert.That(up.ExitCode, Is.EqualTo(0), "up --wait with the two regions down failed\n" + up.Output + "\n" + Logs(MapLab.OfflineService) + Logs(MapLab.CrashedService));
+            Assert.That(ContainerStates(), Does.Contain(MapLab.OfflineService + " running 0").And.Contain(MapLab.CrashedService + " running 0"));
+            Assert.That(RegistryRows(offline.GetProperty("uuid").GetString()), Is.EqualTo(1), "an offline region registers again when it starts");
+            Assert.That(Prims(offline.GetProperty("uuid").GetString()), Is.EqualTo(offlinePrims), "the archive was loaded again");
+            Assert.That(Prims(crashed.GetProperty("uuid").GetString()), Is.EqualTo(crashedPrims), "the archive was loaded again");
+            Assert.That(Logs(MapLab.OfflineService), Does.Contain("has used its seed already"));
+            Assert.That(Logs(MapLab.CrashedService), Does.Contain("has used its seed already"));
+
+            // And the step takes them down again, to the same states.
+            ProcessResult second = TakeDown();
+            Assert.That(second.ExitCode, Is.EqualTo(0), second.Output);
+            Assert.That(ContainerStates(), Does.Contain(MapLab.OfflineService + " exited 0").And.Contain(MapLab.CrashedService + " exited 137"));
+            Assert.That(RegistryRows(offline.GetProperty("uuid").GetString()), Is.EqualTo(0));
+            Assert.That(RegistryRows(crashed.GetProperty("uuid").GetString()), Is.EqualTo(1));
+        }
+
         #region Docker
 
         private static string Member(string name, string value)
@@ -357,6 +421,30 @@ namespace Halcyon.ContainerTests
             List<string> all = new List<string> { "compose", "-p", m_project, "-f", m_composeFile };
             all.AddRange(arguments);
             return Run(limit, "docker", all.ToArray());
+        }
+
+        private JsonElement LabRegion(string service)
+        {
+            return m_labManifest.GetProperty("regions").EnumerateArray().Single(r => "region-lab-" + r.GetProperty("number").GetString() == service);
+        }
+
+        private int RegistryRows(string regionId)
+        {
+            return int.Parse(Mysql("halcyon", "SELECT COUNT(*) FROM regions WHERE uuid = '" + regionId + "'").Trim());
+        }
+
+        /// <summary>One line per container of the project, "service state exitcode" (for example <c>region-lab-0a exited 137</c>), from <c>docker compose ps -a</c>.</summary>
+        private string[] ContainerStates()
+        {
+            ProcessResult ps = Compose(TimeSpan.FromSeconds(60), "ps", "-a", "--format", "{{.Service}} {{.State}} {{.ExitCode}}");
+            Assert.That(ps.ExitCode, Is.EqualTo(0), ps.Output);
+            return ps.Output.Split('\n', StringSplitOptions.RemoveEmptyEntries).Select(l => l.Trim()).Where(l => l.Split(' ').Length == 3).ToArray();
+        }
+
+        /// <summary>The step the grid tasks run after the readiness wait, on this fixture's project: <c>deploy/compose/maplab/take-down.sh docker compose -p PROJECT -f FILE</c>.</summary>
+        private ProcessResult TakeDown()
+        {
+            return Run(TimeSpan.FromMinutes(5), "sh", Path.Combine(RepositoryRoot(), "deploy", "compose", "maplab", "take-down.sh"), "docker", "compose", "-p", m_project, "-f", m_composeFile);
         }
 
         private string Logs(string service = null)
