@@ -3557,7 +3557,7 @@ namespace Halcyon.Region.Framework.Scenes
         /// Whether the presence lets a jump key's edge be a climb (ADR physics/0009 section 1, the presence's conditions): a root agent that is not a bot, not in transit, not sitting, not flying, not held by a script
         /// (an autopilot or a constant force on it), with movement allowed, and with land it may enter under the climb's footprint and clear of a region's edge. The character decides the rest (it knows what it faces).
         /// </summary>
-        private bool MayClimb(JoltCharacter pa, Vector3 heading, bool scriptMoved)
+        internal bool MayClimb(JoltCharacter pa, Vector3 heading, bool scriptMoved)
         {
             if (IsBot || m_isChildAgent || IsInTransit || IsInTransitOnPrim)
                 return false;

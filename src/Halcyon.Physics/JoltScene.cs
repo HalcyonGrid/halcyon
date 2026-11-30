@@ -166,6 +166,9 @@ namespace Halcyon.Physics
         /// </summary>
         internal const int CLIMB_PROBES_PER_STEP = 8;
 
+        /// <summary>The probes a step allows (a test lowers it; <see cref="CLIMB_PROBES_PER_STEP"/> otherwise).</summary>
+        internal int ClimbProbeBudget = CLIMB_PROBES_PER_STEP;
+
         private long _climbsClimbed, _climbsAborted, _climbsRefused, _climbProbes;
         private int _climbProbesThisStep, _mostClimbProbes;
 

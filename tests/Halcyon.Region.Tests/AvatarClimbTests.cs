@@ -71,6 +71,9 @@ namespace Halcyon.Region.Tests
                 {
                     m_addedAnimations.Add(name);
                     AnimationSet.Animations.AnimsNames.TryAdd(id, name);
+                    string state = node.Attributes["state"]?.Value;
+                    if (!string.IsNullOrEmpty(state))
+                        AnimationSet.Animations.AnimStateNames.TryAdd(id, state);
                 }
             }
         }
@@ -123,7 +126,10 @@ namespace Halcyon.Region.Tests
             foreach (string name in m_addedAnimations)
             {
                 if (AnimationSet.Animations.AnimsUUID.Remove(name, out UUID id))
+                {
                     AnimationSet.Animations.AnimsNames.Remove(id);
+                    AnimationSet.Animations.AnimStateNames.Remove(id);
+                }
             }
 
             m_addedAnimations.Clear();
@@ -188,11 +194,11 @@ namespace Halcyon.Region.Tests
         private const AgentManager.ControlFlags JumpKey = AgentManager.ControlFlags.AGENT_CONTROL_UP_POS;
 
         /// <summary>A static box (a ledge, a wall, a slab): <paramref name="x"/> and <paramref name="y"/> the centre, <paramref name="bottom"/> and <paramref name="height"/> from the ground.</summary>
-        private SceneObjectGroup Box(float x, float y, float bottom, float depth, float width, float height, string name = "box")
+        private SceneObjectGroup Box(float x, float y, float bottom, float depth, float width, float height, string name = "box", float yawDegrees = 0f)
         {
             PrimitiveBaseShape shape = PrimitiveBaseShape.CreateBox();
             shape.Scale = new Vector3(depth, width, height);
-            SceneObjectPart root = new SceneObjectPart(m_owner, shape, new Vector3(x, y, m_ground + bottom + height / 2f), Quaternion.Identity, Vector3.Zero, false);
+            SceneObjectPart root = new SceneObjectPart(m_owner, shape, new Vector3(x, y, m_ground + bottom + height / 2f), Facing(yawDegrees), Vector3.Zero, false);
             root.Name = name;
             root.OwnerID = m_owner;
             SceneObjectGroup group = new SceneObjectGroup(root);
@@ -206,9 +212,17 @@ namespace Halcyon.Region.Tests
             return Box(faceX + depth / 2f, y, 0f, depth, 2f, top, name);
         }
 
-        private void Stand()
+        /// <summary>A ledge 2 m deep and wide in front of the avatar at (128, 128) along <paramref name="yawDegrees"/>, its face 0.25 m from the axis, as <see cref="Ledge"/> is for yaw 0.</summary>
+        private SceneObjectGroup LedgeAlong(float yawDegrees, float top, float fromX = 128f, float fromY = 128f, float depth = 2f)
         {
-            Update(0);
+            double a = yawDegrees * Math.PI / 180.0;
+            float d = 0.25f + depth / 2f;
+            return Box(fromX + (float)Math.Cos(a) * d, fromY + (float)Math.Sin(a) * d, 0f, depth, 2f, top, "ledge", yawDegrees);
+        }
+
+        private void Stand(float yaw = 0f)
+        {
+            Update(0, yaw);
             Step(120);
             Assert.That(Character.CollidingGround, Is.True, "the avatar stands on the ground before the key");
         }
@@ -654,6 +668,250 @@ namespace Halcyon.Region.Tests
             Assert.That(Physics.ClimbProbesTotal, Is.EqualTo(probes), "and the character was not asked");
             Assert.That(Character.Position.X, Is.EqualTo(start.X).Within(0.1f));
             Assert.That(apex, Is.EqualTo(DesignedRise).Within(0.01f), "it jumped");
+        }
+
+        // ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------
+        // the independent review: what the presence tested must still be true when the character resolves the request
+
+        [Test]
+        public void ARelocationBetweenTheKeyAndTheNextMoveIsNotClimbedIntoBannedLand()
+        {
+            ILandObject banned = Parcel(d => d.ParcelAccessList.Add(new ParcelAccessEntry { AgentID = m_presence.UUID, Flags = AccessList.Ban, Time = new DateTime() }));
+            m_parcels.At = (x, y) => x >= 200.5f ? banned : null;
+            Ledge(0.9f * Hip, faceX: 200.25f);
+            Stand();
+            float standZ = Character.Position.Z;
+
+            Update(JumpKey);   // the key's edge at 128: the footprint is open land
+            m_presence.AbsolutePosition = new Vector3(200f, 128f, standZ);   // a relocation before the character's next move
+            Update(0);
+            bool climbed = false;
+            for (int i = 0; i < 200; i++) { Step(); climbed |= Character.IsClimbing; }
+
+            Assert.That(climbed, Is.False, "no climb into land the avatar may not enter, whatever moved it there");
+            Assert.That(Climbs(ClimbOutcome.Climbed) + Climbs(ClimbOutcome.Aborted), Is.Zero);
+            Assert.That(Character.Position.X, Is.LessThan(200.3f), "it did not go over the ledge");
+        }
+
+        [Test]
+        public void ARelocationBetweenTheKeyAndTheNextMoveIsNotClimbedAcrossTheRegionsEdge()
+        {
+            Ledge(0.9f * Hip, faceX: 255.75f, depth: 0.5f);
+            Stand();
+            float standZ = Character.Position.Z;
+
+            Update(JumpKey);
+            m_presence.AbsolutePosition = new Vector3(255.5f, 128f, standZ);
+            Update(0);
+            bool climbed = false, transit = false;
+            for (int i = 0; i < 200; i++) { Step(); climbed |= Character.IsClimbing; transit |= m_presence.IsInTransit; }
+
+            Assert.That(climbed, Is.False, "no climb 0.25 m from the edge");
+            Assert.That(Character.Position.X, Is.LessThan(256f), "and nothing carried it past the edge");
+        }
+
+        [Test]
+        public void AKeyHeldThroughAGroundSitIsNoEdgeAfterStandingUp()
+        {
+            Ledge(0.9f * Hip);
+            Stand();
+            Update(AgentManager.ControlFlags.AGENT_CONTROL_SIT_ON_GROUND);
+            Step(10);
+            Update(AgentManager.ControlFlags.AGENT_CONTROL_SIT_ON_GROUND | JumpKey);   // the key goes down while sitting: no movement call follows
+            Step(10);
+            Update(AgentManager.ControlFlags.AGENT_CONTROL_STAND_UP | JumpKey);   // stands, the key still held
+            Step(60);
+            Update(JumpKey, 2f);   // a turn of the body with the key still down
+
+            bool climbed = false;
+            for (int i = 0; i < 200; i++) { Step(); climbed |= Character.IsClimbing; }
+
+            Assert.That(climbed, Is.False, "a key that went down while sitting is not an edge now");
+        }
+
+        // ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------
+        // the presence's own refusals, asserted on the presence (the character refuses most of them too, so "the character was not asked" cannot tell)
+
+        private Vector3 Ahead { get { return new Vector3(1f, 0f, 0f); } }
+
+        [Test]
+        public void TheControlOfThePresencesRefusalsAllowsTheClimb()
+        {
+            Ledge(0.9f * Hip);
+            Stand();
+
+            Assert.That(m_presence.MayClimb(Character, Ahead, false), Is.True);
+        }
+
+        [Test]
+        public void ThePresenceRefusesAFlyingAvatar()
+        {
+            Stand();
+            Character.Flying = true;
+
+            Assert.That(m_presence.MayClimb(Character, Ahead, false), Is.False);
+        }
+
+        [Test]
+        public void ThePresenceRefusesAForcedFlight()
+        {
+            Stand();
+            m_presence.ForceFly = true;
+
+            Assert.That(m_presence.MayClimb(Character, Ahead, false), Is.False);
+        }
+
+        [Test]
+        public void ThePresenceRefusesAConstantForceOnTheAvatar()
+        {
+            Stand();
+            Character.AddForce(new Vector3(-1f, 0f, 0f), ForceType.ConstantGlobalLinearForce);
+            Step(3);
+            Assert.That(Character.ConstantForce, Is.Not.EqualTo(Vector3.Zero));
+
+            Assert.That(m_presence.MayClimb(Character, Ahead, false), Is.False);
+        }
+
+        [Test]
+        public void ThePresenceRefusesAScriptsAutopilot()
+        {
+            Stand();
+
+            Assert.That(m_presence.MayClimb(Character, Ahead, true), Is.False, "an autopilot seen at the key's edge");
+        }
+
+        [Test]
+        public void ThePresenceRefusesAFrozenAvatar()
+        {
+            Stand();
+            m_presence.AllowMovement = false;
+
+            Assert.That(m_presence.MayClimb(Character, Ahead, false), Is.False);
+        }
+
+        [Test]
+        public void ThePresenceRefusesAnAvatarSittingOnTheGround()
+        {
+            Stand();
+            Update(AgentManager.ControlFlags.AGENT_CONTROL_SIT_ON_GROUND);
+
+            Assert.That(m_presence.MayClimb(Character, Ahead, false), Is.False);
+        }
+
+        [Test]
+        public void ThePresenceRefusesAnAvatarSittingOnAnObject()
+        {
+            SceneObjectGroup seat = Box(120f, 128f, 0f, 1f, 1f, 0.5f, "seat");
+            Stand();
+            object info = typeof(EntityBase).GetField("m_posInfo", System.Reflection.BindingFlags.NonPublic | System.Reflection.BindingFlags.Public | System.Reflection.BindingFlags.Instance).GetValue(m_presence);
+            info.GetType().GetField("m_parent").SetValue(info, seat.RootPart);
+
+            Assert.That(m_presence.MayClimb(Character, Ahead, false), Is.False);
+        }
+
+        [Test]
+        public void ThePresenceRefusesABotAndAChildAgent()
+        {
+            Stand();
+            m_presence.IsBot = true;
+            Assert.That(m_presence.MayClimb(Character, Ahead, false), Is.False, "a bot");
+            m_presence.IsBot = false;
+            Assert.That(m_presence.MayClimb(Character, Ahead, false), Is.True);
+            m_presence.IsChildAgent = true;
+            Assert.That(m_presence.MayClimb(Character, Ahead, false), Is.False, "a child agent");
+        }
+
+        // ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------
+        // the heading is the avatar's, in every direction, and so are the region's four edges
+
+        [TestCase(90f)]
+        [TestCase(180f)]
+        [TestCase(200f)]
+        [TestCase(270f)]
+        public void AJumpAtALedgeClimbsItAlongAnyHeading(float yaw)
+        {
+            float top = 0.9f * Hip;
+            LedgeAlong(yaw, top);
+            Stand();
+
+            Flight f = PressAndFollow(3f, yaw: yaw);
+
+            double a = yaw * Math.PI / 180.0;
+            Vector3 moved = f.End - f.Start;
+            Assert.That(Climbs(ClimbOutcome.Climbed), Is.EqualTo(1), "a climb at yaw " + yaw);
+            Assert.That(moved.X * (float)Math.Cos(a) + moved.Y * (float)Math.Sin(a), Is.EqualTo(Over).Within(0.06f), "over the edge along the heading");
+            Assert.That(Math.Abs(moved.X * (float)Math.Sin(a) - moved.Y * (float)Math.Cos(a)), Is.LessThan(0.06f), "and straight");
+            Assert.That(moved.Z, Is.EqualTo(top).Within(0.03f));
+            Assert.That(Names(f), Is.EqualTo("JUMP > STANDUP > STAND"));
+        }
+
+        [TestCase(90f, 128f, 254.95f)]
+        [TestCase(270f, 128f, 1.05f)]
+        public void ALedgeWithinHalfAMetreOfTheNorthOrSouthEdgeIsAJump(float yaw, float x, float y)
+        {
+            PlaceAt(x, y);
+            LedgeAlong(yaw, 0.9f * Hip, x, y, depth: 0.45f);
+            Stand(yaw);
+
+            Flight f = PressAndFollow(3f, yaw: yaw);
+
+            Assert.That(f.Apex, Is.EqualTo(DesignedRise).Within(0.01f), "brief 112's jump");
+            Assert.That(f.EverClimbing, Is.False);
+            Assert.That(Physics.ClimbProbesTotal, Is.Zero, "the presence did not ask");
+            Assert.That(m_presence.IsInTransit, Is.False);
+        }
+
+        [TestCase(90f, 128f, 253.9f)]
+        [TestCase(270f, 128f, 2.1f)]
+        public void ALedgeFartherThanHalfAMetreFromTheNorthOrSouthEdgeIsClimbed(float yaw, float x, float y)
+        {
+            PlaceAt(x, y);
+            LedgeAlong(yaw, 0.9f * Hip, x, y, depth: 0.9f);
+            Stand(yaw);
+
+            PressAndFollow(3f, yaw: yaw);
+
+            Assert.That(Climbs(ClimbOutcome.Climbed), Is.EqualTo(1));
+        }
+
+        // ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------
+        // the animation, down to what a script reads
+
+        [Test]
+        public void TheJumpIsHeldWhateverTheCharacterReportsWhileItClimbs()
+        {
+            Ledge(0.9f * Hip);
+            Stand();
+            Update(JumpKey);
+            Step(6);
+            Update(0);   // the key is let go: the jump's own rules would end in SOFT_LAND at any touch
+            Step(10);
+            Assert.That(Character.IsClimbing, Is.True, "in the climb");
+            System.Reflection.BindingFlags any = System.Reflection.BindingFlags.NonPublic | System.Reflection.BindingFlags.Instance;
+            typeof(JoltCharacter).GetField("_colliding", any).SetValue(Character, true);   // a touch of what is climbed, as the settle reports one
+            typeof(JoltCharacter).GetField("_collidingGround", any).SetValue(Character, true);
+
+            Assert.That(m_presence.GetMovementAnimation(), Is.EqualTo("JUMP"), "a contact during the climb does not end the jump's pose");
+        }
+
+        [Test]
+        public void ScriptsReadStandingUpDuringTheHold()
+        {
+            Ledge(0.9f * Hip);
+            Stand();
+
+            string stateAtHold = null, stateAfter = null;
+            Flight f = PressAndFollow(3f, each: (i, fl) =>
+            {
+                // llGetAnimation: the state name of the avatar's default animation
+                AnimationSet.Animations.AnimStateNames.TryGetValue(m_presence.Animations.DefaultAnimation.AnimID, out string state);
+                if (Movement() == "STANDUP") stateAtHold = state;
+                if (Movement() == "STAND" && fl.Names.Contains("STANDUP")) stateAfter = state;
+            });
+
+            Assert.That(f.Names, Does.Contain("STANDUP"));
+            Assert.That(stateAtHold, Is.EqualTo("Standing Up"), "llGetAnimation during the hold");
+            Assert.That(stateAfter, Is.EqualTo("Standing"));
         }
     }
 }

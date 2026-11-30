@@ -387,7 +387,7 @@ namespace Halcyon.Physics
         /// presence says it for a bot and for anything the presence's own conditions refuse (flight, a sit, a script that holds the avatar, land the avatar may not enter, a region's edge).
         /// The request is decided at the avatar's next move, where the probe's budget of a step is counted.
         /// </summary>
-        public void JumpOrClimb(float takeOffSpeed, LibreMetaverse.Vector3 heading, bool allowClimb = true)
+        public void JumpOrClimb(float takeOffSpeed, LibreMetaverse.Vector3 heading, bool allowClimb = true, LibreMetaverse.Vector3? testedAt = null)
         {
             if (!(takeOffSpeed > 0f)) return;
             _scene.QueueCommand(new Commands.GenericSyncCmd((JoltScene scene) =>
