@@ -193,6 +193,71 @@ namespace Halcyon.Region.Tests.CoreModules
             Assert.That(m_ledger.Moved, Is.Empty);
         }
 
+        // ---------------------------------------------------------------- stage 3: a priced object owned by a group is neither paid nor bought until group money exists
+
+        private const string GroupRefusal = "group";
+
+        [Test]
+        public void AnObjectDeededToAGroupCannotBeBoughtAtAPriceAndTheBuyerIsToldWhy()
+        {
+            UUID buyer = Account(100);
+            UUID groupId = UUID.Random();
+            SceneObjectGroup vendor = Vendor(groupId, 10, group: true);
+            int deliveries = 0;
+            m_currency.ObjectDelivery = (scene, client, category, localId, saleType) => { deliveries++; return true; };
+
+            Buy(buyer, vendor, 10);
+
+            Assert.That(m_clients[buyer].Alerts.Any(a => a.IndexOf(GroupRefusal, StringComparison.OrdinalIgnoreCase) >= 0 && a.IndexOf("until group money exists", StringComparison.OrdinalIgnoreCase) >= 0), Is.True,
+                "the buyer is told that group-owned objects cannot be paid until group money exists");
+            Assert.That(deliveries, Is.EqualTo(0));
+            Assert.That(m_ledger.Moved, Is.Empty);
+        }
+
+        [Test]
+        public void AnObjectDeededToAGroupCannotBePaidAndThePayerIsToldWhyWithoutTheEconomyBeingAsked()
+        {
+            UUID payer = Account(100);
+            UUID groupId = UUID.Random();
+            SceneObjectGroup vendor = Vendor(groupId, 0, saleType: 0, group: true);
+            List<int> paid = new List<int>();
+            m_currency.OnObjectPaid += (obj, agent, amount) => paid.Add(amount);
+            m_ledger.ClearLog();
+
+            Pay(payer, vendor.RootPart.UUID, 10, PayObject);
+
+            Assert.That(m_clients[payer].Alerts.Any(a => a.IndexOf(GroupRefusal, StringComparison.OrdinalIgnoreCase) >= 0 && a.IndexOf("until group money exists", StringComparison.OrdinalIgnoreCase) >= 0), Is.True);
+            Assert.That(paid, Is.Empty);
+            Assert.That(m_ledger.Log, Is.Empty, "refused before the balance is looked at");
+        }
+
+        [Test]
+        public void AnObjectDeededToAGroupAtNoPriceIsStillGivenAway()
+        {
+            UUID buyer = Account(100);
+            UUID groupId = UUID.Random();
+            SceneObjectGroup vendor = Vendor(groupId, 0, group: true);
+
+            Buy(buyer, vendor, 0);
+
+            Assert.That(vendor.OwnerID, Is.EqualTo(buyer), "a free object needs no group money");
+            Assert.That(m_ledger.Moved, Is.Empty);
+        }
+
+        [Test]
+        public void AnObjectOwnedByAnAvatarWhoseGroupIsSetIsNotAGroupObject()
+        {
+            UUID buyer = Account(100);
+            UUID seller = Account(0, inRegion: false);
+            SceneObjectGroup vendor = Vendor(seller, 10);
+            vendor.RootPart.GroupID = UUID.Random();   // set to a group, owned by the avatar: not deeded
+
+            Buy(buyer, vendor, 10);
+
+            Assert.That(vendor.OwnerID, Is.EqualTo(buyer));
+            Assert.That(m_ledger.BalanceOf(seller), Is.EqualTo(10));
+        }
+
         // ---------------------------------------------------------------- D7: the server decides what a payment is
 
         [Test]
