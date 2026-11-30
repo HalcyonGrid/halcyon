@@ -139,6 +139,16 @@ namespace Halcyon.Physics.Tests
     [TestFixture]
     public class JoltSettingsTests
     {
+        /// <summary>
+        /// These tests read configuration, and reading it writes the engine-wide <c>Settings.Instance</c> (gravity -3.5 and no continuous collision in the first of them). Nothing here makes a scene, which
+        /// would write the defaults back, so a test of another fixture that reads the gravity without making one would see this fixture's. The defaults are put back after each test.
+        /// </summary>
+        [TearDown]
+        public void PutTheDefaultSettingsBack()
+        {
+            JoltScene.ReadSettings(new ConfigSource());
+        }
+
         [Test]
         public void TheJoltSectionIsRead()
         {

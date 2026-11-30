@@ -276,13 +276,15 @@ namespace Halcyon.Physics.Tests
         }
 
         /// <summary>
-        /// The cadence's saving on the load it is for: 1000 boxes falling at once (spike S6: 0.53, 0.26, 0.14, 0.07 ms for the air at 1, 2, 4 and 8 steps; 79a measured 1.8 ms at 1 in this scene). Reported
-        /// as the whole step; every 8 must be the cheaper.
+        /// The cadence's saving on the load it is for: 1000 boxes falling at once (spike S6: 0.53, 0.26, 0.14, 0.07 ms for the air at 1, 2, 4 and 8 steps; 79a measured 1.8 ms at 1 in this scene). The whole step's
+        /// time is reported; what is asserted is the work the cadence thins out, which does not move with the machine: the air forces are worked out for every body every 1, 2, 4 or 8 steps, so in 200 steps
+        /// 1000 bodies are 200,000, 100,000, 50,000 and 25,000 applications (a body's phase can move each by a body's worth).
         /// </summary>
         [Test]
         public void TheCadenceCutsTheCostOfAThousandFallingBodies()
         {
             double[] cost = new double[4];
+            long[] applications = new long[4];
             int[] intervals = { 1, 2, 4, 8 };
             for (int k = 0; k < 4; k++)
             {
@@ -292,11 +294,15 @@ namespace Halcyon.Physics.Tests
                 for (int i = 0; i < 1000; i++)
                     AddBox(new Vector3(10f + 7f * (i % 32), 10f + 7f * (i / 32), 5000f), new Vector3(0.5f, 0.5f, 0.5f), JoltScene.AddPrimShapeFlags.Physical, Dense(600f));
                 Step(20);
+                long before = m_scene.AirApplications;
                 Measure(200, out cost[k]);
+                applications[k] = m_scene.AirApplications - before;
             }
 
-            TestContext.Out.WriteLine("1000 falling boxes, the whole step with the air forces every 1, 2, 4, 8 steps: " + string.Join(", ", cost.Select(c => c.ToString("F2") + " ms")));
-            Assert.That(cost[3], Is.LessThan(cost[0]));
+            TestContext.Out.WriteLine("1000 falling boxes, the whole step with the air forces every 1, 2, 4, 8 steps: " + string.Join(", ", cost.Select(c => c.ToString("F2") + " ms")) + "; applications " + string.Join(", ", applications));
+            for (int k = 0; k < 4; k++)
+                Assert.That(applications[k], Is.EqualTo(200_000L / intervals[k]).Within(1000), "every " + intervals[k] + " steps: one application a body in that many");
+            Assert.That(applications[3], Is.LessThan(applications[0] / 4), "every 8 is the cheaper, by the work");
         }
 
         /// <summary>

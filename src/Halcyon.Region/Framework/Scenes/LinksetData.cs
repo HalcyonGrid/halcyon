@@ -756,6 +756,12 @@ namespace Halcyon.Region.Framework.Scenes
         }
 
         /// <summary>
+        /// A test seam: the timestamp source (in <see cref="Stopwatch"/> ticks) the scan's budget is measured with. Null, always so in production, is <see cref="Stopwatch.GetTimestamp"/>. A test that is
+        /// not about the budget gives a frozen clock, so that a thread the machine descheduled for ten milliseconds cannot spend a budget the test's three short names never needed.
+        /// </summary>
+        internal Func<long> Clock;
+
+        /// <summary>
         /// Finds the indexes of the names the pattern matches, in key order, stopping after <paramref name="stopAfter"/> of them. False when the scan went over its time budget (the caller answers
         /// the empty result and changes nothing).
         /// </summary>
@@ -766,7 +772,8 @@ namespace Halcyon.Region.Framework.Scenes
             EnsureIndex();
             // The budget is for the whole call: the clock is read after every match and each match is given only the time that is left (its timeout is a bucket no longer than that), so the worst
             // case is the budget plus the overshoot of one match's timeout, not the budget for each name.
-            long start = Stopwatch.GetTimestamp();
+            Func<long> clock = Clock;
+            long start = clock != null ? clock() : Stopwatch.GetTimestamp();
             long budget = Stopwatch.Frequency * ScanBudgetMilliseconds / 1000;
             char[] rented = null;
             try
@@ -774,7 +781,7 @@ namespace Halcyon.Region.Framework.Scenes
                 Span<char> small = stackalloc char[256];
                 for (int i = 0; i < m_count; i++)
                 {
-                    long remaining = budget - (Stopwatch.GetTimestamp() - start);
+                    long remaining = budget - ((clock != null ? clock() : Stopwatch.GetTimestamp()) - start);
                     if (remaining <= 0)
                         return false;
 
@@ -1044,6 +1051,15 @@ namespace Halcyon.Region.Framework.Scenes
         /// <summary>Compiles a pattern; false for an invalid one (an unknown POSIX class included) or one of more than 1024 code points.</summary>
         public static bool TryCreate(string pattern, out LinksetPattern result)
         {
+            return TryCreate(pattern, out result, TimeSpan.FromMilliseconds(TimeoutBucketsMs[0]));
+        }
+
+        /// <summary>
+        /// As <see cref="TryCreate(string, out LinksetPattern)"/> with the time one match may run for given: a test seam (the public one gives the budget). A test that is not about the time a match takes
+        /// passes <see cref="Regex.InfiniteMatchTimeout"/>, so that a thread the machine descheduled in the middle of a match of three letters cannot end the call as over its budget.
+        /// </summary>
+        internal static bool TryCreate(string pattern, out LinksetPattern result, TimeSpan firstMatchTimeout)
+        {
             result = null;
             if (pattern == null)
                 pattern = string.Empty;
@@ -1060,7 +1076,7 @@ namespace Halcyon.Region.Framework.Scenes
                 string rewritten = RewritePosixClasses(pattern);
                 if (rewritten == null)
                     return false;
-                Regex regex = new Regex(rewritten, RegexOptions.CultureInvariant, TimeSpan.FromMilliseconds(TimeoutBucketsMs[0]));
+                Regex regex = new Regex(rewritten, RegexOptions.CultureInvariant, firstMatchTimeout);
                 result = new LinksetPattern(pattern, rewritten, regex);
                 return true;
             }

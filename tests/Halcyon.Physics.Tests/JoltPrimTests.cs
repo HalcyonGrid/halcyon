@@ -88,6 +88,7 @@ namespace Halcyon.Physics.Tests
         [SetUp]
         public void CreateScene()
         {
+            JoltPrim.DepenetrationRandom = new Random(20261130);   // the random kick of a prim stuck in a pile is the same in every run of a test, in any order
             CreateScene(new ConfigSource());
         }
 

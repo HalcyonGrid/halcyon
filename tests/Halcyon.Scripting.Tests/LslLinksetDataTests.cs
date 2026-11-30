@@ -27,6 +27,7 @@ namespace Halcyon.Scripting.Tests
         public void SetUpKit()
         {
             kit = Kit(false);
+            DrainPhysics();   // what the setup queued for the physics thread has run: no late command marks the group as changed in the middle of a test
         }
 
         private SceneObjectGroup Store { get { return kit[0].ParentGroup; } }
@@ -315,7 +316,8 @@ namespace Halcyon.Scripting.Tests
         {
             System.Reflection.FieldInfo lastChanged = typeof(SceneObjectGroup).GetField("timeLastChanged", System.Reflection.BindingFlags.NonPublic | System.Reflection.BindingFlags.Instance);
             Assert.That(lastChanged, Is.Not.Null, "the setup: the field the backup schedule reads");
-            Scripts(kit[0]);   // (adding an item to a prim marks the group as changed: set the sentinel after)
+            Scripts(kit[0]);   // (adding an item to a prim marks the group as changed, and queues a collision-event command that marks it again when the physics thread runs it: drain, then set the sentinel)
+            DrainPhysics();
             Engine.PostedScriptEvents.Clear();
             Store.HasGroupChanged = false;
             lastChanged.SetValue(Store, 12345L);

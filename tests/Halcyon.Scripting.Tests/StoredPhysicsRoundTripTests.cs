@@ -73,7 +73,7 @@ namespace Halcyon.Scripting.Tests
                     actor.SetVehicleVectorParam(VectorParams.VehicleLinearMotorTimescale, new Vector3(1f, 1f, 1f));
                     actor.SetVehicleVectorParam(VectorParams.VehicleLinearMotorDecayTimescale, new Vector3(1000f, 1000f, 1000f));
                     Wait(() => root.PhysActor.Buoyancy == 1.0f, kind);
-                    Thread.Sleep(300);
+                    DrainPhysics();
                     break;
 
                 case "panel":
@@ -87,7 +87,7 @@ namespace Halcyon.Scripting.Tests
 
                 case "hover":
                     actor.AddForce(new Vector3(0f, 0f, actor.Mass * 9.8f), ForceType.ConstantGlobalLinearForce);
-                    Thread.Sleep(300);
+                    DrainPhysics();
                     break;
 
                 case "optout":
@@ -111,6 +111,33 @@ namespace Halcyon.Scripting.Tests
             }
 
             return group;
+        }
+
+        /// <summary>
+        /// Simulates the given number of seconds as that many steps of the nominal size, run on the physics thread, one after another, with the scene not set simulating. The scene's own loop steps by the wall
+        /// clock (the time since its last step, or a fixed longer step when it is late), so ten seconds of it was a different number of seconds of simulated time on a loaded machine, and a prim
+        /// that hovers on a force a hair short of its weight drifted by the square of that time (0.4999 m at ten seconds, 0.5049 m at 10.05).
+        /// </summary>
+        private void StepPhysics(float seconds)
+        {
+            Halcyon.Physics.JoltScene scene = (Halcyon.Physics.JoltScene)World.PhysicsScene;
+            int frames = (int)Math.Round(seconds / Halcyon.Physics.JoltScene.TIMESTEP_IN_SECONDS);
+            using (ManualResetEventSlim done = new ManualResetEventSlim())
+            {
+                scene.QueueCommand(new Halcyon.Physics.Commands.GenericSyncCmd(s =>
+                {
+                    try
+                    {
+                        for (uint frame = 1; frame <= frames; frame++)
+                            s.Simulate(Halcyon.Physics.JoltScene.TIMESTEP_IN_SECONDS, Halcyon.Physics.JoltScene.TIMESTEP, frame, false);
+                    }
+                    finally
+                    {
+                        done.Set();
+                    }
+                }));
+                Assert.That(done.Wait(120000), Is.True, "the physics thread ran its steps");
+            }
         }
 
         private static MaterialDesc Custom(float density, float gravity)
@@ -200,25 +227,29 @@ namespace Halcyon.Scripting.Tests
             {
                 SceneObjectGroup phantom = MakeObject(Kinds[k], Spot(column, k));
                 phantom.RootPart.UpdatePrimFlags(true, false, true, false, null);    // phantom
-                Thread.Sleep(300);
+                DrainPhysics();
                 phantom.RootPart.UpdatePrimFlags(true, false, false, false, null);   // solid again
-                Thread.Sleep(300);
+                DrainPhysics();
                 all["phantom toggle/" + Kinds[k]] = phantom;
 
                 SceneObjectGroup toggled = MakeObject(Kinds[k], Spot(column + 1, k));
                 toggled.RootPart.UpdatePrimFlags(false, false, false, false, null);  // physics off
-                Thread.Sleep(300);
+                DrainPhysics();
                 toggled.RootPart.UpdatePrimFlags(true, false, false, false, null);   // and on
-                Thread.Sleep(300);
+                DrainPhysics();
                 all["physics off and on/" + Kinds[k]] = toggled;
             }
 
             foreach (KeyValuePair<string, SceneObjectGroup> kv in all)
             {
                 SceneObjectPart root = kv.Value.RootPart;
-                Assert.That(SpinWait.SpinUntil(() => root.PhysActor != null && root.PhysActor.IsPhysical, 5000), Is.True, kv.Key + ": a physical body");
-                starts[kv.Key] = kv.Value.AbsolutePosition;
+                // a body that is dynamic in the world, and not only one that was told it is physical: a phantom toggle or physics turned on again builds its shape on the meshing thread and its body a command
+                // later, so on a loaded machine the stepping below would start before it exists, and it would fall for fewer steps than the copy that was never stored
+                Assert.That(SpinWait.SpinUntil(() => root.PhysActor != null && root.PhysActor.IsPhysical && root.PhysActor.HasDynActor && !root.PhysActor.IsKinematic, 30000), Is.True, kv.Key + ": a physical body");
             }
+            DrainPhysics();
+            foreach (KeyValuePair<string, SceneObjectGroup> kv in all)
+                starts[kv.Key] = kv.Value.AbsolutePosition;
 
             // a gale of 12 m/s from the east over the rows of the two sheets of the air controls (y 176 and up), still air elsewhere
             Vector2[] still = new Vector2[256], gale = new Vector2[256];
@@ -230,10 +261,7 @@ namespace Halcyon.Scripting.Tests
             // the air's forces are applied at every step here: the load cadence follows how long the frames take, and a body's phase in it (its body's number) would part the paths of two bodies that are
             // alike in everything the test stores
             World.PhysicsScene.PinAirInterval(1);
-            World.PhysicsScene.Simulating = true;
-            Thread.Sleep(10000);
-            World.PhysicsScene.Simulating = false;
-            Thread.Sleep(200);
+            StepPhysics(10f);
 
             foreach (string label in all.Keys.Where(l => l.EndsWith("/tuned")))
             {
