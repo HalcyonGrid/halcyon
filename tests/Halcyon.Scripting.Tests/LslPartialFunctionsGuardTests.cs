@@ -24,17 +24,15 @@ namespace Halcyon.Scripting.Tests
 
         private static readonly string[] Kinds = { "stub", "not-sl", "deprecated", "delayed" };
 
-        // A shout that says a thing is missing: the engine's own NotImplemented(...) call, or a debug-channel line with the words.
-        private static readonly Regex Shout = new Regex(
-            @"NotImplemented\(\s*""|(?:LSLError|ScriptShoutError|ShoutError)\(\s*""[^""]*(?:not implemented|not yet supported|not supported yet)",
-            RegexOptions.Compiled | RegexOptions.IgnoreCase);
+        // The phrases that say a thing is missing. Compared with every string literal of a shout call joined together (so "a: " + "not implemented" and "not impl" + "emented" are read as one), and with
+        // each string literal anywhere in the engine (so a message held in a variable and shouted later is found where it is written).
+        private static readonly Regex Phrase = new Regex(@"not\s+implemented|not\s+yet\s+supported|not\s+supported\s+yet", RegexOptions.Compiled | RegexOptions.IgnoreCase);
+
+        private static readonly Regex ShoutCall = new Regex(@"\b(?<name>NotImplemented|LSLError|ScriptShoutError|ShoutError)\s*\(", RegexOptions.Compiled);
 
         private static readonly Regex MethodStart = new Regex(
             @"^[ \t]*(?:public|private|internal|protected)(?:[ \t]+(?:static|virtual|override|sealed|unsafe))*[ \t]+[\w<>\[\]\.,\?]+[ \t]+(\w+)[ \t]*\(",
             RegexOptions.Compiled | RegexOptions.Multiline);
-
-        private static readonly Regex BlockComment = new Regex(@"/\*.*?\*/", RegexOptions.Compiled | RegexOptions.Singleline);
-        private static readonly Regex LineComment = new Regex(@"^[ \t]*//[^\r\n]*", RegexOptions.Compiled | RegexOptions.Multiline);
 
         private static readonly Regex Row = new Regex(@"^\|\s*`(?<name>\w+)`\s*\|\s*(?<sites>\d+)\s*\|\s*(?<kind>[\w-]+)\s*\|(?<rest>.*)\|\s*$", RegexOptions.Compiled);
 
@@ -52,24 +50,160 @@ namespace Halcyon.Scripting.Tests
             return dir.FullName;
         }
 
+        /// <summary>The text with every comment blanked (same length, so positions stay) and string literals left alone: a scan that knows a quote from a slash.</summary>
+        internal static string BlankComments(string text)
+        {
+            char[] c = text.ToCharArray();
+            int i = 0;
+            while (i < c.Length)
+            {
+                if (c[i] == '/' && i + 1 < c.Length && c[i + 1] == '/')
+                {
+                    while (i < c.Length && c[i] != '\n' && c[i] != '\r') c[i++] = ' ';
+                }
+                else if (c[i] == '/' && i + 1 < c.Length && c[i + 1] == '*')
+                {
+                    c[i++] = ' '; c[i++] = ' ';
+                    while (i < c.Length && !(c[i] == '*' && i + 1 < c.Length && c[i + 1] == '/'))
+                    {
+                        if (c[i] != '\n' && c[i] != '\r') c[i] = ' ';
+                        i++;
+                    }
+                    if (i < c.Length) { c[i++] = ' '; if (i < c.Length) c[i++] = ' '; }
+                }
+                else if (c[i] == '"' || c[i] == '\'')
+                    i = SkipLiteral(c, i);
+                else
+                    i++;
+            }
+            return new string(c);
+        }
+
+        /// <summary>The index just past the string or character literal that starts at <paramref name="start"/> (a regular, verbatim, interpolated or character literal).</summary>
+        private static int SkipLiteral(char[] c, int start)
+        {
+            char quote = c[start];
+            bool verbatim = quote == '"' && start > 0 && (c[start - 1] == '@' || (start > 1 && c[start - 1] == '$' && c[start - 2] == '@') || (start > 1 && c[start - 1] == '@' && c[start - 2] == '$'));
+            int i = start + 1;
+            while (i < c.Length)
+            {
+                if (verbatim)
+                {
+                    if (c[i] == '"') { if (i + 1 < c.Length && c[i + 1] == '"') { i += 2; continue; } return i + 1; }
+                }
+                else
+                {
+                    if (c[i] == '\\') { i += 2; continue; }
+                    if (c[i] == quote) return i + 1;
+                    if (c[i] == '\n') return i;   // an unterminated literal: do not run on
+                }
+                i++;
+            }
+            return i;
+        }
+
+        /// <summary>The string literals in text[from, to), contents only (an escaped quote stays as written).</summary>
+        private static List<string> LiteralsIn(string text, int from, int to)
+        {
+            char[] c = text.ToCharArray();
+            List<string> literals = new List<string>();
+            int i = from;
+            while (i < to)
+            {
+                if (c[i] == '"')
+                {
+                    int end = SkipLiteral(c, i);
+                    literals.Add(text.Substring(i + 1, Math.Max(0, Math.Min(end, to) - i - 2)));
+                    i = end;
+                }
+                else if (c[i] == '\'')
+                    i = SkipLiteral(c, i);
+                else
+                    i++;
+            }
+            return literals;
+        }
+
+        /// <summary>The index of the ')' that closes the call whose '(' is just before <paramref name="from"/>, or the end of the text.</summary>
+        private static int CallEnd(string text, int from)
+        {
+            char[] c = text.ToCharArray();
+            int depth = 1;
+            int i = from;
+            while (i < c.Length)
+            {
+                if (c[i] == '"' || c[i] == '\'') { i = SkipLiteral(c, i); continue; }
+                if (c[i] == '(') depth++;
+                else if (c[i] == ')' && --depth == 0) return i;
+                i++;
+            }
+            return c.Length;
+        }
+
+        /// <summary>
+        /// The shout sites of one source text, by the method they are in: how many each. A site is a call of <c>NotImplemented</c> (whatever its argument), a call of <c>LSLError</c>, <c>ScriptShoutError</c> or
+        /// <c>ShoutError</c> whose string literals, joined, say a thing is not implemented or not (yet) supported, or any other string literal that says so (a message held in a variable). What it cannot see: a message
+        /// built at run time from text held in another class, or read from data.
+        /// </summary>
+        internal static Dictionary<string, int> ShoutSitesIn(string source, string label)
+        {
+            string text = BlankComments(source);
+            List<Match> methods = MethodStart.Matches(text).Cast<Match>().ToList();
+            List<(int Index, int End)> counted = new List<(int, int)>();
+            List<int> sites = new List<int>();
+
+            foreach (Match call in ShoutCall.Matches(text))
+            {
+                if (call.Index >= 5 && text.Substring(call.Index - 5, 5) == "void ")
+                    continue;   // the declaration of the helper, not a call
+                int argsStart = call.Index + call.Length;
+                int end = CallEnd(text, argsStart);
+                bool says = call.Groups["name"].Value == "NotImplemented" || Phrase.IsMatch(string.Concat(LiteralsIn(text, argsStart, end)));
+                if (says)
+                {
+                    sites.Add(call.Index);
+                    counted.Add((call.Index, end));
+                }
+            }
+
+            // a literal that says it anywhere else (a message in a variable, shouted later)
+            char[] chars = text.ToCharArray();
+            for (int i = 0; i < chars.Length;)
+            {
+                if (chars[i] == '"')
+                {
+                    int end = SkipLiteral(chars, i);
+                    string literal = text.Substring(i + 1, Math.Max(0, end - i - 2));
+                    if (Phrase.IsMatch(literal) && !counted.Any(c => i >= c.Index && i < c.End))
+                        sites.Add(i);
+                    i = end;
+                }
+                else if (chars[i] == '\'')
+                    i = SkipLiteral(chars, i);
+                else
+                    i++;
+            }
+
+            Dictionary<string, int> bySite = new Dictionary<string, int>(StringComparer.Ordinal);
+            foreach (int site in sites)
+            {
+                Match owner = methods.LastOrDefault(m => m.Index < site);
+                string name = owner == null ? "(outside any method of " + label + ")" : owner.Groups[1].Value;
+                if (name == "NotImplemented")
+                    continue;   // the helper itself says it
+                bySite[name] = (bySite.TryGetValue(name, out int n) ? n : 0) + 1;
+            }
+            return bySite;
+        }
+
         /// <summary>The shout sites of the engine, by the method they are in: how many each.</summary>
         internal static Dictionary<string, int> ShoutSites()
         {
             Dictionary<string, int> sites = new Dictionary<string, int>(StringComparer.Ordinal);
             foreach (string file in Directory.GetFiles(Path.Combine(RepositoryRoot(), "src/Halcyon.Scripting"), "LSLSystemAPI*.cs"))
             {
-                string text = File.ReadAllText(file);
-                text = BlockComment.Replace(text, m => new string(' ', m.Length));   // same length: the positions stay
-                text = LineComment.Replace(text, m => new string(' ', m.Length));
-                List<Match> methods = MethodStart.Matches(text).Cast<Match>().ToList();
-                foreach (Match shout in Shout.Matches(text))
-                {
-                    Match owner = methods.LastOrDefault(m => m.Index < shout.Index);
-                    string name = owner == null ? "(outside any method of " + Path.GetFileName(file) + ")" : owner.Groups[1].Value;
-                    if (name == "NotImplemented")
-                        continue;   // the helper itself says it
-                    sites[name] = (sites.TryGetValue(name, out int n) ? n : 0) + 1;
-                }
+                foreach (KeyValuePair<string, int> site in ShoutSitesIn(File.ReadAllText(file), Path.GetFileName(file)))
+                    sites[site.Key] = (sites.TryGetValue(site.Key, out int n) ? n : 0) + site.Value;
             }
             return sites;
         }
@@ -218,6 +352,68 @@ namespace Halcyon.Scripting.Tests
                     half.Add(name);
             }
             Assert.That(half, Is.Empty, "a working Second Life function that still shouts: " + string.Join(", ", half));
+        }
+
+        // ---------------------------------------------------------------- the finder itself, on synthetic source (the review's mutations)
+
+        private static Dictionary<string, int> Sites(string body)
+        {
+            return ShoutSitesIn("namespace N { class C {\n public void llX()\n {\n" + body + "\n }\n } }", "synthetic");
+        }
+
+        [TestCase("NotImplemented(\"llX\");")]
+        [TestCase("NotImplemented(name);")]
+        [TestCase("NotImplemented(\"llX: \" + variable);")]
+        [TestCase("NotImplemented(Name(1, 2));")]
+        [TestCase("ScriptShoutError(\"llX: not implemented\");")]
+        [TestCase("ScriptShoutError(\"llX: \" + \"not implemented\");")]
+        [TestCase("ScriptShoutError(\"llX: not impl\" + \"emented\");")]
+        [TestCase("ScriptShoutError(\"llX: Not  Implemented\");")]
+        [TestCase("LSLError(string.Format(\"{0}: is not yet supported\", n));")]
+        [TestCase("LSLError($\"{n} is not supported yet\");")]
+        [TestCase("LSLError(@\"verbatim \"\"quoted\"\" not implemented\");")]
+        [TestCase("ShoutError(cond ? \"fine\" : \"not implemented\");")]
+        [TestCase("string msg = \"this is not implemented\";\n ScriptShoutError(msg);")]
+        [TestCase("ScriptShoutError(\"a\" + (x ? \"b\" : \"c\") + \" not yet supported\");")]
+        public void TheFinderSeesAShoutHoweverItIsWritten(string body)
+        {
+            Assert.That(Sites(body), Is.EqualTo(new Dictionary<string, int> { { "llX", 1 } }), body);
+        }
+
+        [TestCase("ScriptShoutError(\"the notecard could not be found\");")]
+        [TestCase("ScriptShoutError(\"llX: \" + reason);")]
+        [TestCase("LSLError(\"not allowed\");")]
+        [TestCase("string note = \"nothing to see\";")]
+        [TestCase("// NotImplemented(\"llX\");")]
+        [TestCase("/* ScriptShoutError(\"not implemented\"); */")]
+        [TestCase("int a = 1; // NotImplemented(name);")]
+        [TestCase("string url = \"http://example.org/not-implemented\";")]
+        public void TheFinderLeavesAlonePlainShoutsAndComments(string body)
+        {
+            Assert.That(Sites(body), Is.Empty, body);
+        }
+
+        [Test]
+        public void ASiteIsCountedOnceWhereverItsPartsAre()
+        {
+            Assert.That(Sites("ScriptShoutError(\"x not implemented \" + \"and not yet supported\");"), Is.EqualTo(new Dictionary<string, int> { { "llX", 1 } }), "one call, however many words");
+            Assert.That(Sites("NotImplemented(\"a not implemented\");"), Is.EqualTo(new Dictionary<string, int> { { "llX", 1 } }), "a literal inside a counted call is not a second site");
+            Assert.That(Sites("NotImplemented(\"a\");\n NotImplemented(b);\n ScriptShoutError(\"c not implemented\");"), Is.EqualTo(new Dictionary<string, int> { { "llX", 3 } }));
+        }
+
+        [Test]
+        public void TheHelperThatShoutsIsNotASiteAndItsDeclarationIsNotACall()
+        {
+            string source = "class C {\n internal void NotImplemented(string command)\n {\n if (x) throw new E(\"Command not implemented: \" + command);\n else ScriptShoutError(\"Command not implemented: \" + command);\n }\n"
+                + " public void llY() { NotImplemented(\"llY\"); }\n}";
+            Assert.That(ShoutSitesIn(source, "synthetic"), Is.EqualTo(new Dictionary<string, int> { { "llY", 1 } }));
+        }
+
+        [Test]
+        public void TheSitesAreAttributedToTheMethodTheyAreIn()
+        {
+            string source = "class C {\n public int llA() { NotImplemented(\"llA\"); return 0; }\n private void Helper(int a)\n {\n ScriptShoutError(\"not implemented\");\n }\n public void llB() { }\n}";
+            Assert.That(ShoutSitesIn(source, "synthetic"), Is.EqualTo(new Dictionary<string, int> { { "llA", 1 }, { "Helper", 1 } }));
         }
     }
 }

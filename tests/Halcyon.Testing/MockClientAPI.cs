@@ -1019,9 +1019,18 @@ namespace Halcyon.Testing
             
         }
 
+        /// <summary>The permission questions scripts put to this avatar, in order (the question is the mask asked for).</summary>
+        public System.Collections.Generic.List<(LibreMetaverse.UUID TaskId, LibreMetaverse.UUID ItemId, int Question)> ScriptQuestions { get; } = new System.Collections.Generic.List<(LibreMetaverse.UUID, LibreMetaverse.UUID, int)>();
+
         public void SendScriptQuestion(LibreMetaverse.UUID taskID, string taskName, string ownerName, LibreMetaverse.UUID itemID, int question)
         {
-            
+            ScriptQuestions.Add((taskID, itemID, question));
+        }
+
+        /// <summary>What a viewer does when its user answers a permission question: the answer is whatever mask the viewer sends, asked for or not.</summary>
+        public void AnswerScript(LibreMetaverse.UUID taskID, LibreMetaverse.UUID itemID, int answer)
+        {
+            OnScriptAnswer?.Invoke(this, taskID, itemID, answer);
         }
 
         public void SendHealth(float health)

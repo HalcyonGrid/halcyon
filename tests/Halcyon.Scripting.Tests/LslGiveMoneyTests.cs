@@ -23,6 +23,7 @@ namespace Halcyon.Scripting.Tests
         {
             public readonly List<(UUID Object, UUID From, UUID To, int Amount)> Payments = new List<(UUID, UUID, UUID, int)>();
             public string FailWith;
+            public int Calls;   // every time the economy was asked, whatever it answered
 
             public string GetCurrencySymbol() { return "L$"; }
             public bool UploadChargeApplies(AssetType type) { return false; }
@@ -40,6 +41,7 @@ namespace Halcyon.Scripting.Tests
 
             public string ObjectGiveMoney(UUID objectID, UUID fromID, UUID toID, int amount, out string reason)
             {
+                Calls++;
                 if (FailWith != null)
                 {
                     reason = FailWith;
@@ -301,13 +303,83 @@ namespace Halcyon.Scripting.Tests
         }
 
         [Test]
-        public void ARefusedPaymentDoesNotCountAgainstTheLimit()
+        public void ARefusedAttemptCountsAgainstTheLimitSoALoopCannotHammerTheEconomy()
         {
+            // The review's probe: a script looping llGiveMoney with too little money (or a payee who does not exist) made an unlimited number of synchronous
+            // calls into the economy. Every attempt that reaches the economy takes a turn, whatever the economy answers.
             m_ledger.FailWith = "LINDENDOLLAR_INSUFFICIENTFUNDS";
             var p = Payer();
-            for (int n = 0; n < 100; n++) Give(p.Host, p.Item, m_payee.ToString(), "1");
-            m_ledger.FailWith = null;
-            Assert.That(Give(p.Host, p.Item, m_payee.ToString(), "1"), Is.EqualTo(1), "the economy said no a hundred times: nothing moved, nothing was counted");
+            for (int n = 0; n < 100; n++)
+                Assert.That(Give(p.Host, p.Item, m_payee.ToString(), "5"), Is.EqualTo(0));
+            Assert.That(m_ledger.Calls, Is.EqualTo(PaymentRateLimiter.MaxPayments), "the economy was asked 30 times, not 100");
+            Assert.That(PaymentRateLimiter.TryAcquire(World.RegionInfo.RegionID, Owner), Is.False, "and the owner's turns are used up");
+        }
+
+        [Test]
+        public void ATransferThatTheEconomyRefusesCountsToo()
+        {
+            m_ledger.FailWith = "INVALID_DESTINATION";
+            var p = Payer();
+            for (int n = 0; n < 100; n++)
+                Transfer(p.Host, p.Item, m_payee.ToString(), "5");
+            Assert.That(m_ledger.Calls, Is.EqualTo(PaymentRateLimiter.MaxPayments));
+            Assert.That(LastTransactionResult().Data, Is.EqualTo("THROTTLED"));
+        }
+
+        [Test]
+        public void AnAttemptThatNeverReachedTheEconomyCostsNoTurn()
+        {
+            var p = Payer();
+            var noPermission = Payer(mask: 0);
+            for (int n = 0; n < 200; n++)
+            {
+                Give(p.Host, p.Item, "not a key", "5");                                   // a bad payee
+                Give(p.Host, p.Item, m_payee.ToString(), "-5");                           // a bad amount
+                Give(noPermission.Host, noPermission.Item, m_payee.ToString(), "5");      // no permission
+            }
+            Assert.That(m_ledger.Calls, Is.EqualTo(0));
+            for (int n = 0; n < 30; n++)
+                Assert.That(Give(p.Host, p.Item, m_payee.ToString(), "1"), Is.EqualTo(1), "the owner's thirty turns are all still there: payment " + (n + 1));
+        }
+
+        // ---------------------------------------------------------------- the owner changes after the grant
+
+        [Test]
+        public void WhenTheObjectChangesOwnerTheOldOwnersGrantPaysNothingFromTheNewOwnersAccount()
+        {
+            UUID newOwner = UUID.Random();
+            var p = Payer();   // granted by Owner
+            Assert.That(Give(p.Host, p.Item, m_payee.ToString(), "1"), Is.EqualTo(1), "setup: it pays for its owner");
+            m_ledger.Payments.Clear();
+
+            p.Host.OwnerID = newOwner;   // the object is now someone else's, the script item and its grant are not changed
+            Assert.That(Give(p.Host, p.Item, m_payee.ToString(), "1"), Is.EqualTo(0));
+
+            TaskInventoryItem item = p.Host.Inventory.GetInventoryItem(p.Item);
+            item.OwnerID = newOwner;     // even with the item handed over too, the grant is still the old owner's
+            Assert.That(Give(p.Host, p.Item, m_payee.ToString(), "1"), Is.EqualTo(0));
+            Transfer(p.Host, p.Item, m_payee.ToString(), "1");
+            Assert.That(m_ledger.Payments, Is.Empty);
+        }
+
+        [Test]
+        public void TheNextOwnerRulesTakeTheGrantAwayWhenAnObjectIsGivenOn()
+        {
+            var p = Payer();
+            p.Host.Inventory.ApplyNextOwnerPermissions();
+            TaskInventoryItem item = p.Host.Inventory.GetInventoryItem(p.Item);
+            Assert.That(item.PermsMask, Is.EqualTo(0));
+            Assert.That(item.PermsGranter, Is.EqualTo(UUID.Zero));
+            Assert.That(Give(p.Host, p.Item, m_payee.ToString(), "1"), Is.EqualTo(0));
+        }
+
+        [Test]
+        public void RezzingAnObjectWhoseGrantWasNotItsOwnersClearsIt()
+        {
+            var p = Payer(granter: UUID.Random());
+            p.Host.Inventory.Rationalize(Owner);
+            TaskInventoryItem item = p.Host.Inventory.GetInventoryItem(p.Item);
+            Assert.That(item.PermsMask, Is.EqualTo(0));
         }
 
         [Test]

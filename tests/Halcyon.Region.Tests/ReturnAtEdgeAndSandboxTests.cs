@@ -150,14 +150,69 @@ namespace Halcyon.Region.Tests
         }
 
         [Test]
-        public void AnObjectThatCanCrossCrossesAndIsNotReturned()
+        public void AFlaggedObjectThatReachesARegionBorderIsReturnedEvenWhereANeighbourWaits()
         {
+            // Second Life's edge is the region's border, not only the world's: the objects its scripts rez die at the border they reach whether a region is beyond it or not. The flag returns the object there.
             AddNeighbourAt(1001, 1000);
             SceneObjectGroup group = Box(new Vector3(255f, 100f, 40f), PrimFlags.ReturnAtEdge);
 
             group.SetAbsolutePosition(PastTheEdge, false);
 
-            Assert.That(Returns(), Is.Empty, "the edge of a region with a neighbour is not the edge of the world");
+            Assert.That(Gone(group), Is.True, "returned at the border");
+            Assert.That(Returns(), Is.EqualTo(new Dictionary<UUID, int> { { m_owner, 1 } }));
+            Assert.That(m_begun, Is.EqualTo(0), "it does not cross: no transit starts");
+        }
+
+        [Test]
+        public void AnObjectWithoutTheFlagStillCrossesWhereANeighbourWaits()
+        {
+            AddNeighbourAt(1001, 1000);
+            SceneObjectGroup group = Box(new Vector3(255f, 100f, 40f));
+
+            group.SetAbsolutePosition(PastTheEdge, false);
+
+            Assert.That(Returns(), Is.Empty);
+        }
+
+        [Test]
+        public void AFlaggedObjectInsideTheRegionIsNotReturned()
+        {
+            AddNeighbourAt(1001, 1000);
+            SceneObjectGroup group = Box(new Vector3(100f, 100f, 40f), PrimFlags.ReturnAtEdge);
+
+            group.SetAbsolutePosition(new Vector3(255.5f, 100f, 40f), false);
+
+            Assert.That(group.IsDeleted, Is.False);
+            Assert.That(Returns(), Is.Empty);
+        }
+
+        [Test]
+        public void ARiddenFlaggedVehicleAtABorderWithANeighbourIsReturnedAndItsRidersStandInTheRegion()
+        {
+            AddNeighbourAt(1001, 1000);
+            SceneObjectGroup group = Box(new Vector3(255f, 100f, 40f), PrimFlags.ReturnAtEdge);
+            ScenePresence rider = Sitter(group);
+
+            group.SetAbsolutePosition(PastTheEdge, false);
+
+            Assert.That(Gone(group), Is.True);
+            Assert.That(Returns()[m_owner], Is.EqualTo(1), "one return");
+            Assert.That(m_begun, Is.EqualTo(0), "the riders do not cross with it: nothing is in transit");
+            Assert.That(rider.IsDeleted, Is.False);
+            Assert.That(rider.IsChildAgent, Is.False, "the rider is still a root agent of this region");
+        }
+
+        [Test]
+        public void DieAtEdgeAlsoWinsWhereANeighbourWaits()
+        {
+            AddNeighbourAt(1001, 1000);
+            SceneObjectGroup group = Box(new Vector3(255f, 100f, 40f), PrimFlags.ReturnAtEdge);
+            group.RootPart.DIE_AT_EDGE = true;
+
+            group.SetAbsolutePosition(PastTheEdge, false);
+
+            Assert.That(Gone(group), Is.True);
+            Assert.That(Returns(), Is.Empty, "delete and do not return");
         }
 
         [Test]
