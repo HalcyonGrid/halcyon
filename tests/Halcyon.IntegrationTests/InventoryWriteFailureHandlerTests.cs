@@ -111,6 +111,7 @@ namespace Halcyon.IntegrationTests
             public bool ApplyGroupCreationCharge(UUID agentID) { return true; }
             public bool AmountCovered(UUID agentID, int amount) { return true; }
             public UUID ApplyCharge(UUID agentID, int transCode, int transAmount, string transDesc) { return UUID.Zero; }
+            public bool RefundCharge(UUID agentID, int amount, string transDesc) { return true; }
             public string ObjectGiveMoney(UUID objectID, UUID fromID, UUID toID, int amount, out string reason) { reason = ""; return ""; }
             public EconomyData GetEconomyData() { return new EconomyData(); }
             public event ObjectPaid OnObjectPaid { add { } remove { } }

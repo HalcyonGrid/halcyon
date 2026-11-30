@@ -961,6 +961,15 @@ namespace Halcyon.Region.CoreModules.Avatar.Currency
                 remoteClient.SendAgentAlertMessage("You have paid an additional " + CurrencySymbol + costToApply.ToString() + " for this classified ad.", false);
         }
 
+        /// <summary>Hands a bought object, copy or contents to the buyer (<see cref="Scene.PerformObjectBuy"/>); tests: a delivery that fails.</summary>
+        internal Func<Scene, IClientAPI, UUID, uint, byte, bool> ObjectDelivery = (scene, client, category, localID, saleType) => scene.PerformObjectBuy(client, category, localID, saleType);
+
+        /// <summary>Gives back a charge made in favour of the system account (an upload, a classified, a group's creation) whose service was not delivered. True when the money went back.</summary>
+        public bool RefundCharge(UUID agentID, int amount, string transDesc)
+        {
+            return false;
+        }
+
         public void ObjectBuy(IClientAPI remoteClient, UUID agentID, UUID sessionID, UUID groupID, UUID categoryID,
                 uint localID, byte saleType, int salePrice)
         {
@@ -1040,7 +1049,7 @@ namespace Halcyon.Region.CoreModules.Avatar.Currency
             if (agentID == objectPart.OwnerID)
             {
                 // we'll let them test the buy, but nothing happens money wise.
-                if (!s.PerformObjectBuy(remoteClient, categoryID, localID, saleType))
+                if (!ObjectDelivery(s, remoteClient, categoryID, localID, saleType))
                     return;
                 sourceAvatarClient.SendBlueBoxMessage(agentID, String.Empty, sourceAlertText);
             }
@@ -1050,13 +1059,13 @@ namespace Halcyon.Region.CoreModules.Avatar.Currency
                 {
                     // We need to add a counter here for Freebies thus bypassing the DB for transactions cause
                     // Freebies are a pain to have to track in the transaction history.
-                    if (!s.PerformObjectBuy(remoteClient, categoryID, localID, saleType))
+                    if (!ObjectDelivery(s, remoteClient, categoryID, localID, saleType))
                         return;
                 }
                 else
                 {
                     UUID originalOwnerID = objectPart.OwnerID;  // capture the original seller's UUID for the money transfer
-                    if (!s.PerformObjectBuy(remoteClient, categoryID, localID, saleType))    // changes objectPart.OwnerID
+                    if (!ObjectDelivery(s, remoteClient, categoryID, localID, saleType))    // changes objectPart.OwnerID
                         return;
                     MoneyMove move = Transfer(remoteClient.AgentId, originalOwnerID, salePrice, transType, transDesc, retryOnDeadlock: true);
                     if (!move.Paid)

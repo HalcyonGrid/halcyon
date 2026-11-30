@@ -348,6 +348,212 @@ namespace Halcyon.Region.Tests.CoreModules
             Assert.That(m_ledger.BalanceOf(seller), Is.EqualTo(50));
         }
 
+        [Test]
+        public void AParcelThatWasPaidForSaysWhatWasDebited()
+        {
+            UUID buyer = Account(100);
+            UUID seller = Account(0, inRegion: false);
+
+            LandSales sale = BuyLand(buyer, seller, 50);
+
+            Assert.That(sale.Args.amountDebited, Is.EqualTo(50), "the land module transfers the parcel on this and on nothing else");
+        }
+
+        [Test]
+        public void AParcelThatWasNotPaidForSaysNothingWasDebited()
+        {
+            UUID buyer = Account(100);
+            UUID seller = UUID.Random();
+
+            LandSales sale = BuyLand(buyer, seller, 50);
+
+            Assert.That(sale.Args.amountDebited, Is.EqualTo(-1), "not zero: a parcel at no price is debited 0");
+        }
+
+        [Test]
+        public void AParcelAtNoPriceFromAGroupIsGivenAwayAndNothingIsRecorded()
+        {
+            UUID buyer = Account(100);
+            UUID groupId = UUID.Random();   // a group is no account: a free parcel needs none
+
+            LandSales sale = BuyLand(buyer, groupId, 0);
+
+            sale.Parcel.Received(1).updateLandSold(buyer, Arg.Any<UUID>(), Arg.Any<bool>());
+            Assert.That(sale.Args.amountDebited, Is.EqualTo(0));
+            Assert.That(m_ledger.Moved, Is.Empty);
+        }
+
+        [Test]
+        public void TheLandModuleDoesNotTransferAParcelTheEconomyDidNotCharge()
+        {
+            UUID buyer = Account(100);
+            UUID seller = Account(0, inRegion: false);
+            ILandObject parcel = Substitute.For<ILandObject>();
+            parcel.landData.Returns(new LandData { OwnerID = seller, SalePrice = 50 });
+            EventManager.LandBuyArgs args = new EventManager.LandBuyArgs(buyer, UUID.Zero, true, false, false, 1, 256, 50, true) { parcel = parcel, landValidated = true, economyValidated = true };
+
+            new LandManagementModule().handleLandBuyRequest(m_scene, args);
+
+            parcel.DidNotReceive().updateLandSold(Arg.Any<UUID>(), Arg.Any<UUID>(), Arg.Any<bool>());
+        }
+
+        [Test]
+        public void AParcelThatChangedHandsAfterItWasValidatedIsNotChargedFor()
+        {
+            UUID buyer = Account(100);
+            UUID seller = Account(0, inRegion: false);
+            UUID someoneElse = Account(0, inRegion: false);
+            LandSales sale = new LandSales();
+            sale.Parcel.landData.Returns(new LandData { OwnerID = someoneElse, SalePrice = 50 });   // sold to someone else since the validation
+            sale.Args = new EventManager.LandBuyArgs(buyer, UUID.Zero, true, false, false, 1, 256, 50, true) { parcel = sale.Parcel, originalParcelOwner = seller, originalParcelPrice = 50, landValidated = true };
+
+            m_scene.EventManager.TriggerValidateLandBuy(m_scene, sale.Args);
+            m_scene.EventManager.TriggerLandBuy(m_scene, sale.Args);
+
+            Assert.That(m_ledger.Moved, Is.Empty, "the buyer paid nobody");
+            Assert.That(sale.Args.amountDebited, Is.EqualTo(-1));
+            Assert.That(m_clients[buyer].Alerts, Is.Not.Empty);
+        }
+
+        // ---------------------------------------------------------------- charge, then deliver, and give the money back when delivery fails
+
+        [Test]
+        public void EveryCheckOnTheObjectRunsBeforeTheChargeAndBeforeDelivery()
+        {
+            UUID buyer = Account(100);
+            UUID seller = Account(0, inRegion: false);
+            SceneObjectGroup vendor = Vendor(seller, 10, transferable: false);
+            int deliveries = 0;
+            m_currency.ObjectDelivery = (scene, client, category, localId, saleType) => { deliveries++; return true; };
+
+            Buy(buyer, vendor, 10);
+
+            Assert.That(deliveries, Is.EqualTo(0), "a sale the object's permissions refuse is refused before anything happens");
+            Assert.That(m_ledger.Moved, Is.Empty);
+            Assert.That(m_clients[buyer].Alerts, Is.Not.Empty);
+        }
+
+        [Test]
+        public void ADeliveryThatFailsAfterTheChargeIsReversedAndTheBuyerIsToldHeIsWhole()
+        {
+            UUID buyer = Account(100);
+            UUID seller = Account(0, inRegion: false);
+            SceneObjectGroup vendor = Vendor(seller, 10);
+            m_currency.ObjectDelivery = (scene, client, category, localId, saleType) => false;
+
+            Buy(buyer, vendor, 10);
+
+            Assert.That(vendor.OwnerID, Is.EqualTo(seller));
+            Assert.That(m_ledger.BalanceOf(buyer), Is.EqualTo(100), "the payment came back");
+            Assert.That(m_ledger.BalanceOf(seller), Is.EqualTo(0));
+            Assert.That(m_ledger.Moved.Count, Is.EqualTo(4), "the charge and its reversal, both on the record");
+            Assert.That(m_ledger.Moved.Skip(2).All(r => r.Type == 5005), "the reversal is a refund");
+            Assert.That(m_clients[buyer].Alerts.Any(a => a.IndexOf("refund", StringComparison.OrdinalIgnoreCase) >= 0), Is.True, "the buyer is told");
+        }
+
+        [Test]
+        public void TheReversalIsMadeEvenWhenTheSellerHasSpentTheMoneyAlready()
+        {
+            UUID buyer = Account(100);
+            UUID seller = Account(0, inRegion: false);
+            UUID elsewhere = Account(0, inRegion: false);
+            SceneObjectGroup vendor = Vendor(seller, 10);
+            m_currency.ObjectDelivery = (scene, client, category, localId, saleType) =>
+            {
+                // between the charge and the failure the seller pays the 10 away (another region process)
+                Assert.That(m_currency.Transfer(seller, elsewhere, 10, 5001, "spent").Paid, Is.True);
+                return false;
+            };
+
+            Buy(buyer, vendor, 10);
+
+            Assert.That(m_ledger.BalanceOf(buyer), Is.EqualTo(100), "the buyer is not left short because the seller is");
+            Assert.That(m_ledger.BalanceOf(seller), Is.EqualTo(-10), "the seller is in debt: he was paid by a sale that did not happen and spent it");
+        }
+
+        [Test]
+        public void ADeliveryThatThrowsIsAFailedDeliveryAndTheChargeIsReversed()
+        {
+            UUID buyer = Account(100);
+            UUID seller = Account(0, inRegion: false);
+            SceneObjectGroup vendor = Vendor(seller, 10);
+            m_currency.ObjectDelivery = (scene, client, category, localId, saleType) => throw new InvalidOperationException("the store failed");
+
+            Assert.DoesNotThrow(() => Buy(buyer, vendor, 10));
+
+            Assert.That(m_ledger.BalanceOf(buyer), Is.EqualTo(100));
+        }
+
+        [Test]
+        public void AReversalThatCannotBeMadeIsToldToTheBuyerSoThatSomeoneCanPutItRight()
+        {
+            UUID buyer = Account(100);
+            UUID seller = Account(0, inRegion: false);
+            SceneObjectGroup vendor = Vendor(seller, 10);
+            m_currency.ObjectDelivery = (scene, client, category, localId, saleType) =>
+            {
+                m_ledger.FailOnInsertNumber = 3;   // the reversal's first row
+                return false;
+            };
+
+            Buy(buyer, vendor, 10);
+
+            Assert.That(m_ledger.BalanceOf(buyer), Is.EqualTo(90), "the money did not come back");
+            Assert.That(m_clients[buyer].Alerts.Any(a => a.IndexOf("report", StringComparison.OrdinalIgnoreCase) >= 0), Is.True, "the buyer is told to report it");
+        }
+
+        [Test]
+        public void AFreeBuyAndAnOwnersTestBuyAreDeliveredAndMoveNothing()
+        {
+            UUID buyer = Account(100);
+            UUID seller = Account(0, inRegion: false);
+            int deliveries = 0;
+            m_currency.ObjectDelivery = (scene, client, category, localId, saleType) => { deliveries++; return true; };
+
+            Buy(buyer, Vendor(seller, 0), 0);
+            Buy(buyer, Vendor(buyer, 25), 25);
+
+            Assert.That(deliveries, Is.EqualTo(2));
+            Assert.That(m_ledger.Moved, Is.Empty);
+        }
+
+        [Test]
+        public void TheSellerIsToldOfTheSaleAndNotTheBuyerTwice()
+        {
+            UUID buyer = Account(100);
+            UUID seller = Account(0);   // in the region
+            SceneObjectGroup vendor = Vendor(seller, 10);
+
+            Buy(buyer, vendor, 10);
+
+            Assert.That(m_clients[seller].MoneyBalances.Any(b => b.Description.Contains("paid you")), Is.True, "the seller hears that he was paid");
+            Assert.That(m_clients[buyer].MoneyBalances.Count(b => b.Description.Contains("paid you")), Is.EqualTo(0), "the buyer, who now owns the object, is not told he was paid");
+        }
+
+        // ---------------------------------------------------------------- the money that goes back
+
+        [Test]
+        public void ARefundMovesTheMoneyBackEvenFromAnAccountThatHoldsNothing()
+        {
+            UUID agent = Account(70, inRegion: false);
+
+            bool refunded = m_currency.RefundCharge(agent, 30, "Classified charge refunded");
+
+            Assert.That(refunded, Is.True);
+            Assert.That(m_ledger.BalanceOf(agent), Is.EqualTo(100));
+            Assert.That(m_ledger.BalanceOf(m_system), Is.EqualTo(-30), "the system account is not asked for a balance");
+            Assert.That(m_ledger.Moved.Select(r => r.Type).Distinct(), Is.EqualTo(new[] { 5005 }));
+        }
+
+        [Test]
+        public void ARefundThatCannotBeMadeSaysSo()
+        {
+            m_ledger.FailOnInsertNumber = 1;
+
+            Assert.That(m_currency.RefundCharge(Account(70, inRegion: false), 30, "x"), Is.False);
+            Assert.That(m_currency.RefundCharge(Account(70, inRegion: false), 0, "nothing to give back"), Is.True);
+        }
+
         // ---------------------------------------------------------------- a classified is acted on only when it was paid for
 
         [Test]

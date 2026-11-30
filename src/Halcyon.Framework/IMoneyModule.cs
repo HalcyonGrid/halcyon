@@ -55,6 +55,9 @@ namespace Halcyon.Framework
         bool AmountCovered(UUID agentID, int amount);
         /// <summary>Charges the account in favour of the system account as one transfer. The transaction's number as a UUID; <see cref="UUID.Zero"/> when nothing was charged (the account does not cover it, the economy failed, or there was nothing to charge).</summary>
         UUID ApplyCharge(UUID agentID, int transCode, int transAmount, string transDesc);
+        /// <summary>Gives back a charge made in favour of the system account whose service was not delivered (an upload that could not be stored, a classified that could not be saved, a group that could not be created):
+        /// the amount moves from the system account to the agent, which is never refused for the system account's balance. True when the money went back.</summary>
+        bool RefundCharge(UUID agentID, int amount, string transDesc);
         string ObjectGiveMoney(UUID objectID, UUID fromID, UUID toID, int amount, out string reason);
         EconomyData GetEconomyData();
 

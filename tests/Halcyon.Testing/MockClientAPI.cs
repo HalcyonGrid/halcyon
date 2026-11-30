@@ -1516,8 +1516,12 @@ namespace Halcyon.Testing
         }
 
 
+        /// <summary>The balance replies sent to this client: the description of each, the balance and whether it was a success.</summary>
+        public List<(string Description, int Balance, bool Success)> MoneyBalances { get; } = new List<(string, int, bool)>();
+
         public void SendMoneyBalance(LibreMetaverse.UUID transaction, bool success, string description, int balance, LibreMetaverse.Packets.MoneyBalanceReplyPacket.TransactionInfoBlock transInfo)
         {
+            MoneyBalances.Add((description, balance, success));
         }
 
 
