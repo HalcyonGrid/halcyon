@@ -267,25 +267,28 @@ namespace Halcyon.Region.CoreModules.Avatar.Currency
 
             // The viewer notifies the user for most upload transactions, except for mesh uploads.
             // So if there's a client, notify them now.
-            IClientAPI client = LocateClientObject(agentID);
-            if (client != null)
+            AfterPayment("the mesh upload's notice", () =>
             {
-                TransactionInfoBlock transInfo = new TransactionInfoBlock();
-                transInfo.Amount = transAmount;
-                transInfo.TransactionType = transCode;
-                transInfo.SourceID = agentID;
-                transInfo.DestID = UUID.Zero;
-                transInfo.IsSourceGroup = false;
-                transInfo.IsDestGroup = false;
-                transInfo.ItemDescription = Util.StringToBytes256(transDesc);
+                IClientAPI client = LocateClientObject(agentID);
+                if (client != null)
+                {
+                    TransactionInfoBlock transInfo = new TransactionInfoBlock();
+                    transInfo.Amount = transAmount;
+                    transInfo.TransactionType = transCode;
+                    transInfo.SourceID = agentID;
+                    transInfo.DestID = UUID.Zero;
+                    transInfo.IsSourceGroup = false;
+                    transInfo.IsDestGroup = false;
+                    transInfo.ItemDescription = Util.StringToBytes256(transDesc);
 
-                string message;
-                if (String.IsNullOrEmpty(transDesc))
-                    message = "You paid " + CurrencySymbol + transAmount.ToString() + ".";
-                else
-                    message = "You paid " + CurrencySymbol + transAmount.ToString() + " for " + transDesc + ".";
-                SendMoneyBalanceTransaction(client, transID, true, message, transInfo);
-            }
+                    string message;
+                    if (String.IsNullOrEmpty(transDesc))
+                        message = "You paid " + CurrencySymbol + transAmount.ToString() + ".";
+                    else
+                        message = "You paid " + CurrencySymbol + transAmount.ToString() + " for " + transDesc + ".";
+                    SendMoneyBalanceTransaction(client, transID, true, message, transInfo);
+                }
+            });
             return true;
         }
 
@@ -437,12 +440,36 @@ namespace Halcyon.Region.CoreModules.Avatar.Currency
         /// Send the Balance to the viewer
         /// </summary>
         /// <param name="client">Client requesting information</param>
+        /// <remarks>
+        /// <b>Never throws</b> (handoff brief 117 review F1): it runs after money moved, and the balance is read on a new connection and the viewer's send can fail. A payment is made or it is not; an exception
+        /// here would turn a payment that was made into a failed purchase (a buyer charged and the parcel, the classified or the mesh not delivered, a script told of an error for money that moved).
+        /// A notification that could not be sent is logged at Warning, by the type of its exception only.
+        /// </remarks>
         private void SendMoneyBalanceTransaction(IClientAPI client, UUID transaction, bool success, string transactionDescription, TransactionInfoBlock transInfo)
         {
-            UUID avatarID = client.AgentId;
-            long avatarFunds = getCurrentBalance(avatarID);
-            // the viewer's balance is a signed 32-bit number
-            client.SendMoneyBalance(transaction, success, transactionDescription, (int)Math.Clamp(avatarFunds, int.MinValue, int.MaxValue), transInfo);
+            AfterPayment("the balance notification", () =>
+            {
+                UUID avatarID = client.AgentId;
+                long avatarFunds = getCurrentBalance(avatarID);
+                // the viewer's balance is a signed 32-bit number
+                client.SendMoneyBalance(transaction, success, transactionDescription, (int)Math.Clamp(avatarFunds, int.MinValue, int.MaxValue), transInfo);
+            });
+        }
+
+        /// <summary>
+        /// Runs something that follows a payment that was made (a message, a balance, an event for a script) so that it cannot undo it: whatever it throws is logged at Warning (the exception's type only: its text
+        /// can carry a statement and its values) and the caller goes on. Every step after a successful <see cref="Transfer"/> that is not itself the delivery runs through this.
+        /// </summary>
+        private void AfterPayment(string what, Action tell)
+        {
+            try
+            {
+                tell();
+            }
+            catch (Exception e)
+            {
+                m_log.WarnFormat("[CURRENCY]: {0} could not be sent after the payment was made: {1}", what, e.GetType().Name);
+            }
         }
 
         // Send a pure balance notification only.
@@ -658,37 +685,41 @@ namespace Halcyon.Region.CoreModules.Avatar.Currency
             string result = transID.GetULong().ToString();
             reason = String.Empty;
 
-            TransactionInfoBlock transInfo = new TransactionInfoBlock();
-            transInfo.Amount = amount;
-            transInfo.TransactionType = transType;
-            transInfo.SourceID = sourceAvatarID;
-            transInfo.DestID = destAvatarID;
-            transInfo.IsSourceGroup = false;
-            transInfo.IsDestGroup = false;
-            transInfo.ItemDescription = Util.StringToBytes256(objName);
+            // The money moved: the script is told so whatever the notices below do (it would pay again if it were told of an exception).
+            AfterPayment("the notices of a script's payment", () =>
+            {
+                TransactionInfoBlock transInfo = new TransactionInfoBlock();
+                transInfo.Amount = amount;
+                transInfo.TransactionType = transType;
+                transInfo.SourceID = sourceAvatarID;
+                transInfo.DestID = destAvatarID;
+                transInfo.IsSourceGroup = false;
+                transInfo.IsDestGroup = false;
+                transInfo.ItemDescription = Util.StringToBytes256(objName);
 
-            IClientAPI sourceAvatarClient = LocateClientObject(sourceAvatarID);
-            if (sourceAvatarClient == null)
-            {
-                // Just a quick catch for a null reference, just cause they can't be found doesn't
-                // mean the item can't pay out the money.
-            }
-            else
-            {
-                string sourceText = objName + " paid out " + CurrencySymbol + amount + " to " + resolveAgentName(destAvatarID);
-                SendMoneyBalanceTransaction(sourceAvatarClient, transID, true, sourceText, transInfo);
-            }
+                IClientAPI sourceAvatarClient = LocateClientObject(sourceAvatarID);
+                if (sourceAvatarClient == null)
+                {
+                    // Just a quick catch for a null reference, just cause they can't be found doesn't
+                    // mean the item can't pay out the money.
+                }
+                else
+                {
+                    string sourceText = objName + " paid out " + CurrencySymbol + amount + " to " + resolveAgentName(destAvatarID);
+                    SendMoneyBalanceTransaction(sourceAvatarClient, transID, true, sourceText, transInfo);
+                }
 
-            IClientAPI destAvatarClient = LocateClientObject(destAvatarID);
-            if(destAvatarClient == null)
-            {
-                // Quick catch due to scene issues, don't want to it to fall down if
-                // the destination avatar is not in the same scene list or online at all.
-            } else
-            {
-                string destText = "You were paid " + CurrencySymbol + amount + " by " + part.ParentGroup.Name;
-                SendMoneyBalanceTransaction(destAvatarClient, transID, true, destText, transInfo);
-            }
+                IClientAPI destAvatarClient = LocateClientObject(destAvatarID);
+                if(destAvatarClient == null)
+                {
+                    // Quick catch due to scene issues, don't want to it to fall down if
+                    // the destination avatar is not in the same scene list or online at all.
+                } else
+                {
+                    string destText = "You were paid " + CurrencySymbol + amount + " by " + part.ParentGroup.Name;
+                    SendMoneyBalanceTransaction(destAvatarClient, transID, true, destText, transInfo);
+                }
+            });
 
             return result;
         }
@@ -902,7 +933,7 @@ namespace Halcyon.Region.CoreModules.Avatar.Currency
             //if this is a scripted transaction let the script know money has changed hands
             if (transType == (int)MoneyTransactionType.PayObject)
             {
-                OnObjectPaid?.Invoke(e.receiver, sourceAvatarID, transAmount);
+                AfterPayment("the money event", () => OnObjectPaid?.Invoke(e.receiver, sourceAvatarID, transAmount));
             }
 
             SendMoneyBalanceTransaction(sourceAvatarClient, transID, true, sourceText, transInfo);
@@ -958,10 +989,13 @@ namespace Halcyon.Region.CoreModules.Avatar.Currency
             e.mIsAuthorized = true;
             SendMoneyBalance(remoteClient);   // send balance update
 
-            if (e.mOrigPrice == 0) // this is an initial classified charge.
-                remoteClient.SendAgentAlertMessage("You have paid " + CurrencySymbol + costToApply.ToString() + " for this classified ad.", false);
-            else  // this is an updated classified
-                remoteClient.SendAgentAlertMessage("You have paid an additional " + CurrencySymbol + costToApply.ToString() + " for this classified ad.", false);
+            AfterPayment("the classified's notice", () =>
+            {
+                if (e.mOrigPrice == 0) // this is an initial classified charge.
+                    remoteClient.SendAgentAlertMessage("You have paid " + CurrencySymbol + costToApply.ToString() + " for this classified ad.", false);
+                else  // this is an updated classified
+                    remoteClient.SendAgentAlertMessage("You have paid an additional " + CurrencySymbol + costToApply.ToString() + " for this classified ad.", false);
+            });
         }
 
         /// <summary>Hands a bought object, copy or contents to the buyer (<see cref="Scene.PerformObjectBuy"/>); tests: a delivery that fails.</summary>
@@ -1112,12 +1146,15 @@ namespace Halcyon.Region.CoreModules.Avatar.Currency
                     return;
                 }
             }
-            SendMoneyBalanceTransaction(sourceAvatarClient, transID, true, sourceAlertText, transInfo);
+            AfterPayment("the notices of a purchase", () =>
+            {
+                SendMoneyBalanceTransaction(sourceAvatarClient, transID, true, sourceAlertText, transInfo);
 
-            // the seller (not the object's new owner)
-            IClientAPI destAvatarClient = LocateClientObject(originalOwnerID);
-            if (destAvatarClient != null)
-                SendMoneyBalanceTransaction(destAvatarClient, transID, true, destAlertText, transInfo);
+                // the seller (not the object's new owner)
+                IClientAPI destAvatarClient = LocateClientObject(originalOwnerID);
+                if (destAvatarClient != null)
+                    SendMoneyBalanceTransaction(destAvatarClient, transID, true, destAlertText, transInfo);
+            });
         }
 
         /// <summary>
@@ -1131,12 +1168,12 @@ namespace Halcyon.Region.CoreModules.Avatar.Currency
             if (back.Paid)
             {
                 m_log.ErrorFormat("[CURRENCY]: object {0} was charged to {1} (transaction {2}) and could not be delivered; the payment was refunded (transaction {3})", objectId, buyer.AgentId, charge.Number, back.Number);
-                buyer.SendAgentAlertMessage("The purchase could not be completed. Your payment of " + CurrencySymbol + price + " has been refunded.", false);
+                AfterPayment("the refund notice", () => buyer.SendAgentAlertMessage("The purchase could not be completed. Your payment of " + CurrencySymbol + price + " has been refunded.", false));
             }
             else
             {
                 m_log.ErrorFormat("[CURRENCY]: object {0} was charged to {1} (transaction {2}), could not be delivered, and the refund of {3} FAILED ({4}): put it right by hand", objectId, buyer.AgentId, charge.Number, price, back.Outcome);
-                buyer.SendAgentAlertMessage("The purchase could not be completed and your payment could not be refunded. Please report this to the grid operator (transaction " + charge.Number + ").", false);
+                AfterPayment("the failed-refund notice", () => buyer.SendAgentAlertMessage("The purchase could not be completed and your payment could not be refunded. Please report this to the grid operator (transaction " + charge.Number + ").", false));
             }
             SendMoneyBalance(buyer);
         }
@@ -1241,20 +1278,24 @@ namespace Halcyon.Region.CoreModules.Avatar.Currency
                 transInfo.IsDestGroup = false;
             }
 
-            if (sourceClient != null)
+            // The parcel is charged for: its notices cannot stop it changing hands (the land module acts on amountDebited, after this handler returns).
+            AfterPayment("the notices of a parcel purchase", () =>
             {
-                string destName = resolveAgentName(destClientID);
-                if (String.IsNullOrEmpty(destName)) destName = "a group (or unknown user)";
-                string sourceText = "You paid " + CurrencySymbol + transAmount + " to " + destName + " for a parcel of land.";
-                SendMoneyBalanceTransaction(sourceClient, transID, true, sourceText, transInfo);
-            }
-            if (destClient != null)
-            {
-                string destName = resolveAgentName(sourceClientID);
-                if (String.IsNullOrEmpty(destName)) destName = "a group (or unknown user)";
-                string destText = "You were paid " + CurrencySymbol + transAmount + " by " + destName + " for a parcel of land.";
-                SendMoneyBalanceTransaction(destClient, transID, true, destText, transInfo);
-            }
+                if (sourceClient != null)
+                {
+                    string destName = resolveAgentName(destClientID);
+                    if (String.IsNullOrEmpty(destName)) destName = "a group (or unknown user)";
+                    string sourceText = "You paid " + CurrencySymbol + transAmount + " to " + destName + " for a parcel of land.";
+                    SendMoneyBalanceTransaction(sourceClient, transID, true, sourceText, transInfo);
+                }
+                if (destClient != null)
+                {
+                    string destName = resolveAgentName(sourceClientID);
+                    if (String.IsNullOrEmpty(destName)) destName = "a group (or unknown user)";
+                    string destText = "You were paid " + CurrencySymbol + transAmount + " by " + destName + " for a parcel of land.";
+                    SendMoneyBalanceTransaction(destClient, transID, true, destText, transInfo);
+                }
+            });
         }
 
         public bool AmountCovered(UUID agentID, int amount)
