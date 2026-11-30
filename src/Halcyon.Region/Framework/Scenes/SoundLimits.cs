@@ -20,6 +20,15 @@ namespace Halcyon.Region.Framework.Scenes
         /// </summary>
         public const float MaxRadius = 1024.0f;
 
+        /// <summary>
+        /// What a stored or loaded value is made of: a number that is NaN or infinite is <paramref name="fallback"/>, any other is kept exactly as it is. A stored form is a contract (AGENTS.md rule 5):
+        /// a value that an older build wrote and that is a number is read back and written back unchanged, so the range is held where a script sets a value, not where a store loads one.
+        /// </summary>
+        public static float FiniteOr(float value, float fallback)
+        {
+            return float.IsFinite(value) ? value : fallback;
+        }
+
         /// <summary>A volume as a viewer may be sent it and a prim may keep it: 0 to 1, and a value that is not a number or is infinite is 0 (silence), not full volume.</summary>
         public static float Volume(float volume)
         {

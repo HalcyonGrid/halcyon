@@ -63,7 +63,7 @@ namespace Halcyon.Scripting
 
         private static void SetSoundRadius(SceneObjectPart part, float radius)
         {
-            part.SoundRadius = radius;
+            part.SoundRadius = SoundLimits.Radius(radius);
             part.ScheduleFullUpdate(PrimUpdateFlags.Sound);
         }
 

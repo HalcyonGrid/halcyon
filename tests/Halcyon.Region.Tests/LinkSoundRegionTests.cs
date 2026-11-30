@@ -229,7 +229,7 @@ namespace Halcyon.Region.Tests
         // ---- a volume or radius that is not a number is never stored or loaded (security review, 2026-11-30)
 
         [Test]
-        public void APartsSoundValuesAreMadeSafeWhereverTheyAreSet()
+        public void APartsSoundValuesThatAreNotNumbersAreMadeSafeWhereverTheyAreSetAndNumbersAreKept()
         {
             SceneObjectPart part = SceneUtil.RandomSOP("Root", 1);
 
@@ -240,15 +240,21 @@ namespace Halcyon.Region.Tests
             Assert.That(part.CollisionSoundVolume, Is.EqualTo(0f));
             Assert.That(part.SoundRadius, Is.EqualTo(20f), "the default");
 
-            part.SoundGain = 9f;
-            part.CollisionSoundVolume = -1f;
-            part.SoundRadius = -5f;
-            Assert.That(part.SoundGain, Is.EqualTo(1f));
-            Assert.That(part.CollisionSoundVolume, Is.EqualTo(0f));
-            Assert.That(part.SoundRadius, Is.EqualTo(0f));
+            // a stored number is read back as it was written (a stored form is a contract); the range is held where a script sets a value
+            part.SoundGain = 3.4f;
+            part.CollisionSoundVolume = 2f;
+            part.SoundRadius = 5000f;
+            Assert.That(part.SoundGain, Is.EqualTo(3.4f));
+            Assert.That(part.CollisionSoundVolume, Is.EqualTo(2f));
+            Assert.That(part.SoundRadius, Is.EqualTo(5000f));
 
-            part.SoundRadius = 1e30f;
-            Assert.That(part.SoundRadius, Is.EqualTo(SoundLimits.MaxRadius));
+            Assert.That(SoundLimits.Volume(9f), Is.EqualTo(1f));
+            Assert.That(SoundLimits.Volume(-1f), Is.EqualTo(0f));
+            Assert.That(SoundLimits.Volume(double.NaN), Is.EqualTo(0f));
+            Assert.That(SoundLimits.Volume(2.0), Is.EqualTo(1f));
+            Assert.That(SoundLimits.Radius(-5f), Is.EqualTo(0f));
+            Assert.That(SoundLimits.Radius(1e30f), Is.EqualTo(SoundLimits.MaxRadius));
+            Assert.That(SoundLimits.Radius(float.NaN), Is.EqualTo(SoundLimits.DefaultRadius));
         }
 
         [Test]

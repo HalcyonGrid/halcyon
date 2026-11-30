@@ -213,18 +213,18 @@ namespace Halcyon.Region.Framework.Scenes
         private float m_soundGain;
         private float m_soundRadius = SoundLimits.DefaultRadius;   // default sound radius from LSLSystemAPI.cs (moved here).
 
-        /// <summary>The volume of the kept sound, 0 to 1: what is set, loaded or deserialized is made safe (<see cref="SoundLimits.Volume(float)"/>), so a NaN is never stored.</summary>
+        /// <summary>The volume of the kept sound. A script's value is held to 0 to 1 before it gets here (<see cref="SoundLimits.Volume(float)"/>); what is loaded or deserialized is kept as it is unless it is not a number, which is 0 (<see cref="SoundLimits.FiniteOr"/>), so a NaN is never stored.</summary>
         public float SoundGain
         {
             get { return m_soundGain; }
-            set { m_soundGain = SoundLimits.Volume(value); }
+            set { m_soundGain = SoundLimits.FiniteOr(value, 0.0f); }
         }
 
-        /// <summary>The sound's cutoff radius in metres (<see cref="SoundLimits.Radius"/>): a value that is not a number is the default, a negative one 0, a huge one the cap.</summary>
+        /// <summary>The sound's cutoff radius in metres. A script's value is held to the range (<see cref="SoundLimits.Radius"/>) before it gets here; what is loaded is kept as it is unless it is not a number, which is the default.</summary>
         public float SoundRadius
         {
             get { return m_soundRadius; }
-            set { m_soundRadius = SoundLimits.Radius(value); }
+            set { m_soundRadius = SoundLimits.FiniteOr(value, SoundLimits.DefaultRadius); }
         }
 
         [XmlIgnore]
@@ -1905,7 +1905,7 @@ namespace Halcyon.Region.Framework.Scenes
         public float CollisionSoundVolume
         {
             get { return m_collisionSoundVolume; }
-            set { m_collisionSoundVolume = SoundLimits.Volume(value); }
+            set { m_collisionSoundVolume = SoundLimits.FiniteOr(value, 0.0f); }
         }
 
         #endregion Public Properties with only Get
