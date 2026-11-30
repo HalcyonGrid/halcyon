@@ -124,7 +124,6 @@ asset 44928d3b-c6de-5c5f-8d76-7c349e8cf782 type 56 file halcyon-day.llsd
 asset 4726f13e-bd07-f2fb-feb0-bfa2ac58ab61 type 0 file 4726f13e-bd07-f2fb-feb0-bfa2ac58ab61.j2c
 asset 4bb6fa4d-1cd2-498a-a84c-95c1a0e745a7 type 13 file base_eyes.dat
 asset 4c8c3c77-de8d-bde2-b9b8-32635e0fd4a6 type 1 file OSSndClick.ogg
-asset 513448de-c4fb-55a6-8207-0588766a03f2 type 56 file halcyon-day.llsd
 asset 52cc6bb6-2ee5-e632-d3ad-50197b1dcb8a type 0 file FALLBACK_BAKED_EYES_32X32.j2k
 asset 53339f20-1811-f774-0768-0989f5e57df2 type 20 file bouncy_ball_left.dat
 asset 54d6962d-b394-11dc-8314-0800200c9a66 type 10 file llAllowInventoryDrop.lsl
@@ -167,7 +166,6 @@ asset 77c41e39-38f9-f75a-024e-585989bbabbb type 13 file base_skin.dat
 asset 79504bf5-c3ec-0763-6563-d843de66d0a1 type 0 file 79504bf5-c3ec-0763-6563-d843de66d0a1.j2c
 asset 7a2b3a4a-53c2-53ac-5716-aac7d743c020 type 0 file 7a2b3a4a-53c2-53ac-5716-aac7d743c020.j2c
 asset 7aff2265-d05b-8b72-63c7-dbf96dc2f21f type 1 file OSSndPieMenuSliceHighlight.ogg
-asset 7b3a4999-6a36-5378-879c-a5bf2557841f type 56 file clear-day-sky.llsd
 asset 7c0cf89b-44b1-1ce2-dd74-07102a98ac2a type 0 file 7c0cf89b-44b1-1ce2-dd74-07102a98ac2a.j2c
 asset 7ca39b4c-bd19-4699-aff7-f93fd03d3e7b type 0 file femalehair.jp2
 asset 7ceba3f1-b1a0-11dc-8314-0800200c9a66 type 10 file llAddToLandBanList.lsl
@@ -202,7 +200,6 @@ asset a35f44fc-4aff-56f3-b3cb-a318ae4fe772 type 5 file starter_shirt.dat
 asset a6162133-724b-54df-a12f-51cd070ad6f3 type 0 file a6162133-724b-54df-a12f-51cd070ad6f3.j2c
 asset a85ac674-cb75-4af6-9499-df7c5aaf7a28 type 0 file a85ac674-cb75-4af6-9499-df7c5aaf7a28.j2c
 asset abb783e6-3e93-26c0-248a-247666855da3 type 0 file Terrain Grass-abb783e6-3e93-26c0-248a-247666855da3.texture
-asset ac0087d7-7494-56c7-87c9-fa57a060731d type 0 file cloud-noise.j2c
 asset ae2de45c-d252-50b8-5c6e-19f39ce79317 type 0 file FALLBACK_BAKED_UPPER_32X32.j2k
 asset ae874d1a-93ef-54fb-5fd3-eb0cb156afc0 type 0 file ae874d1a-93ef-54fb-5fd3-eb0cb156afc0.j2c
 asset b22af34d-740a-286f-f20a-e0818d91735e type 20 file give_and_handshake.dat
@@ -269,6 +266,7 @@ asset be7295c0-a158-11e1-b3dd-0807205c9a66 type 1 file snd_TerrainPlastic.ogg
 asset be7295c0-a158-11e1-b3dd-0807206c9a66 type 1 file snd_TerrainRubber.ogg
 asset be7b9b16-5c88-2862-2d20-ec4b939d6a8e type 20 file bouncy_ball_walk.dat
 asset beb169c7-11ea-fff2-efe5-0f24dc881df2 type 0 file Terrain Rock-beb169c7-11ea-fff2-efe5-0f24dc881df2.texture
+asset bfe42f67-c0de-5b06-8798-fc4860a6d3b2 type 0 file cloud-noise.j2c
 asset c1f334fb-a5be-8fe7-22b3-29631c21cf0b type 1 file OSSndPieMenuSliceHighlight.ogg
 asset c228d1cf-4b5d-4ba8-84f4-899a0796aa97 type 0 file default_avatar.jp2
 asset c46226b4-0e43-5a56-9708-d27ca1df3292 type 56 file preset-midday.llsd

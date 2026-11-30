@@ -6,8 +6,8 @@ namespace Halcyon.Framework
 {
     /// <summary>
     /// The ids of Halcyon's default sky, water and day cycle, the settings assets a new settings item names (handoff brief 16, docs/environment.md). The assets themselves are made by
-    /// <c>DefaultEnvironments</c> in the region project and shipped in <c>bin/assets/EnvironmentPresetsAssetSet</c> (version 2; the first release's two are still in <c>EnvironmentAssetSet</c>); a test there fails if these ids and that code's ever differ. The ids never change once
-    /// shipped. The inventory service, which cannot see the region project, creates a settings item with them.
+    /// <c>DefaultEnvironments</c> in the region project and shipped in <c>bin/assets/EnvironmentPresetsAssetSet</c> (the sky and the day cycle) and <c>bin/assets/EnvironmentAssetSet</c> (the water); a test there fails if these ids and that code's ever differ. The ids never change once
+    /// a release holds them. The inventory service, which cannot see the region project, creates a settings item with them.
     /// </summary>
     public static class DefaultSettingsAssets
     {

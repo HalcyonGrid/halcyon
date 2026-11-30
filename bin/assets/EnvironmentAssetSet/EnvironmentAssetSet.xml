@@ -1,28 +1,13 @@
 <Nini>
   <!--
-    Halcyon's default environments: a clear daytime sky, a calm water and a day cycle of one 24-hour day (docs/environment.md), as settings assets (asset type 56).
-    THE FIRST RELEASE'S SKY AND DAY CYCLE ARE FROZEN as they shipped: their clouds are a texture that is a picture of one cloud (a viewer draws it as hard-edged blobs), but items and stored
-    environments name them and an asset store never replaces an asset, so they stay. The current sky and day cycle are version 2, in bin/assets/EnvironmentPresetsAssetSet. The water is unchanged and is
-    still generated from src/Halcyon.Region/CoreModules/World/Environment/DefaultEnvironments.cs by the test DefaultEnvironmentsTests (HALCYON_UPDATE_ENVIRONMENT_ASSETS=1 rewrites it).
-    The asset ids are fixed: they are made from a name inside a namespace and never change once shipped (an asset store never replaces an asset: a changed
-    default takes a new name, and so a new id).
+    Halcyon's default water: a calm, clear sea (docs/environment.md), as a settings asset (asset type 56). The default sky and day cycle are in bin/assets/EnvironmentPresetsAssetSet.
+    The water file is generated from src/Halcyon.Region/CoreModules/World/Environment/DefaultEnvironments.cs by the test DefaultEnvironmentsTests (HALCYON_UPDATE_ENVIRONMENT_ASSETS=1 rewrites it).
+    The asset id is fixed: it is made from a name inside a namespace and never changes once a release holds it (an asset store never replaces an asset: a changed default of a release takes a new name, and so a new id).
   -->
-  <Section Name="Halcyon Clear Day">
-    <Key Name="assetID" Value="7b3a4999-6a36-5378-879c-a5bf2557841f"/>
-    <Key Name="name" Value="Halcyon Clear Day"/>
-    <Key Name="assetType" Value="56"/>
-    <Key Name="fileName" Value="clear-day-sky.llsd"/>
-  </Section>
   <Section Name="Halcyon Calm Water">
     <Key Name="assetID" Value="bba468d9-d840-557b-825f-eba336ecb704"/>
     <Key Name="name" Value="Halcyon Calm Water"/>
     <Key Name="assetType" Value="56"/>
     <Key Name="fileName" Value="calm-water.llsd"/>
-  </Section>
-  <Section Name="Halcyon Day">
-    <Key Name="assetID" Value="513448de-c4fb-55a6-8207-0588766a03f2"/>
-    <Key Name="name" Value="Halcyon Day"/>
-    <Key Name="assetType" Value="56"/>
-    <Key Name="fileName" Value="halcyon-day.llsd"/>
   </Section>
 </Nini>

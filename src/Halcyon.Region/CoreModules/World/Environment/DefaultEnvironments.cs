@@ -11,22 +11,14 @@ namespace Halcyon.Region.CoreModules.World.LightShare
     /// <summary>
     /// Halcyon's own default environments (handoff brief 16 item 4): a clear daytime sky, a calm water and a day cycle of one 24-hour day, written from the documented structure of a
     /// settings asset (docs/environment.md) with values chosen here, not taken from a viewer or from Second Life. They are shipped as assets of type 56 in
-    /// <c>bin/assets/EnvironmentAssetSet</c> and in the library, with the fixed ids below, which never change once shipped (a changed asset takes a new id, as the asset store never
-    /// replaces one); a test generates the files from this code and fails when they differ. A region that has no environment of its own answers with the day cycle, and a new settings item
+    /// <c>bin/assets/EnvironmentPresetsAssetSet</c> (the sky and the day cycle) and <c>bin/assets/EnvironmentAssetSet</c> (the water) and in the library, with the fixed ids below, which never change once a release holds them (a changed
+    /// asset of a release takes a new id, as the asset store never replaces one; code that no release holds is changed in place, AGENTS.md rule 16); a test generates the files from this code and fails when they differ. A region that has no environment of its own answers with the day cycle, and a new settings item
     /// a viewer asks the simulator to make (a null transaction id) is given the asset of its kind.
     /// </summary>
     public static class DefaultEnvironments
     {
         /// <summary>The namespace of the ids: they are version 5 UUIDs of a name inside it, so they are the same in every grid and every build.</summary>
         private static readonly Guid IdNamespace = new Guid("c1d6f7a0-3a52-5b0e-9d6c-4e0a1f2b7c93");
-
-        /// <summary>
-        /// The first release's sky and day cycle (version 1): their cloud texture is a picture of one cloud, not a seamless noise, and a viewer draws it as hard-edged blobs in a repeating pattern. The files
-        /// are kept as they shipped (<c>bin/assets/EnvironmentAssetSet</c>) because items and stored environments name them, and an asset store never replaces an asset; the defaults are the
-        /// version 2 assets below, in <c>bin/assets/EnvironmentPresetsAssetSet</c>.
-        /// </summary>
-        public static readonly UUID SkyAssetIdV1 = AssetId("sky:clear-day:1");
-        public static readonly UUID DayCycleAssetIdV1 = AssetId("daycycle:halcyon-day:1");
 
         public static readonly UUID SkyAssetId = AssetId("sky:clear-day:2");
         public static readonly UUID WaterAssetId = AssetId("water:calm:1");
@@ -40,7 +32,7 @@ namespace Halcyon.Region.CoreModules.World.LightShare
         public static readonly UUID BloomTexture = AssetId("texture:star-bloom:1");
         public static readonly UUID HaloTexture = AssetId("texture:halo:1");
         public static readonly UUID RainbowTexture = AssetId("texture:rainbow:1");
-        public static readonly UUID CloudTexture = AssetId("texture:cloud-noise:2");
+        public static readonly UUID CloudTexture = AssetId("texture:cloud-noise");
 
         public static readonly UUID MoonTexture = new UUID("ec4b9f0b-d008-45c6-96a4-01dd947ac621");
         public static readonly UUID WaterNormalMap = AssetId("texture:water-normal:1");
@@ -57,10 +49,10 @@ namespace Halcyon.Region.CoreModules.World.LightShare
             }
         }
 
-        /// <summary>True for the id of one of the shipped defaults (library assets any agent may use): the three current ones and the two of the first release.</summary>
+        /// <summary>True for the id of one of the shipped defaults (library assets any agent may use): the sky, the water and the day cycle.</summary>
         public static bool IsDefaultAsset(UUID id)
         {
-            return id == SkyAssetId || id == WaterAssetId || id == DayCycleAssetId || id == SkyAssetIdV1 || id == DayCycleAssetIdV1;
+            return id == SkyAssetId || id == WaterAssetId || id == DayCycleAssetId;
         }
 
         public static string AssetNameOf(SettingsKind kind)
@@ -73,7 +65,7 @@ namespace Halcyon.Region.CoreModules.World.LightShare
             }
         }
 
-        /// <summary>The checked-in file name of the default of a kind, in <c>bin/assets/EnvironmentAssetSet</c>.</summary>
+        /// <summary>The checked-in file name of the default of a kind, in <c>bin/assets/EnvironmentPresetsAssetSet</c> (the sky and the day cycle) or <c>bin/assets/EnvironmentAssetSet</c> (the water).</summary>
         public static string FileNameOf(SettingsKind kind)
         {
             switch (kind)

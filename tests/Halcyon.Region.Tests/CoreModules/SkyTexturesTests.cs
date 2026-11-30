@@ -354,8 +354,8 @@ namespace Halcyon.Region.Tests.CoreModules
         [Test]
         public void TheFirstReleasesCloudAndMoonImagesAreReplacedByHalcyonsOwnUnderTheSameIds()
         {
-            // The first release's sky and day cycle (a grid that stored them keeps them, and they named it) name a cloud picture and a moon picture of no recorded origin by ids that stay; the files under those ids are now
-            // Halcyon's own, so that a new grid never holds the old pictures and a stored version 1 environment shows soft clouds and the two moons.
+            // 0.9.45's sky named a cloud picture and a moon picture of no recorded origin by ids that stay (the login response names them for legacy viewers); the files under those ids are now
+            // Halcyon's own, so that a new grid never holds the old pictures.
             if (Updating)
             {
                 foreach (string set in new[] { "TexturesAssetSet", "HalcyonAssetSet" })
@@ -378,7 +378,7 @@ namespace Halcyon.Region.Tests.CoreModules
             Assert.That(cloud.GetString("fileName", ""), Is.EqualTo("cloud.jp2"));
             Assert.That(moon.GetString("fileName", ""), Is.EqualTo("moon.jp2"));
 
-            // The noise under the first release's cloud id is seamless (a grid that stored the first release's skies still names that id).
+            // The noise under 0.9.45's cloud id is seamless.
             using (SKBitmap noise = J2K.Decode(File.ReadAllBytes(Path.Combine(Assets(), "TexturesAssetSet", "cloud.jp2"))))
             {
                 Assert.That(noise.Width, Is.EqualTo(512));
