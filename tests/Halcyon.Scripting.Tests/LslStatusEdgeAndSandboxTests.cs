@@ -1,7 +1,9 @@
 using System.Threading;
 using Halcyon.Framework;
 using Halcyon.Phlox.VM;
+using Halcyon.Region.Framework.Interfaces;
 using Halcyon.Region.Framework.Scenes;
+using NSubstitute;
 using LibreMetaverse;
 using NUnit.Framework;
 
@@ -14,6 +16,27 @@ namespace Halcyon.Scripting.Tests
     [TestFixture]
     public class LslStatusEdgeAndSandboxTests : LslLinksetFixture
     {
+        [OneTimeSetUp]
+        public void StartThePool()
+        {
+            // An object's return runs on the simulator's pool (FireAndForget); a unit test has none until it starts one.
+            try { Util.InitThreadPool(Util.PoolSelection.Default, 4); }
+            catch (System.InvalidOperationException) { }
+        }
+
+        [SetUp]
+        public void LandSetUp()
+        {
+            // A move is refused where there is no parcel; the harness scene has no land, so the parcel is a stand-in that is everywhere.
+            ILandObject parcel = Substitute.For<ILandObject>();
+            parcel.landData.Returns(new LandData { SimwidePrims = 0 });
+            parcel.getSimulatorMaxPrimCount(Arg.Any<ILandObject>()).Returns(100000);
+            ILandChannel land = Substitute.For<ILandChannel>();
+            land.GetLandObject(Arg.Any<float>(), Arg.Any<float>()).Returns(parcel);
+            land.GetLandObject(Arg.Any<int>(), Arg.Any<int>()).Returns(parcel);
+            World.LandChannel = land;
+        }
+
         private string ReadStatus(SceneObjectPart prim, string constants)
         {
             string source = "string r; default { state_entry() { ";

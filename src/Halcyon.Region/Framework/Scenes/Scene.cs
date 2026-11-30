@@ -3040,6 +3040,7 @@ namespace Halcyon.Region.Framework.Scenes
                     grp.ForcePositionInRegion();
                     CheckIsOffworld(grp);
                     CheckDieAtEdge(grp);
+                    CheckReturnAtEdge(grp);
 
                     grp.CrossingFailure();
 
@@ -3095,6 +3096,39 @@ namespace Halcyon.Region.Framework.Scenes
                 }
                 return;
             }
+        }
+
+        /// <summary>
+        /// STATUS_RETURN_AT_EDGE: an object that has gone off the edge of the world is returned to its owner, through the same <see cref="returnObjects(SceneObjectGroup[], string)"/> the off-world return of
+        /// <see cref="CheckIsOffworld"/> uses, and to no one else (an object is returned to the owner it has, never to the owner of the script, the region or whoever was riding it). DIE_AT_EDGE comes first (it is
+        /// "delete and do not return"). A temporary object has no inventory to go to and is deleted, as off world. An attachment never reaches an edge. Once per object: a body pushed against the edge on every
+        /// frame is returned once. The return runs on the pool: the call may come from the physics thread, and returning an object with a rider waits for that thread.
+        /// </summary>
+        public void CheckReturnAtEdge(SceneObjectGroup grp)
+        {
+            if (grp == null || grp.IsDeleted || grp.IsAttachment || grp.IsBeingDerezzed)
+                return;
+            if ((grp.RootPart.Flags & PrimFlags.ReturnAtEdge) == 0)
+                return;
+            if (!grp.TakeReturnAtEdgeTurn())
+                return;
+
+            Util.FireAndForget((object state) =>
+            {
+                try
+                {
+                    if (grp.IsDeleted)
+                        return;
+                    if (grp.RootPart.IsTemporary || IsBadUser(grp.OwnerID))
+                        DeleteSceneObject(grp, false);
+                    else
+                        returnObjects(new SceneObjectGroup[] { grp }, "object went off world");
+                }
+                catch (Exception e)
+                {
+                    m_log.ErrorFormat("[SCENE]: exception when trying to return a RETURN_AT_EDGE object: {0}", e);
+                }
+            });
         }
 
         public void CheckIsOffworld(SceneObjectGroup grp)

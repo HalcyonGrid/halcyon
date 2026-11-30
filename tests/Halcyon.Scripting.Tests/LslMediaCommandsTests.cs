@@ -132,11 +132,11 @@ namespace Halcyon.Scripting.Tests
             World.RegisterModuleInterface<IMoapModule>(moap);
             LSLSystemAPI api = Api();
 
-            Assert.That(api.llSetPrimMediaParams(0, new LSLList(new object[] { ScriptBaseClass.PRIM_MEDIA_ALT_IMAGE_ENABLE, 1 })), Is.EqualTo(ScriptBaseClass.LSL_STATUS_OK));
-            Assert.That(api.llGetPrimMediaParams(0, new LSLList(new object[] { ScriptBaseClass.PRIM_MEDIA_ALT_IMAGE_ENABLE })).Data.Single(), Is.EqualTo(1));
+            Assert.That(api.llSetPrimMediaParams(0, new LSLList(new object[] { ScriptBaseClass.PRIM_MEDIA_ALT_IMAGE_ENABLE, 1 })), Is.EqualTo((int)ScriptBaseClass.LSL_STATUS_OK));
+            Assert.That(api.llGetPrimMediaParams(0, new LSLList(new object[] { ScriptBaseClass.PRIM_MEDIA_ALT_IMAGE_ENABLE })).Data.Single().ToString(), Is.EqualTo("1"));
 
             api.llSetPrimMediaParams(0, new LSLList(new object[] { ScriptBaseClass.PRIM_MEDIA_ALT_IMAGE_ENABLE, 0 }));
-            Assert.That(api.llGetPrimMediaParams(0, new LSLList(new object[] { ScriptBaseClass.PRIM_MEDIA_ALT_IMAGE_ENABLE })).Data.Single(), Is.EqualTo(0));
+            Assert.That(api.llGetPrimMediaParams(0, new LSLList(new object[] { ScriptBaseClass.PRIM_MEDIA_ALT_IMAGE_ENABLE })).Data.Single().ToString(), Is.EqualTo("0"));
             Assert.That(Shouted(Say.Debug), Is.False);
         }
     }

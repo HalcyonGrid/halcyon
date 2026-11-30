@@ -5,9 +5,11 @@ using System.Net;
 using System.Reflection;
 using System.Threading;
 using Halcyon.Framework;
+using Halcyon.Region.Framework.Interfaces;
 using Halcyon.Region.Framework.Scenes;
 using Halcyon.Testing;
 using LibreMetaverse;
+using NSubstitute;
 using NUnit.Framework;
 
 namespace Halcyon.Region.Tests
@@ -37,6 +39,14 @@ namespace Halcyon.Region.Tests
         public void SetUp()
         {
             m_scene = SceneHelper.CreateFullScene(19351, 1000, 1000);
+            // A move is refused where there is no parcel and the harness scene has no land: a stand-in parcel that is everywhere.
+            ILandObject parcel = Substitute.For<ILandObject>();
+            parcel.landData.Returns(new LandData { SimwidePrims = 0 });
+            parcel.getSimulatorMaxPrimCount(Arg.Any<ILandObject>()).Returns(100000);
+            ILandChannel land = Substitute.For<ILandChannel>();
+            land.GetLandObject(Arg.Any<float>(), Arg.Any<float>()).Returns(parcel);
+            land.GetLandObject(Arg.Any<int>(), Arg.Any<int>()).Returns(parcel);
+            m_scene.LandChannel = land;
             m_begun = 0;
             m_scene.EventManager.OnGroupBeginInTransit += group => Interlocked.Increment(ref m_begun);
         }

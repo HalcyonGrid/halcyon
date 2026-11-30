@@ -488,6 +488,8 @@ namespace Halcyon.Region.CoreModules.Avatar.Currency
             SendMoneyBalanceTransaction(client, UUID.Zero, true, String.Empty, null);
         }
 
+        private readonly object m_objectPayLock = new object();
+
         // Returns the transaction ID that shows up in the transaction history.
         public string ObjectGiveMoney(UUID objectID, UUID sourceAvatarID, UUID destAvatarID, int amount, out string reason)
         {
@@ -495,6 +497,14 @@ namespace Halcyon.Region.CoreModules.Avatar.Currency
             if (amount <= 0)
             {
                 reason = "INVALID_AMOUNT";
+                return String.Empty;
+            }
+
+            if (_connFactory == null)
+            {
+                // No economy database: no balances are kept and nothing can be recorded, so nothing can be paid (a MinDebugMoney balance is a balance of nothing: the payment
+                // would "succeed" and no money would move).
+                reason = "SERVICE_ERROR";
                 return String.Empty;
             }
 
@@ -515,17 +525,30 @@ namespace Halcyon.Region.CoreModules.Avatar.Currency
                 part.ParentGroup.Scene.RegionInfo.RegionName, posx, posy, posz);
             int transType = (int)MoneyTransactionType.ObjectPays;
 
-            if (amount > 0)
-            {   // allow users with negative balances to buy freebies
-                int sourceAvatarFunds = getCurrentBalance(sourceAvatarID);
-                if (sourceAvatarFunds < amount)
-                {
-                    reason = "LINDENDOLLAR_INSUFFICIENTFUNDS";
-                    return String.Empty;
+            UUID transID;
+            // The balance is read and the money moved in one step: two scripts of one owner paying at once cannot both see the same balance and both pay it.
+            lock (m_objectPayLock)
+            {
+                if (amount > 0)
+                {   // allow users with negative balances to buy freebies
+                    int sourceAvatarFunds = getCurrentBalance(sourceAvatarID);
+                    if (sourceAvatarFunds < amount)
+                    {
+                        reason = "LINDENDOLLAR_INSUFFICIENTFUNDS";
+                        return String.Empty;
+                    }
                 }
+
+                transID = doMoneyTransfer(sourceAvatarID, destAvatarID, amount, transType, description);
             }
 
-            UUID transID = doMoneyTransfer(sourceAvatarID, destAvatarID, amount, transType, description);
+            if (transID == UUID.Zero)
+            {
+                // The ledger refused (no such avatar to pay, or to pay from): nothing moved, and it is not the success "0" it used to be taken for.
+                reason = "INVALID_DESTINATION";
+                return String.Empty;
+            }
+
             // the transID UUID is actually a ulong stored in a UUID.
             string result = transID.GetULong().ToString();
             reason = String.Empty;
