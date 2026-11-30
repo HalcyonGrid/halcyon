@@ -8,5 +8,5 @@ Numbers are local to this series, which has no gaps. Cite a record from anywhere
 | --- | --- | --- | --- |
 | 0001 | [System.Text.Json replaces LitJson for the LSL JSON functions, and the odd results go with it](0001-system-text-json-for-lsl-json.md) | Accepted | 2026-11-14 |
 | 0002 | [`iwStringCodec` AES becomes authenticated encryption; old ciphertext stays readable](0002-authenticated-encryption-for-iwstringcodec-aes.md) | Implemented 2026-11-16, amended the same day (version marker is the suffix `:HAL2`) | 2026-11-16 |
-| 0003 | [Linkset data: a store per linkset, kept with its root in one compact format, travelling with the object](0003-linkset-data.md) | Implemented (built and reviewed 2026-11-29; MySQL integration tests green) | 2026-11-29 |
-| 0004 | [Rez origin: the rezzer's key and the start string, kept with the group](0004-rez-origin.md) | Accepted 2026-11-29 (owner: the runtime-only item id is accepted for 10.0); implemented and reviewed; MySQL integration tests are the controller's | 2026-11-29 |
+| 0003 | [Linkset data: a store per linkset, kept with its root in one compact format, travelling with the object](0003-linkset-data.md) | Accepted (and implemented: built and reviewed 2026-11-29; MySQL integration tests green) | 2026-11-29 |
+| 0004 | [Rez origin: the rezzer's key and the start string, kept with the group](0004-rez-origin.md) | Accepted 2026-11-29 (owner: the runtime-only item id is accepted for 10.0); implemented and reviewed; the MySQL integration tests are run on the release candidate | 2026-11-29 |
