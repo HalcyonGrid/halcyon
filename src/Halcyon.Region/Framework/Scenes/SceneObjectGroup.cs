@@ -192,6 +192,14 @@ namespace Halcyon.Region.Framework.Scenes
         // The linkset's key-value store (handoff brief 105 batch S2-1, ADR scripting/0003): the group's, kept with its root wherever a form is per prim.
         private LinksetData m_linksetData = new LinksetData();
 
+        private SoundRateLimit m_soundRate;
+
+        /// <summary>The sound throttle of this object (a linkset): made on its first sound, and gone with the object.</summary>
+        internal SoundRateLimit SoundRate
+        {
+            get { return m_soundRate ?? Interlocked.CompareExchange(ref m_soundRate, new SoundRateLimit(), null) ?? m_soundRate; }
+        }
+
         // How the group was rezzed (handoff brief 105 batch S1-4): the key of the object or avatar that rezzed it and the start string a script gave it. Held per group (the root's), stored with it.
         private UUID m_rezzerId = UUID.Zero;
         private string m_startString = string.Empty;

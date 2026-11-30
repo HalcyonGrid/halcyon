@@ -91,6 +91,10 @@ namespace Halcyon.Region.Framework.Scenes
             "halcyon.region.chat.dropped", () => Observe("halcyon.region.chat.dropped", m => m.ChatRelayDropped), "{message}",
             "Chat messages for a neighbouring region that were not delivered, or that this region refused from one (queue full, refused, neighbour not there, over the rate), since the region started");
 
+        public static readonly ObservableCounter<long> SoundDropped = Meter.CreateObservableCounter<long>(
+            "halcyon.region.sound.dropped", () => Observe("halcyon.region.sound.dropped", m => m.SoundDropped), "{sound}",
+            "Sound packets dropped because the object that sent them was over 22 sounds a second, since the region started");
+
         /// <summary>The attribute value of <c>halcyon.frame.phase</c> for the periodic work of a frame (updates, events, backup, terrain, land).</summary>
         public const string PhaseOther = "other";
 
@@ -242,6 +246,7 @@ namespace Halcyon.Region.Framework.Scenes
         private long m_chatRelayedOut;
         private long m_chatRelayedIn;
         private long m_chatRelayDropped;
+        private long m_soundDropped;
 
         public RegionMeasurements(UUID regionId, string regionName)
         {
@@ -281,6 +286,7 @@ namespace Halcyon.Region.Framework.Scenes
         internal long ChatRelayedOut { get { return Interlocked.Read(ref m_chatRelayedOut); } }
         internal long ChatRelayedIn { get { return Interlocked.Read(ref m_chatRelayedIn); } }
         internal long ChatRelayDropped { get { return Interlocked.Read(ref m_chatRelayDropped); } }
+        internal long SoundDropped { get { return Interlocked.Read(ref m_soundDropped); } }
 
         /// <summary>Starts being observed: called when the scene starts.</summary>
         public void Register()
@@ -373,6 +379,9 @@ namespace Halcyon.Region.Framework.Scenes
         public void ChatWasRelayedOut() { Interlocked.Increment(ref m_chatRelayedOut); }
         public void ChatWasRelayedIn() { Interlocked.Increment(ref m_chatRelayedIn); }
         public void ChatWasDropped() { Interlocked.Increment(ref m_chatRelayDropped); }
+
+        /// <summary>A sound packet dropped by an object's rate limit (<see cref="SoundRateLimit"/>): one Interlocked add on a total, published by the observable counter, never a Counter.Add per sound.</summary>
+        public void SoundWasDropped() { Interlocked.Increment(ref m_soundDropped); }
 
         /// <summary>The value a client's unacknowledged-bytes count holds once the client is closed: nothing is added to it after that.</summary>
         private const int UnackedClosed = int.MinValue;
