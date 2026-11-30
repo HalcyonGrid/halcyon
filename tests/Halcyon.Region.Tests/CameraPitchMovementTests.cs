@@ -302,27 +302,31 @@ namespace Halcyon.Region.Tests
         [TestCaseSource(nameof(Poses))]
         public void TheJumpKeyAloneTakesOffStraightUpInThirdPerson(float yaw, float pitch, float roll)
         {
-            AssertTakeOffIsStraightUp(AgentManager.ControlFlags.AGENT_CONTROL_UP_POS, Pose(yaw, pitch, roll));
+            AssertTakeOffIsStraightUp(AgentManager.ControlFlags.AGENT_CONTROL_UP_POS, Pose(yaw, pitch, roll), yaw);
         }
 
         [TestCaseSource(nameof(Poses))]
         public void TheJumpKeyAloneTakesOffStraightUpInMouselook(float yaw, float pitch, float roll)
         {
-            AssertTakeOffIsStraightUp(AgentManager.ControlFlags.AGENT_CONTROL_UP_POS | AgentManager.ControlFlags.AGENT_CONTROL_MOUSELOOK, Pose(yaw, pitch, roll));
+            AssertTakeOffIsStraightUp(AgentManager.ControlFlags.AGENT_CONTROL_UP_POS | AgentManager.ControlFlags.AGENT_CONTROL_MOUSELOOK, Pose(yaw, pitch, roll), yaw);
         }
 
-        private void AssertTakeOffIsStraightUp(AgentManager.ControlFlags flags, Quaternion pose)
+        /// <summary>
+        /// The jump key asks the character for a jump or a climb (brief 113: the character decides it at its next move, where a ledge is looked for). The ask is the take-off speed of brief 112's jump and the avatar's
+        /// heading, the yaw alone: a climb never follows the camera's pitch. The jump's own rise is straight up at any pitch (<c>AvatarJumpPhysicsTests</c>, through the real character).
+        /// </summary>
+        private void AssertTakeOffIsStraightUp(AgentManager.ControlFlags flags, Quaternion pose, float yaw)
         {
             OnGround();
 
             Update(flags, pose);
             DrainPhysics();
 
-            System.Reflection.PropertyInfo own = typeof(JoltCharacter).GetProperty("OwnVelocity", BindingFlags.NonPublic | BindingFlags.Instance);
-            Vector3 velocity = (Vector3)own.GetValue(m_presence.PhysicsActor);
-            Assert.That(velocity.X, Is.EqualTo(0f).Within(1e-3f), "no horizontal take-off, X");
-            Assert.That(velocity.Y, Is.EqualTo(0f).Within(1e-3f), "no horizontal take-off, Y");
-            Assert.That(velocity.Z, Is.GreaterThan(0f), "the take-off is up");
+            JoltCharacter pa = m_presence.PhysicsActor;
+            BindingFlags any = BindingFlags.NonPublic | BindingFlags.Instance;
+            Assert.That((bool)typeof(JoltCharacter).GetField("_jumpPending", any).GetValue(pa), Is.True, "the key asked for a jump or a climb");
+            Assert.That((float)typeof(JoltCharacter).GetField("_pendingTakeOff", any).GetValue(pa), Is.EqualTo(JumpSpeed).Within(1e-4f), "with the take-off of the designed jump");
+            AssertNear((Vector3)typeof(JoltCharacter).GetField("_pendingHeading", any).GetValue(pa), Heading(yaw), "the heading is the yaw's", PoleEps);
             Assert.That(Pushed(), Is.EqualTo(Vector3.Zero), "and no walking asked for");
         }
 

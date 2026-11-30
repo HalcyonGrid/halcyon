@@ -166,13 +166,16 @@ namespace Halcyon.Physics
         /// </summary>
         internal const int CLIMB_PROBES_PER_STEP = 8;
 
+        /// <summary>The probes a step allows (a test lowers it; <see cref="CLIMB_PROBES_PER_STEP"/> otherwise).</summary>
+        internal int ClimbProbeBudget = CLIMB_PROBES_PER_STEP;
+
         private long _climbsClimbed, _climbsAborted, _climbsRefused, _climbProbes;
         private int _climbProbesThisStep, _mostClimbProbes;
 
         /// <summary>Takes one of the step's probes: false when the step's budget is spent. Physics thread only.</summary>
         internal bool TryTakeClimbProbe()
         {
-            if (_climbProbesThisStep >= CLIMB_PROBES_PER_STEP) return false;
+            if (_climbProbesThisStep >= ClimbProbeBudget) return false;
 
             _climbProbesThisStep++;
             if (_climbProbesThisStep > _mostClimbProbes) Volatile.Write(ref _mostClimbProbes, _climbProbesThisStep);
