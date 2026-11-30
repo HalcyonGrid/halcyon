@@ -432,6 +432,9 @@ namespace Halcyon.Physics
             {
                 if (now < _climbCooldownUntil)
                 {
+                    // counted at the probe guard's rate: a key held down through the cooldown is not a refusal a frame
+                    _hasProbed = true;
+                    _lastProbeTicks = now;
                     RefusedClimb("the cooldown");
                 }
                 else
