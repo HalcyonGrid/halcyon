@@ -1688,17 +1688,6 @@ namespace Halcyon.Region.Framework.Scenes
         {
         }
 
-        public void StopFlying()
-        {
-            // It turns out to get the agent to stop flying, you have to feed it stop flying velocities
-            // and send a full object update.
-            // There's no message to send the client to tell it to stop flying
-
-            m_animPersistUntil = 0;    // abort any timed animation
-            TrySetMovementAnimation("LAND");
-            SceneView.SendFullUpdateToAllClients();
-        }
-
 #endregion
 
 #region Event Handlers
@@ -2351,24 +2340,8 @@ namespace Halcyon.Region.Framework.Scenes
 
                 }
                 
-                // Cause the avatar to stop flying if it's colliding
-                // with something with the down arrow pressed.
-
-                // Only do this if we're flying
-                if (physActor != null && physActor.Flying && !m_forceFly)
-                {
-                    // Are the landing controls requirements filled?
-                    bool controlland = (((flags & (uint) AgentManager.ControlFlags.AGENT_CONTROL_UP_NEG) != 0) ||
-                                        ((flags & (uint) AgentManager.ControlFlags.AGENT_CONTROL_NUDGE_UP_NEG) != 0));
-
-                    // Are the collision requirements fulfilled?
-                    bool colliding = (physActor.CollidingGround == true);
-
-                    if (physActor.Flying && colliding && controlland)
-                    {
-                        StopFlying();
-                    }
-                }
+                // A flight ends when the viewer's fly control goes (ADR physics/0008 item 8: the viewer lands by its own rule, the down key held near what is under it): the region has no landing of its
+                // own. It used to play Landing, with a full update, at every update with the down key and the ground under the avatar while the viewer still flew (owner card 37, finding 67).
 
                 if (m_newPhysActorNeedsUpdate && physActor != null)
                     update_movementflag = true;
@@ -3262,7 +3235,9 @@ namespace Halcyon.Region.Framework.Scenes
                         //Down key is being pressed.
                         if (pa.Flying)
                         {
-                            return "LAND";
+                            // Owner card 37, finding 67: on the ground with the fly control still on the avatar has not landed (the viewer ends the flight by its own rule, ADR physics/0008 item 8): the
+                            // flying animation, Hovering Down for the down key, until the flight ends (it played Landing from the first touch).
+                            return FlyingMoveAnimation();
                         }
                         else
                             if ((m_movementflag & (uint)AgentManager.ControlFlags.AGENT_CONTROL_AT_NEG) + (m_movementflag & (uint)AgentManager.ControlFlags.AGENT_CONTROL_AT_POS) != 0)
@@ -3306,38 +3281,7 @@ namespace Halcyon.Region.Framework.Scenes
                     //We're not colliding. Colliding isn't cool these days.
                     if (pa != null && pa.Flying)
                     {
-                        //Are we moving forwards or backwards?
-                        if ((m_movementflag & (uint)AgentManager.ControlFlags.AGENT_CONTROL_AT_POS) != 0 || (m_movementflag & (uint)AgentManager.ControlFlags.AGENT_CONTROL_AT_NEG) != 0)
-                        {
-                            //Then we really are flying
-                            if (m_setAlwaysRun)
-                            {
-                                return "FLY";
-                            }
-                            else
-                            {
-                                if (m_useFlySlow == false)
-                                {
-                                    return "FLY";
-                                }
-                                else
-                                {
-                                    return "FLYSLOW";
-                                }
-                            }
-                        }
-                        else
-                        {
-                            if ((m_movementflag & (uint)AgentManager.ControlFlags.AGENT_CONTROL_UP_POS) != 0)
-                            {
-                                return "HOVER_UP";
-                            }
-                            else
-                            {
-                                return "HOVER_DOWN";
-                            }
-                        }
-
+                        return FlyingMoveAnimation();
                     }
                     else if (m_movementAnimation == "JUMP")
                     {
@@ -3402,8 +3346,9 @@ namespace Halcyon.Region.Framework.Scenes
                     {
                         return "PREJUMP";
                     }
-                    else if (m_movementAnimation == "JUMP" || m_movementAnimation == "HOVER_DOWN")
+                    else if (!pa.Flying && (m_movementAnimation == "JUMP" || m_movementAnimation == "HOVER_DOWN"))
                     {
+                        // The soft landing is a landing: with the fly control still on (the down key let go on the ground) the avatar has not landed and hovers (owner card 37, finding 67).
                         //Make sure we don't change state for a bit
                         if (m_movementAnimation != "SOFT_LAND")
                             m_animPersistUntil = AnimationClock() + (1 * TimeSpan.TicksPerSecond);
@@ -3462,6 +3407,17 @@ namespace Halcyon.Region.Framework.Scenes
                     }
                 }
             }
+        }
+
+        /// <summary>
+        /// The flying animation of a movement key while the fly control is on, in the air or on the ground: forward or back flies (FLYSLOW where the region asks for it and the avatar does not always run), the up
+        /// key hovers up, any other key hovers down.
+        /// </summary>
+        private string FlyingMoveAnimation()
+        {
+            if ((m_movementflag & ((uint)AgentManager.ControlFlags.AGENT_CONTROL_AT_POS | (uint)AgentManager.ControlFlags.AGENT_CONTROL_AT_NEG)) != 0)
+                return (m_setAlwaysRun || !m_useFlySlow) ? "FLY" : "FLYSLOW";
+            return (m_movementflag & (uint)AgentManager.ControlFlags.AGENT_CONTROL_UP_POS) != 0 ? "HOVER_UP" : "HOVER_DOWN";
         }
 
         /// <summary>How long LAND is held after a short fall, in seconds (Second Life: about 0.45 s, card 39: 0.44 to 0.49 s over 30 drops from 0.5 to 6 m).</summary>
