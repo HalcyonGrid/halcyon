@@ -42,7 +42,7 @@ namespace Halcyon.Region.Framework.Scenes
         /// <summary>The distance, in metres, the avatar must close within <see cref="StuckSeconds"/> to count as making progress.</summary>
         public const double MinimumProgress = 0.25;
 
-        /// <summary>The speed the time limit assumes, in metres a second: a walk is slower than the 3.8 m/s a held key gives, so the limit is generous.</summary>
+        /// <summary>The speed the time limit assumes, in metres a second; the limit allows twice the time this speed needs, so it holds at 1 m/s, below the slowest walk of the gait (1.22 m/s at the shortest legs, ADR physics/0007 item 8).</summary>
         public const double AssumedSpeed = 2.0;
 
         /// <summary>Added to the time the distance needs, in seconds.</summary>
