@@ -2157,7 +2157,7 @@ namespace Halcyon.Region.Framework.Scenes
                     bool bAllowUpdateMoveToPosition = false;
                     bool bResetMoveToPosition = false;
 
-                    // The keys' vectors are the same in every camera mode: the body's pitch is no part of a movement (GaitTarget takes the heading from its yaw alone).
+                    // The keys' vectors are the same in every camera mode: the body's pitch is no part of a movement, except a flight in mouselook (AddNewMovement's followLook; GaitTarget takes the heading from its yaw alone).
                     Vector3[] dirVectors = Dir_Vectors;
 
                     bool nudgeStarted = false;
@@ -2375,7 +2375,9 @@ namespace Halcyon.Region.Framework.Scenes
 
                 if (!m_sittingGround && (update_movementflag || (update_rotation && DCFlagKeyPressed)))
                 {
-                    AddNewMovement(agent_control_v3, bodyRotation);
+                    // Owner card 38: the one place the viewer's pitch steers a movement is a flight in mouselook, by the keys the viewer sent (DCFlagKeyPressed: an autopilot's control is in the heading frame and stays so).
+                    // The flag is the viewer's own mouselook control of this update, so a viewer that left mouselook is level from its next update.
+                    AddNewMovement(agent_control_v3, bodyRotation, m_mouseLook && DCFlagKeyPressed);
 
                     if (update_movementflag)
                         UpdateMovementAnimations();
@@ -3469,8 +3471,7 @@ namespace Halcyon.Region.Framework.Scenes
         internal const float SOFT_LAND_HOLD = 1.16f;
 
         /// <summary>
-        /// How long STANDUP is held after a long fall, in seconds (Second Life: 2.44 to 2.47 s, card 39, with a key held or not). The climb's ending (<see cref="CLIMB_STANDUP_HOLD"/>) is a separate constant: Second Life
-        /// holds the same animation this long, and the owner decides the climb's after card 40.
+        /// How long STANDUP is held after a long fall, in seconds (Second Life: 2.44 to 2.47 s, card 39, with a key held or not). The climb does not end with it (it ends with Landing, <see cref="CLIMB_ENDING_ANIMATION"/>, owner card 40).
         /// </summary>
         internal const float STANDUP_HOLD = 2.47f;
 
@@ -3537,8 +3538,8 @@ namespace Halcyon.Region.Framework.Scenes
             JoltCharacter arrived = PhysicsActor;
             if (arrived != null && arrived.TakeClimbArrival())
             {
-                // The climb ended on its top: the ending animation, held as long as LAND and SOFT_LAND are (a key pressed meanwhile does not cut it short); an abandoned climb sets no arrival and ends as a fall does.
-                m_animPersistUntil = AnimationClock() + (long)(CLIMB_STANDUP_HOLD * TimeSpan.TicksPerSecond);
+                // The climb ended on its top: the ending animation, held as long as a short fall's LAND is (a key pressed meanwhile does not cut it short); an abandoned climb sets no arrival and ends as a fall does.
+                m_animPersistUntil = AnimationClock() + (long)(CLIMB_ENDING_HOLD * TimeSpan.TicksPerSecond);
                 movementAnimation = CLIMB_ENDING_ANIMATION;
             }
             else
@@ -3606,6 +3607,36 @@ namespace Halcyon.Region.Framework.Scenes
             return new Vector3(local.X * heading.X - local.Y * heading.Y, local.X * heading.Y + local.Y * heading.X, local.Z);
         }
 
+        /// <summary>
+        /// The pitch of the direction a body rotation looks in, as its sine (the forward axis's up part over its length, positive up) and cosine (its horizontal part over its length; taken from the axis, not from
+        /// 1 - sine squared, which rounds to zero a hundredth of a degree from the pole). Level (0, 1) when the rotation gives no direction. The heading comes from <see cref="HeadingOf"/>, which keeps the pole's handling.
+        /// </summary>
+        private static void LookPitch(Quaternion body, out float sine, out float cosine)
+        {
+            Vector3 forward = Vector3.UnitX * body;
+            float length = forward.Length();
+            if (!(length > 0f) || !float.IsFinite(length))
+            {
+                sine = 0f;
+                cosine = 1f;
+                return;
+            }
+            sine = Math.Clamp(forward.Z / length, -1f, 1f);
+            cosine = Math.Clamp((float)Math.Sqrt(forward.X * forward.X + forward.Y * forward.Y) / length, 0f, 1f);
+        }
+
+        /// <summary>
+        /// A vector in the avatar's look frame in the world, for a flight in mouselook: the forward axis is the look direction (the heading turned by the pitch), the left axis stays horizontal (perpendicular to the
+        /// heading) and the vertical part is the world's, added to the look's own.
+        /// </summary>
+        private static Vector3 FromLookFrame(Vector3 local, Vector3 heading, float pitchSine, float pitchCosine)
+        {
+            return new Vector3(
+                local.X * heading.X * pitchCosine - local.Y * heading.Y,
+                local.X * heading.Y * pitchCosine + local.Y * heading.X,
+                local.X * pitchSine + local.Z);
+        }
+
         /// <summary>The reverse of <see cref="FromHeadingFrame"/>: a world vector in the avatar's heading frame.</summary>
         private static Vector3 ToHeadingFrame(Vector3 world, Vector3 heading)
         {
@@ -3613,13 +3644,13 @@ namespace Halcyon.Region.Framework.Scenes
         }
 
         /// <summary>
-        /// The animation that ends a climb (ADR physics/0009 section 6, the owner's answer 1): the viewer's built-in "Standing Up" that Second Life plays after a hard landing. One place: the owner is measuring Second Life's
-        /// fall-landing sequence and may change it, and a first-party climb animation replaces it in 10.x.
+        /// The animation that ends a climb (ADR physics/0009 section 6, amended 2026-11-30, the owner's decision after card 40): the viewer's built-in "Landing", the animation a short fall plays. Second Life's check found
+        /// that "Standing Up" is the long-fall animation, and the owner chose Landing for the climb instead. One place for the ending with <see cref="CLIMB_ENDING_HOLD"/>; a first-party climb animation replaces it in 10.x.
         /// </summary>
-        internal const string CLIMB_ENDING_ANIMATION = "STANDUP";
+        internal const string CLIMB_ENDING_ANIMATION = "LAND";
 
-        /// <summary>How long the ending animation is held, in seconds: the second LAND and SOFT_LAND are held for (a tunable guess; the animation's own length is the viewer's).</summary>
-        internal const float CLIMB_STANDUP_HOLD = 1.0f;
+        /// <summary>How long the ending animation is held, in seconds: a short fall's Landing hold (<see cref="LAND_HOLD"/>). A key pressed meanwhile does not cut it (the timed hold of <see cref="GetMovementAnimation"/> rules, as for SOFT_LAND).</summary>
+        internal const float CLIMB_ENDING_HOLD = LAND_HOLD;
 
         /// <summary>How far ahead of the avatar's axis the land under a climb is tested: the destination's far side, x_d + r at most (0.665 + 0.2, ADR physics/0009 section 5).</summary>
         private const float CLIMB_FOOTPRINT_AHEAD = 0.87f;
@@ -3701,11 +3732,23 @@ namespace Halcyon.Region.Framework.Scenes
         /// runs at twice that), flying the constant 15.36 m/s, both times a bot's speed modifier as the old walk was; a jump is a take-off speed of sqrt(2 g x 0.5 L) of its own, asked for when the key is down
         /// on the ground (or a bot is told to jump), and no vertical target is held: a walker's target is along the ground. The direction is the heading of the rotation (its yaw alone: the pitch and roll of a viewer's
         /// camera steer nothing, as in Second Life) for the horizontal keys, and the world's vertical for the up and down keys; the jump key is the share of the vector's own up part.
+        /// The one exception (owner card 38) is <paramref name="followLook"/>, set for a flight in mouselook with a movement key down: the forward and back keys then go along the look direction (the heading turned up
+        /// or down by the body's pitch, <see cref="LookPitch"/>), the strafe keys stay horizontal and the up and down keys stay the world's vertical, all normalised to the flight speed, so a pitch adds no speed.
         /// </summary>
-        public Vector3 GaitTarget(Vector3 vec, Quaternion rotation, bool flying, bool onGround, out float jumpSpeed)
+        public Vector3 GaitTarget(Vector3 vec, Quaternion rotation, bool flying, bool onGround, out float jumpSpeed, bool followLook = false)
         {
             jumpSpeed = 0f;
-            Vector3 direc = FromHeadingFrame(vec, HeadingOf(rotation));
+            Vector3 heading = HeadingOf(rotation);
+            Vector3 direc;
+            if (flying && followLook)
+            {
+                LookPitch(rotation, out float pitchSine, out float pitchCosine);
+                direc = FromLookFrame(vec, heading, pitchSine, pitchCosine);
+            }
+            else
+            {
+                direc = FromHeadingFrame(vec, heading);
+            }
             float length = direc.Length();
             if (!(length > 0f)) direc = Vector3.Zero; else direc /= length;
 
@@ -3730,8 +3773,9 @@ namespace Halcyon.Region.Framework.Scenes
         /// Rotate the avatar to the given rotation and apply a movement in the given relative vector
         /// </summary>
         /// <param name="vec">The vector in which to move.  Its horizontal part is relative to the yaw of the rotation argument (its pitch and roll are no part of a movement), its vertical part is the world's</param>
-        /// <param name="rotation">The direction in which this avatar should now face.</param>        
-        public void AddNewMovement(Vector3 vec, Quaternion rotation)
+        /// <param name="rotation">The direction in which this avatar should now face.</param>
+        /// <param name="followLook">A flight in mouselook with a movement key down: the forward and back keys follow the look direction, the pitch included (see <see cref="GaitTarget"/>). Never for an autopilot's control.</param>
+        public void AddNewMovement(Vector3 vec, Quaternion rotation, bool followLook = false)
         {
             if (m_isChildAgent)
             {
@@ -3745,7 +3789,7 @@ namespace Halcyon.Region.Framework.Scenes
             JoltCharacter pa = PhysicsActor;
             bool flying = pa != null && pa.Flying;
             bool onGround = pa != null && !pa.Flying && pa.IsColliding;
-            Vector3 direc = GaitTarget(vec, rotation, flying, onGround, out float jumpSpeed);
+            Vector3 direc = GaitTarget(vec, rotation, flying, onGround, out float jumpSpeed, followLook);
             bool keyEdge = m_jumpKeyEdge;
             bool scriptMoved = m_jumpKeyEdgeWhileScriptMoved;
             m_jumpKeyEdge = false;

@@ -385,7 +385,7 @@ namespace Halcyon.Physics
         }
 
         /// <summary>
-        /// Whether the last climb arrived (the avatar stands on the top), once: the scene presence takes it to end the climb with its stand-up animation. An abandoned climb sets nothing: the avatar lands
+        /// Whether the last climb arrived (the avatar stands on the top), once: the scene presence takes it to end the climb with its ending animation (ScenePresence.CLIMB_ENDING_ANIMATION). An abandoned climb sets nothing: the avatar lands
         /// as after any fall.
         /// </summary>
         public bool TakeClimbArrival()

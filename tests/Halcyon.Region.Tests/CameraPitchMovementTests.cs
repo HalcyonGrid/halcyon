@@ -14,7 +14,8 @@ namespace Halcyon.Region.Tests
     /// <summary>
     /// Brief 112: the pitch of the viewer's body rotation (the camera's up and down in mouselook, with the left button held, or in a third-person turn) steers nothing: a walk, a run and a flight take their
     /// horizontal direction from the yaw alone, and the vertical part comes from the jump, up and down keys alone, in the world's vertical (the Second Life behaviour). The pose table is the yaws 0, 90 and
-    /// 200 degrees with the pitches 0, +30, +60, -30, -60, -89 and +89 degrees (positive looks down) and the rolls 0 and 20 degrees.
+    /// 200 degrees with the pitches 0, +30, +60, -30, -60, -89 and +89 degrees (positive looks down) and the rolls 0 and 20 degrees. The one exception (owner card 38): a flight in mouselook follows the look direction,
+    /// the pitch included (the second half of the fixture); the same flight with a third-person camera, and every other state, stays yaw-only.
     /// </summary>
     [TestFixture]
     public class CameraPitchMovementTests
@@ -424,6 +425,205 @@ namespace Halcyon.Region.Tests
             foreach (float pitch in new[] { 0f, 60f, -60f, 89f, -89f })
             {
                 Update(0, Pose(200f, pitch));
+
+                Vector3 pushed = Pushed();
+                Assert.That(pushed.X, Is.GreaterThan(1f), "east at pitch " + pitch + ": " + pushed);
+                Assert.That(Math.Abs(pushed.Y), Is.LessThan(0.2f), "not north or south at pitch " + pitch + ": " + pushed);
+                Assert.That(Math.Abs(pushed.Z), Is.LessThan(0.2f), "level at pitch " + pitch + ": " + pushed);
+            }
+        }
+
+        // ---- owner card 38: a flight in mouselook follows where the avatar looks
+
+        /// <summary>The unit look direction of a pose: the heading turned up or down by the pitch (positive pitch looks down).</summary>
+        private static Vector3 Look(float yawDegrees, float pitchDegrees)
+        {
+            double y = yawDegrees * Math.PI / 180.0, p = pitchDegrees * Math.PI / 180.0;
+            return new Vector3((float)(Math.Cos(p) * Math.Cos(y)), (float)(Math.Cos(p) * Math.Sin(y)), (float)-Math.Sin(p));
+        }
+
+        private static Vector3 Unit(Vector3 v)
+        {
+            return v / v.Length();
+        }
+
+        [TestCaseSource(nameof(Poses))]
+        public void MouselookFlyingForwardFollowsTheLookDirectionAtTheFlightSpeed(float yaw, float pitch, float roll)
+        {
+            Vector3 target = m_presence.GaitTarget(new Vector3(1f, 0f, 0f), Pose(yaw, pitch, roll), flying: true, onGround: false, out float jump, followLook: true);
+
+            AssertNear(target, Look(yaw, pitch) * AvatarBody.FlySpeed, "forward");
+            Assert.That(target.Length(), Is.EqualTo(AvatarBody.FlySpeed).Within(Eps), "the pitch adds no speed");
+            Assert.That(jump, Is.EqualTo(0f));
+        }
+
+        [TestCaseSource(nameof(Poses))]
+        public void MouselookFlyingBackIsOppositeAndAStrafeStaysHorizontal(float yaw, float pitch, float roll)
+        {
+            Quaternion pose = Pose(yaw, pitch, roll);
+            Vector3 left = new Vector3(-Heading(yaw).Y, Heading(yaw).X, 0f);
+            float fly = AvatarBody.FlySpeed;
+
+            AssertNear(m_presence.GaitTarget(new Vector3(-1f, 0f, 0f), pose, true, false, out float j1, followLook: true), Look(yaw, pitch) * -fly, "back");
+            AssertNear(m_presence.GaitTarget(new Vector3(0f, 1f, 0f), pose, true, false, out float j2, followLook: true), left * fly, "left");
+            AssertNear(m_presence.GaitTarget(new Vector3(0f, -1f, 0f), pose, true, false, out float j3, followLook: true), left * -fly, "right");
+            Assert.That(j1 + j2 + j3, Is.EqualTo(0f));
+        }
+
+        [TestCaseSource(nameof(Poses))]
+        public void MouselookFlyingUpAndDownAreTheWorldsVerticalAlone(float yaw, float pitch, float roll)
+        {
+            Quaternion pose = Pose(yaw, pitch, roll);
+
+            AssertNear(m_presence.GaitTarget(new Vector3(0f, 0f, 1f), pose, true, false, out float j1, followLook: true), new Vector3(0f, 0f, AvatarBody.FlySpeed), "up");
+            AssertNear(m_presence.GaitTarget(new Vector3(0f, 0f, -1f), pose, true, false, out float j2, followLook: true), new Vector3(0f, 0f, -AvatarBody.FlySpeed), "down");
+            Assert.That(j1 + j2, Is.EqualTo(0f));
+        }
+
+        [TestCaseSource(nameof(Poses))]
+        public void MouselookFlyingForwardAndUpAddTheVerticalAndAreNormalised(float yaw, float pitch, float roll)
+        {
+            Vector3 target = m_presence.GaitTarget(new Vector3(1f, 0f, 1f), Pose(yaw, pitch, roll), true, false, out float jump, followLook: true);
+
+            AssertNear(target, Unit(Look(yaw, pitch) + Vector3.UnitZ) * AvatarBody.FlySpeed);
+            Assert.That(target.Length(), Is.EqualTo(AvatarBody.FlySpeed).Within(Eps));
+        }
+
+        [Test]
+        public void ABotsSpeedModifierMultipliesAMouselookFlightToo()
+        {
+            m_presence.SpeedModifier = 2f;
+
+            AssertNear(m_presence.GaitTarget(new Vector3(1f, 0f, 0f), Pose(200f, 60f, 20f), true, false, out float j, followLook: true), Look(200f, 60f) * (2f * AvatarBody.FlySpeed));
+        }
+
+        [Test]
+        public void TheLookFlagChangesNothingForAWalkOrAJump()
+        {
+            Quaternion pose = Pose(200f, -60f, 20f);
+
+            AssertNear(m_presence.GaitTarget(new Vector3(1f, 0f, 0f), pose, false, true, out float j1, followLook: true), Heading(200f) * Walk, "walk");
+            Assert.That(j1, Is.EqualTo(0f));
+            m_presence.GaitTarget(new Vector3(0f, 0f, 1f), pose, false, true, out float j2, followLook: true);
+            Assert.That(j2, Is.EqualTo(JumpSpeed).Within(1e-4f), "the plain jump is the same");
+        }
+
+        [TestCase(0f)]
+        [TestCase(90f)]
+        [TestCase(200f)]
+        [TestCase(300f)]
+        public void MouselookFlightNearTheStraightUpAndDownPolesHasNoFlipAndNoNaN(float yaw)
+        {
+            for (float pitch = 79.5f; pitch <= 90.0f; pitch += 0.01f)
+            {
+                foreach (float signed in new[] { pitch, -pitch })
+                {
+                    Vector3 fly = m_presence.GaitTarget(new Vector3(1f, 0f, 0f), Pose(yaw, signed), true, false, out float j, followLook: true);
+                    Vector3 strafe = m_presence.GaitTarget(new Vector3(0f, 1f, 0f), Pose(yaw, signed), true, false, out float j2, followLook: true);
+
+                    Assert.That(float.IsFinite(fly.X) && float.IsFinite(fly.Y) && float.IsFinite(fly.Z), Is.True, "NaN at pitch " + signed);
+                    AssertNear(fly, Look(yaw, signed) * AvatarBody.FlySpeed, "forward at pitch " + signed, PoleEps);
+                    AssertNear(strafe, new Vector3(-Heading(yaw).Y, Heading(yaw).X, 0f) * AvatarBody.FlySpeed, "strafe at pitch " + signed, PoleEps);
+                }
+            }
+
+            foreach (float pitch in new[] { 90f, -90f })
+            {
+                Vector3 fly = m_presence.GaitTarget(new Vector3(1f, 0f, 0f), Pose(yaw, pitch), true, false, out float j, followLook: true);
+                AssertNear(fly, new Vector3(0f, 0f, -Math.Sign(pitch) * AvatarBody.FlySpeed), "straight " + pitch, PoleEps);
+            }
+        }
+
+        [Test]
+        public void ARotationThatIsNoDirectionGivesALevelMouselookFlightOnTheLastHeading()
+        {
+            m_presence.GaitTarget(new Vector3(1f, 0f, 0f), Pose(90f, 0f), true, false, out float j0);
+
+            foreach (Quaternion broken in new[] { new Quaternion(0f, 0f, 0f, 0f), new Quaternion(float.NaN, 0f, 0f, 1f) })
+            {
+                Vector3 fly = m_presence.GaitTarget(new Vector3(1f, 0f, 0f), broken, true, false, out float j1, followLook: true);
+                AssertNear(fly, Heading(90f) * AvatarBody.FlySpeed, "the last heading, level");
+            }
+        }
+
+        private const AgentManager.ControlFlags FlyForward = AgentManager.ControlFlags.AGENT_CONTROL_FLY | AgentManager.ControlFlags.AGENT_CONTROL_AT_POS;
+
+        [TestCaseSource(nameof(Poses))]
+        public void AMouselookFlyingForwardUpdateFollowsTheLook(float yaw, float pitch, float roll)
+        {
+            Update(FlyForward | AgentManager.ControlFlags.AGENT_CONTROL_MOUSELOOK, Pose(yaw, pitch, roll));
+
+            AssertNear(Pushed(), Look(yaw, pitch) * AvatarBody.FlySpeed);
+        }
+
+        [TestCaseSource(nameof(Poses))]
+        public void AMouselookFlyingStrafeUpdateIsHorizontalAndTheUpKeyIsVertical(float yaw, float pitch, float roll)
+        {
+            Update(AgentManager.ControlFlags.AGENT_CONTROL_FLY | AgentManager.ControlFlags.AGENT_CONTROL_LEFT_POS | AgentManager.ControlFlags.AGENT_CONTROL_MOUSELOOK, Pose(yaw, pitch, roll));
+            AssertNear(Pushed(), new Vector3(-Heading(yaw).Y, Heading(yaw).X, 0f) * AvatarBody.FlySpeed, "left");
+
+            Update(AgentManager.ControlFlags.AGENT_CONTROL_FLY | AgentManager.ControlFlags.AGENT_CONTROL_UP_POS | AgentManager.ControlFlags.AGENT_CONTROL_MOUSELOOK, Pose(yaw, pitch, roll));
+            AssertNear(Pushed(), new Vector3(0f, 0f, AvatarBody.FlySpeed), "up");
+        }
+
+        [TestCaseSource(nameof(Poses))]
+        public void AThirdPersonFlyingForwardUpdateIsStillLevel(float yaw, float pitch, float roll)
+        {
+            Update(FlyForward, Pose(yaw, pitch, roll));
+            AssertNear(Pushed(), Heading(yaw) * AvatarBody.FlySpeed, "no camera flag");
+
+            Update(FlyForward | AgentManager.ControlFlags.AGENT_CONTROL_LBUTTON_DOWN, Pose(yaw, pitch, roll));
+            AssertNear(Pushed(), Heading(yaw) * AvatarBody.FlySpeed, "the left button held is no mouselook");
+        }
+
+        [Test]
+        public void AStaleMouselookFlagDoesNotKeepThePitchSteering()
+        {
+            Quaternion pose = Pose(0f, 60f);
+
+            Update(FlyForward | AgentManager.ControlFlags.AGENT_CONTROL_MOUSELOOK, pose);
+            Assert.That(Pushed().Z, Is.LessThan(-1f), "steered down while in mouselook");
+
+            Update(FlyForward, pose);   // the viewer left mouselook: its next update has no flag
+            AssertNear(Pushed(), Heading(0f) * AvatarBody.FlySpeed, "level at once");
+        }
+
+        [Test]
+        public void MouselookWalkingAndCrouchingStayLevelWhateverThePitch()
+        {
+            foreach (float pitch in new[] { 60f, -60f, 89f, -89f })
+            {
+                OnGround();
+                Update(AgentManager.ControlFlags.AGENT_CONTROL_AT_POS | AgentManager.ControlFlags.AGENT_CONTROL_MOUSELOOK, Pose(200f, pitch));
+                AssertNear(Pushed(), Heading(200f) * Walk, "walk, pitch " + pitch);
+
+                OnGround();
+                Update(AgentManager.ControlFlags.AGENT_CONTROL_AT_POS | AgentManager.ControlFlags.AGENT_CONTROL_UP_NEG | AgentManager.ControlFlags.AGENT_CONTROL_MOUSELOOK, Pose(200f, pitch));
+                Assert.That(Pushed().Z, Is.EqualTo(0f).Within(Eps), "crouch walk, pitch " + pitch);
+            }
+        }
+
+        [Test]
+        public void AMouselookFlightKeepsItsAnimationsByTheKeys()
+        {
+            foreach (float pitch in new[] { 0f, 60f, -60f })
+            {
+                Update(FlyForward | AgentManager.ControlFlags.AGENT_CONTROL_MOUSELOOK, Pose(0f, pitch));
+                Assert.That(m_presence.GetMovementAnimation(), Is.EqualTo("FLY"), "forward, pitch " + pitch);
+
+                Update(AgentManager.ControlFlags.AGENT_CONTROL_FLY | AgentManager.ControlFlags.AGENT_CONTROL_MOUSELOOK, Pose(0f, pitch));
+                Assert.That(m_presence.GetMovementAnimation(), Is.EqualTo("HOVER"), "no key, pitch " + pitch);
+            }
+        }
+
+        [Test]
+        public void AClickToWalkInMouselookFlightKeepsItsWorldDirection()
+        {
+            m_presence.HandleAutopilotMessage(m_client, "autopilot", new List<string> { (256000.0 + 150.0).ToString(System.Globalization.CultureInfo.InvariantCulture), (256000.0 + 128.0).ToString(System.Globalization.CultureInfo.InvariantCulture), "30" });
+
+            foreach (float pitch in new[] { 0f, 60f, -60f, 89f, -89f })
+            {
+                Update(AgentManager.ControlFlags.AGENT_CONTROL_FLY | AgentManager.ControlFlags.AGENT_CONTROL_MOUSELOOK, Pose(200f, pitch));
 
                 Vector3 pushed = Pushed();
                 Assert.That(pushed.X, Is.GreaterThan(1f), "east at pitch " + pitch + ": " + pushed);
