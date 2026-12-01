@@ -101,11 +101,17 @@ namespace Halcyon.IntegrationTests.Viewer
                 double maxDeviation = fixes.Max(f => Deviation(from, target, f.Position));
                 TestContext.Out.WriteLine("from {0} to {1}: {2:0.0} m, ended at {3} ({4:0.00} m short), {5:0.0} s, {6:0.0} m/s on average, at most {7:0.00} m off the line", from, target, distance, end, Horizontal(end, target), took, distance / took, maxDeviation);
 
+                // The region walks at the speed of a held key (AutoWalkPresenceTests.TheWalkPushesAtTheSpeedOfAHeldKey), which is the avatar's own gait (ADR physics/0007 item 8): sqrt(0.25 g L) for its hip height L,
+                // from the shape this viewer sent (the starter outfit's: 1.57 m/s), with the region's default gravity. Measured on this line, which climbs 18 m over 71 m (cos 14 degrees is 0.97 of the speed along
+                // the ground), with the traction-limited start and stop and the second of standing the record ends with: 47.6 s, 1.5 m/s on average, 0.95 of the walk. The bound is 0.85 of the walk plus 3 s.
+                // Before the gait (2026-11-24) the walk was 3.84 m/s and this bound was 2.8 m/s. The region's earlier handling of the message (the scripted attachment's move-to-target, which steered only when
+                // a viewer update arrived) went at about 0.55 of the walk and 0.73 m off the line on this same walk, which these bounds refuse.
+                const double Gravity = 9.8;   // the region's default ([Physics] gravity), which the test grid keeps
+                double walk = Halcyon.Framework.AvatarBody.WalkSpeed(Halcyon.Framework.AvatarBody.HipHeight(viewer.Client.Appearance.MyVisualParameters), (float)Gravity);
+                TestContext.Out.WriteLine("the avatar's walk: {0:0.00} m/s (hip height {1:0.000} m)", walk, Halcyon.Framework.AvatarBody.HipHeight(viewer.Client.Appearance.MyVisualParameters));
                 Assert.That(Horizontal(end, target), Is.LessThan(1.5), "the avatar ends within 1.5 m of the target (the region's tolerance is 0.75 m); ended at " + end);
-                Assert.That(took, Is.GreaterThan(distance / 8.0), "not faster than a run");
-                // The region walks at the speed of a held key (3.84 m/s on the level; this line climbs 18 m): measured 3.6 m/s. The region's earlier handling of the message (the scripted attachment's move-to-target, which steers only when
-                // a viewer update arrives) gave 2.1 m/s and 0.73 m off the line on this same walk, which these two bounds refuse.
-                Assert.That(took, Is.LessThan(distance / 2.8 + 3.0), "in the time of a walk: the average speed is at least 2.8 m/s");
+                Assert.That(took, Is.GreaterThan(distance / (2.0 * walk * 1.1)), "not faster than a run (twice the walk)");
+                Assert.That(took, Is.LessThan(distance / (0.85 * walk) + 3.0), "in the time of a walk: the average speed is at least 0.85 of the avatar's walk, " + (0.85 * walk).ToString("0.00") + " m/s");
                 Assert.That(maxDeviation, Is.LessThan(0.6), "a straight line: the most the path is off it");
             }
         }
