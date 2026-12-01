@@ -1,6 +1,6 @@
 # 0009. A jump at a ledge climbs it
 
-- Status: Accepted 2026-11-29 (the owner's answers are under "Owner questions")
+- Status: Accepted 2026-11-29 (the owner's answers are under "Owner questions"); the climb's ending was changed from STANDUP to LAND by the amendment of 2026-11-30 at the end
 - Date: 2026-11-29 (proposed and accepted)
 
 ## Context
@@ -346,3 +346,13 @@ The presence tests the land and the region's edge at the key's edge; the charact
 ## Amendment 2026-11-29 (brief 115: Standing Up is played after a long fall now)
 
 Section 6's statement that Halcyon plays STANDUP nowhere, and that the long-fall animation is a LAND held a second, is out of date: ADR physics/0008's amendment of the same day makes a fall of about 14 m or more play STANDUP (held 2.47 s) as Second Life does, and a shorter fall LAND or SOFT_LAND. The climb's ending is not changed by it: it is still STANDUP held `CLIMB_STANDUP_HOLD` (1.0 s), a separate constant. Second Life's own hold of that animation is **2.47 s** (the fall ladder, card 39: 2.44 to 2.47 s over eight long drops); whether the climb's ending takes it is the owner's decision after the climb's own measurement (card 40).
+
+## Amendment 2026-11-30 (owner decision after card 40: the climb ends with Landing, not Standing Up)
+
+**The climb ends with the built-in "Landing" animation (LAND), held 0.45 s**, not with STANDUP held 1.0 s. The owner chose it after the card 40 walk ("let's just play the stumbling animation, not the standup, at the finish of climb"). Sections 4 and 6 and the amendment above are the record of the earlier choice and are not rewritten; read STANDUP and `CLIMB_STANDUP_HOLD` in them as LAND and `CLIMB_ENDING_HOLD`. The Second Life check's finding stays in the record: **"Standing Up" is Second Life's long-fall animation** (ADR physics/0008's amendment, card 39), which is why the owner's choice for a climb, a short and soft arrival, is the animation of a short fall.
+
+- **The ending is one constant.** `ScenePresence.CLIMB_ENDING_ANIMATION` is `"LAND"` (state name "Landing", id `7a17b059-12b2-41b1-570a-186368b6aa6f` in `bin/data/avataranimations.xml`) and `ScenePresence.CLIMB_ENDING_HOLD` is `LAND_HOLD`, 0.45 s (Second Life's measured hold of a short fall's Landing, card 39), so the hold and the animation are changed in this one place. `CLIMB_STANDUP_HOLD` no longer exists.
+- **How it is played is unchanged.** The presence takes the character's arrival flag once (`JoltCharacter.TakeClimbArrival` in `UpdateMovementAnimations`), sets the ending and holds it with `m_animPersistUntil`; JUMP is still held through the rise and the move over; an abandoned climb sets no arrival and has no ending of its own (a landing after it, if any, is the fall's).
+- **A movement key pressed during the 0.45 s does not cut the ending short**, as before: the timed hold rules ahead of the key's own animation, so the climb's Landing runs its 0.45 s. (A short fall's Landing, by contrast, is cut by a key held at touchdown; the climb's ending is not a fall's, so the two differ here, and the 0.45 s is short enough that it matters little.)
+- **A script** reads `Landing` from `llGetAnimation` during the hold, then `Standing` (or `Walking` with a key held), where it read `Standing Up` before.
+- The first-party climb animations of 10.x replace JUMP held and this ending, as before.
