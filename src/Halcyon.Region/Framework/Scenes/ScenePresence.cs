@@ -181,9 +181,9 @@ namespace Halcyon.Region.Framework.Scenes
             get {
                 lock (m_posInfo)
                 {
-                    // A standing avatar is upright: the yaw of the body rotation received (the pitch and roll of the viewer's frame are kept in m_bodyRot for the mouselook flight rule and are no part of
-                    // the avatar's own rotation). A seated one has the seat's rotation, as received.
-                    return (m_posInfo.Parent == null) ? UprightOf(m_bodyRot) : m_bodyRot;
+                    // A standing avatar is upright: the yaw of the body rotation received, plus the look pitch while it is in mouselook (the pitch and roll of the viewer's frame are kept in m_bodyRot for the
+                    // mouselook flight rule; Second Life's check 112). A seated one has the seat's rotation, as received.
+                    return (m_posInfo.Parent == null) ? ReportedRotationOf(m_bodyRot) : m_bodyRot;
                 }
             }
             set
@@ -193,7 +193,7 @@ namespace Halcyon.Region.Framework.Scenes
                     m_bodyRot = value;
                     var pa = PhysicsActor;
                     if (pa != null)
-                        pa.Rotation = UprightOf(value);
+                        pa.Rotation = ReportedRotationOf(value);
                     if (m_scene != null)
                         SendTerseUpdateToAllClients();
                 }
@@ -2059,7 +2059,10 @@ namespace Halcyon.Region.Framework.Scenes
                 update_rotation = true;
             }
 
+            bool wasMouseLook = m_mouseLook;
             m_mouseLook = (flags & (uint) AgentManager.ControlFlags.AGENT_CONTROL_MOUSELOOK) != 0;
+            if (m_mouseLook != wasMouseLook)
+                update_rotation = true;   // the rotation reported for the avatar keeps the look pitch in mouselook only (check 112): the viewers get it when the avatar enters or leaves
 
             lock (m_scriptedcontrols)
             {
@@ -2107,8 +2110,9 @@ namespace Halcyon.Region.Framework.Scenes
                 bool DCFlagKeyPressed = false;
                 Vector3 agent_control_v3 = Vector3.Zero;
 
-                // Update the physactor's rotation. This communicates the rotation to the character controller: the yaw alone, as the character turns a local force and its falling drag box by it and the camera's pitch never alters a vector (brief 112).
-                physActor.Rotation = UprightOf(bodyRotation);
+                // Update the physactor's rotation. This communicates the rotation to the character controller: the avatar's reported rotation (the yaw, plus the look pitch in mouselook, as Second Life's), which the character
+                // turns a local force and its falling drag box by. The camera's pitch alters no movement vector (brief 112): that is GaitTarget's, from m_bodyRot.
+                physActor.Rotation = ReportedRotationOf(bodyRotation);
 
                 bool oldflying = physActor.Flying;
 
@@ -3578,6 +3582,33 @@ namespace Halcyon.Region.Framework.Scenes
             return Quaternion.CreateFromAxisAngle(Vector3.UnitZ, (float)Math.Atan2(heading.Y, heading.X));
         }
 
+        /// <summary>The largest look pitch a viewer can send, in degrees: the rotation reported in mouselook is clamped to it, so the heading of a rotation within a hundredth of a degree of the pole stays a direction.</summary>
+        private const float MAX_LOOK_PITCH_DEGREES = 89.99f;
+
+        /// <summary>
+        /// The rotation reported for a standing avatar (sent to viewers, read by a script as the avatar's rotation, given to the character): <see cref="UprightOf"/> (the yaw alone) unless the avatar is in mouselook,
+        /// where it is the yaw plus the look pitch taken from the received body rotation's forward axis, with no roll (Second Life's check 112: a script reads the pitch in mouselook only; third person, flight in third
+        /// person and a ground sit read level). The pitch is clamped to +-<see cref="MAX_LOOK_PITCH_DEGREES"/>; the heading is <see cref="HeadingOf"/>'s, so no pole flips it and a rotation that is no direction gives the
+        /// last heading with no pitch. A body that is upright already is returned as it is. The flag is the viewer's own mouselook control of its last update, so a viewer that left mouselook is level from its next one.
+        /// </summary>
+        internal Quaternion ReportedRotationOf(Quaternion body)
+        {
+            if (!m_mouseLook)
+                return UprightOf(body);
+
+            Quaternion upright = UprightOf(body);   // also takes the heading, and keeps it for the fallback
+            Vector3 heading = HeadingOf(body);
+            LookPitch(body, out float sine, out float cosine);
+            double pitch = Math.Clamp(Math.Atan2(sine, cosine), -MAX_LOOK_PITCH_DEGREES * Math.PI / 180.0, MAX_LOOK_PITCH_DEGREES * Math.PI / 180.0);
+            float s = (float)Math.Sin(pitch), c = (float)Math.Cos(pitch);
+            if (Math.Abs(s) <= UPRIGHT_TOLERANCE)
+                return upright;
+
+            Vector3 forward = new Vector3(heading.X * c, heading.Y * c, s);
+            Vector3 left = new Vector3(-heading.Y, heading.X, 0f);
+            return Util.Axes2Rot(forward, left, Vector3.Cross(forward, left));
+        }
+
         /// <summary>The share of an axis's length by which a body rotation may lie off the horizontal and still be taken as upright (a rotation a viewer sent upright carries single-precision noise).</summary>
         private const float UPRIGHT_TOLERANCE = 1e-6f;
 
@@ -3859,8 +3890,8 @@ namespace Halcyon.Region.Framework.Scenes
             vParentID = (parent == null) ? 0 : parent.LocalId;  // parent localID to send to viewer
             vPos = pos;     // viewer position of avatar relative to root prim
             // viewer rotation of avatar relative to root prim. A standing avatar is sent upright, its yaw alone: the viewer builds an upright body from the yaw, and a rotation with the pitch of its own third-person
-            // frame or mouselook, sent back, starts the Standing Up landing motion tilted (owner card 37, check 64). A seated avatar's is the seat's, below.
-            vRot = (parent == null) ? UprightOf(rot) : rot;
+            // frame, sent back, starts the Standing Up landing motion tilted (owner card 37, check 64). In mouselook it is the yaw plus the look pitch, as Second Life reports it (check 112). A seated avatar's is the seat's, below.
+            vRot = (parent == null) ? ReportedRotationOf(rot) : rot;
 
             SceneObjectPart part = parent;
             SceneObjectPart rootPart = (part == null) ? null : part.ParentGroup.RootPart;
