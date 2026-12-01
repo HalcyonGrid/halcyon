@@ -3471,8 +3471,7 @@ namespace Halcyon.Region.Framework.Scenes
         internal const float SOFT_LAND_HOLD = 1.16f;
 
         /// <summary>
-        /// How long STANDUP is held after a long fall, in seconds (Second Life: 2.44 to 2.47 s, card 39, with a key held or not). The climb's ending (<see cref="CLIMB_ENDING_HOLD"/>) is a separate constant: Second Life
-        /// holds the same animation this long, and the owner decides the climb's after card 40.
+        /// How long STANDUP is held after a long fall, in seconds (Second Life: 2.44 to 2.47 s, card 39, with a key held or not). The climb does not end with it (it ends with Landing, <see cref="CLIMB_ENDING_ANIMATION"/>, owner card 40).
         /// </summary>
         internal const float STANDUP_HOLD = 2.47f;
 
@@ -3539,7 +3538,7 @@ namespace Halcyon.Region.Framework.Scenes
             JoltCharacter arrived = PhysicsActor;
             if (arrived != null && arrived.TakeClimbArrival())
             {
-                // The climb ended on its top: the ending animation, held as long as LAND and SOFT_LAND are (a key pressed meanwhile does not cut it short); an abandoned climb sets no arrival and ends as a fall does.
+                // The climb ended on its top: the ending animation, held as long as a short fall's LAND is (a key pressed meanwhile does not cut it short); an abandoned climb sets no arrival and ends as a fall does.
                 m_animPersistUntil = AnimationClock() + (long)(CLIMB_ENDING_HOLD * TimeSpan.TicksPerSecond);
                 movementAnimation = CLIMB_ENDING_ANIMATION;
             }
@@ -3645,13 +3644,13 @@ namespace Halcyon.Region.Framework.Scenes
         }
 
         /// <summary>
-        /// The animation that ends a climb (ADR physics/0009 section 6, the owner's answer 1): the viewer's built-in "Standing Up" that Second Life plays after a hard landing. One place: the owner is measuring Second Life's
-        /// fall-landing sequence and may change it, and a first-party climb animation replaces it in 10.x.
+        /// The animation that ends a climb (ADR physics/0009 section 6, amended 2026-11-30, the owner's decision after card 40): the viewer's built-in "Landing", the animation a short fall plays. Second Life's check found
+        /// that "Standing Up" is the long-fall animation, and the owner chose Landing for the climb instead. One place for the ending with <see cref="CLIMB_ENDING_HOLD"/>; a first-party climb animation replaces it in 10.x.
         /// </summary>
-        internal const string CLIMB_ENDING_ANIMATION = "STANDUP";
+        internal const string CLIMB_ENDING_ANIMATION = "LAND";
 
-        /// <summary>How long the ending animation is held, in seconds: the second LAND and SOFT_LAND are held for (a tunable guess; the animation's own length is the viewer's).</summary>
-        internal const float CLIMB_ENDING_HOLD = 1.0f;
+        /// <summary>How long the ending animation is held, in seconds: a short fall's Landing hold (<see cref="LAND_HOLD"/>). A key pressed meanwhile does not cut it (the timed hold of <see cref="GetMovementAnimation"/> rules, as for SOFT_LAND).</summary>
+        internal const float CLIMB_ENDING_HOLD = LAND_HOLD;
 
         /// <summary>How far ahead of the avatar's axis the land under a climb is tested: the destination's far side, x_d + r at most (0.665 + 0.2, ADR physics/0009 section 5).</summary>
         private const float CLIMB_FOOTPRINT_AHEAD = 0.87f;
