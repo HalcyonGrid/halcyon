@@ -130,8 +130,11 @@ namespace Halcyon.Region.Tests
             return position;
         }
 
-        /// <summary>The avatar settles on the still deck, sits on the ground if asked, and the deck is driven for 3 s; returns how far the deck and the avatar went along x and the velocity reported at the end.</summary>
-        private (float deck, float avatar, Vector3 reported) Ride(float tiltDegrees, bool sit)
+        /// <summary>
+        /// The avatar settles on the still deck, sits on the ground if asked, and the deck is driven for 3 s; returns how far the deck and the avatar went along x, the deck's speed over the last 0.3 s (the
+        /// avatar's weight on a tilted deck slows it a little within each step) and the velocity reported at the end.
+        /// </summary>
+        private (float deck, float avatar, float deckSpeed, Vector3 reported) Ride(float tiltDegrees, bool sit)
         {
             MakeDeck(tiltDegrees);
             Update(0);
@@ -147,17 +150,20 @@ namespace Halcyon.Region.Tests
             Assert.That(Character.GroundSitHeld, Is.EqualTo(sit));
 
             float deckStart = Drive(0f).X, avatarStart = Character.Position.X;
-            float deckEnd = deckStart;
+            float deckEnd = deckStart, deckLate = deckStart;
             for (int i = 0; i < 200; i++)
             {
                 deckEnd = Drive(DeckSpeed).X;
+                if (i == 180)
+                    deckLate = deckEnd;
                 if (sit && i % 3 == 0)
                     Update(AgentManager.ControlFlags.AGENT_CONTROL_SIT_ON_GROUND);   // a viewer sends the sit control with every update while it sits
                 Step();
             }
 
-            TestContext.Out.WriteLine("RIDE|tilt " + tiltDegrees + "|sit " + sit + "|deck " + (deckEnd - deckStart) + " m|avatar " + (Character.Position.X - avatarStart) + " m|reported " + m_presence.Velocity);
-            return (deckEnd - deckStart, Character.Position.X - avatarStart, m_presence.Velocity);
+            float deckSpeed = (deckEnd - deckLate) / (19 * JoltScene.TIMESTEP_IN_SECONDS);
+            TestContext.Out.WriteLine("RIDE|tilt " + tiltDegrees + "|sit " + sit + "|deck " + (deckEnd - deckStart) + " m at " + deckSpeed + " m/s|avatar " + (Character.Position.X - avatarStart) + " m|reported " + m_presence.Velocity);
+            return (deckEnd - deckStart, Character.Position.X - avatarStart, deckSpeed, m_presence.Velocity);
         }
 
         public static IEnumerable<TestCaseData> Cases()
@@ -171,11 +177,11 @@ namespace Halcyon.Region.Tests
         [TestCaseSource(nameof(Cases))]
         public void AStillAvatarIsCarriedByTheMovingDeck(float tiltDegrees, bool sit)
         {
-            (float deck, float avatar, Vector3 reported) = Ride(tiltDegrees, sit);
+            (float deck, float avatar, float deckSpeed, Vector3 reported) = Ride(tiltDegrees, sit);
 
             Assert.That(deck, Is.GreaterThan(2.5f), "the deck moved");
             Assert.That(avatar, Is.EqualTo(deck).Within(0.15f), "the avatar went with it");
-            Assert.That(reported.X, Is.EqualTo(DeckSpeed).Within(0.1f), "the velocity the viewers are sent is the deck's");
+            Assert.That(reported.X, Is.EqualTo(deckSpeed).Within(0.1f), "the velocity the viewers are sent is the deck's");
             Assert.That(Character.CollidingGround, Is.True, "and it is still on the deck");
             Assert.That(Character.GroundSitHeld, Is.EqualTo(sit));
         }

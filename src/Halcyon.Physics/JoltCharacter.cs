@@ -1095,7 +1095,9 @@ namespace Halcyon.Physics
             LibreMetaverse.Vector3 vCombined = LimitSpeed(ApplyAirBrakes(_vGravity + _vForces + cforces + this.CommandVelocity)) * secondsSinceLastSync;
             //m_log.DebugFormat("[CHAR]: vGrav: {0}, vForces: {1}, cForces: {2}, vTarget {3}", _vGravity, _vForces, cforces, this.VTargetWithRunAndRamp);
 
-            if (vCombined == LibreMetaverse.Vector3.Zero)
+            // A move with nothing commanded is still made on a floor that rides and moves: the move adds the floor's velocity. A still avatar on a tilted moving floor (the slope's hold takes gravity's step
+            // away, a ground sit takes the rest) was left behind by it (owner card 37, finding 65).
+            if (vCombined == LibreMetaverse.Vector3.Zero && !OnAMovingFloor())
             {
                 // An idle move (hovering, with nothing commanded) is a move that took the time since the last one: the clock is read again here, or the next move after a stretch of idleness, a flight turned
                 // off in the air, integrated up to the cap of 0.5 s at once (the first step of a fall from a hover dropped 2.43 m at 4.85 m/s, whatever the height: brief 114).
@@ -1983,6 +1985,12 @@ namespace Halcyon.Physics
         {
             _character.UpdateGroundVelocity();
             return _character.GroundState == GroundState.OnGround && _rideOnBehavior.IsRideOnBody(new BodyID(_character.GroundBodyId));
+        }
+
+        /// <summary>The avatar stands (or sits) on a floor that rides and that moves: its move carries the avatar even when nothing else moves it. A floor at rest is not one (the hold on a slope stays an idle move).</summary>
+        private bool OnAMovingFloor()
+        {
+            return FloorRides() && _character.GroundVelocity != System.Numerics.Vector3.Zero;
         }
 
         /// <summary>The floor's velocity that went into the avatar's own at take-off: given back when it lands on a floor that rides (the next move adds that floor's).</summary>
