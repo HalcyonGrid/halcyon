@@ -181,7 +181,9 @@ namespace Halcyon.Region.Framework.Scenes
             get {
                 lock (m_posInfo)
                 {
-                    return m_bodyRot;
+                    // A standing avatar is upright: the yaw of the body rotation received (the pitch and roll of the viewer's frame are kept in m_bodyRot for the mouselook flight rule and are no part of
+                    // the avatar's own rotation). A seated one has the seat's rotation, as received.
+                    return (m_posInfo.Parent == null) ? UprightOf(m_bodyRot) : m_bodyRot;
                 }
             }
             set
@@ -191,7 +193,7 @@ namespace Halcyon.Region.Framework.Scenes
                     m_bodyRot = value;
                     var pa = PhysicsActor;
                     if (pa != null)
-                        pa.Rotation = value;
+                        pa.Rotation = UprightOf(value);
                     if (m_scene != null)
                         SendTerseUpdateToAllClients();
                 }
@@ -2105,8 +2107,8 @@ namespace Halcyon.Region.Framework.Scenes
                 bool DCFlagKeyPressed = false;
                 Vector3 agent_control_v3 = Vector3.Zero;
 
-                // Update the physactor's rotation. This communicates the rotation to the character controller.
-                physActor.Rotation = bodyRotation;
+                // Update the physactor's rotation. This communicates the rotation to the character controller: the yaw alone, as the character turns a local force and its falling drag box by it and the camera's pitch never alters a vector (brief 112).
+                physActor.Rotation = UprightOf(bodyRotation);
 
                 bool oldflying = physActor.Flying;
 
@@ -3557,6 +3559,28 @@ namespace Halcyon.Region.Framework.Scenes
             return m_lastHeading;
         }
 
+        /// <summary>
+        /// The upright rotation of a standing avatar: a turn about the world's vertical by the yaw of <paramref name="body"/> (its <see cref="HeadingOf"/>, with the pole's handling and the last-heading fallback, so a vertical
+        /// forward axis cannot flip the result and a rotation that is no direction never gives a NaN). A rotation that is upright already is returned as it is. This is what the viewers are sent for an avatar that is not seated,
+        /// and what the character uses for a local force and the falling drag box; the body rotation as received (<c>m_bodyRot</c>, with the viewer's pitch and roll) stays for the mouselook flight rule.
+        /// </summary>
+        internal Quaternion UprightOf(Quaternion body)
+        {
+            Vector3 heading = HeadingOf(body);
+            Vector3 forward = Vector3.UnitX * body, left = Vector3.UnitY * body, up = Vector3.UnitZ * body;
+            float forwardLength = forward.Length(), leftLength = left.Length();
+            if (forwardLength > 0f && leftLength > 0f && float.IsFinite(forwardLength) && float.IsFinite(leftLength) && up.Z > 0f
+                && Math.Abs(forward.Z) <= UPRIGHT_TOLERANCE * forwardLength && Math.Abs(left.Z) <= UPRIGHT_TOLERANCE * leftLength)
+            {
+                return body;
+            }
+
+            return Quaternion.CreateFromAxisAngle(Vector3.UnitZ, (float)Math.Atan2(heading.Y, heading.X));
+        }
+
+        /// <summary>The share of an axis's length by which a body rotation may lie off the horizontal and still be taken as upright (a rotation a viewer sent upright carries single-precision noise).</summary>
+        private const float UPRIGHT_TOLERANCE = 1e-6f;
+
         /// <summary>A vector in the avatar's heading frame (x forward, y left, z the world's up) in the world: the horizontal part is turned by the heading, the vertical part is not.</summary>
         private static Vector3 FromHeadingFrame(Vector3 local, Vector3 heading)
         {
@@ -3834,7 +3858,9 @@ namespace Halcyon.Region.Framework.Scenes
             // Viewer-ready variables to send
             vParentID = (parent == null) ? 0 : parent.LocalId;  // parent localID to send to viewer
             vPos = pos;     // viewer position of avatar relative to root prim
-            vRot = rot;     // viewer rotation of avatar relative to root prim
+            // viewer rotation of avatar relative to root prim. A standing avatar is sent upright, its yaw alone: the viewer builds an upright body from the yaw, and a rotation with the pitch of its own third-person
+            // frame or mouselook, sent back, starts the Standing Up landing motion tilted (owner card 37, check 64). A seated avatar's is the seat's, below.
+            vRot = (parent == null) ? UprightOf(rot) : rot;
 
             SceneObjectPart part = parent;
             SceneObjectPart rootPart = (part == null) ? null : part.ParentGroup.RootPart;
