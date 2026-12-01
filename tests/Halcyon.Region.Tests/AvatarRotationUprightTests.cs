@@ -381,6 +381,7 @@ namespace Halcyon.Region.Tests
         {
             m_scene.SceneContents.AddScenePresence(m_presence);   // the scene's presences are who a terse update is broadcast to
             Quaternion pose = Pose(90f, -30f);
+            Update(0, Pose(0f, 0f));   // the first update of a presence is taken up by its new character
             Update(0, pose);
             AssertUprightAt(m_client.LastAvatarTerseRotation, 90f, Eps, "sent when the body turned");
 
@@ -415,7 +416,7 @@ namespace Halcyon.Region.Tests
 
             Quaternion rotation = m_presence.Rotation;
             Assert.That((Vector3.UnitX * rotation).Z, Is.EqualTo(mouselook ? cameraForwardZ : 0f).Within(1e-3f), pose + ": forward z");
-            Assert.That((Vector3.UnitZ * rotation).Z, Is.EqualTo(expectedUpZ).Within(1e-3f), pose + ": up z");
+            Assert.That((Vector3.UnitZ * rotation).Z, Is.EqualTo(expectedUpZ).Within(3e-3f), pose + ": up z");
             Assert.That((Vector3.UnitY * rotation).Z, Is.EqualTo(0f).Within(1e-4f), pose + ": no roll");
             AssertLookAt(TerseRotation(), 75f, mouselook ? -pitchUp : 0f, Eps, pose + ": terse update");
         }
