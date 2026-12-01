@@ -292,7 +292,8 @@ namespace Halcyon.IntegrationTests.Viewer
             Assert.That(started.Sequences[0], Is.GreaterThan(0));
 
             await pet.Command("names");
-            await LoginTests.WaitFor(() => pet.Owner.HasHeard("names:WALK"), "the script to list the names it runs (the built-in WALK)");
+            // A built-in animation is listed by its key as a string, as Second Life does (brief 67 item 3, the beta grid's 15-animesh cases), not by its name.
+            await LoginTests.WaitFor(() => pet.Owner.HasHeard("names:" + Walk), "the script to list what it runs (the built-in WALK, by its key)");
 
             // A viewer that arrives later is told what runs as it is sent the object.
             ViewerAccount lateAccount = await World.CreateAccount();
