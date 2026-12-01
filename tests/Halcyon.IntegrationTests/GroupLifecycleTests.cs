@@ -99,6 +99,7 @@ namespace Halcyon.IntegrationTests
         {
             // The purge is a statement on the age alone, so an aged row a test leaves behind is deleted by the next test that purges.
             Sql("DELETE FROM osgroupinvite WHERE GroupID = @g", ("@g", m_group.ToString()));
+            Sql("DELETE FROM osgroupnotice WHERE GroupID = @g", ("@g", m_group.ToString()));
             m_god = UUID.Zero;
         }
 
