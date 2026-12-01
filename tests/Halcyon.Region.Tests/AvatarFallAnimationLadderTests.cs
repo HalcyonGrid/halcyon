@@ -396,7 +396,8 @@ namespace Halcyon.Region.Tests
             Assert.That(ScenePresence.STANDUP_HOLD, Is.EqualTo(2.47f));
             Assert.That(ScenePresence.SOFT_LAND_FALL, Is.EqualTo(1.2f));
             Assert.That(ScenePresence.STANDUP_FALL, Is.EqualTo(1.7f));
-            Assert.That(ScenePresence.CLIMB_STANDUP_HOLD, Is.EqualTo(1.0f), "the climb's own hold is not changed by brief 115 (the owner decides after card 40)");
+            Assert.That(ScenePresence.CLIMB_ENDING_ANIMATION, Is.EqualTo("LAND"), "the climb ends with Landing (owner card 40, 2026-11-30)");
+            Assert.That(ScenePresence.CLIMB_ENDING_HOLD, Is.EqualTo(ScenePresence.LAND_HOLD), "held as a short fall's Landing is");
         }
 
         /// <summary>

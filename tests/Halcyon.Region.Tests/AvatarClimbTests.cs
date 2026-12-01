@@ -20,8 +20,8 @@ namespace Halcyon.Region.Tests
     /// <summary>
     /// Brief 113 session 3 (ADR physics/0009 sections 1, 5 and 6): the climb in the presence. A real <see cref="ScenePresence"/> and the real character in a real scene, driven by <c>HandleAgentUpdate</c> with the
     /// physics stepped at its own 15 ms step on clocks the test keeps (the character's and the presence's timed animations). The presence asks the character for a climb on the jump key's edge when it may
-    /// (a root agent that is not a bot, not held by a script, not flying or sitting, with land it may enter under the climb and clear of a region's edge), plays the jump's animation while it lasts and the stand-up
-    /// of a long fall on arrival, and every refusal is brief 112's jump, bit for bit: the avatar's rise is half the hip height, the character was never asked (no probe was made).
+    /// (a root agent that is not a bot, not held by a script, not flying or sitting, with land it may enter under the climb and clear of a region's edge), plays the jump's animation while it lasts and the landing
+    /// (the ending is one constant, ScenePresence.CLIMB_ENDING_ANIMATION) on arrival, and every refusal is brief 112's jump, bit for bit: the avatar's rise is half the hip height, the character was never asked (no probe was made).
     /// </summary>
     [TestFixture]
     [NonParallelizable]   // the region gravity of the physics is one setting for the process
@@ -331,7 +331,7 @@ namespace Halcyon.Region.Tests
         }
 
         [Test]
-        public void TheClimbShowsTheJumpThenTheStandUpThenStanding()
+        public void TheClimbShowsTheJumpThenTheLandingThenStanding()
         {
             Ledge(0.9f * Hip);
             Stand();
@@ -339,27 +339,29 @@ namespace Halcyon.Region.Tests
             Flight f = PressAndFollow(3f);
 
             TestContext.Out.WriteLine("ANIMATIONS " + string.Join("; ", f.Timeline.Select(t => t.Seconds.ToString("0.00") + " " + t.Name)) + " | arrived " + f.ArrivedAt);
-            Assert.That(Names(f), Is.EqualTo("JUMP > STANDUP > STAND"), "the jump's pose held through the rise and the move over, the stand-up on arrival, then standing (a key was let go)");
-            (float standUpAt, string _) = f.Timeline.First(t => t.Name == "STANDUP");
+            Assert.That(Names(f), Is.EqualTo("JUMP > LAND > STAND"), "the jump's pose held through the rise and the move over, the landing on arrival, then standing (a key was let go)");
+            (float standUpAt, string _) = f.Timeline.First(t => t.Name == "LAND");
             (float standAt, string _) = f.Timeline.First(t => t.Name == "STAND");
-            Assert.That(standAt - standUpAt, Is.EqualTo(1.0f).Within(0.05f), "the stand-up is held a second (CLIMB_STANDUP_HOLD)");
+            Assert.That(standAt - standUpAt, Is.EqualTo(ScenePresence.CLIMB_ENDING_HOLD).Within(0.05f), "the landing is held a short fall's 0.45 s (CLIMB_ENDING_HOLD)");
+            Assert.That(ScenePresence.CLIMB_ENDING_ANIMATION, Is.EqualTo("LAND"));
+            Assert.That(ScenePresence.CLIMB_ENDING_HOLD, Is.EqualTo(0.45f));
         }
 
         [Test]
-        public void AKeyPressedDuringTheStandUpDoesNotCutItShort()
+        public void AKeyPressedDuringTheLandingDoesNotCutItShort()
         {
             Ledge(0.9f * Hip);
             Stand();
-            Flight f = PressAndFollow(1.2f);   // the climb takes about a second; the stand-up begins at its end
+            Flight f = PressAndFollow(1.2f);   // the climb takes about a second; the landing begins at its end
             Assert.That(f.EverClimbing, Is.True);
-            Assert.That(Movement(), Is.EqualTo("STANDUP").Or.EqualTo("JUMP"), "the climb has ended or is about to; the stand-up is playing or is about to");
+            Assert.That(Movement(), Is.EqualTo("LAND").Or.EqualTo("JUMP"), "the climb has ended or is about to; the landing is playing or is about to");
             int guard = 0;
-            while (Movement() != "STANDUP" && guard++ < 200) Step();
-            Assert.That(Movement(), Is.EqualTo("STANDUP"));
+            while (Movement() != "LAND" && guard++ < 200) Step();
+            Assert.That(Movement(), Is.EqualTo("LAND"));
 
-            Update(AgentManager.ControlFlags.AGENT_CONTROL_AT_POS);   // the forward key, 0.2 s into the stand-up
-            Step(13);
-            Assert.That(Movement(), Is.EqualTo("STANDUP"), "a key pressed during the second does not cut the animation short (as for LAND)");
+            Update(AgentManager.ControlFlags.AGENT_CONTROL_AT_POS);   // the forward key, 0.1 s into the landing
+            Step(6);
+            Assert.That(Movement(), Is.EqualTo("LAND"), "a key pressed during the 0.45 s does not cut the climb's landing short (a short fall's LAND is cut by a key; the climb's ending is held, as before)");
 
             Step(70);
             Assert.That(Movement(), Is.EqualTo("WALK"), "then the ordinary rules: the forward key is held, so WALK");
@@ -415,7 +417,7 @@ namespace Halcyon.Region.Tests
         }
 
         [Test]
-        public void AnAbandonedClimbEndsWithoutTheStandUp()
+        public void AnAbandonedClimbEndsWithoutTheClimbLanding()
         {
             float top = 0.9f * Hip;
             Ledge(top);
@@ -437,6 +439,7 @@ namespace Halcyon.Region.Tests
             Assert.That(Climbs(ClimbOutcome.Aborted), Is.EqualTo(1), "the climb was abandoned");
             Assert.That(Climbs(ClimbOutcome.Climbed), Is.Zero);
             Assert.That(f.Names, Does.Not.Contain("STANDUP"), "an abandoned climb is a fall and ends as falls do");
+            Assert.That(Names(f), Does.Not.Contain("JUMP > LAND"), "an abandoned climb has no ending of its own: a landing, if any, is the fall's, after a FALLDOWN");
             Assert.That(f.End.X, Is.LessThan(128.3f), "it let go beside the face and never went over");
             Assert.That(Movement(), Is.EqualTo("STAND").Or.EqualTo("SOFT_LAND").Or.EqualTo("LAND"));
         }
@@ -842,7 +845,7 @@ namespace Halcyon.Region.Tests
             Assert.That(moved.X * (float)Math.Cos(a) + moved.Y * (float)Math.Sin(a), Is.EqualTo(Over).Within(0.06f), "over the edge along the heading");
             Assert.That(Math.Abs(moved.X * (float)Math.Sin(a) - moved.Y * (float)Math.Cos(a)), Is.LessThan(0.06f), "and straight");
             Assert.That(moved.Z, Is.EqualTo(top).Within(0.03f));
-            Assert.That(Names(f), Is.EqualTo("JUMP > STANDUP > STAND"));
+            Assert.That(Names(f), Is.EqualTo("JUMP > LAND > STAND"));
         }
 
         [TestCase(90f, 128f, 254.95f)]
@@ -895,7 +898,7 @@ namespace Halcyon.Region.Tests
         }
 
         [Test]
-        public void ScriptsReadStandingUpDuringTheHold()
+        public void ScriptsReadLandingDuringTheHold()
         {
             Ledge(0.9f * Hip);
             Stand();
@@ -905,12 +908,12 @@ namespace Halcyon.Region.Tests
             {
                 // llGetAnimation: the state name of the avatar's default animation
                 AnimationSet.Animations.AnimStateNames.TryGetValue(m_presence.Animations.DefaultAnimation.AnimID, out string state);
-                if (Movement() == "STANDUP") stateAtHold = state;
-                if (Movement() == "STAND" && fl.Names.Contains("STANDUP")) stateAfter = state;
+                if (Movement() == "LAND") stateAtHold = state;
+                if (Movement() == "STAND" && fl.Names.Contains("LAND")) stateAfter = state;
             });
 
-            Assert.That(f.Names, Does.Contain("STANDUP"));
-            Assert.That(stateAtHold, Is.EqualTo("Standing Up"), "llGetAnimation during the hold");
+            Assert.That(f.Names, Does.Contain("LAND"));
+            Assert.That(stateAtHold, Is.EqualTo("Landing"), "llGetAnimation during the hold");
             Assert.That(stateAfter, Is.EqualTo("Standing"));
         }
 

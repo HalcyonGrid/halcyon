@@ -3471,7 +3471,7 @@ namespace Halcyon.Region.Framework.Scenes
         internal const float SOFT_LAND_HOLD = 1.16f;
 
         /// <summary>
-        /// How long STANDUP is held after a long fall, in seconds (Second Life: 2.44 to 2.47 s, card 39, with a key held or not). The climb's ending (<see cref="CLIMB_STANDUP_HOLD"/>) is a separate constant: Second Life
+        /// How long STANDUP is held after a long fall, in seconds (Second Life: 2.44 to 2.47 s, card 39, with a key held or not). The climb's ending (<see cref="CLIMB_ENDING_HOLD"/>) is a separate constant: Second Life
         /// holds the same animation this long, and the owner decides the climb's after card 40.
         /// </summary>
         internal const float STANDUP_HOLD = 2.47f;
@@ -3540,7 +3540,7 @@ namespace Halcyon.Region.Framework.Scenes
             if (arrived != null && arrived.TakeClimbArrival())
             {
                 // The climb ended on its top: the ending animation, held as long as LAND and SOFT_LAND are (a key pressed meanwhile does not cut it short); an abandoned climb sets no arrival and ends as a fall does.
-                m_animPersistUntil = AnimationClock() + (long)(CLIMB_STANDUP_HOLD * TimeSpan.TicksPerSecond);
+                m_animPersistUntil = AnimationClock() + (long)(CLIMB_ENDING_HOLD * TimeSpan.TicksPerSecond);
                 movementAnimation = CLIMB_ENDING_ANIMATION;
             }
             else
@@ -3651,7 +3651,7 @@ namespace Halcyon.Region.Framework.Scenes
         internal const string CLIMB_ENDING_ANIMATION = "STANDUP";
 
         /// <summary>How long the ending animation is held, in seconds: the second LAND and SOFT_LAND are held for (a tunable guess; the animation's own length is the viewer's).</summary>
-        internal const float CLIMB_STANDUP_HOLD = 1.0f;
+        internal const float CLIMB_ENDING_HOLD = 1.0f;
 
         /// <summary>How far ahead of the avatar's axis the land under a climb is tested: the destination's far side, x_d + r at most (0.665 + 0.2, ADR physics/0009 section 5).</summary>
         private const float CLIMB_FOOTPRINT_AHEAD = 0.87f;
