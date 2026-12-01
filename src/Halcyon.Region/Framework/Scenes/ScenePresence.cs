@@ -3702,7 +3702,7 @@ namespace Halcyon.Region.Framework.Scenes
         /// on the ground (or a bot is told to jump), and no vertical target is held: a walker's target is along the ground. The direction is the heading of the rotation (its yaw alone: the pitch and roll of a viewer's
         /// camera steer nothing, as in Second Life) for the horizontal keys, and the world's vertical for the up and down keys; the jump key is the share of the vector's own up part.
         /// </summary>
-        public Vector3 GaitTarget(Vector3 vec, Quaternion rotation, bool flying, bool onGround, out float jumpSpeed)
+        public Vector3 GaitTarget(Vector3 vec, Quaternion rotation, bool flying, bool onGround, out float jumpSpeed, bool followLook = false)
         {
             jumpSpeed = 0f;
             Vector3 direc = FromHeadingFrame(vec, HeadingOf(rotation));
