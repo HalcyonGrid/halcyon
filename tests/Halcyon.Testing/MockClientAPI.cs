@@ -791,16 +791,22 @@ namespace Halcyon.Testing
             
         }
 
+        /// <summary>The rotation of the last full avatar update this client was sent (identity before any).</summary>
+        public LibreMetaverse.Quaternion LastAvatarDataRotation { get; private set; } = LibreMetaverse.Quaternion.Identity;
+
+        /// <summary>The rotation of the last avatar terse update this client was sent (identity before any).</summary>
+        public LibreMetaverse.Quaternion LastAvatarTerseRotation { get; private set; } = LibreMetaverse.Quaternion.Identity;
+
         public void SendAvatarData(ulong regionHandle, string firstName, string lastName, string grouptitle, LibreMetaverse.UUID avatarID, uint avatarLocalID, 
             LibreMetaverse.Vector3 Pos, byte[] textureEntry, uint parentID, LibreMetaverse.Quaternion rotation, LibreMetaverse.Vector4 collisionPlane, 
             LibreMetaverse.Vector3 velocity, bool immediate)
         {
-            
+            LastAvatarDataRotation = rotation;
         }
 
         public void SendAvatarTerseUpdate(ulong regionHandle, ushort timeDilation, uint localID, LibreMetaverse.Vector3 position, LibreMetaverse.Vector3 velocity, LibreMetaverse.Vector3 acceleration, LibreMetaverse.Quaternion rotation, LibreMetaverse.UUID agentid, LibreMetaverse.Vector4 collisionPlane)
         {
-            
+            LastAvatarTerseRotation = rotation;
         }
 
         public void SendCoarseLocationUpdate(List<LibreMetaverse.UUID> users, List<LibreMetaverse.Vector3> CoarseLocations)
