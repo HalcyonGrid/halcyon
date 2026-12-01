@@ -83,40 +83,58 @@ namespace Halcyon.IntegrationTests.Viewer
         /// <summary>
         /// What the UDP path gives a viewer: <c>RequestTaskInventory</c>, the reply naming a file, the Xfer of the file (every packet of it), and the file's text. Done by the events of the client so that the
         /// file is seen as the region sent it, whatever LibreMetaverse then makes of it.
+        ///
+        /// Only a completed transfer is a file. LibreMetaverse raises <c>XferReceived</c> on the last packet with <c>Success</c> true and also, with <c>Success</c> false and the buffer only partly
+        /// filled, when the region aborts the transfer (<c>XferModule</c> gives up on a transfer that stalls: no acknowledgement for six windows of 3 s, or longer than its size at 750 bytes a second,
+        /// at least 15 s). A partial buffer read as the file looked like a short list (13 of 26 items, 2026-11-30: 9000 of 17903 bytes, then the abort), so an abort is told apart from a short list:
+        /// the whole request is made once more (a viewer asks again when it reopens the contents), the abort is printed, and a second abort fails with what it is.
         /// </summary>
         internal static async Task<(short serial, string file)> ViaXfer(ViewerSession viewer, Primitive prim)
         {
-            TaskInventoryReplyEventArgs reply = null;
-            EventHandler<TaskInventoryReplyEventArgs> replied = (s, e) => { if (e.ItemID == prim.ID) reply = e; };
-            byte[] file = null;
-            List<string> events = new List<string>();
-            EventHandler<XferReceivedEventArgs> received = (s, e) =>
+            const int Attempts = 2;
+            string aborted = null;
+            for (int attempt = 1; attempt <= Attempts; attempt++)
             {
-                if (reply != null && e.Xfer.Filename == reply.AssetFilename)
+                TaskInventoryReplyEventArgs reply = null;
+                EventHandler<TaskInventoryReplyEventArgs> replied = (s, e) => { if (e.ItemID == prim.ID) reply = e; };
+                XferDownload done = null;
+                List<string> events = new List<string>();
+                EventHandler<XferReceivedEventArgs> received = (s, e) =>
                 {
+                    if (reply != null && e.Xfer.Filename == reply.AssetFilename)
+                    {
+                        lock (events)
+                            events.Add("success=" + e.Xfer.Success + " error=" + e.Xfer.Error + " transferred=" + e.Xfer.Transferred + " size=" + e.Xfer.Size + " data=" + (e.Xfer.AssetData?.Length ?? -1));
+                        done = e.Xfer;
+                    }
+                };
+                viewer.Client.Inventory.TaskInventoryReply += replied;
+                viewer.Client.Assets.XferReceived += received;
+                try
+                {
+                    viewer.Client.Inventory.RequestTaskInventory(prim.LocalID);
+                    await LoginTests.WaitFor(() => reply != null, "the UDP ReplyTaskInventory");
+                    Assert.That(reply.AssetFilename, Is.Not.Empty, "the reply names the inventory file");
+                    viewer.Client.Assets.RequestAssetXfer(reply.AssetFilename, true, false, UUID.Zero, AssetType.Unknown, false);
+                    await LoginTests.WaitFor(() => done != null, "the Xfer of the inventory file", 60);
                     lock (events)
-                        events.Add("success=" + e.Xfer.Success + " transferred=" + e.Xfer.Transferred + " size=" + e.Xfer.Size + " data=" + (e.Xfer.AssetData?.Length ?? -1));
-                    file = e.Xfer.AssetData;
+                        TestContext.Out.WriteLine("XferReceived events for " + reply.AssetFilename + " (attempt " + attempt + "): " + string.Join(" | ", events));
+                    if (done.Success)
+                    {
+                        Assert.That(done.Transferred, Is.EqualTo(done.Size), "a completed Xfer carried every byte of the file");
+                        return (reply.Serial, Encoding.UTF8.GetString(done.AssetData));
+                    }
+                    aborted = "the region aborted the Xfer of the inventory file (error " + done.Error + ") after " + done.Transferred + " of " + done.Size + " bytes";
+                    TestContext.Out.WriteLine(aborted + (attempt < Attempts ? "; asking again" : ""));
                 }
-            };
-            viewer.Client.Inventory.TaskInventoryReply += replied;
-            viewer.Client.Assets.XferReceived += received;
-            try
-            {
-                viewer.Client.Inventory.RequestTaskInventory(prim.LocalID);
-                await LoginTests.WaitFor(() => reply != null, "the UDP ReplyTaskInventory");
-                Assert.That(reply.AssetFilename, Is.Not.Empty, "the reply names the inventory file");
-                viewer.Client.Assets.RequestAssetXfer(reply.AssetFilename, true, false, UUID.Zero, AssetType.Unknown, false);
-                await LoginTests.WaitFor(() => file != null, "the Xfer of the inventory file", 60);
-                lock (events)
-                    TestContext.Out.WriteLine("XferReceived events for " + reply.AssetFilename + ": " + string.Join(" | ", events));
-                return (reply.Serial, Encoding.UTF8.GetString(file));
+                finally
+                {
+                    viewer.Client.Inventory.TaskInventoryReply -= replied;
+                    viewer.Client.Assets.XferReceived -= received;
+                }
             }
-            finally
-            {
-                viewer.Client.Inventory.TaskInventoryReply -= replied;
-                viewer.Client.Assets.XferReceived -= received;
-            }
+            Assert.Fail(aborted + ", " + Attempts + " times: a stalled transfer, not a short list");
+            return (0, null);
         }
 
         internal static List<string> NamesInFile(string file)
