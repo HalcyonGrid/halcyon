@@ -56,8 +56,9 @@ git tag -a chattel/v3.0.0 -m 'Chattel 3.0.0'
 git push HalcyonGrid chattel/v3.0.0
 ```
 
-The workflow checks that the tag's version equals the project's `VersionPrefix`, builds,
-runs the unit and integration tests, packs, attaches the packages to a draft GitHub
+The workflow checks that the tag's version equals the project's `VersionPrefix`, then builds
+and packs (it runs no tests: CI runs the suites on every push to master, so tag a commit whose CI run is
+green), attaches the packages to a draft GitHub
 release, and pushes them (with symbols) to NuGet. Inspect the draft release and the NuGet
 pages, then publish the release. NuGet versions are immutable; a fix needs a new version
 (change `VersionPrefix` in the project file, then tag it).

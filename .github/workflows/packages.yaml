@@ -4,6 +4,9 @@ name: Packages
 # pushed: whip-client/v2.1.0 for Halcyon.Whip.Client, chattel/v3.0.0 for Chattel and
 # Chattel-AssetTools. Publish the WHIP client first: Chattel depends on it.
 #
+# The job builds and packs only; it runs no tests. CI tests every push to master, so a tag is put on a commit CI has already passed
+# (the owner checks that before tagging).
+#
 # The version in the tag must equal VersionPrefix in the package's project file, so the
 # committed source and the published package agree. Packages are attached to a draft GitHub
 # release and pushed to NuGet with trusted publishing (or an API key; see
@@ -52,11 +55,9 @@ jobs:
           done
           { echo "PACKAGE_PROJECTS=$projects"; echo "PACKAGE_TITLE=$title"; echo "PACKAGE_VERSION=$version"; } >> "$GITHUB_ENV"
 
-      - run: mise run build:release
-      - run: mise run test
-      - run: mise run test:integration
-
-      - name: Pack
+      # No tests here: CI runs the whole unit and integration suites on every push to master, and a release is a tag on a commit that passed them.
+      # Running the suites again took the job past its time budget on the first run (brief 119). `dotnet pack` builds the package projects in Release.
+      - name: Pack (builds the package projects, Release)
         shell: bash
         run: |
           for p in $PACKAGE_PROJECTS; do
