@@ -98,6 +98,8 @@ namespace Halcyon.Testing
             return scene;
         }
 
+        private static readonly System.Lazy<double[,]> s_defaultTerrain = new System.Lazy<double[,]>(() => (double[,])new Halcyon.Region.Framework.Scenes.TerrainChannel().GetDoubles().Clone());
+
         /// <summary>
         /// A complete scene (scene graph, permissions, terrain, estate and region settings) on the
         /// null region store, with a Jolt physics scene, so object, terrain and archive code can run.
@@ -154,9 +156,19 @@ namespace Halcyon.Testing
             restComms.Initialize_Unittest(scene);
 
             scene.LandChannel = new NoParcelsLandChannel();
-            scene.LoadWorldMap();
-            // The null store has no terrain to load; the simulator would generate a default one.
-            if (scene.Heightmap == null) scene.Heightmap = new Halcyon.Region.Framework.Scenes.TerrainChannel();
+            // The null store has no terrain to load, so the scene generates the default one (a noise field of 65,536 cells: about 70 ms, on every test's scene).
+            // That field is the same every time: generate it once for the process and give each scene its own copy, as LoadWorldMap would have made it (revision 1).
+            if (store == null)
+            {
+                scene.Heightmap = new Halcyon.Region.Framework.Scenes.TerrainChannel((double[,])s_defaultTerrain.Value.Clone());
+                scene.Heightmap.IncrementRevisionNumber();
+            }
+            else
+            {
+                scene.LoadWorldMap();
+                // The store has no terrain to load; the simulator would generate a default one.
+                if (scene.Heightmap == null) scene.Heightmap = new Halcyon.Region.Framework.Scenes.TerrainChannel();
+            }
             var physics = new Halcyon.Physics.JoltScene();
             physics.Initialize(config, scene.RegionInfo.RegionID);
             scene.PhysicsScene = physics;
