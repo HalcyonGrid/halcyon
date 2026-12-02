@@ -86,6 +86,8 @@ jobs:
     # Needs Docker with Compose v2 and Linux containers: the Linux runners have both. Builds the images (a few
     # minutes: the test grid's WHIP server compiles from source), brings the grid up, checks it, takes it down.
     runs-on: ubuntu-latest
+    # The second CI run took 31 minutes here; the edge boxes' test may now wait up to 25 minutes of that (SeededGridTests).
+    timeout-minutes: 120
 
     steps:
       - uses: actions/checkout@v4
