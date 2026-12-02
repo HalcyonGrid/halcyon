@@ -243,7 +243,11 @@ namespace Halcyon.GridInit.Tests
             verify.WaitForExit(60000);
 
             Assert.That(verify.ExitCode, Is.EqualTo(0), output);
-            Assert.That(output.Trim(), Is.Empty, "no warning either: " + output);
+            // systemd-analyze also prints what it finds wrong with the machine's own units (a CI runner's xfs_scrub_all.service warns about a key removed in a newer systemd), which are no concern of ours:
+            // only a line that names a generated unit, or the directory they are in, is a warning about what was generated.
+            string[] ours = files.Select(Path.GetFileName).Append(m_dir).ToArray();
+            string[] aboutOurs = output.Split('\n').Where(line => ours.Any(name => line.Contains(name, StringComparison.Ordinal))).ToArray();
+            Assert.That(aboutOurs, Is.Empty, "no warning either: " + output);
         }
 
         [Test]
