@@ -1,7 +1,7 @@
 name: Packages
 
 # Publishes one of the libraries this repository ships to NuGet (ADR 0026) when its tag is
-# pushed: whip-client/v2.0.0 for Halcyon.Whip.Client, chattel/v3.0.0 for Chattel and
+# pushed: whip-client/v2.1.0 for Halcyon.Whip.Client, chattel/v3.0.0 for Chattel and
 # Chattel-AssetTools. Publish the WHIP client first: Chattel depends on it.
 #
 # The version in the tag must equal VersionPrefix in the package's project file, so the

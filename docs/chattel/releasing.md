@@ -2,17 +2,19 @@
 
 Chattel (with Chattel-AssetTools) and Halcyon.Whip.Client are published to NuGet from the
 Halcyon repository (ADR 0026), each by its own tag. **Publish the WHIP client first**:
-Chattel 3 depends on Halcyon.Whip.Client 2.
+Chattel 3 depends on Halcyon.Whip.Client 2.1.
 
 | Package | Project | Version (VersionPrefix) | Tag |
 | --- | --- | --- | --- |
-| Halcyon.Whip.Client | `src/Halcyon.Whip.Client` | 2.0.0 | `whip-client/v2.0.0` |
+| Halcyon.Whip.Client | `src/Halcyon.Whip.Client` | 2.1.0 | `whip-client/v2.1.0` |
 | Chattel, Chattel-AssetTools | `src/Chattel`, `src/Chattel-AssetTools` | 3.0.0 | `chattel/v3.0.0` |
 
 Review the 3.0 breaking changes in `src/Chattel/CHANGELOG.md` and ADRs chattel/0008
-to chattel/0011 before the first release. Halcyon.Whip.Client 2.0.0 is the 2018 rename of
+to chattel/0011 before the first release. Halcyon.Whip.Client 2 is the 2018 rename of
 InWorldz.Whip.Client (ADR whip-client/0007); consumers of 1.1.0.6 change their `using`
-lines from `InWorldz.Whip.Client` to `Halcyon.Whip.Client`.
+lines from `InWorldz.Whip.Client` to `Halcyon.Whip.Client`. Its first release is 2.1.0 (the
+project's `VersionPrefix`): 2.1.0 adds `AssetNotFoundError`, which Chattel 3 needs to tell a missing asset
+from an outage.
 
 ## Account setup (owner, once)
 
@@ -47,8 +49,8 @@ mise exec -- dotnet run --project samples/Chattel.QuickStart
 each with net10.0 and net11.0 assemblies and the README. Then, for each package in order:
 
 ```sh
-git tag -a whip-client/v2.0.0 -m 'Halcyon.Whip.Client 2.0.0'
-git push HalcyonGrid HEAD whip-client/v2.0.0
+git tag -a whip-client/v2.1.0 -m 'Halcyon.Whip.Client 2.1.0'
+git push HalcyonGrid HEAD whip-client/v2.1.0
 # after it is on nuget.org:
 git tag -a chattel/v3.0.0 -m 'Chattel 3.0.0'
 git push HalcyonGrid chattel/v3.0.0
@@ -64,7 +66,7 @@ For a manual release instead of the workflow, with a scoped key in the environme
 
 ```sh
 mise run pack
-mise exec -- dotnet nuget push 'artifacts/packages/Halcyon.Whip.Client.2.0.0.nupkg' --api-key "$NUGET_API_KEY" --source https://api.nuget.org/v3/index.json --skip-duplicate
+mise exec -- dotnet nuget push 'artifacts/packages/Halcyon.Whip.Client.2.1.0.nupkg' --api-key "$NUGET_API_KEY" --source https://api.nuget.org/v3/index.json --skip-duplicate
 mise exec -- dotnet nuget push 'artifacts/packages/Chattel*.3.0.0.nupkg' --api-key "$NUGET_API_KEY" --source https://api.nuget.org/v3/index.json --skip-duplicate
 ```
 
