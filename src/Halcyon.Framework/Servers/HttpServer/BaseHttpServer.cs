@@ -91,7 +91,9 @@ namespace Halcyon.Framework.Servers.HttpServer
         protected const int c_ThreadIdleTimeout = 1000;
         protected const int c_ThreadPoolMaxSize = 64;
         protected const int c_ThreadPoolMinSize = 2;
-        protected WorkPool m_Threads = new WorkPool("HttpServer", c_ThreadPoolMaxSize, c_ThreadIdleTimeout, c_ThreadPoolMinSize);
+        // Made by Start and shut down by Stop: a pool starts its c_ThreadPoolMinSize threads at once, and a server that was
+        // built (or stopped) and dropped must not leave them running (a full test run left 2 per scene and ran out of memory).
+        protected volatile WorkPool m_Threads;
 
         protected uint m_port;
         protected string m_hostName;
@@ -328,7 +330,10 @@ namespace Halcyon.Framework.Servers.HttpServer
                 if (m_httpListener.IsListening)
                     m_httpListener.BeginGetContext(new AsyncCallback(OnRequest), m_httpListener);
 
-                m_Threads.Queue(() => HandleRequest(context));
+                WorkPool threads = m_Threads;
+                if (threads == null)
+                    return; // stopped while the request was being accepted
+                threads.Queue(() => HandleRequest(context));
             }
             catch (Exception e)
             {
@@ -1641,6 +1646,10 @@ namespace Halcyon.Framework.Servers.HttpServer
             {
                 ServicePointManager.SecurityProtocol |= SecurityProtocolType.Tls12;
 
+                WorkPool previous = Interlocked.Exchange(ref m_Threads, new WorkPool("HttpServer", c_ThreadPoolMaxSize, c_ThreadIdleTimeout, c_ThreadPoolMinSize));
+                if (previous != null)
+                    previous.Shutdown();
+
                 m_httpListener = new HttpListener();
                 m_httpListener.Prefixes.Add("http://+:" + Port.ToString() + "/");
 
@@ -1668,6 +1677,11 @@ namespace Halcyon.Framework.Servers.HttpServer
                 m_httpListener.Close();
                 m_httpListener = null;
             }
+
+            // Requests being handled finish; the threads then exit, and none is left running for a server nobody uses.
+            WorkPool threads = Interlocked.Exchange(ref m_Threads, null);
+            if (threads != null)
+                threads.Shutdown();
         }
 
         public void RemoveStreamHandler(string httpMethod, string path)
