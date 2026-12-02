@@ -95,7 +95,9 @@ namespace Halcyon.GridInit.Tests
         {
             (int none, _, string noneError) = Config(true, "HALCYON_REGION_IP=203.0.113.10");
             Assert.That(none, Is.Not.EqualTo(0));
-            Assert.That(noneError, Does.Contain("HALCYON_PUBLIC_HOST"));
+            // Both names are missing, and which one `docker compose config` reports first depends on its version: either is the right answer here,
+            // and the two cases below, with one of the names set, ask for each by name.
+            Assert.That(noneError, Does.Contain("HALCYON_PUBLIC_HOST").Or.Contain("HALCYON_REGION_HOST"));
 
             (int gridOnly, _, string gridOnlyError) = Config(true, "HALCYON_PUBLIC_HOST=grid.example.org", "HALCYON_REGION_IP=203.0.113.10");
             Assert.That(gridOnly, Is.Not.EqualTo(0), "the regions' name is required, not made from the grid's");
