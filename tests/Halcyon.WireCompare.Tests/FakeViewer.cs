@@ -257,6 +257,10 @@ namespace Halcyon.WireCompare.Tests
             catch (OperationCanceledException)
             {
             }
+            catch (System.IO.IOException)
+            {
+                // A reply written to the child after its pipe was closed (the test is disposing the viewer, or the viewer has exited): a real viewer that is gone answers no one, so this is the end of the loop, not a failure.
+            }
         }
 
         private static Dictionary<string, object> Map(params (string key, object value)[] pairs)
@@ -489,7 +493,7 @@ namespace Halcyon.WireCompare.Tests
                 {
                     await _loop.ConfigureAwait(false);
                 }
-                catch (Exception e) when (e is OperationCanceledException or ObjectDisposedException)
+                catch (Exception e) when (e is OperationCanceledException or ObjectDisposedException or System.IO.IOException)
                 {
                 }
             }
