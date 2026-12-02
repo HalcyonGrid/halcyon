@@ -32,9 +32,6 @@ namespace Halcyon.Scripting.Tests
         private static readonly RSA Key2048 = RSA.Create(2048);
         private static readonly RSA Key4096 = RSA.Create(4096);
 
-        /// <summary>The slowest an oversized key may be turned away: the review measured 0.7 to 10 seconds of work; the refusal does none (a margin for a busy test machine).</summary>
-        private const long RefusalBudgetMs = 150;
-
         private long now;
 
         [SetUp]
@@ -82,17 +79,22 @@ namespace Halcyon.Scripting.Tests
             return new BigInteger(1, Key4096.ExportParameters(false).Modulus);
         }
 
-        private long Refused(string pem, string function = "sign")
+        /// <summary>
+        /// Calls the function with a key that must be turned away before any big-integer work (the review measured 0.7 to 10 seconds of it: the call is synchronous on the script thread). What is asserted is the
+        /// work and not the time it took, which says as much about the machine: the refusal comes from the key's structure, so the library's key object (the check of the modulus, the exponentiation) is never
+        /// made, and the one message is the refusal's.
+        /// </summary>
+        private void Refused(string pem, string function = "sign")
         {
             LSLSystemAPI api = Api();
-            api.llSignRSA(Key1024.ExportRSAPrivateKeyPem(), "warm", "sha256");   // the library is loaded and compiled before the clock runs
+            api.llSignRSA(Key1024.ExportRSAPrivateKeyPem(), "warm", "sha256");   // a call that does go as far as the library, so that the count below is shown to count
+            int made = api.RsaLibraryKeysMade;
+            Assert.That(made, Is.EqualTo(1), "the setup: the warm-up call made the library's key");
             Say.Debug.Clear();
-            Stopwatch sw = Stopwatch.StartNew();
             string result = function == "sign" ? api.llSignRSA(pem, "m", "sha256") : api.llVerifyRSA(pem, "m", Convert.ToBase64String(new byte[512]), "sha256").ToString();
-            long took = sw.ElapsedMilliseconds;
             Assert.That(result, function == "sign" ? Is.Empty : Is.EqualTo("0"));
             Assert.That(Say.Debug, Has.Count.EqualTo(1), "one message");
-            return took;
+            Assert.That(api.RsaLibraryKeysMade, Is.EqualTo(made), "the library's key was not made: no big-integer work was done for a key that is refused on its structure");
         }
 
         // ---- oversized private key parts: the review's probes
@@ -106,9 +108,8 @@ namespace Halcyon.Scripting.Tests
             BigInteger n = Modulus4096();
             string pem = Pem("RSA PRIVATE KEY", new RsaPrivateKeyStructure(n, OddOfBits(4000), OddOfBits(4000), OddOfBits(partBits), OddOfBits(partBits), OddOfBits(partBits), OddOfBits(partBits), OddOfBits(64)).GetDerEncoded());
 
-            long took = Refused(pem);
+            Refused(pem);
 
-            Assert.That(took, Is.LessThan(RefusalBudgetMs), "a key with CRT parts of " + partBits + " bits did big-integer work");
             Assert.That(Say.Debug[0], Does.Contain("failed to import key"));
         }
 
@@ -119,7 +120,7 @@ namespace Halcyon.Scripting.Tests
             byte[] pkcs1 = new RsaPrivateKeyStructure(n, OddOfBits(4000), OddOfBits(4000), OddOfBits(12000), OddOfBits(12000), OddOfBits(12000), OddOfBits(12000), OddOfBits(64)).GetDerEncoded();
             byte[] pkcs8 = new PrivateKeyInfo(new AlgorithmIdentifier(PkcsObjectIdentifiers.RsaEncryption, Org.BouncyCastle.Asn1.DerNull.Instance), Org.BouncyCastle.Asn1.Asn1Object.FromByteArray(pkcs1)).GetDerEncoded();
 
-            Assert.That(Refused(Pem("PRIVATE KEY", pkcs8)), Is.LessThan(RefusalBudgetMs));
+            Refused(Pem("PRIVATE KEY", pkcs8));
         }
 
         [Test]
@@ -130,7 +131,7 @@ namespace Halcyon.Scripting.Tests
             BigInteger otherN = new BigInteger(1, RSA.Create(4096).ExportParameters(false).Modulus);
             byte[] der = new RsaPrivateKeyStructure(otherN, new BigInteger(1, honest.Exponent), new BigInteger(1, honest.D), new BigInteger(1, honest.P), new BigInteger(1, honest.Q), new BigInteger(1, honest.DP), new BigInteger(1, honest.DQ), new BigInteger(1, honest.InverseQ)).GetDerEncoded();
 
-            Assert.That(Refused(Pem("RSA PRIVATE KEY", der)), Is.LessThan(RefusalBudgetMs));
+            Refused(Pem("RSA PRIVATE KEY", der));
         }
 
         [Test]
@@ -139,7 +140,7 @@ namespace Halcyon.Scripting.Tests
             RSAParameters honest = Key4096.ExportParameters(true);
             byte[] der = new RsaPrivateKeyStructure(new BigInteger(1, honest.Modulus), new BigInteger(1, honest.Exponent), OddOfBits(14000), new BigInteger(1, honest.P), new BigInteger(1, honest.Q), new BigInteger(1, honest.DP), new BigInteger(1, honest.DQ), new BigInteger(1, honest.InverseQ)).GetDerEncoded();
 
-            Assert.That(Refused(Pem("RSA PRIVATE KEY", der)), Is.LessThan(RefusalBudgetMs));
+            Refused(Pem("RSA PRIVATE KEY", der));
         }
 
         [Test]
@@ -148,7 +149,7 @@ namespace Halcyon.Scripting.Tests
             RSAParameters honest = Key4096.ExportParameters(true);
             byte[] der = new RsaPrivateKeyStructure(new BigInteger(1, honest.Modulus), OddOfBits(4000), new BigInteger(1, honest.D), new BigInteger(1, honest.P), new BigInteger(1, honest.Q), new BigInteger(1, honest.DP), new BigInteger(1, honest.DQ), new BigInteger(1, honest.InverseQ)).GetDerEncoded();
 
-            Assert.That(Refused(Pem("RSA PRIVATE KEY", der)), Is.LessThan(RefusalBudgetMs));
+            Refused(Pem("RSA PRIVATE KEY", der));
         }
 
         // ---- the public exponent, on verify
@@ -159,7 +160,7 @@ namespace Halcyon.Scripting.Tests
             BigInteger n = Modulus4096();
             string pem = Pem("RSA PUBLIC KEY", new RsaPublicKeyStructure(n, OddOfBits(4095)).GetDerEncoded());
 
-            Assert.That(Refused(pem, "verify"), Is.LessThan(RefusalBudgetMs), "the review measured 230 ms of exponentiation");
+            Refused(pem, "verify");
             Assert.That(Say.Debug[0], Does.Contain("failed to import public key"));
         }
 
@@ -167,9 +168,9 @@ namespace Halcyon.Scripting.Tests
         public void AnExponentOfSixtyFiveBitsOrAnEvenOneIsRefused()
         {
             BigInteger n = Modulus4096();
-            Assert.That(Refused(Pem("RSA PUBLIC KEY", new RsaPublicKeyStructure(n, OddOfBits(65)).GetDerEncoded()), "verify"), Is.LessThan(RefusalBudgetMs));
+            Refused(Pem("RSA PUBLIC KEY", new RsaPublicKeyStructure(n, OddOfBits(65)).GetDerEncoded()), "verify");
             Say.Debug.Clear();
-            Assert.That(Refused(Pem("RSA PUBLIC KEY", new RsaPublicKeyStructure(n, OddOfBits(30).ClearBit(0)).GetDerEncoded()), "verify"), Is.LessThan(RefusalBudgetMs));
+            Refused(Pem("RSA PUBLIC KEY", new RsaPublicKeyStructure(n, OddOfBits(30).ClearBit(0)).GetDerEncoded()), "verify");
         }
 
         // ---- honest keys of every form still work
@@ -222,10 +223,9 @@ namespace Halcyon.Scripting.Tests
             RSAParameters honest = Key2048.ExportParameters(false);
             string pem = Pem("RSA PUBLIC KEY", new RsaPublicKeyStructure(new BigInteger(1, honest.Modulus), BigInteger.One.ShiftLeft(64).Subtract(BigInteger.One)).GetDerEncoded());
             LSLSystemAPI api = Api();
-            Stopwatch sw = Stopwatch.StartNew();
 
+            // no bound on the wall time: the bound on the exponent (64 bits) is what keeps the work small, and the refusals above assert that a key outside it never reaches the library
             Assert.That(api.llVerifyRSA(pem, "message", Convert.ToBase64String(Key2048.SignData(new byte[] { 1 }, HashAlgorithmName.SHA256, RSASignaturePadding.Pkcs1)), "sha256"), Is.Zero);
-            Assert.That(sw.ElapsedMilliseconds, Is.LessThan(RefusalBudgetMs));
             Assert.That(Say.Debug, Is.Empty, "a valid key, a signature that does not verify");
         }
 
@@ -351,7 +351,7 @@ namespace Halcyon.Scripting.Tests
         // ---- the re-verification: a refused call is cheap, and owners within their allowance cannot starve another
 
         [Test]
-        public void ACallRefusedForTheAllowanceCostsMicrosecondsNotTheKeyCheck()
+        public void ACallRefusedForTheAllowanceDoesNotRunTheKeyCheck()
         {
             LSLSystemAPI api = Api();
             string priv = Key4096.ExportRSAPrivateKeyPem();
@@ -362,17 +362,18 @@ namespace Halcyon.Scripting.Tests
             Assert.That(guard, Is.LessThan(50), "the allowance runs out");
 
             Say.Debug.Clear();
-            Stopwatch sw = Stopwatch.StartNew();
+            int made = api.RsaLibraryKeysMade;
+            Assert.That(made, Is.GreaterThan(0), "the setup: the calls that were allowed made the library's key");
             for (int i = 0; i < 50; i++)
             {
                 Assert.That(api.llVerifyRSA(pub, "m", signature, "sha256"), Is.Zero);
                 Assert.That(api.llSignRSA(priv, "m", "sha256"), Is.Empty);
             }
-            long took = sw.ElapsedMilliseconds;
 
             Assert.That(Say.Debug, Has.Count.EqualTo(100));
             Assert.That(Say.Debug, Has.All.Contain("too many"));
-            Assert.That(took, Is.LessThan(50), "100 refused calls; the library's check of a 4096-bit modulus (about 130 ms) must not run for them");
+            // the work and not the time: the library's check of a 4096-bit modulus (about 130 ms, 13 seconds for these 100 calls) must not run for a refused call, and the count of the keys it was made for says so
+            Assert.That(api.RsaLibraryKeysMade, Is.EqualTo(made), "100 refused calls made no library key");
         }
 
         [Test]
