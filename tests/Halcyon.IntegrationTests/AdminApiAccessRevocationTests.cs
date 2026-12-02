@@ -1,0 +1,318 @@
+using System;
+using System.Collections.Generic;
+using System.IO;
+using System.Linq;
+using System.Net;
+using System.Net.Http;
+using System.Net.Http.Headers;
+using System.Net.Http.Json;
+using System.Text;
+using System.Text.Json;
+using System.Threading;
+using System.Threading.Tasks;
+using DotNet.Testcontainers.Builders;
+using DotNet.Testcontainers.Containers;
+using Halcyon.IntegrationTests.OperatorTooling;
+using Halcyon.Security;
+using LibreMetaverse;
+using NUnit.Framework;
+
+namespace Halcyon.IntegrationTests
+{
+    /// <summary>
+    /// How an admin API token ends, end to end against real processes (handoff brief 10 stage 4 item 3, ported by brief 43 stage 5 from the console routes, which are gone): a grid region (the user, grid and
+    /// messaging servers beside it, one set for the fixture) with the API on, and the user server's API on too, both with their tokens in one Valkey container, as in a grid. An open event stream ends when its
+    /// token is revoked one by one or its login lapses, and an access change made with <c>hc-database</c> on the server revokes the running processes' tokens while a grant revokes nothing. (The first test of
+    /// this fixture, a command through the console, went with the console; the log stream and the job events carry the same heartbeat re-check.)
+    /// </summary>
+    [TestFixture]
+    public class AdminApiAccessRevocationTests
+    {
+        /// <summary>The Valkey the Compose grid runs (deploy/compose/compose.yaml) and the admin API's own tests use.</summary>
+        private const string ValkeyImage = "valkey/valkey:9.1";
+
+        private const string Password = "console-test-password";
+
+        private IContainer m_valkey;
+        private TestGrid m_grid;
+        private HttpClient m_users;
+        private ChildProcess m_simulator;
+
+        [OneTimeSetUp]
+        public async Task StartValkey()
+        {
+            m_valkey = new ContainerBuilder(ValkeyImage)
+                .WithCommand("valkey-server", "--maxmemory-policy", "noeviction", "--appendonly", "yes")
+                .WithPortBinding(6379, true)
+                .WithLabel("halcyon.integration-tests", "valkey")
+                .WithWaitStrategy(Wait.ForUnixContainer().UntilMessageIsLogged("Ready to accept connections"))
+                .Build();
+            using CancellationTokenSource timeout = new CancellationTokenSource(TimeSpan.FromMinutes(5));
+            await m_valkey.StartAsync(timeout.Token);
+
+            // The user server serves auth, the access routes and the regions group; its token store is the Valkey every region shares.
+            int usersApiPort = ChildProcess.FreeTcpPort();
+            m_grid = await TestGrid.Start(userServerEnvironment: new Dictionary<string, string>
+            {
+                ["HALCYON__ADMINAPI__ENABLED"] = "true",
+                ["HALCYON__ADMINAPI__LISTEN"] = "127.0.0.1:" + usersApiPort,
+                ["HALCYON__ADMINAPI__TOKEN_STORE"] = "resp",
+                // A login idles out after a minute (the least the setting takes), which the stream test below needs; the login is the user server's, so the setting is too.
+                ["HALCYON__ADMINAPI__SESSION_IDLE_MINUTES"] = "1",
+                ["HALCYON__SHAREDSTORE__CONNECTION"] = Resp,
+            });
+            await m_grid.UserServer.WaitForOutput("[ADMIN API]: Listening on", TimeSpan.FromSeconds(60));
+            m_users = new HttpClient { BaseAddress = new Uri("http://127.0.0.1:" + usersApiPort), Timeout = TimeSpan.FromSeconds(60) };
+        }
+
+        private string Resp { get { return m_valkey.Hostname + ":" + m_valkey.GetMappedPublicPort(6379); } }
+
+        [OneTimeTearDown]
+        public async Task StopValkey()
+        {
+            m_users?.Dispose();
+            m_grid?.Dispose();
+            if (m_valkey != null)
+                await m_valkey.DisposeAsync();
+        }
+
+        [TearDown]
+        public void StopSimulator()
+        {
+            m_simulator?.Dispose();
+            m_simulator = null;
+        }
+
+        private static HttpRequestMessage With(HttpMethod method, string path, string token, object json = null)
+        {
+            HttpRequestMessage request = new HttpRequestMessage(method, path);
+            if (token != null)
+                request.Headers.Authorization = new AuthenticationHeaderValue("Bearer", token);
+            if (json != null)
+                request.Content = JsonContent.Create(json);
+            return request;
+        }
+
+        /// <summary>
+        /// Starts a grid region with the API on (tokens in the Valkey container the user server shares), a god-level account registered, and
+        /// waits for its listener. The client returned is the region's; the user server's is <c>m_users</c>.
+        /// </summary>
+        private async Task<(HttpClient Http, UUID Admin, string Last, string Resp, int ApiPort)> StartSimulator()
+        {
+            string last = WebsiteAccountTests.UniqueSurname();
+            // The website's owner: god level 250 by a direct write to users, as the toolkit does. God level gives nothing in the API (ADR 0036), so the
+            // account is then given what a grid's administrator holds with hc-database's data layer: the administrator template.
+            UUID admin = WebsiteAccountTests.RegisterLikeTheWebsite("Console", last, Password, "console-" + last + "@example.org", godLevel: 250);
+            AdminAccessSupport.GrantEverything(admin);
+
+            int httpPort = ChildProcess.FreeTcpPort();
+            int apiPort = ChildProcess.FreeTcpPort();
+            string resp = Resp;
+            m_simulator = m_grid.StartSimulator(httpPort, Guid.NewGuid(), null, config =>
+            {
+                Halcyon.Configuration.IConfig api = config.Configs["AdminApi"] ?? config.AddConfig("AdminApi");
+                api.Set("enabled", true);
+                api.Set("listen", "127.0.0.1:" + apiPort);
+                api.Set("token_store", "resp");
+                Halcyon.Configuration.IConfig store = config.Configs["SharedStore"] ?? config.AddConfig("SharedStore");
+                store.Set("connection", resp);
+            }, TestGrid.UniqueRegionX());
+
+            await m_simulator.WaitForHttp("http://127.0.0.1:" + httpPort + "/health/live", TimeSpan.FromSeconds(120));
+            await m_simulator.WaitForOutput("[LOADREGIONS]: Creating Region", TimeSpan.FromSeconds(60));
+            await m_simulator.WaitForOutput("[ADMIN API]: Listening on", TimeSpan.FromSeconds(60));
+
+            HttpClient http = new HttpClient { BaseAddress = new Uri("http://127.0.0.1:" + apiPort), Timeout = TimeSpan.FromSeconds(60) };
+            return (http, admin, last, resp, apiPort);
+        }
+
+        /// <summary>Logs in at the user server (the region serves no <c>auth</c>); the token works at the region through the shared store.</summary>
+        private async Task<string> Login(string last)
+        {
+            using HttpResponseMessage login = await m_users.PostAsJsonAsync("/v1/auth/login", new { name = "Console " + last, password = Password });
+            string body = await login.Content.ReadAsStringAsync();
+            Assert.That(login.StatusCode, Is.EqualTo(HttpStatusCode.OK), body + "\n" + m_grid.UserServer.OutputTail() + "\n" + m_simulator.OutputTail());
+            return JsonDocument.Parse(body).RootElement.GetProperty("token").GetString();
+        }
+
+        /// <summary>Reads the stream to its end; true if it ended within the time (the server closed it, or the connection went).</summary>
+        private static async Task<bool> EndsWithin(StreamReader events, TimeSpan timeout)
+        {
+            using CancellationTokenSource ends = new CancellationTokenSource(timeout);
+            try
+            {
+                while (await events.ReadLineAsync(ends.Token) != null)
+                {
+                }
+                return true;
+            }
+            catch (IOException)
+            {
+                return true;
+            }
+            catch (HttpRequestException)
+            {
+                return true;
+            }
+            catch (OperationCanceledException)
+            {
+                return false;
+            }
+        }
+
+        [Test]
+        public async Task AStreamEndsWhenItsTokenIsRevokedOneByOneAndWhenItsLoginLapses()
+        {
+            // A login idles out after a minute (the user server's setting for this fixture): an open stream at the region must not keep it alive.
+            (HttpClient httpClient, _, string last, _, _) = await StartSimulator();
+            using HttpClient http = httpClient;
+            string login = await Login(last);
+
+            // A service token with diagnostics:read, revoked by its identifier (not the user's marker).
+            string service;
+            using (HttpRequestMessage make = With(HttpMethod.Post, "/v1/tokens", login, new { label = "reader", scopes = new[] { "diagnostics:read" } }))
+            using (HttpResponseMessage made = await http.SendAsync(make))
+            {
+                string body = await made.Content.ReadAsStringAsync();
+                Assert.That(made.StatusCode, Is.EqualTo(HttpStatusCode.Created), body);
+                service = JsonDocument.Parse(body).RootElement.GetProperty("token").GetString();
+            }
+            string serviceId;
+            using (HttpRequestMessage list = With(HttpMethod.Get, "/v1/tokens", login))
+            using (HttpResponseMessage listed = await http.SendAsync(list))
+            {
+                string body = await listed.Content.ReadAsStringAsync();
+                Assert.That(listed.StatusCode, Is.EqualTo(HttpStatusCode.OK), body);
+                serviceId = JsonDocument.Parse(body).RootElement.GetProperty("tokens").EnumerateArray()
+                    .First(t => t.GetProperty("label").GetString() == "reader").GetProperty("tokenId").GetString();
+            }
+
+            using HttpRequestMessage serviceStreamRequest = With(HttpMethod.Get, "/v1/diagnostics/log", service);
+            using HttpResponseMessage serviceStream = await http.SendAsync(serviceStreamRequest, HttpCompletionOption.ResponseHeadersRead);
+            Assert.That(serviceStream.StatusCode, Is.EqualTo(HttpStatusCode.OK));
+            using StreamReader serviceEvents = new StreamReader(await serviceStream.Content.ReadAsStreamAsync(), Encoding.UTF8);
+
+            using HttpRequestMessage loginStreamRequest = With(HttpMethod.Get, "/v1/diagnostics/log", login);
+            using HttpResponseMessage loginStream = await http.SendAsync(loginStreamRequest, HttpCompletionOption.ResponseHeadersRead);
+            Assert.That(loginStream.StatusCode, Is.EqualTo(HttpStatusCode.OK));
+            using StreamReader loginEvents = new StreamReader(await loginStream.Content.ReadAsStreamAsync(), Encoding.UTF8);
+
+            // Revoked by its identifier: that stream ends at its next heartbeat; the login's stream, and the login, carry on.
+            using (HttpRequestMessage revoke = With(HttpMethod.Delete, "/v1/tokens/" + serviceId, login))
+            using (HttpResponseMessage revoked = await http.SendAsync(revoke))
+                Assert.That(revoked.StatusCode, Is.AnyOf(HttpStatusCode.NoContent, HttpStatusCode.OK), await revoked.Content.ReadAsStringAsync());
+            Assert.That(await EndsWithin(serviceEvents, TimeSpan.FromSeconds(40)), Is.True, "the stream of a revoked token kept going");
+            using (HttpRequestMessage again = With(HttpMethod.Get, "/v1/diagnostics/log", service))
+            using (HttpResponseMessage refused = await http.SendAsync(again))
+                Assert.That(refused.StatusCode, Is.EqualTo(HttpStatusCode.Unauthorized));
+
+            // Nobody uses the login again: its stream's heartbeats look at the token without using it, so after the idle minute it
+            // is gone and the stream ends (within a heartbeat of that).
+            Assert.That(await EndsWithin(loginEvents, TimeSpan.FromSeconds(120)), Is.True, "an open stream kept an idle login alive");
+            using (HttpRequestMessage lapsed = With(HttpMethod.Get, "/v1/process", login))
+            using (HttpResponseMessage answer = await http.SendAsync(lapsed))
+                Assert.That(answer.StatusCode, Is.EqualTo(HttpStatusCode.Unauthorized), "the login lapsed");
+        }
+
+        // ---- access by granted scopes (handoff brief 44, ADR 0036): the real simulator, MySQL, Valkey and hc-database ----
+
+        /// <summary>Runs the real hc-database against the shared core database, as the operator on the server does.</summary>
+        private (int ExitCode, string Output) HcDatabase(params string[] command)
+        {
+            MySqlConnector.MySqlConnectionStringBuilder server = new MySqlConnector.MySqlConnectionStringBuilder(HalcyonDatabase.ServerConnectionString);
+            string[] connection = { "--host", server.Server, "--port", server.Port.ToString(), "--user", server.UserID, "--password", server.Password, "--schema", HalcyonDatabase.CoreDatabase };
+            using (ChildProcess tool = new ChildProcess("Halcyon.Database", "hc-database", Path.GetTempPath(), command.Concat(connection).ToArray()))
+            {
+                Assert.That(tool.WaitForExit(TimeSpan.FromMinutes(2)), Is.True, tool.OutputTail());
+                Thread.Sleep(200);
+                string output = tool.Output();
+                Assert.That(output, Does.Not.Contain(server.Password), "the tool never prints the database password");
+                return (tool.ExitCode, output);
+            }
+        }
+
+        private static async Task<HttpResponseMessage> WhoAmI(HttpClient http, string token)
+        {
+            return await http.SendAsync(With(HttpMethod.Get, "/v1/auth/whoami", token));
+        }
+
+        private static async Task<string[]> ScopesOf(HttpResponseMessage whoami)
+        {
+            using (whoami)
+            {
+                string body = await whoami.Content.ReadAsStringAsync();
+                Assert.That(whoami.StatusCode, Is.EqualTo(HttpStatusCode.OK), body);
+                JsonElement root = JsonDocument.Parse(body).RootElement;
+                Assert.That(root.TryGetProperty("godLevel", out _), Is.False, "whoami carries no god level");
+                return root.GetProperty("scopes").EnumerateArray().Select(e => e.GetString()).ToArray();
+            }
+        }
+
+        [Test]
+        public async Task GodLevelGivesNothingAndARemovalByHcDatabaseRevokesTheRunningProcessWhileAGrantRevokesNothing()
+        {
+            (HttpClient httpClient, UUID admin, string last, _, _) = await StartSimulator();
+            using HttpClient http = httpClient;
+
+            // God level 255 and no grant: not in.
+            string godLast = WebsiteAccountTests.UniqueSurname();
+            WebsiteAccountTests.RegisterLikeTheWebsite("Plain", godLast, Password, "plain-" + godLast + "@example.org", godLevel: 255);
+            using (HttpResponseMessage refused = await m_users.PostAsJsonAsync("/v1/auth/login", new { name = "Plain " + godLast, password = Password }))
+                Assert.That(refused.StatusCode, Is.EqualTo(HttpStatusCode.Unauthorized), "god level alone gives nothing");
+
+            string token = await Login(last);
+            Assert.That(await ScopesOf(await WhoAmI(m_users, token)), Is.EquivalentTo(AdminScopes.AccountGrantable.Where(sc => sc != AdminScopes.AuthLogin)));
+
+            // hc-database removes a scope; the running simulator, which the tool cannot reach, collects the recorded revocation within seconds.
+            string account = "Console " + last;
+            (int exit, string output) = HcDatabase("--access-remove", AdminScopes.DiagnosticsRead, "--account", account);
+            Assert.That(exit, Is.EqualTo(0), output);
+            Assert.That(output, Does.Contain("Recorded the revocation").And.Not.Contain(last), "the account's name is not echoed");
+
+            DateTime until = DateTime.UtcNow + TimeSpan.FromSeconds(60);
+            HttpStatusCode status;
+            do
+            {
+                using HttpResponseMessage poll = await WhoAmI(m_users, token);
+                status = poll.StatusCode;
+                if (status != HttpStatusCode.Unauthorized)
+                    await Task.Delay(1000);
+            }
+            while (status != HttpStatusCode.Unauthorized && DateTime.UtcNow < until);
+            Assert.That(status, Is.EqualTo(HttpStatusCode.Unauthorized), "the old token is refused once the user server has collected the revocation\n" + m_grid.UserServer.OutputTail());
+
+            // The region is another process of the grid: it collects the recorded revocation too, so the token stops working there.
+            until = DateTime.UtcNow + TimeSpan.FromSeconds(60);
+            do
+            {
+                using HttpResponseMessage poll = await http.SendAsync(With(HttpMethod.Get, "/v1/tokens", token));
+                status = poll.StatusCode;
+                if (status != HttpStatusCode.Unauthorized)
+                    await Task.Delay(1000);
+            }
+            while (status != HttpStatusCode.Unauthorized && DateTime.UtcNow < until);
+            Assert.That(status, Is.EqualTo(HttpStatusCode.Unauthorized), "the old token is refused at the region once it has collected the revocation\n" + m_simulator.OutputTail());
+
+            string second = await Login(last);
+            string[] without = await ScopesOf(await WhoAmI(m_users, second));
+            Assert.That(without, Does.Not.Contain(AdminScopes.DiagnosticsRead));
+            Assert.That(without, Does.Contain(AdminScopes.JobsRead));
+
+            // A grant revokes nothing: the second token keeps working (through a whole collection cycle) and keeps what it was issued with.
+            (exit, output) = HcDatabase("--access-grant", AdminScopes.DiagnosticsRead, "--account", account);
+            Assert.That(exit, Is.EqualTo(0), output);
+            await Task.Delay(TimeSpan.FromSeconds(14));
+            Assert.That(await ScopesOf(await WhoAmI(m_users, second)), Is.EquivalentTo(without), "still valid, and without the new scope");
+            Assert.That(await ScopesOf(await WhoAmI(m_users, await Login(last))), Does.Contain(AdminScopes.DiagnosticsRead), "a new login has it");
+
+            // Removing auth:login ends access and keeps the prepared set: granting it back restores exactly what the account had.
+            (exit, output) = HcDatabase("--access-remove", AdminScopes.AuthLogin, "--account", account);
+            Assert.That(exit, Is.EqualTo(0), output);
+            using (HttpResponseMessage closed = await m_users.PostAsJsonAsync("/v1/auth/login", new { name = account, password = Password }))
+                Assert.That(closed.StatusCode, Is.EqualTo(HttpStatusCode.Unauthorized), "no auth:login, whatever else it holds");
+            (exit, output) = HcDatabase("--access-grant", AdminScopes.AuthLogin, "--account", account);
+            Assert.That(exit, Is.EqualTo(0), output);
+            Assert.That(await ScopesOf(await WhoAmI(m_users, await Login(last))), Is.EquivalentTo(AdminScopes.AccountGrantable.Where(sc => sc != AdminScopes.AuthLogin)));
+        }
+    }
+}

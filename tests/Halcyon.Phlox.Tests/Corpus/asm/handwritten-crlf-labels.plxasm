@@ -1,0 +1,14 @@
+.globals 0
+.statedef default
+.statedef other
+halt
+.def f: args=1, locals=2
+loop:
+jmp loop
+ret
+.evt default/state_entry: args=0, locals=0
+call f()
+statechg @other
+ret
+.evt other/timer: args=0, locals=0
+ret

@@ -1,0 +1,40 @@
+== diagnostics
+== assembly
+.globals 0
+.statedef default
+halt
+.evt default/state_entry: args=0, locals=0
+sconst "Touch me"
+syscall llOwnerSay()
+ret
+.evt default/touch_start: args=1, locals=2
+iconst 0
+fcast
+iconst 0
+fcast
+iconst 30
+fcast
+fconst 0.01745329238
+fmul
+buildvec
+syscall llEuler2Rot()
+store 1
+syscall llGetRot()
+load 1
+rmul
+store 2
+load 2
+syscall llSetRot()
+ret
+== script
+version 1
+globals 0
+const 0 string "Touch me"
+const 1 float 0.017453292(3c8efa35)
+event state=0 name=state_entry type=29 args=0 locals=0 address=1
+event state=0 name=touch_start type=33 args=1 locals=2 address=12
+bytecode 74
+  5f0b000000005e000001215d090000000061090000000061090000001e610a00
+  0000013d665e0000001003000000015e0000003e010000000151030000000201
+  000000025e0000003d5d
+protobuf 141 sha256 9fb877156bfad91165979ee1c84d8d6fd5200c9607432e2accec19591b01de2a

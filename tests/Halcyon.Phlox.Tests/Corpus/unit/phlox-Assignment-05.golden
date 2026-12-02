@@ -1,0 +1,6 @@
+== diagnostics
+error "line 3:24 Symbol 'v' can not be used before it is defined"
+error "line 3:24 Symbol 'v' can not be used before it is defined"
+error "line 3:24 Invalid operation. At least one type is unknown"
+== script
+none

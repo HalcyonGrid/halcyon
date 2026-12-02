@@ -1,312 +1,164 @@
 name: CD
 
-concurrency:
-  cancel-in-progress: true
-  group: HalcyonCD-${{ github.sha }}
-
-env:
-  NUGET_PACKAGES: ${{ github.workspace }}/.nuget/packages
+# Publishes a release when a version tag (v1.2.3) is pushed: self-contained builds of the
+# simulator, the grid servers, Aperture, the inventory, offline message and grid pages processes and the two
+# command-line tools for Linux and Windows, with a SHA256SUMS file beside them, attached to a draft GitHub
+# release for a human to review and publish. The Linux job also attaches the Compose test grid's
+# seed world as halcyon-seed-<version>.tar.gz, so that a rolling-upgrade test can seed the previous release's grid with its own world.
+#
+# The version comes from the tag and overrides VersionPrefix in Directory.Build.props. The tag is split at its first hyphen:
+# v10.0.0 builds VersionPrefix 10.0.0 and nothing else, v10.0.0-rc.1 builds VersionPrefix 10.0.0 with VersionSuffix rc.1 (a
+# prerelease: its assemblies are 10.0.0.0 and its informational version 10.0.0-rc.1). Both are release builds
+# (HalcyonRelease=true, which Directory.Build.props reads: without it a build is 10.0.0-dev).
+#
+# The "images" job builds the container images (deploy/docker, ADR 0028) with that version and pushes them to
+# GitHub's container registry, tagged with the version and sha-<commit> (never "latest"). It is written, not
+# triggered: nothing runs until a version tag is pushed, which is a close-out step. Each image is a manifest list of
+# linux/amd64 and linux/arm64; the Dockerfile cross-publishes on the runner, so no QEMU step is needed.
+#
+# The instant-message bridge (src/Halcyon.ImBridge, brief 41) is shelved and experimental: it is in neither the archives nor
+# the images (it is not in the bake file's default group). It is built from source: docs/in-world-messaging.md.
 
 on:
   push:
-    branches:
-      - main
-      - master
+    tags:
+      - "v*.*.*"
+
+permissions:
+  contents: write
 
 jobs:
-  prepare:
-    name: Setting up
-
-    runs-on: ubuntu-latest
-
-    steps:
-      - name: Checkout code
-        uses: actions/checkout@v2.3.4
-        with:
-          fetch-depth: 0 # Blunt hammer that pulls in all the branches, but is the only current way to fetch all the tags in the current branch. See https://github.com/actions/checkout/issues/338
-
-      - name: Get npm cache directory
-        id: npmCacheDir
-        run: |
-          echo "::set-output name=dir::$(npm config get cache)"
-
-      - uses: actions/cache@v2
-        id: npmCache
-        with:
-          path: ${{ steps.npmCacheDir.outputs.dir }}
-          key: ${{ runner.os }}-node-${{ hashFiles('**/package-lock.json') }}
-          restore-keys: |
-            ${{ runner.os }}-node-
-
-      - uses: actions/setup-node@v2.1.5
-        with:
-          node-version: 14 # TODO: pull from package.json or something.
-
-      - name: Fetch NPM dependencies
-        # Skip scripts here, as a malicious script could steal NODE_AUTH_TOKEN.
-        run: |
-          npm ci --no-fund
-        env:
-          NODE_ENV: cd # Override so that we get the dev dependencies.
-
-      - name: Prepare scripts
-        run: |
-          # Needed by standard-version's .versionrc.json
-          npm run build:scripts 
-
-          # Needed by the draft step due to github-script being JS-only.
-          npm run build:workflow-scripts
-        shell: bash
-
-      - name: Update version data
-        id: info
-        run: |
-          # Fetch all tags in all branches in the order they appear by creation date.
-          git for-each-ref --format="%(refname)" --sort=-creatordate refs/tags | sed 's;refs/tags/;;' > allTagsInOrder.txt
-
-          # Fetch the tags that are in the current commit's parent graph and order them by the creation date.
-          git tag --merged | awk 'FNR == NR { lineno[$1] = NR; next} {print lineno[$1], $0;}' allTagsInOrder.txt - | sort -k 1,1n | cut -d' ' -f2- > prevVersions.txt
-          echo "v0.0.0" >> prevVersions.txt # Make sure there's at least one version in there.
-
-          # Choose only main release version tags.
-          previousVersion="$( grep -E '^v[0-9]+(\.[0-9]+){2}$' prevVersions.txt | head -n 1 | cut -c2- )"
-          echo "previousVersion=$previousVersion"; echo "::set-output name=previousVersion::$previousVersion"
-
-          # Set the base version so that the next tool will know where to start.
-          "$(npm bin)/ts-node-script" .scripts/versioninfo_t4.ts OpenSim/Framework/Servers/VersionInfo.tt "${previousVersion}" || exit 1
-
-          # Update from base version to new version using commit messages to flesh things out.
-          # HACK: Using kf6kjg/standard-version#ricky_release until https://github.com/conventional-changelog/standard-version/pull/728 or similar is merged.
-          npx kf6kjg/standard-version#ricky_release \
-            --skip.commit \
-            --skip.tag \
-            --header "# Changelog
-          " \
-            || exit 1 \
-          ;
-
-          changelogPath="CHANGELOG.md"
-
-          echo "
-          ## Unfiltered commits
-          " \
-            >> "$changelogPath" \
-          ;
-
-          git log "v${previousVersion}..HEAD" --pretty="format:- %s ([%h](https://github.com/HalcyonGrid/halcyon/commit/%H))" \
-            >> "$changelogPath" \
-          ;
-
-          version="$( "$(npm bin)/ts-node-script" .scripts/versioninfo_t4.ts OpenSim/Framework/Servers/VersionInfo.tt )"
-          echo "version=$version"; echo "::set-output name=version::$version"
-
-          "$(npm bin)/prettier" --write CHANGELOG.md
-
-          # changelog="$( sed -ze 's/%/%25/g' -e 's/\n/%0A/g' -e 's/\r/%0D/g' "$changelogPath" )"
-          # echo "changelog=$changelog"; echo "::set-output name=changelog::$changelog"
-          echo "changelogPath=$changelogPath"; echo "::set-output name=changelogPath::$changelogPath"
-        shell: bash
-
-      # Creating a PR causes recursion: when you merge the PR this whole action will execute again.
-      # So instead just tag the commit and create a draft release.
-
-      # - name: Draft release # BUG: THIS THINKS TOO HARD. It attempts to re-do what I've already done.  Maybe a good thing?
-      #   uses: marvinpinto/action-automatic-releases@v1.1.2
-      #   with:
-      #     automatic_release_tag: "v${{ needs.prepare.outputs.version }}"
-      #     draft: true
-      #     # files: TODO - list of artifacts with globs.
-      #     prerelease: true
-      #     repo_token: ${{ secrets.GITHUB_TOKEN }}
-      #     title: "Release ${{ needs.prepare.outputs.version }}"
-
-      - name: Create release draft
-        id: draft
-        uses: actions/github-script@v4.0.2 # When this upgrades check if the npm package @actions/github can also be upgraded: the latter is being held back at v4 due to this action's use of that version.
-        with:
-          script: |
-            const { createReleaseDraft } = require("./.github/scripts/.build/cd/create_release_draft.js");
-            const releaseInfo = await createReleaseDraft(github, context, "${{ steps.info.outputs.version }}", "${{ steps.info.outputs.changelogPath }}");
-
-            const releaseInfoSerialized = JSON.stringify(releaseInfo);
-
-            process.stdout.write(`releaseInfo=${releaseInfoSerialized}\n`);
-            process.stdout.write(`::set-output name=releaseInfo::${releaseInfoSerialized}\n`);
-
-    outputs:
-      previousVersion: ${{ steps.info.outputs.previousVersion }}
-      releaseInfo: ${{ steps.draft.outputs.releaseInfo }}
-      version: ${{ steps.info.outputs.version }}
-
-  build:
-    name: Building
-
-    needs:
-      - prepare
-
+  publish:
+    name: Publish ${{ matrix.rid }}
     runs-on: ${{ matrix.os }}
 
     strategy:
       fail-fast: false
       matrix:
-        os:
-          - ubuntu-20.04
-          - windows-2019
+        include:
+          - os: ubuntu-latest
+            rid: linux-x64
+          - os: windows-latest
+            rid: win-x64
 
     steps:
-      - name: Setup NuGet.exe for use with actions
-        uses: NuGet/setup-nuget@v1.0.5
+      - uses: actions/checkout@v4
 
-      - name: Add msbuild to PATH
-        if: success() && runner.os == 'Windows'
-        uses: microsoft/setup-msbuild@v1.0.2
+      - uses: jdx/mise-action@v2
 
-      - name: Checkout code
-        uses: actions/checkout@v2.3.4
-
-      - name: Get npm cache directory
-        id: npmCacheDir
+      - name: Version from tag
+        shell: bash
         run: |
-          echo "::set-output name=dir::$(npm config get cache)"
+          version="${GITHUB_REF_NAME#v}"
+          {
+            echo "HALCYON_VERSION=${version}"
+            echo "HALCYON_VERSION_PREFIX=${version%%-*}"
+            case "${version}" in
+              *-*) echo "HALCYON_VERSION_SUFFIX=${version#*-}"; echo "HALCYON_PRERELEASE=--prerelease" ;;
+              *)   echo "HALCYON_VERSION_SUFFIX="; echo "HALCYON_PRERELEASE=" ;;
+            esac
+          } >> "$GITHUB_ENV"
 
-      - uses: actions/cache@v2
-        id: npmCache
-        with:
-          path: ${{ steps.npmCacheDir.outputs.dir }}
-          key: ${{ runner.os }}-node-${{ hashFiles('**/package-lock.json') }}
-          restore-keys: |
-            ${{ runner.os }}-node-
+      - name: Unit tests
+        run: mise run test
 
-      - uses: actions/cache@v2.1.5
-        id: nuGetCache
-        with:
-          path: |
-            ${{ env.NUGET_PACKAGES }}
-          key: ${{ matrix.os }}-nuget-${{ hashFiles('**/packages.config', '**/packages.lock.json') }}
-          restore-keys: |
-            ${{ matrix.os }}-nuget-
-
-      - uses: actions/setup-node@v2.1.5
-        with:
-          node-version: 14 # TODO: pull from package.json or something.
-
-      - name: Fetch NPM dependencies
-        # Skip scripts here, as a malicious script could steal NODE_AUTH_TOKEN.
+      - name: Publish
+        shell: bash
         run: |
-          npm ci --no-fund
-        env:
-          NODE_ENV: cd # Override so that we get the dev dependencies.
+          for project in \
+            src/Halcyon/Halcyon.csproj \
+            src/Halcyon.UserServer/Halcyon.UserServer.csproj \
+            src/Halcyon.GridServer/Halcyon.GridServer.csproj \
+            src/Halcyon.MessagingServer/Halcyon.MessagingServer.csproj \
+            src/Halcyon.Aperture/Halcyon.Aperture.csproj \
+            src/Halcyon.InventoryServer/Halcyon.InventoryServer.csproj \
+            src/Halcyon.OfflineMessages/Halcyon.OfflineMessages.csproj \
+            src/Halcyon.GridPages/Halcyon.GridPages.csproj \
+            tools/Halcyon.Admin/Halcyon.Admin.csproj \
+            tools/Halcyon.Database/Halcyon.Database.csproj
+          do
+            # HalcyonRelease marks a release build: no "-dev" prerelease, and halcyon-admin grid init may default the image tag to this version.
+            mise exec -- dotnet publish "$project" -c Release -r "${{ matrix.rid }}" --self-contained true \
+              -p:VersionPrefix="$HALCYON_VERSION_PREFIX" -p:VersionSuffix="$HALCYON_VERSION_SUFFIX" -p:HalcyonRelease=true -o "publish/halcyon"
+          done
+          # Run-time data the servers read from their working directory.
+          cp -r bin/assets bin/inventory bin/data database ThirdPartyLicenses publish/halcyon/
+          cp bin/Halcyon.sample.toml LICENSE README.md publish/halcyon/
 
-      - name: Prepare env vars
+      - name: Archive
+        shell: bash
         run: |
-          if [ "$RUNNER_OS" == "Linux" ]; then
-            COMPILED_BY="Mono"
-            EDITION="Mono"
-          elif [[ "$RUNNER_OS" == "Windows" ]]; then
-            COMPILED_BY="VS2019"
-            EDITION="dotnet"
+          cd publish
+          if [ "${{ runner.os }}" = "Windows" ]; then
+            7z a "../halcyon-${HALCYON_VERSION}-${{ matrix.rid }}.zip" halcyon
           else
-            echo "$RUNNER_OS not supported"
-            exit 1
+            tar czf "../halcyon-${HALCYON_VERSION}-${{ matrix.rid }}.tar.gz" halcyon
           fi
 
-          echo "COMPILED_BY=$COMPILED_BY"; echo "COMPILED_BY=$COMPILED_BY" >> $GITHUB_ENV
-          echo "EDITION=$EDITION"; echo "EDITION=$EDITION" >> $GITHUB_ENV
+      - name: Attach to draft release
         shell: bash
-
-      - name: Update version data
-        run: |
-          "$(npm bin)/ts-node-script" .scripts/versioninfo_t4.ts OpenSim/Framework/Servers/VersionInfo.tt "${{ needs.prepare.outputs.version }}"
-        shell: bash
-
-      - name: Run prebuild (Linux)
-        if: success() && runner.os == 'Linux'
-        run: |
-          ./runprebuild.sh
-        shell: bash
-
-      - name: Run prebuild (Windows)
-        if: success() && runner.os == 'Windows'
-        run: |
-          ./runprebuild.bat
-        shell: cmd
-
-      - name: NuGet restore
-        # if: success() && steps.nuGetCache.outputs.cache-hit != 'true' # Enabling this causes the build to fail when the cache is filled.
-        run: nuget restore Halcyon.sln
-
-      - name: Build (Mono)
-        if: success() && runner.os == 'Linux'
-        run: msbuild /p:DefineConstants="_MONO_CLI_FLAG_" Halcyon.sln
-
-      - name: Build (Visual Studio)
-        if: success() && runner.os == 'Windows'
-        run: msbuild Halcyon.sln
-
-      - name: Fetch full version from DLL
-        id: dll
-        run: |
-          If (Test-Path "bin/OpenSim.Framework.Servers.dll") {
-            $halcyon_version = (Get-ChildItem -Path bin/OpenSim.Framework.Servers.dll | % versioninfo).ProductVersion
-            Write-Output "Detected version: $halcyon_version"
-            Write-Output "::set-output name=version::$halcyon_version"
-          }
-        shell: pwsh
-
-      - name: Install test runner
-        run: |
-          mkdir -p nunit
-          cd nunit
-          nuget install NUnit.Console -Version 3.12.0
-        shell: bash
-
-      - name: Run tests
-        run: |
-          ./nunit/NUnit.ConsoleRunner*/tools/nunit3-console.exe \
-            bin/InWorldz.Data.Assets.Stratus.dll \
-            bin/InWorldz.Phlox.Engine.dll \
-            bin/InWorldz.Region.Data.Thoosa.dll \
-            bin/OpenSim.Framework.Tests.dll \
-            bin/OpenSim.Region.FrameworkTests.dll \
-          ;
-        shell: bash
-
-      - name: Build release artifacts
-        id: artifacts
-        run: |
-          releaseBin='halcyon-${{ needs.prepare.outputs.version }}-'"${GITHUB_REF#refs/heads/}"'-${{ runner.os }}'
-          mv bin "$releaseBin"
-
-          if [[ "$RUNNER_OS" == "Windows" ]]; then
-            artifactPath="${releaseBin}.zip"
-            artifactMimeType="application/zip"
-            7z a -tzip "$artifactPath" "$releaseBin"
-          else
-            artifactPath="${releaseBin}.tar.xz"
-            artifactMimeType="application/x-xz"
-            tar cfJ "$artifactPath" "$releaseBin"
-          fi
-
-          echo "artifactPath=$artifactPath"; echo "::set-output name=artifactPath::$artifactPath"
-          echo "artifactMimeType=$artifactMimeType"; echo "::set-output name=artifactMimeType::$artifactMimeType"
-          echo "releaseBin=$releaseBin"; echo "::set-output name=releaseBin::$releaseBin"
-        shell: bash
-
-      - name: Upload artifacts to workflow run for diagnostic testing
-        uses: actions/upload-artifact@v2.2.3
-        with:
-          name: ${{ steps.artifacts.outputs.releaseBin }}
-          path: ${{ steps.artifacts.outputs.releaseBin }}
-          retention-days: 7
-
-      - name: Upload artifacts to release
         env:
-          RELEASE_INFO: ${{ needs.prepare.outputs.releaseInfo }}
+          GH_TOKEN: ${{ github.token }}
         run: |
-          "$(npm bin)/ts-node-script" -- \
-            ./.github/scripts/cd/upload_release_artifact.ts \
-            '${{ steps.artifacts.outputs.artifactPath }}' \
-            '${{ steps.artifacts.outputs.artifactMimeType }}' \
-            '${{ secrets.GITHUB_TOKEN }}' \
-          ;
+          gh release view "$GITHUB_REF_NAME" >/dev/null 2>&1 \
+            || gh release create "$GITHUB_REF_NAME" --draft --generate-notes ${HALCYON_PRERELEASE} --title "Halcyon ${HALCYON_VERSION}"
+          gh release upload "$GITHUB_REF_NAME" halcyon-"${HALCYON_VERSION}"-"${{ matrix.rid }}".* --clobber
+
+      # The seed world of the Compose test grid (tools/Halcyon.SeedBuilder, `mise run seed:build`), built once, on the Linux runner: region-a.oar, region-b.oar,
+      # manifest.json and the map lab's lab-NN.oar and maplab-manifest.json (handoff brief 107), in a folder named seed (what compose.yaml mounts at /config/seed through HALCYON_SEED_DIR). The rolling-upgrade test (ADR 0047 point 6)
+      # seeds the previous release's grid with the previous release's own world, which a newer build is not promised to be able to read back.
+      - name: Seed archives
+        if: runner.os == 'Linux'
         shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          mise run seed:build
+          tar czf "halcyon-seed-${HALCYON_VERSION}.tar.gz" -C artifacts seed
+          gh release upload "$GITHUB_REF_NAME" "halcyon-seed-${HALCYON_VERSION}.tar.gz" --clobber
+
+  checksums:
+    name: Publish SHA256SUMS
+    needs: publish
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Checksums of the archives on the draft release
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          mkdir sums && cd sums
+          gh release download "$GITHUB_REF_NAME" --repo "$GITHUB_REPOSITORY" --pattern 'halcyon-*'
+          sha256sum halcyon-* > SHA256SUMS
+          gh release upload "$GITHUB_REF_NAME" SHA256SUMS --repo "$GITHUB_REPOSITORY" --clobber
+
+  images:
+    name: Publish container images
+    runs-on: ubuntu-latest
+
+    permissions:
+      contents: read
+      packages: write
+
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: docker/setup-buildx-action@v3
+
+      - uses: docker/login-action@v3
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+
+      - name: Build and push
+        shell: bash
+        env:
+          GITHUB_OWNER: ${{ github.repository_owner }}
+        run: |
+          VERSION="${GITHUB_REF_NAME#v}" \
+          REVISION="${GITHUB_SHA}" \
+          REGISTRY="ghcr.io/${GITHUB_OWNER,,}" \
+          PLATFORMS="linux/amd64,linux/arm64" \
+            docker buildx bake -f deploy/docker/docker-bake.hcl --push

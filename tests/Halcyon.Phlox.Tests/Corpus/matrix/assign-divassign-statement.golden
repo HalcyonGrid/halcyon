@@ -1,0 +1,120 @@
+== diagnostics
+== assembly
+.globals 0
+.statedef default
+halt
+.def f0: args=0, locals=2
+iconst 3
+store 0
+iconst 3
+store 1
+load 0
+load 1
+idiv
+store 0
+ret
+.def f1: args=0, locals=2
+iconst 3
+store 0
+fconst 2.5
+store 1
+ret
+.def f2: args=0, locals=2
+fconst 2.5
+store 0
+iconst 3
+store 1
+load 0
+load 1
+fcast
+fdiv
+store 0
+ret
+.def f3: args=0, locals=2
+fconst 2.5
+store 0
+fconst 2.5
+store 1
+load 0
+load 1
+fdiv
+store 0
+ret
+.def f4: args=0, locals=2
+vconst <1.0,2.0,3.0>
+store 0
+iconst 3
+store 1
+load 0
+load 1
+vidiv
+store 0
+ret
+.def f5: args=0, locals=2
+vconst <1.0,2.0,3.0>
+store 0
+fconst 2.5
+store 1
+load 0
+load 1
+vfdiv
+store 0
+ret
+.def f6: args=0, locals=2
+vconst <1.0,2.0,3.0>
+store 0
+rconst <0.0,0.0,0.0,1.0>
+store 1
+load 0
+load 1
+vrdiv
+store 0
+ret
+.def f7: args=0, locals=2
+rconst <0.0,0.0,0.0,1.0>
+store 0
+rconst <0.0,0.0,0.0,1.0>
+store 1
+load 0
+load 1
+rdiv
+store 0
+ret
+.evt default/state_entry: args=0, locals=0
+call f0()
+call f1()
+call f2()
+call f3()
+call f4()
+call f5()
+call f6()
+call f7()
+ret
+== script
+version 1
+globals 0
+const 0 function name=f0 args=0 locals=2 address=1
+const 1 function name=f1 args=0 locals=2 address=38
+const 2 float 2.5(40200000)
+const 3 function name=f2 args=0 locals=2 address=59
+const 4 function name=f3 args=0 locals=2 address=97
+const 5 function name=f4 args=0 locals=2 address=134
+const 6 vector 1(3f800000) 2(40000000) 3(40400000)
+const 7 function name=f5 args=0 locals=2 address=171
+const 8 function name=f6 args=0 locals=2 address=208
+const 9 rotation 0(00000000) 0(00000000) 0(00000000) 1(3f800000)
+const 10 function name=f7 args=0 locals=2 address=245
+event state=0 name=state_entry type=29 args=0 locals=0 address=282
+bytecode 323
+  5f09000000030300000000090000000303000000010100000000010000000112
+  03000000005d090000000303000000000a0000000203000000015d0a00000002
+  03000000000900000003030000000101000000000100000001613e0300000000
+  5d0a0000000203000000000a000000020300000001010000000001000000013e
+  03000000005d0c00000006030000000009000000030300000001010000000001
+  000000017003000000005d0c0000000603000000000a00000002030000000101
+  0000000001000000017103000000005d0c0000000603000000000d0000000903
+  00000001010000000001000000017203000000005d0d0000000903000000000d
+  000000090300000001010000000001000000015203000000005d5c000000005c
+  000000015c000000035c000000045c000000055c000000075c000000085c0000
+  000a5d
+protobuf 500 sha256 5ce6ea694dbd29cd9f762005768d86b81fe767c7cfa796432abac97530279287

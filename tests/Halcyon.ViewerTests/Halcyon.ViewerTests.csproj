@@ -1,0 +1,73 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <!--
+    The headless viewer harness (ADR 0022 point 7, handoff brief 14): a LibreMetaverse GridClient logs in to a
+    simulator that these tests start in grid mode, with the three grid servers, WHIP, Aperture and MySQL, and
+    exercises what a viewer does. Every later viewer-facing change adds its tests here.
+
+    Everything is in the NUnit category "Integration" (HalcyonDatabase.cs carries the assembly attribute):
+    `mise run test` filters it out, `mise run test:integration` runs it. Docker must be available.
+
+    The process and container helpers are the integration tests' own, compiled in rather than referenced because
+    an NUnit set-up fixture runs only in the assembly under test.
+  -->
+  <PropertyGroup>
+    <IsTestProject>true</IsTestProject>
+    <RootNamespace>Halcyon.ViewerTests</RootNamespace>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <Compile Include="../Halcyon.Testing/UnicodeCorpus.cs" Link="Shared/UnicodeCorpus.cs" />
+    <Compile Include="../Halcyon.IntegrationTests/ChildProcess.cs" Link="Shared/ChildProcess.cs" />
+    <Compile Include="../Halcyon.IntegrationTests/OutputBuffer.cs" Link="Shared/OutputBuffer.cs" />
+    <Compile Include="../Halcyon.IntegrationTests/SimulatorRunDirectory.cs" Link="Shared/SimulatorRunDirectory.cs" />
+    <Compile Include="../Halcyon.IntegrationTests/HalcyonDatabase.cs" Link="Shared/HalcyonDatabase.cs" />
+    <Compile Include="../Halcyon.IntegrationTests/WhipServer.cs" Link="Shared/WhipServer.cs" />
+    <Compile Include="../Halcyon.IntegrationTests/TestGrid.cs" Link="Shared/TestGrid.cs" />
+    <Compile Include="../Halcyon.IntegrationTests/TestProxy.cs" Link="Shared/TestProxy.cs" />
+    <!-- The scripted XMPP phone and the stand-in push component of the bridge's container tests, for the bridge's round trip through a real region (ImBridgeRoundTripTests). -->
+    <Compile Include="../Halcyon.ContainerTests/TestPhone.cs" Link="Shared/TestPhone.cs" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <ProjectReference Include="../../src/Halcyon.Framework/Halcyon.Framework.csproj" />
+    <!-- The region's object serializer is used as code: a harness viewer cannot make a mesh object (the animated mesh tests write one as the object asset a take stores). -->
+    <ProjectReference Include="../../src/Halcyon.Region/Halcyon.Region.csproj" />
+    <!-- The schema loader is used as code. -->
+    <ProjectReference Include="../../tools/Halcyon.Database/Halcyon.Database.csproj" />
+    <!-- The proxy tier's routing table is rendered by the code that writes the Compose grid's (TestProxy). -->
+    <ProjectReference Include="../../tools/Halcyon.GridInit/Halcyon.GridInit.csproj" />
+    <!-- Built first so the tests can start them; not referenced as code. -->
+    <ProjectReference Include="../../src/Halcyon/Halcyon.csproj" ReferenceOutputAssembly="false" />
+    <ProjectReference Include="../../src/Halcyon.Aperture/Halcyon.Aperture.csproj" ReferenceOutputAssembly="false" />
+    <ProjectReference Include="../../src/Halcyon.UserServer/Halcyon.UserServer.csproj" ReferenceOutputAssembly="false" />
+    <ProjectReference Include="../../src/Halcyon.GridServer/Halcyon.GridServer.csproj" ReferenceOutputAssembly="false" />
+    <ProjectReference Include="../../src/Halcyon.MessagingServer/Halcyon.MessagingServer.csproj" ReferenceOutputAssembly="false" />
+    <ProjectReference Include="../../src/Halcyon.InventoryServer/Halcyon.InventoryServer.csproj" ReferenceOutputAssembly="false" />
+    <!-- Built first so the world can start two copies of the offline message service; not referenced as code. -->
+    <ProjectReference Include="../../src/Halcyon.OfflineMessages/Halcyon.OfflineMessages.csproj" ReferenceOutputAssembly="false" />
+    <!-- Built first so the bridge's round trip can start two copies of the instant-message bridge; not referenced as code. -->
+    <ProjectReference Include="../../src/Halcyon.ImBridge/Halcyon.ImBridge.csproj" ReferenceOutputAssembly="false" />
+    <!-- Built first so the contents test box's and the crossing bridge's fixtures can write the seed world's archives with it (they run it); not referenced as code. -->
+    <ProjectReference Include="../../tools/Halcyon.SeedBuilder/Halcyon.SeedBuilder.csproj" ReferenceOutputAssembly="false" />
+  </ItemGroup>
+
+  <!-- The WHIP server image sources are shared with Chattel's own integration tests, so the image is built once. -->
+  <ItemGroup>
+    <None Include="../Chattel.IntegrationTests/Whip/**" Link="whip/%(Filename)%(Extension)" CopyToOutputDirectory="PreserveNewest" />
+  </ItemGroup>
+
+  <!-- The committed list of capability names the seed capability returns (CapabilityCanaryTests). -->
+  <ItemGroup>
+    <None Include="capability-names.txt" CopyToOutputDirectory="PreserveNewest" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <PackageReference Include="Microsoft.NET.Test.Sdk" />
+    <PackageReference Include="NUnit" />
+    <PackageReference Include="NUnit3TestAdapter" />
+    <PackageReference Include="Testcontainers" />
+    <PackageReference Include="Testcontainers.MySql" />
+  </ItemGroup>
+
+</Project>

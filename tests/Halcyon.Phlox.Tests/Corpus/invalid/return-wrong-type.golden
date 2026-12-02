@@ -1,0 +1,4 @@
+== diagnostics
+error "line 3:4 Invalid return type string, expecting integer"
+== script
+none

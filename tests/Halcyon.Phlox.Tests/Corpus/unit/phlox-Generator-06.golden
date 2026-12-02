@@ -1,0 +1,43 @@
+== diagnostics
+== assembly
+.globals 0
+.statedef default
+halt
+.def intfunc: args=0, locals=0
+iconst 0
+ret
+ret
+.def f: args=0, locals=0
+call intfunc()
+brf if_else_1
+jmp if_end_0
+if_else_1:
+if_end_0:
+iconst 1
+brf if_else_3
+jmp if_end_2
+if_else_3:
+if_end_2:
+iconst 1
+iconst 2
+iland
+iconst 3
+iland
+brf if_else_5
+jmp if_end_4
+if_else_5:
+if_end_4:
+ret
+.evt default/state_entry: args=0, locals=0
+ret
+== script
+version 1
+globals 0
+const 0 function name=intfunc args=0 locals=0 address=1
+const 1 function name=f args=0 locals=0 address=8
+event state=0 name=state_entry type=29 args=0 locals=0 address=66
+bytecode 67
+  5f09000000005d5d5c000000006b000000175b0000001709000000016b000000
+  265b0000002609000000010900000002340900000003346b000000415b000000
+  415d5d
+protobuf 116 sha256 dbc2d06e004e0de5a219fe9d5d2c24500307da26470a50edac83c8222a12803d

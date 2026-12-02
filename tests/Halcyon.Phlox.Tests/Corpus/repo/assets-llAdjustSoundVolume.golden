@@ -1,0 +1,40 @@
+== diagnostics
+== assembly
+.globals 0
+.statedef default
+halt
+.evt default/state_entry: args=0, locals=0
+iconst 42
+sconst ""
+syscall llGetOwner()
+sconst ""
+syscall llListen()
+pop
+ret
+.evt default/listen: args=4, locals=1
+load 3
+fcast
+store 4
+load 4
+syscall llAdjustSoundVolume()
+sconst "Volume set to: "
+load 4
+scast
+sconcat
+sconst " of 1.0"
+sconcat
+syscall llOwnerSay()
+ret
+== script
+version 1
+globals 0
+const 0 string ""
+const 1 string "Volume set to: "
+const 2 string " of 1.0"
+event state=0 name=state_entry type=29 args=0 locals=0 address=1
+event state=0 name=listen type=17 args=4 locals=1 address=28
+bytecode 73
+  5f090000002a0b000000005e000000750b000000005e00000019585d01000000
+  0361030000000401000000045e000000cf0b000000010100000004624c0b0000
+  00024c5e000001215d
+protobuf 150 sha256 a77916f618dea70ffa5b3fe98f05e3482df90f694ef430313ff9571516829327

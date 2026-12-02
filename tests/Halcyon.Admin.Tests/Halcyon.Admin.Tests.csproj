@@ -1,0 +1,30 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <!--
+    halcyon-admin's tests (handoff brief 12): the parser, the help, the exit codes and what is printed, with no server; the command table held to
+    the real API's /v1/openapi.json (every route of every group the table covers, built here in process with unreachable databases) and to the route
+    table of docs/admin-api.md; and the client against an in-process admin API server on a free port with the memory token store. One test runs the same
+    against a RESP token store in a container (category Integration). The commands against MySQL are in tests/Halcyon.IntegrationTests.
+  -->
+  <PropertyGroup>
+    <IsTestProject>true</IsTestProject>
+    <RootNamespace>Halcyon.Admin.Tests</RootNamespace>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <ProjectReference Include="../../tools/Halcyon.Admin/Halcyon.Admin.csproj" />
+    <!-- The server side, only to start a real admin API in process and read its OpenAPI document; the tool itself references none of it. -->
+    <ProjectReference Include="../../src/Halcyon.AdminApi/Halcyon.AdminApi.csproj" />
+    <ProjectReference Include="../../src/Halcyon.ImBridge/Halcyon.ImBridge.csproj" />
+    <!-- The simulator's own route groups (process, running-regions, jobs, events: brief 43), which call the scenes and so live in the executable. -->
+    <ProjectReference Include="../../src/Halcyon/Halcyon.csproj" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <PackageReference Include="Microsoft.NET.Test.Sdk" />
+    <PackageReference Include="NUnit" />
+    <PackageReference Include="NUnit3TestAdapter" />
+    <PackageReference Include="Testcontainers.Redis" />
+  </ItemGroup>
+
+</Project>

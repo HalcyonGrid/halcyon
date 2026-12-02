@@ -1,0 +1,60 @@
+== diagnostics
+== assembly
+.globals 0
+.statedef default
+halt
+.def f0: args=0, locals=1
+iconst 3
+store 0
+load 0
+ineg
+scast
+syscall llOwnerSay()
+ret
+.def f1: args=0, locals=1
+fconst 2.5
+store 0
+load 0
+fneg
+scast
+syscall llOwnerSay()
+ret
+.def f2: args=0, locals=1
+vconst <1.0,2.0,3.0>
+store 0
+load 0
+vneg
+scast
+syscall llOwnerSay()
+ret
+.def f3: args=0, locals=1
+rconst <0.0,0.0,0.0,1.0>
+store 0
+load 0
+rneg
+scast
+syscall llOwnerSay()
+ret
+.evt default/state_entry: args=0, locals=0
+call f0()
+call f1()
+call f2()
+call f3()
+ret
+== script
+version 1
+globals 0
+const 0 function name=f0 args=0 locals=1 address=1
+const 1 function name=f1 args=0 locals=1 address=24
+const 2 float 2.5(40200000)
+const 3 function name=f2 args=0 locals=1 address=47
+const 4 vector 1(3f800000) 2(40000000) 3(40400000)
+const 5 function name=f3 args=0 locals=1 address=70
+const 6 rotation 0(00000000) 0(00000000) 0(00000000) 1(3f800000)
+event state=0 name=state_entry type=29 args=0 locals=0 address=93
+bytecode 114
+  5f09000000030300000000010000000031625e000001215d0a00000002030000
+  000001000000003f625e000001215d0c00000004030000000001000000006d62
+  5e000001215d0d00000006030000000001000000006e625e000001215d5c0000
+  00005c000000015c000000035c000000055d
+protobuf 237 sha256 8fca313b308df69b5ab30383c1c4962c7557850cc831820ffcf9b2d9806815aa

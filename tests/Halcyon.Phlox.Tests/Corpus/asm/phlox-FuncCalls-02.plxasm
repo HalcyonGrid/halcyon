@@ -1,0 +1,27 @@
+
+                            .globals 0
+                            .statedef default
+                            iconst 20
+                            call func1()
+                            trace
+                            sconst "oh hai"
+                            call func2()
+                            halt
+                            
+                            .def func1: args=1, locals=1
+                            load 0
+                            trace
+                            iconst 2
+                            ret
+
+                            .def func2: args=1, locals=1
+                            load 0
+                            store 1
+                            sconst "gnarly"
+                            call func1()
+                            pop
+                            ret
+                            
+                            .evt default/state_entry: args=0, locals=0
+                            ret
+                            

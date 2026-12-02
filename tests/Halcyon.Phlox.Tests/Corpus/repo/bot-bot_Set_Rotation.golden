@@ -1,0 +1,68 @@
+== diagnostics
+== assembly
+.globals 3
+.statedef default
+rinit.g 0
+rinit.g 1
+kinit.g 2
+halt
+.evt default/state_entry: args=0, locals=2
+iconst 0
+fcast
+iconst 0
+fcast
+fconst 30.0
+buildvec
+store 0
+load 0
+fconst 0.01745329238
+vfmul
+store 1
+load 1
+syscall llEuler2Rot()
+gstore 0
+iconst 0
+fcast
+iconst 0
+fcast
+iconst 0
+fcast
+iconst 1
+fcast
+buildrot
+gstore 1
+sconst "Test"
+sconst "Bot"
+sconst ""
+syscall llGetPos()
+iconst 0
+syscall botCreateBot()
+gstore 2
+ret
+.evt default/touch_start: args=1, locals=0
+gload 1
+gload 0
+rmul
+gstore 1
+gload 2
+gload 1
+syscall botSetRotation()
+ret
+== script
+version 1
+globals 3
+const 0 float 30(41f00000)
+const 1 float 0.017453292(3c8efa35)
+const 2 string "Test"
+const 3 string "Bot"
+const 4 string ""
+event state=0 name=state_entry type=29 args=0 locals=2 address=16
+event state=0 name=touch_start type=33 args=1 locals=0 address=136
+bytecode 168
+  7700000000770000000181000000025f0900000000610900000000610a000000
+  0066030000000001000000000a0000000157030000000101000000015e000000
+  1007000000000900000000610900000000610900000000610900000001616707
+  000000010b000000020b000000030b000000045e0000003b09000000005e0000
+  01ac07000000025d050000000105000000005107000000010500000002050000
+  00015e000001cd5d
+protobuf 253 sha256 0f3e0ae1b56b2b264304000617dc4d7497bb3b1b0902327deeac93881414cd36

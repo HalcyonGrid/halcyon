@@ -1,0 +1,32 @@
+{
+  "name": "cross-region",
+  "purpose": "Walk across the border of two regions along a fixed line: the neighbour's circuit (the second circuit in the signature), the handover of the avatar, the own avatar's cadence at the border (a new origin begins on the new circuit), and the stall and correction at the crossing.",
+  "grids": ["halcyon", "sl"],
+  "duration_seconds": 40,
+  "cache": "warm",
+  "second_avatar": false,
+  "leaves_test_space": true,
+  "space": null,
+  "course": [],
+  "viewer_settings": { "AlwaysRun": "0" },
+  "prerequisites": [
+    "Two adjacent regions on each grid with open ground along the line: start 15 metres west of the shared border, facing east exactly, with at least 15 metres of level ground beyond it. Note the regions and the start point in the run notes.",
+    "No other avatar in either region on Second Life, if you can arrange it (the signature keeps counts of avatars).",
+    "Always run is off. The crossing leaves the test space: this scenario is started deliberately and skips the space check."
+  ],
+  "steps": [
+    { "op": "mark", "name": "cross-start" },
+    { "op": "move", "at": 1, "seconds": 7 },
+    { "op": "stop" },
+    { "op": "mark", "name": "cross-settle" },
+    { "op": "wait", "seconds": 8 },
+    { "op": "mark", "name": "cross-end" }
+  ],
+  "manual": [
+    "Stand 15 metres west of the border facing east, always run off. Start the capture.",
+    "Type /7041 mark cross-start, click in the world, and hold the forward key (W) for 7 seconds: you cross the border at about 5 seconds. Let go.",
+    "Type /7041 mark cross-settle and wait 8 seconds without moving.",
+    "Type /7041 mark cross-end, then stop the capture."
+  ],
+  "look_at": ["Own avatar", "Messages", "Timing", "Sequence", "Input"]
+}

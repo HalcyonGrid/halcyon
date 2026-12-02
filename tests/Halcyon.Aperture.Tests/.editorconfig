@@ -1,0 +1,4 @@
+# Aperture (imported from f-stop with its history, ADR 0027) is indented with tabs; keep `dotnet format`
+# from rewriting it to the repository default (spaces).
+[*.cs]
+indent_style = tab

@@ -1,0 +1,165 @@
+== diagnostics
+== assembly
+.globals 2
+.statedef default
+iconst 0
+gstore 0
+kinit.g 1
+halt
+.evt default/state_entry: args=0, locals=0
+sconst "Test"
+sconst "Bot"
+sconst ""
+syscall llGetPos()
+iconst 0
+syscall botCreateBot()
+gstore 1
+ret
+.evt default/touch_start: args=1, locals=0
+gload 1
+sconst ""
+sconst "00000000-0000-0000-0000-000000000000"
+iconst 1
+fconst 10.0
+fconst 3.14159274
+syscall botSensor()
+ret
+.evt default/sensor: args=1, locals=5
+syscall iwDetectedBot()
+store 1
+sconst ""
+store 2
+load 1
+syscall botGetPos()
+store 3
+load 1
+syscall botGetName()
+sconst " sees:\n"
+sconcat
+store 2
+while_start_4:
+ipredec.l 0
+iconst 0
+igte
+brf while_out_5
+load 0
+syscall llDetectedKey()
+store 4
+load 4
+syscall llGetDisplayName()
+store 5
+sconst ""
+load 5
+seq
+sconst "???"
+load 5
+seq
+ilor
+brf if_else_1
+load 0
+syscall llDetectedName()
+store 5
+jmp if_end_0
+if_else_1:
+if_end_0:
+load 5
+sconst " ("
+load 3
+load 0
+syscall llDetectedPos()
+syscall llVecDist()
+icast
+scast
+sconcat
+sconst "m)"
+sconcat
+sconcat
+store 5
+load 2
+booleval
+brf if_else_3
+sconst "\n"
+load 5
+sconcat
+store 5
+jmp if_end_2
+if_else_3:
+if_end_2:
+load 2
+load 5
+sconcat
+store 2
+jmp while_start_4
+while_out_5:
+load 2
+vconst <1.0,1.0,1.0>
+fconst 1.0
+syscall llSetText()
+gload 0
+ilnot
+brf if_else_7
+load 1
+sconst ""
+sconst "00000000-0000-0000-0000-000000000000"
+iconst 1
+fconst 10.0
+fconst 3.14159274
+fconst 30.0
+syscall botSensorRepeat()
+iconst 1
+gstore 0
+jmp if_end_6
+if_else_7:
+if_end_6:
+ret
+.evt default/no_sensor: args=0, locals=1
+syscall iwDetectedBot()
+store 0
+sconst ""
+vconst <0.0,0.0,0.0>
+fconst 0.0
+syscall llSetText()
+syscall botSensorRemove()
+iconst 0
+gstore 0
+ret
+== script
+version 1
+globals 2
+const 0 string "Test"
+const 1 string "Bot"
+const 2 string ""
+const 3 string "00000000-0000-0000-0000-000000000000"
+const 4 float 10(41200000)
+const 5 float 3.1415927(40490fdb)
+const 6 string " sees:\n"
+const 7 string "???"
+const 8 string " ("
+const 9 string "m)"
+const 10 string "\n"
+const 11 vector 1(3f800000) 1(3f800000) 1(3f800000)
+const 12 float 1(3f800000)
+const 13 float 30(41f00000)
+const 14 vector 0(00000000) 0(00000000) 0(00000000)
+const 15 float 0(00000000)
+event state=0 name=state_entry type=29 args=0 locals=0 address=16
+event state=0 name=touch_start type=33 args=1 locals=0 address=52
+event state=0 name=sensor type=28 args=1 locals=5 address=88
+event state=0 name=no_sensor type=21 args=0 locals=1 address=423
+bytecode 469
+  0900000000070000000081000000015f0b000000000b000000010b000000025e
+  0000003b09000000005e000001ac07000000015d05000000010b000000020b00
+  00000309000000010a000000040a000000055e000001cf5d5e000001d2030000
+  00010b00000002030000000201000000015e000001c003000000030100000001
+  5e000001c10b000000064c03000000021b000000000900000000386b00000150
+  01000000005e00000020030000000401000000045e0000016503000000050b00
+  00000201000000054d0b0000000701000000054d336b000000ee01000000005e
+  0000001f03000000055b000000ee01000000050b000000080100000003010000
+  00005e000000235e0000000e60624c0b000000094c4c03000000050100000002
+  836b0000013b0b0000000a01000000054c03000000055b0000013b0100000002
+  01000000054c03000000025b0000009001000000020c0000000b0a0000000c5e
+  000000980500000000326b000001a601000000010b000000020b000000030900
+  0000010a000000040a000000050a0000000d5e000001d0090000000107000000
+  005b000001a65d5e000001d203000000000b000000020c0000000e0a0000000f
+  5e000000985e000001d1090000000007000000005d
+protobuf 723 sha256 ac6238e44cac442d491d96eb1c8275a5b032321cb176d7f2fcc3754dc2efdf51

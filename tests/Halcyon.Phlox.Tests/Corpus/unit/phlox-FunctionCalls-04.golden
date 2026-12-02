@@ -1,0 +1,4 @@
+== diagnostics
+error "line 5:24 v and f(1, \"1\") have incompatible types in v = f(1, \"1\");"
+== script
+none

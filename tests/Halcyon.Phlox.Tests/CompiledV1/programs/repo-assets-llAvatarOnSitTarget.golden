@@ -1,0 +1,5 @@
+event state_entry()
+call llSitTarget(v:<0,0,0.1>, r:<0,0,0,1>)
+event changed(i:1)
+event changed(i:1)
+final state=0 run=Waiting timer=0 listens=0 globals=[]

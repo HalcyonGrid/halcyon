@@ -1,0 +1,218 @@
+{
+  "checked": "2026-11-12",
+  "packages": [
+    {
+      "package": "CSJ2K",
+      "version": "3.0.0",
+      "published": "2018-09-26T18:03:19.38+00:00",
+      "repository": "https://github.com/cureos/csj2k",
+      "nuget": "https://www.nuget.org/packages/CSJ2K/3.0.0",
+      "archived": false,
+      "pushed_at": "2018-09-26T18:05:59Z"
+    },
+    {
+      "package": "Castle.Core",
+      "version": "5.2.1",
+      "published": "2025-03-09T21:10:23.063+00:00",
+      "repository": "https://github.com/castleproject/Core",
+      "nuget": "https://www.nuget.org/packages/Castle.Core/5.2.1",
+      "archived": false,
+      "pushed_at": "2026-04-14T01:35:14Z"
+    },
+    {
+      "package": "CoreJ2K",
+      "version": "2.4.1.108",
+      "published": "2026-10-09T20:34:02.053+00:00",
+      "repository": "https://github.com/cinderblocks/CoreJ2K",
+      "nuget": "https://www.nuget.org/packages/CoreJ2K/2.4.1.108",
+      "archived": false,
+      "pushed_at": "2026-11-11T03:40:53Z"
+    },
+    {
+      "package": "CoreJ2K.Skia",
+      "version": "2.4.1.108",
+      "published": "2026-10-09T20:34:06.18+00:00",
+      "repository": "https://github.com/cinderblocks/CoreJ2K",
+      "nuget": "https://www.nuget.org/packages/CoreJ2K.Skia/2.4.1.108",
+      "archived": false,
+      "pushed_at": "2026-11-11T03:40:53Z"
+    },
+    {
+      "package": "Flurl.Http.Signed",
+      "version": "4.0.2",
+      "published": "2024-03-16T15:58:08.953+00:00",
+      "repository": "https://github.com/tmenier/Flurl",
+      "nuget": "https://www.nuget.org/packages/Flurl.Http.Signed/4.0.2",
+      "archived": false,
+      "pushed_at": "2025-01-01T23:14:30Z"
+    },
+    {
+      "package": "Flurl.Signed",
+      "version": "4.0.0",
+      "published": "2024-03-16T15:58:07.727+00:00",
+      "repository": "https://github.com/tmenier/Flurl",
+      "nuget": "https://www.nuget.org/packages/Flurl.Signed/4.0.0",
+      "archived": false,
+      "pushed_at": "2025-01-01T23:14:30Z"
+    },
+    {
+      "package": "InWorldz.Whip.Client",
+      "version": "1.1.0.6",
+      "published": "2017-11-16T06:36:15.957+00:00",
+      "repository": "https://github.com/IslandzVW/whip-dotnet-client",
+      "nuget": "https://www.nuget.org/packages/InWorldz.Whip.Client/1.1.0.6",
+      "archived": true,
+      "pushed_at": "2018-08-19T12:31:54Z"
+    },
+    {
+      "package": "Marvin.JsonPatch.Signed",
+      "version": "0.9.0",
+      "published": "1900-01-01T00:00:00+00:00",
+      "repository": "https://github.com/carolynvs/JsonPatch.Signed",
+      "nuget": "https://www.nuget.org/packages/Marvin.JsonPatch.Signed/0.9.0",
+      "archived": false,
+      "pushed_at": "2016-06-06T16:24:38Z",
+      "note": "NuGet unlisted sentinel date; not a trustworthy publication date. Removed with Cloud Files; not a candidate."
+    },
+    {
+      "package": "Microsoft.NET.Test.Sdk",
+      "version": "18.12.0",
+      "published": "2026-11-11T14:28:37.977+00:00",
+      "repository": "https://github.com/microsoft/vstest",
+      "nuget": "https://www.nuget.org/packages/Microsoft.NET.Test.Sdk/18.12.0",
+      "archived": false,
+      "pushed_at": "2026-11-12T17:06:42Z"
+    },
+    {
+      "package": "NSubstitute",
+      "version": "6.2.0",
+      "published": "2026-08-11T10:59:03.63+00:00",
+      "repository": "https://github.com/nsubstitute/NSubstitute",
+      "nuget": "https://www.nuget.org/packages/NSubstitute/6.2.0",
+      "archived": false,
+      "pushed_at": "2026-11-11T10:19:37Z"
+    },
+    {
+      "package": "NUnit",
+      "version": "5.0.0",
+      "published": "2026-09-27T14:58:40.483+00:00",
+      "repository": "https://github.com/nunit/nunit",
+      "nuget": "https://www.nuget.org/packages/NUnit/5.0.0",
+      "archived": false,
+      "pushed_at": "2026-11-12T08:06:47Z"
+    },
+    {
+      "package": "NUnit3TestAdapter",
+      "version": "6.3.1",
+      "published": "2026-10-09T20:22:50.37+00:00",
+      "repository": "https://github.com/nunit/nunit3-vs-adapter",
+      "nuget": "https://www.nuget.org/packages/NUnit3TestAdapter/6.3.1",
+      "archived": false,
+      "pushed_at": "2026-11-12T09:36:28Z"
+    },
+    {
+      "package": "Newtonsoft.Json",
+      "version": "13.0.4",
+      "published": "2025-09-16T08:13:09.313+00:00",
+      "repository": "https://github.com/JamesNK/Newtonsoft.Json",
+      "nuget": "https://www.nuget.org/packages/Newtonsoft.Json/13.0.4",
+      "archived": false,
+      "pushed_at": "2026-11-10T10:01:56Z"
+    },
+    {
+      "package": "SkiaSharp",
+      "version": "4.156.0",
+      "published": "2026-11-11T14:30:08.46+00:00",
+      "repository": "https://github.com/mono/SkiaSharp",
+      "nuget": "https://www.nuget.org/packages/SkiaSharp/4.156.0",
+      "archived": false,
+      "pushed_at": "2026-11-12T22:21:57Z"
+    },
+    {
+      "package": "SkiaSharp.NativeAssets.Linux.NoDependencies",
+      "version": "4.156.0",
+      "published": "2026-11-11T14:30:20.55+00:00",
+      "repository": "https://github.com/mono/SkiaSharp",
+      "nuget": "https://www.nuget.org/packages/SkiaSharp.NativeAssets.Linux.NoDependencies/4.156.0",
+      "archived": false,
+      "pushed_at": "2026-11-12T22:21:57Z"
+    },
+    {
+      "package": "System.Globalization",
+      "version": "4.3.0",
+      "published": "2016-11-15T23:44:18.883+00:00",
+      "repository": "https://dot.net/",
+      "nuget": "https://www.nuget.org/packages/System.Globalization/4.3.0"
+    },
+    {
+      "package": "System.Linq",
+      "version": "4.3.0",
+      "published": "2016-11-15T23:46:38.43+00:00",
+      "repository": "https://dot.net/",
+      "nuget": "https://www.nuget.org/packages/System.Linq/4.3.0"
+    },
+    {
+      "package": "System.Reflection.TypeExtensions",
+      "version": "4.7.0",
+      "published": "2019-12-03T16:41:19.633+00:00",
+      "repository": "https://github.com/dotnet/corefx",
+      "nuget": "https://www.nuget.org/packages/System.Reflection.TypeExtensions/4.7.0",
+      "archived": true,
+      "pushed_at": "2023-01-21T00:07:42Z"
+    },
+    {
+      "package": "System.Runtime.CompilerServices.Unsafe",
+      "version": "6.1.2",
+      "published": "2025-04-04T18:04:10.8+00:00",
+      "repository": "https://github.com/dotnet/maintenance-packages",
+      "nuget": "https://www.nuget.org/packages/System.Runtime.CompilerServices.Unsafe/6.1.2",
+      "archived": false,
+      "pushed_at": "2026-11-09T19:49:55Z"
+    },
+    {
+      "package": "System.Threading.Tasks.Extensions",
+      "version": "4.6.3",
+      "published": "2025-04-04T18:04:11.323+00:00",
+      "repository": "https://github.com/dotnet/maintenance-packages",
+      "nuget": "https://www.nuget.org/packages/System.Threading.Tasks.Extensions/4.6.3",
+      "archived": false,
+      "pushed_at": "2026-11-09T19:49:55Z"
+    },
+    {
+      "package": "Testcontainers",
+      "version": "4.16.0",
+      "published": "2026-10-08T18:32:33.603+00:00",
+      "repository": "https://github.com/testcontainers/testcontainers-dotnet",
+      "nuget": "https://www.nuget.org/packages/Testcontainers/4.16.0",
+      "archived": false,
+      "pushed_at": "2026-11-10T05:29:03Z"
+    },
+    {
+      "package": "log4net",
+      "version": "3.6.0",
+      "published": "2026-11-12T20:25:46.287+00:00",
+      "repository": "https://github.com/apache/logging-log4net",
+      "nuget": "https://www.nuget.org/packages/log4net/3.6.0",
+      "archived": false,
+      "pushed_at": "2026-11-12T20:32:18Z"
+    },
+    {
+      "package": "openstack.net",
+      "version": "1.7.8",
+      "published": "2018-10-20T19:17:37.487+00:00",
+      "repository": "https://github.com/openstacknetsdk/openstack.net",
+      "nuget": "https://www.nuget.org/packages/openstack.net/1.7.8",
+      "archived": false,
+      "pushed_at": "2018-10-20T23:07:22Z"
+    },
+    {
+      "package": "protobuf-net",
+      "version": "3.4.40",
+      "published": "2026-10-21T16:04:44.547+00:00",
+      "repository": "https://github.com/protobuf-net/protobuf-net",
+      "nuget": "https://www.nuget.org/packages/protobuf-net/3.4.40",
+      "archived": false,
+      "pushed_at": "2026-11-12T16:59:13Z"
+    }
+  ]
+}

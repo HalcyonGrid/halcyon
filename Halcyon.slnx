@@ -1,0 +1,75 @@
+<Solution>
+  <Folder Name="/src/">
+    <Project Path="src/Chattel/Chattel.csproj" />
+    <Project Path="src/Chattel-AssetTools/Chattel-AssetTools.csproj" />
+    <Project Path="src/Halcyon.AdminApi/Halcyon.AdminApi.csproj" />
+    <Project Path="src/Halcyon.Aperture/Halcyon.Aperture.csproj" />
+    <Project Path="src/Halcyon.Physics/Halcyon.Physics.csproj" />
+    <Project Path="src/Halcyon.SharedStore/Halcyon.SharedStore.csproj" />
+    <Project Path="src/Halcyon/Halcyon.csproj" />
+    <Project Path="src/Halcyon.Scripting/Halcyon.Scripting.csproj" />
+    <Project Path="src/Halcyon.Phlox/Halcyon.Phlox.csproj" />
+    <Project Path="src/Halcyon.Whip.Client/Halcyon.Whip.Client.csproj" />
+    <Project Path="src/Halcyon.Framework/Halcyon.Framework.csproj" />
+    <Project Path="src/Halcyon.GridPages/Halcyon.GridPages.csproj" />
+    <Project Path="src/Halcyon.GridServer/Halcyon.GridServer.csproj" />
+    <Project Path="src/Halcyon.ImBridge/Halcyon.ImBridge.csproj" />
+    <Project Path="src/Halcyon.InventoryServer/Halcyon.InventoryServer.csproj" />
+    <Project Path="src/Halcyon.MessagingServer/Halcyon.MessagingServer.csproj" />
+    <Project Path="src/Halcyon.OfflineMessages/Halcyon.OfflineMessages.csproj" />
+    <Project Path="src/Halcyon.ServiceHost/Halcyon.ServiceHost.csproj" />
+    <Project Path="src/Halcyon.UserServer/Halcyon.UserServer.csproj" />
+    <Project Path="src/Halcyon.Region/Halcyon.Region.csproj" />
+  </Folder>
+  <Folder Name="/tools/">
+    <Project Path="tools/Halcyon.Admin/Halcyon.Admin.csproj" />
+    <Project Path="tools/Halcyon.Database/Halcyon.Database.csproj" />
+    <Project Path="tools/Halcyon.GridInit/Halcyon.GridInit.csproj" />
+    <Project Path="tools/Halcyon.DevGrid/Halcyon.DevGrid.csproj" />
+    <Project Path="tools/Halcyon.SeedBuilder/Halcyon.SeedBuilder.csproj" />
+    <Project Path="tools/Halcyon.StarterOutfit/Halcyon.StarterOutfit.csproj" />
+    <Project Path="tools/Halcyon.UnicodeData/Halcyon.UnicodeData.csproj" />
+    <Project Path="tools/Halcyon.WireCompare/Halcyon.WireCompare.csproj" />
+    <Project Path="tools/Halcyon.Phlox.CompilerRunner/Halcyon.Phlox.CompilerRunner.csproj" />
+    <Project Path="tools/Chattel.SpeedTests/SpeedTests.csproj" />
+  </Folder>
+  <Folder Name="/samples/">
+    <Project Path="samples/Chattel.QuickStart/QuickStart.csproj" />
+  </Folder>
+  <Folder Name="/tests/">
+    <Project Path="tests/Halcyon.Framework.Tests/Halcyon.Framework.Tests.csproj" />
+    <Project Path="tests/Chattel-AssetToolsTests/Chattel-AssetToolsTests.csproj" />
+    <Project Path="tests/Chattel.IntegrationTests/Chattel.IntegrationTests.csproj" />
+    <Project Path="tests/ChattelTests/ChattelTests.csproj" />
+    <Project Path="tests/Halcyon.Region.Tests/Halcyon.Region.Tests.csproj" />
+    <Project Path="tests/Halcyon.Admin.Tests/Halcyon.Admin.Tests.csproj" />
+    <Project Path="tests/Halcyon.AdminApi.Tests/Halcyon.AdminApi.Tests.csproj" />
+    <Project Path="tests/Halcyon.Aperture.Tests/Halcyon.Aperture.Tests.csproj" />
+    <Project Path="tests/Halcyon.Configuration.Tests/Halcyon.Configuration.Tests.csproj" />
+    <Project Path="tests/Halcyon.ContainerTests/Halcyon.ContainerTests.csproj" />
+    <Project Path="tests/Halcyon.Database.Tests/Halcyon.Database.Tests.csproj" />
+    <Project Path="tests/Halcyon.DevGrid.Tests/Halcyon.DevGrid.Tests.csproj" />
+    <Project Path="tests/Halcyon.GridInit.Tests/Halcyon.GridInit.Tests.csproj" />
+    <Project Path="tests/Halcyon.GridPages.Tests/Halcyon.GridPages.Tests.csproj" />
+    <Project Path="tests/Halcyon.ImBridge.Tests/Halcyon.ImBridge.Tests.csproj" />
+    <Project Path="tests/Halcyon.IntegrationTests/Halcyon.IntegrationTests.csproj" />
+    <Project Path="tests/Halcyon.InventoryServer.Tests/Halcyon.InventoryServer.Tests.csproj" />
+    <Project Path="tests/Halcyon.OfflineMessages.Tests/Halcyon.OfflineMessages.Tests.csproj" />
+    <Project Path="tests/Halcyon.Phlox.Tests/Halcyon.Phlox.Tests.csproj" />
+    <Project Path="tests/Halcyon.Physics.Tests/Halcyon.Physics.Tests.csproj" />
+    <Project Path="tests/Halcyon.Scripting.Tests/Halcyon.Scripting.Tests.csproj" />
+    <Project Path="tests/Halcyon.SeedBuilder.Tests/Halcyon.SeedBuilder.Tests.csproj" />
+    <Project Path="tests/Halcyon.StarterOutfit.Tests/Halcyon.StarterOutfit.Tests.csproj" />
+    <Project Path="tests/Halcyon.WireCompare.Tests/Halcyon.WireCompare.Tests.csproj" />
+    <Project Path="tests/Halcyon.UnicodeData.Tests/Halcyon.UnicodeData.Tests.csproj" />
+    <Project Path="tests/Halcyon.ServiceHost.TestService/Halcyon.ServiceHost.TestService.csproj" />
+    <Project Path="tests/Halcyon.ServiceHost.Tests/Halcyon.ServiceHost.Tests.csproj" />
+    <Project Path="tests/Halcyon.SharedStore.Tests/Halcyon.SharedStore.Tests.csproj" />
+    <Project Path="tests/Halcyon.Simulator.Tests/Halcyon.Simulator.Tests.csproj" />
+    <Project Path="tests/Halcyon.Testing/Halcyon.Testing.csproj" />
+    <Project Path="tests/Halcyon.GridServer.Tests/Halcyon.GridServer.Tests.csproj" />
+    <Project Path="tests/Halcyon.UserServer.Tests/Halcyon.UserServer.Tests.csproj" />
+    <Project Path="tests/Halcyon.ViewerTests/Halcyon.ViewerTests.csproj" />
+    <Project Path="tests/Halcyon.Whip.Client.Tests/Halcyon.Whip.Client.Tests.csproj" />
+  </Folder>
+</Solution>

@@ -1,0 +1,27 @@
+== diagnostics
+== assembly
+.globals 0
+.statedef default
+halt
+.evt default/touch_start: args=1, locals=0
+load 0
+brf if_else_1
+jmp if_end_0
+if_else_1:
+if_end_0:
+while_start_2:
+load 0
+iconst 5
+ineq
+brf while_out_3
+jmp while_start_2
+while_out_3:
+ret
+== script
+version 1
+globals 0
+event state=0 name=touch_start type=33 args=1 locals=0 address=1
+bytecode 38
+  5f01000000006b000000105b00000010010000000009000000053a6b00000025
+  5b000000105d
+protobuf 65 sha256 d060886b90d4fd1ba8683c73850ea97d8a893e81d6e22cf4540a17bf1851fcdc

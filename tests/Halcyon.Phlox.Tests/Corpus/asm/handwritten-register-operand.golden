@@ -1,0 +1,4 @@
+== diagnostics
+error "Unknown opcode mystery"
+== script
+none

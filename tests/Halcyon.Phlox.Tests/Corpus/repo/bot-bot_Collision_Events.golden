@@ -1,0 +1,82 @@
+== diagnostics
+== assembly
+.globals 2
+.statedef default
+kinit.g 0
+iconst 0
+gstore 1
+halt
+.evt default/state_entry: args=0, locals=0
+iconst 16
+iconst 1
+syscall llSetStatus()
+sconst "Test"
+sconst "Bot"
+sconst ""
+syscall llGetPos()
+iconst 0
+syscall botCreateBot()
+gstore 0
+ret
+.evt default/touch_start: args=1, locals=0
+gload 1
+ilnot
+brf if_else_1
+gload 0
+syscall botRegisterForCollisionEvents()
+jmp if_end_0
+if_else_1:
+gload 0
+syscall botDeregisterFromCollisionEvents()
+if_end_0:
+gload 1
+ilnot
+gstore 1
+ret
+.evt default/collision_start: args=1, locals=0
+iconst 0
+iconst 0
+syscall llDetectedName()
+sconst " started pushing me."
+sconcat
+syscall llSay()
+ret
+.evt default/collision: args=1, locals=0
+iconst 0
+iconst 0
+syscall llDetectedName()
+sconst " is pushing me."
+sconcat
+syscall llSay()
+ret
+.evt default/collision_end: args=1, locals=0
+iconst 0
+iconst 0
+syscall llDetectedName()
+sconst " pushed me."
+sconcat
+syscall llSay()
+ret
+== script
+version 1
+globals 2
+const 0 string "Test"
+const 1 string "Bot"
+const 2 string ""
+const 3 string " started pushing me."
+const 4 string " is pushing me."
+const 5 string " pushed me."
+event state=0 name=state_entry type=29 args=0 locals=0 address=16
+event state=0 name=touch_start type=33 args=1 locals=0 address=67
+event state=0 name=collision_start type=7 args=1 locals=0 address=115
+event state=0 name=collision type=5 args=1 locals=0 address=142
+event state=0 name=collision_end type=6 args=1 locals=0 address=169
+bytecode 196
+  8100000000090000000007000000015f090000001009000000015e0000002d0b
+  000000000b000000010b000000025e0000003b09000000005e000001ac070000
+  00005d0500000001326b0000005d05000000005e000001d45b00000067050000
+  00005e000001d505000000013207000000015d090000000009000000005e0000
+  001f0b000000034c5e000000175d090000000009000000005e0000001f0b0000
+  00044c5e000000175d090000000009000000005e0000001f0b000000054c5e00
+  0000175d
+protobuf 391 sha256 6654c26c4d7f59a707b55f394b1c4208f32d58bbb9c9c18cd35a3b05b6da2fdd

@@ -1,0 +1,85 @@
+{
+  "date": "2026-11-12",
+  "runtime_source_commit": "40a9c999cc023d5e325ed09801d04dc69c18d0b1",
+  "image": "mono@sha256:34d816779b1248b5cfd095770b64ecbaf1798e2aca693a91c11a018dce9c7ad5",
+  "package_sha256": {
+    "protobuf-net.2.3.13": "3fa8104bd44a2e6a486b8be0badda14da7d4c3110c6dd4c9a287aeb0f0eeaa56",
+    "InWorldz.Whip.Client.1.1.0.6": "e67d49a70d9cce4a795fc946aca71ec975fa09d9a50b7f92914121631602ad93",
+    "NUnit.3.10.1": "3529193f6028d7f7ccc65c6cb83d62d1b1c39a7d7ba5f74036cd6b69f55b10b6",
+    "NSubstitute.3.1.0": "68ee5db31afa7ce4de596b1e424c71e3eaa4a04acf3f751b04a0eb1ffb849889",
+    "Castle.Core.4.3.1": "c08048ebdf1eae74ac11733e8e9d2020bf0e69ab04f1ef6649aad92ccf176450",
+    "NUnit.ConsoleRunner.3.10.0": "e852dad9a2ec1bd3ee48f3a6be68c7e2322582eaee710c439092c32087f49e84"
+  },
+  "fixture_sha256": {
+    "cache-cleared.hex": "eb012cfe6b2282a49f95860a15e2eb353ee987b258b0cf0a9873270b8e80bc53",
+    "cache-expanded.hex": "09da21471902155748b9b387407ca5d2ad84c440b721ce3b0ebe53f7a8912626",
+    "cache-initial.hex": "76bed1f3f13789309b0219e70c03fd7bac2c5d07a673e2f62f3018c8f46ff31a",
+    "cache-pending.hex": "636f9c8e8c5bbeb563d9a309717609e5b4f19f0021bbe4bc99e3b84d42af2db9",
+    "node-free.hex": "725fb34ad3fa5eaecbd0723d66eaf08941d600ba2bc44da4c18ac8a803d63487",
+    "node-pending.hex": "3cbe685c70ca6b8ad438c6a640756dc7b794cefcb333531de9a6cb4856827140",
+    "protobuf-before-epoch.hex": "69650edf02d98cb5d1c6a0c33abf28beb0b8ccc8deabbb3eb361820ca7809b9e",
+    "protobuf-defaults.hex": "ebae5382562f54b0f2345253edb0cbbc7f5d8f2d218623872c80a9ec825db23e",
+    "protobuf-empty.hex": "caf93ba110a8bcaa97af944e36c0f6449abf5c77215e440b851edbee9251e1f5",
+    "protobuf-epoch.hex": "5934d7516df9e18631abbd4153eed90169abce56bf13fbc59ed1de4936eb6a6a",
+    "protobuf-fractional.hex": "ac35b0d7f0412026f0f0ec0d2b20a3e2b41334d04bc8712c7c08ed5561d3da93",
+    "protobuf-full.hex": "cf4ed71cde745dc366018ebcaf46be120ce6cf6016340666cebef829f2d955b3",
+    "protobuf-local-kind.hex": "cf4ed71cde745dc366018ebcaf46be120ce6cf6016340666cebef829f2d955b3",
+    "protobuf-max-date.hex": "f93a93d6ef152f2f2d5224203a172f11f83b0c8c547f125cdf0d3964941eb99d",
+    "protobuf-max-flags.hex": "f1b6f671772e3c07e1d3a0c53ca19d7e7767d95724aab25abb79516a27c0c58d",
+    "protobuf-min-date.hex": "d5d771b5dc2fa61f8690dce78a37d34e6496b32147ffd7b77e4f01c8db921b5a",
+    "protobuf-minimal.hex": "22edeb0878bf6bc945d4438778ecaf5b5967435d96b6c2d777a2588b753bbc29",
+    "protobuf-unspecified.hex": "cf4ed71cde745dc366018ebcaf46be120ce6cf6016340666cebef829f2d955b3",
+    "request-get-dontcache.hex": "00839841b884934a609f4efdb1e11b29c05c5de4cce36abcc444e16f4707f22b",
+    "request-get.hex": "013fef25d2ae184175aaaeaed69482c4c5021287bd3c11f0248d2d41a0ed564f",
+    "request-ids.hex": "7e7545f63ff6fb591ad7a08996bc1faeaa2c709dc8848f0eb532bad774b04e84",
+    "request-maint.hex": "cec1bad645f05f5fa28bd93714b0284d04599b4aaad0ea40556aad303160bf7a",
+    "request-purge.hex": "b7cae44009e1f8c712795e6faf487210b1e98d2f09d23e6c13faba9ddd1cd9e6",
+    "request-put.hex": "d73c622f8ba22bf777d9561be12efe2a0838cb50c0cca0afadbf1cc6bc99f59f",
+    "request-status.hex": "2560ca2f4cc4f97a0efee37c2b4b381fbc13a64df0d32035dac97a910627a4c5",
+    "request-test.hex": "d605c8bcd7dbe96c0806de02120830b05d79a6070684bb771ca6f97500a0808f",
+    "response-error.hex": "5536f0b135d1a268dba4eede2bc967bd76e8278dff18d4d082005c8cff873d7c",
+    "response-found.hex": "0003b461d519fc5615913c6491c4e97a6d241110500b8af6cdfd98759a656475",
+    "response-not-found.hex": "303ccea26faf87b3ff124a015e5f8c2eaddda9eb7201885821887e7291565fb1",
+    "response-ok.hex": "d605c8bcd7dbe96c0806de02120830b05d79a6070684bb771ca6f97500a0808f",
+    "whip-before-epoch-fractional.hex": "e978ca0773238b1f740186a3572b69d19a5da8eb2d0cbc37015beeff1146725c",
+    "whip-before-epoch.hex": "ff4b8009ea1dd304bf5c49c3cbf95f02180e768fc83655bd8987fe500d93f759",
+    "whip-epoch-max.hex": "03a86f078b03df2f35df652ecdded3cbc651bc4c9d65434a3f6183a86feb3188",
+    "whip-epoch-wrap.hex": "5c1651d2f52b92a34350c5c13608e087490a27397694a8db72171e9dda09ec50",
+    "whip-epoch.hex": "e978ca0773238b1f740186a3572b69d19a5da8eb2d0cbc37015beeff1146725c",
+    "whip-fractional.hex": "1ea0c015dcd3e36d41afa89d36a91d24d799a4eb3d47a56b9b2e297a99b2e5bc",
+    "whip-full.hex": "1ea0c015dcd3e36d41afa89d36a91d24d799a4eb3d47a56b9b2e297a99b2e5bc",
+    "whip-whip-empty.hex": "053cef815128534455d2ba04ee51d958cfdc52fc20a27c2454555befd1999b04"
+  },
+  "verification": {
+    "characterization-tests": {
+      "total": "49",
+      "passed": "49",
+      "failed": "0",
+      "skipped": "0",
+      "result": "Passed",
+      "failed_tests": []
+    },
+    "all-tests": {
+      "total": "469",
+      "passed": "468",
+      "failed": "1",
+      "skipped": "0",
+      "result": "Failed",
+      "failed_tests": [
+        "ChattelTests.TestAssetStorageSimpleFolderTree.TestAssetStorageSimpleFolderTree_Purge_Unknown_AssetNotFoundException"
+      ]
+    }
+  },
+  "test_source_sha256": "7f133b149352d98b0a7ebedb9955cdbeb02b61d0edd66f0c0075f1900f59efff",
+  "capture_source_sha256": "903b80888274c469f98aaa0e21846bf5bbfab26d413fafcb31fdf72cf0a19eab",
+  "independent_recapture": {
+    "evidence_directory": "/tmp/chattel-characterization.dbgNtV",
+    "matched_fixtures": 38,
+    "result": "all candidate hex files identical to checked-in fixtures"
+  },
+  "review": {
+    "model": "gpt-6-astra",
+    "request_trailing_bytes_oracle": "fixed; EOF now asserted",
+    "whip_decoded_datetime_kind": "UTC asserted"
+  }
+}

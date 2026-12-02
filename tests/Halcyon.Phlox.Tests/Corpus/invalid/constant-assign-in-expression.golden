@@ -1,0 +1,8 @@
+== diagnostics
+error "line 3:17 'TRUE' is not assignable"
+error "line 3:17 'TRUE' is not assignable"
+error "line 3:12 a and (TRUE = 2) have incompatible types in integer a = (TRUE = 2);"
+error "line 4:18 'TRUE' is not assignable"
+error "line 4:12 b and ++TRUE have incompatible types in integer b = ++TRUE;"
+== script
+none

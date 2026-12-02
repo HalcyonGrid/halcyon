@@ -1,0 +1,8 @@
+== diagnostics
+== script
+version 1
+globals 0
+event state=0 name=touch_start type=33 args=1 locals=0 address=0
+bytecode 1
+  5f
+protobuf 26 sha256 17f6ef22e7367a8b36da6bdc1dd86f717d753d64d1f8d6ce7650267aa2a085ab

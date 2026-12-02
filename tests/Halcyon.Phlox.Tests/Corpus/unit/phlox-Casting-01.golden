@@ -1,0 +1,43 @@
+== diagnostics
+== assembly
+.globals 3
+.statedef default
+iconst 4
+gstore 0
+finit.g 1
+iconst 4
+scast
+gstore 2
+halt
+.def f: args=1, locals=0
+iconst 0
+ret
+ret
+.def func: args=0, locals=1
+gload 1
+icast
+gstore 0
+gload 0
+fcast
+gstore 1
+gload 1
+scast
+gstore 2
+sconst "<1,1,1,1>"
+vcast
+store 0
+ret
+.evt default/state_entry: args=0, locals=0
+ret
+== script
+version 1
+globals 3
+const 0 function name=f args=1 locals=0 address=27
+const 1 function name=func args=0 locals=1 address=34
+const 2 string "<1,1,1,1>"
+event state=0 name=state_entry type=29 args=0 locals=0 address=79
+bytecode 80
+  09000000040700000000750000000109000000046207000000025f0900000000
+  5d5d050000000160070000000005000000006107000000010500000001620700
+  0000020b000000026303000000005d5d
+protobuf 145 sha256 6020fa610f55b6db188fbc8205e02da85c81a2eb9dc604dd2eaa01c58e8bcbc1

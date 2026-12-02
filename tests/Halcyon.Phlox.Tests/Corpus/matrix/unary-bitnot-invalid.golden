@@ -1,0 +1,21 @@
+== diagnostics
+error "line 6:29 Bitwise not (~) not valid for type float"
+error "line 6:29 Bitwise not (~) not valid for type float"
+error "line 6:20 Can not cast from void to string"
+error "line 13:29 Bitwise not (~) not valid for type string"
+error "line 13:29 Bitwise not (~) not valid for type string"
+error "line 13:20 Can not cast from void to string"
+error "line 20:29 Bitwise not (~) not valid for type key"
+error "line 20:29 Bitwise not (~) not valid for type key"
+error "line 20:20 Can not cast from void to string"
+error "line 27:29 Bitwise not (~) not valid for type vector"
+error "line 27:29 Bitwise not (~) not valid for type vector"
+error "line 27:20 Can not cast from void to string"
+error "line 34:29 Bitwise not (~) not valid for type rotation"
+error "line 34:29 Bitwise not (~) not valid for type rotation"
+error "line 34:20 Can not cast from void to string"
+error "line 41:29 Bitwise not (~) not valid for type list"
+error "line 41:29 Bitwise not (~) not valid for type list"
+error "line 41:20 Can not cast from void to string"
+== script
+none

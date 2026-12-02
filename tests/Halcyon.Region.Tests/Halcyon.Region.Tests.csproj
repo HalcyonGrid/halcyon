@@ -1,0 +1,39 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <PropertyGroup>
+    <IsTestProject>true</IsTestProject>
+    <RootNamespace>Halcyon.Region.Tests</RootNamespace>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <ProjectReference Include="../Halcyon.Testing/Halcyon.Testing.csproj" />
+  </ItemGroup>
+
+  <!-- The log capture of the service host's contract scaffolding: what a module logs, and what it must not (a token, an address). -->
+  <ItemGroup>
+    <Compile Include="../Halcyon.ServiceHost.Tests/Contract/LogCapture.cs" Link="Shared/LogCapture.cs" />
+    <!-- The catalog parser of the metrics guard (docs/metrics.md): every attribute a test records is checked against the catalog. -->
+    <Compile Include="../Halcyon.Simulator.Tests/Metrics/MetricsCatalog.cs" Link="Shared/MetricsCatalog.cs" />
+    <Compile Include="../Halcyon.ViewerTests/CrossingAnalysis.cs" Link="Shared/CrossingAnalysis.cs" />
+  </ItemGroup>
+
+  <!-- Bytes and XML written by the code before the namespace rename (brief 46 C4): StoredFormsAreNamespaceFreeTests reads them. -->
+  <ItemGroup>
+    <EmbeddedResource Include="Fixtures/StoredForms/*" LogicalName="Halcyon.Region.Tests.Fixtures.StoredForms.%(Filename)%(Extension)" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <PackageReference Include="CompareNETObjects" />
+    <PackageReference Include="Microsoft.Extensions.Diagnostics.Testing" />
+    <PackageReference Include="Microsoft.NET.Test.Sdk" />
+    <PackageReference Include="NSubstitute" />
+    <PackageReference Include="NUnit" />
+    <PackageReference Include="NUnit3TestAdapter" />
+  </ItemGroup>
+
+  <!-- Removes the temporary directories the shared scene helpers made (TestTemp) when the assembly's tests are done. -->
+  <ItemGroup>
+    <Compile Include="../Halcyon.Testing/SetUp/TestTempSetUp.cs" Link="Shared/TestTempSetUp.cs" />
+  </ItemGroup>
+
+</Project>

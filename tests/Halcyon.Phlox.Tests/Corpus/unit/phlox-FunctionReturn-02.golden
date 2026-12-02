@@ -1,0 +1,4 @@
+== diagnostics
+error "line 3:32 Invalid return type float, expecting integer"
+== script
+none

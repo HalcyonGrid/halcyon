@@ -1,0 +1,281 @@
+# Developer tooling for Halcyon, managed by mise-en-place (https://mise.jdx.dev).
+#
+#   mise install        # install the pinned toolchain
+#   mise tasks          # list available tasks
+#   mise run build      # build everything
+#
+# Docker (or a compatible container runtime) is the one prerequisite mise does
+# not manage: the integration tests start their dependencies with Testcontainers.
+
+min_version = "2025.1.0"
+
+[tools]
+dotnet = "11.0.100"
+
+[env]
+DOTNET_CLI_TELEMETRY_OPTOUT = "1"
+DOTNET_NOLOGO = "1"
+
+[tasks.restore]
+description = "Restore NuGet packages"
+run = "dotnet restore Halcyon.slnx"
+
+[tasks.build]
+description = "Build the whole solution (Debug)"
+run = "dotnet build Halcyon.slnx"
+
+[tasks."build:release"]
+description = "Build the whole solution (Release)"
+run = "dotnet build Halcyon.slnx -c Release"
+
+# Extra arguments after `--` are passed to dotnet test, for example:
+#   mise run test -- --logger trx
+[tasks.test]
+description = "Run the fast unit tests (no containers needed)"
+run = "dotnet test Halcyon.slnx --filter 'Category!=Integration&Category!=Containers'"
+
+[tasks."test:coverage"]
+description = "Run the fast unit tests with code coverage; Cobertura reports under artifacts/coverage (a developer tool, not run in CI)"
+run = "dotnet test Halcyon.slnx --filter 'Category!=Integration&Category!=Containers' --collect 'XPlat Code Coverage' --results-directory artifacts/coverage"
+
+[tasks."test:integration"]
+description = "Run the Testcontainers-backed integration tests and the headless viewer tests (needs Docker); keeps the MySQL container for the next run"
+env = { HALCYON_TEST_REUSE_DB = "1" }
+run = [
+  "dotnet test tests/Halcyon.IntegrationTests/Halcyon.IntegrationTests.csproj",
+  "dotnet test tests/Halcyon.ViewerTests/Halcyon.ViewerTests.csproj",
+  "dotnet test tests/Chattel.IntegrationTests/Chattel.IntegrationTests.csproj",
+  "dotnet test tests/Halcyon.AdminApi.Tests/Halcyon.AdminApi.Tests.csproj --filter Category=Integration",
+  "dotnet test tests/Halcyon.UserServer.Tests/Halcyon.UserServer.Tests.csproj --filter Category=Integration",
+]
+
+# The headless viewer tests alone, as shards: several `dotnet test` processes at once, each with its own MySQL and grid (docs/developing.md,
+# "The headless viewer tests, in shards"). HALCYON_VIEWER_SHARDS sets the count (default min(4, cores / 8); 1 is one process, the whole
+# assembly, as test:integration runs it). Other options are those of eng/viewer_shards.py (--help), run directly after a build.
+[tasks."test:viewer"]
+description = "Run the headless viewer tests in shards (HALCYON_VIEWER_SHARDS, default min(4, cores/8)); needs Docker"
+run = [
+  "dotnet build tests/Halcyon.ViewerTests/Halcyon.ViewerTests.csproj",
+  "python3 eng/viewer_shards.py",
+]
+
+[tasks."test:viewer:runner"]
+description = "Run the unit tests of the viewer test shard runner (no Docker)"
+run = "python3 -m unittest discover -s eng -p test_viewer_shards.py"
+
+[tasks."test:integration:stop"]
+description = "Remove the MySQL container that test:integration keeps between runs"
+run = "docker rm -f $(docker ps -aq --filter label=halcyon.integration-tests=mysql)"
+
+[tasks."test:containers"]
+description = "Build the images, bring up the Compose test grid and the developer grid in turn, check them, and take them down (needs Docker; minutes)"
+# The developer grid runs the build output, so the solution is built as well as the images.
+# SeededGridTests brings the grid up with the seed world, which seed:build writes.
+# images:build:all adds the experimental phone bridge, which images:build (the release images) leaves out and ImBridgeComposeTests runs.
+depends = ["build", "images:build:all", "seed:build"]
+# The TLS proxy tier has its own task below: it brings a second whole grid up (about a minute and a half more).
+run = "dotnet test tests/Halcyon.ContainerTests/Halcyon.ContainerTests.csproj --filter \"Category!=Tls\""
+
+[tasks."test:containers:tls"]
+description = "Bring the Compose test grid up behind its TLS proxy tier (compose.tls.yaml, Caddy's internal CA: tests only), check the wiring, and take it down (needs Docker and the images; a minute and a half)"
+depends = ["images:build"]
+run = "dotnet test tests/Halcyon.ContainerTests/Halcyon.ContainerTests.csproj --filter Category=Tls"
+
+[tasks."test:all"]
+description = "Run every test"
+run = "dotnet test Halcyon.slnx"
+
+# Container images and the Compose test grid (ADR 0028, docs/containers.md). Grid mode only.
+[tasks."images:build"]
+description = "Build every release container image, tagged :dev (docker buildx bake; the experimental bridge image is images:build:imbridge)"
+run = "docker buildx bake -f deploy/docker/docker-bake.hcl"
+
+[tasks."images:build:imbridge"]
+description = "Build the experimental instant-message bridge image alone, tagged :dev (it is not in the release images; docs/in-world-messaging.md)"
+run = "docker buildx bake -f deploy/docker/docker-bake.hcl halcyon-imbridge"
+
+[tasks."images:build:all"]
+description = "Build every release image and the experimental bridge image, tagged :dev (what test:containers needs)"
+run = "docker buildx bake -f deploy/docker/docker-bake.hcl all"
+
+[tasks."seed:build"]
+description = "Build the Compose test grid's seed world: artifacts/seed/region-a.oar and region-b.oar (and manifest.json), and the map lab's lab-NN.oar (and maplab-manifest.json), from the sources in tools/Halcyon.SeedBuilder and deploy/compose/seed"
+run = "dotnet run --project tools/Halcyon.SeedBuilder -- --content deploy/compose/seed --output artifacts/seed"
+
+[tasks."starter-outfit:build"]
+description = "Regenerate the default outfit new accounts wear from deploy/starter-outfit/outfit.toml: the wearables and textures in bin/assets/StarterOutfitAssetSet and the library items in bin/inventory/InitialOutfitsLibrary (prints the shape's height; commit what it writes)"
+run = "dotnet run --project tools/Halcyon.StarterOutfit -- --parameters deploy/starter-outfit/outfit.toml --bin bin"
+
+[tasks."starter-outfit:check"]
+description = "Check that the checked-in default outfit files are what a regeneration from deploy/starter-outfit/outfit.toml writes (writes nothing; exits 1 when they differ)"
+run = "dotnet run --project tools/Halcyon.StarterOutfit -- --parameters deploy/starter-outfit/outfit.toml --bin bin --check"
+
+[tasks."unicode-data:build"]
+description = "Regenerate src/Halcyon.Framework/Names/UnicodeNameData.g.cs (the look-alike name data) from the Unicode Consortium's confusables.txt and IdentifierStatus.txt (UTS 39) and DerivedCoreProperties.txt and PropList.txt (UCD) of ONE release, plus the version-controlled additions list tools/Halcyon.UnicodeData/identifier-additions.txt. Download the four files by hand into an empty directory (https://www.unicode.org/Public/security/latest/ for the first two, https://www.unicode.org/Public/UCD/latest/ucd/ or https://www.unicode.org/Public/VERSION/ucd/ for the others) and pass --confusables FILE --identifier-status FILE --derived-core-properties FILE --prop-list FILE after the task name (nothing is downloaded at build time; the files are parsed as text)"
+run = "dotnet run --project tools/Halcyon.UnicodeData -- --identifier-additions tools/Halcyon.UnicodeData/identifier-additions.txt"
+
+# The grid comes with the seed world (docs/containers.md, "The test world") unless HALCYON_SEED=0: deploy/compose/seed-switch.sh builds the archives and sets HALCYON_SEED and HALCYON_SEED_DIR for compose.yaml.
+[tasks."grid:up"]
+description = "Start the Compose test grid with its seed world (HALCYON_SEED=0 for an empty grid), wait until every service is healthy, and print the grid URI for the viewer"
+run = '''
+set -e
+. deploy/compose/seed-switch.sh
+docker compose -f deploy/compose/compose.yaml up --wait
+# After readiness (a stopped service would fail `up --wait`): the map lab's offline region is stopped cleanly and its crashed one is killed (deploy/compose/maplab/README.md).
+sh deploy/compose/maplab/take-down.sh docker compose -f deploy/compose/compose.yaml
+echo
+echo "The grid is ready."
+echo "  Grid URI (login URI in the viewer): http://${HALCYON_PUBLIC_HOST:-127.0.0.1}:${HALCYON_LOGIN_PORT:-8002}/"
+echo "  Account: Test User, password ${HALCYON_TEST_PASSWORD:-password}"
+if [ -n "${HALCYON_SEED:-}" ]; then
+  echo "  The test world is loaded into both regions (once: a region with content is never seeded; mise run grid:down -- -v starts afresh)."
+else
+  echo "  The regions are empty (HALCYON_SEED=0)."
+fi
+echo "  The map lab's region-lab-09 is offline (stopped) and region-lab-0a is crashed (killed) on purpose: deploy/compose/maplab/README.md."
+echo "  More accounts: docker attach halcyon-testgrid-userserver-1, then: create user First Last password 1000 1000 you@example.com"
+echo "  (detach with Ctrl-P Ctrl-Q; see deploy/compose/README.md)"
+'''
+
+# The `metrics` profile (docs/metrics.md): Prometheus receives every process's metrics over OTLP and Grafana shows them, at
+# http://127.0.0.1:3000/ (admin, password halcyon-test-grafana). Off unless asked. Any grid task takes it as COMPOSE_PROFILES=metrics
+# (for the developer grid: COMPOSE_PROFILES=metrics mise run grid:dev).
+[tasks."grid:up:metrics"]
+description = "Start the Compose test grid with the metrics profile (Prometheus on 9090, Grafana on 3000) and its seed world (HALCYON_SEED=0 for an empty grid), wait until every service is healthy"
+run = '''
+set -e
+. deploy/compose/seed-switch.sh
+docker compose -f deploy/compose/compose.yaml --profile metrics up --wait
+sh deploy/compose/maplab/take-down.sh docker compose -f deploy/compose/compose.yaml --profile metrics
+echo
+echo "The grid is ready, with metrics."
+echo "  Grafana: http://${HALCYON_PUBLIC_HOST:-127.0.0.1}:${HALCYON_GRAFANA_PORT:-3000}/ (admin, password ${HALCYON_GRAFANA_PASSWORD:-halcyon-test-grafana}); Prometheus: http://${HALCYON_PUBLIC_HOST:-127.0.0.1}:${HALCYON_PROMETHEUS_PORT:-9090}/"
+'''
+
+# Add -v to also delete the databases and assets: mise run grid:down -- -v
+[tasks."grid:down"]
+description = "Stop the Compose test grid, and its metrics profile if that was started (keeps its data; pass -v to delete it)"
+run = "docker compose -f deploy/compose/compose.yaml --profile metrics down"
+
+# The map lab's two regions in their states (deploy/compose/maplab/README.md): grid:up and grid:dev do this after the grid is ready. Run it again after
+# `docker compose up` started them (or after anything else brought them up); it leaves a region that is already down as it is. To start them again:
+# docker compose -f deploy/compose/compose.yaml up -d --wait region-lab-09 region-lab-0a
+[tasks."grid:lab:offline"]
+description = "Put the map lab's region-lab-09 offline (stopped cleanly) and region-lab-0a in the crashed state (killed) on the Compose test grid, and print what the databases hold before and after; a region already down is left alone"
+run = "sh deploy/compose/maplab/take-down.sh docker compose -f deploy/compose/compose.yaml"
+
+[tasks."grid:dev:lab:offline"]
+description = "The same as grid:lab:offline on the developer grid (mise run grid:dev does it after the grid is ready)"
+run = "sh deploy/compose/maplab/take-down.sh dotnet run --project tools/Halcyon.DevGrid -- compose"
+
+[tasks."grid:logs"]
+description = "Follow the logs of the Compose test grid (name a service to follow only that one)"
+run = "docker compose -f deploy/compose/compose.yaml logs -f"
+
+# The developer grid (ADR 0028, docs/developing.md): the Compose test grid run from your build output. No image is built.
+# `up --wait` and `--watch` cannot be combined (Compose 5.7), so the grid is brought up and then watched.
+[tasks."grid:dev"]
+description = "Developer grid: build, start the grid from your build output with its seed world (HALCYON_SEED=0 for an empty grid), wait until it is ready, then restart services when a build changes their output (Ctrl-C stops watching; the grid keeps running)"
+depends = ["build"]
+run = '''
+set -e
+. deploy/compose/seed-switch.sh
+dotnet run --project tools/Halcyon.DevGrid -- prepare
+dotnet run --project tools/Halcyon.DevGrid -- compose up --wait
+# After readiness (a stopped service would fail `up --wait`): the map lab's offline region is stopped cleanly and its crashed one is killed (deploy/compose/maplab/README.md).
+sh deploy/compose/maplab/take-down.sh dotnet run --project tools/Halcyon.DevGrid -- compose
+echo
+echo "The developer grid is ready."
+echo "  Grid URI (login URI in the viewer): http://127.0.0.1:8002/    Account: Test User, password ${HALCYON_TEST_PASSWORD:-password}"
+if [ -n "${HALCYON_SEED:-}" ]; then
+  echo "  The test world is loaded into both regions (once; mise run grid:dev:reset starts afresh)."
+fi
+echo "  Watching artifacts/bin: edit, then 'mise run build'; the affected services restart. Ctrl-C stops watching, not the grid."
+dotnet run --project tools/Halcyon.DevGrid -- compose watch --no-up
+'''
+
+[tasks."grid:dev:down"]
+description = "Stop the developer grid, and its metrics profile if that was started (keeps its database and assets)"
+env = { COMPOSE_PROFILES = "metrics" }
+run = "dotnet run --project tools/Halcyon.DevGrid -- compose down --remove-orphans"
+
+[tasks."grid:dev:reset"]
+description = "Stop the developer grid and delete its database, assets and the state under run/<service>/var"
+run = [
+  "dotnet run --project tools/Halcyon.DevGrid -- compose down --volumes --remove-orphans",
+  "dotnet run --project tools/Halcyon.DevGrid -- reset-state",
+]
+
+# mise run grid:host -- region-a        (add --no-watch for a plain `dotnet run`)
+[tasks."grid:host"]
+description = "Run one service of the developer grid on the host under dotnet watch (hot reload): mise run grid:host -- <service>"
+run = "dotnet run --project tools/Halcyon.DevGrid -- host"
+
+[tasks."grid:stage"]
+description = "Step a service's container aside and write run/<service>/ for a debugger launch (.vscode/launch.json uses it): mise run grid:stage -- <service>"
+run = "dotnet run --project tools/Halcyon.DevGrid -- stage"
+
+[tasks."grid:container"]
+description = "Put a service back in its container after grid:host: mise run grid:container -- <service>"
+run = "dotnet run --project tools/Halcyon.DevGrid -- container"
+
+[tasks.format]
+description = "Apply the repo's .editorconfig formatting"
+run = "dotnet format Halcyon.slnx"
+
+# The libraries published to NuGet from this repository (ADR 0026): Chattel, Chattel-AssetTools
+# and Halcyon.Whip.Client. Each carries its own version (VersionPrefix in its project file).
+[tasks.pack]
+description = "Pack the NuGet packages (Chattel, Chattel-AssetTools, Halcyon.Whip.Client) into artifacts/packages"
+run = [
+  "dotnet pack src/Halcyon.Whip.Client/Halcyon.Whip.Client.csproj -c Release --output artifacts/packages",
+  "dotnet pack src/Chattel/Chattel.csproj -c Release --output artifacts/packages",
+  "dotnet pack src/Chattel-AssetTools/Chattel-AssetTools.csproj -c Release --output artifacts/packages",
+]
+
+# Converts INI configuration files (and region XML, and mysql_connection.ini) to TOML, beside the originals:
+#   mise run config:convert -- bin/Halcyon.ini Regions/default.xml
+[tasks."config:convert"]
+description = "Convert old configuration files to TOML: mise run config:convert -- <file>..."
+run = "dotnet run --project src/Halcyon/Halcyon.csproj -- --convert-config"
+
+# Creates the grid databases from the schema embedded in tools/Halcyon.Database (docs/database.md):
+#   mise run db:init -- --init --type core --host localhost --user root --password secret
+[tasks."db:init"]
+description = "Initialize a Halcyon database: mise run db:init -- --init --type core|rdb --host H --user U --password P"
+run = "dotnet run --project tools/Halcyon.Database/Halcyon.Database.csproj --"
+
+# The admin API's command-line client (docs/admin-cli.md):
+#   mise run admin -- --url http://127.0.0.1:9701 login --name "Grid Owner"
+[tasks.admin]
+description = "Run halcyon-admin, the admin API client: mise run admin -- user list"
+run = "dotnet run --project tools/Halcyon.Admin/Halcyon.Admin.csproj --"
+
+# The wire comparison tool (docs/wire-comparison.md; ADR 0041): capture a viewer's traffic on your own machine, reduce it to a signature without credentials, names or text, show it.
+#   mise run wire -- capture --scenario walk-wall --grid halcyon --run 1 --dir ~/wire-captures
+#   mise run wire -- reduce CAPTURE --scenario walk-wall --grid halcyon --run 1 -o ~/wire-signatures/walk-wall-halcyon-1.jsonl   (-o outside the work tree: the task runs from the repository root)
+#   mise run wire -- viewer --dir ~/wire-captures --run        your patched viewer with the fixed port and the driver as its LEAP child; log in by hand (without --run: prints the command)
+#   mise run wire -- run walk-wall --grid halcyon --dir ~/wire-captures   an attended run end to end: capture, /wire walk-wall, reduce with the driver's log; the capture is yours to delete
+#   mise run wire -- lsl-check list                                   the Second Life LSL checks (HALCYON_SL_CHECKS names the checks folder): what each needs, its register status
+#   mise run wire -- lsl-check new --grid sl-beta --dir ~/wire-captures   prepares a bundle and waits while you type /wire check in the viewer (the only start; never unattended)
+[tasks.wire]
+description = "Run halcyon-wire, the viewer traffic capture, reducer, comparer and LEAP driver: mise run wire -- reduce CAPTURE --scenario NAME --grid LABEL --run N -o SIGNATURE.jsonl"
+run = "dotnet run --project tools/Halcyon.WireCompare/Halcyon.WireCompare.csproj --"
+
+[tasks.clean]
+description = "Remove build output"
+run = "dotnet clean Halcyon.slnx && rm -rf artifacts"
+
+# Phlox (the LSL compiler and VM, src/Halcyon.Phlox). Its unit tests run under `mise run test`.
+# Its grammars live in src/Halcyon.Phlox/grammar; the generated C# is checked in (ADR phlox/0007).
+# The generator is the ANTLR 4.13.1 Java tool, downloaded once into artifacts/antlr and verified by
+# checksum. It needs Java and Python 3, which these tasks supply or expect; nothing else uses them.
+[tasks."phlox:grammar"]
+description = "Regenerate Phlox's ANTLR 4 lexer and parser from grammar/Lsl.g4"
+tools = { java = "temurin-17" }
+run = "python3 src/Halcyon.Phlox/grammar/generate-grammar.py"
+
+[tasks."phlox:grammar:check"]
+description = "Fail if Phlox's checked-in generated parser code is stale against the grammar"
+tools = { java = "temurin-17" }
+run = "python3 src/Halcyon.Phlox/grammar/generate-grammar.py --check"

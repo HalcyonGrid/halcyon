@@ -1,0 +1,56 @@
+== diagnostics
+== assembly
+.globals 4
+.statedef default
+sconst "Test Outfit"
+gstore 0
+sconst "Test Outfit 2"
+gstore 1
+kinit.g 2
+iconst 0
+gstore 3
+halt
+.evt default/state_entry: args=0, locals=0
+sconst "Test"
+sconst "Bot"
+gload 0
+syscall llGetPos()
+iconst 0
+syscall botCreateBot()
+gstore 2
+ret
+.evt default/touch_start: args=1, locals=0
+gload 3
+iconst 0
+ieq
+brf if_else_1
+gload 2
+gload 1
+syscall botChangeOutfit()
+iconst 1
+gstore 3
+jmp if_end_0
+if_else_1:
+gload 2
+gload 0
+syscall botChangeOutfit()
+iconst 0
+gstore 3
+if_end_0:
+ret
+== script
+version 1
+globals 4
+const 0 string "Test Outfit"
+const 1 string "Test Outfit 2"
+const 2 string "Test"
+const 3 string "Bot"
+event state=0 name=state_entry type=29 args=0 locals=0 address=36
+event state=0 name=touch_start type=33 args=1 locals=0 address=72
+bytecode 144
+  0b0000000007000000000b000000010700000001810000000209000000000700
+  0000035f0b000000020b0000000305000000005e0000003b09000000005e0000
+  01ac07000000025d05000000030900000000396b000000760500000002050000
+  00015e000001d9090000000107000000035b0000008f05000000020500000000
+  5e000001d9090000000007000000035d
+protobuf 240 sha256 74f79b562bd72def55fce8901a710c1276caa942dc0c540b314ed83faa4175ad

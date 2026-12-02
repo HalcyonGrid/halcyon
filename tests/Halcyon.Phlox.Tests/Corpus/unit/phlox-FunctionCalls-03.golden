@@ -1,0 +1,6 @@
+== diagnostics
+error "line 4:24 In call of function f(): "
+error "line 4:26 Parameter i, expected integer got string"
+error "line 4:31 Parameter s, expected string got integer"
+== script
+none

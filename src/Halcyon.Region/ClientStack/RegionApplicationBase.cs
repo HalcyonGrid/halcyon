@@ -1,0 +1,117 @@
+/*
+ * Copyright (c) InWorldz Halcyon Developers
+ * Copyright (c) Contributors, http://opensimulator.org/
+ *
+ * Redistribution and use in source and binary forms, with or without
+ * modification, are permitted provided that the following conditions are met:
+ *     * Redistributions of source code must retain the above copyright
+ *       notice, this list of conditions and the following disclaimer.
+ *     * Redistributions in binary form must reproduce the above copyright
+ *       notice, this list of conditions and the following disclaimer in the
+ *       documentation and/or other materials provided with the distribution.
+ *     * Neither the name of the OpenSim Project nor the
+ *       names of its contributors may be used to endorse or promote products
+ *       derived from this software without specific prior written permission.
+ *
+ * THIS SOFTWARE IS PROVIDED BY THE DEVELOPERS ``AS IS'' AND ANY
+ * EXPRESS OR IMPLIED WARRANTIES, INCLUDING, BUT NOT LIMITED TO, THE IMPLIED
+ * WARRANTIES OF MERCHANTABILITY AND FITNESS FOR A PARTICULAR PURPOSE ARE
+ * DISCLAIMED. IN NO EVENT SHALL THE CONTRIBUTORS BE LIABLE FOR ANY
+ * DIRECT, INDIRECT, INCIDENTAL, SPECIAL, EXEMPLARY, OR CONSEQUENTIAL DAMAGES
+ * (INCLUDING, BUT NOT LIMITED TO, PROCUREMENT OF SUBSTITUTE GOODS OR SERVICES;
+ * LOSS OF USE, DATA, OR PROFITS; OR BUSINESS INTERRUPTION) HOWEVER CAUSED AND
+ * ON ANY THEORY OF LIABILITY, WHETHER IN CONTRACT, STRICT LIABILITY, OR TORT
+ * (INCLUDING NEGLIGENCE OR OTHERWISE) ARISING IN ANY WAY OUT OF THE USE OF THIS
+ * SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
+ */
+
+using System.Collections.Generic;
+using System.Net;
+using System.Security.Authentication;
+using System.Reflection;
+using log4net;
+using Halcyon.Configuration;
+using LibreMetaverse;
+using Halcyon.Framework;
+using Halcyon.Framework.Communications;
+using Halcyon.Framework.Health;
+using Halcyon.Framework.Servers;
+using Halcyon.Framework.Servers.HttpServer;
+using Halcyon.Region.Framework;
+using Halcyon.Region.Framework.Scenes;
+
+namespace Halcyon.Region.ClientStack
+{
+    public abstract class RegionApplicationBase : BaseHalcyonServer
+    {
+        private static readonly ILog m_log
+            = LogManager.GetLogger(MethodBase.GetCurrentMethod().DeclaringType);
+
+        protected Dictionary<EndPoint, uint> m_clientCircuits = new Dictionary<EndPoint, uint>();
+        protected NetworkServersInfo m_networkServersInfo;
+
+        public NetworkServersInfo NetServersInfo
+        {
+            get { return m_networkServersInfo; }
+        }
+
+        protected uint m_httpServerPort;
+        
+        public CommunicationsManager CommunicationsManager 
+        {
+            get { return m_commsManager; }
+            set { m_commsManager = value; }
+        }
+        protected CommunicationsManager m_commsManager;        
+
+        protected StorageManager m_storageManager;
+        
+        protected ClientStackManager m_clientStackManager;
+
+        public SceneManager SceneManager
+        {
+            get { return m_sceneManager; }
+        }
+        protected SceneManager m_sceneManager = new SceneManager();
+
+        protected AssetStore m_assetCache;
+
+        public AssetStore AssetCache
+        {
+            get { return m_assetCache; }
+            set { m_assetCache = value; }
+        }
+        
+        protected abstract void Initialize();
+        
+        protected abstract StorageManager CreateStorageManager();
+        protected abstract ClientStackManager CreateClientStackManager();
+        protected abstract Scene CreateScene(RegionInfo regionInfo, StorageManager storageManager);        
+
+        protected override void StartupSpecific()
+        {
+            m_storageManager = CreateStorageManager();
+
+            m_clientStackManager = CreateClientStackManager();
+
+            Initialize();
+
+            // Main HTTP server first
+            m_httpServer = new BaseHttpServer(m_httpServerPort, null);
+            m_httpServer.HostName = m_networkServersInfo.HostName; 
+            m_httpServer.PublicUrl = m_networkServersInfo.PublicUrl;
+            // A POST to "/" names its XML-RPC method inside the body, so the body has to be read to know whom it is for: never more than this (handoff brief 64 stage a).
+            m_httpServer.MaxXmlRpcRequestBytes = Halcyon.Region.CoreModules.ServiceConnectors.Interregion.InterregionBounds.XmlRpcControlBytes;
+            m_httpServer.MaxLlsdRequestBytes = Halcyon.Region.CoreModules.ServiceConnectors.Interregion.InterregionBounds.LlsdBytes;
+            MainServer.AddHttpServer(m_httpServer);
+            HealthHttpHandler.Register(m_httpServer, Health);
+
+            m_log.InfoFormat("[REGION]: Starting HTTP server on {0}:{1}", m_httpServer.HostName, m_httpServerPort);
+            if (m_httpServer.PublicUrl != null)
+                m_log.InfoFormat("[REGION]: Viewers are handed {0} for this server's capabilities ([Network] public_url); other Halcyon processes still reach it at {1}.", m_httpServer.PublicUrl, m_httpServer.ServerURI);
+            m_httpServer.Start();
+
+            base.StartupSpecific();
+        }
+    }
+}

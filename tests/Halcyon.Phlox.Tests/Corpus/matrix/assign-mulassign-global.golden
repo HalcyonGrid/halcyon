@@ -1,0 +1,221 @@
+== diagnostics
+== assembly
+.globals 11
+.statedef default
+iconst 3
+gstore 0
+iconst 3
+gstore 1
+iconst 3
+gstore 2
+fconst 2.5
+gstore 3
+fconst 2.5
+gstore 4
+fconst 2.5
+gstore 5
+vconst <1.0,2.0,3.0>
+gstore 6
+vconst <1.0,2.0,3.0>
+gstore 7
+vconst <1.0,2.0,3.0>
+gstore 8
+vconst <1.0,2.0,3.0>
+gstore 9
+rconst <0.0,0.0,0.0,1.0>
+gstore 10
+halt
+.def f0: args=0, locals=1
+iconst 3
+store 0
+gload 0
+load 0
+imul
+gstore 0
+gload 0
+load 0
+imul
+gstore 0
+gload 0
+scast
+syscall llOwnerSay()
+ret
+.def f1: args=0, locals=1
+fconst 2.5
+store 0
+scast
+syscall llOwnerSay()
+ret
+.def f2: args=0, locals=1
+vconst <1.0,2.0,3.0>
+store 0
+scast
+syscall llOwnerSay()
+ret
+.def f3: args=0, locals=1
+iconst 3
+store 0
+gload 3
+load 0
+fcast
+fmul
+gstore 3
+gload 3
+load 0
+fcast
+fmul
+gstore 3
+gload 3
+scast
+syscall llOwnerSay()
+ret
+.def f4: args=0, locals=1
+fconst 2.5
+store 0
+gload 4
+load 0
+fmul
+gstore 4
+gload 4
+load 0
+fmul
+gstore 4
+gload 4
+scast
+syscall llOwnerSay()
+ret
+.def f5: args=0, locals=1
+vconst <1.0,2.0,3.0>
+store 0
+scast
+syscall llOwnerSay()
+ret
+.def f6: args=0, locals=1
+iconst 3
+store 0
+gload 6
+load 0
+vimul
+gstore 6
+gload 6
+load 0
+vimul
+gstore 6
+gload 6
+scast
+syscall llOwnerSay()
+ret
+.def f7: args=0, locals=1
+fconst 2.5
+store 0
+gload 7
+load 0
+vfmul
+gstore 7
+gload 7
+load 0
+vfmul
+gstore 7
+gload 7
+scast
+syscall llOwnerSay()
+ret
+.def f8: args=0, locals=1
+vconst <1.0,2.0,3.0>
+store 0
+gload 8
+load 0
+vmul
+gstore 8
+gload 8
+load 0
+vmul
+gstore 8
+gload 8
+scast
+syscall llOwnerSay()
+ret
+.def f9: args=0, locals=1
+rconst <0.0,0.0,0.0,1.0>
+store 0
+gload 9
+load 0
+vrmul
+gstore 9
+gload 9
+load 0
+vrmul
+gstore 9
+gload 9
+scast
+syscall llOwnerSay()
+ret
+.def f10: args=0, locals=1
+rconst <0.0,0.0,0.0,1.0>
+store 0
+gload 10
+load 0
+rmul
+gstore 10
+gload 10
+load 0
+rmul
+gstore 10
+gload 10
+scast
+syscall llOwnerSay()
+ret
+.evt default/state_entry: args=0, locals=0
+call f0()
+call f1()
+call f2()
+call f3()
+call f4()
+call f5()
+call f6()
+call f7()
+call f8()
+call f9()
+call f10()
+ret
+== script
+version 1
+globals 11
+const 0 float 2.5(40200000)
+const 1 vector 1(3f800000) 2(40000000) 3(40400000)
+const 2 rotation 0(00000000) 0(00000000) 0(00000000) 1(3f800000)
+const 3 function name=f0 args=0 locals=1 address=111
+const 4 function name=f1 args=0 locals=1 address=165
+const 5 function name=f2 args=0 locals=1 address=182
+const 6 function name=f3 args=0 locals=1 address=199
+const 7 function name=f4 args=0 locals=1 address=255
+const 8 function name=f5 args=0 locals=1 address=309
+const 9 function name=f6 args=0 locals=1 address=326
+const 10 function name=f7 args=0 locals=1 address=380
+const 11 function name=f8 args=0 locals=1 address=434
+const 12 function name=f9 args=0 locals=1 address=488
+const 13 function name=f10 args=0 locals=1 address=542
+event state=0 name=state_entry type=29 args=0 locals=0 address=596
+bytecode 652
+  0900000003070000000009000000030700000001090000000307000000020a00
+  00000007000000030a0000000007000000040a0000000007000000050c000000
+  0107000000060c0000000107000000070c0000000107000000080c0000000107
+  000000090d00000002070000000a5f0900000003030000000005000000000100
+  000000110700000000050000000001000000001107000000000500000000625e
+  000001215d0a000000000300000000625e000001215d0c000000010300000000
+  625e000001215d0900000003030000000005000000030100000000613d070000
+  000305000000030100000000613d07000000030500000003625e000001215d0a
+  000000000300000000050000000401000000003d070000000405000000040100
+  0000003d07000000040500000004625e000001215d0c00000001030000000062
+  5e000001215d0900000003030000000005000000060100000000560700000006
+  050000000601000000005607000000060500000006625e000001215d0a000000
+  0003000000000500000007010000000057070000000705000000070100000000
+  5707000000070500000007625e000001215d0c00000001030000000005000000
+  0801000000004807000000080500000008010000000048070000000805000000
+  08625e000001215d0d0000000203000000000500000009010000000055070000
+  0009050000000901000000005507000000090500000009625e000001215d0d00
+  0000020300000000050000000a010000000051070000000a050000000a010000
+  000051070000000a050000000a625e000001215d5c000000035c000000045c00
+  0000055c000000065c000000075c000000085c000000095c0000000a5c000000
+  0b5c0000000c5c0000000d5d
+protobuf 874 sha256 e20cc111c4a30291f6d668a7b22b62a5c71198a1947d45f8ba8774151cc41f7b

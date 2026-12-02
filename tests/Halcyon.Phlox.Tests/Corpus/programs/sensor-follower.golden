@@ -1,0 +1,203 @@
+== diagnostics
+== assembly
+.globals 4
+.statedef default
+fconst 20.0
+gstore 0
+fconst 1.5
+gstore 1
+kinit.g 2
+vinit.g 3
+halt
+.def offsetFrom: args=2, locals=0
+load 0
+fconst -1.0
+fconst 0.5
+gload 1
+buildvec
+load 1
+vrmul
+vadd
+ret
+ret
+.def faceTowards: args=2, locals=3
+load 1
+load 0
+vsub
+syscall llVecNorm()
+store 2
+vconst <0.0,0.0,1.0>
+load 2
+vcross
+syscall llVecNorm()
+store 3
+load 2
+load 3
+vcross
+store 4
+load 2
+load 3
+load 4
+syscall llAxes2Rot()
+ret
+ret
+.evt default/state_entry: args=0, locals=0
+syscall llGetPos()
+gstore 3
+sconst ""
+sconst "00000000-0000-0000-0000-000000000000"
+iconst 1
+gload 0
+fconst 3.14159274
+fconst 1.0
+syscall llSensorRepeat()
+ret
+.evt default/sensor: args=1, locals=7
+iinit.l 1
+gload 0
+iconst 1
+fcast
+fadd
+store 2
+iconst -1
+store 3
+syscall llGetPos()
+store 4
+iconst 0
+store 1
+load 1
+pop
+forloop_start_2:
+load 1
+load 0
+ilt
+brf forloop_out_3
+load 4
+load 1
+syscall llDetectedPos()
+syscall llVecDist()
+store 5
+load 5
+load 2
+flt
+brf if_else_1
+load 5
+store 2
+load 1
+store 3
+jmp if_end_0
+if_else_1:
+if_end_0:
+ipostinc.l 1
+pop
+jmp forloop_start_2
+forloop_out_3:
+load 3
+iconst 0
+ilt
+brf if_else_5
+ret
+jmp if_end_4
+if_else_5:
+if_end_4:
+load 3
+syscall llDetectedKey()
+gstore 2
+load 3
+syscall llDetectedPos()
+load 3
+syscall llDetectedRot()
+call offsetFrom()
+store 6
+load 4
+load 6
+load 4
+vsub
+fconst 0.5
+vfmul
+vadd
+syscall llSetRegionPos()
+pop
+load 4
+load 3
+syscall llDetectedPos()
+call faceTowards()
+syscall llSetRot()
+load 6
+load 4
+vsub
+store 7
+iconst 0
+fcast
+store.sub 7,2
+load 7
+syscall llVecMag()
+fconst 0.1
+flt
+brf if_else_7
+vconst <0.0,0.0,0.0>
+store 7
+jmp if_end_6
+if_else_7:
+if_end_6:
+ret
+.evt default/no_sensor: args=0, locals=0
+sconst "00000000-0000-0000-0000-000000000000"
+gstore 2
+syscall llGetPos()
+gload 3
+syscall llVecDist()
+fconst 0.5
+fgt
+brf if_else_9
+gload 3
+syscall llSetRegionPos()
+pop
+jmp if_end_8
+if_else_9:
+if_end_8:
+ret
+.evt default/on_rez: args=1, locals=0
+syscall llResetScript()
+ret
+== script
+version 1
+globals 4
+const 0 float 20(41a00000)
+const 1 float 1.5(3fc00000)
+const 2 function name=offsetFrom args=2 locals=0 address=31
+const 3 float -1(bf800000)
+const 4 float 0.5(3f000000)
+const 5 function name=faceTowards args=2 locals=3 address=61
+const 6 vector 0(00000000) 0(00000000) 1(3f800000)
+const 7 string ""
+const 8 string "00000000-0000-0000-0000-000000000000"
+const 9 float 3.1415927(40490fdb)
+const 10 float 1(3f800000)
+const 11 float 0.1(3dcccccd)
+const 12 vector 0(00000000) 0(00000000) 0(00000000)
+event state=0 name=state_entry type=29 args=0 locals=0 address=141
+event state=0 name=sensor type=28 args=1 locals=7 address=187
+event state=0 name=no_sensor type=21 args=0 locals=0 address=527
+event state=0 name=on_rez type=25 args=1 locals=0 address=580
+bytecode 586
+  0a0000000007000000000a000000010700000001810000000276000000035f01
+  000000000a000000030a00000004050000000166010000000155465d5d010000
+  00010100000000475e0000000d03000000020c000000060100000002495e0000
+  000d030000000301000000020100000003490300000004010000000201000000
+  0301000000045e000000115d5d5e0000003b07000000030b000000070b000000
+  08090000000105000000000a000000090a0000000a5e0000001d5d7a00000001
+  05000000000900000001613b030000000209ffffffff03000000035e0000003b
+  0300000004090000000003000000010100000001580100000001010000000035
+  6b00000152010000000401000000015e000000235e0000000e03000000050100
+  0000050100000002406b00000147010000000503000000020100000001030000
+  00035b000001471a00000001585b000000f501000000030900000000356b0000
+  01685d5b0000016801000000035e00000020070000000201000000035e000000
+  2301000000035e000000265c0000000203000000060100000004010000000601
+  00000004470a0000000457465e0000016c58010000000401000000035e000000
+  235c000000055e0000003d010000000601000000044703000000070900000000
+  6104000000070000000201000000075e0000000c0a0000000b406b0000020e0c
+  0000000c03000000075b0000020e5d0b0000000807000000025e0000003b0500
+  0000035e0000000e0a00000004416b0000024305000000035e0000016c585b00
+  0002435d5e000000a35d
+protobuf 843 sha256 41d4a0f4a6561e2e57c39dcba9c625a56f42b4b742754886f1b35a7b3ffceeb7

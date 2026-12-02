@@ -1,0 +1,7 @@
+== diagnostics
+info  "Gen.g: node from after line 5:11 A function call with no return type can not be used as part of an expression"
+info  "\n"
+info  "Gen.g: node from after line 5:11 rule methodCall failed predicate: {$name.symbol.Type != SymbolTable.VOID || allowVoid}?"
+info  "\n"
+== script
+none

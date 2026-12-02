@@ -1,0 +1,4 @@
+== diagnostics
+error "line 8:24 '*=' is not a valid operation between rotation and vector"
+== script
+none

@@ -1,0 +1,425 @@
+== diagnostics
+== assembly
+.globals 14
+.statedef default
+.statedef other
+.statedef empty_events
+iinit.g 0
+iconst 7
+gstore 1
+fconst 1.5
+gstore 2
+sconst "global"
+gstore 3
+sconst "00000000-0000-0000-0000-000000000002"
+gstore 4
+vconst <1.0,2.0,3.0>
+gstore 5
+rconst <0.0,0.0,0.0,1.0>
+gstore 6
+iconst 1
+iconst 2
+iconst 3
+buildlist 3
+gstore 7
+finit.g 8
+sinit.g 9
+kinit.g 10
+vinit.g 11
+rinit.g 12
+linit.g 13
+halt
+.def noReturn: args=0, locals=2
+iconst 1
+store 0
+load 0
+store 1
+ret
+ret
+.def withReturn: args=3, locals=0
+load 0
+iconst 0
+igt
+brf if_else_3
+load 0
+ret
+jmp if_end_2
+if_else_3:
+load 0
+iconst 0
+ilt
+brf if_else_1
+load 0
+ineg
+ret
+jmp if_end_0
+if_else_1:
+load 1
+icast
+load 2
+icast
+iadd
+ret
+if_end_0:
+if_end_2:
+ret
+.def loops: args=1, locals=7
+iinit.l 1
+while_start_4:
+load 1
+load 0
+ilt
+brf while_out_5
+ipostinc.l 1
+pop
+jmp while_start_4
+while_out_5:
+while_start_6:
+load 1
+iconst 0
+igt
+brf while_out_7
+ipredec.l 1
+pop
+jmp while_start_6
+while_out_7:
+while_start_8:
+iconst 0
+brf while_out_9
+jmp while_start_8
+while_out_9:
+do_while_start_10:
+ipostinc.l 1
+pop
+load 1
+load 0
+ilt
+brf do_while_out_11
+jmp do_while_start_10
+do_while_out_11:
+do_while_start_12:
+ipostdec.l 1
+pop
+load 1
+iconst 0
+igt
+brf do_while_out_13
+jmp do_while_start_12
+do_while_out_13:
+iconst 0
+store 1
+load 1
+pop
+forloop_start_14:
+load 1
+load 0
+ilt
+brf forloop_out_15
+ipostinc.g 0
+pop
+ipostinc.l 1
+pop
+jmp forloop_start_14
+forloop_out_15:
+iconst 0
+store 1
+load 1
+pop
+forloop_start_16:
+load 1
+load 0
+ilt
+brf forloop_out_17
+gload 0
+load 1
+iadd
+gstore 0
+load 1
+iconst 2
+iadd
+store 1
+load 1
+pop
+jmp forloop_start_16
+forloop_out_17:
+forloop_start_18:
+load 1
+load 0
+ilt
+brf forloop_out_19
+ipostinc.l 1
+pop
+jmp forloop_start_18
+forloop_out_19:
+iconst 0
+store 1
+load 1
+pop
+forloop_start_20:
+jmp done_usrlbl__0
+ipostinc.l 1
+pop
+jmp forloop_start_20
+forloop_out_21:
+forloop_start_22:
+jmp done_usrlbl__0
+jmp forloop_start_22
+forloop_out_23:
+done_usrlbl__0:
+fconst 1.0
+store 2
+while_start_24:
+load 2
+booleval
+brf while_out_25
+fconst 0.0
+store 2
+jmp while_start_24
+while_out_25:
+sconst "x"
+store 3
+load 3
+booleval
+brf if_else_27
+sconst ""
+store 3
+jmp if_end_26
+if_else_27:
+if_end_26:
+sconst "00000000-0000-0000-0000-000000000000"
+store 4
+load 4
+booleval
+brf if_else_29
+sconst ""
+store 4
+jmp if_end_28
+if_else_29:
+if_end_28:
+vconst <0.0,0.0,0.0>
+store 5
+load 5
+booleval
+brf if_else_31
+vconst <0.0,0.0,0.0>
+store 5
+jmp if_end_30
+if_else_31:
+if_end_30:
+rconst <0.0,0.0,0.0,1.0>
+store 6
+while_start_32:
+load 6
+booleval
+brf while_out_33
+rconst <0.0,0.0,0.0,1.0>
+store 6
+jmp while_start_32
+while_out_33:
+buildlist 0
+store 7
+do_while_start_34:
+buildlist 0
+store 7
+load 7
+booleval
+brf do_while_out_35
+jmp do_while_start_34
+do_while_out_35:
+forloop_start_36:
+load 2
+booleval
+brf forloop_out_37
+fconst 0.0
+store 2
+jmp forloop_start_36
+forloop_out_37:
+ret
+.def jumps: args=1, locals=0
+jmp forward_usrlbl__1
+iconst 1
+store 0
+forward_usrlbl__1:
+back_usrlbl__2:
+ipostinc.l 0
+pop
+load 0
+iconst 10
+ilt
+brf if_else_39
+jmp back_usrlbl__2
+jmp if_end_38
+if_else_39:
+if_end_38:
+first_usrlbl__3:
+second_usrlbl__4:
+jmp first_usrlbl__3
+ret
+.def ifs: args=1, locals=0
+load 0
+brf if_else_41
+jmp if_end_40
+if_else_41:
+if_end_40:
+load 0
+brf if_else_43
+jmp if_end_42
+if_else_43:
+if_end_42:
+load 0
+brf if_else_45
+jmp if_end_44
+if_else_45:
+if_end_44:
+load 0
+brf if_else_49
+load 0
+iconst 1
+igt
+brf if_else_47
+iconst 2
+store 0
+jmp if_end_46
+if_else_47:
+iconst 3
+store 0
+if_end_46:
+jmp if_end_48
+if_else_49:
+if_end_48:
+load 0
+iconst 1
+ieq
+brf if_else_55
+iconst 1
+store 0
+jmp if_end_54
+if_else_55:
+load 0
+iconst 2
+ieq
+brf if_else_53
+iconst 2
+store 0
+jmp if_end_52
+if_else_53:
+load 0
+iconst 3
+ieq
+brf if_else_51
+iconst 3
+store 0
+jmp if_end_50
+if_else_51:
+iconst 4
+store 0
+if_end_50:
+if_end_52:
+if_end_54:
+load 0
+ilnot
+brf if_else_57
+iconst 5
+store 0
+jmp if_end_56
+if_else_57:
+if_end_56:
+ret
+.evt default/state_entry: args=0, locals=1
+call noReturn()
+iconst 1
+fconst 2.0
+sconst "3"
+call withReturn()
+store 0
+load 0
+call loops()
+load 0
+call jumps()
+load 0
+call ifs()
+statechg @other
+ret
+.evt default/touch_start: args=1, locals=0
+load 0
+iconst 1
+igt
+brf if_else_59
+statechg @default
+jmp if_end_58
+if_else_59:
+if_end_58:
+ret
+ret
+.evt other/state_entry: args=0, locals=0
+statechg @default
+ret
+.evt empty_events/timer: args=0, locals=0
+ret
+.evt empty_events/touch_end: args=1, locals=0
+ret
+== script
+version 1
+globals 14
+const 0 float 1.5(3fc00000)
+const 1 string "global"
+const 2 string "00000000-0000-0000-0000-000000000002"
+const 3 vector 1(3f800000) 2(40000000) 3(40400000)
+const 4 rotation 0(00000000) 0(00000000) 0(00000000) 1(3f800000)
+const 5 function name=noReturn args=0 locals=2 address=121
+const 6 function name=withReturn args=3 locals=0 address=143
+const 7 function name=loops args=1 locals=7 address=213
+const 8 float 1(3f800000)
+const 9 float 0(00000000)
+const 10 string "x"
+const 11 string ""
+const 12 string "00000000-0000-0000-0000-000000000000"
+const 13 vector 0(00000000) 0(00000000) 0(00000000)
+const 14 function name=jumps args=1 locals=0 address=777
+const 15 function name=ifs args=1 locals=0 address=830
+const 16 float 2(40000000)
+const 17 string "3"
+event state=0 name=state_entry type=29 args=0 locals=1 address=1061
+event state=0 name=touch_start type=33 args=1 locals=0 address=1127
+event state=1 name=state_entry type=29 args=0 locals=0 address=1155
+event state=2 name=timer type=31 args=0 locals=0 address=1161
+event state=2 name=touch_end type=34 args=1 locals=0 address=1162
+bytecode 1163
+  7400000000090000000707000000010a0000000007000000020b000000010700
+  0000030b0000000207000000040c0000000307000000050d0000000407000000
+  0609000000010900000002090000000368000000030700000007750000000878
+  00000009810000000a760000000b770000000c790000000d5f09000000010300
+  000000010000000003000000015d5d01000000000900000000366b000000aa01
+  000000005d5b000000d401000000000900000000356b000000c6010000000031
+  5d5b000000d40100000001600100000002600f5d5d7a00000001010000000101
+  00000000356b000000f51a00000001585b000000da0100000001090000000036
+  6b000001101b00000001585b000000f509000000006b0000011f5b000001101a
+  000000015801000000010100000000356b0000013a5b0000011f1c0000000158
+  01000000010900000000366b000001555b0000013a0900000000030000000101
+  000000015801000000010100000000356b000001861e00000000581a00000001
+  585b000001650900000000030000000101000000015801000000010100000000
+  356b000001d1050000000001000000010f070000000001000000010900000002
+  0f03000000010100000001585b0000019601000000010100000000356b000001
+  ec1a00000001585b000001d1090000000003000000010100000001585b000002
+  161a00000001585b000001fc5b000002165b0000020c0a000000080300000002
+  0100000002836b0000023a0a0000000903000000025b000002200b0000000a03
+  000000030100000003836b0000025e0b0000000b03000000035b0000025e0b00
+  00000c03000000040100000004836b000002820b0000000b03000000045b0000
+  02820c0000000d03000000050100000005836b000002a60c0000000d03000000
+  055b000002a60d0000000403000000060100000006836b000002ca0d00000004
+  03000000065b000002b068000000000300000007680000000003000000070100
+  000007836b000002ee5b000002d40100000002836b000003080a000000090300
+  0000025b000002ee5d5b00000318090000000103000000001a00000000580100
+  000000090000000a356b000003385b000003185b000003385b000003385d0100
+  0000006b0000034d5b0000034d01000000006b0000035c5b0000035c01000000
+  006b0000036b5b0000036b01000000006b000003a30100000000090000000136
+  6b00000394090000000203000000005b0000039e090000000303000000005b00
+  0003a301000000000900000001396b000003c2090000000103000000005b0000
+  040a01000000000900000002396b000003e1090000000203000000005b000004
+  0a01000000000900000003396b00000400090000000303000000005b0000040a
+  090000000403000000000100000000326b00000424090000000503000000005b
+  000004245d5c0000000509000000010a000000100b000000115c000000060300
+  00000001000000005c0000000701000000005c0000000e01000000005c000000
+  0f6c000000015d01000000000900000001366b000004816c000000005b000004
+  815d5d6c000000005d5d5d
+protobuf 1565 sha256 91fc774bddc886eb4ac89c2594d3fa4c217501f47580936ab0e710e54a45e0e0

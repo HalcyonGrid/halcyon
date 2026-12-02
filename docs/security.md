@@ -1,0 +1,705 @@
+# Account passwords and the login
+
+For grid operators. How Halcyon stores the passwords of accounts, what changed from earlier versions, what to set,
+and what a website that works with the grid's database has to know. The decision and its reasons are
+[ADR 0021](adr/0021-argon2id-password-storage.md).
+
+## What a viewer sends, and why the server hashes that
+
+A stock viewer never sends the password. It sends `$1$` followed by the MD5 of the password in lower-case hex (32
+characters), computed on your machine. A web form, or the account tools, may send the password itself in plain text;
+the server then takes its MD5 in the same form. That value, `md5(password)`, is **the login secret**: the only thing the
+server ever has to work with, and the viewer knows nothing about how the server keeps it.
+
+So the server stores a slow hash **of the login secret**. Anyone who steals a copy of the `users` table has to guess a
+password (cheap to try against MD5, as it always was) and then pay for the slow hash on every guess, which is where
+the protection is. Plain-text and `$1$` logins are checked the same way, against the same stored hash.
+
+## How it is stored
+
+Three nullable columns were added to the `users` table (`hc-database --upgrade`, [database.md](database.md)); nothing that
+was there changed.
+
+| Column | Holds |
+| --- | --- |
+| `passwordHash2` | The Argon2id hash of the login secret, as a PHC string (`$argon2id$v=19$m=19456,t=2,p=1$salt$hash`). The parameters and a random 16-byte salt travel with each hash. |
+| `passwordScheme` | `1` = Argon2id over `md5(password)`. Room for a later scheme. |
+| `passwordMarker` | A random 32-character hex placeholder, the same one that is written to `passwordHash` (below). |
+
+`passwordHash` and `passwordSalt` stay as they were, and keep meaning what a website expects, for accounts that have
+not logged in since the upgrade: `passwordHash = md5(md5(password) + ":" + passwordSalt)`.
+
+**On the first successful login with the old hash**, the server stores the Argon2id hash and overwrites `passwordHash`
+with the random placeholder, and records the same placeholder in `passwordMarker`, in **one SQL statement** that only matches while
+`passwordHash` is still the old hash it just checked (a website's reset in between is not overwritten). The placeholder is not
+derived from the password and cannot be used to log in; it is 32 characters long so that a website's
+`Length(passwordHash) > 31` test, which finds real accounts, stays true.
+
+Every login is checked in this order:
+
+1. **Blocked accounts.** `passwordHash = 'NoPass'`, or `passwordSalt` equal to the account's email (the two markers the website
+   toolkit uses to disable an account), refuse the login whatever is sent, including after an upgrade.
+2. **Argon2id.** If the account has `passwordHash2` **and `passwordHash` still equals `passwordMarker`**, the password is checked
+   against the Argon2id hash and nothing else. If the stored parameters are below the configured ones the hash is replaced
+   by a stronger one.
+3. **The old hash.** Otherwise the account is checked against the old formula, `md5(secret + ":" + salt)`, and on success upgraded
+   as above. If `passwordHash` differs from `passwordMarker`, a program outside Halcyon wrote a new hash (a website's password
+   reset), so this applies even to an account that had been upgraded: the reset takes effect at the next login, the stale
+   Argon2id hash is replaced, and two different passwords are never valid at once. The password columns are read from the database
+   on every login, never from a cache.
+
+Accounts created with `create user`, and passwords set with `reset user password`, get Argon2id from the start, with a
+placeholder in `passwordHash` and an empty `passwordSalt`. **Nothing in Halcyon writes the old formula any more.**
+
+**Migration is by login and never in bulk**, because only someone who logs in reveals the secret. An account that never logs in
+stays on MD5 until you decide otherwise (`legacy_password_hashes`, below).
+
+### Accounts the original software stored as a bare `md5(password)`
+
+The original software's oldest accounts stored `md5(password)` itself, with no salt, and accepted the stored hash as the login
+secret. Halcyon **does not**: the only legacy form it checks is `md5(secret + ":" + salt)`, which is what a website toolkit writes
+(with an empty salt) and what a salted account has. Accepting the bare form would make the stored hash a credential, for
+every website account too, because the two cannot be told apart. So **no stored value is ever a credential**: someone who reads the
+`users` table cannot log in with what they read, whatever state the account is in.
+
+The price falls on an account that really does store a bare `md5(password)`, if a grid has one: its owner is refused, even with the
+right password, until an operator runs `reset user password` for them. Nothing is written to such an account by a failed login.
+
+## Settings
+
+The `[Security]` section of `Halcyon.toml`, read by the user server (where a grid's logins are checked); a region reads none
+of it (ADR 0040). Every key has a default; `bin/Halcyon.sample.toml` has the section commented out.
+
+| Key | Default | What it does |
+| --- | --- | --- |
+| `argon2_memory_kib` | `19456` | Memory one hash uses, in KiB (19 MiB). Between `8 * argon2_parallelism` and 1048576. |
+| `argon2_iterations` | `2` | Passes over that memory, 1 to 64. |
+| `argon2_parallelism` | `1` | Lanes, 1 to 16. One is right unless you have measured otherwise. |
+| `argon2_max_concurrent` | the processor count | How many hashes may run at once. Each holds `argon2_memory_kib` while it does; the rest wait, so a flood of logins cannot use all the memory. |
+| `throttle_viewer_logins` | `true` | Throttle viewer logins by account name and by address (below). |
+| `throttle_viewer_name_failures`, `throttle_viewer_address_failures` | `20`, `120` | Failed viewer logins as one name from one address, and from one address whatever the name, in the window (below). |
+| `throttle_admin_name_failures`, `throttle_admin_address_failures` | `10`, `30` | The same for the admin API's login. |
+| `throttle_window_minutes` | `15` | How long a failure counts, for all four limits (1 to 1440). |
+| `throttle_slowing_max_seconds` | `3` | The most a failed login's answer is held back (0 to 30; 0 is off). |
+| `login_max_pending` | eight per processor, at least 4 | Logins checking a password or waiting for a hash slot at once, viewer and admin API together; more are refused at once as busy (below). |
+| `login_max_pending_per_address` | `0`: a quarter of `login_max_pending`, at least 2 | How many of those one client address may hold at once; an address over it is refused as busy, taking no slot from anyone else. 1 to `login_max_pending`; equal to it is no per-address limit (below). |
+| `legacy_password_hashes` | `"allow"` | `"allow"`: accounts with only the old hash can log in, and are upgraded by doing so. `"deny"`: they are refused, with "Your password must be reset" for someone who gave the right password and the ordinary "could not authenticate" for anyone else, until their password is reset **by the operator** (`reset user password`; see below). Accounts that already have an Argon2id hash are not affected. |
+
+The defaults are OWASP's minimum recommendation and cost about 100 ms and 19 MiB per login on a development machine.
+To spend more, raise `argon2_memory_kib` or `argon2_iterations` (for example 65536 and 3 is about 470 ms); restart the user
+server. **Each account is moved to the new cost at its next login**, because the parameters are stored with the hash; nothing
+else has to be done and nothing breaks if you lower them again (a stronger stored hash is kept). Size
+`argon2_max_concurrent` so that `argon2_max_concurrent * argon2_memory_kib` is memory you can spare, and remember the time
+a login waits when every slot is busy.
+
+A login for a name that does not exist, and for a blocked account, does the same work as a real one, so the time a login takes
+does not say whether a name is in use. (A wrong password for an account that has only the old hash, a malformed `$1$` value, and a request with no password also cost one Argon2id check. A login with the right password for such an account does not wait for one before the upgrade; that is the only difference, and it requires knowing the password.)
+
+## Seeing where the migration stands
+
+The console command `show password-stats` (on the user server) prints how many accounts have
+Argon2id, how many have only the old hash (and how many of those have no salt), and how many are blocked. The same
+numbers are written to the log at debug level when the server starts. `halcyon-admin` will report them too.
+
+## Do put TLS on the login URL
+
+The login secret is what the viewer sends, so **anyone who can read a login on the network can replay it**: that has always been
+true of the viewer protocol and no storage scheme changes it. Serve the login URL over HTTPS (a reverse proxy such as Caddy,
+nginx or HAProxy in front of the user server's port, and an `https://` login URI in the viewers) and keep the user server's
+plain port off the internet.
+
+**Halcyon terminates no TLS and does no ACME itself** (ADR 0030): a proxy does both, and Halcyon's part is to hand viewers the proxy's address.
+Capability URLs are bearer secrets too (the secret is the path: inventory, uploads, the event queue, textures), so they need the same protection, and
+every address a viewer is handed has a setting for the proxy's address:
+
+| What the viewer is given | Set | Proxy in front of |
+| --- | --- | --- |
+| the login URI | the viewer's grid manager entry or login URI (`https://...`) | the user server's port (8002) |
+| the region's seed capability (in the login response, a teleport or a crossing: the grid server carries the region's public address), its capabilities and uploads | each region's `[Network] public_url` | that region's `http_listener_port` |
+| textures and meshes | each region's `[Startup] aperture_server_url` | Aperture's port (8000), or the balancer in front of several |
+| inventory | each region's `[InventoryService] public_url` | the inventory service's viewer port (8004), or its balancer |
+
+**The layout the Compose grid and `grid init` write** is one proxy tier on port 443 with two names, and every row above is a route of it (`https://grid.example.org/login`, `/aperture`, `/inventory`, the grid pages on the
+root, and `https://sim.example.org/region-9000` for each region process: [the proxy tier](containers.md#running-with-a-public-hostname-the-proxy-tier-tls), [scaling.md](scaling.md#the-proxy-tier)). The proxy writes no access log, and
+what it does log carries no path, query or header, because a capability URL is a bearer secret.
+
+**A path with an encoded separator or dot is refused (400).** The proxy matches a route on the decoded, cleaned path and strips the prefix from the raw one, so `/login/..%2faperture/x` or
+`/aperture/%2e%2e/login` is routed by one reading and stripped by the other (a process would be handed a path that still carries the prefix, or one it never expected). Nothing outside the
+table is reachable that way, but a process may rely on its prefix having been removed exactly once, so each site's first rule answers 400 to any request whose path (not its query) contains `%2f`,
+`%5c` or `%2e` in any case, before any route is tried. No capability, texture, mesh or inventory URL a Halcyon process hands out contains one. The rule is in the generated Caddyfile
+(`@encoded_path`) and is tested against the pinned Caddy image.
+
+**What the layout costs.** Two things follow from putting TLS at a proxy in a container of its own, and neither is hidden:
+
+- **The regions see the proxy's address for every caller.** Under TLS every request a region receives from a viewer or from the internet comes from the proxy's edge address, so a script that gates
+  on the `x-remote-ip` header of an inbound HTTP request (`llRequestURL`, `llRequestSecureURL`) sees the proxy for everyone and cannot tell callers apart or refuse one. `trusted_proxies` exists only for the user server's logins and admin API ([The caller's address and a load balancer](#the-callers-address-and-a-load-balancer)); a region does
+  not read `X-Forwarded-For`. A region-side trusted-proxy option (the region taking the caller from the proxy's header when the connection is from a listed proxy) is a later brief's, not part of
+  this layout.
+- **A compromised proxy container can reach every plain port in the `net` network.** The proxy is on the `edge` network with the `net` container, and the Halcyon processes share that container's
+  network namespace and listen on all its interfaces: the admin API, the grid servers and every region's plain port are reachable from the proxy's address, not only the routes of its table.
+  The proxy runs read-only with no capability and no admin endpoint, and holds the certificates' keys, but a break-in to it is a foothold on the private network. That is a consequence of the
+  separate-container design (the alternative, the proxy inside the namespace, would clash on the ports); do not treat the edge network as trusted, and keep the
+  admin API's own authentication strong.
+
+**What the generated proxy sets, and what it leaves to you.** It sets `strict_sni_host` (a request whose `Host` is not the name the client asked for in the TLS handshake is a 421) and a
+10-second `read_header` timeout (a client that dribbles its headers cannot hold a connection). It deliberately sets **no request-body limit and no body or write timeout**: a texture, a mesh or an
+asset upload on a slow link is legitimate, the capabilities' limits are the processes', and a value that fits one grid would break another. An operator who wants them takes the generated table as
+a start and adds `request_body { max_size ... }` inside a site and `read_body`/`write` under `timeouts`, sized to the largest upload the grid allows and the slowest link it serves. It also
+sets **no `Strict-Transport-Security` header**: HSTS is per host name and remembered by browsers for its whole lifetime, which would lock out an operator who runs plain `http` on the same name
+beside it (a viewer ignores it). An operator whose grid pages are https only adds `header Strict-Transport-Security "max-age=31536000"` to the grid's site; not to the regions' host, whose
+content is a resident's.
+
+### The regions are on a host of their own
+
+`llSetContentType` lets a script serve any content type, HTML and JavaScript included, from the address `llRequestSecureURL` returns, which is a region's `[Network] public_url`.
+That is a resident's content, and it must not share a **host** with anything that keeps a cookie or a login: the grid's pages, the website toolkit, any page an operator adds.
+Cookies are scoped by host and ignore the port, so a separate port is not a separate host; only a separate name is (`grid.example.org` for the grid, `sim.example.org` for the
+regions, or the region on its own sub-domain). Capabilities on the same host as scripts are harmless: they are bearer URLs and use no cookie. The simulator warns once at start-up when
+`[Network] public_url` and `[GridPages] public_url` have the same host (it names both keys and quotes neither value: it is a warning, because a private or test grid may not care); it cannot
+see the website toolkit's address, so this paragraph is where an operator who runs one reads the rule. A path prefix (`https://sim.example.org/east`) keeps the host and is no help here.
+
+Give them all the same scheme: a region whose `[Network] public_url` is `https` while `aperture_server_url` or `[InventoryService] public_url` is not set to
+`https` logs one start-up warning naming both, because a viewer would then fetch half of what it needs in the clear. `public_url` unset is what it always was
+(`http://host:port`). Other Halcyon processes keep reaching each other at `http://host:port` on the private network, so that traffic (a region to the grid servers,
+to another region, to WHIP and MySQL) is a private-network matter, not a public-certificate one: keep those ports off the internet. **Not covered:** the viewer's UDP
+circuit (chat, instant messages, movement, object updates) has no encryption in any viewer, and nothing here changes that.
+
+Behind a proxy the user server must be told whose `X-Forwarded-For` to believe, or every login counts under the proxy's address: see
+[The caller's address and a load balancer](#the-callers-address-and-a-load-balancer). A certificate, a private key or an ACME account key is never kept in this
+repository, a log or a command line; the Compose grid's Caddy keeps its certificates in a named volume.
+
+## Throttled logins
+
+Viewer logins are throttled (`throttle_viewer_logins`, on by default), and so are logins to the admin API
+([admin-api.md](admin-api.md)). **Avatar names are public, so no limit may refuse a name: if one did, anyone could stop the
+owner of "Grid Owner" logging in by failing a few logins for that name.** The design is:
+
+- **A name and an address, together, are refused after too many failures.** An attempt is counted against the pair (the
+  account the name resolves to, and the address it comes from; an IPv6 address by its /64) **before**
+  the password is checked, so attempts made at once cannot pass the limit together, and the count is forgotten when the
+  password turns out right. What stays is the pair's failures. Over the limit, that address gets no more tries at that name
+  until the window ends, **whatever the password**, so a guess cannot be told right. Every other address is untouched: an
+  attacker's failures lock the attacker's address out of the name, never the owner's.
+- **An address is refused after too many failures whatever the name** (checked first), so one address cannot guess at
+  every account. A successful login costs its address nothing, so a household, an event or a reverse proxy that every viewer
+  comes through is not locked out by people logging in.
+- **A name's failures from anywhere only slow the answer to a failed login**: nothing for the first five, then a quarter of a
+  second more for each, up to three seconds. The correct password is never refused or held back by this (it is applied
+  to failures, and a success forgets nothing of it).
+- **"The account" is what the user table says it is.** The table compares names by its collation, which ignores case and
+  accents (MySQL's `utf8_general_ci`), so "Grid Owner", "grid  owner" and "Gr\u00edd \u00d6wner" are one account and one count (the user table's name columns keep `utf8_general_ci` on purpose, when resident text became `utf8mb4_unicode_520_ci`: the login lookup and this rule depend on it, brief 42); a
+  name that is no account is counted by its trimmed, case-folded spelling. Only a hash of the account (or spelling), and the
+  address, is kept in the counters.
+- Over a limit, the viewer is told "Too many login attempts. Please wait N minutes", whatever the password, so the answer says
+  nothing about the account.
+
+| Login | Failures per name and address | Failures per address | Window | Slowing after a name's failures |
+| --- | --- | --- | --- | --- |
+| Viewer | 20 | 120 | 15 minutes | after 5, plus 0.25 s each, up to 3 s |
+| Admin API | 10 | 30 | 15 minutes | after 5, plus 0.25 s each, up to 3 s |
+
+These are the defaults; the four limits, the window and the longest slowing are [Security] settings (the table in
+"Settings" above; each is checked at start-up and a value out of range stops it with the key named).
+
+**Behind a reverse proxy or a load balancer** every viewer login reaches the user server from the proxy's address, unless the proxy is
+listed in `[UserServer] trusted_proxies`: then the throttle counts the **client's** address, read from `X-Forwarded-For`
+([below](#the-callers-address-and-a-load-balancer)), and one client's failures lock out that client and no one else. With no
+`trusted_proxies` (the default) no forwarded header is read (a client could write whatever it liked there, so believing one from
+anyone would let an attacker pick the address it is counted under), all your users share the proxy's address, the address limit
+counts everyone's failures together, and the pair (name, address) is the same for everyone, which means **someone behind the same
+proxy can lock any name out for the window**: then either list the proxy, or raise `throttle_viewer_address_failures` and
+`throttle_viewer_name_failures` to what a whole grid's typos can reach and rate-limit per client at the proxy, or set
+`throttle_viewer_logins = false`. **The admin API's login served by the user server uses the same list**: its throttle counts the client's address through the same
+rule (`AuthRoutes.ClientAddress`, `ForwardedAddress.Resolve`), so a proxy in front of the user server's admin API listener must be in
+`trusted_proxies` too. (The simulator's and the grid server's admin API listeners have no such setting and count the connection's
+own address.) Its limits are the two
+`throttle_admin_*` keys.
+
+**What this does not stop.** Guessing a password from many addresses at once (a botnet) is *slowed*, by the delay and by
+the cost of every Argon2id check, but not stopped: each address still gets its own tries, and no per-name refusal is
+allowed to stop the rest, because that is exactly the lockout above. The brake is the cost of a guess and the strength of the
+password; give administrators long ones, and rate-limit and monitor at the proxy as well. The refused logins are in the log.
+
+**The calls to the counters are synchronous and bounded.** The viewer login runs on its request thread, so each call to a shared
+counter store waits at most two seconds; a store that is reachable but not answering is treated like one that is down (the
+login goes ahead unthrottled, and the log says so), so "viewer logins never depend on the store" holds for a store that hangs
+as well as for one that is gone. The admin API's login awaits the store and fails closed (`503`).
+
+The counters are kept in the process, or, when the process hosts the admin API with a RESP token store, in that store, so
+every process of a grid counts together. If that store cannot be reached, viewer logins go ahead unthrottled (viewer logins
+never depend on it) and the log says so; admin API logins are refused. Behind a reverse proxy that is **not** listed in
+`trusted_proxies`, and behind any proxy for the admin API's login on a process other than the user server, every login comes from the proxy's address, so the failures of
+everyone count together: someone guessing passwords through the proxy can make others wait for the window, and, because the pair
+(name, address) is then the same for everyone, *an attacker behind the same proxy can lock the owner out of that name*. That is the
+residual of the design behind an unlisted proxy; rate-limit at the proxy as well.
+
+## The caller's address and a load balancer
+
+Thirty-one handlers of the user server decide by the caller's address: `TrustManager.IsTrustedPeer` against `trustednetworks.txt` (the
+regions' and the messaging server's calls: `get_user_by_uuid`, `get_agent_by_uuid`, `get_avatar_appearance`, `register_messageserver`,
+the friends calls and the rest). The login's ban check (`bans.txt`), its throttle and the address stored with a session use the same
+address. All of them read it from one place, `OSHttpRequest.RemoteIPEndPoint`, which asks `ForwardedAddress.Resolve` once per request.
+Behind a layer-7 load balancer (HAProxy, nginx, Caddy, a cloud balancer) every caller, a viewer included, would otherwise arrive from
+the balancer's own address, which is a private one the trust list believes, and the trust check would mean "anyone". Two settings are
+involved and they do different jobs: **`trustednetworks.txt` still decides who is trusted; `[UserServer] trusted_proxies` decides whose
+`X-Forwarded-For` is believed about who called.**
+
+**The rule** (the rightmost-untrusted algorithm):
+
+1. A peer that is **not** in `trusted_proxies` is its own client. The header is **ignored entirely**: a viewer cannot lend itself a
+   trusted address by writing `X-Forwarded-For: 10.0.0.5`. With `trusted_proxies` empty (the default) this is the only case, and
+   behaviour is exactly what it was before the setting existed.
+2. For a peer that is, the lines of `X-Forwarded-For` the listener gives are joined in order and split at commas, and **only the
+   rightmost 1,024 characters and 16 entries** (the tail a proxy wrote) are considered: what a client wrote to the left of them,
+   however much (17 junk entries, 1,100 characters of padding), is outside the window and never an error, so a client cannot write its
+   way to the unknown address and out of `bans.txt` or its own throttle bucket. The entries are **walked from the right**: an entry that is itself a trusted proxy is
+   skipped (a chain of balancers) and the first that is not is the client. A proxy appends what it saw to the right of what it
+   received, so what a client wrote itself is to the left of the real address and is reached only if every entry to its right is a
+   trusted proxy; the entries before the client are never read. (A chain with more than 16 trusted proxies in a row has no client inside the
+   window and is unknown.)
+
+   **How many lines the listener gives.** The user server's HTTP listener (the managed `HttpListener`) keeps **only the last** `X-Forwarded-For`
+   line of a request and rejects a folded (continued) one: this is verified against the real listener by `UserServerForwardedAddressTests`.
+   That is correct for a proxy that appends to the one line (HAProxy `option forwardfor`, nginx `proxy_add_x_forwarded_for`, Caddy) or
+   that merges the lines into one. For a proxy that adds a line of its own, last, the last line is its entry: correct. A client's line before
+   the proxy's is simply not seen. A chain of proxies that each add a **separate** line leaves the last proxy's line, whose one entry is the
+   previous proxy (a listed one), so the result is unknown and refused: it fails closed. A last line that is junk is unknown whatever
+   came before. The **admin API's** listener (Kestrel) joins all the lines in order with commas, so the rule above applies to them all.
+3. An entry that is not an address (a name, `unknown`, `_hidden`, `127.1`, a form with leading zeros, a zone id, `0.0.0.0`) met on
+   the walk makes the header unusable. An entry may carry a port (`192.0.2.1:4000`, `[2001:db8::1]:443`), which is dropped. An IPv4-mapped
+   IPv6 address (`::ffff:10.0.0.7`) is the IPv4 address, so the trust list sees the form it knows.
+4. **A trusted proxy that gave no usable header** (none, empty, malformed, too long or too many, or only trusted proxies) yields the
+   **unknown address** `255.255.255.255`, which no TCP peer has, no header entry can name and `TrustManager` never trusts, **even with a
+   `*` line**. The 31 handlers refuse it. The log warns once a minute. The login (which has no trust check) goes ahead; its ban check,
+   throttle and stored address see the unknown address, not the proxy's, so every such login shares one throttle bucket (as every login
+   behind a proxy did before) and a ban on the proxy's own address no longer applies to it.
+
+The effective address has port 0 when it came from the header; the stored `agents.agentIP` is its text (core upgrade 11 widened the
+column to 45 characters for IPv6).
+
+**The 31 handlers** that decide by the address (every one reads it from the request the dispatcher resolved; `ClientAddressGuardTests`
+pins the count and that none reads the peer or the header itself, and `UserServerForwardedAddressTests` calls each of them through a
+proxy):
+
+| File (`src/Halcyon.UserServer/Modules/`) | Handlers (XML-RPC methods, also served under their path prefix; REST by path) |
+| --- | --- |
+| `UserManager.cs` (11) | `get_user_by_name`, `get_user_by_uuid`, `get_avatar_picker_avatar`, `update_user_current_region`, `logout_of_simulator`, `get_agent_by_uuid`, `update_user_profile`, `get_user_preferences`, `save_user_preferences`; REST `GET` `/users/` and `DELETE` `/usersessions/` |
+| `UserServerAvatarAppearanceModule.cs` (8) | `get_avatar_appearance`, `get_bot_outfit`, `update_avatar_appearance`, `add_bot_outfit`, `remove_bot_outfit`, `get_bot_outfits_by_owner`, `get_cached_baked_textures`, `set_cached_baked_textures` |
+| `MessageServersConnector.cs` (7) | `region_startup`, `region_shutdown`, `agent_location`, `agent_leaving`, `register_messageserver`, `agent_change_region`, `deregister_messageserver` |
+| `UserServerFriendsModule.cs` (5) | `add_new_user_friend`, `remove_user_friend`, `update_user_friend_perms`, `get_user_friend_list`; REST `POST` `/get_user_friend_list2/` |
+
+`login_to_simulator` has no trust check (it is the viewer's public method; `check_auth_session`, the region's question about an arriving avatar's session, needs the grid key since handoff brief 64 stage b); the first uses the
+address for the ban list, the throttle and the stored address. `set_login_params` asked for a password and a god level, not an address (it was outside the admin API and ADR 0036); **it is removed** (brief 43 stage 2, ADR 0037): `PUT /v1/grid/login` replaces it, with the scope `grid:write`, and writes the grid's login level and message of the day into MySQL, `gridsettings`, so every copy of the user server obeys them ([scaling.md](scaling.md)).
+
+**What the header cannot do.** It cannot make a peer that is not a listed proxy anyone but itself. It cannot name a client that the
+proxy did not put on the right of the header, unless the proxy passes a client's header through unchanged. It cannot reach a
+trust-guarded handler as a trusted address from the outside unless the proxy itself forwards a client-written value as the last entry.
+
+**List the balancer's exact addresses** in `trusted_proxies`, never a network that also holds callers: a region, the messaging server or the
+bridge in a listed range would have its direct calls treated as calls through a proxy, with no header, and every trust-guarded handler would
+refuse them (the unknown address). The start-up log warns once when a listed range is wider than /8 (IPv4) or /32 (IPv6) (a prefix shorter than that: probably too wide); it
+does not refuse.
+
+**Configure the balancer** to **append** to `X-Forwarded-For` (HAProxy `option forwardfor`, nginx `proxy_add_x_forwarded_for`, Caddy's
+default, the usual cloud balancers) **or replace** it (HAProxy `http-request set-header X-Forwarded-For %[src]`, nginx
+`proxy_set_header X-Forwarded-For $remote_addr`); **never pass a client's header through unchanged**, which lets that client pick its
+address. List the balancer's addresses or range (every balancer that can reach the port) in `trusted_proxies`, and **do not publish
+the user server's port to anyone but the balancer** (a viewer that reaches the port directly is not a listed proxy, so its header is
+ignored, but the layout is simpler to reason about). A call on the internal network from a region or the messaging server need not go
+through the balancer: it is a peer that is not a proxy, and `trustednetworks.txt` names it as before. A call that does go through it
+(a region pointed at the balancer's address) is trusted only if the address the balancer saw is in `trustednetworks.txt`.
+
+**A layer-4 balancer** that keeps the source address (direct server return, a Kubernetes `externalTrafficPolicy: Local`) needs none of
+this and no setting. **The PROXY protocol is not supported** (the user server does not read it); use `X-Forwarded-For` on a layer-7
+balancer or a layer-4 one that preserves the address.
+
+**The trust list is unchanged** apart from reading (review F5): it compares the address's text with an ordinal `StartsWith` (not culture-sensitive) against `trustednetworks.txt`, and `bans.txt` is read the same way; in both a line starting with `#` is a comment and a blank line is ignored with one warning (a blank line used to ban everybody). The prefix semantics are unchanged, so `10.0.` also matches
+`10.0.100.1`, and an IPv6 peer matches only a line that is a prefix of its text (`::1`, `fe80:`). A list of ranges would be a separate
+decision. `trusted_proxies` itself is matched on bits (`10.1.0.0/16` does not match `10.2.0.1`).
+
+**Also changed:** the admin API's login on the user server throttles by this address (the log's refusal lines of the API still print the connection's address). **The unknown address is kept on purpose** (owner decision): a login from a trusted proxy that sent no usable header is not refused, but its ban check, throttle bucket and stored address are the unknown address `255.255.255.255`, never the proxy's, so nothing can reach a trust-guarded handler through it. **Not changed.** Per-call keys in place of IP trust
+(the audit's other option: each of the 31 handlers would check the grid keys, and every caller, the regions' `OGS1*` classes and the
+messaging server, would send them) were **not done**: they change every caller and the XML-RPC contract.
+
+## Bounding logins checked at once
+
+Checking a password costs an Argon2id hash, and only `argon2_max_concurrent` of them run at once; the others wait, each on a thread
+of its own. Without a bound, someone who opens a few hundred connections at once, each logging in as a different name, holds that
+many threads blocked and starves the process, which on the user server also serves every viewer. So a process lets at most
+`login_max_pending` logins (viewer logins and admin API logins together, because both use the same processors) be counted and
+have their password checked at once. Another one is refused at once, **without being counted as a failure**: a viewer is told
+"The login server is busy. Please try again in a moment", and the admin API answers `503 unavailable` with `Retry-After: 1`
+(after the same one-second floor as every other non-success answer). A slot is held while the login is counted and its password
+checked and given back before the answer to a failed login is held back, so waiting for a delay cannot fill the bound.
+
+**One address may hold only a share of the slots** (`login_max_pending_per_address`). A bound on logins at once is a lever: whoever
+holds `login_max_pending` of them open makes every other login get "busy" for as long as they keep it up. So one client address
+may hold at most its share of the slots, and an address that already holds its share is refused as busy **without taking a slot
+from anyone else**: the rest of the grid still gets the other slots, and the lever can only be pulled from enough addresses, or from
+behind the same NAT as the people it starves. The rules:
+
+- **The address is the throttle's.** The gate counts the address the login throttle counts, so behind a proxy listed in
+  `[UserServer] trusted_proxies` it is the client and never the proxy, and a forwarded header from a peer that is not a trusted
+  proxy is never read ([The caller's address and a load balancer](#the-callers-address-and-a-load-balancer)). An IPv6 address counts
+  by its **/64** (one subscriber usually holds the whole of one, and a client that rotates its privacy address inside it is still
+  one address, which a count by the full address would let it escape), and an IPv4-mapped IPv6 address is the IPv4 address it
+  maps. A trusted proxy that names no client gives the one "unknown" address, which is one bucket for all of them, as in the throttle.
+- **The default is a quarter of `login_max_pending`, at least 2, and never more than `login_max_pending`** (16 of the default 64 on
+  an eight-processor host; 2 of the smallest, 4). A login holds its slot for a password check, about a tenth of a second, not for
+  a session, so a household needs two. Four addresses acting together can still fill the default. `0`, or leaving it out, is this
+  default and never "no limit"; a value from 1 up to `login_max_pending` is the share; setting it equal to `login_max_pending`
+  gives one address the whole gate, which is no per-address limit. A value above `login_max_pending`, or below 0, stops start-up with
+  both keys named.
+- **A large NAT needs a larger share.** A school, a campus, a convention or a carrier-grade NAT puts many people behind one address, and a
+  region restart or an event brings them in together: past the share, their viewers are told the server is busy and
+  try again, which they do. Raise `login_max_pending_per_address` (and `login_max_pending` with it) to what such a site's
+  simultaneous logins can reach. Behind a proxy that is **not** listed in `trusted_proxies` every login comes from the proxy's address,
+  so the whole grid shares one share: list the proxy, as the throttle needs.
+- **The answer is the same as for a full gate**: the viewer is told "The login server is busy", the admin API answers `503` with `Retry-After: 1`,
+  and neither counts as a failure. It is told apart in the metrics (the outcome `busy_address` of `halcyon.login.attempts`, against
+  `busy` for a full gate: [metrics.md](metrics.md); the address is never a label, because addresses are unbounded and personal data)
+  and in the log, where the line names the address, **at most one line every 30 seconds** with a count of those refused without one, so a
+  flood cannot flood the log. The admin API's own routes that hash a password (creating an account, setting a password) are made by an
+  authenticated operator, hold no client address and take a slot from the capacity only.
+- **The table is bounded.** An address has an entry only while it holds a slot, and the entry goes with its last slot, so the table is never
+  larger than the slots held (`login_max_pending`, at most 100000) however many addresses are made up. The check against the share and
+  the taking of the slot are one step under one lock, so two logins from one address cannot both pass at one slot short of its share. A slot is
+  given back exactly once on every path: an answer, a refusal, an exception and a cancelled request.
+- **Each process counts its own.** The gate protects the threads and memory of one process, so it and its shares are per process, in
+  memory, and a grid of several user servers behind a balancer has the share on each (ADR 0032): an address can hold its share on every
+  one of them.
+
+What is left: someone with many addresses can still fill the gate (`login_max_pending` in all, from enough addresses), and
+someone behind your users' NAT can still use up that NAT's share. They could already make every login wait behind their hashes; this
+turns the wait into a quick, honest refusal and keeps the process answering everything else (a viewer already logged in, the
+regions). Size `login_max_pending` above the logins you expect to arrive together (an event, a region restart bringing everyone back) and below what the host can hold
+blocked.
+
+## If a website works with your grid
+
+Websites that **write** password hashes keep working: registration (a new row with the old formula) and a password reset (a new
+hash and salt) are honoured at the next login, and a reset replaces whatever Argon2id hash the account had. Blocking and
+unblocking an account with `passwordSalt = email`, and the `NoPass` marker, work before and after an account is upgraded.
+
+With `legacy_password_hashes = "deny"` a website's reset or registration cannot log anyone in, because what it writes is a legacy hash: the person is refused until an operator sets the password with `reset user password` (or the account API, later). Under `"deny"`, and also with the default, a reset by the website of an account that was already upgraded puts it back to the old hash, to be upgraded again at the next login.
+
+Websites that **verify** a password themselves with the old formula stop working for an account that has been upgraded:
+its `passwordHash` is a random placeholder. That is on purpose: the old hash is exactly what is being retired. A site that
+needs to check a password should ask the account API (ADR 0020, not part of this release yet) or send the login to the grid.
+The same goes for a script that reads `passwordHash` to compare with a hash it computed.
+
+## What is never logged
+
+No password, login secret, hash, salt or placeholder is written to a log, an exception message or an error response; the tests
+scan the log output of a series of logins, failures and upgrades for every one of them. Log lines name accounts and say what
+happened ("Stored the Argon2id password hash of ...", "Refusing ...: the account has only a legacy password hash").
+
+**A viewer's session id, secure session id and circuit code are credentials too** (a circuit code with a session id opens a UDP
+circuit as that agent; the secure session id signs the agent's other calls), and **no log call names one**: a mismatch is logged
+with the agent's id and the fact that it happened ("Agent/Session mismatch for agent ..."), never with either session id, and a
+circuit code is not logged at all. They are bare UUIDs and numbers, which the admin API's log stream cannot recognise by shape, so
+this is held at the source: `LogSecretGuardTests` reads every log call under `src/` (across lines, to its closing parenthesis) and
+fails when one passes an identifier that is a session id, a secure session id or a circuit code. The one exemption is
+`imSessionID`, the id of an instant-message conversation (a group chat or a conference: an id every participant already holds, not
+a login session). A new log line needing to say "which session" says which agent. The stream's redaction also hides the value of a
+key named `session`, `circuit`, `ses` or `sid` as a net, not as the rule.
+
+## Bearer URLs, and where their randomness comes from
+
+A capability URL (the seed, every capability the seed names, the URL an upload is sent to, a script's `llRequestURL` address) is a bearer secret: whoever holds it is the agent as far as that one call goes, so a
+URL is a path nobody can guess and it is never logged (`LogSecretGuardTests` holds the identifiers that name one out of log calls; the HTTP server writes a `/CAPS/` path to no log line; the admin API's log stream
+redacts the shape as a net).
+
+* **A capability's path** is the agent's capability object path (`UUID.Random()`, which is `Guid.NewGuid()`: 122 random bits from the operating system's generator) with a suffix, or a path of its own made the same way.
+* **An upload's URL** is made by one class, `OneShotUploaders` (through `Caps.RegisterUploader`): `/CAPS/UL/` and 128 bits from `RandomNumberGenerator`, independent of the agent's capability path (a leaked upload URL must not
+  hand over the agent's capabilities), one post and then gone (a second, or a racing, post gets nothing), removed after ten minutes, at most 32 pending per agent (the oldest is dropped for a new one) and removed with the agent's capabilities.
+  Possession of the URL is the whole proof: the handler does not ask who posts.
+* **Circuit codes, session ids, tokens, nonces and pairing codes** come from `RandomNumberGenerator` or `UUID.Random()`. `Util.RandomClass` is `Random.Shared`: thread-safe, and for what is no secret (a spawn point,
+  where a tree grows, retry jitter); it is predictable and never mints a secret.
+
+`RandomnessGuardTests` holds the last rule at the source: every use of `Util.RandomClass`, `new Random(...)`, `Random.Shared` or `System.Random` under `src/` is on a list with the reason it is not a secret, a new
+one fails the build until it is either replaced or listed, and the files that mint capabilities, uploads, sessions, tokens and codes may have none at all.
+
+## The record of what an administrator did
+
+Every admin API operation writes an audit line (`[ADMIN-API] user ... op ... outcome ...`, [admin-api.md](admin-api.md)). In the
+container images that line goes to the console appender and nowhere else (there is no log file: the root filesystem is read-only), and
+`docker logs`, the terminal and `GET /v1/diagnostics/log` all read that one appender. The appender's level can be raised (the
+console's `set log level`, or `PUT /v1/diagnostics/log-level` for `diagnostics:write`), so the audit logger is **exempt from the
+console's level**: whatever level is set, every audit line reaches the terminal, `docker logs` and the stream, and a level change
+writes its own line (`outcome started`) before it takes effect. A holder of `diagnostics:write` can quieten the log but cannot act
+without leaving a line. Only the audit logger is exempt; its lines carry ids, never free text. An operator who ships logs elsewhere
+should keep those lines: they are the only record of who changed what.
+
+## A viewer's link request makes links and nothing else
+
+Fixed, and since retired altogether (brief 19, [the section below](#legacy-viewer-paths-retired-fewer-ways-to-write-inventory): the handler is gone, so the rule below describes what it did before): the region's UDP `LinkInventoryItem` handler (the message a viewer sends to make a link when it cannot use the inventory service's link request) used to
+copy the message's asset type, inventory type and old item id into a new inventory item with **full permissions** (modify, copy, transfer, export), and the id it
+copied went into the item's asset id, not into a pointer to another item. So a modified viewer could make itself an item **of any type naming any asset id it knew**
+(a material, an environment settings asset, a texture, a sound, an animation, a notecard, a script, an object, a wearable) and hold it with full permissions, whatever
+the real item's owner had marked no-copy, no-modify or no-transfer, and the permission rules that look for "an item of mine that names this asset" (PBR materials,
+extended environments, rezzing, dropping an item into an object) then held for it. The limit was knowing the asset id: ids of textures, sounds, animations, materials
+and settings are shown to every viewer that sees the thing that uses them; an id of an object, notecard, script or wearable is known only to someone who had, or was
+shown, an item that names it. A stock viewer never did this: it sends only link types 24 and 25 (`link_inventory_array`), and the inventory service's link request
+(`AisService`) already refused every other type. The handler now refuses any type but 24 (`AT_LINK`) and 25 (`AT_LINK_FOLDER`) before it does anything else, with one
+Debug log line (the agent id and the type). **Items made before the fix are not found or removed**: a forged item is an ordinary item of that agent. An operator who
+suspects one finds it by an item whose asset type is not 24 or 25 but whose asset id is that of a thing the agent never made or was given; there is no automatic scan.
+The sweep of the other inventory messages that make or copy an item is in [pbr-materials.md](pbr-materials.md#security).
+
+## Legacy viewer paths retired: fewer ways to write inventory
+
+Brief 19 ([legacy-viewer-paths.md](legacy-viewer-paths.md)) removed legacy messages only where every target viewer's source shows it prefers the modern path. For the attack surface that matters: **each UDP inventory writer retired is one fewer path by which the region writes inventory beside the inventory service**, and a path that had its own rule to get right. The region no longer answers `LinkInventoryItem` (the message the fix above constrained: nothing can reach that handler now, and the inventory service's link request, which makes links only, is the one way to make a link), `RemoveInventoryObjects`, `FetchInventoryDescendents` and `FetchInventory`; and an asset is no longer read **by its ID** over UDP (`TransferRequest` of source type 2), which was a way to read any asset type but a notecard, a script or an object without an inventory check, **for any agent**: every request is answered with the missing-asset error (Aperture is mandatory and a login without it is refused, so there is no session that needs the path; the narrow exception that existed for a few hours, `UdpAssetFallback`, is deleted). A forged `LinkInventoryItem` now makes nothing (`PbrMaterialInventoryTests`, a canary). **The five writers `UpdateInventoryItem`, `UpdateInventoryFolder`, `RemoveInventoryItem`, `RemoveInventoryFolder` and `PurgeInventoryDescendents` are retired too** (owner decision, 2026-11-22; every target viewer's source shows they are sent only when AIS is unavailable): five more ways to write inventory beside the inventory service are gone, with their handlers, the asset-transaction update that served the UDP item update (`AgentAssetTransactions.RequestUpdateInventoryItem`), and the scene methods only they called; the folder rules, the item rules and the write-failure handling they reached live on in the inventory service (`CheckedInventoryStorage`, `InventoryItemRules`, `AisService`), where their tests were moved first and each was shown to fail when its rule is broken ([inventory/udp-writers-migration.md](inventory/udp-writers-migration.md)). One rule was a limit of the legacy path and is not carried: the UDP purge refused a folder outside the trash and lost and found, and the viewers that use AIS delete folders outside the trash on purpose; what protects an inventory (the owner, the root, the system folders) is the service's. A forged one of the five now changes nothing and is answered with one Debug line per type and one alert per circuit (`RetiredInventoryUdpTests`, a canary). **Open on purpose** (the viewers still use them, with the rules unchanged): `CreateInventoryItem`, `CreateInventoryFolder`, `MoveInventoryItem`, `MoveInventoryFolder`, `CopyInventoryItem`, the item and covenant transfers, the task inventory messages, and `RequestImage` for baked textures only (brief 19a: a texture that is no one's bake is answered `ImageNotInDatabase` with no read of the asset store, so the UDP path no longer reads a texture by its ID; `ServableBakeTests`, `UdpTextureBakesOnlyTests`).
+
+## The server-side permission checks are on unless you turn them off
+
+`[Startup] serverside_object_permissions` **defaults to `true`**. The permissions module is the one gate between a resident and the things only some residents may do: copy, modify and transfer an object, change a
+parcel, issue an estate command, and (for `llSetEnvironment` and the `ExtEnvironment` capability) change the region's or a parcel's environment. With the key `false` the module answers yes to every one of them for
+every user: **anyone may change the environment, the estate settings, parcels and inventory**. That is the operator's explicit choice and the region logs one warning at start; it is not a default. Before this release the
+default was `false`, so a hand-written configuration that left the key out had no permissions at all (`bin/Halcyon.sample.toml` has always set it `true`, and the Compose grid and `grid init` use it). See
+[upgrading.md](upgrading.md#security-serverside_object_permissions-now-defaults-to-true-review-of-llsetenvironment).
+
+## The grid key is the grid's root secret, and there is no default (handoff brief 64)
+
+**The trust model these sections assume.** One grid owner runs every region on a grid. A grid does not accept connections from a third party's grid or from a third party's regions, so **a region on the grid is trusted** and the grid key is the secret that says "this caller is one of ours". The defences below are against anything else that can reach a region's or a server's port: an outside host, a leaked or sniffed key, a misconfigured default. They are not a defence against a region run by someone the owner does not trust. If that ever changes (regions run by other operators), the design in [ADR 0046](adr/0046-requests-between-regions-are-signed.md) is the place to start, and a region's word about its own objects, permissions and attachments would then need confirming; until then those stay trusted.
+
+Fixed: **a region whose configuration never set `[Network] grid_send_key` accepted the header `Authorization: Basic bnVsbDpudWxs` from anyone who could reach its HTTP port**, and the same default was in the user,
+grid and messaging servers' files. The key was the literal text `null`, and nothing refused it. Every call another region, the user server or the messaging server makes to a region carries that header
+(`Basic base64(key:key)`), so **with the default key anyone who could reach a region's HTTP port could log in as any avatar and rez any object**: `/agent/` (pre-register any avatar's circuit under any session
+and kick the avatar who is there, change a neighbour's copy of an agent's position, groups, appearance and attachments), `/object/` and `/object2/` (rez any object with any owner, creator, permissions and scripts, and
+**delete any object in the region by id**), `expect_user`, and the neighbour messages (a forged neighbour made the region send **its grid key** to an address the caller chose). **Every earlier release has it, the old
+release line included**; it needed a region (or a grid) configured by hand without the key, since the shipped sample set `null` explicitly and the Compose grids and `grid init` set a real key. Five XML-RPC methods
+had no key at all: **`grid_instant_message`** (a forged IM from any sender, in any dialog: an offer, a lure, a group notice; dialog 39 made a calling card from the forged sender), **`presence_update_bulk`** and
+**`terminate_friend`** (a forged presence, a forged end of a friendship), **`land_data`** (a parcel's metadata by region handle) and `check` (removed since: see the loose ends below). Bodies were read in full before the key was looked at, so a caller without it
+could also make a region buffer any amount of memory; a failing XML-RPC call returned the exception's text and stack to the caller; and the key was compared with `==`.
+
+Now: a process whose key is unset, empty or `null` **does not start** (`[Network] allow_insecure_grid_key = true` is the explicit, warned way to run an insecure throwaway grid); the send and the receive key are each
+checked; the key is compared in constant time (`CryptographicOperations.FixedTimeEquals`); **every interregion endpoint checks the key from the headers before it reads the body, and bounds the body** (table in
+[configuration.md](configuration.md#what-the-interregion-endpoints-of-a-region-take)); the five XML-RPC methods that had no key, and `expect_user`, need the key in the `Authorization` header and are reachable only at
+`/xmlrpc/<method>`; and no remote caller is ever sent an exception's text or a stack trace (the log has it, with the caller's address). XML-RPC with a `DOCTYPE` was checked: it is refused as invalid XML before it is parsed.
+**What this does not do** (handoff brief 64 stages b and c): the key is still a bearer secret that works for every request, travels in clear text over plain HTTP unless a proxy or TLS is in front, and a holder of the
+real key can still do everything above. **Rotate the key if a region ran on the default**; if one did, treat what the key could do as done (look for objects rezzed by an owner who was not in the region).
+
+**Found in review of that fix, and fixed.** (1) A POST of **any path** with an LLSD content type (`application/llsd+xml`, `application/xml+llsd`, `application/llsd+json`) went to the LLSD route, which read the whole body
+with no bound and no key check (a 40 MB body to `/agent/x` was read, parsed and answered `200` after about 250 ms, where the same body as `text/html` got `401` at once). An LLSD content type now takes the LLSD route
+**only for a path an LLSD handler is registered for** (a region has one, `/MAP/MapItems/<handle>`); any other path is handled as if it had no LLSD type (a guarded `/agent/` answers `401` from the headers, an unknown path
+the XML-RPC entry's `404`), and the LLSD read is bounded (`BaseHttpServer.MaxLlsdRequestBytes`, 16 KiB on a region). (2) The grid, user and messaging servers read an XML-RPC body of any size, both as a method named
+in the body of a POST to `/` and at `/xmlrpc/<method>`; both now stop at 1 MiB (`BaseHttpServer.DefaultBodyBytes`) and answer `413` unread. (3) At debug level 5 and above the server read and logged a request's body
+before the guard looked at the key (an `expect_user` body carries a key); the dump now skips a guarded handler's body, reads at most 64 KiB, and no longer throws on a stream that cannot be read twice (debug level 5
+answered `500` to every request). (4) A grid key under 16 characters starts the process with a warning (never quoting the key). (5) A region key that begins with `$` is refused: the region expands no `$NAME` in its
+configuration, so it would have been sent as that text. (6) The XML-RPC call (`XmlRpcWire.Send`) never follows a redirect, so the key in its `Authorization` header cannot be carried to another host. (7) The grid
+server compared a region's registration keys with `==` (now constant time) and **wrote the received and the expected keys into its log** when a region failed to register; the line now names the region and no key.
+A start-up gate that exits on a failed key check cannot be driven from a test, so a source guard (`GridKeyStartupGateGuardTests`) holds each process's start-up to that call.
+
+## What the grid key can still do, and what a region now checks itself (handoff brief 64 stage b)
+
+Stage a made the key mandatory and checked it before any body was read. A holder of the real key could still log in as any avatar, rez any object, delete any object and point a region at an address of
+its choosing. Stage b makes the receiving region check **what it can know for itself** instead of believing a message, so that the key is no longer a licence for those things. **It does not replace the key**:
+a region still cannot tell that a message came from the neighbour it names (a signature, stage c, would tell it; stage c is shelved, see the trust model above and the note after the questions below); what changed is how much a message is believed once it is accepted.
+
+**Fixed, by item.**
+
+1. **An avatar that arrives over the wire must hold the session the user server minted.** Before, `expect_user` and `POST /agent/` registered whatever circuit the caller gave (the region had a session check,
+   `Scene.AuthenticateUser`, and never called it). Now both ask the user server (`check_auth_session`, carrying the grid key, a 3 s bound) before anything is registered; a confirmed answer is kept for **10 s** keyed by
+   avatar and session (`ArrivalSessionCheck`; at most 1024 kept), a refusal is never kept, and an avatar the user server does not confirm, or cannot be asked about, is refused with one fixed text for the viewer
+   ("This region could not verify your session. Please log in again.": no name, id or cause; the log has the cause). **A child agent is checked the same way** (it carries the avatar's session; a teleport and a
+   neighbour's child agent arrive through the same `POST /agent/`). **An arrival from another region of the same process is not asked about again** (the process is the trust boundary). The user server's
+   `check_auth_session` now needs the grid key in the `Authorization` header (checked before its body is read) and is no longer reachable as a method named in a POST to `/`; no sender other than a region's
+   session check exists, and the old release line never called it. A session is committed by the login before `expect_user` is sent, so the check sees it. *Cost, measured: see [crossings.md](crossings.md#what-the-region-checks-on-arrival-handoff-brief-64-stage-b).*
+2. **A child agent update's group powers, god level and attachments are not taken on the sender's word.** The group table in an update (`Groups`) is never applied, and neither is the group table in a circuit: the
+   region's client has the table its own groups service gave it; the update's **active group** is taken only when the avatar is a member of it there (one re-read of the membership when it is not, for an avatar
+   who joined a moment ago), **with the powers the groups service gave** (before, the active group's powers after a crossing were 0 until the viewer selected the group again, a defect this removes). The update's
+   **god level** is kept only for an account the permissions module calls a god, and **at most the level the user server has for the account** (an account it cannot produce gets 0). The **attachments** an update
+   carries are built with their part count bounded first (below), their compiled scripts dropped, and each must be an attachment **owned, in every part, by the arriving avatar**; at most 255 are considered.
+   **The remote presences** in an update (the regions the avatar already has a child agent in) keep **the grid's** host and ports for each, and one the grid does not know is dropped; and **the release call**
+   (the one that tells the departing region the viewer has arrived, and so carries the grid key) goes to the address **this region resolves** for the departing region, never the callback address the departing
+   region wrote in its message (a forged address was a way to make a region send its key to any host). `GET /agent/<id>/<handle>/` is gone: it returned a root agent's full data and the caps path of each
+   region it was in (a bearer secret) and turned the root agent into a child, and nothing in this repository called it.
+3. **`DELETE /object2/<id>/<handle>/` acts only on an object that came in through a create with that nonce.** The receiving region records each create (`PendingCrossingStore`: the region, the nonce, the object id) and
+   a delete is honoured for that object and nonce only, once; a delete that names an object the region already had is refused (`403`) and records nothing; a delete for a create that has not arrived records a
+   cancel for exactly that object and nonce, and the late create is then refused (`204`), as the sender intends. The store holds **256** records at most (the oldest goes first), **60 s** each, and nothing is added
+   for a call that failed its checks (a region of this process, a non-zero nonce and object id). A create whose body is another object than the one in its path is refused. Before, a holder of the key could remove any
+   object of a region by its id, and the store of "nonces to cancel" took any number of any nonce for five minutes.
+4. **A neighbour message (heartbeat, up, down) is believed for its region handle only.** The region the message names must be one **the grid server has registered** near this one (one grid query for the draw-distance
+   neighbourhood, serialised, answered for every message that arrived before it began; a neighbour that registers and announces itself moments after another lookup is still found), and what the region keeps and
+   later POSTs its grid key to is **the grid's record** of it, never the host and ports in the message. A heartbeat from a neighbour already known needs no query; an up message always re-reads the grid (a
+   restarted neighbour may have moved); a down message is believed only for a neighbour the region knows (for any other handle there is nothing to forget and it is answered `200`); **a message about the region itself (up, heartbeat or down), and an up
+   message or heartbeat about a handle the grid does not know or when the grid cannot be asked, is `403`**. Before, a forged message made the region POST its grid key to an address the caller chose.
+5. **A remote object is bounded, stripped and owner-checked.** `/object2/` counts the parts in a pass over the serialised form that **builds nothing** (it reads each field's tag and skips its bytes, and stops as soon as the count passes the bound) and refuses more than **256** (`400`) before the body is deserialised; an attachment the same. What this bounds: the number of parts, and so the memory a body of many small entries could make the region allocate (measured: 300,000 empty child entries, a 600 KB body, allocated 165 MB when the count came after the deserialise, which is some 9 GB for a 32 MiB body, and allocate almost nothing now). What it does not bound: the size of each part, which is the body's own limit (32 MiB for `/object2/`, the child agent update's for an attachment).
+   **The compiled scripts it carries are dropped**: Phlox has no bytecode verifier (nothing checks that a bytecode is the compilation of its asset, or safe to run), so the receiving region loads each script from its
+   asset and compiles it itself, and the senders no longer attach bytecode. **The owner must be an account the user service knows, or the group the object is deeded to**, with strict access control on or off
+   (`AuthorizeUserObject` used to return at once when `[Startup] StrictAccessControl` was off, which is the operator's choice for region and parcel rules and not a reason to take an unknown owner); an object with no
+   owner is refused. **`/object/` (an XML object, and "rez this inventory item as an attachment") is removed**: no sender in this repository used it, and with the key it rezzed any owner, permissions and scripts.
+
+**What stays trusted, honestly.**
+
+- **The key is still a bearer secret** that works for every request, in clear text on plain HTTP, and a holder can still send anything the receiving region cannot check for itself. In particular: **who a message
+  is from** (a holder of the key can announce itself as any registered neighbour, make a registered neighbour look down for up to a heartbeat (5 minutes) with a down message, and send an update for any avatar
+  who has a child agent here); the **owner, creator and permissions** of an object that crosses are the sender's claim (the region checks that the owner exists, not that the object had those permissions when it
+  left; a check against the sender needs a confirmation from the sender, which only stage c's authenticated channel would give, and stage c is shelved: a region on the grid is trusted); a script's **state** (its variables and position: data for the compiled script, bounded by the VM's
+  own limits) crosses as the sender wrote it; the **appearance** of an update (what the viewer draws) and the avatar's **position, velocity and control flags** are the sender's. `DELETE /agent/<id>/<handle>/` closed
+  any agent's connection in a region for a holder of the key (a kick); it now closes child agents only (see the loose ends below).
+- **That an attachment is one the avatar is wearing is still the sender's claim.** The region now checks that the item an attachment names is an object in the avatar's own inventory and is not worn already (below), but
+  not that the avatar had put that item on: a holder of the key can name any object item of the avatar's (it must be owned in every part by the avatar). Saving that attachment (when the avatar detaches it or logs
+  out) writes the object into that item. See the questions below.
+- **A script's saved state is checked against the script it runs on, not trusted** (below), but the script is whichever asset the object's inventory item names (the sender's claim, as for the object's owner and permissions).
+- **The session check trusts the user server and its key**, and a confirmed session is believed for 10 s: an avatar who logs out and in again within that window is still accepted on the old session in the same
+  region (the old session's holder is the same account).
+- **Local arrivals (regions of one process) are not checked**, and **the check of a session is not a check of the sender**: the holder of a leaked session id and the key can still arrive as that avatar.
+
+**Questions for the owner** (each with a recommendation; the code takes the safe side).
+
+- *Attachments, "worn".* The inventory check that was asked about here is made (the item is the avatar's own, an object, not worn already: below). Checking that the avatar *wears* the item needs the avatar's stored
+  appearance, and a teleport saves the appearance before the attachments have all been written to it (the code says so where it saves it again after the crossing), so the check would drop legitimate attachments.
+  **Recommendation: leave it, as a region on the grid is trusted** (stage c's signed message is shelved); the remaining forgery is bounded to an object item the avatar owns being overwritten with an object the avatar owns.
+- *Permissions of a crossing object.* Making an object carry only the owner and permissions it left with needs the sender's confirmation (a callback or a signed body). **Recommendation: leave it, as a region on the grid is trusted** (stage c's
+  signature is shelved, and would cover it if regions were run by other operators): the owner must exist and everything else is the sender's claim.
+- *Compiled scripts on the wire.* They are dropped, so a script is compiled on the receiving region the first time it runs there (the compiled cache is shared by asset id afterwards). If that proves too slow for a
+  vehicle that crosses into a region it has never been in, **the recommendation is to accept bytecode again only if the trust model changes and stage c's signature (shelved) says it came from a region of the grid**, not to add a verifier; on a grid whose regions are all the owner's, the cost is the compile time and nothing more.
+- *The `/object/` route.* Removed. If an older release in your grid still sends to it (none of this repository's senders does), restore it only behind the same checks as `/object2/`.
+
+Stage c, the signed requests that answer "who a message is from", is designed in [ADR 0046](adr/0046-requests-between-regions-are-signed.md) (Proposed and **shelved 2026-11-22**: the owner runs every region on a grid and accepts no third-party regions, so the grid key is enough; the design is the one to start from if the trust model changes, and is not to be built unless the owner reopens it): a secret per region from the grid server, a key per pair of regions, a time and a nonce on every request, and a release in which both the signature and the grid key are accepted.
+
+### Found in review of stage b, and fixed
+
+A reviewer with no part in the work read the change and found the following; each was confirmed by a test (red first where a test could fail before the change, else by a mutant: the commit says which) before it was fixed.
+
+1. **`/object2/` accepted an attachment** (an object whose root part is attached), wore it for its owner when the owner was in the region, and wrote it into that avatar's stored appearance; the item an attachment named
+   was never checked, and saving or dropping that attachment writes to, or deletes, that inventory item. **Now:** an attachment on `/object2/` is `400` before it is built into the scene or recorded for a later
+   delete, and `Scene.IncomingCreateObject` refuses one too (the in-process path). In a child agent update each attachment's item must be **in the avatar's own inventory, an object (not a link or a notecard), and not
+   already worn** (nor named twice in the update), or **that attachment is dropped and the avatar is not**; a temporary attachment (a script's `llAttachToAvatarTemp`) has no item and is not looked up; an inventory
+   that cannot be read is a no. Halcyon keeps no inventory in memory (ADR inventory/0002 point 8), so this is one indexed read of the inventory store per attachment, on the `attachments` phase of the arrival
+   ([crossings.md](crossings.md#what-the-review-of-stage-b-added-to-the-arrival-not-measured-on-a-grid)). The seam `Scene.IncomingAttachmentValidator`, which nothing set, is gone (an abstraction needs two implementations).
+2. **The part count did not bound memory.** The count was taken after the deserialiser had built a snapshot for every repeated child entry, so a body of empty entries (two bytes each) allocated about 550 bytes an entry
+   (measured: 300,000 entries, 165 MB; a 32 MiB body is some 9 GB). **Now** the count is taken on the wire format before anything is built (stated in item 5 above).
+3. **The remote presences of an update were an unbounded amplifier.** Each region of the list that was not a known neighbour was one synchronous question to the grid server (3 s when it does not answer) on the handler's
+   thread, and an error reply left a negative entry in the lookup cache for 15 minutes that was never pruned. **Now** the list is deduplicated, cut to **32** regions (a 512 m draw distance is 24 around), and one update
+   may ask the grid server about at most **12** regions it does not already know, in at most **5 s**; the lookup cache holds **512** answers at most (expired ones go first, then the oldest), a found region 15 minutes and a
+   real "no such region" answer **60 s**; a grid server that could not be asked is never remembered (it was not, and a test pins it). *Not done as asked:* preferring the registered-regions snapshot, which covers 512 m of
+   this region, where an avatar's presences reach farther, and costs a query to the grid server per update where the lookup cache is free.
+4. **The release call depended on the grid at the moment of release.** With the grid server unreachable and the departing region not a known neighbour it was never sent and the departing region rolled the crossing
+   back after 10 s with the viewer already here. **Now** the departing region is resolved when the avatar arrives (free for a known neighbour, in the background otherwise), the release goes to that record, and if
+   nothing could be resolved it is tried again every 2.5 s for 7 s; a region that never resolves is never called.
+5. **The session check had no concurrency limit** (every question holds a thread for up to 3 s when the user server is slow). **Now** at most **16** run at once and the rest are refused at once. Found on the way and
+   **fixed in the follow-up:** the user server's `check_auth_session` flushed the avatar's cached profile and checked again on every mismatch, so questions naming a real avatar id with invented sessions were a profile reload
+   each; the flush is now limited per avatar (see the loose ends below).
+6. **A failed grid query was repeated by every waiter** (eight waiters: eight queries, each held under the lock for the full timeout), **an up message about a registered neighbour was a grid query and an up event each
+   time** (21 messages: 21 queries), and **the region's own handle was tested after the grid was asked**. **Now** a failed query answers its waiters and the lookups of the next 2 s "no such region"; an up message about
+   a neighbour that announced itself within 5 s is answered as a heartbeat; the own-handle test comes first and a message about the region itself is `403` for up, heartbeat **and down** (a down about itself used to be `200`).
+7. **A child agent update naming an active group the avatar is not in re-read the groups database every time, and a failed read failed the whole update.** **Now** at most one re-read per avatar per 10 s, and a failure
+   keeps the table the client has and does not fail the update. *The reviewer's third point was wrong:* the re-read reads before it clears and readers take the same lock, so a failed read leaves the old table and no
+   reader sees an empty one.
+8. **An unknown owner was looked up (up to three tries) every time one of their objects arrived.** **Now** an owner the user service did not produce is remembered 60 s (1,024 at most); a lookup that throws, or an owner who
+   is found, is never remembered. **The outage case:** with the user server down and the owner not in the region's profile cache, a crossing of that owner's object is refused (the object goes back) and, once the answer was
+   "not found", for up to 60 s after the user server is back. **Objects of a bot's owner (a profile that exists only in the region the bot lives in) and of an owner loaded from an archive who is not an account of this
+   grid cannot cross** (the rule of item 5 above, which the review only made explicit).
+9. **A flood of creates or cancels with invented nonces could push an honest crossing's record out of the 256**, so its later cancel was refused and the object duplicated at the destination. **Now** a full store drops
+   recorded cancels first (a cancel record never drops a rezzed one) and, for a new create only, the oldest rezzed create; **a create being handled is never dropped**, and when nothing can be dropped the new record is
+   refused (a create gets `503`, a cancel `403`: a bounded failure of that request, not of a crossing under way). What remains: a flood of *successful* creates of real objects (an owner the grid knows) can age out the
+   rezzed records of honest crossings once every recorded cancel is gone.
+10. **A script's saved state was trusted.** The state that crosses with an object was loaded as written: an instruction pointer past the code, a script state the script does not have, a call frame that names no
+    function of the script, a queued event with the wrong number of arguments, or a lying memory count. Outside a tick the execution scheduler catches only `VMException`, and the master scheduler **disables the
+    script engine of the whole region on any other exception**, so such a state could stop every script in a region (found by reading the scheduler; `FindEvent` with a state number the script does not have throws
+    an `IndexOutOfRangeException`, pinned by a test; the scheduler has no test harness of its own); a negative memory count lets a script allocate far past its 128 KiB limit (pinned: `MemoryInfo` takes any count it
+    is given); and a call frame allocated an array of the size its function names (a number from the wire) before the locals it carried replaced it (measured: three frames of 5,000,000 locals, 120 MB; now none).
+    **Now** `RuntimeStateValidator` checks a loaded state against the compiled script before it is used: the instruction pointer and every return address inside the code, the script state and a queued event's
+    transition among the script's states, the globals the number the script has, every call frame naming a function of the script (a constant of its pool or one of its events) with its own number of locals, the top
+    frame being the top of the call stack, every queued event having as many arguments as its handler takes (in any state that has one), the sizes of the stacks, queue and listens, the run state being one, and the
+    memory count being at least what the state holds (recounted from the script, its globals, operands and frames) and at most the script's limit; a state that holds more than a script may is refused. **A state that
+    fails is not used: the script starts as a new one**, as for a state that could not be read. Every state the VM writes passes with its memory count unchanged (tested on a finished script, one in the middle of four
+    calls and one with queued events). What this does not check: the *types* of values (a wrong type throws inside a tick, where the scheduler stops that one script), and that the state is the one the script would
+    have reached (it is the script's own data; the script is whichever asset the object's item names, which is the sender's claim).
+
+## Loose ends of the grid key work (handoff brief 64 follow-up)
+
+The reviews of stages a and b left small things, each confirmed by a test before it was fixed (red first, except where the entry says it is a mutant or the build).
+
+1. **A request that carries the grid key never follows a redirect.** `HttpWebRequest` follows up to 50 redirects by default; the ten requests of `RegionClient`, the region's heartbeat and neighbour messages
+   (`SurroundingRegionManager`) and its wait for a presence (`AvatarRemotePresences`) used it, so a peer or a proxy that answered `302` made the sender call the address named. **What was measured:** on this runtime
+   .NET drops the `Authorization` header when the redirect leaves the host and port and keeps it for a redirect to another path of the same host, so the key itself did not reach a second host in the test; the
+   *call* did (the second listener was asked), with the other headers (the crossing nonce) and, for the same host, the key. All of them are now made by `GridKeyRequest.Create` (framework), which sets the header
+   and turns redirects off; the XML-RPC call and the bridge's clients already did. `InterregionSendersGuardTests` reads the source and **fails a file that builds a request that can carry the key or a token and does
+   not turn redirects off** (the rule itself is tested against offending and sound snippets, and was shown red by a mutant that put the three old files back).
+2. **The grid server's old REST registration route decided the key the wrong way round.** `POST /sims/<uuid>` and `POST /regions/<uuid>` are registered on the grid server with no key on the request and nothing in
+   this repository sends to them. `GridDBService.CheckReservations` stored a region with no reservation when the supplied key was **not** the grid's, never looked at the supplied key for a reserved point, and answered
+   `OK` when the data layer threw; and `GET /sims/<uuid>` answered with the region's stored send key, which is the grid's own `sim_*` key (the one a region registers with through `simulator_login`).
+   **Now** a region is stored only when the supplied key is the grid's sim receive key (fixed-time compare, `Util.FixedTimeEquals`) and a covering reservation carries that key too; any failure is a refusal; the
+   log and the answer name no key; the GET carries none. **Every earlier release has it**; it needed only the grid server's HTTP port.
+   **Then removed before the 10.0 freeze** (owner's decision, 2026-11-23): `GridRestModule`, `GridDBService.CheckReservations` and the reservation lookup are deleted, and the routes answer `404` ([upgrading.md](upgrading.md#dead-code-removed-before-the-100-freeze-handoff-brief-65)).
+3. **The XML-RPC method `check` is removed.** A region answered it, with the grid key, with the handles and ids of every region of its process; stage a found no sender in `src/`, and none exists in `tools/`, `tests/`,
+   `deploy/` or the docs. The handler, its registration and its guard-table entry are gone.
+4. **`DELETE /agent/<id>/<handle>/` closed any agent, so a holder of the key could kick any avatar.** It is how a region tells a neighbour to drop the child agent it holds for an avatar (`TerminateAllNeighbors` when
+   the avatar logs out, and the close when the neighbour leaves the avatar's view). **Now** the receiving region closes a *child* agent and answers `403` with the fixed text `false` and changes nothing for a root
+   agent (`Scene.IncomingCloseAgentFromRemote`; regions of one process still call `IncomingCloseAgent`, which the process trusts). **The brief allowed a root agent "in transit"; no flow needs it**, because a teleport or a
+   crossing ends with the *release* call (`DELETE /agent/<id>/<handle>/release/`), a separate action that acts only on an avatar in the region's transit record and closes nothing, and that is unchanged. What still
+   holds: a holder of the key can **release** an avatar in transit early (it ends the transit as a destination would), and send a close for a child agent. See "What stays trusted" above, whose kick is now closed.
+5. **Dead code:** `SendCreateObject(handle, userID, itemID)` and `Scene.IncomingCreateObject(userID, itemID)`, the rez-this-item-as-an-attachment path of the removed `/object/` endpoint (unreachable: not
+   implemented over REST, never called), are deleted (verified by the build; no test named them).
+6. **The user server's `check_auth_session` flushed the avatar's cached profile on every mismatch.** A caller with the key naming a real avatar id with invented sessions made a profile reload each (check, flush,
+   check again). The flush is now taken **once per avatar per 3 s** (`SessionFlushLimiter`: at most 4096 avatars; a full table with no expired entry refuses the flush rather than grow); inside the window a mismatch
+   is refused on the first check, with the same answer. Red first: 20 wrong sessions made 40 checks. Not measured: the flush matters only for a session minted by another copy, which
+   [scaling.md](scaling.md) found was the agent cache's fault (off now), so a loss from the window is not expected.
+
+## Chat relayed between regions (handoff brief 110)
+
+A region sends the chat of a speaker near a border to the region next door, and takes the chat a neighbour sends it ([crossings.md](crossings.md#chat-across-a-border-handoff-brief-110)). The sender is a region of this grid and
+the channel is the existing grid-key channel (ADR 0045 point 8: the trust model is that a region on the grid is trusted and the key says "one of ours"; ADR 0046 stays shelved, so a request is not signed). No new kind of
+secret is added. The reason for the limits below is a region that is **wrong** (a bug, a runaway script that shouts in a loop beside a border) and anything else that can reach a region's port, not a hostile region.
+
+**The endpoint.** `POST /chat/` on a region's HTTP port, JSON, one line of chat. **It is there only when `[Chat] relay_across_borders` is `true` (the default)**: switched off, the path answers `404`, which a sender
+of this version takes as "no relay there" and leaves that neighbour alone for 60 s (ADR 0047), and a region of the previous minor, which has no such path, answers it the same way. What it accepts, **in this order**:
+
+1. **The grid key, from the headers, before the body is read** (`HttpHandlerGuard`, as every interregion handler): a missing or wrong key is `401` and the body is never read.
+2. **A body of at most 16 KiB** (`InterregionBounds.ChatBytes`), refused unread as `413`. A JSON string writes a control character as six bytes, so a text of 4,096 of them would be about 25 KB: **the sender cuts a line's text until its body fits** (from the end, on a character boundary), so a line heard in its own region is not refused next door. The longest an object can say, 1,023 control characters, is about 6.3 KB, within half the bound (`ChatRelayRulesTests` measures it, `ChatRelayBodyFitTests` the cut).
+3. **The key again, in the handler** (tests and anything else call the handler directly), the verb (`POST` only: `405`) and the length of the body it was given.
+4. **The body is read as JSON** (depth 4; a member of the wrong type, a missing member, a number that is not finite or a nesting too deep is `400`; a member a later minor adds is ignored) and every field held to its bound: the type
+   is a whisper, say, shout or the obsolete say (3), never typing, debug, region, owner, direct or broadcast; the channel is not the debug channel; the source is an avatar or an object; **the text is 1 to 4,096 UTF-8 bytes** (a
+   script says at most 1,023 UTF-16 units; a count of characters would let a 3-byte character make a text three times the bound), **the name 256 bytes**, the three ids parse, and the position (grid metres) is a finite number in the grid's span.
+   **The message carries no range**: the receiving region measures from the position with its **own** `say_distance`, `whisper_distance` and `shout_distance` (and its listens' own), so a sender cannot reach further than the receiver's
+   settings allow, whatever it claims. The obsolete say (3) is a say everywhere (the module makes it one before anything sees it), so no sender can use it for an unlimited range.
+5. **The message is for a region of this process** (`421` when the target handle is not one of them) and **its sender is a neighbour of that region** by handle: one of the eight around it, never the region itself (`403`).
+6. **The sender is a registered region, by handle** (`403` otherwise): a neighbour this region already knows (itself taken from the grid server's record, as for a heartbeat), or else what the grid server's record says
+   through `RegisteredRegions`, the grid's own host and ports and never an address from the message. A region that is not yet known costs the grid one query, and **at most 5 such lookups a second** are made (`429` beyond): a
+   flood of invented handles costs no more than that. **A known bound, left as it is:** such a lookup is made on the HTTP thread that took the request and waits for the grid server (its own time-out is 5 s), so a grid server that is
+   slow holds up to five handler threads at a time for the chat endpoint (behind the key, for adjacent handles only, and never for a neighbour already known).
+7. **A rate**: at most **200 messages a second from one neighbour** (and 200 at once), and **400 a second from all neighbours together** (`429` beyond; counted, delivered to nobody). Eight neighbours cannot make a region's viewers more than 400 lines a second.
+8. **The claimed position is inside the sender's own square** (8 m of slack for an object just over the line): a neighbour cannot speak from inside this region, and what it can reach is what a speaker at its own border could.
+
+Then the message is delivered **as if it had been spoken at that position** (converted into this region's frame): to the root agents in range (channel 0 only), through `TrySendChatMessage`'s distance rule, and to the region's
+listens through `WorldCommModule`, with every listen filter (channel, name, id, text) applying as for chat spoken here. **It is never relayed onward**: a delivered message goes to no other region.
+
+**The sender** keeps one ordered queue of 256 messages for each neighbour in another process and sends them one request at a time. **Each speaker has a bucket**: an object (by its key) 20 lines at once and 10 a second, an
+avatar 40 at once and 20 a second (counted once whatever the number of neighbours it reaches; at most 1,024 speakers are tracked, a new one is dropped while all of them are busy), so that one script that shouts in a loop, on any
+channel, cannot fill the lane every channel shares. When the queue is full the **oldest object line** is dropped and counted, and an avatar's line only when the queue holds nothing else. A neighbour that answers `404` is not asked
+again for 60 s, one that does not answer for 5 s; a message for either is dropped and counted. A message is sent only to a neighbour the region knows is up. A neighbour in **the same process** is not sent anything over the network.
+
+**What a holder of the grid key can still do.** Speak, from a position within 8 m of its own square, under any name and id, to this region's avatars within *this* region's distances, up to 400 lines a second; and make
+the region do one grid query for each of five invented handles a second. It cannot reach beyond what its border allows, address another region than this one, be heard in a region it is not next to, move or change anything
+but a line of chat, or make the region allocate more than a body of 16 KiB and a message in flight. It can still name any avatar as the speaker: a region is trusted to say who is speaking, as it is for a crossing's
+`/agent/` call.
+
+**Nothing of a message is logged**: no text, no name, no id (AGENTS.md rule 14). A refusal is a status and a fixed word; the metrics count, by region, the lines relayed out, relayed in and dropped
+([metrics.md](metrics.md)); the debug log says, **once for each 60-second silence of each region and neighbour** (not once for all time), that a neighbour has no relay and for how long it is left alone, with handles and numbers; and each region says **once at start** at information level, when no `[Network] grid_send_key` is set, that chat is not sent to or taken from other processes.
+
+**Not private.** Until a per-parcel setting exists (a later 10.x), **a land holder cannot stop chat leaving a parcel at a region border**: a line that is in range of the border is relayed to the avatars and the scripts' listens
+on the far side, which is Second Life's default. An operator who does not want it sets `[Chat] relay_across_borders = false`.
+
+## A user who is not in a group is not a member of it
+
+Fixed: the permissions module's "is this user in the group?" question used to be answered **yes** for any user the region had no presence for (no avatar in the region: the offline owner of a script, a user
+known only by id), whether or not the groups service had that user in the group. It asked the groups service, and when the answer was "not a member", "no answer" or "no groups module" it reported a member with no
+powers, and every check that asks only for membership passed. So a **non-member could act as a group member through anything that runs as an owner who is not in the region**, which is a script owned by an avatar
+who is offline or elsewhere: on an object whose group mask allows it, **modify** it, **copy** it (duplicate) and **edit its task inventory** (add, change or remove items and scripts), read and use a **notecard in its
+task inventory**, and have the group's share of its permission flags; and on land, a **parcel set to a group** answered the group-member test for the script's owner (llSetPos-style moves onto the land and the
+parcel permission test with no power asked). A group member's powers were never granted this way (a check that asks for a power was not affected: no power is held at 0). A second copy of the flaw was in the parcel's
+scripted-return rule: for a script deeded to a group on group-owned land, `PERMISSION_RETURN_OBJECTS` was accepted from **any granter with no presence in the region**, because the check looked at the group's list of
+roles (the Owners role is always in it), not at who is in the Owners role. Both now ask the groups service about that user and fail closed: not in the group, no answer, or no groups module is "not a member", and the "no
+group" id is a group nobody is in. A user the region does have is answered from the viewer's own group list as before, and a member who has not made the group active is handled as before. **Every earlier release has
+the flaw.** It needed a group-shared object (a group set on the object and a group mask that allows the action) or group-set land, and a script run as an owner the region had no avatar for; it gave no power a
+group role grants (return, eject, land edit). An operator who suspects abuse looks for objects whose group is set and whose content changed while the owner of the changing script was not in the group; the region keeps
+no record of that.
+
+## What this does not do
+
+No server-side secret (pepper); no change to the viewer protocol; no change to the web-login key (`WebLoginKey`); no throttling of the
+HTML web-login form or of the (unused) LLSD login. The JWT login of the old remote console and remote admin is
+removed with the rest of that code (ADR 0019); the admin API's login uses the same verifier.

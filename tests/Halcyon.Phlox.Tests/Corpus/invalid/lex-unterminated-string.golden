@@ -1,0 +1,8 @@
+== diagnostics
+info  "line 12:1 mismatched character '<EOF>' expecting '\"'"
+info  "\n"
+info  "line 12:1 no viable alternative at input '<EOF>'"
+info  "\n"
+error "2 syntax error(s)"
+== script
+none

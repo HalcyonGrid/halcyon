@@ -1,0 +1,4 @@
+== diagnostics
+error "line 5:8 Undefined state nowhere(*)"
+== script
+none

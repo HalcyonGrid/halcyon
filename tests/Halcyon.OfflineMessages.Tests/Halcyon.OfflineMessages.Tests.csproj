@@ -1,0 +1,30 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <!--
+    The offline message service's own tests (brief 37): its settings and its wire contract, in process on a free port, with no
+    database. The contract-test scaffolding is the service host's, compiled in (docs/service-host.md). The service against MySQL
+    (stage 2) and with a real simulator (stage 3) is in tests/Halcyon.IntegrationTests and tests/Halcyon.ViewerTests.
+  -->
+  <PropertyGroup>
+    <IsTestProject>true</IsTestProject>
+    <RootNamespace>Halcyon.OfflineMessages.Tests</RootNamespace>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <Compile Include="../Halcyon.ServiceHost.Tests/Contract/*.cs" Link="Contract/%(Filename)%(Extension)" />
+    <!-- The real-process half of the contract (ServiceProcessContractTests) starts the built executable with this. -->
+    <Compile Include="../Halcyon.IntegrationTests/ChildProcess.cs" Link="Shared/ChildProcess.cs" />
+    <Compile Include="../Halcyon.IntegrationTests/OutputBuffer.cs" Link="Shared/OutputBuffer.cs" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <ProjectReference Include="../../src/Halcyon.OfflineMessages/Halcyon.OfflineMessages.csproj" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <PackageReference Include="Microsoft.NET.Test.Sdk" />
+    <PackageReference Include="NUnit" />
+    <PackageReference Include="NUnit3TestAdapter" />
+  </ItemGroup>
+
+</Project>

@@ -1,0 +1,30 @@
+{
+  "name": "tp-short",
+  "purpose": "A short teleport inside one region (a few hundred metres): the order and timing of what the region sends around a local teleport (the teleport start and progress messages that travel on UDP, the agent movement, the object and animation updates at the landing), and the new origin the own avatar's positions start from.",
+  "grids": ["halcyon", "sl"],
+  "duration_seconds": 40,
+  "cache": "warm",
+  "second_avatar": false,
+  "leaves_test_space": true,
+  "space": null,
+  "course": [],
+  "viewer_settings": {},
+  "prerequisites": [
+    "A landmark, or a spot on the world map, in the same region a few hundred metres from the start point, on both grids; note which one you used in the run notes.",
+    "Logged in and standing at the start point with the world loaded. Teleports are started deliberately and leave the test space for this scenario only."
+  ],
+  "steps": [
+    { "op": "mark", "name": "tp-go" },
+    { "op": "hand", "text": "Teleport to the landmark now (world map or the landmark in your inventory). When you have arrived and the avatar stands in the new place, type /wire next.", "timeout_seconds": 120 },
+    { "op": "mark", "name": "tp-arrived" },
+    { "op": "wait", "seconds": 10 },
+    { "op": "mark", "name": "tp-end" }
+  ],
+  "manual": [
+    "Stand at the start point. Start the capture.",
+    "Type /7041 mark tp-go, then teleport to the landmark in the same region.",
+    "When you have arrived and the avatar stands in the new place, type /7041 mark tp-arrived and wait 10 seconds without moving.",
+    "Type /7041 mark tp-end, then stop the capture."
+  ],
+  "look_at": ["Sequence", "Messages", "Timing", "Own avatar"]
+}

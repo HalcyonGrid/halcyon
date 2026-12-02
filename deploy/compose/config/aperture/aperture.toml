@@ -1,0 +1,16 @@
+# Aperture of the test grid (docs/aperture/README.md). The admin token and the WHIP password come from the
+# environment (HALCYON__SERVER__ADMINTOKEN, HALCYON__ASSETWHIP1__PASSWORD), so neither is in this file.
+
+[Server]
+Address = "*"
+Port = 8000
+
+[AssetsRead]
+# CachePath, where the assets read from WHIP are kept, is HALCYON__ASSETSREAD__CACHEPATH in compose.yaml: it is under /data,
+# the one writable volume, and a path of the container does not belong in a file the developer grid also runs on the host.
+Servers = "AssetWHIP1"
+
+[AssetWHIP1]
+Type = "WHIP"
+Host = "whip"
+Port = 32700

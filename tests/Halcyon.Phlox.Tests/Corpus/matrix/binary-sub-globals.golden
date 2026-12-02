@@ -1,0 +1,105 @@
+== diagnostics
+== assembly
+.globals 12
+.statedef default
+iconst 3
+gstore 0
+iconst 3
+gstore 1
+iconst 3
+gstore 2
+fconst 2.5
+gstore 3
+fconst 2.5
+gstore 4
+iconst 3
+gstore 5
+fconst 2.5
+gstore 6
+fconst 2.5
+gstore 7
+vconst <1.0,2.0,3.0>
+gstore 8
+vconst <1.0,2.0,3.0>
+gstore 9
+rconst <0.0,0.0,0.0,1.0>
+gstore 10
+rconst <0.0,0.0,0.0,1.0>
+gstore 11
+halt
+.def f0: args=0, locals=0
+gload 0
+gload 1
+isub
+scast
+syscall llOwnerSay()
+ret
+.def f1: args=0, locals=0
+gload 2
+fcast
+gload 3
+fsub
+scast
+syscall llOwnerSay()
+ret
+.def f2: args=0, locals=0
+gload 4
+gload 5
+fcast
+fsub
+scast
+syscall llOwnerSay()
+ret
+.def f3: args=0, locals=0
+gload 6
+gload 7
+fsub
+scast
+syscall llOwnerSay()
+ret
+.def f4: args=0, locals=0
+gload 8
+gload 9
+vsub
+scast
+syscall llOwnerSay()
+ret
+.def f5: args=0, locals=0
+gload 10
+gload 11
+rsub
+scast
+syscall llOwnerSay()
+ret
+.evt default/state_entry: args=0, locals=0
+call f0()
+call f1()
+call f2()
+call f3()
+call f4()
+call f5()
+ret
+== script
+version 1
+globals 12
+const 0 float 2.5(40200000)
+const 1 vector 1(3f800000) 2(40000000) 3(40400000)
+const 2 rotation 0(00000000) 0(00000000) 0(00000000) 1(3f800000)
+const 3 function name=f0 args=0 locals=0 address=121
+const 4 function name=f1 args=0 locals=0 address=139
+const 5 function name=f2 args=0 locals=0 address=158
+const 6 function name=f3 args=0 locals=0 address=177
+const 7 function name=f4 args=0 locals=0 address=195
+const 8 function name=f5 args=0 locals=0 address=213
+event state=0 name=state_entry type=29 args=0 locals=0 address=231
+bytecode 262
+  0900000003070000000009000000030700000001090000000307000000020a00
+  00000007000000030a000000000700000004090000000307000000050a000000
+  0007000000060a0000000007000000070c0000000107000000080c0000000107
+  000000090d00000002070000000a0d00000002070000000b5f05000000000500
+  00000110625e000001215d05000000026105000000033c625e000001215d0500
+  0000040500000005613c625e000001215d050000000605000000073c625e0000
+  01215d0500000008050000000947625e000001215d050000000a050000000b50
+  625e000001215d5c000000035c000000045c000000055c000000065c00000007
+  5c000000085d
+protobuf 406 sha256 d9ee0316f99060d160018d4ace5c9d7ddc3920c692c2e91c40b7a2ece0ea8378

@@ -1,0 +1,6 @@
+== diagnostics
+error "line 3:4 In call of function llSay(): "
+error "line 3:10 Parameter channel, expected integer got string"
+error "line 3:18 Parameter msg, expected string got integer"
+== script
+none

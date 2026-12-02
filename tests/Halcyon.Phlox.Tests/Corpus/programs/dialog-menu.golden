@@ -1,0 +1,311 @@
+== diagnostics
+== assembly
+.globals 6
+.statedef default
+iconst 9
+gstore 0
+iinit.g 1
+iinit.g 2
+iinit.g 3
+sconst "00000000-0000-0000-0000-000000000000"
+gstore 4
+linit.g 5
+halt
+.def buttons: args=1, locals=4
+buildlist 0
+store 1
+load 0
+gload 0
+imul
+store 2
+load 2
+gload 0
+iadd
+iconst 1
+isub
+store 3
+gload 5
+syscall llGetListLength()
+store 4
+load 3
+load 4
+igte
+brf if_else_1
+load 4
+iconst 1
+isub
+store 3
+jmp if_end_0
+if_else_1:
+if_end_0:
+load 2
+iconst 0
+igt
+brf if_else_3
+load 1
+sconst "<< Prev"
+buildlist 1
+list.append
+store 1
+jmp if_end_2
+if_else_3:
+if_end_2:
+load 1
+gload 5
+load 2
+load 3
+syscall llList2List()
+list.append
+store 1
+load 3
+load 4
+iconst 1
+isub
+ilt
+brf if_else_5
+load 1
+sconst "Next >>"
+buildlist 1
+list.append
+store 1
+jmp if_end_4
+if_else_5:
+if_end_4:
+load 1
+ret
+ret
+.def closeMenu: args=0, locals=0
+gload 2
+brf if_else_7
+gload 2
+syscall llListenRemove()
+jmp if_end_6
+if_else_7:
+if_end_6:
+iconst 0
+gstore 2
+sconst "00000000-0000-0000-0000-000000000000"
+gstore 4
+fconst 0.0
+syscall llSetTimerEvent()
+ret
+.def openMenu: args=1, locals=0
+call closeMenu()
+load 0
+gstore 4
+iconst -1
+fconst 1000000.0
+syscall llFrand()
+icast
+isub
+gstore 1
+gload 1
+sconst ""
+load 0
+sconst ""
+syscall llListen()
+gstore 2
+load 0
+sconst "Page "
+gload 3
+iconst 1
+iadd
+scast
+sconcat
+sconst ": choose an item"
+sconcat
+gload 3
+call buttons()
+gload 1
+syscall llDialog()
+fconst 60.0
+syscall llSetTimerEvent()
+ret
+.def refresh: args=0, locals=3
+buildlist 0
+gstore 5
+iconst -1
+syscall llGetInventoryNumber()
+store 0
+iinit.l 1
+iconst 0
+store 1
+load 1
+pop
+forloop_start_10:
+load 1
+load 0
+ilt
+brf forloop_out_11
+iconst -1
+load 1
+syscall llGetInventoryName()
+store 2
+load 2
+syscall llGetScriptName()
+sneq
+brf if_else_9
+gload 5
+load 2
+iconst 0
+iconst 23
+syscall llGetSubString()
+buildlist 1
+list.append
+gstore 5
+jmp if_end_8
+if_else_9:
+if_end_8:
+ipreinc.l 1
+pop
+jmp forloop_start_10
+forloop_out_11:
+ret
+.evt default/state_entry: args=0, locals=0
+call refresh()
+ret
+.evt default/changed: args=1, locals=0
+load 0
+iconst 1
+iband
+brf if_else_13
+call refresh()
+jmp if_end_12
+if_else_13:
+if_end_12:
+load 0
+iconst 128
+iconst 1024
+ibor
+iband
+brf if_else_15
+syscall llResetScript()
+jmp if_end_14
+if_else_15:
+if_end_14:
+ret
+.evt default/touch_start: args=1, locals=0
+iconst 0
+gstore 3
+iconst 0
+syscall llDetectedKey()
+call openMenu()
+ret
+.evt default/listen: args=4, locals=1
+load 3
+sconst "Next >>"
+seq
+brf if_else_17
+ipreinc.g 3
+pop
+load 2
+call openMenu()
+ret
+jmp if_end_16
+if_else_17:
+if_end_16:
+load 3
+sconst "<< Prev"
+seq
+brf if_else_19
+ipredec.g 3
+pop
+load 2
+call openMenu()
+ret
+jmp if_end_18
+if_else_19:
+if_end_18:
+gload 5
+load 3
+buildlist 1
+syscall llListFindList()
+store 4
+load 4
+iconst -1
+ineq
+brf if_else_21
+load 2
+gload 5
+load 4
+syscall llList2String()
+syscall llGiveInventory()
+load 2
+iconst 0
+sconst "Here is "
+load 3
+sconcat
+syscall llRegionSayTo()
+jmp if_end_20
+if_else_21:
+if_end_20:
+call closeMenu()
+ret
+.evt default/timer: args=0, locals=0
+gload 4
+sconst "00000000-0000-0000-0000-000000000000"
+sneq
+brf if_else_23
+gload 4
+iconst 0
+sconst "Menu timed out."
+syscall llRegionSayTo()
+jmp if_end_22
+if_else_23:
+if_end_22:
+call closeMenu()
+ret
+== script
+version 1
+globals 6
+const 0 string "00000000-0000-0000-0000-000000000000"
+const 1 function name=buttons args=1 locals=4 address=41
+const 2 string "<< Prev"
+const 3 string "Next >>"
+const 4 function name=closeMenu args=0 locals=0 address=269
+const 5 float 0(00000000)
+const 6 function name=openMenu args=1 locals=0 address=325
+const 7 float 1000000(49742400)
+const 8 string ""
+const 9 string "Page "
+const 10 string ": choose an item"
+const 11 float 60(42700000)
+const 12 function name=refresh args=0 locals=3 address=452
+const 13 string "Here is "
+const 14 string "Menu timed out."
+event state=0 name=state_entry type=29 args=0 locals=0 address=603
+event state=0 name=changed type=4 args=1 locals=0 address=609
+event state=0 name=touch_start type=33 args=1 locals=0 address=668
+event state=0 name=listen type=17 args=4 locals=1 address=694
+event state=0 name=timer type=31 args=0 locals=0 address=873
+bytecode 920
+  090000000907000000007400000001740000000274000000030b000000000700
+  00000479000000055f6800000000030000000101000000000500000000110300
+  000002010000000205000000000f090000000110030000000305000000055e00
+  0000b9030000000401000000030100000004386b0000008d0100000004090000
+  00011003000000035b0000008d01000000020900000000366b000000b7010000
+  00010b0000000268000000015a03000000015b000000b7010000000105000000
+  05010000000201000000035e000000c05a030000000101000000030100000004
+  090000000110356b0000010601000000010b0000000368000000015a03000000
+  015b0000010601000000015d5d05000000026b0000012605000000025e000000
+  1b5b00000126090000000007000000020b0000000007000000040a000000055e
+  0000006b5d5c000000040100000000070000000409ffffffff0a000000075e00
+  0000086010070000000105000000010b0000000801000000000b000000085e00
+  000019070000000201000000000b00000009050000000309000000010f624c0b
+  0000000a4c05000000035c0000000105000000015e000000f60a0000000b5e00
+  00006b5d6800000000070000000509ffffffff5e0000009203000000007a0000
+  00010900000000030000000101000000015801000000010100000000356b0000
+  025a09ffffffff01000000015e00000093030000000201000000025e000000a7
+  4e6b0000024f05000000050100000002090000000009000000175e0000005e68
+  000000015a07000000055b0000024f1900000001585b000001f25d5c0000000c
+  5d01000000000900000001156b0000027b5c0000000c5b0000027b0100000000
+  0900000080090000040014156b0000029b5e000000a35b0000029b5d09000000
+  00070000000309000000005e000000205c000000065d01000000030b00000003
+  4d6b000002dc1d000000035801000000025c000000065d5b000002dc01000000
+  030b000000024d6b000003021f000000035801000000025c000000065d5b0000
+  03020500000005010000000368000000015e000000c903000000040100000004
+  09ffffffff3a6b000003630100000002050000000501000000045e000000bc5e
+  00000096010000000209000000000b0000000d01000000034c5e000001805b00
+  0003635c000000045d05000000040b000000004e6b0000039205000000040900
+  0000000b0000000e5e000001805b000003925c000000045d
+protobuf 1243 sha256 ab5653d8959ef3866943ae3711cd6b2904dcdec968f9fcc663fe1018107a8310

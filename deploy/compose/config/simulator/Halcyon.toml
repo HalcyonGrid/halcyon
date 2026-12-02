@@ -1,0 +1,31 @@
+# The simulator in the test grid (docs/configuration.md). The sample that ships in the image
+# (Halcyon.sample.toml) is the master file under this one, so everything not named here has its documented
+# default. The things that differ between the regions, and every secret, are HALCYON__SECTION__KEY variables
+# set in compose.yaml. The region itself is the file in /config/Regions.
+#
+# The user server reads this file too, for [Inventory] and [GridInfo].
+
+[Startup]
+# Aperture is mandatory: its token comes from HALCYON__STARTUP__APERTURE_SERVER_CAPS_TOKEN (compose.yaml),
+# and it listens on aperture_server_port, 8000 by default.
+
+[Network]
+# The grid servers are on 127.0.0.1: every Halcyon process of the grid shares one network namespace,
+# as the processes of one machine would (see compose.yaml).
+grid_server_url = "http://127.0.0.1:8001"
+user_server_url = "http://127.0.0.1:8002"
+messaging_server_url = "http://127.0.0.1:8006"
+
+# The user server reads this section (inventory storage is MySQL, the only kind); nothing to set.
+[Inventory]
+
+# What get_grid_info tells a viewer the grid is called: the viewer labels the grid with gridname (with the login address
+# when there is none). The grid pages and llGetEnv read them too.
+[GridInfo]
+gridname = "Halcyon Test Grid"
+gridnick = "halcyon-test"
+
+# The symbol shown beside amounts: the regions' messages and what they announce to the viewer. The user server's
+# currency_symbol (UserServer_Config.xml, the login screen) must say the same.
+[Economy]
+CurrencySymbol = "hal$"

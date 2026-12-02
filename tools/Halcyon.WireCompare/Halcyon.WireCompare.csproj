@@ -1,0 +1,29 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <!--
+    halcyon-wire (ADR 0041, handoff brief 51; docs/wire-comparison.md): reads a packet capture the owner took at the viewer, decodes the LLUDP
+    traffic and reduces it to a signature that holds no credential, name, text, id or absolute position, and is not location-anonymous (a closed schema: message names, counts, sizes, timings, aliased
+    ids, numbers only where a reviewed allowlist says). Stage A holds the capture reader, the LLUDP layer, the reducer, `show` and the capture helper. A console tool for the owner's own
+    machine: not packed, not in the release archives, no change to any Halcyon process. The capture formats are small, so the pcap and pcapng
+    reader is written here; the only dependency is LibreMetaverse's packet classes, which the region decodes with too.
+  -->
+  <PropertyGroup>
+    <OutputType>Exe</OutputType>
+    <AssemblyName>halcyon-wire</AssemblyName>
+    <RootNamespace>Halcyon.WireCompare</RootNamespace>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <PackageReference Include="LibreMetaverse" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <!-- The scenario kit (docs/wire-comparison.md): the files are embedded, so "halcyon-wire scenario" finds them wherever the tool runs and never opens a path of the user's. -->
+    <EmbeddedResource Include="scenarios\*.json" LogicalName="scenarios/%(Filename)%(Extension)" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <InternalsVisibleTo Include="Halcyon.WireCompare.Tests" />
+  </ItemGroup>
+
+</Project>

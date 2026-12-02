@@ -1,0 +1,28 @@
+== diagnostics
+== assembly
+.globals 1
+.statedef default
+vinit.g 0
+halt
+.def func: args=0, locals=1
+iconst 1
+fcast
+iconst 1
+fcast
+iconst 1
+fcast
+buildvec
+gstore 0
+vinit.l 0
+ret
+.evt default/state_entry: args=0, locals=0
+ret
+== script
+version 1
+globals 1
+const 0 function name=func args=0 locals=1 address=6
+event state=0 name=state_entry type=29 args=0 locals=0 address=36
+bytecode 37
+  76000000005f0900000001610900000001610900000001616607000000007c00
+  0000005d5d
+protobuf 78 sha256 3b8b655c05c286c83187413d0c8d27c073a6dcd9ab903f20c0a2dd772641b02e

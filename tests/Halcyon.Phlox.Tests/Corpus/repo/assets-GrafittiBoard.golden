@@ -1,0 +1,4 @@
+== diagnostics
+error "line 41:4 Call to undefined function osSetDynamicTextureData()"
+== script
+none

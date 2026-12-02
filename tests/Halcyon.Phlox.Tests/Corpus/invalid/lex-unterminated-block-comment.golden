@@ -1,0 +1,6 @@
+== diagnostics
+info  "line 8:1 mismatched character '<EOF>' expecting '*'"
+info  "\n"
+error "1 syntax error(s)"
+== script
+none

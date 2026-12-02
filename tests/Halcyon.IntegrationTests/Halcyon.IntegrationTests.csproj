@@ -1,0 +1,92 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <!--
+    Tests that need real dependencies, started in containers by Testcontainers.
+    Everything here is in the NUnit category "Integration"; `mise run test` filters it out,
+    `mise run test:integration` runs only it. Docker must be available.
+  -->
+  <PropertyGroup>
+    <IsTestProject>true</IsTestProject>
+    <RootNamespace>Halcyon.IntegrationTests</RootNamespace>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <ProjectReference Include="../../src/Halcyon.Framework/Halcyon.Framework.csproj" />
+    <ProjectReference Include="../../src/Halcyon.Phlox/Halcyon.Phlox.csproj" />
+    <ProjectReference Include="../../src/Halcyon.Region/Halcyon.Region.csproj" />
+    <ProjectReference Include="../Halcyon.Testing/Halcyon.Testing.csproj" />
+    <!-- The login's source of grants (AdminApiHosting.GrantsFrom) is run against a real MySQL. -->
+    <ProjectReference Include="../../src/Halcyon.AdminApi/Halcyon.AdminApi.csproj" />
+    <ProjectReference Include="../../tools/Halcyon.Admin/Halcyon.Admin.csproj" />
+    <!-- The schema loader is used as code, and the tool is started as a child process. -->
+    <ProjectReference Include="../../tools/Halcyon.Database/Halcyon.Database.csproj" />
+    <ProjectReference Include="../../tools/Halcyon.GridInit/Halcyon.GridInit.csproj" />
+    <!-- Built first so the boot test can start it; not referenced as code. -->
+    <ProjectReference Include="../../src/Halcyon/Halcyon.csproj" ReferenceOutputAssembly="false" />
+    <!-- Built first so the Aperture test can start it; not referenced as code. -->
+    <ProjectReference Include="../../src/Halcyon.Aperture/Halcyon.Aperture.csproj" ReferenceOutputAssembly="false" />
+    <!-- Built first so the grid-mode test can start them; not referenced as code. -->
+    <ProjectReference Include="../../src/Halcyon.UserServer/Halcyon.UserServer.csproj" ReferenceOutputAssembly="false" />
+    <ProjectReference Include="../../src/Halcyon.GridServer/Halcyon.GridServer.csproj" ReferenceOutputAssembly="false" />
+    <ProjectReference Include="../../src/Halcyon.MessagingServer/Halcyon.MessagingServer.csproj" ReferenceOutputAssembly="false" />
+    <!-- Built first so the scaling tests can start two copies of it; not referenced as code. -->
+    <ProjectReference Include="../../src/Halcyon.InventoryServer/Halcyon.InventoryServer.csproj" ReferenceOutputAssembly="false" />
+    <!-- The offline message service: referenced as code (its store, its settings and the service itself run in process against the shared MySQL)
+         and started as a process by the scaling test. -->
+    <ProjectReference Include="../../src/Halcyon.OfflineMessages/Halcyon.OfflineMessages.csproj" />
+    <!-- The grid pages process: referenced as code (its definition runs in process against the shared MySQL for the counts and the region list). -->
+    <ProjectReference Include="../../src/Halcyon.GridPages/Halcyon.GridPages.csproj" />
+    <!-- The instant-message bridge: referenced as code (its MySQL access, ImStore, runs against the shared MySQL). -->
+    <ProjectReference Include="../../src/Halcyon.ImBridge/Halcyon.ImBridge.csproj" />
+    <!-- Built first so the Phlox container test can copy it into a container; not referenced as code. -->
+    <ProjectReference Include="../../tools/Halcyon.Phlox.CompilerRunner/Halcyon.Phlox.CompilerRunner.csproj" ReferenceOutputAssembly="false" />
+  </ItemGroup>
+
+  <!-- The service host's contract-test scaffolding that a service's own tests use (docs/service-host.md): the golden-shape assertion and the log capture. -->
+  <ItemGroup>
+    <Compile Include="../Halcyon.ServiceHost.Tests/Contract/GoldenJson.cs" Link="Shared/GoldenJson.cs" />
+    <Compile Include="../Halcyon.ServiceHost.Tests/Contract/LogCapture.cs" Link="Shared/LogCapture.cs" />
+  </ItemGroup>
+
+  <!-- The instant-message bridge's stand-ins for the grid (user server, grid server, a region) and the XMPP server's invite API, so two copies of the bridge can be run in process against the real MySQL (ImPairingDatabaseTests). -->
+  <ItemGroup>
+    <Compile Include="../Halcyon.ImBridge.Tests/FakeGrid.cs" Link="Shared/ImBridge/FakeGrid.cs" />
+    <Compile Include="../Halcyon.ImBridge.Tests/FakeInviteApi.cs" Link="Shared/ImBridge/FakeInviteApi.cs" />
+  </ItemGroup>
+
+  <!-- The inventory service's membership lookup (brief 38 stage 4): one small class over the framework's data layer, run here against the real MySQL
+       (the service project is built first and not referenced as code, because its Program is an executable's). -->
+  <ItemGroup>
+    <Compile Include="../../src/Halcyon.InventoryServer/GroupMembership.cs" Link="Shared/InventoryServer/GroupMembership.cs" />
+  </ItemGroup>
+
+  <!-- The viewer tests' balancer stand-in, used here for the offline message service's two copies. -->
+  <ItemGroup>
+    <Compile Include="../Halcyon.ViewerTests/RoundRobinProxy.cs" Link="Shared/RoundRobinProxy.cs" />
+  </ItemGroup>
+
+  <!-- The WHIP server image sources are shared with Chattel's own integration tests, so the image is built once. -->
+  <ItemGroup>
+    <None Include="../Chattel.IntegrationTests/Whip/**" Link="whip/%(Filename)%(Extension)" CopyToOutputDirectory="PreserveNewest" />
+  </ItemGroup>
+
+  <!-- What website-toolkit tooling depends on (see docs/compatibility.md). -->
+  <ItemGroup>
+    <None Include="OperatorTooling/SchemaContract.tsv" CopyToOutputDirectory="PreserveNewest" />
+  </ItemGroup>
+
+  <!-- Brief 42: every character column and what it holds, and the two schema dumps as they were before resident text became utf8mb4. -->
+  <ItemGroup>
+    <None Include="TextColumns.tsv" CopyToOutputDirectory="PreserveNewest" />
+    <None Include="Fixtures/*.sql" CopyToOutputDirectory="PreserveNewest" LinkBase="" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <PackageReference Include="Microsoft.NET.Test.Sdk" />
+    <PackageReference Include="NUnit" />
+    <PackageReference Include="NUnit3TestAdapter" />
+    <PackageReference Include="Testcontainers" />
+    <PackageReference Include="Testcontainers.MySql" />
+  </ItemGroup>
+
+</Project>

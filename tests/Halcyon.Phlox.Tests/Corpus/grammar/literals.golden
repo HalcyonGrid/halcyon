@@ -1,0 +1,202 @@
+== diagnostics
+== assembly
+.globals 14
+.statedef default
+iconst 0
+iconst 1
+iconst 42
+iconst 2147483647
+iconst -2147483648
+iconst 0x0
+iconst 0x7fffffff
+iconst 0xFFFFFFFF
+iconst 0xDeadBeef
+iconst 0x10
+iconst 007
+iconst -0x10
+buildlist 12
+gstore 0
+fconst 0.0
+fconst 1.0
+fconst 1.0
+fconst 0.5
+fconst 0.5
+fconst 2.5
+fconst 1500.0
+fconst 1500.0
+fconst 1500.0
+fconst 0.0015
+fconst 1000.0
+fconst 0.001
+fconst 1000.0
+fconst 340282300000000000000000000000000000000.0
+fconst 0.0
+fconst 0.0
+fconst 0.1
+fconst 0.2
+fconst 0.3
+fconst 123456800.0
+fconst 1.234568
+fconst -0.0
+fconst -1.5
+fconst -0.5
+fconst -1000.0
+fconst 100000000000000000000.0
+buildlist 26
+gstore 1
+sconst "tab\tnewline\nquote\"backslash\\end"
+gstore 2
+sconst ""
+gstore 3
+sconst "   "
+gstore 4
+sconst "héllo wörld ✓ 日本"
+gstore 5
+sconst "line one
+line two"
+gstore 6
+sconst "\"\""
+gstore 7
+sconst "\\\\"
+gstore 8
+sconst "a	b"
+gstore 9
+fconst 1.5
+fconst -2.5
+fconst 300.0
+buildvec
+gstore 10
+iconst 1
+fcast
+fconst 2.5
+iconst -3
+fcast
+buildvec
+gstore 11
+fconst 0.5
+fconst -0.5
+fconst 0.015
+fconst 1.0
+buildrot
+gstore 12
+iconst 1
+fcast
+iconst 0
+fcast
+iconst 0
+fcast
+iconst -1
+fcast
+buildrot
+gstore 13
+halt
+.evt default/state_entry: args=0, locals=2
+iconst -1
+store 0
+iconst -0
+store 0
+iconst 0xabcdef
+store 0
+fconst -1.0
+store 1
+fconst -0.0
+store 1
+fconst 10000000000.0
+store 1
+gload 0
+syscall llList2CSV()
+gload 1
+syscall llList2CSV()
+sconcat
+gload 2
+sconcat
+gload 3
+sconcat
+gload 4
+sconcat
+gload 5
+sconcat
+gload 6
+sconcat
+gload 7
+sconcat
+gload 8
+sconcat
+gload 9
+sconcat
+gload 10
+scast
+sconcat
+gload 11
+scast
+sconcat
+gload 12
+scast
+sconcat
+gload 13
+scast
+sconcat
+load 0
+scast
+sconcat
+load 1
+scast
+sconcat
+syscall llOwnerSay()
+ret
+== script
+version 1
+globals 14
+const 0 float 0(00000000)
+const 1 float 1(3f800000)
+const 2 float 0.5(3f000000)
+const 3 float 2.5(40200000)
+const 4 float 1500(44bb8000)
+const 5 float 0.0015(3ac49ba6)
+const 6 float 1000(447a0000)
+const 7 float 0.001(3a83126f)
+const 8 float 3.402823E+38(7f7ffffd)
+const 9 float 0.1(3dcccccd)
+const 10 float 0.2(3e4ccccd)
+const 11 float 0.3(3e99999a)
+const 12 float 123456800(4ceb79a4)
+const 13 float 1.234568(3f9e0653)
+const 14 float -1.5(bfc00000)
+const 15 float -0.5(bf000000)
+const 16 float -1000(c47a0000)
+const 17 float 1E+20(60ad78ec)
+const 18 string "tab    newline\nquote\"backslash\\end"
+const 19 string ""
+const 20 string "   "
+const 21 string "h\u00e9llo w\u00f6rld \u2713 \u65e5\u672c"
+const 22 string "line one\nline two"
+const 23 string "\"\""
+const 24 string "\\\\"
+const 25 string "a\tb"
+const 26 float 1.5(3fc00000)
+const 27 float -2.5(c0200000)
+const 28 float 300(43960000)
+const 29 float 0.015(3c75c28f)
+const 30 float -1(bf800000)
+const 31 float 1E+10(501502f9)
+event state=0 name=state_entry type=29 args=0 locals=2 address=391
+bytecode 568
+  09000000000900000001090000002a097fffffff09800000000900000000097f
+  ffffff09ffffffff09deadbeef0900000010090000000709fffffff068000000
+  0c07000000000a000000000a000000010a000000010a000000020a000000020a
+  000000030a000000040a000000040a000000040a000000050a000000060a0000
+  00070a000000060a000000080a000000000a000000000a000000090a0000000a
+  0a0000000b0a0000000c0a0000000d0a000000000a0000000e0a0000000f0a00
+  0000100a00000011680000001a07000000010b0000001207000000020b000000
+  1307000000030b0000001407000000040b0000001507000000050b0000001607
+  000000060b0000001707000000070b0000001807000000080b00000019070000
+  00090a0000001a0a0000001b0a0000001c66070000000a0900000001610a0000
+  000309fffffffd6166070000000b0a000000020a0000000f0a0000001d0a0000
+  000167070000000c09000000016109000000006109000000006109ffffffff61
+  67070000000d5f09ffffffff0300000000090000000003000000000900abcdef
+  03000000000a0000001e03000000010a0000000003000000010a0000001f0300
+  00000105000000005e000000c305000000015e000000c34c05000000024c0500
+  0000034c05000000044c05000000054c05000000064c05000000074c05000000
+  084c05000000094c050000000a624c050000000b624c050000000c624c050000
+  000d624c0100000000624c0100000001624c5e000001215d
+protobuf 884 sha256 e5153fcd69013bb25571a01492072f4b6b51ef6cdb4d5378cce7a448a033bb60

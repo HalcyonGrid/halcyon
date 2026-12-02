@@ -1,0 +1,30 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <!--
+    The inventory service (ADR inventory/0002): a stateless grid process that serves the viewer's inventory
+    capabilities from the inventory database the regions and the user server also write. Viewers reach it through
+    capability URLs the region hands out (port 8004); the regions register those capabilities on the internal port
+    (8005), which also answers the health endpoints. Depends on Halcyon.Framework and Halcyon.SharedStore (ADR 0034: the
+    registrations are in the grid's shared store when it has one), never on Halcyon.Region.
+  -->
+  <PropertyGroup>
+    <OutputType>Exe</OutputType>
+    <AssemblyName>Halcyon.InventoryServer</AssemblyName>
+    <RootNamespace>Halcyon.InventoryServer</RootNamespace>
+    <Description>Serves the viewer's inventory capabilities over HTTP, from the grid's inventory database.</Description>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <FrameworkReference Include="Microsoft.AspNetCore.App" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <ProjectReference Include="../Halcyon.Framework/Halcyon.Framework.csproj" />
+    <ProjectReference Include="../Halcyon.SharedStore/Halcyon.SharedStore.csproj" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <InternalsVisibleTo Include="Halcyon.InventoryServer.Tests" />
+  </ItemGroup>
+
+</Project>

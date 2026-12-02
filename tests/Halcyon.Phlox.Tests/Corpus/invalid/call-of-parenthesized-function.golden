@@ -1,0 +1,5 @@
+== diagnostics
+error "line 6:17 Undefined symbol 'g'"
+error "line 6:16 Only a function can be called, not (g)"
+== script
+none

@@ -1,0 +1,4 @@
+== diagnostics
+error "line 1:8 a and \"x\" have incompatible types in integer a = \"x\";"
+== script
+none

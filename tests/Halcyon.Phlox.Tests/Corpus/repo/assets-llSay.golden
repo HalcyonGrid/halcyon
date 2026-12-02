@@ -1,0 +1,18 @@
+== diagnostics
+== assembly
+.globals 0
+.statedef default
+halt
+.evt default/state_entry: args=0, locals=0
+iconst 0
+sconst "This is an incredibly useless program."
+syscall llSay()
+ret
+== script
+version 1
+globals 0
+const 0 string "This is an incredibly useless program."
+event state=0 name=state_entry type=29 args=0 locals=0 address=1
+bytecode 17
+  5f09000000000b000000005e000000175d
+protobuf 84 sha256 950e28d526094ee6f44dc69a75970117c593c92f380a862d3b709b48baf91428

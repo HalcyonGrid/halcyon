@@ -1,0 +1,31 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <!--
+    The simulator executable's start-up code that can be tested without starting a simulator:
+    reading configuration from the command line and ini files. No containers needed.
+  -->
+  <PropertyGroup>
+    <IsTestProject>true</IsTestProject>
+    <RootNamespace>Halcyon.Simulator.Tests</RootNamespace>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <ProjectReference Include="../../src/Halcyon/Halcyon.csproj" />
+    <!-- The shared scene stand-ins, for the metrics cardinality test (two regions in one process). -->
+    <ProjectReference Include="../Halcyon.Testing/Halcyon.Testing.csproj" />
+    <!-- The map lab's region 01 (handoff brief 107): an archive with no objects, to seed with, so that the marker alone stops the second load. -->
+    <ProjectReference Include="../../tools/Halcyon.SeedBuilder/Halcyon.SeedBuilder.csproj" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <PackageReference Include="Microsoft.NET.Test.Sdk" />
+    <PackageReference Include="NUnit" />
+    <PackageReference Include="NUnit3TestAdapter" />
+  </ItemGroup>
+
+  <!-- Removes the temporary directories the shared scene helpers made (TestTemp) when the assembly's tests are done. -->
+  <ItemGroup>
+    <Compile Include="../Halcyon.Testing/SetUp/TestTempSetUp.cs" Link="Shared/TestTempSetUp.cs" />
+  </ItemGroup>
+
+</Project>

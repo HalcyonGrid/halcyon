@@ -1,0 +1,202 @@
+== diagnostics
+== assembly
+.globals 4
+.statedef default
+vinit.g 0
+vinit.g 1
+vinit.g 2
+iinit.g 3
+halt
+.evt default/state_entry: args=0, locals=0
+iconst 0
+sconst "Hello, Avatar! Touch to launch me straight up."
+syscall llSay()
+iconst 1
+iconst 1
+syscall llSetStatus()
+iconst 0
+fcast
+iconst 0
+fcast
+iconst 0
+fcast
+buildvec
+gstore 0
+ret
+.evt default/touch_start: args=1, locals=2
+syscall llGetPos()
+gstore 0
+gload 0
+gstore 1
+iconst 0
+fcast
+iconst 0
+fcast
+iconst 0
+fcast
+buildvec
+gstore 2
+iconst 0
+gstore 3
+vconst <1.0,0.0,0.0>
+iconst -1
+syscall llSetColor()
+syscall llGetMass()
+store 1
+fconst 10.2
+load 1
+fmul
+store 2
+fconst 0.0
+fconst 0.0
+load 2
+buildvec
+iconst 0
+syscall llSetForce()
+iconst 0
+sconst "Force of "
+load 2
+scast
+sconcat
+sconst " being applied."
+sconcat
+syscall llSay()
+iconst 1
+fcast
+syscall llSetTimerEvent()
+ret
+.evt default/timer: args=0, locals=2
+ipostinc.g 3
+pop
+syscall llGetPos()
+gstore 1
+gload 1
+gload 0
+vsub
+syscall llVecMag()
+store 0
+load 0
+fconst 30.0
+fgt
+syscall llGetForce()
+vconst <0.0,0.0,0.0>
+vneq
+iland
+brf if_else_1
+vconst <0.0,0.0,0.0>
+iconst 0
+syscall llSetForce()
+iconst 0
+fcast
+fconst 1.0
+iconst 0
+fcast
+buildvec
+iconst -1
+syscall llSetColor()
+iconst 0
+sconst "Force removed; object in free flight."
+syscall llSay()
+jmp if_end_0
+if_else_1:
+if_end_0:
+gload 3
+iconst 19
+igt
+brf if_else_5
+iconst 0
+fcast
+iconst 0
+fcast
+fconst 1.0
+buildvec
+iconst -1
+syscall llSetColor()
+iconst 0
+fcast
+iconst 0
+fcast
+iconst 0
+fcast
+buildvec
+iconst 0
+syscall llSetForce()
+iconst 1
+syscall llGetStatus()
+store 1
+iconst 1
+iconst 0
+syscall llSetStatus()
+while_start_2:
+syscall llGetPos()
+gload 0
+syscall llVecDist()
+fconst 0.001
+fgt
+brf while_out_3
+gload 0
+syscall llSetPos()
+jmp while_start_2
+while_out_3:
+iconst 1
+load 1
+syscall llSetStatus()
+iconst 1
+fcast
+iconst 1
+fcast
+iconst 1
+fcast
+buildvec
+iconst -1
+syscall llSetColor()
+iconst 0
+fcast
+syscall llSetTimerEvent()
+iconst 0
+sconst "Done and resetting script."
+syscall llSay()
+syscall llResetScript()
+jmp if_end_4
+if_else_5:
+if_end_4:
+ret
+== script
+version 1
+globals 4
+const 0 string "Hello, Avatar! Touch to launch me straight up."
+const 1 vector 1(3f800000) 0(00000000) 0(00000000)
+const 2 float 10.2(41233333)
+const 3 float 0(00000000)
+const 4 string "Force of "
+const 5 string " being applied."
+const 6 float 30(41f00000)
+const 7 vector 0(00000000) 0(00000000) 0(00000000)
+const 8 float 1(3f800000)
+const 9 string "Force removed; object in free flight."
+const 10 float 0.001(3a83126f)
+const 11 string "Done and resetting script."
+event state=0 name=state_entry type=29 args=0 locals=0 address=21
+event state=0 name=touch_start type=33 args=1 locals=2 address=76
+event state=0 name=timer type=31 args=0 locals=2 address=237
+bytecode 590
+  76000000007600000001760000000274000000035f09000000000b000000005e
+  00000017090000000109000000015e0000002d09000000006109000000006109
+  00000000616607000000005d5e0000003b070000000005000000000700000001
+  0900000000610900000000610900000000616607000000020900000000070000
+  00030c0000000109ffffffff5e000000315e0000006d03000000010a00000002
+  01000000013d03000000020a000000030a000000030100000002660900000000
+  5e0000004009000000000b000000040100000002624c0b000000054c5e000000
+  170900000001615e0000006b5d1e00000003585e0000003b0700000001050000
+  00010500000000475e0000000c030000000001000000000a00000006415e0000
+  00410c000000074b346b0000016d0c0000000709000000005e00000040090000
+  0000610a000000080900000000616609ffffffff5e0000003109000000000b00
+  0000095e000000175b0000016d05000000030900000013366b0000024d090000
+  0000610900000000610a000000086609ffffffff5e0000003109000000006109
+  00000000610900000000616609000000005e0000004009000000015e0000002e
+  0300000001090000000109000000005e0000002d5e0000003b05000000005e00
+  00000e0a0000000a416b000001fd05000000005e0000003a5b000001d4090000
+  000101000000015e0000002d0900000001610900000001610900000001616609
+  ffffffff5e000000310900000000615e0000006b09000000000b0000000b5e00
+  0000175e000000a35b0000024d5d
+protobuf 883 sha256 b3f2637bbbd85a645b058bfd7a4d0accb87ded9b64e72a1ca9d75fe268e4acdb

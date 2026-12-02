@@ -1,0 +1,120 @@
+== diagnostics
+== assembly
+.globals 3
+.statedef default
+kinit.g 0
+linit.g 1
+linit.g 2
+halt
+.def addGuest: args=2, locals=0
+gload 1
+load 0
+list.append
+list.key -1
+gstore 1
+gload 1
+load 1
+list.append
+gstore 1
+load 0
+gload 1
+list.prepend
+list.key 0
+gstore 1
+gload 1
+load 0
+load 1
+buildlist 2
+list.key 0
+list.append
+gstore 1
+gload 1
+load 0
+lcast
+list.key 0
+list.append
+gstore 1
+ret
+.evt default/state_entry: args=0, locals=2
+syscall llGetOwner()
+gstore 0
+sconst "00000000-0000-0000-0000-000000000000"
+store 0
+gload 0
+scast
+store 1
+gload 0
+load 1
+iconst 1
+fconst 2.5
+vconst <1.0,2.0,3.0>
+load 1
+scast
+load 0
+scast
+syscall llGetKey()
+gload 1
+iconst 0
+syscall llList2Key()
+sconst "00000000-0000-0000-0000-000000000000"
+buildlist 10
+list.key 0
+list.key 5
+list.key 7
+list.key 8
+list.key 9
+gstore 2
+load 0
+lcast
+list.key 0
+gstore 2
+buildlist 0
+gstore 2
+gload 2
+load 0
+list.append
+list.key -1
+gstore 2
+gload 2
+load 1
+list.append
+gstore 2
+gload 0
+load 1
+call addGuest()
+gload 1
+iconst 0
+syscall llGetListEntryType()
+iconst 4
+ieq
+brf if_else_1
+iconst 0
+sconst "the first guest is a key"
+syscall llSay()
+jmp if_end_0
+if_else_1:
+if_end_0:
+ret
+== script
+version 1
+globals 3
+const 0 function name=addGuest args=2 locals=0 address=16
+const 1 string "00000000-0000-0000-0000-000000000000"
+const 2 float 2.5(40200000)
+const 3 vector 1(3f800000) 2(40000000) 3(40400000)
+const 4 string "the first guest is a key"
+event state=0 name=state_entry type=29 args=0 locals=2 address=128
+bytecode 381
+  8100000000790000000179000000025f050000000101000000005a84ffffffff
+  0700000001050000000101000000015a07000000010100000000050000000159
+  8400000000070000000105000000010100000000010000000168000000028400
+  0000005a0700000001050000000101000000006584000000005a07000000015d
+  5e0000007507000000000b000000010300000000050000000062030000000105
+  00000000010000000109000000010a000000020c000000030100000001620100
+  000000625e00000079050000000109000000005e000000bd0b00000001680000
+  000a840000000084000000058400000007840000000884000000090700000002
+  0100000000658400000000070000000268000000000700000002050000000201
+  000000005a84ffffffff0700000002050000000201000000015a070000000205
+  0000000001000000015c00000000050000000109000000005e000000c2090000
+  0004396b0000017c09000000000b000000045e000000175b0000017c5d
+protobuf 524 sha256 bb6740395a95b2087b7c1c28fd8c15cc8aebdd7e522a6ea528665f40a5c31baf

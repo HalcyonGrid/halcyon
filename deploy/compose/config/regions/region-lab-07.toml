@@ -1,0 +1,22 @@
+# A region of the map lab (handoff brief 107; deploy/compose/maplab/README.md). Values that start with $ are read from the environment variable of that name.
+[Region]
+sim_UUID = "5d8a2c10-0000-4000-8000-0000000c0007"
+sim_name = "Map Lab Parcels"
+sim_location_x = "1020"
+sim_location_y = "1010"
+internal_ip_address = "0.0.0.0"
+internal_ip_port = "9008"
+allow_alternate_ports = "false"
+external_host_name = "$HALCYON_PUBLIC_HOST"
+# The estate owner of a new grid: the test account the user server makes at this UUID (config/userserver-startup-commands.txt).
+master_avatar_uuid = "5d8a2c10-0000-4000-8000-000000ac0001"
+master_avatar_first = "Test"
+master_avatar_last = "Owner"
+master_avatar_pass = "test"
+lastmap_uuid = "00000000-0000-0000-0000-000000000000"
+lastmap_refresh = "0"
+# No prim limits: the region holds 45000 prims (prim_limit, the prim COUNT) and a prim may be 256 m (max_prim_size) or, if physical, 10 m (physical_prim_max): the [Startup] defaults.
+clamp_prim_size = "false"
+region_product = "1"
+region_access = "0"
+outside_ip = "$HALCYON_REGION_IP"

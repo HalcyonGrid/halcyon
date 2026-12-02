@@ -1,0 +1,4 @@
+== diagnostics
+error "line 7:28 Symbol 'touch_start()' already defined"
+== script
+none

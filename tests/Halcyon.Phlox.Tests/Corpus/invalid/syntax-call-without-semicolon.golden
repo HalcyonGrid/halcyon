@@ -1,0 +1,6 @@
+== diagnostics
+info  "line 4:1 missing SEMI at '}'"
+info  "\n"
+error "1 syntax error(s)"
+== script
+none

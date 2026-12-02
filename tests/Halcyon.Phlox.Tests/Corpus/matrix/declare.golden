@@ -1,0 +1,147 @@
+== diagnostics
+== assembly
+.globals 0
+.statedef default
+halt
+.def f0: args=0, locals=2
+iconst 3
+store 0
+load 0
+store 1
+load 1
+scast
+syscall llOwnerSay()
+ret
+.def f1: args=0, locals=2
+iconst 3
+store 0
+load 0
+fcast
+store 1
+load 1
+scast
+syscall llOwnerSay()
+ret
+.def f2: args=0, locals=2
+fconst 2.5
+store 0
+load 0
+store 1
+load 1
+scast
+syscall llOwnerSay()
+ret
+.def f3: args=0, locals=2
+sconst "s"
+store 0
+load 0
+store 1
+load 1
+scast
+syscall llOwnerSay()
+ret
+.def f4: args=0, locals=2
+sconst "00000000-0000-0000-0000-000000000001"
+store 0
+load 0
+store 1
+load 1
+scast
+syscall llOwnerSay()
+ret
+.def f5: args=0, locals=2
+sconst "s"
+store 0
+load 0
+store 1
+load 1
+scast
+syscall llOwnerSay()
+ret
+.def f6: args=0, locals=2
+sconst "00000000-0000-0000-0000-000000000001"
+store 0
+load 0
+store 1
+load 1
+scast
+syscall llOwnerSay()
+ret
+.def f7: args=0, locals=2
+vconst <1.0,2.0,3.0>
+store 0
+load 0
+store 1
+load 1
+scast
+syscall llOwnerSay()
+ret
+.def f8: args=0, locals=2
+rconst <0.0,0.0,0.0,1.0>
+store 0
+load 0
+store 1
+load 1
+scast
+syscall llOwnerSay()
+ret
+.def f9: args=0, locals=2
+iconst 1
+fconst 2.0
+sconst "x"
+buildlist 3
+store 0
+load 0
+store 1
+load 1
+scast
+syscall llOwnerSay()
+ret
+.evt default/state_entry: args=0, locals=0
+call f0()
+call f1()
+call f2()
+call f3()
+call f4()
+call f5()
+call f6()
+call f7()
+call f8()
+call f9()
+ret
+== script
+version 1
+globals 0
+const 0 function name=f0 args=0 locals=2 address=1
+const 1 function name=f1 args=0 locals=2 address=33
+const 2 function name=f2 args=0 locals=2 address=66
+const 3 float 2.5(40200000)
+const 4 function name=f3 args=0 locals=2 address=98
+const 5 string "s"
+const 6 function name=f4 args=0 locals=2 address=130
+const 7 string "00000000-0000-0000-0000-000000000001"
+const 8 function name=f5 args=0 locals=2 address=162
+const 9 function name=f6 args=0 locals=2 address=194
+const 10 function name=f7 args=0 locals=2 address=226
+const 11 vector 1(3f800000) 2(40000000) 3(40400000)
+const 12 function name=f8 args=0 locals=2 address=258
+const 13 rotation 0(00000000) 0(00000000) 0(00000000) 1(3f800000)
+const 14 function name=f9 args=0 locals=2 address=290
+const 15 float 2(40000000)
+const 16 string "x"
+event state=0 name=state_entry type=29 args=0 locals=0 address=337
+bytecode 388
+  5f09000000030300000000010000000003000000010100000001625e00000121
+  5d0900000003030000000001000000006103000000010100000001625e000001
+  215d0a000000030300000000010000000003000000010100000001625e000001
+  215d0b000000050300000000010000000003000000010100000001625e000001
+  215d0b000000070300000000010000000003000000010100000001625e000001
+  215d0b000000050300000000010000000003000000010100000001625e000001
+  215d0b000000070300000000010000000003000000010100000001625e000001
+  215d0c0000000b0300000000010000000003000000010100000001625e000001
+  215d0d0000000d0300000000010000000003000000010100000001625e000001
+  215d09000000010a0000000f0b00000010680000000303000000000100000000
+  03000000010100000001625e000001215d5c000000005c000000015c00000002
+  5c000000045c000000065c000000085c000000095c0000000a5c0000000c5c00
+  00000e5d
+protobuf 648 sha256 293ab91e8d9baa0c6e528c40618d1c7952ff5e044320cc2a68aad1bda343495d

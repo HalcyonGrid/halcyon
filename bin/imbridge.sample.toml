@@ -1,0 +1,123 @@
+# EXPERIMENTAL, and potentially incomplete (the owner, 2026-11-18): the phone bridge is shelved for later design work and may change or be removed.
+# Group IM and the mirror are not built; it is exclusive with the built-in offline message service.
+# Configuration for the instant-message bridge (Halcyon.ImBridge, ADR messaging/0001, handoff brief 41): the grid process that carries
+# in-world instant messages to a resident's phone through an XMPP server (ejabberd) the grid runs beside it, and the phone's answers
+# back. "Halcyon.ImBridge" and [ImBridge] are working names. Several copies may run behind a load balancer with no affinity (ADR 0032):
+# every copy connects to the XMPP server as the same component and shares the database. Read docs/in-world-messaging.md before
+# turning it on: what it stores, what it does not protect, what is not verified.
+# Copy this file to imbridge.toml in the configuration directory (HALCYON_CONFIG_DIR, or the working directory) or pass -config=PATH,
+# and edit it. Every key can also be set from the environment as HALCYON__SECTION__KEY, for example HALCYON__IMBRIDGE__TOKEN, which
+# is where secrets belong in a container. The file is TOML: text goes in "quotes", numbers do not, and a # starts a comment.
+# Everything that is commented out shows the default.
+#
+# A grid that does not want the phone feature does not start this process (there is no "enabled" key).
+#
+# NO SECRET GOES IN THIS FILE. The token, the database connection string, the secret in the region's offline URL, the XMPP
+# component's secret and the invite API's password are each accepted only from the environment or from a file
+# named by the same key with _file added (for example offline_secret_file = "/run/secrets/halcyon_offline_hook"): a secret written
+# here stops the process at start-up.
+
+[ImBridge]
+    # What IP address to bind to. "*" means every address.
+    #listen_address = "*"
+
+    # Halcyon speaks plain HTTP and terminates no TLS (docs/service-host.md). Say true when a TLS-terminating proxy or a private
+    # network that only the regions can reach fronts the service; the start-up warning is then not logged.
+    #behind_tls_proxy = false
+
+    # The port the regions call. Internal: do not publish it. 8009 is the grid pages and 8010 the Aperture balancer overlay.
+    #port = 8011
+
+    # The token for the operator routes (GET /im/v1/status and /im/v1/stream). A SECRET: HALCYON__IMBRIDGE__TOKEN or token_file.
+
+    # The bridge's own address as the grid names it (for the log; nothing hands it to a viewer in this version).
+    #public_url = ""
+
+    # The grid's core database: im_links (read and write), mutelist and users (read). A connection string with a password: a SECRET
+    # (HALCYON__IMBRIDGE__CORE_CONNECTION_STRING or core_connection_string_file). Give it its own database account with the grants in
+    # docs/in-world-messaging.md, not the grid's.
+
+    # The secret path segment of the regions' OfflineMessageURL, which is
+    #   http://<this host>:8011/offline-hook/<the secret>
+    # 32 or more characters of A-Z a-z 0-9 - . _ ~ (it is in a URL), random. The region appends /SaveMessage/ and /RetrieveMessages/ and
+    # cannot send a header, so this is the only thing that tells a region from anyone else: treat it like a password and rotate it by
+    # changing it here and in each region. A SECRET (HALCYON__IMBRIDGE__OFFLINE_SECRET or offline_secret_file).
+
+    # The grid key: the regions' [Network] grid_send_key. The bridge sends it as the Authorization header of every instant message it hands a
+    # region, and a region refuses the message without it (handoff brief 64). REQUIRED: a bridge without it does not start. A SECRET (HALCYON__IMBRIDGE__GRID_KEY or grid_key_file).
+
+    # What happens to an offline message the bridge does not consume (every IM for an avatar who is not logged in arrives here when
+    # the regions' OfflineMessageURL is this bridge, and only the ones for a linked avatar's phone are used). The bridge and Halcyon's
+    # built-in offline message service are EXCLUSIVE on a grid: run one or the other, never both, and the bridge never calls the service.
+    #   "none"    the bridge answers for itself: true for an IM it sent to a phone, false for the rest (so the sender sees the region's own
+    #             "Message not saved"), and an empty list when a region asks for stored messages. Nothing is stored.
+    #   "legacy"  a store of your own that speaks the legacy offline protocol (the website toolkit's offline page does, so does anything you
+    #             write): SaveMessage and RetrieveMessages are passed on unchanged and the store's answer is the answer.
+    # (The value "service" was removed; it stops the process at start-up. There is no alias.)
+    # With "legacy" a phone's message to an avatar who is not online is stored through the same upstream, from the linked avatar.
+    #offline_upstream = "none"
+    #offline_upstream_url = "http://store.example/offline"
+
+    # The account of the service avatar: an ordinary account that never logs in, to which a resident sends "phone" in the viewer. Required.
+    #service_avatar_id = "11111111-2222-3333-4444-555555555555"
+
+    # The XMPP server. xmpp_domain is the phone accounts' domain; the component answers for xmpp_component_domain, which is
+    # "avatars." and xmpp_domain unless you say. xmpp_server_host is the server on the private network; the component listener
+    # (ejabberd_service) is plain TCP with a shared secret and must never be reachable from outside.
+    #xmpp_domain = "grid.example"
+    #xmpp_component_domain = "avatars.grid.example"
+    #xmpp_server_host = "ejabberd"
+    #xmpp_component_port = 5275
+    # The component listener's secret: a SECRET (HALCYON__IMBRIDGE__XMPP_COMPONENT_SECRET or xmpp_component_secret_file).
+
+    # The XMPP server's HTTP API, and the dedicated account whose permission list holds only the invite command (the `phone`
+    # command; set all three or none). The password is a SECRET (xmpp_admin_password_file). The API listener is private: it answers with
+    # Access-Control-Allow-Origin: * and must never be on a public address.
+    #xmpp_admin_api_url = "http://ejabberd:5281"
+    #xmpp_admin_user = "invites@grid.example"
+    #invite_ttl_seconds = 600
+
+    # The user server and the grid server, which the bridge calls the way a region does to find where an avatar is. The user
+    # server must trust this process's address (trustednetworks.txt in its configuration directory).
+    #user_server_url = "http://userserver:8002"
+    #grid_server_url = "http://gridserver:8001"
+
+    # Limits (docs/in-world-messaging.md section 9). The counters are in the grid's shared store when [SharedStore] names one (one bound for
+    # every copy); otherwise in memory, per copy, and with several copies the bound is the limit times the number of copies.
+    # pairing_flood_per_hour: the most `phone` commands that make an invite an hour from one source address.
+    #pairing_flood_per_hour = 60
+    # Words to the service avatar an avatar may send a minute (the rest get no reply), and IMs for one linked phone a minute from one sender and from all senders
+    # (the excess is dropped silently).
+    #command_rate_per_minute = 20
+    #inbound_rate_per_pair_per_minute = 30
+    #inbound_rate_per_recipient_per_minute = 120
+    # How often each copy sweeps expired pending links and links of blocked accounts.
+    #sweep_interval_seconds = 60
+    #rate_per_minute = 20
+    #rate_per_day = 300
+    #new_recipients_per_hour = 5
+    #phone_commands_per_hour = 3
+
+    # Presence for friends: every copy asks, every presence_poll_seconds, which friends of linked residents are online and tells the phones what changed
+    # (0 turns it off); a phone account may make presence_requests_per_minute subscribe or probe requests a minute (the rest are ignored).
+    #presence_poll_seconds = 30
+    #presence_requests_per_minute = 120
+
+    # How long an account's blocked-or-not answer is kept: the longest a blocked avatar keeps sending.
+    #account_state_cache_seconds = 60
+
+    # The XMPP stream: the wait after a lost connection starts at reconnect_min_seconds and doubles up to reconnect_max_seconds; every
+    # ping_interval_seconds the bridge pings the server's domain and drops the connection if no answer comes within ping_timeout_seconds
+    # (0, the default, turns the check off). USE IT ONLY WITH EXACTLY ONE COPY of the bridge: the server routes the answer, like every stanza for
+    # the component's domain, to one of the connected copies at random, so with N copies the answer reaches the one that asked with probability
+    # 1/N and the others drop a healthy connection (and lose what is in flight). docs/in-world-messaging.md 12.4.
+    #reconnect_min_seconds = 1
+    #reconnect_max_seconds = 30
+    # TCP keep-alive on the stream's socket (0 turns it off): probes after this many seconds of silence, every 10 s, three times (and TCP_USER_TIMEOUT on Linux),
+    # so a half-open connection (a silent network cut) is noticed after about 60 s and the stream reconnects. This is what notices it while the ping is off.
+    #tcp_keepalive_seconds = 30
+    #ping_interval_seconds = 0
+    #ping_timeout_seconds = 5
+
+    # The limits every service has (docs/service-host.md): shutdown_drain_seconds, request and connection limits.
+    #shutdown_drain_seconds = 0

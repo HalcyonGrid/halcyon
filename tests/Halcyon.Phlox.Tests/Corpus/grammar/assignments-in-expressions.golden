@@ -1,0 +1,78 @@
+== diagnostics
+== assembly
+.globals 0
+.statedef default
+halt
+.def g: args=1, locals=0
+ret
+.def f: args=0, locals=3
+iinit.l 0
+vinit.l 1
+iconst 2
+store 0
+load 0
+iconst 1
+iadd
+store 0
+fconst 1.0
+store.sub 1,1
+load.sub 1,1
+store.sub 1,0
+load 0
+iconst 1
+iadd
+store 0
+load 0
+load 0
+iconst 1
+isub
+store 0
+load 0
+imul
+store 2
+load.sub 1, 2
+load.sub 1, 0
+iconst 2
+fcast
+fsub
+store.sub 1, 0
+load.sub 1, 0
+load 0
+iconst 3
+imul
+store 0
+load 0
+fcast
+fmul
+fadd
+store.sub 1, 2
+load 0
+scast
+load 1
+scast
+sconcat
+load 2
+scast
+sconcat
+syscall llOwnerSay()
+ret
+.evt default/state_entry: args=0, locals=0
+call f()
+ret
+== script
+version 1
+globals 0
+const 0 function name=g args=1 locals=0 address=1
+const 1 function name=f args=0 locals=3 address=2
+const 2 float 1(3f800000)
+event state=0 name=state_entry type=29 args=0 locals=0 address=220
+bytecode 226
+  5f5d7a000000007c000000010900000002030000000001000000000900000001
+  0f03000000000a00000002040000000100000001020000000100000001040000
+  000100000000010000000009000000010f030000000001000000000100000000
+  0900000001100300000000010000000011030000000202000000010000000202
+  00000001000000000900000002613c0400000001000000000200000001000000
+  00010000000009000000031103000000000100000000613d3b04000000010000
+  00020100000000620100000001624c0100000002624c5e000001215d5c000000
+  015d
+protobuf 282 sha256 bd5d34a7e5b690aeb7069eb7c72641d8326aaf4a651ea3c3290880dbcba08255

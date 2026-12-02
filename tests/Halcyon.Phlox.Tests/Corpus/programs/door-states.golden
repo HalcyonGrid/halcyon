@@ -1,0 +1,221 @@
+== diagnostics
+== assembly
+.globals 6
+.statedef default
+.statedef closed
+.statedef opening
+.statedef open
+.statedef closing
+.statedef locked
+vinit.g 0
+rinit.g 1
+fconst 90.0
+gstore 2
+iconst 10
+gstore 3
+iinit.g 4
+kinit.g 5
+halt
+.def swingTo: args=1, locals=2
+gload 2
+fconst 0.01745329238
+fmul
+load 0
+fcast
+fmul
+gload 3
+fcast
+fdiv
+store 1
+fconst 0.0
+fconst 0.0
+load 1
+buildvec
+syscall llEuler2Rot()
+store 2
+load 2
+gload 1
+rmul
+syscall llSetLocalRot()
+ret
+.evt default/state_entry: args=0, locals=0
+syscall llGetOwner()
+gstore 5
+syscall llGetLocalPos()
+gstore 0
+syscall llGetLocalRot()
+gstore 1
+statechg @closed
+ret
+.evt closed/state_entry: args=0, locals=0
+gload 1
+syscall llSetLocalRot()
+sconst ""
+iconst 1
+fcast
+iconst 1
+fcast
+iconst 1
+fcast
+buildvec
+iconst 0
+fcast
+syscall llSetText()
+ret
+.evt closed/touch_start: args=1, locals=1
+iconst 0
+syscall llDetectedKey()
+store 1
+load 1
+gload 5
+seq
+iconst 0
+syscall llDetectedTouchFace()
+iconst 0
+ieq
+iland
+brf if_else_1
+statechg @locked
+jmp if_end_0
+if_else_1:
+if_end_0:
+statechg @opening
+ret
+.evt opening/state_entry: args=0, locals=0
+iconst 0
+gstore 4
+fconst 0.05
+syscall llSetTimerEvent()
+ret
+.evt opening/timer: args=0, locals=0
+ipreinc.g 4
+call swingTo()
+gload 4
+gload 3
+igte
+brf if_else_3
+statechg @open
+jmp if_end_2
+if_else_3:
+if_end_2:
+ret
+.evt opening/state_exit: args=0, locals=0
+iconst 0
+fcast
+syscall llSetTimerEvent()
+ret
+.evt open/state_entry: args=0, locals=0
+fconst 10.0
+syscall llSetTimerEvent()
+ret
+.evt open/touch_start: args=1, locals=0
+statechg @closing
+ret
+.evt open/timer: args=0, locals=0
+statechg @closing
+ret
+.evt open/state_exit: args=0, locals=0
+iconst 0
+fcast
+syscall llSetTimerEvent()
+ret
+.evt closing/state_entry: args=0, locals=0
+gload 3
+gstore 4
+fconst 0.05
+syscall llSetTimerEvent()
+ret
+.evt closing/timer: args=0, locals=0
+ipredec.g 4
+call swingTo()
+gload 4
+iconst 0
+ilte
+brf if_else_5
+statechg @closed
+jmp if_end_4
+if_else_5:
+if_end_4:
+ret
+.evt closing/collision_start: args=1, locals=0
+statechg @opening
+ret
+.evt closing/state_exit: args=0, locals=0
+fconst 0.0
+syscall llSetTimerEvent()
+ret
+.evt locked/state_entry: args=0, locals=0
+sconst "Locked"
+vconst <1.0,0.2,0.2>
+fconst 1.0
+syscall llSetText()
+ret
+.evt locked/touch_start: args=1, locals=0
+iconst 0
+syscall llDetectedKey()
+gload 5
+seq
+brf if_else_7
+statechg @closed
+jmp if_end_6
+if_else_7:
+iconst 0
+syscall llDetectedKey()
+iconst 0
+sconst "The door is locked."
+syscall llRegionSayTo()
+if_end_6:
+ret
+.evt locked/on_rez: args=1, locals=0
+syscall llResetScript()
+ret
+== script
+version 1
+globals 6
+const 0 float 90(42b40000)
+const 1 function name=swingTo args=1 locals=2 address=41
+const 2 float 0.017453292(3c8efa35)
+const 3 float 0(00000000)
+const 4 string ""
+const 5 float 0.05(3d4ccccd)
+const 6 float 10(41200000)
+const 7 string "Locked"
+const 8 vector 1(3f800000) 0.2(3e4ccccd) 0.2(3e4ccccd)
+const 9 float 1(3f800000)
+const 10 string "The door is locked."
+event state=0 name=state_entry type=29 args=0 locals=0 address=114
+event state=1 name=state_entry type=29 args=0 locals=0 address=150
+event state=1 name=touch_start type=33 args=1 locals=1 address=196
+event state=2 name=state_entry type=29 args=0 locals=0 address=260
+event state=2 name=timer type=31 args=0 locals=0 address=281
+event state=2 name=state_exit type=30 args=0 locals=0 address=318
+event state=3 name=state_entry type=29 args=0 locals=0 address=330
+event state=3 name=touch_start type=33 args=1 locals=0 address=341
+event state=3 name=timer type=31 args=0 locals=0 address=347
+event state=3 name=state_exit type=30 args=0 locals=0 address=353
+event state=4 name=state_entry type=29 args=0 locals=0 address=365
+event state=4 name=timer type=31 args=0 locals=0 address=386
+event state=4 name=collision_start type=7 args=1 locals=0 address=423
+event state=4 name=state_exit type=30 args=0 locals=0 address=429
+event state=5 name=state_entry type=29 args=0 locals=0 address=440
+event state=5 name=touch_start type=33 args=1 locals=0 address=461
+event state=5 name=on_rez type=25 args=1 locals=0 address=518
+bytecode 524
+  760000000077000000010a000000000700000002090000000a07000000037400
+  00000481000000055f05000000020a000000023d0100000000613d0500000003
+  613e03000000010a000000030a000000030100000001665e0000001003000000
+  0201000000020500000001515e000001195d5e0000007507000000055e000000
+  3c07000000005e0000003f07000000016c000000015d05000000015e00000119
+  0b00000004090000000161090000000161090000000161660900000000615e00
+  0000985d09000000005e000000200300000001010000000105000000054d0900
+  0000005e0000014f090000000039346b000000fe6c000000055b000000fe6c00
+  0000025d090000000007000000040a000000055e0000006b5d1d000000045c00
+  00000105000000040500000003386b0000013d6c000000035b0000013d5d0900
+  000000615e0000006b5d0a000000065e0000006b5d6c000000045d6c00000004
+  5d0900000000615e0000006b5d050000000307000000040a000000055e000000
+  6b5d1f000000045c0000000105000000040900000000376b000001a66c000000
+  015b000001a65d6c000000025d0a000000035e0000006b5d0b000000070c0000
+  00080a000000095e000000985d09000000005e0000002005000000054d6b0000
+  01ec6c000000015b0000020509000000005e0000002009000000000b0000000a
+  5e000001805d5e000000a35d
+protobuf 1031 sha256 97bd4624d5612c34b52ae2d63e88085cd6d6cc472685acb10d7b9a203a498dd5

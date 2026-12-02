@@ -1,0 +1,722 @@
+# The Halcyon test grid: a complete grid on one machine, for developers and small test grids (ADR 0028).
+#
+#   mise run images:build && mise run grid:up        # or: docker compose up --wait
+#
+# `up --wait` returns only when every service is healthy, which is the test that the grid is ready.
+# Grid mode only. See README.md in this directory.
+#
+# EVERY PASSWORD AND KEY BELOW IS A THROWAWAY FOR A TEST GRID, set by ${VARIABLE:-default}. Do not run a
+# grid that anyone else can reach with the defaults: they are in the repository.
+
+name: halcyon-testgrid
+
+# What every Halcyon container is: a read-only root filesystem, /tmp and /data as the only places to write,
+# no capabilities, and the network of the "net" service (see there).
+x-halcyon-service: &halcyon-service
+  network_mode: "service:net"
+  restart: unless-stopped
+  read_only: true
+  tmpfs:
+    - /tmp
+  cap_drop:
+    - ALL
+  security_opt:
+    - no-new-privileges:true
+
+# Values the processes share. A value that starts with $ in a configuration file is read from here.
+x-grid-environment: &grid-environment
+  # THE GRID KEY IS THE GRID'S ROOT SECRET. The default is a public TEST string, for this test grid on one machine and nothing else: with it anyone who can reach a region's port
+  # can log in as any avatar and rez any object. Set HALCYON_GRID_KEY (openssl rand -hex 32; halcyon-admin grid init writes one) for any grid that is not a throwaway.
+  HALCYON_GRID_KEY: ${HALCYON_GRID_KEY:-halcyon-test-grid-key}
+  HALCYON_CORE_CONNECTION: Server=mysql;Port=3306;Database=halcyon;User ID=halcyon;Password=${HALCYON_DB_PASSWORD:-halcyon-test-db};Pooling=True;Min Pool Size=0;
+  HALCYON_WHIP_URL: whip://halcyon-test-whip@whip:32700
+  # Metrics (docs/metrics.md, ADR 0038): every Halcyon process pushes them over OTLP to this receiver, the `prometheus` service of the
+  # `metrics` profile. A grid started without the profile has no such host and the export fails quietly every 15 seconds, which costs
+  # nothing; HALCYON_METRICS_ENDPOINT= (set, and empty) turns the export off, and another URL sends it to a receiver of your own.
+  HALCYON__METRICS__OTLP_ENDPOINT: ${HALCYON_METRICS_ENDPOINT-http://prometheus:9090/api/v1/otlp}
+
+# The admin API (docs/admin-api.md), on in the user server (log in there) and in each region (its console), with the tokens
+# in the valkey service, so a token from the user server's login works on every region and a revoke is seen by all at once.
+# Each process listens on its own port in the shared namespace (9701 the user server, 9702 and 9703 the regions), on every
+# address of it so that a container on the Compose network (a grid website) can reach it; none is published. A port line on
+# the net service publishes one; then put TLS in front (docs/admin-api.md).
+x-admin-api-environment: &admin-api-environment
+  HALCYON__ADMINAPI__ENABLED: "true"
+  HALCYON__ADMINAPI__TOKEN_STORE: resp
+  # The password is a throwaway for a test grid (the valkey service); the connection string carrying it is read only from the environment.
+  HALCYON__SHAREDSTORE__CONNECTION: valkey:6379,password=${HALCYON_VALKEY_PASSWORD:-halcyon-test-valkey}
+
+# The simulator reads its secrets as HALCYON__SECTION__KEY (ADR 0016) on top of /config/Halcyon.toml.
+x-simulator-environment: &simulator-environment
+  <<: *grid-environment
+  HALCYON_PUBLIC_HOST: ${HALCYON_PUBLIC_HOST:-127.0.0.1}
+  # The IPv4 address, or DNS name, viewers send UDP to, when it is not what the regions' host name resolves to for the regions themselves (the TLS overlay,
+  # compose.tls.yaml, needs it: server-to-server stays on 127.0.0.1): the regions' outside_ip (a name is resolved by each region when it registers). Empty (the default) leaves it unset, as before.
+  HALCYON_REGION_IP: ${HALCYON_REGION_IP:-}
+  HALCYON__STARTUP__CORE_CONNECTION_STRING: Server=mysql;Port=3306;Database=halcyon;User ID=halcyon;Password=${HALCYON_DB_PASSWORD:-halcyon-test-db};Pooling=True;Min Pool Size=0;
+  HALCYON__STARTUP__ESTATE_CONNECTION_STRING: Server=mysql;Port=3306;Database=halcyon;User ID=halcyon;Password=${HALCYON_DB_PASSWORD:-halcyon-test-db};Pooling=True;Min Pool Size=0;
+  HALCYON__STARTUP__STORAGE_CONNECTION_STRING: Server=mysql;Port=3306;Database=halcyon_rdb;User ID=halcyon;Password=${HALCYON_DB_PASSWORD:-halcyon-test-db};Pooling=True;Min Pool Size=0;
+  HALCYON__STARTUP__RDB_CONNECTION_TEMPLATE: Database=halcyon_rdb;User ID=halcyon;Password=${HALCYON_DB_PASSWORD:-halcyon-test-db};Pooling=True;Min Pool Size=0;
+  HALCYON__PROFILE__PROFILECONNSTRING: Server=mysql;Port=3306;Database=halcyon;User ID=halcyon;Password=${HALCYON_DB_PASSWORD:-halcyon-test-db};Pooling=True;Min Pool Size=5;
+  HALCYON__NETWORK__HOSTNAME: ${HALCYON_PUBLIC_HOST:-127.0.0.1}
+  HALCYON__NETWORK__GRID_SEND_KEY: ${HALCYON_GRID_KEY:-halcyon-test-grid-key}
+  HALCYON__NETWORK__GRID_RECV_KEY: ${HALCYON_GRID_KEY:-halcyon-test-grid-key}
+  HALCYON__NETWORK__USER_SEND_KEY: ${HALCYON_GRID_KEY:-halcyon-test-grid-key}
+  HALCYON__NETWORK__USER_RECV_KEY: ${HALCYON_GRID_KEY:-halcyon-test-grid-key}
+  HALCYON__NETWORK__ASSET_SERVER_URL: whip://halcyon-test-whip@whip:32700
+  HALCYON__STARTUP__APERTURE_SERVER_CAPS_TOKEN: ${HALCYON_APERTURE_TOKEN:-halcyon-test-aperture-token}
+  # The inventory service (ADR inventory/0002): viewers get capability URLs on public_url (the published viewer port),
+  # the regions call the internal port, which is on 127.0.0.1 because the processes share a network namespace.
+  HALCYON__INVENTORYSERVICE__PUBLIC_URL: http://${HALCYON_PUBLIC_HOST:-127.0.0.1}:8004
+  HALCYON__INVENTORYSERVICE__CONTROL_URL: http://127.0.0.1:8005
+  HALCYON__INVENTORYSERVICE__TOKEN: ${HALCYON_INVENTORY_TOKEN:-halcyon-test-inventory-token}
+  # The offline message service (brief 37): the regions call it on 127.0.0.1, which is the same namespace, with the token it
+  # was started with. No region waits for it: a region starts without it, and its module copes with it being away.
+  HALCYON__MESSAGING__OFFLINEMESSAGESERVICE: http://127.0.0.1:8008
+  HALCYON__MESSAGING__OFFLINEMESSAGETOKEN: ${HALCYON_OFFLINE_TOKEN:-halcyon-test-offline-token}
+  # The grid pages (brief 39): each region offers this address's /destinations as the viewer's destination guide; the user server
+  # publishes the page addresses in get_grid_info from the same setting (an explicit [GridInfo] key always wins).
+  HALCYON__GRIDPAGES__PUBLIC_URL: http://${HALCYON_PUBLIC_HOST:-127.0.0.1}:8009
+
+# The map lab's regions (handoff brief 107, deploy/compose/maplab/README.md): what every one of them shares. They are ordinary regions of the grid, one process each, started by `up` with the rest.
+x-lab-region: &lab-region
+  <<: *halcyon-service
+  image: ${HALCYON_REGISTRY:-ghcr.io/halcyongrid}/halcyon-simulator:${HALCYON_TAG:-dev}
+  command: ["-background=true", "-config_master=/app/Halcyon.sample.toml"]
+  healthcheck:
+    interval: 5s
+  stop_grace_period: ${HALCYON_REGION_GRACE:-60s}
+  depends_on:
+    aperture:
+      condition: service_healthy
+    inventoryserver:
+      condition: service_healthy
+    valkey:
+      condition: service_healthy
+
+services:
+  # ---- the network the Halcyon processes share --------------------------------------------------
+  # The grid servers call the regions back at the address the regions advertise to viewers (HALCYON_PUBLIC_HOST),
+  # and a region reaches its own Aperture there too. With every Halcyon process in one network namespace, as on
+  # one machine, 127.0.0.1 is that address for all of them, and the published ports below are the only door.
+  # (This is Kubernetes' pause container, which does the same job for a pod.) The ports are published on the
+  # loopback address only; HALCYON_BIND=0.0.0.0 opens them to the network (and then set HALCYON_PUBLIC_HOST).
+  net:
+    image: registry.k8s.io/pause:3.10@sha256:ee6521f290b2168b6e0935a181d4cff9be1ac3f505666ef0e3c98fae8199917a
+    restart: unless-stopped
+    read_only: true
+    cap_drop:
+      - ALL
+    security_opt:
+      - no-new-privileges:true
+    ports:
+      # Login (the user server): the viewer's login URI.
+      - "${HALCYON_BIND:-127.0.0.1}:${HALCYON_LOGIN_PORT:-8002}:8002"
+      # Textures and meshes (Aperture).
+      - "${HALCYON_BIND:-127.0.0.1}:${HALCYON_APERTURE_PORT:-8000}:8000"
+      # The inventory capabilities (the inventory service's viewer port; its internal port 8005 is not published).
+      - "${HALCYON_BIND:-127.0.0.1}:${HALCYON_INVENTORY_PORT:-8004}:8004"
+      # The grid pages (splash, terms, about, help, destinations, status): public, no token. Put a TLS-terminating proxy in front
+      # of this port on a grid anyone can reach (docs/grid-pages.md).
+      - "${HALCYON_BIND:-127.0.0.1}:${HALCYON_PAGES_PORT:-8009}:8009"
+      # Region A and region B: HTTP, and the UDP port viewers connect to.
+      - "${HALCYON_BIND:-127.0.0.1}:${HALCYON_REGION_A_PORT:-9000}:9000"
+      - "${HALCYON_BIND:-127.0.0.1}:${HALCYON_REGION_A_PORT:-9000}:9000/udp"
+      - "${HALCYON_BIND:-127.0.0.1}:${HALCYON_REGION_B_PORT:-9001}:9001"
+      - "${HALCYON_BIND:-127.0.0.1}:${HALCYON_REGION_B_PORT:-9001}:9001/udp"
+      # The map lab's regions (deploy/compose/maplab/README.md): HTTP and the viewers' UDP port of each, 9002 on, the same number on the host unless the variable moves it.
+      - "${HALCYON_BIND:-127.0.0.1}:${HALCYON_REGION_LAB_01_PORT:-9002}:9002"
+      - "${HALCYON_BIND:-127.0.0.1}:${HALCYON_REGION_LAB_01_PORT:-9002}:9002/udp"
+      - "${HALCYON_BIND:-127.0.0.1}:${HALCYON_REGION_LAB_02_PORT:-9003}:9003"
+      - "${HALCYON_BIND:-127.0.0.1}:${HALCYON_REGION_LAB_02_PORT:-9003}:9003/udp"
+      - "${HALCYON_BIND:-127.0.0.1}:${HALCYON_REGION_LAB_03_PORT:-9004}:9004"
+      - "${HALCYON_BIND:-127.0.0.1}:${HALCYON_REGION_LAB_03_PORT:-9004}:9004/udp"
+      - "${HALCYON_BIND:-127.0.0.1}:${HALCYON_REGION_LAB_04_PORT:-9005}:9005"
+      - "${HALCYON_BIND:-127.0.0.1}:${HALCYON_REGION_LAB_04_PORT:-9005}:9005/udp"
+      - "${HALCYON_BIND:-127.0.0.1}:${HALCYON_REGION_LAB_05_PORT:-9006}:9006"
+      - "${HALCYON_BIND:-127.0.0.1}:${HALCYON_REGION_LAB_05_PORT:-9006}:9006/udp"
+      - "${HALCYON_BIND:-127.0.0.1}:${HALCYON_REGION_LAB_06_PORT:-9007}:9007"
+      - "${HALCYON_BIND:-127.0.0.1}:${HALCYON_REGION_LAB_06_PORT:-9007}:9007/udp"
+      - "${HALCYON_BIND:-127.0.0.1}:${HALCYON_REGION_LAB_09_PORT:-9010}:9010"
+      - "${HALCYON_BIND:-127.0.0.1}:${HALCYON_REGION_LAB_09_PORT:-9010}:9010/udp"
+      - "${HALCYON_BIND:-127.0.0.1}:${HALCYON_REGION_LAB_0A_PORT:-9011}:9011"
+      - "${HALCYON_BIND:-127.0.0.1}:${HALCYON_REGION_LAB_0A_PORT:-9011}:9011/udp"
+      - "${HALCYON_BIND:-127.0.0.1}:${HALCYON_REGION_LAB_0B_PORT:-9012}:9012"
+      - "${HALCYON_BIND:-127.0.0.1}:${HALCYON_REGION_LAB_0B_PORT:-9012}:9012/udp"
+      - "${HALCYON_BIND:-127.0.0.1}:${HALCYON_REGION_LAB_07_PORT:-9008}:9008"
+      - "${HALCYON_BIND:-127.0.0.1}:${HALCYON_REGION_LAB_07_PORT:-9008}:9008/udp"
+      - "${HALCYON_BIND:-127.0.0.1}:${HALCYON_REGION_LAB_08_PORT:-9009}:9009"
+      - "${HALCYON_BIND:-127.0.0.1}:${HALCYON_REGION_LAB_08_PORT:-9009}:9009/udp"
+      # The host side of each port can be moved, which the tests that run beside a developer's grid do. The regions
+      # still advertise 9000, 9001 and the lab's 9002 on (and the inventory capabilities 8004), so a moved grid is for a client that is
+      # told its ports, not for a viewer.
+
+  # ---- the databases and the asset server ------------------------------------------------------
+  mysql:
+    image: mysql:8.4@sha256:a81d043930e51745522bd5c430961cf8286f0a23f0a9a2a6e0108f7ea71b0902
+    restart: unless-stopped
+    # The old schema dumps do not load under MySQL 8's default sql_mode; the integration tests clear it too.
+    command: ["--sql-mode="]
+    environment:
+      MYSQL_ROOT_PASSWORD: ${MYSQL_ROOT_PASSWORD:-halcyon-test-root}
+      HALCYON_DB_PASSWORD: ${HALCYON_DB_PASSWORD:-halcyon-test-db}
+    volumes:
+      - mysql-data:/var/lib/mysql
+      - ./config/mysql/10-halcyon-user.sh:/docker-entrypoint-initdb.d/10-halcyon-user.sh:ro
+    healthcheck:
+      test: ["CMD-SHELL", "mysqladmin ping -h 127.0.0.1 -uroot -p\"$$MYSQL_ROOT_PASSWORD\" --silent"]
+      interval: 5s
+      timeout: 5s
+      retries: 30
+      start_period: 60s
+
+  # The RESP store (ADR 0019, 0032): the admin API's tokens, their revocations and the login throttle, shared by every process.
+  # Anyone who can write to it can make an administrator token, so it asks for a password and is not published; its only
+  # interface is the Compose network.
+  # FOR A TEST GRID ONLY: the password is the throwaway ${HALCYON_VALKEY_PASSWORD:-halcyon-test-valkey}, which is in the
+  # repository. A real deployment sets its own password (a secret, not this file), keeps `--maxmemory-policy noeviction` (a
+  # server that evicts keys forgets tokens and revocations) and keeps the server off every network but the grid's
+  # (docs/configuration.md, "[SharedStore]").
+  valkey:
+    image: valkey/valkey:9.1@sha256:3add1a336a920ea54770a001ab6feb3da5fceea96a40373a3a2cd469b815f0b7
+    restart: unless-stopped
+    command: ["valkey-server", "--requirepass", "${HALCYON_VALKEY_PASSWORD:-halcyon-test-valkey}", "--protected-mode", "yes", "--maxmemory-policy", "noeviction", "--appendonly", "yes"]
+    environment:
+      # valkey-cli's own password for the healthcheck, so the check does not carry it on its command line.
+      REDISCLI_AUTH: ${HALCYON_VALKEY_PASSWORD:-halcyon-test-valkey}
+    volumes:
+      - valkey-data:/data
+    healthcheck:
+      test: ["CMD", "valkey-cli", "--no-auth-warning", "ping"]
+      interval: 5s
+      timeout: 5s
+      retries: 20
+      start_period: 10s
+
+  # Creates the two schemas, as root (the core schema's trigger needs SUPER). --if-empty makes it safe on every
+  # "up", and --upgrade-existing brings a database that already has tables (a volume from an older checkout) up to
+  # date, so this test grid never meets a schema older than its code. A real grid upgrades by hand (docs/upgrading.md).
+  db-init-core:
+    image: ${HALCYON_REGISTRY:-ghcr.io/halcyongrid}/halcyon-tools:${HALCYON_TAG:-dev}
+    read_only: true
+    tmpfs:
+      - /tmp
+    cap_drop:
+      - ALL
+    command: ["--init", "--if-empty", "--upgrade-existing", "--type", "core", "--host", "mysql", "--user", "root", "--password", "${MYSQL_ROOT_PASSWORD:-halcyon-test-root}"]
+    depends_on:
+      mysql:
+        condition: service_healthy
+    restart: "no"
+
+  db-init-rdb:
+    image: ${HALCYON_REGISTRY:-ghcr.io/halcyongrid}/halcyon-tools:${HALCYON_TAG:-dev}
+    read_only: true
+    tmpfs:
+      - /tmp
+    cap_drop:
+      - ALL
+    command: ["--init", "--if-empty", "--upgrade-existing", "--type", "rdb", "--host", "mysql", "--user", "root", "--password", "${MYSQL_ROOT_PASSWORD:-halcyon-test-root}"]
+    depends_on:
+      mysql:
+        condition: service_healthy
+    restart: "no"
+
+  # A WHIP asset server for the test grid; a production grid brings its own (docs/containers.md).
+  # Built from the same Dockerfile the integration tests use. Its password is in config/whip/whip.cfg.
+  whip:
+    build:
+      context: ../../tests/Chattel.IntegrationTests/Whip
+    image: halcyon-test-whip:dev
+    restart: unless-stopped
+    volumes:
+      - ./config/whip/whip.cfg:/server/whip.cfg:ro
+      - whip-assets:/server/assets
+    healthcheck:
+      # WHIP speaks its own protocol, not HTTP: is the port open?
+      test: ["CMD-SHELL", "bash -c '</dev/tcp/127.0.0.1/32700'"]
+      interval: 5s
+      timeout: 5s
+      retries: 20
+      start_period: 30s
+
+  # ---- the grid servers, in the order they need each other -------------------------------------
+  # Their configuration is XML in /config (ADR 0018). A value that starts with $ is read from the environment, so
+  # the files hold no secret; the connection string and the key come from the variables below.
+  userserver:
+    <<: *halcyon-service
+    image: ${HALCYON_REGISTRY:-ghcr.io/halcyongrid}/halcyon-userserver:${HALCYON_TAG:-dev}
+    # Not -background, and with a terminal: `docker attach` reaches the server's console, where `create user`
+    # makes an account (until halcyon-admin does it). Ctrl-P Ctrl-Q detaches; Ctrl-C would stop the server.
+    entrypoint: ["dotnet", "/app/Halcyon.UserServer.dll"]
+    tty: true
+    stdin_open: true
+    environment:
+      <<: [*grid-environment, *admin-api-environment]
+      HALCYON__ADMINAPI__LISTEN: "*:9701"
+      TERM: dumb
+      # The test account both grids come with: Test User, at a fixed UUID (the seeded world of brief 32 is owned by it),
+      # with the password in HALCYON_TEST_PASSWORD. The command file runs once the server's console is up, before it
+      # reports it has started, so `up --wait` returns with the account in place; "ensure user" makes the account only
+      # when no account has that name, so a restart changes nothing (docs/containers.md).
+      HALCYON_TEST_PASSWORD: ${HALCYON_TEST_PASSWORD:-password}
+      HALCYON__USERSERVER__STARTUP_CONSOLE_COMMANDS_FILE: /config/startup_commands.txt
+      # get_grid_info carries welcome, about, help, tos and gridstatus from this (the grid pages service below).
+      HALCYON__GRIDPAGES__PUBLIC_URL: http://${HALCYON_PUBLIC_HOST:-127.0.0.1}:8009
+      HALCYON__STARTUP__CORE_CONNECTION_STRING: Server=mysql;Port=3306;Database=halcyon;User ID=halcyon;Password=${HALCYON_DB_PASSWORD:-halcyon-test-db};Pooling=True;Min Pool Size=0;
+    volumes:
+      - ./config/grid/UserServer_Config.xml:/config/UserServer_Config.xml:ro
+      - ./config/simulator/Halcyon.toml:/config/Halcyon.toml:ro
+      - ./config/userserver-startup-commands.txt:/config/startup_commands.txt:ro
+    healthcheck:
+      interval: 5s
+    stop_grace_period: 30s
+    depends_on:
+      net:
+        condition: service_started
+      db-init-core:
+        condition: service_completed_successfully
+      db-init-rdb:
+        condition: service_completed_successfully
+      valkey:
+        condition: service_healthy
+
+  gridserver:
+    <<: *halcyon-service
+    image: ${HALCYON_REGISTRY:-ghcr.io/halcyongrid}/halcyon-gridserver:${HALCYON_TAG:-dev}
+    environment:
+      <<: *grid-environment
+    volumes:
+      - ./config/grid/GridServer_Config.xml:/config/GridServer_Config.xml:ro
+    healthcheck:
+      interval: 5s
+    stop_grace_period: 30s
+    depends_on:
+      userserver:
+        condition: service_healthy
+      whip:
+        condition: service_healthy
+
+  messagingserver:
+    <<: *halcyon-service
+    image: ${HALCYON_REGISTRY:-ghcr.io/halcyongrid}/halcyon-messagingserver:${HALCYON_TAG:-dev}
+    environment:
+      <<: *grid-environment
+    volumes:
+      - ./config/grid/MessagingServer_Config.xml:/config/MessagingServer_Config.xml:ro
+    healthcheck:
+      interval: 5s
+    stop_grace_period: 30s
+    depends_on:
+      gridserver:
+        condition: service_healthy
+
+  # ---- Aperture: one, shared by the regions, as on a single region host -----------------------------
+  aperture:
+    <<: *halcyon-service
+    image: ${HALCYON_REGISTRY:-ghcr.io/halcyongrid}/halcyon-aperture:${HALCYON_TAG:-dev}
+    environment:
+      HALCYON__METRICS__OTLP_ENDPOINT: ${HALCYON_METRICS_ENDPOINT-http://prometheus:9090/api/v1/otlp}
+      HALCYON__SERVER__ADMINTOKEN: ${HALCYON_APERTURE_TOKEN:-halcyon-test-aperture-token}
+      HALCYON__ASSETWHIP1__PASSWORD: halcyon-test-whip
+      HALCYON__ASSETSREAD__CACHEPATH: /data/aperture-cache
+    volumes:
+      - ./config/aperture/aperture.toml:/config/aperture.toml:ro
+      - aperture-cache:/data
+    healthcheck:
+      interval: 5s
+    stop_grace_period: 30s
+    depends_on:
+      messagingserver:
+        condition: service_healthy
+
+  # ---- the inventory service: the viewer's inventory capabilities, one for the grid ------------------------
+  # Shared-state (ADR 0034): reads and writes the core database's inventory tables (as the regions and the user server do), takes
+  # its token and connection string from the environment, and is told by each region which capability belongs to which agent;
+  # the capability registrations are kept in the valkey service, so any number of copies may run behind a balancer (the
+  # compose.inventory-scale.yaml overlay).
+  inventoryserver:
+    <<: *halcyon-service
+    image: ${HALCYON_REGISTRY:-ghcr.io/halcyongrid}/halcyon-inventoryserver:${HALCYON_TAG:-dev}
+    environment:
+      HALCYON__METRICS__OTLP_ENDPOINT: ${HALCYON_METRICS_ENDPOINT-http://prometheus:9090/api/v1/otlp}
+      HALCYON__INVENTORYSERVER__TOKEN: ${HALCYON_INVENTORY_TOKEN:-halcyon-test-inventory-token}
+      HALCYON__INVENTORYSERVER__INVENTORY_CONNECTION_STRING: Server=mysql;Port=3306;Database=halcyon;User ID=halcyon;Password=${HALCYON_DB_PASSWORD:-halcyon-test-db};Pooling=True;Min Pool Size=0;
+      # The registrations' store (the valkey service; the password is its throwaway). Read only from the environment.
+      HALCYON__SHAREDSTORE__CONNECTION: valkey:6379,password=${HALCYON_VALKEY_PASSWORD:-halcyon-test-valkey}
+    volumes:
+      - ./config/inventory/inventoryserver.toml:/config/inventoryserver.toml:ro
+    healthcheck:
+      interval: 5s
+    stop_grace_period: 30s
+    depends_on:
+      db-init-core:
+        condition: service_completed_successfully
+      valkey:
+        condition: service_healthy
+      messagingserver:
+        condition: service_healthy
+
+  # ---- the offline message service: instant messages for agents who are not logged in -----------------
+  # Shared-state (the core database), so any number of copies may run behind a balancer (ADR 0032). Internal: its one port,
+  # 8008, is not published. The regions do not depend on it (docs/service-host.md); a grid that does not want it leaves this
+  # service out.
+  offlinemessages:
+    <<: *halcyon-service
+    image: ${HALCYON_REGISTRY:-ghcr.io/halcyongrid}/halcyon-offlinemessages:${HALCYON_TAG:-dev}
+    # The token is a secret: the service takes it from the environment or from a mounted file (token_file), and refuses one written in
+    # offlinemessages.toml. A real grid sets HALCYON_OFFLINE_TOKEN (24 characters or more, random) or mounts a Compose secret and sets
+    # HALCYON__OFFLINEMESSAGES__TOKEN_FILE; to rotate it, see docs/service-host.md. The default token below is a published throwaway, but
+    # it is 26 characters and passes the service's strict token check, so allow_test_token is OFF by default: a weak token of your own
+    # (shorter than 24 characters, or one character repeated) is refused at start-up. HALCYON_ALLOW_TEST_TOKENS=true is the opt-in for a
+    # throwaway that does not pass (it logs a warning at every start that says so); never on a real grid.
+    environment:
+      HALCYON__METRICS__OTLP_ENDPOINT: ${HALCYON_METRICS_ENDPOINT-http://prometheus:9090/api/v1/otlp}
+      HALCYON__OFFLINEMESSAGES__TOKEN: ${HALCYON_OFFLINE_TOKEN:-halcyon-test-offline-token}
+      HALCYON__OFFLINEMESSAGES__ALLOW_TEST_TOKEN: ${HALCYON_ALLOW_TEST_TOKENS:-false}
+      # The service listens on every address inside the container and logs a warning that it speaks plain HTTP. Here the Compose network
+      # is private (8008 is not published), so the operator's acknowledgement is true and the warning is silenced. A grid that publishes
+      # the port, or runs the service across hosts, puts a TLS-terminating proxy in front and sets this itself.
+      HALCYON__OFFLINEMESSAGES__BEHIND_TLS_PROXY: "true"
+      HALCYON__OFFLINEMESSAGES__CORE_CONNECTION_STRING: Server=mysql;Port=3306;Database=halcyon;User ID=halcyon;Password=${HALCYON_DB_PASSWORD:-halcyon-test-db};Pooling=True;Min Pool Size=0;
+    volumes:
+      - ./config/offlinemessages/offlinemessages.toml:/config/offlinemessages.toml:ro
+    healthcheck:
+      interval: 5s
+    stop_grace_period: 30s
+    depends_on:
+      db-init-core:
+        condition: service_completed_successfully
+
+  # ---- the grid pages: splash, terms, about, help, destinations and the grid status -----------------
+  # Stateless, so any number of copies may run behind a balancer (ADR 0032, docs/grid-pages.md). Its one port, 8009, is
+  # PUBLISHED (viewers' browsers fetch the pages with no token): on a grid anyone can reach, a TLS-terminating proxy that rate limits
+  # goes in front. Nothing waits for it and it waits only for the schema (the destination list and the counts read two tables, and
+  # leave themselves out when the database cannot be read). The content folder is a read-only mount: edit a file there and the next
+  # request after cache_seconds (10) shows it. The token is the host's (24 characters or more, from the environment or token_file) and
+  # guards only /gridpages/v1/service; the default below is a published throwaway like the other services'.
+  gridpages:
+    <<: *halcyon-service
+    image: ${HALCYON_REGISTRY:-ghcr.io/halcyongrid}/halcyon-gridpages:${HALCYON_TAG:-dev}
+    environment:
+      HALCYON__METRICS__OTLP_ENDPOINT: ${HALCYON_METRICS_ENDPOINT-http://prometheus:9090/api/v1/otlp}
+      HALCYON__GRIDPAGES__TOKEN: ${HALCYON_PAGES_TOKEN:-halcyon-test-pages-token}
+      HALCYON__GRIDPAGES__ALLOW_TEST_TOKEN: ${HALCYON_ALLOW_TEST_TOKENS:-false}
+      # The Compose network is private and the published port is the operator's to put a proxy in front of: the plain-HTTP warning is answered.
+      HALCYON__GRIDPAGES__BEHIND_TLS_PROXY: "true"
+      HALCYON__GRIDPAGES__PUBLIC_URL: http://${HALCYON_PUBLIC_HOST:-127.0.0.1}:8009
+      HALCYON__GRIDPAGES__LOGIN_URL: http://${HALCYON_PUBLIC_HOST:-127.0.0.1}:8002
+      HALCYON__GRIDPAGES__CORE_CONNECTION_STRING: Server=mysql;Port=3306;Database=halcyon;User ID=halcyon;Password=${HALCYON_DB_PASSWORD:-halcyon-test-db};Pooling=True;Min Pool Size=0;
+    volumes:
+      - ./config/gridpages/gridpages.toml:/config/gridpages.toml:ro
+      - ./config/gridpages/pages:/config/pages:ro
+    healthcheck:
+      interval: 5s
+    stop_grace_period: 30s
+    depends_on:
+      db-init-core:
+        condition: service_completed_successfully
+
+  # ---- the regions: two adjacent regions, one per process ------------------------------------------
+  # The grace period is set from the measured time a region takes to stop (docs/containers.md).
+  region-a:
+    <<: *halcyon-service
+    image: ${HALCYON_REGISTRY:-ghcr.io/halcyongrid}/halcyon-simulator:${HALCYON_TAG:-dev}
+    # The sample that ships in the image is the master file under /config/Halcyon.toml: every setting a module
+    # expects has its documented default, and Halcyon.toml and the environment change what differs.
+    command: ["-background=true", "-config_master=/app/Halcyon.sample.toml"]
+    environment:
+      <<: [*simulator-environment, *admin-api-environment]
+      HALCYON__ADMINAPI__LISTEN: "*:9702"
+      HALCYON__NETWORK__HTTP_LISTENER_PORT: "9000"
+      HALCYON_HEALTHCHECK_URL: http://127.0.0.1:9000/health/ready
+      # The ready-made world (docs/containers.md, "The test world"): the archive this region loads into itself once, when it is empty. Set only when
+      # HALCYON_SEED is set and not empty (`mise run grid:up` sets it, unless it is given HALCYON_SEED=0), so a plain `docker compose up` starts an empty grid.
+      HALCYON__STARTUP__SEED_OAR: ${HALCYON_SEED:+/config/seed/region-a.oar}
+    volumes:
+      - ./config/simulator/Halcyon.toml:/config/Halcyon.toml:ro
+      - ./config/regions/region-a.toml:/config/Regions/region-a.toml:ro
+      # artifacts/seed holds the archives `mise run seed:build` writes (the mise task points HALCYON_SEED_DIR at it); the default is an empty folder in this
+      # repository, so a missing artifacts/seed is never created by Docker (as root) and a grid without the seed mounts nothing of use.
+      - ${HALCYON_SEED_DIR:-./config/seed}:/config/seed:ro
+      - region-a-data:/data
+    healthcheck:
+      interval: 5s
+    stop_grace_period: ${HALCYON_REGION_GRACE:-60s}
+    depends_on: &region-dependencies
+      aperture:
+        condition: service_healthy
+      inventoryserver:
+        condition: service_healthy
+      valkey:
+        condition: service_healthy
+
+  region-b:
+    <<: *halcyon-service
+    image: ${HALCYON_REGISTRY:-ghcr.io/halcyongrid}/halcyon-simulator:${HALCYON_TAG:-dev}
+    # The sample that ships in the image is the master file under /config/Halcyon.toml: every setting a module
+    # expects has its documented default, and Halcyon.toml and the environment change what differs.
+    command: ["-background=true", "-config_master=/app/Halcyon.sample.toml"]
+    environment:
+      <<: [*simulator-environment, *admin-api-environment]
+      HALCYON__ADMINAPI__LISTEN: "*:9703"
+      HALCYON__NETWORK__HTTP_LISTENER_PORT: "9001"
+      HALCYON_HEALTHCHECK_URL: http://127.0.0.1:9001/health/ready
+      # The ready-made world (docs/containers.md, "The test world"): the archive this region loads into itself once, when it is empty. Set only when
+      # HALCYON_SEED is set and not empty (`mise run grid:up` sets it, unless it is given HALCYON_SEED=0), so a plain `docker compose up` starts an empty grid.
+      HALCYON__STARTUP__SEED_OAR: ${HALCYON_SEED:+/config/seed/region-b.oar}
+    volumes:
+      - ./config/simulator/Halcyon.toml:/config/Halcyon.toml:ro
+      - ./config/regions/region-b.toml:/config/Regions/region-b.toml:ro
+      # artifacts/seed holds the archives `mise run seed:build` writes (the mise task points HALCYON_SEED_DIR at it); the default is an empty folder in this
+      # repository, so a missing artifacts/seed is never created by Docker (as root) and a grid without the seed mounts nothing of use.
+      - ${HALCYON_SEED_DIR:-./config/seed}:/config/seed:ro
+      - region-b-data:/data
+    healthcheck:
+      interval: 5s
+    stop_grace_period: ${HALCYON_REGION_GRACE:-60s}
+    depends_on: *region-dependencies
+
+  # ---- the map lab: the regions that are not the two test regions (handoff brief 107) -------------------------------------
+  # Part of the grid like the two above: `up` starts them, each seeded from its own archive (artifacts/seed/lab-NN.oar, `mise run seed:build`) by the same rule as the test
+  # regions (HALCYON_SEED set and not empty, an empty region, once), and empty under HALCYON_SEED=0 or a bare `docker compose up`. One process each, ports from 9002 (HTTP and
+  # the viewers' UDP port) and 9704 (the admin API). deploy/compose/maplab/README.md says what each region is for.
+  region-lab-01:
+    <<: *lab-region
+    environment:
+      <<: [*simulator-environment, *admin-api-environment]
+      HALCYON__ADMINAPI__LISTEN: "*:9704"
+      HALCYON__NETWORK__HTTP_LISTENER_PORT: "9002"
+      HALCYON_HEALTHCHECK_URL: http://127.0.0.1:9002/health/ready
+      HALCYON__STARTUP__SEED_OAR: ${HALCYON_SEED:+/config/seed/lab-01.oar}
+    volumes:
+      - ./config/simulator/Halcyon.toml:/config/Halcyon.toml:ro
+      - ./config/regions/region-lab-01.toml:/config/Regions/region-lab-01.toml:ro
+      - ${HALCYON_SEED_DIR:-./config/seed}:/config/seed:ro
+      - region-lab-01-data:/data
+
+  region-lab-02:
+    <<: *lab-region
+    environment:
+      <<: [*simulator-environment, *admin-api-environment]
+      HALCYON__ADMINAPI__LISTEN: "*:9705"
+      HALCYON__NETWORK__HTTP_LISTENER_PORT: "9003"
+      HALCYON_HEALTHCHECK_URL: http://127.0.0.1:9003/health/ready
+      HALCYON__STARTUP__SEED_OAR: ${HALCYON_SEED:+/config/seed/lab-02.oar}
+    volumes:
+      - ./config/simulator/Halcyon.toml:/config/Halcyon.toml:ro
+      - ./config/regions/region-lab-02.toml:/config/Regions/region-lab-02.toml:ro
+      - ${HALCYON_SEED_DIR:-./config/seed}:/config/seed:ro
+      - region-lab-02-data:/data
+
+  region-lab-03:
+    <<: *lab-region
+    environment:
+      <<: [*simulator-environment, *admin-api-environment]
+      HALCYON__ADMINAPI__LISTEN: "*:9706"
+      HALCYON__NETWORK__HTTP_LISTENER_PORT: "9004"
+      HALCYON_HEALTHCHECK_URL: http://127.0.0.1:9004/health/ready
+      HALCYON__STARTUP__SEED_OAR: ${HALCYON_SEED:+/config/seed/lab-03.oar}
+    volumes:
+      - ./config/simulator/Halcyon.toml:/config/Halcyon.toml:ro
+      - ./config/regions/region-lab-03.toml:/config/Regions/region-lab-03.toml:ro
+      - ${HALCYON_SEED_DIR:-./config/seed}:/config/seed:ro
+      - region-lab-03-data:/data
+
+  region-lab-04:
+    <<: *lab-region
+    environment:
+      <<: [*simulator-environment, *admin-api-environment]
+      HALCYON__ADMINAPI__LISTEN: "*:9707"
+      HALCYON__NETWORK__HTTP_LISTENER_PORT: "9005"
+      HALCYON_HEALTHCHECK_URL: http://127.0.0.1:9005/health/ready
+      HALCYON__STARTUP__SEED_OAR: ${HALCYON_SEED:+/config/seed/lab-04.oar}
+    volumes:
+      - ./config/simulator/Halcyon.toml:/config/Halcyon.toml:ro
+      - ./config/regions/region-lab-04.toml:/config/Regions/region-lab-04.toml:ro
+      - ${HALCYON_SEED_DIR:-./config/seed}:/config/seed:ro
+      - region-lab-04-data:/data
+
+  region-lab-05:
+    <<: *lab-region
+    environment:
+      <<: [*simulator-environment, *admin-api-environment]
+      HALCYON__ADMINAPI__LISTEN: "*:9708"
+      HALCYON__NETWORK__HTTP_LISTENER_PORT: "9006"
+      HALCYON_HEALTHCHECK_URL: http://127.0.0.1:9006/health/ready
+      HALCYON__STARTUP__SEED_OAR: ${HALCYON_SEED:+/config/seed/lab-05.oar}
+    volumes:
+      - ./config/simulator/Halcyon.toml:/config/Halcyon.toml:ro
+      - ./config/regions/region-lab-05.toml:/config/Regions/region-lab-05.toml:ro
+      - ${HALCYON_SEED_DIR:-./config/seed}:/config/seed:ro
+      - region-lab-05-data:/data
+
+  region-lab-06:
+    <<: *lab-region
+    environment:
+      <<: [*simulator-environment, *admin-api-environment]
+      HALCYON__ADMINAPI__LISTEN: "*:9709"
+      HALCYON__NETWORK__HTTP_LISTENER_PORT: "9007"
+      HALCYON_HEALTHCHECK_URL: http://127.0.0.1:9007/health/ready
+      HALCYON__STARTUP__SEED_OAR: ${HALCYON_SEED:+/config/seed/lab-06.oar}
+      # This region has parcels and an environment layer that an archive cannot carry: its land file (handoff brief 107), applied right after the archive, under the same conditions.
+      HALCYON__STARTUP__SEED_LAND: ${HALCYON_SEED:+/config/seed/lab-06.land.json}
+    volumes:
+      - ./config/simulator/Halcyon.toml:/config/Halcyon.toml:ro
+      - ./config/regions/region-lab-06.toml:/config/Regions/region-lab-06.toml:ro
+      - ${HALCYON_SEED_DIR:-./config/seed}:/config/seed:ro
+      - region-lab-06-data:/data
+
+  # Taken down AFTER the grid is ready by deploy/compose/maplab/take-down.sh (mise run grid:up and grid:dev run it): this one is offline: stopped cleanly. It starts, seeds and becomes ready like the rest,
+  # so `up --wait` is satisfied; `restart: "no"` keeps Docker from starting it again (unless-stopped would start a killed container at once). A plain `docker compose up` leaves it up.
+  region-lab-09:
+    <<: *lab-region
+    restart: "no"
+    environment:
+      <<: [*simulator-environment, *admin-api-environment]
+      HALCYON__ADMINAPI__LISTEN: "*:9712"
+      HALCYON__NETWORK__HTTP_LISTENER_PORT: "9010"
+      HALCYON_HEALTHCHECK_URL: http://127.0.0.1:9010/health/ready
+      HALCYON__STARTUP__SEED_OAR: ${HALCYON_SEED:+/config/seed/lab-09.oar}
+    volumes:
+      - ./config/simulator/Halcyon.toml:/config/Halcyon.toml:ro
+      - ./config/regions/region-lab-09.toml:/config/Regions/region-lab-09.toml:ro
+      - ${HALCYON_SEED_DIR:-./config/seed}:/config/seed:ro
+      - region-lab-09-data:/data
+
+  # Taken down AFTER the grid is ready by deploy/compose/maplab/take-down.sh (mise run grid:up and grid:dev run it): this one is crashed: killed. It starts, seeds and becomes ready like the rest,
+  # so `up --wait` is satisfied; `restart: "no"` keeps Docker from starting it again (unless-stopped would start a killed container at once). A plain `docker compose up` leaves it up.
+  region-lab-0a:
+    <<: *lab-region
+    restart: "no"
+    environment:
+      <<: [*simulator-environment, *admin-api-environment]
+      HALCYON__ADMINAPI__LISTEN: "*:9713"
+      HALCYON__NETWORK__HTTP_LISTENER_PORT: "9011"
+      HALCYON_HEALTHCHECK_URL: http://127.0.0.1:9011/health/ready
+      HALCYON__STARTUP__SEED_OAR: ${HALCYON_SEED:+/config/seed/lab-0a.oar}
+    volumes:
+      - ./config/simulator/Halcyon.toml:/config/Halcyon.toml:ro
+      - ./config/regions/region-lab-0a.toml:/config/Regions/region-lab-0a.toml:ro
+      - ${HALCYON_SEED_DIR:-./config/seed}:/config/seed:ro
+      - region-lab-0a-data:/data
+
+  region-lab-0b:
+    <<: *lab-region
+    environment:
+      <<: [*simulator-environment, *admin-api-environment]
+      HALCYON__ADMINAPI__LISTEN: "*:9714"
+      HALCYON__NETWORK__HTTP_LISTENER_PORT: "9012"
+      HALCYON_HEALTHCHECK_URL: http://127.0.0.1:9012/health/ready
+      HALCYON__STARTUP__SEED_OAR: ${HALCYON_SEED:+/config/seed/lab-0b.oar}
+    volumes:
+      - ./config/simulator/Halcyon.toml:/config/Halcyon.toml:ro
+      - ./config/regions/region-lab-0b.toml:/config/Regions/region-lab-0b.toml:ro
+      - ${HALCYON_SEED_DIR:-./config/seed}:/config/seed:ro
+      - region-lab-0b-data:/data
+
+  region-lab-07:
+    <<: *lab-region
+    environment:
+      <<: [*simulator-environment, *admin-api-environment]
+      HALCYON__ADMINAPI__LISTEN: "*:9710"
+      HALCYON__NETWORK__HTTP_LISTENER_PORT: "9008"
+      HALCYON_HEALTHCHECK_URL: http://127.0.0.1:9008/health/ready
+      HALCYON__STARTUP__SEED_OAR: ${HALCYON_SEED:+/config/seed/lab-07.oar}
+      # This region has parcels and an environment layer that an archive cannot carry: its land file (handoff brief 107), applied right after the archive, under the same conditions.
+      HALCYON__STARTUP__SEED_LAND: ${HALCYON_SEED:+/config/seed/lab-07.land.json}
+    volumes:
+      - ./config/simulator/Halcyon.toml:/config/Halcyon.toml:ro
+      - ./config/regions/region-lab-07.toml:/config/Regions/region-lab-07.toml:ro
+      - ${HALCYON_SEED_DIR:-./config/seed}:/config/seed:ro
+      - region-lab-07-data:/data
+
+  region-lab-08:
+    <<: *lab-region
+    environment:
+      <<: [*simulator-environment, *admin-api-environment]
+      HALCYON__ADMINAPI__LISTEN: "*:9711"
+      HALCYON__NETWORK__HTTP_LISTENER_PORT: "9009"
+      HALCYON_HEALTHCHECK_URL: http://127.0.0.1:9009/health/ready
+      HALCYON__STARTUP__SEED_OAR: ${HALCYON_SEED:+/config/seed/lab-08.oar}
+      # This region has parcels and an environment layer that an archive cannot carry: its land file (handoff brief 107), applied right after the archive, under the same conditions.
+      HALCYON__STARTUP__SEED_LAND: ${HALCYON_SEED:+/config/seed/lab-08.land.json}
+    volumes:
+      - ./config/simulator/Halcyon.toml:/config/Halcyon.toml:ro
+      - ./config/regions/region-lab-08.toml:/config/Regions/region-lab-08.toml:ro
+      - ${HALCYON_SEED_DIR:-./config/seed}:/config/seed:ro
+      - region-lab-08-data:/data
+
+  # ---- metrics (the `metrics` profile; off unless asked: docker compose --profile metrics up) ----------------------
+  # Prometheus 3 with its OTLP receiver: the Halcyon processes push to it (nothing is scraped), and Grafana reads it with
+  # one starter dashboard (docs/metrics.md). A test grid's receiver: no authentication, kept 7 days. The two ports are on the
+  # loopback address only (HALCYON_BIND opens them, as for the grid's own).
+  prometheus:
+    profiles: ["metrics"]
+    image: prom/prometheus:v3.16.0@sha256:e04987641b57704f408e31f6373ba4138ecf27cb4a165d24aabb6c38fddd0f06
+    restart: unless-stopped
+    command:
+      - --config.file=/etc/prometheus/prometheus.yml
+      - --web.enable-otlp-receiver
+      - --storage.tsdb.path=/prometheus
+      - --storage.tsdb.retention.time=7d
+    ports:
+      - "${HALCYON_BIND:-127.0.0.1}:${HALCYON_PROMETHEUS_PORT:-9090}:9090"
+    volumes:
+      - ./config/prometheus/prometheus.yml:/etc/prometheus/prometheus.yml:ro
+      - prometheus-data:/prometheus
+    healthcheck:
+      test: ["CMD", "wget", "-q", "-O", "/dev/null", "http://127.0.0.1:9090/-/ready"]
+      interval: 5s
+      timeout: 5s
+      retries: 20
+      start_period: 10s
+
+  # FOR A TEST GRID ONLY: the password is a throwaway (HALCYON_GRAFANA_PASSWORD), written in this repository.
+  grafana:
+    profiles: ["metrics"]
+    image: grafana/grafana:13.3.1@sha256:0615ec4fbd4072004b7d86b46ded63013a74b7d6eb1119273dd89e8fa25c13cf
+    restart: unless-stopped
+    environment:
+      GF_SECURITY_ADMIN_PASSWORD: ${HALCYON_GRAFANA_PASSWORD:-halcyon-test-grafana}
+      GF_USERS_ALLOW_SIGN_UP: "false"
+      GF_ANALYTICS_REPORTING_ENABLED: "false"
+      GF_ANALYTICS_CHECK_FOR_UPDATES: "false"
+      GF_ANALYTICS_CHECK_FOR_PLUGIN_UPDATES: "false"
+    ports:
+      - "${HALCYON_BIND:-127.0.0.1}:${HALCYON_GRAFANA_PORT:-3000}:3000"
+    volumes:
+      - ./config/grafana/provisioning:/etc/grafana/provisioning:ro
+      - ./config/grafana/dashboards:/var/lib/grafana/dashboards:ro
+      - grafana-data:/var/lib/grafana
+    healthcheck:
+      test: ["CMD-SHELL", "wget -q -O /dev/null http://127.0.0.1:3000/api/health"]
+      interval: 5s
+      timeout: 5s
+      # The first start migrates Grafana's database, which took minutes on a loaded machine.
+      retries: 60
+      start_period: 30s
+    depends_on:
+      prometheus:
+        condition: service_healthy
+
+volumes:
+  mysql-data:
+  valkey-data:
+  whip-assets:
+  aperture-cache:
+  region-a-data:
+  region-b-data:
+  region-lab-01-data:
+  region-lab-02-data:
+  region-lab-03-data:
+  region-lab-04-data:
+  region-lab-05-data:
+  region-lab-06-data:
+  region-lab-09-data:
+  region-lab-0a-data:
+  region-lab-0b-data:
+  region-lab-07-data:
+  region-lab-08-data:
+  prometheus-data:
+  grafana-data:

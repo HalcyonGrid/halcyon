@@ -1,0 +1,4 @@
+== diagnostics
+error "line 3:9 Undefined label nowhere"
+== script
+none

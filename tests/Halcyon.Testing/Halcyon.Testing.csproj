@@ -1,0 +1,18 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <!-- Scene, client and script engine stand-ins shared by the test projects. -->
+  <PropertyGroup>
+    <RootNamespace>Halcyon.Testing</RootNamespace>
+  </PropertyGroup>
+
+  <!-- Compiled into the test projects that link it (it needs NUnit), not here. -->
+  <ItemGroup>
+    <Compile Remove="SetUp/**" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <ProjectReference Include="../../src/Halcyon.Scripting/Halcyon.Scripting.csproj" />
+    <ProjectReference Include="../../src/Halcyon.Physics/Halcyon.Physics.csproj" />
+  </ItemGroup>
+
+</Project>

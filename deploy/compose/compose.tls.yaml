@@ -1,0 +1,225 @@
+# The grid behind a TLS proxy (ADR 0030, docs/containers.md, docs/security.md): ONE proxy tier, Caddy on port 443, with certificates from
+# an ACME authority (Let's Encrypt by default), in front of every viewer-facing HTTP listener. The Halcyon processes keep speaking plain
+# HTTP to it. Two host names, because a script can serve HTML from a region's address and must not share a host with anything that keeps a
+# cookie:
+#
+#   the grid's    HALCYON_PUBLIC_HOST   /login      the user server (and /get_grid_info, for a viewer given only the name)
+#                                       /aperture   Aperture (textures and meshes)
+#                                       /inventory  the inventory service's viewer port
+#                                       (none)      the grid pages
+#   the regions'  HALCYON_REGION_HOST   /region-a, /region-b, /region-lab-01 ...   one route per region PROCESS (the map lab's too), named for the process (never for a region:
+#                                       moving a region to another process changes no route)
+#
+# An overlay on compose.yaml (use both files, the overlay last):
+#   HALCYON_PUBLIC_HOST=grid.example.org HALCYON_REGION_HOST=sim.example.org HALCYON_REGION_IP=203.0.113.10 HALCYON_BIND=0.0.0.0 \
+#     docker compose -f deploy/compose/compose.yaml -f deploy/compose/compose.tls.yaml up --wait
+# Without this overlay, compose.yaml is plain HTTP on 127.0.0.1, as before: no authority will issue a certificate for that.
+#
+# What it changes:
+#   * `proxy` (Caddy; its routing table, config/proxy/Caddyfile, is GENERATED: do not edit it) listens on 443 and nothing else. It runs in
+#     a container of its own, because the other Halcyon containers share the `net` container's network namespace and would clash on the
+#     ports; it reaches them across the `edge` network (a fixed address each, below).
+#   * The plain TCP viewer ports are no longer published: only the proxy publishes 443. The regions' UDP ports (9000/udp, 9001/udp and the map lab's from 9002/udp) are
+#     still published by `net`: the viewer's circuit is not covered by TLS (nothing encrypts it in any viewer), and neither is any call
+#     from one Halcyon process to another, which stays plain HTTP on the private network inside the shared namespace.
+#   * Every address a viewer is handed is the proxy's, with the prefix of its route: each region's `[Network] public_url`,
+#     `[Startup] aperture_server_url` and `[InventoryService] public_url`, the grid pages' address and the login URI (get_grid_info).
+#   * THE HAIRPIN. A region registers its own host name with the grid, and every server-to-server call to it (the grid server, the user
+#     server, another region, the region's own Aperture) is `http://<that name>:<port>`. With a public DNS name that call would leave the
+#     machine for the public address, which publishes no plain port, so it fails. So the regions' own host is 127.0.0.1 (the namespace they
+#     share), nothing in the grid ever connects to either public name, and the address viewers send UDP to is given: HALCYON_REGION_IP,
+#     the regions' `outside_ip`: an IPv4 address (the address the regions' name resolves to from outside; behind a NAT, the address the
+#     router forwards from) or a DNS name. A name is looked up, never connected to, by each region when it registers with the grid server,
+#     and must have exactly one IPv4 address (the region does not start otherwise); the grid server and viewers are only ever sent the address.
+#   * The user server believes `X-Forwarded-For` from the proxy and from no one else ([UserServer] trusted_proxies: one exact address, the
+#     proxy's on the `edge` network, never 127.0.0.1, which is every local caller), so the login throttle and the trust checks see the
+#     viewer's address and not the proxy's (docs/security.md).
+#
+# Certificates and the ACME account key live in the `proxy-data` volume and nowhere else: never in this repository, an image, /config or a
+# log. ACME's TLS-ALPN-01 validation needs port 443 reachable from the internet; where it is not, give Caddy a DNS-01 issuer instead
+# (deploy/compose/README.md). HALCYON_TLS=internal makes Caddy its own authority: for the automated tests only, a certificate that no
+# viewer trusts unless its user turns off certificate checks.
+#
+# Variables (the first three are required):
+#   HALCYON_PUBLIC_HOST      the grid's DNS name (the login, Aperture, the inventory service and the grid pages)
+#   HALCYON_REGION_HOST      the regions' DNS name: a name of its own, neither derived from the grid's nor the same
+#   HALCYON_REGION_IP        the IPv4 address, or DNS name, viewers send UDP to (the regions' outside_ip)
+#   HALCYON_TLS              unset: certificates from the ACME authority; an email address: the same, with that ACME account contact;
+#                            `internal`: Caddy's local CA (tests only)
+#   HALCYON_BIND             the address the ports are published on, default 127.0.0.1 (0.0.0.0 for a grid anyone can reach)
+#   HALCYON_TLS_PORT         the published port for 443 (unset: 443, and the addresses viewers are given carry no port; a value puts it in
+#                            every address; the ACME authority itself needs 443)
+#   HALCYON_REGION_A_PORT, HALCYON_REGION_B_PORT, HALCYON_REGION_LAB_01_PORT ...   the published UDP port of each region, as in compose.yaml
+#   HALCYON_EDGE_SUBNET, HALCYON_EDGE_NET_IP, HALCYON_EDGE_PROXY_IP
+#                            the `edge` network's subnet and the addresses of `net` and `proxy` in it (defaults 172.30.91.0/28, .2 and .3);
+#                            change all three together if the subnet clashes with another network
+#
+# It does not combine with compose.dev.yaml, compose.inventory-scale.yaml or compose.aperture-scale.yaml yet (those put their own
+# balancers on the ports; point `proxy` at the balancer's address in a Caddyfile of your own).
+#
+# EVERY PASSWORD AND KEY IN compose.yaml IS A THROWAWAY FOR A TEST GRID. Do not run a grid that anyone else can reach with them.
+
+# The two names and the address, each required, in this order (the first one missing is the one named).
+x-grid-host: &grid-host ${HALCYON_PUBLIC_HOST:?set HALCYON_PUBLIC_HOST to the grid's DNS name (the login, Aperture, the inventory service and the grid pages; the certificate is for it)}
+x-region-host: &region-host ${HALCYON_REGION_HOST:?set HALCYON_REGION_HOST to the regions' DNS name, a name of its own (not the grid's, because scripts serve content from it)}
+x-region-ip: &region-ip ${HALCYON_REGION_IP:?set HALCYON_REGION_IP to the IPv4 address or DNS name viewers send UDP to (the regions' outside_ip)}
+
+# The base of every address a viewer is handed: https, the name and, only when the published port is not 443, the port.
+x-grid-url: &grid-url https://${HALCYON_PUBLIC_HOST:?}${HALCYON_TLS_PORT:+:}${HALCYON_TLS_PORT:-}
+x-region-url: &region-url https://${HALCYON_REGION_HOST:?}${HALCYON_TLS_PORT:+:}${HALCYON_TLS_PORT:-}
+
+x-region-public: &region-public
+  # Server to server stays on the namespace's loopback; viewers are given the proxy's address.
+  HALCYON_PUBLIC_HOST: 127.0.0.1
+  HALCYON__NETWORK__HOSTNAME: 127.0.0.1
+  HALCYON_REGION_IP: *region-ip
+  HALCYON__STARTUP__APERTURE_SERVER_URL: https://${HALCYON_PUBLIC_HOST:?}${HALCYON_TLS_PORT:+:}${HALCYON_TLS_PORT:-}/aperture
+  HALCYON__INVENTORYSERVICE__PUBLIC_URL: https://${HALCYON_PUBLIC_HOST:?}${HALCYON_TLS_PORT:+:}${HALCYON_TLS_PORT:-}/inventory
+  HALCYON__GRIDPAGES__PUBLIC_URL: *grid-url
+
+services:
+  net:
+    # Only the UDP ports: the plain TCP viewer ports are not published at all (the proxy reaches them across the edge network).
+    ports: !override
+      - "${HALCYON_BIND:-127.0.0.1}:${HALCYON_REGION_A_PORT:-9000}:9000/udp"
+      - "${HALCYON_BIND:-127.0.0.1}:${HALCYON_REGION_B_PORT:-9001}:9001/udp"
+      - "${HALCYON_BIND:-127.0.0.1}:${HALCYON_REGION_LAB_01_PORT:-9002}:9002/udp"
+      - "${HALCYON_BIND:-127.0.0.1}:${HALCYON_REGION_LAB_02_PORT:-9003}:9003/udp"
+      - "${HALCYON_BIND:-127.0.0.1}:${HALCYON_REGION_LAB_03_PORT:-9004}:9004/udp"
+      - "${HALCYON_BIND:-127.0.0.1}:${HALCYON_REGION_LAB_04_PORT:-9005}:9005/udp"
+      - "${HALCYON_BIND:-127.0.0.1}:${HALCYON_REGION_LAB_05_PORT:-9006}:9006/udp"
+      - "${HALCYON_BIND:-127.0.0.1}:${HALCYON_REGION_LAB_06_PORT:-9007}:9007/udp"
+      - "${HALCYON_BIND:-127.0.0.1}:${HALCYON_REGION_LAB_09_PORT:-9010}:9010/udp"
+      - "${HALCYON_BIND:-127.0.0.1}:${HALCYON_REGION_LAB_0A_PORT:-9011}:9011/udp"
+      - "${HALCYON_BIND:-127.0.0.1}:${HALCYON_REGION_LAB_0B_PORT:-9012}:9012/udp"
+      - "${HALCYON_BIND:-127.0.0.1}:${HALCYON_REGION_LAB_07_PORT:-9008}:9008/udp"
+      - "${HALCYON_BIND:-127.0.0.1}:${HALCYON_REGION_LAB_08_PORT:-9009}:9009/udp"
+    networks:
+      default: {}
+      edge:
+        ipv4_address: ${HALCYON_EDGE_NET_IP:-172.30.91.2}
+
+  proxy:
+    image: caddy:2.11.9@sha256:4851e54a46b206517c574821bb5cc67f170d2156041e9fbc4c9193b45e84a75b
+    restart: unless-stopped
+    read_only: true
+    tmpfs:
+      - /tmp
+    cap_drop:
+      - ALL
+    security_opt:
+      - no-new-privileges:true
+    # Port 443 without a capability: the container's own namespace lets an unprivileged process bind it.
+    sysctls:
+      net.ipv4.ip_unprivileged_port_start: "0"
+    environment:
+      HALCYON_PUBLIC_HOST: *grid-host
+      HALCYON_REGION_HOST: *region-host
+      HALCYON_TLS_ARG: ${HALCYON_TLS:-force_automate}
+      # State in /data only (the proxy-data volume); /config is never written (ADR 0028, AGENTS.md rule 11).
+      XDG_DATA_HOME: /data
+      XDG_CONFIG_HOME: /tmp
+    ports:
+      - "${HALCYON_BIND:-127.0.0.1}:${HALCYON_TLS_PORT:-443}:443"
+    volumes:
+      - ./config/proxy/Caddyfile:/etc/caddy/Caddyfile:ro
+      - proxy-data:/data
+    networks:
+      edge:
+        ipv4_address: ${HALCYON_EDGE_PROXY_IP:-172.30.91.3}
+    healthcheck:
+      test: ["CMD", "wget", "-q", "-O", "/dev/null", "http://127.0.0.1:2020/"]
+      interval: 5s
+      timeout: 5s
+      retries: 20
+      start_period: 10s
+    depends_on:
+      net:
+        condition: service_started
+
+  userserver:
+    environment:
+      # The one proxy whose X-Forwarded-For is believed (an exact address, never a range: the regions and the other services call this port too).
+      HALCYON__USERSERVER__TRUSTED_PROXIES: ${HALCYON_EDGE_PROXY_IP:-172.30.91.3}
+      HALCYON__GRIDPAGES__PUBLIC_URL: *grid-url
+      # What get_grid_info tells a viewer is the login URI: the prefix of the user server's route. HALCYON__GRIDINFO__LOGIN would do as well (a key written entirely in upper case is published in lower case); this spelling is kept because it is what the overlay has always set.
+      HALCYON__GRIDINFO__login: https://${HALCYON_PUBLIC_HOST:?}${HALCYON_TLS_PORT:+:}${HALCYON_TLS_PORT:-}/login/
+
+  gridpages:
+    environment:
+      HALCYON__GRIDPAGES__PUBLIC_URL: *grid-url
+      HALCYON__GRIDPAGES__LOGIN_URL: https://${HALCYON_PUBLIC_HOST:?}${HALCYON_TLS_PORT:+:}${HALCYON_TLS_PORT:-}/login
+
+  region-a:
+    environment:
+      <<: *region-public
+      HALCYON__NETWORK__PUBLIC_URL: https://${HALCYON_REGION_HOST:?}${HALCYON_TLS_PORT:+:}${HALCYON_TLS_PORT:-}/region-a
+
+  region-b:
+    environment:
+      <<: *region-public
+      HALCYON__NETWORK__PUBLIC_URL: https://${HALCYON_REGION_HOST:?}${HALCYON_TLS_PORT:+:}${HALCYON_TLS_PORT:-}/region-b
+
+  region-lab-01:
+    environment:
+      <<: *region-public
+      HALCYON__NETWORK__PUBLIC_URL: https://${HALCYON_REGION_HOST:?}${HALCYON_TLS_PORT:+:}${HALCYON_TLS_PORT:-}/region-lab-01
+
+  region-lab-02:
+    environment:
+      <<: *region-public
+      HALCYON__NETWORK__PUBLIC_URL: https://${HALCYON_REGION_HOST:?}${HALCYON_TLS_PORT:+:}${HALCYON_TLS_PORT:-}/region-lab-02
+
+  region-lab-03:
+    environment:
+      <<: *region-public
+      HALCYON__NETWORK__PUBLIC_URL: https://${HALCYON_REGION_HOST:?}${HALCYON_TLS_PORT:+:}${HALCYON_TLS_PORT:-}/region-lab-03
+
+  region-lab-04:
+    environment:
+      <<: *region-public
+      HALCYON__NETWORK__PUBLIC_URL: https://${HALCYON_REGION_HOST:?}${HALCYON_TLS_PORT:+:}${HALCYON_TLS_PORT:-}/region-lab-04
+
+  region-lab-05:
+    environment:
+      <<: *region-public
+      HALCYON__NETWORK__PUBLIC_URL: https://${HALCYON_REGION_HOST:?}${HALCYON_TLS_PORT:+:}${HALCYON_TLS_PORT:-}/region-lab-05
+
+  region-lab-06:
+    environment:
+      <<: *region-public
+      HALCYON__NETWORK__PUBLIC_URL: https://${HALCYON_REGION_HOST:?}${HALCYON_TLS_PORT:+:}${HALCYON_TLS_PORT:-}/region-lab-06
+
+  region-lab-09:
+    environment:
+      <<: *region-public
+      HALCYON__NETWORK__PUBLIC_URL: https://${HALCYON_REGION_HOST:?}${HALCYON_TLS_PORT:+:}${HALCYON_TLS_PORT:-}/region-lab-09
+
+  region-lab-0a:
+    environment:
+      <<: *region-public
+      HALCYON__NETWORK__PUBLIC_URL: https://${HALCYON_REGION_HOST:?}${HALCYON_TLS_PORT:+:}${HALCYON_TLS_PORT:-}/region-lab-0a
+
+  region-lab-0b:
+    environment:
+      <<: *region-public
+      HALCYON__NETWORK__PUBLIC_URL: https://${HALCYON_REGION_HOST:?}${HALCYON_TLS_PORT:+:}${HALCYON_TLS_PORT:-}/region-lab-0b
+
+  region-lab-07:
+    environment:
+      <<: *region-public
+      HALCYON__NETWORK__PUBLIC_URL: https://${HALCYON_REGION_HOST:?}${HALCYON_TLS_PORT:+:}${HALCYON_TLS_PORT:-}/region-lab-07
+
+  region-lab-08:
+    environment:
+      <<: *region-public
+      HALCYON__NETWORK__PUBLIC_URL: https://${HALCYON_REGION_HOST:?}${HALCYON_TLS_PORT:+:}${HALCYON_TLS_PORT:-}/region-lab-08
+
+networks:
+  edge:
+    ipam:
+      config:
+        - subnet: ${HALCYON_EDGE_SUBNET:-172.30.91.0/28}
+
+volumes:
+  proxy-data:

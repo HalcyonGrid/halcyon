@@ -1,0 +1,261 @@
+== diagnostics
+== assembly
+.globals 5
+.statedef default
+.statedef running
+sconst "config"
+gstore 0
+iinit.g 1
+kinit.g 2
+linit.g 3
+linit.g 4
+halt
+.def trim: args=1, locals=0
+load 0
+iconst 3
+syscall llStringTrim()
+ret
+ret
+.def setting: args=2, locals=1
+gload 3
+load 0
+buildlist 1
+syscall llListFindList()
+store 2
+load 2
+iconst -1
+ieq
+brf if_else_1
+gload 3
+load 0
+list.append
+gstore 3
+gload 4
+load 1
+list.append
+gstore 4
+jmp if_end_0
+if_else_1:
+gload 4
+load 1
+buildlist 1
+load 2
+load 2
+syscall llListReplaceList()
+gstore 4
+if_end_0:
+ret
+.def get: args=2, locals=1
+gload 3
+load 0
+buildlist 1
+syscall llListFindList()
+store 2
+load 2
+iconst -1
+ieq
+brf if_else_3
+load 1
+ret
+jmp if_end_2
+if_else_3:
+if_end_2:
+gload 4
+load 2
+syscall llList2String()
+ret
+ret
+.evt default/state_entry: args=0, locals=0
+gload 0
+syscall llGetInventoryType()
+iconst 7
+ineq
+brf if_else_5
+sconst "Missing notecard '"
+gload 0
+sconcat
+sconst "'"
+sconcat
+syscall llOwnerSay()
+ret
+jmp if_end_4
+if_else_5:
+if_end_4:
+iconst 0
+gstore 1
+gload 0
+gload 1
+syscall llGetNotecardLine()
+gstore 2
+ret
+.evt default/dataserver: args=2, locals=1
+load 0
+gload 2
+sneq
+brf if_else_7
+ret
+jmp if_end_6
+if_else_7:
+if_end_6:
+load 1
+sconst "\n\n\n"
+seq
+brf if_else_9
+statechg @running
+jmp if_end_8
+if_else_9:
+if_end_8:
+load 1
+call trim()
+store 1
+load 1
+sconst ""
+sneq
+load 1
+iconst 0
+iconst 0
+syscall llGetSubString()
+sconst "#"
+sneq
+iland
+brf if_else_13
+load 1
+sconst "="
+syscall llSubStringIndex()
+store 2
+load 2
+iconst 0
+igt
+brf if_else_11
+load 1
+iconst 0
+load 2
+iconst 1
+isub
+syscall llGetSubString()
+call trim()
+syscall llToLower()
+load 1
+load 2
+iconst 1
+iadd
+iconst -1
+syscall llGetSubString()
+call trim()
+call setting()
+jmp if_end_10
+if_else_11:
+if_end_10:
+jmp if_end_12
+if_else_13:
+if_end_12:
+gload 0
+ipreinc.g 1
+syscall llGetNotecardLine()
+gstore 2
+ret
+.evt default/changed: args=1, locals=0
+load 0
+iconst 1
+iband
+brf if_else_15
+syscall llResetScript()
+jmp if_end_14
+if_else_15:
+if_end_14:
+ret
+.evt running/state_entry: args=0, locals=0
+sconst "title"
+sconst "Untitled"
+call get()
+sconst "color"
+sconst "<1,1,1>"
+call get()
+vcast
+sconst "alpha"
+sconst "1.0"
+call get()
+fcast
+syscall llSetText()
+sconst "interval"
+sconst "30"
+call get()
+fcast
+syscall llSetTimerEvent()
+ret
+.evt running/timer: args=0, locals=0
+sconst "channel"
+sconst "-42"
+call get()
+icast
+sconst "message"
+sconst "ping"
+call get()
+syscall llRegionSay()
+ret
+.evt running/changed: args=1, locals=0
+load 0
+iconst 1
+iband
+brf if_else_17
+syscall llResetScript()
+jmp if_end_16
+if_else_17:
+if_end_16:
+ret
+== script
+version 1
+globals 5
+const 0 string "config"
+const 1 function name=trim args=1 locals=0 address=31
+const 2 function name=setting args=2 locals=1 address=48
+const 3 function name=get args=2 locals=1 address=162
+const 4 string "Missing notecard '"
+const 5 string "'"
+const 6 string "\n\n\n"
+const 7 string ""
+const 8 string "#"
+const 9 string "="
+const 10 string "title"
+const 11 string "Untitled"
+const 12 string "color"
+const 13 string "<1,1,1>"
+const 14 string "alpha"
+const 15 string "1.0"
+const 16 string "interval"
+const 17 string "30"
+const 18 string "channel"
+const 19 string "-42"
+const 20 string "message"
+const 21 string "ping"
+event state=0 name=state_entry type=29 args=0 locals=0 address=231
+event state=0 name=dataserver type=9 args=2 locals=1 address=311
+event state=0 name=changed type=4 args=1 locals=0 address=556
+event state=1 name=state_entry type=29 args=0 locals=0 address=583
+event state=1 name=timer type=31 args=0 locals=0 address=657
+event state=1 name=changed type=4 args=1 locals=0 address=694
+bytecode 721
+  0b00000000070000000074000000018100000002790000000379000000045f01
+  0000000009000000035e000001475d5d0500000003010000000068000000015e
+  000000c90300000002010000000209ffffffff396b0000007e05000000030100
+  0000005a0700000003050000000401000000015a07000000045b000000a10500
+  00000401000000016800000001010000000201000000025e0000012507000000
+  045d0500000003010000000068000000015e000000c903000000020100000002
+  09ffffffff396b000000d601000000015d5b000000d605000000040100000002
+  5e000000bc5d5d05000000005e0000012a09000000073a6b000001180b000000
+  0405000000004c0b000000054c5e000001215d5b000001180900000000070000
+  0001050000000005000000015e000000d907000000025d010000000005000000
+  024e6b0000014d5d5b0000014d01000000010b000000064d6b000001676c0000
+  00015b0000016701000000015c00000001030000000101000000010b00000007
+  4e0100000001090000000009000000005e0000005e0b000000084e346b000002
+  1701000000010b000000095e000000b503000000020100000002090000000036
+  6b000002120100000001090000000001000000020900000001105e0000005e5c
+  000000015e000000620100000001010000000209000000010f09ffffffff5e00
+  00005e5c000000015c000000025b000002125b0000021705000000001d000000
+  015e000000d907000000025d01000000000900000001156b000002465e000000
+  a35b000002465d0b0000000a0b0000000b5c000000030b0000000c0b0000000d
+  5c00000003630b0000000e0b0000000f5c00000003615e000000980b00000010
+  0b000000115c00000003615e0000006b5d0b000000120b000000135c00000003
+  600b000000140b000000155c000000035e000001485d01000000000900000001
+  156b000002d05e000000a35b000002d05d
+protobuf 1072 sha256 4ae8f3c46b2c7c7e83edab579e4a76a9595b0b0d0b910b2db7b9805f3f415d57

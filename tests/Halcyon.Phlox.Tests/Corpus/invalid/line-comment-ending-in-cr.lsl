@@ -1,0 +1,1 @@
+// CR-only line endings throughout.integer x = 1; // comment ending in CR/* blockcomment */default{    state_entry()    {        llOwnerSay((string)x);    }}

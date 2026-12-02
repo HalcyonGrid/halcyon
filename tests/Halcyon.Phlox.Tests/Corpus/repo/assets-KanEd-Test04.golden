@@ -1,0 +1,100 @@
+== diagnostics
+== assembly
+.globals 3
+.statedef default
+iinit.g 0
+iinit.g 1
+vinit.g 2
+halt
+.evt default/state_entry: args=0, locals=0
+iconst 0
+sconst "Hello, Avatar! Touch to change position."
+syscall llSay()
+iconst 0
+gstore 0
+syscall llGetPos()
+gstore 2
+ret
+.evt default/touch_start: args=1, locals=0
+gload 0
+iconst 1
+iadd
+gstore 0
+iconst 0
+sconst "Touched by angel number "
+gload 0
+scast
+sconcat
+syscall llSay()
+iconst 1
+fcast
+syscall llSetTimerEvent()
+ret
+.evt default/timer: args=0, locals=5
+ipostinc.g 1
+pop
+fconst 10.0
+syscall llFrand()
+store 0
+fconst 10.0
+syscall llFrand()
+store 1
+fconst 10.0
+syscall llFrand()
+store 2
+load 0
+load 1
+load 2
+buildvec
+store 3
+gload 2
+load 3
+vadd
+store 4
+load 4
+syscall llSetPos()
+gload 1
+iconst 19
+igt
+brf if_else_3
+while_start_0:
+syscall llGetPos()
+gload 2
+syscall llVecDist()
+fconst 0.001
+fgt
+brf while_out_1
+gload 2
+syscall llSetPos()
+jmp while_start_0
+while_out_1:
+iconst 0
+sconst "Object now resting and resetting script."
+syscall llSay()
+syscall llResetScript()
+jmp if_end_2
+if_else_3:
+if_end_2:
+ret
+== script
+version 1
+globals 3
+const 0 string "Hello, Avatar! Touch to change position."
+const 1 string "Touched by angel number "
+const 2 float 10(41200000)
+const 3 float 0.001(3a83126f)
+const 4 string "Object now resting and resetting script."
+event state=0 name=state_entry type=29 args=0 locals=0 address=16
+event state=0 name=touch_start type=33 args=1 locals=0 address=52
+event state=0 name=timer type=31 args=0 locals=5 address=102
+bytecode 283
+  7400000000740000000176000000025f09000000000b000000005e0000001709
+  0000000007000000005e0000003b07000000025d050000000009000000010f07
+  0000000009000000000b000000010500000000624c5e00000017090000000161
+  5e0000006b5d1e00000001580a000000025e0000000803000000000a00000002
+  5e0000000803000000010a000000025e00000008030000000201000000000100
+  0000010100000002660300000003050000000201000000034603000000040100
+  0000045e0000003a05000000010900000013366b0000011a5e0000003b050000
+  00025e0000000e0a00000003416b0000010105000000025e0000003a5b000000
+  d809000000000b000000045e000000175e000000a35b0000011a5d
+protobuf 477 sha256 61ae8951ed9a8e72a193d938343a3e23b87b559a2883b669f50a9b4f6df852fe

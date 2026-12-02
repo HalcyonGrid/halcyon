@@ -1,0 +1,24 @@
+== diagnostics
+== assembly
+.globals 0
+.statedef default
+halt
+.evt default/touch_start: args=1, locals=2
+sconst "1"
+icast
+ilnot
+store 1
+iconst 1
+ibunot
+icast
+ilnot
+store 2
+ret
+== script
+version 1
+globals 0
+const 0 string "1"
+event state=0 name=touch_start type=33 args=1 locals=2 address=1
+bytecode 27
+  5f0b000000006032030000000109000000016f603203000000025d
+protobuf 61 sha256 253a2766613238f9a83f4af519b5a9293cd93d48758deab3c7c3494a325f620e

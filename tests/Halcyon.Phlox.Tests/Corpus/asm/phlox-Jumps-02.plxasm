@@ -1,0 +1,22 @@
+
+                            .globals 1
+                            .statedef default
+                            jmp lbl2
+                            lbl2:
+                            iconst 0
+                            jmp lbl3
+                            lbl3:
+                            iconst 1
+                            jmp lbl4
+                            lbl4:
+                            iconst 2
+                            sconst "test"
+                            trace
+                            trace
+                            trace
+                            trace
+                            halt
+                            
+                            .evt default/state_entry: args=0, locals=0
+                            ret
+                            

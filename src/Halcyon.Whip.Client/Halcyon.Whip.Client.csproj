@@ -1,0 +1,30 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <!--
+    Client for the WHIP asset server protocol. Imported from HalcyonGrid/whip-dotnet-client
+    with its history (ADR 0026); its decisions are in docs/whip-client/adr. Chattel is its
+    consumer in this repository.
+  -->
+  <PropertyGroup>
+    <!-- Directory.Build.props sets TargetFramework for single-target projects; clear it so both targets build. -->
+    <TargetFramework></TargetFramework>
+    <TargetFrameworks>net10.0;net11.0</TargetFrameworks>
+    <AssemblyName>Halcyon.Whip.Client</AssemblyName>
+    <RootNamespace>Halcyon.Whip.Client</RootNamespace>
+    <PackageId>Halcyon.Whip.Client</PackageId>
+    <!-- 2.0.0: the package identity changed from InWorldz.Whip.Client 1.1.0.6 (ADR whip-client/0007). -->
+    <VersionPrefix>2.1.0</VersionPrefix>
+    <Authors>David Daeschler, Ricky Curtice</Authors>
+    <Copyright>Copyright 2017-2026 InWorldz and Halcyon developers</Copyright>
+    <Description>Client library to access the WHIP asset server from .NET.</Description>
+    <PackageTags>Halcyon;WHIP;assets</PackageTags>
+    <PackageLicenseExpression>Apache-2.0</PackageLicenseExpression>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <PackageReference Include="Microsoft.SourceLink.GitHub" PrivateAssets="all" />
+  </ItemGroup>
+
+  <Import Project="../../eng/Package.props" />
+
+</Project>

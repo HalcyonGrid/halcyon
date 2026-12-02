@@ -1,0 +1,145 @@
+== diagnostics
+== assembly
+.globals 0
+.statedef default
+halt
+.def f0: args=0, locals=2
+iconst 3
+store 0
+iconst 3
+store 1
+load 0
+load 1
+idiv
+store 0
+load 0
+scast
+syscall llOwnerSay()
+ret
+.def f1: args=0, locals=2
+iconst 3
+store 0
+fconst 2.5
+store 1
+scast
+syscall llOwnerSay()
+ret
+.def f2: args=0, locals=2
+fconst 2.5
+store 0
+iconst 3
+store 1
+load 0
+load 1
+fcast
+fdiv
+store 0
+load 0
+scast
+syscall llOwnerSay()
+ret
+.def f3: args=0, locals=2
+fconst 2.5
+store 0
+fconst 2.5
+store 1
+load 0
+load 1
+fdiv
+store 0
+load 0
+scast
+syscall llOwnerSay()
+ret
+.def f4: args=0, locals=2
+vconst <1.0,2.0,3.0>
+store 0
+iconst 3
+store 1
+load 0
+load 1
+vidiv
+store 0
+load 0
+scast
+syscall llOwnerSay()
+ret
+.def f5: args=0, locals=2
+vconst <1.0,2.0,3.0>
+store 0
+fconst 2.5
+store 1
+load 0
+load 1
+vfdiv
+store 0
+load 0
+scast
+syscall llOwnerSay()
+ret
+.def f6: args=0, locals=2
+vconst <1.0,2.0,3.0>
+store 0
+rconst <0.0,0.0,0.0,1.0>
+store 1
+load 0
+load 1
+vrdiv
+store 0
+load 0
+scast
+syscall llOwnerSay()
+ret
+.def f7: args=0, locals=2
+rconst <0.0,0.0,0.0,1.0>
+store 0
+rconst <0.0,0.0,0.0,1.0>
+store 1
+load 0
+load 1
+rdiv
+store 0
+load 0
+scast
+syscall llOwnerSay()
+ret
+.evt default/state_entry: args=0, locals=0
+call f0()
+call f1()
+call f2()
+call f3()
+call f4()
+call f5()
+call f6()
+call f7()
+ret
+== script
+version 1
+globals 0
+const 0 function name=f0 args=0 locals=2 address=1
+const 1 function name=f1 args=0 locals=2 address=49
+const 2 float 2.5(40200000)
+const 3 function name=f2 args=0 locals=2 address=76
+const 4 function name=f3 args=0 locals=2 address=125
+const 5 function name=f4 args=0 locals=2 address=173
+const 6 vector 1(3f800000) 2(40000000) 3(40400000)
+const 7 function name=f5 args=0 locals=2 address=221
+const 8 function name=f6 args=0 locals=2 address=269
+const 9 rotation 0(00000000) 0(00000000) 0(00000000) 1(3f800000)
+const 10 function name=f7 args=0 locals=2 address=317
+event state=0 name=state_entry type=29 args=0 locals=0 address=365
+bytecode 406
+  5f09000000030300000000090000000303000000010100000000010000000112
+  03000000000100000000625e000001215d090000000303000000000a00000002
+  0300000001625e000001215d0a00000002030000000009000000030300000001
+  01000000000100000001613e03000000000100000000625e000001215d0a0000
+  000203000000000a000000020300000001010000000001000000013e03000000
+  000100000000625e000001215d0c000000060300000000090000000303000000
+  01010000000001000000017003000000000100000000625e000001215d0c0000
+  000603000000000a000000020300000001010000000001000000017103000000
+  000100000000625e000001215d0c0000000603000000000d0000000903000000
+  01010000000001000000017203000000000100000000625e000001215d0d0000
+  000903000000000d000000090300000001010000000001000000015203000000
+  000100000000625e000001215d5c000000005c000000015c000000035c000000
+  045c000000055c000000075c000000085c0000000a5d
+protobuf 583 sha256 314e2b0ce1343294af2d998e2bec0b1e8f23f6f33c39fe63b77fc82b62d8d875

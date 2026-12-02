@@ -1,0 +1,946 @@
+
+# Halcyon configuration. Copy this file to Halcyon.toml beside the Halcyon executable and edit it.
+#
+# The file is TOML (https://toml.io). Sections are [Tables]; the section and setting names are the same as
+# they were in Halcyon.ini. Text goes in "quotes", numbers and true/false do not. A # starts a comment.
+# Names are not case-sensitive. Settings are read in layers, each overriding the one before:
+#   built-in defaults, the master file (-config_master), config/*.toml, Halcyon.toml,
+#   environment variables, the command line.
+# Any setting can be given in the environment as HALCYON__<SECTION>__<KEY>, for example
+#   HALCYON__STARTUP__CORE_CONNECTION_STRING="Data Source=db;Database=halcyon;User ID=u;password=p"
+# which is the way to keep a password out of the file in a container. Upgrading from Halcyon.ini?
+# Run "Halcyon --convert-config Halcyon.ini" (docs/configuration-migration.md).
+#
+# Please note that options that are commented out are often the default.
+# E.g.: save_crashes is false by default.  If you want it to be otherwise,
+#  uncomment and change the value.
+# The exception to this rule is when the value is obviously an example.
+#
+# Removed settings: these used to choose a plug-in DLL or a cache class, and nothing is loaded by name any more.
+# A file that still has one keeps working, with one warning per key at start-up saying it is ignored:
+#   [Startup] asset_database, AssetCache, clientstack_plugin
+#   [StandAlone] inventory_plugin, userDatabase_plugin, asset_plugin
+#   [Inventory] inventory_plugin
+#
+# Standalone mode is removed (ADR 0040): the simulator is always a region of a grid (docs/developing.md). The settings that only it
+# read are ignored with one warning each: [Startup] gridmode = true, [StandAlone] accounts_authenticate, welcome_message,
+# inventory_connection_string, user_source, asset_source, map_server_uri, profile_server_uri and dump_assets_to_file, [Network] default_location_x and default_location_y,
+# and [Modules] UserServices = "LocalUserServicesConnector". [Startup] gridmode = false stops the simulator at start-up.
+# The library's three keys moved from [StandAlone] to [Library], below.
+
+[Startup]
+    # Set this to true if you want to log crashes to disk
+    # this can be useful when submitting bug reports.
+    #save_crashes = false
+
+    # Directory to save crashes to if above is enabled
+    # (for example /var/halcyon/crashes/*.txt or C:\halcyon\crashes\*.txt)
+    #crash_dir = "crashes"
+
+    # Path for where to create a PID file. Default is to not create one.
+    #PIDFile = ""
+
+    # Http proxy support for llHTTPRequest and dynamic texture loading
+    # Set HttpProxy to the URL for your proxy server if you would like
+    # to proxy llHTTPRequests through a firewall
+    #HttpProxy = "http://proxy.com"
+    # Set HttpProxyExceptions to a list of regular expressions for
+    # URLs that you don't want going through the proxy such as servers
+    # inside your firewall, separate patterns with a ';'
+    #HttpProxyExceptions = ".mydomain.com;localhost"
+
+    # This specifies what form of control console the region will support.
+    # Options are:
+    # "local" - the default when Halcyon is running as a background process,
+    #   this console is display-only without color.
+    # "basic" - the default when Halcyon is run as a foreground process, this
+    #   console has a full command line for administering and controlling
+    #   various aspects of the region from the terminal window.
+    # The remote console ("rest") is gone and nothing replaces it as a command
+    # line: the admin API ([AdminApi] below, docs/admin-api.md) has typed routes
+    # for what an operator does.
+    #console = "basic"
+
+    # Path to a text file that contains single-line commands as they would be
+    #  entered on the Halcyon console.
+    # If you have a series of commands you need to execute at startup or on
+    #  shutdown, these files are where to put them.
+    startup_console_commands_file = "startup_commands.txt"
+    shutdown_console_commands_file = "shutdown_commands.txt"
+
+    # To run a script every few minutes, set the script filename here.
+    # The special string "disabled" disables this.
+    # timer_Script = "disabled"
+
+    # A region archive (OAR) to load into this region once, when the region is
+    #  empty: no objects and the terrain a new region is given. A relative path
+    #  is read from the configuration directory. Never over content, and never
+    #  again: the file seed/<region UUID>.done under the data directory says it
+    #  has been used. For a test grid that comes with a world; leave it unset
+    #  on a real grid. A process that runs more than one region must not set it.
+    #seed_oar = "seed/region-a.oar"
+
+    # A JSON file of this region's parcels, their environments and the switch
+    #  "parcels may override" (an archive carries no parcels), applied once
+    #  right after seed_oar, when the region's land is still a new region's:
+    #  one parcel over every cell. The file seed/<region UUID>.land.done under
+    #  the data directory says it has been used. For a test grid; leave it
+    #  unset on a real grid. A process that runs more than one region must not
+    #  set it. The format is in docs/environment.md.
+    #seed_land = "seed/region-a.land.json"
+
+    # ##
+    # ## REGIONS
+    # ##
+
+    # Where to load the region information from.
+    # "filesystem" means to load from XML files stored in a Regions folder in
+    #  the installation.
+    # "webserver" means to load the region specs in XML format from the server
+    #  specified in regionload_webserver_url.
+    #region_info_source = "filesystem"
+    # The URL of the source for the region(s) this instance of Halcyon is
+    #  responsible for.
+    # Note that the returned XML's root element must be a <Regions> tag
+    #  containing <Root> tags containing <Config> tags that have the relevant
+    #  attributes set.
+    # For more information about the attributes, please see
+    #  [the documentation we need to write].
+    #regionload_webserver_url = "http://example.com:8087/path/file.ext"
+
+    # Maximum size in metres on any axis of a non-physical prim, for every region of this process. A region's own max_prim_size
+    #  (region file) replaces it where above 0; a value of 0 or less here means 256. It is a SIZE: the number of prims a region holds is
+    #  the region file's prim_limit (see "Prim limits" in docs/viewer-support.md). Announced to viewers as
+    #  OpenSimExtras.MaxPrimScale, per region (docs/viewer-support.md).
+    NonPhysicalPrimMax = 256
+    # Maximum size in metres on any axis of a physical prim; a region's own physical_prim_max replaces it where above 0 (0 or less
+    #  here means 10). Announced as OpenSimExtras.MaxPhysPrimScale; a viewer's edit tool does not read it (it shows it in the
+    #  region info floater only).
+    PhysicalPrimMax = 10
+    # Enforce the above rules? (BUG: On a casual review these three rules
+    #  don't seem to be consistently enforced.)
+    ClampPrimSize = false
+
+    # ##
+    # ## STORAGE
+    # ##
+
+    # Prim Storage
+    # The region stores in MySQL, always. Supply your own *_connection_string
+    #  (this one is only an example): note that the supplied account needs create
+    #  privileges if you want it to auto-create needed tables.
+    # Used for the estate_connection_string if such is not handled separately,
+    #  and primarily for a lot of per-region information.
+    storage_connection_string="Data Source=SERVER;Database=DATABASE;User ID=USERNAME;password=PASSWORD"#
+
+
+    # Backing up to the region datastore of changed objects, aka persistence,
+    #  happens during regular sweeps. The following control that behavior to
+    #  prevent frequently changing objects from heavily loading the region data
+    #  store.
+    # If both of these values are set to zero then persistence of all changed
+    #  objects will happen on every sweep.
+    #
+    # Objects will be considered for backup to persistent data storage in the
+    #  next sweep when they have not changed for this number of seconds.
+    #MinimumTimeBeforePersistenceConsidered = 60
+    # Objects will always be considered for persistence in the next sweep if the
+    #  first change occurred this number of seconds ago
+    #MaximumTimeBeforePersistenceConsidered = 600
+
+    # ##
+    # ## PHYSICS
+    # ##
+
+    # If you would like to allow prims to be physical and move by physics with
+    #  the physical checkbox in the client set this to true, which is also the
+    #  default.
+    #physical_prim = true
+
+    # The physics engine is Jolt Physics, and there is no other; its settings
+    #  are in [Jolt] below. A physics = or meshing = line, from an older file,
+    #  does nothing and is reported once at start-up.
+
+    # ##
+    # ## PERMISSIONS
+    # ##
+
+    # Choose one of the permissions modules below.
+    #  Only the "DefaultPermissionsModule" exists at this time and is default.
+    #permissionmodules = "DefaultPermissionsModule"
+
+    # If set to false, then, in theory, the server never carries out permission
+    #  checks (allowing anybody to copy any item, change the region environment,
+    #  and so on; the region warns once at start).  This may not yet be
+    #  implemented uniformally.
+    # If set to true, then all permissions checks are carried out.
+    # Default is true
+    serverside_object_permissions = true
+
+    # Do you wish to have users that can bypass the permissions system?
+    #allow_grid_gods = false
+
+    # Aperture is required: it sends every texture and mesh to viewers, and
+    #  the simulator serves none itself (docs/aperture/README.md). Run one per
+    #  region server host (the Halcyon.Aperture project). The region does not
+    #  start without aperture_server_caps_token below. The old use_aperture_server
+    #  switch is gone; a file that still has it is read, with a warning.
+
+    # Port aperture listens on, which is the Port in [Server] of aperture.toml.
+    #  The simulator reaches it at this region's host name, so aperture is
+    #  expected to run on the same host as this simulator.
+    #aperture_server_port = 8000
+
+    # Must match the AdminToken in [Server] of aperture.toml (the caps_token of
+    #  the old aperture.cfg). Anyone who knows it can change what aperture
+    #  serves: choose your own and keep it secret.
+    aperture_server_caps_token = 90923847
+
+    # Running several aperture instances behind a load balancer (see
+    #  "Running several Aperture instances" in docs/aperture/README.md). All
+    #  three are optional; left out, this region uses the one aperture on its
+    #  own host, as above.
+    # The base URL viewers are handed: the capability URL is
+    #  {aperture_server_url}/CAPS/HTT/{capability}. Point it at the load
+    #  balancer. An absolute http or https URL, no query. Default: this
+    #  region's host name and aperture_server_port.
+    #aperture_server_url = "https://assets.example.com"
+    # Every aperture instance, directly (not through the load balancer): each
+    #  control call (ADDCAP, REMCAP, PAUSE, RESUME, LIMIT) goes to all of them.
+    #  A list, or one string with commas. Each one's AdminToken must be the
+    #  aperture_server_caps_token above. Default: the one aperture on this host.
+    #aperture_server_control_urls = ["http://10.0.0.5:8000", "http://10.0.0.6:8000"]
+    # Seconds between re-sends of each logged-in avatar's capability, limit and
+    #  pause state to every instance, so a restarted instance catches up.
+    #  0 turns it off.
+    #aperture_server_resync_seconds = 60
+
+    # Connection string for the MySQL user inventory system and too many
+    #  other things as well...
+    core_connection_string = "Data Source=SERVER;Database=DATABASE;User ID=USERNAME;password=PASSWORD;Pooling=True;Min Pool Size=0;"
+    # Region Database connection string used for lookups from Places Search
+    #  along with parcel lookup from Places Search. Note that the actual server
+    #  Data Source part is automatically added based on the host_name column
+    #  from the RdbHosts table as found on the
+    #  Inventory/inventory_connection_string server.
+    rdb_connection_template = "Database=DATABASE;User ID=USERNAME;password=PASSWORD;Pooling=True;Min Pool Size=0;"
+
+[SMTP]
+    enabled=false
+
+    #enabled=true
+    #host_domain_header_from=192.168.147.100
+    #SMTP_SERVER_HOSTNAME=192.168.147.100
+    #SMTP_SERVER_PORT=25
+    #SMTP_SERVER_LOGIN=foo
+    #SMTP_SERVER_PASSWORD=bar
+
+[Communications]
+    # Which inter-region communications module do you wish to use?
+    # "RESTComms" (Allows communications between all regions.)
+    # "LocalComms" (Limits all communications to only those regions running on the same Halcyon instance.)
+    #InterregionComms = "RESTComms"
+
+# How account passwords are stored and checked (ADR 0021, docs/security.md). Argon2id; every key has a default. Read by the
+#  user server, which checks the grid's logins.
+#[Security]
+    # The cost of one password check. The defaults are OWASP's minimum recommendation: about 100 ms and 19 MiB each.
+    #  A higher cost is applied to an account the next time it logs in.
+    #argon2_memory_kib = 19456
+    #argon2_iterations = 2
+    #argon2_parallelism = 1
+    # At most this many hashes at once, so a flood of logins cannot use all the memory (default: the processor count).
+    #argon2_max_concurrent = 4
+    # "allow" (default): an account that still has only the old MD5 hash can log in, and is upgraded by doing so.
+    #  "deny": such an account is refused until its password is reset; use it once the active users have logged in.
+    #legacy_password_hashes = "allow"
+    #throttle_viewer_logins = true
+    # The throttle's limits (docs/security.md "Throttled logins"). Failures of one name from one address, and of one address
+    #  whatever the name, in the window; behind a reverse proxy every login comes from the proxy's address unless the user server lists
+    #  the proxy in [UserServer] trusted_proxies (the viewer login then counts the client's address, from X-Forwarded-For); the user server's admin API login counts it too (other processes' admin API logins still count the proxy's),
+    #  so raise those limits (or turn the throttle off) there. Each key is checked at start-up.
+    #throttle_viewer_name_failures = 20
+    #throttle_viewer_address_failures = 120
+    #throttle_admin_name_failures = 10
+    #throttle_admin_address_failures = 30
+    #throttle_window_minutes = 15
+    # The most the answer to a failed login is held back as failures against its name pile up; 0 switches it off.
+    #throttle_slowing_max_seconds = 3
+    # At most this many logins (viewer and admin API together) checking a password or waiting for a hash slot at once; more are
+    #  refused at once as "busy" (default: eight per processor, at least 4).
+    #login_max_pending = 64
+    # At most this many of those from one client address (the one the throttle counts: the client behind a trusted proxy, an IPv6
+    #  address by its /64), so one address cannot make every other login busy; an address at its share is refused as "busy" and takes no
+    #  slot from anyone else. 0 (default): a quarter of login_max_pending, at least 2. 1 to login_max_pending; raise it, with
+    #  login_max_pending, for a school, an event or a carrier NAT that puts many people behind one address.
+    #login_max_pending_per_address = 0
+
+# The admin API (ADR 0019, docs/configuration.md): HTTP/JSON under /v1 on a listener of its own. Off by default. Every
+#  process that serves it needs its own listen address. The user and grid servers read these keys from the environment
+#  only (HALCYON__ADMINAPI__ENABLED and so on).
+#[AdminApi]
+    #enabled = false
+    # host:port; "*:9701" listens on every address (a container). Off loopback, use TLS or a proxy that terminates it.
+    #listen = "127.0.0.1:9701"
+    # PEM files, relative to the configuration directory. With a certificate the listener speaks only HTTPS.
+    #tls_certificate = "admin-api.crt"
+    #tls_key = "admin-api.key"
+    # Web pages from these origins may call the API from a browser (CORS).
+    #allowed_origins = ["https://admin.example.org"]
+    # "auto" (the default: the grid's shared store when [SharedStore] names one, this process's memory when it does not), "memory"
+    #  (force this process only; development) or "resp" (require the shared store: without a [SharedStore] the API does not start).
+    #token_store = "auto"
+    # Note: a [SharedStore] connection set for the whole grid (HALCYON__SHAREDSTORE__CONNECTION in every service's environment) also moves
+    #  the admin API's tokens and login throttle into the store for every process that hosts the API, and an unreachable store then stops
+    #  each of them at start-up. Set token_store = "memory" on a process that must not depend on it.
+    # resp_connection and resp_connection_file are removed: the connection is [SharedStore] connection (below).
+    #session_idle_minutes = 60
+    #session_absolute_hours = 12
+
+# The grid's shared state store (ADR 0034): one Valkey or Garnet server that the admin API's tokens and the inventory service's
+#  registrations share. A grid that runs more than one copy of any service needs it; one copy of everything needs none. Every
+#  process reads this section (the user and grid servers from the environment only: HALCYON__SHAREDSTORE__CONNECTION).
+#[SharedStore]
+    # The server, as StackExchange.Redis writes it. A connection that carries a password is accepted only from the environment
+    #  (HALCYON__SHAREDSTORE__CONNECTION) or from the file named below, never here.
+    #connection = "127.0.0.1:6379"
+    #connection_file = "shared-store.secret"
+
+[Inventory]
+    # Connection string for the user inventory plugin.
+    #  Defaults to the value of Startup/core_connection_string
+    #inventory_connection_string = "Data Source=SERVER;Database=DATABASE;User ID=USERNAME;password=PASSWORD;Pooling=True;Min Pool Size=0;"
+    # Items embedded in notecards (ADR inventory/0004): the record of what a save stood behind lives in the inventory database
+    #  (core upgrade 14). The largest notecard asset a save may store, in bytes (71680 to 16777216), and how many embedded
+    #  items a save checks (0 to 4096). A value out of bounds is not used; the default is.
+    #notecard_max_bytes = 262144
+    #notecard_max_embedded_items = 256
+
+# The inventory service (Halcyon.InventoryServer, bin/inventoryserver.sample.toml) serves the viewer's inventory
+#  capabilities. It is required: uncomment this section and set all three, or the region offers none of them,
+#  viewers fetch inventory over UDP and Firestorm 7 cannot create folders.
+#[InventoryService]
+    # Its viewer port as viewers reach it.
+    #public_url = "http://127.0.0.1:8004"
+    # One URL: the internal port of a copy of the service, or of a balancer in front of several. The registrations are in the
+    #  grid's shared store ([SharedStore]), so any copy takes any call. (control_urls, a list of every copy, is removed.)
+    #control_url = "http://127.0.0.1:8005"
+    # Must match [InventoryServer] token in inventoryserver.toml. Anyone who knows it can register a capability for any agent.
+    #token = ""
+
+[Library]
+    # Sets the name of the library folder that is common to all users.
+    # WARNING: Using any other value than "Library" is going to cause language
+    #  translation issues in the viewers.
+    # (These three keys were in [StandAlone]; a file that still has them there is read, with one warning each.)
+    LibraryName = "Library"
+
+    # Specifies the location and filename of the default inventory library
+    #  control file.  The path can be relative or absolute.
+    # Default is ./inventory/Libraries.xml
+    LibrariesXMLFile="./inventory/Libraries.xml"
+
+    # The library folder a new account is dressed in when it is made (the user server reads it): a path below the
+    #  library root. Unset is "Initial Outfits/Default"; "" dresses no one (see docs/inventory/new-accounts.md).
+    #default_outfit = "Initial Outfits/Default"
+
+    # Specifies the location and filename of the inventory library assets
+    #  control file.  The path can be relative or absolute.
+    # Setting is optional. Default is ./assets/AssetSets.xml
+    AssetSetsXMLFile="./assets/AssetSets.xml"
+
+[Network]
+    # This is the block used to configure a region that connects to a grid.
+
+    http_listener_port = 9000
+    hostname = "192.168.147.100"
+
+    # The address viewers are handed for everything this region serves itself: the seed capability (in the login response, in a
+    #  teleport or a crossing: the region sends it to the grid server, which carries it to the others), every capability behind it,
+    #  and uploads. Set it when a proxy that terminates TLS (Caddy, an ingress with cert-manager on Kubernetes, nginx, HAProxy)
+    #  sits in front of this port; the simulator does no TLS itself (the http_listener_ssl settings are removed, ADR 0030).
+    #  Written scheme://host[:port][/prefix]: a prefix (/east, /a/b: letters, digits, - . _ ~) is stripped by the proxy and only put
+    #  in front of every path handed to a viewer. A bad value stops the simulator. Give the regions a host name of their own, apart
+    #  from the grid's pages: a script can serve HTML from this address (a warning at start-up when [GridPages] public_url shares it).
+    #  Unset: http://<hostname>:<http_listener_port>, as before. Other Halcyon processes still reach this region at that address.
+    #  With an https value llRequestSecureURL works (it answered URL_REQUEST_DENIED always before); llRequestURL is unchanged.
+    #  [Startup] aperture_server_url and [InventoryService] public_url are the same kind of address for textures and inventory:
+    #  keep their schemes the same as this one (the simulator warns when they differ).
+    #public_url = "https://sim.example.org:9443"
+
+    # The URL and access keys for the grid server (Halcyon.GridServer)
+    grid_server_url = "http://192.168.147.100:8001"
+    #
+    # THE GRID KEY IS THE GRID'S ROOT SECRET, AND THERE IS NO DEFAULT. Whoever holds it can log in as any avatar and rez any object in
+    #  this region. A region whose grid_send_key or grid_recv_key is unset, empty or the literal "null" refuses to start. Give every process
+    #  of the grid (this one, the grid server, the user server, the messaging server) the same long random secret: `halcyon-admin grid init`
+    #  writes one, or make one with `openssl rand -hex 32`. Keep it out of this file: set it in the environment instead
+    #  (HALCYON__NETWORK__GRID_SEND_KEY and HALCYON__NETWORK__GRID_RECV_KEY), as the Compose files do, or uncomment and fill in:
+    #grid_send_key = "<a long random secret>"
+    #grid_recv_key = "<the same secret>"
+    # Only for a deliberately insecure setup (a throwaway grid nobody else can reach): start with the literal "null" as the key anyway.
+    #  The region logs one warning at start. A key that is not set at all is still refused.
+    #allow_insecure_grid_key = false
+
+    # The URL and access keys for the user server (Halcyon.UserServer)
+    user_server_url = "http://192.168.147.100:8002"
+    # The keys this simulator sends to the messaging server and expects from the user server. Optional: nothing in a region
+    #  checks them yet. Set them to the grid key when you do.
+    #user_send_key = "<a long random secret>"
+    #user_recv_key = "<the same secret>"
+
+    # The WHIP asset server, reached through Chattel.
+    #  See https://github.com/HalcyonGrid/whip-server
+    # To read from one server and write to another, give both:
+    #  asset_server_url = "R:whip://password@replica:32700,W:whip://password@primary:32700"
+    # Leave it unset, and set [Assets] LocalStoragePath, to keep assets on local disk only
+    #  (development and tests).
+    asset_server_url = "whip://password@localhost:32700"
+
+    # The MessagingServer is a companion of the UserServer. It uses
+    #  user_send_key and user_recv_key, too.
+    messaging_server_url = "http://192.168.147.100:8006"
+
+    # What is reported as the "X-Secondlife-Shard"
+    # Defaults to the user server url if not set
+    # The default is "Production", set here for compatibility.
+    shard = "HalcyonHome"
+
+    # What is reported as the "User-Agent" when using llHTTPRequest
+    # Defaults to not sent if not set here. See the notes section in the wiki at
+    # http://wiki.secondlife.com/wiki/LlHTTPRequest for comments on adding
+    # " (Mozilla Compatible)" to the text where there are problems with a
+    # web server.
+    #user_agent = "Halcyon LSL (Mozilla Compatible)"
+
+[Chat]
+    # Controls whether the chat module is enabled.  Default is true.
+    enabled = true#
+
+    # Distance in meters that whispers should travel.  Default is 10m.
+    whisper_distance = 10
+
+    # Distance in meters that ordinary chat should travel.  Default is 30m.
+    say_distance = 30
+
+    # Distance in meters that shouts should travel.  Default is 100m.
+    shout_distance = 100
+
+    # Whether chat crosses a region border: a whisper, say or shout (an avatar's or an object's, on any channel but the debug channel) reaches the regions next to
+    # this one that are within its distance of the speaker, to avatars in range and to scripts' listens. Default is true.  Set false to relay nothing and take nothing.
+    relay_across_borders = true
+
+
+[Messaging]
+    # Control which region module is used for instant messaging.
+    # Default is InstantMessageModule (this is the name of the core IM module
+    #  as well as the setting).
+    InstantMessageModule = "InstantMessageModule"
+    MessageTransferModule = "MessageTransferModule"
+    OfflineMessageModule = "OfflineMessageModule"
+    # Offline messages: instant messages kept for an agent who is not logged in and handed over at the next login. The built-in
+    # offline message service (Halcyon.OfflineMessages, one per grid or several behind a balancer; docs/offline-messages/api.md) is
+    # the default: this is its address as the processes of the packaged grid reach it (they share a network namespace, port 8008,
+    # never published). The token must match the service's own token; it is a secret, so set it in the environment
+    # (HALCYON__MESSAGING__OFFLINEMESSAGETOKEN, which the Compose grid does) or in a Halcyon.toml of your own, not here.
+    # Without the token the module is off and says so once. A grid that does not run the service gets "Message not saved" for
+    # the sender and one warning per failed call; the region starts without it.
+    OfflineMessageService = "http://127.0.0.1:8008"
+    # OfflineMessageToken = "the same token as the service's"
+    # Seconds a call to the service may take (default 5), and seconds a login waits for the avatar to arrive in the world before
+    # it gives up asking for its messages (default 60; nothing is claimed in the meantime, so nothing is lost).
+    # OfflineMessageTimeoutSeconds = 5
+    # OfflineMessageRootWaitSeconds = 60
+    # Seconds the claims of one ReadOfflineMsgs (the capability current viewers read their offline messages with) may take together
+    # (default 8, 2 to 30): the viewer gives up after 30, so a read that runs longer answers to nobody. What is left waiting is
+    # delivered the old way after the answer.
+    # OfflineMessageReadBudgetSeconds = 8
+    # To keep the website toolkit's offline page instead, use ITS address and EMPTY the service above in your own Halcyon.toml
+    # (both set is a conflict: the module does not run and the log names the two keys):
+    #   OfflineMessageService = ""
+    #   OfflineMessageURL = "http://yourserver/Offline.php"
+    # A page that stores an ampersand unescaped makes its own reply not well-formed; "toolkit" posts the text with & as &amp;
+    # so the page returns text that reads back as &. It costs a service that stores text correctly a visible &amp;.
+    # OfflineMessageURLCompat = "toolkit"
+    # MuteListModule = MuteListModule
+
+[VivoxVoice]
+    # NOTE: This requires contacting Vivox and putting in an application.
+    # Apply to Vivox for an account.
+    #  See listed terms there.
+
+    # Whether or not to enable Vivox voice.
+    #enabled = false
+
+    # Note that if Vivox accepts your application, they should supply you with
+    #  everything you need for the four lines below.
+    #vivox_server = www.osp.vivox.com
+    #vivox_sip_uri = osp.vivox.com
+    #vivox_admin_user = VIVOX_USERNAME
+    #vivox_admin_password = VIVOX_PASSWORD
+
+    # Below are detailed tuning parameters you'll likely never need to change.
+
+    # Whether you want the region to use spatially located sounds or not.
+    # One of:
+    #  "positional" (3D located, aka positional, sound.)
+    #  "channel" (Everyone hears everything in the region at full volume.)
+    #vivox_channel_type = "positional"
+
+    # Which model to use for distance-based attenuation, choose one:
+    #  0 (No attenuation)
+    #  1 (Inverse distance attenuation)
+    #  2 (Linear attenuation)
+    #  3 (Exponential attenuation)
+    #vivox_channel_distance_model = 2
+
+    # Distance before attenuation applies. Minimum of 0, maximum of 160.
+    #vivox_channel_clamping_distance = 10
+
+    # Distance at which channel is silent. Minimum of 0, maximum of 160.
+    #vivox_channel_max_range = 80
+
+    # Rate of roll off of volume. Minimum of 1.0, maximum of 4.0
+    #vivox_channel_roll_off = 2.0
+
+    # One of:
+    #  "open"
+    #  "lecture"
+    #  "presentation"
+    #  "auditorium"
+    #vivox_channel_mode = "open"
+
+    # If not blank forces all regions on this Halcyon instance to use the same
+    #  specified channel.
+    #forced_channel_name = ""
+
+# Uncomment the following to control the progression of daytime in the Sim.
+# The defaults are shown below.
+#[Sun]
+    # Number of wall clock hours for an simulated day.  24.0 would mean realtime
+    #day_length = 4
+    # Year length in days
+    #year_length = 60
+    # Day to Night Ratio
+    #day_night_offset = 0.45
+    # Send a Sun update every update_interval # of frames.  A lower number will
+    #  make for smoother sun transition at the cost of network
+    #update_interval = 100
+
+
+[Wind]
+    # Enables the wind module.  Default is true.
+    enabled = true
+
+    # How often should wind be updated, as a function of world frames.
+    #  Approximately 50 frames a second.
+    wind_update_rate = 30
+
+    # The Default Wind Plugin to load
+    wind_plugin = "ZephyrWind"
+
+    # These settings are specific to the ConfigurableWind plugin
+    # To use ConfigurableWind as the default, simply change wind_plugin to
+    #  ConfigurableWind and uncomment the following. The strengths are speeds in
+    #  metres a second and objects feel them; the values shown are the defaults,
+    #  the same as ZephyrWind's: a wind of 1.0 to 2.0 m/s. (Before they were 5 and 5,
+    #  0 to 11.7 m/s, which would now slide a light box.) A value you set here is kept.
+    # avg_strength  = 1.5
+    # avg_direction = 0.0
+    # var_strength  = 0.4
+    # var_direction = 30.0
+    # rate_change   = 1.0
+
+    # These settings are specific to the ZephyrWind plugin (the default). They are
+    #  speeds in metres a second, and objects feel them: the wind blows light and
+    #  falling things, and the sea's currents carry what floats in it. The values
+    #  shown are the defaults: a wind of 1.0 to 2.0 m/s and currents of 0 to about
+    #  0.4 m/s. (Before they were 0 to 11.7 and 0 to 3.) A value you set here is kept.
+    # avg_strength       = 1.5
+    # var_strength       = 0.4
+    # avg_direction      = 0.0
+    # var_direction      = 30.0
+    # avg_water_strength = 0.2
+    # var_water_strength = 0.2
+
+    # This setting is specific to the SimpleRandomWind plugin.
+    # Adjusts wind strength. 0.0 = no wind, 1.0 = normal wind.  Default is 1.0
+    strength = 1.0
+
+[Cloud]
+    # Enable this to generate classic particle clouds above the sim.
+    # default is disabled - turn it on here
+    enabled = false
+
+    # Density of cloud cover 0.0 to 1.0 Default 0.5
+    density = 0.5
+
+    # update interval for the cloud cover data returned by llCloud().
+    # default is 1000
+    cloud_update_rate = 1000
+
+[Trees]
+    # Enable this to allow the tree module to manage your sim trees, including
+    #  growing, reproducing and dying.
+    # default is false
+    active_trees = false
+
+    # Density of tree population
+    tree_density = 1000.0
+
+
+[GridInfo]
+    # These settings are used to return information on a get_grid_info call.
+    # Client launcher scripts and third-party clients make use of this to
+    # autoconfigure the client and to provide a nice user experience. If you
+    # want to facilitate that, you should configure the settings here according
+    # to your grid.
+    #
+    # See http://opensimulator.org/wiki/GridInfo
+
+    #   uri: for grid this is the user server URI
+    login = "http://192.168.147.100:9000/"
+
+    # long grid name: the long name of your grid
+    gridname = "Halcyon Grid"
+
+    # short grid name: the short name of your grid
+    gridnick = "halcyon"
+
+    # The pages below (welcome, about, help, tos, gridstatus) are sent to viewers.
+    #  With [GridPages] public_url set (see [GridPages] below) each one you do NOT
+    #  set here is filled in with the address of the
+    #  grid pages process's own page; a key you set here always wins, which is how
+    #  a grid that keeps its pages on its own web site (the website toolkit's, for
+    #  one) says so.
+
+    # login page: optional: the viewer's login-screen splash page.
+    #  Default with [GridPages] public_url: <public_url>/splash
+    #welcome = "http://192.168.147.100/welcome"
+
+    # helper uri: optional: if it exists if will be used to tell the client to
+    #  use this for all economy related things. Sent to viewers as
+    #  currency-base-uri in the SimulatorFeatures OpenSimExtras.
+    #economy = http://192.168.147.100:9000/
+
+    # web page of grid: optional: page providing further information about
+    #  your grid. Default with [GridPages] public_url: <public_url>/about
+    #about = "http://192.168.147.100/about/"
+
+    # terms of service: optional: the grid's terms. Default with [GridPages]
+    #  public_url: <public_url>/terms
+    #tos = "http://192.168.147.100/terms"
+
+    # grid status: optional: page that says whether the grid is up. Default with
+    #  [GridPages] public_url: <public_url>/status
+    #gridstatus = "http://192.168.147.100/status"
+
+    # account creation: optional: page providing further information about
+    #  obtaining a user account on your grid.
+    # currently unused
+    #register = http://192.168.147.100/register
+
+    # help: optional: page providing further assistance for users of your grid.
+    #  Default with [GridPages] public_url: <public_url>/help
+    #help = "http://192.168.147.100/help"
+
+    # password help: optional: page providing password assistance for users of
+    #  your grid.
+    # currently unused
+    #password = http://192.168.147.100/password
+
+    # Base URL to a map display and teleport link provider.
+    # This gets automatically appended with the region name and the X, Y, and Z
+    # integer values of the location of interest, separated by "/" like a path.
+    # EG: http://places.example.org/MyRegion/128/128/22
+    # MUST end with a forward slash.
+    # Unset by default: the link in an inventory offer is then the location alone
+    # (MyRegion/128/128/22), with no host.
+    #slurl_base = "http://places.example.org/"
+
+# The whole block is commented out, header included: a section that exists with no key set
+#  would be a section the ini sample never had (tests/Halcyon.Configuration.Tests pin that).
+#[GridPages]
+    # Where viewers reach the grid pages process (Halcyon.GridPages: the splash,
+    #  terms, about, help, destination and status pages; docs/grid-pages.md). Set
+    #  it, in the user server's and in each simulator's Halcyon.toml (or as
+    #  HALCYON__GRIDPAGES__PUBLIC_URL), to the address of the process or of the
+    #  balancer in front of it, with no query and no trailing path of its own:
+    #  get_grid_info then carries welcome, about, help, tos and gridstatus for each
+    #  of those keys [GridInfo] does not set, and SimulatorFeatures carries
+    #  destination-guide-url unless [SimulatorFeatures] DestinationGuideURI is set.
+    #  Unset, nothing is published (as before) and a grid that sets none of those
+    #  keys gets a warning at start-up that says so.
+    #public_url = "http://pages.example.org:8009"
+
+[Economy]
+    # The symbol shown beside amounts in messages ("You paid hal$10.") and announced to the viewer
+    #  (SimulatorFeatures OpenSimExtras.currency, which the viewer shows in place of its own OS$).
+    #  A per-grid setting that the user server must say too: its currency_symbol in UserServer_Config.xml
+    #  (the login screen). Set both to the same text (docs/configuration.md, "The currency symbol").
+    #CurrencySymbol = "hal$"
+
+    # The account that receives fees (uploads, a classified, the creation of a group) and pays
+    #  refunds: its avatar UUID (preferred) or its name as the grid shows it ("Bank Account",
+    #  "bank.account", or "Treasury" for a single-name account). It must be an account that
+    #  exists. A name is resolved to the account's id once, at start; a name that no account has,
+    #  or that more than one has, means nothing priced is charged (one Error in the log), never
+    #  the default id. To re-use an account your economy already has, put its id or name here
+    #  (docs/configuration.md, "[Economy]"). Unset: efbfe4e6-95c2-4af3-9d27-25a35c2fd575, an
+    #  account nobody creates, so set it before setting a price.
+    #CurrencyAccount = "efbfe4e6-95c2-4af3-9d27-25a35c2fd575"
+    #CurrencyAccount = "Bank Account"
+
+    # Money Unit fee to upload textures, animations etc
+    PriceUpload = 0
+
+    # Money Unit fee to create groups
+    PriceGroupCreate = 0
+
+# [NamePolicy]
+    # What a name that looks like another of its set, or matches a reserved name pattern, does (docs/unicode.md):
+    # accounts, groups, regions and estates are each unique by confusable skeleton ("B0b" is "Bob", a Cyrillic "a" is "a").
+    # "refuse" (the default), "warn" (allow it and log it) or "off" (no check). Needs core upgrade 20.
+    # Confusables = "refuse"
+
+[Groups]
+    # Groups work with no setting here at all: they store their data in the core database
+    # ([Startup] core_connection_string). The region does not start if that database cannot be
+    # opened and groups are enabled. Set Enabled = false to run without groups.
+    Enabled = true
+    Module = "FlexiGroups"
+
+    # Everything below is optional; each line shows the default.
+    # Where group data lives: "Native" (the core database) or "XmlRpc" (an external service).
+    #Provider = "Native"
+    #NativeProviderDBType = "MySQL"
+    # Leave unset to use the core database. Set it only to keep group data in another MySQL database.
+    #NativeProviderConnString = ""
+    # Days an invitation to join a group stays good (0 keeps it for ever) and days a group notice is kept (the viewer's notices dialog says 14).
+    # Notices older than NoticeTtlDays are deleted at start-up and then daily; 0 keeps them for ever.
+    #InviteTtlDays = 90
+    #NoticeTtlDays = 14
+
+    # This makes the XmlRpcGroups modules very chatty on the console.
+    XmlRpcDebugEnabled     = false
+
+[Profile]
+    ProfileConnString = "Data Source=SERVER;Database=DATABASE;User ID=USERNAME;password=PASSWORD;Pooling=True;Min Pool Size=5;"
+
+# The script engine's section is [Phlox]. Every key has a default;
+# the full list is in docs/configuration.md. It is shown commented out because the defaults are what most grids want.
+#
+# WARNING: the "god" LSL functions (llSetObjectPermMask, llSetInventoryPermMask, llGodLikeRezObject) change an object's
+# or an inventory item's permissions without any permission check, and rez any object asset by its id. They are off, and
+# should stay off unless you run a grid where every scripter you let in is trusted. Even when this is true they work only
+# for a prim whose owner is a god (allow_grid_gods is on and the account's god level is 200 or more, checked on every call
+# whatever the permissions setting is); for anyone else they do nothing. The god is whoever owns the prim at that moment,
+# so a god should not run other people's scripts in a prim they own. The region does not start with this on and
+# serverside_object_permissions off. A god level taken away stops the functions at the next call, up to the user server's
+# profile cache ([UserServer] profile_cache_seconds, 0 by default, at most 60).
+#[Phlox]
+#    AllowGodFunctions = false
+
+# Bots. Shown commented out because the defaults are what most grids want (the full list is in docs/configuration.md).
+# A real [BotSettings] section here would add a section to the sample that the INI sample does not have.
+#[BotSettings]
+#    MaximumNumberOfBots = 40                              # most bots a region may have
+#    MaxLandImpactAllowedByBotOutfitAttachments = 5000     # land impact a bot's attachments may total
+#    MaximumNumberOfBotOutfitAttachments = 38              # most attachments one saved bot outfit may hold
+#    MaximumNumberOfBotOutfits = 40                        # most saved bot outfits one owner may have
+
+[Jolt]
+    # Jolt Physics, the only physics engine. The PhysX engine's old section is
+    #  not read any more: move its keys here (the simulator warns about it).
+
+    # Continuous collision detection for physical objects: a fast or small object
+    #  is swept along its path so that it cannot pass through others in one step.
+    #  Default is true.
+    #use_ccd = true
+
+    # Acceleration due to gravity along Z, in m/s^2. Negative is down. Avatars use
+    #  it as well. Default is -9.8.
+    #gravity = -9.8
+
+    # How far, in metres, resting objects may sink into each other before they are
+    #  pushed apart. Smaller keeps small prims from sinking visibly; too small makes
+    #  large stacks jitter. Default is 0.002.
+    #penetration_slop = 0.002
+
+    # Jolt sizes its tables when the region starts. A region that outgrows them
+    #  loses contacts (objects fall through each other) and logs an error naming
+    #  the setting to raise; it does not slow down.
+    #  Every prim that is not phantom is a body, physical or not. Default 131072.
+    #max_bodies = 131072
+    #  Pairs of bodies whose bounds overlap in one step. Default 131072.
+    #max_body_pairs = 131072
+    #  Contacts being solved in one step. Default 65536.
+    #max_contact_constraints = 65536
+
+    # Stop the simulator (rather than log) when Jolt reports an internal error.
+    #  For development. Default is false.
+    #throw_on_sdk_error = false
+
+    # Log how long meshing each prim takes. For development. Default is false.
+    #instrument_meshing = false
+
+    # use_visual_debugger connected the PhysX visual debugger; Jolt has no remote
+    #  debugger, and setting it only logs that it is ignored.
+
+[Mesh]
+    # On by default, with or without this section; false turns mesh upload off.
+    AllowMeshUpload = true
+
+[SimulatorFeatures]
+    # Per-simulator external services and features. They don't have to be unique
+    #  per simulator, but they can be.
+    # If you are looking for the web-based profile server URI,
+    #  profile_server_uri, please edit the UserServer_Config.xml file.
+
+    # Server that hosts the map tiles.
+    # Grid-wide setting held in the UserServer_Config.xml file.
+    MapImageServerURI="http://192.168.147.100:9000/"
+    # Server that hosts the pages used for the search server.
+    SearchServerURI="http://192.168.147.100:9000/"
+    # Page the viewer's Destination Guide shows. Optional; sent to viewers as
+    #  destination-guide-url in the SimulatorFeatures OpenSimExtras. Default with
+    #  [GridPages] public_url: <public_url>/destinations
+    #DestinationGuideURI="http://192.168.147.100/destinations"
+    # Are mesh-based objects allowed on this region?
+    #MeshEnabled=true
+    # Does the grid support exporting objects, so that a creator may allow others to export one (the viewer's
+    #  Export checkbox, shown for an object you created)? Sent to viewers as OpenSimExtras.ExportSupported.
+    #  Default true. false: viewers hide the checkbox and let a user export only what they own and created
+    #  (the Second Life rule). The server cannot stop a viewer that ignores it either way
+    #  (docs/viewer-support.md, "Export permission and ExportSupported").
+    #ExportSupported=true
+
+    # Which sit target offset calculation to use.
+    # "SecondLife" (Match SL as of Second Life Server 18.11.09.521593 and possibly much earlier.)
+    # "Legacy" (Match the way Halcyon used it in InWorldz)
+    # All other values cause the simulator to use no offsets at all.
+    # Default is "SecondLife"
+    #SitTargetCompatibilityMode="SecondLife"
+
+# Animated mesh: the limits the region announces to viewers (SimulatorFeatures: AnimatedObjects) and holds
+#  objects to. A section of its own, not part of [SimulatorFeatures]; every key is optional and the values
+#  shown are the defaults (docs/configuration.md, docs/animated-mesh.md). Only a mesh can be marked animated.
+#[AnimatedObjects]
+#    Enabled = true
+#    MaxTriangles = 100000
+#    MaxAgentAttachments = 2
+#    MaxRunningObjects = 100
+#    MaxAnimationsPerPrim = 16
+#    UpdateIntervalMs = 250
+#    MaxMessagesPerViewerPerInterval = 32
+
+# PBR materials: the limits ModifyMaterialParams requests (and the override messages observers are sent) are held to
+#  (docs/configuration.md, docs/pbr-materials.md). A section of its own; every key is optional and the values
+#  shown are the defaults. There is no Enabled key: PBR is not switched off.
+#[PbrMaterials]
+#    MaxUpdatesPerRequest = 255
+#    UpdatesPerAgentPerMinute = 2000
+#    UpdateIntervalMs = 250
+#    MaxMessagesPerViewerPerInterval = 32
+
+# Display names: the rules a resident's name change is held to (docs/display-names.md, docs/configuration.md). A section
+#  of its own; every key is optional and the values shown are the defaults. Enabled = false offers neither capability, so
+#  viewers show legacy names only. The names live in the core database ([Startup] core_connection_string).
+#[DisplayNames]
+#    Enabled = true
+#    ChangeIntervalDays = 7
+#    MaxLength = 31
+#    CacheSeconds = 600
+#    MaxIdsPerLookup = 100
+#    LookupsPerMinute = 120
+#    ChangeRequestsPerMinute = 6
+
+# Profiles: the AgentProfile and UploadAgentProfileImage capabilities (docs/profiles.md, docs/configuration.md). A section of
+#  its own; every key is optional and the values shown are the defaults. Enabled = false offers neither capability and a
+#  viewer uses the UDP profile messages, which are always served.
+#[AgentProfile]
+#    Enabled = true
+#    MaxImageBytes = 524288
+#    MaxImageDimension = 512
+#    MaxConcurrentImageDecodes = 2
+#    NotesMaxBytes = 4096
+#    MaxNotesPerAgent = 1000
+#    ReadsPerMinute = 120
+#    WritesPerMinute = 30
+#    ImageUploadsPerHour = 20
+
+# Friendship offers: the AcceptFriendship and DeclineFriendship capabilities and the record of an offer that a friendship needs (docs/invitations.md,
+#  docs/configuration.md). A section of its own; every key is optional and the values shown are the defaults. The offers are kept in the core
+#  database ([Startup] core_connection_string, core upgrade 17).
+#[Friends]
+#    OfferTtlDays = 30
+#    MaxOffersPerAgent = 200
+#    RequestsPerMinute = 60
+#    OffersPerMinute = 10
+
+[ChatLogModule]
+    # Enable or disable the serverside chat logging module as a whole. Unless a
+    #  backend is set this doesn't do much.
+    #Enabled = false
+    
+    # What backend to use for storing the chat logs.
+    # Defaults to nothing, disabling the module. The only valid option is FileBackend
+    #Backend = FileBackend
+
+    # When Backend is set to FileBackend, this specifies the file name the chat will
+    #  be stored to.
+    # Default is "Chat.log"
+    #File = "Chat.log"
+
+[GuestModule]
+    # Enable if you want to allow guest users to login to your grid.
+    Enabled = false
+    # What region the guest users should be allowed access to and where they'll
+    #  be sent on login.
+    GuestRegionName = "Grid Guests"
+    # What viewer version string is allowed to connect as a guest.
+    # Matches on a case-insensitive "contains" basis:
+    # eg. a value of "asdf" will match "XYZaSDf 1.0".
+    #ViewerString = ""
+
+[ChatFilterModule]
+    # Allows the chat server to **** out words that are listed in
+    #  wordfilterDictionary.txt
+    Enabled = false
+
+[AvatarRemoteCommands]
+    # Sets up a remote HTTP POST url (on "http://regionIP:regionPort/avatarremotecommand")
+    # to take in avatar commands such as the AvatarChatCommand and does
+    # avatar-related commands in-world for the user.
+    # For more information see AvatarRemoteCommandModule.cs in the source.
+    Enabled = false
+
+[Assets]
+    # The simulator does not cache assets: every read goes to the asset server.
+    #
+    # Chattel can keep a permanent local copy of every asset it reads or writes, and serve
+    # reads from it. That is a cache with no expiry; leave it off unless you know you want it.
+    #LocalStoragePath = "./assets-local"
+    #
+    # With local storage on, Chattel can also journal writes so that an asset stored locally
+    # but not yet confirmed by the asset server is re-sent after a crash.
+    #WriteCacheFile = "./assets-local/chattel.wcache"
+    #WriteCacheRecordCount = 1024
+    #
+    # Opt-in: keep chosen assets in local storage and do not send them to the asset server.
+    # A comma-separated list of filters, an asset matching any one is kept back: local, temporary,
+    # or both flags with a plus (local+temporary). Needs LocalStoragePath. WARNING: an asset kept
+    # back exists only on this simulator's disk; other regions, Aperture and the asset server will
+    # not have it. Baked textures are marked local, so never use "local" alone. See
+    # docs/configuration.md before turning this on.
+    #NotSentToAssetServer = "local+temporary"
+
+# Metrics. Shown commented out: export is off unless otlp_endpoint is set. Export metrics over OTLP to a receiver
+# you run (Prometheus 3 with its OTLP receiver, or an OpenTelemetry Collector). Catalog and setup: docs/metrics.md.
+# (A real [Metrics] section here would add a section to the sample that the INI sample does not have.)
+#[Metrics]
+#    otlp_endpoint = "http://prometheus:9090/api/v1/otlp"
+#    otlp_protocol = "http/protobuf"       # or "grpc"
+#    export_interval_seconds = 15
+#    # A token the receiver wants (key=value,key=value) is a secret: set it in the environment
+#    # (HALCYON__METRICS__OTLP_HEADERS), never in a settings file; a value in one stops the simulator.

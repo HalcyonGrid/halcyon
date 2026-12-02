@@ -1,0 +1,4 @@
+.statedef default
+.evt default/state_entry: args=0, locals=0
+iconst 1 2
+ret

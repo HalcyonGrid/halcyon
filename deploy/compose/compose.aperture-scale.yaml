@@ -1,0 +1,147 @@
+# OPTIONAL: two Aperture instances behind a load balancer (docs/aperture/README.md, "Running several Aperture instances").
+# Not part of the default grid. An overlay on compose.yaml; use both files, the overlay last:
+#
+#   docker compose -f deploy/compose/compose.yaml -f deploy/compose/compose.aperture-scale.yaml up --wait
+#
+# What it adds, all in the network namespace of the other Halcyon containers (the `net` service):
+#
+#   viewers --> HAProxy :8010 --+--> aperture   :8000   (the instance compose.yaml has)
+#                               +--> aperture-2 :8007
+#
+# The balancer sends every request of one capability to one instance (a hash of the capability in the path, never the
+# query: config/aperture-scale/haproxy.cfg). The regions are told three things (docs/configuration.md):
+#   aperture_server_url           what viewers are handed: the balancer's address
+#   aperture_server_control_urls  where the control calls go: both instances directly, never through the balancer
+#   aperture_server_resync_seconds  how often each region re-sends its capabilities to both, so an instance that was
+#                                   restarted learns them again
+#
+# The host ports: HALCYON_APERTURE_LB_PORT (the balancer, 8010) and HALCYON_APERTURE_2_PORT (the second instance, 8007,
+# published for the tests that talk to an instance directly). The first instance is HALCYON_APERTURE_PORT of compose.yaml.
+#
+# EVERY PASSWORD AND KEY IS A THROWAWAY FOR A TEST GRID, as in compose.yaml.
+
+services:
+  net:
+    ports:
+      - "${HALCYON_BIND:-127.0.0.1}:${HALCYON_APERTURE_LB_PORT:-8010}:8010"
+      - "${HALCYON_BIND:-127.0.0.1}:${HALCYON_APERTURE_2_PORT:-8007}:8007"
+
+  # The second instance: what compose.yaml's `aperture` is, on port 8007 (the container settings of compose.yaml are
+  # repeated: a YAML anchor does not reach across files).
+  aperture-2:
+    network_mode: "service:net"
+    restart: unless-stopped
+    read_only: true
+    tmpfs:
+      - /tmp
+    cap_drop:
+      - ALL
+    security_opt:
+      - no-new-privileges:true
+    image: ${HALCYON_REGISTRY:-ghcr.io/halcyongrid}/halcyon-aperture:${HALCYON_TAG:-dev}
+    environment:
+      HALCYON__SERVER__PORT: "8007"
+      HALCYON__SERVER__ADMINTOKEN: ${HALCYON_APERTURE_TOKEN:-halcyon-test-aperture-token}
+      HALCYON__ASSETWHIP1__PASSWORD: halcyon-test-whip
+      HALCYON__ASSETSREAD__CACHEPATH: /data/aperture-cache
+      HALCYON_HEALTHCHECK_URL: http://127.0.0.1:8007/health/ready
+    volumes:
+      - ./config/aperture/aperture.toml:/config/aperture.toml:ro
+      - aperture-2-cache:/data
+    healthcheck:
+      interval: 5s
+    stop_grace_period: 30s
+    depends_on:
+      messagingserver:
+        condition: service_healthy
+
+  # HAProxy, an official image pinned by digest (3.2 is a long-term-supported branch, fixes until about 2030).
+  # Its configuration is read-only; it logs to the console.
+  aperture-balancer:
+    network_mode: "service:net"
+    restart: unless-stopped
+    read_only: true
+    tmpfs:
+      - /tmp
+    cap_drop:
+      - ALL
+    security_opt:
+      - no-new-privileges:true
+    image: haproxy:3.2-alpine@sha256:1c3568e520453cc8ba98c39501febcf450429c80e6cc27ecad779961d76e597c
+    volumes:
+      - ./config/aperture-scale/haproxy.cfg:/usr/local/etc/haproxy/haproxy.cfg:ro
+    healthcheck:
+      # The balancer's own endpoint: 200 while at least one Aperture instance is healthy.
+      test: ["CMD", "wget", "-q", "-O", "/dev/null", "http://127.0.0.1:8010/lb-health"]
+      interval: 5s
+      timeout: 3s
+      retries: 10
+      start_period: 10s
+    stop_grace_period: 10s
+    depends_on:
+      aperture:
+        condition: service_healthy
+      aperture-2:
+        condition: service_healthy
+
+  region-a:
+    environment: &scale-environment
+      HALCYON__STARTUP__APERTURE_SERVER_URL: http://${HALCYON_PUBLIC_HOST:-127.0.0.1}:${HALCYON_APERTURE_LB_PORT:-8010}
+      HALCYON__STARTUP__APERTURE_SERVER_CONTROL_URLS: http://127.0.0.1:8000,http://127.0.0.1:8007
+      HALCYON__STARTUP__APERTURE_SERVER_RESYNC_SECONDS: ${HALCYON_APERTURE_RESYNC_SECONDS:-60}
+    depends_on: &scale-dependencies
+      aperture-2:
+        condition: service_healthy
+      aperture-balancer:
+        condition: service_healthy
+
+  region-b:
+    environment: *scale-environment
+    depends_on: *scale-dependencies
+
+  region-lab-01:
+    environment: *scale-environment
+    depends_on: *scale-dependencies
+
+  region-lab-02:
+    environment: *scale-environment
+    depends_on: *scale-dependencies
+
+  region-lab-03:
+    environment: *scale-environment
+    depends_on: *scale-dependencies
+
+  region-lab-04:
+    environment: *scale-environment
+    depends_on: *scale-dependencies
+
+  region-lab-05:
+    environment: *scale-environment
+    depends_on: *scale-dependencies
+
+  region-lab-06:
+    environment: *scale-environment
+    depends_on: *scale-dependencies
+
+  region-lab-09:
+    environment: *scale-environment
+    depends_on: *scale-dependencies
+
+  region-lab-0a:
+    environment: *scale-environment
+    depends_on: *scale-dependencies
+
+  region-lab-0b:
+    environment: *scale-environment
+    depends_on: *scale-dependencies
+
+  region-lab-07:
+    environment: *scale-environment
+    depends_on: *scale-dependencies
+
+  region-lab-08:
+    environment: *scale-environment
+    depends_on: *scale-dependencies
+
+volumes:
+  aperture-2-cache:

@@ -1,0 +1,44 @@
+== diagnostics
+== assembly
+.globals 0
+.statedef default
+halt
+.evt default/state_entry: args=0, locals=0
+iconst 0
+sconst "Hello, Avatar!"
+syscall llSay()
+ret
+.evt default/touch_start: args=1, locals=0
+iconst 0
+sconst "Touched."
+syscall llSay()
+sconst "Object1"
+syscall llGetPos()
+iconst 0
+fcast
+iconst 0
+fcast
+iconst 2
+fcast
+buildvec
+vadd
+vconst <0.0,0.0,0.0>
+rconst <0.0,0.0,0.0,1.0>
+iconst 42
+syscall llRezObject()
+ret
+== script
+version 1
+globals 0
+const 0 string "Hello, Avatar!"
+const 1 string "Touched."
+const 2 string "Object1"
+const 3 vector 0(00000000) 0(00000000) 0(00000000)
+const 4 rotation 0(00000000) 0(00000000) 0(00000000) 1(3f800000)
+event state=0 name=state_entry type=29 args=0 locals=0 address=1
+event state=0 name=touch_start type=33 args=1 locals=0 address=17
+bytecode 83
+  5f09000000000b000000005e000000175d09000000000b000000015e00000017
+  0b000000025e0000003b09000000006109000000006109000000026166460c00
+  0000030d00000004090000002a5e000000685d
+protobuf 213 sha256 11c6095d4a22c18f0e7f913227a16d72d0ee9650a79404716fd34fee518a46e8

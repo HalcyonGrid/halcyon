@@ -1,0 +1,26 @@
+
+                            .globals 2
+                            .statedef default
+                            vconst <1.1,1.2,1.3>
+                            gstore 0
+                            gload.sub 0,0
+                            trace
+                            gload.sub 0,1
+                            trace
+                            gload.sub 0,2
+                            trace
+                            rconst <1.1,1.2,1.3,1.4>
+                            gstore 1
+                            gload.sub 1,0
+                            trace
+                            gload.sub 1,1
+                            trace
+                            gload.sub 1,2
+                            trace
+                            gload.sub 1,3
+                            trace
+                            halt
+
+                            .evt default/state_entry: args=0, locals=0
+                            ret
+                            

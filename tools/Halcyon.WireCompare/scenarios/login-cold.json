@@ -1,0 +1,30 @@
+{
+  "name": "login-cold",
+  "purpose": "The first 30 seconds of a login with an empty viewer cache: the handshake, the object and texture requests, and what the region sends while the world fills in. The cache is cold so that every object is asked for.",
+  "grids": ["halcyon", "sl"],
+  "duration_seconds": 150,
+  "cache": "cold",
+  "second_avatar": false,
+  "leaves_test_space": false,
+  "space": { "radius_m": 0, "up_m": 0, "down_m": 0 },
+  "course": [],
+  "viewer_settings": {},
+  "prerequisites": [
+    "Start the capture before the viewer (halcyon-wire capture), then start the viewer: nothing can be said in chat before the world has loaded, so the login itself is the 'start' phase.",
+    "Clear the viewer cache first (Preferences, Network and Files, Clear cache), so every object and texture is asked for. Do not move the avatar until the last marker.",
+    "Log in at the same place on both grids (a spot with a few objects, no other avatar close by on Second Life)."
+  ],
+  "steps": [
+    { "op": "world", "timeout_seconds": 300 },
+    { "op": "mark", "name": "login-world" },
+    { "op": "wait", "seconds": 30 },
+    { "op": "mark", "name": "login-end" }
+  ],
+  "manual": [
+    "Start the capture, then the viewer, then log in. Do not touch anything until the world has loaded and the avatar stands in it.",
+    "Type /7041 mark login-world in the chat bar (the viewer's own chat line, not an instant message).",
+    "Wait 30 seconds without moving or typing.",
+    "Type /7041 mark login-end, then stop the capture."
+  ],
+  "look_at": ["Messages", "Sequence", "Timing", "Reliability", "Shape"]
+}

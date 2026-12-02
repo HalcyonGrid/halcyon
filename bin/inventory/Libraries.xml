@@ -1,11 +1,11 @@
 <Nini>
-  <Section Name="OpenSim Standard Library">
-    <Key Name="foldersFile" Value="OpenSimLibrary/OpenSimLibraryFolders.xml"/>
-    <Key Name="itemsFile" Value="OpenSimLibrary/OpenSimLibrary.xml"/>
+  <Section Name="Halcyon Standard Library">
+    <Key Name="foldersFile" Value="HalcyonLibrary/HalcyonLibraryFolders.xml"/>
+    <Key Name="itemsFile" Value="HalcyonLibrary/HalcyonLibrary.xml"/>
   </Section>
   
 <!-- Additional libraries can be added as shown below.  These folders and items can appear underneath
-       the hardcoded root library folder ("OpenSim Library") 
+       the hardcoded root library folder (named by [Library] LibraryName) 
 
        You can also add folders and items to the folders of libraries defined in this file --> 
 <!--    
@@ -42,6 +42,12 @@
   </Section>  
   <!---->
   <!---->
+  <!-- The outfits a new account is dressed in ([Library] default_outfit names the one a grid uses) -->
+  <Section Name="Initial Outfits Library">
+    <Key Name="foldersFile" Value="InitialOutfitsLibrary/InitialOutfitsLibraryFolders.xml"/>
+    <Key Name="itemsFile" Value="InitialOutfitsLibrary/InitialOutfitsLibraryItems.xml"/>
+  </Section>
+  <!---->
   <Section Name="Landmarks Library">
     <Key Name="foldersFile" Value="LandmarksLibrary/LandmarksLibraryFolders.xml"/>
     <Key Name="itemsFile" Value="LandmarksLibrary/LandmarksLibraryItems.xml"/>
@@ -69,6 +75,13 @@
   <Section Name="Scripts Library">
     <Key Name="foldersFile" Value="ScriptsLibrary/ScriptsLibraryFolders.xml"/>
     <Key Name="itemsFile" Value="ScriptsLibrary/ScriptsLibraryItems.xml"/>
+  </Section>
+  <!---->
+  <!---->
+  <!-- The default sky, water and day cycle (docs/environment.md) -->
+  <Section Name="Settings Library">
+    <Key Name="foldersFile" Value="SettingsLibrary/SettingsLibraryFolders.xml"/>
+    <Key Name="itemsFile" Value="SettingsLibrary/SettingsLibraryItems.xml"/>
   </Section>
   <!---->
   <!---->

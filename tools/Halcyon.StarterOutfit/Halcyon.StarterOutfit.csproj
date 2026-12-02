@@ -1,0 +1,19 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <!--
+    The generator of the default outfit new accounts are dressed in (handoff brief 49 stage 2; docs/starter-outfit.md): one parameter file
+    (deploy/starter-outfit/outfit.toml) in; the wearable assets, the two clothing textures, the asset set listing and the library items out, all written
+    by code, nothing downloaded. Not packed and not in the release archives; its output is checked in (bin/assets/StarterOutfitAssetSet,
+    bin/inventory/InitialOutfitsLibrary) and a test fails when a regeneration differs. `mise run starter-outfit:build` runs it.
+  -->
+  <PropertyGroup>
+    <OutputType>Exe</OutputType>
+    <RootNamespace>Halcyon.StarterOutfit</RootNamespace>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <!-- The one JPEG 2000 entry point (J2K) and the TOML reader (Tomlyn) come with the framework; LibreMetaverse brings the avatar definition files (linden/character) the visual parameters are read from. -->
+    <ProjectReference Include="../../src/Halcyon.Framework/Halcyon.Framework.csproj" />
+  </ItemGroup>
+
+</Project>

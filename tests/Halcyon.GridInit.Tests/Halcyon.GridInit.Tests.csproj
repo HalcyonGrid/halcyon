@@ -1,0 +1,24 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <!--
+    grid init without a database or a container (handoff brief 12 stage 2): the answers and their sources, the secrets (generated, stored, recovered), the
+    files each process reads (parsed with the configuration layer), the file writer's overwrite and dry-run rules and file modes, and the systemd units and the
+    Compose project it renders. Against MySQL and in a grid brought up from the generated files: tests/Halcyon.IntegrationTests/GridInitTests.cs and
+    tests/Halcyon.ContainerTests/GridInitComposeTests.cs.
+  -->
+  <PropertyGroup>
+    <IsTestProject>true</IsTestProject>
+    <RootNamespace>Halcyon.GridInit.Tests</RootNamespace>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <ProjectReference Include="../../tools/Halcyon.GridInit/Halcyon.GridInit.csproj" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <PackageReference Include="Microsoft.NET.Test.Sdk" />
+    <PackageReference Include="NUnit" />
+    <PackageReference Include="NUnit3TestAdapter" />
+  </ItemGroup>
+
+</Project>

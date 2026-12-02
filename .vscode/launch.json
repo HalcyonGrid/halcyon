@@ -1,43 +1,292 @@
 {
-    // Use IntelliSense to learn about possible attributes.
-    // Hover to view descriptions of existing attributes.
-    // For more information, visit: https://go.microsoft.com/fwlink/?linkid=830387
+    // Launches the servers built by `mise run build` (the default build task).
+    // Each needs a working directory holding its configuration; see the README.
     "version": "0.2.0",
     "configurations": [
         {
-            "name": "Launch User Server",
-            "type": "mono",
+            "name": "Simulator",
+            "type": "coreclr",
             "request": "launch",
-            "program": "${workspaceRoot}/bin/OpenSim.Grid.UserServer.exe",
-            "cwd": "${workspaceRoot}/bin"
+            "preLaunchTask": "build",
+            "program": "${workspaceFolder}/artifacts/bin/Halcyon/debug/Halcyon.dll",
+            "cwd": "${workspaceFolder}/run",
+            "console": "integratedTerminal"
         },
         {
-            "name": "Launch Messaging Server",
-            "type": "mono",
+            "name": "User Server",
+            "type": "coreclr",
             "request": "launch",
-            "program": "${workspaceRoot}/bin/OpenSim.Grid.MessagingServer.exe",
-            "cwd": "${workspaceRoot}/bin"
+            "preLaunchTask": "build",
+            "program": "${workspaceFolder}/artifacts/bin/Halcyon.UserServer/debug/Halcyon.UserServer.dll",
+            "cwd": "${workspaceFolder}/run",
+            "console": "integratedTerminal"
         },
         {
-            "name": "Launch Grid Server",
-            "type": "mono",
+            "name": "Grid Server",
+            "type": "coreclr",
             "request": "launch",
-            "program": "${workspaceRoot}/bin/OpenSim.Grid.GridServer.exe",
-            "cwd": "${workspaceRoot}/bin"
+            "preLaunchTask": "build",
+            "program": "${workspaceFolder}/artifacts/bin/Halcyon.GridServer/debug/Halcyon.GridServer.dll",
+            "cwd": "${workspaceFolder}/run",
+            "console": "integratedTerminal"
         },
         {
-            "name": "Launch Region Server",
-            "type": "mono",
+            "name": "Messaging Server",
+            "type": "coreclr",
             "request": "launch",
-            "program": "${workspaceRoot}/bin/Halcyon.exe",
-            "cwd": "${workspaceRoot}/bin"
+            "preLaunchTask": "build",
+            "program": "${workspaceFolder}/artifacts/bin/Halcyon.MessagingServer/debug/Halcyon.MessagingServer.dll",
+            "cwd": "${workspaceFolder}/run",
+            "console": "integratedTerminal"
+        },
+        // The developer grid (docs/developing.md): `mise run grid:dev` runs the grid in containers from your build output.
+        // Each entry below stops one service's container, writes run/<service>/ from the same compose definition the container
+        // uses (configuration, environment), and runs that service here under the debugger; ending the session puts the
+        // container back. The grid must be up first. A breakpoint works against the grid; the other services stay in containers.
+        {
+            "name": "Dev grid: User Server (host)",
+            "type": "coreclr",
+            "request": "launch",
+            "preLaunchTask": "grid:stage:userserver",
+            "program": "${workspaceFolder}/artifacts/bin/Halcyon.UserServer/debug/Halcyon.UserServer.dll",
+            "args": [],
+            "cwd": "${workspaceFolder}/run/userserver",
+            "envFile": "${workspaceFolder}/run/userserver/.env",
+            "console": "integratedTerminal",
+            "postDebugTask": "grid:container:userserver"
         },
         {
-            "name": "Attach",
-            "type": "mono",
-            "request": "attach",
-            "address": "localhost",
-            "port": 55555
+            "name": "Dev grid: Grid Server (host)",
+            "type": "coreclr",
+            "request": "launch",
+            "preLaunchTask": "grid:stage:gridserver",
+            "program": "${workspaceFolder}/artifacts/bin/Halcyon.GridServer/debug/Halcyon.GridServer.dll",
+            "args": [],
+            "cwd": "${workspaceFolder}/run/gridserver",
+            "envFile": "${workspaceFolder}/run/gridserver/.env",
+            "console": "integratedTerminal",
+            "postDebugTask": "grid:container:gridserver"
+        },
+        {
+            "name": "Dev grid: Messaging Server (host)",
+            "type": "coreclr",
+            "request": "launch",
+            "preLaunchTask": "grid:stage:messagingserver",
+            "program": "${workspaceFolder}/artifacts/bin/Halcyon.MessagingServer/debug/Halcyon.MessagingServer.dll",
+            "args": [],
+            "cwd": "${workspaceFolder}/run/messagingserver",
+            "envFile": "${workspaceFolder}/run/messagingserver/.env",
+            "console": "integratedTerminal",
+            "postDebugTask": "grid:container:messagingserver"
+        },
+        {
+            "name": "Dev grid: Inventory Service (host)",
+            "type": "coreclr",
+            "request": "launch",
+            "preLaunchTask": "grid:stage:inventoryserver",
+            "program": "${workspaceFolder}/artifacts/bin/Halcyon.InventoryServer/debug/Halcyon.InventoryServer.dll",
+            "args": [],
+            "cwd": "${workspaceFolder}/run/inventoryserver",
+            "envFile": "${workspaceFolder}/run/inventoryserver/.env",
+            "console": "integratedTerminal",
+            "postDebugTask": "grid:container:inventoryserver"
+        },
+        {
+            "name": "Dev grid: Offline Messages (host)",
+            "type": "coreclr",
+            "request": "launch",
+            "preLaunchTask": "grid:stage:offlinemessages",
+            "program": "${workspaceFolder}/artifacts/bin/Halcyon.OfflineMessages/debug/Halcyon.OfflineMessages.dll",
+            "args": [],
+            "cwd": "${workspaceFolder}/run/offlinemessages",
+            "envFile": "${workspaceFolder}/run/offlinemessages/.env",
+            "console": "integratedTerminal",
+            "postDebugTask": "grid:container:offlinemessages"
+        },
+        {
+            "name": "Dev grid: Grid Pages (host)",
+            "type": "coreclr",
+            "request": "launch",
+            "preLaunchTask": "grid:stage:gridpages",
+            "program": "${workspaceFolder}/artifacts/bin/Halcyon.GridPages/debug/Halcyon.GridPages.dll",
+            "args": [],
+            "cwd": "${workspaceFolder}/run/gridpages",
+            "envFile": "${workspaceFolder}/run/gridpages/.env",
+            "console": "integratedTerminal",
+            "postDebugTask": "grid:container:gridpages"
+        },
+        {
+            "name": "Dev grid: Aperture (host)",
+            "type": "coreclr",
+            "request": "launch",
+            "preLaunchTask": "grid:stage:aperture",
+            "program": "${workspaceFolder}/artifacts/bin/Halcyon.Aperture/debug/aperture.dll",
+            "args": ["-config=${workspaceFolder}/run/aperture/config/aperture.toml"],
+            "cwd": "${workspaceFolder}/run/aperture",
+            "envFile": "${workspaceFolder}/run/aperture/.env",
+            "console": "integratedTerminal",
+            "postDebugTask": "grid:container:aperture"
+        },
+        {
+            "name": "Dev grid: Region A (host)",
+            "type": "coreclr",
+            "request": "launch",
+            "preLaunchTask": "grid:stage:region-a",
+            "program": "${workspaceFolder}/artifacts/bin/Halcyon/debug/Halcyon.dll",
+            "args": ["-config_master=${workspaceFolder}/run/region-a/Halcyon.sample.toml"],
+            "cwd": "${workspaceFolder}/run/region-a",
+            "envFile": "${workspaceFolder}/run/region-a/.env",
+            "console": "integratedTerminal",
+            "postDebugTask": "grid:container:region-a"
+        },
+        {
+            "name": "Dev grid: Region B (host)",
+            "type": "coreclr",
+            "request": "launch",
+            "preLaunchTask": "grid:stage:region-b",
+            "program": "${workspaceFolder}/artifacts/bin/Halcyon/debug/Halcyon.dll",
+            "args": ["-config_master=${workspaceFolder}/run/region-b/Halcyon.sample.toml"],
+            "cwd": "${workspaceFolder}/run/region-b",
+            "envFile": "${workspaceFolder}/run/region-b/.env",
+            "console": "integratedTerminal",
+            "postDebugTask": "grid:container:region-b"
+        },
+        {
+            "name": "Dev grid: Map Lab 01 Terrain (host)",
+            "type": "coreclr",
+            "request": "launch",
+            "preLaunchTask": "grid:stage:region-lab-01",
+            "program": "${workspaceFolder}/artifacts/bin/Halcyon/debug/Halcyon.dll",
+            "args": ["-config_master=${workspaceFolder}/run/region-lab-01/Halcyon.sample.toml"],
+            "cwd": "${workspaceFolder}/run/region-lab-01",
+            "envFile": "${workspaceFolder}/run/region-lab-01/.env",
+            "console": "integratedTerminal",
+            "postDebugTask": "grid:container:region-lab-01"
+        },
+        {
+            "name": "Dev grid: Map Lab 02 Shapes (host)",
+            "type": "coreclr",
+            "request": "launch",
+            "preLaunchTask": "grid:stage:region-lab-02",
+            "program": "${workspaceFolder}/artifacts/bin/Halcyon/debug/Halcyon.dll",
+            "args": ["-config_master=${workspaceFolder}/run/region-lab-02/Halcyon.sample.toml"],
+            "cwd": "${workspaceFolder}/run/region-lab-02",
+            "envFile": "${workspaceFolder}/run/region-lab-02/.env",
+            "console": "integratedTerminal",
+            "postDebugTask": "grid:container:region-lab-02"
+        },
+        {
+            "name": "Dev grid: Map Lab 03 Materials (host)",
+            "type": "coreclr",
+            "request": "launch",
+            "preLaunchTask": "grid:stage:region-lab-03",
+            "program": "${workspaceFolder}/artifacts/bin/Halcyon/debug/Halcyon.dll",
+            "args": ["-config_master=${workspaceFolder}/run/region-lab-03/Halcyon.sample.toml"],
+            "cwd": "${workspaceFolder}/run/region-lab-03",
+            "envFile": "${workspaceFolder}/run/region-lab-03/.env",
+            "console": "integratedTerminal",
+            "postDebugTask": "grid:container:region-lab-03"
+        },
+        {
+            "name": "Dev grid: Map Lab 04 Night (host)",
+            "type": "coreclr",
+            "request": "launch",
+            "preLaunchTask": "grid:stage:region-lab-04",
+            "program": "${workspaceFolder}/artifacts/bin/Halcyon/debug/Halcyon.dll",
+            "args": ["-config_master=${workspaceFolder}/run/region-lab-04/Halcyon.sample.toml"],
+            "cwd": "${workspaceFolder}/run/region-lab-04",
+            "envFile": "${workspaceFolder}/run/region-lab-04/.env",
+            "console": "integratedTerminal",
+            "postDebugTask": "grid:container:region-lab-04"
+        },
+        {
+            "name": "Dev grid: Map Lab 05 Fog (host)",
+            "type": "coreclr",
+            "request": "launch",
+            "preLaunchTask": "grid:stage:region-lab-05",
+            "program": "${workspaceFolder}/artifacts/bin/Halcyon/debug/Halcyon.dll",
+            "args": ["-config_master=${workspaceFolder}/run/region-lab-05/Halcyon.sample.toml"],
+            "cwd": "${workspaceFolder}/run/region-lab-05",
+            "envFile": "${workspaceFolder}/run/region-lab-05/.env",
+            "console": "integratedTerminal",
+            "postDebugTask": "grid:container:region-lab-05"
+        },
+        {
+            "name": "Dev grid: Map Lab 06 Dusk (host)",
+            "type": "coreclr",
+            "request": "launch",
+            "preLaunchTask": "grid:stage:region-lab-06",
+            "program": "${workspaceFolder}/artifacts/bin/Halcyon/debug/Halcyon.dll",
+            "args": ["-config_master=${workspaceFolder}/run/region-lab-06/Halcyon.sample.toml"],
+            "cwd": "${workspaceFolder}/run/region-lab-06",
+            "envFile": "${workspaceFolder}/run/region-lab-06/.env",
+            "console": "integratedTerminal",
+            "postDebugTask": "grid:container:region-lab-06"
+        },
+        {
+            "name": "Dev grid: Map Lab 09 Offline (host)",
+            "type": "coreclr",
+            "request": "launch",
+            "preLaunchTask": "grid:stage:region-lab-09",
+            "program": "${workspaceFolder}/artifacts/bin/Halcyon/debug/Halcyon.dll",
+            "args": ["-config_master=${workspaceFolder}/run/region-lab-09/Halcyon.sample.toml"],
+            "cwd": "${workspaceFolder}/run/region-lab-09",
+            "envFile": "${workspaceFolder}/run/region-lab-09/.env",
+            "console": "integratedTerminal",
+            "postDebugTask": "grid:container:region-lab-09"
+        },
+        {
+            "name": "Dev grid: Map Lab 0a Crashed (host)",
+            "type": "coreclr",
+            "request": "launch",
+            "preLaunchTask": "grid:stage:region-lab-0a",
+            "program": "${workspaceFolder}/artifacts/bin/Halcyon/debug/Halcyon.dll",
+            "args": ["-config_master=${workspaceFolder}/run/region-lab-0a/Halcyon.sample.toml"],
+            "cwd": "${workspaceFolder}/run/region-lab-0a",
+            "envFile": "${workspaceFolder}/run/region-lab-0a/.env",
+            "console": "integratedTerminal",
+            "postDebugTask": "grid:container:region-lab-0a"
+        },
+        {
+            "name": "Dev grid: Map Lab 0b Edge (host)",
+            "type": "coreclr",
+            "request": "launch",
+            "preLaunchTask": "grid:stage:region-lab-0b",
+            "program": "${workspaceFolder}/artifacts/bin/Halcyon/debug/Halcyon.dll",
+            "args": ["-config_master=${workspaceFolder}/run/region-lab-0b/Halcyon.sample.toml"],
+            "cwd": "${workspaceFolder}/run/region-lab-0b",
+            "envFile": "${workspaceFolder}/run/region-lab-0b/.env",
+            "console": "integratedTerminal",
+            "postDebugTask": "grid:container:region-lab-0b"
+        },
+        {
+            "name": "Dev grid: Map Lab 07 Parcels (host)",
+            "type": "coreclr",
+            "request": "launch",
+            "preLaunchTask": "grid:stage:region-lab-07",
+            "program": "${workspaceFolder}/artifacts/bin/Halcyon/debug/Halcyon.dll",
+            "args": ["-config_master=${workspaceFolder}/run/region-lab-07/Halcyon.sample.toml"],
+            "cwd": "${workspaceFolder}/run/region-lab-07",
+            "envFile": "${workspaceFolder}/run/region-lab-07/.env",
+            "console": "integratedTerminal",
+            "postDebugTask": "grid:container:region-lab-07"
+        },
+        {
+            "name": "Dev grid: Map Lab 08 Parcels Locked (host)",
+            "type": "coreclr",
+            "request": "launch",
+            "preLaunchTask": "grid:stage:region-lab-08",
+            "program": "${workspaceFolder}/artifacts/bin/Halcyon/debug/Halcyon.dll",
+            "args": ["-config_master=${workspaceFolder}/run/region-lab-08/Halcyon.sample.toml"],
+            "cwd": "${workspaceFolder}/run/region-lab-08",
+            "envFile": "${workspaceFolder}/run/region-lab-08/.env",
+            "console": "integratedTerminal",
+            "postDebugTask": "grid:container:region-lab-08"
+        },
+        {
+            "name": "Attach to process",
+            "type": "coreclr",
+            "request": "attach"
         }
     ]
 }

@@ -1,0 +1,21 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <!--
+    hc-devgrid: the host side of the developer grid (deploy/compose/compose.dev.yaml, docs/developing.md).
+    `mise run grid:host` stops a service's container and runs the same service on the host under
+    `dotnet watch`, in a run directory generated from the compose definition, so the host process and its container
+    twin read the same settings. It is a .NET tool rather than a shell script because the grid is developed on Linux,
+    macOS and Windows alike, and it reads the compose definition as JSON (`docker compose config`) instead of
+    parsing YAML a second time.
+  -->
+  <PropertyGroup>
+    <OutputType>Exe</OutputType>
+    <AssemblyName>hc-devgrid</AssemblyName>
+    <RootNamespace>Halcyon.DevGrid</RootNamespace>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <InternalsVisibleTo Include="Halcyon.DevGrid.Tests" />
+  </ItemGroup>
+
+</Project>

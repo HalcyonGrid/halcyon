@@ -1,0 +1,31 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <!--
+    The grid pages process's own tests (brief 39): its settings, its pages and their sources, the status answer against fake services,
+    and its wire contract in process on a free port. The host's contracts (health, token, paths, exempt routes, start-up failures, the
+    real process and its signals) are inherited from the contract scaffolding compiled in below (docs/service-host.md). The counts
+    against a real MySQL are in tests/Halcyon.IntegrationTests (GridPagesCoreTests); the whole grid is in tests/Halcyon.ContainerTests.
+  -->
+  <PropertyGroup>
+    <IsTestProject>true</IsTestProject>
+    <RootNamespace>Halcyon.GridPages.Tests</RootNamespace>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <Compile Include="../Halcyon.ServiceHost.Tests/Contract/*.cs" Link="Contract/%(Filename)%(Extension)" />
+    <!-- The real-process half of the contract (ServiceProcessContractTests) starts the built executable with this. -->
+    <Compile Include="../Halcyon.IntegrationTests/ChildProcess.cs" Link="Shared/ChildProcess.cs" />
+    <Compile Include="../Halcyon.IntegrationTests/OutputBuffer.cs" Link="Shared/OutputBuffer.cs" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <ProjectReference Include="../../src/Halcyon.GridPages/Halcyon.GridPages.csproj" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <PackageReference Include="Microsoft.NET.Test.Sdk" />
+    <PackageReference Include="NUnit" />
+    <PackageReference Include="NUnit3TestAdapter" />
+  </ItemGroup>
+
+</Project>

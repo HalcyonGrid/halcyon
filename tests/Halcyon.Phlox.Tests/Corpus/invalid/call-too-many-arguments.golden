@@ -1,0 +1,4 @@
+== diagnostics
+error "line 3:4 Function llSay() takes 2 parameters, 3 given"
+== script
+none

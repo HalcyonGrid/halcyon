@@ -1,0 +1,5 @@
+.statedef default
+halt
+.evt default/state_entry: args=0, locals=0
+iadd r1, r2, r3
+ret

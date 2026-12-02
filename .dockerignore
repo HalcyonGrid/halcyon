@@ -1,0 +1,26 @@
+# What the image build does not need to be sent (deploy/docker/Dockerfile, context: the repository root).
+.git
+.claude
+.github
+.vscode
+artifacts
+node_modules
+packages
+run
+tests
+docs
+**/obj
+*/**/bin
+**/*.user
+
+# bin/ at the root is the run-time data and the samples; the old binaries in it are not wanted.
+bin/*
+!bin/assets
+!bin/inventory
+!bin/data
+!bin/Halcyon.sample.toml
+!bin/aperture.sample.toml
+!bin/inventoryserver.sample.toml
+!bin/offlinemessages.sample.toml
+!bin/gridpages.sample.toml
+!bin/imbridge.sample.toml

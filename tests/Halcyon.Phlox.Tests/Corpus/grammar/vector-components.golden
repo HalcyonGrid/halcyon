@@ -1,0 +1,154 @@
+== diagnostics
+== assembly
+.globals 0
+.statedef default
+halt
+.def f: args=0, locals=7
+iconst 1
+fcast
+iconst 2
+fcast
+iconst 3
+fcast
+buildvec
+syscall llVecMag()
+iconst 0
+fcast
+iconst 0
+fcast
+buildvec
+store 0
+iconst 0
+fcast
+iconst 0
+fcast
+iconst 1
+fcast
+iconst 2
+fcast
+iconst 3
+fcast
+buildvec
+syscall llVecMag()
+buildvec
+store 1
+iconst 1
+fcast
+iconst 2
+fcast
+iconst 3
+fcast
+buildvec
+iconst 2
+iconst 1
+igt
+buildlist 2
+store 2
+iconst 1
+fcast
+iconst 2
+fcast
+iconst 3
+fcast
+iconst 1
+fcast
+iconst 2
+fcast
+iconst 3
+fcast
+buildvec
+syscall llVecMag()
+buildrot
+store 3
+iconst 3
+iconst 2
+igte
+store 4
+iconst 1
+fcast
+iconst 2
+fcast
+iconst 3
+fcast
+buildvec
+iconst 1
+fcast
+iconst 2
+fcast
+iconst 3
+fcast
+buildvec
+veq
+store 4
+iconst 1
+fcast
+iconst 2
+fcast
+iconst -3
+fcast
+buildvec
+store 5
+iconst 1
+iconst 2
+ilt
+fcast
+iconst 2
+iconst 3
+ilte
+fcast
+iconst -1
+fcast
+buildvec
+store 6
+iconst 1
+iconst 2
+ilt
+iconst 3
+iconst 2
+igt
+ieq
+store 4
+load 0
+scast
+load 1
+scast
+sconcat
+load 2
+scast
+sconcat
+load 3
+scast
+sconcat
+load 4
+scast
+sconcat
+load 5
+scast
+sconcat
+load 6
+scast
+sconcat
+syscall llOwnerSay()
+ret
+.evt default/state_entry: args=0, locals=0
+call f()
+ret
+== script
+version 1
+globals 0
+const 0 function name=f args=0 locals=7 address=1
+event state=0 name=state_entry type=29 args=0 locals=0 address=375
+bytecode 381
+  5f090000000161090000000261090000000361665e0000000c09000000006109
+  0000000061660300000000090000000061090000000061090000000161090000
+  000261090000000361665e0000000c6603000000010900000001610900000002
+  6109000000036166090000000209000000013668000000020300000002090000
+  0001610900000002610900000003610900000001610900000002610900000003
+  61665e0000000c67030000000309000000030900000002380300000004090000
+  0001610900000002610900000003616609000000016109000000026109000000
+  0361664a030000000409000000016109000000026109fffffffd616603000000
+  0509000000010900000002356109000000020900000003376109ffffffff6166
+  0300000006090000000109000000023509000000030900000002363903000000
+  040100000000620100000001624c0100000002624c0100000003624c01000000
+  04624c0100000005624c0100000006624c5e000001215d5c000000005d
+protobuf 419 sha256 6a93e816a7b1ce43b25cdde15f72d95a9d62d73ca17347f6d0957331137908e5

@@ -1,0 +1,5 @@
+== diagnostics
+error "line 4:4 In call of function llOwnerSay(): "
+error "line 4:16 Parameter msg, expected string got void"
+== script
+none

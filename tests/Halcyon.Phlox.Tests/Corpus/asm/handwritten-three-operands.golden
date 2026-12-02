@@ -1,0 +1,4 @@
+== diagnostics
+error "Invalid operand type 11 in GenOperand()"
+== script
+none

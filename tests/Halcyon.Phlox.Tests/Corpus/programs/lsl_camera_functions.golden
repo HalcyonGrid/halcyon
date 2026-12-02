@@ -1,0 +1,35 @@
+== diagnostics
+== assembly
+.globals 3
+.statedef default
+finit.g 0
+finit.g 1
+vinit.g 2
+halt
+.evt default/state_entry: args=0, locals=0
+syscall llGetOwner()
+iconst 1024
+syscall llRequestPermissions()
+ret
+.evt default/run_time_permissions: args=1, locals=0
+syscall llGetCameraAspect()
+gstore 0
+syscall llGetCameraFOV()
+gstore 1
+syscall llGetPos()
+vconst <0.0,0.0,2.0>
+vadd
+syscall llWorldPosToHUD()
+gstore 2
+ret
+== script
+version 1
+globals 3
+const 0 vector 0(00000000) 0(00000000) 2(40000000)
+event state=0 name=state_entry type=29 args=0 locals=0 address=16
+event state=0 name=run_time_permissions type=27 args=1 locals=0 address=32
+bytecode 74
+  7500000000750000000176000000025f5e0000007509000004005e000000885d
+  5e0000026b07000000005e0000026c07000000015e0000003b0c00000000465e
+  0000026d07000000025d
+protobuf 150 sha256 ad90cad35952151742b8ee7105b280b0a1e077705be0c032774f13ecf15c0126

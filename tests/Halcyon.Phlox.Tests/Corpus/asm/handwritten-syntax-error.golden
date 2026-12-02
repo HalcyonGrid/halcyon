@@ -1,0 +1,6 @@
+== diagnostics
+info  "line 3:10 no viable alternative at input '2'"
+info  "\n"
+error "1 bytecode generation error(s)"
+== script
+none

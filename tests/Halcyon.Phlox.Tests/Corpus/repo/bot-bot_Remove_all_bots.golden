@@ -1,0 +1,48 @@
+== diagnostics
+== assembly
+.globals 0
+.statedef default
+halt
+.evt default/touch_start: args=1, locals=3
+syscall botGetAllBotsInRegion()
+store 1
+iconst 0
+store 2
+iconst 0
+store 2
+load 2
+pop
+forloop_start_0:
+load 2
+load 1
+syscall llGetListLength()
+ilt
+brf forloop_out_1
+load 1
+load 2
+syscall llList2Key()
+store 3
+iconst 0
+sconst "Removing bot: "
+load 3
+syscall botGetName()
+sconcat
+syscall llSay()
+load 3
+syscall botRemoveBot()
+ipostinc.l 2
+pop
+jmp forloop_start_0
+forloop_out_1:
+ret
+== script
+version 1
+globals 0
+const 0 string "Removing bot: "
+event state=0 name=touch_start type=33 args=1 locals=3 address=1
+bytecode 126
+  5f5e000001c60300000001090000000003000000020900000000030000000201
+  0000000258010000000201000000015e000000b9356b0000007d010000000101
+  000000025e000000bd030000000309000000000b0000000001000000035e0000
+  01c14c5e0000001701000000035e000001b11a00000002585b000000255d
+protobuf 173 sha256 b87f7e609148a4883b37ad70db43d945bad13266813fdad584622bfedeefb019

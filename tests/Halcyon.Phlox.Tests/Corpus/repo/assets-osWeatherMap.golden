@@ -1,0 +1,4 @@
+== diagnostics
+error "line 23:4 Call to undefined function osSetDynamicTextureURL()"
+== script
+none

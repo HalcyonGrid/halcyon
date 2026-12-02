@@ -1,0 +1,174 @@
+== diagnostics
+== assembly
+.globals 4
+.statedef default
+linit.g 0
+iinit.g 1
+sinit.g 2
+kinit.g 3
+halt
+.evt default/state_entry: args=0, locals=0
+syscall llGetOwner()
+iconst 33
+sconst "male"
+iconst 692
+buildlist 3
+syscall llGetVisualParams()
+gstore 0
+syscall llGetOwner()
+iconst 1
+iconst 6
+iconst 2
+iconst 0x0001
+iconst 1
+iconst -1
+buildlist 6
+syscall llGetAttachedListFiltered()
+gstore 0
+sconst "First Last"
+syscall llRequestUserKey()
+gstore 3
+syscall llGetOwner()
+syscall llIsFriend()
+gstore 1
+rconst <0.0,0.0,0.0,1.0>
+iconst 0
+syscall llSetAgentRot()
+sconst "Region"
+vconst <128.0,128.0,30.0>
+iconst 1
+iconst 1
+iconst 1
+buildlist 3
+syscall llMapBeacon()
+sconst "-----BEGIN RSA PRIVATE KEY-----AAAA-----END RSA PRIVATE KEY-----"
+sconst "message"
+sconst "sha256"
+syscall llSignRSA()
+gstore 2
+sconst "-----BEGIN PUBLIC KEY-----AAAA-----END PUBLIC KEY-----"
+sconst "message"
+gload 2
+sconst "sha1"
+syscall llVerifyRSA()
+gstore 1
+sconst "card"
+iconst 0
+syscall llGetNotecardLineSync()
+gstore 2
+gload 2
+sconst "\n\n"
+seq
+gload 2
+sconst "\n\n\n"
+seq
+ilor
+brf if_else_1
+sconst ""
+gstore 2
+jmp if_end_0
+if_else_1:
+if_end_0:
+sconst "card"
+sconst "[[:digit:]]+"
+iconst 0
+iconst 8
+buildlist 0
+syscall llFindNotecardTextSync()
+gstore 0
+sconst "card"
+sconst "(?i)cat"
+buildlist 0
+syscall llFindNotecardTextCount()
+gstore 3
+sconst "name"
+sconst "00000000-0000-0000-0000-000000000000"
+iconst 0
+syscall llCollisionFilter()
+iconst 1
+iconst 2
+syscall llModifyLand()
+sconst "QUJD"
+sconst "AQ=="
+syscall llXorBase64StringsCorrect()
+gstore 2
+iconst 64
+syscall llGetOwner()
+syscall llManageEstateAccess()
+pop
+iconst 43
+iconst 9
+buildlist 2
+syscall llSetPrimitiveParams()
+syscall llGetKey()
+iconst 53
+iconst 48
+iconst 43
+iconst 45
+iconst -1
+iconst 56
+iconst 41
+buildlist 7
+syscall llGetObjectDetails()
+gstore 0
+iconst 0
+syscall llDetectedTouchFace()
+iconst -1
+ieq
+gstore 1
+iconst 1
+iconst 2
+ibor
+iconst 9
+ibor
+iconst 56
+ibor
+gstore 1
+syscall llGetCenterOfMass()
+buildlist 1
+gstore 0
+ret
+== script
+version 1
+globals 4
+const 0 string "male"
+const 1 string "First Last"
+const 2 rotation 0(00000000) 0(00000000) 0(00000000) 1(3f800000)
+const 3 string "Region"
+const 4 vector 128(43000000) 128(43000000) 30(41f00000)
+const 5 string "-----BEGIN RSA PRIVATE KEY-----AAAA-----END RSA PRIVATE KEY-----"
+const 6 string "message"
+const 7 string "sha256"
+const 8 string "-----BEGIN PUBLIC KEY-----AAAA-----END PUBLIC KEY-----"
+const 9 string "sha1"
+const 10 string "card"
+const 11 string "\n\u0015\n"
+const 12 string "\n\n\n"
+const 13 string ""
+const 14 string "[[:digit:]]+"
+const 15 string "(?i)cat"
+const 16 string "name"
+const 17 string "00000000-0000-0000-0000-000000000000"
+const 18 string "QUJD"
+const 19 string "AQ=="
+event state=0 name=state_entry type=29 args=0 locals=0 address=21
+bytecode 575
+  79000000007400000001780000000281000000035f5e0000007509000000210b
+  0000000009000002b468000000035e0000025307000000005e00000075090000
+  0001090000000609000000020900000001090000000109ffffffff6800000006
+  5e0000025407000000000b000000015e0000025507000000035e000000755e00
+  00025607000000010d0000000209000000005e000002570b000000030c000000
+  0409000000010900000001090000000168000000035e000002580b000000050b
+  000000060b000000075e0000025907000000020b000000080b00000006050000
+  00020b000000095e0000025a07000000010b0000000a09000000005e0000025b
+  070000000205000000020b0000000b4d05000000020b0000000c4d336b000001
+  300b0000000d07000000025b000001300b0000000a0b0000000e090000000009
+  0000000868000000005e0000025c07000000000b0000000a0b0000000f680000
+  00005e0000025d07000000030b000000100b0000001109000000005e0000006e
+  090000000109000000025e0000009f0b000000120b000000135e0000013c0700
+  00000209000000405e000000755e0000019458090000002b0900000009680000
+  00025e000001015e0000007909000000350900000030090000002b090000002d
+  09ffffffff0900000038090000002968000000075e0000014907000000000900
+  0000005e0000014f09ffffffff39070000000109000000010900000002140900
+  0000091409000000381407000000015e000000b7680000000107000000005d
+protobuf 950 sha256 0920a47cde11ffbe803faad80c2ad0e1d7b602aa1d9e040c3aca08cbae6685c3

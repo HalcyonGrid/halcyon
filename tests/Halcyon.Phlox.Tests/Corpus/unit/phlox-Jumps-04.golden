@@ -1,0 +1,4 @@
+== diagnostics
+error "line 9:37 Undefined label aLabel"
+== script
+none

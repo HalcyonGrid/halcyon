@@ -478,7 +478,6 @@
   </Section>
 
   <!-- 3a367d1c-bef1-6d43-7595-e88c1e3aadb3 is a UUID that viewers assume exists in the asset server -->
-  <!-- See http://opensimulator.org/mantis/bug_view_advanced_page.php?bug_id=4751 for more details -->
   <Section Name="Default Alpha Layer Texture">
     <Key Name="assetID" Value="3a367d1c-bef1-6d43-7595-e88c1e3aadb3"/>
     <Key Name="name" Value="Default Alpha Layer Texture"/>
@@ -703,13 +702,6 @@
      <Key Name="fileName" Value="a85ac674-cb75-4af6-9499-df7c5aaf7a28.j2c" />
   </Section>
   
-  <Section Name="viewer_water">
-     <Key Name="assetID" Value="822ded49-9a6c-f61c-cb89-6df54f42cdf4"/>
-     <Key Name="name" Value="viewer_water"/>
-     <Key Name="assetType" Value="0" />
-     <Key Name="fileName" Value="822ded49-9a6c-f61c-cb89-6df54f42cdf4.j2c" />
-  </Section>
-  
   <Section Name="woodgrain_bumpmap">
      <Key Name="assetID" Value="058c75c0-a0d5-f2f8-43f3-e9699a89c2fc"/>
      <Key Name="name" Value="woodgrain_bumpmap"/>
@@ -813,17 +805,6 @@
      <Key Name="name" Value="weave_bumpmap"/>
      <Key Name="assetType" Value="0" />
      <Key Name="fileName" Value="735198cf-6ea0-2550-e222-21d3c6a341ae.j2c" />
-  </Section>
-
-  <!-- 
-    Texture expected by viewers for properly displaying stars in the night sky
-    Name derives from label in viewer code
-  -->
-  <Section Name="IMG_BLOOM1 Texture">
-    <Key Name="assetID" Value="3c59f7fe-9dc8-47f9-8aaf-a9dd1fbc3bef"/>
-    <Key Name="name" Value="IMG_BLOOM1 Texture"/>
-    <Key Name="assetType" Value="0" />
-    <Key Name="fileName" Value="IMG_BLOOM1.jp2" />
   </Section>
 
   <Section Name="Smoke">

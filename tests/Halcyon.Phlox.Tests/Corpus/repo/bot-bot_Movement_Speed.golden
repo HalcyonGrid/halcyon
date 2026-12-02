@@ -1,0 +1,110 @@
+== diagnostics
+== assembly
+.globals 5
+.statedef default
+iconst 1
+gstore 0
+kinit.g 1
+syscall llGetPos()
+iconst 5
+fcast
+iconst 0
+fcast
+iconst 0
+fcast
+buildvec
+vadd
+syscall llGetPos()
+iconst 0
+fcast
+iconst 5
+fcast
+iconst 0
+fcast
+buildvec
+vadd
+syscall llGetPos()
+iconst -5
+fcast
+iconst 0
+fcast
+iconst 0
+fcast
+buildvec
+vadd
+syscall llGetPos()
+iconst 0
+fcast
+iconst -5
+fcast
+iconst 0
+fcast
+buildvec
+vadd
+buildlist 4
+gstore 2
+iconst 1
+iconst 1
+iconst 1
+iconst 1
+buildlist 4
+gstore 3
+iconst 0
+iconst 1
+iconst 1
+iconst 5
+buildlist 4
+gstore 4
+halt
+.evt default/state_entry: args=0, locals=0
+sconst "Test"
+sconst "Bot"
+sconst ""
+syscall llGetPos()
+iconst 0
+syscall botCreateBot()
+gstore 1
+gload 1
+gload 2
+gload 3
+gload 4
+syscall botSetNavigationPoints()
+ret
+.evt default/touch_start: args=1, locals=0
+gload 0
+brf if_else_1
+gload 1
+iconst 2
+fcast
+syscall botSetMovementSpeed()
+jmp if_end_0
+if_else_1:
+gload 1
+iconst 1
+fcast
+syscall botSetMovementSpeed()
+if_end_0:
+gload 0
+ilnot
+gstore 0
+ret
+== script
+version 1
+globals 5
+const 0 string "Test"
+const 1 string "Bot"
+const 2 string ""
+event state=0 name=state_entry type=29 args=0 locals=0 address=186
+event state=0 name=touch_start type=33 args=1 locals=0 address=247
+bytecode 306
+  0900000001070000000081000000015e0000003b090000000561090000000061
+  09000000006166465e0000003b09000000006109000000056109000000006166
+  465e0000003b09fffffffb6109000000006109000000006166465e0000003b09
+  000000006109fffffffb61090000000061664668000000040700000002090000
+  0001090000000109000000010900000001680000000407000000030900000000
+  090000000109000000010900000005680000000407000000045f0b000000000b
+  000000010b000000025e0000003b09000000005e000001ac0700000001050000
+  00010500000002050000000305000000045e000001ca5d05000000006b000001
+  1605000000010900000002615e000001bf5b0000012605000000010900000001
+  615e000001bf05000000003207000000005d
+protobuf 376 sha256 c2e997a8e3b7e6b7319571a8cbf284e98801cc5a53d845e85e8acf5041859250

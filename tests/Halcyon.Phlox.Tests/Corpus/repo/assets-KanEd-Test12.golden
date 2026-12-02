@@ -1,0 +1,111 @@
+== diagnostics
+== assembly
+.globals 2
+.statedef default
+vinit.g 0
+finit.g 1
+halt
+.evt default/state_entry: args=0, locals=0
+syscall llGetOwner()
+iconst 4
+syscall llRequestPermissions()
+syscall llGetPos()
+gstore 0
+gload 0
+syscall llGround()
+gstore 1
+ret
+.evt default/run_time_permissions: args=1, locals=0
+load 0
+iconst 4
+iband
+brf if_else_1
+iconst 1
+iconst 2
+ibor
+iconst 1
+iconst 0
+syscall llTakeControls()
+jmp if_end_0
+if_else_1:
+if_end_0:
+ret
+.evt default/control: args=3, locals=1
+syscall llGetPos()
+store 3
+load 2
+load 1
+iband
+iconst 1
+iband
+brf if_else_9
+load.sub 3,2
+gload.sub 0,2
+fconst 10.0
+fadd
+flt
+brf if_else_3
+syscall llGetPos()
+iconst 0
+fcast
+iconst 0
+fcast
+fconst 1.0
+buildvec
+vadd
+syscall llSetPos()
+jmp if_end_2
+if_else_3:
+if_end_2:
+jmp if_end_8
+if_else_9:
+load 2
+load 1
+iband
+iconst 2
+iband
+brf if_else_7
+load.sub 3,2
+gload 1
+fconst 1.0
+fadd
+fgt
+brf if_else_5
+syscall llGetPos()
+iconst 0
+fcast
+iconst 0
+fcast
+fconst -1.0
+buildvec
+vadd
+syscall llSetPos()
+jmp if_end_4
+if_else_5:
+if_end_4:
+jmp if_end_6
+if_else_7:
+if_end_6:
+if_end_8:
+ret
+== script
+version 1
+globals 2
+const 0 float 10(41200000)
+const 1 float 1(3f800000)
+const 2 float -1(bf800000)
+event state=0 name=state_entry type=29 args=0 locals=0 address=11
+event state=0 name=run_time_permissions type=27 args=1 locals=0 address=52
+event state=0 name=control type=8 args=3 locals=1 address=100
+bytecode 289
+  760000000075000000015f5e0000007509000000045e000000885e0000003b07
+  0000000005000000005e0000002a07000000015d01000000000900000004156b
+  000000630900000001090000000214090000000109000000005e0000006f5b00
+  0000635d5e0000003b030000000301000000020100000001150900000001156b
+  000000c90200000003000000020600000000000000020a000000003b406b0000
+  00c45e0000003b0900000000610900000000610a0000000166465e0000003a5b
+  000000c45b0000012001000000020100000001150900000002156b0000012002
+  000000030000000205000000010a000000013b416b0000011b5e0000003b0900
+  000000610900000000610a0000000266465e0000003a5b0000011b5b00000120
+  5d
+protobuf 387 sha256 a288f8cebb36b222132a4767b5e8eaaa141c92267350c127dd197621375e2c83

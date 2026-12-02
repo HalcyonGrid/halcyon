@@ -1,0 +1,33 @@
+LLWearable version 22
+Starter Trousers
+
+	permissions 0
+	{
+		base_mask	7fffffff
+		owner_mask	7fffffff
+		group_mask	00000000
+		everyone_mask	00000000
+		next_owner_mask	0008e000
+		creator_id	ba2a564a-f0f1-4b82-9c61-b7520bfcd09f
+		owner_id	ba2a564a-f0f1-4b82-9c61-b7520bfcd09f
+		last_owner_id	00000000-0000-0000-0000-000000000000
+		group_id	00000000-0000-0000-0000-000000000000
+	}
+	sale_info	0
+	{
+		sale_type	not
+		sale_price	10
+	}
+type 5
+parameters 9
+625 0
+638 0.15
+806 1
+807 1
+808 1
+814 0.7
+815 0.93
+816 0.2
+869 0.2
+textures 1
+2 2b169752-ef15-5bf9-821a-c42d354c590f

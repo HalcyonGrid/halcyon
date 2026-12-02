@@ -1,0 +1,6 @@
+== diagnostics
+info  "line 3:1 required (...)+ loop did not match anything at input '<EOF>'"
+info  "\n"
+error "1 syntax error(s)"
+== script
+none

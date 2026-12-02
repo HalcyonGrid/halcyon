@@ -1,0 +1,30 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <!--
+    halcyon-admin: the command-line client of the admin API (ADR 0019, 0020, handoff brief 12). A .NET console tool for
+    Windows and Linux, published as "halcyon-admin" in the release archives and the halcyon-tools image. It talks to a process's
+    /v1 API over HTTP and references no server assembly and no ASP.NET Core; its one other command, `grid init`, is the library tools/Halcyon.GridInit. The command line is
+    parsed by a small hand-written parser over a command table (CommandTable.cs); a test holds the table to the API's own
+    /v1/openapi.json so that a route cannot be added without a command.
+  -->
+  <PropertyGroup>
+    <OutputType>Exe</OutputType>
+    <AssemblyName>halcyon-admin</AssemblyName>
+    <RootNamespace>Halcyon.Admin</RootNamespace>
+    <!-- grid init reaches hc-database's code through Halcyon.GridInit, so publishing this executable sees hc-database's deps.json and runtimeconfig.json (an executable's own files) from
+         two build outputs and stops with NETSDK1152, which broke the container build. They are the same files and nothing reads them from here, so the duplicate is not an error. -->
+    <ErrorOnDuplicatePublishOutputFiles>false</ErrorOnDuplicatePublishOutputFiles>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <!-- `grid init` (stage 2) is the one command that is not a request to the API: it works on the database and writes files, with the code of the schema tool and the
+         framework's data layer. It lives in its own library so that everything in this project but GridInitCommand.cs is still API-only code. -->
+    <ProjectReference Include="../Halcyon.GridInit/Halcyon.GridInit.csproj" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <InternalsVisibleTo Include="Halcyon.Admin.Tests" />
+    <InternalsVisibleTo Include="Halcyon.IntegrationTests" />
+  </ItemGroup>
+
+</Project>

@@ -1,0 +1,10 @@
+== diagnostics
+== script
+version 1
+globals 0
+const 0 function name=f args=1 locals=2 address=1
+event state=0 name=state_entry type=29 args=0 locals=0 address=7
+event state=1 name=timer type=31 args=0 locals=0 address=18
+bytecode 19
+  5f5b000000015d5c000000006c000000015d5d
+protobuf 76 sha256 ee90877edacb7621c2fe01f06c974cdcda9873949ad004e26ef1a586f7f3d809

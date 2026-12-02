@@ -1,0 +1,6 @@
+== diagnostics
+info  "line 3:21 rule relationalExpression failed predicate: {IsNotVector()}?"
+info  "\n"
+error "1 syntax error(s)"
+== script
+none

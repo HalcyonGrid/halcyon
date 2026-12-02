@@ -1,28 +1,12 @@
 {
-    // See https://go.microsoft.com/fwlink/?LinkId=733558
-    // for the documentation about the tasks.json format
+    // Thin wrappers over the mise tasks defined in mise.toml, which is the
+    // single source of truth for how to build and test.
     "version": "2.0.0",
     "tasks": [
         {
             "label": "build",
             "type": "shell",
-            "linux": {
-                "command": "./build.sh"
-            },
-            "windows": {
-                "command": "powershell",
-                "args": [
-                    "-ExecutionPolicy",
-                    "Unrestricted",
-                    "-NoProfile",
-                    "-File",
-                    "./build.ps1"
-                ], // The ps1 executes, but the system doesn't know where nuget or msbuild are located.
-            },
-            "args": [
-                "/property:GenerateFullPaths=true",
-                "/t:build"
-            ],
+            "command": "mise run build",
             "group": {
                 "kind": "build",
                 "isDefault": true
@@ -31,6 +15,323 @@
                 "reveal": "silent"
             },
             "problemMatcher": "$msCompile"
+        },
+        {
+            "label": "test",
+            "type": "shell",
+            "command": "mise run test",
+            "group": {
+                "kind": "test",
+                "isDefault": true
+            },
+            "problemMatcher": "$msCompile"
+        },
+        {
+            "label": "test:integration",
+            "type": "shell",
+            "command": "mise run test:integration",
+            "group": "test",
+            "problemMatcher": "$msCompile"
+        },
+        {
+            "label": "grid:stage:userserver",
+            "type": "shell",
+            "command": "mise run grid:stage -- userserver",
+            "dependsOn": "build",
+            "presentation": { "reveal": "silent" },
+            "problemMatcher": []
+        },
+        {
+            "label": "grid:container:userserver",
+            "type": "shell",
+            "command": "mise run grid:container -- userserver",
+            "presentation": { "reveal": "silent" },
+            "problemMatcher": []
+        },
+        {
+            "label": "grid:stage:gridserver",
+            "type": "shell",
+            "command": "mise run grid:stage -- gridserver",
+            "dependsOn": "build",
+            "presentation": { "reveal": "silent" },
+            "problemMatcher": []
+        },
+        {
+            "label": "grid:container:gridserver",
+            "type": "shell",
+            "command": "mise run grid:container -- gridserver",
+            "presentation": { "reveal": "silent" },
+            "problemMatcher": []
+        },
+        {
+            "label": "grid:stage:messagingserver",
+            "type": "shell",
+            "command": "mise run grid:stage -- messagingserver",
+            "dependsOn": "build",
+            "presentation": { "reveal": "silent" },
+            "problemMatcher": []
+        },
+        {
+            "label": "grid:container:messagingserver",
+            "type": "shell",
+            "command": "mise run grid:container -- messagingserver",
+            "presentation": { "reveal": "silent" },
+            "problemMatcher": []
+        },
+        {
+            "label": "grid:stage:inventoryserver",
+            "type": "shell",
+            "command": "mise run grid:stage -- inventoryserver",
+            "dependsOn": "build",
+            "presentation": { "reveal": "silent" },
+            "problemMatcher": []
+        },
+        {
+            "label": "grid:container:inventoryserver",
+            "type": "shell",
+            "command": "mise run grid:container -- inventoryserver",
+            "presentation": { "reveal": "silent" },
+            "problemMatcher": []
+        },
+        {
+            "label": "grid:stage:offlinemessages",
+            "type": "shell",
+            "command": "mise run grid:stage -- offlinemessages",
+            "dependsOn": "build",
+            "presentation": { "reveal": "silent" },
+            "problemMatcher": []
+        },
+        {
+            "label": "grid:container:offlinemessages",
+            "type": "shell",
+            "command": "mise run grid:container -- offlinemessages",
+            "presentation": { "reveal": "silent" },
+            "problemMatcher": []
+        },
+        {
+            "label": "grid:stage:gridpages",
+            "type": "shell",
+            "command": "mise run grid:stage -- gridpages",
+            "dependsOn": "build",
+            "presentation": { "reveal": "silent" },
+            "problemMatcher": []
+        },
+        {
+            "label": "grid:container:gridpages",
+            "type": "shell",
+            "command": "mise run grid:container -- gridpages",
+            "presentation": { "reveal": "silent" },
+            "problemMatcher": []
+        },
+        {
+            "label": "grid:stage:aperture",
+            "type": "shell",
+            "command": "mise run grid:stage -- aperture",
+            "dependsOn": "build",
+            "presentation": { "reveal": "silent" },
+            "problemMatcher": []
+        },
+        {
+            "label": "grid:container:aperture",
+            "type": "shell",
+            "command": "mise run grid:container -- aperture",
+            "presentation": { "reveal": "silent" },
+            "problemMatcher": []
+        },
+        {
+            "label": "grid:stage:region-a",
+            "type": "shell",
+            "command": "mise run grid:stage -- region-a",
+            "dependsOn": "build",
+            "presentation": { "reveal": "silent" },
+            "problemMatcher": []
+        },
+        {
+            "label": "grid:container:region-a",
+            "type": "shell",
+            "command": "mise run grid:container -- region-a",
+            "presentation": { "reveal": "silent" },
+            "problemMatcher": []
+        },
+        {
+            "label": "grid:stage:region-b",
+            "type": "shell",
+            "command": "mise run grid:stage -- region-b",
+            "dependsOn": "build",
+            "presentation": { "reveal": "silent" },
+            "problemMatcher": []
+        },
+        {
+            "label": "grid:container:region-b",
+            "type": "shell",
+            "command": "mise run grid:container -- region-b",
+            "presentation": { "reveal": "silent" },
+            "problemMatcher": []
+        },
+        {
+            "label": "grid:stage:region-lab-01",
+            "type": "shell",
+            "command": "mise run grid:stage -- region-lab-01",
+            "dependsOn": "build",
+            "presentation": { "reveal": "silent" },
+            "problemMatcher": []
+        },
+        {
+            "label": "grid:container:region-lab-01",
+            "type": "shell",
+            "command": "mise run grid:container -- region-lab-01",
+            "presentation": { "reveal": "silent" },
+            "problemMatcher": []
+        },
+        {
+            "label": "grid:stage:region-lab-02",
+            "type": "shell",
+            "command": "mise run grid:stage -- region-lab-02",
+            "dependsOn": "build",
+            "presentation": { "reveal": "silent" },
+            "problemMatcher": []
+        },
+        {
+            "label": "grid:container:region-lab-02",
+            "type": "shell",
+            "command": "mise run grid:container -- region-lab-02",
+            "presentation": { "reveal": "silent" },
+            "problemMatcher": []
+        },
+        {
+            "label": "grid:stage:region-lab-03",
+            "type": "shell",
+            "command": "mise run grid:stage -- region-lab-03",
+            "dependsOn": "build",
+            "presentation": { "reveal": "silent" },
+            "problemMatcher": []
+        },
+        {
+            "label": "grid:container:region-lab-03",
+            "type": "shell",
+            "command": "mise run grid:container -- region-lab-03",
+            "presentation": { "reveal": "silent" },
+            "problemMatcher": []
+        },
+        {
+            "label": "grid:stage:region-lab-04",
+            "type": "shell",
+            "command": "mise run grid:stage -- region-lab-04",
+            "dependsOn": "build",
+            "presentation": { "reveal": "silent" },
+            "problemMatcher": []
+        },
+        {
+            "label": "grid:container:region-lab-04",
+            "type": "shell",
+            "command": "mise run grid:container -- region-lab-04",
+            "presentation": { "reveal": "silent" },
+            "problemMatcher": []
+        },
+        {
+            "label": "grid:stage:region-lab-05",
+            "type": "shell",
+            "command": "mise run grid:stage -- region-lab-05",
+            "dependsOn": "build",
+            "presentation": { "reveal": "silent" },
+            "problemMatcher": []
+        },
+        {
+            "label": "grid:container:region-lab-05",
+            "type": "shell",
+            "command": "mise run grid:container -- region-lab-05",
+            "presentation": { "reveal": "silent" },
+            "problemMatcher": []
+        },
+        {
+            "label": "grid:stage:region-lab-06",
+            "type": "shell",
+            "command": "mise run grid:stage -- region-lab-06",
+            "dependsOn": "build",
+            "presentation": { "reveal": "silent" },
+            "problemMatcher": []
+        },
+        {
+            "label": "grid:container:region-lab-06",
+            "type": "shell",
+            "command": "mise run grid:container -- region-lab-06",
+            "presentation": { "reveal": "silent" },
+            "problemMatcher": []
+        },
+        {
+            "label": "grid:stage:region-lab-09",
+            "type": "shell",
+            "command": "mise run grid:stage -- region-lab-09",
+            "dependsOn": "build",
+            "presentation": { "reveal": "silent" },
+            "problemMatcher": []
+        },
+        {
+            "label": "grid:container:region-lab-09",
+            "type": "shell",
+            "command": "mise run grid:container -- region-lab-09",
+            "presentation": { "reveal": "silent" },
+            "problemMatcher": []
+        },
+        {
+            "label": "grid:stage:region-lab-0a",
+            "type": "shell",
+            "command": "mise run grid:stage -- region-lab-0a",
+            "dependsOn": "build",
+            "presentation": { "reveal": "silent" },
+            "problemMatcher": []
+        },
+        {
+            "label": "grid:container:region-lab-0a",
+            "type": "shell",
+            "command": "mise run grid:container -- region-lab-0a",
+            "presentation": { "reveal": "silent" },
+            "problemMatcher": []
+        },
+        {
+            "label": "grid:stage:region-lab-0b",
+            "type": "shell",
+            "command": "mise run grid:stage -- region-lab-0b",
+            "dependsOn": "build",
+            "presentation": { "reveal": "silent" },
+            "problemMatcher": []
+        },
+        {
+            "label": "grid:container:region-lab-0b",
+            "type": "shell",
+            "command": "mise run grid:container -- region-lab-0b",
+            "presentation": { "reveal": "silent" },
+            "problemMatcher": []
+        },
+        {
+            "label": "grid:stage:region-lab-07",
+            "type": "shell",
+            "command": "mise run grid:stage -- region-lab-07",
+            "dependsOn": "build",
+            "presentation": { "reveal": "silent" },
+            "problemMatcher": []
+        },
+        {
+            "label": "grid:container:region-lab-07",
+            "type": "shell",
+            "command": "mise run grid:container -- region-lab-07",
+            "presentation": { "reveal": "silent" },
+            "problemMatcher": []
+        },
+        {
+            "label": "grid:stage:region-lab-08",
+            "type": "shell",
+            "command": "mise run grid:stage -- region-lab-08",
+            "dependsOn": "build",
+            "presentation": { "reveal": "silent" },
+            "problemMatcher": []
+        },
+        {
+            "label": "grid:container:region-lab-08",
+            "type": "shell",
+            "command": "mise run grid:container -- region-lab-08",
+            "presentation": { "reveal": "silent" },
+            "problemMatcher": []
         }
     ]
 }

@@ -1,0 +1,5 @@
+== diagnostics
+error "line 6:8 Only a function can be called, not <1,2,3>"
+error "line 6:8 Only a function can be called, not <1,2,3>"
+== script
+none

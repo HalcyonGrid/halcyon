@@ -1,0 +1,187 @@
+== diagnostics
+== assembly
+.globals 22
+.statedef default
+iconst 3
+gstore 0
+iconst 3
+gstore 1
+iconst 3
+gstore 2
+fconst 2.5
+gstore 3
+fconst 2.5
+gstore 4
+iconst 3
+gstore 5
+fconst 2.5
+gstore 6
+fconst 2.5
+gstore 7
+sconst "s"
+gstore 8
+sconst "s"
+gstore 9
+sconst "s"
+gstore 10
+sconst "00000000-0000-0000-0000-000000000001"
+gstore 11
+sconst "00000000-0000-0000-0000-000000000001"
+gstore 12
+sconst "s"
+gstore 13
+sconst "00000000-0000-0000-0000-000000000001"
+gstore 14
+sconst "00000000-0000-0000-0000-000000000001"
+gstore 15
+vconst <1.0,2.0,3.0>
+gstore 16
+vconst <1.0,2.0,3.0>
+gstore 17
+rconst <0.0,0.0,0.0,1.0>
+gstore 18
+rconst <0.0,0.0,0.0,1.0>
+gstore 19
+iconst 1
+fconst 2.0
+sconst "x"
+buildlist 3
+gstore 20
+iconst 1
+fconst 2.0
+sconst "x"
+buildlist 3
+gstore 21
+halt
+.def f0: args=0, locals=0
+gload 0
+gload 1
+ineq
+scast
+syscall llOwnerSay()
+ret
+.def f1: args=0, locals=0
+gload 2
+fcast
+gload 3
+fneq
+scast
+syscall llOwnerSay()
+ret
+.def f2: args=0, locals=0
+gload 4
+gload 5
+fcast
+fneq
+scast
+syscall llOwnerSay()
+ret
+.def f3: args=0, locals=0
+gload 6
+gload 7
+fneq
+scast
+syscall llOwnerSay()
+ret
+.def f4: args=0, locals=0
+gload 8
+gload 9
+sneq
+scast
+syscall llOwnerSay()
+ret
+.def f5: args=0, locals=0
+gload 10
+gload 11
+sneq
+scast
+syscall llOwnerSay()
+ret
+.def f6: args=0, locals=0
+gload 12
+gload 13
+sneq
+scast
+syscall llOwnerSay()
+ret
+.def f7: args=0, locals=0
+gload 14
+gload 15
+sneq
+scast
+syscall llOwnerSay()
+ret
+.def f8: args=0, locals=0
+gload 16
+gload 17
+vneq
+scast
+syscall llOwnerSay()
+ret
+.def f9: args=0, locals=0
+gload 18
+gload 19
+rneq
+scast
+syscall llOwnerSay()
+ret
+.def f10: args=0, locals=0
+gload 20
+gload 21
+lneq
+scast
+syscall llOwnerSay()
+ret
+.evt default/state_entry: args=0, locals=0
+call f0()
+call f1()
+call f2()
+call f3()
+call f4()
+call f5()
+call f6()
+call f7()
+call f8()
+call f9()
+call f10()
+ret
+== script
+version 1
+globals 22
+const 0 float 2.5(40200000)
+const 1 string "s"
+const 2 string "00000000-0000-0000-0000-000000000001"
+const 3 vector 1(3f800000) 2(40000000) 3(40400000)
+const 4 rotation 0(00000000) 0(00000000) 0(00000000) 1(3f800000)
+const 5 float 2(40000000)
+const 6 string "x"
+const 7 function name=f0 args=0 locals=0 address=251
+const 8 function name=f1 args=0 locals=0 address=269
+const 9 function name=f2 args=0 locals=0 address=288
+const 10 function name=f3 args=0 locals=0 address=307
+const 11 function name=f4 args=0 locals=0 address=325
+const 12 function name=f5 args=0 locals=0 address=343
+const 13 function name=f6 args=0 locals=0 address=361
+const 14 function name=f7 args=0 locals=0 address=379
+const 15 function name=f8 args=0 locals=0 address=397
+const 16 function name=f9 args=0 locals=0 address=415
+const 17 function name=f10 args=0 locals=0 address=433
+event state=0 name=state_entry type=29 args=0 locals=0 address=451
+bytecode 507
+  0900000003070000000009000000030700000001090000000307000000020a00
+  00000007000000030a000000000700000004090000000307000000050a000000
+  0007000000060a0000000007000000070b0000000107000000080b0000000107
+  000000090b00000001070000000a0b00000002070000000b0b00000002070000
+  000c0b00000001070000000d0b00000002070000000e0b00000002070000000f
+  0c0000000307000000100c0000000307000000110d0000000407000000120d00
+  000004070000001309000000010a000000050b00000006680000000307000000
+  1409000000010a000000050b00000006680000000307000000155f0500000000
+  05000000013a625e000001215d050000000261050000000345625e000001215d
+  050000000405000000056145625e000001215d0500000006050000000745625e
+  000001215d050000000805000000094e625e000001215d050000000a05000000
+  0b4e625e000001215d050000000c050000000d4e625e000001215d050000000e
+  050000000f4e625e000001215d050000001005000000114b625e000001215d05
+  00000012050000001354625e000001215d0500000014050000001580625e0000
+  01215d5c000000075c000000085c000000095c0000000a5c0000000b5c000000
+  0c5c0000000d5c0000000e5c0000000f5c000000105c000000115d
+protobuf 765 sha256 2757e0372b756d685266003df1c041746b0f5982d069b64498d3f02c966476ff

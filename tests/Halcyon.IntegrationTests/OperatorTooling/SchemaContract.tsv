@@ -1,0 +1,402 @@
+# What website-toolkit operator tooling reads and writes: schema, table, column, MySQL 8.4 COLUMN_TYPE.
+# Derived 2026-11-13 from database/halcyon-core-base.sql and database/halcyon-rdb-base.sql as MySQL 8.4 loads them.
+# The tables are the ones ADR 0017 lists plus estate_map and estate_settings, which the same
+# re-derivation from the website source found (see docs/compatibility.md).
+# Additive changes (new columns, new tables) pass; a missing column or a changed type fails.
+# A deliberate change edits this file in the same commit as docs/upgrading.md and the release notes.
+# Changed on purpose 2026-11-16 (brief 33, core upgrade 2): core offlines binaryBucket was varchar(45), now text (a widening;
+# the toolkit writes it as base64 text, which text holds). The toolkit's own schema has varchar(80); hc-database --upgrade widens it.
+# Changed on purpose 2026-11-16 (brief 42, core upgrade 5 and region upgrade 1): the text columns below that hold a resident's text changed
+# character set from utf8 to utf8mb4 (utf8mb4_unicode_520_ci), with the same types, so no line of this file changes. The deliberate change is
+# pinned by TextColumns.tsv (every character column, text or identifier) and TextColumnTests.
+# Changed on purpose 2026-11-16 (brief 37, core upgrade 6): core offlines fromAgentName was varchar(36), now varchar(64) (a widening: an avatar's
+# display name is longer than a legacy name). The table also gains id (the primary key, after the last column), expiresAt, claimId, claimUntil and
+# attempts, and a new table offlinesenderrate: additions, so they are not listed here. The toolkit's count, insert, select and delete name their
+# columns and run unchanged against it (OfflineMessagesTests runs the four verbatim).
+# Changed on purpose 2026-11-17 (brief 35 stage 2, core upgrade 11): core agents agentIP was varchar(16), now varchar(45) (a widening: an IPv6 client address is up to 39
+# characters, 45 with the dotted form of a mapped one, and the user server stores the client address a load balancer forwards). The toolkit writes an IPv4 address
+# into it, which the wider column holds (WebsiteAccountTests inserts an agents row verbatim).
+# Changed on purpose 2026-11-30 (brief 117 stage 4, core upgrade 21, the owner's decision that money matters more than this canary): core economy_transaction id and timeOccurred were int, now bigint (a widening: an id
+# past 2,147,483,647 and a time after January 2038 fit; the values written so far are unchanged), and the trigger that keeps economy_totals is an upsert. A writer that inserts one row to credit an account still works.
+rdb	land	UUID	varchar(255)
+rdb	land	RegionUUID	varchar(255)
+rdb	land	LocalLandID	int
+rdb	land	Bitmap	longblob
+rdb	land	Name	varchar(255)
+rdb	land	Description	varchar(254)
+rdb	land	OwnerUUID	varchar(255)
+rdb	land	IsGroupOwned	int
+rdb	land	Area	int
+rdb	land	AuctionID	int
+rdb	land	Category	int
+rdb	land	ClaimDate	int
+rdb	land	ClaimPrice	int
+rdb	land	GroupUUID	varchar(255)
+rdb	land	SalePrice	int
+rdb	land	LandStatus	int
+rdb	land	LandFlags	int unsigned
+rdb	land	LandingType	int
+rdb	land	MediaAutoScale	int
+rdb	land	MediaTextureUUID	varchar(255)
+rdb	land	MediaURL	varchar(255)
+rdb	land	MusicURL	varchar(255)
+rdb	land	PassHours	float
+rdb	land	PassPrice	int
+rdb	land	SnapshotUUID	varchar(255)
+rdb	land	UserLocationX	float
+rdb	land	UserLocationY	float
+rdb	land	UserLocationZ	float
+rdb	land	UserLookAtX	float
+rdb	land	UserLookAtY	float
+rdb	land	UserLookAtZ	float
+rdb	land	AuthbuyerID	varchar(36)
+rdb	land	OtherCleanTime	int
+rdb	land	Dwell	int
+rdb	primitems	invType	int
+rdb	primitems	assetType	int
+rdb	primitems	name	varchar(255)
+rdb	primitems	description	varchar(255)
+rdb	primitems	creationDate	bigint
+rdb	primitems	nextPermissions	int
+rdb	primitems	currentPermissions	int
+rdb	primitems	basePermissions	int
+rdb	primitems	everyonePermissions	int
+rdb	primitems	groupPermissions	int
+rdb	primitems	flags	int
+rdb	primitems	itemID	char(36)
+rdb	primitems	primID	char(36)
+rdb	primitems	assetID	char(36)
+rdb	primitems	parentFolderID	char(36)
+rdb	primitems	creatorID	char(36)
+rdb	primitems	ownerID	char(36)
+rdb	primitems	groupID	char(36)
+rdb	primitems	lastOwnerID	char(36)
+rdb	primitems	canDebitOwner	tinyint(1)
+rdb	prims	CreationDate	int
+rdb	prims	Name	varchar(255)
+rdb	prims	Text	varchar(255)
+rdb	prims	Description	varchar(255)
+rdb	prims	SitName	varchar(255)
+rdb	prims	TouchName	varchar(255)
+rdb	prims	ObjectFlags	int
+rdb	prims	OwnerMask	int
+rdb	prims	NextOwnerMask	int
+rdb	prims	GroupMask	int
+rdb	prims	EveryoneMask	int
+rdb	prims	BaseMask	int
+rdb	prims	PositionX	double
+rdb	prims	PositionY	double
+rdb	prims	PositionZ	double
+rdb	prims	GroupPositionX	double
+rdb	prims	GroupPositionY	double
+rdb	prims	GroupPositionZ	double
+rdb	prims	VelocityX	double
+rdb	prims	VelocityY	double
+rdb	prims	VelocityZ	double
+rdb	prims	AngularVelocityX	double
+rdb	prims	AngularVelocityY	double
+rdb	prims	AngularVelocityZ	double
+rdb	prims	AccelerationX	double
+rdb	prims	AccelerationY	double
+rdb	prims	AccelerationZ	double
+rdb	prims	RotationX	double
+rdb	prims	RotationY	double
+rdb	prims	RotationZ	double
+rdb	prims	RotationW	double
+rdb	prims	SitTargetOffsetX	double
+rdb	prims	SitTargetOffsetY	double
+rdb	prims	SitTargetOffsetZ	double
+rdb	prims	SitTargetOrientW	double
+rdb	prims	SitTargetOrientX	double
+rdb	prims	SitTargetOrientY	double
+rdb	prims	SitTargetOrientZ	double
+rdb	prims	UUID	char(36)
+rdb	prims	RegionUUID	char(36)
+rdb	prims	CreatorID	char(36)
+rdb	prims	OwnerID	char(36)
+rdb	prims	GroupID	char(36)
+rdb	prims	LastOwnerID	char(36)
+rdb	prims	SceneGroupID	char(36)
+rdb	prims	PayPrice	int
+rdb	prims	PayButton1	int
+rdb	prims	PayButton2	int
+rdb	prims	PayButton3	int
+rdb	prims	PayButton4	int
+rdb	prims	LoopedSound	char(36)
+rdb	prims	LoopedSoundGain	double
+rdb	prims	TextureAnimation	blob
+rdb	prims	OmegaX	double
+rdb	prims	OmegaY	double
+rdb	prims	OmegaZ	double
+rdb	prims	CameraEyeOffsetX	double
+rdb	prims	CameraEyeOffsetY	double
+rdb	prims	CameraEyeOffsetZ	double
+rdb	prims	CameraAtOffsetX	double
+rdb	prims	CameraAtOffsetY	double
+rdb	prims	CameraAtOffsetZ	double
+rdb	prims	ForceMouselook	tinyint
+rdb	prims	ScriptAccessPin	int
+rdb	prims	AllowedDrop	tinyint
+rdb	prims	DieAtEdge	tinyint
+rdb	prims	SalePrice	int
+rdb	prims	SaleType	tinyint
+rdb	prims	ColorR	int
+rdb	prims	ColorG	int
+rdb	prims	ColorB	int
+rdb	prims	ColorA	int
+rdb	prims	ParticleSystem	blob
+rdb	prims	ClickAction	tinyint
+rdb	prims	Material	tinyint
+rdb	prims	CollisionSound	char(36)
+rdb	prims	CollisionSoundVolume	double
+rdb	prims	LinkNumber	int
+rdb	prims	PassTouches	tinyint(1)
+rdb	prims	ServerWeight	double
+rdb	prims	StreamingCost	double
+rdb	prims	KeyframeAnimation	blob
+rdb	prims	ServerFlags	int
+rdb	regionsettings	regionUUID	char(36)
+rdb	regionsettings	block_terraform	int
+rdb	regionsettings	block_fly	int
+rdb	regionsettings	allow_damage	int
+rdb	regionsettings	restrict_pushing	int
+rdb	regionsettings	allow_land_resell	int
+rdb	regionsettings	allow_land_join_divide	int
+rdb	regionsettings	block_show_in_search	int
+rdb	regionsettings	agent_limit	int
+rdb	regionsettings	object_bonus	double
+rdb	regionsettings	maturity	int
+rdb	regionsettings	disable_scripts	int
+rdb	regionsettings	disable_collisions	int
+rdb	regionsettings	disable_physics	int
+rdb	regionsettings	terrain_texture_1	char(36)
+rdb	regionsettings	terrain_texture_2	char(36)
+rdb	regionsettings	terrain_texture_3	char(36)
+rdb	regionsettings	terrain_texture_4	char(36)
+rdb	regionsettings	elevation_1_nw	double
+rdb	regionsettings	elevation_2_nw	double
+rdb	regionsettings	elevation_1_ne	double
+rdb	regionsettings	elevation_2_ne	double
+rdb	regionsettings	elevation_1_se	double
+rdb	regionsettings	elevation_2_se	double
+rdb	regionsettings	elevation_1_sw	double
+rdb	regionsettings	elevation_2_sw	double
+rdb	regionsettings	water_height	double
+rdb	regionsettings	terrain_raise_limit	double
+rdb	regionsettings	terrain_lower_limit	double
+rdb	regionsettings	use_estate_sun	int
+rdb	regionsettings	fixed_sun	int
+rdb	regionsettings	sun_position	double
+rdb	regionsettings	covenant	char(36)
+rdb	regionsettings	Sandbox	tinyint
+rdb	regionsettings	sunvectorx	double
+rdb	regionsettings	sunvectory	double
+rdb	regionsettings	sunvectorz	double
+rdb	regionsettings	covenantTimeStamp	int unsigned
+core	agents	UUID	varchar(36)
+core	agents	sessionID	varchar(36)
+core	agents	secureSessionID	varchar(36)
+core	agents	agentIP	varchar(45)
+core	agents	agentPort	int
+core	agents	agentOnline	tinyint
+core	agents	loginTime	int
+core	agents	logoutTime	int
+core	agents	currentRegion	varchar(36)
+core	agents	currentHandle	bigint unsigned
+core	agents	currentPos	varchar(64)
+core	agents	currentLookAt	varchar(36)
+core	economy_totals	user_id	char(36)
+core	economy_totals	total	bigint
+core	economy_transaction	id	bigint
+core	economy_transaction	sourceAvatarID	varchar(36)
+core	economy_transaction	destAvatarID	varchar(36)
+core	economy_transaction	transactionAmount	int
+core	economy_transaction	transactionType	int
+core	economy_transaction	transactionDescription	varchar(255)
+core	economy_transaction	timeOccurred	bigint
+core	estate_map	RegionID	varchar(36)
+core	estate_map	EstateID	int
+core	estate_settings	EstateID	int unsigned
+core	estate_settings	EstateName	varchar(64)
+core	estate_settings	AbuseEmailToEstateOwner	tinyint
+core	estate_settings	DenyAnonymous	tinyint
+core	estate_settings	ResetHomeOnTeleport	tinyint
+core	estate_settings	FixedSun	tinyint
+core	estate_settings	DenyTransacted	tinyint
+core	estate_settings	BlockDwell	tinyint
+core	estate_settings	DenyIdentified	tinyint
+core	estate_settings	AllowVoice	tinyint
+core	estate_settings	UseGlobalTime	tinyint
+core	estate_settings	PricePerMeter	int
+core	estate_settings	TaxFree	tinyint
+core	estate_settings	AllowDirectTeleport	tinyint
+core	estate_settings	RedirectGridX	int
+core	estate_settings	RedirectGridY	int
+core	estate_settings	ParentEstateID	int unsigned
+core	estate_settings	SunPosition	double
+core	estate_settings	EstateSkipScripts	tinyint
+core	estate_settings	BillableFactor	float
+core	estate_settings	PublicAccess	tinyint
+core	estate_settings	AbuseEmail	varchar(255)
+core	estate_settings	EstateOwner	varchar(36)
+core	estate_settings	DenyMinors	tinyint
+core	events	owneruuid	char(40)
+core	events	name	varchar(255)
+core	events	eventid	int unsigned
+core	events	creatoruuid	char(40)
+core	events	category	int
+core	events	description	text
+core	events	dateUTC	int
+core	events	duration	int
+core	events	covercharge	int
+core	events	coveramount	int
+core	events	simname	varchar(255)
+core	events	globalPos	varchar(255)
+core	events	eventflags	int
+core	events	mature	enum('true','false')
+core	inventoryfolders	folderName	varchar(64)
+core	inventoryfolders	type	smallint
+core	inventoryfolders	version	int
+core	inventoryfolders	folderID	char(36)
+core	inventoryfolders	agentID	char(36)
+core	inventoryfolders	parentFolderID	char(36)
+core	inventoryitems	assetID	varchar(36)
+core	inventoryitems	assetType	int
+core	inventoryitems	inventoryName	varchar(64)
+core	inventoryitems	inventoryDescription	varchar(255)
+core	inventoryitems	inventoryNextPermissions	int unsigned
+core	inventoryitems	inventoryCurrentPermissions	int unsigned
+core	inventoryitems	invType	int
+core	inventoryitems	creatorID	varchar(36)
+core	inventoryitems	inventoryBasePermissions	int unsigned
+core	inventoryitems	inventoryEveryOnePermissions	int unsigned
+core	inventoryitems	salePrice	int
+core	inventoryitems	saleType	tinyint
+core	inventoryitems	creationDate	int
+core	inventoryitems	groupID	varchar(36)
+core	inventoryitems	groupOwned	tinyint
+core	inventoryitems	flags	int unsigned
+core	inventoryitems	inventoryID	char(36)
+core	inventoryitems	avatarID	char(36)
+core	inventoryitems	parentFolderID	char(36)
+core	inventoryitems	inventoryGroupPermissions	int unsigned
+core	offlines	fromAgentId	varchar(36)
+core	offlines	fromAgentName	varchar(64)
+core	offlines	toAgentId	varchar(36)
+core	offlines	dialogVal	tinyint unsigned
+core	offlines	fromGroupVal	varchar(10)
+core	offlines	offlineMessage	text
+core	offlines	messageId	varchar(36)
+core	offlines	xPos	varchar(45)
+core	offlines	yPos	varchar(45)
+core	offlines	zPos	varchar(45)
+core	offlines	binaryBucket	text
+core	offlines	parentEstateId	int unsigned
+core	offlines	regionId	varchar(36)
+core	offlines	messageTimestamp	int unsigned
+core	offlines	offlineVal	int unsigned
+core	osagent	AgentID	varchar(128)
+core	osagent	ActiveGroupID	varchar(128)
+core	osgroup	GroupID	varchar(128)
+core	osgroup	Name	varchar(255)
+core	osgroup	Charter	varchar(1024)
+core	osgroup	InsigniaID	varchar(128)
+core	osgroup	FounderID	varchar(128)
+core	osgroup	MembershipFee	int unsigned
+core	osgroup	OpenEnrollment	varchar(255)
+core	osgroup	ShowInList	tinyint unsigned
+core	osgroup	AllowPublish	tinyint unsigned
+core	osgroup	MaturePublish	tinyint unsigned
+core	osgroup	OwnerRoleID	varchar(128)
+core	osgroupmembership	GroupID	varchar(128)
+core	osgroupmembership	AgentID	varchar(128)
+core	osgroupmembership	SelectedRoleID	varchar(128)
+core	osgroupmembership	Contribution	int unsigned
+core	osgroupmembership	ListInProfile	int unsigned
+core	osgroupmembership	AcceptNotices	int unsigned
+core	osgrouprolemembership	GroupID	varchar(128)
+core	osgrouprolemembership	RoleID	varchar(128)
+core	osgrouprolemembership	AgentID	varchar(128)
+core	osrole	GroupID	varchar(128)
+core	osrole	RoleID	varchar(128)
+core	osrole	Name	varchar(255)
+core	osrole	Description	varchar(255)
+core	osrole	Title	varchar(255)
+core	osrole	Powers	bigint unsigned
+core	regions	uuid	varchar(36)
+core	regions	regionHandle	bigint unsigned
+core	regions	regionName	varchar(32)
+core	regions	regionRecvKey	varchar(128)
+core	regions	regionSendKey	varchar(128)
+core	regions	regionSecret	varchar(128)
+core	regions	regionDataURI	varchar(255)
+core	regions	serverIP	varchar(64)
+core	regions	serverPort	int unsigned
+core	regions	serverURI	varchar(255)
+core	regions	locX	int unsigned
+core	regions	locY	int unsigned
+core	regions	locZ	int unsigned
+core	regions	eastOverrideHandle	bigint unsigned
+core	regions	westOverrideHandle	bigint unsigned
+core	regions	southOverrideHandle	bigint unsigned
+core	regions	northOverrideHandle	bigint unsigned
+core	regions	regionAssetURI	varchar(255)
+core	regions	regionAssetRecvKey	varchar(128)
+core	regions	regionAssetSendKey	varchar(128)
+core	regions	regionUserURI	varchar(255)
+core	regions	regionUserRecvKey	varchar(128)
+core	regions	regionUserSendKey	varchar(128)
+core	regions	regionMapTexture	varchar(36)
+core	regions	serverHttpPort	int
+core	regions	serverRemotingPort	int
+core	regions	owner_uuid	varchar(36)
+core	regions	originUUID	varchar(36)
+core	regions	access	int unsigned
+core	regions	ScopeID	char(36)
+core	regions	sizeX	int unsigned
+core	regions	sizeY	int unsigned
+core	regions	product	tinyint
+core	regions	outside_ip	varchar(64)
+core	userfriends	ownerID	varchar(37)
+core	userfriends	friendID	varchar(37)
+core	userfriends	friendPerms	int
+core	userfriends	datetimestamp	int
+core	userpreferences	user_id	varchar(36)
+core	userpreferences	recv_ims_via_email	tinyint(1)
+core	userpreferences	listed_in_directory	tinyint(1)
+core	users	UUID	varchar(36)
+core	users	username	varchar(32)
+core	users	lastname	varchar(32)
+core	users	passwordHash	varchar(32)
+core	users	passwordSalt	varchar(32)
+core	users	homeRegion	bigint unsigned
+core	users	homeLocationX	float
+core	users	homeLocationY	float
+core	users	homeLocationZ	float
+core	users	homeLookAtX	float
+core	users	homeLookAtY	float
+core	users	homeLookAtZ	float
+core	users	created	int
+core	users	lastLogin	int
+core	users	userInventoryURI	varchar(255)
+core	users	userAssetURI	varchar(255)
+core	users	profileCanDoMask	int unsigned
+core	users	profileWantDoMask	int unsigned
+core	users	profileAboutText	text
+core	users	profileFirstText	text
+core	users	profileImage	varchar(36)
+core	users	profileFirstImage	varchar(36)
+core	users	webLoginKey	varchar(36)
+core	users	homeRegionID	char(36)
+core	users	userFlags	int
+core	users	godLevel	int
+core	users	iz_level	int unsigned
+core	users	customType	varchar(32)
+core	users	partner	char(36)
+core	users	email	varchar(250)
+core	users	profileURL	varchar(100)
+core	users	skillsMask	int unsigned
+core	users	skillsText	varchar(255)
+core	users	wantToMask	int unsigned
+core	users	wantToText	varchar(255)
+core	users	languagesText	varchar(255)

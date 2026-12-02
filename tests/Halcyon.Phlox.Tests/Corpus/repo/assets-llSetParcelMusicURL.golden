@@ -1,0 +1,17 @@
+== diagnostics
+== assembly
+.globals 0
+.statedef default
+halt
+.evt default/state_entry: args=0, locals=0
+sconst "http://www.archive.org/download/Torley_Wong_-_The_Final_Selection/Torley_Wong-Lovers__Dance.mp3"
+syscall llSetParcelMusicURL()
+ret
+== script
+version 1
+globals 0
+const 0 string "http://www.archive.org/download/Torley_Wong_-_The_Final_Selection/Torley_Wong-Lovers__Dance.mp3"
+event state=0 name=state_entry type=29 args=0 locals=0 address=1
+bytecode 12
+  5f0b000000005e000001085d
+protobuf 136 sha256 dbfcbb969dc694aee0c60432a4336469eb58a3923b94ac81c39b52a1e7ba97da

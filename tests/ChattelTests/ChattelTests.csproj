@@ -1,0 +1,32 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <TargetFramework>net11.0</TargetFramework>
+    <AssemblyName>ChattelTests</AssemblyName>
+    <RootNamespace>ChattelTests</RootNamespace>
+    <IsTestProject>true</IsTestProject>
+    <IsPackable>false</IsPackable>
+    <Nullable>enable</Nullable>
+  </PropertyGroup>
+  <!-- The catalog parser of the metrics guard (docs/metrics.md): every attribute a test records is checked against the catalog. -->
+  <ItemGroup>
+    <Compile Include="../Halcyon.Simulator.Tests/Metrics/MetricsCatalog.cs" Link="Shared/MetricsCatalog.cs" />
+  </ItemGroup>
+  <ItemGroup>
+    <PackageReference Include="Microsoft.Extensions.Diagnostics.Testing" />
+    <PackageReference Include="NUnit" />
+    <PackageReference Include="NUnit3TestAdapter" />
+    <PackageReference Include="Microsoft.NET.Test.Sdk" />
+    <PackageReference Include="NSubstitute" />
+    <PackageReference Include="log4net" />
+    <PackageReference Include="protobuf-net" />
+  </ItemGroup>
+  <ItemGroup>
+    <ProjectReference Include="../../src/Chattel/Chattel.csproj" />
+    <ProjectReference Include="../../src/Halcyon.Whip.Client/Halcyon.Whip.Client.csproj" />
+  </ItemGroup>
+  <ItemGroup>
+    <EmbeddedResource Include="Fixtures/LegacyFormats/*.hex" LogicalName="ChattelTests.Fixtures.LegacyFormats.%(Filename)%(Extension)" />
+    <None Update="ChattelTests.config" CopyToOutputDirectory="PreserveNewest" />
+    <None Update="ChattelTests.ini" CopyToOutputDirectory="PreserveNewest" />
+  </ItemGroup>
+</Project>

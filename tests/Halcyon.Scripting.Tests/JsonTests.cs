@@ -1,0 +1,59 @@
+using NUnit.Framework;
+using Halcyon.Configuration;
+using Halcyon.Testing;
+using Halcyon.Phlox.Types;
+using LibreMetaverse;
+using System.Collections.Generic;
+using Halcyon.Scripting.Shared.ScriptBase;
+using Halcyon.Region.Framework.Scenes;
+
+namespace Halcyon.Scripting.Tests
+{
+
+    [TestFixture]
+    public class JsonTests
+    {
+        LSLSystemAPI lslSystemApi;
+        Scene world;
+
+        [SetUp]
+        public void Setup()
+        {
+            var configSource = new ConfigSource();
+            configSource.AddConfig("Phlox");
+            world = SceneHelper.CreateScene(9000, 1000, 1000);
+            var engine = new MockScriptEngine(world, configSource);
+            lslSystemApi = new LSLSystemAPI(engine, null, 0, UUID.Zero);
+        }
+
+        [TearDown]
+        public void Teardown()
+        {
+            SceneHelper.TearDownScene(world);
+        }
+
+        [Test]
+        public void TestJsonSimpleObject()
+        {
+            var expectedResult = new LSLList(new List<object> { "dummy", "data" });
+            LSLList asList = lslSystemApi.llJson2List("{ \"dummy\" : \"data\" }");
+            Assert.IsTrue(expectedResult.Equals(asList));
+        }
+
+        [Test]
+        public void TestJsonSimpleObjectWithNullInValue()
+        {
+            var expectedResult = new LSLList(new List<object>{ "dummy", ScriptBaseClass.JSON_NULL });
+            var asList = lslSystemApi.llJson2List("{ \"dummy\" : null }");
+            Assert.IsTrue(expectedResult.Equals(asList));
+        }
+
+        [Test]
+        public void TestJsonArrayWithNull()
+        {
+            var expectedResult = new LSLList(new List<object> { ScriptBaseClass.JSON_NULL });
+            var asList = lslSystemApi.llJson2List("[ null ]");
+            Assert.IsTrue(expectedResult.Equals(asList));
+        }
+    }
+}

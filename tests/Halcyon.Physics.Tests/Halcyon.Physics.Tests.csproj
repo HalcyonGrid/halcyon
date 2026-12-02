@@ -1,0 +1,26 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <PropertyGroup>
+    <IsTestProject>true</IsTestProject>
+    <RootNamespace>Halcyon.Physics.Tests</RootNamespace>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <ProjectReference Include="../../src/Halcyon.Physics/Halcyon.Physics.csproj" />
+    <ProjectReference Include="../Halcyon.Testing/Halcyon.Testing.csproj" />
+    <!-- The seed world's ramp mesh, for the tests that walk an avatar over a mesh ramp. -->
+    <ProjectReference Include="../../tools/Halcyon.SeedBuilder/Halcyon.SeedBuilder.csproj" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <PackageReference Include="Microsoft.NET.Test.Sdk" />
+    <PackageReference Include="NUnit" />
+    <PackageReference Include="NUnit3TestAdapter" />
+  </ItemGroup>
+
+  <!-- Removes the temporary directories the shared scene helpers made (TestTemp) when the assembly's tests are done. -->
+  <ItemGroup>
+    <Compile Include="../Halcyon.Testing/SetUp/TestTempSetUp.cs" Link="Shared/TestTempSetUp.cs" />
+  </ItemGroup>
+
+</Project>

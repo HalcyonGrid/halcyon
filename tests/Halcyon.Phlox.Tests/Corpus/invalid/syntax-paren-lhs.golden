@@ -1,0 +1,6 @@
+== diagnostics
+info  "line 4:7 extraneous input ')' expecting {'+=', '-=', '*=', '/=', '%=', '<<=', '>>=', ASSIGN_EQ}"
+info  "\n"
+error "1 syntax error(s)"
+== script
+none

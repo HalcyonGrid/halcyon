@@ -1,0 +1,75 @@
+== diagnostics
+== assembly
+.globals 1
+.statedef default
+sconst "Bot Test Tag"
+gstore 0
+halt
+.evt default/state_entry: args=0, locals=1
+sconst "Test"
+sconst "Bot"
+sconst ""
+syscall llGetPos()
+iconst 0
+syscall botCreateBot()
+store 0
+load 0
+gload 0
+syscall botAddTag()
+ret
+.evt default/touch_start: args=1, locals=3
+gload 0
+syscall botGetBotsWithTag()
+store 1
+iconst 0
+store 2
+iconst 0
+sconst "Bots with the tag "
+gload 0
+sconcat
+syscall llSay()
+iconst 0
+store 2
+load 2
+pop
+forloop_start_0:
+load 2
+load 1
+syscall llGetListLength()
+ilt
+brf forloop_out_1
+load 1
+load 2
+syscall llList2Key()
+store 3
+iconst 0
+sconst "    "
+load 3
+syscall botGetName()
+sconcat
+syscall llSay()
+ipostinc.l 2
+pop
+jmp forloop_start_0
+forloop_out_1:
+ret
+== script
+version 1
+globals 1
+const 0 string "Bot Test Tag"
+const 1 string "Test"
+const 2 string "Bot"
+const 3 string ""
+const 4 string "Bots with the tag "
+const 5 string "    "
+event state=0 name=state_entry type=29 args=0 locals=1 address=11
+event state=0 name=touch_start type=33 args=1 locals=3 address=62
+bytecode 203
+  0b0000000007000000005f0b000000010b000000020b000000035e0000003b09
+  000000005e000001ac0300000000010000000005000000005e000001ad5d0500
+  0000005e000001af03000000010900000000030000000209000000000b000000
+  0405000000004c5e000000170900000000030000000201000000025801000000
+  0201000000015e000000b9356b000000ca010000000101000000025e000000bd
+  030000000309000000000b0000000501000000035e000001c14c5e000000171a
+  00000002585b0000007c5d
+protobuf 321 sha256 4a52fc08ebe0a7dc1af1be81fcbd57ce23e9e9ce8b8f8b287d1ea1625ba965b8

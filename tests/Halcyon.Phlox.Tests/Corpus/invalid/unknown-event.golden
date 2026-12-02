@@ -1,0 +1,4 @@
+== diagnostics
+error "line 3:4 No event evailable with name 'not_an_event'"
+== script
+none

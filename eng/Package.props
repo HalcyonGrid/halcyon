@@ -1,0 +1,35 @@
+<Project>
+
+  <!--
+    Shared settings for the projects published to NuGet from this repository: Chattel,
+    Chattel-AssetTools and Halcyon.Whip.Client (ADR 0026). Import it at the END of the
+    project file, after the project has set VersionPrefix, Authors, Description,
+    PackageLicenseExpression and, if its README is elsewhere, PackageReadmeSource.
+
+    The repository-wide Directory.Build.props stamps assemblies with Halcyon's version;
+    these lines give a package its own version instead.
+  -->
+  <PropertyGroup>
+    <IsPackable>true</IsPackable>
+    <Version>$(VersionPrefix)</Version>
+    <AssemblyVersion>$(VersionPrefix).0</AssemblyVersion>
+    <FileVersion>$(VersionPrefix).0</FileVersion>
+    <Product>$(PackageId)</Product>
+    <Company>$(Authors)</Company>
+    <RepositoryUrl>https://github.com/HalcyonGrid/halcyon</RepositoryUrl>
+    <RepositoryType>git</RepositoryType>
+    <PublishRepositoryUrl>true</PublishRepositoryUrl>
+    <PackageProjectUrl>https://github.com/HalcyonGrid/halcyon</PackageProjectUrl>
+    <PackageReadmeFile>README.md</PackageReadmeFile>
+    <PackageReadmeSource Condition="'$(PackageReadmeSource)' == ''">$(MSBuildProjectDirectory)/README.md</PackageReadmeSource>
+    <ContinuousIntegrationBuild Condition="'$(CI)' == 'true'">true</ContinuousIntegrationBuild>
+    <Deterministic>true</Deterministic>
+    <IncludeSymbols>true</IncludeSymbols>
+    <SymbolPackageFormat>snupkg</SymbolPackageFormat>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <None Include="$(PackageReadmeSource)" Pack="true" PackagePath="/README.md" Visible="false" />
+  </ItemGroup>
+
+</Project>

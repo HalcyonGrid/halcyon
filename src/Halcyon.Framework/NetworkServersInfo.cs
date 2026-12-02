@@ -1,0 +1,84 @@
+/*
+ * Copyright (c) InWorldz Halcyon Developers
+ * Copyright (c) Contributors, http://opensimulator.org/
+ *
+ * Redistribution and use in source and binary forms, with or without
+ * modification, are permitted provided that the following conditions are met:
+ *     * Redistributions of source code must retain the above copyright
+ *       notice, this list of conditions and the following disclaimer.
+ *     * Redistributions in binary form must reproduce the above copyright
+ *       notice, this list of conditions and the following disclaimer in the
+ *       documentation and/or other materials provided with the distribution.
+ *     * Neither the name of the OpenSim Project nor the
+ *       names of its contributors may be used to endorse or promote products
+ *       derived from this software without specific prior written permission.
+ *
+ * THIS SOFTWARE IS PROVIDED BY THE DEVELOPERS ``AS IS'' AND ANY
+ * EXPRESS OR IMPLIED WARRANTIES, INCLUDING, BUT NOT LIMITED TO, THE IMPLIED
+ * WARRANTIES OF MERCHANTABILITY AND FITNESS FOR A PARTICULAR PURPOSE ARE
+ * DISCLAIMED. IN NO EVENT SHALL THE CONTRIBUTORS BE LIABLE FOR ANY
+ * DIRECT, INDIRECT, INCIDENTAL, SPECIAL, EXEMPLARY, OR CONSEQUENTIAL DAMAGES
+ * (INCLUDING, BUT NOT LIMITED TO, PROCUREMENT OF SUBSTITUTE GOODS OR SERVICES;
+ * LOSS OF USE, DATA, OR PROFITS; OR BUSINESS INTERRUPTION) HOWEVER CAUSED AND
+ * ON ANY THEORY OF LIABILITY, WHETHER IN CONTRACT, STRICT LIABILITY, OR TORT
+ * (INCLUDING NEGLIGENCE OR OTHERWISE) ARISING IN ANY WAY OUT OF THE USE OF THIS
+ * SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
+ */
+
+using System;
+using Halcyon.Configuration;
+
+namespace Halcyon.Framework
+{
+    public class NetworkServersInfo
+    {
+        public string AssetSendKey = String.Empty;        
+        public string AssetURL = "http://127.0.0.1:" + ConfigSettings.DefaultAssetServerHttpPort.ToString() + "/";
+
+        public string GridRecvKey = String.Empty;
+        public string GridSendKey = String.Empty;
+        public string GridURL = String.Empty;
+        public uint HttpListenerPort = ConfigSettings.DefaultRegionHttpPort;
+        public string UserRecvKey = String.Empty;
+        public string UserSendKey = String.Empty;
+        public string UserURL = String.Empty;
+        public string HostName = String.Empty;
+
+        public string MessagingURL = String.Empty;
+
+        /// <summary>
+        /// <c>[Network] public_url</c> (ADR 0030): the address viewers are handed for everything this region serves, <c>scheme://host[:port]</c>, validated
+        /// and with no trailing slash; null when unset, which means <c>http://HostName:HttpListenerPort</c>.
+        /// </summary>
+        public string PublicUrl = null;
+
+        public NetworkServersInfo()
+        {
+        }
+
+        public void loadFromConfiguration(IConfigSource config)
+        {
+            var networkConfigSection = config.Configs["Network"];
+
+            string publicUrlProblem = PublicUrlSetting.Problem(config);
+            if (publicUrlProblem != null)
+                throw new ConfigException(publicUrlProblem);
+            PublicUrl = PublicUrlSetting.Read(config);
+
+            HostName = networkConfigSection.GetString("hostname", Util.RetrieveListenAddress());
+            HttpListenerPort = (uint) networkConfigSection.GetInt("http_listener_port", (int) ConfigSettings.DefaultRegionHttpPort);
+            ConfigSettings.DefaultRegionRemotingPort =
+                (uint) networkConfigSection.GetInt("remoting_listener_port", (int) ConfigSettings.DefaultRegionRemotingPort);
+            GridURL = networkConfigSection.GetString("grid_server_url", "http://127.0.0.1:" + ConfigSettings.DefaultGridServerHttpPort.ToString());
+            GridSendKey = networkConfigSection.GetString("grid_send_key", String.Empty);
+            GridRecvKey = networkConfigSection.GetString("grid_recv_key", String.Empty);
+            UserURL = networkConfigSection.GetString("user_server_url", "http://127.0.0.1:" + ConfigSettings.DefaultUserServerHttpPort.ToString());
+            UserSendKey = networkConfigSection.GetString("user_send_key", String.Empty);
+            UserRecvKey = networkConfigSection.GetString("user_recv_key", String.Empty);
+            AssetURL = networkConfigSection.GetString("asset_server_url", AssetURL);
+
+            MessagingURL = networkConfigSection.GetString("messaging_server_url",
+                                                               "http://127.0.0.1:" + ConfigSettings.DefaultMessageServerHttpPort);
+        }
+    }
+}

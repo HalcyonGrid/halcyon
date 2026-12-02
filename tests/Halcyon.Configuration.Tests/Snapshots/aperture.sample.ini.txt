@@ -1,0 +1,9 @@
+[Server]
+AdminToken=
+
+[Cache]
+
+[AssetsRead]
+
+[AssetWHIP1]
+

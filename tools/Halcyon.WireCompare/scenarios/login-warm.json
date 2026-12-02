@@ -1,0 +1,30 @@
+{
+  "name": "login-warm",
+  "purpose": "The first 30 seconds of a login with a warm viewer cache, straight after a cold login at the same place: the viewer asks only for what it does not have, which shows what the region says about objects the viewer already knows (cached object updates).",
+  "grids": ["halcyon", "sl"],
+  "duration_seconds": 150,
+  "cache": "warm",
+  "second_avatar": false,
+  "leaves_test_space": false,
+  "space": { "radius_m": 0, "up_m": 0, "down_m": 0 },
+  "course": [],
+  "viewer_settings": {},
+  "prerequisites": [
+    "Run login-cold first, at the same place, and log out; do not clear the cache.",
+    "Start the capture before the viewer (halcyon-wire capture), then start the viewer: nothing can be said in chat before the world has loaded, so the login itself is the 'start' phase.",
+    "Log in at the same place as the cold run."
+  ],
+  "steps": [
+    { "op": "world", "timeout_seconds": 300 },
+    { "op": "mark", "name": "login-world" },
+    { "op": "wait", "seconds": 30 },
+    { "op": "mark", "name": "login-end" }
+  ],
+  "manual": [
+    "Start the capture, then the viewer (cache kept), then log in. Do not touch anything until the world has loaded and the avatar stands in it.",
+    "Type /7041 mark login-world in the chat bar (the viewer's own chat line, not an instant message).",
+    "Wait 30 seconds without moving or typing.",
+    "Type /7041 mark login-end, then stop the capture."
+  ],
+  "look_at": ["Messages", "Sequence", "Timing", "Reliability", "Shape"]
+}

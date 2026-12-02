@@ -1,0 +1,48 @@
+# Every (message, block, field) whose number is written as a value (min and max) in a signature, with its type: the reviewed allowlist as the walker applies it.
+# Generated from the code by NumberPolicyTests (HALCYON_UPDATE_GOLDEN=1 rewrites it). A change here is a change of what a signature can say, and needs the owner's review.
+# LibreMetaverse 3.3.0.0
+AgentAnimation.AnimationList.StartAnim Boolean
+AgentFOV.FOVBlock.GenCounter UInt32
+AgentHeightWidth.HeightWidthBlock.GenCounter UInt32
+AgentPause.AgentData.SerialNum UInt32
+AgentResume.AgentData.SerialNum UInt32
+AgentThrottle.Throttle.GenCounter UInt32
+AgentUpdate.AgentData.ControlFlags UInt32
+AgentUpdate.AgentData.Flags Byte
+AgentUpdate.AgentData.State Byte
+AvatarAnimation.AnimationList.AnimSequenceID Int32
+ChatFromSimulator.ChatData.Audible Byte
+ChatFromSimulator.ChatData.ChatType Byte
+ChatFromSimulator.ChatData.SourceType Byte
+ChatFromViewer.ChatData.Type Byte
+CompletePingCheck.PingID.PingID Byte
+ImageData.ImageID.Codec Byte
+ImprovedInstantMessage.MessageBlock.Dialog Byte
+ImprovedTerseObjectUpdate.RegionData.TimeDilation UInt16
+LayerData.LayerID.Type Byte
+ObjectAnimation.AnimationList.AnimSequenceID Int32
+ObjectUpdate.RegionData.TimeDilation UInt16
+ObjectUpdateCached.RegionData.TimeDilation UInt16
+ObjectUpdateCompressed.RegionData.TimeDilation UInt16
+PacketAck.Packets.ID UInt32
+ParcelOverlay.ParcelData.SequenceID Int32
+RegionHandshakeReply.RegionInfo.Flags UInt32
+RequestImage.RequestImage.DiscardLevel SByte
+RequestImage.RequestImage.Type Byte
+RequestMultipleObjects.ObjectData.CacheMissType Byte
+SetAlwaysRun.AgentData.AlwaysRun Boolean
+StartPingCheck.PingID.OldestUnacked UInt32
+StartPingCheck.PingID.PingID Byte
+TeleportFinish.Info.TeleportFlags UInt32
+TeleportLocal.Info.TeleportFlags UInt32
+TeleportProgress.Info.TeleportFlags UInt32
+TeleportStart.Info.TeleportFlags UInt32
+ViewerEffect.Effect.Type Byte
+# The per-object entries of the object messages (the o list: kind and flags), and the bytes read out of a byte field (Data[n]: the field itself is only a length)
+object-entry ObjectUpdate.ObjectData.PCode Byte
+object-entry ObjectUpdate.ObjectData.UpdateFlags UInt32
+object-entry ObjectUpdateCompressed.ObjectData.UpdateFlags UInt32
+object-entry ObjectUpdateCached.ObjectData.UpdateFlags UInt32
+object-entry ImprovedTerseObjectUpdate.ObjectData.Data[4] Byte[] (one byte)
+object-entry ImprovedTerseObjectUpdate.ObjectData.Data[5] Byte[] (one byte)
+object-entry ObjectUpdateCompressed.ObjectData.Data[20] Byte[] (one byte)

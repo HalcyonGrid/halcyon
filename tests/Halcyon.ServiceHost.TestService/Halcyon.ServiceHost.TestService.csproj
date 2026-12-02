@@ -1,0 +1,27 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <!--
+    A trivial service on Halcyon.ServiceHost, as a real executable, that can be told to fail in each way a service can
+    (HALCYON_TESTSERVICE_FAULT, see Program.cs): a hosted service that throws when it starts or stops, a thread that crashes
+    after start-up, a request that never ends. The host's tests start it as a child process (ServiceHostProcessTests) to
+    check the exit codes and that no secret reaches the output. Never shipped, never built into an image.
+  -->
+  <PropertyGroup>
+    <OutputType>Exe</OutputType>
+    <AssemblyName>Halcyon.ServiceHost.TestService</AssemblyName>
+    <RootNamespace>Halcyon.ServiceHost.TestProcess</RootNamespace>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <FrameworkReference Include="Microsoft.AspNetCore.App" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <Compile Include="../Halcyon.ServiceHost.Tests/TestService.cs" Link="Shared/TestService.cs" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <ProjectReference Include="../../src/Halcyon.ServiceHost/Halcyon.ServiceHost.csproj" />
+  </ItemGroup>
+
+</Project>

@@ -1,0 +1,10 @@
+event state_entry()
+call llGetInventoryType(s:"config")
+call llOwnerSay(s:"Missing notecard 'config'")
+event changed(i:1)
+call llResetScript()
+event dataserver(s:"33333333-3333-3333-3333-333333333333", s:"data")
+event changed(i:1)
+call llResetScript()
+event dataserver(s:"33333333-3333-3333-3333-333333333333", s:"data")
+final state=0 run=Waiting timer=0 listens=0 globals=[s:"config", i:0, s:"00000000-0000-0000-0000-000000000000", l:[], l:[]]

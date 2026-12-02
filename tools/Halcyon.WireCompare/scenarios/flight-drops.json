@@ -1,0 +1,45 @@
+{
+  "name": "flight-drops",
+  "purpose": "Run just the Card 36 stationary drops and recovery trials from 3 m and 45 m above level terrain and a broad solid prim.",
+  "grids": ["halcyon", "sl"],
+  "duration_seconds": 195,
+  "cache": "warm",
+  "second_avatar": false,
+  "leaves_test_space": true,
+  "space": null,
+  "course": [],
+  "viewer_settings": {},
+  "prerequisites": [
+    "Wear the updated Card 36 flight probe. Use a clear patch of level ground and a broad solid prim with 50 m of clear air above each, within the same region.",
+    "Each drop starts with flight off on the landing surface. Wait for the previous trial to be saved before moving. In recovery trials press forward when the probe gives the landing cue."
+  ],
+  "steps": [
+    { "op": "hand", "text": "For the 3 m drop, stand still on level terrain with flight off and clear space overhead. Confirm with /wire next.", "timeout_seconds": 180 },
+    { "op": "drop", "name": "f36-short" },
+    { "op": "wait", "seconds": 13 },
+    { "op": "hand", "text": "For the 45 m drop, stand still on level terrain with flight off and clear space overhead. Confirm with /wire next.", "timeout_seconds": 180 },
+    { "op": "drop", "name": "f36-long" },
+    { "op": "wait", "seconds": 16 },
+    { "op": "hand", "text": "For the 3 m drop onto a prim, stand still on the solid prim with flight off and clear space overhead. Confirm with /wire next.", "timeout_seconds": 180 },
+    { "op": "drop", "name": "f36-short-prim" },
+    { "op": "wait", "seconds": 13 },
+    { "op": "hand", "text": "For the 45 m drop onto a prim, stand still on the solid prim with flight off and clear space overhead. Confirm with /wire next.", "timeout_seconds": 180 },
+    { "op": "drop", "name": "f36-long-prim" },
+    { "op": "wait", "seconds": 16 },
+    { "op": "hand", "text": "For recovery on terrain, stand still on level terrain with flight off and clear space overhead. Confirm with /wire next. Hold forward on the landing cue.", "timeout_seconds": 180 },
+    { "op": "drop", "name": "f36-recover-terrain" },
+    { "op": "wait", "seconds": 16 },
+    { "op": "hand", "text": "For recovery on a prim, stand still on the solid prim with flight off and clear space overhead. Confirm with /wire next. Hold forward on the landing cue.", "timeout_seconds": 180 },
+    { "op": "drop", "name": "f36-recover-prim" },
+    { "op": "wait", "seconds": 16 }
+  ],
+  "manual": [
+    "Hover still 3 m above level terrain, type /7041 mark f36-short, wait two seconds and switch flight off. Leave the movement keys released.",
+    "Hover still 45 m above level terrain, type /7041 mark f36-long, wait two seconds and switch flight off. Leave the movement keys released.",
+    "Hover still 3 m above a solid prim, type /7041 mark f36-short-prim, wait two seconds and switch flight off. Leave the movement keys released.",
+    "Hover still 45 m above a solid prim, type /7041 mark f36-long-prim, wait two seconds and switch flight off. Leave the movement keys released.",
+    "Hover still 45 m above level terrain, type /7041 mark f36-recover-terrain, wait two seconds and switch flight off. Hold forward on the landing cue.",
+    "Hover still 45 m above a solid prim, type /7041 mark f36-recover-prim, wait two seconds and switch flight off. Hold forward on the landing cue."
+  ],
+  "look_at": ["Own avatar", "Input", "Timing"]
+}

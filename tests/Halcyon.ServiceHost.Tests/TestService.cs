@@ -1,0 +1,206 @@
+using System;
+using System.Collections;
+using System.Collections.Generic;
+using System.Data.Common;
+using System.Linq;
+using System.Threading.Tasks;
+using Halcyon.Configuration;
+using Microsoft.AspNetCore.Builder;
+using Microsoft.AspNetCore.Http;
+using Microsoft.AspNetCore.Http.Timeouts;
+using Microsoft.AspNetCore.Routing;
+
+namespace Halcyon.ServiceHost.Tests
+{
+    /// <summary>The settings of the trivial service these tests host: the common keys and one of its own.</summary>
+    public sealed class TestSettings : ServiceSettings
+    {
+        public const string SectionName = "TestService";
+        public const string GoodToken = "test-service-token-0123456789";
+
+        public TestSettings() : base(SectionName, 0)
+        {
+            ListenAddress = "127.0.0.1";
+            Token = GoodToken;
+        }
+
+        public string Custom { get; set; } = "default";
+
+        public override void ReadFrom(IConfigSource source)
+        {
+            base.ReadFrom(source);
+            IConfig section = source.Configs[SectionName];
+            if (section != null)
+                Custom = section.GetString("custom", Custom);
+        }
+    }
+
+    /// <summary>A database failure whose message holds what a real one holds: the SQL, and the text being stored.</summary>
+    internal sealed class FakeDatabaseException : DbException
+    {
+        public FakeDatabaseException(string message) : base(message)
+        {
+        }
+    }
+
+    /// <summary>A trivial service on the host, in process, on a free port.</summary>
+    internal static class TestService
+    {
+        public const string SecretSql = "INSERT INTO offlines (offlineMessage) VALUES ('the private message text')";
+
+        public static readonly string[] CommandLineKeys = { "custom" };
+
+        /// <summary>The service's routes: one that works, one that needs a body, and one that fails like a database call.</summary>
+        public static void MapRoutes(IEndpointRouteBuilder app)
+        {
+            app.MapGet("/test/ok", () => "ok");
+            app.MapPost("/test/echo", async (HttpContext context) =>
+            {
+                using (System.IO.StreamReader reader = new System.IO.StreamReader(context.Request.Body))
+                    return "got " + (await reader.ReadToEndAsync()).Length;
+            });
+            // A request that honours its cancellation token and would otherwise take half a minute: for the request timeout.
+            app.MapGet("/test/slow", async (HttpContext context) =>
+            {
+                await System.Threading.Tasks.Task.Delay(TimeSpan.FromSeconds(30), context.RequestAborted);
+                return "late";
+            });
+            // A route that legitimately takes longer than request_timeout_seconds (a bulk hand-over) opts out of it, or sets a timeout of its own.
+            app.MapGet("/test/long", async (HttpContext context) =>
+            {
+                await System.Threading.Tasks.Task.Delay(TimeSpan.FromSeconds(2.5), context.RequestAborted);
+                return "long";
+            }).DisableRequestTimeout();
+            app.MapGet("/test/own-timeout", async (HttpContext context) =>
+            {
+                await System.Threading.Tasks.Task.Delay(TimeSpan.FromSeconds(2.5), context.RequestAborted);
+                return "own";
+            }).WithRequestTimeout(TimeSpan.FromSeconds(10));
+            app.MapGet("/test/items/{id}", (string id) =>
+            {
+                throw new FakeDatabaseException(SecretSql + " -- for " + id);
+#pragma warning disable CS0162
+                return "unreachable";
+#pragma warning restore CS0162
+            });
+        }
+
+        /// <summary>The secret in the path of the self-authenticated route, as a bridge's would be: at least 32 URL-safe characters.</summary>
+        public const string HookSecret = "hook-secret-0123456789-abcdefghij_KLMN";
+
+        /// <summary>
+        /// What the exempting variant of the service declares: a prefix of public pages, one exact public page, and a prefix for a route that
+        /// authenticates itself with a secret in the path (the shape of a region's call to <c>OfflineMessageURL</c>, which cannot send a header).
+        /// </summary>
+        public static TokenExemptRoute[] Exemptions()
+        {
+            return new[]
+            {
+                TokenExemptRoute.Prefix("/pages/", TokenExemptionMode.Public, "GET", "HEAD"),
+                TokenExemptRoute.Exact("/terms", TokenExemptionMode.Public, "GET", "HEAD"),
+                TokenExemptRoute.Prefix("/hook/", TokenExemptionMode.SelfAuthenticated, "POST"),
+            };
+        }
+
+        /// <summary>Declares <see cref="Exemptions"/> and maps what they serve. Apart from these the service is as it always was: every other path needs the token.</summary>
+        public static void DeclareExemptions(ServiceAppBuilder builder)
+        {
+            DeclareExemptions(builder, typedBody: false);
+        }
+
+        /// <param name="typedBody">The WRONG pattern, for a test that the contract catches it: the hook binds a typed body parameter, so the framework parses (and refuses) the body
+        /// before the handler has checked the secret, and a malformed body is a 400 to a stranger.</param>
+        public static void DeclareExemptions(ServiceAppBuilder builder, bool typedBody)
+        {
+            builder.ExemptFromToken(Exemptions());
+            builder.MapRoutes(app =>
+            {
+                if (typedBody)
+                {
+                    app.MapPost("/hook/{secret}/save/", async (HttpContext context, string secret, System.Collections.Generic.Dictionary<string, object> body) =>
+                    {
+                        if (!TokenGuard.SecretMatches(secret, HookSecret))
+                        {
+                            await ServiceResponses.WriteUnauthorizedAsync(context);
+                            return Results.Empty;
+                        }
+                        return Results.Text("saved");
+                    });
+                }
+
+                string[] getAndHead = { "GET", "HEAD" };
+                app.MapMethods("/pages/{name}", getAndHead, (string name) =>
+                {
+                    if (name == "boom")
+                        throw new FakeDatabaseException(SecretSql + " -- for " + name);
+                    return Results.Text("page " + name);
+                });
+                // Honours the request timeout like any route that passes RequestAborted on.
+                app.MapGet("/pages/slow", async (HttpContext context) =>
+                {
+                    await Task.Delay(TimeSpan.FromSeconds(30), context.RequestAborted);
+                    return "late";
+                });
+                app.MapMethods("/terms", getAndHead, () => Results.Text("terms"));
+
+                // A self-authenticated route: checks its own secret in constant time, refuses with the host's own 401 bytes, and only then says the connection is a caller's.
+                if (!typedBody)
+                app.MapPost("/hook/{secret}/save/", async (HttpContext context, string secret) =>
+                {
+                    // The pattern: the endpoint takes HttpContext, not a typed body parameter (the framework would parse that before this check, and a malformed body
+                    // would be a 400 to a stranger who has no secret), compares the secret, and only then reads and parses the body.
+                    if (!TokenGuard.SecretMatches(secret, HookSecret))
+                    {
+                        await ServiceResponses.WriteUnauthorizedAsync(context);
+                        return Results.Empty;
+                    }
+                    context.MarkConnectionAuthenticated();
+                    try
+                    {
+                        using (System.Text.Json.JsonDocument.Parse(await new System.IO.StreamReader(context.Request.Body).ReadToEndAsync()))
+                            return Results.Text("saved");
+                    }
+                    catch (System.Text.Json.JsonException)
+                    {
+                        return Results.Json(new { error = "bad_request" }, statusCode: 400);
+                    }
+                });
+            });
+        }
+
+        public static ServiceDefinition<TestSettings> Definition(Action<ServiceAppBuilder> extra = null)
+        {
+            return new ServiceDefinition<TestSettings>(TestSettings.SectionName, "TEST SERVICE", "testservice.toml",
+                source =>
+                {
+                    TestSettings settings = new TestSettings();
+                    settings.ReadFrom(source);
+                    return settings;
+                },
+                (builder, settings) =>
+                {
+                    builder.MapRoutes(MapRoutes);
+                    extra?.Invoke(builder);
+                }) { CommandLineKeys = CommandLineKeys };
+        }
+
+        public static ServiceApp Start(Action<ServiceAppBuilder> extra = null, Action<TestSettings> adjust = null)
+        {
+            TestSettings settings = new TestSettings();
+            adjust?.Invoke(settings);
+            ServiceApp app = ServiceProgram.CreateApp(Definition(extra), settings);
+            app.Start();
+            return app;
+        }
+
+        public static string BaseUrl(ServiceApp app)
+        {
+            return app.Addresses.First().Replace("[::]", "127.0.0.1").Replace("0.0.0.0", "127.0.0.1");
+        }
+
+        public static IDictionary NoEnvironment()
+        {
+            return new Hashtable();
+        }
+    }
+}

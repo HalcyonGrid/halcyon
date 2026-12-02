@@ -1,0 +1,1 @@
+/* CR-only line endings, no line comments (a // comment must end in LF or EOF). */integer x = 1;/* blockcomment */default{    state_entry()    {        llOwnerSay((string)x);    }}

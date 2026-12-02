@@ -1,0 +1,500 @@
+/*
+ * Copyright (c) InWorldz Halcyon Developers
+ * Copyright (c) Contributors, http://opensimulator.org/
+ *
+ * Redistribution and use in source and binary forms, with or without
+ * modification, are permitted provided that the following conditions are met:
+ *     * Redistributions of source code must retain the above copyright
+ *       notice, this list of conditions and the following disclaimer.
+ *     * Redistributions in binary form must reproduce the above copyright
+ *       notice, this list of conditions and the following disclaimer in the
+ *       documentation and/or other materials provided with the distribution.
+ *     * Neither the name of the OpenSim Project nor the
+ *       names of its contributors may be used to endorse or promote products
+ *       derived from this software without specific prior written permission.
+ *
+ * THIS SOFTWARE IS PROVIDED BY THE DEVELOPERS ``AS IS'' AND ANY
+ * EXPRESS OR IMPLIED WARRANTIES, INCLUDING, BUT NOT LIMITED TO, THE IMPLIED
+ * WARRANTIES OF MERCHANTABILITY AND FITNESS FOR A PARTICULAR PURPOSE ARE
+ * DISCLAIMED. IN NO EVENT SHALL THE CONTRIBUTORS BE LIABLE FOR ANY
+ * DIRECT, INDIRECT, INCIDENTAL, SPECIAL, EXEMPLARY, OR CONSEQUENTIAL DAMAGES
+ * (INCLUDING, BUT NOT LIMITED TO, PROCUREMENT OF SUBSTITUTE GOODS OR SERVICES;
+ * LOSS OF USE, DATA, OR PROFITS; OR BUSINESS INTERRUPTION) HOWEVER CAUSED AND
+ * ON ANY THEORY OF LIABILITY, WHETHER IN CONTRACT, STRICT LIABILITY, OR TORT
+ * (INCLUDING NEGLIGENCE OR OTHERWISE) ARISING IN ANY WAY OUT OF THE USE OF THIS
+ * SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
+ */
+
+using System;
+using System.Collections.Generic;
+using System.Numerics;
+using System.Threading;
+using JoltPhysicsSharp;
+
+namespace Halcyon.Physics
+{
+    /// <summary>
+    /// One Jolt simulation: the world of a single region.
+    /// </summary>
+    /// <remarks>
+    /// This class fixes the conventions everything else in the engine relies on, and is the one
+    /// place that knows the binding's quirks:
+    ///
+    /// - Z is up and units are metres, as in the viewer protocol. Jolt has no preferred axis
+    ///   except in two shapes, the height field and the capsule, which are built along Y and are
+    ///   rotated here (<see cref="YUpToZUp"/>).
+    /// - Vectors and quaternions crossing this boundary are System.Numerics, which is what the
+    ///   binding uses. Converting to and from LibreMetaverse types is the caller's job.
+    /// - Two object layers. Static holds terrain and everything that never moves on its own;
+    ///   Moving holds dynamic and kinematic bodies and characters. Static does not collide with
+    ///   Static. Finer rules (collision groups, phantom objects) belong in the contact
+    ///   callbacks, where the old native filter shader's logic goes.
+    /// - Not thread-safe by itself. The simulation thread owns it; other threads queue commands
+    ///   for that thread, as the engine has always worked.
+    /// </remarks>
+    public sealed class JoltWorld : IDisposable
+    {
+        public static readonly ObjectLayer StaticLayer = 0;
+        public static readonly ObjectLayer MovingLayer = 1;
+
+        private static readonly BroadPhaseLayer StaticBroadPhase = 0;
+        private static readonly BroadPhaseLayer MovingBroadPhase = 1;
+
+        /// <summary>
+        /// Rotation that turns a shape built with Y as its height axis so that its height is Z.
+        /// It maps Jolt's local +Z to world -Y, which <see cref="SetTerrain"/> compensates for.
+        /// </summary>
+        public static readonly Quaternion YUpToZUp = Quaternion.CreateFromAxisAngle(Vector3.UnitX, MathF.PI / 2);
+
+        private static readonly object s_foundationLock = new object();
+        private static int s_foundationUsers;
+
+        /// <summary>
+        /// The job system every world steps with: one for the process. Disposing a <c>JobSystemThreadPool</c> does not stop its worker threads (about one per core: a region taken offline and brought
+        /// online again in a running process left a set behind each time, 31 threads here), so a world takes the process's pool and never disposes it.
+        /// </summary>
+        private static JobSystemThreadPool s_jobs;
+        private readonly ObjectLayerPairFilterTable m_pairFilter;
+        private readonly BroadPhaseLayerInterfaceTable m_broadPhaseInterface;
+        private readonly ObjectVsBroadPhaseLayerFilterTable m_objectVsBroadPhase;
+        private BodyID m_terrain;
+        private bool m_hasTerrain;
+        private bool m_disposed;
+
+        private static readonly log4net.ILog s_log = log4net.LogManager.GetLogger(typeof(JoltWorld));
+
+        private static int s_assertFailures;
+
+        /// <summary>
+        /// The number of assertion failures Jolt has reported since start-up. Release builds of
+        /// the native library check few assertions, so this is normally zero.
+        /// </summary>
+        public static int AssertFailures
+        {
+            get { return Volatile.Read(ref s_assertFailures); }
+        }
+
+        private static void OnTrace(string message)
+        {
+            // An exception escaping into native code takes the process down.
+            try
+            {
+                s_log.WarnFormat("[Halcyon.Physics] Jolt: {0}", message);
+            }
+            catch
+            {
+            }
+        }
+
+        private static bool OnAssertFailed(string expression, string message, string file, uint line)
+        {
+            Interlocked.Increment(ref s_assertFailures);
+
+            try
+            {
+                s_log.ErrorFormat("[Halcyon.Physics] Jolt assertion failed: {0} {1} ({2}:{3})", expression, message, file, line);
+            }
+            catch
+            {
+            }
+
+            // false: carry on rather than break into a debugger.
+            return false;
+        }
+
+        /// <summary>The Jolt system itself, for code inside this project.</summary>
+        public PhysicsSystem System { get; }
+
+        public BodyInterface Bodies
+        {
+            get { return System.BodyInterface; }
+        }
+
+        /// <param name="limits">
+        /// Jolt allocates its tables up front. A region that outgrows them loses contacts rather
+        /// than slowing down, so size these generously.
+        /// </param>
+        public JoltWorld(JoltWorldLimits limits)
+        {
+            lock (s_foundationLock)
+            {
+                if (s_foundationUsers == 0)
+                {
+                    if (!Foundation.Init(false))
+                        throw new InvalidOperationException("Jolt Physics could not be initialised. Is the native library (joltc) present for this platform?");
+
+                    // What PhysX reported through its error callback. Both run on whichever
+                    // thread hit the problem, possibly a Jolt worker: log, nothing else.
+                    Foundation.SetTraceHandler(OnTrace);
+                    Foundation.SetAssertFailureHandler(OnAssertFailed);
+                }
+
+                s_foundationUsers++;
+            }
+
+            m_pairFilter = new ObjectLayerPairFilterTable(2);
+            m_pairFilter.EnableCollision(StaticLayer, MovingLayer);
+            m_pairFilter.EnableCollision(MovingLayer, MovingLayer);
+
+            m_broadPhaseInterface = new BroadPhaseLayerInterfaceTable(2, 2);
+            m_broadPhaseInterface.MapObjectToBroadPhaseLayer(StaticLayer, StaticBroadPhase);
+            m_broadPhaseInterface.MapObjectToBroadPhaseLayer(MovingLayer, MovingBroadPhase);
+
+            m_objectVsBroadPhase = new ObjectVsBroadPhaseLayerFilterTable(m_broadPhaseInterface, 2, m_pairFilter, 2);
+
+            System = new PhysicsSystem(new PhysicsSystemSettings
+            {
+                MaxBodies = limits.MaxBodies,
+                MaxBodyPairs = limits.MaxBodyPairs,
+                MaxContactConstraints = limits.MaxContactConstraints,
+                ObjectLayerPairFilter = m_pairFilter,
+                BroadPhaseLayerInterface = m_broadPhaseInterface,
+                ObjectVsBroadPhaseLayerFilter = m_objectVsBroadPhase,
+            });
+
+            System.Gravity = new Vector3(0f, 0f, limits.Gravity);
+
+            PhysicsSettings physicsSettings = System.Settings;
+            physicsSettings.PenetrationSlop = limits.PenetrationSlop;
+            System.Settings = physicsSettings;
+
+            lock (s_foundationLock)
+                s_jobs ??= new JobSystemThreadPool();
+        }
+
+        /// <summary>
+        /// Advances the simulation. Contact callbacks run during this call, on Jolt's worker
+        /// threads: they must not block, allocate heavily, or touch the scene.
+        /// </summary>
+        public void Step(float deltaTime)
+        {
+            PhysicsUpdateError error = System.Update(deltaTime, 1, s_jobs);
+
+            if (error != PhysicsUpdateError.None)
+                throw new InvalidOperationException("Jolt reported " + error + ": a table sized by JoltWorldLimits is full");
+        }
+
+        /// <summary>
+        /// How far, in metres, the terrain extends past each edge of the region, repeating the
+        /// edge heights outward. The PhysX engine's terrain mesh did the same (2 m), so that
+        /// objects and avatars at the very edge, where crossings happen, have ground under them.
+        /// Without it a height field of 256 samples ends at 255 m.
+        /// </summary>
+        public const int TerrainApron = 2;
+
+        /// <summary>
+        /// Replaces the region's terrain.
+        /// </summary>
+        /// <param name="heights">
+        /// size * size heights in metres, indexed [y * size + x] with x east and y north, one
+        /// sample per metre, the layout the simulator's terrain channel uses.
+        /// </param>
+        /// <param name="size">Samples per side. Must be even; a region is 256.</param>
+        public void SetTerrain(float[] heights, int size)
+        {
+            if (heights == null || heights.Length != size * size)
+                throw new ArgumentException("Expected " + (size * size) + " height samples", "heights");
+
+            if (size % 2 != 0)
+                throw new ArgumentException("The terrain must have an even number of samples per side", "size");
+
+            // The field covers -TerrainApron to size - 1 + TerrainApron on both axes, the
+            // apron repeating the nearest edge sample.
+            int padded = size + 2 * TerrainApron;
+
+            // A Jolt height field has Y as its height and lies in its local X/Z plane. Rotated so
+            // that height is world Z, its local Z runs along world -Y, so rows are written in
+            // reverse and the body is placed at the far (north) edge.
+            float[] samples = new float[padded * padded];
+            for (int row = 0; row < padded; row++)
+            {
+                int y = Math.Clamp((padded - 1 - row) - TerrainApron, 0, size - 1);
+
+                for (int column = 0; column < padded; column++)
+                {
+                    int x = Math.Clamp(column - TerrainApron, 0, size - 1);
+                    samples[row * padded + column] = heights[y * size + x];
+                }
+            }
+
+            HeightFieldShapeSettings settings = new HeightFieldShapeSettings(samples.AsSpan(), Vector3.Zero, Vector3.One, (uint)padded);
+            HeightFieldShape shape = new HeightFieldShape(settings);
+
+            Vector3 origin = new Vector3(-TerrainApron, size - 1 + TerrainApron, 0f);
+            BodyCreationSettings body = new BodyCreationSettings(shape, origin, YUpToZUp, MotionType.Static, StaticLayer);
+
+            BodyID replacement = Bodies.CreateAndAddBody(body, Activation.DontActivate);
+
+            if (m_hasTerrain)
+                Bodies.RemoveAndDestroyBody(m_terrain);
+
+            m_terrain = replacement;
+            m_hasTerrain = true;
+        }
+
+        public bool IsTerrain(BodyID body)
+        {
+            return m_hasTerrain && body == m_terrain;
+        }
+
+        /// <summary>
+        /// A capsule standing upright in this Z-up world, for avatars.
+        /// </summary>
+        public static Shape CreateUprightCapsule(float halfHeightOfCylinder, float radius)
+        {
+            return new RotatedTranslatedShape(Vector3.Zero, YUpToZUp, new CapsuleShape(halfHeightOfCylinder, radius));
+        }
+
+        /// <summary>
+        /// The nearest thing a ray hits, if any.
+        /// </summary>
+        /// <param name="direction">Direction and length: the ray ends at origin + direction.</param>
+        public bool RayCast(Vector3 origin, Vector3 direction, out BodyID body, out Vector3 point)
+        {
+            Ray ray = new Ray(origin, direction);
+            RayCastResult result;
+
+            if (System.NarrowPhaseQuery.CastRay(ray, out result))
+            {
+                body = result.BodyID;
+                point = ray.GetPointOnRay(result.Fraction);
+                return true;
+            }
+
+            body = default(BodyID);
+            point = default(Vector3);
+            return false;
+        }
+
+        /// <summary>
+        /// Everything a ray hits, nearest first, with the surface normal at each hit: one hit
+        /// per body, the nearest.
+        /// </summary>
+        /// <remarks>
+        /// Jolt reports a hit per leaf shape, so a ray through a vertex of the terrain or of a
+        /// mesh comes back once for each triangle meeting there. PhysX reported one hit per shape.
+        /// </remarks>
+        /// <param name="direction">Direction and length: the ray ends at origin + direction.</param>
+        public void RayCastAll(Vector3 origin, Vector3 direction, List<RayHit> hits)
+        {
+            RayCastAll(origin, direction, hits, new RayCastSettings());
+        }
+
+        /// <summary>
+        /// <see cref="RayCastAll(Vector3, Vector3, List{RayHit})"/> with the ray's own settings: whether a ray that starts inside a convex body hits it (at fraction 0) and whether it
+        /// hits the back of a triangle. The climb's probe asks for both (a wall taller than its reach is a ray that starts inside it).
+        /// </summary>
+        public void RayCastAll(Vector3 origin, Vector3 direction, List<RayHit> hits, RayCastSettings settings)
+        {
+            Ray ray = new Ray(origin, direction);
+            List<RayCastResult> results = new List<RayCastResult>();
+
+            System.NarrowPhaseQuery.CastRay(ray, settings, CollisionCollectorType.AllHitSorted, results);
+
+            BodyLockInterface locks = System.BodyLockInterface;
+            HashSet<BodyID> seen = new HashSet<BodyID>();
+
+            foreach (RayCastResult result in results)
+            {
+                if (!seen.Add(result.BodyID))
+                    continue;
+
+                Vector3 point = ray.GetPointOnRay(result.Fraction);
+                Vector3 normal = Vector3.Zero;
+
+                BodyLockRead bodyLock;
+                locks.LockRead(result.BodyID, out bodyLock);
+                try
+                {
+                    if (bodyLock.Succeeded)
+                        normal = bodyLock.Body.GetWorldSpaceSurfaceNormal(new SubShapeID(result.subShapeID2), point);
+                }
+                finally
+                {
+                    locks.UnlockRead(bodyLock);
+                }
+
+                hits.Add(new RayHit
+                {
+                    Body = result.BodyID,
+                    SubShape = new SubShapeID(result.subShapeID2),
+                    Fraction = result.Fraction,
+                    Point = point,
+                    Normal = normal,
+                });
+            }
+        }
+
+        /// <summary>
+        /// Everything overlapping a shape placed at a position and rotation. A body appears once
+        /// per overlapping sub-shape.
+        /// </summary>
+        /// <remarks>
+        /// Back faces count. Jolt takes a triangle (of the terrain or a mesh) to face away from a
+        /// shape whose centre is behind it, so ignoring back faces would miss the terrain under
+        /// anything buried more than halfway in it, which is what depenetration looks for.
+        /// PhysX's overlap test was geometric only.
+        /// </remarks>
+        public void Overlap(Shape shape, Vector3 position, Quaternion rotation, ICollection<CollideShapeResult> results)
+        {
+            CollideShapeSettings settings = new CollideShapeSettings
+            {
+                ActiveEdgeMode = ActiveEdgeMode.CollideWithAll,
+                CollectFacesMode = CollectFacesMode.NoFaces,
+                CollisionTolerance = Foundation.DefaultCollisionTolerance,
+                PenetrationTolerance = Foundation.DefaultPenetrationTolerance,
+                BackFaceMode = BackFaceMode.CollideWithBackFaces,
+            };
+
+            Matrix4x4 transform = Matrix4x4.CreateFromQuaternion(rotation) * Matrix4x4.CreateTranslation(position);
+
+            // JoltPhysicsSharp 2.23 transposes the matrix on this call path, which sends an
+            // ordinary System.Numerics transform to the wrong place (a pure translation ends up
+            // at the origin). Handing it the transpose cancels that out. OverlapFindsWhatIsThere
+            // in the tests will fail if a later version of the binding changes this.
+            System.NarrowPhaseQuery.CollideShape(shape, Vector3.One, Matrix4x4.Transpose(transform), settings, Vector3.Zero, CollisionCollectorType.AllHit, results);
+        }
+
+        /// <summary>
+        /// Everything a shape meets when moved from a position and rotation along a displacement (a swept test, so a wall of any thickness is met), nearest first: a hit's
+        /// <see cref="ShapeCastResult.Fraction"/> is how far along the displacement the shape first touches (0 for a body it already overlaps, such as the avatar's own inner body, which
+        /// the caller leaves out). A body appears once per sub-shape hit. Back faces count, as in <see cref="Overlap"/>.
+        /// </summary>
+        public bool CastShape(Shape shape, Vector3 position, Quaternion rotation, Vector3 displacement, ICollection<ShapeCastResult> results)
+        {
+            ShapeCastSettings settings = new ShapeCastSettings
+            {
+                ActiveEdgeMode = ActiveEdgeMode.CollideWithAll,
+                CollectFacesMode = CollectFacesMode.NoFaces,
+                CollisionTolerance = Foundation.DefaultCollisionTolerance,
+                PenetrationTolerance = Foundation.DefaultPenetrationTolerance,
+                BackFaceModeTriangles = BackFaceMode.CollideWithBackFaces,
+                BackFaceModeConvex = BackFaceMode.CollideWithBackFaces,
+                UseShrunkenShapeAndConvexRadius = false,
+                ReturnDeepestPoint = false,
+            };
+
+            Matrix4x4 transform = Matrix4x4.CreateFromQuaternion(rotation) * Matrix4x4.CreateTranslation(position);
+            // JoltPhysicsSharp 2.23 transposes the matrix on this call path too, as on CollideShape (see Overlap): without the transpose a sweep starts at the origin. The test
+            // CastShapeFindsWhatIsInTheWayAtTheRightFraction fails if a later version of the binding changes this.
+            transform = Matrix4x4.Transpose(transform);
+            Vector3 offset = Vector3.Zero;
+
+            return System.NarrowPhaseQuery.CastShape(shape, ref transform, ref displacement, settings, ref offset, CollisionCollectorType.AllHitSorted, results);
+        }
+
+        // CompoundShape queries that JoltPhysicsSharp 2.23 does not wrap; libjoltc exports them.
+        // CompoundShapeQueriesMatchTheCompound in the tests guards the signatures.
+
+        [System.Runtime.InteropServices.DllImport("joltc", ExactSpelling = true)]
+        private static extern uint JPH_CompoundShape_GetNumSubShapes(IntPtr shape);
+
+        [System.Runtime.InteropServices.DllImport("joltc", ExactSpelling = true)]
+        private static extern unsafe void JPH_CompoundShape_GetSubShape(IntPtr shape, uint index, IntPtr* subShape, Vector3* positionCOM, Quaternion* rotation, uint* userData);
+
+        [System.Runtime.InteropServices.DllImport("joltc", ExactSpelling = true)]
+        private static extern unsafe uint JPH_CompoundShape_GetSubShapeIndexFromID(IntPtr shape, uint subShapeID, uint* remainder);
+
+        public static uint GetCompoundSubShapeCount(CompoundShape compound)
+        {
+            return JPH_CompoundShape_GetNumSubShapes(compound.Handle);
+        }
+
+        /// <summary>The user data a sub-shape was added with.</summary>
+        public static unsafe uint GetCompoundSubShapeUserData(CompoundShape compound, uint index)
+        {
+            IntPtr subShape;
+            Vector3 position;
+            Quaternion rotation;
+            uint userData;
+            JPH_CompoundShape_GetSubShape(compound.Handle, index, &subShape, &position, &rotation, &userData);
+            return userData;
+        }
+
+        /// <summary>
+        /// Which sub-shape of a compound a sub-shape id (from a contact or a ray hit) is in.
+        /// </summary>
+        public static unsafe uint GetCompoundSubShapeIndex(CompoundShape compound, uint subShapeID)
+        {
+            uint remainder;
+            return JPH_CompoundShape_GetSubShapeIndexFromID(compound.Handle, subShapeID, &remainder);
+        }
+
+        public void Dispose()
+        {
+            if (m_disposed)
+                return;
+
+            m_disposed = true;
+
+            System.Dispose();
+
+            lock (s_foundationLock)
+            {
+                if (--s_foundationUsers == 0)
+                    Foundation.Shutdown();
+            }
+        }
+    }
+
+    /// <summary>
+    /// One hit of <see cref="JoltWorld.RayCastAll"/>.
+    /// </summary>
+    public struct RayHit
+    {
+        public BodyID Body;
+        public SubShapeID SubShape;
+
+        /// <summary>How far along the ray, from 0 (its origin) to 1 (its end).</summary>
+        public float Fraction;
+
+        public Vector3 Point;
+        public Vector3 Normal;
+    }
+
+    /// <summary>
+    /// Fixed capacities and constants of a <see cref="JoltWorld"/>.
+    /// </summary>
+    public sealed class JoltWorldLimits
+    {
+        /// <summary>Every prim that is not phantom is a body, physical or not. Regions hold tens of thousands.</summary>
+        public int MaxBodies = 131072;
+
+        /// <summary>Pairs of bodies whose bounding boxes overlap in one step.</summary>
+        public int MaxBodyPairs = 131072;
+
+        /// <summary>Contacts being solved in one step.</summary>
+        public int MaxContactConstraints = 65536;
+
+        /// <summary>Acceleration along Z, in m/s^2. Negative is down.</summary>
+        public float Gravity = -9.8f;
+
+        /// <summary>
+        /// How far, in metres, resting bodies may sink into each other before the solver pushes
+        /// them apart. Jolt's default is 2 cm, which would bury a 1 cm prim and visibly sink
+        /// everything else; PhysX kept prims 0.5 mm apart (a rest offset). Smaller values cost
+        /// some jitter.
+        /// </summary>
+        public float PenetrationSlop = 0.002f;
+    }
+}

@@ -1,0 +1,132 @@
+using System;
+using System.Collections.Generic;
+using Halcyon.Framework;
+
+namespace Halcyon.Region.Communications.OGS1
+{
+    /// <summary>
+    /// What this region remembers of the grid server's answers about regions it asked for by handle (review of brief 64b, item 3). It is bounded in size and in age: a region the grid knows is kept
+    /// <see cref="FoundLifetime"/>, a region the grid answered "no such region" for <see cref="NotFoundLifetime"/> (short: a region that registers a moment after is found soon), the cache holds at most
+    /// <see cref="Capacity"/> answers, and when it is full the expired answers go first and then the oldest. A grid that could not be asked (a transport failure, a timeout) is never recorded here: only
+    /// an answer is, so a grid that is down for a minute is not remembered as "no such region" for longer than that.
+    /// </summary>
+    internal sealed class RemoteRegionInfoCache
+    {
+        /// <summary>The most answers held. The regions near one another are a few dozen; this leaves room for a large grid's far crossings.</summary>
+        public const int Capacity = 512;
+
+        public static readonly TimeSpan FoundLifetime = TimeSpan.FromMinutes(15);
+
+        public static readonly TimeSpan NotFoundLifetime = TimeSpan.FromSeconds(60);
+
+        public enum Answer { Unknown, Found, NotFound }
+
+        private sealed class Entry
+        {
+            public RegionInfo Info;
+            public long StoredAt;
+            public long ExpiresAt;
+        }
+
+        private readonly Dictionary<ulong, Entry> _entries = new Dictionary<ulong, Entry>();
+        private readonly Func<long> _nowMs;
+
+        public RemoteRegionInfoCache() : this(() => Environment.TickCount64)
+        {
+        }
+
+        public RemoteRegionInfoCache(Func<long> nowMilliseconds)
+        {
+            _nowMs = nowMilliseconds;
+        }
+
+        public int Count
+        {
+            get { lock (_entries) { return _entries.Count; } }
+        }
+
+        public Answer TryGet(ulong handle, out RegionInfo info)
+        {
+            info = null;
+            lock (_entries)
+            {
+                if (!_entries.TryGetValue(handle, out Entry entry))
+                    return Answer.Unknown;
+                if (entry.ExpiresAt <= _nowMs())
+                {
+                    _entries.Remove(handle);
+                    return Answer.Unknown;
+                }
+                info = entry.Info;
+                return entry.Info != null ? Answer.Found : Answer.NotFound;
+            }
+        }
+
+        /// <summary>The grid server answered with this region.</summary>
+        public void SetFound(ulong handle, RegionInfo info)
+        {
+            Set(handle, info, FoundLifetime);
+        }
+
+        /// <summary>The grid server answered that it has no such region.</summary>
+        public void SetNotFound(ulong handle)
+        {
+            Set(handle, null, NotFoundLifetime);
+        }
+
+        /// <summary>A region of this name the cache has, or null.</summary>
+        public RegionInfo FindByName(string name)
+        {
+            lock (_entries)
+            {
+                long now = _nowMs();
+                foreach (Entry entry in _entries.Values)
+                {
+                    if (entry.Info != null && entry.ExpiresAt > now && entry.Info.RegionName == name)
+                        return entry.Info;
+                }
+            }
+            return null;
+        }
+
+        private void Set(ulong handle, RegionInfo info, TimeSpan lifetime)
+        {
+            lock (_entries)
+            {
+                long now = _nowMs();
+                if (!_entries.ContainsKey(handle) && _entries.Count >= Capacity)
+                    MakeRoom(now);
+                _entries[handle] = new Entry { Info = info, StoredAt = now, ExpiresAt = now + (long)lifetime.TotalMilliseconds };
+            }
+        }
+
+        private void MakeRoom(long now)
+        {
+            List<ulong> expired = null;
+            foreach (KeyValuePair<ulong, Entry> pair in _entries)
+            {
+                if (pair.Value.ExpiresAt <= now)
+                    (expired ??= new List<ulong>()).Add(pair.Key);
+            }
+            if (expired != null)
+            {
+                foreach (ulong key in expired)
+                    _entries.Remove(key);
+                if (_entries.Count < Capacity)
+                    return;
+            }
+
+            ulong oldestKey = 0;
+            long oldest = long.MaxValue;
+            foreach (KeyValuePair<ulong, Entry> pair in _entries)
+            {
+                if (pair.Value.StoredAt < oldest)
+                {
+                    oldest = pair.Value.StoredAt;
+                    oldestKey = pair.Key;
+                }
+            }
+            _entries.Remove(oldestKey);
+        }
+    }
+}

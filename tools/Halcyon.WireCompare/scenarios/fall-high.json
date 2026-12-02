@@ -1,0 +1,294 @@
+{
+  "name": "fall-high",
+  "purpose": "A fall ladder for the owner's Card 39: from each rung of 12, 16, 20, 30, 45 m the avatar turns flight off from a hover and the Card 36 probe records every animation it is playing, its height and speed to the landing and after; three drops with no key per rung, and one with the forward key held at touchdown on some rungs. The probe raises the avatar to each rung after the owner confirms the landing spot. The driver turns flight off and holds forward for the held drops.",
+  "grids": [
+    "halcyon",
+    "sl"
+  ],
+  "duration_seconds": 430,
+  "cache": "warm",
+  "second_avatar": false,
+  "leaves_test_space": true,
+  "space": null,
+  "course": [],
+  "viewer_settings": {},
+  "prerequisites": [
+    "Wear the Card 36 flight probe (the script of Card 39) and let it report ready. Disable animation overriders and flight assists. Use the same viewer and settings on both grids.",
+    "This course leaves the usual 10 m test space: the drops are straight down from a hover, over clear and level ground or a broad solid prim, inside one region. Before each confirmation stand still on the landing surface with flight off. Check the landing area and clear space overhead."
+  ],
+  "steps": [
+    {
+      "op": "hand",
+      "text": "Rung 12 m, no key, drop 1 of 3. Stand still on the landing surface with flight off. Confirm with /wire next or end with /wire stop.",
+      "timeout_seconds": 300
+    },
+    {
+      "op": "drop",
+      "name": "f36-fall-12-still-1"
+    },
+    {
+      "op": "wait",
+      "seconds": 11
+    },
+    {
+      "op": "hand",
+      "text": "Rung 12 m, no key, drop 2 of 3. Stand still on the landing surface with flight off. Confirm with /wire next or end with /wire stop.",
+      "timeout_seconds": 300
+    },
+    {
+      "op": "drop",
+      "name": "f36-fall-12-still-2"
+    },
+    {
+      "op": "wait",
+      "seconds": 11
+    },
+    {
+      "op": "hand",
+      "text": "Rung 12 m, no key, drop 3 of 3. Stand still on the landing surface with flight off. Confirm with /wire next or end with /wire stop.",
+      "timeout_seconds": 300
+    },
+    {
+      "op": "drop",
+      "name": "f36-fall-12-still-3"
+    },
+    {
+      "op": "wait",
+      "seconds": 11
+    },
+    {
+      "op": "hand",
+      "text": "Rung 12 m, key held at touchdown. Stand still on the landing surface with flight off. Confirm with /wire next or end with /wire stop.",
+      "timeout_seconds": 300
+    },
+    {
+      "op": "drop",
+      "name": "f36-fall-12-held-1"
+    },
+    {
+      "op": "wait",
+      "seconds": 1.26
+    },
+    {
+      "op": "move",
+      "at": 1,
+      "seconds": 1.5
+    },
+    {
+      "op": "wait",
+      "seconds": 8.24
+    },
+    {
+      "op": "hand",
+      "text": "Rung 16 m, no key, drop 1 of 3. Stand still on the landing surface with flight off. Confirm with /wire next or end with /wire stop.",
+      "timeout_seconds": 300
+    },
+    {
+      "op": "drop",
+      "name": "f36-fall-16-still-1"
+    },
+    {
+      "op": "wait",
+      "seconds": 11
+    },
+    {
+      "op": "hand",
+      "text": "Rung 16 m, no key, drop 2 of 3. Stand still on the landing surface with flight off. Confirm with /wire next or end with /wire stop.",
+      "timeout_seconds": 300
+    },
+    {
+      "op": "drop",
+      "name": "f36-fall-16-still-2"
+    },
+    {
+      "op": "wait",
+      "seconds": 11
+    },
+    {
+      "op": "hand",
+      "text": "Rung 16 m, no key, drop 3 of 3. Stand still on the landing surface with flight off. Confirm with /wire next or end with /wire stop.",
+      "timeout_seconds": 300
+    },
+    {
+      "op": "drop",
+      "name": "f36-fall-16-still-3"
+    },
+    {
+      "op": "wait",
+      "seconds": 11
+    },
+    {
+      "op": "hand",
+      "text": "Rung 20 m, no key, drop 1 of 3. Stand still on the landing surface with flight off. Confirm with /wire next or end with /wire stop.",
+      "timeout_seconds": 300
+    },
+    {
+      "op": "drop",
+      "name": "f36-fall-20-still-1"
+    },
+    {
+      "op": "wait",
+      "seconds": 11
+    },
+    {
+      "op": "hand",
+      "text": "Rung 20 m, no key, drop 2 of 3. Stand still on the landing surface with flight off. Confirm with /wire next or end with /wire stop.",
+      "timeout_seconds": 300
+    },
+    {
+      "op": "drop",
+      "name": "f36-fall-20-still-2"
+    },
+    {
+      "op": "wait",
+      "seconds": 11
+    },
+    {
+      "op": "hand",
+      "text": "Rung 20 m, no key, drop 3 of 3. Stand still on the landing surface with flight off. Confirm with /wire next or end with /wire stop.",
+      "timeout_seconds": 300
+    },
+    {
+      "op": "drop",
+      "name": "f36-fall-20-still-3"
+    },
+    {
+      "op": "wait",
+      "seconds": 11
+    },
+    {
+      "op": "hand",
+      "text": "Rung 20 m, key held at touchdown. Stand still on the landing surface with flight off. Confirm with /wire next or end with /wire stop.",
+      "timeout_seconds": 300
+    },
+    {
+      "op": "drop",
+      "name": "f36-fall-20-held-1"
+    },
+    {
+      "op": "wait",
+      "seconds": 1.72
+    },
+    {
+      "op": "move",
+      "at": 1,
+      "seconds": 1.5
+    },
+    {
+      "op": "wait",
+      "seconds": 7.78
+    },
+    {
+      "op": "hand",
+      "text": "Rung 30 m, no key, drop 1 of 3. Stand still on the landing surface with flight off. Confirm with /wire next or end with /wire stop.",
+      "timeout_seconds": 300
+    },
+    {
+      "op": "drop",
+      "name": "f36-fall-30-still-1"
+    },
+    {
+      "op": "wait",
+      "seconds": 11
+    },
+    {
+      "op": "hand",
+      "text": "Rung 30 m, no key, drop 2 of 3. Stand still on the landing surface with flight off. Confirm with /wire next or end with /wire stop.",
+      "timeout_seconds": 300
+    },
+    {
+      "op": "drop",
+      "name": "f36-fall-30-still-2"
+    },
+    {
+      "op": "wait",
+      "seconds": 11
+    },
+    {
+      "op": "hand",
+      "text": "Rung 30 m, no key, drop 3 of 3. Stand still on the landing surface with flight off. Confirm with /wire next or end with /wire stop.",
+      "timeout_seconds": 300
+    },
+    {
+      "op": "drop",
+      "name": "f36-fall-30-still-3"
+    },
+    {
+      "op": "wait",
+      "seconds": 11
+    },
+    {
+      "op": "hand",
+      "text": "Rung 45 m, no key, drop 1 of 3. Stand still on the landing surface with flight off. Confirm with /wire next or end with /wire stop.",
+      "timeout_seconds": 300
+    },
+    {
+      "op": "drop",
+      "name": "f36-fall-45-still-1"
+    },
+    {
+      "op": "wait",
+      "seconds": 11
+    },
+    {
+      "op": "hand",
+      "text": "Rung 45 m, no key, drop 2 of 3. Stand still on the landing surface with flight off. Confirm with /wire next or end with /wire stop.",
+      "timeout_seconds": 300
+    },
+    {
+      "op": "drop",
+      "name": "f36-fall-45-still-2"
+    },
+    {
+      "op": "wait",
+      "seconds": 11
+    },
+    {
+      "op": "hand",
+      "text": "Rung 45 m, no key, drop 3 of 3. Stand still on the landing surface with flight off. Confirm with /wire next or end with /wire stop.",
+      "timeout_seconds": 300
+    },
+    {
+      "op": "drop",
+      "name": "f36-fall-45-still-3"
+    },
+    {
+      "op": "wait",
+      "seconds": 11
+    },
+    {
+      "op": "hand",
+      "text": "Rung 45 m, key held at touchdown. Stand still on the landing surface with flight off. Confirm with /wire next or end with /wire stop.",
+      "timeout_seconds": 300
+    },
+    {
+      "op": "drop",
+      "name": "f36-fall-45-held-1"
+    },
+    {
+      "op": "wait",
+      "seconds": 2.73
+    },
+    {
+      "op": "move",
+      "at": 1,
+      "seconds": 1.5
+    },
+    {
+      "op": "wait",
+      "seconds": 6.77
+    }
+  ],
+  "manual": [
+    "Rung 12 m. Hover with your feet 12 m above clear ground (type /36036 height to read it). Type /7041 mark f36-fall-12-still-1, wait 2 s, switch flight off and touch nothing. Type /7041 mark f36-fall-12-still-2, wait 2 s, switch flight off and touch nothing. Type /7041 mark f36-fall-12-still-3, wait 2 s, switch flight off and touch nothing. Type /7041 mark f36-fall-12-held-1, wait 2 s, switch flight off and touch nothing; then hold forward from about a quarter of a second before you land for 1.5 s.",
+    "Rung 16 m. Hover with your feet 16 m above clear ground (type /36036 height to read it). Type /7041 mark f36-fall-16-still-1, wait 2 s, switch flight off and touch nothing. Type /7041 mark f36-fall-16-still-2, wait 2 s, switch flight off and touch nothing. Type /7041 mark f36-fall-16-still-3, wait 2 s, switch flight off and touch nothing.",
+    "Rung 20 m. Hover with your feet 20 m above clear ground (type /36036 height to read it). Type /7041 mark f36-fall-20-still-1, wait 2 s, switch flight off and touch nothing. Type /7041 mark f36-fall-20-still-2, wait 2 s, switch flight off and touch nothing. Type /7041 mark f36-fall-20-still-3, wait 2 s, switch flight off and touch nothing. Type /7041 mark f36-fall-20-held-1, wait 2 s, switch flight off and touch nothing; then hold forward from about a quarter of a second before you land for 1.5 s.",
+    "Rung 30 m. Hover with your feet 30 m above clear ground (type /36036 height to read it). Type /7041 mark f36-fall-30-still-1, wait 2 s, switch flight off and touch nothing. Type /7041 mark f36-fall-30-still-2, wait 2 s, switch flight off and touch nothing. Type /7041 mark f36-fall-30-still-3, wait 2 s, switch flight off and touch nothing.",
+    "Rung 45 m. Hover with your feet 45 m above clear ground (type /36036 height to read it). Type /7041 mark f36-fall-45-still-1, wait 2 s, switch flight off and touch nothing. Type /7041 mark f36-fall-45-still-2, wait 2 s, switch flight off and touch nothing. Type /7041 mark f36-fall-45-still-3, wait 2 s, switch flight off and touch nothing. Type /7041 mark f36-fall-45-held-1, wait 2 s, switch flight off and touch nothing; then hold forward from about a quarter of a second before you land for 1.5 s."
+  ],
+  "look_at": [
+    "Own avatar",
+    "Input",
+    "Timing"
+  ]
+}

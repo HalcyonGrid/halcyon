@@ -1,0 +1,7 @@
+== diagnostics
+error "line 4:4 In call of function g(): "
+error "line 4:6 Parameter a, expected integer got string"
+error "line 4:11 Parameter b, expected string got integer"
+error "line 5:4 Function g() takes 2 parameters, 1 given"
+== script
+none

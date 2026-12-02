@@ -1,0 +1,188 @@
+using System;
+using System.Collections.Generic;
+using Halcyon.Configuration;
+
+namespace Halcyon.Framework.Communications.Services
+{
+    /// <summary>
+    /// Where a viewer is told to find the grid's pages (handoff brief 39 decision 6). The pages are served by the grid pages process
+    /// (<c>docs/grid-pages.md</c>); this resolves, from one configuration source, the addresses the user server's <c>get_grid_info</c> and each
+    /// simulator's <c>SimulatorFeatures</c> hand out, so the two cannot disagree.
+    /// <para>
+    /// Everything starts from <c>[GridPages] public_url</c>, the address viewers reach the process at (the balancer's, ADR 0032). With it set, the five
+    /// <c>get_grid_info</c> keys the grid did not set itself are filled in, and so is the destination guide. <b>A key the operator set always wins</b>
+    /// (ADR 0033 point 6: a URL setting hosts the page elsewhere, which is how the website toolkit's pages keep working), even when its value is empty.
+    /// With no <c>public_url</c> nothing is published.
+    /// </para>
+    /// </summary>
+    public sealed class GridPagesUrls
+    {
+        public const string SectionName = "GridPages";
+
+        public const string PublicUrlKey = "public_url";
+
+        /// <summary>The longest public address accepted: a viewer and an XML-RPC reply are no place for more.</summary>
+        public const int MaximumPublicUrlLength = 255;
+
+        /// <summary>The <c>[GridInfo]</c> keys that point at the grid's pages, with the page each names and where the process serves it.</summary>
+        private static readonly (string Key, string Page, string Path)[] GridInfoPages =
+        {
+            ("welcome", "splash", "/splash"),
+            ("about", "about", "/about"),
+            ("help", "help", "/help"),
+            ("tos", "terms", "/terms"),
+            ("gridstatus", "status", "/status"),
+        };
+
+        private const string DestinationsPath = "/destinations";
+
+        private GridPagesUrls(Dictionary<string, string> added, List<string> notes, List<string> warnings)
+        {
+            Added = added;
+            Notes = notes;
+            Warnings = warnings;
+        }
+
+        /// <summary>The keys to add to the <c>get_grid_info</c> reply: only those <c>[GridInfo]</c> did not set. Empty without a valid <c>public_url</c>.</summary>
+        public IReadOnlyDictionary<string, string> Added { get; }
+
+        /// <summary>One line for each page the operator's own <c>[GridInfo]</c> key keeps, for the log (information).</summary>
+        public IReadOnlyList<string> Notes { get; }
+
+        /// <summary>At most one line for the log (warning): the public address is not set, or is not usable, and a page would otherwise be left unpublished.</summary>
+        public IReadOnlyList<string> Warnings { get; }
+
+        /// <summary>Works out what <c>get_grid_info</c> adds to what <c>[GridInfo]</c> says.</summary>
+        public static GridPagesUrls ForGridInfo(IConfigSource source)
+        {
+            Dictionary<string, string> added = new Dictionary<string, string>(StringComparer.Ordinal);
+            List<string> notes = new List<string>();
+            List<string> warnings = new List<string>();
+
+            HashSet<string> own = KeysOf(source?.Configs["GridInfo"]);
+            string publicUrl = ReadPublicUrl(source, out string problem);
+
+            if (publicUrl == null)
+            {
+                bool someUnset = false;
+                foreach ((string key, string _, string _) in GridInfoPages)
+                    someUnset |= !own.Contains(key);
+
+                // A grid that sets every key itself (the website toolkit's) has nothing to be told; one that sets none of them and no public_url has no pages.
+                if (problem != null)
+                    warnings.Add("[GridPages] public_url " + problem + " No grid page address is published.");
+                else if (someUnset)
+                    warnings.Add("[GridPages] public_url is not set, so the grid publishes no splash, terms, about, help or status page address in get_grid_info (set it to where the grid pages process is reached, or set those [GridInfo] keys).");
+
+                return new GridPagesUrls(added, notes, warnings);
+            }
+
+            foreach ((string key, string page, string path) in GridInfoPages)
+            {
+                if (own.Contains(key))
+                    notes.Add("[GridInfo] " + key + " is set, so the grid pages' " + page + " is not published.");
+                else
+                    added[key] = publicUrl + path;
+            }
+
+            return new GridPagesUrls(added, notes, warnings);
+        }
+
+        /// <summary>
+        /// The destination guide address for <c>SimulatorFeatures</c>: <c>public_url</c> and <c>/destinations</c>, or <c>null</c> when there is no usable
+        /// <c>public_url</c> or the operator set <c>[SimulatorFeatures] DestinationGuideURI</c> (which the module keeps; <paramref name="note"/> then says so).
+        /// </summary>
+        public static string DestinationGuide(IConfigSource source, out string note)
+        {
+            note = null;
+            string publicUrl = ReadPublicUrl(source, out string _);
+            if (publicUrl == null)
+                return null;
+
+            IConfig features = source.Configs["SimulatorFeatures"];
+            if (features != null && !String.IsNullOrWhiteSpace(features.GetString("DestinationGuideURI", String.Empty)))
+            {
+                note = "[SimulatorFeatures] DestinationGuideURI is set, so the grid pages' destination guide is not published.";
+                return null;
+            }
+
+            return publicUrl + DestinationsPath;
+        }
+
+        /// <summary>
+        /// Checks a public address: an absolute <c>http</c> or <c>https</c> URL with a host, no credentials, query or fragment, no space or character that
+        /// would break an XML value or a link (<c>&amp;</c> included), at most <see cref="MaximumPublicUrlLength"/> characters. A path prefix is allowed
+        /// (a proxy that serves the pages under one). The result has no trailing slash. <paramref name="problem"/> never repeats the text: it may hold a password.
+        /// </summary>
+        public static bool TryNormalizePublicUrl(string text, out string url, out string problem)
+        {
+            url = null;
+            problem = null;
+
+            string trimmed = text?.Trim();
+            if (String.IsNullOrEmpty(trimmed))
+            {
+                problem = "is empty.";
+                return false;
+            }
+
+            if (trimmed.Length > MaximumPublicUrlLength)
+            {
+                problem = "is longer than " + MaximumPublicUrlLength + " characters.";
+                return false;
+            }
+
+            foreach (char c in trimmed)
+            {
+                if (c <= ' ' || c >= 0x7f || c == '<' || c == '>' || c == '"' || c == '\'' || c == '&' || c == '\\' || c == '?' || c == '#')
+                {
+                    problem = "must be an http or https address with no space, query, fragment, ampersand or other character that cannot sit in a link.";
+                    return false;
+                }
+            }
+
+            if (!Uri.TryCreate(trimmed, UriKind.Absolute, out Uri uri)
+                || (uri.Scheme != Uri.UriSchemeHttp && uri.Scheme != Uri.UriSchemeHttps)
+                || String.IsNullOrEmpty(uri.Host))
+            {
+                problem = "must be an absolute http or https address, such as http://grid.example:8009.";
+                return false;
+            }
+
+            if (!String.IsNullOrEmpty(uri.UserInfo))
+            {
+                problem = "must not carry a user name or password.";
+                return false;
+            }
+
+            url = trimmed.TrimEnd('/');
+            return true;
+        }
+
+        private static string ReadPublicUrl(IConfigSource source, out string problem)
+        {
+            problem = null;
+            IConfig config = source?.Configs[SectionName];
+            if (config == null)
+                return null;
+
+            string text = config.GetString(PublicUrlKey, String.Empty);
+            if (String.IsNullOrWhiteSpace(text))
+                return null;
+
+            return TryNormalizePublicUrl(text, out string url, out problem) ? url : null;
+        }
+
+        private static HashSet<string> KeysOf(IConfig config)
+        {
+            HashSet<string> keys = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+            if (config != null)
+            {
+                foreach (string key in config.GetKeys())
+                    keys.Add(key);
+            }
+
+            return keys;
+        }
+    }
+}

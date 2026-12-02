@@ -1,0 +1,4 @@
+== diagnostics
+error "line 5:24 '%=' is not a valid operation between vector and integer"
+== script
+none

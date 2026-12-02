@@ -1,0 +1,775 @@
+== diagnostics
+== assembly
+.globals 8
+.statedef default
+iconst 1
+gstore 0
+vconst <1.0,2.0,3.0>
+gstore 1
+rconst <0.1,0.2,0.3,0.4>
+gstore 2
+vconst <1.0,2.0,3.0>
+vneg
+gstore 3
+gload 0
+fconst 2.5
+sconst "three"
+vconst <1.0,1.0,1.0>
+rconst <0.0,0.0,0.0,1.0>
+sconst "00000000-0000-0000-0000-000000000000"
+buildlist 6
+list.key 5
+gstore 4
+iconst 0xFF
+gstore 5
+iconst -5
+gstore 6
+fconst -2.5
+gstore 7
+halt
+.def twice: args=1, locals=0
+load 0
+iconst 2
+imul
+ret
+ret
+.def half: args=1, locals=0
+load 0
+iconst 2
+fcast
+fdiv
+ret
+ret
+.def vec: args=0, locals=0
+iconst 1
+fcast
+iconst 2
+fcast
+iconst 3
+fcast
+buildvec
+ret
+ret
+.def nothing: args=0, locals=0
+buildlist 0
+ret
+ret
+.def precedence: args=0, locals=2
+iconst 1
+iconst 2
+iconst 3
+imul
+iadd
+iconst 4
+iconst 2
+idiv
+iconst 3
+imod
+isub
+store 0
+iconst 1
+iconst 2
+iadd
+iconst 3
+iconst 4
+isub
+imul
+store 0
+iconst 1
+iconst 2
+iconst 3
+iadd
+ilsh
+iconst 1
+irsh
+store 0
+iconst 1
+iconst 2
+ibor
+iconst 3
+iband
+iconst 4
+ibxor
+store 0
+iconst 1
+iconst 0
+ilor
+iconst 1
+iland
+store 0
+iconst 1
+iconst 2
+ieq
+iconst 3
+ineq
+store 0
+iconst 1
+iconst 2
+ilt
+iconst 2
+iconst 1
+igt
+ieq
+store 0
+iconst 1
+iconst 2
+ilte
+iconst 3
+iconst 4
+igte
+ineq
+store 0
+load 0
+ineg
+load 0
+ineg
+imul
+store 0
+load 0
+ilnot
+load 0
+ibunot
+iadd
+store 0
+load 0
+ilnot
+ilnot
+store 0
+load 0
+ibunot
+ibunot
+store 0
+load 0
+ineg
+ineg
+store 0
+load 0
+ineg
+ineg
+store 0
+sconst "5"
+icast
+fconst 2.5
+icast
+iadd
+store 0
+fconst -2.5
+icast
+store 0
+fconst 2.5
+icast
+ineg
+store 0
+load 0
+store 0
+load 0
+call twice()
+call twice()
+iconst 1
+call twice()
+iconst 2
+call twice()
+imul
+iadd
+store 0
+iconst 1
+fcast
+fconst 2.0
+fadd
+store 1
+fconst 2.0
+iconst 3
+fcast
+fmul
+store 1
+load 1
+fneg
+store 1
+load 1
+call half()
+iconst 1
+fcast
+call half()
+fadd
+store 1
+load 0
+fcast
+iconst 3
+fcast
+fdiv
+store 1
+ret
+.def chained: args=0, locals=6
+iinit.l 0
+iinit.l 1
+iinit.l 2
+iconst 3
+store 2
+load 2
+store 1
+load 1
+store 0
+load 0
+load 1
+load 2
+iconst 2
+imul
+store 2
+load 2
+isub
+store 1
+load 1
+iadd
+store 0
+iconst 5
+store 0
+load 1
+store 0
+load 0
+load 2
+ieq
+brf if_else_1
+iconst 0
+store 0
+jmp if_end_0
+if_else_1:
+if_end_0:
+while_start_2:
+load 1
+iconst 1
+isub
+store 1
+load 1
+iconst 0
+igt
+brf while_out_3
+ipostinc.l 2
+pop
+jmp while_start_2
+while_out_3:
+vinit.l 3
+load.sub 3, 1
+fconst 2.0
+store.sub 3,2
+load.sub 3,2
+fadd
+store.sub 3, 1
+load.sub 3,0
+load.sub 3,1
+load.sub 3,2
+fmul
+fadd
+store 4
+rinit.l 5
+fconst 0.5
+store.sub 5,2
+load.sub 5,2
+store.sub 5,1
+load.sub 5,1
+store.sub 5,0
+load.sub 5,0
+store.sub 5,3
+gload.sub 1,0
+gload.sub 2,3
+fadd
+load.sub 3,2
+fsub
+store 4
+ret
+.def vectors: args=0, locals=13
+vconst <1.0,2.0,3.0>
+store 0
+iconst 1
+fcast
+iconst 2
+fcast
+iconst 3
+fcast
+buildvec
+store 1
+load.sub 0,0
+load.sub 0,1
+iconst 1
+fcast
+fadd
+load.sub 0,2
+fneg
+buildvec
+store 2
+vconst <1.0,2.0,3.0>
+vconst <4.0,5.0,6.0>
+vadd
+store 3
+vconst <1.0,2.0,3.0>
+vneg
+store 4
+fconst -1.0
+fconst -2.0
+fconst -3.0
+buildvec
+store 5
+fconst 1.5
+iconst 2
+fcast
+fmul
+iconst 2
+iconst 1
+ilt
+fcast
+iconst 3
+iconst 1
+isub
+fcast
+buildvec
+store 6
+rconst <0.0,0.0,0.0,1.0>
+store 7
+iconst 1
+fcast
+iconst 2
+fcast
+iconst 3
+fcast
+iconst 4
+fcast
+buildrot
+store 8
+load.sub 0,0
+load.sub 0,1
+load.sub 0,2
+fconst 1.0
+buildrot
+store 9
+rconst <0.0,0.0,0.0,1.0>
+rneg
+store 10
+iconst 1
+iconst 2
+ilt
+store 11
+iconst 2
+iconst 1
+igt
+store 11
+iconst 1
+iconst 2
+igt
+iconst 2
+iconst 3
+ilt
+ilor
+store 11
+load 0
+vconst <1.0,2.0,3.0>
+veq
+store 11
+vconst <1.0,2.0,3.0>
+load 0
+veq
+store 11
+load 7
+rconst <0.0,0.0,0.0,1.0>
+rneq
+store 11
+load 0
+load 7
+vrmul
+store 0
+load 0
+load 7
+vrdiv
+store 0
+load 7
+load 8
+rmul
+store 7
+call vec()
+store 0
+load.sub 0,0
+store 12
+vconst <1.0,2.0,3.0>
+vconst <4.0,5.0,6.0>
+vmul
+store 12
+vconst <1.0,2.0,3.0>
+vconst <4.0,5.0,6.0>
+vcross
+store 0
+load 0
+fconst 2.0
+vfmul
+store 0
+load 0
+iconst 2
+vimul
+store 0
+load 0
+iconst 2
+vidiv
+store 0
+ret
+.def constants: args=0, locals=7
+iconst 1
+iconst 0
+iadd
+iconst -1
+iadd
+iconst 1
+iadd
+iconst 1
+iadd
+fconst 1.57079637
+icast
+iadd
+store 0
+fconst 3.14159274
+fconst 6.28318548
+fadd
+fconst 0.01745329238
+fadd
+fconst 57.29578
+fadd
+fconst 1.414213538
+fadd
+store 1
+sconst "\n\n\n"
+sconst "00000000-0000-0000-0000-000000000000"
+scast
+sconcat
+store 2
+sconst "00000000-0000-0000-0000-000000000000"
+store 3
+vconst <0.0,0.0,0.0>
+vconst <-1.0,-1.0,0.0>
+vadd
+store 4
+rconst <0.0,0.0,0.0,1.0>
+store 5
+vconst <0.0,0.0,0.0>
+rconst <0.0,0.0,0.0,1.0>
+sconst "00000000-0000-0000-0000-000000000000"
+sconst "\n\n\n"
+fconst 3.14159274
+iconst 1
+buildlist 6
+list.key 2
+store 6
+load 0
+scast
+load 1
+scast
+sconcat
+load 2
+sconcat
+load 3
+scast
+sconcat
+load 4
+scast
+sconcat
+load 5
+scast
+sconcat
+load 6
+scast
+sconcat
+syscall llOwnerSay()
+ret
+.def lists: args=0, locals=6
+buildlist 0
+store 0
+iconst 1
+buildlist 1
+store 1
+iconst 1
+fconst 2.0
+sconst "3"
+sconst "4"
+scast
+vconst <5.0,5.0,5.0>
+rconst <6.0,6.0,6.0,6.0>
+buildlist 6
+list.key 3
+store 2
+iconst 1
+iconst 2
+iadd
+iconst 3
+call twice()
+gload 4
+buildlist 0
+lneq
+gload 0
+ineg
+gload 0
+scast
+buildlist 5
+store 3
+load 0
+load 1
+list.append
+load 2
+list.append
+load 3
+list.append
+store 4
+load 4
+iconst 7
+list.append
+store 4
+load 4
+iconst 8
+buildlist 1
+list.append
+store 4
+iconst 9
+load 4
+list.prepend
+store 4
+sconst "x"
+load 4
+list.prepend
+store 4
+load 4
+vconst <1.0,1.0,1.0>
+list.append
+store 4
+load 4
+buildlist 0
+lneq
+store 5
+buildlist 0
+buildlist 0
+leq
+store 5
+sconst "x"
+lcast
+iconst 1
+lcast
+list.append
+fconst 2.0
+lcast
+list.append
+store 4
+call nothing()
+store 4
+load 4
+syscall llList2CSV()
+load 5
+scast
+sconcat
+syscall llOwnerSay()
+ret
+.def calls: args=0, locals=5
+sconst "hello"
+syscall llOwnerSay()
+sconst "text"
+vconst <1.0,1.0,1.0>
+fconst 1.0
+syscall llSetText()
+iconst 0
+fcast
+syscall llSetTimerEvent()
+syscall llGetTime()
+store 0
+fconst 10.0
+syscall llFrand()
+syscall llRound()
+store 1
+sconst "abc"
+syscall llToUpper()
+iconst 0
+iconst -1
+syscall llGetSubString()
+store 2
+sconst "a,b"
+sconst ","
+buildlist 1
+buildlist 0
+syscall llParseString2List()
+store 3
+syscall llGetOwner()
+store 4
+iconst 0
+load 0
+scast
+load 1
+scast
+sconcat
+load 2
+sconcat
+load 3
+sconst "|"
+syscall llDumpList2String()
+sconcat
+load 4
+scast
+sconcat
+syscall llSay()
+call precedence()
+call chained()
+call vectors()
+call constants()
+call lists()
+ret
+.evt default/state_entry: args=0, locals=0
+call calls()
+ret
+.evt default/touch_start: args=1, locals=1
+iinit.l 1
+iconst 0
+store 1
+load 1
+pop
+forloop_start_4:
+load 1
+load 0
+ilt
+brf forloop_out_5
+iconst 0
+load 1
+syscall llDetectedName()
+sconst " "
+sconcat
+load 1
+syscall llDetectedKey()
+scast
+sconcat
+syscall llSay()
+ipreinc.l 1
+pop
+jmp forloop_start_4
+forloop_out_5:
+ret
+== script
+version 1
+globals 8
+const 0 vector 1(3f800000) 2(40000000) 3(40400000)
+const 1 rotation 0.1(3dcccccd) 0.2(3e4ccccd) 0.3(3e99999a) 0.4(3ecccccd)
+const 2 float 2.5(40200000)
+const 3 string "three"
+const 4 vector 1(3f800000) 1(3f800000) 1(3f800000)
+const 5 rotation 0(00000000) 0(00000000) 0(00000000) 1(3f800000)
+const 6 string "00000000-0000-0000-0000-000000000000"
+const 7 float -2.5(c0200000)
+const 8 function name=twice args=1 locals=0 address=117
+const 9 function name=half args=1 locals=0 address=130
+const 10 function name=vec args=0 locals=0 address=144
+const 11 function name=nothing args=0 locals=0 address=165
+const 12 function name=precedence args=0 locals=2 address=172
+const 13 string "5"
+const 14 float 2(40000000)
+const 15 function name=chained args=0 locals=6 address=664
+const 16 float 0.5(3f000000)
+const 17 function name=vectors args=0 locals=13 address=1040
+const 18 vector 4(40800000) 5(40a00000) 6(40c00000)
+const 19 float -1(bf800000)
+const 20 float -2(c0000000)
+const 21 float -3(c0400000)
+const 22 float 1.5(3fc00000)
+const 23 float 1(3f800000)
+const 24 function name=constants args=0 locals=7 address=1555
+const 25 float 1.5707964(3fc90fdb)
+const 26 float 3.1415927(40490fdb)
+const 27 float 6.2831855(40c90fdb)
+const 28 float 0.017453292(3c8efa35)
+const 29 float 57.29578(42652ee1)
+const 30 float 1.4142135(3fb504f3)
+const 31 string "\n\n\n"
+const 32 vector 0(00000000) 0(00000000) 0(00000000)
+const 33 vector -1(bf800000) -1(bf800000) 0(00000000)
+const 34 function name=lists args=0 locals=6 address=1781
+const 35 string "3"
+const 36 string "4"
+const 37 vector 5(40a00000) 5(40a00000) 5(40a00000)
+const 38 rotation 6(40c00000) 6(40c00000) 6(40c00000) 6(40c00000)
+const 39 string "x"
+const 40 function name=calls args=0 locals=5 address=2109
+const 41 string "hello"
+const 42 string "text"
+const 43 float 10(41200000)
+const 44 string "abc"
+const 45 string "a,b"
+const 46 string ","
+const 47 string "|"
+const 48 string " "
+event state=0 name=state_entry type=29 args=0 locals=0 address=2328
+event state=0 name=touch_start type=33 args=1 locals=1 address=2334
+bytecode 2421
+  090000000107000000000c0000000007000000010d0000000107000000020c00
+  0000006d070000000305000000000a000000020b000000030c000000040d0000
+  00050b0000000668000000068400000005070000000409000000ff0700000005
+  09fffffffb07000000060a0000000707000000075f0100000000090000000211
+  5d5d01000000000900000002613e5d5d09000000016109000000026109000000
+  0361665d5d68000000005d5d090000000109000000020900000003110f090000
+  0004090000000212090000000313100300000000090000000109000000020f09
+  000000030900000004101103000000000900000001090000000209000000030f
+  1809000000011703000000000900000001090000000214090000000315090000
+  0004160300000000090000000109000000003309000000013403000000000900
+  00000109000000023909000000033a0300000000090000000109000000023509
+  0000000209000000013639030000000009000000010900000002370900000003
+  0900000004383a03000000000100000000310100000000311103000000000100
+  0000003201000000006f0f030000000001000000003232030000000001000000
+  006f6f0300000000010000000031310300000000010000000031310300000000
+  0b0000000d600a00000002600f03000000000a000000076003000000000a0000
+  0002603103000000000100000000030000000001000000005c000000085c0000
+  000809000000015c0000000809000000025c00000008110f0300000000090000
+  0001610a0000000e3b03000000010a0000000e0900000003613d030000000101
+  000000013f030000000101000000015c000000090900000001615c000000093b
+  03000000010100000000610900000003613e03000000015d7a000000007a0000
+  00017a0000000209000000030300000002010000000203000000010100000001
+  0300000000010000000001000000010100000002090000000211030000000201
+  0000000210030000000101000000010f03000000000900000005030000000001
+  00000001030000000001000000000100000002396b0000032809000000000300
+  0000005b00000328010000000109000000011003000000010100000001090000
+  0000366b000003531a00000002585b000003287c000000030200000003000000
+  010a0000000e0400000003000000020200000003000000023b04000000030000
+  00010200000003000000000200000003000000010200000003000000023d3b03
+  000000047d000000050a00000010040000000500000002020000000500000002
+  0400000005000000010200000005000000010400000005000000000200000005
+  000000000400000005000000030600000001000000000600000002000000033b
+  0200000003000000023c03000000045d0c000000000300000000090000000161
+  0900000002610900000003616603000000010200000000000000000200000000
+  000000010900000001613b0200000000000000023f6603000000020c00000000
+  0c000000124603000000030c000000006d03000000040a000000130a00000014
+  0a000000156603000000050a000000160900000002613d090000000209000000
+  0135610900000003090000000110616603000000060d00000005030000000709
+  0000000161090000000261090000000361090000000461670300000008020000
+  0000000000000200000000000000010200000000000000020a00000017670300
+  0000090d000000056e030000000a0900000001090000000235030000000b0900
+  000002090000000136030000000b090000000109000000023609000000020900
+  0000033533030000000b01000000000c000000004a030000000b0c0000000001
+  000000004a030000000b01000000070d0000000554030000000b010000000001
+  0000000755030000000001000000000100000007720300000000010000000701
+  000000085103000000075c0000000a0300000000020000000000000000030000
+  000c0c000000000c0000001248030000000c0c000000000c0000001249030000
+  000001000000000a0000000e5703000000000100000000090000000256030000
+  0000010000000009000000027003000000005d090000000109000000000f09ff
+  ffffff0f09000000010f09000000010f0a00000019600f03000000000a000000
+  1a0a0000001b3b0a0000001c3b0a0000001d3b0a0000001e3b03000000010b00
+  00001f0b00000006624c03000000020b0000000603000000030c000000200c00
+  0000214603000000040d0000000503000000050c000000200d000000050b0000
+  00060b0000001f0a0000001a0900000001680000000684000000020300000006
+  0100000000620100000001624c01000000024c0100000003624c010000000462
+  4c0100000005624c0100000006624c5e000001215d6800000000030000000009
+  000000016800000001030000000109000000010a0000000e0b000000230b0000
+  0024620c000000250d0000002668000000068400000003030000000209000000
+  0109000000020f09000000035c00000008050000000468000000008005000000
+  003105000000006268000000050300000003010000000001000000015a010000
+  00025a01000000035a0300000004010000000409000000075a03000000040100
+  000004090000000868000000015a030000000409000000090100000004590300
+  0000040b00000027010000000459030000000401000000040c000000045a0300
+  0000040100000004680000000080030000000568000000006800000000730300
+  0000050b00000027650900000001655a0a0000000e655a03000000045c000000
+  0b030000000401000000045e000000c30100000005624c5e000001215d0b0000
+  00295e000001210b0000002a0c000000040a000000175e000000980900000000
+  615e0000006b5e0000005203000000000a0000002b5e000000085e0000000b03
+  000000010b0000002c5e00000061090000000009ffffffff5e0000005e030000
+  00020b0000002d0b0000002e680000000168000000005e000000d60300000003
+  5e00000075030000000409000000000100000000620100000001624c01000000
+  024c01000000030b0000002f5e000000f44c0100000004624c5e000000175c00
+  00000c5c0000000f5c000000115c000000185c000000225d5c000000285d7a00
+  0000010900000000030000000101000000015801000000010100000000356b00
+  000974090000000001000000015e0000001f0b000000304c01000000015e0000
+  0020624c5e000000171900000001585b000009335d
+protobuf 3061 sha256 318bf43957c793a3b11f67afdccf01d6e623778e2906429abbcfe766e5b68b8b

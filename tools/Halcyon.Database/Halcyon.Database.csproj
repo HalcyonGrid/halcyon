@@ -1,0 +1,31 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <!--
+    hc-database: creates the Halcyon grid databases from the schema dumps in /database, which are
+    embedded in the tool. A .NET console tool (Windows and Linux) with the command line of the
+    Windows-only hc-database.exe it replaces. Published as "hc-database" in the release archives.
+  -->
+  <PropertyGroup>
+    <OutputType>Exe</OutputType>
+    <AssemblyName>hc-database</AssemblyName>
+    <RootNamespace>Halcyon.Database</RootNamespace>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <PackageReference Include="MySqlConnector" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <!-- The access commands (the access-prefixed options, ADR 0036) use the framework's data layer for the admin API's grants, so that the API and this tool
+         cannot disagree about what a grant is. The schema commands above do not use it. -->
+    <ProjectReference Include="../../src/Halcyon.Framework/Halcyon.Framework.csproj" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <EmbeddedResource Include="../../database/halcyon-core-base.sql" LogicalName="halcyon-core-base.sql" />
+    <EmbeddedResource Include="../../database/halcyon-rdb-base.sql" LogicalName="halcyon-rdb-base.sql" />
+    <!-- The upgrade scripts, database/upgrades/SERIES/NNNN-name.sql, which the upgrade option runs in order (SchemaUpgrader). -->
+    <EmbeddedResource Include="../../database/upgrades/**/*.sql" LogicalName="upgrades/%(RecursiveDir)%(Filename)%(Extension)" />
+  </ItemGroup>
+
+</Project>

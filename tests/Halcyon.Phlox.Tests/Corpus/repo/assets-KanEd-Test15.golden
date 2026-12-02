@@ -1,0 +1,36 @@
+== diagnostics
+== assembly
+.globals 0
+.statedef default
+halt
+.evt default/state_entry: args=0, locals=0
+iconst 16
+iconst 1
+syscall llSetStatus()
+sconst "lit_texture"
+iconst -1
+syscall llSetTexture()
+iconst 1
+iconst 2
+ibor
+iconst -1
+iconst 4
+iconst 4
+iconst 0
+fcast
+iconst 0
+fcast
+fconst 15.0
+syscall llSetTextureAnim()
+ret
+== script
+version 1
+globals 0
+const 0 string "lit_texture"
+const 1 float 15(41700000)
+event state=0 name=state_entry type=29 args=0 locals=0 address=1
+bytecode 80
+  5f090000001009000000015e0000002d0b0000000009ffffffff5e0000003509
+  0000000109000000021409ffffffff0900000004090000000409000000006109
+  00000000610a000000015e000000d35d
+protobuf 127 sha256 79ff70ae2d8ab5310f86dd8e062b2221fe7e29351cb91bf00f1ce305036c3edc

@@ -1,0 +1,43 @@
+== diagnostics
+== assembly
+.globals 0
+.statedef default
+halt
+.evt default/state_entry: args=0, locals=2
+fconst 100.0
+syscall llFrand()
+store 0
+fconst 100.0
+syscall llFrand()
+store 1
+sconst "y = "
+load 0
+scast
+sconcat
+syscall llOwnerSay()
+sconst "x = "
+load 1
+scast
+sconcat
+syscall llOwnerSay()
+sconst "The tangent of y divided by x is "
+load 0
+load 1
+syscall llAtan2()
+scast
+sconcat
+syscall llOwnerSay()
+ret
+== script
+version 1
+globals 0
+const 0 float 100(42c80000)
+const 1 string "y = "
+const 2 string "x = "
+const 3 string "The tangent of y divided by x is "
+event state=0 name=state_entry type=29 args=0 locals=2 address=1
+bytecode 93
+  5f0a000000005e0000000803000000000a000000005e0000000803000000010b
+  000000010100000000624c5e000001210b000000020100000001624c5e000001
+  210b00000003010000000001000000015e00000003624c5e000001215d
+protobuf 180 sha256 e38d53ac67f9afb2123c6660af1ddd99fb3ec00f878365f92ba19f217ba8da04

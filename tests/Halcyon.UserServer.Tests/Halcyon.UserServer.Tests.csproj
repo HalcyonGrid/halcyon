@@ -1,0 +1,25 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <!--
+    The user server's own tests that need no database and no process: the registry of messaging servers and its two stores
+    (handoff brief 35 stage 3; the shared one against Valkey and Garnet in containers, category Integration), and the login
+    settings' cache (stage 4). The user server as a process, with two copies over one MySQL and one Valkey, is in
+    tests/Halcyon.IntegrationTests.
+  -->
+  <PropertyGroup>
+    <IsTestProject>true</IsTestProject>
+    <RootNamespace>Halcyon.UserServer.Tests</RootNamespace>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <ProjectReference Include="../../src/Halcyon.UserServer/Halcyon.UserServer.csproj" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <PackageReference Include="Microsoft.NET.Test.Sdk" />
+    <PackageReference Include="NUnit" />
+    <PackageReference Include="NUnit3TestAdapter" />
+    <PackageReference Include="Testcontainers.Redis" />
+  </ItemGroup>
+
+</Project>

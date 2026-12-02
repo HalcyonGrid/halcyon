@@ -1,0 +1,6 @@
+== diagnostics
+info  "line 3:5 mismatched input '\"x\"' expecting '}'"
+info  "\n"
+error "1 syntax error(s)"
+== script
+none

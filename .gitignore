@@ -212,6 +212,7 @@ bin/cache/*/*.asset
 *.maddin
 *.data
 *.plx
+!tests/Halcyon.Phlox.Tests/CompiledV1/programs/*.plx
 bin/estate_settings.xml
 bin/hacd_hulls.cache.db3
 bin/Halcyon.vshost.exe.manifest
@@ -225,6 +226,8 @@ bin/assets/AssetSets.xml.loaded
 # Other files that need to be created per-installation
 bin/Halcyon.ini
 bin/aperture.cfg
+bin/aperture.ini
+bin/aperture.log
 bin/GridServer_Config.xml
 bin/MessagingServer_Config.xml
 bin/UserServer_Config.xml
@@ -242,12 +245,7 @@ bin/*.XML*
 bin/*.exe.config
 bin/*.stg
 bin/*/*.dll*
-bin/Halcyon.exe
-bin/Halcyon.vshost.exe
-bin/OpenSim.Grid.UserServer.exe
-bin/OpenSim.Grid.GridServer.exe
-bin/OpenSim.Grid.MessagingServer.exe
-bin/OpenSim.TestSuite.exe
+bin/*.exe
 bin/crashes
 bin/Grid
 bin/GridLogin
@@ -262,7 +260,24 @@ bin/blacklist.old
 bin/blacklist.txt
 *.pid
 
-OpenSim/Framework/Servers/VersionInfo\.cs
 
 bin/pCampBotSentences\.txt
 bin/startuplogo\.txt
+
+# SDK-style build output (UseArtifactsOutput)
+/artifacts/
+
+# mise local overrides
+mise.local.toml
+.mise.local.toml
+
+# Agent worktrees created by Claude Code
+/.claude/worktrees/
+
+# Local working directory for running the servers from the editor
+/run/
+__pycache__/
+
+# A raw packet capture is a live credential (docs/wire-comparison.md): never added by accident
+*.pcap
+*.pcapng

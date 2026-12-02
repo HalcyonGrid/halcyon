@@ -1,0 +1,223 @@
+/*
+ * Copyright (c) InWorldz Halcyon Developers
+ * Copyright (c) Contributors, http://opensimulator.org/
+ *
+ * Redistribution and use in source and binary forms, with or without
+ * modification, are permitted provided that the following conditions are met:
+ *     * Redistributions of source code must retain the above copyright
+ *       notice, this list of conditions and the following disclaimer.
+ *     * Redistributions in binary form must reproduce the above copyright
+ *       notice, this list of conditions and the following disclaimer in the
+ *       documentation and/or other materials provided with the distribution.
+ *     * Neither the name of the OpenSim Project nor the
+ *       names of its contributors may be used to endorse or promote products
+ *       derived from this software without specific prior written permission.
+ *
+ * THIS SOFTWARE IS PROVIDED BY THE DEVELOPERS ``AS IS'' AND ANY
+ * EXPRESS OR IMPLIED WARRANTIES, INCLUDING, BUT NOT LIMITED TO, THE IMPLIED
+ * WARRANTIES OF MERCHANTABILITY AND FITNESS FOR A PARTICULAR PURPOSE ARE
+ * DISCLAIMED. IN NO EVENT SHALL THE CONTRIBUTORS BE LIABLE FOR ANY
+ * DIRECT, INDIRECT, INCIDENTAL, SPECIAL, EXEMPLARY, OR CONSEQUENTIAL DAMAGES
+ * (INCLUDING, BUT NOT LIMITED TO, PROCUREMENT OF SUBSTITUTE GOODS OR SERVICES;
+ * LOSS OF USE, DATA, OR PROFITS; OR BUSINESS INTERRUPTION) HOWEVER CAUSED AND
+ * ON ANY THEORY OF LIABILITY, WHETHER IN CONTRACT, STRICT LIABILITY, OR TORT
+ * (INCLUDING NEGLIGENCE OR OTHERWISE) ARISING IN ANY WAY OUT OF THE USE OF THIS
+ * SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
+ */
+
+using System;
+using System.Collections;
+using System.Collections.Generic;
+using System.IO;
+using System.Reflection;
+using System.Xml;
+using log4net;
+using XmlRpcCore;
+using LibreMetaverse;
+using Halcyon.Data;
+using Halcyon.Framework;
+using Halcyon.Framework.Communications;
+using Halcyon.Framework.Servers;
+
+
+namespace Halcyon.Grid.GridServer.Modules
+{
+    public class GridDBService : IRegionProfileService
+    {
+        private static readonly ILog m_log = LogManager.GetLogger(MethodBase.GetCurrentMethod().DeclaringType);
+
+        private List<IGridDataPlugin> _plugins = new List<IGridDataPlugin>();
+
+        /// <summary>
+        /// Adds the MySQL grid data plugin, as described by
+        /// `connect', to `_plugins'.
+        /// </summary>
+        /// <param name="connect">
+        /// The connection string for the storage backend.
+        /// </param>
+        public void AddPlugin(string connect)
+        {
+            Halcyon.Data.MySQL.MySQLGridData gridData = new Halcyon.Data.MySQL.MySQLGridData();
+            gridData.Initialize(connect);
+            _plugins = new List<IGridDataPlugin> { gridData };
+
+        }
+
+        /// <summary>
+        /// Returns a region by argument
+        /// </summary>
+        /// <param name="uuid">A UUID key of the region to return</param>
+        /// <returns>A SimProfileData for the region</returns>
+        public RegionProfileData GetRegion(UUID uuid)
+        {
+            foreach (IGridDataPlugin plugin in _plugins)
+            {
+                try
+                {
+                    return plugin.GetProfileByUUID(uuid);
+                }
+                catch (Exception e)
+                {
+                    m_log.Warn("[storage]: GetRegion - " + e.Message);
+                }
+            }
+            return null;
+        }
+
+        /// <summary>
+        /// Returns a region by argument
+        /// </summary>
+        /// <param name="uuid">A regionHandle of the region to return</param>
+        /// <returns>A SimProfileData for the region</returns>
+        public RegionProfileData GetRegion(ulong handle)
+        {
+            foreach (IGridDataPlugin plugin in _plugins)
+            {
+                try
+                {
+                    return plugin.GetProfileByHandle(handle);
+                }
+                catch (Exception ex)
+                {
+                    m_log.Debug("[storage]: " + ex.Message);
+                    m_log.Warn("[storage]: Unable to find region " + handle.ToString() + " via " + plugin.GetType().Name);
+                }
+            }
+            return null;
+        }
+
+        /// <summary>
+        /// Returns a region by argument
+        /// </summary>
+        /// <param name="regionName">A partial regionName of the region to return</param>
+        /// <returns>A SimProfileData for the region</returns>
+        public RegionProfileData GetRegion(string regionName)
+        {
+            foreach (IGridDataPlugin plugin in _plugins)
+            {
+                try
+                {
+                    return plugin.GetProfileByString(regionName);
+                }
+                catch
+                {
+                    m_log.Warn("[storage]: Unable to find region " + regionName + " via " + plugin.GetType().Name);
+                }
+            }
+            return null;
+        }
+
+        public List<RegionProfileData> GetRegions(uint xmin, uint ymin, uint xmax, uint ymax)
+        {
+            List<RegionProfileData> regions = new List<RegionProfileData>();
+
+            foreach (IGridDataPlugin plugin in _plugins)
+            {
+                try
+                {
+                    regions.AddRange(plugin.GetProfilesInRange(xmin, ymin, xmax, ymax));
+                }
+                catch
+                {
+                    m_log.Warn("[storage]: Unable to query regionblock via " + plugin.GetType().Name);
+                }
+            }
+
+            return regions;
+        }
+
+        public List<RegionProfileData> GetRegions(string name, int maxNum)
+        {
+            List<RegionProfileData> regions = new List<RegionProfileData>();
+            foreach (IGridDataPlugin plugin in _plugins)
+            {
+                try
+                {
+                    int num = maxNum - regions.Count;
+                    List<RegionProfileData> profiles = plugin.GetRegionsByName(name, (uint)num);
+                    if (profiles != null) regions.AddRange(profiles);
+                }
+                catch
+                {
+                    m_log.Warn("[storage]: Unable to query regionblock via " + plugin.GetType().Name);
+                }
+            }
+
+            return regions;
+        }
+
+        public DataResponse AddUpdateRegion(RegionProfileData sim, RegionProfileData existingSim)
+        {
+            DataResponse insertResponse = DataResponse.RESPONSE_ERROR;
+            foreach (IGridDataPlugin plugin in _plugins)
+            {
+                try
+                {
+                    if (existingSim == null)
+                    {
+                        insertResponse = plugin.AddProfile(sim);
+                    }
+                    else
+                    {
+                        insertResponse = plugin.UpdateProfile(sim);
+                    }
+
+                    // A new region, or one that registers under another name: a look-alike of another region's name, or a reserved name, is logged and the region is kept (brief 62, part B).
+                    if (existingSim == null || !string.Equals(existingSim.regionName, sim.regionName, StringComparison.Ordinal))
+                        Halcyon.Framework.Names.NameGuard.Shared?.WarnAboutSet(Halcyon.Framework.Names.NameSet.Region, sim.regionName, sim.UUID.ToString());
+                }
+                catch (Exception e)
+                {
+                    m_log.Warn("[LOGIN END]: " +
+                                          "Unable to login region " + sim.ToString() + " via " + plugin.GetType().Name);
+                    m_log.Warn("[LOGIN END]: " + e.ToString());
+                }
+            }
+            return insertResponse;
+        }
+
+        public DataResponse DeleteRegion(string uuid)
+        {
+            DataResponse insertResponse = DataResponse.RESPONSE_ERROR;
+            foreach (IGridDataPlugin plugin in _plugins)
+            {
+                //Halcyon.Data.MySQL.MySQLGridData dbengine = new Halcyon.Data.MySQL.MySQLGridData();
+                try
+                {
+                    //Nice are we not using multiple databases?
+                    //MySQLGridData mysqldata = (MySQLGridData)(plugin);
+
+                    //DataResponse insertResponse = mysqldata.DeleteProfile(TheSim);
+                    insertResponse = plugin.DeleteProfile(uuid);
+                }
+                catch (Exception)
+                {
+                    m_log.Error("storage Unable to delete region " + uuid + " via " + plugin.GetType().Name);
+                    //MainLog.Instance.Warn("storage", e.ToString());
+                    insertResponse = DataResponse.RESPONSE_ERROR;
+                }
+            }
+            return insertResponse;
+        }
+    }
+}

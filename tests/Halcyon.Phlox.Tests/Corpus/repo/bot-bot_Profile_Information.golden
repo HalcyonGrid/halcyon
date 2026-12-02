@@ -1,0 +1,109 @@
+== diagnostics
+== assembly
+.globals 5
+.statedef default
+sconst "About this bot!"
+gstore 0
+sconst "bot@example.com"
+gstore 1
+sconst "00000000-0000-2222-3333-100000001041"
+gstore 2
+sconst "http://google.com"
+gstore 3
+kinit.g 4
+halt
+.evt default/state_entry: args=0, locals=1
+sconst "Test"
+sconst "Bot"
+sconst ""
+syscall llGetPos()
+iconst 0
+syscall botCreateBot()
+gstore 4
+iconst 1
+gload 0
+iconst 2
+gload 1
+iconst 3
+gload 2
+iconst 4
+gload 3
+buildlist 8
+list.key 5
+store 0
+gload 4
+load 0
+syscall botSetProfileParams()
+ret
+.evt default/touch_start: args=1, locals=1
+gload 4
+iconst 1
+iconst 2
+iconst 3
+iconst 4
+buildlist 4
+syscall botGetProfileParams()
+store 1
+iconst 0
+sconst "Bot profile information"
+syscall llSay()
+iconst 0
+sconst "About Text: "
+load 1
+iconst 0
+syscall llList2String()
+sconcat
+syscall llSay()
+iconst 0
+sconst "Email: "
+load 1
+iconst 1
+syscall llList2String()
+sconcat
+syscall llSay()
+iconst 0
+sconst "Image UUID: "
+load 1
+iconst 2
+syscall llList2Key()
+scast
+sconcat
+syscall llSay()
+iconst 0
+sconst "Profile URL: "
+load 1
+iconst 3
+syscall llList2String()
+sconcat
+syscall llSay()
+ret
+== script
+version 1
+globals 5
+const 0 string "About this bot!"
+const 1 string "bot@example.com"
+const 2 string "00000000-0000-2222-3333-100000001041"
+const 3 string "http://google.com"
+const 4 string "Test"
+const 5 string "Bot"
+const 6 string ""
+const 7 string "Bot profile information"
+const 8 string "About Text: "
+const 9 string "Email: "
+const 10 string "Image UUID: "
+const 11 string "Profile URL: "
+event state=0 name=state_entry type=29 args=0 locals=1 address=46
+event state=0 name=touch_start type=33 args=1 locals=1 address=152
+bytecode 333
+  0b0000000007000000000b0000000107000000010b0000000207000000020b00
+  000003070000000381000000045f0b000000040b000000050b000000065e0000
+  003b09000000005e000001ac0700000004090000000105000000000900000002
+  0500000001090000000305000000020900000004050000000368000000088400
+  0000050300000000050000000401000000005e000001dd5d0500000004090000
+  000109000000020900000003090000000468000000045e000001de0300000001
+  09000000000b000000075e0000001709000000000b0000000801000000010900
+  0000005e000000bc4c5e0000001709000000000b000000090100000001090000
+  00015e000000bc4c5e0000001709000000000b0000000a010000000109000000
+  025e000000bd624c5e0000001709000000000b0000000b010000000109000000
+  035e000000bc4c5e000000175d
+protobuf 592 sha256 8eddeb012be0120b6eafa3212de0eb4bb5b628d63c0d60821442c58f4b764964

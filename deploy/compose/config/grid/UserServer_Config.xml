@@ -1,0 +1,25 @@
+<Root>
+  <!--
+    The user server. A value that starts with $ is read from the environment variable of that name,
+    so the keys and the connection string are not in this file (and not in any log).
+  -->
+  <Config
+    default_startup_message="Welcome to the Halcyon test grid"
+    default_grid_server="http://127.0.0.1:8001/"
+    grid_send_key="$HALCYON_GRID_KEY"
+    grid_recv_key="$HALCYON_GRID_KEY"
+    default_authentication_server="http://127.0.0.1:8002/"
+    library_name="Library"
+    library_location="./inventory/Libraries.xml"
+    database_connect="$HALCYON_CORE_CONNECTION"
+    http_port="8002"
+    http_ssl="False"
+    default_X="1000"
+    default_Y="1000"
+    map_server_uri=""
+    profile_server_uri=""
+    enable_hg_login="False"
+    default_loginLevel="0"
+    currency_symbol="hal$"
+  />
+</Root>

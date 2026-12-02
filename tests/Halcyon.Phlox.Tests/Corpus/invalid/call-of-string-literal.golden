@@ -1,0 +1,4 @@
+== diagnostics
+error "line 6:15 Only a function can be called, not \"x\""
+== script
+none

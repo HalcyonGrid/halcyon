@@ -1,0 +1,30 @@
+== diagnostics
+== assembly
+.globals 0
+.statedef default
+halt
+.evt default/state_entry: args=0, locals=0
+iconst 0
+fcast
+iconst 1
+fcast
+iconst 1
+fcast
+buildvec
+fconst 0.2
+fconst 3.14159274
+fmul
+fconst 1.0
+syscall llTargetOmega()
+ret
+== script
+version 1
+globals 0
+const 0 float 0.2(3e4ccccd)
+const 1 float 3.1415927(40490fdb)
+const 2 float 1(3f800000)
+event state=0 name=state_entry type=29 args=0 locals=0 address=1
+bytecode 42
+  5f090000000061090000000161090000000161660a000000000a000000013d0a
+  000000025e000000855d
+protobuf 88 sha256 8f206b5f211fe9d6107418c0c23aaeeec27a51aaf4791fc1e4aa67430fafba11

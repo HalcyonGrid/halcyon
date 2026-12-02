@@ -1,0 +1,10 @@
+# The inventory service of the test grid (docs/inventory/api.md, bin/inventoryserver.sample.toml lists every key).
+# The token and the database connection string come from the environment (HALCYON__INVENTORYSERVER__TOKEN and
+# HALCYON__INVENTORYSERVER__INVENTORY_CONNECTION_STRING, set in compose.yaml), so neither is in this file.
+
+[InventoryServer]
+listen_address = "*"
+# Viewers reach this port (published by the net container); the regions' control routes and the health endpoints are
+# on the internal port, which is not published.
+viewer_port = 8004
+internal_port = 8005

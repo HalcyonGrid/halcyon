@@ -1,0 +1,131 @@
+== diagnostics
+== assembly
+.globals 6
+.statedef default
+vinit.g 0
+vinit.g 1
+vinit.g 2
+iinit.g 3
+finit.g 4
+finit.g 5
+halt
+.evt default/state_entry: args=0, locals=0
+sconst "Hello, Avatar! Touch to start orbiting."
+syscall llOwnerSay()
+iconst 1
+iconst 0
+syscall llSetStatus()
+iconst 2
+fcast
+iconst 2
+fcast
+iconst 1
+fcast
+buildvec
+gstore 2
+iconst 0
+gstore 3
+fconst 0.5
+gstore 4
+fconst 0.3
+gstore 5
+ret
+.evt default/touch_start: args=1, locals=1
+syscall llGetPos()
+gstore 0
+gload 0
+gstore 1
+fconst 0.1
+syscall llSleep()
+syscall llGetOwner()
+store 1
+sconst ""
+load 1
+iconst 1
+iconst 96
+fcast
+fconst 3.14159274
+gload 5
+syscall llSensorRepeat()
+ret
+.evt default/sensor: args=1, locals=4
+ipostinc.g 3
+pop
+gload 3
+iconst 300
+igt
+brf if_else_1
+syscall llResetScript()
+jmp if_end_0
+if_else_1:
+if_end_0:
+iconst 0
+syscall llDetectedOwner()
+syscall llGetOwner()
+seq
+brf if_else_3
+iconst 0
+syscall llDetectedPos()
+store 1
+gload 4
+gload 3
+fcast
+fmul
+syscall llRound()
+iconst 360
+imod
+fcast
+store 2
+iconst 0
+fcast
+iconst 0
+fcast
+load 2
+fconst 0.01745329238
+fmul
+buildvec
+syscall llEuler2Rot()
+store 3
+gload 2
+load 3
+vrmul
+store 4
+load 1
+load 4
+vadd
+store 1
+load 1
+syscall llSetPos()
+load 4
+gstore 2
+jmp if_end_2
+if_else_3:
+if_end_2:
+ret
+== script
+version 1
+globals 6
+const 0 string "Hello, Avatar! Touch to start orbiting."
+const 1 float 0.5(3f000000)
+const 2 float 0.3(3e99999a)
+const 3 float 0.1(3dcccccd)
+const 4 string ""
+const 5 float 3.1415927(40490fdb)
+const 6 float 0.017453292(3c8efa35)
+event state=0 name=state_entry type=29 args=0 locals=0 address=31
+event state=0 name=touch_start type=33 args=1 locals=1 address=111
+event state=0 name=sensor type=28 args=1 locals=4 address=188
+bytecode 377
+  7600000000760000000176000000027400000003750000000475000000055f0b
+  000000005e00000121090000000109000000005e0000002d0900000002610900
+  00000261090000000161660700000002090000000007000000030a0000000107
+  000000040a0000000207000000055d5e0000003b070000000005000000000700
+  0000010a000000035e0000006c5e0000007503000000010b0000000401000000
+  0109000000010900000060610a0000000505000000055e0000001d5d1e000000
+  03580500000003090000012c366b000000dc5e000000a35b000000dc09000000
+  005e000000215e000000754d6b0000017809000000005e000000230300000001
+  05000000040500000003613d5e0000000b090000016813610300000002090000
+  00006109000000006101000000020a000000063d665e00000010030000000305
+  0000000201000000035503000000040100000001010000000446030000000101
+  000000015e0000003a010000000407000000025b000001785d
+protobuf 529 sha256 b1795142edb3ce4b1908c0d3749d17ca0b21236e9747648c8b457db70b42eac0

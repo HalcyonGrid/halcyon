@@ -1,0 +1,14 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <!--
+    The generator of the look-alike name data (handoff brief 62, part B; docs/unicode.md): reads three files the Unicode Consortium publishes (confusables.txt and
+    IdentifierStatus.txt from UTS 39, and DerivedCoreProperties.txt from the UCD) and writes src/Halcyon.Framework/Names/UnicodeNameData.g.cs, a table of numbers and one string, checked in.
+    It references nothing (not even the framework), downloads nothing and runs no code from the files: they are parsed as text. Not packed and not in the release archives.
+    `mise run unicode-data:build` runs it (the arguments are in the task's description).
+  -->
+  <PropertyGroup>
+    <OutputType>Exe</OutputType>
+    <RootNamespace>Halcyon.UnicodeData</RootNamespace>
+  </PropertyGroup>
+
+</Project>

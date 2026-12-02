@@ -1,0 +1,16 @@
+== diagnostics
+== assembly
+.globals 1
+.statedef default
+syscall llGetTime()
+gstore 0
+halt
+.evt default/state_entry: args=0, locals=0
+ret
+== script
+version 1
+globals 1
+event state=0 name=state_entry type=29 args=0 locals=0 address=11
+bytecode 12
+  5e0000005207000000005f5d
+protobuf 39 sha256 d3af2bec4fc7fdb14e5b8762b5f2ef44368f4fc09b04d6ef1b12924ccc802c5c

@@ -1,0 +1,35 @@
+== diagnostics
+== assembly
+.globals 0
+.statedef default
+halt
+.def g: args=1, locals=0
+ret
+.def intfunc: args=0, locals=0
+iconst 0
+ret
+ret
+.def f: args=0, locals=2
+vinit.l 0
+call intfunc()
+fcast
+store.sub 0,0
+iconst 1
+fcast
+store.sub 0,1
+load.sub 0,1
+store 1
+ret
+.evt default/state_entry: args=0, locals=0
+ret
+== script
+version 1
+globals 0
+const 0 function name=g args=1 locals=0 address=1
+const 1 function name=intfunc args=0 locals=0 address=2
+const 2 function name=f args=0 locals=2 address=9
+event state=0 name=state_entry type=29 args=0 locals=0 address=59
+bytecode 60
+  5f5d09000000005d5d7c000000005c0000000161040000000000000000090000
+  00016104000000000000000102000000000000000103000000015d5d
+protobuf 122 sha256 6a525f4e1c2d41159e04c5c11c055a03357428a10cf13a63b208a4d77a199422

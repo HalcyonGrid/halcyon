@@ -1,0 +1,30 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <!--
+    A region: the scene graph, the region modules that attach features to it, the viewer
+    client stack, region persistence, and the in-process and grid-mode communication back
+    ends. Physics (Jolt) and meshing are in Halcyon.Physics, which this references.
+  -->
+  <PropertyGroup>
+    <RootNamespace>Halcyon.Region</RootNamespace>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <ProjectReference Include="../Halcyon.Framework/Halcyon.Framework.csproj" />
+    <ProjectReference Include="../Halcyon.Physics/Halcyon.Physics.csproj" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <!-- the script engine reads the linkset data store's test seam for the match timeout of a pattern (LinksetData.PatternMatchTimeout) -->
+    <InternalsVisibleTo Include="Halcyon.Scripting" />
+    <InternalsVisibleTo Include="Halcyon.Region.Tests" />
+    <InternalsVisibleTo Include="Halcyon.Scripting.Tests" />
+    <InternalsVisibleTo Include="Halcyon.IntegrationTests" />
+    <InternalsVisibleTo Include="Halcyon.Simulator.Tests" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <PackageReference Include="MailKit" />
+  </ItemGroup>
+
+</Project>

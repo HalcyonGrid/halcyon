@@ -1,0 +1,5 @@
+== diagnostics
+error "line 6:9 Only a function can be called, not llGetTime()"
+error "line 6:9 Only a function can be called, not llGetTime()"
+== script
+none

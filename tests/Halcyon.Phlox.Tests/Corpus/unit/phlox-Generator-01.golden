@@ -1,0 +1,21 @@
+== diagnostics
+== assembly
+.globals 0
+.statedef default
+halt
+.evt default/listen: args=4, locals=0
+iconst 0
+sconst "Script Running"
+syscall llSay()
+ret
+.evt default/timer: args=0, locals=0
+ret
+== script
+version 1
+globals 0
+const 0 string "Script Running"
+event state=0 name=listen type=17 args=4 locals=0 address=1
+event state=0 name=timer type=31 args=0 locals=0 address=17
+bytecode 18
+  5f09000000000b000000005e000000175d5d
+protobuf 71 sha256 86c58253127a2b692b1c99c26d2802f44274deed96d89bf3d63511929f63f2ed

@@ -1,0 +1,62 @@
+== diagnostics
+== assembly
+.globals 0
+.statedef default
+halt
+.evt default/state_entry: args=0, locals=0
+iconst 0
+sconst "Hello, Avatar! Touch to launch me straight up."
+syscall llSay()
+iconst 1
+iconst 1
+syscall llSetStatus()
+ret
+.evt default/touch_start: args=1, locals=3
+iconst -1
+syscall llGetColor()
+store 1
+vconst <1.0,0.0,0.0>
+iconst -1
+syscall llSetColor()
+syscall llGetMass()
+store 2
+fconst 20.0
+load 2
+fmul
+store 3
+fconst 0.0
+fconst 0.0
+load 3
+buildvec
+iconst 0
+syscall llApplyImpulse()
+iconst 0
+sconst "Impulse of "
+load 3
+scast
+sconcat
+sconst " applied."
+sconcat
+syscall llSay()
+load 1
+iconst -1
+syscall llSetColor()
+ret
+== script
+version 1
+globals 0
+const 0 string "Hello, Avatar! Touch to launch me straight up."
+const 1 vector 1(3f800000) 0(00000000) 0(00000000)
+const 2 float 20(41a00000)
+const 3 float 0(00000000)
+const 4 string "Impulse of "
+const 5 string " applied."
+event state=0 name=state_entry type=29 args=0 locals=0 address=1
+event state=0 name=touch_start type=33 args=1 locals=3 address=32
+bytecode 158
+  5f09000000000b000000005e00000017090000000109000000015e0000002d5d
+  09ffffffff5e0000003403000000010c0000000109ffffffff5e000000315e00
+  00006d03000000020a0000000201000000023d03000000030a000000030a0000
+  000301000000036609000000005e0000004809000000000b0000000401000000
+  03624c0b000000054c5e00000017010000000109ffffffff5e000000315d
+protobuf 318 sha256 8945e52f6966d72b36b519c058049bb3b77666b5a3600f714b784f21f9a9c8a7

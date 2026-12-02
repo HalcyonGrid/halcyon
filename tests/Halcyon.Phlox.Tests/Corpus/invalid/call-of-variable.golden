@@ -1,0 +1,5 @@
+== diagnostics
+error "line 6:16 Call to undefined function a()"
+error "line 6:12 c and a(1) have incompatible types in integer c = a(1);"
+== script
+none

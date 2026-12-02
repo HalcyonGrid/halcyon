@@ -1,0 +1,135 @@
+== diagnostics
+== assembly
+.globals 2
+.statedef default
+iinit.g 0
+iinit.g 1
+halt
+.evt default/state_entry: args=0, locals=0
+iconst 0
+sconst "Hello, Avatar!"
+syscall llSay()
+iconst 0
+gstore 1
+ret
+.evt default/touch_start: args=1, locals=0
+gload 0
+iconst 0
+ilte
+brf if_else_1
+syscall llGetOwner()
+iconst 128
+syscall llRequestPermissions()
+jmp if_end_0
+if_else_1:
+if_end_0:
+ret
+.evt default/run_time_permissions: args=1, locals=0
+load 0
+iconst 128
+ieq
+brf if_else_3
+sconst "Object1"
+syscall llGetPos()
+iconst 1
+fcast
+iconst 0
+fcast
+iconst 2
+fcast
+buildvec
+vadd
+vconst <0.0,0.0,0.0>
+rconst <0.0,0.0,0.0,1.0>
+iconst 42
+syscall llRezObject()
+gload 0
+iconst 1
+iadd
+gstore 0
+sconst "Object1"
+syscall llGetPos()
+iconst -1
+fcast
+iconst 0
+fcast
+iconst 2
+fcast
+buildvec
+vadd
+vconst <0.0,0.0,0.0>
+rconst <0.0,0.0,0.0,1.0>
+iconst 42
+syscall llRezObject()
+gload 0
+iconst 1
+iadd
+gstore 0
+jmp if_end_2
+if_else_3:
+sconst "Didn't get permission to change links."
+syscall llOwnerSay()
+ret
+if_end_2:
+ret
+.evt default/object_rez: args=1, locals=0
+sconst "rez happened and produced object with key "
+load 0
+scast
+sconcat
+syscall llOwnerSay()
+load 0
+iconst 1
+syscall llCreateLink()
+ipostinc.g 1
+pop
+gload 1
+iconst 2
+igte
+brf if_else_5
+iconst -3
+iconst 1
+fcast
+iconst 0
+fcast
+iconst 0
+fcast
+buildvec
+iconst -1
+syscall llSetLinkColor()
+iconst 2
+fconst 0.5
+iconst -1
+syscall llSetLinkAlpha()
+jmp if_end_4
+if_else_5:
+if_end_4:
+ret
+== script
+version 1
+globals 2
+const 0 string "Hello, Avatar!"
+const 1 string "Object1"
+const 2 vector 0(00000000) 0(00000000) 0(00000000)
+const 3 rotation 0(00000000) 0(00000000) 0(00000000) 1(3f800000)
+const 4 string "Didn't get permission to change links."
+const 5 string "rez happened and produced object with key "
+const 6 float 0.5(3f000000)
+event state=0 name=state_entry type=29 args=0 locals=0 address=11
+event state=0 name=touch_start type=33 args=1 locals=0 address=37
+event state=0 name=run_time_permissions type=27 args=1 locals=0 address=74
+event state=0 name=object_rez type=24 args=1 locals=0 address=239
+bytecode 353
+  740000000074000000015f09000000000b000000005e00000017090000000007
+  000000015d05000000000900000000376b000000495e0000007509000000805e
+  000000885b000000495d01000000000900000080396b000000e30b000000015e
+  0000003b09000000016109000000006109000000026166460c000000020d0000
+  0003090000002a5e00000068050000000009000000010f07000000000b000000
+  015e0000003b09ffffffff6109000000006109000000026166460c000000020d
+  00000003090000002a5e00000068050000000009000000010f07000000005b00
+  0000ee0b000000045e000001215d5d0b000000050100000000624c5e00000121
+  010000000009000000015e0000008d1e00000001580500000001090000000238
+  6b0000016009fffffffd0900000001610900000000610900000000616609ffff
+  ffff5e0000008c09000000020a0000000609ffffffff5e0000010f5b00000160
+  5d
+protobuf 620 sha256 1137f620fa23edfa3d09504f6e28fb7357017564a8c23446a8a75b74342c34fc

@@ -1,0 +1,4 @@
+== diagnostics
+error "line: 1:8 g(): Not all control paths return a value"
+== script
+none

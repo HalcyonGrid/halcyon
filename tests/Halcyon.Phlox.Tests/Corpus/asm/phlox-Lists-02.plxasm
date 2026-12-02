@@ -1,0 +1,21 @@
+
+                            .globals 1
+                            .statedef default
+                            fconst 1.1
+                            buildlist 1
+                            gstore 0
+                            gload 0
+                            iconst 25
+                            list.append
+                            gstore 0
+                            sconst "omg"
+                            gload 0
+                            list.prepend
+                            gstore 0
+                            gload 0
+                            trace
+                            halt
+
+                            .evt default/state_entry: args=0, locals=0
+                            ret
+                            

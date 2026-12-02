@@ -1,0 +1,4 @@
+== diagnostics
+error "line 4:12 Symbol 'a' already defined"
+== script
+none

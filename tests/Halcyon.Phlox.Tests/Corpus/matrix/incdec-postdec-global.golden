@@ -1,0 +1,39 @@
+== diagnostics
+== assembly
+.globals 2
+.statedef default
+iconst 3
+gstore 0
+fconst 2.5
+gstore 1
+halt
+.def f0: args=0, locals=0
+ipostdec.g 0
+pop
+ipostdec.g 0
+scast
+syscall llOwnerSay()
+ret
+.def f1: args=0, locals=0
+fpostdec.g 1
+pop
+fpostdec.g 1
+scast
+syscall llOwnerSay()
+ret
+.evt default/state_entry: args=0, locals=0
+call f0()
+call f1()
+ret
+== script
+version 1
+globals 2
+const 0 float 2.5(40200000)
+const 1 function name=f0 args=0 locals=0 address=21
+const 2 function name=f1 args=0 locals=0 address=39
+event state=0 name=state_entry type=29 args=0 locals=0 address=57
+bytecode 68
+  090000000307000000000a0000000007000000015f2000000000582000000000
+  625e000001215d2800000001582800000001625e000001215d5c000000015c00
+  0000025d
+protobuf 122 sha256 3c10cbce1881a02d89d4503db4a4f5340e0287ab2aa7289cfddc6532dc46325f

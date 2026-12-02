@@ -1,106 +1,95 @@
 name: CI
 
-env:
-  NUGET_PACKAGES: ${{ github.workspace }}/.nuget/packages
+# Builds and tests every pull request and every push to the main branches.
+# The steps call the same mise tasks a developer runs locally (see mise.toml),
+# so CI and a local build cannot drift apart.
 
 on:
   pull_request:
+  push:
+    branches:
+      - master
+      - main
+
+permissions:
+  contents: read
 
 jobs:
   build-and-test:
-    name: Building and testing
-
+    name: Build and unit tests (${{ matrix.os }})
     runs-on: ${{ matrix.os }}
 
     strategy:
       fail-fast: false
       matrix:
         os:
-          - ubuntu-20.04
-          - windows-2019
-        
+          - ubuntu-latest
+          - windows-latest
+
     steps:
-      - name: Setup NuGet.exe for use with actions
-        uses: NuGet/setup-nuget@v1.0.5
+      - uses: actions/checkout@v4
 
-      - name: Add msbuild to PATH
-        if: success() && runner.os == 'Windows'
-        uses: microsoft/setup-msbuild@v1.0.2
+      - uses: jdx/mise-action@v2
 
-      - uses: actions/checkout@v2.3.4
+      - name: Build
+        run: mise run build
 
-      - uses: actions/cache@v2.1.5
-        id: cache
-        with:
-          path: |
-            ${{ env.NUGET_PACKAGES }}
-          key: ${{ matrix.os }}-nuget-${{ hashFiles('**/packages.config', '**/packages.lock.json') }}
-          restore-keys: |
-            ${{ matrix.os }}-nuget-
-
-      - name: Prepare env vars
-        run: |
-          if [ "$RUNNER_OS" == "Linux" ]; then
-            COMPILED_BY="Mono"
-            EDITION="Mono"
-          elif [[ "$RUNNER_OS" == "Windows" ]]; then
-            COMPILED_BY="VS2019"
-            EDITION="dotnet"
-          else
-            echo "$RUNNER_OS not supported"
-            exit 1
-          fi
-
-          echo "COMPILED_BY=$COMPILED_BY"; echo "COMPILED_BY=$COMPILED_BY" >> $GITHUB_ENV
-          echo "EDITION=$EDITION"; echo "EDITION=$EDITION" >> $GITHUB_ENV
-        shell: bash
-
-      - name: Run prebuild (Linux)
-        if: success() && runner.os == 'Linux'
-        run: |
-          ./runprebuild.sh
-        shell: bash
-
-      - name: Run prebuild (Windows)
-        if: success() && runner.os == 'Windows'
-        run: |
-          ./runprebuild.bat
-        shell: cmd
-
-      - name: NuGet restore
-        # if: success() && steps.cache.outputs.cache-hit != 'true' # Enabling this causes the build to fail when the cache is filled.
-        run: nuget restore Halcyon.sln
-
-      - name: Build (Mono)
-        if: success() && runner.os == 'Linux'
-        run: msbuild /p:DefineConstants="_MONO_CLI_FLAG_" Halcyon.sln
-
-      - name: Build (Visual Studio)
-        if: success() && runner.os == 'Windows'
-        run: msbuild Halcyon.sln
-
-      - name: Install test runner
-        run: |
-          mkdir -p nunit
-          cd nunit
-          nuget install NUnit.Console -Version 3.12.0
-        shell: bash
-
-      - name: Run tests
-        run: |
-          ./nunit/NUnit.ConsoleRunner*/tools/nunit3-console.exe \
-            bin/InWorldz.Data.Assets.Stratus.dll \
-            bin/InWorldz.Phlox.Engine.dll \
-            bin/InWorldz.Region.Data.Thoosa.dll \
-            bin/OpenSim.Framework.Tests.dll \
-            bin/OpenSim.Region.FrameworkTests.dll \
-          ;
-        shell: bash
+      - name: Unit tests
+        run: mise run test -- --logger "trx;LogFileName=unit.trx" --results-directory TestResults
 
       - name: Upload test results
-        uses: actions/upload-artifact@v2.2.3
-        if: success() || failure()
+        if: always()
+        uses: actions/upload-artifact@v4
         with:
-          name: test-results_${{ matrix.os }}
-          path: TestResult.xml
+          name: unit-test-results-${{ matrix.os }}
+          path: TestResults
+          retention-days: 5
+
+  integration:
+    name: Integration tests
+    # Testcontainers needs Linux containers, which only the Linux runners provide.
+    runs-on: ubuntu-latest
+
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: jdx/mise-action@v2
+
+      - name: Build
+        run: mise run build
+
+      - name: Integration tests
+        run: mise run test:integration -- --logger "trx;LogFileName=integration.trx" --results-directory TestResults
+
+      - name: Upload test results
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: integration-test-results
+          path: TestResults
+          retention-days: 5
+
+  containers:
+    name: Container images and the Compose test grid
+    # Needs Docker with Compose v2 and Linux containers: the Linux runners have both. Builds the images (a few
+    # minutes: the test grid's WHIP server compiles from source), brings the grid up, checks it, takes it down.
+    runs-on: ubuntu-latest
+
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: jdx/mise-action@v2
+
+      - name: Container tests
+        run: mise run test:containers -- --logger "trx;LogFileName=containers.trx" --results-directory TestResults
+
+      - name: TLS proxy tier tests
+        run: mise run test:containers:tls -- --logger "trx;LogFileName=tls.trx" --results-directory TestResults
+
+      - name: Upload test results
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: container-test-results
+          path: TestResults
           retention-days: 5

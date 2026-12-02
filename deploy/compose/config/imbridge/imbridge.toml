@@ -1,0 +1,11 @@
+# The instant-message bridge of the test grid (bin/imbridge.sample.toml lists every key; compose.phone.yaml sets the secrets and the addresses in the
+# environment, so none of them is in this file).
+
+[ImBridge]
+listen_address = "*"
+# The regions call this port, on 127.0.0.1 (the Halcyon processes share a network namespace). It is not published.
+port = 8011
+# The bridge and the built-in offline message service are exclusive on a grid (ADR messaging/0001 amendment 5), so this grid runs no offline message service (compose.phone.yaml
+# does not start it) and the bridge has no offline upstream: an IM for an avatar who is not logged in and has no linked phone is not stored. A grid that wants those kept runs its own
+# store that speaks the legacy offline protocol and sets offline_upstream = "legacy" and offline_upstream_url (docs/in-world-messaging.md).
+offline_upstream = "none"

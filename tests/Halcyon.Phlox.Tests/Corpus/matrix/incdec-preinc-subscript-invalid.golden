@@ -1,0 +1,17 @@
+== diagnostics
+error "line 7:10 Invalid subscript .s"
+error "line 0:-1 ++ not valid for type void"
+error "line 8:30 Invalid subscript .s"
+error "line 8:31 ++ not valid for type void"
+error "line 8:30 Invalid subscript .s"
+error "line 8:31 ++ not valid for type void"
+error "line 8:20 Can not cast from void to string"
+error "line 9:10 Invalid subscript .s"
+error "line 0:-1 ++ not valid for type void"
+error "line 10:30 Invalid subscript .s"
+error "line 10:32 ++ not valid for type void"
+error "line 10:30 Invalid subscript .s"
+error "line 10:32 ++ not valid for type void"
+error "line 10:20 Can not cast from void to string"
+== script
+none

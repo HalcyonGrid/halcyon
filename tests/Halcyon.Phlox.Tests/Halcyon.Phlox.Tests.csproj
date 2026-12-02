@@ -1,0 +1,15 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <IsTestProject>true</IsTestProject>
+  </PropertyGroup>
+  <ItemGroup>
+    <PackageReference Include="NUnit" />
+    <PackageReference Include="NUnit3TestAdapter" PrivateAssets="all" />
+    <PackageReference Include="Microsoft.NET.Test.Sdk" PrivateAssets="all" />
+    <ProjectReference Include="../../src/Halcyon.Phlox/Halcyon.Phlox.csproj" />
+    <None Update="StateTests/*.plx*" CopyToOutputDirectory="PreserveNewest" />
+    <!-- The compiled programs of the version-1 compiler, their recorded runs and saved states (CompiledV1/README.md). -->
+    <None Update="CompiledV1/**" CopyToOutputDirectory="PreserveNewest" />
+    <Using Include="NUnit.Framework.Legacy.ClassicAssert" Alias="Assert" />
+  </ItemGroup>
+</Project>

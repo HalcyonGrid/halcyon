@@ -1,0 +1,79 @@
+// Generated: assign-divassign-statement, every combination the compiler accepts.
+// integer /= integer
+f0()
+{
+        integer a = 3;
+        integer b = 3;
+        a /= b;
+}
+
+// integer /= float
+f1()
+{
+        integer a = 3;
+        float b = 2.5;
+        a /= b;
+}
+
+// float /= integer
+f2()
+{
+        float a = 2.5;
+        integer b = 3;
+        a /= b;
+}
+
+// float /= float
+f3()
+{
+        float a = 2.5;
+        float b = 2.5;
+        a /= b;
+}
+
+// vector /= integer
+f4()
+{
+        vector a = <1.0, 2.0, 3.0>;
+        integer b = 3;
+        a /= b;
+}
+
+// vector /= float
+f5()
+{
+        vector a = <1.0, 2.0, 3.0>;
+        float b = 2.5;
+        a /= b;
+}
+
+// vector /= rotation
+f6()
+{
+        vector a = <1.0, 2.0, 3.0>;
+        rotation b = <0.0, 0.0, 0.0, 1.0>;
+        a /= b;
+}
+
+// rotation /= rotation
+f7()
+{
+        rotation a = <0.0, 0.0, 0.0, 1.0>;
+        rotation b = <0.0, 0.0, 0.0, 1.0>;
+        a /= b;
+}
+
+default
+{
+    state_entry()
+    {
+        f0();
+        f1();
+        f2();
+        f3();
+        f4();
+        f5();
+        f6();
+        f7();
+    }
+}

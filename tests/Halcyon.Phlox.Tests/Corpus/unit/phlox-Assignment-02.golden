@@ -1,0 +1,4 @@
+== diagnostics
+error "line 6:24 '/=' is not a valid operation between integer and vector"
+== script
+none

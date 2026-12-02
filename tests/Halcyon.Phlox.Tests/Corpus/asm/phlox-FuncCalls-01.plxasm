@@ -1,0 +1,14 @@
+
+                            .globals 0
+                            .statedef default
+
+                            call func1()
+                            halt
+                            .def func1: args=0, locals=0
+                            vconst <1.0,1.0,1.0>
+                            trace
+                            ret
+
+                            .evt default/state_entry: args=0, locals=0
+                            ret
+                            

@@ -1,0 +1,133 @@
+== diagnostics
+== assembly
+.globals 16
+.statedef default
+iconst 3
+gstore 0
+iconst 3
+gstore 1
+iconst 3
+gstore 2
+fconst 2.5
+gstore 3
+fconst 2.5
+gstore 4
+iconst 3
+gstore 5
+fconst 2.5
+gstore 6
+fconst 2.5
+gstore 7
+vconst <1.0,2.0,3.0>
+gstore 8
+iconst 3
+gstore 9
+vconst <1.0,2.0,3.0>
+gstore 10
+fconst 2.5
+gstore 11
+vconst <1.0,2.0,3.0>
+gstore 12
+rconst <0.0,0.0,0.0,1.0>
+gstore 13
+rconst <0.0,0.0,0.0,1.0>
+gstore 14
+rconst <0.0,0.0,0.0,1.0>
+gstore 15
+halt
+.def f0: args=0, locals=0
+gload 0
+gload 1
+idiv
+scast
+syscall llOwnerSay()
+ret
+.def f1: args=0, locals=0
+gload 2
+fcast
+gload 3
+fdiv
+scast
+syscall llOwnerSay()
+ret
+.def f2: args=0, locals=0
+gload 4
+gload 5
+fcast
+fdiv
+scast
+syscall llOwnerSay()
+ret
+.def f3: args=0, locals=0
+gload 6
+gload 7
+fdiv
+scast
+syscall llOwnerSay()
+ret
+.def f4: args=0, locals=0
+gload 8
+gload 9
+vidiv
+scast
+syscall llOwnerSay()
+ret
+.def f5: args=0, locals=0
+gload 10
+gload 11
+vfdiv
+scast
+syscall llOwnerSay()
+ret
+.def f6: args=0, locals=0
+gload 12
+gload 13
+vrdiv
+scast
+syscall llOwnerSay()
+ret
+.def f7: args=0, locals=0
+gload 14
+gload 15
+rdiv
+scast
+syscall llOwnerSay()
+ret
+.evt default/state_entry: args=0, locals=0
+call f0()
+call f1()
+call f2()
+call f3()
+call f4()
+call f5()
+call f6()
+call f7()
+ret
+== script
+version 1
+globals 16
+const 0 float 2.5(40200000)
+const 1 vector 1(3f800000) 2(40000000) 3(40400000)
+const 2 rotation 0(00000000) 0(00000000) 0(00000000) 1(3f800000)
+const 3 function name=f0 args=0 locals=0 address=161
+const 4 function name=f1 args=0 locals=0 address=179
+const 5 function name=f2 args=0 locals=0 address=198
+const 6 function name=f3 args=0 locals=0 address=217
+const 7 function name=f4 args=0 locals=0 address=235
+const 8 function name=f5 args=0 locals=0 address=253
+const 9 function name=f6 args=0 locals=0 address=271
+const 10 function name=f7 args=0 locals=0 address=289
+event state=0 name=state_entry type=29 args=0 locals=0 address=307
+bytecode 348
+  0900000003070000000009000000030700000001090000000307000000020a00
+  00000007000000030a000000000700000004090000000307000000050a000000
+  0007000000060a0000000007000000070c000000010700000008090000000307
+  000000090c00000001070000000a0a00000000070000000b0c00000001070000
+  000c0d00000002070000000d0d00000002070000000e0d00000002070000000f
+  5f0500000000050000000112625e000001215d05000000026105000000033e62
+  5e000001215d05000000040500000005613e625e000001215d05000000060500
+  0000073e625e000001215d0500000008050000000970625e000001215d050000
+  000a050000000b71625e000001215d050000000c050000000d72625e00000121
+  5d050000000e050000000f52625e000001215d5c000000035c000000045c0000
+  00055c000000065c000000075c000000085c000000095c0000000a5d
+protobuf 515 sha256 a756b3255245ba05a592cf92877d98182c12aa3a0bcade3258fd6a05fd056b49

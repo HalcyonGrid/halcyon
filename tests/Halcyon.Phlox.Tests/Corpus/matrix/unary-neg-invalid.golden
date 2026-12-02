@@ -1,0 +1,9 @@
+== diagnostics
+error "line 6:29 Unary minus (-N) not valid for type string"
+error "line 6:29 Unary minus (-N) not valid for type string"
+error "line 13:29 Unary minus (-N) not valid for type key"
+error "line 13:29 Unary minus (-N) not valid for type key"
+error "line 20:29 Unary minus (-N) not valid for type list"
+error "line 20:29 Unary minus (-N) not valid for type list"
+== script
+none

@@ -1,0 +1,17 @@
+Function: integer botOutfitRemove(string outfitName, string itemName);
+
+Removes an attachment from a saved bot outfit, by the name of the item it was added with (botOutfitAdd), or the name of the object worn when the outfit was saved from an avatar (botSetOutfit) or from a bot (botOutfitSaveAs). It does not need the item to still be in the prim.
+
+outfitName - the name of a saved outfit of the script owner.
+itemName - the name of the attachment. The match is exact, including the case. An outfit saved before this function existed has no names for its attachments and cannot be removed from by name; save it again.
+
+Returns BOT_SUCCESS, BOT_NOT_FOUND (no such outfit, or no attachment of that name in it) or BOT_ERROR (an empty name). The reason is said on the debug channel.
+
+The bots that already wear the outfit are not changed; botChangeOutfit applies it again.
+
+Example: bot Outfit From Prim.lsl
+
+See Also:
+	botOutfitAdd,
+	botOutfitSaveAs,
+	botRemoveOutfit

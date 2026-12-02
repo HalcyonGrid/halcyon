@@ -1,0 +1,4 @@
+== diagnostics
+error "line 3:4 'TRUE' is not assignable"
+== script
+none

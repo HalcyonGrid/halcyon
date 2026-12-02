@@ -1,0 +1,4 @@
+== diagnostics
+error "Undefined references: nowhere,"
+== script
+none

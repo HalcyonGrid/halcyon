@@ -1,0 +1,100 @@
+<Nini>
+  <!--
+    Halcyon's default sky, water and day cycle, the five skies of a viewer's World, Environment menu, and the textures they name: the seamless cloud noise, the star bloom, the halo and the
+    rainbow (docs/environment.md). The settings files and the textures are GENERATED from src/Halcyon.Region/CoreModules/World/Environment (DefaultEnvironments.cs, SkyTextures.cs) by the tests
+    DefaultEnvironmentsTests and SkyTexturesTests (set HALCYON_UPDATE_ENVIRONMENT_ASSETS=1 to rewrite them); a test fails when a file differs from the code or an id here differs from the code's.
+    Everything here is Halcyon's own work.
+
+    The ids are fixed: Halcyon's own are made from a name inside a namespace and never change once shipped (an asset store never replaces an asset: a changed default takes a new name, and so a
+    new id). The five presets are stored under ids that are the viewer's own constants, which Halcyon cannot choose (a viewer loads them by those ids and says "Could not load the settings for ... from
+    the database" when the grid has nothing there); they are identifiers only, the content is ours. **No texture is stored under an id a viewer has built in**: every sky here names Halcyon's own ids for
+    all five of its textures, and ViewerBuiltInTextureIdsTests holds every asset set and settings asset to that.
+
+    A grid that overrides AssetSets.xml adds this set to its own. The moon is in TexturesAssetSet (moon.jp2, id ec4b9f0b-...).
+  -->
+  <Section Name="Halcyon Clear Day">
+    <Key Name="assetID" Value="ce03aad4-9a54-5fa2-9128-7f7217859cf9"/>
+    <Key Name="name" Value="Halcyon Clear Day"/>
+    <Key Name="assetType" Value="56"/>
+    <Key Name="fileName" Value="clear-day-sky.llsd"/>
+  </Section>
+  <Section Name="Halcyon Day">
+    <Key Name="assetID" Value="9d9d1bce-5423-5afe-b01a-ef4cef2cca61"/>
+    <Key Name="name" Value="Halcyon Day"/>
+    <Key Name="assetType" Value="56"/>
+    <Key Name="fileName" Value="halcyon-day.llsd"/>
+  </Section>
+  <Section Name="Halcyon Calm Water">
+    <Key Name="assetID" Value="bd395aaa-4a6a-50d7-97a0-07dfb296b220"/>
+    <Key Name="name" Value="Halcyon Calm Water"/>
+    <Key Name="assetType" Value="56"/>
+    <Key Name="fileName" Value="calm-water.llsd"/>
+  </Section>
+
+  <!-- The viewers' menu: Sunrise, Midday, Midday (Legacy), Sunset, Midnight, by the ids the viewer has built in. -->
+  <Section Name="Halcyon Sunrise">
+    <Key Name="assetID" Value="01e41537-ff51-2f1f-8ef7-17e4df760bfb"/>
+    <Key Name="name" Value="Halcyon Sunrise"/>
+    <Key Name="assetType" Value="56"/>
+    <Key Name="fileName" Value="preset-sunrise.llsd"/>
+  </Section>
+  <Section Name="Halcyon Midday">
+    <Key Name="assetID" Value="c46226b4-0e43-5a56-9708-d27ca1df3292"/>
+    <Key Name="name" Value="Halcyon Midday"/>
+    <Key Name="assetType" Value="56"/>
+    <Key Name="fileName" Value="preset-midday.llsd"/>
+  </Section>
+  <Section Name="Halcyon Midday (Legacy)">
+    <Key Name="assetID" Value="6c83e853-e7f8-cad7-8ee6-5f31c453721c"/>
+    <Key Name="name" Value="Halcyon Midday (Legacy)"/>
+    <Key Name="assetType" Value="56"/>
+    <Key Name="fileName" Value="preset-midday-legacy.llsd"/>
+  </Section>
+  <Section Name="Halcyon Sunset">
+    <Key Name="assetID" Value="084e26cd-a900-28e8-08d0-64a9de5c15e2"/>
+    <Key Name="name" Value="Halcyon Sunset"/>
+    <Key Name="assetType" Value="56"/>
+    <Key Name="fileName" Value="preset-sunset.llsd"/>
+  </Section>
+  <Section Name="Halcyon Midnight">
+    <Key Name="assetID" Value="8a01b97a-cb20-c1ea-ac63-f7ea84ad0090"/>
+    <Key Name="name" Value="Halcyon Midnight"/>
+    <Key Name="assetType" Value="56"/>
+    <Key Name="fileName" Value="preset-midnight.llsd"/>
+  </Section>
+
+  <!-- The cloud noise: under Halcyon's own id, which the skies above name. -->
+  <Section Name="Halcyon Cloud Noise">
+    <Key Name="assetID" Value="bfe42f67-c0de-5b06-8798-fc4860a6d3b2"/>
+    <Key Name="name" Value="Halcyon Cloud Noise"/>
+    <Key Name="assetType" Value="0"/>
+    <Key Name="fileName" Value="cloud-noise.j2c"/>
+  </Section>
+
+  <!-- The star bloom, the halo and the rainbow of the skies above, under Halcyon's own ids (DefaultEnvironments.BloomTexture, HaloTexture, RainbowTexture), drawn by SkyTextures from nothing. -->
+  <Section Name="Halcyon Star Bloom">
+    <Key Name="assetID" Value="6a3c53a5-64b6-5399-931b-4cdd07a3c288"/>
+    <Key Name="name" Value="Halcyon Star Bloom"/>
+    <Key Name="assetType" Value="0"/>
+    <Key Name="fileName" Value="bloom.j2c"/>
+  </Section>
+  <Section Name="Halcyon Sky Halo">
+    <Key Name="assetID" Value="9b4624ff-d694-5279-a170-ffdeb779f940"/>
+    <Key Name="name" Value="Halcyon Sky Halo"/>
+    <Key Name="assetType" Value="0"/>
+    <Key Name="fileName" Value="halo.j2c"/>
+  </Section>
+  <Section Name="Halcyon Sky Rainbow">
+    <Key Name="assetID" Value="ee294f69-07cd-54e6-ab63-cfc997cabad5"/>
+    <Key Name="name" Value="Halcyon Sky Rainbow"/>
+    <Key Name="assetType" Value="0"/>
+    <Key Name="fileName" Value="rainbow.j2c"/>
+  </Section>
+  <!-- The water's normal map, under Halcyon's own id (DefaultEnvironments.WaterNormalMap), drawn by WaterTextures from nothing: a seamless map of soft overlapping waves. -->
+  <Section Name="Halcyon Water Normal Map">
+    <Key Name="assetID" Value="44452053-e1d5-5a13-baab-68776261dd79"/>
+    <Key Name="name" Value="Halcyon Water Normal Map"/>
+    <Key Name="assetType" Value="0"/>
+    <Key Name="fileName" Value="water-normal.j2c"/>
+  </Section>
+</Nini>

@@ -1,0 +1,19 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <TargetFramework>net11.0</TargetFramework>
+    <AssemblyName>SpeedTests</AssemblyName>
+    <RootNamespace>SpeedTests</RootNamespace>
+    <OutputType>Exe</OutputType>
+    <IsPackable>false</IsPackable>
+    <Nullable>enable</Nullable>
+  </PropertyGroup>
+  <ItemGroup>
+    <PackageReference Include="NSubstitute" />
+    <PackageReference Include="log4net" />
+    <PackageReference Include="protobuf-net" />
+  </ItemGroup>
+  <ItemGroup>
+    <ProjectReference Include="../../src/Chattel/Chattel.csproj" />
+  </ItemGroup>
+  <ItemGroup><None Update="app.config" CopyToOutputDirectory="PreserveNewest" /></ItemGroup>
+</Project>

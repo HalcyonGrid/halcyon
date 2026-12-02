@@ -1,0 +1,6 @@
+== diagnostics
+info  "line 1:9 no viable alternative at input 'list'"
+info  "\n"
+error "1 syntax error(s)"
+== script
+none

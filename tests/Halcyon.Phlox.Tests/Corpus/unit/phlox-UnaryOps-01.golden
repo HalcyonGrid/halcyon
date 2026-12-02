@@ -1,0 +1,49 @@
+== diagnostics
+== assembly
+.globals 6
+.statedef default
+iinit.g 0
+gload 0
+ilnot
+gstore 1
+iconst 0
+gstore 2
+gload 2
+ibunot
+gstore 3
+iconst 1
+call f()
+ilnot
+gstore 4
+ipreinc.g 2
+gstore 5
+halt
+.def f: args=1, locals=0
+ipostinc.l 0
+pop
+load 0
+ret
+ret
+.def g: args=0, locals=1
+gload 1
+ilnot
+gstore 2
+ipostinc.g 2
+store 0
+ipostinc.g 0
+pop
+ret
+.evt default/state_entry: args=0, locals=0
+ret
+== script
+version 1
+globals 6
+const 0 function name=f args=1 locals=0 address=64
+const 1 function name=g args=0 locals=1 address=77
+event state=0 name=state_entry type=29 args=0 locals=0 address=105
+bytecode 106
+  740000000005000000003207000000010900000000070000000205000000026f
+  070000000309000000015c000000003207000000041d0000000207000000055f
+  1a000000005801000000005d5d05000000013207000000021e00000002030000
+  00001e00000000585d5d
+protobuf 155 sha256 212bc4886c7d6e086f1c84ac3e311862f20a38d65a6fa8e49072a8261e391fce

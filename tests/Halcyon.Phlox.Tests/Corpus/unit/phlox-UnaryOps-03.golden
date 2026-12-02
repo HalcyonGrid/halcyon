@@ -1,0 +1,5 @@
+== diagnostics
+error "line 4:45 '(' is not assignable"
+error "line 4:40 i and ((integer)j)++ have incompatible types in integer i = ((integer)j)++;"
+== script
+none

@@ -1,0 +1,596 @@
+# The default outfit of a new account: every look decision in one file.
+#
+# Edit a value, then run
+#
+#     mise run starter-outfit:build
+#
+# which prints the avatar's height and rewrites what is generated from this file: the six wearables, the two clothing textures, the asset set that lists them
+# (bin/assets/StarterOutfitAssetSet) and the library items (bin/inventory/InitialOutfitsLibrary/InitialOutfitsLibraryItems.xml). Commit the changed files with this one.
+# A test fails when they do not match a regeneration. docs/starter-outfit.md says how each part was chosen, what the height formula is and what only a viewer can check.
+#
+# The visual parameters are the standard avatar's. Each key is the parameter's name from the avatar definition, in lower case, followed by its id; the comment above it
+# gives its range and what the two ends look like. A value outside its range, a name that does not belong to its id, a parameter that is missing and a parameter that is
+# not one of the section's are all refused with a message that names the key, so a typo cannot slip through.
+#
+# What to try first: height_33, male_80 and body_fat_637 (the build), pigment_111 (skin), blonde_hair_114 (hair colour), eye_color_99, and the colours in
+# [shirt_texture] and [pants_texture].
+
+[names]
+# The names the wearables have in a new account's inventory and in the library.
+shape = "Starter Shape"
+skin = "Starter Skin"
+hair = "Starter Hair"
+eyes = "Starter Eyes"
+shirt = "Starter Shirt"
+pants = "Starter Trousers"
+
+# The shape: body and face proportions. Every visual parameter of a shape is listed (the avatar definition of the standard avatar names 80 of them); the ones not
+# chosen for this outfit are left at the definition's default and say so. Names are the definition's; the number at the end of a key is the parameter id and is checked
+# against the name. Values outside the range are refused.
+[shape]
+
+# Big Brow: Small .. Large; range -0.3 to 2.0, default 0.0 (left at the default)
+big_brow_1 = 0.0
+
+# Nose Big Out: Small .. Large; range -0.8 to 2.5, default 0.0 (left at the default)
+nose_big_out_2 = 0.0
+
+# Broad Nostrils: Narrow .. Broad; range -0.5 to 1.0, default 0.0 (left at the default)
+broad_nostrils_4 = 0.0
+
+# Cleft Chin: Round .. Cleft; range -0.1 to 1.0, default 0.0 (left at the default)
+cleft_chin_5 = 0.0
+
+# Bulbous Nose Tip: Pointy .. Bulbous; range -0.3 to 1.0, default 0.0 (left at the default)
+bulbous_nose_tip_6 = 0.0
+
+# Weak Chin: Chin Out .. Chin In; range -0.5 to 0.5, default 0.0 (left at the default)
+weak_chin_7 = 0.0
+
+# Double Chin: Tight Chin .. Double Chin; range -0.5 to 1.5, default 0.0 (left at the default)
+double_chin_8 = 0.0
+
+# Sunken Cheeks: Well-Fed .. Sunken; range -1.5 to 3.0, default 0.0 (left at the default)
+sunken_cheeks_10 = 0.0
+
+# Noble Nose Bridge: Low .. High; range -0.5 to 1.5, default 0.0 (left at the default)
+noble_nose_bridge_11 = 0.0
+
+# Jowls: Less .. More; range -0.5 to 2.5, default 0.0 (left at the default)
+jowls_12 = 0.0
+
+# Cleft Chin Upper: Round .. Cleft; range 0.0 to 1.5, default 0.0 (left at the default)
+cleft_chin_upper_13 = 0.0
+
+# High Cheek Bones: Low .. High; range -0.5 to 1.0, default 0.0 (left at the default)
+high_cheek_bones_14 = 0.0
+
+# Ears Out: In .. Out; range -0.5 to 1.5, default 0.0 (left at the default)
+ears_out_15 = 0.0
+
+# Square Jaw: Pointy .. Square; range -0.5 to 1.0, default 0.0 (left at the default)
+square_jaw_17 = 0.0
+
+# Puffy Upper Cheeks: Thin .. Puffy; range -1.5 to 2.5, default 0.0 (left at the default)
+puffy_upper_cheeks_18 = 0.0
+
+# Upturned Nose Tip: Downturned .. Upturned; range -1.5 to 1.0, default 0.0 (left at the default)
+upturned_nose_tip_19 = 0.0
+
+# Bulbous Nose: Thin Nose .. Bulbous Nose; range -0.5 to 1.5, default 0.0 (left at the default)
+bulbous_nose_20 = 0.0
+
+# Upper Eyelid Fold: Uncreased .. Creased; range -0.2 to 1.3, default 0.0 (left at the default)
+upper_eyelid_fold_21 = 0.0
+
+# Attached Earlobes: Unattached .. Attached; range 0.0 to 1.0, default 0.0 (left at the default)
+attached_earlobes_22 = 0.0
+
+# Baggy Eyes: Smooth .. Baggy; range -0.5 to 1.5, default 0.0 (left at the default)
+baggy_eyes_23 = 0.0
+
+# Wide Eyes: Narrow .. Wide; range -1.5 to 2.0, default 0.0 (left at the default)
+wide_eyes_24 = 0.0
+
+# Wide Lip Cleft: Narrow .. Wide; range -0.8 to 1.5, default 0.0 (left at the default)
+wide_lip_cleft_25 = 0.0
+
+# Wide Nose Bridge: Narrow .. Wide; range -1.3 to 1.2, default 0.0 (left at the default)
+wide_nose_bridge_27 = 0.0
+
+# TWEAK FIRST: overall height. 1 unit is about 120 mm; the height printed by `mise run starter-outfit:build` follows it.
+# Height: Short .. Tall; range -2.3 to 2.0, default 0.0
+height_33 = -0.1
+
+# Thickness: Body Thin .. Body Thick; range -0.7 to 1.5, default 0.0 (left at the default)
+thickness_34 = 0.0
+
+# Big Ears: Small .. Large; range -1.0 to 2.0, default 0.0 (left at the default)
+big_ears_35 = 0.0
+
+# Shoulder width. The default is -0.5.
+# Shoulders: Narrow .. Broad; range -1.8 to 1.4, default -0.5
+shoulders_36 = -0.4
+
+# Hip Width: Narrow .. Wide; range -3.2 to 2.8, default 0.0 (left at the default)
+hip_width_37 = 0.0
+
+# Torso Length: Short Torso .. Long Torso; range -1.0 to 1.0, default 0.0 (left at the default)
+torso_length_38 = 0.0
+
+# Gender. 0 is the female shape, 1 the male shape; 0.5 is half way (androgynous). The viewer treats anything above 0.5 as male for the male-only and female-only parameters.
+# male: range 0.0 to 1.0, default 0.0
+male_80 = 0.5
+
+# Breast size: low and kept low, for a flat chest at male = 0.5.
+# Breast Size: Small .. Large; range 0.0 to 1.0, default 0.5
+breast_size_105 = 0.25
+
+# Lip Width: Narrow Lips .. Wide Lips; range -0.9 to 1.3, default 0.0 (left at the default)
+lip_width_155 = 0.0
+
+# Belly Size: Small .. Big; range 0.0 to 1.0, default 0.0
+belly_size_157 = 0.0
+
+# Deep Chin: Shallow .. Deep; range -1.0 to 1.0, default 0.0 (left at the default)
+deep_chin_185 = 0.0
+
+# Head Shape: More Square .. More Round; range 0.0 to 1.0, default 0.5 (left at the default)
+head_shape_193 = 0.5
+
+# Eye Spacing: Close Set Eyes .. Far Set Eyes; range -2.0 to 1.0, default 0.0 (left at the default)
+eye_spacing_196 = 0.0
+
+# Lip Thickness: Thin Lips .. Fat Lips; range 0.0 to 1.0, default 0.5 (left at the default)
+lip_thickness_505 = 0.5
+
+# Mouth Height: High .. Low; range -2.0 to 2.0, default 0.0 (left at the default)
+mouth_height_506 = 0.0
+
+# Breast Gravity: Less Gravity .. More Gravity; range -1.5 to 2.0, default 0.0
+breast_gravity_507 = 0.0
+
+# Foot Size: Small .. Big; range -1.0 to 3.0, default 0.0 (left at the default)
+foot_size_515 = 0.0
+
+# Wide Nose: Narrow .. Wide; range -0.5 to 1.0, default 0.0 (left at the default)
+wide_nose_517 = 0.0
+
+# Eyelashes Long: Short .. Long; range -0.3 to 1.5, default 0.0 (left at the default)
+eyelashes_long_518 = 0.0
+
+# Forehead Angle: More Vertical .. More Sloped; range 0.0 to 1.0, default 0.5 (left at the default)
+forehead_angle_629 = 0.5
+
+# TWEAK: build. Body fat widens the whole body; 0.2 is an average adult.
+# Body Fat: Less Body Fat .. More Body Fat; range 0.0 to 1.0, default 0.0
+body_fat_637 = 0.2
+
+# Egg Head: Chin Heavy .. Forehead Heavy; range -1.3 to 1.0, default 0.0 (left at the default)
+egg_head_646 = 0.0
+
+# Squash Stretch Head: Squash Head .. Stretch Head; range -0.5 to 1.0, default 0.0 (left at the default)
+squash_stretch_head_647 = 0.0
+
+# Torso Muscles: Less Muscular .. More Muscular; range 0.0 to 1.0, default 0.5
+torso_muscles_649 = 0.4
+
+# Eyelid Corner Up: Corner Down .. Corner Up; range -1.3 to 1.2, default 0.0 (left at the default)
+eyelid_corner_up_650 = 0.0
+
+# Leg Muscles: Less Muscular .. More Muscular; range 0.0 to 1.0, default 0.5
+leg_muscles_652 = 0.4
+
+# Tall Lips: Less Full .. More Full; range -1.0 to 2.0, default 0.0 (left at the default)
+tall_lips_653 = 0.0
+
+# Crooked Nose: Nose Left .. Nose Right; range -2.0 to 2.0, default 0.0 (left at the default)
+crooked_nose_656 = 0.0
+
+# Mouth Corner: Corner Down .. Corner Up; range 0.0 to 1.0, default 0.5 (left at the default)
+mouth_corner_659 = 0.5
+
+# Face Shear: Shear Right Up .. Shear Left Up; range 0.0 to 1.0, default 0.5 (left at the default)
+face_shear_662 = 0.5
+
+# Shift Mouth: Shift Left .. Shift Right; range -2.0 to 2.0, default 0.0 (left at the default)
+shift_mouth_663 = 0.0
+
+# Pop Eye: Pop Right Eye .. Pop Left Eye; range -2.0 to 2.0, default 0.0 (left at the default)
+pop_eye_664 = 0.0
+
+# Jaw Jut: Overbite .. Underbite; range -2.0 to 2.0, default 0.0 (left at the default)
+jaw_jut_665 = 0.0
+
+# Hand Size: Small Hands .. Large Hands; range -0.3 to 0.3, default 0.0 (left at the default)
+hand_size_675 = 0.0
+
+# Love Handles: Less Love .. More Love; range -1.0 to 2.0, default 0.0
+love_handles_676 = 0.0
+
+# Torso Muscles: Less Muscular .. More Muscular; range 0.0 to 1.0, default 0.5
+torso_muscles_678 = 0.4
+
+# Head Size: Small Head .. Big Head; range 0.0 to 1.0, default 0.5 (left at the default)
+head_size_682 = 0.5
+
+# Neck Thickness: Skinny Neck .. Thick Neck; range -0.4 to 0.2, default -0.15
+neck_thickness_683 = -0.1
+
+# Breast Female Cleavage: Separate .. Join; range -0.3 to 1.3, default 0.0
+breast_female_cleavage_684 = 0.0
+
+# Chest Male No Pecs: Big Pectorals .. Sunken Chest; range -0.5 to 1.1, default 0.0
+chest_male_no_pecs_685 = 0.0
+
+# Eye Size: Beady Eyes .. Anime Eyes; range 0.0 to 1.0, default 0.5 (left at the default)
+eye_size_690 = 0.5
+
+# Leg Length: Short Legs .. Long Legs; range -1.0 to 1.0, default 0.0 (left at the default)
+leg_length_692 = 0.0
+
+# Arm Length: Short Arms .. Long arms; range -1.0 to 1.0, default 0.6 (left at the default)
+arm_length_693 = 0.6
+
+# Saddlebags: Less Saddle .. More Saddle; range -0.5 to 3.0, default 0.0 (left at the default)
+saddlebags_753 = 0.0
+
+# Neck Length: Short Neck .. Long Neck; range -1.0 to 1.0, default 0.0 (left at the default)
+neck_length_756 = 0.0
+
+# Lower Bridge Nose: Low .. High; range -1.5 to 1.5, default 0.0 (left at the default)
+lower_bridge_nose_758 = 0.0
+
+# Low Septum Nose: High .. Low; range -1.0 to 1.5, default 0.5 (left at the default)
+low_septum_nose_759 = 0.5
+
+# Jaw Angle: Low Jaw .. High Jaw; range -1.2 to 2.0, default 0.0 (left at the default)
+jaw_angle_760 = 0.0
+
+# Lip Cleft Deep: Shallow .. Deep; range -0.5 to 1.2, default 0.0 (left at the default)
+lip_cleft_deep_764 = 0.0
+
+# Puffy Lower Lids: Flat .. Puffy; range -0.3 to 2.5, default 0.0 (left at the default)
+puffy_lower_lids_765 = 0.0
+
+# Eye Depth: Sunken Eyes .. Bugged Eyes; range 0.0 to 1.0, default 0.5 (left at the default)
+eye_depth_769 = 0.5
+
+# Head Length: Flat Head .. Long Head; range 0.0 to 1.0, default 0.5 (left at the default)
+head_length_773 = 0.5
+
+# Butt Size: Flat Butt .. Big Butt; range 0.0 to 1.0, default 0.25
+butt_size_795 = 0.2
+
+# Pointy Ears: Flat .. Pointy; range -0.4 to 3.0, default 0.0 (left at the default)
+pointy_ears_796 = 0.0
+
+# Lip Ratio: More Upper Lip .. More Lower Lip; range 0.0 to 1.0, default 0.5 (left at the default)
+lip_ratio_799 = 0.5
+
+# Bowed Legs: Knock Kneed .. Bow Legged; range -1.0 to 1.0, default 0.0 (left at the default)
+bowed_legs_841 = 0.0
+
+# Hip Length: Short hips .. Long Hips; range -1.0 to 1.0, default 0.0 (left at the default)
+hip_length_842 = 0.0
+
+# Male Package: Coin Purse .. Duffle Bag; range -0.5 to 2.0, default 0.0
+male_package_879 = 0.0
+
+# Eyelid Inner Corner Up: Corner Down .. Corner Up; range -1.3 to 1.2, default 0.0 (left at the default)
+eyelid_inner_corner_up_880 = 0.0
+
+# Hover: Lower .. Higher; range -2.0 to 2.0, default 0.0 (left at the default)
+hover_11001 = 0.0
+
+# The skin: tone and facial detail as parameters. No body paint texture is used (the three slots name the viewer's own invisible texture), so the tone comes from the
+# pigment ramp alone and nothing is painted over it. Makeup is left off.
+[skin]
+
+# Rainbow Color: None .. Wild; range 0.0 to 1.0, default 0.0 (left at the default)
+rainbow_color_108 = 0.0
+
+# Red Skin: Pale .. Ruddy; range 0.0 to 0.1, default 0.0
+red_skin_110 = 0.01
+
+# TWEAK FIRST: skin tone. 0 pale, 0.33 light tan, 0.67 brown, 1 dark. The colour is the one from the table in docs/starter-outfit.md.
+# Pigment: Light .. Dark; range 0.0 to 1.0, default 0.5
+pigment_111 = 0.33
+
+# Rosy Complexion: Less Rosy .. More Rosy; range 0.0 to 1.0, default 0.0
+rosy_complexion_116 = 0.15
+
+# Lip Pinkness: Darker .. Pinker; range 0.0 to 1.0, default 0.0
+lip_pinkness_117 = 0.3
+
+# Body Definition: Less .. More; range 0.0 to 1.0, default 0.0
+body_definition_150 = 0.15
+
+# Facial Definition: Less .. More; range 0.0 to 1.0, default 0.0
+facial_definition_162 = 0.15
+
+# Wrinkles: Less .. More; range 0.0 to 1.0, default 0.0 (left at the default)
+wrinkles_163 = 0.0
+
+# Freckles: Less .. More; range 0.0 to 1.0, default 0.0 (left at the default)
+freckles_165 = 0.0
+
+# Lipstick Color: Pink .. Black; range 0.0 to 1.0, default 0.25 (left at the default)
+lipstick_color_700 = 0.25
+
+# Lipstick: No Lipstick .. More Lipstick; range 0.0 to 0.9, default 0.0 (left at the default)
+lipstick_701 = 0.0
+
+# Lipgloss: No Lipgloss .. Glossy; range 0.0 to 1.0, default 0.0 (left at the default)
+lipgloss_702 = 0.0
+
+# Eyeliner: No Eyeliner .. Full Eyeliner; range 0.0 to 1.0, default 0.0 (left at the default)
+eyeliner_703 = 0.0
+
+# Blush: No Blush .. More Blush; range 0.0 to 0.9, default 0.0 (left at the default)
+blush_704 = 0.0
+
+# Blush Color: Pink .. Orange; range 0.0 to 1.0, default 0.5 (left at the default)
+blush_color_705 = 0.5
+
+# Out Shdw Opacity: Clear .. Opaque; range 0.2 to 1.0, default 0.6 (left at the default)
+out_shdw_opacity_706 = 0.6
+
+# Outer Shadow: No Eyeshadow .. More Eyeshadow; range 0.0 to 0.7, default 0.0 (left at the default)
+outer_shadow_707 = 0.0
+
+# Out Shdw Color: Light .. Dark; range 0.0 to 1.0, default 0.0 (left at the default)
+out_shdw_color_708 = 0.0
+
+# Inner Shadow: No Eyeshadow .. More Eyeshadow; range 0.0 to 1.0, default 0.0 (left at the default)
+inner_shadow_709 = 0.0
+
+# Nail Polish: No Polish .. Painted Nails; range 0.0 to 1.0, default 0.0 (left at the default)
+nail_polish_710 = 0.0
+
+# Blush Opacity: Clear .. Opaque; range 0.0 to 1.0, default 0.5 (left at the default)
+blush_opacity_711 = 0.5
+
+# In Shdw Color: Light .. Dark; range 0.0 to 1.0, default 0.0 (left at the default)
+in_shdw_color_712 = 0.0
+
+# In Shdw Opacity: Clear .. Opaque; range 0.2 to 1.0, default 0.7 (left at the default)
+in_shdw_opacity_713 = 0.7
+
+# Eyeliner Color: Dark Green .. Black; range 0.0 to 1.0, default 0.0 (left at the default)
+eyeliner_color_714 = 0.0
+
+# Nail Polish Color: Pink .. Black; range 0.0 to 1.0, default 0.0 (left at the default)
+nail_polish_color_715 = 0.0
+
+# Body Freckles: Less Freckles .. More Freckles; range 0.0 to 1.0, default 0.0 (left at the default)
+body_freckles_775 = 0.0
+
+# The hair: a short, neutral cut from the hair parameters, in dark brown. The hair texture is the shipped default hair texture.
+[hair]
+
+# Pointy Eyebrows: Smooth .. Pointy; range -0.5 to 3.0, default 0.0 (left at the default)
+pointy_eyebrows_16 = 0.0
+
+# Arced Eyebrows: Flat .. Arced; range 0.0 to 2.0, default 0.5 (left at the default)
+arced_eyebrows_31 = 0.5
+
+# Rainbow Color: None .. Wild; range 0.0 to 1.0, default 0.0 (left at the default)
+rainbow_color_112 = 0.0
+
+# Red Hair: No Red .. Very Red; range 0.0 to 1.0, default 0.0 (left at the default)
+red_hair_113 = 0.0
+
+# TWEAK FIRST: hair colour. 0 black through brown (0.3 to 0.5) to blonde (1). Dark brown is 0.35.
+# Blonde Hair: Black .. Blonde; range 0.0 to 1.0, default 0.5
+blonde_hair_114 = 0.35
+
+# White Hair: No White .. All White; range 0.0 to 1.0, default 0.0 (left at the default)
+white_hair_115 = 0.0
+
+# Eyebrow Size: Thin Eyebrows .. Bushy Eyebrows; range 0.0 to 1.0, default 0.5 (left at the default)
+eyebrow_size_119 = 0.5
+
+# Front Fringe: Short .. Long; range 0.0 to 1.0, default 0.45
+front_fringe_130 = 0.3
+
+# Side Fringe: Short .. Long; range 0.0 to 1.0, default 0.5
+side_fringe_131 = 0.3
+
+# Back Fringe: Short .. Long; range 0.0 to 1.0, default 0.39
+back_fringe_132 = 0.2
+
+# Hair Front: Short .. Long; range 0.0 to 1.0, default 0.25
+hair_front_133 = 0.2
+
+# Hair Sides: Short .. Long; range 0.0 to 1.0, default 0.5
+hair_sides_134 = 0.35
+
+# Hair Back: Short .. Long; range 0.0 to 1.0, default 0.55
+hair_back_135 = 0.3
+
+# Hair Sweep: Sweep Forward .. Sweep Back; range 0.0 to 1.0, default 0.5 (left at the default)
+hair_sweep_136 = 0.5
+
+# Hair Tilt: Left .. Right; range 0.0 to 1.0, default 0.5 (left at the default)
+hair_tilt_137 = 0.5
+
+# Hair Part Middle: No Part .. Part; range 0.0 to 2.0, default 0.0 (left at the default)
+hair_part_middle_140 = 0.0
+
+# Hair Part Right: No Part .. Part; range 0.0 to 2.0, default 0.0 (left at the default)
+hair_part_right_141 = 0.0
+
+# Hair Part Left: No Part .. Part; range 0.0 to 2.0, default 0.0 (left at the default)
+hair_part_left_142 = 0.0
+
+# Hair Sides Full: Mowhawk .. Full Sides; range -4.0 to 1.5, default 0.125 (left at the default)
+hair_sides_full_143 = 0.125
+
+# Sideburns: Short Sideburns .. Mutton Chops; range 0.0 to 1.0, default 0.0 (left at the default)
+sideburns_166 = 0.0
+
+# Moustache: Chaplin .. Handlebars; range 0.0 to 1.0, default 0.0 (left at the default)
+moustache_167 = 0.0
+
+# Soulpatch: Less soul .. More soul; range 0.0 to 1.0, default 0.0 (left at the default)
+soulpatch_168 = 0.0
+
+# Chin Curtains: Less Curtains .. More Curtains; range 0.0 to 1.0, default 0.0 (left at the default)
+chin_curtains_169 = 0.0
+
+# Hair Rumpled: Smooth Hair .. Rumpled Hair; range 0.0 to 1.0, default 0.0 (left at the default)
+hair_rumpled_177 = 0.0
+
+# Hair Big Front: Less .. More; range -1.0 to 1.0, default 0.14 (left at the default)
+hair_big_front_181 = 0.14
+
+# Hair Big Top: Less .. More; range -1.0 to 1.0, default 0.7
+hair_big_top_182 = 0.5
+
+# Hair Big Back: Less .. More; range -1.0 to 1.0, default 0.05 (left at the default)
+hair_big_back_183 = 0.05
+
+# Hair Spiked: No Spikes .. Big Spikes; range 0.0 to 1.0, default 0.0 (left at the default)
+hair_spiked_184 = 0.0
+
+# Bangs Part Middle: No Part .. Part Bangs; range 0.0 to 1.0, default 0.0 (left at the default)
+bangs_part_middle_192 = 0.0
+
+# Hair Shear Back: Full Back .. Sheared Back; range -1.0 to 2.0, default -0.3 (left at the default)
+hair_shear_back_674 = -0.3
+
+# Eyebrow Density: Sparse .. Dense; range 0.0 to 1.0, default 0.7 (left at the default)
+eyebrow_density_750 = 0.7
+
+# Hair Thickness: 5 O'Clock Shadow .. Bushy Hair; range 0.0 to 1.0, default 0.5 (left at the default)
+hair_thickness_752 = 0.5
+
+# Hair Taper Back: Wide Back .. Narrow Back; range -1.0 to 2.0, default 0.0 (left at the default)
+hair_taper_back_754 = 0.0
+
+# Hair Taper Front: Wide Front .. Narrow Front; range -1.5 to 1.5, default 0.05 (left at the default)
+hair_taper_front_755 = 0.05
+
+# Lower Eyebrows: Higher .. Lower; range -4.0 to 2.0, default -1.0 (left at the default)
+lower_eyebrows_757 = -1.0
+
+# Hair Shear Front: Full Front .. Sheared Front; range 0.0 to 3.0, default 0.0 (left at the default)
+hair_shear_front_762 = 0.0
+
+# Hair Volume: Less Volume .. More Volume; range 0.0 to 1.0, default 0.55
+hair_volume_763 = 0.5
+
+# Pigtails: Short Pigtails .. Long Pigtails; range 0.0 to 1.0, default 0.0 (left at the default)
+pigtails_785 = 0.0
+
+# Ponytail: Short Ponytail .. Long Ponytail; range 0.0 to 1.0, default 0.0 (left at the default)
+ponytail_789 = 0.0
+
+# The eyes: the colour parameters. The iris texture is the shipped default iris.
+[eyes]
+
+# Eye Lightness: Darker .. Lighter; range 0.0 to 1.0, default 0.0
+eye_lightness_98 = 0.1
+
+# TWEAK: iris colour. 0 dark brown, 0.07 brown, 0.14 hazel, 0.29 green, 0.36 blue-green, 0.43 blue-grey, 0.5 grey.
+# Eye Color: Natural .. Unnatural; range 0.0 to 1.0, default 0.0
+eye_color_99 = 0.11
+
+# The shirt: its fit, length and tint parameters. The texture (colours, weave) is [shirt_texture].
+[shirt]
+
+# Collar Back: Low .. High; range 0.0 to 1.0, default 0.78
+collar_back_781 = 0.78
+
+# Sleeve length: 0 sleeveless to 1 to the wrist. The cuff trim in the texture follows it.
+# Sleeve Length: Short .. Long; range 0.0 to 1.0, default 0.89
+sleeve_length_800 = 0.9
+
+# Shirt length: 0 a crop top to 1 to the hip. The hem stitching in the texture follows it.
+# Shirt Bottom: Short .. Long; range 0.0 to 1.0, default 1.0
+shirt_bottom_801 = 0.93
+
+# Collar Front: Low .. High; range 0.0 to 1.0, default 0.78
+collar_front_802 = 0.78
+
+# Tint of the shirt: 1, 1, 1 leaves the colours of the texture as they are. Colour the shirt in [shirt_texture], not here.
+# shirt red: range 0.0 to 1.0, default 1.0
+shirt_red_803 = 1.0
+
+# shirt green: range 0.0 to 1.0, default 1.0
+shirt_green_804 = 1.0
+
+# shirt blue: range 0.0 to 1.0, default 1.0
+shirt_blue_805 = 1.0
+
+# Loose Upper Clothing: Tight Shirt .. Loose Shirt; range 0.0 to 1.0, default 0.0
+loose_upper_clothing_828 = 0.3
+
+# Shirtsleeve flair: Tight Sleeves .. Loose Sleeves; range 0.0 to 1.5, default 0.0
+shirtsleeve_flair_840 = 0.0
+
+# Shirt Wrinkles: range 0.0 to 1.0, default 0.0
+shirt_wrinkles_868 = 0.2
+
+# The trousers: their fit, length and tint parameters. The texture is [pants_texture].
+[pants]
+
+# Leg Pantflair: Tight Cuffs .. Flared Cuffs; range 0.0 to 1.5, default 0.0
+leg_pantflair_625 = 0.0
+
+# Low Crotch: High and Tight .. Low and Loose; range 0.0 to 1.3, default 0.0
+low_crotch_638 = 0.15
+
+# Tint of the trousers: 1, 1, 1 leaves the colours of the texture as they are. Colour them in [pants_texture], not here.
+# pants red: range 0.0 to 1.0, default 1.0
+pants_red_806 = 1.0
+
+# pants green: range 0.0 to 1.0, default 1.0
+pants_green_807 = 1.0
+
+# pants blue: range 0.0 to 1.0, default 1.0
+pants_blue_808 = 1.0
+
+# Waist height: 0 low on the hips to 1 at the navel. The waistband in the texture follows it.
+# Waist Height: Low .. High; range 0.0 to 1.0, default 1.0
+waist_height_814 = 0.7
+
+# Trouser length: 0 shorts to 1 to the ankle. The hem stitching in the texture follows it.
+# Pants Length: Short .. Long; range 0.0 to 1.0, default 0.8
+pants_length_815 = 0.93
+
+# Loose Lower Clothing: Tight Pants .. Loose Pants; range 0.0 to 1.0, default 0.0
+loose_lower_clothing_816 = 0.2
+
+# Pants Wrinkles: range 0.0 to 1.0, default 0.0
+pants_wrinkles_869 = 0.2
+
+# The shirt's texture: 512 x 512 on the standard upper body layout (the torso's front on the left, its back on the right, the arms along the bottom), made by code from
+# these numbers. The sleeve, hem and collar trim follow the length parameters of [shirt] above. Colours are "#RRGGBB".
+[shirt_texture]
+# The colour of the cloth.
+main = "#6F8FAF"
+# The collar band and the cuffs.
+trim = "#E9E4D8"
+# Pixels per thread pair of the plain weave (2 to 8). Smaller is finer; at 2 the weave is a fine grain, at 8 a coarse basket.
+weave_period = 4
+# How strongly the weave shows (0 to 0.4): the brightness swing between a thread's crown and the gap beside it.
+weave_contrast = 0.12
+# Slow uneven shade of the cloth as a share of its brightness (0 to 0.1), so that it does not look printed.
+slub = 0.03
+# Width in pixels of the cuff band (0 to 80) and of the collar band (0 to 40).
+cuff_width = 30
+collar_width = 14
+
+# The trousers' texture: 512 x 512 on the standard lower body layout. The waistband and the hem stitching follow the waist and length parameters of [pants] above.
+[pants_texture]
+main = "#3F4654"
+# The topstitching thread: the waistband's seams and the hem.
+stitch = "#C9B88F"
+# Pixels per diagonal rib of the twill weave (2 to 8).
+weave_period = 4
+weave_contrast = 0.14
+slub = 0.04
+# Width in pixels of the waistband (0 to 60).
+waistband_width = 20

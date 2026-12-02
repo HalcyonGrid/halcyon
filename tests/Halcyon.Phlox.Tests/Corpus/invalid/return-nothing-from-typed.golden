@@ -1,0 +1,4 @@
+== diagnostics
+error "line 3:4 Function must return a value"
+== script
+none

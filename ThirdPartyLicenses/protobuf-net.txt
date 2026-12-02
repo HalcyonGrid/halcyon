@@ -1,0 +1,6 @@
+protobuf-net 3.4.40 and protobuf-net.Core 3.4.40, https://github.com/protobuf-net/protobuf-net
+
+A .NET implementation of Protocol Buffers by Marc Gravell, licensed under the Apache License, Version 2.0, whose text is in Apache-2.0.txt.
+
+The Protocol Buffers technology is Google's, https://protobuf.dev, released under the BSD 3-Clause licence:
+Copyright 2008 Google Inc. All rights reserved.

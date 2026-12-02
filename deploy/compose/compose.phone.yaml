@@ -1,0 +1,255 @@
+# EXPERIMENTAL, and potentially incomplete (the owner, 2026-11-18): the phone bridge is shelved for later design work and may change or be removed.
+# Group IM and the mirror are not built; it is exclusive with the built-in offline message service.
+# In-world instant messages on a resident's phone (ADR messaging/0001 with Amendment 1, docs/in-world-messaging.md, handoff brief 41).
+#
+# An overlay on compose.yaml (use both files, the overlay last):
+#   docker compose -f deploy/compose/compose.yaml -f deploy/compose/compose.phone.yaml up --wait
+#
+# What it adds:
+#   * `ejabberd`, the stock XMPP server (ejabberd 26.09, pinned by digest), configured by config/ejabberd/ejabberd.yml (read that file's first lines: what each
+#     setting is for). Its ports: 5222 for the phone (published on the loopback address: TEST GRID ONLY, it allows PLAIN without TLS), 5280 for the invite landing
+#     page (published), 5275 for the bridge's component stream and 5281 for the HTTP API (neither is published: the component listener has no TLS and the API
+#     answers with Access-Control-Allow-Origin: *, so both stay on the Compose network). The container runs with net.ipv4.tcp_retries2=5, which shortens the
+#     time the server keeps routing stanzas to a component connection that died silently from about 78 s to about 13 s (measured on one platform).
+#   * `ejabberd-cleanup`, a sidecar that calls the server's delete_old_messages command (14 days) once a day over the private API with its own one-command
+#     account: the server has no age limit for its offline queue as an option.
+#   * `imbridge`, the instant-message bridge: it holds the component stream, serves the regions' two offline URLs on 8011 (never published) and reaches the
+#     user server and the grid server on the shared network namespace like a region does (this namespace's 127.0.0.1 is trusted by the user server).
+#   * The regions' offline module is pointed at the bridge: `OfflineMessageService` is emptied (a region cannot use both it and `OfflineMessageURL`) and
+#     `OfflineMessageURL` is the bridge's address with the secret path segment.
+#   * THE BUILT-IN OFFLINE MESSAGE SERVICE IS NOT RUN. The bridge and that service are exclusive on a grid (ADR messaging/0001 amendment 5): this overlay puts the base
+#     file's `offlinemessages` service in a profile nothing enables, so `docker compose -f compose.yaml -f compose.phone.yaml up` starts the bridge and no offline
+#     message service, and `docker compose ... config` shows none. The bridge has no offline upstream here (offline_upstream = "none", config/imbridge/imbridge.toml): an IM
+#     for an avatar who is not logged in and has no linked phone is not stored (the region tells the sender "Message not saved"); one for a linked avatar is sent to the
+#     phone. A grid that wants offline IMs kept runs its own store that speaks the legacy offline protocol and sets offline_upstream = "legacy" and offline_upstream_url
+#     (docs/in-world-messaging.md).
+#
+# It does not combine with compose.dev.yaml (the developer grid has no `net` container) and is not part of the default grid: a grid that does not want the
+# phone feature runs nothing new.
+#
+# Ports (HALCYON_BIND changes the address for all of them, as in compose.yaml):
+#   HALCYON_XMPP_PORT         the phone-facing client port, default 5222
+#   HALCYON_XMPP_INVITE_PORT  the invite landing page, default 5280
+#   HALCYON_XMPP_PUSH_TEST_PORT  TEST GRID ONLY: the stand-in push service's component listener, default 5276
+#
+# EVERY PASSWORD AND KEY IS A THROWAWAY FOR A TEST GRID, as in compose.yaml, and is in the repository. A real grid sets its own (secrets, not this file)
+# and gives the phone-facing listener a certificate. TEST GRID ONLY, also: HALCYON_BIND must stay 127.0.0.1 (set to 0.0.0.0 it publishes the PLAIN phone
+# listener and the invite page with these passwords); the bridge's database user is the grid's `halcyon` account with full DML (a real grid gives it the narrow grants of
+# docs/in-world-messaging.md 12.5: SELECT on mutelist and the two views, SELECT/INSERT/UPDATE/DELETE on im_links, nothing on users, agents or userfriends); and the server's
+# log carries the accounts' passwords once (CTL_ON_CREATE).
+
+x-ejabberd-image: &ejabberd-image
+  # ghcr.io/processone/ejabberd:26.09, image created 2026-09-29, release 2026-09-30 (GPL-2.0 with the OpenSSL exception); the newest release when this
+  # was written. Pinned by digest; an upgrade is its own change with the bridge's tests re-run.
+  image: ghcr.io/processone/ejabberd@sha256:ec5cf7bc85627fd9bde47309a34600d6c16895e9808807ec9ff57426f2508115
+
+x-offline-hook-secret: &offline-hook-secret ${HALCYON_OFFLINE_HOOK_SECRET:-halcyon-test-offline-hook-secret-0123456789}
+
+services:
+  # The grid's own valkey service (compose.yaml) with one more user, for the bridge. Everything else about it, including the default user's password, is as it is there; this
+  # repeats the base command because a command is replaced, not merged. The rules after `--user imbridge` are the whole of what the bridge may do (a test holds this list to
+  # ImBridgeValkeyAclTests, which tries the user against a real server): the keys halcyon:imrate:* and halcyon:probe:*, and GET SET SETEX PSETEX DEL UNLINK INCR EXPIRE PEXPIRE PEXPIREAT PTTL MGET, the
+  # transaction commands MULTI EXEC DISCARD, PING, TIME and the connection set-up the client library does (HELLO, ECHO, INFO, CLIENT ID, CLIENT SETNAME, CLIENT SETINFO). No KEYS, no CONFIG,
+  # no ACL, no scripting, no other namespace. The library's other set-up probes (CONFIG GET, CLUSTER, SUBSCRIBE, its tie-break key) are refused: they show in the server's ACL LOG and never stop start-up.
+  valkey:
+    command:
+      - "valkey-server"
+      - "--requirepass"
+      - "${HALCYON_VALKEY_PASSWORD:-halcyon-test-valkey}"
+      - "--protected-mode"
+      - "yes"
+      - "--maxmemory-policy"
+      - "noeviction"
+      - "--appendonly"
+      - "yes"
+      - "--user"
+      - "imbridge"
+      - ">${HALCYON_VALKEY_IMBRIDGE_PASSWORD:-halcyon-test-valkey-imbridge}"
+      - "on"
+      - "resetkeys"
+      - "~halcyon:imrate:*"
+      - "~halcyon:probe:*"
+      - "-@all"
+      - "+get"
+      - "+set"
+      - "+setex"
+      - "+psetex"
+      - "+del"
+      - "+unlink"
+      - "+incr"
+      - "+expire"
+      - "+pexpire"
+      - "+pexpireat"
+      - "+pttl"
+      - "+mget"
+      - "+multi"
+      - "+exec"
+      - "+discard"
+      - "+ping"
+      - "+time"
+      - "+client|setname"
+      - "+client|setinfo"
+      - "+client|id"
+      - "+hello"
+      - "+echo"
+      - "+info"
+
+  ejabberd:
+    <<: *ejabberd-image
+    hostname: ejabberd
+    restart: unless-stopped
+    sysctls:
+      net.ipv4.tcp_retries2: 5
+    # No cap_drop here: the Erlang VM of the image does not start without its default capabilities (erlexec: Error 1 executing beam.smp, measured).
+    security_opt:
+      - no-new-privileges:true
+    environment:
+      # The component's secret and the server's own domain macros (the file defines them with placeholders these override).
+      EJABBERD_MACRO_ADMIN: admin@im.test
+      EJABBERD_MACRO_COMPONENT_SECRET: ${HALCYON_XMPP_COMPONENT_SECRET:-halcyon-test-xmpp-component-secret}
+      # The three accounts, made once when the server first creates its database: an administrator (its password is in this server's log
+      # unless it is kept out of it), and the two one-command API accounts. To change a password later: ejabberdctl change_password.
+      REGISTER_ADMIN_PASSWORD: ${HALCYON_XMPP_ADMIN_PASSWORD:-halcyon-test-xmpp-admin-password}
+      CTL_ON_CREATE: register invites im.test ${HALCYON_XMPP_INVITES_PASSWORD:-halcyon-test-xmpp-invites-password} ; register cleanup im.test ${HALCYON_XMPP_CLEANUP_PASSWORD:-halcyon-test-xmpp-cleanup-password}
+    volumes:
+      - ./config/ejabberd/ejabberd.yml:/opt/ejabberd/conf/ejabberd.yml:ro
+      - ejabberd-data:/opt/ejabberd/database
+    ports:
+      # The phone's client port and the invite landing page, on the loopback address. TEST GRID ONLY (see the first lines of ejabberd.yml).
+      - "${HALCYON_BIND:-127.0.0.1}:${HALCYON_XMPP_PORT:-5222}:5222"
+      - "${HALCYON_BIND:-127.0.0.1}:${HALCYON_XMPP_INVITE_PORT:-5280}:5280"
+      # TEST GRID ONLY: the listener of the stand-in push service (see ejabberd.yml), so the container test can connect one. A real grid publishes nothing of the kind.
+      - "${HALCYON_BIND:-127.0.0.1}:${HALCYON_XMPP_PUSH_TEST_PORT:-5276}:5276"
+    healthcheck:
+      test: ["CMD", "/opt/ejabberd/bin/ejabberdctl", "status"]
+      interval: 5s
+      timeout: 10s
+      retries: 30
+      start_period: 30s
+    stop_grace_period: 30s
+
+  # The queue cleanup the server cannot do itself. Its account may call this one command and nothing else.
+  ejabberd-cleanup:
+    <<: *ejabberd-image
+    restart: unless-stopped
+    cap_drop:
+      - ALL
+    security_opt:
+      - no-new-privileges:true
+    read_only: true
+    # The image's own healthcheck asks a server inside this container how it is; there is none here (the loop below is the whole process).
+    healthcheck:
+      disable: true
+    environment:
+      CLEANUP_PASSWORD: ${HALCYON_XMPP_CLEANUP_PASSWORD:-halcyon-test-xmpp-cleanup-password}
+    entrypoint: ["sh", "-c"]
+    command:
+      - |
+        while true; do
+          curl -sf -u "cleanup@im.test:$$CLEANUP_PASSWORD" -X POST http://ejabberd:5281/api/delete_old_messages -H 'Content-Type: application/json' -d '{"days":14}' > /dev/null \
+            && echo "delete_old_messages 14: done" || echo "delete_old_messages 14: failed (the server is not ready, or the account is wrong)"
+          sleep 86400
+        done
+    depends_on:
+      ejabberd:
+        condition: service_healthy
+
+  imbridge:
+    network_mode: "service:net"
+    restart: unless-stopped
+    read_only: true
+    tmpfs:
+      - /tmp
+    cap_drop:
+      - ALL
+    security_opt:
+      - no-new-privileges:true
+    image: ${HALCYON_REGISTRY:-ghcr.io/halcyongrid}/halcyon-imbridge:${HALCYON_TAG:-dev}
+    # Every secret is a SECRET: from the environment (or a file a _file key names), never from imbridge.toml. The token and the offline secret are
+    # published throwaways that pass the strict checks; a real grid sets its own (docs/service-host.md, docs/in-world-messaging.md).
+    environment:
+      HALCYON__METRICS__OTLP_ENDPOINT: ${HALCYON_METRICS_ENDPOINT-http://prometheus:9090/api/v1/otlp}
+      HALCYON__IMBRIDGE__TOKEN: ${HALCYON_IMBRIDGE_TOKEN:-halcyon-test-imbridge-token}
+      HALCYON__IMBRIDGE__ALLOW_TEST_TOKEN: ${HALCYON_ALLOW_TEST_TOKENS:-false}
+      HALCYON__IMBRIDGE__BEHIND_TLS_PROXY: "true"
+      HALCYON__IMBRIDGE__CORE_CONNECTION_STRING: Server=mysql;Port=3306;Database=halcyon;User ID=halcyon;Password=${HALCYON_DB_PASSWORD:-halcyon-test-db};Pooling=True;Min Pool Size=0;
+      HALCYON__IMBRIDGE__OFFLINE_SECRET: *offline-hook-secret
+      # The grid key (a test default here, like every other key of this grid): the bridge sends it as the Authorization header of its grid_instant_message calls, which a region refuses without it.
+      HALCYON__IMBRIDGE__GRID_KEY: ${HALCYON_GRID_KEY:-halcyon-test-grid-key}
+      HALCYON__IMBRIDGE__SERVICE_AVATAR_ID: ${HALCYON_SERVICE_AVATAR_ID:-6f0d3b1c-3a52-4e0e-9a41-0b8c3f1d2e77}
+      HALCYON__IMBRIDGE__XMPP_DOMAIN: im.test
+      HALCYON__IMBRIDGE__XMPP_SERVER_HOST: ejabberd
+      HALCYON__IMBRIDGE__XMPP_COMPONENT_SECRET: ${HALCYON_XMPP_COMPONENT_SECRET:-halcyon-test-xmpp-component-secret}
+      HALCYON__IMBRIDGE__XMPP_ADMIN_API_URL: http://ejabberd:5281
+      HALCYON__IMBRIDGE__XMPP_ADMIN_USER: invites@im.test
+      HALCYON__IMBRIDGE__XMPP_ADMIN_PASSWORD: ${HALCYON_XMPP_INVITES_PASSWORD:-halcyon-test-xmpp-invites-password}
+      # The processes of the grid share one network namespace (the `net` container): the user server and the grid server are on 127.0.0.1, which the user
+      # server trusts (trustednetworks.txt).
+      # How often the stream pings the server's domain (seconds; 0, off, is the default): ONLY FOR ONE COPY of the bridge (the server routes the answer to one of the
+      # connected copies at random, so with several each drops healthy connections). The container test sets 3 for its one copy.
+      HALCYON__IMBRIDGE__PING_INTERVAL_SECONDS: ${HALCYON_IMBRIDGE_PING_SECONDS:-0}
+      # How often this copy asks which friends of linked residents are online and tells the phones what changed (seconds; 0 is off).
+      HALCYON__IMBRIDGE__PRESENCE_POLL_SECONDS: ${HALCYON_IMBRIDGE_PRESENCE_POLL_SECONDS:-30}
+      # The rate counters are kept in the grid's shared store (the valkey service), so one bound holds however many copies of the bridge run. Left out, they are kept in each
+      # copy's memory and the bound is the limit times the number of copies (docs/in-world-messaging.md). THE BRIDGE CONNECTS AS ITS OWN VALKEY USER, `imbridge`, which the
+      # valkey service below creates: it can touch only the keys halcyon:imrate:* and the library's start-up probe keys, and only the few commands the counters use. It must
+      # NEVER use the default user's password: that user can read and write the admin API's tokens (halcyon:token*), and a bridge that holds it can mint one. A real grid gives
+      # the user its own password (a secret) and a connection_file.
+      HALCYON__SHAREDSTORE__CONNECTION: valkey:6379,user=imbridge,password=${HALCYON_VALKEY_IMBRIDGE_PASSWORD:-halcyon-test-valkey-imbridge}
+      HALCYON__IMBRIDGE__USER_SERVER_URL: http://127.0.0.1:8002
+      HALCYON__IMBRIDGE__GRID_SERVER_URL: http://127.0.0.1:8001
+    volumes:
+      - ./config/imbridge/imbridge.toml:/config/imbridge.toml:ro
+    healthcheck:
+      interval: 5s
+    stop_grace_period: 30s
+    depends_on:
+      net:
+        condition: service_started
+      db-init-core:
+        condition: service_completed_successfully
+      valkey:
+        condition: service_healthy
+
+  # The built-in offline message service is not part of a grid with the bridge (they are exclusive, ADR messaging/0001 amendment 5). A service in a profile that nothing
+  # enables is not started and is not in `docker compose config`. Do not enable the profile: a region cannot use the
+  # service and the bridge's OfflineMessageURL together (it would turn its offline module off), and a test holds this overlay to it.
+  offlinemessages:
+    profiles: ["exclusive-with-imbridge-never-enable"]
+
+  # The regions send their offline IMs to the bridge, not to the offline message service (a region cannot use both: they are exclusive). Nothing waits for the bridge: a
+  # region whose offline URL is not answering tells the sender "Message not saved" and carries on.
+  region-a:
+    environment: &bridge-region-environment
+      HALCYON__MESSAGING__OFFLINEMESSAGESERVICE: ""
+      HALCYON__MESSAGING__OFFLINEMESSAGETOKEN: ""
+      HALCYON__MESSAGING__OFFLINEMESSAGEURL: http://127.0.0.1:8011/offline-hook/${HALCYON_OFFLINE_HOOK_SECRET:-halcyon-test-offline-hook-secret-0123456789}
+  region-b:
+    environment: *bridge-region-environment
+
+  # The map lab's regions (handoff brief 107) are regions of the grid like the two above.
+  region-lab-01:
+    environment: *bridge-region-environment
+  region-lab-02:
+    environment: *bridge-region-environment
+  region-lab-03:
+    environment: *bridge-region-environment
+  region-lab-04:
+    environment: *bridge-region-environment
+  region-lab-05:
+    environment: *bridge-region-environment
+  region-lab-06:
+    environment: *bridge-region-environment
+  region-lab-09:
+    environment: *bridge-region-environment
+  region-lab-0a:
+    environment: *bridge-region-environment
+  region-lab-0b:
+    environment: *bridge-region-environment
+  region-lab-07:
+    environment: *bridge-region-environment
+  region-lab-08:
+    environment: *bridge-region-environment
+
+volumes:
+  ejabberd-data:

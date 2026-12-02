@@ -1,0 +1,365 @@
+== diagnostics
+== assembly
+.globals 0
+.statedef default
+halt
+.def f0: args=0, locals=2
+iconst 3
+store 0
+iconst 3
+store 1
+load 0
+load 1
+iadd
+store 0
+load 0
+scast
+syscall llOwnerSay()
+ret
+.def f1: args=0, locals=2
+iconst 3
+store 0
+fconst 2.5
+store 1
+scast
+syscall llOwnerSay()
+ret
+.def f2: args=0, locals=2
+iconst 3
+store 0
+iconst 1
+fconst 2.0
+sconst "x"
+buildlist 3
+store 1
+scast
+syscall llOwnerSay()
+ret
+.def f3: args=0, locals=2
+fconst 2.5
+store 0
+iconst 3
+store 1
+load 0
+load 1
+fcast
+fadd
+store 0
+load 0
+scast
+syscall llOwnerSay()
+ret
+.def f4: args=0, locals=2
+fconst 2.5
+store 0
+fconst 2.5
+store 1
+load 0
+load 1
+fadd
+store 0
+load 0
+scast
+syscall llOwnerSay()
+ret
+.def f5: args=0, locals=2
+fconst 2.5
+store 0
+iconst 1
+fconst 2.0
+sconst "x"
+buildlist 3
+store 1
+scast
+syscall llOwnerSay()
+ret
+.def f6: args=0, locals=2
+sconst "s"
+store 0
+sconst "s"
+store 1
+load 0
+load 1
+sconcat
+store 0
+load 0
+scast
+syscall llOwnerSay()
+ret
+.def f7: args=0, locals=2
+sconst "s"
+store 0
+iconst 1
+fconst 2.0
+sconst "x"
+buildlist 3
+store 1
+scast
+syscall llOwnerSay()
+ret
+.def f8: args=0, locals=2
+sconst "00000000-0000-0000-0000-000000000001"
+store 0
+iconst 1
+fconst 2.0
+sconst "x"
+buildlist 3
+store 1
+scast
+syscall llOwnerSay()
+ret
+.def f9: args=0, locals=2
+vconst <1.0,2.0,3.0>
+store 0
+vconst <1.0,2.0,3.0>
+store 1
+load 0
+load 1
+vadd
+store 0
+load 0
+scast
+syscall llOwnerSay()
+ret
+.def f10: args=0, locals=2
+vconst <1.0,2.0,3.0>
+store 0
+iconst 1
+fconst 2.0
+sconst "x"
+buildlist 3
+store 1
+scast
+syscall llOwnerSay()
+ret
+.def f11: args=0, locals=2
+rconst <0.0,0.0,0.0,1.0>
+store 0
+rconst <0.0,0.0,0.0,1.0>
+store 1
+load 0
+load 1
+radd
+store 0
+load 0
+scast
+syscall llOwnerSay()
+ret
+.def f12: args=0, locals=2
+rconst <0.0,0.0,0.0,1.0>
+store 0
+iconst 1
+fconst 2.0
+sconst "x"
+buildlist 3
+store 1
+scast
+syscall llOwnerSay()
+ret
+.def f13: args=0, locals=2
+iconst 1
+fconst 2.0
+sconst "x"
+buildlist 3
+store 0
+iconst 3
+store 1
+load 0
+load 1
+list.append
+store 0
+load 0
+scast
+syscall llOwnerSay()
+ret
+.def f14: args=0, locals=2
+iconst 1
+fconst 2.0
+sconst "x"
+buildlist 3
+store 0
+fconst 2.5
+store 1
+load 0
+load 1
+list.append
+store 0
+load 0
+scast
+syscall llOwnerSay()
+ret
+.def f15: args=0, locals=2
+iconst 1
+fconst 2.0
+sconst "x"
+buildlist 3
+store 0
+sconst "s"
+store 1
+load 0
+load 1
+list.append
+store 0
+load 0
+scast
+syscall llOwnerSay()
+ret
+.def f16: args=0, locals=2
+iconst 1
+fconst 2.0
+sconst "x"
+buildlist 3
+store 0
+sconst "00000000-0000-0000-0000-000000000001"
+store 1
+load 0
+load 1
+list.append
+list.key -1
+store 0
+load 0
+scast
+syscall llOwnerSay()
+ret
+.def f17: args=0, locals=2
+iconst 1
+fconst 2.0
+sconst "x"
+buildlist 3
+store 0
+vconst <1.0,2.0,3.0>
+store 1
+load 0
+load 1
+list.append
+store 0
+load 0
+scast
+syscall llOwnerSay()
+ret
+.def f18: args=0, locals=2
+iconst 1
+fconst 2.0
+sconst "x"
+buildlist 3
+store 0
+rconst <0.0,0.0,0.0,1.0>
+store 1
+load 0
+load 1
+list.append
+store 0
+load 0
+scast
+syscall llOwnerSay()
+ret
+.def f19: args=0, locals=2
+iconst 1
+fconst 2.0
+sconst "x"
+buildlist 3
+store 0
+iconst 1
+fconst 2.0
+sconst "x"
+buildlist 3
+store 1
+load 0
+load 1
+list.append
+store 0
+load 0
+scast
+syscall llOwnerSay()
+ret
+.evt default/state_entry: args=0, locals=0
+call f0()
+call f1()
+call f2()
+call f3()
+call f4()
+call f5()
+call f6()
+call f7()
+call f8()
+call f9()
+call f10()
+call f11()
+call f12()
+call f13()
+call f14()
+call f15()
+call f16()
+call f17()
+call f18()
+call f19()
+ret
+== script
+version 1
+globals 0
+const 0 function name=f0 args=0 locals=2 address=1
+const 1 function name=f1 args=0 locals=2 address=49
+const 2 float 2.5(40200000)
+const 3 function name=f2 args=0 locals=2 address=76
+const 4 float 2(40000000)
+const 5 string "x"
+const 6 function name=f3 args=0 locals=2 address=118
+const 7 function name=f4 args=0 locals=2 address=167
+const 8 function name=f5 args=0 locals=2 address=215
+const 9 function name=f6 args=0 locals=2 address=257
+const 10 string "s"
+const 11 function name=f7 args=0 locals=2 address=305
+const 12 function name=f8 args=0 locals=2 address=347
+const 13 string "00000000-0000-0000-0000-000000000001"
+const 14 function name=f9 args=0 locals=2 address=389
+const 15 vector 1(3f800000) 2(40000000) 3(40400000)
+const 16 function name=f10 args=0 locals=2 address=437
+const 17 function name=f11 args=0 locals=2 address=479
+const 18 rotation 0(00000000) 0(00000000) 0(00000000) 1(3f800000)
+const 19 function name=f12 args=0 locals=2 address=527
+const 20 function name=f13 args=0 locals=2 address=569
+const 21 function name=f14 args=0 locals=2 address=632
+const 22 function name=f15 args=0 locals=2 address=695
+const 23 function name=f16 args=0 locals=2 address=758
+const 24 function name=f17 args=0 locals=2 address=826
+const 25 function name=f18 args=0 locals=2 address=889
+const 26 function name=f19 args=0 locals=2 address=952
+event state=0 name=state_entry type=29 args=0 locals=0 address=1030
+bytecode 1131
+  5f0900000003030000000009000000030300000001010000000001000000010f
+  03000000000100000000625e000001215d090000000303000000000a00000002
+  0300000001625e000001215d0900000003030000000009000000010a00000004
+  0b0000000568000000030300000001625e000001215d0a000000020300000000
+  0900000003030000000101000000000100000001613b03000000000100000000
+  625e000001215d0a0000000203000000000a0000000203000000010100000000
+  01000000013b03000000000100000000625e000001215d0a0000000203000000
+  0009000000010a000000040b0000000568000000030300000001625e00000121
+  5d0b0000000a03000000000b0000000a0300000001010000000001000000014c
+  03000000000100000000625e000001215d0b0000000a03000000000900000001
+  0a000000040b0000000568000000030300000001625e000001215d0b0000000d
+  030000000009000000010a000000040b0000000568000000030300000001625e
+  000001215d0c0000000f03000000000c0000000f030000000101000000000100
+  0000014603000000000100000000625e000001215d0c0000000f030000000009
+  000000010a000000040b0000000568000000030300000001625e000001215d0d
+  0000001203000000000d000000120300000001010000000001000000014f0300
+  0000000100000000625e000001215d0d00000012030000000009000000010a00
+  0000040b0000000568000000030300000001625e000001215d09000000010a00
+  0000040b00000005680000000303000000000900000003030000000101000000
+  0001000000015a03000000000100000000625e000001215d09000000010a0000
+  00040b00000005680000000303000000000a0000000203000000010100000000
+  01000000015a03000000000100000000625e000001215d09000000010a000000
+  040b00000005680000000303000000000b0000000a0300000001010000000001
+  000000015a03000000000100000000625e000001215d09000000010a00000004
+  0b00000005680000000303000000000b0000000d030000000101000000000100
+  0000015a84ffffffff03000000000100000000625e000001215d09000000010a
+  000000040b00000005680000000303000000000c0000000f0300000001010000
+  000001000000015a03000000000100000000625e000001215d09000000010a00
+  0000040b00000005680000000303000000000d00000012030000000101000000
+  0001000000015a03000000000100000000625e000001215d09000000010a0000
+  00040b000000056800000003030000000009000000010a000000040b00000005
+  68000000030300000001010000000001000000015a0300000000010000000062
+  5e000001215d5c000000005c000000015c000000035c000000065c000000075c
+  000000085c000000095c0000000b5c0000000c5c0000000e5c000000105c0000
+  00115c000000135c000000145c000000155c000000165c000000175c00000018
+  5c000000195c0000001a5d
+protobuf 1531 sha256 aab02c5048cb1d2a524c4d1f035e7879b7fb2765ca04b7cde8b1a66979d751e9

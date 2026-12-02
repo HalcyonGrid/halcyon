@@ -1,0 +1,4 @@
+== diagnostics
+error "line 7:50 Type mismatch, strings can not be compared with < or >"
+== script
+none

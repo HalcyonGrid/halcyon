@@ -1,0 +1,135 @@
+== diagnostics
+== assembly
+.globals 6
+.statedef default
+iconst 3
+gstore 0
+iconst 3
+gstore 1
+fconst 2.5
+gstore 2
+fconst 2.5
+gstore 3
+vconst <1.0,2.0,3.0>
+gstore 4
+rconst <0.0,0.0,0.0,1.0>
+gstore 5
+halt
+.def f0: args=0, locals=1
+iconst 3
+store 0
+gload 0
+load 0
+isub
+gstore 0
+gload 0
+load 0
+isub
+gstore 0
+gload 0
+scast
+syscall llOwnerSay()
+ret
+.def f1: args=0, locals=1
+fconst 2.5
+store 0
+scast
+syscall llOwnerSay()
+ret
+.def f2: args=0, locals=1
+iconst 3
+store 0
+gload 2
+load 0
+fcast
+fsub
+gstore 2
+gload 2
+load 0
+fcast
+fsub
+gstore 2
+gload 2
+scast
+syscall llOwnerSay()
+ret
+.def f3: args=0, locals=1
+fconst 2.5
+store 0
+gload 3
+load 0
+fsub
+gstore 3
+gload 3
+load 0
+fsub
+gstore 3
+gload 3
+scast
+syscall llOwnerSay()
+ret
+.def f4: args=0, locals=1
+vconst <1.0,2.0,3.0>
+store 0
+gload 4
+load 0
+vsub
+gstore 4
+gload 4
+load 0
+vsub
+gstore 4
+gload 4
+scast
+syscall llOwnerSay()
+ret
+.def f5: args=0, locals=1
+rconst <0.0,0.0,0.0,1.0>
+store 0
+gload 5
+load 0
+rsub
+gstore 5
+gload 5
+load 0
+rsub
+gstore 5
+gload 5
+scast
+syscall llOwnerSay()
+ret
+.evt default/state_entry: args=0, locals=0
+call f0()
+call f1()
+call f2()
+call f3()
+call f4()
+call f5()
+ret
+== script
+version 1
+globals 6
+const 0 float 2.5(40200000)
+const 1 vector 1(3f800000) 2(40000000) 3(40400000)
+const 2 rotation 0(00000000) 0(00000000) 0(00000000) 1(3f800000)
+const 3 function name=f0 args=0 locals=1 address=61
+const 4 function name=f1 args=0 locals=1 address=115
+const 5 function name=f2 args=0 locals=1 address=132
+const 6 function name=f3 args=0 locals=1 address=188
+const 7 function name=f4 args=0 locals=1 address=242
+const 8 function name=f5 args=0 locals=1 address=296
+event state=0 name=state_entry type=29 args=0 locals=0 address=350
+bytecode 381
+  09000000030700000000090000000307000000010a0000000007000000020a00
+  00000007000000030c0000000107000000040d0000000207000000055f090000
+  0003030000000005000000000100000000100700000000050000000001000000
+  001007000000000500000000625e000001215d0a000000000300000000625e00
+  0001215d0900000003030000000005000000020100000000613c070000000205
+  000000020100000000613c07000000020500000002625e000001215d0a000000
+  000300000000050000000301000000003c070000000305000000030100000000
+  3c07000000030500000003625e000001215d0c00000001030000000005000000
+  0401000000004707000000040500000004010000000047070000000405000000
+  04625e000001215d0d0000000203000000000500000005010000000050070000
+  0005050000000501000000005007000000050500000005625e000001215d5c00
+  0000035c000000045c000000055c000000065c000000075c000000085d
+protobuf 536 sha256 63dd3d73c7cd125620c2690f57092b91d82f1246662a9d458c23348aa1fe6673

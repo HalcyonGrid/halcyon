@@ -1,0 +1,1 @@
+default{state_entry(){integer a=1;a+=2;llOwnerSay((string)(a*-1));if(a>1)state s;}}state s{timer(){}}

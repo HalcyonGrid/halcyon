@@ -1,0 +1,16 @@
+== diagnostics
+== assembly
+.globals 0
+.statedef default
+halt
+.evt default/state_entry: args=0, locals=1
+iconst 1
+store 0
+ret
+== script
+version 1
+globals 0
+event state=0 name=state_entry type=29 args=0 locals=1 address=1
+bytecode 12
+  5f090000000103000000005d
+protobuf 39 sha256 0a7a8ca3341cfd1804a6beea649f8da69396b3abe8b23149da5910aa9455f979

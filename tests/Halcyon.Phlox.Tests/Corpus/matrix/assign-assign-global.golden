@@ -1,0 +1,197 @@
+== diagnostics
+== assembly
+.globals 10
+.statedef default
+iconst 3
+gstore 0
+fconst 2.5
+gstore 1
+fconst 2.5
+gstore 2
+sconst "s"
+gstore 3
+sconst "s"
+gstore 4
+sconst "00000000-0000-0000-0000-000000000001"
+gstore 5
+sconst "00000000-0000-0000-0000-000000000001"
+gstore 6
+vconst <1.0,2.0,3.0>
+gstore 7
+rconst <0.0,0.0,0.0,1.0>
+gstore 8
+iconst 1
+fconst 2.0
+sconst "x"
+buildlist 3
+gstore 9
+halt
+.def f0: args=0, locals=1
+iconst 3
+store 0
+load 0
+gstore 0
+load 0
+gstore 0
+gload 0
+scast
+syscall llOwnerSay()
+ret
+.def f1: args=0, locals=1
+iconst 3
+store 0
+load 0
+fcast
+gstore 1
+load 0
+fcast
+gstore 1
+gload 1
+scast
+syscall llOwnerSay()
+ret
+.def f2: args=0, locals=1
+fconst 2.5
+store 0
+load 0
+gstore 2
+load 0
+gstore 2
+gload 2
+scast
+syscall llOwnerSay()
+ret
+.def f3: args=0, locals=1
+sconst "s"
+store 0
+load 0
+gstore 3
+load 0
+gstore 3
+gload 3
+scast
+syscall llOwnerSay()
+ret
+.def f4: args=0, locals=1
+sconst "00000000-0000-0000-0000-000000000001"
+store 0
+load 0
+gstore 4
+load 0
+gstore 4
+gload 4
+scast
+syscall llOwnerSay()
+ret
+.def f5: args=0, locals=1
+sconst "s"
+store 0
+load 0
+gstore 5
+load 0
+gstore 5
+gload 5
+scast
+syscall llOwnerSay()
+ret
+.def f6: args=0, locals=1
+sconst "00000000-0000-0000-0000-000000000001"
+store 0
+load 0
+gstore 6
+load 0
+gstore 6
+gload 6
+scast
+syscall llOwnerSay()
+ret
+.def f7: args=0, locals=1
+vconst <1.0,2.0,3.0>
+store 0
+load 0
+gstore 7
+load 0
+gstore 7
+gload 7
+scast
+syscall llOwnerSay()
+ret
+.def f8: args=0, locals=1
+rconst <0.0,0.0,0.0,1.0>
+store 0
+load 0
+gstore 8
+load 0
+gstore 8
+gload 8
+scast
+syscall llOwnerSay()
+ret
+.def f9: args=0, locals=1
+iconst 1
+fconst 2.0
+sconst "x"
+buildlist 3
+store 0
+load 0
+gstore 9
+load 0
+gstore 9
+gload 9
+scast
+syscall llOwnerSay()
+ret
+.evt default/state_entry: args=0, locals=0
+call f0()
+call f1()
+call f2()
+call f3()
+call f4()
+call f5()
+call f6()
+call f7()
+call f8()
+call f9()
+ret
+== script
+version 1
+globals 10
+const 0 float 2.5(40200000)
+const 1 string "s"
+const 2 string "00000000-0000-0000-0000-000000000001"
+const 3 vector 1(3f800000) 2(40000000) 3(40400000)
+const 4 rotation 0(00000000) 0(00000000) 0(00000000) 1(3f800000)
+const 5 float 2(40000000)
+const 6 string "x"
+const 7 function name=f0 args=0 locals=1 address=116
+const 8 function name=f1 args=0 locals=1 address=158
+const 9 function name=f2 args=0 locals=1 address=202
+const 10 function name=f3 args=0 locals=1 address=244
+const 11 function name=f4 args=0 locals=1 address=286
+const 12 function name=f5 args=0 locals=1 address=328
+const 13 function name=f6 args=0 locals=1 address=370
+const 14 function name=f7 args=0 locals=1 address=412
+const 15 function name=f8 args=0 locals=1 address=454
+const 16 function name=f9 args=0 locals=1 address=496
+event state=0 name=state_entry type=29 args=0 locals=0 address=553
+bytecode 604
+  090000000307000000000a0000000007000000010a0000000007000000020b00
+  00000107000000030b0000000107000000040b0000000207000000050b000000
+  0207000000060c0000000307000000070d00000004070000000809000000010a
+  000000050b00000006680000000307000000095f090000000303000000000100
+  0000000700000000010000000007000000000500000000625e000001215d0900
+  0000030300000000010000000061070000000101000000006107000000010500
+  000001625e000001215d0a000000000300000000010000000007000000020100
+  00000007000000020500000002625e000001215d0b0000000103000000000100
+  0000000700000003010000000007000000030500000003625e000001215d0b00
+  0000020300000000010000000007000000040100000000070000000405000000
+  04625e000001215d0b0000000103000000000100000000070000000501000000
+  0007000000050500000005625e000001215d0b00000002030000000001000000
+  000700000006010000000007000000060500000006625e000001215d0c000000
+  0303000000000100000000070000000701000000000700000007050000000762
+  5e000001215d0d00000004030000000001000000000700000008010000000007
+  000000080500000008625e000001215d09000000010a000000050b0000000668
+  0000000303000000000100000000070000000901000000000700000009050000
+  0009625e000001215d5c000000075c000000085c000000095c0000000a5c0000
+  000b5c0000000c5c0000000d5c0000000e5c0000000f5c000000105d
+protobuf 869 sha256 698c36fef591c5d162d1f052663b331b4ff5331aa5b1b9db07949c6e641621f0

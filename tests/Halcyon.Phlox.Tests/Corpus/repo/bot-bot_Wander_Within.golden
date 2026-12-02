@@ -1,0 +1,209 @@
+== diagnostics
+== assembly
+.globals 1
+.statedef default
+kinit.g 0
+halt
+.evt default/state_entry: args=0, locals=4
+sconst "Test"
+sconst "Bot"
+sconst ""
+syscall llGetPos()
+iconst 0
+syscall botCreateBot()
+gstore 0
+syscall llGetPos()
+store 0
+iconst 10
+fcast
+store 1
+iconst 10
+fcast
+store 2
+iconst 1
+iconst 1
+iconst 2
+iconst 1
+buildlist 4
+store 3
+gload 0
+load 0
+load 1
+load 2
+load 3
+syscall botWanderWithin()
+ret
+.evt default/touch_start: args=1, locals=0
+gload 0
+syscall botStopMovement()
+ret
+.evt default/bot_update: args=3, locals=10
+load 1
+iconst 1
+ieq
+brf if_else_9
+load 2
+iconst 0
+syscall llList2Vector()
+store 3
+iconst 0
+sconst "Move completed - Bot position: "
+load 3
+scast
+sconcat
+syscall llSay()
+jmp if_end_8
+if_else_9:
+load 1
+iconst 2
+ieq
+brf if_else_7
+load 2
+iconst 0
+syscall llList2Integer()
+store 4
+load 2
+iconst 1
+syscall llList2Vector()
+store 5
+iconst 0
+sconst "Move to next node "
+load 4
+scast
+sconcat
+sconst " completed - Bot position: "
+sconcat
+load 5
+scast
+sconcat
+syscall llSay()
+jmp if_end_6
+if_else_7:
+load 1
+iconst 3
+ieq
+brf if_else_5
+load 2
+iconst 0
+syscall llList2Integer()
+store 6
+load 2
+iconst 1
+syscall llList2Vector()
+store 7
+iconst 0
+sconst "Move to next node "
+load 6
+scast
+sconcat
+sconst " failed, teleporting to next node - Bot position: "
+sconcat
+load 7
+scast
+sconcat
+syscall llSay()
+jmp if_end_4
+if_else_5:
+load 1
+iconst 3
+ieq
+brf if_else_3
+load 2
+iconst 0
+syscall llList2Integer()
+store 8
+load 2
+iconst 1
+syscall llList2Vector()
+store 9
+iconst 0
+sconst "Move to next node "
+load 8
+scast
+sconcat
+sconst " failed, teleporting to next node - Bot position: "
+sconcat
+load 9
+scast
+sconcat
+syscall llSay()
+jmp if_end_2
+if_else_3:
+load 1
+iconst 4
+ieq
+brf if_else_1
+load 2
+iconst 0
+syscall llList2Vector()
+store 10
+load 2
+iconst 1
+syscall llList2Float()
+store 11
+load 2
+iconst 2
+syscall llList2Vector()
+store 12
+iconst 0
+sconst "Lost avatar at "
+load 10
+scast
+sconcat
+sconst ", avatar is "
+sconcat
+load 11
+scast
+sconcat
+sconst "m away - Bot position: "
+sconcat
+load 12
+scast
+sconcat
+syscall llSay()
+jmp if_end_0
+if_else_1:
+if_end_0:
+if_end_2:
+if_end_4:
+if_end_6:
+if_end_8:
+ret
+== script
+version 1
+globals 1
+const 0 string "Test"
+const 1 string "Bot"
+const 2 string ""
+const 3 string "Move completed - Bot position: "
+const 4 string "Move to next node "
+const 5 string " completed - Bot position: "
+const 6 string " failed, teleporting to next node - Bot position: "
+const 7 string "Lost avatar at "
+const 8 string ", avatar is "
+const 9 string "m away - Bot position: "
+event state=0 name=state_entry type=29 args=0 locals=4 address=6
+event state=0 name=touch_start type=33 args=1 locals=0 address=134
+event state=0 name=bot_update type=35 args=3 locals=10 address=145
+bytecode 626
+  81000000005f0b000000000b000000010b000000025e0000003b09000000005e
+  000001ac07000000005e0000003b0300000000090000000a6103000000010900
+  00000a6103000000020900000001090000000109000000020900000001680000
+  0004030000000305000000000100000000010000000101000000020100000003
+  5e000001db5d05000000005e000001c95d01000000010900000001396b000000
+  d0010000000209000000005e000000be030000000309000000000b0000000301
+  00000003624c5e000000175b0000027101000000010900000002396b00000130
+  010000000209000000005e000000ba0300000004010000000209000000015e00
+  0000be030000000509000000000b000000040100000004624c0b000000054c01
+  00000005624c5e000000175b0000027101000000010900000003396b00000190
+  010000000209000000005e000000ba0300000006010000000209000000015e00
+  0000be030000000709000000000b000000040100000006624c0b000000064c01
+  00000007624c5e000000175b0000027101000000010900000003396b000001f0
+  010000000209000000005e000000ba0300000008010000000209000000015e00
+  0000be030000000909000000000b000000040100000008624c0b000000064c01
+  00000009624c5e000000175b0000027101000000010900000004396b00000271
+  010000000209000000005e000000be030000000a010000000209000000015e00
+  0000bb030000000b010000000209000000025e000000be030000000c09000000
+  000b00000007010000000a624c0b000000084c010000000b624c0b000000094c
+  010000000c624c5e000000175b000002715d
+protobuf 924 sha256 227b76cd106f1dfb040c79b6abcf318af83dfde39f1f17a8476d50932511baae

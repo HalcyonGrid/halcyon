@@ -1,0 +1,46 @@
+== diagnostics
+== assembly
+.globals 1
+.statedef default
+iinit.g 0
+halt
+.evt default/touch_start: args=1, locals=0
+gload 0
+ilnot
+gstore 0
+gload 0
+syscall llAllowInventoryDrop()
+sconst "llAllowInventoryDrop == "
+sconst "FALSE"
+sconst "TRUE"
+buildlist 2
+gload 0
+syscall llList2String()
+sconcat
+syscall llOwnerSay()
+ret
+.evt default/changed: args=1, locals=0
+load 0
+iconst 64
+iband
+brf if_else_1
+sconst "The inventory has changed as a result of a user without mod permissions dropping an item on the prim and it being allowed by the script."
+syscall llOwnerSay()
+jmp if_end_0
+if_else_1:
+if_end_0:
+ret
+== script
+version 1
+globals 1
+const 0 string "llAllowInventoryDrop == "
+const 1 string "FALSE"
+const 2 string "TRUE"
+const 3 string "The inventory has changed as a result of a user without mod permissions dropping an item on the prim and it being allowed by the script."
+event state=0 name=touch_start type=33 args=1 locals=0 address=6
+event state=0 name=changed type=4 args=1 locals=0 address=64
+bytecode 96
+  74000000005f050000000032070000000005000000005e000000b00b00000000
+  0b000000010b00000002680000000205000000005e000000bc4c5e000001215d
+  01000000000900000040156b0000005f0b000000035e000001215b0000005f5d
+protobuf 329 sha256 4535d5c803ea4b338a1d9fe5fdff7b08d41073e2b8043b38b51e35095f7ff943

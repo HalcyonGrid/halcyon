@@ -1,0 +1,44 @@
+{
+  "date": "2026-11-12",
+  "source_commit": "40a9c999cc023d5e325ed09801d04dc69c18d0b1",
+  "image": "mono@sha256:34d816779b1248b5cfd095770b64ecbaf1798e2aca693a91c11a018dce9c7ad5",
+  "build": "Release/x64; five projects succeeded; MSB3245 unresolved unused nunit.framework reference in Chattel",
+  "test_runner": "NUnit.ConsoleRunner 3.10.0",
+  "test_user": "nobody",
+  "summary": {
+    "id": "2",
+    "testcasecount": "420",
+    "result": "Failed",
+    "total": "420",
+    "passed": "419",
+    "failed": "1",
+    "inconclusive": "0",
+    "skipped": "0",
+    "asserts": "440",
+    "engine-version": "3.10.0.0",
+    "clr-version": "4.0.30319.42000",
+    "start-time": "2026-11-12 22:25:25Z",
+    "end-time": "2026-11-12 22:25:28Z",
+    "duration": "2.793503"
+  },
+  "failed_tests": [
+    {
+      "name": "ChattelTests.TestAssetStorageSimpleFolderTree.TestAssetStorageSimpleFolderTree_Purge_Unknown_AssetNotFoundException",
+      "message": "  Expected: <Chattel.AssetNotFoundException>\n  But was:  null\n"
+    }
+  ],
+  "assemblies": [
+    {
+      "name": "ChattelTests.dll",
+      "total": "239",
+      "passed": "238",
+      "failed": "1"
+    },
+    {
+      "name": "Chattel-AssetToolsTests.dll",
+      "total": "181",
+      "passed": "181",
+      "failed": "0"
+    }
+  ]
+}

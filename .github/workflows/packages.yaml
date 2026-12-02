@@ -1,0 +1,92 @@
+name: Packages
+
+# Publishes one of the libraries this repository ships to NuGet (ADR 0026) when its tag is
+# pushed: whip-client/v2.0.0 for Halcyon.Whip.Client, chattel/v3.0.0 for Chattel and
+# Chattel-AssetTools. Publish the WHIP client first: Chattel depends on it.
+#
+# The version in the tag must equal VersionPrefix in the package's project file, so the
+# committed source and the published package agree. Packages are attached to a draft GitHub
+# release and pushed to NuGet with trusted publishing (or an API key; see
+# docs/chattel/releasing.md).
+
+on:
+  push:
+    tags:
+      - "whip-client/v*.*.*"
+      - "chattel/v*.*.*"
+
+permissions:
+  contents: read
+
+jobs:
+  release:
+    if: github.repository == 'HalcyonGrid/halcyon'
+    timeout-minutes: 30
+    runs-on: ubuntu-latest
+    environment: nuget
+    permissions:
+      contents: write
+      id-token: write
+
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - uses: jdx/mise-action@v2
+
+      - name: Select the package and check the version
+        shell: bash
+        run: |
+          name="${GITHUB_REF_NAME%%/v*}"
+          version="${GITHUB_REF_NAME#*/v}"
+          [[ "$version" =~ ^[0-9]+\.[0-9]+\.[0-9]+(-[0-9A-Za-z.-]+)?$ ]] || { echo "bad version $version"; exit 1; }
+          case "$name" in
+            whip-client) projects="src/Halcyon.Whip.Client/Halcyon.Whip.Client.csproj"; title="Halcyon.Whip.Client" ;;
+            chattel)     projects="src/Chattel/Chattel.csproj src/Chattel-AssetTools/Chattel-AssetTools.csproj"; title="Chattel" ;;
+            *) echo "unknown package $name"; exit 1 ;;
+          esac
+          for p in $projects; do
+            declared=$(mise exec -- dotnet msbuild "$p" -getProperty:VersionPrefix)
+            [[ "$declared" == "$version" ]] || { echo "$p declares $declared, tag says $version"; exit 1; }
+          done
+          { echo "PACKAGE_PROJECTS=$projects"; echo "PACKAGE_TITLE=$title"; echo "PACKAGE_VERSION=$version"; } >> "$GITHUB_ENV"
+
+      - run: mise run build:release
+      - run: mise run test
+      - run: mise run test:integration
+
+      - name: Pack
+        shell: bash
+        run: |
+          for p in $PACKAGE_PROJECTS; do
+            mise exec -- dotnet pack "$p" -c Release --output artifacts/packages
+          done
+
+      - name: Preserve the packages
+        uses: actions/upload-artifact@v4
+        with:
+          name: packages
+          path: artifacts/packages/*.*nupkg
+          if-no-files-found: error
+
+      - name: Attach the packages to a draft release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh release view "$GITHUB_REF_NAME" >/dev/null 2>&1 || gh release create "$GITHUB_REF_NAME" --draft --generate-notes --title "$PACKAGE_TITLE $PACKAGE_VERSION"
+          gh release upload "$GITHUB_REF_NAME" artifacts/packages/*.*nupkg --clobber
+
+      - name: NuGet login with trusted publishing
+        if: vars.NUGET_AUTH_MODE != 'api-key'
+        uses: NuGet/login@v1
+        id: login
+        with:
+          user: ${{ secrets.NUGET_USER }}
+
+      - name: Publish packages and symbols
+        env:
+          NUGET_API_KEY: ${{ vars.NUGET_AUTH_MODE == 'api-key' && secrets.NUGET_API_KEY || steps.login.outputs.NUGET_API_KEY }}
+        run: |
+          test -n "$NUGET_API_KEY"
+          mise exec -- dotnet nuget push 'artifacts/packages/*.nupkg' --api-key "$NUGET_API_KEY" --source https://api.nuget.org/v3/index.json --skip-duplicate

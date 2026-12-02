@@ -1,0 +1,179 @@
+== diagnostics
+== assembly
+.globals 1
+.statedef default
+sinit.g 0
+halt
+.evt default/state_entry: args=0, locals=0
+iconst 5
+sconst ""
+syscall llGetOwner()
+sconst ""
+syscall llListen()
+pop
+ret
+.evt default/on_rez: args=1, locals=0
+syscall llResetScript()
+ret
+.evt default/listen: args=4, locals=1
+gload 0
+sconst ""
+sneq
+brf if_else_1
+sconst "Sorry, still processing last command, try again in a second."
+syscall llOwnerSay()
+jmp if_end_0
+if_else_1:
+if_end_0:
+load 3
+sconst ":"
+buildlist 1
+buildlist 0
+syscall llParseString2List()
+store 4
+load 4
+iconst 0
+syscall llList2String()
+syscall llToLower()
+gstore 0
+gload 0
+sconst "clearbans"
+seq
+brf if_else_3
+syscall llResetLandBanList()
+jmp if_end_2
+if_else_3:
+if_end_2:
+gload 0
+sconst "clearpass"
+seq
+brf if_else_5
+syscall llResetLandPassList()
+jmp if_end_4
+if_else_5:
+load 4
+iconst 1
+syscall llList2String()
+sconst "00000000-0000-0000-0000-000000000000"
+iconst 1
+iconst 96
+fcast
+fconst 3.14159274
+syscall llSensor()
+if_end_4:
+ret
+.evt default/no_sensor: args=0, locals=0
+sconst ""
+gstore 0
+ret
+.evt default/sensor: args=1, locals=1
+iinit.l 1
+iconst 0
+store 1
+load 1
+pop
+forloop_start_16:
+load 1
+load 0
+ilt
+brf forloop_out_17
+gload 0
+sconst "ban"
+seq
+brf if_else_7
+load 1
+syscall llDetectedKey()
+fconst 0.0
+syscall llAddToLandBanList()
+jmp if_end_6
+if_else_7:
+if_end_6:
+gload 0
+sconst "tempban"
+seq
+brf if_else_9
+load 1
+syscall llDetectedKey()
+fconst 1.0
+syscall llAddToLandBanList()
+jmp if_end_8
+if_else_9:
+if_end_8:
+gload 0
+sconst "unban"
+seq
+brf if_else_11
+load 1
+syscall llDetectedKey()
+syscall llRemoveFromLandBanList()
+jmp if_end_10
+if_else_11:
+if_end_10:
+gload 0
+sconst "pass"
+seq
+brf if_else_13
+load 1
+syscall llDetectedKey()
+fconst 1.0
+syscall llAddToLandPassList()
+jmp if_end_12
+if_else_13:
+if_end_12:
+gload 0
+sconst "unpass"
+seq
+brf if_else_15
+load 1
+syscall llDetectedKey()
+syscall llRemoveFromLandPassList()
+jmp if_end_14
+if_else_15:
+if_end_14:
+ipreinc.l 1
+pop
+jmp forloop_start_16
+forloop_out_17:
+sconst ""
+gstore 0
+ret
+== script
+version 1
+globals 1
+const 0 string ""
+const 1 string "Sorry, still processing last command, try again in a second."
+const 2 string ":"
+const 3 string "clearbans"
+const 4 string "clearpass"
+const 5 string "00000000-0000-0000-0000-000000000000"
+const 6 float 3.1415927(40490fdb)
+const 7 string "ban"
+const 8 float 0(00000000)
+const 9 string "tempban"
+const 10 float 1(3f800000)
+const 11 string "unban"
+const 12 string "pass"
+const 13 string "unpass"
+event state=0 name=state_entry type=29 args=0 locals=0 address=6
+event state=0 name=on_rez type=25 args=1 locals=0 address=33
+event state=0 name=listen type=17 args=4 locals=1 address=39
+event state=0 name=no_sensor type=21 args=0 locals=0 address=219
+event state=0 name=sensor type=28 args=1 locals=1 address=230
+bytecode 484
+  78000000005f09000000050b000000005e000000750b000000005e0000001958
+  5d5e000000a35d05000000000b000000004e6b000000460b000000015e000001
+  215b0000004601000000030b00000002680000000168000000005e000000d603
+  00000004010000000409000000005e000000bc5e000000620700000000050000
+  00000b000000034d6b000000975e0000013e5b0000009705000000000b000000
+  044d6b000000b15e0000013f5b000000da010000000409000000015e000000bc
+  0b0000000509000000010900000060610a000000065e0000001c5d0b00000000
+  07000000005d7a00000001090000000003000000010100000001580100000001
+  0100000000356b000001d905000000000b000000074d6b000001340100000001
+  5e000000200a000000085e000001335b0000013405000000000b000000094d6b
+  0000015d01000000015e000000200a0000000a5e000001335b0000015d050000
+  00000b0000000b4d6b0000018101000000015e000000205e000001355b000001
+  8105000000000b0000000c4d6b000001aa01000000015e000000200a0000000a
+  5e000000ef5b000001aa05000000000b0000000d4d6b000001ce01000000015e
+  000000205e000001345b000001ce1900000001585b000000fb0b000000000700
+  0000005d
+protobuf 788 sha256 b8a5bfd201cc9d7a1bfe367ae6ef156ebcf78892c0cdde8fcbcd928b11e6669c

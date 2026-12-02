@@ -1,0 +1,288 @@
+# halcyon-admin: the admin API's command-line client
+
+For grid operators. `halcyon-admin` talks to the [admin API](admin-api.md) of a Halcyon process over HTTP: it logs in, makes and revokes tokens, creates and manages
+accounts, gives and takes access, defines regions and makes a region process's token, and lists and revokes the instant-message bridge's links. It is a client and
+nothing else: it has no database access and no web interface (the command line and `GET /v1/openapi.json` are the interface; a website or a GUI is a toolkit's job).
+It ships in the release archives (`halcyon-admin`, `halcyon-admin.exe`), in the `halcyon-tools` image
+([containers.md](containers.md)), and runs from a checkout with `mise run admin -- <arguments>`.
+
+Setting up a grid from nothing is `halcyon-admin grid init` ([setting-up-a-grid.md](setting-up-a-grid.md)): it works on the database and writes files, so it is the one command that is not a request to the API and takes no `--url` or token. It makes the first
+administrator, which is the one thing the API cannot do for itself; after that everything below works through the API. (From a running server the first administrator can also get access with
+`hc-database --access-apply administrator --account "First Last"` ([admin-api.md](admin-api.md#what-a-login-gets)).)
+
+**There is no bootstrap token file** (the owner's decision, 2026-11-17: the one-time token the API would consume at first start is dropped). `grid init` creates the first administrator's account and applies the `administrator` role template to it through the access data layer (the library behind `hc-database`'s access commands, in direct database mode), and the operator then runs `halcyon-admin login`; a region process's `region:self` token is made afterwards with `region token`, which is why `grid init` prints those two commands and does not run them (a token needs a running user server).
+
+## Where it connects, and who it is
+
+| What | Option | Variable | Default |
+| --- | --- | --- | --- |
+| The API's address | `--url URL` | `HALCYON_ADMIN_URL` | `http://127.0.0.1:9701` (the API's default listen address) |
+| The token | `--token-file FILE` or `--token TOKEN` | `HALCYON_ADMIN_TOKEN`, or `HALCYON_ADMIN_TOKEN_FILE` for a file | asked for at a terminal, without echo |
+
+Each process has its own API and listener: the user server serves login, tokens, accounts, access and region definitions; the instant-message bridge serves `im` on its own
+address. Point `--url` at the process whose routes you mean (`halcyon-admin capabilities` lists what the one you reached serves). A path in the address (a reverse proxy's
+prefix) is kept. The address must be an `http` or `https` address with **no credentials, query or fragment** (refused otherwise); an `http` address that is not this machine
+gets one warning, because the token crosses the network in the clear. The tool never follows a redirect (the token would go with it).
+
+**Certificates and proxies.** An `https` address is checked against the system's trusted authorities. .NET honours `SSL_CERT_FILE` and `SSL_CERT_DIR` on Linux and macOS, so an API behind a private CA works today: point one of them at the CA's certificate (a file of PEM certificates, or a directory of them) in the environment of the command. There is **no `--insecure` option and none that turns certificate checking off, and there never will be**, and the tool **never reads a proxy from the environment** (`HTTP_PROXY`, `HTTPS_PROXY` and the like are ignored; it connects directly): a token must go only where you said. An operator who must cross a proxy puts a TLS-terminating reverse proxy in front of the API instead.
+
+**A token is a secret and is never an option value, with one exception.** In order of preference: `--token-file` (a file only you can read; one line; `-` is standard input) or
+`HALCYON_ADMIN_TOKEN_FILE`; the environment variable `HALCYON_ADMIN_TOKEN`; the prompt. `--token TOKEN` works but warns once, because a command line is visible in
+process lists and shell history. A token file that group or others can read or change is **refused** (exit 2, nothing sent: `chmod 600` it); a password file that others can read gets a warning. A token is sent only to the routes that need one, only in
+`Authorization: Bearer`, and is never printed, logged or put in an error. Passwords are never an option value at all: `login`, `user create` and `user passwd` ask at the
+terminal without echo (twice, when you are choosing one), or read the variable named by `--password-env NAME`, or the file named by `--password-file FILE` (`-` is standard input).
+
+### Getting a token
+
+```sh
+# A login token (an hour idle, twelve in all). Standard output is the token and nothing else:
+export HALCYON_ADMIN_TOKEN=$(halcyon-admin login --name "Grid Owner")
+
+# Into a file only you can read (mode 0600, written before the request, so a path that cannot be used is found before a token exists):
+halcyon-admin login --name "Grid Owner" --token-out ~/.halcyon-token
+halcyon-admin --token-file ~/.halcyon-token token whoami
+
+# A service token for a website, with the scopes it needs and no more, and a year to live:
+halcyon-admin token create --label website --scope users:read --scope users:write --expires-at 2027-11-17 --token-out /etc/website/halcyon-token
+```
+
+Every command that issues a token (`login`, `token create`, `region token`) prints it **once**, bare, on standard output (details such as its identifier, scopes and
+expiry go to standard error); on a terminal it adds a hint to use `--token-out`, since a token printed there stays in the screen's scrollback; the token the server sends back is checked to have the shape of a token (16 to 256 letters, digits, `-` and `_`) before it is printed or written, so a broken or hostile server cannot put anything else on your terminal; with `--token-out FILE` it goes to the file instead and appears nowhere else (`--force` replaces an existing file; without it an existing file is
+refused before anything is sent). With `--output json` the whole answer is on standard output, the token included (or `"[written to the file given to --token-out]"` when it went to a file).
+
+## `grid init`
+
+```sh
+halcyon-admin grid init --database-host db.example.org --whip-host whip.example.org --admin-name "Grid Owner" --emit compose --services-database-host db.example.org
+halcyon-admin grid init --help          # every option, its environment variable and the secrets' variables
+halcyon-admin grid init ... --dry-run   # every step and file, changing nothing (no database connection)
+```
+
+It checks everything, writes the secrets, creates the schemas and the limited account, makes the first administrator, writes every process's configuration and, with `--emit`, a Compose project or systemd units, then prints the exact commands to go on with.
+Safe to repeat; never overwrites a file that differs without `--force` (the old one is kept as `NAME.bak`) and never rewrites a secret. **No option takes a secret as its value**: the database administrator's password, the first administrator's, the asset server's,
+the limited account's, the XMPP administrator's and the shared store's are environment variables (`HALCYON_INIT_*_PASSWORD`), `--NAME-file FILE` (one line) or a prompt without echo. Exit codes: 0 done, 1 a step failed (what was done is kept), 2 the answers
+are wrong (nothing was done), 130 interrupted at a prompt. `--emit helm` is refused until the Helm chart exists (brief 26 stage 4). The guide, what each step does, the limited account's privileges and the units' restart rules are in
+[setting-up-a-grid.md](setting-up-a-grid.md).
+
+## Output and exit codes
+
+`--output table` (the default) prints a record as `name  value` lines and a list as aligned columns, with the next page's `--offset` when there is one; `--output json` (or
+`--json`) prints the server's answer as JSON. Errors go to standard error: `halcyon-admin: <code>: <message> (HTTP <status>)`, or, with `--output json`, the API's own
+`{ "error": "<code>", "message": "..." }`. Everything the server sends is cleaned before it reaches a terminal (control characters, escape sequences and the bidirectional
+overrides become `?`); JSON output is re-written by a JSON writer, which escapes them.
+
+| Exit code | Meaning |
+| --- | --- |
+| 0 | Done |
+| 1 | An error: the server answered one (`400`, `404`, `409`, `5xx`, ...), could not be reached or did not answer in `--timeout` seconds (default 30), or **a change was made but revoking the account's tokens failed** (below) |
+| 2 | The command line is wrong (an unknown command or option, a missing or malformed argument, no token or password to be had, a destructive command without `--yes` and without a terminal): nothing was sent |
+| 130 | Interrupted with Ctrl-C at a prompt (a password, a token or a confirmation) or before anything was sent: nothing was sent. **Also `--wait` interrupted: the job it was following is not stopped** (the message names `job cancel`). Interrupted while a request was in flight, the request is aborted and the exit code is 1 with a note that the server may have carried it out |
+| 3 | The server refused the token (`401`: unknown, expired or revoked) or the token does not allow the command (`403`); a failed login is `401` too |
+
+**The honest outcome.** A change that ends an account's access (`user passwd`, `block`, `delete`, `access remove`, `access remove-all`) answers with what happened to the
+account's tokens, and the table shows it as the server said it: `revocation` is `applied` (revoked in every process), `recorded` (the token store was away; it is recorded and
+applied within seconds, and until then the old tokens still work: exit 0, with a note), `failed` (the change **is made** but the tokens were **not** revoked and still
+work: exit 1, with the command that revokes them), `no_store` (this process has no token store) or `not_needed` (nothing was removed). `revoked` is true only for `applied`.
+
+**Destructive commands** (`user delete`, `region delete`, `role-template delete`, `access remove-all`, `token revoke-all`, `im revoke`, and `process shutdown` and `process restart`, which stop a whole process) ask `Type yes to go on` at a terminal; in a
+script they need `--yes`, and without it exit with 2. (The typed operations of brief 43 add the server-side `confirm` field, `--idempotency-key`, `--wait` and `--all`: [below](#typed-operations). A stop has **both** guards: the `--yes` question here and the server's `confirm`. A `--dry-run` arrives with the routes that can count what they would do: none of the first set can.) **`--yes` is a safety net against slips, not authorisation**: it stops a mistyped id or an unattended script from running a destructive command by accident, and it grants nothing; the token's scopes and the server's own rules decide what is allowed.
+
+**Retries.** A read (`GET`) and `login` are tried again, at most twice, when the server answers `503` with a `Retry-After` of at most ten seconds (`429` for a read as
+well); nothing else is ever repeated, so a write is never sent twice.
+
+## Commands
+
+`halcyon-admin --help` lists them, `halcyon-admin <group> --help` a group's, `halcyon-admin <group> <command> --help` a command's options, the route it calls and the scope
+it needs. Ids are the dashed UUIDs the API gives (`user list` shows them); a value that is not what its argument must be is refused before it reaches a URL or a body.
+
+| Command | Route | Needs |
+| --- | --- | --- |
+| `health` | `GET /v1/health` | nothing |
+| `capabilities` | `GET /v1/capabilities` | nothing |
+| `login --name "First Last"` | `POST /v1/auth/login` | nothing (the account must hold `auth:login`) |
+| `logout` | `POST /v1/auth/logout` | a token |
+| `token whoami` | `GET /v1/auth/whoami` | a token |
+| `token create --label L --scope S ... [--expires-at WHEN]` | `POST /v1/tokens` | `tokens:admin` |
+| `token list [--user ID]` | `GET /v1/tokens` | `tokens:admin` |
+| `token revoke TOKEN_ID` | `DELETE /v1/tokens/{id}` | `tokens:admin` |
+| `token revoke-all --user ID` | `POST /v1/tokens/revoke-all` | `tokens:admin` |
+| `user create --first F [--last L] [--email E] [--start-region-x X --start-region-y Y]` | `POST /v1/users` | `users:write` |
+| `user list [--name N] [--email E] [--limit N] [--offset N]` | `GET /v1/users` | `users:read` |
+| `user show ID` | `GET /v1/users/{id}` | `users:read` |
+| `user password-stats` | `GET /v1/users/password-stats` | `users:read` |
+| `user passwd ID` | `PUT /v1/users/{id}/password` | `users:write` |
+| `user block ID`, `user unblock ID`, `user delete ID` | `POST .../block`, `POST .../unblock`, `DELETE /v1/users/{id}` | `users:write` |
+| `region create --name N --location-x X --location-y Y --internal-port P --external-host H --owner-id ID [...]` | `POST /v1/regions` | `regions:write` |
+| `region list [--name N]`, `region show ID`, `region by-port PORT [--host H] [--xml]` | `GET /v1/regions...` | `regions:read` (`by-port` also `region:self`) |
+| `region update ID [--field value ...]`, `region delete ID` | `PUT`, `DELETE /v1/regions/{id}` | `regions:write` |
+| `region token ID [--expires-in-days N]` | `POST /v1/regions/{id}/tokens` | `tokens:admin` (and `regions:read`) |
+| `role-template list`, `role-template show NAME` | `GET /v1/role-templates...` | `access:read` |
+| `role-template put NAME --description D --scope S ...`, `role-template delete NAME` | `PUT`, `DELETE /v1/role-templates/{name}` | `access:write` |
+| `access show ID`, `access holders SCOPE` | `GET /v1/users/{id}/scopes`, `GET /v1/scopes/{scope}/holders` | `access:read` |
+| `access apply ID --template NAME`, `access grant ID SCOPE`, `access remove ID SCOPE`, `access remove-all ID` | `POST .../scopes:apply`, `PUT`/`DELETE .../scopes/{scope}`, `DELETE .../scopes` | `access:write` |
+| `im list [--state S]`, `im show AVATAR_ID`, `im revoke AVATAR_ID` | `GET`, `DELETE /v1/im/links...` | `im:read`, `im:write` |
+| `process info` | `GET /v1/process` | `diagnostics:read` |
+| `process shutdown [--confirm NAME] [--delay-seconds N] [--message T] [--run-id ID]` | `POST /v1/process/shutdown` | `process:control` |
+| `process restart [--confirm NAME] [--delay-seconds N] [--message T] [--run-id ID]` | `POST /v1/process/restart` | `process:control` |
+| `process cancel-shutdown`, `process cancel-restart` | `DELETE /v1/process/shutdown`, `DELETE /v1/process/restart` | `process:control` |
+| `alert process --message T` | `POST /v1/process/alerts` | `announce:write` |
+| `alert region REGION_ID --message T`, `alert agent REGION_ID AGENT_ID --message T` | `POST /v1/running-regions/{id}/alerts`, `POST .../agents/{agentId}/alerts` | `announce:write` |
+| `running-region list`, `running-region show REGION_ID` | `GET /v1/running-regions...` | `regions:read` |
+| `running-region agents REGION_ID` | `GET /v1/running-regions/{id}/agents` | `diagnostics:read` |
+| `running-region owners REGION_ID [--min-prims N]` | `GET /v1/running-regions/{id}/owners` | `diagnostics:read` |
+| `running-region object REGION_ID OBJECT_UUID` | `GET /v1/running-regions/{id}/objects/{uuid}` | `diagnostics:read` |
+| `agent caps REGION_ID AGENT_ID` | `GET /v1/running-regions/{id}/agents/{agentId}/capabilities` | `diagnostics:read` |
+| `running-region backup REGION_ID` | `POST /v1/running-regions/{id}/backup` | `regions:control` |
+| `running-region stop REGION_ID [--confirm NAME] [--delay-seconds N] [--message T] [--dry-run] [--keep-stopped --definitions-url URL]` | `DELETE /v1/running-regions/{id}` | `regions:control` |
+| `running-region debug-show REGION_ID`, `running-region debug REGION_ID [--scripting on\|off] [--collisions on\|off] [--physics on\|off]` (at least one; the lag-storm lever: not stored, asks for no `--yes`) | `GET`, `PUT /v1/running-regions/{id}/debug` | `diagnostics:read`, `regions:control` |
+| `running-region wind-show REGION_ID`, `running-region wind REGION_ID [--avg-strength M_PER_S] [--var-strength M_PER_S] [--avg-direction DEGREES] [--var-direction DEGREES] [--rate-change-aloft RATE] [--rate-change-flutter RATE] [--avg-water-strength M_PER_S] [--var-water-strength M_PER_S]` (at least one; the wind and the sea's currents objects feel: not stored, asks for no `--yes`) | `GET`, `PUT /v1/running-regions/{id}/wind` | `diagnostics:read`, `regions:control` |
+| `running-region start --region-id ID` | `POST /v1/running-regions` | `regions:control` |
+| `process logins`, `process set-logins --enabled true\|false` | `GET`, `PUT /v1/process/logins` | `regions:read`, `regions:control` |
+| `agent kick REGION_ID AGENT_ID [--message T]`, `agent teleport REGION_ID AGENT_ID --region-name N --x X --y Y --z Z` | `POST .../agents/{agentId}/kick`, `.../teleport` | `sessions:write` |
+| `agent logoff USER_ID [--message T]` | `POST /v1/users/{id}/logoff` (the user server) | `sessions:write` |
+| `blacklist list`, `blacklist add --kind K --value V`, `blacklist remove --kind K --value V` | `GET`, `POST`, `DELETE /v1/process/blacklist` | `diagnostics:read`, `moderation:write` |
+| `blacklist clear [--confirm clear]` | `POST /v1/process/blacklist:clear` | `moderation:write` |
+| `blacklist purge REGION_ID --kind K --value V [--confirm purge] [--dry-run]` | `POST /v1/running-regions/{id}/blacklist:purge` | `moderation:write` |
+| `nuke REGION_ID --owner-id UUID\|all [--confirm TEXT] [--dry-run]` | `POST /v1/running-regions/{id}/nuke` | `moderation:write` |
+| `archive list` | `GET /v1/process/content` | `content:read` |
+| `archive scan REGION_ID --file NAME` | `POST /v1/running-regions/{id}/archives:scan` | `content:read` |
+| `archive load REGION_ID --file NAME [--confirm load] [--dry-run] [--allow-reassign] [--ignore-errors] [--allowed-id UUID ...]` | `POST /v1/running-regions/{id}/archives:load` | `content:write` |
+| `archive save REGION_ID --file NAME --store-assets true\|false [--overwrite] [--allowed-creator UUID ...]` | `POST /v1/running-regions/{id}/archives:save` | `content:write` |
+| `terrain fill REGION_ID --value M [--confirm fill]`, `terrain revert REGION_ID [--confirm revert]` | `POST /v1/running-regions/{id}/terrain:fill`, `:revert` | `content:write` |
+| `terrain elevate REGION_ID --amount M`, `terrain lower ...`, `terrain multiply REGION_ID --factor F`, `terrain flip REGION_ID --direction x\|y`, `terrain rescale REGION_ID --min M --max M`, `terrain bake REGION_ID` | `POST /v1/running-regions/{id}/terrain:elevate`, `:lower`, `:multiply`, `:flip`, `:rescale`, `:bake` | `content:write` |
+| `terrain load REGION_ID --file NAME [--confirm load] [--file-width N --file-height N --start-x N --start-y N]`, `terrain save REGION_ID --file NAME [--overwrite]` | `POST /v1/running-regions/{id}/terrain:load`, `:save` | `content:write` |
+| `estate list`, `estate show ESTATE_ID` | `GET /v1/estates`, `GET /v1/estates/{id}` (the user server) | `estates:read` |
+| `estate put-region ESTATE_ID REGION_ID`, `estate set-owner ESTATE_ID --owner-id UUID`, `estate set-managers ESTATE_ID [--manager UUID ...]` | `PUT /v1/estates/{id}/regions/{regionId}`, `/owner`, `/managers` (the user server) | `estates:write` |
+| `names reserved-list`, `names reserved-add PATTERN`, `names reserved-remove PATTERN_ID` | `GET`, `POST /v1/names/reserved`, `DELETE /v1/names/reserved/{id}` (the user server) | `names:read`, `names:write` |
+| `names conflicts --set accounts\|groups\|regions\|estates [--cursor C] [--limit N]`, `names backfill --set accounts\|groups [--cursor C]` | `GET /v1/names/conflicts`, `POST /v1/names/backfill` (the user server) | `names:read`, `names:write` |
+| `names lookalikes --name NAME [--cursor C] [--limit N]` | `GET /v1/names/lookalikes` (the user server) | `names:read` |
+| `names status` | `GET /v1/names/status` (the user server): counts over the whole sets of the names that hold no key of their own and of the keys that have no owner, and the policy | `names:read` |
+| `names orphans --set accounts\|groups [--cursor C] [--limit N]`, `names release SET KEY` | `GET /v1/names/orphans`, `DELETE /v1/names/orphans/{set}/{key}` (the user server): the keys whose owner is gone, and freeing one (only an orphan is ever deleted) | `names:read`, `names:write` |
+| `grid login`, `grid set-login [--min-level N] [--text T]` | `GET`, `PUT /v1/grid/login` (the user server) | `diagnostics:read`, `grid:write` |
+| `grid default-regions`, `grid set-default-regions --location L ...` | `GET`, `PUT /v1/grid/default-regions` (the user server) | `diagnostics:read`, `grid:write` |
+| `grid default-logins`, `grid set-default-logins --location L ...` | `GET`, `PUT /v1/grid/default-logins` (the user server) | `diagnostics:read`, `grid:write` |
+| `grid registration`, `grid set-registration --enabled true\|false` | `GET`, `PUT /v1/grid/registration` (the grid server) | `diagnostics:read`, `grid:write` |
+| `job list`, `job show JOB_ID`, `job cancel JOB_ID` | `GET /v1/jobs`, `GET`, `DELETE /v1/jobs/{id}` | `jobs:read` (a cancel also needs the scope that started the job) |
+| `events tail [--max-events N] [--last-event-id ID]` | `GET /v1/events` | `jobs:read` |
+| `log tail [--max-events N] [--last-event-id ID]` | `GET /v1/diagnostics/log` | `diagnostics:read` |
+| `log set-level --level DEBUG\|INFO\|WARN\|ERROR` | `PUT /v1/diagnostics/log-level` | `diagnostics:write` |
+
+### Typed operations
+
+The commands of the typed operations ([admin-api.md](admin-api.md#typed-operations)) act on **the process the address names**: a region process serves `process`, `alert`, `running-region`, `agent`, `job`, `events` and `log`, the user server and the grid server serve `process` (shutdown only), `job`, `events` and `log`. `capabilities` shows which. A running region is `running-region`, never `region` (a definition).
+
+- **`--confirm NAME`** is the server's guard for a stop: the process's name from `process info`. Left out, the server refuses and the error says what it must be (`--confirm must be "simulator-pod-1-9000"`). It is a guard against a slip, not a secret. A stop **also asks `Type yes to go on`** at a terminal, and without a terminal needs `--yes` (exit 2 without it, nothing sent).
+- **`--delay-seconds N`** counts down first: the server answers `202` with a job, agents are alerted, and `process cancel-restart` (or `cancel-shutdown`, or `job cancel`) stops it.
+- **`--wait`** follows that job: it polls `job show` each second, says each change of state or progress on standard error, prints the finished job, and exits **0 only if the job succeeded** (1 for a failed or cancelled one). A process that stops itself is shown to be gone only by **three refused connections in a row** while its own stop job runs: the tool then says so and exits 0. Any other loss of contact (a timeout: the process may be alive and busy) is exit 1, says that what became of the job is not known, and names `job show`. **Ctrl-C stops the following, not the countdown**: it exits 130 and says the countdown continues and how to cancel it (`halcyon-admin job cancel ID`, or `process cancel-shutdown` / `process cancel-restart`). Following needs `jobs:read` as well as `process:control`.
+- **`--idempotency-key KEY`** (8 to 64 letters, digits and `. _ ~ -`) is sent as the `Idempotency-Key` header: a retry with the same key gets the first answer (the same job id) and runs nothing again, and the tool says so on standard error. The tool itself never repeats a write.
+- **`--all [--urls URL,URL,...]`** (or `HALCYON_ADMIN_URLS`) does the operation on each address in turn: "every region" is a call to each region process, which is the client's work (one token works on every process that shares the grid's RESP store). Every address is checked before anything is sent, and a stop (`process shutdown`, `process restart`) then **lists the addresses and asks once** (`Type yes to go on`; without a terminal it needs `--yes`, exit 2 without it); each result is under a `== URL` line; an address that fails does not stop the rest, and the exit code is 0 only if all succeeded (3 if any was refused for the token, else 1). **`--confirm all`** takes each process's own name from its `process info`, because you named the addresses; a fixed `--confirm` is one process's name and the others refuse it. With a key, each address also gets its own suffix (`KEY.1`, `KEY.2`): the server keeps a record per process already (the name is part of it), and the suffix keeps the keys apart in a log as well. Only the operations on one process take `--all` (`process`, `alert process`).
+- **`log tail`** is `events tail` for the process's log: one line per entry (`time  level  text`; `--json`: one object per line), the last 1000 entries first, then each as it is logged, until `--max-events`, Ctrl-C or the server ends the stream. It is the log only: never a command's output, and the server has already replaced what looks like a secret (a capability path, a token, a connection string, a password hash, an email address) with `[redacted: ...]`. The text of an entry is what a server logged, so it is cleaned like everything the server sends, and a line break inside an entry shows as `?` so that one entry stays one line. Point `--url` at the simulator, the user server or the grid server you mean; each has its own log.
+- **`log set-level --level L`** sets the level of the process's console log (the terminal's and the stream's, not the log file's) to `DEBUG`, `INFO`, `WARN` or `ERROR`; `ALL`, `FATAL` and `OFF` are not set through the API.
+- **`events tail`** prints each job change as one line (`--json`: one JSON object per line) as it happens, until `--max-events` (default 1000, at most 100000), Ctrl-C or the server ends the stream (a revoked token ends it at its next heartbeat); the first two end with exit 0. `--last-event-id` resumes after an event id. A line over 64 KiB, an event over 256 KiB or an event that is not JSON is a bad answer (exit 1), every character is cleaned as everything the server sends is (with `--json` too: format, bidirectional and control characters in a value become `?`), and the timeout applies to the answer's start, not to the stream.
+
+```sh
+halcyon-admin process info                                    # the name, the run id, the regions it hosts
+halcyon-admin alert process --message "Restart in 5 minutes"
+halcyon-admin process restart --confirm simulator-pod-1-9000 --delay-seconds 300 --message "Restart" --wait
+halcyon-admin process cancel-restart                          # changed your mind
+halcyon-admin process shutdown --all --urls http://region-a:9701,http://region-b:9701 --confirm all --idempotency-key maint-2026-11-17
+halcyon-admin events tail --max-events 50
+```
+
+What has no command, on purpose: a console (there is none: the owner wanted no remote console and no need for one, ADR 0019 Amendment 3, and every operator task has a typed command), a god level (an in-world power and no part of the API, ADR 0036) and account statistics
+(there is no such route yet). A test (`CommandTableTests`) compares this table with the API's OpenAPI document and the route table of [admin-api.md](admin-api.md), so a route
+cannot be added without a command.
+
+**Stage 2 commands** (sessions, moderation, region lifecycle, the grid's settings):
+
+- **A destructive command asks** (`--yes`, or a typed yes at a terminal) **and the server wants `--confirm`**: a region's name for `running-region stop`, the owner's UUID (or `all`) for `nuke`, `purge` for `blacklist purge` and `clear` for `blacklist clear`.
+  Left out, the server says what it must be. **`nuke`, `blacklist purge` and (stage 3) `archive load` are the commands that delete or replace content, one region at a time**; `--dry-run` counts what they would delete or replace and does nothing.
+- **`running-region stop` deletes nothing**: the region goes offline inside its process (the process stays up), its objects stay in the database, and `running-region start --region-id ID` brings it back (here or in another process: that
+  is how a region is moved). **`--keep-stopped --definitions-url URL`** also sets the region's definition to `enabled: false` at the other address once the stop is accepted (the definitions are the user server's), so the region stays offline across a
+  restart; a refused stop leaves the definition alone, and a definition that cannot be disabled after an accepted stop is said and exits non-zero. There is no per-region restart command (docs/admin-api.md says why).
+- **`grid ...` writes the shared data**: point `--url` at the user server (login, default regions and logins) or the grid server (registration). `--location ""` makes a list empty.
+- `--dry-run` is a switch (no value).
+
+**Stage 3 commands** (archives, terrain, estates):
+
+- **A file is a name in the process's content folder, never a path** (`--file plaza.oar`): `archive list` shows what the administrator has put there, and the tool refuses anything with a separator, a drive letter, a leading or trailing dot, `..` or a space before it
+  sends a request (the server's rules are the authority; [admin-api.md](admin-api.md#content-archives-and-terrain)). The administrator puts a file there and collects one by their own means: there is no upload or download command. Point `--url` at the
+  region process; one process's folder is not another's.
+- **`archive load`, `terrain load`, `terrain fill` and `terrain revert` replace content and ask first** (`--yes`, or a typed yes at a terminal), and the server wants `--confirm load`, `fill` or `revert`. `archive load --dry-run` counts what the archive holds and
+  what it would replace. The archive commands start jobs: `--wait` follows one; a cancelled load leaves the region as it was unless it was past its point of no return.
+- **`archive save` and `terrain save` never replace a file** unless `--overwrite`; a failed or cancelled save leaves nothing under the name. `--store-assets` is required: true for an archive with the assets in it.
+- **Terrain numbers** (`--value`, `--amount`, `--factor`, `--min`, `--max`) are decimal meters, -10000 to 10000; `NaN` and `Infinity` are refused here. The four tile options of `terrain load` go together or not at all.
+- **`estate ...`**: point `--url` at the user server. `estate set-managers` replaces the list (`--manager ""` clears it); the answers say whether the accounts' tokens were revoked. `set-owner` and `set-managers` are refused with `estate_region_running` while a region of the estate runs (it would write the old values back): take it offline first. A running region keeps the estate it loaded until it is taken offline and brought online again.
+
+### Examples
+
+```sh
+halcyon-admin --url http://127.0.0.1:9701 health
+halcyon-admin capabilities
+
+# Accounts. The password comes from a variable, not the command line.
+halcyon-admin user create --first Jane --last Doe --email jane@example.org --password-env JANE_PASSWORD
+halcyon-admin user list --name "Jane Doe"
+halcyon-admin user show 123e4567-e89b-12d3-a456-426614174000
+halcyon-admin user passwd 123e4567-e89b-12d3-a456-426614174000          # asks twice, without echo
+halcyon-admin user block 123e4567-e89b-12d3-a456-426614174000
+halcyon-admin user unblock 123e4567-e89b-12d3-a456-426614174000
+halcyon-admin user delete 123e4567-e89b-12d3-a456-426614174000 --yes
+
+# Access. An account holds scopes; a role template is a list that apply copies onto it.
+halcyon-admin role-template list
+halcyon-admin access apply 123e4567-e89b-12d3-a456-426614174000 --template observer
+halcyon-admin access show 123e4567-e89b-12d3-a456-426614174000
+halcyon-admin access grant 123e4567-e89b-12d3-a456-426614174000 regions:write
+halcyon-admin access remove 123e4567-e89b-12d3-a456-426614174000 regions:write   # revokes the account's tokens
+halcyon-admin access holders users:write
+halcyon-admin role-template put regions-editor --description "Edits regions" --scope regions:read --scope regions:write
+halcyon-admin role-template delete regions-editor --yes
+
+# Regions: the definition, then the token its process holds.
+halcyon-admin region create --name "Welcome Island" --location-x 1000 --location-y 1000 --internal-port 9000 --external-host sim.example.org --owner-id <account id>
+halcyon-admin region token <region id> --expires-in-days 90 --token-out region-a.token
+halcyon-admin region by-port 9000 --xml --token-file region-a.token       # what the toolkit's loader reads
+halcyon-admin region update <region id> --enabled false                    # offline across a restart
+halcyon-admin region delete <region id> --yes
+
+# Service tokens.
+halcyon-admin token list
+halcyon-admin token revoke 0123456789abcdef0123456789abcdef
+halcyon-admin token revoke-all --user 123e4567-e89b-12d3-a456-426614174000 --yes
+halcyon-admin logout
+
+# The instant-message bridge has its own API address.
+halcyon-admin --url http://bridge.internal:9701 im list --state active
+halcyon-admin --url http://bridge.internal:9701 im revoke 123e4567-e89b-12d3-a456-426614174000 --yes
+```
+
+In a script, branch on the exit code and read the JSON:
+
+```sh
+id=$(halcyon-admin user create --first Jane --last Doe --password-env JANE_PASSWORD --json | jq -r .id) || exit
+halcyon-admin access apply "$id" --template observer --json
+```
+
+## Troubleshooting
+
+| You see | It means |
+| --- | --- |
+| `connection_failed` (exit 1) | Nothing answered at the address: the process is down, the address or port is wrong, or the API is off (`[AdminApi] enabled`). `capabilities` and `health` need no token and show whether you reached the API |
+| `unauthorized` (3) | The token is unknown, expired, or was revoked (a logout, a password change, a removed scope): log in again |
+| `invalid_credentials` (3) | The name or password is wrong, or the account does not hold `auth:login`: the API does not say which |
+| `forbidden` (3) | The token lacks the scope the command needs (`halcyon-admin <command> --help` names it) or, for access and account changes, a scope the change would grant, remove or take over |
+| `not_found` and `HTTP 404` (1) | The process you reached does not serve that group (`capabilities` lists them): the user server serves `user`, `region`, `access` and `role-template`, the bridge only `im` |
+| `unavailable` (1) | The process cannot reach its token store or database; a read is retried by itself |
+| `halcyon-admin: no token` (2) | None of `--token-file`, `--token`, `HALCYON_ADMIN_TOKEN`, `HALCYON_ADMIN_TOKEN_FILE` is set and there is no terminal to ask at |
+
+## For whoever changes it
+
+The tool is `tools/Halcyon.Admin` (assembly `halcyon-admin`, no package and no reference to any other Halcyon project; a hand-written parser, because System.CommandLine 3.0.0
+(stable since 2026-11-10, maintained) exits 1 on a parse error where this tool's contract is 2 and its table of commands is simpler as data than as builder calls). **A route
+family is one more block of `CommandTable.All`** (`CommandTable.cs`): the route, the scope it needs as `docs/admin-api.md` writes it, its arguments (a path value, a query
+parameter or a body property, each with the type it is checked as) and the fields a table shows. `CommandTableTests` then holds the block to `/v1/openapi.json` (route,
+parameters, body properties and their types, answer fields) and to the docs' route table; a route that should have no command goes in `CommandTable.NoCommand` with its reason.
+Brief 43 adds its families this way (a `CommandSpec` may say `Idempotent`, `StartsJob`, `Fanout` or `Streams`, which add `--idempotency-key`, `--wait`, `--all` and the stream options; the work is in `AdminCli.Operations.cs`), and its scopes appear in `token create --scope` with no change (a scope is any name the server accepts). `RealApi.Everything()` (in the tests) lists the route groups of every process, the simulator's included, and `CommandTableTests` fails for a group in the code that is not in it. Tests: `tests/Halcyon.Admin.Tests`
+(the parser, the help, exit codes, what is sent and printed, the table against the API, the tool against an in-process API and a RESP token store in a container, the built
+executable) and `AdminCliTests` in the integration tests (the commands against MySQL).

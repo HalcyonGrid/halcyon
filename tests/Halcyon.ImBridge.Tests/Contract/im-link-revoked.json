@@ -1,0 +1,6 @@
+{
+  "avatarId": "11111111-2222-3333-4444-555555555555",
+  "state": "revoked",
+  "changed": true,
+  "note": "Only the link was revoked. The phone account is left on the XMPP server for the operator to remove, and the phone is not told. Messages in both directions stop with the next one. The row stays, so the account\u0027s name is not reused and the avatar cannot ask for a new link until an operator deletes it."
+}

@@ -1,0 +1,18 @@
+event state_entry()
+call llGetOwner()
+call llGetLocalPos()
+call llGetLocalRot()
+state 1
+event state_entry()
+call llSetLocalRot(r:<0,0,0,1>)
+call llSetText(s:"", v:<1,1,1>, f:0)
+event touch_start(i:1)
+call llDetectedKey(i:0)
+call llDetectedTouchFace(i:0)
+state 2
+event state_entry()
+call llSetTimerEvent(f:0.05)
+event timer()
+call llEuler2Rot(v:<0,0,0.15707964>)
+call llSetLocalRot(r:<-0,-0,-0,-1>)
+final state=2 run=Waiting timer=50 listens=0 globals=[v:<0,0,0>, r:<0,0,0,1>, f:90, i:10, i:1, s:"11111111-1111-1111-1111-111111111111"]

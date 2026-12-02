@@ -1,0 +1,5 @@
+== diagnostics
+error "line 3:22 Use of subscript .x requires a vector or rotation variable "
+error "line 3:10 x and llGetPos().x have incompatible types in float x = llGetPos().x;"
+== script
+none

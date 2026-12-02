@@ -1,0 +1,54 @@
+<Project>
+
+  <PropertyGroup>
+    <TargetFramework>net11.0</TargetFramework>
+    <LangVersion>latest</LangVersion>
+    <!-- The code base predates nullable reference types and implicit usings. -->
+    <Nullable>disable</Nullable>
+    <ImplicitUsings>disable</ImplicitUsings>
+    <AllowUnsafeBlocks>true</AllowUnsafeBlocks>
+    <!-- All build output goes under ./artifacts, never next to the sources. -->
+    <UseArtifactsOutput>true</UseArtifactsOutput>
+    <!-- Stale bin/ and obj/ folders from pre-SDK builds must not be globbed in. -->
+    <DefaultItemExcludes>$(DefaultItemExcludes);obj/**;bin/**</DefaultItemExcludes>
+    <SatelliteResourceLanguages>en</SatelliteResourceLanguages>
+    <IsPackable>false</IsPackable>
+    <!-- A fire-and-forget Task is almost always a bug here; the old projects enforced this too. -->
+    <WarningsAsErrors>$(WarningsAsErrors);CS4014</WarningsAsErrors>
+  </PropertyGroup>
+
+  <PropertyGroup Label="Version">
+    <!--
+      Major.Minor.Patch, three fields and nothing else (handoff brief 65 R1; docs/upgrading.md says what each one promises).
+      VersionPrefix is the version being worked towards: it is raised by hand right after a release.
+
+      A build that is not a release carries the prerelease "dev" and, from a git checkout, the commit it was built from:
+      InformationalVersion is "10.0.0-dev+<commit>". The release workflow builds with -p:HalcyonRelease=true and the tag's
+      parts, -p:VersionPrefix=10.0.0 and, for a candidate, -p:VersionSuffix=rc.1, so a release is exactly "10.0.0" and a
+      candidate "10.0.0-rc.1". A suffix given on the command line is kept either way (a candidate built locally:
+      -p:VersionSuffix=rc.1 -p:HalcyonRelease=true).
+
+      AssemblyVersion and FileVersion are four fields because the runtime wants four; the fourth is always 0.
+    -->
+    <VersionPrefix>10.0.0</VersionPrefix>
+    <HalcyonRelease Condition="'$(HalcyonRelease)' == ''">false</HalcyonRelease>
+    <VersionSuffix Condition="'$(VersionSuffix)' == '' And '$(HalcyonRelease)' != 'true'">dev</VersionSuffix>
+    <AssemblyVersion>$(VersionPrefix).0</AssemblyVersion>
+    <FileVersion>$(VersionPrefix).0</FileVersion>
+    <Product>Halcyon</Product>
+    <Company>Halcyon Developers</Company>
+    <Copyright>Copyright (c) InWorldz Halcyon Developers; Copyright (c) Contributors, http://opensimulator.org/</Copyright>
+  </PropertyGroup>
+
+  <PropertyGroup Label="Legacy warning debt">
+    <!--
+      Warnings that are still being worked off. They are suppressed so that new
+      warnings stay visible; remove an entry once its category is clean. Every
+      other category is clean and fails nothing, but is reported.
+        CS0618/CS0612  use of obsolete members (about 27 left)
+        SYSLIB0014     WebRequest and friends (the move to HttpClient)
+    -->
+    <NoWarn>$(NoWarn);CS0618;CS0612;SYSLIB0014</NoWarn>
+  </PropertyGroup>
+
+</Project>

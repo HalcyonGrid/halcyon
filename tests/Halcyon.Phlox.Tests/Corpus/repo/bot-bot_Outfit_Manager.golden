@@ -1,0 +1,207 @@
+== diagnostics
+== assembly
+.globals 3
+.statedef default
+iinit.g 0
+iinit.g 1
+kinit.g 2
+halt
+.evt default/touch_start: args=1, locals=0
+gload 0
+syscall llListenRemove()
+iconst 0
+syscall llDetectedKey()
+gstore 2
+gload 2
+syscall llGetOwner()
+seq
+brf if_else_1
+iconst -99
+sconst ""
+gload 2
+sconst ""
+syscall llListen()
+gstore 0
+gload 2
+sconst "\nDo you want to add, remove, or list all bot outfits?"
+sconst "Add"
+sconst "Remove"
+sconst "List All"
+buildlist 3
+iconst -99
+syscall llDialog()
+fconst 60.0
+syscall llSetTimerEvent()
+jmp if_end_0
+if_else_1:
+if_end_0:
+ret
+.evt default/listen: args=4, locals=5
+load 0
+iconst -99
+ieq
+brf if_else_17
+load 3
+sconst "Add"
+seq
+brf if_else_9
+iconst -97
+sconst ""
+gload 2
+sconst ""
+syscall llListen()
+gstore 1
+gload 2
+sconst "The name of the outfit that will be added."
+iconst -97
+syscall llTextBox()
+jmp if_end_8
+if_else_9:
+load 3
+sconst "Remove"
+seq
+brf if_else_7
+syscall botGetBotOutfits()
+sconst "Cancel"
+buildlist 1
+list.append
+store 4
+iconst -98
+sconst ""
+gload 2
+sconst ""
+syscall llListen()
+gstore 1
+gload 2
+sconst "\nClick the outfit name to remove."
+load 4
+iconst -98
+syscall llDialog()
+jmp if_end_6
+if_else_7:
+load 3
+sconst "List All"
+seq
+brf if_else_5
+syscall botGetBotOutfits()
+store 5
+iconst 0
+store 6
+sconst "List of all bot outfits that you own:\n"
+store 7
+iconst 0
+store 6
+load 6
+pop
+forloop_start_2:
+load 6
+load 5
+syscall llGetListLength()
+ilt
+brf forloop_out_3
+load 5
+load 6
+syscall llList2String()
+store 8
+load 7
+load 8
+sconst "\n"
+sconcat
+sconcat
+store 7
+ipostinc.l 6
+pop
+jmp forloop_start_2
+forloop_out_3:
+gload 2
+load 7
+syscall llInstantMessage()
+fconst 0.1
+syscall llSetTimerEvent()
+jmp if_end_4
+if_else_5:
+if_end_4:
+if_end_6:
+if_end_8:
+jmp if_end_16
+if_else_17:
+load 0
+iconst -98
+ieq
+brf if_else_15
+load 3
+sconst "Cancel"
+sneq
+brf if_else_11
+load 3
+syscall botRemoveOutfit()
+jmp if_end_10
+if_else_11:
+if_end_10:
+fconst 0.1
+syscall llSetTimerEvent()
+jmp if_end_14
+if_else_15:
+load 0
+iconst -97
+ieq
+brf if_else_13
+load 3
+syscall botSetOutfit()
+fconst 0.1
+syscall llSetTimerEvent()
+jmp if_end_12
+if_else_13:
+if_end_12:
+if_end_14:
+if_end_16:
+ret
+.evt default/timer: args=0, locals=0
+gload 0
+syscall llListenRemove()
+gload 1
+syscall llListenRemove()
+fconst 0.0
+syscall llSetTimerEvent()
+ret
+== script
+version 1
+globals 3
+const 0 string ""
+const 1 string "\nDo you want to add, remove, or list all bot outfits?"
+const 2 string "Add"
+const 3 string "Remove"
+const 4 string "List All"
+const 5 float 60(42700000)
+const 6 string "The name of the outfit that will be added."
+const 7 string "Cancel"
+const 8 string "\nClick the outfit name to remove."
+const 9 string "List of all bot outfits that you own:\n"
+const 10 string "\n"
+const 11 float 0.1(3dcccccd)
+const 12 float 0(00000000)
+event state=0 name=touch_start type=33 args=1 locals=0 address=16
+event state=0 name=listen type=17 args=4 locals=5 address=143
+event state=0 name=timer type=31 args=0 locals=0 address=602
+bytecode 633
+  7400000000740000000181000000025f05000000005e0000001b09000000005e
+  00000020070000000205000000025e000000754d6b0000008e09ffffff9d0b00
+  00000005000000020b000000005e00000019070000000005000000020b000000
+  010b000000020b000000030b00000004680000000309ffffff9d5e000000f60a
+  000000055e0000006b5b0000008e5d010000000009ffffff9d396b000001f201
+  000000030b000000024d6b000000e609ffffff9f0b0000000005000000020b00
+  0000005e00000019070000000105000000020b0000000609ffffff9f5e000001
+  4c5b000001ed01000000030b000000034d6b000001475e000001da0b00000007
+  68000000015a030000000409ffffff9e0b0000000005000000020b000000005e
+  00000019070000000105000000020b00000008010000000409ffffff9e5e0000
+  00f65b000001ed01000000030b000000044d6b000001ed5e000001da03000000
+  05090000000003000000060b0000000903000000070900000000030000000601
+  0000000658010000000601000000055e000000b9356b000001cf010000000501
+  000000065e000000bc0300000008010000000701000000080b0000000a4c4c03
+  000000071a00000006585b00000185050000000201000000075e000000760a00
+  00000b5e0000006b5b000001ed5b00000259010000000009ffffff9e396b0000
+  023001000000030b000000074e6b0000022101000000035e000001d85b000002
+  210a0000000b5e0000006b5b00000259010000000009ffffff9f396b00000259
+  01000000035e000001d70a0000000b5e0000006b5b000002595d05000000005e
+  0000001b05000000015e0000001b0a0000000c5e0000006b5d
+protobuf 947 sha256 21cbd77af04d374f5db4ed007dd451d8a189a7a65ca29a10d9310f316c6cf684

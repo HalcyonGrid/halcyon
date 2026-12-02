@@ -1,0 +1,602 @@
+# The developer grid (ADR 0028, docs/developing.md): the Compose test grid, run from your build output.
+#
+#   mise run grid:dev            # build, start the grid, wait until it is ready, then watch your build output
+#
+# An overlay on compose.yaml (use both files, the overlay last):
+#   docker compose -f deploy/compose/compose.yaml -f deploy/compose/compose.dev.yaml up --wait
+#
+# No Halcyon image is built or used. Every Halcyon service runs Microsoft's ASP.NET Core runtime image (the one the
+# Halcyon images are built on) with your build output, artifacts/bin/<Project>/debug, mounted read-only at /app, and
+# the run-time data (bin/assets, bin/inventory, bin/data) at /work. `develop.watch` restarts a service when `mise run
+# build` (or your IDE) changes its output directory: a change to Halcyon.Framework is copied into every project's
+# output, so everything restarts; a change to the simulator restarts the regions only (the two test regions and the map lab's).
+#
+# Host networking. Every Halcyon service shares the host's network, so a service running on the host (`mise run
+# grid:host -- <service>`, under `dotnet watch` or a debugger) and its neighbours in containers meet on 127.0.0.1 at
+# fixed ports, and need no address rewriting. MySQL and WHIP stay in the Compose network and are published on the
+# host's loopback address only (3306 and 32700). Docker Desktop on macOS and Windows needs host networking switched on
+# (Settings, Resources, Network); docs/developing.md says how.
+#
+#   login (user server) 8002   grid server 8001   messaging server 8006   Aperture 8000
+#   inventory service 8004 (viewers) and 8005 (regions)   offline message service 8008   grid pages 8009   Test Region A 9000 (TCP and UDP)   Test Region B 9001
+#   the map lab (deploy/compose/maplab/README.md): region-lab-NN at 9002 + NN - 1 (TCP and UDP)
+#   MySQL 3306   WHIP 32700   Valkey 6379
+#   admin API (docs/admin-api.md): user server 9701, Test Region A 9702, Test Region B 9703, the map lab 9704 on (9704 + NN - 1)
+#
+# It cannot run beside the Compose test grid (the same ports). The data lives in named volumes (database, assets) and in
+# run/<service>/var (HALCYON_DEV_RUN names another directory); `mise run grid:dev:reset` deletes both.
+#
+# EVERY PASSWORD AND KEY IS A THROWAWAY FOR A TEST GRID, as in compose.yaml.
+
+name: halcyon-devgrid
+
+# The runtime image every Halcyon image is built on (deploy/docker/Dockerfile, RUNTIME_IMAGE): the same digest. The test
+# in tests/Halcyon.DevGrid.Tests checks the two agree.
+x-runtime-image: &runtime-image ${HALCYON_RUNTIME_IMAGE:-mcr.microsoft.com/dotnet/aspnet:11.0-resolute-chiseled-extra@sha256:cea9d5494f358fe43082300c24d1cd9f651066b6b7de1e5735bca8d3ade68649}
+
+# The processes run as you, so the files they write under run/ are yours and your build output is readable to them.
+x-dev-service: &dev-service
+  image: *runtime-image
+  network_mode: host
+  user: "${HALCYON_DEV_UID:-1000}:${HALCYON_DEV_GID:-1000}"
+  working_dir: /work
+
+x-dev-environment: &dev-environment
+  HALCYON_CONFIG_DIR: /config
+  HALCYON_DATA_DIR: /data
+  DOTNET_EnableDiagnostics: "0"
+  # MySQL, WHIP and Valkey are published on the host's loopback address.
+  # The throwaway test-grid password of the valkey service (compose.yaml).
+  HALCYON__SHAREDSTORE__CONNECTION: 127.0.0.1:${HALCYON_DEV_VALKEY_PORT:-6379},password=${HALCYON_VALKEY_PASSWORD:-halcyon-test-valkey}
+  HALCYON_CORE_CONNECTION: Server=127.0.0.1;Port=3306;Database=halcyon;User ID=halcyon;Password=${HALCYON_DB_PASSWORD:-halcyon-test-db};Pooling=True;Min Pool Size=0;
+  HALCYON_WHIP_URL: whip://halcyon-test-whip@127.0.0.1:32700
+  # Metrics (docs/metrics.md): the `metrics` profile's Prometheus is published on the host's loopback address.
+  HALCYON__METRICS__OTLP_ENDPOINT: ${HALCYON_METRICS_ENDPOINT-http://127.0.0.1:${HALCYON_PROMETHEUS_PORT:-9090}/api/v1/otlp}
+
+x-dev-simulator-environment: &dev-simulator-environment
+  <<: *dev-environment
+  HALCYON__STARTUP__CORE_CONNECTION_STRING: Server=127.0.0.1;Port=3306;Database=halcyon;User ID=halcyon;Password=${HALCYON_DB_PASSWORD:-halcyon-test-db};Pooling=True;Min Pool Size=0;
+  HALCYON__STARTUP__ESTATE_CONNECTION_STRING: Server=127.0.0.1;Port=3306;Database=halcyon;User ID=halcyon;Password=${HALCYON_DB_PASSWORD:-halcyon-test-db};Pooling=True;Min Pool Size=0;
+  HALCYON__STARTUP__STORAGE_CONNECTION_STRING: Server=127.0.0.1;Port=3306;Database=halcyon_rdb;User ID=halcyon;Password=${HALCYON_DB_PASSWORD:-halcyon-test-db};Pooling=True;Min Pool Size=0;
+  HALCYON__STARTUP__RDB_CONNECTION_TEMPLATE: Database=halcyon_rdb;User ID=halcyon;Password=${HALCYON_DB_PASSWORD:-halcyon-test-db};Pooling=True;Min Pool Size=0;
+  HALCYON__PROFILE__PROFILECONNSTRING: Server=127.0.0.1;Port=3306;Database=halcyon;User ID=halcyon;Password=${HALCYON_DB_PASSWORD:-halcyon-test-db};Pooling=True;Min Pool Size=5;
+  HALCYON__NETWORK__ASSET_SERVER_URL: whip://halcyon-test-whip@127.0.0.1:32700
+
+services:
+  # The pause container that gave the test grid one network namespace is not needed: the host is the namespace.
+  net:
+    profiles: ["not-in-the-developer-grid"]
+
+  mysql:
+    ports:
+      - "127.0.0.1:${HALCYON_DEV_MYSQL_PORT:-3306}:3306"
+
+  whip:
+    ports:
+      - "127.0.0.1:32700:32700"
+
+  valkey:
+    ports:
+      - "127.0.0.1:${HALCYON_DEV_VALKEY_PORT:-6379}:6379"
+
+  # The schema tool, from your build output as well, so no image is needed at all.
+  db-init-core:
+    <<: *dev-service
+    entrypoint: ["dotnet", "/app/hc-database.dll"]
+    command: ["--init", "--if-empty", "--upgrade-existing", "--type", "core", "--host", "127.0.0.1", "--port", "${HALCYON_DEV_MYSQL_PORT:-3306}", "--user", "root", "--password", "${MYSQL_ROOT_PASSWORD:-halcyon-test-root}"]
+    volumes:
+      - ../../artifacts/bin/Halcyon.Database/debug:/app:ro
+
+  db-init-rdb:
+    <<: *dev-service
+    entrypoint: ["dotnet", "/app/hc-database.dll"]
+    command: ["--init", "--if-empty", "--upgrade-existing", "--type", "rdb", "--host", "127.0.0.1", "--port", "${HALCYON_DEV_MYSQL_PORT:-3306}", "--user", "root", "--password", "${MYSQL_ROOT_PASSWORD:-halcyon-test-root}"]
+    volumes:
+      - ../../artifacts/bin/Halcyon.Database/debug:/app:ro
+
+  userserver:
+    <<: *dev-service
+    entrypoint: ["dotnet", "/app/Halcyon.UserServer.dll"]
+    environment:
+      <<: *dev-environment
+      HALCYON_HEALTHCHECK_URL: http://127.0.0.1:8002/health/ready
+      # On the host's network: the loopback address only.
+      HALCYON__ADMINAPI__LISTEN: 127.0.0.1:9701
+      HALCYON__STARTUP__CORE_CONNECTION_STRING: Server=127.0.0.1;Port=3306;Database=halcyon;User ID=halcyon;Password=${HALCYON_DB_PASSWORD:-halcyon-test-db};Pooling=True;Min Pool Size=0;
+    volumes:
+      - ../../artifacts/bin/Halcyon.UserServer/debug:/app:ro
+      - ../docker/log4net.halcyon.config:/app/Halcyon.UserServer.dll.config:ro
+      - ../../bin/inventory:/work/inventory:ro
+      - ${HALCYON_DEV_RUN:-../../run}/userserver/var:/data
+    healthcheck:
+      test: ["CMD", "dotnet", "/app/Halcyon.UserServer.dll", "--health-check"]
+      interval: 5s
+      timeout: 5s
+      retries: 3
+      start_period: 5m
+    # The base file makes the user server wait for the pause container, which this overlay does not run.
+    depends_on:
+      net: !reset null
+    develop:
+      watch:
+        - action: restart
+          path: ../../artifacts/bin/Halcyon.UserServer/debug
+          ignore: ["**/*.pdb"]
+
+  gridserver:
+    <<: *dev-service
+    entrypoint: ["dotnet", "/app/Halcyon.GridServer.dll"]
+    command: ["-background=true"]
+    environment:
+      <<: *dev-environment
+      HALCYON_HEALTHCHECK_URL: http://127.0.0.1:8001/health/ready
+    volumes:
+      - ../../artifacts/bin/Halcyon.GridServer/debug:/app:ro
+      - ../docker/log4net.halcyon.config:/app/Halcyon.GridServer.dll.config:ro
+      - ${HALCYON_DEV_RUN:-../../run}/gridserver/var:/data
+    healthcheck:
+      test: ["CMD", "dotnet", "/app/Halcyon.GridServer.dll", "--health-check"]
+      interval: 5s
+      timeout: 5s
+      retries: 3
+      start_period: 5m
+    develop:
+      watch:
+        - action: restart
+          path: ../../artifacts/bin/Halcyon.GridServer/debug
+          ignore: ["**/*.pdb"]
+
+  messagingserver:
+    <<: *dev-service
+    entrypoint: ["dotnet", "/app/Halcyon.MessagingServer.dll"]
+    command: ["-background=true"]
+    environment:
+      <<: *dev-environment
+      HALCYON_HEALTHCHECK_URL: http://127.0.0.1:8006/health/ready
+    volumes:
+      - ../../artifacts/bin/Halcyon.MessagingServer/debug:/app:ro
+      - ../docker/log4net.halcyon.config:/app/Halcyon.MessagingServer.dll.config:ro
+      - ${HALCYON_DEV_RUN:-../../run}/messagingserver/var:/data
+    healthcheck:
+      test: ["CMD", "dotnet", "/app/Halcyon.MessagingServer.dll", "--health-check"]
+      interval: 5s
+      timeout: 5s
+      retries: 3
+      start_period: 5m
+    develop:
+      watch:
+        - action: restart
+          path: ../../artifacts/bin/Halcyon.MessagingServer/debug
+          ignore: ["**/*.pdb"]
+
+  aperture:
+    <<: *dev-service
+    entrypoint: ["dotnet", "/app/aperture.dll"]
+    command: ["-config=/config/aperture.toml"]
+    environment:
+      <<: *dev-environment
+      HALCYON_HEALTHCHECK_URL: http://127.0.0.1:8000/health/ready
+      HALCYON__SERVER__ADMINTOKEN: ${HALCYON_APERTURE_TOKEN:-halcyon-test-aperture-token}
+      HALCYON__ASSETWHIP1__PASSWORD: halcyon-test-whip
+      # WHIP is published on the host's loopback address.
+      HALCYON__ASSETWHIP1__HOST: 127.0.0.1
+    volumes:
+      - ../../artifacts/bin/Halcyon.Aperture/debug:/app:ro
+      - ../docker/log4net.aperture.config:/app/aperture.dll.config:ro
+      - ${HALCYON_DEV_RUN:-../../run}/aperture/var:/data
+    healthcheck:
+      test: ["CMD", "dotnet", "/app/aperture.dll", "--health-check"]
+      interval: 5s
+      timeout: 5s
+      retries: 3
+      start_period: 5m
+    develop:
+      watch:
+        - action: restart
+          path: ../../artifacts/bin/Halcyon.Aperture/debug
+          ignore: ["**/*.pdb"]
+
+  inventoryserver:
+    <<: *dev-service
+    entrypoint: ["dotnet", "/app/Halcyon.InventoryServer.dll"]
+    environment:
+      <<: *dev-environment
+      HALCYON_HEALTHCHECK_URL: http://127.0.0.1:8005/health/ready
+      HALCYON__INVENTORYSERVER__TOKEN: ${HALCYON_INVENTORY_TOKEN:-halcyon-test-inventory-token}
+      HALCYON__INVENTORYSERVER__INVENTORY_CONNECTION_STRING: Server=127.0.0.1;Port=3306;Database=halcyon;User ID=halcyon;Password=${HALCYON_DB_PASSWORD:-halcyon-test-db};Pooling=True;Min Pool Size=0;
+    volumes:
+      - ../../artifacts/bin/Halcyon.InventoryServer/debug:/app:ro
+      - ../docker/log4net.inventoryserver.config:/app/Halcyon.InventoryServer.dll.config:ro
+      - ../../bin/inventory:/work/inventory:ro
+      - ${HALCYON_DEV_RUN:-../../run}/inventoryserver/var:/data
+    healthcheck:
+      test: ["CMD", "dotnet", "/app/Halcyon.InventoryServer.dll", "--health-check"]
+      interval: 5s
+      timeout: 5s
+      retries: 3
+      start_period: 5m
+    depends_on:
+      db-init-core:
+        condition: service_completed_successfully
+      messagingserver:
+        condition: service_healthy
+    develop:
+      watch:
+        - action: restart
+          path: ../../artifacts/bin/Halcyon.InventoryServer/debug
+          ignore: ["**/*.pdb"]
+
+  offlinemessages:
+    <<: *dev-service
+    entrypoint: ["dotnet", "/app/Halcyon.OfflineMessages.dll"]
+    environment:
+      <<: *dev-environment
+      HALCYON_HEALTHCHECK_URL: http://127.0.0.1:8008/health/ready
+      HALCYON__OFFLINEMESSAGES__TOKEN: ${HALCYON_OFFLINE_TOKEN:-halcyon-test-offline-token}
+      HALCYON__OFFLINEMESSAGES__ALLOW_TEST_TOKEN: ${HALCYON_ALLOW_TEST_TOKENS:-false}
+      # The developer grid's Compose network is private and 8008 is not published: the plain-HTTP warning is answered (compose.yaml says why).
+      HALCYON__OFFLINEMESSAGES__BEHIND_TLS_PROXY: "true"
+      HALCYON__OFFLINEMESSAGES__CORE_CONNECTION_STRING: Server=127.0.0.1;Port=3306;Database=halcyon;User ID=halcyon;Password=${HALCYON_DB_PASSWORD:-halcyon-test-db};Pooling=True;Min Pool Size=0;
+    volumes:
+      - ../../artifacts/bin/Halcyon.OfflineMessages/debug:/app:ro
+      - ../docker/log4net.offlinemessages.config:/app/Halcyon.OfflineMessages.dll.config:ro
+      - ${HALCYON_DEV_RUN:-../../run}/offlinemessages/var:/data
+    healthcheck:
+      test: ["CMD", "dotnet", "/app/Halcyon.OfflineMessages.dll", "--health-check"]
+      interval: 5s
+      timeout: 5s
+      retries: 3
+      start_period: 5m
+    depends_on:
+      db-init-core:
+        condition: service_completed_successfully
+    develop:
+      watch:
+        - action: restart
+          path: ../../artifacts/bin/Halcyon.OfflineMessages/debug
+          ignore: ["**/*.pdb"]
+
+  gridpages:
+    <<: *dev-service
+    entrypoint: ["dotnet", "/app/Halcyon.GridPages.dll"]
+    environment:
+      <<: *dev-environment
+      HALCYON_HEALTHCHECK_URL: http://127.0.0.1:8009/health/ready
+      HALCYON__GRIDPAGES__TOKEN: ${HALCYON_PAGES_TOKEN:-halcyon-test-pages-token}
+      HALCYON__GRIDPAGES__ALLOW_TEST_TOKEN: ${HALCYON_ALLOW_TEST_TOKENS:-false}
+      # The developer grid's processes share the host's network: the plain-HTTP warning is answered as in compose.yaml.
+      HALCYON__GRIDPAGES__BEHIND_TLS_PROXY: "true"
+      HALCYON__GRIDPAGES__CORE_CONNECTION_STRING: Server=127.0.0.1;Port=3306;Database=halcyon;User ID=halcyon;Password=${HALCYON_DB_PASSWORD:-halcyon-test-db};Pooling=True;Min Pool Size=0;
+    volumes:
+      - ../../artifacts/bin/Halcyon.GridPages/debug:/app:ro
+      - ../docker/log4net.gridpages.config:/app/Halcyon.GridPages.dll.config:ro
+      - ${HALCYON_DEV_RUN:-../../run}/gridpages/var:/data
+    healthcheck:
+      test: ["CMD", "dotnet", "/app/Halcyon.GridPages.dll", "--health-check"]
+      interval: 5s
+      timeout: 5s
+      retries: 3
+      start_period: 5m
+    depends_on:
+      db-init-core:
+        condition: service_completed_successfully
+    develop:
+      watch:
+        - action: restart
+          path: ../../artifacts/bin/Halcyon.GridPages/debug
+          ignore: ["**/*.pdb"]
+
+  region-a:
+    <<: *dev-service
+    entrypoint: ["dotnet", "/app/Halcyon.dll"]
+    command: ["-background=true", "-config_master=/work/Halcyon.sample.toml"]
+    environment:
+      <<: *dev-simulator-environment
+      HALCYON_HEALTHCHECK_URL: http://127.0.0.1:9000/health/ready
+      HALCYON__ADMINAPI__LISTEN: 127.0.0.1:9702
+    volumes:
+      - ../../artifacts/bin/Halcyon/debug:/app:ro
+      - ../docker/log4net.halcyon.config:/app/Halcyon.dll.config:ro
+      - ../../bin/assets:/work/assets:ro
+      - ../../bin/inventory:/work/inventory:ro
+      - ../../bin/data:/work/data:ro
+      - ../../bin/Halcyon.sample.toml:/work/Halcyon.sample.toml:ro
+      - ${HALCYON_DEV_RUN:-../../run}/region-a/var:/data
+    healthcheck: &dev-healthcheck-region
+      test: ["CMD", "dotnet", "/app/Halcyon.dll", "--health-check"]
+      interval: 5s
+      timeout: 5s
+      retries: 3
+      start_period: 10m
+    depends_on: &dev-region-dependencies
+      aperture:
+        condition: service_healthy
+      inventoryserver:
+        condition: service_healthy
+    develop:
+      watch:
+        - action: restart
+          path: ../../artifacts/bin/Halcyon/debug
+          ignore: ["**/*.pdb"]
+
+  region-b:
+    <<: *dev-service
+    entrypoint: ["dotnet", "/app/Halcyon.dll"]
+    command: ["-background=true", "-config_master=/work/Halcyon.sample.toml"]
+    environment:
+      <<: *dev-simulator-environment
+      HALCYON_HEALTHCHECK_URL: http://127.0.0.1:9001/health/ready
+      HALCYON__ADMINAPI__LISTEN: 127.0.0.1:9703
+    volumes:
+      - ../../artifacts/bin/Halcyon/debug:/app:ro
+      - ../docker/log4net.halcyon.config:/app/Halcyon.dll.config:ro
+      - ../../bin/assets:/work/assets:ro
+      - ../../bin/inventory:/work/inventory:ro
+      - ../../bin/data:/work/data:ro
+      - ../../bin/Halcyon.sample.toml:/work/Halcyon.sample.toml:ro
+      - ${HALCYON_DEV_RUN:-../../run}/region-b/var:/data
+    healthcheck: *dev-healthcheck-region
+    depends_on: *dev-region-dependencies
+    develop:
+      watch:
+        - action: restart
+          path: ../../artifacts/bin/Halcyon/debug
+          ignore: ["**/*.pdb"]
+
+  region-lab-01:
+    <<: *dev-service
+    entrypoint: ["dotnet", "/app/Halcyon.dll"]
+    command: ["-background=true", "-config_master=/work/Halcyon.sample.toml"]
+    environment:
+      <<: *dev-simulator-environment
+      HALCYON_HEALTHCHECK_URL: http://127.0.0.1:9002/health/ready
+      HALCYON__ADMINAPI__LISTEN: 127.0.0.1:9704
+    volumes:
+      - ../../artifacts/bin/Halcyon/debug:/app:ro
+      - ../docker/log4net.halcyon.config:/app/Halcyon.dll.config:ro
+      - ../../bin/assets:/work/assets:ro
+      - ../../bin/inventory:/work/inventory:ro
+      - ../../bin/data:/work/data:ro
+      - ../../bin/Halcyon.sample.toml:/work/Halcyon.sample.toml:ro
+      - ${HALCYON_DEV_RUN:-../../run}/region-lab-01/var:/data
+    healthcheck: *dev-healthcheck-region
+    depends_on: *dev-region-dependencies
+    develop:
+      watch:
+        - action: restart
+          path: ../../artifacts/bin/Halcyon/debug
+          ignore: ["**/*.pdb"]
+
+  region-lab-02:
+    <<: *dev-service
+    entrypoint: ["dotnet", "/app/Halcyon.dll"]
+    command: ["-background=true", "-config_master=/work/Halcyon.sample.toml"]
+    environment:
+      <<: *dev-simulator-environment
+      HALCYON_HEALTHCHECK_URL: http://127.0.0.1:9003/health/ready
+      HALCYON__ADMINAPI__LISTEN: 127.0.0.1:9705
+    volumes:
+      - ../../artifacts/bin/Halcyon/debug:/app:ro
+      - ../docker/log4net.halcyon.config:/app/Halcyon.dll.config:ro
+      - ../../bin/assets:/work/assets:ro
+      - ../../bin/inventory:/work/inventory:ro
+      - ../../bin/data:/work/data:ro
+      - ../../bin/Halcyon.sample.toml:/work/Halcyon.sample.toml:ro
+      - ${HALCYON_DEV_RUN:-../../run}/region-lab-02/var:/data
+    healthcheck: *dev-healthcheck-region
+    depends_on: *dev-region-dependencies
+    develop:
+      watch:
+        - action: restart
+          path: ../../artifacts/bin/Halcyon/debug
+          ignore: ["**/*.pdb"]
+
+  region-lab-03:
+    <<: *dev-service
+    entrypoint: ["dotnet", "/app/Halcyon.dll"]
+    command: ["-background=true", "-config_master=/work/Halcyon.sample.toml"]
+    environment:
+      <<: *dev-simulator-environment
+      HALCYON_HEALTHCHECK_URL: http://127.0.0.1:9004/health/ready
+      HALCYON__ADMINAPI__LISTEN: 127.0.0.1:9706
+    volumes:
+      - ../../artifacts/bin/Halcyon/debug:/app:ro
+      - ../docker/log4net.halcyon.config:/app/Halcyon.dll.config:ro
+      - ../../bin/assets:/work/assets:ro
+      - ../../bin/inventory:/work/inventory:ro
+      - ../../bin/data:/work/data:ro
+      - ../../bin/Halcyon.sample.toml:/work/Halcyon.sample.toml:ro
+      - ${HALCYON_DEV_RUN:-../../run}/region-lab-03/var:/data
+    healthcheck: *dev-healthcheck-region
+    depends_on: *dev-region-dependencies
+    develop:
+      watch:
+        - action: restart
+          path: ../../artifacts/bin/Halcyon/debug
+          ignore: ["**/*.pdb"]
+
+  region-lab-04:
+    <<: *dev-service
+    entrypoint: ["dotnet", "/app/Halcyon.dll"]
+    command: ["-background=true", "-config_master=/work/Halcyon.sample.toml"]
+    environment:
+      <<: *dev-simulator-environment
+      HALCYON_HEALTHCHECK_URL: http://127.0.0.1:9005/health/ready
+      HALCYON__ADMINAPI__LISTEN: 127.0.0.1:9707
+    volumes:
+      - ../../artifacts/bin/Halcyon/debug:/app:ro
+      - ../docker/log4net.halcyon.config:/app/Halcyon.dll.config:ro
+      - ../../bin/assets:/work/assets:ro
+      - ../../bin/inventory:/work/inventory:ro
+      - ../../bin/data:/work/data:ro
+      - ../../bin/Halcyon.sample.toml:/work/Halcyon.sample.toml:ro
+      - ${HALCYON_DEV_RUN:-../../run}/region-lab-04/var:/data
+    healthcheck: *dev-healthcheck-region
+    depends_on: *dev-region-dependencies
+    develop:
+      watch:
+        - action: restart
+          path: ../../artifacts/bin/Halcyon/debug
+          ignore: ["**/*.pdb"]
+
+  region-lab-05:
+    <<: *dev-service
+    entrypoint: ["dotnet", "/app/Halcyon.dll"]
+    command: ["-background=true", "-config_master=/work/Halcyon.sample.toml"]
+    environment:
+      <<: *dev-simulator-environment
+      HALCYON_HEALTHCHECK_URL: http://127.0.0.1:9006/health/ready
+      HALCYON__ADMINAPI__LISTEN: 127.0.0.1:9708
+    volumes:
+      - ../../artifacts/bin/Halcyon/debug:/app:ro
+      - ../docker/log4net.halcyon.config:/app/Halcyon.dll.config:ro
+      - ../../bin/assets:/work/assets:ro
+      - ../../bin/inventory:/work/inventory:ro
+      - ../../bin/data:/work/data:ro
+      - ../../bin/Halcyon.sample.toml:/work/Halcyon.sample.toml:ro
+      - ${HALCYON_DEV_RUN:-../../run}/region-lab-05/var:/data
+    healthcheck: *dev-healthcheck-region
+    depends_on: *dev-region-dependencies
+    develop:
+      watch:
+        - action: restart
+          path: ../../artifacts/bin/Halcyon/debug
+          ignore: ["**/*.pdb"]
+
+  region-lab-06:
+    <<: *dev-service
+    entrypoint: ["dotnet", "/app/Halcyon.dll"]
+    command: ["-background=true", "-config_master=/work/Halcyon.sample.toml"]
+    environment:
+      <<: *dev-simulator-environment
+      HALCYON_HEALTHCHECK_URL: http://127.0.0.1:9007/health/ready
+      HALCYON__ADMINAPI__LISTEN: 127.0.0.1:9709
+    volumes:
+      - ../../artifacts/bin/Halcyon/debug:/app:ro
+      - ../docker/log4net.halcyon.config:/app/Halcyon.dll.config:ro
+      - ../../bin/assets:/work/assets:ro
+      - ../../bin/inventory:/work/inventory:ro
+      - ../../bin/data:/work/data:ro
+      - ../../bin/Halcyon.sample.toml:/work/Halcyon.sample.toml:ro
+      - ${HALCYON_DEV_RUN:-../../run}/region-lab-06/var:/data
+    healthcheck: *dev-healthcheck-region
+    depends_on: *dev-region-dependencies
+    develop:
+      watch:
+        - action: restart
+          path: ../../artifacts/bin/Halcyon/debug
+          ignore: ["**/*.pdb"]
+
+  region-lab-09:
+    <<: *dev-service
+    entrypoint: ["dotnet", "/app/Halcyon.dll"]
+    command: ["-background=true", "-config_master=/work/Halcyon.sample.toml"]
+    environment:
+      <<: *dev-simulator-environment
+      HALCYON_HEALTHCHECK_URL: http://127.0.0.1:9010/health/ready
+      HALCYON__ADMINAPI__LISTEN: 127.0.0.1:9712
+    volumes:
+      - ../../artifacts/bin/Halcyon/debug:/app:ro
+      - ../docker/log4net.halcyon.config:/app/Halcyon.dll.config:ro
+      - ../../bin/assets:/work/assets:ro
+      - ../../bin/inventory:/work/inventory:ro
+      - ../../bin/data:/work/data:ro
+      - ../../bin/Halcyon.sample.toml:/work/Halcyon.sample.toml:ro
+      - ${HALCYON_DEV_RUN:-../../run}/region-lab-09/var:/data
+    healthcheck: *dev-healthcheck-region
+    depends_on: *dev-region-dependencies
+    # No develop.watch: a build would restart this region, which could start it again, and this one is taken down on purpose after the grid is ready
+    # (deploy/compose/maplab/take-down.sh). A build reaches it the next time it is started: `mise run grid:dev` starts it from the build output again.
+
+  region-lab-0a:
+    <<: *dev-service
+    entrypoint: ["dotnet", "/app/Halcyon.dll"]
+    command: ["-background=true", "-config_master=/work/Halcyon.sample.toml"]
+    environment:
+      <<: *dev-simulator-environment
+      HALCYON_HEALTHCHECK_URL: http://127.0.0.1:9011/health/ready
+      HALCYON__ADMINAPI__LISTEN: 127.0.0.1:9713
+    volumes:
+      - ../../artifacts/bin/Halcyon/debug:/app:ro
+      - ../docker/log4net.halcyon.config:/app/Halcyon.dll.config:ro
+      - ../../bin/assets:/work/assets:ro
+      - ../../bin/inventory:/work/inventory:ro
+      - ../../bin/data:/work/data:ro
+      - ../../bin/Halcyon.sample.toml:/work/Halcyon.sample.toml:ro
+      - ${HALCYON_DEV_RUN:-../../run}/region-lab-0a/var:/data
+    healthcheck: *dev-healthcheck-region
+    depends_on: *dev-region-dependencies
+    # No develop.watch: a build would restart this region, which could start it again, and this one is taken down on purpose after the grid is ready
+    # (deploy/compose/maplab/take-down.sh). A build reaches it the next time it is started: `mise run grid:dev` starts it from the build output again.
+
+  region-lab-0b:
+    <<: *dev-service
+    entrypoint: ["dotnet", "/app/Halcyon.dll"]
+    command: ["-background=true", "-config_master=/work/Halcyon.sample.toml"]
+    environment:
+      <<: *dev-simulator-environment
+      HALCYON_HEALTHCHECK_URL: http://127.0.0.1:9012/health/ready
+      HALCYON__ADMINAPI__LISTEN: 127.0.0.1:9714
+    volumes:
+      - ../../artifacts/bin/Halcyon/debug:/app:ro
+      - ../docker/log4net.halcyon.config:/app/Halcyon.dll.config:ro
+      - ../../bin/assets:/work/assets:ro
+      - ../../bin/inventory:/work/inventory:ro
+      - ../../bin/data:/work/data:ro
+      - ../../bin/Halcyon.sample.toml:/work/Halcyon.sample.toml:ro
+      - ${HALCYON_DEV_RUN:-../../run}/region-lab-0b/var:/data
+    healthcheck: *dev-healthcheck-region
+    depends_on: *dev-region-dependencies
+    develop:
+      watch:
+        - action: restart
+          path: ../../artifacts/bin/Halcyon/debug
+          ignore: ["**/*.pdb"]
+
+  region-lab-07:
+    <<: *dev-service
+    entrypoint: ["dotnet", "/app/Halcyon.dll"]
+    command: ["-background=true", "-config_master=/work/Halcyon.sample.toml"]
+    environment:
+      <<: *dev-simulator-environment
+      HALCYON_HEALTHCHECK_URL: http://127.0.0.1:9008/health/ready
+      HALCYON__ADMINAPI__LISTEN: 127.0.0.1:9710
+    volumes:
+      - ../../artifacts/bin/Halcyon/debug:/app:ro
+      - ../docker/log4net.halcyon.config:/app/Halcyon.dll.config:ro
+      - ../../bin/assets:/work/assets:ro
+      - ../../bin/inventory:/work/inventory:ro
+      - ../../bin/data:/work/data:ro
+      - ../../bin/Halcyon.sample.toml:/work/Halcyon.sample.toml:ro
+      - ${HALCYON_DEV_RUN:-../../run}/region-lab-07/var:/data
+    healthcheck: *dev-healthcheck-region
+    depends_on: *dev-region-dependencies
+    develop:
+      watch:
+        - action: restart
+          path: ../../artifacts/bin/Halcyon/debug
+          ignore: ["**/*.pdb"]
+
+  region-lab-08:
+    <<: *dev-service
+    entrypoint: ["dotnet", "/app/Halcyon.dll"]
+    command: ["-background=true", "-config_master=/work/Halcyon.sample.toml"]
+    environment:
+      <<: *dev-simulator-environment
+      HALCYON_HEALTHCHECK_URL: http://127.0.0.1:9009/health/ready
+      HALCYON__ADMINAPI__LISTEN: 127.0.0.1:9711
+    volumes:
+      - ../../artifacts/bin/Halcyon/debug:/app:ro
+      - ../docker/log4net.halcyon.config:/app/Halcyon.dll.config:ro
+      - ../../bin/assets:/work/assets:ro
+      - ../../bin/inventory:/work/inventory:ro
+      - ../../bin/data:/work/data:ro
+      - ../../bin/Halcyon.sample.toml:/work/Halcyon.sample.toml:ro
+      - ${HALCYON_DEV_RUN:-../../run}/region-lab-08/var:/data
+    healthcheck: *dev-healthcheck-region
+    depends_on: *dev-region-dependencies
+    develop:
+      watch:
+        - action: restart
+          path: ../../artifacts/bin/Halcyon/debug
+          ignore: ["**/*.pdb"]

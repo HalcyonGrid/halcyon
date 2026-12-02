@@ -1,0 +1,6 @@
+== diagnostics
+info  "line 1:46 no viable alternative at character '$'"
+info  "\n"
+error "1 syntax error(s)"
+== script
+none
