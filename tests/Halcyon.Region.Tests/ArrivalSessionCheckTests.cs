@@ -79,7 +79,9 @@ namespace Halcyon.Region.Tests
 
             Task<bool>[] holders = new Task<bool>[ArrivalSessionCheck.MaxConcurrentQuestions];
             for (int i = 0; i < holders.Length; i++)
-                holders[i] = Task.Run(() => check.Verify(UUID.Random(), UUID.Random(), out _));
+                // A thread of its own for each: the pool starts about one thread a second beyond its minimum, which is the core count, so on a 4-core machine
+                // 16 blocked tasks would not all be in flight within the wait below. The test is of the cap, not of the pool.
+                holders[i] = Task.Factory.StartNew(() => check.Verify(UUID.Random(), UUID.Random(), out _), CancellationToken.None, TaskCreationOptions.LongRunning, TaskScheduler.Default);
             SpinWait.SpinUntil(() => Volatile.Read(ref inFlight) == holders.Length, 5000);
             Assert.That(inFlight, Is.EqualTo(holders.Length));
 
