@@ -15,6 +15,8 @@
   </ItemGroup>
 
   <ItemGroup>
+    <!-- the script engine reads the linkset data store's test seam for the match timeout of a pattern (LinksetData.PatternMatchTimeout) -->
+    <InternalsVisibleTo Include="Halcyon.Scripting" />
     <InternalsVisibleTo Include="Halcyon.Region.Tests" />
     <InternalsVisibleTo Include="Halcyon.Scripting.Tests" />
     <InternalsVisibleTo Include="Halcyon.IntegrationTests" />

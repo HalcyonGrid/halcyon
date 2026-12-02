@@ -762,6 +762,13 @@ namespace Halcyon.Region.Framework.Scenes
         internal Func<long> Clock;
 
         /// <summary>
+        /// A test seam: the time one match of a pattern a script of this linkset gives may run for (<c>LSLSystemAPI</c> compiles the pattern with it). Null, always so in production, is the scan budget's
+        /// (<see cref="LinksetPattern.TryCreate(string, out LinksetPattern)"/>). A script-level test that is not about the time a match takes sets <see cref="Regex.InfiniteMatchTimeout"/> here and a frozen
+        /// <see cref="Clock"/>, so that a thread the machine descheduled in the middle of a match cannot end the call as over its budget.
+        /// </summary>
+        internal TimeSpan? PatternMatchTimeout;
+
+        /// <summary>
         /// Finds the indexes of the names the pattern matches, in key order, stopping after <paramref name="stopAfter"/> of them. False when the scan went over its time budget (the caller answers
         /// the empty result and changes nothing).
         /// </summary>
