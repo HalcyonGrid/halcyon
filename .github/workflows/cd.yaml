@@ -160,8 +160,18 @@ jobs:
         env:
           GITHUB_OWNER: ${{ github.repository_owner }}
         run: |
-          VERSION="${GITHUB_REF_NAME#v}" \
-          REVISION="${GITHUB_SHA}" \
-          REGISTRY="ghcr.io/${GITHUB_OWNER,,}" \
-          PLATFORMS="linux/amd64,linux/arm64" \
-            docker buildx bake -f deploy/docker/docker-bake.hcl --push
+          # The second CD run pushed the version tag of the inventory image and then got "HEAD request ... 403 Forbidden" on a blob of its sha-<commit> tag, with eight other images pushing at once
+          # and the same token that had just pushed. A package the token may not write fails on its first push, not part-way, so this is read as a registry answer to the load, and a second
+          # attempt (layers already there are not sent again; the build comes from the builder's cache) is the remedy. If all three fail, the package's access setting is the next suspect: docs/containers.md, "Publishing the images".
+          export VERSION="${GITHUB_REF_NAME#v}"
+          export REVISION="${GITHUB_SHA}"
+          export REGISTRY="ghcr.io/${GITHUB_OWNER,,}"
+          export PLATFORMS="linux/amd64,linux/arm64"
+          for attempt in 1 2 3; do
+            if docker buildx bake -f deploy/docker/docker-bake.hcl --push; then
+              exit 0
+            fi
+            echo "::warning::docker buildx bake --push failed on attempt ${attempt} of 3"
+            sleep 20
+          done
+          exit 1

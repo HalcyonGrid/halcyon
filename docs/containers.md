@@ -384,6 +384,13 @@ tags the images `ghcr.io/me/halcyon-<name>:10.0.0` and `:sha-<commit>`, and buil
 BuildKit cache mount, so a second build restores nothing. A cold build of the first six images (the others did not exist yet) took about a minute on the machine this
 was measured on. The release workflow (`cd.yaml`) builds and pushes them on a version tag.
 
+**Publishing the images.** The "Publish container images" job of `cd.yaml` logs in to `ghcr.io` as `github.actor` with the run's `GITHUB_TOKEN` and has `packages: write`; the Dockerfile's `org.opencontainers.image.source` label names the repository, which is what links a package that the workflow creates to the repository with write access. Each push is tried up to three times. If a push fails with `403 Forbidden` on all three, the package's own access setting is the cause (it happens to a package that was created before by someone else, for example by a push from a developer's machine, and is not linked to the repository). The owner fixes it once on GitHub, per package (`halcyon-simulator`, `halcyon-userserver`, `halcyon-gridserver`, `halcyon-messagingserver`, `halcyon-aperture`, `halcyon-inventoryserver`, `halcyon-offlinemessages`, `halcyon-gridpages`, `halcyon-tools`):
+
+1. Open the organisation `HalcyonGrid`, then Packages, then the package, then Package settings.
+2. Under "Manage Actions access", choose "Add Repository", pick `HalcyonGrid/halcyon` and give it the role Write.
+3. Under "Danger Zone" make sure the package's visibility is what you want (a package the workflow creates is private until you change it here), and check that the organisation's Settings, Actions, General, "Workflow permissions" do not forbid the token from writing packages.
+4. Re-run the failed job (a tag push publishes the version tag and `sha-<commit>`, and a re-run replaces both: the tags are not "latest", so nothing else moves).
+
 **The release also carries the seed world** (ADR 0047 point 6): the Linux job of `cd.yaml` runs `mise run seed:build` and attaches `halcyon-seed-<version>.tar.gz` to the draft release (and so to `SHA256SUMS`), a folder
 `seed/` holding `region-a.oar`, `region-b.oar`, `manifest.json` and, since the map lab (handoff brief 107), its `lab-NN.oar` and `maplab-manifest.json`, the files the Compose test grid's regions load ([the test world](../deploy/compose/README.md#the-test-world)). The test of a rolling upgrade
 seeds the *previous* release's grid with the previous release's own archives (an archive made by a newer build is not promised to load in an older region), so it downloads this file for the version it starts from:
