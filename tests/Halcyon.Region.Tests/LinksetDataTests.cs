@@ -143,7 +143,7 @@ namespace Halcyon.Region.Tests
         }
 
         [Test]
-        public void AFullStoreOfManyShortPairsFitsTheBoundAndReadsInUnderFiftyMilliseconds()
+        public void AFullStoreOfManyShortPairsFitsTheBoundAndReadsQuickly()
         {
             // The densest store a reader can be given: the shortest names there are (128 of one byte, then ones of two and three bytes), each with a one-byte value, up to the cost limit.
             // (The layout's bound of 262,145 bytes is the cost limit with every pair at four bytes of record for two of cost; distinct names cannot all be one byte, so a real store stays well under it.)
@@ -160,14 +160,22 @@ namespace Halcyon.Region.Tests
             byte[] bytes = Store(records.ToArray());
             Assert.That(bytes.Length, Is.LessThanOrEqualTo(LinksetData.MaxEncodedBytes));
 
-            Stopwatch clock = Stopwatch.StartNew();
-            LinksetData d = Loaded(bytes);
-            clock.Stop();
+            // The reader is one pass over the bytes that allocates nothing (well under a millisecond; the bound is for a reader that has gone quadratic in the pairs, which takes about a second). A wall-clock
+            // bound is the only way to say that, so it is the best of five reads, which a thread the machine descheduled for the length of one read cannot fail, and wide, not the 50 ms of the name.
+            LinksetData d = null;
+            double bestMs = double.MaxValue;
+            for (int run = 0; run < 5; run++)
+            {
+                Stopwatch clock = Stopwatch.StartNew();
+                d = Loaded(bytes);
+                clock.Stop();
+                bestMs = Math.Min(bestMs, clock.Elapsed.TotalMilliseconds);
+            }
 
             Assert.That(d.Cost, Is.LessThanOrEqualTo(131072));
             Assert.That(d.Count, Is.GreaterThan(30000));
             Assert.That(d.ToBytes(), Is.EqualTo(bytes));
-            Assert.That(clock.ElapsedMilliseconds, Is.LessThan(50));
+            Assert.That(bestMs, Is.LessThan(250.0), "the best of five reads of a full store");
         }
 
         // ---------------------------------------------------------------- accounting
@@ -690,43 +698,35 @@ namespace Halcyon.Region.Tests
         }
 
         [Test]
-        public void ManyNamesThatEachTakeJustUnderTheMatchTimeoutStillEndTheCallNearTheBudget()
+        public void ManyNamesThatEachTakeSeveralMillisecondsStillEndTheCallNearTheBudget()
         {
-            // The review's probe (F1): the budget is for the whole call, not for each match. Names that each cost several milliseconds to fail, 200 of them, used to take 100 to 240 ms.
-            LinksetPattern evil = PatTimed("^(a+)+$");
-            System.Text.RegularExpressions.Regex plain = new System.Text.RegularExpressions.Regex("^(a+)+$", System.Text.RegularExpressions.RegexOptions.CultureInvariant);
-            int length = 10;
-            for (; length < 40; length++)
-            {
-                string probe = new string('a', length) + "!";
-                Stopwatch one = Stopwatch.StartNew();
-                plain.IsMatch(probe);
-                if (one.Elapsed.TotalMilliseconds > 3.0)
-                    break;
-            }
+            // The review's probe (F1): the budget is for the whole call, not for each match. Names that each cost several milliseconds to fail, 200 of them, used to take 100 to 240 ms. That is a statement
+            // about the work and not about the wall clock, which on a loaded machine says nothing about the code (the probe asserted 45 ms and was the one test of the budget that could fail on load): the
+            // clock is simulated and each reading is 3 ms later than the last, the cost of a name, and the pattern has no match timeout of its own, so that only the call's budget can end the call. The scan
+            // reads the clock once at the start and once for each name, so with a budget of 10 ms the call ends at the fifth reading, after three names, and not after 200.
+            LinksetPattern slow = Pat("^(a+)+$");
             LinksetData d = new LinksetData();
             for (int i = 0; i < 200; i++)
-                d.Write(new string('a', length) + "!" + i.ToString("D3"), "v", out _);
+                d.Write("aaaa!" + i.ToString("D3"), "v", out _);
+            long ticks = 0;
+            int readings = 0;
+            long threeMilliseconds = Stopwatch.Frequency * 3 / 1000;
+            d.Clock = () => { readings++; return ticks += threeMilliseconds; };
 
             for (int run = 0; run < 3; run++)
             {
-                Stopwatch clock = Stopwatch.StartNew();
-                bool counted = d.TryCountFound(evil, out int count);
-                double countMs = clock.Elapsed.TotalMilliseconds;
-                clock.Restart();
-                bool found = d.TryFindKeys(evil, 0, 0, out string[] keys);
-                double findMs = clock.Elapsed.TotalMilliseconds;
-                clock.Restart();
-                bool deleted = d.TryDeleteFound(evil, "", out int n, out _, out _);
-                double deleteMs = clock.Elapsed.TotalMilliseconds;
+                readings = 0;
+                bool counted = d.TryCountFound(slow, out int count);
+                Assert.That(readings, Is.EqualTo(5), "count: the start, then a name each, the fourth reading of a name is past the 10 ms");
+                readings = 0;
+                bool found = d.TryFindKeys(slow, 0, 0, out string[] keys);
+                Assert.That(readings, Is.EqualTo(5), "find");
+                readings = 0;
+                bool deleted = d.TryDeleteFound(slow, "", out int n, out _, out _);
+                Assert.That(readings, Is.EqualTo(5), "delete");
 
-                TestContext.Out.WriteLine("[linkset data scan] names of {0} letters: count {1:F1} ms, find {2:F1} ms, delete {3:F1} ms (budget {4} ms)", length, countMs, findMs, deleteMs, LinksetData.ScanBudgetMilliseconds);
                 Assert.That((counted, found, deleted), Is.EqualTo((false, false, false)), "over the budget: the empty answer");
                 Assert.That(d.Count, Is.EqualTo(200), "nothing deleted");
-                // the budget plus at most one match that was given the time that was left; generous for a loaded machine, far under the 100 to 240 ms of a budget kept per match
-                Assert.That(countMs, Is.LessThan(45.0));
-                Assert.That(findMs, Is.LessThan(45.0));
-                Assert.That(deleteMs, Is.LessThan(45.0));
             }
         }
 
