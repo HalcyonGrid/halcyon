@@ -60,8 +60,10 @@ jobs:
           } >> "$GITHUB_ENV"
 
       - name: Unit tests
-        # Two test assemblies at a time, as in ci.yaml (wall-clock tests fail when four heavy assemblies share a 4-core runner).
-        run: mise run test -- -m:2 --blame-hang --blame-hang-timeout 10m --blame-hang-dump-type none
+        # Two test assemblies at a time, as in ci.yaml (wall-clock tests fail when four heavy assemblies share a 4-core runner). Written out and run by bash, not through
+        # `mise run test --`, because on Windows mise's task line hands dotnet `-m: 2` (MSB1031); see ci.yaml. Keep the filter equal to mise.toml's.
+        shell: bash
+        run: mise exec -- dotnet test Halcyon.slnx --filter "Category!=Integration&Category!=Containers" -m:2 --blame-hang --blame-hang-timeout 10m --blame-hang-dump-type none
 
       - name: Publish
         shell: bash
