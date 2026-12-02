@@ -153,20 +153,33 @@ namespace Halcyon.ContainerTests
                 Assert.That(registered, Is.EqualTo(cell.GetProperty("x").GetInt32() + "\t" + cell.GetProperty("y").GetInt32()), who + " is not registered at its cell");
             }
 
-            // Every physical edge box is stored exactly once somewhere in the lab: a read that catches one in transit finds none, so the count is retried; one that stays missing
-            // (destroyed, or lost under the world) or is stored twice (a duplicate) fails. A region stores an object that moved only once it has been still for MinimumTimeBeforePersistenceConsidered
-            // (60 s) at one of its backup ticks (about a minute apart), and at the latest after MaximumTimeBeforePersistenceConsidered (600 s), and a box that crossed is removed from the region it left at
-            // once: so on a slower machine a box that is still bouncing is in no database for longer than a minute (the CI run found 13 of 14 after 60 s of polling). The wait is therefore the
-            // longest a stored box can be missing, 600 s and a backup tick, and ends at the first read that finds all of them.
+            // Every physical edge box is stored exactly once somewhere in the lab, in the end. A box that crosses is removed from the database of the region it left at once (Scene.RemoveSceneObject,
+            // when the crossing is complete) and the region it arrived in stores it at one of its backup ticks, once it has been still for MinimumTimeBeforePersistenceConsidered (60 s) and at the latest
+            // after MaximumTimeBeforePersistenceConsidered (600 s): so a box that keeps crossing is in no database, and the count is short by that box. The lab's boxes cross for minutes: in the
+            // second CI run region-lab-05's box crossed every 1.5 s from the start until 8 minutes later, and the count was still 13 after 14 minutes (the poll was 11 minutes from the start of the test
+            // and the last crossing was the 8th minute: a box is allowed 10 minutes more after it stops). The wait is therefore until the boxes have had time to stop and be stored, 25 minutes at
+            // most, and ends at the first read that finds all of them; more than expected in three reads in a row (a duplicate) fails.
+            // A count that never reaches the expected one is a lost box, and the failure says which regions hold how many, to start the search from.
             string allIds = string.Join(", ", regions.Select(r => "'" + r.GetProperty("uuid").GetString() + "'"));
             int edgeStored = -1;
-            for (int attempt = 0; attempt < 1320 && edgeStored != edgePhysicalExpected; attempt++)
+            DateTime edgeDeadline = DateTime.UtcNow.AddMinutes(25);
+            int tooMany = 0;
+            while (true)
             {
-                if (attempt > 0)
-                    Thread.Sleep(500);
                 edgeStored = int.Parse(Mysql("halcyon_rdb", "SELECT COUNT(*) FROM prims WHERE RegionUUID IN (" + allIds + ") AND Name LIKE '" + EdgePhysical + "'").Trim());
+                tooMany = edgeStored > edgePhysicalExpected ? tooMany + 1 : 0;
+                if (edgeStored == edgePhysicalExpected || tooMany >= 3 || DateTime.UtcNow >= edgeDeadline)
+                    break;
+                Thread.Sleep(tooMany > 0 ? 1000 : 2000);
             }
-            Assert.That(edgeStored, Is.EqualTo(edgePhysicalExpected), "the physical edge boxes are each stored once in the lab, in a crossing or not");
+            if (edgeStored != edgePhysicalExpected)
+            {
+                string held = Mysql("halcyon_rdb", "SELECT RegionUUID, Name, COUNT(*) FROM prims WHERE RegionUUID IN (" + allIds + ") AND Name LIKE '" + EdgePhysical + "' GROUP BY RegionUUID, Name ORDER BY Name, RegionUUID");
+                string crossings = string.Join("\n", regions.Select(r => "region-lab-" + r.GetProperty("number").GetString() + ": " + FullLogs("region-lab-" + r.GetProperty("number").GetString())
+                    .Split('\n').Count(l => l.Contains("Crossing for object took")) + " crossings logged"));
+                Assert.Fail("the physical edge boxes are each stored once in the lab, in a crossing or not: expected " + edgePhysicalExpected + ", stored " + edgeStored + " after " + (edgeStored > edgePhysicalExpected ? "a read that found too many" : "25 minutes")
+                    + "\nstored (region, name, count):\n" + held + "\n" + crossings);
+            }
 
             // The block's six are at six adjacent cells: x 1020 to 1022, y 1000 and 1001.
             string[] block = regions.Where(r => r.GetProperty("group").GetString() == "block").Select(r => r.GetProperty("cell").GetProperty("x").GetInt32() + "," + r.GetProperty("cell").GetProperty("y").GetInt32()).OrderBy(c => c).ToArray();
@@ -319,8 +332,10 @@ namespace Halcyon.ContainerTests
         {
             foreach ((string service, string id) in new[] { ("region-a", RegionAId), ("region-b", RegionBId) }.Concat(m_labManifest.GetProperty("regions").EnumerateArray().Select(r => ("region-lab-" + r.GetProperty("number").GetString(), r.GetProperty("uuid").GetString()))))
             {
-                string log = Logs(service);
-                Assert.That(log, Does.Contain("[SEED]: Region ").And.Contain(" is seeded: ").And.Contain("[ARCHIVER]: Terrain loaded."), service + "\n" + log);
+                // The whole log, not its tail: a lab region's physical edge box crosses its border every second or two for minutes (see the edge boxes' test), four log lines each time, and the seed
+                // lines at the start of region-lab-05's log were pushed out of the last 600 lines (the second CI run).
+                string log = FullLogs(service);
+                Assert.That(log, Does.Contain("[SEED]: Region ").And.Contain(" is seeded: ").And.Contain("[ARCHIVER]: Terrain loaded."), service + " (" + log.Length + " characters of log, its last lines follow)\n" + string.Join("\n", log.Split('\n').TakeLast(40)));
                 Assert.That(MarkerExists(service, id), Is.True, "no marker for " + service);
             }
         }
@@ -480,6 +495,13 @@ namespace Halcyon.ContainerTests
         private ProcessResult TakeDown()
         {
             return Run(TimeSpan.FromMinutes(5), "sh", Path.Combine(RepositoryRoot(), "deploy", "compose", "maplab", "take-down.sh"), "docker", "compose", "-p", m_project, "-f", m_composeFile);
+        }
+
+        /// <summary>The whole log of a service since the project came up (no <c>--tail</c>).</summary>
+        private string FullLogs(string service)
+        {
+            ProcessResult logs = Compose(TimeSpan.FromMinutes(2), "logs", "--no-color", service);
+            return Regex.Replace(logs.Output, "\u001b\\[[0-9;?]*[A-Za-z]", string.Empty);
         }
 
         private string Logs(string service = null)
