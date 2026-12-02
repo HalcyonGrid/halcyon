@@ -55,7 +55,7 @@ namespace Halcyon.Physics.Tests
         [SetUp]
         public void CreateWorld()
         {
-            m_world = new JoltWorld(new JoltWorldLimits());
+            m_world = new JoltWorld(Halcyon.Testing.SceneHelper.SmallJoltLimits());
 
             float[] heights = new float[RegionSize * RegionSize];
             for (int y = 0; y < RegionSize; y++)

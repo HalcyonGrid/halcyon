@@ -62,7 +62,7 @@ namespace Halcyon.Physics.Tests
         [SetUp]
         public void SetUp()
         {
-            m_world = new JoltWorld(new JoltWorldLimits());
+            m_world = new JoltWorld(Halcyon.Testing.SceneHelper.SmallJoltLimits());
             float[] heights = new float[RegionSize * RegionSize];
             Array.Fill(heights, Ground);
             m_world.SetTerrain(heights, RegionSize);

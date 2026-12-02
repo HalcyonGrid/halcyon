@@ -180,7 +180,7 @@ namespace Halcyon.Physics.Tests
             // ADR physics/0009's row "a terrain cliff is climbed" cannot be built from a height field: it needs a slope of 65 degrees, 2.1 m in the metre, which is above the reach.
             m_scene.Dispose();
             m_scene = new JoltScene();
-            m_scene.Initialize(new ConfigSource(), UUID.Random());
+            m_scene.Initialize(Halcyon.Testing.SceneHelper.SmallJoltLimits(new ConfigSource()), UUID.Random());
             m_scene.CharacterClock = () => (ulong)System.Threading.Interlocked.Read(ref m_clock);
             m_scene.WallClock = () => new DateTime(2026, 1, 1).AddMilliseconds(System.Threading.Interlocked.Read(ref m_clock));
             float[] heights = new float[RegionSize * RegionSize];

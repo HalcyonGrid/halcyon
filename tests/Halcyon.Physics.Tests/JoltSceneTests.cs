@@ -60,7 +60,7 @@ namespace Halcyon.Physics.Tests
         public void CreateScene()
         {
             m_scene = new JoltScene();
-            m_scene.Initialize(new ConfigSource(), UUID.Random());
+            m_scene.Initialize(Halcyon.Testing.SceneHelper.SmallJoltLimits(new ConfigSource()), UUID.Random());
 
             float[] heights = new float[RegionSize * RegionSize];
             for (int y = 0; y < RegionSize; y++)

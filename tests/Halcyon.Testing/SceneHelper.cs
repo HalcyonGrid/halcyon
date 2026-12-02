@@ -82,6 +82,29 @@ namespace Halcyon.Testing
         /// <summary>The body limit of a test scene's physics world; see <see cref="CreateFullScene(ushort, uint, uint, LibreMetaverse.UUID?, string, System.Action{Halcyon.Configuration.IConfigSource}, Halcyon.Region.Framework.Interfaces.IRegionDataStore, Halcyon.Framework.RegionInfo)"/>.</summary>
         public const int TestJoltBodies = 8192;
 
+        /// <summary>The physics limits of a test world made directly (<c>new JoltWorld(...)</c>): <see cref="TestJoltBodies"/> bodies.</summary>
+        public static Halcyon.Physics.JoltWorldLimits SmallJoltLimits()
+        {
+            return new Halcyon.Physics.JoltWorldLimits { MaxBodies = TestJoltBodies, MaxBodyPairs = TestJoltBodies, MaxContactConstraints = TestJoltBodies / 2 };
+        }
+
+        /// <summary>
+        /// Gives <paramref name="config"/> the small <c>[Jolt]</c> limits of a test scene (<see cref="TestJoltBodies"/> bodies) unless it names its own, and returns it. Jolt's tables are sized for the limits
+        /// and the binding keeps about 40 bytes per body of them after a world is disposed (ADR 0037 "Memory (H11)"): at the default of 131,072 bodies each of the thousands of test worlds of a run
+        /// leaked 5.3 MB (Halcyon.Region.Tests reached 14 GB and Halcyon.Physics.Tests 7 GB; the CI runner was killed: brief 120 row B). A test that needs more sets <c>max_bodies</c> itself.
+        /// </summary>
+        public static Halcyon.Configuration.IConfigSource SmallJoltLimits(Halcyon.Configuration.IConfigSource config)
+        {
+            Halcyon.Configuration.IConfig jolt = config.Configs[Halcyon.Physics.JoltScene.CONFIG_SECTION] ?? config.AddConfig(Halcyon.Physics.JoltScene.CONFIG_SECTION);
+            if (!jolt.Contains("max_bodies"))
+                jolt.Set("max_bodies", TestJoltBodies.ToString());
+            if (!jolt.Contains("max_body_pairs"))
+                jolt.Set("max_body_pairs", TestJoltBodies.ToString());
+            if (!jolt.Contains("max_contact_constraints"))
+                jolt.Set("max_contact_constraints", (TestJoltBodies / 2).ToString());
+            return config;
+        }
+
         public static Scene CreateScene(ushort httpPort, uint xloc, uint yloc)
         {
             BaseHttpServer server = StartHttpServer();
@@ -134,14 +157,8 @@ namespace Halcyon.Testing
             var config = new Halcyon.Configuration.ConfigSource();
             config.AddConfig("Startup");
             config.AddConfig("Network").Set("grid_send_key", "test");
-            // Jolt allocates its tables for the whole of a region's limits when a physics world is made, and the binding does not give about 40 bytes per body of them back when the world is
-            // disposed (about 5.3 MB per world at the default 131,072 bodies, ADR 0037 "Memory (H11)"). A test scene holds a few dozen objects: with the default each of the thousands of scenes
-            // of a run leaked 5 MB, and Halcyon.Region.Tests reached 14 GB on a 4-core limit and killed the CI runner (brief 120 row B). A test that needs more sets [Jolt] max_bodies itself.
-            Halcyon.Configuration.IConfig jolt = config.AddConfig(Halcyon.Physics.JoltScene.CONFIG_SECTION);
-            jolt.Set("max_bodies", TestJoltBodies.ToString());
-            jolt.Set("max_body_pairs", TestJoltBodies.ToString());
-            jolt.Set("max_contact_constraints", (TestJoltBodies / 2).ToString());
             configure?.Invoke(config);
+            SmallJoltLimits(config);
 
             BaseHttpServer server = StartHttpServer();
             var assetStore = CreateLocalAssetStore();

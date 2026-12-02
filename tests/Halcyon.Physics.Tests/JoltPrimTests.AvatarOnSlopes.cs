@@ -21,7 +21,7 @@ namespace Halcyon.Physics.Tests
             m_scene.Dispose();
 
             m_scene = new JoltScene();
-            m_scene.Initialize(new ConfigSource(), UUID.Random());
+            m_scene.Initialize(Halcyon.Testing.SceneHelper.SmallJoltLimits(new ConfigSource()), UUID.Random());
             m_scene.CharacterClock = () => (ulong)System.Threading.Interlocked.Read(ref m_clock);
             m_scene.WallClock = () => new DateTime(2026, 1, 1).AddMilliseconds(System.Threading.Interlocked.Read(ref m_clock));
             float tan = (float)Math.Tan(degrees * Math.PI / 180.0);
