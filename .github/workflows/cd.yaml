@@ -60,7 +60,8 @@ jobs:
           } >> "$GITHUB_ENV"
 
       - name: Unit tests
-        run: mise run test
+        # Two test assemblies at a time, as in ci.yaml (wall-clock tests fail when four heavy assemblies share a 4-core runner).
+        run: mise run test -- -m:2 --blame-hang --blame-hang-timeout 10m --blame-hang-dump-type none
 
       - name: Publish
         shell: bash

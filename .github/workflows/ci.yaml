@@ -18,6 +18,7 @@ jobs:
   build-and-test:
     name: Build and unit tests (${{ matrix.os }})
     runs-on: ${{ matrix.os }}
+    timeout-minutes: 60
 
     strategy:
       fail-fast: false
@@ -35,7 +36,11 @@ jobs:
         run: mise run build
 
       - name: Unit tests
-        run: mise run test -- --logger "trx;LogFileName=unit.trx" --results-directory TestResults
+        # `dotnet test` runs as many test assemblies at once as there are cores. On a 4-core runner that is four heavy assemblies sharing four cores, and tests
+        # that measure wall-clock time fail under the load (the first CI run's WireCompare and Region failures; two Scripting ones in a local 4-core run). The whole suite on
+        # 4 cores took about 9.5 minutes with four at once and two such failures, and 15 minutes with two at a time and none (brief 119). --blame-hang names a test that does not finish in 10 minutes and ends its run, so a stuck
+        # test shows up as a failure with its name, not as a job that goes quiet.
+        run: mise run test -- -m:2 --blame-hang --blame-hang-timeout 10m --blame-hang-dump-type none --logger "trx;LogFileName=unit.trx" --results-directory TestResults
 
       - name: Upload test results
         if: always()
