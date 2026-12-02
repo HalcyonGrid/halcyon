@@ -27,6 +27,10 @@ namespace Halcyon.Scripting.Tests
         public void SetUpKit()
         {
             kit = Kit(false);
+            // The tests that are not about the time a match takes run on no clock: the scan's budget is frozen and a match has no time limit of its own, so that a thread the machine descheduled for ten
+            // milliseconds (the budget, and the pattern's own timeout) cannot end a call over three short names as over its budget. The one test of the limits (ACatastrophicPattern...) puts the real ones back.
+            Store.LinksetData.Clock = () => 0L;
+            Store.LinksetData.PatternMatchTimeout = System.Text.RegularExpressions.Regex.InfiniteMatchTimeout;
             DrainPhysics();   // what the setup queued for the physics thread has run: no late command marks the group as changed in the middle of a test
         }
 
@@ -192,6 +196,10 @@ namespace Halcyon.Scripting.Tests
         [Test]
         public void ACatastrophicPatternIsStoppedAndLeavesTheStoreAsItWas()
         {
+            // the limits are what this test is about: the real clock and the pattern's real match timeout (null: the budget's). The pattern is catastrophic by construction, 2^48 ways to fail on a name of 48
+            // letters and a bang, so it runs out of its 10 ms at any load: a faster or a slower machine changes how long the stop takes, not whether it comes.
+            Store.LinksetData.Clock = null;
+            Store.LinksetData.PatternMatchTimeout = null;
             Store.LinksetData.Write(new string('a', 48) + "!", "v", out _);
 
             object[] g = Globals("list a; list c;", "a = llLinksetDataFindKeys(\"^(a+)+$\", 0, 0); c = llLinksetDataDeleteFound(\"^(a+)+$\", \"\");");

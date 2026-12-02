@@ -37,7 +37,10 @@ namespace Halcyon.Scripting
             LinksetPattern cached = m_linksetPattern;
             if (cached != null && string.Equals(cached.Source, pattern, StringComparison.Ordinal))
                 return cached;
-            if (!LinksetPattern.TryCreate(pattern, out LinksetPattern compiled))
+            LinksetPattern compiled;
+            TimeSpan? matchTimeout = Store.PatternMatchTimeout;   // a test seam: null in production
+            bool valid = matchTimeout.HasValue ? LinksetPattern.TryCreate(pattern, out compiled, matchTimeout.Value) : LinksetPattern.TryCreate(pattern, out compiled);
+            if (!valid)
                 return null;
             LinksetPatternCompilations++;
             m_linksetPattern = compiled;

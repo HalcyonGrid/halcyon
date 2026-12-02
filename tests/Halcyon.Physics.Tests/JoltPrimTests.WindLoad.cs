@@ -254,12 +254,14 @@ namespace Halcyon.Physics.Tests
 
         /// <summary>
         /// What the sleep rule saves (spike S6: 0.53 ms against 3.29 ms of the air alone at 2 m/s, every body woken): the whole step for 1250 bodies at 2 m/s with the rule and with every body kept awake by the
-        /// wind. Reported; the rule must be the cheaper.
+        /// wind. The time is reported; what is asserted is the work the rule thins out, which does not move with the machine (as in <see cref="TheCadenceCutsTheCostOfAThousandFallingBodies"/>): the air forces
+        /// worked out in 200 steps, which a body asleep gets none of.
         /// </summary>
         [Test]
         public void TheSleepRuleCutsTheCostOfTheDefaultWind()
         {
             double[] cost = new double[2];
+            long[] applications = new long[2];
             for (int k = 0; k < 2; k++)
             {
                 if (k > 0) RecreateScene();
@@ -268,11 +270,13 @@ namespace Halcyon.Physics.Tests
                 Seconds(2f);
                 SetWind(2f, 0f);
                 Seconds(2f);
+                long before = m_scene.AirApplications;
                 Measure(200, out cost[k]);
+                applications[k] = m_scene.AirApplications - before;
             }
 
-            TestContext.Out.WriteLine("1250 bodies at 2 m/s: " + cost[0].ToString("F2") + " ms a step with the sleep rule, " + cost[1].ToString("F2") + " ms with the wind keeping every body awake");
-            Assert.That(cost[0], Is.LessThan(cost[1]), "the rule saves");
+            TestContext.Out.WriteLine("1250 bodies at 2 m/s: " + cost[0].ToString("F2") + " ms a step with the sleep rule, " + cost[1].ToString("F2") + " ms with the wind keeping every body awake; air forces worked out " + applications[0] + " and " + applications[1] + " times");
+            Assert.That(applications[0], Is.LessThan(applications[1]), "the rule saves: the bodies it leaves asleep get no air forces");
         }
 
         /// <summary>

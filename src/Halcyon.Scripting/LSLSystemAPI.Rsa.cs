@@ -202,6 +202,12 @@ namespace Halcyon.Scripting
 
         private const string ValidAlgorithms = "sha1, sha224, sha256, sha384, sha512";
 
+        /// <summary>
+        /// How many times this script's calls have gone as far as making the library's key object (the check of a modulus that costs most of a call, about 130 ms at 4096 bits): a test's view of whether a
+        /// refused call did any of that work, where the time the refusal took says as much about the machine. A call refused for the size of its key or for the allowance makes none.
+        /// </summary>
+        internal int RsaLibraryKeysMade { get; private set; }
+
         public string llSignRSA(string private_key, string msg, string algorithm)
         {
             IDigest digest = DigestFor(algorithm);
@@ -227,6 +233,7 @@ namespace Halcyon.Scripting
             }
             RsaPrivateCrtKeyParameters key;
             Stopwatch used = Stopwatch.StartNew();
+            RsaLibraryKeysMade++;
             try
             {
                 key = new RsaPrivateCrtKeyParameters(parts.Modulus, parts.PublicExponent, parts.PrivateExponent, parts.Prime1, parts.Prime2, parts.Exponent1, parts.Exponent2, parts.Coefficient);
@@ -291,6 +298,7 @@ namespace Halcyon.Scripting
                 }
                 RsaKeyParameters key;
                 Stopwatch used = Stopwatch.StartNew();
+                RsaLibraryKeysMade++;
                 try
                 {
                     key = new RsaKeyParameters(false, parts.Modulus, parts.PublicExponent);
