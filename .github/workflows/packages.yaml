@@ -21,6 +21,12 @@ on:
 permissions:
   contents: read
 
+# A package push is never cancelled part-way (NuGet versions are immutable: a half-published version cannot be redone). A
+# second run for the same tag waits for the first; runs for different tags (the WHIP client and Chattel) do not wait for each other.
+concurrency:
+  group: packages-${{ github.ref }}
+  cancel-in-progress: false
+
 jobs:
   release:
     if: github.repository == 'HalcyonGrid/halcyon'

@@ -27,6 +27,13 @@ on:
 permissions:
   contents: write
 
+# A release is never cancelled part-way: a stopped run can leave images pushed and a draft release half filled. A second
+# run for the same tag (the tag deleted and pushed again) waits for the first to finish, then publishes over it; runs for
+# different tags do not wait for each other.
+concurrency:
+  group: cd-${{ github.ref }}
+  cancel-in-progress: false
+
 jobs:
   publish:
     name: Publish ${{ matrix.rid }}
