@@ -215,7 +215,7 @@ refresh the weights from a finished run with `python3 eng/viewer_shards.py --upd
 Things to know about shards. A shard is a whole world, about 3 GB of memory and about 20 processes, and a shard's own start (30
 to 50 s) and stop are paid by each of them, so the gain stops at a few shards; four loaded this machine's 32 cores. The tests that
 measure time (the walk and crossing fixtures, `NeighbourTests`) need CPU to spare, so keep the shard count at or under cores / 8.
-CI runs the suite serially (`test:integration`); its runners have two to four cores.
+CI runs the suite serially (`test:integration:ci`: `test:integration` without the crossing measurements, which are the fixtures of category `CrossingMeasurement` and need a quiet machine; on a hosted runner with four cores none of them got a viewer to the neighbouring region); its runners have two to four cores. Run them with `mise run test:integration` or `dotnet test tests/Halcyon.ViewerTests --filter Category=CrossingMeasurement`.
 
 The test MySQL container runs without durability: no binary log, the redo log flushed once a second, no doublewrite buffer and the
 data directory in memory (`HalcyonDatabase.cs`, shared by both integration suites). A test database is thrown away at the end of

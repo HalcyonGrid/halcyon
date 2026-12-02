@@ -216,6 +216,23 @@ namespace Halcyon.IntegrationTests.Viewer
 
         // ---- a stranger
 
+        /// <summary>Returns when <paramref name="count"/> has not changed for 2 seconds (or after 30 seconds).</summary>
+        private static async Task Settle(Func<int> count)
+        {
+            DateTime give = DateTime.UtcNow.AddSeconds(30), since = DateTime.UtcNow;
+            int last = count();
+            while (DateTime.UtcNow < give && DateTime.UtcNow - since < TimeSpan.FromSeconds(2))
+            {
+                await Task.Delay(100);
+                int now = count();
+                if (now != last)
+                {
+                    last = now;
+                    since = DateTime.UtcNow;
+                }
+            }
+        }
+
         [Test]
         public async Task AStrangersRequestOnAnotherCubeIsRefusedAndTheStrangersViewerIsSentTheCubeAsItIs()
         {
@@ -229,6 +246,9 @@ namespace Halcyon.IntegrationTests.Viewer
                 (_, UUID asset) = await MakeMaterial(owner, alice, 0.25f);
                 Primitive cube = await RezBox(owner, alice);
                 await LoginTests.WaitFor(() => bystander.HasSeen(cube.ID) && stranger.HasSeen(cube.ID), "both other viewers to be sent the cube");
+                // A rez is followed by more updates of the cube (its properties, the owner's own edits); on a slow machine one was still on its way when the count below was taken and the
+                // bystander's count rose "for a refused entry" (the second CI run). Count once nothing has arrived for a while.
+                await Settle(() => bystander.Updates(cube.ID) + stranger.Updates(cube.ID));
                 int bystanderBefore = bystander.Updates(cube.ID);
                 int strangerBefore = stranger.Updates(cube.ID);
 

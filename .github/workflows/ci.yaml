@@ -57,6 +57,8 @@ jobs:
     name: Integration tests
     # Testcontainers needs Linux containers, which only the Linux runners provide.
     runs-on: ubuntu-latest
+    # The second CI run took 1 h 34 m here, 1 h 11 m of it the viewer tests with twelve crossing measurements failing at 3 to 4 minutes each. Without those the step is about half an hour.
+    timeout-minutes: 90
 
     steps:
       - uses: actions/checkout@v4
@@ -67,7 +69,9 @@ jobs:
         run: mise run build
 
       - name: Integration tests
-        run: mise run test:integration -- --logger "trx;LogFileName=integration.trx" --results-directory TestResults
+        # test:integration without the crossing measurements (mise.toml says why), each assembly writing its own trx file. The extra arguments of `mise run test:integration -- ...`
+        # reached only the last of its five commands, so the old step uploaded one trx file for the whole job.
+        run: mise run test:integration:ci
 
       - name: Upload test results
         if: always()

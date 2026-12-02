@@ -49,6 +49,20 @@ run = [
   "dotnet test tests/Halcyon.UserServer.Tests/Halcyon.UserServer.Tests.csproj --filter Category=Integration",
 ]
 
+# What CI runs (.github/workflows/ci.yaml): test:integration without the crossing measurements. Those (the CrossingMeasurement fixtures and CrossingBridgeTests, category
+# CrossingMeasurement) hold a viewer's crossings to a baseline measured on a quiet machine, and on the 4-core hosted runner every one of them failed in the second CI run ("the
+# viewer did not connect to" the neighbour within 40 s) and took 3 to 4 minutes each: the viewer step ran 1 h 11 m for 383 tests, 12 of them these. Run them where the machine is
+# quiet: `mise run test:integration` (all of them) or `dotnet test tests/Halcyon.ViewerTests --filter Category=CrossingMeasurement`. Each command writes its own trx file.
+[tasks."test:integration:ci"]
+description = "test:integration as CI runs it: the viewer tests without the crossing measurements, one trx file per assembly under TestResults (needs Docker)"
+run = [
+  "dotnet test tests/Halcyon.IntegrationTests/Halcyon.IntegrationTests.csproj --logger \"trx;LogFileName=integration.trx\" --results-directory TestResults",
+  "dotnet test tests/Halcyon.ViewerTests/Halcyon.ViewerTests.csproj --filter \"Category!=CrossingMeasurement\" --logger \"trx;LogFileName=viewer.trx\" --results-directory TestResults",
+  "dotnet test tests/Chattel.IntegrationTests/Chattel.IntegrationTests.csproj --logger \"trx;LogFileName=chattel.trx\" --results-directory TestResults",
+  "dotnet test tests/Halcyon.AdminApi.Tests/Halcyon.AdminApi.Tests.csproj --filter Category=Integration --logger \"trx;LogFileName=adminapi.trx\" --results-directory TestResults",
+  "dotnet test tests/Halcyon.UserServer.Tests/Halcyon.UserServer.Tests.csproj --filter Category=Integration --logger \"trx;LogFileName=userserver.trx\" --results-directory TestResults",
+]
+
 # The headless viewer tests alone, as shards: several `dotnet test` processes at once, each with its own MySQL and grid (docs/developing.md,
 # "The headless viewer tests, in shards"). HALCYON_VIEWER_SHARDS sets the count (default min(4, cores / 8); 1 is one process, the whole
 # assembly, as test:integration runs it). Other options are those of eng/viewer_shards.py (--help), run directly after a build.

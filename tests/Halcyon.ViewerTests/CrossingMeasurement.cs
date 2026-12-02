@@ -31,6 +31,7 @@ namespace Halcyon.IntegrationTests.Viewer
     ///
     /// <para>The guards are <see cref="Guard"/>: thresholds with a margin over the measured baseline, for the scenarios that are clean today. A scenario that is not clean is an <c>[Explicit]</c> characterisation test that prints its numbers and asserts only that it ran.</para>
     /// </summary>
+    [Category("CrossingMeasurement")]
     public abstract partial class CrossingMeasurement
     {
         private static ViewerWorld World { get { return ViewerWorld.Current; } }

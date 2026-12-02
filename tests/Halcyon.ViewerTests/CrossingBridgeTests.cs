@@ -22,6 +22,7 @@ namespace Halcyon.IntegrationTests.Viewer
     /// </summary>
     [TestFixture]
     [NonParallelizable]
+    [Category("CrossingMeasurement")]
     public class CrossingBridgeTests
     {
         private static ViewerWorld World { get { return ViewerWorld.Current; } }
