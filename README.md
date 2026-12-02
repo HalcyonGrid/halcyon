@@ -1,150 +1,84 @@
 # Halcyon
 
-Halcyon is a 3D virtual world simulator: the server side of a grid that Second
-Life compatible viewers connect to.
+**A virtual world server that Second Life compatible viewers connect to.**
 
-It began as a fork of [OpenSimulator](http://opensimulator.org/) 0.6.5 in 2009,
-made to give the [InWorldz](https://web.archive.org/web/20180806205343/https://inworldz.com/)
-grid a stable platform under heavy everyday load, and was released as open
-source in 2015. Its script engine (Phlox), physics integration (PhysX), asset
-server (WHIP) and region serialization (Thoosa) were written for that purpose
-and differ from OpenSimulator's.
+Halcyon is the server side of a 3D virtual world: regions that people walk, fly and build in, scripts that make those builds behave, and the grid services around them (logins, inventory, friends, groups, messages, land and money). You run it, and residents connect with a viewer such as [Firestorm](https://www.firestormviewer.org/).
 
-## Status of this branch
+It began in 2009 as a fork of [OpenSimulator](http://opensimulator.org/) 0.6.5, made to give the [InWorldz](https://web.archive.org/web/20180806205343/https://inworldz.com/) grid a stable platform under heavy everyday load, and was released as open source in 2015. Its script engine, asset server client, physics integration and region serialization were written for that purpose and are Halcyon's own. **Version 10.0** is a ground-up modernization: it runs on .NET 11 and MySQL 8.4, speaks the protocols today's viewers use, simulates physics with real units and keeps every name in full Unicode.
 
-`modernize/dotnet11` is a breaking modernization of the code base. Be clear
-about what it is before depending on it.
+## What you get
 
-| Area | State |
-| --- | --- |
-| Build | .NET 11, SDK-style projects (the layout is in [AGENTS.md](AGENTS.md)). `mise run build` is clean on Linux. |
-| Tests | Unit tests; integration tests and headless viewer tests, which start MySQL (and a Valkey store) in containers; container tests of the Compose grid. `mise tasks` lists them. |
-| Simulator | Starts as a region of a grid (the user, grid and messaging servers beside it; standalone mode is removed, ADR 0040) on Linux against MySQL, with assets on local disk or a WHIP server and Jolt physics, creates its region and serves HTTP; this is checked by integration tests and by headless viewer tests. |
-| Grid servers | The user, grid and messaging servers run on .NET 11 in the Compose test grid beside Aperture and the inventory, offline message and grid pages services, which the container tests start and check. |
-| Physics | **Jolt Physics, not yet tried in a viewer.** PhysX could not run off Windows; its engine has been ported to Jolt ([ADR physics/0002](docs/physics/adr/0002-jolt-physics-replaces-physx.md)) in `src/Halcyon.Physics`: prims, collisions, avatars and vehicles, checked by unit tests and by the boot test. It is the only engine ([ADR physics/0003](docs/physics/adr/0003-jolt-is-the-only-physics-engine.md)), used by the region directly ([ADR physics/0004](docs/physics/adr/0004-physics-abstractions-collapsed.md)); the old `physics` setting is ignored. What to check in a viewer is in [docs/physics-validation.md](docs/physics-validation.md). |
-| Windows | CI builds and unit-tests it on a Windows runner ([ci.yaml](.github/workflows/ci.yaml)); a grid has not been run there. |
+### A world that looks and feels current
 
-The last release that runs in production is on `master` (.NET Framework 4.7.1,
-Windows and Mono).
+- **Today's viewer features.** Server-side inventory (AISv3) and the library, Bakes on Mesh, animated mesh, extended environments (sky, water and day cycles per region or parcel), PBR (glTF) materials and PBR terrain, display names, profiles, group ban lists, and the avatar picker. Firestorm (the OpenSim build) is the primary target; Cool VL Viewer is supported; the full picture is in [docs/viewer-support.md](docs/viewer-support.md).
+- **Physics with real numbers.** Halcyon uses [Jolt Physics](https://github.com/jrouwe/JoltPhysics). Materials have the density of what they are made of, surfaces have friction, balls roll to a stop, and the air, the wind and the sea (salt water, to the region's water height) push on objects with drag, lift and buoyancy. An avatar has a mass that comes from its appearance sliders and walks, jumps and climbs by the length of its legs. Vehicles, large link sets (thousands of prims) and physical objects are all in. See [docs/physics-validation.md](docs/physics-validation.md).
+- **Smooth travel.** Chat carries across region borders, a running avatar keeps its speed across one, scripts keep their timers, and crossings are timed so they can be tuned ([docs/crossings.md](docs/crossings.md)).
+- **Content you keep.** A prim's physics shape, worn attachments, a script's Running state and the items embedded in a notecard all survive a restart. New accounts are dressed in a default outfit, and the library opens with items in it.
+- **Language for everyone.** Account names, region names, groups, inventory, chat and notecards take full Unicode. Names that are meant to be unique are unique by how they *look*, so a look-alike of an existing name is refused ([docs/unicode.md](docs/unicode.md)).
 
-## Getting started
+### A scripting engine that speaks Second Life's LSL
 
-You need [mise](https://mise.jdx.dev) and, for integration tests, Docker.
+- **Phlox**, Halcyon's own LSL compiler and virtual machine, runs every script. More than nine in ten of Second Life's LSL functions are implemented, including linkset data, rez with parameters, link sounds, camera functions, JSON and RSA, and strings are counted in code points as in Second Life. [docs/lsl-coverage.md](docs/lsl-coverage.md) lists every name and its state.
+- **Beyond Second Life**: controls for the fluid model and friction (`hal...` functions), and a set of bot functions for non-player characters ([docs/bot-lsl-functions/](docs/bot-lsl-functions/)).
+- A saved script keeps running on the program it was saved with, through a compiler change.
+
+### A complete grid, with no outside website required
+
+Everything an operating grid needs is built in; a website toolkit is optional.
+
+- **Accounts and security.** Passwords are stored with Argon2id, logins are throttled so a stranger cannot lock a name out, and every call between processes carries the grid's key ([docs/security.md](docs/security.md)).
+- **Social.** Friends and calling cards, groups with roles, notices and group chat ([docs/groups.md](docs/groups.md)), profiles and picks, search, mute lists, and **offline instant messages** that are stored with a time to live and delivered at the next login ([docs/offline-messages/api.md](docs/offline-messages/api.md)).
+- **Land and estates.** Parcels with sales, access and ban lists and group deeds, and estates with managers, bans, covenants, terrain tools and a telehub.
+- **An economy that does not lose money.** Every payment is one checked transfer that locks both balances and cannot overdraw an account; a sale is charged before it is delivered and refunded if the delivery fails. The currency is shown as `hal$` by default. We advise against tying it to real money: it is meant for in-world play and community use, and the [release notes](docs/release-notes/10.0.0.md#known-limits) list what a real-money economy would still need.
+- **Grid pages.** A splash page, terms, about, help, destinations and a status page, served by Halcyon itself ([docs/grid-pages.md](docs/grid-pages.md)).
+
+### Built to operate
+
+- **Small processes that scale one at a time.** The user, grid and messaging servers, the inventory service, the offline message service, the grid pages, and Aperture (which sends textures and meshes) are separate programs. The ones that can be run in numbers sit behind a load balancer with no affinity, sharing state through MySQL and a Valkey or Garnet store ([docs/scaling.md](docs/scaling.md), [docs/architecture.md](docs/architecture.md)).
+- **One region or many per process.** A region can be taken offline and online without stopping its process, and moved to another process without losing its content.
+- **Set up in one command.** `halcyon-admin grid init` creates the databases, a limited database account, the first administrator, every process's configuration and generated secrets, and a Compose project or systemd units ([docs/setting-up-a-grid.md](docs/setting-up-a-grid.md)).
+- **An admin API instead of a console.** HTTP and JSON under `/v1`, with a route for every operator task, access by granted scopes with revocable tokens, an audit line, confirmation for destructive calls, and an OpenAPI description. The `halcyon-admin` command-line client wraps it ([docs/admin-api.md](docs/admin-api.md), [docs/admin-cli.md](docs/admin-cli.md)).
+- **Container images** for `linux/amd64` and `linux/arm64`, health endpoints on every process, a clean drain on shutdown, and a Compose grid with a seeded test world ([docs/containers.md](docs/containers.md)).
+- **Metrics over OpenTelemetry** from every process, with a catalog and ready-made Prometheus and Grafana definitions ([docs/metrics.md](docs/metrics.md)).
+- **TOML configuration**, layered: defaults, files, environment variables and the command line. An old `.ini` file is still read, with a warning, throughout 10.x, and a converter is built in ([docs/configuration.md](docs/configuration.md)).
+- **Versioned for operators.** A minor release only adds; from 10.0 on, the promise is that a running grid upgrades to the next minor one process at a time ([release notes](docs/release-notes/10.0.0.md#the-version-scheme-and-what-it-promises)).
+
+## Good to know
+
+- **You run the whole grid.** Every region and every service is yours; Halcyon does not link grids together or let other people's regions join yours. Regions are 256 m by 256 m.
+- You need **MySQL 8.4** (MariaDB is refused) and an asset store: a [WHIP](https://github.com/HalcyonGrid/whip-server) server, or local disk for development. A grid of more than one copy of a service, or one that uses the admin API, also needs a Valkey or Garnet server.
+- **Linux is the platform it is run and tested on.** CI also builds and unit-tests it on Windows ([ci.yaml](.github/workflows/ci.yaml)), and `halcyon-admin` and `hc-database` are published for Windows, but a grid has not been run there.
+
+> [!NOTE]
+> Known limits and open defects are listed in the [10.0.0 release notes](docs/release-notes/10.0.0.md#known-limits).
+
+## Try it
+
+You need [Docker](https://docs.docker.com/get-docker/) and [mise](https://mise.jdx.dev). From a checkout:
 
 ```sh
-mise install        # installs the pinned .NET SDK
-mise run build
-mise run test
+mise install            # the pinned .NET SDK
+mise run images:build   # builds the container images (a minute or two)
+mise run grid:up        # a whole grid with two regions and a test world; returns when every service is healthy
 ```
 
-`mise tasks` lists everything else.
+Then connect a viewer to it (Firestorm, OpenSim version): add a grid with the login URI `http://127.0.0.1:8002/` and log in as `Test User`, password `password`. [deploy/compose/README.md](deploy/compose/README.md) has the details.
 
-### Running a whole grid in containers
+> [!WARNING]
+> Every password in the test grid is a throwaway. It is for trying Halcyon, never for a grid anyone else can reach.
 
-The quickest way to a grid you can log in to is the Compose test grid: MySQL, WHIP, the three grid servers, Aperture and
-two adjacent regions, from images built from this repository.
+## Run your own grid
 
-```sh
-mise run images:build
-mise run grid:up        # returns when every service is healthy
-```
+1. Read the [10.0.0 release notes](docs/release-notes/10.0.0.md) for what is in the release and what is not.
+2. Follow [docs/setting-up-a-grid.md](docs/setting-up-a-grid.md): from a MySQL server and an asset store to a running grid, with `halcyon-admin grid init`.
+3. Coming from Halcyon 0.9.x (InWorldz-era builds)? [docs/upgrading.md](docs/upgrading.md) is the step-by-step guide, and [docs/compatibility.md](docs/compatibility.md) says what operator tooling, such as a website toolkit, depends on.
 
-[deploy/compose/README.md](deploy/compose/README.md) says how to log in with a viewer (the grid comes with a `Test User`
-account), and
-[docs/containers.md](docs/containers.md) describes the images, the health endpoints every process answers and how
-configuration works in a container. Grid mode only; every password in the test grid is a throwaway.
+Releases: <https://github.com/HalcyonGrid/halcyon/releases>
 
-To work on the code with a grid running, `mise run grid:dev` runs the same grid from your build output: a build restarts
-the services it changed, and one service can be run on your machine under `dotnet watch` or a debugger. See
-[docs/developing.md](docs/developing.md).
+## Documentation
 
-### Setting up a grid of your own
+[docs/README.md](docs/README.md) is the index, by who you are: grid operator, scripter, or developer. Building Halcyon from source, running the tests and finding your way around the code is in [CONTRIBUTING.md](CONTRIBUTING.md); coding agents and new contributors should also read [AGENTS.md](AGENTS.md).
 
-`halcyon-admin grid init` creates a working grid in one command: the database and its schemas, a limited database account, the first administrator, every process's configuration, generated secrets in files only
-their process reads, and a Compose project or systemd units. [docs/setting-up-a-grid.md](docs/setting-up-a-grid.md) is the guide, from nothing to a running grid.
+## Licence
 
-### Running a simulator
-
-A simulator needs MySQL with the Halcyon schema: a core database and a region database, which
-`hc-database` creates (`mise run db:init -- --init --type core --host localhost --user root --password ...`,
-or `hc-database` from a release archive; [docs/database.md](docs/database.md)). Assets
-come from a [WHIP](https://github.com/HalcyonGrid/whip-server) server, or, for
-development, from local disk (leave `asset_server_url` unset and set
-`[Assets] LocalStoragePath`).
-
-`tests/Halcyon.IntegrationTests/SimulatorBootTests.cs` builds a complete
-working directory from the sample configuration and is the most reliable
-description of a minimal setup.
-
-1. Create a working directory and copy `bin/Halcyon.sample.toml` into it as
-   `Halcyon.toml`. Copy `bin/assets`, `bin/inventory` and `bin/data` alongside.
-2. Edit the connection strings (`storage_connection_string` for the region
-   database; `estate_connection_string` and `core_connection_string` for the
-   core database), and configure assets. The simulator is a region of a grid: it also needs the user, grid and
-   messaging servers (see docs/developing.md).
-3. Put a region definition in `Regions/` (a `.toml` with a `[Region]` section, or the older `.xml`; see `share/RegionLoading`).
-4. From that directory: `dotnet <repo>/artifacts/bin/Halcyon/debug/Halcyon.dll`
-
-Textures and meshes are sent to viewers by [Aperture](docs/aperture/README.md), which is required: it runs beside the
-simulator on each region server host, and the simulator does not start without `aperture_server_caps_token` (the sample sets one).
-Copy `bin/aperture.sample.toml` to `aperture.toml`, set `AdminToken` to the simulator's `aperture_server_caps_token`
-and the WHIP server, and start `artifacts/bin/Halcyon/debug/aperture.dll` the same way.
-
-### Administering a running grid
-
-The remote console and the XML-RPC remote admin (`/xmlrpc/RemoteAdmin`) are removed, and so are the JWTs; **there is no remote console and no
-need for one**. A running process is
-administered through the **admin API**: HTTP and JSON under `/v1`, on a listener of its own that is **off by default**
-(`[AdminApi] enabled = true`; `127.0.0.1:9701` unless `listen` says otherwise), with bearer tokens that can be revoked at once.
-A grid needs a Valkey or Garnet server for the tokens and the other shared state (`[SharedStore] connection`); a single user server can use the
-default in-process store. [docs/admin-api.md](docs/admin-api.md) has the setup, `curl` and PowerShell examples,
-troubleshooting and an operator's checklist. A grid whose tooling used the old remote admin must change its grid
-manager: [docs/admin-api.md](docs/admin-api.md) and the [upgrade guide](docs/upgrading.md) say how.
-
-Settings that used to name DLLs or caches to load (`asset_database`, `clientstack_plugin`,
-`inventory_plugin`, `storage_plugin` and so on) no longer select anything and are ignored with one warning each at start-up;
-the region store is MySQL, always.
-See [ADR 0012](docs/adr/0012-no-runtime-plugin-loading.md).
-
-## Repository map
-
-| Path | Contents |
-| --- | --- |
-| `src/Halcyon.Framework/` | Halcyon.Framework: shared by the simulator and grid servers |
-| `src/Halcyon.Region/` | Halcyon.Region: the scene, region modules, client stack, persistence |
-| `src/Halcyon.Scripting/` | Halcyon.Scripting: the LSL API and script engine host |
-| `src/Chattel/`, `src/Chattel-AssetTools/` | Chattel, the asset library the simulator reads and writes assets through, imported with its history and still published to NuGet (see its [README](src/Chattel/README.md)) |
-| `src/Halcyon.Whip.Client/` | The WHIP asset server client Chattel uses, imported with its history and published to NuGet |
-| `src/Halcyon.Aperture/` | Aperture, the server that sends textures and meshes to viewers, one per region server host; imported with its history from f-stop and ported to ASP.NET Core (ADR 0027). See its [README](docs/aperture/README.md) |
-| `src/Halcyon.Phlox/` | The Phlox LSL compiler and virtual machine, imported with its history (see its [README](src/Halcyon.Phlox/README.md)) |
-| `tools/` | `hc-database`, which creates the grid databases ([docs/database.md](docs/database.md)), `halcyon-admin`, the admin API's command-line client ([docs/admin-cli.md](docs/admin-cli.md)), Phlox's command-line compiler and function-table generator |
-| `src/Halcyon/` | The simulator executable |
-| `src/Halcyon.UserServer/`, `.GridServer/`, `.MessagingServer/` | The User, Grid and Messaging servers (and, beside them, `.InventoryServer/`, `.OfflineMessages/`, `.ImBridge/`, `.GridPages/` and `.ServiceHost/`, the grid's other services) |
-| `deploy/` | Container images (`docker/`) and the Compose test grid and developer grid (`compose/`); see [docs/containers.md](docs/containers.md) and [docs/developing.md](docs/developing.md) |
-| `bin/` | Run-time data: sample configuration, default assets, library inventory |
-| `database/` | The MySQL schema dumps `hc-database` embeds and loads |
-| `docs/adr/` | Architecture decision records: why things are the way they are. Project-local ones are in `docs/<project>/adr/` |
-| `docs/chattel/`, `docs/whip-client/` | Chattel's and the WHIP client's decision records, modernization notes and release runbook |
-| `docs/phlox/` | Phlox's architecture, migration status and bytecode notes |
-| `docs/compatibility.md` | What the common website toolkit and other operator tooling depend on, and the canary tests that fail when it changes |
-| `docs/admin-api.md` | The `/v1` admin API, which replaced the remote console, the XML-RPC remote admin and their JWTs (ADR 0019): concepts, token store setup, examples, troubleshooting, operator's checklist |
-| `docs/setting-up-a-grid.md` | Setting up a grid with `halcyon-admin grid init`: what you bring, the answers, what it does in order, the limited account, the first administrator, the secrets, the Compose project and the systemd units, and what it does by hand |
-| `docs/admin-cli.md` | `halcyon-admin`, the command-line client of the admin API: connection, tokens and secrets, output and exit codes, every command with examples |
-| `docs/containers.md` | The container images, the health endpoints, configuration and what a process writes |
-| `docs/developing.md` | Running a grid while you work: the developer grid, one service on the host, the debugger, hot reload |
-| `docs/architecture.md`, `docs/configuration.md`, `docs/database.md` | The processes and the code's structure; every setting; creating the databases |
-| `docs/security.md` | How account passwords are stored (Argon2id), the `[Security]` settings, TLS on the login URL, and what a website that shares the database must know |
-| `docs/bot-lsl-functions/`, `docs/transit/` | The bot LSL function reference and examples; developer notes on teleports and region crossings |
-
-Contributors and coding agents should read [AGENTS.md](AGENTS.md).
-
-## More
-
-- Releases: <https://github.com/HalcyonGrid/halcyon/releases>
-- Wiki (configuration and installation; parts describe the pre-.NET 11 build):
-  <https://github.com/HalcyonGrid/halcyon/wiki>
-- Licence: BSD 3-Clause, see [LICENSE](LICENSE); the libraries Halcyon ships and their licences are in
-  [ThirdPartyLicenses](ThirdPartyLicenses/README.md). Phlox is
-  Apache-2.0, see `src/Halcyon.Phlox/LICENSE`; Chattel is MIT, see
-  `src/Chattel/LICENSE`; the WHIP client is Apache-2.0, see
-  `src/Halcyon.Whip.Client/LICENSE`.
+BSD 3-Clause, see [LICENSE](LICENSE). The libraries Halcyon ships and their licences are in [ThirdPartyLicenses](ThirdPartyLicenses/README.md). Three parts are separate packages with their own licences: Phlox is Apache-2.0 (`src/Halcyon.Phlox/LICENSE`), Chattel, the asset library, is MIT (`src/Chattel/LICENSE`) and the WHIP client is Apache-2.0 (`src/Halcyon.Whip.Client/LICENSE`).
