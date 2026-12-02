@@ -21,6 +21,7 @@ namespace Halcyon.Region.Tests
         private CultureInfo m_savedCulture;
         private CultureInfo m_savedUICulture;
         private CultureInfo m_savedThreadCulture;
+        private CultureInfo m_savedThreadUICulture;
 
         [SetUp]
         public void SaveDefaults()
@@ -28,6 +29,7 @@ namespace Halcyon.Region.Tests
             m_savedCulture = CultureInfo.DefaultThreadCurrentCulture;
             m_savedUICulture = CultureInfo.DefaultThreadCurrentUICulture;
             m_savedThreadCulture = Thread.CurrentThread.CurrentCulture;
+            m_savedThreadUICulture = Thread.CurrentThread.CurrentUICulture;
         }
 
         [TearDown]
@@ -36,6 +38,7 @@ namespace Halcyon.Region.Tests
             CultureInfo.DefaultThreadCurrentCulture = m_savedCulture;
             CultureInfo.DefaultThreadCurrentUICulture = m_savedUICulture;
             Thread.CurrentThread.CurrentCulture = m_savedThreadCulture;
+            Thread.CurrentThread.CurrentUICulture = m_savedThreadUICulture;
         }
 
         [Test]
@@ -47,6 +50,11 @@ namespace Halcyon.Region.Tests
             CultureInfo.DefaultThreadCurrentUICulture = french;
 
             Culture.SetDefaultCulture();
+
+            // A culture set on a thread flows to the threads it starts (it is part of the execution context), and then the process default is never consulted. The test runner's own
+            // thread has its UI culture set by the runner (the invariant culture where the machine has no LANG, as on a CI runner), so a worker started from it would not show what the
+            // default gives. Say so here, and start the worker with the flow suppressed: it is a thread that sets no culture of its own, which is what the default is for.
+            Thread.CurrentThread.CurrentUICulture = CultureInfo.InvariantCulture;
 
             string workerCulture = null;
             string workerUICulture = null;
@@ -66,7 +74,8 @@ namespace Halcyon.Region.Tests
                     failure = e;
                 }
             });
-            worker.Start();
+            using (ExecutionContext.SuppressFlow())
+                worker.Start();
             Assert.That(worker.Join(TimeSpan.FromSeconds(60)), Is.True, "worker thread did not finish");
 
             Assert.That(failure, Is.Null, failure?.ToString());
