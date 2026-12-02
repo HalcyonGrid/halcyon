@@ -79,6 +79,9 @@ namespace Halcyon.Testing
         /// A minimal scene. <paramref name="httpPort"/> is ignored: the scene's HTTP server takes a free port, see
         /// <see cref="StartHttpServer"/> (the parameter stays so that existing tests compile; do not read the port back from it).
         /// </summary>
+        /// <summary>The body limit of a test scene's physics world; see <see cref="CreateFullScene(ushort, uint, uint, LibreMetaverse.UUID?, string, System.Action{Halcyon.Configuration.IConfigSource}, Halcyon.Region.Framework.Interfaces.IRegionDataStore, Halcyon.Framework.RegionInfo)"/>.</summary>
+        public const int TestJoltBodies = 8192;
+
         public static Scene CreateScene(ushort httpPort, uint xloc, uint yloc)
         {
             BaseHttpServer server = StartHttpServer();
@@ -131,6 +134,13 @@ namespace Halcyon.Testing
             var config = new Halcyon.Configuration.ConfigSource();
             config.AddConfig("Startup");
             config.AddConfig("Network").Set("grid_send_key", "test");
+            // Jolt allocates its tables for the whole of a region's limits when a physics world is made, and the binding does not give about 40 bytes per body of them back when the world is
+            // disposed (about 5.3 MB per world at the default 131,072 bodies, ADR 0037 "Memory (H11)"). A test scene holds a few dozen objects: with the default each of the thousands of scenes
+            // of a run leaked 5 MB, and Halcyon.Region.Tests reached 14 GB on a 4-core limit and killed the CI runner (brief 120 row B). A test that needs more sets [Jolt] max_bodies itself.
+            Halcyon.Configuration.IConfig jolt = config.AddConfig(Halcyon.Physics.JoltScene.CONFIG_SECTION);
+            jolt.Set("max_bodies", TestJoltBodies.ToString());
+            jolt.Set("max_body_pairs", TestJoltBodies.ToString());
+            jolt.Set("max_contact_constraints", (TestJoltBodies / 2).ToString());
             configure?.Invoke(config);
 
             BaseHttpServer server = StartHttpServer();
@@ -182,6 +192,13 @@ namespace Halcyon.Testing
         public static void TearDownScene(Scene scene)
         {
             ((BaseHttpServer)scene.CommsManager.HttpServer).Stop();
+
+            // What a closed region stops (Scene.Close does these, after a half-second wait for kicked agents that a test has no use for): the statistics timer and the neighbour
+            // heartbeat. Left running they keep the scene, its 512 KB terrain and its caches reachable for the rest of the process: about 0.9 MB for each of the thousands of scenes a
+            // test run builds (brief 120 row B; ClosedSceneCollectabilityTests holds the same for a closed scene).
+            scene.StatsReporter?.Measurements.Unregister();
+            scene.StatsReporter?.Stop();
+            scene.SurroundingRegions?.Close();
 
             // A Jolt scene runs two threads until it is disposed. Only a full scene has one
             // (a minimal scene has no scene graph to hold it).
