@@ -107,3 +107,28 @@ jobs:
           name: container-test-results
           path: TestResults
           retention-days: 5
+
+  # The one check for branch protection to require. Its name, "CI passed", stays the same when jobs are added,
+  # renamed or split (the unit job's name changes with its matrix), so the protection rule never has to be edited.
+  # It runs even when a job fails or is cancelled, and fails unless every job above succeeded: a skipped or
+  # cancelled job is not a pass. When adding a job to this workflow, add it to `needs` here.
+  ci-passed:
+    name: CI passed
+    if: always()
+    needs:
+      - build-and-test
+      - integration
+      - containers
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+
+    steps:
+      - name: Every job succeeded
+        env:
+          RESULTS: ${{ toJSON(needs) }}
+        run: |
+          echo "$RESULTS"
+          if [ "$(echo "$RESULTS" | grep -c '"result": "success"')" -ne "$(echo "$RESULTS" | grep -c '"result"')" ]; then
+            echo "::error::A CI job did not succeed"
+            exit 1
+          fi
