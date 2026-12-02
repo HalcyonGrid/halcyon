@@ -129,10 +129,26 @@ namespace Halcyon.IntegrationTests
         /// <summary>Logs in at the user server (the region serves no <c>auth</c>); the token works at the region through the shared store.</summary>
         private async Task<string> Login(string last)
         {
-            using HttpResponseMessage login = await m_users.PostAsJsonAsync("/v1/auth/login", new { name = "Console " + last, password = Password });
-            string body = await login.Content.ReadAsStringAsync();
-            Assert.That(login.StatusCode, Is.EqualTo(HttpStatusCode.OK), body + "\n" + m_grid.UserServer.OutputTail() + "\n" + m_simulator.OutputTail());
-            return JsonDocument.Parse(body).RootElement.GetProperty("token").GetString();
+            // A login in the seconds after an access change made with hc-database answers 503 with Retry-After: 1 and issues nothing: the tool records its revocation
+            // time `AccessCommands.RevocationMargin` (2 s) ahead of its clock, so that a token store with a slightly fast clock still refuses what it issued before the change,
+            // and a login made inside that margin is born revoked (docs/admin-api.md, "the account's permissions changed while the token was being issued: try again").
+            // How soon the next login comes after the tool returns depends on the machine, so the test does what the answer says: try again.
+            HttpResponseMessage login = null;
+            for (int attempt = 0; attempt < 10; attempt++)
+            {
+                login?.Dispose();
+                login = await m_users.PostAsJsonAsync("/v1/auth/login", new { name = "Console " + last, password = Password });
+                if (login.StatusCode != HttpStatusCode.ServiceUnavailable)
+                    break;
+                await Task.Delay(TimeSpan.FromSeconds(1));
+            }
+
+            using (login)
+            {
+                string body = await login.Content.ReadAsStringAsync();
+                Assert.That(login.StatusCode, Is.EqualTo(HttpStatusCode.OK), body + "\n" + m_grid.UserServer.OutputTail() + "\n" + m_simulator.OutputTail());
+                return JsonDocument.Parse(body).RootElement.GetProperty("token").GetString();
+            }
         }
 
         /// <summary>Reads the stream to its end; true if it ended within the time (the server closed it, or the connection went).</summary>
