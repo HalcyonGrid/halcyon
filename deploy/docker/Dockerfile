@@ -26,8 +26,9 @@ ARG TARGETARCH
 WORKDIR /src
 COPY . .
 # Framework-dependent, Release, linux-x64 or linux-arm64 by the image's platform. The NuGet cache is a BuildKit cache
-# mount, so a rebuild restores nothing.
-RUN --mount=type=cache,target=/root/.nuget/packages \
+# mount, so a rebuild restores nothing. It is locked: the linux/amd64 and linux/arm64 builds run at once and two
+# restores writing the same package folder fail (a temporary file vanishes), so BuildKit runs them one after the other.
+RUN --mount=type=cache,target=/root/.nuget/packages,sharing=locked \
     set -eu; \
     case "${TARGETARCH}" in \
         amd64) rid=linux-x64 ;; \
