@@ -79,6 +79,11 @@ namespace Halcyon.ContainerTests
             return int.Parse(Mysql("halcyon_rdb", "SELECT COUNT(*) FROM prims WHERE RegionUUID = '" + regionId + "'").Trim());
         }
 
+        private int PrimsWithoutPhysicalEdgeBoxes(string regionId)
+        {
+            return int.Parse(Mysql("halcyon_rdb", "SELECT COUNT(*) FROM prims WHERE RegionUUID = '" + regionId + "' AND Name NOT LIKE 'Edge physical %'").Trim());
+        }
+
         [Test, Order(1)]
         public void BothRegionsHoldTheSeededObjectsOwnedAndCreatedByTheTestAccountWhenUpReturns()
         {
@@ -148,11 +153,14 @@ namespace Halcyon.ContainerTests
                 Assert.That(registered, Is.EqualTo(cell.GetProperty("x").GetInt32() + "\t" + cell.GetProperty("y").GetInt32()), who + " is not registered at its cell");
             }
 
-            // Every physical edge box is stored exactly once somewhere in the lab: a read that catches one in transit finds none, so the count is retried for up to a minute; one that stays missing
-            // (destroyed, or lost under the world) or is stored twice (a duplicate) fails.
+            // Every physical edge box is stored exactly once somewhere in the lab: a read that catches one in transit finds none, so the count is retried; one that stays missing
+            // (destroyed, or lost under the world) or is stored twice (a duplicate) fails. A region stores an object that moved only once it has been still for MinimumTimeBeforePersistenceConsidered
+            // (60 s) at one of its backup ticks (about a minute apart), and at the latest after MaximumTimeBeforePersistenceConsidered (600 s), and a box that crossed is removed from the region it left at
+            // once: so on a slower machine a box that is still bouncing is in no database for longer than a minute (the CI run found 13 of 14 after 60 s of polling). The wait is therefore the
+            // longest a stored box can be missing, 600 s and a backup tick, and ends at the first read that finds all of them.
             string allIds = string.Join(", ", regions.Select(r => "'" + r.GetProperty("uuid").GetString() + "'"));
             int edgeStored = -1;
-            for (int attempt = 0; attempt < 120 && edgeStored != edgePhysicalExpected; attempt++)
+            for (int attempt = 0; attempt < 1320 && edgeStored != edgePhysicalExpected; attempt++)
             {
                 if (attempt > 0)
                     Thread.Sleep(500);
@@ -391,7 +399,11 @@ namespace Halcyon.ContainerTests
             {
                 string id = region.GetProperty("uuid").GetString();
                 string who = region.GetProperty("name").GetString();
-                Assert.That(Prims(id), Is.EqualTo(region.GetProperty("counts").GetProperty("prims").GetInt32()), who + " keeps every prim");
+                // The physical edge boxes wander between the lab's regions for as long as the grid runs (see the first test of this fixture), so a stopped region may hold one that crossed in from a
+                // neighbour (the CI run counted one more than the archive), or lack one of its own that is in a neighbour. Everything else is exact; the boxes are left out of both sides.
+                int edgePhysical = region.GetProperty("features").EnumerateArray().Where(f => f.GetProperty("feature").GetString() == "edge-kit/physical-prim").Sum(f => f.GetProperty("count").GetInt32());
+                int withoutBoxes = PrimsWithoutPhysicalEdgeBoxes(id);
+                Assert.That(withoutBoxes, Is.EqualTo(region.GetProperty("counts").GetProperty("prims").GetInt32() - edgePhysical), who + " keeps every prim (the physical edge boxes aside)");
                 Assert.That(int.Parse(Mysql("halcyon_rdb", "SELECT COUNT(*) FROM terrain WHERE RegionUUID = '" + id + "'").Trim()), Is.EqualTo(1), who + " keeps its terrain");
                 Assert.That(int.Parse(Mysql("halcyon_rdb", "SELECT COUNT(*) FROM regionsettings WHERE regionUUID = '" + id + "'").Trim()), Is.EqualTo(1), who + " keeps its settings");
                 Assert.That(int.Parse(Mysql("halcyon_rdb", "SELECT COUNT(*) FROM land WHERE RegionUUID = '" + id + "'").Trim()), Is.GreaterThanOrEqualTo(1), who + " keeps its parcel");
@@ -404,8 +416,9 @@ namespace Halcyon.ContainerTests
         {
             JsonElement offline = LabRegion(MapLab.OfflineService);
             JsonElement crashed = LabRegion(MapLab.CrashedService);
-            int offlinePrims = Prims(offline.GetProperty("uuid").GetString());
-            int crashedPrims = Prims(crashed.GetProperty("uuid").GetString());
+            // Without the physical edge boxes, which wander between regions for as long as the grid runs (the first test of this fixture): a count with them moves with them, not with an archive loaded again.
+            int offlinePrims = PrimsWithoutPhysicalEdgeBoxes(offline.GetProperty("uuid").GetString());
+            int crashedPrims = PrimsWithoutPhysicalEdgeBoxes(crashed.GetProperty("uuid").GetString());
 
             // Again with both down: nothing to stop or kill, and the step still succeeds.
             ProcessResult again = TakeDown();
@@ -418,8 +431,8 @@ namespace Halcyon.ContainerTests
             Assert.That(up.ExitCode, Is.EqualTo(0), "up --wait with the two regions down failed\n" + up.Output + "\n" + Logs(MapLab.OfflineService) + Logs(MapLab.CrashedService));
             Assert.That(ContainerStates(), Does.Contain(MapLab.OfflineService + " running 0").And.Contain(MapLab.CrashedService + " running 0"));
             Assert.That(RegistryRows(offline.GetProperty("uuid").GetString()), Is.EqualTo(1), "an offline region registers again when it starts");
-            Assert.That(Prims(offline.GetProperty("uuid").GetString()), Is.EqualTo(offlinePrims), "the archive was loaded again");
-            Assert.That(Prims(crashed.GetProperty("uuid").GetString()), Is.EqualTo(crashedPrims), "the archive was loaded again");
+            Assert.That(PrimsWithoutPhysicalEdgeBoxes(offline.GetProperty("uuid").GetString()), Is.EqualTo(offlinePrims), "the archive was loaded again");
+            Assert.That(PrimsWithoutPhysicalEdgeBoxes(crashed.GetProperty("uuid").GetString()), Is.EqualTo(crashedPrims), "the archive was loaded again");
             Assert.That(Logs(MapLab.OfflineService), Does.Contain("has used its seed already"));
             Assert.That(Logs(MapLab.CrashedService), Does.Contain("has used its seed already"));
 
