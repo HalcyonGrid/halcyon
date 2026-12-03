@@ -193,11 +193,12 @@ namespace Halcyon.IntegrationTests.Viewer
         internal static async Task<Primitive> RezBox(ViewerSession viewer, ViewerAccount account)
         {
             List<Primitive> seen = new List<Primitive>();
+            HashSet<UUID> known = NotecardTestKit.KnownPrims(viewer);
             EventHandler<PrimEventArgs> handler = (s, e) =>
             {
                 lock (seen)
                 {
-                    if (e.Prim.OwnerID == account.Id || (e.Prim.Flags & PrimFlags.ObjectYouOwner) != 0)
+                    if (!known.Contains(e.Prim.ID) && (e.Prim.OwnerID == account.Id || (e.Prim.Flags & PrimFlags.ObjectYouOwner) != 0))
                         seen.Add(e.Prim);
                 }
             };

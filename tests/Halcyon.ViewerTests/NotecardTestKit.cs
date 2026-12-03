@@ -359,13 +359,23 @@ namespace Halcyon.IntegrationTests.Viewer
 
         // ---- viewer plumbing ----
 
+        /// <summary>
+        /// The objects the viewer has been told about so far. A box rezzed by the harness is the first <b>new</b> one the region sends: an object update that arrives late for a
+        /// box rezzed before (the region sends more than one) must not be taken for the new box, or a test that rezzes two boxes holds the same object twice.
+        /// </summary>
+        public static HashSet<UUID> KnownPrims(ViewerSession viewer)
+        {
+            return new HashSet<UUID>(viewer.Client.Network.CurrentSim.ObjectsPrimitives.Values.Select(p => p.ID));
+        }
+
         public static async Task<Primitive> RezBox(ViewerSession viewer, ViewerAccount account)
         {
             List<Primitive> seen = new List<Primitive>();
+            HashSet<UUID> known = KnownPrims(viewer);
             EventHandler<PrimEventArgs> handler = (s, e) =>
             {
                 lock (seen)
-                    if (e.Prim.OwnerID == account.Id || (e.Prim.Flags & PrimFlags.ObjectYouOwner) != 0)
+                    if (!known.Contains(e.Prim.ID) && (e.Prim.OwnerID == account.Id || (e.Prim.Flags & PrimFlags.ObjectYouOwner) != 0))
                         seen.Add(e.Prim);
             };
             viewer.Client.Objects.ObjectUpdate += handler;

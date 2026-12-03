@@ -268,6 +268,7 @@ namespace Halcyon.IntegrationTests.Viewer
             {
                 Primitive first = await RezBox(viewer, alice);
                 Primitive second = await RezBox(viewer, alice);
+                Assert.That(second.ID, Is.Not.EqualTo(first.ID), "two boxes, not one box told about twice");
                 UUID note = await CreateTaskNotecard(viewer, first.ID, Unique("in the first"));
                 Assert.That(Completed(await UploadThroughTaskCapability(viewer, "UpdateNotecardTaskInventory", second.ID, note, Notecard("the other box"))), Is.False, "another object");
 
