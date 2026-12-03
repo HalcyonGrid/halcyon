@@ -41,7 +41,7 @@ namespace Halcyon.Scripting
         /// The directory the compiled scripts are cached in (<see cref="CompileCacheDirFor"/> makes a directory per compiler-output version under it). Under the working directory, or under
         /// HALCYON_DATA_DIR (the writable volume of a container) when that is set. Operators must not clear it before an upgrade: the compiled programs in it are what the saved states of scripts run on.
         /// </summary>
-        public static readonly string COMPILE_CACHE_ROOT = System.IO.Path.Combine(Halcyon.Framework.Util.dataDir(), "ScriptEngines/Phlox/cache");
+        public static readonly string COMPILE_CACHE_ROOT = System.IO.Path.Combine(Halcyon.Framework.Util.dataDir(), "ScriptEngines", "Phlox", "cache");
 
         /// <summary>
         /// Where compiled scripts of the current compiler are stored locally (<c>v&lt;N&gt;</c> under <see cref="COMPILE_CACHE_ROOT"/>, N being <see cref="CompilerOutputVersion"/>). The programs of an
@@ -91,7 +91,7 @@ namespace Halcyon.Scripting
         /// <summary>
         /// Where the states for each script in each item are stored. This is stored under the itemid /states/{itemid}.state
         /// </summary>
-        public static readonly string STATE_SAVE_DIR = System.IO.Path.Combine(Halcyon.Framework.Util.dataDir(), "ScriptEngines/Phlox/states");
+        public static readonly string STATE_SAVE_DIR = System.IO.Path.Combine(Halcyon.Framework.Util.dataDir(), "ScriptEngines", "Phlox", "states");
 
         /// <summary>
         /// How many characters of an item or asset id are used to create subfolders for cached scripts

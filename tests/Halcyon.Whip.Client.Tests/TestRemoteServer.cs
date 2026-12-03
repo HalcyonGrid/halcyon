@@ -499,6 +499,7 @@ public class TestRemoteServer
     private Asset Big(string id) => new(id, 0, false, false, 1, "big", "", new byte[40_000_000]);
 
     [Test]
+    [Platform(Exclude = "Win", Reason = "The premise is a send that blocks because 40 MB cannot sit in the loopback socket buffers; Windows probably buffers (and auto-tunes) enough of it that the send ends at once and the 500 ms response timeout counts from there, while the server still waits 1.2 s to read.")]
     public void ASlowSendOfALargeBody_IsNotCutOffByTheResponseTimeout_ThatCountsFromTheEndOfTheSend()
     {
         // The server reads the body 1.2 s after the header, and 40 MB cannot sit in the sockets' buffers, so the send takes that long.
