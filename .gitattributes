@@ -1,3 +1,8 @@
+# Text is LF in the work tree on every platform. The Windows runners check out with core.autocrlf=true, which turned SQL, golden
+# and sample files into CRLF and failed the tests that compare them byte for byte. Git still detects binary files by content;
+# the more specific rules below (and the -text ones) win over this one.
+* text=auto eol=lf
+
 # The default outfit is generated (mise run starter-outfit:build) and checked in; tests and
 # `mise run starter-outfit:check` compare it with a regeneration, which writes LF. Pin the generated
 # text files to LF on every platform (core.autocrlf would otherwise check them out with CRLF) and
