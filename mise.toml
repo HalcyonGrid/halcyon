@@ -113,6 +113,9 @@ description = "Build every release image and the experimental bridge image, tagg
 run = "docker buildx bake -f deploy/docker/docker-bake.hcl all"
 
 [tasks."seed:build"]
+# `dotnet run` builds the SeedBuilder and what it uses. Run beside `build` (test:containers depends on both) the two wrote the same obj file at once and
+# CI failed with "GenerateDepsFile ... The process cannot access the file". Depending on `build` makes the order fixed; the second build is then a no-op.
+depends = ["build"]
 description = "Build the Compose test grid's seed world: artifacts/seed/region-a.oar and region-b.oar (and manifest.json), and the map lab's lab-NN.oar (and maplab-manifest.json), from the sources in tools/Halcyon.SeedBuilder and deploy/compose/seed"
 run = "dotnet run --project tools/Halcyon.SeedBuilder -- --content deploy/compose/seed --output artifacts/seed"
 
