@@ -138,7 +138,7 @@ namespace Halcyon.Region.CoreModules.World.Archiver
         {
             m_log.InfoFormat("[ARCHIVER]: Loading archive to region {0}", m_scene.RegionInfo.RegionName);
 
-            ArchiveReadRequest request = new ArchiveReadRequest(m_config, m_scene, fullPath, false, Guid.Empty, allowUserReassignment, skipErrorGroups, m_debug);
+            using ArchiveReadRequest request = new ArchiveReadRequest(m_config, m_scene, fullPath, false, Guid.Empty, allowUserReassignment, skipErrorGroups, m_debug);
             request.Configure(cancel, beforeReplace, progress, limits);
             ArchiveLoadResult result = request.Load(allowedIds);
             if (result.Failed)
@@ -148,7 +148,7 @@ namespace Halcyon.Region.CoreModules.World.Archiver
 
         public ArchiveScanResult ScanArchive(string fullPath, CancellationToken cancel, ArchiveLimits limits)
         {
-            ArchiveReadRequest request = new ArchiveReadRequest(m_config, m_scene, fullPath, false, Guid.Empty, false, true, m_debug);
+            using ArchiveReadRequest request = new ArchiveReadRequest(m_config, m_scene, fullPath, false, Guid.Empty, false, true, m_debug);
             request.Configure(cancel, null, null, limits);
             return request.Scan(false);
         }
@@ -160,7 +160,8 @@ namespace Halcyon.Region.CoreModules.World.Archiver
 
         public void ScanArchiveForAssetCreatorIDs(string loadPath)
         {
-            new ArchiveReadRequest(m_config, m_scene, loadPath, false, Guid.Empty, false, true, m_debug).ScanArchiveForAssetCreatorIDs();
+            using ArchiveReadRequest request = new ArchiveReadRequest(m_config, m_scene, loadPath, false, Guid.Empty, false, true, m_debug);
+            request.ScanArchiveForAssetCreatorIDs();
         }
 
         public void DearchiveRegion(string loadPath, bool allowUserReassignment, bool skipErrorGroups, HashSet<UUID> allowedUUIDs)
@@ -172,7 +173,8 @@ namespace Halcyon.Region.CoreModules.World.Archiver
         {
             m_log.InfoFormat("[ARCHIVER]: Loading archive to region {0} from {1}", m_scene.RegionInfo.RegionName, loadPath);
 
-            new ArchiveReadRequest(m_config, m_scene, loadPath, merge, requestId, allowUserReassignment, skipErrorGroups, m_debug).DearchiveRegion(allowedUUIDs);
+            using ArchiveReadRequest request = new ArchiveReadRequest(m_config, m_scene, loadPath, merge, requestId, allowUserReassignment, skipErrorGroups, m_debug);
+            request.DearchiveRegion(allowedUUIDs);
         }
 
         public void DearchiveRegion(Stream loadStream, bool allowUserReassignment, bool skipErrorGroups, HashSet<UUID> allowedUUIDs)

@@ -22,6 +22,9 @@ namespace Halcyon.WireCompare.Tests
         [TearDown]
         public void TearDown()
         {
+            // The two tests that make a git repository leave read-only object files, which Windows will not delete.
+            foreach (string file in Directory.EnumerateFiles(_dir, "*", SearchOption.AllDirectories))
+                File.SetAttributes(file, FileAttributes.Normal);
             Directory.Delete(_dir, true);
         }
 

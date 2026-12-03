@@ -54,7 +54,7 @@ namespace Halcyon.Region.CoreModules.World.Archiver
     /// <summary>
     /// Handles an individual archive read request
     /// </summary>
-    public class ArchiveReadRequest
+    public class ArchiveReadRequest : IDisposable
     {
         private static readonly ILog m_log = LogManager.GetLogger(MethodBase.GetCurrentMethod().DeclaringType);
         private static readonly String ASSET_CREATORS = "asset_creators";
@@ -1596,6 +1596,14 @@ namespace Halcyon.Region.CoreModules.World.Archiver
             return true;
         }
 
+        /// <summary>
+        /// Closes the archive file. A request made from a path opens it in the constructor, and the readers close it only when they run to the end or are cancelled, so a failed load
+        /// and a scan left it open: harmless on Linux, but Windows then refuses to delete or replace the file until the finalizer runs.
+        /// </summary>
+        public void Dispose()
+        {
+            m_loadStream?.Dispose();
+        }
         /// <summary>
         /// Resolve path to a working FileStream
         /// </summary>
