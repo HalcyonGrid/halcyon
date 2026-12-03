@@ -151,7 +151,7 @@ namespace Halcyon.IntegrationTests
 
             Assert.That(File.Exists(dll), Is.True, "Build output not found at " + dll);
 
-            ProcessStartInfo start = new ProcessStartInfo(Environment.ProcessPath)
+            ProcessStartInfo start = new ProcessStartInfo(DotnetHost())
             {
                 WorkingDirectory = workingDirectory,
                 RedirectStandardOutput = true,
@@ -175,6 +175,26 @@ namespace Halcyon.IntegrationTests
             m_process.Start();
             m_process.BeginOutputReadLine();
             m_process.BeginErrorReadLine();
+        }
+
+        /// <summary>
+        /// The <c>dotnet</c> that runs a child's assembly. This process is the test host: on Linux that is <c>dotnet</c> itself, but on Windows <c>dotnet test</c> runs the tests
+        /// in <c>testhost.exe</c>, an apphost that cannot run another assembly (exit code 0x80008083), so the muxer is found next to the runtime this process runs on.
+        /// </summary>
+        private static string DotnetHost()
+        {
+            string current = Environment.ProcessPath;
+            if (string.Equals(Path.GetFileNameWithoutExtension(current), "dotnet", StringComparison.OrdinalIgnoreCase))
+                return current;
+
+            string fromBuild = Environment.GetEnvironmentVariable("DOTNET_HOST_PATH");
+            if (!string.IsNullOrEmpty(fromBuild) && File.Exists(fromBuild))
+                return fromBuild;
+
+            // <root>/shared/Microsoft.NETCore.App/<version>/ -> <root>/dotnet[.exe]
+            string runtime = System.Runtime.InteropServices.RuntimeEnvironment.GetRuntimeDirectory().TrimEnd(Path.DirectorySeparatorChar, Path.AltDirectorySeparatorChar);
+            string root = Directory.GetParent(Directory.GetParent(Directory.GetParent(runtime).FullName).FullName).FullName;
+            return Path.Combine(root, OperatingSystem.IsWindows() ? "dotnet.exe" : "dotnet");
         }
 
         private void Collect(object sender, DataReceivedEventArgs e)
