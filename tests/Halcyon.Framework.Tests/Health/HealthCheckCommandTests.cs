@@ -68,6 +68,10 @@ namespace Halcyon.Framework.Tests.Health
         private static void Status(HttpListenerContext context, int code)
         {
             context.Response.StatusCode = code;
+            // A 204 has no body: Windows' HttpListener throws ProtocolViolationException on the server thread (crashing the test host) if one is written.
+            if (code == 204)
+                return;
+
             byte[] body = Encoding.ASCII.GetBytes("{\"status\":\"x\"}");
             context.Response.OutputStream.Write(body, 0, body.Length);
         }
