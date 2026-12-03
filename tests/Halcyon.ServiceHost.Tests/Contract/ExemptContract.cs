@@ -57,6 +57,13 @@ namespace Halcyon.ServiceHost.Tests.Contract
     /// </summary>
     public static class ExemptContract
     {
+        /// <summary>
+        /// The size of the large body sent with a wrong credential. A service that answers 401 and closes without reading 200 kB makes Windows reset the connection and drop the
+        /// answer the client has not read yet (a TCP reset discards unread data there; Linux delivers it), so on Windows the body is one the socket buffers absorb: still unread
+        /// and unparsed by the guard, which is what the probe proves, but with an answer that arrives.
+        /// </summary>
+        private static readonly int LargeBody = OperatingSystem.IsWindows() ? 20_000 : 200_000;
+
         private const string UnknownPath = "/nothing/here";
 
         /// <summary>Where a service with no exemption might leave something open: the pages and hooks the planned services have.</summary>
@@ -118,7 +125,7 @@ namespace Halcyon.ServiceHost.Tests.Contract
                         + " needs a POST probe with a WrongCredentialTarget: the contract proves a wrong credential is refused before the body is read");
                     foreach (ExemptProbe probe in withWrong)
                     {
-                        foreach (string body in new[] { "{not json", "{}", "[1,2", "", new string('x', 200_000) })
+                        foreach (string body in new[] { "{not json", "{}", "[1,2", "", new string('x', LargeBody) })
                         {
                             RawAnswer wrong = await RawHttp.Send(uri, "POST", probe.WrongCredentialTarget, body, "Content-Type: " + probe.ContentType);
                             AssertRefused(baseline, baselineHead, wrong, "POST", probe.WrongCredentialTarget + " (a wrong credential, a body of " + body.Length + " characters)");

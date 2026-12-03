@@ -604,7 +604,17 @@ namespace Halcyon.Framework.Servers.HttpServer
                     if (!response.SendChunked)
                         response.ContentLength64 = buffer.LongLength;
 
-                    response.OutputStream.BeginWrite(buffer, 0, buffer.Length, ResponseWriteFinished, Tuple.Create(request, response, requestHandler));
+                    if (string.Equals(request.HttpMethod, "HEAD", StringComparison.OrdinalIgnoreCase))
+                    {
+                        // A HEAD answer has the headers (Content-Length is that of the body a GET would get) and no body. On Windows, HttpListener refuses the body bytes
+                        // ("exceed the Content-Length") and the request is then never answered; on Linux it quietly drops them. Close without writing: the same answer on both.
+                        response.OutputStream.Close();
+                        response.NotifyCompleted(true, m_log);
+                    }
+                    else
+                    {
+                        response.OutputStream.BeginWrite(buffer, 0, buffer.Length, ResponseWriteFinished, Tuple.Create(request, response, requestHandler));
+                    }
                 }
                 else
                 {

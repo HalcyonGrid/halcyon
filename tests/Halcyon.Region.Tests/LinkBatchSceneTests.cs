@@ -177,7 +177,7 @@ namespace Halcyon.Region.Tests
         public void TheLinkNumbersOrderBoxAndWeightsAreWhatTheOneAtATimeCodeGave()
         {
             var set = Mixed();
-            string actual = Describe(LinkInOrder(set.others, set.root, true));
+            string actual = Describe(LinkInOrder(set.others, set.root, true)).Replace("\r\n", "\n"); // Describe ends its lines with the platform newline
             if (Environment.GetEnvironmentVariable("HALCYON_PRINT_GOLDEN") != null) Console.WriteLine("GOLDEN-BEGIN\n" + actual + "GOLDEN-END");
             Assert.That(actual, Is.EqualTo(Golden.Replace("\r\n", "\n")));
         }
