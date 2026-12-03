@@ -22,6 +22,7 @@ namespace Halcyon.IntegrationTests.Viewer
         private readonly object m_lock = new object();
         private readonly List<(string Name, OSDMap Body)> m_messages = new List<(string, OSDMap)>();
         private readonly Dictionary<string, ulong> m_handles = new Dictionary<string, ulong>();
+        private readonly Dictionary<string, Uri> m_waiting = new Dictionary<string, Uri>();
 
         public static EventQueueTap Attach(GridClient client, bool connectNeighbours)
         {
@@ -40,25 +41,56 @@ namespace Halcyon.IntegrationTests.Viewer
                 {
                     foreach (EnableSimulatorMessage.SimulatorInfoBlock info in ((EnableSimulatorMessage)message).Simulators)
                     {
-                        lock (tap.m_lock)
-                            tap.m_handles[new IPEndPoint(info.IP, info.Port).ToString()] = info.RegionHandle;
+                        foreach ((IPAddress address, ushort port, ulong handle, Uri seed) in tap.Enabled(new IPEndPoint(info.IP, info.Port), info.RegionHandle))
+                            client.Network.Connect(address, port, handle, false, seed);
                     }
                 });
                 client.Network.RegisterEventCallback("EstablishAgentCommunication", (name, message, simulator) =>
                 {
                     EstablishAgentCommunicationMessage establish = (EstablishAgentCommunicationMessage)message;
-                    ulong handle;
-                    lock (tap.m_lock)
-                    {
-                        if (!tap.m_handles.TryGetValue(new IPEndPoint(establish.Address, establish.Port).ToString(), out handle))
-                            return;
-                    }
-
-                    client.Network.Connect(establish.Address, (ushort)establish.Port, handle, false, establish.SeedCapability);
+                    (IPAddress, ushort, ulong, Uri)? connection = tap.Established(new IPEndPoint(establish.Address, establish.Port), establish.SeedCapability);
+                    if (connection.HasValue)
+                        client.Network.Connect(connection.Value.Item1, connection.Value.Item2, connection.Value.Item3, false, connection.Value.Item4);
                 });
             }
 
             return tap;
+        }
+
+        /// <summary>
+        /// An <c>EnableSimulator</c> named a region: records its handle, and returns the connection to make now if its <c>EstablishAgentCommunication</c> came first. The region
+        /// queues <c>EnableSimulator</c> first, but LibreMetaverse does not promise to run the callbacks in the order the messages came, and on a busy machine the second ran
+        /// before the first (both CI failures of brief 122 list the messages in that order); a viewer reads them in order and does not have the problem.
+        /// </summary>
+        internal (IPAddress Address, ushort Port, ulong Handle, Uri Seed)[] Enabled(IPEndPoint endpoint, ulong handle)
+        {
+            string key = endpoint.ToString();
+            lock (m_lock)
+            {
+                m_handles[key] = handle;
+                if (!m_waiting.TryGetValue(key, out Uri seed))
+                    return Array.Empty<(IPAddress, ushort, ulong, Uri)>();
+
+                m_waiting.Remove(key);
+                return new[] { (endpoint.Address, (ushort)endpoint.Port, handle, seed) };
+            }
+        }
+
+        /// <summary>
+        /// An <c>EstablishAgentCommunication</c> gave a region's seed capability: the connection to make now when its <c>EnableSimulator</c> has been seen, else null and the seed is kept
+        /// until <see cref="Enabled"/> is told the region.
+        /// </summary>
+        internal (IPAddress Address, ushort Port, ulong Handle, Uri Seed)? Established(IPEndPoint endpoint, Uri seed)
+        {
+            string key = endpoint.ToString();
+            lock (m_lock)
+            {
+                if (m_handles.TryGetValue(key, out ulong handle))
+                    return (endpoint.Address, (ushort)endpoint.Port, handle, seed);
+
+                m_waiting[key] = seed;
+                return null;
+            }
         }
 
         /// <summary>
