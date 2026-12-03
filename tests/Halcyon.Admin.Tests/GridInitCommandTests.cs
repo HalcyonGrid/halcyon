@@ -111,6 +111,7 @@ namespace Halcyon.Admin.Tests
         }
 
         [Test]
+        [Platform(Exclude = "Win", Reason = LinuxOnly.GridInit)]
         public async Task ADryRunPrintsTheStepsTheFilesTheSecretsByNameAndTheNextStepsAndChangesNothing()
         {
             CliResult result = await Cli.Run(Shell, Dry("--emit", "compose,systemd", "--image-tag", "1.0.0", "--services-database-host", "db.internal", "--shared-store", "compose", "--regions", "2", "--region-base-port", "9200"));
@@ -128,6 +129,7 @@ namespace Halcyon.Admin.Tests
         }
 
         [Test]
+        [Platform(Exclude = "Win", Reason = LinuxOnly.GridInit)]
         public async Task ASecretFileIsReadAndAGroupReadableOneIsWarnedAboutAndNeitherIsPrinted()
         {
             Directory.CreateDirectory(m_dir);
@@ -148,6 +150,7 @@ namespace Halcyon.Admin.Tests
         }
 
         [Test]
+        [Platform(Exclude = "Win", Reason = LinuxOnly.GridInit)]
         public async Task AnAnswersFileFeedsTheOptionsAndTheCommandLineWinsAndASecretInItIsRefused()
         {
             Directory.CreateDirectory(m_dir);
@@ -169,6 +172,7 @@ namespace Halcyon.Admin.Tests
         }
 
         [Test]
+        [Platform(Exclude = "Win", Reason = LinuxOnly.GridInit)]
         public async Task ATerminalIsAskedForWhatCannotBeGuessedAndNotForWhatCanBeAndNonInteractiveNeverAsks()
         {
             CliResult asked = await Cli.Run(new Dictionary<string, string> { ["HALCYON_INIT_WHIP_PASSWORD"] = "whip-secret-value-1" },
@@ -208,6 +212,7 @@ namespace Halcyon.Admin.Tests
         }
 
         [Test]
+        [Platform(Exclude = "Win", Reason = LinuxOnly.GridInit)]
         public async Task ARunThatCannotReachTheDatabaseIsExit1AndPrintsNoSecret()
         {
             CliResult result = await Cli.Run(Shell, new[] { "grid", "init", "--whip-host", "w", "--admin-name", "Grid Owner", "--database-host", "127.0.0.1", "--database-port", "1", "--output", Path.Combine(m_dir, "grid") });

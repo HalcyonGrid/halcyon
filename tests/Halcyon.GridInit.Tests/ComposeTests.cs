@@ -38,6 +38,7 @@ namespace Halcyon.GridInit.Tests
         private static string Text(GridPlan plan, string path) => plan.Files.Single(f => f.Path == path).Content;
 
         [Test]
+        [Platform(Exclude = "Win", Reason = LinuxOnly.GridInit)]
         public void TheProjectHoldsNoSecretAndEachServiceReadsItsOwnSecretFile()
         {
             GridPlan plan = Everything();
@@ -73,6 +74,7 @@ namespace Halcyon.GridInit.Tests
         }
 
         [Test]
+        [Platform(Exclude = "Win", Reason = LinuxOnly.GridInit)]
         public void TheServicesAreTheProcessesOfTheGridPlusTheNetworkTheStoreAndTheMetrics()
         {
             GridPlan plan = Everything();
@@ -97,6 +99,7 @@ namespace Halcyon.GridInit.Tests
         }
 
         [Test]
+        [Platform(Exclude = "Win", Reason = LinuxOnly.GridInit)]
         public void ThePublishedPortsAreTheViewerFacingOnesAndTheApiOnLoopback()
         {
             GridPlan plan = Everything(("regions", "2"), ("region-base-port", "9300"));
@@ -113,6 +116,7 @@ namespace Halcyon.GridInit.Tests
         }
 
         [Test]
+        [Platform(Exclude = "Win", Reason = LinuxOnly.GridInit)]
         public void APublicAddressOpensThePortsToTheNetworkAndALoopbackOneDoesNot()
         {
             Assert.That(Text(Everything(), ".env"), Does.Contain("HALCYON_BIND=127.0.0.1"));
@@ -121,6 +125,7 @@ namespace Halcyon.GridInit.Tests
         }
 
         [Test]
+        [Platform(Exclude = "Win", Reason = LinuxOnly.GridInit)]
         public void StartUpOrderIsTheComposeGridsAndTheStoreComesFirst()
         {
             string compose = Text(Everything(), "compose.yaml");
@@ -138,6 +143,7 @@ namespace Halcyon.GridInit.Tests
         }
 
         [Test]
+        [Platform(Exclude = "Win", Reason = LinuxOnly.GridInit)]
         public void TheValkeyServiceTakesItsPasswordFromTheFileOnItsStandardInputAndNotFromACommandLine()
         {
             GridPlan plan = Everything();
@@ -168,6 +174,7 @@ namespace Halcyon.GridInit.Tests
         }
 
         [Test]
+        [Platform(Exclude = "Win", Reason = LinuxOnly.GridInit)]
         public void TheMetricsProfileIsOffUnlessAskedAndCarriesTheTestGridsFilesAsTheyAre()
         {
             GridPlan plan = Everything();
@@ -220,6 +227,7 @@ namespace Halcyon.GridInit.Tests
         }
 
         [Test]
+        [Platform(Exclude = "Win", Reason = LinuxOnly.GridInit)]
         public void DockerComposeAcceptsTheCaddyProjectWithTheProxyAloneOnTheEdgeAndNoPlainViewerPort()
         {
             Assume.That(HasCompose(), "docker compose is not available here: the text tests above are what ran");
@@ -244,6 +252,7 @@ namespace Halcyon.GridInit.Tests
         }
 
         [Test]
+        [Platform(Exclude = "Win", Reason = LinuxOnly.GridInit)]
         public void DockerComposeAcceptsTheProjectAndSeesWhatWasMeant()
         {
             Assume.That(HasCompose(), "docker compose is not available here: the text tests above are what ran");

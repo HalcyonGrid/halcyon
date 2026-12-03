@@ -66,7 +66,8 @@ namespace Halcyon.Admin.Tests
 
             Assert.That(result.Exit, Is.EqualTo(0), result.Error);
             Assert.That(result.Out.Any(c => c == (char)27 || c == (char)0x202E || c == (char)7), Is.False, "control and bidirectional characters were cleaned");
-            string[] lines = result.Out.Split('\n', StringSplitOptions.RemoveEmptyEntries);
+            // The tool ends a line with the platform's newline, so a Windows run has a CR before each LF: trim it.
+            string[] lines = result.Out.Split('\n', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries);
             Assert.That(lines[0], Is.EqualTo("2026-11-18T12:00:01+00:00  INFO  Region up"));
             Assert.That(lines[1], Does.StartWith("2026-11-18T12:00:02+00:00  WARN  red ").And.Contain("text").And.Contain("evil"));
             Assert.That(lines.Last(), Is.EqualTo("(gap) 4 lines were missed"));

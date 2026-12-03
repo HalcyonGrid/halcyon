@@ -236,7 +236,8 @@ namespace Halcyon.ImBridge.Tests
             {
                 GridCallException error = await Assert.ThrowsAsync<GridCallException>(() => lost.GetUserByNameAsync("bob", "builder", CancellationToken.None));
                 Assert.That(error.Message, Does.Not.Contain("127.0.0.1"));
-                Assert.That(error.Message, Is.EqualTo("unreachable"));
+                // Windows takes about two seconds to refuse a connection to a closed port (it retries the SYN), so the two-second limit of this client can answer first: "timeout".
+                Assert.That(error.Message, Is.AnyOf("unreachable", "timeout"));
             }
         }
     }

@@ -63,6 +63,7 @@ namespace Halcyon.GridInit.Tests
             unit[section].Where(p => p.Key == key).Select(p => p.Value).SingleOrDefault();
 
         [Test]
+        [Platform(Exclude = "Win", Reason = LinuxOnly.GridInit)]
         public void ThereIsOneUnitForEveryProcessAndATargetThatWantsThemAll()
         {
             GridPlan plan = Plan();
@@ -76,6 +77,7 @@ namespace Halcyon.GridInit.Tests
         }
 
         [Test]
+        [Platform(Exclude = "Win", Reason = LinuxOnly.GridInit)]
         public void EveryUnitRestartsOnTheRestartCodeAndStaysStoppedOnTheShutdownCodeWithTheGracePeriodOfItsKind()
         {
             GridPlan plan = Plan();
@@ -98,6 +100,7 @@ namespace Halcyon.GridInit.Tests
         }
 
         [Test]
+        [Platform(Exclude = "Win", Reason = LinuxOnly.GridInit)]
         public void EveryUnitIsSandboxedToItsOwnDataDirectory()
         {
             GridPlan plan = Plan();
@@ -119,6 +122,7 @@ namespace Halcyon.GridInit.Tests
         }
 
         [Test]
+        [Platform(Exclude = "Win", Reason = LinuxOnly.GridInit)]
         public void AUnitNamesItsExecutableItsConfigurationAndDataDirectoriesAndItsSecretFileOnly()
         {
             GridPlan plan = Plan();
@@ -147,6 +151,7 @@ namespace Halcyon.GridInit.Tests
         }
 
         [Test]
+        [Platform(Exclude = "Win", Reason = LinuxOnly.GridInit)]
         public void NoUnitHoldsASecretOrQuotesAnyOfThem()
         {
             GridPlan plan = GridPlanTests.PlanOf(GridPlanTests.WithEverything(("output", m_dir + "/grid")));
@@ -162,6 +167,7 @@ namespace Halcyon.GridInit.Tests
         }
 
         [Test]
+        [Platform(Exclude = "Win", Reason = LinuxOnly.GridInit)]
         public void APercentSignInAValueIsDoubledAndTheUnitStillHasOneAssignmentPerLine()
         {
             GridPlan plan = Plan(("metrics", "http://otel.internal:4318/v1?a=b%20c"));
@@ -172,6 +178,7 @@ namespace Halcyon.GridInit.Tests
         }
 
         [Test]
+        [Platform(Exclude = "Win", Reason = LinuxOnly.GridInit)]
         public void AHostilePathCannotReachAUnitBecauseTheAnswerIsRefusedAndTheExecWordIsEscapedAnyway()
         {
             Assert.That(GridAnswers.From(Answers.Good(("emit", "systemd"), ("output", "/srv/a b")), Answers.GoodSecrets()).Problems, Is.Not.Empty);
@@ -197,6 +204,7 @@ namespace Halcyon.GridInit.Tests
         }
 
         [Test]
+        [Platform(Exclude = "Win", Reason = LinuxOnly.GridInit)]
         public void OnlyAbsolutePathsOfALinuxMachineAreUnitPaths()
         {
             GridAnswers relative = GridAnswers.From(Answers.Good(("emit", "systemd"), ("output", "grid")), Answers.GoodSecrets());

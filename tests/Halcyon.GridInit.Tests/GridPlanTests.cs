@@ -410,6 +410,7 @@ namespace Halcyon.GridInit.Tests
         }
 
         [Test]
+        [Platform(Exclude = "Win", Reason = LinuxOnly.GridInit)]
         public void ComposeNeedsLoopbackServicesAndADatabaseAddressAContainerCanReach()
         {
             GridAnswers wrongServices = GridAnswers.From(Answers.Good(("emit", "compose"), ("services-address", "10.0.0.5"), ("services-database-host", "db.internal")), Answers.GoodSecrets());

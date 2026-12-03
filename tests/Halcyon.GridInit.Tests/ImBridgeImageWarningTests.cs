@@ -50,6 +50,7 @@ namespace Halcyon.GridInit.Tests
         }
 
         [Test]
+        [Platform(Exclude = "Win", Reason = LinuxOnly.GridInit)]
         public void ARunPrintsTheWarningAndStillSucceeds()
         {
             StringWriter output = new StringWriter();
