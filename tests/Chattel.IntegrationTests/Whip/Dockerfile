@@ -1,5 +1,5 @@
 # Test-only legacy server; source pinned independently of the local sibling checkout.
-FROM ubuntu:20.04
+FROM ubuntu:25.10
 ARG DEBIAN_FRONTEND=noninteractive
 RUN apt-get update && apt-get install -y --no-install-recommends \
     ca-certificates curl cmake g++ make libboost-all-dev libsqlite3-dev \
