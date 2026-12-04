@@ -313,6 +313,8 @@ public class TestRemoteServer
     public async Task ARequestMadeWhileANewConnectionIsBeingMade_WaitsForIt()
     {
         var id = Store("patient");
+        // The handshake read gives up after the response timeout (500 ms here): with a 300 ms delay and the sleeps below, a loaded Windows runner went past it. Not what this tests.
+        _client.ResponseTimeout = TimeSpan.FromSeconds(10);
         await Task.Delay(200); // the connection is older than the reconnect delay, so its replacement is tried at once
         _peer.HandshakeDelay = TimeSpan.FromMilliseconds(300);
         _peer.CloseConnection(0);

@@ -106,8 +106,10 @@ namespace Halcyon.Region.Tests.CoreModules
         [Test]
         public void ManyPaymentsThatCrossEachOtherNeitherDeadlockNorOverdrawNorLoseMoney()
         {
-            UUID a = Account(100);
-            UUID b = Account(100);
+            // Each account can pay all of its 150 before one payment to it lands (ten of 15), so no order the threads run in can leave a payment short of funds.
+            // With 100 each, eight payments the same way running first would be refused, and which ones run first is the scheduler's.
+            UUID a = Account(150);
+            UUID b = Account(150);
             int paid = 0;
             using (ManualResetEventSlim go = new ManualResetEventSlim(false))
             {
@@ -123,8 +125,8 @@ namespace Halcyon.Region.Tests.CoreModules
             }
 
             Assert.That(m_ledger.LockTimeouts, Is.EqualTo(0), "no payment waited for a lock it could never have");
-            Assert.That(paid, Is.EqualTo(20), "each account pays 150 and receives 150 and holds at least the 100 it started with: every payment can be covered in some order");
-            Assert.That(m_ledger.BalanceOf(a) + m_ledger.BalanceOf(b), Is.EqualTo(200));
+            Assert.That(paid, Is.EqualTo(20), "each account pays 150 and receives 150 and starts with 150: every payment is covered in every order");
+            Assert.That(m_ledger.BalanceOf(a) + m_ledger.BalanceOf(b), Is.EqualTo(300));
             Assert.That(m_ledger.BalanceOf(a), Is.EqualTo(m_ledger.SumOf(a)));
             Assert.That(m_ledger.BalanceOf(b), Is.EqualTo(m_ledger.SumOf(b)));
         }

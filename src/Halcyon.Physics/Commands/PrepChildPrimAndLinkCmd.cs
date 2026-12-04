@@ -61,8 +61,7 @@ namespace Halcyon.Physics.Commands
             _localPos = localPos;
             _localRot = localRot;
             _newShape = null;
-            _affectedPrims = new List<JoltPrim> { parent, child };
-            _affectedPrims.AddRange(child.ChildShapes.Keys);
+            _affectedPrims = null; // see GetTargetPrims
         }
 
         public void Execute(JoltScene scene)
@@ -130,6 +129,13 @@ namespace Halcyon.Physics.Commands
 
         public IEnumerable<JoltPrim> GetTargetPrims()
         {
+            // The child's own children are copied here, on the physics thread that dequeues the command and is the only one that changes them, and not in the constructor, which
+            // runs on the caller's thread: copying a Dictionary's keys while the physics thread adds to it throws ("Destination array is not long enough"), as it did in CI.
+            if (_affectedPrims == null)
+            {
+                _affectedPrims = new List<JoltPrim> { _parent, _child };
+                _affectedPrims.AddRange(_child.ChildShapes.Keys);
+            }
             return _affectedPrims;
         }
 
