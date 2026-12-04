@@ -29,7 +29,7 @@ namespace Halcyon.Framework.Tests.XmlRpc
             listener.Stop();
 
             m_seen = null;
-            m_server = new BaseHttpServer(port, null);
+            m_server = new BaseHttpServer(port, IPAddress.Loopback);
             m_server.AddXmlRPCHandler("test.base", Capture);
             m_server.AddStreamHandler(new XmlRpcStreamHandler("POST", "/stream", Capture));
             m_server.Start();

@@ -43,7 +43,7 @@ namespace Halcyon.Aperture.Tests.Api {
 
 			var port = FreePort();
 			_baseState = new FrameworkHealth.HealthState();
-			_baseServer = new FrameworkHttp.BaseHttpServer(port, null);
+			_baseServer = new FrameworkHttp.BaseHttpServer(port, System.Net.IPAddress.Loopback);
 			FrameworkHealth.HealthHttpHandler.Register(_baseServer, _baseState);
 			_baseServer.Start();
 			_baseHttp = new HttpClient { BaseAddress = new Uri("http://127.0.0.1:" + port), Timeout = TimeSpan.FromSeconds(10) };

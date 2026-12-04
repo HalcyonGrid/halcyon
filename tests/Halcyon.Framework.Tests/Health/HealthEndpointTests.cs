@@ -31,7 +31,7 @@ namespace Halcyon.Framework.Tests.Health
             m_ticking = m_state.AddFlag("ticking", HealthCheckKind.Live, true);
 
             uint port = FreePort();
-            m_server = new BaseHttpServer(port, null);
+            m_server = new BaseHttpServer(port, IPAddress.Loopback);
             HealthHttpHandler.Register(m_server, m_state);
             m_server.Start();
 

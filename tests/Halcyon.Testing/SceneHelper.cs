@@ -53,8 +53,8 @@ namespace Halcyon.Testing
             Exception last = null;
             for (int attempt = 0; attempt < 20; attempt++)
             {
-                //2130706433 = 127.0.0.1
-                BaseHttpServer server = new BaseHttpServer(TestPorts.Free(), new System.Net.IPAddress(2130706433));
+                // Not new IPAddress(2130706433): that long is in network order and reads 1.0.0.127 on a little-endian machine.
+                BaseHttpServer server = new BaseHttpServer(TestPorts.Free(), System.Net.IPAddress.Loopback);
                 try
                 {
                     server.Start();
@@ -113,7 +113,7 @@ namespace Halcyon.Testing
             var gridSvc = new SceneCommunicationService(commsManager);
             var regionInfo =  new Halcyon.Framework.RegionInfo(xloc, yloc,
                     new System.Net.IPEndPoint(new System.Net.IPAddress(2130706433), 9001),
-                    "localhost");
+                    "127.0.0.1");
 
             var restComms = new RESTInterregionComms();
             gridSvc.UnitTest_SetCommsOut(restComms);
@@ -169,7 +169,7 @@ namespace Halcyon.Testing
             var gridSvc = new SceneCommunicationService(commsManager);
             var regionInfo = region ?? new Halcyon.Framework.RegionInfo(xloc, yloc,
                     new System.Net.IPEndPoint(new System.Net.IPAddress(2130706433), 9001),
-                    "localhost");
+                    "127.0.0.1");
             if (regionId.HasValue)
                 regionInfo.RegionID = regionId.Value;
             if (regionName != null)

@@ -110,7 +110,7 @@ namespace Halcyon.Region.Tests
         {
             RegionInfo info = new RegionInfo
             {
-                ExternalHostName = "localhost",
+                ExternalHostName = "127.0.0.1",
                 InternalEndPoint = new System.Net.IPEndPoint(new System.Net.IPAddress(2130706433), 9001),
                 HttpPort = regionServerport,
                 OutsideIP = "127.0.0.1",
@@ -139,7 +139,7 @@ namespace Halcyon.Region.Tests
         {
             RegionInfo info = new RegionInfo
             {
-                ExternalHostName = "localhost",
+                ExternalHostName = "127.0.0.1",
                 InternalEndPoint = new System.Net.IPEndPoint(new System.Net.IPAddress(2130706433), 9001),
                 HttpPort = regionServerport,
                 OutsideIP = "127.0.0.1",
@@ -169,7 +169,7 @@ namespace Halcyon.Region.Tests
         {
             RegionInfo info = new RegionInfo
             {
-                ExternalHostName = "localhost",
+                ExternalHostName = "127.0.0.1",
                 InternalEndPoint = new System.Net.IPEndPoint(new System.Net.IPAddress(2130706433), 9001),
                 HttpPort = m_port,
                 OutsideIP = "127.0.0.1",
@@ -210,7 +210,7 @@ namespace Halcyon.Region.Tests
         {
             RegionInfo info = new RegionInfo
             {
-                ExternalHostName = "localhost",
+                ExternalHostName = "127.0.0.1",
                 InternalEndPoint = new System.Net.IPEndPoint(new System.Net.IPAddress(2130706433), 9001),
                 HttpPort = m_port,
                 OutsideIP = "127.0.0.1",
@@ -273,7 +273,7 @@ namespace Halcyon.Region.Tests
         {
             RegionInfo info = new RegionInfo
             {
-                ExternalHostName = "localhost",
+                ExternalHostName = "127.0.0.1",
                 InternalEndPoint = new System.Net.IPEndPoint(new System.Net.IPAddress(2130706433), 9001),
                 HttpPort = m_port,
                 OutsideIP = "127.0.0.1",
@@ -335,7 +335,7 @@ namespace Halcyon.Region.Tests
         {
             RegionInfo info = new RegionInfo
             {
-                ExternalHostName = "localhost",
+                ExternalHostName = "127.0.0.1",
                 InternalEndPoint = new System.Net.IPEndPoint(new System.Net.IPAddress(2130706433), 9001),
                 HttpPort = m_port,
                 OutsideIP = "127.0.0.1",
