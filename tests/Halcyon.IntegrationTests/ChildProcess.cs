@@ -181,7 +181,7 @@ namespace Halcyon.IntegrationTests
         /// The <c>dotnet</c> that runs a child's assembly. This process is the test host: on Linux that is <c>dotnet</c> itself, but on Windows <c>dotnet test</c> runs the tests
         /// in <c>testhost.exe</c>, an apphost that cannot run another assembly (exit code 0x80008083), so the muxer is found next to the runtime this process runs on.
         /// </summary>
-        private static string DotnetHost()
+        internal static string DotnetHost()
         {
             string current = Environment.ProcessPath;
             if (string.Equals(Path.GetFileNameWithoutExtension(current), "dotnet", StringComparison.OrdinalIgnoreCase))

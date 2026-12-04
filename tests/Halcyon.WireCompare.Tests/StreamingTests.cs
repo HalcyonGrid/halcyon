@@ -59,8 +59,9 @@ namespace Halcyon.WireCompare.Tests
             string output = Path.Combine(_dir, "big.jsonl");
 
             string dll = typeof(Program).Assembly.Location;
-            string host = Environment.ProcessPath;
-            if (!File.Exists(dll) || host == null || !Path.GetFileNameWithoutExtension(host).Equals("dotnet", StringComparison.OrdinalIgnoreCase))
+            // The dotnet that runs the tool: under dotnet test on Windows this process is testhost.exe, which cannot (ChildProcess.DotnetHost).
+            string host = Halcyon.IntegrationTests.ChildProcess.DotnetHost();
+            if (!File.Exists(dll) || !File.Exists(host))
                 Assert.Ignore("the tool cannot be started as a process from here");
 
             System.Diagnostics.ProcessStartInfo start = new System.Diagnostics.ProcessStartInfo(host) { RedirectStandardOutput = true, RedirectStandardError = true, UseShellExecute = false };

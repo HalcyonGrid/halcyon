@@ -118,8 +118,9 @@ namespace Halcyon.WireCompare.Tests
             // LibreMetaverse's static logger writes a decoding error, with the first bytes of the packet, to standard output from a thread of its own, so a redirect inside this process cannot see it: the tool
             // is run as a process, as an owner runs it. Packet bytes are a capture's content; none may reach the terminal.
             string dll = typeof(Program).Assembly.Location;
-            string host = Environment.ProcessPath;
-            if (!File.Exists(dll) || host == null || !Path.GetFileNameWithoutExtension(host).Equals("dotnet", StringComparison.OrdinalIgnoreCase))
+            // The dotnet that runs the tool: under dotnet test on Windows this process is testhost.exe, which cannot (ChildProcess.DotnetHost).
+            string host = Halcyon.IntegrationTests.ChildProcess.DotnetHost();
+            if (!File.Exists(dll) || !File.Exists(host))
                 Assert.Ignore("the tool cannot be started as a process from here");
 
             string dir = Path.Combine(Path.GetTempPath(), "wire-compare-" + Path.GetRandomFileName());
