@@ -1642,6 +1642,24 @@ namespace Halcyon.Framework.Servers.HttpServer
             return buffer;
         }
 
+        /// <summary>
+        /// The <see cref="HttpListener"/> prefix for an address and a port. No address, or an address that means "any" (what every
+        /// grid process and region passes), is <c>http://+:port/</c>: it answers whatever name the request was sent to, and Windows lets
+        /// only an administrator, or an account with a URL reservation (<c>netsh http add urlacl</c>), listen on it. A specific address
+        /// is bound as itself: <c>127.0.0.1</c> needs no permission on Windows, and the listener then answers only requests whose
+        /// <c>Host</c> header is that address (a request for <c>localhost</c> or the machine's name is refused with a 400).
+        /// </summary>
+        internal static string ListenerPrefix(IPAddress address, uint port)
+        {
+            if (address == null || address.Equals(IPAddress.Any) || address.Equals(IPAddress.IPv6Any))
+                return "http://+:" + port.ToString() + "/";
+
+            string host = address.AddressFamily == System.Net.Sockets.AddressFamily.InterNetworkV6
+                ? "[" + address.ToString().Split('%')[0] + "]"
+                : address.ToString();
+            return "http://" + host + ":" + port.ToString() + "/";
+        }
+
         public void Start()
         {
             m_log.InfoFormat(
@@ -1668,7 +1686,7 @@ namespace Halcyon.Framework.Servers.HttpServer
                     previous.Shutdown();
 
                 m_httpListener = new HttpListener();
-                m_httpListener.Prefixes.Add("http://+:" + Port.ToString() + "/");
+                m_httpListener.Prefixes.Add(ListenerPrefix(m_listenIPAddress, Port));
 
                 // Start Listening
                 m_httpListener.Start();
@@ -1678,8 +1696,8 @@ namespace Halcyon.Framework.Servers.HttpServer
             {
                 m_log.ErrorFormat("[BASE HTTP SERVER]: Error - {0}", e.Message);
                 m_log.ErrorFormat("[BASE HTTP SERVER]: Tip: Do you have permission to listen on port {0} ?", m_port);
-                m_log.ErrorFormat("[BASE HTTP SERVER]: Try:    netsh http add urlacl url=http://+:{0}/ user={1}",
-                    m_port, Environment.UserName);
+                m_log.ErrorFormat("[BASE HTTP SERVER]: Try:    netsh http add urlacl url={0} user={1}",
+                    ListenerPrefix(m_listenIPAddress, Port), Environment.UserName);
 
                 // We want this exception to halt the entire server since in current configurations we aren't too
                 // useful without inbound HTTP.

@@ -37,7 +37,7 @@ namespace Halcyon.Framework.Tests
 
             m_called = 0;
             m_lastBody = null;
-            m_server = new BaseHttpServer((uint)m_port, null);
+            m_server = new BaseHttpServer((uint)m_port, IPAddress.Loopback);
         }
 
         [TearDown]

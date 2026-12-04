@@ -52,7 +52,7 @@ namespace Halcyon.Framework.Tests
             uint port = (uint)((IPEndPoint)probe.LocalEndpoint).Port;
             probe.Stop();
 
-            m_server = new BaseHttpServer(port, null);
+            m_server = new BaseHttpServer(port, IPAddress.Loopback);
             m_server.AddStreamHandler(new Answer("GET", "/no-content", 204));
             m_server.AddStreamHandler(new Answer("GET", "/not-modified", 304));
             m_server.AddStreamHandler(new Answer("GET", "/ok", 200));

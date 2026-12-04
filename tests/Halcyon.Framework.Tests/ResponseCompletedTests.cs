@@ -34,7 +34,7 @@ namespace Halcyon.Framework.Tests
         public void StartServer()
         {
             uint port = FreePort();
-            m_server = new BaseHttpServer(port, null);
+            m_server = new BaseHttpServer(port, IPAddress.Loopback);
             m_base = "http://127.0.0.1:" + port;
             m_calls = 0;
             m_called.Reset();
