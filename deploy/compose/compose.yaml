@@ -178,7 +178,7 @@ services:
   # server that evicts keys forgets tokens and revocations) and keeps the server off every network but the grid's
   # (docs/configuration.md, "[SharedStore]").
   valkey:
-    image: valkey/valkey:9.1@sha256:3add1a336a920ea54770a001ab6feb3da5fceea96a40373a3a2cd469b815f0b7
+    image: valkey/valkey:9.2@sha256:169567d6288e5f08aa141847c0c3e0864a32e727682ca6f052a20567c7103ef8
     restart: unless-stopped
     command: ["valkey-server", "--requirepass", "${HALCYON_VALKEY_PASSWORD:-halcyon-test-valkey}", "--protected-mode", "yes", "--maxmemory-policy", "noeviction", "--appendonly", "yes"]
     environment:
@@ -675,7 +675,7 @@ services:
   # FOR A TEST GRID ONLY: the password is a throwaway (HALCYON_GRAFANA_PASSWORD), written in this repository.
   grafana:
     profiles: ["metrics"]
-    image: grafana/grafana:13.3.1@sha256:0615ec4fbd4072004b7d86b46ded63013a74b7d6eb1119273dd89e8fa25c13cf
+    image: grafana/grafana:13.3.2@sha256:81556409ba48b2b922e0adb69a2511337d8ba7578f11962eefa6149a2d815101
     restart: unless-stopped
     environment:
       GF_SECURITY_ADMIN_PASSWORD: ${HALCYON_GRAFANA_PASSWORD:-halcyon-test-grafana}
