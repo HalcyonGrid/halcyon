@@ -106,27 +106,32 @@ namespace Halcyon.Region.Tests.CoreModules
         [Test]
         public void ManyPaymentsThatCrossEachOtherNeitherDeadlockNorOverdrawNorLoseMoney()
         {
-            // Each account can pay all of its 150 before one payment to it lands (ten of 15), so no order the threads run in can leave a payment short of funds.
-            // With 100 each, eight payments the same way running first would be refused, and which ones run first is the scheduler's.
-            UUID a = Account(150);
-            UUID b = Account(150);
-            int paid = 0;
+            // Each account holds 100 and is asked for ten payments of 15 and paid ten of 15. Whether a payment is covered depends on which run first (eight the same way in a row
+            // are short of funds), and the scheduler picks that, so the test does not say how many are paid: it says that every one is either paid or refused for want of funds
+            // (never a failure, never a lock it could not get), and that what was paid is exactly what the balances show.
+            UUID a = Account(100);
+            UUID b = Account(100);
+            AvatarCurrency.MoneyMove[] moves = new AvatarCurrency.MoneyMove[20];
             using (ManualResetEventSlim go = new ManualResetEventSlim(false))
             {
                 Task[] threads = Enumerable.Range(0, 20).Select(n => Task.Run(() =>
                 {
                     go.Wait();
-                    AvatarCurrency.MoneyMove move = n % 2 == 0 ? m_currency.Transfer(a, b, 15, 5001, "a to b", retryOnDeadlock: true) : m_currency.Transfer(b, a, 15, 5001, "b to a", retryOnDeadlock: true);
-                    if (move.Paid)
-                        Interlocked.Increment(ref paid);
+                    moves[n] = n % 2 == 0 ? m_currency.Transfer(a, b, 15, 5001, "a to b", retryOnDeadlock: true) : m_currency.Transfer(b, a, 15, 5001, "b to a", retryOnDeadlock: true);
                 })).ToArray();
                 go.Set();
                 Task.WaitAll(threads);
             }
 
             Assert.That(m_ledger.LockTimeouts, Is.EqualTo(0), "no payment waited for a lock it could never have");
-            Assert.That(paid, Is.EqualTo(20), "each account pays 150 and receives 150 and starts with 150: every payment is covered in every order");
-            Assert.That(m_ledger.BalanceOf(a) + m_ledger.BalanceOf(b), Is.EqualTo(300));
+            Assert.That(moves.Select(m => m.Outcome), Has.All.AnyOf(AvatarCurrency.MoneyMoveOutcome.Paid, AvatarCurrency.MoneyMoveOutcome.InsufficientFunds), "paid, or refused for want of funds: nothing else");
+            int aToB = Enumerable.Range(0, 20).Count(n => n % 2 == 0 && moves[n].Paid);
+            int bToA = Enumerable.Range(0, 20).Count(n => n % 2 == 1 && moves[n].Paid);
+            Assert.That(m_ledger.BalanceOf(a), Is.EqualTo(100 - 15 * aToB + 15 * bToA), "the balance is what the payments that were paid make it");
+            Assert.That(m_ledger.BalanceOf(b), Is.EqualTo(100 + 15 * aToB - 15 * bToA));
+            Assert.That(m_ledger.BalanceOf(a), Is.GreaterThanOrEqualTo(0), "nothing was overdrawn");
+            Assert.That(m_ledger.BalanceOf(b), Is.GreaterThanOrEqualTo(0));
+            Assert.That(m_ledger.BalanceOf(a) + m_ledger.BalanceOf(b), Is.EqualTo(200));
             Assert.That(m_ledger.BalanceOf(a), Is.EqualTo(m_ledger.SumOf(a)));
             Assert.That(m_ledger.BalanceOf(b), Is.EqualTo(m_ledger.SumOf(b)));
         }
