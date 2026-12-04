@@ -601,13 +601,18 @@ namespace Halcyon.Framework.Servers.HttpServer
                         response.AddHeader("Content-Encoding", "gzip");
                     }
 
-                    if (!response.SendChunked)
+                    // Some answers have no body, and HttpListener on Windows throws when one is written ("Bytes to be written exceed the Content-Length") and then never
+                    // answers the request; on Linux the bytes are quietly dropped. HEAD has the headers a GET would have, with that Content-Length, and no body; a 1xx, 204 or 304
+                    // has neither a body nor a length. Such an answer is closed without a write, the same on both.
+                    int status = response.StatusCode;
+                    bool isHead = string.Equals(request.HttpMethod, "HEAD", StringComparison.OrdinalIgnoreCase);
+                    bool bodyless = status < 200 || status == 204 || status == 304;
+
+                    if (!response.SendChunked && !(bodyless && !isHead))
                         response.ContentLength64 = buffer.LongLength;
 
-                    if (string.Equals(request.HttpMethod, "HEAD", StringComparison.OrdinalIgnoreCase))
+                    if (isHead || bodyless)
                     {
-                        // A HEAD answer has the headers (Content-Length is that of the body a GET would get) and no body. On Windows, HttpListener refuses the body bytes
-                        // ("exceed the Content-Length") and the request is then never answered; on Linux it quietly drops them. Close without writing: the same answer on both.
                         response.OutputStream.Close();
                         response.NotifyCompleted(true, m_log);
                     }
@@ -624,6 +629,8 @@ namespace Halcyon.Framework.Servers.HttpServer
             catch (Exception e)
             {
                 response.NotifyCompleted(false, m_log);
+                // An answer that could not be written is not left open: the client would wait for it until its own timeout.
+                try { response.Response?.Abort(); } catch (Exception) { }
                 //fill out request end time to get an actual count in case the exception is thrown in response.Write
                 request.EndTime = Environment.TickCount;
                 int tickdiff = request.EndTime - request.StartTime;
