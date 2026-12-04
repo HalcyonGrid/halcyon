@@ -47,7 +47,7 @@ Everything an operating grid needs is built in; a website toolkit is optional.
 
 - **You run the whole grid.** Every region and every service is yours; Halcyon does not link grids together or let other people's regions join yours. Regions are 256 m by 256 m.
 - You need **MySQL 8.4** (MariaDB is refused) and an asset store: a [WHIP](https://github.com/HalcyonGrid/whip-server) server, or local disk for development. A grid of more than one copy of a service, or one that uses the admin API, also needs a Valkey or Garnet server.
-- **Linux is the platform it is run and tested on.** CI also builds and unit-tests it on Windows ([ci.yaml](.github/workflows/ci.yaml)), and `halcyon-admin` and `hc-database` are published for Windows, but a grid has not been run there.
+- **Linux is the platform it is run and tested on.** CI also builds and unit-tests it on Windows ([ci.yaml](.github/workflows/ci.yaml)), and `halcyon-admin` and `hc-database` are published for Windows, but a grid has not been run there. A region on Windows listens on `http://+:port/`, which Windows allows only to an administrator or to an account given a URL reservation: run it elevated, or once as an administrator `netsh http add urlacl url=http://+:9000/ user=DOMAIN\user` ([configuration.md](docs/configuration.md)). `halcyon-admin grid init` is for Linux and refuses Windows paths.
 
 > [!NOTE]
 > Known limits and open defects are listed in the [10.0.0 release notes](docs/release-notes/10.0.0.md#known-limits).
