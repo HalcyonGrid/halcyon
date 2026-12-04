@@ -83,6 +83,8 @@ Releases: <https://github.com/HalcyonGrid/halcyon/releases>
 
 Halcyon is kept going by its sponsors. Most of the money pays for the AI-assisted development tools that let a small team keep up with a modernization this large; the rest covers CI and test infrastructure. To join them, see [github.com/sponsors/HalcyonGrid](https://github.com/sponsors/HalcyonGrid).
 
+Questions and conversation are on the [Halcyon Discord](https://discord.gg/WGazKs6). Running a grid? Ask there for access to the grid-operations channel.
+
 ### Grid patrons
 
 <!-- Logo and link for each Grid patron, newest last. -->
