@@ -9,7 +9,7 @@
     <PackageVersion Include="LibreMetaverse" Version="3.3.0" />
     <PackageVersion Include="LibreMetaverse.StructuredData" Version="3.3.0" />
     <PackageVersion Include="LibreMetaverse.Types" Version="3.3.0" />
-    <PackageVersion Include="CoreJ2K" Version="2.4.1.108" />
+    <PackageVersion Include="CoreJ2K" Version="2.4.2.112" />
   </ItemGroup>
 
   <!--
@@ -19,9 +19,9 @@
 
   <ItemGroup Label="Imaging">
     <!-- SkiaSharp is held at the version CoreJ2K.Skia is built against. -->
-    <PackageVersion Include="CoreJ2K.Skia" Version="2.4.1.108" />
-    <PackageVersion Include="SkiaSharp" Version="3.119.4" />
-    <PackageVersion Include="SkiaSharp.NativeAssets.Linux.NoDependencies" Version="3.119.4" />
+    <PackageVersion Include="CoreJ2K.Skia" Version="2.4.2.112" />
+    <PackageVersion Include="SkiaSharp" Version="4.158.0" />
+    <PackageVersion Include="SkiaSharp.NativeAssets.Linux.NoDependencies" Version="4.158.0" />
   </ItemGroup>
 
   <ItemGroup Label="Infrastructure">
