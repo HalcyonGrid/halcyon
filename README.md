@@ -79,6 +79,20 @@ Releases: <https://github.com/HalcyonGrid/halcyon/releases>
 
 [docs/README.md](docs/README.md) is the index, by who you are: grid operator, scripter, or developer. Building Halcyon from source, running the tests and finding your way around the code is in [CONTRIBUTING.md](CONTRIBUTING.md); coding agents and new contributors should also read [AGENTS.md](AGENTS.md).
 
+## Sponsors
+
+Halcyon is kept going by its sponsors. Most of the money pays for the AI-assisted development tools that let a small team keep up with a modernization this large; the rest covers CI and test infrastructure. To join them, see [github.com/sponsors/HalcyonGrid](https://github.com/sponsors/HalcyonGrid).
+
+### Grid patrons
+
+<!-- Logo and link for each Grid patron, newest last. -->
+*Be the first: your logo and link go here.*
+
+### Grid operators
+
+<!-- One line per Grid operator sponsor: [Grid name](https://link), newest last. -->
+*Running a grid on Halcyon? Your grid's name and link go here.*
+
 ## Licence
 
 BSD 3-Clause, see [LICENSE](LICENSE). The libraries Halcyon ships and their licences are in [ThirdPartyLicenses](ThirdPartyLicenses/README.md). Three parts are separate packages with their own licences: Phlox is Apache-2.0 (`src/Halcyon.Phlox/LICENSE`), Chattel, the asset library, is MIT (`src/Chattel/LICENSE`) and the WHIP client is Apache-2.0 (`src/Halcyon.Whip.Client/LICENSE`).
