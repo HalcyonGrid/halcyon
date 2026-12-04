@@ -10,7 +10,7 @@
 min_version = "2025.1.0"
 
 [tools]
-dotnet = "11.0.100"
+dotnet = "11.0.100"  # the same SDK as global.json and the Dockerfile's SDK image (RuntimeImageTests)
 
 [env]
 DOTNET_CLI_TELEMETRY_OPTOUT = "1"

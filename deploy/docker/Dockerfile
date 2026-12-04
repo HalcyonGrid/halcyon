@@ -8,7 +8,7 @@
 # Targets: halcyon-simulator, halcyon-userserver, halcyon-gridserver, halcyon-messagingserver,
 # halcyon-aperture, halcyon-inventoryserver, halcyon-offlinemessages, halcyon-gridpages, halcyon-imbridge, halcyon-tools. The simulator runs only as a grid region.
 
-# The SDK matches mise.toml (11.0.100). The runtime is ASP.NET Core, the chiseled "extra" variant (ICU and
+# The SDK matches mise.toml and global.json (11.0.100). The runtime is ASP.NET Core, the chiseled "extra" variant (ICU and
 # time zone data, no shell, package manager or curl), shared by every image. Both are pinned by digest;
 # docs/containers.md says how to update them.
 ARG SDK_IMAGE=mcr.microsoft.com/dotnet/sdk:11.0.100-resolute@sha256:65f3c7c6a25a239ab3e6719f2896147e7b68242ff2d8818dd70498bde6ef8bea

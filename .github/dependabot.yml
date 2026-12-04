@@ -1,11 +1,78 @@
 # From Chattel's repository (ADR 0026), now for the whole of Halcyon.
+#
+# The NuGet updater restores the solution with the SDK global.json names; without global.json it has only the SDKs it
+# ships with, cannot restore a net11.0 project and opens no pull request (while reporting success). global.json, mise.toml
+# and the Dockerfile's SDK image name the same SDK (RuntimeImageTests). Dependabot does not read mise.toml, and the .NET
+# images in deploy/docker/Dockerfile are build arguments it does not follow: update the SDK and those images by hand,
+# together (docs/containers.md).
+#
+# Groups keep related packages in one pull request, so they are tested together and arrive as one change. A security
+# update is never held for a group or the cooldown. The cooldown leaves a release a few days to be withdrawn before a
+# pull request proposes it.
 version: 2
 updates:
   - package-ecosystem: nuget
     directory: /
     schedule:
       interval: weekly
+      day: monday
+    open-pull-requests-limit: 10
+    cooldown:
+      default-days: 3
+      semver-major-days: 7
+    groups:
+      libremetaverse:
+        patterns: ["LibreMetaverse*"]
+      imaging:
+        patterns: ["SkiaSharp*", "CoreJ2K*"]
+      opentelemetry:
+        patterns: ["OpenTelemetry*"]
+      testcontainers:
+        patterns: ["Testcontainers*"]
+      dotnet:
+        patterns: ["Microsoft.AspNetCore.*", "Microsoft.Extensions.*", "Microsoft.Data.Sqlite", "Microsoft.SourceLink.*"]
+      test-tooling:
+        patterns: ["NUnit*", "NSubstitute", "Microsoft.NET.Test.Sdk", "coverlet.*", "CompareNETObjects"]
+      # Everything else: minor and patch releases together; a major release of one of these gets its own pull request.
+      nuget-minor-and-patch:
+        applies-to: version-updates
+        patterns: ["*"]
+        update-types: [minor, patch]
+
   - package-ecosystem: github-actions
     directory: /
     schedule:
       interval: weekly
+      day: monday
+    cooldown:
+      default-days: 3
+    groups:
+      github-actions:
+        applies-to: version-updates
+        patterns: ["*"]
+
+  # The pinned (tag and digest) third-party images of the Compose grid.
+  - package-ecosystem: docker-compose
+    directory: /deploy/compose
+    schedule:
+      interval: weekly
+      day: monday
+    cooldown:
+      default-days: 3
+    ignore:
+      # MySQL 8.4 is the long-term-support line the grid is tested on; moving to another line is a decision, not an update.
+      - dependency-name: mysql
+        update-types: ["version-update:semver-major", "version-update:semver-minor"]
+    groups:
+      compose-images:
+        applies-to: version-updates
+        patterns: ["*"]
+
+  # The legacy WHIP server image the Chattel integration tests build.
+  - package-ecosystem: docker
+    directory: /tests/Chattel.IntegrationTests/Whip
+    schedule:
+      interval: weekly
+      day: monday
+    cooldown:
+      default-days: 3

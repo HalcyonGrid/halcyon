@@ -31,6 +31,30 @@ namespace Halcyon.DevGrid.Tests
         }
 
         /// <summary>
+        /// Three files name the .NET SDK: mise.toml (what a developer and CI install), global.json (what the dotnet host selects, and what
+        /// Dependabot's NuGet updater installs: without it the updater cannot restore a net11.0 project) and the Dockerfile's SDK image
+        /// (what the container build uses). They must name the same one; update them together (docs/containers.md).
+        /// </summary>
+        [Test]
+        public void MiseGlobalJsonAndTheBuildImageNameTheSameSdk()
+        {
+            string root = RepositoryRoot();
+            string mise = File.ReadAllText(Path.Combine(root, "mise.toml"));
+            string globalJson = File.ReadAllText(Path.Combine(root, "global.json"));
+            string dockerfile = File.ReadAllText(Path.Combine(root, "deploy", "docker", "Dockerfile"));
+
+            Match fromMise = Regex.Match(mise, @"^dotnet = ""([^""]+)""", RegexOptions.Multiline);
+            Match fromGlobalJson = Regex.Match(globalJson, @"""version""\s*:\s*""([^""]+)""");
+            Match fromDockerfile = Regex.Match(dockerfile, @"^ARG SDK_IMAGE=mcr\.microsoft\.com/dotnet/sdk:([0-9.]+)-", RegexOptions.Multiline);
+
+            Assert.That(fromMise.Success, Is.True, "No dotnet = \"...\" in mise.toml.");
+            Assert.That(fromGlobalJson.Success, Is.True, "No sdk version in global.json.");
+            Assert.That(fromDockerfile.Success, Is.True, "No ARG SDK_IMAGE=mcr.microsoft.com/dotnet/sdk:<version>-... in deploy/docker/Dockerfile.");
+            Assert.That(fromGlobalJson.Groups[1].Value, Is.EqualTo(fromMise.Groups[1].Value), "global.json and mise.toml name different SDKs; update both together.");
+            Assert.That(fromDockerfile.Groups[1].Value, Is.EqualTo(fromMise.Groups[1].Value), "The Dockerfile's SDK image and mise.toml name different SDKs; update both together.");
+        }
+
+        /// <summary>
         /// The images are built for linux/amd64 and linux/arm64 (owner decision, 2026-11-18): the release build asks the bake file for
         /// both platforms, the bake file takes them from PLATFORMS (a local build has none: docker cannot --load a manifest list), and
         /// the Dockerfile publishes for the image's own platform on the build machine, so no emulation is needed to build either.
