@@ -60,4 +60,5 @@ An index of the documents in this folder, by who is reading. The [README](../REA
 | [chattel/](chattel/releasing.md) | The asset library: modernization notes and release runbook |
 | [viewer-validation.md](viewer-validation.md), [wire-comparison.md](wire-comparison.md) | Checking behaviour against a real viewer |
 | [legacy-viewer-paths.md](legacy-viewer-paths.md) | Which old viewer paths are retired and why |
+| [legacy-comparison.md](legacy-comparison.md) | Halcyon 10 measured against v0.9.45: crossings, physics, scripts |
 | [grid-features.md](grid-features.md) | The audit of which grid features Halcyon provides itself |

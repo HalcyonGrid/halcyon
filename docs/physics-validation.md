@@ -481,6 +481,9 @@ push, gait, jump and step-up are the next section (brief 79b); the wind is a sep
 
 The record's table (item 10). "Second Life" is what the earlier checks measured or "not measured"; "Real world" is the sourced value; "Halcyon after" is what this change gives (the avatar rows are the avatar change's).
 
+> [!NOTE]
+> The "Halcyon last release" column of this table and of the two below was read from v0.9.45's constants. It was measured on 2026-12-04 and several rows differ (sliding starts at 44 to 45 degrees, not 31; no speed limit; the ball rolls 18.8 m without skidding): [ADR physics/0007](physics/adr/0007-realistic-physics.md), "Amendment 2026-12-04: the last release, measured", and [legacy-comparison.md](legacy-comparison.md).
+
 | Quantity | Second Life | Real world | Halcyon last release | Halcyon before this change | Halcyon after |
 | --- | --- | --- | --- | --- | --- |
 | Mass unit of `llGetMass` | kg / 100 (measured) | - | kg | kg | kg |
