@@ -62,9 +62,13 @@ namespace Halcyon.Region.Framework.Scenes
         private Scene _scene;
 
         /// <summary>
-        /// The local presence we're managing
+        /// The local presence we're managing. Never cleared: the establish, resync and drop tasks run on after an await, so one still in flight when the presence closes reads it
+        /// then (clearing it made the wait for a neighbour's viewer connection throw a NullReferenceException from its own error log). <see cref="_closed"/> says it closed.
         /// </summary>
-        private ScenePresence _sp;
+        private readonly ScenePresence _sp;
+
+        /// <summary>Set when our presence closes (<see cref="OnScenePresenceClosed"/>): a resync still in flight then establishes nothing more.</summary>
+        private volatile bool _closed;
 
         /// <summary>
         /// The last number of regions we were able to see into given the user's draw distance
@@ -228,11 +232,10 @@ namespace Halcyon.Region.Framework.Scenes
         /// </summary>
         internal void OnScenePresenceClosed()
         {
-            if (_sp.IsBot) return;
+            if (_sp.IsBot || _closed) return;
 
+            _closed = true;
             StopManagingPresences();
-
-            _sp = null; // release the SP reference
 
             _scene.EventManager.OnMakeRootAgent -= EventManager_OnMakeRootAgent;
             _scene.EventManager.OnMakeChildAgent -= EventManager_OnMakeChildAgent;
@@ -474,11 +477,10 @@ namespace Halcyon.Region.Framework.Scenes
                 }
                 else
                 {
-                    string context = (_sp == null) ? String.Empty : " for "+_sp.Name;
                     failure = true;
 
                     //hmm, someone stole this presence from us
-                    _log.ErrorFormat("[REMOTEPRESENCE]: Unable to update child presence established to {0}{1}. Child presence missing.", establishResult, context);
+                    _log.ErrorFormat("[REMOTEPRESENCE]: Unable to update child presence established to {0} for {1}. Child presence missing.", establishResult, _sp.Name);
                     establishResult = Tuple.Create(EstablishPresenceResult.ConnectionAborted, "Connection was aborted");
                 }
             });
@@ -634,6 +636,7 @@ namespace Halcyon.Region.Framework.Scenes
             {
                 await _operationSemaphore.WaitAsync();
                 if (resyncDelay > 0) await Task.Delay(resyncDelay);
+                if (_closed) return;   // the presence closed while this waited: its remote presences are no longer ours to make
                 await this.ResyncRegions(knownNeighborsDict, deadRegions, newRegions);
             }
             finally
@@ -667,9 +670,9 @@ namespace Halcyon.Region.Framework.Scenes
             await Task.WhenAll(connectionTasks);
             await Task.WhenAll(disconnectTasks);
 
-            if (connectionTasks.Count > 0)
+            if (connectionTasks.Count > 0 && !_closed)
             {
-                _sp?.SendChildAgentUpdate(); // send the other regions the intial avatar info (pos, draw distance) for culling
+                _sp.SendChildAgentUpdate(); // send the other regions the intial avatar info (pos, draw distance) for culling
             }
         }
 
