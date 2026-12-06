@@ -698,8 +698,8 @@ On 2026-12-04 every crossing fixture above was run on the last release of the ol
 
 The time from the border to the first update of the region entered (from the viewer's updates on both, as "The check" defines it) is longer on Halcyon 10 at no added latency: an avatar walking, running, jumping or flying 1 to 35 ms on v0.9.45 against 48 to 86 ms, a vehicle 0 to 4 ms against 0 to 18 ms (medians; the platform 0 to 92 ms on both), inside the guard. Diagnosed on 2026-12-05 ([legacy-comparison.md](legacy-comparison.md), "Diagnosed"), it is mostly how it is measured:
 - **The reference moved.** Since an update the physics asks for carries the physics position (commit `0554a3470`), the viewer sees the line where it is. v0.9.45's updates carried the position the heartbeat had copied, so the viewer saw the line late, by about as much as the border check is late.
-- **The border check is a heartbeat late on both versions.** `CheckForBorderCrossing` reads the position the previous heartbeat copied from physics. It reads the physics position on the branch `border-check-physics-position`.
-- **On Windows the heartbeat is slow on both versions.** It runs on the default 15.6 ms timer tick, a median 45 ms instead of 31. With a 1 ms timer the figure falls to 41 ms. The simulator asks for that timer on the branch `windows-timer-resolution`.
+- **The border check is a heartbeat late on both versions.** `CheckForBorderCrossing` reads the position the previous heartbeat copied from physics. It reads the physics position from 10.0.1.
+- **On Windows the heartbeat is slow on both versions.** It runs on the default 15.6 ms timer tick, a median 45 ms instead of 31. With a 1 ms timer the figure falls to 41 ms. The simulator asks for that timer from 10.0.1.
 - **The handover after detection takes about as long as v0.9.45's.**
 
 ## Known limits

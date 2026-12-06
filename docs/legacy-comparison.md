@@ -74,7 +74,7 @@ The v0.9.45 grid runs the tag's own binaries: MySQL 5.7, the user, grid and mess
 
 ## Crossings
 
-Cells are medians. "Pop" is the largest jump between an update and the one predicted from the update before it; "gap" is the longest time between updates in the window (see "The check" in [crossings.md](crossings.md)). The rows of vehicles turned in the targets fixture come from a second run of it on both versions, on 2026-12-05, after a fix to the test world (branch `seed-world-phantom-posts`); where the first run differs, it is given too.
+Cells are medians. "Pop" is the largest jump between an update and the one predicted from the update before it; "gap" is the longest time between updates in the window (see "The check" in [crossings.md](crossings.md)). The rows of vehicles turned in the targets fixture come from a second run of it on both versions, on 2026-12-05, after a fix to the test world (in 10.0.1); where the first run differs, it is given too.
 
 | Scenario | Outcomes v0.9.45 / current | Pop m | Speed before → change m/s | Border to first update s | Longest gap s | Class |
 | --- | --- | --- | --- | --- | --- | --- |
@@ -202,14 +202,15 @@ The figure runs from the moment the viewer's own dead reckoning puts the avatar 
 | Cause | Same code in both | What it costs on current |
 | --- | --- | --- |
 | **The reference moved.** Since commit `0554a3470` (2026-11-18), an update the physics asks for carries the physics position. v0.9.45's carried the position the heartbeat had copied, up to a heartbeat old (`ScenePresence.SendTerseUpdateToAllClients`), so its viewer saw the line late, by about as much as the region's own check is late, and the figure hid that lag. | no: the change is Halcyon 10's, and it makes what the viewer sees more accurate | 24 to 44 ms of the figure, by run; not a delay |
-| **The border check is a heartbeat late.** `ScenePresence.CheckForBorderCrossing` reads the position the previous heartbeat copied from physics, because `Update` calls it before `CheckForSignificantMovement`, which makes the copy. At detection the copy was 48 to 78 ms behind the body, 0.10 m at a run. Fixed on the branch `border-check-physics-position`: the check reads the physics position. | yes | one heartbeat |
-| **On Windows the heartbeat is slow.** The timing thread's `Thread.Sleep(31)` runs on Windows' default 15.6 ms tick, so the heartbeat runs at a median 45 ms (mean 39). The region reports 25 frames a second; v0.9.45 reports 24 on the same machine. With the region asking for a 1 ms timer (`timeBeginPeriod(1)`, in a diagnostic build) the heartbeat is 32 ms, the region reports 31 frames a second, and the figure falls from 65 to 82 ms to 41 ms. On Linux, where Halcyon 10's grids run, `Thread.Sleep` is not tied to that tick; this was not measured here. Fixed on the branch `windows-timer-resolution`: the simulator asks for the 1 ms timer at start. | yes | about 25 ms, on Windows |
+| **The border check is a heartbeat late.** `ScenePresence.CheckForBorderCrossing` reads the position the previous heartbeat copied from physics, because `Update` calls it before `CheckForSignificantMovement`, which makes the copy. At detection the copy was 48 to 78 ms behind the body, 0.10 m at a run. Fixed in 10.0.1: the check reads the physics position. | yes | one heartbeat |
+| **On Windows the heartbeat is slow.** The timing thread's `Thread.Sleep(31)` runs on Windows' default 15.6 ms tick, so the heartbeat runs at a median 45 ms (mean 39). The region reports 25 frames a second; v0.9.45 reports 24 on the same machine. With the region asking for a 1 ms timer (`timeBeginPeriod(1)`, in a diagnostic build) the heartbeat is 32 ms, the region reports 31 frames a second, and the figure falls from 65 to 82 ms to 41 ms. On Linux, where Halcyon 10's grids run, `Thread.Sleep` is not tied to that tick; this was not measured here. Fixed in 10.0.1: the simulator asks for the 1 ms timer at start. | yes | about 25 ms, on Windows |
 | **The handover after detection** is about the same on both. Current: 33 to 42 ms from detection to the full update going out. Of that, the flush is 16 to 31 ms: the wait for the client's next queue-empty callback, which comes at most every 30 ms. The child agent update, the wait for the viewer and the upgrade take about 7 ms together. v0.9.45: 23 to 44 ms from the start of its crossing call to the viewer's first update, from its own logs (to within 16 ms, as it times the call with `Environment.TickCount`). | yes, the same transit code | about the same as v0.9.45 |
 
 - **What is left.** Timed from the position the border check reads, as v0.9.45's figure in effect was, current takes 21 to 49 ms as built and 14 to 18 ms with the 1 ms timer (medians by scenario). The same-day run of v0.9.45 took 4 to 35 ms. The remaining 10 to 20 ms could not be apportioned without instrumenting v0.9.45, which the baseline's rules forbid.
-- **For the owner.** Each would put Halcyon 10 ahead of v0.9.45:
-  - **The border check on the physics position** saves about a heartbeat on every platform. Made on the branch `border-check-physics-position`: it reads `PhysicsActor.Position`, as it already read the velocity, and leaves the order of the heartbeat's checks alone.
-  - **On Windows, a 1 ms timer for the region** gives 31 frames a second instead of 25 and takes about 25 ms off a crossing. Made on the branch `windows-timer-resolution` (`TimerResolution`, called first in the simulator's `Main`).
+- **The fixes.** Each puts Halcyon 10 ahead of v0.9.45; the first two are in 10.0.1:
+  - **The border check on the physics position** saves about a heartbeat on every platform. In 10.0.1: it reads `PhysicsActor.Position`, as it already read the velocity, and leaves the order of the heartbeat's checks alone.
+  - **On Windows, a 1 ms timer for the region** gives 31 frames a second instead of 25 and takes about 25 ms off a crossing. In 10.0.1 (`TimerResolution`, called first in the simulator's `Main`).
+  - **Measured with both** (2026-12-05, on-foot crossings, three each way per scenario, one build after the other): from the border to the first update, medians of 7 to 31 ms with the two fixes against 55 to 95 ms without them. The same-day run of v0.9.45 took 4 to 35 ms.
   - **The flush could end once the task queue is empty**, instead of at the next paced callback: up to 30 ms.
 
 ## Known differences
@@ -278,6 +279,7 @@ On the branch `legacy-comparison`:
 - `eng/legacy/legacy-clock.patch`
 - `eng/legacy/results/diag/`: the diagnosis of 2026-12-05, with its own README; the scripts `eng/legacy/align.py` and `eng/legacy/align_legacy.py`; the region's diagnostic lines (`CrossingDiagnosis`, on with `HALCYON_XDIAG_DIR`) and `Legacy/HeartbeatRateTests`
 - `eng/legacy/results/crossing/runs/20261206-024435` (v0.9.45) and `20261206-031105` (current): the vehicle turns run again on 2026-12-05
+- `eng/legacy/results/crossing/runs/20261206-040300` (with 10.0.1's two fixes) and `20261206-041054` (without): the on-foot crossings that measure them
 - the harness: `tests/Halcyon.ViewerTests/Legacy/` and `tests/Halcyon.Physics.Tests/Legacy/`
 
 On the branch `legacy/v0.9.45-baseline`: `BASELINE.md` and `tools/LegacyPhysxRig`. To run again:

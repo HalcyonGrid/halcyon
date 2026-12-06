@@ -6,7 +6,8 @@ An index of the documents in this folder, by who is reading. The [README](../REA
 
 | Document | What it is |
 | --- | --- |
-| [release-notes/10.0.0.md](release-notes/10.0.0.md) | What is in the current release, what changed, and what is known not to work |
+| [release-notes/10.0.1.md](release-notes/10.0.1.md) | The current release, a patch of 10.0: what it fixes |
+| [release-notes/10.0.0.md](release-notes/10.0.0.md) | What is in 10.0, what changed from 0.9.45, and what is known not to work |
 | [setting-up-a-grid.md](setting-up-a-grid.md) | From a MySQL server to a running grid with `halcyon-admin grid init` |
 | [upgrading.md](upgrading.md) | The step-by-step guide from 0.9.45, with every item |
 | [configuration.md](configuration.md) | Every setting |
