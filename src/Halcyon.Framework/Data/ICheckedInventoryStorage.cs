@@ -219,17 +219,20 @@ namespace Halcyon.Data
         void PurgeItems(UUID userId, IEnumerable<UUID> items);
 
         /// <summary>
-        /// Marks the given gesture items active
+        /// Marks the given gesture items active: sets bit 0 of the flags of each item that is a gesture owned by
+        /// <paramref name="userId"/>, and writes nothing else. An item that is not that user's gesture is left alone (a viewer
+        /// names the items, and anyone's item ID can be learned, from a notecard's embedded items for one).
         /// </summary>
         /// <param name="userId">The user that owns the gestures</param>
         /// <param name="itemIds">The items that are to be activated</param>
         void ActivateGestures(UUID userId, IEnumerable<UUID> itemIds);
 
         /// <summary>
-        /// Marks the given gesture items inactive
+        /// Marks the given gesture items inactive: clears bit 0 of the flags of each item that is a gesture owned by
+        /// <paramref name="userId"/>, and writes nothing else; any other item is left alone.
         /// </summary>
         /// <param name="userId">The user that owns the gestures</param>
-        /// <param name="itemIds">The items that are to be activated</param>
+        /// <param name="itemIds">The items that are to be deactivated</param>
         void DeactivateGestures(UUID userId, IEnumerable<UUID> itemIds);
 
         /// <summary>

@@ -794,6 +794,39 @@ namespace Halcyon.Data.Inventory.MySQL
         }
 
         /// <summary>
+        /// Sets (or clears) the active flag, bit 0 of the flags, of a gesture item of <paramref name="ownerId"/>, and raises its folder.
+        /// The row is found by its ID, its owner and the gesture asset type together, and only the flags column is written: an
+        /// item of anyone else, or of another type, is not touched. False when no such item exists.
+        /// </summary>
+        public bool setGestureActive(UUID ownerId, UUID itemId, bool active)
+        {
+            bool found = false;
+            Write((active ? "Activating" : "Deactivating") + " gesture " + itemId, (conn, versions) =>
+            {
+                Dictionary<string, object> parms = new Dictionary<string, object>();
+                parms.Add("?inventoryID", itemId.ToString());
+                parms.Add("?avatarID", ownerId.ToString());
+                parms.Add("?assetType", (int)AssetType.Gesture);
+
+                UUID folder;
+                using (IDataReader reader = conn.QueryAndUseReader(
+                    "SELECT parentFolderID FROM inventoryitems WHERE inventoryID = ?inventoryID AND avatarID = ?avatarID AND assetType = ?assetType FOR UPDATE", parms))
+                {
+                    found = reader.Read();
+                    if (!found)
+                        return;
+                    folder = new UUID(Convert.ToString(reader["parentFolderID"]));
+                }
+
+                conn.QueryNoResults(active
+                    ? "UPDATE inventoryitems SET flags = flags | 1 WHERE inventoryID = ?inventoryID"
+                    : "UPDATE inventoryitems SET flags = flags & 4294967294 WHERE inventoryID = ?inventoryID", parms);
+                IncrementFolderVersion(conn, folder, versions);
+            });
+            return found;
+        }
+
+        /// <summary>
         /// Detele the specified inventory item, and raises the version of its folder.
         /// </summary>
         /// <param name="item">The inventory item UUID to delete</param>

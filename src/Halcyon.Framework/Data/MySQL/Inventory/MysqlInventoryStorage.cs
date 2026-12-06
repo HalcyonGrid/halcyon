@@ -306,27 +306,23 @@ namespace Halcyon.Data.Inventory.MySQL
 
         public void ActivateGestures(UUID userId, IEnumerable<UUID> itemIds)
         {
-            foreach (UUID id in itemIds)
-            {
-                InventoryItemBase item = _impl.getInventoryItem(id);
-                if (item != null)
-                {
-                    item.Flags |= (uint)1;
-                    _impl.updateInventoryItem(item);
-                }
-            }
+            SetGesturesActive(userId, itemIds, true);
         }
 
         public void DeactivateGestures(UUID userId, IEnumerable<UUID> itemIds)
         {
+            SetGesturesActive(userId, itemIds, false);
+        }
+
+        private void SetGesturesActive(UUID userId, IEnumerable<UUID> itemIds, bool active)
+        {
             foreach (UUID id in itemIds)
             {
-                InventoryItemBase item = _impl.getInventoryItem(id);
-                if (item != null)
-                {
-                    item.Flags &= ~(uint)1;
-                    _impl.updateInventoryItem(item);
-                }
+                // The write is conditioned on the owner and the asset type. It used to read any item by ID and write it back whole with bit 0
+                // changed: anyone could flip the flag of anyone's item (a wearable's type, a settings item's kind), and the stale copy could
+                // undo a change made in between.
+                if (!_impl.setGestureActive(userId, id, active))
+                    m_log.WarnFormat("[Inventory]: {0} asked to {1} item {2}, which is not a gesture of theirs; nothing was written", userId, active ? "activate" : "deactivate", id);
             }
         }
 
