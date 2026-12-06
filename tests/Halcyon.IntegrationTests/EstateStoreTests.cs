@@ -217,5 +217,78 @@ namespace Halcyon.IntegrationTests
             Assert.That(m_store.SetOwner(uint.MaxValue, newOwner), Is.Null);
             Assert.That(m_store.SetManagers(uint.MaxValue, new[] { m1 }), Is.Null);
         }
+
+        // Each region of an estate keeps its own copy of the estate, read at its start (and again when another region says the estate changed). A save
+        // wrote the whole copy over the row and each list it saved, so an older copy undid what was stored since: by another region, or by the admin API.
+
+        [Test]
+        public void ASaveFromAnOlderCopyWritesOnlyTheSettingsItChangedAndKeepsAnOwnerTheAdminSetMeanwhile()
+        {
+            UUID regionA = UUID.Random();
+            EstateSettings a = m_store.LoadEstateSettings(regionA, "Shared estate", UUID.Random(), true);
+            UUID regionB = UUID.Random();
+            Assert.That(m_store.AssignRegion(regionB.Guid, a.EstateID).EstateFound, Is.True);
+            EstateSettings b = m_store.LoadEstateSettings(regionB);   // the second region's copy, read now
+
+            Guid newOwner = Guid.NewGuid();
+            m_store.SetOwner(a.EstateID, newOwner);                    // the admin API, after both copies were read
+            a.PricePerMeter = 7;
+            m_store.StoreEstateSettings(a, (uint)EstateSettings.EstateSaveOptions.EstateSaveSettingsOnly);
+            b.AllowVoice = !b.AllowVoice;
+            bool voice = b.AllowVoice;
+            m_store.StoreEstateSettings(b, (uint)EstateSettings.EstateSaveOptions.EstateSaveSettingsOnly);
+
+            EstateSettings back = m_store.LoadEstateSettings(regionA);
+            Assert.That(back.EstateOwner.Guid, Is.EqualTo(newOwner), "neither region's copy wrote its old owner back");
+            Assert.That(back.PricePerMeter, Is.EqualTo(7), "the second region's save kept the first's change");
+            Assert.That(back.AllowVoice, Is.EqualTo(voice));
+        }
+
+        [Test]
+        public void AListSaveFromAnOlderCopyAddsAndRemovesOnlyItsOwnEntries()
+        {
+            UUID regionA = UUID.Random();
+            EstateSettings a = m_store.LoadEstateSettings(regionA, "Shared list estate", UUID.Random(), true);
+            UUID kept = UUID.Random(), dropped = UUID.Random();
+            a.AddAccess(kept);
+            a.AddAccess(dropped);
+            a.AddBan(new EstateBan { BannedUserID = kept });
+            m_store.StoreEstateSettings(a, (uint)(EstateSettings.EstateSaveOptions.EstateSaveUsers | EstateSettings.EstateSaveOptions.EstateSaveBans));
+            UUID regionB = UUID.Random();
+            m_store.AssignRegion(regionB.Guid, a.EstateID);
+            EstateSettings b = m_store.LoadEstateSettings(regionB);
+
+            UUID byA = UUID.Random(), byB = UUID.Random(), bannedByA = UUID.Random();
+            a.AddAccess(byA);
+            a.RemoveAccess(dropped);
+            a.AddBan(new EstateBan { BannedUserID = bannedByA });
+            m_store.StoreEstateSettings(a, (uint)(EstateSettings.EstateSaveOptions.EstateSaveUsers | EstateSettings.EstateSaveOptions.EstateSaveBans));
+            b.AddAccess(byB);                                          // b's copy still has "dropped" and not "byA"
+            b.RemoveBan(kept);
+            m_store.StoreEstateSettings(b, (uint)(EstateSettings.EstateSaveOptions.EstateSaveUsers | EstateSettings.EstateSaveOptions.EstateSaveBans));
+
+            EstateSettings back = m_store.LoadEstateSettings(regionA);
+            Assert.That(back.EstateAccess, Is.EquivalentTo(new[] { kept, byA, byB }), "each region's addition is there and the first region's removal stays removed");
+            Assert.That(back.EstateBans.Select(x => x.BannedUserID), Is.EquivalentTo(new[] { bannedByA }), "the second region's unban and the first region's ban are both kept");
+
+            a.AddAccess(byB);                                          // an entry another writer already added is not added twice
+            m_store.StoreEstateSettings(a, (uint)EstateSettings.EstateSaveOptions.EstateSaveUsers);
+            Assert.That(m_store.LoadEstateSettings(regionA).EstateAccess.Count(u => u == byB), Is.EqualTo(1));
+        }
+
+        [Test]
+        public void AManagerListSaveFromAnOlderCopyKeepsManagersTheAdminSetMeanwhile()
+        {
+            UUID region = UUID.Random();
+            EstateSettings estate = m_store.LoadEstateSettings(region, "Managed estate", UUID.Random(), true);
+            Guid byAdmin = Guid.NewGuid();
+            m_store.SetManagers(estate.EstateID, new[] { byAdmin });
+
+            UUID inWorld = UUID.Random();
+            estate.AddEstateManager(inWorld);
+            m_store.StoreEstateSettings(estate, (uint)EstateSettings.EstateSaveOptions.EstateSaveManagers);
+
+            Assert.That(m_store.LoadEstateSettings(region).EstateManagers.Select(m => m.Guid), Is.EquivalentTo(new[] { byAdmin, inWorld.Guid }));
+        }
     }
 }

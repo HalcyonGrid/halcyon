@@ -30,6 +30,7 @@ using System.Collections.Generic;
 using System.Data;
 using System.Linq;
 using System.Reflection;
+using System.Runtime.CompilerServices;
 using log4net;
 using MySqlConnector;
 using LibreMetaverse;
@@ -91,6 +92,47 @@ namespace Halcyon.Data.MySQL
             get { return new List<string>(m_FieldMap.Keys).ToArray(); }
         }
 
+        /// <summary>
+        /// What this store last read or wrote for each settings object it handed out. Every region of an estate holds its own copy, read at its
+        /// start and again when another region tells it the estate changed. A save wrote the whole copy (a REPLACE of the row, and each list
+        /// deleted and inserted again), so a region whose copy was older undid what another region, or the admin API, had stored since: an
+        /// estate owner the admin API changed came back at the next ban. A save now writes only the columns this copy changed since it was
+        /// read, and adds and removes only the list entries it added and removed.
+        /// </summary>
+        private sealed class Stored
+        {
+            public readonly Dictionary<string, string> Fields = new Dictionary<string, string>();
+            public readonly Dictionary<string, HashSet<UUID>> Lists = new Dictionary<string, HashSet<UUID>>();
+        }
+
+        private readonly ConditionalWeakTable<EstateSettings, Stored> m_stored = new ConditionalWeakTable<EstateSettings, Stored>();
+
+        /// <summary>A column's value as the store writes it.</summary>
+        private string ColumnValue(EstateSettings es, string name)
+        {
+            object value = m_FieldMap[name].GetValue(es);
+            if (value is bool b)
+                return b ? "1" : "0";
+            return value.ToString();
+        }
+
+        private void RememberFields(EstateSettings es)
+        {
+            Stored stored = m_stored.GetValue(es, _ => new Stored());
+            lock (stored)
+            {
+                foreach (string name in FieldList)
+                    stored.Fields[name] = ColumnValue(es, name);
+            }
+        }
+
+        private void RememberList(EstateSettings es, string table, IEnumerable<UUID> entries)
+        {
+            Stored stored = m_stored.GetValue(es, _ => new Stored());
+            lock (stored)
+                stored.Lists[table] = new HashSet<UUID>(entries);
+        }
+
         private EstateSettings LoadEstateSettingsOnly(uint estateID)
         {
             EstateSettings es = new EstateSettings();
@@ -137,6 +179,7 @@ namespace Halcyon.Data.MySQL
                         }
                     }
                     r.Close();
+                    RememberFields(es);
                     return es;
                 }
             }
@@ -212,6 +255,7 @@ namespace Halcyon.Data.MySQL
 
                     // An estate is named after its region the first time the region starts: a look-alike of another estate's name, or a reserved name, is logged and kept, never refused (handoff brief 62, part B).
                     Halcyon.Framework.Names.NameGuard.Shared?.WarnAboutSet(Halcyon.Framework.Names.NameSet.Estate, es.EstateName, es.EstateID.ToString());
+                    RememberFields(es);
                     return es;
                 }
             }
@@ -356,6 +400,10 @@ namespace Halcyon.Data.MySQL
             es.EstateManagers = LoadUUIDList(es.EstateID, "estate_managers");
             es.EstateAccess = LoadUUIDList(es.EstateID, "estate_users");
             es.EstateGroups = LoadUUIDList(es.EstateID, "estate_groups");
+            RememberList(es, "estateban", es.EstateBans.Select(b => b.BannedUserID));
+            RememberList(es, "estate_managers", es.EstateManagers);
+            RememberList(es, "estate_users", es.EstateAccess);
+            RememberList(es, "estate_groups", es.EstateGroups);
             m_log.InfoFormat("[ESTATE]: Region {0} loaded estate {1} with {2} managers, {3} users, {4} groups, {5} bannned.",
                 regionID, es.EstateID, es.EstateManagers.Length, es.EstateAccess.Length, es.EstateGroups.Length, es.EstateBans.Length);
 
@@ -368,6 +416,43 @@ namespace Halcyon.Data.MySQL
         }
 
         private void StoreEstateSettingsOnly(EstateSettings es)
+        {
+            if (m_stored.TryGetValue(es, out Stored stored))
+            {
+                StoreChangedFields(es, stored);
+                return;
+            }
+
+            // A settings object this store did not hand out (none of the region's own): the whole row, as before.
+            ReplaceEstateSettings(es);
+            RememberFields(es);
+        }
+
+        /// <summary>Writes the columns whose value differs from what this copy last read or wrote, and nothing else of the row.</summary>
+        private void StoreChangedFields(EstateSettings es, Stored stored)
+        {
+            lock (stored)
+            {
+                List<string> changed = FieldList.Where(n => n != "EstateID" && (!stored.Fields.TryGetValue(n, out string was) || was != ColumnValue(es, n))).ToList();
+                if (changed.Count == 0)
+                    return;
+
+                using (MySqlConnection conn = GetConnection())
+                using (MySqlCommand cmd = conn.CreateCommand())
+                {
+                    cmd.CommandText = "update estate_settings set " + String.Join(", ", changed.Select(n => n + " = ?" + n)) + " where EstateID = ?EstateID";
+                    foreach (string name in changed)
+                        cmd.Parameters.AddValue("?" + name, ColumnValue(es, name));
+                    cmd.Parameters.AddValue("?EstateID", es.EstateID.ToString());
+                    cmd.ExecuteNonQuery();
+                }
+
+                foreach (string name in changed)
+                    stored.Fields[name] = ColumnValue(es, name);
+            }
+        }
+
+        private void ReplaceEstateSettings(EstateSettings es)
         {
             string sql = "replace into estate_settings (" + String.Join(",", FieldList) + ") values ( ?" + String.Join(", ?", FieldList) + ")";
 
@@ -401,13 +486,80 @@ namespace Halcyon.Data.MySQL
         {
             StoreEstateSettingsOnly(es);
             if ((listsToSave & (uint)EstateSettings.EstateSaveOptions.EstateSaveBans) != 0)
-                SaveBanList(es);
+                SaveList(es, "estateban", es.EstateBans.Select(b => b.BannedUserID), () => SaveBanList(es));
             if ((listsToSave & (uint)EstateSettings.EstateSaveOptions.EstateSaveManagers) != 0)
-                SaveUUIDList(es.EstateID, "estate_managers", es.EstateManagers);
+                SaveList(es, "estate_managers", es.EstateManagers, () => SaveUUIDList(es.EstateID, "estate_managers", es.EstateManagers));
             if ((listsToSave & (uint)EstateSettings.EstateSaveOptions.EstateSaveUsers) != 0)
-                SaveUUIDList(es.EstateID, "estate_users", es.EstateAccess);
+                SaveList(es, "estate_users", es.EstateAccess, () => SaveUUIDList(es.EstateID, "estate_users", es.EstateAccess));
             if ((listsToSave & (uint)EstateSettings.EstateSaveOptions.EstateSaveGroups) != 0)
-                SaveUUIDList(es.EstateID, "estate_groups", es.EstateGroups);
+                SaveList(es, "estate_groups", es.EstateGroups, () => SaveUUIDList(es.EstateID, "estate_groups", es.EstateGroups));
+        }
+
+        /// <summary>
+        /// Saves one of the estate's lists: the entries this copy added since it was read are inserted (unless another writer already did) and the
+        /// ones it removed are deleted, under the estate row's lock (the admin API's list writes take it too); an entry another writer added or
+        /// removed meanwhile stays as that writer left it. A list this store did not read is written whole, as before.
+        /// </summary>
+        private void SaveList(EstateSettings es, string table, IEnumerable<UUID> current, Action writeWhole)
+        {
+            HashSet<UUID> now = new HashSet<UUID>(current);
+            if (!m_stored.TryGetValue(es, out Stored stored))
+            {
+                writeWhole();
+                RememberList(es, table, now);
+                return;
+            }
+
+            lock (stored)
+            {
+                if (!stored.Lists.TryGetValue(table, out HashSet<UUID> was))
+                {
+                    writeWhole();
+                    stored.Lists[table] = now;
+                    return;
+                }
+
+                List<UUID> added = now.Where(u => !was.Contains(u)).ToList();
+                List<UUID> removed = was.Where(u => !now.Contains(u)).ToList();
+                if (added.Count == 0 && removed.Count == 0)
+                    return;
+
+                string column = table == "estateban" ? "bannedUUID" : "uuid";
+                string insert = table == "estateban"
+                    ? "insert into estateban (EstateID, bannedUUID, bannedIp, bannedIpHostMask, bannedNameMask) select ?EstateID, ?uuid, '', '', '' from dual"
+                    : "insert into " + table + " (EstateID, uuid) select ?EstateID, ?uuid from dual";
+
+                using (MySqlConnection conn = GetConnection())
+                using (MySqlTransaction transaction = conn.BeginTransaction())
+                using (MySqlCommand cmd = conn.CreateCommand())
+                {
+                    cmd.Transaction = transaction;
+                    cmd.CommandText = "select 1 from estate_settings where EstateID = ?EstateID for update";
+                    cmd.Parameters.AddValue("?EstateID", es.EstateID.ToString());
+                    cmd.ExecuteScalar();
+
+                    foreach (UUID uuid in removed)
+                    {
+                        cmd.Parameters.Clear();
+                        cmd.CommandText = "delete from " + table + " where EstateID = ?EstateID and " + column + " = ?uuid";
+                        cmd.Parameters.AddValue("?EstateID", es.EstateID.ToString());
+                        cmd.Parameters.AddValue("?uuid", uuid.ToString());
+                        cmd.ExecuteNonQuery();
+                    }
+                    foreach (UUID uuid in added)
+                    {
+                        cmd.Parameters.Clear();
+                        cmd.CommandText = insert + " where not exists (select 1 from " + table + " where EstateID = ?EstateID and " + column + " = ?uuid)";
+                        cmd.Parameters.AddValue("?EstateID", es.EstateID.ToString());
+                        cmd.Parameters.AddValue("?uuid", uuid.ToString());
+                        cmd.ExecuteNonQuery();
+                    }
+
+                    transaction.Commit();
+                }
+
+                stored.Lists[table] = now;
+            }
         }
 
         private void LoadBanList(EstateSettings es)
