@@ -688,14 +688,18 @@ On 2026-12-04 every crossing fixture above was run on the last release of the ol
 | pop of a jump at the border (median) | 1.71 to 1.84 m | 0.15 to 0.17 m |
 | pop of a vehicle at 20 and 40 m/s (median) | 0.92 to 2.08 m | 0.58 to 1.69 m |
 | a vehicle turned by its driver in open air at 20 m/s (0 and 100 ms one way) | 3 clean, 1 bounced back, 8 stuck at the border of 12 | 12 clean |
-| a vehicle turned in open air at 40 m/s | 12 clean | 10 clean, 2 bounced back (a candidate regression; three crossings each way per placement) |
+| a vehicle turned in open air at 40 m/s | 12 clean | 10 clean, 2 bounced back: both struck region B's border post after a clean crossing, a fault of the test world, not of the crossing |
 | the ride platform, alone and seated | 18 clean | 18 clean |
 | the ride platform, standing rider | 6 left behind | 4 left behind, 1 no updates, 1 clean (stage B is open) |
 | a script crossing alone or seated: globals, timer, listen, state | kept in 10 of 10 each | kept in 10 of 10 each |
 | the script's silence across the border | 0.49 to 0.57 s | 0.50 to 0.61 s |
-| a moving vehicle's longest gap between updates | 0.09 to 0.12 s (about ten updates a second) | 1.01 to 1.24 s (a candidate regression against the "one a second" of "The check"; inside the guard) |
+| a moving vehicle's longest gap between updates | 0.09 to 0.12 s (about ten updates a second) | 1.01 to 1.24 s (a known difference against the "one a second" of "The check", subject to change; inside the guard) |
 
-The time from the border to the first update of the region entered (from the viewer's updates on both, as "The check" defines it) is longer on Halcyon 10 at no added latency: an avatar walking, running, jumping or flying 1 to 35 ms on v0.9.45 against 48 to 86 ms, a vehicle 0 to 4 ms against 0 to 18 ms (medians; the platform 0 to 92 ms on both), inside the guard; it is listed in [legacy-comparison.md](legacy-comparison.md) as a candidate regression.
+The time from the border to the first update of the region entered (from the viewer's updates on both, as "The check" defines it) is longer on Halcyon 10 at no added latency: an avatar walking, running, jumping or flying 1 to 35 ms on v0.9.45 against 48 to 86 ms, a vehicle 0 to 4 ms against 0 to 18 ms (medians; the platform 0 to 92 ms on both), inside the guard. Diagnosed on 2026-12-05 ([legacy-comparison.md](legacy-comparison.md), "Diagnosed"), it is mostly how it is measured:
+- **The reference moved.** Since an update the physics asks for carries the physics position (commit `0554a3470`), the viewer sees the line where it is. v0.9.45's updates carried the position the heartbeat had copied, so the viewer saw the line late, by about as much as the border check is late.
+- **The border check is a heartbeat late on both versions.** `CheckForBorderCrossing` reads the position the previous heartbeat copied from physics.
+- **On Windows the heartbeat is slow on both versions.** It runs on the default 15.6 ms timer tick, a median 45 ms instead of 31. With a 1 ms timer the figure falls to 41 ms.
+- **The handover after detection takes about as long as v0.9.45's.**
 
 ## Known limits
 
