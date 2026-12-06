@@ -260,10 +260,35 @@ namespace Halcyon.IntegrationTests.Viewer
         }
 
         /// <summary>
-        /// An object of Alice's with a task notecard in it, set to a group, then deeded to it when asked, with the group's permissions on it. A resident's view of
-        /// the object does not name the resident as its owner once it is the group's.
+        /// The member's own view of the object, once the flags the region works out for the member carry what <paramref name="groupMask"/> gives the group (modify, copy
+        /// and move each have their flag). This is the gate a viewer keeps: it lets a member edit an object's notecard only when its view of the object has the modify
+        /// flag (Firestorm's <c>LLPreview::canModify</c> reads <c>permModify()</c>), so a member's request always follows the update that brought the flag. Waiting here
+        /// rather than on the owner's view also checks that the region sends a member the changed flags.
         /// </summary>
-        internal static async Task<(Primitive Box, UUID Note)> GroupObject(Resident alice, UUID group, bool deed, PermissionMask groupMask)
+        internal static async Task MemberSees(ViewerSession member, uint localId, PermissionMask groupMask, string what)
+        {
+            PrimFlags wanted = 0;
+            if ((groupMask & PermissionMask.Modify) != 0)
+                wanted |= PrimFlags.ObjectModify;
+            if ((groupMask & PermissionMask.Copy) != 0)
+                wanted |= PrimFlags.ObjectCopy;
+            if ((groupMask & PermissionMask.Move) != 0)
+                wanted |= PrimFlags.ObjectMove;
+            Primitive Seen()
+            {
+                Primitive prim;
+                return member.Client.Network.CurrentSim.ObjectsPrimitives.TryGetValue(localId, out prim) ? prim : null;
+            }
+            await Eventually(Seen, what, done: prim => prim != null && (prim.Flags & wanted) == wanted,
+                detail: () => "wanted " + wanted + "; the member's view has " + (Seen() == null ? "no such object" : Seen().Flags.ToString()));
+        }
+
+        /// <summary>
+        /// An object of Alice's with a task notecard in it, set to a group, then deeded to it when asked, with the group's permissions on it, returned once
+        /// <paramref name="member"/>'s view of it shows them (<see cref="MemberSees"/>). A resident's view of the object does not name the resident as its owner once
+        /// it is the group's.
+        /// </summary>
+        internal static async Task<(Primitive Box, UUID Note)> GroupObject(Resident alice, UUID group, bool deed, PermissionMask groupMask, Resident member)
         {
             ViewerSession viewer = alice.Session;
             Primitive box = await RezBox(viewer, alice.Account);
@@ -272,6 +297,8 @@ namespace Halcyon.IntegrationTests.Viewer
             viewer.Client.Objects.SetObjectsGroup(sim, new List<uint> { box.LocalID }, group);
             await Fresh(viewer, box.LocalID, p => p.GroupID == group, "the object set to the group");
             viewer.Client.Objects.SetPermissions(sim, new List<uint> { box.LocalID }, PermissionWho.Group, groupMask, true);
+            // The change is a UDP message nothing answers: a member's request sent at once can reach the region before it does (a CI flake). A viewer waits for the flags.
+            await MemberSees(member.Session, box.LocalID, groupMask, "the member's view of the object to show the group's permissions");
             if (deed)
             {
                 viewer.Client.Objects.DeedObject(sim, box.LocalID, group);
@@ -301,7 +328,7 @@ namespace Halcyon.IntegrationTests.Viewer
             {
                 UUID group = await CreateGroup(alice);
                 await JoinThroughInvitation(alice, bob, group);
-                (Primitive box, UUID note) = await GroupObject(alice, group, deed: true, groupMask: PermissionMask.Modify | PermissionMask.Copy | PermissionMask.Move);
+                (Primitive box, UUID note) = await GroupObject(alice, group, deed: true, groupMask: PermissionMask.Modify | PermissionMask.Copy | PermissionMask.Move, member: bob);
 
                 OSDMap stranger = await UploadThroughTaskCapability(carol.Session, "UpdateNotecardTaskInventory", box.ID, note, Notecard("Carol is in no group"));
                 Assert.That(Completed(stranger), Is.False, "not a member of the group that owns the object: " + stranger);
@@ -330,7 +357,7 @@ namespace Halcyon.IntegrationTests.Viewer
             {
                 UUID group = await CreateGroup(alice);
                 await JoinThroughInvitation(alice, bob, group);
-                (Primitive box, UUID note) = await GroupObject(alice, group, deed: true, groupMask: PermissionMask.Copy | PermissionMask.Move);
+                (Primitive box, UUID note) = await GroupObject(alice, group, deed: true, groupMask: PermissionMask.Copy | PermissionMask.Move, member: bob);
 
                 OSDMap member = await UploadThroughTaskCapability(bob.Session, "UpdateNotecardTaskInventory", box.ID, note, Notecard("Bob may not: ", bobsTexture.Block));
 
@@ -359,7 +386,7 @@ namespace Halcyon.IntegrationTests.Viewer
             {
                 UUID group = await CreateGroup(alice);
                 await JoinThroughInvitation(alice, bob, group);
-                (Primitive box, UUID note) = await GroupObject(alice, group, deed: false, groupMask: PermissionMask.Modify | PermissionMask.Copy | PermissionMask.Move);
+                (Primitive box, UUID note) = await GroupObject(alice, group, deed: false, groupMask: PermissionMask.Modify | PermissionMask.Copy | PermissionMask.Move, member: bob);
 
                 Assert.That(Completed(await UploadThroughTaskCapability(alice.Session, "UpdateNotecardTaskInventory", box.ID, note, Notecard("Alice first: ", alicesTexture.Block))), Is.True);
 
