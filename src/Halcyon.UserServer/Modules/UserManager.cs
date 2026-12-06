@@ -516,6 +516,19 @@ namespace Halcyon.Grid.UserServer.Modules
             return response;
         }
 
+        /// <summary>The fields a region named as changed ("AboutText, Image"); a name this version does not know is ignored.</summary>
+        internal static UserProfileFields ParseProfileFields(string changed)
+        {
+            UserProfileFields fields = UserProfileFields.None;
+            foreach (string name in (changed ?? String.Empty).Split(new[] { ',' }, StringSplitOptions.RemoveEmptyEntries))
+            {
+                UserProfileFields one;
+                if (Enum.TryParse(name.Trim(), false, out one) && one != UserProfileFields.All && Enum.IsDefined(typeof(UserProfileFields), one))
+                    fields |= one;
+            }
+            return fields;
+        }
+
         public XmlRpcResponse XmlRpcResponseXmlRPCUpdateUserProfile(XmlRpcRequest request, IPEndPoint remoteClient)
         {
             // Check IP Endpoint Access
@@ -538,15 +551,20 @@ namespace Halcyon.Grid.UserServer.Modules
             {
                 return Util.CreateUnknownUserErrorResponse();
             }
+
+            // A 10.0.1 region names the fields it changed ("changed"); its other values are from a copy that may be minutes old, so only the
+            // named ones are applied and written. A request that names none (a 10.0.0 region) is applied and written whole, as it always was.
+            UserProfileFields fields = requestData.Contains("changed") ? ParseProfileFields(requestData["changed"] as string) : UserProfileFields.All;
+            bool all = fields == UserProfileFields.All;
             // don't know how yet.
             if (requestData.Contains("AllowPublish"))
             {
             }
-            if (requestData.Contains("FLImageID"))
+            if ((fields & UserProfileFields.FirstLifeImage) != 0 && requestData.Contains("FLImageID"))
             {
                 userProfile.FirstLifeImage = new UUID((string)requestData["FLImageID"]);
             }
-            if (requestData.Contains("ImageID"))
+            if ((fields & UserProfileFields.Image) != 0 && requestData.Contains("ImageID"))
             {
                 userProfile.Image = new UUID((string)requestData["ImageID"]);
             }
@@ -554,21 +572,21 @@ namespace Halcyon.Grid.UserServer.Modules
             if (requestData.Contains("MaturePublish"))
             {
             }
-            if (requestData.Contains("AboutText"))
+            if ((fields & UserProfileFields.AboutText) != 0 && requestData.Contains("AboutText"))
             {
                 userProfile.AboutText = (string)requestData["AboutText"];
             }
-            if (requestData.Contains("FLAboutText"))
+            if ((fields & UserProfileFields.FirstLifeAboutText) != 0 && requestData.Contains("FLAboutText"))
             {
                 userProfile.FirstLifeAboutText = (string)requestData["FLAboutText"];
             }
 
-            if (requestData.Contains("profileURL"))
+            if ((fields & UserProfileFields.ProfileUrl) != 0 && requestData.Contains("profileURL"))
             {
                 userProfile.ProfileURL = (string)requestData["profileURL"];
             }
 
-            if (requestData.Contains("home_region"))
+            if ((fields & UserProfileFields.Home) != 0 && requestData.Contains("home_region"))
             {
                 try
                 {
@@ -587,13 +605,24 @@ namespace Halcyon.Grid.UserServer.Modules
                     m_log.Error("[PROFILE]:Failed to set home region, Value was too large");
                 }
             }
-            if (requestData.Contains("home_region_id"))
+            if ((fields & UserProfileFields.Home) != 0 && requestData.Contains("home_region_id"))
             {
                 UUID regionID;
                 UUID.TryParse((string)requestData["home_region_id"], out regionID);
                 userProfile.HomeRegionID = regionID;
             }
-            if (requestData.Contains("home_pos_x"))
+            else if ((fields & UserProfileFields.HomeRegionId) != 0 && requestData.Contains("home_region_id") && requestData.Contains("home_region"))
+            {
+                // The repair of the ID alone: written (and applied to this copy) only while the stored handle is the region's.
+                UUID regionID;
+                UUID.TryParse((string)requestData["home_region_id"], out regionID);
+                ulong handle;
+                if (UInt64.TryParse((string)requestData["home_region"], out handle) && userProfile.HomeRegion == handle)
+                    userProfile.HomeRegionID = regionID;
+                else
+                    fields &= ~UserProfileFields.HomeRegionId;   // a home set since the region read its copy: not the region's to repair
+            }
+            if ((fields & UserProfileFields.Home) != 0 && requestData.Contains("home_pos_x"))
             {
                 try
                 {
@@ -604,7 +633,7 @@ namespace Halcyon.Grid.UserServer.Modules
                     m_log.Error("[PROFILE]:Failed to set home postion x");
                 }
             }
-            if (requestData.Contains("home_pos_y"))
+            if ((fields & UserProfileFields.Home) != 0 && requestData.Contains("home_pos_y"))
             {
                 try
                 {
@@ -615,7 +644,7 @@ namespace Halcyon.Grid.UserServer.Modules
                     m_log.Error("[PROFILE]:Failed to set home postion y");
                 }
             }
-            if (requestData.Contains("home_pos_z"))
+            if ((fields & UserProfileFields.Home) != 0 && requestData.Contains("home_pos_z"))
             {
                 try
                 {
@@ -626,7 +655,7 @@ namespace Halcyon.Grid.UserServer.Modules
                     m_log.Error("[PROFILE]:Failed to set home postion z");
                 }
             }
-            if (requestData.Contains("home_look_x"))
+            if ((fields & UserProfileFields.Home) != 0 && requestData.Contains("home_look_x"))
             {
                 try
                 {
@@ -637,7 +666,7 @@ namespace Halcyon.Grid.UserServer.Modules
                     m_log.Error("[PROFILE]:Failed to set home lookat x");
                 }
             }
-            if (requestData.Contains("home_look_y"))
+            if ((fields & UserProfileFields.Home) != 0 && requestData.Contains("home_look_y"))
             {
                 try
                 {
@@ -648,7 +677,7 @@ namespace Halcyon.Grid.UserServer.Modules
                     m_log.Error("[PROFILE]:Failed to set home lookat y");
                 }
             }
-            if (requestData.Contains("home_look_z"))
+            if ((fields & UserProfileFields.Home) != 0 && requestData.Contains("home_look_z"))
             {
                 try
                 {
@@ -659,7 +688,7 @@ namespace Halcyon.Grid.UserServer.Modules
                     m_log.Error("[PROFILE]:Failed to set home lookat z");
                 }
             }
-            if (requestData.Contains("user_flags"))
+            if (all && requestData.Contains("user_flags"))
             {
                 try
                 {
@@ -670,7 +699,7 @@ namespace Halcyon.Grid.UserServer.Modules
                     m_log.Error("[PROFILE]:Failed to set user flags");
                 }
             }
-            if (requestData.Contains("god_level"))
+            if (all && requestData.Contains("god_level"))
             {
                 try
                 {
@@ -681,7 +710,7 @@ namespace Halcyon.Grid.UserServer.Modules
                     m_log.Error("[PROFILE]:Failed to set god level");
                 }
             }
-            if (requestData.Contains("custom_type"))
+            if (all && requestData.Contains("custom_type"))
             {
                 try
                 {
@@ -692,7 +721,11 @@ namespace Halcyon.Grid.UserServer.Modules
                     m_log.Error("[PROFILE]:Failed to set custom type");
                 }
             }
-            if (requestData.Contains("partner"))
+            if (!all)
+            {
+                // The partner is not a column of the row and is not changed by a profile update.
+            }
+            else if (requestData.Contains("partner"))
             {
                 try
                 {
@@ -709,7 +742,7 @@ namespace Halcyon.Grid.UserServer.Modules
             }
 
             // call plugin!
-            bool ret = m_userDataBaseService.UpdateUserProfile(userProfile);
+            bool ret = m_userDataBaseService.UpdateUserProfile(userProfile, fields);
             responseData["returnString"] = ret.ToString();
             response.Value = responseData;
             return response;

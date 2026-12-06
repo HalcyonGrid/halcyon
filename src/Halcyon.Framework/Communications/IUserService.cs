@@ -86,12 +86,11 @@ namespace Halcyon.Framework.Communications
         UserProfileData SetupMasterUser(UUID uuid);
 
         /// <summary>
-        /// Update the user's profile.
+        /// Stores the named fields of the user's profile from <paramref name="data"/>, and no other: a region's copy of a profile may be minutes old,
+        /// and writing the rest of it would undo what was stored since (<see cref="UserProfileFields"/>).
         /// </summary>
-        /// <param name="data">UserProfileData object with updated data. Should be obtained 
-        ///                    via a call to GetUserProfile().</param>
         /// <returns>true if the update could be applied, false if it could not be applied.</returns>
-        bool UpdateUserProfile(UserProfileData data);
+        bool UpdateUserProfile(UserProfileData data, UserProfileFields fields);
 
         //bool UpdateUserInterests(UserInterestsData data);
 

@@ -337,16 +337,29 @@ namespace Halcyon.Region.CoreModules.Avatar.Profiles
                     if (profile == null)
                         return false;
 
+                    UserProfileFields changed = UserProfileFields.None;
                     if (slAbout != null)
+                    {
                         profile.AboutText = slAbout;
+                        changed |= UserProfileFields.AboutText;
+                    }
                     if (flAbout != null)
+                    {
                         profile.FirstLifeAboutText = flAbout;
+                        changed |= UserProfileFields.FirstLifeAboutText;
+                    }
                     if (slImage.HasValue)
+                    {
                         profile.Image = slImage.Value;
+                        changed |= UserProfileFields.Image;
+                    }
                     if (flImage.HasValue)
+                    {
                         profile.FirstLifeImage = flImage.Value;
+                        changed |= UserProfileFields.FirstLifeImage;
+                    }
 
-                    return m_scene.CommsManager.UserService.UpdateUserProfile(profile);
+                    return m_scene.CommsManager.UserService.UpdateUserProfile(profile, changed);
                 }
             }
 

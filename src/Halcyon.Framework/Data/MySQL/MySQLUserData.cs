@@ -1058,8 +1058,10 @@ namespace Halcyon.Data.MySQL
         /// Updates a user profile stored in the DB
         /// </summary>
         /// <param name="user">The profile data to use to update the DB</param>
-        public override bool UpdateUserProfile(UserProfileData user)
+        public override bool UpdateUserProfile(UserProfileData user, UserProfileFields fields)
         {
+            if (fields != UserProfileFields.All)
+                return UpdateUserColumns(user, fields);
 
             this.updateUserRow(user.ID, user.FirstName, user.SurName, user.Email,
                               user.HomeRegion, user.HomeRegionID, user.HomeLocation.X, user.HomeLocation.Y,
@@ -1072,6 +1074,87 @@ namespace Halcyon.Data.MySQL
 
 
             return true;
+        }
+
+        /// <summary>
+        /// Writes only the columns of <paramref name="fields"/>, in one statement: the rest of <paramref name="user"/> may be a copy older than the
+        /// row. The home region's ID alone is written only while the stored home region handle is the copy's.
+        /// </summary>
+        private bool UpdateUserColumns(UserProfileData user, UserProfileFields fields)
+        {
+            List<string> set = new List<string>();
+            Dictionary<string, object> parameters = new Dictionary<string, object>();
+            string where = "`UUID` = ?UUID";
+            parameters["?UUID"] = user.ID.ToString();
+
+            if ((fields & UserProfileFields.AboutText) != 0)
+            {
+                set.Add("`profileAboutText` = ?profileAboutText");
+                parameters["?profileAboutText"] = user.AboutText;
+            }
+            if ((fields & UserProfileFields.FirstLifeAboutText) != 0)
+            {
+                set.Add("`profileFirstText` = ?profileFirstText");
+                parameters["?profileFirstText"] = user.FirstLifeAboutText;
+            }
+            if ((fields & UserProfileFields.Image) != 0)
+            {
+                set.Add("`profileImage` = ?profileImage");
+                parameters["?profileImage"] = user.Image.ToString();
+            }
+            if ((fields & UserProfileFields.FirstLifeImage) != 0)
+            {
+                set.Add("`profileFirstImage` = ?profileFirstImage");
+                parameters["?profileFirstImage"] = user.FirstLifeImage.ToString();
+            }
+            if ((fields & UserProfileFields.ProfileUrl) != 0)
+            {
+                set.Add("`profileURL` = ?profileURL");
+                parameters["?profileURL"] = user.ProfileURL;
+            }
+            if ((fields & UserProfileFields.Home) != 0)
+            {
+                set.Add("`homeRegion` = ?homeRegion, `homeRegionID` = ?homeRegionID, `homeLocationX` = ?homeLocationX, `homeLocationY` = ?homeLocationY, " +
+                    "`homeLocationZ` = ?homeLocationZ, `homeLookAtX` = ?homeLookAtX, `homeLookAtY` = ?homeLookAtY, `homeLookAtZ` = ?homeLookAtZ");
+                parameters["?homeRegion"] = user.HomeRegion;
+                parameters["?homeRegionID"] = user.HomeRegionID.ToString();
+                parameters["?homeLocationX"] = user.HomeLocation.X;
+                parameters["?homeLocationY"] = user.HomeLocation.Y;
+                parameters["?homeLocationZ"] = user.HomeLocation.Z;
+                parameters["?homeLookAtX"] = user.HomeLookAt.X;
+                parameters["?homeLookAtY"] = user.HomeLookAt.Y;
+                parameters["?homeLookAtZ"] = user.HomeLookAt.Z;
+            }
+            else if ((fields & UserProfileFields.HomeRegionId) != 0)
+            {
+                set.Add("`homeRegionID` = ?homeRegionID");
+                parameters["?homeRegionID"] = user.HomeRegionID.ToString();
+                where += " AND `homeRegion` = ?homeRegion";
+                parameters["?homeRegion"] = user.HomeRegion;
+            }
+            if ((fields & UserProfileFields.LastLogin) != 0)
+            {
+                set.Add("`lastLogin` = ?lastLogin");
+                parameters["?lastLogin"] = user.LastLogin;
+            }
+
+            if (set.Count == 0)
+                return true;
+
+            try
+            {
+                using (ISimpleDB conn = _connFactory.GetConnection())
+                {
+                    conn.QueryNoResults("UPDATE users SET " + String.Join(", ", set) + " WHERE " + where, parameters);
+                    return true;
+                }
+            }
+            catch (Exception e)
+            {
+                // Not logged with its values: the texts are the resident's.
+                m_log.Error("[MySQLUserData]: Could not update the profile of " + user.ID + ": " + e.GetType().Name);
+                return false;
+            }
         }
 
         public override bool SetUserPassword(UUID user, string passwordHash, string passwordSalt, string passwordHash2, int passwordScheme, string passwordMarker)

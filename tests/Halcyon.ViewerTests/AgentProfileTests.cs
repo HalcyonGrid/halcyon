@@ -172,6 +172,62 @@ namespace Halcyon.IntegrationTests.Viewer
         }
 
         [Test]
+        public async Task AProfileTextSavedInARegionKeepsWhatTheUserServerStoredAfterTheRegionReadTheProfile()
+        {
+            // A region keeps a copy of a profile for minutes and sent every value of it with each update, so the user server wrote back an old god
+            // level or home. It now names the fields it changed, and only those are written.
+            ViewerAccount a = await World.CreateAccount();
+            await using (Agent agent = await Agent.LogIn(a))
+            {
+                await agent.Profile(a.Id);                                  // the region has read (and keeps) the profile
+                await GodRezObjectTests.SetGodLevel(a, 200);               // another writer, through the user server, after that read
+
+                Assert.That((await agent.PutOwn("sl_about_text", OSD.FromString("Saved after the change."))).Status, Is.EqualTo(HttpStatusCode.OK));
+
+                Assert.That(Query("SELECT profileAboutText FROM users WHERE UUID = @a", ("@a", a.Id.ToString())), Is.EqualTo("Saved after the change."));
+                Assert.That(Query("SELECT godLevel FROM users WHERE UUID = @a", ("@a", a.Id.ToString())), Is.EqualTo("200"), "the region's older copy did not write its god level back");
+            }
+        }
+
+        [Test]
+        public async Task TheUserServerWritesTheHomeARegionNamesAndNothingElseOfTheRegionsCopy()
+        {
+            // What a 10.0.1 region sends when a resident sets home (Scene.SetHomeRezPoint, UserProfileFields.Home): every value of its copy, as a 10.0.0
+            // user server needs them, and the fields it changed. The copy's god level and texts are older than the row; only the home is written.
+            ViewerAccount a = await World.CreateAccount();
+            await GodRezObjectTests.SetGodLevel(a, 200);
+            UUID region = UUID.Random();
+            ulong handle = Utils.UIntsToLong(1003 * 256, 1004 * 256);
+
+            var request = new XmlRpcCore.XmlRpcRequest("update_user_profile", new System.Collections.ArrayList
+            {
+                new System.Collections.Hashtable
+                {
+                    { "avatar_uuid", a.Id.ToString() }, { "changed", UserProfileFields.Home.ToString() },
+                    { "home_region", handle.ToString() }, { "home_region_id", region.ToString() },
+                    { "home_pos_x", "12.5" }, { "home_pos_y", "34.5" }, { "home_pos_z", "56.5" }, { "home_look_x", "1" }, { "home_look_y", "0" }, { "home_look_z", "0" },
+                    { "god_level", "0" }, { "user_flags", "0" }, { "AboutText", "from the region's old copy" }, { "ImageID", UUID.Random().ToString() },
+                },
+            });
+            using (HttpResponseMessage response = await s_http.PostAsync(World.LoginUri,
+                new StringContent(Halcyon.Framework.XmlRpcWire.Serialize(request), System.Text.Encoding.UTF8, "text/xml")))
+            {
+                string answer = await response.Content.ReadAsStringAsync();
+                Assert.That(answer, Does.Contain("True"), answer);
+            }
+
+            string Column(string name) { return Query("SELECT " + name + " FROM users WHERE UUID = @a", ("@a", a.Id.ToString())); }
+            Assert.That(Column("homeRegionID"), Is.EqualTo(region.ToString()));
+            Assert.That(Column("homeRegion"), Is.EqualTo(handle.ToString()));
+            Assert.That(Column("homeLocationX"), Is.EqualTo("12.5"));
+            Assert.That(Column("homeLocationY"), Is.EqualTo("34.5"));
+            Assert.That(Column("homeLocationZ"), Is.EqualTo("56.5"));
+            Assert.That(Column("homeLookAtX"), Is.EqualTo("1"));
+            Assert.That(Column("godLevel"), Is.EqualTo("200"), "the copy's god level is not written");
+            Assert.That(Column("profileAboutText"), Is.Not.EqualTo("from the region's old copy"), "nor its text");
+        }
+
+        [Test]
         public async Task AChangeByTheCapabilityIsWhatTheUdpMessageReadsAndTheOtherWayRound()
         {
             ViewerAccount a = await World.CreateAccount(), b = await World.CreateAccount();

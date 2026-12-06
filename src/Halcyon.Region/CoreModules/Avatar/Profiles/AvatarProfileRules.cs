@@ -78,14 +78,6 @@ namespace Halcyon.Region.CoreModules.Avatar.Profiles
         }
 
         /// <summary>
-        /// The text of a profile written by UDP: cleaned like the capability's, and when it is somehow over the bound (a UDP string is a thousand bytes at most) the old text is kept.
-        /// </summary>
-        public static string CleanOrKeep(string text, string existing, int maxBytes)
-        {
-            return TryCleanText(text, maxBytes, out string clean) ? clean : existing;
-        }
-
-        /// <summary>
         /// The account type a profile shows: the custom type when the account has one (a caption, <c>profile.CustomType</c>), else the charter member number from the user flags
         /// (<c>(UserFlags &amp; 0xf00) &gt;&gt; 8</c>). The UDP <c>AvatarPropertiesReply</c> sends it as one byte or the caption's bytes (<see cref="CharterMemberBytes"/>), the capability as
         /// <c>charter_member</c> or <c>caption</c>.

@@ -115,13 +115,23 @@ namespace Halcyon.Region.CoreModules.Avatar.Profiles
             UserProfileData Profile = m_scene.CommsManager.UserService.GetUserProfile(newProfile.ID);
 
             // if it's the profile of the user requesting the update, then we change only a few things.
+            UserProfileFields changed = UserProfileFields.Image | UserProfileFields.FirstLifeImage | UserProfileFields.ProfileUrl;
             if (remoteClient.AgentId.CompareTo(Profile.ID) == 0)
             {
                 Profile.Image = newProfile.Image;
                 Profile.FirstLifeImage = newProfile.FirstLifeImage;
-                // The texts are cleaned and bounded as the AgentProfile capability's are (AvatarProfileRules), so the two ways store the same thing.
-                Profile.AboutText = AvatarProfileRules.CleanOrKeep(newProfile.AboutText, Profile.AboutText, AvatarProfileRules.MaxAboutBytes);
-                Profile.FirstLifeAboutText = AvatarProfileRules.CleanOrKeep(newProfile.FirstLifeAboutText, Profile.FirstLifeAboutText, AvatarProfileRules.MaxAboutBytes);
+                // The texts are cleaned and bounded as the AgentProfile capability's are (AvatarProfileRules), so the two ways store the same thing. A text
+                // that is refused is not written: this copy of the stored one may be minutes old.
+                if (AvatarProfileRules.TryCleanText(newProfile.AboutText, AvatarProfileRules.MaxAboutBytes, out string about))
+                {
+                    Profile.AboutText = about;
+                    changed |= UserProfileFields.AboutText;
+                }
+                if (AvatarProfileRules.TryCleanText(newProfile.FirstLifeAboutText, AvatarProfileRules.MaxAboutBytes, out string firstLifeAbout))
+                {
+                    Profile.FirstLifeAboutText = firstLifeAbout;
+                    changed |= UserProfileFields.FirstLifeAboutText;
+                }
                 Profile.ProfileURL = newProfile.ProfileURL;
             }
             else
@@ -129,7 +139,7 @@ namespace Halcyon.Region.CoreModules.Avatar.Profiles
                 return;
             }
             
-            if (m_scene.CommsManager.UserService.UpdateUserProfile(Profile))
+            if (m_scene.CommsManager.UserService.UpdateUserProfile(Profile, changed))
             {
                 RequestAvatarProperty(remoteClient, newProfile.ID);
             }

@@ -768,12 +768,14 @@ namespace Halcyon.Framework.Communications
             return false;
         }
 
-        public virtual bool UpdateUserProfile(UserProfileData profile)
+        public virtual bool UpdateUserProfile(UserProfileData profile, UserProfileFields fields)
         {
             // No god-level read and no revocation here (ADR 0036): an admin API token's scopes are the account's granted scopes, so a
             // god-level change, which is an in-world power, changes nothing about a token and a profile update costs no extra query.
             ReplaceUserData(profile);
-            return m_storage.UpdateUserProfileData(profile);
+            if (fields == UserProfileFields.None)
+                return true;
+            return m_storage.UpdateUserProfileData(profile, fields);
         }
 
         public virtual CachedUserInfo GetUserInfo(UUID uuid)
@@ -965,7 +967,7 @@ namespace Halcyon.Framework.Communications
                 return;
 
             profile.CurrentAgent = null;
-            UpdateUserProfile(profile);
+            UpdateUserProfile(profile, UserProfileFields.None);   // the cached copy; nothing of the account's row changed
         }
 
         #region CreateAgent
@@ -1101,7 +1103,8 @@ namespace Halcyon.Framework.Communications
             // TODO: what is the logic should be?
             bool ret = false;
             ret = AddUserAgent(profile.CurrentAgent);
-            ret = ret & UpdateUserProfile(profile);
+            // Of the account's row, a log-in or log-off changes only the last log-in time.
+            ret = ret & UpdateUserProfile(profile, UserProfileFields.LastLogin);
             return ret;
         }
 

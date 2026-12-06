@@ -57,13 +57,6 @@ namespace Halcyon.Region.Tests.CoreModules
         }
 
         [Test]
-        public void TheUdpPathKeepsTheOldTextWhenTheNewOneIsOverTheBound()
-        {
-            Assert.That(AvatarProfileRules.CleanOrKeep("new\u202E", "old", 100), Is.EqualTo("new"));
-            Assert.That(AvatarProfileRules.CleanOrKeep(new string('a', 101), "old", 100), Is.EqualTo("old"));
-        }
-
-        [Test]
         public void TheAccountTypeIsTheCaptionOrTheCharterMemberNumberForBothPaths()
         {
             UserProfileData plain = new UserProfileData { CustomType = string.Empty, UserFlags = 0x300 };

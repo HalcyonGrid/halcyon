@@ -104,10 +104,10 @@ namespace Halcyon.Data
         void AddNewUserProfile(UserProfileData user);
 
         /// <summary>
-        /// Updates an existing user profile
+        /// Writes the named columns of an existing account's row from <paramref name="user"/>, and no other: the rest of the copy may be older
+        /// than what is stored (<see cref="UserProfileFields"/>).
         /// </summary>
-        /// <param name="user">UserProfile to update</param>
-        bool UpdateUserProfile(UserProfileData user);
+        bool UpdateUserProfile(UserProfileData user, UserProfileFields fields);
 
         /// <summary>
         /// Sets an account's password: all five password columns in one statement, unconditionally (a new password from an operator
