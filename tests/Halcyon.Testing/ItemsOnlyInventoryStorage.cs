@@ -70,6 +70,7 @@ namespace Halcyon.Testing
         public void SetFolderParent(UUID folderId, UUID parentId) { throw new NotSupportedException(); }
         public IReadOnlyDictionary<UUID, int> CreateFolder(InventoryFolderBase folder) { throw new NotSupportedException(); }
         public IReadOnlyDictionary<UUID, int> SaveFolder(InventoryFolderBase folder) { throw new NotSupportedException(); }
+        public IReadOnlyDictionary<UUID, int> ModifyFolder(UUID folderId, Func<InventoryFolderBase, bool> change) { throw new NotSupportedException(); }
         public IReadOnlyDictionary<UUID, int> MoveFolder(InventoryFolderBase folder, UUID parentId) { throw new NotSupportedException(); }
         public UUID SendFolderToTrash(InventoryFolderBase folder, UUID trashFolderHint) { throw new NotSupportedException(); }
         public IReadOnlyDictionary<UUID, int> PurgeFolderContents(InventoryFolderBase folder) { throw new NotSupportedException(); }
@@ -78,6 +79,7 @@ namespace Halcyon.Testing
         public void PurgeFolders(IEnumerable<InventoryFolderBase> folders) { throw new NotSupportedException(); }
         public IReadOnlyDictionary<UUID, int> CreateItem(InventoryItemBase item) { throw new NotSupportedException(); }
         public IReadOnlyDictionary<UUID, int> SaveItem(InventoryItemBase item) { throw new NotSupportedException(); }
+        public IReadOnlyDictionary<UUID, int> ModifyItem(UUID itemId, Func<InventoryItemBase, bool> change) { throw new NotSupportedException(); }
         public IReadOnlyDictionary<UUID, int> MoveItem(InventoryItemBase item, InventoryFolderBase parentFolder) { throw new NotSupportedException(); }
         public UUID SendItemToTrash(InventoryItemBase item, UUID trashFolderHint) { throw new NotSupportedException(); }
         public IReadOnlyDictionary<UUID, int> PurgeItem(InventoryItemBase item) { throw new NotSupportedException(); }

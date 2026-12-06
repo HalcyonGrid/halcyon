@@ -246,6 +246,47 @@ namespace Halcyon.InventoryServer.Tests
         }
 
         [Test]
+        public void AnItemPatchKeepsAnAssetTheRegionStoredAfterTheServiceReadTheItem()
+        {
+            // A viewer saves a new material: the region points the item at the upload while the viewer renames it here. The service wrote its whole
+            // copy, read before the region's write, and the item named its old asset again (the failure on the 10.0.1 pull request).
+            UUID upload = UUID.Random();
+            m_store.AnotherWriterFirst = () => m_store.ModifyItem(m_shirt.ID, i => { i.AssetID = upload; return true; });
+
+            AisResult result = Ais("PATCH", "item/" + m_shirt.ID, new OSDMap { ["name"] = OSD.FromString("Polished brass"), ["desc"] = OSD.FromString("for the door") });
+
+            AssertOk(result);
+            InventoryItemBase stored = m_store.Item(m_shirt.ID);
+            Assert.That(stored.AssetID, Is.EqualTo(upload), "the region's upload is kept");
+            Assert.That(stored.Name, Is.EqualTo("Polished brass"));
+            Assert.That(stored.Description, Is.EqualTo("for the door"));
+            Assert.That(Map(result)["asset_id"].AsUUID(), Is.EqualTo(upload), "the answer is the item as stored");
+        }
+
+        [Test]
+        public void AnItemPatchIsDecidedAgainOnTheItemAsStoredWhenItsPermissionsChangedSinceTheRead()
+        {
+            // The masks are limited by the base permissions as stored at the write, not as read: a base reduced meanwhile (a give, a slam) is not undone.
+            m_store.AnotherWriterFirst = () => m_store.ModifyItem(m_shirt.ID, i => { i.BasePermissions = (uint)(PermissionMask.Move | PermissionMask.Transfer); return true; });
+
+            AssertOk(Ais("PATCH", "item/" + m_shirt.ID, new OSDMap { ["permissions"] = new OSDMap { ["everyone_mask"] = OSD.FromInteger((int)PermissionMask.All) } }));
+
+            Assert.That(m_store.Item(m_shirt.ID).EveryOnePermissions, Is.EqualTo((uint)(PermissionMask.Move | PermissionMask.Transfer)));
+        }
+
+        [Test]
+        public void ACategoryPatchKeepsAMoveStoredAfterTheServiceReadTheFolder()
+        {
+            m_store.AnotherWriterFirst = () => m_store.ModifyFolder(m_c.ID, f => { f.ParentID = m_a.ID; return true; });
+
+            AssertOk(Ais("PATCH", "category/" + m_c.ID, new OSDMap { ["name"] = OSD.FromString("Builds") }));
+
+            InventoryFolderBase stored = m_store.Folder(m_c.ID);
+            Assert.That(stored.Name, Is.EqualTo("Builds"));
+            Assert.That(stored.ParentID, Is.EqualTo(m_a.ID), "the rename did not move the folder back");
+        }
+
+        [Test]
         public void AnotherAgentsFolderOrItemIsNotFound()
         {
             UUID stranger = UUID.Random();
@@ -1199,12 +1240,12 @@ namespace Halcyon.InventoryServer.Tests
             // row was a NullReferenceException that no guard catches.
             CheckedInventoryStorage checkedStorage = new CheckedInventoryStorage(m_store);
             UUID nothing = UUID.Random();
-            InventoryItemBase ghost = new InventoryItemBase(nothing, m_agent) { Folder = m_objects.ID };
 
             Assert.That(() => checkedStorage.PurgeItem(m_agent, nothing), Throws.TypeOf<InventoryObjectMissingException>());
             Assert.That(() => checkedStorage.SendItemToTrash(m_agent, nothing, m_trash.ID), Throws.TypeOf<InventoryObjectMissingException>());
             Assert.That(() => checkedStorage.PurgeFolderContents(m_agent, nothing), Throws.TypeOf<InventoryObjectMissingException>());
-            Assert.That(() => checkedStorage.ModifyAndMoveItem(m_agent, ghost, nothing), Throws.TypeOf<InventoryObjectMissingException>());
+            Assert.That(() => checkedStorage.ModifyItem(m_agent, nothing, item => true), Throws.TypeOf<InventoryObjectMissingException>());
+            Assert.That(() => checkedStorage.ModifyFolder(m_agent, nothing, folder => true), Throws.TypeOf<InventoryObjectMissingException>());
         }
 
         [Test]

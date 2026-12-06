@@ -1023,19 +1023,29 @@ namespace Halcyon.InventoryServer
         {
             OSDMap body = BodyMap(request);
 
-            InventoryFolderBase requested = new InventoryFolderBase(stored.ID, stored.Name, request.AgentId, stored.Type, stored.ParentID, stored.Version);
             OSD value;
+            string name = null;
             if (body.TryGetValue("name", out value) && value.Type == OSDType.String)
-                requested.Name = AisLlsd.Cut(value.AsString(), AisLlsd.MaxNameLength);
+                name = AisLlsd.Cut(value.AsString(), AisLlsd.MaxNameLength);
             short type;
-            if (AisLlsd.TryFolderType(body, out type))
-                requested.Type = type;
+            bool hasType = AisLlsd.TryFolderType(body, out type);
+            UUID parent = UUID.Zero;
             if (body.TryGetValue("parent_id", out value) && value.AsUUID() != UUID.Zero)
-                requested.ParentID = value.AsUUID();
+                parent = value.AsUUID();
 
             return Write(request, () =>
             {
-                IReadOnlyDictionary<UUID, int> raised = m_storage.SaveFolder(request.AgentId, requested);
+                // The fields the request names, onto the folder as it is stored now: a move or rename another writer stored meanwhile is kept.
+                IReadOnlyDictionary<UUID, int> raised = m_storage.ModifyFolder(request.AgentId, stored.ID, folder =>
+                {
+                    if (name != null)
+                        folder.Name = name;
+                    if (hasType)
+                        folder.Type = type;
+                    if (parent != UUID.Zero)
+                        folder.ParentID = parent;
+                    return true;
+                });
                 Expect(raised, "Updating folder " + stored.ID, stored.ID);
 
                 Dictionary<UUID, int> versions = new Dictionary<UUID, int>();
@@ -1123,62 +1133,82 @@ namespace Halcyon.InventoryServer
         private AisResult UpdateItem(AisRequest request, UUID itemId)
         {
             OSDMap body = BodyMap(request);
+
+            // The update is decided against the item as read, then decided again in the store's locked change against the item as it is
+            // stored then, so a change another writer made in between (the region pointing the item at an upload) is kept. When what was
+            // done between the two (the worn check, a notecard's rows carried) no longer fits the item, the whole update starts over.
+            for (int attempt = 0; attempt < UpdateItemAttempts; attempt++)
+            {
+                bool stale;
+                AisResult result = TryUpdateItem(request, itemId, body, out stale);
+                if (!stale)
+                    return result;
+            }
+
+            m_log.ErrorFormat("[AIS]: Item {0} kept changing under the update for {1}; the update was not made", itemId, request.AgentId);
+            return AisResult.Error(503, WriteNotCompleted);
+        }
+
+        /// <summary>How many times <see cref="UpdateItem"/> decides an update whose item changed between its read and its write.</summary>
+        private const int UpdateItemAttempts = 3;
+
+        private AisResult TryUpdateItem(AisRequest request, UUID itemId, OSDMap body, out bool stale)
+        {
+            stale = false;
             InventoryItemBase stored = OwnedItem(request.AgentId, itemId);
             if (stored == null)
                 return AisResult.Error(404, "No such item: " + itemId);
 
-            InventoryItemBase requested = AisLlsd.ApplyItemFields(stored, body);
-
             // The rules ask whether the agent is in a group only when this request changes the item's group or sets the group-owned flag,
-            // so an ordinary update costs no query. The answer is read once for the two rule calls below. A lookup that cannot tell is not
-            // an answer: the whole update is refused (503), so a group is never set on a guess.
+            // so an ordinary update costs no query. The answers are kept for this request, for the rule calls here and in the store's change.
+            // A lookup that cannot tell is not an answer: the whole update is refused (503), so a group is never set on a guess.
             Func<UUID, bool> isMember = GroupTest(request.AgentId);
             InventoryItemUpdate decided;
+            bool? worn = null;   // asked only when the update changes permissions
             try
             {
-                decided = InventoryItemRules.CheckUpdate(request.AgentId, stored, requested, false, isMember);
-                if (decided.PermissionsChanged && m_wornItems(request.AgentId).Contains(itemId))
-                    decided = InventoryItemRules.CheckUpdate(request.AgentId, stored, requested, true, isMember);
+                decided = InventoryItemRules.CheckUpdate(request.AgentId, stored, AisLlsd.ApplyItemFields(stored, body), false, isMember);
+                if (decided.PermissionsChanged)
+                {
+                    worn = m_wornItems(request.AgentId).Contains(itemId);
+                    if (worn.Value)
+                        decided = InventoryItemRules.CheckUpdate(request.AgentId, stored, AisLlsd.ApplyItemFields(stored, body), true, isMember);
+                }
             }
             catch (GroupLookupFailed e)
             {
-                // Ids and the exception's type only: a database exception's text can name the server or the account.
-                m_log.ErrorFormat("[AIS]: Could not verify that {0} is in group {1}, so the update of item {2} was refused: {3}", request.AgentId, e.Group, itemId, e.InnerException.GetType().Name);
-                return AisResult.Error(503, GroupNotVerified);
+                return GroupNotVerifiedFor(request, itemId, e);
             }
 
             if (decided.Refused.HasValue)
-            {
-                m_log.WarnFormat("[AIS]: Refused an update of item {0} for {1}: {2}", itemId, request.AgentId, decided.Refused.Value);
-                string message = decided.Refused.Value == InventoryItemRule.WornPermissions ? InventoryItemRules.WornPermissionsMessage : "The item cannot be changed.";
-                return AisResult.Refused(403, message, AisLlsd.Item(stored));
-            }
+                return RefusedUpdate(request, itemId, decided.Refused.Value, stored);
 
             // A group the agent is not in (or, with no membership source, any other group) is not set: the rules keep the item's group and
             // group-owned flag, and the rest of the update is applied. Clearing them is always allowed.
             if (decided.GroupKept)
                 m_log.InfoFormat("[AIS]: {0} asked to set a group or the group-owned flag on item {1}; the agent is not in that group, so the item keeps its group", request.AgentId, itemId);
 
-            InventoryItemBase item = decided.Item;
-
             OSD value;
+            UUID asset = UUID.Zero;
+            bool carried = false;
             if (body.TryGetValue("hash_id", out value) && value.AsUUID() != UUID.Zero)
             {
                 // A saved wearable or gesture: the asset the region stored at the end of the upload (point 9). The viewer
                 // cannot choose the ID, which is derived from its secure session.
                 if ((stored.CurrentPermissions & (uint)PermissionMask.Modify) == 0)
                     return AisResult.Refused(403, "The item cannot be modified.", AisLlsd.Item(stored));
-                item.AssetID = UUID.Combine(value.AsUUID(), request.SecureSessionId);
+                asset = UUID.Combine(value.AsUUID(), request.SecureSessionId);
 
                 // A notecard saved this way never passes through the region's item update, so the rows of the notecard it replaces are carried here, in the
                 // inventory database the region's record lives in (ADR inventory/0004 decision 3, rule (b): the same rows, with their earlier saver and masks, so
                 // an edit of the text keeps the embedded items copyable). The service does not read assets; it carries every row of the replaced asset. A carry
                 // that fails refuses the update: the item keeps its old asset, as it does in the region.
-                if (m_notecards != null && stored.AssetType == (int)AssetType.Notecard && stored.AssetID != UUID.Zero && stored.AssetID != item.AssetID)
+                if (m_notecards != null && stored.AssetType == (int)AssetType.Notecard && stored.AssetID != UUID.Zero && stored.AssetID != asset)
                 {
                     try
                     {
-                        m_notecards.CarryRows(stored.AssetID, item.AssetID);
+                        m_notecards.CarryRows(stored.AssetID, asset);
+                        carried = true;
                     }
                     catch (NotecardRecordException)
                     {
@@ -1189,7 +1219,7 @@ namespace Halcyon.InventoryServer
                 }
             }
 
-            UUID newParent = stored.Folder;
+            UUID newParent = UUID.Zero;
             if (body.TryGetValue("parent_id", out value) && value.AsUUID() != UUID.Zero && value.AsUUID() != stored.Folder)
             {
                 newParent = value.AsUUID();
@@ -1197,27 +1227,116 @@ namespace Halcyon.InventoryServer
                     return AisResult.Error(404, "No such folder: " + newParent);
             }
 
-            return Write(request, () =>
+            // The store's change: the same decision, on the item as it is stored now. It may run more than once, so it only decides and sets.
+            AisResult refused = null;
+            bool restart = false;
+            InventoryItemBase written = null;
+            UUID folderBefore = UUID.Zero;
+            Func<InventoryItemBase, bool> change = current =>
             {
-                IReadOnlyDictionary<UUID, int> raised;
-                if (newParent != stored.Folder)
+                refused = null;
+                restart = false;
+                written = null;
+                folderBefore = current.Folder;
+                try
                 {
-                    raised = m_storage.ModifyAndMoveItem(request.AgentId, item, newParent);
-                    Expect(raised, "Moving item " + itemId, newParent);
+                    InventoryItemUpdate now = InventoryItemRules.CheckUpdate(request.AgentId, current, AisLlsd.ApplyItemFields(current, body), worn ?? false, isMember);
+                    if (now.PermissionsChanged && !worn.HasValue)
+                    {
+                        restart = true;   // the permissions changed since the read, so whether the item is worn was not asked
+                        return false;
+                    }
+                    if (now.Refused.HasValue)
+                    {
+                        refused = RefusedUpdate(request, itemId, now.Refused.Value, current);
+                        return false;
+                    }
+
+                    InventoryItemBase item = now.Item;
+                    if (asset != UUID.Zero)
+                    {
+                        if ((current.CurrentPermissions & (uint)PermissionMask.Modify) == 0)
+                        {
+                            refused = AisResult.Refused(403, "The item cannot be modified.", AisLlsd.Item(current));
+                            return false;
+                        }
+                        if (carried && current.AssetID != stored.AssetID)
+                        {
+                            restart = true;   // another save replaced the notecard: its rows are the ones to carry
+                            return false;
+                        }
+                        item.AssetID = asset;
+                    }
+                    if (newParent != UUID.Zero)
+                        item.Folder = newParent;
+
+                    CopyPatchedFields(item, current);
+                    written = current;
+                    return true;
                 }
+                catch (GroupLookupFailed e)
+                {
+                    refused = GroupNotVerifiedFor(request, itemId, e);
+                    return false;
+                }
+            };
+
+            AisResult outcome = Write(request, () =>
+            {
+                IReadOnlyDictionary<UUID, int> raised = m_storage.ModifyItem(request.AgentId, itemId, change);
+                if (raised == null)
+                    return refused;
+                if (written.Folder != folderBefore)
+                    Expect(raised, "Moving item " + itemId, folderBefore, written.Folder);
                 else
-                {
-                    raised = m_storage.SaveItem(request.AgentId, item);
-                    Expect(raised, "Updating item " + itemId, stored.Folder);
-                }
+                    Expect(raised, "Updating item " + itemId, written.Folder);
 
                 Dictionary<UUID, int> versions = new Dictionary<UUID, int>();
                 Merge(versions, raised);
-                OSDMap result = AisLlsd.Item(OwnedItem(request.AgentId, itemId) ?? item);
+                OSDMap result = AisLlsd.Item(OwnedItem(request.AgentId, itemId) ?? written);
                 result["_updated_items"] = AisLlsd.Ids(new[] { itemId });
                 result["_updated_category_versions"] = AisLlsd.Versions(versions);
                 return AisResult.Ok(result);
             });
+            stale = restart && outcome == null;
+            return outcome ?? (stale ? null : AisResult.Error(503, WriteNotCompleted));
+        }
+
+        /// <summary>
+        /// What an item <c>PATCH</c> may change (every field <see cref="InventoryItemRules.CheckUpdate"/> sets, the asset and the folder), from the
+        /// decided item onto the copy the store locked: the store writes that copy.
+        /// </summary>
+        private static void CopyPatchedFields(InventoryItemBase from, InventoryItemBase to)
+        {
+            to.Name = from.Name;
+            to.Description = from.Description;
+            to.CurrentPermissions = from.CurrentPermissions;
+            to.EveryOnePermissions = from.EveryOnePermissions;
+            to.GroupPermissions = from.GroupPermissions;
+            to.NextPermissions = from.NextPermissions;
+            to.GroupID = from.GroupID;
+            to.GroupOwned = from.GroupOwned;
+            to.CreationDate = from.CreationDate;
+            to.InvType = from.InvType;
+            to.SalePrice = from.SalePrice;
+            to.SaleType = from.SaleType;
+            to.Flags = from.Flags;
+            to.AssetID = from.AssetID;
+            to.Folder = from.Folder;
+        }
+
+        private AisResult RefusedUpdate(AisRequest request, UUID itemId, InventoryItemRule rule, InventoryItemBase stored)
+        {
+            m_log.WarnFormat("[AIS]: Refused an update of item {0} for {1}: {2}", itemId, request.AgentId, rule);
+            string message = rule == InventoryItemRule.WornPermissions ? InventoryItemRules.WornPermissionsMessage : "The item cannot be changed.";
+            return AisResult.Refused(403, message, AisLlsd.Item(stored));
+        }
+
+        private AisResult GroupNotVerifiedFor(AisRequest request, UUID itemId, GroupLookupFailed e)
+        {
+            // Ids and the exception's type only: a database exception's text can name the server or the account.
+            m_log.ErrorFormat("[AIS]: Could not verify that {0} is in group {1}, so the update of item {2} was refused: {3}", request.AgentId, e.Group, itemId, e.InnerException.GetType().Name);
+            return AisResult.Error(503, GroupNotVerified);
         }
 
         /// <summary>

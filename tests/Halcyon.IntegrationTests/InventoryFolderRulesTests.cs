@@ -404,16 +404,18 @@ namespace Halcyon.IntegrationTests
         [Test]
         public void ARefusedUpdateThroughTheCheckedStorageDropsTheTypeAndParentBeforeTheNameIsSaved()
         {
-            InventoryFolderBase notecards = Stored(Notecards.ID);
-            notecards.Name = "My notes";
-            notecards.Type = -1;
-            notecards.ParentID = Objects.ID;
+            m_selector.GetCheckedProvider().ModifyFolder(m_agent, Notecards.ID, notecards =>
+            {
+                notecards.Name = "My notes";
+                notecards.Type = -1;
+                notecards.ParentID = Objects.ID;
+                return true;
+            });
 
-            m_selector.GetCheckedProvider().SaveFolder(m_agent, notecards);
-
-            Assert.That(notecards.Type, Is.EqualTo((short)7));
-            Assert.That(notecards.ParentID, Is.EqualTo(m_root.ID));
-            Assert.That(Stored(Notecards.ID).Name, Is.EqualTo("My notes"));
+            InventoryFolderBase stored = Stored(Notecards.ID);
+            Assert.That(stored.Type, Is.EqualTo((short)7));
+            Assert.That(stored.ParentID, Is.EqualTo(m_root.ID));
+            Assert.That(stored.Name, Is.EqualTo("My notes"));
         }
 
         // ---- the log, and the storage that has no root ----

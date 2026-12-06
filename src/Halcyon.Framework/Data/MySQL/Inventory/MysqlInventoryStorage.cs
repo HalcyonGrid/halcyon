@@ -150,6 +150,11 @@ namespace Halcyon.Data.Inventory.MySQL
             return versions;
         }
 
+        public IReadOnlyDictionary<UUID, int> ModifyFolder(UUID folderId, Func<InventoryFolderBase, bool> change)
+        {
+            return _impl.modifyInventoryFolder(folderId, change);
+        }
+
         private static readonly IReadOnlyDictionary<UUID, int> NoVersions = new Dictionary<UUID, int>();
 
         public IReadOnlyDictionary<UUID, int> MoveFolder(InventoryFolderBase folder, UUID parentId)
@@ -276,11 +281,17 @@ namespace Halcyon.Data.Inventory.MySQL
             return _impl.updateInventoryItem(item);
         }
 
+        public IReadOnlyDictionary<UUID, int> ModifyItem(UUID itemId, Func<InventoryItemBase, bool> change)
+        {
+            return _impl.modifyInventoryItem(itemId, change);
+        }
+
         public IReadOnlyDictionary<UUID, int> MoveItem(InventoryItemBase item, InventoryFolderBase parentFolder)
         {
-            // The update raises the folder the item left and the folder it entered.
+            // Only the folder is written (it used to write the whole copy, which undid a change stored since the copy was read); the
+            // folder the item left and the folder it entered are raised.
             item.Folder = parentFolder.ID;
-            return _impl.updateInventoryItem(item);
+            return _impl.moveInventoryItem(item.ID, parentFolder.ID);
         }
 
         public UUID SendItemToTrash(InventoryItemBase item, UUID trashFolderHint)

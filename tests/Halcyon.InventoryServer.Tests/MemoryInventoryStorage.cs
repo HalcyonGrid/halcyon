@@ -214,6 +214,33 @@ namespace Halcyon.InventoryServer.Tests
             }
         }
 
+        public IReadOnlyDictionary<UUID, int> ModifyFolder(UUID folderId, Func<InventoryFolderBase, bool> change)
+        {
+            RunAnotherWriterFirst();
+            lock (m_lock)
+            {
+                InventoryFolderBase stored;
+                ThrowIfWritesFail();
+                if (!m_folders.TryGetValue(folderId, out stored))
+                    return null;
+                InventoryFolderBase copy = Copy(stored);
+                if (!change(copy))
+                    return null;
+                UUID oldParent = stored.ParentID;
+                stored.Name = copy.Name;
+                stored.Type = copy.Type;
+                stored.ParentID = copy.ParentID;
+                Dictionary<UUID, int> versions = new Dictionary<UUID, int>();
+                Bump(folderId, versions);
+                if (oldParent != copy.ParentID)
+                {
+                    Bump(oldParent, versions);
+                    Bump(copy.ParentID, versions);
+                }
+                return versions;
+            }
+        }
+
         public IReadOnlyDictionary<UUID, int> SaveFolder(InventoryFolderBase folder)
         {
             lock (m_lock)
@@ -385,10 +412,60 @@ namespace Halcyon.InventoryServer.Tests
             }
         }
 
+        /// <summary>
+        /// When set, runs once at the start of the next <see cref="ModifyItem"/> or <see cref="ModifyFolder"/>, before its read: another writer (the
+        /// region) whose change lands between the caller's own read and its write. It may write through this store.
+        /// </summary>
+        public Action AnotherWriterFirst { get; set; }
+
+        private void RunAnotherWriterFirst()
+        {
+            Action other = AnotherWriterFirst;
+            AnotherWriterFirst = null;
+            other?.Invoke();
+        }
+
+        public IReadOnlyDictionary<UUID, int> ModifyItem(UUID itemId, Func<InventoryItemBase, bool> change)
+        {
+            RunAnotherWriterFirst();
+            lock (m_lock)
+            {
+                InventoryItemBase stored;
+                ThrowIfWritesFail();
+                if (!m_items.TryGetValue(itemId, out stored))
+                    return null;
+                InventoryItemBase copy = Copy(stored);
+                if (!change(copy))
+                    return null;
+                if (copy.ID != stored.ID || copy.Owner != stored.Owner)
+                    throw new InvalidOperationException("A change may not alter an item's ID or owner.");
+                m_items[itemId] = Copy(copy);
+                Dictionary<UUID, int> versions = new Dictionary<UUID, int>();
+                Bump(copy.Folder, versions);
+                if (stored.Folder != copy.Folder)
+                    Bump(stored.Folder, versions);
+                return versions;
+            }
+        }
+
         public IReadOnlyDictionary<UUID, int> MoveItem(InventoryItemBase item, InventoryFolderBase parentFolder)
         {
+            // The folder alone, as the MySQL store writes it.
             item.Folder = parentFolder.ID;
-            return SaveItem(item);
+            lock (m_lock)
+            {
+                InventoryItemBase stored;
+                ThrowIfWritesFail();
+                if (!m_items.TryGetValue(item.ID, out stored))
+                    return None;
+                UUID oldFolder = stored.Folder;
+                stored.Folder = parentFolder.ID;
+                Dictionary<UUID, int> versions = new Dictionary<UUID, int>();
+                Bump(parentFolder.ID, versions);
+                if (oldFolder != parentFolder.ID)
+                    Bump(oldFolder, versions);
+                return versions;
+            }
         }
 
         public UUID SendItemToTrash(InventoryItemBase item, UUID trashFolderHint)

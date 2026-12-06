@@ -87,12 +87,15 @@ namespace Halcyon.Data
         IReadOnlyDictionary<UUID, int> CreateFolder(UUID userId, InventoryFolderBase folder);
 
         /// <summary>
-        /// Stores changes made to the base properties of the folder. Can not be used to reassign a new
-        /// parent
+        /// Changes a folder of <paramref name="userId"/>'s in one locked read, change and write (<see cref="IInventoryStorage.ModifyFolder"/>), under
+        /// the folder rules: <paramref name="change"/> is given the folder as stored now and returns true to store its copy; a type or parent
+        /// the rules refuse is dropped (and logged) and the name still changes. There is no way to write a whole folder from a copy read earlier.
         /// </summary>
-        /// <param name="folder">The folder to save</param>
-        /// <returns>The new version of each folder this raised, by folder ID (<see cref="IInventoryStorage"/>)</returns>
-        IReadOnlyDictionary<UUID, int> SaveFolder(UUID userId, InventoryFolderBase folder);
+        /// <returns>The new version of each folder this raised, by folder ID; null when the change returned false</returns>
+        /// <exception cref="InventoryObjectMissingException">The folder does not exist.</exception>
+        /// <exception cref="InventorySecurityException">The folder is not the user's.</exception>
+        /// <exception cref="InventoryRuleException">The rules refuse the change whole.</exception>
+        IReadOnlyDictionary<UUID, int> ModifyFolder(UUID userId, UUID folderId, Func<InventoryFolderBase, bool> change);
 
         /// <summary>
         /// Moves the specified folder to the new parent
@@ -176,11 +179,15 @@ namespace Halcyon.Data
         IReadOnlyDictionary<UUID, int> CreateItem(UUID userId, InventoryItemBase item);
 
         /// <summary>
-        /// Saves changes that have been made to an item
+        /// Changes an item of <paramref name="userId"/>'s in one locked read, change and write (<see cref="IInventoryStorage.ModifyItem"/>):
+        /// <paramref name="change"/> is given the item as stored now and returns true to store its copy. A change of folder is a move
+        /// into a folder the user owns. There is no way to write a whole item from a copy read earlier: that lost the changes other
+        /// writers made in between.
         /// </summary>
-        /// <param name="item">The item to store</param>
-        /// <returns>The new version of each folder this raised, by folder ID (<see cref="IInventoryStorage"/>)</returns>
-        IReadOnlyDictionary<UUID, int> SaveItem(UUID userId, InventoryItemBase item);
+        /// <returns>The new version of each folder this raised, by folder ID; null when the change returned false</returns>
+        /// <exception cref="InventoryObjectMissingException">The item, or the folder it is moved to, does not exist.</exception>
+        /// <exception cref="InventorySecurityException">The item, or the folder it is moved to, is not the user's.</exception>
+        IReadOnlyDictionary<UUID, int> ModifyItem(UUID userId, UUID itemId, Func<InventoryItemBase, bool> change);
 
         /// <summary>
         /// Moves the given item to the given folder
@@ -189,14 +196,6 @@ namespace Halcyon.Data
         /// <param name="parentFolder">The parent folder to move the item into</param>
         /// <returns>The new version of each folder this raised, by folder ID (<see cref="IInventoryStorage"/>)</returns>
         IReadOnlyDictionary<UUID, int> MoveItem(UUID userId, UUID itemId, UUID parentFolderId);
-
-        /// <summary>
-        /// Moves the given item to the given folder and stores any new properties given
-        /// </summary>
-        /// <param name="item">The item to move</param>
-        /// <param name="parentFolder">The parent folder to move the item into</param>
-        /// <returns>The new version of each folder this raised, by folder ID (<see cref="IInventoryStorage"/>)</returns>
-        IReadOnlyDictionary<UUID, int> ModifyAndMoveItem(UUID userId, InventoryItemBase item, UUID parentFolderId);
 
         /// <summary>
         /// Sends the given item to the trash folder

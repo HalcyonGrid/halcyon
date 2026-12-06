@@ -794,6 +794,80 @@ namespace Halcyon.Data.Inventory.MySQL
         }
 
         /// <summary>
+        /// Changes an item in one transaction: its row is read <c>FOR UPDATE</c>, so every other writer of it (a region, a copy of
+        /// the inventory service) waits, <paramref name="change"/> changes that copy, and the copy is written back with its folders
+        /// raised (both, for a move). Nothing is written when the item does not exist or the change returns false; then the answer
+        /// is null. The change may run more than once: a deadlock reruns the whole write.
+        /// </summary>
+        public Dictionary<UUID, int> modifyInventoryItem(UUID itemId, Func<InventoryItemBase, bool> change)
+        {
+            string query =
+                "UPDATE inventoryitems SET assetID=?assetID, assetType=?assetType, parentFolderID=?parentFolderID, "
+                 + "avatarID=?avatarID, inventoryName=?inventoryName, inventoryDescription=?inventoryDescription, inventoryNextPermissions=?inventoryNextPermissions, "
+                + "inventoryCurrentPermissions=?inventoryCurrentPermissions, invType=?invType, creatorID=?creatorID, inventoryBasePermissions=?inventoryBasePermissions, "
+                + "inventoryEveryOnePermissions=?inventoryEveryOnePermissions, inventoryGroupPermissions=?inventoryGroupPermissions, salePrice=?salePrice, "
+                + "saleType=?saleType, creationDate=?creationDate, groupID=?groupID, groupOwned=?groupOwned, flags=?flags "
+                + "WHERE inventoryID=?inventoryID";
+
+            bool written = false;
+            Dictionary<UUID, int> result = Write("Changing item " + itemId, (conn, versions) =>
+            {
+                written = false;
+                Dictionary<string, object> key = new Dictionary<string, object>();
+                key.Add("?uuid", itemId.ToString());
+
+                InventoryItemBase item;
+                using (IDataReader reader = conn.QueryAndUseReader("SELECT * FROM inventoryitems WHERE inventoryID = ?uuid FOR UPDATE", key))
+                {
+                    if (!reader.Read())
+                        return;
+                    item = readInventoryItem(reader);
+                    if (item == null)
+                        throw new InvalidOperationException("The row of item " + itemId + " could not be read");
+                }
+
+                UUID oldFolder = item.Folder;
+                UUID owner = item.Owner;
+                if (!change(item))
+                    return;
+                if (item.ID != itemId || item.Owner != owner)
+                    throw new InvalidOperationException("A change of item " + itemId + " changed its ID or owner");
+
+                conn.QueryNoResults(query, ItemParameters(item));
+                if (oldFolder != item.Folder)
+                    IncrementFolderVersions(conn, versions, item.Folder, oldFolder);
+                else
+                    IncrementFolderVersion(conn, item.Folder, versions);
+                written = true;
+            });
+            return written ? result : null;
+        }
+
+        /// <summary>
+        /// Moves an item: writes its folder and nothing else of the row, and raises the folder it left and the folder it entered.
+        /// Nothing is written when the item does not exist.
+        /// </summary>
+        public Dictionary<UUID, int> moveInventoryItem(UUID itemId, UUID folderId)
+        {
+            return Write("Moving item " + itemId + " to folder " + folderId, (conn, versions) =>
+            {
+                UUID? oldFolder = LockItemFolder(conn, itemId);
+                if (!oldFolder.HasValue)
+                    return;
+
+                Dictionary<string, object> parms = new Dictionary<string, object>();
+                parms.Add("?inventoryID", itemId.ToString());
+                parms.Add("?parentFolderID", folderId.ToString());
+                conn.QueryNoResults("UPDATE inventoryitems SET parentFolderID = ?parentFolderID WHERE inventoryID = ?inventoryID", parms);
+
+                if (oldFolder.Value != folderId)
+                    IncrementFolderVersions(conn, versions, folderId, oldFolder.Value);
+                else
+                    IncrementFolderVersion(conn, folderId, versions);
+            });
+        }
+
+        /// <summary>
         /// Sets (or clears) the active flag, bit 0 of the flags, of a gesture item of <paramref name="ownerId"/>, and raises its folder.
         /// The row is found by its ID, its owner and the gesture asset type together, and only the flags column is written: an
         /// item of anyone else, or of another type, is not touched. False when no such item exists.
@@ -910,6 +984,50 @@ namespace Halcyon.Data.Inventory.MySQL
                 else
                     IncrementFolderVersion(conn, folder.ID, versions);
             });
+        }
+
+        /// <summary>
+        /// Changes a folder's name, type or parent in one transaction, as <see cref="modifyInventoryItem"/> changes an item: the row is
+        /// read <c>FOR UPDATE</c>, <paramref name="change"/> changes that copy, and its name, type and parent are written; the folder is
+        /// raised, and on a change of parent the old and new parents too. Null when the folder does not exist or the change returns false.
+        /// </summary>
+        public Dictionary<UUID, int> modifyInventoryFolder(UUID folderId, Func<InventoryFolderBase, bool> change)
+        {
+            bool written = false;
+            Dictionary<UUID, int> result = Write("Changing folder " + folderId, (conn, versions) =>
+            {
+                written = false;
+                Dictionary<string, object> key = new Dictionary<string, object>();
+                key.Add("?folderID", folderId.ToString());
+
+                InventoryFolderBase folder;
+                using (IDataReader reader = conn.QueryAndUseReader("SELECT * FROM inventoryfolders WHERE folderID = ?folderID FOR UPDATE", key))
+                {
+                    if (!reader.Read())
+                        return;
+                    folder = readInventoryFolder(reader);
+                    if (folder == null)
+                        throw new InvalidOperationException("The row of folder " + folderId + " could not be read");
+                }
+
+                UUID oldParent = folder.ParentID;
+                if (!change(folder))
+                    return;
+
+                Dictionary<string, object> parms = new Dictionary<string, object>();
+                parms.Add("?folderName", folder.Name);
+                parms.Add("?type", (short)folder.Type);
+                parms.Add("?parentFolderID", folder.ParentID.ToString());
+                parms.Add("?folderID", folderId.ToString());
+                conn.QueryNoResults("UPDATE inventoryfolders SET folderName=?folderName, type=?type, parentFolderID=?parentFolderID WHERE folderID=?folderID", parms);
+
+                if (oldParent != folder.ParentID)
+                    IncrementFolderVersions(conn, versions, folderId, oldParent, folder.ParentID);
+                else
+                    IncrementFolderVersion(conn, folderId, versions);
+                written = true;
+            });
+            return written ? result : null;
         }
 
         /// <summary>

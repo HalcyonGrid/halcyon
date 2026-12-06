@@ -85,6 +85,7 @@ namespace Halcyon.Testing
         public void SetFolderParent(UUID folderId, UUID parentId) { Gate(nameof(SetFolderParent)); m_inner.SetFolderParent(folderId, parentId); }
         public IReadOnlyDictionary<UUID, int> CreateFolder(InventoryFolderBase folder) { return Write(nameof(CreateFolder), () => m_inner.CreateFolder(folder)); }
         public IReadOnlyDictionary<UUID, int> SaveFolder(InventoryFolderBase folder) { return Write(nameof(SaveFolder), () => m_inner.SaveFolder(folder)); }
+        public IReadOnlyDictionary<UUID, int> ModifyFolder(UUID folderId, Func<InventoryFolderBase, bool> change) { return Write(nameof(ModifyFolder), () => m_inner.ModifyFolder(folderId, change)); }
         public IReadOnlyDictionary<UUID, int> MoveFolder(InventoryFolderBase folder, UUID parentId) { return Write(nameof(MoveFolder), () => m_inner.MoveFolder(folder, parentId)); }
         public UUID SendFolderToTrash(InventoryFolderBase folder, UUID trashFolderHint) { Gate(nameof(SendFolderToTrash)); return m_inner.SendFolderToTrash(folder, trashFolderHint); }
         public IReadOnlyDictionary<UUID, int> PurgeFolderContents(InventoryFolderBase folder) { return Write(nameof(PurgeFolderContents), () => m_inner.PurgeFolderContents(folder)); }
@@ -93,6 +94,7 @@ namespace Halcyon.Testing
         public void PurgeFolders(IEnumerable<InventoryFolderBase> folders) { Gate(nameof(PurgeFolders)); m_inner.PurgeFolders(folders); }
         public IReadOnlyDictionary<UUID, int> CreateItem(InventoryItemBase item) { return Write(nameof(CreateItem), () => m_inner.CreateItem(item)); }
         public IReadOnlyDictionary<UUID, int> SaveItem(InventoryItemBase item) { return Write(nameof(SaveItem), () => m_inner.SaveItem(item)); }
+        public IReadOnlyDictionary<UUID, int> ModifyItem(UUID itemId, Func<InventoryItemBase, bool> change) { return Write(nameof(ModifyItem), () => m_inner.ModifyItem(itemId, change)); }
         public IReadOnlyDictionary<UUID, int> MoveItem(InventoryItemBase item, InventoryFolderBase parentFolder) { return Write(nameof(MoveItem), () => m_inner.MoveItem(item, parentFolder)); }
         public UUID SendItemToTrash(InventoryItemBase item, UUID trashFolderHint) { Gate(nameof(SendItemToTrash)); return m_inner.SendItemToTrash(item, trashFolderHint); }
         public IReadOnlyDictionary<UUID, int> PurgeItem(InventoryItemBase item) { return Write(nameof(PurgeItem), () => m_inner.PurgeItem(item)); }

@@ -141,28 +141,54 @@ namespace Halcyon.Data
             return _storage.CreateFolder(folder);
         }
 
-        public IReadOnlyDictionary<UUID, int> SaveFolder(UUID userId, InventoryFolderBase folder)
+        public IReadOnlyDictionary<UUID, int> ModifyFolder(UUID userId, UUID folderId, Func<InventoryFolderBase, bool> change)
         {
-            if (folder.Owner != userId)
+            Exception refused = null;
+            bool found = false;
+            IReadOnlyDictionary<UUID, int> versions = _storage.ModifyFolder(folderId, folder =>
             {
-                throw new InventorySecurityException(String.Format("Not saving folder {0} for user {1}. User does not own the folder", folder.ID, userId));
-            }
-
-            if (_rules != null)
-            {
-                InventoryFolderUpdate update = _rules.CheckUpdate(userId, folder);
-                if (update.Refused.HasValue)
-                    Refuse(userId, "saving", folder.ID, update.Refused.Value);
-
-                if (update.NameOnly)
+                refused = null;
+                found = true;
+                if (folder.Owner != userId)
                 {
-                    // The type or parent is refused (and logged): what is stored stays, and the name still changes.
-                    folder.Type = update.Current.Type;
-                    folder.ParentID = update.Current.ParentID;
+                    refused = new InventorySecurityException(String.Format("Not changing folder {0} for user {1}. User does not own the folder", folderId, userId));
+                    return false;
                 }
-            }
 
-            return _storage.SaveFolder(folder);
+                if (!change(folder))
+                    return false;
+
+                if (_rules != null)
+                {
+                    InventoryFolderUpdate update = _rules.CheckUpdate(userId, folder);
+                    if (update.Refused.HasValue)
+                    {
+                        try
+                        {
+                            Refuse(userId, "changing", folderId, update.Refused.Value);
+                        }
+                        catch (Exception e)
+                        {
+                            refused = e;
+                        }
+                        return false;
+                    }
+
+                    if (update.NameOnly)
+                    {
+                        // The type or parent is refused (and logged): what is stored stays, and the name still changes.
+                        folder.Type = update.Current.Type;
+                        folder.ParentID = update.Current.ParentID;
+                    }
+                }
+                return true;
+            });
+
+            if (refused != null)
+                throw refused;
+            if (!found)
+                throw new InventoryObjectMissingException(String.Format("Not changing folder {0} for user {1}. The folder could not be found", folderId, userId));
+            return versions;
         }
 
         public IReadOnlyDictionary<UUID, int> MoveFolder(UUID userId, UUID folderId, UUID parentId)
@@ -361,14 +387,48 @@ namespace Halcyon.Data
             return _storage.CreateItem(item);
         }
 
-        public IReadOnlyDictionary<UUID, int> SaveItem(UUID userId, InventoryItemBase item)
+        public IReadOnlyDictionary<UUID, int> ModifyItem(UUID userId, UUID itemId, Func<InventoryItemBase, bool> change)
         {
-            if (item.Owner != userId)
+            // The checks run on the copy the store locked, inside the change; an exception there would be the store's failure, so a
+            // refusal is noted and thrown once the store has written nothing.
+            Exception refused = null;
+            bool found = false;
+            IReadOnlyDictionary<UUID, int> versions = _storage.ModifyItem(itemId, item =>
             {
-                throw new InventorySecurityException(String.Format("Not saving item {0} for user {1}. User does not own the item", item.ID, userId));
-            }
+                refused = null;
+                found = true;
+                if (item.Owner != userId)
+                {
+                    refused = new InventorySecurityException(String.Format("Not changing item {0} for user {1}. User does not own the item", itemId, userId));
+                    return false;
+                }
 
-            return _storage.SaveItem(item);
+                UUID folderBefore = item.Folder;
+                if (!change(item))
+                    return false;
+
+                if (item.Folder != folderBefore)
+                {
+                    InventoryFolderBase folder = _storage.GetFolderAttributes(item.Folder);
+                    if (folder == null)
+                    {
+                        refused = new InventoryObjectMissingException(String.Format("Not moving item {0} for user {1}. The destination folder could not be found", itemId, userId));
+                        return false;
+                    }
+                    if (folder.Owner != userId)
+                    {
+                        refused = new InventorySecurityException(String.Format("Not moving item {0} for user {1}. User does not own the destination folder", itemId, userId));
+                        return false;
+                    }
+                }
+                return true;
+            });
+
+            if (refused != null)
+                throw refused;
+            if (!found)
+                throw new InventoryObjectMissingException(String.Format("Not changing item {0} for user {1}. The item could not be found", itemId, userId));
+            return versions;
         }
 
         public IReadOnlyDictionary<UUID, int> MoveItem(UUID userId, UUID itemId, UUID parentFolderId)
@@ -380,23 +440,6 @@ namespace Halcyon.Data
             {
                 throw new InventoryObjectMissingException(String.Format("Not moving null item for user {0}. The item could not be found", userId));
             }
-
-            if (folder == null)
-            {
-                throw new InventoryObjectMissingException(String.Format("Not moving item {0} for user {1}. The destination folder could not be found", item.ID, userId));
-            }
-
-            if (item.Owner != userId || item.Owner != folder.Owner)
-            {
-                throw new InventorySecurityException(String.Format("Not moving item {0} for user {1}. User does not own the item or destination folder", item.ID, userId));
-            }
-
-            return _storage.MoveItem(item, folder);
-        }
-
-        public IReadOnlyDictionary<UUID, int> ModifyAndMoveItem(UUID userId, InventoryItemBase item, UUID parentFolderId)
-        {
-            InventoryFolderBase folder = _storage.GetFolderAttributes(parentFolderId);
 
             if (folder == null)
             {

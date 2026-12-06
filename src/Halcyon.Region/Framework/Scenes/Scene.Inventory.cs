@@ -273,8 +273,8 @@ namespace Halcyon.Region.Framework.Scenes
                         return new UpdateItemResponse();
                     }
 
-                    item.AssetID = asset.FullID;
-                    if (!InventoryWriteGuard.Run(remoteClient, "Updating item " + itemID, () => userInfo.UpdateItem(item)))
+                    // Only the asset is written, onto the item as it is stored now: a rename made while the asset was stored is kept.
+                    if (ModifyAgentItem(remoteClient, userInfo, itemID, "Updating item " + itemID, i => { i.AssetID = asset.FullID; return true; }) == null)
                         return new UpdateItemResponse();
 
 
@@ -287,7 +287,7 @@ namespace Halcyon.Region.Framework.Scenes
 
                             if (compListener.HasErrors())
                             {
-                                return new UpdateItemResponse(item.AssetID, AssetType.LSLText, compListener.Messages);
+                                return new UpdateItemResponse(asset.FullID, AssetType.LSLText, compListener.Messages);
                             }
                         }
                     }
@@ -1057,6 +1057,26 @@ namespace Halcyon.Region.Framework.Scenes
         }
 
         /// <summary>
+        /// Changes an item of the agent's in one locked read, change and write (<see cref="CachedUserInfo.ModifyItem"/>), for a handler that has done
+        /// its slow work (stored an asset) and now points the item at the result. The item as stored, or null when nothing was written: the store
+        /// failed (logged, and the viewer told, by <see cref="InventoryWriteGuard"/>), the item was removed or is no longer the agent's since it was
+        /// read (logged), or the change declined.
+        /// </summary>
+        private InventoryItemBase ModifyAgentItem(IClientAPI client, CachedUserInfo userInfo, UUID itemId, string what, Func<InventoryItemBase, bool> change)
+        {
+            InventoryItemBase stored = null;
+            try
+            {
+                InventoryWriteGuard.Run(client, what, () => stored = userInfo.ModifyItem(itemId, change));
+            }
+            catch (InventoryStorageException e) when (InventoryStorageException.IsRefusal(e))
+            {
+                m_log.WarnFormat("[AGENT INVENTORY]: {0}: not written: {1}", what, e.GetType().Name);
+            }
+            return stored;
+        }
+
+        /// <summary>
         /// Move an item within the agent's inventory.
         /// </summary>
         /// <param name="remoteClient"></param>
@@ -1085,17 +1105,13 @@ namespace Halcyon.Region.Framework.Scenes
                 {
                     if (!String.IsNullOrEmpty(newName))
                     {
-                        InventoryItemBase item = userInfo.FindItem(itemID);
-
-                        if (item != null)
+                        // The name and the folder, onto the item as it is stored now; nothing else of it is written.
+                        userInfo.ModifyItem(itemID, item =>
                         {
                             item.Name = newName;
-                            userInfo.ModifyAndMoveItem(item, folderID);
-                        }
-                        else
-                        {
-                            m_log.ErrorFormat("[AGENT INVENTORY]: Failed to find item {0} to move", itemID);
-                        }
+                            item.Folder = folderID;
+                            return true;
+                        });
                     }
                     else
                     {
@@ -1330,16 +1346,20 @@ namespace Halcyon.Region.Framework.Scenes
                     m_log.ErrorFormat("[APPEARANCE]: Hotpatching item {0} due to flags mismatch: Got {1}, should be {2}",
                         baseItem.ID, baseItem.Flags & 0xFF, wearableTypeInAsset);
 
-                    //remove the first byte
-                    baseItem.Flags = baseItem.Flags & 0xFFFFFF00;
-                    //combine our type
-                    baseItem.Flags = baseItem.Flags | (wearableTypeInAsset & 0xFF);
-
-                    //save back the inventory item with updated flags
-                    uinfo.UpdateItem(baseItem);
+                    // The low byte of the flags, onto the item as it is stored now, and only while it still names the asset that was read.
+                    InventoryItemBase fixedItem = uinfo.ModifyItem(baseItem.ID, item =>
+                    {
+                        if (item.AssetID != baseItem.AssetID)
+                            return false;
+                        item.Flags = (item.Flags & 0xFFFFFF00) | (wearableTypeInAsset & 0xFF);
+                        return true;
+                    });
+                    if (fixedItem == null)
+                        return false;
+                    baseItem.Flags = fixedItem.Flags;
 
                     //inform viewer
-                    clientView.SendBulkUpdateInventory(baseItem);
+                    clientView.SendBulkUpdateInventory(fixedItem);
 
                     return true;
                 }
@@ -3035,10 +3055,10 @@ namespace Halcyon.Region.Framework.Scenes
                         throw;
                     }
 
-                    item.AssetID = asset.FullID;
+                    InventoryItemBase stored;
                     try
                     {
-                        uInfo.UpdateItem(item);
+                        stored = uInfo.ModifyItem(item.ID, i => { i.AssetID = asset.FullID; return true; });
                     }
                     catch (InventoryStorageException e) when (InventoryWriteGuard.IsFailure(e))
                     {
@@ -3047,7 +3067,7 @@ namespace Halcyon.Region.Framework.Scenes
                         throw;
                     }
 
-                    this.InformClientOfInvChange(remoteClient, item);
+                    this.InformClientOfInvChange(remoteClient, stored);
                   });
                 }
                 else
@@ -3332,17 +3352,30 @@ namespace Halcyon.Region.Framework.Scenes
                         return;
                     }
 
-                    item.AssetID = asset.FullID;
-                    item.Description = asset.Description;
-                    item.Name = asset.Name;
-                    item.AssetType = asset.Type;
-                    item.InvType = (int)InventoryType.Object;
-                    item.Folder = item.Folder;
+                    // What the attachment's save changes, onto the item as it is stored now: its folder, and anything else changed meanwhile, is kept.
+                    Func<InventoryItemBase, bool> change = i =>
+                    {
+                        i.AssetID = asset.FullID;
+                        i.Description = asset.Description;
+                        i.Name = asset.Name;
+                        i.AssetType = asset.Type;
+                        i.InvType = (int)InventoryType.Object;
+                        return true;
+                    };
 
                     // As a failed asset write above: this runs on a timer thread and at logout, so it never throws; the attachment
                     // stays where it is and the viewer is told.
-                    if (!InventoryWriteGuard.Run(remoteClient, "Saving attachment item " + item.ID, () => userInfo.UpdateItem(item)))
-                        return;
+                    InventoryItemBase stored = null;
+                    try
+                    {
+                        if (!InventoryWriteGuard.Run(remoteClient, "Saving attachment item " + item.ID, () => stored = userInfo.ModifyItem(item.ID, change)))
+                            return;
+                    }
+                    catch (InventoryStorageException e) when (InventoryStorageException.IsRefusal(e))
+                    {
+                        // The item was removed since it was read: as before, the attachment is not kept for it.
+                        m_log.WarnFormat("[ATTACHMENT]: Attachment item {0} was not saved: {1}", item.ID, e.GetType().Name);
+                    }
 
                     if (forDeletion)
                     {
@@ -3350,9 +3383,9 @@ namespace Halcyon.Region.Framework.Scenes
                     }
 
                     // this gets called when the agent loggs off!
-                    if (remoteClient != null)
+                    if (remoteClient != null && stored != null)
                     {
-                        remoteClient.SendInventoryItemCreateUpdate(item, 0);
+                        remoteClient.SendInventoryItemCreateUpdate(stored, 0);
                     }
                 }
             }
