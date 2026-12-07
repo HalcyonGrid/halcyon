@@ -626,6 +626,10 @@ namespace Halcyon.Region.Communications.OGS1
         {
             List<MapBlockData> neighbours = new List<MapBlockData>();
 
+            // none at all when the grid server answered with an error (it was an empty answer before: the fault could not be read)
+            if (respData == null)
+                return neighbours;
+
             foreach (ArrayList a in respData.Values)
             {
                 foreach (Hashtable n in a)
@@ -671,6 +675,14 @@ namespace Halcyon.Region.Communications.OGS1
                 string methodName = "map_block";
                 XmlRpcRequest req = new XmlRpcRequest(methodName, parameters);
                 XmlRpcResponse resp = req.Send(Util.XmlRpcRequestURI(serversInfo.GridURL, methodName), 10000);
+
+                // A fault's value is a struct that is not a Hashtable (a Dictionary): it is read as a fault, before any cast.
+                if (resp.IsFault)
+                {
+                    m_log.ErrorFormat("[OGS1 GRID SERVICES]: Got an error while contacting GridServer: {0}", resp.FaultString);
+                    return null;
+                }
+
                 Hashtable respData = (Hashtable)resp.Value;
                 if (respData != null && respData.Contains("faultCode"))
                 {
@@ -1019,6 +1031,13 @@ namespace Halcyon.Region.Communications.OGS1
                 string methodName = "search_for_region_by_name";
                 XmlRpcRequest request = new XmlRpcRequest(methodName, parameters);
                 XmlRpcResponse resp = request.Send(Util.XmlRpcRequestURI(serversInfo.GridURL, methodName), 10000);
+
+                // A fault's value is a struct that is not a Hashtable (a Dictionary): it is read as a fault, before any cast.
+                if (resp.IsFault)
+                {
+                    m_log.WarnFormat("[OGS1 GRID SERVICES]: Got an error while contacting GridServer: {0}", resp.FaultString);
+                    return null;
+                }
 
                 Hashtable respData = (Hashtable) resp.Value;
                 if (respData != null && respData.Contains("faultCode"))
