@@ -65,6 +65,12 @@ namespace Halcyon.Scripting
             }
         }
 
+        /// <summary>Seconds the scripts of the region with this ID have run since it started: the total the metric publishes, for <c>llGetSimStats</c>. 0 for a region whose engine has not registered one.</summary>
+        internal static double ScriptSeconds(UUID regionId)
+        {
+            return Live.TryGetValue(regionId, out RegionScriptTime total) ? total.Seconds : 0.0;
+        }
+
         /// <summary>Starts a region's total being observed: called when the region's script engine starts. A region restarted under the same ID replaces its old entry.</summary>
         internal static void Register(RegionScriptTime total)
         {

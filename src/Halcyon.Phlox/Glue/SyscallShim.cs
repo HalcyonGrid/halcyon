@@ -687,6 +687,9 @@ namespace Halcyon.Phlox.Glue
 				Shim_llDerezObject,  //624
 				Shim_llDetectedRezzer,  //625
 				Shim_llGetInventoryAcquireTime,  //626
+				Shim_llGetSimStats,  //627
+				Shim_llSetGroundTexture,  //628
+				Shim_llSetParcelForSale,  //629
         };
 
         public void SetScriptEventFlags()
@@ -6494,6 +6497,34 @@ namespace Halcyon.Phlox.Glue
             string p0 = ConvToString(self._interpreter.ScriptState.Operands.Pop());
 
             string ret = self._systemAPI.llGetInventoryAcquireTime(p0);
+
+            self._interpreter.SafeOperandsPush(ConvToLSLType(ret));
+        }
+
+        static private void Shim_llGetSimStats(SyscallShim self)
+        {
+            int p0 = ConvToInt(self._interpreter.ScriptState.Operands.Pop());
+
+            float ret = self._systemAPI.llGetSimStats(p0);
+
+            self._interpreter.SafeOperandsPush(ConvToLSLType(ret));
+        }
+
+        static private void Shim_llSetGroundTexture(SyscallShim self)
+        {
+            LSLList p0 = ConvToLSLList(self._interpreter.ScriptState.Operands.Pop());
+
+            int ret = self._systemAPI.llSetGroundTexture(p0);
+
+            self._interpreter.SafeOperandsPush(ConvToLSLType(ret));
+        }
+
+        static private void Shim_llSetParcelForSale(SyscallShim self)
+        {
+            LSLList p1 = ConvToLSLList(self._interpreter.ScriptState.Operands.Pop());
+            int p0 = ConvToInt(self._interpreter.ScriptState.Operands.Pop());
+
+            int ret = self._systemAPI.llSetParcelForSale(p0, p1);
 
             self._interpreter.SafeOperandsPush(ConvToLSLType(ret));
         }

@@ -651,5 +651,8 @@ namespace Halcyon.Phlox.Glue
         int llDerezObject(string id, int flag);
         string llDetectedRezzer(int number);
         string llGetInventoryAcquireTime(string item);
+        float llGetSimStats(int stat_type);
+        int llSetGroundTexture(LSLList changes);
+        int llSetParcelForSale(int ForSale, LSLList Options);
     }
 }

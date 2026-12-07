@@ -262,6 +262,8 @@ namespace Halcyon.Region.Framework.Scenes
         private readonly TagList m_otherPhaseTags;
 
         private long m_frames;
+        private double m_frameMs;
+        private double m_otherMs;
         private float m_timeDilation;
         private int m_rootAgents;
         private int m_childAgents;
@@ -282,6 +284,7 @@ namespace Halcyon.Region.Framework.Scenes
         public RegionMeasurements(UUID regionId, string regionName)
         {
             RegionId = regionId;
+            Sampler = new SimStatsSampler(this);
 
             Tags = new TagList
             {
@@ -313,6 +316,18 @@ namespace Halcyon.Region.Framework.Scenes
             list.Add(key, value);
             return list;
         }
+
+        /// <summary>How the frames' length is smoothed for <c>llGetSimStats</c>: each frame moves the figure a tenth of the way to its own, about the last second of frames at the heartbeat's rate. One writer, the frame loop.</summary>
+        private const double FrameSmoothing = 0.1;
+
+        /// <summary>The frame's length in milliseconds, smoothed (see <see cref="FrameSmoothing"/>); 0 before the first frame.</summary>
+        internal double FrameMs { get { return Volatile.Read(ref m_frameMs); } }
+
+        /// <summary>The <c>other</c> phase's length in milliseconds, smoothed the same way.</summary>
+        internal double OtherMs { get { return Volatile.Read(ref m_otherMs); } }
+
+        /// <summary>The rates <c>llGetSimStats</c> answers, made from the totals above; its first window starts when the measurements are made, with the region.</summary>
+        public readonly SimStatsSampler Sampler;
 
         internal long Frames { get { return Volatile.Read(ref m_frames); } }
         internal float TimeDilation { get { return Volatile.Read(ref m_timeDilation); } }
@@ -363,6 +378,8 @@ namespace Halcyon.Region.Framework.Scenes
         public void RecordFrame(TimeSpan frame, TimeSpan other)
         {
             Volatile.Write(ref m_frames, m_frames + 1);
+            Volatile.Write(ref m_frameMs, Smooth(m_frameMs, frame.TotalMilliseconds, m_frames == 1));
+            Volatile.Write(ref m_otherMs, Smooth(m_otherMs, other.TotalMilliseconds, m_frames == 1));
             try
             {
                 RegionMetrics.FrameDuration.Record(frame.TotalSeconds, Tags);
@@ -379,6 +396,11 @@ namespace Halcyon.Region.Framework.Scenes
         /// One phase of a crossing, after it ended (handoff brief 63). Crossings are rare, a handful a minute in a busy region, so each is one
         /// record with a tag list made here: this is not a hot path.
         /// </summary>
+        private static double Smooth(double current, double sample, bool first)
+        {
+            return first ? sample : current + (sample - current) * FrameSmoothing;
+        }
+
         public void RecordCrossingPhase(CrossingKind kind, CrossingPhase phase, TimeSpan duration)
         {
             try

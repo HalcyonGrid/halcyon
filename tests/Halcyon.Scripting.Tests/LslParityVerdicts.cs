@@ -75,6 +75,20 @@ namespace Halcyon.Scripting.Tests
                 "",
                 "PASS_ALWAYS PASS_IF_NOT_HANDLED PASS_NEVER",
                 ""),
+            new ParityGroup(
+                "Parcel media loop duration",
+                "PARCEL_MEDIA_COMMAND_LOOP_SET gets or sets a parcel's media loop duration; the wiki says it may not be functional, no viewer behaviour for the command is documented, and its only honest home is a stored value of its own (a table keyed by parcel, with a region upgrade) that nothing would act on.",
+                "Evidence that a viewer acts on the command (or a script need that the query alone would serve); then a table of its own keyed by parcel id (ADR 0047), sent to the viewers in the media command and answered by llParcelMediaQuery.",
+                "",
+                "PARCEL_MEDIA_COMMAND_LOOP_SET",
+                ""),
+            new ParityGroup(
+                "Region fly-over block",
+                "REGION_FLAG_BLOCK_FLYOVER is the bit llGetRegionFlags reports when the region blocks flying over parcels that deny entry; Halcyon has no region or estate setting that blocks fly-over, so the bit would never be set and the constant would promise a rule that does not exist.",
+                "A region or estate rule that blocks flying over a parcel (with its enforcement in the avatar's movement); then llGetRegionFlags reports it and the constant is added.",
+                "",
+                "REGION_FLAG_BLOCK_FLYOVER",
+                ""),
         };
 
         /// <summary>
@@ -85,23 +99,6 @@ namespace Halcyon.Scripting.Tests
         /// </summary>
         public static readonly ParityGroup[] Planned =
         {
-            new ParityGroup(
-                "S1-5",
-                "Parcel and region: PARCEL_DETAILS_*, llSetParcelForSale (with PERMISSION_PRIVILEGED_LAND_ACCESS, the permission a script asks for to use it), llSetGroundTexture and TERRAIN_*, llGetSimStats and SIM_STAT_*",
-                "",
-                "llSetParcelForSale llSetGroundTexture llGetSimStats",
-                "PERMISSION_PRIVILEGED_LAND_ACCESS PARCEL_DETAILS_FLAGS PARCEL_DETAILS_LANDING_LOOKAT PARCEL_DETAILS_LANDING_POINT PARCEL_DETAILS_PRIM_CAPACITY PARCEL_DETAILS_PRIM_USED " +
-                "PARCEL_DETAILS_SCRIPT_DANGER PARCEL_DETAILS_TP_ROUTING PARCEL_MEDIA_COMMAND_LOOP_SET PARCEL_SALE_AGENT PARCEL_SALE_ERROR_BAD_PARAMS " +
-                "PARCEL_SALE_ERROR_INVALID_PRICE PARCEL_SALE_ERROR_IN_ESCROW PARCEL_SALE_ERROR_NO_PARCEL PARCEL_SALE_ERROR_NO_PERMISSIONS PARCEL_SALE_OBJECTS " +
-                "PARCEL_SALE_OK PARCEL_SALE_PRICE REGION_FLAG_BLOCK_FLYOVER TP_ROUTING_BLOCKED TP_ROUTING_FREE TP_ROUTING_LANDINGP TERRAIN_DETAIL_1 TERRAIN_DETAIL_2 " +
-                "TERRAIN_DETAIL_3 TERRAIN_DETAIL_4 TERRAIN_HEIGHT_RANGE_NE TERRAIN_HEIGHT_RANGE_NW TERRAIN_HEIGHT_RANGE_SE TERRAIN_HEIGHT_RANGE_SW TERRAIN_PBR_OFFSET_1 " +
-                "TERRAIN_PBR_OFFSET_2 TERRAIN_PBR_OFFSET_3 TERRAIN_PBR_OFFSET_4 TERRAIN_PBR_ROTATION_1 TERRAIN_PBR_ROTATION_2 TERRAIN_PBR_ROTATION_3 " +
-                "TERRAIN_PBR_ROTATION_4 TERRAIN_PBR_SCALE_1 TERRAIN_PBR_SCALE_2 TERRAIN_PBR_SCALE_3 TERRAIN_PBR_SCALE_4 SIM_STAT_ACTIVE_SCRIPT_COUNT " +
-                "SIM_STAT_AGENT_COUNT SIM_STAT_AGENT_MS SIM_STAT_AGENT_UPDATES SIM_STAT_AI_MS SIM_STAT_ASSET_DOWNLOADS SIM_STAT_ASSET_UPLOADS " +
-                "SIM_STAT_CHILD_AGENT_COUNT SIM_STAT_FRAME_MS SIM_STAT_IMAGE_MS SIM_STAT_IO_PUMP_MS SIM_STAT_NET_MS SIM_STAT_OTHER_MS SIM_STAT_PACKETS_IN " +
-                "SIM_STAT_PACKETS_OUT SIM_STAT_PCT_CHARS_STEPPED SIM_STAT_PHYSICS_FPS SIM_STAT_PHYSICS_MS SIM_STAT_PHYSICS_OTHER_MS SIM_STAT_PHYSICS_SHAPE_MS " +
-                "SIM_STAT_PHYSICS_STEP_MS SIM_STAT_SCRIPT_EPS SIM_STAT_SCRIPT_MS SIM_STAT_SCRIPT_RUN_PCT SIM_STAT_SLEEP_MS SIM_STAT_SPARE_MS SIM_STAT_UNACKED_BYTES",
-                ""),
             new ParityGroup(
                 "S1-6",
                 "Giving and ownership: llGiveAgentInventory, llTransferOwnership, llTargetedEmail, llTeleportAgent, llTeleportAgentGlobalCoords (SECURITY)",

@@ -204,6 +204,10 @@ the same numbers, with two precise differences. Stat 24 (unacknowledged bytes) c
 is closing. The packets-in and packets-out stats are 0 in the bar: `AddPacketsStats` has no caller. The metric
 `halcyon.region.udp.packets` is counted separately, in the UDP server, and is not 0.
 
+## What a script reads: `llGetSimStats`
+
+A script of the region can read nine of the numbers above through `llGetSimStats(stat)` (Second Life's `SIM_STAT_*`, a float): `SIM_STAT_AGENT_COUNT` and `SIM_STAT_CHILD_AGENT_COUNT` are `halcyon.region.agents` (`root`, `child`), `SIM_STAT_ACTIVE_SCRIPT_COUNT` is `halcyon.region.scripts.active`, `SIM_STAT_UNACKED_BYTES` is `halcyon.region.udp.unacked`, `SIM_STAT_PACKETS_IN` and `SIM_STAT_PACKETS_OUT` are the rates a second of `halcyon.region.udp.packets` (`receive`, `transmit`), `SIM_STAT_FRAME_MS` is `halcyon.region.frame.duration`, `SIM_STAT_OTHER_MS` is the `other` phase of `halcyon.region.frame.phase.duration` (both in milliseconds, smoothed over about a second of frames) and `SIM_STAT_SCRIPT_MS` is `halcyon.script.execution.time` a frame (`halcyon.region.frames`), in milliseconds. A rate is taken over a window of at least two seconds, the first one since the region started. The other 18 stats answer 0.0: Halcyon keeps no such figure. The call reads the fields these metrics publish and adds no instrument.
+
 ## Adding an instrument
 
 1. Create it as a static field of the area's metrics class (`RegionMetrics`, `HttpMetrics`, ...), a class with `public const string MeterName`.

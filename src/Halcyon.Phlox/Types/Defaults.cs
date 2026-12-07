@@ -4397,6 +4397,27 @@ namespace Halcyon.Phlox.Types
                 ParamNames = new string[] {"item"},
                 TableIndex = 626
             }},
+            {"llGetSimStats", new FunctionSig {
+                FunctionName =  "llGetSimStats",
+                ReturnType = VarType.Float,
+                ParamTypes = new VarType[] {VarType.Integer},
+                ParamNames = new string[] {"stat_type"},
+                TableIndex = 627
+            }},
+            {"llSetGroundTexture", new FunctionSig {
+                FunctionName =  "llSetGroundTexture",
+                ReturnType = VarType.Integer,
+                ParamTypes = new VarType[] {VarType.List},
+                ParamNames = new string[] {"changes"},
+                TableIndex = 628
+            }},
+            {"llSetParcelForSale", new FunctionSig {
+                FunctionName =  "llSetParcelForSale",
+                ReturnType = VarType.Integer,
+                ParamTypes = new VarType[] {VarType.Integer, VarType.List},
+                ParamNames = new string[] {"ForSale", "Options"},
+                TableIndex = 629
+            }},
      };
 	}
 }

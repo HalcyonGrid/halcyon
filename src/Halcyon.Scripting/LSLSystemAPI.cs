@@ -4659,6 +4659,13 @@ namespace Halcyon.Scripting
                 perm &= ~ScriptBaseClass.PERMISSION_DEBIT;
             }
 
+            // PERMISSION_PRIVILEGED_LAND_ACCESS lets the script put the owner's land on the market (llSetParcelForSale): the owner alone can grant it, as with debit, and a group never can (brief 123 item B2).
+            if ((perm & ScriptBaseClass.PERMISSION_PRIVILEGED_LAND_ACCESS) != 0 && agentID != UUID.Zero && !MayGrantDebit(agentID))
+            {
+                ScriptShoutError("llRequestPermissions: PERMISSION_PRIVILEGED_LAND_ACCESS can only be granted by the object's owner");
+                perm &= ~ScriptBaseClass.PERMISSION_PRIVILEGED_LAND_ACCESS;
+            }
+
             if (agentID == UUID.Zero || perm == 0) // Releasing permissions
             {
                 ReleaseControlsInternal(false, true, false, false);
@@ -4727,7 +4734,7 @@ namespace Halcyon.Scripting
 
         private int m_requestedPerms;
 
-        /// <summary>May this avatar grant a script of this object PERMISSION_DEBIT? Only the object's owner, and a group never (a deeded object cannot pay).</summary>
+        /// <summary>May this avatar grant a script of this object PERMISSION_DEBIT or PERMISSION_PRIVILEGED_LAND_ACCESS? Only the object's owner, and a group never (a deeded object cannot pay or sell).</summary>
         private bool MayGrantDebit(UUID agentID)
         {
             SceneObjectPart root = m_host.ParentGroup.RootPart;
@@ -4760,7 +4767,7 @@ namespace Halcyon.Scripting
             answer &= m_requestedPerms;
             m_requestedPerms = 0;
             if (!MayGrantDebit(client.AgentId))
-                answer &= ~ScriptBaseClass.PERMISSION_DEBIT;
+                answer &= ~(ScriptBaseClass.PERMISSION_DEBIT | ScriptBaseClass.PERMISSION_PRIVILEGED_LAND_ACCESS);
 
             UUID invItemID = InventorySelf();
             if (invItemID == UUID.Zero)
@@ -13051,6 +13058,292 @@ namespace Halcyon.Scripting
             return String.Empty;
         }
         /// <summary>
+        /// A statistic of the region (brief 123 item B2, batch S1-5), the stat numbers and units of the wiki. What Halcyon measures is answered from its own metrics (docs/metrics.md): <c>SIM_STAT_AGENT_COUNT</c> and
+        /// <c>SIM_STAT_CHILD_AGENT_COUNT</c> (<c>halcyon.region.agents</c>), <c>SIM_STAT_ACTIVE_SCRIPT_COUNT</c> (<c>halcyon.region.scripts.active</c>), <c>SIM_STAT_UNACKED_BYTES</c>
+        /// (<c>halcyon.region.udp.unacked</c>), <c>SIM_STAT_PACKETS_IN</c> and <c>_OUT</c> (the rates of <c>halcyon.region.udp.packets</c>), <c>SIM_STAT_FRAME_MS</c> and <c>SIM_STAT_OTHER_MS</c>
+        /// (<c>halcyon.region.frame.duration</c> and the <c>other</c> phase of <c>halcyon.region.frame.phase.duration</c>, smoothed) and <c>SIM_STAT_SCRIPT_MS</c> (<c>halcyon.script.execution.time</c> over
+        /// <c>halcyon.region.frames</c>). Every other stat, and a number that is no stat, is 0.0: nothing is made up for a figure Halcyon does not keep. No delay, no shout, no permission: the same figures are in
+        /// the region's metrics for anyone who reads them.
+        /// </summary>
+        public float llGetSimStats(int stat_type)
+        {
+            RegionMeasurements measurements = World.StatsReporter == null ? null : World.StatsReporter.Measurements;
+            if (measurements == null || stat_type < 0 || stat_type > 26)
+                return 0f;
+
+            SimStatsSample sample = measurements.Sampler.Sample(ScriptingMetrics.ScriptSeconds(World.RegionInfo.RegionID));
+            switch (stat_type)
+            {
+                case ScriptBaseClass.SIM_STAT_AGENT_COUNT: return sample.RootAgents;
+                case ScriptBaseClass.SIM_STAT_CHILD_AGENT_COUNT: return sample.ChildAgents;
+                case ScriptBaseClass.SIM_STAT_ACTIVE_SCRIPT_COUNT: return sample.ActiveScripts;
+                case ScriptBaseClass.SIM_STAT_UNACKED_BYTES: return sample.UnackedBytes;
+                case ScriptBaseClass.SIM_STAT_PACKETS_IN: return (float)sample.PacketsInPerSecond;
+                case ScriptBaseClass.SIM_STAT_PACKETS_OUT: return (float)sample.PacketsOutPerSecond;
+                case ScriptBaseClass.SIM_STAT_FRAME_MS: return (float)sample.FrameMs;
+                case ScriptBaseClass.SIM_STAT_OTHER_MS: return (float)sample.OtherMs;
+                case ScriptBaseClass.SIM_STAT_SCRIPT_MS: return (float)sample.ScriptMsPerFrame;
+                default: return 0f;
+            }
+        }
+
+        /// <summary>
+        /// Changes the region's ground (brief 123 item B2, batch S1-5): the four detail textures or materials, the height range of each corner and the scale, rotation and offset of each slot, as the Terrain tab of
+        /// the estate tools does and through the same code (<see cref="Scene.ApplyScriptTerrain"/>). The wiki's rules: the object's owner is the estate owner or an estate manager (a god too, as every estate command
+        /// allows; an object deeded to a group never is), four calls in two minutes (the region's, a fifth is ignored), the answer is always 0 and there is no delay. Halcyon's: the whole call is decided before any
+        /// of it is done, so a bad entry, a name no texture or material of the object's inventory has, a mixture of textures and materials (a viewer draws it grey), a material that fails the checks or a read that failed
+        /// changes nothing, and says why on the debug channel in one fixed line that names no id and echoes no name. A refused call still uses its turn (so a script cannot probe for assets for free); a call of
+        /// someone who may not change the ground uses none. A name is looked for in the object's inventory first, as every texture argument is, and an id is taken as it is (the Terrain tab does not look for the
+        /// texture either); the null key and the empty string are the default. Heights are finite floats (an integer is accepted) and a slot named twice takes the last value.
+        /// </summary>
+        public int llSetGroundTexture(LSL_List changes)
+        {
+            SceneObjectPart root = m_host.ParentGroup.RootPart;
+            if (root.OwnerID == root.GroupID || !World.Permissions.CanIssueEstateCommand(m_host.OwnerID, false))
+            {
+                ScriptShoutError("llSetGroundTexture: the object's owner must be the estate owner or an estate manager");
+                return 0;
+            }
+
+            if (!World.TryTakeScriptTerrainTurn())
+            {
+                ScriptShoutError("llSetGroundTexture: no more than four calls in two minutes are allowed, so this one was ignored");
+                return 0;
+            }
+
+            ScriptTerrainChange change = ParseGroundTexture(changes);
+            if (change == null)
+            {
+                ScriptShoutError("llSetGroundTexture: the list is not pairs of a TERRAIN_* constant and its value, so nothing was changed");
+                return 0;
+            }
+
+            switch (World.ApplyScriptTerrain(change))
+            {
+                case ScriptTerrainOutcome.Mixed:
+                    ScriptShoutError("llSetGroundTexture: the ground cannot be a mixture of textures and materials, so nothing was changed");
+                    break;
+                case ScriptTerrainOutcome.Refused:
+                    ScriptShoutError("llSetGroundTexture: the ground could not be changed to what was asked, so nothing was changed");
+                    break;
+            }
+            return 0;
+        }
+
+        /// <summary>The call's list as a <see cref="ScriptTerrainChange"/>, or null when any entry is not what its constant needs (the whole call is then refused).</summary>
+        private ScriptTerrainChange ParseGroundTexture(LSL_List changes)
+        {
+            ScriptTerrainChange change = new ScriptTerrainChange();
+            object[] data = changes.Data;
+            int i = 0;
+            while (i < data.Length)
+            {
+                if (!(data[i] is int code))
+                    return null;
+                i++;
+                if (code >= ScriptBaseClass.TERRAIN_DETAIL_1 && code <= ScriptBaseClass.TERRAIN_DETAIL_4)
+                {
+                    if (i >= data.Length || !(data[i] is string name))
+                        return null;
+                    i++;
+                    UUID id;
+                    if (name.Length == 0)
+                        id = UUID.Zero;
+                    else
+                    {
+                        id = GroundTextureId(name);
+                        if (id == UUID.Zero && !UUID.TryParse(name, out id))
+                            return null;
+                    }
+                    change.Slots[code - ScriptBaseClass.TERRAIN_DETAIL_1] = id;
+                }
+                else if (code >= ScriptBaseClass.TERRAIN_HEIGHT_RANGE_SW && code <= ScriptBaseClass.TERRAIN_HEIGHT_RANGE_NE)
+                {
+                    if (i + 1 >= data.Length || !TryGroundNumber(data[i], out float low) || !TryGroundNumber(data[i + 1], out float high))
+                        return null;
+                    i += 2;
+                    // The constants run SW, SE, NW, NE; the Terrain tab's corners run SW, NW, SE, NE.
+                    int corner = code == ScriptBaseClass.TERRAIN_HEIGHT_RANGE_SW ? 0 : code == ScriptBaseClass.TERRAIN_HEIGHT_RANGE_NW ? 1 : code == ScriptBaseClass.TERRAIN_HEIGHT_RANGE_SE ? 2 : 3;
+                    change.Heights[corner] = (low, high);
+                }
+                else if (code >= ScriptBaseClass.TERRAIN_PBR_SCALE_1 && code <= ScriptBaseClass.TERRAIN_PBR_OFFSET_4)
+                {
+                    if (i >= data.Length)
+                        return null;
+                    int slot = (code - ScriptBaseClass.TERRAIN_PBR_SCALE_1) % 4;
+                    if (code >= ScriptBaseClass.TERRAIN_PBR_ROTATION_1 && code < ScriptBaseClass.TERRAIN_PBR_OFFSET_1)
+                    {
+                        if (!TryGroundNumber(data[i], out float rotation))
+                            return null;
+                        change.Rotation[slot] = rotation;
+                    }
+                    else
+                    {
+                        if (!(data[i] is Vector3 v) || !IsFinite(v.X) || !IsFinite(v.Y))
+                            return null;
+                        // The z of the vector has no meaning for a texture and is ignored.
+                        if (code < ScriptBaseClass.TERRAIN_PBR_ROTATION_1)
+                            change.Scale[slot] = new[] { v.X, v.Y };
+                        else
+                            change.Offset[slot] = new[] { v.X, v.Y };
+                    }
+                    i++;
+                }
+                else
+                    return null;
+            }
+            return change;
+        }
+
+        private static bool IsFinite(float value)
+        {
+            return !float.IsNaN(value) && !float.IsInfinity(value);
+        }
+
+        /// <summary>A number of a <c>llSetGroundTexture</c> list: a float or an integer, finite.</summary>
+        private static bool TryGroundNumber(object value, out float number)
+        {
+            number = 0f;
+            if (value is int i)
+                number = i;
+            else if (value is float f)
+                number = f;
+            else
+                return false;
+            return IsFinite(number);
+        }
+
+        /// <summary>The asset of the texture or material of that name in the object's inventory, or the null id.</summary>
+        private UUID GroundTextureId(string name)
+        {
+            lock (m_host.TaskInventory)
+            {
+                foreach (TaskInventoryItem item in m_host.TaskInventory.Values)
+                {
+                    if (item.Name == name)
+                        return item.Type == (int)AssetType.Texture || item.Type == (int)AssetType.Material ? item.AssetID : UUID.Zero;
+                }
+            }
+            return UUID.Zero;
+        }
+        /// <summary>
+        /// Puts the parcel the object stands on up for sale, or takes it off (brief 123 item B2, batch S1-5; <b>SECURITY</b>: it puts someone's land on the market). The wiki's rules: the script is the parcel owner's and
+        /// the owner granted it <c>PERMISSION_PRIVILEGED_LAND_ACCESS</c> (only the object's owner can grant it, as with <c>PERMISSION_DEBIT</c>, and a group cannot, so a parcel a group owns is never sold by script);
+        /// <c>PARCEL_SALE_PRICE</c> must be above 0 unless <c>PARCEL_SALE_AGENT</c> names the one buyer; the answers are the <c>PARCEL_SALE_*</c> codes. Halcyon's: the listing is what the viewer's About Land makes
+        /// (<c>ParcelFlags.ForSale</c>, the price and the named buyer on the parcel, sent to the viewers over it) and <b>no money moves here</b>: it moves when someone buys, through the economy
+        /// (<c>Scene.ProcessParcelBuy</c>, as for a parcel the viewer listed), so a region with no economy module or whose product does not allow sales refuses a listing (<c>PARCEL_SALE_ERROR_NO_PERMISSIONS</c>) and still
+        /// clears one; a parcel in escrow (<c>AuctionID</c>) cannot be listed. <c>PARCEL_SALE_OBJECTS</c> TRUE is <c>PARCEL_SALE_ERROR_BAD_PARAMS</c> with a line to the owner: a purchase here moves the land and not
+        /// the objects on it, and a flag that promised them would be a lie to the buyer. No delay. The permission is checked before anything is said about the parameters.
+        /// </summary>
+        public int llSetParcelForSale(int ForSale, LSL_List Options)
+        {
+            SceneObjectPart root = m_host.ParentGroup.RootPart;
+            ILandObject parcel = World.LandChannel.GetLandObject((float)m_host.ParentGroup.AbsolutePosition.X, (float)m_host.ParentGroup.AbsolutePosition.Y);
+            if (parcel == null || parcel.landData == null)
+                return ScriptBaseClass.PARCEL_SALE_ERROR_NO_PARCEL;
+
+            // The script is the owner's own, the owner granted it the permission, and the owner owns the parcel (an avatar's, never a group's).
+            UUID invItemID = InventorySelf();
+            TaskInventoryItem item = null;
+            if (invItemID != UUID.Zero)
+            {
+                lock (m_host.TaskInventory)
+                    m_host.TaskInventory.TryGetValue(invItemID, out item);
+            }
+            UUID owner = root.OwnerID;
+            LandData land = parcel.landData;
+            if (item == null || owner == root.GroupID || item.OwnerID != owner || !CheckRuntimePerms(item, owner, ScriptBaseClass.PERMISSION_PRIVILEGED_LAND_ACCESS)
+                || land.IsGroupOwned || land.OwnerID != owner)
+                return ScriptBaseClass.PARCEL_SALE_ERROR_NO_PERMISSIONS;
+
+            LandData changed = land.Copy();
+            if (ForSale == 0)
+            {
+                changed.ClearSaleInfo();    // the price, the buyer and the sale flags: the options of an off-sale call are of no use
+                return ApplyParcelSale(parcel, changed);
+            }
+
+            if (land.AuctionID != 0)
+                return ScriptBaseClass.PARCEL_SALE_ERROR_IN_ESCROW;
+
+            // The options: [PARCEL_SALE_PRICE, integer, PARCEL_SALE_AGENT, key, PARCEL_SALE_OBJECTS, integer], each at most meant once, the last one given winning.
+            int price = 0;
+            UUID buyer = UUID.Zero;
+            bool withObjects = false;
+            object[] options = Options.Data;
+            if ((options.Length & 1) != 0)
+                return ScriptBaseClass.PARCEL_SALE_ERROR_BAD_PARAMS;
+            for (int i = 0; i < options.Length; i += 2)
+            {
+                if (!(options[i] is int))
+                    return ScriptBaseClass.PARCEL_SALE_ERROR_BAD_PARAMS;
+                switch ((int)options[i])
+                {
+                    case ScriptBaseClass.PARCEL_SALE_PRICE:
+                        if (!TryParcelSaleInt(options[i + 1], out price))
+                            return ScriptBaseClass.PARCEL_SALE_ERROR_BAD_PARAMS;
+                        break;
+                    case ScriptBaseClass.PARCEL_SALE_AGENT:
+                        if (!(options[i + 1] is string) || !UUID.TryParse((string)options[i + 1], out buyer))
+                            return ScriptBaseClass.PARCEL_SALE_ERROR_BAD_PARAMS;
+                        break;
+                    case ScriptBaseClass.PARCEL_SALE_OBJECTS:
+                        if (!TryParcelSaleInt(options[i + 1], out int objects))
+                            return ScriptBaseClass.PARCEL_SALE_ERROR_BAD_PARAMS;
+                        withObjects = objects != 0;
+                        break;
+                    default:
+                        return ScriptBaseClass.PARCEL_SALE_ERROR_BAD_PARAMS;
+                }
+            }
+
+            if (withObjects)
+            {
+                ScriptShoutError("llSetParcelForSale: a sale in this region transfers the land and not the objects on it, so PARCEL_SALE_OBJECTS cannot be TRUE");
+                return ScriptBaseClass.PARCEL_SALE_ERROR_BAD_PARAMS;
+            }
+
+            if (price < 0 || (price == 0 && buyer == UUID.Zero))
+                return ScriptBaseClass.PARCEL_SALE_ERROR_INVALID_PRICE;
+
+            // A listing no one could complete is refused: a purchase is charged by the economy and the region's product decides whether land is sold at all.
+            if (!World.RegionInfo.AllowSales || World.RegionInfo.AllowOwners == ProductRulesWho.OnlyEO || World.RequestModuleInterface<IMoneyModule>() == null)
+                return ScriptBaseClass.PARCEL_SALE_ERROR_NO_PERMISSIONS;
+
+            changed.SalePrice = price;
+            changed.AuthBuyerID = buyer;
+            changed.Flags = (changed.Flags | (uint)ParcelFlags.ForSale) & ~(uint)(ParcelFlags.SellParcelObjects | ParcelFlags.ForSaleObjects);
+            return ApplyParcelSale(parcel, changed);
+        }
+
+        private int ApplyParcelSale(ILandObject parcel, LandData changed)
+        {
+            World.LandChannel.UpdateLandObject(parcel.landData.LocalID, changed);
+            parcel.sendLandUpdateToAvatarsOverParcel();
+            return ScriptBaseClass.PARCEL_SALE_OK;
+        }
+
+        /// <summary>An integer option of <c>llSetParcelForSale</c>: an integer, or a float that is a whole number's neighbour (truncated, forgiving); anything else, a number no integer holds included, is no option.</summary>
+        private static bool TryParcelSaleInt(object value, out int result)
+        {
+            result = 0;
+            if (value is int i)
+            {
+                result = i;
+                return true;
+            }
+            double d;
+            if (value is float f)
+                d = f;
+            else
+                return false;
+            if (double.IsNaN(d) || d >= int.MaxValue || d <= int.MinValue)
+                return false;
+            result = (int)d;
+            return true;
+        }
+
+        /// <summary>
         /// The time the item came to this prim's inventory, as Second Life's <c>YYYY-MM-DDThh:mm:ssZ</c> (UTC, to the second). It is <see cref="TaskInventoryItem.AcquiredDate"/>, set when the item is added to a prim and
         /// kept by an edit, a recompile, a restart, a crossing and a copy (ADR scripting/0005). An item with no recorded time (stored before 10.1, or last saved by a region of 10.0.x) answers its creation date, the
         /// latest moment it can be said to have existed and a fixed one (a time that moved with each load would break a script that compares). A missing item is an error on the debug channel and an empty string
@@ -14454,7 +14747,8 @@ namespace Halcyon.Scripting
 
         public LSL_List llGetParcelDetails(LSL_Vector pos, LSL_List args)
         {
-            LandData land = World.GetLandData((float)pos.X, (float)pos.Y);
+            ILandObject parcel = World.LandChannel.GetLandObject((float)pos.X, (float)pos.Y);
+            LandData land = parcel == null ? null : parcel.landData;
             if (land == null)
             {
                 return new LSL_List(0);
@@ -14486,6 +14780,28 @@ namespace Halcyon.Scripting
                         break;
                     case ScriptBaseClass.PARCEL_DETAILS_SEE_AVATARS:
                         ret = ret.Append(1); // currently always true in InWorldz
+                        break;
+                    // The parcel's own fields (brief 123 item B2): nothing is stored for them, they are what the parcel already holds.
+                    case ScriptBaseClass.PARCEL_DETAILS_FLAGS:
+                        ret = ret.Append((int)land.Flags);
+                        break;
+                    case ScriptBaseClass.PARCEL_DETAILS_LANDING_POINT:
+                        ret = ret.Append(new LSL_Vector(land.UserLocation));
+                        break;
+                    case ScriptBaseClass.PARCEL_DETAILS_LANDING_LOOKAT:
+                        ret = ret.Append(new LSL_Vector(land.UserLookAt));
+                        break;
+                    case ScriptBaseClass.PARCEL_DETAILS_TP_ROUTING:
+                        ret = ret.Append((int)land.LandingType);   // 0 blocked, 1 landing point, 2 anywhere: Second Life's TP_ROUTING_* numbers
+                        break;
+                    case ScriptBaseClass.PARCEL_DETAILS_PRIM_CAPACITY:
+                        ret = ret.Append(parcel.getSimulatorMaxPrimCount(parcel));   // the owner's capacity across the region, as the viewer's parcel window shows it
+                        break;
+                    case ScriptBaseClass.PARCEL_DETAILS_PRIM_USED:
+                        ret = ret.Append(land.SimwidePrims);                          // and what the owner uses across it
+                        break;
+                    case ScriptBaseClass.PARCEL_DETAILS_SCRIPT_DANGER:
+                        ret = ret.Append(World.ScriptDanger(m_host.LocalId, new Vector3((float)pos.X, (float)pos.Y, (float)pos.Z)) ? 1 : 0);   // llScriptDanger's answer for this object at that place
                         break;
                     default:
                         ret = ret.Append(0);
