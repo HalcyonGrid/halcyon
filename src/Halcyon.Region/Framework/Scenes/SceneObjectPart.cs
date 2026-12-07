@@ -94,6 +94,7 @@ namespace Halcyon.Region.Framework.Scenes
         TELEPORT = 512,             // CHANGED_TELEPORT
         REGION_START = 1024,        // CHANGED_REGION_START, CHANGED_REGION_RESTART
         MEDIA = 2048,               // CHANGED_MEDIA
+        RENDER_MATERIAL = 4096,     // CHANGED_RENDER_MATERIAL
         ANIMATION = 16384,          // CHANGED_ANIMATION
     }
 
@@ -2712,6 +2713,27 @@ namespace Halcyon.Region.Framework.Scenes
                 ScheduleFullUpdate(PrimUpdateFlags.FindBest);   // the bit rides on the object update
         }
 
+        // VEHICLE_FLAG_BLOCK_INTERFERENCE: kept as VEHICLE_FLAG_CAMERA_DECOUPLED is (-1 until a script says, then 0 or 1), so an object with no physics body still answers.
+        private int m_vehicleBlockInterference = -1;
+
+        /// <summary>Whether this vehicle is not pushed (<c>llPushObject</c>) by an attachment worn by the avatar sitting on it: <c>VEHICLE_FLAG_BLOCK_INTERFERENCE</c>. Read on the root part.</summary>
+        public bool VehicleBlockInterference
+        {
+            get
+            {
+                int known = Volatile.Read(ref m_vehicleBlockInterference);
+                if (known >= 0)
+                    return known != 0;
+                JoltPrim physActor = PhysActor;
+                return physActor != null && physActor.VehicleBlockInterference;
+            }
+        }
+
+        private void SetVehicleBlockInterference(bool on)
+        {
+            Volatile.Write(ref m_vehicleBlockInterference, on ? 1 : 0);
+        }
+
         public Vector3 GetGeometricCenter()
         {
             JoltPrim physActor = PhysActor;
@@ -3898,7 +3920,10 @@ namespace Halcyon.Region.Framework.Scenes
         {
             // A vehicle type puts the vehicle's flags back to the type's own, which have no camera flag.
             if (m_parentGroup != null && this == m_parentGroup.RootPart)
+            {
                 SetVehicleCameraDecoupled(false);
+                SetVehicleBlockInterference(false);
+            }
             JoltPrim physActor = PhysActor;
             if (physActor != null)
             {
@@ -3937,6 +3962,8 @@ namespace Halcyon.Region.Framework.Scenes
         {
             if ((vehicleFlags & Physics.Manager.Vehicle.VehicleFlags.CameraDecoupled) != 0)
                 SetVehicleCameraDecoupled(true);
+            if ((vehicleFlags & Physics.Manager.Vehicle.VehicleFlags.BlockInterference) != 0)
+                SetVehicleBlockInterference(true);
             JoltPrim physActor = PhysActor;
             if (physActor != null)
             {
@@ -3948,6 +3975,8 @@ namespace Halcyon.Region.Framework.Scenes
         {
             if ((vehicleFlags & Physics.Manager.Vehicle.VehicleFlags.CameraDecoupled) != 0)
                 SetVehicleCameraDecoupled(false);
+            if ((vehicleFlags & Physics.Manager.Vehicle.VehicleFlags.BlockInterference) != 0)
+                SetVehicleBlockInterference(false);
             JoltPrim physActor = PhysActor;
             if (physActor != null)
             {

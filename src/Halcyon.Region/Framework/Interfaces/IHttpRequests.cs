@@ -38,7 +38,10 @@ namespace Halcyon.Region.Framework.Interfaces
         HTTP_VERIFY_CERT = 3,
         HTTP_VERBOSE_THROTTLE = 4,
         HTTP_CUSTOM_HEADER = 5,
-        HTTP_PRAGMA_NO_CACHE = 6
+        HTTP_PRAGMA_NO_CACHE = 6,
+        HTTP_USER_AGENT = 7,
+        HTTP_ACCEPT = 8,
+        HTTP_EXTENDED_ERROR = 9
     }
 
     public interface IHttpRequestModule
@@ -47,6 +50,13 @@ namespace Halcyon.Region.Framework.Interfaces
         float RequestQueueFreeSpacePercentage { get; }
 
         UUID StartHttpRequest(UUID sogId, uint localID, UUID itemID, string url, string[] parameters, Dictionary<string, string> headers, string body);
+
+        /// <summary>
+        /// A request the script engine found wrong before it could start one (an option with no value, an option that is not a number): the null key, or, when the list asks for <c>HTTP_EXTENDED_ERROR</c>,
+        /// a key and an <c>http_response</c> with status 472 and <paramref name="detail"/>.
+        /// </summary>
+        UUID FailHttpRequest(UUID sogId, uint localID, UUID itemID, string[] parameters, string detail);
+
         void StopHttpRequest(uint m_localID, UUID m_itemID);
         IServiceRequest GetNextCompletedRequest();
     }

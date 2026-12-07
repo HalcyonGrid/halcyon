@@ -4976,6 +4976,43 @@ namespace Halcyon.Region.Framework.Scenes
             m_isSelected = false;
         }
 
+        // OBJECT_SELECT_COUNT: which agents have which prims of this object selected. Runtime state of this scene, never stored or sent (a copy, a crossing or a reload starts with nobody).
+        private readonly Dictionary<UUID, HashSet<uint>> m_selectedBy = new Dictionary<UUID, HashSet<uint>>();
+
+        /// <summary>An agent selected (<paramref name="selected"/>) or deselected a prim of this object. An agent who selects a prim twice counts once, and one who deselects every prim he selected counts no more.</summary>
+        public void RecordSelection(UUID agentId, uint primLocalId, bool selected)
+        {
+            lock (m_selectedBy)
+            {
+                if (selected)
+                {
+                    if (!m_selectedBy.TryGetValue(agentId, out HashSet<uint> prims))
+                        m_selectedBy[agentId] = prims = new HashSet<uint>();
+                    prims.Add(primLocalId);
+                }
+                else if (m_selectedBy.TryGetValue(agentId, out HashSet<uint> prims))
+                {
+                    prims.Remove(primLocalId);
+                    if (prims.Count == 0)
+                        m_selectedBy.Remove(agentId);
+                }
+            }
+        }
+
+        /// <summary>
+        /// How many agents have any prim of this object selected: <c>OBJECT_SELECT_COUNT</c>. An agent for whom <paramref name="isHere"/> says no (it left the region, or became a child agent, without
+        /// deselecting) is not counted and is forgotten.
+        /// </summary>
+        public int CountSelectingAgents(Func<UUID, bool> isHere)
+        {
+            lock (m_selectedBy)
+            {
+                foreach (UUID gone in m_selectedBy.Keys.Where(id => !isHere(id)).ToList())
+                    m_selectedBy.Remove(gone);
+                return m_selectedBy.Count;
+            }
+        }
+
         public void BeginRotLookAt(Quaternion target, float strength, float damping)
         {
             JoltPrim physActor = RootPart.PhysActor;

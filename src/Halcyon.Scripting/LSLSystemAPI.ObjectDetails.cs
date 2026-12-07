@@ -15,9 +15,9 @@ using LSL_Vector = LibreMetaverse.Vector3;
 namespace Halcyon.Scripting
 {
     /// <summary>
-    /// The <c>OBJECT_*</c> details of <c>llGetObjectDetails</c> that handoff brief 105 batch S1-2 adds (docs/lsl-coverage.md): each is a read of what the region already holds. A detail Halcyon does
-    /// not hold yet (<c>OBJECT_LOCKED</c>, <c>OBJECT_SELECT_COUNT</c>, <c>OBJECT_ATTACHED_SLOTS_AVAILABLE</c>) is not answered, so asking for one gives <c>OBJECT_UNKNOWN_DETAIL</c> (-1), as the wiki
-    /// says an unsupported integer does.
+    /// The <c>OBJECT_*</c> details of <c>llGetObjectDetails</c> that handoff brief 105 batch S1-2 adds (docs/lsl-coverage.md): each is a read of what the region already holds, and brief 123 item B1 adds
+    /// <c>OBJECT_LOCKED</c> and <c>OBJECT_SELECT_COUNT</c>. A detail Halcyon does not hold (<c>OBJECT_ATTACHED_SLOTS_AVAILABLE</c>: the region sets no limit on attachments) is not answered, so asking for
+    /// one gives <c>OBJECT_UNKNOWN_DETAIL</c> (-1), as the wiki says an unsupported integer does.
     /// </summary>
     public partial class LSLSystemAPI
     {
@@ -125,6 +125,17 @@ namespace Halcyon.Scripting
                 case ScriptBaseClass.OBJECT_VOLUME_DETECT:
                     ret.Add((group.RootPart ?? part).VolumeDetectActive ? 1 : 0);
                     return true;
+                case ScriptBaseClass.OBJECT_LOCKED:
+                    // The viewer's Locked check box takes the owner's move and modify bits off the root prim, and the permission checks read it back as "neither bit is on" (PermissionsModule): the object's, whichever prim is asked about.
+                    ret.Add(((group.RootPart ?? part).OwnerMask & ((uint)PermissionMask.Move | (uint)PermissionMask.Modify)) == 0 ? 1 : 0);
+                    return true;
+                case ScriptBaseClass.OBJECT_SELECT_COUNT:
+                    ret.Add(group.CountSelectingAgents(id =>
+                    {
+                        ScenePresence agent = World.GetScenePresence(id);
+                        return agent != null && !agent.IsChildAgent && !agent.IsDeleted;
+                    }));
+                    return true;
                 case ScriptBaseClass.OBJECT_REZZER_KEY:
                     ret.Add(new LSL_Key(group.RezzerId));   // the group's, whichever prim is asked about: the null key when it was never recorded (docs/lsl-coverage.md, batch S1-4)
                     return true;
@@ -157,7 +168,9 @@ namespace Halcyon.Scripting
                 case ScriptBaseClass.OBJECT_TEMP_ATTACHED:
                 case ScriptBaseClass.OBJECT_LINK_NUMBER:
                 case ScriptBaseClass.OBJECT_VOLUME_DETECT:
-                    ret.Add(0);
+                case ScriptBaseClass.OBJECT_LOCKED:
+                case ScriptBaseClass.OBJECT_SELECT_COUNT:
+                    ret.Add(0);   // an avatar is not an object that is locked or selected (the wiki says 0 for the count; the lock is not stated for an avatar: listed for the check request)
                     return true;
                 case ScriptBaseClass.OBJECT_GROUP_TAG:
                     ret.Add(av.Grouptitle ?? string.Empty);

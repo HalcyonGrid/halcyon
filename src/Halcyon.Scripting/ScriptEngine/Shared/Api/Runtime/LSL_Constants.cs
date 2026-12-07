@@ -89,6 +89,10 @@ namespace Halcyon.Scripting.Shared.ScriptBase
         public const int AGENT_FLYING = 1;
         public const int AGENT_ATTACHMENTS = 2;
         public const int AGENT_SCRIPTED = 4;
+        public const int AGENT_AUTOPILOT = 8192;
+        public const int AGENT_AUTOMATED = 16384;
+        public const int AGENT_BY_LEGACY_NAME = 1;
+        public const int AGENT_BY_USERNAME = 16;
         public const int AGENT_MOUSELOOK = 8;
         public const int AGENT_SITTING = 16;
         public const int AGENT_ON_OBJECT = 32;
@@ -197,6 +201,7 @@ namespace Halcyon.Scripting.Shared.ScriptBase
         public const int VEHICLE_FLAG_MOUSELOOK_STEER = 128;
         public const int VEHICLE_FLAG_MOUSELOOK_BANK = 256;
         public const int VEHICLE_FLAG_CAMERA_DECOUPLED = 512;
+        public const int VEHICLE_FLAG_BLOCK_INTERFERENCE = 1024;
 
         public const int INVENTORY_ALL = -1;
         public const int INVENTORY_NONE = -1;
@@ -343,6 +348,7 @@ namespace Halcyon.Scripting.Shared.ScriptBase
         public const int CHANGED_REGION_RESTART = 1024;
         public const int CHANGED_MEDIA = 2048;
         public const int CHANGED_ANIMATION = 16384;
+        public const int CHANGED_RENDER_MATERIAL = 4096;
         public const int TYPE_INVALID = 0;
         public const int TYPE_INTEGER = 1;
         public const int TYPE_FLOAT = 2;
@@ -360,6 +366,10 @@ namespace Halcyon.Scripting.Shared.ScriptBase
         public const int HTTP_METHOD = 0;
         public const int HTTP_MIMETYPE = 1;
         public const int HTTP_BODY_MAXLENGTH = 2;
+        public const int HTTP_USER_AGENT = 7;
+        public const int HTTP_ACCEPT = 8;
+        public const int HTTP_EXTENDED_ERROR = 9;
+        public const int HTTP_BODY_TRUNCATED = 0;
         public const int HTTP_VERIFY_CERT = 3;
 
         public const int PRIM_MATERIAL = 2;
@@ -511,6 +521,10 @@ namespace Halcyon.Scripting.Shared.ScriptBase
         public const int PRIM_SCULPT_TYPE_CYLINDER = 4;
         public const int PRIM_SCULPT_FLAG_INVERT = 64;
         public const int PRIM_SCULPT_FLAG_MIRROR = 128;
+        public const int PRIM_SCULPT_TYPE_MESH = 5;
+        public const int PRIM_SCULPT_TYPE_MASK = 7;
+        public const int PRIM_SCULPT_FLAG_ANIMESH = 32;
+        public const int PRIM_PROJECTOR = 42;
 
         public const int PRIM_PHYSICS_SHAPE_PRIM = 0;
         public const int PRIM_PHYSICS_SHAPE_NONE = 1;
@@ -526,6 +540,7 @@ namespace Halcyon.Scripting.Shared.ScriptBase
         public const int MASK_GROUP = 2;
         public const int MASK_EVERYONE = 3;
         public const int MASK_NEXT = 4;
+        public const int MASK_COMBINED = 16;
 
         public const int PERM_TRANSFER = 8192;
         public const int PERM_MODIFY = 16384;
@@ -686,6 +701,8 @@ namespace Halcyon.Scripting.Shared.ScriptBase
         public const int OBJECT_PERMS = 53;
         public const int OBJECT_PERMS_COMBINED = 54;
         public const int OBJECT_VOLUME_DETECT = 56;
+        public const int OBJECT_SELECT_COUNT = 37;
+        public const int OBJECT_LOCKED = 55;
         public const int OBJECT_UNKNOWN_DETAIL = -1;
         public const int IW_OBJECT_SCRIPT_MEMORY_USED = 10001;
 

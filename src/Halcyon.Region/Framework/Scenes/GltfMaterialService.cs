@@ -482,6 +482,9 @@ namespace Halcyon.Region.Framework.Scenes
                 part.ScheduleFullUpdate(PrimUpdateFlags.ExtraData);
             if (overridesChanged)
                 m_queue.Mark(part);
+            // CHANGED_RENDER_MATERIAL: the face's material id or its override changed (the wiki), whoever changed it: a script or a viewer's edit.
+            if (materialsChanged || overridesChanged)
+                part.TriggerScriptChangedEvent(Changed.RENDER_MATERIAL);
         }
     }
 }

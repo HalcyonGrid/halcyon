@@ -2383,8 +2383,8 @@ namespace Halcyon.Region.Framework.Scenes
 
         #region Click-to-walk
 
-        /// <summary>Whether a click-to-walk is under way (for tests and diagnostics).</summary>
-        internal bool AutoWalkActive
+        /// <summary>Whether a click-to-walk is under way: <c>AGENT_AUTOPILOT</c> of <c>llGetAgentInfo</c>.</summary>
+        public bool AutoWalkActive
         {
             get { lock (m_autoWalkLock) return m_autoWalk != null; }
         }

@@ -122,9 +122,10 @@ namespace Halcyon.Testing
             throw new System.NotImplementedException();
         }
 
+        /// <summary>A script whose queue is empty: nothing makes llHTTPRequest sleep.</summary>
         public float GetEventQueueFreeSpacePercentage(UUID itemID)
         {
-            throw new System.NotImplementedException();
+            return 1.0f;
         }
 
         public void SetTimerEvent(uint localID, UUID itemID, float sec)

@@ -6048,6 +6048,20 @@ namespace Halcyon.Scripting
             ScriptSleep(DELAY);
         }
 
+        /// <summary>
+        /// Whether <c>VEHICLE_FLAG_BLOCK_INTERFERENCE</c> stops this push: the pusher is an attachment, its wearer sits on the target's object, and that object's root has the flag. Nothing else is blocked.
+        /// </summary>
+        internal bool PushBlockedByVehicle(SceneObjectPart pusher, SceneObjectPart target)
+        {
+            SceneObjectGroup vehicle = target?.ParentGroup;
+            if (pusher == null || vehicle == null || vehicle.RootPart == null || !vehicle.RootPart.VehicleBlockInterference)
+                return false;
+            if (pusher.ParentGroup == null || !pusher.ParentGroup.IsAttachment)
+                return false;
+            SceneObjectPart seat = World.GetScenePresence(pusher.OwnerID)?.GetSitTargetPart();
+            return seat != null && seat.ParentGroup == vehicle;
+        }
+
         public void llPushObject(string target, LSL_Vector impulse, LSL_Vector ang_impulse, int local)
         {
             bool pushrestricted = World.RegionInfo.RegionSettings.RestrictPushing;
@@ -6102,6 +6116,10 @@ namespace Halcyon.Scripting
 
                 // Object not pushable.  Not an attachment and has no physics component
                 if (!pusheeob.ParentGroup.IsAttachment && pusheeob.PhysActor == null)
+                    return;
+
+                // VEHICLE_FLAG_BLOCK_INTERFERENCE: the vehicle is not pushed by what its rider wears.
+                if (PushBlockedByVehicle(m_host, pusheeob))
                     return;
 
                 PusheePos = pusheeob.AbsolutePosition;
@@ -7251,6 +7269,18 @@ namespace Halcyon.Scripting
                 flags |= ScriptBaseClass.AGENT_ATTACHMENTS;
                 if (agent.HasScriptedAttachments())
                     flags |= ScriptBaseClass.AGENT_SCRIPTED;
+            }
+
+            // The agent is one of Halcyon's own bots: the only "scripted agent" the region knows (brief 123 item B1).
+            if (agent.IsBot)
+            {
+                flags |= ScriptBaseClass.AGENT_AUTOMATED;
+            }
+
+            // A click-to-walk ("Go here") is under way: the region's own autopilot.
+            if (agent.AutoWalkActive)
+            {
+                flags |= ScriptBaseClass.AGENT_AUTOPILOT;
             }
 
             if ((agent.AgentControlFlags & (uint)AgentManager.ControlFlags.AGENT_CONTROL_AWAY) != 0)
@@ -10101,6 +10131,32 @@ namespace Halcyon.Scripting
                         }
                         break;
 
+                    case ScriptBaseClass.PRIM_PROJECTOR:
+                        // [PRIM_PROJECTOR, string texture, float fov, float focus, float ambiance]: the projection the IW_PRIM_PROJECTOR rules keep, without the switch. A texture turns it on and the null key turns it off
+                        // (the wiki allows the null key), keeping the three numbers; an incomplete rule sets nothing.
+                        if (remain < 4)
+                            return;
+                        UUID projectionTexture = KeyOrName(rules.Data[idx++].ToString());
+                        float projectionFov = rules.GetLSLFloatItem(idx++);
+                        float projectionFocus = rules.GetLSLFloatItem(idx++);
+                        float projectionAmbiance = rules.GetLSLFloatItem(idx++);
+                        foreach (var o in links)
+                        {
+                            if (o is SceneObjectPart)
+                            {
+                                var part = o as SceneObjectPart;
+                                PrimitiveBaseShape shape = part.Shape;
+                                shape.ProjectionEntry = projectionTexture != UUID.Zero;
+                                shape.ProjectionTextureUUID = projectionTexture;
+                                shape.ProjectionFOV = projectionFov;
+                                shape.ProjectionFocus = projectionFocus;
+                                shape.ProjectionAmbiance = projectionAmbiance;
+                                part.ParentGroup.HasGroupChanged = true;
+                                part.ScheduleFullUpdate(PrimUpdateFlags.FindBest);
+                            }
+                        }
+                        break;
+
                     case ScriptBaseClass.IW_PRIM_PROJECTOR_ENABLED:
                         if (remain < 1)
                             return;
@@ -11001,6 +11057,12 @@ namespace Halcyon.Scripting
                     res.Add((float)0.0f);
                     res.Add(new LSL_Vector(Vector3.Zero));
                     break;
+                case ScriptBaseClass.PRIM_PROJECTOR:
+                    res.Add(UUID.Zero.ToString());   // no projector: the null key, then the three numbers at nothing
+                    res.Add((float)0.0f);
+                    res.Add((float)0.0f);
+                    res.Add((float)0.0f);
+                    break;
 
                 // These all expect a single parameter in the params list:
                 case (int)ScriptBaseClass.PRIM_TEXTURE:
@@ -11241,7 +11303,8 @@ namespace Halcyon.Scripting
 
                                     case ScriptBaseClass.PRIM_TYPE_SCULPT:
                                         res.Add(ConditionalTextureNameOrUUID(part, Shape.SculptTexture));
-                                        res.Add((int)(Shape.SculptType));
+                                        // PRIM_SCULPT_FLAG_ANIMESH is read-only (the wiki): set in the answer for a prim that is an animated mesh. It is kept apart from the sculpt type byte (the viewer's extended mesh flags).
+                                        res.Add((int)(Shape.SculptType) | (Shape.AnimatedMeshEnabled ? ScriptBaseClass.PRIM_SCULPT_FLAG_ANIMESH : 0));
                                         break;
 
                                     case ScriptBaseClass.PRIM_TYPE_RING:
@@ -11557,6 +11620,24 @@ namespace Halcyon.Scripting
                                 else
                                     res.Add((int)(0));
                                 res.Add(ConditionalTextureNameOrUUID(part, shape.ProjectionTextureUUID));
+                                res.Add((float)(shape.ProjectionFOV));
+                                res.Add((float)(shape.ProjectionFocus));
+                                res.Add((float)(shape.ProjectionAmbiance));
+                            }
+                        }
+                        break;
+
+                    case ScriptBaseClass.PRIM_PROJECTOR:
+                        foreach (object o in parts)
+                        {
+                            if (o is ScenePresence)
+                                GetAvatarAsPrimParam(o as ScenePresence, ref res, code);
+                            else
+                            {
+                                SceneObjectPart part = o as SceneObjectPart;
+                                PrimitiveBaseShape shape = part.Shape;
+                                // a prim that is not a projector has the null key (the wiki)
+                                res.Add(shape.ProjectionEntry ? ConditionalTextureNameOrUUID(part, shape.ProjectionTextureUUID) : UUID.Zero.ToString());
                                 res.Add((float)(shape.ProjectionFOV));
                                 res.Add((float)(shape.ProjectionFocus));
                                 res.Add((float)(shape.ProjectionAmbiance));
@@ -12757,6 +12838,15 @@ namespace Halcyon.Scripting
         public int llGetObjectPermMask(int mask)
         {
             int permmask = 0;
+
+            // MASK_COMBINED is a modifier of one of the five masks (the wiki): the object's mask with its contents, which is what OBJECT_PERMS_COMBINED reads.
+            if ((mask & ScriptBaseClass.MASK_COMBINED) != 0)
+            {
+                int which = mask & ~ScriptBaseClass.MASK_COMBINED;
+                if (which >= ScriptBaseClass.MASK_BASE && which <= ScriptBaseClass.MASK_NEXT && m_host.ParentGroup != null)
+                    return CombinedPermissions(m_host.ParentGroup)[which];
+                return 0;
+            }
 
             if (mask == ScriptBaseClass.MASK_BASE)//0
             {
@@ -14022,7 +14112,7 @@ namespace Halcyon.Scripting
                 if (i >= parameters.Length)
                 {
                     ScriptShoutError("Invalid number of parameters in options list for llHTTPRequest.");
-                    return UUID.Zero.ToString();
+                    return FailedHttpRequest(httpScriptMod, parameters, "an option has no value");
                 }
                 string arg2 = parameters.GetLSLStringItem(i);
                 param[i++] = arg2;
@@ -14033,7 +14123,7 @@ namespace Halcyon.Scripting
                 if (!Int32.TryParse(arg1, out option))
                 {
                     ScriptShoutError("Invalid flag passed in parameters list of llHTTPRequest.");
-                    return UUID.Zero.ToString();
+                    return FailedHttpRequest(httpScriptMod, parameters, "an option is not a number");
                 }
 
                 switch (option)
@@ -14043,7 +14133,7 @@ namespace Halcyon.Scripting
                         if (i >= parameters.Length)
                         {
                             ScriptShoutError("Invalid number of parameters in the HTTP_CUSTOM_HEADER options for llHTTPRequest.");
-                            return UUID.Zero.ToString();
+                            return FailedHttpRequest(httpScriptMod, parameters, "HTTP_CUSTOM_HEADER has no value");
                         }
                         string arg3 = parameters.GetLSLStringItem(i);
                         param[i++] = arg3;
@@ -14090,6 +14180,15 @@ namespace Halcyon.Scripting
             if (reqId == UUID.Zero) ScriptSleep(ERROR_DELAY);
 
             return reqId.ToString();
+        }
+
+        /// <summary>A request llHTTPRequest found wrong before the module saw it: the null key, or with HTTP_EXTENDED_ERROR a key whose http_response says what was wrong (status 472).</summary>
+        private string FailedHttpRequest(IHttpRequestModule module, LSL_List parameters, string detail)
+        {
+            string[] all = new string[parameters.Length];
+            for (int k = 0; k < all.Length; k++)
+                all[k] = parameters.GetLSLStringItem(k);
+            return module.FailHttpRequest(m_host.ParentGroup.UUID, m_localID, m_itemID, all, detail).ToString();
         }
 
         /// <summary>The user agent an llHTTPRequest announces when <c>[Network] user_agent</c> is not set.</summary>

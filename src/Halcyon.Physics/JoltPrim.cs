@@ -4100,6 +4100,16 @@ namespace Halcyon.Physics
             }
         }
 
+        /// <summary>Whether the vehicle's flags (stored with the body) hold <c>VEHICLE_FLAG_BLOCK_INTERFERENCE</c>: the region's push check reads it, the physics does nothing with it.</summary>
+        public bool VehicleBlockInterference
+        {
+            get
+            {
+                Vehicle.VehicleProperties vehicle = _properties?.VehicleProps;
+                return vehicle != null && (vehicle.Flags & VehicleFlags.BlockInterference) != 0;
+            }
+        }
+
         public void SetVehicleFlags(VehicleFlags flags)
         {
             _scene.QueueCommand(

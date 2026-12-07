@@ -71,6 +71,10 @@ namespace Halcyon.Scripting.Tests
                     return id;
                 }
             }
+            public UUID FailHttpRequest(UUID sogId, uint localID, UUID itemID, string[] parameters, string detail)
+            {
+                return UUID.Zero;
+            }
             public void StopHttpRequest(uint localID, UUID itemID)
             {
                 lock (Stopped)

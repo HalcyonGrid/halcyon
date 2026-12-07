@@ -77,6 +77,10 @@ namespace Halcyon.Phlox.Compiler
             {"AGENT_CROUCHING", new ConstantSymbol("AGENT_CROUCHING", SymbolTable.INT, "1024")},
             {"AGENT_BUSY", new ConstantSymbol("AGENT_BUSY", SymbolTable.INT, "2048")},
             {"AGENT_ALWAYS_RUN", new ConstantSymbol("AGENT_ALWAYS_RUN", SymbolTable.INT, "4096")},
+            {"AGENT_AUTOPILOT", new ConstantSymbol("AGENT_AUTOPILOT", SymbolTable.INT, "8192")},   // llGetAgentInfo: a click-to-walk is under way (brief 123 item B1)
+            {"AGENT_AUTOMATED", new ConstantSymbol("AGENT_AUTOMATED", SymbolTable.INT, "16384")},   // llGetAgentInfo: the avatar is one of Halcyon's bots
+            {"AGENT_BY_LEGACY_NAME", new ConstantSymbol("AGENT_BY_LEGACY_NAME", SymbolTable.INT, "1")},   // the sensor type AGENT under its other name: the filter is the "First Last" name
+            {"AGENT_BY_USERNAME", new ConstantSymbol("AGENT_BY_USERNAME", SymbolTable.INT, "16")},   // the sensor type whose name filter is the account's username, "first.last"
 
 			{"PSYS_PART_FLAGS", new ConstantSymbol("PSYS_PART_FLAGS", SymbolTable.INT, "0")},
 			{"PSYS_PART_BOUNCE_MASK", new ConstantSymbol("PSYS_PART_BOUNCE_MASK", SymbolTable.INT, "4")},
@@ -177,6 +181,7 @@ namespace Halcyon.Phlox.Compiler
             {"VEHICLE_FLAG_MOUSELOOK_STEER", new ConstantSymbol("VEHICLE_FLAG_MOUSELOOK_STEER", SymbolTable.INT, "128")},
             {"VEHICLE_FLAG_MOUSELOOK_BANK", new ConstantSymbol("VEHICLE_FLAG_MOUSELOOK_BANK", SymbolTable.INT, "256")},
             {"VEHICLE_FLAG_CAMERA_DECOUPLED", new ConstantSymbol("VEHICLE_FLAG_CAMERA_DECOUPLED", SymbolTable.INT, "512")},
+            {"VEHICLE_FLAG_BLOCK_INTERFERENCE", new ConstantSymbol("VEHICLE_FLAG_BLOCK_INTERFERENCE", SymbolTable.INT, "1024")},
             {"VEHICLE_FLAG_REACT_TO_CURRENTS", new ConstantSymbol("VEHICLE_FLAG_REACT_TO_CURRENTS", SymbolTable.INT, "65536")}, // 0x10000
             {"VEHICLE_FLAG_REACT_TO_WIND", new ConstantSymbol("VEHICLE_FLAG_REACT_TO_WIND", SymbolTable.INT, "131072")},        // 0x20000
             {"VEHICLE_FLAG_LIMIT_MOTOR_DOWN", new ConstantSymbol("VEHICLE_FLAG_LIMIT_MOTOR_DOWN", SymbolTable.INT, "262144")},  // 0x40000
@@ -325,6 +330,7 @@ namespace Halcyon.Phlox.Compiler
             {"CHANGED_REGION_RESTART", new ConstantSymbol("CHANGED_REGION_RESTART", SymbolTable.INT, "1024")},
             {"CHANGED_MEDIA", new ConstantSymbol("CHANGED_MEDIA", SymbolTable.INT, "2048")},
             {"CHANGED_ANIMATION", new ConstantSymbol("CHANGED_ANIMATION", SymbolTable.INT, "16384")},   // see https://jira.secondlife.com/browse/SVC-408 and comments
+            {"CHANGED_RENDER_MATERIAL", new ConstantSymbol("CHANGED_RENDER_MATERIAL", SymbolTable.INT, "4096")},   // a face's render material or its override changed (brief 123 item B1)
             {"TYPE_INVALID", new ConstantSymbol("TYPE_INVALID", SymbolTable.INT, "0")},
             {"TYPE_INTEGER", new ConstantSymbol("TYPE_INTEGER", SymbolTable.INT, "1")},
             {"TYPE_FLOAT", new ConstantSymbol("TYPE_FLOAT", SymbolTable.INT, "2")},
@@ -342,6 +348,10 @@ namespace Halcyon.Phlox.Compiler
             {"HTTP_VERBOSE_THROTTLE", new ConstantSymbol("HTTP_VERBOSE_THROTTLE", SymbolTable.INT, "4")},
             {"HTTP_CUSTOM_HEADER", new ConstantSymbol("HTTP_CUSTOM_HEADER", SymbolTable.INT, "5")},
             {"HTTP_PRAGMA_NO_CACHE", new ConstantSymbol("HTTP_PRAGMA_NO_CACHE", SymbolTable.INT, "6")},
+            {"HTTP_USER_AGENT", new ConstantSymbol("HTTP_USER_AGENT", SymbolTable.INT, "7")},   // llHTTPRequest: text added to the agent the region sends (brief 123 item B1)
+            {"HTTP_ACCEPT", new ConstantSymbol("HTTP_ACCEPT", SymbolTable.INT, "8")},   // llHTTPRequest: a media type the script takes, given as often as needed
+            {"HTTP_EXTENDED_ERROR", new ConstantSymbol("HTTP_EXTENDED_ERROR", SymbolTable.INT, "9")},   // llHTTPRequest: a request that fails to start is answered by an http_response with a status and a JSON body
+            {"HTTP_BODY_TRUNCATED", new ConstantSymbol("HTTP_BODY_TRUNCATED", SymbolTable.INT, "0")},   // the key of the http_response metadata that says where a body was cut
             {"CONTENT_TYPE_TEXT", new ConstantSymbol("CONTENT_TYPE_TEXT", SymbolTable.INT, "0")},
             {"CONTENT_TYPE_HTML", new ConstantSymbol("CONTENT_TYPE_HTML", SymbolTable.INT, "1")},
             {"CONTENT_TYPE_XML", new ConstantSymbol("CONTENT_TYPE_XML", SymbolTable.INT, "2")},
@@ -403,6 +413,7 @@ namespace Halcyon.Phlox.Compiler
             // The collision sound of a prim: [ PRIM_COLLISION_SOUND, string sound, float volume ] (the sound and volume llCollisionSound sets), brief 105 batch S1-1.
             {"PRIM_COLLISION_SOUND", new ConstantSymbol("PRIM_COLLISION_SOUND", SymbolTable.INT, "53")},
             {"PRIM_CLICK_ACTION", new ConstantSymbol("PRIM_CLICK_ACTION", SymbolTable.INT, "43")},   // [PRIM_CLICK_ACTION, integer action] (brief 105 batch S1-2)
+            {"PRIM_PROJECTOR", new ConstantSymbol("PRIM_PROJECTOR", SymbolTable.INT, "42")},   // [PRIM_PROJECTOR, string texture, float fov, float focus, float ambiance] (brief 123 item B1)
             // The flags of llLinkPlaySound (the LSL values: the flags a viewer is sent are not these).
             {"SOUND_PLAY", new ConstantSymbol("SOUND_PLAY", SymbolTable.INT, "0")},
             {"SOUND_LOOP", new ConstantSymbol("SOUND_LOOP", SymbolTable.INT, "1")},
@@ -484,6 +495,9 @@ namespace Halcyon.Phlox.Compiler
             {"PRIM_SCULPT_TYPE_CYLINDER", new ConstantSymbol("PRIM_SCULPT_TYPE_CYLINDER", SymbolTable.INT, "4")},
             {"PRIM_SCULPT_FLAG_INVERT", new ConstantSymbol("PRIM_SCULPT_FLAG_INVERT", SymbolTable.INT, "64")},
             {"PRIM_SCULPT_FLAG_MIRROR", new ConstantSymbol("PRIM_SCULPT_FLAG_MIRROR", SymbolTable.INT, "128")},
+            {"PRIM_SCULPT_TYPE_MESH", new ConstantSymbol("PRIM_SCULPT_TYPE_MESH", SymbolTable.INT, "5")},   // what a read of a mesh prim's sculpt type says
+            {"PRIM_SCULPT_TYPE_MASK", new ConstantSymbol("PRIM_SCULPT_TYPE_MASK", SymbolTable.INT, "7")},   // type & PRIM_SCULPT_TYPE_MASK is the type, without the flags
+            {"PRIM_SCULPT_FLAG_ANIMESH", new ConstantSymbol("PRIM_SCULPT_FLAG_ANIMESH", SymbolTable.INT, "32")},   // read-only: set in a read of the type of an animated mesh
 
             {"PRIM_ALPHA_MODE_NONE", new ConstantSymbol("PRIM_ALPHA_MODE_NONE", SymbolTable.INT, "0")},
             {"PRIM_ALPHA_MODE_BLEND", new ConstantSymbol("PRIM_ALPHA_MODE_BLEND", SymbolTable.INT, "1")},
@@ -495,6 +509,7 @@ namespace Halcyon.Phlox.Compiler
             {"MASK_GROUP", new ConstantSymbol("MASK_GROUP", SymbolTable.INT, "2")},
             {"MASK_EVERYONE", new ConstantSymbol("MASK_EVERYONE", SymbolTable.INT, "3")},
             {"MASK_NEXT", new ConstantSymbol("MASK_NEXT", SymbolTable.INT, "4")},
+            {"MASK_COMBINED", new ConstantSymbol("MASK_COMBINED", SymbolTable.INT, "16")},   // with a MASK_*: the object's mask combined with its contents
             {"PERM_TRANSFER", new ConstantSymbol("PERM_TRANSFER", SymbolTable.INT, "8192")},
             {"PERM_MODIFY", new ConstantSymbol("PERM_MODIFY", SymbolTable.INT, "16384")},
             {"PERM_COPY", new ConstantSymbol("PERM_COPY", SymbolTable.INT, "32768")},
@@ -644,6 +659,8 @@ namespace Halcyon.Phlox.Compiler
             {"OBJECT_PERMS", new ConstantSymbol("OBJECT_PERMS", SymbolTable.INT, "53")},
             {"OBJECT_PERMS_COMBINED", new ConstantSymbol("OBJECT_PERMS_COMBINED", SymbolTable.INT, "54")},
             {"OBJECT_VOLUME_DETECT", new ConstantSymbol("OBJECT_VOLUME_DETECT", SymbolTable.INT, "56")},
+            {"OBJECT_SELECT_COUNT", new ConstantSymbol("OBJECT_SELECT_COUNT", SymbolTable.INT, "37")},   // llGetObjectDetails: the agents selecting any prim of the object (brief 123 item B1)
+            {"OBJECT_LOCKED", new ConstantSymbol("OBJECT_LOCKED", SymbolTable.INT, "55")},   // llGetObjectDetails: whether the object is locked
             {"OBJECT_UNKNOWN_DETAIL", new ConstantSymbol("OBJECT_UNKNOWN_DETAIL", SymbolTable.INT, "-1")},
             {"IW_OBJECT_SCRIPT_MEMORY_USED", new ConstantSymbol("IW_OBJECT_SCRIPT_MEMORY_USED", SymbolTable.INT, "10001") },
 

@@ -102,6 +102,12 @@ namespace Halcyon.Region.CoreModules.Scripting.HttpRequest
         }
 
 
+        /// <summary>The media ranges of <c>HTTP_ACCEPT</c>; when there are any, a response of another content type is a 415. Empty: any type is passed back.</summary>
+        public List<string> AcceptTypes = new List<string>();
+
+        /// <summary>Where the body was cut, in bytes, when the server sent more than <see cref="HttpBodyMaxLength"/>: the value of <c>HTTP_BODY_TRUNCATED</c> in the metadata of <c>http_response</c>. Null when the body is whole.</summary>
+        public int? TruncatedAt;
+
         public HttpWebRequest Request;
         public string ResponseBody;
         public List<string> ResponseMetadata;
@@ -112,6 +118,21 @@ namespace Halcyon.Region.CoreModules.Scripting.HttpRequest
         public ulong RequestDuration {get; set;}
 
         public bool IsLowPriority { get; set; }
+
+        /// <summary>A request that did not start and is answered at once, with the status and the problem-details body of <c>HTTP_EXTENDED_ERROR</c>.</summary>
+        public static HttpRequestObject Failed(UUID reqId, UUID sogId, uint localId, UUID itemId, HttpFailure failure)
+        {
+            return new HttpRequestObject
+            {
+                ReqID = reqId,
+                SogID = sogId,
+                LocalID = localId,
+                ItemID = itemId,
+                Status = failure.Status,
+                ResponseBody = HttpRequestOptions.ProblemDetails(failure),
+                _finished = true,
+            };
+        }
 
         public void Process()
         {
@@ -273,21 +294,39 @@ namespace Halcyon.Region.CoreModules.Scripting.HttpRequest
                 response = (HttpWebResponse)Request.GetResponse();
                 Status = (int)response.StatusCode;
 
+                if (AcceptTypes.Count > 0 && !HttpRequestOptions.AcceptsContentType(AcceptTypes, response.ContentType))
+                {
+                    // The script said what it takes (HTTP_ACCEPT), and the server's answer is not that: it is not passed back.
+                    Status = 415;
+                    ResponseBody = "Unsupported or unknown Content-Type.";
+                }
+                else
                 using (Stream responseStream = response.GetResponseStream())
                 {
                     int readSoFar = 0;
                     int count = 0;
-                    byte[] buf = new byte[HttpBodyMaxLength];
+                    // One byte more than the limit, to tell a body that is exactly the limit from one that is longer.
+                    byte[] buf = new byte[HttpBodyMaxLength + 1];
 
                     do
                     {
-                        count = responseStream.Read(buf, readSoFar, HttpBodyMaxLength - readSoFar);
+                        count = responseStream.Read(buf, readSoFar, buf.Length - readSoFar);
                         if (count > 0) readSoFar += count;
                     }
-                    while (count > 0 && readSoFar < HttpBodyMaxLength);
+                    while (count > 0 && readSoFar < buf.Length);
 
-                    // translate from bytes to ASCII text
-                    ResponseBody = Encoding.UTF8.GetString(buf, 0, readSoFar);
+                    int keep = readSoFar;
+                    if (readSoFar > HttpBodyMaxLength)
+                    {
+                        // Cut at the limit, but not inside a character: back up to the start of the one the limit falls in (a continuation byte is 10xxxxxx), so the text ends whole.
+                        keep = HttpBodyMaxLength;
+                        while (keep > 0 && (buf[keep] & 0xC0) == 0x80)
+                            keep--;
+                        TruncatedAt = keep;
+                    }
+
+                    // The bytes are UTF-8 text.
+                    ResponseBody = Encoding.UTF8.GetString(buf, 0, keep);
                 }
             }
             catch (WebException e)

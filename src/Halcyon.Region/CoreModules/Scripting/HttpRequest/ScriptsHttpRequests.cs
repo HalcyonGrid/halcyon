@@ -261,109 +261,35 @@ namespace Halcyon.Region.CoreModules.Scripting.HttpRequest
             }
         }
 
-        // Called only from HTTP_CUSTOM_HEADER.
-        private bool ScriptCanChangeHeader(string key)
-        {
-            string targetKey = key.ToLowerInvariant();
-
-            // Content-type must be set via HTTP_MIMETYPE
-            if (targetKey == "content-type")
-                return false;
-
-            // These are reserved for internal use only.
-            // if (targetKey == "user-agent")   // SL allows appending multi-line text on the end of the URL to achieve this.
-            //    return false;                 // instead we'll just allow it normally.
-            if (targetKey.StartsWith("x-secondlife", StringComparison.Ordinal))
-                return false;
-
-            return true;
-        }
-
         public UUID StartHttpRequest(UUID sogId, uint localID, UUID itemID, string url, string[] parms, Dictionary<string, string> headers, string body)
         {
-            //if there are already too many requests globally, reject this one
-            if (RequestQueueFreeSpacePercentage == 0.0f) return UUID.Zero;
+            // The options list is read first: a script that asked for the extended error (HTTP_EXTENDED_ERROR) is answered for every way the request can fail to start, and the flag may be anywhere in the list.
+            HttpRequestOptions options = HttpRequestOptions.Parse(parms, headers);
+            HttpFailure failure = options.Failure;
 
             // fast exit for the common case of scripter error passing an empty URL
-            if (String.IsNullOrEmpty(url)) return UUID.Zero;
+            if (failure == null && String.IsNullOrEmpty(url))
+                failure = new HttpFailure(471, "Invalid URL", "the URL is empty");
 
-            if (BlockedByBlacklist(url)) return UUID.Zero;
+            if (failure == null && BlockedByBlacklist(url))
+                failure = new HttpFailure(471, "Invalid URL", "the region does not allow requests to that address");
+
+            //if there are already too many requests globally, reject this one
+            if (failure == null && RequestQueueFreeSpacePercentage == 0.0f)
+                failure = new HttpFailure(420, "Throttled", "the region has too many requests waiting");
+
+            if (failure != null)
+                return Failed(sogId, localID, itemID, options.ExtendedError, failure);
 
             UUID reqID = UUID.Random();
             HttpRequestObject htc = new HttpRequestObject();
 
-            // Partial implementation: support for parameter flags needed
-            //   see http://wiki.secondlife.com/wiki/LlHTTPRequest
-            //
-            // Parameters are expected in {key, value, ... , key, value}
-            try
-            {
-                int i = 0;
-                while (i < parms.Length)
-                {
-                    switch (Int32.Parse(parms[i++]))
-                    {
-                        case (int)HttpRequestConstants.HTTP_METHOD:
-                            // This one was validated to be one of the valid values for method in LSLSystemAPI.cs
-                            htc.HttpMethod = parms[i++];
-                            break;
-
-                        case (int)HttpRequestConstants.HTTP_MIMETYPE:
-                            htc.HttpMIMEType = parms[i++];
-                            break;
-
-                        case (int)HttpRequestConstants.HTTP_BODY_MAXLENGTH:
-                            htc.HttpBodyMaxLength = int.Parse(parms[i++]);
-                            break;
-
-                        case (int)HttpRequestConstants.HTTP_VERIFY_CERT:
-                            htc.HttpVerifyCert = (int.Parse(parms[i++]) != 0);
-                            break;
-
-                        case (int)HttpRequestConstants.HTTP_VERBOSE_THROTTLE:
-                            htc.HttpVerboseThrottle = (int.Parse(parms[i++]) != 0);
-                            break;
-
-                        case (int)HttpRequestConstants.HTTP_CUSTOM_HEADER:
-                            string key = parms[i++];
-                            string value = parms[i++];
-                            // The script is not allowed to override some of the headers.
-                            if (ScriptCanChangeHeader(key))
-                            {
-                                if (headers.ContainsKey(key))
-                                {
-                                    // In SL, duplicate headers add to the existing header after a comma+space
-                                    headers[key] += ", " + value;
-                                }
-                                else
-                                {
-                                    headers.Add(key, value);
-                                }
-                            }
-                            break;
-
-                        case (int)HttpRequestConstants.HTTP_PRAGMA_NO_CACHE:
-                            // What if there is more than one pragma header defined?
-                            bool noCache = (int.Parse(parms[i++]) != 0);
-                            if (noCache == true)
-                                headers.Add("Pragma", "no-cache");
-                            else if (headers.ContainsKey("Pragma"))
-                                headers.Remove("Pragma");
-                            break;
-
-                        default:
-                            // Invalid Parameter Type.  Log an error?
-                            // Fail the request by returning a Null Key
-                            return UUID.Zero;
-                    }
-                }
-            }
-            catch (System.IndexOutOfRangeException)
-            {
-                // They passed us junk, we stepped past the end of the array.
-                // We'll fail the request by returning a NULL_KEY
-                return UUID.Zero;
-            }
+            if (options.Method != null) htc.HttpMethod = options.Method;
+            if (options.MimeType != null) htc.HttpMIMEType = options.MimeType;
+            if (options.BodyMaxLength.HasValue) htc.HttpBodyMaxLength = options.BodyMaxLength.Value;
+            if (options.VerifyCert.HasValue) htc.HttpVerifyCert = options.VerifyCert.Value;
+            if (options.VerboseThrottle.HasValue) htc.HttpVerboseThrottle = options.VerboseThrottle.Value;
+            htc.AcceptTypes = options.Accept;
 
             if (m_debugLevel >= 1)
                 MainConsole.Instance.OutputFormat("httprequest: LocalID={0} URL={1}", localID, url);
@@ -385,7 +311,7 @@ namespace Halcyon.Region.CoreModules.Scripting.HttpRequest
                 //if there are already too many requests for this script running, reject this one
                 if (!TryIncrementObjectQueue(sogId))
                 {
-                    return UUID.Zero;
+                    return Failed(sogId, localID, itemID, options.ExtendedError, new HttpFailure(420, "Throttled", "the object has too many requests waiting"));
                 }
 
                 prio = GetObjectPriority(sogId);
@@ -399,7 +325,7 @@ namespace Halcyon.Region.CoreModules.Scripting.HttpRequest
                     else
                     {
                         DecrementObjectQueue(sogId);
-                        return UUID.Zero;
+                        return Failed(sogId, localID, itemID, options.ExtendedError, new HttpFailure(420, "Throttled", "the region has too many slow requests waiting"));
                     }
                 }
 
@@ -416,6 +342,27 @@ namespace Halcyon.Region.CoreModules.Scripting.HttpRequest
             }
 
             return reqID;
+        }
+
+        /// <summary>
+        /// A request that did not start. Without <c>HTTP_EXTENDED_ERROR</c> the script gets the null key, as it always did; with it a key, and an <c>http_response</c> under that key with the status and the
+        /// problem-details body.
+        /// </summary>
+        private UUID Failed(UUID sogId, uint localID, UUID itemID, bool extendedError, HttpFailure failure)
+        {
+            if (!extendedError)
+                return UUID.Zero;
+
+            UUID reqID = UUID.Random();
+            HttpRequestObject answer = HttpRequestObject.Failed(reqID, sogId, localID, itemID, failure);
+            lock (m_httpListLock)
+                m_completedRequests.Enqueue(answer);
+            return reqID;
+        }
+
+        public UUID FailHttpRequest(UUID sogId, uint localID, UUID itemID, string[] parms, string detail)
+        {
+            return Failed(sogId, localID, itemID, HttpRequestOptions.ExtendedErrorRequested(parms), new HttpFailure(472, "Parameter error", detail));
         }
 
         private bool TryIncrementObjectQueue(UUID sogId)

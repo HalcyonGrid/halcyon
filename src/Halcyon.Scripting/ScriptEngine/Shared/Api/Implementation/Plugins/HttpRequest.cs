@@ -62,16 +62,16 @@ namespace Halcyon.Scripting.Shared.Api.Plugins
 
                 // Deliver data to prim's remote_data handler
                 //
-                // TODO: Returning null for metadata, since the lsl function
-                // only returns the byte for HTTP_BODY_TRUNCATED, which is not
-                // implemented here yet anyway.  Should be fixed if/when maxsize
-                // is supported
+                // The metadata is [HTTP_BODY_TRUNCATED, the byte where the body was cut] when the server sent more than HTTP_BODY_MAXLENGTH, and empty otherwise.
+                object[] metadata = httpInfo.TruncatedAt.HasValue
+                    ? new object[] { (int)HttpRequestConstants.HTTP_METHOD /* the constant HTTP_BODY_TRUNCATED, 0 */, httpInfo.TruncatedAt.Value }
+                    : new object[0];
 
                 object[] resobj = new object[]
                 {
                     httpInfo.ReqID.ToString(),
                     httpInfo.Status,
-                    new object[0],
+                    metadata,
                     httpInfo.ResponseBody
                 };
 

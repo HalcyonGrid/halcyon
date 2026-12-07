@@ -47,6 +47,34 @@ namespace Halcyon.Scripting.Tests
                 "PU_FAILURE_OTHER PU_FAILURE_PARCEL_UNREACHABLE PU_FAILURE_TARGET_GONE PU_FAILURE_UNREACHABLE PU_GOAL_REACHED PU_SLOWDOWN_DISTANCE_REACHED " +
                 "REQUIRE_LINE_OF_SIGHT TRAVERSAL_TYPE TRAVERSAL_TYPE_FAST TRAVERSAL_TYPE_NONE TRAVERSAL_TYPE_SLOW VERTICAL WANDER_PAUSE_AT_WAYPOINTS",
                 "path_update"),
+            new ParityGroup(
+                "Attachment slots",
+                "OBJECT_ATTACHED_SLOTS_AVAILABLE counts the attachment slots an avatar has left, and Halcyon has no limit on the attachments an avatar wears (only the 255 a child agent update carries): any answer would be made up.",
+                "A rule of the grid for how many attachments an avatar may wear, enforced when one is attached; then the constant is the limit minus the count.",
+                "",
+                "OBJECT_ATTACHED_SLOTS_AVAILABLE",
+                ""),
+            new ParityGroup(
+                "Floating by attachment",
+                "AGENT_FLOATING_VIA_SCRIPTED_ATTACHMENT is set while a scripted attachment holds the avatar above the ground; the wiki does not say what lifts them, and Halcyon has no avatar float by attachment to report.",
+                "A defined float-by-attachment rule for avatars, and the wiki's statement of when the bit is set.",
+                "",
+                "AGENT_FLOATING_VIA_SCRIPTED_ATTACHMENT",
+                ""),
+            new ParityGroup(
+                "Parcel entry for objects",
+                "STATUS_DIE_AT_NO_ENTRY deletes a physical object that tries to enter a parcel that does not admit it; an object's move is not checked against parcel entry (an avatar's is), so there is nothing for the status to switch. REZ_FLAG_DIE_ON_NOENTRY waits for the same thing.",
+                "Parcel entry checked for an object's move (a physical one's step and a script's llSetPos alike), and the delete rule.",
+                "",
+                "STATUS_DIE_AT_NO_ENTRY",
+                ""),
+            new ParityGroup(
+                "Touch pass-on states",
+                "PASS_ALWAYS, PASS_IF_NOT_HANDLED and PASS_NEVER are the values of llPassTouches and llPassCollisions; Halcyon stores a boolean (a column of the prims table, a whole-row writer, and an XML element and a Thoosa member), so PASS_NEVER needs a third stored state.",
+                "A stored tri-state for a prim in a table of its own keyed by the prim id (rolling-upgrade rules, ADR 0047), with a Thoosa member and an XML element, and the touch and collision dispatch reading it; or 11.0 where the existing column may change.",
+                "",
+                "PASS_ALWAYS PASS_IF_NOT_HANDLED PASS_NEVER",
+                ""),
         };
 
         /// <summary>
@@ -59,23 +87,17 @@ namespace Halcyon.Scripting.Tests
         {
             new ParityGroup(
                 "S1-2b",
-                "What batch S1-2 left (docs/lsl-coverage.md): llGetInventoryAcquireTime (a stored per-item time, AGENTS.md rule 5) and the constants whose feature is not there yet (OBJECT_LOCKED, OBJECT_SELECT_COUNT, OBJECT_ATTACHED_SLOTS_AVAILABLE, the PASS_* tri-state, the HTTP_* parameters, the sculpt and projector rules, the AGENT_* flags and the rest)",
+                "What batch S1-2 and brief 123 item B1 left: llGetInventoryAcquireTime, a stored per-item time that waits for the owner's decision on its design (a table of its own keyed by the item id, with a Thoosa member and an XML element; STATUS.md, brief 123 B1)",
                 "",
                 "llGetInventoryAcquireTime",
-                "OBJECT_ATTACHED_SLOTS_AVAILABLE OBJECT_LOCKED OBJECT_SELECT_COUNT " +
-                "AGENT_AUTOMATED AGENT_AUTOPILOT AGENT_BY_LEGACY_NAME AGENT_BY_USERNAME " +
-                "AGENT_FLOATING_VIA_SCRIPTED_ATTACHMENT CHANGED_RENDER_MATERIAL " +
-                "HTTP_ACCEPT HTTP_BODY_TRUNCATED HTTP_EXTENDED_ERROR HTTP_USER_AGENT " +
-                "MASK_COMBINED PASS_ALWAYS PASS_IF_NOT_HANDLED PASS_NEVER " +
-                "PERMISSION_PRIVILEGED_LAND_ACCESS PRIM_PROJECTOR PRIM_SCULPT_FLAG_ANIMESH PRIM_SCULPT_TYPE_MASK PRIM_SCULPT_TYPE_MESH " +
-                "STATUS_DIE_AT_NO_ENTRY VEHICLE_FLAG_BLOCK_INTERFERENCE",
+                "",
                 ""),
             new ParityGroup(
                 "S1-5",
-                "Parcel and region: PARCEL_DETAILS_*, llSetParcelForSale, llSetGroundTexture and TERRAIN_*, llGetSimStats and SIM_STAT_*",
+                "Parcel and region: PARCEL_DETAILS_*, llSetParcelForSale (with PERMISSION_PRIVILEGED_LAND_ACCESS, the permission a script asks for to use it), llSetGroundTexture and TERRAIN_*, llGetSimStats and SIM_STAT_*",
                 "",
                 "llSetParcelForSale llSetGroundTexture llGetSimStats",
-                "PARCEL_DETAILS_FLAGS PARCEL_DETAILS_LANDING_LOOKAT PARCEL_DETAILS_LANDING_POINT PARCEL_DETAILS_PRIM_CAPACITY PARCEL_DETAILS_PRIM_USED " +
+                "PERMISSION_PRIVILEGED_LAND_ACCESS PARCEL_DETAILS_FLAGS PARCEL_DETAILS_LANDING_LOOKAT PARCEL_DETAILS_LANDING_POINT PARCEL_DETAILS_PRIM_CAPACITY PARCEL_DETAILS_PRIM_USED " +
                 "PARCEL_DETAILS_SCRIPT_DANGER PARCEL_DETAILS_TP_ROUTING PARCEL_MEDIA_COMMAND_LOOP_SET PARCEL_SALE_AGENT PARCEL_SALE_ERROR_BAD_PARAMS " +
                 "PARCEL_SALE_ERROR_INVALID_PRICE PARCEL_SALE_ERROR_IN_ESCROW PARCEL_SALE_ERROR_NO_PARCEL PARCEL_SALE_ERROR_NO_PERMISSIONS PARCEL_SALE_OBJECTS " +
                 "PARCEL_SALE_OK PARCEL_SALE_PRICE REGION_FLAG_BLOCK_FLYOVER TP_ROUTING_BLOCKED TP_ROUTING_FREE TP_ROUTING_LANDINGP TERRAIN_DETAIL_1 TERRAIN_DETAIL_2 " +

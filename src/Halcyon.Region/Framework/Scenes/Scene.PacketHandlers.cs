@@ -159,6 +159,7 @@ namespace Halcyon.Region.Framework.Scenes
             {
                 group.GetProperties(remoteClient);
                 group.IsSelected = true;
+                group.RecordSelection(remoteClient.AgentId, primLocalID, true);
 
                 // A prim is only tainted if it's allowed to be edited by the person clicking it.
                 if (Permissions.CanEditObject(group.UUID, remoteClient.AgentId,0)
@@ -172,6 +173,7 @@ namespace Halcyon.Region.Framework.Scenes
                 //it's one of the child prims
                 SceneObjectPart part = group.GetChildPart(primLocalID);
                 part.GetProperties(remoteClient);
+                group.RecordSelection(remoteClient.AgentId, primLocalID, true);
             }
         }
 
@@ -189,7 +191,10 @@ namespace Halcyon.Region.Framework.Scenes
             // The prim is in the process of being deleted.
             if (null == part.ParentGroup.RootPart)
                 return;
-            
+
+            // OBJECT_SELECT_COUNT counts the agent's selection of every prim, the children too (the rest of this method is the root's alone).
+            part.ParentGroup.RecordSelection(remoteClient.AgentId, primLocalID, false);
+
             // A deselect packet contains all the local prims being deselected.  However, since selection is still
             // group based we only want the root prim to trigger a full update - otherwise on objects with many prims
             // we end up sending many duplicate ObjectUpdates
