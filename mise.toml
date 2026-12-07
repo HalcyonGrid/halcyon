@@ -88,12 +88,18 @@ description = "Build the images, bring up the Compose test grid and the develope
 # images:build:all adds the experimental phone bridge, which images:build (the release images) leaves out and ImBridgeComposeTests runs.
 depends = ["build", "images:build:all", "seed:build"]
 # The TLS proxy tier has its own task below: it brings a second whole grid up (about a minute and a half more).
-run = "dotnet test tests/Halcyon.ContainerTests/Halcyon.ContainerTests.csproj --filter \"Category!=Tls\""
+# The TLS proxy tier and the rolling-upgrade test have tasks of their own (below): each brings a second whole grid up.
+run = "dotnet test tests/Halcyon.ContainerTests/Halcyon.ContainerTests.csproj --filter \"Category!=Tls&Category!=Rolling\""
 
 [tasks."test:containers:tls"]
 description = "Bring the Compose test grid up behind its TLS proxy tier (compose.tls.yaml, Caddy's internal CA: tests only), check the wiring, and take it down (needs Docker and the images; a minute and a half)"
 depends = ["images:build"]
 run = "dotnet test tests/Halcyon.ContainerTests/Halcyon.ContainerTests.csproj --filter Category=Tls"
+
+[tasks."test:containers:rolling"]
+description = "The rolling-upgrade test (ADR 0047 point 6, the release gate of every minor): the previous release's images from GHCR (HALCYON_PREVIOUS_TAG, default 10.0.1, and its seed world from its GitHub release, fetched with gh) upgraded step by step to this build's images; needs Docker, gh and network access, takes about half an hour; runs beside the developer grid and publishes nothing on the host"
+depends = ["images:build:rolling"]
+run = "dotnet test tests/Halcyon.ContainerTests/Halcyon.ContainerTests.csproj --filter Category=Rolling"
 
 [tasks."test:all"]
 description = "Run every test"
@@ -102,6 +108,11 @@ run = "dotnet test Halcyon.slnx"
 # Container images and the Compose test grid (ADR 0028, docs/containers.md). Grid mode only.
 [tasks."images:build"]
 description = "Build every release container image, tagged :dev (docker buildx bake; the experimental bridge image is images:build:imbridge)"
+run = "docker buildx bake -f deploy/docker/docker-bake.hcl"
+
+[tasks."images:build:rolling"]
+description = "Build every release image under the registry name halcyon-rolling (halcyon-rolling/halcyon-simulator:dev and so on), which is what test:containers:rolling runs as \"the build\"; the ghcr.io/halcyongrid/*:dev images that other tests and the grid tasks use are not touched"
+env = { REGISTRY = "halcyon-rolling" }
 run = "docker buildx bake -f deploy/docker/docker-bake.hcl"
 
 [tasks."images:build:imbridge"]

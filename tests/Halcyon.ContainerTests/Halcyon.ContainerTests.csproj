@@ -4,7 +4,8 @@
     Brings up the Compose test grid (deploy/compose) from the images `mise run images:build` made, and checks it is a
     working grid. Everything here is in the NUnit category "Containers": it builds images and takes minutes, so
     `mise run test` filters it out, `mise run test:integration` does not include it, and `mise run test:containers`
-    runs it. Docker with Compose v2 is required, and ports 8000, 8002, 9000 and 9001 on 127.0.0.1 must be free
+    runs it, except the rolling-upgrade test (RollingUpgradeComposeTests, category "Rolling": ADR 0047 point 6, `mise run
+    test:containers:rolling`), which has a task of its own. Docker with Compose v2 is required, and ports 8000, 8002, 9000 and 9001 on 127.0.0.1 must be free
     (ApertureScaleTests, the optional two-instance overlay, uses 18000, 18002, 18004, 18007, 18010, 19000 and 19001, so
     it can run beside a developer's grid).
   -->
@@ -12,6 +13,14 @@
     <IsTestProject>true</IsTestProject>
     <RootNamespace>Halcyon.ContainerTests</RootNamespace>
   </PropertyGroup>
+
+  <ItemGroup>
+    <!-- The rolling-upgrade test logs a headless viewer in to the grid (the viewer tests' login translator, event queue tap and trust helper, compiled in as the viewer tests compile in this project's TestPhone). -->
+    <Compile Include="../Halcyon.ViewerTests/LoginTranslator.cs" Link="Shared/LoginTranslator.cs" />
+    <Compile Include="../Halcyon.ViewerTests/EventQueueTap.cs" Link="Shared/EventQueueTap.cs" />
+    <Compile Include="../Halcyon.ViewerTests/TestTrust.cs" Link="Shared/TestTrust.cs" />
+    <ProjectReference Include="../../src/Halcyon.Framework/Halcyon.Framework.csproj" />
+  </ItemGroup>
 
   <ItemGroup>
     <!-- Built first so GridInitComposeTests can run the executable (`dotnet halcyon-admin.dll`); not referenced as code. -->
