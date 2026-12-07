@@ -6,9 +6,7 @@ An index of the documents in this folder, by who is reading. The [README](../REA
 
 | Document | What it is |
 | --- | --- |
-| [guides/](guides/README.md) | **Start here.** Step-by-step guides: upgrading from 0.9.45 (with moving MySQL 5.6 to 8.4), and setting up a new grid with each supported option |
-| [release-notes/10.0.2.md](release-notes/10.0.2.md) | The current release, a patch of 10.0: what it fixes |
-| [release-notes/10.0.1.md](release-notes/10.0.1.md) | A patch of 10.0: what it fixed |
+| [release-notes/10.0.1.md](release-notes/10.0.1.md) | The current release, a patch of 10.0: what it fixes |
 | [release-notes/10.0.0.md](release-notes/10.0.0.md) | What is in 10.0, what changed from 0.9.45, and what is known not to work |
 | [setting-up-a-grid.md](setting-up-a-grid.md) | The reference of `halcyon-admin grid init`: every answer, what it writes and why |
 | [upgrading.md](upgrading.md) | What a version number promises, and the steps from each release to the next |
@@ -56,6 +54,7 @@ An index of the documents in this folder, by who is reading. The [README](../REA
 | --- | --- |
 | [architecture.md](architecture.md) | The processes and how they talk |
 | [developing.md](developing.md) | Running a grid while you work |
+| [releasing.md](releasing.md) | The release runbook: patch against minor, the branches, the version, tags and what CD publishes |
 | [adr/](adr/README.md) | Architecture decision records (and `<project>/adr/` for each project's own) |
 | [service-host.md](service-host.md) | Building a grid-side service |
 | [aperture/](aperture/README.md), [inventory/](inventory/api.md), [offline-messages/](offline-messages/api.md) | The protocols of the grid services |

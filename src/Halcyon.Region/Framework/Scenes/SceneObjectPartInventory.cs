@@ -442,27 +442,7 @@ namespace Halcyon.Region.Framework.Scenes
         /// <param name="item"></param>
         public void AddInventoryItem(TaskInventoryItem item, bool allowedDrop, bool fireEvents)
         {
-            TryAddInventoryItem(item.Name, item, allowedDrop, fireEvents, null);
-        }
-
-        /// <summary>
-        /// <see cref="AddInventoryItem(TaskInventoryItem, bool, bool)"/>, and says whether the item is in the inventory.
-        /// </summary>
-        /// <returns>true when the item is in the inventory; false when it was refused (the object is being taken or is gone, or the inventory has no free name for it) and nothing changed. A caller that removes
-        /// a no-copy item from where it came from because this worked must not when it did not.</returns>
-        public bool TryAddInventoryItem(TaskInventoryItem item, bool allowedDrop, bool fireEvents)
-        {
-            return TryAddInventoryItem(item.Name, item, allowedDrop, fireEvents, null);
-        }
-
-        /// <summary>
-        /// Whether the object this inventory is in has been claimed by a take, a return, a delete or a wear, or is gone. What is stored for the claim is the object as it was when it was claimed: a change to its
-        /// contents after that is lost from the stored copy, and a no-copy item moved out of it would also be in the copy.
-        /// </summary>
-        private bool ObjectIsClaimedOrGone()
-        {
-            SceneObjectGroup group = m_part.ParentGroup;
-            return group != null && group.IsDeletedOrClaimed;
+            AddInventoryItem(item.Name, item, allowedDrop, fireEvents, null);
         }
 
         /// <summary>
@@ -487,7 +467,7 @@ namespace Halcyon.Region.Framework.Scenes
                 }
             }
 
-            TryAddInventoryItem(item.Name, item, allowedDrop, fireEvents, replaceArgs);
+            AddInventoryItem(item.Name, item, allowedDrop, fireEvents, replaceArgs);
         }
 
         /// <summary>
@@ -503,18 +483,9 @@ namespace Halcyon.Region.Framework.Scenes
         /// </param>
         protected void AddInventoryItem(string name, TaskInventoryItem item, bool allowedDrop, bool fireEvents, ReplaceItemArgs replaceArgs)
         {
-            TryAddInventoryItem(name, item, allowedDrop, fireEvents, replaceArgs);
-        }
-
-        /// <summary><see cref="AddInventoryItem(string, TaskInventoryItem, bool, bool, ReplaceItemArgs)"/>, and says whether the item was added.</summary>
-        protected bool TryAddInventoryItem(string name, TaskInventoryItem item, bool allowedDrop, bool fireEvents, ReplaceItemArgs replaceArgs)
-        {
-            if (ObjectIsClaimedOrGone())
-                return false;
-
             name = FindAvailableInventoryName(name);
             if (String.IsNullOrEmpty(name))
-                return false;
+                return;
 
             item.ParentID = m_part.UUID;
             item.ParentPartID = m_part.UUID;
@@ -546,7 +517,6 @@ namespace Halcyon.Region.Framework.Scenes
             // If called from AddReplaceInventoryItem (above), the script may be running, depending on
             // llRemoteLoadScriptPin params, so tie up the loose ends of adding a new running script.
             HandleChangedScripts(item, replaceArgs);
-            return true;
         }
 
         /// <summary>
@@ -762,7 +732,7 @@ namespace Halcyon.Region.Framework.Scenes
             if (newItem != null)
             {
                 // AddInventoryItem increments the serial and triggering the events
-                TryAddInventoryItem(replaceArgs.ReplacementItem.Name, newItem, allowedDrop, fireEvents, null);
+                AddInventoryItem(replaceArgs.ReplacementItem.Name, newItem, allowedDrop, fireEvents, null);
             }
 
             if (scriptUpdate)
@@ -842,12 +812,9 @@ namespace Halcyon.Region.Framework.Scenes
         /// <param name="itemID">the item to replace or remove</param>
         /// <param name="replaceArgs">the new item to use to replace, or null on a Remove</param>
         /// <returns>Numeric asset type of the item removed.
-        /// Returns -1 if the item did not exist in this prim's inventory, or the object is being taken or is gone (nothing changed).</returns>
+        /// Returns -1 if the item did not exist in this prim's inventory.</returns>
         public int ReplaceInventoryItem(UUID itemID, bool allowedDrop, bool fireEvents, ReplaceItemArgs replaceArgs)
         {
-            if (ObjectIsClaimedOrGone())
-                return -1;
-
             lock (m_items)
             {
                 if (!m_items.ContainsKey(itemID))
