@@ -1274,6 +1274,14 @@ namespace Halcyon.Region.Framework.Scenes
 
             if (m_requestedSitTargetID == 0)
             {
+                // An avatar that arrives standing holds nobody's controls and no registration of a seat it is not on (a registration the acceptance of its crossing made for a seat that was given up since)
+                UndoSeatedArrival(true);
+                lock (m_scriptedcontrols)
+                {
+                    m_scriptedcontrols.Clear();
+                    IgnoredControls = ScriptControlled.CONTROL_ZERO;
+                }
+
                 // A provisional avatar has been simulated since the crossing's acceptance: it takes the character's pose, and there is nothing to dead reckon (ADR 0045 point 2).
                 bool fromProvisional = TakeProvisionalCharacter(out Vector3 provisionalPos);
                 if (fromProvisional)
@@ -1362,6 +1370,7 @@ namespace Halcyon.Region.Framework.Scenes
             uint oldId = m_localId;
             m_localId = m_scene.AllocateLocalId();
             m_scene.SwapChildToRootAgent(UUID, oldId, m_localId);
+            RenumberSeatedArrival(oldId);   // a rider put on its seat at the acceptance is found by the new id
         }
 
         // This exists for those callers who want to wrap makeRootAgent in a lock. 
@@ -1597,7 +1606,9 @@ namespace Halcyon.Region.Framework.Scenes
                         Scene.RegionInfo.RegionName, this.UUID.ToString(), part.ParentGroup.Name, part.ParentGroup.AvatarsToExpect);
                 }
 
-                m_scene.EventManager.TriggerOnCrossedAvatarReady(part, this.UUID);
+                // A rider the acceptance of its crossing put on this seat has had its scripts told then (ScenePresence.SeatedArrival.cs): not a second time.
+                if (!TakeSeatedArrival(part))
+                    m_scene.EventManager.TriggerOnCrossedAvatarReady(part, this.UUID);
 
                 //mitigation for client not getting the required immediate update for crossing objects
                 //part.ParentGroup.SendFullUpdateToClientImmediate(this.ControllingClient);
@@ -1617,7 +1628,7 @@ namespace Halcyon.Region.Framework.Scenes
             }
             else
             {
-                m_log.ErrorFormat("[SCENE PRESENCE]: ContinueSitAsRootAgent could not find seated prim {0} for agent {1}", part.UUID.ToString(), client.AgentId.ToString());
+                m_log.ErrorFormat("[SCENE PRESENCE]: ContinueSitAsRootAgent could not find seated prim {0} for agent {1}", m_requestedSitTargetUUID.ToString(), client.AgentId.ToString());
             }
         }
 
@@ -2652,6 +2663,20 @@ namespace Halcyon.Region.Framework.Scenes
             }
         }
 
+        /// <summary>
+        /// Raised when what the acceptance of a crossing registered is taken back (<see cref="UndoSeatedArrival"/>): a script that took this avatar's controls lets go of them <b>without</b> giving up the permission it
+        /// holds or the controls it recorded in its state, so that the script is as the crossing left it and a later arrival of the same ride takes them again, as it does in 10.0.x (ADR 0047 point 7). A stand is
+        /// <see cref="OnMustReleaseControls"/>, which gives them up for good.
+        /// </summary>
+        public event StandUpDelegate OnMustWithdrawControls;
+
+        public void TriggerOnWithdrawControls(ScenePresence presence, SceneObjectPart part, TaskInventoryItem item, bool silent)
+        {
+            StandUpDelegate handler = OnMustWithdrawControls;
+            if (handler != null)
+                handler(this, part, item, silent);
+        }
+
         private void DumpDebug(string where, string fromCrossing)
         {
             if (Scene.DebugCrossingsLevel == 0)
@@ -2703,6 +2728,11 @@ namespace Halcyon.Region.Framework.Scenes
 
                     if (part == null)
                     {
+                        if (IsChildAgent)
+                        {
+                            LeaveTheSeatAsAChild(info);   // the object is gone from the scene: a child has no body to give a stand, and no controls to give up that the object's removal has not
+                            return;
+                        }
                         m_log.ErrorFormat("[SCENE PRESENCE]: StandUp for {0} with parentID={1} NOT FOUND in scene. Recovering position.", this.Name, (info.Parent == null) ? 0 : info.Parent.LocalId);
                         // Recover, by emulating a default sit, for the code below.
                         info.Position = m_sitTargetCorrectionPrimSpaceOffset + m_LastRegionPosition;
@@ -2730,6 +2760,8 @@ namespace Halcyon.Region.Framework.Scenes
                         }
 
                         // This avatar is no longer seated.
+                        bool seatedByAcceptance = IsSeatedByAcceptance;   // read before the record goes: only such a child's stand is honoured (a crossing that was not acknowledged stays today's)
+                        m_seatedArrival = null;   // what the acceptance of a crossing registered is gone with the seat
                         part.RemoveSeatedAvatar(this, !fromCrossing);
                         m_avatarMovesWithPart = true;  // reset SP to legacy mode, not avatar-as-a-prim
 
@@ -2737,7 +2769,12 @@ namespace Halcyon.Region.Framework.Scenes
                             clearCam = true;
 
                         if (IsChildAgent)
-                            return; // cleanup complete
+                        {
+                            // cleanup complete: no body, no animation. A rider the acceptance seated loses the sit request too, so the arrival stands; a child of a crossing that was not acknowledged keeps it, as on 10.0.x
+                            if (seatedByAcceptance)
+                                LeaveTheSeatAsAChild(info);
+                            return;
+                        }
 
                         if (part.ParentGroup.InTransit && (!fromCrossing) && ControllingClient.IsActive)
                         {
@@ -2854,6 +2891,29 @@ namespace Halcyon.Region.Framework.Scenes
                         TrySetMovementAnimation("STAND");
                     }
                 }
+            }
+        }
+
+        /// <summary>
+        /// A child leaves its seat (a stand of a rider whose crossing was accepted and whose viewer has not arrived, or whose vehicle is gone): the registration of the acceptance and the sit request are dropped and the
+        /// presence is where its seat was, in the world, so that the viewer's arrival makes it a standing root there and does not seat it again (handoff brief 63c-4, review).
+        /// </summary>
+        private void LeaveTheSeatAsAChild(PositionInfo info)
+        {
+            lock (m_posInfo)   // the lock the viewer's arrival decides under (CompleteMovement): an avatar that has just become a root is being seated there and is left alone
+            {
+                if (!m_isChildAgent)
+                    return;
+                info = GetPosInfo();
+                Vector3 where = AbsolutePosition;   // the world position, with the seat still its parent
+                m_seatedArrival = null;
+                m_requestedSitTargetID = 0;
+                m_requestedSitTargetUUID = UUID.Zero;
+                m_avatarMovesWithPart = true;
+                info.Position = where;
+                info.Parent = null;
+                info.m_parentPos = Vector3.Zero;
+                m_posInfo.Set(info);
             }
         }
 
@@ -5351,6 +5411,7 @@ namespace Halcyon.Region.Framework.Scenes
             
             m_provisional = null;
             m_arrivalWatch = null;
+            m_seatedArrival = null;
             m_characterIsProvisional = false;
             RemoveFromPhysicalScene();
 
@@ -5862,8 +5923,22 @@ namespace Halcyon.Region.Framework.Scenes
         {
             if (IsChildAgent)
             {
-                m_log.Info("[SCENE PRESENCE]: ResendVehicleControls: Request from child agent - " + this.UUID.ToString());
-                return;
+                // A rider whose scripts were told at the acceptance of its crossing asks while it is still a child: the viewer is not attached to be sent it, so it is sent when the viewer arrives.
+                lock (m_posInfo)   // the lock the viewer's arrival takes the record under (TakeSeatedArrival): the flag is never set on a record that has just been taken
+                {
+                    if (m_isChildAgent)
+                    {
+                        SeatedArrival seated = m_seatedArrival;
+                        if (seated != null)
+                        {
+                            seated.ResendVehicleControlsAtRoot = true;
+                            return;
+                        }
+                        m_log.Info("[SCENE PRESENCE]: ResendVehicleControls: Request from child agent - " + this.UUID.ToString());
+                        return;
+                    }
+                }
+                // the viewer arrived meanwhile (and took the record): sent as for a root, below
             }
             List<ScriptControllers> scList;
             lock (m_scriptedcontrols)

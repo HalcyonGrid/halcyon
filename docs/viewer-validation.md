@@ -869,6 +869,15 @@ Automated: `ProvisionalRootTests`, `CrossingSuspendedTimeTests` and `CrossingCan
 - [ ] **A crossing that is turned back.** Run at the border and press the opposite key straight away, several times, at the border. *Good:* the avatar goes back and forth over the line without ever freezing, flying off or standing doubled (an avatar that shows twice, one standing still); the viewer is never logged out. **Record** anything else.
 - [ ] **Nothing is shown twice.** Watch another avatar (a second account or a bot) standing in the neighbour region while you cross to it, from the neighbour's side. *Good:* the crossing avatar appears once, at the border, and walks on; it does not appear, vanish and appear again, and does not move before it is shown. **Record** what you see.
 
+### Brief 63c-4: vehicles cross cleanly (a rider's controls at the acceptance, 2026-12-07)
+
+Automated: `SeatedCrossingTests` in the region's unit tests, `RiderControlsAtACrossingTests` (two regions and a real script), and the `[Explicit]` `ATurnAtTheBorderWithAVehicle` and `TheScenariosWithLatency` (vehicle scenarios) of the headless viewer tests ([crossings.md](crossings.md#a-rider-is-on-its-seat-at-the-acceptance-handoff-brief-63c-4)). A headless viewer cannot feel a steering wheel; this is the owner's check, with a steerable vehicle script (one that takes the driver's controls) on the distant grid.
+
+- [ ] **Turn at the border.** Drive a vehicle across a border at speed and steer (left or right) as the vehicle crosses. *Good:* it turns when you press the key, not a moment later, and its path after the border is the path of the same turn in the middle of a region. **Record** a late turn, and the speed.
+- [ ] **Hold a key across.** Hold the forward or the turn key from before the border to after it. *Good:* the vehicle goes on being driven without a pause; the key does not need releasing and pressing again. **Record** any stop.
+- [ ] **Two crossings in a row.** Drive across a border and straight on to the next one. *Good:* the vehicle crosses, or is put back inside the edge and crosses a moment later, and nobody is left behind. **Record** whether the vehicle waited at the second edge, and for how long (a rider whose viewer has not arrived holds the vehicle for up to 30 seconds, [crossings.md](crossings.md#a-rider-is-on-its-seat-at-the-acceptance-handoff-brief-63c-4)).
+- [ ] **A rider on a passenger seat.** Sit a second avatar on the vehicle, drive across. *Good:* both arrive on their seats and the vehicle goes on; the passenger sees the same as before. **Record** anything else.
+
 ### Brief 31: TLS in front of the grid (ADR 0030)
 
 Automated: `TlsViewerTests` (the pinned Caddy in `tls internal` mode in the layout of ADR 0030 decision 9, two host names and a route per region process; a headless viewer logs in over

@@ -97,7 +97,7 @@ depends = ["images:build"]
 run = "dotnet test tests/Halcyon.ContainerTests/Halcyon.ContainerTests.csproj --filter Category=Tls"
 
 [tasks."test:containers:rolling"]
-description = "The rolling-upgrade test (ADR 0047 point 6, the release gate of every minor): the previous release's images from GHCR (HALCYON_PREVIOUS_TAG, default 10.0.1, and its seed world from its GitHub release, fetched with gh) upgraded step by step to this build's images; needs Docker, gh and network access, takes about half an hour; runs beside the developer grid and publishes nothing on the host"
+description = "The rolling-upgrade test (ADR 0047 point 6, the release gate of every minor): the previous release's images from GHCR (HALCYON_PREVIOUS_TAG, default 10.0.2, and its seed world from its GitHub release, fetched with gh) upgraded step by step to this build's images; needs Docker, gh and network access, takes about half an hour; runs beside the developer grid and publishes nothing on the host"
 depends = ["images:build:rolling"]
 run = "dotnet test tests/Halcyon.ContainerTests/Halcyon.ContainerTests.csproj --filter Category=Rolling"
 

@@ -38,6 +38,8 @@ To record again, on purpose only: `HALCYON_GOLDEN_RECORD=1 dotnet test tests/Hal
 
 Each `methods/` exchange is four files: `.request.xml` and `.answer.xml` (bytes) and `.request.read.txt` and `.answer.read.txt` (what the reader makes of them).
 
+`methods/grid-map_block.answer.*` was recorded again on purpose for 10.0.2: its grid server sends a map block's `access` (maturity) as an `i4`, where 10.0.1 sent an empty value that every region read as 0. That change is 10.0.2's own and the same on both libraries.
+
 ## Not recorded, on purpose
 
 - Which exception class a malformed value throws, other than "an `XmlException`" (what the HTTP servers catch to answer a 404). XmlRpcCore 3 let .NET's own exceptions through; 4 wraps them.

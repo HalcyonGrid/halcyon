@@ -484,8 +484,19 @@ namespace Halcyon.Scripting
                         return;
                 }
 
+                // The avatar must still be on the seat this told the script about: the region entered tells its scripts when it accepts a rider's crossing, before the viewer arrives (handoff brief 63c-4), and the
+                // script may only be ready after that crossing was cancelled or timed out and the rider taken off its seat, which released what it held; it must not take the controls of an avatar that is not here.
+                SceneObjectGroup crossedGroup = m_host.ParentGroup;
+                if (crossedGroup == null || !crossedGroup.IsSeatedAnywhere(avatarId))
+                    return;
+
                 // m_log.WarnFormat("[LSL]: OnGroupCrossedAvatarReady [{0}] LocalDisable={1} avatar={2}", m_itemID, _thisScript.ScriptState.LocalDisable, avatarId);
                 TakeControlsInternal(-1, 0, (int)controlParams[0], (int)controlParams[1], (int)controlParams[2], true, avatarId);
+
+                // The undo of an acceptance (a cancel, the arrival watch) takes the avatar off the seat first and then lets the scripts' controls go. If it ran between the look above and the registration, the registration
+                // is for an avatar that is not on the seat: look once more, and let go of it ourselves (without giving up the permission or the controls in the script's state: ScenePresence.OnMustWithdrawControls).
+                if (!crossedGroup.IsSeatedAnywhere(avatarId))
+                    WithdrawControlsInternal();
             }
         }
 
@@ -3749,6 +3760,7 @@ namespace Halcyon.Scripting
 
                         // We need to deregister controls on a stand or viewer Release Keys.
                         presence.OnMustReleaseControls += handleMustReleaseControls;
+                        presence.OnMustWithdrawControls += handleMustWithdrawControls;
                         presence.RegisterControlEventsToScript(oldControls, oldPassOn, controls, accept, pass_on, m_localID, m_itemID, fromCrossing);
 
                         m_ScriptEngine.ChangeScriptEnabledLandStatus(parentGroup, true);
@@ -3834,6 +3846,7 @@ namespace Halcyon.Scripting
                 {
                     // Unregister controls from Presence
                     presence.OnMustReleaseControls -= handleMustReleaseControls;
+                    presence.OnMustWithdrawControls -= handleMustWithdrawControls;
                     presence.UnRegisterControlEventsToScript(m_localID, m_itemID, silent);
                 }
             }
@@ -3846,6 +3859,74 @@ namespace Halcyon.Scripting
                     item.PermsGranter = UUID.Zero;
                 PermsChange(item, item.PermsGranter, item.PermsMask);
             }
+        }
+
+        /// <summary>
+        /// The script lets go of the avatar's controls as a crossing that did not finish leaves it (the undo of the acceptance of a rider's crossing): the presence's registration and the handlers go, and the script's
+        /// <b>state keeps</b> the controls it took and <b>the permission is kept</b>, so that a later arrival of the same ride (<see cref="OnGroupCrossedAvatarReady"/>) takes them again, as in a crossing that was
+        /// never acknowledged. Always silent: no viewer is attached to the avatar.
+        /// </summary>
+        private void WithdrawControlsInternal()
+        {
+            TaskInventoryItem item;
+            lock (m_host.TaskInventory)
+            {
+                if (!m_host.TaskInventory.ContainsKey(InventorySelf()))
+                    return;
+                item = m_host.TaskInventory[InventorySelf()];
+            }
+
+            SceneObjectGroup parentGroup = m_host.ParentGroup;
+            if (parentGroup == null)
+                return;
+
+            bool hadControls = item.HasScriptedControls;
+            item.HasScriptedControls = false;
+            parentGroup.RecalcAvatarControls();
+
+            if (parentGroup.CurrentParcel != null && !parentGroup.HasAvatarControls)
+            {
+                if (!m_ScriptEngine.ScriptsCanRun(parentGroup.CurrentParcel, m_host))
+                    m_ScriptEngine.ChangeScriptEnabledLandStatus(parentGroup, false);
+            }
+
+            if (hadControls)
+            {
+                ScenePresence presence = World.GetScenePresence(item.PermsGranter);
+                if (presence != null)
+                {
+                    presence.OnMustReleaseControls -= handleMustReleaseControls;
+                    presence.OnMustWithdrawControls -= handleMustWithdrawControls;
+                    presence.UnRegisterControlEventsToScript(m_localID, m_itemID, true);
+                }
+            }
+        }
+
+        // Must only withdraw if presence matches perms holder (the same checks as a release).
+        void handleMustWithdrawControls(ScenePresence presence, SceneObjectPart part, TaskInventoryItem item, bool silent)
+        {
+            if (part != m_host)
+                return; // not for me
+            if (item == null)
+                return; // no item to withdraw from
+            if (item.PermsGranter != UUID.Zero)
+                if (item.PermsGranter != presence.UUID)
+                    return; // not for me
+
+            UUID invItemID = InventorySelf();
+            if (invItemID != UUID.Zero)
+            {
+                lock (m_host.TaskInventory)
+                {
+                    if (!m_host.TaskInventory.ContainsKey(item.ItemID))
+                        return; // item not in the contents of this prim
+
+                    item = m_host.TaskInventory[invItemID];
+                }
+            }
+            if (!IsMyScript(part, item)) return;
+
+            WithdrawControlsInternal();
         }
 
         private void ReleaseControlsInternal(bool isUnloading, bool releasePerms, bool silent, bool checkPerms)

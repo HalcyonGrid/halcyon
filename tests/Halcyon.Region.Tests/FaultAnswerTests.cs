@@ -49,7 +49,7 @@ namespace Halcyon.Region.Tests
                         HttpListenerContext context = await _listener.GetContextAsync();
                         using (StreamReader reader = new StreamReader(context.Request.InputStream))
                             reader.ReadToEnd();
-                        byte[] bytes = XmlRpcWire.SerializeToUtf8(new XmlRpcResponse(500, FaultText));
+                        byte[] bytes = XmlRpcWire.SerializeToUtf8(XmlRpcFault.Create(500, FaultText));
                         context.Response.ContentType = "text/xml";
                         context.Response.OutputStream.Write(bytes, 0, bytes.Length);
                         context.Response.Close();

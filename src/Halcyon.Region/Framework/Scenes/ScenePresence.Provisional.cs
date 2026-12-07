@@ -279,11 +279,18 @@ namespace Halcyon.Region.Framework.Scenes
                 if (CancelProvisionalRoot(ProvisionalOutcome.Cancelled))
                     return CrossingAnswer.Removed;
                 // The update was taken and nothing is running for it: the viewer has arrived (a root stays one), or the avatar is seated or already cancelled. A child is told it is not this region's any more.
-                if (m_isChildAgent)
+                bool wasChild;
+                lock (m_posInfo)
                 {
-                    RecordCancelled(chain, epoch, sender);
-                    m_arrivalWatch = null;   // the cancel is the tombstone the time-out would have written
+                    wasChild = m_isChildAgent;
+                    if (wasChild)
+                    {
+                        RecordCancelled(chain, epoch, sender);
+                        m_arrivalWatch = null;   // the cancel is the tombstone the time-out would have written
+                    }
                 }
+                if (wasChild)
+                    UndoSeatedArrival();   // a rider put on its seat at the acceptance leaves it, and its scripts let go of its controls
                 return CrossingAnswer.Nothing;
             }
 
@@ -356,6 +363,7 @@ namespace Halcyon.Region.Framework.Scenes
                 RecordCancelled(watch.Chain, watch.Epoch, watch.Sender);
             }
 
+            UndoSeatedArrival();   // a rider put on its seat at the acceptance leaves it, and its scripts let go of its controls
             m_scene.StatsReporter?.Measurements.ProvisionalCounted(ProvisionalOutcome.TimedOut);
             m_log.InfoFormat("[CROSSING]: {0} crossing from region {1} (epoch {2}) timed out: no CompleteAgentMovement came", UUID, watch.Sender, watch.Epoch);
         }

@@ -43,6 +43,12 @@ namespace Halcyon.Region.Framework.Scenes
             get { lock (m_keptLock) return m_keptControls; }
         }
 
+        /// <summary>How many scripts hold registrations of this avatar's controls (tests).</summary>
+        internal int ScriptedControlCount
+        {
+            get { lock (m_scriptedcontrols) return m_scriptedcontrols.Count; }
+        }
+
         private void ClearKeptControls()
         {
             lock (m_keptLock)
@@ -219,9 +225,22 @@ namespace Halcyon.Region.Framework.Scenes
             if (m_log.IsDebugEnabled && message.ControlFlags != m_AgentControlFlags)
                 m_log.DebugFormat(System.Globalization.CultureInfo.InvariantCulture, "[CROSSING]: {0} controls {1:X} applied at {2}", UUID, message.ControlFlags, DateTimeOffset.UtcNow.ToUnixTimeMilliseconds());
 
+            // A rider the acceptance of its crossing put on a vehicle's seat has scripts that took its controls there: they are given the keys as they would be for a root (the control events, and the keys they
+            // took for themselves are not left in what the avatar keeps). Nothing else of a root's update is done: no viewer is attached.
+            uint flags = message.ControlFlags;
+            bool scripted;
+            lock (m_scriptedcontrols)
+                scripted = m_scriptedcontrols.Count > 0;
+            if (scripted)
+            {
+                SendControlToScripts(flags);   // with no lock held: the event reaches the scripts while their own tables are iterated
+                lock (m_scriptedcontrols)
+                    flags = RemoveIgnoredControls(flags, IgnoredControls);
+            }
+
             lock (m_posInfo)
             {
-                m_AgentControlFlags = message.ControlFlags;
+                m_AgentControlFlags = flags;
                 m_headrotation = message.HeadRotation;
                 m_bodyRot = message.BodyRotation;
                 HeadingOf(m_bodyRot);   // the heading a crossing keeps, for the rotation that gives none

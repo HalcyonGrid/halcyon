@@ -2670,6 +2670,8 @@ namespace Halcyon.Region.Framework.Scenes
                 {
                     if (!sp.IsChildAgent)
                         sp.StandUp(fromCrossing, false);
+                    else
+                        sp.LeaveTheSeatOfAnObjectThatIsGoing();   // a rider whose crossing was accepted and whose viewer is on its way: the vehicle is going, and so is what the acceptance registered (no body, no seat, no controls), and the arrival stands
                 });
             }
 
@@ -3864,6 +3866,8 @@ namespace Halcyon.Region.Framework.Scenes
             if (avatar != null)
             {
                 isChildAgent = avatar.IsChildAgent;
+                if (isChildAgent)
+                    avatar.UndoSeatedArrival();   // a rider put on its seat at the acceptance of its crossing was never announced: it goes silently
                 avatar.StandUp(false, true);
             }
 
@@ -4823,16 +4827,19 @@ namespace Halcyon.Region.Framework.Scenes
                 }
 
                 bool mayRunProvisionally = (data.LocomotionFlags & AgentLocomotionFlags.Crossing) != 0 && data.AuthorityEpoch != 0 && data.SatOnGroup == UUID.Zero;
+                bool isRide = (data.LocomotionFlags & AgentLocomotionFlags.Crossing) != 0 && data.AuthorityEpoch != 0 && data.SatOnGroup != UUID.Zero;   // before the update is applied: it zeroes the seat when the seat is not here
+                // A crossing the region left cancelled before its update came is refused, a ride's as well as an avatar on foot's: the acceptance of a ride registers the rider on its seat, which nothing would undo for a crossing
+                // the region left has already rolled back (ADR 0045 point 6, handoff brief 63c-4).
+                if ((mayRunProvisionally || isRide) && SP.IsCrossingCancelled(data.AuthorityChain, data.AuthorityEpoch, data.RegionHandle))
+                {
+                    reason = "cancelled";
+                    StatsReporter?.Measurements.ProvisionalCounted(ProvisionalOutcome.RefusedAfterCancel);
+                    return ChildAgentUpdate2Response.AccessDenied;
+                }
                 if (mayRunProvisionally)
                 {
-                    // A crossing the region left cancelled before its update came is refused, and a region that holds the most provisional avatars it may refuses one more: both before anything is recorded or changed (ADR 0045 points 6 and 7).
+                    // A region that holds the most provisional avatars it may refuses one more, before anything is recorded or changed (ADR 0045 point 7).
                     // With as many forwarding windows open too the crossing is taken, unforwarded and unacknowledged as in stage 63c-2, and runs no provisional avatar: the cap holds either way.
-                    if (SP.IsCrossingCancelled(data.AuthorityChain, data.AuthorityEpoch, data.RegionHandle))
-                    {
-                        reason = "cancelled";
-                        StatsReporter?.Measurements.ProvisionalCounted(ProvisionalOutcome.RefusedAfterCancel);
-                        return ChildAgentUpdate2Response.AccessDenied;
-                    }
                     if (!SP.IsProvisionalRoot && System.Linq.Enumerable.Count(GetScenePresences(), p => p.IsProvisionalRoot) >= ProvisionalRules.PerRegion
                         && System.Linq.Enumerable.Count(GetScenePresences(), p => p != SP && p.HasOpenIncomingControlsWindow) < ControlsForwardingRules.WindowsPerRegion)
                     {
@@ -4887,6 +4894,9 @@ namespace Halcyon.Region.Framework.Scenes
                     SP.CancelProvisionalRoot(ProvisionalOutcome.Cancelled);
                     SP.StopWatchingArrival();
                 }
+                // The same for the seat an earlier ride's acceptance put the rider on: only a ride's own update (a retry included) keeps it, and decides it again below.
+                if ((data.LocomotionFlags & (AgentLocomotionFlags.Crossing | AgentLocomotionFlags.Teleport)) != 0 && !(isRide && data.AuthorityEpochTaken))
+                    SP.UndoSeatedArrival();
 
                 SP.ChildAgentDataUpdate2(data);
 
@@ -4914,6 +4924,12 @@ namespace Halcyon.Region.Framework.Scenes
                         SP.WatchArrival(data.AuthorityEpoch, data.AuthorityChain, data.RegionHandle);
                     else
                         SP.StopWatchingArrival();
+
+                    // A rider of a vehicle that is already here (the object crossed first) is put on its seat now and the object's scripts are told, so that the controls the region left forwards reach the one that took
+                    // them as control events through the window (ADR 0045 point 5, handoff brief 63c-4). Only for the crossing whose epoch was acknowledged, which the region left cancels and asks about: after that
+                    // answer a crossing that is not acknowledged is the 10.0.x crossing, and nothing would undo this. The rider stays a child; the time-out, a cancel or a replacement undoes it.
+                    if (!(data.AuthorityEpochTaken && data.SatOnGroup != UUID.Zero && SP.BeginSeatedArrival(data.AuthorityEpoch, data.AuthorityChain, data.RegionHandle)))
+                        SP.UndoSeatedArrival();
 
                     SP.CrossingAcceptedAt = System.Diagnostics.Stopwatch.GetTimestamp();
                     CrossingTimer.RecordPhase(StatsReporter?.Measurements, data.SatOnGroup == UUID.Zero ? CrossingKind.Avatar : CrossingKind.AvatarSeated,

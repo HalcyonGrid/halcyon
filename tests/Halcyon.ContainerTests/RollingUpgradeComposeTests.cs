@@ -17,7 +17,7 @@ using static Halcyon.ContainerTests.Processes;
 namespace Halcyon.ContainerTests
 {
     /// <summary>
-    /// The rolling-upgrade test, the release gate of every minor from 10.1 on (ADR 0047 point 6, <c>mise run test:containers:rolling</c>). The previous release's images (HALCYON_PREVIOUS_TAG, default 10.0.1, from
+    /// The rolling-upgrade test, the release gate of every minor from 10.1 on (ADR 0047 point 6, <c>mise run test:containers:rolling</c>). The previous release's images (HALCYON_PREVIOUS_TAG, default 10.0.2, from
     /// GHCR, public) run on this checkout's Compose files and configuration, and the build's images take their place a step at a time, in the order of the promise (ADR 0047 point 1): the databases, the grid
     /// services one copy at a time, the regions. In six phases, each a test of this fixture, in order, on one grid:
     /// <list type="number">
@@ -51,7 +51,7 @@ namespace Halcyon.ContainerTests
         {
             m_previousTag = Environment.GetEnvironmentVariable("HALCYON_PREVIOUS_TAG");
             if (string.IsNullOrWhiteSpace(m_previousTag))
-                m_previousTag = "10.0.1";
+                m_previousTag = "10.0.2";
             string registry = Environment.GetEnvironmentVariable("HALCYON_PREVIOUS_REGISTRY");
             if (string.IsNullOrWhiteSpace(registry))
                 registry = "ghcr.io/halcyongrid";
@@ -282,10 +282,9 @@ namespace Halcyon.ContainerTests
         {
             RequireDone(5);
             Stopwatch clock = Stopwatch.StartNew();
-            // Region B goes back to the address it left (the previous process, 9001, not the spare's 9013). Region A is NOT restarted here: it keeps the address it was last given for B in its remote region
-            // cache (RemoteRegionInfoCache, found entries 15 minutes), so it calls B at the spare's port, the child agent of a viewer that was at A is never closed in B, and the next instant message to that
-            // account is delivered to the ghost and not stored. That is a finding about moving a region (the code is the same in 10.0.1; the STATUS entry of the run that found it has the evidence); no step
-            // here works round it, and a restart of region A at this point makes all six phases pass.
+            // Region B goes back to the address it left (the previous process, 9001, not the spare's 9013). Region A is NOT restarted here. On 10.0.1 it kept the address it was last given for B in its
+            // remote region cache (RemoteRegionInfoCache, found entries 15 minutes), so it called B at the spare's port, the child agent of a viewer that was at A was never closed in B, and the next instant
+            // message to that account was delivered to the ghost and not stored. Since 10.0.2 a region drops that address when B says it is down or up, or when a call to it is refused, and asks again.
             await MoveRegionBBackToThePreviousRegionProcess();
             Note("phase 6: after region B went back, a message from region B to an account that is offline " + (await OfflineFromRegionBIsStored() ? "is stored" : "is NOT stored"));
             foreach (string service in new[] { "inventoryserver-1", "userserver" })

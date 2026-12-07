@@ -809,6 +809,10 @@ namespace Halcyon.Region.Framework.Scenes
                         // First, let's check each rider to see if we need to eject them.
                         this.ForEachSittingAvatar(delegate (ScenePresence sitter)
                         {
+                            // A rider whose crossing was accepted and whose viewer is on its way (handoff brief 63c-4) is a child: it has no viewer to alert and no body to move off the parcel. Its parcel access was
+                            // decided at the acceptance and is decided again when it arrives.
+                            if (sitter.IsChildAgent)
+                                return;
                             float minZ;
                             if (m_scene.TestBelowHeightLimit(sitter.UUID, val, NewParcel, out minZ, out reason))
                             {
@@ -2102,7 +2106,10 @@ namespace Halcyon.Region.Framework.Scenes
                 m_childAvatars.ForEach((ScenePresence SP) => {
                     m_log.WarnFormat("[SCENE]: DeleteGroup {0} with avatar {1} seated on prim (crossing={2}).",
                                         UUID.ToString(), SP.ControllingClient.AgentId, fromCrossing.ToString());
-                    SP.StandUp(fromCrossing, false);
+                    if (SP.IsChildAgent)
+                        SP.LeaveTheSeatOfAnObjectThatIsGoing();   // a rider whose viewer is still on its way (handoff brief 63c-4): not a stand, which would give a child a body
+                    else
+                        SP.StandUp(fromCrossing, false);
                 });
 
                 m_childParts.ForEachPart((SceneObjectPart part) => {
@@ -4904,6 +4911,11 @@ namespace Halcyon.Region.Framework.Scenes
                     TriggerScriptChangedEvent(Changed.LINK);
             }
         }
+        internal void RenumberSeatedAvatar(ScenePresence sp, uint oldLocalId)
+        {
+            m_childAvatars.ChangeLocalId(sp, oldLocalId);
+        }
+
         public void RemoveSeatedAvatar(UUID partID, ScenePresence sp, bool sendEvent)
         {
             SitTargetInfo sitInfo = SitTargetForPart(partID);

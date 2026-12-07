@@ -4,7 +4,7 @@ Hashtable[1]
     ArrayList[2]
       Hashtable[15]
         "access":
-          null
+          Int32 0
         "agents":
           Int32 1
         "http_port":
@@ -35,7 +35,7 @@ Hashtable[1]
           String "1000"
       Hashtable[16]
         "access":
-          null
+          Int32 0
         "agents":
           Int32 1
         "http_port":
