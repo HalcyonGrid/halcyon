@@ -615,8 +615,15 @@ namespace Halcyon.Region.Communications.OGS1
                 maxY = temp;
             }
 
-            Hashtable respData = MapBlockQuery(minX, minY, maxX, maxY);
+            return ReadMapBlocks(MapBlockQuery(minX, minY, maxX, maxY));
+        }
 
+        /// <summary>
+        /// The map blocks of a <c>map_block</c> answer. <c>access</c> (the maturity rating) is an integer from a grid server of 10.0.2 and later; a grid server before that sent it as a byte, which the
+        /// XML-RPC writer emits as an empty value that is read back as nothing, and that is read here as 0, as it always was (no exception).
+        /// </summary>
+        internal static List<MapBlockData> ReadMapBlocks(Hashtable respData)
+        {
             List<MapBlockData> neighbours = new List<MapBlockData>();
 
             foreach (ArrayList a in respData.Values)
