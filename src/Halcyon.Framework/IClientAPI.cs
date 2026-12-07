@@ -1256,7 +1256,8 @@ namespace Halcyon.Framework
 
         /// <summary>
         /// Stop all terse and full updates from going to the client and allow the updates currently
-        /// on the UDP buffer to flush out
+        /// on the UDP buffer to flush out. The task completes as soon as nothing is left in the
+        /// circuit's task queue (at once when it holds nothing), or after 3 seconds with a warning.
         /// </summary>
         /// <returns></returns>
         Task PauseUpdatesAndFlush();

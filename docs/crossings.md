@@ -1,8 +1,8 @@
 # Region crossings
 
 How an avatar, or an object with an avatar on it, crosses from one region to the next in Halcyon, what the region measures of it, how a crossing is checked for smoothness
-from a viewer's side, and the limits found. The design target is [ADR 0045](adr/0045-region-crossings-move-authority-with-the-crossing.md) (Proposed: authority moves with the crossing message, the controls follow the avatar, no shadow simulation), which uses the existing grid-key channel between regions (the owner runs every region on a grid, so a region is trusted; ADR 0046's signed requests are shelved). What the harness measures of what the ADR targets is in "What ADR 0045 targets, measured" below.
-The sequence of avatar transit is also in [transit/avatar_transit_sequence.txt](transit/avatar_transit_sequence.txt), the developer notes of the InWorldz period; this page is read from the code.
+from a viewer's side, and the limits found. Handoff brief 63 stage 63a wrote the measurement; stage 63a2 fixed or explained what it found and added a latency mode; stage 63b's design is [ADR 0045](adr/0045-region-crossings-move-authority-with-the-crossing.md) (Proposed: authority moves with the crossing message, the controls follow the avatar, no shadow simulation), revised 2026-11-22 to use the existing grid-key channel between regions (the owner runs every region on a grid, so a region is trusted; ADR 0046's signed requests are shelved and 63c does not wait for them); stage 63c, the build, has begun: stage 63c-0 (the harness measures what the ADR targets) is done and its numbers are in "What ADR 0045 targets, measured" below; 63c-1 (a short `prepare`) is done, its numbers are in "After stage 63c-1" below, and 63c-2 to 63c-4 are not.
+The sequence of avatar transit is also in [transit/avatar_transit_sequence.txt](transit/avatar_transit_sequence.txt), the developer notes of the InWorldz period; this page is read from the code as it is now.
 
 ## What a crossing is, step by step
 
@@ -15,7 +15,7 @@ An avatar on foot or flying (the avatar crossing; file names are under `src/Halc
    (`AvatarTransit/AvatarTransitController.TryBeginTransit`, an `OutboundCrossing`, fire and forget). An avatar sitting on a prim does not cross by itself: the object drags it (below). A bot never crosses.
 3. **Prepare** (`SendStates/TransitBeginState`). The bounce-back is remembered (a failed crossing puts the avatar back inside the edge, 2 s of its own velocity back). The checks: the connection is `Established`, the avatar may
    leave (`CanExitRegion`), no connection to a neighbour is still being established. For a seated avatar, the wait for the object to exist in the neighbour. Then `TransitStage.SendBegin`: **the avatar's physics is suspended
-   (`Suspend()`), the capability traffic paused, and the UDP updates paused and flushed** (`Connection/AvatarConnection.TransitStateChange`). From here nobody simulates the avatar until the neighbour has made it a root agent.
+   (`Suspend()`), the capability traffic paused, and the UDP updates paused and flushed** (`Connection/AvatarConnection.TransitStateChange`; the flush is immediate when the circuit's task queue is empty, since stage 63c-1, and otherwise ends when the queue has emptied: "After stage 63c-1"). From here nobody simulates the avatar until the neighbour has made it a root agent.
 4. **Child presence** (`SendStates/SendAvatarState`). If the avatar has no presence in the neighbour yet it is made (`EstablishPresenceOnRegionLocked`); normally it has one already.
 5. **Child agent update** (`SendChildAgentUpdate2`). The avatar's state (`AgentData`: position in the neighbour, velocity, controls, appearance, animations, the seat), its **attachments serialized with their scripts stopped**
    (`SerializeGroupToBytes` with `FromCrossing | StopScripts`: no compiled script bytes), and a callback address are sent to the neighbour's `/agent2/` interregion endpoint (`InterregionComms.SendChildAgentUpdate2`,
@@ -48,7 +48,7 @@ have no connection still being made), the group is removed from the scene graph,
 | --- | --- | --- |
 | `prepare` | leaving | step 3: the checks, the stop of traffic and physics; for a seated avatar the wait for the object to exist in the neighbour. For an avatar it is the sum of the next two rows (recorded as well) |
 | `suspend` | leaving | an avatar's `prepare` up to its physics being told to suspend and its capability traffic paused (the suspend is queued to the physics thread, not waited for) |
-| `flush` | leaving | the rest of an avatar's `prepare`: the awaited `PauseUpdatesAndFlush` of the viewer's circuit |
+| `flush` | leaving | the rest of an avatar's `prepare`: the awaited `PauseUpdatesAndFlush` of the viewer's circuit (immediate when its task queue is empty; before stage 63c-1 always the wait for the next queue-empty callback, 0 to 30 ms) |
 | `child_presence` | leaving | step 4 (about nothing when the avatar already has a child presence in the neighbour) |
 | `child_update` | leaving | step 5: serializing the attachments and the state, the PUT to the neighbour and its answer |
 | `handoff` | leaving | step 6: from becoming a child to the neighbour's release (milliseconds: see step 6) |
@@ -383,6 +383,25 @@ ADR 0045 point 4 read `LLUDPClient.FireQueueEmpty` (`MIN_CALLBACK_MS` 30) and in
 median 2.7; the run's other 30 are seated avatars and a vehicle's), `suspend` (the checks and the physics suspend, queued to the physics thread and not waited for, and the pause of the capability traffic) took 0.0 to 0.7 ms (median 0.0) and `flush` 0.4 to 29.7 ms (median 19.4, mean 16.9),
 spread over the whole 0 to 30 ms (4, 2, 5, 4, 9 and 6 crossings in the 5 ms steps from 0), with nothing above 30; `prepare` is the sum, 0.4 to 29.8 ms (median 19.4). The stop of the leaving region is **the wait for a timer, not work**: the 14 to 20 ms median of 63a is the middle of a uniform wait of up to 30 ms. A seated avatar's `suspend` is
 2 to 3 ms (the wait for the object to exist in the neighbour is in it) and its `flush` the same 0 to 30 ms. The target of ADR 0045 is `prepare` at most 3 ms, by signalling the flush as soon as the queue is empty.
+
+### After stage 63c-1: the pause does not wait for the timer
+
+`LLClientView.PauseUpdatesAndFlush` now signals the flush itself when the circuit's task queue holds nothing: no packet in the Task outbox, none held back for the throttle (`LLUDPClient.IsTaskQueueIdle`) and no queue-empty callback running (one that is may be about to queue prim updates; `FireQueueEmpty` publishes the end of its interval only after everything it queued). It first makes the pass over the avatar terse updates that the callback makes before it signals. When packets are still queued it calls `LLUDPClient.RequestQueueEmpty`, so that the next time the outgoing loop finds the Task queue empty the callback fires at once, instead of when its interval is over; a request is spent only on a pass that covers the Task queue. `MIN_CALLBACK_MS` (30) is unchanged, since it paces prim updates for every viewer, and so are the 3 s timeout with its warning and `ResumeUpdates(excludeObjectIds)` with the kill of the ridden prims. The pause still only stops the conversion of queued prim updates into packets, so nothing queued before it is lost or sent after the resume. The change is local to the leaving region: no message, route or field changes, and a neighbour on 10.0.x is crossed into as before. `PauseUpdatesAndFlushTests` (`tests/Halcyon.Region.Tests/ClientStack/`) holds it: an empty queue is flushed at once, a queued packet, a packet held for the throttle and a running callback are waited for, the request makes the callback fire inside its interval, and without a request the interval is unchanged.
+
+Measured with the guard fixtures of an avatar on foot and in flight (walk, run, jump, fly, fly boosted; 5 crossings each way per scenario, 50 crossings; `HALCYON_CROSSING_REPETITIONS=5`), at 0 ms of latency, on 2026-12-06 and 07, before and after the change, from the regions' `[CROSSING]` lines (min / median / max, milliseconds):
+
+| Phase | Before (the 63c-1 base) | After |
+| --- | --- | --- |
+| `prepare` | 0.8 / 16.2 / 29.9 | 0.1 / 0.2 / 1.4 |
+| `suspend` | 0.0 / 0.0 / 1.1 | 0.0 / 0.0 / 0.6 |
+| `flush` | 0.8 / 15.9 / 29.8 | 0.1 / 0.1 / 1.1 |
+
+> [!WARNING]
+> These are **provisional**: the machine was not quiet. The one-minute load average at the crossings was 4.1 / 6.9 / 22.2 before and 3.1 / 4.8 / 15.0 after (min / median / max; every crossing's load is in `runs.csv`), with the owner's developer grid (about 23 containers), another worktree's tests and unrelated work running beside them. They show that the timer wait is gone (`flush` no longer spreads over 0 to 30 ms and `suspend` is unchanged); they are not the quiet-machine baseline, which is to be taken again. The target of ADR 0045 is a `prepare` median of at most 3 ms.
+
+A seated avatar's `prepare` (the 50 crossings of the vehicle guards, after the change) is 2.3 / 2.7 / 118.9 ms: its `flush` is 0.0 / 0.1 / 1.0, and the rest is the wait for the object to exist in the neighbour, which this stage does not touch.
+
+**The phase is not guarded.** A guard on `prepare` would hold a crossing to a few milliseconds, and the numbers above were taken under a load the harness cannot control (its guards do not wait for a quiet machine), so a limit set from them would be a guess in either direction. It is to be added from a run on a quiet machine, as the other limits of "The guard" are (1.5 times the largest value plus a floor); until then `prepare` and `flush` are read from `runs.txt` and the metrics.
 
 ### The object's transit time is not the 40 m/s pop's excess (hypothesis refuted for a warm process)
 

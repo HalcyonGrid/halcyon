@@ -12746,12 +12746,34 @@ namespace Halcyon.Region.ClientStack.LindenUDP
                 _flushWaitEvent = new ManualResetEventSlim(false);
             }
 
+            // The flush is done when the Task queue is empty and no callback is running that might fill it: nothing converted from the prim
+            // updates before this pause is left to send, and with the pause set the callback converts no more. That is no reason to wait
+            // for the circuit's next queue-empty callback, up to MIN_CALLBACK_MS away (docs/crossings.md, "Where prepare goes"). The callback's
+            // one other job before it signals, a pass over the avatar terse updates, is done here.
+            ManualResetEventSlim evt = _flushWaitEvent;
+            if (evt != null && !evt.IsSet)
+            {
+                if (m_udpClient.IsTaskQueueIdle)
+                {
+                    ProcessAvatarTerseUpdates();
+                    evt.Set();
+                }
+                else
+                {
+                    // packets are still queued: the callback that follows their sending is not to wait out its interval
+                    m_udpClient.RequestQueueEmpty();
+                }
+            }
+
+            if (evt == null || evt.IsSet)
+                return Task.CompletedTask;
+
             return Task.Run(() =>
             {
-                ManualResetEventSlim evt = _flushWaitEvent;
-                if (evt != null)
+                ManualResetEventSlim waitOn = _flushWaitEvent;
+                if (waitOn != null)
                 {
-                    if (!evt.Wait(FLUSH_WAIT_TIMEOUT))
+                    if (!waitOn.Wait(FLUSH_WAIT_TIMEOUT))
                     {
                         m_log.WarnFormat("[CLIENT]: Timeout waiting for updates to flush for {0}", Name);
                     }
