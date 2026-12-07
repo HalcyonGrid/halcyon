@@ -8,7 +8,9 @@ using Halcyon.Framework;
 using Halcyon.Framework.Servers.HttpServer;
 using Halcyon.Region.Communications.OGS1;
 using Halcyon.Region.CoreModules.ServiceConnectors.Interregion;
+using Halcyon.Region.Data.Thoosa.Engines;
 using Halcyon.Region.Framework.Scenes;
+using Halcyon.Region.Framework.Scenes.Serialization;
 using Halcyon.Testing;
 using LibreMetaverse;
 using LibreMetaverse.StructuredData;
@@ -44,6 +46,8 @@ namespace Halcyon.Region.Tests
         public void SetUp()
         {
             _clock = 1_000_000;
+            _gridQuestions = 0;
+            _regionCalls = 0;
             _scene = SceneHelper.CreateFullScene(0, 1000, 1000);
             _port = (ushort)((BaseHttpServer)_scene.CommsManager.HttpServer).Port;
             _scene.SurroundingRegions.Registered = SurroundingRegionManagerTests.TestGridView(_port);
@@ -270,6 +274,26 @@ namespace Halcyon.Region.Tests
             AddressOfNeighbour();
 
             Assert.That(_gridQuestions, Is.EqualTo(before));
+        }
+
+        [Test]
+        public void ARefusedObjectCrossingIsNotRepeatedButTheOldAddressIsForgotten()
+        {
+            // a crossing has its own nonce, rollback and timing: it is not made again behind the caller's back. The next one finds the region where it is.
+            ushort oldPort = TestPorts.Free();
+            ushort newPort = ListenAsTheMovedRegion();
+            _registeredHttpPort = oldPort;
+            AddressOfNeighbour();
+            Interlocked.Add(ref _clock, 60_000);
+            _registeredHttpPort = newPort;
+            ProviderRegistry.Instance.RegisterInterface<ISerializationEngine>(new SerializationEngine());
+            SceneObjectGroup group = new SceneObjectGroup(SceneUtil.RandomSOP("Crossing", 1));
+
+            bool sent = NewComms().SendCreateObject(NeighbourHandle, group, new System.Collections.Generic.List<UUID>(), false, new Vector3(1, 1, 1), false);
+
+            Assert.That(sent, Is.False);
+            Assert.That(_regionCalls, Is.EqualTo(0), "nothing was sent to the new address by this call");
+            Assert.That(AddressOfNeighbour(), Is.EqualTo((uint)newPort), "the next question is answered by the grid server, not by the old cache");
         }
     }
 }

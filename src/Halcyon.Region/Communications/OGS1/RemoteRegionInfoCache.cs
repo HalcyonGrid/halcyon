@@ -74,6 +74,34 @@ namespace Halcyon.Region.Communications.OGS1
             Set(handle, null, NotFoundLifetime);
         }
 
+        /// <summary>
+        /// The region has said it is up again (an up message, a heartbeat) or down: whatever the cache holds for it, an address or "no such region", is dropped and the next question goes to the grid server.
+        /// A region that moved to another process or port is announced the same way, and its old address must not outlive the announcement.
+        /// </summary>
+        /// <returns>Whether there was anything to drop.</returns>
+        public bool Remove(ulong handle)
+        {
+            lock (_entries)
+                return _entries.Remove(handle);
+        }
+
+        /// <summary>
+        /// A call to this region's address was refused: its address is dropped, unless the grid server gave it less than <paramref name="minimumAge"/> ago (an address the grid said a moment ago is not
+        /// doubted again by every call that fails: a region that is down for good would otherwise cost one grid question for each call that is refused).
+        /// </summary>
+        /// <returns>Whether the address was dropped.</returns>
+        public bool RemoveIfOlderThan(ulong handle, TimeSpan minimumAge)
+        {
+            lock (_entries)
+            {
+                if (!_entries.TryGetValue(handle, out Entry entry) || entry.Info == null)
+                    return false;
+                if (_nowMs() - entry.StoredAt < (long)minimumAge.TotalMilliseconds)
+                    return false;
+                return _entries.Remove(handle);
+            }
+        }
+
         /// <summary>A region of this name the cache has, or null.</summary>
         public RegionInfo FindByName(string name)
         {

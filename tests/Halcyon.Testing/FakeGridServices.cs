@@ -27,6 +27,19 @@ namespace Halcyon.Testing
             return Lookup(regionHandle);
         }
 
+        /// <summary>The handles <see cref="ForgetRegionAddress"/> was called for, in order.</summary>
+        public System.Collections.Concurrent.ConcurrentQueue<ulong> Forgotten { get; } = new System.Collections.Concurrent.ConcurrentQueue<ulong>();
+
+        public void ForgetRegionAddress(ulong regionHandle) { Forgotten.Enqueue(regionHandle); }
+
+        /// <summary>The handles <see cref="ForgetRefusedRegionAddress"/> was called for, in order.</summary>
+        public System.Collections.Concurrent.ConcurrentQueue<ulong> ForgottenAfterRefusal { get; } = new System.Collections.Concurrent.ConcurrentQueue<ulong>();
+
+        /// <summary>What <see cref="ForgetRefusedRegionAddress"/> answers (a test sets what the grid's record would do).</summary>
+        public bool ForgetRefusedAnswer { get; set; } = true;
+
+        public bool ForgetRefusedRegionAddress(ulong regionHandle) { ForgottenAfterRefusal.Enqueue(regionHandle); return ForgetRefusedAnswer; }
+
         public string gdebugRegionName { get; set; }
         public bool RegionLoginsEnabled { get; set; }
         public RegionCommsListener RegisterRegion(RegionInfo regionInfos) { throw new NotSupportedException(); }

@@ -520,6 +520,19 @@ namespace Halcyon.Region.Communications.OGS1
             return regionInfo;
         }
 
+        /// <summary>How long an address the grid server gave is believed against a refused call: sooner than this, a refusal is the region being down, not it having moved.</summary>
+        public static readonly TimeSpan RefusalDoubtsAddressAfter = TimeSpan.FromSeconds(5);
+
+        public void ForgetRegionAddress(ulong regionHandle)
+        {
+            m_remoteRegionInfoCache.Remove(regionHandle);
+        }
+
+        public bool ForgetRefusedRegionAddress(ulong regionHandle)
+        {
+            return m_remoteRegionInfoCache.RemoveIfOlderThan(regionHandle, RefusalDoubtsAddressAfter);
+        }
+
         /// <summary>
         /// Get information about a neighbouring region
         /// </summary>

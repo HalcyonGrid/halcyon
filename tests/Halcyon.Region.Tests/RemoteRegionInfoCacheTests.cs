@@ -95,6 +95,46 @@ namespace Halcyon.Region.Tests
             Assert.That(_cache.FindByName("Region 1"), Is.Null);
         }
 
+        [Test]
+        public void ARegionThatSpokeIsForgottenWhetherItWasFoundOrNot()
+        {
+            _cache.SetFound(1, Region(1));
+            _cache.SetNotFound(2);
+
+            Assert.That(_cache.Remove(1), Is.True);
+            Assert.That(_cache.Remove(2), Is.True);
+            Assert.That(_cache.Remove(3), Is.False, "nothing to forget");
+
+            Assert.That(_cache.TryGet(1, out _), Is.EqualTo(RemoteRegionInfoCache.Answer.Unknown));
+            Assert.That(_cache.TryGet(2, out _), Is.EqualTo(RemoteRegionInfoCache.Answer.Unknown));
+            Assert.That(_cache.FindByName("Region 1"), Is.Null, "the name no longer finds the old address either");
+        }
+
+        [Test]
+        public void ARefusalDropsAnAddressOnlyOnceTheGridGaveItAWhileAgo()
+        {
+            _cache.SetFound(1, Region(1));
+
+            _now += 4_000;
+            Assert.That(_cache.RemoveIfOlderThan(1, TimeSpan.FromSeconds(5)), Is.False, "learned four seconds ago: a refusal is the region being down");
+            Assert.That(_cache.TryGet(1, out _), Is.EqualTo(RemoteRegionInfoCache.Answer.Found));
+
+            _now += 2_000;
+            Assert.That(_cache.RemoveIfOlderThan(1, TimeSpan.FromSeconds(5)), Is.True);
+            Assert.That(_cache.TryGet(1, out _), Is.EqualTo(RemoteRegionInfoCache.Answer.Unknown));
+            Assert.That(_cache.RemoveIfOlderThan(1, TimeSpan.FromSeconds(5)), Is.False, "nothing left");
+        }
+
+        [Test]
+        public void ARefusalNeverTouchesANoSuchRegionAnswer()
+        {
+            _cache.SetNotFound(2);
+            _now += 30_000;
+
+            Assert.That(_cache.RemoveIfOlderThan(2, TimeSpan.FromSeconds(5)), Is.False);
+            Assert.That(_cache.TryGet(2, out _), Is.EqualTo(RemoteRegionInfoCache.Answer.NotFound));
+        }
+
         // ---- the grid services: a failure to ask is not an answer ----------------------------------------------------------------------
 
         private HttpListener _listener;

@@ -159,6 +159,25 @@ namespace Halcyon.Region.CoreModules.ServiceConnectors.Interregion
             m_aScene.CommsManager.HttpServer.AddStreamHandler(new BinaryStreamHandler("GET", "/agent2/", DoWaitScenePresence));
         }
 
+        /// <summary>
+        /// A call to a neighbour's cached address was refused (nothing is listening there: the region moved to another process or port, or is down). The address is dropped, unless the grid server gave it only a
+        /// moment ago, and the grid server is asked again. Returns the region's address now when that is a different one, and null when there is nothing to retry: the grid knows no such region, still says
+        /// the same address, or gave the address a moment ago.
+        /// </summary>
+        private RegionInfo AddressAfterRefusal(ulong regionHandle, RegionInfo refusedAt)
+        {
+            IGridServices grid = m_commsManager.GridService;
+            if (!grid.ForgetRefusedRegionAddress(regionHandle))
+                return null;
+
+            RegionInfo fresh = grid.RequestNeighbourInfo(regionHandle);
+            if (fresh == null || (fresh.ExternalHostName == refusedAt.ExternalHostName && fresh.HttpPort == refusedAt.HttpPort))
+                return null;
+
+            m_log.InfoFormat("[REST COMMS]: Region {0} is no longer at {1}:{2}: now at {3}:{4}", regionHandle, refusedAt.ExternalHostName, refusedAt.HttpPort, fresh.ExternalHostName, fresh.HttpPort);
+            return fresh;
+        }
+
         private HttpHandlerGuard Guard(long maxBytes)
         {
             return new HttpHandlerGuard { Authorize = headers => Util.CheckHttpAuthorization(_gridSendKey, headers), MaxRequestBytes = maxBytes };
@@ -196,7 +215,10 @@ namespace Halcyon.Region.CoreModules.ServiceConnectors.Interregion
                     RegionInfo regInfo = m_commsManager.GridService.RequestNeighbourInfo(regionHandle);
                     if (regInfo != null)
                     {
-                        return m_regionClient.DoCreateChildAgentCall(regInfo, aCircuit, "None", out reason);
+                        bool created = m_regionClient.DoCreateChildAgentCall(regInfo, aCircuit, "None", out reason, out bool refused);
+                        if (refused && (regInfo = AddressAfterRefusal(regionHandle, regInfo)) != null)
+                            created = m_regionClient.DoCreateChildAgentCall(regInfo, aCircuit, "None", out reason);   // nothing reached the old address, so the create is made once, at the new one
+                        return created;
                     }
                     else
                     {
@@ -235,7 +257,10 @@ namespace Halcyon.Region.CoreModules.ServiceConnectors.Interregion
                     RegionInfo regInfo = m_commsManager.GridService.RequestNeighbourInfo(regionHandle);
                     if (regInfo != null)
                     {
-                        return m_regionClient.DoChildAgentUpdateCall(regInfo, cAgentData);
+                        bool updated = m_regionClient.DoChildAgentUpdateCall(regInfo, cAgentData, out bool refused);
+                        if (refused && (regInfo = AddressAfterRefusal(regionHandle, regInfo)) != null)
+                            updated = m_regionClient.DoChildAgentUpdateCall(regInfo, cAgentData);   // an update repeats harmlessly, and nothing reached the old address
+                        return updated;
                     }
                     //else
                     //    m_log.Warn("[REST COMMS]: Region not found " + regionHandle);
@@ -260,7 +285,10 @@ namespace Halcyon.Region.CoreModules.ServiceConnectors.Interregion
                 RegionInfo regInfo = m_commsManager.GridService.RequestNeighbourInfo(regionHandle);
                 if (regInfo != null)
                 {
-                    return m_regionClient.DoChildAgentUpdateCall(regInfo, cAgentData);
+                    bool updated = m_regionClient.DoChildAgentUpdateCall(regInfo, cAgentData, out bool refused);
+                    if (refused && (regInfo = AddressAfterRefusal(regionHandle, regInfo)) != null)
+                        updated = m_regionClient.DoChildAgentUpdateCall(regInfo, cAgentData);   // an update repeats harmlessly, and nothing reached the old address
+                    return updated;
                 }
                 else
                     m_log.Warn("[REST COMMS]: Region not found " + regionHandle);
@@ -297,7 +325,10 @@ namespace Halcyon.Region.CoreModules.ServiceConnectors.Interregion
                 RegionInfo regInfo = m_commsManager.GridService.RequestNeighbourInfo(regionHandle);
                 if (regInfo != null)
                 {
-                    return m_regionClient.DoCloseAgentCall(regInfo, id);
+                    bool closed = m_regionClient.DoCloseAgentCall(regInfo, id, out bool refused);
+                    if (refused && (regInfo = AddressAfterRefusal(regionHandle, regInfo)) != null)
+                        closed = m_regionClient.DoCloseAgentCall(regInfo, id);   // a close repeats harmlessly (a second one finds nothing), and nothing reached the old address
+                    return closed;
                 }
                 //else
                 //    m_log.Warn("[REST COMMS]: Region not found " + regionHandle);
@@ -346,7 +377,12 @@ namespace Halcyon.Region.CoreModules.ServiceConnectors.Interregion
 
                         long nonceID = NextNonceID();
 
-                        RegionClient.CreateObject2Ret ret = m_regionClient.DoCreateObject2Call(regInfo, sog.UUID, sogBytes, true, posInOtherRegion, isAttachment, nonceID, avatars, sog.MillisecondsInTransit);
+                        RegionClient.CreateObject2Ret ret = m_regionClient.DoCreateObject2Call(regInfo, sog.UUID, sogBytes, true, posInOtherRegion, isAttachment, nonceID, avatars, out bool refused, sog.MillisecondsInTransit);
+
+                        // A crossing is not repeated here: it has its own nonce, rollback and timing, and the caller owns what a failed one means. The old address is only forgotten,
+                        // so that the next crossing (and the cancel below, which a refused address cannot receive) asks the grid server.
+                        if (refused)
+                            m_commsManager.GridService.ForgetRefusedRegionAddress(regionHandle);
 
                         if (ret == RegionClient.CreateObject2Ret.Ok)
                             return true;

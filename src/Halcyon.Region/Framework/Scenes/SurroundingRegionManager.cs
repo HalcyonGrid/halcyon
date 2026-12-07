@@ -274,6 +274,11 @@ namespace Halcyon.Region.Framework.Scenes
                     return "Unknown region";
                 }
 
+                // Whatever this region remembers of the neighbour's address (the lookup cache behind every call to it) is dropped whenever the neighbour speaks, whether it says it is up, alive or gone: a region
+                // that moved to another process or port announces itself the same way, and its old address would otherwise be called for the cache's whole lifetime. The next call asks the grid server. The
+                // message is key-checked and about a handle other than this region's; what it costs a forged one is one grid question the next time the address is needed (a heartbeat comes every five minutes).
+                _scene.CommsManager.GridService?.ForgetRegionAddress(handle);
+
                 if (type == MessageType.Down)
                 {
                     // A region going away is believed only for a neighbour this region already knows; for anything else there is nothing to forget.
@@ -429,6 +434,8 @@ namespace Halcyon.Region.Framework.Scenes
 
             foreach (var neighbor in toPrune)
             {
+                // a neighbour that has not been heard from in fifteen minutes: whatever address is remembered for it is not to be trusted when it comes back
+                _scene.CommsManager.GridService?.ForgetRegionAddress(neighbor.RegionInfo.RegionHandle);
                 TriggerNeighborStateChange(neighbor.RegionInfo, NeighborStateChangeType.NeighborDown);
             }
         }
@@ -529,6 +536,9 @@ namespace Halcyon.Region.Framework.Scenes
                     _knownNeighbors.Remove(neighbor.RegionInfo.RegionHandle);
                     _doaRegions.Add(neighbor.RegionInfo.RegionHandle);
                 }
+
+                // it did not answer where this region has it: the address is asked of the grid server again at the next call
+                _scene.CommsManager.GridService?.ForgetRegionAddress(neighbor.RegionInfo.RegionHandle);
             }
         }
 
