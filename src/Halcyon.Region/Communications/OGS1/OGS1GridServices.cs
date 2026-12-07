@@ -54,7 +54,7 @@ namespace Halcyon.Region.Communications.OGS1
         private LocalBackEndServices m_localBackend = new LocalBackEndServices();
 
         /// <summary>The grid server's answers about regions asked for by handle: bounded in size and age, and a grid that cannot be asked is never recorded (<see cref="RemoteRegionInfoCache"/>).</summary>
-        private readonly RemoteRegionInfoCache m_remoteRegionInfoCache = new RemoteRegionInfoCache();
+        private readonly RemoteRegionInfoCache m_remoteRegionInfoCache;
         private Dictionary<string, string> m_queuedGridSettings = new Dictionary<string, string>();
         private List<RegionInfo> m_regionsOnInstance = new List<RegionInfo>();
 
@@ -86,8 +86,14 @@ namespace Halcyon.Region.Communications.OGS1
         /// </summary>
         /// <param name="servers_info"></param>
         /// <param name="httpServe"></param>
-        public OGS1GridServices(NetworkServersInfo servers_info, BaseHttpServer httpServe)
+        public OGS1GridServices(NetworkServersInfo servers_info, BaseHttpServer httpServe) : this(servers_info, httpServe, null)
         {
+        }
+
+        /// <summary>For tests: the clock of the lookup cache (milliseconds), so that an address can be made old.</summary>
+        internal OGS1GridServices(NetworkServersInfo servers_info, BaseHttpServer httpServe, Func<long> cacheClockMilliseconds)
+        {
+            m_remoteRegionInfoCache = cacheClockMilliseconds == null ? new RemoteRegionInfoCache() : new RemoteRegionInfoCache(cacheClockMilliseconds);
             serversInfo = servers_info;
             httpServer = httpServe;
 
