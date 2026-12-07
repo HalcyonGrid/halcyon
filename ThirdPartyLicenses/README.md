@@ -14,8 +14,8 @@ When a package is added, removed or upgraded to a different licence, update this
 | Library | Version | Licence | Text |
 | --- | --- | --- | --- |
 | LibreMetaverse (and its `LibreMetaverse.*` packages) | 3.3.0 | BSD-3-Clause | [LibreMetaverse.txt](LibreMetaverse.txt) (with the libsecondlife notice it derives from) |
-| CoreJ2K, CoreJ2K.Skia | 2.4.1.108 | BSD-3-Clause (JJ2000) | [CoreJ2K.txt](CoreJ2K.txt) |
-| SkiaSharp and native assets | 3.119.4 | MIT; Skia BSD-3-Clause | [SkiaSharp.txt](SkiaSharp.txt), [SkiaSharp-native-notices.txt](SkiaSharp-native-notices.txt) |
+| CoreJ2K, CoreJ2K.Skia | 2.4.2.112 | BSD-3-Clause (JJ2000) | [CoreJ2K.txt](CoreJ2K.txt) |
+| SkiaSharp and native assets | 4.159.0 | MIT; Skia BSD-3-Clause | [SkiaSharp.txt](SkiaSharp.txt), [SkiaSharp-native-notices.txt](SkiaSharp-native-notices.txt) |
 | JoltPhysicsSharp, JoltPhysics.Native (Jolt Physics) | 2.23.0, 1.1.0 | MIT | [JoltPhysics.txt](JoltPhysics.txt) |
 | XmlRpcCore | 3.2.0.2 | BSD-3-Clause | [XmlRpcCore.txt](XmlRpcCore.txt) |
 | C5 | 3.0.0 | MIT | [C5.txt](C5.txt) |

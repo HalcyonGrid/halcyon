@@ -408,7 +408,7 @@ docker run --rm --read-only --tmpfs /tmp \
 
 The images are built for `linux/amd64` and `linux/arm64`. A release (`cd.yaml`) builds both and pushes one manifest list per image
 (`PLATFORMS="linux/amd64,linux/arm64"`); a node pulls the one that matches it. The native libraries have `linux-arm64` builds at
-our versions: JoltPhysics.Native 1.1.0 (`libjoltc.so`), SkiaSharp's Linux native assets 3.119.4 (`libSkiaSharp.so`) and SQLite
+our versions: JoltPhysics.Native 1.1.0 (`libjoltc.so`), SkiaSharp's Linux native assets 4.159.0 (`libSkiaSharp.so`) and SQLite
 (`libe_sqlite3.so`); `dotnet publish -r linux-arm64` of the simulator puts all three in the output as aarch64 ELF files. The WHIP server of the
 test grid is C++ and builds from source on either.
 

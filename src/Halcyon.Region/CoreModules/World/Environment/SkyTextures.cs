@@ -177,6 +177,12 @@ namespace Halcyon.Region.CoreModules.World.LightShare
         private static SKBitmap NewImage(int width, int height) { return new SKBitmap(new SKImageInfo(width, height, SKColorType.Rgba8888, SKAlphaType.Unpremul)); }
 
         /// <summary>
+        /// Writes a pixel, and writes a fully transparent one as transparent black. SkiaSharp 3 stored black under an alpha of 0 whatever colour the pixel was given, SkiaSharp 4 keeps the colour; the shipped files
+        /// (<c>bloom.j2c</c>, the moon) and the hashes that pin the images hold black there, and the colour under nothing is never seen, so the pictures do not change with the library.
+        /// </summary>
+        private static void Put(SKBitmap image, int x, int y, SKColor colour) { image.SetPixel(x, y, colour.Alpha == 0 ? new SKColor(0, 0, 0, 0) : colour); }
+
+        /// <summary>
         /// The halo around the sun (<c>skyF.glsl</c>, <c>halo22</c>): the shader reads the column at x = 0 at v = sqrt(1 - d * d), d the cosine of the angle to the sun, so v is the sine of the angle and a halo at 22 degrees
         /// is a ring at v = 0.375 (a texture coordinate of 1 is the top of the picture). The colour is added to the sky, so the picture is black wherever there is no halo; the ring is a little red on the side
         /// nearer the sun and blue on the other, as an ice halo is. Every column is the same. The alpha is the ring's brightness.
@@ -192,7 +198,7 @@ namespace Halcyon.Region.CoreModules.World.LightShare
                 double red = ring * (1 - 0.30 * Clamp01(t)), green = ring * (1 - 0.10 * Math.Abs(Clamp01(t) - Clamp01(-t))), blue = ring * (1 - 0.30 * Clamp01(-t));
                 SKColor c = new SKColor(Channel(red), Channel(green), Channel(blue), Channel(ring));
                 for (int x = 0; x < Size; x++)
-                    image.SetPixel(x, y, c);
+                    Put(image, x, y, c);
             }
             return image;
         }
@@ -216,7 +222,7 @@ namespace Halcyon.Region.CoreModules.World.LightShare
                 double blue = Math.Min(1, Bump(s, 0.8, 0.35) + 0.5 * Bump(s, 1.0, 0.3)) * band * 0.95 + light;
                 SKColor c = new SKColor(Channel(red), Channel(green), Channel(blue), Channel(Math.Max(red, Math.Max(green, blue))));
                 for (int x = 0; x < Size; x++)
-                    image.SetPixel(x, y, c);
+                    Put(image, x, y, c);
             }
             return image;
         }
@@ -236,7 +242,7 @@ namespace Halcyon.Region.CoreModules.World.LightShare
                     double dx = (x + 0.5 - half) / half, dy = (y + 0.5 - half) / half;
                     double q = 1 - (dx * dx + dy * dy);
                     double a = q <= 0 ? 0 : q * q * q;
-                    image.SetPixel(x, y, new SKColor(255, 255, 255, Channel(a)));
+                    Put(image, x, y, new SKColor(255, 255, 255, Channel(a)));
                 }
             }
             return image;
@@ -263,7 +269,7 @@ namespace Halcyon.Region.CoreModules.World.LightShare
                     SKColor c = Disc(map, x + 0.5, y + 0.5, NearX, NearY, NearRadius, 0.0);
                     if (c.Alpha == 0)
                         c = Disc(map, x + 0.5, y + 0.5, FarX, FarY, FarRadius, Math.PI);
-                    image.SetPixel(x, y, c);
+                    Put(image, x, y, c);
                 }
             }
             return image;
