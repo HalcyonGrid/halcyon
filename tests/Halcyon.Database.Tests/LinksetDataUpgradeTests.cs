@@ -25,7 +25,7 @@ namespace Halcyon.Database.Tests
             string[] statements = SqlScript.Split(text).ToArray();
 
             Assert.That(fourth.Name, Is.EqualTo("terrain-pbr-materials"));
-            Assert.That(SchemaUpgrader.Scripts(SchemaKind.Region).Max(s => s.Version), Is.EqualTo(4), "no fifth step: nothing of 10.0 is released");
+            Assert.That(SchemaUpgrader.Scripts(SchemaKind.Region).Max(s => s.Version), Is.EqualTo(5), "the fifth is the first script of a minor (10.1: primitem-acquired), above the line of 10 and checked by AdditiveUpgradeRulesTests; no step of this change's own");
             Assert.That(statements.Take(statements.Length - 15).Count(s => s.StartsWith("CREATE TABLE IF NOT EXISTS `region_terrain_materials`")), Is.EqualTo(1), "the table first, as before");
             string[] column = statements.Skip(statements.Length - 15).Take(5).ToArray();   // the two columns of batch S1-4 follow (RezOriginUpgradeTests)
             Assert.That(column[0], Does.Contain("information_schema.columns").And.Contain("table_name = 'prims'").And.Contain("column_name = 'LinksetData'"), "looked up first, so it is safe to run twice");
@@ -56,7 +56,7 @@ namespace Halcyon.Database.Tests
         public void TheLineOfTheNewestMajorIsUnchanged()
         {
             Assert.That(UpgradeCatalog.Newest().Rdb, Is.EqualTo(4));
-            Assert.That(SchemaRequirements.Rdb, Is.EqualTo(4));
+            Assert.That(SchemaRequirements.Rdb, Is.EqualTo(5), "a 10.1 process needs the minor's script (region upgrade 5), the line of 10 stays 4");
         }
     }
 }

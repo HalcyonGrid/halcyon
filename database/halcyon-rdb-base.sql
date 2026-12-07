@@ -122,6 +122,21 @@ CREATE TABLE `primitems` (
 /*!40101 SET character_set_client = @saved_cs_client */;
 
 --
+-- Table structure for table `primitem_acquired` (region upgrade 5, handoff brief 123 item B1b, ADR scripting/0005)
+--
+-- The time an item came to the prim that holds it (llGetInventoryAcquireTime), one row per item that has one, keyed by the item's id. A table of its own because
+-- primitems is written a whole row at a time. No row means no time was recorded. See database/upgrades/rdb/0005.
+--
+
+CREATE TABLE `primitem_acquired` (
+  `itemID` char(36) CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_520_ci NOT NULL,
+  `primID` char(36) CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_520_ci NOT NULL,
+  `acquired` bigint NOT NULL DEFAULT 0,
+  PRIMARY KEY (`itemID`),
+  KEY `primitem_acquired_primid` (`primID`)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_520_ci;
+
+--
 -- Table structure for table `prims`
 --
 
@@ -428,6 +443,7 @@ INSERT IGNORE INTO `schema_version` (`series`, `version`, `name`, `applied`) VAL
 INSERT IGNORE INTO `schema_version` (`series`, `version`, `name`, `applied`) VALUES ('rdb', 2, 'extended-environment', UTC_TIMESTAMP());
 INSERT IGNORE INTO `schema_version` (`series`, `version`, `name`, `applied`) VALUES ('rdb', 3, 'script-environment-overrides', UTC_TIMESTAMP());
 INSERT IGNORE INTO `schema_version` (`series`, `version`, `name`, `applied`) VALUES ('rdb', 4, 'terrain-pbr-materials', UTC_TIMESTAMP());
+INSERT IGNORE INTO `schema_version` (`series`, `version`, `name`, `applied`) VALUES ('rdb', 5, 'primitem-acquired', UTC_TIMESTAMP());
 
 /*!40103 SET TIME_ZONE=@OLD_TIME_ZONE */;
 

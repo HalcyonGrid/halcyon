@@ -552,6 +552,7 @@ Halcyon.Region.Data.Thoosa.Serialization.TaskInventoryItemSnapshot
   20 PermsGranter Guid
   21 PermsMask Int32
   22 Type Int32
+  23 AcquiredDate UInt32
 Halcyon.Region.Data.Thoosa.Serialization.TaskInventorySnapshot
   1 Serial UInt32
   2 Items TaskInventoryItemSnapshot[]

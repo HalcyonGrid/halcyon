@@ -4390,6 +4390,13 @@ namespace Halcyon.Phlox.Types
                 ParamNames = new string[] {"number"},
                 TableIndex = 625
             }},
+            {"llGetInventoryAcquireTime", new FunctionSig {
+                FunctionName =  "llGetInventoryAcquireTime",
+                ReturnType = VarType.String,
+                ParamTypes = new VarType[] {VarType.String},
+                ParamNames = new string[] {"item"},
+                TableIndex = 626
+            }},
      };
 	}
 }

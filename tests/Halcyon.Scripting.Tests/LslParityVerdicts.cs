@@ -86,13 +86,6 @@ namespace Halcyon.Scripting.Tests
         public static readonly ParityGroup[] Planned =
         {
             new ParityGroup(
-                "S1-2b",
-                "What batch S1-2 and brief 123 item B1 left: llGetInventoryAcquireTime, a stored per-item time that waits for the owner's decision on its design (a table of its own keyed by the item id, with a Thoosa member and an XML element; STATUS.md, brief 123 B1)",
-                "",
-                "llGetInventoryAcquireTime",
-                "",
-                ""),
-            new ParityGroup(
                 "S1-5",
                 "Parcel and region: PARCEL_DETAILS_*, llSetParcelForSale (with PERMISSION_PRIVILEGED_LAND_ACCESS, the permission a script asks for to use it), llSetGroundTexture and TERRAIN_*, llGetSimStats and SIM_STAT_*",
                 "",

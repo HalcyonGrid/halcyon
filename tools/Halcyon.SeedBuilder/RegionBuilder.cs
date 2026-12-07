@@ -251,6 +251,7 @@ namespace Halcyon.SeedBuilder
                 ParentPartID = part.UUID,
                 ParentID = part.UUID,
                 CreationDate = (uint)CreationDate,
+                AcquiredDate = (uint)CreationDate, // a fixed time, or the stamp of the clock would make every build of the same sources differ (SeedWorldTests.TheSameSourcesGiveTheSameArchive)
             };
             part.Inventory.AddInventoryItem(item, false, false);
             return item;

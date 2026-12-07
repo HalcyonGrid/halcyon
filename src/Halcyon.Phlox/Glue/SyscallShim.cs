@@ -686,6 +686,7 @@ namespace Halcyon.Phlox.Glue
 				Shim_llGetStartString,  //623
 				Shim_llDerezObject,  //624
 				Shim_llDetectedRezzer,  //625
+				Shim_llGetInventoryAcquireTime,  //626
         };
 
         public void SetScriptEventFlags()
@@ -6484,6 +6485,15 @@ namespace Halcyon.Phlox.Glue
             int p0 = ConvToInt(self._interpreter.ScriptState.Operands.Pop());
 
             string ret = self._systemAPI.llDetectedRezzer(p0);
+
+            self._interpreter.SafeOperandsPush(ConvToLSLType(ret));
+        }
+
+        static private void Shim_llGetInventoryAcquireTime(SyscallShim self)
+        {
+            string p0 = ConvToString(self._interpreter.ScriptState.Operands.Pop());
+
+            string ret = self._systemAPI.llGetInventoryAcquireTime(p0);
 
             self._interpreter.SafeOperandsPush(ConvToLSLType(ret));
         }

@@ -101,6 +101,7 @@ namespace Halcyon.Framework
 
         private uint _baseMask = FULL_MASK_PERMISSIONS_GENERAL;
         private uint _creationDate = 0;
+        private uint _acquiredDate = 0;
         private UUID _creatorID = UUID.Zero;
         private string _description = String.Empty;
         private uint _everyoneMask = FULL_MASK_PERMISSIONS_GENERAL;
@@ -156,6 +157,26 @@ namespace Halcyon.Framework
             set {
                 _creationDate = value;
             }
+        }
+
+        /// <summary>
+        /// When the item came to the prim whose inventory holds it, in seconds since 1970 (UTC); 0 means no time was recorded (an item stored before 10.1, or last saved by a
+        /// region of 10.0.x). It is not <see cref="CreationDate"/>, which is the item's creation in the inventory it came from. Set when the item is added to a prim; kept
+        /// by an edit, a recompile, a restart, a crossing, taking the object and rezzing it again, and a copy of the object (ADR scripting/0005).
+        /// </summary>
+        public uint AcquiredDate {
+            get {
+                return _acquiredDate;
+            }
+            set {
+                _acquiredDate = value;
+            }
+        }
+
+        /// <summary>No element is written for an item with no recorded time, so an object that has none is stored as it was before 10.1.</summary>
+        public bool ShouldSerializeAcquiredDate()
+        {
+            return _acquiredDate != 0;
         }
 
         public UUID CreatorID {

@@ -91,7 +91,8 @@ namespace Halcyon.Region.Data.Thoosa.Serialization
                     ParentPartId = item.ParentPartID.Guid,
                     PermsGranter = item.PermsGranter.Guid,
                     PermsMask = item.PermsMask,
-                    Type = item.Type
+                    Type = item.Type,
+                    AcquiredDate = item.AcquiredDate
                 });
             }
 

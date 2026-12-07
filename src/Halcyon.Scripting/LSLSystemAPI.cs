@@ -9504,12 +9504,18 @@ namespace Halcyon.Scripting
             ObjectShapePacket.ObjectDataBlock shapeBlock = new ObjectShapePacket.ObjectDataBlock();
             UUID sculptId;
             int sculptTypeMask = 0x0F;
+
+            // PRIM_SCULPT_FLAG_ANIMESH is what a read adds for an animated mesh and is read only: it is neither stored in the sculpt type (a stored 33 is a sphere sculpt
+            // with a stray bit) nor does it turn an animation on or off, so what a read gave is what a write takes back (handoff brief 123 item B1b).
+            typeBits &= ~ScriptBaseClass.PRIM_SCULPT_FLAG_ANIMESH;
             int sculptType = typeBits & sculptTypeMask;
             int sculptOptions = typeBits & ~sculptTypeMask;
 
+            // A mesh is a sculpt shape of type 5 and is found by the name of a mesh item as a sculpt map is by the name of a texture item.
+            bool isMesh = sculptType == (int)ScriptBaseClass.PRIM_SCULPT_TYPE_MESH;
             if (!UUID.TryParse(map, out sculptId))
             {
-                sculptId = InventoryKey(map, (int)AssetType.Texture);
+                sculptId = InventoryKey(map, isMesh ? (int)AssetType.Mesh : (int)AssetType.Texture);
             }
 
             if (sculptId == UUID.Zero)
@@ -9519,10 +9525,14 @@ namespace Halcyon.Scripting
             shapeBlock.PathScaleX = 100;
             shapeBlock.PathScaleY = 150;
 
+            // A prim becomes a mesh only through the mesh uploader (as for a viewer's edit, SceneObjectPart.UpdateExtraParam): a script can write a mesh type back onto a mesh, not turn another shape into one.
+            bool meshKept = isMesh && part.Shape.SculptEntry && part.Shape.SculptType == (byte)ScriptBaseClass.PRIM_SCULPT_TYPE_MESH;
+
             if (sculptType != (int)ScriptBaseClass.PRIM_SCULPT_TYPE_CYLINDER &&
                 sculptType != (int)ScriptBaseClass.PRIM_SCULPT_TYPE_PLANE &&
                 sculptType != (int)ScriptBaseClass.PRIM_SCULPT_TYPE_SPHERE &&
-                sculptType != (int)ScriptBaseClass.PRIM_SCULPT_TYPE_TORUS)
+                sculptType != (int)ScriptBaseClass.PRIM_SCULPT_TYPE_TORUS &&
+                !meshKept)
             {
                 // default
                 sculptType = (int)ScriptBaseClass.PRIM_SCULPT_TYPE_SPHERE;
@@ -13040,6 +13050,30 @@ namespace Halcyon.Scripting
 
             return String.Empty;
         }
+        /// <summary>
+        /// The time the item came to this prim's inventory, as Second Life's <c>YYYY-MM-DDThh:mm:ssZ</c> (UTC, to the second). It is <see cref="TaskInventoryItem.AcquiredDate"/>, set when the item is added to a prim and
+        /// kept by an edit, a recompile, a restart, a crossing and a copy (ADR scripting/0005). An item with no recorded time (stored before 10.1, or last saved by a region of 10.0.x) answers its creation date, the
+        /// latest moment it can be said to have existed and a fixed one (a time that moved with each load would break a script that compares). A missing item is an error on the debug channel and an empty string
+        /// (the wiki gives no value). No delay.
+        /// </summary>
+        public string llGetInventoryAcquireTime(string item)
+        {
+            lock (m_host.TaskInventory)
+            {
+                foreach (KeyValuePair<UUID, TaskInventoryItem> inv in m_host.TaskInventory)
+                {
+                    if (inv.Value.Name == item)
+                    {
+                        uint seconds = inv.Value.AcquiredDate != 0 ? inv.Value.AcquiredDate : inv.Value.CreationDate;
+                        return DateTimeOffset.FromUnixTimeSeconds(seconds).UtcDateTime.ToString("yyyy-MM-dd'T'HH:mm:ss'Z'", System.Globalization.CultureInfo.InvariantCulture);
+                    }
+                }
+            }
+
+            ScriptShoutError("No item named '" + item + "'");
+            return String.Empty;
+        }
+
         public string llGetInventoryCreator(string item)
         {
             return GetInventoryCreator(m_host, item);

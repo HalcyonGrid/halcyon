@@ -120,12 +120,12 @@ namespace Halcyon.Region.Framework.Scenes
                 if (!userExposed)
                 {
                     TaskInventoryItem dupeitem = (TaskInventoryItem)item.Clone();
-                    newInventory.AddInventoryItem(dupeitem, false, userExposed);
+                    newInventory.AddInventoryItem(dupeitem.Name, dupeitem, false, userExposed, null, false);
                 }
                 else if ((item.CurrentPermissions & (uint)PermissionMask.Copy) == (uint)PermissionMask.Copy)
                 {
                     TaskInventoryItem dupeitem = (TaskInventoryItem)item.Clone();
-                    newInventory.AddInventoryItem(dupeitem, false, userExposed);
+                    newInventory.AddInventoryItem(dupeitem.Name, dupeitem, false, userExposed, null, false);
                 }
             }
 
@@ -501,16 +501,21 @@ namespace Halcyon.Region.Framework.Scenes
         /// <param name="allowedDrop">
         /// Item was only added to inventory because AllowedDrop is set
         /// </param>
-        protected void AddInventoryItem(string name, TaskInventoryItem item, bool allowedDrop, bool fireEvents, ReplaceItemArgs replaceArgs)
+        /// <param name="arrival">The item is coming to this prim now, so that it is stamped with the time (<see cref="TaskInventoryItem.AcquiredDate"/>, unless it already has one); false for the
+        /// contents of a copy of the object, which are the same items and keep the time each had (an item with none stays with none).</param>
+        protected void AddInventoryItem(string name, TaskInventoryItem item, bool allowedDrop, bool fireEvents, ReplaceItemArgs replaceArgs, bool arrival = true)
         {
-            TryAddInventoryItem(name, item, allowedDrop, fireEvents, replaceArgs);
+            TryAddInventoryItem(name, item, allowedDrop, fireEvents, replaceArgs, arrival);
         }
 
-        /// <summary><see cref="AddInventoryItem(string, TaskInventoryItem, bool, bool, ReplaceItemArgs)"/>, and says whether the item was added.</summary>
-        protected bool TryAddInventoryItem(string name, TaskInventoryItem item, bool allowedDrop, bool fireEvents, ReplaceItemArgs replaceArgs)
+        /// <summary><see cref="AddInventoryItem(string, TaskInventoryItem, bool, bool, ReplaceItemArgs, bool)"/>, and says whether the item was added.</summary>
+        protected bool TryAddInventoryItem(string name, TaskInventoryItem item, bool allowedDrop, bool fireEvents, ReplaceItemArgs replaceArgs, bool arrival = true)
         {
             if (ObjectIsClaimedOrGone())
                 return false;
+
+            if (arrival && item.AcquiredDate == 0)
+                item.AcquiredDate = (uint)Util.UnixTimeSinceEpoch();
 
             name = FindAvailableInventoryName(name);
             if (String.IsNullOrEmpty(name))

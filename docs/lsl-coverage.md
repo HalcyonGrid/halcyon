@@ -21,11 +21,10 @@ The guard also holds every implemented function's return type and argument types
 | Constants | 1019 | 742 | 277 | 1 | 77 | 199 | 170 |
 | Events | 43 | 36 | 7 | 0 | 3 | 4 | 1 |
 
-Of the names Second Life deprecates (21 functions, 16 constants and 1 event in the keyword file), Halcyon implements 20 functions, 15 constants and the event. **Planned: 226 names** (23 functions, of which 4 are stubs, 199 constants, 4 events) in 11 groups:
+Of the names Second Life deprecates (21 functions, 16 constants and 1 event in the keyword file), Halcyon implements 20 functions, 15 constants and the event. **Planned: 225 names** (22 functions, of which 4 are stubs, 199 constants, 4 events) in 10 batches (345 in 15 at the inventory: batch S1-1, link sound, most of batch S1-2, the small functions, batch S1-3, the camera, batch S1-4, rez and derez ([below](#added-in-batch-s1-4-rez-and-derez-function-table-622-to-625)), and batch S2-1, linkset data, landed 2026-11-29 and are [below](#added-in-batch-s1-1-link-sound-function-table-590-to-594); what S1-2 left, batch **S1-2b**, is built: [below](#brief-123-item-b1b-llgetinventoryacquiretime-and-the-sculpt-type-round-trip)), by batch:
 
 | Group | What | Functions | Constants | Events |
 | --- | --- | --- | --- | --- |
-| S1-2b | What batch S1-2 left, after brief 123 item B1 ([below](#brief-123-item-b1-what-batch-s1-2b-built-and-what-it-moved)): `llGetInventoryAcquireTime` (a stored per-item time that waits for the owner's decision); the 17 constants that could be built with their feature were; 6 went to Delayed and `PERMISSION_PRIVILEGED_LAND_ACCESS` to S1-5 | 1 | 0 | 0 |
 | S1-5 | Parcel and region: PARCEL_DETAILS_*, llSetParcelForSale (with PERMISSION_PRIVILEGED_LAND_ACCESS), llSetGroundTexture and TERRAIN_*, llGetSimStats and SIM_STAT_* | 3 | 69 | 0 |
 | S1-6 | Giving and ownership: llGiveAgentInventory, llTransferOwnership, llTargetedEmail, llTeleportAgent, llTeleportAgentGlobalCoords (SECURITY) | 5 | 15 | 0 |
 | S1-7 | Environment per agent: llSetAgentEnvironment, llReplaceAgentEnvironment, llReplaceEnvironment, ENV_INVALID_AGENT | 3 | 1 | 0 |
@@ -118,7 +117,8 @@ The "Too many sound triggers." error of `llTriggerSoundLimited` on a parcel that
 
 ## The small functions and constants (function table 595 to 605)
 
-Eleven table entries (595 to 605: the next free numbers), `ISystemAPI`, shims and map entries, methods in partial files of `LSLSystemAPI` (`ObjectDetails`, `AvatarReads`, `AgentFunctions`, `Rsa`, `NotecardSync`) and `ScriptRegionLimits`, 38 constants, and the working `llCollisionFilter` and `llGetCenterOfMass`. Four things a script sees follow Second Life's rules: the aligned constants, the brush classes, `llXorBase64StringsCorrect`, and the unknown detail of `llGetObjectDetails`; each has a test and a compatibility row (114 to 116). **No stored format is involved** (the one function that needed a stored field, `llGetInventoryAcquireTime`, is **not** built, below). Tests through the real compiler and VM (`LslConstantAlignmentTests`, `LslObjectDetailsTests`, `LslAvatarAndPhysicsReadsTests`, `LslAgentFunctionTests`, `LslRsaTests`, `LslNotecardSyncTests`, `LslSmallConstantsTests`), the corpus
+Brief 105 stage 1, batch S1-2 (2026-11-29), worked in seven commits (tests first). Eleven table entries (595 to 605: the next free numbers), `ISystemAPI`, shims and map entries, methods in partial files of `LSLSystemAPI` (`ObjectDetails`, `AvatarReads`, `AgentFunctions`, `Rsa`, `NotecardSync`) and `ScriptRegionLimits`, 38 constants, two stubs made real (`llCollisionFilter`, `llGetCenterOfMass`), and four **changes of what a script already sees** (the controller's decisions
+of 2026-11-29: the aligned constants, the brush classes, `llXorBase64StringsCorrect`, and the unknown detail of `llGetObjectDetails`), each with a test, compatibility rows 114 to 116 and upgrade items. **No stored format changes** (nothing stored was added: the one function that needed a stored field, `llGetInventoryAcquireTime`, was **not** in this batch; brief 123 item B1b built it, [below](#brief-123-item-b1b-llgetinventoryacquiretime-and-the-sculpt-type-round-trip)). Tests through the real compiler and VM (`LslConstantAlignmentTests`, `LslObjectDetailsTests`, `LslAvatarAndPhysicsReadsTests`, `LslAgentFunctionTests`, `LslRsaTests`, `LslNotecardSyncTests`, `LslSmallConstantsTests`), the corpus
 program `lsl_small_functions_s1_2` (the table numbers and the new values are in the golden), the editor's keyword file (generated; a control character in a constant is written `\xNN`, as the file is XML). **Forced delays:** none, except `llMapBeacon`, 1 s (the wiki).
 
 ### Constants with Second Life's values
@@ -195,7 +195,7 @@ The four heavy calls (`llSignRSA`, `llVerifyRSA`, `llFindNotecardTextSync`, `llF
 
 ### Not built from the small functions
 
-This table is as batch S1-2 left it; brief 123 item B1 built or moved all but `llGetInventoryAcquireTime` ([below](#brief-123-item-b1-what-batch-s1-2b-built-and-what-it-moved)).
+This table is as batch S1-2 left it; brief 123 item B1 built or moved all but `llGetInventoryAcquireTime` ([below](#brief-123-item-b1-what-batch-s1-2b-built-and-what-it-moved)), which item B1b built ([below](#brief-123-item-b1b-llgetinventoryacquiretime-and-the-sculpt-type-round-trip)).
 
 | Name | Why not | What it needs |
 | --- | --- | --- |
@@ -219,7 +219,7 @@ Brief 123 item B1 (2026-12-06, 10.1) took the 24 constants of the table above on
 | `CHANGED_RENDER_MATERIAL` 4096 | **Built.** The `changed` event fires on the prim whose render material (a PBR material or its override) was set or changed (`GltfMaterialService.MarkChanged`). |
 | `MASK_COMBINED` 16 | **Built.** `llGetObjectPermMask(MASK_x \| MASK_COMBINED)` answers the AND over every prim of the object (`CombinedPermissions`, as `OBJECT_PERMS_COMBINED` does). |
 | `PRIM_PROJECTOR` 42 | **Built.** `[PRIM_PROJECTOR, texture, fov, focus, ambiance]` on the storage the IW projector already has (`ProjectionEntry` and its fields); the null key turns it off; fewer than four values set nothing. |
-| `PRIM_SCULPT_TYPE_MESH` 5, `PRIM_SCULPT_TYPE_MASK` 7, `PRIM_SCULPT_FLAG_ANIMESH` 32 | **Built.** `llSetPrimitiveParams` lets the mesh type through (a mesh is a sculpt shape of type 5), and the animesh flag reads back from `AnimatedMeshEnabled`. |
+| `PRIM_SCULPT_TYPE_MESH` 5, `PRIM_SCULPT_TYPE_MASK` 7, `PRIM_SCULPT_FLAG_ANIMESH` 32 | **Constants built; the write was not.** The animesh flag reads back from `AnimatedMeshEnabled`, but `llSetPrimitiveParams` did **not** let the mesh type through: it fell back to a sphere sculpt, and a read value of 37 was stored as 33. Item B1b found and fixed it ([below](#brief-123-item-b1b-llgetinventoryacquiretime-and-the-sculpt-type-round-trip)). |
 | `HTTP_USER_AGENT` 7, `HTTP_ACCEPT` 8, `HTTP_EXTENDED_ERROR` 9, `HTTP_BODY_TRUNCATED` 0 | **Built** in the HTTP request module (`HttpRequestOptions`): the agent text is added after the region's own; the accept ranges are sent as the `Accept` header and a response of another content type is answered 415; with the extended error a request that cannot start is answered by an `http_response` with a status (420 throttled, 471 invalid URL, 472 parameter, 473 header not allowed, 415 media type) and a problem-details (RFC 7807) body, where it gave the null key; `http_response`'s metadata is `[HTTP_BODY_TRUNCATED, n]` (the byte where the body was cut) when `HTTP_BODY_MAXLENGTH` cut it. **Also fixed in passing:** an option value that is not an integer failed the request with an unhandled exception, and a second `HTTP_PRAGMA_NO_CACHE` did the same; both are now a failed request. |
 | `VEHICLE_FLAG_BLOCK_INTERFERENCE` 1024 | **Built.** An attachment worn by the avatar sitting on a vehicle with the flag does not push it (`llPushObject`); nothing else is blocked. The flag is kept as `VEHICLE_FLAG_CAMERA_DECOUPLED` is (`llSetVehicleFlags`, `llRemoveVehicleFlags`, a vehicle type call puts it back). |
 | `OBJECT_ATTACHED_SLOTS_AVAILABLE` | **Moved to Delayed** (group "Attachment slots"): Halcyon sets no limit on the attachments an avatar wears. Needs a grid rule for the limit. |
@@ -230,7 +230,18 @@ Brief 123 item B1 (2026-12-06, 10.1) took the 24 constants of the table above on
 
 **What this changes for a script that already runs** (the one place existing behaviour moves): `http_response` now carries `[HTTP_BODY_TRUNCATED, n]` in its metadata when the body was cut by `HTTP_BODY_MAXLENGTH` (it was an empty list), as Second Life does. A script that tested the metadata for being empty to learn that a body was whole sees the entry. Everything else is an addition. The compatibility row and the upgrade item for this go with the 10.1 guide (the guide's coverage test reads the 10.0.0 sections only), proposed in the report of item B1.
 
-**Not built, awaiting a decision:** `llGetInventoryAcquireTime`. The time an item came to a prim is a stored per-item field; the design is a table of its own keyed by the item id (the `primitems` table is a whole-row writer, so no column), a Thoosa member and an XML element, each read without harm and saved without by an older region (ADR 0047 point 4). It is a stored format, which item B1's brief stops at; it is left in Planned (group S1-2b).
+### Brief 123 item B1b: `llGetInventoryAcquireTime` and the sculpt type round trip
+
+Item B1 left `llGetInventoryAcquireTime` because the time an item came to a prim is a stored per-item field. Item B1b (2026-12-07, 10.1) built it with the design the rolling-upgrade rules ask for ([ADR scripting/0005](scripting/adr/0005-inventory-acquire-time.md), Proposed). Function table index 626.
+
+`string llGetInventoryAcquireTime(string item)` returns the time the named item **entered this prim's inventory**, as `"YYYY-MM-DDThh:mm:ssZ"` in UTC (the format the wiki documents), with no delay.
+
+- **When an item counts as acquired.** The moment it is added to the prim: dropped in by an avatar, given by a script or another prim, or a new script or notecard made in it. It does **not** change when the item is edited or its script is recompiled or reset, when the object is copied (the copy keeps each item's time), when the object is taken into inventory and rezzed again, or on a restart or a region crossing. **Followed:** the wiki says the time is when the item was added to the prim's inventory and that editing or recompiling does not change it; it is silent about a copy, a take and a rez, which keep the time here ([ADR scripting/0005](scripting/adr/0005-inventory-acquire-time.md)). `TaskInventoryItem.CreationDate` is the item's creation date in its source inventory and is not it.
+- **An item with no recorded time** (it was in the prim before the time was kept, or an older region saved the object without it) returns its **creation date**. If that is not set either, the Unix epoch, `1970-01-01T00:00:00Z`. No time is invented for an old item: the first read does not stamp it.
+- **A missing item** shouts `No item named '<name>'` on the debug channel and returns the empty string.
+- **Stored in three forms**, each additive: a table of its own, `primitem_acquired`, keyed by the item id (region database upgrade `rdb` 5, `0005-primitem-acquired.sql`; the `primitems` table has no new column); a member of the Thoosa `TaskInventoryItemSnapshot` (member 23, appended; the golden files were re-recorded on purpose and every earlier byte is unchanged); and an `AcquiredDate` element of the object XML's inventory block, omitted when there is no time. A 10.0.x region reads an object that has the element or member without harm and saves it without them (tests in `InventoryAcquireTimeStoredFormTests` run an old reader against the new form). A row is removed with its item and with its prim, and a sweep at region load removes the rows an older region left behind.
+
+**The sculpt type round trip.** `docs/lsl-coverage.md` said that `llSetPrimitiveParams` "lets the mesh type through". It did not (found by item B1b with a round-trip test: `LslSculptTypeRoundTripTests`). `PRIM_SCULPT_TYPE_MESH` (5) was not one of the four sculpt maps, so it fell back to a sphere (stored 1), and `PRIM_SCULPT_FLAG_ANIMESH` (32), which a read adds for an animated mesh, was stored in the sculpt type byte (a read of 37 written back stored 33). Fixed: the read-only flag is dropped from what is stored (a write neither turns an animation on nor off), a mesh type is kept on a prim that **is already a mesh**, and a mesh given by the name of an item in the prim's inventory is found among the mesh items. A script still cannot turn a non-mesh prim into a mesh: that is the mesh upload's job, and the viewer's own edit is refused the same way (a non-mesh prim given type 5 becomes a sphere sculpt, as before). The owner may want to decide whether a script may do it; that is a question in the ADR.
 
 **Items the wiki does not state, for the batched Second Life check request:** `OBJECT_LOCKED` of an avatar; `AGENT_BY_USERNAME` against a name with a display name; whether `PRIM_SCULPT_TYPE_MESH` set from a script keeps the sculpt texture field's value; `CHANGED_RENDER_MATERIAL` when only an override changes.
 
@@ -446,17 +457,16 @@ Every place in `LSLSystemAPI*.cs` that tells a script that something "is not imp
 
 | Function | Group | What it needs |
 | --- | --- | --- |
-| `llAdjustDamage`, `llDamage`, `llDetectedDamage`, `llGetHealth` | Damage and health | Health on avatars and objects, the parcel damage flag, death and respawn: an ADR first. `llSetDamage` (a stub) belongs here. |
-| `llGetInventoryAcquireTime` | Small functions left | The time an item came to this prim: **a stored per-item field (rule 5)**: see [the small functions](#not-built-from-the-small-functions). |
-| `llGetSimStats` | Parcel and region | Answer what Halcyon measures under its own metric names ([metrics.md](metrics.md)) and 0 for the rest. |
-| `llGiveAgentInventory` | Giving and ownership | Gives a list of items as a folder: **SECURITY** (what a resident receives); the folder name and the throttle as the wiki documents. |
-| `llReplaceAgentEnvironment`, `llReplaceEnvironment`, `llSetAgentEnvironment` | Environment per agent | A per-agent environment layer sent to one viewer, on the environment module; the experience-gated codes stay with experiences. |
-| `llSetGroundTexture` | Parcel and region | Terrain textures on the terrain materials module and the estate-manager rule the wiki documents. |
-| `llSetParcelForSale` | Parcel and region | Sells land through the economy interface when the region has one, and Second Life's documented failure code when it has none. |
-| `llTargetedEmail` | Giving and ownership | E-mail to the owner or creator: **SECURITY** (abuse, rate limit as documented). |
-| `llTeleportAgent`, `llTeleportAgentGlobalCoords` | Giving and ownership | `PERMISSION_TELEPORT` and the parcel routing as documented: **SECURITY**. |
-| `llTransferOwnership` | Giving and ownership | Changes who owns an object: **SECURITY**. |
-| `llGetLinkSitFlags`, `llSetLinkSitFlags`, `llSitOnLink` | Sit flags | The sit machinery per link; `llSitOnLink` moves an avatar under the permission rule the wiki documents. |
+| `llAdjustDamage`, `llDamage`, `llDetectedDamage`, `llGetHealth` | S2-2 | Health on avatars and objects, the parcel damage flag, death and respawn: an ADR first. `llSetDamage` (a stub today) joins this batch. |
+| `llGetSimStats` | S1-5 | Answer what Halcyon measures under its own metric names ([metrics.md](metrics.md)) and 0 for the rest; the batch says which. |
+| `llGiveAgentInventory` | S1-6 | Gives a list of items as a folder: **SECURITY** (what a resident receives); the folder name and the throttle as the wiki documents. |
+| `llReplaceAgentEnvironment`, `llReplaceEnvironment`, `llSetAgentEnvironment` | S1-7 | A per-agent environment layer sent to one viewer, on the environment module; the experience-gated codes stay with experiences. |
+| `llSetGroundTexture` | S1-5 | Terrain textures on the terrain materials module (brief 61) and the estate-manager rule the wiki documents. |
+| `llSetParcelForSale` | S1-5 | Sells land through the economy interface when the region has one, and Second Life's documented failure code when it has none. |
+| `llTargetedEmail` | S1-6 | E-mail to the owner or creator: **SECURITY** (abuse, rate limit as documented). |
+| `llTeleportAgent`, `llTeleportAgentGlobalCoords` | S1-6 | `PERMISSION_TELEPORT` and the parcel routing as documented: **SECURITY**. |
+| `llTransferOwnership` | S1-6 | Changes who owns an object: **SECURITY**. |
+| `llGetLinkSitFlags`, `llSetLinkSitFlags`, `llSitOnLink` | S2-3 | The sit machinery per link; `llSitOnLink` moves an avatar under the permission rule the wiki documents. |
 
 ### Delayed: the only names allowed to stay missing
 
@@ -479,7 +489,6 @@ A constant is added **with the feature it belongs to**: a name that compiles and
 
 | Group | Constants | Names |
 | --- | --- | --- |
-| S1-2b | 0 | (brief 123 item B1: 17 built, 6 in Delayed, `PERMISSION_PRIVILEGED_LAND_ACCESS` in S1-5) |
 | S1-5 | 69 | `PERMISSION_PRIVILEGED_LAND_ACCESS`, `PARCEL_DETAILS_FLAGS`, `PARCEL_DETAILS_LANDING_LOOKAT`, `PARCEL_DETAILS_LANDING_POINT`, `PARCEL_DETAILS_PRIM_CAPACITY`, `PARCEL_DETAILS_PRIM_USED`, `PARCEL_DETAILS_SCRIPT_DANGER`, `PARCEL_DETAILS_TP_ROUTING`, `PARCEL_MEDIA_COMMAND_LOOP_SET`, `PARCEL_SALE_AGENT`, `PARCEL_SALE_ERROR_BAD_PARAMS`, `PARCEL_SALE_ERROR_INVALID_PRICE`, `PARCEL_SALE_ERROR_IN_ESCROW`, `PARCEL_SALE_ERROR_NO_PARCEL`, `PARCEL_SALE_ERROR_NO_PERMISSIONS`, `PARCEL_SALE_OBJECTS`, `PARCEL_SALE_OK`, `PARCEL_SALE_PRICE`, `REGION_FLAG_BLOCK_FLYOVER`, `TP_ROUTING_BLOCKED`, `TP_ROUTING_FREE`, `TP_ROUTING_LANDINGP`, `TERRAIN_DETAIL_1`, `TERRAIN_DETAIL_2`, `TERRAIN_DETAIL_3`, `TERRAIN_DETAIL_4`, `TERRAIN_HEIGHT_RANGE_NE`, `TERRAIN_HEIGHT_RANGE_NW`, `TERRAIN_HEIGHT_RANGE_SE`, `TERRAIN_HEIGHT_RANGE_SW`, `TERRAIN_PBR_OFFSET_1`, `TERRAIN_PBR_OFFSET_2`, `TERRAIN_PBR_OFFSET_3`, `TERRAIN_PBR_OFFSET_4`, `TERRAIN_PBR_ROTATION_1`, `TERRAIN_PBR_ROTATION_2`, `TERRAIN_PBR_ROTATION_3`, `TERRAIN_PBR_ROTATION_4`, `TERRAIN_PBR_SCALE_1`, `TERRAIN_PBR_SCALE_2`, `TERRAIN_PBR_SCALE_3`, `TERRAIN_PBR_SCALE_4`, `SIM_STAT_ACTIVE_SCRIPT_COUNT`, `SIM_STAT_AGENT_COUNT`, `SIM_STAT_AGENT_MS`, `SIM_STAT_AGENT_UPDATES`, `SIM_STAT_AI_MS`, `SIM_STAT_ASSET_DOWNLOADS`, `SIM_STAT_ASSET_UPLOADS`, `SIM_STAT_CHILD_AGENT_COUNT`, `SIM_STAT_FRAME_MS`, `SIM_STAT_IMAGE_MS`, `SIM_STAT_IO_PUMP_MS`, `SIM_STAT_NET_MS`, `SIM_STAT_OTHER_MS`, `SIM_STAT_PACKETS_IN`, `SIM_STAT_PACKETS_OUT`, `SIM_STAT_PCT_CHARS_STEPPED`, `SIM_STAT_PHYSICS_FPS`, `SIM_STAT_PHYSICS_MS`, `SIM_STAT_PHYSICS_OTHER_MS`, `SIM_STAT_PHYSICS_SHAPE_MS`, `SIM_STAT_PHYSICS_STEP_MS`, `SIM_STAT_SCRIPT_EPS`, `SIM_STAT_SCRIPT_MS`, `SIM_STAT_SCRIPT_RUN_PCT`, `SIM_STAT_SLEEP_MS`, `SIM_STAT_SPARE_MS`, `SIM_STAT_UNACKED_BYTES` |
 | S1-6 | 15 | `TRANSFER_BAD_OPTS`, `TRANSFER_BAD_ROOT`, `TRANSFER_DEST`, `TRANSFER_FLAGS`, `TRANSFER_FLAG_COPY`, `TRANSFER_FLAG_RESERVED`, `TRANSFER_FLAG_TAKE`, `TRANSFER_NO_ATTACHMENT`, `TRANSFER_NO_ITEMS`, `TRANSFER_NO_PERMS`, `TRANSFER_NO_TARGET`, `TRANSFER_OK`, `TRANSFER_THROTTLE`, `TARGETED_EMAIL_OBJECT_OWNER`, `TARGETED_EMAIL_ROOT_CREATOR` |
 | S1-7 | 1 | `ENV_INVALID_AGENT` |

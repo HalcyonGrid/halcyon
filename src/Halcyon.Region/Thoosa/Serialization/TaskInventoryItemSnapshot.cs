@@ -108,6 +108,10 @@ namespace Halcyon.Region.Data.Thoosa.Serialization
         [ProtoMember(22)]
         public int Type;
 
+        /// <summary>When the item came to the prim, in seconds since 1970 (UTC); 0 (not written) when no time was recorded. A region of the previous minor skips it (ADR scripting/0005).</summary>
+        [ProtoMember(23)]
+        public uint AcquiredDate;
+
         internal Halcyon.Framework.TaskInventoryItem ToTaskInventoryItem()
         {
             return new Halcyon.Framework.TaskInventoryItem
@@ -133,7 +137,8 @@ namespace Halcyon.Region.Data.Thoosa.Serialization
                 ParentPartID = new LibreMetaverse.UUID(this.ParentPartId),
                 PermsGranter = new LibreMetaverse.UUID(this.PermsGranter),
                 PermsMask = this.PermsMask,
-                Type = this.Type
+                Type = this.Type,
+                AcquiredDate = this.AcquiredDate
             };
         }
     }
