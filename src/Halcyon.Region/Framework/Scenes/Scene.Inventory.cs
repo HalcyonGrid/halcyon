@@ -4579,41 +4579,75 @@ namespace Halcyon.Region.Framework.Scenes
             if (group == null || group.IsDeleted || group.IsAttachment || group.InTransit)
                 return false;
 
-            byte[] bytes;
+            // The holder's item is rewritten and must not be stored by a take in the middle of it (a take that has claimed the holder refuses this, and is refused until this is done). The object is claimed as a
+            // take claims it, for the whole of the store: what is stored, what the item's permissions are folded from, and what is then deleted are the one object, and a take (or a second derez) of it
+            // at the same time is refused, as is a script of its own that would remove an item from it, add one, or wear it.
+            SceneObjectGroup holderGroup = holder.ParentGroup;
+            if (holderGroup != null && !holderGroup.TryBeginNoCopyMoveOut())
+                return false;
+
             try
             {
-                bytes = this.DoSerializeSingleGroup(group, SerializationFlags.None);
+                if (!group.TryClaim())
+                    return false;
+
+                bool deleted = false;
+                try
+                {
+                    // The permissions the object has before it is written, and again after: the stored asset holds what the object held in between, and the item may never have more than the object had at either end.
+                    ItemPermissionBlock foldedBefore = group.GetNewItemPermissions(item.OwnerID);
+
+                    byte[] bytes;
+                    try
+                    {
+                        bytes = this.DoSerializeSingleGroup(group, SerializationFlags.None);
+                    }
+                    catch (Exception e)
+                    {
+                        m_log.ErrorFormat("[SCENE]: could not serialize object {0} to return it to its rezzer's inventory: {1}", group.UUID, e.GetType().Name);
+                        return false;
+                    }
+
+                    AssetBase asset = CreateAsset(item.Name, item.Description ?? string.Empty, (sbyte)AssetType.Object, bytes);
+                    try
+                    {
+                        CommsManager.AssetCache.AddAsset(asset, AssetRequestInfo.InternalRequest());
+                    }
+                    catch (Exception e)   // any failure of the store (an asset server's, a disk's, a time out) is the same refusal: the object stays and the item is as it was
+                    {
+                        m_log.ErrorFormat("[SCENE]: could not store the asset of object {0} returned to its rezzer's inventory: {1}", group.UUID, e.GetType().Name);
+                        return false;
+                    }
+
+                    ItemPermissionBlock foldedAfter = group.GetNewItemPermissions(item.OwnerID);
+
+                    if (!holder.Inventory.UpdateTaskInventoryItemAsset(holder.UUID, itemId, asset.FullID))
+                        return false;
+
+                    // The item now holds an object with whatever it holds now: its permissions are what a take of that object writes (the folded permissions of the parts and the contents), and never more than the
+                    // item had. A derez only ever takes permissions away: a no-transfer item or prim put into the object since the rez, or a next-owner restriction, can never be washed out by it.
+                    const uint permissionBits = (uint)(PermissionMask.All | PermissionMask.Export);
+                    uint foldedBase = foldedBefore.BasePermissions & foldedAfter.BasePermissions;
+                    uint foldedCurrent = foldedBefore.CurrentPermissions & foldedAfter.CurrentPermissions;
+                    uint foldedNext = foldedBefore.NextPermissions & foldedAfter.NextPermissions;
+                    item.BasePermissions = (item.BasePermissions & ~permissionBits) | (item.BasePermissions & foldedBase & permissionBits);
+                    item.CurrentPermissions = (item.CurrentPermissions & ~permissionBits) | (item.CurrentPermissions & foldedCurrent & permissionBits);
+                    item.NextPermissions = (item.NextPermissions & ~permissionBits) | (item.NextPermissions & foldedNext & permissionBits);
+
+                    deleted = true;     // from here the claim goes with the object, as a take's does
+                    DeleteSceneObject(group, false);
+                    return true;
+                }
+                finally
+                {
+                    if (!deleted)
+                        group.ReleaseClaim();
+                }
             }
-            catch (Exception e)
+            finally
             {
-                m_log.ErrorFormat("[SCENE]: could not serialize object {0} to return it to its rezzer's inventory: {1}", group.UUID, e.GetType().Name);
-                return false;
+                holderGroup?.EndNoCopyMoveOut();
             }
-
-            AssetBase asset = CreateAsset(item.Name, item.Description ?? string.Empty, (sbyte)AssetType.Object, bytes);
-            try
-            {
-                CommsManager.AssetCache.AddAsset(asset, AssetRequestInfo.InternalRequest());
-            }
-            catch (Exception e)   // any failure of the store (an asset server's, a disk's, a time out) is the same refusal: the object stays and the item is as it was
-            {
-                m_log.ErrorFormat("[SCENE]: could not store the asset of object {0} returned to its rezzer's inventory: {1}", group.UUID, e.GetType().Name);
-                return false;
-            }
-
-            if (!holder.Inventory.UpdateTaskInventoryItemAsset(holder.UUID, itemId, asset.FullID))
-                return false;
-
-            // The item now holds an object with whatever it holds now: its permissions are what a take of that object writes (the folded permissions of the parts and the contents), and never more than the
-            // item had. A derez only ever takes permissions away: a no-transfer item or prim put into the object since the rez, or a next-owner restriction, can never be washed out by it.
-            ItemPermissionBlock folded = group.GetNewItemPermissions(item.OwnerID);
-            const uint permissionBits = (uint)(PermissionMask.All | PermissionMask.Export);
-            item.BasePermissions = (item.BasePermissions & ~permissionBits) | (item.BasePermissions & folded.BasePermissions & permissionBits);
-            item.CurrentPermissions = (item.CurrentPermissions & ~permissionBits) | (item.CurrentPermissions & folded.CurrentPermissions & permissionBits);
-            item.NextPermissions = (item.NextPermissions & ~permissionBits) | (item.NextPermissions & folded.NextPermissions & permissionBits);
-
-            DeleteSceneObject(group, false);
-            return true;
         }
 
         public virtual SceneObjectGroup RezPrim(SceneObjectPart sourcePart, SceneObjectPart newPart, int param, out string reason)
