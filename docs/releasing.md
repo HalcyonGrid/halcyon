@@ -33,8 +33,8 @@ A minor does not promise an upgrade across more than one minor (10.1 goes to 10.
 
 | Branch | Carries | Pull requests into it |
 | --- | --- | --- |
-| `master` | The line of the newest minor, 10.x. Every change lands here first. | Branches named for the work, or for the release they collect (`release-10.1.0`) |
-| `release/10.0` | The 10.0 line, for patches only. Cut from the tag of the last 10.0.x. A patch is released from here. | Branches named for the patch (`release-10.0.2`) |
+| `master` | The newest released minor and its patches. Every change lands here first. While the next minor is still being collected on its own branch, `master` holds only the released minor, so **its patches are released from `master`**. | Branches named for the work, or for the release they collect (`release-10.1.0`, `fixes-10.0.2`) |
+| `release/10.0` | The 10.0 line, for patches only, **once 10.1 is on `master`**. Cut then from the tag of the last 10.0.x; it does not exist before. A later 10.0 patch is released from here. | Branches named for the patch (`release-10.0.3`) |
 | `release/<major>.<minor>` | The same for a later minor, cut from that minor's last tag once its patches are to be released | Branches named for the patch |
 
 > [!NOTE]
@@ -43,17 +43,18 @@ A minor does not promise an upgrade across more than one minor (10.1 goes to 10.
 **New work never goes onto `master` or onto a `release/` branch directly.** It winds up in a branch for a pull request:
 
 - **A minor's work collects on one integration branch**, named for the version it will become (`release-10.1.0`, cut from `master`). Pieces of work are merged or committed onto it, and it becomes one pull request into `master`. Only the owner merges it.
-- **A patch's work collects on a branch named for the patch** (`release-10.0.2`, cut from `release/10.0`), which becomes the pull request into `release/10.0`.
+- **A patch's fixes collect on one branch cut from `master`**, named for the patch (`fixes-10.0.2`). Each fix is merged onto it, and it becomes **one pull request into `master`**. While `master` holds only the minor being patched, the patch is tagged on that pull request's merge commit, and nothing else is needed.
+- **Once the next minor is on `master`**, the same fixes are also picked onto a branch cut from `release/10.0` (`release-10.0.N`), which becomes the pull request into `release/10.0` that the patch is released from.
 - A fix that is too big, or too separate, to share a branch with the rest has a branch and a pull request of its own into the same target.
 
 The names `release-10.1.0` (a hyphen) and `release/10.0` (a slash) are different on purpose: the first is a pull-request branch that is merged and forgotten, the second is a line that lives as long as its patches do.
 
 ### The fix rule
 
-**A fix lands on `master` first**, through its pull request, and is **picked onto `release/10.0` when it changes no schema, no setting and no format** (what a patch may contain, above):
+**A fix lands on `master` first**, through its pull request. Once the next minor is on `master`, a fix is **picked onto `release/10.0` when it changes no schema, no setting and no format** (what a patch may contain, above):
 
-1. Fix it on a branch cut from `master` (or on the minor's integration branch), with its test, and have it merged by the owner.
-2. If it qualifies, cut a branch from `release/10.0` (`release-10.0.N`), `git cherry-pick -x` the merged commits onto it, run the build and the unit tests there, and open the pull request into `release/10.0`. The `-x` records the `master` commit in the message, so `git log` shows where each patch fix came from.
+1. Fix it on a branch cut from `master`, with its test. If it qualifies for the next patch, merge it onto that patch's collecting branch (`fixes-10.0.N`, cut from `master`); the owner merges the collecting branch into `master` as one pull request. A fix that does not qualify goes onto the minor's integration branch instead.
+2. If it qualifies and `release/10.0` exists (the next minor is on `master`), cut a branch from `release/10.0` (`release-10.0.N`), `git cherry-pick -x` the fix's commits onto it, run the build and the unit tests there, and open the pull request into `release/10.0`. The `-x` records the original commit in the message, so `git log` shows where each patch fix came from; merge the `master` pull request with a merge commit (not a squash), so that those commits are the ones on `master`.
 3. If it does not qualify (it adds a database script, a setting or a format change, or it depends on 10.1 work that is not in 10.0), it stays on `master` and ships in the next minor. A fix that can be made in two parts, the patch-safe one and the rest, is two commits.
 
 A fix is never made on `release/10.0` first, so a patch release never contains a fix that `master` lacks, and the next minor never reintroduces a bug a patch fixed. A patch release of a line that is no longer the newest minor is for fixes that matter to the grids still on it; the owner decides which lines get patches.
@@ -62,8 +63,8 @@ A fix is never made on `release/10.0` first, so a patch release never contains a
 
 `VersionPrefix` in [`Directory.Build.props`](../Directory.Build.props) is the version being worked towards on that branch. Everything reads it: the assembly and file versions (`$(VersionPrefix).0`), the version a process reports, what `llGetEnv("sim_version")` returns and the interface version's major.
 
-- **On `master`**, it is raised by hand to the next minor's number right after a minor ships (`10.1.0` while 10.1 is being built). A build that is not a release carries the prerelease `dev` and the commit it was built from (`10.1.0-dev+<commit>`).
-- **On `release/10.0`**, the commit that makes a patch (`10.0.N`) sets `VersionPrefix` to `10.0.N`, with the release notes. After the tag, nothing raises it until the next patch.
+- **On the next minor's collecting branch**, the first commit raises it to that minor's number (`10.1.0` on `release-10.1.0`), and the minor's pull request brings it to `master`. A build that is not a release carries the prerelease `dev` and the commit it was built from (`10.1.0-dev+<commit>`).
+- **For a patch**, the patch's branch (`fixes-10.0.N` while patches are released from `master`, `release-10.0.N` once they are released from `release/10.0`) sets `VersionPrefix` to `10.0.N`, with the release notes. After the tag, nothing raises it until the next patch, or until the next minor's pull request raises it on `master`.
 - **The release workflow overrides it from the tag**, so a release is exactly the tag's version whatever the file says (below). The file is kept equal to the tag all the same, so that a local build and the released one report the same number.
 - **A release candidate** is a tag with a suffix (`v10.1.0-rc.1`). The workflow builds it with `VersionPrefix` `10.1.0` and `VersionSuffix` `rc.1`, and marks the draft release as a prerelease.
 
@@ -78,7 +79,7 @@ The commit that makes a release (on the minor's pull-request branch for a minor,
 - **The upgrade guide**: an item in [upgrading.md](upgrading.md) for what an operator does and sees (a patch: replace the binaries or the images, nothing else), and the rows of [compatibility.md](compatibility.md) for anything operator tooling depends on.
 - The links: the docs index ([docs/README.md](README.md)) and the [README](../README.md) point at the current release's notes.
 
-The gates for a candidate are the tasks [AGENTS.md](../AGENTS.md) lists: `mise run build`, `test`, `test:integration`, `test:viewer`, `test:containers` and `test:containers:tls`, all green on the commit to be tagged, on a quiet machine. A minor adds the rolling-upgrade test above. [`ci.yaml`](../.github/workflows/ci.yaml) runs the build and the unit tests (on Linux and on Windows), the integration tests without the crossing measurements, and the container tests with the TLS proxy tier, on every pull request and on every push to `master`; it does **not** run on a push to a `release/` branch, so a patch's pull request into `release/10.0` is the run that counts: tag the commit that pull request merged only after its checks passed, or run the gates by hand.
+The gates for a candidate are the tasks [AGENTS.md](../AGENTS.md) lists: `mise run build`, `test`, `test:integration`, `test:viewer`, `test:containers` and `test:containers:tls`, all green on the commit to be tagged, on a quiet machine. A minor adds the rolling-upgrade test above. [`ci.yaml`](../.github/workflows/ci.yaml) runs the build and the unit tests (on Linux and on Windows), the integration tests without the crossing measurements, and the container tests with the TLS proxy tier, on every pull request, whatever branch it targets, and on every push to `master`. A pull request's run tests the result of merging it, so a pull request into `release/10.0` is checked as well as one into `master`. What it does **not** run on is the push of a merge onto a `release/` branch: there, the pull request's run is the one that counts. Tag the commit that pull request merged only after its checks passed, or run the gates by hand.
 
 ## Tags and what each one starts
 
@@ -126,16 +127,25 @@ Chattel, Chattel-AssetTools and Halcyon.Whip.Client are packed from this reposit
 
 ## A minor, start to finish
 
-1. Cut `release-<version>` from `master`. Collect the minor's work on it, each piece with its tests, its documentation and the compatibility rows it needs. Raise nothing in `Directory.Build.props`: it already names this minor.
+1. Cut `release-<version>` from `master`. Collect the minor's work on it, each piece with its tests, its documentation and the compatibility rows it needs. Its first commit raises `VersionPrefix` in `Directory.Build.props` to this minor's number. Merge `master` into it after each patch of the previous minor, so the patch's fixes and notes reach it.
 2. Run the gates on a quiet machine. Write the release notes, the upgrade guide item and the links.
 3. The owner opens the pull request into `master`, merges it when CI is green, tags `v<version>` on the merge commit (a candidate first, if wanted) and pushes the tag.
 4. The owner reviews the draft release and the images, and publishes the release.
-5. Cut `release/<major>.<minor>` from the tag if its patches will be released. Raise `VersionPrefix` on `master` to the next minor.
+5. If the previous minor will get more patches, cut `release/<previous major>.<previous minor>` from its last tag (the tag, not `master`, which now holds this minor). This minor's own patches are released from `master` until the next minor merges.
 
 ## A patch, start to finish
 
-1. A fix is merged on `master` (the fix rule above) and qualifies.
-2. Cut `release-<major>.<minor>.<N>` from `release/<major>.<minor>`; `git cherry-pick -x` the fixes; set `VersionPrefix` and write the release notes and the upgrade guide item in the last commit.
-3. Build and run the unit tests on it. The owner opens the pull request into `release/<major>.<minor>`, merges it when its checks pass, tags `v<major>.<minor>.<N>` on the merge commit and pushes the tag.
-4. The owner reviews and publishes the draft release.
-5. The release notes and the version also reach `master` (a pull request of the notes alone is enough), so that the line `master` carries names every release.
+**While `master` holds only the minor being patched** (10.0.2: the 10.1 work is still on `release-10.1.0`):
+
+1. Collect the fixes on `fixes-<major>.<minor>.<N>` from `master` (the fix rule above). Set `VersionPrefix` and write the release notes and the upgrade guide item on it.
+2. Build and run the unit tests. The owner opens the pull request into `master`, merges it with a merge commit when its checks pass, tags `v<major>.<minor>.<N>` on the merge commit and pushes the tag.
+3. The owner reviews and publishes the draft release.
+4. Merge `master` into the next minor's collecting branch, so that the fixes and the notes reach it (the next minor keeps its own `VersionPrefix`).
+
+**Once the next minor is on `master`:**
+
+1. Cut `release/<major>.<minor>` from the minor's last tag, if it does not exist yet.
+2. Collect the fixes on `fixes-<major>.<minor>.<N>` from `master` and have them merged into `master`, as above, without a version change.
+3. Cut `release-<major>.<minor>.<N>` from `release/<major>.<minor>`; `git cherry-pick -x` the fixes; set `VersionPrefix` and write the release notes and the upgrade guide item in the last commit.
+4. Build and run the unit tests on it. The owner opens the pull request into `release/<major>.<minor>`, merges it when its checks pass, tags `v<major>.<minor>.<N>` on the merge commit and pushes the tag.
+5. The owner reviews and publishes the draft release. The release notes also reach `master` (a pull request of the notes alone is enough), so that `master` names every release.
