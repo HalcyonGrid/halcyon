@@ -344,7 +344,7 @@ namespace Halcyon.Grid.UserServer.Modules
             //m_log.Info(SimInfo.regionSecret);
             SimParams["regionhandle"] = theUser.CurrentAgent.Handle.ToString();
             SimParams["message"] = message;
-            ArrayList SendParams = new ArrayList();
+            List<object> SendParams = new List<object>();
             SendParams.Add(SimParams);
 
             m_log.InfoFormat(
@@ -377,7 +377,7 @@ namespace Halcyon.Grid.UserServer.Modules
             //m_log.Info(SimInfo.regionSecret);
             SimParams["regionhandle"] = theUser.CurrentAgent.Handle.ToString();
             SimParams["message"] = message;
-            SendParams = new ArrayList();
+            SendParams = new List<object>();
             SendParams.Add(SimParams);
 
             m_log.InfoFormat(
@@ -547,7 +547,7 @@ namespace Halcyon.Grid.UserServer.Modules
                 response.CofVersion = appearance.Serial.ToString();
                 loginParams["cof_version"] = response.CofVersion;
 
-                ArrayList SendParams = new ArrayList();
+                List<object> SendParams = new List<object>();
                 SendParams.Add(loginParams);
                 SendParams.Add(m_config.GridSendKey);
 

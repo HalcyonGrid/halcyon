@@ -141,7 +141,7 @@ namespace Halcyon.Grid.MessagingServer.Modules
                 requestData["region_handle"] = regionHandle.ToString();
                 requestData["authkey"] = m_cfg.GridSendKey;
 
-                ArrayList SendParams = new ArrayList();
+                List<object> SendParams = new List<object>();
                 SendParams.Add(requestData);
 
                 string methodName = "simulator_data_request";
@@ -191,7 +191,7 @@ namespace Halcyon.Grid.MessagingServer.Modules
 
         public XmlRpcResponse RegionStartup(XmlRpcRequest request, IPEndPoint remoteClient)
         {
-            Hashtable requestData = (Hashtable)request.ParamsGeneric[0];
+            Hashtable requestData = (Hashtable)request.Params[0];
             Hashtable result = new Hashtable();
             result["success"] = "FALSE";
 
@@ -205,7 +205,7 @@ namespace Halcyon.Grid.MessagingServer.Modules
 
         public XmlRpcResponse RegionShutdown(XmlRpcRequest request, IPEndPoint remoteClient)
         {
-            Hashtable requestData = (Hashtable)request.ParamsGeneric[0];
+            Hashtable requestData = (Hashtable)request.Params[0];
             Hashtable result = new Hashtable();
             result["success"] = "FALSE";
 

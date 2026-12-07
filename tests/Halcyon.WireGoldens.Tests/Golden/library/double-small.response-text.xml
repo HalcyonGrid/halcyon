@@ -1,0 +1,10 @@
+<?xml version="1.0" encoding="utf-8"?>
+<methodResponse>
+    <params>
+        <param>
+            <value>
+                <double>1.5E-09</double>
+            </value>
+        </param>
+    </params>
+</methodResponse>

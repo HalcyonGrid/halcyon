@@ -1,0 +1,8 @@
+fault: False
+Hashtable[2]
+  "outfits":
+    ArrayList[2]
+      String "Party"
+      String "Work"
+  "returnString":
+    String "TRUE"

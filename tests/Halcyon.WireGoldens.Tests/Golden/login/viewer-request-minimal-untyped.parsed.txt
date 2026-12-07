@@ -1,0 +1,17 @@
+method: "login_to_simulator"
+params: 1
+Hashtable[7]
+  "agree_to_tos":
+    String "true"
+  "first":
+    String "Test"
+  "last":
+    String "User"
+  "options":
+    ArrayList[0]
+  "passwd":
+    String "$1$00"
+  "start":
+    String "last"
+  "version":
+    String "Old Viewer 1.2"

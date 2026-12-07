@@ -1,0 +1,9 @@
+method: "llRemoteData"
+params: 1
+Hashtable[3]
+  "Channel":
+    String "01234567-89ab-4cde-8f01-23456789abcd"
+  "IntValue":
+    String "5"
+  "StringValue":
+    String "text & <more>"

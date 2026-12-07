@@ -1,0 +1,32 @@
+<?xml version="1.0" encoding="utf-8"?>
+<methodResponse>
+    <params>
+        <param>
+            <value>
+                <struct>
+                    <member>
+                        <name>outfits</name>
+                        <value>
+                            <array>
+                                <data>
+                                    <value>
+                                        <string>Party</string>
+                                    </value>
+                                    <value>
+                                        <string>Work</string>
+                                    </value>
+                                </data>
+                            </array>
+                        </value>
+                    </member>
+                    <member>
+                        <name>returnString</name>
+                        <value>
+                            <string>TRUE</string>
+                        </value>
+                    </member>
+                </struct>
+            </value>
+        </param>
+    </params>
+</methodResponse>

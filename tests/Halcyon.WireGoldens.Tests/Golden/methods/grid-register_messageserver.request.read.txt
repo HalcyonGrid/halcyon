@@ -1,0 +1,11 @@
+method: "register_messageserver"
+params: 1
+Hashtable[4]
+  "URI":
+    String "http://127.0.0.1:8006/"
+  "recvkey":
+    String "rk"
+  "sendkey":
+    String "sk"
+  "uri":
+    String "http://127.0.0.1:8006/"

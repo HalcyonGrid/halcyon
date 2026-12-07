@@ -1,0 +1,123 @@
+=== not-xml
+REJECTED as bad XML (an XmlException)
+=== empty
+REJECTED as bad XML (an XmlException)
+=== whitespace
+REJECTED as bad XML (an XmlException)
+=== declaration-only
+REJECTED as bad XML (an XmlException)
+=== truncated
+REJECTED as bad XML (an XmlException)
+=== truncated-in-tag
+REJECTED as bad XML (an XmlException)
+=== unclosed-root
+REJECTED as bad XML (an XmlException)
+=== trailing-content
+method: "x"
+params: 1
+Int32 1
+=== trailing-text
+method: "x"
+params: 1
+Int32 1
+=== no-method-name
+method: null
+params: 1
+Int32 1
+=== empty-method-name
+method: null
+params: 1
+Int32 1
+=== empty-method-name-element
+method: ""
+params: 1
+Int32 1
+=== method-name-padded
+method: " a.b "
+params: 1
+Int32 1
+=== method-name-unicode
+method: "café.m"
+params: 1
+Int32 1
+=== method-name-after-params
+method: "late"
+params: 1
+Int32 1
+=== no-params-element
+method: "x"
+params: 0
+=== empty-params
+method: "x"
+params: 0
+=== empty-param
+method: "x"
+params: 0
+=== two-params
+method: "x"
+params: 2
+Int32 1
+String "two"
+=== param-without-value
+method: "x"
+params: 1
+Int32 1
+=== two-methodcalls
+method: "x"
+params: 1
+Int32 1
+=== response-given-to-request-reader
+method: null
+params: 1
+Int32 1
+=== request-given-to-response-reader
+method: "x"
+params: 1
+Int32 1
+=== wrong-root
+method: null
+params: 0
+=== namespaced
+method: null
+params: 0
+=== default-namespace
+method: "x"
+params: 1
+Int32 1
+=== uppercase-tags
+method: null
+params: 0
+=== comments-and-whitespace
+method: "x"
+params: 1
+Int32 1
+=== bom-first
+REJECTED as bad XML (an XmlException)
+=== declared-utf-16
+method: "x"
+params: 1
+Int32 1
+=== declared-iso-8859-1
+method: "x"
+params: 1
+Int32 1
+=== declared-unknown-encoding
+method: "x"
+params: 1
+Int32 1
+=== declared-xml-1-1
+REJECTED as bad XML (an XmlException)
+=== control-character-in-text
+REJECTED as bad XML (an XmlException)
+=== character-reference-to-control
+REJECTED as bad XML (an XmlException)
+=== undefined-entity
+REJECTED as bad XML (an XmlException)
+=== unescaped-ampersand
+REJECTED as bad XML (an XmlException)
+=== lone-surrogate-reference
+REJECTED as bad XML (an XmlException)
+=== attributes-ignored
+method: "x"
+params: 1
+Int32 1

@@ -242,7 +242,7 @@ namespace Halcyon.Region.CoreModules.Avatar.InstantMessage
                 //m_log.Info("Processing IM");
 
 
-                Hashtable requestData = (Hashtable)request.ParamsGeneric[0];
+                Hashtable requestData = (Hashtable)request.Params[0];
                 // Check if it's got all the data
                 if (requestData.ContainsKey("from_agent_id")
                         && requestData.ContainsKey("to_agent_id") && requestData.ContainsKey("im_session_id")
@@ -659,7 +659,7 @@ namespace Halcyon.Region.CoreModules.Avatar.InstantMessage
         {
             try
             {
-                ArrayList SendParams = new ArrayList();
+                List<object> SendParams = new List<object>();
                 SendParams.Add(xmlrpcdata);
 
                 string url = "http://" + reginfo.ExternalHostName + ":" + reginfo.HttpPort;

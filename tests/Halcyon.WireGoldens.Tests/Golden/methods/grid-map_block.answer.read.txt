@@ -1,0 +1,68 @@
+fault: False
+Hashtable[1]
+  "sim-profiles":
+    ArrayList[2]
+      Hashtable[15]
+        "access":
+          null
+        "agents":
+          Int32 1
+        "http_port":
+          String "9000"
+        "map-image-id":
+          String "00000000-0000-1111-9999-000000000006"
+        "name":
+          String "Caf\u00e9 <West> & Sons"
+        "product":
+          String "1"
+        "region-flags":
+          Int32 512
+        "regionhandle":
+          String "1098412116404224"
+        "remoting_port":
+          String "8895"
+        "sim_ip":
+          String "10.0.0.1"
+        "sim_port":
+          String "9001"
+        "uuid":
+          String "aaaaaaaa-0000-4000-8000-000000000002"
+        "water-height":
+          Int32 0
+        "x":
+          String "999"
+        "y":
+          String "1000"
+      Hashtable[16]
+        "access":
+          null
+        "agents":
+          Int32 1
+        "http_port":
+          String "9000"
+        "map-image-id":
+          String "00000000-0000-1111-9999-000000000006"
+        "name":
+          String "Next Door"
+        "product":
+          String "1"
+        "public_uri":
+          String "https://next.example/west"
+        "region-flags":
+          Int32 512
+        "regionhandle":
+          String "1100611139659776"
+        "remoting_port":
+          String "8895"
+        "sim_ip":
+          String "10.0.0.1"
+        "sim_port":
+          String "9001"
+        "uuid":
+          String "aaaaaaaa-0000-4000-8000-000000000001"
+        "water-height":
+          Int32 0
+        "x":
+          String "1001"
+        "y":
+          String "1000"

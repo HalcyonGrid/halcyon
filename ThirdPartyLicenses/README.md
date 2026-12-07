@@ -17,7 +17,7 @@ When a package is added, removed or upgraded to a different licence, update this
 | CoreJ2K, CoreJ2K.Skia | 2.4.2.112 | BSD-3-Clause (JJ2000) | [CoreJ2K.txt](CoreJ2K.txt) |
 | SkiaSharp and native assets | 4.159.0 | MIT; Skia BSD-3-Clause | [SkiaSharp.txt](SkiaSharp.txt), [SkiaSharp-native-notices.txt](SkiaSharp-native-notices.txt) |
 | JoltPhysicsSharp, JoltPhysics.Native (Jolt Physics) | 2.30.0, 1.4.0 | MIT | [JoltPhysics.txt](JoltPhysics.txt) |
-| XmlRpcCore | 3.2.0.2 | BSD-3-Clause | [XmlRpcCore.txt](XmlRpcCore.txt) |
+| XmlRpcCore | 4.0.0.4 | BSD-3-Clause | [XmlRpcCore.txt](XmlRpcCore.txt) |
 | C5 | 3.0.0 | MIT | [C5.txt](C5.txt) |
 | protobuf-net, protobuf-net.Core | 3.4.40 | Apache-2.0 | [protobuf-net.txt](protobuf-net.txt), [Apache-2.0.txt](Apache-2.0.txt) |
 | log4net | 3.6.0 | Apache-2.0 | [Apache-2.0.txt](Apache-2.0.txt) |

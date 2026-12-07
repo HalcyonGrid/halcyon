@@ -1,0 +1,7 @@
+method: "get_bot_outfit"
+params: 1
+Hashtable[2]
+  "outfitName":
+    String "Party"
+  "owner":
+    String "11111111-2222-4333-8444-555555555555"

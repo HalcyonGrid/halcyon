@@ -1,0 +1,4 @@
+fault: False
+Hashtable[1]
+  "numFound":
+    Int32 0

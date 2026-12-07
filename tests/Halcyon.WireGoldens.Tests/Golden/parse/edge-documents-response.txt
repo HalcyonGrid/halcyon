@@ -1,0 +1,100 @@
+=== not-xml
+REJECTED as bad XML (an XmlException)
+=== empty
+REJECTED as bad XML (an XmlException)
+=== whitespace
+REJECTED as bad XML (an XmlException)
+=== declaration-only
+REJECTED as bad XML (an XmlException)
+=== truncated
+REJECTED as bad XML (an XmlException)
+=== truncated-in-tag
+REJECTED as bad XML (an XmlException)
+=== unclosed-root
+REJECTED as bad XML (an XmlException)
+=== trailing-content
+REJECTED as bad XML (an XmlException)
+=== trailing-text
+REJECTED as bad XML (an XmlException)
+=== no-method-name
+fault: False
+Int32 1
+=== empty-method-name
+fault: False
+Int32 1
+=== empty-method-name-element
+fault: False
+Int32 1
+=== method-name-padded
+fault: False
+Int32 1
+=== method-name-unicode
+fault: False
+Int32 1
+=== method-name-after-params
+fault: False
+Int32 1
+=== no-params-element
+fault: False
+null
+=== empty-params
+fault: False
+null
+=== empty-param
+fault: False
+null
+=== two-params
+fault: False
+String "two"
+=== param-without-value
+fault: False
+Int32 1
+=== two-methodcalls
+REJECTED as bad XML (an XmlException)
+=== response-given-to-request-reader
+fault: False
+Int32 1
+=== request-given-to-response-reader
+fault: False
+Int32 1
+=== wrong-root
+fault: False
+null
+=== namespaced
+fault: False
+null
+=== default-namespace
+fault: False
+Int32 1
+=== uppercase-tags
+fault: False
+null
+=== comments-and-whitespace
+fault: False
+Int32 1
+=== bom-first
+REJECTED as bad XML (an XmlException)
+=== declared-utf-16
+fault: False
+Int32 1
+=== declared-iso-8859-1
+fault: False
+Int32 1
+=== declared-unknown-encoding
+fault: False
+Int32 1
+=== declared-xml-1-1
+REJECTED as bad XML (an XmlException)
+=== control-character-in-text
+REJECTED as bad XML (an XmlException)
+=== character-reference-to-control
+REJECTED as bad XML (an XmlException)
+=== undefined-entity
+REJECTED as bad XML (an XmlException)
+=== unescaped-ampersand
+REJECTED as bad XML (an XmlException)
+=== lone-surrogate-reference
+REJECTED as bad XML (an XmlException)
+=== attributes-ignored
+fault: False
+Int32 1

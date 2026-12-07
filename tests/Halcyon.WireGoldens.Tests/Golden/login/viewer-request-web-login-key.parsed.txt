@@ -1,0 +1,15 @@
+method: "login_to_simulator"
+params: 1
+Hashtable[6]
+  "channel":
+    String "Second Life Release"
+  "first":
+    String "Test"
+  "last":
+    String "User"
+  "start":
+    String "home"
+  "version":
+    String "6.6.17"
+  "web_login_key":
+    String "6a1f6c1e-3f7b-4a55-9d0e-2f6ad7dd0d11"

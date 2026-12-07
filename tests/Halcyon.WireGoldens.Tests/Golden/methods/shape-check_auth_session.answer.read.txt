@@ -1,0 +1,4 @@
+fault: False
+Hashtable[1]
+  "auth_session":
+    String "TRUE"

@@ -1,0 +1,6 @@
+fault: False
+Hashtable[2]
+  "error":
+    null
+  "success":
+    System.Boolean True

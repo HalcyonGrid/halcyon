@@ -1,0 +1,9 @@
+method: "save_user_preferences"
+params: 1
+Hashtable[3]
+  "listedInDirectory":
+    System.Boolean True
+  "recvIMsViaEmail":
+    System.Boolean False
+  "userId":
+    String "11111111-2222-4333-8444-555555555555"

@@ -159,7 +159,7 @@ namespace Halcyon.Client.Linden
             XmlRpcResponse resp = new XmlRpcResponse();
 
             //check the send key
-            if (request.ParamsGeneric.Count < 2 || !GridKeyEquals(request.ParamsGeneric[1] as string, _gridSendKey))
+            if (request.Params.Count < 2 || !GridKeyEquals(request.Params[1] as string, _gridSendKey))
             {
                 Hashtable respdata = new Hashtable();
                 respdata["success"] = "FALSE";
@@ -169,7 +169,7 @@ namespace Halcyon.Client.Linden
                 return resp;
             }
 
-            Hashtable requestData = (Hashtable)request.ParamsGeneric[0];
+            Hashtable requestData = (Hashtable)request.Params[0];
             AgentCircuitData agentData = new AgentCircuitData();
             agentData.SessionID = new UUID((string)requestData["session_id"]);
             agentData.SecureSessionID = new UUID((string)requestData["secure_session_id"]);
@@ -308,7 +308,7 @@ namespace Halcyon.Client.Linden
         {
             m_log.Debug("[CONNECTION DEBUGGING]: LogOff User Called");
 
-            Hashtable requestData = (Hashtable)request.ParamsGeneric[0];
+            Hashtable requestData = (Hashtable)request.Params[0];
             string message = (string)requestData["message"];
             UUID agentID = UUID.Zero;
             UUID RegionSecret = UUID.Zero;

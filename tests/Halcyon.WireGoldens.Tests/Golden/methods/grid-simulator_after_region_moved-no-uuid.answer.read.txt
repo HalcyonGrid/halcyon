@@ -1,0 +1,4 @@
+fault: False
+Hashtable[1]
+  "error":
+    String "No UUID or region_handle passed to grid server - unable to delete"

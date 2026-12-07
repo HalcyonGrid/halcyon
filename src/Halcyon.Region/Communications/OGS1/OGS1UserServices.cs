@@ -85,7 +85,7 @@ namespace Halcyon.Region.Communications.OGS1
 
             try
             {
-                IList parameters = new ArrayList();
+                List<object> parameters = new List<object>();
                 parameters.Add(param);
 
                 string methodName = "logout_of_simulator";

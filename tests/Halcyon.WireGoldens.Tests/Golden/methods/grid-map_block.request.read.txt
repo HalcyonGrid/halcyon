@@ -1,0 +1,11 @@
+method: "map_block"
+params: 1
+Hashtable[4]
+  "xmax":
+    Int32 1010
+  "xmin":
+    Int32 990
+  "ymax":
+    Int32 1010
+  "ymin":
+    Int32 990

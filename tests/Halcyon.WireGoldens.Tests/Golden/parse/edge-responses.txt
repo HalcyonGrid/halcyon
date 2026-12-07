@@ -1,0 +1,66 @@
+=== fault
+fault: True
+faultCode: -32603
+faultString: "it broke & burned"
+System.Collections.Generic.Dictionary`2[[System.String, System.Private.CoreLib, Version=11.0.0.0, Culture=neutral, PublicKeyToken=7cec85d7bea7798e],[System.Object, System.Private.CoreLib, Version=11.0.0.0, Culture=neutral, PublicKeyToken=7cec85d7bea7798e]] System.Collections.Generic.Dictionary`2[System.String,System.Object]
+=== fault-members-reversed
+fault: True
+faultCode: 7
+faultString: "s"
+System.Collections.Generic.Dictionary`2[[System.String, System.Private.CoreLib, Version=11.0.0.0, Culture=neutral, PublicKeyToken=7cec85d7bea7798e],[System.Object, System.Private.CoreLib, Version=11.0.0.0, Culture=neutral, PublicKeyToken=7cec85d7bea7798e]] System.Collections.Generic.Dictionary`2[System.String,System.Object]
+=== fault-code-as-string
+fault: True
+fault is not a struct of an int faultCode and a string faultString
+System.Collections.Generic.Dictionary`2[[System.String, System.Private.CoreLib, Version=11.0.0.0, Culture=neutral, PublicKeyToken=7cec85d7bea7798e],[System.Object, System.Private.CoreLib, Version=11.0.0.0, Culture=neutral, PublicKeyToken=7cec85d7bea7798e]] System.Collections.Generic.Dictionary`2[System.String,System.Object]
+=== fault-code-int-tag
+fault: True
+faultCode: 7
+faultString: "s"
+System.Collections.Generic.Dictionary`2[[System.String, System.Private.CoreLib, Version=11.0.0.0, Culture=neutral, PublicKeyToken=7cec85d7bea7798e],[System.Object, System.Private.CoreLib, Version=11.0.0.0, Culture=neutral, PublicKeyToken=7cec85d7bea7798e]] System.Collections.Generic.Dictionary`2[System.String,System.Object]
+=== fault-without-code
+fault: True
+fault is not a struct of an int faultCode and a string faultString
+System.Collections.Generic.Dictionary`2[[System.String, System.Private.CoreLib, Version=11.0.0.0, Culture=neutral, PublicKeyToken=7cec85d7bea7798e],[System.Object, System.Private.CoreLib, Version=11.0.0.0, Culture=neutral, PublicKeyToken=7cec85d7bea7798e]] System.Collections.Generic.Dictionary`2[System.String,System.Object]
+=== fault-without-string
+fault: True
+fault is not a struct of an int faultCode and a string faultString
+System.Collections.Generic.Dictionary`2[[System.String, System.Private.CoreLib, Version=11.0.0.0, Culture=neutral, PublicKeyToken=7cec85d7bea7798e],[System.Object, System.Private.CoreLib, Version=11.0.0.0, Culture=neutral, PublicKeyToken=7cec85d7bea7798e]] System.Collections.Generic.Dictionary`2[System.String,System.Object]
+=== fault-code-untyped
+fault: True
+fault is not a struct of an int faultCode and a string faultString
+System.Collections.Generic.Dictionary`2[[System.String, System.Private.CoreLib, Version=11.0.0.0, Culture=neutral, PublicKeyToken=7cec85d7bea7798e],[System.Object, System.Private.CoreLib, Version=11.0.0.0, Culture=neutral, PublicKeyToken=7cec85d7bea7798e]] System.Collections.Generic.Dictionary`2[System.String,System.Object]
+=== fault-not-a-struct
+fault: True
+fault is not a struct of an int faultCode and a string faultString
+String "boom"
+=== fault-empty-struct
+fault: True
+fault is not a struct of an int faultCode and a string faultString
+null
+=== fault-with-extra-members
+fault: True
+faultCode: 1
+faultString: "s"
+System.Collections.Generic.Dictionary`2[[System.String, System.Private.CoreLib, Version=11.0.0.0, Culture=neutral, PublicKeyToken=7cec85d7bea7798e],[System.Object, System.Private.CoreLib, Version=11.0.0.0, Culture=neutral, PublicKeyToken=7cec85d7bea7798e]] System.Collections.Generic.Dictionary`2[System.String,System.Object]
+=== fault-unicode
+fault: True
+faultCode: 1
+faultString: "café ☃"
+System.Collections.Generic.Dictionary`2[[System.String, System.Private.CoreLib, Version=11.0.0.0, Culture=neutral, PublicKeyToken=7cec85d7bea7798e],[System.Object, System.Private.CoreLib, Version=11.0.0.0, Culture=neutral, PublicKeyToken=7cec85d7bea7798e]] System.Collections.Generic.Dictionary`2[System.String,System.Object]
+=== empty-response
+fault: False
+null
+=== empty-params
+fault: False
+null
+=== empty-param
+fault: False
+null
+=== two-params
+fault: False
+Int32 2
+=== struct-answer
+fault: False
+Hashtable[1]
+  "ok":
+    String "yes"

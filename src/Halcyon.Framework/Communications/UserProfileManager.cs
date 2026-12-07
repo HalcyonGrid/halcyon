@@ -987,11 +987,11 @@ namespace Halcyon.Framework.Communications
             // User connection
             agent.AgentOnline = true;
 
-            if (request.ParamsGeneric.Count > 1)
+            if (request.Params.Count > 1)
             {
-                if (request.ParamsGeneric[1] != null)
+                if (request.Params[1] != null)
                 {
-                    IPEndPoint RemoteIPEndPoint = (IPEndPoint)request.ParamsGeneric[1];
+                    IPEndPoint RemoteIPEndPoint = (IPEndPoint)request.Params[1];
                     agent.AgentIP = RemoteIPEndPoint.Address.ToString();
                     agent.AgentPort = (uint)RemoteIPEndPoint.Port;
                 }

@@ -728,7 +728,7 @@ namespace Halcyon.Region.OptionalModules.Avatar.FlexiGroups
             param.Add("ReadKey", m_groupReadKey);
             param.Add("WriteKey", m_groupWriteKey);
 
-            IList parameters = new ArrayList();
+            List<object> parameters = new List<object>();
             parameters.Add(param);
             XmlRpcResponse resp = null;
 

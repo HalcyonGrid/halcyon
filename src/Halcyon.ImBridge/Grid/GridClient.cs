@@ -289,14 +289,8 @@ namespace Halcyon.ImBridge.Grid
 
         private static byte[] Serialize(XmlRpcRequest request)
         {
-            using (MemoryStream stream = new MemoryStream())
-            {
-                // UTF-8 and declared as such: the legacy writer sent ASCII and turned every other character into a question mark.
-                XmlTextWriter writer = new XmlTextWriter(stream, new UTF8Encoding(false));
-                new XmlRpcRequestSerializer().Serialize(writer, request);
-                writer.Flush();
-                return stream.ToArray();
-            }
+            // UTF-8 and declared as such: the legacy writer sent ASCII and turned every other character into a question mark.
+            return XmlRpcWire.SerializeRequestToUtf8(request);
         }
     }
 }

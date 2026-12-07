@@ -221,7 +221,7 @@ namespace Halcyon.Region.CoreModules.Avatar.Friends
                 }
                 reqParams["friendCount"] = count;
 
-                IList parameters = new ArrayList();
+                List<object> parameters = new List<object>();
                 parameters.Add(reqParams);
                 try
                 {
@@ -264,7 +264,7 @@ namespace Halcyon.Region.CoreModules.Avatar.Friends
             reqParams["agentID"] = agentID.ToString();
             reqParams["friendID"] = exFriendID.ToString();
 
-            IList parameters = new ArrayList();
+            List<object> parameters = new List<object>();
             parameters.Add(reqParams);
             try
             {
@@ -292,7 +292,7 @@ namespace Halcyon.Region.CoreModules.Avatar.Friends
         /// <returns></returns>
         public XmlRpcResponse processPresenceUpdateBulk(XmlRpcRequest req, IPEndPoint remoteClient)
         {
-            Hashtable requestData = (Hashtable)req.ParamsGeneric[0];
+            Hashtable requestData = (Hashtable)req.Params[0];
 
             List<UUID> friendsNotHere = new List<UUID>();
 
@@ -361,7 +361,7 @@ namespace Halcyon.Region.CoreModules.Avatar.Friends
 
         public XmlRpcResponse processTerminateFriend(XmlRpcRequest req,IPEndPoint remoteClient)
         {
-            Hashtable requestData = (Hashtable)req.ParamsGeneric[0];
+            Hashtable requestData = (Hashtable)req.Params[0];
 
             bool success = false;
 

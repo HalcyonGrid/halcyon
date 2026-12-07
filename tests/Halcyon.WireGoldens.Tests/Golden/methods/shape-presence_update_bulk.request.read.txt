@@ -1,0 +1,9 @@
+method: "presence_update_bulk"
+params: 1
+Hashtable[2]
+  "agents":
+    ArrayList[2]
+      String "11111111-2222-4333-8444-555555555555"
+      String "66666666-7777-4888-9999-aaaaaaaaaaaa"
+  "online":
+    System.Boolean True

@@ -1,0 +1,25 @@
+<?xml version="1.0" encoding="utf-8"?>
+<methodCall>
+    <methodName>test.method</methodName>
+    <params>
+        <param>
+            <value>
+                <array>
+                    <data>
+                        <value>
+                            <i4>1</i4>
+                        </value>
+                        <value>
+                            <i4>2</i4>
+                        </value>
+                    </data>
+                </array>
+            </value>
+        </param>
+        <param>
+            <value>
+                <string>after</string>
+            </value>
+        </param>
+    </params>
+</methodCall>

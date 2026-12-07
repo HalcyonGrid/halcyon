@@ -1,0 +1,7 @@
+method: "region_shutdown"
+params: 1
+Hashtable[2]
+  "RegionHandle":
+    String "1099511628032000"
+  "RegionUUID":
+    String "bbbbbbbb-cccc-4ddd-8eee-ffffffffffff"

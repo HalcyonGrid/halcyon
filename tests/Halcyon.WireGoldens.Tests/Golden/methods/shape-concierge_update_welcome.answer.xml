@@ -1,0 +1,23 @@
+<?xml version="1.0" encoding="utf-8"?>
+<methodResponse>
+    <params>
+        <param>
+            <value>
+                <struct>
+                    <member>
+                        <name>error</name>
+                        <value>
+                            <string />
+                        </value>
+                    </member>
+                    <member>
+                        <name>success</name>
+                        <value>
+                            <boolean>1</boolean>
+                        </value>
+                    </member>
+                </struct>
+            </value>
+        </param>
+    </params>
+</methodResponse>

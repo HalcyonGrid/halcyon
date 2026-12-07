@@ -1,0 +1,41 @@
+<?xml version="1.0" encoding="utf-8"?>
+<methodResponse>
+    <params>
+        <param>
+            <value>
+                <struct>
+                    <member>
+                        <name>gridname</name>
+                        <value>
+                            <string>Test Grid</string>
+                        </value>
+                    </member>
+                    <member>
+                        <name>gridnick</name>
+                        <value>
+                            <string>test</string>
+                        </value>
+                    </member>
+                    <member>
+                        <name>login</name>
+                        <value>
+                            <string>http://login.example:8002/</string>
+                        </value>
+                    </member>
+                    <member>
+                        <name>platform</name>
+                        <value>
+                            <string>Halcyon</string>
+                        </value>
+                    </member>
+                    <member>
+                        <name>welcome</name>
+                        <value>
+                            <string>http://example/welcome</string>
+                        </value>
+                    </member>
+                </struct>
+            </value>
+        </param>
+    </params>
+</methodResponse>

@@ -61,6 +61,7 @@
     <Project Path="tests/Halcyon.SeedBuilder.Tests/Halcyon.SeedBuilder.Tests.csproj" />
     <Project Path="tests/Halcyon.StarterOutfit.Tests/Halcyon.StarterOutfit.Tests.csproj" />
     <Project Path="tests/Halcyon.WireCompare.Tests/Halcyon.WireCompare.Tests.csproj" />
+    <Project Path="tests/Halcyon.WireGoldens.Tests/Halcyon.WireGoldens.Tests.csproj" />
     <Project Path="tests/Halcyon.UnicodeData.Tests/Halcyon.UnicodeData.Tests.csproj" />
     <Project Path="tests/Halcyon.ServiceHost.TestService/Halcyon.ServiceHost.TestService.csproj" />
     <Project Path="tests/Halcyon.ServiceHost.Tests/Halcyon.ServiceHost.Tests.csproj" />

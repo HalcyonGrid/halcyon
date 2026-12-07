@@ -1,0 +1,29 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <!--
+    The XML-RPC wire, recorded (handoff brief 123, D1 part 3: XmlRpcCore 3.2 to 4.0, "what goes on the wire unchanged"). Golden files under Golden/ hold, byte for byte, the
+    requests and answers the viewer login and every grid-internal XML-RPC method put on the wire, and what Halcyon makes of the bytes it reads. They were recorded on XmlRpcCore 3.2
+    and pass unchanged on whatever library Halcyon.Framework uses: under ADR 0047 a 10.0.x process talks to a 10.1 one during a rolling upgrade, and a viewer parses the login
+    answer strictly. See Golden/README.md.
+  -->
+  <PropertyGroup>
+    <IsTestProject>true</IsTestProject>
+    <RootNamespace>Halcyon.WireGoldens.Tests</RootNamespace>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <ProjectReference Include="../../src/Halcyon.Framework/Halcyon.Framework.csproj" />
+    <ProjectReference Include="../../src/Halcyon.GridServer/Halcyon.GridServer.csproj" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <None Include="Golden/**" CopyToOutputDirectory="PreserveNewest" LinkBase="Golden" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <PackageReference Include="Microsoft.NET.Test.Sdk" />
+    <PackageReference Include="NUnit" />
+    <PackageReference Include="NUnit3TestAdapter" />
+  </ItemGroup>
+
+</Project>

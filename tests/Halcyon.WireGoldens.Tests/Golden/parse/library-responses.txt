@@ -1,0 +1,1466 @@
+=== array-empty.response-bytes.xml
+fault: False
+ArrayList[0]
+=== array-generic-list-int.response-bytes.xml
+fault: False
+ArrayList[3]
+  Int32 1
+  Int32 2
+  Int32 3
+=== array-generic-list-object.response-bytes.xml
+fault: False
+ArrayList[2]
+  Int32 1
+  String "x"
+=== array-generic-list-string.response-bytes.xml
+fault: False
+ArrayList[2]
+  String "a"
+  String "b"
+=== array-int-array.response-bytes.xml
+fault: False
+ArrayList[2]
+  Int32 1
+  Int32 2
+=== array-many.response-bytes.xml
+fault: False
+ArrayList[500]
+  Int32 0
+  Int32 1
+  Int32 2
+  Int32 3
+  Int32 4
+  Int32 5
+  Int32 6
+  Int32 7
+  Int32 8
+  Int32 9
+  Int32 10
+  Int32 11
+  Int32 12
+  Int32 13
+  Int32 14
+  Int32 15
+  Int32 16
+  Int32 17
+  Int32 18
+  Int32 19
+  Int32 20
+  Int32 21
+  Int32 22
+  Int32 23
+  Int32 24
+  Int32 25
+  Int32 26
+  Int32 27
+  Int32 28
+  Int32 29
+  Int32 30
+  Int32 31
+  Int32 32
+  Int32 33
+  Int32 34
+  Int32 35
+  Int32 36
+  Int32 37
+  Int32 38
+  Int32 39
+  Int32 40
+  Int32 41
+  Int32 42
+  Int32 43
+  Int32 44
+  Int32 45
+  Int32 46
+  Int32 47
+  Int32 48
+  Int32 49
+  Int32 50
+  Int32 51
+  Int32 52
+  Int32 53
+  Int32 54
+  Int32 55
+  Int32 56
+  Int32 57
+  Int32 58
+  Int32 59
+  Int32 60
+  Int32 61
+  Int32 62
+  Int32 63
+  Int32 64
+  Int32 65
+  Int32 66
+  Int32 67
+  Int32 68
+  Int32 69
+  Int32 70
+  Int32 71
+  Int32 72
+  Int32 73
+  Int32 74
+  Int32 75
+  Int32 76
+  Int32 77
+  Int32 78
+  Int32 79
+  Int32 80
+  Int32 81
+  Int32 82
+  Int32 83
+  Int32 84
+  Int32 85
+  Int32 86
+  Int32 87
+  Int32 88
+  Int32 89
+  Int32 90
+  Int32 91
+  Int32 92
+  Int32 93
+  Int32 94
+  Int32 95
+  Int32 96
+  Int32 97
+  Int32 98
+  Int32 99
+  Int32 100
+  Int32 101
+  Int32 102
+  Int32 103
+  Int32 104
+  Int32 105
+  Int32 106
+  Int32 107
+  Int32 108
+  Int32 109
+  Int32 110
+  Int32 111
+  Int32 112
+  Int32 113
+  Int32 114
+  Int32 115
+  Int32 116
+  Int32 117
+  Int32 118
+  Int32 119
+  Int32 120
+  Int32 121
+  Int32 122
+  Int32 123
+  Int32 124
+  Int32 125
+  Int32 126
+  Int32 127
+  Int32 128
+  Int32 129
+  Int32 130
+  Int32 131
+  Int32 132
+  Int32 133
+  Int32 134
+  Int32 135
+  Int32 136
+  Int32 137
+  Int32 138
+  Int32 139
+  Int32 140
+  Int32 141
+  Int32 142
+  Int32 143
+  Int32 144
+  Int32 145
+  Int32 146
+  Int32 147
+  Int32 148
+  Int32 149
+  Int32 150
+  Int32 151
+  Int32 152
+  Int32 153
+  Int32 154
+  Int32 155
+  Int32 156
+  Int32 157
+  Int32 158
+  Int32 159
+  Int32 160
+  Int32 161
+  Int32 162
+  Int32 163
+  Int32 164
+  Int32 165
+  Int32 166
+  Int32 167
+  Int32 168
+  Int32 169
+  Int32 170
+  Int32 171
+  Int32 172
+  Int32 173
+  Int32 174
+  Int32 175
+  Int32 176
+  Int32 177
+  Int32 178
+  Int32 179
+  Int32 180
+  Int32 181
+  Int32 182
+  Int32 183
+  Int32 184
+  Int32 185
+  Int32 186
+  Int32 187
+  Int32 188
+  Int32 189
+  Int32 190
+  Int32 191
+  Int32 192
+  Int32 193
+  Int32 194
+  Int32 195
+  Int32 196
+  Int32 197
+  Int32 198
+  Int32 199
+  Int32 200
+  Int32 201
+  Int32 202
+  Int32 203
+  Int32 204
+  Int32 205
+  Int32 206
+  Int32 207
+  Int32 208
+  Int32 209
+  Int32 210
+  Int32 211
+  Int32 212
+  Int32 213
+  Int32 214
+  Int32 215
+  Int32 216
+  Int32 217
+  Int32 218
+  Int32 219
+  Int32 220
+  Int32 221
+  Int32 222
+  Int32 223
+  Int32 224
+  Int32 225
+  Int32 226
+  Int32 227
+  Int32 228
+  Int32 229
+  Int32 230
+  Int32 231
+  Int32 232
+  Int32 233
+  Int32 234
+  Int32 235
+  Int32 236
+  Int32 237
+  Int32 238
+  Int32 239
+  Int32 240
+  Int32 241
+  Int32 242
+  Int32 243
+  Int32 244
+  Int32 245
+  Int32 246
+  Int32 247
+  Int32 248
+  Int32 249
+  Int32 250
+  Int32 251
+  Int32 252
+  Int32 253
+  Int32 254
+  Int32 255
+  Int32 256
+  Int32 257
+  Int32 258
+  Int32 259
+  Int32 260
+  Int32 261
+  Int32 262
+  Int32 263
+  Int32 264
+  Int32 265
+  Int32 266
+  Int32 267
+  Int32 268
+  Int32 269
+  Int32 270
+  Int32 271
+  Int32 272
+  Int32 273
+  Int32 274
+  Int32 275
+  Int32 276
+  Int32 277
+  Int32 278
+  Int32 279
+  Int32 280
+  Int32 281
+  Int32 282
+  Int32 283
+  Int32 284
+  Int32 285
+  Int32 286
+  Int32 287
+  Int32 288
+  Int32 289
+  Int32 290
+  Int32 291
+  Int32 292
+  Int32 293
+  Int32 294
+  Int32 295
+  Int32 296
+  Int32 297
+  Int32 298
+  Int32 299
+  Int32 300
+  Int32 301
+  Int32 302
+  Int32 303
+  Int32 304
+  Int32 305
+  Int32 306
+  Int32 307
+  Int32 308
+  Int32 309
+  Int32 310
+  Int32 311
+  Int32 312
+  Int32 313
+  Int32 314
+  Int32 315
+  Int32 316
+  Int32 317
+  Int32 318
+  Int32 319
+  Int32 320
+  Int32 321
+  Int32 322
+  Int32 323
+  Int32 324
+  Int32 325
+  Int32 326
+  Int32 327
+  Int32 328
+  Int32 329
+  Int32 330
+  Int32 331
+  Int32 332
+  Int32 333
+  Int32 334
+  Int32 335
+  Int32 336
+  Int32 337
+  Int32 338
+  Int32 339
+  Int32 340
+  Int32 341
+  Int32 342
+  Int32 343
+  Int32 344
+  Int32 345
+  Int32 346
+  Int32 347
+  Int32 348
+  Int32 349
+  Int32 350
+  Int32 351
+  Int32 352
+  Int32 353
+  Int32 354
+  Int32 355
+  Int32 356
+  Int32 357
+  Int32 358
+  Int32 359
+  Int32 360
+  Int32 361
+  Int32 362
+  Int32 363
+  Int32 364
+  Int32 365
+  Int32 366
+  Int32 367
+  Int32 368
+  Int32 369
+  Int32 370
+  Int32 371
+  Int32 372
+  Int32 373
+  Int32 374
+  Int32 375
+  Int32 376
+  Int32 377
+  Int32 378
+  Int32 379
+  Int32 380
+  Int32 381
+  Int32 382
+  Int32 383
+  Int32 384
+  Int32 385
+  Int32 386
+  Int32 387
+  Int32 388
+  Int32 389
+  Int32 390
+  Int32 391
+  Int32 392
+  Int32 393
+  Int32 394
+  Int32 395
+  Int32 396
+  Int32 397
+  Int32 398
+  Int32 399
+  Int32 400
+  Int32 401
+  Int32 402
+  Int32 403
+  Int32 404
+  Int32 405
+  Int32 406
+  Int32 407
+  Int32 408
+  Int32 409
+  Int32 410
+  Int32 411
+  Int32 412
+  Int32 413
+  Int32 414
+  Int32 415
+  Int32 416
+  Int32 417
+  Int32 418
+  Int32 419
+  Int32 420
+  Int32 421
+  Int32 422
+  Int32 423
+  Int32 424
+  Int32 425
+  Int32 426
+  Int32 427
+  Int32 428
+  Int32 429
+  Int32 430
+  Int32 431
+  Int32 432
+  Int32 433
+  Int32 434
+  Int32 435
+  Int32 436
+  Int32 437
+  Int32 438
+  Int32 439
+  Int32 440
+  Int32 441
+  Int32 442
+  Int32 443
+  Int32 444
+  Int32 445
+  Int32 446
+  Int32 447
+  Int32 448
+  Int32 449
+  Int32 450
+  Int32 451
+  Int32 452
+  Int32 453
+  Int32 454
+  Int32 455
+  Int32 456
+  Int32 457
+  Int32 458
+  Int32 459
+  Int32 460
+  Int32 461
+  Int32 462
+  Int32 463
+  Int32 464
+  Int32 465
+  Int32 466
+  Int32 467
+  Int32 468
+  Int32 469
+  Int32 470
+  Int32 471
+  Int32 472
+  Int32 473
+  Int32 474
+  Int32 475
+  Int32 476
+  Int32 477
+  Int32 478
+  Int32 479
+  Int32 480
+  Int32 481
+  Int32 482
+  Int32 483
+  Int32 484
+  Int32 485
+  Int32 486
+  Int32 487
+  Int32 488
+  Int32 489
+  Int32 490
+  Int32 491
+  Int32 492
+  Int32 493
+  Int32 494
+  Int32 495
+  Int32 496
+  Int32 497
+  Int32 498
+  Int32 499
+=== array-mixed.response-bytes.xml
+fault: False
+ArrayList[6]
+  Int32 1
+  String "two"
+  System.Boolean False
+  Double 4.5
+  DateTime 2024-03-09T07:05:03.0000000 kind=Unspecified
+  Byte[1] 09
+=== array-object-array.response-bytes.xml
+fault: False
+ArrayList[2]
+  Int32 1
+  String "x"
+=== array-of-arrays.response-bytes.xml
+fault: False
+ArrayList[3]
+  ArrayList[2]
+    Int32 1
+    Int32 2
+  ArrayList[0]
+  ArrayList[1]
+    ArrayList[1]
+      String "deep"
+=== array-string-array.response-bytes.xml
+fault: False
+ArrayList[2]
+  String "a"
+  String "b"
+=== array-with-null.response-bytes.xml
+fault: False
+ArrayList[2]
+  String "a"
+  String "b"
+=== base64-3000-bytes.response-bytes.xml
+fault: False
+Byte[3000] 00-07-0E-15-1C-23-2A-31-38-3F-46-4D-54-5B-62-69-70-77-7E-85-8C-93-9A-A1-A8-AF-B6-BD-C4-CB-D2-D9-E0-E7-EE-F5-FC-03-0A-11-18-1F-26-2D-34-3B-42-49-50-57-5E-65-6C-73-7A-81-88-8F-96-9D-A4-AB-B2-B9-C0-C7-CE-D5-DC-E3-EA-F1-F8-FF-06-0D-14-1B-22-29-30-37-3E-45-4C-53-5A-61-68-6F-76-7D-84-8B-92-99-A0-A7-AE-B5-BC-C3-CA-D1-D8-DF-E6-ED-F4-FB-02-09-10-17-1E-25-2C-33-3A-41-48-4F-56-5D-64-6B-72-79-80-87-8E-95-9C-A3-AA-B1-B8-BF-C6-CD-D4-DB-E2-E9-F0-F7-FE-05-0C-13-1A-21-28-2F-36-3D-44-4B-52-59-60-67-6E-75-7C-83-8A-91-98-9F-A6-AD-B4-BB-C2-C9-D0-D7-DE-E5-EC-F3-FA-01-08-0F-16-1D-24-2B-32-39-40-47-4E-55-5C-63-6A-71-78-7F-86-8D-94-9B-A2-A9-B0-B7-BE-C5-CC-D3-DA-E1-E8-EF-F6-FD-04-0B-12-19-20-27-2E-35-3C-43-4A-51-58-5F-66-6D-74-7B-82-89-90-97-9E-A5-AC-B3-BA-C1-C8-CF-D6-DD-E4-EB-F2-F9-00-07-0E-15-1C-23-2A-31-38-3F-46-4D-54-5B-62-69-70-77-7E-85-8C-93-9A-A1-A8-AF-B6-BD-C4-CB-D2-D9-E0-E7-EE-F5-FC-03-0A-11-18-1F-26-2D-34-3B-42-49-50-57-5E-65-6C-73-7A-81-88-8F-96-9D-A4-AB-B2-B9-C0-C7-CE-D5-DC-E3-EA-F1-F8-FF-06-0D-14-1B-22-29-30-37-3E-45-4C-53-5A-61-68-6F-76-7D-84-8B-92-99-A0-A7-AE-B5-BC-C3-CA-D1-D8-DF-E6-ED-F4-FB-02-09-10-17-1E-25-2C-33-3A-41-48-4F-56-5D-64-6B-72-79-80-87-8E-95-9C-A3-AA-B1-B8-BF-C6-CD-D4-DB-E2-E9-F0-F7-FE-05-0C-13-1A-21-28-2F-36-3D-44-4B-52-59-60-67-6E-75-7C-83-8A-91-98-9F-A6-AD-B4-BB-C2-C9-D0-D7-DE-E5-EC-F3-FA-01-08-0F-16-1D-24-2B-32-39-40-47-4E-55-5C-63-6A-71-78-7F-86-8D-94-9B-A2-A9-B0-B7-BE-C5-CC-D3-DA-E1-E8-EF-F6-FD-04-0B-12-19-20-27-2E-35-3C-43-4A-51-58-5F-66-6D-74-7B-82-89-90-97-9E-A5-AC-B3-BA-C1-C8-CF-D6-DD-E4-EB-F2-F9-00-07-0E-15-1C-23-2A-31-38-3F-46-4D-54-5B-62-69-70-77-7E-85-8C-93-9A-A1-A8-AF-B6-BD-C4-CB-D2-D9-E0-E7-EE-F5-FC-03-0A-11-18-1F-26-2D-34-3B-42-49-50-57-5E-65-6C-73-7A-81-88-8F-96-9D-A4-AB-B2-B9-C0-C7-CE-D5-DC-E3-EA-F1-F8-FF-06-0D-14-1B-22-29-30-37-3E-45-4C-53-5A-61-68-6F-76-7D-84-8B-92-99-A0-A7-AE-B5-BC-C3-CA-D1-D8-DF-E6-ED-F4-FB-02-09-10-17-1E-25-2C-33-3A-41-48-4F-56-5D-64-6B-72-79-80-87-8E-95-9C-A3-AA-B1-B8-BF-C6-CD-D4-DB-E2-E9-F0-F7-FE-05-0C-13-1A-21-28-2F-36-3D-44-4B-52-59-60-67-6E-75-7C-83-8A-91-98-9F-A6-AD-B4-BB-C2-C9-D0-D7-DE-E5-EC-F3-FA-01-08-0F-16-1D-24-2B-32-39-40-47-4E-55-5C-63-6A-71-78-7F-86-8D-94-9B-A2-A9-B0-B7-BE-C5-CC-D3-DA-E1-E8-EF-F6-FD-04-0B-12-19-20-27-2E-35-3C-43-4A-51-58-5F-66-6D-74-7B-82-89-90-97-9E-A5-AC-B3-BA-C1-C8-CF-D6-DD-E4-EB-F2-F9-00-07-0E-15-1C-23-2A-31-38-3F-46-4D-54-5B-62-69-70-77-7E-85-8C-93-9A-A1-A8-AF-B6-BD-C4-CB-D2-D9-E0-E7-EE-F5-FC-03-0A-11-18-1F-26-2D-34-3B-42-49-50-57-5E-65-6C-73-7A-81-88-8F-96-9D-A4-AB-B2-B9-C0-C7-CE-D5-DC-E3-EA-F1-F8-FF-06-0D-14-1B-22-29-30-37-3E-45-4C-53-5A-61-68-6F-76-7D-84-8B-92-99-A0-A7-AE-B5-BC-C3-CA-D1-D8-DF-E6-ED-F4-FB-02-09-10-17-1E-25-2C-33-3A-41-48-4F-56-5D-64-6B-72-79-80-87-8E-95-9C-A3-AA-B1-B8-BF-C6-CD-D4-DB-E2-E9-F0-F7-FE-05-0C-13-1A-21-28-2F-36-3D-44-4B-52-59-60-67-6E-75-7C-83-8A-91-98-9F-A6-AD-B4-BB-C2-C9-D0-D7-DE-E5-EC-F3-FA-01-08-0F-16-1D-24-2B-32-39-40-47-4E-55-5C-63-6A-71-78-7F-86-8D-94-9B-A2-A9-B0-B7-BE-C5-CC-D3-DA-E1-E8-EF-F6-FD-04-0B-12-19-20-27-2E-35-3C-43-4A-51-58-5F-66-6D-74-7B-82-89-90-97-9E-A5-AC-B3-BA-C1-C8-CF-D6-DD-E4-EB-F2-F9-00-07-0E-15-1C-23-2A-31-38-3F-46-4D-54-5B-62-69-70-77-7E-85-8C-93-9A-A1-A8-AF-B6-BD-C4-CB-D2-D9-E0-E7-EE-F5-FC-03-0A-11-18-1F-26-2D-34-3B-42-49-50-57-5E-65-6C-73-7A-81-88-8F-96-9D-A4-AB-B2-B9-C0-C7-CE-D5-DC-E3-EA-F1-F8-FF-06-0D-14-1B-22-29-30-37-3E-45-4C-53-5A-61-68-6F-76-7D-84-8B-92-99-A0-A7-AE-B5-BC-C3-CA-D1-D8-DF-E6-ED-F4-FB-02-09-10-17-1E-25-2C-33-3A-41-48-4F-56-5D-64-6B-72-79-80-87-8E-95-9C-A3-AA-B1-B8-BF-C6-CD-D4-DB-E2-E9-F0-F7-FE-05-0C-13-1A-21-28-2F-36-3D-44-4B-52-59-60-67-6E-75-7C-83-8A-91-98-9F-A6-AD-B4-BB-C2-C9-D0-D7-DE-E5-EC-F3-FA-01-08-0F-16-1D-24-2B-32-39-40-47-4E-55-5C-63-6A-71-78-7F-86-8D-94-9B-A2-A9-B0-B7-BE-C5-CC-D3-DA-E1-E8-EF-F6-FD-04-0B-12-19-20-27-2E-35-3C-43-4A-51-58-5F-66-6D-74-7B-82-89-90-97-9E-A5-AC-B3-BA-C1-C8-CF-D6-DD-E4-EB-F2-F9-00-07-0E-15-1C-23-2A-31-38-3F-46-4D-54-5B-62-69-70-77-7E-85-8C-93-9A-A1-A8-AF-B6-BD-C4-CB-D2-D9-E0-E7-EE-F5-FC-03-0A-11-18-1F-26-2D-34-3B-42-49-50-57-5E-65-6C-73-7A-81-88-8F-96-9D-A4-AB-B2-B9-C0-C7-CE-D5-DC-E3-EA-F1-F8-FF-06-0D-14-1B-22-29-30-37-3E-45-4C-53-5A-61-68-6F-76-7D-84-8B-92-99-A0-A7-AE-B5-BC-C3-CA-D1-D8-DF-E6-ED-F4-FB-02-09-10-17-1E-25-2C-33-3A-41-48-4F-56-5D-64-6B-72-79-80-87-8E-95-9C-A3-AA-B1-B8-BF-C6-CD-D4-DB-E2-E9-F0-F7-FE-05-0C-13-1A-21-28-2F-36-3D-44-4B-52-59-60-67-6E-75-7C-83-8A-91-98-9F-A6-AD-B4-BB-C2-C9-D0-D7-DE-E5-EC-F3-FA-01-08-0F-16-1D-24-2B-32-39-40-47-4E-55-5C-63-6A-71-78-7F-86-8D-94-9B-A2-A9-B0-B7-BE-C5-CC-D3-DA-E1-E8-EF-F6-FD-04-0B-12-19-20-27-2E-35-3C-43-4A-51-58-5F-66-6D-74-7B-82-89-90-97-9E-A5-AC-B3-BA-C1-C8-CF-D6-DD-E4-EB-F2-F9-00-07-0E-15-1C-23-2A-31-38-3F-46-4D-54-5B-62-69-70-77-7E-85-8C-93-9A-A1-A8-AF-B6-BD-C4-CB-D2-D9-E0-E7-EE-F5-FC-03-0A-11-18-1F-26-2D-34-3B-42-49-50-57-5E-65-6C-73-7A-81-88-8F-96-9D-A4-AB-B2-B9-C0-C7-CE-D5-DC-E3-EA-F1-F8-FF-06-0D-14-1B-22-29-30-37-3E-45-4C-53-5A-61-68-6F-76-7D-84-8B-92-99-A0-A7-AE-B5-BC-C3-CA-D1-D8-DF-E6-ED-F4-FB-02-09-10-17-1E-25-2C-33-3A-41-48-4F-56-5D-64-6B-72-79-80-87-8E-95-9C-A3-AA-B1-B8-BF-C6-CD-D4-DB-E2-E9-F0-F7-FE-05-0C-13-1A-21-28-2F-36-3D-44-4B-52-59-60-67-6E-75-7C-83-8A-91-98-9F-A6-AD-B4-BB-C2-C9-D0-D7-DE-E5-EC-F3-FA-01-08-0F-16-1D-24-2B-32-39-40-47-4E-55-5C-63-6A-71-78-7F-86-8D-94-9B-A2-A9-B0-B7-BE-C5-CC-D3-DA-E1-E8-EF-F6-FD-04-0B-12-19-20-27-2E-35-3C-43-4A-51-58-5F-66-6D-74-7B-82-89-90-97-9E-A5-AC-B3-BA-C1-C8-CF-D6-DD-E4-EB-F2-F9-00-07-0E-15-1C-23-2A-31-38-3F-46-4D-54-5B-62-69-70-77-7E-85-8C-93-9A-A1-A8-AF-B6-BD-C4-CB-D2-D9-E0-E7-EE-F5-FC-03-0A-11-18-1F-26-2D-34-3B-42-49-50-57-5E-65-6C-73-7A-81-88-8F-96-9D-A4-AB-B2-B9-C0-C7-CE-D5-DC-E3-EA-F1-F8-FF-06-0D-14-1B-22-29-30-37-3E-45-4C-53-5A-61-68-6F-76-7D-84-8B-92-99-A0-A7-AE-B5-BC-C3-CA-D1-D8-DF-E6-ED-F4-FB-02-09-10-17-1E-25-2C-33-3A-41-48-4F-56-5D-64-6B-72-79-80-87-8E-95-9C-A3-AA-B1-B8-BF-C6-CD-D4-DB-E2-E9-F0-F7-FE-05-0C-13-1A-21-28-2F-36-3D-44-4B-52-59-60-67-6E-75-7C-83-8A-91-98-9F-A6-AD-B4-BB-C2-C9-D0-D7-DE-E5-EC-F3-FA-01-08-0F-16-1D-24-2B-32-39-40-47-4E-55-5C-63-6A-71-78-7F-86-8D-94-9B-A2-A9-B0-B7-BE-C5-CC-D3-DA-E1-E8-EF-F6-FD-04-0B-12-19-20-27-2E-35-3C-43-4A-51-58-5F-66-6D-74-7B-82-89-90-97-9E-A5-AC-B3-BA-C1-C8-CF-D6-DD-E4-EB-F2-F9-00-07-0E-15-1C-23-2A-31-38-3F-46-4D-54-5B-62-69-70-77-7E-85-8C-93-9A-A1-A8-AF-B6-BD-C4-CB-D2-D9-E0-E7-EE-F5-FC-03-0A-11-18-1F-26-2D-34-3B-42-49-50-57-5E-65-6C-73-7A-81-88-8F-96-9D-A4-AB-B2-B9-C0-C7-CE-D5-DC-E3-EA-F1-F8-FF-06-0D-14-1B-22-29-30-37-3E-45-4C-53-5A-61-68-6F-76-7D-84-8B-92-99-A0-A7-AE-B5-BC-C3-CA-D1-D8-DF-E6-ED-F4-FB-02-09-10-17-1E-25-2C-33-3A-41-48-4F-56-5D-64-6B-72-79-80-87-8E-95-9C-A3-AA-B1-B8-BF-C6-CD-D4-DB-E2-E9-F0-F7-FE-05-0C-13-1A-21-28-2F-36-3D-44-4B-52-59-60-67-6E-75-7C-83-8A-91-98-9F-A6-AD-B4-BB-C2-C9-D0-D7-DE-E5-EC-F3-FA-01-08-0F-16-1D-24-2B-32-39-40-47-4E-55-5C-63-6A-71-78-7F-86-8D-94-9B-A2-A9-B0-B7-BE-C5-CC-D3-DA-E1-E8-EF-F6-FD-04-0B-12-19-20-27-2E-35-3C-43-4A-51-58-5F-66-6D-74-7B-82-89-90-97-9E-A5-AC-B3-BA-C1-C8-CF-D6-DD-E4-EB-F2-F9-00-07-0E-15-1C-23-2A-31-38-3F-46-4D-54-5B-62-69-70-77-7E-85-8C-93-9A-A1-A8-AF-B6-BD-C4-CB-D2-D9-E0-E7-EE-F5-FC-03-0A-11-18-1F-26-2D-34-3B-42-49-50-57-5E-65-6C-73-7A-81-88-8F-96-9D-A4-AB-B2-B9-C0-C7-CE-D5-DC-E3-EA-F1-F8-FF-06-0D-14-1B-22-29-30-37-3E-45-4C-53-5A-61-68-6F-76-7D-84-8B-92-99-A0-A7-AE-B5-BC-C3-CA-D1-D8-DF-E6-ED-F4-FB-02-09-10-17-1E-25-2C-33-3A-41-48-4F-56-5D-64-6B-72-79-80-87-8E-95-9C-A3-AA-B1-B8-BF-C6-CD-D4-DB-E2-E9-F0-F7-FE-05-0C-13-1A-21-28-2F-36-3D-44-4B-52-59-60-67-6E-75-7C-83-8A-91-98-9F-A6-AD-B4-BB-C2-C9-D0-D7-DE-E5-EC-F3-FA-01-08-0F-16-1D-24-2B-32-39-40-47-4E-55-5C-63-6A-71-78-7F-86-8D-94-9B-A2-A9-B0-B7-BE-C5-CC-D3-DA-E1-E8-EF-F6-FD-04-0B-12-19-20-27-2E-35-3C-43-4A-51-58-5F-66-6D-74-7B-82-89-90-97-9E-A5-AC-B3-BA-C1-C8-CF-D6-DD-E4-EB-F2-F9-00-07-0E-15-1C-23-2A-31-38-3F-46-4D-54-5B-62-69-70-77-7E-85-8C-93-9A-A1-A8-AF-B6-BD-C4-CB-D2-D9-E0-E7-EE-F5-FC-03-0A-11-18-1F-26-2D-34-3B-42-49-50-57-5E-65-6C-73-7A-81-88-8F-96-9D-A4-AB-B2-B9-C0-C7-CE-D5-DC-E3-EA-F1-F8-FF-06-0D-14-1B-22-29-30-37-3E-45-4C-53-5A-61-68-6F-76-7D-84-8B-92-99-A0-A7-AE-B5-BC-C3-CA-D1-D8-DF-E6-ED-F4-FB-02-09-10-17-1E-25-2C-33-3A-41-48-4F-56-5D-64-6B-72-79-80-87-8E-95-9C-A3-AA-B1-B8-BF-C6-CD-D4-DB-E2-E9-F0-F7-FE-05-0C-13-1A-21-28-2F-36-3D-44-4B-52-59-60-67-6E-75-7C-83-8A-91-98-9F-A6-AD-B4-BB-C2-C9-D0-D7-DE-E5-EC-F3-FA-01-08-0F-16-1D-24-2B-32-39-40-47-4E-55-5C-63-6A-71-78-7F-86-8D-94-9B-A2-A9-B0-B7-BE-C5-CC-D3-DA-E1-E8-EF-F6-FD-04-0B-12-19-20-27-2E-35-3C-43-4A-51-58-5F-66-6D-74-7B-82-89-90-97-9E-A5-AC-B3-BA-C1-C8-CF-D6-DD-E4-EB-F2-F9-00-07-0E-15-1C-23-2A-31-38-3F-46-4D-54-5B-62-69-70-77-7E-85-8C-93-9A-A1-A8-AF-B6-BD-C4-CB-D2-D9-E0-E7-EE-F5-FC-03-0A-11-18-1F-26-2D-34-3B-42-49-50-57-5E-65-6C-73-7A-81-88-8F-96-9D-A4-AB-B2-B9-C0-C7-CE-D5-DC-E3-EA-F1-F8-FF-06-0D-14-1B-22-29-30-37-3E-45-4C-53-5A-61-68-6F-76-7D-84-8B-92-99-A0-A7-AE-B5-BC-C3-CA-D1-D8-DF-E6-ED-F4-FB-02-09-10-17-1E-25-2C-33-3A-41-48-4F-56-5D-64-6B-72-79-80-87-8E-95-9C-A3-AA-B1-B8-BF-C6-CD-D4-DB-E2-E9-F0-F7-FE-05-0C-13-1A-21-28-2F-36-3D-44-4B-52-59-60-67-6E-75-7C-83-8A-91-98-9F-A6-AD-B4-BB-C2-C9-D0-D7-DE-E5-EC-F3-FA-01
+=== base64-empty.response-bytes.xml
+REJECTED (not an XmlException)
+=== base64-five-bytes.response-bytes.xml
+fault: False
+Byte[5] 00-01-02-FA-FF
+=== base64-padding-one.response-bytes.xml
+fault: False
+Byte[4] 01-02-03-04
+=== base64-padding-two.response-bytes.xml
+fault: False
+Byte[5] 01-02-03-04-05
+=== boolean-false.response-bytes.xml
+fault: False
+System.Boolean False
+=== boolean-true.response-bytes.xml
+fault: False
+System.Boolean True
+=== char.response-bytes.xml
+fault: False
+null
+=== culture-de-DE.response-bytes.xml
+fault: False
+ArrayList[4]
+  Double 325
+  Double -12345675
+  DateTime 2024-03-09T07:05:03.0000000 kind=Unspecified
+  Int32 17
+=== date-epoch.response-bytes.xml
+fault: False
+DateTime 1970-01-01T00:00:00.0000000 kind=Unspecified
+=== date-local-kind.response-bytes.xml
+fault: False
+DateTime 2024-03-09T07:05:03.0000000 kind=Unspecified
+=== date-max.response-bytes.xml
+fault: False
+DateTime 9999-12-31T23:59:59.0000000 kind=Unspecified
+=== date-milliseconds.response-bytes.xml
+fault: False
+DateTime 2024-12-31T23:59:59.0000000 kind=Unspecified
+=== date-min.response-bytes.xml
+fault: False
+DateTime 0001-01-01T00:00:00.0000000 kind=Unspecified
+=== date-offset.response-bytes.xml
+fault: False
+null
+=== date-unspecified-kind.response-bytes.xml
+fault: False
+DateTime 2024-03-09T07:05:03.0000000 kind=Unspecified
+=== date-utc.response-bytes.xml
+fault: False
+DateTime 2024-03-09T07:05:03.0000000 kind=Unspecified
+=== decimal.response-bytes.xml
+fault: False
+null
+=== double-epsilon.response-bytes.xml
+fault: False
+Double 5E-324
+=== double-fraction.response-bytes.xml
+fault: False
+Double 3.25
+=== double-infinity.response-bytes.xml
+fault: False
+Double Infinity
+=== double-large.response-bytes.xml
+fault: False
+Double 1E+21
+=== double-max.response-bytes.xml
+fault: False
+Double 1.7976931348623157E+308
+=== double-nan.response-bytes.xml
+fault: False
+Double NaN
+=== double-negative-zero.response-bytes.xml
+fault: False
+Double -0
+=== double-precise.response-bytes.xml
+fault: False
+Double 123456789.12345679
+=== double-small.response-bytes.xml
+fault: False
+Double 1.5E-09
+=== double-tenth.response-bytes.xml
+fault: False
+Double 0.1
+=== double-third.response-bytes.xml
+fault: False
+Double 0.3333333333333333
+=== double-whole.response-bytes.xml
+fault: False
+Double 1
+=== enum.response-bytes.xml
+fault: False
+null
+=== envelope-null-response-value.response-bytes.xml
+fault: False
+null
+=== fault-empty-text.response-bytes.xml
+fault: True
+fault is not a struct of an int faultCode and a string faultString
+System.Collections.Generic.Dictionary`2[[System.String, System.Private.CoreLib, Version=11.0.0.0, Culture=neutral, PublicKeyToken=7cec85d7bea7798e],[System.Object, System.Private.CoreLib, Version=11.0.0.0, Culture=neutral, PublicKeyToken=7cec85d7bea7798e]] System.Collections.Generic.Dictionary`2[System.String,System.Object]
+=== fault-int-min.response-bytes.xml
+fault: True
+faultCode: -2147483648
+faultString: "min"
+System.Collections.Generic.Dictionary`2[[System.String, System.Private.CoreLib, Version=11.0.0.0, Culture=neutral, PublicKeyToken=7cec85d7bea7798e],[System.Object, System.Private.CoreLib, Version=11.0.0.0, Culture=neutral, PublicKeyToken=7cec85d7bea7798e]] System.Collections.Generic.Dictionary`2[System.String,System.Object]
+=== fault-invalid-channel.response-bytes.xml
+fault: True
+faultCode: -1
+faultString: "Invalid channel"
+System.Collections.Generic.Dictionary`2[[System.String, System.Private.CoreLib, Version=11.0.0.0, Culture=neutral, PublicKeyToken=7cec85d7bea7798e],[System.Object, System.Private.CoreLib, Version=11.0.0.0, Culture=neutral, PublicKeyToken=7cec85d7bea7798e]] System.Collections.Generic.Dictionary`2[System.String,System.Object]
+=== fault-invalid-params.response-bytes.xml
+fault: True
+faultCode: -32602
+faultString: "Server Error, invalid method parameters"
+System.Collections.Generic.Dictionary`2[[System.String, System.Private.CoreLib, Version=11.0.0.0, Culture=neutral, PublicKeyToken=7cec85d7bea7798e],[System.Object, System.Private.CoreLib, Version=11.0.0.0, Culture=neutral, PublicKeyToken=7cec85d7bea7798e]] System.Collections.Generic.Dictionary`2[System.String,System.Object]
+=== fault-method-not-found.response-bytes.xml
+fault: True
+faultCode: -32601
+faultString: "Server Error, requested method not found"
+System.Collections.Generic.Dictionary`2[[System.String, System.Private.CoreLib, Version=11.0.0.0, Culture=neutral, PublicKeyToken=7cec85d7bea7798e],[System.Object, System.Private.CoreLib, Version=11.0.0.0, Culture=neutral, PublicKeyToken=7cec85d7bea7798e]] System.Collections.Generic.Dictionary`2[System.String,System.Object]
+=== fault-null-text.response-bytes.xml
+fault: True
+fault is not a struct of an int faultCode and a string faultString
+System.Collections.Generic.Dictionary`2[[System.String, System.Private.CoreLib, Version=11.0.0.0, Culture=neutral, PublicKeyToken=7cec85d7bea7798e],[System.Object, System.Private.CoreLib, Version=11.0.0.0, Culture=neutral, PublicKeyToken=7cec85d7bea7798e]] System.Collections.Generic.Dictionary`2[System.String,System.Object]
+=== fault-script-timeout.response-bytes.xml
+fault: True
+faultCode: -1
+faultString: "Script timeout"
+System.Collections.Generic.Dictionary`2[[System.String, System.Private.CoreLib, Version=11.0.0.0, Culture=neutral, PublicKeyToken=7cec85d7bea7798e],[System.Object, System.Private.CoreLib, Version=11.0.0.0, Culture=neutral, PublicKeyToken=7cec85d7bea7798e]] System.Collections.Generic.Dictionary`2[System.String,System.Object]
+=== fault-simple.response-bytes.xml
+fault: True
+faultCode: -32603
+faultString: "Internal server error"
+System.Collections.Generic.Dictionary`2[[System.String, System.Private.CoreLib, Version=11.0.0.0, Culture=neutral, PublicKeyToken=7cec85d7bea7798e],[System.Object, System.Private.CoreLib, Version=11.0.0.0, Culture=neutral, PublicKeyToken=7cec85d7bea7798e]] System.Collections.Generic.Dictionary`2[System.String,System.Object]
+=== fault-unicode-and-escapes.response-bytes.xml
+fault: True
+faultCode: -1
+faultString: "it broke & burned: <café> ☃ 😀"
+System.Collections.Generic.Dictionary`2[[System.String, System.Private.CoreLib, Version=11.0.0.0, Culture=neutral, PublicKeyToken=7cec85d7bea7798e],[System.Object, System.Private.CoreLib, Version=11.0.0.0, Culture=neutral, PublicKeyToken=7cec85d7bea7798e]] System.Collections.Generic.Dictionary`2[System.String,System.Object]
+=== fault-zero.response-bytes.xml
+fault: True
+faultCode: 0
+faultString: "zero"
+System.Collections.Generic.Dictionary`2[[System.String, System.Private.CoreLib, Version=11.0.0.0, Culture=neutral, PublicKeyToken=7cec85d7bea7798e],[System.Object, System.Private.CoreLib, Version=11.0.0.0, Culture=neutral, PublicKeyToken=7cec85d7bea7798e]] System.Collections.Generic.Dictionary`2[System.String,System.Object]
+=== float-single.response-bytes.xml
+fault: False
+null
+=== guid.response-bytes.xml
+fault: False
+null
+=== int-max.response-bytes.xml
+fault: False
+Int32 2147483647
+=== int-min.response-bytes.xml
+fault: False
+Int32 -2147483648
+=== int-negative.response-bytes.xml
+fault: False
+Int32 -7
+=== int-small.response-bytes.xml
+fault: False
+Int32 42
+=== int-zero.response-bytes.xml
+fault: False
+Int32 0
+=== integer-byte.response-bytes.xml
+fault: False
+null
+=== integer-short.response-bytes.xml
+fault: False
+null
+=== integer-uint.response-bytes.xml
+fault: False
+null
+=== large-integer-long.response-bytes.xml
+fault: False
+null
+=== large-integer-ulong-region-handle.response-bytes.xml
+fault: False
+null
+=== string-control-chars.response-bytes.xml
+REJECTED as bad XML (an XmlException)
+=== string-empty.response-bytes.xml
+fault: False
+null
+=== string-escapes.response-bytes.xml
+fault: False
+String "a & b < c > d \u0022 e ' f &amp; &#65; ]]> <![CDATA[x]]>"
+=== string-long.response-bytes.xml
+fault: False
+String "xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx" ... length 100000 sha1 f6ee99edde6199a3e982c46ef72bdd5cb5e41ddf
+=== string-markup.response-bytes.xml
+fault: False
+String "<methodCall><methodName>x</methodName></methodCall>"
+=== string-null.response-bytes.xml
+fault: False
+null
+=== string-only-spaces.response-bytes.xml
+fault: False
+null
+=== string-simple.response-bytes.xml
+fault: False
+String "hello"
+=== string-unicode.response-bytes.xml
+fault: False
+String "caf\u00e9 \u2603 \ud83d\ude00 \u65e5\u672c\u8a9e \u0627\u0644\u0639\u0631\u0628\u064a\u0629 \u00fc\u00df \u0e01 \ud55c"
+=== string-uuid.response-bytes.xml
+fault: False
+String "d1a70e5b-6b6c-4a8e-9a43-5f4e6b0c9f10"
+=== string-whitespace.response-bytes.xml
+fault: False
+String "  leading\u0009tab\u000aline\u000acrlf\u000acr  trailing  "
+=== struct-big.response-bytes.xml
+fault: False
+Hashtable[300]
+  "member0":
+    String "value 0"
+  "member1":
+    String "value 1"
+  "member10":
+    String "value 10"
+  "member100":
+    String "value 100"
+  "member101":
+    String "value 101"
+  "member102":
+    String "value 102"
+  "member103":
+    String "value 103"
+  "member104":
+    String "value 104"
+  "member105":
+    String "value 105"
+  "member106":
+    String "value 106"
+  "member107":
+    String "value 107"
+  "member108":
+    String "value 108"
+  "member109":
+    String "value 109"
+  "member11":
+    String "value 11"
+  "member110":
+    String "value 110"
+  "member111":
+    String "value 111"
+  "member112":
+    String "value 112"
+  "member113":
+    String "value 113"
+  "member114":
+    String "value 114"
+  "member115":
+    String "value 115"
+  "member116":
+    String "value 116"
+  "member117":
+    String "value 117"
+  "member118":
+    String "value 118"
+  "member119":
+    String "value 119"
+  "member12":
+    String "value 12"
+  "member120":
+    String "value 120"
+  "member121":
+    String "value 121"
+  "member122":
+    String "value 122"
+  "member123":
+    String "value 123"
+  "member124":
+    String "value 124"
+  "member125":
+    String "value 125"
+  "member126":
+    String "value 126"
+  "member127":
+    String "value 127"
+  "member128":
+    String "value 128"
+  "member129":
+    String "value 129"
+  "member13":
+    String "value 13"
+  "member130":
+    String "value 130"
+  "member131":
+    String "value 131"
+  "member132":
+    String "value 132"
+  "member133":
+    String "value 133"
+  "member134":
+    String "value 134"
+  "member135":
+    String "value 135"
+  "member136":
+    String "value 136"
+  "member137":
+    String "value 137"
+  "member138":
+    String "value 138"
+  "member139":
+    String "value 139"
+  "member14":
+    String "value 14"
+  "member140":
+    String "value 140"
+  "member141":
+    String "value 141"
+  "member142":
+    String "value 142"
+  "member143":
+    String "value 143"
+  "member144":
+    String "value 144"
+  "member145":
+    String "value 145"
+  "member146":
+    String "value 146"
+  "member147":
+    String "value 147"
+  "member148":
+    String "value 148"
+  "member149":
+    String "value 149"
+  "member15":
+    String "value 15"
+  "member150":
+    String "value 150"
+  "member151":
+    String "value 151"
+  "member152":
+    String "value 152"
+  "member153":
+    String "value 153"
+  "member154":
+    String "value 154"
+  "member155":
+    String "value 155"
+  "member156":
+    String "value 156"
+  "member157":
+    String "value 157"
+  "member158":
+    String "value 158"
+  "member159":
+    String "value 159"
+  "member16":
+    String "value 16"
+  "member160":
+    String "value 160"
+  "member161":
+    String "value 161"
+  "member162":
+    String "value 162"
+  "member163":
+    String "value 163"
+  "member164":
+    String "value 164"
+  "member165":
+    String "value 165"
+  "member166":
+    String "value 166"
+  "member167":
+    String "value 167"
+  "member168":
+    String "value 168"
+  "member169":
+    String "value 169"
+  "member17":
+    String "value 17"
+  "member170":
+    String "value 170"
+  "member171":
+    String "value 171"
+  "member172":
+    String "value 172"
+  "member173":
+    String "value 173"
+  "member174":
+    String "value 174"
+  "member175":
+    String "value 175"
+  "member176":
+    String "value 176"
+  "member177":
+    String "value 177"
+  "member178":
+    String "value 178"
+  "member179":
+    String "value 179"
+  "member18":
+    String "value 18"
+  "member180":
+    String "value 180"
+  "member181":
+    String "value 181"
+  "member182":
+    String "value 182"
+  "member183":
+    String "value 183"
+  "member184":
+    String "value 184"
+  "member185":
+    String "value 185"
+  "member186":
+    String "value 186"
+  "member187":
+    String "value 187"
+  "member188":
+    String "value 188"
+  "member189":
+    String "value 189"
+  "member19":
+    String "value 19"
+  "member190":
+    String "value 190"
+  "member191":
+    String "value 191"
+  "member192":
+    String "value 192"
+  "member193":
+    String "value 193"
+  "member194":
+    String "value 194"
+  "member195":
+    String "value 195"
+  "member196":
+    String "value 196"
+  "member197":
+    String "value 197"
+  "member198":
+    String "value 198"
+  "member199":
+    String "value 199"
+  "member2":
+    String "value 2"
+  "member20":
+    String "value 20"
+  "member200":
+    String "value 200"
+  "member201":
+    String "value 201"
+  "member202":
+    String "value 202"
+  "member203":
+    String "value 203"
+  "member204":
+    String "value 204"
+  "member205":
+    String "value 205"
+  "member206":
+    String "value 206"
+  "member207":
+    String "value 207"
+  "member208":
+    String "value 208"
+  "member209":
+    String "value 209"
+  "member21":
+    String "value 21"
+  "member210":
+    String "value 210"
+  "member211":
+    String "value 211"
+  "member212":
+    String "value 212"
+  "member213":
+    String "value 213"
+  "member214":
+    String "value 214"
+  "member215":
+    String "value 215"
+  "member216":
+    String "value 216"
+  "member217":
+    String "value 217"
+  "member218":
+    String "value 218"
+  "member219":
+    String "value 219"
+  "member22":
+    String "value 22"
+  "member220":
+    String "value 220"
+  "member221":
+    String "value 221"
+  "member222":
+    String "value 222"
+  "member223":
+    String "value 223"
+  "member224":
+    String "value 224"
+  "member225":
+    String "value 225"
+  "member226":
+    String "value 226"
+  "member227":
+    String "value 227"
+  "member228":
+    String "value 228"
+  "member229":
+    String "value 229"
+  "member23":
+    String "value 23"
+  "member230":
+    String "value 230"
+  "member231":
+    String "value 231"
+  "member232":
+    String "value 232"
+  "member233":
+    String "value 233"
+  "member234":
+    String "value 234"
+  "member235":
+    String "value 235"
+  "member236":
+    String "value 236"
+  "member237":
+    String "value 237"
+  "member238":
+    String "value 238"
+  "member239":
+    String "value 239"
+  "member24":
+    String "value 24"
+  "member240":
+    String "value 240"
+  "member241":
+    String "value 241"
+  "member242":
+    String "value 242"
+  "member243":
+    String "value 243"
+  "member244":
+    String "value 244"
+  "member245":
+    String "value 245"
+  "member246":
+    String "value 246"
+  "member247":
+    String "value 247"
+  "member248":
+    String "value 248"
+  "member249":
+    String "value 249"
+  "member25":
+    String "value 25"
+  "member250":
+    String "value 250"
+  "member251":
+    String "value 251"
+  "member252":
+    String "value 252"
+  "member253":
+    String "value 253"
+  "member254":
+    String "value 254"
+  "member255":
+    String "value 255"
+  "member256":
+    String "value 256"
+  "member257":
+    String "value 257"
+  "member258":
+    String "value 258"
+  "member259":
+    String "value 259"
+  "member26":
+    String "value 26"
+  "member260":
+    String "value 260"
+  "member261":
+    String "value 261"
+  "member262":
+    String "value 262"
+  "member263":
+    String "value 263"
+  "member264":
+    String "value 264"
+  "member265":
+    String "value 265"
+  "member266":
+    String "value 266"
+  "member267":
+    String "value 267"
+  "member268":
+    String "value 268"
+  "member269":
+    String "value 269"
+  "member27":
+    String "value 27"
+  "member270":
+    String "value 270"
+  "member271":
+    String "value 271"
+  "member272":
+    String "value 272"
+  "member273":
+    String "value 273"
+  "member274":
+    String "value 274"
+  "member275":
+    String "value 275"
+  "member276":
+    String "value 276"
+  "member277":
+    String "value 277"
+  "member278":
+    String "value 278"
+  "member279":
+    String "value 279"
+  "member28":
+    String "value 28"
+  "member280":
+    String "value 280"
+  "member281":
+    String "value 281"
+  "member282":
+    String "value 282"
+  "member283":
+    String "value 283"
+  "member284":
+    String "value 284"
+  "member285":
+    String "value 285"
+  "member286":
+    String "value 286"
+  "member287":
+    String "value 287"
+  "member288":
+    String "value 288"
+  "member289":
+    String "value 289"
+  "member29":
+    String "value 29"
+  "member290":
+    String "value 290"
+  "member291":
+    String "value 291"
+  "member292":
+    String "value 292"
+  "member293":
+    String "value 293"
+  "member294":
+    String "value 294"
+  "member295":
+    String "value 295"
+  "member296":
+    String "value 296"
+  "member297":
+    String "value 297"
+  "member298":
+    String "value 298"
+  "member299":
+    String "value 299"
+  "member3":
+    String "value 3"
+  "member30":
+    String "value 30"
+  "member31":
+    String "value 31"
+  "member32":
+    String "value 32"
+  "member33":
+    String "value 33"
+  "member34":
+    String "value 34"
+  "member35":
+    String "value 35"
+  "member36":
+    String "value 36"
+  "member37":
+    String "value 37"
+  "member38":
+    String "value 38"
+  "member39":
+    String "value 39"
+  "member4":
+    String "value 4"
+  "member40":
+    String "value 40"
+  "member41":
+    String "value 41"
+  "member42":
+    String "value 42"
+  "member43":
+    String "value 43"
+  "member44":
+    String "value 44"
+  "member45":
+    String "value 45"
+  "member46":
+    String "value 46"
+  "member47":
+    String "value 47"
+  "member48":
+    String "value 48"
+  "member49":
+    String "value 49"
+  "member5":
+    String "value 5"
+  "member50":
+    String "value 50"
+  "member51":
+    String "value 51"
+  "member52":
+    String "value 52"
+  "member53":
+    String "value 53"
+  "member54":
+    String "value 54"
+  "member55":
+    String "value 55"
+  "member56":
+    String "value 56"
+  "member57":
+    String "value 57"
+  "member58":
+    String "value 58"
+  "member59":
+    String "value 59"
+  "member6":
+    String "value 6"
+  "member60":
+    String "value 60"
+  "member61":
+    String "value 61"
+  "member62":
+    String "value 62"
+  "member63":
+    String "value 63"
+  "member64":
+    String "value 64"
+  "member65":
+    String "value 65"
+  "member66":
+    String "value 66"
+  "member67":
+    String "value 67"
+  "member68":
+    String "value 68"
+  "member69":
+    String "value 69"
+  "member7":
+    String "value 7"
+  "member70":
+    String "value 70"
+  "member71":
+    String "value 71"
+  "member72":
+    String "value 72"
+  "member73":
+    String "value 73"
+  "member74":
+    String "value 74"
+  "member75":
+    String "value 75"
+  "member76":
+    String "value 76"
+  "member77":
+    String "value 77"
+  "member78":
+    String "value 78"
+  "member79":
+    String "value 79"
+  "member8":
+    String "value 8"
+  "member80":
+    String "value 80"
+  "member81":
+    String "value 81"
+  "member82":
+    String "value 82"
+  "member83":
+    String "value 83"
+  "member84":
+    String "value 84"
+  "member85":
+    String "value 85"
+  "member86":
+    String "value 86"
+  "member87":
+    String "value 87"
+  "member88":
+    String "value 88"
+  "member89":
+    String "value 89"
+  "member9":
+    String "value 9"
+  "member90":
+    String "value 90"
+  "member91":
+    String "value 91"
+  "member92":
+    String "value 92"
+  "member93":
+    String "value 93"
+  "member94":
+    String "value 94"
+  "member95":
+    String "value 95"
+  "member96":
+    String "value 96"
+  "member97":
+    String "value 97"
+  "member98":
+    String "value 98"
+  "member99":
+    String "value 99"
+=== struct-empty-hashtable.response-bytes.xml
+fault: False
+null
+=== struct-empty.response-bytes.xml
+fault: False
+null
+=== struct-generic-dictionary-string.response-bytes.xml
+fault: False
+Hashtable[2]
+  "k1":
+    String "v1"
+  "k2":
+    String "v2"
+=== struct-generic-dictionary.response-bytes.xml
+fault: False
+Hashtable[3]
+  "a":
+    String "x"
+  "m":
+    ArrayList[1]
+      System.Boolean True
+  "z":
+    Int32 1
+=== struct-member-types.response-bytes.xml
+fault: False
+Hashtable[8]
+  "b":
+    System.Boolean True
+  "bin":
+    Byte[5] 00-01-02-FA-FF
+  "d":
+    Double 3.25
+  "i":
+    Int32 42
+  "n":
+    Hashtable[2]
+      "list":
+        ArrayList[3]
+          Int32 1
+          String "two"
+          System.Boolean False
+      "name":
+        String "Test & <Resident>"
+  "neg":
+    Int32 -7
+  "s":
+    String "text"
+  "t":
+    DateTime 2024-03-09T07:05:03.0000000 kind=Unspecified
+=== struct-nested.response-bytes.xml
+fault: False
+Hashtable[2]
+  "outer":
+    Hashtable[2]
+      "inner":
+        Hashtable[1]
+          "leaf":
+            String "x"
+      "list":
+        ArrayList[2]
+          Int32 1
+          Int32 2
+  "tail":
+    Int32 7
+=== struct-ordered.response-bytes.xml
+fault: False
+Hashtable[4]
+  "AAA":
+    Double 4.5
+  "alpha":
+    String "two"
+  "mid":
+    System.Boolean True
+  "zeta":
+    Int32 1
+=== struct-single-member-hashtable.response-bytes.xml
+fault: False
+Hashtable[1]
+  "only":
+    String "one"
+=== struct-with-null.response-bytes.xml
+fault: False
+Hashtable[2]
+  "a":
+    null
+  "b":
+    String "x"

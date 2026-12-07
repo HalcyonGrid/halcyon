@@ -129,7 +129,7 @@ namespace Halcyon.Framework.Communications.Clients
             Hashtable requestData = new Hashtable();
             requestData["avatar_uuid"] = userID.ToString();
             requestData["session_id"] = sessionID.ToString();
-            ArrayList SendParams = new ArrayList();
+            List<object> SendParams = new List<object>();
             SendParams.Add(requestData);
 
             string methodName = "check_auth_session";

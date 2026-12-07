@@ -1,0 +1,1 @@
+<?xml version="1.0" encoding="utf-8"?><methodCall><methodName>process_region_shutdown</methodName><params><param><value><struct><member><name>region_handle</name><value><string>1099511628032000</string></value></member><member><name>region_uuid</name><value><string>bbbbbbbb-cccc-4ddd-8eee-ffffffffffff</string></value></member></struct></value></param></params></methodCall>

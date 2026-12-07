@@ -1,0 +1,29 @@
+<?xml version="1.0" encoding="utf-8"?>
+<methodResponse>
+    <params>
+        <param>
+            <value>
+                <struct>
+                    <member>
+                        <name>Channel</name>
+                        <value>
+                            <string>01234567-89ab-4cde-8f01-23456789abcd</string>
+                        </value>
+                    </member>
+                    <member>
+                        <name>IntValue</name>
+                        <value>
+                            <string>6</string>
+                        </value>
+                    </member>
+                    <member>
+                        <name>StringValue</name>
+                        <value>
+                            <string>reply</string>
+                        </value>
+                    </member>
+                </struct>
+            </value>
+        </param>
+    </params>
+</methodResponse>

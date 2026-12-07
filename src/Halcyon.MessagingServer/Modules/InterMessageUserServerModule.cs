@@ -115,7 +115,7 @@ namespace Halcyon.Grid.MessagingServer.Modules
             UserParams["sendkey"] = m_cfg.UserRecvKey;
 
             // Package into an XMLRPC Request
-            ArrayList SendParams = new ArrayList();
+            List<object> SendParams = new List<object>();
             SendParams.Add(UserParams);
 
             bool success = true;
@@ -175,7 +175,7 @@ namespace Halcyon.Grid.MessagingServer.Modules
             request["sendkey"] = m_cfg.UserRecvKey;
 
             // Package into an XMLRPC Request
-            ArrayList SendParams = new ArrayList();
+            List<object> SendParams = new List<object>();
             SendParams.Add(request);
 
             bool success = true;

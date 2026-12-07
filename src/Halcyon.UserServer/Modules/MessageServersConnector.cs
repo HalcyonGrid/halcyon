@@ -198,7 +198,7 @@ namespace Halcyon.Grid.UserServer.Modules
                 return (Util.CreateTrustManagerAccessDeniedResponse()); 
             
             XmlRpcResponse response = new XmlRpcResponse();
-            Hashtable requestData = (Hashtable)request.ParamsGeneric[0];
+            Hashtable requestData = (Hashtable)request.Params[0];
             Hashtable responseData = new Hashtable();
 
             if (requestData.Contains("uri"))
@@ -243,7 +243,7 @@ namespace Halcyon.Grid.UserServer.Modules
                 return (Util.CreateTrustManagerAccessDeniedResponse()); 
             
             XmlRpcResponse response = new XmlRpcResponse();
-            Hashtable requestData = (Hashtable)request.ParamsGeneric[0];
+            Hashtable requestData = (Hashtable)request.Params[0];
             Hashtable responseData = new Hashtable();
 
             if (requestData.Contains("uri"))
@@ -272,7 +272,7 @@ namespace Halcyon.Grid.UserServer.Modules
                 return (Util.CreateTrustManagerAccessDeniedResponse()); 
             
             XmlRpcResponse response = new XmlRpcResponse();
-            Hashtable requestData = (Hashtable)request.ParamsGeneric[0];
+            Hashtable requestData = (Hashtable)request.Params[0];
             Hashtable responseData = new Hashtable();
 
             if (requestData.Contains("fromuri"))
@@ -381,7 +381,7 @@ namespace Halcyon.Grid.UserServer.Modules
             Hashtable reqparams = new Hashtable();
             reqparams["sendkey"] = serv.sendkey;
             reqparams["agentid"] = agentID.ToString();
-            ArrayList SendParams = new ArrayList();
+            List<object> SendParams = new List<object>();
             SendParams.Add(reqparams);
 
             string methodName = "logout_of_simulator";
@@ -408,7 +408,7 @@ namespace Halcyon.Grid.UserServer.Modules
             Hashtable reqparams = new Hashtable();
             reqparams["sendkey"] = serv.sendkey;
             reqparams["regionid"] = regionID.ToString();
-            ArrayList SendParams = new ArrayList();
+            List<object> SendParams = new List<object>();
             SendParams.Add(reqparams);
 
             string methodName = "process_region_shutdown";
@@ -450,7 +450,7 @@ namespace Halcyon.Grid.UserServer.Modules
 
             //reqparams["position"] = Position.ToString();
 
-            ArrayList SendParams = new ArrayList();
+            List<object> SendParams = new List<object>();
             SendParams.Add(reqparams);
 
             string methodName = "login_to_simulator";
@@ -541,7 +541,7 @@ namespace Halcyon.Grid.UserServer.Modules
             if (!TrustManager.Instance.IsTrustedPeer(remoteClient))
                 return (Util.CreateTrustManagerAccessDeniedResponse()); 
             
-            Hashtable requestData = (Hashtable)request.ParamsGeneric[0];
+            Hashtable requestData = (Hashtable)request.Params[0];
             Hashtable result = new Hashtable();
 
             UUID regionID;
@@ -564,7 +564,7 @@ namespace Halcyon.Grid.UserServer.Modules
             if (!TrustManager.Instance.IsTrustedPeer(remoteClient))
                 return (Util.CreateTrustManagerAccessDeniedResponse()); 
             
-            Hashtable requestData = (Hashtable)request.ParamsGeneric[0];
+            Hashtable requestData = (Hashtable)request.Params[0];
             Hashtable result = new Hashtable();
 
             UUID regionID;
@@ -587,7 +587,7 @@ namespace Halcyon.Grid.UserServer.Modules
             if (!TrustManager.Instance.IsTrustedPeer(remoteClient))
                 return (Util.CreateTrustManagerAccessDeniedResponse()); 
             
-            Hashtable requestData = (Hashtable)request.ParamsGeneric[0];
+            Hashtable requestData = (Hashtable)request.Params[0];
             Hashtable result = new Hashtable();
 
             UUID agentID;
@@ -612,7 +612,7 @@ namespace Halcyon.Grid.UserServer.Modules
             if (!TrustManager.Instance.IsTrustedPeer(remoteClient))
                 return (Util.CreateTrustManagerAccessDeniedResponse()); 
             
-            Hashtable requestData = (Hashtable)request.ParamsGeneric[0];
+            Hashtable requestData = (Hashtable)request.Params[0];
             Hashtable result = new Hashtable();
 
             UUID agentID;

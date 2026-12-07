@@ -101,7 +101,7 @@ namespace Halcyon.Region.Communications.OGS1
             {
                 Hashtable param = new Hashtable();
                 param["avatar_uuid"] = userId.ToString();
-                IList parameters = new ArrayList();
+                List<object> parameters = new List<object>();
                 parameters.Add(param);
 
                 string methodName = "get_agent_by_uuid";
@@ -164,7 +164,7 @@ namespace Halcyon.Region.Communications.OGS1
                 Hashtable param = new Hashtable();
                 param["queryid"] = (string)queryID.ToString();
                 param["avquery"] = cleaned;
-                IList parameters = new ArrayList();
+                List<object> parameters = new List<object>();
                 parameters.Add(param);
 
                 string methodName = "get_avatar_picker_avatar";
@@ -194,7 +194,7 @@ namespace Halcyon.Region.Communications.OGS1
             {
                 Hashtable param = new Hashtable();
                 param["avatar_name"] = name;
-                IList parameters = new ArrayList();
+                List<object> parameters = new List<object>();
                 parameters.Add(param);
 
                 string methodName = "get_user_by_name";
@@ -226,7 +226,7 @@ namespace Halcyon.Region.Communications.OGS1
             {
                 Hashtable param = new Hashtable();
                 param["avatar_uuid"] = avatarID.ToString();
-                IList parameters = new ArrayList();
+                List<object> parameters = new List<object>();
                 parameters.Add(param);
 
                 string methodName = "get_user_by_uuid";
@@ -303,7 +303,7 @@ namespace Halcyon.Region.Communications.OGS1
             if (fields != UserProfileFields.All)
                 param["changed"] = fields.ToString();
 
-            IList parameters = new ArrayList();
+            List<object> parameters = new List<object>();
             parameters.Add(param);
 
             string methodName = "update_user_profile";
@@ -350,7 +350,7 @@ namespace Halcyon.Region.Communications.OGS1
                 param["ownerID"] = friendlistowner.Guid.ToString();
                 param["friendID"] = friend.Guid.ToString();
                 param["friendPerms"] = perms.ToString();
-                IList parameters = new ArrayList();
+                List<object> parameters = new List<object>();
                 parameters.Add(param);
 
                 string methodName = "add_new_user_friend";
@@ -403,7 +403,7 @@ namespace Halcyon.Region.Communications.OGS1
                 param["ownerID"] = friendlistowner.Guid.ToString();
                 param["friendID"] = friend.Guid.ToString();
 
-                IList parameters = new ArrayList();
+                List<object> parameters = new List<object>();
                 parameters.Add(param);
 
                 string methodName = "remove_user_friend";
@@ -457,7 +457,7 @@ namespace Halcyon.Region.Communications.OGS1
                 param["ownerID"] = friendlistowner.Guid.ToString();
                 param["friendID"] = friend.Guid.ToString();
                 param["friendPerms"] = perms.ToString();
-                IList parameters = new ArrayList();
+                List<object> parameters = new List<object>();
                 parameters.Add(param);
 
                 string methodName = "update_user_friend_perms";
@@ -510,7 +510,7 @@ namespace Halcyon.Region.Communications.OGS1
                 Hashtable param = new Hashtable();
                 param["ownerID"] = friendlistowner.Guid.ToString();
 
-                IList parameters = new ArrayList();
+                List<object> parameters = new List<object>();
                 parameters.Add(param);
 
                 string methodName = "get_user_friend_list";
@@ -649,7 +649,7 @@ namespace Halcyon.Region.Communications.OGS1
             Dictionary<UUID, FriendRegionInfo> result = new Dictionary<UUID, FriendRegionInfo>();
 
             // ask MessageServer about the current on-/offline status and regions the friends are in
-            ArrayList parameters = new ArrayList();
+            List<object> parameters = new List<object>();
             Hashtable map = new Hashtable();
 
             ArrayList list = new ArrayList();
@@ -734,7 +734,7 @@ namespace Halcyon.Region.Communications.OGS1
                 Hashtable param = new Hashtable();
                 param["owner"] = user.ToString();
 
-                IList parameters = new ArrayList();
+                List<object> parameters = new List<object>();
                 parameters.Add(param);
 
                 string methodName = "get_avatar_appearance";
@@ -762,7 +762,7 @@ namespace Halcyon.Region.Communications.OGS1
                 param["owner"] = user.ToString();
                 param["outfitName"] = outfitName;
 
-                IList parameters = new ArrayList();
+                List<object> parameters = new List<object>();
                 parameters.Add(param);
 
                 string methodName = "get_bot_outfit";
@@ -787,7 +787,7 @@ namespace Halcyon.Region.Communications.OGS1
                 Hashtable param = appearance.ToHashTable();
                 param["owner"] = user.ToString();
 
-                IList parameters = new ArrayList();
+                List<object> parameters = new List<object>();
                 parameters.Add(param);
                 XmlRpcRequest req = new XmlRpcRequest("update_avatar_appearance", parameters);
                 XmlRpcResponse resp = req.Send(GetUserServerURL(user), 8000);
@@ -833,7 +833,7 @@ namespace Halcyon.Region.Communications.OGS1
                 param["outfitName"] = outfitName;
                 param["maxOutfits"] = maxOutfits.ToString();
 
-                IList parameters = new ArrayList();
+                List<object> parameters = new List<object>();
                 parameters.Add(param);
                 XmlRpcRequest req = new XmlRpcRequest("add_bot_outfit", parameters);
                 XmlRpcResponse resp = req.Send(GetUserServerURL(userID), 8000);
@@ -883,7 +883,7 @@ namespace Halcyon.Region.Communications.OGS1
                 param["userID"] = userID.ToString();
                 param["outfitName"] = outfitName;
 
-                IList parameters = new ArrayList();
+                List<object> parameters = new List<object>();
                 parameters.Add(param);
                 XmlRpcRequest req = new XmlRpcRequest("remove_bot_outfit", parameters);
                 XmlRpcResponse resp = req.Send(GetUserServerURL(userID), 8000);
@@ -929,7 +929,7 @@ namespace Halcyon.Region.Communications.OGS1
                 Hashtable param = new Hashtable();
                 param.Add("userID", userID.ToString());
 
-                IList parameters = new ArrayList();
+                List<object> parameters = new List<object>();
                 parameters.Add(param);
 
                 string methodName = "get_bot_outfits_by_owner";
@@ -983,7 +983,7 @@ namespace Halcyon.Region.Communications.OGS1
                     param[bakedTexture.Key.ToString()] = bakedTexture.Value.ToString();
                 }
 
-                IList parameters = new ArrayList();
+                List<object> parameters = new List<object>();
                 parameters.Add(param);
                 XmlRpcRequest req = new XmlRpcRequest("set_cached_baked_textures", parameters);
                 XmlRpcResponse resp = req.Send(GetUserServerURL(UUID.Zero), 8000);
@@ -1026,7 +1026,7 @@ namespace Halcyon.Region.Communications.OGS1
                 foreach (CachedAgentArgs args in request)
                     param.Add(args.TextureIndex.ToString(), args.ID.ToString());
 
-                IList parameters = new ArrayList();
+                List<object> parameters = new List<object>();
                 parameters.Add(param);
 
                 string methodName = "get_cached_baked_textures";
@@ -1218,7 +1218,7 @@ namespace Halcyon.Region.Communications.OGS1
             param["recvIMsViaEmail"] = userPrefs.ReceiveIMsViaEmail ? "1" : "0";
             param["listedInDirectory"] = userPrefs.ListedInDirectory ? "1" : "0";
 
-            IList parameters = new ArrayList();
+            List<object> parameters = new List<object>();
             parameters.Add(param);
 
             string methodName = "save_user_preferences";
@@ -1238,7 +1238,7 @@ namespace Halcyon.Region.Communications.OGS1
             Hashtable param = new Hashtable();
             param["userId"] = userId.ToString();
 
-            IList parameters = new ArrayList();
+            List<object> parameters = new List<object>();
             parameters.Add(param);
 
             string methodName = "get_user_preferences";

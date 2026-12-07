@@ -101,7 +101,7 @@ namespace Halcyon.ImBridge.Tests
                 using (StreamReader reader = new StreamReader(context.Request.InputStream, Encoding.UTF8))
                     text = await reader.ReadToEndAsync();
                 XmlRpcRequest request = XmlRpcWire.DeserializeRequest(text);
-                Hashtable data = (Hashtable)request.ParamsGeneric[0];
+                Hashtable data = (Hashtable)request.Params[0];
                 Calls.Enqueue((request.MethodName, data));
 
                 if (Hang)
@@ -242,7 +242,7 @@ namespace Halcyon.ImBridge.Tests
                 RawBodies.Enqueue(text);
                 Authorizations.Enqueue(context.Request.Headers["Authorization"] ?? String.Empty);
                 XmlRpcRequest request = XmlRpcWire.DeserializeRequest(text);
-                Messages.Enqueue((Hashtable)request.ParamsGeneric[0]);
+                Messages.Enqueue((Hashtable)request.Params[0]);
 
                 string success = Success;
                 if (success == null)

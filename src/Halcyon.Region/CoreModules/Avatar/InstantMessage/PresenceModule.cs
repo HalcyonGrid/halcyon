@@ -248,7 +248,7 @@ namespace Halcyon.Region.CoreModules.Avatar.InstantMessage
         {
             Hashtable xmlrpcdata = new Hashtable();
             xmlrpcdata["RegionUUID"] = scene.RegionInfo.RegionID.ToString();
-            ArrayList SendParams = new ArrayList();
+            List<object> SendParams = new List<object>();
             SendParams.Add(xmlrpcdata);
             try
             {
@@ -272,7 +272,7 @@ namespace Halcyon.Region.CoreModules.Avatar.InstantMessage
         {
             Hashtable xmlrpcdata = new Hashtable();
             xmlrpcdata["RegionUUID"] = scene.RegionInfo.RegionID.ToString();
-            ArrayList SendParams = new ArrayList();
+            List<object> SendParams = new List<object>();
             SendParams.Add(xmlrpcdata);
             try
             {
@@ -298,7 +298,7 @@ namespace Halcyon.Region.CoreModules.Avatar.InstantMessage
             xmlrpcdata["AgentID"] = agentID.ToString();
             xmlrpcdata["RegionUUID"] = region.ToString();
             xmlrpcdata["RegionHandle"] = regionHandle.ToString();
-            ArrayList SendParams = new ArrayList();
+            List<object> SendParams = new List<object>();
             SendParams.Add(xmlrpcdata);
             try
             {
@@ -324,7 +324,7 @@ namespace Halcyon.Region.CoreModules.Avatar.InstantMessage
             xmlrpcdata["AgentID"] = agentID.ToString();
             xmlrpcdata["RegionUUID"] = region.ToString();
             xmlrpcdata["RegionHandle"] = regionHandle.ToString();
-            ArrayList SendParams = new ArrayList();
+            List<object> SendParams = new List<object>();
             SendParams.Add(xmlrpcdata);
             try
             {

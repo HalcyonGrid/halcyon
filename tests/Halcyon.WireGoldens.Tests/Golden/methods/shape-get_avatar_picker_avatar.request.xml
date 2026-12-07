@@ -1,0 +1,1 @@
+<?xml version="1.0" encoding="utf-8"?><methodCall><methodName>get_avatar_picker_avatar</methodName><params><param><value><struct><member><name>avquery</name><value><string>Tes</string></value></member><member><name>queryid</name><value><string>01234567-89ab-4cde-8f01-23456789abcd</string></value></member></struct></value></param></params></methodCall>

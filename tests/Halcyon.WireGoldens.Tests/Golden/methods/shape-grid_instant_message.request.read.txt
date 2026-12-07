@@ -1,0 +1,29 @@
+method: "grid_instant_message"
+params: 1
+Hashtable[13]
+  "ParentEstateID":
+    Int32 1
+  "Position":
+    String "<1, 2, 3>"
+  "RegionID":
+    String "bbbbbbbb-cccc-4ddd-8eee-ffffffffffff"
+  "binary_bucket":
+    String "AAEC"
+  "dialog":
+    Int32 0
+  "from_agent_id":
+    String "11111111-2222-4333-8444-555555555555"
+  "from_agent_name":
+    String "Test One"
+  "from_group":
+    System.Boolean False
+  "imSessionID":
+    String "01234567-89ab-4cde-8f01-23456789abcd"
+  "message":
+    String "Hello \u2603 <b>&amp;</b>"
+  "offline":
+    Int32 0
+  "timestamp":
+    Int32 1700000000
+  "to_agent_id":
+    String "66666666-7777-4888-9999-aaaaaaaaaaaa"

@@ -1,0 +1,5 @@
+method: "simulator_after_region_moved"
+params: 1
+Hashtable[1]
+  "region_handle":
+    String "1"

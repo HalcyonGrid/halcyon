@@ -1,0 +1,41 @@
+<?xml version="1.0" encoding="utf-8"?>
+<methodCall>
+    <methodName>test.method</methodName>
+    <params>
+        <param>
+            <value>
+                <struct>
+                    <member>
+                        <name>z</name>
+                        <value>
+                            <i4>1</i4>
+                        </value>
+                    </member>
+                    <member>
+                        <name>a</name>
+                        <value>
+                            <string>x</string>
+                        </value>
+                    </member>
+                    <member>
+                        <name>m</name>
+                        <value>
+                            <array>
+                                <data>
+                                    <value>
+                                        <boolean>1</boolean>
+                                    </value>
+                                </data>
+                            </array>
+                        </value>
+                    </member>
+                </struct>
+            </value>
+        </param>
+        <param>
+            <value>
+                <string>after</string>
+            </value>
+        </param>
+    </params>
+</methodCall>

@@ -1,0 +1,15 @@
+method: "agent_change_region"
+params: 1
+Hashtable[6]
+  "agentid":
+    String "11111111-2222-4333-8444-555555555555"
+  "currentPos":
+    String "<1, 2, 3>"
+  "fromuri":
+    String "http://10.0.0.1:9000/"
+  "regionhandle":
+    String "1099511628032000"
+  "regionid":
+    String "bbbbbbbb-cccc-4ddd-8eee-ffffffffffff"
+  "sessionid":
+    String "01234567-89ab-4cde-8f01-23456789abcd"

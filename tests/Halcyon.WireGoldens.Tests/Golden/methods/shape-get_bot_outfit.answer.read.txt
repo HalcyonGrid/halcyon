@@ -1,0 +1,8 @@
+fault: False
+Hashtable[3]
+  "owner":
+    String "11111111-2222-4333-8444-555555555555"
+  "serial":
+    Int32 1
+  "visual_params":
+    Byte[3] 09-08-07

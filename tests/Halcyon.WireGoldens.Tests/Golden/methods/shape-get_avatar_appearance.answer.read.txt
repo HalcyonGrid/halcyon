@@ -1,0 +1,17 @@
+fault: False
+Hashtable[5]
+  "owner":
+    String "11111111-2222-4333-8444-555555555555"
+  "serial":
+    Int32 3
+  "texture":
+    String "AAECAw=="
+  "visual_params":
+    Byte[5] 00-01-02-FA-FF
+  "wearables":
+    ArrayList[1]
+      Hashtable[2]
+        "asset":
+          String "01234567-89ab-4cde-8f01-23456789abcd"
+        "item":
+          String "66666666-7777-4888-9999-aaaaaaaaaaaa"

@@ -262,9 +262,9 @@ namespace Halcyon.Framework.Communications.Services
                 }
 
                 XmlRpcResponse response = new XmlRpcResponse();
-                Hashtable requestData = (Hashtable)request.ParamsGeneric[0];
+                Hashtable requestData = (Hashtable)request.Params[0];
 
-                SniffLoginKey((Uri)request.ParamsGeneric[2], requestData);
+                SniffLoginKey((Uri)request.Params[2], requestData);
 
                 bool GoodXML = (requestData.Contains("first") && requestData.Contains("last") &&
                                 (requestData.Contains("passwd") || requestData.Contains("web_login_key")));
@@ -676,7 +676,7 @@ namespace Halcyon.Framework.Communications.Services
         protected bool TryAuthenticateXmlRpcLogin(
             XmlRpcRequest request, string firstname, string lastname, Lazy<UserProfileData> account, out UserProfileData userProfile, out PasswordOutcome outcome)
         {
-            Hashtable requestData = (Hashtable)request.ParamsGeneric[0];
+            Hashtable requestData = (Hashtable)request.Params[0];
 
             bool GoodLogin = false;
             outcome = PasswordOutcome.Rejected;
@@ -1385,7 +1385,7 @@ namespace Halcyon.Framework.Communications.Services
         public XmlRpcResponse XmlRPCCheckAuthSession(XmlRpcRequest request, IPEndPoint remoteClient)
         {
             XmlRpcResponse response = new XmlRpcResponse();
-            Hashtable requestData = (Hashtable)request.ParamsGeneric[0];
+            Hashtable requestData = (Hashtable)request.Params[0];
 
             string authed = "FALSE";
             if (requestData.Contains("avatar_uuid") && requestData.Contains("session_id"))

@@ -1,0 +1,7 @@
+method: "simulator_data_request"
+params: 1
+Hashtable[2]
+  "region_UUID":
+    String "cccccccc-0000-4000-8000-000000000009"
+  "region_handle":
+    String "1"

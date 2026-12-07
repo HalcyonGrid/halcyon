@@ -44,7 +44,7 @@ namespace Halcyon.Framework.Tests.XmlRpc
 
         private XmlRpcResponse Capture(XmlRpcRequest request, IPEndPoint remote)
         {
-            m_seen = new ArrayList(new List<object>(request.ParamsGeneric));
+            m_seen = new ArrayList(new List<object>(request.Params));
             XmlRpcResponse response = new XmlRpcResponse();
             response.Value = new Hashtable { { "ok", "yes" } };
             return response;

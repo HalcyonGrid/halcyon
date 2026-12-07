@@ -1,0 +1,9 @@
+method: "add_new_user_friend"
+params: 1
+Hashtable[3]
+  "friendID":
+    String "66666666-7777-4888-9999-aaaaaaaaaaaa"
+  "friendPerms":
+    Int32 3
+  "ownerID":
+    String "11111111-2222-4333-8444-555555555555"
