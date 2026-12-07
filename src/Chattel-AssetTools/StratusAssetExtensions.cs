@@ -131,7 +131,8 @@ namespace ChattelAssetTools {
 			switch (asset.Type) {
 				case (sbyte)AssetType.Texture:
 					using (var decoded = SKBitmapJ2kExtensions.FromJ2KBytes(data)) {
-						image = decoded?.Copy();
+						// A private copy, as the decoder's bitmap can be overwritten by the next decode.
+						image = CopyPixels(decoded);
 					}
 					break;
 				case (sbyte)AssetType.ImageJPEG:
@@ -142,6 +143,30 @@ namespace ChattelAssetTools {
 			}
 			if (image == null) return null;
 			return image;
+		}
+
+		/// <summary>
+		/// A new bitmap of the source's own <see cref="SKImageInfo"/> (colour type and alpha type unchanged) holding a copy of its pixel bytes, or null for a null source. It is not <see cref="SKBitmap.Copy()"/>:
+		/// for an Unpremul bitmap that sets the colour of every pixel with alpha 0 to black, on SkiaSharp 3 and 4 alike. The rows are copied one by one, each bitmap by its own <see cref="SKBitmap.RowBytes"/>.
+		/// Chattel does not reference Halcyon.Framework, so this is a small copy of <c>J2K.CopyPixels</c> there.
+		/// </summary>
+		internal static SKBitmap? CopyPixels(SKBitmap? source) {
+			if (source == null) return null;
+
+			var copy = new SKBitmap(source.Info);
+			try {
+				ReadOnlySpan<byte> from = source.GetPixelSpan();
+				Span<byte> to = copy.GetPixelSpan();
+				var rowLength = Math.Min(source.Info.Width * source.Info.BytesPerPixel, Math.Min(source.RowBytes, copy.RowBytes));
+				for (var y = 0; y < source.Height && y * source.RowBytes + rowLength <= from.Length && y * copy.RowBytes + rowLength <= to.Length; y++) {
+					from.Slice(y * source.RowBytes, rowLength).CopyTo(to.Slice(y * copy.RowBytes, rowLength));
+				}
+				return copy;
+			}
+			catch {
+				copy.Dispose();
+				throw;
+			}
 		}
 
 		// ----

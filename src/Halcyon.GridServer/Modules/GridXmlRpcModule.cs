@@ -708,7 +708,7 @@ namespace Halcyon.Grid.GridServer.Modules
                 simProfileBlock["y"] = aSim.regionLocY.ToString();
                 //m_log.DebugFormat("[MAP]: Sending neighbour info for {0},{1}", aSim.regionLocX, aSim.regionLocY);
                 simProfileBlock["name"] = aSim.regionName;
-                simProfileBlock["access"] = aSim.AccessLevel;
+                simProfileBlock["access"] = (int)aSim.AccessLevel;   // an int: the XML-RPC writer emits a byte as an empty value, and a region read 0 for every map block
                 simProfileBlock["region-flags"] = 512;
                 simProfileBlock["water-height"] = 0;
                 simProfileBlock["agents"] = 1;

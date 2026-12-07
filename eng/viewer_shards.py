@@ -38,7 +38,7 @@ PINNED_TOGETHER = [("TlsViewerTests", "TlsLoadMeasurementTests")]
 
 # [Explicit] tests, by fixture class name: listed, but never run by a filter (TlsLoadMeasurementTests: a measurement of minutes). When one
 # is added, add it here: until then the totals check fails for its fixture with "N tests listed, N - 1 ran".
-EXPLICIT_TESTS = {"TlsLoadMeasurementTests": 1, "CrossingSmoothnessFlightTests": 1, "CrossingSmoothnessTargetsTests": 3}
+EXPLICIT_TESTS = {"TlsLoadMeasurementTests": 1, "CrossingSmoothnessFlightTests": 1, "CrossingSmoothnessTargetsTests": 3, "CrossingPlatformTests": 3}
 
 TRX_NS = {"t": "http://microsoft.com/schemas/VisualStudio/TeamTest/2010"}
 TIMING_LINE = re.compile(r"^\s+(\S+)\s+(\d+)\s+(\d+\.\d)\s+(\d+\.\d)\s*$")

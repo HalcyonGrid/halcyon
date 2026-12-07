@@ -28,6 +28,7 @@ using System;
 using Chattel.Stratus;
 using ChattelAssetTools;
 using SkiaSharp;
+using CoreJ2K.Skia;
 using System.IO;
 
 namespace ChattelAssetToolsTests {
@@ -144,6 +145,67 @@ namespace ChattelAssetToolsTests {
 			Assert.That(img!.Width, Is.EqualTo(1));
 			Assert.That(img.Height, Is.EqualTo(1));
 			img.Dispose();
+		}
+
+		[Test]
+		public static void TestStatusAsset_ToImage_SKBitmap_TextureKeepsTheColourUnderFullyTransparentPixels() {
+			// An Unpremul bitmap with bytes written directly (SetPixel on SkiaSharp 3 would store black under alpha 0 itself): pixel (0,0) is 28 d7 00 00, and every pixel on an even row and column is transparent with a colour of its own.
+			var info = new SKImageInfo(32, 32, SKColorType.Rgba8888, SKAlphaType.Unpremul);
+			var expected = new byte[32 * 32 * 4];
+			for (var y = 0; y < 32; y++) {
+				for (var x = 0; x < 32; x++) {
+					var o = (y * 32 + x) * 4;
+					var clear = x % 2 == 0 && y % 2 == 0;
+					expected[o] = (byte)(0x28 + x * 5 + y);
+					expected[o + 1] = (byte)(0xd7 - x * 3 + y * 2);
+					expected[o + 2] = (byte)(x * 7 % 256);
+					expected[o + 3] = clear ? (byte)0 : (byte)(x % 3 == 0 ? 255 : 100 + y);
+				}
+			}
+			expected[0] = 0x28; expected[1] = 0xd7; expected[2] = 0x00; expected[3] = 0x00;
+
+			byte[] j2k;
+			using (var picture = new SKBitmap(info)) {
+				expected.CopyTo(picture.GetPixelSpan());
+				j2k = picture.EncodeToJ2K(new CoreJ2K.Configuration.J2KEncoderConfiguration().WithFileFormat(false).WithLossless());
+			}
+
+			var img = new StratusAsset { Type = 0, Data = j2k }.ToImage();
+			Assert.IsNotNull(img);
+			using (img) {
+				Assert.That(img!.AlphaType, Is.EqualTo(SKAlphaType.Unpremul));
+				Assert.That(img.ColorType, Is.EqualTo(SKColorType.Rgba8888));
+				Assert.That(img.GetPixelSpan().Slice(0, 4).ToArray(), Is.EqualTo(new byte[] { 0x28, 0xd7, 0x00, 0x00 }), "pixel (0,0)");
+				Assert.That(img.GetPixelSpan().ToArray(), Is.EqualTo(expected), "a lossless round trip is exact, every byte");
+			}
+		}
+
+		[Test]
+		public static void TestStatusAsset_CopyPixels_KeepsInfoAndBytesWhateverEachRowBytesIs() {
+			// A source whose rows are padded (RowBytes above Width * 4).
+			var info = new SKImageInfo(5, 3, SKColorType.Rgba8888, SKAlphaType.Unpremul);
+			var padded = info.Width * 4 + 8;
+			var buffer = new byte[padded * info.Height];
+			for (var i = 0; i < buffer.Length; i++) buffer[i] = (byte)(i * 11 + 3);
+			var handle = System.Runtime.InteropServices.GCHandle.Alloc(buffer, System.Runtime.InteropServices.GCHandleType.Pinned);
+			try {
+				using var source = new SKBitmap();
+				Assert.That(source.InstallPixels(info, handle.AddrOfPinnedObject(), padded), Is.True);
+				using var copy = StratusAssetExtensions.CopyPixels(source)!;
+				Assert.That(copy.Info, Is.EqualTo(info));
+				Assert.That(copy.RowBytes, Is.LessThan(source.RowBytes), "the copy is tightly packed, the source is not");
+				for (var y = 0; y < info.Height; y++) {
+					Assert.That(copy.GetPixelSpan().Slice(y * copy.RowBytes, info.Width * 4).ToArray(), Is.EqualTo(buffer.AsSpan(y * padded, info.Width * 4).ToArray()), "row " + y);
+				}
+			}
+			finally {
+				handle.Free();
+			}
+		}
+
+		[Test]
+		public static void TestStatusAsset_CopyPixels_NullIsNull() {
+			Assert.IsNull(StratusAssetExtensions.CopyPixels(null));
 		}
 
 		#endregion
