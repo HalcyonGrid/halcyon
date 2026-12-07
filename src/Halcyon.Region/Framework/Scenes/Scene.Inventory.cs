@@ -1687,9 +1687,10 @@ namespace Halcyon.Region.Framework.Scenes
             // A no-copy item is removed from the contents once it has been given: until then a take must not store the object (it still holds the item), and an object a take has claimed gives nothing away.
             SceneObjectGroup holder = part.ParentGroup;
             bool fenced = holder != null && (taskItem.CurrentPermissions & (uint)PermissionMask.Copy) == 0;
-            if (fenced && !holder.TryBeginNoCopyMoveOut())
+            string refusal = string.Empty;
+            if (fenced && !holder.TryBeginNoCopyMoveOut(out refusal))
             {
-                m_log.InfoFormat("[PRIM INVENTORY]: '{0}' is being taken or returned: its no-copy item '{1}' is not given", holder.Name, taskItem.Name);
+                m_log.InfoFormat("[PRIM INVENTORY]: object {0} ({1}): its no-copy item {2} is not given", holder.UUID, refusal, taskItem.ItemID);
                 reason = "item";
                 return null;
             }
@@ -1835,9 +1836,10 @@ namespace Halcyon.Region.Framework.Scenes
             TaskInventoryItem item = part.Inventory.GetInventoryItem(itemId);
             SceneObjectGroup holder = part.ParentGroup;
             bool fenced = item != null && holder != null && (item.CurrentPermissions & (uint)PermissionMask.Copy) == 0;
-            if (fenced && !holder.TryBeginNoCopyMoveOut())
+            string refusal = string.Empty;
+            if (fenced && !holder.TryBeginNoCopyMoveOut(out refusal))
             {
-                m_log.InfoFormat("[PRIM INVENTORY]: '{0}' is being taken or returned: its no-copy item '{1}' is not given", holder.Name, item.Name);
+                m_log.InfoFormat("[PRIM INVENTORY]: object {0} ({1}): its no-copy item {2} is not given", holder.UUID, refusal, item.ItemID);
                 return;
             }
 
@@ -1939,7 +1941,7 @@ namespace Halcyon.Region.Framework.Scenes
             destTaskItem.Type = srcTaskItem.Type;
 
             // A receiver that refused the item (it is being taken, or has no free name for it) leaves the item where it was: a no-copy item is removed only once it is somewhere else.
-            if (!destPart.Inventory.AddInventoryItem(destTaskItem, part.OwnerID != destPart.OwnerID, true))
+            if (!destPart.Inventory.TryAddInventoryItem(destTaskItem, part.OwnerID != destPart.OwnerID, true))
                 return;
 
             if ((srcTaskItem.CurrentPermissions & (uint)PermissionMask.Copy) == 0)
@@ -2309,7 +2311,7 @@ namespace Halcyon.Region.Framework.Scenes
                 taskItem.PermsMask = 0;
                 taskItem.AssetID = asset.FullID;
 
-                if (!part.Inventory.AddInventoryItem(taskItem, false, true))
+                if (!part.Inventory.TryAddInventoryItem(taskItem, false, true))
                     return;     // the object is being taken or returned: no script is made in it
 
                 part.GetProperties(remoteClient);
@@ -4390,9 +4392,10 @@ namespace Halcyon.Region.Framework.Scenes
             // take that has already claimed the object means the item must not leave: the move out is counted on the object for as long as it takes, and refused when the object is claimed.
             SceneObjectGroup holder = sourcePart?.ParentGroup;
             bool fenced = item != null && holder != null && !Permissions.BypassPermissions() && (item.CurrentPermissions & (uint)PermissionMask.Copy) != (uint)PermissionMask.Copy;
-            if (fenced && !holder.TryBeginNoCopyMoveOut())
+            string refusal = string.Empty;
+            if (fenced && !holder.TryBeginNoCopyMoveOut(out refusal))
             {
-                m_log.InfoFormat("[SCENE]: '{0}' is being taken or returned: its no-copy item '{1}' is not rezzed", holder.Name, item.Name);
+                m_log.InfoFormat("[SCENE]: object {0} ({1}): its no-copy item {2} is not rezzed", holder.UUID, refusal, item.ItemID);
                 reason = "item";
                 return null;
             }
@@ -4583,6 +4586,9 @@ namespace Halcyon.Region.Framework.Scenes
             // take claims it, for the whole of the store: what is stored, what the item's permissions are folded from, and what is then deleted are the one object, and a take (or a second derez) of it
             // at the same time is refused, as is a script of its own that would remove an item from it, add one, or wear it.
             SceneObjectGroup holderGroup = holder.ParentGroup;
+            if (holderGroup == group)
+                return false;   // an object does not derez itself into its own contents (and would wait for its own count)
+
             if (holderGroup != null && !holderGroup.TryBeginNoCopyMoveOut())
                 return false;
 

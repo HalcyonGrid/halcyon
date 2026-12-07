@@ -859,7 +859,7 @@ namespace Halcyon.Region.Framework.Scenes
             // so that a no-copy object is never worn and stored as a take at once.
             if (group.IsDeletedOrClaimed || !group.TryClaim())
             {
-                m_log.WarnFormat("[SCENE] Not attaching object '{0}' for {1}: it is being taken, returned or worn.", group.Name, remoteClient.AgentId);
+                m_log.WarnFormat("[SCENE] Not attaching object {0} for {1}: it is being taken, returned or worn.", group.UUID, remoteClient.AgentId);
                 return;
             }
 

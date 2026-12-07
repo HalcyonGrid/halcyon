@@ -225,7 +225,7 @@ namespace Halcyon.Region.Framework.Scenes
                 }
 
                 // false when the object is being taken or is gone: the item is not in it
-                return part.Inventory.AddInventoryItem(taskItem, addFromAllowedDrop, true);
+                return part.Inventory.TryAddInventoryItem(taskItem, addFromAllowedDrop, true);
             }
             else
             {

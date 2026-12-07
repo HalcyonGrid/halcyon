@@ -2962,7 +2962,7 @@ namespace Halcyon.Region.Framework.Scenes
             // An attachment is claimed for a moment each time it is worn and crosses with its avatar all the same.
             if (!isAttachment && grp.IsBeingDerezzed)
             {
-                m_log.WarnFormat("[CROSSING]: {0} is being taken or returned and does not cross.", grp.Name);
+                m_log.WarnFormat("[CROSSING]: object {0} is being taken or returned and does not cross.", grp.UUID);
                 grp.ForcePositionInRegion();
                 return false;
             }

@@ -440,11 +440,19 @@ namespace Halcyon.Region.Framework.Scenes
         /// name is chosen.
         /// </summary>
         /// <param name="item"></param>
+        public void AddInventoryItem(TaskInventoryItem item, bool allowedDrop, bool fireEvents)
+        {
+            TryAddInventoryItem(item.Name, item, allowedDrop, fireEvents, null);
+        }
+
+        /// <summary>
+        /// <see cref="AddInventoryItem(TaskInventoryItem, bool, bool)"/>, and says whether the item is in the inventory.
+        /// </summary>
         /// <returns>true when the item is in the inventory; false when it was refused (the object is being taken or is gone, or the inventory has no free name for it) and nothing changed. A caller that removes
         /// a no-copy item from where it came from because this worked must not when it did not.</returns>
-        public bool AddInventoryItem(TaskInventoryItem item, bool allowedDrop, bool fireEvents)
+        public bool TryAddInventoryItem(TaskInventoryItem item, bool allowedDrop, bool fireEvents)
         {
-            return AddInventoryItem(item.Name, item, allowedDrop, fireEvents, null);
+            return TryAddInventoryItem(item.Name, item, allowedDrop, fireEvents, null);
         }
 
         /// <summary>
@@ -479,7 +487,7 @@ namespace Halcyon.Region.Framework.Scenes
                 }
             }
 
-            AddInventoryItem(item.Name, item, allowedDrop, fireEvents, replaceArgs);
+            TryAddInventoryItem(item.Name, item, allowedDrop, fireEvents, replaceArgs);
         }
 
         /// <summary>
@@ -493,7 +501,13 @@ namespace Halcyon.Region.Framework.Scenes
         /// <param name="allowedDrop">
         /// Item was only added to inventory because AllowedDrop is set
         /// </param>
-        protected bool AddInventoryItem(string name, TaskInventoryItem item, bool allowedDrop, bool fireEvents, ReplaceItemArgs replaceArgs)
+        protected void AddInventoryItem(string name, TaskInventoryItem item, bool allowedDrop, bool fireEvents, ReplaceItemArgs replaceArgs)
+        {
+            TryAddInventoryItem(name, item, allowedDrop, fireEvents, replaceArgs);
+        }
+
+        /// <summary><see cref="AddInventoryItem(string, TaskInventoryItem, bool, bool, ReplaceItemArgs)"/>, and says whether the item was added.</summary>
+        protected bool TryAddInventoryItem(string name, TaskInventoryItem item, bool allowedDrop, bool fireEvents, ReplaceItemArgs replaceArgs)
         {
             if (ObjectIsClaimedOrGone())
                 return false;
@@ -748,7 +762,7 @@ namespace Halcyon.Region.Framework.Scenes
             if (newItem != null)
             {
                 // AddInventoryItem increments the serial and triggering the events
-                AddInventoryItem(replaceArgs.ReplacementItem.Name, newItem, allowedDrop, fireEvents, null);
+                TryAddInventoryItem(replaceArgs.ReplacementItem.Name, newItem, allowedDrop, fireEvents, null);
             }
 
             if (scriptUpdate)
