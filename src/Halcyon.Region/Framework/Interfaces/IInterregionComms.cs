@@ -69,6 +69,12 @@ namespace Halcyon.Region.Framework.Interfaces
 
 
         /// <summary>
+        /// The viewer's controls, forwarded to the region an avatar has just crossed into (ADR 0045 point 3, handoff brief 63c-2). Returns the HTTP status of the answer and the one word of its body, or 0 for none.
+        /// A region of the previous minor has no such endpoint: it answers 400 (it reads the body as an agent update), a 404 is a proxy: neither is "epoch unknown".
+        /// </summary>
+        System.Threading.Tasks.Task<(int Status, string Word)> SendForwardedControls(SimpleRegionInfo regionInfo, UUID agentId, Halcyon.Framework.Communications.Messages.ControlsForwardMessage message);
+
+        /// <summary>
         /// Short child agent update, mostly for position.
         /// </summary>
         /// <param name="regionHandle"></param>

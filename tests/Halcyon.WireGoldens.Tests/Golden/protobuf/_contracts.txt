@@ -56,6 +56,21 @@ Halcyon.Framework.Communications.Messages.AgentPutMessage
   38 AvatarAsAPrim Boolean
   39 AgentPrefs PackedAgentPrefs
   40 AttachmentStoppedMilliseconds List`1
+  41 AuthorityEpoch UInt32
+  42 AuthorityChain UInt64
+Halcyon.Framework.Communications.Messages.ControlsForwardMessage
+  1 SenderRegion UInt64
+  2 Epoch UInt32
+  3 Sequence UInt32
+  4 ControlFlags UInt32
+  5 BodyRotation Quaternion
+  6 HeadRotation Quaternion
+  7 CameraCenter Vector3
+  8 CameraAtAxis Vector3
+  9 CameraLeftAxis Vector3
+  10 CameraUpAxis Vector3
+  11 Far Single
+  12 AgeMilliseconds Single
 Halcyon.Framework.Communications.Messages.FriendsListRequest
   1 FriendListOwner Guid
 Halcyon.Framework.Communications.Messages.FriendsListResponse

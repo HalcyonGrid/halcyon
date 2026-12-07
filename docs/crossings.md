@@ -15,20 +15,20 @@ An avatar on foot or flying (the avatar crossing; file names are under `src/Halc
    (`AvatarTransit/AvatarTransitController.TryBeginTransit`, an `OutboundCrossing`, fire and forget). An avatar sitting on a prim does not cross by itself: the object drags it (below). A bot never crosses.
 3. **Prepare** (`SendStates/TransitBeginState`). The bounce-back is remembered (a failed crossing puts the avatar back inside the edge, 2 s of its own velocity back). The checks: the connection is `Established`, the avatar may
    leave (`CanExitRegion`), no connection to a neighbour is still being established. For a seated avatar, the wait for the object to exist in the neighbour. Then `TransitStage.SendBegin`: **the avatar's physics is suspended
-   (`Suspend()`), the capability traffic paused, and the UDP updates paused and flushed** (`Connection/AvatarConnection.TransitStateChange`; the flush is immediate when the circuit's task queue is empty, since stage 63c-1, and otherwise ends when the queue has emptied: "After stage 63c-1"). From here nobody simulates the avatar until the neighbour has made it a root agent.
+   (`Suspend()`), the capability traffic paused, and the UDP updates paused and flushed** (`Connection/AvatarConnection.TransitStateChange`; the flush is immediate when the circuit's task queue is empty, since stage 63c-1, and otherwise ends when the queue has emptied: "After stage 63c-1"). From here nobody simulates the avatar until the neighbour has made it a root agent. The viewer keeps sending its `AgentUpdate` to this region, and from here on the region **keeps** the latest of them (the control flags, the body and head rotation and the camera's axes) on the presence instead of dropping it; it does not apply them, since the physics is suspended (`ScenePresence.Controls.cs`).
 4. **Child presence** (`SendStates/SendAvatarState`). If the avatar has no presence in the neighbour yet it is made (`EstablishPresenceOnRegionLocked`); normally it has one already.
 5. **Child agent update** (`SendChildAgentUpdate2`). The avatar's state (`AgentData`: position in the neighbour, velocity, controls, appearance, animations, the seat), its **attachments serialized with their scripts stopped**
-   (`SerializeGroupToBytes` with `FromCrossing | StopScripts`: no compiled script bytes), and a callback address are sent to the neighbour's `/agent2/` interregion endpoint (`InterregionComms.SendChildAgentUpdate2`,
-   a PUT). The neighbour (`Scene.IncomingChildAgentDataUpdate2`) authorizes the avatar (region and parcel access), applies the state to the child agent (`ChildAgentDataUpdate2`) and **answers at once**; it then, on another thread,
+   (`SerializeGroupToBytes` with `FromCrossing | StopScripts`: no compiled script bytes, since handoff brief 64 stage b), and a callback address are sent to the neighbour's `/agent2/` interregion endpoint (`InterregionComms.SendChildAgentUpdate2`,
+   a PUT). The state carries the **authority epoch** (below), and the controls it carries are the freshest kept in step 3. The neighbour (`Scene.IncomingChildAgentDataUpdate2`) first checks the epoch, then authorizes the avatar (region and parcel access), applies the state to the child agent (`ChildAgentDataUpdate2`) and **answers at once**, with the epoch it took in a response header; it then, on another thread,
    **releases the avatar** with a call to the departing region (`ScenePresence.ConfirmHandoff(false)`; the address is the one the neighbour resolves for the region, not the callback address in the message), which is what the source waits for.
 6. **Hand off.** The source makes its presence a child (`MakeChildAgent`), queues **`CrossedRegion`** on the viewer's event queue (`EventQueueHelper.CrossRegion`: the neighbour's address, seed capability, the position in it),
-   and waits (at most 10 s, `InTransitAvatar.WaitForRelease`; a timeout is a failed crossing and a rollback) for the neighbour's release. **The release does not wait for the viewer**: it comes from the neighbour's acceptance of the
+   opens the **forwarding of the controls** to the neighbour if the answer acknowledged the epoch ("The controls follow the avatar" below), and waits (at most 10 s, `InTransitAvatar.WaitForRelease`; a timeout is a failed crossing and a rollback) for the neighbour's release. **The release does not wait for the viewer**: it comes from the neighbour's acceptance of the
    child agent update (`Scene.IncomingChildAgentDataUpdate2`), within milliseconds; `ConfirmHandoff` is also called when the viewer's `CompleteAgentMovement` arrives, but only the first call sends the release.
 7. **Finish** (the source). Attachments are told the transit ended (`EndTransit(true)`), the presence is reset (`Reset`), `TriggerAvatarLeavingRegion`, then `TransitStage.SendCompletedSuccess` (traffic resumes).
 8. **The viewer** reads `CrossedRegion` from its event queue, sends `CompleteAgentMovement` to the neighbour at once (the target viewers do this in `process_crossed_region`, see below) and adds the region.
 9. **The arrival** (`ScenePresence.CompleteMovement` in the neighbour). The child agent becomes a root (`MakeRootAgent`: a new local id, the physics actor added through `PostProcessMakeRootAgent`, the attachments rezzed from
    what the source sent and their scripts started), `MoveAgentIntoRegion` and the initial full updates are sent to the viewer, which answers with the avatar's first update from the new region; the neighbour then establishes its own
-   child agents in its neighbours.
+   child agents in its neighbours. The root takes the latest controls forwarded to it (`MakeRootAgent`), and the forwarding ends when the viewer's own first `AgentUpdate` reaches the neighbour.
 
 The time between steps 3 and 9, when the avatar's physics is suspended in the source and not yet running in the neighbour, is the time **nobody simulates the avatar**. The viewer fills it by extrapolating (below).
 
@@ -37,6 +37,35 @@ have no connection still being made), the group is removed from the scene graph,
 `/object2/` interregion endpoint; scripts cross only when `[Startup] AllowScriptCrossing` is true, as in Second Life), and then each seated avatar goes through the avatar transit above as a **seated** avatar
 (`CrossSittingAgentToNewRegion`, with the object as `RideOnGroup`), which waits for the object to exist in the neighbour first. If the object fails to cross, it is put back (`ForcePositionInRegion`) and counted
 (`SceneObjectGroup.CrossingFailure`); after **100** failures it is returned to its owner.
+
+## The controls follow the avatar (handoff brief 63c-2)
+
+**Why.** The viewer sends its `AgentUpdate` to the region it calls its own until `AgentMovementComplete` reaches it, so for the whole of a crossing its stop, turn or key press goes to the region left. Before this stage the region left dropped it
+(a child presence, or an avatar in transit), and the region entered applied the controls the crossing carried: a stop inside the window took effect only after the viewer's first update from the new region, about four times the
+one-way latency later ([ADR 0045](adr/0045-region-crossings-move-authority-with-the-crossing.md) "The spike"). Now the region left keeps the controls while it prepares (step 3) and forwards them afterwards.
+
+**The authority epoch.** The region that sends a crossing or a teleport sets `AgentData.AuthorityEpoch` (protobuf field 41 of `AgentPutMessage`) to one more than the epoch it holds for the avatar (an avatar that logged in
+holds 1, so the first move sends 2; the epoch is recorded as it is sent, so a retry is higher still) together with a **chain identifier** (`AuthorityChain`, protobuf field 42, a random non-zero 64-bit number that the region that starts a chain draws, when it holds nothing, and every later epoch of the chain carries).
+The region entered (`Scene.IncomingChildAgentDataUpdate2`, `AuthorityRecord.TryAccept`) compares epochs only within one chain: it accepts an epoch higher than the one it holds of that chain, or any epoch of another chain (a new chain replaces the record), records it with the chain and the **sending region's handle**, and answers a lower or equal one of the same chain with `403` (counted: `halcyon.region.crossing.epoch_refused`). A record is forgotten after 5 minutes.
+The chain is what keeps a fresh chain from being refused: a crossing that touches a region of the previous minor ends the chain, but only the two regions of that crossing forget, and a third region of this minor keeps its record for up to 5 minutes; the next crossing between regions of this minor starts again at 2, which that third region would refuse as not higher, while a region of the previous minor never refuses (ADR 0047 point 7). A new chain has a new identifier, so it is taken whatever the third region holds (`AuthorityEpochTests`, the scenarios A to B to D to B to A and A to B to D to C to A). A late update of a chain that has ended is taken as yet another chain if it arrives after a new chain's first update, which takes the delay of a whole crossing through a region of the previous minor and back.
+Epoch 0 means "a region of the previous minor" and is never compared with a held epoch (the rolling-upgrade rule of [ADR 0047](adr/0047-rolling-upgrades-within-a-major.md) point 7). The region entered says it took the epoch in a
+response header on the `/agent2/` answer, `X-Halcyon-Authority-Epoch`, carrying the epoch it took (the status and the body of the answer are those of a crossing before this stage).
+
+**Forwarding.** After the hand-off the region left makes a window of 5 seconds for the avatar toward the region entered (at most 64 windows at once; a crossing over that still crosses, unforwarded, and is counted; over the cap in the region entered the epoch is not acknowledged, so nothing is sent for it).
+The viewer's updates that reach the region left in the window are sent to `PUT /agent2/<agent id>/<region handle>/controls` of the region entered ([security.md](security.md#the-forwarded-controls-handoff-brief-63c-2) has every check),
+a small protobuf body of the control flags, the body and head rotation, the camera's center and axes and far, the epoch, a sequence number and the age of the update at the sender. **Never a position, a velocity or a force**: the region entered
+applies the values as `HandleAgentUpdate` would set them and nothing more. The sender coalesces to one message every 50 ms unless the control flags changed (then at once), sends at most 40 a second (a burst of 5), and
+sends off the packet thread (the latest update replaces one not yet sent). The window ends after 5 seconds, when the region entered answers with any status but `200` (taken) or `429` (over the rate: that one message is dropped and the window goes on), `409` among them (the viewer's own updates have reached it,
+or the window there is closed or full), or when the viewer stops sending. The release a crossing waits for is the neighbour's acceptance, not the viewer's arrival, so it is not the signal that ends it.
+
+**While a region of the previous minor is on one side** (ADR 0047 point 7, each with a test in `Agent2EpochAcknowledgementTests` and `ControlsFollowTheAvatarTests`):
+
+- **The region entered is older** (it ignores the epoch field and sends no header): the answer is not acknowledged, so the region left forgets its record for the avatar and **forwards nothing**. The crossing is today's crossing.
+- **The region left is older** (the update carries epoch 0): the region entered takes it as today's crossing, records nothing, forgets any record it held for the avatar, and **opens no window for incoming controls**.
+- **A `400` or a `404` from the forwarding endpoint** is a neighbour that lacks it (a region of the previous minor reached by mistake): the window ends, and it is never treated as "epoch unknown". A region of the previous minor answers `400`, not `404`: its `/agent2/` handler ignores the action part of the path and reads the body as an agent update, which the controls body is not (field 1 of `ControlsForwardMessage` is a varint where the agent update has a length-delimited Guid, so the old reader fails on the wire type before it reads anything: the field must never change type). A `404` is a proxy, or a region that routes by path. Nothing is forwarded to such a region in the first place, because it never sent the acknowledgement header.
+- **A crossing that touches an older region ends the epoch chain** for that avatar: both sides of that crossing forget the record, and the next crossing between two new regions starts a fresh chain (a new identifier, so a third region that still holds the old chain's record takes it).
+
+**What it changes, measured.** See "After stage 63c-2" below.
 
 ## What the region measures
 
@@ -535,7 +564,33 @@ vehicle guards that came after the load rose, **each with the harness's world-br
 | Attachments (10, 5 scripted) | `attachments` 7.6 to 43.4 ms; scripts running 52 to 76 ms after the root began to rez | | | **measured**; no pre-warm needed |
 
 
-## Riding a platform across a border
+### After stage 63c-2: the controls reach the region entered; the stop's overshoot does not fall yet
+
+> [!WARNING]
+> **Provisional.** Measured on 2026-12-07 on a shared machine (a 32-thread host with the owner's developer grid, 23 containers, beside it; other worktrees' tests came and went): the one-minute load average was 4.3 at the start of the stop run and 2.8 at its end (1.3 to 4.2 at the crossings themselves, 12 at the start of one cell, one burst to 23 between cells), 3.6 to 2.5 for the guards and 2.0 to 2.2 for the viewer fixture; `docker ps` listed 37 containers at the start of the stop run (a rolling-upgrade test grid of another worktree among them) and 23 from its end on. **3 crossings each way per cell**, as in 63c-0; `HALCYON_CROSSING_QUIET_WAIT_MINUTES=3` (the default wait of 20 minutes for a quiet machine was shortened, so a cell can have started at a load above 4). The run took 1 h 5 min.
+
+`AStopAtTheBorder` as in the 63c-0 section above, on the 63c-2 branch (medians of 6 per cell, both directions; the 63c-0 values are in the table above):
+
+| body | one-way ms | open air: overshoot m | (b) at the border: extra m (63c-0 in brackets) | (c) timed: extra m (63c-0) | blackout (c) median ms (63c-0), range | blackout (b) median ms (63c-0) |
+| --- | --- | --- | --- | --- | --- | --- |
+| fly | 0 | 0.27 | -0.06 (+0.04) | -0.24 (+0.05) | 0 (25), -1 to 1 | 0 (0) |
+| fly | 50 | 1.72 | +0.01 (+0.36) | **+2.21** (+2.46) | 1 (152), 0 to 4 | 0 (50) |
+| fly | 100 | 3.30 | **+0.87** (+1.08) | **+4.29** (+4.69) | 0 (300), 0 to 1 | **50** (76), -0 to 53 |
+| walk | 0 | -0.03 | +0.05 (+0.05) | +0.05 (+0.12), **0 of 6 crossed** | 0 (50) | 0 (0) |
+| walk | 50 | 0.14 | +0.06 (+0.02) | +0.00 (+0.53), **0 of 6 crossed** | -1 (152) | -1 (0) |
+| walk | 100 | 0.32 | +0.03 (+0.14) | -0.04 (+1.20), **0 of 6 crossed** | -0 (150) | -0 (-0) |
+
+All 36 stops were made (the stops "crossed", or "stopped before the border" for the open air, as meant) except the walker's timed placement, which **did not cross in any of its 18 runs** (the viewer's release was 0.12 m past the border at 0 ms, 0.27 m before it at 50 ms and 0.63 m before it at 100 ms, and the stop finished before the border): **its (c) cells say nothing about a crossing** and are not compared with 63c-0 (where the same placement came to rest before the border at 0 ms too, and crossed at 50 and 100 ms). Every crossing was applied by the region the viewer's stop was meant for (`applied by` in the artifact) and none was refused or retried.
+
+What the phases show:
+
+- **The controls blackout target (at most 50 ms) is met at the worst timing**: the flier's median is 0 to 1 ms at 0, 50 and 100 ms one way, against 25, 152 and 300 ms. The region entered applies the forwarded stop within a millisecond of the one-way delay at which it would have reached the region left. At the border (b) at 100 ms the blackout is 50 ms (2 to 52 and -0 to 53): that is the harness's own pace (it sends every 50 ms after the release, so a "blackout" includes up to 50 ms of it; the 63c-0 table says so), and it is at the limit by one measurement of 53.
+- **The overshoot target (the extra overshoot of a stop at 100 ms at least halved) is not met by this stage alone**: the flier's timed stop at 100 ms has +4.29 m extra against +4.69 m (a fall of 9 percent; halved would be 2.35 m), at 50 ms +2.21 against +2.46 m. At the border (b) it falls from +1.08 to +0.87 m at 100 ms. The walker's cells that crossed are inside the ADR's limit (0.3 m + speed x 0.05 s) in every case, as they were before.
+- **Reading**: the blackout no longer explains the overshoot. The control is applied at the region entered with no delay beyond the one the viewer's own message takes, and the body still goes on for about the same distance (4.29 m at 15.36 m/s is 0.28 s, about 2.8 one-way delays at 100 ms). What is left is the time the avatar is in nobody's hands: the region entered keeps it as a child until the viewer's `CompleteAgentMovement` arrives, and the root that is then made starts from the crossing's velocity. That is the unsimulated window that stage 63c-3 (a provisional root at acceptance) closes, and the brief's "at least half" assumed this stage would already take some of it; **it did not, so the ADR's second row is open until 63c-3 and is to be read again then**. This reading is an inference from the numbers and the phases; no single crossing was traced through the region entered's root.
+
+The `CrossingSmoothness` guards (all ten) passed at 0 ms with `HALCYON_CROSSING_REPETITIONS=5` (5 crossings each way), twice (once alone and once inside the viewer fixture below), and the viewer fixture filtered to `Crossing` and `Teleport` (`mise exec -- dotnet test tests/Halcyon.ViewerTests --filter "FullyQualifiedName~Crossing|FullyQualifiedName~Teleport"`) passed **15 of 15** in 40.3 minutes. The phases of an avatar on foot or in flight, from the guards' run (min / median / max ms, 10 crossings each; `prepare` is 63c-1's): `prepare` 0.1 / 0.1 to 0.2 / 0.2 to 1.4, `child_update` 1.3 / 1.5 to 1.7 / 1.7 to 31.5, `handoff` 0.3 to 0.4 / 0.4 to 0.6 / 0.5 to 1.6, `receive` 0.0 / 0.0 to 0.5 / 1.0 to 2.0, `viewer_arrival` 1.2 to 1.3 / 1.4 to 1.5 / 1.5 to 4.1, `upgrade` 0.3 / 0.3 to 0.4 / 0.4 to 10.6; the 63a baseline's `child_update` is 1.1 to 1.4 and `handoff` 0.5 to 0.8, so the phases show no cost of opening the forwarding window. No guard was added or widened.
+
+## Riding a platform across a border (handoff brief 63d, stage A)
 
 The owner's test (a 2 m physical box moved by `llMoveToTarget` over the A/B border) showed three things in Firestorm 7.2.5: alone the platform crossed smoothly; with the owner **standing** on it the avatar "hit a wall at the region boundary and was left behind standing directly on the boundary"; **seated** on it
 there was "a short jerk of the platform motion, like it stopped moving then caught up". The project has that platform as test content, a harness that records a ride, and the reading of the code below. What of a ride survives a crossing, and how a standing rider

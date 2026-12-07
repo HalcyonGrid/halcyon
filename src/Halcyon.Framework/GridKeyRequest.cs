@@ -1,4 +1,7 @@
+using System;
 using System.Net;
+using System.Net.Http;
+using System.Threading;
 
 namespace Halcyon.Framework
 {
@@ -11,6 +14,27 @@ namespace Halcyon.Framework
     /// </summary>
     public static class GridKeyRequest
     {
+        /// <summary>
+        /// The one pooled client for a key-carrying call that is made often (the forwarded controls: up to 40 a second for 5 s), so that its messages share connections. An <see cref="HttpWebRequest"/> made while a global
+        /// <c>ServicePointManager.ServerCertificateValidationCallback</c> is set (a region process always has one: the script HTTP module adds it) is not sent through the runtime's shared client but through one of its
+        /// own, and so opens a connection for each. Never follows a redirect, takes no system proxy (a call between two regions of a grid), has no time-out of its own (the caller cancels), and re-resolves a name every
+        /// two minutes. <c>AllowAutoRedirect = false</c> is what <c>InterregionSendersGuardTests</c> looks for in a file that builds a request with the key.
+        /// </summary>
+        public static readonly HttpClient Pooled = new HttpClient(new SocketsHttpHandler { UseProxy = false, AllowAutoRedirect = false, PooledConnectionLifetime = TimeSpan.FromMinutes(2) })
+        {
+            Timeout = Timeout.InfiniteTimeSpan,
+        };
+
+        /// <summary>A request for <see cref="Pooled"/> with the key in the <c>Authorization</c> header.</summary>
+        /// <param name="uri">The address of the other region.</param>
+        /// <param name="gridKey">The sender's <c>grid_send_key</c>.</param>
+        public static HttpRequestMessage CreateMessage(HttpMethod method, string uri, string gridKey)
+        {
+            HttpRequestMessage request = new HttpRequestMessage(method, uri);
+            request.Headers.TryAddWithoutValidation("Authorization", Util.GenerateHttpAuthorization(gridKey));
+            return request;
+        }
+
         /// <param name="uri">The address of the other region.</param>
         /// <param name="gridKey">The sender's <c>grid_send_key</c>.</param>
         public static HttpWebRequest Create(string uri, string gridKey)

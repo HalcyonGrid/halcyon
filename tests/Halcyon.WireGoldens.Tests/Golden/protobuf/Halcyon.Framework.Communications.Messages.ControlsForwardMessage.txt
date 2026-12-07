@@ -1,0 +1,106 @@
+Halcyon.Framework.Communications.Messages.ControlsForwardMessage
+=== Null
+written byte[12]
+0000: 2a 00 32 00 3a 00 42 00 4a 00 52 00
+read back
+ControlsForwardMessage
+  SenderRegion = UInt64 0
+  Epoch = UInt32 0
+  Sequence = UInt32 0
+  ControlFlags = UInt32 0
+  BodyRotation = Quaternion 0 0 0 0
+  HeadRotation = Quaternion 0 0 0 0
+  CameraCenter = Vector3 0 0 0
+  CameraAtAxis = Vector3 0 0 0
+  CameraLeftAxis = Vector3 0 0 0
+  CameraUpAxis = Vector3 0 0 0
+  Far = float 0
+  AgeMilliseconds = float 0
+written again byte[12]
+0000: 2a 00 32 00 3a 00 42 00 4a 00 52 00
+=== Empty
+written byte[22]
+0000: 2a 05 25 00 00 80 3f 32 05 25 00 00 80 3f 3a 00 42 00 4a 00 52 00
+read back
+ControlsForwardMessage
+  SenderRegion = UInt64 0
+  Epoch = UInt32 0
+  Sequence = UInt32 0
+  ControlFlags = UInt32 0
+  BodyRotation = Quaternion 0 0 0 1
+  HeadRotation = Quaternion 0 0 0 1
+  CameraCenter = Vector3 0 0 0
+  CameraAtAxis = Vector3 0 0 0
+  CameraLeftAxis = Vector3 0 0 0
+  CameraUpAxis = Vector3 0 0 0
+  Far = float 0
+  AgeMilliseconds = float 0
+written again byte[22]
+0000: 2a 05 25 00 00 80 3f 32 05 25 00 00 80 3f 3a 00 42 00 4a 00 52 00
+=== Full
+written byte[140]
+0000: 08 a7 90 df c0 4a 10 ea a7 12 18 8d b5 18 20 b0 c2 1e 2a 14 0d 00 00 00 3f 15 00 00 00 3f 1d 00
+0020: 00 00 3f 25 00 00 00 3f 32 14 0d 00 00 00 3f 15 00 00 00 3f 1d 00 00 00 3f 25 00 00 00 3f 3a 0f
+0040: 0d 00 00 08 41 15 00 00 80 c1 1d 00 00 00 40 42 0f 0d 00 00 18 41 15 00 00 90 c1 1d 00 00 10 40
+0060: 4a 0f 0d 00 00 28 41 15 00 00 a0 c1 1d 00 00 20 40 52 0f 0d 00 00 38 41 15 00 00 b0 c1 1d 00 00
+0080: 30 40 5d 00 00 78 41 65 00 00 86 41
+read back
+ControlsForwardMessage
+  SenderRegion = UInt64 20000000039
+  Epoch = UInt32 300010
+  Sequence = UInt32 400013
+  ControlFlags = UInt32 500016
+  BodyRotation = Quaternion 0.5 0.5 0.5 0.5
+  HeadRotation = Quaternion 0.5 0.5 0.5 0.5
+  CameraCenter = Vector3 8.5 -16 2
+  CameraAtAxis = Vector3 9.5 -18 2.25
+  CameraLeftAxis = Vector3 10.5 -20 2.5
+  CameraUpAxis = Vector3 11.5 -22 2.75
+  Far = float 15.5
+  AgeMilliseconds = float 16.75
+written again byte[140]
+0000: 08 a7 90 df c0 4a 10 ea a7 12 18 8d b5 18 20 b0 c2 1e 2a 14 0d 00 00 00 3f 15 00 00 00 3f 1d 00
+0020: 00 00 3f 25 00 00 00 3f 32 14 0d 00 00 00 3f 15 00 00 00 3f 1d 00 00 00 3f 25 00 00 00 3f 3a 0f
+0040: 0d 00 00 08 41 15 00 00 80 c1 1d 00 00 00 40 42 0f 0d 00 00 18 41 15 00 00 90 c1 1d 00 00 10 40
+0060: 4a 0f 0d 00 00 28 41 15 00 00 a0 c1 1d 00 00 20 40 52 0f 0d 00 00 38 41 15 00 00 b0 c1 1d 00 00
+0080: 30 40 5d 00 00 78 41 65 00 00 86 41
+=== an empty message
+read
+ControlsForwardMessage
+  SenderRegion = UInt64 0
+  Epoch = UInt32 0
+  Sequence = UInt32 0
+  ControlFlags = UInt32 0
+  BodyRotation = Quaternion 0 0 0 0
+  HeadRotation = Quaternion 0 0 0 0
+  CameraCenter = Vector3 0 0 0
+  CameraAtAxis = Vector3 0 0 0
+  CameraLeftAxis = Vector3 0 0 0
+  CameraUpAxis = Vector3 0 0 0
+  Far = float 0
+  AgeMilliseconds = float 0
+written byte[12]
+0000: 2a 00 32 00 3a 00 42 00 4a 00 52 00
+=== a full message with fields 99999 of every wire type added
+read
+ControlsForwardMessage
+  SenderRegion = UInt64 20000000039
+  Epoch = UInt32 300010
+  Sequence = UInt32 400013
+  ControlFlags = UInt32 500016
+  BodyRotation = Quaternion 0.5 0.5 0.5 0.5
+  HeadRotation = Quaternion 0.5 0.5 0.5 0.5
+  CameraCenter = Vector3 8.5 -16 2
+  CameraAtAxis = Vector3 9.5 -18 2.25
+  CameraLeftAxis = Vector3 10.5 -20 2.5
+  CameraUpAxis = Vector3 11.5 -22 2.75
+  Far = float 15.5
+  AgeMilliseconds = float 16.75
+written byte[140]
+0000: 08 a7 90 df c0 4a 10 ea a7 12 18 8d b5 18 20 b0 c2 1e 2a 14 0d 00 00 00 3f 15 00 00 00 3f 1d 00
+0020: 00 00 3f 25 00 00 00 3f 32 14 0d 00 00 00 3f 15 00 00 00 3f 1d 00 00 00 3f 25 00 00 00 3f 3a 0f
+0040: 0d 00 00 08 41 15 00 00 80 c1 1d 00 00 00 40 42 0f 0d 00 00 18 41 15 00 00 90 c1 1d 00 00 10 40
+0060: 4a 0f 0d 00 00 28 41 15 00 00 a0 c1 1d 00 00 20 40 52 0f 0d 00 00 38 41 15 00 00 b0 c1 1d 00 00
+0080: 30 40 5d 00 00 78 41 65 00 00 86 41
+=== a truncated full message
+EXCEPTION System.IO.EndOfStreamException

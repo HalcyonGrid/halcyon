@@ -176,6 +176,17 @@ namespace Halcyon.Framework.Communications.Messages
         [ProtoMember(40)]
         public List<double> AttachmentStoppedMilliseconds;
 
+        /// <summary>
+        /// Optional: the authority epoch of this crossing or teleport (ADR 0045 point 1, handoff brief 63c-2; AGENTS.md rule 5: an optional field, added at the end). A sender of the previous minor does not write it and a
+        /// region of the previous minor ignores it: 0 reads as "today's crossing" (ADR 0047 point 7).
+        /// </summary>
+        [ProtoMember(41)]
+        public uint AuthorityEpoch;
+
+        /// <summary>Optional, with <see cref="AuthorityEpoch"/>: the chain the epoch belongs to; epochs are compared only within one chain. A region of the previous minor ignores it.</summary>
+        [ProtoMember(42)]
+        public ulong AuthorityChain;
+
         static AgentPutMessage()
         {
             ProtoBuf.Serializer.PrepareSerializer<AgentPutMessage>();
@@ -224,7 +235,9 @@ namespace Halcyon.Framework.Communications.Messages
                 ConstantForcesAreLocal = data.ConstantForcesAreLocal,
                 PresenceFlags = data.PresenceFlags,
                 AvatarAsAPrim = data.AvatarAsAPrim,
-                AttachmentStoppedMilliseconds = StoppedNow(data.AttachmentTransitStartedTimestamps)
+                AttachmentStoppedMilliseconds = StoppedNow(data.AttachmentTransitStartedTimestamps),
+                AuthorityEpoch = data.AuthorityEpoch,
+                AuthorityChain = data.AuthorityChain
             };
 
             return message;
@@ -288,7 +301,9 @@ namespace Halcyon.Framework.Communications.Messages
                 ConstantForcesAreLocal = this.ConstantForcesAreLocal,
                 PresenceFlags = this.PresenceFlags,
                 AvatarAsAPrim = this.AvatarAsAPrim,
-                AttachmentStoppedMilliseconds = this.AttachmentStoppedMilliseconds
+                AttachmentStoppedMilliseconds = this.AttachmentStoppedMilliseconds,
+                AuthorityEpoch = this.AuthorityEpoch,
+                AuthorityChain = this.AuthorityChain
             };
 
             return agentData;

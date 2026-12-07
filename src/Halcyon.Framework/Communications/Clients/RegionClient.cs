@@ -29,6 +29,7 @@ using System;
 using System.Collections.Generic;
 using System.IO;
 using System.Net;
+using System.Net.Http;
 using System.Reflection;
 using System.Text;
 
@@ -38,6 +39,7 @@ using LibreMetaverse.StructuredData;
 using log4net;
 
 using Halcyon.Framework.Communications.Messages;
+using System.Threading;
 using System.Threading.Tasks;
 
 namespace Halcyon.Framework.Communications.Clients
@@ -416,8 +418,16 @@ namespace Halcyon.Framework.Communications.Clients
             AccessDenied
         }
 
+        /// <summary>Whether an answer's acknowledgement header says the region entered took exactly the epoch that was sent (never for an update that carried none).</summary>
+        public static bool IsAcknowledged(string headerValue, uint sentEpoch)
+        {
+            return sentEpoch != 0 && uint.TryParse(headerValue, System.Globalization.NumberStyles.None, System.Globalization.CultureInfo.InvariantCulture, out uint taken) && taken == sentEpoch;
+        }
+
         public AgentUpdate2Ret DoChildAgentUpdateCall2(SimpleRegionInfo regInfo, AgentData data)
         {
+            data.AuthorityEpochTaken = false;
+
             ulong regionHandle = GetRegionHandle(regInfo.RegionHandle);
             string uri = "http://" + regInfo.ExternalHostName + ":" + regInfo.HttpPort + "/agent2/" + data.AgentID + "/" + regionHandle + "/";
 
@@ -470,6 +480,8 @@ namespace Halcyon.Framework.Communications.Clients
                 }
                 else if (webResponse.StatusCode == HttpStatusCode.OK)
                 {
+                    // The region entered says it took the epoch in a header; a region of the previous minor never does, and the update is then a crossing of today's kind (ADR 0047 point 7).
+                    data.AuthorityEpochTaken = IsAcknowledged(webResponse.Headers[AuthorityEpoch.AcknowledgementHeader], data.AuthorityEpoch);
                     return AgentUpdate2Ret.Ok;
                 }
                 else
@@ -501,6 +513,64 @@ namespace Halcyon.Framework.Communications.Clients
             }
 
             return AgentUpdate2Ret.Error;
+        }
+
+        /// <summary>How long a forwarded control is waited for: a few seconds is the whole window it is useful in (ADR 0045 point 3).</summary>
+        public const int CONTROLS_TIMEOUT = 2000;
+
+        /// <summary>
+        /// <c>PUT /agent2/&lt;agent id&gt;/&lt;region handle&gt;/controls</c> to the region an avatar crossed into (ADR 0045 point 3, handoff brief 63c-2): the viewer's controls, a few hundred bytes, on the grid-key channel.
+        /// Never blocks a caller's thread. Returns the HTTP status and the first word of the body, or 0 for no answer (a closed connection, a time-out). A region of the previous minor answers <c>400</c> (it reads the body as an agent update), a proxy or a region that routes by path <c>404</c>.
+        /// Sent through <see cref="GridKeyRequest.Pooled"/>, so the messages of a window (up to 40 a second for 5 s) share a connection and no call opens a new one
+        /// (<c>ControlsFollowTheAvatarTests.SeveralForwardedMessagesToOneRegionShareOneConnection</c> counts them, with a global certificate callback set as a region has one).
+        /// </summary>
+        public async Task<(int Status, string Word)> DoControlsForwardAsync(SimpleRegionInfo regInfo, UUID agentId, ControlsForwardMessage message)
+        {
+            ulong regionHandle = GetRegionHandle(regInfo.RegionHandle);
+            string uri = "http://" + regInfo.ExternalHostName + ":" + regInfo.HttpPort + "/agent2/" + agentId + "/" + regionHandle + "/" + AuthorityEpoch.ControlsAction;
+
+            byte[] body;
+            using (MemoryStream buffer = new MemoryStream())
+            {
+                ProtoBuf.Serializer.Serialize(buffer, message);
+                body = buffer.ToArray();
+            }
+
+            try
+            {
+                using (CancellationTokenSource cancel = new CancellationTokenSource(CONTROLS_TIMEOUT))
+                using (HttpRequestMessage request = GridKeyRequest.CreateMessage(HttpMethod.Put, uri, _gridSendKey))
+                {
+                    request.Content = new ByteArrayContent(body);
+                    request.Content.Headers.ContentType = new System.Net.Http.Headers.MediaTypeHeaderValue("application/octet-stream");
+
+                    // A status that is not a success is an answer like any other: the caller reads the status and the first word of the body.
+                    using (HttpResponseMessage response = await GridKeyRequest.Pooled.SendAsync(request, HttpCompletionOption.ResponseHeadersRead, cancel.Token).ConfigureAwait(false))
+                        return ((int)response.StatusCode, await ReadWord(response, cancel.Token).ConfigureAwait(false));
+                }
+            }
+            catch (Exception)
+            {
+                return (0, null);
+            }
+        }
+
+        private static async Task<string> ReadWord(HttpResponseMessage response, CancellationToken cancel)
+        {
+            try
+            {
+                using (Stream stream = await response.Content.ReadAsStreamAsync(cancel).ConfigureAwait(false))
+                using (StreamReader reader = new StreamReader(stream, Encoding.UTF8))
+                {
+                    char[] word = new char[32];
+                    int read = await reader.ReadAsync(word.AsMemory(), cancel).ConfigureAwait(false);
+                    return new string(word, 0, read).Trim();
+                }
+            }
+            catch (Exception)
+            {
+                return null;
+            }
         }
 
         public bool DoReleaseAgentCall(ulong regionHandle, UUID id, string uri)

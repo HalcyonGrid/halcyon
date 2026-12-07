@@ -869,13 +869,15 @@ namespace Halcyon.Region.CoreModules.ServiceConnectors.Interregion
             if (! Util.CheckHttpAuthorization(_gridSendKey, httpRequest.Headers))
             {
                 m_log.WarnFormat("[REST COMMS]: /agent2/ communication from untrusted peer {0}", httpRequest.RemoteIPEndPoint.Address.ToString());
+                if (IsControlsPath(path, out UUID _, out ulong untrustedHandle))
+                    m_localBackend.GetScene(untrustedHandle)?.StatsReporter?.Measurements.ControlsCounted(ControlsDirection.Received, ControlsOutcome.BadKey);
                 httpResponse.StatusCode = 401;
                 return "Untrusted";
             }
 
             UUID agentId;
             ulong regionHandle;
-            string action; //unused
+            string action;
             
             if (!GetParams(path, out agentId, out regionHandle, out action))
             {
@@ -883,6 +885,9 @@ namespace Halcyon.Region.CoreModules.ServiceConnectors.Interregion
                 httpResponse.StatusCode = 400;
                 return "Invalid Parameters";
             }
+
+            if (string.Equals(action, AuthorityEpoch.ControlsAction, StringComparison.Ordinal))
+                return DoAgent2Controls(request, agentId, regionHandle, httpRequest, httpResponse);
 
             ulong createdOn = Util.GetLongTickCount();
             byte[] body;
@@ -919,6 +924,9 @@ namespace Halcyon.Region.CoreModules.ServiceConnectors.Interregion
             {
                 case ChildAgentUpdate2Response.Ok:
                     httpResponse.StatusCode = 200;
+                    // The answer's status and body are as they always were; a region that took the epoch says so in a header a region of the previous minor ignores (ADR 0047 point 7).
+                    if (agentData.AuthorityEpochTaken && agentData.AuthorityEpoch != 0)
+                        httpResponse.AddHeader(AuthorityEpoch.AcknowledgementHeader, agentData.AuthorityEpoch.ToString(System.Globalization.CultureInfo.InvariantCulture));
                     break;
                 case ChildAgentUpdate2Response.AccessDenied:
                     httpResponse.StatusCode = 403;
@@ -928,6 +936,70 @@ namespace Halcyon.Region.CoreModules.ServiceConnectors.Interregion
                     break;
             }
             return result.ToString();
+        }
+
+        private static bool IsControlsPath(string path, out UUID agentId, out ulong regionHandle)
+        {
+            agentId = UUID.Zero;
+            regionHandle = 0;
+            return GetParams(path, out agentId, out regionHandle, out string action) && string.Equals(action, AuthorityEpoch.ControlsAction, StringComparison.Ordinal);
+        }
+
+        /// <summary>
+        /// <c>PUT /agent2/&lt;agent id&gt;/&lt;region handle&gt;/controls</c> (ADR 0045 points 3, 4 and 8, handoff brief 63c-2): the viewer's controls, forwarded by the region the avatar crossed out of. The grid key has been checked from
+        /// the headers; the body is read only up to <see cref="InterregionBounds.ControlsBytes"/> (<c>413</c> unread when more) and is a protobuf message with no position, velocity or force in it. Everything else
+        /// the region entered checks is in <see cref="Scene.IncomingForwardedControls"/>; the answer is its outcome's status and one word, and never anything of the message.
+        /// </summary>
+        private string DoAgent2Controls(Stream request, UUID agentId, ulong regionHandle, OSHttpRequest httpRequest, OSHttpResponse httpResponse)
+        {
+            Scene scene = m_localBackend.GetScene(regionHandle);
+            if (scene == null)
+            {
+                httpResponse.StatusCode = 421;
+                return "Not here";
+            }
+
+            byte[] body;
+            if (!InterregionBounds.TryRead(request, httpRequest, InterregionBounds.ControlsBytes, out body))
+            {
+                scene.StatsReporter?.Measurements.ControlsCounted(ControlsDirection.Received, ControlsOutcome.TooLarge);
+                httpResponse.StatusCode = 413;
+                return "Too large";
+            }
+
+            // Only a body that does not read is the sender's: 400. Anything this region throws in taking a message that read well is its own failure (500, counted as its own outcome), never hidden as a bad body.
+            ControlsForwardMessage message;
+            try
+            {
+                message = ProtoBuf.Serializer.Deserialize<ControlsForwardMessage>(new MemoryStream(body));
+            }
+            catch (Exception ex) when (!(ex is OutOfMemoryException))
+            {
+                message = null;
+            }
+
+            ControlsOutcome outcome;
+            if (message == null)
+            {
+                outcome = ControlsOutcome.Malformed;
+                scene.StatsReporter?.Measurements.ControlsCounted(ControlsDirection.Received, outcome);
+            }
+            else
+            {
+                try
+                {
+                    outcome = scene.IncomingForwardedControls(agentId, message);
+                }
+                catch (Exception ex) when (!(ex is OutOfMemoryException))
+                {
+                    m_log.WarnFormat("[REST COMMS]: taking forwarded controls of {0} failed ({1})", agentId, ex.GetType().Name);
+                    outcome = ControlsOutcome.Failed;
+                    scene.StatsReporter?.Measurements.ControlsCounted(ControlsDirection.Received, outcome);
+                }
+            }
+
+            httpResponse.StatusCode = ControlsOutcomes.StatusOf(outcome);
+            return ControlsOutcomes.WordOf(outcome);
         }
 
         private string DoWaitScenePresence(Stream request, string path, string param, OSHttpRequest httpRequest, OSHttpResponse httpResponse)
@@ -1059,6 +1131,15 @@ namespace Halcyon.Region.CoreModules.ServiceConnectors.Interregion
             }
         }
 
+
+        public async Task<(int Status, string Word)> SendForwardedControls(SimpleRegionInfo regionInfo, UUID agentId, ControlsForwardMessage message)
+        {
+            // A region of this process answers for itself; any other is called over HTTP at the address the grid gave.
+            if (m_localBackend.IsLocalRegion(regionInfo.RegionHandle))
+                return await m_localBackend.SendForwardedControls(regionInfo, agentId, message);
+
+            return await m_regionClient.DoControlsForwardAsync(regionInfo, agentId, message);
+        }
 
         public async Task<bool> SendCloseAgentAsync(SimpleRegionInfo regionInfo, UUID id)
         {

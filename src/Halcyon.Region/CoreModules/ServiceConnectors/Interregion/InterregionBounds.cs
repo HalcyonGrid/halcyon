@@ -65,6 +65,12 @@ namespace Halcyon.Region.CoreModules.ServiceConnectors.Interregion
         public const long ChatBytes = 16 * 1024;
 
         /// <summary>
+        /// <c>PUT /agent2/&lt;agent id&gt;/&lt;region handle&gt;/controls</c> (handoff brief 63c-2, ADR 0045 point 7): one forwarded <c>AgentUpdate</c>, protobuf, about 150 bytes (<c>ControlsFollowTheAvatarTests</c>
+        /// measures it). 1 KiB is the ADR's number; refused unread as <c>413</c> when more.
+        /// </summary>
+        public const long ControlsBytes = 1024;
+
+        /// <summary>
         /// Reads a stream handler's body, at most <paramref name="maxBytes"/>: false (and the handler answers <c>413</c>) when it declares more or turns out to have more.
         /// Called after the key is checked.
         /// </summary>

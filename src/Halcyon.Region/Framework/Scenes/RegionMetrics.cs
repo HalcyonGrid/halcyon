@@ -79,6 +79,23 @@ namespace Halcyon.Region.Framework.Scenes
         public static readonly Histogram<double> CrossingPhaseDuration = Meter.CreateHistogram<double>(
             "halcyon.region.crossing.phase.duration", "s", "How long one phase of a crossing took in this region, by kind and phase", null, CrossingBuckets);
 
+        /// <summary>Seconds, from 1 ms to 1 s: the delay of a control forwarded to the region an avatar crossed into.</summary>
+        private static readonly InstrumentAdvice<double> ControlsDelayBuckets = new InstrumentAdvice<double>
+        {
+            HistogramBucketBoundaries = new double[] { 0.001, 0.002, 0.005, 0.01, 0.02, 0.05, 0.1, 0.2, 0.5, 1 },
+        };
+
+        public static readonly ObservableCounter<long> CrossingControls = Meter.CreateObservableCounter<long>(
+            "halcyon.region.crossing.controls", ObserveControls, "{message}",
+            "The viewer's controls forwarded from the region an avatar crossed out of to the region it entered (handoff brief 63c-2), by direction and outcome, since the region started");
+
+        public static readonly Histogram<double> CrossingControlsDelay = Meter.CreateHistogram<double>(
+            "halcyon.region.crossing.controls.delay", "s", "From the region left receiving the viewer's update to the region entered applying it, without the network between them (handoff brief 63c-2)", null, ControlsDelayBuckets);
+
+        public static readonly ObservableCounter<long> CrossingEpochRefused = Meter.CreateObservableCounter<long>(
+            "halcyon.region.crossing.epoch_refused", () => Observe("halcyon.region.crossing.epoch_refused", m => m.EpochRefused), "{crossing}",
+            "Crossings and teleports into this region that were refused because their authority epoch was not higher than the one held for the avatar, since the region started");
+
         public static readonly ObservableCounter<long> ChatRelayedOut = Meter.CreateObservableCounter<long>(
             "halcyon.region.chat.relayed_out", () => Observe("halcyon.region.chat.relayed_out", m => m.ChatRelayedOut), "{message}",
             "Chat messages this region sent to a neighbouring region in another process (handoff brief 110), since the region started");
@@ -199,6 +216,17 @@ namespace Halcyon.Region.Framework.Scenes
             });
         }
 
+        private static IEnumerable<Measurement<long>> ObserveControls()
+        {
+            return Safe<long>("halcyon.region.crossing.controls", () =>
+            {
+                List<Measurement<long>> measurements = new List<Measurement<long>>();
+                foreach (RegionMeasurements region in Live.Values)
+                    region.AddControlsMeasurements(measurements);
+                return measurements;
+            });
+        }
+
         private static IEnumerable<Measurement<long>> ObservePackets()
         {
             return Safe<long>("halcyon.region.udp.packets", () =>
@@ -247,6 +275,9 @@ namespace Halcyon.Region.Framework.Scenes
         private long m_chatRelayedIn;
         private long m_chatRelayDropped;
         private long m_soundDropped;
+        private long m_epochRefused;
+        private readonly long[] m_controls = new long[2 * ControlsOutcomes.Count];
+        private readonly TagList[] m_controlTags = new TagList[2 * ControlsOutcomes.Count];
 
         public RegionMeasurements(UUID regionId, string regionName)
         {
@@ -264,6 +295,16 @@ namespace Halcyon.Region.Framework.Scenes
             ReceiveTags = With("network.io.direction", "receive");
             TransmitTags = With("network.io.direction", "transmit");
             m_otherPhaseTags = With("halcyon.frame.phase", RegionMetrics.PhaseOther);
+
+            for (int direction = 0; direction < 2; direction++)
+            {
+                for (int outcome = 0; outcome < ControlsOutcomes.Count; outcome++)
+                {
+                    TagList tags = With("halcyon.controls.direction", direction == (int)ControlsDirection.Sent ? "sent" : "received");
+                    tags.Add("halcyon.controls.outcome", ControlsOutcomes.Name((ControlsOutcome)outcome));
+                    m_controlTags[direction * ControlsOutcomes.Count + outcome] = tags;
+                }
+            }
         }
 
         private TagList With(string key, string value)
@@ -287,6 +328,24 @@ namespace Halcyon.Region.Framework.Scenes
         internal long ChatRelayedIn { get { return Interlocked.Read(ref m_chatRelayedIn); } }
         internal long ChatRelayDropped { get { return Interlocked.Read(ref m_chatRelayDropped); } }
         internal long SoundDropped { get { return Interlocked.Read(ref m_soundDropped); } }
+        internal long EpochRefused { get { return Interlocked.Read(ref m_epochRefused); } }
+
+        /// <summary>Forwarded controls by direction and outcome (tests).</summary>
+        internal long ControlsTotal(ControlsDirection direction, ControlsOutcome outcome)
+        {
+            return Interlocked.Read(ref m_controls[(int)direction * ControlsOutcomes.Count + (int)outcome]);
+        }
+
+        /// <summary>The totals that are not zero, with their tags made once: a series appears when its first message does.</summary>
+        internal void AddControlsMeasurements(List<Measurement<long>> into)
+        {
+            for (int i = 0; i < m_controls.Length; i++)
+            {
+                long total = Interlocked.Read(ref m_controls[i]);
+                if (total != 0)
+                    into.Add(new Measurement<long>(total, m_controlTags[i]));
+            }
+        }
 
         /// <summary>Starts being observed: called when the scene starts.</summary>
         public void Register()
@@ -375,6 +434,24 @@ namespace Halcyon.Region.Framework.Scenes
         public void UnackedChanged(int delta) { Interlocked.Add(ref m_unackedBytes, delta); }
 
         // Chat relayed to and from the neighbouring regions (handoff brief 110): totals added with one Interlocked add per message and published by the observable counters, never a Counter.Add.
+
+        // Forwarded controls (handoff brief 63c-2): at most 40 a second for one avatar and for a few seconds after a crossing, so one Interlocked add on a total, published by the observable counter, never a Counter.Add.
+
+        public void ControlsCounted(ControlsDirection direction, ControlsOutcome outcome) { Interlocked.Increment(ref m_controls[(int)direction * ControlsOutcomes.Count + (int)outcome]); }
+        public void EpochWasRefused() { Interlocked.Increment(ref m_epochRefused); }
+
+        /// <summary>The delay of one forwarded control that changed the keys (and of the first of a window): at most a few a crossing, so a record is fine here.</summary>
+        public void RecordControlsDelay(TimeSpan delay)
+        {
+            try
+            {
+                RegionMetrics.CrossingControlsDelay.Record(delay.TotalSeconds, Tags);
+            }
+            catch (Exception e)
+            {
+                RegionMetrics.Complain("halcyon.region.crossing.controls.delay", e);
+            }
+        }
 
         public void ChatWasRelayedOut() { Interlocked.Increment(ref m_chatRelayedOut); }
         public void ChatWasRelayedIn() { Interlocked.Increment(ref m_chatRelayedIn); }

@@ -4822,6 +4822,23 @@ namespace Halcyon.Region.Framework.Scenes
                     return ChildAgentUpdate2Response.Ok;
                 }
 
+                if ((data.LocomotionFlags & (AgentLocomotionFlags.Crossing | AgentLocomotionFlags.Teleport)) != 0)
+                {
+                    // The authority epoch (ADR 0045 point 1, handoff brief 63c-2): a crossing or teleport is taken only with an epoch higher than any this region recorded for the avatar, and is recorded with its sender.
+                    // An update with no epoch (0) is from a region of the previous minor: a crossing of today's kind, never compared with what is held, and the chain of epochs ends (ADR 0047 point 7).
+                    switch (SP.Authority.TryAccept(data.AuthorityEpoch, data.AuthorityChain, data.RegionHandle))
+                    {
+                        case EpochDecision.Stale:
+                            reason = "stale epoch";
+                            StatsReporter?.Measurements.EpochWasRefused();
+                            m_log.WarnFormat("[SCENE]: A child agent update of {0} in {1} refused: epoch {2} is not higher than the one held", data.AgentID, RegionInfo.RegionName, data.AuthorityEpoch);
+                            return ChildAgentUpdate2Response.AccessDenied;
+                        case EpochDecision.Accepted:
+                            data.AuthorityEpochTaken = true;
+                            break;
+                    }
+                }
+
                 if (!AuthorizeUserInRegion(data.AgentID, SP.Firstname, SP.Lastname, null, out reason))
                 {
                     SP.ControllingClient.SendAlertMessage("Could not enter region '" + RegionInfo.RegionName + "': " + reason);
@@ -4846,6 +4863,16 @@ namespace Halcyon.Region.Framework.Scenes
 
                 if ((data.LocomotionFlags & AgentLocomotionFlags.Crossing) != 0)
                 {
+                    // The region left forwards the viewer's controls for a few seconds; this region takes them only for the epoch it has just taken (ADR 0045 point 3).
+                    if (data.AuthorityEpochTaken)
+                    {
+                        // Over the cap no window opens, and the epoch is then not acknowledged either: the region left forwards nothing, as for a region of the previous minor, instead of sending messages for a window that is not there.
+                        if (!SP.OpenIncomingControlsWindow(data.AuthorityEpoch))
+                            data.AuthorityEpochTaken = false;
+                    }
+                    else
+                        SP.CloseIncomingControlsWindow();   // a crossing of today's kind: the window of an earlier crossing, if any, is not this one's
+
                     SP.CrossingAcceptedAt = System.Diagnostics.Stopwatch.GetTimestamp();
                     CrossingTimer.RecordPhase(StatsReporter?.Measurements, data.SatOnGroup == UUID.Zero ? CrossingKind.Avatar : CrossingKind.AvatarSeated,
                         data.AgentID, CrossingPhase.Receive, TimeSpan.FromMilliseconds(Environment.TickCount - childAgentDataUpdateStart));
@@ -4861,6 +4888,62 @@ namespace Halcyon.Region.Framework.Scenes
             {
                 m_log.DebugFormat("[SCENE]: IncomingChildAgentDataUpdate {0} ms: {1}", Environment.TickCount - childAgentDataUpdateStart, reason);
             }
+        }
+
+        /// <summary>
+        /// A message from the region an avatar has just crossed out of: the viewer's controls, forwarded (ADR 0045 points 3, 4 and 8; handoff brief 63c-2). The grid key and the size were checked before this is called.
+        /// The sender must be a region the grid has registered near this one; the avatar must be here with the epoch of that sender's crossing; and the window must be open (<see cref="ScenePresence.AcceptForwardedControls"/>).
+        /// What came of it is counted and returned; <see cref="ControlsOutcomes"/> gives the HTTP status.
+        /// </summary>
+        public ControlsOutcome IncomingForwardedControls(UUID agentId, Halcyon.Framework.Communications.Messages.ControlsForwardMessage message)
+        {
+            long arrivedAt = System.Diagnostics.Stopwatch.GetTimestamp();
+            ControlsOutcome outcome = ForwardedControlsOutcome(agentId, message, arrivedAt);
+            StatsReporter?.Measurements.ControlsCounted(ControlsDirection.Received, outcome);
+            return outcome;
+        }
+
+        private ControlsOutcome ForwardedControlsOutcome(UUID agentId, Halcyon.Framework.Communications.Messages.ControlsForwardMessage message, long arrivedAt)
+        {
+            if (message == null)
+                return ControlsOutcome.Malformed;
+
+            // The sender is a region the grid has registered near this one, and not this region itself: the grid's record, never an address from the message.
+            if (message.SenderRegion == RegionInfo.RegionHandle || !IsRegisteredNeighbour(message.SenderRegion))
+                return ControlsOutcome.UnknownSender;
+
+            ScenePresence presence = GetScenePresence(agentId);
+            if (presence == null)
+                return ControlsOutcome.NotAuthority;
+
+            return presence.AcceptForwardedControls(message, arrivedAt);
+        }
+
+        /// <summary>A neighbour this region already knows, or one the grid's record names (<see cref="RegisteredRegions"/>); a handle the grid does not know is none.</summary>
+        private bool IsRegisteredNeighbour(ulong handle)
+        {
+            SurroundingRegionManager neighbours = SurroundingRegions;
+            if (neighbours == null)
+                return false;
+            if (neighbours.GetKnownNeighborByHandle(handle) != null)
+                return true;
+            RegisteredRegions registered = neighbours.Registered;
+            return registered != null && registered.Resolve(handle, registered.Now()) != null;
+        }
+
+        /// <summary>Replaces how forwarded controls are sent (tests: the scene of a test has no module for it).</summary>
+        internal Func<SimpleRegionInfo, UUID, Halcyon.Framework.Communications.Messages.ControlsForwardMessage, System.Threading.Tasks.Task<(int Status, string Word)>> ForwardedControlsSender;
+
+        /// <summary>Sends the viewer's controls on to the region an avatar crossed into: the status and the one word of its answer, 0 for none (<see cref="ControlsForwardingWindow"/>).</summary>
+        internal System.Threading.Tasks.Task<(int Status, string Word)> SendForwardedControls(SimpleRegionInfo target, UUID agentId, Halcyon.Framework.Communications.Messages.ControlsForwardMessage message)
+        {
+            if (ForwardedControlsSender != null)
+                return ForwardedControlsSender(target, agentId, message);
+
+            IInterregionCommsOut comms = m_interregionCommsOut;
+            if (comms == null)
+                return System.Threading.Tasks.Task.FromResult((0, (string)null));
+            return comms.SendForwardedControls(target, agentId, message);
         }
 
         /// <summary>

@@ -335,6 +335,17 @@ namespace Halcyon.Region.CoreModules.ServiceConnectors.Interregion
 
         #endregion
 
+        /// <summary>A forwarded control for a region of this process (ADR 0045 point 3): the scene's own answer, as the HTTP route would give it. A region that is not of this process answers 0.</summary>
+        public System.Threading.Tasks.Task<(int Status, string Word)> SendForwardedControls(SimpleRegionInfo regionInfo, UUID agentId, Halcyon.Framework.Communications.Messages.ControlsForwardMessage message)
+        {
+            Scene scene = GetScene(regionInfo.RegionHandle);
+            if (scene == null)
+                return System.Threading.Tasks.Task.FromResult((0, (string)null));
+
+            ControlsOutcome outcome = scene.IncomingForwardedControls(agentId, message);
+            return System.Threading.Tasks.Task.FromResult((ControlsOutcomes.StatusOf(outcome), ControlsOutcomes.WordOf(outcome)));
+        }
+
         public ChildAgentUpdate2Response SendChildAgentUpdate2(SimpleRegionInfo regionInfo, AgentData data)
         {
             foreach (Scene s in m_sceneList)

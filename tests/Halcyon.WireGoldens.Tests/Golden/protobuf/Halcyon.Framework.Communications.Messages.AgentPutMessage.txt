@@ -44,6 +44,8 @@ AgentPutMessage
   AvatarAsAPrim = Boolean False
   AgentPrefs = null
   AttachmentStoppedMilliseconds = null
+  AuthorityEpoch = UInt32 0
+  AuthorityChain = UInt64 0
 written again byte[26]
 0000: 2a 00 32 00 3a 00 42 00 4a 00 52 00 5a 00 82 01 00 8a 01 00 f2 01 00 9a 02 00
 === Empty
@@ -103,11 +105,13 @@ AgentPutMessage
     PermGroup = UInt32 0
     PermNextOwner = UInt32 0
   AttachmentStoppedMilliseconds = null
+  AuthorityEpoch = UInt32 0
+  AuthorityChain = UInt64 0
 written again byte[55]
 0000: 2a 00 32 00 3a 00 42 00 4a 00 52 00 5a 00 72 00 82 01 05 25 00 00 80 3f 8a 01 05 25 00 00 80 3f
 0020: da 01 00 f2 01 00 fa 01 04 0a 00 12 00 9a 02 00 ba 02 04 1a 00 22 00
 === Full
-written byte[889]
+written byte[903]
 0000: 0a 12 09 00 00 00 00 00 00 00 40 11 80 00 00 00 00 00 00 02 10 ba d8 8e e1 6f 18 8d b5 18 22 12
 0020: 09 00 00 00 00 00 00 00 40 11 80 00 00 00 00 00 00 05 2a 0f 0d 00 00 d0 40 15 00 00 40 c1 1d 00
 0040: 00 c0 3f 32 0f 0d 00 00 f0 40 15 00 00 60 c1 1d 00 00 e0 3f 3a 0f 0d 00 00 08 41 15 00 00 80 c1
@@ -135,7 +139,8 @@ written byte[889]
 0300: 0f 0d 00 00 bd 42 15 00 00 3c c3 1d 00 00 bc 41 a0 02 01 a8 02 a1 8e d6 a3 f8 1b b0 02 01 ba 02
 0320: 44 09 00 00 00 00 00 f4 6e 40 10 01 1a 13 76 61 6c 75 65 20 31 30 31 20 c3 a9 e4 b8 ad f0 9f 98
 0340: 80 22 13 76 61 6c 75 65 20 31 30 32 20 c3 a9 e4 b8 ad f0 9f 98 80 28 96 d7 f4 04 30 b9 e4 fa 04
-0360: 38 dc f1 80 05 c1 02 00 00 00 00 00 ba 70 40 c1 02 00 00 00 00 00 e2 70 40
+0360: 38 dc f1 80 05 c1 02 00 00 00 00 00 ba 70 40 c1 02 00 00 00 00 00 e2 70 40 c8 02 e8 a6 99 05 d0
+0380: 02 ab 80 f0 e8 81 20
 read back
 AgentPutMessage
   AgentId = Guid 00000000-0000-4000-8000-000000000002
@@ -245,7 +250,9 @@ AgentPutMessage
   AttachmentStoppedMilliseconds = List`1[2]
     [0] = double 267.625
     [1] = double 270.125
-written again byte[889]
+  AuthorityEpoch = UInt32 10900328
+  AuthorityChain = UInt64 1100000002091
+written again byte[903]
 0000: 0a 12 09 00 00 00 00 00 00 00 40 11 80 00 00 00 00 00 00 02 10 ba d8 8e e1 6f 18 8d b5 18 22 12
 0020: 09 00 00 00 00 00 00 00 40 11 80 00 00 00 00 00 00 05 2a 0f 0d 00 00 d0 40 15 00 00 40 c1 1d 00
 0040: 00 c0 3f 32 0f 0d 00 00 f0 40 15 00 00 60 c1 1d 00 00 e0 3f 3a 0f 0d 00 00 08 41 15 00 00 80 c1
@@ -273,7 +280,8 @@ written again byte[889]
 0300: 0f 0d 00 00 bd 42 15 00 00 3c c3 1d 00 00 bc 41 a0 02 01 a8 02 a1 8e d6 a3 f8 1b b0 02 01 ba 02
 0320: 44 09 00 00 00 00 00 f4 6e 40 10 01 1a 13 76 61 6c 75 65 20 31 30 31 20 c3 a9 e4 b8 ad f0 9f 98
 0340: 80 22 13 76 61 6c 75 65 20 31 30 32 20 c3 a9 e4 b8 ad f0 9f 98 80 28 96 d7 f4 04 30 b9 e4 fa 04
-0360: 38 dc f1 80 05 c1 02 00 00 00 00 00 ba 70 40 c1 02 00 00 00 00 00 e2 70 40
+0360: 38 dc f1 80 05 c1 02 00 00 00 00 00 ba 70 40 c1 02 00 00 00 00 00 e2 70 40 c8 02 e8 a6 99 05 d0
+0380: 02 ab 80 f0 e8 81 20
 === an empty message
 read
 AgentPutMessage
@@ -317,6 +325,8 @@ AgentPutMessage
   AvatarAsAPrim = Boolean False
   AgentPrefs = null
   AttachmentStoppedMilliseconds = null
+  AuthorityEpoch = UInt32 0
+  AuthorityChain = UInt64 0
 written byte[26]
 0000: 2a 00 32 00 3a 00 42 00 4a 00 52 00 5a 00 82 01 00 8a 01 00 f2 01 00 9a 02 00
 === a full message with fields 99999 of every wire type added
@@ -429,7 +439,9 @@ AgentPutMessage
   AttachmentStoppedMilliseconds = List`1[2]
     [0] = double 267.625
     [1] = double 270.125
-written byte[889]
+  AuthorityEpoch = UInt32 10900328
+  AuthorityChain = UInt64 1100000002091
+written byte[903]
 0000: 0a 12 09 00 00 00 00 00 00 00 40 11 80 00 00 00 00 00 00 02 10 ba d8 8e e1 6f 18 8d b5 18 22 12
 0020: 09 00 00 00 00 00 00 00 40 11 80 00 00 00 00 00 00 05 2a 0f 0d 00 00 d0 40 15 00 00 40 c1 1d 00
 0040: 00 c0 3f 32 0f 0d 00 00 f0 40 15 00 00 60 c1 1d 00 00 e0 3f 3a 0f 0d 00 00 08 41 15 00 00 80 c1
@@ -457,6 +469,7 @@ written byte[889]
 0300: 0f 0d 00 00 bd 42 15 00 00 3c c3 1d 00 00 bc 41 a0 02 01 a8 02 a1 8e d6 a3 f8 1b b0 02 01 ba 02
 0320: 44 09 00 00 00 00 00 f4 6e 40 10 01 1a 13 76 61 6c 75 65 20 31 30 31 20 c3 a9 e4 b8 ad f0 9f 98
 0340: 80 22 13 76 61 6c 75 65 20 31 30 32 20 c3 a9 e4 b8 ad f0 9f 98 80 28 96 d7 f4 04 30 b9 e4 fa 04
-0360: 38 dc f1 80 05 c1 02 00 00 00 00 00 ba 70 40 c1 02 00 00 00 00 00 e2 70 40
+0360: 38 dc f1 80 05 c1 02 00 00 00 00 00 ba 70 40 c1 02 00 00 00 00 00 e2 70 40 c8 02 e8 a6 99 05 d0
+0380: 02 ab 80 f0 e8 81 20
 === a truncated full message
 EXCEPTION System.IO.EndOfStreamException

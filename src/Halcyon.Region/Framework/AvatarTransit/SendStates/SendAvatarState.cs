@@ -47,6 +47,9 @@ namespace Halcyon.Region.Framework.AvatarTransit.SendStates
     {
         private static readonly ILog _log = LogManager.GetLogger(MethodBase.GetCurrentMethod().DeclaringType);
         private InTransitAvatar _avatar;
+        private uint _epoch;
+        private bool _epochTaken;
+        private uint _flagsSent;
 
         public SendAvatarState(InTransitAvatar _avatar, TransitStateBase progenitor)
         {
@@ -135,6 +138,11 @@ namespace Halcyon.Region.Framework.AvatarTransit.SendStates
 
             //this avatar is now considered a child agent
             _avatar.ScenePresence.MakeChildAgent(_avatar.TransitArgs.DestinationRegion.RegionHandle);
+
+            // The region entered took the crossing's epoch, so it takes the viewer's controls for a few seconds (ADR 0045 point 3, handoff brief 63c-2). One that did not say so is of the previous minor, or took no new
+            // epoch: nothing is forwarded, and this crossing goes as it always did (ADR 0047 point 7).
+            if (_epochTaken && _avatar.TransitArgs.Type == TransitType.OutboundCrossing)
+                _avatar.ScenePresence.OpenControlsForwarding(_avatar.TransitArgs.DestinationRegion, _epoch, _flagsSent);
 
             //if there is a failure, we will need to restore the user as a root agent
             Vector3 restorePos = _avatar.ScenePresence.AbsolutePosition;
@@ -229,6 +237,10 @@ namespace Halcyon.Region.Framework.AvatarTransit.SendStates
             AgentData cAgent = new AgentData();
             agent.CopyToForRootAgent(cAgent);
 
+            // One more than the epoch this region holds for the avatar, recorded at once (a retry, or a crossing back, is higher again). The region entered says in its answer whether it took it.
+            cAgent.AuthorityEpoch = agent.Authority.NextForSending(agent.Scene.RegionInfo.RegionHandle, out ulong chain);
+            cAgent.AuthorityChain = chain;
+
             if (part == null)
                 cAgent.Position = pos;
 
@@ -271,6 +283,11 @@ namespace Halcyon.Region.Framework.AvatarTransit.SendStates
                 "/agent/" + agent.UUID.ToString() + "/" + agent.Scene.RegionInfo.RegionHandle.ToString() + "/release/";
 
             ChildAgentUpdate2Response resp = scene.InterregionComms.SendChildAgentUpdate2(neighbourRegion, cAgent);
+
+            _epoch = cAgent.AuthorityEpoch;
+            _flagsSent = cAgent.ControlFlags;
+            // A region that took the crossing and did not say it took the epoch is of the previous minor: this crossing ends the chain of epochs for the avatar (ADR 0047 point 7).
+            _epochTaken = CrossingEpoch.AfterAnswer(agent, cAgent, resp);
 
             if (resp == ChildAgentUpdate2Response.Error)
             {

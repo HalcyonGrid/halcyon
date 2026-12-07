@@ -91,7 +91,7 @@ namespace Halcyon.Region.Framework.Scenes
         FullyInRegion = CompleteMovementReceived|FetchedProfile|InitialDataReady
     }
 
-    public class ScenePresence : EntityBase
+    public partial class ScenePresence : EntityBase
     {
         const float DEFAULT_AV_HEIGHT = 1.56f;
         const float FLY_LAUNCH_FORCE = 2.0f;
@@ -1259,6 +1259,8 @@ namespace Halcyon.Region.Framework.Scenes
         /// </summary>
         public SceneObjectPart MakeRootAgent(Vector3 pos)
         {
+            StopControlsForwarding();   // a crossing that is taken back, or an avatar that arrives: nothing more of this avatar's is forwarded
+            ClearKeptControls();        // what was kept belongs to the crossing it was kept in: an avatar that returns and crosses out again must not carry the earlier snapshot over what it holds now
             SceneObjectPart part = GetSitTargetPart();
 
             DumpDebug("MakeRootAgent", "n/a");
@@ -1961,16 +1963,29 @@ namespace Halcyon.Region.Framework.Scenes
         /// </summary>
         public void HandleAgentUpdate(IClientAPI remoteClient, AgentUpdateArgs agentData)
         {
+            // The viewer's own update reached this region: whatever the region it left forwards from now on is older, and is refused (ADR 0045 point 3, handoff brief 63c-2).
+            m_incomingControls?.CloseForDirectUpdate();
+
             if (m_isChildAgent)
             {
-                //m_log.Warn("[CROSSING]: HandleAgentUpdate from child agent ignored "+agentData.AgentID.ToString());
+                // A child agent's update is not applied; the region the avatar crossed out of keeps its viewer's updates for a few seconds and sends them to the region entered (ADR 0045 point 3).
+                ForwardControlsToRegionEntered(agentData);
                 return;
             }
             if (IsInTransit)
             {
-                // m_log.Error("[CROSSING]: AgentUpdate called during transit! Ignored.");
+                // Not applied (the physics is suspended), but kept: the crossing's update carries the freshest the viewer said (ADR 0045 point 3).
+                KeepControlsInTransit(agentData);
                 return;
             }
+
+            ApplyAgentUpdate(agentData);
+        }
+
+        /// <summary>What <see cref="HandleAgentUpdate"/> does with the update of a root avatar that is not in transit, and what the region entered does with a message the region left forwarded for a root.</summary>
+        private void ApplyAgentUpdate(AgentUpdateArgs agentData)
+        {
+            ClearKeptControls();
 
             SceneObjectPart part = m_posInfo.Parent;
             EntityBase.PositionInfo posInfo = GetPosInfo();
@@ -4756,6 +4771,20 @@ namespace Halcyon.Region.Framework.Scenes
                 cAgent.ControlFlags = m_AgentControlFlags;
                 cAgent.AlwaysRun = m_setAlwaysRun;
 
+                // An avatar in transit has been given no update to apply, but the viewer went on sending: the freshest of what it said goes in the update (ADR 0045 point 3, handoff brief 63c-2).
+                ControlsSnapshot kept = TakeKeptControlsForUpdate();
+                if (kept != null)
+                {
+                    cAgent.HeadRotation = kept.HeadRotation;
+                    cAgent.BodyRotation = kept.BodyRotation;
+                    cAgent.ControlFlags = kept.ControlFlags;
+                    cAgent.Center = kept.CameraCenter;
+                    cAgent.AtAxis = kept.CameraAtAxis;
+                    cAgent.LeftAxis = kept.CameraLeftAxis;
+                    cAgent.UpAxis = kept.CameraUpAxis;
+                    cAgent.Far = kept.Far;
+                }
+
                 if (m_posInfo.Parent != null)
                 {
                     cAgent.SatOnPrimOffset = m_posInfo.Position;
@@ -5951,6 +5980,9 @@ namespace Halcyon.Region.Framework.Scenes
 
         /// <summary>When (<see cref="System.Diagnostics.Stopwatch.GetTimestamp"/>) this region accepted the child agent update of a crossing into it, 0 if it has not: the viewer's arrival is timed from here (docs/crossings.md).</summary>
         internal long CrossingAcceptedAt;
+
+        /// <summary>The authority epoch this region holds for the avatar and the region it came from (ADR 0045 point 1, handoff brief 63c-2). Nothing else of the presence reads or writes it.</summary>
+        public AuthorityRecord Authority { get; } = new AuthorityRecord();
         
         static public void SetNeedsInitialAttachmentRez(UUID userId)
         {

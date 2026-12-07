@@ -331,6 +331,24 @@ namespace Halcyon.Framework
 
         public bool AvatarAsAPrim;
 
+        /// <summary>
+        /// The authority epoch of a crossing or a teleport (ADR 0045 point 1, handoff brief 63c-2): the region that sends the update sets it to one more than the epoch it holds for the avatar. 0 means the update
+        /// is from a region of the previous minor, which knows no epochs, and is a crossing of today's kind: it is never compared with an epoch the receiving region holds (ADR 0047 point 7).
+        /// </summary>
+        public uint AuthorityEpoch;
+
+        /// <summary>
+        /// The chain <see cref="AuthorityEpoch"/> belongs to (a random non-zero 64-bit number the first region of a chain draws): epochs are compared only within one chain, so that a fresh chain, started after a crossing that
+        /// touched a region of the previous minor ended the old one, is not refused by a region that still holds a record of the old chain. 0 with an epoch of 0.
+        /// </summary>
+        public ulong AuthorityChain;
+
+        /// <summary>
+        /// Never sent: set on the <b>sender's</b> object after the call, true when the region entered said it took <see cref="AuthorityEpoch"/> (the acknowledgement header of its answer, or, for a region of this
+        /// process, the scene itself). False means a region of the previous minor (or an update that was not accepted as a new epoch): the sender then does what it does today for that crossing.
+        /// </summary>
+        public bool AuthorityEpochTaken;
+
         public virtual OSDMap Pack()
         {
             OSDMap args = new OSDMap();

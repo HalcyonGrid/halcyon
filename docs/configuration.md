@@ -1055,8 +1055,9 @@ attachments of 40 prims each, 42 groups, 20 wearable layers and 253 visual param
 
 | Endpoint | Methods | Bound | The largest body measured |
 | --- | --- | --- | --- |
-| `/agent/{id}/{handle}/` | `POST` (an agent circuit), `PUT`, `DELETE` (there is no `GET` and no `/object/`) | 64 MiB | 26.6 MB (a `PUT` with 38 attachments, each with a full linkset data store); a `POST` with a full appearance is 444 bytes |
-| `/agent2/{id}/{handle}/` | `PUT`, `GET` | 64 MiB (`PUT`) | 23.6 MB (protobuf, 38 attachments, each with a full linkset data store) |
+| `/agent/{id}/{handle}/` | `POST` (an agent circuit), `PUT`, `DELETE` (`GET` and `/object/` are gone: handoff brief 64 stage b) | 64 MiB (32 MiB before linkset data) | 26.6 MB (a `PUT` with 38 attachments, each with a full linkset data store); a `POST` with a full appearance is 444 bytes |
+| `/agent2/{id}/{handle}/` | `PUT`, `GET` | 64 MiB (`PUT`; 32 MiB before linkset data) | 23.6 MB (protobuf, 38 attachments, each with a full linkset data store) |
+| `/agent2/{id}/{handle}/controls` | `PUT` | 1 KiB (`InterregionBounds.ControlsBytes`) | about 150 bytes (protobuf: the keys, the facing, the camera, the epoch and a sequence number; no position, velocity or force) |
 | `/object2/{id}/{handle}/` | `POST`, `DELETE` | 32 MiB (`POST`); at most 256 parts, counted on the wire format before anything is built; an attachment is `400`; `503` when 256 creates are already being handled | 14.2 MB (256 prims, 100 scripts, a full linkset data store, protobuf) |
 | `/region2/heartbeat`, `/region2/regionup`, `/region2/regiondown` | `POST` | 16 KiB | a few hundred bytes (a region info) |
 | `/plus/claim_parcel`, `/plus/abandon_parcel` | `POST` | 16 KiB | two ids |
