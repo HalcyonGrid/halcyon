@@ -355,7 +355,7 @@ namespace Halcyon.Physics.Tests
 
                 float fall = character.GroundState == GroundState.OnGround ? 0f : character.LinearVelocity.Z - 9.8f * Dt;
                 character.LinearVelocity = new Vector3(walk.X, walk.Y, fall);
-                character.ExtendedUpdate(Dt, update, JoltWorld.MovingLayer, m_world.System);
+                character.ExtendedUpdate(Dt, update, JoltWorld.MovingLayer, m_world.System, m_world.TempAllocator);
 
                 m_world.Step(Dt);
             }
@@ -419,6 +419,61 @@ namespace Halcyon.Physics.Tests
             Assert.That(m_world.CastShape(capsule, centre + new Vector3(3f, 0f, -4f), Quaternion.Identity, new Vector3(0f, 0f, 8f), hits), Is.True);
             Assert.That(hits[0].BodyID2, Is.EqualTo(box));
             Assert.That(hits[0].Fraction * 8f, Is.EqualTo(2.8f).Within(0.02f));
+        }
+
+        /// <summary>A static bar 6 m long (along X) and 0.4 m thick, high over the terrain, and a 4 m long thin probe beside its +X end, raised 1.2 m north of its axis.</summary>
+        private BodyID AddBarAndProbe(out Vector3 barCentre, out Shape probe, out Vector3 probeCentre)
+        {
+            barCentre = new Vector3(100f, 100f, Height(100f, 100f) + 30f);
+            BodyID bar = m_world.Bodies.CreateAndAddBody(
+                new BodyCreationSettings(new BoxShape(new Vector3(3f, 0.2f, 0.2f)), barCentre, Quaternion.Identity, MotionType.Static, JoltWorld.StaticLayer), Activation.DontActivate);
+            probe = new BoxShape(new Vector3(2f, 0.05f, 0.05f));
+            probeCentre = barCentre + new Vector3(2.8f, 1.2f, 0f);
+            return bar;
+        }
+
+        [Test]
+        public void OverlapTakesTheRotationOfTheShapeTheWayItIsGiven()
+        {
+            // Every other test of Overlap passes Quaternion.Identity, which a transposed matrix leaves unchanged. JoltPrim (and its stability probe) pass the body's own rotation, and the
+            // binding's matrix convention changed in 2.25 (ADR physics/0010), so a rotation that turns out transposed is turned the other way: +45 degrees would be -45.
+            // The probe's axis runs from (1.4, -0.2) to (4.2, 2.6) over the bar's centre when turned +45 degrees about Z (it crosses the bar's axis at x = +1.6, inside the bar's 3 m half length),
+            // and from (1.4, 2.6) to (4.2, -0.2) when turned -45 (it crosses at x = +4.0, past the bar's end); unturned it lies 1.2 m north of the bar and meets nothing.
+            BodyID bar = AddBarAndProbe(out Vector3 _, out Shape probe, out Vector3 at);
+
+            List<CollideShapeResult> plus = new List<CollideShapeResult>();
+            List<CollideShapeResult> minus = new List<CollideShapeResult>();
+            List<CollideShapeResult> none = new List<CollideShapeResult>();
+            m_world.Overlap(probe, at, Quaternion.CreateFromAxisAngle(Vector3.UnitZ, MathF.PI / 4f), plus);
+            m_world.Overlap(probe, at, Quaternion.CreateFromAxisAngle(Vector3.UnitZ, -MathF.PI / 4f), minus);
+            m_world.Overlap(probe, at, Quaternion.Identity, none);
+
+            Assert.That(plus.Exists(hit => hit.BodyID2 == bar), Is.True, "turned +45 degrees about Z the probe crosses the bar");
+            Assert.That(minus, Is.Empty, "turned -45 degrees it crosses the bar's line past the bar's end");
+            Assert.That(none, Is.Empty, "unturned it lies beside the bar");
+        }
+
+        [Test]
+        public void CastShapeTakesTheRotationOfTheShapeTheWayItIsGiven()
+        {
+            // As OverlapTakesTheRotationOfTheShapeTheWayItIsGiven, for the swept test: the probe starts 2 m over the bar's height and is swept 4 m down. Turned +45 degrees about Z it meets the bar's
+            // top face after 2 - 0.2 - 0.05 = 1.75 m (the bar's half height and the probe's); turned -45 degrees, or unturned, it passes the bar by.
+            BodyID bar = AddBarAndProbe(out Vector3 _, out Shape probe, out Vector3 at);
+            Vector3 from = at + new Vector3(0f, 0f, 2f);
+            Vector3 down = new Vector3(0f, 0f, -4f);
+
+            List<ShapeCastResult> plus = new List<ShapeCastResult>();
+            List<ShapeCastResult> minus = new List<ShapeCastResult>();
+            List<ShapeCastResult> none = new List<ShapeCastResult>();
+            bool hitPlus = m_world.CastShape(probe, from, Quaternion.CreateFromAxisAngle(Vector3.UnitZ, MathF.PI / 4f), down, plus);
+            bool hitMinus = m_world.CastShape(probe, from, Quaternion.CreateFromAxisAngle(Vector3.UnitZ, -MathF.PI / 4f), down, minus);
+            bool hitNone = m_world.CastShape(probe, from, Quaternion.Identity, down, none);
+
+            Assert.That(hitPlus, Is.True, "turned +45 degrees about Z the probe comes down on the bar");
+            Assert.That(plus[0].BodyID2, Is.EqualTo(bar));
+            Assert.That(plus[0].Fraction * 4f, Is.EqualTo(2f - 0.2f - 0.05f).Within(0.02f), "and meets its top face after 1.75 m");
+            Assert.That(hitMinus, Is.False, "turned -45 degrees it comes down beside the bar's end");
+            Assert.That(hitNone, Is.False, "unturned it comes down 1.2 m north of the bar");
         }
 
         [Test]

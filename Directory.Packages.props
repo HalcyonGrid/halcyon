@@ -56,7 +56,7 @@
 
   <ItemGroup Label="Physics">
     <!-- Brings JoltPhysics.Native, which carries the native library for each platform. -->
-    <PackageVersion Include="JoltPhysicsSharp" Version="2.23.0" />
+    <PackageVersion Include="JoltPhysicsSharp" Version="2.30.0" />
   </ItemGroup>
 
   <ItemGroup Label="Scripting (Phlox)">

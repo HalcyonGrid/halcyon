@@ -1250,7 +1250,7 @@ namespace Halcyon.Physics
 
             _hits.Clear();
             _character.LinearVelocity = velocity;
-            _character.ExtendedUpdate(seconds, UpdateSettings, JoltWorld.MovingLayer, _scene.World.System);
+            _character.ExtendedUpdate(seconds, UpdateSettings, JoltWorld.MovingLayer, _scene.World.System, _scene.World.TempAllocator);
 
             AddAvatarsTouched(PhysUtil.OmvVectorToJolt(displacement));
             PlaceInnerBody(false);

@@ -578,7 +578,7 @@ namespace Halcyon.Physics
             _fallingMove = false;
             _hits.Clear();
             _character.LinearVelocity = own + floor;
-            _character.ExtendedUpdate(seconds, ClimbUpdateSettings(!rising), JoltWorld.MovingLayer, _scene.World.System);
+            _character.ExtendedUpdate(seconds, ClimbUpdateSettings(!rising), JoltWorld.MovingLayer, _scene.World.System, _scene.World.TempAllocator);
 
             System.Numerics.Vector3 moved = _character.Position - before;
             AddAvatarsTouched(moved);

@@ -1,4 +1,4 @@
-JoltPhysicsSharp 2.23.0 and JoltPhysics.Native 1.1.0 (Amer Koleci and Contributors), MIT, which carry Jolt Physics
+JoltPhysicsSharp 2.30.0 and JoltPhysics.Native 1.4.0 (Amer Koleci and Contributors), MIT, which carry Jolt Physics
 (https://github.com/jrouwe/JoltPhysics, Copyright 2021 Jorrit Rouwe, MIT). The licence file of JoltPhysics.Native follows, unchanged;
 Jolt Physics is under the same licence.
 

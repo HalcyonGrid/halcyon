@@ -32,7 +32,7 @@ namespace Halcyon.Physics.Tests.Spike79
         {
             for (int i = 0; i < steps; i++)
             {
-                PhysicsUpdateError error = World.System.Update(Dt, CollisionSteps, s_jobs);
+                PhysicsUpdateError error = World.System.Update(Dt, CollisionSteps, World.TempAllocator, s_jobs);
                 if (error != PhysicsUpdateError.None) throw new InvalidOperationException(error.ToString());
             }
         }
