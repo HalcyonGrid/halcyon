@@ -33,6 +33,10 @@ The **interface version** a region and the grid server compare when the region r
    It applies the numbered scripts the database has not had, records each one, and is safe to repeat ([database.md](database.md#upgrading-a-database) has the list).
 3. **Read the items below** for the release you are going to, then start the grid servers and the regions.
 
+## Upgrading from 10.0.0 to 10.0.1
+
+A patch: replace the binaries or the container images, in any order and one process at a time if you like; 10.0.0 and 10.0.1 run together. There is no database upgrade (`hc-database --upgrade` finds nothing to do) and no setting is added, renamed or removed. What it fixes is in the [10.0.1 release notes](release-notes/10.0.1.md).
+
 ## Upgrading from 0.9.45 to 10.0.0
 
 This is the operator's path, in order, for a grid that runs `0.9.45` (the last release of the old line) and goes to `10.0.0`. **10.0 is a major**: processes of the two versions cannot run in one grid, so the grid is stopped, every process and every database is upgraded, and the grid is started again. Each step says what to run and links the item further down that holds the detail; a citation such as [row 4](compatibility.md) is the row of [compatibility.md](compatibility.md) that lists what operator tooling (the website toolkit, a launch script, a monitoring probe) depends on at that step, and every row of that table is cited here. After 10.0 an upgrade is a restart of one minor to the next, as "What a version number promises" says above.

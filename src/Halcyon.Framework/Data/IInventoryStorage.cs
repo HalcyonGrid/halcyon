@@ -28,6 +28,7 @@
  * OF THIS SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
  */
 
+using System;
 using System.Collections.Generic;
 using LibreMetaverse;
 using Halcyon.Framework;
@@ -104,12 +105,22 @@ namespace Halcyon.Data
         IReadOnlyDictionary<UUID, int> CreateFolder(InventoryFolderBase folder);
 
         /// <summary>
-        /// Stores changes made to the base properties of the folder. Can not be used to reassign a new
-        /// parent
+        /// Writes the folder's name, type and parent as given. A move another writer stored after the caller read its copy is
+        /// undone: nothing in Halcyon's own code calls it (an architecture test holds that). Change a stored folder with
+        /// <see cref="ModifyFolder"/>.
         /// </summary>
         /// <param name="folder">The folder to save</param>
         /// <returns>The new version of each folder this raised, by folder ID</returns>
         IReadOnlyDictionary<UUID, int> SaveFolder(InventoryFolderBase folder);
+
+        /// <summary>
+        /// Changes a stored folder's name, type or parent in one locked read, change and write, as <see cref="ModifyItem"/>
+        /// does for an item: <paramref name="change"/> is given the folder as stored now, with every other writer of it held,
+        /// and returns true to store the copy or false to store nothing; it may run more than once. Its ID, owner and version
+        /// are not taken from the copy. The folder is raised; a change of parent raises the old and the new parent too.
+        /// </summary>
+        /// <returns>The new version of each folder this raised, by folder ID; null when the folder does not exist or the change returned false</returns>
+        IReadOnlyDictionary<UUID, int> ModifyFolder(UUID folderId, Func<InventoryFolderBase, bool> change);
 
         /// <summary>
         /// Moves the specified folder to the new parent
@@ -200,14 +211,30 @@ namespace Halcyon.Data
         IReadOnlyDictionary<UUID, int> CreateItem(InventoryItemBase item);
 
         /// <summary>
-        /// Saves changes that have been made to an item
+        /// Writes the whole item as given, over the stored row. Every column is written from the caller's copy, so a change
+        /// another writer stored after the caller read its copy is lost: nothing in Halcyon's own code calls it (an
+        /// architecture test holds that). Change a stored item with <see cref="ModifyItem"/>.
         /// </summary>
         /// <param name="item">The item to store</param>
         /// <returns>The new version of each folder this raised, by folder ID</returns>
         IReadOnlyDictionary<UUID, int> SaveItem(InventoryItemBase item);
-        
+
         /// <summary>
-        /// Moves the given item to the given folder
+        /// Changes a stored item in one locked read, change and write: the only way Halcyon changes an item that exists. The
+        /// region and every copy of the inventory service write the same rows; a writer that read the item, did something slow
+        /// (stored an asset) and wrote its whole copy back undid whatever another writer stored in between (a viewer's rename
+        /// lost to an upload, or the upload lost to the rename). <paramref name="change"/> is given the item as it is stored now,
+        /// with every other writer of that item held until this one is stored, changes the copy and returns true to store it or
+        /// false to store nothing. Its ID and owner must not change. It may run more than once (a deadlock reruns the whole
+        /// write), so it decides and changes the copy and does nothing else: slow work, and anything that must happen once, is
+        /// done before. A change of folder is a move: both folders are raised.
+        /// </summary>
+        /// <returns>The new version of each folder this raised, by folder ID; null when the item does not exist or the change returned false</returns>
+        IReadOnlyDictionary<UUID, int> ModifyItem(UUID itemId, Func<InventoryItemBase, bool> change);
+
+        /// <summary>
+        /// Moves the given item to the given folder: writes the item's folder and nothing else of it, so a change of its
+        /// other properties made since <paramref name="item"/> was read is kept.
         /// </summary>
         /// <param name="item">The item to move</param>
         /// <param name="parentFolder">The parent folder to move the item into</param>
@@ -235,17 +262,20 @@ namespace Halcyon.Data
         void PurgeItems(IEnumerable<InventoryItemBase> items);
 
         /// <summary>
-        /// Marks the given gesture items active
+        /// Marks the given gesture items active: sets bit 0 of the flags of each item that is a gesture owned by
+        /// <paramref name="userId"/>, and writes nothing else. An item that is not that user's gesture is left alone (a viewer
+        /// names the items, and anyone's item ID can be learned, from a notecard's embedded items for one).
         /// </summary>
         /// <param name="userId">The user that owns the gestures</param>
         /// <param name="itemIds">The items that are to be activated</param>
         void ActivateGestures(UUID userId, IEnumerable<UUID> itemIds);
 
         /// <summary>
-        /// Marks the given gesture items inactive
+        /// Marks the given gesture items inactive: clears bit 0 of the flags of each item that is a gesture owned by
+        /// <paramref name="userId"/>, and writes nothing else; any other item is left alone.
         /// </summary>
         /// <param name="userId">The user that owns the gestures</param>
-        /// <param name="itemIds">The items that are to be activated</param>
+        /// <param name="itemIds">The items that are to be deactivated</param>
         void DeactivateGestures(UUID userId, IEnumerable<UUID> itemIds);
 
         /// <summary>

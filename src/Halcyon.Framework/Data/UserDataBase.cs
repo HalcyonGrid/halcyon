@@ -52,7 +52,7 @@ namespace Halcyon.Data
             // Temporary profiles are optional for database plugins.
         }
 
-        public abstract bool UpdateUserProfile(UserProfileData user);
+        public abstract bool UpdateUserProfile(UserProfileData user, UserProfileFields fields);
         public abstract bool SetUserPassword(UUID user, string passwordHash, string passwordSalt, string passwordHash2, int passwordScheme, string passwordMarker);
         public abstract bool UpgradeLegacyPassword(UUID user, string expectedLegacyHash, string passwordHash2, string placeholder);
         public abstract bool ReplaceArgon2Hash(UUID user, string expectedHash2, string newHash2);

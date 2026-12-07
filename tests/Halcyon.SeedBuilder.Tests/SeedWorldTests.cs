@@ -311,6 +311,9 @@ namespace Halcyon.SeedBuilder.Tests
             Assert.That(postB.RootPart.GroupPosition.X, Is.InRange(0f, 16f));
             Assert.That(postA.RootPart.Text, Does.Contain("Region A"));
             Assert.That(postB.RootPart.Text, Does.Contain("Region B"));
+            // Markers in the sweep of the crossing measurements' vehicle turns: nothing collides with them
+            Assert.That(postA.RootPart.ObjectFlags & (uint)PrimFlags.Phantom, Is.Not.Zero, "post A is phantom");
+            Assert.That(postB.RootPart.ObjectFlags & (uint)PrimFlags.Phantom, Is.Not.Zero, "post B is phantom");
         }
 
         [Test]

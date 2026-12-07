@@ -117,6 +117,7 @@ namespace Halcyon.Region.Tests.CoreModules
                 Name = "a material", Description = "d", AssetType = assetType, InvType = invType, AssetID = UUID.Random(), CurrentPermissions = current, CreatorId = owner.ToString(),
             };
             m_storage.GetItem(item.ID, Arg.Any<UUID>()).Returns(item);
+            m_storage.RunsModifyItemOn(item);
             return item;
         }
 
@@ -330,7 +331,7 @@ namespace Halcyon.Region.Tests.CoreModules
 
             Assert.That(response.StatusCode, Is.EqualTo(413));
             Assert.That(answer, Is.Empty);
-            m_storage.DidNotReceive().SaveItem(Arg.Any<InventoryItemBase>());
+            m_storage.DidNotReceive().ModifyItem(Arg.Any<UUID>(), Arg.Any<Func<InventoryItemBase, bool>>());
         }
 
         // ==== the upload
@@ -365,7 +366,28 @@ namespace Halcyon.Region.Tests.CoreModules
             AssetBase asset = Stored(saved);
             Assert.That(asset.Type, Is.EqualTo((sbyte)AssetType.Material));
             Assert.That(asset.Data, Is.EqualTo(canonical), "stored as the rewrite, not as the bytes that came");
-            m_storage.Received(1).SaveItem(Arg.Is<InventoryItemBase>(i => i.ID == item.ID && i.AssetID == saved));
+            m_storage.Received(1).ModifyItem(item.ID, Arg.Any<Func<InventoryItemBase, bool>>());
+            Assert.That(item.AssetID, Is.EqualTo(saved), "the item names the new asset");
+        }
+
+        [Test]
+        public void ARenameStoredWhileTheUploadIsCheckedAndStoredIsKept()
+        {
+            // The viewer renames a new material through the inventory service while it uploads it here. The region read the item, stored the asset and wrote
+            // its whole copy back, so the rename was lost (or, the other way round, the upload). It now writes only the asset, onto the item as stored then.
+            InventoryItemBase item = AgentItem(m_agent);
+            m_storage.GetItem(item.ID, Arg.Any<UUID>()).Returns(_ =>
+            {
+                InventoryItemBase read = (InventoryItemBase)item.Clone();
+                item.Name = "Polished brass";   // the inventory service's write, landing just after the region's read
+                return read;
+            });
+
+            OSDMap done = Post(PathOf(Ask(NewCaps(m_agent), "UpdateMaterialAgentInventory", item.ID)), GoodUpload());
+
+            Assert.That(done["state"].AsString(), Is.EqualTo("complete"));
+            Assert.That(item.AssetID, Is.EqualTo(new UUID(done["new_asset"].AsString())), "the upload is stored");
+            Assert.That(item.Name, Is.EqualTo("Polished brass"), "and the rename is kept");
         }
 
         [Test]
@@ -447,7 +469,7 @@ namespace Halcyon.Region.Tests.CoreModules
 
             AssertError(answer);
             Assert.That(item.AssetID, Is.EqualTo(before));
-            m_storage.DidNotReceive().SaveItem(Arg.Any<InventoryItemBase>());
+            m_storage.DidNotReceive().ModifyItem(Arg.Any<UUID>(), Arg.Any<Func<InventoryItemBase, bool>>());
             Assert.That(m_client.Alerts.Single(), Does.StartWith("That material cannot be saved"));
         }
 
@@ -472,7 +494,7 @@ namespace Halcyon.Region.Tests.CoreModules
 
             AssertError(Post(PathOf(Ask(NewCaps(m_agent), "UpdateMaterialAgentInventory", item.ID)), bare));
 
-            m_storage.DidNotReceive().SaveItem(Arg.Any<InventoryItemBase>());
+            m_storage.DidNotReceive().ModifyItem(Arg.Any<UUID>(), Arg.Any<Func<InventoryItemBase, bool>>());
         }
 
         [Test]
@@ -485,7 +507,7 @@ namespace Halcyon.Region.Tests.CoreModules
 
             AssertError(Post(path, GoodUpload()));
 
-            m_storage.DidNotReceive().SaveItem(Arg.Any<InventoryItemBase>());
+            m_storage.DidNotReceive().ModifyItem(Arg.Any<UUID>(), Arg.Any<Func<InventoryItemBase, bool>>());
         }
 
         [Test]
@@ -502,7 +524,7 @@ namespace Halcyon.Region.Tests.CoreModules
         public void ASaveThatTheInventoryStoreDidNotCompleteIsAnErrorNotAComplete()
         {
             InventoryItemBase item = AgentItem(m_agent);
-            m_storage.SaveItem(Arg.Any<InventoryItemBase>()).Returns(_ => throw new InventoryStorageException("down"));
+            m_storage.ModifyItem(item.ID, Arg.Any<Func<InventoryItemBase, bool>>()).Returns(_ => throw new InventoryStorageException("down"));
 
             AssertError(Post(PathOf(Ask(NewCaps(m_agent), "UpdateMaterialAgentInventory", item.ID)), GoodUpload()));
         }
@@ -521,7 +543,7 @@ namespace Halcyon.Region.Tests.CoreModules
             Assert.That(response.AssetId, Is.EqualTo(UUID.Zero), "an empty response: nothing was stored");
             Assert.That(item.AssetID, Is.EqualTo(before));
             Assert.That(m_client.Alerts, Is.EqualTo(new[] { "Unable to update the item." }));
-            m_storage.DidNotReceive().SaveItem(Arg.Any<InventoryItemBase>());
+            m_storage.DidNotReceive().ModifyItem(Arg.Any<UUID>(), Arg.Any<Func<InventoryItemBase, bool>>());
         }
 
         [TestCase((sbyte)58, (sbyte)27, TestName = "ANewGltfSceneItemIsRefusedWithAnAlert")]

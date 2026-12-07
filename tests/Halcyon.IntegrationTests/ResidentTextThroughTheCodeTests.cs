@@ -121,7 +121,7 @@ namespace Halcyon.IntegrationTests
 
             profile.AboutText = Text("About");
             profile.FirstLifeAboutText = Text("First life");
-            Assert.That(users.UpdateUserProfile(profile), Is.True);
+            Assert.That(users.UpdateUserProfile(profile, UserProfileFields.AboutText | UserProfileFields.FirstLifeAboutText), Is.True);
 
             UserProfileData back = users.GetUserByUUID(profile.ID);
             Assert.That(back.AboutText, Is.EqualTo(Text("About")));

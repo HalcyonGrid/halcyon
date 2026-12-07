@@ -549,3 +549,40 @@ The text above is unchanged; where it disagrees with this section, this section 
 - **(a) Jolt's speed limit does not bound an avatar.** Item 9 says of `llApplyImpulse`'s removed cap that "Jolt's 500 m/s speed limit is the guard", and the "Halcyon after" cell of item 10's last row repeats it. That holds for a body. An avatar moves through Jolt's character controller, which has no such limit, and an attachment's impulse reaches it: an impulse of 1e9 N s put a 70 kg avatar 428 km up after one step (review finding F4). **The avatar is now held to 500 m/s in `JoltCharacter`** (`MAX_SPEED`, a solver guard): the velocity an impulse or a constant force adds, the impulse velocity it keeps and the sum of everything that moves the avatar are each limited to 500 m/s, and a value that is not a number is ignored.
 - **(b) `halSetStaticFriction(HAL_DEFAULT)` gives the override up.** Item 6's table says the static friction defaults to the dynamic one, and `HAL_DEFAULT` returns the other controls to their defaults. Built so, a negative argument was clamped to 0 and made the prim custom with no static friction (review finding F15). Any negative number now sets the static friction to the dynamic value; the material stays a custom one, since a preset's own static value would resolve again at every load.
 - **(c) A control set on a prim that is not physical asks for the object to be saved.** The control was kept (item 6: "a control set while the body is not physical is kept for the day it is") but only a physical body asked for persistence, so a restart before anything else saved the group lost it (review finding F19). It now asks either way.
+
+## Amendment 2026-12-04: the last release, measured
+
+The text above is unchanged; where it disagrees with this section, this section rules. "Halcyon before" (the last release, "read from its constants; PhysX is not run here") and the "Halcyon last release" column of item 10 were read from v0.9.45's constants. On 2026-12-04 v0.9.45 was built from its tag and run on the same machine as Halcyon 10, through the same headless harness. The method, the raw data and the limits are in [legacy-comparison.md](../../legacy-comparison.md), whose tables have the same rows from both versions.
+
+**How each source is labelled, as in ADR physics/0005:**
+- **Measured** means one of three sources:
+  - *rig*: the engine in process with a fixed or jittered step, six runs, min / median / max
+  - *in-world*: an LSL probe on a running region
+  - *viewer*: a headless viewer's controls
+- **Recalled** means still read from constants, because nothing measured it.
+
+The last column is Halcyon 10 measured the same way, as a check of "Halcyon after".
+
+| Quantity | Last release, as item 10 had it | Last release | Halcyon 10, measured the same way |
+| --- | --- | --- | --- |
+| Mass unit of `llGetMass` | kg | **Measured** (in-world): kg, a 0.5 m wood cube 125. A prim that is not physical answers 1.0 whatever it is | kg; the real mass, physical or not |
+| Preset densities | stone 2400, metal 2700, glass 2500, wood 1000, flesh 1400, plastic 900, rubber 1100 | **Measured** (in-world, from the masses of 0.5 m cubes): exactly those, and light 1000. A 1 m wood cube is 1000 kg (rig) | item 2's: stone 2700, metal 7850, glass 2500, wood 600, flesh 1050, plastic 1200, rubber 1150, light 2500 |
+| Wood box starts to slide on wood | atan 0.6: 31.0 deg (from constants) | **Measured**: 44 / 45 / 45 deg (rig; stone 42 to 43, metal 38, rubber 45 to 46); 45 deg in-world. The constants under-read PhysX's static friction by 13 degrees | 27 / 27 / 28 deg (rig), 25 in-world (item 2: 26.6) |
+| Wood ball from 2 m on the terrain, bounce | e 0.275: 0.15 m (from constants) | **Measured**: 0.13 / 0.18 / 0.21 m (rig), 0.18 in-world | 0.27 / 0.28 / 0.32 m (rig), 0.29 in-world (item 2: 0.30) |
+| Spin limit | 28 | **Measured**: 28 (rig) | 100 |
+| 0.2 m wood ball sent at 3 m/s on the terrain | damping only (from constants) | **Measured**: 18.8 m in 10 s, still 1.62 m/s, **rolling without skidding** (16.1 rad/s on 0.1 m) (rig); in-world 18.5 m in 10 s and 38.4 m before the probe stopped watching | 3.8 to 4.3 m, stopped (rig); 4.2 to 4.4 m, stopped in about 5 s (in-world) |
+| 1 m wood cube falls 200 m | about 6.4 s (damping) | **Measured**: 6.53 s, 59.8 m/s at the ground (rig) | 6.64 s, 55.6 m/s (item 3: about 6.6 s) |
+| A falling body's terminal speed | g / 0.02 = 490 m/s | **Recalled** for the terminal speed (not reached in these falls). **Measured: no speed limit at all.** An impulse of 600 m/s kept 598.5 m/s after 0.1 s (rig), and a velocity of 5000 m/s asked in-world gave 4767 | from the drag, under Jolt's 500 m/s (600 asked: 500, then 441 after 0.1 s) |
+| Lift, the arrow's turn, Magnus, wind on objects | none | **Measured** none: a ball spun at 30 rad/s flies straight, and an arrow's axis never turns (in-world) | a spun ball curves 1.8 m in 1 s; the arrow is within 9 deg of its flight after 0.2 s |
+| Buoyancy in the sea, air buoyancy | none | **Measured** none: wood, hollow wood, plastic and stone all sink to the bottom (in-world) | wood and hollow wood float with 0.57 of their height under; plastic and stone sink |
+| Avatar mass | physics about 10 kg | **Measured**: `llGetObjectMass` of the avatar 9.81 at agent height 1.70 (in-world) | 47.3 for the headless viewer's default appearance (its BMI held to 15) |
+| Avatar's push | 100 x the mass per move, no speed bound | **Measured**: a walking avatar sent a 1 m wood cube (1000 kg) off at 7.3 to 12.8 m/s, **faster than itself** (3.9 m/s), 7.4 to 30 m (rig). The viewer moved a 0.3 m ball 10.5 m and the cube 4.3 m | a ball at most at the walk's speed, the cube held |
+| Walk | 3.84 m/s asked | **Measured**: 3.84 m/s (viewer), 3.87 to 3.99 (rig) | 1.53 (viewer, agent height 1.77), 1.50 (rig) |
+| Run | 7.68 m/s asked | **Measured**: 7.68 m/s; it drops to 3.84 at a region border ([crossings.md](../../crossings.md)) | 3.06, 3.00; kept at a border |
+| Fly | 15.36 m/s asked | **Measured**: 15.36 m/s | 15.36 |
+| Jump | at least 8.4 m/s asked | **Measured**: viewer, key tapped 2.42 m (8.3 m/s up) and held 4.97 m; rig 2.66 and 6.08 m | 0.49 and 0.50 m (viewer), 0.46 (rig) |
+| Step-up | 0.45 m | **Measured**: every step from 0.2 to 0.5 m climbed (viewer and rig) | 0.2 to 0.4 climbed, 0.5 not |
+| Avatar's terminal speed | 55 (clamp) | **Measured**: 55.0 m/s falling from 400 m (rig) | 49.5 m/s at the end of the same fall (the rig's avatar) |
+| `llApplyImpulse` cap | 20000 | **Recalled** (not measured) | none |
+
+The same column of [physics-validation.md](../../physics-validation.md)'s copies of this table is to be read through this one.

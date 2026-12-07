@@ -546,13 +546,13 @@ namespace Halcyon.IntegrationTests
             Assert.That(login.LogIn(account.First, account.Last, AsViewerSends(Password)), Is.True);   // upgrades the row; `stale` is from before
             Row upgraded = ReadRow(account);
 
-            s_users.UpdateUserProfile(stale);
+            s_users.UpdateUserProfile(stale, UserProfileFields.All);
 
             Row after = ReadRow(account);
             Assert.That(after.Hash, Is.EqualTo(upgraded.Hash));
             Assert.That(after.Hash2, Is.EqualTo(upgraded.Hash2));
             WebsiteResets(account, "after the upgrade");
-            s_users.UpdateUserProfile(stale);
+            s_users.UpdateUserProfile(stale, UserProfileFields.All);
             Assert.That(login.LogIn(account.First, account.Last, AsViewerSends("after the upgrade")), Is.True);
         }
 
@@ -576,11 +576,11 @@ namespace Halcyon.IntegrationTests
 
             public bool FailPassword { get; set; }
 
-            public override bool UpdateUserProfile(UserProfileData user)
+            public override bool UpdateUserProfile(UserProfileData user, UserProfileFields fields)
             {
                 if (FailProfile)
                     throw new InvalidOperationException("the database is away");
-                return base.UpdateUserProfile(user);
+                return base.UpdateUserProfile(user, fields);
             }
 
             public override bool SetUserPassword(UUID user, string passwordHash, string passwordSalt, string passwordHash2, int passwordScheme, string passwordMarker)
@@ -610,14 +610,14 @@ namespace Halcyon.IntegrationTests
                 UserProfileData profile = s_users.GetUserByUUID(account.Id);
 
                 profile.AboutText = "only the text changes";
-                Assert.That(manager.UpdateUserProfile(profile), Is.True);
+                Assert.That(manager.UpdateUserProfile(profile, UserProfileFields.All), Is.True);
 
                 profile.GodLevel = 250;
-                Assert.That(manager.UpdateUserProfile(profile), Is.True);
+                Assert.That(manager.UpdateUserProfile(profile, UserProfileFields.All), Is.True);
                 Assert.That(s_users.GetUserByUUID(account.Id).GodLevel, Is.EqualTo(250), "the change is stored");
 
                 profile.GodLevel = 0;
-                Assert.That(manager.UpdateUserProfile(profile), Is.True);
+                Assert.That(manager.UpdateUserProfile(profile, UserProfileFields.All), Is.True);
 
                 Assert.That(recorder.Calls, Is.Empty, "no god level change revokes a token");
             }

@@ -136,8 +136,14 @@ namespace Halcyon.Region.Framework.Scenes
             if (agentItem != null)
             {
                 CachedUserInfo userInfo = CommsManager.UserService.GetUserDetails(agentId);
-                agentItem.AssetID = asset.FullID;
-                if (userInfo == null || !InventoryWriteGuard.Run(client, "Updating settings item " + itemId, () => userInfo.UpdateItem(agentItem)))
+                // Only the asset is written, onto the item as it is stored now, and only while it still holds this kind of settings.
+                if (userInfo == null || ModifyAgentItem(client, userInfo, itemId, "Updating settings item " + itemId, i =>
+                    {
+                        if ((i.Flags & 0xff) != (byte)check.Kind)
+                            return false;
+                        i.AssetID = asset.FullID;
+                        return true;
+                    }) == null)
                     return new UpdateItemResponse();
             }
             else

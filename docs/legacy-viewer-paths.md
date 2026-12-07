@@ -140,7 +140,7 @@ the retired link and remove messages, so it is removed with them.
 
 | What the handlers did | Where it is now |
 | --- | --- |
-| folder update (name, type, parent) through the folder rules | `PATCH /category/{id}` of the inventory service, the same `InventoryFolderRules` through `CheckedInventoryStorage.SaveFolder` |
+| folder update (name, type, parent) through the folder rules | `PATCH /category/{id}` of the inventory service, the same `InventoryFolderRules` through `CheckedInventoryStorage.ModifyFolder` |
 | folder removal and the purge of a folder's contents | `DELETE /category/{id}` and `DELETE /category/{id}/children`, the same remove and purge checks |
 | item removal | `DELETE /item/{id}` |
 | item update, with and without a transaction | `PATCH /item/{id}`, `InventoryItemRules.CheckUpdate`, and `hash_id` for the asset a UDP upload stored |

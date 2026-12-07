@@ -1193,7 +1193,7 @@ namespace Halcyon.IntegrationTests
             UserProfileData stale = m_data.GetUserByUUID(new UUID(account));
             await Call(HttpMethod.Delete, UserPath(account), caller);
 
-            m_data.UpdateUserProfile(stale);   // what a log-off of a resident who was online does
+            m_data.UpdateUserProfile(stale, UserProfileFields.All);   // what a log-off of a resident who was online does
 
             Assert.That(Row(account)["email"], Is.EqualTo(AccountRules.DeletedEmail(account)));
 
@@ -1201,7 +1201,7 @@ namespace Halcyon.IntegrationTests
             Guid live = await Create(caller, "Api", UniqueName(), "before@example.org");
             UserProfileData profile = m_data.GetUserByUUID(new UUID(live));
             profile.Email = "after@example.org";
-            m_data.UpdateUserProfile(profile);
+            m_data.UpdateUserProfile(profile, UserProfileFields.All);
             Assert.That(Row(live)["email"], Is.EqualTo("after@example.org"));
         }
 

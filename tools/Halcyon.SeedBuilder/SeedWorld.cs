@@ -126,8 +126,10 @@ namespace Halcyon.SeedBuilder
                     RegionBuilder.HoverText(tile.RootPart, TrenchText, 255, 220, 120);
             }
 
-            // The posts stand beside the path, north of the trench (its rim ends 3 m beyond y 138).
+            // The posts stand beside the path, north of the trench (its rim ends 3 m beyond y 138). They are markers, so they are phantom: they stand in the sweep of the crossing measurements'
+            // vehicle turns (a 1 m vehicle flying at 30.8 m clears their 31 m tops by nothing), and a vehicle that struck one after a clean crossing was counted as bounced back.
             SceneObjectGroup post = b.Add("Border post " + side, RegionBuilder.Cylinder(), new Vector3(0.6f, 0.6f, 6f), new Vector3(markerX, PathY + 18f, OnGround(6f)));
+            RegionBuilder.Phantom(post);
             RegionBuilder.Colour(post.RootPart, markerRed / 255f, markerGreen / 255f, markerBlue / 255f);
             RegionBuilder.HoverText(post.RootPart, markerText, markerRed, markerGreen, markerBlue);
         }

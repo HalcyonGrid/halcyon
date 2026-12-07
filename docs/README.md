@@ -6,7 +6,8 @@ An index of the documents in this folder, by who is reading. The [README](../REA
 
 | Document | What it is |
 | --- | --- |
-| [release-notes/10.0.0.md](release-notes/10.0.0.md) | What is in the current release, what changed, and what is known not to work |
+| [release-notes/10.0.1.md](release-notes/10.0.1.md) | The current release, a patch of 10.0: what it fixes |
+| [release-notes/10.0.0.md](release-notes/10.0.0.md) | What is in 10.0, what changed from 0.9.45, and what is known not to work |
 | [setting-up-a-grid.md](setting-up-a-grid.md) | From a MySQL server to a running grid with `halcyon-admin grid init` |
 | [upgrading.md](upgrading.md) | The step-by-step guide from 0.9.45, with every item |
 | [configuration.md](configuration.md) | Every setting |
@@ -60,4 +61,5 @@ An index of the documents in this folder, by who is reading. The [README](../REA
 | [chattel/](chattel/releasing.md) | The asset library: modernization notes and release runbook |
 | [viewer-validation.md](viewer-validation.md), [wire-comparison.md](wire-comparison.md) | Checking behaviour against a real viewer |
 | [legacy-viewer-paths.md](legacy-viewer-paths.md) | Which old viewer paths are retired and why |
+| [legacy-comparison.md](legacy-comparison.md) | Halcyon 10 measured against v0.9.45: crossings, physics, scripts |
 | [grid-features.md](grid-features.md) | The audit of which grid features Halcyon provides itself |

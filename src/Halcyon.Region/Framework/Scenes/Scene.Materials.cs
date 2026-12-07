@@ -195,8 +195,8 @@ namespace Halcyon.Region.Framework.Scenes
             if (agentItem != null)
             {
                 CachedUserInfo userInfo = CommsManager.UserService.GetUserDetails(agentId);
-                agentItem.AssetID = asset.FullID;
-                if (userInfo == null || !InventoryWriteGuard.Run(client, "Updating material item " + itemId, () => userInfo.UpdateItem(agentItem)))
+                // Only the asset is written, onto the item as it is stored now: a viewer renames or describes a new material while it uploads it.
+                if (userInfo == null || ModifyAgentItem(client, userInfo, itemId, "Updating material item " + itemId, i => { i.AssetID = asset.FullID; return true; }) == null)
                     return new UpdateItemResponse();
             }
             else

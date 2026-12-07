@@ -253,7 +253,7 @@ namespace Halcyon.Framework.Communications
             return null;
         }
 
-        public virtual bool UpdateUserProfileData(UserProfileData profile)
+        public virtual bool UpdateUserProfileData(UserProfileData profile, UserProfileFields fields)
         {
             // m_log.DebugFormat("[USERSTORAGE]: UpdateUserProfileData plugin request for {0} {1}", profile.ID, profile.Name);
             bool result = false;
@@ -262,7 +262,7 @@ namespace Halcyon.Framework.Communications
             {
                 try
                 {
-                    plugin.UpdateUserProfile(profile);
+                    plugin.UpdateUserProfile(profile, fields);
                     result = true;
                 }
                 catch (Exception e)

@@ -677,6 +677,31 @@ The gain is the time between the receipt and the load, as far as the program's w
 
 It does not start. `RegionLoaderFileSystem` reads every `*.toml` (and the older `*.xml` with no `.toml` of the same name) in the regions folder, and `LoadRegionsStartup.PostInitialize` runs `CheckRegionsForSanity` on them: for more than one region it logs `Loading more than one region per simulator is not supported`, then `Halting startup due to conflicts in region configurations`, and the process exits with code 1 (the duplicate-ID, location and port checks after it are unreachable and untested). The loop that creates the regions, and the online route's `409 too_many_regions`, are written for one region and would run several once the check goes. What a process with several regions would need that the script engine does not have today (found by reading, for Part 3 and for lifting the limit): `AsyncCommandManager` is static, and polls the HTTP and XML-RPC replies of **the first engine only** (`m_ScriptEngines[0]`), so a second region's `http_response` events would never be posted; and it offers an `http_response` to each engine in turn by local ID, which two regions can share. The code's own comment gives the physics library's thread safety as the reason for the limit, which the physics engine of 10.0 (Jolt) may no longer share. Part 3 (handing a running script over inside one process) is therefore held, as brief 109 says; and it does nothing for the dev grid or the Compose grid, which run one region to a process.
 
+## Against v0.9.45
+
+On 2026-12-04 every crossing fixture above was run on the last release of the old line, v0.9.45, and on `master` on the same machine, interleaved fixture by fixture, through the same harness: ten crossings each way per smoothness scenario, three for the platform and the targets, with the guards reporting instead of asserting (`HALCYON_CROSSING_GUARDS=report`). The crossing scripts timed themselves in chat, because v0.9.45 writes no `[CROSSING]` lines of today's form. The method, the full table and the limits are in [legacy-comparison.md](legacy-comparison.md); the harness and the raw tables are on the branch `legacy-comparison`.
+
+| What | v0.9.45 | Halcyon 10 |
+| --- | --- | --- |
+| walk, run, jump, fly, vehicles 5 to 40 m/s, a vehicle at 30 degrees, 10 attachments, the bridge, neighbours | all clean, except one 40 m/s vehicle that bounced back | all clean |
+| a running avatar at the border | **drops from 7.68 to 3.84 m/s** (the run-state bug stage 63a2 fixed) | keeps its run |
+| pop of a jump at the border (median) | 1.71 to 1.84 m | 0.15 to 0.17 m |
+| pop of a vehicle at 20 and 40 m/s (median) | 0.92 to 2.08 m | 0.58 to 1.69 m |
+| a vehicle turned by its driver in open air at 20 m/s (0 and 100 ms one way) | of 12: 3 clean, 1 bounced back, 8 stuck at the border; run again, 7 clean, 1 bounced back, 4 stuck | 12 clean, both runs |
+| a vehicle turned in open air at 40 m/s | 12 clean | 12 clean |
+| a vehicle turned at the border, 20 and 40 m/s | 24 clean; run again, 21 clean, 3 bounced back (40 m/s) | 24 clean, both runs |
+| the ride platform, alone and seated | 18 clean | 18 clean |
+| the ride platform, standing rider | 6 left behind | 4 left behind, 1 no updates, 1 clean (stage B is open) |
+| a script crossing alone or seated: globals, timer, listen, state | kept in 10 of 10 each | kept in 10 of 10 each |
+| the script's silence across the border | 0.49 to 0.57 s | 0.50 to 0.61 s |
+| a moving vehicle's longest gap between updates | 0.09 to 0.12 s (about ten updates a second) | 1.01 to 1.24 s (a known difference against the "one a second" of "The check", subject to change; inside the guard) |
+
+The time from the border to the first update of the region entered (from the viewer's updates on both, as "The check" defines it) is longer on Halcyon 10 at no added latency: an avatar walking, running, jumping or flying 1 to 35 ms on v0.9.45 against 48 to 86 ms, a vehicle 0 to 4 ms against 0 to 18 ms (medians; the platform 0 to 92 ms on both), inside the guard. Diagnosed on 2026-12-05 ([legacy-comparison.md](legacy-comparison.md), "Diagnosed"), it is mostly how it is measured:
+- **The reference moved.** Since an update the physics asks for carries the physics position (commit `0554a3470`), the viewer sees the line where it is. v0.9.45's updates carried the position the heartbeat had copied, so the viewer saw the line late, by about as much as the border check is late.
+- **The border check is a heartbeat late on both versions.** `CheckForBorderCrossing` reads the position the previous heartbeat copied from physics. It reads the physics position from 10.0.1.
+- **On Windows the heartbeat is slow on both versions.** It runs on the default 15.6 ms timer tick, a median 45 ms instead of 31. With a 1 ms timer the figure falls to 41 ms. The simulator asks for that timer from 10.0.1.
+- **The handover after detection takes about as long as v0.9.45's.**
+
 ## Known limits
 
 Found by stage 63a and still open (the run state and the fly boost, the other two findings, are in "What the first measurement found"):

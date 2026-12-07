@@ -124,6 +124,9 @@ namespace Halcyon
             // Under any circumstance other than an explicit exit the exit code should be 1.
             Environment.ExitCode = 1;
 
+            // A region paces its heartbeat, physics and packets by sleeping: on Windows, sleep to the millisecond, as on Linux, not to the 15.6 ms default tick.
+            TimerResolution.UseOneMillisecondTimer();
+
             // First line, hook the appdomain to the crash reporter
             AppDomain.CurrentDomain.UnhandledException +=
                 new UnhandledExceptionEventHandler(CurrentDomain_UnhandledException);

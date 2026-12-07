@@ -104,6 +104,7 @@ namespace Halcyon.Region.Tests.CoreModules
                 CurrentPermissions = (uint)PermissionMask.All, CreatorId = m_agent.ToString(),
             };
             m_storage.GetItem(item.ID, Arg.Any<UUID>()).Returns(item);
+            m_storage.RunsModifyItemOn(item);
             return item;
         }
 

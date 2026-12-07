@@ -89,7 +89,7 @@ namespace Halcyon.Region.Tests
             presence = new ScenePresence(mockScene, 256f, new MockClientAPI());
 
             neighbor1left0up.CommsManager.HttpServer.AddHTTPHandler("/agent/", HandleAgentStuff);
-            neighbor1left0up.CommsManager.HttpServer.AddHTTPHandler("/agent2/", HandleAgentStuff);
+            neighbor1left0up.CommsManager.HttpServer.AddHTTPHandler("/agent2/", HandleViewerWait);
             neighbor2left0up.CommsManager.HttpServer.AddHTTPHandler("/agent/", HandleAgentStuff);
             neighbor2left0up.CommsManager.HttpServer.AddHTTPHandler("/agent2/", HandleAgentStuff);
             neighbor3left0up.CommsManager.HttpServer.AddHTTPHandler("/agent/", HandleAgentStuff);
@@ -116,6 +116,24 @@ namespace Halcyon.Region.Tests
             reply["int_response_code"] = 200;
             reply["content_type"] = "text/plain";
 
+            return reply;
+        }
+
+        private ManualResetEventSlim _viewerWaitEntered;
+        private ManualResetEventSlim _viewerWaitRelease;
+
+        /// <summary>The first neighbour's wait for the viewer's connection: answers at once, or, while a test holds it, signals that it was asked, waits to be released and fails (500).</summary>
+        private Hashtable HandleViewerWait(Hashtable request)
+        {
+            ManualResetEventSlim entered = _viewerWaitEntered, release = _viewerWaitRelease;
+            if (entered == null)
+                return HandleAgentStuff(request);
+
+            entered.Set();
+            release.Wait(TimeSpan.FromSeconds(10));
+            Hashtable reply = HandleAgentStuff(request);
+            reply["str_response_string"] = "false";
+            reply["int_response_code"] = 500;
             return reply;
         }
 
@@ -231,6 +249,47 @@ namespace Halcyon.Region.Tests
             Assert.IsFalse(presence.RemotePresences.HasPresenceOnRegion(Util.RegionHandleFromLocation(997, 1000)));
 
             mockScene.EventManager.TriggerOnMakeChildAgent(presence);
+        }
+
+        /// <summary>
+        /// The presence closes while a neighbour holds the wait for the viewer's connection, and the wait then fails: the establish ends as a failure and nothing throws. The wait's
+        /// error log read the presence after the close had cleared it and threw a NullReferenceException (seen in CI as "Exception caught processing an async Task").
+        /// </summary>
+        [Test]
+        public void APresenceThatClosesDuringTheWaitForTheViewerEndsTheEstablishWithoutThrowing()
+        {
+            ulong handle = Util.RegionHandleFromLocation(999, 1000);
+            SurroundingRegionManagerTests.SendCreateRegionMessage(999, 1000, Port(0), Port(1));
+            SimpleRegionInfo neighbour = null;
+            for (int i = 0; i < 100 && neighbour == null; i++)
+            {
+                neighbour = mockScene.SurroundingRegions.GetKnownNeighborByHandle(handle);
+                if (neighbour == null)
+                    Thread.Sleep(20);
+            }
+            Assert.That(neighbour, Is.Not.Null, "the neighbour to be known");
+
+            _viewerWaitEntered = new ManualResetEventSlim();
+            _viewerWaitRelease = new ManualResetEventSlim();
+            try
+            {
+                Task<Tuple<EstablishPresenceResult, string>> establish = presence.RemotePresences.EstablishPresenceOnRegionLocked(neighbour, false, false);
+                Assert.That(_viewerWaitEntered.Wait(TimeSpan.FromSeconds(10)), Is.True, "the neighbour to be asked to wait for the viewer");
+
+                presence.RemotePresences.OnScenePresenceClosed();
+                _viewerWaitRelease.Set();
+
+                Assert.That(() => establish.Wait(TimeSpan.FromSeconds(20)), Throws.Nothing);
+                Assert.That(establish.IsCompleted, Is.True);
+                Assert.That(establish.Result.Item1, Is.Not.EqualTo(EstablishPresenceResult.Success));
+                Assert.That(presence.RemotePresences.HasPresenceOnRegion(handle), Is.False);
+            }
+            finally
+            {
+                _viewerWaitRelease.Set();
+                _viewerWaitEntered = null;
+                _viewerWaitRelease = null;
+            }
         }
 
         private const int HOME = 1000;

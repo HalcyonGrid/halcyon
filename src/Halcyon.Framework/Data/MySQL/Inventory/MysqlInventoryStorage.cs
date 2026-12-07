@@ -150,6 +150,11 @@ namespace Halcyon.Data.Inventory.MySQL
             return versions;
         }
 
+        public IReadOnlyDictionary<UUID, int> ModifyFolder(UUID folderId, Func<InventoryFolderBase, bool> change)
+        {
+            return _impl.modifyInventoryFolder(folderId, change);
+        }
+
         private static readonly IReadOnlyDictionary<UUID, int> NoVersions = new Dictionary<UUID, int>();
 
         public IReadOnlyDictionary<UUID, int> MoveFolder(InventoryFolderBase folder, UUID parentId)
@@ -276,11 +281,17 @@ namespace Halcyon.Data.Inventory.MySQL
             return _impl.updateInventoryItem(item);
         }
 
+        public IReadOnlyDictionary<UUID, int> ModifyItem(UUID itemId, Func<InventoryItemBase, bool> change)
+        {
+            return _impl.modifyInventoryItem(itemId, change);
+        }
+
         public IReadOnlyDictionary<UUID, int> MoveItem(InventoryItemBase item, InventoryFolderBase parentFolder)
         {
-            // The update raises the folder the item left and the folder it entered.
+            // Only the folder is written (it used to write the whole copy, which undid a change stored since the copy was read); the
+            // folder the item left and the folder it entered are raised.
             item.Folder = parentFolder.ID;
-            return _impl.updateInventoryItem(item);
+            return _impl.moveInventoryItem(item.ID, parentFolder.ID);
         }
 
         public UUID SendItemToTrash(InventoryItemBase item, UUID trashFolderHint)
@@ -306,27 +317,23 @@ namespace Halcyon.Data.Inventory.MySQL
 
         public void ActivateGestures(UUID userId, IEnumerable<UUID> itemIds)
         {
-            foreach (UUID id in itemIds)
-            {
-                InventoryItemBase item = _impl.getInventoryItem(id);
-                if (item != null)
-                {
-                    item.Flags |= (uint)1;
-                    _impl.updateInventoryItem(item);
-                }
-            }
+            SetGesturesActive(userId, itemIds, true);
         }
 
         public void DeactivateGestures(UUID userId, IEnumerable<UUID> itemIds)
         {
+            SetGesturesActive(userId, itemIds, false);
+        }
+
+        private void SetGesturesActive(UUID userId, IEnumerable<UUID> itemIds, bool active)
+        {
             foreach (UUID id in itemIds)
             {
-                InventoryItemBase item = _impl.getInventoryItem(id);
-                if (item != null)
-                {
-                    item.Flags &= ~(uint)1;
-                    _impl.updateInventoryItem(item);
-                }
+                // The write is conditioned on the owner and the asset type. It used to read any item by ID and write it back whole with bit 0
+                // changed: anyone could flip the flag of anyone's item (a wearable's type, a settings item's kind), and the stale copy could
+                // undo a change made in between.
+                if (!_impl.setGestureActive(userId, id, active))
+                    m_log.WarnFormat("[Inventory]: {0} asked to {1} item {2}, which is not a gesture of theirs; nothing was written", userId, active ? "activate" : "deactivate", id);
             }
         }
 

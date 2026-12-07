@@ -270,7 +270,7 @@ namespace Halcyon.Region.Communications.OGS1
             return null;
         }
 
-        public virtual bool UpdateUserProfile(UserProfileData userProfile)
+        public virtual bool UpdateUserProfile(UserProfileData userProfile, UserProfileFields fields)
         {
             m_log.Debug("[OGS1 USER SERVICES]: Asking UserServer to update profile.");
             
@@ -298,6 +298,10 @@ namespace Halcyon.Region.Communications.OGS1
             param["custom_type"] = userProfile.CustomType.ToString();
             param["partner"] = userProfile.Partner.ToString();
             param["profileURL"] = userProfile.ProfileURL;
+            // Every value is still sent, as a 10.0.0 user server applies them all; a 10.0.1 one applies and writes only the fields named here
+            // (this copy may be minutes old). A 10.0.0 user server ignores the key.
+            if (fields != UserProfileFields.All)
+                param["changed"] = fields.ToString();
 
             IList parameters = new ArrayList();
             parameters.Add(param);

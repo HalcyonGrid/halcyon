@@ -524,38 +524,6 @@ namespace Halcyon.Framework.Communications.Cache
         }
 
         /// <summary>
-        /// Handle a client request to update the inventory folder
-        /// </summary>
-        ///
-        /// If the inventory service has not yet delievered the inventory
-        /// for this user then the request will be queued.
-        ///
-        /// FIXME: We call add new inventory folder because in the data layer, we happen to use an SQL REPLACE
-        /// so this will work to rename an existing folder.  Needless to say, to rely on this is very confusing,
-        /// and needs to be changed.        
-        ///
-        /// <param name="folderID"></param>
-        /// <param name="type"></param>
-        /// <param name="name"></param>
-        /// <param name="parentID"></param>
-        public bool UpdateFolder(InventoryFolderBase baseFolder)
-        {
-            // Through the checked storage, so the folder rules apply: a type or parent that is refused is dropped
-            // and the name still changes.
-            InventoryProviders inventorySelect = ProviderRegistry.Instance.Get<InventoryProviders>();
-            try
-            {
-                inventorySelect.GetCheckedProvider().SaveFolder(m_userProfile.ID, baseFolder);
-            }
-            catch (InventoryStorageException e) when (InventoryStorageException.IsRefusal(e))
-            {
-                return false;
-            }
-
-            return true;
-        }
-
-        /// <summary>
         /// Handle an inventory folder move request from the client.
         ///
         /// If the inventory service has not yet delievered the inventory
@@ -686,14 +654,24 @@ namespace Halcyon.Framework.Communications.Cache
         }
 
         /// <summary>
-        /// Update an item in the user's inventory
+        /// Changes an item of the user's in one locked read, change and write (<see cref="ICheckedInventoryStorage.ModifyItem"/>): <paramref name="change"/>
+        /// is given the item as stored now, changes it and returns true to store it. Do the slow work (storing an asset) first and only set
+        /// the result here: the change may run more than once, and every other writer of the item waits while it runs. The item as stored,
+        /// or null when the change returned false. Throws what the store throws (a missing or foreign item, a failed write).
         /// </summary>
-        /// <param name="userID"></param>
-        /// <param name="itemInfo"></param>
-        public void UpdateItem(InventoryItemBase item)
+        public InventoryItemBase ModifyItem(UUID itemId, Func<InventoryItemBase, bool> change)
         {
             InventoryProviders selector = ProviderRegistry.Instance.Get<InventoryProviders>();
-            selector.GetProvider().SaveItem(item);
+            InventoryItemBase changed = null;
+            IReadOnlyDictionary<UUID, int> versions = selector.GetCheckedProvider().ModifyItem(m_userProfile.ID, itemId, item =>
+            {
+                changed = null;
+                if (!change(item))
+                    return false;
+                changed = item;
+                return true;
+            });
+            return versions == null ? null : changed;
         }
 
         /// <summary>
@@ -886,13 +864,6 @@ namespace Halcyon.Framework.Communications.Cache
             InventoryProviders selector = ProviderRegistry.Instance.Get<InventoryProviders>();
             ICheckedInventoryStorage provider = selector.GetCheckedProvider();
             provider.MoveItem(m_userProfile.ID, itemId, folderID);
-        }
-
-        public void ModifyAndMoveItem(InventoryItemBase item, UUID folderID)
-        {
-            InventoryProviders selector = ProviderRegistry.Instance.Get<InventoryProviders>();
-            ICheckedInventoryStorage provider = selector.GetCheckedProvider();
-            provider.ModifyAndMoveItem(m_userProfile.ID, item, folderID);
         }
     }
 

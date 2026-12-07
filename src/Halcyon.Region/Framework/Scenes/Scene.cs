@@ -3608,7 +3608,7 @@ namespace Halcyon.Region.Framework.Scenes
                     if (regionInfo != null) // home region can be away temporarily, too
                     {
                         UserProfile.HomeRegionID = regionInfo.RegionID;
-                        CommsManager.UserService.UpdateUserProfile(UserProfile);
+                        CommsManager.UserService.UpdateUserProfile(UserProfile, UserProfileFields.HomeRegionId);
                     }
                 }
                 if (regionInfo == null)
@@ -3792,7 +3792,7 @@ namespace Halcyon.Region.Framework.Scenes
                 UserProfile.HomeRegion = RegionInfo.RegionHandle;
                 UserProfile.HomeLocation = position;
                 UserProfile.HomeLookAt = lookAt;
-                CommsManager.UserService.UpdateUserProfile(UserProfile);
+                CommsManager.UserService.UpdateUserProfile(UserProfile, UserProfileFields.Home);
 
                 m_dialogModule.SendAlertToUser(remoteClient, "Home position set.", "HomePositionSet", new OSD());
 

@@ -97,7 +97,7 @@ namespace Halcyon.IntegrationTests.Viewer
             {
                 UUID group = await CreateGroup(alice);
                 await JoinThroughInvitation(alice, bob, group);
-                (Primitive box, UUID note) = await GroupObject(alice, group, deed: true, groupMask: PermissionMask.Modify | PermissionMask.Copy | PermissionMask.Move);
+                (Primitive box, UUID note) = await GroupObject(alice, group, deed: true, groupMask: PermissionMask.Modify | PermissionMask.Copy | PermissionMask.Move, member: bob);
 
                 (int status, int size) = await FetchInventoryAsset(bob.Session, group, box.ID, note, UUID.Zero, AssetType.Notecard);
                 Assert.That(status, Is.EqualTo(0), "the editor gets the notecard though the viewer was told no asset ID");
@@ -136,6 +136,7 @@ namespace Halcyon.IntegrationTests.Viewer
                 viewer.Client.Objects.SetObjectsGroup(sim, new List<uint> { box.LocalID }, group);
                 await Fresh(viewer, box.LocalID, p => p.GroupID == group, "the object set to the group");
                 viewer.Client.Objects.SetPermissions(sim, new List<uint> { box.LocalID }, PermissionWho.Group, PermissionMask.Modify | PermissionMask.Copy | PermissionMask.Move, true);
+                await Fresh(viewer, box.LocalID, p => (p.Permissions.GroupMask & PermissionMask.Modify) != 0, "the group's permissions on the object");
                 viewer.Client.Objects.DeedObject(sim, box.LocalID, group);
                 await Fresh(viewer, box.LocalID, p => p.OwnerID != alice.Id, "the object deeded to the group");
 
@@ -214,6 +215,7 @@ namespace Halcyon.IntegrationTests.Viewer
                 viewer.Client.Objects.SetObjectsGroup(sim, new List<uint> { box.LocalID }, group);
                 await Fresh(viewer, box.LocalID, p => p.GroupID == group, "the object set to the group");
                 viewer.Client.Objects.SetPermissions(sim, new List<uint> { box.LocalID }, PermissionWho.Group, PermissionMask.Modify | PermissionMask.Copy | PermissionMask.Move, true);
+                await MemberSees(bob.Session, box.LocalID, PermissionMask.Modify | PermissionMask.Copy | PermissionMask.Move, "Bob's view of the object to show the group's permissions");
                 if (deeded)
                 {
                     viewer.Client.Objects.DeedObject(sim, box.LocalID, group);
@@ -240,7 +242,7 @@ namespace Halcyon.IntegrationTests.Viewer
             {
                 UUID group = await CreateGroup(alice);
                 await JoinThroughInvitation(alice, bob, group);
-                (Primitive box, UUID note) = await GroupObject(alice, group, deed: false, groupMask: PermissionMask.Modify | PermissionMask.Copy | PermissionMask.Move);
+                (Primitive box, UUID note) = await GroupObject(alice, group, deed: false, groupMask: PermissionMask.Modify | PermissionMask.Copy | PermissionMask.Move, member: bob);
 
                 LlsdResponse ticket = await bob.Session.PostCapability("UpdateNotecardTaskInventory", new OSDMap { ["task_id"] = OSD.FromUUID(box.ID), ["item_id"] = OSD.FromUUID(note) });
                 string uploader = ((OSDMap)ticket.Body)["uploader"].AsString();

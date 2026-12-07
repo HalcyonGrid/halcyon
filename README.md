@@ -69,7 +69,7 @@ Then connect a viewer to it (Firestorm, OpenSim version): add a grid with the lo
 
 ## Run your own grid
 
-1. Read the [10.0.0 release notes](docs/release-notes/10.0.0.md) for what is in the release and what is not.
+1. Read the [10.0.0 release notes](docs/release-notes/10.0.0.md) for what is in the release and what is not, and the [10.0.1 release notes](docs/release-notes/10.0.1.md) for what the current patch fixes.
 2. Follow [docs/setting-up-a-grid.md](docs/setting-up-a-grid.md): from a MySQL server and an asset store to a running grid, with `halcyon-admin grid init`.
 3. Coming from Halcyon 0.9.x (InWorldz-era builds)? [docs/upgrading.md](docs/upgrading.md) is the step-by-step guide, and [docs/compatibility.md](docs/compatibility.md) says what operator tooling, such as a website toolkit, depends on.
 
