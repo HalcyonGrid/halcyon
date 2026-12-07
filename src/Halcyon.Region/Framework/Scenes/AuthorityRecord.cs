@@ -65,6 +65,17 @@ namespace Halcyon.Region.Framework.Scenes
             return Current(Stopwatch.GetTimestamp(), out sender);
         }
 
+        /// <summary>The epoch, the sender and the chain it belongs to, read together (0, 0 and 0 when there is none).</summary>
+        public uint Read(out ulong sender, out ulong chain)
+        {
+            lock (_lock)
+            {
+                uint epoch = Current(Stopwatch.GetTimestamp(), out sender);
+                chain = epoch == 0 ? 0 : _chain;
+                return epoch;
+            }
+        }
+
         private uint Current(long now, out ulong sender)
         {
             lock (_lock)

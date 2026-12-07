@@ -86,6 +86,18 @@ namespace Halcyon.Region.Framework.AvatarTransit
         /// </summary>
         public Scenes.CrossingTimer Timer { get; private set; }
 
+        /// <summary><see cref="System.Diagnostics.Stopwatch.GetTimestamp"/> when the avatar's physics was told to suspend (0 before); the crossing's update says how long ago that was (ADR 0045 point 2).</summary>
+        public long PhysicsSuspendedAt { get; internal set; }
+
+        /// <summary>How long the release is waited for (<see cref="Scenes.CommitRules.ReleaseWait"/>; tests set a short one).</summary>
+        internal int ReleaseTimeoutMilliseconds { get; set; } = (int)Scenes.CommitRules.ReleaseWait.TotalMilliseconds;
+
+        /// <summary>The pause between two queries after the release did not come (<see cref="Scenes.CommitRules.QueryInterval"/>; tests set a short one).</summary>
+        internal int QueryIntervalMilliseconds { get; set; } = (int)Scenes.CommitRules.QueryInterval.TotalMilliseconds;
+
+        /// <summary>How many times the region entered is asked again while it answers <c>provisional</c> (<see cref="Scenes.CommitRules.MaxProvisionalPolls"/>; tests set a small one).</summary>
+        internal int MaxProvisionalPolls { get; set; } = Scenes.CommitRules.MaxProvisionalPolls;
+
         /// <summary>Set once the neighbour has been asked to take the avatar: from then on a failure has something to undo, and is counted as rolled back.</summary>
         public bool HandoffBegun { get; internal set; }
 
@@ -155,7 +167,7 @@ namespace Halcyon.Region.Framework.AvatarTransit
         /// <returns></returns>
         internal Task WaitForRelease()
         {
-            const int RELEASE_TIMEOUT = 10000;
+            int RELEASE_TIMEOUT = ReleaseTimeoutMilliseconds;
             var task = new Task(() =>
                 {
                     if (!_releaseEvent.Wait(RELEASE_TIMEOUT))

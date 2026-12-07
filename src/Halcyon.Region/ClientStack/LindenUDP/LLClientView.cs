@@ -761,17 +761,25 @@ namespace Halcyon.Region.ClientStack.LindenUDP
         public void Kick(string message)
         {
             if (!ChildAgentStatus())
-            {
-                KickUserPacket kupack = (KickUserPacket)PacketPool.Instance.GetPacket(PacketType.KickUser);
-                kupack.UserInfo.AgentID = AgentId;
-                kupack.UserInfo.SessionID = SessionId;
-                kupack.TargetBlock.TargetIP = 0;
-                kupack.TargetBlock.TargetPort = 0;
-                kupack.UserInfo.Reason = Util.StringToBytes256(message);
-                OutPacket(kupack, ThrottleOutPacketType.Task);
-                // You must sleep here or users get no message!
-                Thread.Sleep(500);
-            }
+                SendKickUser(message);
+        }
+
+        public void KickEvenIfChild(string message)
+        {
+            SendKickUser(message);
+        }
+
+        private void SendKickUser(string message)
+        {
+            KickUserPacket kupack = (KickUserPacket)PacketPool.Instance.GetPacket(PacketType.KickUser);
+            kupack.UserInfo.AgentID = AgentId;
+            kupack.UserInfo.SessionID = SessionId;
+            kupack.TargetBlock.TargetIP = 0;
+            kupack.TargetBlock.TargetPort = 0;
+            kupack.UserInfo.Reason = Util.StringToBytes256(message);
+            OutPacket(kupack, ThrottleOutPacketType.Task);
+            // You must sleep here or users get no message!
+            Thread.Sleep(500);
         }
 
         #endregion

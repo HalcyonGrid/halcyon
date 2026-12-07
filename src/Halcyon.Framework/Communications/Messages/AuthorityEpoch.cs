@@ -13,5 +13,11 @@ namespace Halcyon.Framework.Communications.Messages
 
         /// <summary>The last segment of <c>/agent2/&lt;agent id&gt;/&lt;region handle&gt;/controls</c>: the viewer's controls forwarded to the region entered.</summary>
         public const string ControlsAction = "controls";
+
+        /// <summary>
+        /// The fourth segment of <c>DELETE</c> and <c>GET /agent2/&lt;agent id&gt;/&lt;region handle&gt;/crossing/&lt;sender handle&gt;/&lt;chain&gt;/&lt;epoch&gt;</c>: the region an avatar left cancels the crossing, or asks the region
+        /// entered what it holds of it (ADR 0045 points 6 and 7, handoff brief 63c-3). Nothing is in a body: the sender, the chain and the epoch are in the path, the key is in the headers.
+        /// </summary>
+        public const string CrossingAction = "crossing";
     }
 }

@@ -878,6 +878,10 @@ namespace Halcyon.Region.CoreModules.Agent.BotManager
         {
         }
 
+        public void KickEvenIfChild(string message)
+        {
+        }
+
         public void Start()
         {
         }

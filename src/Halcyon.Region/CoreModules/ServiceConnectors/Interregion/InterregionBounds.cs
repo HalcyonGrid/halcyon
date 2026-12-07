@@ -71,6 +71,12 @@ namespace Halcyon.Region.CoreModules.ServiceConnectors.Interregion
         public const long ControlsBytes = 1024;
 
         /// <summary>
+        /// <c>DELETE</c> and <c>GET /agent2/&lt;agent id&gt;/&lt;region handle&gt;/crossing/&lt;sender&gt;/&lt;chain&gt;/&lt;epoch&gt;</c> (handoff brief 63c-3, ADR 0045 points 6 and 7): a cancel and a query carry everything in the
+        /// path and nothing in a body. A body of more than this is refused unread as <c>413</c>.
+        /// </summary>
+        public const long CrossingBytes = 256;
+
+        /// <summary>
         /// Reads a stream handler's body, at most <paramref name="maxBytes"/>: false (and the handler answers <c>413</c>) when it declares more or turns out to have more.
         /// Called after the key is checked.
         /// </summary>

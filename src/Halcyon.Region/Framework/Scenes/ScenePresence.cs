@@ -1274,15 +1274,22 @@ namespace Halcyon.Region.Framework.Scenes
 
             if (m_requestedSitTargetID == 0)
             {
-                //interpolate
-                if (_childAgentUpdateTime != 0)
+                // A provisional avatar has been simulated since the crossing's acceptance: it takes the character's pose, and there is nothing to dead reckon (ADR 0045 point 2).
+                bool fromProvisional = TakeProvisionalCharacter(out Vector3 provisionalPos);
+                if (fromProvisional)
                 {
-                    const float MAX_CROSSING_INTERP_SECS = 3f;
-
-                    float timePassed = Math.Min((Util.GetLongTickCount() - _childAgentUpdateTime) / 1000.0f, MAX_CROSSING_INTERP_SECS);
-
-                    pos = pos + (Velocity * timePassed);
+                    pos = provisionalPos;
+                    m_characterIsProvisional = true;   // PostProcessMakeRootAgent must not add a second character
+                }
+                //interpolate
+                else if (_childAgentUpdateTime != 0)
+                {
+                    // The time the avatar was suspended in the region it left (when that region says) and this region's own time since the update (handoff brief 63c-3 item 1).
+                    ulong now = CrossingClock();
+                    float sinceReceipt = now > _childAgentUpdateTime ? (float)(now - _childAgentUpdateTime) : 0f;
+                    pos = CrossingMotion.MovedOn(pos, Velocity, m_crossingSuspendedMilliseconds, sinceReceipt);
                     _childAgentUpdateTime = 0;
+                    m_crossingSuspendedMilliseconds = 0f;
                     Util.ForceValidRegionXYZ(ref pos);  // don't let interpolation initiate a second crossing
                 }
 
@@ -1297,17 +1304,15 @@ namespace Halcyon.Region.Framework.Scenes
                     pos = emergencyPos;
                 }
 
-                float posZLimit = (float)m_scene.Heightmap[(int)pos.X, (int)pos.Y];
-                float newPosZ = posZLimit + m_avHeight / 2;
-                if (posZLimit >= (pos.Z - (m_avHeight / 2)) && !(Single.IsInfinity(newPosZ) || Single.IsNaN(newPosZ)))
-                {
-                    pos = pos.WithZ(newPosZ);
-                }
+                if (!fromProvisional)
+                    pos = LiftedAboveTerrain(pos);   // a provisional avatar was lifted when it started (BeginProvisionalRoot) and has moved since: its character is where the physics put it
 
                 SetAgentPositionInfo(null, true, pos, null, Vector3.Zero, m_velocity);
 
                 // get a new localid
                 SwapToRootAgent();
+                if (fromProvisional && PhysicsActor != null)
+                    PhysicsActor.LocalID = m_localId;   // the character was made under the child's id
                 m_isChildAgent = false;
                 if (!IsBot)
                     m_scene.CommsManager.UserService.MakeLocalUser(m_uuid);
@@ -1337,6 +1342,19 @@ namespace Halcyon.Region.Framework.Scenes
         }
 
         /// <summary>
+        /// The position of an arrival lifted onto the ground when it is inside it (the avatar's centre is half its height above the terrain): what <see cref="MakeRootAgent"/> does to a non-provisional arrival and
+        /// <see cref="BeginProvisionalRoot"/> to a provisional one, so that a crossing's character does not start under the terrain either.
+        /// </summary>
+        internal Vector3 LiftedAboveTerrain(Vector3 pos)
+        {
+            float posZLimit = (float)m_scene.Heightmap[(int)pos.X, (int)pos.Y];
+            float newPosZ = posZLimit + m_avHeight / 2;
+            if (posZLimit >= (pos.Z - (m_avHeight / 2)) && !(Single.IsInfinity(newPosZ) || Single.IsNaN(newPosZ)))
+                pos = pos.WithZ(newPosZ);
+            return pos;
+        }
+
+        /// <summary>
         /// Gets a new local ID for us to become root and informs the scene manager of the swap
         /// </summary>
         private void SwapToRootAgent()
@@ -1353,7 +1371,11 @@ namespace Halcyon.Region.Framework.Scenes
             // Now that all the presence members are updated, add the physicsActor if needed.
             if (parent == null)
             {
-                AddToPhysicalScene(isFlying);
+                // The character a provisional avatar was simulated with is the root's: a second one would be a second body
+                bool keepCharacter = m_characterIsProvisional && PhysicsActor != null;
+                m_characterIsProvisional = false;
+                if (!keepCharacter)
+                    AddToPhysicalScene(isFlying);
                 if (m_forceFly)
                 {
                     PhysicsActor.Flying = true;
@@ -1758,10 +1780,15 @@ namespace Halcyon.Region.Framework.Scenes
             if (this.AgentInRegion != AgentInRegionFlags.None)
                 return; // Duplicate parallel request? Avoid duplicate online notifications and other problems.
 
+            if (ArrivalIsRefused())
+                return; // the crossing was cancelled or timed out here: the region left has the avatar, and no second root is made
+            AfterArrivalCheck?.Invoke();
+
             // this.AgentInRegion is initialized to AgentInRegionFlags.None
             long completeMovementTimestamp = System.Diagnostics.Stopwatch.GetTimestamp();
             bool arrivedByCrossing = m_isChildAgent && (m_locomotionFlags & AgentLocomotionFlags.Crossing) != 0;
             CrossingKind arrivalKind = m_requestedSitTargetID != 0 ? CrossingKind.AvatarSeated : CrossingKind.Avatar;
+            bool refusedLate = false;
             long acceptedAt = System.Threading.Interlocked.Exchange(ref CrossingAcceptedAt, 0);
             if (arrivedByCrossing && acceptedAt != 0)
                 CrossingTimer.RecordPhase(Scene.StatsReporter?.Measurements, arrivalKind, UUID, CrossingPhase.ViewerArrival, System.Diagnostics.Stopwatch.GetElapsedTime(acceptedAt));
@@ -1778,7 +1805,19 @@ namespace Halcyon.Region.Framework.Scenes
 
                     lock (m_posInfo)
                     {
+                        // The decision is taken once more in the step that makes the root: a time-out or a cancel that ran to its end since the first look has recorded its tombstone under this lock (CancelProvisionalRoot),
+                        // so either it is seen here or the state is still there to be taken, and once this step has made the root neither can take it. The region left is told unknown for a tombstoned crossing and takes the
+                        // avatar back: no second root (ADR 0045 point 6).
+                        if (arrivedByCrossing && ArrivalIsRefused())
+                        {
+                            refusedLate = true;
+                            return;
+                        }
+
                         m_isChildAgent = false;
+                        m_arrivalWatch = null;
+                        if (arrivedByCrossing)
+                            RecordCrossingTaken();   // before anything can send the avatar on: a region left that asks later is told superseded, never unknown
                         flying = ((m_AgentControlFlags & (uint)AgentManager.ControlFlags.AGENT_CONTROL_FLY) != 0);
                         // m_log.Warn("[SCENE PRESENCE]: CompleteMovement, flying=" + flying.ToString());
 
@@ -1832,9 +1871,12 @@ namespace Halcyon.Region.Framework.Scenes
             finally
             {
                 m_log.DebugFormat("[SCENE PRESENCE]: CompleteMovement {0} ms", Environment.TickCount - completeMovementStart);
-                if (arrivedByCrossing)
-                    CrossingTimer.RecordPhase(Scene.StatsReporter?.Measurements, arrivalKind, UUID, CrossingPhase.CompleteMovement, System.Diagnostics.Stopwatch.GetElapsedTime(completeMovementTimestamp));
-                this.AgentInRegion |= AgentInRegionFlags.CompleteMovementReceived;  // just in case
+                if (!refusedLate)   // a refused arrival is as if it had not come: a retry's arrival is not taken for a duplicate
+                {
+                    if (arrivedByCrossing)
+                        CrossingTimer.RecordPhase(Scene.StatsReporter?.Measurements, arrivalKind, UUID, CrossingPhase.CompleteMovement, System.Diagnostics.Stopwatch.GetElapsedTime(completeMovementTimestamp));
+                    this.AgentInRegion |= AgentInRegionFlags.CompleteMovementReceived;  // just in case
+                }
             }
         }
 
@@ -2031,7 +2073,8 @@ namespace Halcyon.Region.Framework.Scenes
 
             bool doCullingCheck = false;
             bool update_rotation = false;
-            if (m_sceneView != null && m_sceneView.UseCulling)
+            bool provisional = m_isChildAgent;   // a provisional avatar: the movement below, and nothing that reaches a viewer or a neighbour
+            if (!provisional && m_sceneView != null && m_sceneView.UseCulling)
             {
                 if (!m_sceneView.NeedsFullSceneUpdate && (Environment.TickCount - m_lastCullCheckMS) > 0 &&
                     Vector3.DistanceSquared(agentData.CameraCenter, m_lastCameraCenter) > m_sceneView.DistanceBeforeCullingRequired * m_sceneView.DistanceBeforeCullingRequired)
@@ -2064,7 +2107,8 @@ namespace Halcyon.Region.Framework.Scenes
             if (m_DrawDistance != agentData.Far)
             {
                 m_DrawDistance = agentData.Far;
-                UpdateForDrawDistanceChange().FireAndForget(); // FireAndForget prevents exceptions from crashing the system and logs them. As opposed to awiting around for thi s to finish or never getting any of the exceptions.
+                if (!provisional)
+                    UpdateForDrawDistanceChange().FireAndForget(); // FireAndForget prevents exceptions from crashing the system and logs them. As opposed to awiting around for thi s to finish or never getting any of the exceptions.
             }
 
             if ((flags & (uint) AgentManager.ControlFlags.AGENT_CONTROL_STAND_UP) != 0)
@@ -3803,7 +3847,7 @@ namespace Halcyon.Region.Framework.Scenes
         /// <param name="followLook">A flight in mouselook with a movement key down: the forward and back keys follow the look direction, the pitch included (see <see cref="GaitTarget"/>). Never for an autopilot's control.</param>
         public void AddNewMovement(Vector3 vec, Quaternion rotation, bool followLook = false)
         {
-            if (m_isChildAgent)
+            if (m_isChildAgent && m_provisional == null)
             {
                 m_log.Debug("[SCENE PRESENCE]: AddNewMovement: child agent");
                 return;
@@ -3868,6 +3912,15 @@ namespace Halcyon.Region.Framework.Scenes
                 CheckForBorderCrossing();
                 CheckForSignificantMovement(); // sends update to the modules.
             }
+            else if (m_provisional != null)
+            {
+                // No border crossing and no parcel or module updates for an avatar the viewer has not arrived with (ADR 0045 point 2): it is kept inside the region, and removed if its viewer does not come.
+                UpdateProvisional();
+            }
+            else if (m_arrivalWatch != null)
+            {
+                UpdateArrivalWatch();   // an acknowledged crossing that runs no avatar here: the same time-out
+            }
         }
 
 #endregion
@@ -3880,6 +3933,9 @@ namespace Halcyon.Region.Framework.Scenes
         /// <param name="remoteClient"></param>
         public void SendTerseUpdateToClient(ScenePresence presence)
         {
+            if (m_isChildAgent)
+                return;   // a child's viewer is in another region, or none is attached yet (a provisional avatar): the viewers are told of the avatar from its root
+
             // If the client is inactive, it's getting its updates from another
             // server.
             if (!presence.ControllingClient.IsActive)
@@ -3980,6 +4036,9 @@ namespace Halcyon.Region.Framework.Scenes
         /// </summary>
         public void SendTerseUpdateToAllClients()
         {
+            if (m_isChildAgent)
+                return;   // the viewers are told nothing of an avatar that has no root here yet (ADR 0045 point 2)
+
             m_perfMonMS = Environment.TickCount;
 
             m_scene.Broadcast(SendTerseUpdateToClient);
@@ -4666,12 +4725,18 @@ namespace Halcyon.Region.Framework.Scenes
         }
 
         private ulong _childAgentUpdateTime = 0;
+        private float m_crossingSuspendedMilliseconds;
+
+        /// <summary>The clock (milliseconds) the time since a child agent update was received is read from; tests set a fixed one.</summary>
+        internal Func<ulong> CrossingClock = Util.GetLongTickCount;
+
         public void ChildAgentDataUpdate2(AgentData cAgentData)
         {
             if (!IsChildAgent)
                 return;
 
             _childAgentUpdateTime = cAgentData.AgentDataCreatedOn;
+            m_crossingSuspendedMilliseconds = (cAgentData.LocomotionFlags & AgentLocomotionFlags.Crossing) != 0 ? cAgentData.SuspendedMilliseconds : 0f;
             CopyFrom(cAgentData);
         }
 
@@ -5212,7 +5277,7 @@ namespace Halcyon.Region.Framework.Scenes
             float starthealth = m_health;
             uint killerObj = 0;
 
-            if (!m_invulnerable)
+            if (CanBeDamaged)
             {
                 m_health -= CalculateDamage(part);
 
@@ -5284,6 +5349,9 @@ namespace Halcyon.Region.Framework.Scenes
                 m_attachments.Clear();
             }
             
+            m_provisional = null;
+            m_arrivalWatch = null;
+            m_characterIsProvisional = false;
             RemoveFromPhysicalScene();
 
             if (!IsBot)
@@ -5479,6 +5547,21 @@ namespace Halcyon.Region.Framework.Scenes
             lock (m_attachments)
             {
                 m_attachments.Clear();
+            }
+        }
+
+        /// <summary>The given attachments, and only those, are deleted from the scene and the presence's list: the old copies a crossing left behind when the avatar has come back with its own.</summary>
+        internal void AttachmentsCrossedToNewRegion(List<SceneObjectGroup> only)
+        {
+            foreach (SceneObjectGroup gobj in only)
+            {
+                m_scene.DeleteSceneObject(gobj, true, true, true);
+            }
+
+            lock (m_attachments)
+            {
+                foreach (SceneObjectGroup gobj in only)
+                    m_attachments.Remove(gobj);
             }
         }
 

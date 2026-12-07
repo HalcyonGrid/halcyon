@@ -4822,6 +4822,26 @@ namespace Halcyon.Region.Framework.Scenes
                     return ChildAgentUpdate2Response.Ok;
                 }
 
+                bool mayRunProvisionally = (data.LocomotionFlags & AgentLocomotionFlags.Crossing) != 0 && data.AuthorityEpoch != 0 && data.SatOnGroup == UUID.Zero;
+                if (mayRunProvisionally)
+                {
+                    // A crossing the region left cancelled before its update came is refused, and a region that holds the most provisional avatars it may refuses one more: both before anything is recorded or changed (ADR 0045 points 6 and 7).
+                    // With as many forwarding windows open too the crossing is taken, unforwarded and unacknowledged as in stage 63c-2, and runs no provisional avatar: the cap holds either way.
+                    if (SP.IsCrossingCancelled(data.AuthorityChain, data.AuthorityEpoch, data.RegionHandle))
+                    {
+                        reason = "cancelled";
+                        StatsReporter?.Measurements.ProvisionalCounted(ProvisionalOutcome.RefusedAfterCancel);
+                        return ChildAgentUpdate2Response.AccessDenied;
+                    }
+                    if (!SP.IsProvisionalRoot && System.Linq.Enumerable.Count(GetScenePresences(), p => p.IsProvisionalRoot) >= ProvisionalRules.PerRegion
+                        && System.Linq.Enumerable.Count(GetScenePresences(), p => p != SP && p.HasOpenIncomingControlsWindow) < ControlsForwardingRules.WindowsPerRegion)
+                    {
+                        reason = "provisional cap";
+                        StatsReporter?.Measurements.ProvisionalCounted(ProvisionalOutcome.OverCap);
+                        return ChildAgentUpdate2Response.AccessDenied;
+                    }
+                }
+
                 if ((data.LocomotionFlags & (AgentLocomotionFlags.Crossing | AgentLocomotionFlags.Teleport)) != 0)
                 {
                     // The authority epoch (ADR 0045 point 1, handoff brief 63c-2): a crossing or teleport is taken only with an epoch higher than any this region recorded for the avatar, and is recorded with its sender.
@@ -4859,6 +4879,15 @@ namespace Halcyon.Region.Framework.Scenes
                 // Vector3 pos = GetSceneObjectPart(data.SatOnPrim).AbsolutePosition + data.SatOnPrimOffset;
 
                 reason = "authorized";
+
+                // A character of an earlier crossing is not this update's: a teleport, a crossing of today's kind and a crossing that runs no provisional avatar all end it first, before the update's position is written (the
+                // character's pose would be copied over it). Only the provisional crossing's own update (a retry with a higher epoch included) keeps it, and replaces it below.
+                if ((data.LocomotionFlags & (AgentLocomotionFlags.Crossing | AgentLocomotionFlags.Teleport)) != 0 && !(mayRunProvisionally && data.AuthorityEpochTaken))
+                {
+                    SP.CancelProvisionalRoot(ProvisionalOutcome.Cancelled);
+                    SP.StopWatchingArrival();
+                }
+
                 SP.ChildAgentDataUpdate2(data);
 
                 if ((data.LocomotionFlags & AgentLocomotionFlags.Crossing) != 0)
@@ -4872,6 +4901,19 @@ namespace Halcyon.Region.Framework.Scenes
                     }
                     else
                         SP.CloseIncomingControlsWindow();   // a crossing of today's kind: the window of an earlier crossing, if any, is not this one's
+
+                    // From the acceptance the region simulates the avatar itself (ADR 0045 point 2). Only for a crossing whose epoch was acknowledged: the region left sends a cancel or asks the state of an acknowledged crossing only,
+                    // and one that is not told would roll back as ever while a character ran here (ADR 0047 point 7).
+                    bool running = data.AuthorityEpochTaken && mayRunProvisionally && SP.BeginProvisionalRoot(data.AuthorityEpoch, data.AuthorityChain, data.RegionHandle);
+                    if (!running)
+                        SP.CancelProvisionalRoot(ProvisionalOutcome.Cancelled);   // an earlier crossing's character is not this one's
+
+                    // An acknowledged crossing that runs no avatar here (a seated one, a bot, no physics) is asked about by the region left all the same, and answered provisional until it is a root: it has the same time-out and
+                    // tombstone as one that does, so that the region left is told unknown in the end and rolls back as a 10.0.x region did (ADR 0045 point 6, review of 63c-3 round 2).
+                    if (data.AuthorityEpochTaken && !running)
+                        SP.WatchArrival(data.AuthorityEpoch, data.AuthorityChain, data.RegionHandle);
+                    else
+                        SP.StopWatchingArrival();
 
                     SP.CrossingAcceptedAt = System.Diagnostics.Stopwatch.GetTimestamp();
                     CrossingTimer.RecordPhase(StatsReporter?.Measurements, data.SatOnGroup == UUID.Zero ? CrossingKind.Avatar : CrossingKind.AvatarSeated,
@@ -4919,6 +4961,42 @@ namespace Halcyon.Region.Framework.Scenes
             return presence.AcceptForwardedControls(message, arrivedAt);
         }
 
+        /// <summary>
+        /// A cancel from the region an avatar crossed out of (ADR 0045 point 6, handoff brief 63c-3): the crossing of <paramref name="epoch"/> of <paramref name="chain"/>, which <paramref name="sender"/> sent, is taken back.
+        /// The grid key, the size and the shape of the path were checked before this is called. The sender must be a registered neighbour and, for a crossing this region holds, the region that sent it.
+        /// </summary>
+        public CrossingAnswer IncomingCrossingCancel(UUID agentId, ulong sender, ulong chain, uint epoch)
+        {
+            CrossingAnswer answer = CrossingAnswerFor(agentId, sender, chain, epoch, cancel: true);
+            StatsReporter?.Measurements.AuthorityMessageCounted(CrossingMessageKind.Cancel, ControlsDirection.Received, answer);
+            return answer;
+        }
+
+        /// <summary>The state of a crossing, asked by the region left when its release did not come (ADR 0045 point 6): <c>provisional</c>, <c>root</c> or <c>unknown</c>; the same checks as a cancel.</summary>
+        public CrossingAnswer IncomingCrossingQuery(UUID agentId, ulong sender, ulong chain, uint epoch)
+        {
+            CrossingAnswer answer = CrossingAnswerFor(agentId, sender, chain, epoch, cancel: false);
+            StatsReporter?.Measurements.AuthorityMessageCounted(CrossingMessageKind.Query, ControlsDirection.Received, answer);
+            return answer;
+        }
+
+        private CrossingAnswer CrossingAnswerFor(UUID agentId, ulong sender, ulong chain, uint epoch, bool cancel)
+        {
+            if (epoch == 0 || chain == 0 || sender == RegionInfo.RegionHandle || !IsRegisteredNeighbour(sender))
+                return CrossingAnswer.Refused;
+
+            ScenePresence presence = GetScenePresence(agentId);
+            if (presence == null)
+            {
+                // nothing is recorded for an avatar this region has no presence of; but a crossing it took, whose avatar has gone on and closed the presence here (a teleport), is remembered: never "unknown" for that
+                if (cancel)
+                    return CrossingAnswer.Nothing;
+                return TakenCrossings.Took(agentId, sender, chain, epoch) ? CrossingAnswer.Superseded : CrossingAnswer.Unknown;
+            }
+
+            return cancel ? presence.CancelCrossing(sender, chain, epoch) : presence.QueryCrossing(sender, chain, epoch);
+        }
+
         /// <summary>A neighbour this region already knows, or one the grid's record names (<see cref="RegisteredRegions"/>); a handle the grid does not know is none.</summary>
         private bool IsRegisteredNeighbour(ulong handle)
         {
@@ -4929,6 +5007,36 @@ namespace Halcyon.Region.Framework.Scenes
                 return true;
             RegisteredRegions registered = neighbours.Registered;
             return registered != null && registered.Resolve(handle, registered.Now()) != null;
+        }
+
+        /// <summary>The crossings this region took whose avatar became a root here, remembered after the avatar has gone on or its presence has closed (<see cref="CrossingAnswer.Superseded"/>).</summary>
+        internal readonly TakenCrossings TakenCrossings = new TakenCrossings();
+
+        /// <summary>Replaces how a cancel or a query of a crossing is sent (tests: the scene of a test has no module for it).</summary>
+        internal Func<CrossingMessageKind, SimpleRegionInfo, UUID, ulong, ulong, uint, System.Threading.Tasks.Task<(int Status, string Word)>> CrossingMessageSender;
+
+        /// <summary>
+        /// Sends a cancel or a query of a crossing this region began to the region entered, which has said it took the crossing's epoch, and returns what it answered: <see cref="CrossingAnswer.Unreachable"/> for no answer
+        /// that message can have. Counted by that answer (<c>halcyon.region.crossing.authority_messages</c>).
+        /// </summary>
+        internal async System.Threading.Tasks.Task<CrossingAnswer> SendCrossingMessageAsync(CrossingMessageKind kind, SimpleRegionInfo target, UUID agentId, ulong chain, uint epoch)
+        {
+            (int Status, string Word) reply = (0, null);
+            try
+            {
+                if (CrossingMessageSender != null)
+                    reply = await CrossingMessageSender(kind, target, agentId, RegionInfo.RegionHandle, chain, epoch).ConfigureAwait(false);
+                else if (m_interregionCommsOut != null)
+                    reply = await m_interregionCommsOut.SendCrossingMessage(kind, target, agentId, RegionInfo.RegionHandle, chain, epoch).ConfigureAwait(false);
+            }
+            catch (Exception ex) when (!(ex is OutOfMemoryException))
+            {
+                m_log.WarnFormat("[CROSSING]: {0} of the crossing of {1} to {2} failed ({3})", CrossingAuthorityNames.Of(kind), agentId, target.RegionHandle, ex.GetType().Name);
+            }
+
+            CrossingAnswer answer = CrossingAuthorityNames.Read(kind, reply.Status, reply.Word);
+            StatsReporter?.Measurements.AuthorityMessageCounted(kind, ControlsDirection.Sent, answer);
+            return answer;
         }
 
         /// <summary>Replaces how forwarded controls are sent (tests: the scene of a test has no module for it).</summary>

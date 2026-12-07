@@ -31,6 +31,7 @@ using System.Collections.Generic;
 using System.Collections.Specialized;
 using System.IO;
 using System.Net;
+using System.Net.Http;
 using System.Reflection;
 using System.Text;
 using log4net;
@@ -157,6 +158,7 @@ namespace Halcyon.Region.CoreModules.ServiceConnectors.Interregion
             m_aScene.CommsManager.HttpServer.AddStreamHandler(new BinaryStreamHandler("DELETE", "/object2/", DoObject2Delete));
             m_aScene.CommsManager.HttpServer.AddStreamHandler(new BinaryStreamHandler("PUT", "/agent2/", DoAgent2Put));
             m_aScene.CommsManager.HttpServer.AddStreamHandler(new BinaryStreamHandler("GET", "/agent2/", DoWaitScenePresence));
+            m_aScene.CommsManager.HttpServer.AddStreamHandler(new BinaryStreamHandler("DELETE", "/agent2/", DoAgent2Delete));
         }
 
         /// <summary>
@@ -1002,18 +1004,103 @@ namespace Halcyon.Region.CoreModules.ServiceConnectors.Interregion
             return ControlsOutcomes.WordOf(outcome);
         }
 
+        /// <summary>
+        /// <c>DELETE /agent2/&lt;agent id&gt;/&lt;region handle&gt;/crossing/&lt;sender&gt;/&lt;chain&gt;/&lt;epoch&gt;</c> (ADR 0045 point 6, handoff brief 63c-3): the region an avatar left cancels the crossing. Like the controls route, this
+        /// stream handler has no <c>HttpHandlerGuard</c>: it checks the key from the headers itself before anything else, bounds the body by <see cref="InterregionBounds.CrossingBytes"/>, and leaves the
+        /// sender (a region the grid has registered, equal to the sender recorded for that epoch) to <see cref="Scene.IncomingCrossingCancel"/>. Nothing is recorded for a call that fails a check.
+        /// </summary>
+        private string DoAgent2Delete(Stream request, string path, string param, OSHttpRequest httpRequest, OSHttpResponse httpResponse)
+        {
+            if (!Util.CheckHttpAuthorization(_gridSendKey, httpRequest.Headers))
+            {
+                m_log.WarnFormat("[REST COMMS]: /agent2/ communication from untrusted peer {0}", httpRequest.RemoteIPEndPoint.Address.ToString());
+                CountRefusedCrossingCall(CrossingMessageKind.Cancel, path);
+                httpResponse.StatusCode = 401;
+                return "Untrusted";
+            }
+
+            if (!GetParams(path, out UUID agentId, out ulong regionHandle, out string action) || !string.Equals(action, AuthorityEpoch.CrossingAction, StringComparison.Ordinal))
+            {
+                m_log.InfoFormat("[REST COMMS]: Invalid parameters for agent message {0}", path);
+                httpResponse.StatusCode = 400;
+                return "Invalid Parameters";
+            }
+
+            return DoAgent2Crossing(CrossingMessageKind.Cancel, request, path, agentId, regionHandle, httpRequest, httpResponse);
+        }
+
+        /// <summary>The cancel or the query of a crossing, once the key is checked: the bound, the path's shape, then the scene's own checks. The answer is its status and one word.</summary>
+        private string DoAgent2Crossing(CrossingMessageKind kind, Stream request, string path, UUID agentId, ulong regionHandle, OSHttpRequest httpRequest, OSHttpResponse httpResponse)
+        {
+            Scene scene = m_localBackend.GetScene(regionHandle);
+            if (scene == null)
+            {
+                httpResponse.StatusCode = 421;
+                return "Not here";
+            }
+
+            if (!InterregionBounds.TryRead(request, httpRequest, InterregionBounds.CrossingBytes, out byte[] _))
+            {
+                scene.StatsReporter?.Measurements.AuthorityMessageCounted(kind, ControlsDirection.Received, CrossingAnswer.Refused);
+                httpResponse.StatusCode = 413;
+                return "Too large";
+            }
+
+            if (!TryGetCrossingParams(path, out ulong sender, out ulong chain, out uint epoch))
+            {
+                scene.StatsReporter?.Measurements.AuthorityMessageCounted(kind, ControlsDirection.Received, CrossingAnswer.Refused);
+                httpResponse.StatusCode = 400;
+                return "Invalid Parameters";
+            }
+
+            CrossingAnswer answer;
+            try
+            {
+                answer = kind == CrossingMessageKind.Cancel ? scene.IncomingCrossingCancel(agentId, sender, chain, epoch) : scene.IncomingCrossingQuery(agentId, sender, chain, epoch);
+            }
+            catch (Exception ex) when (!(ex is OutOfMemoryException))
+            {
+                m_log.WarnFormat("[REST COMMS]: taking a crossing {0} of {1} failed ({2})", CrossingAuthorityNames.Of(kind), agentId, ex.GetType().Name);
+                httpResponse.StatusCode = 500;
+                return "Failed";
+            }
+
+            httpResponse.StatusCode = CrossingAuthorityNames.StatusOf(answer);
+            return CrossingAuthorityNames.WordOf(answer);
+        }
+
+        /// <summary>The three numbers after <c>crossing</c> in the path (sender, chain, epoch), and nothing else after them.</summary>
+        private static bool TryGetCrossingParams(string path, out ulong sender, out ulong chain, out uint epoch)
+        {
+            sender = 0;
+            chain = 0;
+            epoch = 0;
+            string[] parts = path.Trim('/').Split('/');
+            return parts.Length == 7
+                && ulong.TryParse(parts[4], System.Globalization.NumberStyles.None, System.Globalization.CultureInfo.InvariantCulture, out sender)
+                && ulong.TryParse(parts[5], System.Globalization.NumberStyles.None, System.Globalization.CultureInfo.InvariantCulture, out chain)
+                && uint.TryParse(parts[6], System.Globalization.NumberStyles.None, System.Globalization.CultureInfo.InvariantCulture, out epoch);
+        }
+
+        private void CountRefusedCrossingCall(CrossingMessageKind kind, string path)
+        {
+            if (GetParams(path, out UUID _, out ulong handle, out string action) && string.Equals(action, AuthorityEpoch.CrossingAction, StringComparison.Ordinal))
+                m_localBackend.GetScene(handle)?.StatsReporter?.Measurements.AuthorityMessageCounted(kind, ControlsDirection.Received, CrossingAnswer.Refused);
+        }
+
         private string DoWaitScenePresence(Stream request, string path, string param, OSHttpRequest httpRequest, OSHttpResponse httpResponse)
         {
             if (!Util.CheckHttpAuthorization(_gridSendKey, httpRequest.Headers))
             {
                 m_log.WarnFormat("[REST COMMS]: /agent2/ communication from untrusted peer {0}", httpRequest.RemoteIPEndPoint.Address.ToString());
+                CountRefusedCrossingCall(CrossingMessageKind.Query, path);
                 httpResponse.StatusCode = 401;
                 return "Untrusted";
             }
 
             UUID agentId;
             ulong regionHandle;
-            string action; //unused
+            string action;
 
             if (!GetParams(path, out agentId, out regionHandle, out action))
             {
@@ -1021,6 +1108,9 @@ namespace Halcyon.Region.CoreModules.ServiceConnectors.Interregion
                 httpResponse.StatusCode = 400;
                 return "Invalid Parameters";
             }
+
+            if (string.Equals(action, AuthorityEpoch.CrossingAction, StringComparison.Ordinal))
+                return DoAgent2Crossing(CrossingMessageKind.Query, request, path, agentId, regionHandle, httpRequest, httpResponse);
 
             // This is the meaning of POST object
             const int MAX_SP_WAIT = 10000;
@@ -1139,6 +1229,14 @@ namespace Halcyon.Region.CoreModules.ServiceConnectors.Interregion
                 return await m_localBackend.SendForwardedControls(regionInfo, agentId, message);
 
             return await m_regionClient.DoControlsForwardAsync(regionInfo, agentId, message);
+        }
+
+        public async Task<(int Status, string Word)> SendCrossingMessage(CrossingMessageKind kind, SimpleRegionInfo regionInfo, UUID agentId, ulong senderHandle, ulong chain, uint epoch)
+        {
+            if (m_localBackend.IsLocalRegion(regionInfo.RegionHandle))
+                return await m_localBackend.SendCrossingMessage(kind, regionInfo, agentId, senderHandle, chain, epoch);
+
+            return await m_regionClient.DoCrossingCallAsync(kind == CrossingMessageKind.Cancel ? HttpMethod.Delete : HttpMethod.Get, regionInfo, agentId, senderHandle, chain, epoch);
         }
 
         public async Task<bool> SendCloseAgentAsync(SimpleRegionInfo regionInfo, UUID id)

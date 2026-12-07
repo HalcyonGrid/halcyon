@@ -870,6 +870,12 @@ namespace Halcyon.Framework
         void Close();
         void WaitForClose();
         void Kick(string message);
+
+        /// <summary>
+        /// Ends the viewer's session through this circuit with <paramref name="message"/> (a <c>KickUser</c>), <b>whether or not the presence is a root here</b>. <see cref="Kick"/> says nothing to a child presence,
+        /// because a child's viewer is in another region; this is for a viewer that is still attached to a region that no longer simulates its avatar (a crossing that could not be finished: handoff brief 63c-3).
+        /// </summary>
+        void KickEvenIfChild(string message);
         
         /// <summary>
         /// Start processing for this client.

@@ -215,9 +215,9 @@ namespace Halcyon.Region.Tests.Metrics
             Dictionary<string, string[]> words = new Dictionary<string, string[]>
             {
                 ["halcyon.crossing.kind"] = new[] { "avatar", "avatar_seated", "object" },
-                ["halcyon.crossing.phase"] = new[] { "prepare", "child_presence", "child_update", "handoff", "finish", "receive", "viewer_arrival", "upgrade", "attachments", "complete_movement", "suspend", "flush" },
+                ["halcyon.crossing.phase"] = new[] { "prepare", "child_presence", "child_update", "handoff", "finish", "receive", "viewer_arrival", "upgrade", "attachments", "complete_movement", "suspend", "flush", "provisional" },
                 ["halcyon.outcome"] = new[] { "completed", "failed", "rolled_back", "returned_home" },
-                ["halcyon.crossing.reason"] = new[] { "none", "precheck", "presence", "denied", "unavailable", "update_failed", "queue", "timeout", "object_failed", "error" },
+                ["halcyon.crossing.reason"] = new[] { "none", "precheck", "presence", "denied", "unavailable", "update_failed", "queue", "timeout", "object_failed", "unreachable", "error" },
             };
             foreach (CollectedMeasurement<double> m in Of(phases, id).Concat(Of(duration, id)))
             {

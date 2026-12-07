@@ -187,6 +187,13 @@ namespace Halcyon.Framework.Communications.Messages
         [ProtoMember(42)]
         public ulong AuthorityChain;
 
+        /// <summary>
+        /// Optional (ADR 0045 point 2, handoff brief 63c-3; AGENTS.md rule 5: an optional field, added at the end): how long the avatar was suspended in the region it left, in milliseconds, from its physics being stopped
+        /// to this message being written. A duration, never a timestamp. A region of the previous minor does not write it and ignores it: 0 reads as none.
+        /// </summary>
+        [ProtoMember(43)]
+        public float SuspendedMilliseconds;
+
         static AgentPutMessage()
         {
             ProtoBuf.Serializer.PrepareSerializer<AgentPutMessage>();
@@ -237,7 +244,8 @@ namespace Halcyon.Framework.Communications.Messages
                 AvatarAsAPrim = data.AvatarAsAPrim,
                 AttachmentStoppedMilliseconds = StoppedNow(data.AttachmentTransitStartedTimestamps),
                 AuthorityEpoch = data.AuthorityEpoch,
-                AuthorityChain = data.AuthorityChain
+                AuthorityChain = data.AuthorityChain,
+                SuspendedMilliseconds = data.SuspendedMilliseconds
             };
 
             return message;
@@ -303,7 +311,8 @@ namespace Halcyon.Framework.Communications.Messages
                 AvatarAsAPrim = this.AvatarAsAPrim,
                 AttachmentStoppedMilliseconds = this.AttachmentStoppedMilliseconds,
                 AuthorityEpoch = this.AuthorityEpoch,
-                AuthorityChain = this.AuthorityChain
+                AuthorityChain = this.AuthorityChain,
+                SuspendedMilliseconds = this.SuspendedMilliseconds
             };
 
             return agentData;

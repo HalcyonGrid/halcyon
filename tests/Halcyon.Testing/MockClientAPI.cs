@@ -599,6 +599,15 @@ namespace Halcyon.Testing
             
         }
 
+        private string m_kickedEvenIfChild;
+        /// <summary>The message of the last <see cref="KickEvenIfChild"/> (null before one).</summary>
+        public string KickedEvenIfChildWith { get { return System.Threading.Volatile.Read(ref m_kickedEvenIfChild); } }
+
+        public void KickEvenIfChild(string message)
+        {
+            System.Threading.Volatile.Write(ref m_kickedEvenIfChild, message);
+        }
+
         public void Start()
         {
             
@@ -619,9 +628,13 @@ namespace Halcyon.Testing
 
         }
 
+        private int m_killsSent;
+        /// <summary>How many kills of one object were sent to this viewer (<see cref="SendKillObject"/>).</summary>
+        public int KillsSent { get { return System.Threading.Volatile.Read(ref m_killsSent); } }
+
         public void SendKillObject(ulong regionHandle, uint localID)
         {
-
+            System.Threading.Interlocked.Increment(ref m_killsSent);
         }
 
         public void SendKillObjects(ulong regionHandle, uint[] localIDs)
@@ -735,9 +748,13 @@ namespace Halcyon.Testing
             
         }
 
+        private int m_movedIntoRegion;
+        /// <summary>How many times the viewer was told it is in the region (<c>AgentMovementComplete</c>).</summary>
+        public int MovedIntoRegion { get { return System.Threading.Volatile.Read(ref m_movedIntoRegion); } }
+
         public void MoveAgentIntoRegion(RegionInfo regInfo, LibreMetaverse.Vector3 pos, LibreMetaverse.Vector3 look)
         {
-            
+            System.Threading.Interlocked.Increment(ref m_movedIntoRegion);
         }
 
         public void InformClientOfNeighbour(ulong neighbourHandle, System.Net.IPEndPoint neighbourExternalEndPoint)
@@ -807,7 +824,13 @@ namespace Halcyon.Testing
         public void SendAvatarTerseUpdate(ulong regionHandle, ushort timeDilation, uint localID, LibreMetaverse.Vector3 position, LibreMetaverse.Vector3 velocity, LibreMetaverse.Vector3 acceleration, LibreMetaverse.Quaternion rotation, LibreMetaverse.UUID agentid, LibreMetaverse.Vector4 collisionPlane)
         {
             LastAvatarTerseRotation = rotation;
+            System.Threading.Interlocked.Increment(ref m_avatarTerseUpdates);
         }
+
+        private int m_avatarTerseUpdates;
+
+        /// <summary>How many terse updates of an avatar this client was sent.</summary>
+        public int AvatarTerseUpdatesSent { get { return System.Threading.Volatile.Read(ref m_avatarTerseUpdates); } }
 
         public void SendCoarseLocationUpdate(List<LibreMetaverse.UUID> users, List<LibreMetaverse.Vector3> CoarseLocations)
         {

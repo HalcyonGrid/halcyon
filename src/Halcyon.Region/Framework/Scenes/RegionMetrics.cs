@@ -92,6 +92,14 @@ namespace Halcyon.Region.Framework.Scenes
         public static readonly Histogram<double> CrossingControlsDelay = Meter.CreateHistogram<double>(
             "halcyon.region.crossing.controls.delay", "s", "From the region left receiving the viewer's update to the region entered applying it, without the network between them (handoff brief 63c-2)", null, ControlsDelayBuckets);
 
+        public static readonly ObservableCounter<long> CrossingProvisional = Meter.CreateObservableCounter<long>(
+            "halcyon.region.crossing.provisional", ObserveProvisional, "{avatar}",
+            "Avatars the region simulated before their viewer arrived (handoff brief 63c-3), by what became of them, since the region started");
+
+        public static readonly ObservableCounter<long> CrossingAuthorityMessages = Meter.CreateObservableCounter<long>(
+            "halcyon.region.crossing.authority_messages", ObserveAuthorityMessages, "{message}",
+            "Cancels and epoch queries between the region an avatar left and the region it entered (handoff brief 63c-3), by kind, direction and answer, since the region started");
+
         public static readonly ObservableCounter<long> CrossingEpochRefused = Meter.CreateObservableCounter<long>(
             "halcyon.region.crossing.epoch_refused", () => Observe("halcyon.region.crossing.epoch_refused", m => m.EpochRefused), "{crossing}",
             "Crossings and teleports into this region that were refused because their authority epoch was not higher than the one held for the avatar, since the region started");
@@ -227,6 +235,28 @@ namespace Halcyon.Region.Framework.Scenes
             });
         }
 
+        private static IEnumerable<Measurement<long>> ObserveProvisional()
+        {
+            return Safe<long>("halcyon.region.crossing.provisional", () =>
+            {
+                List<Measurement<long>> measurements = new List<Measurement<long>>();
+                foreach (RegionMeasurements region in Live.Values)
+                    region.AddProvisionalMeasurements(measurements);
+                return measurements;
+            });
+        }
+
+        private static IEnumerable<Measurement<long>> ObserveAuthorityMessages()
+        {
+            return Safe<long>("halcyon.region.crossing.authority_messages", () =>
+            {
+                List<Measurement<long>> measurements = new List<Measurement<long>>();
+                foreach (RegionMeasurements region in Live.Values)
+                    region.AddAuthorityMeasurements(measurements);
+                return measurements;
+            });
+        }
+
         private static IEnumerable<Measurement<long>> ObservePackets()
         {
             return Safe<long>("halcyon.region.udp.packets", () =>
@@ -280,6 +310,11 @@ namespace Halcyon.Region.Framework.Scenes
         private long m_epochRefused;
         private readonly long[] m_controls = new long[2 * ControlsOutcomes.Count];
         private readonly TagList[] m_controlTags = new TagList[2 * ControlsOutcomes.Count];
+        private readonly long[] m_provisional = new long[Enum.GetValues(typeof(ProvisionalOutcome)).Length];
+        private readonly TagList[] m_provisionalTags = new TagList[Enum.GetValues(typeof(ProvisionalOutcome)).Length];
+        // kind (2) x direction (2) x answer
+        private readonly long[] m_authority = new long[4 * CrossingAuthorityNames.AnswerCount];
+        private readonly TagList[] m_authorityTags = new TagList[4 * CrossingAuthorityNames.AnswerCount];
 
         public RegionMeasurements(UUID regionId, string regionName)
         {
@@ -298,6 +333,18 @@ namespace Halcyon.Region.Framework.Scenes
             ReceiveTags = With("network.io.direction", "receive");
             TransmitTags = With("network.io.direction", "transmit");
             m_otherPhaseTags = With("halcyon.frame.phase", RegionMetrics.PhaseOther);
+
+            for (int outcome = 0; outcome < m_provisionalTags.Length; outcome++)
+                m_provisionalTags[outcome] = With("halcyon.provisional.outcome", CrossingAuthorityNames.Of((ProvisionalOutcome)outcome));
+            for (int kind = 0; kind < 2; kind++)
+                for (int direction = 0; direction < 2; direction++)
+                    for (int answer = 0; answer < CrossingAuthorityNames.AnswerCount; answer++)
+                    {
+                        TagList tags = With("halcyon.crossing.message", CrossingAuthorityNames.Of((CrossingMessageKind)kind));
+                        tags.Add("halcyon.controls.direction", direction == 0 ? "sent" : "received");
+                        tags.Add("halcyon.crossing.answer", CrossingAuthorityNames.Of((CrossingAnswer)answer));
+                        m_authorityTags[(kind * 2 + direction) * CrossingAuthorityNames.AnswerCount + answer] = tags;
+                    }
 
             for (int direction = 0; direction < 2; direction++)
             {
@@ -359,6 +406,38 @@ namespace Halcyon.Region.Framework.Scenes
                 long total = Interlocked.Read(ref m_controls[i]);
                 if (total != 0)
                     into.Add(new Measurement<long>(total, m_controlTags[i]));
+            }
+        }
+
+        /// <summary>What became of provisional avatars, by outcome (tests).</summary>
+        internal long ProvisionalTotal(ProvisionalOutcome outcome)
+        {
+            return Interlocked.Read(ref m_provisional[(int)outcome]);
+        }
+
+        /// <summary>Cancels and queries by kind, direction and answer (tests).</summary>
+        internal long AuthorityMessagesTotal(CrossingMessageKind kind, ControlsDirection direction, CrossingAnswer answer)
+        {
+            return Interlocked.Read(ref m_authority[((int)kind * 2 + (int)direction) * CrossingAuthorityNames.AnswerCount + (int)answer]);
+        }
+
+        internal void AddProvisionalMeasurements(List<Measurement<long>> into)
+        {
+            for (int i = 0; i < m_provisional.Length; i++)
+            {
+                long total = Interlocked.Read(ref m_provisional[i]);
+                if (total != 0)
+                    into.Add(new Measurement<long>(total, m_provisionalTags[i]));
+            }
+        }
+
+        internal void AddAuthorityMeasurements(List<Measurement<long>> into)
+        {
+            for (int i = 0; i < m_authority.Length; i++)
+            {
+                long total = Interlocked.Read(ref m_authority[i]);
+                if (total != 0)
+                    into.Add(new Measurement<long>(total, m_authorityTags[i]));
             }
         }
 
@@ -461,6 +540,10 @@ namespace Halcyon.Region.Framework.Scenes
 
         public void ControlsCounted(ControlsDirection direction, ControlsOutcome outcome) { Interlocked.Increment(ref m_controls[(int)direction * ControlsOutcomes.Count + (int)outcome]); }
         public void EpochWasRefused() { Interlocked.Increment(ref m_epochRefused); }
+
+        // The provisional root and its cancels and queries (handoff brief 63c-3): a few a crossing, one Interlocked add on a total each, published by observable counters.
+        public void ProvisionalCounted(ProvisionalOutcome outcome) { Interlocked.Increment(ref m_provisional[(int)outcome]); }
+        public void AuthorityMessageCounted(CrossingMessageKind kind, ControlsDirection direction, CrossingAnswer answer) { Interlocked.Increment(ref m_authority[((int)kind * 2 + (int)direction) * CrossingAuthorityNames.AnswerCount + (int)answer]); }
 
         /// <summary>The delay of one forwarded control that changed the keys (and of the first of a window): at most a few a crossing, so a record is fine here.</summary>
         public void RecordControlsDelay(TimeSpan delay)

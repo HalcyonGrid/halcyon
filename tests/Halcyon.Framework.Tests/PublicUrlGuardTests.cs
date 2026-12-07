@@ -73,7 +73,7 @@ namespace Halcyon.Framework.Tests
             // listener's or the region's own address (BaseHttpServer: its two address properties and the prefix it binds, "+" or the address it was given; RegionProfileData: its httpServerURI, and the legacy form a stored serverURI is compared with, which is never handed out), or (LSLSystemAPI) the XML-RPC channel a script opens, which the script's author chose.
             Dictionary<string, int> expected = new Dictionary<string, int>
             {
-                { "RegionClient.cs", 7 }, { "RegionProfileData.cs", 2 }, { "HGNetworkServersInfo.cs", 1 }, { "Util.cs", 1 }, { "RegionInfo.cs", 1 },
+                { "RegionClient.cs", 8 }, { "RegionProfileData.cs", 2 }, { "HGNetworkServersInfo.cs", 1 }, { "Util.cs", 1 }, { "RegionInfo.cs", 1 },
                 { "BaseHttpServer.cs", 3 }, { "GridClient.cs", 1 }, { "InterMessageUserServerModule.cs", 4 }, { "OGS1GridServices.cs", 1 },
                 { "FriendsModule.cs", 2 }, { "MessageTransferModule.cs", 1 }, { "WorldMapModule.cs", 1 }, { "LSLSystemAPI.cs", 1 },
             };

@@ -58,6 +58,7 @@ Halcyon.Framework.Communications.Messages.AgentPutMessage
   40 AttachmentStoppedMilliseconds List`1
   41 AuthorityEpoch UInt32
   42 AuthorityChain UInt64
+  43 SuspendedMilliseconds Single
 Halcyon.Framework.Communications.Messages.ControlsForwardMessage
   1 SenderRegion UInt64
   2 Epoch UInt32

@@ -346,6 +346,19 @@ namespace Halcyon.Region.CoreModules.ServiceConnectors.Interregion
             return System.Threading.Tasks.Task.FromResult((ControlsOutcomes.StatusOf(outcome), ControlsOutcomes.WordOf(outcome)));
         }
 
+        /// <summary>A cancel or a query for a region of this process: the scene's own answer, as the HTTP route would give it. A region that is not of this process answers 0.</summary>
+        public System.Threading.Tasks.Task<(int Status, string Word)> SendCrossingMessage(CrossingMessageKind kind, SimpleRegionInfo regionInfo, UUID agentId, ulong senderHandle, ulong chain, uint epoch)
+        {
+            Scene scene = GetScene(regionInfo.RegionHandle);
+            if (scene == null)
+                return System.Threading.Tasks.Task.FromResult((0, (string)null));
+
+            CrossingAnswer answer = kind == CrossingMessageKind.Cancel
+                ? scene.IncomingCrossingCancel(agentId, senderHandle, chain, epoch)
+                : scene.IncomingCrossingQuery(agentId, senderHandle, chain, epoch);
+            return System.Threading.Tasks.Task.FromResult((CrossingAuthorityNames.StatusOf(answer), CrossingAuthorityNames.WordOf(answer)));
+        }
+
         public ChildAgentUpdate2Response SendChildAgentUpdate2(SimpleRegionInfo regionInfo, AgentData data)
         {
             foreach (Scene s in m_sceneList)

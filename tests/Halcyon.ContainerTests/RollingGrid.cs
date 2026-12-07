@@ -254,7 +254,7 @@ namespace Halcyon.ContainerTests
         /// <summary>Runs one of the schema tool's steps (<c>db-init-core</c> or <c>db-init-rdb</c> with its command replaced) on the build's image, as the operator runs it (ADR 0047 point 1, step 1).</summary>
         public ProcessResult UpgradeSchema(string type)
         {
-            m_onBuild.Add("db-init-core");
+            m_onBuild.Add("db-init-" + type);
             WriteOverlay();
             return Compose(TimeSpan.FromMinutes(10), "run", "--rm", "--no-deps", "db-init-" + type, "--upgrade", "--type", type, "--host", "mysql", "--user", "root", "--password", "halcyon-test-root");
         }

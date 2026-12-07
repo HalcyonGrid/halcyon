@@ -524,7 +524,7 @@ namespace Halcyon.Scripting.Shared.Api.Plugins
                 if (presence.IsDeleted || presence.IsInTransit)
                     continue;
 
-                if (presence.IsChildAgent)
+                if (presence.IsChildAgent && !presence.IsProvisionalRoot)
                     keep = false;
                 toRegionPos = presence.AbsolutePosition;
 

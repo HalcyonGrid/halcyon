@@ -555,6 +555,29 @@ namespace Halcyon.Framework.Communications.Clients
             }
         }
 
+        /// <summary>
+        /// <c>DELETE</c> (the cancel) or <c>GET</c> (the query) <c>/agent2/&lt;agent id&gt;/&lt;region handle&gt;/crossing/&lt;sender handle&gt;/&lt;chain&gt;/&lt;epoch&gt;</c> to the region an avatar crossed into (ADR 0045 points 6 and 7,
+        /// handoff brief 63c-3), on the grid-key channel, through <see cref="GridKeyRequest.Pooled"/>. Returns the HTTP status and the first word of the body, or 0 for no answer. Only sent to a region that took the crossing's
+        /// epoch: a region of the previous minor reads <c>GET /agent2/</c> as a wait for a presence and answers <c>400</c> to a <c>DELETE</c> it has no route for.
+        /// </summary>
+        public async Task<(int Status, string Word)> DoCrossingCallAsync(HttpMethod method, SimpleRegionInfo regInfo, UUID agentId, ulong senderHandle, ulong chain, uint epoch)
+        {
+            ulong regionHandle = GetRegionHandle(regInfo.RegionHandle);
+            string uri = "http://" + regInfo.ExternalHostName + ":" + regInfo.HttpPort + "/agent2/" + agentId + "/" + regionHandle + "/" + AuthorityEpoch.CrossingAction + "/" + senderHandle + "/" + chain + "/" + epoch;
+
+            try
+            {
+                using (CancellationTokenSource cancel = new CancellationTokenSource(CONTROLS_TIMEOUT))
+                using (HttpRequestMessage request = GridKeyRequest.CreateMessage(method, uri, _gridSendKey))
+                using (HttpResponseMessage response = await GridKeyRequest.Pooled.SendAsync(request, HttpCompletionOption.ResponseHeadersRead, cancel.Token).ConfigureAwait(false))
+                    return ((int)response.StatusCode, await ReadWord(response, cancel.Token).ConfigureAwait(false));
+            }
+            catch (Exception)
+            {
+                return (0, null);
+            }
+        }
+
         private static async Task<string> ReadWord(HttpResponseMessage response, CancellationToken cancel)
         {
             try

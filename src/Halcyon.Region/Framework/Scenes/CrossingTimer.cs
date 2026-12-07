@@ -46,6 +46,8 @@ namespace Halcyon.Region.Framework.Scenes
         Suspend,
         /// <summary>An avatar's crossing, the second part of <see cref="Prepare"/>: the awaited <c>PauseUpdatesAndFlush</c> of the viewer's circuit, the wait for its next queue-empty callback.</summary>
         Flush,
+        /// <summary>The region entered, an avatar on foot or in flight: from accepting the crossing's update (the character starts to be simulated) to the avatar becoming a root with the viewer's <c>CompleteAgentMovement</c> (handoff brief 63c-3).</summary>
+        Provisional,
     }
 
     public enum CrossingOutcome
@@ -72,6 +74,8 @@ namespace Halcyon.Region.Framework.Scenes
         Timeout,
         ObjectFailed,
         Error,
+        /// <summary>After the hand-off the release did not come and the region entered could not be asked: the avatar stays a child here (ADR 0045 point 6).</summary>
+        Unreachable,
     }
 
     /// <summary>The fixed words that are the attribute values of the crossing instruments (docs/metrics.md).</summary>
@@ -102,6 +106,7 @@ namespace Halcyon.Region.Framework.Scenes
                 case CrossingPhase.Attachments: return "attachments";
                 case CrossingPhase.Suspend: return "suspend";
                 case CrossingPhase.Flush: return "flush";
+                case CrossingPhase.Provisional: return "provisional";
                 default: return "complete_movement";
             }
         }
@@ -130,6 +135,7 @@ namespace Halcyon.Region.Framework.Scenes
                 case CrossingReason.Queue: return "queue";
                 case CrossingReason.Timeout: return "timeout";
                 case CrossingReason.ObjectFailed: return "object_failed";
+                case CrossingReason.Unreachable: return "unreachable";
                 default: return "error";
             }
         }

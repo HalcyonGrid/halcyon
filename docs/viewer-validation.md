@@ -859,7 +859,17 @@ Automated: `JoltPrimTests.AvatarBrakes` (the braking rule, its exemptions, check
 - [ ] **The fall ladder (Second Life and Halcyon).** Run this on both grids and send the capture back: which animation plays after a fall of each height, and whether Standing Up appears. Halcyon plays Landing after a fall over about 4.9 m.
 - [ ] **Chat across a border.** Say, shout and whisper from a few metres either side of the border: the neighbour hears them (listens too); nothing crosses at a range the speech would not reach; speech type 3 is a normal say.
 
-### TLS in front of the grid (ADR 0030)
+### Brief 63c-3: no gap where nobody simulates the avatar (the provisional root, 2026-12-07)
+
+Automated: `ProvisionalRootTests`, `CrossingSuspendedTimeTests` and `CrossingCancelAndQueryTests` in the region's unit tests, and the `[Explicit]` characterisations of `CrossingSmoothnessTests` and `CrossingTargetsTests` (the latency table and the stop at the border at 0, 50, 100 and 250 ms one way: [crossings.md](crossings.md#the-provisional-root-handoff-brief-63c-3)). A headless viewer cannot see what the eye sees at a border, and cannot be far from the grid. This is the owner's check, with **Firestorm** on the test world and **the grid as far away as it can be from the viewer** (a distant machine or a network with 100 ms or more each way: the longer the one-way time, the longer the old crossing's gap and the more there is to see). The map lab's two regions, one each side of the border path, are enough. Do each both ways (east and west).
+
+- [ ] **Run over the border and stop on it.** Run (or fly) toward the border, and release the keys as the avatar reaches the line. *Good:* the avatar stops within a step or two of where it would have stopped on the same spot in the middle of a region, and does not carry on for several metres, or lurch forward and snap back. **Record** how far past where you released it stopped, in steps, on the distant grid, and whether it differs from a stop in open air.
+- [ ] **Turn at the border.** Run along the border path and turn hard as the avatar crosses (A then D, or the arrow keys). *Good:* it turns when you do, not a moment later, and does not keep its old heading for a stride. **Record** any late turn and its direction.
+- [ ] **Fly, stop and hover on it.** Fly across at full speed and let go at the border. *Good:* the avatar comes to a stop (the flight brakes) at about the same distance as in the middle of a region. **Record** a coast of more than a few metres.
+- [ ] **A crossing that is turned back.** Run at the border and press the opposite key straight away, several times, at the border. *Good:* the avatar goes back and forth over the line without ever freezing, flying off or standing doubled (an avatar that shows twice, one standing still); the viewer is never logged out. **Record** anything else.
+- [ ] **Nothing is shown twice.** Watch another avatar (a second account or a bot) standing in the neighbour region while you cross to it, from the neighbour's side. *Good:* the crossing avatar appears once, at the border, and walks on; it does not appear, vanish and appear again, and does not move before it is shown. **Record** what you see.
+
+### Brief 31: TLS in front of the grid (ADR 0030)
 
 Automated: `TlsViewerTests` (the pinned Caddy in `tls internal` mode in the layout of ADR 0030 decision 9, two host names and a route per region process; a headless viewer logs in over
 https, and the login's seed, every capability of the seed response and every URL on the event queue (the neighbour's seed, a teleport's) are https on the proxy under their prefix; inventory,

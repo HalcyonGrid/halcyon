@@ -151,6 +151,9 @@ The branch's rule "no compatibility shim for a renamed setting" ends at 10.0. **
 - **The new region left, the old region entered**: the old region ignores the epoch and the suspended time (unknown fields). The region entered says it took the epoch in a way an old leaving region ignores (a response header on the `/agent2/` answer, whose status and body stay as they are); **without that acknowledgement the leaving region does what it does today for that crossing**: no forwarding, no cancel, no epoch query, and its release time-out as today. A `404` from the forwarding, cancel or query endpoint is a neighbour that lacks it, **never "epoch unknown"** (which ADR 0045 point 6 answers with a rollback).
 - **A crossing that touches an older region ends the epoch's chain** for that avatar: the region that sent to it or received from it forgets the avatar's epoch record, and the next crossing between new regions starts a fresh epoch. Within a mixed window the protection is today's, never less.
 
+> [!NOTE]
+> **Correction 2026-12-07 (factual; the rule is unchanged):** a region of 10.0.x does not answer the new crossing calls with a `404`. It answers the forwarding `PUT /agent2/<agent>/<handle>/controls` with a `400`, because it reads the body as an agent update, and a `DELETE` with a `400`, because it has no route for it, and it reads a `GET` on the crossing path as a wait for a presence. The build therefore sends the forwarding, cancel and query calls only to a region that acknowledged the epoch, and counts a `400` or a `404` from them as no answer: never "epoch unknown". The rule above ("never less") holds as written; only the status it expects was wrong.
+
 ### 8. The schema gate at start-up (handoff brief 65 item R3)
 
 The rule R3 builds:

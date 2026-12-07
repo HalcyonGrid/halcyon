@@ -208,9 +208,9 @@ namespace Halcyon.Region.Framework.Scenes
             if (!IsFinite(update))
                 return;
 
-            if (!m_isChildAgent)
+            if (!m_isChildAgent || m_provisional != null)
             {
-                // The avatar is already root here, and the viewer's own updates have not come yet: what the avatar's own update would do.
+                // The avatar is already root here, or is run provisionally (ADR 0045 points 2 and 3), and the viewer's own updates have not come yet: what the avatar's own update would do.
                 ApplyAgentUpdate(update);
                 return;
             }

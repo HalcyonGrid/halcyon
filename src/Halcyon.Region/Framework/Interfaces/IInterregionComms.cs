@@ -75,6 +75,12 @@ namespace Halcyon.Region.Framework.Interfaces
         System.Threading.Tasks.Task<(int Status, string Word)> SendForwardedControls(SimpleRegionInfo regionInfo, UUID agentId, Halcyon.Framework.Communications.Messages.ControlsForwardMessage message);
 
         /// <summary>
+        /// A cancel or a query of a crossing to the region an avatar crossed into (ADR 0045 points 6 and 7, handoff brief 63c-3): the crossing of <paramref name="epoch"/> of <paramref name="chain"/>, which this region
+        /// (<paramref name="senderHandle"/>) sent. Only for a region that took the crossing's epoch. Returns the HTTP status and the one word of the answer, or 0 for none.
+        /// </summary>
+        System.Threading.Tasks.Task<(int Status, string Word)> SendCrossingMessage(CrossingMessageKind kind, SimpleRegionInfo regionInfo, UUID agentId, ulong senderHandle, ulong chain, uint epoch);
+
+        /// <summary>
         /// Short child agent update, mostly for position.
         /// </summary>
         /// <param name="regionHandle"></param>

@@ -446,12 +446,18 @@ namespace Halcyon.IntegrationTests.Viewer
             }
 
             /// <summary>
-            /// An estimate of how long nobody simulated the avatar, in milliseconds: from the neighbour accepting the child agent update (and the source's PUT of it, <c>child_update</c>) through the wait for the viewer's CompleteAgentMovement
-            /// (<c>viewer_arrival</c>) to the avatar being a root with physics (<c>upgrade</c>). It leaves out the small part of <c>prepare</c> after the physics is suspended, so it is a little short. NaN when a phase is missing.
+            /// How long nobody simulated the avatar, in milliseconds, since stage 63c-3: from the region left suspending its physics to the region entered starting the avatar's character at the acceptance of the crossing's update. Two durations the
+            /// regions measured with their own clocks and logged, so that no clock has to agree: the region left's suspend to its send (<c>SuspendedMilliseconds</c> of the update) and the region entered's receipt to its character. The way
+            /// the update takes between them is not in it (loopback here: the harness delays the viewer's traffic, not the regions'). Before the provisional root the column was <c>child_update + viewer_arrival + upgrade</c>, an estimate
+            /// that grew with the viewer's delay, and was labelled <c>(est.)</c>. NaN when the crossing started no provisional root (a region of the previous minor, a teleport, a seated avatar).
             /// </summary>
-            public double NotSimulatedMilliseconds { get { return PhaseMilliseconds("child_update") + PhaseMilliseconds("viewer_arrival") + PhaseMilliseconds("upgrade"); } }
+            public double NotSimulatedMilliseconds { get { return Unsimulated.Count == 0 ? double.NaN : Unsimulated.Max(); } }
+
+            /// <summary>The time nobody simulated the avatar, as each provisional root of the crossing logged it (suspended in the region left plus the region entered's own), in milliseconds.</summary>
+            public List<double> Unsimulated = new List<double>();
         }
 
+        private static readonly Regex ProvisionalLine = new Regex(@"\[CROSSING\]: (?<id>[0-9a-f-]{36}) provisional root started (?<suspended>[0-9.]+) ms after the suspend in the region left, (?<own>[0-9.]+) ms after the receipt here", RegexOptions.Compiled);
         private static readonly Regex PhaseLine = new Regex(@"\[CROSSING\]: (?<id>[0-9a-f-]{36}) (?<kind>\w+) phase (?<phase>\w+) took (?<ms>[0-9.]+) ms", RegexOptions.Compiled);
         private static readonly Regex EndLine = new Regex(@"\[CROSSING\]: (?<id>[0-9a-f-]{36}) (?<kind>\w+) (?<outcome>\w+) \((?<reason>\w+)\) after (?<ms>[0-9.]+) ms", RegexOptions.Compiled);
 
@@ -487,6 +493,12 @@ namespace Halcyon.IntegrationTests.Viewer
                     if (interpolated.Success && subjects.Length > 1)   // the line has no id (the physics actor has none yet): it is this session's, in the region logs after the session began, and only a session with a vehicle counts
                     {
                         run.Interpolations.Add((name, double.Parse(interpolated.Groups["ms"].Value, CultureInfo.InvariantCulture)));
+                        continue;
+                    }
+                    Match provisional = ProvisionalLine.Match(line);
+                    if (provisional.Success && subjects.Any(s => s.ToString() == provisional.Groups["id"].Value))
+                    {
+                        run.Unsimulated.Add(double.Parse(provisional.Groups["suspended"].Value, CultureInfo.InvariantCulture) + double.Parse(provisional.Groups["own"].Value, CultureInfo.InvariantCulture));
                         continue;
                     }
                     Match phase = PhaseLine.Match(line);
@@ -831,7 +843,7 @@ namespace Halcyon.IntegrationTests.Viewer
         internal static string Table(IEnumerable<CrossingRun> runs)
         {
             StringBuilder text = new StringBuilder();
-            text.AppendLine("| scenario | direction | runs | outcomes | pop m | dip m | speed before m/s | speed change m/s | border to first update s | longest gap in window s | out of order | duplicates | viewer_arrival ms | not simulated (est.) ms |");
+            text.AppendLine("| scenario | direction | runs | outcomes | pop m | dip m | speed before m/s | speed change m/s | border to first update s | longest gap in window s | out of order | duplicates | viewer_arrival ms | not simulated ms |");
             text.AppendLine("| --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |");
             foreach (IGrouping<(string, bool), CrossingRun> group in runs.GroupBy(r => (r.Scenario, r.East)))
             {

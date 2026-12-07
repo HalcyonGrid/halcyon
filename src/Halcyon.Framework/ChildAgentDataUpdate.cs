@@ -349,6 +349,12 @@ namespace Halcyon.Framework
         /// </summary>
         public bool AuthorityEpochTaken;
 
+        /// <summary>
+        /// Optional (ADR 0045 point 2, handoff brief 63c-3): how long the avatar was suspended in the region it left, in milliseconds, from its physics being stopped to this update being sent. A <b>duration</b> and
+        /// never a timestamp, so that no two clocks have to agree. The region entered moves the avatar on by its velocity times this and its own time since it received the update. 0 for none: an update of the previous minor.
+        /// </summary>
+        public float SuspendedMilliseconds;
+
         public virtual OSDMap Pack()
         {
             OSDMap args = new OSDMap();
