@@ -24,6 +24,52 @@ namespace Halcyon.Framework.Tests
             return bitmap;
         }
 
+        /// <summary>
+        /// A bitmap with colour under fully transparent pixels, which the colour of a pixel set through <c>SetPixel</c> cannot give on SkiaSharp 3 (it stores black under alpha 0 in an Unpremul bitmap): the
+        /// bytes are written directly. Pixel (0,0) is <c>28 d7 00 00</c>; every pixel on an even row and column is transparent with a colour of its own, the rest are translucent or opaque.
+        /// </summary>
+        private static SKBitmap PictureWithColourUnderAlphaZero(int width, int height)
+        {
+            SKBitmap bitmap = new SKBitmap(new SKImageInfo(width, height, SKColorType.Rgba8888, SKAlphaType.Unpremul));
+            Span<byte> pixels = bitmap.GetPixelSpan();
+            int rowBytes = bitmap.RowBytes;
+            for (int y = 0; y < height; y++)
+                for (int x = 0; x < width; x++)
+                {
+                    int o = y * rowBytes + x * 4;
+                    bool clear = x % 2 == 0 && y % 2 == 0;
+                    pixels[o] = (byte)(0x28 + x * 5 + y);
+                    pixels[o + 1] = (byte)(0xd7 - x * 3 + y * 2);
+                    pixels[o + 2] = (byte)(x * 7 % 256);
+                    pixels[o + 3] = clear ? (byte)0 : (byte)(x % 3 == 0 ? 255 : 100 + y);
+                }
+            pixels[0] = 0x28; pixels[1] = 0xd7; pixels[2] = 0x00; pixels[3] = 0x00;
+            return bitmap;
+        }
+
+        private static byte[] PixelBytes(SKBitmap bitmap)
+        {
+            int rowBytes = bitmap.Width * bitmap.BytesPerPixel;
+            byte[] bytes = new byte[rowBytes * bitmap.Height];
+            ReadOnlySpan<byte> span = bitmap.GetPixelSpan();
+            for (int y = 0; y < bitmap.Height; y++)
+                span.Slice(y * bitmap.RowBytes, rowBytes).CopyTo(bytes.AsSpan(y * rowBytes, rowBytes));
+            return bytes;
+        }
+
+        [Test]
+        public void ADecodedBitmapIsUnpremulAndKeepsTheColourUnderItsFullyTransparentPixels()
+        {
+            using (SKBitmap picture = PictureWithColourUnderAlphaZero(32, 32))
+            using (SKBitmap decoded = J2K.Decode(J2K.Encode(picture, true)))
+            {
+                Assert.That(decoded.AlphaType, Is.EqualTo(SKAlphaType.Unpremul));
+                Assert.That(decoded.ColorType, Is.EqualTo(SKColorType.Rgba8888));
+                Assert.That(decoded.GetPixelSpan().Slice(0, 4).ToArray(), Is.EqualTo(new byte[] { 0x28, 0xd7, 0x00, 0x00 }), "pixel (0,0): the colour a sculpt map keeps under alpha 0");
+                Assert.That(PixelBytes(decoded), Is.EqualTo(PixelBytes(picture)), "a lossless round trip is exact, every byte");
+            }
+        }
+
         private static J2KLayout Layout(byte[] file)
         {
             Assert.That(J2KLayout.TryRead(file, out J2KLayout layout), Is.True, "the main header reads");
