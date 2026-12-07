@@ -1684,6 +1684,32 @@ namespace Halcyon.Region.Framework.Scenes
                 return null;
             }
 
+            // A no-copy item is removed from the contents once it has been given: until then a take must not store the object (it still holds the item), and an object a take has claimed gives nothing away.
+            SceneObjectGroup holder = part.ParentGroup;
+            bool fenced = holder != null && (taskItem.CurrentPermissions & (uint)PermissionMask.Copy) == 0;
+            if (fenced && !holder.TryBeginNoCopyMoveOut())
+            {
+                m_log.InfoFormat("[PRIM INVENTORY]: '{0}' is being taken or returned: its no-copy item '{1}' is not given", holder.Name, taskItem.Name);
+                reason = "item";
+                return null;
+            }
+
+            try
+            {
+                return MoveFencedTaskInventoryItem(AgentId, remoteClient, folderId, part, itemId, taskItem, silent, out reason);
+            }
+            finally
+            {
+                if (fenced)
+                    holder.EndNoCopyMoveOut();
+            }
+        }
+
+        private InventoryItemBase MoveFencedTaskInventoryItem(UUID AgentId, IClientAPI remoteClient, UUID folderId, SceneObjectPart part, UUID itemId, TaskInventoryItem taskItem,
+            bool silent, out string reason)
+        {
+            reason = "";
+
             // Normally either the taskItem must be copyable (copy operation), or the enclosing object must be modifyable (move operation).
             // But SL allows *moves* but not *deletes* in this case, and IW has creators depending on this in no-mod boxed deliverables.
             // See commit f5e488ba572cc0cd2ca22c01068a166bc8dcfabf now reverted.
@@ -1805,6 +1831,28 @@ namespace Halcyon.Region.Framework.Scenes
         /// <param name="part"></param>
         /// <param name="itemId"></param>
         public void MoveTaskInventoryItem(UUID destId, SceneObjectPart part, UUID itemId)
+        {
+            TaskInventoryItem item = part.Inventory.GetInventoryItem(itemId);
+            SceneObjectGroup holder = part.ParentGroup;
+            bool fenced = item != null && holder != null && (item.CurrentPermissions & (uint)PermissionMask.Copy) == 0;
+            if (fenced && !holder.TryBeginNoCopyMoveOut())
+            {
+                m_log.InfoFormat("[PRIM INVENTORY]: '{0}' is being taken or returned: its no-copy item '{1}' is not given", holder.Name, item.Name);
+                return;
+            }
+
+            try
+            {
+                MoveFencedTaskInventoryItem(destId, part, itemId);
+            }
+            finally
+            {
+                if (fenced)
+                    holder.EndNoCopyMoveOut();
+            }
+        }
+
+        private void MoveFencedTaskInventoryItem(UUID destId, SceneObjectPart part, UUID itemId)
         {
             TaskInventoryItem srcTaskItem = part.Inventory.GetInventoryItem(itemId);
 
@@ -4337,6 +4385,32 @@ namespace Halcyon.Region.Framework.Scenes
         public virtual IEnumerable<SceneObjectGroup> RezObject(
             SceneObjectPart sourcePart, TaskInventoryItem item, bool rezAtRoot,
             Vector3 pos, Quaternion rot, Vector3 vel, int? param, out string reason, RezExtras extras = null)
+        {
+            // A no-copy item leaves the contents when the rez has worked (below). From the start of the rez to that removal a take must not store the object, which still holds the item, and a
+            // take that has already claimed the object means the item must not leave: the move out is counted on the object for as long as it takes, and refused when the object is claimed.
+            SceneObjectGroup holder = sourcePart?.ParentGroup;
+            bool fenced = item != null && holder != null && !Permissions.BypassPermissions() && (item.CurrentPermissions & (uint)PermissionMask.Copy) != (uint)PermissionMask.Copy;
+            if (fenced && !holder.TryBeginNoCopyMoveOut())
+            {
+                m_log.InfoFormat("[SCENE]: '{0}' is being taken or returned: its no-copy item '{1}' is not rezzed", holder.Name, item.Name);
+                reason = "item";
+                return null;
+            }
+
+            try
+            {
+                return RezObjectFromContents(sourcePart, item, rezAtRoot, pos, rot, vel, param, out reason, extras);
+            }
+            finally
+            {
+                if (fenced)
+                    holder.EndNoCopyMoveOut();
+            }
+        }
+
+        private IEnumerable<SceneObjectGroup> RezObjectFromContents(
+            SceneObjectPart sourcePart, TaskInventoryItem item, bool rezAtRoot,
+            Vector3 pos, Quaternion rot, Vector3 vel, int? param, out string reason, RezExtras extras)
         {
             // Rez object
             if (item != null)
