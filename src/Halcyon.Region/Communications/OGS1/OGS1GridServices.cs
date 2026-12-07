@@ -54,7 +54,7 @@ namespace Halcyon.Region.Communications.OGS1
         private LocalBackEndServices m_localBackend = new LocalBackEndServices();
 
         /// <summary>The grid server's answers about regions asked for by handle: bounded in size and age, and a grid that cannot be asked is never recorded (<see cref="RemoteRegionInfoCache"/>).</summary>
-        private readonly RemoteRegionInfoCache m_remoteRegionInfoCache = new RemoteRegionInfoCache();
+        private readonly RemoteRegionInfoCache m_remoteRegionInfoCache;
         private Dictionary<string, string> m_queuedGridSettings = new Dictionary<string, string>();
         private List<RegionInfo> m_regionsOnInstance = new List<RegionInfo>();
 
@@ -86,8 +86,14 @@ namespace Halcyon.Region.Communications.OGS1
         /// </summary>
         /// <param name="servers_info"></param>
         /// <param name="httpServe"></param>
-        public OGS1GridServices(NetworkServersInfo servers_info, BaseHttpServer httpServe)
+        public OGS1GridServices(NetworkServersInfo servers_info, BaseHttpServer httpServe) : this(servers_info, httpServe, null)
         {
+        }
+
+        /// <summary>For tests: the clock of the lookup cache (milliseconds), so that an address can be made old.</summary>
+        internal OGS1GridServices(NetworkServersInfo servers_info, BaseHttpServer httpServe, Func<long> cacheClockMilliseconds)
+        {
+            m_remoteRegionInfoCache = cacheClockMilliseconds == null ? new RemoteRegionInfoCache() : new RemoteRegionInfoCache(cacheClockMilliseconds);
             serversInfo = servers_info;
             httpServer = httpServe;
 
@@ -307,6 +313,10 @@ namespace Halcyon.Region.Communications.OGS1
         {
             List<SimpleRegionInfo> neighbours = new List<SimpleRegionInfo>();
 
+            // a grid server's error gives no answer (it gave an empty one through the exception before the fault was read)
+            if (respData == null)
+                return neighbours;
+
             foreach (ArrayList neighboursList in respData.Values)
             {
                 foreach (Hashtable neighbourData in neighboursList)
@@ -352,6 +362,10 @@ namespace Halcyon.Region.Communications.OGS1
         public bool HasNeighbour(uint x, uint y, uint nx, uint ny)
         {
             Hashtable respData = MapBlockQuery((int)x - 1, (int)y - 1, (int)x + 1, (int)y + 1);
+
+            // a grid server's error gives no answer (it gave an empty one through the exception before the fault was read)
+            if (respData == null)
+                return false;
 
             foreach (ArrayList neighboursList in respData.Values)
             {
@@ -514,6 +528,24 @@ namespace Halcyon.Region.Communications.OGS1
             return regionInfo;
         }
 
+        /// <summary>How long an address the grid server gave is believed against a refused call: sooner than this, a refusal is the region being down, not it having moved.</summary>
+        public static readonly TimeSpan RefusalDoubtsAddressAfter = TimeSpan.FromSeconds(5);
+
+        public void ForgetRegionAddress(ulong regionHandle)
+        {
+            m_remoteRegionInfoCache.Remove(regionHandle);
+        }
+
+        public void ForgetRegionAddressUnlessItIs(ulong regionHandle, string externalHostName, uint httpPort)
+        {
+            m_remoteRegionInfoCache.RemoveIfNot(regionHandle, externalHostName, httpPort);
+        }
+
+        public bool ForgetRefusedRegionAddress(ulong regionHandle, string externalHostName, uint httpPort)
+        {
+            return m_remoteRegionInfoCache.RemoveIfRefused(regionHandle, externalHostName, httpPort, RefusalDoubtsAddressAfter);
+        }
+
         /// <summary>
         /// Get information about a neighbouring region
         /// </summary>
@@ -596,9 +628,20 @@ namespace Halcyon.Region.Communications.OGS1
                 maxY = temp;
             }
 
-            Hashtable respData = MapBlockQuery(minX, minY, maxX, maxY);
+            return ReadMapBlocks(MapBlockQuery(minX, minY, maxX, maxY));
+        }
 
+        /// <summary>
+        /// The map blocks of a <c>map_block</c> answer. <c>access</c> (the maturity rating) is an integer from a grid server of 10.0.2 and later; a grid server before that sent it as a byte, which the
+        /// XML-RPC writer emits as an empty value that is read back as nothing, and that is read here as 0, as it always was (no exception).
+        /// </summary>
+        internal static List<MapBlockData> ReadMapBlocks(Hashtable respData)
+        {
             List<MapBlockData> neighbours = new List<MapBlockData>();
+
+            // none at all when the grid server answered with an error (it was an empty answer before: the fault could not be read)
+            if (respData == null)
+                return neighbours;
 
             foreach (ArrayList a in respData.Values)
             {
@@ -645,6 +688,14 @@ namespace Halcyon.Region.Communications.OGS1
                 string methodName = "map_block";
                 XmlRpcRequest req = new XmlRpcRequest(methodName, parameters);
                 XmlRpcResponse resp = req.Send(Util.XmlRpcRequestURI(serversInfo.GridURL, methodName), 10000);
+
+                // A fault's value is a struct that is not a Hashtable (a Dictionary): it is read as a fault, before any cast.
+                if (resp.IsFault)
+                {
+                    m_log.ErrorFormat("[OGS1 GRID SERVICES]: Got an error while contacting GridServer: {0}", resp.FaultString);
+                    return null;
+                }
+
                 Hashtable respData = (Hashtable)resp.Value;
                 if (respData != null && respData.Contains("faultCode"))
                 {
@@ -993,6 +1044,13 @@ namespace Halcyon.Region.Communications.OGS1
                 string methodName = "search_for_region_by_name";
                 XmlRpcRequest request = new XmlRpcRequest(methodName, parameters);
                 XmlRpcResponse resp = request.Send(Util.XmlRpcRequestURI(serversInfo.GridURL, methodName), 10000);
+
+                // A fault's value is a struct that is not a Hashtable (a Dictionary): it is read as a fault, before any cast.
+                if (resp.IsFault)
+                {
+                    m_log.WarnFormat("[OGS1 GRID SERVICES]: Got an error while contacting GridServer: {0}", resp.FaultString);
+                    return null;
+                }
 
                 Hashtable respData = (Hashtable) resp.Value;
                 if (respData != null && respData.Contains("faultCode"))

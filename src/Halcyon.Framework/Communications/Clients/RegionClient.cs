@@ -57,8 +57,35 @@ namespace Halcyon.Framework.Communications.Clients
             _gridSendKey = gridSendKey;
         }
 
+        /// <summary>
+        /// Whether a call failed before a single byte of it reached a region: the connection was refused, or the host or the network could not be reached, or the name did not resolve. That is what a region that moved
+        /// to another process or port looks like from a neighbour that still has its old address, and it is the only failure that says "nothing is at this address" (a timeout, an error status or an answer of
+        /// "false" might be any number of things, and an answer of "no" from a region at that address is an answer). A call that failed this way delivered nothing, so repeating it cannot do anything twice.
+        /// </summary>
+        public static bool IsRegionNotAtAddress(Exception ex)
+        {
+            for (int depth = 0; ex != null && depth < 8; depth++, ex = ex.InnerException)
+            {
+                if (ex is System.Net.Sockets.SocketException socket)
+                {
+                    return socket.SocketErrorCode == System.Net.Sockets.SocketError.ConnectionRefused
+                        || socket.SocketErrorCode == System.Net.Sockets.SocketError.HostUnreachable
+                        || socket.SocketErrorCode == System.Net.Sockets.SocketError.NetworkUnreachable
+                        || socket.SocketErrorCode == System.Net.Sockets.SocketError.HostNotFound;
+                }
+            }
+            return false;
+        }
+
         public bool DoCreateChildAgentCall(RegionInfo region, AgentCircuitData aCircuit, string authKey, out string reason)
         {
+            return DoCreateChildAgentCall(region, aCircuit, authKey, out reason, out _);
+        }
+
+        /// <param name="refused">The call failed before anything reached a region (<see cref="IsRegionNotAtAddress"/>).</param>
+        public bool DoCreateChildAgentCall(RegionInfo region, AgentCircuitData aCircuit, string authKey, out string reason, out bool refused)
+        {
+            refused = false;
             // Eventually, we want to use a caps url instead of the agentID
             string uri = "http://" + region.ExternalHostName + ":" + region.HttpPort + "/agent/" + aCircuit.AgentID + "/";
             //Console.WriteLine("   >>> DoCreateChildAgentCall <<< " + uri);
@@ -112,10 +139,10 @@ namespace Halcyon.Framework.Communications.Clients
                 os.Close();
                 //m_log.InfoFormat("[REST COMMS]: Posted CreateChildAgent request to remote sim {0}", uri);
             }
-            //catch (WebException ex)
-            catch
+            catch (Exception ex)
             {
                 //m_log.InfoFormat("[REST COMMS]: Bad send on ChildAgentUpdate {0}", ex.Message);
+                refused = IsRegionNotAtAddress(ex);
                 reason = "cannot contact remote region";
                 return false;
             }
@@ -164,6 +191,8 @@ namespace Halcyon.Framework.Communications.Clients
             }
             catch (WebException ex)
             {
+                // the connection is made when the request is sent, so a refused one surfaces here
+                refused = IsRegionNotAtAddress(ex);
                 m_log.InfoFormat("[REST COMMS]: exception on reply of DoCreateChildAgentCall {0}", ex.Message);
                 reason = "web exception";
                 return false;
@@ -284,6 +313,13 @@ namespace Halcyon.Framework.Communications.Clients
 
         public bool DoChildAgentUpdateCall(RegionInfo region, IAgentData cAgentData)
         {
+            return DoChildAgentUpdateCall(region, cAgentData, out _);
+        }
+
+        /// <param name="refused">The call failed before anything reached a region (<see cref="IsRegionNotAtAddress"/>).</param>
+        public bool DoChildAgentUpdateCall(RegionInfo region, IAgentData cAgentData, out bool refused)
+        {
+            refused = false;
             // Eventually, we want to use a caps url instead of the agentID
             string uri = "http://" + region.ExternalHostName + ":" + region.HttpPort + "/agent/" + cAgentData.AgentID + "/";
             //Console.WriteLine("   >>> DoChildAgentUpdateCall <<< " + uri);
@@ -333,9 +369,10 @@ namespace Halcyon.Framework.Communications.Clients
                 os.Close();
                 //m_log.InfoFormat("[REST COMMS]: Posted ChildAgentUpdate request to remote sim {0}", uri);
             }
-            catch (WebException)
+            catch (WebException ex)
             {
                 // Normal case of network error connecting to a region (e.g. a down one)
+                refused = IsRegionNotAtAddress(ex);
                 return false;
             }
             catch (Exception ex)
@@ -364,6 +401,8 @@ namespace Halcyon.Framework.Communications.Clients
             }
             catch (Exception ex)
             {
+                // the connection is made when the request is sent, so a refused one surfaces here
+                refused = IsRegionNotAtAddress(ex);
                 m_log.InfoFormat("[REST COMMS]: exception on reply of ChildAgentUpdate {0}", ex.Message);
             }
             return false;
@@ -496,6 +535,13 @@ namespace Halcyon.Framework.Communications.Clients
 
         public bool DoCloseAgentCall(RegionInfo region, UUID id)
         {
+            return DoCloseAgentCall(region, id, out _);
+        }
+
+        /// <param name="refused">The call failed before anything reached a region (<see cref="IsRegionNotAtAddress"/>).</param>
+        public bool DoCloseAgentCall(RegionInfo region, UUID id, out bool refused)
+        {
+            refused = false;
             string uri = region.InsecurePublicHTTPServerURI + "/agent/" + id + "/" + region.RegionHandle.ToString() + "/";
 
             HttpWebRequest request = GridKeyRequest.Create(uri, _gridSendKey);
@@ -520,6 +566,7 @@ namespace Halcyon.Framework.Communications.Clients
             }
             catch (WebException ex)
             {
+                refused = IsRegionNotAtAddress(ex);
                 m_log.InfoFormat("[REST COMMS]: exception on reply of agent delete {0}", ex.Message);
             }
 
@@ -575,6 +622,14 @@ namespace Halcyon.Framework.Communications.Clients
         public CreateObject2Ret DoCreateObject2Call(RegionInfo region, UUID sogId, byte[] sogBytes, bool allowScriptCrossing,
             Vector3 pos, bool isAttachment, long nonceID, List<UUID> avatars, double? suspendedMilliseconds = null)
         {
+            return DoCreateObject2Call(region, sogId, sogBytes, allowScriptCrossing, pos, isAttachment, nonceID, avatars, out _, suspendedMilliseconds);
+        }
+
+        /// <param name="refused">The call failed before anything reached a region (<see cref="IsRegionNotAtAddress"/>).</param>
+        public CreateObject2Ret DoCreateObject2Call(RegionInfo region, UUID sogId, byte[] sogBytes, bool allowScriptCrossing,
+            Vector3 pos, bool isAttachment, long nonceID, List<UUID> avatars, out bool refused, double? suspendedMilliseconds = null)
+        {
+            refused = false;
             ulong regionHandle = GetRegionHandle(region.RegionHandle);
             string uri = "http://" + region.ExternalHostName + ":" + region.HttpPort + "/object2/" + sogId + "/" + regionHandle.ToString() + "/";
 
@@ -611,6 +666,7 @@ namespace Halcyon.Framework.Communications.Clients
             }
             catch (Exception e)
             {
+                refused = IsRegionNotAtAddress(e);
                 m_log.InfoFormat("[REST COMMS]: DoCreateObject2 call failed {0}", e);
                 return CreateObject2Ret.Error;
             }
@@ -654,6 +710,7 @@ namespace Halcyon.Framework.Communications.Clients
             }
             catch (WebException ex)
             {
+                refused = IsRegionNotAtAddress(ex);   // the connection is made when the request is sent, so a refused one surfaces here
                 m_log.InfoFormat("[REST COMMS]: exception on reply of DoCreateObject2 {0} Sz {1}", ex, objectCreateRequest.ContentLength);
                 HttpWebResponse response = (HttpWebResponse)ex.Response;
                 if (response != null)

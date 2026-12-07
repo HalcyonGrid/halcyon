@@ -242,6 +242,25 @@ namespace Halcyon.GridServer.Tests
             Assert.That(blocks.Single(b => (string)b["name"] == "Plain").ContainsKey("public_uri"), Is.False);
         }
 
+        [TestCase(0, 13)]
+        [TestCase(1, 21)]
+        [TestCase(2, 42)]
+        public void TheMapBlockAccessIsAnIntegerOnTheWireNotAnEmptyValue(int maturity, int expectedAccess)
+        {
+            // access is the region's maturity rating. It was a byte, which the XML-RPC writer emits as an empty value, so a region read 0 for every map block.
+            RegionProfileData region = Region(1001, "Next", null);
+            region.maturity = (uint)maturity;
+            m_data.Regions[region.regionHandle] = region;
+            XmlRpcResponse answer = m_module.XmlRpcMapBlockMethod(Request("map_block", new Hashtable { ["xmin"] = 1000, ["ymin"] = 1000, ["xmax"] = 1003, ["ymax"] = 1000 }), new IPEndPoint(IPAddress.Loopback, 5555));
+
+            // what a region receives: the answer written and read again
+            Hashtable reply = (Hashtable)XmlRpcWire.DeserializeResponse(XmlRpcWire.Serialize(answer)).Value;
+            Hashtable block = ((ArrayList)reply["sim-profiles"]).Cast<Hashtable>().Single();
+
+            Assert.That(block["access"], Is.EqualTo(expectedAccess));
+            Assert.That(block["access"], Is.TypeOf<int>());
+        }
+
         [Test]
         public void TheRegionSearchCarriesThePublicUriOfEachRegionThatHasOne()
         {
