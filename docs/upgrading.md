@@ -33,6 +33,10 @@ The **interface version** a region and the grid server compare when the region r
    It applies the numbered scripts the database has not had, records each one, and is safe to repeat ([database.md](database.md#upgrading-a-database) has the list).
 3. **Read the items below** for the release you are going to, then start the grid servers and the regions.
 
+## Upgrading from 10.0.1 to 10.0.2
+
+A patch: replace the binaries or the container images, in any order and one process at a time if you like; 10.0.0, 10.0.1 and 10.0.2 run together. There is no database upgrade (`hc-database --upgrade` finds nothing to do) and no setting is added, renamed or removed. What it fixes is in the [10.0.2 release notes](release-notes/10.0.2.md). After a region is moved to another simulator process, its neighbours no longer need a restart to find it at its new address.
+
 ## Upgrading from 10.0.0 to 10.0.1
 
 A patch: replace the binaries or the container images, in any order and one process at a time if you like; 10.0.0 and 10.0.1 run together. There is no database upgrade (`hc-database --upgrade` finds nothing to do) and no setting is added, renamed or removed. What it fixes is in the [10.0.1 release notes](release-notes/10.0.1.md).

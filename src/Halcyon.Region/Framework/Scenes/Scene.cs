@@ -2958,6 +2958,15 @@ namespace Halcyon.Region.Framework.Scenes
         {
             bool success = false;
 
+            // An object that a take, a return or a delete has claimed is on its way into an inventory (or gone): sending it to another region as well would leave it in two places.
+            // An attachment is claimed for a moment each time it is worn and crosses with its avatar all the same.
+            if (!isAttachment && grp.IsBeingDerezzed)
+            {
+                m_log.WarnFormat("[CROSSING]: object {0} is being taken or returned and does not cross.", grp.UUID);
+                grp.ForcePositionInRegion();
+                return false;
+            }
+
             if (newRegionHandle != 0)
             {
                 bool wasPersisted = grp.IsPersisted;

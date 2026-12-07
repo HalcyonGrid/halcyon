@@ -27,6 +27,7 @@
 
 using System;
 using System.Collections.Generic;
+using System.Linq;
 using System.Reflection;
 using LibreMetaverse;
 using LibreMetaverse.Packets;
@@ -854,13 +855,42 @@ namespace Halcyon.Region.Framework.Scenes
                 return;
             }
 
+            // The wear is a claim on the object, as a take is: a take that hid the object (or is still storing it) refuses the wear, and a take that comes while the object is being worn is refused,
+            // so that a no-copy object is never worn and stored as a take at once.
+            if (group.IsDeletedOrClaimed || !group.TryClaim())
+            {
+                m_log.WarnFormat("[SCENE] Not attaching object {0} for {1}: it is being taken, returned or worn.", group.UUID, remoteClient.AgentId);
+                return;
+            }
+
+            bool attached;
+            try
+            {
+                attached = AttachClaimedGroup(remoteClient, group, AttachmentPt, appendMode, silent, flags);
+            }
+            finally
+            {
+                group.ReleaseClaim();
+            }
+
+            if (attached && (flags & AttachFlags.DontFireOnAttach) == 0)
+            {
+                //this needs to be called here as well because attaching greated a brand new prim
+                m_parentScene.EventManager.TriggerOnAttachObject(remoteClient.AgentId, group.LocalId);
+            }
+        }
+
+        /// <summary>The wear itself, run by <see cref="AttachObject(IClientAPI, uint, uint, bool, bool, AttachFlags)"/> while it holds the group's claim.</summary>
+        /// <returns>true when the object is worn</returns>
+        private bool AttachClaimedGroup(IClientAPI remoteClient, SceneObjectGroup group, uint AttachmentPt, bool appendMode, bool silent, AttachFlags flags)
+        {
             bool isTainted = false;
             if ((flags & (AttachFlags.FromInWorld | AttachFlags.FromCrossing)) != 0) //if this object is from in-world, we need to prep it first
             {
                 bool fromCrossing = (flags & AttachFlags.FromCrossing) == AttachFlags.FromCrossing;
                 if (!group.PrepareForRezAsAttachment(AttachmentPt, out isTainted, fromCrossing))
                 {
-                    return;
+                    return false;
                 }
 
                 // Taint the map tile if qualifying.
@@ -884,7 +914,7 @@ namespace Halcyon.Region.Framework.Scenes
             {
                 m_log.WarnFormat("[SCENE]: AttachmentPoint still ZERO and about to attach! PrepareForRezAsAttachment not called?");
                 // In some cases, it's very bad to continue. Something completely invalid has happened, fundamental assumptions are wrong. This should have been taken care of by the callers, so fail attach.
-                return;
+                return false;
             }
 
             // Now that we know which AttachmentPt, free up all objects on that attachment point except 'group'.
@@ -920,11 +950,7 @@ namespace Halcyon.Region.Framework.Scenes
             if (!silent)
                 group.SendFullUpdateToAllClientsImmediate(false);
 
-            if ((flags & AttachFlags.DontFireOnAttach) == 0)
-            {
-                //this needs to be called here as well because attaching greated a brand new prim
-                m_parentScene.EventManager.TriggerOnAttachObject(remoteClient.AgentId, group.LocalId);
-            }
+            return true;
         }
 
         protected internal ScenePresence CreateAndAddChildScenePresence(IClientAPI client, AvatarAppearance appearance)
@@ -2110,6 +2136,14 @@ namespace Halcyon.Region.Framework.Scenes
                     return;
                 }
 
+                // An object that is being taken (the take holds this transaction's prims until it has hidden and claimed them) or is gone is not linked into, and does not give its parts to a link:
+                // the copy the take stores was made without them.
+                if (parentGroup.IsDeletedOrClaimed || newChildPrimIds.Any(id => GetGroupByPrim(id)?.IsDeletedOrClaimed == true))
+                {
+                    client.SendAlertMessage("Cannot link objects while one of them is being taken or returned.");
+                    return;
+                }
+
                 List<SceneObjectGroup> childGroups = new List<SceneObjectGroup>();
 
                 // We do this in reverse to get the link order of the prims correct
@@ -2199,6 +2233,13 @@ namespace Halcyon.Region.Framework.Scenes
 
             using (SceneTransaction transaction = _transactionMgr.BeginTransaction(allAffectedIds))
             {
+                // A part delinked from an object that is being taken would be in the copy the take stores and in the scene.
+                if (affectedGroups.Any(g => g.IsDeletedOrClaimed))
+                {
+                    remoteClient.SendAlertMessage("Cannot unlink objects while one of them is being taken or returned.");
+                    return;
+                }
+
                 foreach (SceneObjectPart child in childParts)
                 {
                     // Unlink all child parts from their groups

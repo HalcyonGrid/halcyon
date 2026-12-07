@@ -138,6 +138,12 @@ namespace Halcyon.Region.Framework.Interfaces
         void AddInventoryItem(TaskInventoryItem item, bool allowedDrop, bool fireEvents);
 
         /// <summary>
+        /// <see cref="AddInventoryItem"/>, and says whether the item is in the inventory: false when it was refused (the object is being taken or is gone, or there is no free name for it) and nothing changed.
+        /// A caller that removes a no-copy item from where it came from because this worked must not when it did not.
+        /// </summary>
+        bool TryAddInventoryItem(TaskInventoryItem item, bool allowedDrop, bool fireEvents);
+
+        /// <summary>
         /// Add an item to this entity's inventory.  If an item with the same name already exists, it is replaced.
         /// If replaceArgs is null, it's a remove, otherwise it's a replace (remove plus add).
         /// </summary>

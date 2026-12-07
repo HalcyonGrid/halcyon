@@ -1684,6 +1684,33 @@ namespace Halcyon.Region.Framework.Scenes
                 return null;
             }
 
+            // A no-copy item is removed from the contents once it has been given: until then a take must not store the object (it still holds the item), and an object a take has claimed gives nothing away.
+            SceneObjectGroup holder = part.ParentGroup;
+            bool fenced = holder != null && (taskItem.CurrentPermissions & (uint)PermissionMask.Copy) == 0;
+            string refusal = string.Empty;
+            if (fenced && !holder.TryBeginNoCopyMoveOut(out refusal))
+            {
+                m_log.InfoFormat("[PRIM INVENTORY]: object {0} ({1}): its no-copy item {2} is not given", holder.UUID, refusal, taskItem.ItemID);
+                reason = "item";
+                return null;
+            }
+
+            try
+            {
+                return MoveFencedTaskInventoryItem(AgentId, remoteClient, folderId, part, itemId, taskItem, silent, out reason);
+            }
+            finally
+            {
+                if (fenced)
+                    holder.EndNoCopyMoveOut();
+            }
+        }
+
+        private InventoryItemBase MoveFencedTaskInventoryItem(UUID AgentId, IClientAPI remoteClient, UUID folderId, SceneObjectPart part, UUID itemId, TaskInventoryItem taskItem,
+            bool silent, out string reason)
+        {
+            reason = "";
+
             // Normally either the taskItem must be copyable (copy operation), or the enclosing object must be modifyable (move operation).
             // But SL allows *moves* but not *deletes* in this case, and IW has creators depending on this in no-mod boxed deliverables.
             // See commit f5e488ba572cc0cd2ca22c01068a166bc8dcfabf now reverted.
@@ -1806,6 +1833,29 @@ namespace Halcyon.Region.Framework.Scenes
         /// <param name="itemId"></param>
         public void MoveTaskInventoryItem(UUID destId, SceneObjectPart part, UUID itemId)
         {
+            TaskInventoryItem item = part.Inventory.GetInventoryItem(itemId);
+            SceneObjectGroup holder = part.ParentGroup;
+            bool fenced = item != null && holder != null && (item.CurrentPermissions & (uint)PermissionMask.Copy) == 0;
+            string refusal = string.Empty;
+            if (fenced && !holder.TryBeginNoCopyMoveOut(out refusal))
+            {
+                m_log.InfoFormat("[PRIM INVENTORY]: object {0} ({1}): its no-copy item {2} is not given", holder.UUID, refusal, item.ItemID);
+                return;
+            }
+
+            try
+            {
+                MoveFencedTaskInventoryItem(destId, part, itemId);
+            }
+            finally
+            {
+                if (fenced)
+                    holder.EndNoCopyMoveOut();
+            }
+        }
+
+        private void MoveFencedTaskInventoryItem(UUID destId, SceneObjectPart part, UUID itemId)
+        {
             TaskInventoryItem srcTaskItem = part.Inventory.GetInventoryItem(itemId);
 
             if (srcTaskItem == null)
@@ -1890,7 +1940,9 @@ namespace Halcyon.Region.Framework.Scenes
             destTaskItem.InvType = srcTaskItem.InvType;
             destTaskItem.Type = srcTaskItem.Type;
 
-            destPart.Inventory.AddInventoryItem(destTaskItem, part.OwnerID != destPart.OwnerID, true);
+            // A receiver that refused the item (it is being taken, or has no free name for it) leaves the item where it was: a no-copy item is removed only once it is somewhere else.
+            if (!destPart.Inventory.TryAddInventoryItem(destTaskItem, part.OwnerID != destPart.OwnerID, true))
+                return;
 
             if ((srcTaskItem.CurrentPermissions & (uint)PermissionMask.Copy) == 0)
                 part.Inventory.RemoveInventoryItem(itemId);
@@ -2055,7 +2107,13 @@ namespace Halcyon.Region.Framework.Scenes
                                     return;
                                 }
 
-                                part.ParentGroup.AddInventoryItem(remoteClient, primLocalID, item, copyID, fromLibrary);
+                                if (!part.ParentGroup.AddInventoryItem(remoteClient, primLocalID, item, copyID, fromLibrary))
+                                {
+                                    // The object is being taken or returned (or has no such prim): the item stays in the agent's inventory, and a viewer that showed it moved is told it did not.
+                                    InformClientOfInvChange(remoteClient, item);
+                                    return;
+                                }
+
                                 m_log.InfoFormat(
                                     "[PRIM INVENTORY]: Update with item {0} requested of prim {1} for {2}",
                                     item.Name, primLocalID, remoteClient.Name);
@@ -2152,7 +2210,12 @@ namespace Halcyon.Region.Framework.Scenes
                             if (!Permissions.CanEditObjectInventory(part.ParentGroup.UUID, remoteClient.AgentId))
                                 return;
 
-                            part.ParentGroup.AddInventoryItem(remoteClient, localID, item, copyID, fromLibrary);
+                            if (!part.ParentGroup.AddInventoryItem(remoteClient, localID, item, copyID, fromLibrary))
+                            {
+                                InformClientOfInvChange(remoteClient, item);   // the object is being taken or returned: the script stays where it was
+                                return;
+                            }
+
                             part.Inventory.CreateScriptInstance(copyID, 0, ScriptStartFlags.None, DefaultScriptEngine, 0, null);
 
                             part.GetProperties(remoteClient);
@@ -2248,7 +2311,9 @@ namespace Halcyon.Region.Framework.Scenes
                 taskItem.PermsMask = 0;
                 taskItem.AssetID = asset.FullID;
 
-                part.Inventory.AddInventoryItem(taskItem, false, true);
+                if (!part.Inventory.TryAddInventoryItem(taskItem, false, true))
+                    return;     // the object is being taken or returned: no script is made in it
+
                 part.GetProperties(remoteClient);
 
                 part.Inventory.CreateScriptInstance(taskItem, 0, ScriptStartFlags.None, DefaultScriptEngine, 0, null);
@@ -2543,8 +2608,8 @@ namespace Halcyon.Region.Framework.Scenes
 
             //List for collecting found prims
             List<SceneObjectGroup> groupsToDerez = new List<SceneObjectGroup>();
-            bool abort = false;
             bool reportErrorForNoGroupsReturned = true;
+            bool handedOff = false;     // once the groups are handed to the deleter, it owns the claims
 
             using (SceneTransaction transaction = SceneGraph.BeginPrimTransaction(objectParts))
             {
@@ -2571,7 +2636,6 @@ namespace Halcyon.Region.Framework.Scenes
                                 if (!this.AddToListIfDerezOk(intendedResult, grp, groupsToDerez))
                                 {
                                     //could not derez
-                                    abort = true;
                                     remoteClient.SendBlueBoxMessage(UUID.Zero, String.Empty, "Could not take/remove '" + grp.Name + "', operation aborted.");
                                     return count;
                                 }
@@ -2618,6 +2682,7 @@ namespace Halcyon.Region.Framework.Scenes
                     //if we got here, we can start completing the requested action
                     ForceBulkSceneObjectBackup(groupsToDerez);
 
+                    handedOff = true;
                     if (intendedResult == DeRezActionResult.Both || intendedResult == DeRezActionResult.Take)
                     {
                         m_asyncSceneObjectDeleter.DeleteToInventory(
@@ -2633,12 +2698,13 @@ namespace Halcyon.Region.Framework.Scenes
                 }
                 finally
                 {
-                    if (abort)
+                    // A refusal, a missing permission or a failure before the hand-off leaves no group claimed (only the groups this call claimed are in the list, and only
+                    // a take that deletes claims them).
+                    if (!handedOff && (intendedResult == DeRezActionResult.Both || intendedResult == DeRezActionResult.Delete))
                     {
-                        //clean up the derezzed flag 
                         foreach (var group in groupsToDerez)
                         {
-                            group.IsBeingDerezzed = false;
+                            group.ReleaseClaim();
                         }
                     }
                 }
@@ -2652,13 +2718,10 @@ namespace Halcyon.Region.Framework.Scenes
             //protect against a return on the same object happing multiple times
             if (intendedResult == DeRezActionResult.Both || intendedResult == DeRezActionResult.Delete)
             {
-                if (grp.IsBeingDerezzed)
+                // The claim is taken under the group's lock: two takes at once, or a take while a no-copy item is being moved out of the contents, or while the object crosses a border, cannot both go on.
+                if (!grp.TryClaim())
                 {
                     return false;
-                }
-                else
-                {
-                    grp.IsBeingDerezzed = true;
                 }
             }
 
@@ -4325,6 +4388,33 @@ namespace Halcyon.Region.Framework.Scenes
             SceneObjectPart sourcePart, TaskInventoryItem item, bool rezAtRoot,
             Vector3 pos, Quaternion rot, Vector3 vel, int? param, out string reason, RezExtras extras = null)
         {
+            // A no-copy item leaves the contents when the rez has worked (below). From the start of the rez to that removal a take must not store the object, which still holds the item, and a
+            // take that has already claimed the object means the item must not leave: the move out is counted on the object for as long as it takes, and refused when the object is claimed.
+            SceneObjectGroup holder = sourcePart?.ParentGroup;
+            bool fenced = item != null && holder != null && !Permissions.BypassPermissions() && (item.CurrentPermissions & (uint)PermissionMask.Copy) != (uint)PermissionMask.Copy;
+            string refusal = string.Empty;
+            if (fenced && !holder.TryBeginNoCopyMoveOut(out refusal))
+            {
+                m_log.InfoFormat("[SCENE]: object {0} ({1}): its no-copy item {2} is not rezzed", holder.UUID, refusal, item.ItemID);
+                reason = "item";
+                return null;
+            }
+
+            try
+            {
+                return RezObjectFromContents(sourcePart, item, rezAtRoot, pos, rot, vel, param, out reason, extras);
+            }
+            finally
+            {
+                if (fenced)
+                    holder.EndNoCopyMoveOut();
+            }
+        }
+
+        private IEnumerable<SceneObjectGroup> RezObjectFromContents(
+            SceneObjectPart sourcePart, TaskInventoryItem item, bool rezAtRoot,
+            Vector3 pos, Quaternion rot, Vector3 vel, int? param, out string reason, RezExtras extras)
+        {
             // Rez object
             if (item != null)
             {
@@ -4492,41 +4582,78 @@ namespace Halcyon.Region.Framework.Scenes
             if (group == null || group.IsDeleted || group.IsAttachment || group.InTransit)
                 return false;
 
-            byte[] bytes;
+            // The holder's item is rewritten and must not be stored by a take in the middle of it (a take that has claimed the holder refuses this, and is refused until this is done). The object is claimed as a
+            // take claims it, for the whole of the store: what is stored, what the item's permissions are folded from, and what is then deleted are the one object, and a take (or a second derez) of it
+            // at the same time is refused, as is a script of its own that would remove an item from it, add one, or wear it.
+            SceneObjectGroup holderGroup = holder.ParentGroup;
+            if (holderGroup == group)
+                return false;   // an object does not derez itself into its own contents (and would wait for its own count)
+
+            if (holderGroup != null && !holderGroup.TryBeginNoCopyMoveOut())
+                return false;
+
             try
             {
-                bytes = this.DoSerializeSingleGroup(group, SerializationFlags.None);
+                if (!group.TryClaim())
+                    return false;
+
+                bool deleted = false;
+                try
+                {
+                    // The permissions the object has before it is written, and again after: the stored asset holds what the object held in between, and the item may never have more than the object had at either end.
+                    ItemPermissionBlock foldedBefore = group.GetNewItemPermissions(item.OwnerID);
+
+                    byte[] bytes;
+                    try
+                    {
+                        bytes = this.DoSerializeSingleGroup(group, SerializationFlags.None);
+                    }
+                    catch (Exception e)
+                    {
+                        m_log.ErrorFormat("[SCENE]: could not serialize object {0} to return it to its rezzer's inventory: {1}", group.UUID, e.GetType().Name);
+                        return false;
+                    }
+
+                    AssetBase asset = CreateAsset(item.Name, item.Description ?? string.Empty, (sbyte)AssetType.Object, bytes);
+                    try
+                    {
+                        CommsManager.AssetCache.AddAsset(asset, AssetRequestInfo.InternalRequest());
+                    }
+                    catch (Exception e)   // any failure of the store (an asset server's, a disk's, a time out) is the same refusal: the object stays and the item is as it was
+                    {
+                        m_log.ErrorFormat("[SCENE]: could not store the asset of object {0} returned to its rezzer's inventory: {1}", group.UUID, e.GetType().Name);
+                        return false;
+                    }
+
+                    ItemPermissionBlock foldedAfter = group.GetNewItemPermissions(item.OwnerID);
+
+                    if (!holder.Inventory.UpdateTaskInventoryItemAsset(holder.UUID, itemId, asset.FullID))
+                        return false;
+
+                    // The item now holds an object with whatever it holds now: its permissions are what a take of that object writes (the folded permissions of the parts and the contents), and never more than the
+                    // item had. A derez only ever takes permissions away: a no-transfer item or prim put into the object since the rez, or a next-owner restriction, can never be washed out by it.
+                    const uint permissionBits = (uint)(PermissionMask.All | PermissionMask.Export);
+                    uint foldedBase = foldedBefore.BasePermissions & foldedAfter.BasePermissions;
+                    uint foldedCurrent = foldedBefore.CurrentPermissions & foldedAfter.CurrentPermissions;
+                    uint foldedNext = foldedBefore.NextPermissions & foldedAfter.NextPermissions;
+                    item.BasePermissions = (item.BasePermissions & ~permissionBits) | (item.BasePermissions & foldedBase & permissionBits);
+                    item.CurrentPermissions = (item.CurrentPermissions & ~permissionBits) | (item.CurrentPermissions & foldedCurrent & permissionBits);
+                    item.NextPermissions = (item.NextPermissions & ~permissionBits) | (item.NextPermissions & foldedNext & permissionBits);
+
+                    deleted = true;     // from here the claim goes with the object, as a take's does
+                    DeleteSceneObject(group, false);
+                    return true;
+                }
+                finally
+                {
+                    if (!deleted)
+                        group.ReleaseClaim();
+                }
             }
-            catch (Exception e)
+            finally
             {
-                m_log.ErrorFormat("[SCENE]: could not serialize object {0} to return it to its rezzer's inventory: {1}", group.UUID, e.GetType().Name);
-                return false;
+                holderGroup?.EndNoCopyMoveOut();
             }
-
-            AssetBase asset = CreateAsset(item.Name, item.Description ?? string.Empty, (sbyte)AssetType.Object, bytes);
-            try
-            {
-                CommsManager.AssetCache.AddAsset(asset, AssetRequestInfo.InternalRequest());
-            }
-            catch (Exception e)   // any failure of the store (an asset server's, a disk's, a time out) is the same refusal: the object stays and the item is as it was
-            {
-                m_log.ErrorFormat("[SCENE]: could not store the asset of object {0} returned to its rezzer's inventory: {1}", group.UUID, e.GetType().Name);
-                return false;
-            }
-
-            if (!holder.Inventory.UpdateTaskInventoryItemAsset(holder.UUID, itemId, asset.FullID))
-                return false;
-
-            // The item now holds an object with whatever it holds now: its permissions are what a take of that object writes (the folded permissions of the parts and the contents), and never more than the
-            // item had. A derez only ever takes permissions away: a no-transfer item or prim put into the object since the rez, or a next-owner restriction, can never be washed out by it.
-            ItemPermissionBlock folded = group.GetNewItemPermissions(item.OwnerID);
-            const uint permissionBits = (uint)(PermissionMask.All | PermissionMask.Export);
-            item.BasePermissions = (item.BasePermissions & ~permissionBits) | (item.BasePermissions & folded.BasePermissions & permissionBits);
-            item.CurrentPermissions = (item.CurrentPermissions & ~permissionBits) | (item.CurrentPermissions & folded.CurrentPermissions & permissionBits);
-            item.NextPermissions = (item.NextPermissions & ~permissionBits) | (item.NextPermissions & folded.NextPermissions & permissionBits);
-
-            DeleteSceneObject(group, false);
-            return true;
         }
 
         public virtual SceneObjectGroup RezPrim(SceneObjectPart sourcePart, SceneObjectPart newPart, int param, out string reason)
