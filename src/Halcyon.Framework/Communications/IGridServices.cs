@@ -86,10 +86,16 @@ namespace Halcyon.Framework.Communications
         void ForgetRegionAddress(ulong regionHandle);
 
         /// <summary>
-        /// A call to the address last given for this region was refused (the connection, not an answer). The address is dropped, unless it was learned from the grid server only a moment ago.
+        /// The region is known to be at this address (a heartbeat from a neighbour known there): a remembered address that is another one is dropped, and this one is kept.
         /// </summary>
-        /// <returns>Whether an address was dropped: the next <see cref="RequestNeighbourInfo(ulong)"/> asks the grid server again.</returns>
-        bool ForgetRefusedRegionAddress(ulong regionHandle);
+        void ForgetRegionAddressUnlessItIs(ulong regionHandle, string externalHostName, uint httpPort);
+
+        /// <summary>
+        /// A call to this address of the region was refused (the connection, not an answer). The remembered address is dropped if it is this one and was learned from the grid server at least a few seconds ago;
+        /// a remembered address that is another one (another call replaced it) or a fresh one is kept.
+        /// </summary>
+        /// <returns>Whether an address was dropped. Whatever it is, the caller asks <see cref="RequestNeighbourInfo(ulong)"/> next and repeats its call if the address it gives is another one.</returns>
+        bool ForgetRefusedRegionAddress(ulong regionHandle, string externalHostName, uint httpPort);
         RegionInfo RequestNeighbourInfo(UUID regionID);
         RegionInfo RequestNeighbourInfo(string name);
 

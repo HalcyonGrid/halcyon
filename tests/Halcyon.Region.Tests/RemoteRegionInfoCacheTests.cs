@@ -110,19 +110,39 @@ namespace Halcyon.Region.Tests
             Assert.That(_cache.FindByName("Region 1"), Is.Null, "the name no longer finds the old address either");
         }
 
-        [Test]
-        public void ARefusalDropsAnAddressOnlyOnceTheGridGaveItAWhileAgo()
+        private static RegionInfo At(uint x, string host, uint port)
         {
-            _cache.SetFound(1, Region(1));
+            RegionInfo r = Region(x);
+            r.ExternalHostName = host;
+            r.HttpPort = port;
+            return r;
+        }
+
+        [Test]
+        public void ARefusalDropsTheRefusedAddressOnlyOnceTheGridGaveItAWhileAgo()
+        {
+            _cache.SetFound(1, At(1, "old.example", 9000));
 
             _now += 4_000;
-            Assert.That(_cache.RemoveIfOlderThan(1, TimeSpan.FromSeconds(5)), Is.False, "learned four seconds ago: a refusal is the region being down");
+            Assert.That(_cache.RemoveIfRefused(1, "old.example", 9000, TimeSpan.FromSeconds(5)), Is.False, "learned four seconds ago: a refusal is the region being down");
             Assert.That(_cache.TryGet(1, out _), Is.EqualTo(RemoteRegionInfoCache.Answer.Found));
 
             _now += 2_000;
-            Assert.That(_cache.RemoveIfOlderThan(1, TimeSpan.FromSeconds(5)), Is.True);
+            Assert.That(_cache.RemoveIfRefused(1, "OLD.example", 9000, TimeSpan.FromSeconds(5)), Is.True, "the host compares without regard to case");
             Assert.That(_cache.TryGet(1, out _), Is.EqualTo(RemoteRegionInfoCache.Answer.Unknown));
-            Assert.That(_cache.RemoveIfOlderThan(1, TimeSpan.FromSeconds(5)), Is.False, "nothing left");
+            Assert.That(_cache.RemoveIfRefused(1, "old.example", 9000, TimeSpan.FromSeconds(5)), Is.False, "nothing left");
+        }
+
+        [Test]
+        public void ARefusalNeverDropsAnAddressThatIsNotTheOneRefused()
+        {
+            _cache.SetFound(1, At(1, "new.example", 9001));
+            _now += 60_000;
+
+            Assert.That(_cache.RemoveIfRefused(1, "old.example", 9000, TimeSpan.FromSeconds(5)), Is.False, "another call already moved the cache to the new address");
+            Assert.That(_cache.RemoveIfRefused(1, "new.example", 9000, TimeSpan.FromSeconds(5)), Is.False, "the same host on another port is another address");
+            Assert.That(_cache.TryGet(1, out RegionInfo kept), Is.EqualTo(RemoteRegionInfoCache.Answer.Found));
+            Assert.That(kept.HttpPort, Is.EqualTo(9001u));
         }
 
         [Test]
@@ -131,7 +151,28 @@ namespace Halcyon.Region.Tests
             _cache.SetNotFound(2);
             _now += 30_000;
 
-            Assert.That(_cache.RemoveIfOlderThan(2, TimeSpan.FromSeconds(5)), Is.False);
+            Assert.That(_cache.RemoveIfRefused(2, "old.example", 9000, TimeSpan.FromSeconds(5)), Is.False);
+            Assert.That(_cache.TryGet(2, out _), Is.EqualTo(RemoteRegionInfoCache.Answer.NotFound));
+        }
+
+        [Test]
+        public void RemoveIfNotKeepsTheAddressItWasGivenAndDropsAnyOther()
+        {
+            _cache.SetFound(1, At(1, "known.example", 9000));
+
+            Assert.That(_cache.RemoveIfNot(1, "KNOWN.example", 9000), Is.False);
+            Assert.That(_cache.TryGet(1, out _), Is.EqualTo(RemoteRegionInfoCache.Answer.Found));
+
+            Assert.That(_cache.RemoveIfNot(1, "known.example", 9001), Is.True);
+            Assert.That(_cache.TryGet(1, out _), Is.EqualTo(RemoteRegionInfoCache.Answer.Unknown));
+        }
+
+        [Test]
+        public void RemoveIfNotNeverTouchesANoSuchRegionAnswer()
+        {
+            _cache.SetNotFound(2);
+
+            Assert.That(_cache.RemoveIfNot(2, "known.example", 9000), Is.False);
             Assert.That(_cache.TryGet(2, out _), Is.EqualTo(RemoteRegionInfoCache.Answer.NotFound));
         }
 

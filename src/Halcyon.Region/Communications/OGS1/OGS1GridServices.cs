@@ -313,6 +313,10 @@ namespace Halcyon.Region.Communications.OGS1
         {
             List<SimpleRegionInfo> neighbours = new List<SimpleRegionInfo>();
 
+            // a grid server's error gives no answer (it gave an empty one through the exception before the fault was read)
+            if (respData == null)
+                return neighbours;
+
             foreach (ArrayList neighboursList in respData.Values)
             {
                 foreach (Hashtable neighbourData in neighboursList)
@@ -358,6 +362,10 @@ namespace Halcyon.Region.Communications.OGS1
         public bool HasNeighbour(uint x, uint y, uint nx, uint ny)
         {
             Hashtable respData = MapBlockQuery((int)x - 1, (int)y - 1, (int)x + 1, (int)y + 1);
+
+            // a grid server's error gives no answer (it gave an empty one through the exception before the fault was read)
+            if (respData == null)
+                return false;
 
             foreach (ArrayList neighboursList in respData.Values)
             {
@@ -528,9 +536,14 @@ namespace Halcyon.Region.Communications.OGS1
             m_remoteRegionInfoCache.Remove(regionHandle);
         }
 
-        public bool ForgetRefusedRegionAddress(ulong regionHandle)
+        public void ForgetRegionAddressUnlessItIs(ulong regionHandle, string externalHostName, uint httpPort)
         {
-            return m_remoteRegionInfoCache.RemoveIfOlderThan(regionHandle, RefusalDoubtsAddressAfter);
+            m_remoteRegionInfoCache.RemoveIfNot(regionHandle, externalHostName, httpPort);
+        }
+
+        public bool ForgetRefusedRegionAddress(ulong regionHandle, string externalHostName, uint httpPort)
+        {
+            return m_remoteRegionInfoCache.RemoveIfRefused(regionHandle, externalHostName, httpPort, RefusalDoubtsAddressAfter);
         }
 
         /// <summary>

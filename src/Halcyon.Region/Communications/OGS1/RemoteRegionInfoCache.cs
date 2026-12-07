@@ -86,20 +86,41 @@ namespace Halcyon.Region.Communications.OGS1
         }
 
         /// <summary>
-        /// A call to this region's address was refused: its address is dropped, unless the grid server gave it less than <paramref name="minimumAge"/> ago (an address the grid said a moment ago is not
-        /// doubted again by every call that fails: a region that is down for good would otherwise cost one grid question for each call that is refused).
+        /// A call to <paramref name="host"/>:<paramref name="httpPort"/> was refused: the cached address of this region is dropped, but only if it is that address (another call may have replaced it already with
+        /// the one the grid gives now, which is not doubted) and the grid server gave it at least <paramref name="minimumAge"/> ago (an address the grid said a moment ago is not doubted again by every call that
+        /// fails: a region that is down for good would otherwise cost one grid question for each call that is refused).
         /// </summary>
         /// <returns>Whether the address was dropped.</returns>
-        public bool RemoveIfOlderThan(ulong handle, TimeSpan minimumAge)
+        public bool RemoveIfRefused(ulong handle, string host, uint httpPort, TimeSpan minimumAge)
         {
             lock (_entries)
             {
-                if (!_entries.TryGetValue(handle, out Entry entry) || entry.Info == null)
+                if (!_entries.TryGetValue(handle, out Entry entry) || entry.Info == null || !IsAddress(entry.Info, host, httpPort))
                     return false;
                 if (_nowMs() - entry.StoredAt < (long)minimumAge.TotalMilliseconds)
                     return false;
                 return _entries.Remove(handle);
             }
+        }
+
+        /// <summary>
+        /// The region is known to be at <paramref name="host"/>:<paramref name="httpPort"/> (a heartbeat from a neighbour known at that address): a cached address that is another one is dropped, and one that is
+        /// this one is kept, so that a neighbour that has not moved keeps its answer for the cache's whole lifetime.
+        /// </summary>
+        /// <returns>Whether an address was dropped.</returns>
+        public bool RemoveIfNot(ulong handle, string host, uint httpPort)
+        {
+            lock (_entries)
+            {
+                if (!_entries.TryGetValue(handle, out Entry entry) || entry.Info == null || IsAddress(entry.Info, host, httpPort))
+                    return false;
+                return _entries.Remove(handle);
+            }
+        }
+
+        private static bool IsAddress(RegionInfo info, string host, uint httpPort)
+        {
+            return info.HttpPort == httpPort && string.Equals(info.ExternalHostName, host, StringComparison.OrdinalIgnoreCase);
         }
 
         /// <summary>A region of this name the cache has, or null.</summary>

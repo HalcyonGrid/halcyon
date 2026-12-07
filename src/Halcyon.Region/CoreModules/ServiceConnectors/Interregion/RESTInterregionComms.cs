@@ -160,15 +160,15 @@ namespace Halcyon.Region.CoreModules.ServiceConnectors.Interregion
         }
 
         /// <summary>
-        /// A call to a neighbour's cached address was refused (nothing is listening there: the region moved to another process or port, or is down). The address is dropped, unless the grid server gave it only a
-        /// moment ago, and the grid server is asked again. Returns the region's address now when that is a different one, and null when there is nothing to retry: the grid knows no such region, still says
-        /// the same address, or gave the address a moment ago.
+        /// A call to a neighbour's cached address was refused (nothing is listening there: the region moved to another process or port, or is down). If that address is still the one remembered, and the grid
+        /// server gave it more than a few seconds ago, it is dropped. Whatever was dropped, the region's address is asked for again (an answer from the cache costs nothing: another call that was refused a
+        /// moment before may have replaced the address already, and this call must still be repeated at the new one) and returned when it is a different one. Null when there is nothing to retry: the grid
+        /// knows no such region, or still says the address that was refused.
         /// </summary>
         private RegionInfo AddressAfterRefusal(ulong regionHandle, RegionInfo refusedAt)
         {
             IGridServices grid = m_commsManager.GridService;
-            if (!grid.ForgetRefusedRegionAddress(regionHandle))
-                return null;
+            grid.ForgetRefusedRegionAddress(regionHandle, refusedAt.ExternalHostName, refusedAt.HttpPort);
 
             RegionInfo fresh = grid.RequestNeighbourInfo(regionHandle);
             if (fresh == null || (fresh.ExternalHostName == refusedAt.ExternalHostName && fresh.HttpPort == refusedAt.HttpPort))
@@ -382,7 +382,7 @@ namespace Halcyon.Region.CoreModules.ServiceConnectors.Interregion
                         // A crossing is not repeated here: it has its own nonce, rollback and timing, and the caller owns what a failed one means. The old address is only forgotten,
                         // so that the next crossing (and the cancel below, which a refused address cannot receive) asks the grid server.
                         if (refused)
-                            m_commsManager.GridService.ForgetRefusedRegionAddress(regionHandle);
+                            m_commsManager.GridService.ForgetRefusedRegionAddress(regionHandle, regInfo.ExternalHostName, regInfo.HttpPort);
 
                         if (ret == RegionClient.CreateObject2Ret.Ok)
                             return true;

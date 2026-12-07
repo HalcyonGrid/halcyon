@@ -274,13 +274,11 @@ namespace Halcyon.Region.Framework.Scenes
                     return "Unknown region";
                 }
 
-                // Whatever this region remembers of the neighbour's address (the lookup cache behind every call to it) is dropped whenever the neighbour speaks, whether it says it is up, alive or gone: a region
-                // that moved to another process or port announces itself the same way, and its old address would otherwise be called for the cache's whole lifetime. The next call asks the grid server. The
-                // message is key-checked and about a handle other than this region's; what it costs a forged one is one grid question the next time the address is needed (a heartbeat comes every five minutes).
-                _scene.CommsManager.GridService?.ForgetRegionAddress(handle);
-
                 if (type == MessageType.Down)
                 {
+                    // A region that says it is going away: whatever this region remembers of its address (the lookup cache behind every call to it) is dropped, for any handle (there is nothing to lose by it).
+                    _scene.CommsManager.GridService?.ForgetRegionAddress(handle);
+
                     // A region going away is believed only for a neighbour this region already knows; for anything else there is nothing to forget.
                     SimpleRegionInfo known = GetKnownNeighborByHandle(handle);
                     if (known != null)
@@ -303,11 +301,19 @@ namespace Halcyon.Region.Framework.Scenes
 
                     if (type == MessageType.Up && !upTooSoon)
                     {
+                        // A region that moved to another process or port announces itself the same way as one that restarted, and its old address would otherwise be called for the lookup cache's whole
+                        // lifetime. Only a message the grid confirmed gets here, so a forged one costs nothing: the next call that needs the address asks the grid server.
+                        _scene.CommsManager.GridService?.ForgetRegionAddress(handle);
                         RecordUp(handle);
                         HandleNeighborUp(registered);
                     }
                     else
+                    {
+                        // A heartbeat (or an up message so soon after the last that it is taken for one) leaves a remembered address that is the neighbour's known one alone: a neighbour that has not moved keeps its
+                        // answer. One that is another address was learned before the neighbour was last placed, and is dropped.
+                        _scene.CommsManager.GridService?.ForgetRegionAddressUnlessItIs(handle, registered.ExternalHostName, registered.HttpPort);
                         HandleNeighborPing(registered);
+                    }
                 }
 
                 httpResponse.StatusCode = 200;
