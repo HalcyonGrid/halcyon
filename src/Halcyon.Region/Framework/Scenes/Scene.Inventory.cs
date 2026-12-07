@@ -1890,7 +1890,9 @@ namespace Halcyon.Region.Framework.Scenes
             destTaskItem.InvType = srcTaskItem.InvType;
             destTaskItem.Type = srcTaskItem.Type;
 
-            destPart.Inventory.AddInventoryItem(destTaskItem, part.OwnerID != destPart.OwnerID, true);
+            // A receiver that refused the item (it is being taken, or has no free name for it) leaves the item where it was: a no-copy item is removed only once it is somewhere else.
+            if (!destPart.Inventory.AddInventoryItem(destTaskItem, part.OwnerID != destPart.OwnerID, true))
+                return;
 
             if ((srcTaskItem.CurrentPermissions & (uint)PermissionMask.Copy) == 0)
                 part.Inventory.RemoveInventoryItem(itemId);
@@ -2055,7 +2057,13 @@ namespace Halcyon.Region.Framework.Scenes
                                     return;
                                 }
 
-                                part.ParentGroup.AddInventoryItem(remoteClient, primLocalID, item, copyID, fromLibrary);
+                                if (!part.ParentGroup.AddInventoryItem(remoteClient, primLocalID, item, copyID, fromLibrary))
+                                {
+                                    // The object is being taken or returned (or has no such prim): the item stays in the agent's inventory, and a viewer that showed it moved is told it did not.
+                                    InformClientOfInvChange(remoteClient, item);
+                                    return;
+                                }
+
                                 m_log.InfoFormat(
                                     "[PRIM INVENTORY]: Update with item {0} requested of prim {1} for {2}",
                                     item.Name, primLocalID, remoteClient.Name);
@@ -2152,7 +2160,12 @@ namespace Halcyon.Region.Framework.Scenes
                             if (!Permissions.CanEditObjectInventory(part.ParentGroup.UUID, remoteClient.AgentId))
                                 return;
 
-                            part.ParentGroup.AddInventoryItem(remoteClient, localID, item, copyID, fromLibrary);
+                            if (!part.ParentGroup.AddInventoryItem(remoteClient, localID, item, copyID, fromLibrary))
+                            {
+                                InformClientOfInvChange(remoteClient, item);   // the object is being taken or returned: the script stays where it was
+                                return;
+                            }
+
                             part.Inventory.CreateScriptInstance(copyID, 0, ScriptStartFlags.None, DefaultScriptEngine, 0, null);
 
                             part.GetProperties(remoteClient);
@@ -2248,7 +2261,9 @@ namespace Halcyon.Region.Framework.Scenes
                 taskItem.PermsMask = 0;
                 taskItem.AssetID = asset.FullID;
 
-                part.Inventory.AddInventoryItem(taskItem, false, true);
+                if (!part.Inventory.AddInventoryItem(taskItem, false, true))
+                    return;     // the object is being taken or returned: no script is made in it
+
                 part.GetProperties(remoteClient);
 
                 part.Inventory.CreateScriptInstance(taskItem, 0, ScriptStartFlags.None, DefaultScriptEngine, 0, null);
@@ -2543,8 +2558,8 @@ namespace Halcyon.Region.Framework.Scenes
 
             //List for collecting found prims
             List<SceneObjectGroup> groupsToDerez = new List<SceneObjectGroup>();
-            bool abort = false;
             bool reportErrorForNoGroupsReturned = true;
+            bool handedOff = false;     // once the groups are handed to the deleter, it owns the claims
 
             using (SceneTransaction transaction = SceneGraph.BeginPrimTransaction(objectParts))
             {
@@ -2571,7 +2586,6 @@ namespace Halcyon.Region.Framework.Scenes
                                 if (!this.AddToListIfDerezOk(intendedResult, grp, groupsToDerez))
                                 {
                                     //could not derez
-                                    abort = true;
                                     remoteClient.SendBlueBoxMessage(UUID.Zero, String.Empty, "Could not take/remove '" + grp.Name + "', operation aborted.");
                                     return count;
                                 }
@@ -2618,6 +2632,7 @@ namespace Halcyon.Region.Framework.Scenes
                     //if we got here, we can start completing the requested action
                     ForceBulkSceneObjectBackup(groupsToDerez);
 
+                    handedOff = true;
                     if (intendedResult == DeRezActionResult.Both || intendedResult == DeRezActionResult.Take)
                     {
                         m_asyncSceneObjectDeleter.DeleteToInventory(
@@ -2633,12 +2648,13 @@ namespace Halcyon.Region.Framework.Scenes
                 }
                 finally
                 {
-                    if (abort)
+                    // A refusal, a missing permission or a failure before the hand-off leaves no group claimed (only the groups this call claimed are in the list, and only
+                    // a take that deletes claims them).
+                    if (!handedOff && (intendedResult == DeRezActionResult.Both || intendedResult == DeRezActionResult.Delete))
                     {
-                        //clean up the derezzed flag 
                         foreach (var group in groupsToDerez)
                         {
-                            group.IsBeingDerezzed = false;
+                            group.ReleaseClaim();
                         }
                     }
                 }
@@ -2652,13 +2668,10 @@ namespace Halcyon.Region.Framework.Scenes
             //protect against a return on the same object happing multiple times
             if (intendedResult == DeRezActionResult.Both || intendedResult == DeRezActionResult.Delete)
             {
-                if (grp.IsBeingDerezzed)
+                // The claim is taken under the group's lock: two takes at once, or a take while a no-copy item is being moved out of the contents, or while the object crosses a border, cannot both go on.
+                if (!grp.TryClaim())
                 {
                     return false;
-                }
-                else
-                {
-                    grp.IsBeingDerezzed = true;
                 }
             }
 

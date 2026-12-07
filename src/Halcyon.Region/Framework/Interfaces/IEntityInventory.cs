@@ -135,7 +135,7 @@ namespace Halcyon.Region.Framework.Interfaces
         /// name is chosen.
         /// </summary>
         /// <param name="item"></param>
-        void AddInventoryItem(TaskInventoryItem item, bool allowedDrop, bool fireEvents);
+        bool AddInventoryItem(TaskInventoryItem item, bool allowedDrop, bool fireEvents);
 
         /// <summary>
         /// Add an item to this entity's inventory.  If an item with the same name already exists, it is replaced.

@@ -1151,7 +1151,93 @@ namespace Halcyon.Region.Framework.Scenes
             }
         }
 
-        public bool IsBeingDerezzed { get; set; }
+        /// <summary>
+        /// The object has been claimed by whatever is taking it out of the scene (a take, a return, a delete), or is being worn, and nothing else may change it until that is done: what the claim stores
+        /// is the object as it is at that moment, and a change made after would be lost from the copy or, for a no-copy object, would leave the object in two places. Set only through
+        /// <see cref="TryClaim"/> and cleared through <see cref="ReleaseClaim"/> (the setter is for tests and for the paths that already hold the claim).
+        /// </summary>
+        public bool IsBeingDerezzed
+        {
+            get { return Volatile.Read(ref m_claimed); }
+            set { lock (m_claimLock) { m_claimed = value; } }
+        }
+
+        private readonly object m_claimLock = new object();
+        private bool m_claimed;
+        private int m_noCopyMovesInFlight;
+
+        /// <summary>True when the object is deleted (hidden by a take, or gone) or claimed: nothing may be added to it, removed from it, linked to it, worn from it or sent across a border.</summary>
+        public bool IsDeletedOrClaimed
+        {
+            get { return IsDeleted || IsBeingDerezzed; }
+        }
+
+        /// <summary>
+        /// Claims the object for a take, a return, a delete or a wear. Refused when it is already claimed, when it is crossing into another region, or while a no-copy item is being moved out of its
+        /// contents (<see cref="TryBeginNoCopyMoveOut"/>): a claim made in the middle of a move would store the item and the move would then put it somewhere else too.
+        /// </summary>
+        /// <returns>true when the caller now holds the claim and must call <see cref="ReleaseClaim"/> if it does not delete the object</returns>
+        public bool TryClaim()
+        {
+            lock (m_claimLock)
+            {
+                if (m_claimed || m_noCopyMovesInFlight > 0)
+                    return false;
+
+                m_claimed = true;
+            }
+
+            // A crossing sets its flag and then looks at the claim, and this sets the claim and then looks at the crossing's flag (each is a full fence): at least one of the two sees the other and backs off.
+            Interlocked.MemoryBarrier();
+            if (InTransit)
+            {
+                ReleaseClaim();
+                return false;
+            }
+
+            return true;
+        }
+
+        /// <summary>Gives a claim up: the take that held it did not go on to delete the object.</summary>
+        public void ReleaseClaim()
+        {
+            lock (m_claimLock)
+            {
+                m_claimed = false;
+            }
+        }
+
+        /// <summary>
+        /// A no-copy item is about to leave the contents of this object, by a rez or a give, and the item is removed from the contents only when that has worked. Until <see cref="EndNoCopyMoveOut"/> no take
+        /// can claim the object, and when the object is claimed or deleted this refuses: the item would leave and also be in the copy the claim stores.
+        /// </summary>
+        /// <returns>true when the move may start and <see cref="EndNoCopyMoveOut"/> must be called after it</returns>
+        public bool TryBeginNoCopyMoveOut()
+        {
+            lock (m_claimLock)
+            {
+                if (m_claimed || IsDeleted)
+                    return false;
+
+                m_noCopyMovesInFlight++;
+                return true;
+            }
+        }
+
+        public void EndNoCopyMoveOut()
+        {
+            lock (m_claimLock)
+            {
+                if (m_noCopyMovesInFlight > 0)
+                    m_noCopyMovesInFlight--;
+            }
+        }
+
+        /// <summary>The number of no-copy items being moved out of this object's contents just now (for tests and logs).</summary>
+        public int NoCopyMovesInFlight
+        {
+            get { lock (m_claimLock) { return m_noCopyMovesInFlight; } }
+        }
 
         public bool IsTempAttachment { get; set; }
 
@@ -3100,6 +3186,10 @@ namespace Halcyon.Region.Framework.Scenes
         /// </summary>
         public void LinkOtherGroupsPrimsToThisGroup(IReadOnlyList<SceneObjectGroup> otherGroups)
         {
+            // Nothing is linked into or out of an object that is being taken or is gone, whoever asks (a viewer, a script): the copy a take stores is the object as it was when it was claimed.
+            if (IsDeletedOrClaimed || otherGroups.Any(g => g != null && g.IsDeletedOrClaimed))
+                return;
+
             // the physics engine works the root's mass out once, when all the prims are in
             JoltPrim physicsRoot = m_rootPart?.PhysActor;
             physicsRoot?.BeginLinkBatch();
@@ -3309,6 +3399,9 @@ namespace Halcyon.Region.Framework.Scenes
 
         public void DelinkFromGroup(SceneObjectPart linkPart, bool sendEvents, bool sendGroupUpdate)
         {
+            if (IsDeletedOrClaimed)
+                return;
+
             linkPart.ClearUndoState();
             //                m_log.DebugFormat(
             //                    "[SCENE OBJECT GROUP]: Delinking part {0}, {1} from group with root part {2}, {3}",
