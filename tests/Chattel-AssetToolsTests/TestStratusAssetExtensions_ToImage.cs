@@ -180,6 +180,34 @@ namespace ChattelAssetToolsTests {
 			}
 		}
 
+		[Test]
+		public static void TestStatusAsset_CopyPixels_KeepsInfoAndBytesWhateverEachRowBytesIs() {
+			// A source whose rows are padded (RowBytes above Width * 4).
+			var info = new SKImageInfo(5, 3, SKColorType.Rgba8888, SKAlphaType.Unpremul);
+			var padded = info.Width * 4 + 8;
+			var buffer = new byte[padded * info.Height];
+			for (var i = 0; i < buffer.Length; i++) buffer[i] = (byte)(i * 11 + 3);
+			var handle = System.Runtime.InteropServices.GCHandle.Alloc(buffer, System.Runtime.InteropServices.GCHandleType.Pinned);
+			try {
+				using var source = new SKBitmap();
+				Assert.That(source.InstallPixels(info, handle.AddrOfPinnedObject(), padded), Is.True);
+				using var copy = StratusAssetExtensions.CopyPixels(source)!;
+				Assert.That(copy.Info, Is.EqualTo(info));
+				Assert.That(copy.RowBytes, Is.LessThan(source.RowBytes), "the copy is tightly packed, the source is not");
+				for (var y = 0; y < info.Height; y++) {
+					Assert.That(copy.GetPixelSpan().Slice(y * copy.RowBytes, info.Width * 4).ToArray(), Is.EqualTo(buffer.AsSpan(y * padded, info.Width * 4).ToArray()), "row " + y);
+				}
+			}
+			finally {
+				handle.Free();
+			}
+		}
+
+		[Test]
+		public static void TestStatusAsset_CopyPixels_NullIsNull() {
+			Assert.IsNull(StratusAssetExtensions.CopyPixels(null));
+		}
+
 		#endregion
 
 		#region ImageJPEG to SKBitmap

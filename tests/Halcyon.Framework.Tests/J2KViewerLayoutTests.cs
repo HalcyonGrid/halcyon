@@ -70,6 +70,41 @@ namespace Halcyon.Framework.Tests
             }
         }
 
+        [Test]
+        public void TheCopyOfABitmapKeepsItsInfoAndItsPixelBytesWhateverEachRowBytesIs()
+        {
+            // A source whose rows are padded (RowBytes above Width * 4), as a bitmap installed over a larger buffer has.
+            SKImageInfo info = new SKImageInfo(5, 3, SKColorType.Rgba8888, SKAlphaType.Unpremul);
+            int padded = info.Width * 4 + 8;
+            byte[] buffer = new byte[padded * info.Height];
+            for (int i = 0; i < buffer.Length; i++)
+                buffer[i] = (byte)(i * 11 + 3);
+            System.Runtime.InteropServices.GCHandle handle = System.Runtime.InteropServices.GCHandle.Alloc(buffer, System.Runtime.InteropServices.GCHandleType.Pinned);
+            try
+            {
+                using (SKBitmap source = new SKBitmap())
+                {
+                    Assert.That(source.InstallPixels(info, handle.AddrOfPinnedObject(), padded), Is.True);
+                    using (SKBitmap copy = J2K.CopyPixels(source))
+                    {
+                        Assert.That(copy.Info, Is.EqualTo(info));
+                        Assert.That(copy.RowBytes, Is.LessThan(source.RowBytes), "the copy is tightly packed, the source is not: each is read and written by its own row length");
+                        Assert.That(PixelBytes(copy), Is.EqualTo(PixelBytes(source)));
+                    }
+                }
+            }
+            finally
+            {
+                handle.Free();
+            }
+        }
+
+        [Test]
+        public void TheCopyOfNothingIsNothing()
+        {
+            Assert.That(J2K.CopyPixels(null), Is.Null);
+        }
+
         private static J2KLayout Layout(byte[] file)
         {
             Assert.That(J2KLayout.TryRead(file, out J2KLayout layout), Is.True, "the main header reads");

@@ -55,7 +55,34 @@ namespace Halcyon.Framework
             {
                 // CoreJ2K hands back a bitmap whose pixels can be overwritten by the next
                 // decode, so take a private copy for the caller.
-                return decoded?.Copy();
+                return CopyPixels(decoded);
+            }
+        }
+
+        /// <summary>
+        /// A new bitmap of the source's own <see cref="SKImageInfo"/> (colour type and alpha type unchanged) holding a copy of its pixel bytes, or null for a null source. It is not
+        /// <see cref="SKBitmap.Copy()"/>: for an Unpremul bitmap that sets the colour of every pixel with alpha 0 to black (<c>28 d7 00 00</c> becomes <c>00 00 00 00</c>, on SkiaSharp 3 and 4 alike), and a
+        /// sculpt map reads the colour of a transparent pixel as a vertex. The rows are copied one by one, each bitmap by its own <see cref="SKBitmap.RowBytes"/>.
+        /// </summary>
+        internal static SKBitmap CopyPixels(SKBitmap source)
+        {
+            if (source == null)
+                return null;
+
+            SKBitmap copy = new SKBitmap(source.Info);
+            try
+            {
+                ReadOnlySpan<byte> from = source.GetPixelSpan();
+                Span<byte> to = copy.GetPixelSpan();
+                int rowLength = Math.Min(source.Info.Width * source.Info.BytesPerPixel, Math.Min(source.RowBytes, copy.RowBytes));
+                for (int y = 0; y < source.Height && y * source.RowBytes + rowLength <= from.Length && y * copy.RowBytes + rowLength <= to.Length; y++)
+                    from.Slice(y * source.RowBytes, rowLength).CopyTo(to.Slice(y * copy.RowBytes, rowLength));
+                return copy;
+            }
+            catch
+            {
+                copy.Dispose();
+                throw;
             }
         }
 
