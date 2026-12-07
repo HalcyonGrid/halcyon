@@ -1,0 +1,72 @@
+Halcyon.Framework.Communications.Messages.PackedAppearance
+=== Null
+written byte[0]
+read back
+PackedAppearance
+  TextureEntry = null
+  VisualParams = null
+  Wearables = null
+  Serial = Int32 0
+written again byte[0]
+=== Empty
+written byte[4]
+0000: 0a 00 12 00
+read back
+PackedAppearance
+  TextureEntry = byte[0] 
+  VisualParams = byte[0] 
+  Wearables = null
+  Serial = Int32 0
+written again byte[4]
+0000: 0a 00 12 00
+=== Full
+written byte[114]
+0000: 0a 07 02 21 40 5f 7e 9d bc 12 08 03 22 41 60 7f 9e bd dc 1a 28 0a 12 09 00 00 00 00 00 00 00 40
+0020: 11 80 00 00 00 00 00 00 06 12 12 09 00 00 00 00 00 00 00 40 11 80 00 00 00 00 00 00 07 1a 28 0a
+0040: 12 09 00 00 00 00 00 00 00 40 11 80 00 00 00 00 00 00 09 12 12 09 00 00 00 00 00 00 00 40 11 80
+0060: 00 00 00 00 00 00 0a 20 f8 a8 ff ff ff ff ff ff ff 01
+read back
+PackedAppearance
+  TextureEntry = byte[7] 0221405f7e9dbc
+  VisualParams = byte[8] 032241607f9ebddc
+  Wearables = PackedWearable[][2]
+    [0] = PackedWearable
+        ItemId = Guid 00000000-0000-4000-8000-000000000006
+        AssetId = Guid 00000000-0000-4000-8000-000000000007
+    [1] = PackedWearable
+        ItemId = Guid 00000000-0000-4000-8000-000000000009
+        AssetId = Guid 00000000-0000-4000-8000-00000000000a
+  Serial = Int32 -11144
+written again byte[114]
+0000: 0a 07 02 21 40 5f 7e 9d bc 12 08 03 22 41 60 7f 9e bd dc 1a 28 0a 12 09 00 00 00 00 00 00 00 40
+0020: 11 80 00 00 00 00 00 00 06 12 12 09 00 00 00 00 00 00 00 40 11 80 00 00 00 00 00 00 07 1a 28 0a
+0040: 12 09 00 00 00 00 00 00 00 40 11 80 00 00 00 00 00 00 09 12 12 09 00 00 00 00 00 00 00 40 11 80
+0060: 00 00 00 00 00 00 0a 20 f8 a8 ff ff ff ff ff ff ff 01
+=== an empty message
+read
+PackedAppearance
+  TextureEntry = null
+  VisualParams = null
+  Wearables = null
+  Serial = Int32 0
+written byte[0]
+=== a full message with fields 99999 of every wire type added
+read
+PackedAppearance
+  TextureEntry = byte[7] 0221405f7e9dbc
+  VisualParams = byte[8] 032241607f9ebddc
+  Wearables = PackedWearable[][2]
+    [0] = PackedWearable
+        ItemId = Guid 00000000-0000-4000-8000-000000000006
+        AssetId = Guid 00000000-0000-4000-8000-000000000007
+    [1] = PackedWearable
+        ItemId = Guid 00000000-0000-4000-8000-000000000009
+        AssetId = Guid 00000000-0000-4000-8000-00000000000a
+  Serial = Int32 -11144
+written byte[114]
+0000: 0a 07 02 21 40 5f 7e 9d bc 12 08 03 22 41 60 7f 9e bd dc 1a 28 0a 12 09 00 00 00 00 00 00 00 40
+0020: 11 80 00 00 00 00 00 00 06 12 12 09 00 00 00 00 00 00 00 40 11 80 00 00 00 00 00 00 07 1a 28 0a
+0040: 12 09 00 00 00 00 00 00 00 40 11 80 00 00 00 00 00 00 09 12 12 09 00 00 00 00 00 00 00 40 11 80
+0060: 00 00 00 00 00 00 0a 20 f8 a8 ff ff ff ff ff ff ff 01
+=== a truncated full message
+EXCEPTION System.OverflowException

@@ -1,0 +1,69 @@
+Halcyon.Framework.Communications.Messages.PackedAgentPrefs
+=== Null
+written byte[0]
+read back
+PackedAgentPrefs
+  Hover = double 0
+  LanguageIsPublic = Boolean False
+  Language = null
+  AccessPrefs = null
+  PermEveryone = UInt32 0
+  PermGroup = UInt32 0
+  PermNextOwner = UInt32 0
+written again byte[0]
+=== Empty
+written byte[4]
+0000: 1a 00 22 00
+read back
+PackedAgentPrefs
+  Hover = double 0
+  LanguageIsPublic = Boolean False
+  Language = ""
+  AccessPrefs = ""
+  PermEveryone = UInt32 0
+  PermGroup = UInt32 0
+  PermNextOwner = UInt32 0
+written again byte[4]
+0000: 1a 00 22 00
+=== Full
+written byte[61]
+0000: 09 00 00 00 00 00 80 14 40 10 01 1a 11 76 61 6c 75 65 20 34 20 c3 a9 e4 b8 ad f0 9f 98 80 22 11
+0020: 76 61 6c 75 65 20 35 20 c3 a9 e4 b8 ad f0 9f 98 80 28 d3 cf 24 30 f6 dc 2a 38 99 ea 30
+read back
+PackedAgentPrefs
+  Hover = double 5.125
+  LanguageIsPublic = Boolean True
+  Language = "value 4 é中😀"
+  AccessPrefs = "value 5 é中😀"
+  PermEveryone = UInt32 600019
+  PermGroup = UInt32 700022
+  PermNextOwner = UInt32 800025
+written again byte[61]
+0000: 09 00 00 00 00 00 80 14 40 10 01 1a 11 76 61 6c 75 65 20 34 20 c3 a9 e4 b8 ad f0 9f 98 80 22 11
+0020: 76 61 6c 75 65 20 35 20 c3 a9 e4 b8 ad f0 9f 98 80 28 d3 cf 24 30 f6 dc 2a 38 99 ea 30
+=== an empty message
+read
+PackedAgentPrefs
+  Hover = double 0
+  LanguageIsPublic = Boolean False
+  Language = null
+  AccessPrefs = null
+  PermEveryone = UInt32 0
+  PermGroup = UInt32 0
+  PermNextOwner = UInt32 0
+written byte[0]
+=== a full message with fields 99999 of every wire type added
+read
+PackedAgentPrefs
+  Hover = double 5.125
+  LanguageIsPublic = Boolean True
+  Language = "value 4 é中😀"
+  AccessPrefs = "value 5 é中😀"
+  PermEveryone = UInt32 600019
+  PermGroup = UInt32 700022
+  PermNextOwner = UInt32 800025
+written byte[61]
+0000: 09 00 00 00 00 00 80 14 40 10 01 1a 11 76 61 6c 75 65 20 34 20 c3 a9 e4 b8 ad f0 9f 98 80 22 11
+0020: 76 61 6c 75 65 20 35 20 c3 a9 e4 b8 ad f0 9f 98 80 28 d3 cf 24 30 f6 dc 2a 38 99 ea 30
+=== a truncated full message
+EXCEPTION System.IO.EndOfStreamException

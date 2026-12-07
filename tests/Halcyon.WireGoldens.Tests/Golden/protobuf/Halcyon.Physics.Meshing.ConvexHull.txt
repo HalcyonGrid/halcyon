@@ -1,0 +1,47 @@
+Halcyon.Physics.Meshing.ConvexHull
+=== Null
+written byte[0]
+read back
+ConvexHull
+  _rawVerts = null
+  Indicies = null
+written again byte[0]
+=== Empty
+written byte[0]
+read back
+ConvexHull
+  _rawVerts = null
+  Indicies = null
+written again byte[0]
+=== Full
+written byte[32]
+0000: 0d 00 00 88 40 0d 00 00 b0 40 10 c1 d0 ff ff ff ff ff ff ff 01 10 cc c8 ff ff ff ff ff ff ff 01
+read back
+ConvexHull
+  _rawVerts = Single[][2]
+    [0] = float 4.25
+    [1] = float 5.5
+  Indicies = Int32[][2]
+    [0] = Int32 -6079
+    [1] = Int32 -7092
+written again byte[32]
+0000: 0d 00 00 88 40 0d 00 00 b0 40 10 c1 d0 ff ff ff ff ff ff ff 01 10 cc c8 ff ff ff ff ff ff ff 01
+=== an empty message
+read
+ConvexHull
+  _rawVerts = null
+  Indicies = null
+written byte[0]
+=== a full message with fields 99999 of every wire type added
+read
+ConvexHull
+  _rawVerts = Single[][2]
+    [0] = float 4.25
+    [1] = float 5.5
+  Indicies = Int32[][2]
+    [0] = Int32 -6079
+    [1] = Int32 -7092
+written byte[32]
+0000: 0d 00 00 88 40 0d 00 00 b0 40 10 c1 d0 ff ff ff ff ff ff ff 01 10 cc c8 ff ff ff ff ff ff ff 01
+=== a truncated full message
+EXCEPTION System.OverflowException

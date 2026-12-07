@@ -1,0 +1,8 @@
+datagram 1 TeleportStart size=14 reliable=True zerocoded=False appended-acks=False
+0000: 40 00 00 00 01 00 ff ff 00 49 10 00 00 00
+datagram 2 TeleportLocal size=58 reliable=True zerocoded=False appended-acks=False
+0000: 40 00 00 00 02 00 ff ff 00 40 00 00 00 00 00 00 40 00 80 00 00 00 00 00 00 01 02 00 00 00 00 00
+0020: c8 42 00 00 dc 42 00 00 c8 41 00 00 00 00 00 00 80 3f 00 00 00 00 04 00 00 00
+datagram 3 TeleportFailed size=42 reliable=True zerocoded=False appended-acks=False
+0000: 40 00 00 00 03 00 ff ff 00 4a 00 00 00 00 00 00 40 00 80 00 00 00 00 00 00 01 0e 4e 6f 20 61 63
+0020: 63 65 73 73 20 e2 98 83 00 00

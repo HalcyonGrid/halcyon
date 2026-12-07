@@ -1,0 +1,54 @@
+Halcyon.Framework.Materials.GltfTextureTransform
+=== Null
+written byte[0]
+read back
+GltfTextureTransform
+  Offset = null
+  Scale = null
+  Rotation = null
+written again byte[0]
+=== Empty
+written byte[5]
+0000: 1d 00 00 00 00
+read back
+GltfTextureTransform
+  Offset = null
+  Scale = null
+  Rotation = float 0
+written again byte[5]
+0000: 1d 00 00 00 00
+=== Full
+written byte[25]
+0000: 0d 00 00 88 40 0d 00 00 b0 40 15 00 00 00 41 15 00 00 14 41 1d 00 00 28 41
+read back
+GltfTextureTransform
+  Offset = Single[][2]
+    [0] = float 4.25
+    [1] = float 5.5
+  Scale = Single[][2]
+    [0] = float 8
+    [1] = float 9.25
+  Rotation = float 10.5
+written again byte[25]
+0000: 0d 00 00 88 40 0d 00 00 b0 40 15 00 00 00 41 15 00 00 14 41 1d 00 00 28 41
+=== an empty message
+read
+GltfTextureTransform
+  Offset = null
+  Scale = null
+  Rotation = null
+written byte[0]
+=== a full message with fields 99999 of every wire type added
+read
+GltfTextureTransform
+  Offset = Single[][2]
+    [0] = float 4.25
+    [1] = float 5.5
+  Scale = Single[][2]
+    [0] = float 8
+    [1] = float 9.25
+  Rotation = float 10.5
+written byte[25]
+0000: 0d 00 00 88 40 0d 00 00 b0 40 15 00 00 00 41 15 00 00 14 41 1d 00 00 28 41
+=== a truncated full message
+EXCEPTION System.IO.EndOfStreamException

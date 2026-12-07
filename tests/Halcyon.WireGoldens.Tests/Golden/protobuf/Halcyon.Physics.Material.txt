@@ -1,0 +1,66 @@
+Halcyon.Physics.Material
+=== Null
+written byte[5]
+0000: 35 00 00 80 3f
+read back
+Material
+  MaterialPreset = Int32 0
+  Density = float 0
+  StaticFriction = float 0
+  DynamicFriction = float 0
+  Restitution = float 0
+  GravityMultiplier = float 1
+written again byte[5]
+0000: 35 00 00 80 3f
+=== Empty
+written byte[0]
+read back
+Material
+  MaterialPreset = Int32 0
+  Density = float 0
+  StaticFriction = float 0
+  DynamicFriction = float 0
+  Restitution = float 0
+  GravityMultiplier = float 1
+written again byte[5]
+0000: 35 00 00 80 3f
+=== Full
+written byte[36]
+0000: 08 95 f0 ff ff ff ff ff ff ff 01 15 00 00 88 40 1d 00 00 b0 40 25 00 00 d8 40 2d 00 00 00 41 35
+0020: 00 00 14 41
+read back
+Material
+  MaterialPreset = Int32 -2027
+  Density = float 4.25
+  StaticFriction = float 5.5
+  DynamicFriction = float 6.75
+  Restitution = float 8
+  GravityMultiplier = float 9.25
+written again byte[36]
+0000: 08 95 f0 ff ff ff ff ff ff ff 01 15 00 00 88 40 1d 00 00 b0 40 25 00 00 d8 40 2d 00 00 00 41 35
+0020: 00 00 14 41
+=== an empty message
+read
+Material
+  MaterialPreset = Int32 0
+  Density = float 0
+  StaticFriction = float 0
+  DynamicFriction = float 0
+  Restitution = float 0
+  GravityMultiplier = float 1
+written byte[5]
+0000: 35 00 00 80 3f
+=== a full message with fields 99999 of every wire type added
+read
+Material
+  MaterialPreset = Int32 -2027
+  Density = float 4.25
+  StaticFriction = float 5.5
+  DynamicFriction = float 6.75
+  Restitution = float 8
+  GravityMultiplier = float 9.25
+written byte[36]
+0000: 08 95 f0 ff ff ff ff ff ff ff 01 15 00 00 88 40 1d 00 00 b0 40 25 00 00 d8 40 2d 00 00 00 41 35
+0020: 00 00 14 41
+=== a truncated full message
+EXCEPTION System.IO.EndOfStreamException

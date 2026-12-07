@@ -1,0 +1,41 @@
+Halcyon.Region.Data.Thoosa.Serialization.CoalescedObjectSnapshot
+=== Null
+written byte[0]
+read back
+CoalescedObjectSnapshot
+  GroupsWithPermissions = null
+written again byte[0]
+=== Empty
+written byte[0]
+read back
+CoalescedObjectSnapshot
+  GroupsWithPermissions = null
+written again byte[0]
+=== Full
+written byte[4]
+0000: 0a 00 0a 00
+read back
+CoalescedObjectSnapshot
+  GroupsWithPermissions = Tuple`2[][2]
+    [0] = Tuple`2
+    [1] = Tuple`2
+written again byte[4]
+0000: 0a 00 0a 00
+=== an empty message
+read
+CoalescedObjectSnapshot
+  GroupsWithPermissions = null
+written byte[0]
+=== a full message with fields 99999 of every wire type added
+read
+CoalescedObjectSnapshot
+  GroupsWithPermissions = Tuple`2[][2]
+    [0] = Tuple`2
+    [1] = Tuple`2
+written byte[4]
+0000: 0a 00 0a 00
+=== a truncated full message
+read
+CoalescedObjectSnapshot
+  GroupsWithPermissions = Tuple`2[][1]
+    [0] = Tuple`2

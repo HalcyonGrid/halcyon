@@ -1,0 +1,2636 @@
+Halcyon.Region.Data.Thoosa.Serialization.SceneObjectGroupSnapshot
+=== Null
+written byte[0]
+read back
+SceneObjectGroupSnapshot
+  RootPart = null
+  ChildParts = null
+  TaintedAttachment = Boolean False
+  TempAttachment = Boolean False
+  LinksetData = null
+  RezzerId = null
+  StartString = null
+written again byte[0]
+=== Empty
+written byte[110]
+0000: 0a 66 12 00 1a 00 4a 00 5a 00 92 01 00 9a 01 00 a2 01 00 aa 01 05 25 00 00 80 3f b2 01 00 ba 01
+0020: 00 c2 01 00 d2 01 00 da 01 00 e2 01 00 fa 01 0a 12 00 1a 00 9a 01 00 c2 03 00 82 02 00 8a 02 05
+0040: 25 00 00 80 3f 92 02 00 92 03 00 9a 03 05 25 00 00 80 3f c2 03 00 ca 03 00 da 03 00 fa 03 09 42
+0060: 00 52 05 25 00 00 80 3f 2a 00 32 00 3a 00
+read back
+SceneObjectGroupSnapshot
+  RootPart = SceneObjectPartSnapshot
+    Id = Guid 00000000-0000-0000-0000-000000000000
+    Name = ""
+    Description = ""
+    PayPrice = null
+    Sound = Guid 00000000-0000-0000-0000-000000000000
+    SoundFlags = Byte 0
+    SoundGain = float 0
+    SoundRadius = float 0
+    SerializedPhysicsData = byte[0] 
+    CreatorId = Guid 00000000-0000-0000-0000-000000000000
+    Inventory = TaskInventorySnapshot
+      Serial = UInt32 0
+      Items = null
+    ObjectFlags = PrimFlags.None
+    LocalId = UInt32 0
+    Material = Material.Stone
+    PassTouches = Boolean False
+    RegionHandle = UInt64 0
+    ScriptAccessPin = Int32 0
+    TextureAnimation = byte[0] 
+    GroupPosition = Vector3 0 0 0
+    OffsetPosition = Vector3 0 0 0
+    RotationOffset = Quaternion 0 0 0 1
+    Velocity = Vector3 0 0 0
+    AngularVelocityTarget = Vector3 0 0 0
+    AngularVelocity = Vector3 0 0 0
+    SerializedTextColor = Int32 0
+    HoverText = ""
+    SitName = ""
+    TouchName = ""
+    LinkNumber = Int32 0
+    ClickAction = Byte 0
+    Shape = PrimShapeSnapshot
+      ProfileCurve = Byte 0
+      TextureEntry = byte[0] 
+      ExtraParams = byte[0] 
+      PathBegin = UInt16 0
+      PathCurve = Byte 0
+      PathEnd = UInt16 0
+      PathRadiusOffset = SByte 0
+      PathRevolutions = Byte 0
+      PathScaleX = Byte 0
+      PathScaleY = Byte 0
+      PathShearX = Byte 0
+      PathShearY = Byte 0
+      PathTwist = SByte 0
+      PathTwistBegin = SByte 0
+      PCode = Byte 0
+      ProfileBegin = UInt16 0
+      ProfileEnd = UInt16 0
+      ProfileHollow = UInt16 0
+      Scale = Vector3 0 0 0
+      State = Byte 0
+      ProfileShape = ProfileShape.Circle
+      HollowShape = HollowShape.Same
+      SculptTexture = Guid 00000000-0000-0000-0000-000000000000
+      SculptType = Byte 0
+      SculptData = null
+      FlexiSoftness = Int32 0
+      FlexiTension = float 0
+      FlexiDrag = float 0
+      FlexiGravity = float 0
+      FlexiWind = float 0
+      FlexiForceX = float 0
+      FlexiForceY = float 0
+      FlexiForceZ = float 0
+      LightColor = null
+      LightRadius = float 0
+      LightCutoff = float 0
+      LightIntensity = float 0
+      FlexiEntry = Boolean False
+      LightEntry = Boolean False
+      SculptEntry = Boolean False
+      ProjectionEntry = Boolean False
+      ProjectionTextureId = Guid 00000000-0000-0000-0000-000000000000
+      ProjectionFOV = float 0
+      ProjectionFocus = float 0
+      ProjectionAmbiance = float 0
+      PreferredPhysicsShape = PhysicsShapeType.Prim
+      MediaList = null
+      PathSkew = SByte 0
+      PathTaperX = SByte 0
+      PathTaperY = SByte 0
+      VertexCount = Int32 0
+      HighLODBytes = Int32 0
+      MidLODBytes = Int32 0
+      LowLODBytes = Int32 0
+      LowestLODBytes = Int32 0
+      RenderMaterials = RenderMaterials
+        Materials = Dictionary`2[0]
+        Overrides = List`1[0]
+    Scale = Vector3 0 0 0
+    SitTargetOrientation = Quaternion 0 0 0 1
+    SitTargetPosition = Vector3 0 0 0
+    ParentId = UInt32 0
+    CreationDate = Int32 0
+    Category = UInt32 0
+    SalePrice = Int32 0
+    ObjectSaleType = Byte 0
+    OwnershipCost = Int32 0
+    GroupId = Guid 00000000-0000-0000-0000-000000000000
+    OwnerId = Guid 00000000-0000-0000-0000-000000000000
+    LastOwnerId = Guid 00000000-0000-0000-0000-000000000000
+    BaseMask = UInt32 0
+    OwnerMask = UInt32 0
+    GroupMask = UInt32 0
+    EveryoneMask = UInt32 0
+    NextOwnerMask = UInt32 0
+    SavedAttachmentPoint = Byte 0
+    SavedAttachmentPos = Vector3 0 0 0
+    SavedAttachmentRot = Quaternion 0 0 0 1
+    Flags = PrimFlags.None
+    CollisionSound = Guid 00000000-0000-0000-0000-000000000000
+    CollisionSoundVolume = float 0
+    SerializedScriptStates = null
+    MediaUrl = ""
+    ParticleSystem = byte[0] 
+    SeralizedScriptBytecode = null
+    SerializedPhysicsShapes = byte[0] 
+    FromItemId = Guid 00000000-0000-0000-0000-000000000000
+    ServerWeight = float 0
+    StreamingCost = float 0
+    KeyframeAnimation = KeyframeAnimationSnapshot
+      CurrentAnimationPosition = Int32 0
+      PingPongForwardMotion = Boolean False
+      CurrentMode = Int32 0
+      CurrentCommand = Int32 0
+      TimeLastTick = Int32 0
+      TimeElapsed = Int32 0
+      TimeList = null
+      InitialPosition = Vector3 0 0 0
+      PositionList = null
+      InitialRotation = Quaternion 0 0 0 1
+      RotationList = null
+    ServerFlags = ServerPrimFlags.None
+  ChildParts = null
+  TaintedAttachment = Boolean False
+  TempAttachment = Boolean False
+  LinksetData = byte[0] 
+  RezzerId = Guid 00000000-0000-0000-0000-000000000000
+  StartString = byte[0] 
+written again byte[110]
+0000: 0a 66 12 00 1a 00 4a 00 5a 00 92 01 00 9a 01 00 a2 01 00 aa 01 05 25 00 00 80 3f b2 01 00 ba 01
+0020: 00 c2 01 00 d2 01 00 da 01 00 e2 01 00 fa 01 0a 12 00 1a 00 9a 01 00 c2 03 00 82 02 00 8a 02 05
+0040: 25 00 00 80 3f 92 02 00 92 03 00 9a 03 05 25 00 00 80 3f c2 03 00 ca 03 00 da 03 00 fa 03 09 42
+0060: 00 52 05 25 00 00 80 3f 2a 00 32 00 3a 00
+=== Full
+written byte[9384]
+0000: 0a a8 18 0a 12 09 00 00 00 00 00 00 00 40 11 80 00 00 00 00 00 00 03 12 11 76 61 6c 75 65 20 34
+0020: 20 c3 a9 e4 b8 ad f0 9f 98 80 1a 11 76 61 6c 75 65 20 35 20 c3 a9 e4 b8 ad f0 9f 98 80 20 cc c8
+0040: ff ff ff ff ff ff ff 01 20 d7 c0 ff ff ff ff ff ff ff 01 2a 12 09 00 00 00 00 00 00 00 40 11 80
+0060: 00 00 00 00 00 00 09 30 0b 3d 00 00 64 41 45 00 00 78 41 4a 06 0d 2c 4b 6a 89 a8 52 12 09 00 00
+0080: 00 00 00 00 00 40 11 80 00 00 00 00 00 00 0e 5a 80 05 08 b1 d4 61 12 bb 02 0a 12 09 00 00 00 00
+00a0: 00 00 00 40 11 80 00 00 00 00 00 00 13 12 12 09 00 00 00 00 00 00 00 40 11 80 00 00 00 00 00 00
+00c0: 14 1a 12 76 61 6c 75 65 20 32 31 20 c3 a9 e4 b8 ad f0 9f 98 80 20 83 a4 86 01 28 a6 b1 8c 01 30
+00e0: c9 be 92 01 38 ec cb 98 01 40 8f d9 9e 01 48 b2 e6 a4 01 52 12 09 00 00 00 00 00 00 00 40 11 80
+0100: 00 00 00 00 00 00 1c 5a 12 76 61 6c 75 65 20 32 39 20 c3 a9 e4 b8 ad f0 9f 98 80 60 9b 8e b7 01
+0120: 6a 12 09 00 00 00 00 00 00 00 40 11 80 00 00 00 00 00 00 1f 70 df 82 fe ff ff ff ff ff ff 01 7a
+0140: 12 09 00 00 00 00 00 00 00 40 11 80 00 00 00 00 00 00 21 82 01 12 09 00 00 00 00 00 00 00 40 11
+0160: 80 00 00 00 00 00 00 22 8a 01 12 09 00 00 00 00 00 00 00 40 11 80 00 00 00 00 00 00 23 92 01 12
+0180: 09 00 00 00 00 00 00 00 40 11 80 00 00 00 00 00 00 24 9a 01 12 09 00 00 00 00 00 00 00 40 11 80
+01a0: 00 00 00 00 00 00 25 a2 01 12 09 00 00 00 00 00 00 00 40 11 80 00 00 00 00 00 00 26 a8 01 ac cb
+01c0: fd ff ff ff ff ff ff 01 b0 01 b7 c3 fd ff ff ff ff ff ff 01 12 bb 02 0a 12 09 00 00 00 00 00 00
+01e0: 00 40 11 80 00 00 00 00 00 00 2a 12 12 09 00 00 00 00 00 00 00 40 11 80 00 00 00 00 00 00 2b 1a
+0200: 12 76 61 6c 75 65 20 34 34 20 c3 a9 e4 b8 ad f0 9f 98 80 20 a8 d5 92 02 28 cb e2 98 02 30 ee ef
+0220: 9e 02 38 91 fd a4 02 40 b4 8a ab 02 48 d7 97 b1 02 52 12 09 00 00 00 00 00 00 00 40 11 80 00 00
+0240: 00 00 00 00 33 5a 12 76 61 6c 75 65 20 35 32 20 c3 a9 e4 b8 ad f0 9f 98 80 60 c0 bf c3 02 6a 12
+0260: 09 00 00 00 00 00 00 00 40 11 80 00 00 00 00 00 00 36 70 dc cc fc ff ff ff ff ff ff 01 7a 12 09
+0280: 00 00 00 00 00 00 00 40 11 80 00 00 00 00 00 00 38 82 01 12 09 00 00 00 00 00 00 00 40 11 80 00
+02a0: 00 00 00 00 00 39 8a 01 12 09 00 00 00 00 00 00 00 40 11 80 00 00 00 00 00 00 3a 92 01 12 09 00
+02c0: 00 00 00 00 00 00 40 11 80 00 00 00 00 00 00 3b 9a 01 12 09 00 00 00 00 00 00 00 40 11 80 00 00
+02e0: 00 00 00 00 3c a2 01 12 09 00 00 00 00 00 00 00 40 11 80 00 00 00 00 00 00 3d a8 01 a9 95 fc ff
+0300: ff ff ff ff ff 01 b0 01 b4 8d fc ff ff ff ff ff ff 01 60 80 80 80 80 04 68 e4 de 8c 03 70 02 78
+0320: 01 80 01 8d aa a2 99 e5 13 88 01 f6 dd fb ff ff ff ff ff ff 01 92 01 07 46 65 84 a3 c2 e1 00 9a
+0340: 01 0f 0d 00 00 8f 42 15 00 00 0e c3 1d 00 00 8e 41 a2 01 0f 0d 00 00 91 42 15 00 00 10 c3 1d 00
+0360: 00 90 41 aa 01 14 0d 00 00 00 3f 15 00 00 00 3f 1d 00 00 00 3f 25 00 00 00 3f b2 01 0f 0d 00 00
+0380: 95 42 15 00 00 14 c3 1d 00 00 94 41 ba 01 0f 0d 00 00 97 42 15 00 00 16 c3 1d 00 00 96 41 c2 01
+03a0: 0f 0d 00 00 99 42 15 00 00 18 c3 1d 00 00 98 41 cd 01 4e cf fe ff d2 01 12 76 61 6c 75 65 20 37
+03c0: 38 20 c3 a9 e4 b8 ad f0 9f 98 80 da 01 12 76 61 6c 75 65 20 37 39 20 c3 a9 e4 b8 ad f0 9f 98 80
+03e0: e2 01 12 76 61 6c 75 65 20 38 30 20 c3 a9 e4 b8 ad f0 9f 98 80 e8 01 fa fe fa ff ff ff ff ff ff
+0400: 01 f0 01 53 fa 01 81 0b 08 55 12 06 55 74 93 b2 d1 f0 1a 07 56 75 94 b3 d2 f1 10 20 e2 04 28 59
+0420: 30 f0 04 38 a5 ff ff ff ff ff ff ff ff 01 40 5c 48 5d 50 5e 58 5f 60 60 68 9f ff ff ff ff ff ff
+0440: ff ff 01 70 9e ff ff ff ff ff ff ff ff 01 78 63 80 01 b6 05 88 01 bd 05 90 01 c4 05 9a 01 0f 0d
+0460: 00 00 cd 42 15 00 00 4c c3 1d 00 00 cc 41 a0 01 68 a8 01 02 b0 01 10 ba 01 12 09 00 00 00 00 00
+0480: 00 00 40 11 80 00 00 00 00 00 00 6a c0 01 6c d0 01 ae a1 f9 ff ff ff ff ff ff 01 dd 01 00 00 0a
+04a0: 43 e5 01 00 40 0b 43 ed 01 00 80 0c 43 f5 01 00 c0 0d 43 fd 01 00 00 0f 43 85 02 00 40 10 43 8d
+04c0: 02 00 80 11 43 95 02 00 00 14 43 95 02 00 40 15 43 9d 02 00 80 16 43 a5 02 00 c0 17 43 ad 02 00
+04e0: 00 19 43 b0 02 01 b8 02 01 c0 02 01 c8 02 01 d2 02 12 09 00 00 00 00 00 00 00 40 11 80 00 00 00
+0500: 00 00 00 7f dd 02 00 80 20 43 e5 02 00 c0 21 43 ed 02 00 00 23 43 f0 02 02 fa 02 7e 08 01 10 01
+0520: 18 01 20 01 28 04 30 01 3a 13 76 61 6c 75 65 20 31 34 30 20 c3 a9 e4 b8 ad f0 9f 98 80 40 01 48
+0540: 01 50 a4 94 f7 ff ff ff ff ff ff 01 5a 13 76 61 6c 75 65 20 31 34 34 20 c3 a9 e4 b8 ad f0 9f 98
+0560: 80 60 01 68 01 72 13 76 61 6c 75 65 20 31 34 38 20 c3 a9 e4 b8 ad f0 9f 98 80 72 13 76 61 6c 75
+0580: 65 20 31 34 39 20 c3 a9 e4 b8 ad f0 9f 98 80 78 f1 dc f6 ff ff ff ff ff ff 01 fa 02 7e 08 01 10
+05a0: 01 18 01 20 01 28 01 30 01 3a 13 76 61 6c 75 65 20 31 35 38 20 c3 a9 e4 b8 ad f0 9f 98 80 40 01
+05c0: 48 01 50 ea 85 f6 ff ff ff ff ff ff 01 5a 13 76 61 6c 75 65 20 31 36 32 20 c3 a9 e4 b8 ad f0 9f
+05e0: 98 80 60 01 68 07 72 13 76 61 6c 75 65 20 31 36 36 20 c3 a9 e4 b8 ad f0 9f 98 80 72 13 76 61 6c
+0600: 75 65 20 31 36 37 20 c3 a9 e4 b8 ad f0 9f 98 80 78 b7 ce f5 ff ff ff ff ff ff 01 80 03 ba ff ff
+0620: ff ff ff ff ff ff 01 88 03 b9 ff ff ff ff ff ff ff ff 01 90 03 b8 ff ff ff ff ff ff ff ff 01 98
+0640: 03 e3 ae f5 ff ff ff ff ff ff 01 a0 03 ee a6 f5 ff ff ff ff ff ff 01 a8 03 f9 9e f5 ff ff ff ff
+0660: ff ff 01 b0 03 84 97 f5 ff ff ff ff ff ff 01 b8 03 8f 8f f5 ff ff ff ff ff ff 01 c2 03 8a 06 0a
+0680: 8d 01 0a 12 09 00 00 00 00 00 00 00 40 11 80 00 00 00 00 00 00 b3 12 77 0a 12 09 00 00 00 00 00
+06a0: 00 00 40 11 80 00 00 00 00 00 00 b5 15 00 00 64 43 1d 00 40 65 43 25 00 80 66 43 2d 00 c0 67 43
+06c0: 35 00 00 69 43 3a 12 09 00 00 00 00 00 00 00 40 11 80 00 00 00 00 00 00 bb 45 00 80 6b 43 4d 00
+06e0: c0 6c 43 55 00 00 6e 43 5d 00 40 6f 43 65 00 80 70 43 68 c2 01 70 c3 01 78 c4 01 80 01 c5 01 88
+0700: 01 c6 01 90 01 c7 01 98 01 c8 01 a0 01 c9 01 0a 8d 01 0a 12 09 00 00 00 00 00 00 00 40 11 80 00
+0720: 00 00 00 00 00 c9 12 77 0a 12 09 00 00 00 00 00 00 00 40 11 80 00 00 00 00 00 00 cb 15 00 80 7f
+0740: 43 1d 00 60 80 43 25 00 00 81 43 2d 00 a0 81 43 35 00 40 82 43 3a 12 09 00 00 00 00 00 00 00 40
+0760: 11 80 00 00 00 00 00 00 d1 45 00 80 83 43 4d 00 20 84 43 55 00 c0 84 43 5d 00 60 85 43 65 00 00
+0780: 86 43 68 d8 01 70 d9 01 78 da 01 80 01 db 01 88 01 dc 01 90 01 dd 01 98 01 de 01 a0 01 df 01 12
+07a0: f2 01 08 c4 aa dd 0a 12 12 09 00 00 00 00 00 00 00 40 11 80 00 00 00 00 00 00 e2 1a 12 09 00 00
+07c0: 00 00 00 00 00 40 11 80 00 00 00 00 00 00 e3 22 12 09 00 00 00 00 00 00 00 40 11 80 00 00 00 00
+07e0: 00 00 e4 2a 12 09 00 00 00 00 00 00 00 40 11 80 00 00 00 00 00 00 e5 35 00 a0 90 43 35 00 40 91
+0800: 43 3d 00 80 92 43 3d 00 20 93 43 45 00 c0 93 43 4d 00 60 94 43 50 b9 a4 f1 ff ff ff ff ff ff 01
+0820: 5d 00 a0 95 43 60 01 6a 19 0d 00 20 98 43 0d 00 c0 98 43 15 00 00 9a 43 15 00 a0 9a 43 1d 00 40
+0840: 9b 43 72 19 0d 00 20 9d 43 0d 00 c0 9d 43 15 00 00 9f 43 15 00 a0 9f 43 1d 00 40 a0 43 7a 19 0d
+0860: 00 20 a2 43 0d 00 c0 a2 43 15 00 00 a4 43 15 00 a0 a4 43 1d 00 40 a5 43 82 01 19 0d 00 20 a7 43
+0880: 0d 00 c0 a7 43 15 00 00 a9 43 15 00 a0 a9 43 1d 00 40 aa 43 12 f2 01 08 f7 b4 88 0d 12 12 09 00
+08a0: 00 00 00 00 00 00 40 11 80 00 00 00 00 00 01 13 1a 12 09 00 00 00 00 00 00 00 40 11 80 00 00 00
+08c0: 00 00 01 14 22 12 09 00 00 00 00 00 00 00 40 11 80 00 00 00 00 00 01 15 2a 12 09 00 00 00 00 00
+08e0: 00 00 40 11 80 00 00 00 00 00 01 16 35 00 40 af 43 35 00 e0 af 43 3d 00 20 b1 43 3d 00 c0 b1 43
+0900: 45 00 60 b2 43 4d 00 00 b3 43 50 d4 a0 ee ff ff ff ff ff ff 01 5d 00 40 b4 43 60 01 6a 19 0d 00
+0920: c0 b6 43 0d 00 60 b7 43 15 00 a0 b8 43 15 00 40 b9 43 1d 00 e0 b9 43 72 19 0d 00 c0 bb 43 0d 00
+0940: 60 bc 43 15 00 a0 bd 43 15 00 40 be 43 1d 00 e0 be 43 7a 19 0d 00 c0 c0 43 0d 00 60 c1 43 15 00
+0960: a0 c2 43 15 00 40 c3 43 1d 00 e0 c3 43 82 01 19 0d 00 c0 c5 43 0d 00 60 c6 43 15 00 a0 c7 43 15
+0980: 00 40 c8 43 1d 00 e0 c8 43 82 02 0f 0d 00 40 a1 43 15 00 00 21 c4 1d 00 00 a1 42 8a 02 14 0d 00
+09a0: 00 00 3f 15 00 00 00 3f 1d 00 00 00 3f 25 00 00 00 3f 92 02 0f 0d 00 40 a2 43 15 00 00 22 c4 1d
+09c0: 00 00 a2 42 98 02 f0 d9 bf 0f a0 02 81 ec eb ff ff ff ff ff ff 01 a8 02 b6 f4 cb 0f b0 02 97 dc
+09e0: eb ff ff ff ff ff ff 01 b8 02 50 c0 02 ad cc eb ff ff ff ff ff ff 01 ca 02 12 09 00 00 00 00 00
+0a00: 00 00 40 11 80 00 00 00 00 00 01 4b d2 02 12 09 00 00 00 00 00 00 00 40 11 80 00 00 00 00 00 01
+0a20: 4c da 02 12 09 00 00 00 00 00 00 00 40 11 80 00 00 00 00 00 01 4d e0 02 ab d1 f6 0f e8 02 ce de
+0a40: fc 0f f0 02 f1 eb 82 10 f8 02 94 f9 88 10 80 03 b7 86 8f 10 88 03 5a 92 03 0f 0d 00 40 aa 43 15
+0a60: 00 00 2a c4 1d 00 00 aa 42 9a 03 14 0d 00 00 00 3f 15 00 00 00 3f 1d 00 00 00 3f 25 00 00 00 3f
+0a80: a0 03 80 10 aa 03 12 09 00 00 00 00 00 00 00 40 11 80 00 00 00 00 00 01 57 b5 03 00 40 d7 43 ba
+0aa0: 03 1e 0a 12 09 00 00 00 00 00 00 00 40 11 80 00 00 00 00 00 01 5a 12 08 5b 7a 99 b8 d7 f6 15 34
+0ac0: ba 03 1c 0a 12 09 00 00 00 00 00 00 00 40 11 80 00 00 00 00 00 01 5c 12 06 5d 7c 9b ba d9 f8 c2
+0ae0: 03 13 76 61 6c 75 65 20 33 35 30 20 c3 a9 e4 b8 ad f0 9f 98 80 ca 03 08 5f 7e 9d bc db fa 19 38
+0b00: d2 03 1d 0a 12 09 00 00 00 00 00 00 00 40 11 80 00 00 00 00 00 01 61 12 07 62 81 a0 bf de fd 1c
+0b20: d2 03 1b 0a 12 09 00 00 00 00 00 00 00 40 11 80 00 00 00 00 00 01 63 12 05 64 83 a2 c1 e0 da 03
+0b40: 06 65 84 a3 c2 e1 00 e2 03 12 09 00 00 00 00 00 00 00 40 11 80 00 00 00 00 00 01 66 ed 03 00 a0
+0b60: e0 43 f5 03 00 40 e1 43 fa 03 bc 01 08 8d cf e9 ff ff ff ff ff ff 01 10 01 18 a3 bf e9 ff ff ff
+0b80: ff ff ff 01 20 ae b7 e9 ff ff ff ff ff ff 01 28 b9 af e9 ff ff ff ff ff ff 01 30 c4 a7 e9 ff ff
+0ba0: ff ff ff ff 01 3a 05 08 ae 28 10 03 3a 05 08 bc 28 10 03 42 0f 0d 00 c0 b9 43 15 00 80 39 c4 1d
+0bc0: 00 80 b9 42 4a 0f 0d 00 c0 ba 43 15 00 80 3a c4 1d 00 80 ba 42 4a 0f 0d 00 40 bb 43 15 00 00 3b
+0be0: c4 1d 00 00 bb 42 52 14 0d 00 00 00 3f 15 00 00 00 3f 1d 00 00 00 3f 25 00 00 00 3f 5a 14 0d 00
+0c00: 00 00 3f 15 00 00 00 3f 1d 00 00 00 3f 25 00 00 00 3f 5a 14 0d 00 00 00 3f 15 00 00 00 3f 1d 00
+0c20: 00 00 3f 25 00 00 00 3f 80 04 01 12 9e 18 0a 12 09 00 00 00 00 00 00 00 40 11 80 00 00 00 00 00
+0c40: 01 7e 12 13 76 61 6c 75 65 20 33 38 33 20 c3 a9 e4 b8 ad f0 9f 98 80 1a 13 76 61 6c 75 65 20 33
+0c60: 38 34 20 c3 a9 e4 b8 ad f0 9f 98 80 20 95 91 e8 ff ff ff ff ff ff 01 20 a0 89 e8 ff ff ff ff ff
+0c80: ff 01 2a 12 09 00 00 00 00 00 00 00 40 11 80 00 00 00 00 00 01 84 30 8c 01 3d 00 00 f4 43 45 00
+0ca0: a0 f4 43 4a 05 88 a7 c6 e5 04 52 12 09 00 00 00 00 00 00 00 40 11 80 00 00 00 00 00 01 89 5a 85
+0cc0: 05 08 82 fb ea 12 12 bd 02 0a 12 09 00 00 00 00 00 00 00 40 11 80 00 00 00 00 00 01 8e 12 12 09
+0ce0: 00 00 00 00 00 00 00 40 11 80 00 00 00 00 00 01 8f 1a 13 76 61 6c 75 65 20 34 30 30 20 c3 a9 e4
+0d00: b8 ad f0 9f 98 80 20 d4 ca 8f 13 28 f7 d7 95 13 30 9a e5 9b 13 38 bd f2 a1 13 40 e0 ff a7 13 48
+0d20: 83 8d ae 13 52 12 09 00 00 00 00 00 00 00 40 11 80 00 00 00 00 00 01 97 5a 13 76 61 6c 75 65 20
+0d40: 34 30 38 20 c3 a9 e4 b8 ad f0 9f 98 80 60 ec b4 c0 13 6a 12 09 00 00 00 00 00 00 00 40 11 80 00
+0d60: 00 00 00 00 01 9a 70 a8 cb e6 ff ff ff ff ff ff 01 7a 12 09 00 00 00 00 00 00 00 40 11 80 00 00
+0d80: 00 00 00 01 9c 82 01 12 09 00 00 00 00 00 00 00 40 11 80 00 00 00 00 00 01 9d 8a 01 12 09 00 00
+0da0: 00 00 00 00 00 40 11 80 00 00 00 00 00 01 9e 92 01 12 09 00 00 00 00 00 00 00 40 11 80 00 00 00
+0dc0: 00 00 01 9f 9a 01 12 09 00 00 00 00 00 00 00 40 11 80 00 00 00 00 00 01 a0 a2 01 12 09 00 00 00
+0de0: 00 00 00 00 40 11 80 00 00 00 00 00 01 a1 a8 01 f5 93 e6 ff ff ff ff ff ff 01 b0 01 80 8c e6 ff
+0e00: ff ff ff ff ff 01 12 bd 02 0a 12 09 00 00 00 00 00 00 00 40 11 80 00 00 00 00 00 01 a5 12 12 09
+0e20: 00 00 00 00 00 00 00 40 11 80 00 00 00 00 00 01 a6 1a 13 76 61 6c 75 65 20 34 32 33 20 c3 a9 e4
+0e40: b8 ad f0 9f 98 80 20 f9 fb 9b 14 28 9c 89 a2 14 30 bf 96 a8 14 38 e2 a3 ae 14 40 85 b1 b4 14 48
+0e60: a8 be ba 14 52 12 09 00 00 00 00 00 00 00 40 11 80 00 00 00 00 00 01 ae 5a 13 76 61 6c 75 65 20
+0e80: 34 33 31 20 c3 a9 e4 b8 ad f0 9f 98 80 60 91 e6 cc 14 6a 12 09 00 00 00 00 00 00 00 40 11 80 00
+0ea0: 00 00 00 00 01 b1 70 a5 95 e5 ff ff ff ff ff ff 01 7a 12 09 00 00 00 00 00 00 00 40 11 80 00 00
+0ec0: 00 00 00 01 b3 82 01 12 09 00 00 00 00 00 00 00 40 11 80 00 00 00 00 00 01 b4 8a 01 12 09 00 00
+0ee0: 00 00 00 00 00 40 11 80 00 00 00 00 00 01 b5 92 01 12 09 00 00 00 00 00 00 00 40 11 80 00 00 00
+0f00: 00 00 01 b6 9a 01 12 09 00 00 00 00 00 00 00 40 11 80 00 00 00 00 00 01 b7 a2 01 12 09 00 00 00
+0f20: 00 00 00 00 40 11 80 00 00 00 00 00 01 b8 a8 01 f2 dd e4 ff ff ff ff ff ff 01 b0 01 fd d5 e4 ff
+0f40: ff ff ff ff ff 01 60 80 40 68 b5 85 96 15 70 05 78 01 80 01 ae fa 8c 86 8c 82 01 88 01 bf a6 e4
+0f60: ff ff ff ff ff ff 01 92 01 06 c1 e0 ff 1e 3d 5c 9a 01 0f 0d 00 40 e1 43 15 00 00 61 c4 1d 00 00
+0f80: e1 42 a2 01 0f 0d 00 c0 e1 43 15 00 80 61 c4 1d 00 80 e1 42 aa 01 14 0d 00 00 00 3f 15 00 00 00
+0fa0: 3f 1d 00 00 00 3f 25 00 00 00 3f b2 01 0f 0d 00 c0 e2 43 15 00 80 62 c4 1d 00 80 e2 42 ba 01 0f
+0fc0: 0d 00 40 e3 43 15 00 00 63 c4 1d 00 00 e3 42 c2 01 0f 0d 00 c0 e3 43 15 00 80 63 c4 1d 00 80 e3
+0fe0: 42 cd 01 97 f3 f8 ff d2 01 13 76 61 6c 75 65 20 34 35 37 20 c3 a9 e4 b8 ad f0 9f 98 80 da 01 13
+1000: 76 61 6c 75 65 20 34 35 38 20 c3 a9 e4 b8 ad f0 9f 98 80 e2 01 13 76 61 6c 75 65 20 34 35 39 20
+1020: c3 a9 e4 b8 ad f0 9f 98 80 e8 01 c3 c7 e3 ff ff ff ff ff ff 01 f0 01 d4 01 fa 01 eb 0a 08 d6 01
+1040: 12 05 d0 ef 0e 2d 4c 1a 06 d1 f0 0f 2e 4d 6c 20 bf 19 28 da 01 30 cd 19 38 ba ff ff ff ff ff ff
+1060: ff ff 01 40 dd 01 48 de 01 50 df 01 58 e0 01 60 e1 01 68 b4 ff ff ff ff ff ff ff ff 01 70 b3 ff
+1080: ff ff ff ff ff ff ff 01 78 e4 01 80 01 93 1a 88 01 9a 1a 90 01 a1 1a 9a 01 0f 0d 00 c0 f0 43 15
+10a0: 00 80 70 c4 1d 00 80 f0 42 a0 01 e9 01 a8 01 03 ba 01 12 09 00 00 00 00 00 00 00 40 11 80 00 00
+10c0: 00 00 00 01 e5 c0 01 ed 01 d0 01 f7 e9 e1 ff ff ff ff ff ff 01 dd 01 00 f0 18 44 e5 01 00 40 19
+10e0: 44 ed 01 00 90 19 44 f5 01 00 e0 19 44 fd 01 00 30 1a 44 85 02 00 80 1a 44 8d 02 00 d0 1a 44 95
+1100: 02 00 70 1b 44 95 02 00 c0 1b 44 9d 02 00 10 1c 44 a5 02 00 60 1c 44 ad 02 00 b0 1c 44 b0 02 01
+1120: b8 02 01 c0 02 01 c8 02 01 d2 02 12 09 00 00 00 00 00 00 00 40 11 80 00 00 00 00 00 01 fa dd 02
+1140: 00 90 1e 44 e5 02 00 e0 1e 44 ed 02 00 30 1f 44 fa 02 7a 08 01 10 01 18 01 20 01 28 02 3a 13 76
+1160: 61 6c 75 65 20 35 31 39 20 c3 a9 e4 b8 ad f0 9f 98 80 40 01 48 01 50 ed dc df ff ff ff ff ff ff
+1180: 01 5a 13 76 61 6c 75 65 20 35 32 33 20 c3 a9 e4 b8 ad f0 9f 98 80 60 01 72 13 76 61 6c 75 65 20
+11a0: 35 32 37 20 c3 a9 e4 b8 ad f0 9f 98 80 72 13 76 61 6c 75 65 20 35 32 38 20 c3 a9 e4 b8 ad f0 9f
+11c0: 98 80 78 ba a5 df ff ff ff ff ff ff 01 fa 02 7a 08 01 10 01 18 01 20 01 3a 13 76 61 6c 75 65 20
+11e0: 35 33 37 20 c3 a9 e4 b8 ad f0 9f 98 80 40 01 48 01 50 b3 ce de ff ff ff ff ff ff 01 5a 13 76 61
+1200: 6c 75 65 20 35 34 31 20 c3 a9 e4 b8 ad f0 9f 98 80 60 01 68 04 72 13 76 61 6c 75 65 20 35 34 35
+1220: 20 c3 a9 e4 b8 ad f0 9f 98 80 72 13 76 61 6c 75 65 20 35 34 36 20 c3 a9 e4 b8 ad f0 9f 98 80 78
+1240: 80 97 de ff ff ff ff ff ff 01 80 03 cf ff ff ff ff ff ff ff ff 01 88 03 ce ff ff ff ff ff ff ff
+1260: ff 01 90 03 cd ff ff ff ff ff ff ff ff 01 98 03 ac f7 dd ff ff ff ff ff ff 01 a0 03 b7 ef dd ff
+1280: ff ff ff ff ff 01 a8 03 c2 e7 dd ff ff ff ff ff ff 01 b0 03 cd df dd ff ff ff ff ff ff 01 b8 03
+12a0: d8 d7 dd ff ff ff ff ff ff 01 c2 03 fa 05 0a 85 01 0a 12 09 00 00 00 00 00 00 00 40 11 80 00 00
+12c0: 00 00 00 02 2e 12 6f 0a 12 09 00 00 00 00 00 00 00 40 11 80 00 00 00 00 00 02 30 15 00 70 2f 44
+12e0: 1d 00 c0 2f 44 25 00 10 30 44 2d 00 60 30 44 35 00 b0 30 44 3a 12 09 00 00 00 00 00 00 00 40 11
+1300: 80 00 00 00 00 00 02 36 45 00 50 31 44 4d 00 a0 31 44 55 00 f0 31 44 5d 00 40 32 44 65 00 90 32
+1320: 44 68 49 70 4a 78 4b 80 01 4c 88 01 4d 90 01 4e 98 01 4f a0 01 50 0a 85 01 0a 12 09 00 00 00 00
+1340: 00 00 00 40 11 80 00 00 00 00 00 02 44 12 6f 0a 12 09 00 00 00 00 00 00 00 40 11 80 00 00 00 00
+1360: 00 02 46 15 00 50 36 44 1d 00 a0 36 44 25 00 f0 36 44 2d 00 40 37 44 35 00 90 37 44 3a 12 09 00
+1380: 00 00 00 00 00 00 40 11 80 00 00 00 00 00 02 4c 45 00 30 38 44 4d 00 80 38 44 55 00 d0 38 44 5d
+13a0: 00 20 39 44 65 00 70 39 44 68 5f 70 60 78 61 80 01 62 88 01 63 90 01 64 98 01 65 a0 01 66 12 f2
+13c0: 01 08 95 d1 e6 1c 12 12 09 00 00 00 00 00 00 00 40 11 80 00 00 00 00 00 02 5d 1a 12 09 00 00 00
+13e0: 00 00 00 00 40 11 80 00 00 00 00 00 02 5e 22 12 09 00 00 00 00 00 00 00 40 11 80 00 00 00 00 00
+1400: 02 5f 2a 12 09 00 00 00 00 00 00 00 40 11 80 00 00 00 00 00 02 60 35 00 c0 3e 44 35 00 10 3f 44
+1420: 3d 00 b0 3f 44 3d 00 00 40 44 45 00 50 40 44 4d 00 a0 40 44 50 82 ed d9 ff ff ff ff ff ff 01 5d
+1440: 00 40 41 44 60 01 6a 19 0d 00 80 42 44 0d 00 d0 42 44 15 00 70 43 44 15 00 c0 43 44 1d 00 10 44
+1460: 44 72 19 0d 00 00 45 44 0d 00 50 45 44 15 00 f0 45 44 15 00 40 46 44 1d 00 90 46 44 7a 19 0d 00
+1480: 80 47 44 0d 00 d0 47 44 15 00 70 48 44 15 00 c0 48 44 1d 00 10 49 44 82 01 19 0d 00 00 4a 44 0d
+14a0: 00 50 4a 44 15 00 f0 4a 44 15 00 40 4b 44 1d 00 90 4b 44 12 f2 01 08 c8 db 91 1f 12 12 09 00 00
+14c0: 00 00 00 00 00 40 11 80 00 00 00 00 00 02 8e 1a 12 09 00 00 00 00 00 00 00 40 11 80 00 00 00 00
+14e0: 00 02 8f 22 12 09 00 00 00 00 00 00 00 40 11 80 00 00 00 00 00 02 90 2a 12 09 00 00 00 00 00 00
+1500: 00 40 11 80 00 00 00 00 00 02 91 35 00 10 4e 44 35 00 60 4e 44 3d 00 00 4f 44 3d 00 50 4f 44 45
+1520: 00 a0 4f 44 4d 00 f0 4f 44 50 9d e9 d6 ff ff ff ff ff ff 01 5d 00 90 50 44 60 01 6a 19 0d 00 d0
+1540: 51 44 0d 00 20 52 44 15 00 c0 52 44 15 00 10 53 44 1d 00 60 53 44 72 19 0d 00 50 54 44 0d 00 a0
+1560: 54 44 15 00 40 55 44 15 00 90 55 44 1d 00 e0 55 44 7a 19 0d 00 d0 56 44 0d 00 20 57 44 15 00 c0
+1580: 57 44 15 00 10 58 44 1d 00 60 58 44 82 01 19 0d 00 50 59 44 0d 00 a0 59 44 15 00 40 5a 44 15 00
+15a0: 90 5a 44 1d 00 e0 5a 44 82 02 0f 0d 00 60 2f 44 15 00 40 af c4 1d 00 40 2f 43 8a 02 14 0d 00 00
+15c0: 00 3f 15 00 00 00 3f 1d 00 00 00 3f 25 00 00 00 3f 92 02 0f 0d 00 e0 2f 44 15 00 c0 af c4 1d 00
+15e0: c0 2f 43 98 02 c1 80 c9 21 a0 02 ca b4 d4 ff ff ff ff ff ff 01 a8 02 87 9b d5 21 b0 02 e0 a4 d4
+1600: ff ff ff ff ff ff 01 b8 02 d1 01 c0 02 f6 94 d4 ff ff ff ff ff ff 01 ca 02 12 09 00 00 00 00 00
+1620: 00 00 40 11 80 00 00 00 00 00 02 c6 d2 02 12 09 00 00 00 00 00 00 00 40 11 80 00 00 00 00 00 02
+1640: c7 da 02 12 09 00 00 00 00 00 00 00 40 11 80 00 00 00 00 00 02 c8 e0 02 fc f7 ff 21 e8 02 9f 85
+1660: 86 22 f0 02 c2 92 8c 22 f8 02 e5 9f 92 22 80 03 88 ad 98 22 88 03 db 01 92 03 0f 0d 00 e0 33 44
+1680: 15 00 c0 b3 c4 1d 00 c0 33 43 9a 03 14 0d 00 00 00 3f 15 00 00 00 3f 1d 00 00 00 3f 25 00 00 00
+16a0: 3f a0 03 80 80 80 40 aa 03 12 09 00 00 00 00 00 00 00 40 11 80 00 00 00 00 00 02 d2 b5 03 00 10
+16c0: 62 44 ba 03 1d 0a 12 09 00 00 00 00 00 00 00 40 11 80 00 00 00 00 00 02 d5 12 07 d6 f5 14 33 52
+16e0: 71 90 ba 03 1b 0a 12 09 00 00 00 00 00 00 00 40 11 80 00 00 00 00 00 02 d7 12 05 d8 f7 16 35 54
+1700: c2 03 13 76 61 6c 75 65 20 37 32 39 20 c3 a9 e4 b8 ad f0 9f 98 80 ca 03 07 da f9 18 37 56 75 94
+1720: d2 03 1c 0a 12 09 00 00 00 00 00 00 00 40 11 80 00 00 00 00 00 02 dc 12 06 dd fc 1b 3a 59 78 d2
+1740: 03 1e 0a 12 09 00 00 00 00 00 00 00 40 11 80 00 00 00 00 00 02 de 12 08 df fe 1d 3c 5b 7a 99 b8
+1760: da 03 05 e0 ff 1e 3d 5c e2 03 12 09 00 00 00 00 00 00 00 40 11 80 00 00 00 00 00 02 e1 ed 03 00
+1780: c0 66 44 f5 03 00 10 67 44 fa 03 bc 01 08 d6 97 d2 ff ff ff ff ff ff 01 10 01 18 ec 87 d2 ff ff
+17a0: ff ff ff ff 01 20 f7 ff d1 ff ff ff ff ff ff 01 28 82 f8 d1 ff ff ff ff ff ff 01 30 8d f0 d1 ff
+17c0: ff ff ff ff ff 01 3a 05 08 e8 51 10 03 3a 05 08 f6 51 10 03 42 0f 0d 00 a0 3b 44 15 00 80 bb c4
+17e0: 1d 00 80 3b 43 4a 0f 0d 00 20 3c 44 15 00 00 bc c4 1d 00 00 3c 43 4a 0f 0d 00 60 3c 44 15 00 40
+1800: bc c4 1d 00 40 3c 43 52 14 0d 00 00 00 3f 15 00 00 00 3f 1d 00 00 00 3f 25 00 00 00 3f 5a 14 0d
+1820: 00 00 00 3f 15 00 00 00 3f 1d 00 00 00 3f 25 00 00 00 3f 5a 14 0d 00 00 00 3f 15 00 00 00 3f 1d
+1840: 00 00 00 3f 25 00 00 00 3f 80 04 02 12 af 18 0a 12 09 00 00 00 00 00 00 00 40 11 80 00 00 00 00
+1860: 00 02 f8 12 13 76 61 6c 75 65 20 37 36 31 20 c3 a9 e4 b8 ad f0 9f 98 80 1a 13 76 61 6c 75 65 20
+1880: 37 36 32 20 c3 a9 e4 b8 ad f0 9f 98 80 20 d3 e1 d0 ff ff ff ff ff ff 01 20 de d9 d0 ff ff ff ff
+18a0: ff ff 01 2a 12 09 00 00 00 00 00 00 00 40 11 80 00 00 00 00 00 02 fe 30 12 3d 00 20 70 44 45 00
+18c0: 70 70 44 4a 07 02 21 40 5f 7e 9d bc 52 12 09 00 00 00 00 00 00 00 40 11 80 00 00 00 00 00 03 03
+18e0: 5a 85 05 08 b0 94 ee 24 12 bd 02 0a 12 09 00 00 00 00 00 00 00 40 11 80 00 00 00 00 00 03 08 12
+1900: 12 09 00 00 00 00 00 00 00 40 11 80 00 00 00 00 00 03 09 1a 13 76 61 6c 75 65 20 37 37 38 20 c3
+1920: a9 e4 b8 ad f0 9f 98 80 20 82 e4 92 25 28 a5 f1 98 25 30 c8 fe 9e 25 38 eb 8b a5 25 40 8e 99 ab
+1940: 25 48 b1 a6 b1 25 52 12 09 00 00 00 00 00 00 00 40 11 80 00 00 00 00 00 03 11 5a 13 76 61 6c 75
+1960: 65 20 37 38 36 20 c3 a9 e4 b8 ad f0 9f 98 80 60 9a ce c3 25 6a 12 09 00 00 00 00 00 00 00 40 11
+1980: 80 00 00 00 00 00 03 14 70 e6 9b cf ff ff ff ff ff ff 01 7a 12 09 00 00 00 00 00 00 00 40 11 80
+19a0: 00 00 00 00 00 03 16 82 01 12 09 00 00 00 00 00 00 00 40 11 80 00 00 00 00 00 03 17 8a 01 12 09
+19c0: 00 00 00 00 00 00 00 40 11 80 00 00 00 00 00 03 18 92 01 12 09 00 00 00 00 00 00 00 40 11 80 00
+19e0: 00 00 00 00 03 19 9a 01 12 09 00 00 00 00 00 00 00 40 11 80 00 00 00 00 00 03 1a a2 01 12 09 00
+1a00: 00 00 00 00 00 00 40 11 80 00 00 00 00 00 03 1b a8 01 b3 e4 ce ff ff ff ff ff ff 01 b0 01 be dc
+1a20: ce ff ff ff ff ff ff 01 12 bd 02 0a 12 09 00 00 00 00 00 00 00 40 11 80 00 00 00 00 00 03 1f 12
+1a40: 12 09 00 00 00 00 00 00 00 40 11 80 00 00 00 00 00 03 20 1a 13 76 61 6c 75 65 20 38 30 31 20 c3
+1a60: a9 e4 b8 ad f0 9f 98 80 20 a7 95 9f 26 28 ca a2 a5 26 30 ed af ab 26 38 90 bd b1 26 40 b3 ca b7
+1a80: 26 48 d6 d7 bd 26 52 12 09 00 00 00 00 00 00 00 40 11 80 00 00 00 00 00 03 28 5a 13 76 61 6c 75
+1aa0: 65 20 38 30 39 20 c3 a9 e4 b8 ad f0 9f 98 80 60 bf ff cf 26 6a 12 09 00 00 00 00 00 00 00 40 11
+1ac0: 80 00 00 00 00 00 03 2b 70 e3 e5 cd ff ff ff ff ff ff 01 7a 12 09 00 00 00 00 00 00 00 40 11 80
+1ae0: 00 00 00 00 00 03 2d 82 01 12 09 00 00 00 00 00 00 00 40 11 80 00 00 00 00 00 03 2e 8a 01 12 09
+1b00: 00 00 00 00 00 00 00 40 11 80 00 00 00 00 00 03 2f 92 01 12 09 00 00 00 00 00 00 00 40 11 80 00
+1b20: 00 00 00 00 03 30 9a 01 12 09 00 00 00 00 00 00 00 40 11 80 00 00 00 00 00 03 31 a2 01 12 09 00
+1b40: 00 00 00 00 00 00 40 11 80 00 00 00 00 00 03 32 a8 01 b0 ae cd ff ff ff ff ff ff 01 b0 01 bb a6
+1b60: cd ff ff ff ff ff ff 01 60 80 80 80 80 01 68 e3 9e 99 27 70 07 78 01 80 01 bc 82 c8 d2 8d f0 01
+1b80: 88 01 fd f6 cc ff ff ff ff ff ff 01 92 01 08 3b 5a 79 98 b7 d6 f5 14 9a 01 0f 0d 00 20 4f 44 15
+1ba0: 00 00 cf c4 1d 00 00 4f 43 a2 01 0f 0d 00 60 4f 44 15 00 40 cf c4 1d 00 40 4f 43 aa 01 14 0d 00
+1bc0: 00 00 3f 15 00 00 00 3f 1d 00 00 00 3f 25 00 00 00 3f b2 01 0f 0d 00 e0 4f 44 15 00 c0 cf c4 1d
+1be0: 00 c0 4f 43 ba 01 0f 0d 00 20 50 44 15 00 00 d0 c4 1d 00 00 50 43 c2 01 0f 0d 00 60 50 44 15 00
+1c00: 40 d0 c4 1d 00 40 50 43 cd 01 d5 1b f3 ff d2 01 13 76 61 6c 75 65 20 38 33 35 20 c3 a9 e4 b8 ad
+1c20: f0 9f 98 80 da 01 13 76 61 6c 75 65 20 38 33 36 20 c3 a9 e4 b8 ad f0 9f 98 80 e2 01 13 76 61 6c
+1c40: 75 65 20 38 33 37 20 c3 a9 e4 b8 ad f0 9f 98 80 e8 01 81 98 cc ff ff ff ff ff ff 01 f0 01 5a fa
+1c60: 01 fa 0a 08 5c 12 07 4a 69 88 a7 c6 e5 04 1a 08 4b 6a 89 a8 c7 e6 05 24 20 95 2e 28 60 30 a3 2e
+1c80: 38 d0 ff ff ff ff ff ff ff ff 01 40 63 48 64 50 65 58 66 60 67 68 ca ff ff ff ff ff ff ff ff 01
+1ca0: 70 c9 ff ff ff ff ff ff ff ff 01 78 6a 80 01 e9 2e 88 01 f0 2e 90 01 f7 2e 9a 01 0f 0d 00 e0 56
+1cc0: 44 15 00 c0 d6 c4 1d 00 c0 56 43 a0 01 6f a8 01 03 b0 01 20 ba 01 12 09 00 00 00 00 00 00 00 40
+1ce0: 11 80 00 00 00 00 00 03 5f c0 01 73 d0 01 b5 ba ca ff ff ff ff ff ff 01 dd 01 00 88 87 44 e5 01
+1d00: 00 b0 87 44 ed 01 00 d8 87 44 f5 01 00 00 88 44 fd 01 00 28 88 44 85 02 00 50 88 44 8d 02 00 78
+1d20: 88 44 95 02 00 c8 88 44 95 02 00 f0 88 44 9d 02 00 18 89 44 a5 02 00 40 89 44 ad 02 00 68 89 44
+1d40: b0 02 01 b8 02 01 c0 02 01 c8 02 01 d2 02 12 09 00 00 00 00 00 00 00 40 11 80 00 00 00 00 00 03
+1d60: 74 dd 02 00 58 8a 44 e5 02 00 80 8a 44 ed 02 00 a8 8a 44 fa 02 7a 08 01 10 01 18 01 20 01 3a 13
+1d80: 76 61 6c 75 65 20 38 39 37 20 c3 a9 e4 b8 ad f0 9f 98 80 40 01 48 01 50 ab ad c8 ff ff ff ff ff
+1da0: ff 01 5a 13 76 61 6c 75 65 20 39 30 31 20 c3 a9 e4 b8 ad f0 9f 98 80 60 01 68 04 72 13 76 61 6c
+1dc0: 75 65 20 39 30 35 20 c3 a9 e4 b8 ad f0 9f 98 80 72 13 76 61 6c 75 65 20 39 30 36 20 c3 a9 e4 b8
+1de0: ad f0 9f 98 80 78 f8 f5 c7 ff ff ff ff ff ff 01 fa 02 7c 08 01 10 01 18 01 20 01 28 04 3a 13 76
+1e00: 61 6c 75 65 20 39 31 35 20 c3 a9 e4 b8 ad f0 9f 98 80 40 01 48 01 50 f1 9e c7 ff ff ff ff ff ff
+1e20: 01 5a 13 76 61 6c 75 65 20 39 31 39 20 c3 a9 e4 b8 ad f0 9f 98 80 60 01 68 01 72 13 76 61 6c 75
+1e40: 65 20 39 32 33 20 c3 a9 e4 b8 ad f0 9f 98 80 72 13 76 61 6c 75 65 20 39 32 34 20 c3 a9 e4 b8 ad
+1e60: f0 9f 98 80 78 be e7 c6 ff ff ff ff ff ff 01 80 03 e5 ff ff ff ff ff ff ff ff 01 88 03 e4 ff ff
+1e80: ff ff ff ff ff ff 01 90 03 e3 ff ff ff ff ff ff ff ff 01 98 03 ea c7 c6 ff ff ff ff ff ff 01 a0
+1ea0: 03 f5 bf c6 ff ff ff ff ff ff 01 a8 03 80 b8 c6 ff ff ff ff ff ff 01 b0 03 8b b0 c6 ff ff ff ff
+1ec0: ff ff 01 b8 03 96 a8 c6 ff ff ff ff ff ff 01 c2 03 8a 06 0a 8d 01 0a 12 09 00 00 00 00 00 00 00
+1ee0: 40 11 80 00 00 00 00 00 03 a8 12 77 0a 12 09 00 00 00 00 00 00 00 40 11 80 00 00 00 00 00 03 aa
+1f00: 15 00 c8 92 44 1d 00 f0 92 44 25 00 18 93 44 2d 00 40 93 44 35 00 68 93 44 3a 12 09 00 00 00 00
+1f20: 00 00 00 40 11 80 00 00 00 00 00 03 b0 45 00 b8 93 44 4d 00 e0 93 44 55 00 08 94 44 5d 00 30 94
+1f40: 44 65 00 58 94 44 68 c9 01 70 ca 01 78 cb 01 80 01 cc 01 88 01 cd 01 90 01 ce 01 98 01 cf 01 a0
+1f60: 01 d0 01 0a 8d 01 0a 12 09 00 00 00 00 00 00 00 40 11 80 00 00 00 00 00 03 be 12 77 0a 12 09 00
+1f80: 00 00 00 00 00 00 40 11 80 00 00 00 00 00 03 c0 15 00 38 96 44 1d 00 60 96 44 25 00 88 96 44 2d
+1fa0: 00 b0 96 44 35 00 d8 96 44 3a 12 09 00 00 00 00 00 00 00 40 11 80 00 00 00 00 00 03 c6 45 00 28
+1fc0: 97 44 4d 00 50 97 44 55 00 78 97 44 5d 00 a0 97 44 65 00 c8 97 44 68 df 01 70 e0 01 78 e1 01 80
+1fe0: 01 e2 01 88 01 e3 01 90 01 e4 01 98 01 e5 01 a0 01 e6 01 12 f2 01 08 c3 ea e9 2e 12 12 09 00 00
+2000: 00 00 00 00 00 40 11 80 00 00 00 00 00 03 d7 1a 12 09 00 00 00 00 00 00 00 40 11 80 00 00 00 00
+2020: 00 03 d8 22 12 09 00 00 00 00 00 00 00 40 11 80 00 00 00 00 00 03 d9 2a 12 09 00 00 00 00 00 00
+2040: 00 40 11 80 00 00 00 00 00 03 da 35 00 70 9a 44 35 00 98 9a 44 3d 00 e8 9a 44 3d 00 10 9b 44 45
+2060: 00 38 9b 44 4d 00 60 9b 44 50 c0 bd c2 ff ff ff ff ff ff 01 5d 00 b0 9b 44 60 01 6a 19 0d 00 50
+2080: 9c 44 0d 00 78 9c 44 15 00 c8 9c 44 15 00 f0 9c 44 1d 00 18 9d 44 72 19 0d 00 90 9d 44 0d 00 b8
+20a0: 9d 44 15 00 08 9e 44 15 00 30 9e 44 1d 00 58 9e 44 7a 19 0d 00 d0 9e 44 0d 00 f8 9e 44 15 00 48
+20c0: 9f 44 15 00 70 9f 44 1d 00 98 9f 44 82 01 19 0d 00 10 a0 44 0d 00 38 a0 44 15 00 88 a0 44 15 00
+20e0: b0 a0 44 1d 00 d8 a0 44 12 f2 01 08 f6 f4 94 31 12 12 09 00 00 00 00 00 00 00 40 11 80 00 00 00
+2100: 00 00 04 08 1a 12 09 00 00 00 00 00 00 00 40 11 80 00 00 00 00 00 04 09 22 12 09 00 00 00 00 00
+2120: 00 00 40 11 80 00 00 00 00 00 04 0a 2a 12 09 00 00 00 00 00 00 00 40 11 80 00 00 00 00 00 04 0b
+2140: 35 00 18 a2 44 35 00 40 a2 44 3d 00 90 a2 44 3d 00 b8 a2 44 45 00 e0 a2 44 4d 00 08 a3 44 50 db
+2160: b9 bf ff ff ff ff ff ff 01 5d 00 58 a3 44 60 01 6a 19 0d 00 f8 a3 44 0d 00 20 a4 44 15 00 70 a4
+2180: 44 15 00 98 a4 44 1d 00 c0 a4 44 72 19 0d 00 38 a5 44 0d 00 60 a5 44 15 00 b0 a5 44 15 00 d8 a5
+21a0: 44 1d 00 00 a6 44 7a 19 0d 00 78 a6 44 0d 00 a0 a6 44 15 00 f0 a6 44 15 00 18 a7 44 1d 00 40 a7
+21c0: 44 82 01 19 0d 00 b8 a7 44 0d 00 e0 a7 44 15 00 30 a8 44 15 00 58 a8 44 1d 00 80 a8 44 82 02 0f
+21e0: 0d 00 f0 86 44 15 00 e0 06 c5 1d 00 e0 86 43 8a 02 14 0d 00 00 00 3f 15 00 00 00 3f 1d 00 00 00
+2200: 3f 25 00 00 00 3f 92 02 0f 0d 00 30 87 44 15 00 20 07 c5 1d 00 20 87 43 98 02 ef 99 cc 33 a0 02
+2220: 88 85 bd ff ff ff ff ff ff 01 a8 02 b5 b4 d8 33 b0 02 9e f5 bc ff ff ff ff ff ff 01 b8 02 57 c0
+2240: 02 b4 e5 bc ff ff ff ff ff ff 01 ca 02 12 09 00 00 00 00 00 00 00 40 11 80 00 00 00 00 00 04 40
+2260: d2 02 12 09 00 00 00 00 00 00 00 40 11 80 00 00 00 00 00 04 41 da 02 12 09 00 00 00 00 00 00 00
+2280: 40 11 80 00 00 00 00 00 04 42 e0 02 aa 91 83 34 e8 02 cd 9e 89 34 f0 02 f0 ab 8f 34 f8 02 93 b9
+22a0: 95 34 80 03 b6 c6 9b 34 88 03 61 92 03 0f 0d 00 30 89 44 15 00 20 09 c5 1d 00 20 89 43 9a 03 14
+22c0: 0d 00 00 00 3f 15 00 00 00 3f 1d 00 00 00 3f 25 00 00 00 3f a0 03 80 04 aa 03 12 09 00 00 00 00
+22e0: 00 00 00 40 11 80 00 00 00 00 00 04 4c b5 03 00 18 ac 44 ba 03 1b 0a 12 09 00 00 00 00 00 00 00
+2300: 40 11 80 00 00 00 00 00 04 4f 12 05 50 6f 8e ad cc ba 03 1d 0a 12 09 00 00 00 00 00 00 00 40 11
+2320: 80 00 00 00 00 00 04 51 12 07 52 71 90 af ce ed 0c c2 03 14 76 61 6c 75 65 20 31 31 30 37 20 c3
+2340: a9 e4 b8 ad f0 9f 98 80 ca 03 05 54 73 92 b1 d0 d2 03 1e 0a 12 09 00 00 00 00 00 00 00 40 11 80
+2360: 00 00 00 00 00 04 56 12 08 57 76 95 b4 d3 f2 11 30 d2 03 1c 0a 12 09 00 00 00 00 00 00 00 40 11
+2380: 80 00 00 00 00 00 04 58 12 06 59 78 97 b6 d5 f4 da 03 07 5a 79 98 b7 d6 f5 14 e2 03 12 09 00 00
+23a0: 00 00 00 00 00 40 11 80 00 00 00 00 00 04 5b ed 03 00 70 ae 44 f5 03 00 98 ae 44 fa 03 bc 01 08
+23c0: 94 e8 ba ff ff ff ff ff ff 01 10 01 18 aa d8 ba ff ff ff ff ff ff 01 20 b5 d0 ba ff ff ff ff ff
+23e0: ff 01 28 c0 c8 ba ff ff ff ff ff ff 01 30 cb c0 ba ff ff ff ff ff ff 01 3a 05 08 94 7b 10 03 3a
+2400: 05 08 a2 7b 10 03 42 0f 0d 00 10 8d 44 15 00 00 0d c5 1d 00 00 8d 43 4a 0f 0d 00 50 8d 44 15 00
+2420: 40 0d c5 1d 00 40 8d 43 4a 0f 0d 00 70 8d 44 15 00 60 0d c5 1d 00 60 8d 43 52 14 0d 00 00 00 3f
+2440: 15 00 00 00 3f 1d 00 00 00 3f 25 00 00 00 3f 5a 14 0d 00 00 00 3f 15 00 00 00 3f 1d 00 00 00 3f
+2460: 25 00 00 00 3f 5a 14 0d 00 00 00 3f 15 00 00 00 3f 1d 00 00 00 3f 25 00 00 00 3f 80 04 02 18 01
+2480: 20 01 2a 08 73 92 b1 d0 ef 0e 2d 4c 32 12 09 00 00 00 00 00 00 00 40 11 80 00 00 00 00 00 04 74
+24a0: 3a 06 75 94 b3 d2 f1 10
+read back
+SceneObjectGroupSnapshot
+  RootPart = SceneObjectPartSnapshot
+    Id = Guid 00000000-0000-4000-8000-000000000003
+    Name = "value 4 é中😀"
+    Description = "value 5 é中😀"
+    PayPrice = Int32[][2]
+      [0] = Int32 -7092
+      [1] = Int32 -8105
+    Sound = Guid 00000000-0000-4000-8000-000000000009
+    SoundFlags = Byte 11
+    SoundGain = float 14.25
+    SoundRadius = float 15.5
+    SerializedPhysicsData = byte[6] 0d2c4b6a89a8
+    CreatorId = Guid 00000000-0000-4000-8000-00000000000e
+    Inventory = TaskInventorySnapshot
+      Serial = UInt32 1600049
+      Items = TaskInventoryItemSnapshot[][2]
+        [0] = TaskInventoryItemSnapshot
+            ItemId = Guid 00000000-0000-4000-8000-000000000013
+            AssetId = Guid 00000000-0000-4000-8000-000000000014
+            Name = "value 21 é中😀"
+            BasePermissions = UInt32 2200067
+            GroupPermissions = UInt32 2300070
+            EveryonePermissions = UInt32 2400073
+            NextOwnerPermissions = UInt32 2500076
+            CurrentPermissions = UInt32 2600079
+            CreationDate = UInt32 2700082
+            CreatorId = Guid 00000000-0000-4000-8000-00000000001c
+            Description = "value 29 é中😀"
+            Flags = UInt32 3000091
+            GroupId = Guid 00000000-0000-4000-8000-00000000001f
+            InvType = Int32 -32417
+            OldItemId = Guid 00000000-0000-4000-8000-000000000021
+            LastOwnerId = Guid 00000000-0000-4000-8000-000000000022
+            OwnerId = Guid 00000000-0000-4000-8000-000000000023
+            ParentId = Guid 00000000-0000-4000-8000-000000000024
+            ParentPartId = Guid 00000000-0000-4000-8000-000000000025
+            PermsGranter = Guid 00000000-0000-4000-8000-000000000026
+            PermsMask = Int32 -39508
+            Type = Int32 -40521
+        [1] = TaskInventoryItemSnapshot
+            ItemId = Guid 00000000-0000-4000-8000-00000000002a
+            AssetId = Guid 00000000-0000-4000-8000-00000000002b
+            Name = "value 44 é中😀"
+            BasePermissions = UInt32 4500136
+            GroupPermissions = UInt32 4600139
+            EveryonePermissions = UInt32 4700142
+            NextOwnerPermissions = UInt32 4800145
+            CurrentPermissions = UInt32 4900148
+            CreationDate = UInt32 5000151
+            CreatorId = Guid 00000000-0000-4000-8000-000000000033
+            Description = "value 52 é中😀"
+            Flags = UInt32 5300160
+            GroupId = Guid 00000000-0000-4000-8000-000000000036
+            InvType = Int32 -55716
+            OldItemId = Guid 00000000-0000-4000-8000-000000000038
+            LastOwnerId = Guid 00000000-0000-4000-8000-000000000039
+            OwnerId = Guid 00000000-0000-4000-8000-00000000003a
+            ParentId = Guid 00000000-0000-4000-8000-00000000003b
+            ParentPartId = Guid 00000000-0000-4000-8000-00000000003c
+            PermsGranter = Guid 00000000-0000-4000-8000-00000000003d
+            PermsMask = Int32 -62807
+            Type = Int32 -63820
+    ObjectFlags = PrimFlags.Temporary
+    LocalId = UInt32 6500196
+    Material = Material.Glass
+    PassTouches = Boolean True
+    RegionHandle = UInt64 680000001293
+    ScriptAccessPin = Int32 -69898
+    TextureAnimation = byte[7] 466584a3c2e100
+    GroupPosition = Vector3 71.5 -142 17.75
+    OffsetPosition = Vector3 72.5 -144 18
+    RotationOffset = Quaternion 0.5 0.5 0.5 0.5
+    Velocity = Vector3 74.5 -148 18.5
+    AngularVelocityTarget = Vector3 75.5 -150 18.75
+    AngularVelocity = Vector3 76.5 -152 19
+    SerializedTextColor = Int32 -78002
+    HoverText = "value 78 é中😀"
+    SitName = "value 79 é中😀"
+    TouchName = "value 80 é中😀"
+    LinkNumber = Int32 -82054
+    ClickAction = Byte 83
+    Shape = PrimShapeSnapshot
+      ProfileCurve = Byte 85
+      TextureEntry = byte[6] 557493b2d1f0
+      ExtraParams = byte[7] 567594b3d2f110
+      PathBegin = UInt16 610
+      PathCurve = Byte 89
+      PathEnd = UInt16 624
+      PathRadiusOffset = SByte -91
+      PathRevolutions = Byte 92
+      PathScaleX = Byte 93
+      PathScaleY = Byte 94
+      PathShearX = Byte 95
+      PathShearY = Byte 96
+      PathTwist = SByte -97
+      PathTwistBegin = SByte -98
+      PCode = Byte 99
+      ProfileBegin = UInt16 694
+      ProfileEnd = UInt16 701
+      ProfileHollow = UInt16 708
+      Scale = Vector3 102.5 -204 25.5
+      State = Byte 104
+      ProfileShape = ProfileShape.IsometricTriangle
+      HollowShape = HollowShape.Circle
+      SculptTexture = Guid 00000000-0000-4000-8000-00000000006a
+      SculptType = Byte 108
+      SculptData = null
+      FlexiSoftness = Int32 -110418
+      FlexiTension = float 138
+      FlexiDrag = float 139.25
+      FlexiGravity = float 140.5
+      FlexiWind = float 141.75
+      FlexiForceX = float 143
+      FlexiForceY = float 144.25
+      FlexiForceZ = float 145.5
+      LightColor = Single[][2]
+        [0] = float 148
+        [1] = float 149.25
+      LightRadius = float 150.5
+      LightCutoff = float 151.75
+      LightIntensity = float 153
+      FlexiEntry = Boolean True
+      LightEntry = Boolean True
+      SculptEntry = Boolean True
+      ProjectionEntry = Boolean True
+      ProjectionTextureId = Guid 00000000-0000-4000-8000-00000000007f
+      ProjectionFOV = float 160.5
+      ProjectionFocus = float 161.75
+      ProjectionAmbiance = float 163
+      PreferredPhysicsShape = PhysicsShapeType.ConvexHull
+      MediaList = MediaEntrySnapshot[][2]
+        [0] = MediaEntrySnapshot
+            AutoLoop = Boolean True
+            AutoPlay = Boolean True
+            AutoScale = Boolean True
+            AutoZoom = Boolean True
+            ControlPermissions = MediaPermission.Anyone
+            Controls = MediaControls.Mini
+            CurrentURL = "value 140 é中😀"
+            EnableAlternativeImage = Boolean True
+            EnableWhiteList = Boolean True
+            Height = Int32 -144860
+            HomeURL = "value 144 é中😀"
+            InteractOnFirstClick = Boolean True
+            InteractPermissions = MediaPermission.Owner
+            WhiteList = String[][2]
+              [0] = "value 148 é中😀"
+              [1] = "value 149 é中😀"
+            Width = Int32 -151951
+        [1] = MediaEntrySnapshot
+            AutoLoop = Boolean True
+            AutoPlay = Boolean True
+            AutoScale = Boolean True
+            AutoZoom = Boolean True
+            ControlPermissions = MediaPermission.Owner
+            Controls = MediaControls.Mini
+            CurrentURL = "value 158 é中😀"
+            EnableAlternativeImage = Boolean True
+            EnableWhiteList = Boolean True
+            Height = Int32 -163094
+            HomeURL = "value 162 é中😀"
+            InteractOnFirstClick = Boolean True
+            InteractPermissions = MediaPermission.All
+            WhiteList = String[][2]
+              [0] = "value 166 é中😀"
+              [1] = "value 167 é中😀"
+            Width = Int32 -170185
+      PathSkew = SByte -70
+      PathTaperX = SByte -71
+      PathTaperY = SByte -72
+      VertexCount = Int32 -174237
+      HighLODBytes = Int32 -175250
+      MidLODBytes = Int32 -176263
+      LowLODBytes = Int32 -177276
+      LowestLODBytes = Int32 -178289
+      RenderMaterials = RenderMaterials
+        Materials = Dictionary`2[2]
+          [00000000-0000-4000-8000-0000000000b3] = RenderMaterial
+              SerializableNormalID = Guid 00000000-0000-4000-8000-0000000000b5
+              NormalOffsetX = float 228
+              NormalOffsetY = float 229.25
+              NormalRepeatX = float 230.5
+              NormalRepeatY = float 231.75
+              NormalRotation = float 233
+              SerializableSpecularID = Guid 00000000-0000-4000-8000-0000000000bb
+              SpecularOffsetX = float 235.5
+              SpecularOffsetY = float 236.75
+              SpecularRepeatX = float 238
+              SpecularRepeatY = float 239.25
+              SpecularRotation = float 240.5
+              SpecularLightColorR = Byte 194
+              SpecularLightColorG = Byte 195
+              SpecularLightColorB = Byte 196
+              SpecularLightColorA = Byte 197
+              SpecularLightExponent = Byte 198
+              EnvironmentIntensity = Byte 199
+              DiffuseAlphaMode = Byte 200
+              AlphaMaskCutoff = Byte 201
+          [00000000-0000-4000-8000-0000000000c9] = RenderMaterial
+              SerializableNormalID = Guid 00000000-0000-4000-8000-0000000000cb
+              NormalOffsetX = float 255.5
+              NormalOffsetY = float 256.75
+              NormalRepeatX = float 258
+              NormalRepeatY = float 259.25
+              NormalRotation = float 260.5
+              SerializableSpecularID = Guid 00000000-0000-4000-8000-0000000000d1
+              SpecularOffsetX = float 263
+              SpecularOffsetY = float 264.25
+              SpecularRepeatX = float 265.5
+              SpecularRepeatY = float 266.75
+              SpecularRotation = float 268
+              SpecularLightColorR = Byte 216
+              SpecularLightColorG = Byte 217
+              SpecularLightColorB = Byte 218
+              SpecularLightColorA = Byte 219
+              SpecularLightExponent = Byte 220
+              EnvironmentIntensity = Byte 221
+              DiffuseAlphaMode = Byte 222
+              AlphaMaskCutoff = Byte 223
+        Overrides = List`1[0]
+    Scale = Vector3 322.5 -644 80.5
+    SitTargetOrientation = Quaternion 0.5 0.5 0.5 0.5
+    SitTargetPosition = Vector3 324.5 -648 81
+    ParentId = UInt32 32500976
+    CreationDate = Int32 -330239
+    Category = UInt32 32700982
+    SalePrice = Int32 -332265
+    ObjectSaleType = Byte 80
+    OwnershipCost = Int32 -334291
+    GroupId = Guid 00000000-0000-4000-8000-00000000014b
+    OwnerId = Guid 00000000-0000-4000-8000-00000000014c
+    LastOwnerId = Guid 00000000-0000-4000-8000-00000000014d
+    BaseMask = UInt32 33401003
+    OwnerMask = UInt32 33501006
+    GroupMask = UInt32 33601009
+    EveryoneMask = UInt32 33701012
+    NextOwnerMask = UInt32 33801015
+    SavedAttachmentPoint = Byte 90
+    SavedAttachmentPos = Vector3 340.5 -680 85
+    SavedAttachmentRot = Quaternion 0.5 0.5 0.5 0.5
+    Flags = PrimFlags.InventoryEmpty
+    CollisionSound = Guid 00000000-0000-4000-8000-000000000157
+    CollisionSoundVolume = float 430.5
+    SerializedScriptStates = Dictionary`2[2]
+      [00000000-0000-4000-8000-00000000015a] = byte[8] 5b7a99b8d7f61534
+      [00000000-0000-4000-8000-00000000015c] = byte[6] 5d7c9bbad9f8
+    MediaUrl = "value 350 é中😀"
+    ParticleSystem = byte[8] 5f7e9dbcdbfa1938
+    SeralizedScriptBytecode = Dictionary`2[2]
+      [00000000-0000-4000-8000-000000000161] = byte[7] 6281a0bfdefd1c
+      [00000000-0000-4000-8000-000000000163] = byte[5] 6483a2c1e0
+    SerializedPhysicsShapes = byte[6] 6584a3c2e100
+    FromItemId = Guid 00000000-0000-4000-8000-000000000166
+    ServerWeight = float 449.25
+    StreamingCost = float 450.5
+    KeyframeAnimation = KeyframeAnimationSnapshot
+      CurrentAnimationPosition = Int32 -366707
+      PingPongForwardMotion = Boolean True
+      CurrentMode = Int32 -368733
+      CurrentCommand = Int32 -369746
+      TimeLastTick = Int32 -370759
+      TimeElapsed = Int32 -371772
+      TimeList = TimeSpan[][2]
+        [0] = TimeSpan
+        [1] = TimeSpan
+      InitialPosition = Vector3 371.5 -742 92.75
+      PositionList = Vector3[][2]
+        [0] = Vector3 373.5 -746 93.25
+        [1] = Vector3 374.5 -748 93.5
+      InitialRotation = Quaternion 0.5 0.5 0.5 0.5
+      RotationList = Quaternion[][2]
+        [0] = Quaternion 0.5 0.5 0.5 0.5
+        [1] = Quaternion 0.5 0.5 0.5 0.5
+    ServerFlags = ServerPrimFlags.SitTargetActive
+  ChildParts = SceneObjectPartSnapshot[][2]
+    [0] = SceneObjectPartSnapshot
+        Id = Guid 00000000-0000-4000-8000-00000000017e
+        Name = "value 383 é中😀"
+        Description = "value 384 é中😀"
+        PayPrice = Int32[][2]
+          [0] = Int32 -391019
+          [1] = Int32 -392032
+        Sound = Guid 00000000-0000-4000-8000-000000000184
+        SoundFlags = Byte 140
+        SoundGain = float 488
+        SoundRadius = float 489.25
+        SerializedPhysicsData = byte[5] 88a7c6e504
+        CreatorId = Guid 00000000-0000-4000-8000-000000000189
+        Inventory = TaskInventorySnapshot
+          Serial = UInt32 39501186
+          Items = TaskInventoryItemSnapshot[][2]
+            [0] = TaskInventoryItemSnapshot
+                ItemId = Guid 00000000-0000-4000-8000-00000000018e
+                AssetId = Guid 00000000-0000-4000-8000-00000000018f
+                Name = "value 400 é中😀"
+                BasePermissions = UInt32 40101204
+                GroupPermissions = UInt32 40201207
+                EveryonePermissions = UInt32 40301210
+                NextOwnerPermissions = UInt32 40401213
+                CurrentPermissions = UInt32 40501216
+                CreationDate = UInt32 40601219
+                CreatorId = Guid 00000000-0000-4000-8000-000000000197
+                Description = "value 408 é中😀"
+                Flags = UInt32 40901228
+                GroupId = Guid 00000000-0000-4000-8000-00000000019a
+                InvType = Int32 -416344
+                OldItemId = Guid 00000000-0000-4000-8000-00000000019c
+                LastOwnerId = Guid 00000000-0000-4000-8000-00000000019d
+                OwnerId = Guid 00000000-0000-4000-8000-00000000019e
+                ParentId = Guid 00000000-0000-4000-8000-00000000019f
+                ParentPartId = Guid 00000000-0000-4000-8000-0000000001a0
+                PermsGranter = Guid 00000000-0000-4000-8000-0000000001a1
+                PermsMask = Int32 -423435
+                Type = Int32 -424448
+            [1] = TaskInventoryItemSnapshot
+                ItemId = Guid 00000000-0000-4000-8000-0000000001a5
+                AssetId = Guid 00000000-0000-4000-8000-0000000001a6
+                Name = "value 423 é中😀"
+                BasePermissions = UInt32 42401273
+                GroupPermissions = UInt32 42501276
+                EveryonePermissions = UInt32 42601279
+                NextOwnerPermissions = UInt32 42701282
+                CurrentPermissions = UInt32 42801285
+                CreationDate = UInt32 42901288
+                CreatorId = Guid 00000000-0000-4000-8000-0000000001ae
+                Description = "value 431 é中😀"
+                Flags = UInt32 43201297
+                GroupId = Guid 00000000-0000-4000-8000-0000000001b1
+                InvType = Int32 -439643
+                OldItemId = Guid 00000000-0000-4000-8000-0000000001b3
+                LastOwnerId = Guid 00000000-0000-4000-8000-0000000001b4
+                OwnerId = Guid 00000000-0000-4000-8000-0000000001b5
+                ParentId = Guid 00000000-0000-4000-8000-0000000001b6
+                ParentPartId = Guid 00000000-0000-4000-8000-0000000001b7
+                PermsGranter = Guid 00000000-0000-4000-8000-0000000001b8
+                PermsMask = Int32 -446734
+                Type = Int32 -447747
+        ObjectFlags = PrimFlags.JointP2P
+        LocalId = UInt32 44401333
+        Material = Material.Plastic
+        PassTouches = Boolean True
+        RegionHandle = UInt64 4470000008494
+        ScriptAccessPin = Int32 -453825
+        TextureAnimation = byte[6] c1e0ff1e3d5c
+        GroupPosition = Vector3 450.5 -900 112.5
+        OffsetPosition = Vector3 451.5 -902 112.75
+        RotationOffset = Quaternion 0.5 0.5 0.5 0.5
+        Velocity = Vector3 453.5 -906 113.25
+        AngularVelocityTarget = Vector3 454.5 -908 113.5
+        AngularVelocity = Vector3 455.5 -910 113.75
+        SerializedTextColor = Int32 -461929
+        HoverText = "value 457 é中😀"
+        SitName = "value 458 é中😀"
+        TouchName = "value 459 é中😀"
+        LinkNumber = Int32 -465981
+        ClickAction = Byte 212
+        Shape = PrimShapeSnapshot
+          ProfileCurve = Byte 214
+          TextureEntry = byte[5] d0ef0e2d4c
+          ExtraParams = byte[6] d1f00f2e4d6c
+          PathBegin = UInt16 3263
+          PathCurve = Byte 218
+          PathEnd = UInt16 3277
+          PathRadiusOffset = SByte -70
+          PathRevolutions = Byte 221
+          PathScaleX = Byte 222
+          PathScaleY = Byte 223
+          PathShearX = Byte 224
+          PathShearY = Byte 225
+          PathTwist = SByte -76
+          PathTwistBegin = SByte -77
+          PCode = Byte 228
+          ProfileBegin = UInt16 3347
+          ProfileEnd = UInt16 3354
+          ProfileHollow = UInt16 3361
+          Scale = Vector3 481.5 -962 120.25
+          State = Byte 233
+          ProfileShape = ProfileShape.EquilateralTriangle
+          HollowShape = HollowShape.Same
+          SculptTexture = Guid 00000000-0000-4000-8000-0000000001e5
+          SculptType = Byte 237
+          SculptData = null
+          FlexiSoftness = Int32 -494345
+          FlexiTension = float 611.75
+          FlexiDrag = float 613
+          FlexiGravity = float 614.25
+          FlexiWind = float 615.5
+          FlexiForceX = float 616.75
+          FlexiForceY = float 618
+          FlexiForceZ = float 619.25
+          LightColor = Single[][2]
+            [0] = float 621.75
+            [1] = float 623
+          LightRadius = float 624.25
+          LightCutoff = float 625.5
+          LightIntensity = float 626.75
+          FlexiEntry = Boolean True
+          LightEntry = Boolean True
+          SculptEntry = Boolean True
+          ProjectionEntry = Boolean True
+          ProjectionTextureId = Guid 00000000-0000-4000-8000-0000000001fa
+          ProjectionFOV = float 634.25
+          ProjectionFocus = float 635.5
+          ProjectionAmbiance = float 636.75
+          PreferredPhysicsShape = PhysicsShapeType.Prim
+          MediaList = MediaEntrySnapshot[][2]
+            [0] = MediaEntrySnapshot
+                AutoLoop = Boolean True
+                AutoPlay = Boolean True
+                AutoScale = Boolean True
+                AutoZoom = Boolean True
+                ControlPermissions = MediaPermission.Group
+                Controls = MediaControls.Standard
+                CurrentURL = "value 519 é中😀"
+                EnableAlternativeImage = Boolean True
+                EnableWhiteList = Boolean True
+                Height = Int32 -528787
+                HomeURL = "value 523 é中😀"
+                InteractOnFirstClick = Boolean True
+                InteractPermissions = MediaPermission.None
+                WhiteList = String[][2]
+                  [0] = "value 527 é中😀"
+                  [1] = "value 528 é中😀"
+                Width = Int32 -535878
+            [1] = MediaEntrySnapshot
+                AutoLoop = Boolean True
+                AutoPlay = Boolean True
+                AutoScale = Boolean True
+                AutoZoom = Boolean True
+                ControlPermissions = MediaPermission.None
+                Controls = MediaControls.Standard
+                CurrentURL = "value 537 é中😀"
+                EnableAlternativeImage = Boolean True
+                EnableWhiteList = Boolean True
+                Height = Int32 -547021
+                HomeURL = "value 541 é中😀"
+                InteractOnFirstClick = Boolean True
+                InteractPermissions = MediaPermission.Anyone
+                WhiteList = String[][2]
+                  [0] = "value 545 é中😀"
+                  [1] = "value 546 é中😀"
+                Width = Int32 -554112
+          PathSkew = SByte -49
+          PathTaperX = SByte -50
+          PathTaperY = SByte -51
+          VertexCount = Int32 -558164
+          HighLODBytes = Int32 -559177
+          MidLODBytes = Int32 -560190
+          LowLODBytes = Int32 -561203
+          LowestLODBytes = Int32 -562216
+          RenderMaterials = RenderMaterials
+            Materials = Dictionary`2[2]
+              [00000000-0000-4000-8000-00000000022e] = RenderMaterial
+                  SerializableNormalID = Guid 00000000-0000-4000-8000-000000000230
+                  NormalOffsetX = float 701.75
+                  NormalOffsetY = float 703
+                  NormalRepeatX = float 704.25
+                  NormalRepeatY = float 705.5
+                  NormalRotation = float 706.75
+                  SerializableSpecularID = Guid 00000000-0000-4000-8000-000000000236
+                  SpecularOffsetX = float 709.25
+                  SpecularOffsetY = float 710.5
+                  SpecularRepeatX = float 711.75
+                  SpecularRepeatY = float 713
+                  SpecularRotation = float 714.25
+                  SpecularLightColorR = Byte 73
+                  SpecularLightColorG = Byte 74
+                  SpecularLightColorB = Byte 75
+                  SpecularLightColorA = Byte 76
+                  SpecularLightExponent = Byte 77
+                  EnvironmentIntensity = Byte 78
+                  DiffuseAlphaMode = Byte 79
+                  AlphaMaskCutoff = Byte 80
+              [00000000-0000-4000-8000-000000000244] = RenderMaterial
+                  SerializableNormalID = Guid 00000000-0000-4000-8000-000000000246
+                  NormalOffsetX = float 729.25
+                  NormalOffsetY = float 730.5
+                  NormalRepeatX = float 731.75
+                  NormalRepeatY = float 733
+                  NormalRotation = float 734.25
+                  SerializableSpecularID = Guid 00000000-0000-4000-8000-00000000024c
+                  SpecularOffsetX = float 736.75
+                  SpecularOffsetY = float 738
+                  SpecularRepeatX = float 739.25
+                  SpecularRepeatY = float 740.5
+                  SpecularRotation = float 741.75
+                  SpecularLightColorR = Byte 95
+                  SpecularLightColorG = Byte 96
+                  SpecularLightColorB = Byte 97
+                  SpecularLightColorA = Byte 98
+                  SpecularLightExponent = Byte 99
+                  EnvironmentIntensity = Byte 100
+                  DiffuseAlphaMode = Byte 101
+                  AlphaMaskCutoff = Byte 102
+            Overrides = List`1[0]
+        Scale = Vector3 701.5 -1402 175.25
+        SitTargetOrientation = Quaternion 0.5 0.5 0.5 0.5
+        SitTargetPosition = Vector3 703.5 -1406 175.75
+        ParentId = UInt32 70402113
+        CreationDate = Int32 -714166
+        Category = UInt32 70602119
+        SalePrice = Int32 -716192
+        ObjectSaleType = Byte 209
+        OwnershipCost = Int32 -718218
+        GroupId = Guid 00000000-0000-4000-8000-0000000002c6
+        OwnerId = Guid 00000000-0000-4000-8000-0000000002c7
+        LastOwnerId = Guid 00000000-0000-4000-8000-0000000002c8
+        BaseMask = UInt32 71302140
+        OwnerMask = UInt32 71402143
+        GroupMask = UInt32 71502146
+        EveryoneMask = UInt32 71602149
+        NextOwnerMask = UInt32 71702152
+        SavedAttachmentPoint = Byte 219
+        SavedAttachmentPos = Vector3 719.5 -1438 179.75
+        SavedAttachmentRot = Quaternion 0.5 0.5 0.5 0.5
+        Flags = PrimFlags.Flying
+        CollisionSound = Guid 00000000-0000-4000-8000-0000000002d2
+        CollisionSoundVolume = float 904.25
+        SerializedScriptStates = Dictionary`2[2]
+          [00000000-0000-4000-8000-0000000002d5] = byte[7] d6f51433527190
+          [00000000-0000-4000-8000-0000000002d7] = byte[5] d8f7163554
+        MediaUrl = "value 729 é中😀"
+        ParticleSystem = byte[7] daf91837567594
+        SeralizedScriptBytecode = Dictionary`2[2]
+          [00000000-0000-4000-8000-0000000002dc] = byte[6] ddfc1b3a5978
+          [00000000-0000-4000-8000-0000000002de] = byte[8] dffe1d3c5b7a99b8
+        SerializedPhysicsShapes = byte[5] e0ff1e3d5c
+        FromItemId = Guid 00000000-0000-4000-8000-0000000002e1
+        ServerWeight = float 923
+        StreamingCost = float 924.25
+        KeyframeAnimation = KeyframeAnimationSnapshot
+          CurrentAnimationPosition = Int32 -750634
+          PingPongForwardMotion = Boolean True
+          CurrentMode = Int32 -752660
+          CurrentCommand = Int32 -753673
+          TimeLastTick = Int32 -754686
+          TimeElapsed = Int32 -755699
+          TimeList = TimeSpan[][2]
+            [0] = TimeSpan
+            [1] = TimeSpan
+          InitialPosition = Vector3 750.5 -1500 187.5
+          PositionList = Vector3[][2]
+            [0] = Vector3 752.5 -1504 188
+            [1] = Vector3 753.5 -1506 188.25
+          InitialRotation = Quaternion 0.5 0.5 0.5 0.5
+          RotationList = Quaternion[][2]
+            [0] = Quaternion 0.5 0.5 0.5 0.5
+            [1] = Quaternion 0.5 0.5 0.5 0.5
+        ServerFlags = ServerPrimFlags.SitTargetStateSaved
+    [1] = SceneObjectPartSnapshot
+        Id = Guid 00000000-0000-4000-8000-0000000002f8
+        Name = "value 761 é中😀"
+        Description = "value 762 é中😀"
+        PayPrice = Int32[][2]
+          [0] = Int32 -773933
+          [1] = Int32 -774946
+        Sound = Guid 00000000-0000-4000-8000-0000000002fe
+        SoundFlags = Byte 18
+        SoundGain = float 960.5
+        SoundRadius = float 961.75
+        SerializedPhysicsData = byte[7] 0221405f7e9dbc
+        CreatorId = Guid 00000000-0000-4000-8000-000000000303
+        Inventory = TaskInventorySnapshot
+          Serial = UInt32 77302320
+          Items = TaskInventoryItemSnapshot[][2]
+            [0] = TaskInventoryItemSnapshot
+                ItemId = Guid 00000000-0000-4000-8000-000000000308
+                AssetId = Guid 00000000-0000-4000-8000-000000000309
+                Name = "value 778 é中😀"
+                BasePermissions = UInt32 77902338
+                GroupPermissions = UInt32 78002341
+                EveryonePermissions = UInt32 78102344
+                NextOwnerPermissions = UInt32 78202347
+                CurrentPermissions = UInt32 78302350
+                CreationDate = UInt32 78402353
+                CreatorId = Guid 00000000-0000-4000-8000-000000000311
+                Description = "value 786 é中😀"
+                Flags = UInt32 78702362
+                GroupId = Guid 00000000-0000-4000-8000-000000000314
+                InvType = Int32 -799258
+                OldItemId = Guid 00000000-0000-4000-8000-000000000316
+                LastOwnerId = Guid 00000000-0000-4000-8000-000000000317
+                OwnerId = Guid 00000000-0000-4000-8000-000000000318
+                ParentId = Guid 00000000-0000-4000-8000-000000000319
+                ParentPartId = Guid 00000000-0000-4000-8000-00000000031a
+                PermsGranter = Guid 00000000-0000-4000-8000-00000000031b
+                PermsMask = Int32 -806349
+                Type = Int32 -807362
+            [1] = TaskInventoryItemSnapshot
+                ItemId = Guid 00000000-0000-4000-8000-00000000031f
+                AssetId = Guid 00000000-0000-4000-8000-000000000320
+                Name = "value 801 é中😀"
+                BasePermissions = UInt32 80202407
+                GroupPermissions = UInt32 80302410
+                EveryonePermissions = UInt32 80402413
+                NextOwnerPermissions = UInt32 80502416
+                CurrentPermissions = UInt32 80602419
+                CreationDate = UInt32 80702422
+                CreatorId = Guid 00000000-0000-4000-8000-000000000328
+                Description = "value 809 é中😀"
+                Flags = UInt32 81002431
+                GroupId = Guid 00000000-0000-4000-8000-00000000032b
+                InvType = Int32 -822557
+                OldItemId = Guid 00000000-0000-4000-8000-00000000032d
+                LastOwnerId = Guid 00000000-0000-4000-8000-00000000032e
+                OwnerId = Guid 00000000-0000-4000-8000-00000000032f
+                ParentId = Guid 00000000-0000-4000-8000-000000000330
+                ParentPartId = Guid 00000000-0000-4000-8000-000000000331
+                PermsGranter = Guid 00000000-0000-4000-8000-000000000332
+                PermsMask = Int32 -829648
+                Type = Int32 -830661
+        ObjectFlags = PrimFlags.ObjectOwnerModify
+        LocalId = UInt32 82202467
+        Material = Material.Light
+        PassTouches = Boolean True
+        RegionHandle = UInt64 8250000015676
+        ScriptAccessPin = Int32 -836739
+        TextureAnimation = byte[8] 3b5a7998b7d6f514
+        GroupPosition = Vector3 828.5 -1656 207
+        OffsetPosition = Vector3 829.5 -1658 207.25
+        RotationOffset = Quaternion 0.5 0.5 0.5 0.5
+        Velocity = Vector3 831.5 -1662 207.75
+        AngularVelocityTarget = Vector3 832.5 -1664 208
+        AngularVelocity = Vector3 833.5 -1666 208.25
+        SerializedTextColor = Int32 -844843
+        HoverText = "value 835 é中😀"
+        SitName = "value 836 é中😀"
+        TouchName = "value 837 é中😀"
+        LinkNumber = Int32 -848895
+        ClickAction = Byte 90
+        Shape = PrimShapeSnapshot
+          ProfileCurve = Byte 92
+          TextureEntry = byte[7] 4a6988a7c6e504
+          ExtraParams = byte[8] 4b6a89a8c7e60524
+          PathBegin = UInt16 5909
+          PathCurve = Byte 96
+          PathEnd = UInt16 5923
+          PathRadiusOffset = SByte -48
+          PathRevolutions = Byte 99
+          PathScaleX = Byte 100
+          PathScaleY = Byte 101
+          PathShearX = Byte 102
+          PathShearY = Byte 103
+          PathTwist = SByte -54
+          PathTwistBegin = SByte -55
+          PCode = Byte 106
+          ProfileBegin = UInt16 5993
+          ProfileEnd = UInt16 6000
+          ProfileHollow = UInt16 6007
+          Scale = Vector3 859.5 -1718 214.75
+          State = Byte 111
+          ProfileShape = ProfileShape.EquilateralTriangle
+          HollowShape = HollowShape.Square
+          SculptTexture = Guid 00000000-0000-4000-8000-00000000035f
+          SculptType = Byte 115
+          SculptData = null
+          FlexiSoftness = Int32 -877259
+          FlexiTension = float 1084.25
+          FlexiDrag = float 1085.5
+          FlexiGravity = float 1086.75
+          FlexiWind = float 1088
+          FlexiForceX = float 1089.25
+          FlexiForceY = float 1090.5
+          FlexiForceZ = float 1091.75
+          LightColor = Single[][2]
+            [0] = float 1094.25
+            [1] = float 1095.5
+          LightRadius = float 1096.75
+          LightCutoff = float 1098
+          LightIntensity = float 1099.25
+          FlexiEntry = Boolean True
+          LightEntry = Boolean True
+          SculptEntry = Boolean True
+          ProjectionEntry = Boolean True
+          ProjectionTextureId = Guid 00000000-0000-4000-8000-000000000374
+          ProjectionFOV = float 1106.75
+          ProjectionFocus = float 1108
+          ProjectionAmbiance = float 1109.25
+          PreferredPhysicsShape = PhysicsShapeType.Prim
+          MediaList = MediaEntrySnapshot[][2]
+            [0] = MediaEntrySnapshot
+                AutoLoop = Boolean True
+                AutoPlay = Boolean True
+                AutoScale = Boolean True
+                AutoZoom = Boolean True
+                ControlPermissions = MediaPermission.None
+                Controls = MediaControls.Standard
+                CurrentURL = "value 897 é中😀"
+                EnableAlternativeImage = Boolean True
+                EnableWhiteList = Boolean True
+                Height = Int32 -911701
+                HomeURL = "value 901 é中😀"
+                InteractOnFirstClick = Boolean True
+                InteractPermissions = MediaPermission.Anyone
+                WhiteList = String[][2]
+                  [0] = "value 905 é中😀"
+                  [1] = "value 906 é中😀"
+                Width = Int32 -918792
+            [1] = MediaEntrySnapshot
+                AutoLoop = Boolean True
+                AutoPlay = Boolean True
+                AutoScale = Boolean True
+                AutoZoom = Boolean True
+                ControlPermissions = MediaPermission.Anyone
+                Controls = MediaControls.Standard
+                CurrentURL = "value 915 é中😀"
+                EnableAlternativeImage = Boolean True
+                EnableWhiteList = Boolean True
+                Height = Int32 -929935
+                HomeURL = "value 919 é中😀"
+                InteractOnFirstClick = Boolean True
+                InteractPermissions = MediaPermission.Owner
+                WhiteList = String[][2]
+                  [0] = "value 923 é中😀"
+                  [1] = "value 924 é中😀"
+                Width = Int32 -937026
+          PathSkew = SByte -27
+          PathTaperX = SByte -28
+          PathTaperY = SByte -29
+          VertexCount = Int32 -941078
+          HighLODBytes = Int32 -942091
+          MidLODBytes = Int32 -943104
+          LowLODBytes = Int32 -944117
+          LowestLODBytes = Int32 -945130
+          RenderMaterials = RenderMaterials
+            Materials = Dictionary`2[2]
+              [00000000-0000-4000-8000-0000000003a8] = RenderMaterial
+                  SerializableNormalID = Guid 00000000-0000-4000-8000-0000000003aa
+                  NormalOffsetX = float 1174.25
+                  NormalOffsetY = float 1175.5
+                  NormalRepeatX = float 1176.75
+                  NormalRepeatY = float 1178
+                  NormalRotation = float 1179.25
+                  SerializableSpecularID = Guid 00000000-0000-4000-8000-0000000003b0
+                  SpecularOffsetX = float 1181.75
+                  SpecularOffsetY = float 1183
+                  SpecularRepeatX = float 1184.25
+                  SpecularRepeatY = float 1185.5
+                  SpecularRotation = float 1186.75
+                  SpecularLightColorR = Byte 201
+                  SpecularLightColorG = Byte 202
+                  SpecularLightColorB = Byte 203
+                  SpecularLightColorA = Byte 204
+                  SpecularLightExponent = Byte 205
+                  EnvironmentIntensity = Byte 206
+                  DiffuseAlphaMode = Byte 207
+                  AlphaMaskCutoff = Byte 208
+              [00000000-0000-4000-8000-0000000003be] = RenderMaterial
+                  SerializableNormalID = Guid 00000000-0000-4000-8000-0000000003c0
+                  NormalOffsetX = float 1201.75
+                  NormalOffsetY = float 1203
+                  NormalRepeatX = float 1204.25
+                  NormalRepeatY = float 1205.5
+                  NormalRotation = float 1206.75
+                  SerializableSpecularID = Guid 00000000-0000-4000-8000-0000000003c6
+                  SpecularOffsetX = float 1209.25
+                  SpecularOffsetY = float 1210.5
+                  SpecularRepeatX = float 1211.75
+                  SpecularRepeatY = float 1213
+                  SpecularRotation = float 1214.25
+                  SpecularLightColorR = Byte 223
+                  SpecularLightColorG = Byte 224
+                  SpecularLightColorB = Byte 225
+                  SpecularLightColorA = Byte 226
+                  SpecularLightExponent = Byte 227
+                  EnvironmentIntensity = Byte 228
+                  DiffuseAlphaMode = Byte 229
+                  AlphaMaskCutoff = Byte 230
+            Overrides = List`1[0]
+        Scale = Vector3 1079.5 -2158 269.75
+        SitTargetOrientation = Quaternion 0.5 0.5 0.5 0.5
+        SitTargetPosition = Vector3 1081.5 -2162 270.25
+        ParentId = UInt32 108203247
+        CreationDate = Int32 -1097080
+        Category = UInt32 108403253
+        SalePrice = Int32 -1099106
+        ObjectSaleType = Byte 87
+        OwnershipCost = Int32 -1101132
+        GroupId = Guid 00000000-0000-4000-8000-000000000440
+        OwnerId = Guid 00000000-0000-4000-8000-000000000441
+        LastOwnerId = Guid 00000000-0000-4000-8000-000000000442
+        BaseMask = UInt32 109103274
+        OwnerMask = UInt32 109203277
+        GroupMask = UInt32 109303280
+        EveryoneMask = UInt32 109403283
+        NextOwnerMask = UInt32 109503286
+        SavedAttachmentPoint = Byte 97
+        SavedAttachmentPos = Vector3 1097.5 -2194 274.25
+        SavedAttachmentRot = Quaternion 0.5 0.5 0.5 0.5
+        Flags = PrimFlags.Money
+        CollisionSound = Guid 00000000-0000-4000-8000-00000000044c
+        CollisionSoundVolume = float 1376.75
+        SerializedScriptStates = Dictionary`2[2]
+          [00000000-0000-4000-8000-00000000044f] = byte[5] 506f8eadcc
+          [00000000-0000-4000-8000-000000000451] = byte[7] 527190afceed0c
+        MediaUrl = "value 1107 é中😀"
+        ParticleSystem = byte[5] 547392b1d0
+        SeralizedScriptBytecode = Dictionary`2[2]
+          [00000000-0000-4000-8000-000000000456] = byte[8] 577695b4d3f21130
+          [00000000-0000-4000-8000-000000000458] = byte[6] 597897b6d5f4
+        SerializedPhysicsShapes = byte[7] 5a7998b7d6f514
+        FromItemId = Guid 00000000-0000-4000-8000-00000000045b
+        ServerWeight = float 1395.5
+        StreamingCost = float 1396.75
+        KeyframeAnimation = KeyframeAnimationSnapshot
+          CurrentAnimationPosition = Int32 -1133548
+          PingPongForwardMotion = Boolean True
+          CurrentMode = Int32 -1135574
+          CurrentCommand = Int32 -1136587
+          TimeLastTick = Int32 -1137600
+          TimeElapsed = Int32 -1138613
+          TimeList = TimeSpan[][2]
+            [0] = TimeSpan
+            [1] = TimeSpan
+          InitialPosition = Vector3 1128.5 -2256 282
+          PositionList = Vector3[][2]
+            [0] = Vector3 1130.5 -2260 282.5
+            [1] = Vector3 1131.5 -2262 282.75
+          InitialRotation = Quaternion 0.5 0.5 0.5 0.5
+          RotationList = Quaternion[][2]
+            [0] = Quaternion 0.5 0.5 0.5 0.5
+            [1] = Quaternion 0.5 0.5 0.5 0.5
+        ServerFlags = ServerPrimFlags.SitTargetStateSaved
+  TaintedAttachment = Boolean True
+  TempAttachment = Boolean True
+  LinksetData = byte[8] 7392b1d0ef0e2d4c
+  RezzerId = Guid 00000000-0000-4000-8000-000000000474
+  StartString = byte[6] 7594b3d2f110
+written again byte[7914]
+0000: 0a be 14 0a 12 09 00 00 00 00 00 00 00 40 11 80 00 00 00 00 00 00 03 12 11 76 61 6c 75 65 20 34
+0020: 20 c3 a9 e4 b8 ad f0 9f 98 80 1a 11 76 61 6c 75 65 20 35 20 c3 a9 e4 b8 ad f0 9f 98 80 20 cc c8
+0040: ff ff ff ff ff ff ff 01 20 d7 c0 ff ff ff ff ff ff ff 01 2a 12 09 00 00 00 00 00 00 00 40 11 80
+0060: 00 00 00 00 00 00 09 30 0b 3d 00 00 64 41 45 00 00 78 41 4a 06 0d 2c 4b 6a 89 a8 52 12 09 00 00
+0080: 00 00 00 00 00 40 11 80 00 00 00 00 00 00 0e 5a 80 05 08 b1 d4 61 12 bb 02 0a 12 09 00 00 00 00
+00a0: 00 00 00 40 11 80 00 00 00 00 00 00 13 12 12 09 00 00 00 00 00 00 00 40 11 80 00 00 00 00 00 00
+00c0: 14 1a 12 76 61 6c 75 65 20 32 31 20 c3 a9 e4 b8 ad f0 9f 98 80 20 83 a4 86 01 28 a6 b1 8c 01 30
+00e0: c9 be 92 01 38 ec cb 98 01 40 8f d9 9e 01 48 b2 e6 a4 01 52 12 09 00 00 00 00 00 00 00 40 11 80
+0100: 00 00 00 00 00 00 1c 5a 12 76 61 6c 75 65 20 32 39 20 c3 a9 e4 b8 ad f0 9f 98 80 60 9b 8e b7 01
+0120: 6a 12 09 00 00 00 00 00 00 00 40 11 80 00 00 00 00 00 00 1f 70 df 82 fe ff ff ff ff ff ff 01 7a
+0140: 12 09 00 00 00 00 00 00 00 40 11 80 00 00 00 00 00 00 21 82 01 12 09 00 00 00 00 00 00 00 40 11
+0160: 80 00 00 00 00 00 00 22 8a 01 12 09 00 00 00 00 00 00 00 40 11 80 00 00 00 00 00 00 23 92 01 12
+0180: 09 00 00 00 00 00 00 00 40 11 80 00 00 00 00 00 00 24 9a 01 12 09 00 00 00 00 00 00 00 40 11 80
+01a0: 00 00 00 00 00 00 25 a2 01 12 09 00 00 00 00 00 00 00 40 11 80 00 00 00 00 00 00 26 a8 01 ac cb
+01c0: fd ff ff ff ff ff ff 01 b0 01 b7 c3 fd ff ff ff ff ff ff 01 12 bb 02 0a 12 09 00 00 00 00 00 00
+01e0: 00 40 11 80 00 00 00 00 00 00 2a 12 12 09 00 00 00 00 00 00 00 40 11 80 00 00 00 00 00 00 2b 1a
+0200: 12 76 61 6c 75 65 20 34 34 20 c3 a9 e4 b8 ad f0 9f 98 80 20 a8 d5 92 02 28 cb e2 98 02 30 ee ef
+0220: 9e 02 38 91 fd a4 02 40 b4 8a ab 02 48 d7 97 b1 02 52 12 09 00 00 00 00 00 00 00 40 11 80 00 00
+0240: 00 00 00 00 33 5a 12 76 61 6c 75 65 20 35 32 20 c3 a9 e4 b8 ad f0 9f 98 80 60 c0 bf c3 02 6a 12
+0260: 09 00 00 00 00 00 00 00 40 11 80 00 00 00 00 00 00 36 70 dc cc fc ff ff ff ff ff ff 01 7a 12 09
+0280: 00 00 00 00 00 00 00 40 11 80 00 00 00 00 00 00 38 82 01 12 09 00 00 00 00 00 00 00 40 11 80 00
+02a0: 00 00 00 00 00 39 8a 01 12 09 00 00 00 00 00 00 00 40 11 80 00 00 00 00 00 00 3a 92 01 12 09 00
+02c0: 00 00 00 00 00 00 40 11 80 00 00 00 00 00 00 3b 9a 01 12 09 00 00 00 00 00 00 00 40 11 80 00 00
+02e0: 00 00 00 00 3c a2 01 12 09 00 00 00 00 00 00 00 40 11 80 00 00 00 00 00 00 3d a8 01 a9 95 fc ff
+0300: ff ff ff ff ff 01 b0 01 b4 8d fc ff ff ff ff ff ff 01 60 80 80 80 80 04 68 e4 de 8c 03 70 02 78
+0320: 01 80 01 8d aa a2 99 e5 13 88 01 f6 dd fb ff ff ff ff ff ff 01 92 01 07 46 65 84 a3 c2 e1 00 9a
+0340: 01 0f 0d 00 00 8f 42 15 00 00 0e c3 1d 00 00 8e 41 a2 01 0f 0d 00 00 91 42 15 00 00 10 c3 1d 00
+0360: 00 90 41 aa 01 14 0d 00 00 00 3f 15 00 00 00 3f 1d 00 00 00 3f 25 00 00 00 3f b2 01 0f 0d 00 00
+0380: 95 42 15 00 00 14 c3 1d 00 00 94 41 ba 01 0f 0d 00 00 97 42 15 00 00 16 c3 1d 00 00 96 41 c2 01
+03a0: 0f 0d 00 00 99 42 15 00 00 18 c3 1d 00 00 98 41 cd 01 4e cf fe ff d2 01 12 76 61 6c 75 65 20 37
+03c0: 38 20 c3 a9 e4 b8 ad f0 9f 98 80 da 01 12 76 61 6c 75 65 20 37 39 20 c3 a9 e4 b8 ad f0 9f 98 80
+03e0: e2 01 12 76 61 6c 75 65 20 38 30 20 c3 a9 e4 b8 ad f0 9f 98 80 e8 01 fa fe fa ff ff ff ff ff ff
+0400: 01 f0 01 53 fa 01 97 07 08 55 12 06 55 74 93 b2 d1 f0 1a 07 56 75 94 b3 d2 f1 10 20 e2 04 28 59
+0420: 30 f0 04 38 a5 ff ff ff ff ff ff ff ff 01 40 5c 48 5d 50 5e 58 5f 60 60 68 9f ff ff ff ff ff ff
+0440: ff ff 01 70 9e ff ff ff ff ff ff ff ff 01 78 63 80 01 b6 05 88 01 bd 05 90 01 c4 05 9a 01 0f 0d
+0460: 00 00 cd 42 15 00 00 4c c3 1d 00 00 cc 41 a0 01 68 a8 01 02 b0 01 10 ba 01 12 09 00 00 00 00 00
+0480: 00 00 40 11 80 00 00 00 00 00 00 6a c0 01 6c d0 01 ae a1 f9 ff ff ff ff ff ff 01 dd 01 00 00 0a
+04a0: 43 e5 01 00 40 0b 43 ed 01 00 80 0c 43 f5 01 00 c0 0d 43 fd 01 00 00 0f 43 85 02 00 40 10 43 8d
+04c0: 02 00 80 11 43 95 02 00 00 14 43 95 02 00 40 15 43 9d 02 00 80 16 43 a5 02 00 c0 17 43 ad 02 00
+04e0: 00 19 43 b0 02 01 b8 02 01 c0 02 01 c8 02 01 d2 02 12 09 00 00 00 00 00 00 00 40 11 80 00 00 00
+0500: 00 00 00 7f dd 02 00 80 20 43 e5 02 00 c0 21 43 ed 02 00 00 23 43 f0 02 02 fa 02 7e 08 01 10 01
+0520: 18 01 20 01 28 04 30 01 3a 13 76 61 6c 75 65 20 31 34 30 20 c3 a9 e4 b8 ad f0 9f 98 80 40 01 48
+0540: 01 50 a4 94 f7 ff ff ff ff ff ff 01 5a 13 76 61 6c 75 65 20 31 34 34 20 c3 a9 e4 b8 ad f0 9f 98
+0560: 80 60 01 68 01 72 13 76 61 6c 75 65 20 31 34 38 20 c3 a9 e4 b8 ad f0 9f 98 80 72 13 76 61 6c 75
+0580: 65 20 31 34 39 20 c3 a9 e4 b8 ad f0 9f 98 80 78 f1 dc f6 ff ff ff ff ff ff 01 fa 02 7e 08 01 10
+05a0: 01 18 01 20 01 28 01 30 01 3a 13 76 61 6c 75 65 20 31 35 38 20 c3 a9 e4 b8 ad f0 9f 98 80 40 01
+05c0: 48 01 50 ea 85 f6 ff ff ff ff ff ff 01 5a 13 76 61 6c 75 65 20 31 36 32 20 c3 a9 e4 b8 ad f0 9f
+05e0: 98 80 60 01 68 07 72 13 76 61 6c 75 65 20 31 36 36 20 c3 a9 e4 b8 ad f0 9f 98 80 72 13 76 61 6c
+0600: 75 65 20 31 36 37 20 c3 a9 e4 b8 ad f0 9f 98 80 78 b7 ce f5 ff ff ff ff ff ff 01 80 03 ba ff ff
+0620: ff ff ff ff ff ff 01 88 03 b9 ff ff ff ff ff ff ff ff 01 90 03 b8 ff ff ff ff ff ff ff ff 01 98
+0640: 03 e3 ae f5 ff ff ff ff ff ff 01 a0 03 ee a6 f5 ff ff ff ff ff ff 01 a8 03 f9 9e f5 ff ff ff ff
+0660: ff ff 01 b0 03 84 97 f5 ff ff ff ff ff ff 01 b8 03 8f 8f f5 ff ff ff ff ff ff 01 c2 03 a0 02 0a
+0680: 8d 01 0a 12 09 00 00 00 00 00 00 00 40 11 80 00 00 00 00 00 00 b3 12 77 0a 12 09 00 00 00 00 00
+06a0: 00 00 40 11 80 00 00 00 00 00 00 b5 15 00 00 64 43 1d 00 40 65 43 25 00 80 66 43 2d 00 c0 67 43
+06c0: 35 00 00 69 43 3a 12 09 00 00 00 00 00 00 00 40 11 80 00 00 00 00 00 00 bb 45 00 80 6b 43 4d 00
+06e0: c0 6c 43 55 00 00 6e 43 5d 00 40 6f 43 65 00 80 70 43 68 c2 01 70 c3 01 78 c4 01 80 01 c5 01 88
+0700: 01 c6 01 90 01 c7 01 98 01 c8 01 a0 01 c9 01 0a 8d 01 0a 12 09 00 00 00 00 00 00 00 40 11 80 00
+0720: 00 00 00 00 00 c9 12 77 0a 12 09 00 00 00 00 00 00 00 40 11 80 00 00 00 00 00 00 cb 15 00 80 7f
+0740: 43 1d 00 60 80 43 25 00 00 81 43 2d 00 a0 81 43 35 00 40 82 43 3a 12 09 00 00 00 00 00 00 00 40
+0760: 11 80 00 00 00 00 00 00 d1 45 00 80 83 43 4d 00 20 84 43 55 00 c0 84 43 5d 00 60 85 43 65 00 00
+0780: 86 43 68 d8 01 70 d9 01 78 da 01 80 01 db 01 88 01 dc 01 90 01 dd 01 98 01 de 01 a0 01 df 01 82
+07a0: 02 0f 0d 00 40 a1 43 15 00 00 21 c4 1d 00 00 a1 42 8a 02 14 0d 00 00 00 3f 15 00 00 00 3f 1d 00
+07c0: 00 00 3f 25 00 00 00 3f 92 02 0f 0d 00 40 a2 43 15 00 00 22 c4 1d 00 00 a2 42 98 02 f0 d9 bf 0f
+07e0: a0 02 81 ec eb ff ff ff ff ff ff 01 a8 02 b6 f4 cb 0f b0 02 97 dc eb ff ff ff ff ff ff 01 b8 02
+0800: 50 c0 02 ad cc eb ff ff ff ff ff ff 01 ca 02 12 09 00 00 00 00 00 00 00 40 11 80 00 00 00 00 00
+0820: 01 4b d2 02 12 09 00 00 00 00 00 00 00 40 11 80 00 00 00 00 00 01 4c da 02 12 09 00 00 00 00 00
+0840: 00 00 40 11 80 00 00 00 00 00 01 4d e0 02 ab d1 f6 0f e8 02 ce de fc 0f f0 02 f1 eb 82 10 f8 02
+0860: 94 f9 88 10 80 03 b7 86 8f 10 88 03 5a 92 03 0f 0d 00 40 aa 43 15 00 00 2a c4 1d 00 00 aa 42 9a
+0880: 03 14 0d 00 00 00 3f 15 00 00 00 3f 1d 00 00 00 3f 25 00 00 00 3f a0 03 80 10 aa 03 12 09 00 00
+08a0: 00 00 00 00 00 40 11 80 00 00 00 00 00 01 57 b5 03 00 40 d7 43 ba 03 1e 0a 12 09 00 00 00 00 00
+08c0: 00 00 40 11 80 00 00 00 00 00 01 5a 12 08 5b 7a 99 b8 d7 f6 15 34 ba 03 1c 0a 12 09 00 00 00 00
+08e0: 00 00 00 40 11 80 00 00 00 00 00 01 5c 12 06 5d 7c 9b ba d9 f8 c2 03 13 76 61 6c 75 65 20 33 35
+0900: 30 20 c3 a9 e4 b8 ad f0 9f 98 80 ca 03 08 5f 7e 9d bc db fa 19 38 d2 03 1d 0a 12 09 00 00 00 00
+0920: 00 00 00 40 11 80 00 00 00 00 00 01 61 12 07 62 81 a0 bf de fd 1c d2 03 1b 0a 12 09 00 00 00 00
+0940: 00 00 00 40 11 80 00 00 00 00 00 01 63 12 05 64 83 a2 c1 e0 da 03 06 65 84 a3 c2 e1 00 e2 03 12
+0960: 09 00 00 00 00 00 00 00 40 11 80 00 00 00 00 00 01 66 ed 03 00 a0 e0 43 f5 03 00 40 e1 43 fa 03
+0980: bc 01 08 8d cf e9 ff ff ff ff ff ff 01 10 01 18 a3 bf e9 ff ff ff ff ff ff 01 20 ae b7 e9 ff ff
+09a0: ff ff ff ff 01 28 b9 af e9 ff ff ff ff ff ff 01 30 c4 a7 e9 ff ff ff ff ff ff 01 3a 05 08 ae 28
+09c0: 10 03 3a 05 08 bc 28 10 03 42 0f 0d 00 c0 b9 43 15 00 80 39 c4 1d 00 80 b9 42 4a 0f 0d 00 c0 ba
+09e0: 43 15 00 80 3a c4 1d 00 80 ba 42 4a 0f 0d 00 40 bb 43 15 00 00 3b c4 1d 00 00 bb 42 52 14 0d 00
+0a00: 00 00 3f 15 00 00 00 3f 1d 00 00 00 3f 25 00 00 00 3f 5a 14 0d 00 00 00 3f 15 00 00 00 3f 1d 00
+0a20: 00 00 3f 25 00 00 00 3f 5a 14 0d 00 00 00 3f 15 00 00 00 3f 1d 00 00 00 3f 25 00 00 00 3f 80 04
+0a40: 01 12 b4 14 0a 12 09 00 00 00 00 00 00 00 40 11 80 00 00 00 00 00 01 7e 12 13 76 61 6c 75 65 20
+0a60: 33 38 33 20 c3 a9 e4 b8 ad f0 9f 98 80 1a 13 76 61 6c 75 65 20 33 38 34 20 c3 a9 e4 b8 ad f0 9f
+0a80: 98 80 20 95 91 e8 ff ff ff ff ff ff 01 20 a0 89 e8 ff ff ff ff ff ff 01 2a 12 09 00 00 00 00 00
+0aa0: 00 00 40 11 80 00 00 00 00 00 01 84 30 8c 01 3d 00 00 f4 43 45 00 a0 f4 43 4a 05 88 a7 c6 e5 04
+0ac0: 52 12 09 00 00 00 00 00 00 00 40 11 80 00 00 00 00 00 01 89 5a 85 05 08 82 fb ea 12 12 bd 02 0a
+0ae0: 12 09 00 00 00 00 00 00 00 40 11 80 00 00 00 00 00 01 8e 12 12 09 00 00 00 00 00 00 00 40 11 80
+0b00: 00 00 00 00 00 01 8f 1a 13 76 61 6c 75 65 20 34 30 30 20 c3 a9 e4 b8 ad f0 9f 98 80 20 d4 ca 8f
+0b20: 13 28 f7 d7 95 13 30 9a e5 9b 13 38 bd f2 a1 13 40 e0 ff a7 13 48 83 8d ae 13 52 12 09 00 00 00
+0b40: 00 00 00 00 40 11 80 00 00 00 00 00 01 97 5a 13 76 61 6c 75 65 20 34 30 38 20 c3 a9 e4 b8 ad f0
+0b60: 9f 98 80 60 ec b4 c0 13 6a 12 09 00 00 00 00 00 00 00 40 11 80 00 00 00 00 00 01 9a 70 a8 cb e6
+0b80: ff ff ff ff ff ff 01 7a 12 09 00 00 00 00 00 00 00 40 11 80 00 00 00 00 00 01 9c 82 01 12 09 00
+0ba0: 00 00 00 00 00 00 40 11 80 00 00 00 00 00 01 9d 8a 01 12 09 00 00 00 00 00 00 00 40 11 80 00 00
+0bc0: 00 00 00 01 9e 92 01 12 09 00 00 00 00 00 00 00 40 11 80 00 00 00 00 00 01 9f 9a 01 12 09 00 00
+0be0: 00 00 00 00 00 40 11 80 00 00 00 00 00 01 a0 a2 01 12 09 00 00 00 00 00 00 00 40 11 80 00 00 00
+0c00: 00 00 01 a1 a8 01 f5 93 e6 ff ff ff ff ff ff 01 b0 01 80 8c e6 ff ff ff ff ff ff 01 12 bd 02 0a
+0c20: 12 09 00 00 00 00 00 00 00 40 11 80 00 00 00 00 00 01 a5 12 12 09 00 00 00 00 00 00 00 40 11 80
+0c40: 00 00 00 00 00 01 a6 1a 13 76 61 6c 75 65 20 34 32 33 20 c3 a9 e4 b8 ad f0 9f 98 80 20 f9 fb 9b
+0c60: 14 28 9c 89 a2 14 30 bf 96 a8 14 38 e2 a3 ae 14 40 85 b1 b4 14 48 a8 be ba 14 52 12 09 00 00 00
+0c80: 00 00 00 00 40 11 80 00 00 00 00 00 01 ae 5a 13 76 61 6c 75 65 20 34 33 31 20 c3 a9 e4 b8 ad f0
+0ca0: 9f 98 80 60 91 e6 cc 14 6a 12 09 00 00 00 00 00 00 00 40 11 80 00 00 00 00 00 01 b1 70 a5 95 e5
+0cc0: ff ff ff ff ff ff 01 7a 12 09 00 00 00 00 00 00 00 40 11 80 00 00 00 00 00 01 b3 82 01 12 09 00
+0ce0: 00 00 00 00 00 00 40 11 80 00 00 00 00 00 01 b4 8a 01 12 09 00 00 00 00 00 00 00 40 11 80 00 00
+0d00: 00 00 00 01 b5 92 01 12 09 00 00 00 00 00 00 00 40 11 80 00 00 00 00 00 01 b6 9a 01 12 09 00 00
+0d20: 00 00 00 00 00 40 11 80 00 00 00 00 00 01 b7 a2 01 12 09 00 00 00 00 00 00 00 40 11 80 00 00 00
+0d40: 00 00 01 b8 a8 01 f2 dd e4 ff ff ff ff ff ff 01 b0 01 fd d5 e4 ff ff ff ff ff ff 01 60 80 40 68
+0d60: b5 85 96 15 70 05 78 01 80 01 ae fa 8c 86 8c 82 01 88 01 bf a6 e4 ff ff ff ff ff ff 01 92 01 06
+0d80: c1 e0 ff 1e 3d 5c 9a 01 0f 0d 00 40 e1 43 15 00 00 61 c4 1d 00 00 e1 42 a2 01 0f 0d 00 c0 e1 43
+0da0: 15 00 80 61 c4 1d 00 80 e1 42 aa 01 14 0d 00 00 00 3f 15 00 00 00 3f 1d 00 00 00 3f 25 00 00 00
+0dc0: 3f b2 01 0f 0d 00 c0 e2 43 15 00 80 62 c4 1d 00 80 e2 42 ba 01 0f 0d 00 40 e3 43 15 00 00 63 c4
+0de0: 1d 00 00 e3 42 c2 01 0f 0d 00 c0 e3 43 15 00 80 63 c4 1d 00 80 e3 42 cd 01 97 f3 f8 ff d2 01 13
+0e00: 76 61 6c 75 65 20 34 35 37 20 c3 a9 e4 b8 ad f0 9f 98 80 da 01 13 76 61 6c 75 65 20 34 35 38 20
+0e20: c3 a9 e4 b8 ad f0 9f 98 80 e2 01 13 76 61 6c 75 65 20 34 35 39 20 c3 a9 e4 b8 ad f0 9f 98 80 e8
+0e40: 01 c3 c7 e3 ff ff ff ff ff ff 01 f0 01 d4 01 fa 01 81 07 08 d6 01 12 05 d0 ef 0e 2d 4c 1a 06 d1
+0e60: f0 0f 2e 4d 6c 20 bf 19 28 da 01 30 cd 19 38 ba ff ff ff ff ff ff ff ff 01 40 dd 01 48 de 01 50
+0e80: df 01 58 e0 01 60 e1 01 68 b4 ff ff ff ff ff ff ff ff 01 70 b3 ff ff ff ff ff ff ff ff 01 78 e4
+0ea0: 01 80 01 93 1a 88 01 9a 1a 90 01 a1 1a 9a 01 0f 0d 00 c0 f0 43 15 00 80 70 c4 1d 00 80 f0 42 a0
+0ec0: 01 e9 01 a8 01 03 ba 01 12 09 00 00 00 00 00 00 00 40 11 80 00 00 00 00 00 01 e5 c0 01 ed 01 d0
+0ee0: 01 f7 e9 e1 ff ff ff ff ff ff 01 dd 01 00 f0 18 44 e5 01 00 40 19 44 ed 01 00 90 19 44 f5 01 00
+0f00: e0 19 44 fd 01 00 30 1a 44 85 02 00 80 1a 44 8d 02 00 d0 1a 44 95 02 00 70 1b 44 95 02 00 c0 1b
+0f20: 44 9d 02 00 10 1c 44 a5 02 00 60 1c 44 ad 02 00 b0 1c 44 b0 02 01 b8 02 01 c0 02 01 c8 02 01 d2
+0f40: 02 12 09 00 00 00 00 00 00 00 40 11 80 00 00 00 00 00 01 fa dd 02 00 90 1e 44 e5 02 00 e0 1e 44
+0f60: ed 02 00 30 1f 44 fa 02 7a 08 01 10 01 18 01 20 01 28 02 3a 13 76 61 6c 75 65 20 35 31 39 20 c3
+0f80: a9 e4 b8 ad f0 9f 98 80 40 01 48 01 50 ed dc df ff ff ff ff ff ff 01 5a 13 76 61 6c 75 65 20 35
+0fa0: 32 33 20 c3 a9 e4 b8 ad f0 9f 98 80 60 01 72 13 76 61 6c 75 65 20 35 32 37 20 c3 a9 e4 b8 ad f0
+0fc0: 9f 98 80 72 13 76 61 6c 75 65 20 35 32 38 20 c3 a9 e4 b8 ad f0 9f 98 80 78 ba a5 df ff ff ff ff
+0fe0: ff ff 01 fa 02 7a 08 01 10 01 18 01 20 01 3a 13 76 61 6c 75 65 20 35 33 37 20 c3 a9 e4 b8 ad f0
+1000: 9f 98 80 40 01 48 01 50 b3 ce de ff ff ff ff ff ff 01 5a 13 76 61 6c 75 65 20 35 34 31 20 c3 a9
+1020: e4 b8 ad f0 9f 98 80 60 01 68 04 72 13 76 61 6c 75 65 20 35 34 35 20 c3 a9 e4 b8 ad f0 9f 98 80
+1040: 72 13 76 61 6c 75 65 20 35 34 36 20 c3 a9 e4 b8 ad f0 9f 98 80 78 80 97 de ff ff ff ff ff ff 01
+1060: 80 03 cf ff ff ff ff ff ff ff ff 01 88 03 ce ff ff ff ff ff ff ff ff 01 90 03 cd ff ff ff ff ff
+1080: ff ff ff 01 98 03 ac f7 dd ff ff ff ff ff ff 01 a0 03 b7 ef dd ff ff ff ff ff ff 01 a8 03 c2 e7
+10a0: dd ff ff ff ff ff ff 01 b0 03 cd df dd ff ff ff ff ff ff 01 b8 03 d8 d7 dd ff ff ff ff ff ff 01
+10c0: c2 03 90 02 0a 85 01 0a 12 09 00 00 00 00 00 00 00 40 11 80 00 00 00 00 00 02 2e 12 6f 0a 12 09
+10e0: 00 00 00 00 00 00 00 40 11 80 00 00 00 00 00 02 30 15 00 70 2f 44 1d 00 c0 2f 44 25 00 10 30 44
+1100: 2d 00 60 30 44 35 00 b0 30 44 3a 12 09 00 00 00 00 00 00 00 40 11 80 00 00 00 00 00 02 36 45 00
+1120: 50 31 44 4d 00 a0 31 44 55 00 f0 31 44 5d 00 40 32 44 65 00 90 32 44 68 49 70 4a 78 4b 80 01 4c
+1140: 88 01 4d 90 01 4e 98 01 4f a0 01 50 0a 85 01 0a 12 09 00 00 00 00 00 00 00 40 11 80 00 00 00 00
+1160: 00 02 44 12 6f 0a 12 09 00 00 00 00 00 00 00 40 11 80 00 00 00 00 00 02 46 15 00 50 36 44 1d 00
+1180: a0 36 44 25 00 f0 36 44 2d 00 40 37 44 35 00 90 37 44 3a 12 09 00 00 00 00 00 00 00 40 11 80 00
+11a0: 00 00 00 00 02 4c 45 00 30 38 44 4d 00 80 38 44 55 00 d0 38 44 5d 00 20 39 44 65 00 70 39 44 68
+11c0: 5f 70 60 78 61 80 01 62 88 01 63 90 01 64 98 01 65 a0 01 66 82 02 0f 0d 00 60 2f 44 15 00 40 af
+11e0: c4 1d 00 40 2f 43 8a 02 14 0d 00 00 00 3f 15 00 00 00 3f 1d 00 00 00 3f 25 00 00 00 3f 92 02 0f
+1200: 0d 00 e0 2f 44 15 00 c0 af c4 1d 00 c0 2f 43 98 02 c1 80 c9 21 a0 02 ca b4 d4 ff ff ff ff ff ff
+1220: 01 a8 02 87 9b d5 21 b0 02 e0 a4 d4 ff ff ff ff ff ff 01 b8 02 d1 01 c0 02 f6 94 d4 ff ff ff ff
+1240: ff ff 01 ca 02 12 09 00 00 00 00 00 00 00 40 11 80 00 00 00 00 00 02 c6 d2 02 12 09 00 00 00 00
+1260: 00 00 00 40 11 80 00 00 00 00 00 02 c7 da 02 12 09 00 00 00 00 00 00 00 40 11 80 00 00 00 00 00
+1280: 02 c8 e0 02 fc f7 ff 21 e8 02 9f 85 86 22 f0 02 c2 92 8c 22 f8 02 e5 9f 92 22 80 03 88 ad 98 22
+12a0: 88 03 db 01 92 03 0f 0d 00 e0 33 44 15 00 c0 b3 c4 1d 00 c0 33 43 9a 03 14 0d 00 00 00 3f 15 00
+12c0: 00 00 3f 1d 00 00 00 3f 25 00 00 00 3f a0 03 80 80 80 40 aa 03 12 09 00 00 00 00 00 00 00 40 11
+12e0: 80 00 00 00 00 00 02 d2 b5 03 00 10 62 44 ba 03 1d 0a 12 09 00 00 00 00 00 00 00 40 11 80 00 00
+1300: 00 00 00 02 d5 12 07 d6 f5 14 33 52 71 90 ba 03 1b 0a 12 09 00 00 00 00 00 00 00 40 11 80 00 00
+1320: 00 00 00 02 d7 12 05 d8 f7 16 35 54 c2 03 13 76 61 6c 75 65 20 37 32 39 20 c3 a9 e4 b8 ad f0 9f
+1340: 98 80 ca 03 07 da f9 18 37 56 75 94 d2 03 1c 0a 12 09 00 00 00 00 00 00 00 40 11 80 00 00 00 00
+1360: 00 02 dc 12 06 dd fc 1b 3a 59 78 d2 03 1e 0a 12 09 00 00 00 00 00 00 00 40 11 80 00 00 00 00 00
+1380: 02 de 12 08 df fe 1d 3c 5b 7a 99 b8 da 03 05 e0 ff 1e 3d 5c e2 03 12 09 00 00 00 00 00 00 00 40
+13a0: 11 80 00 00 00 00 00 02 e1 ed 03 00 c0 66 44 f5 03 00 10 67 44 fa 03 bc 01 08 d6 97 d2 ff ff ff
+13c0: ff ff ff 01 10 01 18 ec 87 d2 ff ff ff ff ff ff 01 20 f7 ff d1 ff ff ff ff ff ff 01 28 82 f8 d1
+13e0: ff ff ff ff ff ff 01 30 8d f0 d1 ff ff ff ff ff ff 01 3a 05 08 e8 51 10 03 3a 05 08 f6 51 10 03
+1400: 42 0f 0d 00 a0 3b 44 15 00 80 bb c4 1d 00 80 3b 43 4a 0f 0d 00 20 3c 44 15 00 00 bc c4 1d 00 00
+1420: 3c 43 4a 0f 0d 00 60 3c 44 15 00 40 bc c4 1d 00 40 3c 43 52 14 0d 00 00 00 3f 15 00 00 00 3f 1d
+1440: 00 00 00 3f 25 00 00 00 3f 5a 14 0d 00 00 00 3f 15 00 00 00 3f 1d 00 00 00 3f 25 00 00 00 3f 5a
+1460: 14 0d 00 00 00 3f 15 00 00 00 3f 1d 00 00 00 3f 25 00 00 00 3f 80 04 02 12 c5 14 0a 12 09 00 00
+1480: 00 00 00 00 00 40 11 80 00 00 00 00 00 02 f8 12 13 76 61 6c 75 65 20 37 36 31 20 c3 a9 e4 b8 ad
+14a0: f0 9f 98 80 1a 13 76 61 6c 75 65 20 37 36 32 20 c3 a9 e4 b8 ad f0 9f 98 80 20 d3 e1 d0 ff ff ff
+14c0: ff ff ff 01 20 de d9 d0 ff ff ff ff ff ff 01 2a 12 09 00 00 00 00 00 00 00 40 11 80 00 00 00 00
+14e0: 00 02 fe 30 12 3d 00 20 70 44 45 00 70 70 44 4a 07 02 21 40 5f 7e 9d bc 52 12 09 00 00 00 00 00
+1500: 00 00 40 11 80 00 00 00 00 00 03 03 5a 85 05 08 b0 94 ee 24 12 bd 02 0a 12 09 00 00 00 00 00 00
+1520: 00 40 11 80 00 00 00 00 00 03 08 12 12 09 00 00 00 00 00 00 00 40 11 80 00 00 00 00 00 03 09 1a
+1540: 13 76 61 6c 75 65 20 37 37 38 20 c3 a9 e4 b8 ad f0 9f 98 80 20 82 e4 92 25 28 a5 f1 98 25 30 c8
+1560: fe 9e 25 38 eb 8b a5 25 40 8e 99 ab 25 48 b1 a6 b1 25 52 12 09 00 00 00 00 00 00 00 40 11 80 00
+1580: 00 00 00 00 03 11 5a 13 76 61 6c 75 65 20 37 38 36 20 c3 a9 e4 b8 ad f0 9f 98 80 60 9a ce c3 25
+15a0: 6a 12 09 00 00 00 00 00 00 00 40 11 80 00 00 00 00 00 03 14 70 e6 9b cf ff ff ff ff ff ff 01 7a
+15c0: 12 09 00 00 00 00 00 00 00 40 11 80 00 00 00 00 00 03 16 82 01 12 09 00 00 00 00 00 00 00 40 11
+15e0: 80 00 00 00 00 00 03 17 8a 01 12 09 00 00 00 00 00 00 00 40 11 80 00 00 00 00 00 03 18 92 01 12
+1600: 09 00 00 00 00 00 00 00 40 11 80 00 00 00 00 00 03 19 9a 01 12 09 00 00 00 00 00 00 00 40 11 80
+1620: 00 00 00 00 00 03 1a a2 01 12 09 00 00 00 00 00 00 00 40 11 80 00 00 00 00 00 03 1b a8 01 b3 e4
+1640: ce ff ff ff ff ff ff 01 b0 01 be dc ce ff ff ff ff ff ff 01 12 bd 02 0a 12 09 00 00 00 00 00 00
+1660: 00 40 11 80 00 00 00 00 00 03 1f 12 12 09 00 00 00 00 00 00 00 40 11 80 00 00 00 00 00 03 20 1a
+1680: 13 76 61 6c 75 65 20 38 30 31 20 c3 a9 e4 b8 ad f0 9f 98 80 20 a7 95 9f 26 28 ca a2 a5 26 30 ed
+16a0: af ab 26 38 90 bd b1 26 40 b3 ca b7 26 48 d6 d7 bd 26 52 12 09 00 00 00 00 00 00 00 40 11 80 00
+16c0: 00 00 00 00 03 28 5a 13 76 61 6c 75 65 20 38 30 39 20 c3 a9 e4 b8 ad f0 9f 98 80 60 bf ff cf 26
+16e0: 6a 12 09 00 00 00 00 00 00 00 40 11 80 00 00 00 00 00 03 2b 70 e3 e5 cd ff ff ff ff ff ff 01 7a
+1700: 12 09 00 00 00 00 00 00 00 40 11 80 00 00 00 00 00 03 2d 82 01 12 09 00 00 00 00 00 00 00 40 11
+1720: 80 00 00 00 00 00 03 2e 8a 01 12 09 00 00 00 00 00 00 00 40 11 80 00 00 00 00 00 03 2f 92 01 12
+1740: 09 00 00 00 00 00 00 00 40 11 80 00 00 00 00 00 03 30 9a 01 12 09 00 00 00 00 00 00 00 40 11 80
+1760: 00 00 00 00 00 03 31 a2 01 12 09 00 00 00 00 00 00 00 40 11 80 00 00 00 00 00 03 32 a8 01 b0 ae
+1780: cd ff ff ff ff ff ff 01 b0 01 bb a6 cd ff ff ff ff ff ff 01 60 80 80 80 80 01 68 e3 9e 99 27 70
+17a0: 07 78 01 80 01 bc 82 c8 d2 8d f0 01 88 01 fd f6 cc ff ff ff ff ff ff 01 92 01 08 3b 5a 79 98 b7
+17c0: d6 f5 14 9a 01 0f 0d 00 20 4f 44 15 00 00 cf c4 1d 00 00 4f 43 a2 01 0f 0d 00 60 4f 44 15 00 40
+17e0: cf c4 1d 00 40 4f 43 aa 01 14 0d 00 00 00 3f 15 00 00 00 3f 1d 00 00 00 3f 25 00 00 00 3f b2 01
+1800: 0f 0d 00 e0 4f 44 15 00 c0 cf c4 1d 00 c0 4f 43 ba 01 0f 0d 00 20 50 44 15 00 00 d0 c4 1d 00 00
+1820: 50 43 c2 01 0f 0d 00 60 50 44 15 00 40 d0 c4 1d 00 40 50 43 cd 01 d5 1b f3 ff d2 01 13 76 61 6c
+1840: 75 65 20 38 33 35 20 c3 a9 e4 b8 ad f0 9f 98 80 da 01 13 76 61 6c 75 65 20 38 33 36 20 c3 a9 e4
+1860: b8 ad f0 9f 98 80 e2 01 13 76 61 6c 75 65 20 38 33 37 20 c3 a9 e4 b8 ad f0 9f 98 80 e8 01 81 98
+1880: cc ff ff ff ff ff ff 01 f0 01 5a fa 01 90 07 08 5c 12 07 4a 69 88 a7 c6 e5 04 1a 08 4b 6a 89 a8
+18a0: c7 e6 05 24 20 95 2e 28 60 30 a3 2e 38 d0 ff ff ff ff ff ff ff ff 01 40 63 48 64 50 65 58 66 60
+18c0: 67 68 ca ff ff ff ff ff ff ff ff 01 70 c9 ff ff ff ff ff ff ff ff 01 78 6a 80 01 e9 2e 88 01 f0
+18e0: 2e 90 01 f7 2e 9a 01 0f 0d 00 e0 56 44 15 00 c0 d6 c4 1d 00 c0 56 43 a0 01 6f a8 01 03 b0 01 20
+1900: ba 01 12 09 00 00 00 00 00 00 00 40 11 80 00 00 00 00 00 03 5f c0 01 73 d0 01 b5 ba ca ff ff ff
+1920: ff ff ff 01 dd 01 00 88 87 44 e5 01 00 b0 87 44 ed 01 00 d8 87 44 f5 01 00 00 88 44 fd 01 00 28
+1940: 88 44 85 02 00 50 88 44 8d 02 00 78 88 44 95 02 00 c8 88 44 95 02 00 f0 88 44 9d 02 00 18 89 44
+1960: a5 02 00 40 89 44 ad 02 00 68 89 44 b0 02 01 b8 02 01 c0 02 01 c8 02 01 d2 02 12 09 00 00 00 00
+1980: 00 00 00 40 11 80 00 00 00 00 00 03 74 dd 02 00 58 8a 44 e5 02 00 80 8a 44 ed 02 00 a8 8a 44 fa
+19a0: 02 7a 08 01 10 01 18 01 20 01 3a 13 76 61 6c 75 65 20 38 39 37 20 c3 a9 e4 b8 ad f0 9f 98 80 40
+19c0: 01 48 01 50 ab ad c8 ff ff ff ff ff ff 01 5a 13 76 61 6c 75 65 20 39 30 31 20 c3 a9 e4 b8 ad f0
+19e0: 9f 98 80 60 01 68 04 72 13 76 61 6c 75 65 20 39 30 35 20 c3 a9 e4 b8 ad f0 9f 98 80 72 13 76 61
+1a00: 6c 75 65 20 39 30 36 20 c3 a9 e4 b8 ad f0 9f 98 80 78 f8 f5 c7 ff ff ff ff ff ff 01 fa 02 7c 08
+1a20: 01 10 01 18 01 20 01 28 04 3a 13 76 61 6c 75 65 20 39 31 35 20 c3 a9 e4 b8 ad f0 9f 98 80 40 01
+1a40: 48 01 50 f1 9e c7 ff ff ff ff ff ff 01 5a 13 76 61 6c 75 65 20 39 31 39 20 c3 a9 e4 b8 ad f0 9f
+1a60: 98 80 60 01 68 01 72 13 76 61 6c 75 65 20 39 32 33 20 c3 a9 e4 b8 ad f0 9f 98 80 72 13 76 61 6c
+1a80: 75 65 20 39 32 34 20 c3 a9 e4 b8 ad f0 9f 98 80 78 be e7 c6 ff ff ff ff ff ff 01 80 03 e5 ff ff
+1aa0: ff ff ff ff ff ff 01 88 03 e4 ff ff ff ff ff ff ff ff 01 90 03 e3 ff ff ff ff ff ff ff ff 01 98
+1ac0: 03 ea c7 c6 ff ff ff ff ff ff 01 a0 03 f5 bf c6 ff ff ff ff ff ff 01 a8 03 80 b8 c6 ff ff ff ff
+1ae0: ff ff 01 b0 03 8b b0 c6 ff ff ff ff ff ff 01 b8 03 96 a8 c6 ff ff ff ff ff ff 01 c2 03 a0 02 0a
+1b00: 8d 01 0a 12 09 00 00 00 00 00 00 00 40 11 80 00 00 00 00 00 03 a8 12 77 0a 12 09 00 00 00 00 00
+1b20: 00 00 40 11 80 00 00 00 00 00 03 aa 15 00 c8 92 44 1d 00 f0 92 44 25 00 18 93 44 2d 00 40 93 44
+1b40: 35 00 68 93 44 3a 12 09 00 00 00 00 00 00 00 40 11 80 00 00 00 00 00 03 b0 45 00 b8 93 44 4d 00
+1b60: e0 93 44 55 00 08 94 44 5d 00 30 94 44 65 00 58 94 44 68 c9 01 70 ca 01 78 cb 01 80 01 cc 01 88
+1b80: 01 cd 01 90 01 ce 01 98 01 cf 01 a0 01 d0 01 0a 8d 01 0a 12 09 00 00 00 00 00 00 00 40 11 80 00
+1ba0: 00 00 00 00 03 be 12 77 0a 12 09 00 00 00 00 00 00 00 40 11 80 00 00 00 00 00 03 c0 15 00 38 96
+1bc0: 44 1d 00 60 96 44 25 00 88 96 44 2d 00 b0 96 44 35 00 d8 96 44 3a 12 09 00 00 00 00 00 00 00 40
+1be0: 11 80 00 00 00 00 00 03 c6 45 00 28 97 44 4d 00 50 97 44 55 00 78 97 44 5d 00 a0 97 44 65 00 c8
+1c00: 97 44 68 df 01 70 e0 01 78 e1 01 80 01 e2 01 88 01 e3 01 90 01 e4 01 98 01 e5 01 a0 01 e6 01 82
+1c20: 02 0f 0d 00 f0 86 44 15 00 e0 06 c5 1d 00 e0 86 43 8a 02 14 0d 00 00 00 3f 15 00 00 00 3f 1d 00
+1c40: 00 00 3f 25 00 00 00 3f 92 02 0f 0d 00 30 87 44 15 00 20 07 c5 1d 00 20 87 43 98 02 ef 99 cc 33
+1c60: a0 02 88 85 bd ff ff ff ff ff ff 01 a8 02 b5 b4 d8 33 b0 02 9e f5 bc ff ff ff ff ff ff 01 b8 02
+1c80: 57 c0 02 b4 e5 bc ff ff ff ff ff ff 01 ca 02 12 09 00 00 00 00 00 00 00 40 11 80 00 00 00 00 00
+1ca0: 04 40 d2 02 12 09 00 00 00 00 00 00 00 40 11 80 00 00 00 00 00 04 41 da 02 12 09 00 00 00 00 00
+1cc0: 00 00 40 11 80 00 00 00 00 00 04 42 e0 02 aa 91 83 34 e8 02 cd 9e 89 34 f0 02 f0 ab 8f 34 f8 02
+1ce0: 93 b9 95 34 80 03 b6 c6 9b 34 88 03 61 92 03 0f 0d 00 30 89 44 15 00 20 09 c5 1d 00 20 89 43 9a
+1d00: 03 14 0d 00 00 00 3f 15 00 00 00 3f 1d 00 00 00 3f 25 00 00 00 3f a0 03 80 04 aa 03 12 09 00 00
+1d20: 00 00 00 00 00 40 11 80 00 00 00 00 00 04 4c b5 03 00 18 ac 44 ba 03 1b 0a 12 09 00 00 00 00 00
+1d40: 00 00 40 11 80 00 00 00 00 00 04 4f 12 05 50 6f 8e ad cc ba 03 1d 0a 12 09 00 00 00 00 00 00 00
+1d60: 40 11 80 00 00 00 00 00 04 51 12 07 52 71 90 af ce ed 0c c2 03 14 76 61 6c 75 65 20 31 31 30 37
+1d80: 20 c3 a9 e4 b8 ad f0 9f 98 80 ca 03 05 54 73 92 b1 d0 d2 03 1e 0a 12 09 00 00 00 00 00 00 00 40
+1da0: 11 80 00 00 00 00 00 04 56 12 08 57 76 95 b4 d3 f2 11 30 d2 03 1c 0a 12 09 00 00 00 00 00 00 00
+1dc0: 40 11 80 00 00 00 00 00 04 58 12 06 59 78 97 b6 d5 f4 da 03 07 5a 79 98 b7 d6 f5 14 e2 03 12 09
+1de0: 00 00 00 00 00 00 00 40 11 80 00 00 00 00 00 04 5b ed 03 00 70 ae 44 f5 03 00 98 ae 44 fa 03 bc
+1e00: 01 08 94 e8 ba ff ff ff ff ff ff 01 10 01 18 aa d8 ba ff ff ff ff ff ff 01 20 b5 d0 ba ff ff ff
+1e20: ff ff ff 01 28 c0 c8 ba ff ff ff ff ff ff 01 30 cb c0 ba ff ff ff ff ff ff 01 3a 05 08 94 7b 10
+1e40: 03 3a 05 08 a2 7b 10 03 42 0f 0d 00 10 8d 44 15 00 00 0d c5 1d 00 00 8d 43 4a 0f 0d 00 50 8d 44
+1e60: 15 00 40 0d c5 1d 00 40 8d 43 4a 0f 0d 00 70 8d 44 15 00 60 0d c5 1d 00 60 8d 43 52 14 0d 00 00
+1e80: 00 3f 15 00 00 00 3f 1d 00 00 00 3f 25 00 00 00 3f 5a 14 0d 00 00 00 3f 15 00 00 00 3f 1d 00 00
+1ea0: 00 3f 25 00 00 00 3f 5a 14 0d 00 00 00 3f 15 00 00 00 3f 1d 00 00 00 3f 25 00 00 00 3f 80 04 02
+1ec0: 18 01 20 01 2a 08 73 92 b1 d0 ef 0e 2d 4c 32 12 09 00 00 00 00 00 00 00 40 11 80 00 00 00 00 00
+1ee0: 04 74 3a 06 75 94 b3 d2 f1 10
+=== an empty message
+read
+SceneObjectGroupSnapshot
+  RootPart = null
+  ChildParts = null
+  TaintedAttachment = Boolean False
+  TempAttachment = Boolean False
+  LinksetData = null
+  RezzerId = null
+  StartString = null
+written byte[0]
+=== a full message with fields 99999 of every wire type added
+read
+SceneObjectGroupSnapshot
+  RootPart = SceneObjectPartSnapshot
+    Id = Guid 00000000-0000-4000-8000-000000000003
+    Name = "value 4 é中😀"
+    Description = "value 5 é中😀"
+    PayPrice = Int32[][2]
+      [0] = Int32 -7092
+      [1] = Int32 -8105
+    Sound = Guid 00000000-0000-4000-8000-000000000009
+    SoundFlags = Byte 11
+    SoundGain = float 14.25
+    SoundRadius = float 15.5
+    SerializedPhysicsData = byte[6] 0d2c4b6a89a8
+    CreatorId = Guid 00000000-0000-4000-8000-00000000000e
+    Inventory = TaskInventorySnapshot
+      Serial = UInt32 1600049
+      Items = TaskInventoryItemSnapshot[][2]
+        [0] = TaskInventoryItemSnapshot
+            ItemId = Guid 00000000-0000-4000-8000-000000000013
+            AssetId = Guid 00000000-0000-4000-8000-000000000014
+            Name = "value 21 é中😀"
+            BasePermissions = UInt32 2200067
+            GroupPermissions = UInt32 2300070
+            EveryonePermissions = UInt32 2400073
+            NextOwnerPermissions = UInt32 2500076
+            CurrentPermissions = UInt32 2600079
+            CreationDate = UInt32 2700082
+            CreatorId = Guid 00000000-0000-4000-8000-00000000001c
+            Description = "value 29 é中😀"
+            Flags = UInt32 3000091
+            GroupId = Guid 00000000-0000-4000-8000-00000000001f
+            InvType = Int32 -32417
+            OldItemId = Guid 00000000-0000-4000-8000-000000000021
+            LastOwnerId = Guid 00000000-0000-4000-8000-000000000022
+            OwnerId = Guid 00000000-0000-4000-8000-000000000023
+            ParentId = Guid 00000000-0000-4000-8000-000000000024
+            ParentPartId = Guid 00000000-0000-4000-8000-000000000025
+            PermsGranter = Guid 00000000-0000-4000-8000-000000000026
+            PermsMask = Int32 -39508
+            Type = Int32 -40521
+        [1] = TaskInventoryItemSnapshot
+            ItemId = Guid 00000000-0000-4000-8000-00000000002a
+            AssetId = Guid 00000000-0000-4000-8000-00000000002b
+            Name = "value 44 é中😀"
+            BasePermissions = UInt32 4500136
+            GroupPermissions = UInt32 4600139
+            EveryonePermissions = UInt32 4700142
+            NextOwnerPermissions = UInt32 4800145
+            CurrentPermissions = UInt32 4900148
+            CreationDate = UInt32 5000151
+            CreatorId = Guid 00000000-0000-4000-8000-000000000033
+            Description = "value 52 é中😀"
+            Flags = UInt32 5300160
+            GroupId = Guid 00000000-0000-4000-8000-000000000036
+            InvType = Int32 -55716
+            OldItemId = Guid 00000000-0000-4000-8000-000000000038
+            LastOwnerId = Guid 00000000-0000-4000-8000-000000000039
+            OwnerId = Guid 00000000-0000-4000-8000-00000000003a
+            ParentId = Guid 00000000-0000-4000-8000-00000000003b
+            ParentPartId = Guid 00000000-0000-4000-8000-00000000003c
+            PermsGranter = Guid 00000000-0000-4000-8000-00000000003d
+            PermsMask = Int32 -62807
+            Type = Int32 -63820
+    ObjectFlags = PrimFlags.Temporary
+    LocalId = UInt32 6500196
+    Material = Material.Glass
+    PassTouches = Boolean True
+    RegionHandle = UInt64 680000001293
+    ScriptAccessPin = Int32 -69898
+    TextureAnimation = byte[7] 466584a3c2e100
+    GroupPosition = Vector3 71.5 -142 17.75
+    OffsetPosition = Vector3 72.5 -144 18
+    RotationOffset = Quaternion 0.5 0.5 0.5 0.5
+    Velocity = Vector3 74.5 -148 18.5
+    AngularVelocityTarget = Vector3 75.5 -150 18.75
+    AngularVelocity = Vector3 76.5 -152 19
+    SerializedTextColor = Int32 -78002
+    HoverText = "value 78 é中😀"
+    SitName = "value 79 é中😀"
+    TouchName = "value 80 é中😀"
+    LinkNumber = Int32 -82054
+    ClickAction = Byte 83
+    Shape = PrimShapeSnapshot
+      ProfileCurve = Byte 85
+      TextureEntry = byte[6] 557493b2d1f0
+      ExtraParams = byte[7] 567594b3d2f110
+      PathBegin = UInt16 610
+      PathCurve = Byte 89
+      PathEnd = UInt16 624
+      PathRadiusOffset = SByte -91
+      PathRevolutions = Byte 92
+      PathScaleX = Byte 93
+      PathScaleY = Byte 94
+      PathShearX = Byte 95
+      PathShearY = Byte 96
+      PathTwist = SByte -97
+      PathTwistBegin = SByte -98
+      PCode = Byte 99
+      ProfileBegin = UInt16 694
+      ProfileEnd = UInt16 701
+      ProfileHollow = UInt16 708
+      Scale = Vector3 102.5 -204 25.5
+      State = Byte 104
+      ProfileShape = ProfileShape.IsometricTriangle
+      HollowShape = HollowShape.Circle
+      SculptTexture = Guid 00000000-0000-4000-8000-00000000006a
+      SculptType = Byte 108
+      SculptData = null
+      FlexiSoftness = Int32 -110418
+      FlexiTension = float 138
+      FlexiDrag = float 139.25
+      FlexiGravity = float 140.5
+      FlexiWind = float 141.75
+      FlexiForceX = float 143
+      FlexiForceY = float 144.25
+      FlexiForceZ = float 145.5
+      LightColor = Single[][2]
+        [0] = float 148
+        [1] = float 149.25
+      LightRadius = float 150.5
+      LightCutoff = float 151.75
+      LightIntensity = float 153
+      FlexiEntry = Boolean True
+      LightEntry = Boolean True
+      SculptEntry = Boolean True
+      ProjectionEntry = Boolean True
+      ProjectionTextureId = Guid 00000000-0000-4000-8000-00000000007f
+      ProjectionFOV = float 160.5
+      ProjectionFocus = float 161.75
+      ProjectionAmbiance = float 163
+      PreferredPhysicsShape = PhysicsShapeType.ConvexHull
+      MediaList = MediaEntrySnapshot[][2]
+        [0] = MediaEntrySnapshot
+            AutoLoop = Boolean True
+            AutoPlay = Boolean True
+            AutoScale = Boolean True
+            AutoZoom = Boolean True
+            ControlPermissions = MediaPermission.Anyone
+            Controls = MediaControls.Mini
+            CurrentURL = "value 140 é中😀"
+            EnableAlternativeImage = Boolean True
+            EnableWhiteList = Boolean True
+            Height = Int32 -144860
+            HomeURL = "value 144 é中😀"
+            InteractOnFirstClick = Boolean True
+            InteractPermissions = MediaPermission.Owner
+            WhiteList = String[][2]
+              [0] = "value 148 é中😀"
+              [1] = "value 149 é中😀"
+            Width = Int32 -151951
+        [1] = MediaEntrySnapshot
+            AutoLoop = Boolean True
+            AutoPlay = Boolean True
+            AutoScale = Boolean True
+            AutoZoom = Boolean True
+            ControlPermissions = MediaPermission.Owner
+            Controls = MediaControls.Mini
+            CurrentURL = "value 158 é中😀"
+            EnableAlternativeImage = Boolean True
+            EnableWhiteList = Boolean True
+            Height = Int32 -163094
+            HomeURL = "value 162 é中😀"
+            InteractOnFirstClick = Boolean True
+            InteractPermissions = MediaPermission.All
+            WhiteList = String[][2]
+              [0] = "value 166 é中😀"
+              [1] = "value 167 é中😀"
+            Width = Int32 -170185
+      PathSkew = SByte -70
+      PathTaperX = SByte -71
+      PathTaperY = SByte -72
+      VertexCount = Int32 -174237
+      HighLODBytes = Int32 -175250
+      MidLODBytes = Int32 -176263
+      LowLODBytes = Int32 -177276
+      LowestLODBytes = Int32 -178289
+      RenderMaterials = RenderMaterials
+        Materials = Dictionary`2[2]
+          [00000000-0000-4000-8000-0000000000b3] = RenderMaterial
+              SerializableNormalID = Guid 00000000-0000-4000-8000-0000000000b5
+              NormalOffsetX = float 228
+              NormalOffsetY = float 229.25
+              NormalRepeatX = float 230.5
+              NormalRepeatY = float 231.75
+              NormalRotation = float 233
+              SerializableSpecularID = Guid 00000000-0000-4000-8000-0000000000bb
+              SpecularOffsetX = float 235.5
+              SpecularOffsetY = float 236.75
+              SpecularRepeatX = float 238
+              SpecularRepeatY = float 239.25
+              SpecularRotation = float 240.5
+              SpecularLightColorR = Byte 194
+              SpecularLightColorG = Byte 195
+              SpecularLightColorB = Byte 196
+              SpecularLightColorA = Byte 197
+              SpecularLightExponent = Byte 198
+              EnvironmentIntensity = Byte 199
+              DiffuseAlphaMode = Byte 200
+              AlphaMaskCutoff = Byte 201
+          [00000000-0000-4000-8000-0000000000c9] = RenderMaterial
+              SerializableNormalID = Guid 00000000-0000-4000-8000-0000000000cb
+              NormalOffsetX = float 255.5
+              NormalOffsetY = float 256.75
+              NormalRepeatX = float 258
+              NormalRepeatY = float 259.25
+              NormalRotation = float 260.5
+              SerializableSpecularID = Guid 00000000-0000-4000-8000-0000000000d1
+              SpecularOffsetX = float 263
+              SpecularOffsetY = float 264.25
+              SpecularRepeatX = float 265.5
+              SpecularRepeatY = float 266.75
+              SpecularRotation = float 268
+              SpecularLightColorR = Byte 216
+              SpecularLightColorG = Byte 217
+              SpecularLightColorB = Byte 218
+              SpecularLightColorA = Byte 219
+              SpecularLightExponent = Byte 220
+              EnvironmentIntensity = Byte 221
+              DiffuseAlphaMode = Byte 222
+              AlphaMaskCutoff = Byte 223
+        Overrides = List`1[0]
+    Scale = Vector3 322.5 -644 80.5
+    SitTargetOrientation = Quaternion 0.5 0.5 0.5 0.5
+    SitTargetPosition = Vector3 324.5 -648 81
+    ParentId = UInt32 32500976
+    CreationDate = Int32 -330239
+    Category = UInt32 32700982
+    SalePrice = Int32 -332265
+    ObjectSaleType = Byte 80
+    OwnershipCost = Int32 -334291
+    GroupId = Guid 00000000-0000-4000-8000-00000000014b
+    OwnerId = Guid 00000000-0000-4000-8000-00000000014c
+    LastOwnerId = Guid 00000000-0000-4000-8000-00000000014d
+    BaseMask = UInt32 33401003
+    OwnerMask = UInt32 33501006
+    GroupMask = UInt32 33601009
+    EveryoneMask = UInt32 33701012
+    NextOwnerMask = UInt32 33801015
+    SavedAttachmentPoint = Byte 90
+    SavedAttachmentPos = Vector3 340.5 -680 85
+    SavedAttachmentRot = Quaternion 0.5 0.5 0.5 0.5
+    Flags = PrimFlags.InventoryEmpty
+    CollisionSound = Guid 00000000-0000-4000-8000-000000000157
+    CollisionSoundVolume = float 430.5
+    SerializedScriptStates = Dictionary`2[2]
+      [00000000-0000-4000-8000-00000000015a] = byte[8] 5b7a99b8d7f61534
+      [00000000-0000-4000-8000-00000000015c] = byte[6] 5d7c9bbad9f8
+    MediaUrl = "value 350 é中😀"
+    ParticleSystem = byte[8] 5f7e9dbcdbfa1938
+    SeralizedScriptBytecode = Dictionary`2[2]
+      [00000000-0000-4000-8000-000000000161] = byte[7] 6281a0bfdefd1c
+      [00000000-0000-4000-8000-000000000163] = byte[5] 6483a2c1e0
+    SerializedPhysicsShapes = byte[6] 6584a3c2e100
+    FromItemId = Guid 00000000-0000-4000-8000-000000000166
+    ServerWeight = float 449.25
+    StreamingCost = float 450.5
+    KeyframeAnimation = KeyframeAnimationSnapshot
+      CurrentAnimationPosition = Int32 -366707
+      PingPongForwardMotion = Boolean True
+      CurrentMode = Int32 -368733
+      CurrentCommand = Int32 -369746
+      TimeLastTick = Int32 -370759
+      TimeElapsed = Int32 -371772
+      TimeList = TimeSpan[][2]
+        [0] = TimeSpan
+        [1] = TimeSpan
+      InitialPosition = Vector3 371.5 -742 92.75
+      PositionList = Vector3[][2]
+        [0] = Vector3 373.5 -746 93.25
+        [1] = Vector3 374.5 -748 93.5
+      InitialRotation = Quaternion 0.5 0.5 0.5 0.5
+      RotationList = Quaternion[][2]
+        [0] = Quaternion 0.5 0.5 0.5 0.5
+        [1] = Quaternion 0.5 0.5 0.5 0.5
+    ServerFlags = ServerPrimFlags.SitTargetActive
+  ChildParts = SceneObjectPartSnapshot[][2]
+    [0] = SceneObjectPartSnapshot
+        Id = Guid 00000000-0000-4000-8000-00000000017e
+        Name = "value 383 é中😀"
+        Description = "value 384 é中😀"
+        PayPrice = Int32[][2]
+          [0] = Int32 -391019
+          [1] = Int32 -392032
+        Sound = Guid 00000000-0000-4000-8000-000000000184
+        SoundFlags = Byte 140
+        SoundGain = float 488
+        SoundRadius = float 489.25
+        SerializedPhysicsData = byte[5] 88a7c6e504
+        CreatorId = Guid 00000000-0000-4000-8000-000000000189
+        Inventory = TaskInventorySnapshot
+          Serial = UInt32 39501186
+          Items = TaskInventoryItemSnapshot[][2]
+            [0] = TaskInventoryItemSnapshot
+                ItemId = Guid 00000000-0000-4000-8000-00000000018e
+                AssetId = Guid 00000000-0000-4000-8000-00000000018f
+                Name = "value 400 é中😀"
+                BasePermissions = UInt32 40101204
+                GroupPermissions = UInt32 40201207
+                EveryonePermissions = UInt32 40301210
+                NextOwnerPermissions = UInt32 40401213
+                CurrentPermissions = UInt32 40501216
+                CreationDate = UInt32 40601219
+                CreatorId = Guid 00000000-0000-4000-8000-000000000197
+                Description = "value 408 é中😀"
+                Flags = UInt32 40901228
+                GroupId = Guid 00000000-0000-4000-8000-00000000019a
+                InvType = Int32 -416344
+                OldItemId = Guid 00000000-0000-4000-8000-00000000019c
+                LastOwnerId = Guid 00000000-0000-4000-8000-00000000019d
+                OwnerId = Guid 00000000-0000-4000-8000-00000000019e
+                ParentId = Guid 00000000-0000-4000-8000-00000000019f
+                ParentPartId = Guid 00000000-0000-4000-8000-0000000001a0
+                PermsGranter = Guid 00000000-0000-4000-8000-0000000001a1
+                PermsMask = Int32 -423435
+                Type = Int32 -424448
+            [1] = TaskInventoryItemSnapshot
+                ItemId = Guid 00000000-0000-4000-8000-0000000001a5
+                AssetId = Guid 00000000-0000-4000-8000-0000000001a6
+                Name = "value 423 é中😀"
+                BasePermissions = UInt32 42401273
+                GroupPermissions = UInt32 42501276
+                EveryonePermissions = UInt32 42601279
+                NextOwnerPermissions = UInt32 42701282
+                CurrentPermissions = UInt32 42801285
+                CreationDate = UInt32 42901288
+                CreatorId = Guid 00000000-0000-4000-8000-0000000001ae
+                Description = "value 431 é中😀"
+                Flags = UInt32 43201297
+                GroupId = Guid 00000000-0000-4000-8000-0000000001b1
+                InvType = Int32 -439643
+                OldItemId = Guid 00000000-0000-4000-8000-0000000001b3
+                LastOwnerId = Guid 00000000-0000-4000-8000-0000000001b4
+                OwnerId = Guid 00000000-0000-4000-8000-0000000001b5
+                ParentId = Guid 00000000-0000-4000-8000-0000000001b6
+                ParentPartId = Guid 00000000-0000-4000-8000-0000000001b7
+                PermsGranter = Guid 00000000-0000-4000-8000-0000000001b8
+                PermsMask = Int32 -446734
+                Type = Int32 -447747
+        ObjectFlags = PrimFlags.JointP2P
+        LocalId = UInt32 44401333
+        Material = Material.Plastic
+        PassTouches = Boolean True
+        RegionHandle = UInt64 4470000008494
+        ScriptAccessPin = Int32 -453825
+        TextureAnimation = byte[6] c1e0ff1e3d5c
+        GroupPosition = Vector3 450.5 -900 112.5
+        OffsetPosition = Vector3 451.5 -902 112.75
+        RotationOffset = Quaternion 0.5 0.5 0.5 0.5
+        Velocity = Vector3 453.5 -906 113.25
+        AngularVelocityTarget = Vector3 454.5 -908 113.5
+        AngularVelocity = Vector3 455.5 -910 113.75
+        SerializedTextColor = Int32 -461929
+        HoverText = "value 457 é中😀"
+        SitName = "value 458 é中😀"
+        TouchName = "value 459 é中😀"
+        LinkNumber = Int32 -465981
+        ClickAction = Byte 212
+        Shape = PrimShapeSnapshot
+          ProfileCurve = Byte 214
+          TextureEntry = byte[5] d0ef0e2d4c
+          ExtraParams = byte[6] d1f00f2e4d6c
+          PathBegin = UInt16 3263
+          PathCurve = Byte 218
+          PathEnd = UInt16 3277
+          PathRadiusOffset = SByte -70
+          PathRevolutions = Byte 221
+          PathScaleX = Byte 222
+          PathScaleY = Byte 223
+          PathShearX = Byte 224
+          PathShearY = Byte 225
+          PathTwist = SByte -76
+          PathTwistBegin = SByte -77
+          PCode = Byte 228
+          ProfileBegin = UInt16 3347
+          ProfileEnd = UInt16 3354
+          ProfileHollow = UInt16 3361
+          Scale = Vector3 481.5 -962 120.25
+          State = Byte 233
+          ProfileShape = ProfileShape.EquilateralTriangle
+          HollowShape = HollowShape.Same
+          SculptTexture = Guid 00000000-0000-4000-8000-0000000001e5
+          SculptType = Byte 237
+          SculptData = null
+          FlexiSoftness = Int32 -494345
+          FlexiTension = float 611.75
+          FlexiDrag = float 613
+          FlexiGravity = float 614.25
+          FlexiWind = float 615.5
+          FlexiForceX = float 616.75
+          FlexiForceY = float 618
+          FlexiForceZ = float 619.25
+          LightColor = Single[][2]
+            [0] = float 621.75
+            [1] = float 623
+          LightRadius = float 624.25
+          LightCutoff = float 625.5
+          LightIntensity = float 626.75
+          FlexiEntry = Boolean True
+          LightEntry = Boolean True
+          SculptEntry = Boolean True
+          ProjectionEntry = Boolean True
+          ProjectionTextureId = Guid 00000000-0000-4000-8000-0000000001fa
+          ProjectionFOV = float 634.25
+          ProjectionFocus = float 635.5
+          ProjectionAmbiance = float 636.75
+          PreferredPhysicsShape = PhysicsShapeType.Prim
+          MediaList = MediaEntrySnapshot[][2]
+            [0] = MediaEntrySnapshot
+                AutoLoop = Boolean True
+                AutoPlay = Boolean True
+                AutoScale = Boolean True
+                AutoZoom = Boolean True
+                ControlPermissions = MediaPermission.Group
+                Controls = MediaControls.Standard
+                CurrentURL = "value 519 é中😀"
+                EnableAlternativeImage = Boolean True
+                EnableWhiteList = Boolean True
+                Height = Int32 -528787
+                HomeURL = "value 523 é中😀"
+                InteractOnFirstClick = Boolean True
+                InteractPermissions = MediaPermission.None
+                WhiteList = String[][2]
+                  [0] = "value 527 é中😀"
+                  [1] = "value 528 é中😀"
+                Width = Int32 -535878
+            [1] = MediaEntrySnapshot
+                AutoLoop = Boolean True
+                AutoPlay = Boolean True
+                AutoScale = Boolean True
+                AutoZoom = Boolean True
+                ControlPermissions = MediaPermission.None
+                Controls = MediaControls.Standard
+                CurrentURL = "value 537 é中😀"
+                EnableAlternativeImage = Boolean True
+                EnableWhiteList = Boolean True
+                Height = Int32 -547021
+                HomeURL = "value 541 é中😀"
+                InteractOnFirstClick = Boolean True
+                InteractPermissions = MediaPermission.Anyone
+                WhiteList = String[][2]
+                  [0] = "value 545 é中😀"
+                  [1] = "value 546 é中😀"
+                Width = Int32 -554112
+          PathSkew = SByte -49
+          PathTaperX = SByte -50
+          PathTaperY = SByte -51
+          VertexCount = Int32 -558164
+          HighLODBytes = Int32 -559177
+          MidLODBytes = Int32 -560190
+          LowLODBytes = Int32 -561203
+          LowestLODBytes = Int32 -562216
+          RenderMaterials = RenderMaterials
+            Materials = Dictionary`2[2]
+              [00000000-0000-4000-8000-00000000022e] = RenderMaterial
+                  SerializableNormalID = Guid 00000000-0000-4000-8000-000000000230
+                  NormalOffsetX = float 701.75
+                  NormalOffsetY = float 703
+                  NormalRepeatX = float 704.25
+                  NormalRepeatY = float 705.5
+                  NormalRotation = float 706.75
+                  SerializableSpecularID = Guid 00000000-0000-4000-8000-000000000236
+                  SpecularOffsetX = float 709.25
+                  SpecularOffsetY = float 710.5
+                  SpecularRepeatX = float 711.75
+                  SpecularRepeatY = float 713
+                  SpecularRotation = float 714.25
+                  SpecularLightColorR = Byte 73
+                  SpecularLightColorG = Byte 74
+                  SpecularLightColorB = Byte 75
+                  SpecularLightColorA = Byte 76
+                  SpecularLightExponent = Byte 77
+                  EnvironmentIntensity = Byte 78
+                  DiffuseAlphaMode = Byte 79
+                  AlphaMaskCutoff = Byte 80
+              [00000000-0000-4000-8000-000000000244] = RenderMaterial
+                  SerializableNormalID = Guid 00000000-0000-4000-8000-000000000246
+                  NormalOffsetX = float 729.25
+                  NormalOffsetY = float 730.5
+                  NormalRepeatX = float 731.75
+                  NormalRepeatY = float 733
+                  NormalRotation = float 734.25
+                  SerializableSpecularID = Guid 00000000-0000-4000-8000-00000000024c
+                  SpecularOffsetX = float 736.75
+                  SpecularOffsetY = float 738
+                  SpecularRepeatX = float 739.25
+                  SpecularRepeatY = float 740.5
+                  SpecularRotation = float 741.75
+                  SpecularLightColorR = Byte 95
+                  SpecularLightColorG = Byte 96
+                  SpecularLightColorB = Byte 97
+                  SpecularLightColorA = Byte 98
+                  SpecularLightExponent = Byte 99
+                  EnvironmentIntensity = Byte 100
+                  DiffuseAlphaMode = Byte 101
+                  AlphaMaskCutoff = Byte 102
+            Overrides = List`1[0]
+        Scale = Vector3 701.5 -1402 175.25
+        SitTargetOrientation = Quaternion 0.5 0.5 0.5 0.5
+        SitTargetPosition = Vector3 703.5 -1406 175.75
+        ParentId = UInt32 70402113
+        CreationDate = Int32 -714166
+        Category = UInt32 70602119
+        SalePrice = Int32 -716192
+        ObjectSaleType = Byte 209
+        OwnershipCost = Int32 -718218
+        GroupId = Guid 00000000-0000-4000-8000-0000000002c6
+        OwnerId = Guid 00000000-0000-4000-8000-0000000002c7
+        LastOwnerId = Guid 00000000-0000-4000-8000-0000000002c8
+        BaseMask = UInt32 71302140
+        OwnerMask = UInt32 71402143
+        GroupMask = UInt32 71502146
+        EveryoneMask = UInt32 71602149
+        NextOwnerMask = UInt32 71702152
+        SavedAttachmentPoint = Byte 219
+        SavedAttachmentPos = Vector3 719.5 -1438 179.75
+        SavedAttachmentRot = Quaternion 0.5 0.5 0.5 0.5
+        Flags = PrimFlags.Flying
+        CollisionSound = Guid 00000000-0000-4000-8000-0000000002d2
+        CollisionSoundVolume = float 904.25
+        SerializedScriptStates = Dictionary`2[2]
+          [00000000-0000-4000-8000-0000000002d5] = byte[7] d6f51433527190
+          [00000000-0000-4000-8000-0000000002d7] = byte[5] d8f7163554
+        MediaUrl = "value 729 é中😀"
+        ParticleSystem = byte[7] daf91837567594
+        SeralizedScriptBytecode = Dictionary`2[2]
+          [00000000-0000-4000-8000-0000000002dc] = byte[6] ddfc1b3a5978
+          [00000000-0000-4000-8000-0000000002de] = byte[8] dffe1d3c5b7a99b8
+        SerializedPhysicsShapes = byte[5] e0ff1e3d5c
+        FromItemId = Guid 00000000-0000-4000-8000-0000000002e1
+        ServerWeight = float 923
+        StreamingCost = float 924.25
+        KeyframeAnimation = KeyframeAnimationSnapshot
+          CurrentAnimationPosition = Int32 -750634
+          PingPongForwardMotion = Boolean True
+          CurrentMode = Int32 -752660
+          CurrentCommand = Int32 -753673
+          TimeLastTick = Int32 -754686
+          TimeElapsed = Int32 -755699
+          TimeList = TimeSpan[][2]
+            [0] = TimeSpan
+            [1] = TimeSpan
+          InitialPosition = Vector3 750.5 -1500 187.5
+          PositionList = Vector3[][2]
+            [0] = Vector3 752.5 -1504 188
+            [1] = Vector3 753.5 -1506 188.25
+          InitialRotation = Quaternion 0.5 0.5 0.5 0.5
+          RotationList = Quaternion[][2]
+            [0] = Quaternion 0.5 0.5 0.5 0.5
+            [1] = Quaternion 0.5 0.5 0.5 0.5
+        ServerFlags = ServerPrimFlags.SitTargetStateSaved
+    [1] = SceneObjectPartSnapshot
+        Id = Guid 00000000-0000-4000-8000-0000000002f8
+        Name = "value 761 é中😀"
+        Description = "value 762 é中😀"
+        PayPrice = Int32[][2]
+          [0] = Int32 -773933
+          [1] = Int32 -774946
+        Sound = Guid 00000000-0000-4000-8000-0000000002fe
+        SoundFlags = Byte 18
+        SoundGain = float 960.5
+        SoundRadius = float 961.75
+        SerializedPhysicsData = byte[7] 0221405f7e9dbc
+        CreatorId = Guid 00000000-0000-4000-8000-000000000303
+        Inventory = TaskInventorySnapshot
+          Serial = UInt32 77302320
+          Items = TaskInventoryItemSnapshot[][2]
+            [0] = TaskInventoryItemSnapshot
+                ItemId = Guid 00000000-0000-4000-8000-000000000308
+                AssetId = Guid 00000000-0000-4000-8000-000000000309
+                Name = "value 778 é中😀"
+                BasePermissions = UInt32 77902338
+                GroupPermissions = UInt32 78002341
+                EveryonePermissions = UInt32 78102344
+                NextOwnerPermissions = UInt32 78202347
+                CurrentPermissions = UInt32 78302350
+                CreationDate = UInt32 78402353
+                CreatorId = Guid 00000000-0000-4000-8000-000000000311
+                Description = "value 786 é中😀"
+                Flags = UInt32 78702362
+                GroupId = Guid 00000000-0000-4000-8000-000000000314
+                InvType = Int32 -799258
+                OldItemId = Guid 00000000-0000-4000-8000-000000000316
+                LastOwnerId = Guid 00000000-0000-4000-8000-000000000317
+                OwnerId = Guid 00000000-0000-4000-8000-000000000318
+                ParentId = Guid 00000000-0000-4000-8000-000000000319
+                ParentPartId = Guid 00000000-0000-4000-8000-00000000031a
+                PermsGranter = Guid 00000000-0000-4000-8000-00000000031b
+                PermsMask = Int32 -806349
+                Type = Int32 -807362
+            [1] = TaskInventoryItemSnapshot
+                ItemId = Guid 00000000-0000-4000-8000-00000000031f
+                AssetId = Guid 00000000-0000-4000-8000-000000000320
+                Name = "value 801 é中😀"
+                BasePermissions = UInt32 80202407
+                GroupPermissions = UInt32 80302410
+                EveryonePermissions = UInt32 80402413
+                NextOwnerPermissions = UInt32 80502416
+                CurrentPermissions = UInt32 80602419
+                CreationDate = UInt32 80702422
+                CreatorId = Guid 00000000-0000-4000-8000-000000000328
+                Description = "value 809 é中😀"
+                Flags = UInt32 81002431
+                GroupId = Guid 00000000-0000-4000-8000-00000000032b
+                InvType = Int32 -822557
+                OldItemId = Guid 00000000-0000-4000-8000-00000000032d
+                LastOwnerId = Guid 00000000-0000-4000-8000-00000000032e
+                OwnerId = Guid 00000000-0000-4000-8000-00000000032f
+                ParentId = Guid 00000000-0000-4000-8000-000000000330
+                ParentPartId = Guid 00000000-0000-4000-8000-000000000331
+                PermsGranter = Guid 00000000-0000-4000-8000-000000000332
+                PermsMask = Int32 -829648
+                Type = Int32 -830661
+        ObjectFlags = PrimFlags.ObjectOwnerModify
+        LocalId = UInt32 82202467
+        Material = Material.Light
+        PassTouches = Boolean True
+        RegionHandle = UInt64 8250000015676
+        ScriptAccessPin = Int32 -836739
+        TextureAnimation = byte[8] 3b5a7998b7d6f514
+        GroupPosition = Vector3 828.5 -1656 207
+        OffsetPosition = Vector3 829.5 -1658 207.25
+        RotationOffset = Quaternion 0.5 0.5 0.5 0.5
+        Velocity = Vector3 831.5 -1662 207.75
+        AngularVelocityTarget = Vector3 832.5 -1664 208
+        AngularVelocity = Vector3 833.5 -1666 208.25
+        SerializedTextColor = Int32 -844843
+        HoverText = "value 835 é中😀"
+        SitName = "value 836 é中😀"
+        TouchName = "value 837 é中😀"
+        LinkNumber = Int32 -848895
+        ClickAction = Byte 90
+        Shape = PrimShapeSnapshot
+          ProfileCurve = Byte 92
+          TextureEntry = byte[7] 4a6988a7c6e504
+          ExtraParams = byte[8] 4b6a89a8c7e60524
+          PathBegin = UInt16 5909
+          PathCurve = Byte 96
+          PathEnd = UInt16 5923
+          PathRadiusOffset = SByte -48
+          PathRevolutions = Byte 99
+          PathScaleX = Byte 100
+          PathScaleY = Byte 101
+          PathShearX = Byte 102
+          PathShearY = Byte 103
+          PathTwist = SByte -54
+          PathTwistBegin = SByte -55
+          PCode = Byte 106
+          ProfileBegin = UInt16 5993
+          ProfileEnd = UInt16 6000
+          ProfileHollow = UInt16 6007
+          Scale = Vector3 859.5 -1718 214.75
+          State = Byte 111
+          ProfileShape = ProfileShape.EquilateralTriangle
+          HollowShape = HollowShape.Square
+          SculptTexture = Guid 00000000-0000-4000-8000-00000000035f
+          SculptType = Byte 115
+          SculptData = null
+          FlexiSoftness = Int32 -877259
+          FlexiTension = float 1084.25
+          FlexiDrag = float 1085.5
+          FlexiGravity = float 1086.75
+          FlexiWind = float 1088
+          FlexiForceX = float 1089.25
+          FlexiForceY = float 1090.5
+          FlexiForceZ = float 1091.75
+          LightColor = Single[][2]
+            [0] = float 1094.25
+            [1] = float 1095.5
+          LightRadius = float 1096.75
+          LightCutoff = float 1098
+          LightIntensity = float 1099.25
+          FlexiEntry = Boolean True
+          LightEntry = Boolean True
+          SculptEntry = Boolean True
+          ProjectionEntry = Boolean True
+          ProjectionTextureId = Guid 00000000-0000-4000-8000-000000000374
+          ProjectionFOV = float 1106.75
+          ProjectionFocus = float 1108
+          ProjectionAmbiance = float 1109.25
+          PreferredPhysicsShape = PhysicsShapeType.Prim
+          MediaList = MediaEntrySnapshot[][2]
+            [0] = MediaEntrySnapshot
+                AutoLoop = Boolean True
+                AutoPlay = Boolean True
+                AutoScale = Boolean True
+                AutoZoom = Boolean True
+                ControlPermissions = MediaPermission.None
+                Controls = MediaControls.Standard
+                CurrentURL = "value 897 é中😀"
+                EnableAlternativeImage = Boolean True
+                EnableWhiteList = Boolean True
+                Height = Int32 -911701
+                HomeURL = "value 901 é中😀"
+                InteractOnFirstClick = Boolean True
+                InteractPermissions = MediaPermission.Anyone
+                WhiteList = String[][2]
+                  [0] = "value 905 é中😀"
+                  [1] = "value 906 é中😀"
+                Width = Int32 -918792
+            [1] = MediaEntrySnapshot
+                AutoLoop = Boolean True
+                AutoPlay = Boolean True
+                AutoScale = Boolean True
+                AutoZoom = Boolean True
+                ControlPermissions = MediaPermission.Anyone
+                Controls = MediaControls.Standard
+                CurrentURL = "value 915 é中😀"
+                EnableAlternativeImage = Boolean True
+                EnableWhiteList = Boolean True
+                Height = Int32 -929935
+                HomeURL = "value 919 é中😀"
+                InteractOnFirstClick = Boolean True
+                InteractPermissions = MediaPermission.Owner
+                WhiteList = String[][2]
+                  [0] = "value 923 é中😀"
+                  [1] = "value 924 é中😀"
+                Width = Int32 -937026
+          PathSkew = SByte -27
+          PathTaperX = SByte -28
+          PathTaperY = SByte -29
+          VertexCount = Int32 -941078
+          HighLODBytes = Int32 -942091
+          MidLODBytes = Int32 -943104
+          LowLODBytes = Int32 -944117
+          LowestLODBytes = Int32 -945130
+          RenderMaterials = RenderMaterials
+            Materials = Dictionary`2[2]
+              [00000000-0000-4000-8000-0000000003a8] = RenderMaterial
+                  SerializableNormalID = Guid 00000000-0000-4000-8000-0000000003aa
+                  NormalOffsetX = float 1174.25
+                  NormalOffsetY = float 1175.5
+                  NormalRepeatX = float 1176.75
+                  NormalRepeatY = float 1178
+                  NormalRotation = float 1179.25
+                  SerializableSpecularID = Guid 00000000-0000-4000-8000-0000000003b0
+                  SpecularOffsetX = float 1181.75
+                  SpecularOffsetY = float 1183
+                  SpecularRepeatX = float 1184.25
+                  SpecularRepeatY = float 1185.5
+                  SpecularRotation = float 1186.75
+                  SpecularLightColorR = Byte 201
+                  SpecularLightColorG = Byte 202
+                  SpecularLightColorB = Byte 203
+                  SpecularLightColorA = Byte 204
+                  SpecularLightExponent = Byte 205
+                  EnvironmentIntensity = Byte 206
+                  DiffuseAlphaMode = Byte 207
+                  AlphaMaskCutoff = Byte 208
+              [00000000-0000-4000-8000-0000000003be] = RenderMaterial
+                  SerializableNormalID = Guid 00000000-0000-4000-8000-0000000003c0
+                  NormalOffsetX = float 1201.75
+                  NormalOffsetY = float 1203
+                  NormalRepeatX = float 1204.25
+                  NormalRepeatY = float 1205.5
+                  NormalRotation = float 1206.75
+                  SerializableSpecularID = Guid 00000000-0000-4000-8000-0000000003c6
+                  SpecularOffsetX = float 1209.25
+                  SpecularOffsetY = float 1210.5
+                  SpecularRepeatX = float 1211.75
+                  SpecularRepeatY = float 1213
+                  SpecularRotation = float 1214.25
+                  SpecularLightColorR = Byte 223
+                  SpecularLightColorG = Byte 224
+                  SpecularLightColorB = Byte 225
+                  SpecularLightColorA = Byte 226
+                  SpecularLightExponent = Byte 227
+                  EnvironmentIntensity = Byte 228
+                  DiffuseAlphaMode = Byte 229
+                  AlphaMaskCutoff = Byte 230
+            Overrides = List`1[0]
+        Scale = Vector3 1079.5 -2158 269.75
+        SitTargetOrientation = Quaternion 0.5 0.5 0.5 0.5
+        SitTargetPosition = Vector3 1081.5 -2162 270.25
+        ParentId = UInt32 108203247
+        CreationDate = Int32 -1097080
+        Category = UInt32 108403253
+        SalePrice = Int32 -1099106
+        ObjectSaleType = Byte 87
+        OwnershipCost = Int32 -1101132
+        GroupId = Guid 00000000-0000-4000-8000-000000000440
+        OwnerId = Guid 00000000-0000-4000-8000-000000000441
+        LastOwnerId = Guid 00000000-0000-4000-8000-000000000442
+        BaseMask = UInt32 109103274
+        OwnerMask = UInt32 109203277
+        GroupMask = UInt32 109303280
+        EveryoneMask = UInt32 109403283
+        NextOwnerMask = UInt32 109503286
+        SavedAttachmentPoint = Byte 97
+        SavedAttachmentPos = Vector3 1097.5 -2194 274.25
+        SavedAttachmentRot = Quaternion 0.5 0.5 0.5 0.5
+        Flags = PrimFlags.Money
+        CollisionSound = Guid 00000000-0000-4000-8000-00000000044c
+        CollisionSoundVolume = float 1376.75
+        SerializedScriptStates = Dictionary`2[2]
+          [00000000-0000-4000-8000-00000000044f] = byte[5] 506f8eadcc
+          [00000000-0000-4000-8000-000000000451] = byte[7] 527190afceed0c
+        MediaUrl = "value 1107 é中😀"
+        ParticleSystem = byte[5] 547392b1d0
+        SeralizedScriptBytecode = Dictionary`2[2]
+          [00000000-0000-4000-8000-000000000456] = byte[8] 577695b4d3f21130
+          [00000000-0000-4000-8000-000000000458] = byte[6] 597897b6d5f4
+        SerializedPhysicsShapes = byte[7] 5a7998b7d6f514
+        FromItemId = Guid 00000000-0000-4000-8000-00000000045b
+        ServerWeight = float 1395.5
+        StreamingCost = float 1396.75
+        KeyframeAnimation = KeyframeAnimationSnapshot
+          CurrentAnimationPosition = Int32 -1133548
+          PingPongForwardMotion = Boolean True
+          CurrentMode = Int32 -1135574
+          CurrentCommand = Int32 -1136587
+          TimeLastTick = Int32 -1137600
+          TimeElapsed = Int32 -1138613
+          TimeList = TimeSpan[][2]
+            [0] = TimeSpan
+            [1] = TimeSpan
+          InitialPosition = Vector3 1128.5 -2256 282
+          PositionList = Vector3[][2]
+            [0] = Vector3 1130.5 -2260 282.5
+            [1] = Vector3 1131.5 -2262 282.75
+          InitialRotation = Quaternion 0.5 0.5 0.5 0.5
+          RotationList = Quaternion[][2]
+            [0] = Quaternion 0.5 0.5 0.5 0.5
+            [1] = Quaternion 0.5 0.5 0.5 0.5
+        ServerFlags = ServerPrimFlags.SitTargetStateSaved
+  TaintedAttachment = Boolean True
+  TempAttachment = Boolean True
+  LinksetData = byte[8] 7392b1d0ef0e2d4c
+  RezzerId = Guid 00000000-0000-4000-8000-000000000474
+  StartString = byte[6] 7594b3d2f110
+written byte[7914]
+0000: 0a be 14 0a 12 09 00 00 00 00 00 00 00 40 11 80 00 00 00 00 00 00 03 12 11 76 61 6c 75 65 20 34
+0020: 20 c3 a9 e4 b8 ad f0 9f 98 80 1a 11 76 61 6c 75 65 20 35 20 c3 a9 e4 b8 ad f0 9f 98 80 20 cc c8
+0040: ff ff ff ff ff ff ff 01 20 d7 c0 ff ff ff ff ff ff ff 01 2a 12 09 00 00 00 00 00 00 00 40 11 80
+0060: 00 00 00 00 00 00 09 30 0b 3d 00 00 64 41 45 00 00 78 41 4a 06 0d 2c 4b 6a 89 a8 52 12 09 00 00
+0080: 00 00 00 00 00 40 11 80 00 00 00 00 00 00 0e 5a 80 05 08 b1 d4 61 12 bb 02 0a 12 09 00 00 00 00
+00a0: 00 00 00 40 11 80 00 00 00 00 00 00 13 12 12 09 00 00 00 00 00 00 00 40 11 80 00 00 00 00 00 00
+00c0: 14 1a 12 76 61 6c 75 65 20 32 31 20 c3 a9 e4 b8 ad f0 9f 98 80 20 83 a4 86 01 28 a6 b1 8c 01 30
+00e0: c9 be 92 01 38 ec cb 98 01 40 8f d9 9e 01 48 b2 e6 a4 01 52 12 09 00 00 00 00 00 00 00 40 11 80
+0100: 00 00 00 00 00 00 1c 5a 12 76 61 6c 75 65 20 32 39 20 c3 a9 e4 b8 ad f0 9f 98 80 60 9b 8e b7 01
+0120: 6a 12 09 00 00 00 00 00 00 00 40 11 80 00 00 00 00 00 00 1f 70 df 82 fe ff ff ff ff ff ff 01 7a
+0140: 12 09 00 00 00 00 00 00 00 40 11 80 00 00 00 00 00 00 21 82 01 12 09 00 00 00 00 00 00 00 40 11
+0160: 80 00 00 00 00 00 00 22 8a 01 12 09 00 00 00 00 00 00 00 40 11 80 00 00 00 00 00 00 23 92 01 12
+0180: 09 00 00 00 00 00 00 00 40 11 80 00 00 00 00 00 00 24 9a 01 12 09 00 00 00 00 00 00 00 40 11 80
+01a0: 00 00 00 00 00 00 25 a2 01 12 09 00 00 00 00 00 00 00 40 11 80 00 00 00 00 00 00 26 a8 01 ac cb
+01c0: fd ff ff ff ff ff ff 01 b0 01 b7 c3 fd ff ff ff ff ff ff 01 12 bb 02 0a 12 09 00 00 00 00 00 00
+01e0: 00 40 11 80 00 00 00 00 00 00 2a 12 12 09 00 00 00 00 00 00 00 40 11 80 00 00 00 00 00 00 2b 1a
+0200: 12 76 61 6c 75 65 20 34 34 20 c3 a9 e4 b8 ad f0 9f 98 80 20 a8 d5 92 02 28 cb e2 98 02 30 ee ef
+0220: 9e 02 38 91 fd a4 02 40 b4 8a ab 02 48 d7 97 b1 02 52 12 09 00 00 00 00 00 00 00 40 11 80 00 00
+0240: 00 00 00 00 33 5a 12 76 61 6c 75 65 20 35 32 20 c3 a9 e4 b8 ad f0 9f 98 80 60 c0 bf c3 02 6a 12
+0260: 09 00 00 00 00 00 00 00 40 11 80 00 00 00 00 00 00 36 70 dc cc fc ff ff ff ff ff ff 01 7a 12 09
+0280: 00 00 00 00 00 00 00 40 11 80 00 00 00 00 00 00 38 82 01 12 09 00 00 00 00 00 00 00 40 11 80 00
+02a0: 00 00 00 00 00 39 8a 01 12 09 00 00 00 00 00 00 00 40 11 80 00 00 00 00 00 00 3a 92 01 12 09 00
+02c0: 00 00 00 00 00 00 40 11 80 00 00 00 00 00 00 3b 9a 01 12 09 00 00 00 00 00 00 00 40 11 80 00 00
+02e0: 00 00 00 00 3c a2 01 12 09 00 00 00 00 00 00 00 40 11 80 00 00 00 00 00 00 3d a8 01 a9 95 fc ff
+0300: ff ff ff ff ff 01 b0 01 b4 8d fc ff ff ff ff ff ff 01 60 80 80 80 80 04 68 e4 de 8c 03 70 02 78
+0320: 01 80 01 8d aa a2 99 e5 13 88 01 f6 dd fb ff ff ff ff ff ff 01 92 01 07 46 65 84 a3 c2 e1 00 9a
+0340: 01 0f 0d 00 00 8f 42 15 00 00 0e c3 1d 00 00 8e 41 a2 01 0f 0d 00 00 91 42 15 00 00 10 c3 1d 00
+0360: 00 90 41 aa 01 14 0d 00 00 00 3f 15 00 00 00 3f 1d 00 00 00 3f 25 00 00 00 3f b2 01 0f 0d 00 00
+0380: 95 42 15 00 00 14 c3 1d 00 00 94 41 ba 01 0f 0d 00 00 97 42 15 00 00 16 c3 1d 00 00 96 41 c2 01
+03a0: 0f 0d 00 00 99 42 15 00 00 18 c3 1d 00 00 98 41 cd 01 4e cf fe ff d2 01 12 76 61 6c 75 65 20 37
+03c0: 38 20 c3 a9 e4 b8 ad f0 9f 98 80 da 01 12 76 61 6c 75 65 20 37 39 20 c3 a9 e4 b8 ad f0 9f 98 80
+03e0: e2 01 12 76 61 6c 75 65 20 38 30 20 c3 a9 e4 b8 ad f0 9f 98 80 e8 01 fa fe fa ff ff ff ff ff ff
+0400: 01 f0 01 53 fa 01 97 07 08 55 12 06 55 74 93 b2 d1 f0 1a 07 56 75 94 b3 d2 f1 10 20 e2 04 28 59
+0420: 30 f0 04 38 a5 ff ff ff ff ff ff ff ff 01 40 5c 48 5d 50 5e 58 5f 60 60 68 9f ff ff ff ff ff ff
+0440: ff ff 01 70 9e ff ff ff ff ff ff ff ff 01 78 63 80 01 b6 05 88 01 bd 05 90 01 c4 05 9a 01 0f 0d
+0460: 00 00 cd 42 15 00 00 4c c3 1d 00 00 cc 41 a0 01 68 a8 01 02 b0 01 10 ba 01 12 09 00 00 00 00 00
+0480: 00 00 40 11 80 00 00 00 00 00 00 6a c0 01 6c d0 01 ae a1 f9 ff ff ff ff ff ff 01 dd 01 00 00 0a
+04a0: 43 e5 01 00 40 0b 43 ed 01 00 80 0c 43 f5 01 00 c0 0d 43 fd 01 00 00 0f 43 85 02 00 40 10 43 8d
+04c0: 02 00 80 11 43 95 02 00 00 14 43 95 02 00 40 15 43 9d 02 00 80 16 43 a5 02 00 c0 17 43 ad 02 00
+04e0: 00 19 43 b0 02 01 b8 02 01 c0 02 01 c8 02 01 d2 02 12 09 00 00 00 00 00 00 00 40 11 80 00 00 00
+0500: 00 00 00 7f dd 02 00 80 20 43 e5 02 00 c0 21 43 ed 02 00 00 23 43 f0 02 02 fa 02 7e 08 01 10 01
+0520: 18 01 20 01 28 04 30 01 3a 13 76 61 6c 75 65 20 31 34 30 20 c3 a9 e4 b8 ad f0 9f 98 80 40 01 48
+0540: 01 50 a4 94 f7 ff ff ff ff ff ff 01 5a 13 76 61 6c 75 65 20 31 34 34 20 c3 a9 e4 b8 ad f0 9f 98
+0560: 80 60 01 68 01 72 13 76 61 6c 75 65 20 31 34 38 20 c3 a9 e4 b8 ad f0 9f 98 80 72 13 76 61 6c 75
+0580: 65 20 31 34 39 20 c3 a9 e4 b8 ad f0 9f 98 80 78 f1 dc f6 ff ff ff ff ff ff 01 fa 02 7e 08 01 10
+05a0: 01 18 01 20 01 28 01 30 01 3a 13 76 61 6c 75 65 20 31 35 38 20 c3 a9 e4 b8 ad f0 9f 98 80 40 01
+05c0: 48 01 50 ea 85 f6 ff ff ff ff ff ff 01 5a 13 76 61 6c 75 65 20 31 36 32 20 c3 a9 e4 b8 ad f0 9f
+05e0: 98 80 60 01 68 07 72 13 76 61 6c 75 65 20 31 36 36 20 c3 a9 e4 b8 ad f0 9f 98 80 72 13 76 61 6c
+0600: 75 65 20 31 36 37 20 c3 a9 e4 b8 ad f0 9f 98 80 78 b7 ce f5 ff ff ff ff ff ff 01 80 03 ba ff ff
+0620: ff ff ff ff ff ff 01 88 03 b9 ff ff ff ff ff ff ff ff 01 90 03 b8 ff ff ff ff ff ff ff ff 01 98
+0640: 03 e3 ae f5 ff ff ff ff ff ff 01 a0 03 ee a6 f5 ff ff ff ff ff ff 01 a8 03 f9 9e f5 ff ff ff ff
+0660: ff ff 01 b0 03 84 97 f5 ff ff ff ff ff ff 01 b8 03 8f 8f f5 ff ff ff ff ff ff 01 c2 03 a0 02 0a
+0680: 8d 01 0a 12 09 00 00 00 00 00 00 00 40 11 80 00 00 00 00 00 00 b3 12 77 0a 12 09 00 00 00 00 00
+06a0: 00 00 40 11 80 00 00 00 00 00 00 b5 15 00 00 64 43 1d 00 40 65 43 25 00 80 66 43 2d 00 c0 67 43
+06c0: 35 00 00 69 43 3a 12 09 00 00 00 00 00 00 00 40 11 80 00 00 00 00 00 00 bb 45 00 80 6b 43 4d 00
+06e0: c0 6c 43 55 00 00 6e 43 5d 00 40 6f 43 65 00 80 70 43 68 c2 01 70 c3 01 78 c4 01 80 01 c5 01 88
+0700: 01 c6 01 90 01 c7 01 98 01 c8 01 a0 01 c9 01 0a 8d 01 0a 12 09 00 00 00 00 00 00 00 40 11 80 00
+0720: 00 00 00 00 00 c9 12 77 0a 12 09 00 00 00 00 00 00 00 40 11 80 00 00 00 00 00 00 cb 15 00 80 7f
+0740: 43 1d 00 60 80 43 25 00 00 81 43 2d 00 a0 81 43 35 00 40 82 43 3a 12 09 00 00 00 00 00 00 00 40
+0760: 11 80 00 00 00 00 00 00 d1 45 00 80 83 43 4d 00 20 84 43 55 00 c0 84 43 5d 00 60 85 43 65 00 00
+0780: 86 43 68 d8 01 70 d9 01 78 da 01 80 01 db 01 88 01 dc 01 90 01 dd 01 98 01 de 01 a0 01 df 01 82
+07a0: 02 0f 0d 00 40 a1 43 15 00 00 21 c4 1d 00 00 a1 42 8a 02 14 0d 00 00 00 3f 15 00 00 00 3f 1d 00
+07c0: 00 00 3f 25 00 00 00 3f 92 02 0f 0d 00 40 a2 43 15 00 00 22 c4 1d 00 00 a2 42 98 02 f0 d9 bf 0f
+07e0: a0 02 81 ec eb ff ff ff ff ff ff 01 a8 02 b6 f4 cb 0f b0 02 97 dc eb ff ff ff ff ff ff 01 b8 02
+0800: 50 c0 02 ad cc eb ff ff ff ff ff ff 01 ca 02 12 09 00 00 00 00 00 00 00 40 11 80 00 00 00 00 00
+0820: 01 4b d2 02 12 09 00 00 00 00 00 00 00 40 11 80 00 00 00 00 00 01 4c da 02 12 09 00 00 00 00 00
+0840: 00 00 40 11 80 00 00 00 00 00 01 4d e0 02 ab d1 f6 0f e8 02 ce de fc 0f f0 02 f1 eb 82 10 f8 02
+0860: 94 f9 88 10 80 03 b7 86 8f 10 88 03 5a 92 03 0f 0d 00 40 aa 43 15 00 00 2a c4 1d 00 00 aa 42 9a
+0880: 03 14 0d 00 00 00 3f 15 00 00 00 3f 1d 00 00 00 3f 25 00 00 00 3f a0 03 80 10 aa 03 12 09 00 00
+08a0: 00 00 00 00 00 40 11 80 00 00 00 00 00 01 57 b5 03 00 40 d7 43 ba 03 1e 0a 12 09 00 00 00 00 00
+08c0: 00 00 40 11 80 00 00 00 00 00 01 5a 12 08 5b 7a 99 b8 d7 f6 15 34 ba 03 1c 0a 12 09 00 00 00 00
+08e0: 00 00 00 40 11 80 00 00 00 00 00 01 5c 12 06 5d 7c 9b ba d9 f8 c2 03 13 76 61 6c 75 65 20 33 35
+0900: 30 20 c3 a9 e4 b8 ad f0 9f 98 80 ca 03 08 5f 7e 9d bc db fa 19 38 d2 03 1d 0a 12 09 00 00 00 00
+0920: 00 00 00 40 11 80 00 00 00 00 00 01 61 12 07 62 81 a0 bf de fd 1c d2 03 1b 0a 12 09 00 00 00 00
+0940: 00 00 00 40 11 80 00 00 00 00 00 01 63 12 05 64 83 a2 c1 e0 da 03 06 65 84 a3 c2 e1 00 e2 03 12
+0960: 09 00 00 00 00 00 00 00 40 11 80 00 00 00 00 00 01 66 ed 03 00 a0 e0 43 f5 03 00 40 e1 43 fa 03
+0980: bc 01 08 8d cf e9 ff ff ff ff ff ff 01 10 01 18 a3 bf e9 ff ff ff ff ff ff 01 20 ae b7 e9 ff ff
+09a0: ff ff ff ff 01 28 b9 af e9 ff ff ff ff ff ff 01 30 c4 a7 e9 ff ff ff ff ff ff 01 3a 05 08 ae 28
+09c0: 10 03 3a 05 08 bc 28 10 03 42 0f 0d 00 c0 b9 43 15 00 80 39 c4 1d 00 80 b9 42 4a 0f 0d 00 c0 ba
+09e0: 43 15 00 80 3a c4 1d 00 80 ba 42 4a 0f 0d 00 40 bb 43 15 00 00 3b c4 1d 00 00 bb 42 52 14 0d 00
+0a00: 00 00 3f 15 00 00 00 3f 1d 00 00 00 3f 25 00 00 00 3f 5a 14 0d 00 00 00 3f 15 00 00 00 3f 1d 00
+0a20: 00 00 3f 25 00 00 00 3f 5a 14 0d 00 00 00 3f 15 00 00 00 3f 1d 00 00 00 3f 25 00 00 00 3f 80 04
+0a40: 01 12 b4 14 0a 12 09 00 00 00 00 00 00 00 40 11 80 00 00 00 00 00 01 7e 12 13 76 61 6c 75 65 20
+0a60: 33 38 33 20 c3 a9 e4 b8 ad f0 9f 98 80 1a 13 76 61 6c 75 65 20 33 38 34 20 c3 a9 e4 b8 ad f0 9f
+0a80: 98 80 20 95 91 e8 ff ff ff ff ff ff 01 20 a0 89 e8 ff ff ff ff ff ff 01 2a 12 09 00 00 00 00 00
+0aa0: 00 00 40 11 80 00 00 00 00 00 01 84 30 8c 01 3d 00 00 f4 43 45 00 a0 f4 43 4a 05 88 a7 c6 e5 04
+0ac0: 52 12 09 00 00 00 00 00 00 00 40 11 80 00 00 00 00 00 01 89 5a 85 05 08 82 fb ea 12 12 bd 02 0a
+0ae0: 12 09 00 00 00 00 00 00 00 40 11 80 00 00 00 00 00 01 8e 12 12 09 00 00 00 00 00 00 00 40 11 80
+0b00: 00 00 00 00 00 01 8f 1a 13 76 61 6c 75 65 20 34 30 30 20 c3 a9 e4 b8 ad f0 9f 98 80 20 d4 ca 8f
+0b20: 13 28 f7 d7 95 13 30 9a e5 9b 13 38 bd f2 a1 13 40 e0 ff a7 13 48 83 8d ae 13 52 12 09 00 00 00
+0b40: 00 00 00 00 40 11 80 00 00 00 00 00 01 97 5a 13 76 61 6c 75 65 20 34 30 38 20 c3 a9 e4 b8 ad f0
+0b60: 9f 98 80 60 ec b4 c0 13 6a 12 09 00 00 00 00 00 00 00 40 11 80 00 00 00 00 00 01 9a 70 a8 cb e6
+0b80: ff ff ff ff ff ff 01 7a 12 09 00 00 00 00 00 00 00 40 11 80 00 00 00 00 00 01 9c 82 01 12 09 00
+0ba0: 00 00 00 00 00 00 40 11 80 00 00 00 00 00 01 9d 8a 01 12 09 00 00 00 00 00 00 00 40 11 80 00 00
+0bc0: 00 00 00 01 9e 92 01 12 09 00 00 00 00 00 00 00 40 11 80 00 00 00 00 00 01 9f 9a 01 12 09 00 00
+0be0: 00 00 00 00 00 40 11 80 00 00 00 00 00 01 a0 a2 01 12 09 00 00 00 00 00 00 00 40 11 80 00 00 00
+0c00: 00 00 01 a1 a8 01 f5 93 e6 ff ff ff ff ff ff 01 b0 01 80 8c e6 ff ff ff ff ff ff 01 12 bd 02 0a
+0c20: 12 09 00 00 00 00 00 00 00 40 11 80 00 00 00 00 00 01 a5 12 12 09 00 00 00 00 00 00 00 40 11 80
+0c40: 00 00 00 00 00 01 a6 1a 13 76 61 6c 75 65 20 34 32 33 20 c3 a9 e4 b8 ad f0 9f 98 80 20 f9 fb 9b
+0c60: 14 28 9c 89 a2 14 30 bf 96 a8 14 38 e2 a3 ae 14 40 85 b1 b4 14 48 a8 be ba 14 52 12 09 00 00 00
+0c80: 00 00 00 00 40 11 80 00 00 00 00 00 01 ae 5a 13 76 61 6c 75 65 20 34 33 31 20 c3 a9 e4 b8 ad f0
+0ca0: 9f 98 80 60 91 e6 cc 14 6a 12 09 00 00 00 00 00 00 00 40 11 80 00 00 00 00 00 01 b1 70 a5 95 e5
+0cc0: ff ff ff ff ff ff 01 7a 12 09 00 00 00 00 00 00 00 40 11 80 00 00 00 00 00 01 b3 82 01 12 09 00
+0ce0: 00 00 00 00 00 00 40 11 80 00 00 00 00 00 01 b4 8a 01 12 09 00 00 00 00 00 00 00 40 11 80 00 00
+0d00: 00 00 00 01 b5 92 01 12 09 00 00 00 00 00 00 00 40 11 80 00 00 00 00 00 01 b6 9a 01 12 09 00 00
+0d20: 00 00 00 00 00 40 11 80 00 00 00 00 00 01 b7 a2 01 12 09 00 00 00 00 00 00 00 40 11 80 00 00 00
+0d40: 00 00 01 b8 a8 01 f2 dd e4 ff ff ff ff ff ff 01 b0 01 fd d5 e4 ff ff ff ff ff ff 01 60 80 40 68
+0d60: b5 85 96 15 70 05 78 01 80 01 ae fa 8c 86 8c 82 01 88 01 bf a6 e4 ff ff ff ff ff ff 01 92 01 06
+0d80: c1 e0 ff 1e 3d 5c 9a 01 0f 0d 00 40 e1 43 15 00 00 61 c4 1d 00 00 e1 42 a2 01 0f 0d 00 c0 e1 43
+0da0: 15 00 80 61 c4 1d 00 80 e1 42 aa 01 14 0d 00 00 00 3f 15 00 00 00 3f 1d 00 00 00 3f 25 00 00 00
+0dc0: 3f b2 01 0f 0d 00 c0 e2 43 15 00 80 62 c4 1d 00 80 e2 42 ba 01 0f 0d 00 40 e3 43 15 00 00 63 c4
+0de0: 1d 00 00 e3 42 c2 01 0f 0d 00 c0 e3 43 15 00 80 63 c4 1d 00 80 e3 42 cd 01 97 f3 f8 ff d2 01 13
+0e00: 76 61 6c 75 65 20 34 35 37 20 c3 a9 e4 b8 ad f0 9f 98 80 da 01 13 76 61 6c 75 65 20 34 35 38 20
+0e20: c3 a9 e4 b8 ad f0 9f 98 80 e2 01 13 76 61 6c 75 65 20 34 35 39 20 c3 a9 e4 b8 ad f0 9f 98 80 e8
+0e40: 01 c3 c7 e3 ff ff ff ff ff ff 01 f0 01 d4 01 fa 01 81 07 08 d6 01 12 05 d0 ef 0e 2d 4c 1a 06 d1
+0e60: f0 0f 2e 4d 6c 20 bf 19 28 da 01 30 cd 19 38 ba ff ff ff ff ff ff ff ff 01 40 dd 01 48 de 01 50
+0e80: df 01 58 e0 01 60 e1 01 68 b4 ff ff ff ff ff ff ff ff 01 70 b3 ff ff ff ff ff ff ff ff 01 78 e4
+0ea0: 01 80 01 93 1a 88 01 9a 1a 90 01 a1 1a 9a 01 0f 0d 00 c0 f0 43 15 00 80 70 c4 1d 00 80 f0 42 a0
+0ec0: 01 e9 01 a8 01 03 ba 01 12 09 00 00 00 00 00 00 00 40 11 80 00 00 00 00 00 01 e5 c0 01 ed 01 d0
+0ee0: 01 f7 e9 e1 ff ff ff ff ff ff 01 dd 01 00 f0 18 44 e5 01 00 40 19 44 ed 01 00 90 19 44 f5 01 00
+0f00: e0 19 44 fd 01 00 30 1a 44 85 02 00 80 1a 44 8d 02 00 d0 1a 44 95 02 00 70 1b 44 95 02 00 c0 1b
+0f20: 44 9d 02 00 10 1c 44 a5 02 00 60 1c 44 ad 02 00 b0 1c 44 b0 02 01 b8 02 01 c0 02 01 c8 02 01 d2
+0f40: 02 12 09 00 00 00 00 00 00 00 40 11 80 00 00 00 00 00 01 fa dd 02 00 90 1e 44 e5 02 00 e0 1e 44
+0f60: ed 02 00 30 1f 44 fa 02 7a 08 01 10 01 18 01 20 01 28 02 3a 13 76 61 6c 75 65 20 35 31 39 20 c3
+0f80: a9 e4 b8 ad f0 9f 98 80 40 01 48 01 50 ed dc df ff ff ff ff ff ff 01 5a 13 76 61 6c 75 65 20 35
+0fa0: 32 33 20 c3 a9 e4 b8 ad f0 9f 98 80 60 01 72 13 76 61 6c 75 65 20 35 32 37 20 c3 a9 e4 b8 ad f0
+0fc0: 9f 98 80 72 13 76 61 6c 75 65 20 35 32 38 20 c3 a9 e4 b8 ad f0 9f 98 80 78 ba a5 df ff ff ff ff
+0fe0: ff ff 01 fa 02 7a 08 01 10 01 18 01 20 01 3a 13 76 61 6c 75 65 20 35 33 37 20 c3 a9 e4 b8 ad f0
+1000: 9f 98 80 40 01 48 01 50 b3 ce de ff ff ff ff ff ff 01 5a 13 76 61 6c 75 65 20 35 34 31 20 c3 a9
+1020: e4 b8 ad f0 9f 98 80 60 01 68 04 72 13 76 61 6c 75 65 20 35 34 35 20 c3 a9 e4 b8 ad f0 9f 98 80
+1040: 72 13 76 61 6c 75 65 20 35 34 36 20 c3 a9 e4 b8 ad f0 9f 98 80 78 80 97 de ff ff ff ff ff ff 01
+1060: 80 03 cf ff ff ff ff ff ff ff ff 01 88 03 ce ff ff ff ff ff ff ff ff 01 90 03 cd ff ff ff ff ff
+1080: ff ff ff 01 98 03 ac f7 dd ff ff ff ff ff ff 01 a0 03 b7 ef dd ff ff ff ff ff ff 01 a8 03 c2 e7
+10a0: dd ff ff ff ff ff ff 01 b0 03 cd df dd ff ff ff ff ff ff 01 b8 03 d8 d7 dd ff ff ff ff ff ff 01
+10c0: c2 03 90 02 0a 85 01 0a 12 09 00 00 00 00 00 00 00 40 11 80 00 00 00 00 00 02 2e 12 6f 0a 12 09
+10e0: 00 00 00 00 00 00 00 40 11 80 00 00 00 00 00 02 30 15 00 70 2f 44 1d 00 c0 2f 44 25 00 10 30 44
+1100: 2d 00 60 30 44 35 00 b0 30 44 3a 12 09 00 00 00 00 00 00 00 40 11 80 00 00 00 00 00 02 36 45 00
+1120: 50 31 44 4d 00 a0 31 44 55 00 f0 31 44 5d 00 40 32 44 65 00 90 32 44 68 49 70 4a 78 4b 80 01 4c
+1140: 88 01 4d 90 01 4e 98 01 4f a0 01 50 0a 85 01 0a 12 09 00 00 00 00 00 00 00 40 11 80 00 00 00 00
+1160: 00 02 44 12 6f 0a 12 09 00 00 00 00 00 00 00 40 11 80 00 00 00 00 00 02 46 15 00 50 36 44 1d 00
+1180: a0 36 44 25 00 f0 36 44 2d 00 40 37 44 35 00 90 37 44 3a 12 09 00 00 00 00 00 00 00 40 11 80 00
+11a0: 00 00 00 00 02 4c 45 00 30 38 44 4d 00 80 38 44 55 00 d0 38 44 5d 00 20 39 44 65 00 70 39 44 68
+11c0: 5f 70 60 78 61 80 01 62 88 01 63 90 01 64 98 01 65 a0 01 66 82 02 0f 0d 00 60 2f 44 15 00 40 af
+11e0: c4 1d 00 40 2f 43 8a 02 14 0d 00 00 00 3f 15 00 00 00 3f 1d 00 00 00 3f 25 00 00 00 3f 92 02 0f
+1200: 0d 00 e0 2f 44 15 00 c0 af c4 1d 00 c0 2f 43 98 02 c1 80 c9 21 a0 02 ca b4 d4 ff ff ff ff ff ff
+1220: 01 a8 02 87 9b d5 21 b0 02 e0 a4 d4 ff ff ff ff ff ff 01 b8 02 d1 01 c0 02 f6 94 d4 ff ff ff ff
+1240: ff ff 01 ca 02 12 09 00 00 00 00 00 00 00 40 11 80 00 00 00 00 00 02 c6 d2 02 12 09 00 00 00 00
+1260: 00 00 00 40 11 80 00 00 00 00 00 02 c7 da 02 12 09 00 00 00 00 00 00 00 40 11 80 00 00 00 00 00
+1280: 02 c8 e0 02 fc f7 ff 21 e8 02 9f 85 86 22 f0 02 c2 92 8c 22 f8 02 e5 9f 92 22 80 03 88 ad 98 22
+12a0: 88 03 db 01 92 03 0f 0d 00 e0 33 44 15 00 c0 b3 c4 1d 00 c0 33 43 9a 03 14 0d 00 00 00 3f 15 00
+12c0: 00 00 3f 1d 00 00 00 3f 25 00 00 00 3f a0 03 80 80 80 40 aa 03 12 09 00 00 00 00 00 00 00 40 11
+12e0: 80 00 00 00 00 00 02 d2 b5 03 00 10 62 44 ba 03 1d 0a 12 09 00 00 00 00 00 00 00 40 11 80 00 00
+1300: 00 00 00 02 d5 12 07 d6 f5 14 33 52 71 90 ba 03 1b 0a 12 09 00 00 00 00 00 00 00 40 11 80 00 00
+1320: 00 00 00 02 d7 12 05 d8 f7 16 35 54 c2 03 13 76 61 6c 75 65 20 37 32 39 20 c3 a9 e4 b8 ad f0 9f
+1340: 98 80 ca 03 07 da f9 18 37 56 75 94 d2 03 1c 0a 12 09 00 00 00 00 00 00 00 40 11 80 00 00 00 00
+1360: 00 02 dc 12 06 dd fc 1b 3a 59 78 d2 03 1e 0a 12 09 00 00 00 00 00 00 00 40 11 80 00 00 00 00 00
+1380: 02 de 12 08 df fe 1d 3c 5b 7a 99 b8 da 03 05 e0 ff 1e 3d 5c e2 03 12 09 00 00 00 00 00 00 00 40
+13a0: 11 80 00 00 00 00 00 02 e1 ed 03 00 c0 66 44 f5 03 00 10 67 44 fa 03 bc 01 08 d6 97 d2 ff ff ff
+13c0: ff ff ff 01 10 01 18 ec 87 d2 ff ff ff ff ff ff 01 20 f7 ff d1 ff ff ff ff ff ff 01 28 82 f8 d1
+13e0: ff ff ff ff ff ff 01 30 8d f0 d1 ff ff ff ff ff ff 01 3a 05 08 e8 51 10 03 3a 05 08 f6 51 10 03
+1400: 42 0f 0d 00 a0 3b 44 15 00 80 bb c4 1d 00 80 3b 43 4a 0f 0d 00 20 3c 44 15 00 00 bc c4 1d 00 00
+1420: 3c 43 4a 0f 0d 00 60 3c 44 15 00 40 bc c4 1d 00 40 3c 43 52 14 0d 00 00 00 3f 15 00 00 00 3f 1d
+1440: 00 00 00 3f 25 00 00 00 3f 5a 14 0d 00 00 00 3f 15 00 00 00 3f 1d 00 00 00 3f 25 00 00 00 3f 5a
+1460: 14 0d 00 00 00 3f 15 00 00 00 3f 1d 00 00 00 3f 25 00 00 00 3f 80 04 02 12 c5 14 0a 12 09 00 00
+1480: 00 00 00 00 00 40 11 80 00 00 00 00 00 02 f8 12 13 76 61 6c 75 65 20 37 36 31 20 c3 a9 e4 b8 ad
+14a0: f0 9f 98 80 1a 13 76 61 6c 75 65 20 37 36 32 20 c3 a9 e4 b8 ad f0 9f 98 80 20 d3 e1 d0 ff ff ff
+14c0: ff ff ff 01 20 de d9 d0 ff ff ff ff ff ff 01 2a 12 09 00 00 00 00 00 00 00 40 11 80 00 00 00 00
+14e0: 00 02 fe 30 12 3d 00 20 70 44 45 00 70 70 44 4a 07 02 21 40 5f 7e 9d bc 52 12 09 00 00 00 00 00
+1500: 00 00 40 11 80 00 00 00 00 00 03 03 5a 85 05 08 b0 94 ee 24 12 bd 02 0a 12 09 00 00 00 00 00 00
+1520: 00 40 11 80 00 00 00 00 00 03 08 12 12 09 00 00 00 00 00 00 00 40 11 80 00 00 00 00 00 03 09 1a
+1540: 13 76 61 6c 75 65 20 37 37 38 20 c3 a9 e4 b8 ad f0 9f 98 80 20 82 e4 92 25 28 a5 f1 98 25 30 c8
+1560: fe 9e 25 38 eb 8b a5 25 40 8e 99 ab 25 48 b1 a6 b1 25 52 12 09 00 00 00 00 00 00 00 40 11 80 00
+1580: 00 00 00 00 03 11 5a 13 76 61 6c 75 65 20 37 38 36 20 c3 a9 e4 b8 ad f0 9f 98 80 60 9a ce c3 25
+15a0: 6a 12 09 00 00 00 00 00 00 00 40 11 80 00 00 00 00 00 03 14 70 e6 9b cf ff ff ff ff ff ff 01 7a
+15c0: 12 09 00 00 00 00 00 00 00 40 11 80 00 00 00 00 00 03 16 82 01 12 09 00 00 00 00 00 00 00 40 11
+15e0: 80 00 00 00 00 00 03 17 8a 01 12 09 00 00 00 00 00 00 00 40 11 80 00 00 00 00 00 03 18 92 01 12
+1600: 09 00 00 00 00 00 00 00 40 11 80 00 00 00 00 00 03 19 9a 01 12 09 00 00 00 00 00 00 00 40 11 80
+1620: 00 00 00 00 00 03 1a a2 01 12 09 00 00 00 00 00 00 00 40 11 80 00 00 00 00 00 03 1b a8 01 b3 e4
+1640: ce ff ff ff ff ff ff 01 b0 01 be dc ce ff ff ff ff ff ff 01 12 bd 02 0a 12 09 00 00 00 00 00 00
+1660: 00 40 11 80 00 00 00 00 00 03 1f 12 12 09 00 00 00 00 00 00 00 40 11 80 00 00 00 00 00 03 20 1a
+1680: 13 76 61 6c 75 65 20 38 30 31 20 c3 a9 e4 b8 ad f0 9f 98 80 20 a7 95 9f 26 28 ca a2 a5 26 30 ed
+16a0: af ab 26 38 90 bd b1 26 40 b3 ca b7 26 48 d6 d7 bd 26 52 12 09 00 00 00 00 00 00 00 40 11 80 00
+16c0: 00 00 00 00 03 28 5a 13 76 61 6c 75 65 20 38 30 39 20 c3 a9 e4 b8 ad f0 9f 98 80 60 bf ff cf 26
+16e0: 6a 12 09 00 00 00 00 00 00 00 40 11 80 00 00 00 00 00 03 2b 70 e3 e5 cd ff ff ff ff ff ff 01 7a
+1700: 12 09 00 00 00 00 00 00 00 40 11 80 00 00 00 00 00 03 2d 82 01 12 09 00 00 00 00 00 00 00 40 11
+1720: 80 00 00 00 00 00 03 2e 8a 01 12 09 00 00 00 00 00 00 00 40 11 80 00 00 00 00 00 03 2f 92 01 12
+1740: 09 00 00 00 00 00 00 00 40 11 80 00 00 00 00 00 03 30 9a 01 12 09 00 00 00 00 00 00 00 40 11 80
+1760: 00 00 00 00 00 03 31 a2 01 12 09 00 00 00 00 00 00 00 40 11 80 00 00 00 00 00 03 32 a8 01 b0 ae
+1780: cd ff ff ff ff ff ff 01 b0 01 bb a6 cd ff ff ff ff ff ff 01 60 80 80 80 80 01 68 e3 9e 99 27 70
+17a0: 07 78 01 80 01 bc 82 c8 d2 8d f0 01 88 01 fd f6 cc ff ff ff ff ff ff 01 92 01 08 3b 5a 79 98 b7
+17c0: d6 f5 14 9a 01 0f 0d 00 20 4f 44 15 00 00 cf c4 1d 00 00 4f 43 a2 01 0f 0d 00 60 4f 44 15 00 40
+17e0: cf c4 1d 00 40 4f 43 aa 01 14 0d 00 00 00 3f 15 00 00 00 3f 1d 00 00 00 3f 25 00 00 00 3f b2 01
+1800: 0f 0d 00 e0 4f 44 15 00 c0 cf c4 1d 00 c0 4f 43 ba 01 0f 0d 00 20 50 44 15 00 00 d0 c4 1d 00 00
+1820: 50 43 c2 01 0f 0d 00 60 50 44 15 00 40 d0 c4 1d 00 40 50 43 cd 01 d5 1b f3 ff d2 01 13 76 61 6c
+1840: 75 65 20 38 33 35 20 c3 a9 e4 b8 ad f0 9f 98 80 da 01 13 76 61 6c 75 65 20 38 33 36 20 c3 a9 e4
+1860: b8 ad f0 9f 98 80 e2 01 13 76 61 6c 75 65 20 38 33 37 20 c3 a9 e4 b8 ad f0 9f 98 80 e8 01 81 98
+1880: cc ff ff ff ff ff ff 01 f0 01 5a fa 01 90 07 08 5c 12 07 4a 69 88 a7 c6 e5 04 1a 08 4b 6a 89 a8
+18a0: c7 e6 05 24 20 95 2e 28 60 30 a3 2e 38 d0 ff ff ff ff ff ff ff ff 01 40 63 48 64 50 65 58 66 60
+18c0: 67 68 ca ff ff ff ff ff ff ff ff 01 70 c9 ff ff ff ff ff ff ff ff 01 78 6a 80 01 e9 2e 88 01 f0
+18e0: 2e 90 01 f7 2e 9a 01 0f 0d 00 e0 56 44 15 00 c0 d6 c4 1d 00 c0 56 43 a0 01 6f a8 01 03 b0 01 20
+1900: ba 01 12 09 00 00 00 00 00 00 00 40 11 80 00 00 00 00 00 03 5f c0 01 73 d0 01 b5 ba ca ff ff ff
+1920: ff ff ff 01 dd 01 00 88 87 44 e5 01 00 b0 87 44 ed 01 00 d8 87 44 f5 01 00 00 88 44 fd 01 00 28
+1940: 88 44 85 02 00 50 88 44 8d 02 00 78 88 44 95 02 00 c8 88 44 95 02 00 f0 88 44 9d 02 00 18 89 44
+1960: a5 02 00 40 89 44 ad 02 00 68 89 44 b0 02 01 b8 02 01 c0 02 01 c8 02 01 d2 02 12 09 00 00 00 00
+1980: 00 00 00 40 11 80 00 00 00 00 00 03 74 dd 02 00 58 8a 44 e5 02 00 80 8a 44 ed 02 00 a8 8a 44 fa
+19a0: 02 7a 08 01 10 01 18 01 20 01 3a 13 76 61 6c 75 65 20 38 39 37 20 c3 a9 e4 b8 ad f0 9f 98 80 40
+19c0: 01 48 01 50 ab ad c8 ff ff ff ff ff ff 01 5a 13 76 61 6c 75 65 20 39 30 31 20 c3 a9 e4 b8 ad f0
+19e0: 9f 98 80 60 01 68 04 72 13 76 61 6c 75 65 20 39 30 35 20 c3 a9 e4 b8 ad f0 9f 98 80 72 13 76 61
+1a00: 6c 75 65 20 39 30 36 20 c3 a9 e4 b8 ad f0 9f 98 80 78 f8 f5 c7 ff ff ff ff ff ff 01 fa 02 7c 08
+1a20: 01 10 01 18 01 20 01 28 04 3a 13 76 61 6c 75 65 20 39 31 35 20 c3 a9 e4 b8 ad f0 9f 98 80 40 01
+1a40: 48 01 50 f1 9e c7 ff ff ff ff ff ff 01 5a 13 76 61 6c 75 65 20 39 31 39 20 c3 a9 e4 b8 ad f0 9f
+1a60: 98 80 60 01 68 01 72 13 76 61 6c 75 65 20 39 32 33 20 c3 a9 e4 b8 ad f0 9f 98 80 72 13 76 61 6c
+1a80: 75 65 20 39 32 34 20 c3 a9 e4 b8 ad f0 9f 98 80 78 be e7 c6 ff ff ff ff ff ff 01 80 03 e5 ff ff
+1aa0: ff ff ff ff ff ff 01 88 03 e4 ff ff ff ff ff ff ff ff 01 90 03 e3 ff ff ff ff ff ff ff ff 01 98
+1ac0: 03 ea c7 c6 ff ff ff ff ff ff 01 a0 03 f5 bf c6 ff ff ff ff ff ff 01 a8 03 80 b8 c6 ff ff ff ff
+1ae0: ff ff 01 b0 03 8b b0 c6 ff ff ff ff ff ff 01 b8 03 96 a8 c6 ff ff ff ff ff ff 01 c2 03 a0 02 0a
+1b00: 8d 01 0a 12 09 00 00 00 00 00 00 00 40 11 80 00 00 00 00 00 03 a8 12 77 0a 12 09 00 00 00 00 00
+1b20: 00 00 40 11 80 00 00 00 00 00 03 aa 15 00 c8 92 44 1d 00 f0 92 44 25 00 18 93 44 2d 00 40 93 44
+1b40: 35 00 68 93 44 3a 12 09 00 00 00 00 00 00 00 40 11 80 00 00 00 00 00 03 b0 45 00 b8 93 44 4d 00
+1b60: e0 93 44 55 00 08 94 44 5d 00 30 94 44 65 00 58 94 44 68 c9 01 70 ca 01 78 cb 01 80 01 cc 01 88
+1b80: 01 cd 01 90 01 ce 01 98 01 cf 01 a0 01 d0 01 0a 8d 01 0a 12 09 00 00 00 00 00 00 00 40 11 80 00
+1ba0: 00 00 00 00 03 be 12 77 0a 12 09 00 00 00 00 00 00 00 40 11 80 00 00 00 00 00 03 c0 15 00 38 96
+1bc0: 44 1d 00 60 96 44 25 00 88 96 44 2d 00 b0 96 44 35 00 d8 96 44 3a 12 09 00 00 00 00 00 00 00 40
+1be0: 11 80 00 00 00 00 00 03 c6 45 00 28 97 44 4d 00 50 97 44 55 00 78 97 44 5d 00 a0 97 44 65 00 c8
+1c00: 97 44 68 df 01 70 e0 01 78 e1 01 80 01 e2 01 88 01 e3 01 90 01 e4 01 98 01 e5 01 a0 01 e6 01 82
+1c20: 02 0f 0d 00 f0 86 44 15 00 e0 06 c5 1d 00 e0 86 43 8a 02 14 0d 00 00 00 3f 15 00 00 00 3f 1d 00
+1c40: 00 00 3f 25 00 00 00 3f 92 02 0f 0d 00 30 87 44 15 00 20 07 c5 1d 00 20 87 43 98 02 ef 99 cc 33
+1c60: a0 02 88 85 bd ff ff ff ff ff ff 01 a8 02 b5 b4 d8 33 b0 02 9e f5 bc ff ff ff ff ff ff 01 b8 02
+1c80: 57 c0 02 b4 e5 bc ff ff ff ff ff ff 01 ca 02 12 09 00 00 00 00 00 00 00 40 11 80 00 00 00 00 00
+1ca0: 04 40 d2 02 12 09 00 00 00 00 00 00 00 40 11 80 00 00 00 00 00 04 41 da 02 12 09 00 00 00 00 00
+1cc0: 00 00 40 11 80 00 00 00 00 00 04 42 e0 02 aa 91 83 34 e8 02 cd 9e 89 34 f0 02 f0 ab 8f 34 f8 02
+1ce0: 93 b9 95 34 80 03 b6 c6 9b 34 88 03 61 92 03 0f 0d 00 30 89 44 15 00 20 09 c5 1d 00 20 89 43 9a
+1d00: 03 14 0d 00 00 00 3f 15 00 00 00 3f 1d 00 00 00 3f 25 00 00 00 3f a0 03 80 04 aa 03 12 09 00 00
+1d20: 00 00 00 00 00 40 11 80 00 00 00 00 00 04 4c b5 03 00 18 ac 44 ba 03 1b 0a 12 09 00 00 00 00 00
+1d40: 00 00 40 11 80 00 00 00 00 00 04 4f 12 05 50 6f 8e ad cc ba 03 1d 0a 12 09 00 00 00 00 00 00 00
+1d60: 40 11 80 00 00 00 00 00 04 51 12 07 52 71 90 af ce ed 0c c2 03 14 76 61 6c 75 65 20 31 31 30 37
+1d80: 20 c3 a9 e4 b8 ad f0 9f 98 80 ca 03 05 54 73 92 b1 d0 d2 03 1e 0a 12 09 00 00 00 00 00 00 00 40
+1da0: 11 80 00 00 00 00 00 04 56 12 08 57 76 95 b4 d3 f2 11 30 d2 03 1c 0a 12 09 00 00 00 00 00 00 00
+1dc0: 40 11 80 00 00 00 00 00 04 58 12 06 59 78 97 b6 d5 f4 da 03 07 5a 79 98 b7 d6 f5 14 e2 03 12 09
+1de0: 00 00 00 00 00 00 00 40 11 80 00 00 00 00 00 04 5b ed 03 00 70 ae 44 f5 03 00 98 ae 44 fa 03 bc
+1e00: 01 08 94 e8 ba ff ff ff ff ff ff 01 10 01 18 aa d8 ba ff ff ff ff ff ff 01 20 b5 d0 ba ff ff ff
+1e20: ff ff ff 01 28 c0 c8 ba ff ff ff ff ff ff 01 30 cb c0 ba ff ff ff ff ff ff 01 3a 05 08 94 7b 10
+1e40: 03 3a 05 08 a2 7b 10 03 42 0f 0d 00 10 8d 44 15 00 00 0d c5 1d 00 00 8d 43 4a 0f 0d 00 50 8d 44
+1e60: 15 00 40 0d c5 1d 00 40 8d 43 4a 0f 0d 00 70 8d 44 15 00 60 0d c5 1d 00 60 8d 43 52 14 0d 00 00
+1e80: 00 3f 15 00 00 00 3f 1d 00 00 00 3f 25 00 00 00 3f 5a 14 0d 00 00 00 3f 15 00 00 00 3f 1d 00 00
+1ea0: 00 3f 25 00 00 00 3f 5a 14 0d 00 00 00 3f 15 00 00 00 3f 1d 00 00 00 3f 25 00 00 00 3f 80 04 02
+1ec0: 18 01 20 01 2a 08 73 92 b1 d0 ef 0e 2d 4c 32 12 09 00 00 00 00 00 00 00 40 11 80 00 00 00 00 00
+1ee0: 04 74 3a 06 75 94 b3 d2 f1 10
+=== a truncated full message
+EXCEPTION System.IO.EndOfStreamException

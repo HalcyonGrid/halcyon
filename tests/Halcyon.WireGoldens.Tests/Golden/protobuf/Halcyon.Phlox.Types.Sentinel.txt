@@ -1,0 +1,38 @@
+Halcyon.Phlox.Types.Sentinel
+=== Null
+written byte[5]
+0000: 08 8d e0 b7 5d
+read back
+Sentinel
+  SentinalValue = Int32 195948557
+written again byte[5]
+0000: 08 8d e0 b7 5d
+=== Empty
+written byte[0]
+read back
+Sentinel
+  SentinalValue = Int32 195948557
+written again byte[5]
+0000: 08 8d e0 b7 5d
+=== Full
+written byte[11]
+0000: 08 95 f0 ff ff ff ff ff ff ff 01
+read back
+Sentinel
+  SentinalValue = Int32 -2027
+written again byte[11]
+0000: 08 95 f0 ff ff ff ff ff ff ff 01
+=== an empty message
+read
+Sentinel
+  SentinalValue = Int32 195948557
+written byte[5]
+0000: 08 8d e0 b7 5d
+=== a full message with fields 99999 of every wire type added
+read
+Sentinel
+  SentinalValue = Int32 -2027
+written byte[11]
+0000: 08 95 f0 ff ff ff ff ff ff ff 01
+=== a truncated full message
+EXCEPTION System.OverflowException

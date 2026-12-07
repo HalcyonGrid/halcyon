@@ -1,0 +1,205 @@
+Halcyon.Phlox.Serialization.SerializedScript
+=== Null
+written byte[0]
+read back
+SerializedScript
+  Version = Int32 0
+  ByteCode = null
+  ConstPool = null
+  StateEvents = null
+  NumGlobals = Int32 0
+  AssetIdPbuf1Deprecated = null
+  SerializableAssetId = Guid 00000000-0000-0000-0000-000000000000
+written again byte[0]
+=== Empty
+written byte[2]
+0000: 12 00
+read back
+SerializedScript
+  Version = Int32 0
+  ByteCode = byte[0] 
+  ConstPool = null
+  StateEvents = null
+  NumGlobals = Int32 0
+  AssetIdPbuf1Deprecated = null
+  SerializableAssetId = Guid 00000000-0000-0000-0000-000000000000
+written again byte[2]
+0000: 12 00
+=== Full
+written byte[440]
+0000: 08 95 f0 ff ff ff ff ff ff ff 01 12 08 03 22 41 60 7f 9e bd dc 1a 16 4a 14 0d 00 00 00 3f 15 00
+0020: 00 00 3f 1d 00 00 00 3f 25 00 00 00 3f 1a 16 4a 14 0d 00 00 00 3f 15 00 00 00 3f 1d 00 00 00 3f
+0040: 25 00 00 00 3f 22 a7 01 08 bd ba f8 ff ff ff ff ff ff 01 12 4c 08 de a2 f8 ff ff ff ff ff ff 01
+0060: 12 13 76 61 6c 75 65 20 31 32 36 20 c3 a9 e4 b8 ad f0 9f 98 80 18 f4 92 f8 ff ff ff ff ff ff 01
+0080: 20 ff 8a f8 ff ff ff ff ff ff 01 28 8a 83 f8 ff ff ff ff ff ff 01 30 95 fb f7 ff ff ff ff ff ff
+00a0: 01 12 4c 08 ab eb f7 ff ff ff ff ff ff 01 12 13 76 61 6c 75 65 20 31 33 33 20 c3 a9 e4 b8 ad f0
+00c0: 9f 98 80 18 c1 db f7 ff ff ff ff ff ff 01 20 cc d3 f7 ff ff ff ff ff ff 01 28 d7 cb f7 ff ff ff
+00e0: ff ff ff 01 30 e2 c3 f7 ff ff ff ff ff ff 01 22 a7 01 08 ed bb f7 ff ff ff ff ff ff 01 12 4c 08
+0100: 8e a4 f7 ff ff ff ff ff ff 01 12 13 76 61 6c 75 65 20 31 34 32 20 c3 a9 e4 b8 ad f0 9f 98 80 18
+0120: a4 94 f7 ff ff ff ff ff ff 01 20 af 8c f7 ff ff ff ff ff ff 01 28 ba 84 f7 ff ff ff ff ff ff 01
+0140: 30 c5 fc f6 ff ff ff ff ff ff 01 12 4c 08 db ec f6 ff ff ff ff ff ff 01 12 13 76 61 6c 75 65 20
+0160: 31 34 39 20 c3 a9 e4 b8 ad f0 9f 98 80 18 f1 dc f6 ff ff ff ff ff ff 01 20 fc d4 f6 ff ff ff ff
+0180: ff ff 01 28 87 cd f6 ff ff ff ff ff ff 01 30 92 c5 f6 ff ff ff ff ff ff 01 28 9d bd f6 ff ff ff
+01a0: ff ff ff 01 3a 12 09 00 00 00 00 00 00 00 40 11 80 00 00 00 00 00 00 9c
+read back
+SerializedScript
+  Version = Int32 -2027
+  ByteCode = byte[8] 032241607f9ebddc
+  ConstPool = SerializedLSLPrimitive[][2]
+    [0] = SerializedLSLPrimitive
+        ValueInt = null
+        ValueFloat = null
+        ValueVectorPbuf1Deprecated = null
+        ValueRotationPbuf1Deprecated = null
+        ValueString = null
+        ValueList = null
+        ValueFunction = null
+        ValueVector = null
+        ValueRotation = Quaternion 0.5 0.5 0.5 0.5
+    [1] = SerializedLSLPrimitive
+        ValueInt = null
+        ValueFloat = null
+        ValueVectorPbuf1Deprecated = null
+        ValueRotationPbuf1Deprecated = null
+        ValueString = null
+        ValueList = null
+        ValueFunction = null
+        ValueVector = null
+        ValueRotation = Quaternion 0.5 0.5 0.5 0.5
+  StateEvents = Dictionary`2[2]
+    [-123587] = EventInfo[][2]
+        [0] = EventInfo
+            StateId = Int32 -126626
+            EventName = "value 126 é中😀"
+            NumberOfArguments = Int32 -128652
+            NumberOfLocals = Int32 -129665
+            Address = Int32 -130678
+            EventType = Int32 -131691
+        [1] = EventInfo
+            StateId = Int32 -133717
+            EventName = "value 133 é中😀"
+            NumberOfArguments = Int32 -135743
+            NumberOfLocals = Int32 -136756
+            Address = Int32 -137769
+            EventType = Int32 -138782
+    [-139795] = EventInfo[][2]
+        [0] = EventInfo
+            StateId = Int32 -142834
+            EventName = "value 142 é中😀"
+            NumberOfArguments = Int32 -144860
+            NumberOfLocals = Int32 -145873
+            Address = Int32 -146886
+            EventType = Int32 -147899
+        [1] = EventInfo
+            StateId = Int32 -149925
+            EventName = "value 149 é中😀"
+            NumberOfArguments = Int32 -151951
+            NumberOfLocals = Int32 -152964
+            Address = Int32 -153977
+            EventType = Int32 -154990
+  NumGlobals = Int32 -156003
+  AssetIdPbuf1Deprecated = null
+  SerializableAssetId = Guid 00000000-0000-4000-8000-00000000009c
+written again byte[440]
+0000: 08 95 f0 ff ff ff ff ff ff ff 01 12 08 03 22 41 60 7f 9e bd dc 1a 16 4a 14 0d 00 00 00 3f 15 00
+0020: 00 00 3f 1d 00 00 00 3f 25 00 00 00 3f 1a 16 4a 14 0d 00 00 00 3f 15 00 00 00 3f 1d 00 00 00 3f
+0040: 25 00 00 00 3f 22 a7 01 08 bd ba f8 ff ff ff ff ff ff 01 12 4c 08 de a2 f8 ff ff ff ff ff ff 01
+0060: 12 13 76 61 6c 75 65 20 31 32 36 20 c3 a9 e4 b8 ad f0 9f 98 80 18 f4 92 f8 ff ff ff ff ff ff 01
+0080: 20 ff 8a f8 ff ff ff ff ff ff 01 28 8a 83 f8 ff ff ff ff ff ff 01 30 95 fb f7 ff ff ff ff ff ff
+00a0: 01 12 4c 08 ab eb f7 ff ff ff ff ff ff 01 12 13 76 61 6c 75 65 20 31 33 33 20 c3 a9 e4 b8 ad f0
+00c0: 9f 98 80 18 c1 db f7 ff ff ff ff ff ff 01 20 cc d3 f7 ff ff ff ff ff ff 01 28 d7 cb f7 ff ff ff
+00e0: ff ff ff 01 30 e2 c3 f7 ff ff ff ff ff ff 01 22 a7 01 08 ed bb f7 ff ff ff ff ff ff 01 12 4c 08
+0100: 8e a4 f7 ff ff ff ff ff ff 01 12 13 76 61 6c 75 65 20 31 34 32 20 c3 a9 e4 b8 ad f0 9f 98 80 18
+0120: a4 94 f7 ff ff ff ff ff ff 01 20 af 8c f7 ff ff ff ff ff ff 01 28 ba 84 f7 ff ff ff ff ff ff 01
+0140: 30 c5 fc f6 ff ff ff ff ff ff 01 12 4c 08 db ec f6 ff ff ff ff ff ff 01 12 13 76 61 6c 75 65 20
+0160: 31 34 39 20 c3 a9 e4 b8 ad f0 9f 98 80 18 f1 dc f6 ff ff ff ff ff ff 01 20 fc d4 f6 ff ff ff ff
+0180: ff ff 01 28 87 cd f6 ff ff ff ff ff ff 01 30 92 c5 f6 ff ff ff ff ff ff 01 28 9d bd f6 ff ff ff
+01a0: ff ff ff 01 3a 12 09 00 00 00 00 00 00 00 40 11 80 00 00 00 00 00 00 9c
+=== an empty message
+read
+SerializedScript
+  Version = Int32 0
+  ByteCode = null
+  ConstPool = null
+  StateEvents = null
+  NumGlobals = Int32 0
+  AssetIdPbuf1Deprecated = null
+  SerializableAssetId = Guid 00000000-0000-0000-0000-000000000000
+written byte[0]
+=== a full message with fields 99999 of every wire type added
+read
+SerializedScript
+  Version = Int32 -2027
+  ByteCode = byte[8] 032241607f9ebddc
+  ConstPool = SerializedLSLPrimitive[][2]
+    [0] = SerializedLSLPrimitive
+        ValueInt = null
+        ValueFloat = null
+        ValueVectorPbuf1Deprecated = null
+        ValueRotationPbuf1Deprecated = null
+        ValueString = null
+        ValueList = null
+        ValueFunction = null
+        ValueVector = null
+        ValueRotation = Quaternion 0.5 0.5 0.5 0.5
+    [1] = SerializedLSLPrimitive
+        ValueInt = null
+        ValueFloat = null
+        ValueVectorPbuf1Deprecated = null
+        ValueRotationPbuf1Deprecated = null
+        ValueString = null
+        ValueList = null
+        ValueFunction = null
+        ValueVector = null
+        ValueRotation = Quaternion 0.5 0.5 0.5 0.5
+  StateEvents = Dictionary`2[2]
+    [-123587] = EventInfo[][2]
+        [0] = EventInfo
+            StateId = Int32 -126626
+            EventName = "value 126 é中😀"
+            NumberOfArguments = Int32 -128652
+            NumberOfLocals = Int32 -129665
+            Address = Int32 -130678
+            EventType = Int32 -131691
+        [1] = EventInfo
+            StateId = Int32 -133717
+            EventName = "value 133 é中😀"
+            NumberOfArguments = Int32 -135743
+            NumberOfLocals = Int32 -136756
+            Address = Int32 -137769
+            EventType = Int32 -138782
+    [-139795] = EventInfo[][2]
+        [0] = EventInfo
+            StateId = Int32 -142834
+            EventName = "value 142 é中😀"
+            NumberOfArguments = Int32 -144860
+            NumberOfLocals = Int32 -145873
+            Address = Int32 -146886
+            EventType = Int32 -147899
+        [1] = EventInfo
+            StateId = Int32 -149925
+            EventName = "value 149 é中😀"
+            NumberOfArguments = Int32 -151951
+            NumberOfLocals = Int32 -152964
+            Address = Int32 -153977
+            EventType = Int32 -154990
+  NumGlobals = Int32 -156003
+  AssetIdPbuf1Deprecated = null
+  SerializableAssetId = Guid 00000000-0000-4000-8000-00000000009c
+written byte[440]
+0000: 08 95 f0 ff ff ff ff ff ff ff 01 12 08 03 22 41 60 7f 9e bd dc 1a 16 4a 14 0d 00 00 00 3f 15 00
+0020: 00 00 3f 1d 00 00 00 3f 25 00 00 00 3f 1a 16 4a 14 0d 00 00 00 3f 15 00 00 00 3f 1d 00 00 00 3f
+0040: 25 00 00 00 3f 22 a7 01 08 bd ba f8 ff ff ff ff ff ff 01 12 4c 08 de a2 f8 ff ff ff ff ff ff 01
+0060: 12 13 76 61 6c 75 65 20 31 32 36 20 c3 a9 e4 b8 ad f0 9f 98 80 18 f4 92 f8 ff ff ff ff ff ff 01
+0080: 20 ff 8a f8 ff ff ff ff ff ff 01 28 8a 83 f8 ff ff ff ff ff ff 01 30 95 fb f7 ff ff ff ff ff ff
+00a0: 01 12 4c 08 ab eb f7 ff ff ff ff ff ff 01 12 13 76 61 6c 75 65 20 31 33 33 20 c3 a9 e4 b8 ad f0
+00c0: 9f 98 80 18 c1 db f7 ff ff ff ff ff ff 01 20 cc d3 f7 ff ff ff ff ff ff 01 28 d7 cb f7 ff ff ff
+00e0: ff ff ff 01 30 e2 c3 f7 ff ff ff ff ff ff 01 22 a7 01 08 ed bb f7 ff ff ff ff ff ff 01 12 4c 08
+0100: 8e a4 f7 ff ff ff ff ff ff 01 12 13 76 61 6c 75 65 20 31 34 32 20 c3 a9 e4 b8 ad f0 9f 98 80 18
+0120: a4 94 f7 ff ff ff ff ff ff 01 20 af 8c f7 ff ff ff ff ff ff 01 28 ba 84 f7 ff ff ff ff ff ff 01
+0140: 30 c5 fc f6 ff ff ff ff ff ff 01 12 4c 08 db ec f6 ff ff ff ff ff ff 01 12 13 76 61 6c 75 65 20
+0160: 31 34 39 20 c3 a9 e4 b8 ad f0 9f 98 80 18 f1 dc f6 ff ff ff ff ff ff 01 20 fc d4 f6 ff ff ff ff
+0180: ff ff 01 28 87 cd f6 ff ff ff ff ff ff 01 30 92 c5 f6 ff ff ff ff ff ff 01 28 9d bd f6 ff ff ff
+01a0: ff ff ff 01 3a 12 09 00 00 00 00 00 00 00 40 11 80 00 00 00 00 00 00 9c
+=== a truncated full message
+EXCEPTION System.IO.EndOfStreamException

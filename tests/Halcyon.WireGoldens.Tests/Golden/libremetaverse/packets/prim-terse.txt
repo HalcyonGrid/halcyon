@@ -1,0 +1,6 @@
+datagram 1 ImprovedTerseObjectUpdate size=138 reliable=False zerocoded=True appended-acks=False
+0000: 80 00 00 00 04 00 0f 00 01 e8 03 00 02 e8 03 00 01 ff ff 03 2c 89 13 00 07 43 00 03 43 00 02 c8
+0020: 41 ff 7f ff 7f ff 7f ff 7f ff 7f ff 7f cc 8c 99 99 65 a6 b2 f6 ff 7f ff 7f ff 7f 00 02 2c 8a 13
+0040: 00 02 90 00 0d ff 7f ff 7f ff 7f ff 7f ff 7f ff 7f cc 8c 99 99 65 a6 b2 f6 ff 7f ff 7f ff 7f 00
+0060: 02 2c 8b 13 00 07 43 00 03 43 00 02 c8 41 ff 7f ff 7f ff 7f ff 7f ff 7f ff 7f cc 8c 99 99 65 a6
+0080: b2 f6 ff 7f ff 7f ff 7f 00 02

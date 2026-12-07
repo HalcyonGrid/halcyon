@@ -1,0 +1,168 @@
+Halcyon.Region.Data.Thoosa.Serialization.TaskInventoryItemSnapshot
+=== Null
+written byte[0]
+read back
+TaskInventoryItemSnapshot
+  ItemId = Guid 00000000-0000-0000-0000-000000000000
+  AssetId = Guid 00000000-0000-0000-0000-000000000000
+  Name = null
+  BasePermissions = UInt32 0
+  GroupPermissions = UInt32 0
+  EveryonePermissions = UInt32 0
+  NextOwnerPermissions = UInt32 0
+  CurrentPermissions = UInt32 0
+  CreationDate = UInt32 0
+  CreatorId = Guid 00000000-0000-0000-0000-000000000000
+  Description = null
+  Flags = UInt32 0
+  GroupId = Guid 00000000-0000-0000-0000-000000000000
+  InvType = Int32 0
+  OldItemId = Guid 00000000-0000-0000-0000-000000000000
+  LastOwnerId = Guid 00000000-0000-0000-0000-000000000000
+  OwnerId = Guid 00000000-0000-0000-0000-000000000000
+  ParentId = Guid 00000000-0000-0000-0000-000000000000
+  ParentPartId = Guid 00000000-0000-0000-0000-000000000000
+  PermsGranter = Guid 00000000-0000-0000-0000-000000000000
+  PermsMask = Int32 0
+  Type = Int32 0
+written again byte[0]
+=== Empty
+written byte[4]
+0000: 1a 00 5a 00
+read back
+TaskInventoryItemSnapshot
+  ItemId = Guid 00000000-0000-0000-0000-000000000000
+  AssetId = Guid 00000000-0000-0000-0000-000000000000
+  Name = ""
+  BasePermissions = UInt32 0
+  GroupPermissions = UInt32 0
+  EveryonePermissions = UInt32 0
+  NextOwnerPermissions = UInt32 0
+  CurrentPermissions = UInt32 0
+  CreationDate = UInt32 0
+  CreatorId = Guid 00000000-0000-0000-0000-000000000000
+  Description = ""
+  Flags = UInt32 0
+  GroupId = Guid 00000000-0000-0000-0000-000000000000
+  InvType = Int32 0
+  OldItemId = Guid 00000000-0000-0000-0000-000000000000
+  LastOwnerId = Guid 00000000-0000-0000-0000-000000000000
+  OwnerId = Guid 00000000-0000-0000-0000-000000000000
+  ParentId = Guid 00000000-0000-0000-0000-000000000000
+  ParentPartId = Guid 00000000-0000-0000-0000-000000000000
+  PermsGranter = Guid 00000000-0000-0000-0000-000000000000
+  PermsMask = Int32 0
+  Type = Int32 0
+written again byte[4]
+0000: 1a 00 5a 00
+=== Full
+written byte[307]
+0000: 0a 12 09 00 00 00 00 00 00 00 40 11 80 00 00 00 00 00 00 02 12 12 09 00 00 00 00 00 00 00 40 11
+0020: 80 00 00 00 00 00 00 03 1a 11 76 61 6c 75 65 20 34 20 c3 a9 e4 b8 ad f0 9f 98 80 20 b0 c2 1e 28
+0040: d3 cf 24 30 f6 dc 2a 38 99 ea 30 40 bc f7 36 48 df 84 3d 52 12 09 00 00 00 00 00 00 00 40 11 80
+0060: 00 00 00 00 00 00 0b 5a 12 76 61 6c 75 65 20 31 32 20 c3 a9 e4 b8 ad f0 9f 98 80 60 c8 ac 4f 6a
+0080: 12 09 00 00 00 00 00 00 00 40 11 80 00 00 00 00 00 00 0e 70 a4 89 ff ff ff ff ff ff ff 01 7a 12
+00a0: 09 00 00 00 00 00 00 00 40 11 80 00 00 00 00 00 00 10 82 01 12 09 00 00 00 00 00 00 00 40 11 80
+00c0: 00 00 00 00 00 00 11 8a 01 12 09 00 00 00 00 00 00 00 40 11 80 00 00 00 00 00 00 12 92 01 12 09
+00e0: 00 00 00 00 00 00 00 40 11 80 00 00 00 00 00 00 13 9a 01 12 09 00 00 00 00 00 00 00 40 11 80 00
+0100: 00 00 00 00 00 14 a2 01 12 09 00 00 00 00 00 00 00 40 11 80 00 00 00 00 00 00 15 a8 01 f1 d1 fe
+0120: ff ff ff ff ff ff 01 b0 01 fc c9 fe ff ff ff ff ff ff 01
+read back
+TaskInventoryItemSnapshot
+  ItemId = Guid 00000000-0000-4000-8000-000000000002
+  AssetId = Guid 00000000-0000-4000-8000-000000000003
+  Name = "value 4 é中😀"
+  BasePermissions = UInt32 500016
+  GroupPermissions = UInt32 600019
+  EveryonePermissions = UInt32 700022
+  NextOwnerPermissions = UInt32 800025
+  CurrentPermissions = UInt32 900028
+  CreationDate = UInt32 1000031
+  CreatorId = Guid 00000000-0000-4000-8000-00000000000b
+  Description = "value 12 é中😀"
+  Flags = UInt32 1300040
+  GroupId = Guid 00000000-0000-4000-8000-00000000000e
+  InvType = Int32 -15196
+  OldItemId = Guid 00000000-0000-4000-8000-000000000010
+  LastOwnerId = Guid 00000000-0000-4000-8000-000000000011
+  OwnerId = Guid 00000000-0000-4000-8000-000000000012
+  ParentId = Guid 00000000-0000-4000-8000-000000000013
+  ParentPartId = Guid 00000000-0000-4000-8000-000000000014
+  PermsGranter = Guid 00000000-0000-4000-8000-000000000015
+  PermsMask = Int32 -22287
+  Type = Int32 -23300
+written again byte[307]
+0000: 0a 12 09 00 00 00 00 00 00 00 40 11 80 00 00 00 00 00 00 02 12 12 09 00 00 00 00 00 00 00 40 11
+0020: 80 00 00 00 00 00 00 03 1a 11 76 61 6c 75 65 20 34 20 c3 a9 e4 b8 ad f0 9f 98 80 20 b0 c2 1e 28
+0040: d3 cf 24 30 f6 dc 2a 38 99 ea 30 40 bc f7 36 48 df 84 3d 52 12 09 00 00 00 00 00 00 00 40 11 80
+0060: 00 00 00 00 00 00 0b 5a 12 76 61 6c 75 65 20 31 32 20 c3 a9 e4 b8 ad f0 9f 98 80 60 c8 ac 4f 6a
+0080: 12 09 00 00 00 00 00 00 00 40 11 80 00 00 00 00 00 00 0e 70 a4 89 ff ff ff ff ff ff ff 01 7a 12
+00a0: 09 00 00 00 00 00 00 00 40 11 80 00 00 00 00 00 00 10 82 01 12 09 00 00 00 00 00 00 00 40 11 80
+00c0: 00 00 00 00 00 00 11 8a 01 12 09 00 00 00 00 00 00 00 40 11 80 00 00 00 00 00 00 12 92 01 12 09
+00e0: 00 00 00 00 00 00 00 40 11 80 00 00 00 00 00 00 13 9a 01 12 09 00 00 00 00 00 00 00 40 11 80 00
+0100: 00 00 00 00 00 14 a2 01 12 09 00 00 00 00 00 00 00 40 11 80 00 00 00 00 00 00 15 a8 01 f1 d1 fe
+0120: ff ff ff ff ff ff 01 b0 01 fc c9 fe ff ff ff ff ff ff 01
+=== an empty message
+read
+TaskInventoryItemSnapshot
+  ItemId = Guid 00000000-0000-0000-0000-000000000000
+  AssetId = Guid 00000000-0000-0000-0000-000000000000
+  Name = null
+  BasePermissions = UInt32 0
+  GroupPermissions = UInt32 0
+  EveryonePermissions = UInt32 0
+  NextOwnerPermissions = UInt32 0
+  CurrentPermissions = UInt32 0
+  CreationDate = UInt32 0
+  CreatorId = Guid 00000000-0000-0000-0000-000000000000
+  Description = null
+  Flags = UInt32 0
+  GroupId = Guid 00000000-0000-0000-0000-000000000000
+  InvType = Int32 0
+  OldItemId = Guid 00000000-0000-0000-0000-000000000000
+  LastOwnerId = Guid 00000000-0000-0000-0000-000000000000
+  OwnerId = Guid 00000000-0000-0000-0000-000000000000
+  ParentId = Guid 00000000-0000-0000-0000-000000000000
+  ParentPartId = Guid 00000000-0000-0000-0000-000000000000
+  PermsGranter = Guid 00000000-0000-0000-0000-000000000000
+  PermsMask = Int32 0
+  Type = Int32 0
+written byte[0]
+=== a full message with fields 99999 of every wire type added
+read
+TaskInventoryItemSnapshot
+  ItemId = Guid 00000000-0000-4000-8000-000000000002
+  AssetId = Guid 00000000-0000-4000-8000-000000000003
+  Name = "value 4 é中😀"
+  BasePermissions = UInt32 500016
+  GroupPermissions = UInt32 600019
+  EveryonePermissions = UInt32 700022
+  NextOwnerPermissions = UInt32 800025
+  CurrentPermissions = UInt32 900028
+  CreationDate = UInt32 1000031
+  CreatorId = Guid 00000000-0000-4000-8000-00000000000b
+  Description = "value 12 é中😀"
+  Flags = UInt32 1300040
+  GroupId = Guid 00000000-0000-4000-8000-00000000000e
+  InvType = Int32 -15196
+  OldItemId = Guid 00000000-0000-4000-8000-000000000010
+  LastOwnerId = Guid 00000000-0000-4000-8000-000000000011
+  OwnerId = Guid 00000000-0000-4000-8000-000000000012
+  ParentId = Guid 00000000-0000-4000-8000-000000000013
+  ParentPartId = Guid 00000000-0000-4000-8000-000000000014
+  PermsGranter = Guid 00000000-0000-4000-8000-000000000015
+  PermsMask = Int32 -22287
+  Type = Int32 -23300
+written byte[307]
+0000: 0a 12 09 00 00 00 00 00 00 00 40 11 80 00 00 00 00 00 00 02 12 12 09 00 00 00 00 00 00 00 40 11
+0020: 80 00 00 00 00 00 00 03 1a 11 76 61 6c 75 65 20 34 20 c3 a9 e4 b8 ad f0 9f 98 80 20 b0 c2 1e 28
+0040: d3 cf 24 30 f6 dc 2a 38 99 ea 30 40 bc f7 36 48 df 84 3d 52 12 09 00 00 00 00 00 00 00 40 11 80
+0060: 00 00 00 00 00 00 0b 5a 12 76 61 6c 75 65 20 31 32 20 c3 a9 e4 b8 ad f0 9f 98 80 60 c8 ac 4f 6a
+0080: 12 09 00 00 00 00 00 00 00 40 11 80 00 00 00 00 00 00 0e 70 a4 89 ff ff ff ff ff ff ff 01 7a 12
+00a0: 09 00 00 00 00 00 00 00 40 11 80 00 00 00 00 00 00 10 82 01 12 09 00 00 00 00 00 00 00 40 11 80
+00c0: 00 00 00 00 00 00 11 8a 01 12 09 00 00 00 00 00 00 00 40 11 80 00 00 00 00 00 00 12 92 01 12 09
+00e0: 00 00 00 00 00 00 00 40 11 80 00 00 00 00 00 00 13 9a 01 12 09 00 00 00 00 00 00 00 40 11 80 00
+0100: 00 00 00 00 00 14 a2 01 12 09 00 00 00 00 00 00 00 40 11 80 00 00 00 00 00 00 15 a8 01 f1 d1 fe
+0120: ff ff ff ff ff ff 01 b0 01 fc c9 fe ff ff ff ff ff ff 01
+=== a truncated full message
+EXCEPTION System.OverflowException

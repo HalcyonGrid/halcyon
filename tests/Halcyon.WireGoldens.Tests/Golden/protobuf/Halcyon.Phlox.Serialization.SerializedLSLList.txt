@@ -1,0 +1,89 @@
+Halcyon.Phlox.Serialization.SerializedLSLList
+=== Null
+written byte[0]
+read back
+SerializedLSLList
+  ListContents = null
+  KeyPositions = null
+written again byte[0]
+=== Empty
+written byte[0]
+read back
+SerializedLSLList
+  ListContents = null
+  KeyPositions = null
+written again byte[0]
+=== Full
+written byte[70]
+0000: 0a 16 4a 14 0d 00 00 00 3f 15 00 00 00 3f 1d 00 00 00 3f 25 00 00 00 3f 0a 16 4a 14 0d 00 00 00
+0020: 3f 15 00 00 00 3f 1d 00 00 00 3f 25 00 00 00 3f 10 9f 88 fa ff ff ff ff ff ff 01 10 aa 80 fa ff
+0040: ff ff ff ff ff 01
+read back
+SerializedLSLList
+  ListContents = List`1[2]
+    [0] = SerializedLSLPrimitive
+        ValueInt = null
+        ValueFloat = null
+        ValueVectorPbuf1Deprecated = null
+        ValueRotationPbuf1Deprecated = null
+        ValueString = null
+        ValueList = null
+        ValueFunction = null
+        ValueVector = null
+        ValueRotation = Quaternion 0.5 0.5 0.5 0.5
+    [1] = SerializedLSLPrimitive
+        ValueInt = null
+        ValueFloat = null
+        ValueVectorPbuf1Deprecated = null
+        ValueRotationPbuf1Deprecated = null
+        ValueString = null
+        ValueList = null
+        ValueFunction = null
+        ValueVector = null
+        ValueRotation = Quaternion 0.5 0.5 0.5 0.5
+  KeyPositions = List`1[2]
+    [0] = Int32 -97249
+    [1] = Int32 -98262
+written again byte[70]
+0000: 0a 16 4a 14 0d 00 00 00 3f 15 00 00 00 3f 1d 00 00 00 3f 25 00 00 00 3f 0a 16 4a 14 0d 00 00 00
+0020: 3f 15 00 00 00 3f 1d 00 00 00 3f 25 00 00 00 3f 10 9f 88 fa ff ff ff ff ff ff 01 10 aa 80 fa ff
+0040: ff ff ff ff ff 01
+=== an empty message
+read
+SerializedLSLList
+  ListContents = null
+  KeyPositions = null
+written byte[0]
+=== a full message with fields 99999 of every wire type added
+read
+SerializedLSLList
+  ListContents = List`1[2]
+    [0] = SerializedLSLPrimitive
+        ValueInt = null
+        ValueFloat = null
+        ValueVectorPbuf1Deprecated = null
+        ValueRotationPbuf1Deprecated = null
+        ValueString = null
+        ValueList = null
+        ValueFunction = null
+        ValueVector = null
+        ValueRotation = Quaternion 0.5 0.5 0.5 0.5
+    [1] = SerializedLSLPrimitive
+        ValueInt = null
+        ValueFloat = null
+        ValueVectorPbuf1Deprecated = null
+        ValueRotationPbuf1Deprecated = null
+        ValueString = null
+        ValueList = null
+        ValueFunction = null
+        ValueVector = null
+        ValueRotation = Quaternion 0.5 0.5 0.5 0.5
+  KeyPositions = List`1[2]
+    [0] = Int32 -97249
+    [1] = Int32 -98262
+written byte[70]
+0000: 0a 16 4a 14 0d 00 00 00 3f 15 00 00 00 3f 1d 00 00 00 3f 25 00 00 00 3f 0a 16 4a 14 0d 00 00 00
+0020: 3f 15 00 00 00 3f 1d 00 00 00 3f 25 00 00 00 3f 10 9f 88 fa ff ff ff ff ff ff 01 10 aa 80 fa ff
+0040: ff ff ff ff ff 01
+=== a truncated full message
+EXCEPTION System.OverflowException

@@ -1,6 +1,9 @@
 <Project Sdk="Microsoft.NET.Sdk">
 
   <!--
+    The libraries' wires, recorded too (D1 part 4: LibreMetaverse 3.3 to 3.5, protobuf-net 3.4.40 to 3.4.51): Golden/libremetaverse/ holds the packets the region builds and the viewer packets it parses, LLSD, and the types it
+    serialises; Golden/protobuf/ the bytes of every protobuf contract, null, empty and full. Recorded on LibreMetaverse 3.3.0 and protobuf-net 3.4.40.
+
     The XML-RPC wire, recorded (handoff brief 123, D1 part 3: XmlRpcCore 3.2 to 4.0, "what goes on the wire unchanged"). Golden files under Golden/ hold, byte for byte, the
     requests and answers the viewer login and every grid-internal XML-RPC method put on the wire, and what Halcyon makes of the bytes it reads. They were recorded on XmlRpcCore 3.2
     and pass unchanged on whatever library Halcyon.Framework uses: under ADR 0047 a 10.0.x process talks to a 10.1 one during a rolling upgrade, and a viewer parses the login
@@ -14,6 +17,8 @@
   <ItemGroup>
     <ProjectReference Include="../../src/Halcyon.Framework/Halcyon.Framework.csproj" />
     <ProjectReference Include="../../src/Halcyon.GridServer/Halcyon.GridServer.csproj" />
+    <!-- The libraries' goldens (D1 part 4: LibreMetaverse and protobuf-net) run the region's own code: the client view and its UDP server, the event queue's messages, Thoosa, Phlox's script state. -->
+    <ProjectReference Include="../Halcyon.Testing/Halcyon.Testing.csproj" />
   </ItemGroup>
 
   <ItemGroup>

@@ -1,0 +1,6 @@
+datagram 1 AgentMovementComplete size=95 reliable=True zerocoded=False appended-acks=False
+0000: 40 00 00 00 01 00 ff ff 00 fa 00 00 00 00 00 00 40 00 80 00 00 00 00 00 00 01 00 00 00 00 00 00
+0020: 40 00 80 00 00 00 00 00 00 02 00 80 7f 43 00 00 00 43 00 00 20 42 00 00 80 3f 00 00 00 00 00 00
+0040: 00 00 00 e8 03 00 00 e8 03 00 00 f1 53 65 0f 00 48 61 6c 63 79 6f 6e 20 67 6f 6c 64 65 6e 00
+datagram 2 EnableSimulator size=24 reliable=True zerocoded=False appended-acks=False
+0000: 40 00 00 00 02 00 ff ff 00 97 00 e9 03 00 00 e8 03 00 c0 00 02 11 23 8d

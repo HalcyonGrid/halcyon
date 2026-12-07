@@ -1,0 +1,112 @@
+type AgentSetAppearance sequence 77 end 397
+AgentSetAppearancePacket
+  AgentData = AgentDataBlock
+    AgentID = UUID 00000000-0000-4000-8000-000000000001
+    SessionID = UUID 00000000-0000-4000-8000-000000000002
+    SerialNum = UInt32 5
+    Size = Vector3 0.44999998807907104 0.6000000238418579 1.7999999523162842
+  WearableData = WearableDataBlock[][2]
+    [0] = WearableDataBlock
+        CacheID = UUID 00000000-0000-4000-8000-000000000040
+        TextureIndex = Byte 8
+    [1] = WearableDataBlock
+        CacheID = UUID 00000000-0000-4000-8000-000000000041
+        TextureIndex = Byte 9
+  ObjectData = ObjectDataBlock
+    TextureEntry = byte[262] 000000000000400080000000000001000100000000000040008000000000000101020000000000004000800000000000010208000000000000400080000000000001038100000000000000400080000000000001048480808080800000000000000040008000000000000105000000000001c08040000200ffff808100ff00ff00000000803f0100000040000000803f01000040400000000100408100ff7f0000000100c0000000018f1e000002e40845000008030000013f84808080808000ff000000000000000000000000000000000008000000000000400080000000000001100000000000000000000000000000000000810000000000000040008000000000000111
+  VisualParam = VisualParamBlock[][40]
+    [0] = VisualParamBlock
+        ParamValue = Byte 0
+    [1] = VisualParamBlock
+        ParamValue = Byte 6
+    [2] = VisualParamBlock
+        ParamValue = Byte 12
+    [3] = VisualParamBlock
+        ParamValue = Byte 18
+    [4] = VisualParamBlock
+        ParamValue = Byte 24
+    [5] = VisualParamBlock
+        ParamValue = Byte 30
+    [6] = VisualParamBlock
+        ParamValue = Byte 36
+    [7] = VisualParamBlock
+        ParamValue = Byte 42
+    [8] = VisualParamBlock
+        ParamValue = Byte 48
+    [9] = VisualParamBlock
+        ParamValue = Byte 54
+    [10] = VisualParamBlock
+        ParamValue = Byte 60
+    [11] = VisualParamBlock
+        ParamValue = Byte 66
+    [12] = VisualParamBlock
+        ParamValue = Byte 72
+    [13] = VisualParamBlock
+        ParamValue = Byte 78
+    [14] = VisualParamBlock
+        ParamValue = Byte 84
+    [15] = VisualParamBlock
+        ParamValue = Byte 90
+    [16] = VisualParamBlock
+        ParamValue = Byte 96
+    [17] = VisualParamBlock
+        ParamValue = Byte 102
+    [18] = VisualParamBlock
+        ParamValue = Byte 108
+    [19] = VisualParamBlock
+        ParamValue = Byte 114
+    [20] = VisualParamBlock
+        ParamValue = Byte 120
+    [21] = VisualParamBlock
+        ParamValue = Byte 126
+    [22] = VisualParamBlock
+        ParamValue = Byte 132
+    [23] = VisualParamBlock
+        ParamValue = Byte 138
+    [24] = VisualParamBlock
+        ParamValue = Byte 144
+    [25] = VisualParamBlock
+        ParamValue = Byte 150
+    [26] = VisualParamBlock
+        ParamValue = Byte 156
+    [27] = VisualParamBlock
+        ParamValue = Byte 162
+    [28] = VisualParamBlock
+        ParamValue = Byte 168
+    [29] = VisualParamBlock
+        ParamValue = Byte 174
+    [30] = VisualParamBlock
+        ParamValue = Byte 180
+    [31] = VisualParamBlock
+        ParamValue = Byte 186
+    [32] = VisualParamBlock
+        ParamValue = Byte 192
+    [33] = VisualParamBlock
+        ParamValue = Byte 198
+    [34] = VisualParamBlock
+        ParamValue = Byte 204
+    [35] = VisualParamBlock
+        ParamValue = Byte 210
+    [36] = VisualParamBlock
+        ParamValue = Byte 216
+    [37] = VisualParamBlock
+        ParamValue = Byte 222
+    [38] = VisualParamBlock
+        ParamValue = Byte 228
+    [39] = VisualParamBlock
+        ParamValue = Byte 234
+header: reliable=True resent=False zerocoded=True appended acks=False acks=
+written again, 398 bytes
+0000: c0 00 00 00 4d 00 ff ff 00 54 00 00 00 00 00 00 40 00 80 00 00 00 00 00 00 01 00 00 00 00 00 00
+0020: 40 00 80 00 00 00 00 00 00 02 05 00 00 00 66 66 e6 3e 9a 99 19 3f 66 66 e6 3f 02 00 00 00 00 00
+0040: 00 40 00 80 00 00 00 00 00 00 40 08 00 00 00 00 00 00 40 00 80 00 00 00 00 00 00 41 09 06 01 00
+0060: 00 00 00 00 00 40 00 80 00 00 00 00 00 01 00 01 00 00 00 00 00 00 40 00 80 00 00 00 00 00 01 01
+0080: 02 00 00 00 00 00 00 40 00 80 00 00 00 00 00 01 02 08 00 00 00 00 00 00 40 00 80 00 00 00 00 00
+00a0: 01 03 81 00 00 00 00 00 00 00 40 00 80 00 00 00 00 00 01 04 84 80 80 80 80 80 00 00 00 00 00 00
+00c0: 00 40 00 80 00 00 00 00 00 01 05 00 00 00 00 00 01 c0 80 40 00 02 00 ff ff 80 81 00 ff 00 ff 00
+00e0: 00 00 00 80 3f 01 00 00 00 40 00 00 00 80 3f 01 00 00 40 40 00 00 00 01 00 40 81 00 ff 7f 00 00
+0100: 00 01 00 c0 00 00 00 01 8f 1e 00 00 02 e4 08 45 00 00 08 03 00 00 01 3f 84 80 80 80 80 80 00 ff
+0120: 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 08 00 00 00 00 00 00 40 00 80 00 00 00 00 00
+0140: 01 10 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 81 00 00 00 00 00 00 00 40 00 80 00 00
+0160: 00 00 00 01 11 28 00 06 0c 12 18 1e 24 2a 30 36 3c 42 48 4e 54 5a 60 66 6c 72 78 7e 84 8a 90 96
+0180: 9c a2 a8 ae b4 ba c0 c6 cc d2 d8 de e4 ea

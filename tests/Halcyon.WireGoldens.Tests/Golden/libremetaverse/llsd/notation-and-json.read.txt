@@ -1,0 +1,135 @@
+=== notation: !
+OSD
+=== notation: true
+OSDBoolean
+=== notation: false
+OSDBoolean
+=== notation: i5
+OSDInteger
+=== notation: i-7
+OSDInteger
+=== notation: r3.5
+OSDReal
+=== notation: r1e3
+OSDReal
+=== notation: rnan
+EXCEPTION LibreMetaverse.StructuredData.OSDException
+=== notation: u00000000-0000-4000-8000-000000000abc
+OSDUUID
+=== notation: 'single'
+OSDString
+=== notation: "double \" quote"
+OSDString
+=== notation: s(5)"hello"
+OSDString
+=== notation: b64"AAECA/r/"
+OSDBinary
+=== notation: b16"0001ff"
+EXCEPTION LibreMetaverse.StructuredData.OSDException
+=== notation: d"2026-12-07T13:14:15.5Z"
+OSDDate
+=== notation: l"http://example.test/"
+OSDUri
+=== notation: [i1,i2,[i3]]
+OSDArray[3]
+  [0] = OSDInteger
+  [1] = OSDInteger
+  [2] = OSDArray[1]
+      [0] = OSDInteger
+=== notation: {'a':i1,'b':[!,'x'],'c':{'d':r2.5}}
+OSDMap[3]
+  [0] = KeyValuePair`2
+      Key = "a"
+      Value = OSDInteger
+  [1] = KeyValuePair`2
+      Key = "b"
+      Value = OSDArray[2]
+        [0] = OSD
+        [1] = OSDString
+  [2] = KeyValuePair`2
+      Key = "c"
+      Value = OSDMap[1]
+        [0] = KeyValuePair`2
+            Key = "d"
+            Value = OSDReal
+=== notation: [
+EXCEPTION LibreMetaverse.StructuredData.OSDException
+=== notation: {'a'}
+EXCEPTION LibreMetaverse.StructuredData.OSDException
+=== notation: x
+EXCEPTION LibreMetaverse.StructuredData.OSDException
+=== notation: 
+OSD
+=== notation: "unicode é中"
+OSDString
+=== notation: {'':i1}
+OSDMap[1]
+  [0] = KeyValuePair`2
+      Key = ""
+      Value = OSDInteger
+=== notation: [i1,]
+OSDArray[1]
+  [0] = OSDInteger
+=== notation: i99999999999
+EXCEPTION LibreMetaverse.StructuredData.OSDException
+=== json: null
+OSD
+=== json: true
+OSDBoolean
+=== json: false
+OSDBoolean
+=== json: 5
+OSDInteger
+=== json: -7
+OSDInteger
+=== json: 3.5
+OSDReal
+=== json: 1e3
+OSDReal
+=== json: "text"
+OSDString
+=== json: "\u00e9\u4e2d\ud83d\ude00"
+OSDString
+=== json: [1,2,[3]]
+OSDArray[3]
+  [0] = OSDInteger
+  [1] = OSDInteger
+  [2] = OSDArray[1]
+      [0] = OSDInteger
+=== json: {"a":1,"b":[null,"x"],"c":{"d":2.5}}
+OSDMap[3]
+  [0] = KeyValuePair`2
+      Key = "a"
+      Value = OSDInteger
+  [1] = KeyValuePair`2
+      Key = "b"
+      Value = OSDArray[2]
+        [0] = OSD
+        [1] = OSDString
+  [2] = KeyValuePair`2
+      Key = "c"
+      Value = OSDMap[1]
+        [0] = KeyValuePair`2
+            Key = "d"
+            Value = OSDReal
+=== json: [
+EXCEPTION System.Text.Json.JsonReaderException
+=== json: {"a"}
+EXCEPTION System.Text.Json.JsonReaderException
+=== json: 
+EXCEPTION System.Text.Json.JsonReaderException
+=== json: 5000000000
+OSDBinary
+=== json: {"a":1,"a":2}
+EXCEPTION System.ArgumentException
+=== json:   { "x" : [ 1 , 2 ] }  
+OSDMap[1]
+  [0] = KeyValuePair`2
+      Key = "x"
+      Value = OSDArray[2]
+        [0] = OSDInteger
+        [1] = OSDInteger
+=== json: 01
+EXCEPTION System.Text.Json.JsonReaderException
+=== json: 'single'
+EXCEPTION System.Text.Json.JsonReaderException

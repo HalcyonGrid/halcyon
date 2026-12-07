@@ -1,0 +1,544 @@
+Chattel.Stratus.StratusAsset
+  1 Id Guid
+  2 Type SByte
+  3 Local Boolean
+  4 Temporary Boolean
+  5 CreateTime DateTime
+  6 Name String
+  7 Description String
+  8 Data Byte[]
+  9 StorageFlags UInt32
+Halcyon.Framework.AgentGroupData
+  1 _GroupID Guid
+  2 GroupPowers UInt64
+  3 AcceptNotices Boolean
+Halcyon.Framework.AgentGroupDataList
+  1 GroupList List`1
+  2 ActiveGroup AgentGroupData
+Halcyon.Framework.Communications.Messages.AgentPutMessage
+  1 AgentId Guid
+  2 RegionHandle UInt64
+  3 CircuitCode UInt32
+  4 SessionId Guid
+  5 Position Vector3
+  6 Velocity Vector3
+  7 Center Vector3
+  8 Size Vector3
+  9 AtAxis Vector3
+  10 LeftAxis Vector3
+  11 UpAxis Vector3
+  12 Far Single
+  13 Aspect Single
+  14 Throttles Byte[]
+  15 LocomotionState UInt32
+  16 HeadRotation Quaternion
+  17 BodyRotation Quaternion
+  18 ControlFlags UInt32
+  19 EnergyLevel Single
+  20 GodLevel Byte
+  21 AlwaysRun Boolean
+  22 PreyAgent Guid
+  23 AgentAccess Byte
+  24 ActiveGroupID Guid
+  25 Groups PackedGroupMembership[]
+  26 Anims PackedAnimation[]
+  27 CallbackURI String
+  28 SatOnGroup Guid
+  29 SatOnPrim Guid
+  30 SatOnPrimOffset Vector3
+  31 Appearance PackedAppearance
+  32 SerializedAttachments List`1
+  33 LocomotionFlags Int32
+  34 RemoteAgents List`1
+  35 ConstantForces Vector3
+  36 ConstantForcesAreLocal Boolean
+  37 PresenceFlags UInt64
+  38 AvatarAsAPrim Boolean
+  39 AgentPrefs PackedAgentPrefs
+  40 AttachmentStoppedMilliseconds List`1
+Halcyon.Framework.Communications.Messages.FriendsListRequest
+  1 FriendListOwner Guid
+Halcyon.Framework.Communications.Messages.FriendsListResponse
+  1 FriendList List`1
+Halcyon.Framework.Communications.Messages.ObjectPostMessage
+  1 Sog Byte[]
+  2 Pos Nullable`1
+  3 NumAvatars Int32
+  4 Avatars Guid[]
+  5 SuspendedMilliseconds Nullable`1
+Halcyon.Framework.Communications.Messages.PackedAgentPrefs
+  1 Hover Double
+  2 LanguageIsPublic Boolean
+  3 Language String
+  4 AccessPrefs String
+  5 PermEveryone UInt32
+  6 PermGroup UInt32
+  7 PermNextOwner UInt32
+Halcyon.Framework.Communications.Messages.PackedAnimation
+  1 AnimID Guid
+  2 SequenceNum Int32
+  3 ObjectID Guid
+Halcyon.Framework.Communications.Messages.PackedAppearance
+  1 TextureEntry Byte[]
+  2 VisualParams Byte[]
+  3 Wearables PackedWearable[]
+  4 Serial Int32
+Halcyon.Framework.Communications.Messages.PackedGroupMembership
+  1 GroupID Guid
+  2 GroupPowers UInt64
+  3 AcceptNotices Boolean
+Halcyon.Framework.Communications.Messages.PackedWearable
+  1 ItemId Guid
+  2 AssetId Guid
+Halcyon.Framework.FriendListItem
+  1 FriendID Guid
+  2 FriendListOwnerID Guid
+  3 FriendListOwnerPerms UInt32
+  4 FriendPerms UInt32
+  5 onlinestatus Boolean
+Halcyon.Framework.Materials.GltfOverride
+  1 Face UInt32
+  2 BaseColorTexture Nullable`1
+  3 NormalTexture Nullable`1
+  4 MetallicRoughnessTexture Nullable`1
+  5 EmissiveTexture Nullable`1
+  6 BaseColor Single[]
+  7 Emissive Single[]
+  8 Metallic Nullable`1
+  9 Roughness Nullable`1
+  10 AlphaMode Nullable`1
+  11 AlphaCutoff Nullable`1
+  12 DoubleSided Nullable`1
+  13 BaseColorTransform GltfTextureTransform
+  14 NormalTransform GltfTextureTransform
+  15 MetallicRoughnessTransform GltfTextureTransform
+  16 EmissiveTransform GltfTextureTransform
+Halcyon.Framework.Materials.GltfTextureTransform
+  1 Offset Single[]
+  2 Scale Single[]
+  3 Rotation Nullable`1
+Halcyon.Framework.ProtoQuaternion
+  1 X Single
+  2 Y Single
+  3 Z Single
+  4 W Single
+Halcyon.Framework.ProtoVector3
+  1 X Single
+  2 Y Single
+  3 Z Single
+Halcyon.Framework.RemotePresenceInfo
+  1 SerializableRegionInfo SimpleRegionInfoSnapshot
+  2 CapsPath String
+Halcyon.Framework.RenderMaterial
+  1 SerializableNormalID Guid
+  2 NormalOffsetX Single
+  3 NormalOffsetY Single
+  4 NormalRepeatX Single
+  5 NormalRepeatY Single
+  6 NormalRotation Single
+  7 SerializableSpecularID Guid
+  8 SpecularOffsetX Single
+  9 SpecularOffsetY Single
+  10 SpecularRepeatX Single
+  11 SpecularRepeatY Single
+  12 SpecularRotation Single
+  13 SpecularLightColorR Byte
+  14 SpecularLightColorG Byte
+  15 SpecularLightColorB Byte
+  16 SpecularLightColorA Byte
+  17 SpecularLightExponent Byte
+  18 EnvironmentIntensity Byte
+  19 DiffuseAlphaMode Byte
+  20 AlphaMaskCutoff Byte
+Halcyon.Framework.RenderMaterials
+  1 Materials Dictionary`2
+  2 Overrides List`1
+Halcyon.Framework.SimpleRegionInfoSnapshot
+  1 HttpPort UInt32
+  2 AllowAlternatePorts Boolean
+  3 ExternalHostName String
+  4 IPEndPointAddress String
+  5 IPEndPointPort Int32
+  6 RegionLocX Nullable`1
+  7 RegionLocY Nullable`1
+  8 RemotingAddress String
+  9 RemotingPort UInt32
+  10 RegionID Guid
+  11 OutsideIP String
+  12 PublicURI String
+Halcyon.Phlox.Serialization.SerializedLSLList
+  1 ListContents List`1
+  2 KeyPositions List`1
+Halcyon.Phlox.Serialization.SerializedLSLPrimitive
+  1 ValueInt Nullable`1
+  2 ValueFloat Nullable`1
+  3 ValueVectorPbuf1Deprecated String
+  4 ValueRotationPbuf1Deprecated String
+  5 ValueString String
+  6 ValueList SerializedLSLList
+  7 ValueFunction FunctionInfo
+  8 ValueVector Nullable`1
+  9 ValueRotation Nullable`1
+Halcyon.Phlox.Serialization.SerializedPostedEvent
+  1 EventType Events required
+  2 Args SerializedLSLPrimitive[]
+  3 DetectVars DetectVariables[]
+  4 TransitionToState Int32
+Halcyon.Phlox.Serialization.SerializedRuntimeState
+  1 IP Int32 required
+  2 LSLState Int32 required
+  3 Globals SerializedLSLPrimitive[]
+  4 Operands SerializedLSLPrimitive[]
+  5 Calls SerializedStackFrame[]
+  6 TopFrame SerializedStackFrame
+  7 MemInfo MemoryInfo
+  8 EventQueue SerializedPostedEvent[]
+  9 RunState Status required
+  10 Enabled Boolean
+  11 NextWakeup DateTime
+  12 StateCapturedOn DateTime
+  13 TimerLastScheduledOn DateTime
+  14 TimerInterval Int32
+  15 RunningEvent SerializedPostedEvent
+  16 PermsGranter String
+  17 GrantedPermsMask Int32
+  18 ActiveListens Dictionary`2
+  19 StartParameter Int32
+  20 MiscAttributes Dictionary`2
+  21 TotalRuntime Single
+  22 CompilerOutputVersion Int32
+  23 StoppedAtCaptureMilliseconds Int32
+Halcyon.Phlox.Serialization.SerializedScript
+  1 Version Int32
+  2 ByteCode Byte[]
+  3 ConstPool SerializedLSLPrimitive[]
+  4 StateEvents Dictionary`2
+  5 NumGlobals Int32
+  6 AssetIdPbuf1Deprecated String
+  7 SerializableAssetId Guid
+Halcyon.Phlox.Serialization.SerializedStackFrame
+  1 FunctionInfo FunctionInfo
+  2 ReturnAddress Int32
+  3 Locals SerializedLSLPrimitive[]
+Halcyon.Phlox.Types.Sentinel
+  1 SentinalValue Int32
+Halcyon.Phlox.VM.ActiveListen
+  1 Handle Int32
+  2 Channel Int32
+  3 Name String
+  4 Key String
+  5 Message String
+Halcyon.Phlox.VM.DetectVariables
+  1 GrabPbuf1Deprecated String
+  2 Group String
+  3 Key String
+  4 LinkNumber Int32
+  5 Name String
+  6 Owner String
+  7 PosPbuf1Deprecated String
+  8 RotPbuf1Deprecated String
+  9 Type Int32
+  10 VelPbuf1Deprecated String
+  11 TouchBinormalPbuf1Deprecated String
+  12 TouchFace Int32
+  13 TouchNormalPbuf1Deprecated String
+  14 TouchPosPbuf1Deprecated String
+  15 TouchSTPbuf1Deprecated String
+  16 TouchUVPbuf1Deprecated String
+  17 Grab Vector3
+  18 Pos Vector3
+  19 Rot Quaternion
+  20 Vel Vector3
+  21 TouchBinormal Vector3
+  22 TouchNormal Vector3
+  23 TouchPos Vector3
+  24 TouchST Vector3
+  25 TouchUV Vector3
+  26 BotID String
+  27 Rezzer String
+Halcyon.Phlox.VM.EventInfo
+  1 StateId Int32
+  2 EventName String
+  3 NumberOfArguments Int32
+  4 NumberOfLocals Int32
+  5 Address Int32
+  6 EventType Int32
+Halcyon.Phlox.VM.FunctionInfo
+  1 Name String
+  2 NumberOfArguments Int32
+  3 NumberOfLocals Int32
+  4 Address Int32
+Halcyon.Phlox.VM.MemoryInfo
+  1 MemoryUsed Int32
+Halcyon.Physics.Material
+  1 MaterialPreset Int32
+  2 Density Single
+  3 StaticFriction Single
+  4 DynamicFriction Single
+  5 Restitution Single
+  6 GravityMultiplier Single
+Halcyon.Physics.Meshing.ConvexHull
+  1 _rawVerts Single[] required
+  2 Indicies Int32[] required
+Halcyon.Physics.PhysicsProperties
+  1 WantsCollisionNotification Boolean required
+  2 PassCollisions Boolean required
+  3 ForcePbuf1Deprecated String
+  4 ForceIsLocal Boolean
+  5 TorquePbuf1Deprecated String
+  6 TorqueIsLocal Boolean
+  7 Buoyancy Single
+  8 MaterialImpl Material
+  9 MoveTargetPbuf1Deprecated String
+  10 MoveTargetTau Single
+  11 RotLookTargetPbuf1Deprecated String
+  12 RotLookStrength Single
+  13 RotLookDamping Single
+  14 HoverType PIDHoverFlag
+  15 HoverHeight Single
+  16 HoverTau Single
+  17 AngularVelocityTargetPbuf1Deprecated String
+  18 VolumeDetectActive Boolean
+  19 Force Vector3
+  20 Torque Vector3
+  21 MoveTarget Vector3
+  22 RotLookTarget Quaternion
+  23 AngularVelocityTarget Vector3
+  24 VehicleProps VehicleProperties
+  25 HoverDamping Single
+  26 GrabTarget Vector3
+  27 GrabTargetTau Single
+  28 BlockGrab Boolean
+  29 Member29_deprecated Vector3
+  30 LockedAxes Vector3
+  31 BlockGrabObject Boolean
+  32 FluidOff Nullable`1
+  33 AirPressureScale Nullable`1
+  34 AirSkinFrictionScale Nullable`1
+  36 LiquidDragScale Nullable`1
+  37 RollingResistance Nullable`1
+Halcyon.Physics.Vehicle.DynamicsSimulationData
+  1 Valid_deprecated Boolean
+  2 LastRotation_deprecated Quaternion
+  3 LocalLinearVelocity Vector3
+  4 LocalAngularVelocity Vector3
+  5 LinearTargetVelocity Vector3
+  6 LinearDecayIndex Single
+  7 AngularTargetVelocity Vector3
+  8 AngularDecayIndex Single
+  9 LastAccessTOD DateTime
+  10 AngularDirection Vector3
+  11 LinearDirection Vector3
+  12 LastPosition Vector3
+  13 ShortTermPositionDelta Vector3
+  14 LastVerticalAngle Single
+  15 VerticalForceAdjust Single
+  16 TargetAngularDelta Vector3
+  17 TargetLinearDelta Vector3
+  18 Timestep Single
+  19 BankingDirection Single
+  20 BankingTargetVelocity Single
+  21 LastVerticalFrameNumber UInt32
+  22 WindDirection Vector3
+  23 WaterDirection Vector3
+Halcyon.Physics.Vehicle.VehicleProperties
+  1 Type VehicleType
+  2 Flags VehicleFlags TwosComplement
+  3 ParamsFloat Dictionary`2
+  4 ParamsRot Dictionary`2
+  5 ParamsVec Dictionary`2
+  6 Dynamics DynamicsSimulationData
+Halcyon.Region.Data.Thoosa.Serialization.CoalescedObjectSnapshot
+  1 GroupsWithPermissions Tuple`2[]
+Halcyon.Region.Data.Thoosa.Serialization.ItemPermissionBlockSnapshot
+  1 BasePermissions UInt32
+  2 NextPermissions UInt32
+  3 EveryonePermissions UInt32
+  4 GroupPermissions UInt32
+  5 CurrentPermissions UInt32
+Halcyon.Region.Data.Thoosa.Serialization.KeyframeAnimationSnapshot
+  1 CurrentAnimationPosition Int32
+  2 PingPongForwardMotion Boolean
+  3 CurrentMode Int32
+  4 CurrentCommand Int32
+  5 TimeLastTick Int32
+  6 TimeElapsed Int32
+  7 TimeList TimeSpan[]
+  8 InitialPosition Vector3
+  9 PositionList Vector3[]
+  10 InitialRotation Quaternion
+  11 RotationList Quaternion[]
+Halcyon.Region.Data.Thoosa.Serialization.MediaEntrySnapshot
+  1 AutoLoop Boolean
+  2 AutoPlay Boolean
+  3 AutoScale Boolean
+  4 AutoZoom Boolean
+  5 ControlPermissions MediaPermission
+  6 Controls MediaControls
+  7 CurrentURL String
+  8 EnableAlternativeImage Boolean
+  9 EnableWhiteList Boolean
+  10 Height Int32
+  11 HomeURL String
+  12 InteractOnFirstClick Boolean
+  13 InteractPermissions MediaPermission
+  14 WhiteList String[]
+  15 Width Int32
+Halcyon.Region.Data.Thoosa.Serialization.PrimShapeSnapshot
+  1 ProfileCurve Byte
+  2 TextureEntry Byte[]
+  3 ExtraParams Byte[]
+  4 PathBegin UInt16
+  5 PathCurve Byte
+  6 PathEnd UInt16
+  7 PathRadiusOffset SByte
+  8 PathRevolutions Byte
+  9 PathScaleX Byte
+  10 PathScaleY Byte
+  11 PathShearX Byte
+  12 PathShearY Byte
+  13 PathTwist SByte
+  14 PathTwistBegin SByte
+  15 PCode Byte
+  16 ProfileBegin UInt16
+  17 ProfileEnd UInt16
+  18 ProfileHollow UInt16
+  19 Scale Vector3
+  20 State Byte
+  21 ProfileShape ProfileShape
+  22 HollowShape HollowShape
+  23 SculptTexture Guid
+  24 SculptType Byte
+  25 SculptData Byte[]
+  26 FlexiSoftness Int32
+  27 FlexiTension Single
+  28 FlexiDrag Single
+  29 FlexiGravity Single
+  30 FlexiWind Single
+  31 FlexiForceX Single
+  32 FlexiForceY Single
+  33 FlexiForceZ Single
+  34 LightColor Single[]
+  35 LightRadius Single
+  36 LightCutoff Single
+  37 LightIntensity Single
+  38 FlexiEntry Boolean
+  39 LightEntry Boolean
+  40 SculptEntry Boolean
+  41 ProjectionEntry Boolean
+  42 ProjectionTextureId Guid
+  43 ProjectionFOV Single
+  44 ProjectionFocus Single
+  45 ProjectionAmbiance Single
+  46 PreferredPhysicsShape PhysicsShapeType
+  47 MediaList MediaEntrySnapshot[]
+  48 PathSkew SByte
+  49 PathTaperX SByte
+  50 PathTaperY SByte
+  51 VertexCount Int32
+  52 HighLODBytes Int32
+  53 MidLODBytes Int32
+  54 LowLODBytes Int32
+  55 LowestLODBytes Int32
+  56 RenderMaterials RenderMaterials
+Halcyon.Region.Data.Thoosa.Serialization.SceneObjectGroupSnapshot
+  1 RootPart SceneObjectPartSnapshot
+  2 ChildParts SceneObjectPartSnapshot[]
+  3 TaintedAttachment Boolean
+  4 TempAttachment Boolean
+  5 LinksetData Byte[]
+  6 RezzerId Nullable`1
+  7 StartString Byte[]
+Halcyon.Region.Data.Thoosa.Serialization.SceneObjectPartSnapshot
+  1 Id Guid
+  2 Name String
+  3 Description String
+  4 PayPrice Int32[]
+  5 Sound Guid
+  6 SoundFlags Byte
+  7 SoundGain Single
+  8 SoundRadius Single
+  9 SerializedPhysicsData Byte[]
+  10 CreatorId Guid
+  11 Inventory TaskInventorySnapshot
+  12 ObjectFlags PrimFlags
+  13 LocalId UInt32
+  14 Material Material
+  15 PassTouches Boolean
+  16 RegionHandle UInt64
+  17 ScriptAccessPin Int32
+  18 TextureAnimation Byte[]
+  19 GroupPosition Vector3
+  20 OffsetPosition Vector3
+  21 RotationOffset Quaternion
+  22 Velocity Vector3
+  23 AngularVelocityTarget Vector3
+  24 AngularVelocity Vector3
+  25 SerializedTextColor Int32 FixedSize
+  26 HoverText String
+  27 SitName String
+  28 TouchName String
+  29 LinkNumber Int32
+  30 ClickAction Byte
+  31 Shape PrimShapeSnapshot
+  32 Scale Vector3
+  33 SitTargetOrientation Quaternion
+  34 SitTargetPosition Vector3
+  35 ParentId UInt32
+  36 CreationDate Int32
+  37 Category UInt32
+  38 SalePrice Int32
+  39 ObjectSaleType Byte
+  40 OwnershipCost Int32
+  41 GroupId Guid
+  42 OwnerId Guid
+  43 LastOwnerId Guid
+  44 BaseMask UInt32
+  45 OwnerMask UInt32
+  46 GroupMask UInt32
+  47 EveryoneMask UInt32
+  48 NextOwnerMask UInt32
+  49 SavedAttachmentPoint Byte
+  50 SavedAttachmentPos Vector3
+  51 SavedAttachmentRot Quaternion
+  52 Flags PrimFlags
+  53 CollisionSound Guid
+  54 CollisionSoundVolume Single
+  55 SerializedScriptStates Dictionary`2
+  56 MediaUrl String
+  57 ParticleSystem Byte[]
+  58 SeralizedScriptBytecode Dictionary`2
+  59 SerializedPhysicsShapes Byte[]
+  60 FromItemId Guid
+  61 ServerWeight Single
+  62 StreamingCost Single
+  63 KeyframeAnimation KeyframeAnimationSnapshot
+  64 ServerFlags ServerPrimFlags
+Halcyon.Region.Data.Thoosa.Serialization.TaskInventoryItemSnapshot
+  1 ItemId Guid
+  2 AssetId Guid
+  3 Name String
+  4 BasePermissions UInt32
+  5 GroupPermissions UInt32
+  6 EveryonePermissions UInt32
+  7 NextOwnerPermissions UInt32
+  8 CurrentPermissions UInt32
+  9 CreationDate UInt32
+  10 CreatorId Guid
+  11 Description String
+  12 Flags UInt32
+  13 GroupId Guid
+  14 InvType Int32
+  15 OldItemId Guid
+  16 LastOwnerId Guid
+  17 OwnerId Guid
+  18 ParentId Guid
+  19 ParentPartId Guid
+  20 PermsGranter Guid
+  21 PermsMask Int32
+  22 Type Int32
+Halcyon.Region.Data.Thoosa.Serialization.TaskInventorySnapshot
+  1 Serial UInt32
+  2 Items TaskInventoryItemSnapshot[]
+Halcyon.Region.Framework.Interfaces.StoredTerrainMaterials.OverridesContract
+  1 Overrides List`1

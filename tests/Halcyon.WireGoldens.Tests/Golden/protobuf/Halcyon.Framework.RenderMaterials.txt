@@ -1,0 +1,162 @@
+Halcyon.Framework.RenderMaterials
+=== Null
+written byte[0]
+read back
+RenderMaterials
+  Materials = Dictionary`2[0]
+  Overrides = List`1[0]
+written again byte[0]
+=== Empty
+written byte[0]
+read back
+RenderMaterials
+  Materials = Dictionary`2[0]
+  Overrides = List`1[0]
+written again byte[0]
+=== Full
+written byte[762]
+0000: 0a 85 01 0a 12 09 00 00 00 00 00 00 00 40 11 80 00 00 00 00 00 00 03 12 6f 0a 12 09 00 00 00 00
+0020: 00 00 00 40 11 80 00 00 00 00 00 00 05 15 00 00 00 41 1d 00 00 14 41 25 00 00 28 41 2d 00 00 3c
+0040: 41 35 00 00 50 41 3a 12 09 00 00 00 00 00 00 00 40 11 80 00 00 00 00 00 00 0b 45 00 00 78 41 4d
+0060: 00 00 86 41 55 00 00 90 41 5d 00 00 9a 41 65 00 00 a4 41 68 12 70 13 78 14 80 01 15 88 01 16 90
+0080: 01 17 98 01 18 a0 01 19 0a 85 01 0a 12 09 00 00 00 00 00 00 00 40 11 80 00 00 00 00 00 00 19 12
+00a0: 6f 0a 12 09 00 00 00 00 00 00 00 40 11 80 00 00 00 00 00 00 1b 15 00 00 0e 42 1d 00 00 13 42 25
+00c0: 00 00 18 42 2d 00 00 1d 42 35 00 00 22 42 3a 12 09 00 00 00 00 00 00 00 40 11 80 00 00 00 00 00
+00e0: 00 21 45 00 00 2c 42 4d 00 00 31 42 55 00 00 36 42 5d 00 00 3b 42 65 00 00 40 42 68 28 70 29 78
+0100: 2a 80 01 2b 88 01 2c 90 01 2d 98 01 2e a0 01 2f 12 f2 01 08 b4 8a ab 02 12 12 09 00 00 00 00 00
+0120: 00 00 40 11 80 00 00 00 00 00 00 32 1a 12 09 00 00 00 00 00 00 00 40 11 80 00 00 00 00 00 00 33
+0140: 22 12 09 00 00 00 00 00 00 00 40 11 80 00 00 00 00 00 00 34 2a 12 09 00 00 00 00 00 00 00 40 11
+0160: 80 00 00 00 00 00 00 35 35 00 80 8a 42 35 00 00 8d 42 3d 00 00 92 42 3d 00 80 94 42 45 00 00 97
+0180: 42 4d 00 80 99 42 50 a9 95 fc ff ff ff ff ff ff 01 5d 00 80 9e 42 60 01 6a 19 0d 00 80 a8 42 0d
+01a0: 00 00 ab 42 15 00 00 b0 42 15 00 80 b2 42 1d 00 00 b5 42 72 19 0d 00 80 bc 42 0d 00 00 bf 42 15
+01c0: 00 00 c4 42 15 00 80 c6 42 1d 00 00 c9 42 7a 19 0d 00 80 d0 42 0d 00 00 d3 42 15 00 00 d8 42 15
+01e0: 00 80 da 42 1d 00 00 dd 42 82 01 19 0d 00 80 e4 42 0d 00 00 e7 42 15 00 00 ec 42 15 00 80 ee 42
+0200: 1d 00 00 f1 42 12 f2 01 08 e7 94 d6 04 12 12 09 00 00 00 00 00 00 00 40 11 80 00 00 00 00 00 00
+0220: 63 1a 12 09 00 00 00 00 00 00 00 40 11 80 00 00 00 00 00 00 64 22 12 09 00 00 00 00 00 00 00 40
+0240: 11 80 00 00 00 00 00 00 65 2a 12 09 00 00 00 00 00 00 00 40 11 80 00 00 00 00 00 00 66 35 00 80
+0260: 02 43 35 00 c0 03 43 3d 00 40 06 43 3d 00 80 07 43 45 00 c0 08 43 4d 00 00 0a 43 50 c4 91 f9 ff
+0280: ff ff ff ff ff 01 5d 00 80 0c 43 60 01 6a 19 0d 00 80 11 43 0d 00 c0 12 43 15 00 40 15 43 15 00
+02a0: 80 16 43 1d 00 c0 17 43 72 19 0d 00 80 1b 43 0d 00 c0 1c 43 15 00 40 1f 43 15 00 80 20 43 1d 00
+02c0: c0 21 43 7a 19 0d 00 80 25 43 0d 00 c0 26 43 15 00 40 29 43 15 00 80 2a 43 1d 00 c0 2b 43 82 01
+02e0: 19 0d 00 80 2f 43 0d 00 c0 30 43 15 00 40 33 43 15 00 80 34 43 1d 00 c0 35 43
+read back
+RenderMaterials
+  Materials = Dictionary`2[2]
+    [00000000-0000-4000-8000-000000000003] = RenderMaterial
+        SerializableNormalID = Guid 00000000-0000-4000-8000-000000000005
+        NormalOffsetX = float 8
+        NormalOffsetY = float 9.25
+        NormalRepeatX = float 10.5
+        NormalRepeatY = float 11.75
+        NormalRotation = float 13
+        SerializableSpecularID = Guid 00000000-0000-4000-8000-00000000000b
+        SpecularOffsetX = float 15.5
+        SpecularOffsetY = float 16.75
+        SpecularRepeatX = float 18
+        SpecularRepeatY = float 19.25
+        SpecularRotation = float 20.5
+        SpecularLightColorR = Byte 18
+        SpecularLightColorG = Byte 19
+        SpecularLightColorB = Byte 20
+        SpecularLightColorA = Byte 21
+        SpecularLightExponent = Byte 22
+        EnvironmentIntensity = Byte 23
+        DiffuseAlphaMode = Byte 24
+        AlphaMaskCutoff = Byte 25
+    [00000000-0000-4000-8000-000000000019] = RenderMaterial
+        SerializableNormalID = Guid 00000000-0000-4000-8000-00000000001b
+        NormalOffsetX = float 35.5
+        NormalOffsetY = float 36.75
+        NormalRepeatX = float 38
+        NormalRepeatY = float 39.25
+        NormalRotation = float 40.5
+        SerializableSpecularID = Guid 00000000-0000-4000-8000-000000000021
+        SpecularOffsetX = float 43
+        SpecularOffsetY = float 44.25
+        SpecularRepeatX = float 45.5
+        SpecularRepeatY = float 46.75
+        SpecularRotation = float 48
+        SpecularLightColorR = Byte 40
+        SpecularLightColorG = Byte 41
+        SpecularLightColorB = Byte 42
+        SpecularLightColorA = Byte 43
+        SpecularLightExponent = Byte 44
+        EnvironmentIntensity = Byte 45
+        DiffuseAlphaMode = Byte 46
+        AlphaMaskCutoff = Byte 47
+  Overrides = List`1[0]
+written again byte[272]
+0000: 0a 85 01 0a 12 09 00 00 00 00 00 00 00 40 11 80 00 00 00 00 00 00 03 12 6f 0a 12 09 00 00 00 00
+0020: 00 00 00 40 11 80 00 00 00 00 00 00 05 15 00 00 00 41 1d 00 00 14 41 25 00 00 28 41 2d 00 00 3c
+0040: 41 35 00 00 50 41 3a 12 09 00 00 00 00 00 00 00 40 11 80 00 00 00 00 00 00 0b 45 00 00 78 41 4d
+0060: 00 00 86 41 55 00 00 90 41 5d 00 00 9a 41 65 00 00 a4 41 68 12 70 13 78 14 80 01 15 88 01 16 90
+0080: 01 17 98 01 18 a0 01 19 0a 85 01 0a 12 09 00 00 00 00 00 00 00 40 11 80 00 00 00 00 00 00 19 12
+00a0: 6f 0a 12 09 00 00 00 00 00 00 00 40 11 80 00 00 00 00 00 00 1b 15 00 00 0e 42 1d 00 00 13 42 25
+00c0: 00 00 18 42 2d 00 00 1d 42 35 00 00 22 42 3a 12 09 00 00 00 00 00 00 00 40 11 80 00 00 00 00 00
+00e0: 00 21 45 00 00 2c 42 4d 00 00 31 42 55 00 00 36 42 5d 00 00 3b 42 65 00 00 40 42 68 28 70 29 78
+0100: 2a 80 01 2b 88 01 2c 90 01 2d 98 01 2e a0 01 2f
+=== an empty message
+read
+RenderMaterials
+  Materials = Dictionary`2[0]
+  Overrides = List`1[0]
+written byte[0]
+=== a full message with fields 99999 of every wire type added
+read
+RenderMaterials
+  Materials = Dictionary`2[2]
+    [00000000-0000-4000-8000-000000000003] = RenderMaterial
+        SerializableNormalID = Guid 00000000-0000-4000-8000-000000000005
+        NormalOffsetX = float 8
+        NormalOffsetY = float 9.25
+        NormalRepeatX = float 10.5
+        NormalRepeatY = float 11.75
+        NormalRotation = float 13
+        SerializableSpecularID = Guid 00000000-0000-4000-8000-00000000000b
+        SpecularOffsetX = float 15.5
+        SpecularOffsetY = float 16.75
+        SpecularRepeatX = float 18
+        SpecularRepeatY = float 19.25
+        SpecularRotation = float 20.5
+        SpecularLightColorR = Byte 18
+        SpecularLightColorG = Byte 19
+        SpecularLightColorB = Byte 20
+        SpecularLightColorA = Byte 21
+        SpecularLightExponent = Byte 22
+        EnvironmentIntensity = Byte 23
+        DiffuseAlphaMode = Byte 24
+        AlphaMaskCutoff = Byte 25
+    [00000000-0000-4000-8000-000000000019] = RenderMaterial
+        SerializableNormalID = Guid 00000000-0000-4000-8000-00000000001b
+        NormalOffsetX = float 35.5
+        NormalOffsetY = float 36.75
+        NormalRepeatX = float 38
+        NormalRepeatY = float 39.25
+        NormalRotation = float 40.5
+        SerializableSpecularID = Guid 00000000-0000-4000-8000-000000000021
+        SpecularOffsetX = float 43
+        SpecularOffsetY = float 44.25
+        SpecularRepeatX = float 45.5
+        SpecularRepeatY = float 46.75
+        SpecularRotation = float 48
+        SpecularLightColorR = Byte 40
+        SpecularLightColorG = Byte 41
+        SpecularLightColorB = Byte 42
+        SpecularLightColorA = Byte 43
+        SpecularLightExponent = Byte 44
+        EnvironmentIntensity = Byte 45
+        DiffuseAlphaMode = Byte 46
+        AlphaMaskCutoff = Byte 47
+  Overrides = List`1[0]
+written byte[272]
+0000: 0a 85 01 0a 12 09 00 00 00 00 00 00 00 40 11 80 00 00 00 00 00 00 03 12 6f 0a 12 09 00 00 00 00
+0020: 00 00 00 40 11 80 00 00 00 00 00 00 05 15 00 00 00 41 1d 00 00 14 41 25 00 00 28 41 2d 00 00 3c
+0040: 41 35 00 00 50 41 3a 12 09 00 00 00 00 00 00 00 40 11 80 00 00 00 00 00 00 0b 45 00 00 78 41 4d
+0060: 00 00 86 41 55 00 00 90 41 5d 00 00 9a 41 65 00 00 a4 41 68 12 70 13 78 14 80 01 15 88 01 16 90
+0080: 01 17 98 01 18 a0 01 19 0a 85 01 0a 12 09 00 00 00 00 00 00 00 40 11 80 00 00 00 00 00 00 19 12
+00a0: 6f 0a 12 09 00 00 00 00 00 00 00 40 11 80 00 00 00 00 00 00 1b 15 00 00 0e 42 1d 00 00 13 42 25
+00c0: 00 00 18 42 2d 00 00 1d 42 35 00 00 22 42 3a 12 09 00 00 00 00 00 00 00 40 11 80 00 00 00 00 00
+00e0: 00 21 45 00 00 2c 42 4d 00 00 31 42 55 00 00 36 42 5d 00 00 3b 42 65 00 00 40 42 68 28 70 29 78
+0100: 2a 80 01 2b 88 01 2c 90 01 2d 98 01 2e a0 01 2f
+=== a truncated full message
+EXCEPTION System.IO.EndOfStreamException

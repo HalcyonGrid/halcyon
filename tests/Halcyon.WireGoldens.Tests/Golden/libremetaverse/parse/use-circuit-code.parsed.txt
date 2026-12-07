@@ -1,0 +1,9 @@
+type UseCircuitCode sequence 77 end 45
+UseCircuitCodePacket
+  CircuitCode = CircuitCodeBlock
+    Code = UInt32 123456
+    SessionID = UUID 00000000-0000-4000-8000-000000000002
+header: reliable=True resent=False zerocoded=False appended acks=False acks=
+written again, 46 bytes
+0000: 40 00 00 00 4d 00 ff ff 00 03 40 e2 01 00 00 00 00 00 00 00 40 00 80 00 00 00 00 00 00 02 00 00
+0020: 00 00 00 00 40 00 80 00 00 00 00 00 00 01

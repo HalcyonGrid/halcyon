@@ -1,0 +1,49 @@
+Halcyon.Framework.ProtoQuaternion
+=== Null
+written byte[0]
+read back
+ProtoQuaternion
+  X = float 0
+  Y = float 0
+  Z = float 0
+  W = float 0
+written again byte[0]
+=== Empty
+written byte[0]
+read back
+ProtoQuaternion
+  X = float 0
+  Y = float 0
+  Z = float 0
+  W = float 0
+written again byte[0]
+=== Full
+written byte[20]
+0000: 0d 00 00 40 40 15 00 00 88 40 1d 00 00 b0 40 25 00 00 d8 40
+read back
+ProtoQuaternion
+  X = float 3
+  Y = float 4.25
+  Z = float 5.5
+  W = float 6.75
+written again byte[20]
+0000: 0d 00 00 40 40 15 00 00 88 40 1d 00 00 b0 40 25 00 00 d8 40
+=== an empty message
+read
+ProtoQuaternion
+  X = float 0
+  Y = float 0
+  Z = float 0
+  W = float 0
+written byte[0]
+=== a full message with fields 99999 of every wire type added
+read
+ProtoQuaternion
+  X = float 3
+  Y = float 4.25
+  Z = float 5.5
+  W = float 6.75
+written byte[20]
+0000: 0d 00 00 40 40 15 00 00 88 40 1d 00 00 b0 40 25 00 00 d8 40
+=== a truncated full message
+EXCEPTION System.IO.EndOfStreamException

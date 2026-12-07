@@ -1,0 +1,112 @@
+=== 0: <llsd><undef/></llsd>
+OSD
+=== 1: <llsd><map><key>a</key><integer>5</integer><key>b</key><integer/><key>c</key><string/><key>d</key><real/><key>e</key><uuid/><key>f</key><date/><key>g</key><binary/><key>h</key><uri/><key>i</key><boolean/></map></llsd>
+OSDMap[9]
+  [0] = KeyValuePair`2
+      Key = "a"
+      Value = OSDInteger
+  [1] = KeyValuePair`2
+      Key = "b"
+      Value = OSDInteger
+  [2] = KeyValuePair`2
+      Key = "c"
+      Value = OSDString
+  [3] = KeyValuePair`2
+      Key = "d"
+      Value = OSDReal
+  [4] = KeyValuePair`2
+      Key = "e"
+      Value = OSDUUID
+  [5] = KeyValuePair`2
+      Key = "f"
+      Value = OSDDate
+  [6] = KeyValuePair`2
+      Key = "g"
+      Value = OSDBinary
+  [7] = KeyValuePair`2
+      Key = "h"
+      Value = OSDUri
+  [8] = KeyValuePair`2
+      Key = "i"
+      Value = OSDBoolean
+=== 2: <llsd><array><boolean>true</boolean><boolean>1</boolean><boolean>false</boolean><boolean>0</boolean><boolean>TRUE</boolean><boolean>yes</boolean></array></llsd>
+OSDArray[6]
+  [0] = OSDBoolean
+  [1] = OSDBoolean
+  [2] = OSDBoolean
+  [3] = OSDBoolean
+  [4] = OSDBoolean
+  [5] = OSDBoolean
+=== 3: <llsd><array><real>nan</real><real>NaN</real><real>inf</real><real>-inf</real><real>1e3</real><real>1,5</real><real> 2.5 </real><real>abc</real></array></llsd>
+OSDArray[8]
+  [0] = OSDReal
+  [1] = OSDReal
+  [2] = OSDReal
+  [3] = OSDReal
+  [4] = OSDReal
+  [5] = OSDReal
+  [6] = OSDReal
+  [7] = OSDReal
+=== 4: <llsd><array><integer>2147483648</integer><integer>-2147483649</integer><integer>1.9</integer><integer> 7 </integer><integer>0x10</integer><integer>abc</integer></array></llsd>
+OSDArray[6]
+  [0] = OSDInteger
+  [1] = OSDInteger
+  [2] = OSDInteger
+  [3] = OSDInteger
+  [4] = OSDInteger
+  [5] = OSDInteger
+=== 5: <llsd><array><date>2026-12-07T13:14:15.5Z</date><date>2026-12-07T13:14:15</date><date>2026-12-07</date><date>garbage</date><date>1970-01-01T00:00:00Z</date></array></llsd>
+OSDArray[5]
+  [0] = OSDDate
+  [1] = OSDDate
+  [2] = OSDDate
+  [3] = OSDDate
+  [4] = OSDDate
+=== 6: <llsd><array><uuid>00000000-0000-4000-8000-000000000abc</uuid><uuid>not-a-uuid</uuid><uuid>{00000000-0000-4000-8000-000000000abc}</uuid></array></llsd>
+OSDArray[3]
+  [0] = OSDUUID
+  [1] = OSDUUID
+  [2] = OSDUUID
+=== 7: <llsd><array><binary encoding="base64">AAECA/r/</binary><binary>AAECA/r/</binary><binary encoding="base64">!!!</binary><binary encoding="base16">0001</binary></array></llsd>
+EXCEPTION LibreMetaverse.StructuredData.OSDException
+=== 8: <llsd><string>entity &amp; &lt; &gt; &quot; &#233; &#x4e2d; &#x1F600;</string></llsd>
+OSDString
+=== 9: <llsd><string><![CDATA[<raw> & text]]></string></llsd>
+OSDString
+=== 10: <llsd><map><key>dup</key><integer>1</integer><key>dup</key><integer>2</integer></map></llsd>
+OSDMap[1]
+  [0] = KeyValuePair`2
+      Key = "dup"
+      Value = OSDInteger
+=== 11: <llsd><map><key/><integer>1</integer></map></llsd>
+EXCEPTION LibreMetaverse.StructuredData.OSDException
+=== 12: <llsd><array><integer>1</integer><unknown>x</unknown></array></llsd>
+EXCEPTION LibreMetaverse.StructuredData.OSDException
+=== 13: <?xml version="1.0" encoding="UTF-8"?>\n<llsd>\n  <map>\n    <key>x</key>\n    <integer> 3 </integer>\n  </map>\n</llsd>\n
+OSDMap[1]
+  [0] = KeyValuePair`2
+      Key = "x"
+      Value = OSDInteger
+=== 14: ﻿<llsd><integer>1</integer></llsd>
+OSDInteger
+=== 15: <llsd/>
+OSD
+=== 16: <llsd></llsd>
+EXCEPTION LibreMetaverse.StructuredData.OSDException
+=== 17: <notllsd><integer>1</integer></notllsd>
+EXCEPTION LibreMetaverse.StructuredData.OSDException
+=== 18: not xml at all
+OSD
+=== 19: 
+OSD
+=== 20: <llsd><map><key>a</key><map><key>b</key><array><integer>1</integer></array></map></map></llsd>
+OSDMap[1]
+  [0] = KeyValuePair`2
+      Key = "a"
+      Value = OSDMap[1]
+        [0] = KeyValuePair`2
+            Key = "b"
+            Value = OSDArray[1]
+              [0] = OSDInteger
+=== 21: <!DOCTYPE llsd [<!ENTITY x "boom">]><llsd><string>&x;</string></llsd>
+OSD

@@ -1,3 +1,25 @@
+# Wire goldens
+
+Two sets of recorded bytes. **XML-RPC** (below the line): what `Halcyon.Framework`'s `XmlRpcWire` puts on the wire (handoff brief 123, D1 part 3: XmlRpcCore 3.2 to 4.0). **LibreMetaverse and protobuf-net** (D1 part 4: LibreMetaverse 3.3.0 to 3.5.0 and protobuf-net 3.4.40 to 3.4.51), described next. Under ADR 0047 a 10.0.x process talks to a 10.1 one during a rolling upgrade, a viewer parses what the region sends it, and stored objects and script state are read by the next release, so a library that sits under any of them must change no byte. Each set was recorded on the library it was written for (the commits before the upgrade) and passes unchanged on whatever library the code uses now.
+
+To record again, on purpose only: `HALCYON_GOLDEN_RECORD=1 dotnet test tests/Halcyon.WireGoldens.Tests`, then read `git diff` of this directory. A change in a recorded file is a change on the wire.
+
+## LibreMetaverse and protobuf-net
+
+| Directory | What it holds | Test |
+| --- | --- | --- |
+| `libremetaverse/packets/` | What the region sends a viewer, as the datagrams the viewer receives: `LLClientView`'s own `Send...` methods (chat, instant message, generic and streaming messages, teleport, crossing's `EnableSimulator` and `AgentMovementComplete`, kill, coarse locations, money balance, animations, avatar appearance, avatar full and terse updates, prim full updates with flexible, light, projection, sculpt, extended mesh and PBR extra parameters and a texture entry of five faces, prim terse updates, terrain layers) run on a view built without a socket (`PacketTap`) and sent through the real `LLUDPServer` (the library's `ToBytes`, the zero-coding, the sequence number) onto a loopback socket. The time of a move is zeroed in the one packet that carries it. Not recorded: `RegionHandshake` (it carries a random cache id). | `OutgoingPacketGoldenTests` |
+| `libremetaverse/parse/` | What a viewer sends and what the library's parser makes of it: `.input.hex` is the bytes (agent update, with and without appended acknowledgements, object add, chat, instant message, appearance, texture entry, extra parameters, circuit code, throttle, acks), `.parsed.txt` the parse field by field, the header, and the packet written again. | `ViewerPacketGoldenTests` |
+| `libremetaverse/llsd/` | Every LLSD value type in XML, binary, notation and JSON (the whole tree and each member alone, so one that a format refuses is one line), and read back; documents a viewer or a script sends (XML, notation, JSON, binary: empty and odd values, bad numbers, entities, a DTD); the event queue messages `EventQueueHelper` builds, as the event queue serialises them; the Linden messages the region reads and writes (parcel properties, object media). | `LlsdGoldenTests` |
+| `libremetaverse/types/` | The value types the region serialises through the library: UUID, Vector3, Quaternion, Color4, the number conversions, the zero-coding, the texture entry (many faces, read back, written again), texture animation, particle system, the flexible, light, light image and sculpt blocks and the extra parameters. | `TypeGoldenTests` |
+| `protobuf/` | Every protobuf contract in the code base (`_contracts.txt`: field numbers, names, types and formats of all of them): the object with null references, with every reference empty and with every member set (values made by `Filler`, the same every run), each written, read back and written again; an empty message; a full message with unknown fields of every wire type added; a truncated one. Every contract is written again after `CompileInPlace`, and the bytes must equal the first. | `ProtobufGoldenTests` |
+
+Object text (`ObjectDump`) writes floats as round-trip text, bytes as hex and members in declaration order. A value that cannot be the same twice (a clock, a random id) is not recorded: the tests set it to a constant.
+
+A contract added or a field added to one changes `_contracts.txt` and the contract's own file: record again, and read the diff (the change is the new field and nothing else).
+
+---
+
 # XML-RPC wire goldens
 
 What `Halcyon.Framework`'s `XmlRpcWire` puts on the wire and what it makes of the bytes it reads, recorded byte for byte (handoff brief 123, D1 part 3: XmlRpcCore 3.2 to 4.0). Under ADR 0047 a 10.0.x process talks to a 10.1 one during a rolling upgrade, and a viewer parses the login answer strictly, so the library under `XmlRpcWire` must change nothing on the wire. The files were recorded on XmlRpcCore 3.2.0.2 (commits before the upgrade) and pass unchanged on whatever library `Halcyon.Framework` uses, except for the differences listed at the end.

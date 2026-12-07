@@ -1,0 +1,177 @@
+particle system, extended byte[98]
+0000: 44 00 00 00 07 00 00 00 03 01 00 00 08 00 0a 00 01 10 30 40 00 00 02 80 00 80 01 06 0c 80 19 80
+0020: 26 80 00 80 00 80 c0 7f 00 00 00 00 00 00 40 00 80 00 00 00 00 00 03 01 00 00 00 00 00 00 40 00
+0040: 80 00 00 00 00 00 03 02 16 00 00 00 0b 00 03 00 00 04 ff 7f 3f ff 00 00 01 00 10 18 20 28 7f 3f
+0060: 01 07
+read back ParticleSystem
+  CRC = UInt32 7
+  PartFlags = UInt32 259
+  Pattern = SourcePattern.AngleCone
+  MaxAge = float 10
+  StartAge = float 1
+  InnerAngle = float 0.5
+  OuterAngle = float 1.5
+  BurstRate = float 0.25
+  BurstRadius = float 2
+  BurstSpeedMin = float 0.5
+  BurstSpeedMax = float 1.5
+  BurstPartCount = Byte 6
+  AngularVelocity = Vector3 0.09375 0.1953125 0.296875
+  PartAcceleration = Vector3 0 0 -0.5
+  Texture = UUID 00000000-0000-4000-8000-000000000301
+  Target = UUID 00000000-0000-4000-8000-000000000302
+  PartDataFlags = ParticleDataFlags.InterpColor, InterpScale, Wind, DataGlow, DataBlend
+  PartMaxAge = float 4
+  PartStartColor = Color4 1 0.49803924560546875 0.24705883860588074 1
+  PartEndColor = Color4 0 0 0.003921568859368563 0
+  PartStartScaleX = float 0.5
+  PartStartScaleY = float 0.75
+  PartEndScaleX = float 1
+  PartEndScaleY = float 1.25
+  PartStartGlow = float 0.49803921580314636
+  PartEndGlow = float 0.24705882370471954
+  BlendFuncSource = Byte 1
+  BlendFuncDest = Byte 7
+particle system, default byte[96]
+0000: 44 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 80 00 80
+0020: 00 80 00 80 00 80 00 80 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00
+0040: 00 00 00 00 00 00 00 00 14 00 00 00 00 00 02 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00
+read back, default ParticleSystem
+  CRC = UInt32 0
+  PartFlags = UInt32 0
+  Pattern = SourcePattern.None
+  MaxAge = float 0
+  StartAge = float 0
+  InnerAngle = float 0
+  OuterAngle = float 0
+  BurstRate = float 0
+  BurstRadius = float 0
+  BurstSpeedMin = float 0
+  BurstSpeedMax = float 0
+  BurstPartCount = Byte 0
+  AngularVelocity = Vector3 0 0 0
+  PartAcceleration = Vector3 0 0 0
+  Texture = UUID 00000000-0000-0000-0000-000000000000
+  Target = UUID 00000000-0000-0000-0000-000000000000
+  PartDataFlags = ParticleDataFlags.DataBlend
+  PartMaxAge = float 0
+  PartStartColor = Color4 0 0 0 0
+  PartEndColor = Color4 0 0 0 0
+  PartStartScaleX = float 0
+  PartStartScaleY = float 0
+  PartEndScaleX = float 0
+  PartEndScaleY = float 0
+  PartStartGlow = float 0
+  PartEndGlow = float 0
+  BlendFuncSource = Byte 0
+  BlendFuncDest = Byte 0
+read at an offset ParticleSystem
+  CRC = UInt32 7
+  PartFlags = UInt32 259
+  Pattern = SourcePattern.AngleCone
+  MaxAge = float 10
+  StartAge = float 1
+  InnerAngle = float 0.5
+  OuterAngle = float 1.5
+  BurstRate = float 0.25
+  BurstRadius = float 2
+  BurstSpeedMin = float 0.5
+  BurstSpeedMax = float 1.5
+  BurstPartCount = Byte 6
+  AngularVelocity = Vector3 0.09375 0.1953125 0.296875
+  PartAcceleration = Vector3 0 0 -0.5
+  Texture = UUID 00000000-0000-4000-8000-000000000301
+  Target = UUID 00000000-0000-4000-8000-000000000302
+  PartDataFlags = ParticleDataFlags.InterpColor, InterpScale, Wind, DataGlow, DataBlend
+  PartMaxAge = float 4
+  PartStartColor = Color4 1 0.49803924560546875 0.24705883860588074 1
+  PartEndColor = Color4 0 0 0.003921568859368563 0
+  PartStartScaleX = float 0.5
+  PartStartScaleY = float 0.75
+  PartEndScaleX = float 1
+  PartEndScaleY = float 1.25
+  PartStartGlow = float 0.49803921580314636
+  PartEndGlow = float 0.24705882370471954
+  BlendFuncSource = Byte 1
+  BlendFuncDest = Byte 7
+read, garbage ParticleSystem
+  CRC = UInt32 0
+  PartFlags = UInt32 0
+  Pattern = SourcePattern.None
+  MaxAge = float 0
+  StartAge = float 0
+  InnerAngle = float 0
+  OuterAngle = float 0
+  BurstRate = float 0
+  BurstRadius = float 0
+  BurstSpeedMin = float 0
+  BurstSpeedMax = float 0
+  BurstPartCount = Byte 0
+  AngularVelocity = Vector3 0 0 0
+  PartAcceleration = Vector3 0 0 0
+  Texture = UUID 00000000-0000-0000-0000-000000000000
+  Target = UUID 00000000-0000-0000-0000-000000000000
+  PartDataFlags = ParticleDataFlags.None
+  PartMaxAge = float 0
+  PartStartColor = Color4 0 0 0 1
+  PartEndColor = Color4 0 0 0 1
+  PartStartScaleX = float 0
+  PartStartScaleY = float 0
+  PartEndScaleX = float 0
+  PartEndScaleY = float 0
+  PartStartGlow = float 0
+  PartEndGlow = float 0
+  BlendFuncSource = Byte 7
+  BlendFuncDest = Byte 9
+flexible byte[16]
+0000: 8f 05 6e 14 00 00 00 3f 00 00 80 3e 00 00 00 3e
+light byte[16]
+0000: ff 7f 3f bf 00 00 20 41 00 00 00 3f 00 00 40 3f
+light image byte[28]
+0000: 00 00 00 00 00 00 40 00 80 00 00 00 00 00 03 03 00 00 c0 3f 00 00 00 40 cd cc cc 3d
+sculpt byte[17]
+0000: 00 00 00 00 00 00 40 00 80 00 00 00 00 00 03 04 05
+extra params, all four byte[102]
+0000: 04 10 00 10 00 00 00 8f 05 6e 14 00 00 00 3f 00 00 80 3e 00 00 00 3e 20 00 10 00 00 00 ff 7f 3f
+0020: bf 00 00 20 41 00 00 00 3f 00 00 40 3f 40 00 1c 00 00 00 00 00 00 00 00 00 40 00 80 00 00 00 00
+0040: 00 03 03 00 00 c0 3f 00 00 00 40 cd cc cc 3d 60 00 11 00 00 00 00 00 00 00 00 00 40 00 80 00 00
+0060: 00 00 00 03 04 05
+extra params read back, 102 bytes
+FlexibleData
+  Softness = Int32 2
+  Gravity = float 1
+  Drag = float 0.5
+  Wind = float 2
+  Tension = float 1.5
+  Force = Vector3 0.5 0.25 0.125
+LightData
+  Color = Color4 1 0.49803924560546875 0.24705883860588074 1
+  Intensity = float 0.7490196228027344
+  Radius = float 10
+  Cutoff = float 0.5
+  Falloff = float 0.75
+LightImage
+  LightTexture = UUID 00000000-0000-4000-8000-000000000303
+  Params = Vector3 1.5 2 0.10000000149011612
+SculptData
+  SculptTexture = UUID 00000000-0000-4000-8000-000000000304
+  Type = SculptType.Mesh
+  Invert = Boolean False
+  Mirror = Boolean False
+extra params, none byte[79]
+0000: 03 10 00 10 00 00 00 00 00 64 00 00 00 00 00 00 00 00 00 00 00 00 00 20 00 10 00 00 00 00 00 00
+0020: 00 00 00 00 00 00 00 00 00 00 00 00 00 40 00 1c 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00
+0040: 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00
+flexible read at 0, short FlexibleData
+  Softness = Int32 0
+  Gravity = float 0
+  Drag = float 0
+  Wind = float 0
+  Tension = float 0
+  Force = Vector3 0 0 0
+light read, short LightData
+  Color = Color4 0 0 0 1
+  Intensity = float 0
+  Radius = float 0
+  Cutoff = float 0
+  Falloff = float 0

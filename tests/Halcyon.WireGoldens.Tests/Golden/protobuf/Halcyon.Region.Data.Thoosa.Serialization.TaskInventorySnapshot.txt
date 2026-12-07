@@ -1,0 +1,188 @@
+Halcyon.Region.Data.Thoosa.Serialization.TaskInventorySnapshot
+=== Null
+written byte[0]
+read back
+TaskInventorySnapshot
+  Serial = UInt32 0
+  Items = null
+written again byte[0]
+=== Empty
+written byte[0]
+read back
+TaskInventorySnapshot
+  Serial = UInt32 0
+  Items = null
+written again byte[0]
+=== Full
+written byte[632]
+0000: 08 c7 9a 0c 12 b3 02 0a 12 09 00 00 00 00 00 00 00 40 11 80 00 00 00 00 00 00 05 12 12 09 00 00
+0020: 00 00 00 00 00 40 11 80 00 00 00 00 00 00 06 1a 11 76 61 6c 75 65 20 37 20 c3 a9 e4 b8 ad f0 9f
+0040: 98 80 20 99 ea 30 28 bc f7 36 30 df 84 3d 38 82 92 43 40 a5 9f 49 48 c8 ac 4f 52 12 09 00 00 00
+0060: 00 00 00 00 40 11 80 00 00 00 00 00 00 0e 5a 12 76 61 6c 75 65 20 31 35 20 c3 a9 e4 b8 ad f0 9f
+0080: 98 80 60 b1 d4 61 6a 12 09 00 00 00 00 00 00 00 40 11 80 00 00 00 00 00 00 11 70 c5 f1 fe ff ff
+00a0: ff ff ff ff 01 7a 12 09 00 00 00 00 00 00 00 40 11 80 00 00 00 00 00 00 13 82 01 12 09 00 00 00
+00c0: 00 00 00 00 40 11 80 00 00 00 00 00 00 14 8a 01 12 09 00 00 00 00 00 00 00 40 11 80 00 00 00 00
+00e0: 00 00 15 92 01 12 09 00 00 00 00 00 00 00 40 11 80 00 00 00 00 00 00 16 9a 01 12 09 00 00 00 00
+0100: 00 00 00 40 11 80 00 00 00 00 00 00 17 a2 01 12 09 00 00 00 00 00 00 00 40 11 80 00 00 00 00 00
+0120: 00 18 a8 01 92 ba fe ff ff ff ff ff ff 01 b0 01 9d b2 fe ff ff ff ff ff ff 01 12 bb 02 0a 12 09
+0140: 00 00 00 00 00 00 00 40 11 80 00 00 00 00 00 00 1c 12 12 09 00 00 00 00 00 00 00 40 11 80 00 00
+0160: 00 00 00 00 1d 1a 12 76 61 6c 75 65 20 33 30 20 c3 a9 e4 b8 ad f0 9f 98 80 20 be 9b bd 01 28 e1
+0180: a8 c3 01 30 84 b6 c9 01 38 a7 c3 cf 01 40 ca d0 d5 01 48 ed dd db 01 52 12 09 00 00 00 00 00 00
+01a0: 00 40 11 80 00 00 00 00 00 00 25 5a 12 76 61 6c 75 65 20 33 38 20 c3 a9 e4 b8 ad f0 9f 98 80 60
+01c0: d6 85 ee 01 6a 12 09 00 00 00 00 00 00 00 40 11 80 00 00 00 00 00 00 28 70 c2 bb fd ff ff ff ff
+01e0: ff ff 01 7a 12 09 00 00 00 00 00 00 00 40 11 80 00 00 00 00 00 00 2a 82 01 12 09 00 00 00 00 00
+0200: 00 00 40 11 80 00 00 00 00 00 00 2b 8a 01 12 09 00 00 00 00 00 00 00 40 11 80 00 00 00 00 00 00
+0220: 2c 92 01 12 09 00 00 00 00 00 00 00 40 11 80 00 00 00 00 00 00 2d 9a 01 12 09 00 00 00 00 00 00
+0240: 00 40 11 80 00 00 00 00 00 00 2e a2 01 12 09 00 00 00 00 00 00 00 40 11 80 00 00 00 00 00 00 2f
+0260: a8 01 8f 84 fd ff ff ff ff ff ff 01 b0 01 9a fc fc ff ff ff ff ff ff 01
+read back
+TaskInventorySnapshot
+  Serial = UInt32 200007
+  Items = TaskInventoryItemSnapshot[][2]
+    [0] = TaskInventoryItemSnapshot
+        ItemId = Guid 00000000-0000-4000-8000-000000000005
+        AssetId = Guid 00000000-0000-4000-8000-000000000006
+        Name = "value 7 é中😀"
+        BasePermissions = UInt32 800025
+        GroupPermissions = UInt32 900028
+        EveryonePermissions = UInt32 1000031
+        NextOwnerPermissions = UInt32 1100034
+        CurrentPermissions = UInt32 1200037
+        CreationDate = UInt32 1300040
+        CreatorId = Guid 00000000-0000-4000-8000-00000000000e
+        Description = "value 15 é中😀"
+        Flags = UInt32 1600049
+        GroupId = Guid 00000000-0000-4000-8000-000000000011
+        InvType = Int32 -18235
+        OldItemId = Guid 00000000-0000-4000-8000-000000000013
+        LastOwnerId = Guid 00000000-0000-4000-8000-000000000014
+        OwnerId = Guid 00000000-0000-4000-8000-000000000015
+        ParentId = Guid 00000000-0000-4000-8000-000000000016
+        ParentPartId = Guid 00000000-0000-4000-8000-000000000017
+        PermsGranter = Guid 00000000-0000-4000-8000-000000000018
+        PermsMask = Int32 -25326
+        Type = Int32 -26339
+    [1] = TaskInventoryItemSnapshot
+        ItemId = Guid 00000000-0000-4000-8000-00000000001c
+        AssetId = Guid 00000000-0000-4000-8000-00000000001d
+        Name = "value 30 é中😀"
+        BasePermissions = UInt32 3100094
+        GroupPermissions = UInt32 3200097
+        EveryonePermissions = UInt32 3300100
+        NextOwnerPermissions = UInt32 3400103
+        CurrentPermissions = UInt32 3500106
+        CreationDate = UInt32 3600109
+        CreatorId = Guid 00000000-0000-4000-8000-000000000025
+        Description = "value 38 é中😀"
+        Flags = UInt32 3900118
+        GroupId = Guid 00000000-0000-4000-8000-000000000028
+        InvType = Int32 -41534
+        OldItemId = Guid 00000000-0000-4000-8000-00000000002a
+        LastOwnerId = Guid 00000000-0000-4000-8000-00000000002b
+        OwnerId = Guid 00000000-0000-4000-8000-00000000002c
+        ParentId = Guid 00000000-0000-4000-8000-00000000002d
+        ParentPartId = Guid 00000000-0000-4000-8000-00000000002e
+        PermsGranter = Guid 00000000-0000-4000-8000-00000000002f
+        PermsMask = Int32 -48625
+        Type = Int32 -49638
+written again byte[632]
+0000: 08 c7 9a 0c 12 b3 02 0a 12 09 00 00 00 00 00 00 00 40 11 80 00 00 00 00 00 00 05 12 12 09 00 00
+0020: 00 00 00 00 00 40 11 80 00 00 00 00 00 00 06 1a 11 76 61 6c 75 65 20 37 20 c3 a9 e4 b8 ad f0 9f
+0040: 98 80 20 99 ea 30 28 bc f7 36 30 df 84 3d 38 82 92 43 40 a5 9f 49 48 c8 ac 4f 52 12 09 00 00 00
+0060: 00 00 00 00 40 11 80 00 00 00 00 00 00 0e 5a 12 76 61 6c 75 65 20 31 35 20 c3 a9 e4 b8 ad f0 9f
+0080: 98 80 60 b1 d4 61 6a 12 09 00 00 00 00 00 00 00 40 11 80 00 00 00 00 00 00 11 70 c5 f1 fe ff ff
+00a0: ff ff ff ff 01 7a 12 09 00 00 00 00 00 00 00 40 11 80 00 00 00 00 00 00 13 82 01 12 09 00 00 00
+00c0: 00 00 00 00 40 11 80 00 00 00 00 00 00 14 8a 01 12 09 00 00 00 00 00 00 00 40 11 80 00 00 00 00
+00e0: 00 00 15 92 01 12 09 00 00 00 00 00 00 00 40 11 80 00 00 00 00 00 00 16 9a 01 12 09 00 00 00 00
+0100: 00 00 00 40 11 80 00 00 00 00 00 00 17 a2 01 12 09 00 00 00 00 00 00 00 40 11 80 00 00 00 00 00
+0120: 00 18 a8 01 92 ba fe ff ff ff ff ff ff 01 b0 01 9d b2 fe ff ff ff ff ff ff 01 12 bb 02 0a 12 09
+0140: 00 00 00 00 00 00 00 40 11 80 00 00 00 00 00 00 1c 12 12 09 00 00 00 00 00 00 00 40 11 80 00 00
+0160: 00 00 00 00 1d 1a 12 76 61 6c 75 65 20 33 30 20 c3 a9 e4 b8 ad f0 9f 98 80 20 be 9b bd 01 28 e1
+0180: a8 c3 01 30 84 b6 c9 01 38 a7 c3 cf 01 40 ca d0 d5 01 48 ed dd db 01 52 12 09 00 00 00 00 00 00
+01a0: 00 40 11 80 00 00 00 00 00 00 25 5a 12 76 61 6c 75 65 20 33 38 20 c3 a9 e4 b8 ad f0 9f 98 80 60
+01c0: d6 85 ee 01 6a 12 09 00 00 00 00 00 00 00 40 11 80 00 00 00 00 00 00 28 70 c2 bb fd ff ff ff ff
+01e0: ff ff 01 7a 12 09 00 00 00 00 00 00 00 40 11 80 00 00 00 00 00 00 2a 82 01 12 09 00 00 00 00 00
+0200: 00 00 40 11 80 00 00 00 00 00 00 2b 8a 01 12 09 00 00 00 00 00 00 00 40 11 80 00 00 00 00 00 00
+0220: 2c 92 01 12 09 00 00 00 00 00 00 00 40 11 80 00 00 00 00 00 00 2d 9a 01 12 09 00 00 00 00 00 00
+0240: 00 40 11 80 00 00 00 00 00 00 2e a2 01 12 09 00 00 00 00 00 00 00 40 11 80 00 00 00 00 00 00 2f
+0260: a8 01 8f 84 fd ff ff ff ff ff ff 01 b0 01 9a fc fc ff ff ff ff ff ff 01
+=== an empty message
+read
+TaskInventorySnapshot
+  Serial = UInt32 0
+  Items = null
+written byte[0]
+=== a full message with fields 99999 of every wire type added
+read
+TaskInventorySnapshot
+  Serial = UInt32 200007
+  Items = TaskInventoryItemSnapshot[][2]
+    [0] = TaskInventoryItemSnapshot
+        ItemId = Guid 00000000-0000-4000-8000-000000000005
+        AssetId = Guid 00000000-0000-4000-8000-000000000006
+        Name = "value 7 é中😀"
+        BasePermissions = UInt32 800025
+        GroupPermissions = UInt32 900028
+        EveryonePermissions = UInt32 1000031
+        NextOwnerPermissions = UInt32 1100034
+        CurrentPermissions = UInt32 1200037
+        CreationDate = UInt32 1300040
+        CreatorId = Guid 00000000-0000-4000-8000-00000000000e
+        Description = "value 15 é中😀"
+        Flags = UInt32 1600049
+        GroupId = Guid 00000000-0000-4000-8000-000000000011
+        InvType = Int32 -18235
+        OldItemId = Guid 00000000-0000-4000-8000-000000000013
+        LastOwnerId = Guid 00000000-0000-4000-8000-000000000014
+        OwnerId = Guid 00000000-0000-4000-8000-000000000015
+        ParentId = Guid 00000000-0000-4000-8000-000000000016
+        ParentPartId = Guid 00000000-0000-4000-8000-000000000017
+        PermsGranter = Guid 00000000-0000-4000-8000-000000000018
+        PermsMask = Int32 -25326
+        Type = Int32 -26339
+    [1] = TaskInventoryItemSnapshot
+        ItemId = Guid 00000000-0000-4000-8000-00000000001c
+        AssetId = Guid 00000000-0000-4000-8000-00000000001d
+        Name = "value 30 é中😀"
+        BasePermissions = UInt32 3100094
+        GroupPermissions = UInt32 3200097
+        EveryonePermissions = UInt32 3300100
+        NextOwnerPermissions = UInt32 3400103
+        CurrentPermissions = UInt32 3500106
+        CreationDate = UInt32 3600109
+        CreatorId = Guid 00000000-0000-4000-8000-000000000025
+        Description = "value 38 é中😀"
+        Flags = UInt32 3900118
+        GroupId = Guid 00000000-0000-4000-8000-000000000028
+        InvType = Int32 -41534
+        OldItemId = Guid 00000000-0000-4000-8000-00000000002a
+        LastOwnerId = Guid 00000000-0000-4000-8000-00000000002b
+        OwnerId = Guid 00000000-0000-4000-8000-00000000002c
+        ParentId = Guid 00000000-0000-4000-8000-00000000002d
+        ParentPartId = Guid 00000000-0000-4000-8000-00000000002e
+        PermsGranter = Guid 00000000-0000-4000-8000-00000000002f
+        PermsMask = Int32 -48625
+        Type = Int32 -49638
+written byte[632]
+0000: 08 c7 9a 0c 12 b3 02 0a 12 09 00 00 00 00 00 00 00 40 11 80 00 00 00 00 00 00 05 12 12 09 00 00
+0020: 00 00 00 00 00 40 11 80 00 00 00 00 00 00 06 1a 11 76 61 6c 75 65 20 37 20 c3 a9 e4 b8 ad f0 9f
+0040: 98 80 20 99 ea 30 28 bc f7 36 30 df 84 3d 38 82 92 43 40 a5 9f 49 48 c8 ac 4f 52 12 09 00 00 00
+0060: 00 00 00 00 40 11 80 00 00 00 00 00 00 0e 5a 12 76 61 6c 75 65 20 31 35 20 c3 a9 e4 b8 ad f0 9f
+0080: 98 80 60 b1 d4 61 6a 12 09 00 00 00 00 00 00 00 40 11 80 00 00 00 00 00 00 11 70 c5 f1 fe ff ff
+00a0: ff ff ff ff 01 7a 12 09 00 00 00 00 00 00 00 40 11 80 00 00 00 00 00 00 13 82 01 12 09 00 00 00
+00c0: 00 00 00 00 40 11 80 00 00 00 00 00 00 14 8a 01 12 09 00 00 00 00 00 00 00 40 11 80 00 00 00 00
+00e0: 00 00 15 92 01 12 09 00 00 00 00 00 00 00 40 11 80 00 00 00 00 00 00 16 9a 01 12 09 00 00 00 00
+0100: 00 00 00 40 11 80 00 00 00 00 00 00 17 a2 01 12 09 00 00 00 00 00 00 00 40 11 80 00 00 00 00 00
+0120: 00 18 a8 01 92 ba fe ff ff ff ff ff ff 01 b0 01 9d b2 fe ff ff ff ff ff ff 01 12 bb 02 0a 12 09
+0140: 00 00 00 00 00 00 00 40 11 80 00 00 00 00 00 00 1c 12 12 09 00 00 00 00 00 00 00 40 11 80 00 00
+0160: 00 00 00 00 1d 1a 12 76 61 6c 75 65 20 33 30 20 c3 a9 e4 b8 ad f0 9f 98 80 20 be 9b bd 01 28 e1
+0180: a8 c3 01 30 84 b6 c9 01 38 a7 c3 cf 01 40 ca d0 d5 01 48 ed dd db 01 52 12 09 00 00 00 00 00 00
+01a0: 00 40 11 80 00 00 00 00 00 00 25 5a 12 76 61 6c 75 65 20 33 38 20 c3 a9 e4 b8 ad f0 9f 98 80 60
+01c0: d6 85 ee 01 6a 12 09 00 00 00 00 00 00 00 40 11 80 00 00 00 00 00 00 28 70 c2 bb fd ff ff ff ff
+01e0: ff ff 01 7a 12 09 00 00 00 00 00 00 00 40 11 80 00 00 00 00 00 00 2a 82 01 12 09 00 00 00 00 00
+0200: 00 00 40 11 80 00 00 00 00 00 00 2b 8a 01 12 09 00 00 00 00 00 00 00 40 11 80 00 00 00 00 00 00
+0220: 2c 92 01 12 09 00 00 00 00 00 00 00 40 11 80 00 00 00 00 00 00 2d 9a 01 12 09 00 00 00 00 00 00
+0240: 00 40 11 80 00 00 00 00 00 00 2e a2 01 12 09 00 00 00 00 00 00 00 40 11 80 00 00 00 00 00 00 2f
+0260: a8 01 8f 84 fd ff ff ff ff ff ff 01 b0 01 9a fc fc ff ff ff ff ff ff 01
+=== a truncated full message
+EXCEPTION System.OverflowException

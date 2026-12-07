@@ -1,0 +1,272 @@
+Halcyon.Phlox.Serialization.SerializedPostedEvent
+=== Null
+written byte[2]
+0000: 08 00
+read back
+SerializedPostedEvent
+  EventType = Events.0
+  Args = null
+  DetectVars = null
+  TransitionToState = Int32 0
+written again byte[2]
+0000: 08 00
+=== Empty
+written byte[2]
+0000: 08 00
+read back
+SerializedPostedEvent
+  EventType = Events.0
+  Args = null
+  DetectVars = null
+  TransitionToState = Int32 0
+written again byte[2]
+0000: 08 00
+=== Full
+written byte[723]
+0000: 08 03 12 16 4a 14 0d 00 00 00 3f 15 00 00 00 3f 1d 00 00 00 3f 25 00 00 00 3f 12 16 4a 14 0d 00
+0020: 00 00 3f 15 00 00 00 3f 1d 00 00 00 3f 25 00 00 00 3f 1a c8 02 12 13 76 61 6c 75 65 20 31 32 33
+0040: 20 c3 a9 e4 b8 ad f0 9f 98 80 1a 13 76 61 6c 75 65 20 31 32 34 20 c3 a9 e4 b8 ad f0 9f 98 80 20
+0060: de a2 f8 ff ff ff ff ff ff 01 2a 13 76 61 6c 75 65 20 31 32 36 20 c3 a9 e4 b8 ad f0 9f 98 80 32
+0080: 13 76 61 6c 75 65 20 31 32 37 20 c3 a9 e4 b8 ad f0 9f 98 80 48 95 fb f7 ff ff ff ff ff ff 01 60
+00a0: b6 e3 f7 ff ff ff ff ff ff 01 8a 01 0f 0d 00 80 0a 43 15 00 00 8a c3 1d 00 00 0a 42 92 01 0f 0d
+00c0: 00 80 0b 43 15 00 00 8b c3 1d 00 00 0b 42 9a 01 14 0d 00 00 00 3f 15 00 00 00 3f 1d 00 00 00 3f
+00e0: 25 00 00 00 3f a2 01 0f 0d 00 80 0d 43 15 00 00 8d c3 1d 00 00 0d 42 aa 01 0f 0d 00 80 0e 43 15
+0100: 00 00 8e c3 1d 00 00 0e 42 b2 01 0f 0d 00 80 0f 43 15 00 00 8f c3 1d 00 00 0f 42 ba 01 0f 0d 00
+0120: 80 10 43 15 00 00 90 c3 1d 00 00 10 42 c2 01 0f 0d 00 80 11 43 15 00 00 91 c3 1d 00 00 11 42 ca
+0140: 01 0f 0d 00 80 12 43 15 00 00 92 c3 1d 00 00 12 42 d2 01 13 76 61 6c 75 65 20 31 34 37 20 c3 a9
+0160: e4 b8 ad f0 9f 98 80 da 01 13 76 61 6c 75 65 20 31 34 38 20 c3 a9 e4 b8 ad f0 9f 98 80 1a c8 02
+0180: 12 13 76 61 6c 75 65 20 31 35 31 20 c3 a9 e4 b8 ad f0 9f 98 80 1a 13 76 61 6c 75 65 20 31 35 32
+01a0: 20 c3 a9 e4 b8 ad f0 9f 98 80 20 92 c5 f6 ff ff ff ff ff ff 01 2a 13 76 61 6c 75 65 20 31 35 34
+01c0: 20 c3 a9 e4 b8 ad f0 9f 98 80 32 13 76 61 6c 75 65 20 31 35 35 20 c3 a9 e4 b8 ad f0 9f 98 80 48
+01e0: c9 9d f6 ff ff ff ff ff ff 01 60 ea 85 f6 ff ff ff ff ff ff 01 8a 01 0f 0d 00 80 26 43 15 00 00
+0200: a6 c3 1d 00 00 26 42 92 01 0f 0d 00 80 27 43 15 00 00 a7 c3 1d 00 00 27 42 9a 01 14 0d 00 00 00
+0220: 3f 15 00 00 00 3f 1d 00 00 00 3f 25 00 00 00 3f a2 01 0f 0d 00 80 29 43 15 00 00 a9 c3 1d 00 00
+0240: 29 42 aa 01 0f 0d 00 80 2a 43 15 00 00 aa c3 1d 00 00 2a 42 b2 01 0f 0d 00 80 2b 43 15 00 00 ab
+0260: c3 1d 00 00 2b 42 ba 01 0f 0d 00 80 2c 43 15 00 00 ac c3 1d 00 00 2c 42 c2 01 0f 0d 00 80 2d 43
+0280: 15 00 00 ad c3 1d 00 00 2d 42 ca 01 0f 0d 00 80 2e 43 15 00 00 ae c3 1d 00 00 2e 42 d2 01 13 76
+02a0: 61 6c 75 65 20 31 37 35 20 c3 a9 e4 b8 ad f0 9f 98 80 da 01 13 76 61 6c 75 65 20 31 37 36 20 c3
+02c0: a9 e4 b8 ad f0 9f 98 80 20 9a 87 f5 ff ff ff ff ff ff 01
+read back
+SerializedPostedEvent
+  EventType = Events.ATTACH
+  Args = SerializedLSLPrimitive[][2]
+    [0] = SerializedLSLPrimitive
+        ValueInt = null
+        ValueFloat = null
+        ValueVectorPbuf1Deprecated = null
+        ValueRotationPbuf1Deprecated = null
+        ValueString = null
+        ValueList = null
+        ValueFunction = null
+        ValueVector = null
+        ValueRotation = Quaternion 0.5 0.5 0.5 0.5
+    [1] = SerializedLSLPrimitive
+        ValueInt = null
+        ValueFloat = null
+        ValueVectorPbuf1Deprecated = null
+        ValueRotationPbuf1Deprecated = null
+        ValueString = null
+        ValueList = null
+        ValueFunction = null
+        ValueVector = null
+        ValueRotation = Quaternion 0.5 0.5 0.5 0.5
+  DetectVars = DetectVariables[][2]
+    [0] = DetectVariables
+        GrabPbuf1Deprecated = null
+        Group = "value 123 é中😀"
+        Key = "value 124 é中😀"
+        LinkNumber = Int32 -126626
+        Name = "value 126 é中😀"
+        Owner = "value 127 é中😀"
+        PosPbuf1Deprecated = null
+        RotPbuf1Deprecated = null
+        Type = Int32 -131691
+        VelPbuf1Deprecated = null
+        TouchBinormalPbuf1Deprecated = null
+        TouchFace = Int32 -134730
+        TouchNormalPbuf1Deprecated = null
+        TouchPosPbuf1Deprecated = null
+        TouchSTPbuf1Deprecated = null
+        TouchUVPbuf1Deprecated = null
+        Grab = Vector3 138.5 -276 34.5
+        Pos = Vector3 139.5 -278 34.75
+        Rot = Quaternion 0.5 0.5 0.5 0.5
+        Vel = Vector3 141.5 -282 35.25
+        TouchBinormal = Vector3 142.5 -284 35.5
+        TouchNormal = Vector3 143.5 -286 35.75
+        TouchPos = Vector3 144.5 -288 36
+        TouchST = Vector3 145.5 -290 36.25
+        TouchUV = Vector3 146.5 -292 36.5
+        BotID = "value 147 é中😀"
+        Rezzer = "value 148 é中😀"
+    [1] = DetectVariables
+        GrabPbuf1Deprecated = null
+        Group = "value 151 é中😀"
+        Key = "value 152 é中😀"
+        LinkNumber = Int32 -154990
+        Name = "value 154 é中😀"
+        Owner = "value 155 é中😀"
+        PosPbuf1Deprecated = null
+        RotPbuf1Deprecated = null
+        Type = Int32 -160055
+        VelPbuf1Deprecated = null
+        TouchBinormalPbuf1Deprecated = null
+        TouchFace = Int32 -163094
+        TouchNormalPbuf1Deprecated = null
+        TouchPosPbuf1Deprecated = null
+        TouchSTPbuf1Deprecated = null
+        TouchUVPbuf1Deprecated = null
+        Grab = Vector3 166.5 -332 41.5
+        Pos = Vector3 167.5 -334 41.75
+        Rot = Quaternion 0.5 0.5 0.5 0.5
+        Vel = Vector3 169.5 -338 42.25
+        TouchBinormal = Vector3 170.5 -340 42.5
+        TouchNormal = Vector3 171.5 -342 42.75
+        TouchPos = Vector3 172.5 -344 43
+        TouchST = Vector3 173.5 -346 43.25
+        TouchUV = Vector3 174.5 -348 43.5
+        BotID = "value 175 é中😀"
+        Rezzer = "value 176 é中😀"
+  TransitionToState = Int32 -179302
+written again byte[723]
+0000: 08 03 12 16 4a 14 0d 00 00 00 3f 15 00 00 00 3f 1d 00 00 00 3f 25 00 00 00 3f 12 16 4a 14 0d 00
+0020: 00 00 3f 15 00 00 00 3f 1d 00 00 00 3f 25 00 00 00 3f 1a c8 02 12 13 76 61 6c 75 65 20 31 32 33
+0040: 20 c3 a9 e4 b8 ad f0 9f 98 80 1a 13 76 61 6c 75 65 20 31 32 34 20 c3 a9 e4 b8 ad f0 9f 98 80 20
+0060: de a2 f8 ff ff ff ff ff ff 01 2a 13 76 61 6c 75 65 20 31 32 36 20 c3 a9 e4 b8 ad f0 9f 98 80 32
+0080: 13 76 61 6c 75 65 20 31 32 37 20 c3 a9 e4 b8 ad f0 9f 98 80 48 95 fb f7 ff ff ff ff ff ff 01 60
+00a0: b6 e3 f7 ff ff ff ff ff ff 01 8a 01 0f 0d 00 80 0a 43 15 00 00 8a c3 1d 00 00 0a 42 92 01 0f 0d
+00c0: 00 80 0b 43 15 00 00 8b c3 1d 00 00 0b 42 9a 01 14 0d 00 00 00 3f 15 00 00 00 3f 1d 00 00 00 3f
+00e0: 25 00 00 00 3f a2 01 0f 0d 00 80 0d 43 15 00 00 8d c3 1d 00 00 0d 42 aa 01 0f 0d 00 80 0e 43 15
+0100: 00 00 8e c3 1d 00 00 0e 42 b2 01 0f 0d 00 80 0f 43 15 00 00 8f c3 1d 00 00 0f 42 ba 01 0f 0d 00
+0120: 80 10 43 15 00 00 90 c3 1d 00 00 10 42 c2 01 0f 0d 00 80 11 43 15 00 00 91 c3 1d 00 00 11 42 ca
+0140: 01 0f 0d 00 80 12 43 15 00 00 92 c3 1d 00 00 12 42 d2 01 13 76 61 6c 75 65 20 31 34 37 20 c3 a9
+0160: e4 b8 ad f0 9f 98 80 da 01 13 76 61 6c 75 65 20 31 34 38 20 c3 a9 e4 b8 ad f0 9f 98 80 1a c8 02
+0180: 12 13 76 61 6c 75 65 20 31 35 31 20 c3 a9 e4 b8 ad f0 9f 98 80 1a 13 76 61 6c 75 65 20 31 35 32
+01a0: 20 c3 a9 e4 b8 ad f0 9f 98 80 20 92 c5 f6 ff ff ff ff ff ff 01 2a 13 76 61 6c 75 65 20 31 35 34
+01c0: 20 c3 a9 e4 b8 ad f0 9f 98 80 32 13 76 61 6c 75 65 20 31 35 35 20 c3 a9 e4 b8 ad f0 9f 98 80 48
+01e0: c9 9d f6 ff ff ff ff ff ff 01 60 ea 85 f6 ff ff ff ff ff ff 01 8a 01 0f 0d 00 80 26 43 15 00 00
+0200: a6 c3 1d 00 00 26 42 92 01 0f 0d 00 80 27 43 15 00 00 a7 c3 1d 00 00 27 42 9a 01 14 0d 00 00 00
+0220: 3f 15 00 00 00 3f 1d 00 00 00 3f 25 00 00 00 3f a2 01 0f 0d 00 80 29 43 15 00 00 a9 c3 1d 00 00
+0240: 29 42 aa 01 0f 0d 00 80 2a 43 15 00 00 aa c3 1d 00 00 2a 42 b2 01 0f 0d 00 80 2b 43 15 00 00 ab
+0260: c3 1d 00 00 2b 42 ba 01 0f 0d 00 80 2c 43 15 00 00 ac c3 1d 00 00 2c 42 c2 01 0f 0d 00 80 2d 43
+0280: 15 00 00 ad c3 1d 00 00 2d 42 ca 01 0f 0d 00 80 2e 43 15 00 00 ae c3 1d 00 00 2e 42 d2 01 13 76
+02a0: 61 6c 75 65 20 31 37 35 20 c3 a9 e4 b8 ad f0 9f 98 80 da 01 13 76 61 6c 75 65 20 31 37 36 20 c3
+02c0: a9 e4 b8 ad f0 9f 98 80 20 9a 87 f5 ff ff ff ff ff ff 01
+=== an empty message
+read
+SerializedPostedEvent
+  EventType = Events.0
+  Args = null
+  DetectVars = null
+  TransitionToState = Int32 0
+written byte[2]
+0000: 08 00
+=== a full message with fields 99999 of every wire type added
+read
+SerializedPostedEvent
+  EventType = Events.ATTACH
+  Args = SerializedLSLPrimitive[][2]
+    [0] = SerializedLSLPrimitive
+        ValueInt = null
+        ValueFloat = null
+        ValueVectorPbuf1Deprecated = null
+        ValueRotationPbuf1Deprecated = null
+        ValueString = null
+        ValueList = null
+        ValueFunction = null
+        ValueVector = null
+        ValueRotation = Quaternion 0.5 0.5 0.5 0.5
+    [1] = SerializedLSLPrimitive
+        ValueInt = null
+        ValueFloat = null
+        ValueVectorPbuf1Deprecated = null
+        ValueRotationPbuf1Deprecated = null
+        ValueString = null
+        ValueList = null
+        ValueFunction = null
+        ValueVector = null
+        ValueRotation = Quaternion 0.5 0.5 0.5 0.5
+  DetectVars = DetectVariables[][2]
+    [0] = DetectVariables
+        GrabPbuf1Deprecated = null
+        Group = "value 123 é中😀"
+        Key = "value 124 é中😀"
+        LinkNumber = Int32 -126626
+        Name = "value 126 é中😀"
+        Owner = "value 127 é中😀"
+        PosPbuf1Deprecated = null
+        RotPbuf1Deprecated = null
+        Type = Int32 -131691
+        VelPbuf1Deprecated = null
+        TouchBinormalPbuf1Deprecated = null
+        TouchFace = Int32 -134730
+        TouchNormalPbuf1Deprecated = null
+        TouchPosPbuf1Deprecated = null
+        TouchSTPbuf1Deprecated = null
+        TouchUVPbuf1Deprecated = null
+        Grab = Vector3 138.5 -276 34.5
+        Pos = Vector3 139.5 -278 34.75
+        Rot = Quaternion 0.5 0.5 0.5 0.5
+        Vel = Vector3 141.5 -282 35.25
+        TouchBinormal = Vector3 142.5 -284 35.5
+        TouchNormal = Vector3 143.5 -286 35.75
+        TouchPos = Vector3 144.5 -288 36
+        TouchST = Vector3 145.5 -290 36.25
+        TouchUV = Vector3 146.5 -292 36.5
+        BotID = "value 147 é中😀"
+        Rezzer = "value 148 é中😀"
+    [1] = DetectVariables
+        GrabPbuf1Deprecated = null
+        Group = "value 151 é中😀"
+        Key = "value 152 é中😀"
+        LinkNumber = Int32 -154990
+        Name = "value 154 é中😀"
+        Owner = "value 155 é中😀"
+        PosPbuf1Deprecated = null
+        RotPbuf1Deprecated = null
+        Type = Int32 -160055
+        VelPbuf1Deprecated = null
+        TouchBinormalPbuf1Deprecated = null
+        TouchFace = Int32 -163094
+        TouchNormalPbuf1Deprecated = null
+        TouchPosPbuf1Deprecated = null
+        TouchSTPbuf1Deprecated = null
+        TouchUVPbuf1Deprecated = null
+        Grab = Vector3 166.5 -332 41.5
+        Pos = Vector3 167.5 -334 41.75
+        Rot = Quaternion 0.5 0.5 0.5 0.5
+        Vel = Vector3 169.5 -338 42.25
+        TouchBinormal = Vector3 170.5 -340 42.5
+        TouchNormal = Vector3 171.5 -342 42.75
+        TouchPos = Vector3 172.5 -344 43
+        TouchST = Vector3 173.5 -346 43.25
+        TouchUV = Vector3 174.5 -348 43.5
+        BotID = "value 175 é中😀"
+        Rezzer = "value 176 é中😀"
+  TransitionToState = Int32 -179302
+written byte[723]
+0000: 08 03 12 16 4a 14 0d 00 00 00 3f 15 00 00 00 3f 1d 00 00 00 3f 25 00 00 00 3f 12 16 4a 14 0d 00
+0020: 00 00 3f 15 00 00 00 3f 1d 00 00 00 3f 25 00 00 00 3f 1a c8 02 12 13 76 61 6c 75 65 20 31 32 33
+0040: 20 c3 a9 e4 b8 ad f0 9f 98 80 1a 13 76 61 6c 75 65 20 31 32 34 20 c3 a9 e4 b8 ad f0 9f 98 80 20
+0060: de a2 f8 ff ff ff ff ff ff 01 2a 13 76 61 6c 75 65 20 31 32 36 20 c3 a9 e4 b8 ad f0 9f 98 80 32
+0080: 13 76 61 6c 75 65 20 31 32 37 20 c3 a9 e4 b8 ad f0 9f 98 80 48 95 fb f7 ff ff ff ff ff ff 01 60
+00a0: b6 e3 f7 ff ff ff ff ff ff 01 8a 01 0f 0d 00 80 0a 43 15 00 00 8a c3 1d 00 00 0a 42 92 01 0f 0d
+00c0: 00 80 0b 43 15 00 00 8b c3 1d 00 00 0b 42 9a 01 14 0d 00 00 00 3f 15 00 00 00 3f 1d 00 00 00 3f
+00e0: 25 00 00 00 3f a2 01 0f 0d 00 80 0d 43 15 00 00 8d c3 1d 00 00 0d 42 aa 01 0f 0d 00 80 0e 43 15
+0100: 00 00 8e c3 1d 00 00 0e 42 b2 01 0f 0d 00 80 0f 43 15 00 00 8f c3 1d 00 00 0f 42 ba 01 0f 0d 00
+0120: 80 10 43 15 00 00 90 c3 1d 00 00 10 42 c2 01 0f 0d 00 80 11 43 15 00 00 91 c3 1d 00 00 11 42 ca
+0140: 01 0f 0d 00 80 12 43 15 00 00 92 c3 1d 00 00 12 42 d2 01 13 76 61 6c 75 65 20 31 34 37 20 c3 a9
+0160: e4 b8 ad f0 9f 98 80 da 01 13 76 61 6c 75 65 20 31 34 38 20 c3 a9 e4 b8 ad f0 9f 98 80 1a c8 02
+0180: 12 13 76 61 6c 75 65 20 31 35 31 20 c3 a9 e4 b8 ad f0 9f 98 80 1a 13 76 61 6c 75 65 20 31 35 32
+01a0: 20 c3 a9 e4 b8 ad f0 9f 98 80 20 92 c5 f6 ff ff ff ff ff ff 01 2a 13 76 61 6c 75 65 20 31 35 34
+01c0: 20 c3 a9 e4 b8 ad f0 9f 98 80 32 13 76 61 6c 75 65 20 31 35 35 20 c3 a9 e4 b8 ad f0 9f 98 80 48
+01e0: c9 9d f6 ff ff ff ff ff ff 01 60 ea 85 f6 ff ff ff ff ff ff 01 8a 01 0f 0d 00 80 26 43 15 00 00
+0200: a6 c3 1d 00 00 26 42 92 01 0f 0d 00 80 27 43 15 00 00 a7 c3 1d 00 00 27 42 9a 01 14 0d 00 00 00
+0220: 3f 15 00 00 00 3f 1d 00 00 00 3f 25 00 00 00 3f a2 01 0f 0d 00 80 29 43 15 00 00 a9 c3 1d 00 00
+0240: 29 42 aa 01 0f 0d 00 80 2a 43 15 00 00 aa c3 1d 00 00 2a 42 b2 01 0f 0d 00 80 2b 43 15 00 00 ab
+0260: c3 1d 00 00 2b 42 ba 01 0f 0d 00 80 2c 43 15 00 00 ac c3 1d 00 00 2c 42 c2 01 0f 0d 00 80 2d 43
+0280: 15 00 00 ad c3 1d 00 00 2d 42 ca 01 0f 0d 00 80 2e 43 15 00 00 ae c3 1d 00 00 2e 42 d2 01 13 76
+02a0: 61 6c 75 65 20 31 37 35 20 c3 a9 e4 b8 ad f0 9f 98 80 da 01 13 76 61 6c 75 65 20 31 37 36 20 c3
+02c0: a9 e4 b8 ad f0 9f 98 80 20 9a 87 f5 ff ff ff ff ff ff 01
+=== a truncated full message
+EXCEPTION System.OverflowException

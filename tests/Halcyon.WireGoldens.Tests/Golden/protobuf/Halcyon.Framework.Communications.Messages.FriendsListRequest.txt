@@ -1,0 +1,34 @@
+Halcyon.Framework.Communications.Messages.FriendsListRequest
+=== Null
+written byte[0]
+read back
+FriendsListRequest
+  FriendListOwner = Guid 00000000-0000-0000-0000-000000000000
+written again byte[0]
+=== Empty
+written byte[0]
+read back
+FriendsListRequest
+  FriendListOwner = Guid 00000000-0000-0000-0000-000000000000
+written again byte[0]
+=== Full
+written byte[20]
+0000: 0a 12 09 00 00 00 00 00 00 00 40 11 80 00 00 00 00 00 00 02
+read back
+FriendsListRequest
+  FriendListOwner = Guid 00000000-0000-4000-8000-000000000002
+written again byte[20]
+0000: 0a 12 09 00 00 00 00 00 00 00 40 11 80 00 00 00 00 00 00 02
+=== an empty message
+read
+FriendsListRequest
+  FriendListOwner = Guid 00000000-0000-0000-0000-000000000000
+written byte[0]
+=== a full message with fields 99999 of every wire type added
+read
+FriendsListRequest
+  FriendListOwner = Guid 00000000-0000-4000-8000-000000000002
+written byte[20]
+0000: 0a 12 09 00 00 00 00 00 00 00 40 11 80 00 00 00 00 00 00 02
+=== a truncated full message
+EXCEPTION System.IO.EndOfStreamException

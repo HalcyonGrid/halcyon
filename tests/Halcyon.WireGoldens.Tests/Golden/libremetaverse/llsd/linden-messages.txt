@@ -1,0 +1,116 @@
+--- ParcelPropertiesUpdate written
+<llsd><map><key>auth_buyer_id</key><uuid>00000000-0000-4000-8000-000000000002</uuid><key>auto_scale</key><boolean>1</boolean><key>category</key><integer>6</integer><key>description</key><string>value 5 é中😀</string><key>flags</key><binary encoding="base64" /><key>group_id</key><uuid>00000000-0000-4000-8000-000000000006</uuid><key>landing_type</key><integer>2</integer><key>local_id</key><integer>-8105</integer><key>media_desc</key><string>value 9 é中😀</string><key>media_height</key><integer>-10131</integer><key>media_id</key><uuid>00000000-0000-4000-8000-00000000000c</uuid><key>media_loop</key><boolean>1</boolean><key>media_type</key><string>value 13 é中😀</string><key>media_url</key><string>value 14 é中😀</string><key>media_width</key><integer>-15196</integer><key>music_url</key><string>value 16 é中😀</string><key>name</key><string>value 17 é中😀</string><key>obscure_media</key><boolean>1</boolean><key>obscure_music</key><boolean>1</boolean><key>parcel_flags</key><binary encoding="base64">AAgAAA==</binary><key>pass_hours</key><real>26.75</real><key>privacy</key><boolean>1</boolean><key>pass_price</key><integer>2200067</integer><key>sale_price</key><integer>2400073</integer><key>snapshot_id</key><uuid>00000000-0000-4000-8000-000000000019</uuid><key>user_location</key><array><real>26.5</real><real>-52</real><real>6.5</real></array><key>user_look_at</key><array><real>27.5</real><real>-54</real><real>6.75</real></array><key>see_avs</key><boolean>1</boolean><key>any_av_sounds</key><boolean>1</boolean><key>group_av_sounds</key><boolean>1</boolean></map></llsd>
+--- ParcelPropertiesUpdate read back
+ParcelPropertiesUpdateMessage
+  AuthBuyerID = UUID 00000000-0000-4000-8000-000000000002
+  MediaAutoScale = Boolean True
+  Category = ParcelCategory.Gaming
+  Desc = "value 5 é中😀"
+  GroupID = UUID 00000000-0000-4000-8000-000000000006
+  Landing = LandingType.Direct
+  LocalID = Int32 -8105
+  MediaDesc = "value 9 é中😀"
+  MediaHeight = Int32 -10131
+  MediaLoop = Boolean True
+  MediaID = UUID 00000000-0000-4000-8000-00000000000c
+  MediaType = "value 13 é中😀"
+  MediaURL = "value 14 é中😀"
+  MediaWidth = Int32 -15196
+  MusicURL = "value 16 é中😀"
+  Name = "value 17 é中😀"
+  ObscureMedia = Boolean True
+  ObscureMusic = Boolean True
+  ParcelFlags = ParcelFlags.UrlWebPage
+  PassHours = float 26.75
+  PassPrice = UInt32 2200067
+  Privacy = Boolean True
+  SalePrice = UInt32 2400073
+  SnapshotID = UUID 00000000-0000-4000-8000-000000000019
+  UserLocation = Vector3 26.5 -52 6.5
+  UserLookAt = Vector3 27.5 -54 6.75
+  SeeAVs = Boolean True
+  AnyAVSounds = Boolean True
+  GroupAVSounds = Boolean True
+--- ObjectMediaNavigate written
+<llsd><map><key>current_url</key><string>http://example.test/page?x=1&amp;y=2</string><key>object_id</key><uuid>00000000-0000-4000-8000-000000000003</uuid><key>texture_index</key><integer>2</integer></map></llsd>
+--- ObjectMediaNavigate read back
+ObjectMediaNavigateMessage
+  URL = "http://example.test/page?x=1&y=2"
+  PrimID = UUID 00000000-0000-4000-8000-000000000003
+  Face = Int32 2
+--- ObjectMedia request written
+<llsd><map><key>object_id</key><uuid>00000000-0000-4000-8000-000000000003</uuid><key>verb</key><string>GET</string></map></llsd>
+--- ObjectMedia request read back
+ObjectMediaMessage
+  Request = ObjectMediaRequest
+    PrimID = UUID 00000000-0000-4000-8000-000000000003
+    Verb = "GET"
+--- ObjectMedia response written
+<llsd><map><key>object_id</key><uuid>00000000-0000-4000-8000-000000000003</uuid><key>object_media_data</key><array><map><key>alt_image_enable</key><boolean>1</boolean><key>auto_loop</key><boolean>1</boolean><key>auto_play</key><boolean>1</boolean><key>auto_scale</key><boolean>1</boolean><key>auto_zoom</key><boolean>1</boolean><key>controls</key><integer>1</integer><key>current_url</key><string>value 9 é中😀</string><key>first_click_interact</key><boolean>1</boolean><key>height_pixels</key><integer>-10131</integer><key>home_url</key><string>value 8 é中😀</string><key>perms_control</key><integer>2</integer><key>perms_interact</key><integer>4</integer><key>whitelist</key><array><string>value 16 é中😀</string><string>value 17 é中😀</string></array><key>whitelist_enable</key><boolean>1</boolean><key>width_pixels</key><integer>-11144</integer></map><undef /><map><key>alt_image_enable</key><boolean>0</boolean><key>auto_loop</key><boolean>0</boolean><key>auto_play</key><boolean>0</boolean><key>auto_scale</key><boolean>0</boolean><key>auto_zoom</key><boolean>0</boolean><key>controls</key><integer>0</integer><key>current_url</key><string /><key>first_click_interact</key><boolean>0</boolean><key>height_pixels</key><integer>0</integer><key>home_url</key><string /><key>perms_control</key><integer>0</integer><key>perms_interact</key><integer>0</integer><key>whitelist</key><array /><key>whitelist_enable</key><boolean>0</boolean><key>width_pixels</key><integer>0</integer></map></array><key>object_media_version</key><string>x-mv:0000000016/00000000-0000-4000-8000-000000000001</string></map></llsd>
+--- ObjectMedia response read back
+ObjectMediaResponse
+  PrimID = UUID 00000000-0000-4000-8000-000000000003
+  FaceMedia = MediaEntry[][3]
+    [0] = MediaEntry
+        AutoLoop = Boolean True
+        AutoPlay = Boolean True
+        AutoScale = Boolean True
+        AutoZoom = Boolean True
+        InteractOnFirstClick = Boolean True
+        Controls = MediaControls.Mini
+        HomeURL = "value 8 é中😀"
+        CurrentURL = "value 9 é中😀"
+        Height = Int32 -10131
+        Width = Int32 -11144
+        ControlPermissions = MediaPermission.Group
+        InteractPermissions = MediaPermission.Anyone
+        EnableWhiteList = Boolean True
+        WhiteList = String[][2]
+          [0] = "value 16 é中😀"
+          [1] = "value 17 é中😀"
+        EnableAlternativeImage = Boolean True
+    [1] = null
+    [2] = MediaEntry
+        AutoLoop = Boolean False
+        AutoPlay = Boolean False
+        AutoScale = Boolean False
+        AutoZoom = Boolean False
+        InteractOnFirstClick = Boolean False
+        Controls = MediaControls.Standard
+        HomeURL = ""
+        CurrentURL = ""
+        Height = Int32 0
+        Width = Int32 0
+        ControlPermissions = MediaPermission.None
+        InteractPermissions = MediaPermission.None
+        EnableWhiteList = Boolean False
+        WhiteList = String[][0]
+        EnableAlternativeImage = Boolean False
+  Version = "x-mv:0000000016/00000000-0000-4000-8000-000000000001"
+--- ObjectMedia update written
+<llsd><map><key>object_id</key><uuid>00000000-0000-4000-8000-000000000003</uuid><key>object_media_data</key><array><map><key>alt_image_enable</key><boolean>1</boolean><key>auto_loop</key><boolean>1</boolean><key>auto_play</key><boolean>1</boolean><key>auto_scale</key><boolean>1</boolean><key>auto_zoom</key><boolean>1</boolean><key>controls</key><integer>1</integer><key>current_url</key><string>value 9 é中😀</string><key>first_click_interact</key><boolean>1</boolean><key>height_pixels</key><integer>-10131</integer><key>home_url</key><string>value 8 é中😀</string><key>perms_control</key><integer>2</integer><key>perms_interact</key><integer>4</integer><key>whitelist</key><array><string>value 16 é中😀</string><string>value 17 é中😀</string></array><key>whitelist_enable</key><boolean>1</boolean><key>width_pixels</key><integer>-11144</integer></map><undef /></array><key>verb</key><string>UPDATE</string></map></llsd>
+--- ObjectMedia update read back
+ObjectMediaMessage
+  Request = ObjectMediaUpdate
+    PrimID = UUID 00000000-0000-4000-8000-000000000003
+    FaceMedia = MediaEntry[][2]
+      [0] = MediaEntry
+          AutoLoop = Boolean True
+          AutoPlay = Boolean True
+          AutoScale = Boolean True
+          AutoZoom = Boolean True
+          InteractOnFirstClick = Boolean True
+          Controls = MediaControls.Mini
+          HomeURL = "value 8 é中😀"
+          CurrentURL = "value 9 é中😀"
+          Height = Int32 -10131
+          Width = Int32 -11144
+          ControlPermissions = MediaPermission.Group
+          InteractPermissions = MediaPermission.Anyone
+          EnableWhiteList = Boolean True
+          WhiteList = String[][2]
+            [0] = "value 16 é中😀"
+            [1] = "value 17 é中😀"
+          EnableAlternativeImage = Boolean True
+      [1] = null
+    Verb = "UPDATE"

@@ -1,0 +1,66 @@
+Halcyon.Framework.Communications.Messages.ObjectPostMessage
+=== Null
+written byte[0]
+read back
+ObjectPostMessage
+  Sog = null
+  Pos = null
+  NumAvatars = Int32 0
+  Avatars = null
+  SuspendedMilliseconds = null
+written again byte[0]
+=== Empty
+written byte[13]
+0000: 0a 00 12 00 29 00 00 00 00 00 00 00 00
+read back
+ObjectPostMessage
+  Sog = byte[0] 
+  Pos = Vector3 0 0 0
+  NumAvatars = Int32 0
+  Avatars = null
+  SuspendedMilliseconds = double 0
+written again byte[13]
+0000: 0a 00 12 00 29 00 00 00 00 00 00 00 00
+=== Full
+written byte[86]
+0000: 0a 07 02 21 40 5f 7e 9d bc 12 0f 0d 00 00 60 40 15 00 00 c0 c0 1d 00 00 40 3f 18 ab e0 ff ff ff
+0020: ff ff ff ff 01 22 12 09 00 00 00 00 00 00 00 40 11 80 00 00 00 00 00 00 06 22 12 09 00 00 00 00
+0040: 00 00 00 40 11 80 00 00 00 00 00 00 07 29 00 00 00 00 00 20 34 40
+read back
+ObjectPostMessage
+  Sog = byte[7] 0221405f7e9dbc
+  Pos = Vector3 3.5 -6 0.75
+  NumAvatars = Int32 -4053
+  Avatars = Guid[][2]
+    [0] = Guid 00000000-0000-4000-8000-000000000006
+    [1] = Guid 00000000-0000-4000-8000-000000000007
+  SuspendedMilliseconds = double 20.125
+written again byte[86]
+0000: 0a 07 02 21 40 5f 7e 9d bc 12 0f 0d 00 00 60 40 15 00 00 c0 c0 1d 00 00 40 3f 18 ab e0 ff ff ff
+0020: ff ff ff ff 01 22 12 09 00 00 00 00 00 00 00 40 11 80 00 00 00 00 00 00 06 22 12 09 00 00 00 00
+0040: 00 00 00 40 11 80 00 00 00 00 00 00 07 29 00 00 00 00 00 20 34 40
+=== an empty message
+read
+ObjectPostMessage
+  Sog = null
+  Pos = null
+  NumAvatars = Int32 0
+  Avatars = null
+  SuspendedMilliseconds = null
+written byte[0]
+=== a full message with fields 99999 of every wire type added
+read
+ObjectPostMessage
+  Sog = byte[7] 0221405f7e9dbc
+  Pos = Vector3 3.5 -6 0.75
+  NumAvatars = Int32 -4053
+  Avatars = Guid[][2]
+    [0] = Guid 00000000-0000-4000-8000-000000000006
+    [1] = Guid 00000000-0000-4000-8000-000000000007
+  SuspendedMilliseconds = double 20.125
+written byte[86]
+0000: 0a 07 02 21 40 5f 7e 9d bc 12 0f 0d 00 00 60 40 15 00 00 c0 c0 1d 00 00 40 3f 18 ab e0 ff ff ff
+0020: ff ff ff ff 01 22 12 09 00 00 00 00 00 00 00 40 11 80 00 00 00 00 00 00 06 22 12 09 00 00 00 00
+0040: 00 00 00 40 11 80 00 00 00 00 00 00 07 29 00 00 00 00 00 20 34 40
+=== a truncated full message
+EXCEPTION System.IO.EndOfStreamException

@@ -1,0 +1,210 @@
+Halcyon.Framework.Materials.GltfOverride
+=== Null
+written byte[0]
+read back
+GltfOverride
+  Face = UInt32 0
+  BaseColorTexture = null
+  NormalTexture = null
+  MetallicRoughnessTexture = null
+  EmissiveTexture = null
+  BaseColor = null
+  Emissive = null
+  Metallic = null
+  Roughness = null
+  AlphaMode = null
+  AlphaCutoff = null
+  DoubleSided = null
+  BaseColorTransform = null
+  NormalTransform = null
+  MetallicRoughnessTransform = null
+  EmissiveTransform = null
+written again byte[0]
+=== Empty
+written byte[56]
+0000: 12 00 1a 00 22 00 2a 00 45 00 00 00 00 4d 00 00 00 00 50 00 5d 00 00 00 00 60 00 6a 05 1d 00 00
+0020: 00 00 72 05 1d 00 00 00 00 7a 05 1d 00 00 00 00 82 01 05 1d 00 00 00 00
+read back
+GltfOverride
+  Face = UInt32 0
+  BaseColorTexture = Guid 00000000-0000-0000-0000-000000000000
+  NormalTexture = Guid 00000000-0000-0000-0000-000000000000
+  MetallicRoughnessTexture = Guid 00000000-0000-0000-0000-000000000000
+  EmissiveTexture = Guid 00000000-0000-0000-0000-000000000000
+  BaseColor = null
+  Emissive = null
+  Metallic = float 0
+  Roughness = float 0
+  AlphaMode = Int32 0
+  AlphaCutoff = float 0
+  DoubleSided = Boolean False
+  BaseColorTransform = GltfTextureTransform
+    Offset = null
+    Scale = null
+    Rotation = float 0
+  NormalTransform = GltfTextureTransform
+    Offset = null
+    Scale = null
+    Rotation = float 0
+  MetallicRoughnessTransform = GltfTextureTransform
+    Offset = null
+    Scale = null
+    Rotation = float 0
+  EmissiveTransform = GltfTextureTransform
+    Offset = null
+    Scale = null
+    Rotation = float 0
+written again byte[56]
+0000: 12 00 1a 00 22 00 2a 00 45 00 00 00 00 4d 00 00 00 00 50 00 5d 00 00 00 00 60 00 6a 05 1d 00 00
+0020: 00 00 72 05 1d 00 00 00 00 7a 05 1d 00 00 00 00 82 01 05 1d 00 00 00 00
+=== Full
+written byte[241]
+0000: 08 c7 9a 0c 12 12 09 00 00 00 00 00 00 00 40 11 80 00 00 00 00 00 00 03 1a 12 09 00 00 00 00 00
+0020: 00 00 40 11 80 00 00 00 00 00 00 04 22 12 09 00 00 00 00 00 00 00 40 11 80 00 00 00 00 00 00 05
+0040: 2a 12 09 00 00 00 00 00 00 00 40 11 80 00 00 00 00 00 00 06 35 00 00 28 41 35 00 00 3c 41 3d 00
+0060: 00 64 41 3d 00 00 78 41 45 00 00 86 41 4d 00 00 90 41 50 a4 89 ff ff ff ff ff ff ff 01 5d 00 00
+0080: a4 41 60 01 6a 19 0d 00 00 cc 41 0d 00 00 d6 41 15 00 00 ea 41 15 00 00 f4 41 1d 00 00 fe 41 72
+00a0: 19 0d 00 00 0e 42 0d 00 00 13 42 15 00 00 1d 42 15 00 00 22 42 1d 00 00 27 42 7a 19 0d 00 00 36
+00c0: 42 0d 00 00 3b 42 15 00 00 45 42 15 00 00 4a 42 1d 00 00 4f 42 82 01 19 0d 00 00 5e 42 0d 00 00
+00e0: 63 42 15 00 00 6d 42 15 00 00 72 42 1d 00 00 77 42
+read back
+GltfOverride
+  Face = UInt32 200007
+  BaseColorTexture = Guid 00000000-0000-4000-8000-000000000003
+  NormalTexture = Guid 00000000-0000-4000-8000-000000000004
+  MetallicRoughnessTexture = Guid 00000000-0000-4000-8000-000000000005
+  EmissiveTexture = Guid 00000000-0000-4000-8000-000000000006
+  BaseColor = Single[][2]
+    [0] = float 10.5
+    [1] = float 11.75
+  Emissive = Single[][2]
+    [0] = float 14.25
+    [1] = float 15.5
+  Metallic = float 16.75
+  Roughness = float 18
+  AlphaMode = Int32 -15196
+  AlphaCutoff = float 20.5
+  DoubleSided = Boolean True
+  BaseColorTransform = GltfTextureTransform
+    Offset = Single[][2]
+      [0] = float 25.5
+      [1] = float 26.75
+    Scale = Single[][2]
+      [0] = float 29.25
+      [1] = float 30.5
+    Rotation = float 31.75
+  NormalTransform = GltfTextureTransform
+    Offset = Single[][2]
+      [0] = float 35.5
+      [1] = float 36.75
+    Scale = Single[][2]
+      [0] = float 39.25
+      [1] = float 40.5
+    Rotation = float 41.75
+  MetallicRoughnessTransform = GltfTextureTransform
+    Offset = Single[][2]
+      [0] = float 45.5
+      [1] = float 46.75
+    Scale = Single[][2]
+      [0] = float 49.25
+      [1] = float 50.5
+    Rotation = float 51.75
+  EmissiveTransform = GltfTextureTransform
+    Offset = Single[][2]
+      [0] = float 55.5
+      [1] = float 56.75
+    Scale = Single[][2]
+      [0] = float 59.25
+      [1] = float 60.5
+    Rotation = float 61.75
+written again byte[241]
+0000: 08 c7 9a 0c 12 12 09 00 00 00 00 00 00 00 40 11 80 00 00 00 00 00 00 03 1a 12 09 00 00 00 00 00
+0020: 00 00 40 11 80 00 00 00 00 00 00 04 22 12 09 00 00 00 00 00 00 00 40 11 80 00 00 00 00 00 00 05
+0040: 2a 12 09 00 00 00 00 00 00 00 40 11 80 00 00 00 00 00 00 06 35 00 00 28 41 35 00 00 3c 41 3d 00
+0060: 00 64 41 3d 00 00 78 41 45 00 00 86 41 4d 00 00 90 41 50 a4 89 ff ff ff ff ff ff ff 01 5d 00 00
+0080: a4 41 60 01 6a 19 0d 00 00 cc 41 0d 00 00 d6 41 15 00 00 ea 41 15 00 00 f4 41 1d 00 00 fe 41 72
+00a0: 19 0d 00 00 0e 42 0d 00 00 13 42 15 00 00 1d 42 15 00 00 22 42 1d 00 00 27 42 7a 19 0d 00 00 36
+00c0: 42 0d 00 00 3b 42 15 00 00 45 42 15 00 00 4a 42 1d 00 00 4f 42 82 01 19 0d 00 00 5e 42 0d 00 00
+00e0: 63 42 15 00 00 6d 42 15 00 00 72 42 1d 00 00 77 42
+=== an empty message
+read
+GltfOverride
+  Face = UInt32 0
+  BaseColorTexture = null
+  NormalTexture = null
+  MetallicRoughnessTexture = null
+  EmissiveTexture = null
+  BaseColor = null
+  Emissive = null
+  Metallic = null
+  Roughness = null
+  AlphaMode = null
+  AlphaCutoff = null
+  DoubleSided = null
+  BaseColorTransform = null
+  NormalTransform = null
+  MetallicRoughnessTransform = null
+  EmissiveTransform = null
+written byte[0]
+=== a full message with fields 99999 of every wire type added
+read
+GltfOverride
+  Face = UInt32 200007
+  BaseColorTexture = Guid 00000000-0000-4000-8000-000000000003
+  NormalTexture = Guid 00000000-0000-4000-8000-000000000004
+  MetallicRoughnessTexture = Guid 00000000-0000-4000-8000-000000000005
+  EmissiveTexture = Guid 00000000-0000-4000-8000-000000000006
+  BaseColor = Single[][2]
+    [0] = float 10.5
+    [1] = float 11.75
+  Emissive = Single[][2]
+    [0] = float 14.25
+    [1] = float 15.5
+  Metallic = float 16.75
+  Roughness = float 18
+  AlphaMode = Int32 -15196
+  AlphaCutoff = float 20.5
+  DoubleSided = Boolean True
+  BaseColorTransform = GltfTextureTransform
+    Offset = Single[][2]
+      [0] = float 25.5
+      [1] = float 26.75
+    Scale = Single[][2]
+      [0] = float 29.25
+      [1] = float 30.5
+    Rotation = float 31.75
+  NormalTransform = GltfTextureTransform
+    Offset = Single[][2]
+      [0] = float 35.5
+      [1] = float 36.75
+    Scale = Single[][2]
+      [0] = float 39.25
+      [1] = float 40.5
+    Rotation = float 41.75
+  MetallicRoughnessTransform = GltfTextureTransform
+    Offset = Single[][2]
+      [0] = float 45.5
+      [1] = float 46.75
+    Scale = Single[][2]
+      [0] = float 49.25
+      [1] = float 50.5
+    Rotation = float 51.75
+  EmissiveTransform = GltfTextureTransform
+    Offset = Single[][2]
+      [0] = float 55.5
+      [1] = float 56.75
+    Scale = Single[][2]
+      [0] = float 59.25
+      [1] = float 60.5
+    Rotation = float 61.75
+written byte[241]
+0000: 08 c7 9a 0c 12 12 09 00 00 00 00 00 00 00 40 11 80 00 00 00 00 00 00 03 1a 12 09 00 00 00 00 00
+0020: 00 00 40 11 80 00 00 00 00 00 00 04 22 12 09 00 00 00 00 00 00 00 40 11 80 00 00 00 00 00 00 05
+0040: 2a 12 09 00 00 00 00 00 00 00 40 11 80 00 00 00 00 00 00 06 35 00 00 28 41 35 00 00 3c 41 3d 00
+0060: 00 64 41 3d 00 00 78 41 45 00 00 86 41 4d 00 00 90 41 50 a4 89 ff ff ff ff ff ff ff 01 5d 00 00
+0080: a4 41 60 01 6a 19 0d 00 00 cc 41 0d 00 00 d6 41 15 00 00 ea 41 15 00 00 f4 41 1d 00 00 fe 41 72
+00a0: 19 0d 00 00 0e 42 0d 00 00 13 42 15 00 00 1d 42 15 00 00 22 42 1d 00 00 27 42 7a 19 0d 00 00 36
+00c0: 42 0d 00 00 3b 42 15 00 00 45 42 15 00 00 4a 42 1d 00 00 4f 42 82 01 19 0d 00 00 5e 42 0d 00 00
+00e0: 63 42 15 00 00 6d 42 15 00 00 72 42 1d 00 00 77 42
+=== a truncated full message
+EXCEPTION System.IO.EndOfStreamException

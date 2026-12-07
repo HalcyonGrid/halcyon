@@ -1,4 +1,4 @@
-protobuf-net 3.4.40 and protobuf-net.Core 3.4.40, https://github.com/protobuf-net/protobuf-net
+protobuf-net 3.4.51 and protobuf-net.Core 3.4.51, https://github.com/protobuf-net/protobuf-net
 
 A .NET implementation of Protocol Buffers by Marc Gravell, licensed under the Apache License, Version 2.0, whose text is in Apache-2.0.txt.
 

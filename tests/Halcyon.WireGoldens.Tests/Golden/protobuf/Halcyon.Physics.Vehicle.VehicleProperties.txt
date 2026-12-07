@@ -1,0 +1,175 @@
+Halcyon.Physics.Vehicle.VehicleProperties
+=== Null
+written byte[0]
+read back
+VehicleProperties
+  Type = VehicleType.None
+  Flags = VehicleFlags.None
+  ParamsFloat = Dictionary`2[0]
+  ParamsRot = Dictionary`2[0]
+  ParamsVec = Dictionary`2[0]
+  Dynamics = null
+written again byte[0]
+=== Empty
+written byte[43]
+0000: 32 29 12 05 25 00 00 80 3f 1a 00 22 00 2a 00 3a 00 4a 04 08 01 10 0f 52 00 5a 00 62 00 6a 00 82
+0020: 01 00 8a 01 00 b2 01 00 ba 01 00
+read back
+VehicleProperties
+  Type = VehicleType.None
+  Flags = VehicleFlags.None
+  ParamsFloat = Dictionary`2[0]
+  ParamsRot = Dictionary`2[0]
+  ParamsVec = Dictionary`2[0]
+  Dynamics = DynamicsSimulationData
+    Valid_deprecated = Boolean False
+    LastRotation_deprecated = Quaternion 0 0 0 1
+    LocalLinearVelocity = Vector3 0 0 0
+    LocalAngularVelocity = Vector3 0 0 0
+    LinearTargetVelocity = Vector3 0 0 0
+    LinearDecayIndex = float 0
+    AngularTargetVelocity = Vector3 0 0 0
+    AngularDecayIndex = float 0
+    LastAccessTOD = DateTime 0001-01-01T07:53:00.0000000Z
+    AngularDirection = Vector3 0 0 0
+    LinearDirection = Vector3 0 0 0
+    LastPosition = Vector3 0 0 0
+    ShortTermPositionDelta = Vector3 0 0 0
+    LastVerticalAngle = float 0
+    VerticalForceAdjust = float 0
+    TargetAngularDelta = Vector3 0 0 0
+    TargetLinearDelta = Vector3 0 0 0
+    Timestep = float 0
+    BankingDirection = float 0
+    BankingTargetVelocity = float 0
+    LastVerticalFrameNumber = UInt32 0
+    WindDirection = Vector3 0 0 0
+    WaterDirection = Vector3 0 0 0
+written again byte[43]
+0000: 32 29 12 05 25 00 00 80 3f 1a 00 22 00 2a 00 3a 00 4a 04 08 01 10 0f 52 00 5a 00 62 00 6a 00 82
+0020: 01 00 8a 01 00 b2 01 00 ba 01 00
+=== Full
+written byte[379]
+0000: 08 02 10 04 1a 07 08 1c 15 00 00 00 41 1a 07 08 1e 15 00 00 28 41 22 18 08 2c 12 14 0d 00 00 00
+0020: 3f 15 00 00 00 3f 1d 00 00 00 3f 25 00 00 00 3f 2a 13 08 12 12 0f 0d 00 00 84 41 15 00 00 00 c2
+0040: 1d 00 00 80 40 2a 13 08 14 12 0f 0d 00 00 94 41 15 00 00 10 c2 1d 00 00 90 40 32 9e 02 08 01 12
+0060: 14 0d 00 00 00 3f 15 00 00 00 3f 1d 00 00 00 3f 25 00 00 00 3f 1a 0f 0d 00 00 b4 41 15 00 00 30
+0080: c2 1d 00 00 b0 40 22 0f 0d 00 00 bc 41 15 00 00 38 c2 1d 00 00 b8 40 2a 0f 0d 00 00 c4 41 15 00
+00a0: 00 40 c2 1d 00 00 c0 40 35 00 00 fe 41 3a 0f 0d 00 00 d4 41 15 00 00 50 c2 1d 00 00 d0 40 45 00
+00c0: 00 09 42 4a 08 08 82 fe c5 95 0d 10 03 52 0f 0d 00 00 ec 41 15 00 00 68 c2 1d 00 00 e8 40 5a 0f
+00e0: 0d 00 00 f4 41 15 00 00 70 c2 1d 00 00 f0 40 62 0f 0d 00 00 fc 41 15 00 00 78 c2 1d 00 00 f8 40
+0100: 6a 0f 0d 00 00 02 42 15 00 00 80 c2 1d 00 00 00 41 75 00 00 27 42 7d 00 00 2c 42 82 01 0f 0d 00
+0120: 00 0e 42 15 00 00 8c c2 1d 00 00 0c 41 8a 01 0f 0d 00 00 12 42 15 00 00 90 c2 1d 00 00 10 41 95
+0140: 01 00 00 3b 42 9d 01 00 00 40 42 a5 01 00 00 45 42 a8 01 f9 92 f4 01 b2 01 0f 0d 00 00 26 42 15
+0160: 00 00 a4 c2 1d 00 00 24 41 ba 01 0f 0d 00 00 2a 42 15 00 00 a8 c2 1d 00 00 28 41
+read back
+VehicleProperties
+  Type = VehicleType.Car
+  Flags = VehicleFlags.HoverWaterOnly
+  ParamsFloat = Dictionary`2[2]
+    [VehicleLinearDeflectionEfficiency] = float 8
+    [VehicleLinearMotorTimescale_] = float 10.5
+  ParamsRot = Dictionary`2[1]
+    [VehicleReferenceFrame] = Quaternion 0.5 0.5 0.5 0.5
+  ParamsVec = Dictionary`2[2]
+    [VehicleLinearMotorDirection] = Vector3 16.5 -32 4
+    [VehicleLinearMotorOffset] = Vector3 18.5 -36 4.5
+  Dynamics = DynamicsSimulationData
+    Valid_deprecated = Boolean True
+    LastRotation_deprecated = Quaternion 0.5 0.5 0.5 0.5
+    LocalLinearVelocity = Vector3 22.5 -44 5.5
+    LocalAngularVelocity = Vector3 23.5 -46 5.75
+    LinearTargetVelocity = Vector3 24.5 -48 6
+    LinearDecayIndex = float 31.75
+    AngularTargetVelocity = Vector3 26.5 -52 6.5
+    AngularDecayIndex = float 34.25
+    LastAccessTOD = DateTime 2026-01-03T15:04:33.0000000Z
+    AngularDirection = Vector3 29.5 -58 7.25
+    LinearDirection = Vector3 30.5 -60 7.5
+    LastPosition = Vector3 31.5 -62 7.75
+    ShortTermPositionDelta = Vector3 32.5 -64 8
+    LastVerticalAngle = float 41.75
+    VerticalForceAdjust = float 43
+    TargetAngularDelta = Vector3 35.5 -70 8.75
+    TargetLinearDelta = Vector3 36.5 -72 9
+    Timestep = float 46.75
+    BankingDirection = float 48
+    BankingTargetVelocity = float 49.25
+    LastVerticalFrameNumber = UInt32 4000121
+    WindDirection = Vector3 41.5 -82 10.25
+    WaterDirection = Vector3 42.5 -84 10.5
+written again byte[379]
+0000: 08 02 10 04 1a 07 08 1c 15 00 00 00 41 1a 07 08 1e 15 00 00 28 41 22 18 08 2c 12 14 0d 00 00 00
+0020: 3f 15 00 00 00 3f 1d 00 00 00 3f 25 00 00 00 3f 2a 13 08 12 12 0f 0d 00 00 84 41 15 00 00 00 c2
+0040: 1d 00 00 80 40 2a 13 08 14 12 0f 0d 00 00 94 41 15 00 00 10 c2 1d 00 00 90 40 32 9e 02 08 01 12
+0060: 14 0d 00 00 00 3f 15 00 00 00 3f 1d 00 00 00 3f 25 00 00 00 3f 1a 0f 0d 00 00 b4 41 15 00 00 30
+0080: c2 1d 00 00 b0 40 22 0f 0d 00 00 bc 41 15 00 00 38 c2 1d 00 00 b8 40 2a 0f 0d 00 00 c4 41 15 00
+00a0: 00 40 c2 1d 00 00 c0 40 35 00 00 fe 41 3a 0f 0d 00 00 d4 41 15 00 00 50 c2 1d 00 00 d0 40 45 00
+00c0: 00 09 42 4a 08 08 82 fe c5 95 0d 10 03 52 0f 0d 00 00 ec 41 15 00 00 68 c2 1d 00 00 e8 40 5a 0f
+00e0: 0d 00 00 f4 41 15 00 00 70 c2 1d 00 00 f0 40 62 0f 0d 00 00 fc 41 15 00 00 78 c2 1d 00 00 f8 40
+0100: 6a 0f 0d 00 00 02 42 15 00 00 80 c2 1d 00 00 00 41 75 00 00 27 42 7d 00 00 2c 42 82 01 0f 0d 00
+0120: 00 0e 42 15 00 00 8c c2 1d 00 00 0c 41 8a 01 0f 0d 00 00 12 42 15 00 00 90 c2 1d 00 00 10 41 95
+0140: 01 00 00 3b 42 9d 01 00 00 40 42 a5 01 00 00 45 42 a8 01 f9 92 f4 01 b2 01 0f 0d 00 00 26 42 15
+0160: 00 00 a4 c2 1d 00 00 24 41 ba 01 0f 0d 00 00 2a 42 15 00 00 a8 c2 1d 00 00 28 41
+=== an empty message
+read
+VehicleProperties
+  Type = VehicleType.None
+  Flags = VehicleFlags.None
+  ParamsFloat = Dictionary`2[0]
+  ParamsRot = Dictionary`2[0]
+  ParamsVec = Dictionary`2[0]
+  Dynamics = null
+written byte[0]
+=== a full message with fields 99999 of every wire type added
+read
+VehicleProperties
+  Type = VehicleType.Car
+  Flags = VehicleFlags.HoverWaterOnly
+  ParamsFloat = Dictionary`2[2]
+    [VehicleLinearDeflectionEfficiency] = float 8
+    [VehicleLinearMotorTimescale_] = float 10.5
+  ParamsRot = Dictionary`2[1]
+    [VehicleReferenceFrame] = Quaternion 0.5 0.5 0.5 0.5
+  ParamsVec = Dictionary`2[2]
+    [VehicleLinearMotorDirection] = Vector3 16.5 -32 4
+    [VehicleLinearMotorOffset] = Vector3 18.5 -36 4.5
+  Dynamics = DynamicsSimulationData
+    Valid_deprecated = Boolean True
+    LastRotation_deprecated = Quaternion 0.5 0.5 0.5 0.5
+    LocalLinearVelocity = Vector3 22.5 -44 5.5
+    LocalAngularVelocity = Vector3 23.5 -46 5.75
+    LinearTargetVelocity = Vector3 24.5 -48 6
+    LinearDecayIndex = float 31.75
+    AngularTargetVelocity = Vector3 26.5 -52 6.5
+    AngularDecayIndex = float 34.25
+    LastAccessTOD = DateTime 2026-01-03T15:04:33.0000000Z
+    AngularDirection = Vector3 29.5 -58 7.25
+    LinearDirection = Vector3 30.5 -60 7.5
+    LastPosition = Vector3 31.5 -62 7.75
+    ShortTermPositionDelta = Vector3 32.5 -64 8
+    LastVerticalAngle = float 41.75
+    VerticalForceAdjust = float 43
+    TargetAngularDelta = Vector3 35.5 -70 8.75
+    TargetLinearDelta = Vector3 36.5 -72 9
+    Timestep = float 46.75
+    BankingDirection = float 48
+    BankingTargetVelocity = float 49.25
+    LastVerticalFrameNumber = UInt32 4000121
+    WindDirection = Vector3 41.5 -82 10.25
+    WaterDirection = Vector3 42.5 -84 10.5
+written byte[379]
+0000: 08 02 10 04 1a 07 08 1c 15 00 00 00 41 1a 07 08 1e 15 00 00 28 41 22 18 08 2c 12 14 0d 00 00 00
+0020: 3f 15 00 00 00 3f 1d 00 00 00 3f 25 00 00 00 3f 2a 13 08 12 12 0f 0d 00 00 84 41 15 00 00 00 c2
+0040: 1d 00 00 80 40 2a 13 08 14 12 0f 0d 00 00 94 41 15 00 00 10 c2 1d 00 00 90 40 32 9e 02 08 01 12
+0060: 14 0d 00 00 00 3f 15 00 00 00 3f 1d 00 00 00 3f 25 00 00 00 3f 1a 0f 0d 00 00 b4 41 15 00 00 30
+0080: c2 1d 00 00 b0 40 22 0f 0d 00 00 bc 41 15 00 00 38 c2 1d 00 00 b8 40 2a 0f 0d 00 00 c4 41 15 00
+00a0: 00 40 c2 1d 00 00 c0 40 35 00 00 fe 41 3a 0f 0d 00 00 d4 41 15 00 00 50 c2 1d 00 00 d0 40 45 00
+00c0: 00 09 42 4a 08 08 82 fe c5 95 0d 10 03 52 0f 0d 00 00 ec 41 15 00 00 68 c2 1d 00 00 e8 40 5a 0f
+00e0: 0d 00 00 f4 41 15 00 00 70 c2 1d 00 00 f0 40 62 0f 0d 00 00 fc 41 15 00 00 78 c2 1d 00 00 f8 40
+0100: 6a 0f 0d 00 00 02 42 15 00 00 80 c2 1d 00 00 00 41 75 00 00 27 42 7d 00 00 2c 42 82 01 0f 0d 00
+0120: 00 0e 42 15 00 00 8c c2 1d 00 00 0c 41 8a 01 0f 0d 00 00 12 42 15 00 00 90 c2 1d 00 00 10 41 95
+0140: 01 00 00 3b 42 9d 01 00 00 40 42 a5 01 00 00 45 42 a8 01 f9 92 f4 01 b2 01 0f 0d 00 00 26 42 15
+0160: 00 00 a4 c2 1d 00 00 24 41 ba 01 0f 0d 00 00 2a 42 15 00 00 a8 c2 1d 00 00 28 41
+=== a truncated full message
+EXCEPTION System.IO.EndOfStreamException
