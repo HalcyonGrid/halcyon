@@ -51,7 +51,7 @@
     <!-- Tests only: the export test reads what the SDK would send. -->
     <PackageVersion Include="OpenTelemetry.Exporter.InMemory" Version="1.21.0" />
     <!-- Tests only: MetricCollector<T>. Released 2026-11-10, with the shared framework it matches. -->
-    <PackageVersion Include="Microsoft.Extensions.Diagnostics.Testing" Version="11.0.0" />
+    <PackageVersion Include="Microsoft.Extensions.Diagnostics.Testing" Version="11.0.1" />
   </ItemGroup>
 
   <ItemGroup Label="Physics">
