@@ -67,7 +67,7 @@ services:
       - ALL
     security_opt:
       - no-new-privileges:true
-    image: haproxy:3.2-alpine@sha256:1c3568e520453cc8ba98c39501febcf450429c80e6cc27ecad779961d76e597c
+    image: haproxy:3.5-alpine@sha256:3d582482834d79c27172e8fcfb4ca8d1e5b083bb13ad0381a4015d4e4ec05ad9
     volumes:
       - ./config/aperture-scale/haproxy.cfg:/usr/local/etc/haproxy/haproxy.cfg:ro
     healthcheck:
