@@ -295,5 +295,117 @@ namespace Halcyon.Region.Tests
             Assert.That(_regionCalls, Is.EqualTo(0), "nothing was sent to the new address by this call");
             Assert.That(AddressOfNeighbour(), Is.EqualTo((uint)newPort), "the next question is answered by the grid server, not by the old cache");
         }
+
+        // ---- the review's cases: two calls refused together, a create, the order of the checks, the steady state ----------------------------
+
+        private static RegionInfo NeighbourAt(ushort httpPort)
+        {
+            return RegionInfo.Create(UUID.Random(), "Next Door", NeighbourX, NeighbourY, "127.0.0.1", httpPort, 9001, 8895, null);
+        }
+
+        [Test]
+        public void TwoCallsRefusedAtTheOldAddressBothReachTheNewOneEvenWhenTheCacheAlreadyHoldsIt()
+        {
+            // Two calls took the old address from the cache; the first one's refusal made the cache hold the new one; the second is refused afterwards, finds a fresh entry, and must still be repeated
+            // at the address the grid gives (a lost agent delete leaves a ghost child). The grid here answers the old address to the first question of each call and the new one to the second.
+            ushort oldPort = TestPorts.Free();
+            ushort newPort = ListenAsTheMovedRegion();
+            int questions = 0;
+            FakeGridServices grid = new FakeGridServices { ForgetRefusedAnswer = false, Lookup = handle => NeighbourAt(Interlocked.Increment(ref questions) % 2 == 1 ? oldPort : newPort) };
+            ((TestCommunicationsManager)_scene.CommsManager).UseGridService(grid);
+            RESTInterregionComms comms = NewComms();
+
+            Assert.That(comms.SendCloseAgent(NeighbourHandle, UUID.Random()), Is.True);
+            Assert.That(comms.SendCloseAgent(NeighbourHandle, UUID.Random()), Is.True);
+
+            Assert.That(_regionCalls, Is.EqualTo(2), "both deletes reached the region");
+        }
+
+        [Test]
+        public void ARefusedChildAgentCreateIsMadeOnceAtTheNewAddress()
+        {
+            ushort oldPort = TestPorts.Free();
+            ushort newPort = ListenAsTheMovedRegion();
+            _registeredHttpPort = oldPort;
+            AddressOfNeighbour();
+            Interlocked.Add(ref _clock, 60_000);
+            _registeredHttpPort = newPort;
+            AgentCircuitData circuit = new AgentCircuitData { AgentID = UUID.Random(), SessionID = UUID.Random(), SecureSessionID = UUID.Random(), CircuitCode = 77, FirstName = "A", LastName = "B", child = true };
+
+            bool created = NewComms().SendCreateChildAgent(NeighbourHandle, circuit, false, out string reason);
+
+            Assert.That(created, Is.True, reason);
+            Assert.That(_regionCalls, Is.EqualTo(1));
+        }
+
+        [Test]
+        public void AnUpMessageAboutARegionTheGridDoesNotKnowForgetsNothing()
+        {
+            FakeGridServices grid = new FakeGridServices();
+            ((TestCommunicationsManager)_scene.CommsManager).UseGridService(grid);
+            RegionInfo unknown = new RegionInfo { ExternalHostName = "127.0.0.1", InternalEndPoint = new IPEndPoint(IPAddress.Loopback, 9001), HttpPort = 9300, RegionID = UUID.Random(), RegionLocX = 1105, RegionLocY = 1000 };
+
+            WebException refused = Assert.Throws<WebException>(() => Post("regionup", unknown));   // 403: the grid has no such region
+
+            Assert.That(((HttpWebResponse)refused.Response).StatusCode, Is.EqualTo(HttpStatusCode.Forbidden));
+            Assert.That(grid.Forgotten, Is.Empty, "a refused message costs the cache nothing");
+        }
+
+        [Test]
+        public void ASteadyStateHeartbeatLeavesTheCachedAddressAlone()
+        {
+            _registeredHttpPort = 9101;
+            Announce("regionup", 9101);
+            Assert.That(AddressOfNeighbour(), Is.EqualTo(9101u));
+            int before = _gridQuestions;
+
+            Announce("heartbeat", 9101);
+            Assert.That(AddressOfNeighbour(), Is.EqualTo(9101u));
+
+            Assert.That(_gridQuestions, Is.EqualTo(before), "the cache was kept: the address is the one the neighbour is known at");
+        }
+
+        [Test]
+        public void AFailedUpMessageToANeighbourForgetsItsAddress()
+        {
+            FakeGridServices grid = new FakeGridServices();
+            ((TestCommunicationsManager)_scene.CommsManager).UseGridService(grid);
+            Announce("regionup", TestPorts.Free());   // known, at a port nobody listens on
+            int before = grid.Forgotten.Count;
+
+            _scene.SurroundingRegions.SendRegionUpToNeighbors();
+
+            Assert.That(grid.Forgotten.Count, Is.GreaterThan(before), "the up message was refused, so the address is not trusted");
+        }
+
+        [Test]
+        public void APrunedNeighbourForgetsItsAddress()
+        {
+            FakeGridServices grid = new FakeGridServices();
+            ((TestCommunicationsManager)_scene.CommsManager).UseGridService(grid);
+            Announce("regionup", TestPorts.Free());
+            foreach (KnownNeighborRegion neighbour in _scene.SurroundingRegions.GetNeighborsSnapshot())
+                neighbour.LastPingReceivedOn = Util.GetLongTickCount() - 20 * 60 * 1000;   // not heard from in twenty minutes
+            int before = grid.Forgotten.Count;
+
+            ((Task)typeof(SurroundingRegionManager).GetMethod("DoRegionHeartbeat", System.Reflection.BindingFlags.NonPublic | System.Reflection.BindingFlags.Instance).Invoke(_scene.SurroundingRegions, new object[] { null })).Wait();
+
+            Assert.That(grid.Forgotten.Count, Is.GreaterThan(before));
+            Assert.That(_scene.SurroundingRegions.GetNeighborsSnapshot(), Is.Empty);
+        }
+
+        private void Post(string kind, RegionInfo info)
+        {
+            WebRequest req = WebRequest.Create("http://127.0.0.1:" + _port + "/region2/" + kind);
+            req.Headers["authorization"] = Util.GenerateHttpAuthorization("test");
+            req.Timeout = 10000;
+            req.Method = "POST";
+            byte[] body = OSDParser.SerializeLLSDBinary(info.PackRegionInfoData());
+            using (Stream stream = req.GetRequestStream())
+                stream.Write(body, 0, body.Length);
+            using (WebResponse response = req.GetResponse())
+            {
+            }
+        }
     }
 }

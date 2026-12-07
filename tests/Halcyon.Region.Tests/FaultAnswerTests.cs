@@ -114,6 +114,17 @@ namespace Halcyon.Region.Tests
         }
 
         [Test]
+        public void AFaultToTheNeighbourQueriesGivesNoNeighboursAndNoException()
+        {
+            // the map block query gives null on a fault (it gave an empty answer through the exception before): the callers that read its answer take that as none
+            OGS1GridServices services = Services();
+
+            Assert.That(services.RequestNeighbours(1000, 1000), Is.Empty);
+            Assert.That(services.HasNeighbour(1000, 1000, 1001, 1000), Is.False);
+            Assert.That(services.RequestNeighbors2Async(1000, 1000, 512).Result ?? new List<SimpleRegionInfo>(), Is.Empty);
+        }
+
+        [Test]
         public void AFaultFromAnExternalServerReachesTheScriptAsItsTextAndCode()
         {
             SendRemoteDataRequest request = new SendRemoteDataRequest(1, UUID.Random(), "llRemoteData", _url, 7, "hello");
