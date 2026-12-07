@@ -153,7 +153,7 @@ services:
 
   # ---- the databases and the asset server ------------------------------------------------------
   mysql:
-    image: mysql:8.4@sha256:a81d043930e51745522bd5c430961cf8286f0a23f0a9a2a6e0108f7ea71b0902
+    image: mysql:8.4@sha256:dda33f32f0a2dce4cdbf3ffc3ea4db2a99d8f3fa4f22ad41986995f5b9fa46e5
     restart: unless-stopped
     # The old schema dumps do not load under MySQL 8's default sql_mode; the integration tests clear it too.
     command: ["--sql-mode="]
@@ -675,7 +675,7 @@ services:
   # FOR A TEST GRID ONLY: the password is a throwaway (HALCYON_GRAFANA_PASSWORD), written in this repository.
   grafana:
     profiles: ["metrics"]
-    image: grafana/grafana:13.3.1@sha256:0615ec4fbd4072004b7d86b46ded63013a74b7d6eb1119273dd89e8fa25c13cf
+    image: grafana/grafana:13.3.2@sha256:81556409ba48b2b922e0adb69a2511337d8ba7578f11962eefa6149a2d815101
     restart: unless-stopped
     environment:
       GF_SECURITY_ADMIN_PASSWORD: ${HALCYON_GRAFANA_PASSWORD:-halcyon-test-grafana}
