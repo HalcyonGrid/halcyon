@@ -1,0 +1,2 @@
+agent=00000000-0000-4000-8000-000000000001 position=<250.5, 128, 40.25> far=128
+parcel_privacy: none (the open zone, every avatar sound allowed)

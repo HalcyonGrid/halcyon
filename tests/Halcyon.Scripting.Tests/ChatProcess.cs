@@ -147,12 +147,12 @@ namespace Halcyon.Scripting.Tests
         }
 
         /// <summary>An avatar's viewer types a line: what the viewer's chat packet becomes, as the client stack raises it.</summary>
-        public void AvatarSays(MockClientAPI avatar, string text, ChatTypeEnum type = ChatTypeEnum.Say, int channel = 0)
+        public void AvatarSays(MockClientAPI avatar, string text, ChatTypeEnum type = ChatTypeEnum.Say, int channel = 0, SceneObjectPart dialogOf = null)
         {
             Scene scene = (Scene)avatar.Scene;
             OSChatMessage message = new OSChatMessage
             {
-                Channel = channel, From = string.Empty, Message = text, Type = type, Scene = scene,
+                Channel = channel, From = string.Empty, Message = text, Type = type, Scene = scene, IsScriptDialogReply = dialogOf != null, DialogObjectId = dialogOf?.UUID ?? UUID.Zero,
                 SenderUUID = avatar.AgentId, DestinationUUID = UUID.Zero, Position = scene.GetScenePresence(avatar.AgentId).AbsolutePosition,
             };
             Chat.OnChatFromClientInternal(avatar, message).GetAwaiter().GetResult();

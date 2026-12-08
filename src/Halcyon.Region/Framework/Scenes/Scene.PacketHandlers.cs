@@ -135,7 +135,7 @@ namespace Halcyon.Region.Framework.Scenes
         {
             SceneObjectGroup obj = this.GetGroupByPrim(primLocalID);
 
-            if (obj != null)
+            if (obj != null && ParcelPrivacy.MaySeeAttachment(obj, remoteClient))   // a hidden avatar's attachment is an unknown object to this viewer (ADR 0049 point 2)
             {
                 //The viewer didn't have the cached prim like we thought - force a full update 
                 // so that they will get the full prim
@@ -154,6 +154,7 @@ namespace Halcyon.Region.Framework.Scenes
         {
             SceneObjectGroup group = m_sceneGraph.GetGroupByPrim(primLocalID);
             if (group == null) return;
+            if (!ParcelPrivacy.MaySeeAttachment(group, remoteClient)) return;   // a hidden avatar's attachment is an unknown object to this viewer (ADR 0049 point 2)
 
             if (group.LocalId == primLocalID)
             {

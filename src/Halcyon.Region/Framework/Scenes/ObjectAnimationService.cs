@@ -280,7 +280,11 @@ namespace Halcyon.Region.Framework.Scenes
             }
 
             // Its list as it is now: what changed while it waited is what is sent.
-            m_queue.Flush((presence, part) => part.SendObjectAnimationsTo(presence.ControllingClient));
+            m_queue.Flush((presence, part) =>
+            {
+                if (ParcelPrivacy.MaySeeAttachment(presence, part.ParentGroup))   // an attachment's animations only to a viewer that may see its wearer (ADR 0049 point 2)
+                    part.SendObjectAnimationsTo(presence.ControllingClient);
+            });
         }
 
         /// <summary>

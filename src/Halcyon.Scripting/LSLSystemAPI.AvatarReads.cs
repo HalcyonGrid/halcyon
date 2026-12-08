@@ -87,7 +87,7 @@ namespace Halcyon.Scripting
             // An avatar of this region only (the wiki: "Avatar ID in the same region"): anything else is the empty list.
             if (!UUID.TryParse(agent, out UUID id))
                 return new LSL_List();
-            ScenePresence presence = World.GetScenePresence(id);
+            ScenePresence presence = VisiblePresence(id);
             if (presence == null || presence.IsChildAgent || presence.Appearance == null)
                 return new LSL_List();
 
@@ -112,7 +112,7 @@ namespace Halcyon.Scripting
             LSL_List notFound = new LSL_List().Append("NOT FOUND");
             if (!UUID.TryParse(avatar, out UUID agentId))
                 return notFound;
-            ScenePresence sp = World.GetScenePresence(agentId);
+            ScenePresence sp = VisiblePresence(agentId);
             if (sp == null)
                 return notFound;
             if (sp.IsChildAgent)

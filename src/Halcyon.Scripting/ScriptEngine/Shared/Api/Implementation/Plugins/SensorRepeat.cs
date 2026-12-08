@@ -517,11 +517,18 @@ namespace Halcyon.Scripting.Shared.Api.Plugins
             Vector3 toRegionPos;
             double dis;
 
+            // The sweep's zone is read now, once (ADR 0049 point 8): the zone of the script's object (an attachment's is its wearer's; a bot looks with its own), and each avatar costs one comparison. An avatar of
+            // another zone is not detected, and is not looked at again below (so a name that matches it does not end the sweep either).
+            ScriptPrivacy.Viewpoint view = ScriptPrivacy.From(SensePoint);
+
             foreach (ScenePresence presence in Presences)
             {
                 bool keep = true;
 
                 if (presence.IsDeleted || presence.IsInTransit)
+                    continue;
+
+                if (!view.Sees(presence))
                     continue;
 
                 if (presence.IsChildAgent && !presence.IsProvisionalRoot)

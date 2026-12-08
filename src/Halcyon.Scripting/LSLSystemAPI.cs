@@ -4817,7 +4817,7 @@ namespace Halcyon.Scripting
                 return; // all done, only implicit perms were requested
 
             // Otherwise we need to prompt the user for permission.
-            ScenePresence presence = World.GetScenePresence(agentID);
+            ScenePresence presence = VisiblePresence(agentID);   // an avatar this script may not see is not there to be asked (ADR 0049 point 8): the answer is the one for a key that is not in the region
             if (presence == null)
             {
                 // We have a new perms request, not answered, and no one to answer it.
@@ -5913,7 +5913,7 @@ namespace Halcyon.Scripting
             {
                 case ScriptBaseClass.DATA_ONLINE:
                     Scene scene = m_host.ParentGroup.Scene;
-                    ScenePresence SP = scene.GetScenePresence(uuid);
+                    ScenePresence SP = VisiblePresence(uuid);   // an avatar the script may not see is answered as one that is not here: the shortcut would say it is (ADR 0049 point 8)
                     if (SP != null) // user is here, always allow this
                         reply = "1";
                     else
@@ -6205,7 +6205,7 @@ namespace Halcyon.Scripting
             // This should only return a value if the avatar is in the same region
             
             UUID avatar = (UUID)id;
-            ScenePresence presence = World.GetScenePresence(avatar);
+            ScenePresence presence = VisiblePresence(avatar);
             if (presence == null)
                 return String.Empty;
 
@@ -6293,7 +6293,7 @@ namespace Halcyon.Scripting
             Vector3 PusheePos = Vector3.Zero;
             SceneObjectPart pusheeob = null;
 
-            ScenePresence avatar = World.GetScenePresence(targetID);
+            ScenePresence avatar = VisiblePresence(targetID);   // a hidden avatar is not there for the script: no effect
             if (avatar != null)
             {
                 pusheeIsAvatar = true;
@@ -6324,7 +6324,7 @@ namespace Halcyon.Scripting
             if (!pusheeIsAvatar)
             {
                 // not an avatar so push is not affected by parcel flags
-                pusheeob = World.GetSceneObjectPart((UUID)target);
+                pusheeob = VisiblePart(targetID);   // a hidden avatar's attachment is not there for the script either
 
                 // We can't find object
                 if (pusheeob == null)
@@ -6833,7 +6833,7 @@ namespace Halcyon.Scripting
             {
                 try
                 {
-                    SceneObjectPart obj = World.GetSceneObjectPart(key);
+                    SceneObjectPart obj = VisiblePart(key);   // a hidden avatar's attachment answers as an object that is not here: the key itself
                     if (obj == null)
                         return id; // the key is for an agent so just return the key
                     else
@@ -7203,7 +7203,7 @@ namespace Halcyon.Scripting
 
         public int llGetRegionAgentCount()
         {
-            return (int)(World.GetAvatars().Count);
+            return VisibleAvatars().Count;   // each asker counts only the avatars it may see (ADR 0049 point 8)
         }
 
         public LSL_Vector llGetRegionCorner()
@@ -7465,7 +7465,7 @@ namespace Halcyon.Scripting
 
             int flags = 0;
 
-            ScenePresence agent = World.GetScenePresence(key);
+            ScenePresence agent = VisiblePresence(key);
             if (agent == null)
             {
                 return 0;
@@ -7588,7 +7588,7 @@ namespace Halcyon.Scripting
             UUID agent = new UUID();
             if (!UUID.TryParse(id, out agent)) return String.Empty;
 
-            ScenePresence presence = World.GetScenePresence(agent);
+            ScenePresence presence = VisiblePresence(agent);
             if (presence == null) return String.Empty;
             if (presence.IsChildAgent) return String.Empty;
 
@@ -7620,7 +7620,7 @@ namespace Halcyon.Scripting
             UUID key = new UUID();
             if (UUID.TryParse(id, out key))
             {
-                ScenePresence presence = World.GetScenePresence(key);
+                ScenePresence presence = VisiblePresence(key);
 
                 if (presence != null)
                 {
@@ -7628,9 +7628,10 @@ namespace Halcyon.Scripting
                     //return presence.Name;
                 }
 
-                if (World.GetSceneObjectPart(key) != null)
+                SceneObjectPart named = VisiblePart(key);   // a hidden avatar's attachment is as an object that is not here
+                if (named != null)
                 {
-                    return World.GetSceneObjectPart(key).Name;
+                    return named.Name;
                 }
             }
             return String.Empty;
@@ -8194,7 +8195,7 @@ namespace Halcyon.Scripting
             if (UUID.TryParse(id, out key))
             {
                 Vector3 pos;    // take a copy to avoid double calc
-                ScenePresence presence = World.GetScenePresence(key);
+                ScenePresence presence = VisiblePresence(key);
                 if (presence != null) // object is an avatar
                 {
                     pos = presence.AbsolutePosition;
@@ -8202,7 +8203,7 @@ namespace Halcyon.Scripting
                 }
                 else // object is not an avatar
                 {
-                    SceneObjectPart obj = World.GetSceneObjectPart(key);
+                    SceneObjectPart obj = VisiblePart(key);
                     if (obj != null)
                     {
                         pos = obj.AbsolutePosition;
@@ -8231,7 +8232,7 @@ namespace Halcyon.Scripting
         public LSL_Vector llGetAgentSize(string id)
         {
             
-            ScenePresence avatar = World.GetScenePresence((UUID)id);
+            ScenePresence avatar = VisiblePresence((UUID)id);
             LSL_Vector agentSize;
             if (avatar == null || avatar.IsChildAgent) // Fail if not in the same region
             {
@@ -8246,7 +8247,7 @@ namespace Halcyon.Scripting
 
         private bool HasMatchingGroup(UUID targetId, UUID groupId)
         {
-            ScenePresence presence = World.GetScenePresence(targetId);
+            ScenePresence presence = VisiblePresence(targetId);
             if (presence != null)
             {
                 // It's an avatar.
@@ -8255,7 +8256,7 @@ namespace Halcyon.Scripting
                 return (presence.ControllingClient.ActiveGroupId == groupId);
             }
             // Not a user, let's try an object part.
-            SceneObjectPart SOP = World.GetSceneObjectPart(targetId);
+            SceneObjectPart SOP = VisiblePart(targetId);
             if (SOP == null)
                 return false;
 
@@ -11039,7 +11040,7 @@ namespace Halcyon.Scripting
         public LSL_List llGetAnimationList(string id)
         {
             List<object> l = new List<object>();
-            ScenePresence av = World.GetScenePresence((UUID)id);
+            ScenePresence av = VisiblePresence((UUID)id);
             if (av == null || av.IsChildAgent) // only if in the region
                 return new LSL_List(l);
             UUID[] anims;
@@ -11150,7 +11151,7 @@ namespace Halcyon.Scripting
                 result.Add(new LSL_Vector());
                 return new LSL_List(result);
             }
-            ScenePresence presence = World.GetScenePresence(objID);
+            ScenePresence presence = VisiblePresence(objID);
             if (presence != null)
             {
                 ScenePresence.PositionInfo info = presence.GetPosInfo();
@@ -11187,7 +11188,7 @@ namespace Halcyon.Scripting
                 // to processing an object
                 objID = info.Parent.UUID;
             }
-            SceneObjectPart part = World.GetSceneObjectPart(objID);
+            SceneObjectPart part = VisiblePart(objID);
             // Currently only works for single prims without a sitting avatar
             if (part != null)
             {
@@ -13749,11 +13750,11 @@ namespace Halcyon.Scripting
             {
                 try
                 {
-                    SceneObjectPart obj = World.GetSceneObjectPart(key);
+                    SceneObjectPart obj = VisiblePart(key);
                     if (obj != null)
                         return (float)obj.GetMass();
                     // the object is null so the key is for an avatar
-                    ScenePresence avatar = World.GetScenePresence(key);
+                    ScenePresence avatar = VisiblePresence(key);
                     if (avatar != null)
                     {
                         if (avatar.IsChildAgent)
@@ -14974,7 +14975,7 @@ namespace Halcyon.Scripting
             UUID object_uuid;
             if (UUID.TryParse(object_id, out object_uuid))
             {
-                SceneObjectPart part = World.GetSceneObjectPart(object_uuid);
+                SceneObjectPart part = VisiblePart(object_uuid);
                 if (part != null)
                     return part.ParentGroup.PartCount;
             }
@@ -15202,15 +15203,15 @@ namespace Halcyon.Scripting
             if (UUID.TryParse(id, out key))
             {
                 // First, the avatar-based versions of these.
-                ScenePresence av = World.GetScenePresence(key);
+                ScenePresence av = VisiblePresence(key);
                 if (av != null)
                 {
                     GetAgentDetails(ret, av, args);
                     return new LSL_List(ret);
                 }
 
-                // Now the object-based versions of these.
-                SceneObjectPart part = World.GetSceneObjectPart(key);
+                // Now the object-based versions of these (a hidden avatar's attachment is not one: it answers as an object that is not here).
+                SceneObjectPart part = VisiblePart(key);
                 if (part != null)
                 {
                     for (idx = 0; idx < args.Length; idx++)
@@ -15395,7 +15396,7 @@ namespace Halcyon.Scripting
         public LSL_List iwGetAgentList(int scope, Vector3 minPos, Vector3 maxPos, LSL_List args)
         {
             List<object> results = new List<object>();
-            List<ScenePresence> agentList = World.GetAvatars();
+            List<ScenePresence> agentList = VisibleAvatars();   // an avatar of another zone is left out (ADR 0049 point 8)
             if (agentList == null)
                 return new LSL_List();
 
@@ -15686,7 +15687,7 @@ namespace Halcyon.Scripting
                         lastname = lastname.Trim();
                     firstname = firstname.Trim();
 
-                    ScenePresence avatar = World.GetScenePresence(firstname, lastname);
+                    ScenePresence avatar = VisiblePresence(firstname, lastname);
                     if (avatar != null)
                     {
                         agentID = avatar.UUID;
@@ -15827,11 +15828,11 @@ namespace Halcyon.Scripting
             }
         }
 
-        /// <summary>The presence of an avatar in the region (a root or a child agent) by the key a script gave; null for anything that is not one, a bad key included.</summary>
+        /// <summary>The presence of an avatar in the region (a root or a child agent) by the key a script gave; null for anything that is not one, a bad key included, and for an avatar the script's object may not see (ADR 0049 point 8).</summary>
         private ScenePresence PresenceOf(string id)
         {
             if (UUID.TryParse(id, out UUID presenceId) && presenceId != UUID.Zero)
-                return World.GetScenePresence(presenceId);
+                return VisiblePresence(presenceId);
 
             return null;
         }
@@ -15902,7 +15903,7 @@ namespace Halcyon.Scripting
             if (!UUID.TryParse(who, out agentId))
                 return -1;
 
-            ScenePresence presence = World.GetScenePresence(agentId);
+            ScenePresence presence = VisiblePresence(agentId);
             if (presence == null)
                 return -1;
             if (presence.Appearance == null)
@@ -17604,13 +17605,34 @@ namespace Halcyon.Scripting
             bool rejectNonPhysical = (rejectTypes & ScriptBaseClass.RC_REJECT_NONPHYSICAL) == ScriptBaseClass.RC_REJECT_NONPHYSICAL;
             bool rejectPhysical = (rejectTypes & ScriptBaseClass.RC_REJECT_PHYSICAL) == ScriptBaseClass.RC_REJECT_PHYSICAL;
 
-            List<ContactResult> contactResults = m_host.ParentGroup.Scene.PhysicsScene.RayCastWorld(start, dir, dist, count);
+            // A ray is sensing (ADR 0049 point 8): an avatar the script may not see is not hit, and the ray reports what lies behind it. The physics scene returns the nearest hits, so an avatar that is not wanted
+            // would take a place from one that is: the cast is asked again with a place for each such avatar (at most the sixteen the function allows).
+            List<ContactResult> contactResults;
+            int cast = count;
+            while (true)
+            {
+                contactResults = m_host.ParentGroup.Scene.PhysicsScene.RayCastWorld(start, dir, dist, cast);
+                int hidden = 0;
+                foreach (ContactResult hit in contactResults)
+                {
+                    if (HitsAHiddenAvatar(hit))
+                        hidden++;
+                }
+
+                int wanted = Math.Min(16, count + hidden);
+                if (hidden == 0 || wanted <= cast)
+                    break;
+                cast = wanted;
+            }
 
             contactResults.Sort(new ContactResultComparer());
             int values = 0;
             foreach (ContactResult result in contactResults)
             {
                 if (result.CollisionActor != null && m_host.LocalId == result.CollisionActor.LocalID)
+                    continue;
+
+                if (HitsAHiddenAvatar(result))
                     continue;
 
                 //Check to see if this actor type is rejected by the filter
@@ -17650,7 +17672,7 @@ namespace Halcyon.Scripting
                     }
                     else
                     {
-                        ScenePresence sp = World.GetScenePresence(result.CollisionActor.LocalID);
+                        ScenePresence sp = VisiblePresence(result.CollisionActor.LocalID);
                         /// It it a boy? a girl?
                         if (sp != null)
                             itemID = sp.UUID;
@@ -17880,9 +17902,9 @@ namespace Halcyon.Scripting
                 return String.Empty;
 
             IBotManager manager = World.RequestModuleInterface<IBotManager>();
-            if (manager != null)
+            if (manager != null && BotIsVisible(manager, botUUID))
                 return manager.GetBotOwner(botUUID).ToString();
-            return String.Empty;
+            return manager == null ? String.Empty : UUID.Zero.ToString();   // a hidden bot is answered as a key that is no bot: the manager's answer for one
         }
 
         public int botIsBot(string userID)
@@ -17892,7 +17914,7 @@ namespace Halcyon.Scripting
                 return 0;
 
             IBotManager manager = World.RequestModuleInterface<IBotManager>();
-            if (manager != null)
+            if (manager != null && BotIsVisible(manager, userUUID))
                 return manager.IsBot(userUUID) ? 1 : 0;
             return 0;
         }
@@ -17904,7 +17926,7 @@ namespace Halcyon.Scripting
                 return String.Empty;
 
             IBotManager manager = World.RequestModuleInterface<IBotManager>();
-            if (manager != null)
+            if (manager != null && BotIsVisible(manager, botUUID))
                 return manager.GetBotName(botUUID);
             return String.Empty;
         }
@@ -17926,7 +17948,7 @@ namespace Halcyon.Scripting
             List<UUID> bots = new List<UUID>();
             IBotManager manager = World.RequestModuleInterface<IBotManager>();
             if (manager != null)
-                bots = manager.GetAllBots();
+                bots = manager.GetAllBots().FindAll(bot => BotIsVisible(manager, bot));   // another owner's bot on a closed parcel is left out (ADR 0049 point 8)
             return new LSL_List(bots.ConvertAll<object>((o) => new LSL_Key(o)));
         }
 
@@ -18582,7 +18604,10 @@ namespace Halcyon.Scripting
                     int option = CheckBotNavOptions(dictOptions, "botFollowAvatar", options.GetLSLIntegerItem(i));
                     dictOptions.Add(option, options.Data[i + 1]);
                 }
-                BotMovementResult result = manager.StartFollowingAvatar(botUUID, userID, dictOptions, m_host.OwnerID);
+                // a target the script may not see is not there for the bot, as when it is not in the region
+                BotMovementResult result = VisiblePresence(userID) == null && World.GetScenePresence(userID) != null
+                    ? BotMovementResult.UserNotFound
+                    : manager.StartFollowingAvatar(botUUID, userID, dictOptions, m_host.OwnerID);
 
                 switch (result)
                 {
@@ -19202,7 +19227,7 @@ namespace Halcyon.Scripting
             UUID agentID;
             if (UUID.TryParse(avatar, out agentID))
             {
-                ScenePresence sp = World.GetScenePresence(agentID);
+                ScenePresence sp = VisiblePresence(agentID);
                 if ((sp != null) && (!sp.IsChildAgent))
                 {
                     foreach (UUID id in sp.CollectVisibleAttachmentIds())

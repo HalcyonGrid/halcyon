@@ -1195,6 +1195,7 @@ namespace Halcyon.Region.OptionalModules.Avatar.FlexiGroups
 
             // Update the founder with new group information.
             SendAgentGroupDataUpdate(remoteClient, remoteClient.AgentId);
+            ReconcileSoundsOf(remoteClient);
             return groupID;
         }
 
@@ -1407,6 +1408,7 @@ namespace Halcyon.Region.OptionalModules.Avatar.FlexiGroups
 
                 // Should this send updates to everyone in the group?
                 SendAgentGroupDataUpdate(remoteClient, remoteClient.AgentId);
+                ReconcileSoundsOf(remoteClient);
             }
             else
             {
@@ -1430,7 +1432,17 @@ namespace Halcyon.Region.OptionalModules.Avatar.FlexiGroups
                 // SL sends out notifcations to the group messaging session that the person has left
                 // Should this also update everyone who is in the group?
                 SendAgentGroupDataUpdate(remoteClient, remoteClient.AgentId);
+                ReconcileSoundsOf(remoteClient);
             }
+        }
+
+        /// <summary>
+        /// A membership of the client's agent changed and its lists of groups are fresh: who hears whom on a parcel that allows a group's members only may have changed in its region (ADR 0049 point 7). Every place
+        /// that sends an agent its groups after a change of its memberships asks this, as <see cref="UpdateAllClientsWithGroupInfo"/> does for every scene.
+        /// </summary>
+        private static void ReconcileSoundsOf(IClientAPI client)
+        {
+            (client?.Scene as Scene)?.ReconcileAvatarSounds();
         }
 
         // agentID and agentName are only used if remoteClient is null.
@@ -2011,6 +2023,7 @@ namespace Halcyon.Region.OptionalModules.Avatar.FlexiGroups
                 foreach (Scene scene in m_sceneList)
                 {
                     scene.ForEachClient(delegate(IClientAPI client) { SendAgentGroupDataUpdate(client, dataForClientID); });
+                    scene.ReconcileAvatarSounds();   // the clients' lists of groups are fresh: who hears whom on a parcel that allows a group's members only may have changed (ADR 0049 point 7)
                 }
             }
         }
@@ -2111,6 +2124,13 @@ namespace Halcyon.Region.OptionalModules.Avatar.FlexiGroups
                     // One viewer that is going away must not stop the others being told; ids and the exception's type only.
                     m_log.WarnFormat("[GROUPS]: Could not send group {0}'s data to member {1}: {2}", groupID, member.AgentID, e.GetType().Name);
                 }
+            }
+
+            // the members' lists of groups are fresh: who hears whom on a parcel that plays a group's members only may have changed (ADR 0049 point 7)
+            lock (m_sceneList)
+            {
+                foreach (Scene scene in m_sceneList)
+                    scene.ReconcileAvatarSounds();
             }
         }
 

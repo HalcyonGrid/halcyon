@@ -196,9 +196,12 @@ namespace Halcyon.Region.Framework.Scenes
                     var pa = PhysicsActor;
                     if (pa != null)
                         pa.Rotation = ReportedRotationOf(value);
-                    if (m_scene != null)
-                        SendTerseUpdateToAllClients();
                 }
+
+                // The send looks at the avatar's privacy zone (ADR 0049 point 1), which reads the land (its list's lock) and may sweep the other avatars (their position locks): never under this one, as the prim
+                // recount holds the land list and reads a bot's position.
+                if (m_scene != null)
+                    SendTerseUpdateToAllClients();
             }
         }
 
@@ -1425,10 +1428,11 @@ namespace Halcyon.Region.Framework.Scenes
             //if we have attachments to rez, do it up
             RezAttachmentsFromUpdate();
 
+            RefreshPrivacy();   // a new root's zone is looked at before anything of the others is sent to it (ADR 0049 point 1)
             List<ScenePresence> AnimAgents = m_scene.GetScenePresences();
             foreach (ScenePresence p in AnimAgents)
             {
-                if (p != this)
+                if (p != this && ParcelPrivacy.MaySee(this, p))
                     p.SendAnimPackToClient(ControllingClient);
             }
 
@@ -4016,6 +4020,9 @@ namespace Halcyon.Region.Framework.Scenes
 
         public override void Update()
         {
+            if (!m_isChildAgent)
+                RefreshPrivacy();   // the zone, once a frame (ADR 0049 point 1): from the position, the line and the land as they are now
+
             if (m_sceneView != null)
                 m_sceneView.SendPrimUpdates();
 
@@ -4172,6 +4179,8 @@ namespace Halcyon.Region.Framework.Scenes
             if (m_isChildAgent)
                 return;   // the viewers are told nothing of an avatar that has no root here yet (ADR 0045 point 2)
 
+            RefreshPrivacy();   // no update leaves with a position whose zone was not looked at (ADR 0049 point 1)
+
             m_perfMonMS = Environment.TickCount;
 
             m_scene.Broadcast(SendTerseUpdateToClient);
@@ -4224,10 +4233,11 @@ namespace Halcyon.Region.Framework.Scenes
             m_scene.StatsReporter.AddAgentTime(Environment.TickCount - m_perfMonMS);
         }
 
-        public static void CollectCoarseLocations(Scene scene, out List<Vector3> CoarseLocations, out List<UUID> AvatarUUIDs)
+        public static void CollectCoarseLocations(Scene scene, out List<Vector3> CoarseLocations, out List<UUID> AvatarUUIDs, out List<UUID> Zones)
         {
             CoarseLocations = new List<Vector3>();
             AvatarUUIDs = new List<UUID>();
+            Zones = new List<UUID>();   // the privacy zone of each (ADR 0049 point 2): a viewer is sent the entries of the avatars it may see
             lock (scene.SyncRoot)
             {
                 List<ScenePresence> avatars = scene.GetAvatars();
@@ -4245,6 +4255,7 @@ namespace Halcyon.Region.Framework.Scenes
                         CoarseLocations.Add(avatar.AbsolutePosition);
                     }
                     AvatarUUIDs.Add(avatar.UUID);
+                    Zones.Add(avatar.Privacy.Zone);   // looked at before the lock (Scene.UpdateCoarseLocations)
                 }
             }
         }
@@ -4315,6 +4326,9 @@ namespace Halcyon.Region.Framework.Scenes
         {
             //m_log.WarnFormat("[SP]: Sending avatar appearance for {0} to {1}. Face[0]: {2}, Owner: {3}", this.Name, avatar.Name,
             //    m_appearance.Texture.FaceTextures[0] != null ? m_appearance.Texture.FaceTextures[0].TextureID.ToString() : "null", m_appearance.Owner);
+
+            if (!ParcelPrivacy.MaySee(otherAvatar, this))
+                return;   // a viewer that may not see the avatar is not told how it looks (ADR 0049 point 2)
 
             float hover = (this.AgentPrefs != null) ? (float)this.AgentPrefs.HoverHeight : 0.0f;
             otherAvatar.ControllingClient.SendAppearance(m_appearance, new Vector3(0.0f, 0.0f, (float)hover));
@@ -4485,8 +4499,14 @@ namespace Halcyon.Region.Framework.Scenes
             }
 
 //            m_log.WarnFormat("[SCENE PRESENCE]: Sending anim pack to {0}.", this.Name);
+            RefreshPrivacy();
             m_scene.Broadcast(
-                delegate(IClientAPI client) { client.SendAnimations(animations, seqs, m_controllingClient.AgentId, objectIDs); });
+                delegate(ScenePresence observer)
+                {
+                    // only to the viewers that may see the avatar (ADR 0049 point 2)
+                    if (ParcelPrivacy.MaySee(observer, this))
+                        observer.ControllingClient.SendAnimations(animations, seqs, m_controllingClient.AgentId, objectIDs);
+                });
         }
 
         public void SendAnimPackToClient(IClientAPI client)
@@ -4591,6 +4611,8 @@ namespace Halcyon.Region.Framework.Scenes
 
             AgentPosition agentpos = new AgentPosition();
             agentpos.CopyFrom(cadu);
+            if (!m_isChildAgent)
+                agentpos.ParcelPrivacy = Privacy.ToReport();   // the zone this avatar is in and its parcel's avatar sound options: the neighbours hold it for its child agents (ADR 0049 point 6)
 
             m_scene.SendOutChildAgentUpdates(agentpos, this);
         }
@@ -4925,6 +4947,10 @@ namespace Halcyon.Region.Framework.Scenes
                 m_log.Info("[SCENE PRESENCE]: ChildAgentPositionUpdate while in transit - ignored.");
                 return;
             }
+
+            // The zone the root region says its avatar is in (ADR 0049 point 6): none is the open zone, as an update of a region of the previous minor says. A change is applied at once: this region shows
+            // the viewer what its zone allows from this moment.
+            ReportPrivacy(cAgentData.ParcelPrivacy == null ? null : PrivacyRecord.FromReport(cAgentData.ParcelPrivacy));
             if (cAgentData.Position != NO_POSITION) // if valid, use it.
             {
                 lock (m_posInfo)
@@ -5682,6 +5708,9 @@ namespace Halcyon.Region.Framework.Scenes
         /// <param name="presence"></param>
         public void SendFullUpdateForAttachments(ScenePresence presence)
         {
+            if (!ParcelPrivacy.MaySee(presence, this))
+                return;   // an attachment takes its wearer's zone (ADR 0049 point 2)
+
             List<SceneObjectGroup> attachments = GetAttachments();
 
             // Validate

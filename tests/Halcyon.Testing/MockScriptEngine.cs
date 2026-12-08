@@ -156,9 +156,12 @@ namespace Halcyon.Testing
             throw new System.NotImplementedException();
         }
 
+        /// <summary>Whether the parcel lets the host's scripts run; true unless a test makes it false.</summary>
+        public bool ScriptsCanRunOverride { get; set; } = true;
+
         public bool ScriptsCanRun(ILandObject parcel, SceneObjectPart hostPart)
         {
-            throw new System.NotImplementedException();
+            return ScriptsCanRunOverride;
         }
     }
 }

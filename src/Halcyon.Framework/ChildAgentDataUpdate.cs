@@ -65,6 +65,27 @@ namespace Halcyon.Framework
     }
 
     /// <summary>
+    /// The privacy zone of a root avatar and the sound options of the parcel it is on, as its root region tells a neighbour in the optional <c>parcel_privacy</c> map of <see cref="AgentPosition"/> (ADR 0049 point 6).
+    /// </summary>
+    public sealed class ParcelPrivacyReport
+    {
+        /// <summary>The closed parcel's global id the avatar is on below the 50 m line, or <see cref="UUID.Zero"/> (the open zone).</summary>
+        public UUID Zone;
+
+        /// <summary>The parcel the avatar is on.</summary>
+        public UUID Parcel;
+
+        /// <summary>The parcel's "avatar sounds: everyone".</summary>
+        public bool AnyAVSounds = true;
+
+        /// <summary>The parcel's "avatar sounds: group".</summary>
+        public bool GroupAVSounds = true;
+
+        /// <summary>The parcel's group.</summary>
+        public UUID Group;
+    }
+
+    /// <summary>
     /// Replacement for ChildAgentDataUpdate. Used over RESTComms and LocalComms.
     /// </summary>
     public class AgentPosition : IAgentData
@@ -93,6 +114,12 @@ namespace Halcyon.Framework
         // This probably shouldn't be here
         public byte[] Throttles;
 
+        /// <summary>
+        /// Optional (ADR 0049 point 6): the zone the root avatar is in and its parcel's avatar sound options, sent in the <c>parcel_privacy</c> map. Null is the open zone with every avatar sound allowed, which is
+        /// what an update of the previous minor (no field) reads as, and what a root on an open parcel with every sound allowed sends.
+        /// </summary>
+        public ParcelPrivacyReport ParcelPrivacy;
+
 
         public OSDMap Pack()
         {
@@ -117,6 +144,22 @@ namespace Halcyon.Framework
 
             if ((Throttles != null) && (Throttles.Length > 0))
                 args["throttles"] = OSD.FromBinary(Throttles);
+
+            // ADR 0049 point 6: a member only when the root avatar is not in the open zone with every avatar sound allowed. A region of the previous minor reads by key and knows no such key.
+            if (ParcelPrivacy != null)
+            {
+                OSDMap privacy = new OSDMap();
+                if (ParcelPrivacy.Zone != UUID.Zero)
+                    privacy["zone"] = OSD.FromUUID(ParcelPrivacy.Zone);
+                if (ParcelPrivacy.Parcel != UUID.Zero)
+                    privacy["parcel"] = OSD.FromUUID(ParcelPrivacy.Parcel);
+                // The text "1" or "0", and not a boolean or a number: the JSON the REST client sends leaves a map member that is false or zero out (LibreMetaverse's writer), and a member that is absent reads as allowed
+                privacy["any_av_sounds"] = OSD.FromString(ParcelPrivacy.AnyAVSounds ? "1" : "0");
+                privacy["group_av_sounds"] = OSD.FromString(ParcelPrivacy.GroupAVSounds ? "1" : "0");
+                if (ParcelPrivacy.Group != UUID.Zero)
+                    privacy["group"] = OSD.FromUUID(ParcelPrivacy.Group);
+                args["parcel_privacy"] = privacy;
+            }
 
             return args;
         }
@@ -164,6 +207,32 @@ namespace Halcyon.Framework
 
             if (args.ContainsKey("throttles"))
                 Throttles = args["throttles"].AsBinary();
+
+            // Optional (ADR 0049 point 6): no map, or one of another form, is no report (the open zone, every avatar sound allowed); a member the map lacks is the open value.
+            ParcelPrivacy = null;
+            if (args.TryGetValue("parcel_privacy", out OSD privacyValue) && privacyValue is OSDMap privacy)
+            {
+                ParcelPrivacy = new ParcelPrivacyReport
+                {
+                    Zone = privacy.ContainsKey("zone") ? privacy["zone"].AsUUID() : UUID.Zero,
+                    Parcel = privacy.ContainsKey("parcel") ? privacy["parcel"].AsUUID() : UUID.Zero,
+                    AnyAVSounds = !privacy.ContainsKey("any_av_sounds") || ReadOption(privacy["any_av_sounds"]),
+                    GroupAVSounds = !privacy.ContainsKey("group_av_sounds") || ReadOption(privacy["group_av_sounds"]),
+                    Group = privacy.ContainsKey("group") ? privacy["group"].AsUUID() : UUID.Zero,
+                };
+            }
+        }
+
+        /// <summary>A sound option as the map holds it: the text "0" or "false" is off, any other text is on; a boolean or a number reads as the library reads it.</summary>
+        private static bool ReadOption(OSD value)
+        {
+            if (value.Type == OSDType.String)
+            {
+                string text = value.AsString();
+                return !(text == "0" || text.Equals("false", StringComparison.OrdinalIgnoreCase));
+            }
+
+            return value.AsBoolean();
         }
 
         /// <summary>

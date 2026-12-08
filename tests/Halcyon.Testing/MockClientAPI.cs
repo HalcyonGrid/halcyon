@@ -66,9 +66,12 @@ namespace Halcyon.Testing
         /// <summary>The secure session id (zero unless a test sets one).</summary>
         public LibreMetaverse.UUID SecureSessionId { get; set; }
 
+        /// <summary>The group the client has active; none unless a test sets one.</summary>
+        public LibreMetaverse.UUID ActiveGroupIdOverride { get; set; }
+
         public LibreMetaverse.UUID ActiveGroupId
         {
-            get { return LibreMetaverse.UUID.Zero; }
+            get { return ActiveGroupIdOverride; }
         }
 
         public string ActiveGroupName
@@ -98,8 +101,12 @@ namespace Halcyon.Testing
         /// <summary>The groups this client is in; null (the default) means every group.</summary>
         public System.Collections.Generic.HashSet<LibreMetaverse.UUID> MemberOfGroups { get; set; }
 
+        /// <summary>How many times the region asked this client whether it is in a group (the sound rule asks for a speaker, at most once for each distinct group of a sound).</summary>
+        public int IsGroupMemberCalls;
+
         public bool IsGroupMember(LibreMetaverse.UUID GroupID)
         {
+            System.Threading.Interlocked.Increment(ref IsGroupMemberCalls);
             return MemberOfGroups == null || MemberOfGroups.Contains(GroupID);
         }
 
@@ -631,9 +638,13 @@ namespace Halcyon.Testing
             
         }
 
+        /// <summary>The owner of every appearance this client was sent, oldest first (ADR 0049 point 2).</summary>
+        public readonly System.Collections.Generic.List<LibreMetaverse.UUID> AppearancesSent = new System.Collections.Generic.List<LibreMetaverse.UUID>();
+
         public void SendAppearance(AvatarAppearance app, Vector3 hover)
         {
-            
+            lock (AppearancesSent)
+                AppearancesSent.Add(app.Owner);
         }
 
         public void SendStartPingCheck(byte seq)
@@ -648,21 +659,71 @@ namespace Halcyon.Testing
         public void SendKillObject(ulong regionHandle, uint localID)
         {
             System.Threading.Interlocked.Increment(ref m_killsSent);
+            RecordKill(true, new[] { localID });
         }
 
         public void SendKillObjects(ulong regionHandle, uint[] localIDs)
         {
-
+            RecordKill(true, localIDs);
         }
 
         public void SendNonPermanentKillObject(ulong regionHandle, uint localID)
         {
-
+            RecordKill(false, new[] { localID });
         }
 
         public void SendNonPermanentKillObjects(ulong regionHandle, uint[] localIDs)
         {
+            RecordKill(false, localIDs);
+        }
 
+        /// <summary>One thing the viewer was sent that is about an object or an avatar, in the order it was sent (ADR 0049 point 4): what, the local id and, for a terse update, the position.</summary>
+        public readonly struct WireEvent
+        {
+            public WireEvent(string kind, uint localId, LibreMetaverse.Vector3 position)
+            {
+                Kind = kind;
+                LocalId = localId;
+                Position = position;
+            }
+
+            /// <summary><c>AvatarData</c>, <c>AvatarTerse</c>, <c>Kill</c> (one that is not permanent), <c>KillPermanent</c>, <c>PrimFull</c> or <c>PrimTerse</c>.</summary>
+            public string Kind { get; }
+            public uint LocalId { get; }
+            public LibreMetaverse.Vector3 Position { get; }
+
+            public override string ToString()
+            {
+                return Kind + " " + LocalId;
+            }
+        }
+
+        /// <summary>Everything this viewer was sent about an avatar or a prim, oldest first: the order is what the transitions of ADR 0049 point 4 are tested on.</summary>
+        public readonly System.Collections.Generic.List<WireEvent> Wire = new System.Collections.Generic.List<WireEvent>();
+
+        /// <summary>The local ids of every kill this viewer was sent, in order, one list for each message; true for a permanent one.</summary>
+        public readonly System.Collections.Generic.List<(bool Permanent, uint[] LocalIds)> KillMessages = new System.Collections.Generic.List<(bool, uint[])>();
+
+        private static uint LocalIdOf(object part)
+        {
+            return part is Halcyon.Region.Framework.Scenes.SceneObjectPart sop ? sop.LocalId : 0u;
+        }
+
+        private void RecordKill(bool permanent, uint[] localIds)
+        {
+            lock (Wire)
+            {
+                KillMessages.Add((permanent, (uint[])localIds.Clone()));
+                foreach (uint id in localIds)
+                    Wire.Add(new WireEvent(permanent ? "KillPermanent" : "Kill", id, LibreMetaverse.Vector3.Zero));
+            }
+        }
+
+        /// <summary>The events of the wire about one local id, oldest first.</summary>
+        public System.Collections.Generic.List<WireEvent> WireOf(params uint[] localIds)
+        {
+            lock (Wire)
+                return Wire.FindAll(e => System.Array.IndexOf(localIds, e.LocalId) >= 0);
         }
 
         /// <summary>Every animation set this client was sent about an avatar: the avatar, the animation ids (the default one first) and the objects they came from.</summary>
@@ -851,24 +912,43 @@ namespace Halcyon.Testing
             LibreMetaverse.Vector3 velocity, bool immediate)
         {
             LastAvatarDataRotation = rotation;
-            lock (AvatarDataSent)
-                AvatarDataSent.Add((avatarID, avatarLocalID, parentID));
+            lock (Wire)
+            {
+                lock (AvatarDataSent)
+                    AvatarDataSent.Add((avatarID, avatarLocalID, parentID));
+                Wire.Add(new WireEvent("AvatarData", avatarLocalID, Pos));
+            }
         }
 
         public void SendAvatarTerseUpdate(ulong regionHandle, ushort timeDilation, uint localID, LibreMetaverse.Vector3 position, LibreMetaverse.Vector3 velocity, LibreMetaverse.Vector3 acceleration, LibreMetaverse.Quaternion rotation, LibreMetaverse.UUID agentid, LibreMetaverse.Vector4 collisionPlane)
         {
             LastAvatarTerseRotation = rotation;
             System.Threading.Interlocked.Increment(ref m_avatarTerseUpdates);
+            lock (Wire)
+            {
+                lock (AvatarTersesSent)
+                    AvatarTersesSent.Add((agentid, localID, position));
+                Wire.Add(new WireEvent("AvatarTerse", localID, position));
+            }
         }
+
+        /// <summary>Every terse update of an avatar this client was sent: the avatar, its local id and the position, oldest first (ADR 0049 point 2).</summary>
+        public readonly System.Collections.Generic.List<(LibreMetaverse.UUID Avatar, uint LocalId, LibreMetaverse.Vector3 Position)> AvatarTersesSent
+            = new System.Collections.Generic.List<(LibreMetaverse.UUID, uint, LibreMetaverse.Vector3)>();
 
         private int m_avatarTerseUpdates;
 
         /// <summary>How many terse updates of an avatar this client was sent.</summary>
         public int AvatarTerseUpdatesSent { get { return System.Threading.Volatile.Read(ref m_avatarTerseUpdates); } }
 
+        /// <summary>Every coarse location list this client was sent: the avatars and their positions (copies), oldest first (ADR 0049 point 2).</summary>
+        public readonly System.Collections.Generic.List<(LibreMetaverse.UUID[] Users, LibreMetaverse.Vector3[] Locations)> CoarseLocationsSent
+            = new System.Collections.Generic.List<(LibreMetaverse.UUID[], LibreMetaverse.Vector3[])>();
+
         public void SendCoarseLocationUpdate(List<LibreMetaverse.UUID> users, List<LibreMetaverse.Vector3> CoarseLocations)
         {
-            
+            lock (CoarseLocationsSent)
+                CoarseLocationsSent.Add((users.ToArray(), CoarseLocations.ToArray()));
         }
 
         public void AttachObject(uint localID, LibreMetaverse.Quaternion rotation, byte attachPoint, LibreMetaverse.UUID ownerID)
@@ -884,20 +964,45 @@ namespace Halcyon.Testing
         /// <summary>Every prim this client was sent a full update for (the part, as the scene gave it).</summary>
         public readonly System.Collections.Generic.List<object> PrimitivesSent = new System.Collections.Generic.List<object>();
 
+        /// <summary>The update flags each prim of <see cref="PrimitivesSent"/> was sent with (the part, as the scene gave it, and the flags): a prim sent "without its sound" carries <c>PrimUpdateFlags.WithoutSound</c>.</summary>
+        public readonly System.Collections.Generic.List<(object Part, PrimUpdateFlags Flags)> PrimitiveUpdateFlags = new System.Collections.Generic.List<(object, PrimUpdateFlags)>();
+
         public void SendPrimitiveToClient(object sop, uint clientFlags, LibreMetaverse.Vector3 lpos, PrimUpdateFlags updateFlags)
         {
-            lock (PrimitivesSent)
-                PrimitivesSent.Add(sop);
+            lock (Wire)
+            {
+                lock (PrimitivesSent)
+                    PrimitivesSent.Add(sop);
+                lock (PrimitiveUpdateFlags)
+                    PrimitiveUpdateFlags.Add((sop, updateFlags));
+                Wire.Add(new WireEvent("PrimFull", LocalIdOf(sop), lpos));
+            }
         }
+
+        /// <summary>Every prim this client was sent a full update for at once, without the queue (the part, as the scene gave it).</summary>
+        public readonly System.Collections.Generic.List<object> PrimitivesSentImmediately = new System.Collections.Generic.List<object>();
 
         public void SendPrimitiveToClientImmediate(object sop, uint clientFlags, LibreMetaverse.Vector3 lpos)
         {
-            
+            lock (Wire)
+            {
+                lock (PrimitivesSentImmediately)
+                    PrimitivesSentImmediately.Add(sop);
+                Wire.Add(new WireEvent("PrimFull", LocalIdOf(sop), lpos));
+            }
         }
+
+        /// <summary>Every prim this client was sent a terse update for (the part, as the scene gave it).</summary>
+        public readonly System.Collections.Generic.List<object> PrimTersesSent = new System.Collections.Generic.List<object>();
 
         public void SendPrimTerseUpdate(object sop)
         {
-            
+            lock (Wire)
+            {
+                lock (PrimTersesSent)
+                    PrimTersesSent.Add(sop);
+                Wire.Add(new WireEvent("PrimTerse", LocalIdOf(sop), LibreMetaverse.Vector3.Zero));
+            }
         }
 
         public void SendInventoryFolderDetails(LibreMetaverse.UUID ownerID, InventoryFolderBase folder, List<InventoryItemBase> items, List<InventoryFolderBase> folders, bool fetchFolders, bool fetchItems)
@@ -991,9 +1096,21 @@ namespace Halcyon.Testing
             
         }
 
+        /// <summary>The sounds the region told this client to load ahead, in order (the object, the sound).</summary>
+        public List<(LibreMetaverse.UUID ObjectId, LibreMetaverse.UUID SoundId)> PreloadedSounds { get; } = new List<(LibreMetaverse.UUID, LibreMetaverse.UUID)>();
+
         public void SendPreLoadSound(LibreMetaverse.UUID objectID, LibreMetaverse.UUID ownerID, LibreMetaverse.UUID soundID)
         {
-            
+            PreloadedSounds.Add((objectID, soundID));
+        }
+
+        /// <summary>The owner and object ids the region put on a triggered sound it sent this client, in order.</summary>
+        public List<(LibreMetaverse.UUID Owner, LibreMetaverse.UUID Object)> TriggeredSoundSpeakers { get; } = new List<(LibreMetaverse.UUID, LibreMetaverse.UUID)>();
+
+        /// <summary>What the viewer does when its resident plays a gesture's sound, a sound from inventory or takes a snapshot: it sends a sound trigger with ids the region does not trust.</summary>
+        public void RaiseSoundTrigger(LibreMetaverse.UUID soundId, LibreMetaverse.UUID owner, LibreMetaverse.UUID obj, LibreMetaverse.UUID parent, float gain, LibreMetaverse.Vector3 position, ulong handle)
+        {
+            OnSoundTrigger?.Invoke(soundId, owner, obj, parent, gain, position, handle);
         }
 
         /// <summary>The attached sounds the region sent this client, in order.</summary>
@@ -1013,6 +1130,7 @@ namespace Halcyon.Testing
         public void SendTriggeredSound(LibreMetaverse.UUID soundID, LibreMetaverse.UUID ownerID, LibreMetaverse.UUID objectID, LibreMetaverse.UUID parentID, ulong handle, LibreMetaverse.Vector3 position, float gain)
         {
             TriggeredSounds.Add((soundID, objectID, parentID, position, gain));
+            TriggeredSoundSpeakers.Add((ownerID, objectID));
         }
 
         public void SendAttachedSoundGainChange(LibreMetaverse.UUID objectID, float gain)
@@ -1066,9 +1184,13 @@ namespace Halcyon.Testing
             
         }
 
+        /// <summary>Every viewer effect this client was sent: the blocks of each message, oldest first (ADR 0049 point 2).</summary>
+        public readonly System.Collections.Generic.List<LibreMetaverse.Packets.ViewerEffectPacket.EffectBlock[]> ViewerEffectsSent = new System.Collections.Generic.List<LibreMetaverse.Packets.ViewerEffectPacket.EffectBlock[]>();
+
         public void SendViewerEffect(LibreMetaverse.Packets.ViewerEffectPacket.EffectBlock[] effectBlocks)
         {
-            
+            lock (ViewerEffectsSent)
+                ViewerEffectsSent.Add(effectBlocks);
         }
 
         public void SendViewerTime(int phase)
@@ -1213,19 +1335,31 @@ namespace Halcyon.Testing
             
         }
 
+        /// <summary>Every statistics message this client was sent, oldest first (ADR 0049 point 2).</summary>
+        public readonly System.Collections.Generic.List<SimStats> SimStatsSent = new System.Collections.Generic.List<SimStats>();
+
         public void SendSimStats(SimStats stats)
         {
-            
+            lock (SimStatsSent)
+                SimStatsSent.Add(stats);
         }
+
+        /// <summary>The object of every family property reply this client was sent, oldest first (ADR 0049 point 2).</summary>
+        public readonly System.Collections.Generic.List<LibreMetaverse.UUID> ObjectFamiliesSent = new System.Collections.Generic.List<LibreMetaverse.UUID>();
 
         public void SendObjectPropertiesFamilyData(uint RequestFlags, LibreMetaverse.UUID ObjectUUID, LibreMetaverse.UUID OwnerID, LibreMetaverse.UUID GroupID, uint BaseMask, uint OwnerMask, uint GroupMask, uint EveryoneMask, uint NextOwnerMask, int OwnershipCost, byte SaleType, int SalePrice, uint Category, LibreMetaverse.UUID LastOwnerID, string ObjectName, string Description)
         {
-            
+            lock (ObjectFamiliesSent)
+                ObjectFamiliesSent.Add(ObjectUUID);
         }
+
+        /// <summary>The object of every property reply this client was sent, oldest first (ADR 0049 point 2).</summary>
+        public readonly System.Collections.Generic.List<LibreMetaverse.UUID> ObjectPropertiesSent = new System.Collections.Generic.List<LibreMetaverse.UUID>();
 
         public void SendObjectPropertiesReply(LibreMetaverse.UUID ItemID, ulong CreationDate, LibreMetaverse.UUID CreatorUUID, LibreMetaverse.UUID FolderUUID, LibreMetaverse.UUID FromTaskUUID, LibreMetaverse.UUID GroupUUID, short InventorySerial, LibreMetaverse.UUID LastOwnerUUID, LibreMetaverse.UUID ObjectUUID, LibreMetaverse.UUID OwnerUUID, string TouchTitle, byte[] TextureID, string SitTitle, string ItemName, string ItemDescription, uint OwnerMask, uint NextOwnerMask, uint GroupMask, uint EveryoneMask, uint BaseMask, uint FoldedOwnerMask, uint FoldedNextOwnerMask, byte saleType, int salePrice)
         {
-            
+            lock (ObjectPropertiesSent)
+                ObjectPropertiesSent.Add(ObjectUUID);
         }
 
         public void SendAgentOffline(LibreMetaverse.UUID[] agentIDs)
@@ -1414,9 +1548,13 @@ namespace Halcyon.Testing
             
         }
 
+        /// <summary>Every map item reply this client was sent: the items of each, oldest first (ADR 0049 point 2).</summary>
+        public readonly System.Collections.Generic.List<mapItemReply[]> MapItemsSent = new System.Collections.Generic.List<mapItemReply[]>();
+
         public void SendMapItemReply(mapItemReply[] replies, uint mapitemtype, uint flags)
         {
-            
+            lock (MapItemsSent)
+                MapItemsSent.Add(replies);
         }
 
         /// <summary>Every avatar's groups sent to this client: the groups module's update of what a member holds.</summary>

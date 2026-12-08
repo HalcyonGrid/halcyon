@@ -143,11 +143,15 @@ namespace Halcyon.Region.ClientStack.LindenUDP
             public uint Flags;
             public Vector3 LPos;
 
-            public PrimFullUpdate(SceneObjectPart part, uint flags, Vector3 lPos)
+            /// <summary>The scene's word for this viewer that it may not hear the prim's looping sound (ADR 0049 point 7): the object update is written with no sound.</summary>
+            public bool WithoutSound;
+
+            public PrimFullUpdate(SceneObjectPart part, uint flags, Vector3 lPos, bool withoutSound = false)
             {
                 this.Part = part;
                 this.Flags = flags;
                 this.LPos = lPos;
+                this.WithoutSound = withoutSound;
             }
         }
 
@@ -1896,25 +1900,86 @@ namespace Halcyon.Region.ClientStack.LindenUDP
             kill.ObjectData[0].ID = localID;
             kill.Header.Reliable = true;
             kill.Header.Zerocoded = true;
+            DropQueuedUpdatesOf(new[] { localID });
             OutPacket(kill, ThrottleOutPacketType.Task);
         }
 
         public void SendNonPermanentKillObjects(ulong regionHandle, uint[] localIDs)
         {
+            DropQueuedUpdatesOf(localIDs);
             for (int i = 0; i < localIDs.Length; i += 10)
             {
                 int amt = Math.Min(localIDs.Length - i, 10);
                 KillObjectPacket kill = (KillObjectPacket)PacketPool.Instance.GetPacket(PacketType.KillObject);
                 // TODO: don't create new blocks if recycling an old packet
                 kill.ObjectData = new KillObjectPacket.ObjectDataBlock[amt];
-                for (int amtCnt = i; amtCnt < amt; amtCnt++)
+                for (int amtCnt = 0; amtCnt < amt; amtCnt++)
                 {
                     kill.ObjectData[amtCnt] = new KillObjectPacket.ObjectDataBlock();
-                    kill.ObjectData[amtCnt].ID = localIDs[i];
+                    kill.ObjectData[amtCnt].ID = localIDs[i + amtCnt];   // the block of each id carries its own id (it carried the first of the message's ids in every block, and a message after the first had no blocks)
                 }
                 kill.Header.Reliable = true;
                 kill.Header.Zerocoded = true;
                 OutPacket(kill, ThrottleOutPacketType.Task);
+            }
+        }
+
+        /// <summary>
+        /// The updates of these local ids that still wait in this client's queues (the prim full and terse updates and the avatar terse updates) are dropped, as a kill is sent for them: nothing queued before a kill
+        /// leaves after it, where the viewer would meet an update of an object it was told is gone (ADR 0049 point 4: an attachment's update arriving after its avatar's kill sits in the viewer as an orphan). Called by
+        /// both kinds of kill, so every object that is killed, whatever the reason, is dropped from the queues.
+        /// </summary>
+        private void DropQueuedUpdatesOf(uint[] localIDs)
+        {
+            if (localIDs == null || localIDs.Length == 0)
+                return;
+            if (m_primFullUpdates.Count == 0 && m_primTerseUpdates.Count == 0 && m_avatarTerseUpdates.Count == 0)
+                return;   // nothing waits (a count read without the lock can only be a moment stale, and a kill of an object nothing was queued for is the common one)
+
+            HashSet<uint> ids = new HashSet<uint>(localIDs);
+            lock (m_primUpdatesLock)
+            {
+                if (m_primFullUpdates.Count > 0)
+                {
+                    List<PrimFullUpdate> doomed = null;
+                    foreach (PrimFullUpdate update in m_primFullUpdates)
+                    {
+                        if (ids.Contains(update.Part.LocalId))
+                            (doomed ??= new List<PrimFullUpdate>()).Add(update);
+                    }
+                    if (doomed != null)
+                        foreach (PrimFullUpdate update in doomed)
+                            m_primFullUpdates.Remove(update);
+                }
+
+                if (m_primTerseUpdates.Count > 0)
+                {
+                    List<SceneObjectPart> doomed = null;
+                    foreach (SceneObjectPart part in m_primTerseUpdates)
+                    {
+                        if (ids.Contains(part.LocalId))
+                            (doomed ??= new List<SceneObjectPart>()).Add(part);
+                    }
+                    if (doomed != null)
+                        foreach (SceneObjectPart part in doomed)
+                            m_primTerseUpdates.Remove(part);
+                }
+            }
+
+            lock (m_avatarTerseUpdates)
+            {
+                if (m_avatarTerseUpdates.Count > 0)
+                {
+                    List<ImprovedTerseObjectUpdatePacket.ObjectDataBlock> doomed = null;
+                    foreach (ImprovedTerseObjectUpdatePacket.ObjectDataBlock block in m_avatarTerseUpdates)
+                    {
+                        if (ids.Contains(unchecked((uint)BitConverter.ToInt32(block.Data, 0))))   // the block's first four bytes are the local id, as the queue's comparer reads them
+                            (doomed ??= new List<ImprovedTerseObjectUpdatePacket.ObjectDataBlock>()).Add(block);
+                    }
+                    if (doomed != null)
+                        foreach (ImprovedTerseObjectUpdatePacket.ObjectDataBlock block in doomed)
+                            m_avatarTerseUpdates.Remove(block);
+                }
             }
         }
 
@@ -3305,7 +3370,7 @@ namespace Halcyon.Region.ClientStack.LindenUDP
                     return;
                 }
 
-                PrimFullUpdate pfu = new PrimFullUpdate(part, flags, lPos);
+                PrimFullUpdate pfu = new PrimFullUpdate(part, flags, lPos, (updateFlags & PrimUpdateFlags.WithoutSound) != 0);
 
                 if (!m_primFullUpdates.Contains(pfu))
                 {
@@ -3370,7 +3435,7 @@ namespace Halcyon.Region.ClientStack.LindenUDP
                 (sop.RegionHandle, (ushort)(sop.ParentGroup.GetTimeDilation() * (float)ushort.MaxValue), sop.LocalId, sop.Shape,
                 position, velocity, acceleration, rotation, angularVelocity, update.Flags, sop.UUID, sop.OwnerID,
                 sop.Text, color, sop.ParentID, sop.ParticleSystem, sop.ClickAction, (byte)sop.Material, sop.TextureAnimation, sop.ParentGroup.IsAttachment,
-                sop.AttachmentPoint, sop.FromItemID, sop.Sound, sop.SoundGain, sop.SoundOptions, sop.SoundRadius);
+                sop.AttachmentPoint, sop.FromItemID, update.WithoutSound ? UUID.Zero : sop.Sound, sop.SoundGain, sop.SoundOptions, sop.SoundRadius);
         }
 
         // Normalize a floating point value to be the same value as the (16-bit) terse update would encode,
@@ -7505,6 +7570,8 @@ namespace Halcyon.Region.ClientStack.LindenUDP
                 args.Scene = Scene;
                 args.SenderUUID = this.AgentId;
                 args.DestinationUUID = UUID.Zero;
+                args.IsScriptDialogReply = true;   // the answer to a script's own dialog or text box: the listens of the object that asked hear it wherever they are (ADR 0049 point 9)
+                args.DialogObjectId = rdialog.Data.ObjectID;   // the object that asked: no other listen is exempt
 
                 ChatMessage handlerChatFromClient2 = OnChatFromClient;
                 if (handlerChatFromClient2 != null)

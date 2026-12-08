@@ -262,6 +262,33 @@ namespace Halcyon.Region.CoreModules.Scripting.WorldComm
         /// <param name="msg">msg to sent</param>
         public void DeliverMessage(ChatTypeEnum type, int channel, string name, UUID id, string msg, Vector3 position, UUID destId)
         {
+            DeliverLine(type, channel, name, id, msg, position, destId, false, UUID.Zero, UUID.Zero);
+        }
+
+        /// <summary>
+        /// A line spoken by an avatar of this region (ADR 0049 point 9): the listens hear it only in the speaker's zone (<paramref name="speakerZone"/>, as it was when the line was spoken), on every channel, with the
+        /// owner and sitter relationships; what a viewer answers to a dialog or text box is the question of the object that asked (<paramref name="dialogObjectId"/>, a prim of it; none for any other line)
+        /// answered, and is heard by the listens of that object's linkset wherever they are: every other listen follows the zone rule.
+        /// </summary>
+        internal void DeliverAvatarMessage(ChatTypeEnum type, int channel, string name, UUID id, string msg, Vector3 position, UUID speakerZone, UUID dialogObjectId)
+        {
+            DeliverLine(type, channel, name, id, msg, position, UUID.Zero, true, speakerZone, dialogObjectId);
+        }
+
+        /// <summary>
+        /// A line of an avatar of a neighbouring region (ADR 0049 point 9): it left its region from the open zone (the sending region relays nothing from a closed one), so it is heard here by the listens of the open
+        /// zone only, and by the speaker's own objects.
+        /// </summary>
+        internal void DeliverRelayedAvatarMessage(ChatTypeEnum type, int channel, string name, UUID id, string msg, Vector3 position, UUID destId)
+        {
+            DeliverLine(type, channel, name, id, msg, position, destId, true, UUID.Zero, UUID.Zero);
+        }
+
+        private void DeliverLine(ChatTypeEnum type, int channel, string name, UUID id, string msg, Vector3 position, UUID destId, bool avatarLine, UUID speakerZone, UUID dialogObjectId)
+        {
+            // The object that asked a dialog or text box the line answers (if it is one): its listens are exempt from the zone rule, and no other listen is.
+            SceneObjectGroup asker = dialogObjectId == UUID.Zero ? null : m_scene.GetSceneObjectPart(dialogObjectId)?.ParentGroup;
+
             // m_log.DebugFormat("[WorldComm] got[2] type {0}, channel {1}, name {2}, id {3}, msg {4}",
             //                   type, channel, name, id, msg);
 
@@ -291,49 +318,43 @@ namespace Halcyon.Region.CoreModules.Scripting.WorldComm
 
                 // Use the position of the root prim for all listens, as per SL semantics and docs. Fixes Mantis #1895.
                 double dis =  Util.GetDistanceTo(GetAbsolutePosition(entity), position);
+                bool inRange;
                 switch (type)
                 {
                     case ChatTypeEnum.Whisper:
-                        if (dis < m_whisperdistance)
-                        {
-                            lock (m_pending.SyncRoot)
-                            {
-                                m_pending.Enqueue(new ListenerInfo(li,name,id,msg));
-                                _workArrivedDelegate();
-                            }
-                        }
+                        inRange = dis < m_whisperdistance;
                         break;
 
                     case ChatTypeEnum.Say:
-                        if (dis < m_saydistance)
-                        {
-                            lock (m_pending.SyncRoot)
-                            {
-                                m_pending.Enqueue(new ListenerInfo(li,name,id,msg));
-                                _workArrivedDelegate();
-                            }
-                        }
+                        inRange = dis < m_saydistance;
                         break;
 
                     case ChatTypeEnum.Shout:
-                        if (dis < m_shoutdistance)
-                        {
-                            lock (m_pending.SyncRoot)
-                            {
-                                m_pending.Enqueue(new ListenerInfo(li,name,id,msg));
-                                _workArrivedDelegate();
-                            }
-                        }
+                        inRange = dis < m_shoutdistance;
                         break;
 
                     case ChatTypeEnum.Region:
                     case ChatTypeEnum.Direct:
-                        lock (m_pending.SyncRoot)
-                        {
-                            m_pending.Enqueue(new ListenerInfo(li,name,id,msg));
-                            _workArrivedDelegate();
-                        }
+                        inRange = true;
                         break;
+
+                    default:
+                        inRange = false;
+                        break;
+                }
+
+                if (!inRange)
+                    continue;
+
+                // An avatar's line is heard by a listen in the speaker's zone only (ADR 0049 point 9): one zone computation for each listen that matched and is in range. What an object says is heard everywhere, and
+                // so is the answer to a dialog, by the object that asked it and by no other.
+                if (avatarLine && !(asker != null && entity is SceneObjectPart host && ReferenceEquals(host.ParentGroup, asker)) && !ScriptPrivacy.MayHear(entity, id, speakerZone))
+                    continue;
+
+                lock (m_pending.SyncRoot)
+                {
+                    m_pending.Enqueue(new ListenerInfo(li,name,id,msg));
+                    _workArrivedDelegate();
                 }
             }
         }
@@ -393,7 +414,7 @@ namespace Halcyon.Region.CoreModules.Scripting.WorldComm
         {
             ScenePresence sp;
             if (m_scene.TryGetAvatar(e.SenderUUID, out sp))
-                DeliverMessage(e.Type, e.Channel, sp.Name, e.SenderUUID, e.Message, e.Position, UUID.Zero);
+                DeliverAvatarMessage(e.Type, e.Channel, sp.Name, e.SenderUUID, e.Message, e.Position, ScriptPrivacy.ZoneOf(sp), e.IsScriptDialogReply ? e.DialogObjectId : UUID.Zero);
             else
                 DeliverMessage(e.Type, e.Channel, e.From, UUID.Zero, e.Message, e.Position, UUID.Zero);
         }

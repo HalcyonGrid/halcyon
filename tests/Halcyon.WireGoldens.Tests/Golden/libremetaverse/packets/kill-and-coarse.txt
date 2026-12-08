@@ -1,7 +1,7 @@
 datagram 1 KillObject size=12 reliable=True zerocoded=True appended-acks=False
 0000: c0 00 00 00 01 00 10 01 e9 03 00 02
 datagram 2 KillObject size=20 reliable=True zerocoded=True appended-acks=False
-0000: c0 00 00 00 02 00 10 03 ea 03 00 02 ea 03 00 02 ea 03 00 02
+0000: c0 00 00 00 02 00 10 03 ea 03 00 02 eb 03 00 02 ec 03 00 02
 datagram 3 CoarseLocationUpdate size=37 reliable=False zerocoded=True appended-acks=False
 0000: 80 00 00 00 03 00 ff 06 02 0a 14 0a fa 03 00 03 ff ff 02 00 06 40 00 01 80 00 06 01 00 06 40 00
 0020: 01 80 00 06 08

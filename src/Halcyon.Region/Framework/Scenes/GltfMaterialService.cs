@@ -87,7 +87,11 @@ namespace Halcyon.Region.Framework.Scenes
         /// </summary>
         public void Flush()
         {
-            m_queue.Flush((presence, part) => SendOverridesTo(presence.ControllingClient, part));
+            m_queue.Flush((presence, part) =>
+            {
+                if (ParcelPrivacy.MaySeeAttachment(presence, part.ParentGroup))   // an attachment's overrides only to a viewer that may see its wearer (ADR 0049 point 2)
+                    SendOverridesTo(presence.ControllingClient, part);
+            });
         }
 
         /// <summary>
@@ -436,6 +440,8 @@ namespace Halcyon.Region.Framework.Scenes
 
             ScenePresence presence = m_scene.GetScenePresence(agentId);
             if (presence == null || presence.IsDeleted || presence.IsInTransit || presence.SceneView == null || !presence.SceneView.HasSentPart(part.LocalId))
+                return;
+            if (!ParcelPrivacy.MaySeeAttachment(presence, part.ParentGroup))
                 return;
 
             part.SendFullUpdate(presence.ControllingClient, presence.GenerateClientFlags(part.UUID), PrimUpdateFlags.ExtraData);

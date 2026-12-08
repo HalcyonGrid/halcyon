@@ -142,6 +142,8 @@ namespace Halcyon.Region.CoreModules.Agent.SceneView
             new Halcyon.Region.Framework.Scenes.Types.UpdateQueue();
         private Dictionary<uint, ScenePartUpdate> m_updateTimes = new Dictionary<uint, ScenePartUpdate>();
         private List<UUID> m_presencesInView = new List<UUID>();
+        // Raised by every hide (ADR 0049 point 4): a send that checked the rule and queued its update while a hide went by looks again once it is done, and takes back what it queued.
+        private int m_hideEpoch;
         private bool[,] m_TerrainCulling = new bool[16, 16];
 
         public bool UseCulling { get; set; }
@@ -232,12 +234,13 @@ namespace Halcyon.Region.CoreModules.Agent.SceneView
                     return;
                 }
 
-                if (presence.UUID != m_presence.UUID)
+                // Whether the avatar may be shown at all is its zone against ours and never the camera's; the camera keeps its part in the distance test only (ADR 0049 points 2 and 5).
+                if (presence.UUID != m_presence.UUID && ParcelPrivacy.MaySee(m_presence, presence))
                 {
                     if (ShowEntityToClient(clientAbsPosition, presence) ||
                             ShowEntityToClient(m_presence.CameraPosition, presence))
                     {
-                        if (!m_presencesInView.Contains(presence.UUID))
+                        if (!IsInView(presence.UUID))
                         {
                             //Send the update both ways
                             SendPresenceToUs(presence);
@@ -266,13 +269,87 @@ namespace Halcyon.Region.CoreModules.Agent.SceneView
 
         public void ClearFromScene(ScenePresence presence)
         {
-            m_presencesInView.Remove(presence.UUID);
+            lock (m_presencesInView)
+                m_presencesInView.Remove(presence.UUID);
         }
 
         public void ClearScene()
         {
-            m_presencesInView.Clear();
+            lock (m_presencesInView)
+                m_presencesInView.Clear();
         }
+
+        private bool IsInView(UUID avatar)
+        {
+            lock (m_presencesInView)
+                return m_presencesInView.Contains(avatar);
+        }
+
+        #region Privacy: when visibility changes (ADR 0049 point 4)
+
+        public void HideAvatar(ScenePresence avatar)
+        {
+            if (m_presence.IsBot || m_presence.IsHeld || avatar == null || ReferenceEquals(avatar, m_presence))
+                return;
+
+            Interlocked.Increment(ref m_hideEpoch);
+
+            // The avatar's id and every prim of its attachments (a viewer kills an avatar's attachments with it, and an explicit kill also clears its cache): a HUD was never sent to anyone else.
+            List<uint> ids = new List<uint> { avatar.LocalId };
+            foreach (SceneObjectGroup attachment in avatar.GetAttachments())
+            {
+                if (attachment.IsAttachedHUD)
+                    continue;
+                foreach (SceneObjectPart part in attachment.GetParts())
+                    ids.Add(part.LocalId);
+            }
+
+            // Forgetting is what makes the next show complete: the avatar leaves the view's set, its attachments' parts leave the table of what was sent, and what is queued for them goes.
+            lock (m_presencesInView)
+                m_presencesInView.Remove(avatar.UUID);
+            lock (m_updateTimes)
+            {
+                foreach (uint id in ids)
+                    m_updateTimes.Remove(id);
+            }
+            UUID wearer = avatar.UUID;
+            m_partsUpdateQueue.RemoveWhere(part => part.ParentGroup != null && part.ParentGroup.IsAttachment && part.ParentGroup.AttachedAvatar == wearer);
+
+            // The non-permanent kill (the permanent one refuses the ids' updates for a while, which would keep the avatar from being shown again), which also drops what the client still has queued for the ids.
+            m_presence.ControllingClient.SendNonPermanentKillObjects(m_presence.Scene.RegionInfo.RegionHandle, ids.ToArray());
+        }
+
+        public void ShowAfterPrivacyChange(ScenePresence avatar)
+        {
+            if (m_presence.IsBot || m_presence.IsHeld || m_presence.Closed || avatar == null || ReferenceEquals(avatar, m_presence))
+                return;
+            if (m_presence.IsChildAgent && !m_presence.Scene.m_seeIntoRegionFromNeighbor)
+                return;   // a neighbour's viewer is shown this region's avatars only when the region allows it
+
+            // The camera keeps its part in the distance only (point 5): the draw distance's own check shows the avatar when it comes near. A bot is shown to every viewer that may see it, as it is when it arrives
+            // (SendInitialFullUpdateToAllClients asks no distance), because a bot never triggers the culling pass that would show it later.
+            if (!avatar.IsBot && !(ShowEntityToClient(m_presence.AbsolutePosition, avatar) || ShowEntityToClient(m_presence.CameraPosition, avatar)))
+                return;
+
+            SendPresenceToUs(avatar);
+        }
+
+        /// <summary>
+        /// After a send of something about <paramref name="avatar"/> that checked the rule first: when a hide went by meanwhile and the avatar may not be seen now, the send may have queued after the kill, so the
+        /// avatar is hidden again (the kill is repeated and what is queued for it is dropped again). One read of a counter when nothing raced.
+        /// </summary>
+        internal void ThinkAgainIfAHideWentBy(int epochBeforeTheCheck, ScenePresence avatar)
+        {
+            if (Volatile.Read(ref m_hideEpoch) != epochBeforeTheCheck && !ParcelPrivacy.MaySee(m_presence, avatar))
+                HideAvatar(avatar);
+        }
+
+        internal int HideEpoch
+        {
+            get { return Volatile.Read(ref m_hideEpoch); }
+        }
+
+        #endregion
 
         /// <summary>
         /// Tests to see whether the given avatar can be seen by the client at the given position
@@ -301,6 +378,10 @@ namespace Halcyon.Region.CoreModules.Agent.SceneView
         {
             //if (!ShowEntityToClient(m_presence.AbsolutePosition, scenePresence))
             //    return;//When they move around, they will trigger more updates, so when they get into the other avatar's DD, they will update
+            int epoch = HideEpoch;
+            if (!ParcelPrivacy.MaySee(m_presence, scenePresence))
+                return;   // a viewer that may not see the avatar is told nothing of where it is (ADR 0049 point 2)
+
             Vector3 vPos = Vector3.Zero;
             Quaternion vRot = Quaternion.Identity;
             uint vParentID = 0;
@@ -312,6 +393,7 @@ namespace Halcyon.Region.CoreModules.Agent.SceneView
             // m_log.InfoFormat("[SCENE PRESENCE]: SendTerseUpdateToClient sit at {0} vel {1} rot {2} ", pos.ToString(),vel.ToString(), rot.ToString()); 
             m_presence.ControllingClient.SendAvatarTerseUpdate(scenePresence.Scene.RegionInfo.RegionHandle, (ushort)(scenePresence.Scene.TimeDilation * ushort.MaxValue), scenePresence.LocalId, vPos,
                 scenePresence.Velocity, accel, vRot, scenePresence.UUID, physActor != null ? physActor.CollisionPlane : Vector4.UnitW);
+            ThinkAgainIfAHideWentBy(epoch, scenePresence);   // a kill that went by between the check and the queueing is not outlived by the update
             m_presence.Scene.StatsReporter.AddAgentTime(Environment.TickCount - m_perfMonMS);
             m_presence.Scene.StatsReporter.AddAgentUpdates(1);
         }
@@ -333,9 +415,15 @@ namespace Halcyon.Region.CoreModules.Agent.SceneView
                 return;
             if (m_presence.Appearance.Texture == null)
                 return;
+            m_presence.RefreshPrivacy();   // a full update is rare: its zone is looked at as it leaves
+            SceneView observerView = otherClient.SceneView as SceneView;
+            int epoch = observerView?.HideEpoch ?? 0;
+            if (!ParcelPrivacy.MaySee(otherClient, m_presence))
+                return;   // the other viewer may not see this avatar (ADR 0049 point 2)
 
             //if (ShowEntityToClient(otherClient.AbsolutePosition, m_presence))
                 m_presence.SendAvatarData(otherClient.ControllingClient, false);
+            observerView?.ThinkAgainIfAHideWentBy(epoch, m_presence);
         }
 
         /// <summary>
@@ -344,6 +432,7 @@ namespace Halcyon.Region.CoreModules.Agent.SceneView
         public void SendInitialFullUpdateToAllClients()
         {
             m_perfMonMS = Environment.TickCount;
+            m_presence.RefreshPrivacy();   // before the first full update is sent anywhere (ADR 0049 point 1)
 
             List<ScenePresence> avatars = m_presence.Scene.GetScenePresences();
             Vector3 clientAbsPosition = m_presence.AbsolutePosition;
@@ -385,13 +474,20 @@ namespace Halcyon.Region.CoreModules.Agent.SceneView
             }
             if (avatar.IsDeleted)
                 return; // don't send them, they're on their way outta here
+            avatar.RefreshPrivacy();
+            int epoch = HideEpoch;
+            if (!ParcelPrivacy.MaySee(m_presence, avatar))
+                return; // our viewer may not see this avatar (ADR 0049 point 2): not told, and not recorded as shown, so that a later show is complete
 
             // Witnessed an exception internal to the .Add method with the list resizing. The avatar.UUID was
             // already in the list inside the .Add call, so it should be safe to ignore here (already added).
             try
             {
-                if (!m_presencesInView.Contains(avatar.UUID))
-                    m_presencesInView.Add(avatar.UUID);
+                lock (m_presencesInView)
+                {
+                    if (!m_presencesInView.Contains(avatar.UUID))
+                        m_presencesInView.Add(avatar.UUID);
+                }
             }
             catch(Exception)
             {
@@ -403,6 +499,7 @@ namespace Halcyon.Region.CoreModules.Agent.SceneView
             avatar.SendAnimPackToClient(m_presence.ControllingClient);
 
             avatar.SendFullUpdateForAttachments(m_presence);
+            ThinkAgainIfAHideWentBy(epoch, avatar);   // when a hide of this avatar raced the show, the show is taken back
         }
 
         /// <summary>
@@ -411,6 +508,7 @@ namespace Halcyon.Region.CoreModules.Agent.SceneView
         public void SendFullUpdateToAllClients()
         {
             m_perfMonMS = Environment.TickCount;
+            m_presence.RefreshPrivacy();
 
             // only send update from root agents to other clients; children are only "listening posts"
             List<ScenePresence> avatars = m_presence.Scene.GetAvatars();
@@ -465,7 +563,7 @@ namespace Halcyon.Region.CoreModules.Agent.SceneView
 
                 if ((e).IsAttachment)
                 {
-                    if(CheckWhetherAttachmentShouldBeSent(e))
+                    if (ParcelPrivacy.MaySeeAttachment(m_presence, e) && CheckWhetherAttachmentShouldBeSent(e))
                         grps.Add(new KeyValuePair<double, SceneObjectGroup>(0, e));
                     continue;
                 }
@@ -920,15 +1018,42 @@ namespace Halcyon.Region.CoreModules.Agent.SceneView
             if (m_presence.IsBot)
                 return;
 
+            int epoch = HideEpoch;
+            if (!ParcelPrivacy.MaySeeAttachment(m_presence, sceneObjectGroup))
+                return;   // an attachment of an avatar our viewer may not see (ADR 0049 point 2)
+
             SendPartUpdate(sceneObjectGroup.RootPart, updateFlags);
             foreach (SceneObjectPart part in sceneObjectGroup.GetParts())
             {
                 if (!part.IsRootPart())
                     SendPartUpdate(part, updateFlags);
             }
+            ThinkAgainOfAnAttachment(epoch, sceneObjectGroup);
+        }
+
+        /// <summary>The attachment's wearer was hidden from our viewer while its parts were queued: hidden again, which takes the queued parts back.</summary>
+        private void ThinkAgainOfAnAttachment(int epoch, SceneObjectGroup attachment)
+        {
+            if (attachment != null && attachment.IsAttachment && Volatile.Read(ref m_hideEpoch) != epoch)
+            {
+                ScenePresence wearer = m_presence.Scene.GetScenePresence(attachment.AttachedAvatar);
+                if (wearer != null && wearer != m_presence)
+                    ThinkAgainIfAHideWentBy(epoch, wearer);
+            }
         }
 
         public void SendPartUpdate(SceneObjectPart part, PrimUpdateFlags updateFlags)
+        {
+            int epoch = HideEpoch;
+            if (!ParcelPrivacy.MaySeeAttachment(m_presence, part.ParentGroup))
+                return;   // nothing is recorded as sent: the attachment is sent complete when its wearer may be seen (ADR 0049 point 2)
+
+            SendPartUpdateChecked(part, updateFlags);
+            if (part.ParentGroup != null && part.ParentGroup.IsAttachment)
+                ThinkAgainOfAnAttachment(epoch, part.ParentGroup);
+        }
+
+        private void SendPartUpdateChecked(SceneObjectPart part, PrimUpdateFlags updateFlags)
         {
             ScenePartUpdate update = null;
 
@@ -1021,6 +1146,9 @@ namespace Halcyon.Region.CoreModules.Agent.SceneView
 
         private void SendOverridesOfPart(SceneObjectPart part)
         {
+            if (!ParcelPrivacy.MaySeeAttachment(m_presence, part.ParentGroup))
+                return;
+
             if (GltfMaterialService.HasOverrides(part))
                 m_presence.Scene.GltfMaterials.SendOverridesTo(m_presence.ControllingClient, part);
         }
@@ -1059,8 +1187,11 @@ namespace Halcyon.Region.CoreModules.Agent.SceneView
                 if (m_updateTimes.Count > 0)
                     m_updateTimes.Clear();
             }
-            if (m_presencesInView.Count > 0)
-                m_presencesInView.Clear();
+            lock (m_presencesInView)
+            {
+                if (m_presencesInView.Count > 0)
+                    m_presencesInView.Clear();
+            }
             m_TerrainCulling = new bool[16, 16];
         }
 

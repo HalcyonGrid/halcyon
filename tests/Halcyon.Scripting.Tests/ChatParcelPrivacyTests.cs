@@ -15,7 +15,7 @@ namespace Halcyon.Scripting.Tests
     /// What the parcel option "Avatars on other parcels can see and chat with avatars on this parcel" (<c>SeeAVs</c>) does to chat (handoff brief 123 item P1). Second Life's Knowledge Base says that with
     /// it off the avatars on the parcel cannot be seen by avatars outside it and the reverse, that nearby text chat is blocked in both directions, that group chat, voice, gesture sounds and object
     /// sounds are not affected, and that other objects are not affected. So here: avatar chat between an avatar on the parcel and an avatar on another parcel is not delivered either way, whisper, say
-    /// and shout alike, in one region and across a region border (a region border is always a parcel edge); chat of objects, and listens, are not affected; avatars on the same parcel hear each other
+    /// and shout alike, in one region and across a region border (a region border is always a parcel edge); chat of objects is not affected, and a listen follows the same line as seeing (ADR 0049 point 9; the listen tests are in ListenParcelPrivacyTests); avatars on the same parcel hear each other
     /// as before. An avatar is on the parcel its position is in. The chat of an avatar on a closed parcel is not relayed to another region at all, and a line relayed from another region is not
     /// delivered to an avatar on a closed parcel: a neighbour of 10.0.x cannot be told to filter, so the sender keeps it back. Not run in Second Life yet (check 110b, parts C and D).
     /// </summary>
@@ -110,16 +110,20 @@ namespace Halcyon.Scripting.Tests
         }
 
         [Test]
-        public void AListenHearsAnAvatarOnAClosedParcelBecauseObjectsAreNotAffected()
+        public void AListenFollowsTheZoneItHearsTheAvatarsOfItsParcelAndNotTheOnesOnAClosedParcelWhenItIsOutside()
         {
             using ChatProcess process = OneRegionWithAClosedWestStrip();
             MockClientAPI inside = process.AddAvatar(new Vector3(60f, 128f, 30f), "Ina Inside");
-            SceneObjectPart host = process.AddPrim(new Vector3(70f, 128f, 30f), "Hearer");
-            process.AddListen(process.Scene, host, 0);
+            SceneObjectPart outer = process.AddPrim(new Vector3(70f, 128f, 30f), "Outer hearer");
+            SceneObjectPart inner = process.AddPrim(new Vector3(55f, 128f, 30f), "Inner hearer");
+            process.AddListen(process.Scene, outer, 0);
 
-            process.AvatarSays(inside, "heard by a script");
+            process.AvatarSays(inside, "heard by no script outside");
+            Assert.That(process.HeardBy(process.Scene), Is.Empty, "ADR 0049 point 9: the listen of an object outside a closed parcel does not hear the avatars on it (a listen was an exception here before)");
 
-            Assert.That(process.HeardBy(process.Scene).Select(h => h.Message), Is.EqualTo(new[] { "heard by a script" }));
+            process.AddListen(process.Scene, inner, 0);
+            process.AvatarSays(inside, "heard by the script on the parcel");
+            Assert.That(process.HeardBy(process.Scene).Select(h => h.Message), Is.EqualTo(new[] { "heard by the script on the parcel" }));
         }
 
         [Test]
@@ -167,6 +171,94 @@ namespace Halcyon.Scripting.Tests
             Assert.That(sameParcel.ChatLines.Select(l => l.Type), Is.EqualTo(new[] { (byte)type }), "on the closed parcel the indicator of the one beside is seen");
             Assert.That(outsideNeighbour.ChatLines.Select(l => l.Type), Is.EqualTo(new[] { (byte)type }), "outside, the indicator of the one outside is seen and that of the one inside is not");
             Assert.That(inside.ChatLines.Select(l => l.Type), Is.EqualTo(new[] { (byte)type }), "the one inside is told only of its own");
+        }
+
+        // ---- the zone: chat follows the same line as seeing (ADR 0049 point 1 and question 5)
+
+        private const float Sky = 250f;   // far above the ground and 50 m of the test scene's terrain
+
+        [Test]
+        public void AnAvatarAboveTheLineOfAClosedParcelChatsWithAvatarsOutsideBothWays()
+        {
+            using ChatProcess process = OneRegionWithAClosedWestStrip();
+            MockClientAPI skybox = process.AddAvatar(new Vector3(60f, 128f, Sky), "Sky Box");
+            MockClientAPI outside = process.AddAvatar(new Vector3(68f, 128f, Sky), "Otto Outside");
+
+            process.AvatarSays(skybox, "from the skybox");
+            process.AvatarSays(outside, "from outside");
+
+            Assert.That(outside.ChatLines.Select(l => l.Message), Is.EqualTo(new[] { "from the skybox", "from outside" }));
+            Assert.That(skybox.ChatLines.Select(l => l.Message), Is.EqualTo(new[] { "from the skybox", "from outside" }));
+        }
+
+        [Test]
+        public void AnAvatarAboveTheLineAndOneOnTheGroundOfTheSameClosedParcelDoNotHearEachOther()
+        {
+            using ChatProcess process = OneRegionWithAClosedWestStrip();
+            MockClientAPI skybox = process.AddAvatar(new Vector3(60f, 128f, Sky), "Sky Box");
+            MockClientAPI ground = process.AddAvatar(new Vector3(62f, 128f, 30f), "Gus Ground");
+
+            process.AvatarSays(skybox, "from above");
+            process.AvatarSays(ground, "from below");
+
+            Assert.That(skybox.ChatLines.Select(l => l.Message), Is.EqualTo(new[] { "from above" }), "one zone for seeing and chatting: two avatars that cannot see each other cannot hear each other");
+            Assert.That(ground.ChatLines.Select(l => l.Message), Is.EqualTo(new[] { "from below" }));
+        }
+
+        [Test]
+        public void AnAvatarOnTheGroundOfAClosedParcelDoesNotHearOneAboveTheLineOnOpenLandNextToItEither()
+        {
+            using ChatProcess process = OneRegionWithAClosedWestStrip();
+            MockClientAPI ground = process.AddAvatar(new Vector3(60f, 128f, 30f));
+            MockClientAPI sky = process.AddAvatar(new Vector3(68f, 128f, Sky));
+
+            process.AvatarSays(sky, "from the open sky");
+
+            Assert.That(ground.ChatLines, Is.Empty, "an avatar above the line is open, and the one on the ground is not");
+        }
+
+        [Test]
+        public void ChatFollowsAnAvatarThatWalksOntoTheParcelWithoutAFrameBetween()
+        {
+            using ChatProcess process = OneRegionWithAClosedWestStrip();
+            MockClientAPI walker = process.AddAvatar(new Vector3(68f, 128f, 30f));
+            MockClientAPI outside = process.AddAvatar(new Vector3(72f, 128f, 30f));
+            process.Scene.GetScenePresence(walker.AgentId).AbsolutePosition = new Vector3(60f, 128f, 30f);
+
+            process.AvatarSays(walker, "now inside");
+
+            Assert.That(outside.ChatLines, Is.Empty, "the speaker's zone is looked at when the line is spoken");
+        }
+
+        [Test]
+        public void TheLineOfAnAvatarAboveTheLineOfAClosedParcelIsRelayedToTheListensNextDoor()
+        {
+            using ChatProcess process = new ChatProcess((1000, 1000), (1001, 1000));
+            process.MakeParcel(process.Scenes[0], 192, 0, 256, 256, seeAvs: false);
+            SceneObjectPart host = process.AddPrim(process.Scenes[1], new Vector3(6f, 128f, Sky), "Hearer");
+            process.AddListen(process.Scenes[1], host, 0);
+            MockClientAPI skybox = process.AddAvatar(process.Scenes[0], new Vector3(251f, 128f, Sky));
+
+            process.AvatarSays(skybox, "from the open sky");
+
+            Assert.That(process.HeardBy(process.Scenes[1]).Select(h => h.Message).ToList(), Is.EqualTo(new[] { "from the open sky" }), "above the line the avatar is open, so its line is relayed");
+        }
+
+        [Test]
+        public void ARelayedLineIsDeliveredToAnAvatarAboveTheLineOfAClosedParcelHere()
+        {
+            (ChatProcess west, ChatProcess east) = TwoProcesses();
+            using (west)
+            using (east)
+            {
+                east.MakeParcel(east.Scene, 0, 0, 16, 256, seeAvs: false);
+                MockClientAPI speaker = west.AddAvatar(new Vector3(251f, 128f, Sky), "Sally Speaker");
+                MockClientAPI sky = east.AddAvatar(new Vector3(5f, 130f, Sky), "Sky Box");
+
+                west.AvatarSays(speaker, "hello across");
+
+                Assert.That(ChatProcess.Eventually(() => sky.ChatLines.Count == 1), Is.True, "the avatar above the line is open, as to seeing");
+            }
         }
 
         // ---- what a line costs: the speaker's parcel once, nobody out of range at all

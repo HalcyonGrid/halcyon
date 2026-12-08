@@ -42,4 +42,9 @@
     <Compile Include="../Halcyon.Testing/SetUp/TestTempSetUp.cs" Link="Shared/TestTempSetUp.cs" />
   </ItemGroup>
 
+  <!-- A region with land, a closed parcel and avatars with viewers: what a script sees of an avatar on a closed parcel (ADR 0049 points 8 and 9). -->
+  <ItemGroup>
+    <Compile Include="../Halcyon.Region.Tests/PrivacyWorld.cs" Link="Shared/PrivacyWorld.cs" />
+  </ItemGroup>
+
 </Project>

@@ -21,6 +21,8 @@
     <InternalsVisibleTo Include="Halcyon.Scripting.Tests" />
     <InternalsVisibleTo Include="Halcyon.IntegrationTests" />
     <InternalsVisibleTo Include="Halcyon.Simulator.Tests" />
+    <!-- NSubstitute's proxies (Castle DynamicProxy) of an internal interface, in the tests: the groups module over a stand-in data provider -->
+    <InternalsVisibleTo Include="DynamicProxyGenAssembly2" />
   </ItemGroup>
 
   <ItemGroup>

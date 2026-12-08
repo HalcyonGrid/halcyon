@@ -131,6 +131,18 @@ namespace Halcyon.Region.Framework.Interfaces
         bool HasSentPart(uint localId);
 
         /// <summary>
+        /// This viewer may no longer see <paramref name="avatar"/> (its zone and ours now differ: ADR 0049 point 4): it is sent one kill, not the permanent one, with the avatar's and its attachments' ids, the view forgets the
+        /// avatar and its attachments' parts (what it holds queued for them goes too), so that a later show is complete.
+        /// </summary>
+        void HideAvatar(ScenePresence avatar);
+
+        /// <summary>
+        /// This viewer may see <paramref name="avatar"/> now (ADR 0049 point 4): when the avatar is within the draw distance of ours or of our camera (always without culling) it is sent as at a first meeting, the full
+        /// update, appearance, animations and attachments; otherwise the draw distance's own check shows it when it comes near.
+        /// </summary>
+        void ShowAfterPrivacyChange(ScenePresence avatar);
+
+        /// <summary>
         /// Tell *ALL* agents about this agent
         /// </summary>
         void SendInitialFullUpdateToAllClients();

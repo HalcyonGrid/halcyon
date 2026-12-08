@@ -69,6 +69,26 @@ namespace Halcyon.Region.Framework.Scenes.Types
             }
         }
 
+        /// <summary>Drops the queued updates of the parts the test accepts (an avatar's attachments, when the viewer may no longer see it: ADR 0049 point 4); the order of the others is kept.</summary>
+        public void RemoveWhere(Func<SceneObjectPart, bool> doomed)
+        {
+            lock (m_syncObject)
+            {
+                if (m_queue.Count == 0)
+                    return;
+
+                Queue<SceneObjectPart> kept = new Queue<SceneObjectPart>(m_queue.Count);
+                foreach (SceneObjectPart part in m_queue)
+                {
+                    if (doomed(part))
+                        m_ids.Remove(part.LocalId, out _);
+                    else
+                        kept.Enqueue(part);
+                }
+                m_queue = kept;
+            }
+        }
+
         public void Enqueue(SceneObjectPart part, PrimUpdateFlags updateFlags)
         {
             lock (m_syncObject)

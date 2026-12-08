@@ -517,6 +517,10 @@ namespace Halcyon.Region.Framework.Scenes
             EventManager.OnLandObjectRemoved +=
                 new EventManager.LandObjectRemoved(m_storageManager.DataStore.RemoveLandObject);
 
+            // Every change of the land (a parcel added, changed, joined, subdivided or removed, its settings, the land loaded) moves the epoch the presences' privacy zones were looked at under (ADR 0049 point 1).
+            EventManager.OnLandObjectAdded += newParcel => Interlocked.Increment(ref m_landEpoch);
+            EventManager.OnLandObjectRemoved += globalId => Interlocked.Increment(ref m_landEpoch);
+
             m_sceneGraph = new SceneGraph(this, m_regInfo);
 
 
@@ -1580,33 +1584,97 @@ namespace Halcyon.Region.Framework.Scenes
             }
         }
 
+        private int m_landEpoch;
+
+        /// <summary>A number that changes whenever the land does: what a presence's zone record was looked at under (<see cref="ScenePresence.RefreshPrivacy"/>).</summary>
+        internal int LandEpoch
+        {
+            get { return Volatile.Read(ref m_landEpoch); }
+        }
+
         private void UpdateCoarseLocations()
         {
             List<Vector3> coarseLocations;
             List<UUID> avatarUUIDs;
+            List<UUID> zones;
             List<ScenePresence> presenceList;
+
+            // Each avatar's zone is looked at before the lock: a change is applied at once and sends to the viewers, which no code that holds the region's lock may do (ADR 0049 point 4).
+            foreach (ScenePresence avatar in GetAvatars())
+                avatar.RefreshPrivacy();
 
             lock (SyncRoot)
             {
-                ScenePresence.CollectCoarseLocations(this, out coarseLocations, out avatarUUIDs);
+                ScenePresence.CollectCoarseLocations(this, out coarseLocations, out avatarUUIDs, out zones);
                 presenceList = GetScenePresences();
             }
+
+            // The minimap and the people list are a list for each viewer when some avatar is not open (ADR 0049 point 2): the avatars it may see, its own entry among them (the viewer finds itself in the
+            // list it is sent). When every avatar is open the one list is sent as it always was.
+            bool allOpen = true;
+            for (int i = 0; i < zones.Count && allOpen; i++)
+                allOpen = zones[i] == UUID.Zero;
+
             foreach (ScenePresence presence in presenceList)
             {
                 // Send coarse locations to clients that are fully in the region
-                if (!(presence.IsDeleted || presence.IsInTransit))
+                if (presence.IsDeleted || presence.IsInTransit)
+                    continue;
+
+                UUID observerZone = presence.Privacy.Zone;
+                if (allOpen && observerZone == UUID.Zero)
+                {
                     presence.SendCoarseLocations(coarseLocations, avatarUUIDs);
+                    continue;
+                }
+
+                List<Vector3> visibleLocations = new List<Vector3>(coarseLocations.Count);
+                List<UUID> visibleUsers = new List<UUID>(avatarUUIDs.Count);
+                for (int i = 0; i < avatarUUIDs.Count; i++)
+                {
+                    if (avatarUUIDs[i] == presence.UUID || ParcelPrivacy.MaySee(observerZone, zones[i]))
+                    {
+                        visibleLocations.Add(coarseLocations[i]);
+                        visibleUsers.Add(avatarUUIDs[i]);
+                    }
+                }
+                presence.SendCoarseLocations(visibleLocations, visibleUsers);
             }
         }
 
         private void SendSimStatsPackets(SimStats stats)
         {
             List<ScenePresence> StatSendAgents = GetScenePresences();
+
+            // The Agents statistic is the number of root avatars the viewer may see (ADR 0049 point 2, question 9: each asker counts only what it can see).
+            bool allOpen = true;
+            int roots = 0;
+            foreach (ScenePresence agent in StatSendAgents)
+            {
+                if (agent.IsChildAgent || agent.IsDeleted || agent.IsInTransit)
+                    continue;
+                roots++;
+                if (agent.Privacy.Zone != UUID.Zero)
+                    allOpen = false;
+            }
+
             foreach (ScenePresence agent in StatSendAgents)
             {
                 if (!(agent.IsChildAgent || agent.IsDeleted || agent.IsInTransit))
                 {
-                    agent.ControllingClient.SendSimStats(stats);
+                    if (allOpen)
+                    {
+                        agent.ControllingClient.SendSimStats(stats);
+                        continue;
+                    }
+
+                    int visible = 0;
+                    foreach (ScenePresence other in StatSendAgents)
+                    {
+                        if (!(other.IsChildAgent || other.IsDeleted || other.IsInTransit) && ParcelPrivacy.MaySee(agent, other))
+                            visible++;
+                    }
+                    agent.ControllingClient.SendSimStats(stats.WithStat(SimStatsReporter.AgentsStatId, visible));
                 }
             }
         }
@@ -3777,10 +3845,14 @@ namespace Halcyon.Region.Framework.Scenes
             }
 
             ScenePresence mySP = GetScenePresence(remoteClient.AgentId);
+            mySP?.RefreshPrivacy();
             ForEachScenePresence(sp =>
             {
                 if ((!sp.IsChildAgent) && (sp.ControllingClient.AgentId != remoteClient.AgentId))
                 {
+                    // The effect is the agent's: a viewer that may not see the agent is not told what it looks at or points at (ADR 0049 point 2).
+                    if (mySP != null && !ParcelPrivacy.MaySee(sp, mySP))
+                        return;
                     if (forceSend || isNearby(mySP, sp.CameraPosition))
                         sp.ControllingClient.SendViewerEffect(effectBlockArray);
                 }
@@ -6065,8 +6137,12 @@ namespace Halcyon.Region.Framework.Scenes
             return m_transitController.TryBeginTransit(args);
         }
 
+        /// <summary>Tests only: sees every child agent update this region sends its neighbours.</summary>
+        internal Action<AgentPosition, ScenePresence> OutgoingChildAgentUpdateForTest;
+
         public void SendOutChildAgentUpdates(AgentPosition cadu, ScenePresence presence)
         {
+            OutgoingChildAgentUpdateForTest?.Invoke(cadu, presence);
             m_sceneGridService.SendChildAgentDataUpdate(cadu, presence);
         }
 

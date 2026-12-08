@@ -99,8 +99,8 @@ namespace Halcyon.Scripting
             if (agentId == owner)
                 return 0;
 
-            ScenePresence ownerPresence = World.GetScenePresence(owner);
-            ScenePresence agentPresence = World.GetScenePresence(agentId);
+            ScenePresence ownerPresence = VisiblePresence(owner);
+            ScenePresence agentPresence = VisiblePresence(agentId);   // a hidden avatar is not here: the answer is as for one who is not in the region (ADR 0049 point 8)
             bool ownerHere = ownerPresence != null && !ownerPresence.IsChildAgent;
             bool agentHere = agentPresence != null && !agentPresence.IsChildAgent;
             if (!ownerHere && !agentHere)

@@ -3097,6 +3097,8 @@ namespace Halcyon.Region.Framework.Scenes
         /// <param name="part"></param>
         public void ServiceObjectPropertiesFamilyRequest(IClientAPI remoteClient, UUID AgentID, uint RequestFlags)
         {
+            if (!ParcelPrivacy.MaySeeAttachment(this, remoteClient))
+                return;   // a hidden avatar's attachment is answered as an unknown object (ADR 0049 point 2)
 
             remoteClient.SendObjectPropertiesFamilyData(RequestFlags, RootPart.UUID, RootPart.ObjectOwner, RootPart.GroupID, RootPart.BaseMask,
                                                         RootPart.OwnerMask, RootPart.GroupMask, RootPart.EveryoneMask, RootPart.NextOwnerMask,

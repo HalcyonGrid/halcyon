@@ -80,6 +80,21 @@ namespace Halcyon.Framework
         }
         private UUID regionUUID;
                 
+        /// <summary>
+        /// The same statistics with one of them set to another value: a copy that shares everything else (the statistics bar of a viewer that may see only some of the avatars of a region is told a number
+        /// of its own for the one stat, ADR 0049 point 2).
+        /// </summary>
+        public SimStats WithStat(uint statId, float value)
+        {
+            SimStatsPacket.StatBlock[] blocks = (SimStatsPacket.StatBlock[])m_statsBlock.Clone();
+            for (int i = 0; i < blocks.Length; i++)
+            {
+                if (blocks[i] != null && blocks[i].StatID == statId)
+                    blocks[i] = new SimStatsPacket.StatBlock { StatID = statId, StatValue = value };
+            }
+            return new SimStats(m_regionX, m_regionY, m_regionFlags, m_objectCapacity, m_regionBlock, blocks, regionUUID);
+        }
+
         public SimStats(
             uint regionX, uint regionY, uint regionFlags, uint objectCapacity, 
             SimStatsPacket.RegionBlock regionBlock, SimStatsPacket.StatBlock[] statsBlock, UUID pRUUID)

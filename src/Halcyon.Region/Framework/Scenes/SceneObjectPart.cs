@@ -2157,10 +2157,15 @@ namespace Halcyon.Region.Framework.Scenes
 
             float gain = SoundLimits.Volume(volume);
 
+            // the volume of a loop of an attachment is told to the listeners who hear its wearer, and to no one else (ADR 0049 point 7)
+            AvatarSound rule = ParcelPrivacy.SoundOfPart(m_parentGroup.Scene, this, out bool avatarSound);
+            if (avatarSound && rule == null)
+                return;   // the wearer is not in the region
+
             List<ScenePresence> avatars = m_parentGroup.Scene.GetAvatars();
             foreach (ScenePresence avatar in avatars)
             {
-                if ((!avatar.IsDeleted) && (!avatar.IsInTransit))
+                if ((!avatar.IsDeleted) && (!avatar.IsInTransit) && (rule == null || rule.MayHear(avatar)))
                     avatar.ControllingClient.SendAttachedSoundGainChange(UUID, gain);
             }
         }
@@ -2785,6 +2790,9 @@ namespace Halcyon.Region.Framework.Scenes
 
         public void GetProperties(IClientAPI client)
         {
+            if (!ParcelPrivacy.MaySeeAttachment(m_parentGroup, client))
+                return;   // answered as for an object that is not there (ADR 0049 point 2)
+
             ulong micros = 1000000UL * (uint)_creationDate;
 //            uint perms = ParentGroup.GetEffectivePermissions(false);    // folded ownermask of all prims
             // Permissions of an object match those of the root prim.
@@ -3330,11 +3338,16 @@ namespace Halcyon.Region.Framework.Scenes
                 }
             }
 
+            // the preload of an attachment's sound is told to the listeners who hear its wearer, and to no one else (ADR 0049 point 7)
+            AvatarSound rule = ParcelPrivacy.SoundOfPart(m_parentGroup.Scene, this, out bool avatarSound);
+            if (avatarSound && rule == null)
+                return;   // the wearer is not in the region
+
             List<ScenePresence> avatars = m_parentGroup.Scene.GetAvatars();
             foreach (ScenePresence avatar in avatars)
             {
                 // TODO: some filtering by distance of avatar
-                if ((!avatar.IsDeleted) && (!avatar.IsInTransit))
+                if ((!avatar.IsDeleted) && (!avatar.IsInTransit) && (rule == null || rule.MayHear(avatar)))
                     avatar.ControllingClient.SendPreLoadSound(objectID, objectID, soundID);
             }
         }
@@ -3574,6 +3587,8 @@ namespace Halcyon.Region.Framework.Scenes
                 return;
             if (m_parentGroup.InTransit)
                 return;
+            if (!ParcelPrivacy.MaySeeAttachment(m_parentGroup, remoteClient))
+                return;   // an attachment of an avatar the viewer may not see is not sent, by whichever route it comes (ADR 0049 point 2)
 
             clientFlags &= ~(uint) PrimFlags.CreateSelected;
             if ((uint)(_flags & PrimFlags.Scripted) != 0)
@@ -3596,11 +3611,26 @@ namespace Halcyon.Region.Framework.Scenes
                     return;
             }
 
+            // an attachment's looping sound that the viewer may not hear is left out of the object update (ADR 0049 point 7); the bit is the scene's word to this viewer alone, and never in what a caller passes
+            updateFlags &= ~PrimUpdateFlags.WithoutSound;
+            if (Sound != UUID.Zero && ParcelPrivacy.WithholdsAttachmentSound(m_parentGroup, remoteClient))
+                updateFlags |= PrimUpdateFlags.WithoutSound;
+
             remoteClient.SendPrimitiveToClient(this, clientFlags, lPos, updateFlags);
         }
 
         public void SendFullUpdateToClientImmediate(IClientAPI remoteClient, Vector3 lPos, uint clientFlags)
         {
+            if (!ParcelPrivacy.MaySeeAttachment(m_parentGroup, remoteClient))
+                return;
+
+            if (Sound != UUID.Zero && ParcelPrivacy.WithholdsAttachmentSound(m_parentGroup, remoteClient))
+            {
+                // the message sent at once has no flag for the viewer's sound: this one goes the way of the queue, which has it (only an object that crosses is sent at once, and a worn one is not)
+                SendFullUpdateToClient(remoteClient, lPos, clientFlags, PrimUpdateFlags.FullUpdate);
+                return;
+            }
+
             clientFlags &= ~(uint)PrimFlags.CreateSelected;
             if ((uint)(_flags & PrimFlags.Scripted) != 0)
                 clientFlags |= (uint)PrimFlags.Scripted;
@@ -5435,6 +5465,8 @@ namespace Halcyon.Region.Framework.Scenes
         public void SendTerseUpdateToClient(IClientAPI remoteClient)
         {
             if (ParentGroup == null || ParentGroup.IsDeleted || ParentGroup.InTransit)
+                return;
+            if (!ParcelPrivacy.MaySeeAttachment(ParentGroup, remoteClient))
                 return;
 
             remoteClient.SendPrimTerseUpdate(this);

@@ -39,8 +39,13 @@ namespace Halcyon.Framework
         Sound = 1 << 21,
         Joint = 1 << 22,
         FindBest = 1 << 23,
-        ForcedFullUpdate = UInt32.MaxValue - 1,
-        FullUpdate = UInt32.MaxValue,
+        /// <summary>
+        /// Set by the scene, for one viewer, on the update of an attachment's prim with a looping sound that the viewer may not hear (ADR 0049 point 7): the object update is written with no sound. It is the one bit
+        /// that is not a property of the prim, and so it is not in <see cref="FullUpdate"/> and <see cref="ForcedFullUpdate"/>, which stand for "everything changed" and never take a sound away.
+        /// </summary>
+        WithoutSound = 1u << 31,
+        ForcedFullUpdate = (UInt32.MaxValue >> 1) - 1,
+        FullUpdate = UInt32.MaxValue >> 1,
 
         TerseUpdate = Position | Rotation | Velocity
                       | Acceleration | AngularVelocity

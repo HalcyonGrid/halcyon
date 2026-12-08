@@ -8,7 +8,7 @@ using LibreMetaverse.StructuredData;
 
 namespace Halcyon.Region.Tests
 {
-    /// <summary>An event queue that keeps the <c>TeleportFinish</c> events it is asked to send and does nothing else (the redirect of a late viewer, ADR 0048 point 4).</summary>
+    /// <summary>An event queue that keeps the <c>TeleportFinish</c> events it is asked to send and what is put on an agent's queue, and does nothing else (the redirect of a late viewer, ADR 0048 point 4).</summary>
     internal sealed class RecordingEventQueue : IEventQueue
     {
         public sealed class Finish
@@ -35,7 +35,20 @@ namespace Halcyon.Region.Tests
             return true;
         }
 
-        public bool Enqueue(OSD o, UUID avatarID) { return true; }
+        /// <summary>What was put on the queue of an agent's viewer, in order (<see cref="Enqueue"/>).</summary>
+        public List<(OSD Event, UUID Agent)> Enqueued
+        {
+            get { lock (_lock) return new List<(OSD, UUID)>(_enqueued); }
+        }
+
+        private readonly List<(OSD Event, UUID Agent)> _enqueued = new List<(OSD, UUID)>();
+
+        public bool Enqueue(OSD o, UUID avatarID)
+        {
+            lock (_lock)
+                _enqueued.Add((o, avatarID));
+            return true;
+        }
         public void DisableSimulator(ulong handle, UUID avatarID) { }
         public bool EnableSimulator(ulong handle, IPEndPoint endPoint, UUID avatarID) { return true; }
         public bool EstablishAgentCommunication(UUID avatarID, IPEndPoint endPoint, string capsPath) { return true; }

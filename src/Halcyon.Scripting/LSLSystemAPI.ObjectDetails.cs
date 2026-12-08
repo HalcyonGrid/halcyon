@@ -80,7 +80,7 @@ namespace Halcyon.Scripting
                     ret.Add(part.CreationDate > 0 ? DetailTimestamp(DateTime.UnixEpoch.AddSeconds(part.CreationDate)) : string.Empty);
                     return true;
                 case ScriptBaseClass.OBJECT_SIT_COUNT:
-                    ret.Add(group.AvatarCount);
+                    ret.Add(group.GetAvatarsAsList().Count(sitter => Visible(sitter) != null));   // a sitter this script may not see is not counted (one on the script's own object always is)
                     return true;
                 case ScriptBaseClass.OBJECT_ANIMATED_COUNT:
                     ret.Add(group.RootPart != null && group.RootPart.Shape.AnimatedMeshEnabled ? 1 : 0);
@@ -132,7 +132,7 @@ namespace Halcyon.Scripting
                 case ScriptBaseClass.OBJECT_SELECT_COUNT:
                     ret.Add(group.CountSelectingAgents(id =>
                     {
-                        ScenePresence agent = World.GetScenePresence(id);
+                        ScenePresence agent = VisiblePresence(id);   // a hidden avatar that selected the object is not counted
                         return agent != null && !agent.IsChildAgent && !agent.IsDeleted;
                     }));
                     return true;

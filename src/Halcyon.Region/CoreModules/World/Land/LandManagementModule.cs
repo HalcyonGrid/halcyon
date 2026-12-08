@@ -30,6 +30,7 @@ using System.Collections;
 using System.Collections.Generic;
 using System.Linq;
 using System.Reflection;
+using System.Threading;
 using log4net;
 using Halcyon.Configuration;
 using LibreMetaverse;
@@ -308,7 +309,21 @@ namespace Halcyon.Region.CoreModules.World.Land
             if (dirtyObject != null)
             {
                 m_scene.EventManager.TriggerLandObjectUpdated((uint)local_id, dirtyObject);
+                LandChanged();
             }
+        }
+
+        /// <summary>
+        /// The land changed (ADR 0049 point 4): the avatars' privacy zones are looked at again and every viewer that may now see, or no longer see, an avatar is shown or told so at that moment. Not from inside the
+        /// parcel list's lock: the scene looks parcels up, and a thread that holds the list must never wait for it. A change made by a caller that holds the list is found by each avatar at its next frame (the land
+        /// epoch it was made from has moved), which is the lazy path of session 1.
+        /// </summary>
+        private void LandChanged()
+        {
+            if (Monitor.IsEntered(m_landList))
+                return;
+
+            m_scene.ReconcilePrivacy();
         }
 
         public void SendSelectedParcelUpdate(ILandObject parcel, Scene scene, UUID agentID)
@@ -672,6 +687,7 @@ namespace Halcyon.Region.CoreModules.World.Land
 
             new_land.forceUpdateLandInfo();
             m_scene.EventManager.TriggerLandObjectAdded(new_land);
+            LandChanged();
             return new_land;
         }
 
@@ -700,6 +716,7 @@ namespace Halcyon.Region.CoreModules.World.Land
                 m_scene.EventManager.TriggerLandObjectRemoved(m_landList[local_id].landData.GlobalID);
                 m_landList.Remove(local_id);
             }
+            LandChanged();
         }
 
         private void performFinalLandJoin(ILandObject master, ILandObject slave)
@@ -893,7 +910,10 @@ namespace Halcyon.Region.CoreModules.World.Land
 
         public void UpdateLandPrimCounts()
         {
+            // What is read from the bots (their attachments and their positions) is read before the land list is taken: nothing that holds the land list may wait for a presence's position lock, which a thread that
+            // sends an update of the presence holds while it looks at the land (ADR 0049's lock order).
             Dictionary<UUID, int> botLandImpacts = new Dictionary<UUID, int>();
+            Dictionary<UUID, Vector3> botPositions = new Dictionary<UUID, Vector3>();
             foreach (EntityBase obj in m_scene.Entities)
             {
                 if ((obj != null) && (obj is ScenePresence) && ((ScenePresence)obj).IsBot)
@@ -904,6 +924,7 @@ namespace Halcyon.Region.CoreModules.World.Land
                     foreach (SceneObjectGroup grp in botSP.GetAttachments())
                         landImpact += grp.LandImpact;
                     botLandImpacts[botSP.UUID] = landImpact;
+                    botPositions[botSP.UUID] = botSP.AbsolutePosition;
                 }
             }
 
@@ -928,7 +949,7 @@ namespace Halcyon.Region.CoreModules.World.Land
                                 if (botLandImpacts.ContainsKey(botSP.UUID))
                                 {
                                     int landImpact = botLandImpacts[botSP.UUID];
-                                    Vector3 pos = botSP.AbsolutePosition;
+                                    Vector3 pos = botPositions[botSP.UUID];
                                     ILandObject landUnderPrim = GetNearestLandObjectInRegion(pos.X, pos.Y);
                                     if (landUnderPrim != null)
                                     {
@@ -1082,6 +1103,7 @@ namespace Halcyon.Region.CoreModules.World.Land
                 }
             }
             SetPrimsTainted();
+            LandChanged();   // the joined parcel's zone is looked at once the whole join is done
 
             masterLandObject.sendLandUpdateToAvatarsOverParcel();
         }
@@ -1349,6 +1371,8 @@ namespace Halcyon.Region.CoreModules.World.Land
                     m_log.WarnFormat("[LAND]: handleParcelAbandonRequest for land parcel {0} [{1}] flags {2} by {3}",
                         land.landData.LocalID, land.landData.GlobalID, land.landData.Flags.ToString("X8"), remote_client.Name);
 
+                    // as every other edit of a parcel: the land changed, so the zone records are looked at again and who hears whom is told afresh (the group is the parcel's sound rule: ADR 0049 points 1 and 7)
+                    UpdateLandObject(land.landData.LocalID, land.landData);
                     m_scene.Broadcast(SendParcelOverlay);
                     land.SendSelectedLandUpdate(remote_client);
                     land.InspectParcelForAutoReturn();
@@ -1380,6 +1404,7 @@ namespace Halcyon.Region.CoreModules.World.Land
                     m_log.WarnFormat("[LAND]: handleParcelAbandonRequest for land parcel {0} [{1}] flags {2} by {3}",
                         land.landData.LocalID, land.landData.GlobalID, land.landData.Flags.ToString("X8"), remote_client.Name);
 
+                    UpdateLandObject(land.landData.LocalID, land.landData);   // as the abandon above
                     m_scene.Broadcast(SendParcelOverlay);
                     land.SendSelectedLandUpdate(remote_client);
                     land.InspectParcelForAutoReturn();
