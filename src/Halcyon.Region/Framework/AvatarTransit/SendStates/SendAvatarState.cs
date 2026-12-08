@@ -159,7 +159,7 @@ namespace Halcyon.Region.Framework.AvatarTransit.SendStates
             // epoch: nothing is forwarded, and this crossing goes as it always did (ADR 0047 point 7).
             if (_epochTaken && _avatar.TransitArgs.Type == TransitType.OutboundCrossing)
                 _avatar.ScenePresence.OpenControlsForwarding(_avatar.TransitArgs.DestinationRegion, _epoch, _flagsSent,
-                    ControlsForwardingRules.WindowFor(_avatar.RideOnPrims.Any()));   // a rider's window lasts as long as the region entered may hold it (ADR 0048 point 4)
+                    ControlsForwardingRules.WindowFor(_avatar.IsRide));   // a rider's window lasts as long as the region entered may hold it (ADR 0048 point 4)
 
             //if there is a failure, we will need to restore the user as a root agent
             Vector3 restorePos = _avatar.ScenePresence.AbsolutePosition;

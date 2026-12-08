@@ -1,6 +1,6 @@
 # 0008. Sit flags and scripted sitting: the flags kept in the prim's existing server flags, and `llSitOnLink` under the viewers' own "force your avatar to sit" permission, granted by the avatar
 
-- Status: Proposed
+- Status: Accepted (2026-12-08, by the owner, with the recommended answer to every question)
 - Date: 2026-12-08
 - Decided by: the owner, on acceptance (the 10.1 release's sit item, handoff brief 123 item B7; the design is the worker's)
 - Builds on: [ADR 0047](../../adr/0047-rolling-upgrades-within-a-major.md) (a minor only adds: points 3 and 4), scripting/0006 (a consent the viewer shows itself, and when the region may stand in for it)
@@ -100,9 +100,9 @@ What Halcyon has today (read 2026-12-08, on this branch and at `v10.0.2`):
 
 ## Questions for the owner
 
-1. **A new prim, and every existing one, allows standing (`SIT_FLAG_ALLOW_UNSIT` reads as set until a script clears it)?** The wiki gives no default. Recommended: yes. An avatar is never held unless a script asks for it, and existing objects need no back-fill.
-2. **The permission's name and value: `HAL_PERMISSION_FORCE_SIT`, 0x20000, the viewers' own "Force your avatar to sit" bit?** Recommended: yes. Halcyon invents the LSL name, so it takes the `HAL_` prefix. The bit is the viewers', and it is the only one they can show for this.
-3. **The answer without the permission: `HAL_SIT_NO_PERMISSION` (-2), and `SIT_NO_EXPERIENCE_PERMISSION` stays Delayed?** Recommended: yes. The value is Second Life's code for "has not granted permission", so a script that compares numbers works. Defining the experience name instead would let more ported scripts compile, but its name says something Halcyon does not have.
-4. **Any avatar may grant the permission, not only the object's owner?** Recommended: yes, as point 7 says.
-5. **Alerts**: a refused manual sit on a scripted-only object gets "Only a script can seat you on this object.", and a refused stand gets "This seat holds you until its object lets you go. You can still teleport.", at most once per seating. Second Life's texts are not documented. Recommended: yes, and change the wording freely.
-6. **Make `PRIM_ALLOW_UNSIT` and `PRIM_SCRIPTED_SIT_ONLY` work in the same build**, as views of the same two flags? Recommended: yes. They are Second Life names that Halcyon already lists, they do nothing today, and Second Life keeps them beside the flags.
+1. **Answered 2026-12-08 (the owner): as recommended.** **A new prim, and every existing one, allows standing (`SIT_FLAG_ALLOW_UNSIT` reads as set until a script clears it)?** The wiki gives no default. Recommended: yes. An avatar is never held unless a script asks for it, and existing objects need no back-fill.
+2. **Answered 2026-12-08 (the owner): as recommended.** **The permission's name and value: `HAL_PERMISSION_FORCE_SIT`, 0x20000, the viewers' own "Force your avatar to sit" bit?** Recommended: yes. Halcyon invents the LSL name, so it takes the `HAL_` prefix. The bit is the viewers', and it is the only one they can show for this.
+3. **Answered 2026-12-08 (the owner): as recommended.** **The answer without the permission: `HAL_SIT_NO_PERMISSION` (-2), and `SIT_NO_EXPERIENCE_PERMISSION` stays Delayed?** Recommended: yes. The value is Second Life's code for "has not granted permission", so a script that compares numbers works. Defining the experience name instead would let more ported scripts compile, but its name says something Halcyon does not have.
+4. **Answered 2026-12-08 (the owner): as recommended.** **Any avatar may grant the permission, not only the object's owner?** Recommended: yes, as point 7 says.
+5. **Answered 2026-12-08 (the owner): as recommended.** **Alerts**: a refused manual sit on a scripted-only object gets "Only a script can seat you on this object.", and a refused stand gets "This seat holds you until its object lets you go. You can still teleport.", at most once per seating. Second Life's texts are not documented. Recommended: yes, and change the wording freely.
+6. **Answered 2026-12-08 (the owner): as recommended.** **Make `PRIM_ALLOW_UNSIT` and `PRIM_SCRIPTED_SIT_ONLY` work in the same build**, as views of the same two flags? Recommended: yes. They are Second Life names that Halcyon already lists, they do nothing today, and Second Life keeps them beside the flags.

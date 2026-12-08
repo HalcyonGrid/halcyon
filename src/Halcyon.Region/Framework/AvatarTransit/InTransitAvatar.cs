@@ -81,6 +81,12 @@ namespace Halcyon.Region.Framework.AvatarTransit
         }
 
 
+        /// <summary>Whether the avatar crosses on a vehicle (it rides on prims): a rider's forwarding window is the long one (ADR 0048 point 4).</summary>
+        internal bool IsRide
+        {
+            get { return RideOnPrims != null && RideOnPrims.Any(); }
+        }
+
         /// <summary>
         /// The clock and the metrics of an outbound crossing (null for a teleport, which is not measured). See docs/crossings.md.
         /// </summary>
