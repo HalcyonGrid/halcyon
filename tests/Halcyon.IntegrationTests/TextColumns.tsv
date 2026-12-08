@@ -16,7 +16,6 @@
 #        Core upgrade 18 (brief 20 session B) adds group_bans the same way: the group, the banned account and the account that banned it (written utf8mb4 from the start; no resident text).
 #        Region upgrade 2 (brief 16) adds region_environment and parcel_environment the same way: the ids, and a day cycle's name and its LLSD (the names of its frames are a resident's text, written utf8mb4 from the start). Region upgrade 3 adds script_overrides (what llSetEnvironment sets: LLSD of keys and numbers and ids) to both, utf8mb4 from the start.
 #        Region upgrade 4 (brief 61) adds region_terrain_materials the same way: the region id and the four material ids of the terrain (written utf8mb4 from the start; no resident text, the overrides are a blob).
-#        Region upgrade 5 (brief 123 item B1b) adds primitem_acquired the same way: the item's id and its prim's id (written utf8mb4 from the start; no resident text, the time is a number).
 # toolkit: yes when the column is also in SchemaContract.tsv (the website toolkit reads or writes it).
 # name-mb4 = a name a person reads, still looked up and kept unique as an identifier: utf8mb4 / utf8mb4_unicode_520_ci since core upgrade 19 (brief 62, docs/unicode.md): the account name (users.username,
 #        lastname, and the two views that read them), the grid server's region name (regions.regionName) and the region name a classified, an event and a pick were made at. They are not among the 39 text columns;
@@ -363,8 +362,6 @@ rdb	parcel_environment	day_name	id-mb4	no
 rdb	parcel_environment	parcel_id	id-mb4	no
 rdb	parcel_environment	region_id	id-mb4	no
 rdb	parcel_environment	script_overrides	id-mb4	no
-rdb	primitem_acquired	itemID	id-mb4	no
-rdb	primitem_acquired	primID	id-mb4	no
 rdb	primitems	assetID	id	yes
 rdb	primitems	creatorID	id	yes
 rdb	primitems	description	text	yes

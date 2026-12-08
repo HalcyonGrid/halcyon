@@ -1,20 +1,17 @@
 -- Region upgrade 5: the time an item came to a prim (handoff brief 123 item B1b, ADR scripting/0005). The first script of a minor (10.1): it only adds.
 --
--- One new table, utf8mb4 with utf8mb4_unicode_520_ci from the start:
+-- One new column, the last of primitems, nullable, no default:
 --
---   primitem_acquired   one row per item of a prim's inventory that has a recorded time, keyed by the item's id (itemID, the primary key, the same id as primitems.itemID):
---                       the id of the prim that holds it (primID, indexed, so that deleting a prim removes its rows) and the time the item came to that prim, in seconds
---                       since 1970 UTC (acquired; llGetInventoryAcquireTime). It is a table of its own because primitems is written a whole row at a time, so a column there
---                       would be lost by every region of 10.0.x that saves an object.
+--   acquiredDate   bigint: the time the item came to the prim that holds it, in seconds since 1970 UTC (llGetInventoryAcquireTime). It is named and typed as its neighbour creationDate is
+--                  (camelCase, bigint). NULL means no time was recorded (an item stored before 10.1, or last saved by a region of 10.0.x): it is never filled in, and a script that asks gets
+--                  an empty string. It is a number, not text, so no collation applies.
 --
--- No row means no time was recorded (an item stored before 10.1, or last saved by a region of 10.0.x), and a script then reads the item's creation date. No row is written, read
--- or removed by this script. A region of 10.0.x does not know the table: it never reads it and never writes it, and the rows of an item it deletes are removed by a 10.1 region
--- when it loads the region. Safe to run twice (CREATE TABLE IF NOT EXISTS).
+-- A region of 10.0.x writes primitems by a named column list (INSERT ... ON DUPLICATE KEY UPDATE of the twenty columns the table had; it never replaces a row), so it leaves this column as it was
+-- and an item it adds has none. The item's id is the primary key, so a row removed with its item takes its value with it and nothing is left over. Looked up in information_schema first, so the
+-- script is safe to run twice and a database made from the base dump already has the column; no value is written by this script. A region of 10.0.x does not know the column.
 
-CREATE TABLE IF NOT EXISTS `primitem_acquired` (
-  `itemID` char(36) CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_520_ci NOT NULL,
-  `primID` char(36) CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_520_ci NOT NULL,
-  `acquired` bigint NOT NULL DEFAULT 0,
-  PRIMARY KEY (`itemID`),
-  KEY `primitem_acquired_primid` (`primID`)
-) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_520_ci;
+SET @halcyon_exists := (SELECT COUNT(*) FROM information_schema.columns WHERE table_schema = DATABASE() AND table_name = 'primitems' AND column_name = 'acquiredDate');
+SET @halcyon_sql := IF(@halcyon_exists = 0, 'ALTER TABLE `primitems` ADD COLUMN `acquiredDate` bigint NULL, ALGORITHM=INSTANT', 'DO 0');
+PREPARE halcyon_stmt FROM @halcyon_sql;
+EXECUTE halcyon_stmt;
+DEALLOCATE PREPARE halcyon_stmt;

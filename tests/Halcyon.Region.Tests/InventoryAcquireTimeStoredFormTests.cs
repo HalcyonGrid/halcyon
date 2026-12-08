@@ -216,6 +216,25 @@ namespace Halcyon.Region.Tests
             Assert.That(saved.ToArray(), Is.EqualTo(without.ToArray()), "it saves the item without the time, as this minor saves an item with none");
         }
 
+        [Test]
+        public void AnItemOfTheOldFormWithNoMemberOrElementIsReadAsHavingNoTime()
+        {
+            // an item stored before 10.1, or last saved by a region of 10.0.x: absence is "no time", and none is made up
+            MemoryStream ms = new MemoryStream();
+            Serializer.Serialize(ms, new PreviousMinorItem { ItemId = Guid.NewGuid(), Name = "old", CreationDate = 1_700_000_000, Type = (int)AssetType.Notecard });
+            TaskInventoryItemSnapshot snapshot = Serializer.Deserialize<TaskInventoryItemSnapshot>(new MemoryStream(ms.ToArray()));
+            Assert.That(snapshot.AcquiredDate, Is.EqualTo(0u));
+            Assert.That(snapshot.ToTaskInventoryItem().AcquiredDate, Is.EqualTo(0u));
+
+            string xml = ItemXml(new TaskInventoryItem[] { Item("old", 0) }, null);
+            Assert.That(xml, Does.Not.Contain("AcquiredDate"), "the setup: the old form");
+            using (XmlReader reader = XmlReader.Create(new StringReader(xml)))
+            {
+                reader.MoveToContent();
+                Assert.That(((TaskInventoryItem)new XmlSerializer(typeof(TaskInventoryItem)).Deserialize(reader)).AcquiredDate, Is.EqualTo(0u));
+            }
+        }
+
         private static TaskInventoryItemSnapshot Snapshot(uint acquired)
         {
             return new TaskInventoryItemSnapshot

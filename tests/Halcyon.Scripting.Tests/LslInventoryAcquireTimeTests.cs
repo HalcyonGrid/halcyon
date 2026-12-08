@@ -11,7 +11,7 @@ namespace Halcyon.Scripting.Tests
 {
     /// <summary>
     /// <c>llGetInventoryAcquireTime</c> (handoff brief 123 item B1b, ADR scripting/0005, function table 626): the time an item came to this prim as <c>YYYY-MM-DDThh:mm:ssZ</c> in UTC, as Second Life
-    /// documents; an item with no recorded time answers its creation date; a missing item is an error on the debug channel and an empty string; no delay.
+    /// documents; an item with no recorded time answers an empty string (the value does not exist, and none is made up); a missing item is an error on the debug channel and an empty string; no delay.
     /// </summary>
     [TestFixture]
     public class LslInventoryAcquireTimeTests : LslGapFixture
@@ -60,19 +60,30 @@ namespace Halcyon.Scripting.Tests
         }
 
         [Test]
-        public void AnItemWithNoRecordedTimeAnswersItsCreationDate()
+        public void AnItemWithNoRecordedTimeAnswersAnEmptyStringAndShoutsNothing()
         {
+            // Stored before 10.1, or last saved by a region of 10.0.x: the value does not exist and is not made up (not the creation date, not the epoch, not now). The answer is the one Second Life gives
+            // for an item that is not found, which a script already checks for; the item is there, so there is no error on the debug channel.
             SceneObjectPart host = HostWith("old", 0, created: 1_000_000_000);
 
-            Assert.That(Ask(host, "old"), Is.EqualTo("2001-09-09T01:46:40Z"), "stored before 10.1, or last saved by a region of 10.0.x");
+            Assert.That(Ask(host, "old"), Is.EqualTo(string.Empty));
+            Assert.That(Say.Debug, Is.Empty, "the item exists: no error");
         }
 
         [Test]
-        public void AnItemWithNeitherTimeAnswersTheEpoch()
+        public void AnItemWithNoRecordedTimeAndNoCreationDateAnswersAnEmptyStringToo()
         {
             SceneObjectPart host = HostWith("blank", 0, created: 0);
 
-            Assert.That(Ask(host, "blank"), Is.EqualTo("1970-01-01T00:00:00Z"));
+            Assert.That(Ask(host, "blank"), Is.EqualTo(string.Empty));
+        }
+
+        [Test]
+        public void AnItemWithNoRecordedTimeAnswersTheSameWhenAskedAgain()
+        {
+            SceneObjectPart host = HostWith("old", 0);
+
+            Assert.That(Ask(host, "old"), Is.EqualTo(Ask(host, "old")));
         }
 
         [Test]

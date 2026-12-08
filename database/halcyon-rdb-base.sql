@@ -116,25 +116,11 @@ CREATE TABLE `primitems` (
   `groupID` char(36) DEFAULT NULL,
   `lastOwnerID` char(36) DEFAULT NULL,
   `canDebitOwner` tinyint(1) NOT NULL DEFAULT '0',
+  `acquiredDate` bigint(20) DEFAULT NULL,
   PRIMARY KEY (`itemID`),
   KEY `primitems_primid` (`primID`)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8;
 /*!40101 SET character_set_client = @saved_cs_client */;
-
---
--- Table structure for table `primitem_acquired` (region upgrade 5, handoff brief 123 item B1b, ADR scripting/0005)
---
--- The time an item came to the prim that holds it (llGetInventoryAcquireTime), one row per item that has one, keyed by the item's id. A table of its own because
--- primitems is written a whole row at a time. No row means no time was recorded. See database/upgrades/rdb/0005.
---
-
-CREATE TABLE `primitem_acquired` (
-  `itemID` char(36) CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_520_ci NOT NULL,
-  `primID` char(36) CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_520_ci NOT NULL,
-  `acquired` bigint NOT NULL DEFAULT 0,
-  PRIMARY KEY (`itemID`),
-  KEY `primitem_acquired_primid` (`primID`)
-) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_520_ci;
 
 --
 -- Table structure for table `prims`

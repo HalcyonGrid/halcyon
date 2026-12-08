@@ -49,11 +49,11 @@ namespace Halcyon.Region.Tests
         {
             DataTable table = new DataTable();
             string[] columns = { "itemID", "primID", "assetID", "parentFolderID", "invType", "assetType", "name", "description", "creationDate", "creatorID", "ownerID", "lastOwnerID", "groupID",
-                "nextPermissions", "currentPermissions", "basePermissions", "everyonePermissions", "groupPermissions", "flags", "canDebitOwner" };
+                "nextPermissions", "currentPermissions", "basePermissions", "everyonePermissions", "groupPermissions", "flags", "canDebitOwner", "acquiredDate" };
             foreach (string c in columns)
                 table.Columns.Add(c, typeof(object));
             table.Rows.Add(original.ItemID.ToString(), original.ParentPartID.ToString(), original.AssetID.ToString(), original.ParentID.ToString(), 10, 10, "script", "", 0u,
-                original.CreatorID.ToString(), original.OwnerID.ToString(), UUID.Zero.ToString(), UUID.Zero.ToString(), 0u, 0u, 0u, 0u, 0u, 0u, canDebitOwner);
+                original.CreatorID.ToString(), original.OwnerID.ToString(), UUID.Zero.ToString(), UUID.Zero.ToString(), 0u, 0u, 0u, 0u, 0u, 0u, canDebitOwner, DBNull.Value);   // the last column is region upgrade 5's, NULL: no time recorded
             IDataReader reader = table.CreateDataReader();
             reader.Read();
             MethodInfo build = typeof(MySQLDataStore).GetMethod("BuildItem", BindingFlags.NonPublic | BindingFlags.Static);

@@ -810,21 +810,6 @@ namespace Halcyon.Data.MySQL
 
                         ExecuteNonQuery(cmd);
                     }
-
-                    // the time each item came to its prim (region upgrade 5) goes with the prim's items
-                    using (MySqlCommand cmd = conn.CreateCommand())
-                    {
-                        StringBuilder acquired = new StringBuilder("DELETE FROM primitem_acquired WHERE primID IN (");
-                        for (int i = 0; i < uuids.Count; i++)
-                        {
-                            acquired.Append(i == 0 ? "?PrimID" : ", ?PrimID").Append(i);
-                            cmd.Parameters.AddValue("PrimID" + i, uuids[i].ToString());
-                        }
-                        acquired.Append(")");
-                        cmd.CommandText = acquired.ToString();
-
-                        ExecuteNonQuery(cmd);
-                    }
                 }
             }
         }
@@ -1024,7 +1009,6 @@ namespace Halcyon.Data.MySQL
 
             m_log.DebugFormat("[REGION DB]: Loading inventory items for region", finalGroups.Count, allParts.Count);
             List<TaskInventoryItem> items = LoadItemsForRegion(regionUUID);
-            ApplyAcquiredDates(items, regionUUID);
 
             foreach (TaskInventoryItem item in items)
             {
@@ -1079,53 +1063,6 @@ namespace Halcyon.Data.MySQL
                     }
 
                     return inventory;
-                }
-            }
-        }
-
-        /// <summary>
-        /// Gives each loaded item the time it came to its prim (<c>primitem_acquired</c>, region upgrade 5, ADR scripting/0005). An item with no row has none (it was stored before 10.1, or last
-        /// saved by a region of 10.0.x, which neither reads nor writes the table). First the rows of items that a region of 10.0.x deleted are removed: it deletes the <c>primitems</c> row and
-        /// knows nothing of this table, and the row of an item that is in no prim is dead whoever left it.
-        /// </summary>
-        private void ApplyAcquiredDates(List<TaskInventoryItem> items, UUID regionUUID)
-        {
-            lock (m_PrimDBLock)
-            {
-                using (MySqlConnection conn = GetConnection())
-                {
-                    using (MySqlCommand sweep = conn.CreateCommand())
-                    {
-                        sweep.CommandTimeout = 45;
-                        sweep.CommandText = "DELETE a FROM primitem_acquired a LEFT JOIN primitems i ON i.itemID = a.itemID WHERE i.itemID IS NULL";
-                        sweep.ExecuteNonQuery();
-                    }
-
-                    Dictionary<UUID, TaskInventoryItem> byId = new Dictionary<UUID, TaskInventoryItem>();
-                    foreach (TaskInventoryItem item in items)
-                        byId[item.ItemID] = item;
-
-                    using (MySqlCommand cmd = conn.CreateCommand())
-                    {
-                        cmd.CommandTimeout = 45;
-                        cmd.CommandText = "SELECT a.itemID, a.acquired FROM primitem_acquired a " +
-                                          "INNER JOIN prims ON a.primID = prims.UUID AND prims.RegionUUID = ?RegionID";
-                        cmd.Parameters.AddValue("RegionID", regionUUID.ToString());
-
-                        using (IDataReader reader = ExecuteReader(cmd))
-                        {
-                            while (reader.Read())
-                            {
-                                long acquired = Convert.ToInt64(reader["acquired"]);
-                                if (acquired > 0 && acquired <= uint.MaxValue
-                                    && UUID.TryParse(Convert.ToString(reader["itemID"]), out UUID itemId)
-                                    && byId.TryGetValue(itemId, out TaskInventoryItem item))
-                                {
-                                    item.AcquiredDate = (uint)acquired;
-                                }
-                            }
-                        }
-                    }
                 }
             }
         }
@@ -1916,6 +1853,15 @@ namespace Halcyon.Data.MySQL
                 taskItem.PermsMask |= PERMISSION_DEBIT;
             }
 
+            // NULL is no time: an item stored before 10.1, or last saved by a region of 10.0.x. A value that is not a time of this century in 32 bits is no time either.
+            object acquired = row["acquiredDate"];
+            if (acquired != DBNull.Value)
+            {
+                long seconds = Convert.ToInt64(acquired);
+                if (seconds > 0 && seconds <= uint.MaxValue)
+                    taskItem.AcquiredDate = (uint)seconds;
+            }
+
             return taskItem;
         }
 
@@ -2294,13 +2240,6 @@ namespace Halcyon.Data.MySQL
                             cmd.CommandText = query;
                             cmd.ExecuteNonQuery();
                         }
-
-                        // and the time each of them came to its prim (region upgrade 5)
-                        using (MySqlCommand cmd = conn.CreateCommand())
-                        {
-                            cmd.CommandText = "DELETE FROM primitem_acquired WHERE itemID IN " + this.GenerateInList(deletedItems);
-                            cmd.ExecuteNonQuery();
-                        }
                     }
                 }
             }
@@ -2318,7 +2257,7 @@ namespace Halcyon.Data.MySQL
                 "?everyonePermissions, ?groupPermissions, " +
                 "?flags, ?itemID, ?primID, ?assetID, " +
                 "?parentFolderID, ?creatorID, ?ownerID, " +
-                "?groupID, ?lastOwnerID, ?canDebitOwner)";
+                "?groupID, ?lastOwnerID, ?canDebitOwner, ?acquiredDate)";
 
             valueSet = valueSet.Replace(",", numberString + ",").Replace(")", numberString + ")");
             if (number != 0) valueSet = "," + valueSet;
@@ -2362,44 +2301,9 @@ namespace Halcyon.Data.MySQL
             }
 
             cmd.Parameters.AddValue("canDebitOwner" + numString, debitOwner);
-        }
 
-        /// <summary>
-        /// Writes the time each item came to its prim, for the items that have one, after their <c>primitems</c> rows (so that a sweep of a row with no item never sees a row early). A table of its
-        /// own keyed by the item's id, because <c>primitems</c> is written a whole row at a time (region upgrade 5, ADR scripting/0005). The caller holds the lock.
-        /// </summary>
-        private static void StoreAcquiredDates(MySqlConnection conn, IEnumerable<KeyValuePair<UUID, IEnumerable<TaskInventoryItem>>> items)
-        {
-            const int MaxRowsPerQuery = 128;
-            List<TaskInventoryItem> stamped = new List<TaskInventoryItem>();
-            foreach (KeyValuePair<UUID, IEnumerable<TaskInventoryItem>> prims in items)
-            {
-                foreach (TaskInventoryItem item in prims.Value)
-                {
-                    if (item.AcquiredDate != 0)
-                        stamped.Add(item);
-                }
-            }
-
-            for (int start = 0; start < stamped.Count; start += MaxRowsPerQuery)
-            {
-                using (MySqlCommand cmd = conn.CreateCommand())
-                {
-                    StringBuilder query = new StringBuilder("INSERT INTO primitem_acquired (itemID, primID, acquired) VALUES ");
-                    int count = Math.Min(MaxRowsPerQuery, stamped.Count - start);
-                    for (int n = 0; n < count; n++)
-                    {
-                        TaskInventoryItem item = stamped[start + n];
-                        query.Append(n == 0 ? "(" : ", (").Append("?itemID").Append(n).Append(", ?primID").Append(n).Append(", ?acquired").Append(n).Append(")");
-                        cmd.Parameters.AddValue("itemID" + n, item.ItemID);
-                        cmd.Parameters.AddValue("primID" + n, item.ParentPartID);
-                        cmd.Parameters.AddValue("acquired" + n, (long)item.AcquiredDate);
-                    }
-                    query.Append(" ON DUPLICATE KEY UPDATE primID = VALUES(primID), acquired = VALUES(acquired)");
-                    cmd.CommandText = query.ToString();
-                    cmd.ExecuteNonQuery();
-                }
-            }
+            // NULL for an item with no recorded time: none is made up (ADR scripting/0005). The statement is an upsert that names its columns, as a region of 10.0.x writes it without this one.
+            cmd.Parameters.AddValue("acquiredDate" + numString, taskItem.AcquiredDate != 0 ? (long)taskItem.AcquiredDate : null);
         }
 
         public void BulkStoreObjectInventories(IEnumerable<KeyValuePair<UUID, IEnumerable<TaskInventoryItem>>> items,
@@ -2449,7 +2353,7 @@ namespace Halcyon.Data.MySQL
                         "everyonePermissions, groupPermissions, "+
                         "flags, itemID, primID, assetID, "+
                         "parentFolderID, creatorID, ownerID, "+
-                            "groupID, lastOwnerID, canDebitOwner) values ";
+                            "groupID, lastOwnerID, canDebitOwner, acquiredDate) values ";
 
                     string primItemsQueryEpilogue =
                         " ON DUPLICATE KEY UPDATE " +
@@ -2460,7 +2364,8 @@ namespace Halcyon.Data.MySQL
                         "everyonePermissions=VALUES(everyonePermissions), groupPermissions=VALUES(groupPermissions), " +
                         "flags=VALUES(flags), primID=VALUES(primID), assetID=VALUES(assetID), " +
                         "parentFolderID=VALUES(parentFolderID), creatorID=VALUES(creatorID), ownerID=VALUES(ownerID), " +
-                        "groupID=VALUES(groupID), lastOwnerID=VALUES(lastOwnerID), canDebitOwner=VALUES(canDebitOwner) ";
+                        "groupID=VALUES(groupID), lastOwnerID=VALUES(lastOwnerID), canDebitOwner=VALUES(canDebitOwner), " +
+                        "acquiredDate=VALUES(acquiredDate) ";
 
                     int MAX_ITEMS_PER_QUERY = 128;
 
@@ -2499,8 +2404,6 @@ namespace Halcyon.Data.MySQL
                             cmd.ExecuteNonQuery();
                         }
                     }
-
-                    StoreAcquiredDates(conn, items);
                 }
             }
         }

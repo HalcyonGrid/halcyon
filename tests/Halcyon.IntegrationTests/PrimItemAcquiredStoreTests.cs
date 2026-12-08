@@ -15,9 +15,9 @@ using NUnit.Framework;
 namespace Halcyon.IntegrationTests
 {
     /// <summary>
-    /// The time an item came to its prim in the region database (handoff brief 123 item B1b, ADR scripting/0005, region upgrade 5), against MySQL: the table <c>primitem_acquired</c>, keyed by the item
-    /// id, written beside <c>primitems</c> and never as a column of it; read back with the item; removed with the item, the prim and the object; and what a region of 10.0.x leaves behind (an item with
-    /// no row, a row of an item it deleted) is read as no time and swept away. Run by <c>mise run test:integration</c>, filter <c>PrimItemAcquiredStoreTests</c>.
+    /// The time an item came to its prim in the region database (handoff brief 123 item B1b, ADR scripting/0005, region upgrade 5), against MySQL: the nullable column <c>primitems.acquiredDate</c>,
+    /// written with the item's row (NULL for an item with no recorded time, which is never given one) and read back with the item; and what a region of 10.0.x does to it: its write names the old
+    /// columns only, so it leaves the value as it was and an item it adds has none. Run by <c>mise run test:integration</c>, filter <c>PrimItemAcquiredStoreTests</c>.
     /// </summary>
     [TestFixture]
     public class PrimItemAcquiredStoreTests
@@ -35,7 +35,6 @@ namespace Halcyon.IntegrationTests
             m_scene = SceneHelper.CreateFullScene(9002, 1000, 1000);
             m_regionId = UUID.Random();
             m_scene.RegionInfo.RegionID = m_regionId;
-            Execute("DELETE FROM primitem_acquired");   // the database is the run's, shared by every fixture: start this test with the table as a fresh region has it
         }
 
         [TearDown]
@@ -100,7 +99,7 @@ namespace Halcyon.IntegrationTests
                 connection.Open();
                 using (MySqlCommand command = connection.CreateCommand())
                 {
-                    command.CommandText = "SELECT itemID, acquired FROM primitem_acquired";
+                    command.CommandText = "SELECT itemID, acquiredDate FROM primitems WHERE acquiredDate IS NOT NULL AND primID IN (SELECT UUID FROM prims WHERE RegionUUID = '" + m_regionId + "')";
                     using (MySqlDataReader reader = command.ExecuteReader())
                     {
                         while (reader.Read())
@@ -132,8 +131,35 @@ namespace Halcyon.IntegrationTests
             return back.GetParts().Single(p => p.UUID == part.UUID).Inventory.GetInventoryItem(item.ItemID);
         }
 
+        private object Column(TaskInventoryItem item)
+        {
+            using (MySqlConnection connection = new MySqlConnection(HalcyonDatabase.RegionConnectionString))
+            {
+                connection.Open();
+                using (MySqlCommand command = connection.CreateCommand())
+                {
+                    command.CommandText = "SELECT acquiredDate FROM primitems WHERE itemID = @i";
+                    command.Parameters.AddWithValue("@i", item.ItemID.ToString());
+                    return command.ExecuteScalar();
+                }
+            }
+        }
+
+        /// <summary>The statement a region of 10.0.x writes an item with: the same upsert of the twenty columns that table had, the new one not named.</summary>
+        private static void WriteAsRegionOfTenPointZero(TaskInventoryItem item, string name)
+        {
+            Execute("INSERT INTO primitems (invType, assetType, name, description, creationDate, nextPermissions, currentPermissions, basePermissions, everyonePermissions, groupPermissions, flags, itemID, primID, assetID, " +
+                    "parentFolderID, creatorID, ownerID, groupID, lastOwnerID, canDebitOwner) VALUES " +
+                    "(7, 7, @name, '', 1700000000, 0, 0, 0, 0, 0, 0, @itemID, @primID, @assetID, @primID, @creator, @creator, @creator, @creator, 0) " +
+                    "ON DUPLICATE KEY UPDATE invType=VALUES(invType), assetType=VALUES(assetType), name=VALUES(name), description=VALUES(description), creationDate=VALUES(creationDate), " +
+                    "nextPermissions=VALUES(nextPermissions), currentPermissions=VALUES(currentPermissions), basePermissions=VALUES(basePermissions), everyonePermissions=VALUES(everyonePermissions), " +
+                    "groupPermissions=VALUES(groupPermissions), flags=VALUES(flags), primID=VALUES(primID), assetID=VALUES(assetID), parentFolderID=VALUES(parentFolderID), creatorID=VALUES(creatorID), " +
+                    "ownerID=VALUES(ownerID), groupID=VALUES(groupID), lastOwnerID=VALUES(lastOwnerID), canDebitOwner=VALUES(canDebitOwner)",
+                ("@name", name), ("@itemID", item.ItemID.ToString()), ("@primID", item.ParentPartID.ToString()), ("@assetID", item.AssetID.ToString()), ("@creator", UUID.Zero.ToString()));
+        }
+
         [Test]
-        public void TheTimeSurvivesAStoreAndALoadAndIsNotAColumnOfPrimitems()
+        public void TheTimeSurvivesAStoreAndALoadAndAnItemWithNoneIsNullInTheColumn()
         {
             SceneObjectGroup group = Group(2);
             SceneObjectPart child = group.GetParts().Single(p => p != group.RootPart);
@@ -142,9 +168,10 @@ namespace Halcyon.IntegrationTests
 
             Store(group, (child, recorded), (child, none));
 
-            Assert.That(Rows(), Is.EquivalentTo(new Dictionary<string, long> { [recorded.ItemID.ToString()] = 1_600_000_000 }), "a row only for an item that has a time");
+            Assert.That(Rows(), Is.EquivalentTo(new Dictionary<string, long> { [recorded.ItemID.ToString()] = 1_600_000_000 }), "a value only for an item that has a time");
+            Assert.That(Column(none), Is.EqualTo(DBNull.Value), "NULL, not 0 and not a time made up");
             Assert.That(Loaded(group, child, recorded).AcquiredDate, Is.EqualTo(1_600_000_000u));
-            Assert.That(Loaded(group, child, none).AcquiredDate, Is.EqualTo(0u));
+            Assert.That(Loaded(group, child, none).AcquiredDate, Is.EqualTo(0u), "no time");
             Assert.That(Loaded(group, child, recorded).CreationDate, Is.EqualTo(recorded.CreationDate), "the creation date is the item's own column and is untouched");
         }
 
@@ -171,7 +198,7 @@ namespace Halcyon.IntegrationTests
         }
 
         [Test]
-        public void TheRowOfAnItemTakenOutIsRemovedAndNoOtherIs()
+        public void AnItemTakenOutLeavesNoValueAndNoOtherItemLosesIt()
         {
             SceneObjectGroup group = Group(1);
             TaskInventoryItem keep = Item("keep", 1_600_000_001);
@@ -183,75 +210,43 @@ namespace Halcyon.IntegrationTests
             StoreAll(group);
 
             Assert.That(Rows().Keys, Is.EquivalentTo(new[] { keep.ItemID.ToString() }));
+            Assert.That(Column(gone), Is.Null, "the row is gone");
             Assert.That(Loaded(group, group.RootPart, keep).AcquiredDate, Is.EqualTo(1_600_000_001u));
         }
 
         [Test]
-        public void TheRowsOfAnObjectAreRemovedWithIt()
+        public void ARegionOfTenPointZeroSavingAnItemLeavesTheTimeAsItWasAndTheNewerReadsItAgain()
         {
-            SceneObjectGroup single = Group(2);
-            SceneObjectGroup bulk1 = Group(2);
-            SceneObjectGroup bulk2 = Group(1);
-            SceneObjectGroup stays = Group(1);
-            foreach (SceneObjectGroup g in new[] { single, bulk1, bulk2, stays })
-                foreach (SceneObjectPart p in g.GetParts())
-                    Put(p, Item("n", 1_600_000_000));
-            foreach (SceneObjectGroup g in new[] { single, bulk1, bulk2, stays })
-                StoreAll(g);
-            Assert.That(Rows().Count, Is.EqualTo(6), "the setup");
-
-            m_store.RemoveObject(single.UUID, m_regionId);
-            Assert.That(Rows().Count, Is.EqualTo(4), "RemoveObject: both prims' rows");
-            m_store.BulkRemoveObjects(new[] { bulk1, bulk2 });
-
-            Assert.That(Rows().Keys, Is.EquivalentTo(stays.GetParts().Single().Inventory.GetInventoryList().Select(id => id.ToString())), "the others stay");
-        }
-
-        [Test]
-        public void AnItemANewerRegionReadsWithNoRowHasNoTimeAndOneItGetsLaterIsWritten()
-        {
-            // what a region of 10.0.x leaves: an item in primitems (it writes that table and no other) and no row
-            SceneObjectGroup group = Group(1);
-            TaskInventoryItem item = Item("from-10.0", 0);
-            Store(group, (group.RootPart, item));
-            Assert.That(Rows(), Is.Empty);
-
-            Assert.That(Loaded(group, group.RootPart, item).AcquiredDate, Is.EqualTo(0u));
-
-            item.AcquiredDate = 1_700_000_000;
-            StoreAll(group);
-            Assert.That(Rows()[item.ItemID.ToString()], Is.EqualTo(1_700_000_000));
-        }
-
-        [Test]
-        public void ARowOfAnItemAnOlderRegionDeletedIsSweptWhenTheRegionLoads()
-        {
-            // a region of 10.0.x deletes the primitems row of an item taken out and knows nothing of the other table
-            SceneObjectGroup group = Group(1);
-            TaskInventoryItem keep = Item("keep", 1_600_000_001);
-            TaskInventoryItem orphan = Item("orphan", 1_600_000_002);
-            Store(group, (group.RootPart, keep), (group.RootPart, orphan));
-            Execute("DELETE FROM primitems WHERE itemID = @i", ("@i", orphan.ItemID.ToString()));
-            Assert.That(Rows().Count, Is.EqualTo(2), "the setup");
-
-            m_store.LoadObjects(m_regionId);
-
-            Assert.That(Rows().Keys, Is.EquivalentTo(new[] { keep.ItemID.ToString() }));
-        }
-
-        [Test]
-        public void AnOlderRegionSavingAnObjectLeavesTheTimeInPlaceAndTheNewerReadsItAgain()
-        {
-            // 10.0.x reads the object (without the time), saves it: primitems is rewritten (same columns, same item id), the other table is not touched
+            // The rolling upgrade (ADR 0047 point 6): 10.0.x reads the object without the time and saves it, an upsert that names the old columns only, so the new column is not touched.
             SceneObjectGroup group = Group(1);
             TaskInventoryItem item = Item("kept", 1_600_000_000);
             Store(group, (group.RootPart, item));
 
-            Execute("UPDATE primitems SET name = 'renamed by 10.0' WHERE itemID = @i", ("@i", item.ItemID.ToString()));
+            WriteAsRegionOfTenPointZero(item, "renamed by 10.0");
 
+            Assert.That(Column(item), Is.EqualTo(1_600_000_000L), "the value is as it was");
             TaskInventoryItem back = Loaded(group, group.RootPart, item);
-            Assert.That(back.Name, Is.EqualTo("renamed by 10.0"));
+            Assert.That(back.Name, Is.EqualTo("renamed by 10.0"), "the write did happen");
             Assert.That(back.AcquiredDate, Is.EqualTo(1_600_000_000u));
+        }
+
+        [Test]
+        public void AnItemARegionOfTenPointZeroAddsHasNoTimeAndOneItGetsLaterIsWritten()
+        {
+            SceneObjectGroup group = Group(1);
+            TaskInventoryItem item = Item("from-10.0", 0);
+            Store(group, (group.RootPart, item));
+            item.ParentPartID = group.RootPart.UUID;
+            TaskInventoryItem added = Item("added-by-10.0", 0);
+            added.ParentPartID = group.RootPart.UUID;
+            WriteAsRegionOfTenPointZero(added, added.Name);   // a new row from the old statement: no value
+
+            Assert.That(Column(added), Is.EqualTo(DBNull.Value));
+            Assert.That(m_store.LoadObjects(m_regionId).Single(g => g.UUID == group.UUID).RootPart.Inventory.GetInventoryItem(added.ItemID).AcquiredDate, Is.EqualTo(0u), "read as no time");
+
+            item.AcquiredDate = 1_700_000_000;
+            StoreAll(group);
+            Assert.That(Rows()[item.ItemID.ToString()], Is.EqualTo(1_700_000_000));
         }
     }
 }

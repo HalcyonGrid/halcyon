@@ -161,7 +161,7 @@ namespace Halcyon.Framework
 
         /// <summary>
         /// When the item came to the prim whose inventory holds it, in seconds since 1970 (UTC); 0 means no time was recorded (an item stored before 10.1, or last saved by a
-        /// region of 10.0.x). It is not <see cref="CreationDate"/>, which is the item's creation in the inventory it came from. Set when the item is added to a prim; kept
+        /// region of 10.0.x), and none is made up: it is NULL in the region database, absent in Thoosa and the XML, and llGetInventoryAcquireTime answers an empty string for it. It is not <see cref="CreationDate"/>, which is the item's creation in the inventory it came from. Set when the item is added to a prim; kept
         /// by an edit, a recompile, a restart, a crossing, taking the object and rezzing it again, and a copy of the object (ADR scripting/0005).
         /// </summary>
         public uint AcquiredDate {

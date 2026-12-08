@@ -124,8 +124,6 @@ namespace Halcyon.IntegrationTests
                 "rdb.region_environment.script_overrides", "rdb.parcel_environment.script_overrides",
                 // Region upgrade 4 (brief 61): the terrain's materials, the region id and four material ids.
                 "rdb.region_terrain_materials.region_id", "rdb.region_terrain_materials.material_1", "rdb.region_terrain_materials.material_2", "rdb.region_terrain_materials.material_3", "rdb.region_terrain_materials.material_4",
-                // Region upgrade 5 (brief 123 item B1b): the item id and the prim id of the time an item came to its prim.
-                "rdb.primitem_acquired.itemID", "rdb.primitem_acquired.primID",
             }));
             foreach (TextColumn column in mine)
             {

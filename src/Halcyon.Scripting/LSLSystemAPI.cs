@@ -13532,9 +13532,9 @@ namespace Halcyon.Scripting
 
         /// <summary>
         /// The time the item came to this prim's inventory, as Second Life's <c>YYYY-MM-DDThh:mm:ssZ</c> (UTC, to the second). It is <see cref="TaskInventoryItem.AcquiredDate"/>, set when the item is added to a prim and
-        /// kept by an edit, a recompile, a restart, a crossing and a copy (ADR scripting/0005). An item with no recorded time (stored before 10.1, or last saved by a region of 10.0.x) answers its creation date, the
-        /// latest moment it can be said to have existed and a fixed one (a time that moved with each load would break a script that compares). A missing item is an error on the debug channel and an empty string
-        /// (the wiki gives no value). No delay.
+        /// kept by an edit, a recompile, a restart, a crossing and a copy (ADR scripting/0005). An item with no recorded time (stored before 10.1, or last saved by a region of 10.0.x) answers an empty string,
+        /// silently: the value does not exist, and none is made up (not the creation date, which is another moment, and not a time that moved with each load). It is the answer Second Life gives for an item
+        /// that is not found, which a script already checks for. A missing item is an error on the debug channel and an empty string (the wiki gives no value). No delay.
         /// </summary>
         public string llGetInventoryAcquireTime(string item)
         {
@@ -13544,8 +13544,10 @@ namespace Halcyon.Scripting
                 {
                     if (inv.Value.Name == item)
                     {
-                        uint seconds = inv.Value.AcquiredDate != 0 ? inv.Value.AcquiredDate : inv.Value.CreationDate;
-                        return DateTimeOffset.FromUnixTimeSeconds(seconds).UtcDateTime.ToString("yyyy-MM-dd'T'HH:mm:ss'Z'", System.Globalization.CultureInfo.InvariantCulture);
+                        if (inv.Value.AcquiredDate == 0)
+                            return String.Empty;
+
+                        return DateTimeOffset.FromUnixTimeSeconds(inv.Value.AcquiredDate).UtcDateTime.ToString("yyyy-MM-dd'T'HH:mm:ss'Z'", System.Globalization.CultureInfo.InvariantCulture);
                     }
                 }
             }
