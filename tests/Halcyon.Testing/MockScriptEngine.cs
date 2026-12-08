@@ -34,6 +34,11 @@ namespace Halcyon.Testing
             return true;
         }
 
+        public bool PostReplyEvent(uint localID, UUID itemID, EventParams parms)
+        {
+            return PostObjectEvent(localID, parms);
+        }
+
         /// <summary>The events functions posted to their object, in order (a <c>dataserver</c> answer, for one).</summary>
         public System.Collections.Generic.List<(uint LocalId, EventParams Event)> PostedObjectEvents { get; } = new System.Collections.Generic.List<(uint, EventParams)>();
 

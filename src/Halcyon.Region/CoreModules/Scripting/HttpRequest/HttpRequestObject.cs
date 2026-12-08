@@ -90,6 +90,9 @@ namespace Halcyon.Region.CoreModules.Scripting.HttpRequest
 
         public UUID SogID { get; set; }
 
+        /// <summary>The region of the script that asked: the module is shared by the regions of a process, and the reply goes to that region's script engine (the engine of the region it was started in; a script's object may have crossed since, which the region left forwards).</summary>
+        public UUID RegionID { get; set; }
+
         public DateTime Next;
         public string proxyurl;
         public string proxyexcepts;
@@ -120,12 +123,13 @@ namespace Halcyon.Region.CoreModules.Scripting.HttpRequest
         public bool IsLowPriority { get; set; }
 
         /// <summary>A request that did not start and is answered at once, with the status and the problem-details body of <c>HTTP_EXTENDED_ERROR</c>.</summary>
-        public static HttpRequestObject Failed(UUID reqId, UUID sogId, uint localId, UUID itemId, HttpFailure failure)
+        public static HttpRequestObject Failed(UUID reqId, UUID sogId, uint localId, UUID itemId, HttpFailure failure, UUID regionId = default)
         {
             return new HttpRequestObject
             {
                 ReqID = reqId,
                 SogID = sogId,
+                RegionID = regionId,
                 LocalID = localId,
                 ItemID = itemId,
                 Status = failure.Status,

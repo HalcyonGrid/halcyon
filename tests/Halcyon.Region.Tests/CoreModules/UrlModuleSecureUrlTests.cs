@@ -308,6 +308,8 @@ namespace Halcyon.Region.Tests.CoreModules
             public string Name { get { return "RecordingEngine"; } }
             public Type ReplaceableInterface { get { return null; } }
 
+            public bool PostForwardedScriptEvent(UUID itemID, byte[] serializedEvent) { return true; }
+
             public bool PostScriptEvent(UUID itemID, string name, object[] args)
             {
                 Assert.That(name, Is.EqualTo("http_request"));

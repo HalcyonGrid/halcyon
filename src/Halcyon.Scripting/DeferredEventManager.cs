@@ -45,6 +45,9 @@ namespace Halcyon.Scripting
         private const int EXPIRATION_SECONDS = 60;
         private const int MAX_DEFERRED_EVENTS = 32;
 
+        /// <summary>The most events kept for one script that is not loaded yet.</summary>
+        public const int MaxDeferredEvents = MAX_DEFERRED_EVENTS;
+
         public class DefferredEvents
         {
             public IList<Halcyon.Phlox.VM.PostedEvent> EventList;
@@ -97,7 +100,8 @@ namespace Halcyon.Scripting
         /// </summary>
         /// <param name="itemId"></param>
         /// <param name="eventInfo"></param>
-        public void AddEvent(UUID itemId, Halcyon.Phlox.VM.PostedEvent eventInfo)
+        /// <returns>False when the script already has the most events kept for it and this one is dropped.</returns>
+        public bool AddEvent(UUID itemId, Halcyon.Phlox.VM.PostedEvent eventInfo)
         {
             DeferredEventList eventList;
             if (_eventsByScript.TryGetValue(itemId, out eventList))
@@ -105,7 +109,10 @@ namespace Halcyon.Scripting
                 if (eventList.EvtList.Count < MAX_DEFERRED_EVENTS)
                 {
                     eventList.EvtList.Add(eventInfo);
+                    return true;
                 }
+
+                return false;
             }
             else
             {
@@ -117,6 +124,8 @@ namespace Halcyon.Scripting
                 _sortedEvents.Add(ref handle, eventList);
                 eventList.Handle = handle;
             }
+
+            return true;
         }
 
         /// <summary>

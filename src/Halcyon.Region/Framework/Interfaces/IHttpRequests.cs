@@ -49,13 +49,14 @@ namespace Halcyon.Region.Framework.Interfaces
         int OutstandingRequests { get; }
         float RequestQueueFreeSpacePercentage { get; }
 
-        UUID StartHttpRequest(UUID sogId, uint localID, UUID itemID, string url, string[] parameters, Dictionary<string, string> headers, string body);
+        /// <param name="regionId">The region of the script that asks. The module is shared by the regions of a process and holds one queue of completed requests, so the request says which region's script is waiting for the answer (<see cref="HttpRequestObject.RegionID"/>).</param>
+        UUID StartHttpRequest(UUID sogId, uint localID, UUID itemID, string url, string[] parameters, Dictionary<string, string> headers, string body, UUID regionId);
 
         /// <summary>
         /// A request the script engine found wrong before it could start one (an option with no value, an option that is not a number): the null key, or, when the list asks for <c>HTTP_EXTENDED_ERROR</c>,
         /// a key and an <c>http_response</c> with status 472 and <paramref name="detail"/>.
         /// </summary>
-        UUID FailHttpRequest(UUID sogId, uint localID, UUID itemID, string[] parameters, string detail);
+        UUID FailHttpRequest(UUID sogId, uint localID, UUID itemID, string[] parameters, string detail, UUID regionId);
 
         void StopHttpRequest(uint m_localID, UUID m_itemID);
         IServiceRequest GetNextCompletedRequest();

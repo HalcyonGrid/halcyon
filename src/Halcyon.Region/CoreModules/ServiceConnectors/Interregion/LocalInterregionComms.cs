@@ -27,6 +27,7 @@
 using System;
 using System.Collections.Generic;
 using System.Reflection;
+using Halcyon.Region.Framework;
 using log4net;
 using Halcyon.Configuration;
 using LibreMetaverse;
@@ -240,7 +241,20 @@ namespace Halcyon.Region.CoreModules.ServiceConnectors.Interregion
                         // We need to make a local copy of the object
                         ISceneObject sogClone = sog.CloneForNewScene();
                         sogClone.SetState(sog.GetStateSnapshot(true), s.RegionInfo.RegionID);
-                        return s.IncomingCreateObject(sogClone, avatars);
+                        if (!s.IncomingCreateObject(sogClone, avatars))
+                            return false;
+
+                        // The region is of this process and takes what reaches the scripts in the region left as its own scene would answer the route, so this is a crossing that forwards (handoff brief 109 Part 2). The
+                        // crossing's identifier is the one thing a window and a sender share: nothing else here is shared by a nonce of a post.
+                        if (!isAttachment && sogClone is SceneObjectGroup entered)
+                        {
+                            long crossingId = LocalCrossingId();
+                            sog.ScriptCrossing = s.OpenScriptForwardWindows(entered.UUID, crossingId, RESTInterregionComms.ScriptItemIds(entered))
+                                ? new ScriptCrossing(s.RegionInfo, entered.UUID, crossingId)
+                                : ScriptCrossing.NotForwarded;
+                        }
+
+                        return true;
                     }
                     else
                     {
@@ -334,6 +348,26 @@ namespace Halcyon.Region.CoreModules.ServiceConnectors.Interregion
         }
 
         #endregion
+
+        private static long LocalCrossingId()
+        {
+            long id;
+            do
+                id = BitConverter.ToInt64(System.Security.Cryptography.RandomNumberGenerator.GetBytes(8), 0);
+            while (id == 0);
+            return id;
+        }
+
+        /// <summary>Script events forwarded to a region of this process: the scene's own answer, as the HTTP route would give it. A region that is not of this process answers 0.</summary>
+        public System.Threading.Tasks.Task<(int Status, string Word)> SendForwardedScriptEvents(SimpleRegionInfo regionInfo, UUID objectId, Halcyon.Framework.Communications.Messages.ScriptEventsForwardMessage message)
+        {
+            Scene scene = GetScene(regionInfo.RegionHandle);
+            if (scene == null)
+                return System.Threading.Tasks.Task.FromResult((0, (string)null));
+
+            ScriptForwardOutcome outcome = scene.IncomingForwardedScriptEvents(objectId, message);
+            return System.Threading.Tasks.Task.FromResult((ScriptForwardOutcomes.StatusOf(outcome), ScriptForwardOutcomes.WordOf(outcome)));
+        }
 
         /// <summary>A forwarded control for a region of this process (ADR 0045 point 3): the scene's own answer, as the HTTP route would give it. A region that is not of this process answers 0.</summary>
         public System.Threading.Tasks.Task<(int Status, string Word)> SendForwardedControls(SimpleRegionInfo regionInfo, UUID agentId, Halcyon.Framework.Communications.Messages.ControlsForwardMessage message)

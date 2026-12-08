@@ -400,6 +400,7 @@ namespace Halcyon.Scripting.Tests
             public IDictionary<UUID, bool> GetScriptsRunning(IEnumerable<UUID> itemIds) { throw new NotImplementedException(); }
             public IDictionary<UUID, bool> GetScriptsEnabled(IEnumerable<UUID> itemIds) { return null; }
             public bool PostScriptEvent(UUID itemID, string name, object[] args) { return true; }
+            public bool PostForwardedScriptEvent(UUID itemID, byte[] serializedEvent) { return true; }
             public bool PostObjectEvent(uint localId, string name, object[] args) { return true; }
             public void DisableScriptTraces() { }
             public byte[] GetBinaryStateSnapshot(UUID itemId, Halcyon.Region.Framework.Interfaces.StopScriptReason reason)

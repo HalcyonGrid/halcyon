@@ -43,6 +43,7 @@ using Halcyon.Framework.Communications;
 using Halcyon.Framework.Communications.Messages;
 using Halcyon.Framework.Communications.Clients;
 using Halcyon.Framework.Servers.HttpServer;
+using Halcyon.Region.Framework;
 using Halcyon.Region.Framework.Interfaces;
 using Halcyon.Region.Framework.Scenes;
 using Halcyon.Region.Framework.Scenes.Serialization;
@@ -156,6 +157,7 @@ namespace Halcyon.Region.CoreModules.ServiceConnectors.Interregion
             //new handlers for the Thoosa/protobuf creation messages: each checks the key before it touches the body, and reads no more than its bound
             m_aScene.CommsManager.HttpServer.AddStreamHandler(new BinaryStreamHandler("POST", "/object2/", DoObject2Post));
             m_aScene.CommsManager.HttpServer.AddStreamHandler(new BinaryStreamHandler("DELETE", "/object2/", DoObject2Delete));
+            m_aScene.CommsManager.HttpServer.AddStreamHandler(new BinaryStreamHandler("PUT", "/object2/", DoObject2Put));
             m_aScene.CommsManager.HttpServer.AddStreamHandler(new BinaryStreamHandler("PUT", "/agent2/", DoAgent2Put));
             m_aScene.CommsManager.HttpServer.AddStreamHandler(new BinaryStreamHandler("GET", "/agent2/", DoWaitScenePresence));
             m_aScene.CommsManager.HttpServer.AddStreamHandler(new BinaryStreamHandler("DELETE", "/agent2/", DoAgent2Delete));
@@ -379,7 +381,7 @@ namespace Halcyon.Region.CoreModules.ServiceConnectors.Interregion
 
                         long nonceID = NextNonceID();
 
-                        RegionClient.CreateObject2Ret ret = m_regionClient.DoCreateObject2Call(regInfo, sog.UUID, sogBytes, true, posInOtherRegion, isAttachment, nonceID, avatars, out bool refused, sog.MillisecondsInTransit);
+                        RegionClient.CreateObject2Ret ret = m_regionClient.DoCreateObject2Call(regInfo, sog.UUID, sogBytes, true, posInOtherRegion, isAttachment, nonceID, avatars, out bool refused, out bool forwarding, sog.MillisecondsInTransit);
 
                         // A crossing is not repeated here: it has its own nonce, rollback and timing, and the caller owns what a failed one means. The old address is only forgotten,
                         // so that the next crossing (and the cancel below, which a refused address cannot receive) asks the grid server.
@@ -387,7 +389,14 @@ namespace Halcyon.Region.CoreModules.ServiceConnectors.Interregion
                             m_commsManager.GridService.ForgetRefusedRegionAddress(regionHandle, regInfo.ExternalHostName, regInfo.HttpPort);
 
                         if (ret == RegionClient.CreateObject2Ret.Ok)
+                        {
+                            // The region entered has the object. Its scripts are unloaded here when the object is deleted, and what they do with their requests and with what reaches them from then on
+                            // depends on this: forwarded to a region that said it takes them, dropped and cancelled for a region that said nothing (a region of the previous minor), as before (handoff brief 109 Part 2).
+                            sog.ScriptCrossing = forwarding ? new ScriptCrossing(regInfo, sog.UUID, nonceID) : ScriptCrossing.NotForwarded;
+                            if (!forwarding && !isAttachment && m_log.IsDebugEnabled)
+                                m_log.DebugFormat("[CROSSING]: {0} the region entered does not take forwarded script events (a region of the previous minor): what reaches the scripts here from now on is dropped", sog.UUID);
                             return true;
+                        }
 
                         // create failed, make sure the other side didn't get it late and create one
                         // we could check for a soecific range of "ret" here, representing the timeout
@@ -810,6 +819,13 @@ namespace Halcyon.Region.CoreModules.ServiceConnectors.Interregion
             if (result)
             {
                 httpResponse.StatusCode = 200;
+
+                // The answer's status and body are as they always were; a region that will take the events that reach the object's scripts in the region left says so in a header that names this crossing, which a
+                // region of the previous minor never sends (ADR 0047 point 7): without it the region left drops them, and cancels the scripts' requests, as it did. A window is opened for each script first, so that
+                // the first message the sender makes after this answer is taken. No nonce, or no room for the windows, is no acknowledgement.
+                Scene entered = m_localBackend.GetScene(regionHandle);
+                if (entered != null && entered.OpenScriptForwardWindows(sog.UUID, nonceID, ScriptItemIds(sog)))
+                    httpResponse.AddHeader(ScriptForwarding.AcknowledgementHeader, nonceID.ToString(System.Globalization.CultureInfo.InvariantCulture));
             }
             else
             {
@@ -817,6 +833,87 @@ namespace Halcyon.Region.CoreModules.ServiceConnectors.Interregion
             }
             
             return result.ToString();
+        }
+
+        /// <summary>The item ids of the scripts of an object (every part's inventory), whether or not they are loaded yet.</summary>
+        internal static List<UUID> ScriptItemIds(SceneObjectGroup group)
+        {
+            List<UUID> items = new List<UUID>();
+            group.ForEachPart(part =>
+            {
+                foreach (TaskInventoryItem script in part.Inventory.GetScripts())
+                    items.Add(script.ItemID);
+            });
+            return items;
+        }
+
+        /// <summary>
+        /// <c>PUT /object2/&lt;object id&gt;/&lt;region handle&gt;/scriptevents</c> (handoff brief 109 Part 2, ADR 0045 point 8): the events that reached one script of an object that crossed here, forwarded by the region the object left.
+        /// Built as the forwarded controls' route is. The grid key is checked from the headers before anything is read (<c>401</c>, the body never read); the body is read only up to
+        /// <see cref="InterregionBounds.ScriptEventsBytes"/> (<c>413</c> unread when more); the region must be one of this process (<c>421</c>) and the body a message (<c>400</c>). Everything else is checked in
+        /// <see cref="Scene.IncomingForwardedScriptEvents"/>: the answer is its outcome's status and one fixed word, and never anything of the message. A region of the previous minor has no <c>PUT</c> route here and
+        /// is never sent one: nothing is forwarded to a region that did not acknowledge the crossing.
+        /// </summary>
+        protected virtual string DoObject2Put(Stream request, string path, string param, OSHttpRequest httpRequest, OSHttpResponse httpResponse)
+        {
+            if (!Util.CheckHttpAuthorization(_gridSendKey, httpRequest.Headers))
+            {
+                m_log.WarnFormat("[REST COMMS]: /object2/ communication from untrusted peer {0}", httpRequest.RemoteIPEndPoint.Address.ToString());
+                httpResponse.StatusCode = ScriptForwardOutcomes.StatusOf(ScriptForwardOutcome.BadKey);
+                return ScriptForwardOutcomes.WordOf(ScriptForwardOutcome.BadKey);
+            }
+
+            if (!GetParams(path, out UUID objectId, out ulong regionHandle, out string action) || !string.Equals(action, ScriptForwarding.ScriptEventsAction, StringComparison.Ordinal))
+            {
+                httpResponse.StatusCode = 400;
+                return "Invalid Parameters";
+            }
+
+            Scene scene = m_localBackend.GetScene(regionHandle);
+            if (scene == null)
+            {
+                httpResponse.StatusCode = ScriptForwardOutcomes.StatusOf(ScriptForwardOutcome.NotHere);
+                return ScriptForwardOutcomes.WordOf(ScriptForwardOutcome.NotHere);
+            }
+
+            ScriptForwardOutcome outcome;
+            if (!InterregionBounds.TryRead(request, httpRequest, InterregionBounds.ScriptEventsBytes, out byte[] body))
+            {
+                outcome = ScriptForwardOutcome.TooLarge;
+            }
+            else
+            {
+                // Only a body that does not read is the sender's: 400. Anything this region throws in taking a message that read well is its own failure (500).
+                ScriptEventsForwardMessage message;
+                try
+                {
+                    message = ProtoBuf.Serializer.Deserialize<ScriptEventsForwardMessage>(new MemoryStream(body));
+                }
+                catch (Exception ex) when (!(ex is OutOfMemoryException))
+                {
+                    message = null;
+                }
+
+                if (message == null)
+                {
+                    outcome = ScriptForwardOutcome.Malformed;
+                }
+                else
+                {
+                    try
+                    {
+                        outcome = scene.IncomingForwardedScriptEvents(objectId, message);
+                    }
+                    catch (Exception ex) when (!(ex is OutOfMemoryException))
+                    {
+                        m_log.WarnFormat("[REST COMMS]: taking forwarded script events of object {0} failed ({1})", objectId, ex.GetType().Name);
+                        outcome = ScriptForwardOutcome.Failed;
+                    }
+                }
+            }
+
+            httpResponse.StatusCode = ScriptForwardOutcomes.StatusOf(outcome);
+            return ScriptForwardOutcomes.WordOf(outcome);
         }
 
         protected virtual string DoObject2Delete(Stream request, string path, string param, OSHttpRequest httpRequest, OSHttpResponse httpResponse)
@@ -1229,6 +1326,15 @@ namespace Halcyon.Region.CoreModules.ServiceConnectors.Interregion
                 return await m_localBackend.SendForwardedControls(regionInfo, agentId, message);
 
             return await m_regionClient.DoControlsForwardAsync(regionInfo, agentId, message);
+        }
+
+        public async Task<(int Status, string Word)> SendForwardedScriptEvents(SimpleRegionInfo regionInfo, UUID objectId, ScriptEventsForwardMessage message)
+        {
+            // A region of this process answers for itself; any other is called over HTTP at the address the crossing's post used.
+            if (m_localBackend.IsLocalRegion(regionInfo.RegionHandle))
+                return await m_localBackend.SendForwardedScriptEvents(regionInfo, objectId, message);
+
+            return await m_regionClient.DoScriptEventsForwardAsync(regionInfo, objectId, message);
         }
 
         public async Task<(int Status, string Word)> SendCrossingMessage(CrossingMessageKind kind, SimpleRegionInfo regionInfo, UUID agentId, ulong senderHandle, ulong chain, uint epoch)

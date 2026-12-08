@@ -256,7 +256,7 @@ namespace Halcyon.Region.CoreModules.Scripting.HttpRequest
             }
         }
 
-        public UUID StartHttpRequest(UUID sogId, uint localID, UUID itemID, string url, string[] parms, Dictionary<string, string> headers, string body)
+        public UUID StartHttpRequest(UUID sogId, uint localID, UUID itemID, string url, string[] parms, Dictionary<string, string> headers, string body, UUID regionId)
         {
             // The options list is read first: a script that asked for the extended error (HTTP_EXTENDED_ERROR) is answered for every way the request can fail to start, and the flag may be anywhere in the list.
             HttpRequestOptions options = HttpRequestOptions.Parse(parms, headers);
@@ -274,7 +274,7 @@ namespace Halcyon.Region.CoreModules.Scripting.HttpRequest
                 failure = new HttpFailure(420, "Throttled", "the region has too many requests waiting");
 
             if (failure != null)
-                return Failed(sogId, localID, itemID, options.ExtendedError, failure);
+                return Failed(sogId, localID, itemID, options.ExtendedError, failure, regionId);
 
             UUID reqID = UUID.Random();
             HttpRequestObject htc = new HttpRequestObject();
@@ -292,6 +292,7 @@ namespace Halcyon.Region.CoreModules.Scripting.HttpRequest
             htc.LocalID = localID;
             htc.ItemID = itemID;
             htc.SogID = sogId;
+            htc.RegionID = regionId;
             htc.Url = url;
             htc.ReqID = reqID;
             htc.HttpTimeout = HTTP_TIMEOUT;
@@ -306,7 +307,7 @@ namespace Halcyon.Region.CoreModules.Scripting.HttpRequest
                 //if there are already too many requests for this script running, reject this one
                 if (!TryIncrementObjectQueue(sogId))
                 {
-                    return Failed(sogId, localID, itemID, options.ExtendedError, new HttpFailure(420, "Throttled", "the object has too many requests waiting"));
+                    return Failed(sogId, localID, itemID, options.ExtendedError, new HttpFailure(420, "Throttled", "the object has too many requests waiting"), regionId);
                 }
 
                 prio = GetObjectPriority(sogId);
@@ -320,7 +321,7 @@ namespace Halcyon.Region.CoreModules.Scripting.HttpRequest
                     else
                     {
                         DecrementObjectQueue(sogId);
-                        return Failed(sogId, localID, itemID, options.ExtendedError, new HttpFailure(420, "Throttled", "the region has too many slow requests waiting"));
+                        return Failed(sogId, localID, itemID, options.ExtendedError, new HttpFailure(420, "Throttled", "the region has too many slow requests waiting"), regionId);
                     }
                 }
 
@@ -343,21 +344,21 @@ namespace Halcyon.Region.CoreModules.Scripting.HttpRequest
         /// A request that did not start. Without <c>HTTP_EXTENDED_ERROR</c> the script gets the null key, as it always did; with it a key, and an <c>http_response</c> under that key with the status and the
         /// problem-details body.
         /// </summary>
-        private UUID Failed(UUID sogId, uint localID, UUID itemID, bool extendedError, HttpFailure failure)
+        private UUID Failed(UUID sogId, uint localID, UUID itemID, bool extendedError, HttpFailure failure, UUID regionId)
         {
             if (!extendedError)
                 return UUID.Zero;
 
             UUID reqID = UUID.Random();
-            HttpRequestObject answer = HttpRequestObject.Failed(reqID, sogId, localID, itemID, failure);
+            HttpRequestObject answer = HttpRequestObject.Failed(reqID, sogId, localID, itemID, failure, regionId);
             lock (m_httpListLock)
                 m_completedRequests.Enqueue(answer);
             return reqID;
         }
 
-        public UUID FailHttpRequest(UUID sogId, uint localID, UUID itemID, string[] parms, string detail)
+        public UUID FailHttpRequest(UUID sogId, uint localID, UUID itemID, string[] parms, string detail, UUID regionId)
         {
-            return Failed(sogId, localID, itemID, HttpRequestOptions.ExtendedErrorRequested(parms), new HttpFailure(472, "Parameter error", detail));
+            return Failed(sogId, localID, itemID, HttpRequestOptions.ExtendedErrorRequested(parms), new HttpFailure(472, "Parameter error", detail), regionId);
         }
 
         private bool TryIncrementObjectQueue(UUID sogId)

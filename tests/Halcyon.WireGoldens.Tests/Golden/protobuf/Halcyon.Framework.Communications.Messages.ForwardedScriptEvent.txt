@@ -1,0 +1,41 @@
+Halcyon.Framework.Communications.Messages.ForwardedScriptEvent
+=== Null
+written byte[0]
+read back
+ForwardedScriptEvent
+  Sequence = UInt32 0
+  Event = null
+written again byte[0]
+=== Empty
+written byte[2]
+0000: 12 00
+read back
+ForwardedScriptEvent
+  Sequence = UInt32 0
+  Event = byte[0] 
+written again byte[2]
+0000: 12 00
+=== Full
+written byte[14]
+0000: 08 c7 9a 0c 12 08 03 22 41 60 7f 9e bd dc
+read back
+ForwardedScriptEvent
+  Sequence = UInt32 200007
+  Event = byte[8] 032241607f9ebddc
+written again byte[14]
+0000: 08 c7 9a 0c 12 08 03 22 41 60 7f 9e bd dc
+=== an empty message
+read
+ForwardedScriptEvent
+  Sequence = UInt32 0
+  Event = null
+written byte[0]
+=== a full message with fields 99999 of every wire type added
+read
+ForwardedScriptEvent
+  Sequence = UInt32 200007
+  Event = byte[8] 032241607f9ebddc
+written byte[14]
+0000: 08 c7 9a 0c 12 08 03 22 41 60 7f 9e bd dc
+=== a truncated full message
+EXCEPTION System.IO.EndOfStreamException

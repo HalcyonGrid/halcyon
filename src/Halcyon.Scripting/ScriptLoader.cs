@@ -269,7 +269,7 @@ namespace Halcyon.Scripting
                 _exeScheduler.DoUnload(unloadReq.ItemId, unloadReq);
 
                 //tell the async command manager that it needs to remove this script
-                AsyncCommandManager.RemoveScript(_engineInterface, unloadReq.LocalId, unloadReq.ItemId);
+                AsyncCommandManager.RemoveScript(_engineInterface, unloadReq.LocalId, unloadReq.ItemId, unloadReq.CrossedInto);
 
                 //tell the state manager to remove this script
                 _stateManager.ScriptUnloaded(unloadReq.ItemId);

@@ -189,17 +189,26 @@ namespace Halcyon.Scripting.Shared.Api
         /// </summary>
         /// <param name="localID"></param>
         /// <param name="itemID"></param>
-        public static void RemoveScript(IScriptEngine engine, uint localID, UUID itemID)
+        /// <param name="crossedInto">
+        /// Where the script's object went, when the script is unloaded because the object crossed to a region that takes what is sent to the script (null for any other unload). The script's
+        /// requests for a reply (llHTTPRequest, the dataserver) are then left to complete: the reply goes on to the region entered. Everything else is released as always.
+        /// </param>
+        public static void RemoveScript(IScriptEngine engine, uint localID, UUID itemID, Halcyon.Region.Framework.ScriptCrossing crossedInto = null)
         {
             // Remove a specific script
+            bool repliesFollow = crossedInto != null && crossedInto.Forwards;
 
             // Remove dataserver events
-            m_Dataserver[engine].RemoveEvents(localID, itemID);
+            if (repliesFollow)
+                m_Dataserver[engine].KeepForCrossing(itemID);
+            else
+                m_Dataserver[engine].RemoveEvents(localID, itemID);
 
             // Remove from: HttpRequest
             IHttpRequestModule iHttpReq =
                 engine.World.RequestModuleInterface<IHttpRequestModule>();
-            iHttpReq.StopHttpRequest(localID, itemID);
+            if (!repliesFollow)
+                iHttpReq.StopHttpRequest(localID, itemID);
 
             IXMLRPC xmlrpc = engine.World.RequestModuleInterface<IXMLRPC>();
             xmlrpc.DeleteChannels(itemID);

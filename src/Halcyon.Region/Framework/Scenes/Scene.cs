@@ -247,6 +247,82 @@ namespace Halcyon.Region.Framework.Scenes
             get { return m_interregionCommsOut; }
         }
 
+        private ScriptEventForwarder m_scriptEventForwarder;
+
+        /// <summary>The region left's record of the scripts whose objects crossed out of here: what reaches such a script goes on to the region entered for a minute (handoff brief 109 Part 2).</summary>
+        public ScriptEventForwarder ScriptEventForwarder
+        {
+            get { return System.Threading.LazyInitializer.EnsureInitialized(ref m_scriptEventForwarder, () => new ScriptEventForwarder { Transport = SendForwardedScriptEvents }); }
+        }
+
+        /// <summary>
+        /// An object that crossed in has been taken, with these scripts: they are here, so this region forwards nothing for them any more (an object that left a moment ago and comes back: what reaches its scripts is
+        /// their own, and is not sent to the region it came from, which would send it back).
+        /// </summary>
+        public void ScriptsHaveArrived(IEnumerable<UUID> items)
+        {
+            foreach (UUID item in items)
+                ScriptEventForwarder.Remove(item);
+        }
+
+        /// <summary>The crossing was taken: <see cref="ScriptsHaveArrived"/>, and a window for each script, which says the region takes what the region left sends on (false when it has no room for them).</summary>
+        public bool OpenScriptForwardWindows(UUID objectId, long crossingId, IEnumerable<UUID> items)
+        {
+            List<UUID> scripts = new List<UUID>(items);
+            ScriptsHaveArrived(scripts);
+            return crossingId != 0 && ScriptForwardWindows.Open(objectId, crossingId, scripts);
+        }
+
+        private System.Threading.Tasks.Task<(int Status, string Word)> SendForwardedScriptEvents(ScriptCrossing crossing, Halcyon.Framework.Communications.Messages.ScriptEventsForwardMessage message)
+        {
+            IInterregionCommsOut comms = m_interregionCommsOut;
+            return comms == null ? System.Threading.Tasks.Task.FromResult((0, (string)null)) : comms.SendForwardedScriptEvents(crossing.Target, crossing.ObjectId, message);
+        }
+
+        private ScriptForwardWindows m_scriptForwardWindows;
+
+        /// <summary>The region entered's record of the crossings it acknowledged: the scripts whose forwarded events it takes, and where each is in its sequence (handoff brief 109 Part 2).</summary>
+        public ScriptForwardWindows ScriptForwardWindows
+        {
+            get { return System.Threading.LazyInitializer.EnsureInitialized(ref m_scriptForwardWindows, () => new ScriptForwardWindows()); }
+        }
+
+        /// <summary>The events a region left sends for a script of an object that crossed here (<c>PUT /object2/&lt;object&gt;/&lt;region&gt;/scriptevents</c>): the checks are in <see cref="ScriptForwardWindows.Take"/>; each event taken is posted to the script engine.</summary>
+        public ScriptForwardOutcome IncomingForwardedScriptEvents(UUID objectId, Halcyon.Framework.Communications.Messages.ScriptEventsForwardMessage message)
+        {
+            // The shape of the message first: what it names and how much it carries (the body was bounded when it was read).
+            if (message == null || message.Item == Guid.Empty || message.Events == null || message.Events.Count == 0 || message.Events.Count > Halcyon.Framework.Communications.Messages.ScriptForwarding.MaxEventsPerMessage)
+                return ScriptForwardOutcome.Malformed;
+            foreach (Halcyon.Framework.Communications.Messages.ForwardedScriptEvent forwarded in message.Events)
+            {
+                if (forwarded == null || forwarded.Event == null || forwarded.Event.Length == 0 || forwarded.Event.Length > Halcyon.Framework.Communications.Messages.ScriptForwarding.MaxEventBytes)
+                    return ScriptForwardOutcome.Malformed;
+            }
+
+            IScriptModule engine = RequestModuleInterface<IScriptModule>();
+            if (engine == null)
+                return ScriptForwardOutcome.Failed;
+
+            // The window decides: the script must be one of an object that crossed here under this very crossing, and each event is posted once, in its sequence (ScriptForwardWindows.Take). An event the engine does
+            // not take (it does not read, or it is not one a script is sent) is dropped; the sender has nothing to repair, so it is not an answer.
+            UUID item = new UUID(message.Item);
+
+            // A script that has gone on is relayed for only while this region still forwards for it: with no entry there is nowhere to send what comes, and the window is over.
+            if (ScriptForwardWindows.HasLeft(item) && !ScriptEventForwarder.IsForwarding(item))
+            {
+                ScriptForwardWindows.Remove(item);
+                return ScriptForwardOutcome.UnknownCrossing;
+            }
+
+            return ScriptForwardWindows.Take(objectId, item, message.Crossing, message.Events, bytes =>
+            {
+                bool posted = engine.PostForwardedScriptEvent(item, bytes);
+                if (!posted && m_log.IsDebugEnabled)
+                    m_log.DebugFormat("[CROSSING]: an event forwarded for script {0} was not one the engine takes and was dropped", item);
+                return posted;
+            });
+        }
+
 
         protected IInterregionCommsIn m_interregionCommsIn;
         protected IDialogModule m_dialogModule;

@@ -71,6 +71,13 @@ namespace Halcyon.Region.CoreModules.ServiceConnectors.Interregion
         public const long ControlsBytes = 1024;
 
         /// <summary>
+        /// <c>PUT /object2/&lt;object id&gt;/&lt;region handle&gt;/scriptevents</c> (handoff brief 109 Part 2): the events that reached one script after its object crossed, protobuf, at most 64 events of at most 64 KiB each
+        /// (<c>ScriptForwarding</c>), and in practice a few hundred bytes (a touch with its detected object, a reply of a few KiB). 256 KiB: a sender stops filling a message at 192 KiB, so the bound is never what a sound sender
+        /// reaches. Refused unread as <c>413</c> when more.
+        /// </summary>
+        public const long ScriptEventsBytes = 256 * 1024;
+
+        /// <summary>
         /// <c>DELETE</c> and <c>GET /agent2/&lt;agent id&gt;/&lt;region handle&gt;/crossing/&lt;sender&gt;/&lt;chain&gt;/&lt;epoch&gt;</c> (handoff brief 63c-3, ADR 0045 points 6 and 7): a cancel and a query carry everything in the
         /// path and nothing in a body. A body of more than this is refused unread as <c>413</c>.
         /// </summary>

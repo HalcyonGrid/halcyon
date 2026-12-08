@@ -622,6 +622,12 @@ namespace Halcyon.Region.Framework.Scenes
         /// </summary>
         public CrossingStop? ScriptsStoppedByCrossing { get; set; }
 
+        /// <summary>
+        /// For an object that has crossed out of this region and is about to be deleted here: the region it entered and whether that region said it takes what reaches the scripts afterwards
+        /// (<see cref="Framework.ScriptCrossing"/>). Null for any other object. The script engine reads it when it unloads the object's scripts: an unload for a crossing does not cancel their requests (handoff brief 109 Part 2).
+        /// </summary>
+        public ScriptCrossing ScriptCrossing { get; set; }
+
         /// <summary>The <see cref="System.Diagnostics.Stopwatch"/> timestamp of <see cref="StartTransit"/> (0 when the group is not in transit): the start of the time its scripts are stopped.</summary>
         public long TransitStartedTimestamp
         {
@@ -2573,6 +2579,7 @@ namespace Halcyon.Region.Framework.Scenes
             SceneObjectGroup dupe = (SceneObjectGroup)MemberwiseClone();
             dupe.m_InTransition = 0;
             dupe.m_isBackedUp = false;
+            dupe.ScriptCrossing = null;             // as does the crossing it was sent on
             dupe.ScriptsStoppedByCrossing = null;   // the stop belongs to the one arrival that set it: a copy (a crossing inside this process) carries none
 
             // The MemberwiseClone() above is a shallow copy. All of the object references from the old SOG need new instances.

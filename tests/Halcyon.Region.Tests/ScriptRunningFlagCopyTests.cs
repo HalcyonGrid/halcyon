@@ -29,6 +29,7 @@ namespace Halcyon.Region.Tests
             public Type ReplaceableInterface { get { return null; } }
             public IDictionary<UUID, bool> GetScriptsEnabled(IEnumerable<UUID> itemIds) { return Answers ? Enabled : null; }
             public bool PostScriptEvent(UUID itemID, string name, object[] args) { return true; }
+            public bool PostForwardedScriptEvent(UUID itemID, byte[] serializedEvent) { return true; }
             public string GetAssemblyName(UUID itemID) { throw new NotImplementedException(); }
             public string GetXMLState(UUID itemID, StopScriptReason stopScriptReason) { throw new NotImplementedException(); }
             public ScriptRuntimeInformation GetScriptInformation(UUID itemId) { throw new NotImplementedException(); }

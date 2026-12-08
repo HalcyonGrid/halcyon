@@ -72,6 +72,9 @@ Halcyon.Framework.Communications.Messages.ControlsForwardMessage
   10 CameraUpAxis Vector3
   11 Far Single
   12 AgeMilliseconds Single
+Halcyon.Framework.Communications.Messages.ForwardedScriptEvent
+  1 Sequence UInt32
+  2 Event Byte[]
 Halcyon.Framework.Communications.Messages.FriendsListRequest
   1 FriendListOwner Guid
 Halcyon.Framework.Communications.Messages.FriendsListResponse
@@ -106,6 +109,10 @@ Halcyon.Framework.Communications.Messages.PackedGroupMembership
 Halcyon.Framework.Communications.Messages.PackedWearable
   1 ItemId Guid
   2 AssetId Guid
+Halcyon.Framework.Communications.Messages.ScriptEventsForwardMessage
+  1 Crossing Int64
+  2 Item Guid
+  3 Events List`1
 Halcyon.Framework.FriendListItem
   1 FriendID Guid
   2 FriendListOwnerID Guid

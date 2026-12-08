@@ -555,6 +555,46 @@ namespace Halcyon.Framework.Communications.Clients
             }
         }
 
+        /// <summary>How long a forwarded batch of a crossed script's events is waited for (handoff brief 109): a few events of a few KiB, on a connection the region already holds.</summary>
+        public const int SCRIPT_EVENTS_TIMEOUT = 5000;
+
+        /// <summary>
+        /// <c>PUT /object2/&lt;object id&gt;/&lt;region handle&gt;/scriptevents</c> to the region an object crossed into (handoff brief 109 Part 2): the events that reached one of its scripts in the region left after its state
+        /// was captured, on the grid-key channel, through <see cref="GridKeyRequest.Pooled"/>. Never blocks a caller's thread. Returns the HTTP status and the first word of the body, or 0 for no answer (a closed
+        /// connection, a time-out). Only sent to a region that acknowledged the crossing in its answer (<see cref="ScriptForwarding.AcknowledgementHeader"/>): a region of the previous minor has no <c>PUT</c> route
+        /// there and answers <c>404</c> (or <c>400</c> from a proxy that routes by path).
+        /// </summary>
+        public async Task<(int Status, string Word)> DoScriptEventsForwardAsync(SimpleRegionInfo regInfo, UUID objectId, ScriptEventsForwardMessage message)
+        {
+            ulong regionHandle = GetRegionHandle(regInfo.RegionHandle);
+            string uri = "http://" + regInfo.ExternalHostName + ":" + regInfo.HttpPort + "/object2/" + objectId + "/" + regionHandle + "/" + ScriptForwarding.ScriptEventsAction;
+
+            byte[] body;
+            using (MemoryStream buffer = new MemoryStream())
+            {
+                ProtoBuf.Serializer.Serialize(buffer, message);
+                body = buffer.ToArray();
+            }
+
+            try
+            {
+                using (CancellationTokenSource cancel = new CancellationTokenSource(SCRIPT_EVENTS_TIMEOUT))
+                using (HttpRequestMessage request = GridKeyRequest.CreateMessage(HttpMethod.Put, uri, _gridSendKey))
+                {
+                    request.Content = new ByteArrayContent(body);
+                    request.Content.Headers.ContentType = new System.Net.Http.Headers.MediaTypeHeaderValue("application/octet-stream");
+
+                    // A status that is not a success is an answer like any other: the caller reads the status and the first word of the body.
+                    using (HttpResponseMessage response = await GridKeyRequest.Pooled.SendAsync(request, HttpCompletionOption.ResponseHeadersRead, cancel.Token).ConfigureAwait(false))
+                        return ((int)response.StatusCode, await ReadWord(response, cancel.Token).ConfigureAwait(false));
+                }
+            }
+            catch (Exception)
+            {
+                return (0, null);
+            }
+        }
+
         /// <summary>
         /// <c>DELETE</c> (the cancel) or <c>GET</c> (the query) <c>/agent2/&lt;agent id&gt;/&lt;region handle&gt;/crossing/&lt;sender handle&gt;/&lt;chain&gt;/&lt;epoch&gt;</c> to the region an avatar crossed into (ADR 0045 points 6 and 7,
         /// handoff brief 63c-3), on the grid-key channel, through <see cref="GridKeyRequest.Pooled"/>. Returns the HTTP status and the first word of the body, or 0 for no answer. Only sent to a region that took the crossing's
@@ -704,6 +744,13 @@ namespace Halcyon.Framework.Communications.Clients
             return false;
         }
 
+        /// <summary>Whether the answer to a crossing's post carries the acknowledgement of script forwarding for exactly this crossing (a header that is missing, or names another crossing, is "no").</summary>
+        private static bool AcknowledgesForwarding(WebResponse response, long nonceID)
+        {
+            string value = response.Headers[ScriptForwarding.AcknowledgementHeader];
+            return nonceID != 0 && long.TryParse(value, System.Globalization.NumberStyles.Integer, System.Globalization.CultureInfo.InvariantCulture, out long acknowledged) && acknowledged == nonceID;
+        }
+
         public enum CreateObject2Ret
         {
             Ok,
@@ -722,7 +769,16 @@ namespace Halcyon.Framework.Communications.Clients
         public CreateObject2Ret DoCreateObject2Call(RegionInfo region, UUID sogId, byte[] sogBytes, bool allowScriptCrossing,
             Vector3 pos, bool isAttachment, long nonceID, List<UUID> avatars, out bool refused, double? suspendedMilliseconds = null)
         {
+            return DoCreateObject2Call(region, sogId, sogBytes, allowScriptCrossing, pos, isAttachment, nonceID, avatars, out refused, out _, suspendedMilliseconds);
+        }
+
+        /// <param name="refused">The call failed before anything reached a region (<see cref="IsRegionNotAtAddress"/>).</param>
+        /// <param name="forwardingAcknowledged">The region entered took the crossing and said it will take the events forwarded for the object's scripts (<see cref="ScriptForwarding.AcknowledgementHeader"/> carrying this crossing's nonce). A region of the previous minor sends no such header.</param>
+        public CreateObject2Ret DoCreateObject2Call(RegionInfo region, UUID sogId, byte[] sogBytes, bool allowScriptCrossing,
+            Vector3 pos, bool isAttachment, long nonceID, List<UUID> avatars, out bool refused, out bool forwardingAcknowledged, double? suspendedMilliseconds = null)
+        {
             refused = false;
+            forwardingAcknowledged = false;
             ulong regionHandle = GetRegionHandle(region.RegionHandle);
             string uri = "http://" + region.ExternalHostName + ":" + region.HttpPort + "/object2/" + sogId + "/" + regionHandle.ToString() + "/";
 
@@ -793,6 +849,7 @@ namespace Halcyon.Framework.Communications.Clients
                 }
                 else if (webResponse.StatusCode == HttpStatusCode.OK)
                 {
+                    forwardingAcknowledged = AcknowledgesForwarding(webResponse, nonceID);
                     return CreateObject2Ret.Ok;
                 }
                 else
@@ -820,6 +877,7 @@ namespace Halcyon.Framework.Communications.Clients
                     }
                     else if (response.StatusCode == HttpStatusCode.OK)
                     {
+                        forwardingAcknowledged = AcknowledgesForwarding(response, nonceID);
                         return CreateObject2Ret.Ok;
                     }
                     else

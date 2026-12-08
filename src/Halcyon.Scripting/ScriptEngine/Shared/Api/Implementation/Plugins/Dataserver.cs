@@ -55,6 +55,9 @@ namespace Halcyon.Scripting.Shared.Api.Plugins
             public string handle;
 
             public DateTime startTime;
+
+            /// <summary>Set when the script's object crossed to another region: the request lives on until then, to have its reply sent after the script.</summary>
+            public DateTime? forgetAt;
         }
 
         public UUID RegisterRequest(uint localID, UUID itemID,
@@ -94,7 +97,7 @@ namespace Halcyon.Scripting.Shared.Api.Plugins
                 DataserverRequests.Remove(identifier);
             }
 
-            m_CmdManager.m_ScriptEngine.PostObjectEvent(ds.localID,
+            m_CmdManager.m_ScriptEngine.PostReplyEvent(ds.localID, ds.itemID,
                     new EventParams("dataserver", new Object[]
                             { ds.ID.ToString(), reply != null ? reply : String.Empty},
                     new DetectParams[0]));
@@ -112,12 +115,34 @@ namespace Halcyon.Scripting.Shared.Api.Plugins
             }
         }
 
+        /// <summary>
+        /// The script's object crossed to a region that takes what is sent to the script: its requests stay, for as long as the region left forwards for the script (<see cref="ScriptForwarding.ForwardingSeconds"/>), and
+        /// their replies go on to the region entered (<see cref="IScriptEngine.PostReplyEvent"/>).
+        /// </summary>
+        public void KeepForCrossing(UUID itemID)
+        {
+            lock (DataserverRequests)
+            {
+                foreach (DataserverRequest ds in DataserverRequests.Values)
+                {
+                    if (ds.itemID == itemID)
+                        ds.forgetAt = DateTime.Now.AddSeconds(Halcyon.Framework.Communications.Messages.ScriptForwarding.ForwardingSeconds);
+                }
+            }
+        }
+
         public void ExpireRequests()
         {
             lock (DataserverRequests)
             {
                 foreach (DataserverRequest ds in new List<DataserverRequest>(DataserverRequests.Values))
                 {
+                    if (ds.forgetAt.HasValue && ds.forgetAt.Value < DateTime.Now)
+                    {
+                        DataserverRequests.Remove(ds.handle);
+                        continue;
+                    }
+
                     if (ds.startTime > DateTime.Now.AddSeconds(30))
                         DataserverRequests.Remove(ds.handle);
                 }

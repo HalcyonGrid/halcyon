@@ -167,9 +167,11 @@ namespace Halcyon.Scripting
             m_ScriptEngine.SetState(m_itemID, newState);
         }
 
-        private void RemoveAllAsyncHandlers()
+        /// <param name="repliesStay">The script's requests for a reply (the dataserver's; an HTTP request is never cancelled here) are left: the script waits for its object's crossing, or the object has crossed to a region that takes what is sent to the script.</param>
+        private void RemoveAllAsyncHandlers(bool repliesStay = false)
         {
-            AsyncCommands.DataserverPlugin.RemoveEvents(m_host.LocalId, m_itemID);
+            if (!repliesStay)
+                AsyncCommands.DataserverPlugin.RemoveEvents(m_host.LocalId, m_itemID);
             AsyncCommands.SensorRepeatPlugin.UnSetSenseRepeaterEvents(m_host.LocalId, m_itemID);
             AsyncCommands.HttpRequestPlugin.RemoveEvents(m_host.LocalId, m_itemID);
             AsyncCommands.XmlRequestPlugin.RemoveEvents(m_host.LocalId, m_itemID);
@@ -238,7 +240,12 @@ namespace Halcyon.Scripting
         public void OnScriptUnloaded(Halcyon.Phlox.Types.ScriptUnloadReason reason, Halcyon.Phlox.VM.RuntimeState.LocalDisableFlag localFlag)
         {
             World.ScriptConsents.Cancel(m_itemID);   // a consent still being asked is lost (ADR scripting/0006)
-            RemoveAllAsyncHandlers();
+
+            // A script that waits for its object's crossing keeps what it asked a reply of: if the crossing fails the script goes on, and if it succeeds the unload that follows decides (the replies go on to the region
+            // entered when it takes them, and the requests are cancelled when it does not).
+            bool repliesStay = (reason == Halcyon.Phlox.Types.ScriptUnloadReason.LocallyDisabled && localFlag == Halcyon.Phlox.VM.RuntimeState.LocalDisableFlag.CrossingWait)
+                || (reason == Halcyon.Phlox.Types.ScriptUnloadReason.Unloaded && m_host.ParentGroup?.ScriptCrossing?.Forwards == true);
+            RemoveAllAsyncHandlers(repliesStay);
             m_host.RemoveScriptEvents(m_itemID);
 
             //silently release controls IF this is not the result of a crossing wait disable
@@ -14743,7 +14750,7 @@ namespace Halcyon.Scripting
             httpHeaders["X-SecondLife-Owner-Key"] = m_host.ObjectOwner.ToString();
             httpHeaders["User-Agent"] = HttpUserAgent(config);
 
-            UUID reqId = httpScriptMod.StartHttpRequest(m_host.ParentGroup.UUID, m_localID, m_itemID, url, param, httpHeaders, body);
+            UUID reqId = httpScriptMod.StartHttpRequest(m_host.ParentGroup.UUID, m_localID, m_itemID, url, param, httpHeaders, body, World.RegionInfo.RegionID);
             if (reqId == UUID.Zero) ScriptSleep(ERROR_DELAY);
 
             return reqId.ToString();
@@ -14755,7 +14762,7 @@ namespace Halcyon.Scripting
             string[] all = new string[parameters.Length];
             for (int k = 0; k < all.Length; k++)
                 all[k] = parameters.GetLSLStringItem(k);
-            return module.FailHttpRequest(m_host.ParentGroup.UUID, m_localID, m_itemID, all, detail).ToString();
+            return module.FailHttpRequest(m_host.ParentGroup.UUID, m_localID, m_itemID, all, detail, World.RegionInfo.RegionID).ToString();
         }
 
         /// <summary>The user agent an llHTTPRequest announces when <c>[Network] user_agent</c> is not set.</summary>

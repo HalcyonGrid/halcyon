@@ -22,13 +22,13 @@ namespace Halcyon.Scripting.Tests
             public int OutstandingRequests { get { return 0; } }
             public float RequestQueueFreeSpacePercentage { get { return 1f; } }
 
-            public UUID StartHttpRequest(UUID sogId, uint localID, UUID itemID, string url, string[] parameters, Dictionary<string, string> headers, string body)
+            public UUID StartHttpRequest(UUID sogId, uint localID, UUID itemID, string url, string[] parameters, Dictionary<string, string> headers, string body, UUID regionId)
             {
                 Started.Add(parameters);
                 return UUID.Random();
             }
 
-            public UUID FailHttpRequest(UUID sogId, uint localID, UUID itemID, string[] parameters, string detail)
+            public UUID FailHttpRequest(UUID sogId, uint localID, UUID itemID, string[] parameters, string detail, UUID regionId)
             {
                 Failed.Add(detail);
                 return HttpRequestOptions.ExtendedErrorRequested(parameters) ? UUID.Random() : UUID.Zero;
