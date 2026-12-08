@@ -173,3 +173,8 @@ The review of the provisional root found that point 6 as written could not keep 
 ## Correction 2026-12-07 (factual; the decisions are unchanged)
 
 - **Point 8 names `HttpHandlerGuard` for the region-to-region checks, but the `/agent2/` routes cannot take it.** They are stream handlers registered by verb and path prefix (`PUT`, `GET` and `DELETE /agent2/`), and the guard wraps only the other handler kind. Each `/agent2/` handler does the same checks itself, in the same order: the grid key compared in constant time from the headers before the body is read, the body bounded by a named constant (`InterregionBounds.CrossingBytes` and its siblings), then the work. What point 8 requires (the order, and nothing read before the key) holds; only the name of the mechanism was wrong.
+
+## Note on ADR 0048 (2026-12-07; the decisions above are refined for a rider whose viewer is late)
+
+- **Point 5:** from the acceptance of an acknowledged ride until its viewer arrives, the rider's avatar is held, present and seated, and crosses on with its vehicle; a vehicle is never held for a rider ([ADR 0048](0048-a-slow-rider-never-holds-a-vehicle.md)). An avatar on foot whose viewer is late crosses on held as well (ADR 0048 point 12).
+- **Point 6:** an acknowledged ride is never rolled back after the commit (ADR 0048 point 7).

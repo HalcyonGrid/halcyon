@@ -63,6 +63,7 @@ written rationale; those records say plainly what is evidence and what is infere
 | 0045 | [Region crossings: authority moves with the crossing message, the controls follow the avatar, and there is no shadow simulation](0045-region-crossings-move-authority-with-the-crossing.md) | Accepted (2026-11-22; revised the same day after the owner's trust-model decision: no longer needs ADR 0046) | 2026-11-22 |
 | 0046 | [Requests between regions are signed: a secret per region from the grid server, a key per pair, a time and a nonce](0046-requests-between-regions-are-signed.md) | Proposed, shelved 2026-11-22 (regions on a grid are trusted; the design for the day regions are run by other operators) | 2026-11-22 |
 | 0047 | [Rolling upgrades within a major: the databases, then the grid services one copy at a time, then the regions; a minor only adds](0047-rolling-upgrades-within-a-major.md) | Accepted (2026-11-23, every recommended answer) | 2026-11-22 |
+| 0048 | [A slow rider never holds a vehicle: the rider's avatar stays present and seated without its viewer, travels on with the vehicle, the viewer takes it over wherever it is, and a new login ends the waiting session everywhere](0048-a-slow-rider-never-holds-a-vehicle.md) | Accepted | 2026-12-07 |
 
 Records from 0008 onward document the 2026 modernization.
 
