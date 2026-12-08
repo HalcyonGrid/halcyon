@@ -15,9 +15,10 @@ namespace Halcyon.Framework
     public static class GridKeyRequest
     {
         /// <summary>
-        /// The one pooled client for a key-carrying call that is made often (the forwarded controls: up to 40 a second for 5 s), so that its messages share connections. An <see cref="HttpWebRequest"/> made while a global
-        /// <c>ServicePointManager.ServerCertificateValidationCallback</c> is set (a region process always has one: the script HTTP module adds it) is not sent through the runtime's shared client but through one of its
-        /// own, and so opens a connection for each. Never follows a redirect, takes no system proxy (a call between two regions of a grid), has no time-out of its own (the caller cancels), and re-resolves a name every
+        /// The one pooled client for every call between regions and to the grid services (the forwarded controls, the crossing calls, and, through <see cref="PooledRequest"/>, the rest of <c>RegionClient</c>, the chat relay, the
+        /// neighbour messages and the XML-RPC senders), so that calls to one peer share connections whatever their time-outs. An <see cref="HttpWebRequest"/> did not (handoff brief 123 item G5): the runtime shares one client
+        /// between them only while every request has the same redirect, time-out and proxy settings, and a global <c>ServicePointManager.ServerCertificateValidationCallback</c> (the script HTTP module used to add one) ends
+        /// sharing altogether, so each call opened a connection. Never follows a redirect, takes no system proxy (a call between two regions of a grid), has no time-out of its own (the caller cancels), and re-resolves a name every
         /// two minutes. <c>AllowAutoRedirect = false</c> is what <c>InterregionSendersGuardTests</c> looks for in a file that builds a request with the key.
         /// </summary>
         public static readonly HttpClient Pooled = new HttpClient(new SocketsHttpHandler { UseProxy = false, AllowAutoRedirect = false, PooledConnectionLifetime = TimeSpan.FromMinutes(2) })
@@ -35,12 +36,15 @@ namespace Halcyon.Framework
             return request;
         }
 
+        /// <summary>
+        /// A key-carrying call sent through <see cref="Pooled"/> with the shape of an <see cref="HttpWebRequest"/> (<see cref="PooledRequest"/>): the call shares its connection with the others to the same region and
+        /// never follows a redirect.
+        /// </summary>
         /// <param name="uri">The address of the other region.</param>
         /// <param name="gridKey">The sender's <c>grid_send_key</c>.</param>
-        public static HttpWebRequest Create(string uri, string gridKey)
+        public static PooledRequest Create(string uri, string gridKey)
         {
-            HttpWebRequest request = (HttpWebRequest)WebRequest.Create(uri);
-            request.AllowAutoRedirect = false;
+            PooledRequest request = new PooledRequest(uri);
             request.Headers[HttpRequestHeader.Authorization] = Util.GenerateHttpAuthorization(gridKey);
             return request;
         }

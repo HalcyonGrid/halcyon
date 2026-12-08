@@ -142,6 +142,7 @@ Every change a script can see, grouped, one line each, with the item that holds 
 
 - **A sensor sees an avatar that is crossing in about one network time earlier**, and a physical object collides with its body then: the region entered simulates the avatar from the acceptance of the crossing, before its viewer arrives ([item](#crossings-the-region-entered-simulates-the-avatar-before-its-viewer-arrives-a-cancel-and-a-query-and-the-commit-rule-handoff-brief-63c-3), [row 152](compatibility.md)). No other call a script makes sees it before the viewer arrives.
 - **A vehicle's script has its driver's controls from the acceptance of the crossing**, and `llAvatarOnSitTarget` answers with the rider then: the region entered puts a rider on its seat and tells the vehicle's scripts when it accepts the rider's crossing, not when the rider's viewer arrives, so a key the driver holds at the border reaches the script's `control` event about four one-way delays sooner ([item](#crossings-a-rider-is-on-its-seat-and-the-vehicles-scripts-have-its-controls-at-the-acceptance-of-the-crossing-handoff-brief-63c-4), [row 156](compatibility.md)). A vehicle whose rider has not arrived is not crossed onward until it does.
+- **Calls between regions are cheaper**: they share connections instead of opening one each ([item](#crossings-calls-between-halcyon-processes-reuse-their-connections-handoff-brief-123-item-g5), [row 164](compatibility.md)). Nothing for a script to see.
 
 ## 10.1.0: the items
 
@@ -201,6 +202,14 @@ Every change a script can see, grouped, one line each, with the item that holds 
 - **What `llSetEnvironment` layered stays**; the empty list of `llSetEnvironment` takes it off. A removal of all tracks takes it off too.
 - **Not built, and why:** `llSetAgentEnvironment` and `llReplaceAgentEnvironment` are experience functions in Second Life (an avatar's own environment, for the avatar's viewer only); Halcyon has no experiences, so the experience's permission has nothing to stand on, and they are not built.
 - **Mixed versions.** A script that uses the new name does not compile on a 10.0.x region ([step 5](#5-while-regions-of-the-previous-minor-still-run)). Nothing is stored in a new form.
+
+### Crossings: calls between Halcyon processes reuse their connections (handoff brief 123 item G5)
+
+**Nothing to run** (no table, column, setting, route or stored format changes). Row [164](compatibility.md). In 10.0 a region process opened a new TCP connection for most calls it made to another region or to a grid service (the script HTTP module's process-wide certificate callback stopped the runtime from sharing them, and requests with different time-outs did not share either), so a crossing paid a TCP connection per call. In 10.1.0 these calls go through one pooled client and calls to one peer share a connection. A 10.0.x process on the other end sees the same requests.
+
+- **No system proxy for these calls.** An `http_proxy` in the environment of a Halcyon process no longer applies to calls between Halcyon processes (they are `http` on a private network). `[Startup] HttpProxy` is for scripts, as it was, and applies to them as before.
+- **An `https` address between processes is checked by the system's authorities.** The process-wide check the script HTTP module installed (it let a self-signed certificate through) is gone, and with it the lenience for these calls; a script's `llHTTPRequest` has its own check on each request, unchanged (`HTTP_VERIFY_CERT` TRUE or FALSE), and so have the outside fetches of a region (image URLs, an archive from a URL, voice, the concierge broker).
+- **Outside XML-RPC does not move.** `llSendRemoteData`, the external groups service and the legacy proxy helper still use the system proxy and accept a self-signed certificate, as in 10.0.
 
 ### `llSendRemoteData`: a malformed answer gives other error text (XmlRpcCore 4, handoff brief 123 item D1 part 3)
 

@@ -675,7 +675,7 @@ namespace Halcyon.Region.CoreModules.Scripting.XMLRPC
             XmlRpcRequest req = new XmlRpcRequest(mName, parameters);
             try
             {
-                XmlRpcResponse resp = req.Send(DestURL, 30000);
+                XmlRpcResponse resp = req.SendOutside(DestURL, 30000);
                 if (resp != null && resp.IsFault)
                 {
                     // A fault's value is a struct that is not a Hashtable (a Dictionary), so it is read from the fault itself, before any cast: the script gets the fault's text and code.

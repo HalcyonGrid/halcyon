@@ -83,6 +83,7 @@ namespace Halcyon.Grid.MessagingServer
             // Worker threads must not take the operating system's culture (ADR 0025).
             Halcyon.Framework.Culture.SetDefaultCulture();
 
+            // Limits only the HttpWebRequest calls that remain; the calls between Halcyon processes go through GridKeyRequest.Pooled, which has no connection limit (handoff brief 123 item G5).
             ServicePointManager.DefaultConnectionLimit = 12;
 
             // Add the arguments supplied when running the application to the configuration

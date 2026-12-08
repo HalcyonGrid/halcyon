@@ -1129,6 +1129,7 @@ namespace Halcyon.VivoxVoice
                 // m_log.DebugFormat("[VivoxVoice] Sending request <{0}>", requrl);
 
                 HttpWebRequest  req = (HttpWebRequest)WebRequest.Create(requrl);
+                LenientCertificateCheck.Apply(req);
                 HttpWebResponse rsp = null;
 
                 // We are sending just parameters, no content

@@ -476,6 +476,7 @@ namespace Halcyon.Region.Framework.Scenes
                     req.Timeout = NEIGHBOR_HANDLER_TIMEOUT;
                     req.ReadWriteTimeout = NEIGHBOR_HANDLER_TIMEOUT;
                     req.Method = "POST";
+                    req.DiscardBody = true;   // the answer is not used
 
                     waitingResults.Add(this.DoRegionAsyncCall(req, neighbor, messageType, serializedRegionInfo));
                 }
@@ -495,7 +496,7 @@ namespace Halcyon.Region.Framework.Scenes
             }
         }
 
-        private async Task<bool> DoRegionAsyncCall(HttpWebRequest req, KnownNeighborRegion neighbor, MessageType type, byte[] body)
+        private async Task<bool> DoRegionAsyncCall(PooledRequest req, KnownNeighborRegion neighbor, MessageType type, byte[] body)
         {
             try
             {

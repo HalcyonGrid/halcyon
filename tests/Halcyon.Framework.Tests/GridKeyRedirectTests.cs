@@ -103,8 +103,7 @@ namespace Halcyon.Framework.Tests
         {
             var seen = RedirectedCall(port =>
             {
-                HttpWebRequest request = GridKeyRequest.Create("http://127.0.0.1:" + port + "/x", Key);
-                Assert.That(request.AllowAutoRedirect, Is.False);
+                PooledRequest request = GridKeyRequest.Create("http://127.0.0.1:" + port + "/x", Key);
                 Assert.That(request.Headers[HttpRequestHeader.Authorization], Is.EqualTo(Util.GenerateHttpAuthorization(Key)));
                 request.Method = "GET";
                 request.Timeout = 3000;

@@ -863,10 +863,11 @@ namespace Halcyon.Framework
             return SendXmlRpcCommand(url, methodName, args);
         }
 
+        /// <summary>An XML-RPC call to any URL (the legacy proxy helper): sent as an outside call, <see cref="XmlRpcWire.SendOutside"/>.</summary>
         public static XmlRpcResponse SendXmlRpcCommand(string url, string methodName, object[] args)
         {
             XmlRpcRequest client = new XmlRpcRequest(methodName, args);
-            return client.Send(url, 6000);
+            return client.SendOutside(url, 6000);
         }
 
         /// <summary>

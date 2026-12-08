@@ -65,6 +65,88 @@ namespace Halcyon.Framework.Tests
             Assert.That(offenders, Is.Empty, string.Join("\n", offenders));
         }
 
+        /// <summary>
+        /// Handoff brief 123 item G5: nothing in src/ sets the process-wide <c>ServicePointManager.ServerCertificateValidationCallback</c>. An <see cref="System.Net.HttpWebRequest"/> made while one is set is not
+        /// sent through the runtime's shared client but through one of its own, so every call between regions and to the grid services would open a connection each. A request that needs its own check sets
+        /// <c>HttpWebRequest.ServerCertificateValidationCallback</c> on itself (the script HTTP module does), or uses an <c>HttpClient</c> whose handler has one.
+        /// </summary>
+        internal static string GlobalCertificateCallbackOffence(string text)
+        {
+            return Regex.IsMatch(text, @"ServicePointManager\s*\.\s*ServerCertificateValidationCallback\s*(\+=|=[^=])")
+                ? "sets the global ServicePointManager.ServerCertificateValidationCallback, which stops every HttpWebRequest of the process from sharing connections (set it on the one request instead)"
+                : null;
+        }
+
+        [Test]
+        public void NothingInSrcSetsTheGlobalCertificateCallback()
+        {
+            List<string> offenders = new List<string>();
+            foreach (string file in Sources())
+            {
+                string why = GlobalCertificateCallbackOffence(File.ReadAllText(file));
+                if (why != null)
+                    offenders.Add(Path.GetFileName(file) + " " + why);
+            }
+
+            Assert.That(offenders, Is.Empty, string.Join("\n", offenders));
+        }
+
+        [Test]
+        public void TheGlobalCertificateRuleSeesASetterAndLeavesAPerRequestCheckAlone()
+        {
+            string[] offending =
+            {
+                "ServicePointManager.ServerCertificateValidationCallback += ValidateServerCertificate;",
+                "ServicePointManager.ServerCertificateValidationCallback = (s, c, ch, e) => true;",
+                "ServicePointManager . ServerCertificateValidationCallback+=Check;",
+            };
+            foreach (string text in offending)
+                Assert.That(GlobalCertificateCallbackOffence(text), Is.Not.Null, text);
+
+            string[] fine =
+            {
+                "request.ServerCertificateValidationCallback = Check;",
+                "handler.SslOptions.RemoteCertificateValidationCallback = Check;",
+                "if (ServicePointManager.ServerCertificateValidationCallback == null) { }",
+                "ServicePointManager.DefaultConnectionLimit = 12;",
+            };
+            foreach (string text in fine)
+                Assert.That(GlobalCertificateCallbackOffence(text), Is.Null, text);
+        }
+
+        [Test]
+        public void ThePooledRequestCanOnlyEverBeSentOnThePooledNoRedirectClient()
+        {
+            // PooledRequest carries the grid key like GridKeyRequest.Create's requests, so it must have no way to be given another client (one that follows redirects).
+            string text = File.ReadAllText(Sources().Single(f => Path.GetFileName(f) == "PooledRequest.cs"));
+
+            Assert.That(text, Does.Contain("GridKeyRequest.Pooled"));
+            Assert.That(text, Does.Not.Contain("new HttpClient("), "it makes no client of its own");
+            Assert.That(text, Does.Not.Contain("new SocketsHttpHandler"));
+            Assert.That(Regex.Matches(text, @"(public|internal|protected)\s+PooledRequest\(").Count, Is.EqualTo(1), "one constructor, taking the address only");
+            Assert.That(Regex.IsMatch(text, @"PooledRequest\(\s*string\s+\w+\s*,"), Is.False, "and no client parameter");
+
+            string pooled = File.ReadAllText(Sources().Single(f => Path.GetFileName(f) == "GridKeyRequest.cs"));
+            Assert.That(pooled, Does.Contain("AllowAutoRedirect = false"));
+        }
+
+        [Test]
+        public void ACallToAUrlOutsideTheGridKeepsItsOldPath()
+        {
+            // llSendRemoteData's URL is the script's choice and the external groups service is an operator's: they keep the lenient certificate check and the default proxy (SendOutside), not the pooled client of the calls between
+            // Halcyon processes. Every other XmlRpcRequest.Send in src/ is to a Halcyon process.
+            string[] outside = { "XMLRPCModule.cs", "XmlRpcGroupData.cs" };
+            foreach (string name in outside)
+            {
+                string text = File.ReadAllText(Sources().Single(f => Path.GetFileName(f) == name));
+                Assert.That(text, Does.Contain(".SendOutside("), name);
+                Assert.That(Regex.IsMatch(text, @"\.Send(WithGridKey)?\("), Is.False, name + " sends through the pooled client");
+            }
+
+            string util = File.ReadAllText(Sources().Single(f => Path.GetFileName(f) == "Util.cs" && f.Contains(Path.DirectorySeparatorChar + "Halcyon.Framework" + Path.DirectorySeparatorChar)));
+            Assert.That(util, Does.Contain("client.SendOutside("), "Util.SendXmlRpcCommand takes any URL");
+        }
+
         [Test]
         public void TheRedirectRuleSeesAKeyCarryingRequestThatFollowsRedirects()
         {

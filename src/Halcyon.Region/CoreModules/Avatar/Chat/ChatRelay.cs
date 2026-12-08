@@ -152,12 +152,13 @@ namespace Halcyon.Region.CoreModules.Avatar.Chat
 
         private static async Task<int> SendOverHttp(SimpleRegionInfo target, byte[] body, string gridKey)
         {
-            HttpWebRequest request = GridKeyRequest.Create(target.InsecurePublicHTTPServerURI + "/chat/", gridKey);
+            PooledRequest request = GridKeyRequest.Create(target.InsecurePublicHTTPServerURI + "/chat/", gridKey);
             request.Method = "POST";
             request.ContentType = "application/json";
             request.ContentLength = body.Length;
             request.Timeout = ChatRelayRules.SendTimeoutMilliseconds;
             request.ReadWriteTimeout = ChatRelayRules.SendTimeoutMilliseconds;
+            request.DiscardBody = true;   // only the status is wanted
 
             try
             {
@@ -167,7 +168,7 @@ namespace Halcyon.Region.CoreModules.Avatar.Chat
                     using (Stream stream = await request.GetRequestStreamAsync().ConfigureAwait(false))
                         await stream.WriteAsync(body, 0, body.Length, cancel.Token).ConfigureAwait(false);
 
-                    using (HttpWebResponse response = (HttpWebResponse)await request.GetResponseAsync().ConfigureAwait(false))
+                    using (PooledResponse response = await request.GetResponseAsync().ConfigureAwait(false))
                     {
                         using (Stream answer = response.GetResponseStream())
                             await answer.CopyToAsync(Stream.Null, cancel.Token).ConfigureAwait(false);
@@ -175,7 +176,7 @@ namespace Halcyon.Region.CoreModules.Avatar.Chat
                     }
                 }
             }
-            catch (WebException e) when (e.Response is HttpWebResponse refused)
+            catch (WebException e) when (e.Response is PooledResponse refused)
             {
                 int status = (int)refused.StatusCode;
                 refused.Dispose();

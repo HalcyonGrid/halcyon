@@ -1642,6 +1642,7 @@ namespace Halcyon.Region.CoreModules.World.Archiver
         private static Stream URIFetch(Uri uri)
         {
             HttpWebRequest request  = (HttpWebRequest)  WebRequest.Create(uri);
+            LenientCertificateCheck.Apply(request);
 
             // request.Credentials = credentials;
 

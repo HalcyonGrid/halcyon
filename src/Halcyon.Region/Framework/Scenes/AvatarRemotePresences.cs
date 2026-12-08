@@ -533,6 +533,7 @@ namespace Halcyon.Region.Framework.Scenes
             req.Timeout = HTTP_SP_WAIT_TIMEOUT;
             req.ReadWriteTimeout = HTTP_SP_WAIT_TIMEOUT;
             req.Method = "GET";
+            req.DiscardBody = true;   // a 200 is all that is wanted
 
             try
             {

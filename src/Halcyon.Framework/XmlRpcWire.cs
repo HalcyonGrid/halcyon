@@ -335,16 +335,12 @@ namespace Halcyon.Framework
         }
 
         /// <summary>
-        /// As <see cref="Send(XmlRpcRequest, string, int)"/>, for a call to a region's interregion XML-RPC handler: the request carries <c>Authorization: Basic base64(key:key)</c>
-        /// (<see cref="Util.GenerateHttpAuthorization"/>), which the receiving region checks before it reads the body (handoff brief 64 stage a).
+        /// As <see cref="Send(XmlRpcRequest, string, int)"/>, for a URL that is <b>not a Halcyon process</b>: the one a script chose (<c>llSendRemoteData</c>), the external groups service, the legacy proxy helper. It is
+        /// made as it always was: an <see cref="HttpWebRequest"/> through the system's default proxy, with the certificate check of an outside request (<see cref="LenientCertificateCheck"/>: a self-signed certificate is
+        /// accepted), and no redirect followed. A call between Halcyon processes is <see cref="Send(XmlRpcRequest, string, int)"/> and shares connections (handoff brief 123 item G5); an outside call does not move.
+        /// <c>InterregionSendersGuardTests</c> holds the outside callers to this method.
         /// </summary>
-        /// <param name="gridKey">The sender's <c>grid_send_key</c>; null or empty sends no header.</param>
-        public static XmlRpcResponse SendWithGridKey(this XmlRpcRequest request, string url, int timeout, string gridKey)
-        {
-            return Send(request, url, timeout, string.IsNullOrEmpty(gridKey) ? null : Util.GenerateHttpAuthorization(gridKey));
-        }
-
-        private static XmlRpcResponse Send(XmlRpcRequest request, string url, int timeout, string authorization)
+        public static XmlRpcResponse SendOutside(this XmlRpcRequest request, string url, int timeout = 0)
         {
             HttpWebRequest webRequest = (HttpWebRequest)WebRequest.Create(url);
             if (webRequest == null)
@@ -356,8 +352,45 @@ namespace Halcyon.Framework
             webRequest.Method = "POST";
             webRequest.ContentType = "text/xml";
             webRequest.AllowWriteStreamBuffering = true;
-            // Never follow a redirect: the call can carry the grid key in Authorization, and a redirect (from a compromised or misconfigured peer, or a proxy) could name another host.
+            // Never follow a redirect, as every XML-RPC call of the framework.
             webRequest.AllowAutoRedirect = false;
+            LenientCertificateCheck.Apply(webRequest);
+            if (timeout > 0)
+            {
+                webRequest.Timeout = timeout;
+            }
+
+            byte[] body = SerializeRequestToUtf8(request);
+
+            using (Stream requestStream = webRequest.GetRequestStream())
+            {
+                requestStream.Write(body, 0, body.Length);
+            }
+
+            using (HttpWebResponse webResponse = (HttpWebResponse)webRequest.GetResponse())
+            using (StreamReader reader = new StreamReader(webResponse.GetResponseStream()))
+            {
+                return DeserializeResponse(reader);
+            }
+        }
+
+        /// <summary>
+        /// As <see cref="Send(XmlRpcRequest, string, int)"/>, for a call to a region's interregion XML-RPC handler: the request carries <c>Authorization: Basic base64(key:key)</c>
+        /// (<see cref="Util.GenerateHttpAuthorization"/>), which the receiving region checks before it reads the body (handoff brief 64 stage a).
+        /// </summary>
+        /// <param name="gridKey">The sender's <c>grid_send_key</c>; null or empty sends no header.</param>
+        public static XmlRpcResponse SendWithGridKey(this XmlRpcRequest request, string url, int timeout, string gridKey)
+        {
+            return Send(request, url, timeout, string.IsNullOrEmpty(gridKey) ? null : Util.GenerateHttpAuthorization(gridKey));
+        }
+
+        private static XmlRpcResponse Send(XmlRpcRequest request, string url, int timeout, string authorization)
+        {
+            // Sent through the shared pooled client (GridKeyRequest.Pooled), which never follows a redirect: the call can carry the grid key in Authorization, and a redirect (from a compromised or misconfigured
+            // peer, or a proxy) could name another host. Calls to one peer share a connection whatever their time-outs (handoff brief 123 item G5).
+            PooledRequest webRequest = new PooledRequest(url);
+            webRequest.Method = "POST";
+            webRequest.ContentType = "text/xml";
             if (authorization != null)
                 webRequest.Headers[HttpRequestHeader.Authorization] = authorization;
             if (timeout > 0)
@@ -373,7 +406,7 @@ namespace Halcyon.Framework
                 requestStream.Write(body, 0, body.Length);
             }
 
-            using (HttpWebResponse webResponse = (HttpWebResponse)webRequest.GetResponse())
+            using (PooledResponse webResponse = webRequest.GetResponse())
             using (StreamReader reader = new StreamReader(webResponse.GetResponseStream()))
             {
                 return DeserializeResponse(reader);

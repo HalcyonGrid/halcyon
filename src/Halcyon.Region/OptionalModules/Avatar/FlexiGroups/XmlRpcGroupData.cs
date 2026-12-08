@@ -744,7 +744,7 @@ namespace Halcyon.Region.OptionalModules.Avatar.FlexiGroups
                     req = new NoKeepAliveXmlRpcRequest(function, parameters);
 */
                 req = new XmlRpcRequest(function, parameters); 
-                resp = req.Send(Util.XmlRpcRequestURI(m_serviceURL, function), 10000);
+                resp = req.SendOutside(Util.XmlRpcRequestURI(m_serviceURL, function), 10000);
             }
             catch (Exception e)
             {

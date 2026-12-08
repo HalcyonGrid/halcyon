@@ -92,7 +92,7 @@ namespace Halcyon.Framework.Communications.Clients
             string uri = "http://" + region.ExternalHostName + ":" + region.HttpPort + "/agent/" + aCircuit.AgentID + "/";
             //Console.WriteLine("   >>> DoCreateChildAgentCall <<< " + uri);
 
-            HttpWebRequest AgentCreateRequest = GridKeyRequest.Create(uri, _gridSendKey);
+            PooledRequest AgentCreateRequest = GridKeyRequest.Create(uri, _gridSendKey);
             AgentCreateRequest.Method = "POST";
             AgentCreateRequest.ContentType = "application/json";
             AgentCreateRequest.Timeout = 10000;
@@ -137,7 +137,7 @@ namespace Halcyon.Framework.Communications.Clients
             { // send the Post
                 AgentCreateRequest.ContentLength = buffer.Length;   //Count bytes to send
                 os = AgentCreateRequest.GetRequestStream();
-                os.Write(buffer, 0, strBuffer.Length);         //Send it
+                os.Write(buffer, 0, buffer.Length);         //Send it
                 os.Close();
                 //m_log.InfoFormat("[REST COMMS]: Posted CreateChildAgent request to remote sim {0}", uri);
             }
@@ -205,7 +205,7 @@ namespace Halcyon.Framework.Communications.Clients
         {
             string uri = regionInfo.InsecurePublicHTTPServerURI + "/agent/" + aCircuit.AgentID + "/";
 
-            HttpWebRequest agentCreateRequest = GridKeyRequest.Create(uri, _gridSendKey);
+            PooledRequest agentCreateRequest = GridKeyRequest.Create(uri, _gridSendKey);
             agentCreateRequest.Method = "POST";
             agentCreateRequest.ContentType = "application/json";
             agentCreateRequest.Timeout = AGENT_UPDATE_TIMEOUT;
@@ -246,7 +246,7 @@ namespace Halcyon.Framework.Communications.Clients
                 agentCreateRequest.ContentLength = buffer.Length;   //Count bytes to send
                 Stream os = await agentCreateRequest.GetRequestStreamAsync();
 
-                await os.WriteAsync(buffer, 0, strBuffer.Length);         //Send it
+                await os.WriteAsync(buffer, 0, buffer.Length);         //Send it
                 await os.FlushAsync();
 
                 os.Close();
@@ -326,7 +326,7 @@ namespace Halcyon.Framework.Communications.Clients
             string uri = "http://" + region.ExternalHostName + ":" + region.HttpPort + "/agent/" + cAgentData.AgentID + "/";
             //Console.WriteLine("   >>> DoChildAgentUpdateCall <<< " + uri);
 
-            HttpWebRequest ChildUpdateRequest = GridKeyRequest.Create(uri, _gridSendKey);
+            PooledRequest ChildUpdateRequest = GridKeyRequest.Create(uri, _gridSendKey);
             ChildUpdateRequest.Method = "PUT";
             ChildUpdateRequest.ContentType = "application/json";
             ChildUpdateRequest.Timeout = AGENT_UPDATE_TIMEOUT;
@@ -367,7 +367,7 @@ namespace Halcyon.Framework.Communications.Clients
             { // send the Post
                 ChildUpdateRequest.ContentLength = buffer.Length;   //Count bytes to send
                 os = ChildUpdateRequest.GetRequestStream();
-                os.Write(buffer, 0, strBuffer.Length);         //Send it
+                os.Write(buffer, 0, buffer.Length);         //Send it
                 os.Close();
                 //m_log.InfoFormat("[REST COMMS]: Posted ChildAgentUpdate request to remote sim {0}", uri);
             }
@@ -431,7 +431,7 @@ namespace Halcyon.Framework.Communications.Clients
             ulong regionHandle = GetRegionHandle(regInfo.RegionHandle);
             string uri = "http://" + regInfo.ExternalHostName + ":" + regInfo.HttpPort + "/agent2/" + data.AgentID + "/" + regionHandle + "/";
 
-            HttpWebRequest agentPutRequest = GridKeyRequest.Create(uri, _gridSendKey);
+            PooledRequest agentPutRequest = GridKeyRequest.Create(uri, _gridSendKey);
             agentPutRequest.Method = "PUT";
             agentPutRequest.ContentType = "application/octet-stream";
             agentPutRequest.Timeout = AGENT_UPDATE_TIMEOUT;
@@ -460,7 +460,7 @@ namespace Halcyon.Framework.Communications.Clients
             //m_log.Info("[REST COMMS]: Waiting for a reply after DoCreateChildAgentCall");
             try
             {
-                HttpWebResponse webResponse = (HttpWebResponse)agentPutRequest.GetResponse();
+                PooledResponse webResponse = agentPutRequest.GetResponse();
                 if (webResponse == null)
                 {
                     m_log.Error("[REST COMMS]: Null reply on DoChildAgentUpdateCall2 put");
@@ -492,7 +492,7 @@ namespace Halcyon.Framework.Communications.Clients
             }
             catch (WebException ex)
             {
-                HttpWebResponse webResponse = ex.Response as HttpWebResponse;
+                PooledResponse webResponse = ex.Response as PooledResponse;
                 if (webResponse != null)
                 {
                     //this will happen during the initial rollout and tells us we need to fall back to the 
@@ -600,7 +600,7 @@ namespace Halcyon.Framework.Communications.Clients
         {
             //m_log.Debug("   >>> DoReleaseAgentCall <<< " + uri);
 
-            HttpWebRequest request = GridKeyRequest.Create(uri, _gridSendKey);
+            PooledRequest request = GridKeyRequest.Create(uri, _gridSendKey);
             request.Method = "DELETE";
             request.Timeout = 10000;
 
@@ -637,7 +637,7 @@ namespace Halcyon.Framework.Communications.Clients
             refused = false;
             string uri = region.InsecurePublicHTTPServerURI + "/agent/" + id + "/" + region.RegionHandle.ToString() + "/";
 
-            HttpWebRequest request = GridKeyRequest.Create(uri, _gridSendKey);
+            PooledRequest request = GridKeyRequest.Create(uri, _gridSendKey);
             request.Method = "DELETE";
             request.Timeout = 10000;
 
@@ -670,7 +670,7 @@ namespace Halcyon.Framework.Communications.Clients
         {
             string uri = region.InsecurePublicHTTPServerURI + "/agent/" + id + "/" + region.RegionHandle.ToString() + "/";
 
-            HttpWebRequest request = GridKeyRequest.Create(uri, _gridSendKey);
+            PooledRequest request = GridKeyRequest.Create(uri, _gridSendKey);
             request.Method = "DELETE";
             request.Timeout = AGENT_UPDATE_TIMEOUT;
             request.ReadWriteTimeout = AGENT_UPDATE_TIMEOUT;
@@ -726,7 +726,7 @@ namespace Halcyon.Framework.Communications.Clients
             ulong regionHandle = GetRegionHandle(region.RegionHandle);
             string uri = "http://" + region.ExternalHostName + ":" + region.HttpPort + "/object2/" + sogId + "/" + regionHandle.ToString() + "/";
 
-            HttpWebRequest objectCreateRequest = GridKeyRequest.Create(uri, _gridSendKey);
+            PooledRequest objectCreateRequest = GridKeyRequest.Create(uri, _gridSendKey);
             objectCreateRequest.Method = "POST";
             objectCreateRequest.ContentType = "application/octet-stream";
             objectCreateRequest.Timeout = CREATE_OBJECT_TIMEOUT;
@@ -768,7 +768,7 @@ namespace Halcyon.Framework.Communications.Clients
             //m_log.Info("[REST COMMS]: Waiting for a reply after DoCreateChildAgentCall");
             try
             {
-                HttpWebResponse webResponse = (HttpWebResponse)objectCreateRequest.GetResponse();
+                PooledResponse webResponse = objectCreateRequest.GetResponse();
                 if (webResponse == null)
                 {
                     m_log.Info("[REST COMMS]: Null reply on DoCreateObject2 post");
@@ -805,7 +805,7 @@ namespace Halcyon.Framework.Communications.Clients
             {
                 refused = IsRegionNotAtAddress(ex);   // the connection is made when the request is sent, so a refused one surfaces here
                 m_log.InfoFormat("[REST COMMS]: exception on reply of DoCreateObject2 {0} Sz {1}", ex, objectCreateRequest.ContentLength);
-                HttpWebResponse response = (HttpWebResponse)ex.Response;
+                PooledResponse response = (PooledResponse)ex.Response;
                 if (response != null)
                 {
                     if (response.StatusCode == HttpStatusCode.Forbidden)
@@ -838,7 +838,7 @@ namespace Halcyon.Framework.Communications.Clients
             ulong regionHandle = GetRegionHandle(region.RegionHandle);
             string uri = "http://" + region.ExternalHostName + ":" + region.HttpPort + "/object2/" + sogId + "/" + regionHandle.ToString() + "/";
 
-            HttpWebRequest request = GridKeyRequest.Create(uri, _gridSendKey);
+            PooledRequest request = GridKeyRequest.Create(uri, _gridSendKey);
             request.Method = "DELETE";
             request.Timeout = CREATE_OBJECT_TIMEOUT;
             request.ReadWriteTimeout = CREATE_OBJECT_TIMEOUT;
@@ -874,7 +874,7 @@ namespace Halcyon.Framework.Communications.Clients
             string uri = "http://" + region.ExternalHostName + ":" + region.HttpPort + "/region/" + region.RegionID + "/" + region.RegionHandle + "/UpdateEstateInfo/";
             //m_log.Debug("   >>> DoSendUpdateEstateInfoCall <<< " + uri);
 
-            HttpWebRequest sendUpdateEstateInfoRequest = GridKeyRequest.Create(uri, _gridSendKey);
+            PooledRequest sendUpdateEstateInfoRequest = GridKeyRequest.Create(uri, _gridSendKey);
             sendUpdateEstateInfoRequest.Method = "POST";
             sendUpdateEstateInfoRequest.ContentType = "application/json";
             sendUpdateEstateInfoRequest.Timeout = 10000;
@@ -901,7 +901,7 @@ namespace Halcyon.Framework.Communications.Clients
             { // send the Post
                 sendUpdateEstateInfoRequest.ContentLength = buffer.Length;   //Count bytes to send
                 os = sendUpdateEstateInfoRequest.GetRequestStream();
-                os.Write(buffer, 0, strBuffer.Length);         //Send it
+                os.Write(buffer, 0, buffer.Length);         //Send it
                 os.Close();
                 //m_log.InfoFormat("[REST COMMS]: Posted DoSendUpdateEstateInfoCall request to remote sim {0}", uri);
             }
