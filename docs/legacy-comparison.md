@@ -14,8 +14,8 @@ The last release of the old line, v0.9.45 (PhysX 3.2, the old Phlox, .NET Framew
 >   - a volume-detect pad that reports non-physical prims
 >   - an avatar push with no bound on speed
 > - **Every other physics difference comes from an ADR,** and most of the values the ADRs predicted were met.
-> - **The ADRs' readings of v0.9.45 from its constants were wrong in several places.** A box starts to slide at 38 to 45 degrees, not 31. A ball rolls without skidding. No speed limit applies. The amendment to [ADR physics/0007](physics/adr/0007-realistic-physics.md) has the corrected values.
-> - **No regression stands.** Of the three candidates, the later first update after an avatar's crossing was diagnosed (see "Diagnosed"): most of it comes from how it is measured. The other two are known differences, subject to change in a later revision (see "Known differences").
+> - **The ADRs' readings of v0.9.45 from its constants were wrong in several places.** A box starts to slide at 38 to 45 degrees, not 31. A ball rolls without skidding. No speed limit applies. Corrected in the amendment to [ADR physics/0007](physics/adr/0007-realistic-physics.md).
+> - **No regression stands.** Of the three candidates, the later first update after an avatar's crossing was diagnosed on 2026-12-05 (see "Diagnosed"): most of it comes from how it is measured. The other two were known differences accepted for 10.0: the vehicle's update rhythm is resolved in 10.1 and the car's tighter turn on the ground stays (see "Known differences").
 
 ## Method
 
@@ -82,8 +82,8 @@ Cells are medians. "Pop" is the largest jump between an update and the one predi
 | run | 20 clean / 20 clean | 0.31–0.42 / 0.20 | 7.68 → **-3.84** / 3.16 → 0 | 0.007–0.027 / 0.064–0.074 | 3.4–3.6 / 8.7 | improvement: v0.9.45 drops a run to a walk at the border |
 | jump | 20 clean / 20 clean | **1.71–1.84** / 0.15–0.17 | 7.68 → -3.84 / 3.15 → 0 | 0.016–0.035 / 0.064–0.068 | 1.2 / 3.2 | improvement and intended (the jump, ADR physics/0007 item 8) |
 | fly, fly boosted | 40 clean / 40 clean | 0.64–0.77 / 0.67–0.83 | 15.36 → 0 / 15.36 → 0 | 0.017–0.026 / 0.048–0.086 | the same | same; first update: how it is measured, see "Diagnosed" |
-| vehicle 5 and 10 m/s | 40 clean / 40 clean | 0.22–0.45 / 0.14–0.31 | → 0.01–0.06 / → 0.01–0.10 | 0–0.003 / 0.007–0.017 | **0.09 / 1.16–1.24** | gap: known difference 1 |
-| vehicle 20 and 40 m/s, 20 at 30° | 59 clean, 1 bounced back / 60 clean | 0.92–2.08 / 0.58–1.69 | → 0.06–0.28 / → 0.11–0.52 | 0–0.004 / 0–0.018 | **0.09–0.12 / 1.01–1.24** | pop improved; gap: known difference 1 |
+| vehicle 5 and 10 m/s | 40 clean / 40 clean | 0.22–0.45 / 0.14–0.31 | → 0.01–0.06 / → 0.01–0.10 | 0–0.003 / 0.007–0.017 | **0.09 / 1.16–1.24** | gap: known difference 1 (resolved in 10.1: the steady rhythm stays, hidden by extrapolation; the rule under it is fixed) |
+| vehicle 20 and 40 m/s, 20 at 30° | 59 clean, 1 bounced back / 60 clean | 0.92–2.08 / 0.58–1.69 | → 0.06–0.28 / → 0.11–0.52 | 0–0.004 / 0–0.018 | **0.09–0.12 / 1.01–1.24** | pop improved; gap: known difference 1 (resolved in 10.1) |
 | platform alone, seated, seated at 100 ms | 18 clean / 18 clean | 0.06–0.13 / 0.06–0.10 | | 0–0.09 / 0–0.09 | 0.09–0.11 / 0.06–0.09 | same |
 | platform, standing rider | 6 left behind / 4 left behind, 1 no updates, 1 clean | 0.06–0.07 / 0.14–0.17 | | | | same (a rider standing on a platform is left behind on both) |
 | targets: stops (walk and fly, open air, at the border, timed; 0, 50, 100 ms) | as current, except the walk stop timed to the crossing at 50 and 100 ms: v0.9.45 crossed, current stopped before the border | v0.9.45 higher | | | | same; the timed walk differs because the walk is slower |
@@ -124,7 +124,7 @@ Min / median / max over the six runs (three profiles, two repeats).
 | 5 cm ball at 50, 100, 200 m/s into a 0.1 m wall | never through | never through | same |
 | 1 m cube made physical half in the ground | accepted, rises to rest, peak 1.2 m/s | the same, 1.3 m/s | same |
 | car preset, motor 10 m/s straight, 10 s | 86.4 m, lateral 0.03 | 87.1 m, lateral 0.001 | same |
-| car preset, motor 8 m/s and turn 1 rad/s | circle 22.4 m (22.1–26.5), yaw 0.70 rad/s | 19.7 m (19.5–21.3), 0.81 rad/s | known difference 2 |
+| car preset, motor 8 m/s and turn 1 rad/s | circle 22.4 m (22.1–26.5), yaw 0.70 rad/s | 19.7 m (19.5–21.3), 0.81 rad/s; 10.1: 19.06 and 19.36 m, 0.83 and 0.81 rad/s | known difference 2 |
 | avatar walk / run, each side's own input | 3.89 / 7.78 m/s (asked 3.84 / 7.68) | 1.50 / 3.00 m/s (asked the same) | intended (item 8) |
 | avatar walk with the same raw target 3.84 | 3.89 | 3.84 | same |
 | jump, key tapped 0.1 s / held 0.5 s | apex 2.66 / 6.08 m | 0.46 / 0.46 m | intended (item 8; ADR physics/0007 amendment (d)) |
@@ -215,15 +215,20 @@ The figure runs from the moment the viewer's own dead reckoning puts the avatar 
 
 ## Known differences
 
-Two of the candidate regressions are accepted for 10.0 as they are. Both are documented and subject to change in a later revision.
+Two candidate regressions were accepted for 10.0 as they were. **The first is resolved in 10.1 and the second stays** (handoff brief 123, item A7): the figures of 10.0 are kept below as the record, with what 10.1 measures.
 
-1. **A vehicle's steady updates are about 1.2 s apart, against the 1 s rhythm [crossings.md](crossings.md) describes.**
-   - **The measurements:**
+1. **A vehicle's steady updates are about 1.2 s apart, against the 1 s rhythm [crossings.md](crossings.md) describes. Resolved in 10.1: the steady rhythm stays about once a second on purpose, and what mattered was the rule underneath it.**
+   - **The measurements (10.0):**
      - Over all FastVehicle and SlowVehicle crossings, the longest gap in the window is 1.01 to 1.24 s on current (median about 1.2), and 0.09 to 0.12 s on v0.9.45, which sends a moving vehicle about ten updates a second.
      - The guard's limits (1.5 times 0.997 s plus a floor) are not crossed, and the pop is smaller on current.
-2. **The car preset turns tighter on Jolt.** With the same `VehicleDynamics` table and motors, the circle is 19.7 m (19.5–21.3) against 22.4 m (22.1–26.5), and the yaw rate is 15% higher. The straight run agrees within 1%.
+   - **The cause.** The once-a-second tick is the persistence tick (`frameNum % 64`, `JoltPrim.SyncWithPhysics`), and it is all a steady vehicle is sent. The region does not throttle (`SceneObjectPart.ScheduleTerseUpdate` to the terse queue, 10 blocks to a packet). Everything else came from one rule: a physical body was sent when its acceleration, measured from the wall clock's step, moved by more than 3% of its speed. That rule is noisy where a vehicle goes on steadily and blind where a fast one bends gently.
+   - **How far a viewer's extrapolation hides it** (the engine in process with a model of a viewer: it holds the last update and moves the body on by its velocity, 15 ms steps on the wall clock, load 1 to 4, one run each; `JoltPrimTests.VehicleUpdates`): a steady straight sled (10 m/s) was 0.002 m off at 1.7 updates a second, so the steady gap is hidden; a sled at 40 m/s turning at 0.1 rad/s was **1.78 m off at 1.9 updates a second** (its velocity changes by 0.7% a step); a car circling at a steady rate was sent 38.6 times a second, one pulling away 68, a sled gaining speed slowly 40.
+   - **What 10.1 does.** A vehicle is sent when a viewer's straight-line extrapolation of the last update would be 0.1 m or 0.02 rad from it, at most every fourth step (16 a second) and at least once a second; the rest is as it was. The same scenarios: steady straight 1.17 updates a second and 0.002 m; the 40 m/s gentle turn 5.3 a second and at most 0.094 m; the 10 m/s turn at 0.3 rad/s 4.3 a second and 0.092 m (0.169 m before); the steady circle 5.4 a second; pulling away 4.3; gaining speed slowly 1.6, none more than 0.1 m. Per vehicle and viewer about 50 bytes an update: 60 bytes a second steady, 800 at the cap (10 updates a second, as v0.9.45, would be 500). The crossing guards are as they were: the steady gap at the border is 0.51 to 0.99 s, pops 0.09 to 1.41 m (load 2 to 12, 3 crossings each way per cell, [crossings.md](crossings.md)).
+2. **The car preset turns tighter on Jolt. Still a known difference in 10.1.** With the same `VehicleDynamics` table and motors, the circle is 19.06 to 19.36 m (the two ways the rig drives it; 19.7 m, 19.5–21.3, in the 2026-12-04 run) against 22.4 m (22.1–26.5) on v0.9.45, and the yaw rate is 15% higher (0.81 to 0.83 rad/s against 0.70). The straight run agrees within 1% (86.55 m against 86.4).
    - ADR physics/0007 exempts vehicles from the air model and keeps their limits, so a difference in handling is not decided anywhere.
-   - It comes from the engine (contact and friction against the terrain), not from the vehicle code.
+   - **The cause is the engine's contact and friction against the terrain**, not the vehicle code, and it was verified in 10.1 (handoff brief 123, item A7): the same car with no friction at all turns at 0.95 rad/s, with the pair table's coefficient (ADR physics/0007 item 2) at 0.83, and the coefficient that would give 0.9.45's circle shortens the straight run by 1.4%. So Jolt's contact friction resists a turn about the vertical less than PhysX's did, and no coefficient of the pair table mends it without spoiling the straight run.
+   - **It is left as it is.** A turning resistance that made up for it (a fitted factor of 2 on the friction's torque) was built and measured (22.8 and 23.7 m, 0.69 and 0.66 rad/s, inside 0.9.45's spread) and removed again by the owner's decision: no magic factor in the physics. More realistic vehicle physics are planned, and the car's turn on the ground is one of the points they are to settle.
+   - It is pinned at today's figures by `JoltPrimTests.TheCarsCircleOnTheTerrainIsTighterThanTheLastReleasesAndIsRecordedAsSuch` and `BaselineCarCircle`, so that a change that moves it is seen.
 
 ## Open on Halcyon 10, not regressions
 

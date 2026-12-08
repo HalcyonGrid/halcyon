@@ -1573,7 +1573,7 @@ namespace Halcyon.Physics
                     }
                 }
 
-                if (velChanged != VelocityStatus.NoChange)
+                if (WantsATerseUpdate(velChanged, isSleeping, timeStep))
                 {
                     //Console.Out.WriteLine("Pos {0}, Rot {1}, Vel {2}", posChanged, rotChanged, velChanged);
                     RequestPhysicsTerseUpdate();

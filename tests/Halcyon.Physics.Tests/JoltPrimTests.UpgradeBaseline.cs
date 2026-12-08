@@ -49,9 +49,10 @@ namespace Halcyon.Physics.Tests
         }
 
         /// <summary>A car as the vehicle tests make one: a 3 x 1.5 x 0.5 m box on the ground facing +x, with the Car preset.</summary>
-        private JoltPrim MakeTheCar()
+        private JoltPrim MakeTheCar(Material material = null)
         {
-            JoltPrim car = AddBox(new Vector3(100f, 100f, Ground + 0.25f), new Vector3(3f, 1.5f, 0.5f), JoltScene.AddPrimShapeFlags.Physical);
+            m_frame = 1;   // the vehicle's ground ray is cast on frame numbers, so where the fixture's counter stands (it runs on from test to test) moved the circle by a thousandth
+            JoltPrim car = AddBox(new Vector3(100f, 100f, Ground + 0.25f), new Vector3(3f, 1.5f, 0.5f), JoltScene.AddPrimShapeFlags.Physical, material);
             Seconds(0.5f);
             car.SetVehicleType(VehicleType.Car);
             WaitFor(car);
@@ -93,59 +94,11 @@ namespace Halcyon.Physics.Tests
         [Test]
         public void BaselineCarCircle([Values(1, 2)] int mode)
         {
-            JoltPrim car = MakeTheCar();
-            car.SetVehicleVectorParam(VectorParams.VehicleLinearMotorDirection, new Vector3(8f, 0f, 0f));
-            if (mode == 1) car.SetVehicleVectorParam(VectorParams.VehicleAngularMotorDecayTimescale, new Vector3(120f, 120f, 120f));
-            car.SetVehicleVectorParam(VectorParams.VehicleAngularMotorDirection, new Vector3(0f, 0f, 1f));
-            WaitFor(car);
-
-            for (int i = 0; i < (int)(4f / JoltScene.TIMESTEP_IN_SECONDS); i++)   // into the circle
-            {
-                if (mode == 2 && i % 7 == 0) car.SetVehicleVectorParam(VectorParams.VehicleAngularMotorDirection, new Vector3(0f, 0f, 1f));
-                Step(1);
-            }
-
-            List<Vector3> path = new List<Vector3>();
-            List<double> headings = new List<double>();
-            List<float> speeds = new List<float>();
-            for (int i = 0; i < (int)(10f / JoltScene.TIMESTEP_IN_SECONDS); i++)
-            {
-                if (mode == 2 && i % 7 == 0) car.SetVehicleVectorParam(VectorParams.VehicleAngularMotorDirection, new Vector3(0f, 0f, 1f));
-                Step(1);
-                Vector3 p = Vector3.Zero, v = Vector3.Zero;
-                Quaternion r = Quaternion.Identity;
-                RunSync(scene => { p = car.Position; r = car.Rotation; v = car.BodyLinearVelocity; });
-                path.Add(p);
-                headings.Add(YawOf(r));
-                speeds.Add(new Vector3(v.X, v.Y, 0f).Length());
-            }
-
-            // The yaw rate: the heading's total change, unwrapped, over the window.
-            double turned = 0.0;
-            for (int i = 1; i < headings.Count; i++)
-            {
-                double d = headings[i] - headings[i - 1];
-                while (d > Math.PI) d -= 2 * Math.PI;
-                while (d < -Math.PI) d += 2 * Math.PI;
-                turned += d;
-            }
-
-            double window = (path.Count - 1) * JoltScene.TIMESTEP_IN_SECONDS;
-            double yawRate = turned / window;
-
-            // Kasa's algebraic circle fit: x^2 + y^2 + D x + E y + F = 0, so the centre is (-D/2, -E/2) and the radius sqrt(D^2/4 + E^2/4 - F).
-            double mx = path.Average(p => (double)p.X), my = path.Average(p => (double)p.Y);
-            double suu = 0, suv = 0, svv = 0, suuu = 0, svvv = 0, suvv = 0, svuu = 0;
-            foreach (Vector3 p in path)
-            {
-                double u = p.X - mx, v = p.Y - my;
-                suu += u * u; suv += u * v; svv += v * v; suuu += u * u * u; svvv += v * v * v; suvv += u * v * v; svuu += v * u * u;
-            }
-
-            double det = suu * svv - suv * suv;
-            double uc = (0.5 * (suuu + suvv) * svv - 0.5 * (svvv + svuu) * suv) / det;
-            double vc = (0.5 * (svvv + svuu) * suu - 0.5 * (suuu + suvv) * suv) / det;
-            double radius = Math.Sqrt(uc * uc + vc * vc + (suu + svv) / path.Count);
+            CarCircle circle = MeasureTheCarCircle(mode);
+            double yawRate = circle.YawRate, turned = circle.HeadingTurned;
+            List<Vector3> path = circle.Path;
+            List<float> speeds = circle.Speeds;
+            double radius = circle.Diameter / 2;
 
             Report("car-circle-" + mode, "yaw_rate_rad_s", yawRate, 0.005);
             Report("car-circle-" + mode, "diameter_m", 2 * radius, 0.2);
@@ -505,20 +458,20 @@ namespace Halcyon.Physics.Tests
             ["avatar-walk|x_at_3s_m"] = 10.479072570800781,
             ["avatar-walk|x_at_6s_m"] = 21.998695373535156,
             ["avatar-walk|z_m"] = 20.780010223388672,
-            ["car-circle-1|diameter_m"] = 19.040882136240683,
-            ["car-circle-1|heading_turned_rad"] = 8.246977253214473,
-            ["car-circle-1|speed_mps_mean"] = 7.827035903930664,
-            ["car-circle-1|x_extent_m"] = 19.095352172851562,
-            ["car-circle-1|yaw_rate_rad_s"] = 0.8267646843401524,
-            ["car-circle-1|y_extent_m"] = 19.217979431152344,
-            ["car-circle-1|z_mean_m"] = 20.248355865478516,
-            ["car-circle-2|diameter_m"] = 19.384681604049455,
-            ["car-circle-2|heading_turned_rad"] = 8.108620100683632,
-            ["car-circle-2|speed_mps_mean"] = 7.8267693519592285,
-            ["car-circle-2|x_extent_m"] = 19.519432067871094,
-            ["car-circle-2|yaw_rate_rad_s"] = 0.8128942923133311,
-            ["car-circle-2|y_extent_m"] = 19.607872009277344,
-            ["car-circle-2|z_mean_m"] = 20.248291015625,
+            ["car-circle-1|diameter_m"] = 19.059461391379728,
+            ["car-circle-1|heading_turned_rad"] = 8.248709144493713,
+            ["car-circle-1|speed_mps_mean"] = 7.827102184295654,
+            ["car-circle-1|x_extent_m"] = 19.146690368652344,
+            ["car-circle-1|yaw_rate_rad_s"] = 0.8269383075360008,
+            ["car-circle-1|y_extent_m"] = 19.234527587890625,
+            ["car-circle-1|z_mean_m"] = 20.248313903808594,
+            ["car-circle-2|diameter_m"] = 19.355742096060226,
+            ["car-circle-2|heading_turned_rad"] = 8.11869491966999,
+            ["car-circle-2|speed_mps_mean"] = 7.827072620391846,
+            ["car-circle-2|x_extent_m"] = 19.436843872070312,
+            ["car-circle-2|yaw_rate_rad_s"] = 0.8139042992871945,
+            ["car-circle-2|y_extent_m"] = 19.559158325195312,
+            ["car-circle-2|z_mean_m"] = 20.24822998046875,
             ["car-straight|distance_10s_m"] = 86.55355834960938,
             ["car-straight|lateral_m"] = 0.00038909912109375,
             ["car-straight|speed_mps"] = 9.811026573181152,

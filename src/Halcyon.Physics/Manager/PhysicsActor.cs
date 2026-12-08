@@ -152,8 +152,15 @@ namespace Halcyon.Physics.Manager
         /// </summary>
         public abstract void AddForceSync(Vector3 Force, Vector3 forceOffset, ForceType type);
 
+        /// <summary>Called as a terse update is requested, before the event is raised: a body that wants to know what it asked to have sent (the state a viewer will extrapolate from) overrides it.</summary>
+        protected virtual void NoteTerseUpdateRequested()
+        {
+        }
+
         public void RequestPhysicsTerseUpdate()
         {
+            NoteTerseUpdateRequested();
+
             // Make a temporary copy of the event to avoid possibility of
             // a race condition if the last subscriber unsubscribes
             // immediately after the null check and before the event is raised.
