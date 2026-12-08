@@ -2767,8 +2767,6 @@ namespace Halcyon.Region.Framework.Scenes
                 {
                     if (!sp.IsChildAgent)
                         sp.StandUp(fromCrossing, false);
-                    else
-                        sp.LeaveTheSeatOfAnObjectThatIsGoing();   // a rider whose crossing was accepted and whose viewer is on its way: the vehicle is going, and so is what the acceptance registered (no body, no seat, no controls), and the arrival stands
                 });
             }
 
@@ -3706,6 +3704,10 @@ namespace Halcyon.Region.Framework.Scenes
                 return;
             }
 
+            // A held avatar has no viewer to teleport yet: it is sent home when its viewer has taken it over (the review of A8 stage 1).
+            if (target.DeferTeleportHome())
+                return;
+
             UserProfileData UserProfile = CommsManager.UserService.GetUserProfile(agentId);
             if (UserProfile != null)
             {
@@ -3962,9 +3964,20 @@ namespace Halcyon.Region.Framework.Scenes
             ScenePresence avatar = GetScenePresence(agentID);
             if (avatar != null)
             {
+                switch (avatar.ClaimRemoval())
+                {
+                    case ScenePresence.RemovalClaim.KeepHeld:
+                        // The viewer's parked circuit closed (LLClientView.CloseWorker, an ack time-out): the held avatar does not belong to it. It stays until its time, a log-off from the grid or a kick, which end its
+                        // session and come back here (ADR 0048 point 6).
+                        return;
+                    case ScenePresence.RemovalClaim.AlreadyRemoving:
+                        // Another removal of this presence has begun (the parked circuit's own close while the session's end removes it): one end, one count.
+                        return;
+                }
+            }
+            if (avatar != null)
+            {
                 isChildAgent = avatar.IsChildAgent;
-                if (isChildAgent)
-                    avatar.UndoSeatedArrival();   // a rider put on its seat at the acceptance of its crossing was never announced: it goes silently
                 avatar.StandUp(false, true);
             }
 
@@ -3974,11 +3987,12 @@ namespace Halcyon.Region.Framework.Scenes
                     "[SCENE]: Removing {0} agent {1} from region {2}",
                     (isChildAgent ? "child" : "root"), agentID, RegionInfo.RegionName);
 
-                m_sceneGraph.removeUserCount(!isChildAgent);
+                if (avatar != null)
+                    m_sceneGraph.removeUserCount(!isChildAgent);   // a second removal of the same agent (the parked circuit of a held avatar closing after its session ended) finds no presence and counts nothing again
 
                 if ((avatar != null) && (!avatar.IsBot))
                 {
-                    if (!avatar.IsChildAgent)
+                    if (RemovalLogsOff(avatar))
                     {
                         m_sceneGridService.LogOffUser(agentID, RegionInfo.RegionID, RegionInfo.RegionHandle, avatar.AbsolutePosition, avatar.Lookat);
                     }
@@ -4823,16 +4837,19 @@ namespace Halcyon.Region.Framework.Scenes
                 // Region Secret is used here in case a new sessionid overwrites an old one on the user server.
                 // Will update the user server in a few revisions to use it.
 
-                if (RegionSecret == loggingOffUser.ControllingClient.SecureSessionId || (parsedsecret && RegionSecret == localRegionSecret))
+                // The client is read once (the review of A8 stage 1): a held avatar's stand-in ends the session at the kick, so no takeover comes in the second below, and a stand-in the viewer took over just
+                // before passes the kick and the close on to that viewer, the avatar's client when they are sent.
+                IClientAPI client = loggingOffUser.ControllingClient;
+                if (client == null)
                 {
-                    if (loggingOffUser.ControllingClient != null)   // may have been cleaned up
-                    {
-                        loggingOffUser.ControllingClient.Kick(message);
-                        // Give them a second to receive the message!
-                        Thread.Sleep(1000);
-                        if (loggingOffUser.ControllingClient != null)   // may have been cleaned up
-                            loggingOffUser.ControllingClient.Close();
-                    }
+                    // already cleaned up
+                }
+                else if (RegionSecret == client.SecureSessionId || (parsedsecret && RegionSecret == localRegionSecret))
+                {
+                    client.Kick(message);
+                    // Give them a second to receive the message!
+                    Thread.Sleep(1000);
+                    client.Close();
                 }
                 else
                 {
@@ -4903,6 +4920,7 @@ namespace Halcyon.Region.Framework.Scenes
         {
             int childAgentDataUpdateStart = Environment.TickCount;
             string reason = "error";
+            bool heldSlotReserved = false;
 
             try
             {
@@ -4918,6 +4936,11 @@ namespace Halcyon.Region.Framework.Scenes
 
                 if (!SP.IsChildAgent)
                 {
+                    if (SP.IsHeld && TakeRetryOfHeldRide(SP, data))
+                    {
+                        reason = "held ride retried";
+                        return ChildAgentUpdate2Response.Ok;
+                    }
                     // Just ignore it (but no error)
                     reason = "authorized";
                     return ChildAgentUpdate2Response.Ok;
@@ -4932,6 +4955,18 @@ namespace Halcyon.Region.Framework.Scenes
                     reason = "cancelled";
                     StatsReporter?.Measurements.ProvisionalCounted(ProvisionalOutcome.RefusedAfterCancel);
                     return ChildAgentUpdate2Response.AccessDenied;
+                }
+                if (isRide && GetSceneObjectPart(data.SatOnPrim) != null)
+                {
+                    // A region that holds the most held avatars it may refuses one more ride, before anything is recorded or changed: the region left bounces it (ADR 0048 point 2). The slot is taken here, in one
+                    // step with the count, and given to the presence when it is held; any other end of this update gives it back (the finally below).
+                    if (!TryReserveHeldSlot())
+                    {
+                        reason = "held cap";
+                        StatsReporter?.Measurements.ProvisionalCounted(ProvisionalOutcome.OverCap);
+                        return ChildAgentUpdate2Response.AccessDenied;
+                    }
+                    heldSlotReserved = true;
                 }
                 if (mayRunProvisionally)
                 {
@@ -4991,10 +5026,6 @@ namespace Halcyon.Region.Framework.Scenes
                     SP.CancelProvisionalRoot(ProvisionalOutcome.Cancelled);
                     SP.StopWatchingArrival();
                 }
-                // The same for the seat an earlier ride's acceptance put the rider on: only a ride's own update (a retry included) keeps it, and decides it again below.
-                if ((data.LocomotionFlags & (AgentLocomotionFlags.Crossing | AgentLocomotionFlags.Teleport)) != 0 && !(isRide && data.AuthorityEpochTaken))
-                    SP.UndoSeatedArrival();
-
                 SP.ChildAgentDataUpdate2(data);
 
                 if ((data.LocomotionFlags & AgentLocomotionFlags.Crossing) != 0)
@@ -5022,13 +5053,13 @@ namespace Halcyon.Region.Framework.Scenes
                     else
                         SP.StopWatchingArrival();
 
-                    // A rider of a vehicle that is already here (the object crossed first) is put on its seat now and the object's scripts are told, so that the controls the region left forwards reach the one that took
-                    // them as control events through the window (ADR 0045 point 5, handoff brief 63c-4). Only for the crossing whose epoch was acknowledged, which the region left cancels and asks about: after that
-                    // answer a crossing that is not acknowledged is the 10.0.x crossing, and nothing would undo this. The rider stays a child; the time-out, a cancel or a replacement undoes it.
-                    if (!(data.AuthorityEpochTaken && data.SatOnGroup != UUID.Zero && SP.BeginSeatedArrival(data.AuthorityEpoch, data.AuthorityChain, data.RegionHandle)))
-                        SP.UndoSeatedArrival();
-
                     SP.CrossingAcceptedAt = System.Diagnostics.Stopwatch.GetTimestamp();
+
+                    // A rider of a vehicle that is already here (the object crossed first) is held from now (ADR 0048 point 3): a root of this region, seated and shown to the other viewers, with the region's stand-in as its
+                    // client and the viewer's circuit parked until the viewer takes it over; the object's scripts are told, so that the controls the region left forwards reach the one that took them. Only for the
+                    // crossing whose epoch was acknowledged, which the region left cancels and asks about: a crossing that is not acknowledged is the 10.0.x crossing, and the root does it all at the viewer's arrival.
+                    if (data.AuthorityEpochTaken && data.SatOnGroup != UUID.Zero && heldSlotReserved && SP.BeginHeld(data.AuthorityEpoch, data.AuthorityChain, data.RegionHandle, slotReserved: true))
+                        heldSlotReserved = false;   // the presence owns the slot now
                     CrossingTimer.RecordPhase(StatsReporter?.Measurements, data.SatOnGroup == UUID.Zero ? CrossingKind.Avatar : CrossingKind.AvatarSeated,
                         data.AgentID, CrossingPhase.Receive, TimeSpan.FromMilliseconds(Environment.TickCount - childAgentDataUpdateStart));
                 }
@@ -5041,8 +5072,32 @@ namespace Halcyon.Region.Framework.Scenes
             }
             finally
             {
+                if (heldSlotReserved)
+                    ReleaseHeldSlot();
                 m_log.DebugFormat("[SCENE]: IncomingChildAgentDataUpdate {0} ms: {1}", Environment.TickCount - childAgentDataUpdateStart, reason);
             }
+        }
+
+        /// <summary>
+        /// The update of a ride whose avatar is held here, tried again by the region left with a higher epoch (its first answer was lost): the epoch is taken and acknowledged and the forwarding window opened for it,
+        /// the hold is kept as it is, with its first deadline (ADR 0048 point 6), and the release is sent again. Nothing of the update is applied: the held avatar is the ride's. Returns false when the update is not a
+        /// retry of the held ride (another sender, chain or seat, not a crossing, a stale epoch), which is then ignored as any update of a root is.
+        /// </summary>
+        private bool TakeRetryOfHeldRide(ScenePresence SP, AgentData data)
+        {
+            if ((data.LocomotionFlags & AgentLocomotionFlags.Crossing) == 0 || data.AuthorityEpoch == 0 || data.SatOnGroup == UUID.Zero || data.AuthorityChain != SP.Authority.Chain
+                || SP.Authority.Read(out ulong sender) >= data.AuthorityEpoch || sender != data.RegionHandle || !SP.IsRetryOfHeld(data.AuthorityChain, data.RegionHandle, data.SatOnPrim))
+                return false;
+            if (SP.Authority.TryAccept(data.AuthorityEpoch, data.AuthorityChain, data.RegionHandle) != EpochDecision.Accepted || !SP.RenewHeld(data.AuthorityEpoch, data.AuthorityChain, data.RegionHandle, data.SatOnPrim))
+                return false;
+
+            // Acknowledged even when no window can open: the avatar is a root here, and a region left that was not told it took would roll back as 10.0.x did (two roots).
+            data.AuthorityEpochTaken = true;
+            SP.OpenIncomingControlsWindow(data.AuthorityEpoch);
+            SP.ExpectRelease(data.RegionHandle, data.CallbackURI);
+            Util.FireAndForget((o) => SP.ConfirmHandoff(false));
+            m_log.InfoFormat("[CROSSING]: {0} held ride tried again by region {1} (epoch {2}): the hold is kept", data.AgentID, data.RegionHandle, data.AuthorityEpoch);
+            return true;
         }
 
         /// <summary>
@@ -5449,9 +5504,10 @@ namespace Halcyon.Region.Framework.Scenes
         public void RequestTeleportToLocation(ScenePresence avatar, ulong regionHandle, Vector3 position,
                                                       Vector3 lookAt, LibreMetaverse.TeleportFlags teleportFlags)
         {
-            if (avatar.IsInTransit || avatar.IsChildAgent)
+            if (avatar.IsInTransit || avatar.IsChildAgent || avatar.IsHeld)
             {
-                m_log.DebugFormat("[SCENE COMMUNICATION SERVICE]: RequestTeleportToLocation cannot teleport {0} [{1}], not in region.", avatar.Name, avatar.UUID);
+                // A held avatar has no viewer here to send the teleport to (ADR 0048 point 2): a script's or a god's teleport of it is refused, as for a child.
+                m_log.DebugFormat("[SCENE COMMUNICATION SERVICE]: RequestTeleportToLocation cannot teleport {0} [{1}], not in region or held.", avatar.Name, avatar.UUID);
                 return;
             }
             if (!Permissions.CanTeleport(avatar.UUID))
@@ -6092,6 +6148,73 @@ namespace Halcyon.Region.Framework.Scenes
             m_sceneGraph.ForEachClient(action);
         }
 
+        /// <summary>
+        /// Every viewer circuit the region keeps: each presence's client and the parked client of a held avatar (ADR 0048 point 3). The UDP server's outgoing loop goes over these, so that a parked circuit still gets its
+        /// acknowledgements, resends and pings and stays open; <see cref="ForEachClient"/> is the presences' own clients, for what is sent to "the avatar's client".
+        /// </summary>
+        public void ForEachClientCircuit(Action<IClientAPI> action)
+        {
+            m_sceneGraph.ForEachClientCircuit(action);
+        }
+
+        /// <summary>How many held avatars the region has room taken for (ADR 0048 point 2: at most <see cref="HeldRules.PerRegion"/>).</summary>
+        internal int HeldSlotsInUse
+        {
+            get { return Volatile.Read(ref m_heldSlots); }
+        }
+
+        private int m_heldSlots;
+
+        /// <summary>Takes one of the region's held slots, or returns false when all <see cref="HeldRules.PerRegion"/> are taken: the count and the taking are one step, so two rides at once cannot both take the last.</summary>
+        internal bool TryReserveHeldSlot()
+        {
+            if (Interlocked.Increment(ref m_heldSlots) <= HeldRules.PerRegion)
+                return true;
+            Interlocked.Decrement(ref m_heldSlots);
+            return false;
+        }
+
+        /// <summary>Gives back a slot <see cref="TryReserveHeldSlot"/> took.</summary>
+        internal void ReleaseHeldSlot()
+        {
+            Interlocked.Decrement(ref m_heldSlots);
+        }
+
+        /// <summary>
+        /// Whether a held avatar may arrive (its viewer's takeover): a resident banned from the estate or blacklisted while it was held does not arrive inside the estate (the review of A8 stage 1). The other checks of
+        /// an entry (the region's limits) were made at the acceptance, which counted the held avatar already.
+        /// </summary>
+        internal bool HeldMayArrive(UUID agentId, out string reason)
+        {
+            reason = null;
+            if (!m_strictAccessControl)
+                return true;
+            try
+            {
+                if (Permissions.IsGod(agentId))
+                    return true;
+            }
+            catch (UserProfileException)
+            {
+                // the checks below need no profile
+            }
+            if (IsBlacklistedUser(agentId) || m_regInfo.EstateSettings.IsBanned(agentId))
+            {
+                reason = String.Format("You are banned from the region '{0}', so your viewer could not arrive there. Please log in to a different region.", RegionInfo.RegionName);
+                return false;
+            }
+            return true;
+        }
+
+        /// <summary>
+        /// Whether removing this presence ends its session at the user server (<c>logout_of_simulator</c>): a root with its viewer. Not a held avatar, whose session ends through ADR 0048 point 6, nor a child or a
+        /// bot. <c>logout_of_simulator</c> has no session check, so a held avatar's removal calling it would mark a newer session offline.
+        /// </summary>
+        internal static bool RemovalLogsOff(ScenePresence avatar)
+        {
+            return avatar != null && !avatar.IsBot && !avatar.IsChildAgent && !avatar.IsHeld;
+        }
+
         public override bool TryGetClient(UUID avatarID, out IClientAPI client)
         {
             Connection.AvatarConnection conn = m_connectionManager.GetConnection(avatarID);
@@ -6169,6 +6292,22 @@ namespace Halcyon.Region.Framework.Scenes
             inv.SetRootAgentScene(agentID, this);
 
             EventManager.TriggerSetRootAgentScene(agentID, this);
+        }
+
+        /// <summary>
+        /// This region still holds <paramref name="agentID"/> as its root after cancelling or rolling back a crossing out of it: the agent's location is stated again (<see cref="EventManager.OnRestateRootAgentScene"/>),
+        /// because the region entered reported the agent there if it held it as a rider (ADR 0048). Nothing else does it: the region left may never have been made a child.
+        /// </summary>
+        public void RestateRootAgentScene(UUID agentID)
+        {
+            RequestModuleInterface<IInventoryTransferModule>()?.SetRootAgentScene(agentID, this);
+            EventManager.TriggerRestateRootAgentScene(agentID, this);
+        }
+
+        /// <summary>This region no longer holds <paramref name="agentID"/> as its root and announces nothing (a held rider's hold undone): what recorded its location here forgets it.</summary>
+        public void ForgetRootAgentScene(UUID agentID)
+        {
+            EventManager.TriggerForgetRootAgentScene(agentID, this);
         }
 
         public bool NeedSceneCacheClear(UUID agentID)

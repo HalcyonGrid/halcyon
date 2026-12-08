@@ -3849,13 +3849,6 @@ namespace Halcyon.Region.Framework.Scenes
                 ParentGroup.AddSeatedAvatar(this.UUID, sp, sendEvent);    // event sent if needed
         }
 
-        /// <summary>A rider put on this seat before its viewer arrived has taken the local id of a root: the part and the group find it by the new one.</summary>
-        internal void RenumberSeatedAvatar(ScenePresence sp, uint oldLocalId)
-        {
-            m_seatedAvatars.ChangeLocalId(sp, oldLocalId);
-            ParentGroup?.RenumberSeatedAvatar(sp, oldLocalId);
-        }
-
         public void RemoveSeatedAvatar(ScenePresence sp, bool sendEvent)
         {
             if (ParentGroup != null)

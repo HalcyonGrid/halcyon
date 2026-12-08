@@ -396,7 +396,7 @@ namespace Halcyon.Region.Framework.AvatarTransit.SendStates
                 _restoreAllowed = false;
         }
 
-        /// <summary>The rollback that cancels the crossing at the region entered. The call is bounded (<see cref="Halcyon.Framework.Communications.Clients.RegionClient.CONTROLS_TIMEOUT"/>) and a failure of it is the region entered's time-out to deal with.</summary>
+        /// <summary>The rollback that cancels the crossing at the region entered, then states the avatar's location here again. The call is bounded (<see cref="Halcyon.Framework.Communications.Clients.RegionClient.CONTROLS_TIMEOUT"/>) and a failure of it is the region entered's time-out to deal with.</summary>
         private void CancelAtDestination()
         {
             if (!_restoreAllowed)
@@ -411,6 +411,10 @@ namespace Halcyon.Region.Framework.AvatarTransit.SendStates
             {
                 _log.WarnFormat("[CROSSING]: cancel of the crossing of {0} failed: {1}", _avatar.ScenePresence.UUID, e.Message);
             }
+
+            // This region keeps the avatar. The region entered reported the avatar there if it held it as a rider (ADR 0048), and undoing the hold reports nothing; nor does this region if it never made the avatar
+            // a child (an answer that was lost): it says the avatar is here again, after the cancel, so that instant messages and a new login's log-off reach this region.
+            scene.RestateRootAgentScene(_avatar.ScenePresence.UUID);
         }
 
         /// <summary>

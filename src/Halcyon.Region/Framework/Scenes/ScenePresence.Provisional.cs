@@ -26,7 +26,7 @@ namespace Halcyon.Region.Framework.Scenes
             public CrossingKind Kind;
         }
 
-        /// <summary>An acknowledged crossing that runs no avatar here (seated, a bot): what the time-out of the viewer's arrival needs of it.</summary>
+        /// <summary>An acknowledged crossing that runs no avatar here and is not held (a bot, a ride whose seat is not here): what the time-out of the viewer's arrival needs of it.</summary>
         private sealed class ArrivalWatch
         {
             public uint Epoch;
@@ -53,10 +53,10 @@ namespace Halcyon.Region.Framework.Scenes
         /// <summary>The clock (milliseconds) the time-out and the life of a recorded cancel are read from; tests set one.</summary>
         internal Func<long> ProvisionalClock = () => Environment.TickCount64;
 
-        /// <summary>Whether damage can hurt this avatar: not while it is provisional (no viewer is attached to tell of a death), whatever an earlier parcel left in <see cref="Invulnerable"/>.</summary>
+        /// <summary>Whether damage can hurt this avatar: not while it is provisional or held (no viewer is attached to tell of a death: ADR 0045 point 2, ADR 0048 point 2), whatever an earlier parcel left in <see cref="Invulnerable"/>.</summary>
         internal bool CanBeDamaged
         {
-            get { return !m_invulnerable && !IsProvisionalRoot; }
+            get { return !m_invulnerable && !IsProvisionalRoot && !IsHeld; }
         }
 
         /// <summary>Whether the region simulates this avatar before its viewer arrived: a child presence with a character, run for a crossing it accepted.</summary>
@@ -265,7 +265,7 @@ namespace Halcyon.Region.Framework.Scenes
         /// <summary>
         /// The region left cancels the crossing of <paramref name="epoch"/> of <paramref name="chain"/>, which it sent as <paramref name="sender"/> (ADR 0045 point 6). A provisional avatar of that crossing is removed;
         /// when the update has not arrived (this region holds no such crossing) the cancel is recorded, so that it is refused when it does; anything else (the viewer has arrived, another epoch) is left alone.
-        /// A cancel never makes a root a child.
+        /// The one root a cancel makes a child is a held rider of that crossing, whose viewer has not arrived (<see cref="UndoHeld"/>, ADR 0048 point 3): a root its viewer has taken over stays one.
         /// </summary>
         internal CrossingAnswer CancelCrossing(ulong sender, ulong chain, uint epoch)
         {
@@ -278,6 +278,8 @@ namespace Halcyon.Region.Framework.Scenes
                     return CrossingAnswer.Refused;   // another region than the crossing's sender
                 if (CancelProvisionalRoot(ProvisionalOutcome.Cancelled))
                     return CrossingAnswer.Removed;
+                if (UndoHeld(chain, epoch, sender))
+                    return CrossingAnswer.Removed;   // a held rider: the hold is undone and the presence is a child again (ADR 0048 point 3)
                 // The update was taken and nothing is running for it: the viewer has arrived (a root stays one), or the avatar is seated or already cancelled. A child is told it is not this region's any more.
                 bool wasChild;
                 lock (m_posInfo)
@@ -289,8 +291,6 @@ namespace Halcyon.Region.Framework.Scenes
                         m_arrivalWatch = null;   // the cancel is the tombstone the time-out would have written
                     }
                 }
-                if (wasChild)
-                    UndoSeatedArrival();   // a rider put on its seat at the acceptance leaves it, and its scripts let go of its controls
                 return CrossingAnswer.Nothing;
             }
 
@@ -363,7 +363,6 @@ namespace Halcyon.Region.Framework.Scenes
                 RecordCancelled(watch.Chain, watch.Epoch, watch.Sender);
             }
 
-            UndoSeatedArrival();   // a rider put on its seat at the acceptance leaves it, and its scripts let go of its controls
             m_scene.StatsReporter?.Measurements.ProvisionalCounted(ProvisionalOutcome.TimedOut);
             m_log.InfoFormat("[CROSSING]: {0} crossing from region {1} (epoch {2}) timed out: no CompleteAgentMovement came", UUID, watch.Sender, watch.Epoch);
         }

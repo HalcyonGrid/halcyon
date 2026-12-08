@@ -200,8 +200,8 @@ namespace Halcyon.Region.CoreModules.ServiceConnectors.Interregion
             {
                 if (s.RegionInfo.RegionHandle == regionHandle)
                 {
-                    //m_log.Debug("[LOCAL COMMS]: Found region to SendCloseAgent");
-                    return s.IncomingCloseAgent(id);
+                    // Another region of this process closing its child agent here: the same rule as the close over the wire, a child agent only (a root, a held rider included, is refused and kept).
+                    return s.IncomingCloseAgentFromRemote(id) == Scene.RemoteCloseResult.Closed;
                 }
             }
             //m_log.Debug("[LOCAL COMMS]: region not found in SendCloseAgent");

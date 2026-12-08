@@ -63,10 +63,8 @@ namespace Halcyon.Testing
 
         public LibreMetaverse.UUID SessionId { get; set; }
 
-        public LibreMetaverse.UUID SecureSessionId
-        {
-            get { return LibreMetaverse.UUID.Zero; }
-        }
+        /// <summary>The secure session id (zero unless a test sets one).</summary>
+        public LibreMetaverse.UUID SecureSessionId { get; set; }
 
         public LibreMetaverse.UUID ActiveGroupId
         {
@@ -585,8 +583,19 @@ namespace Halcyon.Testing
             
         }
 
+        private int m_closed;
+        /// <summary>How many times <see cref="Close"/> was called.</summary>
+        public int ClosedCount { get { return System.Threading.Volatile.Read(ref m_closed); } }
+
+        /// <summary>Raises OnCompleteMovementToRegion as the viewer's <c>CompleteAgentMovement</c> does.</summary>
+        public void RaiseCompleteMovement()
+        {
+            OnCompleteMovementToRegion?.Invoke();
+        }
+
         public void Close()
         {
+            System.Threading.Interlocked.Increment(ref m_closed);
             var connClosed = this.OnConnectionClosed;
             if (connClosed != null)
             {
@@ -594,9 +603,13 @@ namespace Halcyon.Testing
             }
         }
 
+        private string m_kickedWith;
+        /// <summary>The message of the last <see cref="Kick"/> (null before one).</summary>
+        public string KickedWith { get { return System.Threading.Volatile.Read(ref m_kickedWith); } }
+
         public void Kick(string message)
         {
-            
+            System.Threading.Volatile.Write(ref m_kickedWith, message);
         }
 
         private string m_kickedEvenIfChild;
@@ -797,15 +810,29 @@ namespace Halcyon.Testing
             
         }
 
+        private int m_teleportLocationStarts;
+        /// <summary>How many times the viewer was told a teleport starts (<see cref="SendTeleportLocationStart"/>).</summary>
+        public int TeleportLocationStarts { get { return System.Threading.Volatile.Read(ref m_teleportLocationStarts); } }
+
         public void SendTeleportLocationStart()
         {
-            
+            System.Threading.Interlocked.Increment(ref m_teleportLocationStarts);
         }
 
 
         public void SendPayPrice(LibreMetaverse.UUID objectID, int[] payPrice)
         {
             
+        }
+
+        /// <summary>Every full avatar update this client was sent: the avatar, its local id and its parent's.</summary>
+        public List<(LibreMetaverse.UUID Avatar, uint LocalId, uint ParentId)> AvatarDataSent { get; } = new List<(LibreMetaverse.UUID, uint, uint)>();
+
+        /// <summary>How many full updates of <paramref name="avatar"/> this client was sent.</summary>
+        public int AvatarDataSentOf(LibreMetaverse.UUID avatar)
+        {
+            lock (AvatarDataSent)
+                return AvatarDataSent.FindAll(a => a.Avatar == avatar).Count;
         }
 
         /// <summary>The rotation of the last full avatar update this client was sent (identity before any).</summary>
@@ -819,6 +846,8 @@ namespace Halcyon.Testing
             LibreMetaverse.Vector3 velocity, bool immediate)
         {
             LastAvatarDataRotation = rotation;
+            lock (AvatarDataSent)
+                AvatarDataSent.Add((avatarID, avatarLocalID, parentID));
         }
 
         public void SendAvatarTerseUpdate(ulong regionHandle, ushort timeDilation, uint localID, LibreMetaverse.Vector3 position, LibreMetaverse.Vector3 velocity, LibreMetaverse.Vector3 acceleration, LibreMetaverse.Quaternion rotation, LibreMetaverse.UUID agentid, LibreMetaverse.Vector4 collisionPlane)
@@ -1504,9 +1533,13 @@ namespace Halcyon.Testing
             
         }
 
+        /// <summary>Every freeze or unfreeze the client was given: the flags (bit 0 set is an unfreeze), who and their name.</summary>
+        public System.Collections.Generic.List<(uint Flags, LibreMetaverse.UUID Who, string Name)> Freezes { get; } = new System.Collections.Generic.List<(uint, LibreMetaverse.UUID, string)>();
+
         public void FreezeMe(uint flags, LibreMetaverse.UUID whoKey, string who)
         {
-            
+            lock (Freezes)
+                Freezes.Add((flags, whoKey, who));
         }
 
         public void SendAbortXfer(ulong id, int result)

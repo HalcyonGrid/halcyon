@@ -246,6 +246,12 @@ namespace Halcyon.Region.Framework.Scenes
             return Interlocked.Decrement(ref m_avatarsToExpect);
         }
 
+        /// <summary>A rider counted down at the acceptance of its ride whose hold a cancel undid (ADR 0048 point 3) is on its way again.</summary>
+        public int RidingAvatarExpectedAgain()
+        {
+            return Interlocked.Increment(ref m_avatarsToExpect);
+        }
+
         /// <summary>
         /// Is this group on it's way to another sim?
         /// </summary>
@@ -2112,10 +2118,7 @@ namespace Halcyon.Region.Framework.Scenes
                 m_childAvatars.ForEach((ScenePresence SP) => {
                     m_log.WarnFormat("[SCENE]: DeleteGroup {0} with avatar {1} seated on prim (crossing={2}).",
                                         UUID.ToString(), SP.ControllingClient.AgentId, fromCrossing.ToString());
-                    if (SP.IsChildAgent)
-                        SP.LeaveTheSeatOfAnObjectThatIsGoing();   // a rider whose viewer is still on its way (handoff brief 63c-4): not a stand, which would give a child a body
-                    else
-                        SP.StandUp(fromCrossing, false);
+                    SP.StandUp(fromCrossing, false);
                 });
 
                 m_childParts.ForEachPart((SceneObjectPart part) => {
@@ -4954,11 +4957,6 @@ namespace Halcyon.Region.Framework.Scenes
                     TriggerScriptChangedEvent(Changed.LINK);
             }
         }
-        internal void RenumberSeatedAvatar(ScenePresence sp, uint oldLocalId)
-        {
-            m_childAvatars.ChangeLocalId(sp, oldLocalId);
-        }
-
         public void RemoveSeatedAvatar(UUID partID, ScenePresence sp, bool sendEvent)
         {
             SitTargetInfo sitInfo = SitTargetForPart(partID);

@@ -126,15 +126,21 @@ namespace Halcyon.Region.CoreModules.Avatar.Gods
                                 {
                                     // Possibly this should really be p.Close() though that method doesn't send a close
                                     // to the client
-                                    p.ControllingClient.Close();
+                                    p.ControllingClient?.Close();   // a held avatar's session ended at the kick above
                                 }
                             }
                         );
                     }
                     else
                     {
-                        sp.ControllingClient.Kick(Utils.BytesToString(reason));
-                        sp.ControllingClient.Close();
+                        // The client is read once: a held avatar's stand-in ends the session at the kick and passes a kick or a close it gets after its viewer took the avatar over on to that viewer, so both reach
+                        // the client that is the avatar's when they are sent (ADR 0048, the review of A8 stage 1).
+                        IClientAPI client = sp.ControllingClient;
+                        if (client != null)
+                        {
+                            client.Kick(Utils.BytesToString(reason));
+                            client.Close();
+                        }
                     }
                 }
                 else

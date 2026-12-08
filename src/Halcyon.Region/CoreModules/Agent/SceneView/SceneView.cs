@@ -178,6 +178,9 @@ namespace Halcyon.Region.CoreModules.Agent.SceneView
             if (m_presence.IsBot)
                 return;
 
+            if (m_presence.IsHeld)
+                return; // a held avatar's client is the region's stand-in: the viewer is sent the scene from the start when it takes the avatar over (ADR 0048 point 2)
+
             //With 25K objects, this method takes around 10ms if the client has seen none of the objects in the sim
             if (m_presence.DrawDistance <= 0)
                 return;
@@ -715,6 +718,8 @@ namespace Halcyon.Region.CoreModules.Agent.SceneView
 
             if (m_presence.IsInTransit)
                 return; // disable prim updates during a crossing, but leave them queued for after transition
+            if (m_presence.IsHeld)
+                return; // nothing for a held avatar's stand-in; the takeover clears the scene view and the viewer is sent everything (ADR 0048 point 2)
             // uint inRegion = (uint)m_presence.AgentInRegion;
             if (!m_presence.IsChildAgent && !m_presence.IsFullyInRegion) 
             {

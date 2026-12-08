@@ -214,18 +214,18 @@ namespace Halcyon.Region.Framework.Scenes
             if (!IsFinite(update))
                 return;
 
-            if (!m_isChildAgent || m_provisional != null)
+            if ((!m_isChildAgent && m_held == null) || m_provisional != null)
             {
                 // The avatar is already root here, or is run provisionally (ADR 0045 points 2 and 3), and the viewer's own updates have not come yet: what the avatar's own update would do.
                 ApplyAgentUpdate(update);
                 return;
             }
 
-            // Not yet root: the values the root starts from, set as the child agent update of the crossing set them.
+            // Not yet root, or held (ADR 0048 point 2: no input, no movement, only the keys to the scripts that took them): the values the root starts from, set as the child agent update of the crossing set them.
             if (m_log.IsDebugEnabled && message.ControlFlags != m_AgentControlFlags)
                 m_log.DebugFormat(System.Globalization.CultureInfo.InvariantCulture, "[CROSSING]: {0} controls {1:X} applied at {2}", UUID, message.ControlFlags, DateTimeOffset.UtcNow.ToUnixTimeMilliseconds());
 
-            // A rider the acceptance of its crossing put on a vehicle's seat has scripts that took its controls there: they are given the keys as they would be for a root (the control events, and the keys they
+            // A held rider on a vehicle's seat has scripts that took its controls there: they are given the keys as they would be for a root (the control events, and the keys they
             // took for themselves are not left in what the avatar keeps). Nothing else of a root's update is done: no viewer is attached.
             uint flags = message.ControlFlags;
             bool scripted;

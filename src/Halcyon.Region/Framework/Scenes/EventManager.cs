@@ -125,6 +125,18 @@ namespace Halcyon.Region.Framework.Scenes
 
         public event OnSetRootAgentSceneDelegate OnSetRootAgentScene;
 
+        /// <summary>
+        /// The region still holds the avatar as its root after a crossing out of it was cancelled or rolled back: whatever said the avatar was in the region entered (that region reported it when it held a rider) is
+        /// told again that the avatar is here, even by a listener that thinks it already said so (ADR 0048, the review of A8 stage 1).
+        /// </summary>
+        public event OnSetRootAgentSceneDelegate OnRestateRootAgentScene;
+
+        /// <summary>
+        /// The region no longer holds the avatar as its root, and nothing announces it: a held rider whose hold was undone by a cancel. Listeners that recorded the avatar as here when it was reported
+        /// (<see cref="OnSetRootAgentScene"/>) forget it, so that a later arrival is reported again. Nothing is sent to anyone.
+        /// </summary>
+        public event OnSetRootAgentSceneDelegate OnForgetRootAgentScene;
+
         public event ObjectGrabDelegate OnObjectGrab;
         public event ObjectDeGrabDelegate OnObjectDeGrab;
 
@@ -1315,6 +1327,16 @@ namespace Halcyon.Region.Framework.Scenes
             handlerCollidingEnd = OnScriptCollidingEnd;
             if (handlerCollidingEnd != null)
                 handlerCollidingEnd(localId, colliders);
+        }
+
+        public void TriggerRestateRootAgentScene(UUID agentID, Scene scene)
+        {
+            OnRestateRootAgentScene?.Invoke(agentID, scene);
+        }
+
+        public void TriggerForgetRootAgentScene(UUID agentID, Scene scene)
+        {
+            OnForgetRootAgentScene?.Invoke(agentID, scene);
         }
 
         public void TriggerSetRootAgentScene(UUID agentID, Scene scene)

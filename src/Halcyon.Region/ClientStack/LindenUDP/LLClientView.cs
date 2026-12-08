@@ -10771,14 +10771,7 @@ namespace Halcyon.Region.ClientStack.LindenUDP
                         UUID Prey;
 
                         UUID.TryParse(Utils.BytesToString(messagePacket.ParamList[0].Parameter), out Prey);
-                        IClientAPI client;
-                        m_scene.TryGetClient(Prey, out client);
-
-                        if (client == null)
-                            return true;
-
-                        client.Kick("The estate manager has kicked you");
-                        ((Scene)m_scene).IncomingCloseAgent(Prey);
+                        ((Scene)m_scene).EstateKick(Prey, "The estate manager has kicked you");
                     }
                     return true;
 

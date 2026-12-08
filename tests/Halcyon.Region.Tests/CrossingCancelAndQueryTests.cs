@@ -522,6 +522,62 @@ namespace Halcyon.Region.Tests
             Assert.That((calls.Sent[0].Chain, calls.Sent[0].Epoch), Is.EqualTo((Chain, 7u)));
         }
 
+        /// <summary>What the region left did, in order: the messages it sent and its location stated again (ADR 0048, the review of A8 stage 1).</summary>
+        private List<string> Steps((SendAvatarState State, InTransitAvatar Avatar, ScenePresence Left, Calls Calls) left)
+        {
+            List<string> steps = new List<string>();
+            _scene.CrossingMessageSender = (kind, target, agent, sender, chain, epoch) =>
+            {
+                lock (steps) steps.Add(kind == CrossingMessageKind.Cancel ? "cancel" : "query");
+                return Task.FromResult(left.Calls.Script.Count > 0 ? left.Calls.Script.Dequeue() : left.Calls.Answer);
+            };
+            _scene.EventManager.OnRestateRootAgentScene += (agent, scene) =>
+            {
+                if (agent == left.Left.UUID && scene == _scene)
+                    lock (steps) steps.Add("restate");
+            };
+            return steps;
+        }
+
+        [Test]
+        public void ARideTheRegionLeftKeepsAfterItsCancelHasItsLocationStatedAgainAfterTheCancel()
+        {
+            var left = Left();
+            left.Calls.Answer = (200, "removed");
+            List<string> steps = Steps(left);
+            left.State.ArmRollback(new Vector3(128f, 128f, 30f));
+
+            RollBack(left.State);
+
+            Assert.That(steps, Is.EqualTo(new[] { "cancel", "restate" }), "the region entered reported the avatar there when it held it: the region that keeps it says it is here, after the cancel");
+        }
+
+        [Test]
+        public void AnUpdateWhoseAnswerWasLostHasTheLocationStatedAgainAfterTheCancel()
+        {
+            var left = Left(taken: false);
+            left.State.Answered(7, Chain, false, ChildAgentUpdate2Response.Error);
+            left.Calls.Answer = (200, "removed");
+            List<string> steps = Steps(left);
+
+            RollBack(left.State);
+
+            Assert.That(steps, Is.EqualTo(new[] { "cancel", "restate" }), "the region left never became a child, so nothing else reports it here again");
+        }
+
+        [Test]
+        public void ACrossingThatIsNotTakenBackStatesNothing()
+        {
+            var left = Left();
+            List<string> steps = Steps(left);
+            left.State.ArmRollback(new Vector3(128f, 128f, 30f));
+            left.State.Commit();   // the viewer was told to cross: the region left keeps nothing
+
+            RollBack(left.State);
+
+            Assert.That(steps, Is.Empty);
+        }
+
         [Test]
         public void ARefusedOrUnavailableUpdateSendsNoCancelBecauseTheRegionEnteredSaidSo()
         {

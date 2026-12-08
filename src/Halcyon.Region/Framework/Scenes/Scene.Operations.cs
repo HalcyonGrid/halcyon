@@ -50,6 +50,24 @@ namespace Halcyon.Region.Framework.Scenes
             presence.Scene.IncomingCloseAgent(presence.UUID);
         }
 
+        /// <summary>
+        /// The estate tools' kick (<c>kickestate</c>): the agent's circuit here is told <paramref name="message"/> and the agent is closed. A held avatar's session ends, with the message to its parked circuit if it
+        /// still has one (the review of A8 stage 1: one whose circuit closed is found by its presence, not by a circuit). Returns false when there was no one to kick.
+        /// </summary>
+        public bool EstateKick(UUID agentId, string message)
+        {
+            ScenePresence presence = GetScenePresence(agentId);
+            if (presence != null && presence.EndHeldSessionWith(message))
+                return true;
+
+            if (!TryGetClient(agentId, out IClientAPI client) || client == null)
+                return false;
+
+            client.Kick(message);
+            IncomingCloseAgent(agentId);
+            return true;
+        }
+
         /// <summary>Alerts the agent and teleports it to a region by name and a position in it (the console's <c>teleport user</c>). The grid answers whether the region exists, to the viewer.</summary>
         public void ForceTeleportAgent(ScenePresence presence, string destinationRegion, Vector3 position)
         {

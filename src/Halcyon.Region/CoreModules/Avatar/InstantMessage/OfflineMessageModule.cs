@@ -304,7 +304,7 @@ namespace Halcyon.Region.CoreModules.Avatar.InstantMessage
             foreach (Scene s in m_SceneList)
             {
                 ScenePresence presence = s.GetScenePresence(agentID);
-                if (presence != null && !presence.IsChildAgent)
+                if (presence != null && !presence.IsChildAgent && !presence.IsHeld)   // a held avatar's client is the region's stand-in: its stored messages wait for the viewer (ADR 0048 point 2)
                     return s;
             }
             return null;
@@ -318,7 +318,7 @@ namespace Halcyon.Region.CoreModules.Avatar.InstantMessage
             foreach (Scene s in m_SceneList)
             {
                 ScenePresence presence = s.GetScenePresence(agentID);
-                if (presence != null && !presence.IsChildAgent)
+                if (presence != null && !presence.IsChildAgent && !presence.IsHeld)
                     return presence.ControllingClient;
             }
             return null;

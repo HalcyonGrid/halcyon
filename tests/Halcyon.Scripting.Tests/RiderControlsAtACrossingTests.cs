@@ -164,7 +164,7 @@ namespace Halcyon.Scripting.Tests
 
             Assert.That(AcceptTheRider(5), Is.EqualTo(ChildAgentUpdate2Response.Ok));
             Assert.That(System.Threading.SpinWait.SpinUntil(() => _rider.ScriptedControlCount == 1, 15000), Is.True, "the vehicle's script took the rider's controls again at the acceptance, with no viewer attached\n" + _entered.LogText());
-            Assert.That(_rider.IsChildAgent, Is.True, "no viewer is attached");
+            Assert.That(_rider.IsHeld, Is.True, "no viewer is attached: the rider is held (ADR 0048 point 3)");
 
             Assert.That(ForwardTheDriversKey(1, AtPos), Is.EqualTo(ControlsOutcome.Delivered));
             Assert.That(TheScriptSaid("control 1 1"), Is.True, "the driver's forward key reached the script as a control event (held 1, changed 1): said so " + string.Join("|", _entered.Said) + "\n" + _entered.LogText());
@@ -213,7 +213,7 @@ namespace Halcyon.Scripting.Tests
             Assert.That(ForwardTheDriversKey(1, AtPos), Is.EqualTo(ControlsOutcome.Delivered));
             Assert.That(TheScriptSaid("control 1 1"), Is.True, "the setup: the window works");
 
-            Assert.That(_entered.Scene.IncomingCrossingCancel(_riderId, _sender, 0xC0FFEEUL, 5), Is.EqualTo(CrossingAnswer.Nothing));
+            Assert.That(_entered.Scene.IncomingCrossingCancel(_riderId, _sender, 0xC0FFEEUL, 5), Is.EqualTo(CrossingAnswer.Removed), "the held avatar is removed");
 
             Assert.That(_entered.Group.IsSeatedAnywhere(_riderId), Is.False, "the rider is not on the seat of a vehicle it did not arrive on");
             Assert.That(_rider.ScriptedControlCount, Is.EqualTo(0), "no script holds the controls of an avatar that is not here");
@@ -227,21 +227,22 @@ namespace Halcyon.Scripting.Tests
         }
 
         [Test]
-        public void AnAcknowledgedRideThatIsLaterUndoneIsStillAWorkingRideWhenTheRootArrivesByTheOldPath()
+        public void AnUpdateOfAHeldRideWithNoEpochLeavesTheHoldAndTheTakeoverKeepsTheControls()
         {
             byte[] state = LeaveWithTheDriversControls(out double stopped);
             TheObjectArrives(state, stopped, waitForTheScript: true);
             AcceptTheRider(5);
             Assert.That(System.Threading.SpinWait.SpinUntil(() => _rider.ScriptedControlCount == 1, 15000), Is.True, "the setup\n" + _entered.LogText());
 
-            // a retry of the same ride that the region does not acknowledge (it carries no epoch: a window the region left could not open): the acceptance is undone
+            // an update of the same ride with no epoch: the avatar is a root here, and an update of a root is ignored (the hold is not undone: nothing would end it at the region left)
             Assert.That(AcceptTheRider(0), Is.EqualTo(ChildAgentUpdate2Response.Ok));
-            Assert.That(_rider.ScriptedControlCount, Is.EqualTo(0), "the undo let go of the controls");
-            Assert.That(_entered.Item.PermsGranter, Is.EqualTo(_riderId), "without taking the permission away");
+            Assert.That(_rider.IsHeld, Is.True);
+            Assert.That(_rider.ScriptedControlCount, Is.EqualTo(1));
 
-            // and the viewer arrives: the root does it all, as it does for a crossing that was never acknowledged
+            // and the viewer arrives: the takeover keeps the controls
             _rider.CompleteMovement();
-            Assert.That(System.Threading.SpinWait.SpinUntil(() => _rider.ScriptedControlCount == 1, 15000), Is.True, "the script took the root's controls again\n" + _entered.LogText());
+            Assert.That(_rider.IsHeld, Is.False);
+            Assert.That(_rider.ScriptedControlCount, Is.EqualTo(1), "the same registration");
             _rider.SendControlToScripts(AtPos);
             Assert.That(TheScriptSaid("control 1 1"), Is.True, "and a key reaches it: said so " + string.Join("|", _entered.Said));
         }

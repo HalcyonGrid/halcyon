@@ -498,7 +498,11 @@ namespace Halcyon.Region.CoreModules.World.Estate
             ScenePresence sp = m_scene.GetScenePresence(AgentId);
             if (sp != null)
             {
-                if (!sp.IsChildAgent)
+                if (sp.EndHeldSessionWith("You have been banned from this estate. You may log back in to a different region."))
+                {
+                    // a held rider (ADR 0048) has no viewer to send away: its session ends, and its parked circuit is told why
+                }
+                else if (!sp.IsChildAgent)
                 {
                     UserProfileData UserProfile = m_scene.CommsManager.UserService.GetUserProfile(AgentId);
                     if ((UserProfile != null) && (UserProfile.HomeRegionID == m_scene.RegionInfo.RegionID))

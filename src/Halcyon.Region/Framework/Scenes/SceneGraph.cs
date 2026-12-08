@@ -1538,6 +1538,25 @@ namespace Halcyon.Region.Framework.Scenes
                 return UUID.Zero;
         }
 
+        /// <summary>Each presence's client and the parked client of a held avatar (ADR 0048 point 3): every viewer circuit the region keeps.</summary>
+        protected internal void ForEachClientCircuit(Action<IClientAPI> action)
+        {
+            foreach (ScenePresence presence in GetScenePresences())
+            {
+                try
+                {
+                    action(presence.ControllingClient);
+                    IClientAPI parked = presence.ParkedClient;
+                    if (parked != null)
+                        action(parked);
+                }
+                catch (Exception e)
+                {
+                    m_log.WarnFormat("[SCENE]: Problem processing action in ForEachClientCircuit: {0}", e.Message);
+                }
+            }
+        }
+
         protected internal void ForEachClient(Action<IClientAPI> action)
         {
             List<ScenePresence> splist = GetScenePresences();

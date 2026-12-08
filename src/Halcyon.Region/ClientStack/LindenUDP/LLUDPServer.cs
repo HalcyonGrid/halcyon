@@ -1018,7 +1018,7 @@ namespace Halcyon.Region.ClientStack.LindenUDP
 
                     // Handle outgoing packets, resends, acknowledgements, and pings for each
                     // client. m_packetSent will be set to true if a packet is sent
-                    m_scene.ForEachClient(clientPacketHandler);
+                    m_scene.ForEachClientCircuit(clientPacketHandler);   // a held avatar's parked circuit too (ADR 0048 point 3)
 
                     // If nothing was sent, sleep for the minimum amount of time before a
                     // token bucket could get more tokens

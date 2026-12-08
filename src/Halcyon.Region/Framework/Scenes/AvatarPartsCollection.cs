@@ -101,23 +101,6 @@ namespace Halcyon.Region.Framework.Scenes
         }
 
         /// <summary>
-        /// The avatar in this collection has a new local id (a child that becomes a root takes one): the lookup by local id follows. Nothing changes for an avatar that is not in the collection.
-        /// </summary>
-        /// <param name="sp">The avatar, with its new local id</param>
-        /// <param name="oldLocalId">The local id it was added under</param>
-        public void ChangeLocalId(ScenePresence sp, uint oldLocalId)
-        {
-            lock (m_mutationLock)
-            {
-                if (!m_avatarsByUuid.ContainsKey(sp.UUID))
-                    return;
-                m_avatarsByLocalId = m_avatarsByLocalId.Remove(oldLocalId);
-                if (sp.LocalId != 0)
-                    m_avatarsByLocalId = m_avatarsByLocalId.SetItem(sp.LocalId, sp.UUID);
-            }
-        }
-
-        /// <summary>
         /// Removes the given avatar from this collection
         /// </summary>
         /// <param name="sp">The avatar to remove</param>

@@ -30,6 +30,40 @@ namespace Halcyon.Region.Framework.Scenes
     }
 
     /// <summary>
+    /// The bounds of a held avatar (ADR 0048 points 2 and 6): a rider's avatar that is present, seated and shown to everyone while its viewer is late. They are the provisional root's, not settings.
+    /// </summary>
+    public static class HeldRules
+    {
+        /// <summary>At most this many held avatars in one region (the provisional root's bound): a ride over the cap is refused before anything changes, so the region left bounces it.</summary>
+        public const int PerRegion = ProvisionalRules.PerRegion;
+
+        /// <summary>The longest a ride is held from its acceptance: when its viewer has not taken the avatar over by then, the session ends (ADR 0048 point 6).</summary>
+        public static readonly TimeSpan Timeout = ProvisionalRules.Timeout;
+
+        /// <summary>
+        /// Why a held avatar's session ended at its time (ADR 0048 point 6): logged, and <b>not sent</b> to the viewer today (<see cref="ParkedViewerAtTheTimeOut"/>). Kept for when the region entered can ask the region
+        /// left that the rider is not there (the forward pointers and the rider query, ADR 0048's amendment of 2026-12-07).
+        /// </summary>
+        public const string TimedOutMessage = "Your viewer did not reach the region your vehicle had gone into in time, so you were logged out. Please log in again.";
+
+        /// <summary>
+        /// What the viewer's parked circuit is sent when the held session ends at its time: nothing, it is closed (the owner, ADR 0048's amendment of 2026-12-07). The region entered cannot tell whether the ride
+        /// committed, and a viewer does not check which region a kick comes from, so a kick then could log out a resident who is live in the region left. The ends that are certain (a log-off from the grid, a kick, a
+        /// ban, an eject) still kick with their reason (<c>ScenePresence.TellTheParkedViewerTheSessionEnded</c>).
+        /// </summary>
+        public const ParkedViewerAtTheEnd ParkedViewerAtTheTimeOut = ParkedViewerAtTheEnd.CloseSilently;
+    }
+
+    /// <summary>What the viewer's parked circuit is sent when a held session ends.</summary>
+    public enum ParkedViewerAtTheEnd
+    {
+        /// <summary>A kick with the reason (the viewer shows it and logs out), then the circuit is closed.</summary>
+        Kick,
+        /// <summary>The circuit is closed and nothing is sent: a viewer live in another region is not logged out by it.</summary>
+        CloseSilently,
+    }
+
+    /// <summary>
     /// What the region left waits and asks after it has told the viewer to cross (ADR 0045 point 6, handoff brief 63c-3 and its review): the release wait, then a query, retried while the region entered gives no
     /// answer and repeated while it says <c>provisional</c>. These durations sit beside <see cref="ProvisionalRules.Timeout"/> because the two must stay ordered: <see cref="DecisionWindow"/> is less than the region
     /// entered's time-out.

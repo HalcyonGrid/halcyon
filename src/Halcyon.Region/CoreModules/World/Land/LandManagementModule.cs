@@ -2067,6 +2067,10 @@ namespace Halcyon.Region.CoreModules.World.Land
                 if (alsoBan)   // not just eject, but also eject and ban
                     BanUser(client, land, target_presence); // ban first, then eject (TP home)
 
+                // A held rider (ADR 0048) has no viewer to send home: its session ends, and its parked circuit is told why.
+                if (target_presence.EndHeldSessionWith(alsoBan ? "You have been ejected and banned from this land. You may log back in to a different region." : "You have been ejected from this land. You may log back in."))
+                    return;
+
                 IClientAPI targetClient = target_presence.ControllingClient;
                 targetClient.SendTeleportLocationStart();
                 target_presence.Scene.TeleportClientHome(target, target_presence.ControllingClient);
