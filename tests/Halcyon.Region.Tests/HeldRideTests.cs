@@ -5,6 +5,7 @@ using System.Reflection;
 using System.Threading;
 using Halcyon.Framework;
 using Halcyon.Framework.Communications.Messages;
+using Halcyon.Region.CoreModules.ServiceConnectors.Interregion;
 using Halcyon.Region.Framework.Interfaces;
 using Halcyon.Region.Framework.Scenes;
 using Halcyon.Testing;
@@ -21,7 +22,7 @@ namespace Halcyon.Region.Tests
     /// </summary>
     [TestFixture]
     [NonParallelizable]
-    public class HeldRideTests
+    public partial class HeldRideTests
     {
         private const uint AtPos = (uint)AgentManager.ControlFlags.AGENT_CONTROL_AT_POS;
         private const uint ControlForward = 1;   // ScriptControlled.CONTROL_FWD
@@ -61,6 +62,7 @@ namespace Halcyon.Region.Tests
         [SetUp]
         public void SetUp()
         {
+            _local = new LocalInterregionComms();   // the scenes of an earlier test are not in this one's way out
             _ready.Clear();
             _controlEvents.Clear();
             _released = 0;
@@ -76,6 +78,7 @@ namespace Halcyon.Region.Tests
 
             // the vehicle crossed first: it is in the scene, with a seat
             _seat = SceneUtil.RandomSOP("sled", 1);
+            _seat.Shape.PCode = (byte)PCode.Prim;   // a region takes an object that crosses in only if it is a prim
             lock (_seat.TaskInventory)
                 _seat.TaskInventory[_script] = new TaskInventoryItem { ItemID = _script, Name = "drive", Type = 10 };   // the vehicle's script: a stand tells every item of the object to let go
             _vehicle = new SceneObjectGroup(_seat);
@@ -88,7 +91,7 @@ namespace Halcyon.Region.Tests
             _watcher.AgentInRegion = AgentInRegionFlags.FullyInRegion;
             _watcher.Appearance = new AvatarAppearance(_watcherClient.AgentId);
 
-            _client = new MockClientAPI { AgentId = UUID.Random(), Scene = _scene };
+            _client = new MockClientAPI { AgentId = UUID.Random(), SessionId = UUID.Random(), Scene = _scene };
             _rider = ControlsTestKit.Present(_scene, _client, child: true);
             _rider.ProvisionalClock = () => Interlocked.Read(ref _provisionalClock);
             _childId = _rider.LocalId;
@@ -114,6 +117,9 @@ namespace Halcyon.Region.Tests
         [TearDown]
         public void TearDown()
         {
+            foreach (Scene other in _others)
+                SceneHelper.TearDownScene(other);
+            _others.Clear();
             SceneHelper.TearDownScene(_scene);
         }
 
@@ -948,9 +954,64 @@ namespace Halcyon.Region.Tests
             Assert.That(_scene.HeldSlotsInUse, Is.EqualTo(0));
         }
 
-        // ---- A4's hold is still there until the held avatar crosses with its vehicle (ADR 0048 point 1; A8 stage 2) ---------------------------
+        // ---- the vehicle crosses on with its held rider (ADR 0048 points 1 and 3; A8 stage 2) --------------------------------------------------------
 
+        private readonly List<Scene> _others = new List<Scene>();
+        private LocalInterregionComms _local;
         private int m_begun;
+
+        /// <summary>The stand-in's own side of a presence that a region entered makes for a held rider (the production path needs the region's capabilities module, which a test scene has not).</summary>
+        private ScenePresence PresentStandIn(Scene scene, HeldClient standIn, HeldRiderEntry entry)
+        {
+            ScenePresence presence = new ScenePresence(scene, 256f, standIn) { UUID = entry.AgentId, LocalId = 1000u + (uint)Random.Shared.Next(0, 100000), IsChildAgent = true };
+            typeof(ScenePresence).GetField("m_sceneView", BindingFlags.NonPublic | BindingFlags.Instance)
+                .SetValue(presence, new Halcyon.Region.CoreModules.Agent.SceneView.SceneView(presence, false));
+            typeof(ScenePresence).GetField("m_connection", BindingFlags.NonPublic | BindingFlags.Instance)
+                .SetValue(presence, new Halcyon.Region.Framework.Connection.AvatarConnection(entry.Circuit, Halcyon.Region.Framework.Connection.EstablishedBy.ChildAgent));
+            presence.ProvisionalClock = () => Interlocked.Read(ref _provisionalClock);
+            scene.SceneContents.AddScenePresence(presence);
+            return presence;
+        }
+
+        /// <summary>The vehicle's script, as the engine runs it, in a region that is not the first: told that a crossed avatar is ready, it takes the controls again.</summary>
+        private void RunTheVehiclesScriptIn(Scene scene)
+        {
+            scene.EventManager.OnCrossedAvatarReady += (part, agent) =>
+            {
+                _ready.Add((part, agent));
+                ScenePresence presence = scene.GetScenePresence(agent);
+                presence.RegisterControlEventsToScript(-1, 0, (int)ControlForward, 1, 0, part.LocalId, _script, true);
+            };
+            scene.EventManager.OnScriptChangedEvent += (localId, change) =>
+            {
+                if ((change & (uint)Changed.REGION) != 0) _changedRegion++;
+                if ((change & (uint)Changed.LINK) != 0) _changedLink++;
+            };
+            scene.EventManager.OnScriptControlEvent += (localId, item, agent, held, changed) => _controlEvents.Add((item, agent, held, changed));
+        }
+
+        /// <summary>A region beside the one the vehicle is in (x 1001, 1002, ...): in this process, reached through the same comms, with the stand-ins made the test way.</summary>
+        private Scene AddRegion(uint x, bool knowsTheOwner = true)
+        {
+            Scene scene = SceneHelper.CreateFullScene(0, x, 1000);
+            scene.m_strictAccessControl = false;
+            if (knowsTheOwner)
+                ((TestCommunicationsManager)scene.CommsManager).Profiles.Set(_seat.OwnerID, 0);
+            _local.Init(scene);
+            scene.SetInterregionCommsForTest(_local);
+            scene.HeldPresenceFactory = (entry, standIn) => PresentStandIn(scene, standIn, entry);
+            RunTheVehiclesScriptIn(scene);
+            _others.Add(scene);
+            return scene;
+        }
+
+        private void JoinTheComms()
+        {
+            ((TestCommunicationsManager)_scene.CommsManager).Profiles.Set(_seat.OwnerID, 0);
+            _local.Init(_scene);
+            _scene.SetInterregionCommsForTest(_local);
+            _vehicle.TimeReceived = Util.GetLongTickCount();
+        }
 
         private void AddEastNeighbour()
         {
@@ -963,24 +1024,495 @@ namespace Halcyon.Region.Tests
             _scene.EventManager.OnGroupBeginInTransit += group => Interlocked.Increment(ref m_begun);
         }
 
+        /// <summary>The vehicle of <paramref name="from"/> crosses into <paramref name="to"/> as a crossing does: the object's message with its held riders.</summary>
+        private static bool CrossOn(Scene from, Scene to, SceneObjectGroup group)
+        {
+            group.TimeReceived = Util.GetLongTickCount();
+            return from.CrossPrimGroupIntoNewRegion(to.RegionInfo.RegionHandle, group, true, new Vector3(1f, 100f, 40f), false);
+        }
+
+        private SceneObjectGroup VehicleIn(Scene scene)
+        {
+            SceneObjectPart part = scene.GetSceneObjectPart(_seat.UUID);
+            return part?.ParentGroup;
+        }
+
         [Test]
-        public void AHeldRiderStillHoldsTheVehicleAtTheNextEdgeUntilItsSessionEnds()
+        public void AVehicleWithAHeldRiderCrossesOnAtTheEdgeAndIsNotHeld()
         {
             AddEastNeighbour();
+            JoinTheComms();
+            Scene entered = AddRegion(1001);
             Accept(5);
-            Vector3 pastTheEdge = new Vector3(257f, 100f, 40f);
 
-            _vehicle.SetAbsolutePosition(pastTheEdge, false);
-            Assert.That(m_begun, Is.EqualTo(0), "a held avatar cannot cross yet: the vehicle does not start a crossing onward");
-            Assert.That(_vehicle.ForcedBackCount, Is.EqualTo(1), "it is put back inside the edge");
+            _vehicle.SetAbsolutePosition(new Vector3(257f, 100f, 40f), false);
 
-            PassTheDeadline();
-            Assert.That(_vehicle.IsSeatedAnywhere(_client.AgentId), Is.False, "the 30 s ended the session");
-
-            _vehicle.SetAbsolutePosition(pastTheEdge, false);
-            Assert.That(m_begun, Is.EqualTo(1), "and the vehicle goes on");
-            for (int i = 0; i < 200 && _vehicle.InTransit; i++)
+            Assert.That(m_begun, Is.EqualTo(1), "a held avatar does not hold the vehicle: it crosses inside the vehicle's message (A4's hold is gone)");
+            Assert.That(_vehicle.ForcedBackCount, Is.EqualTo(0), "it is not put back inside the edge");
+            for (int i = 0; i < 400 && _vehicle.InTransit; i++)
                 Thread.Sleep(25);
+        }
+
+        [Test]
+        public void TheHeldRiderTravelsInsideTheVehiclesMessageAndIsHeldInTheRegionEntered()
+        {
+            JoinTheComms();
+            Scene entered = AddRegion(1001);
+            Accept(5);
+
+            Assert.That(CrossOn(_scene, entered, _vehicle), Is.True);
+
+            ScenePresence riderAtC = entered.GetScenePresence(_client.AgentId);
+            Assert.That(riderAtC, Is.Not.Null, "the avatar is in the region entered");
+            Assert.That(riderAtC.IsHeld, Is.True);
+            Assert.That(riderAtC.IsChildAgent, Is.False, "a root: it is there for everyone");
+            Assert.That(riderAtC.ControllingClient, Is.InstanceOf<HeldClient>(), "its client is the region's stand-in");
+            Assert.That(riderAtC.ParkedClient, Is.Null, "the region entered has no circuit of the viewer");
+            SceneObjectGroup vehicleAtC = VehicleIn(entered);
+            Assert.That(vehicleAtC, Is.Not.Null);
+            Assert.That(vehicleAtC.IsSeatedAnywhere(_client.AgentId), Is.True, "seated on its seat there");
+            Assert.That(riderAtC.PhysicsActor, Is.Null);
+            Assert.That(vehicleAtC.AvatarsToExpect, Is.EqualTo(0), "counted down when it became held: the recross guard waits for nobody");
+            Assert.That(entered.HeldSlotsInUse, Is.EqualTo(1));
+        }
+
+        [Test]
+        public void TheVehiclesScriptsAreToldInTheRegionEnteredAndChangedRegionFiresOnceWhenTheLastRiderIsHeld()
+        {
+            JoinTheComms();
+            Scene entered = AddRegion(1001);
+            Accept(5);
+            _ready.Clear();
+            _changedRegion = 0;
+
+            CrossOn(_scene, entered, _vehicle);
+
+            Assert.That(_ready, Has.Count.EqualTo(1), "the scripts take the controls again there");
+            Assert.That(entered.GetScenePresence(_client.AgentId).ScriptedControlCount, Is.EqualTo(1));
+            Assert.That(_changedRegion, Is.EqualTo(1), "changed(CHANGED_REGION) when the last rider is held, and not when the object is added");
+        }
+
+        [Test]
+        public void ThePresenceInTheRegionLeftIsAChildAgainWithTheViewersCircuitAndTheVehicleAndTheSeatAreGone()
+        {
+            JoinTheComms();
+            Scene entered = AddRegion(1001);
+            Accept(5);
+            int movedBefore = _client.MovedIntoRegion;
+
+            CrossOn(_scene, entered, _vehicle);
+
+            Assert.That(_rider.IsHeld, Is.False);
+            Assert.That(_rider.PassedOn, Is.True, "it went on with its vehicle");
+            Assert.That(_rider.IsChildAgent, Is.True, "a child of this region again");
+            Assert.That(_rider.ControllingClient, Is.SameAs(_client), "the viewer's own circuit is its client again: the stand-in is retired");
+            Assert.That(_rider.ParkedClient, Is.Null);
+            Assert.That(_scene.GetSceneObjectPart(_seat.UUID), Is.Null, "the vehicle is gone from here");
+            Assert.That(_scene.HeldSlotsInUse, Is.EqualTo(0), "the slot is given back");
+            Assert.That(_client.MovedIntoRegion, Is.EqualTo(movedBefore), "its viewer was told nothing");
+            Assert.That(_scene.IncomingCrossingQuery(_client.AgentId, _sender, Chain, 5), Is.EqualTo(CrossingAnswer.Superseded), "the region left of the first hop is told the crossing was taken, never unknown");
+        }
+
+        [Test]
+        public void TheRegionLeftIsNotToldWhatItsPresenceDidNotDo()
+        {
+            JoinTheComms();
+            Scene entered = AddRegion(1001);
+            Accept(5);
+            int linkChanges = _changedLink;
+
+            CrossOn(_scene, entered, _vehicle);
+
+            Assert.That(_changedLink, Is.EqualTo(linkChanges), "no changed(CHANGED_LINK) for a rider that crosses, as for any rider");
+            Assert.That(_scene.GetScenePresence(_client.AgentId), Is.SameAs(_rider), "the presence stays: it holds the viewer's circuit");
+        }
+
+        [Test]
+        public void ARegionEnteredTakesTheNextEpochOfTheRidersChainFromTheSender()
+        {
+            JoinTheComms();
+            Scene entered = AddRegion(1001);
+            Accept(5);
+
+            CrossOn(_scene, entered, _vehicle);
+
+            ScenePresence riderAtC = entered.GetScenePresence(_client.AgentId);
+            uint epoch = riderAtC.Authority.Read(out ulong sender, out ulong chain);
+            Assert.That(epoch, Is.EqualTo(6u), "one more than the epoch the region left held");
+            Assert.That(chain, Is.EqualTo(Chain));
+            Assert.That(sender, Is.EqualTo(_scene.RegionInfo.RegionHandle));
+        }
+
+        [Test]
+        public void TheRidersViewerReachingTheRegionEnteredWithACircuitThereTakesTheAvatarOver()
+        {
+            JoinTheComms();
+            Scene entered = AddRegion(1001);
+            // the region entered is a neighbour of the viewer's region: it has the viewer's circuit as a child
+            MockClientAPI viewerAtC = new MockClientAPI { AgentId = _client.AgentId, Scene = entered };
+            ScenePresence childAtC = ControlsTestKit.Present(entered, viewerAtC, child: true);
+            childAtC.ProvisionalClock = () => Interlocked.Read(ref _provisionalClock);
+            Accept(5);
+
+            CrossOn(_scene, entered, _vehicle);
+
+            Assert.That(childAtC.IsHeld, Is.True, "the child presence of the viewer's own circuit is the one that is held");
+            Assert.That(childAtC.ParkedClient, Is.SameAs(viewerAtC), "its circuit is parked");
+            uint localId = childAtC.LocalId;
+
+            viewerAtC.RaiseCompleteMovement();
+
+            Assert.That(childAtC.IsHeld, Is.False);
+            Assert.That(childAtC.ControllingClient, Is.SameAs(viewerAtC));
+            Assert.That(viewerAtC.MovedIntoRegion, Is.EqualTo(1), "the only region that sends AgentMovementComplete");
+            Assert.That(childAtC.LocalId, Is.EqualTo(localId), "as if nothing had happened");
+            Assert.That(VehicleIn(entered).IsSeatedAnywhere(_client.AgentId), Is.True);
+        }
+
+        [Test]
+        public void TheViewersArrivalAtTheRegionItsAvatarHasLeftMakesNoRootThereAndIsDropped()
+        {
+            JoinTheComms();
+            Scene entered = AddRegion(1001);
+            Accept(5);
+            CrossOn(_scene, entered, _vehicle);
+            int moved = _client.MovedIntoRegion;
+
+            _client.RaiseCompleteMovement();   // the viewer's CompleteAgentMovement reaches the region it was attached to, which its avatar has left
+
+            Assert.That(_rider.IsChildAgent, Is.True, "no second root");
+            Assert.That(_client.MovedIntoRegion, Is.EqualTo(moved), "no AgentMovementComplete: the viewer's own region does not change (the seam for the forward pointers)");
+            Assert.That(entered.GetScenePresence(_client.AgentId).IsHeld, Is.True, "the avatar is still held where it is");
+        }
+
+        [Test]
+        public void ThreeRegionsInARowTheVehicleAndTheRiderGoOnAndEachRegionLeftKeepsNothingButTheViewersCircuit()
+        {
+            JoinTheComms();
+            Scene second = AddRegion(1001);
+            Scene third = AddRegion(1002);
+            MockClientAPI viewerAtSecond = new MockClientAPI { AgentId = _client.AgentId, Scene = second };
+            ScenePresence childAtSecond = ControlsTestKit.Present(second, viewerAtSecond, child: true);
+            childAtSecond.ProvisionalClock = () => Interlocked.Read(ref _provisionalClock);
+            Accept(5);
+
+            Assert.That(CrossOn(_scene, second, _vehicle), Is.True);
+            Assert.That(CrossOn(second, third, VehicleIn(second)), Is.True);
+
+            ScenePresence riderAtThird = third.GetScenePresence(_client.AgentId);
+            Assert.That(riderAtThird, Is.Not.Null);
+            Assert.That(riderAtThird.IsHeld, Is.True, "held in the third region");
+            Assert.That(VehicleIn(third).IsSeatedAnywhere(_client.AgentId), Is.True);
+            Assert.That(VehicleIn(second), Is.Null);
+            Assert.That(childAtSecond.PassedOn, Is.True, "the second region passed it on");
+            Assert.That(childAtSecond.IsChildAgent, Is.True);
+            Assert.That(childAtSecond.ControllingClient, Is.SameAs(viewerAtSecond), "and keeps the viewer's circuit");
+            Assert.That(second.HeldSlotsInUse, Is.EqualTo(0));
+            Assert.That(third.HeldSlotsInUse, Is.EqualTo(1));
+            Assert.That(riderAtThird.Authority.Read(out ulong sender), Is.EqualTo(7u), "one epoch more at each hop");
+            Assert.That(sender, Is.EqualTo(second.RegionInfo.RegionHandle));
+        }
+
+        [Test]
+        public void AHolderWithNoCircuitOfTheViewerKeepsNoPresenceWhenTheVehicleGoesOn()
+        {
+            JoinTheComms();
+            Scene second = AddRegion(1001);
+            Scene third = AddRegion(1002);
+            Accept(5);
+            CrossOn(_scene, second, _vehicle);
+            Assert.That(second.GetScenePresence(_client.AgentId), Is.Not.Null, "held in the second region, with no circuit of the viewer there");
+
+            Assert.That(CrossOn(second, third, VehicleIn(second)), Is.True);
+
+            Assert.That(second.GetScenePresence(_client.AgentId), Is.Null, "no viewer's circuit to keep: nothing is left of the presence");
+            Assert.That(second.HeldSlotsInUse, Is.EqualTo(0));
+            Assert.That(third.GetScenePresence(_client.AgentId).IsHeld, Is.True);
+        }
+
+        [Test]
+        public void TheThirtySecondsRunFromTheFirstAcceptanceAcrossTheHops()
+        {
+            JoinTheComms();
+            Scene second = AddRegion(1001);
+            Accept(5);
+            Interlocked.Add(ref _provisionalClock, 20_000);   // 20 s after the first acceptance, the vehicle goes on
+            CrossOn(_scene, second, _vehicle);
+            ScenePresence riderAtSecond = second.GetScenePresence(_client.AgentId);
+            Assert.That(riderAtSecond.IsHeld, Is.True);
+
+            Interlocked.Add(ref _provisionalClock, 9_000);   // 29 s in all
+            riderAtSecond.Update();
+            Assert.That(second.GetScenePresence(_client.AgentId), Is.SameAs(riderAtSecond), "not yet: what is left of the 30 s went with it");
+
+            Interlocked.Add(ref _provisionalClock, 2_000);   // 31 s in all
+            riderAtSecond.Update();
+            WaitFor(() => second.GetScenePresence(_client.AgentId) == null);
+
+            Assert.That(second.GetScenePresence(_client.AgentId), Is.Null, "30 s from the first acceptance, however many regions it passed");
+            Assert.That(VehicleIn(second).IsSeatedAnywhere(_client.AgentId), Is.False, "it stood up as at a logout");
+        }
+
+        [Test]
+        public void ARiderWithNoTimeLeftIsNotCarriedAndStaysWhereItIs()
+        {
+            JoinTheComms();
+            Scene entered = AddRegion(1001);
+            Accept(5);
+            Interlocked.Add(ref _provisionalClock, (long)HeldRules.Timeout.TotalMilliseconds + 1);
+
+            CrossOn(_scene, entered, _vehicle);
+
+            Assert.That(entered.GetScenePresence(_client.AgentId), Is.Null, "an entry with none is not sent, or is refused");
+        }
+
+        [Test]
+        public void ARegionEnteredThatTakesNoEntryLeavesTheRiderStandingHeldWhereItWasAndTheVehicleGoesOn()
+        {
+            JoinTheComms();
+            Scene entered = AddRegion(1001);
+            entered.HeldPresenceFactory = (entry, standIn) => null;   // what a region of the previous minor does, in effect: no entry is taken, and it sends no confirmation
+            Accept(5);
+            Vector3 where = _rider.AbsolutePosition;
+
+            Assert.That(CrossOn(_scene, entered, _vehicle), Is.True, "the vehicle crossed");
+
+            Assert.That(entered.GetScenePresence(_client.AgentId), Is.Null);
+            Assert.That(_rider.IsHeld, Is.True, "the held avatar is still the region left's, until its viewer, the time-out or a login");
+            Assert.That(_scene.GetScenePresence(_client.AgentId), Is.SameAs(_rider));
+            Assert.That(_scene.GetSceneObjectPart(_seat.UUID), Is.Null);
+            Assert.That(_vehicle.IsSeatedAnywhere(_client.AgentId), Is.False, "it stands where the seat was");
+            Assert.That(_rider.AbsolutePosition.X, Is.EqualTo(where.X).Within(3.0));
+            Assert.That(_rider.PassedOn, Is.False);
+        }
+
+        [Test]
+        public void ARegionEnteredThatHoldsAsManyAsItMayRefusesTheEntryAndTheVehicleStillGoesOn()
+        {
+            JoinTheComms();
+            Scene entered = AddRegion(1001);
+            for (int i = 0; i < HeldRules.PerRegion; i++)
+                Assert.That(entered.TryReserveHeldSlot(), Is.True);
+            Accept(5);
+
+            Assert.That(CrossOn(_scene, entered, _vehicle), Is.True);
+
+            Assert.That(entered.GetScenePresence(_client.AgentId), Is.Null, "over the cap: refused before anything changes there");
+            Assert.That(_rider.IsHeld, Is.True);
+            Assert.That(VehicleIn(entered), Is.Not.Null, "the vehicle is there all the same");
+        }
+
+        [Test]
+        public void ARiderUnseatedBeforeTheEdgeStaysBehindStandingAndTheVehicleCrossesWithoutIt()
+        {
+            JoinTheComms();
+            Scene entered = AddRegion(1001);
+            Accept(5);
+            _rider.StandUp(false, true);
+
+            Assert.That(CrossOn(_scene, entered, _vehicle), Is.True);
+
+            Assert.That(entered.GetScenePresence(_client.AgentId), Is.Null, "a standing held avatar does not cross with a vehicle it is not on");
+            Assert.That(_rider.IsHeld, Is.True);
+            _rider.Update();
+            Assert.That(Util.IsValidRegionXY(_rider.AbsolutePosition), Is.True, "kept inside the region");
+        }
+
+        [Test]
+        public void ARiderUnseatedInTheSecondRegionStandsAndWaitsThereAndDoesNotCrossOnWithTheVehicle()
+        {
+            JoinTheComms();
+            Scene second = AddRegion(1001);
+            Scene third = AddRegion(1002);
+            Accept(5);
+            CrossOn(_scene, second, _vehicle);
+            ScenePresence riderAtSecond = second.GetScenePresence(_client.AgentId);
+
+            riderAtSecond.StandUp(false, true);
+            Assert.That(CrossOn(second, third, VehicleIn(second)), Is.True);
+
+            Assert.That(third.GetScenePresence(_client.AgentId), Is.Null, "the unseated rider is not carried");
+            Assert.That(riderAtSecond.IsHeld, Is.True, "an unseated held avatar stands and waits");
+            Assert.That(second.GetScenePresence(_client.AgentId), Is.SameAs(riderAtSecond));
+            riderAtSecond.Update();
+            Assert.That(Util.IsValidRegionXY(riderAtSecond.AbsolutePosition), Is.True);
+        }
+
+        [Test]
+        public void TheQueuedInstantMessagesTravelWithTheRiderAndAreDeliveredAtTheTakeoverThere()
+        {
+            JoinTheComms();
+            Scene entered = AddRegion(1001);
+            MockClientAPI viewerAtC = new MockClientAPI { AgentId = _client.AgentId, Scene = entered };
+            ScenePresence childAtC = ControlsTestKit.Present(entered, viewerAtC, child: true);
+            childAtC.ProvisionalClock = () => Interlocked.Read(ref _provisionalClock);
+            Accept(5);
+            _rider.ControllingClient.SendInstantMessage(Message(_client.AgentId, InstantMessageDialog.MessageFromAgent, "while you were away"));
+
+            CrossOn(_scene, entered, _vehicle);
+            viewerAtC.RaiseCompleteMovement();
+
+            Assert.That(viewerAtC.InstantMessages, Has.Count.EqualTo(1), "delivered once, at the takeover in the region it reached");
+            Assert.That(_client.InstantMessages, Is.Empty, "and not at the region it left");
+        }
+
+        [Test]
+        public void ACancelOfTheVehiclesCrossingUndoesTheHeldRidersTheRegionEnteredTook()
+        {
+            JoinTheComms();
+            Scene entered = AddRegion(1001);
+            MockClientAPI viewerAtC = new MockClientAPI { AgentId = _client.AgentId, Scene = entered };
+            ScenePresence childAtC = ControlsTestKit.Present(entered, viewerAtC, child: true);
+            childAtC.ProvisionalClock = () => Interlocked.Read(ref _provisionalClock);
+            Accept(5);
+            CrossOn(_scene, entered, _vehicle);
+            Assert.That(childAtC.IsHeld, Is.True);
+
+            // the sender gives up on the crossing (its answer was lost) and says so to the region entered
+            Assert.That(_local.SendDeleteObject(entered.RegionInfo.RegionHandle, _seat.UUID, 1), Is.True);
+
+            Assert.That(childAtC.IsHeld, Is.False, "the hold of the entry is undone");
+            Assert.That(childAtC.IsChildAgent, Is.True, "a child again, with the viewer's circuit");
+            Assert.That(childAtC.ControllingClient, Is.SameAs(viewerAtC));
+            Assert.That(entered.HeldSlotsInUse, Is.EqualTo(0));
+        }
+
+        [Test]
+        public void ACancelOfTheVehiclesCrossingRemovesAPresenceTheRegionEnteredMadeForTheEntry()
+        {
+            JoinTheComms();
+            Scene entered = AddRegion(1001);
+            Accept(5);
+            CrossOn(_scene, entered, _vehicle);
+            Assert.That(entered.GetScenePresence(_client.AgentId), Is.Not.Null);
+
+            _local.SendDeleteObject(entered.RegionInfo.RegionHandle, _seat.UUID, 1);
+
+            Assert.That(entered.GetScenePresence(_client.AgentId), Is.Null, "no viewer's circuit there to give it back to");
+            Assert.That(entered.HeldSlotsInUse, Is.EqualTo(0));
+        }
+
+        /// <summary>The way out of a region whose answer to the vehicle's message is lost on the way back: the region entered took the object and its riders, the sender is told it failed, and (as the REST layer does) says so to the region entered.</summary>
+        private sealed class LosesTheAnswer : IInterregionCommsOut
+        {
+            private readonly LocalInterregionComms m_inner;
+            public bool Lose;
+            /// <summary>The rider query gets no answer: the region asked is down, or of the previous minor.</summary>
+            public bool FailTheRiderQuery;
+
+            public LosesTheAnswer(LocalInterregionComms inner)
+            {
+                m_inner = inner;
+            }
+
+            public bool SendCreateObject(ulong regionHandle, SceneObjectGroup sog, List<UUID> avatars, bool isLocalCall, Vector3 posInOtherRegion, bool isAttachment, HeldRiderCarriage heldRiders = null)
+            {
+                bool taken = m_inner.SendCreateObject(regionHandle, sog, avatars, isLocalCall, posInOtherRegion, isAttachment, heldRiders);
+                if (!Lose || !taken)
+                    return taken;
+                m_inner.SendDeleteObject(regionHandle, sog.UUID, 1);
+                return false;
+            }
+
+            public bool SendCreateChildAgent(ulong regionHandle, AgentCircuitData aCircuit, bool authorize, out string reason) { return m_inner.SendCreateChildAgent(regionHandle, aCircuit, authorize, out reason); }
+            public bool SendChildAgentUpdate(ulong regionHandle, AgentData data) { return m_inner.SendChildAgentUpdate(regionHandle, data); }
+            public ChildAgentUpdate2Response SendChildAgentUpdate2(SimpleRegionInfo regionInfo, AgentData data) { return m_inner.SendChildAgentUpdate2(regionInfo, data); }
+            public System.Threading.Tasks.Task<(int Status, string Word)> SendForwardedControls(SimpleRegionInfo regionInfo, UUID agentId, ControlsForwardMessage message) { return m_inner.SendForwardedControls(regionInfo, agentId, message); }
+            public System.Threading.Tasks.Task<(int Status, string Word)> SendForwardedScriptEvents(SimpleRegionInfo regionInfo, UUID objectId, ScriptEventsForwardMessage message) { return m_inner.SendForwardedScriptEvents(regionInfo, objectId, message); }
+            public System.Threading.Tasks.Task<(int Status, string Word)> SendCrossingMessage(CrossingMessageKind kind, SimpleRegionInfo regionInfo, UUID agentId, ulong senderHandle, ulong chain, uint epoch) { return m_inner.SendCrossingMessage(kind, regionInfo, agentId, senderHandle, chain, epoch); }
+            public bool SendChildAgentUpdate(ulong regionHandle, AgentPosition data) { return m_inner.SendChildAgentUpdate(regionHandle, data); }
+            public bool SendReleaseAgent(ulong regionHandle, UUID id, string uri) { return m_inner.SendReleaseAgent(regionHandle, id, uri); }
+            public bool SendCloseAgent(ulong regionHandle, UUID id) { return m_inner.SendCloseAgent(regionHandle, id); }
+            public System.Threading.Tasks.Task<bool> SendCloseAgentAsync(SimpleRegionInfo regionInfo, UUID id) { return m_inner.SendCloseAgentAsync(regionInfo, id); }
+            public System.Threading.Tasks.Task<Tuple<bool, string>> SendCreateRemoteChildAgentAsync(SimpleRegionInfo regionInfo, AgentCircuitData aCircuit) { return m_inner.SendCreateRemoteChildAgentAsync(regionInfo, aCircuit); }
+            public bool SendUpdateEstateInfo(UUID regionID) { return m_inner.SendUpdateEstateInfo(regionID); }
+            public System.Threading.Tasks.Task<(int Status, string Body)> SendRiderQuery(SimpleRegionInfo regionInfo, UUID agentId, UUID sessionId, int hops) { return FailTheRiderQuery ? System.Threading.Tasks.Task.FromResult((0, (string)null)) : m_inner.SendRiderQuery(regionInfo, agentId, sessionId, hops); }
+        }
+
+        [Test]
+        public void ACancelAtTheSecondHopUndoesTheRiderThereAndLeavesItHeldInTheFirstRegionWithItsVehicle()
+        {
+            JoinTheComms();
+            Scene second = AddRegion(1001);
+            Scene third = AddRegion(1002);
+            LosesTheAnswer wire = new LosesTheAnswer(_local);
+            second.SetInterregionCommsForTest(wire);
+            Accept(5);
+            Assert.That(CrossOn(_scene, second, _vehicle), Is.True);
+            ScenePresence riderAtSecond = second.GetScenePresence(_client.AgentId);
+            wire.Lose = true;
+
+            Assert.That(CrossOn(second, third, VehicleIn(second)), Is.False, "the sender did not hear the answer");
+
+            Assert.That(third.GetScenePresence(_client.AgentId), Is.Null, "the third region undid the entry: no circuit of the viewer there, nothing is left");
+            Assert.That(third.HeldSlotsInUse, Is.EqualTo(0));
+            Assert.That(VehicleIn(third), Is.Null, "and deleted the vehicle");
+            Assert.That(riderAtSecond.IsHeld, Is.True, "the rider is held in the second region as it was");
+            Assert.That(riderAtSecond.PassedOn, Is.False);
+            Assert.That(VehicleIn(second), Is.Not.Null, "the vehicle is back in the scene there");
+            Assert.That(VehicleIn(second).IsSeatedAnywhere(_client.AgentId), Is.True, "and the rider is still on its seat");
+            Assert.That(second.HeldSlotsInUse, Is.EqualTo(1));
+        }
+
+        [Test]
+        public void ACancelFromTheRegionLeftOfTheFirstHopAfterTheRideWentOnDoesNothing()
+        {
+            JoinTheComms();
+            Scene entered = AddRegion(1001);
+            Accept(5);
+            CrossOn(_scene, entered, _vehicle);
+
+            Assert.That(_scene.IncomingCrossingCancel(_client.AgentId, _sender, Chain, 5), Is.EqualTo(CrossingAnswer.Nothing), "an acknowledged ride is never rolled back after the commit");
+            Assert.That(entered.GetScenePresence(_client.AgentId).IsHeld, Is.True);
+        }
+
+        [Test]
+        public void ATakeoverThatComesWhileTheRideIsBeingPassedOnWaitsForTheOutcome()
+        {
+            JoinTheComms();
+            Scene entered = AddRegion(1001);
+            Accept(5);
+            ManualResetEventSlim building = new ManualResetEventSlim(false);
+            ManualResetEventSlim go = new ManualResetEventSlim(false);
+            _rider.PassOnHook = () => { building.Set(); go.Wait(TimeSpan.FromSeconds(10)); };
+            Thread crossing = new Thread(() => CrossOn(_scene, entered, _vehicle));
+            crossing.Start();
+            Assert.That(building.Wait(TimeSpan.FromSeconds(10)), Is.True);
+
+            Thread arrival = new Thread(() => _client.RaiseCompleteMovement());
+            arrival.Start();
+            Thread.Sleep(200);
+            Assert.That(_client.MovedIntoRegion, Is.EqualTo(0), "the takeover waits for the outcome of the pass-on");
+            go.Set();
+            crossing.Join(TimeSpan.FromSeconds(10));
+            arrival.Join(TimeSpan.FromSeconds(10));
+
+            Assert.That(_client.MovedIntoRegion, Is.EqualTo(0), "the avatar went on: no second root here");
+            Assert.That(entered.GetScenePresence(_client.AgentId).IsHeld, Is.True);
+        }
+
+        [Test]
+        public void ATakeoverThatComesWhileTheRideIsBeingPassedOnAndWhoseCrossingFailsTakesTheAvatarOverHere()
+        {
+            JoinTheComms();
+            Scene entered = AddRegion(1001, knowsTheOwner: false);   // it refuses the object: its owner is not an account it knows
+            Accept(5);
+            ManualResetEventSlim building = new ManualResetEventSlim(false);
+            ManualResetEventSlim go = new ManualResetEventSlim(false);
+            _rider.PassOnHook = () => { building.Set(); go.Wait(TimeSpan.FromSeconds(10)); };
+            Thread crossing = new Thread(() => CrossOn(_scene, entered, _vehicle));
+            crossing.Start();
+            Assert.That(building.Wait(TimeSpan.FromSeconds(10)), Is.True);
+            Thread arrival = new Thread(() => _client.RaiseCompleteMovement());
+            arrival.Start();
+            Thread.Sleep(100);
+            go.Set();
+            crossing.Join(TimeSpan.FromSeconds(10));
+            arrival.Join(TimeSpan.FromSeconds(10));
+
+            Assert.That(_rider.IsHeld, Is.False, "the crossing failed: the avatar is the viewer's");
+            Assert.That(_client.MovedIntoRegion, Is.EqualTo(1), "the takeover went on after the wait");
+            Assert.That(_rider.PassedOn, Is.False);
         }
     }
 }

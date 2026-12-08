@@ -73,6 +73,7 @@ Halcyon.Framework.Communications.Messages.ControlsForwardMessage
   10 CameraUpAxis Vector3
   11 Far Single
   12 AgeMilliseconds Single
+  13 Hops UInt32
 Halcyon.Framework.Communications.Messages.ForwardedScriptEvent
   1 Sequence UInt32
   2 Event Byte[]
@@ -80,12 +81,42 @@ Halcyon.Framework.Communications.Messages.FriendsListRequest
   1 FriendListOwner Guid
 Halcyon.Framework.Communications.Messages.FriendsListResponse
   1 FriendList List`1
+Halcyon.Framework.Communications.Messages.HeldRiderCircuit
+  1 CircuitCode UInt32
+  2 SecureSessionId Guid
+  3 CapsPath String
+  4 FirstName String
+  5 LastName String
+  6 ClientVersion String
+Halcyon.Framework.Communications.Messages.HeldRiderInstantMessage
+  1 FromAgentId Guid
+  2 FromAgentName String
+  3 ToAgentId Guid
+  4 Dialog UInt32
+  5 FromGroup Boolean
+  6 Message String
+  7 ImSessionId Guid
+  8 Offline UInt32
+  9 Position Vector3
+  10 BinaryBucket Byte[]
+  11 ParentEstateId UInt32
+  12 RegionId Guid
+  13 Timestamp UInt32
+Halcyon.Framework.Communications.Messages.HeldRiderMessage
+  1 AgentId Guid
+  2 SessionId Guid
+  3 SeatPart Guid
+  4 State AgentPutMessage
+  5 Circuit HeldRiderCircuit
+  6 TimeLeftMilliseconds Double
+  7 Messages List`1
 Halcyon.Framework.Communications.Messages.ObjectPostMessage
   1 Sog Byte[]
   2 Pos Nullable`1
   3 NumAvatars Int32
   4 Avatars Guid[]
   5 SuspendedMilliseconds Nullable`1
+  6 HeldRiders List`1
 Halcyon.Framework.Communications.Messages.PackedAgentPrefs
   1 Hover Double
   2 LanguageIsPublic Boolean

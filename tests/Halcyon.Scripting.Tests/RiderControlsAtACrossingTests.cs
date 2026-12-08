@@ -106,7 +106,7 @@ namespace Halcyon.Scripting.Tests
         }
 
         /// <summary>The object arrives in the region entered, as Scene.IncomingCreateObject puts it in: the scripts are started from the state it carries, and the load goes on in the engine.</summary>
-        private void TheObjectArrives(byte[] state, double stoppedMilliseconds, bool waitForTheScript)
+        private void TheObjectArrives(byte[] state, double stoppedMilliseconds, bool waitForTheScript, bool presentTheRider = true)
         {
             _entered.RezObject(_item, _asset, Vehicle());
             _entered.Item.PermsGranter = _riderId;
@@ -119,6 +119,8 @@ namespace Halcyon.Scripting.Tests
             if (waitForTheScript)
                 Assert.That(System.Threading.SpinWait.SpinUntil(() => Running(_entered), 20000), Is.True, "the script runs in the region entered\n" + _entered.LogText());
 
+            if (!presentTheRider)
+                return;
             _riderClient = new MockClientAPI { AgentId = _riderId, Scene = _entered.Scene };
             _rider = Present(_entered.Scene, _riderClient, child: true);
         }
@@ -171,6 +173,42 @@ namespace Halcyon.Scripting.Tests
 
             Assert.That(ForwardTheDriversKey(2, 0), Is.EqualTo(ControlsOutcome.Delivered));
             Assert.That(TheScriptSaid("control 0 1"), Is.True, "and its release");
+        }
+
+        [Test]
+        public void ARiderTheVehiclesMessageCarriesIsHeldAtTheAcceptanceAndTheDriversKeyReachesTheScript()
+        {
+            byte[] state = LeaveWithTheDriversControls(out double stopped);
+            TheObjectArrives(state, stopped, waitForTheScript: true, presentTheRider: false);
+            MockClientAPI standIn = null;
+            _entered.Scene.HeldPresenceFactory = (entry, held) =>
+            {
+                standIn = new MockClientAPI { AgentId = entry.AgentId, Scene = _entered.Scene };
+                _rider = Present(_entered.Scene, standIn, child: true);
+                return _rider;
+            };
+            AgentData data = new AgentData
+            {
+                AgentID = _riderId, RegionHandle = _sender, SessionID = UUID.Random(), Appearance = new AvatarAppearance(_riderId), Groups = new AgentGroupData[0],
+                Anims = new Halcyon.Framework.Animation[0], AgentPrefs = new AgentPreferencesData(), Throttles = new byte[28], RemoteAgents = new List<RemotePresenceInfo>(),
+                Position = new Vector3(2f, 128f, 31f), Velocity = new Vector3(40f, 0f, 0f), Size = new Vector3(0f, 0f, 1.8f), BodyRotation = Quaternion.Identity, HeadRotation = Quaternion.Identity,
+                AtAxis = Vector3.UnitX, LeftAxis = Vector3.UnitY, UpAxis = Vector3.UnitZ, Far = 64f, LocomotionFlags = AgentLocomotionFlags.Crossing, AuthorityEpoch = 5, AuthorityChain = 0xC0FFEEUL,
+                SatOnGroup = _entered.Group.UUID, SatOnPrim = _entered.Part.UUID, SatOnPrimOffset = new Vector3(0f, 0f, 0.5f),
+            };
+            HeldRiderCarriage carriage = new HeldRiderCarriage();
+            carriage.Entries.Add(new HeldRiderEntry
+            {
+                AgentId = _riderId, SessionId = data.SessionID, SeatPart = _entered.Part.UUID, State = data, TimeLeft = TimeSpan.FromSeconds(20),
+                Circuit = new AgentCircuitData { AgentID = _riderId, SessionID = data.SessionID, SecureSessionID = UUID.Random(), CircuitCode = 91, CapsPath = "caps-held", FirstName = "Held", LastName = "Rider" },
+            });
+
+            _entered.Scene.TakeHeldRiders(_entered.Group, carriage);
+
+            Assert.That(carriage.Taken, Is.EquivalentTo(new[] { _riderId }));
+            Assert.That(_rider.IsHeld, Is.True, "held in the region entered: seated, no viewer attached");
+            Assert.That(System.Threading.SpinWait.SpinUntil(() => _rider.ScriptedControlCount == 1, 15000), Is.True, "the vehicle's script took the rider's controls again, with no viewer attached\n" + _entered.LogText());
+            Assert.That(ForwardTheDriversKey(1, AtPos), Is.EqualTo(ControlsOutcome.Delivered));
+            Assert.That(TheScriptSaid("control 1 1"), Is.True, "the driver's forward key reached the script as a control event: said so " + string.Join("|", _entered.Said));
         }
 
         [Test]

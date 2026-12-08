@@ -5003,13 +5003,18 @@ namespace Halcyon.Region.Framework.Scenes
         /// before sending the avatars over to the neighbor region
         /// </summary>
         /// <param name="newRegionHandle"></param>
+        /// <param name="only">When given, only the sitters in it cross with their viewers (the ones the crossing counted); null: every sitter that is not held.</param>
         /// <returns></returns>
-        public async Task BeginCrossSittingAvatars(ulong newRegionHandle)
+        public async Task BeginCrossSittingAvatars(ulong newRegionHandle, ICollection<UUID> only = null)
         {
             System.Lazy<List<Task>> crossingUsers = new System.Lazy<List<Task>>();
 
             ForEachSittingAvatar((ScenePresence sp) =>
             {
+                if (sp.IsHeld)
+                    return;   // a held avatar has no viewer here to send: it crosses inside the object's own message (ADR 0048 point 3)
+                if (only != null && !only.Contains(sp.UUID))
+                    return;   // not one of the riders the crossing counted (the caller sorted the sitters once)
                 PositionInfo posInfo = sp.GetPosInfo();
                 if (posInfo != null)
                     crossingUsers.Value.Add(sp.CrossIntoNewRegionWithGroup(this, posInfo.Parent, newRegionHandle));

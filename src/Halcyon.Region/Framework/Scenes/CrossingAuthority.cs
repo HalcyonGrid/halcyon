@@ -41,17 +41,39 @@ namespace Halcyon.Region.Framework.Scenes
         public static readonly TimeSpan Timeout = ProvisionalRules.Timeout;
 
         /// <summary>
-        /// Why a held avatar's session ended at its time (ADR 0048 point 6): logged, and <b>not sent</b> to the viewer today (<see cref="ParkedViewerAtTheTimeOut"/>). Kept for when the region entered can ask the region
-        /// left that the rider is not there (the forward pointers and the rider query, ADR 0048's amendment of 2026-12-07).
+        /// Why a held avatar's session ended at its time (ADR 0048 point 6): logged, and sent to the viewer only where <see cref="ParkedViewerAtTheTimeOut"/> says it is certain that the rider is not in the region it left.
         /// </summary>
         public const string TimedOutMessage = "Your viewer did not reach the region your vehicle had gone into in time, so you were logged out. Please log in again.";
 
         /// <summary>
-        /// What the viewer's parked circuit is sent when the held session ends at its time: nothing, it is closed (the owner, ADR 0048's amendment of 2026-12-07). The region entered cannot tell whether the ride
-        /// committed, and a viewer does not check which region a kick comes from, so a kick then could log out a resident who is live in the region left. The ends that are certain (a log-off from the grid, a kick, a
-        /// ban, an eject) still kick with their reason (<c>ScenePresence.TellTheParkedViewerTheSessionEnded</c>).
+        /// What the viewer's parked circuit is sent when the held session ends at its time (ADR 0048's amendment of 2026-12-07). The region entered cannot tell by itself whether the ride committed, and a viewer does not check
+        /// which region a kick comes from, so a kick could log out a resident who is live in the region left. The region entered therefore asks the region left (along its pointers) where the rider is: only the answer that the
+        /// rider is not there (<c>none</c>, or a <c>passed</c> that names this very region) is a certain end, and the viewer is kicked with <see cref="TimedOutMessage"/>; every other answer, and any failure to get one, closes
+        /// the circuit silently. The ends that are certain without asking (a log-off from the grid, a kick, a ban, an eject) kick with their reason (<c>ScenePresence.TellTheParkedViewerTheSessionEnded</c>).
         /// </summary>
-        public const ParkedViewerAtTheEnd ParkedViewerAtTheTimeOut = ParkedViewerAtTheEnd.CloseSilently;
+        public static ParkedViewerAtTheEnd ParkedViewerAtTheTimeOut(RiderAnswer regionLeft, ulong thisRegion)
+        {
+            if (regionLeft == null)
+                return ParkedViewerAtTheEnd.CloseSilently;
+            switch (regionLeft.Where)
+            {
+                case RiderWhere.None:
+                    return ParkedViewerAtTheEnd.Kick;   // the region left says the rider is not there: it is here and nowhere else
+                case RiderWhere.Passed:
+                    return regionLeft.Handle == thisRegion ? ParkedViewerAtTheEnd.Kick : ParkedViewerAtTheEnd.CloseSilently;   // the region left's pointer leads to this region itself: nowhere else
+                default:
+                    return ParkedViewerAtTheEnd.CloseSilently;   // held there, or no certain answer: a kick could log out a resident who is live in the region left
+            }
+        }
+
+        /// <summary>How long a forward pointer outlasts the hold it was made for: a viewer that is still on its way when the 30 s run out is still sent on (ADR 0048 point 4).</summary>
+        public static readonly TimeSpan PointerMargin = TimeSpan.FromSeconds(10);
+
+        /// <summary>At most this many forward pointers in one region: a pass-on over the cap leaves the rider behind (ADR 0048 point 4).</summary>
+        public const int PointersPerRegion = 64;
+
+        /// <summary>The longest the rider query (and the walk it takes along the pointers) is waited for, all in all (ADR 0048 point 4).</summary>
+        public static readonly TimeSpan QueryBound = TimeSpan.FromSeconds(2);
     }
 
     /// <summary>What the viewer's parked circuit is sent when a held session ends.</summary>

@@ -19,5 +19,20 @@ namespace Halcyon.Framework.Communications.Messages
         /// entered what it holds of it (ADR 0045 points 6 and 7, handoff brief 63c-3). Nothing is in a body: the sender, the chain and the epoch are in the path, the key is in the headers.
         /// </summary>
         public const string CrossingAction = "crossing";
+
+        /// <summary>
+        /// The fourth segment of <c>GET /agent2/&lt;agent id&gt;/&lt;region handle&gt;/rider/&lt;session id&gt;</c> (ADR 0048 point 4): a region asks another where a rider is, or whether it holds it. The answer's body is one
+        /// of <c>held</c>, <c>passed &lt;region handle&gt; &lt;capability path&gt;</c>, <c>none</c> or <c>unknown</c> (the region asked could not ask on). Nothing is in a request body.
+        /// </summary>
+        public const string RiderAction = "rider";
+
+        /// <summary>
+        /// The request header of the rider query that counts the regions the question has passed through: a region that is asked and has only a pointer asks the next region with one more, and answers
+        /// <c>unknown</c> when the count is at <see cref="MaxChainDepth"/>. Absent means 0. A region of the previous minor ignores it.
+        /// </summary>
+        public const string RiderHopsHeader = "X-Halcyon-Rider-Hops";
+
+        /// <summary>How deep a chain of forward pointers is followed by the rider query and by the forwarded controls (ADR 0048 point 4).</summary>
+        public const int MaxChainDepth = 8;
     }
 }

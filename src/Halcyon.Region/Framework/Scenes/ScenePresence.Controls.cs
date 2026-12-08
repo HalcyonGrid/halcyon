@@ -73,7 +73,8 @@ namespace Halcyon.Region.Framework.Scenes
         /// forwarded to <paramref name="target"/>, and sends at once what the viewer said after the update was written. No window is opened over <see cref="ControlsForwardingRules.WindowsPerRegion"/> (counted).
         /// </summary>
         /// <param name="initialFlags">The control flags the update of the crossing carried.</param>
-        public bool OpenControlsForwarding(SimpleRegionInfo target, uint epoch, uint initialFlags)
+        /// <param name="lasts">How long the window is open: <see cref="ControlsForwardingRules.Window"/> unless given (a ride's lasts as long as the hold can, <see cref="ControlsForwardingRules.WindowFor"/>).</param>
+        public bool OpenControlsForwarding(SimpleRegionInfo target, uint epoch, uint initialFlags, TimeSpan? lasts = null)
         {
             RegionMeasurements measurements = m_scene.StatsReporter?.Measurements;
             if (target == null || epoch == 0)
@@ -87,7 +88,7 @@ namespace Halcyon.Region.Framework.Scenes
 
             UUID agent = UUID;
             ControlsForwardingWindow window = new ControlsForwardingWindow(agent, m_scene.RegionInfo.RegionHandle, epoch, initialFlags,
-                message => m_scene.SendForwardedControls(target, agent, message), measurements);
+                message => m_scene.SendForwardedControls(target, agent, message), measurements, null, lasts);
             m_outgoingControls?.Stop();
             m_outgoingControls = window;
             window.Start();
@@ -133,12 +134,12 @@ namespace Halcyon.Region.Framework.Scenes
         /// The region entered took the update of a crossing with a new epoch: opens the window in which it takes the controls the region left forwards (ADR 0045 points 3 and 7). Over
         /// <see cref="ControlsForwardingRules.WindowsPerRegion"/> windows open in the region no window is opened (counted): the crossing is taken as ever and nothing is forwarded for it.
         /// </summary>
-        internal bool OpenIncomingControlsWindow(uint epoch)
+        internal bool OpenIncomingControlsWindow(uint epoch, bool ride = false)
         {
-            return OpenIncomingControlsWindow(epoch, Environment.TickCount64);
+            return OpenIncomingControlsWindow(epoch, Environment.TickCount64, ride);
         }
 
-        internal bool OpenIncomingControlsWindow(uint epoch, long openedAtMilliseconds)
+        internal bool OpenIncomingControlsWindow(uint epoch, long openedAtMilliseconds, bool ride = false)
         {
             if (epoch == 0)
                 return false;
@@ -150,8 +151,25 @@ namespace Halcyon.Region.Framework.Scenes
                 return false;
             }
 
-            m_incomingControls = new IncomingControlsWindow(epoch, openedAtMilliseconds);
+            m_incomingControls = new IncomingControlsWindow(epoch, openedAtMilliseconds, ControlsForwardingRules.WindowFor(ride));
             return true;
+        }
+
+        /// <summary>How long the window this region takes forwarded controls in lasts, from its acceptance (tests); null when none is open.</summary>
+        internal TimeSpan? IncomingControlsLast
+        {
+            get { return m_incomingControls?.Lasts; }
+        }
+
+        /// <summary>
+        /// The window this region takes forwarded controls in, handed over with its state (the last sequence, the rate) to the forward pointer of an avatar that went on (ADR 0048 point 4): this presence takes no more
+        /// forwarded controls, the pointer relays them. Null when none is open.
+        /// </summary>
+        internal IncomingControlsWindow TakeIncomingControlsWindow()
+        {
+            IncomingControlsWindow window = m_incomingControls;
+            m_incomingControls = null;
+            return window;
         }
 
         internal void CloseIncomingControlsWindow()
@@ -174,6 +192,12 @@ namespace Halcyon.Region.Framework.Scenes
         /// <param name="arrivedAt"><see cref="Stopwatch.GetTimestamp"/> when the request reached this region.</param>
         internal ControlsOutcome AcceptForwardedControls(ControlsForwardMessage message, long arrivedAt)
         {
+            // A vehicle that came back to the region it was first held in (B, C, B): the region the ride first came from still forwards with the epoch it sent B the first time, which is older than the one
+            // the avatar came back with. That window was taken from the pointer this hold replaced, and its keys still drive the vehicle's scripts until the viewer takes the avatar over (ADR 0048 point 4).
+            HeldRide alternate = m_held;
+            if (alternate != null && alternate.AlternateWindow != null && message.Epoch != 0 && message.Epoch == alternate.AlternateEpoch && message.SenderRegion == alternate.AlternateSender)
+                return AdmitForwardedControls(alternate.AlternateWindow, message, arrivedAt);
+
             uint held = Authority.Read(out ulong recordedSender);
             if (message.Epoch != 0 && message.Epoch < held)
                 return ControlsOutcome.StaleEpoch;
@@ -186,6 +210,11 @@ namespace Halcyon.Region.Framework.Scenes
             if (window.Epoch != message.Epoch)
                 return ControlsOutcome.StaleEpoch;
 
+            return AdmitForwardedControls(window, message, arrivedAt);
+        }
+
+        private ControlsOutcome AdmitForwardedControls(IncomingControlsWindow window, ControlsForwardMessage message, long arrivedAt)
+        {
             uint before = m_AgentControlFlags;
             return window.Admit(message.Sequence, Environment.TickCount64, () =>
             {

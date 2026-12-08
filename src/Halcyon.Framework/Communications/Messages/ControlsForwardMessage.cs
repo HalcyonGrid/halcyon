@@ -58,6 +58,13 @@ namespace Halcyon.Framework.Communications.Messages
         [ProtoMember(12)]
         public float AgeMilliseconds;
 
+        /// <summary>
+        /// How many regions have relayed this message already (ADR 0048 point 4: a region that holds a forward pointer sends on what the region before it forwarded, at most <see cref="AuthorityEpoch.MaxChainDepth"/> deep). 0, and
+        /// absent from the wire, for a message that comes straight from the region the viewer was attached to.
+        /// </summary>
+        [ProtoMember(13)]
+        public uint Hops;
+
         static ControlsForwardMessage()
         {
             ProtoBuf.Serializer.PrepareSerializer<ControlsForwardMessage>();

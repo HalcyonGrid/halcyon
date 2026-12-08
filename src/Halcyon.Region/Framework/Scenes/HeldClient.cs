@@ -2,6 +2,7 @@ using System;
 using System.Collections.Generic;
 using System.Linq;
 using Halcyon.Framework;
+using Halcyon.Region.Framework.Interfaces;
 using LibreMetaverse;
 
 namespace Halcyon.Region.Framework.Scenes
@@ -151,6 +152,26 @@ namespace Halcyon.Region.Framework.Scenes
                 return (byte[])m_throttles.Clone();
         }
 
+        /// <summary>
+        /// The groups the region's own groups service has the avatar in, as a viewer's client reads them at its connection: a stand-in made for a held rider that came with a vehicle has no viewer to have read them,
+        /// and what the sender wrote of the avatar's groups is never applied (the same rule as for an update).
+        /// </summary>
+        public override void RefreshGroupMembership()
+        {
+            IGroupsModule groups = m_scene.RequestModuleInterface<IGroupsModule>();
+            if (groups == null)
+                return;
+            GroupMembershipData[] membership = groups.GetMembershipData(m_UUID);
+            if (membership == null)
+                return;
+            lock (m_lock)
+            {
+                m_groups.Clear();
+                foreach (GroupMembershipData g in membership)
+                    m_groups[g.GroupID] = new AgentGroupData(g.GroupID, g.GroupPowers, false);
+            }
+        }
+
         public override void SetChildAgentThrottle(byte[] throttle)
         {
             if (throttle == null)
@@ -224,6 +245,13 @@ namespace Halcyon.Region.Framework.Scenes
                 notKept(im);
             else
                 m_log.InfoFormat("[HELD]: An instant message to the held avatar {0} was not kept: the queue holds {1}", m_UUID, MaxQueuedMessages);
+        }
+
+        /// <summary>The instant messages kept for the viewer, oldest first, and the queue left as it is: what goes on with a vehicle is copied, and taken out only when the region entered has taken it.</summary>
+        internal List<GridInstantMessage> PeekQueuedMessages()
+        {
+            lock (m_lock)
+                return new List<GridInstantMessage>(m_queued);
         }
 
         /// <summary>The instant messages kept for the viewer, oldest first, and the queue emptied.</summary>

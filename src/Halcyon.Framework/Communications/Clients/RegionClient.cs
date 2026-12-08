@@ -28,6 +28,7 @@
 using System;
 using System.Collections.Generic;
 using System.IO;
+using System.Linq;
 using System.Net;
 using System.Net.Http;
 using System.Reflection;
@@ -618,6 +619,42 @@ namespace Halcyon.Framework.Communications.Clients
             }
         }
 
+        /// <summary>The longest line of the rider query's answer that is read: <c>passed &lt;handle&gt; &lt;capability path&gt;</c>.</summary>
+        private const int RiderAnswerChars = 256;
+
+        /// <summary>
+        /// <c>GET /agent2/&lt;agent id&gt;/&lt;region handle&gt;/rider/&lt;session id&gt;</c> (ADR 0048 point 4): asks a region where a rider is, on the grid-key channel, through <see cref="GridKeyRequest.Pooled"/>, with the count of
+        /// regions the question has passed through in <see cref="AuthorityEpoch.RiderHopsHeader"/>. Returns the HTTP status and the body (one short line), or 0 for no answer. Only sent to a region that took a held rider entry
+        /// (a region of this minor): a region of the previous minor reads <c>GET /agent2/</c> as a wait for a presence.
+        /// </summary>
+        public async Task<(int Status, string Body)> DoRiderQueryAsync(SimpleRegionInfo regInfo, UUID agentId, UUID sessionId, int hops, TimeSpan bound)
+        {
+            ulong regionHandle = GetRegionHandle(regInfo.RegionHandle);
+            string uri = "http://" + regInfo.ExternalHostName + ":" + regInfo.HttpPort + "/agent2/" + agentId + "/" + regionHandle + "/" + AuthorityEpoch.RiderAction + "/" + sessionId;
+
+            try
+            {
+                using (CancellationTokenSource cancel = new CancellationTokenSource(bound))
+                using (HttpRequestMessage request = GridKeyRequest.CreateMessage(HttpMethod.Get, uri, _gridSendKey))
+                {
+                    request.Headers.TryAddWithoutValidation(AuthorityEpoch.RiderHopsHeader, hops.ToString(System.Globalization.CultureInfo.InvariantCulture));
+                    using (HttpResponseMessage response = await GridKeyRequest.Pooled.SendAsync(request, HttpCompletionOption.ResponseHeadersRead, cancel.Token).ConfigureAwait(false))
+                    using (Stream stream = await response.Content.ReadAsStreamAsync(cancel.Token).ConfigureAwait(false))
+                    using (StreamReader reader = new StreamReader(stream, Encoding.UTF8))
+                    {
+                        // To the end of the line's room or of the body: a single read may return a part of what was sent.
+                        char[] line = new char[RiderAnswerChars];
+                        int read = await reader.ReadBlockAsync(line.AsMemory(), cancel.Token).ConfigureAwait(false);
+                        return ((int)response.StatusCode, new string(line, 0, read).Trim());
+                    }
+                }
+            }
+            catch (Exception)
+            {
+                return (0, null);
+            }
+        }
+
         private static async Task<string> ReadWord(HttpResponseMessage response, CancellationToken cancel)
         {
             try
@@ -751,6 +788,35 @@ namespace Halcyon.Framework.Communications.Clients
             return nonceID != 0 && long.TryParse(value, System.Globalization.NumberStyles.Integer, System.Globalization.CultureInfo.InvariantCulture, out long acknowledged) && acknowledged == nonceID;
         }
 
+        /// <summary>
+        /// The held riders the region entered says it took: the agent ids of <see cref="HeldRiderWire.ConfirmationHeader"/>, and only those that were sent. A header that is missing (a region of the previous minor) or
+        /// names an agent that was not sent takes none.
+        /// </summary>
+        private static void ReadTakenHeldRiders(WebResponse response, HeldRiderCarriage heldRiders)
+        {
+            if (heldRiders == null || !heldRiders.Any)
+                return;
+            string value = response.Headers[HeldRiderWire.ConfirmationHeader];
+            if (String.IsNullOrEmpty(value))
+                return;
+            foreach (string part in value.Split(new[] { ',' }, StringSplitOptions.RemoveEmptyEntries))
+            {
+                if (UUID.TryParse(part.Trim(), out UUID id) && heldRiders.Entries.Any(e => e.AgentId == id))
+                    heldRiders.Taken.Add(id);
+            }
+
+            // The capability path the region entered registered for a rider, where it is not the entry's (optional: no header, the entry's path).
+            string paths = response.Headers[HeldRiderWire.PathsHeader];
+            if (String.IsNullOrEmpty(paths))
+                return;
+            foreach (string part in paths.Split(new[] { ',' }, StringSplitOptions.RemoveEmptyEntries))
+            {
+                int equals = part.IndexOf('=');
+                if (equals > 0 && UUID.TryParse(part.Substring(0, equals).Trim(), out UUID id) && heldRiders.Taken.Contains(id) && HeldRiderWire.IsCapabilityPath(part.Substring(equals + 1).Trim()))
+                    heldRiders.Paths[id] = part.Substring(equals + 1).Trim();
+            }
+        }
+
         public enum CreateObject2Ret
         {
             Ok,
@@ -774,8 +840,9 @@ namespace Halcyon.Framework.Communications.Clients
 
         /// <param name="refused">The call failed before anything reached a region (<see cref="IsRegionNotAtAddress"/>).</param>
         /// <param name="forwardingAcknowledged">The region entered took the crossing and said it will take the events forwarded for the object's scripts (<see cref="ScriptForwarding.AcknowledgementHeader"/> carrying this crossing's nonce). A region of the previous minor sends no such header.</param>
+        /// <param name="heldRiders">Optional (ADR 0048 point 3): the vehicle's held riders, sent in the message's field 6; the ids the region entered says it took (<see cref="HeldRiderWire.ConfirmationHeader"/>) are put in <see cref="HeldRiderCarriage.Taken"/>. They are left out when the message would be longer than <see cref="HeldRiderWire.BodyLimitBytes"/>.</param>
         public CreateObject2Ret DoCreateObject2Call(RegionInfo region, UUID sogId, byte[] sogBytes, bool allowScriptCrossing,
-            Vector3 pos, bool isAttachment, long nonceID, List<UUID> avatars, out bool refused, out bool forwardingAcknowledged, double? suspendedMilliseconds = null)
+            Vector3 pos, bool isAttachment, long nonceID, List<UUID> avatars, out bool refused, out bool forwardingAcknowledged, double? suspendedMilliseconds = null, HeldRiderCarriage heldRiders = null)
         {
             refused = false;
             forwardingAcknowledged = false;
@@ -801,12 +868,32 @@ namespace Halcyon.Framework.Communications.Clients
             }
 
             ObjectPostMessage message = new ObjectPostMessage { NumAvatars = avatarsArray.Length, Pos = pos, Sog = sogBytes, Avatars = avatarsArray, SuspendedMilliseconds = suspendedMilliseconds };
+            byte[] withHeldRiders = null;
+            if (heldRiders != null && heldRiders.Any)
+            {
+                // The held riders go in the same message, and the message must stay within what a region reads (the previous minor's bound is the same): over it they are left out, and stay where they are.
+                message.HeldRiders = heldRiders.Entries.Select(e => e.ToMessage()).ToList();
+                using (MemoryStream body = new MemoryStream())
+                {
+                    ProtoBuf.Serializer.Serialize(body, message);
+                    if (body.Length <= HeldRiderWire.BodyLimitBytes)
+                        withHeldRiders = body.ToArray();
+                    else
+                    {
+                        m_log.WarnFormat("[REST COMMS]: the held riders of {0} are left out of its crossing: the message would be {1} bytes", sogId, body.Length);
+                        message.HeldRiders = null;
+                    }
+                }
+            }
 
             try
             { 
                 // send the Post
                 Stream os = objectCreateRequest.GetRequestStream();
-                ProtoBuf.Serializer.Serialize(os, message);
+                if (withHeldRiders != null)
+                    os.Write(withHeldRiders, 0, withHeldRiders.Length);
+                else
+                    ProtoBuf.Serializer.Serialize(os, message);
 
                 os.Flush();
                 os.Close();
@@ -850,6 +937,7 @@ namespace Halcyon.Framework.Communications.Clients
                 else if (webResponse.StatusCode == HttpStatusCode.OK)
                 {
                     forwardingAcknowledged = AcknowledgesForwarding(webResponse, nonceID);
+                    ReadTakenHeldRiders(webResponse, heldRiders);
                     return CreateObject2Ret.Ok;
                 }
                 else
@@ -878,6 +966,7 @@ namespace Halcyon.Framework.Communications.Clients
                     else if (response.StatusCode == HttpStatusCode.OK)
                     {
                         forwardingAcknowledged = AcknowledgesForwarding(response, nonceID);
+                        ReadTakenHeldRiders(response, heldRiders);
                         return CreateObject2Ret.Ok;
                     }
                     else

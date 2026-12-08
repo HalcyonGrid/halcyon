@@ -30,6 +30,7 @@ using System.Collections;
 using System.Collections.Generic;
 using System.Collections.Specialized;
 using System.IO;
+using System.Linq;
 using System.Net;
 using System.Net.Http;
 using System.Reflection;
@@ -357,14 +358,14 @@ namespace Halcyon.Region.CoreModules.ServiceConnectors.Interregion
         }
 
         public bool SendCreateObject(ulong regionHandle, SceneObjectGroup sog, List<UUID> avatars, bool isLocalCall, Vector3 posInOtherRegion,
-            bool isAttachment)
+            bool isAttachment, HeldRiderCarriage heldRiders = null)
         {
             int createObjectStart = Environment.TickCount;
 
             try
             {
                 // Try local first
-                if (m_localBackend.SendCreateObject(regionHandle, sog, avatars, true, posInOtherRegion, isAttachment))
+                if (m_localBackend.SendCreateObject(regionHandle, sog, avatars, true, posInOtherRegion, isAttachment, heldRiders))
                 {
                     //m_log.Debug("[REST COMMS]: LocalBackEnd SendCreateObject succeeded");
                     return true;
@@ -381,7 +382,7 @@ namespace Halcyon.Region.CoreModules.ServiceConnectors.Interregion
 
                         long nonceID = NextNonceID();
 
-                        RegionClient.CreateObject2Ret ret = m_regionClient.DoCreateObject2Call(regInfo, sog.UUID, sogBytes, true, posInOtherRegion, isAttachment, nonceID, avatars, out bool refused, out bool forwarding, sog.MillisecondsInTransit);
+                        RegionClient.CreateObject2Ret ret = m_regionClient.DoCreateObject2Call(regInfo, sog.UUID, sogBytes, true, posInOtherRegion, isAttachment, nonceID, avatars, out bool refused, out bool forwarding, sog.MillisecondsInTransit, heldRiders);
 
                         // A crossing is not repeated here: it has its own nonce, rollback and timing, and the caller owns what a failed one means. The old address is only forgotten,
                         // so that the next crossing (and the cancel below, which a refused address cannot receive) asks the grid server.
@@ -792,11 +793,24 @@ namespace Halcyon.Region.CoreModules.ServiceConnectors.Interregion
                     avatarIDs.Add(new UUID(id));
             }
 
+            // The held riders of the vehicle (ADR 0048 point 3): an entry that does not read is not taken; the ones the region takes are said in the answer's header.
+            HeldRiderCarriage heldRiders = null;
+            if (message.HeldRiders != null && message.HeldRiders.Count > 0)
+            {
+                heldRiders = new HeldRiderCarriage();
+                foreach (HeldRiderMessage held in message.HeldRiders.Take(HeldRules.PerRegion))
+                {
+                    HeldRiderEntry entry = HeldRiderEntry.FromMessage(held);
+                    if (entry != null)
+                        heldRiders.Entries.Add(entry);
+                }
+            }
+
             // This is the meaning of POST object
             bool result = false;
             try
             {
-                result = m_localBackend.SendCreateObject(regionHandle, sog, avatarIDs, false, message.Pos.HasValue ? message.Pos.Value : Vector3.Zero, message.Pos.HasValue);
+                result = m_localBackend.SendCreateObject(regionHandle, sog, avatarIDs, false, message.Pos.HasValue ? message.Pos.Value : Vector3.Zero, message.Pos.HasValue, heldRiders);
             }
             finally
             {
@@ -826,6 +840,10 @@ namespace Halcyon.Region.CoreModules.ServiceConnectors.Interregion
                 Scene entered = m_localBackend.GetScene(regionHandle);
                 if (entered != null && entered.OpenScriptForwardWindows(sog.UUID, nonceID, ScriptItemIds(sog)))
                     httpResponse.AddHeader(ScriptForwarding.AcknowledgementHeader, nonceID.ToString(System.Globalization.CultureInfo.InvariantCulture));
+                if (heldRiders != null && heldRiders.Taken.Count > 0)
+                    httpResponse.AddHeader(HeldRiderWire.ConfirmationHeader, String.Join(",", heldRiders.Taken.Select(id => id.ToString())));
+                if (heldRiders != null && heldRiders.Paths.Count > 0)
+                    httpResponse.AddHeader(HeldRiderWire.PathsHeader, String.Join(",", heldRiders.Paths.Select(p => p.Key + "=" + p.Value)));
             }
             else
             {
@@ -1185,6 +1203,54 @@ namespace Halcyon.Region.CoreModules.ServiceConnectors.Interregion
                 m_localBackend.GetScene(handle)?.StatsReporter?.Measurements.AuthorityMessageCounted(kind, ControlsDirection.Received, CrossingAnswer.Refused);
         }
 
+        /// <summary>
+        /// <c>GET /agent2/&lt;agent id&gt;/&lt;region handle&gt;/rider/&lt;session id&gt;</c> (ADR 0048 point 4): where is this rider, or does this region hold it. The grid key has been checked from the headers, before anything is read. The path
+        /// names the session, which must be the one this region holds or points on for; the answer is <c>200</c> and one line (<see cref="RiderAnswer.ToBody"/>), never anything of the avatar. A body is bounded and ignored.
+        /// </summary>
+        private string DoAgent2Rider(Stream request, string path, UUID agentId, ulong regionHandle, OSHttpRequest httpRequest, OSHttpResponse httpResponse)
+        {
+            Scene scene = m_localBackend.GetScene(regionHandle);
+            if (scene == null)
+            {
+                httpResponse.StatusCode = 421;
+                return "Not here";
+            }
+
+            if (!InterregionBounds.TryRead(request, httpRequest, InterregionBounds.CrossingBytes, out byte[] _))
+            {
+                httpResponse.StatusCode = 413;
+                return "Too large";
+            }
+
+            string[] parts = path.Trim('/').Split('/');
+            if (parts.Length != 5 || !UUID.TryParse(parts[4], out UUID sessionId) || sessionId == UUID.Zero)
+            {
+                httpResponse.StatusCode = 400;
+                return "Invalid Parameters";
+            }
+
+            int hops = 0;
+            string header = httpRequest.Headers[AuthorityEpoch.RiderHopsHeader];
+            if (!string.IsNullOrEmpty(header) && (!int.TryParse(header, System.Globalization.NumberStyles.None, System.Globalization.CultureInfo.InvariantCulture, out hops) || hops > 1000))
+            {
+                httpResponse.StatusCode = 400;
+                return "Invalid Parameters";
+            }
+
+            try
+            {
+                RiderAnswer answer = scene.IncomingRiderQuery(agentId, sessionId, hops);
+                httpResponse.StatusCode = 200;
+                return answer.ToBody();
+            }
+            catch (Exception ex) when (!(ex is OutOfMemoryException))
+            {
+                m_log.WarnFormat("[REST COMMS]: answering a rider query of {0} failed ({1})", agentId, ex.GetType().Name);
+                httpResponse.StatusCode = 500;
+                return "Failed";
+            }
+        }
+
         private string DoWaitScenePresence(Stream request, string path, string param, OSHttpRequest httpRequest, OSHttpResponse httpResponse)
         {
             if (!Util.CheckHttpAuthorization(_gridSendKey, httpRequest.Headers))
@@ -1208,6 +1274,9 @@ namespace Halcyon.Region.CoreModules.ServiceConnectors.Interregion
 
             if (string.Equals(action, AuthorityEpoch.CrossingAction, StringComparison.Ordinal))
                 return DoAgent2Crossing(CrossingMessageKind.Query, request, path, agentId, regionHandle, httpRequest, httpResponse);
+
+            if (string.Equals(action, AuthorityEpoch.RiderAction, StringComparison.Ordinal))
+                return DoAgent2Rider(request, path, agentId, regionHandle, httpRequest, httpResponse);
 
             // This is the meaning of POST object
             const int MAX_SP_WAIT = 10000;
@@ -1343,6 +1412,14 @@ namespace Halcyon.Region.CoreModules.ServiceConnectors.Interregion
                 return await m_localBackend.SendCrossingMessage(kind, regionInfo, agentId, senderHandle, chain, epoch);
 
             return await m_regionClient.DoCrossingCallAsync(kind == CrossingMessageKind.Cancel ? HttpMethod.Delete : HttpMethod.Get, regionInfo, agentId, senderHandle, chain, epoch);
+        }
+
+        public async Task<(int Status, string Body)> SendRiderQuery(SimpleRegionInfo regionInfo, UUID agentId, UUID sessionId, int hops)
+        {
+            if (m_localBackend.IsLocalRegion(regionInfo.RegionHandle))
+                return await m_localBackend.SendRiderQuery(regionInfo, agentId, sessionId, hops);
+
+            return await m_regionClient.DoRiderQueryAsync(regionInfo, agentId, sessionId, hops, HeldRules.QueryBound);
         }
 
         public async Task<bool> SendCloseAgentAsync(SimpleRegionInfo regionInfo, UUID id)

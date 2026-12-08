@@ -4,6 +4,8 @@ using System.Diagnostics;
 using System.Linq;
 using System.Threading;
 using Halcyon.Framework;
+using Halcyon.Framework.Communications.Messages;
+using Halcyon.Region.Framework.Scenes.Serialization;
 using Halcyon.Physics;
 using Halcyon.Physics.Manager;
 using LibreMetaverse;
@@ -35,12 +37,60 @@ namespace Halcyon.Region.Framework.Scenes
             public bool TeleportHomeAtTakeover;
             /// <summary>Set when the hold is complete (the root, the seat, the attachments, the other viewers told): a takeover, a cancel or an end that comes while it is being made waits for it.</summary>
             public readonly ManualResetEventSlim Ready = new ManualResetEventSlim(false);
+            /// <summary>The avatar is being passed on with its vehicle (<see cref="TryBeginPassOn"/>): nothing else renews, ends, undoes or takes over the hold until the outcome is known. Under <see cref="m_posInfo"/>.</summary>
+            public volatile bool PassingOn;
+            /// <summary>Set when no pass-on is under way (the initial state, and after <see cref="CompletePassOn"/> or <see cref="AbandonPassOn"/>).</summary>
+            public readonly ManualResetEventSlim PassOnSettled = new ManualResetEventSlim(true);
+            /// <summary>The seat the pass-on takes the avatar from.</summary>
+            public SceneObjectPart PassOnSeat;
+            /// <summary>The attachments whose scripts the pass-on stopped to carry them, and the instant messages it copied: given back or let go at the outcome.</summary>
+            public List<SceneObjectGroup> PassOnAttachments;
+            public List<GridInstantMessage> PassOnMessages;
+            /// <summary>What the pass-on sent with the avatar and what the forward pointer needs of it: the capability path chosen for the region entered, the epoch sent, the viewer's session and the time that was left.</summary>
+            public string PassOnCapsPath;
+            public uint PassOnSentEpoch;
+            public UUID PassOnSession;
+            public TimeSpan PassOnLeft;
+            /// <summary>The forward pointer this hold replaced (this region passed the avatar on earlier and the vehicle has come back with it), kept so that a cancel of the ride back puts it where it was (<see cref="UndoHeld"/>): the avatar is still held in the region it went to.</summary>
+            public ForwardPointer ReplacedPointer;
+            /// <summary>Whether this presence had passed the avatar on before the hold (<see cref="PassedOn"/>), restored with <see cref="ReplacedPointer"/>.</summary>
+            public bool ReplacedPassedOn;
+            /// <summary>
+            /// The window of the replaced pointer, with the sender and the epoch it was opened for: the region the ride first came from keeps forwarding the viewer's keys to this region with that epoch, which is older than
+            /// the one the avatar came back with, and these still reach the vehicle's scripts (<see cref="AcceptForwardedControls"/>).
+            /// </summary>
+            public ulong AlternateSender;
+            public uint AlternateEpoch;
+            public IncomingControlsWindow AlternateWindow;
         }
+
+        /// <summary>What <see cref="AttachViewerToHeld"/> made of a viewer's circuit that came to a region that holds its avatar.</summary>
+        internal enum HeldAttachment
+        {
+            /// <summary>The presence is not a held avatar this applies to: the circuit is an ordinary one.</summary>
+            NotHeld,
+            /// <summary>The circuit is the held avatar's viewer's now: its <c>CompleteAgentMovement</c> takes the avatar over.</summary>
+            Attached,
+            /// <summary>The circuit is not the held avatar's session, or the avatar's viewer is attached already, or its session is ending: the circuit is closed and never makes a presence.</summary>
+            Refused,
+        }
+
+        /// <summary>The longest a takeover, an end or an undo waits for the outcome of a pass-on (the region entered answers within the bound of a crossing's request).</summary>
+        private static readonly TimeSpan PassOnWait = TimeSpan.FromSeconds(40);
+
+        /// <summary>The held avatar this presence was went on with its vehicle to another region (<see cref="CompletePassOn"/>); cleared when a later crossing or teleport update comes for the presence.</summary>
+        private volatile bool m_passedOn;
 
         /// <summary>The longest a takeover waits for the hold it takes over to be complete (it takes milliseconds; the viewer sends its <c>CompleteAgentMovement</c> once).</summary>
         private static readonly TimeSpan HoldReadyWait = TimeSpan.FromSeconds(5);
 
         private volatile HeldRide m_held;
+        /// <summary>
+        /// The forward pointer (and whether the avatar had been passed on) that the update of a crossing to this region removed (<see cref="ChildAgentDataUpdate2"/>): the hold the update leads to keeps it for a cancel
+        /// (<see cref="HeldRide.ReplacedPointer"/>), and an entry that is then not taken gives it back (<see cref="RestoreForgottenPointer"/>). Under <see cref="m_posInfo"/>.
+        /// </summary>
+        private ForwardPointer m_forgottenPointer;
+        private bool m_forgottenPassedOn;
         private IClientAPI m_parkedClient;
         /// <summary>The hold is being ended or undone: nothing else ends, renews or takes it over (under <see cref="m_posInfo"/>).</summary>
         private bool m_heldSessionEnding;
@@ -60,10 +110,90 @@ namespace Halcyon.Region.Framework.Scenes
             get { return m_held != null; }
         }
 
+        /// <summary>
+        /// Whether the held avatar this presence was has gone on with its vehicle to another region (ADR 0048 point 3): the presence is a child of this region now (the viewer's circuit), or gone, and the viewer's
+        /// <c>CompleteAgentMovement</c> here makes no root: the forward pointer sends the viewer on to the region that holds the avatar (<see cref="RedirectViewer"/>).
+        /// </summary>
+        public bool PassedOn
+        {
+            get { return m_passedOn; }
+        }
+
         /// <summary>The viewer's own client, parked while the avatar is held (null when there is none, or its circuit closed).</summary>
         internal IClientAPI ParkedClient
         {
             get { lock (m_posInfo) return m_parkedClient; }
+        }
+
+        /// <summary>The capability path this region registered for the viewer's circuit (the one the viewer's seed capability for this region carries), or null when there is none.</summary>
+        internal string RegisteredCapsPath
+        {
+            get { return m_connection?.CircuitData?.CapsPath; }
+        }
+
+        /// <summary>
+        /// The forward pointer that the update of a crossing took away (<see cref="ChildAgentDataUpdate2"/>) is put back: the entry the update came with was not taken as a held avatar, so the avatar is still where the pointer says.
+        /// </summary>
+        internal void RestoreForgottenPointer()
+        {
+            lock (m_posInfo)
+            {
+                if (m_held != null)
+                    return;
+                ForwardPointer pointer = m_forgottenPointer;
+                m_forgottenPointer = null;
+                if (m_forgottenPassedOn)
+                    m_passedOn = true;
+                m_forgottenPassedOn = false;
+                if (pointer != null)
+                    m_scene.ForwardPointers.Restore(pointer);
+            }
+        }
+
+        /// <summary>
+        /// Whether this presence is the rider of <paramref name="session"/> in the sense of the rider query (ADR 0048 point 4): held, or a root with its viewer, and the session is the one of its viewer (its parked circuit
+        /// or its stand-in's circuit). A child (a passed-on avatar included) is not here.
+        /// </summary>
+        internal bool IsRiderOfSession(UUID session)
+        {
+            if (session == UUID.Zero)
+                return false;
+            IClientAPI parked;
+            lock (m_posInfo)
+            {
+                if (m_isChildAgent && m_held == null)
+                    return false;
+                parked = m_parkedClient;
+            }
+            IClientAPI client = m_controllingClient;
+            return (client != null && client.SessionId == session) || (parked != null && parked.SessionId == session);
+        }
+
+        /// <summary>
+        /// A viewer's circuit came to this region, which holds its avatar and has none of its viewer's circuit (the redirect of ADR 0048 point 4: the region entered registered the circuit with the entry): when it is the
+        /// held avatar's session it is parked as the viewer's, so that its <c>CompleteAgentMovement</c> takes the avatar over, and no second presence is made. A circuit of another session, or one for a held avatar whose viewer
+        /// is attached already or whose session is ending, is refused.
+        /// </summary>
+        internal HeldAttachment AttachViewerToHeld(IClientAPI viewer)
+        {
+            lock (m_heldTransition)
+            {
+                lock (m_posInfo)
+                {
+                    if (m_held == null)
+                        return HeldAttachment.NotHeld;
+                    if (m_heldSessionEnding || m_parkedClient != null || viewer == null)
+                        return HeldAttachment.Refused;
+                    IClientAPI standIn = m_controllingClient;
+                    if (standIn == null || viewer.SessionId == UUID.Zero || viewer.SessionId != standIn.SessionId)
+                        return HeldAttachment.Refused;
+
+                    m_parkedClient = viewer;
+                    viewer.OnCompleteMovementToRegion += CompleteMovement;
+                }
+            }
+            m_log.InfoFormat("[CROSSING]: the viewer of the held avatar {0} connected to {1}: its circuit is parked until it takes the avatar over", UUID, m_scene.RegionInfo.RegionName);
+            return HeldAttachment.Attached;
         }
 
         /// <summary>
@@ -71,11 +201,11 @@ namespace Halcyon.Region.Framework.Scenes
         /// the stand-in attached, and the presence becomes a root with a new local id, seated without a <c>changed</c> event, its attachments rezzed from the update, the vehicle's scripts told, and the other viewers sent its
         /// full update; its own viewer is sent nothing. Returns false, and changes nothing, for an avatar this does not apply to (a bot, no seat, a seat that is not here or is going, a presence with no viewer's client).
         /// </summary>
-        internal bool BeginHeld(uint epoch, ulong chain, ulong sender, bool slotReserved = false)
+        internal bool BeginHeld(uint epoch, ulong chain, ulong sender, bool slotReserved = false, TimeSpan? timeLeft = null)
         {
             if (!slotReserved && !m_scene.TryReserveHeldSlot())
                 return false;   // the region holds as many as it may (ADR 0048 point 2)
-            if (!BeginHeldWithSlot(epoch, chain, sender))
+            if (!BeginHeldWithSlot(epoch, chain, sender, timeLeft))
             {
                 if (!slotReserved)
                     m_scene.ReleaseHeldSlot();
@@ -85,7 +215,7 @@ namespace Halcyon.Region.Framework.Scenes
         }
 
         /// <summary><see cref="BeginHeld"/> with the region's slot taken: on true the presence owns it, on false the caller still does.</summary>
-        private bool BeginHeldWithSlot(uint epoch, ulong chain, ulong sender)
+        private bool BeginHeldWithSlot(uint epoch, ulong chain, ulong sender, TimeSpan? timeLeft)
         {
             if (!m_isChildAgent || IsBot || m_requestedSitTargetUUID == UUID.Zero)
                 return false;
@@ -96,27 +226,54 @@ namespace Halcyon.Region.Framework.Scenes
                 return false;
 
             IClientAPI viewer = m_controllingClient;
-            if (viewer == null || viewer is SilentClient)
+            if (viewer == null)
+                return false;
+            // A presence a held rider entry made in this region has the stand-in as its client already (the region has no circuit of the viewer: nothing to park); any other client that is silent is not a viewer's.
+            HeldClient preMade = viewer as HeldClient;
+            if (viewer is SilentClient && preMade == null)
                 return false;
 
-            HeldClient standIn = HeldClient.StandingInFor(viewer, m_connection?.CircuitData, m_scene, Firstname, Lastname, AbsolutePosition);
+            HeldClient standIn = preMade ?? HeldClient.StandingInFor(viewer, m_connection?.CircuitData, m_scene, Firstname, Lastname, AbsolutePosition);
             standIn.SessionEnding = EndHeldSession;
+            TimeSpan left = timeLeft ?? HeldRules.Timeout;
             HeldRide held = new HeldRide
             {
                 PartId = part.UUID, Epoch = epoch, Chain = chain, Sender = sender,
-                DeadlineMilliseconds = ProvisionalClock() + (long)HeldRules.Timeout.TotalMilliseconds,
+                DeadlineMilliseconds = ProvisionalClock() + (long)left.TotalMilliseconds,
             };
 
             lock (m_posInfo)
             {
                 if (!m_isChildAgent || m_held != null || m_removalClaimed)
                     return false;   // a presence whose removal has begun is not held
-                // The swap is the presence's own step: the viewer's events let go, the stand-in's registered. The parked viewer keeps one subscription, its CompleteAgentMovement, which is the takeover.
-                UnregisterFromEvents();
-                m_parkedClient = viewer;
-                m_controllingClient = standIn;
-                RegisterToEvents();
-                viewer.OnCompleteMovementToRegion += CompleteMovement;
+                if (preMade == null)
+                {
+                    // The swap is the presence's own step: the viewer's events let go, the stand-in's registered. The parked viewer keeps one subscription, its CompleteAgentMovement, which is the takeover.
+                    UnregisterFromEvents();
+                    m_parkedClient = viewer;
+                    m_controllingClient = standIn;
+                    RegisterToEvents();
+                    viewer.OnCompleteMovementToRegion += CompleteMovement;
+                }
+                // A region holds the avatar or a pointer for it, never both; the pointer is kept on the hold, so that a cancel of this ride gives it back (the avatar is held in the region it went to).
+                ForwardPointer replaced = m_scene.ForwardPointers.Remove(UUID);
+                bool wasPassedOn = m_passedOn || replaced != null;
+                if (replaced == null)
+                {
+                    replaced = m_forgottenPointer;
+                    wasPassedOn |= m_forgottenPassedOn;
+                }
+                m_forgottenPointer = null;
+                m_forgottenPassedOn = false;
+                held.ReplacedPointer = replaced;
+                held.ReplacedPassedOn = wasPassedOn;
+                if (replaced != null && replaced.Incoming != null)
+                {
+                    held.AlternateSender = replaced.ReceivedFrom;
+                    held.AlternateEpoch = replaced.ReceivedEpoch;
+                    held.AlternateWindow = replaced.Incoming;
+                }
+                m_passedOn = false;
                 m_held = held;
                 m_heldSessionEnding = false;
                 m_ownsHeldSlot = 1;
@@ -133,9 +290,16 @@ namespace Halcyon.Region.Framework.Scenes
                 held.Ready.Set();   // the viewer's CompleteAgentMovement may have come meanwhile: its takeover goes on now
             }
 
-            m_log.InfoFormat("[CROSSING]: {0} held on its seat {1} at the acceptance (epoch {2}): the viewer's circuit is parked until it takes the avatar over", UUID, part.UUID, epoch);
+            m_log.InfoFormat("[CROSSING]: {0} held on its seat {1} at the acceptance (epoch {2}, {3:0} ms left): {4}", UUID, part.UUID, epoch, left.TotalMilliseconds,
+                preMade == null ? "the viewer's circuit is parked until it takes the avatar over" : "the region has no circuit of the viewer");
             return true;
         }
+
+        /// <summary>Tests only: run while the held avatar is being prepared to go on with its vehicle (<see cref="TryBeginPassOn"/>), so that a test can make the pass-on slow on purpose.</summary>
+        internal Action PassOnHook;
+
+        /// <summary>Tests only: run, with the kind of change (<c>cancel</c> or <c>end</c>), after the wait for a pass-on and before the locks a change of the held state takes, so that a test can begin a pass-on exactly there.</summary>
+        internal Action<string> HeldChangeHook;
 
         /// <summary>Tests only: run at the start of making the hold (<see cref="MakeHeldRoot"/>), so that a test can make the hold slow on purpose.</summary>
         internal Action HoldMakingHook;
@@ -249,7 +413,7 @@ namespace Halcyon.Region.Framework.Scenes
             lock (m_posInfo)
             {
                 HeldRide held = m_held;
-                if (held == null || m_heldSessionEnding || held.Chain != chain || held.Sender != sender || held.PartId != seat || epoch <= held.Epoch)
+                if (held == null || m_heldSessionEnding || held.PassingOn || held.Chain != chain || held.Sender != sender || held.PartId != seat || epoch <= held.Epoch)
                     return false;
                 held.Epoch = epoch;
                 return true;
@@ -307,19 +471,17 @@ namespace Halcyon.Region.Framework.Scenes
         {
             HeldRide begun = m_held;
             if (begun == null)
-                return false;
-            WaitUntilHoldIsMade(begun, "takeover");
-
-            // A resident banned from the estate (or blacklisted) while it was held does not arrive inside it: the session ends, and the parked circuit is told why (the review of A8 stage 1).
-            if (!m_scene.HeldMayArrive(UUID, out string refusal))
             {
-                if (TryBeginEndingHeld(out IClientAPI refused))
+                // Only the viewer of the session whose avatar went on is sent after it: a new login of the same account is an arrival of its own, even where the old session's pointer is still kept.
+                IClientAPI arriving = m_controllingClient;
+                UUID session = arriving != null ? arriving.SessionId : UUID.Zero;
+                if (m_passedOn || (session != UUID.Zero && m_scene.ForwardPointers.Find(UUID, session) != null))
                 {
-                    m_log.InfoFormat("[CROSSING]: {0} not taken over: {1}", UUID, refusal);
-                    Util.FireAndForget(o => FinishEndingHeld(refused, refusal));
+                    // The held avatar went on with its vehicle: the viewer's arrival here makes no root and is not answered with AgentMovementComplete. Its forward pointer sends the viewer to the region that holds the avatar now.
+                    RedirectViewer();
                     return true;
                 }
-                return m_held != null;
+                return false;
             }
 
             IClientAPI viewer;
@@ -327,36 +489,87 @@ namespace Halcyon.Region.Framework.Scenes
             bool resend;
             bool teleportHome;
             List<GridInstantMessage> kept;
-            lock (m_heldTransition)
+            for (;;)
             {
-                lock (m_posInfo)
+                WaitUntilHoldIsMade(begun, "takeover");
+                if (!WaitForPassOn(begun, "takeover"))
                 {
-                    HeldRide held = m_held;
-                    if (held == null)
-                        return false;
-                    if (m_heldSessionEnding)
-                        return true;   // the session is ending: the viewer is told so on its circuit
-                    viewer = m_parkedClient;
-                    if (viewer == null)
+                    RedirectViewer();   // the avatar went on with its vehicle meanwhile: the viewer is sent after it
+                    return true;
+                }
+
+                // A resident banned from the estate (or blacklisted) while it was held does not arrive inside it: the session ends, and the parked circuit is told why (the review of A8 stage 1).
+                if (!m_scene.HeldMayArrive(UUID, out string refusal))
+                {
+                    if (TryBeginEndingHeld(out IClientAPI refused))
                     {
-                        // No viewer's circuit here (it closed): nothing can take the avatar over in this stage; a client a redirect makes comes with the crossing of a held avatar onward (ADR 0048 point 4).
-                        m_log.WarnFormat("[CROSSING]: {0} CompleteAgentMovement for a held avatar with no parked circuit: ignored", UUID);
+                        m_log.InfoFormat("[CROSSING]: {0} not taken over: {1}", UUID, refusal);
+                        Util.FireAndForget(o => FinishEndingHeld(refused, refusal));
                         return true;
                     }
-
-                    viewer.OnCompleteMovementToRegion -= CompleteMovement;
-                    standIn = m_controllingClient as HeldClient;
-                    UnregisterFromEvents();
-                    m_controllingClient = viewer;
-                    m_parkedClient = null;
-                    RegisterToEvents();
-                    m_held = null;
-                    resend = held.ResendVehicleControlsAtTakeover;
-                    teleportHome = held.TeleportHomeAtTakeover;
-                    RecordCrossingTaken();   // a region left that asks later is told superseded, never unknown
-                    // In the same step as the swap: a message, a kick or a freeze sent to the stand-in from now on reaches the viewer.
-                    kept = standIn != null ? standIn.Retire(viewer) : new List<GridInstantMessage>();
+                    return m_held != null;
                 }
+
+                viewer = null;
+                standIn = null;
+                resend = false;
+                teleportHome = false;
+                kept = null;
+                bool passing = false;
+                bool wentOn = false;
+                lock (m_heldTransition)
+                {
+                    lock (m_posInfo)
+                    {
+                        HeldRide held = m_held;
+                        if (held == null)
+                        {
+                            // What was decided before the lock is not what holds in it: a pass-on may have begun and ended between the wait and here, and the avatar is another region's.
+                            if (!m_passedOn)
+                                return false;
+                            wentOn = true;
+                        }
+                        else if (held.PassingOn)
+                        {
+                            passing = true;   // a pass-on began after the wait: it is waited for outside the locks, and the whole is decided again
+                            begun = held;
+                        }
+                        else
+                        {
+                            if (m_heldSessionEnding)
+                                return true;   // the session is ending: the viewer is told so on its circuit
+                            viewer = m_parkedClient;
+                            if (viewer == null)
+                            {
+                                // No viewer's circuit here (it closed): nothing can take the avatar over in this stage; a client a redirect makes comes with the crossing of a held avatar onward (ADR 0048 point 4).
+                                m_log.WarnFormat("[CROSSING]: {0} CompleteAgentMovement for a held avatar with no parked circuit: ignored", UUID);
+                                return true;
+                            }
+
+                            viewer.OnCompleteMovementToRegion -= CompleteMovement;
+                            standIn = m_controllingClient as HeldClient;
+                            UnregisterFromEvents();
+                            m_controllingClient = viewer;
+                            m_parkedClient = null;
+                            RegisterToEvents();
+                            m_held = null;
+                            m_incomingControls?.CloseForDirectUpdate();   // from here the viewer's own updates come: whatever is forwarded after is older
+                            held.AlternateWindow?.CloseForDirectUpdate();
+                            resend = held.ResendVehicleControlsAtTakeover;
+                            teleportHome = held.TeleportHomeAtTakeover;
+                            RecordCrossingTaken();   // a region left that asks later is told superseded, never unknown
+                            // In the same step as the swap: a message, a kick or a freeze sent to the stand-in from now on reaches the viewer.
+                            kept = standIn != null ? standIn.Retire(viewer) : new List<GridInstantMessage>();
+                        }
+                    }
+                }
+                if (wentOn)
+                {
+                    RedirectViewer();
+                    return true;
+                }
+                if (!passing)
+                    break;
             }
             ReleaseHeldSlotOnce();
 
@@ -431,11 +644,27 @@ namespace Halcyon.Region.Framework.Scenes
         /// </summary>
         internal bool UndoHeld(ulong chain, uint epoch, ulong sender)
         {
-            HeldRide begun = m_held;
-            if (begun == null)
-                return false;
-            WaitUntilHoldIsMade(begun, "cancel");
+            for (;;)
+            {
+                HeldRide begun = m_held;
+                if (begun == null)
+                    return false;
+                WaitUntilHoldIsMade(begun, "cancel");
+                if (!WaitForPassOn(begun, "cancel"))
+                    return false;   // the avatar went on with its vehicle: an acknowledged ride is never rolled back after the commit
+                HeldChangeHook?.Invoke("cancel");
 
+                bool passing;
+                bool undone = TryUndoHeld(chain, epoch, sender, out passing);
+                if (!passing)
+                    return undone;
+                // a pass-on began after the wait and before the lock: the wait is made again, outside every lock, and the whole is decided again
+            }
+        }
+
+        private bool TryUndoHeld(ulong chain, uint epoch, ulong sender, out bool passing)
+        {
+            passing = false;
             HeldRide held;
             IClientAPI viewer;
             HeldClient standIn;
@@ -448,6 +677,11 @@ namespace Halcyon.Region.Framework.Scenes
                     held = m_held;
                     if (held == null || m_heldSessionEnding || held.Chain != chain || held.Epoch != epoch || held.Sender != sender)
                         return false;
+                    if (held.PassingOn)
+                    {
+                        passing = true;
+                        return false;
+                    }
                     m_heldSessionEnding = true;   // nothing else ends, renews or takes over the hold while it is undone
                     RecordCancelled(chain, epoch, sender);
 
@@ -495,6 +729,10 @@ namespace Halcyon.Region.Framework.Scenes
                     }
                     m_held = null;
                     m_heldSessionEnding = false;
+                    // The ride this hold replaced the pointer of is cancelled: the avatar is held in the region it went to, and this region still points there.
+                    m_passedOn = held.ReplacedPassedOn;
+                    if (held.ReplacedPointer != null)
+                        m_scene.ForwardPointers.Restore(held.ReplacedPointer);
                     kept = standIn != null ? standIn.Retire(viewer) : new List<GridInstantMessage>();
                 }
                 ReleaseHeldSlotOnce();
@@ -527,6 +765,329 @@ namespace Halcyon.Region.Framework.Scenes
         }
 
         /// <summary>
+        /// Waits, a bounded time, for the outcome of a pass-on under way for <paramref name="held"/>. Returns false when the held avatar has gone on with its vehicle (there is no hold here to change any more), true when
+        /// it is still held here (no pass-on, or one that was abandoned).
+        /// </summary>
+        private bool WaitForPassOn(HeldRide held, string what)
+        {
+            if (held.PassingOn && !held.PassOnSettled.Wait(PassOnWait))
+                m_log.WarnFormat("[CROSSING]: {0} the {1} waited {2} s for the vehicle's crossing to end: it goes on", UUID, what, PassOnWait.TotalSeconds);
+            return !m_passedOn;
+        }
+
+        /// <summary>
+        /// The vehicle this held avatar sits on is crossing on (ADR 0048 point 3): prepares the avatar to go inside the vehicle's own message. Returns false, and changes nothing, for an avatar that does not go: one that is
+        /// not on this vehicle (a held avatar that was unseated stands and waits where it is), whose time has run out, whose session is ending, or that is already being passed on. Otherwise the avatar is marked
+        /// <b>being passed on</b> (a takeover, an end or an undo that comes now waits for the outcome), and the entry is built: its state as a crossing's update with the next epoch of its chain (recorded here, as for any
+        /// crossing), its attachments serialized with their scripts stopped, the circuit data with a new capability path for the region entered, the time left of the 30 s as a duration, and a copy of the queued instant
+        /// messages. The caller then sends the entry with the vehicle and says the outcome with <see cref="CompletePassOn"/> or <see cref="AbandonPassOn"/>.
+        /// </summary>
+        internal bool TryBeginPassOn(SceneObjectGroup group, out HeldRiderEntry entry)
+        {
+            entry = null;
+            HeldRide begun = m_held;
+            if (begun == null)
+                return false;
+            WaitUntilHoldIsMade(begun, "pass-on");
+
+            HeldRide held;
+            SceneObjectPart seat;
+            TimeSpan left;
+            long measuredAt = Stopwatch.GetTimestamp();
+            lock (m_heldTransition)
+            {
+                lock (m_posInfo)
+                {
+                    held = m_held;
+                    if (held == null || m_heldSessionEnding || held.PassingOn || m_isChildAgent)
+                        return false;
+                    seat = m_posInfo.Parent;
+                    if (seat == null || seat.ParentGroup != group)
+                        return false;   // standing: a held avatar that is not on this vehicle does not cross with it
+                    long leftMilliseconds = held.DeadlineMilliseconds - ProvisionalClock();
+                    if (leftMilliseconds <= 0)
+                        return false;   // its time is out: the heartbeat ends the session
+                    if (!m_scene.ForwardPointers.HasRoom)
+                        return false;   // nothing could say where it went: it is not carried, and stands where the seat was (ADR 0048 point 4)
+                    left = TimeSpan.FromMilliseconds(leftMilliseconds);
+                    held.PassingOn = true;
+                    held.PassOnSettled.Reset();
+                    held.PassOnSeat = seat;
+                }
+            }
+
+            try
+            {
+                PassOnHook?.Invoke();
+                entry = BuildHeldRiderEntry(held, seat, left, measuredAt);
+            }
+            catch (Exception e) when (!(e is OutOfMemoryException))
+            {
+                m_log.WarnFormat("[CROSSING]: {0} could not be prepared to go on with its vehicle: {1}", UUID, e.Message);
+                entry = null;
+            }
+
+            if (entry == null)
+            {
+                AbandonPassOn();
+                return false;
+            }
+            return true;
+        }
+
+        private HeldRiderEntry BuildHeldRiderEntry(HeldRide held, SceneObjectPart seat, TimeSpan left, long measuredAt)
+        {
+            IClientAPI client = m_controllingClient;
+            AgentData state = new AgentData();
+            CopyToForRootAgent(state);
+            state.SessionID = client.SessionId;
+            // One more than the epoch this region holds for the avatar, recorded at once (a retry, or a crossing back, is higher again). The region entered says in its answer whether it took the entry.
+            state.AuthorityEpoch = Authority.NextForSending(m_scene.RegionInfo.RegionHandle, out ulong chain);
+            state.AuthorityChain = chain;
+            held.PassOnSentEpoch = state.AuthorityEpoch;
+            held.PassOnSession = client.SessionId;
+            held.PassOnLeft = left;
+            state.LocomotionState = 1;
+            state.LocomotionFlags = AgentLocomotionFlags.Crossing;
+            state.CallbackURI = null;   // no region waits for a release: the region left committed when it told the viewer to cross (ADR 0048 point 7)
+            state.AgentDataCreatedOn = Util.GetLongTickCount();
+
+            List<SceneObjectGroup> attachments = CollectAttachmentsForCrossing();
+            List<byte[]> serialized = new List<byte[]>();
+            List<long> started = new List<long>();
+            if (attachments.Count > 0)
+            {
+                ISerializationEngine engine = ProviderRegistry.Instance.Get<ISerializationEngine>();
+                if (engine == null)
+                {
+                    m_log.ErrorFormat("[CROSSING]: {0} cannot go on with its vehicle: the serialization engine is missing", UUID);
+                    return null;
+                }
+                List<SceneObjectGroup> stopped = new List<SceneObjectGroup>();
+                held.PassOnAttachments = stopped;
+                foreach (SceneObjectGroup attachment in attachments)
+                {
+                    // Marked in transit, with the scripts stopped to be written; a failure of the crossing starts them again (AbandonPassOn).
+                    attachment.StartTransit();
+                    stopped.Add(attachment);
+                    started.Add(attachment.TransitStartedTimestamp);
+                    serialized.Add(engine.SceneObjectSerializer.SerializeGroupToBytes(attachment, SerializationFlags.FromCrossing | SerializationFlags.StopScripts));
+                }
+            }
+            state.SerializedAttachments = serialized;
+            state.AttachmentTransitStartedTimestamps = started;
+
+            AgentCircuitData own = m_connection?.CircuitData;
+            AgentCircuitData circuit = new AgentCircuitData
+            {
+                AgentID = UUID,
+                SessionID = client.SessionId,
+                SecureSessionID = own != null && own.SecureSessionID != UUID.Zero ? own.SecureSessionID : client.SecureSessionId,
+                CircuitCode = own != null && own.CircuitCode != 0 ? own.CircuitCode : client.CircuitCode,
+                FirstName = Firstname,
+                LastName = Lastname,
+                ClientVersion = own != null && !String.IsNullOrEmpty(own.ClientVersion) ? own.ClientVersion : "Unknown",
+                CapsPath = CapsUtil.GetRandomCapsObjectPath(),   // the capability path the region entered registers: chosen here, as a root chooses one for a new neighbour
+                child = false,
+            };
+
+            held.PassOnCapsPath = circuit.CapsPath;
+
+            List<GridInstantMessage> messages = (client as HeldClient)?.PeekQueuedMessages() ?? new List<GridInstantMessage>();
+            held.PassOnMessages = messages;
+
+            return new HeldRiderEntry
+            {
+                AgentId = UUID, SessionId = client.SessionId, SeatPart = seat.UUID, State = state, Circuit = circuit, TimeLeft = left, MeasuredAt = measuredAt,
+                Messages = new List<GridInstantMessage>(messages),
+            };
+        }
+
+        /// <summary>
+        /// The region entered took the held avatar's entry and the vehicle is on its way out: the avatar leaves this region with it (ADR 0048 point 3). The attachments that went are removed, the seat is left without a
+        /// <c>changed</c> event (a crossing fires none for a rider), the scripts' controls are let go, the viewers here are sent the avatar's kill, and the crossing is recorded as taken (a query from the region left
+        /// is answered <c>superseded</c>). The stand-in is retired and the viewer's parked circuit is the presence's client again: the presence is a <b>child</b> of this region, which holds the viewer's circuit and answers
+        /// its arrival with a redirect along the avatar's forward pointer (<see cref="PassedOn"/>, <see cref="RedirectViewer"/>). With no parked circuit there is nothing to keep and the presence is removed. The forward pointer
+        /// (ADR 0048 point 4) is kept for as long as the hold can last, with the window this region took forwarded controls in, which it now relays to <paramref name="nextHandle"/>.
+        /// </summary>
+        /// <param name="capsPathAtNext">The capability path the region entered says it registered for the viewer (it may have kept a child of the viewer's with a path of its own, and then the path of the entry is not the one): the pointer carries it. Null: the path of the entry.</param>
+        internal void CompletePassOn(ulong nextHandle, string capsPathAtNext = null)
+        {
+            HeldRide held;
+            IClientAPI viewer;
+            HeldClient standIn;
+            Vector3 where;
+            List<GridInstantMessage> kept;
+            lock (m_heldTransition)
+            {
+                lock (m_posInfo)
+                {
+                    held = m_held;
+                    if (held == null || !held.PassingOn)
+                        return;
+                    m_heldSessionEnding = true;   // nothing else ends or takes over the hold while it is given up
+                    viewer = m_parkedClient;
+                    m_parkedClient = null;
+                    if (viewer != null)
+                        viewer.OnCompleteMovementToRegion -= CompleteMovement;
+                    standIn = m_controllingClient as HeldClient;
+                    where = AbsolutePosition;   // the world position, with the seat still its parent
+                    // The crossing this region took, as it took it: the epoch it holds now is the one it sent with the avatar, which is the next region's to tell of.
+                    m_scene.TakenCrossings.Record(UUID, held.Sender, held.Chain, held.Epoch);
+                    m_scene.ForwardPointers.Set(new ForwardPointer
+                    {
+                        AgentId = UUID, SessionId = held.PassOnSession, NextHandle = nextHandle, NextPath = String.IsNullOrEmpty(capsPathAtNext) ? held.PassOnCapsPath : capsPathAtNext,
+                        ReceivedFrom = held.Sender, Chain = held.Chain, ReceivedEpoch = held.Epoch, SentEpoch = held.PassOnSentEpoch,
+                        ExpiresAt = m_scene.ForwardPointers.Clock() + (long)(held.PassOnLeft + HeldRules.PointerMargin).TotalMilliseconds,
+                        Incoming = TakeIncomingControlsWindow(),
+                    });
+                }
+
+                uint rootId = m_localId;
+                if (held.PassOnAttachments != null)
+                {
+                    foreach (SceneObjectGroup attachment in held.PassOnAttachments)
+                        attachment.EndTransit(true);
+                }
+                AttachmentsCrossedToNewRegion();
+                held.PassOnSeat?.RemoveSeatedAvatar(this, false);
+                lock (m_scriptedcontrols)
+                {
+                    m_scriptedcontrols.Clear();
+                    IgnoredControls = ScriptControlled.CONTROL_ZERO;
+                }
+                RemoveFromPhysicalScene();
+
+                m_scene.Broadcast(delegate (IClientAPI client)
+                {
+                    if (client.AgentId != UUID)
+                        client.SendKillObject(m_scene.RegionInfo.RegionHandle, rootId);
+                });
+                m_animations.Clear(false);
+
+                lock (m_posInfo)
+                {
+                    m_posInfo.Position = where;
+                    m_posInfo.Parent = null;
+                    m_posInfo.m_parentPos = Vector3.Zero;
+                    AgentInRegion = AgentInRegionFlags.None;
+                    m_isChildAgent = true;
+                    m_scene.SwapRootAgentCount(true);
+                    currentParcelUUID = UUID.Zero;
+                    m_requestedSitTargetID = 0;
+                    m_requestedSitTargetUUID = UUID.Zero;
+
+                    if (viewer != null)
+                    {
+                        UnregisterFromEvents();
+                        m_controllingClient = viewer;
+                        RegisterToEvents();
+                    }
+                    m_held = null;
+                    m_heldSessionEnding = false;
+                    m_passedOn = true;
+                    kept = standIn != null ? standIn.Retire(viewer) : new List<GridInstantMessage>();
+                }
+                ReleaseHeldSlotOnce();
+                held.PassingOn = false;
+                held.PassOnSettled.Set();
+
+                if (!IsBot)
+                    m_scene.CommsManager.UserService.UnmakeLocalUser(m_uuid);
+                m_scene.ForgetRootAgentScene(UUID);
+                ClearSceneView();
+
+                // What went with the entry is the region entered's now; a message that reached the stand-in after it was copied is not lost with it.
+                foreach (GridInstantMessage im in kept)
+                {
+                    if (held.PassOnMessages == null || !held.PassOnMessages.Contains(im))
+                        standIn?.HandOverNotKept(im);
+                }
+            }
+
+            m_log.InfoFormat("[CROSSING]: {0} went on with its vehicle: {1}", UUID, viewer != null ? "a child here again, holding the viewer's circuit" : "no circuit of the viewer here: the presence is removed");
+            if (viewer == null)
+                m_scene.RemoveClient(UUID);
+        }
+
+        /// <summary>
+        /// The viewer of an avatar this region passed on arrived (ADR 0048 point 4): no <c>AgentMovementComplete</c> is sent. The forward pointer sends the viewer on, with <c>TeleportFinish</c>, to the region that holds the
+        /// avatar now (<see cref="Scene.RedirectViewerAlongPointer"/>); the viewer's client here stays as it was. A viewer that arrives twice in a second is sent once; one with no pointer (it lapsed) is dropped.
+        /// </summary>
+        private void RedirectViewer()
+        {
+            IClientAPI client = m_controllingClient;
+            ForwardPointer pointer = m_scene.ForwardPointers.Find(UUID, client != null ? client.SessionId : UUID.Zero);
+            if (pointer == null)
+            {
+                m_log.InfoFormat("[CROSSING]: {0} CompleteAgentMovement for an avatar that went on with its vehicle, and no pointer is left for it: dropped", UUID);
+                return;
+            }
+            long now = m_scene.ForwardPointers.Clock();
+            lock (pointer)
+            {
+                if (pointer.LastRedirectAt != long.MinValue && now - pointer.LastRedirectAt < 1000)
+                    return;
+                pointer.LastRedirectAt = now;
+            }
+            Util.FireAndForget(o => m_scene.RedirectViewerAlongPointer(pointer).FireAndForget());
+        }
+
+        /// <summary>
+        /// The vehicle's crossing did not take the avatar with it (the region entered took no entry, or the crossing failed): the avatar is held here as it was. The attachments whose scripts were stopped to be carried are
+        /// started again, and what waited for the outcome goes on.
+        /// </summary>
+        internal void AbandonPassOn()
+        {
+            HeldRide held;
+            List<SceneObjectGroup> stopped;
+            lock (m_posInfo)
+            {
+                held = m_held;
+                if (held == null || !held.PassingOn)
+                    return;
+                stopped = held.PassOnAttachments;
+                held.PassOnAttachments = null;
+                held.PassOnMessages = null;
+                held.PassOnSeat = null;
+            }
+
+            if (stopped != null)
+            {
+                foreach (SceneObjectGroup attachment in stopped)
+                    attachment.EndTransit(false);
+            }
+
+            lock (m_posInfo)
+                held.PassingOn = false;
+            held.PassOnSettled.Set();
+        }
+
+        /// <summary>
+        /// The vehicle this held avatar sits on has gone on without it (the region entered took no entry for it, or it had no time left): it stands where the seat was, held here as a standing held avatar is (ADR 0048
+        /// point 3, "When its seat goes"; point 8). A held avatar that is not on <paramref name="vehicle"/> is left as it is.
+        /// </summary>
+        internal void StandAfterTheVehicleLeft(SceneObjectGroup vehicle)
+        {
+            SceneObjectPart seat = GetPosInfo()?.Parent;
+            if (!IsHeld || seat == null || seat.ParentGroup != vehicle)
+                return;
+            StandUp(false, false, seat);
+        }
+
+        /// <summary>
+        /// The region left cancelled the vehicle's crossing (its answer was lost, so it deletes the copy here: ADR 0045 point 6): the held avatar this region took with the object is undone as a cancel of its own ride
+        /// does (<see cref="UndoHeld"/>). Returns false when the avatar is not held.
+        /// </summary>
+        internal bool UndoHeldOfCancelledObject()
+        {
+            HeldRide held = m_held;
+            if (held == null)
+                return false;
+            return UndoHeld(held.Chain, held.Epoch, held.Sender);
+        }
+
+        /// <summary>
         /// Ends the held avatar's session (ADR 0048 point 6, the region's part): at the 30 s, at a log-off from the grid with its session, at a kick or a local close (each reaches <see cref="HeldClient.Close"/>). The avatar
         /// is removed as a logout looks to everyone else (it stands up: <c>changed(CHANGED_LINK)</c>; its attachments are saved and taken off; the viewers here are sent its kill), without
         /// <c>logout_of_simulator</c>; the crossing is recorded as taken (a query is answered <c>superseded</c>, point 7); and the viewer's parked circuit, if any, is told <paramref name="message"/> and closed (<see cref="TellTheParkedViewerTheSessionEnded"/>).
@@ -544,30 +1105,50 @@ namespace Halcyon.Region.Framework.Scenes
         private bool TryBeginEndingHeld(out IClientAPI viewer)
         {
             viewer = null;
-            HeldRide begun = m_held;
-            if (begun == null)
-                return false;
-            WaitUntilHoldIsMade(begun, "end of the session");
-
-            lock (m_heldTransition)
+            for (;;)
             {
-                lock (m_posInfo)
+                HeldRide begun = m_held;
+                if (begun == null)
+                    return false;
+                WaitUntilHoldIsMade(begun, "end of the session");
+                if (!WaitForPassOn(begun, "end of the session"))
+                    return false;   // the avatar went on with its vehicle: its session is the holder's now
+                HeldChangeHook?.Invoke("end");
+
+                bool passing = false;
+                lock (m_heldTransition)
                 {
-                    if (m_held == null || m_heldSessionEnding)
-                        return false;
-                    m_heldSessionEnding = true;
-                    viewer = m_parkedClient;
-                    m_parkedClient = null;
-                    if (viewer != null)
-                        viewer.OnCompleteMovementToRegion -= CompleteMovement;
-                    RecordCrossingTaken();
-                    return true;
+                    lock (m_posInfo)
+                    {
+                        if (m_held == null || m_heldSessionEnding)
+                            return false;
+                        if (m_held.PassingOn)
+                            passing = true;   // a pass-on began after the wait and before the lock: it is waited for outside the locks, and the whole is decided again
+                        else
+                        {
+                            m_heldSessionEnding = true;
+                            viewer = m_parkedClient;
+                            m_parkedClient = null;
+                            if (viewer != null)
+                                viewer.OnCompleteMovementToRegion -= CompleteMovement;
+                            RecordCrossingTaken();
+                            return true;
+                        }
+                    }
                 }
+                if (!passing)
+                    return false;
             }
         }
 
-        private void FinishEndingHeld(IClientAPI viewer, string message, bool timedOut = false)
+        private void FinishEndingHeld(IClientAPI viewer, string message, bool timedOut = false, ulong regionLeft = 0)
         {
+            // At the 30 s the viewer is told why only where it is certain that the rider is not in the region it left (ADR 0048's amendment of 2026-12-07): the region left is asked, along its pointers, while this avatar
+            // is still here to be found by a query that comes back to this region.
+            RiderAnswer left = RiderAnswer.NoAnswer;
+            if (timedOut && viewer != null && regionLeft != 0)
+                left = AskTheRegionLeft(regionLeft, viewer.SessionId);
+
             // A8 stage 4's seam: the kept instant messages go to the offline store (HeldClient.MessageNotKept), and the user server is told the session ended (agent_session_ended). Until then they are logged and dropped.
             if (m_controllingClient is HeldClient standIn)
             {
@@ -579,7 +1160,19 @@ namespace Halcyon.Region.Framework.Scenes
             m_scene.RemoveClient(UUID);
 
             if (viewer != null)
-                TellTheParkedViewerTheSessionEnded(viewer, message, timedOut);
+                TellTheParkedViewerTheSessionEnded(viewer, message, timedOut, left);
+        }
+
+        private RiderAnswer AskTheRegionLeft(ulong regionLeft, UUID session)
+        {
+            try
+            {
+                return m_scene.AskWhereTheRiderIs(regionLeft, UUID, session, 1).GetAwaiter().GetResult();
+            }
+            catch (Exception e) when (!(e is OutOfMemoryException))
+            {
+                return RiderAnswer.NoAnswer;
+            }
         }
 
         /// <summary>
@@ -589,9 +1182,9 @@ namespace Halcyon.Region.Framework.Scenes
         /// <c>process_kick_user</c>), so a kick then could log out a resident who is live in the region left (its cancel, or its answer and the cancel after it, lost). The reason comes back when the region entered
         /// can ask the region left that the rider is not there (ADR 0048's amendment of 2026-12-07).
         /// </summary>
-        private void TellTheParkedViewerTheSessionEnded(IClientAPI viewer, string message, bool timedOut)
+        private void TellTheParkedViewerTheSessionEnded(IClientAPI viewer, string message, bool timedOut, RiderAnswer regionLeft = null)
         {
-            bool tell = message != null && (!timedOut || HeldRules.ParkedViewerAtTheTimeOut == ParkedViewerAtTheEnd.Kick);
+            bool tell = message != null && (!timedOut || HeldRules.ParkedViewerAtTheTimeOut(regionLeft ?? RiderAnswer.NoAnswer, m_scene.RegionInfo.RegionHandle) == ParkedViewerAtTheEnd.Kick);
             if (tell)
                 viewer.KickEvenIfChild(message);
             viewer.Close();
@@ -604,8 +1197,8 @@ namespace Halcyon.Region.Framework.Scenes
         private void UpdateHeld()
         {
             HeldRide held = m_held;
-            if (held == null)
-                return;
+            if (held == null || held.PassingOn)
+                return;   // an avatar being passed on is not ended or moved: the heartbeat after the outcome does it
 
             if (ProvisionalClock() >= held.DeadlineMilliseconds)
             {
@@ -613,7 +1206,7 @@ namespace Halcyon.Region.Framework.Scenes
                     return;
                 m_scene.StatsReporter?.Measurements.ProvisionalCounted(ProvisionalOutcome.TimedOut);
                 m_log.InfoFormat("[CROSSING]: {0} held ride from region {1} (epoch {2}) timed out: its viewer did not take it over", UUID, held.Sender, held.Epoch);
-                Util.FireAndForget(o => FinishEndingHeld(viewer, HeldRules.TimedOutMessage, timedOut: true));   // off the heartbeat: the removal saves the attachments
+                Util.FireAndForget(o => FinishEndingHeld(viewer, HeldRules.TimedOutMessage, timedOut: true, regionLeft: held.Sender));   // off the heartbeat: the removal saves the attachments
                 return;
             }
 

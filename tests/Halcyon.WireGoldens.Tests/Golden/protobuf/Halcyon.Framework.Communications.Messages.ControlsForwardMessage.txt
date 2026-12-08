@@ -16,6 +16,7 @@ ControlsForwardMessage
   CameraUpAxis = Vector3 0 0 0
   Far = float 0
   AgeMilliseconds = float 0
+  Hops = UInt32 0
 written again byte[12]
 0000: 2a 00 32 00 3a 00 42 00 4a 00 52 00
 === Empty
@@ -35,15 +36,16 @@ ControlsForwardMessage
   CameraUpAxis = Vector3 0 0 0
   Far = float 0
   AgeMilliseconds = float 0
+  Hops = UInt32 0
 written again byte[22]
 0000: 2a 05 25 00 00 80 3f 32 05 25 00 00 80 3f 3a 00 42 00 4a 00 52 00
 === Full
-written byte[140]
+written byte[144]
 0000: 08 a7 90 df c0 4a 10 ea a7 12 18 8d b5 18 20 b0 c2 1e 2a 14 0d 00 00 00 3f 15 00 00 00 3f 1d 00
 0020: 00 00 3f 25 00 00 00 3f 32 14 0d 00 00 00 3f 15 00 00 00 3f 1d 00 00 00 3f 25 00 00 00 3f 3a 0f
 0040: 0d 00 00 08 41 15 00 00 80 c1 1d 00 00 00 40 42 0f 0d 00 00 18 41 15 00 00 90 c1 1d 00 00 10 40
 0060: 4a 0f 0d 00 00 28 41 15 00 00 a0 c1 1d 00 00 20 40 52 0f 0d 00 00 38 41 15 00 00 b0 c1 1d 00 00
-0080: 30 40 5d 00 00 78 41 65 00 00 86 41
+0080: 30 40 5d 00 00 78 41 65 00 00 86 41 68 eb b9 55
 read back
 ControlsForwardMessage
   SenderRegion = UInt64 20000000039
@@ -58,12 +60,13 @@ ControlsForwardMessage
   CameraUpAxis = Vector3 11.5 -22 2.75
   Far = float 15.5
   AgeMilliseconds = float 16.75
-written again byte[140]
+  Hops = UInt32 1400043
+written again byte[144]
 0000: 08 a7 90 df c0 4a 10 ea a7 12 18 8d b5 18 20 b0 c2 1e 2a 14 0d 00 00 00 3f 15 00 00 00 3f 1d 00
 0020: 00 00 3f 25 00 00 00 3f 32 14 0d 00 00 00 3f 15 00 00 00 3f 1d 00 00 00 3f 25 00 00 00 3f 3a 0f
 0040: 0d 00 00 08 41 15 00 00 80 c1 1d 00 00 00 40 42 0f 0d 00 00 18 41 15 00 00 90 c1 1d 00 00 10 40
 0060: 4a 0f 0d 00 00 28 41 15 00 00 a0 c1 1d 00 00 20 40 52 0f 0d 00 00 38 41 15 00 00 b0 c1 1d 00 00
-0080: 30 40 5d 00 00 78 41 65 00 00 86 41
+0080: 30 40 5d 00 00 78 41 65 00 00 86 41 68 eb b9 55
 === an empty message
 read
 ControlsForwardMessage
@@ -79,6 +82,7 @@ ControlsForwardMessage
   CameraUpAxis = Vector3 0 0 0
   Far = float 0
   AgeMilliseconds = float 0
+  Hops = UInt32 0
 written byte[12]
 0000: 2a 00 32 00 3a 00 42 00 4a 00 52 00
 === a full message with fields 99999 of every wire type added
@@ -96,11 +100,12 @@ ControlsForwardMessage
   CameraUpAxis = Vector3 11.5 -22 2.75
   Far = float 15.5
   AgeMilliseconds = float 16.75
-written byte[140]
+  Hops = UInt32 1400043
+written byte[144]
 0000: 08 a7 90 df c0 4a 10 ea a7 12 18 8d b5 18 20 b0 c2 1e 2a 14 0d 00 00 00 3f 15 00 00 00 3f 1d 00
 0020: 00 00 3f 25 00 00 00 3f 32 14 0d 00 00 00 3f 15 00 00 00 3f 1d 00 00 00 3f 25 00 00 00 3f 3a 0f
 0040: 0d 00 00 08 41 15 00 00 80 c1 1d 00 00 00 40 42 0f 0d 00 00 18 41 15 00 00 90 c1 1d 00 00 10 40
 0060: 4a 0f 0d 00 00 28 41 15 00 00 a0 c1 1d 00 00 20 40 52 0f 0d 00 00 38 41 15 00 00 b0 c1 1d 00 00
-0080: 30 40 5d 00 00 78 41 65 00 00 86 41
+0080: 30 40 5d 00 00 78 41 65 00 00 86 41 68 eb b9 55
 === a truncated full message
 EXCEPTION System.IO.EndOfStreamException

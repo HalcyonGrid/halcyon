@@ -144,7 +144,8 @@ namespace Halcyon.Region.Data.Thoosa.Tests
             shape.ProjectionFocus = 3.4f;
             shape.ProjectionFOV = 4.0f;
             shape.ProjectionTextureUUID = UUID.Random();
-            shape.Scale = Util.RandomVector();
+            // At least 0.01 m on each axis: a smaller scale is clamped to the 0.001 m minimum when the shape is read back, so a random value below it made round-trip tests fail by chance.
+            shape.Scale = Util.RandomVector() * 0.99f + new Vector3(0.01f, 0.01f, 0.01f);
             shape.SculptEntry = true;
             shape.SculptTexture = UUID.Random();
             shape.SculptType = 40;

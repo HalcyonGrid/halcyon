@@ -17,6 +17,12 @@ namespace Halcyon.Region.Framework.Scenes
         /// <summary>How long a forwarding window is open: from the region left's hand-off (it sends) and from the region entered's acceptance of the update (it takes).</summary>
         public static readonly TimeSpan Window = TimeSpan.FromSeconds(5);
 
+        /// <summary>How long the window of a crossing lasts: <see cref="Window"/>, and for a ride (a held avatar waits for its viewer) as long as the hold can last (ADR 0048 point 4).</summary>
+        public static TimeSpan WindowFor(bool ride)
+        {
+            return ride ? HeldRules.Timeout : Window;
+        }
+
         /// <summary>The most often a region forwards, unless the control flags changed (then at once).</summary>
         public static readonly TimeSpan Coalesce = TimeSpan.FromMilliseconds(50);
 
@@ -175,6 +181,9 @@ namespace Halcyon.Region.Framework.Scenes
         public Vector3 CameraUpAxis;
         public float Far;
 
+        /// <summary>How many regions the message has been relayed through already (the forward pointers' relay, ADR 0048 point 4); 0 for a viewer's own update.</summary>
+        public uint Hops;
+
         /// <summary>When the region received the update (<see cref="Stopwatch.GetTimestamp"/>).</summary>
         public long ReceivedAt;
 
@@ -225,6 +234,7 @@ namespace Halcyon.Region.Framework.Scenes
         private readonly SemaphoreSlim _signal = new SemaphoreSlim(0);
         private readonly ChatRelayBucket _bucket;
         private readonly long _endsAt;
+        private ControlsOutcome? _endedWith;
         private ControlsSnapshot _pending;
         private bool _pendingUrgent;
         private uint _lastFlags;
@@ -241,7 +251,7 @@ namespace Halcyon.Region.Framework.Scenes
         /// <param name="sender">The region that sends, by handle: the region entered checks it is the sender recorded for the epoch.</param>
         /// <param name="epoch">The epoch the crossing carried.</param>
         /// <param name="initialFlags">The control flags the update of the crossing carried: a first message that differs from them goes at once.</param>
-        public ControlsForwardingWindow(UUID agent, ulong sender, uint epoch, uint initialFlags, SendMessage send, RegionMeasurements measurements, Func<long> nowMilliseconds = null)
+        public ControlsForwardingWindow(UUID agent, ulong sender, uint epoch, uint initialFlags, SendMessage send, RegionMeasurements measurements, Func<long> nowMilliseconds = null, TimeSpan? lasts = null)
         {
             _agent = agent;
             _sender = sender;
@@ -251,8 +261,14 @@ namespace Halcyon.Region.Framework.Scenes
             _nowMilliseconds = nowMilliseconds ?? (() => Environment.TickCount64);
             _lastFlags = initialFlags;
             _haveLastFlags = true;
-            _endsAt = _nowMilliseconds() + (long)ControlsForwardingRules.Window.TotalMilliseconds;
+            _endsAt = _nowMilliseconds() + (long)(lasts ?? ControlsForwardingRules.Window).TotalMilliseconds;
             _bucket = new ChatRelayBucket(ControlsForwardingRules.Burst, ControlsForwardingRules.PerSecond, _nowMilliseconds());
+        }
+
+        /// <summary>The answer that ended the window, when one did (a relay passes <see cref="ControlsOutcome.Direct"/> on to the region before it); null while it is open, after its time and after a stop.</summary>
+        public ControlsOutcome? EndedWith
+        {
+            get { return _endedWith; }
         }
 
         /// <summary>True until the window has ended.</summary>
@@ -390,6 +406,7 @@ namespace Halcyon.Region.Framework.Scenes
                         CameraUpAxis = snapshot.CameraUpAxis,
                         Far = snapshot.Far,
                         AgeMilliseconds = (float)Stopwatch.GetElapsedTime(snapshot.ReceivedAt).TotalMilliseconds,
+                        Hops = snapshot.Hops,
                     };
 
                     (int status, string word) = await _send(message).ConfigureAwait(false);
@@ -409,6 +426,7 @@ namespace Halcyon.Region.Framework.Scenes
 
                     // Anything else ends it. 400 (a region of the previous minor) and 404 are a neighbour that lacks the endpoint, never "the epoch is unknown" (ADR 0047 point 7): nothing is rolled back and nothing else is asked.
                     m_log.DebugFormat("[CROSSING]: {0} controls forwarding ended: {1}", _agent, ControlsOutcomes.Name(outcome));
+                    _endedWith = outcome;
                     break;
                 }
             }
@@ -432,18 +450,24 @@ namespace Halcyon.Region.Framework.Scenes
         private readonly object _lock = new object();
         private readonly ChatRelayBucket _bucket;
         private readonly long _openedAt;
+        private readonly long _lasts;
         private uint _lastSequence;
         private bool _direct;
         private bool _ended;
 
-        public IncomingControlsWindow(uint epoch, long openedAtMilliseconds)
+        public IncomingControlsWindow(uint epoch, long openedAtMilliseconds, TimeSpan? lasts = null)
         {
             Epoch = epoch;
             _openedAt = openedAtMilliseconds;
+            Lasts = lasts ?? ControlsForwardingRules.Window;
+            _lasts = (long)Lasts.TotalMilliseconds;
             _bucket = new ChatRelayBucket(ControlsForwardingRules.Burst * 2, ControlsForwardingRules.PerSecond, openedAtMilliseconds);
         }
 
         public uint Epoch { get; }
+
+        /// <summary>How long the window is open from its opening: <see cref="ControlsForwardingRules.Window"/>, or the hold's for a ride (<see cref="ControlsForwardingRules.WindowFor"/>).</summary>
+        public TimeSpan Lasts { get; }
 
         /// <summary>The first update from the viewer itself closes the window: whatever is forwarded after it is older.</summary>
         public void CloseForDirectUpdate()
@@ -458,7 +482,7 @@ namespace Halcyon.Region.Framework.Scenes
         {
             lock (_lock)
             {
-                return !_direct && !_ended && nowMilliseconds - _openedAt < (long)ControlsForwardingRules.Window.TotalMilliseconds;
+                return !_direct && !_ended && nowMilliseconds - _openedAt < _lasts;
             }
         }
 
@@ -472,7 +496,7 @@ namespace Halcyon.Region.Framework.Scenes
             {
                 if (_direct)
                     return ControlsOutcome.Direct;
-                if (_ended || nowMilliseconds - _openedAt >= (long)ControlsForwardingRules.Window.TotalMilliseconds)
+                if (_ended || nowMilliseconds - _openedAt >= _lasts)
                 {
                     _ended = true;
                     return ControlsOutcome.WindowClosed;

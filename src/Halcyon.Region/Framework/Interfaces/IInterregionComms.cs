@@ -87,6 +87,12 @@ namespace Halcyon.Region.Framework.Interfaces
         System.Threading.Tasks.Task<(int Status, string Word)> SendCrossingMessage(CrossingMessageKind kind, SimpleRegionInfo regionInfo, UUID agentId, ulong senderHandle, ulong chain, uint epoch);
 
         /// <summary>
+        /// The rider query (ADR 0048 point 4): asks the region <paramref name="regionInfo"/> where the rider of this session is, or whether it holds it. <paramref name="hops"/> counts the regions the question has passed through.
+        /// Returns the HTTP status and the body of the answer (<see cref="Halcyon.Region.Framework.Scenes.RiderAnswer.Read"/> reads it), or 0 for none. Only for a region that took a held rider entry.
+        /// </summary>
+        System.Threading.Tasks.Task<(int Status, string Body)> SendRiderQuery(SimpleRegionInfo regionInfo, UUID agentId, UUID sessionId, int hops);
+
+        /// <summary>
         /// Short child agent update, mostly for position.
         /// </summary>
         /// <param name="regionHandle"></param>
@@ -138,8 +144,9 @@ namespace Halcyon.Region.Framework.Interfaces
         /// <param name="regionHandle"></param>
         /// <param name="sog"></param>
         /// <param name="isLocalCall"></param>
+        /// <param name="heldRiders">Optional (ADR 0048 point 3): the vehicle's held riders, sent with the object; the ones the region entered took are in <see cref="HeldRiderCarriage.Taken"/> on return.</param>
         /// <returns></returns>
-        bool SendCreateObject(ulong regionHandle, SceneObjectGroup sog, List<UUID> avatars, bool isLocalCall, Vector3 posInOtherRegion, bool isAttachment);
+        bool SendCreateObject(ulong regionHandle, SceneObjectGroup sog, List<UUID> avatars, bool isLocalCall, Vector3 posInOtherRegion, bool isAttachment, HeldRiderCarriage heldRiders = null);
 
         #endregion Objects
 

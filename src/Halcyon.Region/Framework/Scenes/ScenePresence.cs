@@ -1019,12 +1019,12 @@ namespace Halcyon.Region.Framework.Scenes
             get { return (m_AgentInRegionFlags & AgentInRegionFlags.FullyInRegion) == AgentInRegionFlags.FullyInRegion; }
         }
         /// <summary>
-        /// Whether the avatar may leave the region (a vehicle it sits on may cross): its viewer has arrived. A held avatar may not yet: it holds the vehicle at the edge as A4 did until it can cross inside the vehicle's
-        /// own message (ADR 0048 point 1; A8 stage 2 removes this hold).
+        /// Whether the avatar may leave the region (a vehicle it sits on may cross): its viewer has arrived, or it is held, which crosses on inside the vehicle's own message and never holds the vehicle for its viewer
+        /// (ADR 0048 point 1).
         /// </summary>
         public bool CanExitRegion
         {
-            get { return (m_AgentInRegionFlags & AgentInRegionFlags.CanExitRegion) == AgentInRegionFlags.CanExitRegion && !IsHeld; }
+            get { return (m_AgentInRegionFlags & AgentInRegionFlags.CanExitRegion) == AgentInRegionFlags.CanExitRegion; }
         }
 
         public bool IsInTransit
@@ -2692,6 +2692,15 @@ namespace Halcyon.Region.Framework.Scenes
         /// </summary>
         public void StandUp(bool fromCrossing, bool recheckGroupForAutoreturn)
         {
+            StandUp(fromCrossing, recheckGroupForAutoreturn, null);
+        }
+
+        /// <param name="departedSeat">
+        /// The seat when the vehicle it belongs to has left this region (it is no longer in the scene to be found): a held avatar that stayed behind when its vehicle crossed stands where the seat was (ADR 0048 point 8), and
+        /// the vehicle's scripts and its parcel are not told, as the vehicle is not here.
+        /// </param>
+        internal void StandUp(bool fromCrossing, bool recheckGroupForAutoreturn, SceneObjectPart departedSeat)
+        {
             SceneObjectPart part = null;
             float partTop = 0.0f;
             //bool clearTransit = false;
@@ -2717,6 +2726,8 @@ namespace Halcyon.Region.Framework.Scenes
                         part = Scene.GetSceneObjectPart(m_requestedSitTargetUUID);  // stand from sit target
                     else
                         part = info.Parent;     // stand from prim without sit target
+                    if (part == null)
+                        part = departedSeat;
 
                     if (part == null)
                     {
@@ -2747,7 +2758,7 @@ namespace Halcyon.Region.Framework.Scenes
                         }
 
                         // This avatar is no longer seated.
-                        part.RemoveSeatedAvatar(this, !fromCrossing);
+                        part.RemoveSeatedAvatar(this, !fromCrossing && departedSeat == null);
                         m_avatarMovesWithPart = true;  // reset SP to legacy mode, not avatar-as-a-prim
 
                         if (!fromCrossing)
@@ -2775,7 +2786,8 @@ namespace Halcyon.Region.Framework.Scenes
                             partTop = part.BoundingBox.Center.Z + Math.Abs(bbox.Z) / 2.0f;
                         }
 
-                        m_scene.InspectForAutoReturn(part.ParentGroup);
+                        if (departedSeat == null)
+                            m_scene.InspectForAutoReturn(part.ParentGroup);
                     }
 
                     m_requestedSitTargetID = 0;
@@ -4843,6 +4855,21 @@ namespace Halcyon.Region.Framework.Scenes
                 return;
 
             _childAgentUpdateTime = cAgentData.AgentDataCreatedOn;
+            if ((cAgentData.LocomotionFlags & (AgentLocomotionFlags.Crossing | AgentLocomotionFlags.Teleport)) != 0)
+            {
+                // A new crossing or teleport of the avatar to this region: what it passed on earlier is over. The pointer is kept aside, for a hold that this update leads to and that is then cancelled (ScenePresence.Held.cs).
+                lock (m_posInfo)
+                {
+                    bool wasPassedOn = m_passedOn;
+                    m_passedOn = false;
+                    ForwardPointer removed = m_scene.ForwardPointers.Remove(UUID);
+                    if (removed != null || wasPassedOn)
+                    {
+                        m_forgottenPointer = removed;
+                        m_forgottenPassedOn = wasPassedOn || removed != null;
+                    }
+                }
+            }
             m_crossingSuspendedMilliseconds = (cAgentData.LocomotionFlags & AgentLocomotionFlags.Crossing) != 0 ? cAgentData.SuspendedMilliseconds : 0f;
             CopyFrom(cAgentData);
         }

@@ -27,6 +27,7 @@
 using System;
 using System.Collections.Generic;
 using System.Reflection;
+using Halcyon.Framework.Communications.Messages;
 using Halcyon.Region.Framework;
 using log4net;
 using Halcyon.Configuration;
@@ -224,7 +225,7 @@ namespace Halcyon.Region.CoreModules.ServiceConnectors.Interregion
          */
 
         public bool SendCreateObject(ulong regionHandle, SceneObjectGroup sog, List<UUID> avatars, bool isLocalCall, Vector3 posInOtherRegion,
-            bool isAttachment)
+            bool isAttachment, HeldRiderCarriage heldRiders = null)
         {
             foreach (Scene s in m_sceneList)
             {
@@ -241,7 +242,7 @@ namespace Halcyon.Region.CoreModules.ServiceConnectors.Interregion
                         // We need to make a local copy of the object
                         ISceneObject sogClone = sog.CloneForNewScene();
                         sogClone.SetState(sog.GetStateSnapshot(true), s.RegionInfo.RegionID);
-                        if (!s.IncomingCreateObject(sogClone, avatars))
+                        if (!s.IncomingCreateObject(sogClone, avatars, heldRiders))
                             return false;
 
                         // The region is of this process and takes what reaches the scripts in the region left as its own scene would answer the route, so this is a crossing that forwards (handoff brief 109 Part 2). The
@@ -259,7 +260,7 @@ namespace Halcyon.Region.CoreModules.ServiceConnectors.Interregion
                     else
                     {
                         // Use the object as it came through the wire
-                        return s.IncomingCreateObject(sog, avatars);
+                        return s.IncomingCreateObject(sog, avatars, heldRiders);
                     }
                 }
             }
@@ -277,6 +278,7 @@ namespace Halcyon.Region.CoreModules.ServiceConnectors.Interregion
                     if (sog != null)
                     {
                         m_log.InfoFormat("[LOCAL COMMS]: Crossing abort - deleting object {0} named '{1}'.", sog.UUID, sog.Name);
+                        s.UndoHeldRidersOf(sog);   // the held riders that came with it are the sender's again, or gone, before the object is
                         s.DeleteSceneObject(sog, false, true, false);
                         return true;
                     }
@@ -391,6 +393,16 @@ namespace Halcyon.Region.CoreModules.ServiceConnectors.Interregion
                 ? scene.IncomingCrossingCancel(agentId, senderHandle, chain, epoch)
                 : scene.IncomingCrossingQuery(agentId, senderHandle, chain, epoch);
             return System.Threading.Tasks.Task.FromResult((CrossingAuthorityNames.StatusOf(answer), CrossingAuthorityNames.WordOf(answer)));
+        }
+
+        /// <summary>The rider query for a region of this process: the scene's own answer, as the HTTP route would give it. A region that is not of this process answers 0.</summary>
+        public System.Threading.Tasks.Task<(int Status, string Body)> SendRiderQuery(SimpleRegionInfo regionInfo, UUID agentId, UUID sessionId, int hops)
+        {
+            Scene scene = GetScene(regionInfo.RegionHandle);
+            if (scene == null)
+                return System.Threading.Tasks.Task.FromResult((0, (string)null));
+
+            return System.Threading.Tasks.Task.FromResult((200, scene.IncomingRiderQuery(agentId, sessionId, hops).ToBody()));
         }
 
         public ChildAgentUpdate2Response SendChildAgentUpdate2(SimpleRegionInfo regionInfo, AgentData data)

@@ -73,6 +73,14 @@ namespace Halcyon.Framework.Communications.Messages
         [ProtoMember(5)]
         public double? SuspendedMilliseconds;
 
+        /// <summary>
+        /// Optional (ADR 0048 point 3; AGENTS.md rule 5: an optional field, added at the end): the held riders of the vehicle, each an avatar whose viewer is late that crosses on with the vehicle. A held rider is not in
+        /// <see cref="Avatars"/>, so that a region of the previous minor, which ignores this field, does not wait for a rider who will never come there. The region entered says which entries it took in the
+        /// <see cref="HeldRiderWire.ConfirmationHeader"/> of its answer.
+        /// </summary>
+        [ProtoMember(6)]
+        public List<HeldRiderMessage> HeldRiders;
+
         static ObjectPostMessage()
         {
             ProtoBuf.Serializer.PrepareSerializer<ObjectPostMessage>();
