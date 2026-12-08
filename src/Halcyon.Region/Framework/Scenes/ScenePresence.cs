@@ -1790,6 +1790,7 @@ namespace Halcyon.Region.Framework.Scenes
             bool arrivedByCrossing = m_isChildAgent && (m_locomotionFlags & AgentLocomotionFlags.Crossing) != 0;
             CrossingKind arrivalKind = m_requestedSitTargetID != 0 ? CrossingKind.AvatarSeated : CrossingKind.Avatar;
             bool refusedLate = false;
+            bool rerunAfterFootPass = false;
             long acceptedAt = System.Threading.Interlocked.Exchange(ref CrossingAcceptedAt, 0);
             if (arrivedByCrossing && acceptedAt != 0)
                 CrossingTimer.RecordPhase(Scene.StatsReporter?.Measurements, arrivalKind, UUID, CrossingPhase.ViewerArrival, System.Diagnostics.Stopwatch.GetElapsedTime(acceptedAt));
@@ -1812,6 +1813,13 @@ namespace Halcyon.Region.Framework.Scenes
                         if (arrivedByCrossing && ArrivalIsRefused())
                         {
                             refusedLate = true;
+                            return;
+                        }
+                        if (System.Threading.Volatile.Read(ref m_footPassing) != 0)
+                        {
+                            // The avatar began to be passed on to the next region (ADR 0048 point 12) after the first look: the arrival is decided again when that is over, on its outcome.
+                            refusedLate = true;
+                            rerunAfterFootPass = true;
                             return;
                         }
 
@@ -1877,6 +1885,11 @@ namespace Halcyon.Region.Framework.Scenes
                     if (arrivedByCrossing)
                         CrossingTimer.RecordPhase(Scene.StatsReporter?.Measurements, arrivalKind, UUID, CrossingPhase.CompleteMovement, System.Diagnostics.Stopwatch.GetElapsedTime(completeMovementTimestamp));
                     this.AgentInRegion |= AgentInRegionFlags.CompleteMovementReceived;  // just in case
+                }
+                if (rerunAfterFootPass)
+                {
+                    WaitForFootPassOn();
+                    CompleteMovement();
                 }
             }
         }
@@ -4657,32 +4670,7 @@ namespace Halcyon.Region.Framework.Scenes
             SimpleRegionInfo neighborInfo = null;
 
             // Checks if where it's headed exists a region
-            if (pos2.X < 0)
-            {
-                if (pos2.Y < Constants.OUTSIDE_REGION_NEGATIVE_EDGE)
-                    neighbor = HaveNeighbor(Cardinals.SW, ref fix, ref neighborHandle, ref neighborInfo);
-                else if (pos2.Y >= Constants.OUTSIDE_REGION)
-                    neighbor = HaveNeighbor(Cardinals.NW, ref fix, ref neighborHandle, ref neighborInfo);
-                else
-                    neighbor = HaveNeighbor(Cardinals.W, ref fix, ref neighborHandle, ref neighborInfo);
-            }
-            else if (pos2.X >= Constants.OUTSIDE_REGION)
-            {
-                if (pos2.Y < Constants.OUTSIDE_REGION_NEGATIVE_EDGE)
-                    neighbor = HaveNeighbor(Cardinals.SE, ref fix, ref neighborHandle, ref neighborInfo);
-                else if (pos2.Y >= Constants.OUTSIDE_REGION)
-                    neighbor = HaveNeighbor(Cardinals.NE, ref fix, ref neighborHandle, ref neighborInfo);
-                else
-                    neighbor = HaveNeighbor(Cardinals.E, ref fix, ref neighborHandle, ref neighborInfo);
-            }
-            else if (pos2.Y < Constants.OUTSIDE_REGION_NEGATIVE_EDGE)
-            {
-                neighbor = HaveNeighbor(Cardinals.S, ref fix, ref neighborHandle, ref neighborInfo);
-            }
-            else if (pos2.Y >= Constants.OUTSIDE_REGION)
-            {
-                neighbor = HaveNeighbor(Cardinals.N, ref fix, ref neighborHandle, ref neighborInfo);
-            }
+            neighbor = FindNeighbourAcrossBorder(pos2, ref fix, ref neighborHandle, ref neighborInfo);
 
             // Makes sure avatar does not end up outside region
             if (PhysicsActor != null)
@@ -4710,10 +4698,47 @@ namespace Halcyon.Region.Framework.Scenes
             }
         }
 
+        /// <summary>
+        /// Where a position the avatar is headed to lies in relation to this region: 0 when it is inside, the direction (<see cref="Cardinals"/>) of the neighbour when it is outside and there is a region there, and
+        /// the same direction negated when it is outside and there is none (<c>HaveNeighbor</c>). Shared by the root's crossing (<see cref="CheckForBorderCrossing"/>) and the held avatar on foot's (ADR 0048 point 12).
+        /// </summary>
+        private int FindNeighbourAcrossBorder(Vector3 pos2, ref float[] fix, ref ulong neighborHandle, ref SimpleRegionInfo neighborInfo)
+        {
+            int neighbor = 0;
+            if (pos2.X < 0)
+            {
+                if (pos2.Y < Constants.OUTSIDE_REGION_NEGATIVE_EDGE)
+                    neighbor = HaveNeighbor(Cardinals.SW, ref fix, ref neighborHandle, ref neighborInfo);
+                else if (pos2.Y >= Constants.OUTSIDE_REGION)
+                    neighbor = HaveNeighbor(Cardinals.NW, ref fix, ref neighborHandle, ref neighborInfo);
+                else
+                    neighbor = HaveNeighbor(Cardinals.W, ref fix, ref neighborHandle, ref neighborInfo);
+            }
+            else if (pos2.X >= Constants.OUTSIDE_REGION)
+            {
+                if (pos2.Y < Constants.OUTSIDE_REGION_NEGATIVE_EDGE)
+                    neighbor = HaveNeighbor(Cardinals.SE, ref fix, ref neighborHandle, ref neighborInfo);
+                else if (pos2.Y >= Constants.OUTSIDE_REGION)
+                    neighbor = HaveNeighbor(Cardinals.NE, ref fix, ref neighborHandle, ref neighborInfo);
+                else
+                    neighbor = HaveNeighbor(Cardinals.E, ref fix, ref neighborHandle, ref neighborInfo);
+            }
+            else if (pos2.Y < Constants.OUTSIDE_REGION_NEGATIVE_EDGE)
+            {
+                neighbor = HaveNeighbor(Cardinals.S, ref fix, ref neighborHandle, ref neighborInfo);
+            }
+            else if (pos2.Y >= Constants.OUTSIDE_REGION)
+            {
+                neighbor = HaveNeighbor(Cardinals.N, ref fix, ref neighborHandle, ref neighborInfo);
+            }
+
+            return neighbor;
+        }
+
         protected int HaveNeighbor(Cardinals car, ref float[] fix, ref ulong neighborHandle, ref SimpleRegionInfo neighborInfo)
         {
-            uint neighbourx = m_regionInfo.RegionLocX;
-            uint neighboury = m_regionInfo.RegionLocY;
+            uint neighbourx = m_scene.RegionInfo.RegionLocX;   // the scene's own record: the presence of a child (a provisional avatar's) has not been given its region's
+            uint neighboury = m_scene.RegionInfo.RegionLocY;
 
             float fixX = 0;
             float fixY = 0;
@@ -4748,8 +4773,8 @@ namespace Halcyon.Region.Framework.Scenes
             if (neighborInfo == null)
             {
 
-                fix[0] = (float)(int)(m_regionInfo.RegionLocX - neighbourx);
-                fix[1] = (float)(int)(m_regionInfo.RegionLocY - neighboury);
+                fix[0] = (float)(int)(m_scene.RegionInfo.RegionLocX - neighbourx);
+                fix[1] = (float)(int)(m_scene.RegionInfo.RegionLocY - neighboury);
                 
                 return dir * (-1);
             }

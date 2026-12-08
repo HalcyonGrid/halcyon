@@ -40,6 +40,14 @@ namespace Halcyon.Framework.Communications.Messages
         [ProtoMember(7)]
         public List<HeldRiderInstantMessage> Messages;
 
+        /// <summary>
+        /// The region (by handle) the rider's viewer was last live in before the ride was first held, carried unchanged at every hop (ADR 0048 point 6, the owner's answer of 2026-12-08): the holder asks it, with the
+        /// rider query, whether the rider is there when the 30 s end. Optional (a varint, field 8): 0 is absent, which a region of the previous minor never sends and a reader that does not know the field skips; an entry
+        /// without it keeps the first-hop rule (the holder asks the region it was sent by).
+        /// </summary>
+        [ProtoMember(8)]
+        public ulong FirstRegion;
+
         static HeldRiderMessage()
         {
             ProtoBuf.Serializer.PrepareSerializer<HeldRiderMessage>();
@@ -146,6 +154,12 @@ namespace Halcyon.Framework.Communications.Messages
         /// A region that does not send it, or a sender that does not read it, changes nothing else.
         /// </summary>
         public const string PathsHeader = "X-Halcyon-Held-Rider-Paths";
+
+        /// <summary>
+        /// Set on every answer of <c>POST /agent2/&lt;agent id&gt;/&lt;region handle&gt;/held</c> (ADR 0048 point 12): the one thing only a region of this minor sends from that route, so a sender knows the region has the route
+        /// before it sends an entry. A region of the previous minor has no such route, and what it answers to a POST there is not always a 404 or a 405.
+        /// </summary>
+        public const string RouteHeader = "X-Halcyon-Held-Route";
 
         /// <summary>Whether <paramref name="path"/> is made of what a capability path has (letters, digits, underscore and hyphen, 1 to 128): what is read from another region is checked before it reaches a viewer.</summary>
         public static bool IsCapabilityPath(string path)

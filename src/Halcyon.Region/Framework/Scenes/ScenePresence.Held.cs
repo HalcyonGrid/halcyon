@@ -30,6 +30,8 @@ namespace Halcyon.Region.Framework.Scenes
             public uint Epoch;
             public ulong Chain;
             public ulong Sender;
+            /// <summary>The region the viewer was last live in before the ride was first held (ADR 0048 point 6, the owner's answer of 2026-12-08): this hold's sender when the ride was first held here, the entry's word otherwise, carried unchanged at every hop. 0: not known (the entry came from a region that does not carry it), and the 30 s end asks <see cref="Sender"/> as it always did.</summary>
+            public ulong FirstRegion;
             /// <summary><see cref="ProvisionalClock"/>: the first acceptance plus <see cref="HeldRules.Timeout"/>. A retry does not move it (ADR 0048 point 6: at most 30 s from the first acceptance).</summary>
             public long DeadlineMilliseconds;
             /// <summary>A script that took the controls with <c>pass_on</c> asked, while the avatar was held, for the vehicle controls to be sent again to the viewer: it is done at the takeover.</summary>
@@ -44,6 +46,8 @@ namespace Halcyon.Region.Framework.Scenes
             public readonly ManualResetEventSlim PassOnSettled = new ManualResetEventSlim(true);
             /// <summary>The seat the pass-on takes the avatar from.</summary>
             public SceneObjectPart PassOnSeat;
+            /// <summary>The pass-on is an avatar on foot crossing alone (ADR 0048 point 12): it has no seat, and no controls are relayed to the region entered.</summary>
+            public bool PassOnOnFoot;
             /// <summary>The attachments whose scripts the pass-on stopped to carry them, and the instant messages it copied: given back or let go at the outcome.</summary>
             public List<SceneObjectGroup> PassOnAttachments;
             public List<GridInstantMessage> PassOnMessages;
@@ -151,6 +155,12 @@ namespace Halcyon.Region.Framework.Scenes
             }
         }
 
+        /// <summary>The region the viewer was last live in before the ride was first held, as this hold carries it (0 when not known).</summary>
+        internal ulong HeldFirstRegion
+        {
+            get { return m_held?.FirstRegion ?? 0; }
+        }
+
         /// <summary>
         /// Whether this presence is the rider of <paramref name="session"/> in the sense of the rider query (ADR 0048 point 4): held, or a root with its viewer, and the session is the one of its viewer (its parked circuit
         /// or its stand-in's circuit). A child (a passed-on avatar included) is not here.
@@ -163,7 +173,7 @@ namespace Halcyon.Region.Framework.Scenes
             lock (m_posInfo)
             {
                 if (m_isChildAgent && m_held == null)
-                    return false;
+                    return CrossingIsUncommitted && m_controllingClient != null && m_controllingClient.SessionId == session;   // the viewer is not yet told to cross: the avatar may still be taken back here (ADR 0048 point 12)
                 parked = m_parkedClient;
             }
             IClientAPI client = m_controllingClient;
@@ -203,11 +213,28 @@ namespace Halcyon.Region.Framework.Scenes
         /// the stand-in attached, and the presence becomes a root with a new local id, seated without a <c>changed</c> event, its attachments rezzed from the update, the vehicle's scripts told, and the other viewers sent its
         /// full update; its own viewer is sent nothing. Returns false, and changes nothing, for an avatar this does not apply to (a bot, no seat, a seat that is not here or is going, a presence with no viewer's client).
         /// </summary>
-        internal bool BeginHeld(uint epoch, ulong chain, ulong sender, bool slotReserved = false, TimeSpan? timeLeft = null)
+        internal bool BeginHeld(uint epoch, ulong chain, ulong sender, bool slotReserved = false, TimeSpan? timeLeft = null, ulong? firstRegion = null)
         {
             if (!slotReserved && !m_scene.TryReserveHeldSlot())
                 return false;   // the region holds as many as it may (ADR 0048 point 2)
-            if (!BeginHeldWithSlot(epoch, chain, sender, timeLeft))
+            if (!BeginHeldWithSlot(epoch, chain, sender, timeLeft, firstRegion: firstRegion))
+            {
+                if (!slotReserved)
+                    m_scene.ReleaseHeldSlot();
+                return false;
+            }
+            return true;
+        }
+
+        /// <summary>
+        /// The acceptance of the entry of an avatar on foot that crossed here alone (ADR 0048 point 12): <see cref="BeginHeld"/> for a presence with no seat. The avatar is made a held root standing where the update
+        /// put it, with its character moving as it was (nothing reaches it from a viewer), and the slot is the caller's as <see cref="BeginHeld"/>'s is.
+        /// </summary>
+        internal bool BeginHeldStanding(uint epoch, ulong chain, ulong sender, bool slotReserved = false, TimeSpan? timeLeft = null, ulong? firstRegion = null)
+        {
+            if (!slotReserved && !m_scene.TryReserveHeldSlot())
+                return false;
+            if (!BeginHeldWithSlot(epoch, chain, sender, timeLeft, standing: true, firstRegion: firstRegion))
             {
                 if (!slotReserved)
                     m_scene.ReleaseHeldSlot();
@@ -217,14 +244,14 @@ namespace Halcyon.Region.Framework.Scenes
         }
 
         /// <summary><see cref="BeginHeld"/> with the region's slot taken: on true the presence owns it, on false the caller still does.</summary>
-        private bool BeginHeldWithSlot(uint epoch, ulong chain, ulong sender, TimeSpan? timeLeft)
+        private bool BeginHeldWithSlot(uint epoch, ulong chain, ulong sender, TimeSpan? timeLeft, bool standing = false, ulong? firstRegion = null)
         {
-            if (!m_isChildAgent || IsBot || m_requestedSitTargetUUID == UUID.Zero)
+            if (!m_isChildAgent || IsBot || (!standing && m_requestedSitTargetUUID == UUID.Zero) || (standing && m_requestedSitTargetUUID != UUID.Zero))
                 return false;
 
-            SceneObjectPart part = GetSitTargetPart();
+            SceneObjectPart part = standing ? null : GetSitTargetPart();
             SceneObjectGroup group = part == null ? null : part.ParentGroup;
-            if (group == null || group.IsDeleted || group.IsAttachment)
+            if (!standing && (group == null || group.IsDeleted || group.IsAttachment))
                 return false;
 
             IClientAPI viewer = m_controllingClient;
@@ -241,7 +268,7 @@ namespace Halcyon.Region.Framework.Scenes
             TimeSpan left = timeLeft ?? HeldRules.Timeout;
             HeldRide held = new HeldRide
             {
-                PartId = part.UUID, Epoch = epoch, Chain = chain, Sender = sender,
+                PartId = part != null ? part.UUID : UUID.Zero, Epoch = epoch, Chain = chain, Sender = sender, FirstRegion = firstRegion ?? sender,
                 DeadlineMilliseconds = ProvisionalClock() + (long)left.TotalMilliseconds,
             };
 
@@ -287,14 +314,14 @@ namespace Halcyon.Region.Framework.Scenes
 
             try
             {
-                MakeHeldRoot();
+                MakeHeldRoot(standing);
             }
             finally
             {
                 held.Ready.Set();   // the viewer's CompleteAgentMovement may have come meanwhile: its takeover goes on now
             }
 
-            m_log.InfoFormat("[CROSSING]: {0} held on its seat {1} at the acceptance (epoch {2}, {3:0} ms left): {4}", UUID, part.UUID, epoch, left.TotalMilliseconds,
+            m_log.InfoFormat("[CROSSING]: {0} held {1} at the acceptance (epoch {2}, {3:0} ms left): {4}", UUID, standing ? "standing, having crossed on foot" : "on its seat " + part.UUID, epoch, left.TotalMilliseconds,
                 preMade == null ? "the viewer's circuit is parked until it takes the avatar over" : "the region has no circuit of the viewer");
             ReportHeld(standIn.SessionId, left);
             return true;
@@ -489,12 +516,22 @@ namespace Halcyon.Region.Framework.Scenes
         }
 
         /// <summary>The held presence made a root and shown: <see cref="BeginHeld"/>'s second half, outside the presence's lock.</summary>
-        private void MakeHeldRoot()
+        private void MakeHeldRoot(bool standing = false)
         {
             HoldMakingHook?.Invoke();
             // The root, as an arriving rider is made one (MakeRootAgent's seated branch): the location reported (SetRootAgentScene), a new local id, seated without a changed event, AvatarsToExpect counted down and
             // changed(CHANGED_REGION) when it is the last (ADR 0048 point 1), and the vehicle's scripts told (OnCrossedAvatarReady), so that they take the controls again from the permission they kept.
             MakeRootAgent(AbsolutePosition);
+            if (standing)
+            {
+                // An avatar on foot has a character of its own, which keeps the motion it came with (a held avatar takes no input: the region left's forwarded controls are not taken for it).
+                bool flying = (m_AgentControlFlags & (uint)AgentManager.ControlFlags.AGENT_CONTROL_FLY) != 0;
+                AddToPhysicalScene(flying);
+                if (PhysicsActor != null && m_forceFly)
+                    PhysicsActor.Flying = true;
+                else if (PhysicsActor != null && m_flyDisabled)
+                    PhysicsActor.Flying = false;
+            }
             RezAttachmentsFromUpdate();
 
             // Shown to the other viewers as any root (the avatar's own client is the stand-in: nothing reaches its viewer, ADR 0048 context, viewers point 6).
@@ -575,6 +612,7 @@ namespace Halcyon.Region.Framework.Scenes
         /// </summary>
         private bool TakeOverHeld()
         {
+            WaitForFootPassOn();   // an avatar on foot that is being passed on to the next region (ADR 0048 point 12): the viewer's arrival is decided on its outcome
             HeldRide begun = m_held;
             if (begun == null)
             {
@@ -664,7 +702,7 @@ namespace Halcyon.Region.Framework.Scenes
                             held.AlternateWindow?.CloseForDirectUpdate();
                             resend = held.ResendVehicleControlsAtTakeover;
                             teleportHome = held.TeleportHomeAtTakeover;
-                            RecordCrossingTaken();   // a region left that asks later is told superseded, never unknown
+                            RecordCrossingTaken(held);   // a region left that asks later is told superseded, never unknown
                             // In the same step as the swap: a message, a kick or a freeze sent to the stand-in from now on reaches the viewer.
                             kept = standIn != null ? standIn.Retire(viewer) : new List<GridInstantMessage>();
                         }
@@ -945,14 +983,29 @@ namespace Halcyon.Region.Framework.Scenes
             return true;
         }
 
-        private HeldRiderEntry BuildHeldRiderEntry(HeldRide held, SceneObjectPart seat, TimeSpan left, long measuredAt)
+        private HeldRiderEntry BuildHeldRiderEntry(HeldRide held, SceneObjectPart seat, TimeSpan left, long measuredAt, Vector3? enteringAt = null)
         {
             IClientAPI client = m_controllingClient;
             AgentData state = new AgentData();
             CopyToForRootAgent(state);
             state.SessionID = client.SessionId;
-            // One more than the epoch this region holds for the avatar, recorded at once (a retry, or a crossing back, is higher again). The region entered says in its answer whether it took the entry.
-            state.AuthorityEpoch = Authority.NextForSending(m_scene.RegionInfo.RegionHandle, out ulong chain);
+            ulong chain;
+            if (enteringAt.HasValue)
+            {
+                // An avatar on foot that crosses alone (ADR 0048 point 12): one more than the epoch held, not recorded here, so that the region left, which asks about the crossing it sent, finds the epoch it sent while the
+                // neighbour has not taken the avatar; once it has, the crossing is a taken one (TakenCrossings) and is answered superseded. It stands where it enters, and nothing it was pressing goes with it.
+                state.AuthorityEpoch = Authority.PeekNextForSending(out chain);
+                if (state.AuthorityEpoch == 0)
+                    return null;
+                state.Position = enteringAt.Value;
+                state.ControlFlags &= (uint)AgentManager.ControlFlags.AGENT_CONTROL_FLY;
+                held.PassOnOnFoot = true;
+            }
+            else
+            {
+                // One more than the epoch this region holds for the avatar, recorded at once (a retry, or a crossing back, is higher again). The region entered says in its answer whether it took the entry.
+                state.AuthorityEpoch = Authority.NextForSending(m_scene.RegionInfo.RegionHandle, out chain);
+            }
             state.AuthorityChain = chain;
             held.PassOnSentEpoch = state.AuthorityEpoch;
             held.PassOnSession = client.SessionId;
@@ -984,6 +1037,18 @@ namespace Halcyon.Region.Framework.Scenes
                     serialized.Add(engine.SceneObjectSerializer.SerializeGroupToBytes(attachment, SerializationFlags.FromCrossing | SerializationFlags.StopScripts));
                 }
             }
+            else if (enteringAt.HasValue && m_serializedAttachmentData != null)
+            {
+                // A provisional avatar's attachments are not rezzed yet: what the update carried goes on as it is, its scripts still stopped, and the time they have been stopped goes on counting.
+                double sinceReceipt = m_attachmentsReceivedTimestamp != 0 ? Stopwatch.GetElapsedTime(m_attachmentsReceivedTimestamp).TotalMilliseconds : 0;
+                long nowTimestamp = Stopwatch.GetTimestamp();
+                for (int i = 0; i < m_serializedAttachmentData.Count; i++)
+                {
+                    serialized.Add(m_serializedAttachmentData[i]);
+                    double stopped = (m_attachmentsStoppedBySender != null && i < m_attachmentsStoppedBySender.Count ? m_attachmentsStoppedBySender[i] : 0) + sinceReceipt;
+                    started.Add(nowTimestamp - (long)(stopped * Stopwatch.Frequency / 1000.0));
+                }
+            }
             state.SerializedAttachments = serialized;
             state.AttachmentTransitStartedTimestamps = started;
 
@@ -1008,9 +1073,79 @@ namespace Halcyon.Region.Framework.Scenes
 
             return new HeldRiderEntry
             {
-                AgentId = UUID, SessionId = client.SessionId, SeatPart = seat.UUID, State = state, Circuit = circuit, TimeLeft = left, MeasuredAt = measuredAt,
+                AgentId = UUID, SessionId = client.SessionId, SeatPart = seat != null ? seat.UUID : UUID.Zero, State = state, Circuit = circuit, TimeLeft = left, MeasuredAt = measuredAt,
                 Messages = new List<GridInstantMessage>(messages),
+                FirstRegion = held.FirstRegion,   // carried unchanged at every hop (ADR 0048 point 6)
             };
+        }
+
+        /// <summary>
+        /// The held avatar on foot reached a border with a region beyond it (ADR 0048 point 12): <see cref="TryBeginPassOn"/> for an avatar that is not on a seat. The avatar is marked <b>being passed on</b>, and the
+        /// entry is built to enter the neighbour at <paramref name="enteringAt"/>. The caller sends it as its own call and says the outcome with <see cref="CompletePassOn"/> or <see cref="AbandonPassOn"/>.
+        /// </summary>
+        internal bool TryBeginPassOnStanding(Vector3 enteringAt, out HeldRiderEntry entry)
+        {
+            entry = null;
+            if (!TryReservePassOnStanding(out HeldRide held, out TimeSpan left, out long measuredAt))
+                return false;
+            entry = BuildPassOnStanding(held, left, measuredAt, enteringAt);
+            return entry != null;
+        }
+
+        /// <summary>
+        /// The first half of <see cref="TryBeginPassOnStanding"/>, cheap enough for the heartbeat: the hold is checked and marked <b>being passed on</b>. The caller builds the entry (<see cref="BuildPassOnStanding"/>) off the
+        /// heartbeat, since that serialises the attachments, and says the outcome with <see cref="CompletePassOn"/> or <see cref="AbandonPassOn"/>.
+        /// </summary>
+        private bool TryReservePassOnStanding(out HeldRide held, out TimeSpan left, out long measuredAt)
+        {
+            held = null;
+            left = TimeSpan.Zero;
+            measuredAt = Stopwatch.GetTimestamp();
+            HeldRide begun = m_held;
+            if (begun == null)
+                return false;
+            WaitUntilHoldIsMade(begun, "pass-on");
+
+            lock (m_heldTransition)
+            {
+                lock (m_posInfo)
+                {
+                    held = m_held;
+                    if (held == null || m_heldSessionEnding || held.PassingOn || m_isChildAgent || m_posInfo.Parent != null || IsBot)
+                        return false;
+                    long leftMilliseconds = held.DeadlineMilliseconds - ProvisionalClock();
+                    if (leftMilliseconds < (long)FootMinimumLeft.TotalMilliseconds)
+                        return false;   // its time is nearly out: the heartbeat ends the session
+                    if (!m_scene.ForwardPointers.HasRoom)
+                        return false;   // nothing could say where it went: it stays inside
+                    left = TimeSpan.FromMilliseconds(leftMilliseconds);
+                    held.PassingOn = true;
+                    held.PassOnSettled.Reset();
+                    held.PassOnSeat = null;
+                }
+            }
+            return true;
+        }
+
+        /// <summary>The second half of <see cref="TryBeginPassOnStanding"/>: the entry of a hold that <see cref="TryReservePassOnStanding"/> marked. A failure abandons the pass-on and returns null.</summary>
+        private HeldRiderEntry BuildPassOnStanding(HeldRide held, TimeSpan left, long measuredAt, Vector3 enteringAt)
+        {
+            HeldRiderEntry entry = null;
+            try
+            {
+                PassOnHook?.Invoke();
+                CopyPositionFromPhysics();
+                entry = BuildHeldRiderEntry(held, null, left, measuredAt, enteringAt);
+            }
+            catch (Exception e) when (!(e is OutOfMemoryException))
+            {
+                m_log.WarnFormat("[CROSSING]: {0} could not be prepared to go on alone: {1}", UUID, e.Message);
+                entry = null;
+            }
+
+            if (entry == null)
+                AbandonPassOn();
+            return entry;
         }
 
         /// <summary>
@@ -1052,7 +1187,7 @@ namespace Halcyon.Region.Framework.Scenes
                         AgentId = UUID, SessionId = held.PassOnSession, SecureSessionId = m_controllingClient != null ? m_controllingClient.SecureSessionId : UUID.Zero, NextHandle = nextHandle, NextPath = String.IsNullOrEmpty(capsPathAtNext) ? held.PassOnCapsPath : capsPathAtNext,
                         ReceivedFrom = held.Sender, Chain = held.Chain, ReceivedEpoch = held.Epoch, SentEpoch = held.PassOnSentEpoch,
                         ExpiresAt = m_scene.ForwardPointers.Clock() + (long)(held.PassOnLeft + HeldRules.PointerMargin).TotalMilliseconds,
-                        Incoming = TakeIncomingControlsWindow(),
+                        Incoming = held.PassOnOnFoot ? DiscardIncomingControlsWindow() : TakeIncomingControlsWindow(),   // nothing reaches an avatar on foot that is held: no controls are relayed to the region entered
                     });
                 }
 
@@ -1327,8 +1462,16 @@ namespace Halcyon.Region.Framework.Scenes
         private void UpdateHeld()
         {
             HeldRide held = m_held;
-            if (held == null || held.PassingOn)
-                return;   // an avatar being passed on is not ended or moved: the heartbeat after the outcome does it
+            if (held == null)
+                return;
+            if (held.PassingOn)
+            {
+                // An avatar being passed on is not ended or moved: the heartbeat after the outcome does it. A standing one is still kept inside the region while the neighbour answers (ADR 0048 point 12).
+                JoltCharacter walking = PhysicsActor;
+                if (walking != null && GetPosInfo()?.Parent == null)
+                    KeepTheCharacterInside(walking);
+                return;
+            }
 
             if (ProvisionalClock() >= held.DeadlineMilliseconds)
             {
@@ -1336,7 +1479,7 @@ namespace Halcyon.Region.Framework.Scenes
                     return;
                 m_scene.StatsReporter?.Measurements.ProvisionalCounted(ProvisionalOutcome.TimedOut);
                 m_log.InfoFormat("[CROSSING]: {0} held ride from region {1} (epoch {2}) timed out: its viewer did not take it over", UUID, held.Sender, held.Epoch);
-                Util.FireAndForget(o => FinishEndingHeld(viewer, HeldRules.TimedOutMessage, timedOut: true, regionLeft: held.Sender));   // off the heartbeat: the removal saves the attachments
+                Util.FireAndForget(o => FinishEndingHeld(viewer, HeldRules.TimedOutMessage, timedOut: true, regionLeft: HeldRules.RegionToAskAtTheEnd(held.FirstRegion, held.Sender, m_scene.RegionInfo.RegionHandle)));   // off the heartbeat: the removal saves the attachments
                 return;
             }
 
@@ -1344,6 +1487,16 @@ namespace Halcyon.Region.Framework.Scenes
             if (pa == null)
                 return;
 
+            // A standing held avatar that has come to a border with a region beyond it crosses on alone (ADR 0048 point 12); the character is kept inside until the neighbour has taken it.
+            if (GetPosInfo()?.Parent == null)
+                ConsiderPassingOnFoot(pa);
+
+            KeepTheCharacterInside(pa);
+        }
+
+        /// <summary>The character of a presence that is not a root yet, or is held, is kept inside the region (it crosses by the rule of any root once it is one), and the presence's position follows it.</summary>
+        private void KeepTheCharacterInside(JoltCharacter pa)
+        {
             Vector3 pos = pa.Position;
             if (!Util.IsValidRegionXY(pos))
             {

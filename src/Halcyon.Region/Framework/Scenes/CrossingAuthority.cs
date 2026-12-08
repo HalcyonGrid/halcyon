@@ -54,6 +54,15 @@ namespace Halcyon.Region.Framework.Scenes
         /// rider is not there (<c>none</c>, or a <c>passed</c> that names this very region) is a certain end, and the viewer is kicked with <see cref="TimedOutMessage"/>; every other answer, and any failure to get one, closes
         /// the circuit silently. The ends that are certain without asking (a log-off from the grid, a kick, a ban, an eject) kick with their reason (<c>ScenePresence.TellTheParkedViewerTheSessionEnded</c>).
         /// </summary>
+        /// <summary>
+        /// The region a holder asks, at the 30 s, whether the rider is there (ADR 0048 point 6, the owner's answer of 2026-12-08): the region the rider's viewer was last live in before the ride was first held, carried in the
+        /// entry. An entry without it (a region of this minor before the field, none of 10.0.x), or one that names this region itself, keeps the first-hop rule: the region it was sent by.
+        /// </summary>
+        public static ulong RegionToAskAtTheEnd(ulong firstRegion, ulong sender, ulong thisRegion)
+        {
+            return firstRegion != 0 && firstRegion != thisRegion ? firstRegion : sender;
+        }
+
         public static ParkedViewerAtTheEnd ParkedViewerAtTheTimeOut(RiderAnswer regionLeft, ulong thisRegion)
         {
             if (regionLeft == null)
@@ -144,6 +153,8 @@ namespace Halcyon.Region.Framework.Scenes
         Replaced,
         /// <summary>The region left's rollback found the avatar already a root here, or come back here by a later crossing, and did not make it a root again, restart the attachments' scripts or drop the other region's presence.</summary>
         RollbackSkipped,
+        /// <summary>An avatar on foot reached a border before its viewer arrived, the crossing into this region was committed, and it went on alone to the region beyond as a held avatar (ADR 0048 point 12): the character was removed.</summary>
+        PassedOn,
     }
 
     public enum CrossingMessageKind
@@ -194,6 +205,7 @@ namespace Halcyon.Region.Framework.Scenes
                 case ProvisionalOutcome.ArrivalRefused: return "arrival_refused";
                 case ProvisionalOutcome.Replaced: return "replaced";
                 case ProvisionalOutcome.RollbackSkipped: return "rollback_skipped";
+                case ProvisionalOutcome.PassedOn: return "passed_on";
                 default: return "refused_after_cancel";
             }
         }

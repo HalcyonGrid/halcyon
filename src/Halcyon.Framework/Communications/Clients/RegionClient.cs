@@ -619,6 +619,119 @@ namespace Halcyon.Framework.Communications.Clients
             }
         }
 
+        /// <summary>How long the neighbour is waited for to take an avatar on foot that crosses alone (<see cref="DoHeldAvatarAsync"/>): the entry carries the avatar's attachments, and the avatar is kept inside meanwhile.</summary>
+        public const int HELD_AVATAR_TIMEOUT = 10000;
+
+        /// <summary>How long a region that has answered the probe as the route is taken to have it (a region does not lose the route without a restart, which comes with an upgrade or a downgrade).</summary>
+        private const long HELD_ROUTE_SEEN_MILLISECONDS = 10 * 60 * 1000;
+
+        /// <summary>How long the empty probe is waited for.</summary>
+        private const int HELD_AVATAR_PROBE_TIMEOUT = 5000;
+
+        /// <summary>The regions (<c>host:port</c>) that answered the probe as the route does, and until when (<see cref="Environment.TickCount64"/>).</summary>
+        private static readonly System.Collections.Concurrent.ConcurrentDictionary<string, long> s_heldRouteSeen = new System.Collections.Concurrent.ConcurrentDictionary<string, long>();
+
+        /// <summary>
+        /// <c>POST /agent2/&lt;agent id&gt;/&lt;region handle&gt;/held</c> (ADR 0048 point 12): sends the entry of an avatar on foot whose viewer is late to the region it has reached the border of, on the grid-key channel, through
+        /// <see cref="GridKeyRequest.Pooled"/>. A region that has not answered as the route does is first sent an <b>empty probe</b> of the same route: a region of the previous minor has no such route and what it answers is not always
+        /// a 404 or a 405 (the request falls through to its XML-RPC handler, which has a 1 MiB bound), and its listener says <c>100 Continue</c> before any handler looks, so <c>Expect</c> cannot hold the entry back. Only a
+        /// region that sets <see cref="HeldRiderWire.RouteHeader"/> on its answer is sent the entry, and is remembered as having the route for ten minutes; any other answer is <see cref="HeldAvatarReply.NoRoute"/>, and the
+        /// entry was never sent. <c>Taken</c> is true only for a <c>200</c> whose <see cref="HeldRiderWire.ConfirmationHeader"/> lists the agent; a connection that failed before anything went out is
+        /// <see cref="HeldAvatarReply.NothingSent"/>; no answer after the entry went out, or a server error, is an unknown outcome (<see cref="HeldAvatarReply.OutcomeUnknown"/>).
+        /// </summary>
+        public async Task<HeldAvatarReply> DoHeldAvatarAsync(SimpleRegionInfo regInfo, HeldRiderEntry entry)
+        {
+            ulong regionHandle = GetRegionHandle(regInfo.RegionHandle);
+            string uri = "http://" + regInfo.ExternalHostName + ":" + regInfo.HttpPort + "/agent2/" + entry.AgentId + "/" + regionHandle + "/" + AuthorityEpoch.HeldAction;
+            string seenKey = regInfo.ExternalHostName + ":" + regInfo.HttpPort;
+
+            if (!(s_heldRouteSeen.TryGetValue(seenKey, out long seenUntil) && Environment.TickCount64 < seenUntil))
+            {
+                HeldAvatarReply probed = await ProbeHeldAvatarRouteAsync(uri).ConfigureAwait(false);
+                if (probed != null)
+                    return probed;
+                s_heldRouteSeen[seenKey] = Environment.TickCount64 + HELD_ROUTE_SEEN_MILLISECONDS;
+            }
+
+            byte[] body;
+            using (MemoryStream buffer = new MemoryStream())
+            {
+                ProtoBuf.Serializer.Serialize(buffer, entry.ToMessage());
+                body = buffer.ToArray();
+            }
+
+            try
+            {
+                using (CancellationTokenSource cancel = new CancellationTokenSource(HELD_AVATAR_TIMEOUT))
+                using (HttpRequestMessage request = GridKeyRequest.CreateMessage(HttpMethod.Post, uri, _gridSendKey))
+                {
+                    request.Content = new ByteArrayContent(body);
+                    request.Content.Headers.ContentType = new System.Net.Http.Headers.MediaTypeHeaderValue("application/octet-stream");
+                    using (HttpResponseMessage response = await GridKeyRequest.Pooled.SendAsync(request, HttpCompletionOption.ResponseHeadersRead, cancel.Token).ConfigureAwait(false))
+                    {
+                        HeldAvatarReply reply = new HeldAvatarReply { Status = (int)response.StatusCode };
+                        if (response.StatusCode == HttpStatusCode.OK && response.Headers.TryGetValues(HeldRiderWire.ConfirmationHeader, out IEnumerable<string> taken)
+                            && taken.SelectMany(v => v.Split(new[] { ',' }, StringSplitOptions.RemoveEmptyEntries)).Any(v => UUID.TryParse(v.Trim(), out UUID id) && id == entry.AgentId))
+                        {
+                            reply.Taken = true;
+                            if (response.Headers.TryGetValues(HeldRiderWire.PathsHeader, out IEnumerable<string> paths))
+                            {
+                                foreach (string part in paths.SelectMany(v => v.Split(new[] { ',' }, StringSplitOptions.RemoveEmptyEntries)))
+                                {
+                                    int equals = part.IndexOf('=');
+                                    if (equals > 0 && UUID.TryParse(part.Substring(0, equals).Trim(), out UUID id) && id == entry.AgentId && HeldRiderWire.IsCapabilityPath(part.Substring(equals + 1).Trim()))
+                                        reply.CapsPath = part.Substring(equals + 1).Trim();
+                                }
+                            }
+                        }
+                        return reply;
+                    }
+                }
+            }
+            catch (Exception e)
+            {
+                return IsAConnectionThatNeverOpened(e) ? new HeldAvatarReply { NothingSent = true } : HeldAvatarReply.NoAnswer;
+            }
+        }
+
+        /// <summary>The empty probe of the held avatar route: null when the region answered as the route does (it set <see cref="HeldRiderWire.RouteHeader"/>), otherwise the reply to give, with nothing sent.</summary>
+        private async Task<HeldAvatarReply> ProbeHeldAvatarRouteAsync(string uri)
+        {
+            try
+            {
+                using (CancellationTokenSource cancel = new CancellationTokenSource(HELD_AVATAR_PROBE_TIMEOUT))
+                using (HttpRequestMessage request = GridKeyRequest.CreateMessage(HttpMethod.Post, uri, _gridSendKey))
+                {
+                    request.Content = new ByteArrayContent(new byte[0]);
+                    request.Content.Headers.ContentType = new System.Net.Http.Headers.MediaTypeHeaderValue("application/octet-stream");
+                    using (HttpResponseMessage response = await GridKeyRequest.Pooled.SendAsync(request, HttpCompletionOption.ResponseHeadersRead, cancel.Token).ConfigureAwait(false))
+                    {
+                        if (response.Headers.Contains(HeldRiderWire.RouteHeader))
+                            return null;
+                        return new HeldAvatarReply { Status = (int)response.StatusCode, NoRoute = true, NothingSent = true };
+                    }
+                }
+            }
+            catch (Exception)
+            {
+                return new HeldAvatarReply { NothingSent = true };   // the probe has no body: nothing of the avatar went out
+            }
+        }
+
+        private static bool IsAConnectionThatNeverOpened(Exception e)
+        {
+            for (Exception inner = e; inner != null; inner = inner.InnerException)
+            {
+                if (inner is HttpRequestException http && http.HttpRequestError == HttpRequestError.ConnectionError)
+                    return true;
+                if (inner is System.Net.Sockets.SocketException socket && (socket.SocketErrorCode == System.Net.Sockets.SocketError.ConnectionRefused
+                    || socket.SocketErrorCode == System.Net.Sockets.SocketError.HostUnreachable || socket.SocketErrorCode == System.Net.Sockets.SocketError.NetworkUnreachable
+                    || socket.SocketErrorCode == System.Net.Sockets.SocketError.HostNotFound))
+                    return true;
+            }
+            return false;
+        }
+
         /// <summary>The longest line of the rider query's answer that is read: <c>passed &lt;handle&gt; &lt;capability path&gt;</c>.</summary>
         private const int RiderAnswerChars = 256;
 

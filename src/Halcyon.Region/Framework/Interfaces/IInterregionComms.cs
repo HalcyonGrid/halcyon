@@ -93,6 +93,12 @@ namespace Halcyon.Region.Framework.Interfaces
         System.Threading.Tasks.Task<(int Status, string Body)> SendRiderQuery(SimpleRegionInfo regionInfo, UUID agentId, UUID sessionId, int hops);
 
         /// <summary>
+        /// An avatar on foot whose viewer is late, held, crosses on alone (ADR 0048 point 12): its entry is sent to the region it has reached the border of, which makes it a held avatar there or says no. Never throws; a
+        /// region of the previous minor, or one that cannot be reached, is a reply that is not <see cref="Halcyon.Framework.Communications.Messages.HeldAvatarReply.Taken"/>.
+        /// </summary>
+        System.Threading.Tasks.Task<Halcyon.Framework.Communications.Messages.HeldAvatarReply> SendHeldAvatar(SimpleRegionInfo regionInfo, Halcyon.Framework.Communications.Messages.HeldRiderEntry entry);
+
+        /// <summary>
         /// Short child agent update, mostly for position.
         /// </summary>
         /// <param name="regionHandle"></param>

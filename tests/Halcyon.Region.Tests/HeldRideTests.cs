@@ -71,6 +71,11 @@ namespace Halcyon.Region.Tests
             _changedRegion = 0;
             _whileWithdrawing = null;
             _whileChangedLink = null;
+            _committed = true;
+            _regionLeftSilent = false;
+            _queriesOfTheRegionLeft = 0;
+            lock (_entriesSent)
+                _entriesSent.Clear();
             _scene = SceneHelper.CreateFullScene(0, 1000, 1000);
             SimpleRegionInfo west = new SimpleRegionInfo(999, 1000, new IPEndPoint(IPAddress.Loopback, 9001), "127.0.0.1");
             _sender = west.RegionHandle;
@@ -1427,6 +1432,7 @@ namespace Halcyon.Region.Tests
             public System.Threading.Tasks.Task<Tuple<bool, string>> SendCreateRemoteChildAgentAsync(SimpleRegionInfo regionInfo, AgentCircuitData aCircuit) { return m_inner.SendCreateRemoteChildAgentAsync(regionInfo, aCircuit); }
             public bool SendUpdateEstateInfo(UUID regionID) { return m_inner.SendUpdateEstateInfo(regionID); }
             public System.Threading.Tasks.Task<(int Status, string Body)> SendRiderQuery(SimpleRegionInfo regionInfo, UUID agentId, UUID sessionId, int hops) { return FailTheRiderQuery ? System.Threading.Tasks.Task.FromResult((0, (string)null)) : m_inner.SendRiderQuery(regionInfo, agentId, sessionId, hops); }
+            public System.Threading.Tasks.Task<HeldAvatarReply> SendHeldAvatar(SimpleRegionInfo regionInfo, HeldRiderEntry entry) { return m_inner.SendHeldAvatar(regionInfo, entry); }
         }
 
         [Test]

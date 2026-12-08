@@ -1,6 +1,7 @@
 using System;
 using System.Collections.Generic;
 using System.Diagnostics;
+using System.Threading;
 using Halcyon.Framework;
 using Halcyon.Physics;
 using Halcyon.Physics.Manager;
@@ -310,11 +311,19 @@ namespace Halcyon.Region.Framework.Scenes
         /// </summary>
         internal CrossingAnswer QueryCrossing(ulong sender, ulong chain, uint epoch)
         {
+            // A held avatar took this crossing when it was accepted, whatever a pass-on has done since to the epoch this region sends with (it is recorded when the entry is built, and stays when the region entered does not
+            // take the avatar): the region left, which asks about the epoch it sent, is told the avatar is a root here, never unknown (ADR 0048 point 7).
+            HeldRide hold = m_held;
+            if (hold != null && hold.Epoch == epoch && hold.Chain == chain && hold.Sender == sender && !m_isChildAgent)
+                return CrossingAnswer.Root;
+
             uint held = Authority.Read(out ulong recordedSender, out ulong heldChain);
             if (held != 0 && held == epoch && heldChain == chain && recordedSender == sender)
             {
                 if (!m_isChildAgent)
                     return CrossingAnswer.Root;   // a root is a root: whatever was recorded about the crossing while it was a child, the avatar is here
+                if (m_passedOn && m_scene.TakenCrossings.Took(UUID, sender, chain, epoch))
+                    return CrossingAnswer.Superseded;   // the avatar went on alone from here while its viewer was late (ADR 0048 point 12): the crossing was taken, and never to be taken back
                 if (IsCrossingCancelled(chain, epoch, sender))
                     return CrossingAnswer.Unknown;
                 return CrossingAnswer.Provisional;
@@ -325,8 +334,17 @@ namespace Halcyon.Region.Framework.Scenes
         }
 
         /// <summary>The viewer's arrival is making this presence a root by a crossing: remembers, in the region, that the crossing was taken, so that it is still known after the avatar has gone on. Called under the presence's lock.</summary>
-        private void RecordCrossingTaken()
+        private void RecordCrossingTaken(HeldRide hold = null)
         {
+            hold = hold ?? m_held;
+            if (hold != null)
+            {
+                // a held avatar took the crossing it was accepted with: the epoch recorded for sending, which a pass-on advanced, is not that one
+                if (hold.Sender != 0 && hold.Sender != m_scene.RegionInfo.RegionHandle)
+                    m_scene.TakenCrossings.Record(UUID, hold.Sender, hold.Chain, hold.Epoch);
+                return;
+            }
+
             uint held = Authority.Read(out ulong sender, out ulong chain);
             if (held != 0 && sender != 0 && sender != m_scene.RegionInfo.RegionHandle)
                 m_scene.TakenCrossings.Record(UUID, sender, chain, held);
@@ -373,8 +391,11 @@ namespace Halcyon.Region.Framework.Scenes
             ProvisionalState state = m_provisional;
             if (state == null)
                 return;
+            // The avatar being passed on to the next region (ADR 0048 point 12): the outcome ends or keeps this state, so neither the time-out nor the cancel runs; the character is still kept inside the region, which a
+            // slow or lost answer of the neighbour (up to ten seconds, and the settling of an unknown one) would otherwise let walk out of it.
+            bool passing = Volatile.Read(ref m_footPassing) != 0;
 
-            if (ProvisionalClock() >= state.DeadlineMilliseconds)
+            if (!passing && ProvisionalClock() >= state.DeadlineMilliseconds)
             {
                 CancelProvisionalRoot(ProvisionalOutcome.TimedOut);
                 return;
@@ -383,6 +404,9 @@ namespace Halcyon.Region.Framework.Scenes
             JoltCharacter pa = PhysicsActor;
             if (pa == null)
                 return;
+
+            // At a border with a region beyond it, and the crossing committed, the avatar crosses on alone as a held avatar (ADR 0048 point 12); it is kept inside until that region has taken it.
+            ConsiderPassingOnFoot(pa);
 
             Vector3 pos = pa.Position;
             if (!Util.IsValidRegionXY(pos))

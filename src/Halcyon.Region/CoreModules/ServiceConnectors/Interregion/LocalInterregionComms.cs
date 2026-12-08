@@ -405,6 +405,17 @@ namespace Halcyon.Region.CoreModules.ServiceConnectors.Interregion
             return System.Threading.Tasks.Task.FromResult((200, scene.IncomingRiderQuery(agentId, sessionId, hops).ToBody()));
         }
 
+        /// <summary>An avatar on foot held and sent to a region of this process (ADR 0048 point 12): the scene's own answer, as the HTTP route would give it. A region that is not of this process answers 404.</summary>
+        public System.Threading.Tasks.Task<HeldAvatarReply> SendHeldAvatar(SimpleRegionInfo regionInfo, HeldRiderEntry entry)
+        {
+            Scene scene = GetScene(regionInfo.RegionHandle);
+            if (scene == null)
+                return System.Threading.Tasks.Task.FromResult(new HeldAvatarReply { Status = 404 });
+
+            bool taken = scene.IncomingHeldAvatar(entry, out string capsPath);
+            return System.Threading.Tasks.Task.FromResult(new HeldAvatarReply { Status = 200, Taken = taken, CapsPath = capsPath });
+        }
+
         public ChildAgentUpdate2Response SendChildAgentUpdate2(SimpleRegionInfo regionInfo, AgentData data)
         {
             foreach (Scene s in m_sceneList)

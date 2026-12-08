@@ -159,6 +159,7 @@ namespace Halcyon.Region.CoreModules.ServiceConnectors.Interregion
             m_aScene.CommsManager.HttpServer.AddStreamHandler(new BinaryStreamHandler("POST", "/object2/", DoObject2Post));
             m_aScene.CommsManager.HttpServer.AddStreamHandler(new BinaryStreamHandler("DELETE", "/object2/", DoObject2Delete));
             m_aScene.CommsManager.HttpServer.AddStreamHandler(new BinaryStreamHandler("PUT", "/object2/", DoObject2Put));
+            m_aScene.CommsManager.HttpServer.AddStreamHandler(new BinaryStreamHandler("POST", "/agent2/", DoAgent2Post));
             m_aScene.CommsManager.HttpServer.AddStreamHandler(new BinaryStreamHandler("PUT", "/agent2/", DoAgent2Put));
             m_aScene.CommsManager.HttpServer.AddStreamHandler(new BinaryStreamHandler("GET", "/agent2/", DoWaitScenePresence));
             m_aScene.CommsManager.HttpServer.AddStreamHandler(new BinaryStreamHandler("DELETE", "/agent2/", DoAgent2Delete));
@@ -1055,6 +1056,80 @@ namespace Halcyon.Region.CoreModules.ServiceConnectors.Interregion
             return result.ToString();
         }
 
+        /// <summary>
+        /// <c>POST /agent2/&lt;agent id&gt;/&lt;region handle&gt;/held</c> (ADR 0048 point 12): the entry of an avatar on foot whose viewer is late, held, which crosses on alone. What it checks, <b>in this order</b>: the grid key from
+        /// the headers before anything else (<c>401</c>, the body never read); the path (<c>400</c>); the target is a region of this process (<c>421</c>); the body bound <see cref="InterregionBounds.HeldAvatarBytes"/> (<c>413</c>,
+        /// refused unread); the body is an entry with no seat for the agent the path names (<c>400</c>); then <see cref="Scene.IncomingHeldAvatar"/>'s own checks. The answer is <c>200</c>, one word and, when the region
+        /// took the avatar, the agent's id in <see cref="HeldRiderWire.ConfirmationHeader"/>; nothing of the avatar is said otherwise.
+        /// </summary>
+        private string DoAgent2Post(Stream request, string path, string param, OSHttpRequest httpRequest, OSHttpResponse httpResponse)
+        {
+            httpResponse.AddHeader(HeldRiderWire.RouteHeader, "1");   // on every answer, the key's refusal included: a sender that probes knows this region has the route (nothing of any agent is said)
+
+            if (!Util.CheckHttpAuthorization(_gridSendKey, httpRequest.Headers))
+            {
+                m_log.WarnFormat("[REST COMMS]: /agent2/ communication from untrusted peer {0}", httpRequest.RemoteIPEndPoint.Address.ToString());
+                httpResponse.StatusCode = 401;
+                return "Untrusted";
+            }
+
+            if (!GetParams(path, out UUID agentId, out ulong regionHandle, out string action) || !string.Equals(action, AuthorityEpoch.HeldAction, StringComparison.Ordinal) || path.Trim('/').Split('/').Length != 4)
+            {
+                m_log.InfoFormat("[REST COMMS]: Invalid parameters for agent message {0}", path);
+                httpResponse.StatusCode = 400;
+                return "Invalid Parameters";
+            }
+
+            Scene scene = m_localBackend.GetScene(regionHandle);
+            if (scene == null)
+            {
+                httpResponse.StatusCode = 421;
+                return "Not here";
+            }
+
+            ulong createdOn = Util.GetLongTickCount();
+            if (!InterregionBounds.TryRead(request, httpRequest, InterregionBounds.HeldAvatarBytes, out byte[] body))
+            {
+                httpResponse.StatusCode = 413;
+                return "Too large";
+            }
+
+            HeldRiderEntry entry;
+            try
+            {
+                entry = HeldRiderEntry.FromMessage(ProtoBuf.Serializer.Deserialize<HeldRiderMessage>(new MemoryStream(body)), standing: true);
+            }
+            catch (Exception ex)
+            {
+                m_log.InfoFormat("[REST COMMS]: a held avatar message from {0} could not be read: {1}", httpRequest.RemoteIPEndPoint.Address, ex.GetType().Name);
+                entry = null;
+            }
+            if (entry == null || entry.AgentId != agentId)
+            {
+                httpResponse.StatusCode = 400;
+                return "Invalid Request";
+            }
+            entry.State.AgentDataCreatedOn = createdOn;   // what the interpolation of the arrival counts from, as for an agent update
+
+            try
+            {
+                bool taken = scene.IncomingHeldAvatar(entry, out string capsPath);
+                httpResponse.StatusCode = 200;
+                if (!taken)
+                    return "refused";
+                httpResponse.AddHeader(HeldRiderWire.ConfirmationHeader, entry.AgentId.ToString());
+                if (!String.IsNullOrEmpty(capsPath))
+                    httpResponse.AddHeader(HeldRiderWire.PathsHeader, entry.AgentId + "=" + capsPath);
+                return "taken";
+            }
+            catch (Exception ex) when (!(ex is OutOfMemoryException))
+            {
+                m_log.WarnFormat("[REST COMMS]: taking the held avatar {0} failed ({1})", agentId, ex.GetType().Name);
+                httpResponse.StatusCode = 500;
+                return "Failed";
+            }
+        }
+
         private static bool IsControlsPath(string path, out UUID agentId, out ulong regionHandle)
         {
             agentId = UUID.Zero;
@@ -1420,6 +1495,14 @@ namespace Halcyon.Region.CoreModules.ServiceConnectors.Interregion
                 return await m_localBackend.SendRiderQuery(regionInfo, agentId, sessionId, hops);
 
             return await m_regionClient.DoRiderQueryAsync(regionInfo, agentId, sessionId, hops, HeldRules.QueryBound);
+        }
+
+        public async Task<HeldAvatarReply> SendHeldAvatar(SimpleRegionInfo regionInfo, HeldRiderEntry entry)
+        {
+            if (m_localBackend.IsLocalRegion(regionInfo.RegionHandle))
+                return await m_localBackend.SendHeldAvatar(regionInfo, entry);
+
+            return await m_regionClient.DoHeldAvatarAsync(regionInfo, entry);
         }
 
         public async Task<bool> SendCloseAgentAsync(SimpleRegionInfo regionInfo, UUID id)

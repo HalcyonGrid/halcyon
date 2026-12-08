@@ -32,6 +32,12 @@ namespace Halcyon.Framework.Communications.Messages
         /// </summary>
         public const string RiderHopsHeader = "X-Halcyon-Rider-Hops";
 
+        /// <summary>
+        /// The last segment of <c>POST /agent2/&lt;agent id&gt;/&lt;region handle&gt;/held</c> (ADR 0048 point 12): an avatar on foot whose viewer is late, held, crosses on alone. The body is a <see cref="HeldRiderMessage"/>
+        /// with no seat; the answer is <c>200</c> with the agent's id in <see cref="HeldRiderWire.ConfirmationHeader"/> when the region took it.
+        /// </summary>
+        public const string HeldAction = "held";
+
         /// <summary>How deep a chain of forward pointers is followed by the rider query and by the forwarded controls (ADR 0048 point 4).</summary>
         public const int MaxChainDepth = 8;
     }

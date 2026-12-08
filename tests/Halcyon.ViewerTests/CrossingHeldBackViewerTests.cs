@@ -142,5 +142,69 @@ namespace Halcyon.IntegrationTests.Viewer
                 await visitor.DisposeAsync();
             }
         }
+
+        [Test]
+        [Explicit("Characterisation: an avatar flying east at full speed whose viewer is held back for 20 s while it crosses the first border and reaches the second (ADR 0048 point 12). About 4 minutes.")]
+        public async Task AFlyingAvatarWhoseViewerArrivesAfterItHasReachedTheSecondBorder()
+        {
+            TimeSpan hold = TimeSpan.FromSeconds(20);
+            ViewerAccount account = await World.CreateReturningAccount();
+            string start = string.Format(CultureInfo.InvariantCulture, "{0:0}&{1:0}&{2:0}", 200, 128, 80);   // 56 m from the east border of the first region, high above its ground
+            EventQueueTap tap = null;
+            GodRezObjectTests.Visitor visitor = await GodRezObjectTests.Visitor.Enter(account, m_nameA, start, client =>
+            {
+                tap = EventQueueTap.Attach(client, connectNeighbours: true);
+                HoldCrossedRegion(client, hold);
+            });
+            try
+            {
+                GridClient client = visitor.Viewer.Client;
+                Assert.That(await EventQueueTap.WaitForSimulator(client, m_nameB), Is.Not.Null, "the viewer did not connect to " + m_nameB);
+                await Task.Delay(3000);
+
+                AgentManager.AgentMovement movement = client.Self.Movement;
+                movement.UpdateInterval = 0;   // this test sends its own updates
+                client.Self.Fly(true);
+                await Task.Delay(1500);
+
+                // The key is held down, as a viewer holds it: an update with the forward key and flight every 250 ms, to the region the viewer is in (the region left, once the avatar has crossed: it forwards them).
+                DateTime began = DateTime.UtcNow;
+                DateTime deadline = began.AddSeconds(75);
+                while (DateTime.UtcNow < deadline && !m_regionC.Output().Contains("taken over by its viewer in " + m_nameC))
+                {
+                    movement.BodyRotation = Quaternion.Identity;   // east
+                    movement.HeadRotation = Quaternion.Identity;
+                    movement.ResetControlFlags();
+                    movement.AtPos = true;
+                    movement.FastAt = true;
+                    movement.Fly = true;
+                    movement.SendUpdate(false);
+                    await Task.Delay(250);
+                }
+                double seconds = (DateTime.UtcNow - began).TotalSeconds;
+
+                bool teleportFinish = tap != null && tap.Messages.Any(m => m.Name == "TeleportFinish");
+                TestContext.Out.WriteLine("the viewer is in '" + client.Network.CurrentSim?.Name + "', " + seconds.ToString("0.0", CultureInfo.InvariantCulture) + " s after the first key; a TeleportFinish was sent to it: " + teleportFinish
+                    + "; the event queue's messages: " + string.Join(", ", tap?.Messages.Select(m => m.Name) ?? Array.Empty<string>()));
+                foreach (ChildProcess region in new[] { m_regionA, m_regionB, m_regionC })
+                {
+                    string[] lines = region.Output().Split('\n').Where(l => l.Contains("[CROSSING]") && l.Contains(account.Id.ToString())).Select(l => Regex.Replace(l, @"^\S+ \S+ ", "")).ToArray();
+                    TestContext.Out.WriteLine("--- " + region.Name + ": " + lines.Length + " crossing lines of the avatar ---\n" + string.Join("\n", lines.Take(40)));
+                }
+
+                // What the regions did is the finding (as for the sled): the second region held the avatar's provisional root at its border until the first region's crossing was committed, then sent it on alone; the third made it
+                // held, standing; the viewer, late at the second, was sent on to the third, whose circuit for it took the avatar over.
+                string logB = m_regionB.Output(), logC = m_regionC.Output();
+                Assert.That(logB, Does.Contain("went on alone from " + m_nameB), "the second region passed the walker on alone\n" + World.Logs(m_regionB));
+                Assert.That(logC, Does.Contain("held standing, having crossed on foot"), "the third region held it, standing\n" + World.Logs(m_regionC));
+                Assert.That(logB, Does.Contain("after its avatar went on: sent on to region"), "the second region sent the late viewer on to the third\n" + World.Logs(m_regionB));
+                Assert.That(logC, Does.Contain("taken over by its viewer in " + m_nameC), "the third region's held avatar was taken over by the redirected viewer\n" + World.Logs(m_regionC));
+                Assert.That(teleportFinish, Is.True, "the viewer was sent a TeleportFinish");
+            }
+            finally
+            {
+                await visitor.DisposeAsync();
+            }
+        }
     }
 }

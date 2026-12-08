@@ -120,6 +120,24 @@ namespace Halcyon.Region.Framework.Scenes
             }
         }
 
+        /// <summary>
+        /// The epoch the next crossing from here would carry, <b>without recording it</b>: one more than the epoch held, with its chain. 0 (and no chain) when nothing is held. For an avatar on foot that crosses on alone while
+        /// its viewer is late (ADR 0048 point 12): a region left that asks about the crossing it sent still finds the epoch it sent held here when the neighbour does not take the avatar, so that it is never told
+        /// <c>unknown</c> for a crossing this region took.
+        /// </summary>
+        public uint PeekNextForSending(out ulong chain)
+        {
+            lock (_lock)
+            {
+                uint held = Current(Stopwatch.GetTimestamp(), out _);
+                chain = held == 0 ? 0 : _chain;
+                if (held == 0)
+                    return 0;
+                uint next = held + 1u;
+                return next == 0 ? 2u : next;
+            }
+        }
+
         private static ulong NewChain()
         {
             Span<byte> bytes = stackalloc byte[8];

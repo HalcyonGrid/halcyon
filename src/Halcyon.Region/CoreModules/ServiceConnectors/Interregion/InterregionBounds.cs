@@ -54,6 +54,12 @@ namespace Halcyon.Region.CoreModules.ServiceConnectors.Interregion
         /// <summary><c>/agent2/</c> PUT: an agent's data with its attachments, protobuf. 64 MiB for the same reason as <see cref="AgentBytes"/> (23.6 MB with 38 full stores).</summary>
         public const long Agent2Bytes = 64L * 1024 * 1024;
 
+        /// <summary>
+        /// <c>POST /agent2/&lt;agent id&gt;/&lt;region handle&gt;/held</c> (ADR 0048 point 12): the entry of an avatar on foot whose viewer is late, protobuf: an agent's data with its attachments, as <see cref="Agent2Bytes"/> bounds it, and
+        /// the instant messages kept for the viewer (at most 50). Refused unread as <c>413</c> when more.
+        /// </summary>
+        public const long HeldAvatarBytes = Agent2Bytes;
+
         /// <summary><c>/object2/</c> POST: a scene object group, protobuf.</summary>
         public const long Object2Bytes = 32L * 1024 * 1024;
 

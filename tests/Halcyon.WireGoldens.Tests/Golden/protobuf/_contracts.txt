@@ -110,6 +110,7 @@ Halcyon.Framework.Communications.Messages.HeldRiderMessage
   5 Circuit HeldRiderCircuit
   6 TimeLeftMilliseconds Double
   7 Messages List`1
+  8 FirstRegion UInt64
 Halcyon.Framework.Communications.Messages.ObjectPostMessage
   1 Sog Byte[]
   2 Pos Nullable`1

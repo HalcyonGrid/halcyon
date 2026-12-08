@@ -69,6 +69,122 @@ namespace Halcyon.Region.Tests
             [ProtoMember(5)] public double? SuspendedMilliseconds;
         }
 
+        private static HeldRiderEntry StandingEntry()
+        {
+            HeldRiderEntry entry = Entry();
+            entry.SeatPart = UUID.Zero;
+            entry.State.SatOnGroup = UUID.Zero;
+            entry.State.SatOnPrim = UUID.Zero;
+            return entry;
+        }
+
+        /// <summary>What a region of this minor before the first-region field knows of a held rider message: fields 1 to 7.</summary>
+        [ProtoContract]
+        private class HeldRiderMessageBeforeTheFirstRegion
+        {
+            [ProtoMember(1)] public Guid AgentId;
+            [ProtoMember(2)] public Guid SessionId;
+            [ProtoMember(3)] public Guid SeatPart;
+            [ProtoMember(6)] public double TimeLeftMilliseconds;
+        }
+
+        [Test]
+        public void AnEntryThatClaimsMoreThanThirtySecondsIsReadAsThirtyAtMostWhateverCarriesIt()
+        {
+            HeldRiderEntry sent = Entry();
+            sent.TimeLeft = TimeSpan.FromMinutes(10);
+
+            HeldRiderEntry got = HeldRiderEntry.FromMessage(ProtoBuf.Serializer.Deserialize<HeldRiderMessage>(new MemoryStream(Serialized(sent.ToMessage()))));
+
+            Assert.That(got.Remaining(), Is.LessThanOrEqualTo(TimeSpan.FromSeconds(30)), "a vehicle's rider entry, as an avatar on foot's, is never held longer than the 30 s");
+        }
+
+        [Test]
+        public void TheFirstRegionIsAnOptionalVarintAtFieldEightAndAbsentIsZero()
+        {
+            byte[] bytes = Serialized(new HeldRiderMessage { FirstRegion = 300 });
+            Assert.That(bytes, Is.EqualTo(new byte[] { 0x40, 0xAC, 0x02 }), "field 8, wire type 0 (a varint), 300");
+            Assert.That(Serialized(new HeldRiderMessage { FirstRegion = 0 }), Is.Empty, "0 is not written: the previous build's message and this one with no field are the same bytes");
+            Assert.That(ProtoBuf.Serializer.Deserialize<HeldRiderMessage>(new MemoryStream(new byte[0])).FirstRegion, Is.EqualTo(0UL));
+        }
+
+        [Test]
+        public void TheFirstRegionSurvivesTheWireInsideTheVehiclesMessageAndInTheStandaloneEntry()
+        {
+            HeldRiderEntry sent = Entry();
+            sent.FirstRegion = 0x3E8000003E7UL;
+            ObjectPostMessage message = new ObjectPostMessage { Sog = new byte[] { 1 }, NumAvatars = 0, Avatars = new Guid[0], HeldRiders = new List<HeldRiderMessage> { sent.ToMessage() } };
+
+            ObjectPostMessage read = ProtoBuf.Serializer.Deserialize<ObjectPostMessage>(new MemoryStream(Serialized(message)));
+            HeldRiderEntry got = HeldRiderEntry.FromMessage(read.HeldRiders.Single());
+            HeldRiderEntry alone = HeldRiderEntry.FromMessage(ProtoBuf.Serializer.Deserialize<HeldRiderMessage>(new MemoryStream(Serialized(StandingWith(0x3E8000003E7UL).ToMessage()))), standing: true);
+
+            Assert.That(got.FirstRegion, Is.EqualTo(0x3E8000003E7UL));
+            Assert.That(alone.FirstRegion, Is.EqualTo(0x3E8000003E7UL));
+            Assert.That(HeldRiderEntry.FromMessage(ProtoBuf.Serializer.Deserialize<HeldRiderMessage>(new MemoryStream(Serialized(Entry().ToMessage())))).FirstRegion, Is.EqualTo(0UL), "an entry that does not carry it: not known");
+        }
+
+        private static HeldRiderEntry StandingWith(ulong firstRegion)
+        {
+            HeldRiderEntry entry = StandingEntry();
+            entry.FirstRegion = firstRegion;
+            return entry;
+        }
+
+        [Test]
+        public void AReaderThatDoesNotKnowTheFieldSkipsItAndTheVehiclesMessageOfThePreviousMinorNeverReadsTheEntryAtAll()
+        {
+            HeldRiderEntry sent = Entry();
+            sent.FirstRegion = 777;
+
+            HeldRiderMessageBeforeTheFirstRegion before = ProtoBuf.Serializer.Deserialize<HeldRiderMessageBeforeTheFirstRegion>(new MemoryStream(Serialized(sent.ToMessage())));
+            Assert.That(before.AgentId, Is.EqualTo(sent.AgentId.Guid), "what it knows is read as before");
+            Assert.That(before.TimeLeftMilliseconds, Is.GreaterThan(0.0));
+
+            ObjectPostMessage message = new ObjectPostMessage { Sog = new byte[] { 1, 2 }, NumAvatars = 0, Avatars = new Guid[0], HeldRiders = new List<HeldRiderMessage> { sent.ToMessage() } };
+            PreviousMinorObjectPostMessage old = ProtoBuf.Serializer.Deserialize<PreviousMinorObjectPostMessage>(new MemoryStream(Serialized(message)));
+            Assert.That(old.Sog, Is.EqualTo(new byte[] { 1, 2 }), "the previous minor skips the held riders field, and the new field inside it with it");
+        }
+
+        [Test]
+        public void TheEntryOfAnAvatarOnFootHasNoSeatAndIsTheSameMessageAsARidersWithTheSeatLeftEmpty()
+        {
+            HeldRiderMessage onFoot = StandingEntry().ToMessage();
+
+            HeldRiderEntry got = HeldRiderEntry.FromMessage(ProtoBuf.Serializer.Deserialize<HeldRiderMessage>(new MemoryStream(Serialized(onFoot))), standing: true);
+
+            Assert.That(got, Is.Not.Null);
+            Assert.That(got.SeatPart, Is.EqualTo(UUID.Zero));
+            Assert.That(got.AgentId, Is.EqualTo(Rider));
+            Assert.That(got.State.AuthorityEpoch, Is.EqualTo(6u));
+            Assert.That(got.State.AuthorityChain, Is.EqualTo(ControlsTestKit.Chain));
+            Assert.That(got.State.SatOnGroup, Is.EqualTo(UUID.Zero));
+            Assert.That(got.Circuit.CapsPath, Is.EqualTo("caps-new"));
+            Assert.That(got.Remaining(), Is.GreaterThan(TimeSpan.FromSeconds(11)).And.LessThanOrEqualTo(TimeSpan.FromMilliseconds(12_346)));
+            Assert.That(got.Messages, Has.Count.EqualTo(2));
+        }
+
+        [Test]
+        public void AnEntryWithNoSeatIsTakenOnlyWhereTheCallerSaysTheAvatarIsOnFootSoAVehiclesMessageNeverCarriesOne()
+        {
+            HeldRiderMessage onFoot = StandingEntry().ToMessage();
+
+            Assert.That(HeldRiderEntry.FromMessage(onFoot), Is.Null, "a vehicle's message: a rider has a seat");
+            Assert.That(HeldRiderEntry.FromMessage(onFoot, standing: true), Is.Not.Null);
+            HeldRiderMessage noAgent = StandingEntry().ToMessage();
+            noAgent.AgentId = Guid.Empty;
+            Assert.That(HeldRiderEntry.FromMessage(noAgent, standing: true), Is.Null, "an agent is always named");
+        }
+
+        [Test]
+        public void ARegionOfThePreviousMinorNeverSeesTheEntryOfAnAvatarOnFootBecauseItIsSentOnTheRouteItDoesNotHave()
+        {
+            // the previous minor has no POST /agent2/<agent>/<handle>/held: its method for /agent2/ is PUT, GET and DELETE, so a POST is an unknown route (404), and the body is never sent (Expect: 100-continue)
+            Assert.That(AuthorityEpoch.HeldAction, Is.EqualTo("held"));
+            Assert.That(new HeldAvatarReply { Status = 404 }.HasNoRoute, Is.True);
+            Assert.That(new HeldAvatarReply { Status = 404 }.Taken, Is.False);
+        }
+
         [Test]
         public void AHeldRiderEntrySurvivesTheWireWithItsStateItsCircuitItsTimeLeftAndItsMessages()
         {

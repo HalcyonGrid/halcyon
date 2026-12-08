@@ -22,6 +22,9 @@ namespace Halcyon.Framework.Communications.Messages
         public TimeSpan TimeLeft;
         public List<GridInstantMessage> Messages = new List<GridInstantMessage>();
 
+        /// <summary>The region the rider's viewer was last live in before the ride was first held (<see cref="HeldRiderMessage.FirstRegion"/>); 0 when not known.</summary>
+        public ulong FirstRegion;
+
         /// <summary>When <see cref="TimeLeft"/> was true (<see cref="Stopwatch.GetTimestamp"/>: the sender's measure of it, or the moment a region read the entry from the wire).</summary>
         public long MeasuredAt = Stopwatch.GetTimestamp();
 
@@ -50,13 +53,20 @@ namespace Halcyon.Framework.Communications.Messages
                 },
                 TimeLeftMilliseconds = Remaining().TotalMilliseconds,
                 Messages = Messages.Select(HeldRiderInstantMessage.From).ToList(),
+                FirstRegion = FirstRegion,
             };
         }
 
-        /// <summary>The entry a region reads from the wire, or null when the message is not one (no state, no circuit, no agent).</summary>
-        public static HeldRiderEntry FromMessage(HeldRiderMessage message)
+        /// <summary>
+        /// The entry a region reads from the wire, or null when the message is not one (no state, no circuit, no agent, and no seat unless <paramref name="standing"/>: the entry of an avatar on foot that crosses alone
+        /// by <c>POST /agent2/.../held</c>, ADR 0048 point 12, has no seat).
+        /// </summary>
+        /// <summary>The longest an entry's time left is read as: the 30 s of a held avatar, whatever the sender says (ADR 0048 point 6).</summary>
+        public static readonly TimeSpan LongestTimeLeft = TimeSpan.FromSeconds(30);
+
+        public static HeldRiderEntry FromMessage(HeldRiderMessage message, bool standing = false)
         {
-            if (message == null || message.State == null || message.Circuit == null || message.AgentId == Guid.Empty || message.SeatPart == Guid.Empty)
+            if (message == null || message.State == null || message.Circuit == null || message.AgentId == Guid.Empty || (message.SeatPart == Guid.Empty && !standing))
                 return null;
 
             UUID agent = new UUID(message.AgentId);
@@ -72,9 +82,52 @@ namespace Halcyon.Framework.Communications.Messages
                     CapsPath = message.Circuit.CapsPath ?? String.Empty, FirstName = message.Circuit.FirstName, LastName = message.Circuit.LastName,
                     ClientVersion = message.Circuit.ClientVersion ?? "Unknown", child = false,
                 },
-                TimeLeft = TimeSpan.FromMilliseconds(Math.Max(0.0, message.TimeLeftMilliseconds)),
+                TimeLeft = TimeSpan.FromMilliseconds(Math.Min(Math.Max(0.0, double.IsNaN(message.TimeLeftMilliseconds) ? 0.0 : message.TimeLeftMilliseconds), LongestTimeLeft.TotalMilliseconds)),
                 Messages = (message.Messages ?? new List<HeldRiderInstantMessage>()).Select(m => m.ToGridInstantMessage()).ToList(),
+                FirstRegion = message.FirstRegion,
             };
+        }
+    }
+
+    /// <summary>What the region an avatar on foot was sent to answered to <c>POST /agent2/&lt;agent id&gt;/&lt;region handle&gt;/held</c> (ADR 0048 point 12).</summary>
+    public sealed class HeldAvatarReply
+    {
+        /// <summary>The HTTP status, 0 for no answer (a closed connection, a time-out).</summary>
+        public int Status;
+
+        /// <summary>The region said it took the avatar: <c>200</c> and the agent's id in <see cref="HeldRiderWire.ConfirmationHeader"/>. Anything else is a "no" and leaves the avatar where it is.</summary>
+        public bool Taken;
+
+        /// <summary>For an avatar that was taken: the capability path the region registered for the viewer's circuit when it is not the one in the entry (<see cref="HeldRiderWire.PathsHeader"/>); null otherwise.</summary>
+        public string CapsPath;
+
+        /// <summary>
+        /// The entry never went out (the region could not be reached, or it did not answer the probe as the route does): the avatar is certainly not held beyond. Unset for no answer after the entry went out,
+        /// which is an unknown outcome: the region beyond may have taken the avatar and its answer been lost.
+        /// </summary>
+        public bool NothingSent;
+
+        /// <summary>The region answered the probe as something that is not the route (a region of the previous minor, whatever it answers): it is not sent the entry and is left alone for a minute.</summary>
+        public bool NoRoute;
+
+        public static HeldAvatarReply NoAnswer
+        {
+            get { return new HeldAvatarReply(); }
+        }
+
+        /// <summary>The region has no such route (<c>404</c>, or <c>405</c> from a proxy that routes by method): it is of the previous minor, and is left alone for a while (ADR 0047).</summary>
+        public bool HasNoRoute
+        {
+            get { return NoRoute || Status == 404 || Status == 405; }
+        }
+
+        /// <summary>
+        /// Whether it is not known if the region beyond took the avatar: the entry went out and no answer came (the time-out, a reset connection) or the answer was a server error. The region may have taken the avatar
+        /// and its answer been lost or late; the sender asks it to let go (<c>DELETE</c> of the crossing) before it treats the avatar as its own again. A refusal, a region with no route and an entry that never went out are not unknown.
+        /// </summary>
+        public bool OutcomeUnknown
+        {
+            get { return !Taken && !HasNoRoute && !NothingSent && (Status == 0 || Status >= 500); }
         }
     }
 

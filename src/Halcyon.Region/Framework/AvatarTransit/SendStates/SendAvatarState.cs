@@ -152,6 +152,14 @@ namespace Halcyon.Region.Framework.AvatarTransit.SendStates
 
             _avatar.Timer?.EndPhase(CrossingPhase.ChildUpdate);
 
+            // Until the viewer is told to cross this region may still take the avatar back, and the region entered, which asks (the rider query), is told the avatar is still here: the one thing a provisional avatar at
+            // a border needs to know before it goes on alone (ADR 0048 point 12). Not for a ride, whose region entered holds the avatar from the acceptance and never needs the answer.
+            if (_epochTaken && _avatar.TransitArgs.Type == TransitType.OutboundCrossing && _avatar.TransitArgs.RideOnGroup == null)
+            {
+                _avatar.ScenePresence.NoteCrossingUncommitted(true);
+                RollbackActions.Push(() => _avatar.ScenePresence.NoteCrossingUncommitted(false));
+            }
+
             //this avatar is now considered a child agent
             _avatar.ScenePresence.MakeChildAgent(_avatar.TransitArgs.DestinationRegion.RegionHandle);
 
@@ -396,6 +404,7 @@ namespace Halcyon.Region.Framework.AvatarTransit.SendStates
             if (_epochTaken && _avatar.TransitArgs.Type == TransitType.OutboundCrossing)
             {
                 _restoreAllowed = false;
+                _avatar.ScenePresence?.NoteCrossingUncommitted(false);   // the viewer is told to cross: the rider query is answered "none" from here (ADR 0048 point 12)
                 if (_avatar.TransitArgs.RideOnGroup != null)
                     _avatar.ScenePresence?.NoteRideCommitted();   // an acknowledged ride: this region is listed at the user server (ADR 0048 point 5)
             }
