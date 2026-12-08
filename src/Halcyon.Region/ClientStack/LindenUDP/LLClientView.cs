@@ -1133,6 +1133,7 @@ namespace Halcyon.Region.ClientStack.LindenUDP
         public event AvatarPickerRequest OnAvatarPickerRequest;
         public event StartAnim OnStartAnim;
         public event StopAnim OnStopAnim;
+        public event RevokePermissions OnRevokePermissions;
         public event Action<IClientAPI> OnRequestAvatarsData;
         public event LinkObjects OnLinkObjects;
         public event DelinkObjects OnDelinkObjects;
@@ -4808,6 +4809,7 @@ namespace Halcyon.Region.ClientStack.LindenUDP
             AddLocalPacketHandler(PacketType.SetAlwaysRun, HandleSetAlwaysRun, PacketHandlingDisposition.HandleSynchronized);
             AddLocalPacketHandler(PacketType.CompleteAgentMovement, HandleCompleteAgentMovement, PacketHandlingDisposition.HandleSynchronized);
             AddLocalPacketHandler(PacketType.AgentAnimation, HandleAgentAnimation, PacketHandlingDisposition.HandleSynchronized);
+            AddLocalPacketHandler(PacketType.RevokePermissions, HandleRevokePermissions, PacketHandlingDisposition.HandleSynchronized);
             AddLocalPacketHandler(PacketType.AgentRequestSit, HandleAgentRequestSit, PacketHandlingDisposition.HandleSynchronized);
             AddLocalPacketHandler(PacketType.AgentSit, HandleAgentSit, PacketHandlingDisposition.HandleSynchronized);
             AddLocalPacketHandler(PacketType.SoundTrigger, HandleSoundTrigger, PacketHandlingDisposition.HandleSynchronized);
@@ -8264,6 +8266,31 @@ namespace Halcyon.Region.ClientStack.LindenUDP
                     }
                 }
             }
+            return true;
+        }
+
+        /// <summary>
+        /// RevokePermissions: the viewer takes back script permissions its avatar gave ("Stop Animating Me"; the object is an object's id, or the region's id for every object in the region). Only the circuit's own agent and
+        /// session may: a message that names another is dropped.
+        /// </summary>
+        private bool HandleRevokePermissions(IClientAPI sender, Packet Pack)
+        {
+            if (m_frozenUser) return true;
+
+            RevokePermissionsPacket revoke = (RevokePermissionsPacket)Pack;
+
+            #region Packet Session and User Check
+            if (m_checkPackets)
+            {
+                if (revoke.AgentData.SessionID != SessionId ||
+                    revoke.AgentData.AgentID != AgentId)
+                    return true;
+            }
+            #endregion
+
+            RevokePermissions handlerRevokePermissions = OnRevokePermissions;
+            if (handlerRevokePermissions != null)
+                handlerRevokePermissions(this, revoke.Data.ObjectID, revoke.Data.ObjectPermissions);
             return true;
         }
 

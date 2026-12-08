@@ -101,7 +101,9 @@ namespace Halcyon.Region.Tests
             r.Presence.UpdateMovementAnimations();
             UUID stateDefault = r.Presence.Animations.StateAnimationID;
             string movement = AnimationSet.Animations.AnimsNames.TryGetValue(stateDefault, out string n) ? n : "?";
-            r.Steps.Add((StateOf.TryGetValue(movement, out string state) ? state : movement, r.Presence.Animations.DefaultAnimation.AnimID, stateDefault, r.Presence.AbsolutePosition));
+            // the state's own name, as llGetAnimation answers it: Taking Off plays Hovering Up's built-in animation but is a state of its own (item B9b), so the animation alone does not name it
+            string named = r.Presence.Animations.StateName;
+            r.Steps.Add((!string.IsNullOrEmpty(named) ? named : StateOf.TryGetValue(movement, out string state) ? state : movement, r.Presence.Animations.DefaultAnimation.AnimID, stateDefault, r.Presence.AbsolutePosition));
         }
 
         private static void Update(Run r, AgentManager.ControlFlags flags)

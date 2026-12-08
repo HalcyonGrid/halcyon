@@ -997,6 +997,108 @@ default
 - [ ] **Releasing the permission leaves the override.** Say `/5 nothing`: the script lets the permission go. *Good:* the avatar still dances (the wiki: losing the permission does not undo it), and `/5 off` now shouts that the script does not have `PERMISSION_OVERRIDE_ANIMATIONS` and changes nothing. Wear the cube again and say `/5 off` to clear it (the `attach` event asks again).
 - [ ] **A relog clears it.** Log out and in: the ordinary animations.
 
+### Brief 123 item B9b: Striding, Turning Left, Turning Right, Taking Off and "Stop Animating Me" (10.1)
+
+Automated: `MovementStateAnimationTests` (a real avatar and character: each state's choice, its override and reset), `LslMovementStateTests`, `MovementStateCrossingTests` and `RevokePermissionsTests` (the message's agent and session, the scripts and objects it reaches, no real viewer). What only a real viewer shows is that the viewer sets its turn controls when you turn in place, what Firestorm plays for the four states, in your viewer and in another's, and that the message the menu sends is the one the region reads. Run it as **Test User** with **Test Friend** beside you, on **Firestorm** (the viewer the item was built against), with its Animation Explorer at hand for the last checks.
+
+Put this script in a cube named **State watch**, **wear it** (right-click > Wear), and keep it worn. It names the state each time `llGetAnimation` changes, and holds the animation permissions of an object that is **not** worn in the second check:
+
+```lsl
+string last;
+
+default
+{
+    attach(key id)
+    {
+        if (id != NULL_KEY)
+        {
+            llRequestPermissions(id, PERMISSION_OVERRIDE_ANIMATIONS | PERMISSION_TRIGGER_ANIMATION);
+            llSetTimerEvent(0.1);
+        }
+    }
+
+    run_time_permissions(integer p)
+    {
+        llOwnerSay("run_time_permissions " + (string)p);
+    }
+
+    timer()
+    {
+        string now = llGetAnimation(llGetOwner());
+        if (now != last)
+        {
+            llOwnerSay(now + "   (perms " + (string)llGetPermissions() + ")");
+            last = now;
+        }
+    }
+}
+```
+
+- [ ] **Turning in place.** Stand still on the ground and turn with the Left and Right arrow keys (not the strafe keys), a few turns each way. *Good:* `Turning Left` and `Turning Right` appear in the chat while you turn, the avatar plays the turning animation in both viewers, and `Standing` returns when you stop. Then turn while you walk: *Good:* only `Walking`, no turning state. (The turn is the viewer's to start: it sets its turn control while the body is turning to follow the camera or the arrow keys, so a turn that the viewer does not call a turn shows no state. Note, in the report, which of your turns showed one.)
+- [ ] **A slow walk, and being stuck.** Walk into a wall or a tall object and keep the key held for a second. *Good:* `Walking` at first, then `Striding` after about half a second, with the stride animation in both viewers; let go: `Standing`. Walk in the open, and tap a walk key for a step or two: *Good:* no `Striding` (a walk that makes headway is a walk, and a walk that starts picks up its speed over about half a second). Walk against the edge of a low prim you cannot climb, held for a second: `Striding` again.
+- [ ] **A take-off.** Stand on the ground and press **Fly** (the End key, or the Fly button), with no other key. *Good:* `Taking Off` appears at once and plays the hover-up animation, about half a second, then `Hovering`; the animation is the same one `Hovering Up` plays (hold Page Up in the air: `Hovering Up`). Switch flying off and on again on the ground: `Taking Off` again. Fly up into the air and switch flight off, then on (Fly button twice quickly): no `Taking Off` (it is for a flight that starts on the ground).
+- [ ] **An override of each is played.** Put the second script in a cube named **Four overrides** and wear it; it overrides the four states with built-in dances, on `/5 on`, and resets on `/5 off`:
+
+```lsl
+default
+{
+    attach(key id)
+    {
+        if (id != NULL_KEY)
+            llRequestPermissions(id, PERMISSION_OVERRIDE_ANIMATIONS);
+    }
+
+    run_time_permissions(integer p)
+    {
+        llListen(5, "", llGetOwner(), "");
+        llOwnerSay("on /5: on, off");
+    }
+
+    listen(integer c, string name, key id, string m)
+    {
+        if (m == "on")
+        {
+            llSetAnimationOverride("Turning Left", "dance1");
+            llSetAnimationOverride("Turning Right", "dance2");
+            llSetAnimationOverride("Striding", "dance3");
+            llSetAnimationOverride("Taking Off", "dance4");
+        }
+        else if (m == "off") llResetAnimationOverride("ALL");
+    }
+}
+```
+
+  Say `/5 on` and repeat the three checks above. *Good:* the avatar dances the state's own dance in both viewers (left and right turns two different ones), and the **State watch** chat shows the same state names as before: the name is the state's, whatever is played. `/5 off`: the stock animations come back at once.
+- [ ] **"Stop Avatar Animations & Revoke Permissions" (Avatar > Avatar Health, or Alt+Shift+A for the plain stop).** Rez a cube named **Foreign** (not worn) with the script below, touch it and **Allow** the dialog, then say `/5 on` as above, so that the avatar plays the animation of the foreign object and the overrides:
+
+```lsl
+default
+{
+    touch_start(integer n)
+    {
+        llRequestPermissions(llDetectedKey(0), PERMISSION_TRIGGER_ANIMATION);
+    }
+
+    run_time_permissions(integer p)
+    {
+        llOwnerSay("foreign: run_time_permissions " + (string)p);
+        if (p & PERMISSION_TRIGGER_ANIMATION) llStartAnimation("dance5");
+        llSetTimerEvent(2.0);
+    }
+
+    timer()
+    {
+        llOwnerSay("foreign: perms " + (string)llGetPermissions());
+    }
+}
+```
+
+  Choose **Stop Avatar Animations & Revoke Permissions**. *Good:* the animations stop in both viewers (the dance of **Foreign** and the overrides' dances: your stock walk comes back at once, since the viewer's stop resets every override); **Foreign** says `foreign: perms 0` within two seconds, and **no** `foreign: run_time_permissions` line appears at all (the region posts none); `State watch` keeps its permissions (`perms 32784` stays in its lines: it is worn, and the revoke does not take a worn object's) and `/5 on` on **Four overrides** still works afterwards. Touch **Foreign** again and **Allow**: it works again, a new dialog.
+- [ ] **The plain stop keeps the permissions.** Choose **Stop Avatar Animations** (no revoke) while **Foreign** holds its permission and the overrides are on. *Good:* the animations stop, the overrides are reset (stock animations), and **Foreign** still says `foreign: perms 16`.
+- [ ] **An object, by itself.** In Firestorm's Animation Explorer, pick the animation of **Foreign** and use its stop-and-revoke button (it sends the object's id and all permission bits; the region takes the two animation bits). *Good:* only **Foreign** loses `PERMISSION_TRIGGER_ANIMATION` (`foreign: perms 0`); a second foreign cube you touched too keeps its permission.
+- [ ] **Another avatar.** Have Test Friend do the same on their own viewer with a cube of their own that holds a permission from them, then choose **Stop Avatar Animations & Revoke Permissions** on **their** viewer. *Good:* **your** cubes keep their permissions (`foreign: perms 16` on yours): a revoke never reaches another avatar's grants.
+- [ ] **The wiki's open questions (for the beta-grid check, Second Life itself).** On Second Life, with a scripted object that holds `PERMISSION_TRIGGER_ANIMATION` from you and prints in `run_time_permissions`, choose **Stop Avatar Animations & Revoke Permissions** and note whether the script gets `run_time_permissions` and what `llGetPermissions()` says after, whether a worn overrider keeps its permission, what `llGetAnimation` says for each of the four states in the moments above, **whether a worn AO's overrides survive a null-animation stop** (Stop Avatar Animations, no revoke: here every override is reset), **whether a revoke fires `run_time_permissions`**, and **`AGENT_WALKING` in `llGetAgentInfo` while turning in place and while striding** (Second Life's `AGENT_WALK_ANIMS` has the two turns and not the stride; this build sets it for the stride and not the turns, and is unchanged until measured); the region's answers are in [lsl-coverage.md](lsl-coverage.md#brief-123-item-b9b-striding-turning-left-turning-right-and-taking-off-and-stop-animating-me).
+
 ### ADR 0049 stages 3 and 4: an avatar on a closed parcel vanishes and reappears at that moment (10.1)
 
 Automated: `ParcelPrivacyTransitionTests`, `ParcelPrivacyHeldTests`, `ParcelPrivacyBorderTests`, `KillDropsQueuedUpdatesTests` and `AgentPositionPrivacyTests` (mock viewers and a recorded wire, no real viewer). What only a real viewer shows is that Firestorm draws and removes the avatar at the right moment, that nothing of it is left behind (a floating hat, a name tag, a shadow, a dot on the minimap), and that it comes back whole. Use two viewers, **Test User** and **Test Friend**, in the same region, and a parcel you can close: in About Land > Options, clear **Avatars on other parcels can see and chat with avatars on this parcel** (the parcel must be a part of the region, not all of it; subdivide a 64 m by 64 m piece if needed). Give Test Friend a worn attachment (a hat) and a worn animation overrider or gesture, so a missing piece is easy to see.

@@ -32,8 +32,8 @@ namespace Halcyon.Region.Framework.Scenes
         private static readonly Dictionary<string, string> DefaultsByState = Table.ToDictionary(t => t.State, t => t.Default);
 
         /// <summary>
-        /// The state each movement animation of the presence belongs to. The region has no movement that is Striding, Turning Left, Turning Right or Taking Off (it does not tell a take-off from hovering up, nor
-        /// stuck on an edge, nor turning in place): an override of those four is kept and answered, and never played.
+        /// The state each movement animation of the presence belongs to. "TAKEOFF" is the presence's name for Taking Off, whose built-in animation is hover_up (<see cref="BuiltInOf"/>); "STRIDE", "TURNLEFT" and
+        /// "TURNRIGHT" are built-in animations of their own.
         /// </summary>
         private static readonly Dictionary<string, string> StatesByMovement = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase)
         {
@@ -41,7 +41,7 @@ namespace Halcyon.Region.Framework.Scenes
             ["HOVER_DOWN"] = "Hovering Down", ["HOVER_UP"] = "Hovering Up", ["JUMP"] = "Jumping", ["LAND"] = "Landing", ["PREJUMP"] = "PreJumping", ["RUN"] = "Running",
             ["SIT"] = "Sitting", ["SIT_FEMALE"] = "Sitting", ["SIT_GENERIC"] = "Sitting", ["SIT_GROUND"] = "Sitting on Ground", ["SIT_GROUND_CONSTRAINED"] = "Sitting on Ground",
             ["STAND"] = "Standing", ["STAND_1"] = "Standing", ["STAND_2"] = "Standing", ["STAND_3"] = "Standing", ["STAND_4"] = "Standing", ["STANDUP"] = "Standing Up",
-            ["SOFT_LAND"] = "Soft Landing", ["STRIDE"] = "Striding", ["TURNLEFT"] = "Turning Left", ["TURNRIGHT"] = "Turning Right", ["WALK"] = "Walking", ["FEMALE_WALK"] = "Walking",
+            ["SOFT_LAND"] = "Soft Landing", ["STRIDE"] = "Striding", ["TURNLEFT"] = "Turning Left", ["TURNRIGHT"] = "Turning Right", ["WALK"] = "Walking", ["FEMALE_WALK"] = "Walking", ["TAKEOFF"] = "Taking Off",
         };
 
         private readonly Dictionary<string, AnimationOverrideEntry> m_entries = new Dictionary<string, AnimationOverrideEntry>();
@@ -76,6 +76,12 @@ namespace Halcyon.Region.Framework.Scenes
             return movementAnimation != null && StatesByMovement.TryGetValue(movementAnimation, out string state) ? state : null;
         }
 
+        /// <summary>The name of the built-in animation a movement animation of the presence plays: its own, except Taking Off ("TAKEOFF"), which plays Hovering Up's.</summary>
+        public static string BuiltInOf(string movementAnimation)
+        {
+            return movementAnimation == "TAKEOFF" ? "HOVER_UP" : movementAnimation;
+        }
+
         /// <summary>The override of a state (<paramref name="state"/> in Second Life's spelling), or null.</summary>
         public AnimationOverrideEntry Get(string state)
         {
@@ -94,6 +100,18 @@ namespace Halcyon.Region.Framework.Scenes
         {
             lock (m_entries)
                 return m_entries.Remove(state);
+        }
+
+        /// <summary>Takes away every override set by one of <paramref name="objectIds"/> (a revoked permission, "Stop Animating Me"); true when there was one.</summary>
+        public bool RemoveSetBy(ICollection<LibreMetaverse.UUID> objectIds)
+        {
+            lock (m_entries)
+            {
+                string[] states = m_entries.Values.Where(e => objectIds.Contains(e.ObjectID)).Select(e => e.State).ToArray();
+                foreach (string state in states)
+                    m_entries.Remove(state);
+                return states.Length > 0;
+            }
         }
 
         /// <summary>Takes every override away; true when there was one.</summary>

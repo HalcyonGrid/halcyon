@@ -44,6 +44,7 @@ namespace Halcyon.Region.Framework.Scenes
         private Halcyon.Framework.Animation m_defaultAnimation = new Halcyon.Framework.Animation();
         private List<Halcyon.Framework.Animation> m_animations = new List<Halcyon.Framework.Animation>();
         private UUID m_stateAnimID;
+        private string m_stateName;
         private Halcyon.Framework.Animation m_overlay;
 
         public Halcyon.Framework.Animation DefaultAnimation 
@@ -54,6 +55,30 @@ namespace Halcyon.Region.Framework.Scenes
         /// The built-in animation of the avatar's state: <see cref="DefaultAnimation"/> unless a script has overridden the state (animation overrides, 10.1), when that one is the script's. What the region reads of the
         /// avatar's state (llGetAnimation, whether it sits on the ground) reads this and never the animation the viewers are told.
         /// </summary>
+        /// <summary>
+        /// Second Life's name of the state the avatar is in, what llGetAnimation answers: the name set with <see cref="SetStateName"/> (Taking Off, whose built-in animation is Hovering Up's, so the animation alone does
+        /// not tell them apart), otherwise the state of the built-in animation of <see cref="StateAnimationID"/>; empty for an animation that is no state's.
+        /// </summary>
+        public string StateName
+        {
+            get
+            {
+                string named = m_stateName;
+                if (named != null)
+                    return named;
+                return Animations.AnimStateNames.TryGetValue(m_stateAnimID, out string name) ? name : string.Empty;
+            }
+        }
+
+        /// <summary>
+        /// Names the state when the state's built-in animation is another state's too (null: the animation tells it). The name belongs to the state animation as it is when this is called: every change of it
+        /// (<see cref="SetDefaultAnimation"/>, <see cref="SetStateAnimation"/>, which <see cref="Remove"/> and <see cref="Clear"/> reach through the reset to Standing) forgets the name, so name the state after setting its animation.
+        /// </summary>
+        public void SetStateName(string state)
+        {
+            m_stateName = state;
+        }
+
         public UUID StateAnimationID
         {
             get { return m_stateAnimID; }
@@ -130,6 +155,13 @@ namespace Halcyon.Region.Framework.Scenes
             return false;
         }
 
+        /// <summary>Stops the animations that one of <paramref name="objectIds"/> started (not the state's own animation, which the overrides rule); true when any was stopped.</summary>
+        public bool RemoveStartedBy(ICollection<UUID> objectIds)
+        {
+            lock (m_animations)
+                return m_animations.RemoveAll(a => objectIds.Contains(a.ObjectID)) > 0;
+        }
+
         public void Clear(bool isSitting)
         {
             if (!isSitting)
@@ -148,6 +180,7 @@ namespace Halcyon.Region.Framework.Scenes
             lock (m_defaultAnimation)
             {
                 m_stateAnimID = animID;
+                m_stateName = null;   // a name was given to the state animation before this
                 if (m_defaultAnimation.AnimID != animID)
                 {
                     m_defaultAnimation = new Halcyon.Framework.Animation(animID, sequenceNum, objectID);
@@ -168,7 +201,7 @@ namespace Halcyon.Region.Framework.Scenes
             lock (m_defaultAnimation)
             {
                 rc = SetDefaultAnimation(animID, sequenceNum, objectID);
-                m_stateAnimID = stateAnimID;
+                m_stateAnimID = stateAnimID;   // (the name was forgotten above: the caller names the state after)
                 if (!rc && m_defaultAnimation.ObjectID != objectID)
                 {
                     m_defaultAnimation = new Halcyon.Framework.Animation(animID, sequenceNum, objectID);
@@ -279,6 +312,7 @@ namespace Halcyon.Region.Framework.Scenes
                 {
                     m_defaultAnimation = anim;
                     m_stateAnimID = anim.AnimID;   // what the sender played: the next movement animation of this region sets both again
+                    m_stateName = null;
                 }
                 else
                     m_animations.Add(anim);

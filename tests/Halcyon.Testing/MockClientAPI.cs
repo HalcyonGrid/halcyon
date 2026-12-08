@@ -204,6 +204,10 @@ namespace Halcyon.Testing
 
         public event StopAnim OnStopAnim;
 
+        public event RevokePermissions OnRevokePermissions;
+
+        public void RaiseRevokePermissions(UUID target, uint permissions) { OnRevokePermissions?.Invoke(this, target, permissions); }
+
         public event LinkObjects OnLinkObjects;
 
         public event DelinkObjects OnDelinkObjects;

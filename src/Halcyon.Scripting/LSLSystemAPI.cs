@@ -4642,8 +4642,12 @@ namespace Halcyon.Scripting
 
             if (item != null)
             {
-                item.PermsGranter = granter;
-                item.PermsMask = mask;
+                // under the task inventory's lock, as a viewer's revoke (Scene.RevokeAnimationPermissions) takes the bits: the granter and the mask are read and written together
+                lock (m_host.TaskInventory)
+                {
+                    item.PermsGranter = granter;
+                    item.PermsMask = mask;
+                }
 
                 m_host.Inventory.ForceInventoryPersistence();
                 m_host.ParentGroup.HasGroupChanged = true;
@@ -6212,15 +6216,9 @@ namespace Halcyon.Scripting
 
             if (m_host.RegionHandle == presence.RegionHandle)
             {
-                Dictionary<UUID, string> animationstateNames = AnimationSet.Animations.AnimStateNames;
-
+                // The state's own name (AnimationSet.StateName): Taking Off and Hovering Up play one animation and are two states.
                 if (presence != null)
-                {
-                    AnimationSet currentAnims = presence.Animations;
-                    string currentAnimationState = String.Empty;
-                    if (animationstateNames.TryGetValue(currentAnims.StateAnimationID, out currentAnimationState))
-                        return currentAnimationState;
-                }
+                    return presence.Animations.StateName;
             }
             return String.Empty;
         }
@@ -7529,7 +7527,7 @@ namespace Halcyon.Scripting
                 flags |= ScriptBaseClass.AGENT_CROUCHING;
             }
 
-            if (agentMovementAnimation == "WALK" || agentMovementAnimation == "CROUCHWALK")
+            if (agentMovementAnimation == "WALK" || agentMovementAnimation == "CROUCHWALK" || agentMovementAnimation == "STRIDE")
             {
                 flags |= ScriptBaseClass.AGENT_WALKING;
             }
@@ -19450,6 +19448,9 @@ namespace Halcyon.Scripting
         /// </summary>
         private ScenePresence AnimationOverrideAvatar(string function, int needsAny)
         {
+            // Check, then act: the permission is read here and the call that follows (llSetAnimationOverride) acts a moment later, outside any lock, so a viewer's revoke (Stop Animating Me) that lands between
+            // the two leaves one override of the revoked script, until the next reset of the overrides (a revoke takes only what was set before it). A window of microseconds, for an avatar that has just asked to
+            // be rid of the script's animations; holding the task inventory lock across the presence's own locks and the animation message to the viewers would cost more than it saves.
             UUID itemID = InventorySelf();
             TaskInventoryItem item = null;
             if (itemID != UUID.Zero)

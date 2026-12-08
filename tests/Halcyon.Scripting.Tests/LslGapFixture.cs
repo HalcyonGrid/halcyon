@@ -108,7 +108,7 @@ namespace Halcyon.Scripting.Tests
         {
             var configSource = new ConfigSource();
             configSource.AddConfig("Phlox");
-            World = SceneHelper.CreateFullScene(FreePort(), 1000, 1000);
+            World = SceneHelper.CreateFullScene(FreePort(), 1000, 1000, UUID.Random(), "gap");
             Say = new Chat();
             World.RegisterModuleInterface<IWorldComm>(Say);
             Engine = new MockScriptEngine(World, configSource);

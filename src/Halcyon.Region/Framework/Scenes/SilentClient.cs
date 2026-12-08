@@ -227,6 +227,8 @@ namespace Halcyon.Region.Framework.Scenes
 
         public event StopAnim OnStopAnim;
 
+        public event RevokePermissions OnRevokePermissions;
+
         public event LinkObjects OnLinkObjects;
 
         public event DelinkObjects OnDelinkObjects;

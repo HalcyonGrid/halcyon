@@ -1165,6 +1165,7 @@ namespace Halcyon.Region.Framework.Scenes
             m_controllingClient.OnSetAlwaysRun += HandleSetAlwaysRun;
             m_controllingClient.OnStartAnim += HandleStartAnim;
             m_controllingClient.OnStopAnim += HandleStopAnim;
+            m_controllingClient.OnRevokePermissions += HandleRevokePermissions;
             m_controllingClient.OnForceReleaseControls += HandleForceReleaseControls;
             m_controllingClient.AddGenericPacketHandler("autopilot", HandleAutopilotMessage);
             m_controllingClient.OnLogout += m_controllingClient_OnLogout;
@@ -1188,6 +1189,7 @@ namespace Halcyon.Region.Framework.Scenes
             m_controllingClient.OnSetAlwaysRun -= HandleSetAlwaysRun;
             m_controllingClient.OnStartAnim -= HandleStartAnim;
             m_controllingClient.OnStopAnim -= HandleStopAnim;
+            m_controllingClient.OnRevokePermissions -= HandleRevokePermissions;
             m_controllingClient.OnForceReleaseControls -= HandleForceReleaseControls;
             m_controllingClient.OnLogout -= m_controllingClient_OnLogout;
             m_controllingClient.OnActivateGroup -= HandleActivateGroup;
@@ -2216,6 +2218,7 @@ namespace Halcyon.Region.Framework.Scenes
 
                     if (physActor.Flying && physActor.CollidingGround)
                     {
+                        m_takeoffUntil = AnimationClock() + (long)(TAKEOFF_HOLD * TimeSpan.TicksPerSecond);   // Taking Off, for as long as the hold (a flight that starts in the air has none)
                         physActor.AddForce(new Vector3(0f, 0f, FLY_LAUNCH_FORCE) * physActor.Mass, ForceType.GlobalLinearImpulse);
                     }
                 }
@@ -3318,15 +3321,16 @@ namespace Halcyon.Region.Framework.Scenes
             {
                 int sequence = m_controllingClient.NextAnimationSequenceNumber;
                 string state = AnimationOverrides.StateOfMovement(anim);
+                string builtIn = AnimationOverrides.BuiltInOf(anim);   // Taking Off plays Hovering Up's animation: the state is named, the animation does not tell it
                 AnimationOverrideEntry entry = state == null ? null : m_animationOverrides.Get(state);
-                if (entry == null || !AnimationSet.Animations.AnimsUUID.TryGetValue(anim, out UUID stateAnim))
+                if (entry == null || !AnimationSet.Animations.AnimsUUID.TryGetValue(builtIn, out UUID stateAnim))
                 {
                     m_animations.SetOverlay(UUID.Zero, sequence, UUID.Zero);
-                    m_animations.TrySetDefaultAnimation(anim, sequence, UUID.Zero);
+                    m_animations.TrySetDefaultAnimation(builtIn, sequence, UUID.Zero);
                 }
                 else if (state == "Sitting on Ground")
                 {
-                    m_animations.TrySetDefaultAnimation(anim, sequence, UUID.Zero);
+                    m_animations.TrySetDefaultAnimation(builtIn, sequence, UUID.Zero);
                     m_animations.SetOverlay(entry.AnimID, sequence, entry.ObjectID);
                 }
                 else
@@ -3334,6 +3338,9 @@ namespace Halcyon.Region.Framework.Scenes
                     m_animations.SetOverlay(UUID.Zero, sequence, UUID.Zero);
                     m_animations.SetStateAnimation(stateAnim, entry.AnimID, sequence, entry.ObjectID);
                 }
+
+                // after the animations: setting one forgets the name of the state before it
+                m_animations.SetStateName(builtIn != anim ? state : null);
             }
         }
 
@@ -3344,7 +3351,58 @@ namespace Halcyon.Region.Framework.Scenes
 
         public void HandleStopAnim(IClientAPI remoteClient, UUID animID)
         {
+            if (animID == UUID.Zero)
+            {
+                // A stop of the null animation is the viewer's "clear any animation state overrides" (Stop Animating Me sends it after it stopped every animation).
+                ResetAnimationOverride(AnimationOverrides.All);
+                return;
+            }
+
             RemoveAnimation(animID);
+        }
+
+        /// <summary>
+        /// A viewer took back the script permissions this avatar gave (RevokePermissions, "Stop Animating Me"): the scene clears them from the scripts that hold them from this avatar, and stops what those objects started
+        /// and takes away the overrides they set.
+        /// </summary>
+        public void HandleRevokePermissions(IClientAPI remoteClient, UUID target, uint permissions)
+        {
+            // The region's id asks for a scan of every object in the region (and takes a lock on each one's task inventory), and nothing says which objects hold what: the viewer sends it once for each click of its
+            // menu item, so one a second is enough and the rest are dropped. A revoke of one object is cheap and asked for by name: never limited. A mask with none of the revocable bits is no revoke.
+            if (target == m_scene.RegionInfo.RegionID && (permissions & (uint)Scene.RevocableScriptPermissions) != 0)
+            {
+                long now = AnimationClock();
+                lock (m_revokeLock)
+                {
+                    if (m_lastRegionRevoke != 0 && now - m_lastRegionRevoke < REGION_REVOKE_INTERVAL)
+                        return;
+                    m_lastRegionRevoke = now;
+                }
+            }
+
+            m_scene.RevokeAnimationPermissions(m_uuid, target, permissions);
+        }
+
+        /// <summary>The shortest time between two region-wide revokes (RevokePermissions naming the region) of one avatar, in clock ticks: a second.</summary>
+        private const long REGION_REVOKE_INTERVAL = TimeSpan.TicksPerSecond;
+
+        private readonly object m_revokeLock = new object();
+
+        /// <summary>The animation clock's time of the last region-wide revoke that was done (0: none).</summary>
+        private long m_lastRegionRevoke;
+
+        /// <summary>Stops the animations that one of <paramref name="objectIds"/> started on this avatar and takes away the overrides they set, and tells the viewers.</summary>
+        internal void StopWhatObjectsStarted(ICollection<UUID> objectIds, ICollection<UUID> overrideObjectIds)
+        {
+            if (m_isChildAgent)
+                return;
+
+            bool stopped = objectIds.Count > 0 && m_animations.RemoveStartedBy(objectIds);
+            bool reset = overrideObjectIds.Count > 0 && m_animationOverrides.RemoveSetBy(overrideObjectIds);
+            if (reset)
+                RefreshStateAnimation();   // tells the viewers
+            else if (stopped)
+                SendAnimPack();
         }
 
         /// <summary>
@@ -3411,6 +3469,12 @@ namespace Halcyon.Region.Framework.Scenes
                     return "SIT";
                 return m_movementAnimation;
             }
+            else if (m_takeoffUntil > AnimationClock() && PhysicsActor != null && PhysicsActor.Flying)
+            {
+                // The flight was switched on from the ground a moment ago: Taking Off (Halcyon's own rule, docs/lsl-coverage.md, animation states).
+                m_allowFalling = true;
+                return "TAKEOFF";
+            }
             else if (PhysicsActor != null && PhysicsActor.IsClimbing && !PhysicsActor.Flying)
             {
                 // A climb (brief 113) is a jump that goes up a ledge: the character reports itself in the air through it, and in its settle onto the top it touches what it climbed; the jump's pose is held
@@ -3473,6 +3537,11 @@ namespace Halcyon.Region.Framework.Scenes
                                 // if (m_movementAnimation != "JUMP") m_log.DebugFormat("[SCENE PRESENCE]: GetMovementAnimation: {0} --> JUMP", m_movementAnimation);
                                 return "JUMP";
                             }
+                            else if (m_strideSince != 0 && AnimationClock() - m_strideSince >= (long)(STRIDE_WAIT * TimeSpan.TicksPerSecond))
+                            {
+                                // Striding: a walk key held on the ground for STRIDE_WAIT without the headway of a walk (stuck on an edge or against something): Halcyon's own rule, see TrackStride.
+                                return "STRIDE";
+                            }
                             else if (m_setAlwaysRun)
                             {
                                 return "RUN";
@@ -3511,7 +3580,7 @@ namespace Halcyon.Region.Framework.Scenes
                     {
                         //If we're moving and not flying and not jumping and not colliding..
 
-                        if (m_movementAnimation == "WALK" || m_movementAnimation == "RUN")
+                        if (m_movementAnimation == "WALK" || m_movementAnimation == "RUN" || m_movementAnimation == "STRIDE")
                         {
                             //Let's not enter a FALLDOWN state here, since we're probably
                             //not colliding because we're going down hill.
@@ -3580,6 +3649,11 @@ namespace Halcyon.Region.Framework.Scenes
                     }
                     else
                     {
+                        // Turning in place: the viewer's own turn controls (it sets them while the avatar's pelvis lags the direction it faces), standing on the ground. Both set cancel out.
+                        bool turnLeft = (m_AgentControlFlags & (uint)AgentManager.ControlFlags.AGENT_CONTROL_TURN_LEFT) != 0;
+                        bool turnRight = (m_AgentControlFlags & (uint)AgentManager.ControlFlags.AGENT_CONTROL_TURN_RIGHT) != 0;
+                        if (turnLeft != turnRight)
+                            return turnLeft ? "TURNLEFT" : "TURNRIGHT";
                         return "STAND";
                     }
 
@@ -3605,6 +3679,10 @@ namespace Halcyon.Region.Framework.Scenes
                         // Try to recognize that by not falling from STAND until you move.
                         return m_movementAnimation;
                     }
+                    else if (m_movementAnimation == "TURNLEFT" || m_movementAnimation == "TURNRIGHT")
+                    {
+                        return "STAND";   // a turn is a stand: the same unsure ground
+                    }
                     else
                     {
                         //Record the time we enter this state so we know whether to "land" or not
@@ -3625,6 +3703,51 @@ namespace Halcyon.Region.Framework.Scenes
             if ((m_movementflag & ((uint)AgentManager.ControlFlags.AGENT_CONTROL_AT_POS | (uint)AgentManager.ControlFlags.AGENT_CONTROL_AT_NEG)) != 0)
                 return (m_setAlwaysRun || !m_useFlySlow) ? "FLY" : "FLYSLOW";
             return (m_movementflag & (uint)AgentManager.ControlFlags.AGENT_CONTROL_UP_POS) != 0 ? "HOVER_UP" : "HOVER_DOWN";
+        }
+
+        /// <summary>
+        /// How long Taking Off is played when the fly control is switched on with the avatar on the ground, in seconds. Halcyon's own: Second Life publishes no timing for the state (the wiki's table names it and gives
+        /// hover_up as its animation, no more), so it is the time of the lift-off the launch gives, the same short hover_up the viewer plays, then the flight's own state.
+        /// </summary>
+        internal const float TAKEOFF_HOLD = 0.5f;
+
+        /// <summary>When the flight was switched on from the ground, the animation clock's time until which the avatar is taking off (0: it was not).</summary>
+        private long m_takeoffUntil;
+
+        /// <summary>
+        /// The share of the avatar's walking speed under which a walk key held on the ground makes no headway: the avatar is stuck (an edge, a wall, another avatar). Halcyon's own, with <see cref="STRIDE_WAIT"/>: Second Life's
+        /// wiki gives Striding "when the avatar is stuck on the edge of an object or on top of another avatar" and no number. A quarter is under what the walk's own ramp-up passes through in its first 0.15 s.
+        /// </summary>
+        internal const float STRIDE_SPEED_SHARE = 0.25f;
+
+        /// <summary>How long the avatar stays under <see cref="STRIDE_SPEED_SHARE"/> with a walk key held before it is Striding, in seconds: longer than the walk's ramp-up from a standstill takes to pass that speed. Halcyon's own.</summary>
+        internal const float STRIDE_WAIT = 0.5f;
+
+        /// <summary>The animation clock's time at which the avatar began to be stuck while a walk key was held (0: it is not).</summary>
+        private long m_strideSince;
+
+        /// <summary>
+        /// Reads, once for each movement update, whether the avatar is stuck: a key to walk (forward, back or either side, no crouch) held, no flight, no seat, on the ground, and a horizontal speed under
+        /// <see cref="STRIDE_SPEED_SHARE"/> of the walking speed. <see cref="GetMovementAnimation"/> reads the time it began.
+        /// </summary>
+        private void TrackStride()
+        {
+            JoltCharacter pa = PhysicsActor;
+            const uint walkKeys = (uint)(AgentManager.ControlFlags.AGENT_CONTROL_AT_POS | AgentManager.ControlFlags.AGENT_CONTROL_AT_NEG | AgentManager.ControlFlags.AGENT_CONTROL_LEFT_POS | AgentManager.ControlFlags.AGENT_CONTROL_LEFT_NEG);
+            if (pa == null || (m_movementflag & walkKeys) == 0 || (m_movementflag & (uint)AgentManager.ControlFlags.AGENT_CONTROL_UP_NEG) != 0
+                || pa.Flying || !pa.CollidingGround || m_posInfo.Parent != null || m_sittingGround)
+            {
+                m_strideSince = 0;
+                return;
+            }
+
+            Vector3 velocity = pa.Velocity;
+            float speed = (float)Math.Sqrt(velocity.X * velocity.X + velocity.Y * velocity.Y);
+            float walking = AvatarBody.WalkSpeed(AvatarHipHeight, JoltCharacter.GravityMagnitude) * m_speedModifier;
+            if (speed >= STRIDE_SPEED_SHARE * walking)
+                m_strideSince = 0;
+            else if (m_strideSince == 0)
+                m_strideSince = AnimationClock();
         }
 
         /// <summary>How long LAND is held after a short fall, in seconds (Second Life: about 0.45 s, card 39: 0.44 to 0.49 s over 30 drops from 0.5 to 6 m).</summary>
@@ -3690,6 +3813,33 @@ namespace Halcyon.Region.Framework.Scenes
         }
 
         /// <summary>
+        /// Ends the states that last for a time without a key or a collision to end them, once a frame (from <see cref="Update"/>): <see cref="UpdateMovementAnimations"/> runs only on a change of the movement
+        /// keys, on a collision, on an auto-walk and for a bot, so a hold that runs out in the air (Taking Off: the avatar lifts off the ground it collided with, and the flags stay the same for as long as it hovers) or
+        /// a wait that is over (Striding: <see cref="STRIDE_WAIT"/>, and the end of a stride when the avatar is free again) would otherwise last until the next one. The timed holds of the landing animations
+        /// (m_animPersistUntil) are not here: they end where they always have, with the avatar's next collision or key.
+        /// </summary>
+        private void UpdateTimedMovementAnimations()
+        {
+            long now = AnimationClock();
+            bool due = false;
+
+            long takeoff = m_takeoffUntil;
+            if (takeoff != 0 && now >= takeoff)
+            {
+                // the compare keeps a take-off a viewer's thread began since the read (HandleAgentUpdate sets it)
+                if (Interlocked.CompareExchange(ref m_takeoffUntil, 0, takeoff) == takeoff)
+                    due = true;
+            }
+
+            long stuck = m_strideSince;
+            if (stuck != 0 && (now - stuck >= (long)(STRIDE_WAIT * TimeSpan.TicksPerSecond) || m_movementAnimation == "STRIDE"))
+                due = true;   // the wait is over (or a stride is on and may be over): UpdateMovementAnimations tracks the stride again and says which
+
+            if (due)
+                UpdateMovementAnimations();
+        }
+
+        /// <summary>
         /// Update the movement animation of this avatar according to its current state
         /// </summary>
         public void UpdateMovementAnimations()
@@ -3697,6 +3847,7 @@ namespace Halcyon.Region.Framework.Scenes
             if (IsInTransit)
                 return;
 
+            TrackStride();
             string movementAnimation;
             JoltCharacter arrived = PhysicsActor;
             if (arrived != null && arrived.TakeClimbArrival())
@@ -4047,6 +4198,7 @@ namespace Halcyon.Region.Framework.Scenes
 
             if ((!IsChildAgent) && !(IsInTransit))
             {
+                UpdateTimedMovementAnimations();
                 UpdateAutoWalk();
 
                 if (m_movementflag != 0) // scripted movement (?)

@@ -91,6 +91,9 @@ namespace Halcyon.Framework
 
     public delegate void StopAnim(IClientAPI remoteClient, UUID animID);
 
+    /// <summary>A viewer takes back the script permissions its avatar gave (the RevokePermissions message): <paramref name="target"/> is an object's id, or the region's id for every object in the region.</summary>
+    public delegate void RevokePermissions(IClientAPI remoteClient, UUID target, uint permissions);
+
     public delegate void LinkObjects(IClientAPI remoteClient, uint parent, List<uint> children);
 
     public delegate void DelinkObjects(IClientAPI remoteclient, List<uint> primIds);
@@ -646,6 +649,7 @@ namespace Halcyon.Framework
         event ObjectDrop OnObjectDrop;
         event StartAnim OnStartAnim;
         event StopAnim OnStopAnim;
+        event RevokePermissions OnRevokePermissions;
         event LinkObjects OnLinkObjects;
         event DelinkObjects OnDelinkObjects;
         event RequestMapBlocks OnRequestMapBlocks;
