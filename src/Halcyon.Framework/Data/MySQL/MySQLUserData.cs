@@ -876,8 +876,8 @@ namespace Halcyon.Data.MySQL
             parameters["?logoutTime"] = agentdata.LogoutTime.ToString();
             parameters["?currentRegion"] = agentdata.Region.ToString();
             parameters["?currentHandle"] = agentdata.Handle.ToString();
-            parameters["?currentPos"] = "<" + (agentdata.Position.X).ToString().Replace(",", ".") + "," + (agentdata.Position.Y).ToString().Replace(",", ".") + "," + (agentdata.Position.Z).ToString().Replace(",", ".") + ">";
-            parameters["?currentLookAt"] = "<" + (agentdata.LookAt.X).ToString().Replace(",", ".") + "," + (agentdata.LookAt.Y).ToString().Replace(",", ".") + "," + (agentdata.LookAt.Z).ToString().Replace(",", ".") + ">";
+            parameters["?currentPos"] = VectorText(agentdata.Position);
+            parameters["?currentLookAt"] = VectorText(agentdata.LookAt);
 
             bool returnval = false;
 
@@ -904,30 +904,76 @@ namespace Halcyon.Data.MySQL
         /// </summary>
         internal const string EndAgentSessionSql = "UPDATE agents SET agentOnline = 0, logoutTime = ?logoutTime WHERE UUID = ?uuid AND sessionID = ?sessionID";
 
+        /// <summary>
+        /// <see cref="EndAgentSessionSql"/> that also sets where the agent was: the handle, and the region, position and look-at that the place has. The same one statement with the same condition; every
+        /// fragment is a constant and every value a parameter.
+        /// </summary>
+        internal static string EndAgentSessionSqlAt(AgentLogoffPlace place)
+        {
+            if (place == null)
+                return EndAgentSessionSql;
+
+            StringBuilder sql = new StringBuilder("UPDATE agents SET agentOnline = 0, logoutTime = ?logoutTime, currentHandle = ?currentHandle");
+            if (place.Region != UUID.Zero)
+                sql.Append(", currentRegion = ?currentRegion");
+            if (place.Position.HasValue)
+                sql.Append(", currentPos = ?currentPos");
+            if (place.LookAt.HasValue)
+                sql.Append(", currentLookAt = ?currentLookAt");
+            sql.Append(" WHERE UUID = ?uuid AND sessionID = ?sessionID");
+            return sql.ToString();
+        }
+
+        /// <summary>The text a vector has in the <c>currentPos</c> and <c>currentLookAt</c> columns.</summary>
+        private static string VectorText(Vector3 v)
+        {
+            return "<" + (v.X).ToString().Replace(",", ".") + "," + (v.Y).ToString().Replace(",", ".") + "," + (v.Z).ToString().Replace(",", ".") + ">";
+        }
+
         public override bool EndAgentSession(UUID uuid, UUID session, int logoutTime)
+        {
+            return EndAgentSession(uuid, session, logoutTime, null);
+        }
+
+        public override bool EndAgentSession(UUID uuid, UUID session, int logoutTime, AgentLogoffPlace place)
         {
             Dictionary<string, object> param = new Dictionary<string, object>();
             param["?uuid"] = uuid.ToString();
             param["?sessionID"] = session.ToString();
             param["?logoutTime"] = logoutTime;
+            if (place != null)
+            {
+                param["?currentHandle"] = place.Handle.ToString();
+                if (place.Region != UUID.Zero)
+                    param["?currentRegion"] = place.Region.ToString();
+                if (place.Position.HasValue)
+                    param["?currentPos"] = VectorText(place.Position.Value);
+                if (place.LookAt.HasValue)
+                    param["?currentLookAt"] = VectorText(place.LookAt.Value);
+            }
 
             bool matched;
             using (ISimpleDB conn = _connFactory.GetConnection())
             {
-                matched = conn.QueryNoResults(EndAgentSessionSql, param) > 0;
+                matched = conn.QueryNoResults(EndAgentSessionSqlAt(place), param) > 0;
             }
 
             if (matched)
             {
-                // the login history gets the session's end, as AddNewUserAgent of an offline agent wrote it; best effort, as there
+                // the login history gets the session's end (and the region it ended in), as AddNewUserAgent of an offline agent wrote it; best effort, as there
                 try
                 {
+                    bool region = place != null && place.Region != UUID.Zero;
                     Dictionary<string, object> history = new Dictionary<string, object>();
                     history["?sessionId"] = session;
                     history["?logoutTime"] = DateTime.Now;
+                    if (region)
+                        history["?lastRegion"] = place.Region;
                     using (ISimpleDB conn = _connFactory.GetConnection())
                     {
-                        conn.QueryNoResults("UPDATE LoginHistory SET logout_time = ?logoutTime WHERE session_id = ?sessionId", history);
+                        conn.QueryNoResults(region
+                            ? "UPDATE LoginHistory SET last_region = ?lastRegion, logout_time = ?logoutTime WHERE session_id = ?sessionId"
+                            : "UPDATE LoginHistory SET logout_time = ?logoutTime WHERE session_id = ?sessionId", history);
                     }
                 }
                 catch (Exception e)

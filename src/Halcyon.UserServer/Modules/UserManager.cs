@@ -773,11 +773,23 @@ namespace Halcyon.Grid.UserServer.Modules
                         (float)Convert.ToDouble((string)requestData["lookat_y"]),
                         (float)Convert.ToDouble((string)requestData["lookat_z"]));
 
-                    handlerLogOffUser = OnLogOffUser;
-                    if (handlerLogOffUser != null)
-                        handlerLogOffUser(userUUID);
+                    // session_id is optional (a 10.1 region sends it, a 10.0.x region does not): the session that ends is that one, or the one the log-off reads. A session_id that is no id is no session
+                    // either, and then nothing is ended: taking it for "none" would end whatever session the row has now, which is what naming a session is there to prevent.
+                    UUID session = UUID.Zero;
+                    if (requestData.Contains("session_id") && !UUID.TryParse(Convert.ToString(requestData["session_id"]), out session))
+                    {
+                        m_log.Warn("[LOGOUT]: logout_of_simulator named a session that is not an id: nothing was ended");
+                        return response;
+                    }
 
-                    m_userDataBaseService.LogOffUser(userUUID, RegionID, regionhandle, position, lookat);
+                    // the messaging servers are told the agent left unless the log-off found the session was not the agent's current one (a newer login has replaced it: the agent is online)
+                    UserProfileManager.LogoffOutcome outcome = m_userDataBaseService.LogOffSession(userUUID, session, RegionID, regionhandle, position, lookat);
+                    if (outcome != UserProfileManager.LogoffOutcome.NotCurrent)
+                    {
+                        handlerLogOffUser = OnLogOffUser;
+                        if (handlerLogOffUser != null)
+                            handlerLogOffUser(userUUID);
+                    }
                 }
                 catch (FormatException)
                 {
@@ -820,16 +832,27 @@ namespace Halcyon.Grid.UserServer.Modules
                     UserAgentData userAgent = userProfile.CurrentAgent;
                     if (userAgent != null && userAgent.AgentOnline)
                     {
-                        userAgent.AgentOnline = false;
-                        userAgent.LogoutTime = Util.UnixTimeSinceEpoch();
-                        if (regionID != UUID.Zero)
+                        // one conditional statement for the session just read, never the whole row: a login that committed since the read is not overwritten, and then nobody is told the agent left
+                        int logoutTime = Util.UnixTimeSinceEpoch();
+                        AgentLogoffPlace place = new AgentLogoffPlace { Region = regionID, Handle = regionHandle };   // an agent_leaving carries no position: the stored one stays
+                        bool ended;
+                        try
                         {
-                            userAgent.Region = regionID;
+                            ended = m_userDataBaseService.EndAgentSession(agentID, userAgent.SessionID, logoutTime, place);
                         }
-                        userAgent.Handle = regionHandle;
-                        userProfile.LastLogin = userAgent.LogoutTime;
+                        catch (Exception e) when (!(e is OutOfMemoryException))
+                        {
+                            m_log.ErrorFormat("[LOGOUT]: the session of {0} could not be marked offline: {1}", agentID, e.GetType().Name);
+                            return;
+                        }
+                        if (!ended)
+                        {
+                            m_log.DebugFormat("[LOGOUT]: agent_leaving: the session read for {0} is not the agent's current one: nothing written", agentID);
+                            return;
+                        }
 
-                        m_userDataBaseService.CommitAgent(ref userProfile);
+                        userProfile.LastLogin = logoutTime;
+                        m_userDataBaseService.UpdateUserProfile(userProfile, UserProfileFields.LastLogin);
 
                         handlerLogOffUser = OnLogOffUser;
                         if (handlerLogOffUser != null)

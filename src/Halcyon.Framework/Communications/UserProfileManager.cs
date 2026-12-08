@@ -1101,11 +1101,99 @@ namespace Halcyon.Framework.Communications
         /// </summary>
         public virtual bool EndAgentSession(UUID agent, UUID session, int logoutTime)
         {
-            bool matched = m_storage.EndAgentSession(agent, session, logoutTime);
+            return EndAgentSession(agent, session, logoutTime, null);
+        }
 
-            // what this copy remembered of the row is the old one now (the user server forces a read of the agent every time, but the cache is kept honest)
+        /// <summary>
+        /// <see cref="EndAgentSession(UUID, UUID, int)"/> that also writes where the agent was (<paramref name="place"/>: the region and its handle, the position and the look-at), in the same one statement; a null place writes the
+        /// offline mark and the logout time only. The agent's cached row is dropped afterwards, as what this copy remembered of the row is the old one now (the user server forces a read of the agent every time, but the cache is kept honest).
+        /// </summary>
+        public virtual bool EndAgentSession(UUID agent, UUID session, int logoutTime, AgentLogoffPlace place)
+        {
+            bool matched = m_storage.EndAgentSession(agent, session, logoutTime, place);
+
             RemoveAgentData(agent);
             return matched;
+        }
+
+        /// <summary>What a log-off of a session came to.</summary>
+        public enum LogoffOutcome
+        {
+            /// <summary>The session was the agent's current one and is marked offline.</summary>
+            Ended,
+            /// <summary>The agent has no row or no such account: nothing was written.</summary>
+            NoAgent,
+            /// <summary>The session is not the agent's current one (a newer login replaced it): nothing was written.</summary>
+            NotCurrent,
+            /// <summary>The database could not be written: logged, nothing is known to have changed.</summary>
+            Failed,
+        }
+
+        /// <summary>
+        /// Process a user log-off from a region, of <paramref name="session"/> (<see cref="UUID.Zero"/>: the region named none, a 10.0.x region, and the session of the row as it is read now ends).
+        /// Of the agent's row the log-off writes the offline mark, the logout time and where the agent was, in one conditional statement that matches the session (<see cref="EndAgentSession(UUID, UUID, int, AgentLogoffPlace)"/>):
+        /// a login that committed a new session since the read, or since the session ended, is not touched, and then nothing at all is written (not the account's last log-in time either). Never throws for a database that
+        /// could not be written: it is logged and <see cref="LogoffOutcome.Failed"/>.
+        /// </summary>
+        public virtual LogoffOutcome LogOffSession(UUID uuid, UUID session, UUID regionid, ulong regionhandle, Vector3 position, Vector3 lookat)
+        {
+            Halcyon.Framework.Communications.Services.LoginMetrics.Logout();
+
+            UserProfileData userProfile = GetUserProfile(uuid, true);
+            if (userProfile == null)
+            {
+                m_log.Warn("[LOGOUT]: Unknown User logged out");
+                return LogoffOutcome.NoAgent;
+            }
+
+            UserAgentData userAgent = userProfile.CurrentAgent;
+            if (userAgent == null)
+            {
+                // If currentagent is null, we can't reference it here or the UserServer crashes!
+                m_log.Warn("[LOGOUT]: didn't save logout position: " + uuid.ToString());
+                return LogoffOutcome.NoAgent;
+            }
+
+            // the session the region named, or the one just read: either way the statement below ends that session and no other
+            UUID ending = session != UUID.Zero ? session : userAgent.SessionID;
+            m_log.WarnFormat("[LOGOFF]: User {0} at {1} {2} was at {3} {4}", userAgent.ProfileID, Util.RegionHandleToLocationString(userAgent.Handle), userAgent.Position, regionhandle, position);
+
+            int logoutTime = Util.UnixTimeSinceEpoch();
+            AgentLogoffPlace place = new AgentLogoffPlace { Region = regionid, Handle = regionhandle, Position = position, LookAt = lookat };
+            bool matched;
+            try
+            {
+                matched = EndAgentSession(uuid, ending, logoutTime, place);
+            }
+            catch (Exception e) when (!(e is OutOfMemoryException))
+            {
+                m_log.ErrorFormat("[LOGOFF]: the session of {0} could not be marked offline: {1}", uuid, e.GetType().Name);
+                return LogoffOutcome.Failed;
+            }
+
+            if (!matched)
+            {
+                m_log.DebugFormat("[LOGOFF]: the session ended for {0} is not the agent's current one: nothing written", uuid);
+                return LogoffOutcome.NotCurrent;
+            }
+
+            // of the account's row a log-off changes only the last log-in time
+            userProfile.LastLogin = logoutTime;
+            UpdateUserProfile(userProfile, UserProfileFields.LastLogin);
+            return LogoffOutcome.Ended;
+        }
+
+        /// <summary>
+        /// Process a user logoff from a region that names no session (a 10.0.x region): the session of the row as it is read now ends (<see cref="LogOffSession"/>).
+        /// </summary>
+        /// <param name="uuid"></param>
+        /// <param name="regionid"></param>
+        /// <param name="regionhandle"></param>
+        /// <param name="position"></param>
+        /// <param name="lookat"></param>
+        public virtual void LogOffUser(UUID uuid, UUID regionid, ulong regionhandle, Vector3 position, Vector3 lookat)
+        {
+            LogOffSession(uuid, UUID.Zero, regionid, regionhandle, position, lookat);
         }
 
         /// <summary>
@@ -1127,51 +1215,10 @@ namespace Halcyon.Framework.Communications
             return ret;
         }
 
-        /// <summary>
-        /// Process a user logoff from a region.
-        /// </summary>
-        /// <param name="uuid"></param>
-        /// <param name="regionid"></param>
-        /// <param name="regionhandle"></param>
-        /// <param name="position"></param>
-        /// <param name="lookat"></param>
-        public virtual void LogOffUser(UUID uuid, UUID regionid, ulong regionhandle, Vector3 position, Vector3 lookat)
+        /// <summary>Process a user log-off from a region that says which session it is (<c>session_id</c> of <c>logout_of_simulator</c>); <see cref="UUID.Zero"/> is a region that does not.</summary>
+        public virtual void LogOffUser(UUID uuid, UUID regionid, ulong regionhandle, Vector3 position, Vector3 lookat, UUID session)
         {
-            Halcyon.Framework.Communications.Services.LoginMetrics.Logout();
-
-            UserProfileData userProfile = GetUserProfile(uuid, true);
-
-            if (userProfile != null)
-            {
-                UserAgentData userAgent = userProfile.CurrentAgent;
-                if (userAgent != null)
-                {
-                    userAgent.AgentOnline = false;
-                    userAgent.LogoutTime = Util.UnixTimeSinceEpoch();
-                    //userAgent.sessionID = UUID.Zero;
-                    if (regionid != UUID.Zero)
-                    {
-                        userAgent.Region = regionid;
-                    }
-                    m_log.WarnFormat("[LOGOFF]: User {0} at {1} {2} was at {3} {4}", userAgent.ProfileID, Util.RegionHandleToLocationString(userAgent.Handle), userAgent.Position, regionhandle, position);
-                    userAgent.Handle = regionhandle;
-                    userAgent.Position = position;
-                    userAgent.LookAt = lookat;
-                    //userProfile.CurrentAgent = userAgent;
-                    userProfile.LastLogin = userAgent.LogoutTime;
-
-                    CommitAgent(ref userProfile);
-                }
-                else
-                {
-                    // If currentagent is null, we can't reference it here or the UserServer crashes!
-                    m_log.Warn("[LOGOUT]: didn't save logout position: " + uuid.ToString());
-                }
-            }
-            else
-            {
-                m_log.Warn("[LOGOUT]: Unknown User logged out");
-            }
+            LogOffSession(uuid, session, regionid, regionhandle, position, lookat);
         }
 
         public void LogOffUser(UUID uuid, UUID regionid, ulong regionhandle, float posx, float posy, float posz)

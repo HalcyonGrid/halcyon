@@ -141,10 +141,16 @@ namespace Halcyon.Framework.Communications
         /// <summary>Marks the session offline where it is still the agent's current one (<see cref="IUserDataPlugin.EndAgentSession"/>).</summary>
         public bool EndAgentSession(UUID agent, UUID session, int logoutTime)
         {
+            return EndAgentSession(agent, session, logoutTime, null);
+        }
+
+        /// <summary>Marks the session offline where it is still the agent's current one and writes where the agent was (<see cref="IUserDataPlugin.EndAgentSession(UUID, UUID, int, AgentLogoffPlace)"/>).</summary>
+        public bool EndAgentSession(UUID agent, UUID session, int logoutTime, AgentLogoffPlace place)
+        {
             bool matched = false;
             foreach (IUserDataPlugin plugin in m_plugins)
             {
-                if (plugin.EndAgentSession(agent, session, logoutTime))
+                if (plugin.EndAgentSession(agent, session, logoutTime, place))
                     matched = true;
             }
 

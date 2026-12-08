@@ -39,6 +39,7 @@ namespace Halcyon.Data
         public abstract UserAgentData GetAgentByUUID(UUID user);
         public abstract UserAgentData ReadAgentByUUID(UUID user);
         public abstract bool EndAgentSession(UUID user, UUID session, int logoutTime);
+        public abstract bool EndAgentSession(UUID user, UUID session, int logoutTime, AgentLogoffPlace place);
         public abstract UserAgentData GetAgentByName(string name);
         public abstract UserAgentData GetAgentByName(string fname, string lname);
         public UserProfileData GetUserByUri(Uri uri) { return null; }        

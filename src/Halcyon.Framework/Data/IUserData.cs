@@ -90,6 +90,12 @@ namespace Halcyon.Data
         bool EndAgentSession(UUID user, UUID session, int logoutTime);
 
         /// <summary>
+        /// <see cref="EndAgentSession(UUID, UUID, int)"/> that also writes where the agent was (<paramref name="place"/>: the region and its handle, the position and the look-at) and the login history's last region, in the
+        /// same one statement, so a log-off from a region writes its columns and nothing else of the row. A null <paramref name="place"/> writes the offline mark and the logout time only.
+        /// </summary>
+        bool EndAgentSession(UUID user, UUID session, int logoutTime, AgentLogoffPlace place);
+
+        /// <summary>
         /// Returns the current session agent for a user searching by username
         /// </summary>
         /// <param name="name">The users account name</param>

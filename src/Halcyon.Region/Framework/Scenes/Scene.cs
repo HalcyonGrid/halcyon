@@ -4097,7 +4097,7 @@ namespace Halcyon.Region.Framework.Scenes
                 {
                     if (RemovalLogsOff(avatar))
                     {
-                        m_sceneGridService.LogOffUser(agentID, RegionInfo.RegionID, RegionInfo.RegionHandle, avatar.AbsolutePosition, avatar.Lookat);
+                        m_sceneGridService.LogOffUser(agentID, RegionInfo.RegionID, RegionInfo.RegionHandle, avatar.AbsolutePosition, avatar.Lookat, SessionToLogOff(avatar));
                     }
                     CommsManager.UserService.UnmakeLocalUser(agentID);
                 }
@@ -6666,11 +6666,18 @@ namespace Halcyon.Region.Framework.Scenes
 
         /// <summary>
         /// Whether removing this presence ends its session at the user server (<c>logout_of_simulator</c>): a root with its viewer. Not a held avatar, whose session ends through ADR 0048 point 6, nor a child or a
-        /// bot. <c>logout_of_simulator</c> has no session check, so a held avatar's removal calling it would mark a newer session offline.
+        /// bot. A held avatar's session ends through ADR 0048 point 6 (its stand-in client has no session of a viewer to name), and its removal calling <c>logout_of_simulator</c> would end the session of whoever is logged in now.
         /// </summary>
         internal static bool RemovalLogsOff(ScenePresence avatar)
         {
             return avatar != null && !avatar.IsBot && !avatar.IsChildAgent && !avatar.IsHeld;
+        }
+
+        /// <summary>The session <c>logout_of_simulator</c> names for this presence's removal: the one of the viewer it is removed with; zero when there is none (the user server then ends the session it reads).</summary>
+        internal static UUID SessionToLogOff(ScenePresence avatar)
+        {
+            IClientAPI viewer = avatar == null ? null : avatar.ControllingClient;
+            return viewer == null ? UUID.Zero : viewer.SessionId;
         }
 
         public override bool TryGetClient(UUID avatarID, out IClientAPI client)

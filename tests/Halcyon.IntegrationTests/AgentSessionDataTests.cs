@@ -66,6 +66,23 @@ namespace Halcyon.IntegrationTests
             }
         }
 
+        private static (Guid? LastRegion, DateTime? Logout) HistoryOf(UUID session)
+        {
+            using (MySqlConnection connection = new MySqlConnection(HalcyonDatabase.CoreConnectionString))
+            {
+                connection.Open();
+                using (MySqlCommand command = new MySqlCommand("SELECT last_region, logout_time FROM LoginHistory WHERE session_id = @s", connection))
+                {
+                    command.Parameters.AddWithValue("@s", session.ToString());
+                    using (MySqlDataReader reader = command.ExecuteReader())
+                    {
+                        Assert.That(reader.Read(), Is.True, "the session has a login history row");
+                        return (reader.IsDBNull(0) ? (Guid?)null : reader.GetGuid(0), reader.IsDBNull(1) ? (DateTime?)null : reader.GetDateTime(1));
+                    }
+                }
+            }
+        }
+
         [Test]
         public void ARowThatExistsIsReadAndAMissingOneIsNullNotAnError()
         {
@@ -143,6 +160,81 @@ namespace Halcyon.IntegrationTests
             Assert.That(m_users.EndAgentSession(row.ProfileID, row.SessionID, 1700000123), Is.True);
 
             Assert.That(m_users.EndAgentSession(row.ProfileID, row.SessionID, 1700000123), Is.True, "a row that matched and had nothing to change is a match, not 'stale'");
+        }
+
+        // ---- the log-off from a region: the same statement, with where the agent was ----
+
+        [Test]
+        public void ALogOffWritesWhereTheAgentWasInTheSameStatementAndNothingElseOfTheRowChanges()
+        {
+            UserAgentData row = NewSession(UUID.Random());
+            UUID region = UUID.Random();
+            AgentLogoffPlace place = new AgentLogoffPlace { Region = region, Handle = 1099511629056000UL, Position = new Vector3(1.5f, -2.25f, 30.125f), LookAt = new Vector3(0f, -1f, 0.5f) };
+
+            Assert.That(m_users.EndAgentSession(row.ProfileID, row.SessionID, 1700000200, place), Is.True);
+
+            UserAgentData read = m_users.ReadAgentByUUID(row.ProfileID);
+            Assert.That(read.AgentOnline, Is.False);
+            Assert.That(read.LogoutTime, Is.EqualTo(1700000200));
+            Assert.That(read.Region, Is.EqualTo(region));
+            Assert.That(read.Handle, Is.EqualTo(1099511629056000UL));
+            Assert.That(read.Position, Is.EqualTo(new Vector3(1.5f, -2.25f, 30.125f)));
+            Assert.That(read.LookAt, Is.EqualTo(new Vector3(0f, -1f, 0.5f)));
+            Assert.That(read.SessionID, Is.EqualTo(row.SessionID));
+            Assert.That(read.SecureSessionID, Is.EqualTo(row.SecureSessionID));
+            Assert.That(read.AgentIP, Is.EqualTo("10.1.2.3"));
+            Assert.That(read.AgentPort, Is.EqualTo(9000u));
+            Assert.That(read.LoginTime, Is.EqualTo(1700000000));
+            (Guid? lastRegion, DateTime? logout) = HistoryOf(row.SessionID);
+            Assert.That(lastRegion, Is.EqualTo(region.Guid), "the login history's last region is where the agent was");
+            Assert.That(logout, Is.Not.Null);
+        }
+
+        [Test]
+        public void APlaceWithNoRegionIdOrPositionKeepsTheStoredColumns()
+        {
+            UserAgentData row = NewSession(UUID.Random());
+            AgentLogoffPlace place = new AgentLogoffPlace { Region = UUID.Zero, Handle = 1099511629056000UL };
+
+            Assert.That(m_users.EndAgentSession(row.ProfileID, row.SessionID, 1700000200, place), Is.True);
+
+            UserAgentData read = m_users.ReadAgentByUUID(row.ProfileID);
+            Assert.That(read.AgentOnline, Is.False);
+            Assert.That(read.Region, Is.EqualTo(row.Region), "a region that did not say its id leaves the stored one");
+            Assert.That(read.Handle, Is.EqualTo(1099511629056000UL));
+            Assert.That(read.Position, Is.EqualTo(row.Position));
+            Assert.That(read.LookAt, Is.EqualTo(row.LookAt));
+            Assert.That(HistoryOf(row.SessionID).LastRegion, Is.EqualTo(row.Region.Guid));
+        }
+
+        [Test]
+        public void ALogOffOfAnOldSessionWithAPlaceChangesNothingOfTheNewSessionsRow()
+        {
+            UUID agent = UUID.Random();
+            UserAgentData old = NewSession(agent);
+            UserAgentData newer = NewSession(agent);
+            AgentLogoffPlace place = new AgentLogoffPlace { Region = UUID.Random(), Handle = 5, Position = new Vector3(9f, 9f, 9f), LookAt = new Vector3(1f, 0f, 0f) };
+
+            Assert.That(m_users.EndAgentSession(agent, old.SessionID, 1700000200, place), Is.False);
+
+            UserAgentData read = m_users.ReadAgentByUUID(agent);
+            Assert.That(read.SessionID, Is.EqualTo(newer.SessionID));
+            Assert.That(read.AgentOnline, Is.True);
+            Assert.That(read.LogoutTime, Is.EqualTo(0));
+            Assert.That(read.Region, Is.EqualTo(newer.Region));
+            Assert.That(read.Handle, Is.EqualTo(newer.Handle));
+            Assert.That(read.Position, Is.EqualTo(newer.Position));
+        }
+
+        [Test]
+        public void AStatementWithAPlaceThatCannotBeRunThrows()
+        {
+            MySQLUserData broken = new MySQLUserData();
+            broken.Initialize(HalcyonDatabase.CoreConnectionString);
+            typeof(MySQLUserData).GetField("_connFactory", BindingFlags.Instance | BindingFlags.NonPublic)
+                .SetValue(broken, new ConnectionFactory("MySQL", "Server=127.0.0.1;Port=1;Database=none;User ID=none;Password=none;Connection Timeout=2;"));
+
+            Assert.That(() => broken.EndAgentSession(UUID.Random(), UUID.Random(), 1700000100, new AgentLogoffPlace { Handle = 1 }), Throws.Exception);
         }
     }
 }

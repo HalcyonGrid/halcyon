@@ -154,6 +154,25 @@ namespace Halcyon.Framework.Communications.Services
         {
         }
 
+        /// <summary>
+        /// A login finds the account marked online: the session it read is marked offline before the new one is made, by one conditional statement that matches that session and writes no other column. A login that
+        /// has committed a newer session since the read, or a log-off that has ended this one, is not undone by a whole row written back, and then there is nothing to mark. A statement that could not be run
+        /// is logged and the login goes on (it commits the new session next).
+        /// </summary>
+        internal void EndFormerSession(UserProfileData userProfile)
+        {
+            UserAgentData former = userProfile.CurrentAgent;
+            try
+            {
+                if (!m_userManager.EndAgentSession(userProfile.ID, former.SessionID, Util.UnixTimeSinceEpoch()))
+                    m_log.DebugFormat("[LOGIN END]: the former session of {0} was no longer the current one: nothing to mark offline", userProfile.ID);
+            }
+            catch (Exception e) when (!(e is OutOfMemoryException))
+            {
+                m_log.ErrorFormat("[LOGIN END]: the former session of {0} could not be marked offline: {1}", userProfile.ID, e.GetType().Name);
+            }
+        }
+
         public void DumpRegionsList(List<string> theList, string desc)
         {
                 m_log.Info(desc + ":");
@@ -439,10 +458,7 @@ namespace Halcyon.Framework.Communications.Services
                         //      If agentOnline could not turn from true back to false normally
                         //      because of some problem, for instance, the crashment of server or client,
                         //      the user cannot log in any longer.
-                        userProfile.CurrentAgent.AgentOnline = false;
-                        userProfile.CurrentAgent.LogoutTime = Util.UnixTimeSinceEpoch();
-
-                        m_userManager.CommitAgent(ref userProfile);
+                        EndFormerSession(userProfile);
 
                         // try to tell the region that their user is dead.
                         LogOffUser(userProfile, " XMLRPC You were logged off because you logged in from another location");

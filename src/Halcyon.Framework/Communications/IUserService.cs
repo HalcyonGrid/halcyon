@@ -138,6 +138,12 @@ namespace Halcyon.Framework.Communications
         void LogOffUser(UUID uuid, UUID regionid, ulong regionhandle, Vector3 position, Vector3 lookat);
 
         /// <summary>
+        /// Logs off a user on the user server, naming the session that ends (<c>session_id</c> of <c>logout_of_simulator</c>): the user server marks that session offline only while it is still the agent's current one.
+        /// <see cref="UUID.Zero"/> says no session (the user server then uses the session it reads).
+        /// </summary>
+        void LogOffUser(UUID uuid, UUID regionid, ulong regionhandle, Vector3 position, Vector3 lookat, UUID session);
+
+        /// <summary>
         /// Logs off a user on the user server (deprecated as of 2008-08-27)
         /// </summary>
         /// <param name="userid">UUID of the user</param>

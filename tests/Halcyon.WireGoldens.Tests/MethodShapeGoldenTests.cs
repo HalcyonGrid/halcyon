@@ -34,6 +34,9 @@ namespace Halcyon.WireGoldens.Tests
             yield return Shape("login_to_simulator", S("agent_id", Agent, "session_id", Session, "region_handle", "1099511628032000", "firstname", "Test", "lastname", "Résident",
                 "circuit_code", 1234567, "caps_path", "abcdef", "first_name", "Test"), S("responsestring", "TRUE"));
             yield return Shape("logout_of_simulator", S("avatar_uuid", Agent, "region_handle", "1099511628032000", "region_uuid", Region, "position_x", "128", "position_y", "128", "position_z", "21.5"), S());
+            // what a 10.1 region sends (the real member names; session_id is the optional addition): a 10.0.x user server ignores the member it does not know, a 10.1 one ends that session only
+            yield return Shape("logout_of_simulator-with-session", S("avatar_uuid", Agent, "region_uuid", Region, "region_handle", "1099511628032000", "region_pos_x", "128", "region_pos_y", "128", "region_pos_z", "21.5",
+                "lookat_x", "0", "lookat_y", "1", "lookat_z", "0", "session_id", Session), S());
             yield return Shape("get_presence_info_bulk", S("uuids", A(Agent, Friend)), S("lookup_status", true, "presence", A(S("uuid", Agent, "online", true, "region_handle", "1099511628032000"))));
             yield return Shape("process_region_shutdown", S("region_handle", "1099511628032000", "region_uuid", Region), S("responsestring", "TRUE"));
             yield return Shape("region_startup", S("RegionUUID", Region, "RegionHandle", "1099511628032000", "sim_ip", "10.0.0.1", "http_port", "9000", "region_name", "Café & <Co>"), S("responsestring", "TRUE"));

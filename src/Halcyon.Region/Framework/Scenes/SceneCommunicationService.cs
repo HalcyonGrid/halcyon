@@ -320,6 +320,11 @@ namespace Halcyon.Region.Framework.Scenes
             m_commsProvider.LogOffUser(userid, regionid, regionhandle, position, lookat);
         }
 
+        public void LogOffUser(UUID userid, UUID regionid, ulong regionhandle, Vector3 position, Vector3 lookat, UUID session)
+        {
+            m_commsProvider.LogOffUser(userid, regionid, regionhandle, position, lookat, session);
+        }
+
         // deprecated as of 2008-08-27
         public void LogOffUser(UUID userid, UUID regionid, ulong regionhandle, float posx, float posy, float posz)
         {

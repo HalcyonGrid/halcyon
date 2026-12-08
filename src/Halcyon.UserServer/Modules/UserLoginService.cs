@@ -319,12 +319,23 @@ namespace Halcyon.Grid.UserServer.Modules
                 return LogoffResult.NoAgentRecord;
 
             bool wasOnline = theUser.CurrentAgent.AgentOnline;
+            UUID session = theUser.CurrentAgent.SessionID;
             LogOffUser(theUser, message);
 
-            theUser.CurrentAgent.AgentOnline = false;
+            // The session the region was told about is the one marked offline, by one conditional statement: a login that has made a new session since the account was read keeps it. An account that was not marked online
+            // has nothing to mark (and its logout time is the time it was last logged out).
             if (wasOnline)
-                theUser.CurrentAgent.LogoutTime = Util.UnixTimeSinceEpoch();
-            CommitAgent(ref theUser);
+            {
+                try
+                {
+                    if (!m_userManager.EndAgentSession(theUser.ID, session, Util.UnixTimeSinceEpoch()))
+                        m_log.DebugFormat("[LOGOFF]: the session of {0} was no longer the current one: nothing marked offline", theUser.ID);
+                }
+                catch (Exception e) when (!(e is OutOfMemoryException))
+                {
+                    m_log.ErrorFormat("[LOGOFF]: the session of {0} could not be marked offline: {1}", theUser.ID, e.GetType().Name);
+                }
+            }
             return LogoffResult.Done;
         }
 

@@ -1,0 +1,23 @@
+method: "logout_of_simulator"
+params: 1
+Hashtable[10]
+  "avatar_uuid":
+    String "11111111-2222-4333-8444-555555555555"
+  "lookat_x":
+    String "0"
+  "lookat_y":
+    String "1"
+  "lookat_z":
+    String "0"
+  "region_handle":
+    String "1099511628032000"
+  "region_pos_x":
+    String "128"
+  "region_pos_y":
+    String "128"
+  "region_pos_z":
+    String "21.5"
+  "region_uuid":
+    String "bbbbbbbb-cccc-4ddd-8eee-ffffffffffff"
+  "session_id":
+    String "01234567-89ab-4cde-8f01-23456789abcd"
