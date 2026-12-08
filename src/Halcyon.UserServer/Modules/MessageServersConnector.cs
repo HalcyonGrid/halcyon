@@ -62,7 +62,8 @@ namespace Halcyon.Grid.UserServer.Modules
         public string lastname;
     }
 
-    public delegate void AgentLocationDelegate(UUID agentID, UUID regionID, ulong regionHandle);
+    /// <summary>An agent_location: <paramref name="sessionID"/> is the session the sending region named, or <see cref="UUID.Zero"/> when it named none (a 10.0.x region).</summary>
+    public delegate void AgentLocationDelegate(UUID agentID, UUID regionID, ulong regionHandle, UUID sessionID);
     public delegate void AgentLeavingDelegate(UUID agentID, UUID regionID, ulong regionHandle);
     public delegate void RegionStartupDelegate(UUID regionID);
     public delegate void RegionShutdownDelegate(UUID regionID);
@@ -595,10 +596,20 @@ namespace Halcyon.Grid.UserServer.Modules
             ulong regionHandle;
             if (UUID.TryParse((string)requestData["AgentID"], out agentID) && UUID.TryParse((string)requestData["RegionUUID"], out regionID) && ulong.TryParse((string)requestData["RegionHandle"], out regionHandle))
             {
-                if (OnAgentLocation != null)
-                    OnAgentLocation(agentID, regionID, regionHandle);
+                // SessionID is optional (a 10.1 region sends it, a 10.0.x region does not): the session whose location it is, or none and then the one the user server reads. A SessionID that is no id is no session
+                // either, and then nothing is written: taking it for "none" would write whatever session the row has now, which is what naming a session is there to prevent.
+                UUID session = UUID.Zero;
+                if (requestData.Contains("SessionID") && !UUID.TryParse(Convert.ToString(requestData["SessionID"]), out session))
+                {
+                    m_log.WarnFormat("[AGENT LOCATION]: the location of {0} named a session that is not an id: nothing was written", agentID);
+                }
+                else
+                {
+                    if (OnAgentLocation != null)
+                        OnAgentLocation(agentID, regionID, regionHandle, session);
 
-                result["responsestring"] = "TRUE";
+                    result["responsestring"] = "TRUE";
+                }
             }
 
             XmlRpcResponse response = new XmlRpcResponse();

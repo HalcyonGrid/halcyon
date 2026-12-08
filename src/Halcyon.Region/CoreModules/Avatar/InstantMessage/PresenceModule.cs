@@ -190,23 +190,44 @@ namespace Halcyon.Region.CoreModules.Avatar.InstantMessage
                 m_RootAgents[agentID] = scene;
             }
 
+            // the session is named at the event: by the time the pool runs the task the viewer may be gone
+            UUID session = SessionOf(scene, agentID);
             Util.FireAndForget(delegate(object obj)
             {
                 // inform messaging server that agent changed the region
-                SendLocation(agentID, scene);
+                SendLocation(agentID, scene, session);
             });
         }
 
         /// <summary>How the agent's location is sent (tests replace it); by default <c>agent_location</c> to the messaging server.</summary>
-        internal Action<UUID, Scene> LocationSender;
+        internal Action<UUID, Scene, UUID> LocationSender;
 
-        private void SendLocation(UUID agentID, Scene scene)
+        private void SendLocation(UUID agentID, Scene scene, UUID session)
         {
-            Action<UUID, Scene> sender = LocationSender;
+            Action<UUID, Scene, UUID> sender = LocationSender;
             if (sender != null)
-                sender(agentID, scene);
+                sender(agentID, scene, session);
             else
-                NotifyMessageServerOfAgentLocation(agentID, scene.RegionInfo.RegionID, scene.RegionInfo.RegionHandle);
+                NotifyMessageServerOfAgentLocation(agentID, scene.RegionInfo.RegionID, scene.RegionInfo.RegionHandle, session);
+        }
+
+        /// <summary>The session of the viewer that holds <paramref name="agentID"/> in <paramref name="scene"/>; zero when the region has no viewer for it.</summary>
+        internal static UUID SessionOf(Scene scene, UUID agentID)
+        {
+            ScenePresence presence;
+            return scene.TryGetAvatar(agentID, out presence) ? Scene.SessionToLogOff(presence) : UUID.Zero;
+        }
+
+        /// <summary>The members of <c>agent_location</c>; <c>SessionID</c> is the optional one a 10.1 region adds.</summary>
+        internal static Hashtable LocationParameters(UUID agentID, UUID region, ulong regionHandle, UUID session)
+        {
+            Hashtable xmlrpcdata = new Hashtable();
+            xmlrpcdata["AgentID"] = agentID.ToString();
+            xmlrpcdata["RegionUUID"] = region.ToString();
+            xmlrpcdata["RegionHandle"] = regionHandle.ToString();
+            if (session != UUID.Zero)
+                xmlrpcdata["SessionID"] = session.ToString();
+            return xmlrpcdata;
         }
 
         /// <summary>
@@ -218,9 +239,10 @@ namespace Halcyon.Region.CoreModules.Avatar.InstantMessage
             lock (m_RootAgents)
                 m_RootAgents[agentID] = scene;
 
+            UUID session = SessionOf(scene, agentID);
             Util.FireAndForget(delegate (object obj)
             {
-                SendLocation(agentID, scene);
+                SendLocation(agentID, scene, session);
             });
         }
 
@@ -332,12 +354,9 @@ namespace Halcyon.Region.CoreModules.Avatar.InstantMessage
             }
         }
 
-        private void NotifyMessageServerOfAgentLocation(UUID agentID, UUID region, ulong regionHandle)
+        private void NotifyMessageServerOfAgentLocation(UUID agentID, UUID region, ulong regionHandle, UUID session)
         {
-            Hashtable xmlrpcdata = new Hashtable();
-            xmlrpcdata["AgentID"] = agentID.ToString();
-            xmlrpcdata["RegionUUID"] = region.ToString();
-            xmlrpcdata["RegionHandle"] = regionHandle.ToString();
+            Hashtable xmlrpcdata = LocationParameters(agentID, region, regionHandle, session);
             List<object> SendParams = new List<object>();
             SendParams.Add(xmlrpcdata);
             try

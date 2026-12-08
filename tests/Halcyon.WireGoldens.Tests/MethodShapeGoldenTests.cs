@@ -42,6 +42,8 @@ namespace Halcyon.WireGoldens.Tests
             yield return Shape("region_startup", S("RegionUUID", Region, "RegionHandle", "1099511628032000", "sim_ip", "10.0.0.1", "http_port", "9000", "region_name", "Café & <Co>"), S("responsestring", "TRUE"));
             yield return Shape("region_shutdown", S("RegionUUID", Region, "RegionHandle", "1099511628032000"), S("responsestring", "TRUE"));
             yield return Shape("agent_location", S("agentid", Agent, "regionid", Region, "regionhandle", "1099511628032000", "currentpos", "<128, 128, 21.5>"), S("responsestring", "TRUE"));
+            // what a 10.1 region sends the messaging server, which passes it on whole (the real member names; SessionID is the optional addition): a 10.0.x messaging server and user server pass on or ignore a member they do not know
+            yield return Shape("agent_location-with-session", S("AgentID", Agent, "RegionUUID", Region, "RegionHandle", "1099511628032000", "SessionID", Session), S("responsestring", "TRUE"));
             yield return Shape("agent_leaving", S("agentid", Agent, "regionid", Region, "regionhandle", "1099511628032000"), S("responsestring", "TRUE"));
             yield return Shape("agent_held", S("agent_id", Agent, "session_id", Session, "region_handle", "1099511628032000", "time_left_ms", "18000"), S("result", "ok"));
             yield return Shape("agent_session_ended", S("agent_id", Agent, "session_id", Session, "region_handle", "1099511628032000", "message", "Your viewer did not reach the region your vehicle had gone into in time, so you were logged out. Please log in again."), S("result", "ok"));
@@ -53,6 +55,7 @@ namespace Halcyon.WireGoldens.Tests
             yield return Shape("get_grid_info", S(), S("gridname", "Test Grid", "gridnick", "test", "login", "http://login.example:8002/", "welcome", "http://example/welcome", "platform", "Halcyon"));
             yield return Shape("get_avatar_picker_avatar", S("queryid", Session, "avquery", "Tes"), S("queryid", Session, "avcount", 2, "avatars", A(S("UUID", Agent, "firstname", "Test", "lastname", "One"), S("UUID", Friend, "firstname", "Test", "lastname", "Two"))));
             yield return Shape("update_user_current_region", S("avatar_id", Agent, "region_uuid", Region, "region_handle", "1099511628032000"), S("returnString", "TRUE"));
+            yield return Shape("update_user_current_region-with-session", S("avatar_id", Agent, "region_uuid", Region, "region_handle", "1099511628032000", "session_id", Session), S("returnString", "TRUE"));
             yield return Shape("update_user_profile", S("avatar_uuid", Agent, "AboutText", "About ☃ & more", "FLAboutText", "", "ImageID", Session, "FLImageID", Session, "profileURL", "http://example/p",
                 "partner", Friend, "home_pos_x", "128", "home_pos_y", "128", "home_pos_z", "21.5", "home_look_x", "1", "home_look_y", "0", "home_look_z", "0", "home_region", "1099511628032000",
                 "home_region_id", Region, "god_level", 0, "user_flags", 0, "custom_type", ""), S("returnString", "TRUE"));

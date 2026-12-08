@@ -79,6 +79,7 @@ namespace Halcyon.Region.Communications.OGS1
         public UserAgentData ReadAgentByUUID(UUID user) { throw new NotSupportedException("a region does not read the user server's agents table"); }
         public bool EndAgentSession(UUID user, UUID session, int logoutTime) { throw new NotSupportedException("a region does not write the user server's agents table"); }
         public bool EndAgentSession(UUID user, UUID session, int logoutTime, AgentLogoffPlace place) { throw new NotSupportedException("a region does not write the user server's agents table"); }
+        public bool UpdateAgentLocation(UUID user, UUID session, UUID region, ulong regionHandle, bool markOnline) { throw new NotSupportedException("a region does not write the user server's agents table"); }
         public bool MoneyTransferRequest(UUID from, UUID to, uint amount) { return false; }
         public bool InventoryTransferRequest(UUID from, UUID to, UUID inventory) { return false; }
         public void ResetAttachments(UUID userID) {}

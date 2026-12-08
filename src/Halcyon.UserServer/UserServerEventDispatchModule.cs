@@ -88,9 +88,9 @@ namespace Halcyon.Grid.UserServer
                                                           positionY, positionZ, firstname, lastname);
         }
 
-        public void HandleAgentLocation(UUID agentID, UUID regionID, ulong regionHandle)
+        public void HandleAgentLocation(UUID agentID, UUID regionID, ulong regionHandle, UUID sessionID)
         {
-            m_userManager.HandleAgentLocation(agentID, regionID, regionHandle);
+            m_userManager.HandleAgentLocation(agentID, regionID, regionHandle, sessionID);
         }
 
         public void HandleAgentLeaving(UUID agentID, UUID regionID, ulong regionHandle)

@@ -157,6 +157,19 @@ namespace Halcyon.Framework.Communications
             return matched;
         }
 
+        /// <summary>Writes where the session's agent is where the session is still the agent's current one (<see cref="IUserDataPlugin.UpdateAgentLocation"/>).</summary>
+        public bool UpdateAgentLocation(UUID agent, UUID session, UUID region, ulong regionHandle, bool markOnline)
+        {
+            bool matched = false;
+            foreach (IUserDataPlugin plugin in m_plugins)
+            {
+                if (plugin.UpdateAgentLocation(agent, session, region, regionHandle, markOnline))
+                    matched = true;
+            }
+
+            return matched;
+        }
+
         public void LogoutUsers(UUID regionID)
         {
             m_log.DebugFormat("[PROFILE]: LogoutUsers plugin request for {0}", regionID);

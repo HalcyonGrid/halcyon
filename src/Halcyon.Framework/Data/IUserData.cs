@@ -96,6 +96,14 @@ namespace Halcyon.Data
         bool EndAgentSession(UUID user, UUID session, int logoutTime, AgentLogoffPlace place);
 
         /// <summary>
+        /// Writes where a session's agent is (<c>currentRegion</c> and <c>currentHandle</c>, and <c>agentOnline = 1</c> when <paramref name="markOnline"/>) in one statement that matches the session id as well as the
+        /// agent: <c>UPDATE agents SET ... WHERE UUID = ? AND sessionID = ?</c>. No other column is written, and a login that has made a newer session in the meantime is not touched. Throws when the statement could
+        /// not be run.
+        /// </summary>
+        /// <returns>True when a row matched (the session was the agent's current one); false when none did</returns>
+        bool UpdateAgentLocation(UUID user, UUID session, UUID region, ulong regionHandle, bool markOnline);
+
+        /// <summary>
         /// Returns the current session agent for a user searching by username
         /// </summary>
         /// <param name="name">The users account name</param>

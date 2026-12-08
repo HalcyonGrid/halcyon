@@ -985,6 +985,32 @@ namespace Halcyon.Data.MySQL
         }
 
         /// <summary>
+        /// One statement that records where a session's agent is: the region and its handle, and the online mark when asked, and only while the row is still that session's. Named columns, every fragment a constant
+        /// and every value a parameter; a login that has replaced the row in the meantime (a different <c>sessionID</c>) is not touched, and no other column is written. Rows that matched are counted, not rows
+        /// that changed (see <see cref="EndAgentSessionSql"/>).
+        /// </summary>
+        internal static string UpdateAgentLocationSql(bool markOnline)
+        {
+            return markOnline
+                ? "UPDATE agents SET currentRegion = ?currentRegion, currentHandle = ?currentHandle, agentOnline = 1 WHERE UUID = ?uuid AND sessionID = ?sessionID"
+                : "UPDATE agents SET currentRegion = ?currentRegion, currentHandle = ?currentHandle WHERE UUID = ?uuid AND sessionID = ?sessionID";
+        }
+
+        public override bool UpdateAgentLocation(UUID uuid, UUID session, UUID region, ulong regionHandle, bool markOnline)
+        {
+            Dictionary<string, object> param = new Dictionary<string, object>();
+            param["?uuid"] = uuid.ToString();
+            param["?sessionID"] = session.ToString();
+            param["?currentRegion"] = region.ToString();
+            param["?currentHandle"] = regionHandle.ToString();
+
+            using (ISimpleDB conn = _connFactory.GetConnection())
+            {
+                return conn.QueryNoResults(UpdateAgentLocationSql(markOnline), param) > 0;
+            }
+        }
+
+        /// <summary>
         /// Creates a new agent
         /// </summary>
         /// <param name="agent">The agent to create</param>

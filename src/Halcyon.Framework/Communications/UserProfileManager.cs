@@ -1116,6 +1116,19 @@ namespace Halcyon.Framework.Communications
             return matched;
         }
 
+        /// <summary>
+        /// Writes where the session's agent is (its region and the region's handle), and marks it online when <paramref name="markOnline"/>, in one conditional statement that matches the session
+        /// (<see cref="IUserDataPlugin.UpdateAgentLocation"/>): a login that committed a newer session since the caller read the row, or a late call for an old session, is not touched, and then nothing is written.
+        /// True when the session was the agent's current one. Throws when the database could not be written. The agent's cached row is dropped afterwards, as in <see cref="EndAgentSession(UUID, UUID, int, AgentLogoffPlace)"/>.
+        /// </summary>
+        public virtual bool UpdateAgentLocation(UUID agent, UUID session, UUID region, ulong regionHandle, bool markOnline)
+        {
+            bool matched = m_storage.UpdateAgentLocation(agent, session, region, regionHandle, markOnline);
+
+            RemoveAgentData(agent);
+            return matched;
+        }
+
         /// <summary>What a log-off of a session came to.</summary>
         public enum LogoffOutcome
         {

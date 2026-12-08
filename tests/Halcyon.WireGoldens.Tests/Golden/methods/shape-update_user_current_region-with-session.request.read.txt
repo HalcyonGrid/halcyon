@@ -1,0 +1,11 @@
+method: "update_user_current_region"
+params: 1
+Hashtable[4]
+  "avatar_id":
+    String "11111111-2222-4333-8444-555555555555"
+  "region_handle":
+    String "1099511628032000"
+  "region_uuid":
+    String "bbbbbbbb-cccc-4ddd-8eee-ffffffffffff"
+  "session_id":
+    String "01234567-89ab-4cde-8f01-23456789abcd"

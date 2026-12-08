@@ -366,25 +366,24 @@ namespace Halcyon.Grid.UserServer.Modules
             if (requestData.Contains("avatar_id") && requestData.Contains("region_handle") &&
                 requestData.Contains("region_uuid"))
             {
-                // ulong cregionhandle = 0;
                 UUID regionUUID;
                 UUID avatarUUID;
+                ulong regionHandle;
 
-                UUID.TryParse((string)requestData["avatar_id"], out avatarUUID);
-                UUID.TryParse((string)requestData["region_uuid"], out regionUUID);
+                UUID.TryParse(Convert.ToString(requestData["avatar_id"]), out avatarUUID);
 
-                if (avatarUUID != UUID.Zero)
+                // session_id is optional (nothing in 10.1 sends it yet, a caller that knows its session may): the session whose region it is, or none and then the one the row has now. A session_id that is no id
+                // is no session either, and then nothing is written; nor is a region that is no id or a handle that is no number.
+                UUID session = UUID.Zero;
+                bool sessionOk = !requestData.Contains("session_id") || UUID.TryParse(Convert.ToString(requestData["session_id"]), out session);
+
+                if (avatarUUID != UUID.Zero && sessionOk
+                    && UUID.TryParse(Convert.ToString(requestData["region_uuid"]), out regionUUID) && regionUUID != UUID.Zero
+                    && ulong.TryParse(Convert.ToString(requestData["region_handle"]), out regionHandle))
                 {
-                    // Force a refresh for this due to Commit below.
-                    UserProfileData userProfile = m_userDataBaseService.GetUserProfile(avatarUUID,true);
-                    userProfile.CurrentAgent.Region = regionUUID;
-                    userProfile.CurrentAgent.Handle = (ulong)Convert.ToInt64((string)requestData["region_handle"]);
-                    //userProfile.CurrentAgent.
-                    m_userDataBaseService.CommitAgent(ref userProfile);
-                    //setUserProfile(userProfile);
-
-
-                    returnstring = "TRUE";
+                    // the region and its handle only, in one conditional statement; the online mark is the login's and agent_location's, never this call's
+                    if (WriteLocation(avatarUUID, session, regionUUID, regionHandle, false, "[REGION UPDATE]"))
+                        returnstring = "TRUE";
                 }
             }
             responseData.Add("returnString", returnstring);
@@ -810,15 +809,44 @@ namespace Halcyon.Grid.UserServer.Modules
 
         public void HandleAgentLocation(UUID agentID, UUID regionID, ulong regionHandle)
         {
-            // Force a refresh for this due to Commit below.
-            UserProfileData userProfile = m_userDataBaseService.GetUserProfile(agentID, true);
-            if (userProfile != null)
+            HandleAgentLocation(agentID, regionID, regionHandle, UUID.Zero);
+        }
+
+        /// <summary>
+        /// The messaging servers' <c>agent_location</c>: the agent is online in this region. Of the agent's row it writes the region, its handle and the online mark, in one conditional statement that matches the
+        /// session (<see cref="UserProfileManager.UpdateAgentLocation"/>), never the whole row. The session is the one the region named (<paramref name="session"/>, which a 10.1 region sends), or, with none (a 10.0.x region,
+        /// <see cref="UUID.Zero"/>), the one the row has now: a login that commits a newer session after that read, or a call for a session that has been replaced, writes nothing.
+        /// </summary>
+        public void HandleAgentLocation(UUID agentID, UUID regionID, ulong regionHandle, UUID session)
+        {
+            WriteLocation(agentID, session, regionID, regionHandle, true, "[LOCATION]");
+        }
+
+        /// <summary>The one conditional write of both paths; true when the session was the agent's current one. A statement that could not be run is logged and nothing more.</summary>
+        private bool WriteLocation(UUID agentID, UUID session, UUID regionID, ulong regionHandle, bool markOnline, string tag)
+        {
+            if (session == UUID.Zero)
             {
-                userProfile.CurrentAgent.AgentOnline = true;
-                userProfile.CurrentAgent.Region = regionID;
-                userProfile.CurrentAgent.Handle = regionHandle;
-                m_userDataBaseService.CommitAgent(ref userProfile);
+                // the region named none: the session of the row as it is read now, forced past any cache
+                UserProfileData userProfile = m_userDataBaseService.GetUserProfile(agentID, true);
+                if (userProfile == null || userProfile.CurrentAgent == null)
+                    return false;
+                session = userProfile.CurrentAgent.SessionID;
             }
+
+            try
+            {
+                if (m_userDataBaseService.UpdateAgentLocation(agentID, session, regionID, regionHandle, markOnline))
+                    return true;
+            }
+            catch (Exception e) when (!(e is OutOfMemoryException))
+            {
+                m_log.ErrorFormat("{0}: the location of {1} could not be written: {2}", tag, agentID, e.GetType().Name);
+                return false;
+            }
+
+            m_log.DebugFormat("{0}: the session the location of {1} names is not the agent's current one: nothing written", tag, agentID);
+            return false;
         }
 
         public void HandleAgentLeaving(UUID agentID, UUID regionID, ulong regionHandle)
