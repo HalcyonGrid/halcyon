@@ -310,7 +310,7 @@ namespace Halcyon.IntegrationTests
 
             Assert.That(process.WaitForExit(TimeSpan.FromSeconds(90)), Is.True, process.OutputTail());
             Assert.That(process.ExitCode, Is.EqualTo(1), process.OutputTail());
-            Assert.That(process.Output(), Does.Contain("rdb database schema is at upgrade 3").And.Contain("needs upgrade 5").And.Contain("hc-database --upgrade --type rdb"));
+            Assert.That(process.Output(), Does.Contain("rdb database schema is at upgrade 3").And.Contain("needs upgrade 6").And.Contain("hc-database --upgrade --type rdb"));
         }
     }
 }

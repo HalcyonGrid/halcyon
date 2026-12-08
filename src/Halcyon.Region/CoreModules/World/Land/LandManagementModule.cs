@@ -1619,22 +1619,19 @@ namespace Halcyon.Region.CoreModules.World.Land
                     agentID.ToString()) { MaxRequestBytes = Caps.MaxAskBytes });            
         }
 
-        private string ProcessPropertiesUpdate(string request, string path, string param, UUID agentID, Caps caps)
+        /// <summary>
+        /// What the viewer's <c>ParcelPropertiesUpdate</c> body asks for. The three parcel privacy settings (<c>see_avs</c>, <c>any_av_sounds</c>, <c>group_av_sounds</c>) are read from the body itself: a body
+        /// that has none of them (an older viewer) says nothing about them, and the parcel's are left as they are. The message class would read an absent one as off.
+        /// </summary>
+        internal static LandUpdateArgs ReadPropertiesUpdate(string request, out int parcelId)
         {
-            IClientAPI client;
-            if (!m_scene.TryGetClient(agentID, out client))
-            {
-                m_log.WarnFormat("[LAND MANAGEMENT MODULE]: Unable to retrieve IClientAPI for {0}", agentID);
-                return LLSDHelpers.SerializeLLSDReply(new LLSDEmpty());
-            }
-
             ParcelPropertiesUpdateMessage properties = new ParcelPropertiesUpdateMessage();
             LibreMetaverse.StructuredData.OSDMap args = (LibreMetaverse.StructuredData.OSDMap)OSDParser.DeserializeLLSDXml(request);
 
             properties.Deserialize(args);
 
             LandUpdateArgs land_update = new LandUpdateArgs();
-            int parcelID = properties.LocalID;
+            parcelId = properties.LocalID;
             land_update.AuthBuyerID = properties.AuthBuyerID;
             land_update.Category = properties.Category;
             land_update.Desc = properties.Desc;
@@ -1659,6 +1656,27 @@ namespace Halcyon.Region.CoreModules.World.Land
             land_update.MediaLoop = properties.MediaLoop;
             land_update.ObscureMusic = properties.ObscureMusic;
             land_update.ObscureMedia = properties.ObscureMedia;
+            land_update.SeeAVs = OptionalBoolean(args, "see_avs");
+            land_update.AnyAVSounds = OptionalBoolean(args, "any_av_sounds");
+            land_update.GroupAVSounds = OptionalBoolean(args, "group_av_sounds");
+            return land_update;
+        }
+
+        private static bool? OptionalBoolean(LibreMetaverse.StructuredData.OSDMap map, string key)
+        {
+            return map.TryGetValue(key, out LibreMetaverse.StructuredData.OSD value) && value != null && value.Type != LibreMetaverse.StructuredData.OSDType.Unknown ? value.AsBoolean() : (bool?)null;
+        }
+
+        private string ProcessPropertiesUpdate(string request, string path, string param, UUID agentID, Caps caps)
+        {
+            IClientAPI client;
+            if (!m_scene.TryGetClient(agentID, out client))
+            {
+                m_log.WarnFormat("[LAND MANAGEMENT MODULE]: Unable to retrieve IClientAPI for {0}", agentID);
+                return LLSDHelpers.SerializeLLSDReply(new LLSDEmpty());
+            }
+
+            LandUpdateArgs land_update = ReadPropertiesUpdate(request, out int parcelID);
 
             ILandObject land;
             lock (m_landList)

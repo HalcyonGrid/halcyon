@@ -250,6 +250,12 @@ namespace Halcyon.Region.CoreModules.Avatar.Chat
 
             // m_log.DebugFormat("[CHAT]: DCTA: fromID {0} fromName {1}, cType {2}, sType {3}", fromID, fromName, c.Type, sourceType);
 
+            // An avatar's chat does not pass between a parcel with "Avatars on other parcels can see and chat with avatars on this parcel" off and any other parcel (handoff brief 123 item P1). Objects' chat is
+            // not affected (see AvatarChatIsKeptApart).
+            // The speaker's parcel is looked up once for the line, and an avatar out of range is not looked up at all.
+            bool avatarSpeaker = sourceType == ChatSourceType.Agent && scene is Scene;
+            ILandObject speakerParcel = avatarSpeaker ? ParcelAt((Scene)scene, fromPos) : null;
+
             foreach (Scene s in m_scenes)
             {
                 s.ForEachScenePresence(delegate(ScenePresence presence)
@@ -257,8 +263,12 @@ namespace Halcyon.Region.CoreModules.Avatar.Chat
                                            
                         if (!presence.IsChildAgent)
                             if ((destID == UUID.Zero) || (destID == presence.UUID))
+                            {
+                                if (avatarSpeaker && ChatReaches(presence, fromPos, regionPos, c.Type) && AvatarChatIsKeptApart(speakerParcel, presence.Scene, presence.AbsolutePosition))
+                                    return;
                                 TrySendChatMessage(presence, fromPos, regionPos, fromID, fromName, ownerID,
                                     c.Type, message, sourceType);
+                            }
                     });
             }
         }
@@ -346,9 +356,8 @@ namespace Halcyon.Region.CoreModules.Avatar.Chat
             return false;   // by default, new types will stay within the region
         }
 
-        protected virtual void TrySendChatMessage(ScenePresence presence, Vector3 fromPos, Vector3 regionPos,
-                                                  UUID fromAgentID, string fromName, UUID ownerID, ChatTypeEnum type,
-                                                  string message, ChatSourceType src)
+        /// <summary>Whether a line of a type, spoken at a position, reaches an avatar by distance: the region it is in (a type that stays in its region does not cross) and the distance of its kind.</summary>
+        private bool ChatReaches(ScenePresence presence, Vector3 fromPos, Vector3 regionPos, ChatTypeEnum type)
         {
             if ((int)type == 3)
                 type = ChatTypeEnum.Say;   // a caller that did not go through the hooks above: still a say
@@ -357,7 +366,7 @@ namespace Halcyon.Region.CoreModules.Avatar.Chat
                 (presence.Scene.RegionInfo.RegionLocY != ((uint)regionPos.Y) / Constants.RegionSize))
             {   // Different region?
                 if (!ShouldChatCrossRegions(type))
-                    return;
+                    return false;
             }
 
             Vector3 fromRegionPos = fromPos + regionPos;
@@ -368,16 +377,29 @@ namespace Halcyon.Region.CoreModules.Avatar.Chat
             // fix the exception that happens if 
             double fdist = Util.GetDistanceTo(toRegionPos, fromRegionPos);
             if (fdist > (double)Int32.MaxValue)
-                return;
+                return false;
             if (fdist < -(double)Int32.MaxValue)
-                return;
+                return false;
             int dis = Math.Abs((int) fdist);    // throws an exception on the cast if out of range
             if (type == ChatTypeEnum.Whisper && dis > m_whisperdistance ||
                 type == ChatTypeEnum.Say && dis > m_saydistance ||
                 type == ChatTypeEnum.Shout && dis > m_shoutdistance)
             {
-                return;
+                return false;
             }
+
+            return true;
+        }
+
+        protected virtual void TrySendChatMessage(ScenePresence presence, Vector3 fromPos, Vector3 regionPos,
+                                                  UUID fromAgentID, string fromName, UUID ownerID, ChatTypeEnum type,
+                                                  string message, ChatSourceType src)
+        {
+            if ((int)type == 3)
+                type = ChatTypeEnum.Say;   // a caller that did not go through the hooks above: still a say
+
+            if (!ChatReaches(presence, fromPos, regionPos, type))
+                return;
 
             presence.Scene.EventManager.TriggerOnChatToClient(message, fromAgentID,
                 presence.UUID, presence.Scene.RegionInfo.RegionID, (uint)Util.UnixTimeSinceEpoch(), 
@@ -387,6 +409,49 @@ namespace Halcyon.Region.CoreModules.Avatar.Chat
                                                        ownerID, (byte)src, (byte)ChatAudibleLevel.Fully);
         }
         
+        #region The parcel option "Avatars on other parcels can see and chat with avatars on this parcel" (handoff brief 123 item P1)
+
+        /// <summary>The parcel a point of a region is on, or null when there is none (a region with no land yet, a point off the region).</summary>
+        private static ILandObject ParcelAt(Scene scene, Vector3 position)
+        {
+            ILandChannel land = scene?.LandChannel;
+            if (land == null)
+                return null;
+
+            try
+            {
+                return land.GetLandObject(position.X, position.Y) ?? land.GetNearestLandObjectInRegion(position.X, position.Y);
+            }
+            catch (Exception)
+            {
+                return null;   // a position that is not a number or not a place: no parcel, so no rule
+            }
+        }
+
+        private static bool IsClosedParcel(ILandObject parcel)
+        {
+            return parcel != null && !parcel.landData.SeeAVs;
+        }
+
+        /// <summary>
+        /// Whether the chat of an avatar speaking on a parcel is kept from an avatar at a position of another (or the same) region by the parcel option "Avatars on other parcels can see and chat with
+        /// avatars on this parcel". Second Life's Knowledge Base: with it off, avatars outside the parcel cannot see the avatars on it and the reverse, and nearby text chat is blocked in both directions (group
+        /// chat, voice and sounds are not). So: the two avatars are on different parcels, and either parcel has the option off. An avatar is on the parcel its position is in, so one standing on the line
+        /// between two parcels is on the one that cell belongs to; avatars on the same parcel always hear each other. This is for avatar chat: an object's chat and a script's listen are not affected
+        /// (the Knowledge Base says other objects are not; whether an object's chat crosses is not measured: check 110b, parts C and D). The speaker's parcel is the caller's, found once for the line.
+        /// </summary>
+        internal static bool AvatarChatIsKeptApart(ILandObject speakerParcel, Scene listenerScene, Vector3 listenerPosition)
+        {
+            ILandObject listenerParcel = ParcelAt(listenerScene, listenerPosition);
+
+            if (speakerParcel != null && listenerParcel != null && speakerParcel.landData.GlobalID == listenerParcel.landData.GlobalID)
+                return false;
+
+            return IsClosedParcel(speakerParcel) || IsClosedParcel(listenerParcel);
+        }
+
+        #endregion
+
         #region Chat relayed to and from the neighbouring regions (handoff brief 110)
 
         /// <summary>
@@ -502,6 +567,11 @@ namespace Halcyon.Region.CoreModules.Avatar.Chat
             if (!scene.TryGetAvatar(c.SenderUUID, out avatar))
                 return;
 
+            // The speaker is on a parcel that keeps its avatars' chat to itself: every parcel of a neighbouring region is another parcel, so no avatar there may hear it. It is not sent at all, rather than sent
+            // with a mark for the receiver to obey: a neighbour of 10.0.x does not know the mark. (A listen there is an object's: it would hear it, but the same line would reach that region's avatars.)
+            if (IsClosedParcel(ParcelAt(scene, avatar.AbsolutePosition)))
+                return;
+
             RelayChat(scene, c.Type, c.Channel, ChatSourceType.Agent, avatar.Name, avatar.UUID, avatar.UUID, UUID.Zero, avatar.AbsolutePosition, c.Message);
         }
 
@@ -614,7 +684,12 @@ namespace Halcyon.Region.CoreModules.Avatar.Chat
                 target.ForEachScenePresence(delegate(ScenePresence presence)
                 {
                     if (!presence.IsChildAgent && (destination == UUID.Zero || destination == presence.UUID))
+                    {
+                        // An avatar's line from a neighbouring region comes from another parcel than any here: an avatar on a closed parcel here does not hear it. An object's line is heard.
+                        if (source == ChatSourceType.Agent && ChatReaches(presence, position, origin, type) && IsClosedParcel(ParcelAt(target, presence.AbsolutePosition)))
+                            return;
                         TrySendChatMessage(presence, position, origin, id, message.Name, owner, type, message.Text, source);
+                    }
                 });
             }
 

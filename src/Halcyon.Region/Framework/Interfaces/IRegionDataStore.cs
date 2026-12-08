@@ -94,17 +94,20 @@ namespace Halcyon.Region.Framework.Interfaces
         /// <returns>Heightfield data</returns>        
         Tuple<double[,], int> LoadTerrain(UUID regionID);
 
+        /// <summary>Stores the parcel: its land row, its access list and its privacy settings (a row of <c>parcel_privacy</c> only when one is off, none when all three are on).</summary>
         void StoreLandObject(ILandObject Parcel);
         
         /// <summary>
         /// <list type="bullet">
         /// <item>delete from land where UUID=globalID</item>
         /// <item>delete from landaccesslist where LandUUID=globalID</item>
+        /// <item>delete from parcel_privacy where parcel_id=globalID</item>
         /// </list>
         /// </summary>
         /// <param name="globalID"></param>     
         void RemoveLandObject(UUID globalID);
         
+        /// <summary>The region's parcels, each with its privacy settings (a parcel with no row is open); the rows of the region that no parcel has are removed.</summary>
         List<LandData> LoadLandObjects(UUID regionUUID);
 
         void StoreRegionSettings(RegionSettings rs);

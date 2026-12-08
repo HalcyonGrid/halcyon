@@ -27,6 +27,7 @@
 
 using System;
 using System.Collections.Generic;
+using System.ComponentModel;
 using System.Xml;
 using System.Xml.Serialization;
 
@@ -95,6 +96,9 @@ namespace Halcyon.Framework
         private bool _obscureMusic = false;
         private bool _obscureMedia = false;
         private float _dwell = 0;
+        private bool _seeAVs = true;
+        private bool _anyAVSounds = true;
+        private bool _groupAVSounds = true;
 
         /// <summary>
         /// Traffic count of parcel
@@ -774,6 +778,34 @@ namespace Halcyon.Framework
             }
         }
 
+        /// <summary>
+        /// "Avatars on other parcels can see and chat with avatars on this parcel" (About Land, Options). Off, avatars on this parcel and avatars on other parcels do not hear each other's chat. On for a new
+        /// parcel, as every parcel has always behaved. Kept in the region database's <c>parcel_privacy</c> table (a row only for a parcel with a setting off), not in the <c>land</c> row; in the XML form of
+        /// a parcel only when off, so an open parcel writes the XML it always wrote and an XML without the element reads as on.
+        /// </summary>
+        [DefaultValue(true)]
+        public bool SeeAVs
+        {
+            get { return _seeAVs; }
+            set { _seeAVs = value; }
+        }
+
+        /// <summary>"Allow avatar sounds: everyone" (About Land, Sound): off, sounds avatars outside the parcel make do not play for avatars on it. Stored like <see cref="SeeAVs"/>.</summary>
+        [DefaultValue(true)]
+        public bool AnyAVSounds
+        {
+            get { return _anyAVSounds; }
+            set { _anyAVSounds = value; }
+        }
+
+        /// <summary>"Allow avatar sounds: group" (About Land, Sound): the same for members of the parcel's group. Stored like <see cref="SeeAVs"/>.</summary>
+        [DefaultValue(true)]
+        public bool GroupAVSounds
+        {
+            get { return _groupAVSounds; }
+            set { _groupAVSounds = value; }
+        }
+
         public LandData()
         {
             _globalID = UUID.Random();
@@ -838,6 +870,9 @@ namespace Halcyon.Framework
             landData._simwideArea = _simwideArea;
             landData._simwidePrims = _simwidePrims;
             landData._dwell = _dwell;
+            landData._seeAVs = _seeAVs;
+            landData._anyAVSounds = _anyAVSounds;
+            landData._groupAVSounds = _groupAVSounds;
 
             landData._parcelAccessList.Clear();
             foreach (ParcelAccessEntry entry in _parcelAccessList)

@@ -124,6 +124,8 @@ namespace Halcyon.IntegrationTests
                 "rdb.region_environment.script_overrides", "rdb.parcel_environment.script_overrides",
                 // Region upgrade 4 (brief 61): the terrain's materials, the region id and four material ids.
                 "rdb.region_terrain_materials.region_id", "rdb.region_terrain_materials.material_1", "rdb.region_terrain_materials.material_2", "rdb.region_terrain_materials.material_3", "rdb.region_terrain_materials.material_4",
+                // Region upgrade 6 (brief 123 item P1): the parcel id and the region id of a parcel's privacy settings.
+                "rdb.parcel_privacy.parcel_id", "rdb.parcel_privacy.region_id",
             }));
             foreach (TextColumn column in mine)
             {

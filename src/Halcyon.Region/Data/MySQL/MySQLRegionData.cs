@@ -102,6 +102,12 @@ namespace Halcyon.Data.MySQL
             }
         }
 
+        /// <summary>For the tests: what runs a statement instead of the command's own execute, to make a statement fail without a server. Null in a running region.</summary>
+        internal Func<MySqlCommand, IDataReader> ReaderExecutor;
+
+        /// <summary>For the tests: as <see cref="ReaderExecutor"/>, for a statement that returns no rows.</summary>
+        internal Action<MySqlCommand> NonQueryExecutor;
+
         private IDataReader ExecuteReader(MySqlCommand c)
         {
             IDataReader r = null;
@@ -111,7 +117,7 @@ namespace Halcyon.Data.MySQL
             {
                 try
                 {
-                    r = c.ExecuteReader();
+                    r = ReaderExecutor != null ? ReaderExecutor(c) : c.ExecuteReader();
                 }
                 catch (Exception)
                 {
@@ -137,7 +143,10 @@ namespace Halcyon.Data.MySQL
             {
                 try
                 {
-                    c.ExecuteNonQuery();
+                    if (NonQueryExecutor != null)
+                        NonQueryExecutor(c);
+                    else
+                        c.ExecuteNonQuery();
                 }
                 catch (Exception)
                 {
@@ -1152,8 +1161,34 @@ namespace Halcyon.Data.MySQL
                     cmd.Parameters.AddValue("UUID", globalID.ToString());
                     ExecuteNonQuery(cmd);
                 }
+
+                // The parcel's privacy settings go with the parcel (a join, a clear of the land).
+                RemoveParcelPrivacy(conn, globalID);
             }
         }
+
+        /// <summary>The statement that writes a parcel's whole land row (a region of 10.0.x writes the same one; it knows no table of the privacy settings and leaves their rows alone).</summary>
+        internal const string ReplaceLandSql =
+            "replace into land (UUID, RegionUUID, " +
+                "LocalLandID, Bitmap, Name, Description, " +
+                "OwnerUUID, IsGroupOwned, Area, AuctionID, " +
+                "Category, ClaimDate, ClaimPrice, GroupUUID, " +
+                "SalePrice, LandStatus, LandFlags, LandingType, " +
+                "MediaAutoScale, MediaTextureUUID, MediaURL, " +
+                "MusicURL, PassHours, PassPrice, SnapshotUUID, " +
+                "UserLocationX, UserLocationY, UserLocationZ, " +
+                "UserLookAtX, UserLookAtY, UserLookAtZ, " +
+                "AuthbuyerID, OtherCleanTime, Dwell) values (" +
+                "?UUID, ?RegionUUID, " +
+                "?LocalLandID, ?Bitmap, ?Name, ?Description, " +
+                "?OwnerUUID, ?IsGroupOwned, ?Area, ?AuctionID, " +
+                "?Category, ?ClaimDate, ?ClaimPrice, ?GroupUUID, " +
+                "?SalePrice, ?LandStatus, ?LandFlags, ?LandingType, " +
+                "?MediaAutoScale, ?MediaTextureUUID, ?MediaURL, " +
+                "?MusicURL, ?PassHours, ?PassPrice, ?SnapshotUUID, " +
+                "?UserLocationX, ?UserLocationY, ?UserLocationZ, " +
+                "?UserLookAtX, ?UserLookAtY, ?UserLookAtZ, " +
+                "?AuthbuyerID, ?OtherCleanTime, ?Dwell)";
 
         public void StoreLandObject(ILandObject parcel)
         {
@@ -1161,26 +1196,7 @@ namespace Halcyon.Data.MySQL
             {
                 using (MySqlCommand cmd = conn.CreateCommand())
                 {
-                    cmd.CommandText = "replace into land (UUID, RegionUUID, " +
-                            "LocalLandID, Bitmap, Name, Description, " +
-                            "OwnerUUID, IsGroupOwned, Area, AuctionID, " +
-                            "Category, ClaimDate, ClaimPrice, GroupUUID, " +
-                            "SalePrice, LandStatus, LandFlags, LandingType, " +
-                            "MediaAutoScale, MediaTextureUUID, MediaURL, " +
-                            "MusicURL, PassHours, PassPrice, SnapshotUUID, " +
-                            "UserLocationX, UserLocationY, UserLocationZ, " +
-                            "UserLookAtX, UserLookAtY, UserLookAtZ, " +
-                            "AuthbuyerID, OtherCleanTime, Dwell) values (" +
-                            "?UUID, ?RegionUUID, " +
-                            "?LocalLandID, ?Bitmap, ?Name, ?Description, " +
-                            "?OwnerUUID, ?IsGroupOwned, ?Area, ?AuctionID, " +
-                            "?Category, ?ClaimDate, ?ClaimPrice, ?GroupUUID, " +
-                            "?SalePrice, ?LandStatus, ?LandFlags, ?LandingType, " +
-                            "?MediaAutoScale, ?MediaTextureUUID, ?MediaURL, " +
-                            "?MusicURL, ?PassHours, ?PassPrice, ?SnapshotUUID, " +
-                            "?UserLocationX, ?UserLocationY, ?UserLocationZ, " +
-                            "?UserLookAtX, ?UserLookAtY, ?UserLookAtZ, " +
-                            "?AuthbuyerID, ?OtherCleanTime, ?Dwell)";
+                    cmd.CommandText = ReplaceLandSql;
 
                     FillLandCommand(cmd, parcel.landData, parcel.regionUUID);
 
@@ -1204,8 +1220,106 @@ namespace Halcyon.Data.MySQL
                         cmd.Parameters.Clear();
                     }
                 }
+
+                StoreParcelPrivacy(conn, parcel.landData, parcel.regionUUID);
             }
         }
+
+        #region Parcel privacy: parcel_privacy (region upgrade 6, handoff brief 123 item P1, ADR 0047)
+
+        // The settings a parcel's holder chooses for who may see and hear the avatars on it (LandData.SeeAVs, AnyAVSounds, GroupAVSounds) are kept in a table of their own, keyed by the parcel's id: land is
+        // written a whole row at a time (replace into land) and so gains no column. A parcel has a row only when a setting is off; a parcel with none is open in every way, which is how every parcel stored
+        // before the table reads. A failed read or write is never swallowed: a region that read nothing would load every parcel open, and storing them again would then delete the rows of the closed ones.
+        // The statements go through ExecuteReader and ExecuteNonQuery, which retry once as the land statements do, and then throw.
+
+        /// <summary>Writes the row of a parcel with a setting off, or removes the row of one with all three on. A failure (after one retry) is thrown, as the land row's own is.</summary>
+        internal void StoreParcelPrivacy(MySqlConnection conn, LandData land, UUID regionUUID)
+        {
+            using (MySqlCommand cmd = conn.CreateCommand())
+            {
+                if (land.SeeAVs && land.AnyAVSounds && land.GroupAVSounds)
+                {
+                    cmd.CommandText = "DELETE FROM parcel_privacy WHERE parcel_id = ?parcelID";
+                    cmd.Parameters.AddValue("parcelID", land.GlobalID.ToString());
+                }
+                else
+                {
+                    cmd.CommandText =
+                        "INSERT INTO parcel_privacy (parcel_id, region_id, see_avs, any_av_sounds, group_av_sounds, updated) " +
+                        "VALUES (?parcelID, ?regionID, ?seeAvs, ?anyAvSounds, ?groupAvSounds, UNIX_TIMESTAMP()) " +
+                        "ON DUPLICATE KEY UPDATE region_id = VALUES(region_id), see_avs = VALUES(see_avs), any_av_sounds = VALUES(any_av_sounds), " +
+                        "group_av_sounds = VALUES(group_av_sounds), updated = VALUES(updated)";
+                    cmd.Parameters.AddValue("parcelID", land.GlobalID.ToString());
+                    cmd.Parameters.AddValue("regionID", regionUUID.ToString());
+                    cmd.Parameters.AddValue("seeAvs", land.SeeAVs ? 1 : 0);
+                    cmd.Parameters.AddValue("anyAvSounds", land.AnyAVSounds ? 1 : 0);
+                    cmd.Parameters.AddValue("groupAvSounds", land.GroupAVSounds ? 1 : 0);
+                }
+                ExecuteNonQuery(cmd);
+            }
+        }
+
+        /// <summary>Removes a parcel's row with the parcel. A failure is thrown like the removal of the land row beside it (a row that stays is an orphan, which the next load of the region's land sweeps).</summary>
+        private void RemoveParcelPrivacy(MySqlConnection conn, UUID parcelID)
+        {
+            using (MySqlCommand cmd = conn.CreateCommand())
+            {
+                cmd.CommandText = "DELETE FROM parcel_privacy WHERE parcel_id = ?parcelID";
+                cmd.Parameters.AddValue("parcelID", parcelID.ToString());
+                ExecuteNonQuery(cmd);
+            }
+        }
+
+        /// <summary>
+        /// Gives each loaded parcel the settings its row holds (a parcel with no row keeps the open defaults), and removes the region's rows that no loaded parcel has: a region of 10.0.x that joins parcels
+        /// deletes the land row of the one that goes and does not know this table, so its row stays; it is never read, and it is swept here. <b>A failed read is thrown</b>, like the read of the land beside
+        /// it: the region must not load with the open defaults, because storing the parcels again would delete the row of every closed one.
+        /// </summary>
+        internal void LoadParcelPrivacy(MySqlConnection conn, UUID regionUUID, List<LandData> parcels)
+        {
+            Dictionary<string, bool[]> rows = new Dictionary<string, bool[]>(StringComparer.OrdinalIgnoreCase);
+            using (MySqlCommand cmd = conn.CreateCommand())
+            {
+                cmd.CommandText = "SELECT parcel_id, see_avs, any_av_sounds, group_av_sounds FROM parcel_privacy WHERE region_id = ?regionID";
+                cmd.Parameters.AddValue("regionID", regionUUID.ToString());
+                using (IDataReader reader = ExecuteReader(cmd))
+                {
+                    while (reader.Read())
+                    {
+                        // Only a zero is off: a value the code never writes is read as on, which is how a parcel has always behaved.
+                        rows[Convert.ToString(reader["parcel_id"])] = new[]
+                        {
+                            Convert.ToInt32(reader["see_avs"]) != 0, Convert.ToInt32(reader["any_av_sounds"]) != 0, Convert.ToInt32(reader["group_av_sounds"]) != 0,
+                        };
+                    }
+                }
+            }
+
+            foreach (LandData land in parcels)
+            {
+                if (rows.Remove(land.GlobalID.ToString(), out bool[] settings))
+                {
+                    land.SeeAVs = settings[0];
+                    land.AnyAVSounds = settings[1];
+                    land.GroupAVSounds = settings[2];
+                }
+            }
+
+            foreach (string orphan in rows.Keys)
+            {
+                using (MySqlCommand cmd = conn.CreateCommand())
+                {
+                    cmd.CommandText = "DELETE FROM parcel_privacy WHERE parcel_id = ?parcelID AND region_id = ?regionID";
+                    cmd.Parameters.AddValue("parcelID", orphan);
+                    cmd.Parameters.AddValue("regionID", regionUUID.ToString());
+                    ExecuteNonQuery(cmd);
+                }
+            }
+            if (rows.Count > 0)
+                m_log.DebugFormat("[REGION DB]: {0} privacy row(s) of region {1} belonged to parcels that are gone (removed by a region of an older release) and were removed", rows.Count, regionUUID);
+        }
+
+        #endregion
 
         public string LoadRegionEnvironmentString(UUID regionUUID)
         {
@@ -1619,6 +1733,8 @@ namespace Halcyon.Data.MySQL
                         }
                     }
                 }
+
+                LoadParcelPrivacy(conn, regionUUID, landData);
             }
 
             return landData;
@@ -2080,7 +2196,7 @@ namespace Halcyon.Data.MySQL
         /// <param name="row"></param>
         /// <param name="land"></param>
         /// <param name="regionUUID"></param>
-        private static void FillLandCommand(MySqlCommand cmd, LandData land, UUID regionUUID)
+        internal static void FillLandCommand(MySqlCommand cmd, LandData land, UUID regionUUID)
         {
             cmd.Parameters.AddValue("UUID", land.GlobalID.ToString());
             cmd.Parameters.AddValue("RegionUUID", regionUUID.ToString());

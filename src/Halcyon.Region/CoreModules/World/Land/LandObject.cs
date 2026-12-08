@@ -260,6 +260,15 @@ namespace Halcyon.Region.CoreModules.World.Land
                         ParcelFlags.CreateGroupObjects |
                         ParcelFlags.AllowAPrimitiveEntry |
                         ParcelFlags.AllowGroupObjectEntry);
+
+                // The parcel's privacy settings are land options too, and so under the same right (the viewer greys the controls out for someone without it, which is never relied on). A request that does not
+                // carry one (an older viewer, the UDP form of the message) leaves it as it is.
+                if (args.SeeAVs.HasValue)
+                    newData.SeeAVs = args.SeeAVs.Value;
+                if (args.AnyAVSounds.HasValue)
+                    newData.AnyAVSounds = args.AnyAVSounds.Value;
+                if (args.GroupAVSounds.HasValue)
+                    newData.GroupAVSounds = args.GroupAVSounds.Value;
             }
 
             if (m_scene.Permissions.CanEditParcel(remote_client.AgentId, this, GroupPowers.LandSetSale))

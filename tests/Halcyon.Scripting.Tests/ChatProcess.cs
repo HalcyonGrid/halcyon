@@ -9,6 +9,7 @@ using Halcyon.Framework;
 using Halcyon.Framework.Servers.HttpServer;
 using Halcyon.Region.CoreModules.Avatar.Chat;
 using Halcyon.Region.CoreModules.Scripting.WorldComm;
+using Halcyon.Region.CoreModules.World.Land;
 using Halcyon.Region.Framework.Interfaces;
 using Halcyon.Region.Tests;
 using Halcyon.Region.Framework.Scenes;
@@ -162,6 +163,44 @@ namespace Halcyon.Scripting.Tests
         {
             Scene scene = (Scene)prim.ParentGroup.Scene;
             LSLSystemAPI.ChatFromObject(channel, text, type, scene, prim, UUID.Zero);
+        }
+
+        private readonly Dictionary<Scene, LandManagementModule> _land = new Dictionary<Scene, LandManagementModule>();
+
+        /// <summary>
+        /// The region's land, made as a region makes it: one parcel over the whole region, owned by its estate owner, open in every way. The scene's land channel is the real one from here on, so chat
+        /// finds the parcel each avatar stands in.
+        /// </summary>
+        public LandManagementModule LandOf(Scene scene)
+        {
+            if (!_land.TryGetValue(scene, out LandManagementModule land))
+            {
+                land = new LandManagementModule();
+                typeof(LandManagementModule).GetField("m_scene", System.Reflection.BindingFlags.Instance | System.Reflection.BindingFlags.NonPublic).SetValue(land, scene);
+                scene.LandChannel = new LandChannel(scene, land);
+                land.ResetSimLandObjects();
+                _land[scene] = land;
+            }
+            return land;
+        }
+
+        /// <summary>A parcel over the square (metres, west and south corner included, east and north excluded) with <c>SeeAVs</c> as given; it takes its cells from whatever parcel was there.</summary>
+        public ILandObject MakeParcel(Scene scene, int west, int south, int east, int north, bool seeAvs = true)
+        {
+            LandManagementModule land = LandOf(scene);
+            LandObject parcel = new LandObject(UUID.Random(), false, scene);
+            parcel.setLandBitmap(parcel.getSquareLandBitmap(west, south, east, north));
+            parcel.landData.SeeAVs = seeAvs;
+            return land.AddLandObject(parcel);
+        }
+
+        /// <summary>What the owner of the parcel at a point does in About Land: the setting is changed on the parcel the region holds.</summary>
+        public void SetSeeAvs(Scene scene, float x, float y, bool seeAvs)
+        {
+            ILandObject parcel = LandOf(scene).GetLandObject(x, y);
+            LandData changed = parcel.landData.Copy();
+            changed.SeeAVs = seeAvs;
+            LandOf(scene).UpdateLandObject(parcel.landData.LocalID, changed);
         }
 
         private readonly Dictionary<Scene, List<SimpleRegionInfo>> _gridRecords = new Dictionary<Scene, List<SimpleRegionInfo>>();

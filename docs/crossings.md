@@ -151,8 +151,22 @@ an avatar's lines share with it (all channels use one queue to a neighbour). **W
 by a bucket, a full queue, a refusal or a neighbour that is not there, is counted (`halcyon.region.chat.dropped`, [metrics.md](metrics.md)). Ordinary chat is a handful of lines a minute. The rate was measured on a busy machine at
 2,300 to 3,300 a second.
 
-**What it does not do (yet).** A parcel's "Avatars on other parcels can see and chat with avatars on this parcel" is not offered or obeyed: **a land holder cannot stop chat leaving a parcel at a
-region border**, which is Second Life's default. The same applies to chat between parcels inside one region.
+**What it does not do.** `llRegionSay`, `llRegionSayTo`, `llOwnerSay`, the debug channel, typing and sensors stay in their own region (above). Group chat, instant messages and voice are not chat of this kind. What a land holder can decide about avatar chat is in the next section.
+
+### What the land holder decides (handoff brief 123 item P1)
+
+A parcel's "Avatars on other parcels can see and chat with avatars on this parcel" (About Land, Options) is stored, sent to the viewer and obeyed. **With it off, an avatar on the parcel and an avatar on any other parcel do not hear each other's whisper, say or shout, in either direction**, in one region and across a region border (a region border is always the edge of a parcel). Avatars on the same parcel hear each other as before, and an avatar is on the parcel its position is in (an avatar on a parcel's edge cell is on that parcel). The setting is read per speaker and per listener: a closed parcel is closed to everyone outside it, and an open parcel is closed to what a closed parcel's avatars say, because the pair is kept apart when either side's parcel is closed.
+
+- **Local chat.** `DeliverChatToAvatars` skips an avatar whose parcel and the speaker's are different parcels when either is closed. This covers a whisper, a say and a shout, and an avatar on a parcel's boundary.
+- **Across a border.** The sending region does not relay an avatar's line at all when the speaker is on a closed parcel (so a neighbour's avatars and listens do not hear it, and a 10.0.x neighbour, which does not know the setting, cannot deliver it). The receiving region does not deliver a relayed avatar line to an avatar on one of its own closed parcels (a speaker on an open parcel of the other region is still a different parcel). **No field is added to the relayed message**: the sender suppresses and the receiver filters, each on its own parcels' settings.
+- **Gestures and typing.** A gesture that chats arrives as the viewer's chat message and is filtered like typed chat, and so are the typing indicators (`StartTyping`, `StopTyping`); only a gesture's sound is outside this item.
+- **Joins.** When parcels are joined, the master parcel's own options win and the slave's row is deleted.
+- **Objects.** What an object says (`llSay`, `llWhisper`, `llShout`) is not affected, whatever the parcel's setting, as in Second Life; it still reaches avatars and listens on any parcel. An avatar's chat still reaches a script's `llListen` in its own region.
+- **The sound options.** "Avatars on other parcels can hear sounds from this parcel's avatars" and the group variant are stored and sent to the viewer and accepted from it, and **nothing filters a sound by them in this release**.
+- **Who changes it.** The people who may change a parcel's land options (the owner, a group member with the land options power, an estate manager, a god), through `ParcelPropertiesUpdate`. A request that names none of the three leaves them as they were.
+- **A neighbour on 10.0.x** does not know the setting and does not filter on its own side: a 10.1.0 region sends it nothing from a closed parcel and does not deliver what it relays to a closed parcel, so a closed parcel stays closed to it. A parcel closed on a 10.1.0 region is open while it is on a 10.0.x region ([upgrading.md](upgrading.md#parcels-the-privacy-settings-are-stored-sent-and-accepted-and-avatar-chat-obeys-see-and-chat-run-region-upgrade-6-handoff-brief-123-item-p1)).
+
+*Documented* (from Second Life's Knowledge Base): the option blocks nearby text chat between avatars on and off the parcel in both directions, and does not affect group chat, voice, gesture sounds, or what objects say. It has not been measured in Second Life yet, and a measurement may change the object case. The tests are `ChatParcelPrivacyTests` (`tests/Halcyon.Scripting.Tests`).
 
 ## The check
 

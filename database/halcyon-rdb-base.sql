@@ -410,6 +410,24 @@ CREATE TABLE `region_terrain_materials` (
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_520_ci;
 
 --
+-- Table structure for table `parcel_privacy` (region upgrade 6, handoff brief 123 item P1, ADR 0047)
+--
+-- A parcel's privacy settings (see_avs, any_av_sounds, group_av_sounds: 1 on, 0 off), one row per parcel with a setting that is off, keyed by the parcel's id. No row means
+-- all three are on. land gains no column: it is written a whole row at a time. See database/upgrades/rdb/0006.
+--
+
+CREATE TABLE `parcel_privacy` (
+  `parcel_id` char(36) CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_520_ci NOT NULL,
+  `region_id` char(36) CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_520_ci NOT NULL,
+  `see_avs` tinyint(1) NOT NULL DEFAULT 1,
+  `any_av_sounds` tinyint(1) NOT NULL DEFAULT 1,
+  `group_av_sounds` tinyint(1) NOT NULL DEFAULT 1,
+  `updated` int unsigned NOT NULL DEFAULT 0,
+  PRIMARY KEY (`parcel_id`),
+  KEY `parcel_privacy_region` (`region_id`)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_520_ci;
+
+--
 -- Table structure for table `schema_version`
 --
 -- The upgrade scripts in database/upgrades/<series>/ that this database has had, one row each. The core dump creates this table
@@ -430,6 +448,7 @@ INSERT IGNORE INTO `schema_version` (`series`, `version`, `name`, `applied`) VAL
 INSERT IGNORE INTO `schema_version` (`series`, `version`, `name`, `applied`) VALUES ('rdb', 3, 'script-environment-overrides', UTC_TIMESTAMP());
 INSERT IGNORE INTO `schema_version` (`series`, `version`, `name`, `applied`) VALUES ('rdb', 4, 'terrain-pbr-materials', UTC_TIMESTAMP());
 INSERT IGNORE INTO `schema_version` (`series`, `version`, `name`, `applied`) VALUES ('rdb', 5, 'primitem-acquired', UTC_TIMESTAMP());
+INSERT IGNORE INTO `schema_version` (`series`, `version`, `name`, `applied`) VALUES ('rdb', 6, 'parcel-privacy', UTC_TIMESTAMP());
 
 /*!40103 SET TIME_ZONE=@OLD_TIME_ZONE */;
 

@@ -4301,6 +4301,11 @@ namespace Halcyon.Region.ClientStack.LindenUDP
 
             updateMessage.SimWideMaxPrims = simObjectCapacity;
 
+            // The three parcel privacy settings: a viewer enables the See Avatars checkbox and the avatar sound controls only when it is sent all three (LLParcel::unpackMessage).
+            updateMessage.SeeAVs = landData.SeeAVs;
+            updateMessage.AnyAVSounds = landData.AnyAVSounds;
+            updateMessage.GroupAVSounds = landData.GroupAVSounds;
+
             updateMessage.OwnerPrims = landData.OwnerPrims;
             updateMessage.GroupPrims = landData.GroupPrims;
             updateMessage.OtherPrims = landData.OtherPrims;

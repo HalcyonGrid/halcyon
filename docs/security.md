@@ -673,8 +673,7 @@ but a line of chat, or make the region allocate more than a body of 16 KiB and a
 **Nothing of a message is logged**: no text, no name, no id (AGENTS.md rule 14). A refusal is a status and a fixed word; the metrics count, by region, the lines relayed out, relayed in and dropped
 ([metrics.md](metrics.md)); the debug log says, **once for each 60-second silence of each region and neighbour** (not once for all time), that a neighbour has no relay and for how long it is left alone, with handles and numbers; and each region says **once at start** at information level, when no `[Network] grid_send_key` is set, that chat is not sent to or taken from other processes.
 
-**Not private.** Until a per-parcel setting exists (a later 10.x), **a land holder cannot stop chat leaving a parcel at a region border**: a line that is in range of the border is relayed to the avatars and the scripts' listens
-on the far side, which is Second Life's default. An operator who does not want it sets `[Chat] relay_across_borders = false`.
+**A land holder can close a parcel to it.** A line that is in range of the border is relayed to the avatars and the scripts' listens on the far side, which is Second Life's default, unless the speaker's parcel has "Avatars on other parcels can see and chat with avatars on this parcel" off: then the region relays nothing an avatar there says, and delivers no relayed avatar line to an avatar there ([crossings.md](crossings.md#what-the-land-holder-decides-handoff-brief-123-item-p1)). What an object says is not affected. An operator who does not want any of it sets `[Chat] relay_across_borders = false`.
 
 ## The forwarded controls (handoff brief 63c-2)
 
