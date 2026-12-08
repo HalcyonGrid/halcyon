@@ -355,15 +355,46 @@ namespace Halcyon.Region.Tests
         }
 
         [Test]
-        public void ANullAnimationStopResetsEveryOverrideAsStopAnimatingMeAsksIt()
+        public void ANullAnimationStopResetsTheOverridesOfObjectsNotWornAndKeepsTheWornOnes()
         {
-            Assert.That(m_avatar.SetAnimationOverride("Walking", AnimationSet.Animations.AnimsUUID["DANCE1"], "dance1", UUID.Random()), Is.Empty);
-            Assert.That(m_avatar.SetAnimationOverride("Running", AnimationSet.Animations.AnimsUUID["DANCE2"], "dance2", UUID.Random()), Is.Empty);
+            // the wiki: "Stop Animating Me" resets the overrides of an object that is not attached to the granter; a worn one's stay
+            Held loose = Object(m_avatar.UUID, OverrideAnimations);
+            Held worn = Object(m_avatar.UUID, OverrideAnimations, worn: true);
+            Assert.That(m_avatar.SetAnimationOverride("Walking", AnimationSet.Animations.AnimsUUID["DANCE1"], "dance1", loose.Part.UUID), Is.Empty);
+            Assert.That(m_avatar.SetAnimationOverride("Running", AnimationSet.Animations.AnimsUUID["DANCE2"], "dance2", worn.Part.UUID), Is.Empty);
+            Assert.That(m_avatar.SetAnimationOverride("Standing", AnimationSet.Animations.AnimsUUID["DANCE3"], "dance3", UUID.Random()), Is.Empty);
 
             m_avatar.HandleStopAnim(m_client, UUID.Zero);
 
+            Assert.That(m_avatar.GetAnimationOverrideName("Walking"), Is.EqualTo("walk"), "the loose object's override is reset");
+            Assert.That(m_avatar.GetAnimationOverrideName("Running"), Is.EqualTo("dance2"), "the worn object's override stays");
+            Assert.That(m_avatar.GetAnimationOverrideName("Standing"), Is.EqualTo("stand"), "an override of an object that is not in the region (not worn) is reset");
+        }
+
+        [Test]
+        public void ANullAnimationStopKeepsTheOverridesOfAnObjectWornByThisAvatarOnlyNotAnotherAvatars()
+        {
+            Held wornByOther = Object(m_other.UUID, OverrideAnimations, worn: true);
+            Assert.That(m_avatar.SetAnimationOverride("Walking", AnimationSet.Animations.AnimsUUID["DANCE1"], "dance1", wornByOther.Part.UUID), Is.Empty);
+
+            m_avatar.HandleStopAnim(m_client, UUID.Zero);
+
+            Assert.That(m_avatar.GetAnimationOverrideName("Walking"), Is.EqualTo("walk"), "an object another avatar wears is not attached to the granter");
+        }
+
+        [Test]
+        public void TheRegionsIdRevokeKeepsTheOverridesOfAWornObjectToo()
+        {
+            Held loose = Object(m_avatar.UUID, OverrideAnimations);
+            Held worn = Object(m_avatar.UUID, OverrideAnimations, worn: true);
+            Assert.That(m_avatar.SetAnimationOverride("Walking", AnimationSet.Animations.AnimsUUID["DANCE1"], "dance1", loose.Part.UUID), Is.Empty);
+            Assert.That(m_avatar.SetAnimationOverride("Running", AnimationSet.Animations.AnimsUUID["DANCE2"], "dance2", worn.Part.UUID), Is.Empty);
+
+            m_client.RaiseRevokePermissions(RegionId, Both);
+
             Assert.That(m_avatar.GetAnimationOverrideName("Walking"), Is.EqualTo("walk"));
-            Assert.That(m_avatar.GetAnimationOverrideName("Running"), Is.EqualTo("run"));
+            Assert.That(m_avatar.GetAnimationOverrideName("Running"), Is.EqualTo("dance2"), "the worn object keeps its permission and its override");
+            Assert.That(Mask(worn), Is.EqualTo(OverrideAnimations));
         }
 
         [Test]

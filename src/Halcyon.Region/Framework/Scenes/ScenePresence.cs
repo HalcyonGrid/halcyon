@@ -3353,12 +3353,48 @@ namespace Halcyon.Region.Framework.Scenes
         {
             if (animID == UUID.Zero)
             {
-                // A stop of the null animation is the viewer's "clear any animation state overrides" (Stop Animating Me sends it after it stopped every animation).
-                ResetAnimationOverride(AnimationOverrides.All);
+                // A stop of the null animation is the viewer's "clear any animation state overrides" (Stop Animating Me sends it after it stopped every animation; Firestorm sends it from its own animation
+                // overrider's reload, Pose Stand and "Reset Skeleton and Animations" too). The wiki: Stop Animating Me resets the overrides of the objects that are not attached to the granter, so a worn
+                // object's stay, however it was asked.
+                ResetOverridesOfObjectsNotWorn();
                 return;
             }
 
             RemoveAnimation(animID);
+        }
+
+        /// <summary>
+        /// Takes away the overrides set by objects that this avatar does not wear (the objects in the region that are not attached to it, other avatars' attachments included, and objects that are no longer in
+        /// the region), and plays the state again. A worn object's overrides stay (the wiki, llSetAnimationOverride: with the object attached to the granter, "Stop Animating Me" resets nothing of it).
+        /// </summary>
+        private void ResetOverridesOfObjectsNotWorn()
+        {
+            if (m_isChildAgent)
+                return;
+
+            AnimationOverrideEntry[] entries = m_animationOverrides.ToArray();
+            if (entries != null)
+            {
+                HashSet<UUID> notWorn = new HashSet<UUID>();
+                foreach (AnimationOverrideEntry entry in entries)
+                {
+                    if (!IsWornByThisAvatar(entry.ObjectID))
+                        notWorn.Add(entry.ObjectID);
+                }
+
+                if (notWorn.Count > 0)
+                    m_animationOverrides.RemoveSetBy(notWorn);
+            }
+
+            RefreshStateAnimation();
+        }
+
+        /// <summary>Whether the part (an override's object: the prim of the script that set it) is one of this avatar's attachments' prims.</summary>
+        private bool IsWornByThisAvatar(UUID partId)
+        {
+            SceneObjectPart part = m_scene.GetSceneObjectPart(partId);
+            SceneObjectGroup group = part == null ? null : part.ParentGroup;
+            return group != null && group.IsAttachment && group.RootPart.AttachedAvatar == m_uuid;
         }
 
         /// <summary>
@@ -3537,9 +3573,9 @@ namespace Halcyon.Region.Framework.Scenes
                                 // if (m_movementAnimation != "JUMP") m_log.DebugFormat("[SCENE PRESENCE]: GetMovementAnimation: {0} --> JUMP", m_movementAnimation);
                                 return "JUMP";
                             }
-                            else if (m_strideSince != 0 && AnimationClock() - m_strideSince >= (long)(STRIDE_WAIT * TimeSpan.TicksPerSecond))
+                            else if (StrideDue())
                             {
-                                // Striding: a walk key held on the ground for STRIDE_WAIT without the headway of a walk (stuck on an edge or against something): Halcyon's own rule, see TrackStride.
+                                // Striding: stuck on the rim of an object or on top of another avatar, with or without a key (Second Life's rule, Halcyon's reading of it: see TrackStride).
                                 return "STRIDE";
                             }
                             else if (m_setAlwaysRun)
@@ -3580,7 +3616,7 @@ namespace Halcyon.Region.Framework.Scenes
                     {
                         //If we're moving and not flying and not jumping and not colliding..
 
-                        if (m_movementAnimation == "WALK" || m_movementAnimation == "RUN" || m_movementAnimation == "STRIDE")
+                        if (m_movementAnimation == "WALK" || m_movementAnimation == "RUN")
                         {
                             //Let's not enter a FALLDOWN state here, since we're probably
                             //not colliding because we're going down hill.
@@ -3621,6 +3657,11 @@ namespace Halcyon.Region.Framework.Scenes
                     else if ((m_movementflag & (uint)AgentManager.ControlFlags.AGENT_CONTROL_UP_POS) != 0)
                     {
                         return "PREJUMP";
+                    }
+                    else if (StrideDue())
+                    {
+                        // Stuck on the rim of an object or on top of another avatar with no key held: the avatar walks in place all the same (see TrackStride).
+                        return "STRIDE";
                     }
                     else if (!pa.Flying && (m_movementAnimation == "JUMP" || m_movementAnimation == "HOVER_DOWN"))
                     {
@@ -3715,39 +3756,49 @@ namespace Halcyon.Region.Framework.Scenes
         private long m_takeoffUntil;
 
         /// <summary>
-        /// The share of the avatar's walking speed under which a walk key held on the ground makes no headway: the avatar is stuck (an edge, a wall, another avatar). Halcyon's own, with <see cref="STRIDE_WAIT"/>: Second Life's
-        /// wiki gives Striding "when the avatar is stuck on the edge of an object or on top of another avatar" and no number. A quarter is under what the walk's own ramp-up passes through in its first 0.15 s.
+        /// How long the avatar stays perched (<see cref="Halcyon.Physics.JoltCharacter.Perched"/>) before it is Striding, in seconds: a hold that keeps a step over a rim, or the first touch of a head on the way
+        /// down, or the lip of every step of a stair, from flickering the state: the physics does not hold an avatar on a rim (it rolls off in about a second), so the hold is short. Halcyon's own, as Second Life's wiki gives no number.
         /// </summary>
-        internal const float STRIDE_SPEED_SHARE = 0.25f;
+        internal const float STRIDE_WAIT = 0.25f;
 
-        /// <summary>How long the avatar stays under <see cref="STRIDE_SPEED_SHARE"/> with a walk key held before it is Striding, in seconds: longer than the walk's ramp-up from a standstill takes to pass that speed. Halcyon's own.</summary>
-        internal const float STRIDE_WAIT = 0.5f;
-
-        /// <summary>The animation clock's time at which the avatar began to be stuck while a walk key was held (0: it is not).</summary>
+        /// <summary>The animation clock's time at which the avatar began to be perched (0: it is not).</summary>
         private long m_strideSince;
 
         /// <summary>
-        /// Reads, once for each movement update, whether the avatar is stuck: a key to walk (forward, back or either side, no crouch) held, no flight, no seat, on the ground, and a horizontal speed under
-        /// <see cref="STRIDE_SPEED_SHARE"/> of the walking speed. <see cref="GetMovementAnimation"/> reads the time it began.
+        /// Reads whether the avatar is stuck, as often as it is asked (once for each movement update, and each frame from <see cref="UpdateTimedMovementAnimations"/>). Second Life's wiki gives Striding "when the
+        /// avatar is stuck on the edge of an object or on top of another avatar" and nothing more (no key, no speed, no time). Halcyon's reading: the avatar is held up by something it cannot stand on properly
+        /// (<see cref="Halcyon.Physics.JoltCharacter.Perched"/>: another avatar, or the rim of an object that the shoes cannot hold), on the ground, not flying or seated or crouching. No key is needed: the wiki ties
+        /// the state to being stuck, not to a key, so an avatar on another's head strides in place with its controls at rest. A slow walk and a push against a wall are walks (the avatar is not held up by anything
+        /// it cannot stand on), and it ends with the perch, whatever the keys do. <see cref="GetMovementAnimation"/> reads the time it began.
         /// </summary>
         private void TrackStride()
         {
             JoltCharacter pa = PhysicsActor;
-            const uint walkKeys = (uint)(AgentManager.ControlFlags.AGENT_CONTROL_AT_POS | AgentManager.ControlFlags.AGENT_CONTROL_AT_NEG | AgentManager.ControlFlags.AGENT_CONTROL_LEFT_POS | AgentManager.ControlFlags.AGENT_CONTROL_LEFT_NEG);
-            if (pa == null || (m_movementflag & walkKeys) == 0 || (m_movementflag & (uint)AgentManager.ControlFlags.AGENT_CONTROL_UP_NEG) != 0
-                || pa.Flying || !pa.CollidingGround || m_posInfo.Parent != null || m_sittingGround)
+            if (pa == null || (m_movementflag & (uint)AgentManager.ControlFlags.AGENT_CONTROL_UP_NEG) != 0
+                || pa.Flying || pa.Perched == Perch.None || m_posInfo.Parent != null || m_sittingGround)
             {
                 m_strideSince = 0;
                 return;
             }
 
-            Vector3 velocity = pa.Velocity;
-            float speed = (float)Math.Sqrt(velocity.X * velocity.X + velocity.Y * velocity.Y);
-            float walking = AvatarBody.WalkSpeed(AvatarHipHeight, JoltCharacter.GravityMagnitude) * m_speedModifier;
-            if (speed >= STRIDE_SPEED_SHARE * walking)
-                m_strideSince = 0;
-            else if (m_strideSince == 0)
+            if (m_strideSince == 0)
                 m_strideSince = AnimationClock();
+        }
+
+        /// <summary>Whether the avatar has been perched for <see cref="STRIDE_WAIT"/>: it is Striding.</summary>
+        private bool StrideDue()
+        {
+            long since = m_strideSince;
+            return since != 0 && AnimationClock() - since >= (long)(STRIDE_WAIT * TimeSpan.TicksPerSecond);
+        }
+
+        /// <summary>
+        /// The movement animations that <c>llGetAgentInfo</c> reports <c>AGENT_WALKING</c> for: the viewer's own table of them (<c>AGENT_WALK_ANIMS</c>), which groups walking, running, crouch walking, turning left
+        /// and turning right, and leaves Striding out.
+        /// </summary>
+        public static bool IsAWalkingAnimation(string movementAnimation)
+        {
+            return movementAnimation == "WALK" || movementAnimation == "RUN" || movementAnimation == "CROUCHWALK" || movementAnimation == "TURNLEFT" || movementAnimation == "TURNRIGHT";
         }
 
         /// <summary>How long LAND is held after a short fall, in seconds (Second Life: about 0.45 s, card 39: 0.44 to 0.49 s over 30 drops from 0.5 to 6 m).</summary>
@@ -3815,7 +3866,7 @@ namespace Halcyon.Region.Framework.Scenes
         /// <summary>
         /// Ends the states that last for a time without a key or a collision to end them, once a frame (from <see cref="Update"/>): <see cref="UpdateMovementAnimations"/> runs only on a change of the movement
         /// keys, on a collision, on an auto-walk and for a bot, so a hold that runs out in the air (Taking Off: the avatar lifts off the ground it collided with, and the flags stay the same for as long as it hovers) or
-        /// a wait that is over (Striding: <see cref="STRIDE_WAIT"/>, and the end of a stride when the avatar is free again) would otherwise last until the next one. The timed holds of the landing animations
+        /// a wait that is over (Striding: <see cref="STRIDE_WAIT"/>, and the end of a stride when the avatar is free of what held it) would otherwise last until the next one. The timed holds of the landing animations
         /// (m_animPersistUntil) are not here: they end where they always have, with the avatar's next collision or key.
         /// </summary>
         private void UpdateTimedMovementAnimations()
@@ -3831,9 +3882,10 @@ namespace Halcyon.Region.Framework.Scenes
                     due = true;
             }
 
-            long stuck = m_strideSince;
-            if (stuck != 0 && (now - stuck >= (long)(STRIDE_WAIT * TimeSpan.TicksPerSecond) || m_movementAnimation == "STRIDE"))
-                due = true;   // the wait is over (or a stride is on and may be over): UpdateMovementAnimations tracks the stride again and says which
+            // the stride is read here too: a perch may begin (a rim slid onto, an avatar that walks under) with no collision event and no key change, and end the same way
+            TrackStride();
+            if (StrideDue() != (m_movementAnimation == "STRIDE"))
+                due = true;   // the stride is due and not on, or on and no longer due: UpdateMovementAnimations says which state it is
 
             if (due)
                 UpdateMovementAnimations();

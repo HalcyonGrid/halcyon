@@ -160,6 +160,51 @@ namespace Halcyon.Region.Tests
             return group;
         }
 
+        /// <summary>A box of the given size whose top face is <paramref name="top"/> metres over the ground, centred at the given x and y.</summary>
+        private SceneObjectGroup Ledge(float centreX, float centreY, float sizeX, float sizeY, float top)
+        {
+            PrimitiveBaseShape shape = PrimitiveBaseShape.CreateBox();
+            shape.Scale = new Vector3(sizeX, sizeY, top);
+            SceneObjectPart root = new SceneObjectPart(m_owner, shape, new Vector3(centreX, centreY, m_ground + top / 2f), Quaternion.Identity, Vector3.Zero, false);
+            root.Name = "ledge";
+            root.OwnerID = m_owner;
+            SceneObjectGroup group = new SceneObjectGroup(root);
+            m_scene.AddNewSceneObject(group, false);
+            return group;
+        }
+
+        /// <summary>Puts the avatar somewhere else, in the region and in the physics.</summary>
+        private void Teleport(Vector3 position)
+        {
+            m_presence.AbsolutePosition = position;
+            m_presence.PhysicsActor.Position = position;
+        }
+
+        /// <summary>Another avatar, standing still on the ground at the given place (a presence of its own in the same physics scene, which the test never moves).</summary>
+        private ScenePresence AnotherAvatar(float x, float y)
+        {
+            MockClientAPI client = new MockClientAPI { AgentId = UUID.Random(), Scene = m_scene };
+            ScenePresence other = new ScenePresence(m_scene, 256f, client) { UUID = client.AgentId, IsChildAgent = false };
+            typeof(ScenePresence).GetField("m_sceneView", System.Reflection.BindingFlags.NonPublic | System.Reflection.BindingFlags.Instance).SetValue(other, new SceneView(other, false));
+            other.Appearance = new AvatarAppearance(UUID.Zero, null, null, AvatarAppearance.GetDefaultVisualParams());
+            other.AnimationClock = () => Interlocked.Read(ref m_animationClock);
+            other.AbsolutePosition = new Vector3(x, y, m_ground + 1.5f);
+            other.AddToPhysicalScene(false);
+            Step(90);
+            return other;
+        }
+
+        /// <summary>The avatar is put on the head of another avatar standing at (<paramref name="x"/>, <paramref name="y"/>), a little off its axis as no person is exactly over another's, and let to settle.</summary>
+        private ScenePresence StandOnAnAvatarsHead(float x = 128f, float y = 128f, float offset = 0.05f)
+        {
+            Teleport(new Vector3(60f, 60f, m_ground + 1.5f));   // out of the way while the other avatar arrives
+            ScenePresence other = AnotherAvatar(x, y);
+            Teleport(new Vector3(x + offset, y, other.PhysicsActor.Position.Z + 2.2f));
+            Update(0);
+            Step(60);
+            return other;
+        }
+
         // ---- Turning Left and Turning Right
 
         [Test]
@@ -238,7 +283,7 @@ namespace Halcyon.Region.Tests
         [Test]
         public void AFlightSwitchedOnInTheAirIsNoTakeOff()
         {
-            m_presence.AbsolutePosition = new Vector3(128f, 128f, m_ground + 40f);
+            Teleport(new Vector3(128f, 128f, m_ground + 40f));
             Update(0);
             Step(10);
 
@@ -259,25 +304,156 @@ namespace Halcyon.Region.Tests
             Assert.That(states.Last(), Is.Not.EqualTo("Taking Off"), "a flight switched off is no longer taking off");
         }
 
-        // ---- Striding
+        // ---- Striding: Second Life's rule, "when the avatar is stuck on the edge of an object or on top of another avatar" (docs/lsl-coverage.md, animation states)
 
         [Test]
-        public void WalkingIntoAWallIsStridingAfterTheDocumentedWait()
+        public void StandingOnAnotherAvatarsHeadIsStridingWithNoKeyHeld()
+        {
+            StandOnAnAvatarsHead();
+
+            Hold(0, 60);
+
+            Assert.That(m_presence.Animations.StateName, Is.EqualTo("Striding"), "held up by another avatar it cannot stand on: it walks in place, as it does in Second Life");
+            Assert.That(Playing, Is.EqualTo(Builtin("STRIDE")), "the default animation of the state is stride");
+            Assert.That(m_presence.GetAnimationArray(), Does.Contain(Builtin("STRIDE")));
+        }
+
+        [Test]
+        public void TheStrideOnAnAvatarEndsWhenTheAvatarIsFreeOfItWithNoKeyChange()
+        {
+            StandOnAnAvatarsHead();
+            Hold(0, 60);
+            Assert.That(m_presence.Animations.StateName, Is.EqualTo("Striding"), "the setup");
+
+            Teleport(new Vector3(100f, 128f, m_ground + 1.5f));
+            List<string> states = Hold(0, 120);
+
+            Assert.That(states.Last(), Is.EqualTo("Standing"), "on the ground again, with the controls as they were, it stands");
+        }
+
+        [Test]
+        public void TheStrideEndsWhenTheAvatarUnderneathWalksAway()
+        {
+            ScenePresence other = StandOnAnAvatarsHead();
+            Hold(0, 60);
+            Assert.That(m_presence.Animations.StateName, Is.EqualTo("Striding"), "the setup");
+
+            other.PhysicsActor.Position = new Vector3(110f, 110f, other.PhysicsActor.Position.Z);
+            List<string> states = Hold(0, 240);
+
+            Assert.That(m_presence.PhysicsActor.Position.Z, Is.LessThan(m_ground + 1.5f), "it is on the ground, nothing under it held it up");
+            Assert.That(states.Last(), Is.EqualTo("Standing"), "with the controls as they were, it stands");
+        }
+
+        [Test]
+        public void SteppingDownFromAnAvatarWalkingOffIsNoLongerStriding()
+        {
+            StandOnAnAvatarsHead();
+            Hold(0, 60);
+            Assert.That(m_presence.Animations.StateName, Is.EqualTo("Striding"), "the setup");
+
+            List<string> states = Hold(Forward, 240);
+
+            Assert.That(states.Last(), Is.EqualTo("Walking"), "off the head and on the ground it walks");
+        }
+
+        /// <summary>
+        /// The avatar is dropped with its axis 0.05 m past the west edge of a ledge (1 m high, its edge at x = 128, 40 m long) and walks along the edge (the left key: the avatar faces +x, the ledge is to its east).
+        /// The physics does not hold an avatar on a rim: it rolls round the edge and falls to the ground in about a second, with the walk along it. What the test asks of the state is that it is
+        /// Striding while the avatar is on the rim, as Second Life's wiki says of an avatar "stuck on the edge of an object". Returns the states of each step, and stops at the step the avatar is on the ground below.
+        /// </summary>
+        private List<string> RollAlongTheEdge(out bool stuckOnTheRim)
+        {
+            Ledge(130f, 128f, 4f, 40f, 1f);
+            Teleport(new Vector3(127.95f, 115f, m_ground + 1f + 0.9f));
+            Update(0);
+            List<string> states = new List<string>();
+            stuckOnTheRim = false;
+            for (int i = 0; i < 400; i++)
+            {
+                states.AddRange(Hold(AgentManager.ControlFlags.AGENT_CONTROL_LEFT_POS, 1));
+                if (m_presence.PhysicsActor.Perched == Perch.OnRim) stuckOnTheRim = true;
+                if (m_presence.PhysicsActor.Position.Z < m_ground + 1f && stuckOnTheRim) break;
+            }
+
+            return states;
+        }
+
+        [Test]
+        public void StuckOnTheRimOfAnObjectIsStriding()
+        {
+            List<string> states = RollAlongTheEdge(out bool onTheRim);
+
+            Assert.That(onTheRim, Is.True, "the setup: the physics reports the avatar on the rim");
+            Assert.That(states, Does.Contain("Striding"), "held up by the rim of an object, with its axis past it, it is stuck on the edge");
+            Assert.That(states.First(), Is.Not.EqualTo("Striding"), "not at the first touch: the state is held back a moment");
+        }
+
+        [Test]
+        public void WalkingOffTheEdgeOfALedgeEndsTheStride()
+        {
+            List<string> states = RollAlongTheEdge(out _);
+            Assert.That(states, Does.Contain("Striding"), "the setup");
+
+            states.AddRange(Hold(AgentManager.ControlFlags.AGENT_CONTROL_LEFT_POS, 150));
+
+            Assert.That(states.Last(), Is.EqualTo("Walking"), "down on the ground, off the edge, the key still held: it walks");
+            Assert.That(m_presence.PhysicsActor.Perched, Is.EqualTo(Perch.None));
+        }
+
+        [Test]
+        public void WalkingBackOntoTheLedgeEndsTheStride()
+        {
+            Ledge(130f, 128f, 4f, 40f, 1f);
+            Teleport(new Vector3(127.95f, 115f, m_ground + 1f + 0.9f));
+            Update(0);
+            bool striding = false;
+            for (int i = 0; i < 400 && !striding; i++)
+            {
+                Hold(AgentManager.ControlFlags.AGENT_CONTROL_LEFT_POS, 1);
+                striding = m_presence.Animations.StateName == "Striding";
+            }
+            Assert.That(striding, Is.True, "the setup: the avatar strides on the rim");
+
+            List<string> states = Hold(Forward, 120);
+
+            Assert.That(states.Last(), Is.EqualTo("Walking"), "onto the ledge, the forward key walks it");
+            Assert.That(m_presence.PhysicsActor.Position.Z, Is.GreaterThan(m_ground + 1f), "and it is on the ledge");
+        }
+
+        [Test]
+        public void StandingSquarelyOnALedgeIsStanding()
+        {
+            Ledge(130f, 128f, 4f, 40f, 1f);
+            Teleport(new Vector3(129f, 128f, m_ground + 1f + 1.2f));
+            Update(0);
+            Step(120);
+
+            Assert.That(m_presence.Animations.StateName, Is.EqualTo("Standing"));
+        }
+
+        [Test]
+        public void AWalkWithNoHeadwayAgainstAWallIsWalkingNotStriding()
         {
             Wall(129f);
             Stand();
 
-            List<string> states = Hold(Forward, 200);
+            List<string> states = Hold(Forward, 240);
 
-            Assert.That(states.First(), Is.EqualTo("Walking"), "a walk starts as a walk");
-            Assert.That(states.Last(), Is.EqualTo("Striding"), "held against the wall it makes no headway: it strides");
-            Assert.That(Playing, Is.EqualTo(Builtin("STRIDE")), "the default animation of the state is stride");
-            Assert.That(m_presence.GetAnimationArray(), Does.Contain(Builtin("STRIDE")));
-            int firstStride = states.IndexOf("Striding");
-            Assert.That(states.Skip(firstStride).All(s => s == "Striding"), Is.True, "and it stays that while it is held");
+            Assert.That(states, Does.Not.Contain("Striding"), "pushing against a wall is a walk, as in Second Life; striding is being stuck on an edge or on an avatar");
+            Assert.That(states.Last(), Is.EqualTo("Walking"));
+        }
 
-            List<string> free = Hold(0, 30);
-            Assert.That(free.Last(), Is.EqualTo("Standing"), "the key let go, it stands");
+        [Test]
+        public void ASlowWalkIsWalkingNotStriding()
+        {
+            m_presence.SpeedModifier = 0.1f;
+            Stand();
+
+            List<string> states = Hold(Forward, 300);
+
+            Assert.That(states, Does.Not.Contain("Striding"), "a slow walk makes little headway, and is a walk");
+            Assert.That(states.Last(), Is.EqualTo("Walking"));
         }
 
         [Test]
@@ -291,18 +467,37 @@ namespace Halcyon.Region.Tests
             Assert.That(states.Last(), Is.EqualTo("Walking"));
         }
 
-        [Test]
-        public void AWallThatIsLeftBehindEndsTheStride()
+        // ---- AGENT_WALKING: the viewer's own table of walking animations (AGENT_WALK_ANIMS) groups the turns with the walks and leaves Striding out
+
+        [TestCase("WALK", true)]
+        [TestCase("RUN", true)]
+        [TestCase("CROUCHWALK", true)]
+        [TestCase("TURNLEFT", true)]
+        [TestCase("TURNRIGHT", true)]
+        [TestCase("STRIDE", false)]
+        [TestCase("STAND", false)]
+        [TestCase("CROUCH", false)]
+        [TestCase("FLY", false)]
+        public void TheWalkingAnimationsAreTheViewersOwnTable(string animation, bool walking)
         {
-            Wall(129f);
+            Assert.That(ScenePresence.IsAWalkingAnimation(animation), Is.EqualTo(walking));
+        }
+
+        [Test]
+        public void ATurnInPlaceIsWalkingAndAStrideIsNot()
+        {
             Stand();
-            Hold(Forward, 200);
+            Hold(TurnLeft, 30);
+            Assert.That(ScenePresence.IsAWalkingAnimation(m_presence.GetMovementAnimation()), Is.True, "turning is a walk as the viewer groups it: AGENT_WALKING is set");
+
+            Hold(0, 30);
+            Assert.That(ScenePresence.IsAWalkingAnimation(m_presence.GetMovementAnimation()), Is.False, "standing is not");
+
+            StandOnAnAvatarsHead();
+            Hold(0, 60);
             Assert.That(m_presence.Animations.StateName, Is.EqualTo("Striding"), "the setup");
-
-            m_presence.AbsolutePosition = new Vector3(100f, 128f, m_ground + 1.5f);
-            List<string> states = Hold(Forward, 90);
-
-            Assert.That(states.Last(), Is.EqualTo("Walking"), "free of the wall it walks again");
+            Assert.That(m_presence.GetMovementAnimation(), Is.EqualTo("STRIDE"));
+            Assert.That(ScenePresence.IsAWalkingAnimation(m_presence.GetMovementAnimation()), Is.False, "striding is not in the viewer's table: AGENT_WALKING is not set");
         }
 
         // ---- the holds end without a key change (the review of item B9b)
@@ -356,9 +551,8 @@ namespace Halcyon.Region.Tests
                     Hold(TurnRight, 30);
                     break;
                 case "Striding":
-                    Wall(129f);
-                    Stand();
-                    Hold(Forward, 200);
+                    StandOnAnAvatarsHead();
+                    Hold(0, 60);
                     break;
                 default:
                     Stand();

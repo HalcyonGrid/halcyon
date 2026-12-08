@@ -881,6 +881,61 @@ namespace Halcyon.Physics
             }
         }
 
+        /// <summary>
+        /// What holds the avatar up that it cannot stand on properly, as of the last move (Second Life's Striding: "when the avatar is stuck on the edge of an object or on top of another avatar"; the
+        /// rule is Halcyon's reading of that sentence, <see cref="ClassifyPerch"/>). None when the avatar is not on the ground.
+        /// </summary>
+        public Perch Perched
+        {
+            get { return _collidingGround ? (Perch)_perch : Perch.None; }
+        }
+
+        /// <summary>The last move's <see cref="Perched"/> (read by the region's thread, written by the physics thread).</summary>
+        private volatile int _perch;
+
+        /// <summary>
+        /// Whether what the avatar rests on, as the move that has just been made left it, is another avatar (always: the rounded head of a capsule holds no one still) or the rim of an object: a prim's edge
+        /// that the capsule's foot rests on with its axis past it (a contact tilted by <see cref="PERCH_MIN_TILT_COS"/> or more, or a face too steep to stand on) and nothing of that prim under the axis. A flat
+        /// floor, a slope (a tilted face of the prim has the axis over it), the terrain at any angle (a hill is not the edge of an object) and the air are not. The avatar may be held there at rest (friction) or
+        /// slide off at once: how long it stays is the physics', the state is the contact's.
+        /// </summary>
+        private Perch ClassifyPerch(GroundState state)
+        {
+            if (_flying || (state != GroundState.OnGround && state != GroundState.OnSteepGround)) return Perch.None;
+
+            BodyID ground = new BodyID(_character.GroundBodyId);
+            if (_scene.World.IsTerrain(ground)) return Perch.None;
+
+            PhysicsActor actor = _scene.ActorForBody(ground);
+            JoltCharacter other = actor as JoltCharacter;
+            if (other != null) return ReferenceEquals(other, this) ? Perch.None : Perch.OnAvatar;
+            if (!(actor is JoltPrim)) return Perch.None;
+
+            float cos = _character.GroundNormal.Z;
+            if (cos >= PERCH_MIN_TILT_COS) return Perch.None;
+
+            // Tilted contact: a slope of the prim (its face is under the capsule's axis) or its rim (the axis is past it). A ray from the foot sphere's centre straight down, as far as a plane of the contact's
+            // tilt is under it, tells which: a hit on the prim under the axis is a slope.
+            System.Numerics.Vector3 centre = _character.Position;
+            System.Numerics.Vector3 foot = new System.Numerics.Vector3(centre.X, centre.Y, centre.Z - this.CylinderHalfHeight);
+            float reach = _radius / Math.Max(cos, PERCH_MIN_COS) + PERCH_RAY_MARGIN;
+            RayHit hit;
+            ClimbSurface kind;
+            JoltPrim prim;
+            if (FirstClimbHit(foot, new System.Numerics.Vector3(0f, 0f, -reach), out hit, out kind, out prim) && hit.Body == ground) return Perch.None;
+
+            return Perch.OnRim;
+        }
+
+        /// <summary>The cosine of the tilt of a contact under which the capsule's foot is taken to rest on a face and not on a rim (10 degrees: an avatar's axis 0.04 m past an edge): a hold against flicker at the edge of every step.</summary>
+        private static readonly float PERCH_MIN_TILT_COS = (float)Math.Cos(10.0 * Math.PI / 180.0);
+
+        /// <summary>The smallest cosine of a contact's tilt the rim probe reaches for (a face steeper than this is a wall: the ray reaches as far as for 80 degrees).</summary>
+        private const float PERCH_MIN_COS = 0.17f;
+
+        /// <summary>How far past the distance of a plane of the contact's tilt the rim probe's ray reaches, in metres: the padding and the stick-to-floor's slack.</summary>
+        private const float PERCH_RAY_MARGIN = 0.05f;
+
         public bool CollidingObj
         {
             get
@@ -1097,7 +1152,8 @@ namespace Halcyon.Physics
 
             // A move with nothing commanded is still made on a floor that rides and moves: the move adds the floor's velocity. A still avatar on a tilted moving floor (the slope's hold takes gravity's step
             // away, a ground sit takes the rest) was left behind by it (owner card 37, finding 65).
-            if (vCombined == LibreMetaverse.Vector3.Zero && !OnAMovingFloor())
+            // An avatar held up by another avatar or an object's rim makes its move too (a zero one, which keeps the controller's contacts and so the perch current): what holds it up may be moved or removed.
+            if (vCombined == LibreMetaverse.Vector3.Zero && !OnAMovingFloor() && Perched == Perch.None)
             {
                 // An idle move (hovering, with nothing commanded) is a move that took the time since the last one: the clock is read again here, or the next move after a stretch of idleness, a flight turned
                 // off in the air, integrated up to the cap of 0.5 s at once (the first step of a fall from a hover dropped 2.43 m at 4.85 m/s, whatever the height: brief 114).
@@ -1127,6 +1183,7 @@ namespace Halcyon.Physics
             // standing on it, and was cut short at the touch, the rise zeroed and the stick-to-floor pass pulling the avatar down (brief 79d: a hit cut a jump from 0.50 to 0.44 m).
             bool collidingDown = groundState == GroundState.OnGround || (groundState == GroundState.OnSteepGround && _vForces.Z <= 0f);
             bool collided = _hits.Count > 0 || groundState != GroundState.InAir;
+            _perch = (int)ClassifyPerch(groundState);
 
             _hitNormals.Clear();
             foreach (CharacterContact hit in _hits) _hitNormals.Add(PhysUtil.JoltVectorToOmv(hit.ContactNormal));
@@ -2731,5 +2788,18 @@ namespace Halcyon.Physics
                 }
             ));
         }
+    }
+
+    /// <summary>What holds an avatar up that it cannot stand on properly (<see cref="JoltCharacter.Perched"/>).</summary>
+    public enum Perch
+    {
+        /// <summary>The avatar is not held up so: it is free, in the air, or stands on ground it can stand on.</summary>
+        None = 0,
+
+        /// <summary>It rests on another avatar.</summary>
+        OnAvatar = 1,
+
+        /// <summary>It rests on the rim of an object, or on a face of one too steep to stand on.</summary>
+        OnRim = 2,
     }
 }

@@ -7527,14 +7527,9 @@ namespace Halcyon.Scripting
                 flags |= ScriptBaseClass.AGENT_CROUCHING;
             }
 
-            if (agentMovementAnimation == "WALK" || agentMovementAnimation == "CROUCHWALK" || agentMovementAnimation == "STRIDE")
+            // The viewer's own table of walking animations (AGENT_WALK_ANIMS): walk, run, crouch walk, turn left and turn right; Striding is not in it. There is no way to detect running with these status flags, so it is a walk too.
+            if (ScenePresence.IsAWalkingAnimation(agentMovementAnimation))
             {
-                flags |= ScriptBaseClass.AGENT_WALKING;
-            }
-
-            if (agentMovementAnimation == "RUN")
-            {
-                // There's no way to detect running with these status flags, make this work for running too.
                 flags |= ScriptBaseClass.AGENT_WALKING;
             }
 
