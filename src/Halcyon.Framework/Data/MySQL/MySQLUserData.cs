@@ -29,6 +29,7 @@ using System;
 using System.Collections;
 using System.Collections.Generic;
 using System.Data;
+using System.Linq;
 using System.Reflection;
 using System.Text.RegularExpressions;
 using System.Threading;
@@ -842,17 +843,22 @@ namespace Halcyon.Data.MySQL
         }
 
         /// <summary>
+        /// The agent's whole row (every column of <c>agents</c>), keyed by the account's id. The table has two more unique keys, the session id and the secure session id. The
+        /// statement used to be a REPLACE, which deletes every row that collides on any of the three; an upsert collides on the account's id only, and a second account's row
+        /// that held the same session id would make it fail instead. A session id is a fresh random id of one login, so no row does.
+        /// </summary>
+        internal static readonly string UpsertAgentSql = NamedColumnUpsert.Build("agents",
+            new[] { "UUID", "sessionID", "secureSessionID", "agentIP", "agentPort", "agentOnline", "loginTime", "logoutTime", "currentRegion", "currentHandle", "currentPos", "currentLookAt" },
+            new[] { "UUID" });
+
+        /// <summary>
         /// Creates a new agent and inserts it into the database
         /// </summary>
         /// <param name="agentdata">The agent data to be inserted</param>
         /// <returns>Success?</returns>
         public bool insertAgentRow(UserAgentData agentdata)
         {
-            // m_log.ErrorFormat("[MYSQL]: REPLACE AgentData: {0} at {1} {2}", agentdata.ProfileID, agentdata.Handle, agentdata.Position);
-            string sql = String.Empty;
-            sql += "REPLACE INTO ";
-            sql += "agents (UUID, sessionID, secureSessionID, agentIP, agentPort, agentOnline, loginTime, logoutTime, currentRegion, currentHandle, currentPos, currentLookAt) VALUES ";
-            sql += "(?UUID, ?sessionID, ?secureSessionID, ?agentIP, ?agentPort, ?agentOnline, ?loginTime, ?logoutTime, ?currentRegion, ?currentHandle, ?currentPos, ?currentLookAt);";
+            string sql = UpsertAgentSql;
             Dictionary<string, object> parameters = new Dictionary<string, object>();
 
             parameters["?UUID"] = agentdata.ProfileID.ToString();
@@ -908,14 +914,20 @@ namespace Halcyon.Data.MySQL
             }
         }
 
+        /// <summary>
+        /// A session's login: its row is written whole, keyed by the session id. The logout time is named and set to NULL, as the REPLACE this was did by leaving it out: a
+        /// session that is written as logged in again has not logged out.
+        /// </summary>
+        internal const string UpsertLoginHistorySql =
+            "INSERT INTO LoginHistory (session_id, user_id, login_time, logout_time, session_ip, last_region) " +
+            "VALUES (?sessionId, ?userId, ?loginTime, NULL, ?sessionIp, ?lastRegion) " +
+            "ON DUPLICATE KEY UPDATE user_id = VALUES(user_id), login_time = VALUES(login_time), logout_time = VALUES(logout_time), " +
+            "session_ip = VALUES(session_ip), last_region = VALUES(last_region)";
+
         private void UpdateLoginHistory(UserAgentData agent)
         {
             if (agent.AgentOnline)
             {
-                const string UPDATE_HISTORY =
-                    @"REPLACE INTO LoginHistory(session_id, user_id, login_time, session_ip, last_region) 
-                    VALUES(?sessionId, ?userId, ?loginTime, ?sessionIp, ?lastRegion)";
-
                 Dictionary<string, object> parameters = new Dictionary<string, object>();
                 parameters["?sessionId"] = agent.SessionID;
                 parameters["?userId"] = agent.ProfileID;
@@ -927,7 +939,7 @@ namespace Halcyon.Data.MySQL
                 {
                     using (ISimpleDB conn = _connFactory.GetConnection())
                     {
-                        conn.QueryNoResults(UPDATE_HISTORY, parameters);
+                        conn.QueryNoResults(UpsertLoginHistorySql, parameters);
                     }
                 }
                 catch (Exception e)
@@ -1509,6 +1521,24 @@ namespace Halcyon.Data.MySQL
             }
         }
 
+        /// <summary>The wearables and attachment-free state of an appearance: every column of <c>avatarappearance</c> after the owner's, in the order the parameters are added.</summary>
+        private static readonly string[] AppearanceColumns =
+        {
+            "serial", "visual_params", "texture", "avatar_height",
+            "body_item", "body_asset", "skin_item", "skin_asset", "hair_item", "hair_asset", "eyes_item", "eyes_asset",
+            "shirt_item", "shirt_asset", "pants_item", "pants_asset", "shoes_item", "shoes_asset", "socks_item", "socks_asset",
+            "jacket_item", "jacket_asset", "gloves_item", "gloves_asset", "undershirt_item", "undershirt_asset", "underpants_item", "underpants_asset",
+            "skirt_item", "skirt_asset", "alpha_item", "alpha_asset", "tattoo_item", "tattoo_asset", "physics_item", "physics_asset"
+        };
+
+        /// <summary>An avatar's appearance row, whole (every column of <c>avatarappearance</c>), keyed by the owner.</summary>
+        internal static readonly string UpsertAppearanceSql = NamedColumnUpsert.Build("avatarappearance",
+            new[] { "owner" }.Concat(AppearanceColumns).ToArray(), new[] { "owner" });
+
+        /// <summary>A bot outfit's appearance row, whole (every column of <c>botappearance</c>), keyed by the owner and the outfit's name.</summary>
+        internal static readonly string UpsertBotAppearanceSql = NamedColumnUpsert.Build("botappearance",
+            new[] { "owner", "outfitName", "lastUsed" }.Concat(AppearanceColumns).ToArray(), new[] { "owner", "outfitName" });
+
         /// <summary>
         /// Create (or replace if existing) an avatar appearence
         /// </summary>
@@ -1516,18 +1546,7 @@ namespace Halcyon.Data.MySQL
         /// <returns>Succes?</returns>
         public bool insertAppearanceRow(AvatarAppearance appearance)
         {
-            string sql = String.Empty;
-            sql += "REPLACE INTO ";
-            sql += "avatarappearance (owner, serial, visual_params, texture, avatar_height, ";
-            sql += "body_item, body_asset, skin_item, skin_asset, hair_item, hair_asset, eyes_item, eyes_asset, ";
-            sql += "shirt_item, shirt_asset, pants_item, pants_asset, shoes_item, shoes_asset, socks_item, socks_asset, ";
-            sql += "jacket_item, jacket_asset, gloves_item, gloves_asset, undershirt_item, undershirt_asset, underpants_item, underpants_asset, ";
-            sql += "skirt_item, skirt_asset, alpha_item, alpha_asset, tattoo_item, tattoo_asset, physics_item, physics_asset) values (";
-            sql += "?owner, ?serial, ?visual_params, ?texture, ?avatar_height, ";
-            sql += "?body_item, ?body_asset, ?skin_item, ?skin_asset, ?hair_item, ?hair_asset, ?eyes_item, ?eyes_asset, ";
-            sql += "?shirt_item, ?shirt_asset, ?pants_item, ?pants_asset, ?shoes_item, ?shoes_asset, ?socks_item, ?socks_asset, ";
-            sql += "?jacket_item, ?jacket_asset, ?gloves_item, ?gloves_asset, ?undershirt_item, ?undershirt_asset, ?underpants_item, ?underpants_asset, ";
-            sql += "?skirt_item, ?skirt_asset, ?alpha_item, ?alpha_asset, ?tattoo_item, ?tattoo_asset, ?physics_item, ?physics_asset)";
+            string sql = UpsertAppearanceSql;
 
             bool returnval = false;
 
@@ -1559,18 +1578,7 @@ namespace Halcyon.Data.MySQL
         /// </summary>
         private void InsertBotAppearanceRow(ISimpleDB conn, string outfitName, AvatarAppearance appearance)
         {
-            string sql = String.Empty;
-            sql += "REPLACE INTO ";
-            sql += "botappearance (owner, outfitName, lastUsed, serial, visual_params, texture, avatar_height, ";
-            sql += "body_item, body_asset, skin_item, skin_asset, hair_item, hair_asset, eyes_item, eyes_asset, ";
-            sql += "shirt_item, shirt_asset, pants_item, pants_asset, shoes_item, shoes_asset, socks_item, socks_asset, ";
-            sql += "jacket_item, jacket_asset, gloves_item, gloves_asset, undershirt_item, undershirt_asset, underpants_item, underpants_asset, ";
-            sql += "skirt_item, skirt_asset, alpha_item, alpha_asset, tattoo_item, tattoo_asset, physics_item, physics_asset) values (";
-            sql += "?owner, ?outfitName, ?lastUsed, ?serial, ?visual_params, ?texture, ?avatar_height, ";
-            sql += "?body_item, ?body_asset, ?skin_item, ?skin_asset, ?hair_item, ?hair_asset, ?eyes_item, ?eyes_asset, ";
-            sql += "?shirt_item, ?shirt_asset, ?pants_item, ?pants_asset, ?shoes_item, ?shoes_asset, ?socks_item, ?socks_asset, ";
-            sql += "?jacket_item, ?jacket_asset, ?gloves_item, ?gloves_asset, ?undershirt_item, ?undershirt_asset, ?underpants_item, ?underpants_asset, ";
-            sql += "?skirt_item, ?skirt_asset, ?alpha_item, ?alpha_asset, ?tattoo_item, ?tattoo_asset, ?physics_item, ?physics_asset)";
+            string sql = UpsertBotAppearanceSql;
 
             // we want to send in byte data, which means we can't just pass down strings
             Dictionary<string, object> parms = new Dictionary<string, object>();
@@ -1815,17 +1823,22 @@ namespace Halcyon.Data.MySQL
             }
         }
 
+        /// <summary>The baked textures of one request, a row each (cache id and texture id, both columns of <c>cachedbakedtextures</c>): a cache id already there takes the new texture.</summary>
+        internal static string UpsertCachedBakedTexturesSql(int count)
+        {
+            List<IReadOnlyList<string>> rows = new List<IReadOnlyList<string>>();
+            for (int i = 1; i < count + 1; i++)
+                rows.Add(new[] { "?cache" + i, "?texture" + i });
+            return NamedColumnUpsert.BuildRows("cachedbakedtextures", new[] { "cache", "texture" }, rows, new[] { "cache" });
+        }
+
         public override void SetCachedBakedTextures(Dictionary<UUID, UUID> bakedTextures)
         {
-            string sql = String.Empty;
-            //Replace into, as if the clothing gets reworn, we want to be able to use
-            //  the newest baked texture if something was corrupted the first time around
-            sql += "REPLACE INTO cachedbakedtextures (cache, texture) values ";
-            for(int i = 1; i < bakedTextures.Count + 1; i++)
-                sql += "(?cache" + i + ", ?texture" + i + "), ";
-            sql = sql.Remove(sql.Length - 2);//Remove the ", "
             try
             {
+                // An upsert, as if the clothing gets reworn, we want to be able to use
+                //  the newest baked texture if something was corrupted the first time around
+                string sql = UpsertCachedBakedTexturesSql(bakedTextures.Count);
                 Dictionary<string, object> parms = new Dictionary<string, object>();
                 int i = 1;
                 foreach(KeyValuePair<UUID, UUID> kvp in bakedTextures)

@@ -30,6 +30,7 @@ using System.Collections.Generic;
 using System.Data;
 using System.Drawing;
 using System.IO;
+using System.Linq;
 using System.Reflection;
 using System.Text;
 using System.Threading;
@@ -1167,28 +1168,21 @@ namespace Halcyon.Data.MySQL
             }
         }
 
-        /// <summary>The statement that writes a parcel's whole land row (a region of 10.0.x writes the same one; it knows no table of the privacy settings and leaves their rows alone).</summary>
-        internal const string ReplaceLandSql =
-            "replace into land (UUID, RegionUUID, " +
-                "LocalLandID, Bitmap, Name, Description, " +
-                "OwnerUUID, IsGroupOwned, Area, AuctionID, " +
-                "Category, ClaimDate, ClaimPrice, GroupUUID, " +
-                "SalePrice, LandStatus, LandFlags, LandingType, " +
-                "MediaAutoScale, MediaTextureUUID, MediaURL, " +
-                "MusicURL, PassHours, PassPrice, SnapshotUUID, " +
-                "UserLocationX, UserLocationY, UserLocationZ, " +
-                "UserLookAtX, UserLookAtY, UserLookAtZ, " +
-                "AuthbuyerID, OtherCleanTime, Dwell) values (" +
-                "?UUID, ?RegionUUID, " +
-                "?LocalLandID, ?Bitmap, ?Name, ?Description, " +
-                "?OwnerUUID, ?IsGroupOwned, ?Area, ?AuctionID, " +
-                "?Category, ?ClaimDate, ?ClaimPrice, ?GroupUUID, " +
-                "?SalePrice, ?LandStatus, ?LandFlags, ?LandingType, " +
-                "?MediaAutoScale, ?MediaTextureUUID, ?MediaURL, " +
-                "?MusicURL, ?PassHours, ?PassPrice, ?SnapshotUUID, " +
-                "?UserLocationX, ?UserLocationY, ?UserLocationZ, " +
-                "?UserLookAtX, ?UserLookAtY, ?UserLookAtZ, " +
-                "?AuthbuyerID, ?OtherCleanTime, ?Dwell)";
+        /// <summary>The columns of <c>land</c>, all of them: a parcel's whole row is written, each parameter named as its column (handoff brief 123 item G4).</summary>
+        internal static readonly string[] LandColumns =
+        {
+            "UUID", "RegionUUID", "LocalLandID", "Bitmap", "Name", "Description", "OwnerUUID", "IsGroupOwned", "Area", "AuctionID",
+            "Category", "ClaimDate", "ClaimPrice", "GroupUUID", "SalePrice", "LandStatus", "LandFlags", "LandingType",
+            "MediaAutoScale", "MediaTextureUUID", "MediaURL", "MusicURL", "PassHours", "PassPrice", "SnapshotUUID",
+            "UserLocationX", "UserLocationY", "UserLocationZ", "UserLookAtX", "UserLookAtY", "UserLookAtZ",
+            "AuthbuyerID", "OtherCleanTime", "Dwell"
+        };
+
+        /// <summary>
+        /// The statement that writes a parcel's whole land row, keyed by the parcel's id. It used to be <c>replace into land</c>, which a region of 10.0.x still sends: that one deletes the row and
+        /// inserts it again, and knows no table of the privacy settings and leaves their rows alone. This one changes the columns it names, so a column a later minor adds to <c>land</c> keeps its value (ADR 0047).
+        /// </summary>
+        internal static readonly string UpsertLandSql = NamedColumnUpsert.Build("land", LandColumns, new[] { "UUID" });
 
         public void StoreLandObject(ILandObject parcel)
         {
@@ -1196,7 +1190,7 @@ namespace Halcyon.Data.MySQL
             {
                 using (MySqlCommand cmd = conn.CreateCommand())
                 {
-                    cmd.CommandText = ReplaceLandSql;
+                    cmd.CommandText = UpsertLandSql;
 
                     FillLandCommand(cmd, parcel.landData, parcel.regionUUID);
 
@@ -1228,7 +1222,7 @@ namespace Halcyon.Data.MySQL
         #region Parcel privacy: parcel_privacy (region upgrade 6, handoff brief 123 item P1, ADR 0047)
 
         // The settings a parcel's holder chooses for who may see and hear the avatars on it (LandData.SeeAVs, AnyAVSounds, GroupAVSounds) are kept in a table of their own, keyed by the parcel's id: land is
-        // written a whole row at a time (replace into land) and so gains no column. A parcel has a row only when a setting is off; a parcel with none is open in every way, which is how every parcel stored
+        // written a whole row at a time by a region of 10.0.x (replace into land), which a later column would be reset by, so it gains no column until 10.2 (the 10.1 writer names its columns). A parcel has a row only when a setting is off; a parcel with none is open in every way, which is how every parcel stored
         // before the table reads. A failed read or write is never swallowed: a region that read nothing would load every parcel open, and storing them again would then delete the rows of the closed ones.
         // The statements go through ExecuteReader and ExecuteNonQuery, which retry once as the land statements do, and then throw.
 
@@ -1636,42 +1630,40 @@ namespace Halcyon.Data.MySQL
             return rs;
         }
 
+        /// <summary>The columns of <c>regionsettings</c>, all of them, and the parameter of each (handoff brief 123 item G4).</summary>
+        internal static readonly string[][] RegionSettingsColumns =
+        {
+            new[] { "regionUUID", "?RegionUUID" }, new[] { "block_terraform", "?BlockTerraform" }, new[] { "block_fly", "?BlockFly" },
+            new[] { "allow_damage", "?AllowDamage" }, new[] { "restrict_pushing", "?RestrictPushing" }, new[] { "allow_land_resell", "?AllowLandResell" },
+            new[] { "allow_land_join_divide", "?AllowLandJoinDivide" }, new[] { "block_show_in_search", "?BlockShowInSearch" },
+            new[] { "agent_limit", "?AgentLimit" }, new[] { "object_bonus", "?ObjectBonus" }, new[] { "maturity", "?Maturity" },
+            new[] { "disable_scripts", "?DisableScripts" }, new[] { "disable_collisions", "?DisableCollisions" }, new[] { "disable_physics", "?DisablePhysics" },
+            new[] { "terrain_texture_1", "?TerrainTexture1" }, new[] { "terrain_texture_2", "?TerrainTexture2" },
+            new[] { "terrain_texture_3", "?TerrainTexture3" }, new[] { "terrain_texture_4", "?TerrainTexture4" },
+            new[] { "elevation_1_nw", "?Elevation1NW" }, new[] { "elevation_2_nw", "?Elevation2NW" }, new[] { "elevation_1_ne", "?Elevation1NE" },
+            new[] { "elevation_2_ne", "?Elevation2NE" }, new[] { "elevation_1_se", "?Elevation1SE" }, new[] { "elevation_2_se", "?Elevation2SE" },
+            new[] { "elevation_1_sw", "?Elevation1SW" }, new[] { "elevation_2_sw", "?Elevation2SW" },
+            new[] { "water_height", "?WaterHeight" }, new[] { "terrain_raise_limit", "?TerrainRaiseLimit" }, new[] { "terrain_lower_limit", "?TerrainLowerLimit" },
+            new[] { "use_estate_sun", "?UseEstateSun" }, new[] { "fixed_sun", "?FixedSun" }, new[] { "sun_position", "?SunPosition" },
+            new[] { "covenant", "?Covenant" }, new[] { "Sandbox", "?Sandbox" },
+            new[] { "sunvectorx", "?SunVectorX" }, new[] { "sunvectory", "?SunVectorY" }, new[] { "sunvectorz", "?SunVectorZ" },
+            new[] { "covenantTimeStamp", "?CovenantTimeStamp" }
+        };
+
+        /// <summary>
+        /// The statement that writes a region's whole settings row, keyed by the region's id. A region of 10.0.x still sends <c>replace into regionsettings</c>; this one changes the columns it names,
+        /// so a column a later minor adds to <c>regionsettings</c> keeps its value (ADR 0047).
+        /// </summary>
+        internal static readonly string UpsertRegionSettingsSql = NamedColumnUpsert.Build("regionsettings",
+            RegionSettingsColumns.Select(c => c[0]).ToArray(), RegionSettingsColumns.Select(c => c[1]).ToArray(), new[] { "regionUUID" });
+
         public void StoreRegionSettings(RegionSettings rs)
         {
             using (MySqlConnection conn = GetConnection())
             {
                 using (MySqlCommand cmd = conn.CreateCommand())
                 {
-                    cmd.CommandText = "replace into regionsettings (regionUUID, " +
-                            "block_terraform, block_fly, allow_damage, " +
-                            "restrict_pushing, allow_land_resell, " +
-                            "allow_land_join_divide, block_show_in_search, " +
-                            "agent_limit, object_bonus, maturity, " +
-                            "disable_scripts, disable_collisions, " +
-                            "disable_physics, terrain_texture_1, " +
-                            "terrain_texture_2, terrain_texture_3, " +
-                            "terrain_texture_4, elevation_1_nw, " +
-                            "elevation_2_nw, elevation_1_ne, " +
-                            "elevation_2_ne, elevation_1_se, " +
-                            "elevation_2_se, elevation_1_sw, " +
-                            "elevation_2_sw, water_height, " +
-                            "terrain_raise_limit, terrain_lower_limit, " +
-                            "use_estate_sun, fixed_sun, sun_position, " +
-                            "covenant, Sandbox, sunvectorx, sunvectory, " +
-                            "sunvectorz, covenantTimeStamp) values ( ?RegionUUID, ?BlockTerraform, " +
-                            "?BlockFly, ?AllowDamage, ?RestrictPushing, " +
-                            "?AllowLandResell, ?AllowLandJoinDivide, " +
-                            "?BlockShowInSearch, ?AgentLimit, ?ObjectBonus, " +
-                            "?Maturity, ?DisableScripts, ?DisableCollisions, " +
-                            "?DisablePhysics, ?TerrainTexture1, " +
-                            "?TerrainTexture2, ?TerrainTexture3, " +
-                            "?TerrainTexture4, ?Elevation1NW, ?Elevation2NW, " +
-                            "?Elevation1NE, ?Elevation2NE, ?Elevation1SE, " +
-                            "?Elevation2SE, ?Elevation1SW, ?Elevation2SW, " +
-                            "?WaterHeight, ?TerrainRaiseLimit, " +
-                            "?TerrainLowerLimit, ?UseEstateSun, ?FixedSun, " +
-                            "?SunPosition, ?Covenant, ?Sandbox, " +
-                            "?SunVectorX, ?SunVectorY, ?SunVectorZ, ?CovenantTimeStamp)";
+                    cmd.CommandText = UpsertRegionSettingsSql;
 
                     FillRegionSettingsCommand(cmd, rs);
 

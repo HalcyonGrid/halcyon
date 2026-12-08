@@ -206,7 +206,7 @@ namespace Halcyon.AdminApi.Estates
         }
 
         /// <summary>
-        /// A region process keeps the estate it loaded and writes <b>the whole row</b> (<c>replace into estate_settings</c>, and the manager list from its copy) at the next in-world estate save by anyone, so an
+        /// A region process keeps the estate it loaded and writes <b>the whole row</b> (every column of <c>estate_settings</c>, and the manager list from its copy) at the next in-world estate save by anyone, so an
         /// owner or manager changed here while one of the estate's regions runs would be silently written back. Refused until the region is offline; null when none of the estate's regions is registered.
         /// </summary>
         private static OperationOutcome RunningRefusal(EstateControl control, uint estate)

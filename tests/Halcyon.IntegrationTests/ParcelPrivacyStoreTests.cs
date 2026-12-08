@@ -184,6 +184,29 @@ namespace Halcyon.IntegrationTests
             Execute("DELETE FROM parcel_privacy WHERE parcel_id = @p", ("@p", otherParcel.ToString()));
         }
 
+        /// <summary>The statement a region of 10.0.x sends for a parcel: a REPLACE of every column of land (the 10.1 writer is an upsert, <c>MySQLDataStore.UpsertLandSql</c>).</summary>
+        private static readonly string OldReplaceLandSql =
+            "replace into land (UUID, RegionUUID, " +
+            "LocalLandID, Bitmap, Name, Description, " +
+            "OwnerUUID, IsGroupOwned, Area, AuctionID, " +
+            "Category, ClaimDate, ClaimPrice, GroupUUID, " +
+            "SalePrice, LandStatus, LandFlags, LandingType, " +
+            "MediaAutoScale, MediaTextureUUID, MediaURL, " +
+            "MusicURL, PassHours, PassPrice, SnapshotUUID, " +
+            "UserLocationX, UserLocationY, UserLocationZ, " +
+            "UserLookAtX, UserLookAtY, UserLookAtZ, " +
+            "AuthbuyerID, OtherCleanTime, Dwell) values (" +
+            "?UUID, ?RegionUUID, " +
+            "?LocalLandID, ?Bitmap, ?Name, ?Description, " +
+            "?OwnerUUID, ?IsGroupOwned, ?Area, ?AuctionID, " +
+            "?Category, ?ClaimDate, ?ClaimPrice, ?GroupUUID, " +
+            "?SalePrice, ?LandStatus, ?LandFlags, ?LandingType, " +
+            "?MediaAutoScale, ?MediaTextureUUID, ?MediaURL, " +
+            "?MusicURL, ?PassHours, ?PassPrice, ?SnapshotUUID, " +
+            "?UserLocationX, ?UserLocationY, ?UserLocationZ, " +
+            "?UserLookAtX, ?UserLookAtY, ?UserLookAtZ, " +
+            "?AuthbuyerID, ?OtherCleanTime, ?Dwell)";
+
         [Test]
         public void ARegionOf10Point0WritingTheLandRowAgainLeavesTheSettingsAsTheyWere()
         {
@@ -198,7 +221,7 @@ namespace Halcyon.IntegrationTests
                 connection.Open();
                 using (MySqlCommand command = connection.CreateCommand())
                 {
-                    command.CommandText = MySQLDataStore.ReplaceLandSql;
+                    command.CommandText = OldReplaceLandSql;
                     MySQLDataStore.FillLandCommand(command, parcel.landData, m_regionId);
                     command.ExecuteNonQuery();
                 }

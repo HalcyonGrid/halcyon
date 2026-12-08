@@ -86,7 +86,7 @@ namespace Halcyon.IntegrationTests
                 { "start", "uri:" + regionName + "&128&128&30" }, { "channel", "PublicUriGridTests" }, { "version", "1.0" }, { "platform", "Linux" },
                 { "mac", "00:00:00:00:00:00" }, { "id0", "00000000000000000000000000000000" },
             };
-            string body = new XmlRpcRequest("login_to_simulator", new ArrayList { data }).ToString();
+            string body = XmlRpcWire.Serialize(new XmlRpcRequest("login_to_simulator", new ArrayList { data }));
 
             string reply = string.Empty;
             DateTime deadline = DateTime.UtcNow.AddSeconds(90);

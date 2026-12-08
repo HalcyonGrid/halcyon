@@ -72,6 +72,9 @@ namespace Halcyon.IntegrationTests
             string frozen = FrozenSchemas.Create(SchemaKind.Region);
             try
             {
+                // Loading land also reads parcel_privacy (region upgrade 6, handoff brief 123 item P1). A real region never runs on this database (the schema gate stops it at start);
+                // the table is added here, as upgrade 6 adds it, so the land read still works and the text stays unconverted, which is what this test is about.
+                FrozenSchemas.RunUpgrade(frozen, SchemaKind.Region, 6);
                 using (LogCapture log = new LogCapture())
                 {
                     MySQLDataStore store = new MySQLDataStore();

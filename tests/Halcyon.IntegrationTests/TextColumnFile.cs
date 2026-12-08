@@ -100,6 +100,18 @@ namespace Halcyon.IntegrationTests
             }
         }
 
+        /// <summary>Runs one upgrade script of <paramref name="kind"/> on <paramref name="database"/>, as <c>hc-database --upgrade</c> runs it, without recording it in schema_version.</summary>
+        public static void RunUpgrade(string database, SchemaKind kind, int version)
+        {
+            string sql = Halcyon.Database.SchemaUpgrader.Scripts(kind).Single(s => s.Version == version).Read();
+            using (MySqlConnection connection = new MySqlConnection(ConnectionString(database)))
+            {
+                connection.Open();
+                foreach (string statement in SqlScript.Split(sql))
+                    Run(connection, statement);
+            }
+        }
+
         public static string ConnectionString(string database)
         {
             return HalcyonDatabase.ServerConnectionString + "Database=" + database + ";";

@@ -92,6 +92,12 @@ namespace Halcyon.Data.MySQL
             get { return new List<string>(m_FieldMap.Keys).ToArray(); }
         }
 
+        /// <summary>The columns of <c>estate_settings</c> the store reads and writes: the fields of <see cref="EstateSettings"/>, by name.</summary>
+        internal IReadOnlyList<string> Columns
+        {
+            get { return FieldList; }
+        }
+
         /// <summary>
         /// What this store last read or wrote for each settings object it handed out. Every region of an estate holds its own copy, read at its
         /// start and again when another region tells it the estate changed. A save wrote the whole copy (a REPLACE of the row, and each list
@@ -424,7 +430,7 @@ namespace Halcyon.Data.MySQL
             }
 
             // A settings object this store did not hand out (none of the region's own): the whole row, as before.
-            ReplaceEstateSettings(es);
+            UpsertEstateSettings(es);
             RememberFields(es);
         }
 
@@ -452,9 +458,18 @@ namespace Halcyon.Data.MySQL
             }
         }
 
-        private void ReplaceEstateSettings(EstateSettings es)
+        /// <summary>
+        /// The statement that writes an estate's whole row: every column of <c>estate_settings</c> (the fields of <see cref="EstateSettings"/> are its columns), in the insert list and in the
+        /// update list but for the key, which is only in the first (handoff brief 123 item G4).
+        /// </summary>
+        internal static string UpsertEstateSettingsSql(IReadOnlyList<string> fields)
         {
-            string sql = "replace into estate_settings (" + String.Join(",", FieldList) + ") values ( ?" + String.Join(", ?", FieldList) + ")";
+            return NamedColumnUpsert.Build("estate_settings", fields, new[] { "EstateID" });
+        }
+
+        private void UpsertEstateSettings(EstateSettings es)
+        {
+            string sql = UpsertEstateSettingsSql(FieldList);
 
             using (MySqlConnection conn = GetConnection())
             {
@@ -949,6 +964,10 @@ namespace Halcyon.Data.MySQL
 
         #region Telehub pieces
 
+        /// <summary>A region's telehub, whole (every column of <c>telehubs</c>), keyed by the region's id.</summary>
+        internal static readonly string UpsertTelehubSql = NamedColumnUpsert.Build("telehubs",
+            new[] { "RegionID", "TelehubLoc", "TelehubRot", "ObjectUUID", "Spawns", "Name" }, new[] { "RegionID" });
+
         /// <summary>
         ///     Adds a new telehub in the region. Replaces an old one automatically.
         /// </summary>
@@ -956,7 +975,7 @@ namespace Halcyon.Data.MySQL
         /// <param name="regionhandle"> </param>
         public void AddTelehub(Telehub telehub)
         {
-            string sql = "REPLACE into telehubs (RegionID, TelehubLoc, TelehubRot, ObjectUUID, Spawns, Name) VALUES (?RegionID, ?TelehubLoc, ?TelehubRot, ?ObjectUUID, ?Spawns, ?Name)";
+            string sql = UpsertTelehubSql;
 
             using (MySqlConnection conn = GetConnection())
             {
