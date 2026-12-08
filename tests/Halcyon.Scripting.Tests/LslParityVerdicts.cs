@@ -108,9 +108,9 @@ namespace Halcyon.Scripting.Tests
         {
             new ParityGroup(
                 "S1-7",
-                "Environment per agent: llSetAgentEnvironment, llReplaceAgentEnvironment, llReplaceEnvironment, ENV_INVALID_AGENT",
+                "Environment per agent: llSetAgentEnvironment, llReplaceAgentEnvironment, ENV_INVALID_AGENT (llReplaceEnvironment built by brief 123 item B4; the two agent functions wait for a decision, see docs/environment.md)",
                 "",
-                "llSetAgentEnvironment llReplaceAgentEnvironment llReplaceEnvironment",
+                "llSetAgentEnvironment llReplaceAgentEnvironment",
                 "ENV_INVALID_AGENT",
                 ""),
             new ParityGroup(

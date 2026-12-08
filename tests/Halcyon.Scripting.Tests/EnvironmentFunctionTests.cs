@@ -161,6 +161,7 @@ default
             public bool ImportRegionEnvironment(string llsdXml) { return false; }
             public bool ImportParcelEnvironment(UUID parcelId, int parcelLocalId, string llsdXml) { return false; }
             public bool ImportScriptOverrides(UUID parcelId, int parcelLocalId, IReadOnlyList<object> rules) { return false; }
+            public int ReplaceEnvironment(UUID ownerId, UUID scriptId, Vector3 position, string environment, int trackNo, int dayLength, int dayOffset, System.Func<string, UUID?> findInObject, out string reason, out bool say) { reason = null; say = false; return -3; }
         }
 
         [Test]

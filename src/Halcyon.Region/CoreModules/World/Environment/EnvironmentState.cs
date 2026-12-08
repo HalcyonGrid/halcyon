@@ -22,6 +22,9 @@ namespace Halcyon.Region.CoreModules.World.LightShare
         public OSDMap Environment;
         public bool Changed;
 
+        /// <summary>True when the refusal is that the settings asset could not be found or may not be named (a script's call answers <c>ENV_NO_ENVIRONMENT</c> for it, not <c>ENV_VALIDATION_FAIL</c>).</summary>
+        public bool AssetMissing;
+
         public bool Ok { get { return Status == (int)HttpStatusCode.OK; } }
 
         public static EnvironmentUpdate Fail(HttpStatusCode status, string message) { return new EnvironmentUpdate { Status = (int)status, Message = message }; }
@@ -375,6 +378,84 @@ namespace Halcyon.Region.CoreModules.World.LightShare
         }
 
         /// <summary>
+        /// <c>llReplaceEnvironment</c> (docs/environment.md): the settings asset <paramref name="assetId"/> (a sky, a water or a day cycle) put on the region's (<paramref name="parcelId"/> zero) or a parcel's environment at
+        /// <paramref name="trackNo"/> (-1 all, 0 the water, 1 to 4 the sky tracks), with the day length and offset (-1 leaves one as it is), stored as a viewer's change is, but with what scripts layered on it kept. The asset is one the
+        /// caller has already decided the script's owner may name (<paramref name="assetAuthorised"/>: an item of the script's own prim), or else one the owner may name as a viewer's request would (<paramref name="ownerId"/>'s inventory).
+        /// Nothing stored and <c>Changed</c> false when it leaves the row as it was.
+        /// </summary>
+        public EnvironmentUpdate ReplaceFromScript(UUID ownerId, bool assetAuthorised, UUID parcelId, int parcelLocalId, int trackNo, UUID assetId, int dayLength, int dayOffset)
+        {
+            if (trackNo < -1 || trackNo > SettingsAsset.MaxTracks - 1)
+                return EnvironmentUpdate.Fail(HttpStatusCode.BadRequest, "That track does not exist.");
+            if (dayLength != -1 && !SettingsAsset.DayLengthOk(dayLength))
+                return EnvironmentUpdate.Fail(HttpStatusCode.BadRequest, "The day length must be between 4 hours and 7 days.");
+
+            // An offset is a time of day: a day or more is taken round (86400 and 0 are both UTC), a negative one leaves it.
+            ScriptNumbers numbers = new ScriptNumbers { DayLength = dayLength, DayOffset = dayOffset < 0 ? -1 : dayOffset % SettingsAsset.MaxDayOffset };
+            OSDMap env = new OSDMap { ["day_asset"] = OSD.FromUUID(assetId) };
+            return ApplyEnvironment(ownerId, assetAuthorised, parcelId, parcelLocalId, trackNo, env, numbers);
+        }
+
+        /// <summary>
+        /// <c>llReplaceEnvironment</c> with no environment: all tracks (-1) put the scope back as a viewer's reset does (a parcel to the region's environment, the region to the default day, and what scripts layered goes with it); a sky
+        /// track 2 to 4 is emptied. Nothing stored and <c>Changed</c> false when there is nothing to remove. The water and the ground-level track cannot be removed (the caller refuses before it gets here).
+        /// </summary>
+        public EnvironmentUpdate RemoveFromScript(UUID parcelId, int parcelLocalId, int trackNo)
+        {
+            if (trackNo != -1 && (trackNo < 2 || trackNo > SettingsAsset.MaxTracks - 1))
+                return EnvironmentUpdate.Fail(HttpStatusCode.BadRequest, "That track cannot be removed.");
+
+            bool region = parcelId == UUID.Zero;
+            lock (m_writeLock)
+            {
+                Entry entry = EntryOf(parcelId);
+                if (trackNo == -1)
+                {
+                    if (entry == null || IsDefaultRow(entry.Row, parcelId))
+                        return new EnvironmentUpdate { Changed = false, Environment = DescribeLocked(parcelId, parcelLocalId, true) };
+                    return Reset(parcelId, parcelLocalId, -1);
+                }
+
+                // One sky track above the ground: a parcel with no environment of its own has none to empty.
+                if (!region && (entry == null || entry.Day == null))
+                    return new EnvironmentUpdate { Changed = false, Environment = DescribeLocked(parcelId, parcelLocalId, true) };
+
+                OSDMap day = CurrentDay(parcelId);
+                OSDArray tracks = (OSDArray)day["tracks"];
+                OSDMap frames = (OSDMap)day["frames"];
+                if (trackNo >= tracks.Count || ((OSDArray)tracks[trackNo]).Count == 0)
+                    return new EnvironmentUpdate { Changed = false, Environment = DescribeLocked(parcelId, parcelLocalId, true) };
+                tracks[trackNo] = new OSDArray();
+                DropUnusedFrames(tracks, frames);
+
+                SettingsCheck whole = SettingsAsset.CheckParsed(day);
+                if (!whole.Ok)
+                    return EnvironmentUpdate.Fail(HttpStatusCode.BadRequest, whole.Error);
+
+                StoredEnvironment next = Current(parcelId);
+                next.DayCycle = SettingsAsset.ToStoredText(whole.Settings);
+                next.DayAssetId = UUID.Zero;   // no longer the whole of the asset it was applied from
+                next.Version = (m_region == null && region ? 1 : Current(parcelId).Version) + 1;
+                next.Source = StoredEnvironment.SourceViewer;
+                next.RegionId = m_regionId;
+                next.ParcelId = parcelId;
+
+                EnvironmentUpdate stored = Store(next, region);
+                if (stored != null)
+                    return stored;
+                return new EnvironmentUpdate { Changed = true, Environment = DescribeLocked(parcelId, parcelLocalId, true) };
+            }
+        }
+
+        /// <summary>Is the row what a viewer's reset would write: no day of its own, no layer, the default numbers (the estate's parcel switch is not a decision about the environment)?</summary>
+        private bool IsDefaultRow(StoredEnvironment row, UUID parcelId)
+        {
+            StoredEnvironment defaults = DefaultRow(parcelId);
+            return row.DayCycle == null && row.ScriptOverrides == null && row.DayAssetId == UUID.Zero && row.DayLength == defaults.DayLength && row.DayOffset == defaults.DayOffset
+                && row.Flags == defaults.Flags && row.Altitudes.SequenceEqual(defaults.Altitudes);
+        }
+
+        /// <summary>
         /// A region archive's environment entry (the shape a read answers with). An entry that says <c>is_default</c> is a region that had no day cycle of its own, so it is not made an explicit one here: a
         /// region that has one of its own is reset to the default day first, and only the numbers the entry carries (length, offset, altitudes, flags) are applied, and only when they differ from what the
         /// region then has. Anything else is applied as <see cref="ApplyTrusted"/> does. Nothing stored, nothing changed, when the entry is the default and so is the region.
@@ -432,6 +513,22 @@ namespace Halcyon.Region.CoreModules.World.LightShare
             OSDMap env = (parsed as OSDMap)?["environment"] as OSDMap;
             if (env == null)
                 return EnvironmentUpdate.Fail(HttpStatusCode.BadRequest, "The request holds no environment.");
+            return ApplyEnvironment(agentId, trusted, parcelId, parcelLocalId, trackNo, env, null);
+        }
+
+        /// <summary>The numbers of a script's <c>llReplaceEnvironment</c>: already range-checked, -1 for "leave it". An offset of 0 is a real offset here (a viewer's request has no way to say it).</summary>
+        private sealed class ScriptNumbers
+        {
+            public int DayLength = -1;
+            public int DayOffset = -1;
+        }
+
+        /// <summary>
+        /// The change a request body or a script's call comes to. A script's (<paramref name="script"/> not null) keeps what scripts layered on the environment, takes its length and offset from the call, and stores
+        /// nothing when the row would stay as it is.
+        /// </summary>
+        private EnvironmentUpdate ApplyEnvironment(UUID agentId, bool trusted, UUID parcelId, int parcelLocalId, int trackNo, OSDMap env, ScriptNumbers script)
+        {
             if (trackNo < -1 || trackNo > SettingsAsset.MaxTracks - 1)
                 return EnvironmentUpdate.Fail(HttpStatusCode.BadRequest, "That track does not exist.");
 
@@ -468,13 +565,23 @@ namespace Halcyon.Region.CoreModules.World.LightShare
                         return failure;
                 }
 
-                EnvironmentUpdate numbers = ApplyNumbers(env, region, next);
+                EnvironmentUpdate numbers = ApplyNumbers(env, region, next, script);
                 if (numbers != null)
                     return numbers;
 
                 if (dayText != null)
                     next.DayCycle = dayText;
-                next.ScriptOverrides = null;   // a person's change is the environment now: what scripts layered on the old one goes
+                if (script != null)
+                {
+                    // A script's replacement leaves the layer llSetEnvironment made where it is (the wiki: "parameter overrides survive replacement"), and a replacement that changes nothing is not a change.
+                    StoredEnvironment before = Current(parcelId);
+                    if (before.DayCycle == next.DayCycle && before.DayAssetId == next.DayAssetId && before.DayName == next.DayName && before.DayLength == next.DayLength && before.DayOffset == next.DayOffset)
+                        return new EnvironmentUpdate { Changed = false, Environment = DescribeLocked(parcelId, parcelLocalId, true) };
+                }
+                else
+                {
+                    next.ScriptOverrides = null;   // a person's change is the environment now: what scripts layered on the old one goes
+                }
                 next.Version = (m_region == null && region ? 1 : Current(parcelId).Version) + 1;
                 next.Source = StoredEnvironment.SourceViewer;
                 next.RegionId = m_regionId;
@@ -487,8 +594,17 @@ namespace Halcyon.Region.CoreModules.World.LightShare
             }
         }
 
-        private static EnvironmentUpdate ApplyNumbers(OSDMap env, bool region, StoredEnvironment next)
+        private static EnvironmentUpdate ApplyNumbers(OSDMap env, bool region, StoredEnvironment next, ScriptNumbers script = null)
         {
+            if (script != null)
+            {
+                if (script.DayLength != -1)
+                    next.DayLength = script.DayLength;
+                if (script.DayOffset >= 0)
+                    next.DayOffset = script.DayOffset;
+                return null;
+            }
+
             if (env.TryGetValue("day_length", out OSD length) && length.Type != OSDType.Unknown && length.AsInteger() > 0)
             {
                 if (!SettingsAsset.DayLengthOk(length.AsInteger()))
@@ -546,7 +662,11 @@ namespace Halcyon.Region.CoreModules.World.LightShare
             // A refusal for an asset the agent may not use says what a missing asset says: it does not tell the agent whether the id exists.
             AssetBase asset = assetId == UUID.Zero || !assetAllowed ? null : m_readAsset(assetId);
             if (asset == null || asset.Type != (sbyte)AssetType.Settings)
-                return EnvironmentUpdate.Fail(HttpStatusCode.BadRequest, "That settings asset cannot be found.");
+            {
+                EnvironmentUpdate missing = EnvironmentUpdate.Fail(HttpStatusCode.BadRequest, "That settings asset cannot be found.");
+                missing.AssetMissing = true;
+                return missing;
+            }
 
             SettingsCheck check = SettingsAsset.Check(asset.Data);
             if (!check.Ok)
@@ -629,7 +749,15 @@ namespace Halcyon.Region.CoreModules.World.LightShare
                     break;
             }
 
-            // Keep the frames something refers to.
+            DropUnusedFrames(tracks, frames);
+
+            result = current;
+            return null;
+        }
+
+        /// <summary>Keeps the frames something refers to.</summary>
+        private static void DropUnusedFrames(OSDArray tracks, OSDMap frames)
+        {
             HashSet<string> used = new HashSet<string>();
             foreach (OSD track in tracks)
             {
@@ -641,9 +769,6 @@ namespace Halcyon.Region.CoreModules.World.LightShare
             }
             foreach (string name in ((IDictionary<string, OSD>)frames).Keys.Where(k => !used.Contains(k)).ToList())
                 frames.Remove(name);
-
-            result = current;
-            return null;
         }
 
         private static string FrameName(string kind, OSDMap settings)

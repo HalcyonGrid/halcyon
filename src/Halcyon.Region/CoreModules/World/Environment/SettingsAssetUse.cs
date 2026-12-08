@@ -23,5 +23,16 @@ namespace Halcyon.Region.CoreModules.World.LightShare
                 return false;
             return (item.CurrentPermissions & (uint)PermissionMask.Transfer) != 0 || item.CreatorIdAsUuid == agentId;
         }
+
+        /// <summary>
+        /// May <paramref name="ownerId"/>, the owner of a script, use the settings asset an item in the script's own prim names (<c>llReplaceEnvironment</c>)? The item is a settings item and is not a no-transfer item the
+        /// owner did not make: the same rule as <see cref="ItemMayBeUsed"/>, since the object's contents are shown to a region full of people in the same way.
+        /// </summary>
+        public static bool TaskItemMayBeUsed(TaskInventoryItem item, UUID ownerId)
+        {
+            if (item == null || item.Type != (int)AssetType.Settings || item.InvType != (int)InventoryType.Settings)
+                return false;
+            return (item.CurrentPermissions & (uint)PermissionMask.Transfer) != 0 || item.CreatorID == ownerId;
+        }
     }
 }

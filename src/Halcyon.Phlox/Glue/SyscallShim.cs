@@ -694,6 +694,7 @@ namespace Halcyon.Phlox.Glue
 				Shim_llTransferOwnership,  //631
 				Shim_llTeleportAgent,  //632
 				Shim_llTeleportAgentGlobalCoords,  //633
+				Shim_llReplaceEnvironment,  //634
         };
 
         public void SetScriptEventFlags()
@@ -6595,6 +6596,19 @@ namespace Halcyon.Phlox.Glue
             {
                 self._systemAPI.llTeleportAgentGlobalCoords(p0, p1, p2, p3);
             });
+        }
+
+        static private void Shim_llReplaceEnvironment(SyscallShim self)
+        {
+            int p4 = ConvToInt(self._interpreter.ScriptState.Operands.Pop());
+            int p3 = ConvToInt(self._interpreter.ScriptState.Operands.Pop());
+            int p2 = ConvToInt(self._interpreter.ScriptState.Operands.Pop());
+            string p1 = ConvToString(self._interpreter.ScriptState.Operands.Pop());
+            Vector3 p0 = ConvToVector(self._interpreter.ScriptState.Operands.Pop());
+
+            int ret = self._systemAPI.llReplaceEnvironment(p0, p1, p2, p3, p4);
+
+            self._interpreter.SafeOperandsPush(ConvToLSLType(ret));
         }
 
         static private void Shim_llRequestUserKey(SyscallShim self)

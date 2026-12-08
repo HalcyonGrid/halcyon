@@ -4446,6 +4446,13 @@ namespace Halcyon.Phlox.Types
                 ParamNames = new string[] {"agent", "global_coordinates", "region_coordinates", "look_at"},
                 TableIndex = 633
             }},
+            {"llReplaceEnvironment", new FunctionSig {
+                FunctionName =  "llReplaceEnvironment",
+                ReturnType = VarType.Integer,
+                ParamTypes = new VarType[] {VarType.Vector, VarType.String, VarType.Integer, VarType.Integer, VarType.Integer},
+                ParamNames = new string[] {"position", "environment", "track_no", "day_length", "day_offset"},
+                TableIndex = 634
+            }},
      };
 	}
 }

@@ -5,6 +5,7 @@ using System.Collections.Generic;
 using Halcyon.Region.CoreModules.World.LightShare;
 using Halcyon.Region.Framework.Interfaces;
 using LibreMetaverse;
+using Halcyon.Framework;
 using LSL_List = Halcyon.Phlox.Types.LSLList;
 using LSL_Vector = LibreMetaverse.Vector3;
 
@@ -49,6 +50,59 @@ namespace Halcyon.Scripting
             if (status == EnvironmentStatus.InvalidRule || status == EnvironmentStatus.ValidationFail)
                 ScriptShoutError("llSetEnvironment: " + reason);
             return status;
+        }
+
+        public int llReplaceEnvironment(LSL_Vector position, string environment, int track_no, int day_length, int day_offset)
+        {
+            IExtEnvironment extended = World.RequestModuleInterface<IExtEnvironment>();
+            if (extended == null)
+                return EnvironmentStatus.NoEnvironment;
+
+            int status;
+            string reason;
+            bool say;
+            try
+            {
+                status = extended.ReplaceEnvironment(m_host.OwnerID, m_itemID, position, environment, track_no, day_length, day_offset, EnvironmentSettingsItem, out reason, out say);
+            }
+            catch (Exception e)
+            {
+                // The region side failed (the region is going away, a store threw): the type only is logged.
+                m_log.DebugFormat("[LSL]: llReplaceEnvironment failed on the region side ({0})", e.GetType().Name);
+                return EnvironmentStatus.NoEnvironment;
+            }
+
+            if (say)
+                ScriptShoutError("llReplaceEnvironment: " + reason);
+            return status;
+        }
+
+        /// <summary>
+        /// The asset of a settings item of this script's own prim that its owner may use, found by its name first (so that no one can make an item's name a key) and then by its asset id; null when there is none.
+        /// </summary>
+        private UUID? EnvironmentSettingsItem(string nameOrKey)
+        {
+            if (string.IsNullOrEmpty(nameOrKey))
+                return null;
+            UUID owner = m_host.OwnerID;
+            bool isKey = UUID.TryParse(nameOrKey, out UUID key);
+            lock (m_host.TaskInventory)
+            {
+                foreach (TaskInventoryItem item in m_host.TaskInventory.Values)
+                {
+                    if (item.Name == nameOrKey)
+                        return SettingsAssetUse.TaskItemMayBeUsed(item, owner) ? item.AssetID : (UUID?)null;
+                }
+                if (isKey)
+                {
+                    foreach (TaskInventoryItem item in m_host.TaskInventory.Values)
+                    {
+                        if (item.AssetID == key && SettingsAssetUse.TaskItemMayBeUsed(item, owner))
+                            return item.AssetID;
+                    }
+                }
+            }
+            return null;
         }
 
         /// <summary>The id a texture rule names: a texture item of this script's own prim by its name (first, so that no one can make an item's name a key), else a key; null when it is neither.</summary>

@@ -195,19 +195,9 @@ namespace Halcyon.Region.CoreModules.World.LightShare
             }
 
             // Who: the script's owner, by the rule a person is held to in the viewer. Before anything is parsed or written, and before the region's throttle: a script that may not change this costs it nothing.
-            long now = Clock();
-            (UUID, UUID, UUID) refusedKey = (ownerId, scriptId, parcelId);
-            if (RefusedRecently(refusedKey, now))
+            if (!MayScriptChange(scene, state, ownerId, scriptId, parcel, parcelId))
             {
-                // Not asked again: the answer of a moment ago stands. No lookup, no log line.
                 reason = "the owner of this script may not change the environment there";
-                return EnvironmentStatus.NoPermissions;
-            }
-            if (!EnvironmentPermission.MayChange(scene, state.AllowParcelOverride, ownerId, parcel))
-            {
-                NoteRefused(refusedKey, now);
-                reason = "the owner of this script may not change the environment there";
-                m_log.DebugFormat("[ENVIRONMENT]: {0} may not change the environment of {1} in {2} (a script)", ownerId, parcel == null ? "the region" : "a parcel", scene.RegionInfo.RegionName);
                 return EnvironmentStatus.NoPermissions;
             }
 
@@ -261,6 +251,126 @@ namespace Halcyon.Region.CoreModules.World.LightShare
             }
             reason = null;
             return EnvironmentStatus.Ok;
+        }
+
+        public int ReplaceEnvironment(UUID ownerId, UUID scriptId, Vector3 position, string environment, int trackNo, int dayLength, int dayOffset, Func<string, UUID?> findInObject, out string reason, out bool say)
+        {
+            reason = "the region has no environment to change";
+            say = false;
+            // RemoveRegion nulls the fields from another thread: read them once.
+            Scene scene = m_scene;
+            EnvironmentState state = m_state;
+            ScriptEnvironmentThrottle throttle = m_throttle;
+            if (state == null || scene == null || throttle == null)
+                return EnvironmentStatus.NoEnvironment;
+
+            // Where: the region, or the parcel at the position (z is ignored). A position with no parcel is a place the owner may not change.
+            ILandObject parcel = null;
+            UUID parcelId = UUID.Zero;
+            if (!(position.X == -1 && position.Y == -1))
+            {
+                parcel = scene.LandChannel.GetLandObject(position.X, position.Y);
+                if (parcel == null)
+                {
+                    reason = "there is no parcel at that position";
+                    return EnvironmentStatus.NoPermissions;
+                }
+                parcelId = parcel.landData.GlobalID;
+            }
+
+            // Who: before anything is read, looked up or throttled, as llSetEnvironment does.
+            if (!MayScriptChange(scene, state, ownerId, scriptId, parcel, parcelId))
+            {
+                reason = "the owner of this script may not change the environment there";
+                return EnvironmentStatus.NoPermissions;
+            }
+
+            bool remove = string.IsNullOrEmpty(environment) || (UUID.TryParse(environment, out UUID nothing) && nothing == UUID.Zero);
+
+            // The water and the ground-level track are never removed (the wiki: a refusal for permission, with a message). It takes nothing from the throttle.
+            if (remove && (trackNo == 0 || trackNo == 1))
+            {
+                reason = "the water and the ground track cannot be removed";
+                say = true;
+                return EnvironmentStatus.NoPermissions;
+            }
+
+            if (!throttle.TryAcquire(ownerId, scriptId))
+            {
+                reason = "too many calls: wait and try again";
+                return EnvironmentStatus.Throttle;
+            }
+
+            if (trackNo < -1 || trackNo > SettingsAsset.MaxTracks - 1)
+            {
+                reason = "that track does not exist";
+                say = true;
+                return EnvironmentStatus.ValidationFail;
+            }
+
+            int localId = parcel == null ? -1 : parcel.landData.LocalID;
+            EnvironmentUpdate update;
+            if (remove)
+            {
+                update = state.RemoveFromScript(parcelId, localId, trackNo);
+            }
+            else
+            {
+                // An item of the script's own prim by name, then by asset id (the owner's right to it is the item's), else a key the owner may name as a viewer's request would.
+                UUID? item = findInObject?.Invoke(environment);
+                bool inObject = item.HasValue && item.Value != UUID.Zero;
+                UUID assetId = inObject ? item.Value : (UUID.TryParse(environment, out UUID key) ? key : UUID.Zero);
+                if (assetId == UUID.Zero)
+                {
+                    reason = "no settings item has that name, and the name is not a key";
+                    say = true;
+                    return EnvironmentStatus.NoEnvironment;
+                }
+                update = state.ReplaceFromScript(ownerId, inObject, parcelId, localId, trackNo, assetId, dayLength, dayOffset);
+            }
+
+            if (!update.Ok)
+            {
+                say = true;
+                if (update.AssetMissing)
+                {
+                    reason = "the environment could not be found";
+                    return EnvironmentStatus.NoEnvironment;
+                }
+                reason = update.Status == (int)HttpStatusCode.BadRequest ? "the environment cannot be put there, or a number is out of its range" : "the region could not apply the change";
+                return EnvironmentStatus.ValidationFail;
+            }
+
+            if (update.Changed)
+            {
+                m_log.DebugFormat("[ENVIRONMENT]: A script of {0} replaced the environment of {1} in {2}", ownerId, parcel == null ? "the region" : "a parcel", scene.RegionInfo.RegionName);
+                if (parcel != null)
+                {
+                    lock (m_parcelsToTell)
+                        m_parcelsToTell[parcelId] = parcel;
+                }
+                m_gate.Mark(parcelId);
+            }
+            reason = null;
+            return EnvironmentStatus.Ok;
+        }
+
+        /// <summary>
+        /// May the owner of this script change the environment of the region (<paramref name="parcel"/> null) or the parcel: the rule of a viewer's change (<see cref="EnvironmentPermission"/>), asked at most once a
+        /// <see cref="PermissionRecheckMs"/> for a refused owner, script and scope. Shared by <c>llSetEnvironment</c> and <c>llReplaceEnvironment</c>.
+        /// </summary>
+        private bool MayScriptChange(Scene scene, EnvironmentState state, UUID ownerId, UUID scriptId, ILandObject parcel, UUID parcelId)
+        {
+            long now = Clock();
+            (UUID, UUID, UUID) refusedKey = (ownerId, scriptId, parcelId);
+            if (RefusedRecently(refusedKey, now))
+                return false;   // not asked again: the answer of a moment ago stands. No lookup, no log line.
+            if (EnvironmentPermission.MayChange(scene, state.AllowParcelOverride, ownerId, parcel))
+                return true;
+
+            NoteRefused(refusedKey, now);
+            m_log.DebugFormat("[ENVIRONMENT]: {0} may not change the environment of {1} in {2} (a script)", ownerId, parcel == null ? "the region" : "a parcel", scene.RegionInfo.RegionName);
+            return false;
         }
 
         /// <summary>Did a check refuse this script at this scope less than <see cref="PermissionRecheckMs"/> ago?</summary>
