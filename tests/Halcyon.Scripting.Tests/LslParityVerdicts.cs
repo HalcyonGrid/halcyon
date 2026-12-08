@@ -26,6 +26,13 @@ namespace Halcyon.Scripting.Tests
                 "XP_ERROR_UNKNOWN_ERROR",
                 "experience_permissions experience_permissions_denied"),
             new ParityGroup(
+                "Agent environment",
+                "llSetAgentEnvironment and llReplaceAgentEnvironment are experience functions: the script must run in an experience the avatar has granted, and the viewers take one avatar's environment only as an experience's push (GenericMessage PushExpEnvironment, keyed by the experience id).",
+                "Delayed with experiences (owner decision 2026-12-07): built with the experience service, which supplies the consent and the experience id.",
+                "llReplaceAgentEnvironment llSetAgentEnvironment",
+                "ENV_INVALID_AGENT",
+                ""),
+            new ParityGroup(
                 "Company experiences",
                 "llOpenFloater works only for a script compiled in a Second Life-company experience.",
                 "Delayed with experiences: needs the experience service and a viewer window the grid may open.",
@@ -106,13 +113,6 @@ namespace Halcyon.Scripting.Tests
         /// </summary>
         public static readonly ParityGroup[] Planned =
         {
-            new ParityGroup(
-                "S1-7",
-                "Environment per agent: llSetAgentEnvironment, llReplaceAgentEnvironment, ENV_INVALID_AGENT (llReplaceEnvironment built by brief 123 item B4; the two agent functions wait for a decision, see docs/environment.md)",
-                "",
-                "llSetAgentEnvironment llReplaceAgentEnvironment",
-                "ENV_INVALID_AGENT",
-                ""),
             new ParityGroup(
                 "S1-8",
                 "PRIM_REFLECTION_PROBE* (implement if a probe can be stored as an extra parameter; otherwise Delayed with that reason)",
