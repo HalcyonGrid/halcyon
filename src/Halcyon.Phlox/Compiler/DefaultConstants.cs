@@ -414,6 +414,11 @@ namespace Halcyon.Phlox.Compiler
             {"PRIM_COLLISION_SOUND", new ConstantSymbol("PRIM_COLLISION_SOUND", SymbolTable.INT, "53")},
             {"PRIM_CLICK_ACTION", new ConstantSymbol("PRIM_CLICK_ACTION", SymbolTable.INT, "43")},   // [PRIM_CLICK_ACTION, integer action] (brief 105 batch S1-2)
             {"PRIM_PROJECTOR", new ConstantSymbol("PRIM_PROJECTOR", SymbolTable.INT, "42")},   // [PRIM_PROJECTOR, string texture, float fov, float focus, float ambiance] (brief 123 item B1)
+            // [PRIM_REFLECTION_PROBE, integer enable, float ambiance, float clip_distance, integer flags] and its three flags (brief 123 item B5, batch S1-8).
+            {"PRIM_REFLECTION_PROBE", new ConstantSymbol("PRIM_REFLECTION_PROBE", SymbolTable.INT, "44")},
+            {"PRIM_REFLECTION_PROBE_BOX", new ConstantSymbol("PRIM_REFLECTION_PROBE_BOX", SymbolTable.INT, "1")},
+            {"PRIM_REFLECTION_PROBE_DYNAMIC", new ConstantSymbol("PRIM_REFLECTION_PROBE_DYNAMIC", SymbolTable.INT, "2")},
+            {"PRIM_REFLECTION_PROBE_MIRROR", new ConstantSymbol("PRIM_REFLECTION_PROBE_MIRROR", SymbolTable.INT, "4")},
             // The flags of llLinkPlaySound (the LSL values: the flags a viewer is sent are not these).
             {"SOUND_PLAY", new ConstantSymbol("SOUND_PLAY", SymbolTable.INT, "0")},
             {"SOUND_LOOP", new ConstantSymbol("SOUND_LOOP", SymbolTable.INT, "1")},
@@ -802,6 +807,18 @@ namespace Halcyon.Phlox.Compiler
             {"TEXTURE_PLYWOOD", new ConstantSymbol("TEXTURE_PLYWOOD", SymbolTable.KEY, "89556747-24cb-43ed-920b-47caed15465f")},
             {"TEXTURE_TRANSPARENT", new ConstantSymbol("TEXTURE_TRANSPARENT", SymbolTable.KEY, "8dcd4a48-2d37-4909-9f78-f7a9eb4ef903")},
             {"TEXTURE_MEDIA", new ConstantSymbol("TEXTURE_MEDIA", SymbolTable.KEY, "8b5fec65-8d8d-9dc5-cda8-8fdf2716e361")},
+            // The eleven baked layer texture ids: on a face one says "draw the bake of the avatar wearing this here", which a viewer resolves; the region stores the id as any texture id (brief 123 item B5, batch S1-9).
+            {"IMG_USE_BAKED_HEAD", new ConstantSymbol("IMG_USE_BAKED_HEAD", SymbolTable.STRING, "5a9f4a74-30f2-821c-b88d-70499d3e7183")},
+            {"IMG_USE_BAKED_UPPER", new ConstantSymbol("IMG_USE_BAKED_UPPER", SymbolTable.STRING, "ae2de45c-d252-50b8-5c6e-19f39ce79317")},
+            {"IMG_USE_BAKED_LOWER", new ConstantSymbol("IMG_USE_BAKED_LOWER", SymbolTable.STRING, "24daea5f-0539-cfcf-047f-fbc40b2786ba")},
+            {"IMG_USE_BAKED_EYES", new ConstantSymbol("IMG_USE_BAKED_EYES", SymbolTable.STRING, "52cc6bb6-2ee5-e632-d3ad-50197b1dcb8a")},
+            {"IMG_USE_BAKED_SKIRT", new ConstantSymbol("IMG_USE_BAKED_SKIRT", SymbolTable.STRING, "43529ce8-7faa-ad92-165a-bc4078371687")},
+            {"IMG_USE_BAKED_HAIR", new ConstantSymbol("IMG_USE_BAKED_HAIR", SymbolTable.STRING, "09aac1fb-6bce-0bee-7d44-caac6dbb6c63")},
+            {"IMG_USE_BAKED_LEFTARM", new ConstantSymbol("IMG_USE_BAKED_LEFTARM", SymbolTable.STRING, "ff62763f-d60a-9855-890b-0c96f8f8cd98")},
+            {"IMG_USE_BAKED_LEFTLEG", new ConstantSymbol("IMG_USE_BAKED_LEFTLEG", SymbolTable.STRING, "8e915e25-31d1-cc95-ae08-d58a47488251")},
+            {"IMG_USE_BAKED_AUX1", new ConstantSymbol("IMG_USE_BAKED_AUX1", SymbolTable.STRING, "9742065b-19b5-297c-858a-29711d539043")},
+            {"IMG_USE_BAKED_AUX2", new ConstantSymbol("IMG_USE_BAKED_AUX2", SymbolTable.STRING, "03642e83-2bd1-4eb9-34b4-4c47ed586d2d")},
+            {"IMG_USE_BAKED_AUX3", new ConstantSymbol("IMG_USE_BAKED_AUX3", SymbolTable.STRING, "edd51b77-fc10-ce7a-4b3d-011dfc349e4f")},
             {"URL_REQUEST_GRANTED", new ConstantSymbol("URL_REQUEST_GRANTED", SymbolTable.STRING, "URL_REQUEST_GRANTED")},
             {"URL_REQUEST_DENIED", new ConstantSymbol("URL_REQUEST_DENIED", SymbolTable.STRING, "URL_REQUEST_DENIED")},
 
@@ -836,6 +853,13 @@ namespace Halcyon.Phlox.Compiler
 
             {"PRIM_MEDIA_CONTROLS_STANDARD", new ConstantSymbol("PRIM_MEDIA_CONTROLS_STANDARD", SymbolTable.INT, "0")},
             {"PRIM_MEDIA_CONTROLS_MINI", new ConstantSymbol("PRIM_MEDIA_CONTROLS_MINI", SymbolTable.INT, "1")},
+            // Second Life's media limits, for a script that checks its own values; Halcyon does not enforce them (brief 123 item B5, batch S1-10).
+            {"PRIM_MEDIA_MAX_HEIGHT_PIXELS", new ConstantSymbol("PRIM_MEDIA_MAX_HEIGHT_PIXELS", SymbolTable.INT, "2048")},
+            {"PRIM_MEDIA_MAX_URL_LENGTH", new ConstantSymbol("PRIM_MEDIA_MAX_URL_LENGTH", SymbolTable.INT, "1024")},
+            {"PRIM_MEDIA_MAX_WHITELIST_COUNT", new ConstantSymbol("PRIM_MEDIA_MAX_WHITELIST_COUNT", SymbolTable.INT, "64")},
+            {"PRIM_MEDIA_MAX_WHITELIST_SIZE", new ConstantSymbol("PRIM_MEDIA_MAX_WHITELIST_SIZE", SymbolTable.INT, "1024")},
+            {"PRIM_MEDIA_MAX_WIDTH_PIXELS", new ConstantSymbol("PRIM_MEDIA_MAX_WIDTH_PIXELS", SymbolTable.INT, "2048")},
+            {"PRIM_MEDIA_PARAM_MAX", new ConstantSymbol("PRIM_MEDIA_PARAM_MAX", SymbolTable.INT, "14")},
 
             {"DENSITY", new ConstantSymbol("DENSITY", SymbolTable.INT, "1")},
             {"FRICTION", new ConstantSymbol("FRICTION", SymbolTable.INT, "2")},

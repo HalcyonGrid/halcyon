@@ -527,6 +527,10 @@ namespace Halcyon.Scripting.Shared.ScriptBase
         public const int PRIM_SCULPT_TYPE_MASK = 7;
         public const int PRIM_SCULPT_FLAG_ANIMESH = 32;
         public const int PRIM_PROJECTOR = 42;
+        public const int PRIM_REFLECTION_PROBE = 44;
+        public const int PRIM_REFLECTION_PROBE_BOX = 1;
+        public const int PRIM_REFLECTION_PROBE_DYNAMIC = 2;
+        public const int PRIM_REFLECTION_PROBE_MIRROR = 4;
 
         public const int PRIM_PHYSICS_SHAPE_PRIM = 0;
         public const int PRIM_PHYSICS_SHAPE_NONE = 1;
@@ -874,6 +878,12 @@ namespace Halcyon.Scripting.Shared.ScriptBase
 
         public const int PRIM_MEDIA_CONTROLS_STANDARD = 0;
         public const int PRIM_MEDIA_CONTROLS_MINI = 1;
+        public const int PRIM_MEDIA_MAX_HEIGHT_PIXELS = 2048;
+        public const int PRIM_MEDIA_MAX_URL_LENGTH = 1024;
+        public const int PRIM_MEDIA_MAX_WHITELIST_COUNT = 64;
+        public const int PRIM_MEDIA_MAX_WHITELIST_SIZE = 1024;
+        public const int PRIM_MEDIA_MAX_WIDTH_PIXELS = 2048;
+        public const int PRIM_MEDIA_PARAM_MAX = 14;
 
         public const int PRIM_MEDIA_PERM_NONE = 0;
         public const int PRIM_MEDIA_PERM_OWNER = 1;
@@ -896,6 +906,17 @@ namespace Halcyon.Scripting.Shared.ScriptBase
         public const string TEXTURE_PLYWOOD = "89556747-24cb-43ed-920b-47caed15465f";
         public const string TEXTURE_TRANSPARENT = "8dcd4a48-2d37-4909-9f78-f7a9eb4ef903";
         public const string TEXTURE_MEDIA = "8b5fec65-8d8d-9dc5-cda8-8fdf2716e361";
+        public const string IMG_USE_BAKED_HEAD = "5a9f4a74-30f2-821c-b88d-70499d3e7183";
+        public const string IMG_USE_BAKED_UPPER = "ae2de45c-d252-50b8-5c6e-19f39ce79317";
+        public const string IMG_USE_BAKED_LOWER = "24daea5f-0539-cfcf-047f-fbc40b2786ba";
+        public const string IMG_USE_BAKED_EYES = "52cc6bb6-2ee5-e632-d3ad-50197b1dcb8a";
+        public const string IMG_USE_BAKED_SKIRT = "43529ce8-7faa-ad92-165a-bc4078371687";
+        public const string IMG_USE_BAKED_HAIR = "09aac1fb-6bce-0bee-7d44-caac6dbb6c63";
+        public const string IMG_USE_BAKED_LEFTARM = "ff62763f-d60a-9855-890b-0c96f8f8cd98";
+        public const string IMG_USE_BAKED_LEFTLEG = "8e915e25-31d1-cc95-ae08-d58a47488251";
+        public const string IMG_USE_BAKED_AUX1 = "9742065b-19b5-297c-858a-29711d539043";
+        public const string IMG_USE_BAKED_AUX2 = "03642e83-2bd1-4eb9-34b4-4c47ed586d2d";
+        public const string IMG_USE_BAKED_AUX3 = "edd51b77-fc10-ce7a-4b3d-011dfc349e4f";
 
         // llGetAgentList and iwGetAgentList scopes
         public const int AGENT_LIST_PARCEL = 1;

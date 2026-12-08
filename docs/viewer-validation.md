@@ -878,6 +878,61 @@ Automated: `SeatedCrossingTests` in the region's unit tests, `RiderControlsAtACr
 - [ ] **Two crossings in a row.** Drive across a border and straight on to the next one. *Good:* the vehicle crosses, or is put back inside the edge and crosses a moment later, and nobody is left behind. **Record** whether the vehicle waited at the second edge, and for how long (a rider whose viewer has not arrived holds the vehicle for up to 30 seconds, [crossings.md](crossings.md#a-rider-is-on-its-seat-at-the-acceptance-handoff-brief-63c-4)).
 - [ ] **A rider on a passenger seat.** Sit a second avatar on the vehicle, drive across. *Good:* both arrive on their seats and the vehicle goes on; the passenger sees the same as before. **Record** anything else.
 
+### Brief 123 item B3: giving an object away needs its owner's consent (ADR scripting/0006, 10.1)
+
+Automated: `LslTransferOwnershipTests`, `LslTransferOwnershipConsentTests` and `ScriptConsentRegistryTests` (no real viewer). What only a real viewer shows is the dialog itself, what its buttons send and what Firestorm's **Ignore** does. These are the owner's checks, in **Firestorm**, on a region running **10.1** (the Compose grid built from the release branch, "How to run it" above): log in as **Test User** in one viewer and as **Test Friend** in a second, standing near each other. The constants: `HAL_PERMISSION_TRANSFER_OWNERSHIP` is 1073741824 (`0x40000000`), `TRANSFER_OK` 0, `TRANSFER_NO_PERMS` -6.
+
+As Test User, rez a cube (made by you, so it is transferable), name it **Consent test**, and put this script in it:
+
+```lsl
+integer gTake = FALSE;
+
+default
+{
+    state_entry()
+    {
+        llListen(5, "", llGetOwner(), "");
+        llOwnerSay("Owner: touch to be asked. Test Friend: touch to be given the object. Owner on /5: copy, take, me, perms, ask0.");
+    }
+
+    touch_start(integer n)
+    {
+        key who = llDetectedKey(0);
+        if (who == llGetOwner())
+            llRequestPermissions(who, HAL_PERMISSION_TRANSFER_OWNERSHIP);
+        else
+            llOwnerSay("give to " + llDetectedName(0) + " (" + llList2String(["copy", "take"], gTake) + "): "
+                + (string)llTransferOwnership(who, llList2Integer([TRANSFER_FLAG_COPY, TRANSFER_FLAG_TAKE], gTake), []));
+    }
+
+    run_time_permissions(integer p)
+    {
+        llOwnerSay("run_time_permissions " + (string)p + ", held " + (string)llGetPermissions());
+    }
+
+    listen(integer c, string name, key id, string m)
+    {
+        if (m == "copy") gTake = FALSE;
+        else if (m == "take") gTake = TRUE;
+        else if (m == "me") llOwnerSay("give to me: " + (string)llTransferOwnership(llGetOwner(), TRANSFER_FLAG_COPY, []));
+        else if (m == "ask0") llRequestPermissions(llGetOwner(), 0);
+        llOwnerSay("mode " + llList2String(["copy", "take"], gTake) + ", held " + (string)llGetPermissions());
+    }
+}
+```
+
+- [ ] **Without the consent, a gift to someone else is refused.** Before touching it yourself, have Test Friend touch the cube. *Good:* you are told `give to Test Friend (copy): -6`, the debug channel (Firestorm's script error window) shows one line that names `HAL_PERMISSION_TRANSFER_OWNERSHIP`, and nothing arrives in Test Friend's inventory. A second touch gives -6 again without a second debug line.
+- [ ] **A gift to the owner needs no consent.** Say `/5 me`. *Good:* `give to me: 0`, and a copy of **Consent test** is in your Objects folder.
+- [ ] **The dialog.** Touch the cube as Test User. *Good:* Firestorm shows a script dialog (the blue box at the top right, the one `llDialog` makes) from **Consent test**, with your name as its owner and the text "This object wants to give itself, or copies of itself, to other residents, at any time and without asking again. Allow it only if you trust whoever made its scripts.", the buttons **Allow** and **Deny**, and Firestorm's own **Ignore**. Nothing appears in local chat, and Test Friend sees nothing. **Record** if the text is cut short or the buttons differ.
+- [ ] **Allow grants it.** Press **Allow**. *Good:* `run_time_permissions 1073741824, held 1073741824`; nothing appears in local chat in either viewer (the region took the answer). Now Test Friend touches the cube: `give to Test Friend (copy): 0`, and a copy of **Consent test** is in Test Friend's Objects folder with Test Friend as its owner (open its properties). The cube stays in the world.
+- [ ] **Take.** Say `/5 take`, and Test Friend touches the cube. *Good:* `give to Test Friend (take): 0`, the cube leaves the world in both viewers, and it is in Test Friend's Objects folder. (Rez your copy from the second check for the rest, and touch it to be asked again: the copy's script asks afresh.)
+- [ ] **Deny refuses it.** Touch the cube, press **Deny**. *Good:* `run_time_permissions 0, held 0`; Test Friend's touch gives -6.
+- [ ] **Ignore leaves the script waiting.** Touch the cube, press **Ignore** (or close the dialog). *Good:* no `run_time_permissions` line at all; `/5 perms` says `held 0`; Test Friend's touch gives -6. Touch again: a new dialog comes (one second after the touch), and **Allow** on it grants as above.
+- [ ] **A look-alike dialog grants nothing.** Rez a second cube with `default { touch_start(integer n) { llDialog(llGetOwner(), "This object wants to give itself, or copies of itself, to other residents, at any time and without asking again. Allow it only if you trust whoever made its scripts.", ["Allow", "Deny"], -12345); } }`, touch it and press **Allow**. *Good:* `/5 perms` on **Consent test** still says what it said before (0 if you denied it last); only a script listening on -12345 would hear the click, as for any dialog.
+- [ ] **Typing "Allow" grants nothing.** After a touch, instead of pressing a button, type `Allow` in local chat (and on `/5`). *Good:* `/5 perms` still says `held 0`; then press **Allow** on the dialog, which still works.
+- [ ] **A reset clears it.** With the consent held, use Build > Scripts > Reset Scripts on the cube. *Good:* `held 0` on `/5 perms`, and Test Friend's touch gives -6.
+- [ ] **Asking for nothing clears it.** With the consent held, say `/5 ask0`. *Good:* `run_time_permissions 0, held 0`, at once, with no dialog.
+
 ### Brief 31: TLS in front of the grid (ADR 0030)
 
 Automated: `TlsViewerTests` (the pinned Caddy in `tls internal` mode in the layout of ADR 0030 decision 9, two host names and a route per region process; a headless viewer logs in over

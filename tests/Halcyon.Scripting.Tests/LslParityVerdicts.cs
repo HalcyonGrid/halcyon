@@ -114,29 +114,6 @@ namespace Halcyon.Scripting.Tests
         public static readonly ParityGroup[] Planned =
         {
             new ParityGroup(
-                "S1-8",
-                "PRIM_REFLECTION_PROBE* (implement if a probe can be stored as an extra parameter; otherwise Delayed with that reason)",
-                "",
-                "",
-                "PRIM_REFLECTION_PROBE PRIM_REFLECTION_PROBE_BOX PRIM_REFLECTION_PROBE_DYNAMIC PRIM_REFLECTION_PROBE_MIRROR",
-                ""),
-            new ParityGroup(
-                "S1-9",
-                "Baked layers IMG_USE_BAKED_*",
-                "",
-                "",
-                "IMG_USE_BAKED_AUX1 IMG_USE_BAKED_AUX2 IMG_USE_BAKED_AUX3 IMG_USE_BAKED_EYES IMG_USE_BAKED_HAIR IMG_USE_BAKED_HEAD IMG_USE_BAKED_LEFTARM " +
-                "IMG_USE_BAKED_LEFTLEG IMG_USE_BAKED_LOWER IMG_USE_BAKED_SKIRT IMG_USE_BAKED_UPPER",
-                ""),
-            new ParityGroup(
-                "S1-10",
-                "Media limits PRIM_MEDIA_MAX_* (small and clean; added by stage 0)",
-                "",
-                "",
-                "PRIM_MEDIA_MAX_HEIGHT_PIXELS PRIM_MEDIA_MAX_URL_LENGTH PRIM_MEDIA_MAX_WHITELIST_COUNT PRIM_MEDIA_MAX_WHITELIST_SIZE PRIM_MEDIA_MAX_WIDTH_PIXELS " +
-                "PRIM_MEDIA_PARAM_MAX",
-                ""),
-            new ParityGroup(
                 "S2-2",
                 "Damage and health (llAdjustDamage, llDamage, llDetectedDamage, llGetHealth, llSetDamage which is a stub today, on_damage, on_death, final_damage, DAMAGE_TYPE_*, DAMAGEABLE, COMBAT_*)",
                 "",

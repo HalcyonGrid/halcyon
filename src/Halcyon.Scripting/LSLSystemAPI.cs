@@ -2409,6 +2409,15 @@ namespace Halcyon.Scripting
             return assetID;
         }
 
+        /// <summary>The eleven texture ids a viewer reads on a face as "the bake of the avatar wearing this" (<c>IMG_USE_BAKED_*</c>).</summary>
+        private static readonly HashSet<UUID> BakedLayerIds = new HashSet<UUID>
+        {
+            new UUID(ScriptBaseClass.IMG_USE_BAKED_HEAD), new UUID(ScriptBaseClass.IMG_USE_BAKED_UPPER), new UUID(ScriptBaseClass.IMG_USE_BAKED_LOWER),
+            new UUID(ScriptBaseClass.IMG_USE_BAKED_EYES), new UUID(ScriptBaseClass.IMG_USE_BAKED_SKIRT), new UUID(ScriptBaseClass.IMG_USE_BAKED_HAIR),
+            new UUID(ScriptBaseClass.IMG_USE_BAKED_LEFTARM), new UUID(ScriptBaseClass.IMG_USE_BAKED_LEFTLEG), new UUID(ScriptBaseClass.IMG_USE_BAKED_AUX1),
+            new UUID(ScriptBaseClass.IMG_USE_BAKED_AUX2), new UUID(ScriptBaseClass.IMG_USE_BAKED_AUX3),
+        };
+
         private string ConditionalTextureNameOrUUID(SceneObjectPart part, UUID assetID)
         {
             if (assetID == UUID.Zero)
@@ -2418,6 +2427,10 @@ namespace Halcyon.Scripting
             string result = InventoryName(assetID);
             if (!String.IsNullOrEmpty(result))
                 return result;
+
+            // A baked layer id (IMG_USE_BAKED_*) is no asset: every viewer knows the eleven, and a script may have set one on a prim it could not have read a texture from.
+            if (BakedLayerIds.Contains(assetID))
+                return assetID.ToString();
 
             // Not present in the prim, if full-perm object, return the UUID.
             if (IsFullPerm(part.OwnerMask))
@@ -10361,6 +10374,22 @@ namespace Halcyon.Scripting
                         }
                         break;
 
+                    case ScriptBaseClass.PRIM_REFLECTION_PROBE:
+                        // [PRIM_REFLECTION_PROBE, integer enable, float ambiance, float clip_distance, integer flags]: the viewer's reflection probe parameter. Any non-zero enable turns it on; off takes it off
+                        // and keeps none of the numbers (what is stored has none); the numbers are brought into the viewer's range. An incomplete rule sets nothing.
+                        if (remain < 4)
+                            return;
+                        bool probeEnabled = rules.GetLSLIntegerItem(idx++) != 0;
+                        float probeAmbiance = (float)rules.GetLSLFloatItem(idx++);
+                        float probeClip = (float)rules.GetLSLFloatItem(idx++);
+                        int probeFlags = rules.GetLSLIntegerItem(idx++);
+                        foreach (var o in links)
+                        {
+                            if (o is SceneObjectPart)
+                                ((SceneObjectPart)o).SetReflectionProbe(probeEnabled, probeAmbiance, probeClip, probeFlags);
+                        }
+                        break;
+
                     case ScriptBaseClass.IW_PRIM_PROJECTOR_ENABLED:
                         if (remain < 1)
                             return;
@@ -11261,6 +11290,12 @@ namespace Halcyon.Scripting
                     res.Add((float)0.0f);
                     res.Add(new LSL_Vector(Vector3.Zero));
                     break;
+                case ScriptBaseClass.PRIM_REFLECTION_PROBE:
+                    res.Add(ScriptBaseClass.FALSE);   // an avatar is no probe: off, and the three numbers at nothing
+                    res.Add((float)0.0f);
+                    res.Add((float)0.0f);
+                    res.Add((int)0);
+                    break;
                 case ScriptBaseClass.PRIM_PROJECTOR:
                     res.Add(UUID.Zero.ToString());   // no projector: the null key, then the three numbers at nothing
                     res.Add((float)0.0f);
@@ -11827,6 +11862,22 @@ namespace Halcyon.Scripting
                                 res.Add((float)(shape.ProjectionFOV));
                                 res.Add((float)(shape.ProjectionFocus));
                                 res.Add((float)(shape.ProjectionAmbiance));
+                            }
+                        }
+                        break;
+
+                    case ScriptBaseClass.PRIM_REFLECTION_PROBE:
+                        foreach (object o in parts)
+                        {
+                            if (o is ScenePresence)
+                                GetAvatarAsPrimParam(o as ScenePresence, ref res, code);
+                            else
+                            {
+                                PrimitiveBaseShape shape = ((SceneObjectPart)o).Shape;
+                                res.Add(shape.ReflectionProbeEntry ? 1 : 0);
+                                res.Add((float)shape.ReflectionProbeAmbiance);
+                                res.Add((float)shape.ReflectionProbeClipDistance);
+                                res.Add((int)shape.ReflectionProbeFlags);
                             }
                         }
                         break;

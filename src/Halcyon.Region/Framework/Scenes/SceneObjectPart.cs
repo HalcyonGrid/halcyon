@@ -4805,6 +4805,25 @@ namespace Halcyon.Region.Framework.Scenes
         // The shape swap's lock for a part that is not in a scene (there is no service to share it with).
         private readonly object m_extraParamLock = new object();
 
+        /// <summary>
+        /// Makes this prim a reflection probe, or takes it off (what a script's <c>PRIM_REFLECTION_PROBE</c> does). It changes the shape under the lock <see cref="UpdateExtraParam"/> copies and swaps it under, so a
+        /// viewer's edit at the same moment is not lost, marks the object for the backup and sends the viewers the new extra parameters.
+        /// </summary>
+        public void SetReflectionProbe(bool enabled, float ambiance, float clipDistance, int flags)
+        {
+            lock (m_parentGroup?.Scene?.GltfMaterials?.ShapeLock ?? m_extraParamLock)
+            {
+                if (enabled)
+                    m_shape.SetReflectionProbe(ambiance, clipDistance, flags);
+                else
+                    m_shape.ClearReflectionProbe();
+            }
+
+            if (m_parentGroup != null)
+                m_parentGroup.HasGroupChanged = true;
+            ScheduleFullUpdate(PrimUpdateFlags.ExtraData);
+        }
+
         public void UpdateExtraParam(ushort type, bool inUse, byte[] data)
         {
             // A face's PBR material is never taken from a client (the viewer does not send it; handoff brief 17, ADR 0042 point 1): it changes nothing, so nothing is

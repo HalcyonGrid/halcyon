@@ -1,0 +1,168 @@
+== diagnostics
+== assembly
+.globals 3
+.statedef default
+linit.g 0
+sinit.g 1
+iinit.g 2
+halt
+.evt default/state_entry: args=0, locals=2
+iconst 44
+iconst 1
+fconst 0.5
+fconst 10.0
+iconst 1
+iconst 2
+ibor
+iconst 4
+ibor
+buildlist 5
+syscall llSetPrimitiveParams()
+iconst 44
+buildlist 1
+syscall llGetPrimitiveParams()
+gstore 0
+sconst "5a9f4a74-30f2-821c-b88d-70499d3e7183"
+iconst 0
+syscall llSetTexture()
+iconst 17
+iconst 1
+sconst "ae2de45c-d252-50b8-5c6e-19f39ce79317"
+vconst <1.0,1.0,0.0>
+vconst <0.0,0.0,0.0>
+fconst 0.0
+buildlist 6
+syscall llSetPrimitiveParams()
+iconst -4
+sconst "edd51b77-fc10-ce7a-4b3d-011dfc349e4f"
+iconst 2
+syscall llSetLinkTexture()
+iconst 0
+syscall llGetTexture()
+gstore 1
+gload 1
+sconst "5a9f4a74-30f2-821c-b88d-70499d3e7183"
+seq
+brf if_else_1
+sconst "head layer: "
+sconst "52cc6bb6-2ee5-e632-d3ad-50197b1dcb8a"
+sconcat
+sconst "09aac1fb-6bce-0bee-7d44-caac6dbb6c63"
+sconcat
+sconst "43529ce8-7faa-ad92-165a-bc4078371687"
+sconcat
+sconst "24daea5f-0539-cfcf-047f-fbc40b2786ba"
+sconcat
+sconst "ff62763f-d60a-9855-890b-0c96f8f8cd98"
+sconcat
+sconst "8e915e25-31d1-cc95-ae08-d58a47488251"
+sconcat
+sconst "9742065b-19b5-297c-858a-29711d539043"
+sconcat
+sconst "03642e83-2bd1-4eb9-34b4-4c47ed586d2d"
+sconcat
+syscall llOwnerSay()
+jmp if_end_0
+if_else_1:
+if_end_0:
+iconst 2048
+iconst 2048
+imul
+gstore 2
+sconst "http://example.org/"
+store 0
+load 0
+syscall llStringLength()
+iconst 1024
+ilte
+brf if_else_3
+iconst 0
+iconst 2
+load 0
+iconst 9
+iconst 2048
+iconst 10
+iconst 2048
+buildlist 6
+syscall llSetPrimMediaParams()
+pop
+jmp if_end_2
+if_else_3:
+if_end_2:
+buildlist 0
+store 1
+load 1
+syscall llGetListLength()
+iconst 64
+ilt
+load 1
+sconst ","
+syscall llDumpList2String()
+syscall llStringLength()
+iconst 1024
+ilt
+iland
+brf if_else_5
+iconst 0
+iconst 12
+load 1
+sconst ","
+syscall llDumpList2String()
+buildlist 2
+syscall llSetPrimMediaParams()
+pop
+jmp if_end_4
+if_else_5:
+if_end_4:
+iconst 14
+iconst 14
+ieq
+brf if_else_7
+sconst "last parameter"
+syscall llOwnerSay()
+jmp if_end_6
+if_else_7:
+if_end_6:
+ret
+== script
+version 1
+globals 3
+const 0 float 0.5(3f000000)
+const 1 float 10(41200000)
+const 2 string "5a9f4a74-30f2-821c-b88d-70499d3e7183"
+const 3 string "ae2de45c-d252-50b8-5c6e-19f39ce79317"
+const 4 vector 1(3f800000) 1(3f800000) 0(00000000)
+const 5 vector 0(00000000) 0(00000000) 0(00000000)
+const 6 float 0(00000000)
+const 7 string "edd51b77-fc10-ce7a-4b3d-011dfc349e4f"
+const 8 string "head layer: "
+const 9 string "52cc6bb6-2ee5-e632-d3ad-50197b1dcb8a"
+const 10 string "09aac1fb-6bce-0bee-7d44-caac6dbb6c63"
+const 11 string "43529ce8-7faa-ad92-165a-bc4078371687"
+const 12 string "24daea5f-0539-cfcf-047f-fbc40b2786ba"
+const 13 string "ff62763f-d60a-9855-890b-0c96f8f8cd98"
+const 14 string "8e915e25-31d1-cc95-ae08-d58a47488251"
+const 15 string "9742065b-19b5-297c-858a-29711d539043"
+const 16 string "03642e83-2bd1-4eb9-34b4-4c47ed586d2d"
+const 17 string "http://example.org/"
+const 18 string ","
+const 19 string "last parameter"
+event state=0 name=state_entry type=29 args=0 locals=2 address=16
+bytecode 481
+  7900000000780000000174000000025f090000002c09000000010a000000000a
+  00000001090000000109000000021409000000041468000000055e0000010109
+  0000002c68000000015e0000011407000000000b0000000209000000005e0000
+  0035090000001109000000010b000000030c000000040c000000050a00000006
+  68000000065e0000010109fffffffc0b0000000709000000025e000001460900
+  0000005e00000039070000000105000000010b000000024d6b000000fc0b0000
+  00080b000000094c0b0000000a4c0b0000000b4c0b0000000c4c0b0000000d4c
+  0b0000000e4c0b0000000f4c0b000000104c5e000001215b000000fc09000008
+  0009000008001107000000020b00000011030000000001000000005e00000080
+  0900000400376b0000015e090000000009000000020100000000090000000909
+  00000800090000000a090000080068000000065e0000015b585b0000015e6800
+  000000030000000101000000015e000000b909000000403501000000010b0000
+  00125e000000f45e00000080090000040035346b000001c10900000000090000
+  000c01000000010b000000125e000000f468000000025e0000015b585b000001
+  c1090000000e090000000e396b000001e00b000000135e000001215b000001e0
+  5d
+protobuf 1072 sha256 9c492951ceac85cebc17f9c59a7bf5444edb5319f40e4db93b4a05920b90641a
