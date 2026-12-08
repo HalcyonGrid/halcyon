@@ -296,6 +296,7 @@ namespace Halcyon.Framework
 
         public AgentGroupData[] Groups;
         public Animation[] Anims;
+        public AnimationOverrideEntry[] AnimationOverrides;
 
         // Appearance
         public AvatarAppearance Appearance;

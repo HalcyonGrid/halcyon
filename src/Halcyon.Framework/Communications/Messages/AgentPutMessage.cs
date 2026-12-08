@@ -194,6 +194,14 @@ namespace Halcyon.Framework.Communications.Messages
         [ProtoMember(43)]
         public float SuspendedMilliseconds;
 
+        /// <summary>
+        /// Optional (handoff brief 123 item B9, animation overrides; AGENTS.md rule 5: an optional field, added at the end): the animation overrides of the avatar, one for each state a script has overridden
+        /// (llSetAnimationOverride), written only when there is one. Second Life keeps them over a region change, so they cross with the avatar. A region of the previous minor does not write it (the avatar then
+        /// has none in the region it enters) and ignores it (the avatar is without them there, and loses them when it comes back through it, ADR 0047 point 3).
+        /// </summary>
+        [ProtoMember(44)]
+        public PackedAnimationOverride[] AnimationOverrides;
+
         static AgentPutMessage()
         {
             ProtoBuf.Serializer.PrepareSerializer<AgentPutMessage>();
@@ -245,7 +253,8 @@ namespace Halcyon.Framework.Communications.Messages
                 AttachmentStoppedMilliseconds = StoppedNow(data.AttachmentTransitStartedTimestamps),
                 AuthorityEpoch = data.AuthorityEpoch,
                 AuthorityChain = data.AuthorityChain,
-                SuspendedMilliseconds = data.SuspendedMilliseconds
+                SuspendedMilliseconds = data.SuspendedMilliseconds,
+                AnimationOverrides = PackedAnimationOverride.FromEntries(data.AnimationOverrides)
             };
 
             return message;
@@ -312,7 +321,8 @@ namespace Halcyon.Framework.Communications.Messages
                 AttachmentStoppedMilliseconds = this.AttachmentStoppedMilliseconds,
                 AuthorityEpoch = this.AuthorityEpoch,
                 AuthorityChain = this.AuthorityChain,
-                SuspendedMilliseconds = this.SuspendedMilliseconds
+                SuspendedMilliseconds = this.SuspendedMilliseconds,
+                AnimationOverrides = PackedAnimationOverride.ToEntries(this.AnimationOverrides)
             };
 
             return agentData;

@@ -935,6 +935,57 @@ default
 - [ ] **A reset clears it.** With the consent held, use Build > Scripts > Reset Scripts on the cube. *Good:* `held 0` on `/5 perms`, and Test Friend's touch gives -6.
 - [ ] **Asking for nothing clears it.** With the consent held, say `/5 ask0`. *Good:* `run_time_permissions 0, held 0`, at once, with no dialog.
 
+### Brief 123 item B9: animation overrides (10.1)
+
+Automated: `LslAnimationOverrideTests`, `AnimationOverrideMovementTests` (a real avatar's walk, flight and landing with every state overridden: the same states, the same places), `AnimationOverrideCrossingTests` and `AnimationOverrideWireTests` (no real viewer). What only a real viewer shows is that Firestorm plays the animation the region names in place of its own, in your viewer and in another's, and that the attachment is given the permission without a dialog. Use **built-in animations by name**, so nothing has to be uploaded.
+
+As Test User, make a cube, name it **Override test**, put this script in it and **wear it** (right-click > Wear, or drag it onto a body part), with Test Friend logged in beside you in the same region:
+
+```lsl
+default
+{
+    attach(key id)
+    {
+        if (id != NULL_KEY)
+            llRequestPermissions(id, PERMISSION_OVERRIDE_ANIMATIONS);
+    }
+
+    run_time_permissions(integer p)
+    {
+        llOwnerSay("run_time_permissions " + (string)p);
+        llListen(5, "", llGetOwner(), "");
+        llOwnerSay("on /5: on, off, get, bad, nothing");
+    }
+
+    listen(integer c, string name, key id, string m)
+    {
+        if (m == "on")
+        {
+            llSetAnimationOverride("Walking", "dance1");
+            llSetAnimationOverride("Standing", "express_laugh");
+            llSetAnimationOverride("Flying", "dance2");
+            llSetAnimationOverride("Sitting on Ground", "dance3");
+        }
+        else if (m == "off") llResetAnimationOverride("ALL");
+        else if (m == "get") llOwnerSay(llGetAnimationOverride("Walking") + ", " + llGetAnimationOverride("Standing") + ", " + llGetAnimationOverride("Running"));
+        else if (m == "bad") { llSetAnimationOverride("Moonwalking", "dance1"); llSetAnimationOverride("Walking", "no such animation"); }
+        else if (m == "nothing") llRequestPermissions(llGetOwner(), 0);
+    }
+}
+```
+
+- [ ] **The attachment is given the permission without a dialog.** Wear the cube. *Good:* no permission dialog; `run_time_permissions 32768`.
+- [ ] **A state with no override says its default.** Say `/5 get`. *Good:* `walk, stand, run`, the names of the built-in animations.
+- [ ] **Standing and walking are replaced, in both viewers.** Say `/5 on`. *Good:* you stand laughing at once (no relog, no key pressed), and Test Friend sees your avatar laugh; walk with the arrow keys: the avatar dances while it walks, in both viewers, at the usual speed (the walk is no faster or slower than before: walk past a marked distance with and without `/5 off`); stop: the laugh again. `/5 get` says `dance1, express_laugh, run`.
+- [ ] **Flying, and what is not changed.** Fly with the End key or Page Up: the avatar plays the second dance while it flies (and hovers in the flying state), in both viewers; run (Shift+arrow, or Always Run): the ordinary run, unchanged (no override). Land: back to the laugh.
+- [ ] **Sitting on the ground plays both.** Sit on the ground (right-click yourself > Sit Here, or the Sit Ground command in Firestorm): *Good:* the avatar sits on the ground **and** plays the third dance together; standing up ends both.
+- [ ] **It survives the object.** Take the cube off (Detach). *Good:* the avatar still laughs and dances; `/5` no longer works (the cube is not worn), but wearing it again and saying `/5 get` shows the same names. This is Second Life's documented behaviour, not a bug.
+- [ ] **Reset.** Wear it again, say `/5 off`. *Good:* the ordinary stand and walk come back, in both viewers, at once.
+- [ ] **A crossing and a teleport keep it.** With `/5 on` in place, walk across the border of the test world's regions, and teleport to the other region: *Good:* the avatar still dances while it walks in the region entered, in both viewers. (Between a 10.1 region and a 10.0.x region the overrides are lost: see the upgrade guide.)
+- [ ] **Bad input is told, not fatal.** Say `/5 bad`. *Good:* two lines on the debug channel (Firestorm's script error display: "unknown animation state 'Moonwalking'", "could not find animation 'no such animation'"), the avatar keeps what it had.
+- [ ] **Releasing the permission leaves the override.** Say `/5 nothing`: the script lets the permission go. *Good:* the avatar still dances (the wiki: losing the permission does not undo it), and `/5 off` now shouts that the script does not have `PERMISSION_OVERRIDE_ANIMATIONS` and changes nothing. Wear the cube again and say `/5 off` to clear it (the `attach` event asks again).
+- [ ] **A relog clears it.** Log out and in: the ordinary animations.
+
 ### Brief 31: TLS in front of the grid (ADR 0030)
 
 Automated: `TlsViewerTests` (the pinned Caddy in `tls internal` mode in the layout of ADR 0030 decision 9, two host names and a route per region process; a headless viewer logs in over

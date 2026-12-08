@@ -43,11 +43,28 @@ namespace Halcyon.Region.Framework.Scenes
 
         private Halcyon.Framework.Animation m_defaultAnimation = new Halcyon.Framework.Animation();
         private List<Halcyon.Framework.Animation> m_animations = new List<Halcyon.Framework.Animation>();
+        private UUID m_stateAnimID;
+        private Halcyon.Framework.Animation m_overlay;
 
         public Halcyon.Framework.Animation DefaultAnimation 
         {
             get { return m_defaultAnimation; } 
         }
+        /// <summary>
+        /// The built-in animation of the avatar's state: <see cref="DefaultAnimation"/> unless a script has overridden the state (animation overrides, 10.1), when that one is the script's. What the region reads of the
+        /// avatar's state (llGetAnimation, whether it sits on the ground) reads this and never the animation the viewers are told.
+        /// </summary>
+        public UUID StateAnimationID
+        {
+            get { return m_stateAnimID; }
+        }
+
+        /// <summary>The animation played in addition to the state's own, or null: a script's override of Sitting on Ground, which Second Life plays beside the default and not in place of it.</summary>
+        public UUID OverlayAnimationID
+        {
+            get { Halcyon.Framework.Animation overlay = m_overlay; return overlay == null ? UUID.Zero : overlay.AnimID; }
+        }
+
         public AnimationSet()
         {
             ResetDefaultAnimation();
@@ -56,6 +73,10 @@ namespace Halcyon.Region.Framework.Scenes
         public bool HasAnimation(UUID animID)
         {
             if (m_defaultAnimation.AnimID == animID)
+                return true;
+
+            Halcyon.Framework.Animation overlay = m_overlay;
+            if (overlay != null && overlay.AnimID == animID)
                 return true;
 
             for (int i = 0; i < m_animations.Count; ++i)
@@ -89,6 +110,11 @@ namespace Halcyon.Region.Framework.Scenes
                     ResetDefaultAnimation();
                     return true;
                 }
+                else if (m_overlay != null && m_overlay.AnimID == animID)
+                {
+                    m_overlay = null;
+                    return true;
+                }
                 else if (HasAnimation(animID))
                 {
                     for (int i = 0; i < m_animations.Count; i++)
@@ -109,6 +135,7 @@ namespace Halcyon.Region.Framework.Scenes
             if (!isSitting)
                 ResetDefaultAnimation();
             m_animations.Clear();
+            m_overlay = null;
         }
 
         /// <summary>
@@ -120,6 +147,7 @@ namespace Halcyon.Region.Framework.Scenes
             bool rc = false;
             lock (m_defaultAnimation)
             {
+                m_stateAnimID = animID;
                 if (m_defaultAnimation.AnimID != animID)
                 {
                     m_defaultAnimation = new Halcyon.Framework.Animation(animID, sequenceNum, objectID);
@@ -128,6 +156,45 @@ namespace Halcyon.Region.Framework.Scenes
             }
 //            if (!rc) m_log.ErrorFormat("SetDefaultAnimation: Animation '{0}' already set.", animID.ToString());
             return rc;
+        }
+
+        /// <summary>
+        /// Sets the main animation to <paramref name="animID"/> as the state whose built-in animation is <paramref name="stateAnimID"/> plays it: the same call as <see cref="SetDefaultAnimation"/> where nothing is
+        /// overridden (the two are one animation), and a script's override of the state where they differ. <paramref name="objectID"/> is the object that set the override, the viewers are sent it with the animation.
+        /// </summary>
+        public bool SetStateAnimation(UUID stateAnimID, UUID animID, int sequenceNum, UUID objectID)
+        {
+            bool rc;
+            lock (m_defaultAnimation)
+            {
+                rc = SetDefaultAnimation(animID, sequenceNum, objectID);
+                m_stateAnimID = stateAnimID;
+                if (!rc && m_defaultAnimation.ObjectID != objectID)
+                {
+                    m_defaultAnimation = new Halcyon.Framework.Animation(animID, sequenceNum, objectID);
+                    rc = true;
+                }
+            }
+            return rc;
+        }
+
+        /// <summary>Plays <paramref name="animID"/> beside the main animation (null is none, <see cref="UUID.Zero"/>); true when that changed what is played.</summary>
+        public bool SetOverlay(UUID animID, int sequenceNum, UUID objectID)
+        {
+            lock (m_animations)
+            {
+                Halcyon.Framework.Animation before = m_overlay;
+                if (animID == UUID.Zero)
+                {
+                    m_overlay = null;
+                    return before != null;
+                }
+
+                if (before != null && before.AnimID == animID && before.ObjectID == objectID)
+                    return false;
+                m_overlay = new Halcyon.Framework.Animation(animID, sequenceNum, objectID);
+                return true;
+            }
         }
 
         protected bool ResetDefaultAnimation()
@@ -152,9 +219,10 @@ namespace Halcyon.Region.Framework.Scenes
         {
             lock (m_animations)
             {
-                animIDs = new UUID[m_animations.Count + 1];
-                sequenceNums = new int[m_animations.Count + 1];
-                objectIDs = new UUID[m_animations.Count + 1];
+                int extra = m_overlay == null ? 0 : 1;
+                animIDs = new UUID[m_animations.Count + 1 + extra];
+                sequenceNums = new int[m_animations.Count + 1 + extra];
+                objectIDs = new UUID[m_animations.Count + 1 + extra];
 
                 animIDs[0] = m_defaultAnimation.AnimID;
                 sequenceNums[0] = m_defaultAnimation.SequenceNum;
@@ -165,6 +233,13 @@ namespace Halcyon.Region.Framework.Scenes
                     animIDs[i + 1] = m_animations[i].AnimID;
                     sequenceNums[i + 1] = m_animations[i].SequenceNum;
                     objectIDs[i + 1] = m_animations[i].ObjectID;
+                }
+
+                if (m_overlay != null)
+                {
+                    animIDs[m_animations.Count + 1] = m_overlay.AnimID;
+                    sequenceNums[m_animations.Count + 1] = m_overlay.SequenceNum;
+                    objectIDs[m_animations.Count + 1] = m_overlay.ObjectID;
                 }
             }
         }
@@ -201,7 +276,10 @@ namespace Halcyon.Region.Framework.Scenes
             foreach (Halcyon.Framework.Animation anim in theArray)
             {
                 if (++i == theArray.Length)
+                {
                     m_defaultAnimation = anim;
+                    m_stateAnimID = anim.AnimID;   // what the sender played: the next movement animation of this region sets both again
+                }
                 else
                     m_animations.Add(anim);
             }

@@ -115,6 +115,8 @@ namespace Halcyon.Region.Framework.Scenes
 
         public UUID currentParcelUUID = UUID.Zero;
         private AnimationSet m_animations = new AnimationSet();
+        private readonly AnimationOverrides m_animationOverrides = new AnimationOverrides();
+        private readonly object m_animationApplyLock = new object();
         private Dictionary<UUID, ScriptControllers> m_scriptedcontrols = new Dictionary<UUID, ScriptControllers>();
         private ScriptControlled IgnoredControls = ScriptControlled.CONTROL_ZERO;
         private ScriptControlled LastCommands = ScriptControlled.CONTROL_ZERO;
@@ -1954,7 +1956,7 @@ namespace Halcyon.Region.Framework.Scenes
         {
             Vector3 center;
             Vector3 size;
-            if (Animations.DefaultAnimation.AnimID == AnimationSet.Animations.AnimsUUID["SIT_GROUND_CONSTRAINED"])
+            if (Animations.StateAnimationID == AnimationSet.Animations.AnimsUUID["SIT_GROUND_CONSTRAINED"])
             {
                 // This is for ground sitting avatars
                 float height = Appearance.AvatarHeight / 2.66666667f;
@@ -3210,6 +3212,89 @@ namespace Halcyon.Region.Framework.Scenes
             return animIDs;
         }
 
+        /// <summary>
+        /// A script's override of the animation the avatar plays in <paramref name="state"/> (llSetAnimationOverride, handoff brief 123 item B9): <paramref name="state"/> is read as Second Life's names, forgivingly;
+        /// <paramref name="animID"/> is the animation asset, <paramref name="name"/> what the script called it (llGetAnimationOverride answers it) and <paramref name="objectID"/> the object the viewers are sent it with.
+        /// The avatar plays it from now on in that state, at once if it is in it. Returns String.Empty on success, otherwise an error to shout on DEBUG_CHANNEL if scripted.
+        /// </summary>
+        public string SetAnimationOverride(string state, UUID animID, string name, UUID objectID)
+        {
+            if (m_isChildAgent)
+                return "Could not override an animation from a different region";
+            if (!AnimationOverrides.TryParseState(state, out string canonical))
+                return "Unknown animation state '" + state + "'";
+            if (animID == UUID.Zero)
+                return "Could not find animation '" + name + "'";
+
+            m_animationOverrides.Set(new AnimationOverrideEntry { State = canonical, AnimID = animID, Name = name ?? String.Empty, ObjectID = objectID });
+            RefreshStateAnimation();
+            return String.Empty;
+        }
+
+        /// <summary>Takes the override of <paramref name="state"/> away, or of every state for "ALL" (llResetAnimationOverride). Returns String.Empty on success, otherwise an error to shout.</summary>
+        public string ResetAnimationOverride(string state)
+        {
+            if (m_isChildAgent)
+                return "Could not reset an animation override from a different region";
+            if (AnimationOverrides.IsAll(state))
+                m_animationOverrides.Clear();
+            else if (AnimationOverrides.TryParseState(state, out string canonical))
+                m_animationOverrides.Remove(canonical);
+            else
+                return "Unknown animation state '" + state + "'";
+
+            RefreshStateAnimation();
+            return String.Empty;
+        }
+
+        /// <summary>The name of the animation played in <paramref name="state"/> (Second Life's spelling): the script's choice or the name of the default.</summary>
+        public string GetAnimationOverrideName(string state)
+        {
+            AnimationOverrideEntry entry = m_animationOverrides.Get(state);
+            return entry != null ? entry.Name : AnimationOverrides.DefaultName(state);
+        }
+
+        /// <summary>Plays the avatar's current state again, under the overrides as they are now, and tells the viewers; the state itself has not changed (no CHANGED_ANIMATION).</summary>
+        private void RefreshStateAnimation()
+        {
+            if (m_isChildAgent)
+                return;
+            string movement = m_movementAnimation;
+            if (movement == "DEFAULT")
+                movement = (m_posInfo.Parent == null) ? "STAND" : "SIT";
+            ApplyStateAnimation(movement);
+            SendAnimPack();
+        }
+
+        /// <summary>
+        /// Sets the main animation for a movement animation of the presence: the built-in animation of its state, or the script's override of the state. The state's built-in animation is kept as the state
+        /// (<see cref="AnimationSet.StateAnimationID"/>), whatever the viewers are told. A script's Sitting on Ground is played beside the built-in one, which the viewer needs (the wiki).
+        /// </summary>
+        private void ApplyStateAnimation(string anim)
+        {
+            lock (m_animationApplyLock)
+            {
+                int sequence = m_controllingClient.NextAnimationSequenceNumber;
+                string state = AnimationOverrides.StateOfMovement(anim);
+                AnimationOverrideEntry entry = state == null ? null : m_animationOverrides.Get(state);
+                if (entry == null || !AnimationSet.Animations.AnimsUUID.TryGetValue(anim, out UUID stateAnim))
+                {
+                    m_animations.SetOverlay(UUID.Zero, sequence, UUID.Zero);
+                    m_animations.TrySetDefaultAnimation(anim, sequence, UUID.Zero);
+                }
+                else if (state == "Sitting on Ground")
+                {
+                    m_animations.TrySetDefaultAnimation(anim, sequence, UUID.Zero);
+                    m_animations.SetOverlay(entry.AnimID, sequence, entry.ObjectID);
+                }
+                else
+                {
+                    m_animations.SetOverlay(UUID.Zero, sequence, UUID.Zero);
+                    m_animations.SetStateAnimation(stateAnim, entry.AnimID, sequence, entry.ObjectID);
+                }
+            }
+        }
+
         public void HandleStartAnim(IClientAPI remoteClient, UUID animID)
         {
             AddAnimation(animID, UUID.Zero);
@@ -3224,7 +3309,7 @@ namespace Halcyon.Region.Framework.Scenes
         /// The movement animation is reserved for "main" animations
         /// that are mutually exclusive, e.g. flying and sitting.
         /// </summary>
-        protected void TrySetMovementAnimation(string anim)
+        protected internal void TrySetMovementAnimation(string anim)
         {
             //m_log.DebugFormat("[SCENE PRESENCE]: Updating movement animation to {0}", anim);
             
@@ -3242,7 +3327,7 @@ namespace Halcyon.Region.Framework.Scenes
                     m_movementAnimation = anim;
                 }
 
-                m_animations.TrySetDefaultAnimation(anim, m_controllingClient.NextAnimationSequenceNumber, UUID.Zero);
+                ApplyStateAnimation(anim);
                 // other code can change the default anims, so don't check for changes before notifying the viewers
                 // for example, if anyone has called ResetDefaultAnimation() to stop an anim, when we call it above, it will return false.
                 if ((m_scriptEngines != null) && (!IsInTransit))
@@ -4902,6 +4987,7 @@ namespace Halcyon.Region.Framework.Scenes
                 cAgent.Anims = m_animations.ToArray();
             }
             catch { }
+            cAgent.AnimationOverrides = m_animationOverrides.ToArray();   // null with none: the message has no field
 
             List<RemotePresenceInfo> presInfo 
                 = new List<RemotePresenceInfo>(m_remotePresences.GetRemotePresenceList().Select((AvatarRemotePresence pres) => { return pres.PresenceInfo; }));
@@ -5044,6 +5130,8 @@ namespace Halcyon.Region.Framework.Scenes
                 m_animations.FromArray(cAgent.Anims);
             }
             catch {  }
+            // A region of the previous minor sends none: the avatar then has none here (ADR 0047).
+            m_animationOverrides.Restore(cAgent.AnimationOverrides);
 
             // The group powers in the message are the sender's word and are never applied: this region's own groups service gave the client its table (when it connected). The active group the
             // message names is taken only when the avatar is a member, with the powers the service gave; an avatar who joined a moment ago is found by one re-read (handoff brief 64 stage b, item 2).

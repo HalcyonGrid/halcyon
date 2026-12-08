@@ -665,9 +665,14 @@ namespace Halcyon.Testing
 
         }
 
+        /// <summary>Every animation set this client was sent about an avatar: the avatar, the animation ids (the default one first) and the objects they came from.</summary>
+        public readonly System.Collections.Generic.List<(LibreMetaverse.UUID Avatar, LibreMetaverse.UUID[] Animations, LibreMetaverse.UUID[] Objects)> AnimationsSent
+            = new System.Collections.Generic.List<(LibreMetaverse.UUID, LibreMetaverse.UUID[], LibreMetaverse.UUID[])>();
+
         public void SendAnimations(LibreMetaverse.UUID[] animID, int[] seqs, LibreMetaverse.UUID sourceAgentId, LibreMetaverse.UUID[] objectIDs)
         {
-            
+            lock (AnimationsSent)
+                AnimationsSent.Add((sourceAgentId, animID == null ? null : (LibreMetaverse.UUID[])animID.Clone(), objectIDs == null ? null : (LibreMetaverse.UUID[])objectIDs.Clone()));
         }
 
         /// <summary>Every ObjectAnimation this client was sent: the prim and the whole list of animation ids.</summary>

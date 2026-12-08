@@ -8,7 +8,7 @@ Levels as elsewhere: **Documented** (the Second Life LSL wiki), **Recalled** (no
 
 The names, signatures, types, values and the deprecated mark of Second Life's LSL are those of the keyword file a current viewer ships (names only; no text from it is copied), checked against the wiki's function, constant and event indexes (**Documented**, names only). The result is the committed data file `tests/Fixtures/lsl-second-life-names.tsv` (one line per name: kind, name, deprecated, source, signature or type and value), and it is compared with Halcyon's tables (`Defaults.SystemMethods`, `DefaultConstants`, `SupportedEventList`) by **the parity guard**, `LslNameParityGuardTests`, on every test run. The guard fails when a name in the file is not in one of four states:
 
-- **Implemented**: the name is in the tables and its engine method does something. A method whose whole body shouts "not implemented" (a **stub**, listed below) does not count, except a deprecated name, which stays implemented.
+- **Implemented**: the name is in the tables and its engine method does something. A method whose whole body shouts "not implemented" (a **stub**: one after brief 123 item B9, four after batch S1-2, ten at the 2026-11-29 inventory, listed below) does not count, except a deprecated name, which stays implemented as the owner decided on 2026-11-29.
 - **Delayed**: the name needs a subsystem or server feature Halcyon does not have; the group says which and what would unblock it. Only experiences and pathfinding are Delayed.
 - **Excluded (deprecated)**: Second Life deprecates the name and Halcyon has not implemented it: no work and no Delayed row. A deprecated name Halcyon already implements stays implemented ([below](#deprecated-names-halcyon-has-why-second-life-deprecated-them-and-whether-the-reason-applies-here)).
 - **Planned**: a **temporary** state for a name that is not built yet. The guard lists each group (`LslParityVerdicts.Planned`), fails when a Planned name has been built (so the list cannot go stale) and when the count grows, and has an explicit test, `NothingIsPlannedAnyMore`, that fails until the list is empty; when it is empty the Planned state is deleted from the guard.
@@ -17,20 +17,19 @@ The guard also holds every implemented function's return type and argument types
 
 | | Second Life | In Halcyon's tables | Missing | Excluded (deprecated) | Delayed | Planned | Halcyon only |
 | --- | --- | --- | --- | --- | --- | --- | --- |
-| Functions | 519 | 475 | 44 | 1 | 24 | 19 (+4 stubs) | 151 |
+| Functions | 519 | 478 | 41 | 1 | 24 | 16 (+1 stub) | 151 |
 | Constants | 1019 | 742 | 277 | 1 | 77 | 199 | 170 |
 | Events | 43 | 36 | 7 | 0 | 3 | 4 | 1 |
 
-Of the names Second Life deprecates (21 functions, 16 constants and 1 event in the keyword file), Halcyon implements 20 functions, 15 constants and the event. **Planned: 85 names** (11 functions, of which 4 are stubs, 70 constants, 4 events) in 4 batches (345 in 15 at the inventory: batch S1-1, link sound, most of batch S1-2, the small functions, batch S1-3, the camera, batch S1-4, rez and derez ([below](#added-in-batch-s1-4-rez-and-derez-function-table-622-to-625)), batch S1-5, parcel and region (brief 123 item B2, 2026-12-07: [below](#brief-123-item-b2-parcel-and-region-batch-s1-5)), batch S1-6, giving, ownership and teleport (brief 123 item B3, 2026-12-07: [below](#brief-123-item-b3-giving-ownership-and-teleport-batch-s1-6)), batches S1-8, S1-9 and S1-10, reflection probes, baked layers and media limits (brief 123 item B5, 2026-12-07: [below](#brief-123-item-b5-reflection-probes-baked-layers-and-media-limits-batches-s1-8-s1-9-s1-10)), and batch S2-1, linkset data, landed 2026-11-29 and are [below](#added-in-batch-s1-1-link-sound-function-table-590-to-594); what S1-2 left, batch **S1-2b**, is built: [below](#brief-123-item-b1b-llgetinventoryacquiretime-and-the-sculpt-type-round-trip)), by batch:
+Of the names Second Life deprecates (21 functions, 16 constants and 1 event in the keyword file), Halcyon implements 20 functions, 15 constants and the event. **Planned: 82 names** (8 functions, of which 1 is a stub, 70 constants, 4 events) in 3 batches (345 in 15 at the inventory: batch S1-1, link sound, most of batch S1-2, the small functions, batch S1-3, the camera, batch S1-4, rez and derez ([below](#added-in-batch-s1-4-rez-and-derez-function-table-622-to-625)), batch S1-5, parcel and region (brief 123 item B2, 2026-12-07: [below](#brief-123-item-b2-parcel-and-region-batch-s1-5)), batch S1-6, giving, ownership and teleport (brief 123 item B3, 2026-12-07: [below](#brief-123-item-b3-giving-ownership-and-teleport-batch-s1-6)), batches S1-8, S1-9 and S1-10, reflection probes, baked layers and media limits (brief 123 item B5, 2026-12-07: [below](#brief-123-item-b5-reflection-probes-baked-layers-and-media-limits-batches-s1-8-s1-9-s1-10)), batch S2-5, animation overrides (brief 123 item B9, 2026-12-08: [below](#brief-123-item-b9-animation-overrides-batch-s2-5)), and batch S2-1, linkset data, landed 2026-11-29 and are [below](#added-in-batch-s1-1-link-sound-function-table-590-to-594); what S1-2 left, batch **S1-2b**, is built: [below](#brief-123-item-b1b-llgetinventoryacquiretime-and-the-sculpt-type-round-trip)), by batch:
 
 | Group | What | Functions | Constants | Events |
 | --- | --- | --- | --- | --- |
 | S2-2 | Damage and health (llAdjustDamage, llDamage, llDetectedDamage, llGetHealth, llSetDamage which is a stub today, on_damage, on_death, final_damage, DAMAGE_TYPE_*, DAMAGEABLE, COMBAT_*) | 5 | 26 | 3 |
 | S2-3 | Sit flags and scripted sitting (llSetLinkSitFlags, llGetLinkSitFlags, llSitOnLink, PRIM_SIT_FLAGS, SIT_*) | 3 | 12 | 0 |
 | S2-4 | Game controls (game_control, GAME_CONTROL_*, PERMISSION_GAME_CONTROL; four button names exist only in the wiki index) | 0 | 32 | 1 |
-| S2-5 | Animation overrides (llGetAnimationOverride, llSetAnimationOverride, llResetAnimationOverride: stubs that shout "not implemented" today; found by stage 0) | 3 | 0 | 0 |
 
-The batches follow the plan of brief 105: `S1-n` the clean batches of stage 1 (no new subsystem), `S2-n` the subsystems of stage 2. `S1-10` and `S2-5` are the batches stage 0 added (the media limits, built by brief 123 item B5; the animation overrides, which are stubs today). A batch that finds a name cannot be built moves it to Delayed with its reason.
+The batches follow the plan of brief 105: `S1-n` the clean batches of stage 1 (no new subsystem), `S2-n` the subsystems of stage 2. `S1-10` and `S2-5` are the batches stage 0 added (the media limits, built by brief 123 item B5; the animation overrides, built by brief 123 item B9). A batch that finds a name cannot be built moves it to Delayed with its reason.
 
 ## Functions of table entries 549 to 574
 
@@ -448,6 +447,38 @@ Item B5 (2026-12-07, 10.1) built three small batches: the four `PRIM_REFLECTION_
 
 **Items the wiki does not state, for the batched Second Life check request:** (1) `PRIM_REFLECTION_PROBE`: a set with `FALSE` and then a get (do the numbers stay), and a value out of range (clamped or refused); (2) `llGetTexture` and the read of `PRIM_TEXTURE` on a prim the owner has no full rights on, with a baked layer id on the face; (3) `llSetPrimMediaParams` with a value over each of the four limits (the status, and whether the entry is changed at all).
 
+### Brief 123 item B9: animation overrides (batch S2-5)
+
+Item B9 (2026-12-08, 10.1) built the three stubs: `llGetAnimationOverride` (528), `llSetAnimationOverride` (529) and `llResetAnimationOverride` (530). They were in the function table already (numbers 528 to 530, a shim each), so **no table number, constant or compiler-output version changes**. A script that calls them **compiles on a region of 10.0.x too** (the names are in the 10.0.x table) and there shouts "not implemented" at run time and does nothing: that is what a script of 10.1 does in a grid that is being upgraded, until the region it runs in is ([ADR 0047](adr/0047-rolling-upgrades-within-a-major.md)). No forced delay (the wiki: 0.0 s).
+
+**What an override is.** For each of Second Life's 22 animation states, the animation the avatar plays in place of the default one. It belongs to the **avatar**: any script holding the permission reads, replaces or resets it, the last writer wins, and it is not tied to the script or the object that set it. The viewers are sent the overriding animation in the animation message (`AvatarAnimation`) in place of the built-in one, with the id of the object that set it, as `llStartAnimation`'s are.
+
+| What | Here | Level |
+| --- | --- | --- |
+| The permission | `PERMISSION_OVERRIDE_ANIMATIONS` for `llSetAnimationOverride` and `llResetAnimationOverride`; `llGetAnimationOverride` takes it or `PERMISSION_TRIGGER_ANIMATION`. It is **automatic for an attachment worn by the agent** (as the wiki's table says) and not for a seated avatar (the wiki's table lists it under "attached" only) | **Documented** |
+| Without the permission | shouts on `DEBUG_CHANNEL`, the call changes nothing, the script goes on; `llGetAnimationOverride` answers the empty string | **Documented** (the answer of the read is **Proposed**: the wiki gives none) |
+| The states | the 22 of the wiki's table: `Crouching`, `CrouchWalking`, `Falling Down`, `Flying`, `FlyingSlow`, `Hovering`, `Hovering Down`, `Hovering Up`, `Jumping`, `Landing`, `PreJumping`, `Running`, `Sitting`, `Sitting on Ground`, `Standing`, `Standing Up`, `Striding`, `Soft Landing`, `Taking Off`, `Turning Left`, `Turning Right`, `Walking` | **Documented** |
+| A state with no override | `llGetAnimationOverride` answers the name of the default animation, from the wiki's table (`walk`, `sit_ground_constrained`; `Taking Off` is `hover_up`) | **Proposed** (the table has a "default" column; the page does not say what the read answers) |
+| A state named loosely | any case, spaces ignored (`walking`, ` Hovering Up `, `SittingOnGround`) | **Proposed** (forgiving input; the wiki's spelling is what the output uses) |
+| A state that does not exist | shouts, changes nothing; the read answers the empty string | **Proposed** (the wiki does not say) |
+| The animation | the name of an animation in the inventory of the prim that holds the script, else the name of a built-in animation (any case); **never a key**, as for `llStartAnimation` (a key could name any animation asset on the grid; the wiki's pages name the animation only). An item of another type with the name does not count | **Documented** (name); **Proposed** (built-in names, and no key) |
+| An animation that is not there | shouts, changes nothing | **Documented** |
+| `llResetAnimationOverride("ALL")` | resets every state (any case); one state resets that state; a state with no override is a quiet no-op | **Documented** (`"ALL"`; the other two are **Proposed**) |
+| The avatar is not in the region (a child agent, or gone) | shouts "not in this region" and changes nothing | **Proposed** |
+| A set or a reset while the avatar is in the state | takes effect at once: the viewers are sent the new set of animations (no `CHANGED_ANIMATION`: the state has not changed) | **Proposed** |
+
+**Where the region's states and Second Life's meet.** The avatar's state machine has a movement animation for each state but four, and an override of a state is played whenever the avatar enters it: the movement animations `CROUCH`, `CROUCHWALK`, `FALLDOWN`, `FLY`, `FLYSLOW`, `HOVER`, `HOVER_DOWN`, `HOVER_UP`, `JUMP`, `LAND`, `PREJUMP`, `RUN`, `STAND` (and `STAND_1` to `STAND_4`), `STANDUP`, `SOFT_LAND`, `WALK` (and `FEMALE_WALK`) and `SIT` (and `SIT_FEMALE`, `SIT_GENERIC`) are the 18 states of the table with those names (`Falling Down`, `Standing Up`, ...). **`Striding`, `Turning Left`, `Turning Right` and `Taking Off` cannot be played**: the region never puts the avatar in them (it does not tell an avatar stuck on an edge, one turning in place, or one taking off from one hovering up, and it has no animation for them today). An override of one of them is accepted, kept, answered by the read and carried across regions, and never played; a test pins that. An animation a script starts with `llStartAnimation`, a custom sit animation of an object and an animation the viewer starts do not belong to a state and are not overridden.
+
+**Sitting on Ground plays the default as well.** The wiki says the default animation of this state is played in addition to the override, which it says the viewer needs; the region sends both (the built-in `sit_ground_constrained` first, then the override) and takes the override away when the avatar stands.
+
+**What the region reads of the avatar's state is the state, not the override.** `llGetAnimation`, the ground-sitting bounding box and `AGENT_SITTING` for an avatar on the ground read the built-in animation of the state (`AnimationSet.StateAnimationID`), so an override changes none of them. A script that wants to know what is played reads `llGetAnimationList` (the viewers' set, which has the override).
+
+**How long it lasts, the wiki's way.** Until it is reset (any script with the permission), or the avatar leaves the grid. **Detaching the object, resetting or removing the script and losing the permission do not undo it** (the wiki, all three pages: "will not reset/revert the overridable animations"); this differs from what the brief of this item assumed and is followed as documented. It is how a Second Life animation overrider works (its script resets on detach by itself, as the wiki's example does). **Across a region crossing and a teleport the overrides go with the avatar**, as Second Life keeps them over a region change: the child agent update (`AgentPutMessage`) gains one optional protobuf field, **44 (`AnimationOverrides`)**, a list of the state, the animation, the name the script gave and the object, written only when the avatar has one. A region of 10.0.x neither writes nor reads it: an avatar that crosses from 10.0.x arrives with none, and one that crosses through a 10.0.x region loses them there (the field is dropped and not written back). Recorded in [compatibility.md](compatibility.md) (row 177) and [upgrading.md](upgrading.md).
+
+**Departures from Second Life, and what is not done.** (1) The wiki says "Me > Movement > Stop Animating Me" of viewer 3.6.7 and later revokes both animation permissions and resets the overrides when the object is not attached to the granter: the region does not handle the viewer's `RevokePermissions` message at all (no permission is ever revoked by a viewer), so that stays as it is. (2) The permission is not asked of a seated avatar's object (the wiki's table), as the wiki says. (3) The wiki's note that an override of `Walking` stops an avatar from walking backward (there is no walking-backward animation) is Second Life's viewer's behaviour and is not changed here: the region never reads an animation to move the avatar, only swaps what the viewers play ([AnimationOverrideMovementTests](../tests/Halcyon.Region.Tests/AnimationOverrideMovementTests.cs): with all 22 states overridden the same journey takes the same states and the same places). (4) The looping animation caveat of the transition states (`PreJumping`, `Landing`, `Soft Landing`, `Standing Up`) is the wiki's and is not guarded.
+
+**Items the wiki does not state, for the batched Second Life check request:** (1) `llGetAnimationOverride` of a state with no override (the name of the default, or the empty string) and of a name that is no state; (2) `llSetAnimationOverride` with a key, or a built-in animation's name; (3) whether `Taking Off` is a state an avatar enters when it starts to fly, and whether `Striding` and the two turns are played on the beta grid.
+
 ## Added in batch S2-1: linkset data (function table 606 to 618)
 
 The design is [ADR scripting/0003](scripting/adr/0003-linkset-data.md), which holds the reasons (it closes issues #141 and #160). **Thirteen functions, one event and ten constants.** Levels as above: **Documented** (the Second Life wiki: facts only), **Proposed** (Halcyon's own choice where the wiki is silent: Second Life's documented rule where there is one, default-deny where there is none), **Estimated** (worked out, then measured where it says so).
@@ -623,12 +654,11 @@ A floor on how often a script's events are handled. **Documented**: "minimum tim
 
 ### Stubs: in the tables, but the method only shouts
 
-Four functions of Second Life are in Phlox's function table with an engine method that does nothing but shout "Command not implemented" (a script that calls one is told so on the debug channel, and the call returns the zero value). The name compiles, so a name-only comparison counts them as present; the guard does not. Each is **Planned**:
+Ten functions of Second Life were in Phlox's function table at the inventory with an engine method that does nothing but shout "Command not implemented" (four were built by batch S1-1, two by S1-2 and three by batch S2-5, so one remains) (a script that calls one is told so on the debug channel, and the call returns the zero value). The name compiles, so a name-only comparison counts them as present; the guard does not. Each is **Planned** in the batch that builds it:
 
 | Function | Group |
 | --- | --- |
-| `llSetDamage` | Damage and health |
-| `llGetAnimationOverride`, `llSetAnimationOverride`, `llResetAnimationOverride` | Animation overrides (the avatar's state animations are replaced by the script's, under `PERMISSION_OVERRIDE_ANIMATIONS`, which the constants already have) |
+| `llSetDamage` | S2-2 (damage) |
 
 The branches inside working functions that shout "not implemented" are listed in [the table that follows](#shouts-that-remain), and `LslPartialFunctionsGuardTests` fails the build for a shout that is not in it. `llPointAt` and `llStopPointAt` are stubs too, but they are not current Second Life names (the wiki marks them removed): Halcyon's own, outside the inventory.
 
@@ -638,11 +668,8 @@ Every place in `LSLSystemAPI*.cs` that tells a script that something "is not imp
 
 | Function | Places | Kind | Why it still shouts, and what ends it |
 | --- | --- | --- | --- |
-| `llSetDamage` | 1 | stub | Damage and health: not built. |
-| `llGetAnimationOverride` | 1 | stub | Animation overrides: not built. |
-| `llSetAnimationOverride` | 1 | stub | As `llGetAnimationOverride`. |
-| `llResetAnimationOverride` | 1 | stub | As `llGetAnimationOverride`. |
-| `llPointAt` | 1 | not-sl | Second Life's wiki marks it removed; Halcyon's own old name, a stub. No work. |
+| `llSetDamage` | 1 | stub | Batch S2-2 (damage and health). |
+| `llPointAt` | 1 | not-sl | Second Life's wiki marks it removed; Halcyon's own old name, a stub since OpenSim. No work. |
 | `llStopPointAt` | 1 | not-sl | As `llPointAt`. |
 | `botChangeOwner` | 1 | not-sl | A bot function (Halcyon's own name); a bot's owner is the owner of the object that made it, and no ownership change is wanted. No work. |
 | `iwMatchList` | 3 | not-sl | The `iw` names are deprecated: `IW_MATCH_REGEX`, `IW_MATCH_COUNT` and `IW_MATCH_COUNT_REGEX` are not built. No work. |

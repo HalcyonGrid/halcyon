@@ -4656,11 +4656,13 @@ namespace Halcyon.Scripting
             if (m_host.ParentGroup.IsAttachment && agentID == m_host.ParentGroup.RootPart.AttachedAvatar)
             {
                 // When attached, certain permissions are implicit if requested from owner
+                // PERMISSION_OVERRIDE_ANIMATIONS is automatic for an attachment only: Second Life does not grant it to a seated avatar (the wiki, llRequestPermissions).
                 implicitPerms = ScriptBaseClass.PERMISSION_TAKE_CONTROLS |
                                 ScriptBaseClass.PERMISSION_TRIGGER_ANIMATION |
                                 ScriptBaseClass.PERMISSION_CONTROL_CAMERA |
                                 ScriptBaseClass.PERMISSION_TRACK_CAMERA |
-                                ScriptBaseClass.PERMISSION_ATTACH;
+                                ScriptBaseClass.PERMISSION_ATTACH |
+                                ScriptBaseClass.PERMISSION_OVERRIDE_ANIMATIONS;
             }
             else if (m_host.ParentGroup.IsSeatedAnywhere(agentID)) // Sitting avatar
             {
@@ -6215,7 +6217,7 @@ namespace Halcyon.Scripting
                 {
                     AnimationSet currentAnims = presence.Animations;
                     string currentAnimationState = String.Empty;
-                    if (animationstateNames.TryGetValue(currentAnims.DefaultAnimation.AnimID, out currentAnimationState))
+                    if (animationstateNames.TryGetValue(currentAnims.StateAnimationID, out currentAnimationState))
                         return currentAnimationState;
                 }
             }
@@ -7544,7 +7546,7 @@ namespace Halcyon.Scripting
                 flags |= ScriptBaseClass.AGENT_SITTING;
             }
 
-            if (agent.Animations.DefaultAnimation.AnimID == AnimationSet.Animations.AnimsUUID["SIT_GROUND_CONSTRAINED"])
+            if (agent.Animations.StateAnimationID == AnimationSet.Animations.AnimsUUID["SIT_GROUND_CONSTRAINED"])
             {
                 flags |= ScriptBaseClass.AGENT_SITTING;
             }
@@ -11156,7 +11158,7 @@ namespace Halcyon.Scripting
                 {
                     LSL_Vector lower;
                     LSL_Vector upper;
-                    if (presence.Animations.DefaultAnimation.AnimID == AnimationSet.Animations.AnimsUUID["SIT_GROUND_CONSTRAINED"])
+                    if (presence.Animations.StateAnimationID == AnimationSet.Animations.AnimsUUID["SIT_GROUND_CONSTRAINED"])
                     {
                         // This is for ground sitting avatars
                         float height = presence.Appearance.AvatarHeight / 2.66666667f;
@@ -19388,20 +19390,104 @@ namespace Halcyon.Scripting
             }
         }
 
+        /// <summary>
+        /// The avatar an animation override call acts on: the one that granted the script a permission in <paramref name="needsAny"/>. Null, with the error shouted, when the script holds none of them or the
+        /// avatar is not a root agent of this region (the wiki: without the permission the script shouts on DEBUG_CHANNEL, the call fails and the script goes on).
+        /// </summary>
+        private ScenePresence AnimationOverrideAvatar(string function, int needsAny)
+        {
+            UUID itemID = InventorySelf();
+            TaskInventoryItem item = null;
+            if (itemID != UUID.Zero)
+            {
+                lock (m_host.TaskInventory)
+                    m_host.TaskInventory.TryGetValue(itemID, out item);
+            }
+
+            if (item == null || item.PermsGranter == UUID.Zero || (item.PermsMask & needsAny) == 0)
+            {
+                ScriptShoutError(function + ": script does not have PERMISSION_OVERRIDE_ANIMATIONS" + ((needsAny & ScriptBaseClass.PERMISSION_TRIGGER_ANIMATION) != 0 ? " or PERMISSION_TRIGGER_ANIMATION" : String.Empty));
+                return null;
+            }
+
+            ScenePresence presence = World.GetScenePresence(item.PermsGranter);
+            if (presence == null || presence.IsChildAgent)
+            {
+                ScriptShoutError(function + ": the agent that granted the permission is not in this region");
+                return null;
+            }
+
+            return presence;
+        }
+
+        /// <summary>The animation a script names for an override: an animation in the inventory of its prim, else a built-in animation, by name (as llStartAnimation, never by key); the empty key when there is none.</summary>
+        private UUID AnimationOverrideAsset(string anim)
+        {
+            lock (m_host.TaskInventory)
+            {
+                foreach (TaskInventoryItem item in m_host.TaskInventory.Values)
+                {
+                    // An item of another type with the name does not hide an animation that has it, further on, or the built-in one after them.
+                    if (item.Name == anim && item.Type == (int)AssetType.Animation && item.AssetID != UUID.Zero)
+                        return item.AssetID;
+                }
+            }
+
+            foreach (KeyValuePair<string, UUID> known in AnimationSet.Animations.AnimsUUID)
+            {
+                if (string.Equals(known.Key, anim, StringComparison.OrdinalIgnoreCase))
+                    return known.Value;
+            }
+
+            return UUID.Zero;
+        }
+
         public string llGetAnimationOverride(string anim_state)
         {
-            NotImplemented("llGetAnimationOverride - NOT IMPLEMENTED");
-            return String.Empty;
+            ScenePresence presence = AnimationOverrideAvatar("llGetAnimationOverride", ScriptBaseClass.PERMISSION_OVERRIDE_ANIMATIONS | ScriptBaseClass.PERMISSION_TRIGGER_ANIMATION);
+            if (presence == null)
+                return String.Empty;
+            if (!AnimationOverrides.TryParseState(anim_state, out string state))
+            {
+                ScriptShoutError("llGetAnimationOverride: unknown animation state '" + anim_state + "'");
+                return String.Empty;
+            }
+
+            return presence.GetAnimationOverrideName(state);
         }
 
         public void llSetAnimationOverride(string anim_state, string anim)
         {
-            NotImplemented("llSetAnimationOverride - NOT IMPLEMENTED");
+            ScenePresence presence = AnimationOverrideAvatar("llSetAnimationOverride", ScriptBaseClass.PERMISSION_OVERRIDE_ANIMATIONS);
+            if (presence == null)
+                return;
+            if (!AnimationOverrides.TryParseState(anim_state, out string state))
+            {
+                ScriptShoutError("llSetAnimationOverride: unknown animation state '" + anim_state + "'");
+                return;
+            }
+
+            UUID animID = AnimationOverrideAsset(anim);
+            if (animID == UUID.Zero)
+            {
+                ScriptShoutError("llSetAnimationOverride: could not find animation '" + anim + "'");
+                return;
+            }
+
+            string error = presence.SetAnimationOverride(state, animID, anim, m_host.UUID);
+            if (!String.IsNullOrEmpty(error))
+                ScriptShoutError("llSetAnimationOverride: " + error);
         }
 
         public void llResetAnimationOverride(string anim_state)
         {
-            NotImplemented("llResetAnimationOverride - NOT IMPLEMENTED");
+            ScenePresence presence = AnimationOverrideAvatar("llResetAnimationOverride", ScriptBaseClass.PERMISSION_OVERRIDE_ANIMATIONS);
+            if (presence == null)
+                return;
+
+            string error = presence.ResetAnimationOverride(anim_state);
+            if (!String.IsNullOrEmpty(error))
+                ScriptShoutError("llResetAnimationOverride: " + error);
         }
     }
 

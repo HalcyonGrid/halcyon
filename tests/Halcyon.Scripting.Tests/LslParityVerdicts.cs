@@ -144,13 +144,6 @@ namespace Halcyon.Scripting.Tests
                 "GAME_CONTROL_BUTTON_X GAME_CONTROL_BUTTON_Y GAME_CONTROL_BUTTON_EAST GAME_CONTROL_BUTTON_NORTH GAME_CONTROL_BUTTON_SOUTH GAME_CONTROL_BUTTON_WEST " +
                 "PERMISSION_GAME_CONTROL",
                 "game_control"),
-            new ParityGroup(
-                "S2-5",
-                "Animation overrides (llGetAnimationOverride, llSetAnimationOverride, llResetAnimationOverride: stubs that shout \"not implemented\" today; found by stage 0)",
-                "",
-                "llGetAnimationOverride llSetAnimationOverride llResetAnimationOverride",
-                "",
-                ""),
         };
     }
 }

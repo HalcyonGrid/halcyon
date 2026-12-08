@@ -59,6 +59,7 @@ Halcyon.Framework.Communications.Messages.AgentPutMessage
   41 AuthorityEpoch UInt32
   42 AuthorityChain UInt64
   43 SuspendedMilliseconds Single
+  44 AnimationOverrides PackedAnimationOverride[]
 Halcyon.Framework.Communications.Messages.ControlsForwardMessage
   1 SenderRegion UInt64
   2 Epoch UInt32
@@ -97,6 +98,11 @@ Halcyon.Framework.Communications.Messages.PackedAnimation
   1 AnimID Guid
   2 SequenceNum Int32
   3 ObjectID Guid
+Halcyon.Framework.Communications.Messages.PackedAnimationOverride
+  1 State String
+  2 AnimID Guid
+  3 Name String
+  4 ObjectID Guid
 Halcyon.Framework.Communications.Messages.PackedAppearance
   1 TextureEntry Byte[]
   2 VisualParams Byte[]
