@@ -92,6 +92,21 @@ namespace Halcyon.Region.Framework.Scenes
 
         public event OnShutdownDelegate OnShutdown;
 
+        /// <summary>
+        /// A change that shows on the map tile was made (<see cref="Scene.MarkMapTileTainted(WorldMapTaintReason)"/>). The second argument is the prim code of the prim that changed, or -1 when the change is not
+        /// one prim's. Raised on the thread that made the change, which may be the frame thread: a handler does O(1) work and never waits (handoff brief 123 item M1).
+        /// </summary>
+        public event Action<WorldMapTaintReason, int> OnMapTileTainted;
+
+        /// <summary>The region is up: loaded, registered with the grid and serving (the end of region creation, at start-up and when the admin API brings a region online).</summary>
+        public event Action OnRegionOnline;
+
+        /// <summary>
+        /// A persist of changed objects finished and stored them. The argument is a <see cref="System.Diagnostics.Stopwatch.GetTimestamp"/> value: every prim change tainted before it is in the database
+        /// (a persist that is not forced leaves alone the objects changed in the last minute, so the time is that much before the persist began).
+        /// </summary>
+        public event Action<long> OnObjectsStored;
+
         public delegate void ObjectGrabDelegate(uint localID, uint originalID, Vector3 offsetPos, IClientAPI remoteClient, SurfaceTouchEventArgs surfaceArgs);
         public delegate void ObjectDeGrabDelegate(uint localID, uint originalID, IClientAPI remoteClient, SurfaceTouchEventArgs surfaceArg);
         public delegate void ScriptResetDelegate(uint localID, UUID itemID);
@@ -772,6 +787,27 @@ namespace Halcyon.Region.Framework.Scenes
                     m_log.ErrorFormat("[EVENT MANAGER]: Delegate for TriggerRestartProcessRequested failed - continuing.  {0} {1}", e.GetType().Name, e.StackTrace);
                 }
             }
+        }
+
+        public void TriggerMapTileTainted(WorldMapTaintReason reason, int pcode)
+        {
+            Action<WorldMapTaintReason, int> handler = OnMapTileTainted;
+            if (handler != null)
+                handler(reason, pcode);
+        }
+
+        public void TriggerRegionOnline()
+        {
+            Action handler = OnRegionOnline;
+            if (handler != null)
+                handler();
+        }
+
+        public void TriggerObjectsStored(long startedAt)
+        {
+            Action<long> handler = OnObjectsStored;
+            if (handler != null)
+                handler(startedAt);
         }
 
         public void TriggerShutdown()

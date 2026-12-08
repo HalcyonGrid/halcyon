@@ -1742,6 +1742,11 @@ namespace Halcyon.Region.Framework.Scenes
         private DateTime m_lastBackup = DateTime.Now;
         private bool PerformBackup(bool forceBackup)
         {
+            // Before this time every changed group is in what the store writes below: a prim changed after it may not be, and waits for the next store. It is when the groups were chosen, less the time
+            // a group is left alone after a change (a timed backup skips a group changed in the last m_dontPersistBefore; a forced one stores every group that has changed).
+            long storeStartedAt = System.Diagnostics.Stopwatch.GetTimestamp();
+            if (!forceBackup)
+                storeStartedAt -= (long)(TimeSpan.FromTicks(m_dontPersistBefore).TotalSeconds * System.Diagnostics.Stopwatch.Frequency);
             List<SceneObjectGroup> groupsNeedingBackup = new List<SceneObjectGroup>();
             List<SceneObjectGroup> deletedGroups = new List<SceneObjectGroup>();
             lock (_taintedGroups)
@@ -1783,6 +1788,9 @@ namespace Halcyon.Region.Framework.Scenes
 
             if (!wasBackupError)
             {
+                // The objects are in the database: a map service that reads it may be told (handoff brief 123 item M1).
+                EventManager.TriggerObjectsStored(storeStartedAt);
+
                 //Mark objects as clean, including inventories
                 foreach (SceneObjectGroup group in groupsNeedingBackup)
                 {
@@ -2062,17 +2070,24 @@ namespace Halcyon.Region.Framework.Scenes
         internal int MapTileTaintCount { get { return System.Threading.Volatile.Read(ref m_mapTileTaints); } }
 
         /// <summary>
-        /// Marks the world map as tainted and updates the map tile if enough time has passed.
+        /// Marks the world map as tainted. The change has been **stored** by the time this is called, except for a prim change (<see cref="WorldMapTaintReason.PrimChange"/>), which is made in memory and
+        /// stored later by the backup: a map service reads the databases, so the notice to it is held until the store has written the prim (<c>EventManager.OnObjectsStored</c>). Counts the taint and tells
+        /// <c>EventManager.OnMapTileTainted</c> (the module that notifies a map service, handoff brief 123 item M1); it may be called from the frame thread and does no other work.
         /// </summary>
         /// <param name="reason">What is the source of the taint?</param>
         public override void MarkMapTileTainted(WorldMapTaintReason reason)
         {
+            MarkMapTileTainted(reason, -1);
+        }
+
+        private void MarkMapTileTainted(WorldMapTaintReason reason, int pcode)
+        {
             System.Threading.Interlocked.Increment(ref m_mapTileTaints);
-            // TODO: eventually tap into Anax server mode if so configured.
+            EventManager.TriggerMapTileTainted(reason, pcode);
         }
 
         /// <summary>
-        /// If the prim qualifies to make a mark on the map, mark the world map as tainted and update the map tile if enough time has passed.
+        /// If the prim qualifies to make a mark on the map, mark the world map as tainted. An attachment is never on the map.
         /// </summary>
         /// <param name="part">The SOP that is being looked at for possibly being the source of the taint.</param>
         public override void MarkMapTileTainted(SceneObjectPart part)
@@ -2081,12 +2096,13 @@ namespace Halcyon.Region.Framework.Scenes
                 part.Shape.PCode != (byte)PCode.Tree && part.Shape.PCode != (byte)PCode.NewTree && part.Shape.PCode != (byte)PCode.Grass
                 && (part.Flags & (PrimFlags.Physics | PrimFlags.Temporary | PrimFlags.TemporaryOnRez)) == 0
                 && part.Scale.X > 1f && part.Scale.Y > 1f && part.Scale.Z > 1f
+                && (part.ParentGroup == null || !part.ParentGroup.IsAttachment)
                 && part.AbsolutePosition.Z - GetGroundAt((int)part.AbsolutePosition.X, (int)part.AbsolutePosition.Y) <= 256f
             )
             {
                 // Object qualifies to show on the world map.
                 // See MapImageModule::DrawObjectVolume for details on how this is checked.
-                MarkMapTileTainted(WorldMapTaintReason.PrimChange);
+                MarkMapTileTainted(WorldMapTaintReason.PrimChange, part.Shape.PCode);
             }
         }
 

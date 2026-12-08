@@ -254,6 +254,22 @@ variables are ignored.
 | `export_interval_seconds` | `15` | How often metrics are sent, 1 to 3600. |
 | `otlp_headers` | none | `key=value,key=value`, for a receiver that wants a token. **A secret: the environment only** (`HALCYON__METRICS__OTLP_HEADERS`); a value in a settings file stops the process at start-up. Never logged. |
 
+## [MapNotices]
+
+Tells a map tile service what changed in a region (handoff brief 123 item M1, [map-change-notices.md](map-change-notices.md)). Read by the simulator. **Off unless `base_url` and a key are both set**; with only one of them the region logs one line that names the missing setting and sends nothing. The key is a secret: set it in the environment (`HALCYON__MAPNOTICES__KEY`) or in `key_file`; the command line sets no such key, and it is never logged.
+
+| Key | Default | What it does |
+| --- | --- | --- |
+| `base_url` | none | The map service's address, `http` or `https`, with no user name, password, query or fragment, for example `https://maps.example.net`. A path prefix is kept. A certificate the system does not trust (a self-signed one included) is refused. |
+| `key` | none | The key the service wants in the `Authorization` header, sent as it is (no `Bearer`): printable ASCII with no space, at most 512 characters. **A secret: the environment** (`HALCYON__MAPNOTICES__KEY`). Setting both `key` and `key_file` is a problem and turns the module off. |
+| `key_file` | none | Instead of `key`: a file whose whole content is the key (a mounted secret), at most 4 KiB. Relative to the configuration directory. |
+| `debounce_seconds` | `30` | The window in which a region collects changes into one notice, 1 to 3600. |
+| `timeout_seconds` | `120` | How long one request may take, 5 to 600 (the service finishes the work before it answers). A request that runs out is unreachable and is tried again. |
+| `stop_timeout_seconds` | `5` | How long a region's stop notice may take at shutdown or when the admin API takes the region offline, 1 to 60. The only wait of a shutdown. |
+| `rules_refresh_seconds` | `600` | How often the service's rules are read again, 30 to 86400. They are also read when the region comes online. |
+
+A value outside its range is brought into it. A `base_url` that is not an address, or a key that cannot be a header, turns the module off with one line at error that names the key and never quotes the value.
+
 ## [AdminApi]
 
 The admin API (ADR 0019, 0031): one HTTP/JSON API under `/v1`, on a Kestrel listener of its own. Read by the simulator

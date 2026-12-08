@@ -591,6 +591,9 @@ namespace Halcyon
             // A scene asks for a restart (an estate manager's countdown ran out): the process restarts, every region in it with it (ADR 0037 decision 5).
             scene.EventManager.OnRestartProcessRequested += RestartProcess;
 
+            // The region is up: loaded, registered with the grid and serving. At start-up and when the admin API brings a region online; the map change notices tell a map service so.
+            scene.EventManager.TriggerRegionOnline();
+
             mscene = scene;
             return clientServer;
         }

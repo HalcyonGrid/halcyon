@@ -73,6 +73,8 @@ namespace Halcyon.Region.CoreModules.World.LightShare
             m_throttle = new ScriptEnvironmentThrottle(clock);
             m_gate = new EnvironmentBroadcastGate(clock, ScriptBroadcastIntervalMs);
             m_state = new EnvironmentState(scene.RegionInfo.RegionID, scene.StorageManager.DataStore, ReadAsset, MayUseAsset);
+            // A row stored or removed is a change to the region's map tile (a map service reads the database: the hook runs after the write: handoff brief 123 item M1).
+            m_state.Stored = () => scene.MarkMapTileTainted(WorldMapTaintReason.EnvironmentChange);
             if (m_state.Load())
                 m_state.ConvertLegacyOnce();
             scene.RegisterModuleInterface<IExtEnvironment>(this);

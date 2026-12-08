@@ -425,7 +425,8 @@ namespace Halcyon.Region.Framework.Scenes
                 }
             }
 
-            m_parentScene.MarkMapTileTainted(Halcyon.Region.Framework.Interfaces.WorldMapTaintReason.PrimChange);
+            // Only a prim the map shows counts (a physical prim, a temporary one and an attachment are not on it, and are updated all the time).
+            m_parentScene.MarkMapTileTainted(part);
         }
 
         protected internal void RemoveFromUpdateList(SceneObjectGroup obj)

@@ -47,5 +47,9 @@ namespace Halcyon.Region.Framework.Interfaces
         /// A prim was changed that qualifies to taint the map.  Please be sure of that before using this value.
         /// </summary>
         PrimChange,
+        /// <summary>
+        /// The region's or a parcel's environment was set or removed. Call it after the row is stored: a map service reads the databases.
+        /// </summary>
+        EnvironmentChange,
     }
 }

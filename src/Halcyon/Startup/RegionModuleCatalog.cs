@@ -93,6 +93,7 @@ namespace Halcyon
             new RegionModuleEntry("Halcyon.Region.CoreModules.Capabilities.TaskInventoryCapsModule", typeof(Halcyon.Region.CoreModules.Capabilities.TaskInventoryCapsModule)),
             new RegionModuleEntry("TerrainModule", typeof(Halcyon.Region.CoreModules.World.Terrain.TerrainModule)),
             new RegionModuleEntry("WorldMapModule", typeof(Halcyon.Region.CoreModules.World.WorldMap.WorldMapModule)),
+            new RegionModuleEntry("MapNoticeModule", typeof(Halcyon.Region.CoreModules.World.MapNotices.MapNoticeModule)),
             new RegionModuleEntry("FlexiGroups", typeof(Halcyon.Region.OptionalModules.Avatar.FlexiGroups.FlexiGroupsModule)),
             new RegionModuleEntry("XmlRpcGroupsMessaging", typeof(Halcyon.Region.OptionalModules.Avatar.FlexiGroups.XmlRpcGroupsMessaging)),
             new RegionModuleEntry("FriendPermissions", typeof(Halcyon.Region.OptionalModules.Avatar.FriendPermissions.FriendPermissionsModule)),

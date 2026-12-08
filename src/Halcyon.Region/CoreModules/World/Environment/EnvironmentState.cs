@@ -66,6 +66,9 @@ namespace Halcyon.Region.CoreModules.World.LightShare
         private volatile Entry m_region;
         private volatile Dictionary<UUID, Entry> m_parcels = new Dictionary<UUID, Entry>();
 
+        /// <summary>Called after a row of the region's or a parcel's environment is stored or removed (not when the store failed). Called with the write lock held: it does O(1) work and never waits.</summary>
+        public Action Stored { get; set; }
+
         /// <summary>The default day cycle, parsed once: a region with none of its own answers with it.</summary>
         private static readonly OSDMap DefaultDay = DefaultEnvironments.DefaultDayCycle();
         private static readonly int DefaultDayHash = Hash(SettingsAsset.ToStoredText(DefaultDay));
@@ -871,6 +874,9 @@ namespace Halcyon.Region.CoreModules.World.LightShare
                 return EnvironmentUpdate.Fail(HttpStatusCode.InternalServerError, "The region could not store the environment.");
             }
 
+            // The row is in the database, whatever happens to what is published below.
+            NotifyStored();
+
             // The stored row is made visible: its entry is built here, outside the readers' lock, and published under it only if what the change was made from is still what is published.
             Entry entry = Wrap(next, before);
             lock (m_lock)
@@ -912,6 +918,22 @@ namespace Halcyon.Region.CoreModules.World.LightShare
             catch (Exception e)
             {
                 m_log.WarnFormat("[ENVIRONMENT]: The environment of parcel {0} could not be removed ({1})", parcelId, e.GetType().Name);
+                return;
+            }
+
+            NotifyStored();
+        }
+
+        /// <summary>Tells <see cref="Stored"/> that a row was stored or removed. A callback that throws changes nothing about the store.</summary>
+        private void NotifyStored()
+        {
+            try
+            {
+                Stored?.Invoke();
+            }
+            catch (Exception e)
+            {
+                m_log.WarnFormat("[ENVIRONMENT]: The hook that follows a stored environment of region {0} failed ({1})", m_regionId, e.GetType().Name);
             }
         }
 

@@ -1564,6 +1564,8 @@ namespace Halcyon.Region.CoreModules.World.Archiver
             currentRegionSettings.WaterHeight = loadedRegionSettings.WaterHeight;
 
             currentRegionSettings.Save();
+            // The terrain textures and their heights are stored: a map service is told (the heights of the ground itself are told by the terrain tick).
+            m_scene.MarkMapTileTainted(WorldMapTaintReason.TerrainTextureChange);
 
             IEstateModule estateModule = m_scene.RequestModuleInterface<IEstateModule>();
             estateModule.sendRegionHandshakeToAll();
