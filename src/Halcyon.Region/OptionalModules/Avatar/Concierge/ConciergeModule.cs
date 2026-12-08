@@ -431,7 +431,7 @@ namespace Halcyon.Region.OptionalModules.Avatar.Concierge
 
             // post via REST to broker
             HttpWebRequest updatePost = WebRequest.Create(uri) as HttpWebRequest;
-            LenientCertificateCheck.Apply(updatePost);
+            OutsideCertificateCheck.Apply(updatePost);
             updatePost.Method = "POST";
             updatePost.ContentType = "text/xml";
             updatePost.ContentLength = payload.Length;

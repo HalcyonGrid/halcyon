@@ -710,7 +710,7 @@ namespace Halcyon.Region.CoreModules.Scripting.VectorRender
             try
             {
                 WebRequest request = HttpWebRequest.Create(url);
-                LenientCertificateCheck.Apply((HttpWebRequest)request);
+                OutsideCertificateCheck.Apply((HttpWebRequest)request);
                 using (HttpWebResponse response = (HttpWebResponse) (request).GetResponse())
                 {
                     if (response.StatusCode == HttpStatusCode.OK)

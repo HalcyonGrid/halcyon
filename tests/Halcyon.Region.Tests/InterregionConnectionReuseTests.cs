@@ -1,6 +1,7 @@
 using System;
 using System.Collections;
 using System.Collections.Generic;
+using System.Linq;
 using System.Net;
 using System.Net.Security;
 using System.Net.Sockets;
@@ -23,9 +24,8 @@ namespace Halcyon.Region.Tests
     /// Handoff brief 123 item G5: the calls a region makes to another region and to the grid services reuse their connections. A region process loads the script HTTP module, which used to add a global
     /// <c>ServicePointManager.ServerCertificateValidationCallback</c>; an <see cref="HttpWebRequest"/> made while one is set is not sent through the runtime's shared client but through one of its own, and so
     /// opened a connection (and, behind a TLS proxy tier, a handshake) for each call. The module now gives a script request its certificate check on that request alone. These tests load the module as a region
-    /// does and count the connections a local listener accepts; the certificate tests run the script request against a TLS listener with a generated certificate, and pin what the check did before: a
-    /// self-signed certificate is accepted whatever <c>HTTP_VERIFY_CERT</c> says (the module's validator has always let one through), and a certificate from an authority nobody trusts is refused by <c>TRUE</c>
-    /// and accepted by <c>FALSE</c>.
+    /// does and count the connections a local listener accepts; the certificate tests run the script request against a TLS listener with a generated certificate, and pin the rule: a request that verifies
+    /// accepts only a certificate the system trusts (a self-signed certificate is refused, as is one from an authority nobody trusts, and the check has no exception), and only <c>HTTP_VERIFY_CERT</c> FALSE accepts every certificate.
     /// </summary>
     [TestFixture]
     public class InterregionConnectionReuseTests
@@ -124,11 +124,43 @@ namespace Halcyon.Region.Tests
         }
 
         [Test]
-        public void VerifyCertTrueStillAcceptsASelfSignedCertificateAsTheModulesValidatorAlwaysDid()
+        public void VerifyCertTrueRefusesASelfSignedCertificate()
         {
             using TlsServer server = new TlsServer(SelfSigned());
 
-            Assert.That(Script(server.Url, verify: true).Status, Is.EqualTo(200));
+            HttpRequestObject request = Script(server.Url, verify: true);
+
+            Assert.That(request.Status, Is.EqualTo(499), "the request fails (the 499 of an exception) and nothing is read");
+            Assert.That(request.ResponseBody, Does.Not.Contain("OK"));
+        }
+
+        [Test]
+        public void TheCheckOfAVerifyingRequestAcceptsOnlyWhatTheSystemFindsNoErrorWithAndOneThatDoesNotVerifyAcceptsEverything()
+        {
+            using CountingServer server = new CountingServer();
+
+            HttpRequestObject verifying = Script("http://127.0.0.1:" + server.Port + "/", verify: true);
+            HttpRequestObject unverified = Script("http://127.0.0.1:" + server.Port + "/", verify: false);
+
+            RemoteCertificateValidationCallback strict = verifying.Request.ServerCertificateValidationCallback;
+            Assert.That(strict(null, null, null, SslPolicyErrors.None), Is.True);
+            foreach (SslPolicyErrors errors in new[] { SslPolicyErrors.RemoteCertificateChainErrors, SslPolicyErrors.RemoteCertificateNameMismatch, SslPolicyErrors.RemoteCertificateNotAvailable, SslPolicyErrors.RemoteCertificateChainErrors | SslPolicyErrors.RemoteCertificateNameMismatch })
+                Assert.That(strict(null, null, null, errors), Is.False, errors.ToString());
+
+            RemoteCertificateValidationCallback acceptAll = unverified.Request.ServerCertificateValidationCallback;
+            Assert.That(acceptAll(null, null, null, SslPolicyErrors.RemoteCertificateChainErrors | SslPolicyErrors.RemoteCertificateNameMismatch), Is.True);
+        }
+
+        [Test]
+        public void TheStrictCheckRefusesASelfSignedCertificateAndAcceptsNothingThatIsNotAnErrorFreeChain()
+        {
+            using X509Certificate2 certificate = SelfSigned();
+            using X509Chain chain = new X509Chain();
+            chain.Build(certificate);
+
+            Assert.That(chain.ChainStatus.Select(s => s.Status), Does.Contain(X509ChainStatusFlags.UntrustedRoot), "the system does not trust it");
+            Assert.That(OutsideCertificateCheck.Validate(null, certificate, chain, SslPolicyErrors.RemoteCertificateChainErrors), Is.False);
+            Assert.That(OutsideCertificateCheck.Validate(null, certificate, chain, SslPolicyErrors.None), Is.True, "no error found by the system is the one thing accepted");
         }
 
         [Test]
@@ -214,22 +246,22 @@ namespace Halcyon.Region.Tests
         // ---- what is not between Halcyon processes keeps its old path: an XML-RPC call to a URL a script or an operator chose
 
         [Test]
-        public void ASendRemoteDataCallToASelfSignedServerIsAcceptedAsBefore()
+        public void ASendRemoteDataCallToASelfSignedServerIsRefused()
         {
             using TlsServer server = new TlsServer(SelfSigned(), RemoteDataAnswer);
             SendRemoteDataRequest request = new SendRemoteDataRequest(1, UUID.Random(), "a-method", server.Url, 5, "ping");
 
             request.SendRequest();
 
-            Assert.That(request.Sdata, Is.EqualTo("pong"), "the answer of the server, not the text of a refused certificate");
-            Assert.That(request.Idata, Is.EqualTo(7));
+            Assert.That(request.Sdata, Is.Not.EqualTo("pong"), "the text of a refused certificate, not the answer of the server");
+            Assert.That(request.Idata, Is.Not.EqualTo(7));
         }
 
         [Test]
-        public void AnOutsideXmlRpcCallAcceptsASelfSignedCertificateAndRefusesOneFromAnUnknownAuthority()
+        public void AnOutsideXmlRpcCallRefusesASelfSignedCertificateAndOneFromAnUnknownAuthority()
         {
             using (TlsServer self = new TlsServer(SelfSigned()))
-                Assert.That(new XmlRpcRequest("m", new ArrayList()).SendOutside(self.Url, 10000), Is.Not.Null);
+                Assert.Throws<WebException>(() => new XmlRpcRequest("m", new ArrayList()).SendOutside(self.Url, 10000));
             using (TlsServer unknown = new TlsServer(SignedByAnUnknownAuthority()))
                 Assert.Throws<WebException>(() => new XmlRpcRequest("m", new ArrayList()).SendOutside(unknown.Url, 10000));
         }

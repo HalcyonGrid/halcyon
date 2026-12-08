@@ -336,8 +336,8 @@ namespace Halcyon.Framework
 
         /// <summary>
         /// As <see cref="Send(XmlRpcRequest, string, int)"/>, for a URL that is <b>not a Halcyon process</b>: the one a script chose (<c>llSendRemoteData</c>), the external groups service, the legacy proxy helper. It is
-        /// made as it always was: an <see cref="HttpWebRequest"/> through the system's default proxy, with the certificate check of an outside request (<see cref="LenientCertificateCheck"/>: a self-signed certificate is
-        /// accepted), and no redirect followed. A call between Halcyon processes is <see cref="Send(XmlRpcRequest, string, int)"/> and shares connections (handoff brief 123 item G5); an outside call does not move.
+        /// made as it always was: an <see cref="HttpWebRequest"/> through the system's default proxy, with the certificate check of an outside request (<see cref="OutsideCertificateCheck"/>: only a certificate the system trusts is
+        /// accepted, a self-signed one is not), and no redirect followed. A call between Halcyon processes is <see cref="Send(XmlRpcRequest, string, int)"/> and shares connections (handoff brief 123 item G5); an outside call does not move.
         /// <c>InterregionSendersGuardTests</c> holds the outside callers to this method.
         /// </summary>
         public static XmlRpcResponse SendOutside(this XmlRpcRequest request, string url, int timeout = 0)
@@ -354,7 +354,7 @@ namespace Halcyon.Framework
             webRequest.AllowWriteStreamBuffering = true;
             // Never follow a redirect, as every XML-RPC call of the framework.
             webRequest.AllowAutoRedirect = false;
-            LenientCertificateCheck.Apply(webRequest);
+            OutsideCertificateCheck.Apply(webRequest);
             if (timeout > 0)
             {
                 webRequest.Timeout = timeout;

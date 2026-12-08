@@ -520,7 +520,7 @@ namespace MOSES.FreeSwitchVoice
                 // m_log.DebugFormat("[FreeSwitchVoice] Sending request <{0}>", requrl);
 
                 HttpWebRequest req = (HttpWebRequest)WebRequest.Create(requrl);
-                LenientCertificateCheck.Apply(req);
+                OutsideCertificateCheck.Apply(req);
                 HttpWebResponse rsp = null;
 
                 // We are sending just parameters, no content

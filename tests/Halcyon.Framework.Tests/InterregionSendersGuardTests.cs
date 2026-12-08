@@ -91,6 +91,34 @@ namespace Halcyon.Framework.Tests
             Assert.That(offenders, Is.Empty, string.Join("\n", offenders));
         }
 
+        /// <summary>
+        /// A request to an outside server is checked by <c>OutsideCertificateCheck</c> (the system's validation with no exception, or nothing checked for <c>HTTP_VERIFY_CERT</c> FALSE), and nothing else in
+        /// src/ sets a request's certificate callback: a second validator is how a self-signed certificate would be let through again.
+        /// </summary>
+        [Test]
+        public void OnlyOutsideCertificateCheckSetsARequestsCertificateCallback()
+        {
+            List<string> offenders = new List<string>();
+            foreach (string file in Sources())
+            {
+                string name = Path.GetFileName(file);
+                if (name != "OutsideCertificateCheck.cs" && Regex.IsMatch(File.ReadAllText(file), @"\.ServerCertificateValidationCallback\s*(\+=|=[^=])"))
+                    offenders.Add(name + " sets a certificate callback of its own (use OutsideCertificateCheck.Apply)");
+            }
+
+            Assert.That(offenders, Is.Empty, string.Join("\n", offenders));
+        }
+
+        [Test]
+        public void OutsideCertificateCheckHasNoExceptionForASelfSignedCertificate()
+        {
+            string text = File.ReadAllText(Sources().Single(f => Path.GetFileName(f) == "OutsideCertificateCheck.cs"));
+
+            Assert.That(text, Does.Not.Contain("UntrustedRoot"));
+            Assert.That(text, Does.Not.Contain("Subject"));
+            Assert.That(text, Does.Not.Contain("ChainStatus"));
+        }
+
         [Test]
         public void TheGlobalCertificateRuleSeesASetterAndLeavesAPerRequestCheckAlone()
         {
@@ -133,7 +161,7 @@ namespace Halcyon.Framework.Tests
         [Test]
         public void ACallToAUrlOutsideTheGridKeepsItsOldPath()
         {
-            // llSendRemoteData's URL is the script's choice and the external groups service is an operator's: they keep the lenient certificate check and the default proxy (SendOutside), not the pooled client of the calls between
+            // llSendRemoteData's URL is the script's choice and the external groups service is an operator's: they keep the default proxy and the system's certificate validation (SendOutside), not the pooled client of the calls between
             // Halcyon processes. Every other XmlRpcRequest.Send in src/ is to a Halcyon process.
             string[] outside = { "XMLRPCModule.cs", "XmlRpcGroupData.cs" };
             foreach (string name in outside)
