@@ -751,7 +751,7 @@ namespace Halcyon.Region.Tests
         }
 
         [Test]
-        public void AHeldAvatarWithNoParkedCircuitAsksNobodyAtThirtySeconds()
+        public void AHeldAvatarWithNoParkedCircuitIsAskedAboutAtThirtySecondsToo()
         {
             JoinTheComms();
             Scene second = AddRegion(1001);
@@ -766,7 +766,7 @@ namespace Halcyon.Region.Tests
             riderAtSecond.Update();
             WaitFor(() => second.GetScenePresence(_client.AgentId) == null);
 
-            Assert.That(asked, Is.EqualTo(0), "there is no viewer's circuit to tell: nothing to decide");
+            Assert.That(asked, Is.EqualTo(1), "there is no viewer's circuit to tell, but whether the session is ended for certain is decided the same way (A8 stage 4)");
         }
     }
 }

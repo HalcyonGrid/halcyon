@@ -308,7 +308,7 @@ The grid's shared state store (ADR 0034): one Valkey or Garnet server (Valkey 9.
 commands only, so each in its default configuration) that the services of a grid share. The admin API's tokens, revocation markers and
 login-throttle counters are in it, the inventory service keeps its capability registrations in it (`halcyon:invreg:<capability id>`), and
 the user server keeps the registry of messaging servers in it (`halcyon:msgsrv:<id>` and its index `halcyon:msgsrvidx:0`, which hold each
-messaging server's address and its two keys, so a login handled by any copy reaches every messaging server: [scaling.md](scaling.md)).
+messaging server's address and its two keys, so a login handled by any copy reaches every messaging server: [scaling.md](scaling.md)), and the list of the regions that hold something of a session whose viewer is late (`halcyon:held:<agent id>`, a hash of region handle to session and end, so a login handled by any copy reaches them all: [crossings.md](crossings.md#the-user-server-keeps-where-a-session-is-held-adr-0048-points-5-and-6-a8-stage-4); the user server's Valkey user must be allowed `HSET`, `HGETALL` and `HDEL` on it).
 Every process reads the section through the layered configuration (the user and grid servers, which read no `Halcyon.toml`, from the
 environment: `HALCYON__SHAREDSTORE__CONNECTION`). A process opens **one** connection and every consumer in it uses that.
 

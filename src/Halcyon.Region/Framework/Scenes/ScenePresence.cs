@@ -1192,7 +1192,8 @@ namespace Halcyon.Region.Framework.Scenes
 
         void m_controllingClient_OnLogout(IClientAPI obj)
         {
-            m_remotePresences.TerminateAllNeighbors();
+            EndTheRidesSession();
+            m_remotePresences?.TerminateAllNeighbors();
         }
 
         /// <summary>

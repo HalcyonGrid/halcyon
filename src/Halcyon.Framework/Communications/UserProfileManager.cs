@@ -1089,13 +1089,32 @@ namespace Halcyon.Framework.Communications
             profile.CurrentAgent = agent;
         }
 
+        /// <summary>The agent's row as the database has it now, bypassing every cache. Null when there is no row; a read that fails throws (it is not "no row"). The user server's held-session calls use it.</summary>
+        public virtual UserAgentData ReadAgentSession(UUID agent)
+        {
+            return m_storage.ReadAgentData(agent);
+        }
+
+        /// <summary>
+        /// Marks <paramref name="session"/> offline and sets its logout time, only while it is still the agent's current session, without writing any other column. True when it matched. Throws when the database could not be written.
+        /// The user server's <c>agent_session_ended</c> uses it.
+        /// </summary>
+        public virtual bool EndAgentSession(UUID agent, UUID session, int logoutTime)
+        {
+            bool matched = m_storage.EndAgentSession(agent, session, logoutTime);
+
+            // what this copy remembered of the row is the old one now (the user server forces a read of the agent every time, but the cache is kept honest)
+            RemoveAgentData(agent);
+            return matched;
+        }
+
         /// <summary>
         /// Saves a target agent to the database
         /// This method is only ever invoked by the User server (not regions).
         /// </summary>
         /// <param name="profile">The users profile</param>
         /// <returns>Successful?</returns>
-        public bool CommitAgent(ref UserProfileData profile)
+        public virtual bool CommitAgent(ref UserProfileData profile)
         {
             // if (m_caching.IsUserServer) m_log.WarnFormat("[USER CACHE]: CommitAgent: {0} SSID={1} at {2} {3}", profile.ID, profile.CurrentAgent.SecureSessionID, Util.RegionHandleToLocationString(profile.CurrentAgent.Handle), profile.CurrentAgent.Position);
 
@@ -1680,6 +1699,21 @@ namespace Halcyon.Framework.Communications
             }
         }
         
+        /// <summary>
+        /// Tells the user server that this region holds an avatar whose viewer is late (<c>agent_held</c>, ADR 0048 point 5). The user server of a grid keeps the list; the base class has none to tell
+        /// (a test double, a stand-alone profile manager): no answer.
+        /// </summary>
+        public virtual HeldListing ReportHeld(UUID agent, UUID session, ulong regionHandle, TimeSpan timeLeft)
+        {
+            return HeldListing.NoAnswer;
+        }
+
+        /// <summary>Tells the user server that a held session ended in this region (<c>agent_session_ended</c>, ADR 0048 point 6). False when it was not told.</summary>
+        public virtual bool ReportHeldSessionEnded(UUID agent, UUID session, ulong regionHandle, string message)
+        {
+            return false;
+        }
+
         public virtual bool VerifySession(UUID userID, UUID sessionID)
         {
             UserProfileData userProfile = GetUserProfile(userID);

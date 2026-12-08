@@ -49,7 +49,7 @@ namespace Halcyon.SharedStore.Tests
         [Test]
         public async Task ItConnectsAndNamesTheServerByHostAndPortOnly()
         {
-            using SharedStoreConnection connection = Open(SharedStoreFeatures.SortedSets | SharedStoreFeatures.Transactions | SharedStoreFeatures.Counters);
+            using SharedStoreConnection connection = Open(SharedStoreFeatures.SortedSets | SharedStoreFeatures.Transactions | SharedStoreFeatures.Counters | SharedStoreFeatures.Hashes);
 
             Assert.That(connection.IsAvailable, Is.True);
             Assert.That(connection.Server, Is.EqualTo(Servers.ConnectionOf(m_server)));

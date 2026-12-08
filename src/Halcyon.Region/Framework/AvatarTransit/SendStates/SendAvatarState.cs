@@ -394,7 +394,11 @@ namespace Halcyon.Region.Framework.AvatarTransit.SendStates
         internal void Commit()
         {
             if (_epochTaken && _avatar.TransitArgs.Type == TransitType.OutboundCrossing)
+            {
                 _restoreAllowed = false;
+                if (_avatar.TransitArgs.RideOnGroup != null)
+                    _avatar.ScenePresence?.NoteRideCommitted();   // an acknowledged ride: this region is listed at the user server (ADR 0048 point 5)
+            }
         }
 
         /// <summary>The rollback that cancels the crossing at the region entered, then states the avatar's location here again. The call is bounded (<see cref="Halcyon.Framework.Communications.Clients.RegionClient.CONTROLS_TIMEOUT"/>) and a failure of it is the region entered's time-out to deal with.</summary>

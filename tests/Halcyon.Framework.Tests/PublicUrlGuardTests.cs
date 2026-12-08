@@ -54,10 +54,10 @@ namespace Halcyon.Framework.Tests
         [Test]
         public void TheRegionProfilesPrivateAddressIsReadOnlyWhereOneProcessCallsAnotherAndItsViewerAddressOnlyForTheLoginSeed()
         {
-            // Server to server: the user server's calls to a region (logoff, the expect-user and the like, lines of UserLoginService), the grid server's contact check, the messaging server's presence call.
+            // Server to server: the user server's calls to a region (the one place that sends logoff_user, its two log lines, the expect-user and the like, lines of UserLoginService), the grid server's contact check, the messaging server's presence call.
             Assert.That(LinesMatching(@"\.httpServerURI\b"), Is.EquivalentTo(new Dictionary<string, int>
             {
-                { "UserLoginService.cs", 7 }, { "GridXmlRpcModule.cs", 1 }, { "PresenceInformer.cs", 2 },
+                { "UserLoginService.cs", 5 }, { "GridXmlRpcModule.cs", 1 }, { "PresenceInformer.cs", 2 },
             }), "a new reader of httpServerURI must be a call from one Halcyon process to another and is added here with the reason; what a viewer is handed is ViewerHttpServerURI");
 
             // The one thing a viewer is handed from a region profile: the seed capability in the login response.

@@ -329,7 +329,7 @@ namespace Halcyon.Grid.UserServer
             // The grid's shared store, when it has one: this process opens one connection, for the registry above and for the admin API's token store. A store
             // that is named and cannot be reached stops the start-up (ADR 0034 point 7); none named means one copy of everything and everything in this process.
             m_sharedStore = Halcyon.SharedStore.SharedStoreConnection.OpenFromConfig(new EnvironmentConfigSource(),
-                Halcyon.AdminApi.Tokens.RespTokenStore.RequiredFeatures | RespMessageServerStore.RequiredFeatures, "halcyon-userserver");
+                Halcyon.AdminApi.Tokens.RespTokenStore.RequiredFeatures | RespMessageServerStore.RequiredFeatures | RespHeldAgentStore.RequiredFeatures, "halcyon-userserver");
 
             // Behind a layer-7 balancer every caller comes from the balancer's address, which the trusted-network checks of 31 handlers would
             // believe. A balancer listed here is believed about who called, in X-Forwarded-For (ForwardedAddress: the rightmost entry that is
@@ -470,6 +470,12 @@ namespace Halcyon.Grid.UserServer
             // The default region and login lists are rows of the same table, so every copy of the user server uses one list (ADR 0037, brief 43 stage 2); the files are what there is while no row exists.
             m_loginService.UseSharedDefaultLocations(new MySQLGridSettings(Cfg.DatabaseConnect), TimeSpan.FromSeconds(m_loginSettingsCacheSeconds));
             m_log.InfoFormat("[STARTUP]: Login level and message of the day: from gridsettings, cached {0} s (while there is no row: level {1} and the start-up message)", m_loginSettingsCacheSeconds, Cfg.DefaultUserLevel);
+
+            // The regions that hold something of a session whose viewer is late (ADR 0048 point 5) are in the grid's shared store when it has one, so a login at any copy reaches them all; with none they are in this process.
+            m_loginService.HeldAgents = m_sharedStore != null ? (IHeldAgentStore)new RespHeldAgentStore(m_sharedStore) : new MemoryHeldAgentStore();
+            m_log.InfoFormat(m_sharedStore != null
+                ? "[STARTUP]: Held sessions: listed in the shared store at {0}"
+                : "[STARTUP]: Held sessions: listed in this process (no [SharedStore] is set; one copy of the user server only)", m_sharedStore?.Server);
 
             RegisterInterface<UserLoginService>(m_loginService); //TODO: should be done in the login service
 

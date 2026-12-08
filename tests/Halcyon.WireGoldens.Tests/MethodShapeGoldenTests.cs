@@ -40,6 +40,8 @@ namespace Halcyon.WireGoldens.Tests
             yield return Shape("region_shutdown", S("RegionUUID", Region, "RegionHandle", "1099511628032000"), S("responsestring", "TRUE"));
             yield return Shape("agent_location", S("agentid", Agent, "regionid", Region, "regionhandle", "1099511628032000", "currentpos", "<128, 128, 21.5>"), S("responsestring", "TRUE"));
             yield return Shape("agent_leaving", S("agentid", Agent, "regionid", Region, "regionhandle", "1099511628032000"), S("responsestring", "TRUE"));
+            yield return Shape("agent_held", S("agent_id", Agent, "session_id", Session, "region_handle", "1099511628032000", "time_left_ms", "18000"), S("result", "ok"));
+            yield return Shape("agent_session_ended", S("agent_id", Agent, "session_id", Session, "region_handle", "1099511628032000", "message", "Your viewer did not reach the region your vehicle had gone into in time, so you were logged out. Please log in again."), S("result", "ok"));
             yield return Shape("agent_change_region", S("agentid", Agent, "sessionid", Session, "regionid", Region, "regionhandle", "1099511628032000", "currentPos", "<1, 2, 3>", "fromuri", "http://10.0.0.1:9000/"),
                 S("responsestring", "TRUE"));
             yield return Shape("presence_update", S("agent_id", Agent, "session_id", Session, "online", true), S("responsestring", "TRUE"));

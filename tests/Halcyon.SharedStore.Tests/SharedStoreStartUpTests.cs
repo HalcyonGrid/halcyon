@@ -274,6 +274,32 @@ namespace Halcyon.SharedStore.Tests
 
         [Test]
         [Category("Integration")]
+        public async Task TheProbeNamesTheHashFamilyAConsumerNeedsAndTheServerRefuses()
+        {
+            // The user server's list of held sessions is a hash (ADR 0048 point 5): an ACL user that may run everything but the hash commands.
+            IContainer server = Servers.Build(Servers.Valkey, "--user", "limited", "on", ">" + Canary, "~*", "&*", "+@all", "-@hash");
+            await server.StartAsync();
+            try
+            {
+                string connection = Servers.ConnectionOf(server) + ",user=limited,password=" + Canary + Servers.Timeouts;
+
+                using (SharedStoreConnection plain = SharedStoreConnection.Open(connection, SharedStoreFeatures.None, TimeProvider.System))
+                    Assert.That(plain.IsAvailable, Is.True, "without hashes declared the user is fine");
+
+                ConfigException e = Assert.Throws<ConfigException>(() => SharedStoreConnection.Open(connection, SharedStoreFeatures.Hashes, TimeProvider.System));
+
+                Assert.That(e.Message, Does.Contain("hash"));
+                Assert.That(e.Message, Does.Not.Contain("halcyon:"), "a family, never a key");
+                Assert.That(e.ToString(), Does.Not.Contain(Canary));
+            }
+            finally
+            {
+                await server.DisposeAsync();
+            }
+        }
+
+        [Test]
+        [Category("Integration")]
         public async Task TheProbeNamesTheStringFamilyWhenTheServerRefusesAStringCommandEveryConnectionNeeds()
         {
             IContainer server = Servers.Build(Servers.Valkey, "--user", "limited", "on", ">" + Canary, "~*", "&*", "+@all", "-pexpireat", "-pttl");

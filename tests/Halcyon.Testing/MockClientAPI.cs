@@ -1310,9 +1310,13 @@ namespace Halcyon.Testing
         public event ViewerEffectEventHandler OnViewerEffect;
 #pragma warning restore CS0067
 
-#pragma warning disable CS0067 // Part of IClientAPI; the mock never raises it.
         public event Action<IClientAPI> OnLogout;
-#pragma warning restore CS0067
+
+        /// <summary>The viewer's <c>LogoutRequest</c>: what the client stack raises for a deliberate logout.</summary>
+        public void RaiseLogout()
+        {
+            OnLogout?.Invoke(this);
+        }
 
         public event Action<IClientAPI> OnConnectionClosed;
 

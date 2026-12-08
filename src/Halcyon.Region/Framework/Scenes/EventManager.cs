@@ -394,6 +394,21 @@ namespace Halcyon.Region.Framework.Scenes
         public delegate void OnCrossedAvatarReadyDelegate(SceneObjectPart sop, UUID agentId);
         public event OnCrossedAvatarReadyDelegate OnCrossedAvatarReady;
 
+        public delegate void HeldAvatarMessageToStoreDelegate(GridInstantMessage im);
+
+        /// <summary>
+        /// An instant message a held avatar did not keep for its viewer (its queue was full, or its session ended before the viewer took it over): the offline message module stores it as it stores a message
+        /// for an agent who is not logged in, and tells the sender nothing (ADR 0048 point 2).
+        /// </summary>
+        public event HeldAvatarMessageToStoreDelegate OnHeldAvatarMessageToStore;
+
+        public void TriggerOnHeldAvatarMessageToStore(GridInstantMessage im)
+        {
+            HeldAvatarMessageToStoreDelegate handler = OnHeldAvatarMessageToStore;
+            if (handler != null)
+                handler(im);
+        }
+
         public delegate void AvatarLeavingRegion(ScenePresence presence, SimpleRegionInfo newRegion);
         public event AvatarLeavingRegion OnAvatarLeavingRegion;
 

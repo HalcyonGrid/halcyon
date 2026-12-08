@@ -34,7 +34,7 @@ namespace Halcyon.SharedStore.Tests
                 .OrderBy(n => n).ToArray();
 
             Assert.That(SharedKeys.All.Select(n => n.Name).OrderBy(n => n), Is.EqualTo(declared));
-            Assert.That(declared, Is.EqualTo(new[] { "adminidem", "imrate", "invreg", "msgsrv", "msgsrvidx", "notbefore", "probe", "throttle", "token", "tokenid", "tokens" }));
+            Assert.That(declared, Is.EqualTo(new[] { "adminidem", "held", "imrate", "invreg", "msgsrv", "msgsrvidx", "notbefore", "probe", "throttle", "token", "tokenid", "tokens" }));
         }
 
         [Test]
@@ -52,6 +52,18 @@ namespace Halcyon.SharedStore.Tests
             }
             Assert.Catch<ArgumentException>(() => SharedKeys.MessageServer.Key("http://127.0.0.1:8006"), "a key is built from a hash, never a URI");
             Assert.That(SharedKeys.MessageServerMaxValueBytes, Is.GreaterThan(3 * 256).And.LessThan(SharedKeys.DefaultMaxValueBytes));
+        }
+
+        [Test]
+        public void TheUserServersListOfHeldSessionsIsHalcyonHeldAndAnAgentsId()
+        {
+            // ADR 0048 point 5: halcyon:held:<agent id>, in neither the bridge's ACL (imrate, probe) nor another namespace's.
+            Guid agent = Guid.Parse("0f8fad5b-d9cb-469f-a165-70867728950e");
+
+            Assert.That(SharedKeys.Held.Key(agent).ToString(), Is.EqualTo("halcyon:held:0f8fad5b-d9cb-469f-a165-70867728950e"));
+            Assert.That(SharedKeys.Held.Rule, Is.EqualTo(SharedKeyRule.Hex));
+            Assert.That(SharedKeys.Held.Prefix, Does.Not.StartWith(SharedKeys.ImRate.Prefix).And.Not.StartWith(SharedKeys.Probe.Prefix));
+            Assert.Catch<ArgumentException>(() => SharedKeys.Held.Key("1099511628032000 other"), "a key is built from an id, never free text");
         }
 
         [Test]

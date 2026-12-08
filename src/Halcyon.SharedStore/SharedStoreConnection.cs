@@ -226,6 +226,17 @@ namespace Halcyon.SharedStore
                 db.KeyDelete(set);
             }
 
+            if ((features & SharedStoreFeatures.Hashes) != 0)
+            {
+                m_probeFamily = "hashes (HSET, HGETALL, HDEL, PEXPIRE, PTTL)";
+                db.HashSet(set, "probe", "1");
+                db.KeyExpire(set, brief);
+                if (db.HashGetAll(set).Length != 1 || db.KeyTimeToLive(set) == null)
+                    throw new RedisException("The hash probe did not read back.");
+                db.HashDelete(set, "probe");
+                db.KeyDelete(set);
+            }
+
             if ((features & (SharedStoreFeatures.Counters | SharedStoreFeatures.Transactions)) != 0)
             {
                 m_probeFamily = "counters (MULTI/EXEC with INCR, SET NX, PTTL)";

@@ -137,6 +137,16 @@ namespace Halcyon.Region.Communications.OGS1
             return data;
         }
         
+        public override HeldListing ReportHeld(UUID agent, UUID session, ulong regionHandle, TimeSpan timeLeft)
+        {
+            return HeldSessionClient.ReportHeld(GetUserServerURL(agent), agent, session, regionHandle, timeLeft, m_commsManager.NetworkServersInfo.GridSendKey);
+        }
+
+        public override bool ReportHeldSessionEnded(UUID agent, UUID session, ulong regionHandle, string message)
+        {
+            return HeldSessionClient.ReportSessionEnded(GetUserServerURL(agent), agent, session, regionHandle, message, m_commsManager.NetworkServersInfo.GridSendKey);
+        }
+
         /// <summary>How long the region waits for the user server's answer when it verifies an arriving avatar's session: the arrival waits for it, so it is short (the call is made to a server on the grid's own network).</summary>
         public const int VerifySessionTimeoutMilliseconds = 3000;
 

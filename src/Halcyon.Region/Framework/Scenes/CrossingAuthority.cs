@@ -40,6 +40,9 @@ namespace Halcyon.Region.Framework.Scenes
         /// <summary>The longest a ride is held from its acceptance: when its viewer has not taken the avatar over by then, the session ends (ADR 0048 point 6).</summary>
         public static readonly TimeSpan Timeout = ProvisionalRules.Timeout;
 
+        /// <summary>Why a held avatar's session ended when the user server says a newer session has begun (<c>stale</c>, ADR 0048 point 5).</summary>
+        public const string SupersededMessage = "You logged in from another location, so this session was ended.";
+
         /// <summary>
         /// Why a held avatar's session ended at its time (ADR 0048 point 6): logged, and sent to the viewer only where <see cref="ParkedViewerAtTheTimeOut"/> says it is certain that the rider is not in the region it left.
         /// </summary>

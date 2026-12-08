@@ -142,10 +142,16 @@ namespace Halcyon.SharedStore
         /// </summary>
         public static readonly SharedKeyNamespace AdminIdempotency = new SharedKeyNamespace("adminidem", SharedKeyRule.Hex);
 
+        /// <summary>
+        /// The user server's list of the regions that hold something of a session that its viewer is not attached to as a root (ADR 0048 point 5, A8 stage 4): <c>halcyon:held:&lt;agent id&gt;</c>, a hash of
+        /// region handle to <c>&lt;session id&gt;|&lt;end of the entry, milliseconds on the store's clock&gt;</c>, with the key's lifetime the latest end. Only the user server reads and writes it.
+        /// </summary>
+        public static readonly SharedKeyNamespace Held = new SharedKeyNamespace("held", SharedKeyRule.Hex);
+
         /// <summary>The start-up probe's own keys.</summary>
         public static readonly SharedKeyNamespace Probe = new SharedKeyNamespace("probe", SharedKeyRule.Hex);
 
-        private static readonly SharedKeyNamespace[] s_all = { Token, TokenId, Tokens, NotBefore, Throttle, Registration, ImRate, MessageServer, MessageServerIndex, AdminIdempotency, Probe };
+        private static readonly SharedKeyNamespace[] s_all = { Token, TokenId, Tokens, NotBefore, Throttle, Registration, ImRate, MessageServer, MessageServerIndex, AdminIdempotency, Held, Probe };
 
         /// <summary>Every namespace.</summary>
         public static IReadOnlyList<SharedKeyNamespace> All

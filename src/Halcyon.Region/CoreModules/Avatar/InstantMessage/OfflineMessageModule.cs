@@ -138,6 +138,7 @@ namespace Halcyon.Region.CoreModules.Avatar.InstantMessage
 
                 scene.EventManager.OnNewClient += OnNewClient;
                 scene.EventManager.OnMakeRootAgent += OnMakeRootAgent;
+                scene.EventManager.OnHeldAvatarMessageToStore += HeldMessageToStore;
 
                 // ReadOfflineMsgs is the built-in service's: a grid on the website toolkit's page (OfflineMessageURL) or the IM bridge answers the old request, which the viewer falls back to when
                 // a region does not offer the capability.
@@ -278,6 +279,7 @@ namespace Halcyon.Region.CoreModules.Avatar.InstantMessage
                 {
                     s.EventManager.OnNewClient -= OnNewClient;
                     s.EventManager.OnMakeRootAgent -= OnMakeRootAgent;
+                    s.EventManager.OnHeldAvatarMessageToStore -= HeldMessageToStore;
                 }
 
                 foreach ((Scene scene, EventManager.RegisterCapsEvent hook) in m_capsHooks)
@@ -1036,17 +1038,29 @@ namespace Halcyon.Region.CoreModules.Avatar.InstantMessage
         }
 
         /// <summary>
+        /// A message a held avatar's session ended with, or that its queue had no room for (ADR 0048 point 2): stored as a message to an agent who is not logged in, by the same list and the same store, and the sender
+        /// is told nothing: it was told when it sent the message that it was delivered.
+        /// </summary>
+        private void HeldMessageToStore(GridInstantMessage im)
+        {
+            if (m_kind == Kind.Service && IsStoredByTheService(im))
+                Track(ChainStore(im, tellTheSender: false));
+            else if (m_kind == Kind.Legacy && IsStoredByThePage(im))
+                Track(StoreInPageAsync(im, tellTheSender: false));
+        }
+
+        /// <summary>
         /// Starts a store when the previous store of the same sender and recipient has finished, so that one sender's messages reach the service, and its ids, in the order they were sent (two
         /// stores that race, or two copies of the service behind a balancer, would otherwise store them out of order). Different pairs do not wait for each other.
         /// </summary>
-        private Task ChainStore(GridInstantMessage im)
+        private Task ChainStore(GridInstantMessage im, bool tellTheSender = true)
         {
             (Guid, Guid) pair = (im.fromAgentID, im.toAgentID);
             Task chained;
             lock (m_storeChains)
             {
                 m_storeChains.TryGetValue(pair, out Task previous);
-                chained = previous == null ? Task.Run(() => StoreInServiceAsync(im)) : previous.ContinueWith(_ => StoreInServiceAsync(im), TaskScheduler.Default).Unwrap();
+                chained = previous == null ? Task.Run(() => StoreInServiceAsync(im, tellTheSender)) : previous.ContinueWith(_ => StoreInServiceAsync(im, tellTheSender), TaskScheduler.Default).Unwrap();
                 m_storeChains[pair] = chained;
             }
 
@@ -1061,7 +1075,7 @@ namespace Halcyon.Region.CoreModules.Avatar.InstantMessage
             return chained;
         }
 
-        private async Task StoreInServiceAsync(GridInstantMessage im)
+        private async Task StoreInServiceAsync(GridInstantMessage im, bool tellTheSender = true)
         {
             string notice;
             try
@@ -1081,7 +1095,8 @@ namespace Halcyon.Region.CoreModules.Avatar.InstantMessage
                 notice = AnsweredNo(e) ? "Message not saved" : "Message may not have been saved";
             }
 
-            TellTheSender(im, notice);
+            if (tellTheSender)
+                TellTheSender(im, notice);
         }
 
         /// <summary>
@@ -1095,7 +1110,7 @@ namespace Halcyon.Region.CoreModules.Avatar.InstantMessage
                     || http.HttpRequestError == HttpRequestError.ConnectionError);
         }
 
-        private async Task StoreInPageAsync(GridInstantMessage im)
+        private async Task StoreInPageAsync(GridInstantMessage im, bool tellTheSender = true)
         {
             bool success;
             try
@@ -1109,7 +1124,8 @@ namespace Halcyon.Region.CoreModules.Avatar.InstantMessage
                 success = false;
             }
 
-            TellTheSender(im, success ? "Message saved." : "Message not saved");
+            if (tellTheSender)
+                TellTheSender(im, success ? "Message saved." : "Message not saved");
         }
 
         /// <summary>An ordinary message is answered to its sender, as it always was; the other dialogs have nobody to tell.</summary>

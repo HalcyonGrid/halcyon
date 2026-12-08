@@ -4,6 +4,7 @@ using System.Diagnostics;
 using System.Linq;
 using System.Threading;
 using Halcyon.Framework;
+using Halcyon.Framework.Communications;
 using Halcyon.Framework.Communications.Messages;
 using Halcyon.Region.Framework.Scenes.Serialization;
 using Halcyon.Physics;
@@ -190,6 +191,7 @@ namespace Halcyon.Region.Framework.Scenes
 
                     m_parkedClient = viewer;
                     viewer.OnCompleteMovementToRegion += CompleteMovement;
+                    viewer.OnLogout += ParkedViewerLoggedOut;
                 }
             }
             m_log.InfoFormat("[CROSSING]: the viewer of the held avatar {0} connected to {1}: its circuit is parked until it takes the avatar over", UUID, m_scene.RegionInfo.RegionName);
@@ -235,6 +237,7 @@ namespace Halcyon.Region.Framework.Scenes
 
             HeldClient standIn = preMade ?? HeldClient.StandingInFor(viewer, m_connection?.CircuitData, m_scene, Firstname, Lastname, AbsolutePosition);
             standIn.SessionEnding = EndHeldSession;
+            standIn.MessageNotKept = StoreMessageOffline;
             TimeSpan left = timeLeft ?? HeldRules.Timeout;
             HeldRide held = new HeldRide
             {
@@ -254,6 +257,7 @@ namespace Halcyon.Region.Framework.Scenes
                     m_controllingClient = standIn;
                     RegisterToEvents();
                     viewer.OnCompleteMovementToRegion += CompleteMovement;
+                    viewer.OnLogout += ParkedViewerLoggedOut;
                 }
                 // A region holds the avatar or a pointer for it, never both; the pointer is kept on the hold, so that a cancel of this ride gives it back (the avatar is held in the region it went to).
                 ForwardPointer replaced = m_scene.ForwardPointers.Remove(UUID);
@@ -292,7 +296,108 @@ namespace Halcyon.Region.Framework.Scenes
 
             m_log.InfoFormat("[CROSSING]: {0} held on its seat {1} at the acceptance (epoch {2}, {3:0} ms left): {4}", UUID, part.UUID, epoch, left.TotalMilliseconds,
                 preMade == null ? "the viewer's circuit is parked until it takes the avatar over" : "the region has no circuit of the viewer");
+            ReportHeld(standIn.SessionId, left);
             return true;
+        }
+
+        /// <summary>
+        /// Tells the user server this region holds the avatar (<c>agent_held</c>, ADR 0048 point 5), off the frame and off the crossing's path. <c>stale</c> says the session is not the agent's current one
+        /// (a new login came first): what the region holds is dropped at once, as a log-off from the grid drops it. No answer (a user server of 10.0.x, or one that is down) changes nothing: the avatar is held for its time.
+        /// </summary>
+        private void ReportHeld(UUID session, TimeSpan left)
+        {
+            Scene scene = m_scene;
+            ulong handle = scene.RegionInfo.RegionHandle;
+            UUID agent = UUID;
+            Util.FireAndForget(o =>
+            {
+                if (scene.HeldReports.List(agent, session, handle, left) == HeldListing.Stale)
+                    EndBecauseTheSessionIsSuperseded(session);
+            });
+        }
+
+        /// <summary>
+        /// A verified arrival of another session of this agent came to the region (the user server's <c>expect_user</c> of a new login, or a child agent): this held avatar may be the old session's. The user server is asked
+        /// again (<c>agent_held</c> with the time that is left), off the caller's path; <c>stale</c> ends the hold at once, as for the first report, so that the new viewer's circuit is not refused while the old avatar is
+        /// still here. The arriving session is never taken as the newer one on its own word: only the user server's answer ends anything, and no answer changes nothing. The held session itself arriving (a child agent of it) asks nothing.
+        /// </summary>
+        internal void NoteArrivalOfSession(UUID arrivingSession)
+        {
+            HeldRide held;
+            UUID heldSession;
+            long leftMilliseconds;
+            lock (m_posInfo)
+            {
+                held = m_held;
+                if (held == null || m_heldSessionEnding || held.PassingOn || arrivingSession == UUID.Zero || !(m_controllingClient is HeldClient standIn))
+                    return;
+                heldSession = standIn.SessionId;
+                leftMilliseconds = held.DeadlineMilliseconds - ProvisionalClock();
+            }
+            if (heldSession == UUID.Zero || heldSession == arrivingSession || leftMilliseconds <= 0)
+                return;
+            ReportHeld(heldSession, TimeSpan.FromMilliseconds(leftMilliseconds));
+        }
+
+        /// <summary>The user server said the held session is not the current one: ends it here without telling the user server (it said so), and drops a pointer this region kept for it.</summary>
+        private void EndBecauseTheSessionIsSuperseded(UUID session)
+        {
+            m_endedByTheGrid = true;
+            ForwardPointer pointer = m_scene.ForwardPointers.Find(UUID, session);
+            if (pointer != null)
+                m_scene.ForwardPointers.Remove(UUID);
+            if (m_controllingClient is HeldClient standIn && standIn.SessionId == session)
+                EndHeldSession(HeldRules.SupersededMessage);
+        }
+
+        /// <summary>The held avatar's session ended on the grid's say (a <c>logoff_user</c> with its session, or <c>stale</c>): the user server is not told it ended.</summary>
+        internal void NoteEndedByTheGrid()
+        {
+            m_endedByTheGrid = true;
+        }
+
+        private volatile bool m_endedByTheGrid;
+
+        /// <summary>When the commit of a ride that left this presence as a child runs out (<see cref="ProvisionalClock"/>); 0 for a presence that did not ride away.</summary>
+        private long m_rideCommittedUntil;
+
+        /// <summary>
+        /// The viewer was told to cross with an acknowledged ride (ADR 0048 point 5): this region now holds the viewer's circuit as a child while the user server's location moves to the held avatar, so it is listed
+        /// (<c>agent_held</c>, the whole of the 30 s), and a deliberate logout of the viewer on this circuit ends the session at the user server.
+        /// </summary>
+        internal void NoteRideCommitted()
+        {
+            IClientAPI viewer = m_controllingClient;
+            if (viewer == null || !m_isChildAgent)
+                return;
+            m_rideCommittedUntil = ProvisionalClock() + (long)HeldRules.Timeout.TotalMilliseconds;
+            ReportHeld(viewer.SessionId, HeldRules.Timeout);
+        }
+
+        /// <summary>A child presence of a ride whose viewer logs out within the 30 s: the session ends at the user server, which drops it everywhere (the logout would find no root here).</summary>
+        private void EndTheRidesSession()
+        {
+            IClientAPI viewer = m_controllingClient;
+            if (viewer == null || !m_isChildAgent || m_rideCommittedUntil == 0 || ProvisionalClock() >= m_rideCommittedUntil)
+                return;
+            m_rideCommittedUntil = 0;
+            Scene scene = m_scene;
+            UUID agent = UUID;
+            UUID session = viewer.SessionId;
+            Util.FireAndForget(o => scene.HeldReports.Ended(agent, session, scene.RegionInfo.RegionHandle, String.Empty));
+        }
+
+        /// <summary>A message the stand-in does not keep for the viewer goes to the offline store through the region's ordinary offline path (ADR 0048 point 2).</summary>
+        private void StoreMessageOffline(GridInstantMessage im)
+        {
+            m_scene.EventManager.TriggerOnHeldAvatarMessageToStore(im);
+        }
+
+        /// <summary>The viewer asked to log out on the circuit parked here: the session ends as at the 30 s, and the user server is told (ADR 0048 point 6).</summary>
+        private void ParkedViewerLoggedOut(IClientAPI viewer)
+        {
+            if (TryBeginEndingHeld(out IClientAPI parked))
+                Util.FireAndForget(o => FinishEndingHeld(parked, null, reportEnd: true));
         }
 
         /// <summary>Tests only: run while the held avatar is being prepared to go on with its vehicle (<see cref="TryBeginPassOn"/>), so that a test can make the pass-on slow on purpose.</summary>
@@ -369,6 +474,7 @@ namespace Halcyon.Region.Framework.Scenes
                         if (viewer != null)
                         {
                             viewer.OnCompleteMovementToRegion -= CompleteMovement;
+                            viewer.OnLogout -= ParkedViewerLoggedOut;
                             m_parkedClient = null;
                             m_log.InfoFormat("[CROSSING]: {0} the parked circuit of a held avatar closed: the avatar stays held", UUID);
                         }
@@ -504,7 +610,7 @@ namespace Halcyon.Region.Framework.Scenes
                     if (TryBeginEndingHeld(out IClientAPI refused))
                     {
                         m_log.InfoFormat("[CROSSING]: {0} not taken over: {1}", UUID, refusal);
-                        Util.FireAndForget(o => FinishEndingHeld(refused, refusal));
+                        Util.FireAndForget(o => FinishEndingHeld(refused, refusal, reportEnd: true));
                         return true;
                     }
                     return m_held != null;
@@ -547,6 +653,7 @@ namespace Halcyon.Region.Framework.Scenes
                             }
 
                             viewer.OnCompleteMovementToRegion -= CompleteMovement;
+                            viewer.OnLogout -= ParkedViewerLoggedOut;
                             standIn = m_controllingClient as HeldClient;
                             UnregisterFromEvents();
                             m_controllingClient = viewer;
@@ -688,7 +795,10 @@ namespace Halcyon.Region.Framework.Scenes
                     viewer = m_parkedClient;
                     m_parkedClient = null;
                     if (viewer != null)
+                    {
                         viewer.OnCompleteMovementToRegion -= CompleteMovement;
+                        viewer.OnLogout -= ParkedViewerLoggedOut;
+                    }
                     standIn = m_controllingClient as HeldClient;
                     where = AbsolutePosition;   // the world position, with the seat still its parent
                 }
@@ -929,14 +1039,17 @@ namespace Halcyon.Region.Framework.Scenes
                     viewer = m_parkedClient;
                     m_parkedClient = null;
                     if (viewer != null)
+                    {
                         viewer.OnCompleteMovementToRegion -= CompleteMovement;
+                        viewer.OnLogout -= ParkedViewerLoggedOut;
+                    }
                     standIn = m_controllingClient as HeldClient;
                     where = AbsolutePosition;   // the world position, with the seat still its parent
                     // The crossing this region took, as it took it: the epoch it holds now is the one it sent with the avatar, which is the next region's to tell of.
                     m_scene.TakenCrossings.Record(UUID, held.Sender, held.Chain, held.Epoch);
                     m_scene.ForwardPointers.Set(new ForwardPointer
                     {
-                        AgentId = UUID, SessionId = held.PassOnSession, NextHandle = nextHandle, NextPath = String.IsNullOrEmpty(capsPathAtNext) ? held.PassOnCapsPath : capsPathAtNext,
+                        AgentId = UUID, SessionId = held.PassOnSession, SecureSessionId = m_controllingClient != null ? m_controllingClient.SecureSessionId : UUID.Zero, NextHandle = nextHandle, NextPath = String.IsNullOrEmpty(capsPathAtNext) ? held.PassOnCapsPath : capsPathAtNext,
                         ReceivedFrom = held.Sender, Chain = held.Chain, ReceivedEpoch = held.Epoch, SentEpoch = held.PassOnSentEpoch,
                         ExpiresAt = m_scene.ForwardPointers.Clock() + (long)(held.PassOnLeft + HeldRules.PointerMargin).TotalMilliseconds,
                         Incoming = TakeIncomingControlsWindow(),
@@ -1095,7 +1208,7 @@ namespace Halcyon.Region.Framework.Scenes
         private void EndHeldSession(string message)
         {
             if (TryBeginEndingHeld(out IClientAPI viewer))
-                FinishEndingHeld(viewer, message);
+                FinishEndingHeld(viewer, message, reportEnd: message != null);   // a kick has a reason; a close with none (this region shutting down) says nothing the grid should act on
         }
 
         /// <summary>
@@ -1130,7 +1243,10 @@ namespace Halcyon.Region.Framework.Scenes
                             viewer = m_parkedClient;
                             m_parkedClient = null;
                             if (viewer != null)
+                            {
                                 viewer.OnCompleteMovementToRegion -= CompleteMovement;
+                                viewer.OnLogout -= ParkedViewerLoggedOut;
+                            }
                             RecordCrossingTaken();
                             return true;
                         }
@@ -1141,16 +1257,20 @@ namespace Halcyon.Region.Framework.Scenes
             }
         }
 
-        private void FinishEndingHeld(IClientAPI viewer, string message, bool timedOut = false, ulong regionLeft = 0)
+        private void FinishEndingHeld(IClientAPI viewer, string message, bool timedOut = false, ulong regionLeft = 0, bool reportEnd = false)
         {
-            // At the 30 s the viewer is told why only where it is certain that the rider is not in the region it left (ADR 0048's amendment of 2026-12-07): the region left is asked, along its pointers, while this avatar
-            // is still here to be found by a query that comes back to this region.
-            RiderAnswer left = RiderAnswer.NoAnswer;
-            if (timedOut && viewer != null && regionLeft != 0)
-                left = AskTheRegionLeft(regionLeft, viewer.SessionId);
+            HeldClient standIn = m_controllingClient as HeldClient;
+            UUID session = standIn != null ? standIn.SessionId : viewer != null ? viewer.SessionId : UUID.Zero;
 
-            // A8 stage 4's seam: the kept instant messages go to the offline store (HeldClient.MessageNotKept), and the user server is told the session ended (agent_session_ended). Until then they are logged and dropped.
-            if (m_controllingClient is HeldClient standIn)
+            // At the 30 s the viewer is told why only where it is certain that the rider is not in the region it left (ADR 0048's amendment of 2026-12-07): the region left is asked, along its pointers, while this avatar
+            // is still here to be found by a query that comes back to this region. The same certainty decides whether the user server is told the session ended: ending it logs out the circuits of the region left too.
+            RiderAnswer left = RiderAnswer.NoAnswer;
+            if (timedOut && regionLeft != 0 && session != UUID.Zero)
+                left = AskTheRegionLeft(regionLeft, session);
+            bool certain = !timedOut || HeldRules.ParkedViewerAtTheTimeOut(left, m_scene.RegionInfo.RegionHandle) == ParkedViewerAtTheEnd.Kick;
+
+            // the kept instant messages go to the offline store, as for any avatar who is not online (without telling the senders: they were told the message was delivered)
+            if (standIn != null)
             {
                 foreach (GridInstantMessage im in standIn.TakeQueuedMessages())
                     standIn.HandOverNotKept(im);
@@ -1158,6 +1278,16 @@ namespace Halcyon.Region.Framework.Scenes
 
             m_log.InfoFormat("[CROSSING]: {0} held session ended{1}", UUID, message == null ? String.Empty : ": " + message);
             m_scene.RemoveClient(UUID);
+
+            // The user server drops the session everywhere else (ADR 0048 point 6): when this end is certain and did not come from the user server itself. At the 30 s a rider who may be live in the region left is not ended:
+            // the entries lapse instead.
+            if ((reportEnd || timedOut) && certain && !m_endedByTheGrid && session != UUID.Zero)
+            {
+                Scene scene = m_scene;
+                UUID agent = UUID;
+                string reason = message ?? String.Empty;
+                Util.FireAndForget(o => scene.HeldReports.Ended(agent, session, scene.RegionInfo.RegionHandle, reason));
+            }
 
             if (viewer != null)
                 TellTheParkedViewerTheSessionEnded(viewer, message, timedOut, left);

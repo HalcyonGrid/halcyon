@@ -691,22 +691,27 @@ namespace Halcyon.Data.MySQL
         {
             try
             {
-                Dictionary<string, object> param = new Dictionary<string, object>();
-                param["?uuid"] = uuid.ToString();
-
-                using (ISimpleDB conn = _connFactory.GetConnection())
-                {
-                    using (IDataReader reader = conn.QueryAndUseReader("SELECT * FROM " + m_agentsTableName + " WHERE UUID = ?uuid", param))
-                    {
-                        UserAgentData row = this.readAgentRow(reader);
-                        return row;
-                    }
-                }
+                return ReadAgentByUUID(uuid);
             }
             catch (Exception e)
             {
                 m_log.Error(e.ToString());
                 return null;
+            }
+        }
+
+        /// <summary>The agent's row; null when there is none. A read that fails throws: unlike <see cref="GetAgentByUUID"/> it never answers null for an error.</summary>
+        public override UserAgentData ReadAgentByUUID(UUID uuid)
+        {
+            Dictionary<string, object> param = new Dictionary<string, object>();
+            param["?uuid"] = uuid.ToString();
+
+            using (ISimpleDB conn = _connFactory.GetConnection())
+            {
+                using (IDataReader reader = conn.QueryAndUseReader("SELECT * FROM " + m_agentsTableName + " WHERE UUID = ?uuid", param))
+                {
+                    return this.readAgentRow(reader);
+                }
             }
         }
 
@@ -891,6 +896,46 @@ namespace Halcyon.Data.MySQL
             }
 
             return returnval;
+        }
+
+        /// <summary>
+        /// One statement that ends a session: offline and the logout time, and only while the row is still that session's. The columns are named, so a login that has replaced the row in the meantime
+        /// (a different <c>sessionID</c>) is not touched, and no other column is written. The connection reports the rows that matched, not the rows that changed (MySqlConnector's default).
+        /// </summary>
+        internal const string EndAgentSessionSql = "UPDATE agents SET agentOnline = 0, logoutTime = ?logoutTime WHERE UUID = ?uuid AND sessionID = ?sessionID";
+
+        public override bool EndAgentSession(UUID uuid, UUID session, int logoutTime)
+        {
+            Dictionary<string, object> param = new Dictionary<string, object>();
+            param["?uuid"] = uuid.ToString();
+            param["?sessionID"] = session.ToString();
+            param["?logoutTime"] = logoutTime;
+
+            bool matched;
+            using (ISimpleDB conn = _connFactory.GetConnection())
+            {
+                matched = conn.QueryNoResults(EndAgentSessionSql, param) > 0;
+            }
+
+            if (matched)
+            {
+                // the login history gets the session's end, as AddNewUserAgent of an offline agent wrote it; best effort, as there
+                try
+                {
+                    Dictionary<string, object> history = new Dictionary<string, object>();
+                    history["?sessionId"] = session;
+                    history["?logoutTime"] = DateTime.Now;
+                    using (ISimpleDB conn = _connFactory.GetConnection())
+                    {
+                        conn.QueryNoResults("UPDATE LoginHistory SET logout_time = ?logoutTime WHERE session_id = ?sessionId", history);
+                    }
+                }
+                catch (Exception e)
+                {
+                    m_log.Error("[MySQLUserData] EndAgentSession: the login history was not written: " + e.GetType().Name);
+                }
+            }
+            return matched;
         }
 
         /// <summary>

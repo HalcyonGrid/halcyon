@@ -76,6 +76,20 @@ namespace Halcyon.Data
         UserAgentData GetAgentByUUID(UUID user);
 
         /// <summary>
+        /// The same row as <see cref="GetAgentByUUID"/>, but a read that fails (the database cannot be reached, a query that throws) throws and is never taken for "no row": the user server's held-session calls must not
+        /// answer that a session is over because a read failed.
+        /// </summary>
+        /// <returns>The agent's row; null only when the table has no row for the agent</returns>
+        UserAgentData ReadAgentByUUID(UUID user);
+
+        /// <summary>
+        /// Marks one session offline and sets its logout time, in one statement that matches the session id as well as the agent: <c>UPDATE agents SET agentOnline = 0, logoutTime = ? WHERE UUID = ? AND sessionID = ?</c>.
+        /// A login that has made a newer session in the meantime is not touched. Throws when the statement could not be run.
+        /// </summary>
+        /// <returns>True when a row matched (the session was the agent's current one); false when none did</returns>
+        bool EndAgentSession(UUID user, UUID session, int logoutTime);
+
+        /// <summary>
         /// Returns the current session agent for a user searching by username
         /// </summary>
         /// <param name="name">The users account name</param>

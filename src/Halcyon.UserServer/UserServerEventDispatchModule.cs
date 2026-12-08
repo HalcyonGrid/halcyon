@@ -55,6 +55,7 @@ namespace Halcyon.Grid.UserServer
         {
             m_loginService.OnUserLoggedInAtLocation += NotifyMessageServersUserLoggedInToLocation;
             m_userManager.OnLogOffUser += NotifyMessageServersUserLoggOff;
+            m_loginService.OnHeldSessionEnded += NotifyMessageServersUserLoggOff;
 
             m_messagesService.OnAgentLocation += HandleAgentLocation;
             m_messagesService.OnAgentLeaving += HandleAgentLeaving;
@@ -70,6 +71,7 @@ namespace Halcyon.Grid.UserServer
         public void Close()
         {
             m_loginService.OnUserLoggedInAtLocation -= NotifyMessageServersUserLoggedInToLocation;
+            m_loginService.OnHeldSessionEnded -= NotifyMessageServersUserLoggOff;
         }
 
         #region Event Handlers

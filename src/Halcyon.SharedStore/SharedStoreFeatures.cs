@@ -23,5 +23,8 @@ namespace Halcyon.SharedStore
 
         /// <summary><c>SET NX</c> with an expiry and <c>INCR</c>, as a counter with a lifetime.</summary>
         Counters = 4,
+
+        /// <summary><c>HSET</c>, <c>HGETALL</c> and <c>HDEL</c> on one key: a hash.</summary>
+        Hashes = 8,
     }
 }

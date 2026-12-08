@@ -4428,6 +4428,23 @@ namespace Halcyon.Region.Framework.Scenes
             }
         }
 
+        private HeldSessionReports m_heldReports;
+
+        /// <summary>
+        /// What this region tells the user server about the avatars it holds (ADR 0048 points 5 and 6): <c>agent_held</c> and <c>agent_session_ended</c>. The default asks the user server through the
+        /// communications manager; a test sets its own.
+        /// </summary>
+        public HeldSessionReports HeldReports
+        {
+            get
+            {
+                return m_heldReports ??= new HeldSessionReports(
+                    (agent, session, handle, left) => CommsManager.UserService.ReportHeld(agent, session, handle, left),
+                    (agent, session, handle, message) => CommsManager.UserService.ReportHeldSessionEnded(agent, session, handle, message));
+            }
+            set { m_heldReports = value; }
+        }
+
         private ArrivalSessionCheck m_arrivalSessions;
 
         /// <summary>
@@ -4446,7 +4463,14 @@ namespace Halcyon.Region.Framework.Scenes
         /// </summary>
         public virtual bool AuthenticateUser(AgentCircuitData agent, out string reason)
         {
-            return ArrivalSessions.Verify(agent.AgentID, agent.SessionID, out reason);
+            if (!ArrivalSessions.Verify(agent.AgentID, agent.SessionID, out reason))
+                return false;
+
+            // A held avatar of this agent that is not of the session that arrives is the old session's, if the user server says so (ADR 0048 point 6): a new login's viewer must not find it in the way.
+            ScenePresence holder = GetScenePresence(agent.AgentID);
+            if (holder != null && holder.IsHeld)
+                holder.NoteArrivalOfSession(agent.SessionID);
+            return true;
         }
 
         // Returns false and minZ==non-zero if avatar is not allowed at this height, otherwise min height.
@@ -4930,6 +4954,9 @@ namespace Halcyon.Region.Framework.Scenes
 
         public void HandleLogOffUserFromGrid(UUID AvatarID, UUID RegionSecret, string message)
         {
+            // a pointer this region kept for the session goes with it (ADR 0048 point 6), whether or not an avatar of it is here
+            ForwardPointers.Drop(AvatarID, RegionSecret);
+
             ScenePresence loggingOffUser = null;
             loggingOffUser = GetScenePresence(AvatarID);
             if (loggingOffUser != null)
@@ -4949,7 +4976,13 @@ namespace Halcyon.Region.Framework.Scenes
                 }
                 else if (RegionSecret == client.SecureSessionId || (parsedsecret && RegionSecret == localRegionSecret))
                 {
-                    client.Kick(message);
+                    // the user server sent this: it does not need to be told the session ended (ADR 0048 point 6)
+                    loggingOffUser.NoteEndedByTheGrid();
+                    // a child presence is a circuit with a viewer behind it, which Kick leaves alone: it is told why too
+                    if (loggingOffUser.IsChildAgent && !loggingOffUser.IsHeld)
+                        client.KickEvenIfChild(message);
+                    else
+                        client.Kick(message);
                     // Give them a second to receive the message!
                     Thread.Sleep(1000);
                     client.Close();

@@ -391,6 +391,66 @@ namespace Halcyon.Region.Tests.CoreModules
             Assert.That(m_http.Calls, Has.Length.EqualTo(1));
         }
 
+        // ---- the messages a held avatar's session ended with (ADR 0048 point 2, A8 stage 4) ----
+
+        [Test]
+        public async Task AMessageAHeldAvatarsSessionEndedWithIsStoredThroughTheServiceLikeAnyOtherAndTheSenderIsToldNothing()
+        {
+            StartService();
+            m_http.Respond = _ => (HttpStatusCode.OK, "{\"stored\":true,\"id\":7}");
+            UUID to = UUID.Random();
+
+            m_scene.EventManager.TriggerOnHeldAvatarMessageToStore(Im(m_client.AgentId, to, "kept while you rode"));
+            await Quiet();
+
+            StubHandler.Seen call = m_http.Calls.Single();
+            Assert.That(call.Uri.ToString(), Is.EqualTo(ServiceUrl + "/offline/v1/store"));
+            using (JsonDocument body = JsonDocument.Parse(call.Body))
+            {
+                Assert.That(body.RootElement.GetProperty("toAgentId").GetString(), Is.EqualTo(to.ToString()));
+                Assert.That(body.RootElement.GetProperty("message").GetString(), Is.EqualTo("kept while you rode"));
+            }
+            Assert.That(m_client.InstantMessages, Is.Empty, "the sender was told when it sent that the message was delivered: it is not told \"User is not logged in\" afterwards");
+        }
+
+        [Test]
+        public async Task AHeldAvatarsInventoryOfferAndTheOtherDialogsTheServiceKeepsAreStoredAndWhatItRefusesIsNot()
+        {
+            StartService();
+            m_http.Respond = _ => (HttpStatusCode.OK, "{\"stored\":true,\"id\":1}");
+
+            m_scene.EventManager.TriggerOnHeldAvatarMessageToStore(Im(UUID.Random(), UUID.Random(), "an offer", (byte)InstantMessageDialog.InventoryOffered));
+            m_scene.EventManager.TriggerOnHeldAvatarMessageToStore(Im(UUID.Random(), UUID.Random(), "typing", (byte)InstantMessageDialog.StartTyping));
+            await Quiet();
+
+            Assert.That(m_http.Calls, Has.Length.EqualTo(1), "the list is the same as for an offline message");
+        }
+
+        [Test]
+        public async Task AMessageAHeldAvatarsSessionEndedWithIsStoredThroughTheLegacyPageToo()
+        {
+            Start(("OfflineMessageURL", LegacyUrl));
+            m_http.Respond = _ => (HttpStatusCode.OK, "<?xml version=\"1.0\" encoding=\"utf-8\"?><boolean>true</boolean>");
+
+            m_scene.EventManager.TriggerOnHeldAvatarMessageToStore(Im(m_client.AgentId, UUID.Random(), "kept"));
+            await Quiet();
+
+            Assert.That(m_http.Calls, Has.Length.EqualTo(1));
+            Assert.That(m_client.InstantMessages, Is.Empty);
+        }
+
+        [Test]
+        public async Task AClosedModuleStoresNothingMoreFromAHeldAvatar()
+        {
+            StartService();
+            m_module.Close();
+
+            m_scene.EventManager.TriggerOnHeldAvatarMessageToStore(Im(UUID.Random(), UUID.Random(), "late"));
+            await Task.Delay(50);
+
+            Assert.That(m_http.Calls, Is.Empty);
+        }
+
         // ---- delivery: claim after the root agent, acknowledge what was handed over ----
 
         /// <summary>A message of a claim's reply as a test wants it: for the agent who logs in unless <see cref="To"/> says otherwise, or broken (no sender id: the region cannot build it).</summary>

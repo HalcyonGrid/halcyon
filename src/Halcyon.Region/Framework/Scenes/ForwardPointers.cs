@@ -13,6 +13,9 @@ namespace Halcyon.Region.Framework.Scenes
         public UUID AgentId;
         public UUID SessionId;
 
+        /// <summary>The secure session id of the viewer's session: what a <c>logoff_user</c> from the user server carries, so that a drop matches this pointer (ADR 0048 point 6).</summary>
+        public UUID SecureSessionId;
+
         /// <summary>The region the avatar was passed to, and the capability path this region gave that region for the viewer's circuit (the one the viewer is sent when that region holds it).</summary>
         public ulong NextHandle;
         public string NextPath;
@@ -100,6 +103,25 @@ namespace Halcyon.Region.Framework.Scenes
                 Prune();
                 return _pointers.Find(p => p.AgentId == agent);
             }
+        }
+
+        /// <summary>A <c>logoff_user</c> with the session's secure session id: the avatar's pointers of that session are dropped (a viewer that comes late is not sent on to a session that is over). True when one was.</summary>
+        internal bool Drop(UUID agent, UUID secureSessionId)
+        {
+            bool dropped = false;
+            lock (_lock)
+            {
+                for (int i = _pointers.Count - 1; i >= 0; i--)
+                {
+                    if (_pointers[i].AgentId == agent && secureSessionId != UUID.Zero && _pointers[i].SecureSessionId == secureSessionId)
+                    {
+                        _pointers[i].Relay?.Stop();
+                        _pointers.RemoveAt(i);
+                        dropped = true;
+                    }
+                }
+            }
+            return dropped;
         }
 
         /// <summary>The avatar is here again (held, or a root): a region holds the avatar or a pointer for it, never both. Returns the pointer that was removed (its relay stopped), or null.</summary>

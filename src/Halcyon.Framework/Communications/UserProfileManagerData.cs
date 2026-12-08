@@ -122,6 +122,35 @@ namespace Halcyon.Framework.Communications
             return null;
         }
 
+        /// <summary>The agent's row, a failed read thrown; null when there is no row (<see cref="IUserDataPlugin.ReadAgentByUUID"/>).</summary>
+        public UserAgentData ReadAgentData(UUID uuid)
+        {
+            foreach (IUserDataPlugin plugin in m_plugins)
+            {
+                UserAgentData agent = plugin.ReadAgentByUUID(uuid);
+                if (agent != null)
+                {
+                    agent.ProfileID = uuid;
+                    return agent;
+                }
+            }
+
+            return null;
+        }
+
+        /// <summary>Marks the session offline where it is still the agent's current one (<see cref="IUserDataPlugin.EndAgentSession"/>).</summary>
+        public bool EndAgentSession(UUID agent, UUID session, int logoutTime)
+        {
+            bool matched = false;
+            foreach (IUserDataPlugin plugin in m_plugins)
+            {
+                if (plugin.EndAgentSession(agent, session, logoutTime))
+                    matched = true;
+            }
+
+            return matched;
+        }
+
         public void LogoutUsers(UUID regionID)
         {
             m_log.DebugFormat("[PROFILE]: LogoutUsers plugin request for {0}", regionID);

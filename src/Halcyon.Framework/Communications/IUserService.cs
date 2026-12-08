@@ -148,6 +148,12 @@ namespace Halcyon.Framework.Communications
         /// <param name="posz">final position z</param>
         void LogOffUser(UUID uuid, UUID regionid, ulong regionhandle, float posx, float posy, float posz);
 
+        /// <summary>Tells the user server that a region holds an avatar whose viewer is late (<c>agent_held</c>, ADR 0048 point 5). Never throws: a failure to ask is <see cref="HeldListing.NoAnswer"/>.</summary>
+        HeldListing ReportHeld(UUID agent, UUID session, ulong regionHandle, TimeSpan timeLeft);
+
+        /// <summary>Tells the user server that a held session ended in a region (<c>agent_session_ended</c>, ADR 0048 point 6). False when the user server was not told.</summary>
+        bool ReportHeldSessionEnded(UUID agent, UUID session, ulong regionHandle, string message);
+
         /// <summary>
         /// Returns a list of FriendsListItems that describe the friends and permissions in the friend relationship 
         /// for UUID friendslistowner
