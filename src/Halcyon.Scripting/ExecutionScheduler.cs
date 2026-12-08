@@ -67,6 +67,13 @@ namespace Halcyon.Scripting
         /// </summary>
         private Dictionary<UUID, Halcyon.Phlox.VM.Interpreter> _allScripts = new Dictionary<UUID, Halcyon.Phlox.VM.Interpreter>();
 
+        /// <summary>
+        /// The scripts a state snapshot for a derez has taken out of the run queue and not yet put back. A derez stop changes none of the script's flags (the script is not disabled, it is only no longer
+        /// scheduled), so this is the one record of it: only a script in it is started again when the derez is undone (<see cref="EnableDisableFlag.DerezEnable"/>), and one that was never stopped
+        /// is left alone (queueing it twice would fail).
+        /// </summary>
+        private readonly HashSet<UUID> _derezStopped = new HashSet<UUID>();
+
 
         /// <summary>
         /// Scripts that are ready to run now
@@ -610,6 +617,12 @@ namespace Halcyon.Scripting
             }
 
             _workArrived();
+        }
+
+        /// <summary>For tests: whether the script is in the queue of scripts that run.</summary>
+        internal bool IsQueuedToRun(UUID itemId)
+        {
+            return _runningScriptsIndex.ContainsKey(itemId);
         }
 
         /// <summary>For tests: the state requests waiting to be served.</summary>
@@ -1642,6 +1655,7 @@ namespace Halcyon.Scripting
                         if (wasEnabled)
                         {
                             this.AfterDisable(script, Halcyon.Phlox.Types.ScriptUnloadReason.LocallyDisabled, Halcyon.Phlox.VM.RuntimeState.LocalDisableFlag.None, StopScriptReason.Derez);
+                            _derezStopped.Add(script.ItemId);
                         }
                     }
                     break;
@@ -1678,6 +1692,15 @@ namespace Halcyon.Scripting
                         this.InjectScript(script, false);
                     }
                     break;
+
+                case EnableDisableFlag.DerezEnable:
+                    // the derez was undone (the object's copy could not be stored): the script goes back where the stop took it from. A script that is not stopped for a derez, or already queued (it was
+                    // reset meanwhile), is left alone; and one that is not enabled stays off (InjectScript starts only an enabled script).
+                    if (_derezStopped.Remove(script.ItemId) && !_runningScriptsIndex.ContainsKey(script.ItemId))
+                    {
+                        this.InjectScript(script, false);
+                    }
+                    break;
             }
         }
 
@@ -1703,6 +1726,7 @@ namespace Halcyon.Scripting
                     case EnableDisableFlag.GeneralEnable:
                     case EnableDisableFlag.ParcelEnable:
                     case EnableDisableFlag.CrossingWaitEnable:
+                    case EnableDisableFlag.DerezEnable:
                         this.EnableScript(script, enableDisable.Flag);
                         break;
 
@@ -1789,6 +1813,7 @@ namespace Halcyon.Scripting
 
                 //finally remove from all scripts
                 _allScripts.Remove(itemId);
+                _derezStopped.Remove(itemId);
                 _eventDelays.Remove(itemId);
             }
             else

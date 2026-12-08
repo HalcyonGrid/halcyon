@@ -4418,6 +4418,34 @@ namespace Halcyon.Phlox.Types
                 ParamNames = new string[] {"ForSale", "Options"},
                 TableIndex = 629
             }},
+            {"llGiveAgentInventory", new FunctionSig {
+                FunctionName =  "llGiveAgentInventory",
+                ReturnType = VarType.Integer,
+                ParamTypes = new VarType[] {VarType.Key, VarType.String, VarType.List, VarType.List},
+                ParamNames = new string[] {"agent", "folder", "inventory", "options"},
+                TableIndex = 630
+            }},
+            {"llTransferOwnership", new FunctionSig {
+                FunctionName =  "llTransferOwnership",
+                ReturnType = VarType.Integer,
+                ParamTypes = new VarType[] {VarType.Key, VarType.Integer, VarType.List},
+                ParamNames = new string[] {"agent_id", "flags", "options"},
+                TableIndex = 631
+            }},
+            {"llTeleportAgent", new FunctionSig {
+                FunctionName =  "llTeleportAgent",
+                ReturnType = VarType.Void,
+                ParamTypes = new VarType[] {VarType.Key, VarType.String, VarType.Vector, VarType.Vector},
+                ParamNames = new string[] {"agent", "landmark", "position", "look_at"},
+                TableIndex = 632
+            }},
+            {"llTeleportAgentGlobalCoords", new FunctionSig {
+                FunctionName =  "llTeleportAgentGlobalCoords",
+                ReturnType = VarType.Void,
+                ParamTypes = new VarType[] {VarType.Key, VarType.Vector, VarType.Vector, VarType.Vector},
+                ParamNames = new string[] {"agent", "global_coordinates", "region_coordinates", "look_at"},
+                TableIndex = 633
+            }},
      };
 	}
 }

@@ -37,6 +37,7 @@ namespace Halcyon.Region.Tests
             public void DisableScriptTraces() { }
             public byte[] GetBinaryStateSnapshot(UUID uUID, StopScriptReason stopScriptReason) { throw new NotImplementedException(); }
             public Dictionary<UUID, byte[]> GetBytecodeForAssets(IEnumerable<UUID> assetIds) { throw new NotImplementedException(); }
+            public void ResumeAfterDerezStop(IEnumerable<UUID> itemIds) { throw new NotImplementedException(); }
             public void Initialize(IConfigSource source) { }
             public void AddRegion(Scene scene) { }
             public void RegionLoaded(Scene scene) { }

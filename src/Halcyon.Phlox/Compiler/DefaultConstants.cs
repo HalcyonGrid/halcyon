@@ -772,6 +772,19 @@ namespace Halcyon.Phlox.Compiler
             {"SIM_STAT_IO_PUMP_MS", new ConstantSymbol("SIM_STAT_IO_PUMP_MS", SymbolTable.INT, "24")},
             {"SIM_STAT_SCRIPT_RUN_PCT", new ConstantSymbol("SIM_STAT_SCRIPT_RUN_PCT", SymbolTable.INT, "25")},
             {"SIM_STAT_AI_MS", new ConstantSymbol("SIM_STAT_AI_MS", SymbolTable.INT, "26")},
+            {"TRANSFER_BAD_OPTS", new ConstantSymbol("TRANSFER_BAD_OPTS", SymbolTable.INT, "-1")},
+            {"TRANSFER_BAD_ROOT", new ConstantSymbol("TRANSFER_BAD_ROOT", SymbolTable.INT, "-5")},
+            {"TRANSFER_DEST", new ConstantSymbol("TRANSFER_DEST", SymbolTable.INT, "0")},
+            {"TRANSFER_FLAGS", new ConstantSymbol("TRANSFER_FLAGS", SymbolTable.INT, "1")},
+            {"TRANSFER_FLAG_COPY", new ConstantSymbol("TRANSFER_FLAG_COPY", SymbolTable.INT, "4")},
+            {"TRANSFER_FLAG_RESERVED", new ConstantSymbol("TRANSFER_FLAG_RESERVED", SymbolTable.INT, "1")},
+            {"TRANSFER_FLAG_TAKE", new ConstantSymbol("TRANSFER_FLAG_TAKE", SymbolTable.INT, "2")},
+            {"TRANSFER_NO_ATTACHMENT", new ConstantSymbol("TRANSFER_NO_ATTACHMENT", SymbolTable.INT, "-7")},
+            {"TRANSFER_NO_ITEMS", new ConstantSymbol("TRANSFER_NO_ITEMS", SymbolTable.INT, "-4")},
+            {"TRANSFER_NO_PERMS", new ConstantSymbol("TRANSFER_NO_PERMS", SymbolTable.INT, "-6")},
+            {"TRANSFER_NO_TARGET", new ConstantSymbol("TRANSFER_NO_TARGET", SymbolTable.INT, "-2")},
+            {"TRANSFER_OK", new ConstantSymbol("TRANSFER_OK", SymbolTable.INT, "0")},
+            {"TRANSFER_THROTTLE", new ConstantSymbol("TRANSFER_THROTTLE", SymbolTable.INT, "-3")},
             {"PERMISSION_PRIVILEGED_LAND_ACCESS", new ConstantSymbol("PERMISSION_PRIVILEGED_LAND_ACCESS", SymbolTable.INT, "524288")},
             {"CLICK_ACTION_NONE", new ConstantSymbol("CLICK_ACTION_NONE", SymbolTable.INT, "0")},
             {"CLICK_ACTION_TOUCH", new ConstantSymbol("CLICK_ACTION_TOUCH", SymbolTable.INT, "0")},
@@ -1085,6 +1098,10 @@ namespace Halcyon.Phlox.Compiler
             { "ENV_VALIDATION_FAIL", new ConstantSymbol("ENV_VALIDATION_FAIL", SymbolTable.INT, "-6") },
             { "ENV_THROTTLE", new ConstantSymbol("ENV_THROTTLE", SymbolTable.INT, "-8") },
             { "ENV_NO_PERMISSIONS", new ConstantSymbol("ENV_NO_PERMISSIONS", SymbolTable.INT, "-9") },
+
+            // The permission to give the object this script is in to anyone but its owner (llTransferOwnership, ADR scripting/0006): a Halcyon bit, far above Second Life's range, which the owner alone can grant, asked with
+            // llRequestPermissions(owner, HAL_PERMISSION_TRANSFER_OWNERSHIP) alone and answered in a dialog the region sends. Defined under its hal name alone.
+            { "HAL_PERMISSION_TRANSFER_OWNERSHIP", new ConstantSymbol("HAL_PERMISSION_TRANSFER_OWNERSHIP", SymbolTable.INT, "1073741824") },
 
             // The per-object controls of the air and the sea (ADR physics/0007 item 6): the one constant of the hal* functions, defined under its hal name alone (no iw original: ADR phlox/0010 amendment).
             // Passed to a float control (halSetAirPressureCoefficient, halSetAirSkinFriction, halSetLiquidDrag, halSetRollingResistance) it gives the override up; halGetRollingResistance answers it while none is set.

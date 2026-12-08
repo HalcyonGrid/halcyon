@@ -2816,7 +2816,7 @@ namespace Halcyon.Region.Framework.Scenes
         }
 
         private void CopyItemsToFolder(CachedUserInfo inventoryOwner, UUID folderId, IList<SceneObjectGroup> items,
-            IClientAPI remoteClient, bool stopScripts)
+            IClientAPI remoteClient, bool stopScripts, Func<bool> afterSerialized = null)
         {
             SerializationFlags serFlags = stopScripts ? SerializationFlags.StopScripts : SerializationFlags.None;
 
@@ -2840,6 +2840,8 @@ namespace Halcyon.Region.Framework.Scenes
                 newPerms.ApplyToOther(newInvItem);
 
                 byte[] objAsset = this.DoSerializeSingleGroup(items[0], serFlags);
+                if (afterSerialized != null && !afterSerialized())
+                    throw new GiftWindowException();   // the object is not what it was when it was serialised: nothing is stored
                 
                 //single item, store as single item asset
                 AssetBase itemAsset = CreateAsset(
@@ -3144,19 +3146,30 @@ namespace Halcyon.Region.Framework.Scenes
             }
         }
 
+        /// <summary>
+        /// Tells the owner's viewer of an item that is already stored. A viewer that cannot be told (it went away, its queue is full) sees the item at its next fetch, so a failure here is logged and goes no
+        /// further: it comes after the store has the item, and a take or a script's transfer that took it for a failed store would put the object back as well, leaving it in the inventory and in the world.
+        /// </summary>
         private void InformClientOfInvChange(IClientAPI remoteClient, InventoryItemBase item)
         {
-            if (remoteClient != null && item.Owner == remoteClient.AgentId)
+            try
             {
-                remoteClient.SendInventoryItemCreateUpdate(item, 0);
-            }
-            else
-            {
-                ScenePresence notifyUser = GetScenePresence(item.Owner);
-                if (notifyUser != null)
+                if (remoteClient != null && item.Owner == remoteClient.AgentId)
                 {
-                    notifyUser.ControllingClient.SendInventoryItemCreateUpdate(item, 0);
+                    remoteClient.SendInventoryItemCreateUpdate(item, 0);
                 }
+                else
+                {
+                    ScenePresence notifyUser = GetScenePresence(item.Owner);
+                    if (notifyUser != null)
+                    {
+                        notifyUser.ControllingClient.SendInventoryItemCreateUpdate(item, 0);
+                    }
+                }
+            }
+            catch (Exception e) when (!(e is OutOfMemoryException))
+            {
+                m_log.WarnFormat("[AGENT INVENTORY]: the viewer of {0} could not be told of item {1} ({2}); it is stored", item.Owner, item.ID, e.GetType().Name);
             }
         }
 
@@ -4625,20 +4638,30 @@ namespace Halcyon.Region.Framework.Scenes
                         return false;
                     }
 
+                    DerezStageHook?.Invoke("stored", group);
+
+                    // The folding reads the group, so it is done before the inventory's lock is taken; the masking runs under that lock together with the swap of the asset, so there is no moment (and no changed
+                    // event) with the new asset and the old permissions.
                     ItemPermissionBlock foldedAfter = group.GetNewItemPermissions(item.OwnerID);
-
-                    if (!holder.Inventory.UpdateTaskInventoryItemAsset(holder.UUID, itemId, asset.FullID))
-                        return false;
-
-                    // The item now holds an object with whatever it holds now: its permissions are what a take of that object writes (the folded permissions of the parts and the contents), and never more than the
-                    // item had. A derez only ever takes permissions away: a no-transfer item or prim put into the object since the rez, or a next-owner restriction, can never be washed out by it.
+                    ItemPermissionBlock folded = new ItemPermissionBlock
+                    {
+                        BasePermissions = foldedBefore.BasePermissions & foldedAfter.BasePermissions,
+                        CurrentPermissions = foldedBefore.CurrentPermissions & foldedAfter.CurrentPermissions,
+                        NextPermissions = foldedBefore.NextPermissions & foldedAfter.NextPermissions,
+                        EveryOnePermissions = foldedBefore.EveryOnePermissions & foldedAfter.EveryOnePermissions,
+                        GroupPermissions = foldedBefore.GroupPermissions & foldedAfter.GroupPermissions,
+                    };
                     const uint permissionBits = (uint)(PermissionMask.All | PermissionMask.Export);
-                    uint foldedBase = foldedBefore.BasePermissions & foldedAfter.BasePermissions;
-                    uint foldedCurrent = foldedBefore.CurrentPermissions & foldedAfter.CurrentPermissions;
-                    uint foldedNext = foldedBefore.NextPermissions & foldedAfter.NextPermissions;
-                    item.BasePermissions = (item.BasePermissions & ~permissionBits) | (item.BasePermissions & foldedBase & permissionBits);
-                    item.CurrentPermissions = (item.CurrentPermissions & ~permissionBits) | (item.CurrentPermissions & foldedCurrent & permissionBits);
-                    item.NextPermissions = (item.NextPermissions & ~permissionBits) | (item.NextPermissions & foldedNext & permissionBits);
+                    Action<TaskInventoryItem> mask = held =>
+                    {
+                        held.BasePermissions = (held.BasePermissions & ~permissionBits) | (held.BasePermissions & folded.BasePermissions & permissionBits);
+                        held.CurrentPermissions = (held.CurrentPermissions & ~permissionBits) | (held.CurrentPermissions & folded.CurrentPermissions & permissionBits);
+                        held.NextPermissions = (held.NextPermissions & ~permissionBits) | (held.NextPermissions & folded.NextPermissions & permissionBits);
+                        held.EveryonePermissions = (held.EveryonePermissions & ~permissionBits) | (held.EveryonePermissions & folded.EveryOnePermissions & permissionBits);
+                        held.GroupPermissions = (held.GroupPermissions & ~permissionBits) | (held.GroupPermissions & folded.GroupPermissions & permissionBits);
+                    };
+                    if (!holder.Inventory.UpdateTaskInventoryItemAsset(holder.UUID, itemId, asset.FullID, mask))
+                        return false;
 
                     deleted = true;     // from here the claim goes with the object, as a take's does
                     DeleteSceneObject(group, false);
@@ -4655,6 +4678,9 @@ namespace Halcyon.Region.Framework.Scenes
                 holderGroup?.EndNoCopyMoveOut();
             }
         }
+
+        /// <summary>Tests set this to act inside the window of a derez to inventory: it is told the stage ("stored": the asset is written, the item not yet changed) and the object. Null in a running region.</summary>
+        internal Action<string, SceneObjectGroup> DerezStageHook;
 
         public virtual SceneObjectGroup RezPrim(SceneObjectPart sourcePart, SceneObjectPart newPart, int param, out string reason)
         {

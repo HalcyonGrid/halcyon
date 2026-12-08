@@ -32,6 +32,11 @@
     <None Include="../Halcyon.Phlox.Tests/CompiledV1/lsl/*" Link="CompiledV1/lsl/%(Filename)%(Extension)" CopyToOutputDirectory="PreserveNewest" />
   </ItemGroup>
 
+  <!-- The in-memory stand-in for the MySQL inventory store: the recipient's inventory in the giving tests (docs/lsl-coverage.md, batch S1-6). -->
+  <ItemGroup>
+    <Compile Include="../Halcyon.InventoryServer.Tests/MemoryInventoryStorage.cs" Link="Shared/MemoryInventoryStorage.cs" />
+  </ItemGroup>
+
   <!-- Removes the temporary directories the shared scene helpers made (TestTemp) when the assembly's tests are done. -->
   <ItemGroup>
     <Compile Include="../Halcyon.Testing/SetUp/TestTempSetUp.cs" Link="Shared/TestTempSetUp.cs" />

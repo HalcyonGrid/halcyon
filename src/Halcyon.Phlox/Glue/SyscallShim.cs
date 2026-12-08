@@ -690,6 +690,10 @@ namespace Halcyon.Phlox.Glue
 				Shim_llGetSimStats,  //627
 				Shim_llSetGroundTexture,  //628
 				Shim_llSetParcelForSale,  //629
+				Shim_llGiveAgentInventory,  //630
+				Shim_llTransferOwnership,  //631
+				Shim_llTeleportAgent,  //632
+				Shim_llTeleportAgentGlobalCoords,  //633
         };
 
         public void SetScriptEventFlags()
@@ -6527,6 +6531,70 @@ namespace Halcyon.Phlox.Glue
             int ret = self._systemAPI.llSetParcelForSale(p0, p1);
 
             self._interpreter.SafeOperandsPush(ConvToLSLType(ret));
+        }
+
+        // The four calls of brief 123 item B3 are long-running: each reads or changes inventories and teleports through the scene, and each ends the script's turn with SysReturn (the answer and the forced delay).
+        static private void Shim_llGiveAgentInventory(SyscallShim self)
+        {
+            LSLList p3 = ConvToLSLList(self._interpreter.ScriptState.Operands.Pop());
+            LSLList p2 = ConvToLSLList(self._interpreter.ScriptState.Operands.Pop());
+            string p1 = ConvToString(self._interpreter.ScriptState.Operands.Pop());
+            string p0 = ConvToString(self._interpreter.ScriptState.Operands.Pop());
+
+            //set the script to long running syscall and call the function async
+            self._interpreter.ScriptState.RunState = VM.RuntimeState.Status.Syscall;
+
+            self._asyncCallDelegate(delegate()
+            {
+                self._systemAPI.llGiveAgentInventory(p0, p1, p2, p3);
+            });
+        }
+
+        static private void Shim_llTransferOwnership(SyscallShim self)
+        {
+            LSLList p2 = ConvToLSLList(self._interpreter.ScriptState.Operands.Pop());
+            int p1 = ConvToInt(self._interpreter.ScriptState.Operands.Pop());
+            string p0 = ConvToString(self._interpreter.ScriptState.Operands.Pop());
+
+            //set the script to long running syscall and call the function async
+            self._interpreter.ScriptState.RunState = VM.RuntimeState.Status.Syscall;
+
+            self._asyncCallDelegate(delegate()
+            {
+                self._systemAPI.llTransferOwnership(p0, p1, p2);
+            });
+        }
+
+        static private void Shim_llTeleportAgent(SyscallShim self)
+        {
+            Vector3 p3 = ConvToVector(self._interpreter.ScriptState.Operands.Pop());
+            Vector3 p2 = ConvToVector(self._interpreter.ScriptState.Operands.Pop());
+            string p1 = ConvToString(self._interpreter.ScriptState.Operands.Pop());
+            string p0 = ConvToString(self._interpreter.ScriptState.Operands.Pop());
+
+            //set the script to long running syscall and call the function async
+            self._interpreter.ScriptState.RunState = VM.RuntimeState.Status.Syscall;
+
+            self._asyncCallDelegate(delegate()
+            {
+                self._systemAPI.llTeleportAgent(p0, p1, p2, p3);
+            });
+        }
+
+        static private void Shim_llTeleportAgentGlobalCoords(SyscallShim self)
+        {
+            Vector3 p3 = ConvToVector(self._interpreter.ScriptState.Operands.Pop());
+            Vector3 p2 = ConvToVector(self._interpreter.ScriptState.Operands.Pop());
+            Vector3 p1 = ConvToVector(self._interpreter.ScriptState.Operands.Pop());
+            string p0 = ConvToString(self._interpreter.ScriptState.Operands.Pop());
+
+            //set the script to long running syscall and call the function async
+            self._interpreter.ScriptState.RunState = VM.RuntimeState.Status.Syscall;
+
+            self._asyncCallDelegate(delegate()
+            {
+                self._systemAPI.llTeleportAgentGlobalCoords(p0, p1, p2, p3);
+            });
         }
 
         static private void Shim_llRequestUserKey(SyscallShim self)

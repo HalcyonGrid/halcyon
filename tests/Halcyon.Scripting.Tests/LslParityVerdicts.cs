@@ -89,6 +89,13 @@ namespace Halcyon.Scripting.Tests
                 "",
                 "REGION_FLAG_BLOCK_FLYOVER",
                 ""),
+            new ParityGroup(
+                "Mail to an owner",
+                "llTargetedEmail sends a mail to the address of the object's owner. The grid has no mail service by design: llEmail does nothing unless an operator turns on an SMTP relay (off by default), and the owner's rule is that the instant-message bridge, not mail, is the way to reach a resident outside the world. A function that took the call and sent nothing would drop mail without a word, and one that mailed through an operator's relay would send to an address no script may see on the strength of a rule the wiki leaves open (it does not say whether the address must be verified).",
+                "A grid mail service that mails only addresses their owners confirmed (or the instant-message bridge taking a script's message for its owner), with the wiki's limits: 20 seconds' delay, 500 messages an hour per owner, 4096 bytes in all; then llTargetedEmail and its two constants are added.",
+                "llTargetedEmail",
+                "TARGETED_EMAIL_OBJECT_OWNER TARGETED_EMAIL_ROOT_CREATOR",
+                ""),
         };
 
         /// <summary>
@@ -99,14 +106,6 @@ namespace Halcyon.Scripting.Tests
         /// </summary>
         public static readonly ParityGroup[] Planned =
         {
-            new ParityGroup(
-                "S1-6",
-                "Giving and ownership: llGiveAgentInventory, llTransferOwnership, llTargetedEmail, llTeleportAgent, llTeleportAgentGlobalCoords (SECURITY)",
-                "",
-                "llGiveAgentInventory llTransferOwnership llTargetedEmail llTeleportAgent llTeleportAgentGlobalCoords",
-                "TRANSFER_BAD_OPTS TRANSFER_BAD_ROOT TRANSFER_DEST TRANSFER_FLAGS TRANSFER_FLAG_COPY TRANSFER_FLAG_RESERVED TRANSFER_FLAG_TAKE TRANSFER_NO_ATTACHMENT " +
-                "TRANSFER_NO_ITEMS TRANSFER_NO_PERMS TRANSFER_NO_TARGET TRANSFER_OK TRANSFER_THROTTLE TARGETED_EMAIL_OBJECT_OWNER TARGETED_EMAIL_ROOT_CREATOR",
-                ""),
             new ParityGroup(
                 "S1-7",
                 "Environment per agent: llSetAgentEnvironment, llReplaceAgentEnvironment, llReplaceEnvironment, ENV_INVALID_AGENT",

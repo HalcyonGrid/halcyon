@@ -2150,8 +2150,8 @@ namespace Halcyon.Region.Framework.Scenes
         /// <summary>
         /// Undoes <c>DeleteGroup(false)</c> for a group that is still in the scene graph because the copy of it that was to go into
         /// inventory was not stored (review of brief 36, A4): it is no longer deleted or being derezzed, is attached to the backup again, and
-        /// every viewer is sent the object, which they were told had gone. A script that serializing the object for the take stopped
-        /// stays stopped (the engine has no restart for a derez stop); reset the object to run it again.
+        /// every viewer is sent the object, which they were told had gone. The scripts that serializing the object for the take stopped
+        /// are started again (<see cref="IScriptModule.ResumeAfterDerezStop"/>).
         /// </summary>
         public virtual void RestoreAfterFailedDerez()
         {
@@ -2174,7 +2174,43 @@ namespace Halcyon.Region.Framework.Scenes
             // What it was running (a take that is undone leaves the lists on its prims) counts again.
             Scene.ObjectAnimations?.Reconcile(this);
 
+            ResumeScriptsStoppedForDerez();
+
             SendFullUpdateToAllClientsImmediate(false);
+        }
+
+        /// <summary>Starts again the scripts of this object that serializing it for a take stopped: the take was undone and the object is back in the world. A script that was not stopped is not touched.</summary>
+        private void ResumeScriptsStoppedForDerez()
+        {
+            try
+            {
+                IScriptModule[] engines = Scene.RequestModuleInterfaces<IScriptModule>();
+                if (engines.Length == 0 || engines[0] == null)
+                    return;
+
+                List<UUID> scripts = new List<UUID>();
+                foreach (SceneObjectPart part in GetParts())
+                {
+                    foreach (TaskInventoryItem script in part.Inventory.GetScripts())
+                        scripts.Add(script.ItemID);
+                }
+
+                if (scripts.Count > 0)
+                    engines[0].ResumeAfterDerezStop(scripts);
+            }
+            catch (Exception e)
+            {
+                m_log.ErrorFormat("[SCENE]: the scripts of object {0}, put back after its take failed, could not be started again ({1})", UUID, e.GetType().Name);
+            }
+        }
+
+        /// <summary>
+        /// What a script's transfer of the object looks at, and looks at again: who owns it, what it and its contents may be done with, and the layout of its prims and their contents (which changes whenever an item
+        /// or a prim is added, removed or changed, and never changes back, so a transfer that sees the same layout before and after it serialised the object knows what it serialised).
+        /// </summary>
+        internal TransferFence TakeTransferFence()
+        {
+            return TransferFence.Of(this);
         }
 
         public double GetScriptsAverage()

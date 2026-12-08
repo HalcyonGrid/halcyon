@@ -764,6 +764,12 @@ namespace Halcyon.Scripting
             }
         }
 
+        public void ResumeAfterDerezStop(IEnumerable<UUID> itemIds)
+        {
+            foreach (UUID itemId in itemIds)
+                _exeScheduler.ChangeEnabledStatus(itemId, EnableDisableFlag.DerezEnable);
+        }
+
         /// <summary>How long a caller on an HTTP thread waits for the scheduler to say which scripts are running.</summary>
         private const int RUNNING_REQUEST_TIMEOUT = 2000;
 

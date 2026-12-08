@@ -7470,7 +7470,12 @@ namespace Halcyon.Region.ClientStack.LindenUDP
 
             int ch = rdialog.Data.ChatChannel;
             byte[] msg = rdialog.Data.ButtonLabel;
-            
+
+            // A consent the region itself asked in a script dialog (ADR scripting/0006) is answered here, before the reply could become chat: a match is consumed, and no script hears it. A reply to one of
+            // these dialogs that does not match (another object, another avatar, a request that was replaced) is dropped, never chat.
+            if (m_scene is Scene consentScene && consentScene.ScriptConsents.TryHandleReply(AgentId, rdialog.Data.ObjectID, ch, Utils.BytesToString(msg).TrimEnd('\0')))
+                return true;
+
             if (OnChatFromClient != null)
             {
                 //try to find the location of the prim that sent the message

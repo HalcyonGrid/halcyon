@@ -978,6 +978,169 @@ namespace Halcyon.Scripting.Tests
             Assert.That((item.CurrentPermissions, item.NextPermissions, item.BasePermissions), Is.EqualTo((current, next, baseMask)));
         }
 
+        // ---------------------------------------------------------------- the derez review's follow-ups (brief 123 item B3)
+
+        [Test]
+        public void ToInventoryMasksTheEveryoneAndGroupPermissionsToo()
+        {
+            var (rezzer, api, target) = Pair();
+            TaskInventoryItem item = ItemNamed(rezzer, "thing");
+            item.EveryonePermissions = All;
+            item.GroupPermissions = All;
+            target.RootPart.EveryoneMask = (uint)PermissionMask.Move;      // what a take of the object would give everyone: move only
+            target.RootPart.GroupMask = (uint)PermissionMask.Move | (uint)PermissionMask.Copy;
+            ItemPermissionBlock take = target.GetNewItemPermissions(Owner);
+            Assert.That(take.EveryOnePermissions & (uint)PermissionMask.Copy, Is.Zero, "the setup: a take gives everyone no copy");
+
+            Assert.That(api.llDerezObject(target.RootPart.UUID.ToString(), ScriptBaseClass.DEREZ_TO_INVENTORY), Is.EqualTo(1));
+
+            Assert.That(item.EveryonePermissions & (uint)(PermissionMask.All | PermissionMask.Export), Is.EqualTo(take.EveryOnePermissions & (uint)(PermissionMask.All | PermissionMask.Export)), "everyone");
+            Assert.That(item.GroupPermissions & (uint)(PermissionMask.All | PermissionMask.Export), Is.EqualTo(take.GroupPermissions & (uint)(PermissionMask.All | PermissionMask.Export)), "group");
+            Assert.That(item.EveryonePermissions & (uint)PermissionMask.Copy, Is.Zero, "everyone cannot copy what the object's parts do not let everyone copy");
+            Assert.That(item.GroupPermissions & (uint)PermissionMask.Modify, Is.Zero);
+        }
+
+        [Test]
+        public void ToInventoryNeverLoosensTheEveryoneAndGroupPermissionsOfTheItem()
+        {
+            var (rezzer, api, target) = Pair();
+            TaskInventoryItem item = ItemNamed(rezzer, "thing");
+            item.EveryonePermissions = 0;
+            item.GroupPermissions = (uint)PermissionMask.Move;
+            target.RootPart.EveryoneMask = All;
+            target.RootPart.GroupMask = All;
+
+            Assert.That(api.llDerezObject(target.RootPart.UUID.ToString(), ScriptBaseClass.DEREZ_TO_INVENTORY), Is.EqualTo(1));
+
+            Assert.That(item.EveryonePermissions, Is.Zero, "a derez only ever takes permissions away");
+            Assert.That(item.GroupPermissions & (uint)(PermissionMask.All | PermissionMask.Export), Is.EqualTo((uint)PermissionMask.Move));
+        }
+
+        [Test]
+        public void ThereIsNoMomentWhenTheItemHoldsTheNewAssetWithTheOldPermissions()
+        {
+            var (rezzer, api, target) = Pair();
+            TaskInventoryItem item = ItemNamed(rezzer, "thing");
+            item.EveryonePermissions = All;
+            item.GroupPermissions = All;
+            target.RootPart.NextOwnerMask &= ~(uint)PermissionMask.Transfer;
+            target.RootPart.EveryoneMask = 0;
+            UUID oldAsset = item.AssetID;
+            var seen = new List<(bool Swapped, uint Next, uint Everyone, uint Group)>();
+            // the changed event of the inventory is raised by the swap itself, before it lets go of the item
+            World.EventManager.OnScriptChangedEvent += (localId, change) =>
+            {
+                if (localId == rezzer.RootPart.LocalId && (change & (uint)Changed.INVENTORY) != 0)
+                    seen.Add((item.AssetID != oldAsset, item.NextPermissions, item.EveryonePermissions, item.GroupPermissions));
+            };
+
+            Assert.That(api.llDerezObject(target.RootPart.UUID.ToString(), ScriptBaseClass.DEREZ_TO_INVENTORY), Is.EqualTo(1));
+
+            var swap = seen.Where(x => x.Swapped).ToList();
+            Assert.That(swap, Is.Not.Empty, "the setup: the swap raised the event");
+            foreach (var moment in swap)
+            {
+                Assert.That(moment.Next & (uint)PermissionMask.Transfer, Is.Zero, "next owner, as the swap showed it");
+                Assert.That(moment.Everyone, Is.Zero, "everyone, as the swap showed it");
+            }
+        }
+
+        // BoundSpin takes the smaller of both bounds whatever the physics state the caller read: the object may be made physical (or not) after the rez
+        [Test]
+        public void ASpinOnAnObjectThatIsNotPhysicalIsAlsoBoundedAsIfItWerePhysical()
+        {
+            var (rezzer, api) = Rezzer();
+
+            // not asked to be physical, and a gain that would multiply the spin out of bounds if the object turned physical later
+            SceneObjectGroup rezzed = Rezzed(RezWith(api, "thing", 7, new Vector3(1f, 0f, 0f), 1, 50.0f, 1e6f));
+
+            Assert.That(System.Threading.SpinWait.SpinUntil(() => rezzed.RootPart.AngularVelocity.Length() > 0f, 5000), Is.True, "it still spins");
+            Assert.That(rezzed.RootPart.AngularVelocity.Length() * 1e6f, Is.LessThanOrEqualTo(LSLSystemAPI.MaxRezSpin + 0.01f), "spin times gain stays inside the bound too");
+        }
+
+
+        // ---------------------------------------------------------------- DEREZ_TO_INVENTORY: the target's scripts run while it is stored (the review of brief 123 item B3)
+
+        [Test]
+        public void AScriptOfTheTargetThatTakesOutANoTransferItemWhileTheAssetIsWrittenCannotMakeTheItemTransferable()
+        {
+            var (rezzer, api, target) = Pair();
+            TaskInventoryItem item = ItemNamed(rezzer, "thing");
+            PutNotecard(target.RootPart, NoTransfer);
+            World.DerezStageHook = (stage, group) => ApiFor(group.RootPart).llRemoveInventory("someone else's thing");
+
+            Assert.That(api.llDerezObject(target.RootPart.UUID.ToString(), ScriptBaseClass.DEREZ_TO_INVENTORY), Is.EqualTo(1));
+
+            Assert.That(item.CurrentPermissions & (uint)PermissionMask.Transfer, Is.Zero, "the stored asset holds the no-transfer item, so the item that holds it is no-transfer");
+            Assert.That(item.BasePermissions & (uint)PermissionMask.Transfer, Is.Zero);
+            Assert.That(CanBeGivenToAStranger(rezzer, item), Is.False);
+        }
+
+        [Test]
+        public void ARestrictionTheObjectHadAtEitherLookIsKept()
+        {
+            var (rezzer, api, target) = Pair();
+            TaskInventoryItem item = ItemNamed(rezzer, "thing");
+            PutNotecard(target.RootPart, NoTransfer);
+            TaskInventoryItem inside = target.RootPart.TaskInventory.Values.Single(i => i.Name == "someone else's thing");
+            // a change the claim's refusals did not stop (the item is taken out underneath them): what was folded before the write still counts
+            World.DerezStageHook = (stage, group) => { group.ReleaseClaim(); group.RootPart.Inventory.RemoveInventoryItem(inside.ItemID); Assert.That(group.TryClaim(), Is.True); };
+
+            Assert.That(api.llDerezObject(target.RootPart.UUID.ToString(), ScriptBaseClass.DEREZ_TO_INVENTORY), Is.EqualTo(1));
+
+            Assert.That(item.CurrentPermissions & (uint)PermissionMask.Transfer, Is.Zero, "the fold before the write saw the no-transfer item");
+        }
+
+        [Test]
+        public void ARestrictionPutInWhileTheAssetIsWrittenIsKeptToo()
+        {
+            var (rezzer, api, target) = Pair();
+            TaskInventoryItem item = ItemNamed(rezzer, "thing");
+            World.DerezStageHook = (stage, group) =>
+            {
+                // underneath the claim's refusals again: the fold after the write sees what the first one did not
+                group.RootPart.OwnerMask &= ~(uint)PermissionMask.Transfer;
+            };
+
+            Assert.That(api.llDerezObject(target.RootPart.UUID.ToString(), ScriptBaseClass.DEREZ_TO_INVENTORY), Is.EqualTo(1));
+
+            Assert.That(item.CurrentPermissions & (uint)PermissionMask.Transfer, Is.Zero);
+        }
+
+        [Test]
+        public void ADerezToInventoryClaimsTheObjectSoATakeOfItCannotAlsoSucceed()
+        {
+            var (rezzer, api, target) = Pair();
+            bool claimedInTheWindow = false;
+            bool secondTakeWon = true;
+            World.DerezStageHook = (stage, group) => { claimedInTheWindow = group.IsBeingDerezzed; secondTakeWon = group.TryClaim(); };
+
+            Assert.That(api.llDerezObject(target.RootPart.UUID.ToString(), ScriptBaseClass.DEREZ_TO_INVENTORY), Is.EqualTo(1));
+
+            Assert.That(claimedInTheWindow, Is.True, "the object is claimed while its asset is written");
+            Assert.That(secondTakeWon, Is.False, "so a take of it, a return or a transfer cannot also store it");
+        }
+
+        [Test]
+        public void ADerezToInventoryOfAnObjectATakeHasClaimedIsRefused()
+        {
+            var (rezzer, api, target) = Pair();
+            Assert.That(target.TryClaim(), Is.True, "a take has it");
+
+            Assert.That(api.llDerezObject(target.RootPart.UUID.ToString(), ScriptBaseClass.DEREZ_TO_INVENTORY), Is.Zero);
+        }
+
+        [Test]
+        public void AFailedDerezToInventoryReleasesTheClaim()
+        {
+            var (rezzer, api, target) = Pair();
+            ItemNamed(rezzer, "thing").Type = (int)AssetType.Notecard;   // not an object item: the derez is refused
+
+            Assert.That(api.llDerezObject(target.RootPart.UUID.ToString(), ScriptBaseClass.DEREZ_TO_INVENTORY), Is.Zero);
+
+            Assert.That(target.IsBeingDerezzed, Is.False, "the object can be taken or derezzed later");
+        }
+
         // ---------------------------------------------------------------- llDerezObject through a script
 
         [Test]

@@ -184,6 +184,12 @@ namespace Halcyon.Region.Framework.Interfaces
         bool UpdateTaskInventoryItemAsset(UUID ParentID, UUID ItemID, UUID AssetID);
 
         /// <summary>
+        /// Update an existing inventory item with a new asset (ID) and change the item in the same step: <paramref name="alsoUnderTheLock"/> runs under the inventory's lock, before the asset changes and
+        /// before anything is told of the change, so no reader and no script event ever sees the new asset with the item's old fields (the permissions of a derez to inventory).
+        /// </summary>
+        bool UpdateTaskInventoryItemAsset(UUID ParentID, UUID ItemID, UUID AssetID, Action<TaskInventoryItem> alsoUnderTheLock);
+
+        /// <summary>
         /// Update an existing inventory item.
         /// </summary>
         /// <param name="item">The updated item.  An item with the same id must already exist

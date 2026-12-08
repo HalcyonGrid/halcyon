@@ -208,6 +208,8 @@ namespace Halcyon.Scripting
         public void OnScriptReset()
         {
             int oldControls, oldPassOn;
+            World.ScriptConsents.Cancel(m_itemID);   // a consent still being asked is lost (ADR scripting/0006)
+            m_transferConsentShouted = false;        // and a new run is told again why a gift needs the permission
             RemoveAllAsyncHandlers();
             ReleaseControlsInternal(false, true, false, false, out oldControls, out oldPassOn);
 
@@ -235,6 +237,7 @@ namespace Halcyon.Scripting
 
         public void OnScriptUnloaded(Halcyon.Phlox.Types.ScriptUnloadReason reason, Halcyon.Phlox.VM.RuntimeState.LocalDisableFlag localFlag)
         {
+            World.ScriptConsents.Cancel(m_itemID);   // a consent still being asked is lost (ADR scripting/0006)
             RemoveAllAsyncHandlers();
             m_host.RemoveScriptEvents(m_itemID);
 
@@ -4721,6 +4724,9 @@ namespace Halcyon.Scripting
             }
             // m_log.WarnFormat("[LSL]: '{0}' llRequestPermissions agent={1} perm={2}", item.Name, agent, perm);
 
+            // A new request replaces a consent still waiting for an answer, whatever it asks for (ADR scripting/0006): the dialog of the old one grants nothing from here on.
+            World.ScriptConsents.Cancel(m_itemID);
+
             if ((perm & ScriptBaseClass.PERMISSION_TELEPORT) != 0)
             {
                 // Temp attachments cannot request PERMISSION_TELEPORT.
@@ -4730,6 +4736,27 @@ namespace Halcyon.Scripting
                     ScriptShoutError("Temporary attachments cannot request runtime permissions to teleport.");
                     perm &= ~ScriptBaseClass.PERMISSION_TELEPORT;
                     // now let it proceed with other perms, possibly releasing them all if only TELEPORT requested.
+                }
+            }
+
+            // HAL_PERMISSION_TRANSFER_OWNERSHIP lets the script give the object away (llTransferOwnership, ADR scripting/0006). It is asked alone, of the object's owner, and never of a group; the region asks in a script
+            // dialog of its own, since no target viewer can show a permission it does not know. A request that breaks a rule asks nothing at all, and the script is told why.
+            bool consentRequest = false;
+            if ((perm & ScriptBaseClass.HAL_PERMISSION_TRANSFER_OWNERSHIP) != 0 && agentID != UUID.Zero)
+            {
+                if (perm != ScriptBaseClass.HAL_PERMISSION_TRANSFER_OWNERSHIP)
+                {
+                    ScriptShoutError("llRequestPermissions: HAL_PERMISSION_TRANSFER_OWNERSHIP can only be asked on its own, with no other permission");
+                    perm = 0;
+                }
+                else if (!MayGrantDebit(agentID))
+                {
+                    ScriptShoutError("llRequestPermissions: HAL_PERMISSION_TRANSFER_OWNERSHIP can only be granted by the object's owner");
+                    perm = 0;
+                }
+                else
+                {
+                    consentRequest = true;
                 }
             }
 
@@ -4790,6 +4817,12 @@ namespace Halcyon.Scripting
                 return;
             }
 
+            if (consentRequest)
+            {
+                AskForTransferConsent(item, presence);
+                return;
+            }
+
             // Okay, now we need to ask the user for permission.
             string ownerName = resolveName(m_host.ParentGroup.RootPart.OwnerID);
             if (String.IsNullOrEmpty(ownerName))
@@ -4814,6 +4847,79 @@ namespace Halcyon.Scripting
         }
 
         private int m_requestedPerms;
+
+        /// <summary>The words of the dialog the owner is asked in (ADR scripting/0006 point 3). The viewer adds the object's name and its owner's name above them.</summary>
+        internal const string TransferConsentText = "This object wants to give itself, or copies of itself, to other residents, at any time and without asking again. Allow it only if you trust whoever made its scripts.";
+
+        /// <summary>The icon a script dialog shows when the script gives none (as <c>llDialog</c>'s).</summary>
+        private static readonly UUID s_dialogImage = new UUID("00000000-0000-2222-3333-100000001000");
+
+        /// <summary>Whether this script run has been told that <c>llTransferOwnership</c> needs the permission (told once; a reset starts a new run).</summary>
+        private bool m_transferConsentShouted;
+
+        /// <summary>
+        /// Asks the object's owner for <c>HAL_PERMISSION_TRANSFER_OWNERSHIP</c> in a script dialog from the object, on a channel the region draws, and keeps the question until the owner's reply (read where the
+        /// client's dialog reply arrives, before it can become chat) or until the script asks again, is reset or removed, or the owner leaves. An owner who cannot be asked is a refusal, as for any question.
+        /// </summary>
+        private void AskForTransferConsent(TaskInventoryItem item, ScenePresence presence)
+        {
+            UUID ownerId = presence.UUID;
+            IDialogModule dialogs = World.RequestModuleInterface<IDialogModule>();
+            if (dialogs == null || presence.IsChildAgent)
+            {
+                PermsChange(item, UUID.Zero, 0);
+                m_ScriptEngine.PostScriptEvent(m_itemID, new EventParams("run_time_permissions", new Object[] { 0 }, new DetectParams[0]));
+                return;
+            }
+
+            // an older question of the permission dialog (ScriptQuestion) is replaced as well: its answer holds nothing
+            ClearWaitingForScriptAnswer(m_waitingForScriptAnswer);
+            m_requestedPerms = 0;
+
+            // The question stays good while the object exists and the avatar asked is still its owner (a sale cancels it: the buyer never saw it). The dialog is from the prim the script is in (the reply names that
+            // prim, and is matched to it) under the name of the object, as the viewer's own permission question names it.
+            SceneObjectPart host = m_host;
+            int channel = World.ScriptConsents.Begin(m_itemID, host.UUID, ownerId, () => !host.ParentGroup.IsDeleted && host.ParentGroup.RootPart.OwnerID == ownerId, label => TransferConsentAnswered(ownerId, label));
+            ScriptSleep(1000);   // as llDialog: a script cannot flood its owner with questions
+            try
+            {
+                dialogs.SendDialogToUser(ownerId, host.ParentGroup.RootPart.Name, host.UUID, host.ParentGroup.RootPart.OwnerID, TransferConsentText, s_dialogImage, channel, new[] { "Allow", "Deny" });
+            }
+            catch (Exception e) when (!(e is OutOfMemoryException))
+            {
+                m_log.ErrorFormat("[LSL]: the consent dialog of object {0} could not be sent ({1})", host.ParentGroup?.UUID, e.GetType().Name);
+                World.ScriptConsents.Cancel(m_itemID);
+                PermsChange(item, UUID.Zero, 0);
+                m_ScriptEngine.PostScriptEvent(m_itemID, new EventParams("run_time_permissions", new Object[] { 0 }, new DetectParams[0]));
+            }
+        }
+
+        /// <summary>The owner pressed a button of the consent dialog (called from the client's reply handling). Only <c>Allow</c> from the object's owner grants; anything else is a refusal.</summary>
+        private void TransferConsentAnswered(UUID ownerId, string label)
+        {
+            UUID invItemID = InventorySelf();
+            if (invItemID == UUID.Zero || m_host.ParentGroup == null || m_host.ParentGroup.IsDeleted)
+                return;
+
+            TaskInventoryItem item;
+            lock (m_host.TaskInventory)
+            {
+                if (!m_host.TaskInventory.TryGetValue(invItemID, out item))
+                    return;
+            }
+
+            // the object may have changed hands since the question was asked: the former owner's answer is dropped, and what the new owner granted is left alone
+            if (!MayGrantDebit(ownerId))
+                return;
+            int granted = label == "Allow" ? ScriptBaseClass.HAL_PERMISSION_TRANSFER_OWNERSHIP : 0;
+
+            ReleaseControlsInternal(false, true, false, false);
+            PermsChange(item, granted != 0 ? ownerId : UUID.Zero, granted);
+
+            m_ScriptEngine.PostScriptEvent(m_itemID, new EventParams(
+                    "run_time_permissions", new Object[] { granted },
+                    new DetectParams[0]));
+        }
 
         /// <summary>May this avatar grant a script of this object PERMISSION_DEBIT or PERMISSION_PRIVILEGED_LAND_ACCESS? Only the object's owner, and a group never (a deeded object cannot pay or sell).</summary>
         private bool MayGrantDebit(UUID agentID)

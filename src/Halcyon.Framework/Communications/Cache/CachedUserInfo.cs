@@ -851,6 +851,16 @@ namespace Halcyon.Framework.Communications.Cache
             provider.PurgeItem(userId, inventoryID);
         }
 
+        /// <summary>
+        /// Every folder of the account without its contents (the skeleton a viewer is sent at login). A caller that reads it for a resident who did not ask (a script's gift, brief 123 item B3) is
+        /// throttled; a store that cannot be read throws.
+        /// </summary>
+        public List<InventoryFolderBase> GetFolderSkeleton()
+        {
+            InventoryProviders selector = ProviderRegistry.Instance.Get<InventoryProviders>();
+            return selector.GetCheckedProvider().GetInventorySkeleton(m_userProfile.ID);
+        }
+
         public InventoryFolderBase GetFolder(UUID folderId)
         {
             InventoryProviders selector = ProviderRegistry.Instance.Get<InventoryProviders>();

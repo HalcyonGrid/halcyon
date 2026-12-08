@@ -40,7 +40,7 @@ namespace CompilerTests.FullTests
         {
             "llRequestAgentData", "llRequestUsername", "llRequestDisplayName", "iwAvatarName2Key", "iwRezObject",
             "iwRezAtRoot", "llManageEstateAccess", "botCreateBot", "botGetBotOutfits", "botSearchBotOutfits",
-            "llRequestUserKey", "llRezObjectWithParams", "iwDeliverInventory", "iwDeliverInventoryList", "botOutfitAdd", "botOutfitRemove", "botOutfitSaveAs",
+            "llRequestUserKey", "llRezObjectWithParams", "llGiveAgentInventory", "llTransferOwnership", "iwDeliverInventory", "iwDeliverInventoryList", "botOutfitAdd", "botOutfitRemove", "botOutfitSaveAs",
         };
 
         private static void AssertNoProblems(List<string> problems) => Assert.That(problems, Is.Empty);

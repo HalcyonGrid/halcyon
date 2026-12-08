@@ -628,6 +628,12 @@ namespace Halcyon.Region.Framework.Scenes
         /// <returns>false if the item did not exist or a null ID was passed, true if the update occurred successfully</returns>
         public bool UpdateTaskInventoryItemAsset(UUID ParentPartID, UUID ItemID, UUID AssetID)
         {
+            return UpdateTaskInventoryItemAsset(ParentPartID, ItemID, AssetID, null);
+        }
+
+        /// <summary>The same, and <paramref name="alsoUnderTheLock"/> (when not null) changes the item under the lock before its asset: nothing sees the new asset with the old fields.</summary>
+        public bool UpdateTaskInventoryItemAsset(UUID ParentPartID, UUID ItemID, UUID AssetID, Action<TaskInventoryItem> alsoUnderTheLock)
+        {
             if (AssetID == UUID.Zero)
                 return false;
 
@@ -643,6 +649,7 @@ namespace Halcyon.Region.Framework.Scenes
                             "UpdateTaskInventoryItemAsset for item {0} already has asset updated {1}.",
                             item.ItemID, AssetID);
                     }
+                    alsoUnderTheLock?.Invoke(item);
                     item.AssetID = AssetID;
                     m_inventorySerial++;
                     m_part.TriggerScriptChangedEvent(Changed.INVENTORY);
@@ -1152,16 +1159,26 @@ namespace Halcyon.Region.Framework.Scenes
 
         public void ApplyNextOwnerPermissions()
         {
+            List<UUID> itemIds = new List<UUID>();
             lock (m_items)
             {
                 foreach (TaskInventoryItem item in m_items.Values)
                 {
+                    itemIds.Add(item.ItemID);
                     item.CurrentPermissions &= (item.NextPermissions | ScenePermBits.SLAM);
                     item.BasePermissions &= item.NextPermissions;
                     item.EveryonePermissions &= item.NextPermissions;
                     item.PermsGranter = UUID.Zero;
                     item.PermsMask = 0;
                 }
+            }
+
+            // a consent a script's owner was still being asked for (ADR scripting/0006) is not the new owner's: the question goes with the old owner
+            ScriptConsentRegistry consents = m_part.ParentGroup?.Scene?.ScriptConsents;
+            if (consents != null)
+            {
+                foreach (UUID itemId in itemIds)
+                    consents.Cancel(itemId);
             }
 
             m_part.TriggerScriptChangedEvent(Changed.OWNER);

@@ -654,5 +654,9 @@ namespace Halcyon.Phlox.Glue
         float llGetSimStats(int stat_type);
         int llSetGroundTexture(LSLList changes);
         int llSetParcelForSale(int ForSale, LSLList Options);
+        void llGiveAgentInventory(string agent, string folder, LSLList inventory, LSLList options);
+        void llTransferOwnership(string agent_id, int flags, LSLList options);
+        void llTeleportAgent(string agent, string landmark, Vector3 position, Vector3 look_at);
+        void llTeleportAgentGlobalCoords(string agent, Vector3 global_coordinates, Vector3 region_coordinates, Vector3 look_at);
     }
 }

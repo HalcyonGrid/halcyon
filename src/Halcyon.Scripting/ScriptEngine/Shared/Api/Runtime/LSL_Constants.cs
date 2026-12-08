@@ -86,6 +86,7 @@ namespace Halcyon.Scripting.Shared.ScriptBase
         public const int PERMISSION_OVERRIDE_ANIMATIONS = 32768;        // 0x8000
         public const int PERMISSION_RETURN_OBJECTS = 65536;             //0x10000
         public const int PERMISSION_PRIVILEGED_LAND_ACCESS = 524288;    // 0x80000: the parcel owner lets the script put the parcel up for sale
+        public const int HAL_PERMISSION_TRANSFER_OWNERSHIP = 0x40000000; // the object's owner lets the script give the object to anyone else (llTransferOwnership, ADR scripting/0006)
 
         public const int AGENT_FLYING = 1;
         public const int AGENT_ATTACHMENTS = 2;
@@ -820,6 +821,21 @@ namespace Halcyon.Scripting.Shared.ScriptBase
         public const int SIM_STAT_IO_PUMP_MS = 24;
         public const int SIM_STAT_SCRIPT_RUN_PCT = 25;
         public const int SIM_STAT_AI_MS = 26;
+
+        // llGiveAgentInventory and llTransferOwnership (brief 123 item B3): the options and the answers
+        public const int TRANSFER_BAD_OPTS = -1;
+        public const int TRANSFER_BAD_ROOT = -5;
+        public const int TRANSFER_DEST = 0;
+        public const int TRANSFER_FLAGS = 1;
+        public const int TRANSFER_FLAG_COPY = 4;
+        public const int TRANSFER_FLAG_RESERVED = 1;
+        public const int TRANSFER_FLAG_TAKE = 2;
+        public const int TRANSFER_NO_ATTACHMENT = -7;
+        public const int TRANSFER_NO_ITEMS = -4;
+        public const int TRANSFER_NO_PERMS = -6;
+        public const int TRANSFER_NO_TARGET = -2;
+        public const int TRANSFER_OK = 0;
+        public const int TRANSFER_THROTTLE = -3;
 
         // constants for llSetClickAction
         public const int CLICK_ACTION_NONE = 0;

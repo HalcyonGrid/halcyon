@@ -116,16 +116,12 @@ namespace Halcyon.Scripting
             if (set.HasOmega)
             {
                 LSL_Vector axis = set.OmegaLocal ? set.OmegaAxis : set.OmegaAxis * Quaternion.Inverse(group.GroupRotation);
-                JoltPrim spinActor = root.PhysActor;
-                bool spinsPhysically = spinActor != null && spinActor.IsPhysical;   // the test PrimTargetOmega makes, at the same moment
-                float spin = BoundSpin(axis.Length(), set.OmegaSpin, set.OmegaGain, spinsPhysically);
-                if (!spinsPhysically && (set.Flags & ScriptBaseClass.REZ_FLAG_PHYSICAL) != 0)
-                {
-                    // asked to be physical and the physics thread has not made it so yet: it may be when llTargetOmega looks, so the smaller of the two bounds holds in either case
-                    float other = BoundSpin(axis.Length(), set.OmegaSpin, set.OmegaGain, true);
-                    if (Math.Abs(other) < Math.Abs(spin))
-                        spin = other;
-                }
+                // The object may be made physical, or not, after this moment (llSetStatus in a script of its own): llTargetOmega computes the speed one way for each state, so the smaller of the two bounds
+                // holds whatever the physics state the caller reads now (the review of the derez batch: the earlier code bounded only the state it saw).
+                float spin = BoundSpin(axis.Length(), set.OmegaSpin, set.OmegaGain, false);
+                float whenPhysical = BoundSpin(axis.Length(), set.OmegaSpin, set.OmegaGain, true);
+                if (Math.Abs(whenPhysical) < Math.Abs(spin))
+                    spin = whenPhysical;
                 PrimTargetOmega(root, axis, spin, set.OmegaGain);
             }
 

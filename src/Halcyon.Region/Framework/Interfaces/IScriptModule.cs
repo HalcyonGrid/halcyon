@@ -61,6 +61,12 @@ namespace Halcyon.Region.Framework.Interfaces
         void DisableScriptTraces();
 
         byte[] GetBinaryStateSnapshot(UUID uUID, StopScriptReason stopScriptReason);
+
+        /// <summary>
+        /// Starts again the scripts that a state snapshot with <see cref="StopScriptReason.Derez"/> stopped, for an object that was to be taken into an inventory and was put back because its copy could not be
+        /// stored. A script that was not stopped that way is left as it is.
+        /// </summary>
+        void ResumeAfterDerezStop(IEnumerable<UUID> itemIds);
         Dictionary<UUID, byte[]> GetBytecodeForAssets(IEnumerable<UUID> assetIds);
     }
 }

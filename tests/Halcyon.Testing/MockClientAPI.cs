@@ -890,8 +890,12 @@ namespace Halcyon.Testing
         /// <summary>When set, <see cref="SendInventoryItemCreateUpdate"/> throws it (tests: a viewer send that fails after the item was stored).</summary>
         public System.Exception SendInventoryItemCreateUpdateFailure { get; set; }
 
+        /// <summary>When set, <see cref="SendInventoryItemCreateUpdate"/> calls it first (tests: act in the window between an item being stored for this avatar and whatever the region does next).</summary>
+        public System.Action<InventoryItemBase> SendInventoryItemCreateUpdateHook { get; set; }
+
         public void SendInventoryItemCreateUpdate(InventoryItemBase Item, uint callbackId)
         {
+            SendInventoryItemCreateUpdateHook?.Invoke(Item);
             if (SendInventoryItemCreateUpdateFailure != null)
                 throw SendInventoryItemCreateUpdateFailure;
             InventoryItemUpdates.Add(Item);

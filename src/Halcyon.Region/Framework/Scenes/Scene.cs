@@ -317,6 +317,9 @@ namespace Halcyon.Region.Framework.Scenes
             get { return m_connectionManager; }
         }
 
+        /// <summary>The consents the region asked in a script dialog and waits for (ADR scripting/0006): the answer is read where a script dialog's reply arrives, before it becomes chat.</summary>
+        public ScriptConsentRegistry ScriptConsents { get; } = new ScriptConsentRegistry();
+
         public SceneGraph SceneContents
         {
             get { return m_sceneGraph; }
@@ -419,6 +422,7 @@ namespace Halcyon.Region.Framework.Scenes
             m_seeIntoRegionFromNeighbor = SeeIntoRegionFromNeighbor;
 
             m_eventManager = new EventManager();
+            m_eventManager.OnRemovePresence += ScriptConsents.CancelForAgent;
             m_permissions = new ScenePermissions(this);
 
             m_asyncSceneObjectDeleter = new AsyncSceneObjectGroupDeleter(this);
@@ -841,6 +845,7 @@ namespace Halcyon.Region.Framework.Scenes
         {
             m_regInfo = regInfo;
             m_eventManager = new EventManager();
+            m_eventManager.OnRemovePresence += ScriptConsents.CancelForAgent;
             m_permissions = new ScenePermissions(this);
             CommsManager = commsManager;
             ObjectAnimations = new ObjectAnimationService(this, new AnimatedObjectSettings());
