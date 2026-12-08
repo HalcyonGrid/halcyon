@@ -212,6 +212,7 @@ namespace Halcyon.Scripting
             int oldControls, oldPassOn;
             World.ScriptConsents.Cancel(m_itemID);   // a consent still being asked is lost (ADR scripting/0006)
             m_transferConsentShouted = false;        // and a new run is told again why a gift needs the permission
+            m_sitPermissionShouted = false;          // and why llSitOnLink needs HAL_PERMISSION_FORCE_SIT
             RemoveAllAsyncHandlers();
             ReleaseControlsInternal(false, true, false, false, out oldControls, out oldPassOn);
 
@@ -10843,6 +10844,27 @@ namespace Halcyon.Scripting
                             }
                         }
                         break;
+
+                    case (int)ScriptBaseClass.PRIM_SIT_FLAGS:
+                        // [ PRIM_SIT_FLAGS, integer flags ]: as llSetLinkSitFlags (brief 123 item B7, ADR scripting/0008 point 4)
+                        if (remain < 1)
+                            return;
+                        SetSitFlagsOfLinks(links, rules.GetLSLIntegerItem(idx++));
+                        break;
+
+                    case (int)ScriptBaseClass.PRIM_ALLOW_UNSIT:
+                        // [ PRIM_ALLOW_UNSIT, integer allow ]: one flag, any non-zero value is on
+                        if (remain < 1)
+                            return;
+                        SetOneSitFlag(links, ScriptBaseClass.SIT_FLAG_ALLOW_UNSIT, rules.GetLSLIntegerItem(idx++) != 0);
+                        break;
+
+                    case (int)ScriptBaseClass.PRIM_SCRIPTED_SIT_ONLY:
+                        // [ PRIM_SCRIPTED_SIT_ONLY, integer only ]: one flag, any non-zero value is on
+                        if (remain < 1)
+                            return;
+                        SetOneSitFlag(links, ScriptBaseClass.SIT_FLAG_SCRIPTED_ONLY, rules.GetLSLIntegerItem(idx++) != 0);
+                        break;
                 }
             }
         }
@@ -12219,6 +12241,13 @@ namespace Halcyon.Scripting
                             res.Add(new LSL_Vector(Vector3.Zero));
                             res.Add(Quaternion.Identity);
                         }
+                        break;
+
+                    case (int)ScriptBaseClass.PRIM_SIT_FLAGS:
+                    case (int)ScriptBaseClass.PRIM_ALLOW_UNSIT:
+                    case (int)ScriptBaseClass.PRIM_SCRIPTED_SIT_ONLY:
+                        // one answer for each prim the link names; a seated avatar is no prim and answers 0 (brief 123 item B7, ADR scripting/0008 point 4)
+                        GetSitFlagRule(parts, code, res);
                         break;
                 }
             }

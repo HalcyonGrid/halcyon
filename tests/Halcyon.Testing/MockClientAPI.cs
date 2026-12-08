@@ -149,16 +149,18 @@ namespace Halcyon.Testing
             set {  }
         }
 
+        private bool m_debugCrossings;
         public bool DebugCrossings
         {
-            get { return false; }
-            set { }
+            get { return m_debugCrossings; }
+            set { m_debugCrossings = value; }
         }
 
+        private uint m_neighborsRange = 2;
         public uint NeighborsRange
         {
-            get { return 2; }
-            set { }
+            get { return m_neighborsRange; }
+            set { m_neighborsRange = value; }
         }
 
         public uint CircuitCode { get; set; }

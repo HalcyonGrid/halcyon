@@ -124,14 +124,6 @@ namespace Halcyon.Scripting.Tests
                 "REZ_DAMAGE REZ_DAMAGE_TYPE",
                 "final_damage on_damage on_death"),
             new ParityGroup(
-                "S2-3",
-                "Sit flags and scripted sitting (llSetLinkSitFlags, llGetLinkSitFlags, llSitOnLink, PRIM_SIT_FLAGS, SIT_*)",
-                "",
-                "llGetLinkSitFlags llSetLinkSitFlags llSitOnLink",
-                "PRIM_SIT_FLAGS SIT_FLAG_ALLOW_UNSIT SIT_FLAG_NO_COLLIDE SIT_FLAG_SCRIPTED_ONLY SIT_FLAG_SIT_TARGET SIT_INVALID_AGENT SIT_INVALID_LINK " +
-                "SIT_INVALID_OBJECT SIT_NO_ACCESS SIT_NO_SIT_TARGET SIT_OK SIT_FLAG_NO_DAMAGE",
-                ""),
-            new ParityGroup(
                 "S2-4",
                 "Game controls (game_control, GAME_CONTROL_*, PERMISSION_GAME_CONTROL; four button names exist only in the wiki index)",
                 "",

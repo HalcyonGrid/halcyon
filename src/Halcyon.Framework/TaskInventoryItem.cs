@@ -365,6 +365,22 @@ namespace Halcyon.Framework
             }
         }
 
+        /// <summary>
+        /// Takes <paramref name="bits"/> out of the runtime permissions the script holds from <paramref name="granter"/>, the one place a single permission is let go of by someone other than the script: the
+        /// avatar's own viewer revoking it (the viewer's "revoke permissions" message names the object and the bits), as <c>HAL_PERMISSION_FORCE_SIT</c> (0x20000) of <c>llSitOnLink</c> may be. Only the avatar that
+        /// holds the grant may take it away: a call for another avatar changes nothing. The granter goes with the last bit. The caller marks the object's inventory for saving. Returns whether anything was taken.
+        /// </summary>
+        public bool RevokePermissions(UUID granter, int bits)
+        {
+            if (_permsGranter != granter || (_permsMask & bits) == 0)
+                return false;
+
+            _permsMask &= ~bits;
+            if (_permsMask == 0)
+                _permsGranter = UUID.Zero;
+            return true;
+        }
+
         public int Type
         {
             get {

@@ -1214,7 +1214,13 @@ Not changed: the dip's size is the dead time's, which the owner's grid shows at 
 
 The standing case (the carried speed lost on the first move in the region entered, the carry that starts from nothing, the avatar and its platform crossing separately) is not designed or built.
 
-## What a script loses at a crossing, and what it keeps
+## A seat that holds an avatar crosses with it (ADR scripting/0008 point 9, handoff brief 123 item B7)
+
+An avatar that `llSitOnLink` seated is **marked** as seated by a script until it stands, and on a seat whose prim has `SIT_FLAG_ALLOW_UNSIT` clear the mark is what holds it against its own viewer's requests to leave ([lsl-coverage.md](lsl-coverage.md#brief-123-item-b7-sit-flags-and-scripted-sitting-batch-s2-3)). When the avatar crosses seated (a vehicle), the mark goes as **bit 2 (`SeatedByScript`, value 4) of the presence flags** of `AgentPutMessage` member 37, which already carries `DebugCrossings` (bit 0) and `LimitNeighbors` (bit 1). The region left sets it only for an avatar that has a seat in the message. The region entered keeps it aside while the update is read and applies it in the step that seats the arriving avatar again, so the seat there holds the avatar as the seat here did; a mark with no seat in the message is not taken. The flags of the prims travel with the object, in its server flags ([row 199](compatibility.md)).
+
+A region of 10.0.x tests bits 0 and 1 of the field and writes it again from zero, so it ignores the bit and **drops the mark when the avatar crosses on through it**; the avatar can then stand from that seat. That is the only thing lost, and nothing is stored ([row 200](compatibility.md)). A teleport ends the seat and carries nothing.
+
+## What a script loses at a crossing, and what it keeps (handoff brief 109)
 
 A crossing costs a script little in bytes or compile time (a crossed script ran 2 to 31 ms after its start was requested in a warm region process, 162 ms in the first crossing of a script into one: [What the platform fixtures measured](#what-the-platform-fixtures-measured)). The harm is in the time the script is stopped, between the snapshot of its state in the region left and its first slice in the region entered: what is addressed to the script in that time, and the time itself. `ScriptsAtACrossingTests` (`tests/Halcyon.Scripting.Tests`) lists them with **two real regions of one process, each with its own script engine, loader, scheduler and master thread**: an object with one script is started in the first, stopped as its transit begins (`StartTransit`), its state taken as the object's message takes it, the script unloaded there, and loaded in the second from the state the object carries, with the compiled program taken out of the shared disk cache so that the second region compiles it. A script reports by `llRegionSay` on channel 7; the tests read what it said and when. Nothing here needs Docker or a viewer.
 

@@ -111,25 +111,33 @@ namespace Halcyon.Scripting.Tests
             Run(m_host, "default { state_entry() { llSensorRepeat(\"\", NULL_KEY, AGENT, 96.0, PI, 0.001); } }");
             Engine.PostedScriptEvents.Clear();
 
-            void Sweep()
+            // The repeater is also swept by the script engine's own command thread (AsyncCommandManager's loop, process-wide), so a sweep may run between the test's own calls, and one that began before a move may
+            // land after it. Each phase therefore sweeps until a sweep reports what the zones now are: what is proved is that the repeater reads the zones at each sweep, with no new llSensorRepeat.
+            void SweepUntil(string expected)
             {
-                // one sweep, when the repeater is due: the interval is a millisecond, and a loaded machine may take longer than that to get here
                 int before = SensorEvents().Count;
-                for (int attempt = 0; attempt < 400 && SensorEvents().Count == before; attempt++)
+                string last = null;
+                for (int attempt = 0; attempt < 400; attempt++)
                 {
                     Thread.Sleep(5);
                     plugin.CheckSenseRepeaterEvents();
+                    var events = SensorEvents();
+                    if (events.Count > before)
+                    {
+                        last = events[events.Count - 1].Name + ":" + events[events.Count - 1].Keys.Length;
+                        if (last == expected)
+                            break;
+                    }
                 }
-                Assert.That(SensorEvents().Count, Is.EqualTo(before + 1), "one sweep");
+                Assert.That(last, Is.EqualTo(expected), "each sweep reads the zones as they are");
             }
 
-            Sweep();
+            SweepUntil("sensor:1");
             Land.MoveTo(m_av, Inside);          // the avatar walks onto the parcel between two sweeps
-            Sweep();
+            SweepUntil("no_sensor:0");
             Land.MoveTo(m_av, Outside2);        // and off it
-            Sweep();
+            SweepUntil("sensor:1");
 
-            Assert.That(SensorEvents().Select(e => e.Name + ":" + e.Keys.Length).Take(3).ToArray(), Is.EqualTo(new[] { "sensor:1", "no_sensor:0", "sensor:1" }), "each sweep reads the zones as they are");
             plugin.UnSetSenseRepeaterEvents(m_host.LocalId, Engine.PostedScriptEvents.Count > 0 ? Engine.PostedScriptEvents[0].ItemId : UUID.Zero);
         }
 

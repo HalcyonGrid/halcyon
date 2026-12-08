@@ -875,6 +875,9 @@ namespace Halcyon.Region.Framework.Scenes
                         m_controllingClient = viewer;
                         RegisterToEvents();
                     }
+                    // A child is seated by nothing. The mark of the ride stays as the arrival's own, for the vehicle's later arrival by the old path (the sit request stays), and a later update replaces it.
+                    m_arrivingSeatedByScript = m_seatedByScript;
+                    ClearSeatMark();
                     m_held = null;
                     m_heldSessionEnding = false;
                     // The ride this hold replaced the pointer of is cancelled: the avatar is held in the region it went to, and this region still points there.
@@ -1224,6 +1227,7 @@ namespace Halcyon.Region.Framework.Scenes
                     currentParcelUUID = UUID.Zero;
                     m_requestedSitTargetID = 0;
                     m_requestedSitTargetUUID = UUID.Zero;
+                    ClearSeatMark();   // the ride went on with the vehicle: nothing of it stays on the child
 
                     if (viewer != null)
                     {

@@ -695,6 +695,9 @@ namespace Halcyon.Phlox.Glue
 				Shim_llTeleportAgent,  //632
 				Shim_llTeleportAgentGlobalCoords,  //633
 				Shim_llReplaceEnvironment,  //634
+				Shim_llSetLinkSitFlags,  //635
+				Shim_llGetLinkSitFlags,  //636
+				Shim_llSitOnLink,  //637
         };
 
         public void SetScriptEventFlags()
@@ -6607,6 +6610,33 @@ namespace Halcyon.Phlox.Glue
             Vector3 p0 = ConvToVector(self._interpreter.ScriptState.Operands.Pop());
 
             int ret = self._systemAPI.llReplaceEnvironment(p0, p1, p2, p3, p4);
+
+            self._interpreter.SafeOperandsPush(ConvToLSLType(ret));
+        }
+
+        static private void Shim_llSetLinkSitFlags(SyscallShim self)
+        {
+            int p1 = ConvToInt(self._interpreter.ScriptState.Operands.Pop());
+            int p0 = ConvToInt(self._interpreter.ScriptState.Operands.Pop());
+
+            self._systemAPI.llSetLinkSitFlags(p0, p1);
+        }
+
+        static private void Shim_llGetLinkSitFlags(SyscallShim self)
+        {
+            int p0 = ConvToInt(self._interpreter.ScriptState.Operands.Pop());
+
+            int ret = self._systemAPI.llGetLinkSitFlags(p0);
+
+            self._interpreter.SafeOperandsPush(ConvToLSLType(ret));
+        }
+
+        static private void Shim_llSitOnLink(SyscallShim self)
+        {
+            int p1 = ConvToInt(self._interpreter.ScriptState.Operands.Pop());
+            string p0 = ConvToString(self._interpreter.ScriptState.Operands.Pop());
+
+            int ret = self._systemAPI.llSitOnLink(p0, p1);
 
             self._interpreter.SafeOperandsPush(ConvToLSLType(ret));
         }

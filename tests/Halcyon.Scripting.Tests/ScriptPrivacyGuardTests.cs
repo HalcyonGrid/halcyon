@@ -79,6 +79,7 @@ namespace Halcyon.Scripting.Tests
             ("LSLSystemAPI.cs", "llGetAnimationList", "reads an avatar's animations"),
             ("LSLSystemAPI.cs", "llPushObject", "acts on an avatar by key: a hidden avatar is not there for the script"),
             ("LSLSystemAPI.cs", "llRequestPermissions", "asks an avatar by key: a hidden avatar is not there to be asked, and the answer is the one for an absent key"),
+            ("LSLSystemAPI.SitFlags.cs", "SitOnLinkAvatar", "the avatar of llSitOnLink: a hidden avatar is not there for the script, whatever it granted"),
             ("LSLSystemAPI.cs", "llGetRegionAgentCount", "counts what the asker may see"),
             ("LSLSystemAPI.cs", "llGetAgentInfo", "reads an avatar's state"),
             ("LSLSystemAPI.cs", "llGetAgentLanguage", "reads an avatar's language"),

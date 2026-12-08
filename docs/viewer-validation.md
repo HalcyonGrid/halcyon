@@ -1038,6 +1038,58 @@ Automated: `ScriptPrivacyReadsTests` (every read of the ADR's table for a hidden
 - [ ] **11. Across a border.** Two regions side by side, the closed parcel the strip of the first along the border. An ear in the second region, near the border; Test User on the strip says "hello". *Good:* the ear **does not hear it** (the sending region relays nothing from a closed parcel). Test Friend, outside the strip in the first region, says "hello": the ear hears it. In a **mixed window** (a region of 10.0.x next to a 10.1 region) say what a script on the 10.0.x side senses and hears.
 - [ ] **12. The land holder's authority.** Test User on the closed parcel; the parcel's owner (Test Friend, with a script) uses `llEjectFromLand`, `llAddToLandBanList` or `llTeleportAgentHome` on Test User. *Good:* **each works as before** (a closed parcel does not shelter anyone from its own owner's ban).
 
+### Brief 123 item B7: sit flags and scripted sitting (10.1)
+
+Automated: `LslSitFlagsTests` (the three functions, the constants, the checks of `llSitOnLink` in their order, the permission), `SitFlagsRegionTests` (what the region does for each flag, with a real avatar), `SitFlagsCrossingTests`, `SitFlagsStorageTests` and `SitFlagsStoreTests` (no real viewer). What only a real viewer shows, **with the owner's daily viewer**: the words of the permission question for the bit `HAL_PERMISSION_FORCE_SIT` (0x20000), that a seat a script puts you on looks as any sit does (the camera, no walk to it), and that a refused stand and a refused sit leave the viewer in a sound state.
+
+As Test User, make a cube, name it **Sit test**, put this script in it, and keep Test Friend logged in beside you:
+
+```lsl
+key gAvatar;
+
+default
+{
+    state_entry()
+    {
+        llSitTarget(<0.0, 0.0, 0.5>, ZERO_ROTATION);
+        llListen(5, "", llGetOwner(), "");
+        llOwnerSay("touch: ask the toucher. on /5: sit, hold, free, only, anyone, unsit, flags");
+    }
+
+    touch_start(integer n)
+    {
+        gAvatar = llDetectedKey(0);
+        llRequestPermissions(gAvatar, HAL_PERMISSION_FORCE_SIT);
+    }
+
+    run_time_permissions(integer p)
+    {
+        llOwnerSay("run_time_permissions " + (string)p);
+    }
+
+    listen(integer c, string name, key id, string m)
+    {
+        if (m == "sit") llOwnerSay("llSitOnLink: " + (string)llSitOnLink(gAvatar, LINK_THIS));
+        else if (m == "hold") llSetLinkSitFlags(LINK_THIS, 0);
+        else if (m == "free") llSetLinkSitFlags(LINK_THIS, SIT_FLAG_ALLOW_UNSIT);
+        else if (m == "only") llSetLinkSitFlags(LINK_THIS, SIT_FLAG_ALLOW_UNSIT | SIT_FLAG_SCRIPTED_ONLY);
+        else if (m == "anyone") llSetLinkSitFlags(LINK_THIS, SIT_FLAG_ALLOW_UNSIT);
+        else if (m == "unsit") llUnSit(gAvatar);
+        else if (m == "flags") llOwnerSay("flags " + (string)llGetLinkSitFlags(LINK_THIS));
+    }
+}
+```
+
+- [ ] **The question.** Touch the cube as Test User. *Good:* Firestorm shows its own permission question from **Sit test**, and the line for the new bit reads "Force your avatar to sit" (write down the exact words if they differ); the script has not said anything yet. Press **Allow**: *Good:* `run_time_permissions 131072`.
+- [ ] **The script seats you, with no walk.** Say `/5 sit`. *Good:* `llSitOnLink: 1`, and your avatar is on the cube at once (no walk to it, no click needed), with the normal sit animation and camera, and Test Friend sees you sit.
+- [ ] **A stand that is allowed.** Press the stand key or Stand Up (with `/5 free` the default). *Good:* you stand. Say `/5 sit` again to sit.
+- [ ] **A stand that is refused.** Say `/5 hold`, then press the stand key or the Stand Up button. *Good:* you stay seated; the viewer shows one alert, "This seat holds you until its object lets you go. You can still teleport."; pressing again shows nothing more; the viewer shows no error and you can still turn the camera and chat. Rez any other cube and right-click it > Sit Here: you stay put (the same alert is not repeated).
+- [ ] **Freed by the script, a teleport and the flag.** Say `/5 free`: *Good:* the next stand key works at once without sitting again. Say `/5 hold`, `/5 sit`, then `/5 unsit`: you stand. `/5 sit` once more and teleport to the other region from the map: you are not held (teleport back to the cube's region before the next steps).
+- [ ] **Someone else's permission.** Say `/5 free` so that nobody is held. Have Test Friend touch the cube and press **Allow**, then say `/5 sit`. *Good:* Test Friend is seated and you are not moved. Have Test Friend stand, touch the cube again and press **Deny**, then say `/5 sit`. *Good:* `llSitOnLink: -2` and one debug line names `HAL_PERMISSION_FORCE_SIT` (the second answer replaced the first). Have Test Friend touch once more and press **Allow**: the next steps need the permission, and the script seats whoever touched last.
+- [ ] **A manual sit on a scripted-only seat.** Have everyone stand (Test Friend too), say `/5 only`, then right-click the cube > Sit Here as Test Friend. *Good:* Test Friend stays where they are and the viewer shows "Only a script can seat you on this object."; `/5 sit` seats Test Friend, who granted the permission and touched last. Have Test Friend stand, say `/5 anyone`, and Test Friend can sit by clicking.
+- [ ] **A crossing keeps the hold.** Have everyone stand. Link the cube to a vehicle that Test Friend drives from the vehicle's own seat, so that the cube's seat is the free one. Say `/5 hold`, then touch the cube as Test User and press **Allow** (the script seats whoever touched last, and Test Friend was the last to touch), and say `/5 sit`: Test User is seated on the cube. Have Test Friend drive across the border of the test world's regions. *Good:* Test User stays seated across the border and the stand key is refused in the region entered with the same alert, as before the border.
+- [ ] **A restart keeps the flags.** Bring the vehicle back, have everyone stand and unlink the cube (Edit > Unlink). Say `/5 only`, take a copy of the cube into your inventory and rez it again (or restart the region): `/5 flags` says `7` on the cube (the sit target bit, allow unsit and scripted only).
+
 ### Brief 31: TLS in front of the grid (ADR 0030)
 
 Automated: `TlsViewerTests` (the pinned Caddy in `tls internal` mode in the layout of ADR 0030 decision 9, two host names and a route per region process; a headless viewer logs in over

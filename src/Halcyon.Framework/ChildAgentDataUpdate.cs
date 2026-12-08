@@ -322,7 +322,11 @@ namespace Halcyon.Framework
     public enum PresenceFlags
     {
         DebugCrossings = (1 << 0),
-        LimitNeighbors = (1 << 1)   // when set, neighbors range is only 1
+        LimitNeighbors = (1 << 1),  // when set, neighbors range is only 1
+
+        // The avatar was seated by llSitOnLink (ADR scripting/0008 point 9): a seat whose sit flags do not allow standing holds it against its own viewer's request. A region of 10.0.x tests bits 0 and
+        // 1 only and writes the field again from zero, so it ignores the mark and drops it when the avatar crosses on (ADR 0047 point 3: a new value of an existing field, every older reader checked).
+        SeatedByScript = (1 << 2)
     }
 
     public class AgentData : IAgentData

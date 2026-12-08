@@ -410,6 +410,25 @@ namespace Halcyon.Phlox.Compiler
             { "PRIM_ALLOW_UNSIT", new ConstantSymbol("PRIM_ALLOW_UNSIT", SymbolTable.INT, "39")},
             { "PRIM_SCRIPTED_SIT_ONLY", new ConstantSymbol("PRIM_SCRIPTED_SIT_ONLY", SymbolTable.INT, "40")},
             { "PRIM_SIT_TARGET", new ConstantSymbol("PRIM_SIT_TARGET", SymbolTable.INT, "41")},
+
+            // Sit flags and scripted sitting (brief 123 item B7, batch S2-3, ADR scripting/0008 point 1): Second Life's names and values, and the two hal names of the permission and its refusal.
+            // The experience codes SIT_NOT_EXPERIENCE (-1) and SIT_NO_EXPERIENCE_PERMISSION (-2) stay Delayed with experiences: no call answers -1, and -2 is HAL_SIT_NO_PERMISSION.
+            {"PRIM_SIT_FLAGS", new ConstantSymbol("PRIM_SIT_FLAGS", SymbolTable.INT, "50")},
+            {"SIT_FLAG_SIT_TARGET", new ConstantSymbol("SIT_FLAG_SIT_TARGET", SymbolTable.INT, "1")},
+            {"SIT_FLAG_ALLOW_UNSIT", new ConstantSymbol("SIT_FLAG_ALLOW_UNSIT", SymbolTable.INT, "2")},
+            {"SIT_FLAG_SCRIPTED_ONLY", new ConstantSymbol("SIT_FLAG_SCRIPTED_ONLY", SymbolTable.INT, "4")},
+            {"SIT_FLAG_NO_COLLIDE", new ConstantSymbol("SIT_FLAG_NO_COLLIDE", SymbolTable.INT, "16")},
+            {"SIT_FLAG_NO_DAMAGE", new ConstantSymbol("SIT_FLAG_NO_DAMAGE", SymbolTable.INT, "32")},
+            {"SIT_OK", new ConstantSymbol("SIT_OK", SymbolTable.INT, "1")},
+            {"SIT_NO_SIT_TARGET", new ConstantSymbol("SIT_NO_SIT_TARGET", SymbolTable.INT, "-3")},
+            {"SIT_INVALID_AGENT", new ConstantSymbol("SIT_INVALID_AGENT", SymbolTable.INT, "-4")},
+            {"SIT_INVALID_LINK", new ConstantSymbol("SIT_INVALID_LINK", SymbolTable.INT, "-5")},
+            {"SIT_NO_ACCESS", new ConstantSymbol("SIT_NO_ACCESS", SymbolTable.INT, "-6")},
+            {"SIT_INVALID_OBJECT", new ConstantSymbol("SIT_INVALID_OBJECT", SymbolTable.INT, "-7")},
+            // The viewers' own "Force your avatar to sit" bit (0x20000), which Second Life uses inside experiences and gives no LSL name, and the answer of a call that lacks it (Second Life's code for "has not
+            // granted permission"). Defined under their hal names alone.
+            {"HAL_PERMISSION_FORCE_SIT", new ConstantSymbol("HAL_PERMISSION_FORCE_SIT", SymbolTable.INT, "131072")},
+            {"HAL_SIT_NO_PERMISSION", new ConstantSymbol("HAL_SIT_NO_PERMISSION", SymbolTable.INT, "-2")},
             // The collision sound of a prim: [ PRIM_COLLISION_SOUND, string sound, float volume ] (the sound and volume llCollisionSound sets), brief 105 batch S1-1.
             {"PRIM_COLLISION_SOUND", new ConstantSymbol("PRIM_COLLISION_SOUND", SymbolTable.INT, "53")},
             {"PRIM_CLICK_ACTION", new ConstantSymbol("PRIM_CLICK_ACTION", SymbolTable.INT, "43")},   // [PRIM_CLICK_ACTION, integer action] (brief 105 batch S1-2)

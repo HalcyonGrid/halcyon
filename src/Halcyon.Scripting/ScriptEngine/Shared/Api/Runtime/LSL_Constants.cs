@@ -86,6 +86,7 @@ namespace Halcyon.Scripting.Shared.ScriptBase
         public const int PERMISSION_OVERRIDE_ANIMATIONS = 32768;        // 0x8000
         public const int PERMISSION_RETURN_OBJECTS = 65536;             //0x10000
         public const int PERMISSION_PRIVILEGED_LAND_ACCESS = 524288;    // 0x80000: the parcel owner lets the script put the parcel up for sale
+        public const int HAL_PERMISSION_FORCE_SIT = 0x20000;           // the viewers' own "Force your avatar to sit": the avatar lets the script seat it (llSitOnLink, ADR scripting/0008)
         public const int HAL_PERMISSION_TRANSFER_OWNERSHIP = 0x40000000; // the object's owner lets the script give the object to anyone else (llTransferOwnership, ADR scripting/0006)
 
         public const int AGENT_FLYING = 1;
@@ -406,6 +407,19 @@ namespace Halcyon.Scripting.Shared.ScriptBase
         public const int PRIM_ALLOW_UNSIT = 39;
         public const int PRIM_SCRIPTED_SIT_ONLY = 40;
         public const int PRIM_SIT_TARGET = 41;
+        public const int PRIM_SIT_FLAGS = 50;
+        public const int SIT_FLAG_SIT_TARGET = 0x1;
+        public const int SIT_FLAG_ALLOW_UNSIT = 0x2;
+        public const int SIT_FLAG_SCRIPTED_ONLY = 0x4;
+        public const int SIT_FLAG_NO_COLLIDE = 0x10;
+        public const int SIT_FLAG_NO_DAMAGE = 0x20;
+        public const int SIT_OK = 1;
+        public const int SIT_NO_SIT_TARGET = -3;
+        public const int SIT_INVALID_AGENT = -4;
+        public const int SIT_INVALID_LINK = -5;
+        public const int SIT_NO_ACCESS = -6;
+        public const int SIT_INVALID_OBJECT = -7;
+        public const int HAL_SIT_NO_PERMISSION = -2;      // llSitOnLink: the avatar has not granted HAL_PERMISSION_FORCE_SIT (ADR scripting/0008)
         public const int PRIM_CLICK_ACTION = 43;
         public const int PRIM_COLLISION_SOUND = 53;
         public const int SOUND_PLAY = 0;

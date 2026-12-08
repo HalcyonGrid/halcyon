@@ -202,7 +202,7 @@ namespace Halcyon.Data.MySQL
                 "ParticleSystem, ClickAction, Material, " +
                 "CollisionSound, CollisionSoundVolume, " +
                 "LinkNumber, PassTouches, " +
-                "ServerWeight, StreamingCost, KeyframeAnimation, LinksetData, RezzerKey, StartString) VALUES ";
+                "ServerWeight, StreamingCost, KeyframeAnimation, ServerFlags, LinksetData, RezzerKey, StartString) VALUES ";
 
         internal const string PrimUpsertSuffix =
             " ON DUPLICATE KEY UPDATE " +
@@ -240,7 +240,7 @@ namespace Halcyon.Data.MySQL
                 "ParticleSystem=VALUES(ParticleSystem), ClickAction=VALUES(ClickAction), Material=VALUES(Material), " +
                 "CollisionSound=VALUES(CollisionSound), CollisionSoundVolume=VALUES(CollisionSoundVolume), " +
                 "LinkNumber=VALUES(LinkNumber), PassTouches=VALUES(PassTouches), " +
-                "ServerWeight=VALUES(ServerWeight), StreamingCost=VALUES(StreamingCost), KeyframeAnimation=VALUES(KeyframeAnimation), LinksetData=VALUES(LinksetData), " +
+                "ServerWeight=VALUES(ServerWeight), StreamingCost=VALUES(StreamingCost), KeyframeAnimation=VALUES(KeyframeAnimation), ServerFlags=VALUES(ServerFlags), LinksetData=VALUES(LinksetData), " +
                 "RezzerKey=VALUES(RezzerKey), StartString=VALUES(StartString)";
 
         public void BulkStoreObjects(IEnumerable<SceneObjectGroup> groups)
@@ -539,8 +539,9 @@ namespace Halcyon.Data.MySQL
             cmd.Parameters.AddValue("KeyframeAnimation" + numString, 
                 engine.MiscObjectSerializer.SerializeKeyframeAnimationToBytes(prim.KeyframeAnimation));
 
-            // Server-use flags (per-prim persistence storage). Currently just enabled TRUE/FALSE for sit target.
-            cmd.Parameters.AddValue("ServerFlags" + numString, prim.ServerFlags);
+            // Server-use flags (per-prim persistence storage): the sit flags (handoff brief 123 item B7, ADR scripting/0008 point 8) and any bit a later minor defines. The sit target bits are not written, as before: they are
+            // derived on load. The column is a signed int, so the number goes in as its bit pattern (a high bit is not out of range) and comes back the same way.
+            cmd.Parameters.AddValue("ServerFlags" + numString, unchecked((int)prim.ServerFlagsForTheDatabase));
 
             // The linkset's key-value store, on the root's row only (null on every other row).
             cmd.Parameters.AddValue(LinksetDataColumn.Name + numString, linksetData);
@@ -612,7 +613,7 @@ namespace Halcyon.Data.MySQL
                              "?ColorB, ?ColorA, ?ParticleSystem, " +
                              "?ClickAction, ?Material, ?CollisionSound, " +
                              "?CollisionSoundVolume, ?LinkNumber, ?PassTouches, " +
-                             "?ServerWeight, ?StreamingCost, ?KeyframeAnimation, ?LinksetData, ?RezzerKey, ?StartString)";
+                             "?ServerWeight, ?StreamingCost, ?KeyframeAnimation, ?ServerFlags, ?LinksetData, ?RezzerKey, ?StartString)";
 
             const int SZ_PAD = 250;
             StringBuilder values = new StringBuilder(VALUES_INIT, VALUES_INIT.Length + SZ_PAD);
@@ -1794,7 +1795,7 @@ namespace Halcyon.Data.MySQL
                 );
 
             // We need ServerFlags first, in order to set all the SitTarget data.
-            prim.ServerFlags = Convert.ToUInt32(row["ServerFlags"]);
+            prim.ServerFlags = unchecked((uint)Convert.ToInt32(row["ServerFlags"]));
 
             Vector3 sitTargetPos = new Vector3(
                 Convert.ToSingle(row["SitTargetOffsetX"]),

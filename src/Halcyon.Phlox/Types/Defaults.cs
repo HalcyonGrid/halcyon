@@ -4453,6 +4453,27 @@ namespace Halcyon.Phlox.Types
                 ParamNames = new string[] {"position", "environment", "track_no", "day_length", "day_offset"},
                 TableIndex = 634
             }},
+            {"llSetLinkSitFlags", new FunctionSig {
+                FunctionName =  "llSetLinkSitFlags",
+                ReturnType = VarType.Void,
+                ParamTypes = new VarType[] {VarType.Integer, VarType.Integer},
+                ParamNames = new string[] {"link", "flags"},
+                TableIndex = 635
+            }},
+            {"llGetLinkSitFlags", new FunctionSig {
+                FunctionName =  "llGetLinkSitFlags",
+                ReturnType = VarType.Integer,
+                ParamTypes = new VarType[] {VarType.Integer},
+                ParamNames = new string[] {"link"},
+                TableIndex = 636
+            }},
+            {"llSitOnLink", new FunctionSig {
+                FunctionName =  "llSitOnLink",
+                ReturnType = VarType.Integer,
+                ParamTypes = new VarType[] {VarType.Key, VarType.Integer},
+                ParamNames = new string[] {"agent_id", "link"},
+                TableIndex = 637
+            }},
      };
 	}
 }

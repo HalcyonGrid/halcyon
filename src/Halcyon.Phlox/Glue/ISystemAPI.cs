@@ -659,5 +659,8 @@ namespace Halcyon.Phlox.Glue
         void llTeleportAgent(string agent, string landmark, Vector3 position, Vector3 look_at);
         void llTeleportAgentGlobalCoords(string agent, Vector3 global_coordinates, Vector3 region_coordinates, Vector3 look_at);
         int llReplaceEnvironment(Vector3 position, string environment, int track_no, int day_length, int day_offset);
+        void llSetLinkSitFlags(int link, int flags);
+        int llGetLinkSitFlags(int link);
+        int llSitOnLink(string agent_id, int link);
     }
 }

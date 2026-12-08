@@ -1578,6 +1578,12 @@ namespace Halcyon.Region.Framework.Scenes
 
                     m_requestedSitTargetUUID = part.UUID;
                     m_requestedSitTargetID = part.LocalId;
+                    if (m_arrivingSeatedByScript)
+                    {
+                        m_seatedByScript = true;   // the mark came with the avatar (ADR scripting/0008 point 9)
+                        m_seatHoldTold = false;
+                        m_arrivingSeatedByScript = false;
+                    }
 
                     if (m_avatarMovesWithPart)
                     {
@@ -1654,6 +1660,7 @@ namespace Halcyon.Region.Framework.Scenes
             RemoveFromPhysicalScene();
             m_requestedSitTargetID = 0;
             m_requestedSitTargetUUID = UUID.Zero;
+            ClearSeatMark();
             lock (m_posInfo)
             {
                 Vector3 restorePos = m_posInfo.Parent == null ? AbsolutePosition : m_posInfo.m_parentPos;
@@ -2132,7 +2139,7 @@ namespace Halcyon.Region.Framework.Scenes
                     UpdateForDrawDistanceChange().FireAndForget(); // FireAndForget prevents exceptions from crashing the system and logs them. As opposed to awiting around for thi s to finish or never getting any of the exceptions.
             }
 
-            if ((flags & (uint) AgentManager.ControlFlags.AGENT_CONTROL_STAND_UP) != 0)
+            if ((flags & (uint) AgentManager.ControlFlags.AGENT_CONTROL_STAND_UP) != 0 && !SeatRefusesToLetGo())   // a seat that holds the avatar: a control flag the region does not act on
             {
                 StandUp(false, true);
                 bodyRotation = m_bodyRot;   // if standing, preserve the current rotation
@@ -2810,6 +2817,7 @@ namespace Halcyon.Region.Framework.Scenes
 
                     m_requestedSitTargetID = 0;
                     m_requestedSitTargetUUID = UUID.Zero;
+                    ClearSeatMark();
 
                     if (fromCrossing)
                     {
@@ -2904,45 +2912,32 @@ namespace Halcyon.Region.Framework.Scenes
             }
         }
 
-        private SceneObjectPart FindNextAvailableSitTarget(UUID targetID)
+        /// <summary>What a seating decided, for the sends that follow it outside the lock: the part sat on and what the viewer is told of it.</summary>
+        private sealed class SitSeating
         {
-            SceneObjectPart targetPart = m_scene.GetSceneObjectPart(targetID);
-            if (targetPart == null)
-                return null;
-
-            // If the primitive the player clicked on has a sit target and that sit target is not full, that sit target is used.
-            // If the primitive the player clicked on has no sit target, and one or more other linked objects have sit targets that are not full, the sit target of the object with the lowest link number will be used.
-
-            // Get our own copy of the part array, and sort into the order we want to test
-            var allParts = targetPart.ParentGroup.GetParts();
-            SceneObjectPart[] partArray = allParts.ToArray();
-
-            Array.Sort(partArray, delegate(SceneObjectPart p1, SceneObjectPart p2)
-                       {
-                           // we want the originally selected part first, then the rest in link order -- so make the selected part link num (-1)
-                           int linkNum1 = p1==targetPart ? -1 : p1.LinkNum;
-                           int linkNum2 = p2==targetPart ? -1 : p2.LinkNum;
-                           return linkNum1 - linkNum2;
-                       }
-                );
-
-            //look for prims with explicit sit targets that are available
-            foreach (SceneObjectPart part in partArray)
-            {
-                // Is a sit target available?
-                SitTargetInfo sitInfo = part.ParentGroup.SitTargetForPart(part.UUID);
-                if (sitInfo.IsActive && !sitInfo.HasSitter)
-                {
-                    //switch the target to this prim
-                    return part;
-                }
-            }
-
-            // no explicit sit target found - use original target
-            return targetPart;
+            public SceneObjectPart Part;
+            public UUID ParentID;
+            public Vector3 Position;
+            public Quaternion Rotation;
+            public Vector3 CameraAtOffset;
+            public Vector3 CameraEyeOffset;
+            public bool ForceMouselook;
         }
 
-        private void SendSitResponse(IClientAPI remoteClient, UUID targetID, Vector3 offset)
+        private void SendSitResponse(IClientAPI remoteClient, UUID targetID, Vector3 offset, bool byScript = false)
+        {
+            SitSeating seating = SeatOnTarget(remoteClient, targetID, byScript);
+            if (seating != null)
+                SendSeating(remoteClient, seating);
+        }
+
+        /// <summary>
+        /// The first half of a sit response, under the scene lock: the target's part is found, the avatar is put on it (the physics character removed, the position, the part's seated avatars) and <b>the seating's
+        /// mark is set</b>: seated by a script when <paramref name="byScript"/>, else not, and the seat has not yet told the avatar that it holds it. Null when no seat could be found (the avatar is told). A seating
+        /// of any other kind than a script's thus never carries the mark of an earlier one. Nothing is sent to a viewer here: <see cref="SendSeating"/> does that, and a caller that holds the lock for more than this
+        /// (<see cref="SitByScript"/>) sends after it lets go.
+        /// </summary>
+        private SitSeating SeatOnTarget(IClientAPI remoteClient, UUID targetID, bool byScript)
         {
             // The viewer requires parent ID, position and rotation to be relative to the root prim.
             // Internally, we will continue to track parentID, offset and m_bodyRot relative to the child prim.
@@ -2963,12 +2958,12 @@ namespace Halcyon.Region.Framework.Scenes
             SceneObjectPart part = null;
             lock (m_scene.SyncRoot)
             {
-                part = FindNextAvailableSitTarget(targetID);
+                part = FindNextAvailableSitTarget(targetID, byScript, out _);
                 if (part == null)
                 {
                     m_log.Error("[SCENE PRESENCE]: SendSitResponse could not find part " + targetID.ToString());
                     remoteClient.SendAgentAlertMessage("Could not sit - seat could not be found in region.", false);
-                    return;
+                    return null;
                 }
 
                 SitTargetInfo sitInfo = part.ParentGroup.SitTargetForPart(part.UUID);
@@ -3056,20 +3051,30 @@ namespace Halcyon.Region.Framework.Scenes
                 m_requestedSitTargetUUID = part.UUID;
                 m_requestedSitTargetID = part.LocalId;
 
-                // This calls HandleAgentSit twice, once from here, and the client calls
-                // HandleAgentSit itself after it gets to the location
-                // It doesn't get to the location until we've moved them there though
-                // which happens in HandleAgentSit :P
+                // The mark belongs to this seating and is set with it (ADR scripting/0008 point 5): a seating of the avatar's own request never holds what an earlier one marked.
+                m_seatedByScript = byScript;
+                m_seatHoldTold = false;
+
+                return new SitSeating { Part = part, ParentID = vParentID, Position = vPos, Rotation = vRot, CameraAtOffset = cameraAtOffset, CameraEyeOffset = cameraEyeOffset, ForceMouselook = forceMouselook };
             }
+        }
+
+        /// <summary>The second half of a sit response, outside the scene lock: the sit animation and the sends to the viewer and the other viewers.</summary>
+        private void SendSeating(IClientAPI remoteClient, SitSeating seating)
+        {
+            // This calls HandleAgentSit twice, once from here, and the client calls
+            // HandleAgentSit itself after it gets to the location
+            // It doesn't get to the location until we've moved them there though
+            // which happens in HandleAgentSit :P
 
             //we're sitting on a prim, so definitely not on the ground anymore
             //this should've been cleared by a previous sit request, but setting here is safe
             SetSittingGround(false);
 
             HandleAgentSit(remoteClient, UUID);
-            ControllingClient.SendSitResponse(vParentID, vPos, vRot, false, cameraAtOffset, cameraEyeOffset, forceMouselook);
+            ControllingClient.SendSitResponse(seating.ParentID, seating.Position, seating.Rotation, false, seating.CameraAtOffset, seating.CameraEyeOffset, seating.ForceMouselook);
             SceneView.SendFullUpdateToAllClients();
-            part.ParentGroup.ScheduleGroupForFullUpdate(PrimUpdateFlags.ForcedFullUpdate);//Tell all avatars about this object, as otherwise avatars will show up at <0,0,0> on the radar if they have not seen this object before (culling)
+            seating.Part.ParentGroup.ScheduleGroupForFullUpdate(PrimUpdateFlags.ForcedFullUpdate);//Tell all avatars about this object, as otherwise avatars will show up at <0,0,0> on the radar if they have not seen this object before (culling)
         }
 
         public void HandleAgentRequestSit(IClientAPI remoteClient, UUID agentID, UUID targetID, Vector3 offset)
@@ -3079,6 +3084,10 @@ namespace Halcyon.Region.Framework.Scenes
                 remoteClient.SendAgentAlertMessage("Cannot sit on an object in a different region.", false);
                 return;
             }
+
+            // A seat that holds this avatar, and an object whose free targets are all scripted-only, refuse a sit before the avatar is touched (ADR scripting/0008 point 5).
+            if (SitRequestRefused(targetID))
+                return;
 
             StandUp(false, true);
 
@@ -3114,6 +3123,9 @@ namespace Halcyon.Region.Framework.Scenes
         {
 //            m_log.InfoFormat("[SCENE PRESENCE]: HandleAgentRequestSit agent {0} at {1} requesing sit at {2} ", agentID.ToString(), m_pos.ToString(), offset.ToString());
 //            m_movementflag = 0;
+
+            if (SitRequestRefused(targetID))
+                return;
 
             StandUp(false, true);
 
@@ -5052,6 +5064,8 @@ namespace Halcyon.Region.Framework.Scenes
                 cAgent.PresenceFlags |= (ulong)PresenceFlags.LimitNeighbors;
             if (ControllingClient.DebugCrossings)
                 cAgent.PresenceFlags |= (ulong)PresenceFlags.DebugCrossings;
+            if (m_seatedByScript && cAgent.SatOnPrim != UUID.Zero)
+                cAgent.PresenceFlags |= (ulong)PresenceFlags.SeatedByScript;   // optional: a region of 10.0.x ignores the bit (ADR scripting/0008 point 9)
             if (m_scene.Permissions.IsGod(cAgent.AgentID))
                 cAgent.GodLevel = (byte)m_godlevel;
             else 
@@ -5142,12 +5156,16 @@ namespace Halcyon.Region.Framework.Scenes
 
             lock(m_posInfo)
             {
+                // The update is the word on this avatar's seating: a mark left from an earlier ride (a hold that was cancelled or passed on) is not part of it, whichever branch follows.
+                ClearSeatMark();
+
                 // Now handle position info first, and other quick fields inside the lock
                 if (satOnPart != null)
                 {
                     m_requestedSitTargetID = satOnPart.LocalId;
                     m_requestedSitTargetUUID = cAgent.SatOnPrim;
                     m_requestedSitTargetOffset = cAgent.SatOnPrimOffset;
+                    m_arrivingSeatedByScript = (cAgent.PresenceFlags & (ulong)PresenceFlags.SeatedByScript) != 0;   // restored when the avatar is seated again (ContinueSitAsRootAgent)
 
                     if (cAgent.Anims == null || cAgent.Anims.Length == 0)
                     {
@@ -5161,6 +5179,7 @@ namespace Halcyon.Region.Framework.Scenes
                     cAgent.SatOnGroup = UUID.Zero;
                     m_requestedSitTargetID = 0;
                     m_requestedSitTargetUUID = UUID.Zero;
+                    m_arrivingSeatedByScript = false;
                     m_posInfo.Set(cAgent.Position, null, Vector3.Zero);
                 }
 
@@ -6042,7 +6061,8 @@ namespace Halcyon.Region.Framework.Scenes
                 }
             }
 
-            StandUp(false, true); // SL stands up the user on a forced controls release
+            if (!SeatRefusesToLetGo())   // the controls above are released either way; a seat that holds the avatar keeps it (ADR scripting/0008 point 5)
+                StandUp(false, true); // SL stands up the user on a forced controls release
 
             if (!found) // fail-safe... do *something* when this is called.
                 ControllingClient.SendTakeControls2(-1, false, false, -1, false, true);

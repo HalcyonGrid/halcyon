@@ -154,7 +154,15 @@ namespace Halcyon.Region.Framework.Scenes
         // or the one above, or existing content will break.
         // If this bit is NOT set, ignore SitTargetActive
         // and use the legacy pos/rot != zero test.
-        SitTargetStateSaved = 2
+        SitTargetStateSaved = 2,
+
+        // The sit flags of the prim's sit target (ADR scripting/0008 point 8): each is Second Life's flag shifted left by eight, so that SIT_FLAG_SCRIPTED_ONLY (0x4) is 0x400.
+        // SitDenyUnsit is the INVERSE of SIT_FLAG_ALLOW_UNSIT (0x2), so that the clear bit of every existing prim means "standing is allowed". A region of 10.0.x does not
+        // define these bits and keeps them: the whole number is stored in the prims table, the Thoosa part snapshot and the object XML.
+        SitDenyUnsit = 0x200,
+        SitScriptedOnly = 0x400,
+        SitNoCollide = 0x1000,
+        SitNoDamage = 0x2000
     }
     #endregion Enumerations
 
@@ -1566,6 +1574,64 @@ namespace Halcyon.Region.Framework.Scenes
                 else
                     _serverFlags &= ~ServerPrimFlags.SitTargetActive;
             }
+        }
+
+        /// <summary>The sit flags LSL defines that a script can set: SIT_FLAG_ALLOW_UNSIT (0x2), SIT_FLAG_SCRIPTED_ONLY (0x4), SIT_FLAG_NO_COLLIDE (0x10) and SIT_FLAG_NO_DAMAGE (0x20). SIT_FLAG_SIT_TARGET (0x1) is read-only.</summary>
+        public const int SitFlagsSettable = 0x2 | 0x4 | 0x10 | 0x20;
+
+        private const ServerPrimFlags SitFlagBits = ServerPrimFlags.SitDenyUnsit | ServerPrimFlags.SitScriptedOnly | ServerPrimFlags.SitNoCollide | ServerPrimFlags.SitNoDamage;
+
+        /// <summary>
+        /// What the region database's <c>prims.ServerFlags</c> column holds for this prim: every bit but the two sit target bits. The four sit flag bits are stored, and so is a bit that a later 10.x minor
+        /// defines and this build does not know (it is read from the row with the others and written back, as Thoosa and the object XML keep it). The two sit target bits are not stored there, as before: the
+        /// target's own columns say whether it is active, <see cref="PrepSitTargetFromStorage"/> derives the bits again on load, and a 10.0.x region would otherwise read them and revive a target that was removed.
+        /// </summary>
+        internal uint ServerFlagsForTheDatabase
+        {
+            get { return ServerFlags & ~(uint)(ServerPrimFlags.SitTargetActive | ServerPrimFlags.SitTargetStateSaved); }
+        }
+
+        /// <summary>
+        /// The prim's sit flags as LSL reads them, without SIT_FLAG_SIT_TARGET (0x1): the flags are kept whether or not the prim has a sit target, and apply when it has one (ADR scripting/0008). A prim with
+        /// none of the new bits set (every existing prim) allows standing: SIT_FLAG_ALLOW_UNSIT is the inverse of its stored bit.
+        /// </summary>
+        public int SitFlags
+        {
+            get
+            {
+                ServerPrimFlags bits = _serverFlags;
+                int flags = (int)(((uint)bits & (uint)(ServerPrimFlags.SitScriptedOnly | ServerPrimFlags.SitNoCollide | ServerPrimFlags.SitNoDamage)) >> 8);
+                if ((bits & ServerPrimFlags.SitDenyUnsit) == 0)
+                    flags |= 0x2;
+                return flags;
+            }
+        }
+
+        /// <summary>Replaces the sit flags. The sit target bit and every bit Second Life has not defined are ignored and never stored (forgiving input: a later flag starts clear on every prim).</summary>
+        public void SetSitFlags(int flags)
+        {
+            ServerPrimFlags bits = _serverFlags & ~SitFlagBits;
+            if ((flags & 0x2) == 0)
+                bits |= ServerPrimFlags.SitDenyUnsit;
+            bits |= (ServerPrimFlags)(((uint)(flags & (0x4 | 0x10 | 0x20))) << 8);
+            if (bits == _serverFlags)
+                return;
+
+            _serverFlags = bits;
+            if (ParentGroup != null)
+                ParentGroup.HasGroupChanged = true;
+        }
+
+        /// <summary>SIT_FLAG_SCRIPTED_ONLY: a viewer's sit and a bot's sit may not use this prim's sit target.</summary>
+        public bool SitScriptedOnly
+        {
+            get { return (_serverFlags & ServerPrimFlags.SitScriptedOnly) != 0; }
+        }
+
+        /// <summary>The inverse of SIT_FLAG_ALLOW_UNSIT: an avatar seated by a script on this prim's sit target cannot stand by its own viewer's request.</summary>
+        public bool SitDenyUnsit
+        {
+            get { return (_serverFlags & ServerPrimFlags.SitDenyUnsit) != 0; }
         }
 
         #endregion
