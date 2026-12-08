@@ -31,14 +31,15 @@ the table, so a region built later never moves another's port).
 | 0a | Map Lab Crashed | 1022,1001 | block | the edge kit and the plants, not the scene. **Crashed:** the same step kills it (SIGKILL) |
 | 07 | Map Lab Parcels | 1020,1010 | isolated | the shared scene, the plants (and four on the lines where the parcels split the region), the default region environment; the parcels of its land file, the switch on |
 | 08 | Map Lab Parcels Locked | 1030,1010 | isolated | the same scene and plants, under region 05's fog; the same parcels, the switch off |
+| 0c | Map Lab Motion | 1040,1010 | isolated | plain ground with one hill, and **everything on it moves all the time**: six bots, four vehicles with no driver and eight physical prims, at altitudes from the ground to 200 m; one control pauses them ([Motion](#motion-region-lab-0c)). No scene, no edge kit, no plants |
 
-No lab region is within one cell of A (1000,1000) or B (1001,1000), diagonals included. Five (01, 02, 03, 07, 08) are within one cell of no other lab
+No lab region is within one cell of A (1000,1000) or B (1001,1000), diagonals included. Six (01, 02, 03, 07, 08, 0c) are within one cell of no other lab
 region. The other six are **the block**: the cells x 1020 to 1022 and y 1000 and 1001. A 3 by 2 block cannot have every cell within one cell of every
 other (its two ends are two cells apart); in it every region has a neighbour east or west, one north or south and one diagonally, and the middle
 cells (05 and 0b) meet the others at two **four-way corners** (at the global points x 1021, y 1001 and x 1022, y 1001, in cell coordinates).
 The table in `tools/Halcyon.SeedBuilder/LabRegions.cs` holds both properties, and `MapLabTests` computes them.
 
-09 and 0a start, seed and become ready like the rest, and are taken down by a step after the readiness wait: [Offline and crashed](#offline-and-crashed-region-lab-09-and-region-lab-0a).
+All twelve are built. 09 and 0a start, seed and become ready like the rest, and are taken down by a step after the readiness wait: [Offline and crashed](#offline-and-crashed-region-lab-09-and-region-lab-0a).
 
 ## Finding an object in a database
 
@@ -212,6 +213,53 @@ after the archive, once (marker `seed/<region UUID>.land.done`), to a region who
   The switch is left as it is.
 - Plants stand centred on the lines x = 128 and y = 128 of 07 and 08, each between two parcels that differ in their environments.
 
+## Motion: `region-lab-0c`
+
+`Map Lab Motion` (cell 1040,1010, HTTP and UDP 9013, admin API 9715) exists to give the region's [map change notices](../../../docs/map-change-notices.md) something that is moving all the time. The ground is plain: 24 m
+with a swell of 1.5 m and one hill (12 m high, centred at 190,60, no steeper than 19 degrees), above the 20 m water everywhere. Nothing else is in it but what moves and the two objects that run it. Every
+course changes altitude, every waypoint of every course is at least 10 m inside the region's edges, and the highest is exactly 200 m. Every course is a notecard in the object, written by the builder from the
+same table the manifest is written from (`LabMotion`), so the script, the archive and the manifest cannot disagree. Each object's name is unique in the region; the manifest lists them under the features
+`motion/bots`, `motion/vehicle`, `motion/physical-prim` and `motion/control`, with each one's kind, speed, lowest and highest altitude and course.
+
+**What moves.** Each object knows its home (the first waypoint of its course) and its course. If it is lost (stuck, far from its course, below the ground, out of the margin) its script puts it at its home and it starts
+again: for a physical object that is physics off, the move, physics on, because a free physical root does not move by `llSetRegionPos`. Timers are 0.25 s (the bots' 2 s), none faster than 0.1 s.
+
+| Object | Kind | Course | Altitude |
+| --- | --- | --- | --- |
+| Motion bots (spawner) | six bots, `Motion Walker1`, `Walker2`, `Flier1` to `Flier4`, made with `botCreateBot` | the two walkers go over the hill (a line over its top and back, a wide loop across its flank); the four fliers (`BOT_TRAVELMODE_FLY`, `BOT_MOVEMENT_FLAG_FOLLOW_INDEFINITELY`) loop at 40 to 200 m | ground and 40 to 200 m |
+| Motion vehicle 1 airplane | `VEHICLE_TYPE_AIRPLANE`, 14 m/s | an ellipse 190 m by 140 m round the middle of the region | 60 to 200 m |
+| Motion vehicle 2 balloon | `VEHICLE_TYPE_BALLOON`, 5 m/s, the hover height steps to each waypoint's altitude | an ellipse 60 m by 50 m in the middle | 40 to 200 m |
+| Motion vehicle 3 car | `VEHICLE_TYPE_CAR`, 8 m/s | a loop of ten places on the ground over the hill | the ground, 25 to 35 m |
+| Motion vehicle 4 hovercraft | `VEHICLE_TYPE_BOAT` made to hover over the terrain, 7 m/s | an ellipse in the east | 40 to 120 m (its hover height over the ground is the altitude less the ground under it) |
+| Motion prim 1 sphere, 2 cube, 3 torus | `llMoveToTarget`, 5 to 9 m/s | loops of 6 to 8 places in the west, east and north-west | 40 to 170, 70 to 200 and 45 to 110 m |
+| Motion prim 4 hover cylinder, 5 hover ball | `llSetHoverHeight` and a push | loops in the north and north-east | 50 to 170 and 35 to 120 m |
+| Motion prim 6 force box | forces only, free to tumble | a small loop in the west | 60 to 160 m |
+| Motion prim 7 drop sphere, 8 drop box | lifted by `llMoveToTarget` to a high waypoint, let go (buoyancy 0) and left to fall to the ground, six seconds of rest, lifted again | three high waypoints each | 170 to 200 m and 110 to 150 m, down to the ground |
+
+The eight prims are four shapes (sphere, box, torus, cylinder) in eight different sizes. Settings that an owner may change are in each object's **description**, `kind speed lowest highest` (for example
+`airplane 14.0 60.0 200.0`): the altitudes clamp the course, so lowering the highest one flattens it with no edit of the notecard.
+
+**Pause and resume.** Touch the **Motion control** post (20,20 on the south-west corner) for a dialog, or say on channel 7120 (as the owner): `pause`, `resume`, `home` (every object goes home and starts again) or
+`report` (every object says where it is and what it does, and the post counts the kinds). It speaks to every moving object by region say (channel -71200) and they answer on -71201; an object that restarts asks
+there how things stand, so a script reset in a paused region comes back paused. Only the owner is obeyed. A paused bot stands (a flying one hovers), a paused vehicle brakes and holds its height, a paused prim holds its place.
+
+**The bots** are made by the **Motion bots** box (20,26), which reads the `bots` notecard. No outfit is named, so each bot wears **the owner's present appearance**, or the owner's stored appearance when the
+owner is not in the region. If the owner account has **no stored appearance** (it has never logged in), `botCreateBot` is refused and returns the null key: the reason goes to the owner as a script error, the
+box says so in its hover text, and it tries again every 30 s. It never makes a duplicate: every two seconds it asks the region which of its owner's bots exist (`botGetAllMyBotsInRegion`, by name), makes one
+missing bot, and gives each bot its course; bots do not survive a region restart and it makes them again. The bots' names are distinct (a bot name is a first and a last name with no whitespace and not a registered user's).
+
+**What it exercises, and what it does not.** The notices of `docs/map-change-notices.md` are sent for a prim the map draws, and the map draws **a prim that is not physical**
+(`Scene.MarkMapTileTainted`: not physical, not temporary, not an attachment, more than a metre in every direction). So **a physical prim that is moving sends no `Prim` notice**; what moving physical objects exercise
+is the region's store (a moved object is stored on the region's own schedule) and what a region does while a great deal moves and the map service is told nothing about it. The `Prim` notices this region is expected to send come from the moments an object is
+not physical, chiefly the homing step above (physics off, then a move: a position edit of a non-physical prim); that is expected from the code and was not measured. **The bots are avatars, and the notices do not
+cover avatars.** An object qualifies only if it is more than a metre in every direction: the sphere, cube, cylinder, ball, force box, the two drops and the balloon are; the torus, the airplane, the car and the
+hovercraft are thinner than a metre and never do. If a steady stream of `Prim` notices is wanted, it takes non-physical movers, which this region does not have.
+
+**Nothing is physical in the archive**, so nothing falls before its script runs; the script makes it physical (buoyancy 1 first). A vehicle's motors act with no avatar on it (a vehicle is simulated whenever it is
+a free physical prim with a vehicle type: the physics tests `AVehicleLinearMotorMovesItInTheMotorsDirection` and `AVehicleHoverHoldsItsHeight` run with none).
+
+**Hand proof** (needs a viewer; the dynamics are not tested by a machine): see [what to look at](#hand-proof-what-the-owner-or-controller-must-do), item 6.
+
 ## Offline and crashed: `region-lab-09` and `region-lab-0a`
 
 The block's two eastern regions are *states*, not content: both are seeded like the rest (the edge kit and the plants, the terrain; no scene) and then a step takes them down, so that their live
@@ -316,6 +364,10 @@ says otherwise) and look at each item. Cells are `x,y` grid cells; the map (worl
    look at the neighbours' objects across the seam from the other side; then `mise run grid:lab:offline` puts them back.
 5. **The hand checks of the world** (Night, Fog, Dusk and Edge look different where they meet; the lamps and the projectors at night in 04; the parcels of 07, the fog alone in 08, 06's red water).
    The README's "What has run, and what has not" says which were done.
+
+6. **The motion region** (1040,1010): log in and teleport there. Look for six avatars (two on the ground over the hill, four in the air), a plane on a wide circle, a balloon that rises and falls over the
+   middle, a car on the hill, a hovercraft, eight prims, and the sphere or the box that rises to 200 m and falls. Say `/7120 report` and read the list; say `/7120 pause` and see everything stop and
+   `/7120 resume` to see it go on. Note what gets lost (the list says how often each went home), what flips or sticks, and whether the bots were made (an owner account that has never logged in gets none).
 
 Write what was seen, with the date and the viewer's version, under "What has run, and what has not".
 

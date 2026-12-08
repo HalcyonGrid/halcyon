@@ -214,6 +214,15 @@ namespace Halcyon.SeedBuilder
             return AddItem(part, itemName, AssetType.Notecard, InventoryType.Notecard, assetId, permissions);
         }
 
+        /// <summary>A notecard of the given text (made by the builder, not read from the content directory) in the part's inventory.</summary>
+        public TaskInventoryItem AddNotecardText(SceneObjectPart part, string itemName, string text, uint permissions = Full)
+        {
+            byte[] card = Notecard(text);
+            UUID assetId = SeedIds.ForContent("notecard-text/" + itemName, card);
+            m_assets[assetId] = new SeedAsset(assetId, AssetType.Notecard, card);
+            return AddItem(part, itemName, AssetType.Notecard, InventoryType.Notecard, assetId, permissions);
+        }
+
         /// <summary>
         /// A small box in the part's inventory as an object item, with every permission: what a giver hands over. The object is stored in the asset's XML form, the one a region reads from an inventory
         /// object that is not in the binary form.

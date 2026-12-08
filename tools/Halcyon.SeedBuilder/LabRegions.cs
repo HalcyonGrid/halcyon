@@ -16,7 +16,7 @@ namespace Halcyon.SeedBuilder
     }
 
     /// <summary>One region of the map lab (handoff brief 107): the table row.</summary>
-    /// <param name="Number">The lab number, 1 to 0x0b (written as two hex digits).</param>
+    /// <param name="Number">The lab number, 1 to 0x0c (written as two hex digits).</param>
     /// <param name="Name">The region's name.</param>
     /// <param name="CellX">The grid cell, x.</param>
     /// <param name="CellY">The grid cell, y.</param>
@@ -45,7 +45,7 @@ namespace Halcyon.SeedBuilder
         /// <summary>The region process's admin API port: 9704 for lab 01 (the user server has 9701, the seed world's regions 9702 and 9703).</summary>
         public int AdminPort { get { return LabWorld.FirstAdminPort + OrderIndex; } }
 
-        // Lab 01 is index 0 ... lab 0b is 10: the order of the table below (by number), so that adding a region never moves another's port.
+        // Lab 01 is index 0 ... lab 0c is 11: the order of the table below (by number), so that adding a region never moves another's port.
         private int OrderIndex { get { return Number - 1; } }
 
         /// <summary>The lab's cell offset of this region from the cell (<paramref name="x"/>, <paramref name="y"/>), in cells.</summary>
@@ -94,7 +94,7 @@ namespace Halcyon.SeedBuilder
         public const string ManifestName = "maplab-manifest.json";
 
         /// <summary>
-        /// The eleven regions. 01 to 03, 07 and 08 are isolated; 04, 05, 06, 09, 0a and 0b are the block: the cells x 1020 to 1022 and y 1000 and 1001, every one adjacent to every other.
+        /// The twelve regions. 01 to 03, 07, 08 and 0c are isolated; 04, 05, 06, 09, 0a and 0b are the block: the cells x 1020 to 1022 and y 1000 and 1001, every one adjacent to every other.
         /// </summary>
         public static readonly IReadOnlyList<LabRegion> Regions = new[]
         {
@@ -110,9 +110,10 @@ namespace Halcyon.SeedBuilder
             new LabRegion(0x09, "Map Lab Offline", 1022, 1000, LabGroup.Block, "block: the edge kit and the terrain; to be stopped cleanly (stage 3)"),
             new LabRegion(0x0a, "Map Lab Crashed", 1022, 1001, LabGroup.Block, "block: the edge kit and the terrain; to be killed (stage 3)"),
             new LabRegion(0x0b, "Map Lab Edge", 1021, 1001, LabGroup.Block, "block: the shared scene under the default environment; the middle of the block"),
+            new LabRegion(0x0c, "Map Lab Motion", 1040, 1010, LabGroup.Isolated, "isolated: bots, vehicles and physical prims, all moving all the time, at altitudes from the ground to 200 m"),
         };
 
-        /// <summary>The regions this build writes archives for: all eleven.</summary>
+        /// <summary>The regions this build writes archives for: all twelve.</summary>
         public static IReadOnlyList<LabRegion> Built { get { return Regions; } }
 
         /// <summary>The block's regions.</summary>

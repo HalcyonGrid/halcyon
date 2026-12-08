@@ -122,7 +122,7 @@ namespace Halcyon.SeedBuilder.Tests
             foreach (string name in names)
                 Assert.That(s_night.Archive.Objects.SelectMany(g => g.GetParts()).Count(p => p.Name == name), Is.EqualTo(1), name);
 
-            foreach (int number in new[] { 1, 2, 3, 5, 6, 7, 8, 9, 0x0a, 0x0b })
+            foreach (int number in new[] { 1, 2, 3, 5, 6, 7, 8, 9, 0x0a, 0x0b, 0x0c })
                 Assert.That(LabBuild.Build(LabWorld.ByNumber(number), s_content).Records.Any(r => r.Feature.StartsWith("projectors", StringComparison.Ordinal)), Is.False, "region " + number);
         }
 

@@ -143,6 +143,8 @@ services:
       - "${HALCYON_BIND:-127.0.0.1}:9011:9011/udp"
       - "${HALCYON_BIND:-127.0.0.1}:9012:9012"
       - "${HALCYON_BIND:-127.0.0.1}:9012:9012/udp"
+      - "${HALCYON_BIND:-127.0.0.1}:9013:9013"
+      - "${HALCYON_BIND:-127.0.0.1}:9013:9013/udp"
       - "${HALCYON_BIND:-127.0.0.1}:9008:9008"
       - "${HALCYON_BIND:-127.0.0.1}:9008:9008/udp"
       - "${HALCYON_BIND:-127.0.0.1}:9009:9009"
@@ -179,6 +181,9 @@ services:
     <<: *inventory-regions
 
   region-lab-0b:
+    <<: *inventory-regions
+
+  region-lab-0c:
     <<: *inventory-regions
 
   region-lab-07:

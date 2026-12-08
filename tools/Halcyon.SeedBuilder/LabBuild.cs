@@ -27,7 +27,7 @@ namespace Halcyon.SeedBuilder
         public UUID[] TerrainTextures { get; init; }
     }
 
-    /// <summary>Builds the lab's regions (brief 107, stage 1: 01 to 06, 09, 0a and 0b).</summary>
+    /// <summary>Builds the lab's regions (brief 107, stage 1: 01 to 06, 09, 0a and 0b; the motion region 0c).</summary>
     public static class LabBuild
     {
         private static readonly Dictionary<int, float[,]> s_heights = new Dictionary<int, float[,]>();
@@ -91,6 +91,10 @@ namespace Halcyon.SeedBuilder
                     LabEdgeKit.Build(lab, HeightsOf);
                     LabPlants.BuildGrove(lab);
                     LabPlants.BuildEdges(lab);
+                    break;
+                case 0x0c:
+                    // The motion region: plain ground, and everything that moves (bots, vehicles, physical prims) with the control that stops it.
+                    LabMotion.Build(lab);
                     break;
                 default:
                     LabScene.Build(lab);

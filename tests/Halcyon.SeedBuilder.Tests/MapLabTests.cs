@@ -83,14 +83,14 @@ namespace Halcyon.SeedBuilder.Tests
         // ---- the table -----------------------------------------------------------------------------------
 
         [Test]
-        public void TheTableHasElevenRegionsAtTheCellsTheBriefGives()
+        public void TheTableHasTwelveRegionsAtTheCellsTheBriefGives()
         {
             (int number, string name, int x, int y)[] expected =
             {
                 (0x01, "Map Lab Terrain", 1010, 1000), (0x02, "Map Lab Shapes", 1010, 1010), (0x03, null, 1010, 1020), (0x04, "Map Lab Night", 1020, 1000), (0x05, "Map Lab Fog", 1021, 1000), (0x06, "Map Lab Dusk", 1020, 1001),
-                (0x07, "Map Lab Parcels", 1020, 1010), (0x08, "Map Lab Parcels Locked", 1030, 1010), (0x09, "Map Lab Offline", 1022, 1000), (0x0a, "Map Lab Crashed", 1022, 1001), (0x0b, "Map Lab Edge", 1021, 1001),
+                (0x07, "Map Lab Parcels", 1020, 1010), (0x08, "Map Lab Parcels Locked", 1030, 1010), (0x09, "Map Lab Offline", 1022, 1000), (0x0a, "Map Lab Crashed", 1022, 1001), (0x0b, "Map Lab Edge", 1021, 1001), (0x0c, "Map Lab Motion", 1040, 1010),
             };
-            Assert.That(LabWorld.Regions, Has.Count.EqualTo(11));
+            Assert.That(LabWorld.Regions, Has.Count.EqualTo(12));
             foreach ((int number, string name, int x, int y) in expected)
             {
                 LabRegion region = LabWorld.ByNumber(number);
@@ -108,12 +108,12 @@ namespace Halcyon.SeedBuilder.Tests
         }
 
         [Test]
-        public void FiveRegionsAreIsolatedAndSixFormTheBlockOfAdjacentCells()
+        public void SixRegionsAreIsolatedAndSixFormTheBlockOfAdjacentCells()
         {
             // Computed from the table: the isolated ones have no lab region within one cell; the block's six are a 3 by 2 block, every region of which has a neighbour east or west, one north or south and one diagonally (a 3 by 2 block
             // cannot have every region within one cell of every other: the two ends are two cells apart).
             LabRegion[] isolated = LabWorld.Regions.Where(r => r.Group == LabGroup.Isolated).ToArray();
-            Assert.That(isolated.Select(r => r.Number), Is.EquivalentTo(new[] { 1, 2, 3, 7, 8 }));
+            Assert.That(isolated.Select(r => r.Number), Is.EquivalentTo(new[] { 1, 2, 3, 7, 8, 0x0c }));
             foreach (LabRegion region in isolated)
                 Assert.That(LabWorld.Surrounding(region), Is.Empty, region.Name + " has a lab region within one cell");
 
@@ -140,6 +140,8 @@ namespace Halcyon.SeedBuilder.Tests
         {
             Assert.That(LabWorld.Regions.Select(r => r.Id.ToString()), Is.Unique);
             Assert.That(LabWorld.ByNumber(0x0b).Id.ToString(), Is.EqualTo("5d8a2c10-0000-4000-8000-0000000c000b"));
+            Assert.That(LabWorld.ByNumber(0x0c).Id.ToString(), Is.EqualTo("5d8a2c10-0000-4000-8000-0000000c000c"));
+            Assert.That((LabWorld.ByNumber(0x0c).HttpPort, LabWorld.ByNumber(0x0c).AdminPort), Is.EqualTo((9013, 9715)), "9002 + NN - 1 and 9704 + NN - 1");
             Assert.That(LabWorld.ByNumber(0x01).Id.ToString(), Is.EqualTo("5d8a2c10-0000-4000-8000-0000000c0001"));
 
             int[] http = LabWorld.Regions.Select(r => r.HttpPort).ToArray();
@@ -162,9 +164,9 @@ namespace Halcyon.SeedBuilder.Tests
         }
 
         [Test]
-        public void TheBuildHoldsAllElevenRegionsInTheOrderOfTheTable()
+        public void TheBuildHoldsAllTwelveRegionsInTheOrderOfTheTable()
         {
-            Assert.That(s_lab.Select(l => l.Region.Number), Is.EqualTo(new[] { 1, 2, 3, 4, 5, 6, 7, 8, 9, 0x0a, 0x0b }));
+            Assert.That(s_lab.Select(l => l.Region.Number), Is.EqualTo(new[] { 1, 2, 3, 4, 5, 6, 7, 8, 9, 0x0a, 0x0b, 0x0c }));
         }
 
         // ---- the build -------------------------------------------------------------------------------------
@@ -316,7 +318,7 @@ namespace Halcyon.SeedBuilder.Tests
         [Test]
         public void TheWaterHeightsAre40InTerrain30InOfflineAnd20ElsewhereAndTheTexturesOfTerrainAreFourDifferentDefaultTextures()
         {
-            Assert.That(s_lab.ToDictionary(l => l.Region.Number, l => l.Water), Is.EqualTo(new Dictionary<int, double> { [1] = 40, [2] = 20, [3] = 20, [4] = 20, [5] = 20, [6] = 20, [7] = 20, [8] = 20, [9] = 30, [0x0a] = 20, [0x0b] = 20 }));
+            Assert.That(s_lab.ToDictionary(l => l.Region.Number, l => l.Water), Is.EqualTo(new Dictionary<int, double> { [1] = 40, [2] = 20, [3] = 20, [4] = 20, [5] = 20, [6] = 20, [7] = 20, [8] = 20, [9] = 30, [0x0a] = 20, [0x0b] = 20, [0x0c] = 20 }));
             Assert.That(Lab(1).TerrainTextures, Is.Unique);
             Assert.That(Lab(1).TerrainTextures.All(t => DefaultTextures.Names.ContainsKey(t)), Is.True, "default textures of the grid");
             Assert.That(Lab(1).TerrainTextures.Intersect(new[] { Halcyon.Framework.RegionSettings.DEFAULT_TERRAIN_TEXTURE_1, Halcyon.Framework.RegionSettings.DEFAULT_TERRAIN_TEXTURE_2 }), Is.Empty);
@@ -665,14 +667,17 @@ namespace Halcyon.SeedBuilder.Tests
 
         // ---- the plants -------------------------------------------------------------------------------------------
 
+        // Every region has plants but the terrain region (01: nothing at all) and the motion region (0c: plain ground, only what moves).
+        private static bool HasPlants(LabBuilt lab) { return lab.Region.Number != 1 && lab.Region.Number != 0x0c; }
+
         [Test]
-        public void EveryRegionButOneHoldsEveryTreeSpeciesEveryGrassTypeAndAllThreePlantObjectTypes()
+        public void EveryRegionWithPlantsHoldsEveryTreeSpeciesEveryGrassTypeAndAllThreePlantObjectTypes()
         {
             Assert.That(LabPlants.TreeSpecies.Length, Is.GreaterThanOrEqualTo(20), "the library defines the species");
             foreach (LabBuilt lab in s_lab)
             {
                 SceneObjectGroup[] plants = lab.Archive.Objects.Where(LabPlants.IsPlant).ToArray();
-                if (lab.Region.Number == 1)
+                if (!HasPlants(lab))
                 {
                     Assert.That(plants, Is.Empty);
                     continue;
@@ -692,7 +697,7 @@ namespace Halcyon.SeedBuilder.Tests
         [Test]
         public void TheGroveHasOneOnTheHighestGroundOneOnTheWaterLineAndOneInThePondInEveryRegionWithPlants()
         {
-            foreach (LabBuilt lab in s_lab.Where(l => l.Region.Number != 1))
+            foreach (LabBuilt lab in s_lab.Where(HasPlants))
             {
                 LabRecord high = lab.Records.Single(r => r.Feature == LabPlants.GroveHighest);
                 LabRecord line = lab.Records.Single(r => r.Feature == LabPlants.GroveWaterLine);
@@ -705,9 +710,9 @@ namespace Halcyon.SeedBuilder.Tests
         }
 
         [Test]
-        public void EveryRegionButOneHasPlantsCentredWithinOneMetreOfEveryEdgeThatHasANeighbourAndInTheIsolatedOnesOfAllFour()
+        public void EveryRegionWithPlantsHasPlantsCentredWithinOneMetreOfEveryEdgeThatHasANeighbourAndInTheIsolatedOnesOfAllFour()
         {
-            foreach (LabBuilt lab in s_lab.Where(l => l.Region.Number != 1))
+            foreach (LabBuilt lab in s_lab.Where(HasPlants))
                 foreach (LabSide side in LabSides.All)
                 {
                     bool has = LabWorld.Neighbour(lab.Region, side) != null;
@@ -727,7 +732,7 @@ namespace Halcyon.SeedBuilder.Tests
         [Test]
         public void LargePlantsCentredOneAndFiveMetresInsideReachAcrossTheBoundaryAndTheOnesTwentyMetresInsideDoNot()
         {
-            foreach (LabBuilt lab in s_lab.Where(l => l.Region.Number != 1))
+            foreach (LabBuilt lab in s_lab.Where(HasPlants))
                 foreach (LabRecord plant in lab.Records.Where(r => r.Feature == LabPlants.EdgeInside))
                 {
                     double depth = double.Parse(Fact(plant, "depthInside"), System.Globalization.CultureInfo.InvariantCulture);
@@ -770,7 +775,7 @@ namespace Halcyon.SeedBuilder.Tests
         public void TheManifestNamesTheRegionsTheirPlaceTheirPortsAndTheirCounts()
         {
             Assert.That(s_manifest.GetProperty("owner").GetString(), Is.EqualTo("5d8a2c10-0000-4000-8000-000000ac0001"));
-            Assert.That(s_manifest.GetProperty("regions").GetArrayLength(), Is.EqualTo(11));
+            Assert.That(s_manifest.GetProperty("regions").GetArrayLength(), Is.EqualTo(12));
             foreach (LabBuilt lab in s_lab)
             {
                 JsonElement r = RegionOfManifest(lab.Region);

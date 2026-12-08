@@ -260,6 +260,18 @@
             "postDebugTask": "grid:container:region-lab-0b"
         },
         {
+            "name": "Dev grid: Map Lab 0c Motion (host)",
+            "type": "coreclr",
+            "request": "launch",
+            "preLaunchTask": "grid:stage:region-lab-0c",
+            "program": "${workspaceFolder}/artifacts/bin/Halcyon/debug/Halcyon.dll",
+            "args": ["-config_master=${workspaceFolder}/run/region-lab-0c/Halcyon.sample.toml"],
+            "cwd": "${workspaceFolder}/run/region-lab-0c",
+            "envFile": "${workspaceFolder}/run/region-lab-0c/.env",
+            "console": "integratedTerminal",
+            "postDebugTask": "grid:container:region-lab-0c"
+        },
+        {
             "name": "Dev grid: Map Lab 07 Parcels (host)",
             "type": "coreclr",
             "request": "launch",

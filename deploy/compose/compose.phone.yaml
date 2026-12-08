@@ -246,6 +246,8 @@ services:
     environment: *bridge-region-environment
   region-lab-0b:
     environment: *bridge-region-environment
+  region-lab-0c:
+    environment: *bridge-region-environment
   region-lab-07:
     environment: *bridge-region-environment
   region-lab-08:

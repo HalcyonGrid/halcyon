@@ -188,6 +188,8 @@ namespace Halcyon.SeedBuilder
         {
             if (region.Number == 0x01)
                 return Terrain01(x, y);
+            if (region.Number == 0x0c)
+                return TerrainMotion(x, y);
 
             double height = SceneGround(x, y);
             if (region.Group == LabGroup.Block)
@@ -306,6 +308,25 @@ namespace Halcyon.SeedBuilder
                 return Plain01 + (Peak01 - Plain01) * 0.5 * (1.0 + Math.Cos(Math.PI * peakDistance / PeakCentre01.Radius));
 
             return Plain01;
+        }
+
+        // ---- the motion region (0c) ------------------------------------------------------------------------------
+
+        /// <summary>The level of the motion region's plain, in metres: 4 m above the default water height, so the ground never reaches the water.</summary>
+        public const double PlainMotion = 24.0;
+
+        /// <summary>The motion region's hill: centre (region-local), radius and height. The ground vehicle climbs it and the walking bots walk over it; the steepest slope is under 0.35 (19 degrees).</summary>
+        public static readonly (double X, double Y, double Radius, double Height) HillMotion = (190, 60, 55, 12);
+
+        /// <summary>The swell of the plain: 1.5 m up and down over about 250 m, so that nothing is flat and nothing is steep.</summary>
+        public const double SwellMotion = 1.5;
+
+        /// <summary>The ground of the motion region: a gentle swell and one hill, nothing else.</summary>
+        public static double TerrainMotion(double x, double y)
+        {
+            double height = PlainMotion + SwellMotion * Math.Sin(x / 40.0) * Math.Cos(y / 50.0);
+            height += Bump(new Feature(HillMotion.X, HillMotion.Y, HillMotion.Radius, HillMotion.Height), x, y);
+            return height;
         }
 
         // ---- classes of ground (for the plants) ----------------------------------------------------------------

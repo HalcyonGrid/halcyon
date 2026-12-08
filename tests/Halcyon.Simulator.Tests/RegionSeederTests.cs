@@ -185,6 +185,7 @@ namespace Halcyon.Simulator.Tests
 
         [TestCase(1, TestName = "AMapLabRegionWithNoObjectsAtAllIsSeededOnceAndOnlyTheMarkerStopsTheSecondLoad")]
         [TestCase(0x0b, TestName = "AMapLabRegionWithObjectsIsSeededOnceAndTheMarkerStopsTheSecondLoad")]
+        [TestCase(0x0c, TestName = "AMapLabRegionWithScriptedPhysicalObjectsIsSeededOnceAndTheMarkerStopsTheSecondLoad")]
         public void AMapLabRegionIsSeededOnceAndTheMarkerStopsTheSecondLoad(int labNumber)
         {
             // The lab's region 01 has terrain and water and no objects (handoff brief 107): the seed condition "no objects" is true before and after the load, so the marker, written only after the store, is what must stop a second load.
