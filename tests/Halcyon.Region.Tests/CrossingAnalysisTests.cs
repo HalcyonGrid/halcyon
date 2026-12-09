@@ -67,6 +67,24 @@ namespace Halcyon.Region.Tests
         }
 
         [Test]
+        public void ABodyHeldStillAtTheLineWhenTheOldRegionSentItsLastUpdateStillHasTheTimeItPassed()
+        {
+            // A platform frozen at the border while the neighbour takes it over: its last update from the old region has no speed and is on the line.
+            List<CrossingSample> track = new List<CrossingSample>
+            {
+                new CrossingSample(0.0, A, false, 250.0, 122, 25, 10, 0, 0),
+                new CrossingSample(0.6, A, false, 256.0, 122, 25, 0, 0, 0),
+                new CrossingSample(1.5, B, false, 256.0, 122, 25, 10, 0, 0),
+                new CrossingSample(2.5, B, false, 266.0, 122, 25, 10, 0, 0),
+            };
+
+            CrossingAnalysis a = CrossingAnalysis.Analyse(track, true, A, B);
+
+            Assert.That(a.BorderTime, Is.EqualTo(0.6).Within(1e-9));
+            Assert.That(a.BorderToFirstUpdate, Is.EqualTo(0.9).Within(1e-9));
+        }
+
+        [Test]
         public void ADipAtTheCrossingIsTheHeightHeldAwayFromTheBorderMinusTheLowestInTheWindow()
         {
             List<CrossingSample> track = Steady(6.0, 0.25);

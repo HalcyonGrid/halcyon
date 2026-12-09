@@ -343,7 +343,7 @@ namespace Halcyon.Physics
         public JoltCharacter(JoltScene scene, float height, float radius,
             LibreMetaverse.Vector3 position, LibreMetaverse.Quaternion rotation,
             bool flying, LibreMetaverse.Vector3 initialVelocity, float massKg = 0f, float hipHeight = 0f,
-            LibreMetaverse.Vector3 ownVelocity = default, LibreMetaverse.Vector3 floorVelocity = default)
+            LibreMetaverse.Vector3 ownVelocity = default, LibreMetaverse.Vector3 floorVelocity = default, JoltPrim rideOn = null)
         {
             _scene = scene;
             _hipHeight = hipHeight > 0f ? hipHeight : Halcyon.Framework.AvatarBody.HipHeight(null);
@@ -377,7 +377,17 @@ namespace Halcyon.Physics
 
             CreateController();
 
-            DoZDepenetration();
+            // An avatar put on its ride (ADR 0050 point 6) is made in contact with it: lifted by the least that clears an overlap of a hair, and not by the fixed first push of the coarse search (0.1 m, which left a rider
+            // falling onto a deck that was moving off), and made standing on the ride that carries it from its first move (PrimeTheRide).
+            if (rideOn != null && !rideOn.Disposed)
+            {
+                DoZDepenetration(true);
+                PrimeTheRide(rideOn);
+            }
+            else
+            {
+                DoZDepenetration();
+            }
 
             _lastSync = _scene.CharacterTicks();
 
@@ -402,6 +412,63 @@ namespace Halcyon.Physics
                 _arrivedWithOwnVelocity = true;
             }
         }
+
+        // ---- The arrival seed of a kinematic avatar (brief 123 item A5, ADR 0050 point 6): ONE PLACE, to be removed whole.
+        // The avatar is a kinematic character today: it has no contact with what it stands on that could carry it, so an arrival on a moving ride is given the ride's velocity at once (the first move adds it,
+        // as the ground velocity of every later move does). That sudden match of the avatar's velocity to the ride's is a measure for the kinematic avatar. When the avatar becomes a dynamic body (brief 108,
+        // held), the contact with the deck carries it and this block is to be replaced by that contact: delete PrimeTheRide, AddPrimedRideVelocity, _primedRide, the call in the
+        // constructor and the call in Move. The placing in contact (CalculateContactZOffset) is not part of the seed: it stays.
+
+        /// <summary>The ride an avatar that arrived on it was made on, until its first move has used it (<see cref="PrimeTheRide"/>).</summary>
+        private JoltPrim _primedRide;
+
+        /// <summary>Whether a prim carries an avatar that stands on it: the size rule of the ride-on behaviour (<see cref="MIN_RIDEON_HALF_EXTENTS"/>), the same one the first downward touch applies.</summary>
+        private static bool CarriesAnAvatar(JoltPrim prim)
+        {
+            LibreMetaverse.Vector3 extents = prim.WorldExtents;
+            return extents.X > MIN_RIDEON_HALF_EXTENTS || extents.Y > MIN_RIDEON_HALF_EXTENTS || extents.Z > MIN_RIDEON_HALF_EXTENTS;
+        }
+
+        /// <summary>
+        /// An avatar made on its ride (ADR 0050 point 6, brief 123 item A5) stands on it from the start: the ride-on behaviour knows the prim (as a first downward touch would tell it, under the same size rule: a prim that
+        /// cannot carry an avatar is not given), the character is on the ground as one that has made its first move on it is, and its first move adds the ride's velocity at its feet (<see cref="AddPrimedRideVelocity"/>).
+        /// It changes nothing in the rules of what counts as riding: the first move that finds no ground under it (the ride was not there after all) ends the ride and the ground flag as any move does, within the
+        /// same ground-contact grace.
+        /// </summary>
+        private void PrimeTheRide(JoltPrim ride)
+        {
+            if (!CarriesAnAvatar(ride)) return;
+            _rideOnBehavior.AvatarStandingOn(ride);
+            _primedRide = ride;
+            _colliding = true;
+            _collidingGround = true;
+            _lastGroundContactTicks = _scene.CharacterTicks();
+        }
+
+        /// <summary>
+        /// The first move of an avatar made on its ride: the controller has found no ground yet, so it cannot say what it rides, but the ride is known. The ride's velocity at the avatar's feet (its linear velocity and
+        /// the spin's share there) is added as the ground velocity would be, so that the avatar is carried from its first move and not from its second. Used once; a character with no primed ride is not touched.
+        /// </summary>
+        private void AddPrimedRideVelocity(ref System.Numerics.Vector3 velocity)
+        {
+            JoltPrim ride = _primedRide;
+            _primedRide = null;
+            if (ride == null || ride.Disposed) return;
+
+            System.Numerics.Vector3 linear = _scene.World.Bodies.GetLinearVelocity(ride.Body);
+            System.Numerics.Vector3 spin = _scene.World.Bodies.GetAngularVelocity(ride.Body);
+            System.Numerics.Vector3 floor = linear;
+            if (spin != System.Numerics.Vector3.Zero)
+                floor += System.Numerics.Vector3.Cross(spin, PhysUtil.OmvVectorToJolt(_position) - _scene.World.Bodies.GetCenterOfMassPosition(ride.Body));
+
+            velocity += floor;
+            _rideVelocity = PhysUtil.JoltVectorToOmv(floor);
+            _rideBody = ride.Body;
+            _ridePrim = ride;
+            _rideSpin = floor - linear;
+        }
+
+        // ---- end of the arrival seed
 
         /// <summary>The floor's share of the own velocity an arriving avatar was made with (ADR 0050 point 9), until the first move has recorded it as <see cref="_foldedFloor"/>.</summary>
         private LibreMetaverse.Vector3 _seededFloor;
@@ -489,10 +556,10 @@ namespace Halcyon.Physics
             _character = null;
         }
 
-        private void DoZDepenetration()
+        private void DoZDepenetration(bool inContact = false)
         {
             Shape capsule = JoltWorld.CreateUprightCapsule(this.CylinderHalfHeight, _radius);
-            float zdepen = CalculateDepenetrationZOffset(_position, capsule);
+            float zdepen = inContact ? CalculateContactZOffset(_position, capsule) : CalculateDepenetrationZOffset(_position, capsule);
 
             if (zdepen > 0.0f)
             {
@@ -502,6 +569,41 @@ namespace Halcyon.Physics
 
             PlaceInnerBody(true);
         }
+
+        /// <summary>
+        /// The least lift that clears what the capsule overlaps at the position: each pass lifts by the deepest penetration found and a hair (<see cref="CONTACT_LIFT_MARGIN"/>), so that a character placed where a
+        /// standing one rests (which a rounded float can put a millimetre inside the floor) is put in contact with it, and not 0.1 m above it. What a few passes do not clear (a place deep in something, or a side
+        /// overlap) is left to the coarse search.
+        /// </summary>
+        private float CalculateContactZOffset(LibreMetaverse.Vector3 pos, Shape avaGeom)
+        {
+            const int MAX_PASSES = 4;
+            float lift = 0f;
+            List<CollideShapeResult> overlap = new List<CollideShapeResult>();
+
+            for (int i = 0; i < MAX_PASSES; i++)
+            {
+                overlap.Clear();
+                _scene.World.Overlap(avaGeom, PhysUtil.OmvVectorToJolt(pos + new LibreMetaverse.Vector3(0f, 0f, lift)), System.Numerics.Quaternion.Identity, overlap);
+
+                float deepest = 0f;
+                bool found = false;
+                foreach (CollideShapeResult hit in overlap)
+                {
+                    if (hit.BodyID2 == _innerBody || BodyIsVolumeDetect(hit.BodyID2)) continue;
+                    found = true;
+                    deepest = Math.Max(deepest, hit.PenetrationDepth);
+                }
+
+                if (!found) return lift;
+                lift += deepest + CONTACT_LIFT_MARGIN;
+            }
+
+            return CalculateDepenetrationZOffset(pos, avaGeom);
+        }
+
+        /// <summary>The hair a contact placing lifts beyond the penetration it found, metres: enough that the next query finds none, far under the controller's own padding.</summary>
+        private const float CONTACT_LIFT_MARGIN = 0.0005f;
 
         private float CalculateDepenetrationZOffset(LibreMetaverse.Vector3 pos, Shape avaGeom)
         {
@@ -1313,6 +1415,7 @@ namespace Halcyon.Physics
             _rideVelocity = LibreMetaverse.Vector3.Zero;
             if (_character.GroundState == GroundState.OnGround)
             {
+                _primedRide = null;   // the controller knows the ground now: the seed is not needed
                 if (_rideOnBehavior.IsRideOnBody(new BodyID(_character.GroundBodyId)))
                 {
                     velocity += _character.GroundVelocity;
@@ -1324,6 +1427,10 @@ namespace Halcyon.Physics
                 }
 
                 velocity = KeepSpeedUpWalkableSlope(velocity);
+            }
+            else
+            {
+                AddPrimedRideVelocity(ref velocity);   // the arrival seed of a kinematic avatar (see PrimeTheRide)
             }
 
             _hits.Clear();
@@ -2688,9 +2795,7 @@ namespace Halcyon.Physics
             float impulse;
             if (direction.Z != 0)
             {
-                LibreMetaverse.Vector3 extents = otherPrimActor.WorldExtents;
-                if (extents.X > MIN_RIDEON_HALF_EXTENTS || extents.Y > MIN_RIDEON_HALF_EXTENTS ||
-                    extents.Z > MIN_RIDEON_HALF_EXTENTS)
+                if (CarriesAnAvatar(otherPrimActor))
                 {
                     _rideOnBehavior.AvatarStandingOn(otherPrimActor);
                 }

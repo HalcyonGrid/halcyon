@@ -743,9 +743,9 @@ namespace Halcyon.Physics
         /// speed of a floor it rode) and <paramref name="floorVelocity"/> the share of that which a riding floor gave (ADR 0050 point 9). With both zero the whole velocity is the command, as it always was.
         /// </summary>
         public JoltCharacter AddAvatar(string avName, LibreMetaverse.Vector3 position, LibreMetaverse.Quaternion rotation, LibreMetaverse.Vector3 size, bool isFlying, LibreMetaverse.Vector3 initialVelocity, float massKg = 0f, float hipHeight = 0f,
-            LibreMetaverse.Vector3 ownVelocity = default, LibreMetaverse.Vector3 floorVelocity = default)
+            LibreMetaverse.Vector3 ownVelocity = default, LibreMetaverse.Vector3 floorVelocity = default, JoltPrim rideOn = null)
         {
-            Commands.CreateCharacterCmd cmd = new Commands.CreateCharacterCmd(size.Z, size.X, position, rotation, isFlying, initialVelocity, massKg, hipHeight, ownVelocity, floorVelocity);
+            Commands.CreateCharacterCmd cmd = new Commands.CreateCharacterCmd(size.Z, size.X, position, rotation, isFlying, initialVelocity, massKg, hipHeight, ownVelocity, floorVelocity, rideOn);
             this.QueueCommand(cmd);
 
             cmd.FinshedEvent.Wait();

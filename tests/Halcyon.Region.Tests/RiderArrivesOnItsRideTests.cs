@@ -2,6 +2,7 @@ using System;
 using Halcyon.Framework;
 using Halcyon.Region.Framework.Interfaces;
 using Halcyon.Region.Framework.Scenes;
+using Halcyon.Testing;
 using LibreMetaverse;
 using NUnit.Framework;
 
@@ -129,6 +130,72 @@ namespace Halcyon.Region.Tests
             ChildAgentUpdate2Response answer = ArriveRaw(m_deck.UUID, OnTheDeck(Vector3.Zero), new Vector3(128f, 128f, AccessCopyWorld.Z));
 
             Assert.That(answer, Is.EqualTo(ChildAgentUpdate2Response.AccessDenied), "the avatar would stand over the parcel that bans it: a rider is not let in by claiming to stand somewhere else");
+        }
+
+        /// <summary>Where a character that stands on the deck rests, from a settled root avatar of another client over its middle: the place a rider that stood on it is sent with, and the height a standing character has over it.</summary>
+        private Vector3 SettledStandingPlace(out Vector3 world)
+        {
+            MockClientAPI other = new MockClientAPI { AgentId = UUID.Random(), SessionId = UUID.Random(), Scene = Scene };
+            ScenePresence settled = MakeRoot(other, new Vector3(128f, 128f, GroundAt(128, 128) + 3f + 0.25f + 0.78f + 0.05f));
+            Seconds(2f);
+            Assert.That(settled.PhysicsActor.CollidingGround, Is.True, "the setup: it stands on the deck");
+            world = settled.PhysicsActor.Position;
+            Vector3 place = PlaceOn(m_deck, world);
+            Scene.RemoveClient(other.AgentId);
+            Seconds(0.2f);
+            return place;
+        }
+
+        /// <summary>
+        /// The place a sender records is where its character rested on the deck; the deck in the region entered is the same deck within the rounding of a float, so the place can be a hair inside the deck's top (sunk
+        /// by a millimetre or two). The character's own placing used to lift such an arrival by a fixed 0.1 m, which left it falling onto a deck that was moving off (brief 123 item A5): the rider is put in contact, and
+        /// not above it, whatever hair it is inside by.
+        /// </summary>
+        [TestCase(0f, 0f)]
+        [TestCase(10f, 0f)]
+        [TestCase(20f, 0f)]
+        [TestCase(0f, 0.003f)]
+        [TestCase(10f, 0.005f)]
+        [TestCase(20f, 0.003f)]
+        public void ARiderIsPutInContactWithTheDeckAsAStandingCharacterIsAndNotAboveIt(float speed, float sunkBy)
+        {
+            MakeTheDeck();
+            Drive(m_deck, new Vector3(speed, 0f, 0f));
+            Step(3);
+            // a character at rest on the deck, and the height it has over the deck when it stands (the same deck, the same body: nothing is assumed of the character's height or padding)
+            Drive(m_deck, Vector3.Zero);
+            Seconds(0.2f);
+            Vector3 place = SettledStandingPlace(out Vector3 standingAt);
+            Vector3 recorded = new Vector3(place.X, place.Y, place.Z - sunkBy);
+            Drive(m_deck, new Vector3(speed, 0f, 0f));
+            Step(3);
+
+            ScenePresence rider = Arrive(m_deck.UUID, recorded, new Vector3(5f, 5f, 300f), velocity: new Vector3(speed, 0f, 0f), own: new Vector3(speed, 0f, 0f), floor: new Vector3(speed, 0f, 0f));
+
+            float over = PlaceOn(m_deck, rider.PhysicsActor.Position).Z;
+            Assert.That(over, Is.EqualTo(place.Z).Within(0.01f), "put at its place on the deck, with no gap over it: its height over the deck is the standing height (" + place.Z.ToString("F3") + "), not " + (place.Z + 0.1f).ToString("F3"));
+            Step(1);
+            Assert.That(PlaceOn(m_deck, rider.PhysicsActor.Position).Z, Is.EqualTo(place.Z).Within(0.02f), "and it stays so one step on: it does not drop onto the deck, nor is it lifted off it");
+            Assert.That(rider.PhysicsActor.CollidingGround, Is.True, "standing on the deck from its first step: no fall to wait for");
+        }
+
+        [Test]
+        public void ARiderIsCarriedFromItsFirstStepAndRidesTheDeckAtOnce()
+        {
+            MakeTheDeck();
+            Drive(m_deck, Vector3.Zero);
+            Seconds(0.2f);
+            Vector3 place = SettledStandingPlace(out Vector3 _);
+            Drive(m_deck, new Vector3(10f, 0f, 0f));
+            Step(3);
+
+            ScenePresence rider = Arrive(m_deck.UUID, place, new Vector3(5f, 5f, 300f), velocity: new Vector3(10f, 0f, 0f), own: new Vector3(10f, 0f, 0f), floor: new Vector3(10f, 0f, 0f));
+            Vector3 before = PlaceOn(m_deck, rider.PhysicsActor.Position);
+            Step(1);
+            Vector3 after = PlaceOn(m_deck, rider.PhysicsActor.Position);
+
+            Assert.That(after.X - before.X, Is.EqualTo(0f).Within(0.04f), "the deck goes 0.15 m in a step at 10 m/s: the rider goes with it in its first, and is not left 0.15 m behind until the ride rule takes hold");
+            Assert.That(rider.RidingGroupId, Is.EqualTo(m_deck.UUID));
         }
     }
 }

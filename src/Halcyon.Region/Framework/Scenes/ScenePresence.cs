@@ -5644,7 +5644,7 @@ namespace Halcyon.Region.Framework.Scenes
         /// <summary>
         /// Adds a physical representation of the avatar to the Physics plugin
         /// </summary>
-        public void AddToPhysicalScene(bool isFlying)
+        public void AddToPhysicalScene(bool isFlying, JoltPrim rideOn = null)
         {
             if (PhysicsActor != null)
             {
@@ -5662,7 +5662,7 @@ namespace Halcyon.Region.Framework.Scenes
             TakeArrivalVelocity(Velocity, out Vector3 command, out Vector3 ownVelocity, out Vector3 floorVelocity);
             JoltCharacter pa = scene.AddAvatar(Firstname + "." + Lastname, pVec, pRot,
                                                 new Vector3(0, 0, m_avHeight), isFlying,
-                                                command, AvatarMass, AvatarHipHeight, ownVelocity, floorVelocity);
+                                                command, AvatarMass, AvatarHipHeight, ownVelocity, floorVelocity, rideOn);
 
             PhysicsActor = pa;
 

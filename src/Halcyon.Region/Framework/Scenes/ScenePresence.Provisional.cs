@@ -142,7 +142,8 @@ namespace Halcyon.Region.Framework.Scenes
                 RemoveFromPhysicalScene();
                 m_velocity = carried;
             }
-            AddToPhysicalScene(flying);
+            // An avatar put on its ride is made in contact with it and standing on it, carried from its first step (ADR 0050 point 6)
+            AddToPhysicalScene(flying, onRide ? DeckOf(rideGroup)?.RootPart?.PhysActor : null);
             JoltCharacter pa = PhysicsActor;
             if (pa == null)
                 return false;

@@ -26,6 +26,18 @@ namespace Halcyon.Physics.Tests
             return avatar;
         }
 
+        /// <summary>An avatar that arrives on its ride (ADR 0050 point 6): made at the position, with no velocity of its own, and the ride it stands on given to the character (<c>ScenePresence.AddToPhysicalScene</c>).</summary>
+        private JoltCharacter AddArrivingAvatarOn(Vector3 position, JoltPrim ride)
+        {
+            System.Threading.Tasks.Task<JoltCharacter> add = System.Threading.Tasks.Task.Run(
+                () => m_scene.AddAvatar("Arriving Avatar", position, Quaternion.Identity, new Vector3(0f, 0f, AvatarHeight), false, Vector3.Zero, MiddleBody.mass, MiddleBody.hip, Vector3.Zero, Vector3.Zero, ride));
+            Assert.That(add.Wait(10000), Is.True, "AddAvatar did not finish");
+
+            JoltCharacter avatar = add.Result;
+            avatar.LocalID = (uint)m_nextLocalId++;
+            return avatar;
+        }
+
         /// <summary>A push on the ground: one that was given as an impulse to a standing avatar (a reference for what the model does with it), and one that arrived with it.</summary>
         [TestCase(6f)]
         [TestCase(3f)]

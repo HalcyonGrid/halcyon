@@ -128,7 +128,8 @@ namespace Halcyon.IntegrationTests.Viewer
             {
                 CrossingSample s = series[lastOld];
                 double v = s.Vx * sign;
-                double reached = v > 0.1 ? s.T + (border - s.X) * sign / v : double.NaN;
+                // A body that was held still at the line when its last update from the old region was sent (a platform frozen at the border while the neighbour takes it over) has no speed to extrapolate on: it passed when it stopped.
+                double reached = v > 0.1 ? s.T + (border - s.X) * sign / v : Math.Abs(border - s.X) <= 1.0 ? s.T : double.NaN;
                 if (!double.IsNaN(reached))
                 {
                     double limit = firstNew >= 0 ? series[firstNew].T : double.MaxValue;

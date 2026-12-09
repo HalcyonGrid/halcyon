@@ -149,14 +149,15 @@ namespace Halcyon.Physics.Tests
         }
 
         /// <summary>
-        /// An open finding of the same item, not a guard: a character made 0.1 m above a deck that is held still and that sets off at once (the arrival of a rider in the region entered, a deck that has just resumed from its
-        /// freeze at the border) falls onto a deck that has gone from under it. With 0.1 s of rest in between it lands and rides; with none, at 20 m/s, it is left behind. See docs/crossings.md, "Why the standing rider was left behind".
+        /// The arrival of a rider (ADR 0050 points 6 and 10, brief 123 item A5): a character made on its ride, in contact with the deck's top as a standing character is (the place it was at is the resting place of a character that
+        /// stood on that deck: nothing is added for clearance), with the ride given (<c>rideOn</c>). The deck is held still, as the region entered holds it for the tenth of a second after its object arrives, and then sets off at the
+        /// speed at once: a rider made above it, as it was before, was left behind at 10 and 20 m/s. Asserted: it is on the deck within 0.5 m of its place two seconds on, its dip is at most 0.35 m, and it was never on the ground.
         /// </summary>
-        [Explicit("Open finding of brief 123 item A5: an arrival 0.1 m above a deck that sets off at 20 m/s at once is left behind; the arrival's clearance is the stage C4's, not this item's")]
+        [TestCase(2f, 0.0f)]
         [TestCase(10f, 0.0f)]
         [TestCase(20f, 0.0f)]
         [TestCase(20f, 0.1f)]
-        public void AnAvatarMadeAboveADeckThatSetsOffAtOnceLandsOnItAndIsCarried(float speed, float restSeconds)
+        public void AnAvatarMadeOnItsDeckThatSetsOffAtOnceIsCarried(float speed, float restSeconds)
         {
             JoltPrim deck = AddBox(new Vector3(DeckHomeX, DeckY, DeckZ), new Vector3(2f, 2f, 0.4f), JoltScene.AddPrimShapeFlags.Physical, Material.WOOD);
             deck.Uuid = UUID.Random();
@@ -168,18 +169,88 @@ namespace Halcyon.Physics.Tests
                 Seconds(0.1f);
             }
 
-            JoltCharacter rider = AddArrivingAvatar(new Vector3(DeckHomeX, DeckY, DeckZ + 0.2f + StandingCentre + 0.1f), Vector3.Zero, Vector3.Zero, Vector3.Zero);
+            // Where a character that stands on this deck rests: the place a rider that stood on it is put at
+            JoltCharacter reference = AddAvatar(new Vector3(DeckHomeX, DeckY, DeckZ + 0.2f + StandingCentre + 0.05f), false, MiddleBody.mass, MiddleBody.hip);
+            for (int i = 0; i < 20; i++)
+            {
+                deck.SetMoveToTarget(new Vector3(DeckHomeX, DeckY, DeckZ), 0.3f);
+                Seconds(0.1f);
+            }
+            Assert.That(reference.CollidingGround, Is.True, "the setup: it stands");
+            Vector3 resting = PositionOf(reference);
+            m_scene.RemoveAvatar(reference);
+            Seconds(0.1f);
+
+            JoltCharacter rider = AddArrivingAvatarOn(resting, deck);
+            Assert.That(PositionOf(rider).Z, Is.EqualTo(resting.Z).Within(0.02f), "made in contact with the deck: not lifted off it");
             for (int i = 0; i < (int)Math.Round(restSeconds / 0.1f); i++)
             {
                 deck.SetMoveToTarget(new Vector3(DeckHomeX, DeckY, DeckZ), 0.3f);
                 Seconds(0.1f);
             }
 
-            float home = PositionOf(deck).X;
-            float gap = DriveTheDeck(deck, rider, speed, 4f);
+            float startX = PositionOf(deck).X, startZ = PositionOf(rider).Z - PositionOf(deck).Z, lowest = startZ;
+            float offset = 0f, z = PositionOf(deck).Z;
+            bool onTheGroundEver = false;
+            for (int i = 0; i < 20; i++)
+            {
+                offset += speed * 0.1f;
+                deck.SetMoveToTarget(new Vector3(startX + offset, DeckY, z), 0.3f);
+                rider.Velocity = Vector3.Zero;
+                Seconds(0.1f);
+                lowest = Math.Min(lowest, PositionOf(rider).Z - PositionOf(deck).Z);
+                if (PositionOf(rider).Z < Ground + 1.5f) onTheGroundEver = true;
+            }
 
-            TestContext.Out.WriteLine("MEASURE arrived, then " + restSeconds + " s at rest, deck at " + speed + " m/s: the deck went " + (PositionOf(deck).X - home).ToString("F2") + " m, the rider is " + gap.ToString("F2") + " m behind it");
-            Assert.That(Math.Abs(gap), Is.LessThan(1.0f), "the rider is still on the deck");
+            float gap = PositionOf(deck).X - PositionOf(rider).X;
+            TestContext.Out.WriteLine("MEASURE made on the deck, then " + restSeconds + " s at rest, deck at " + speed + " m/s: the deck went " + (PositionOf(deck).X - startX).ToString("F2") + " m, the rider is " + gap.ToString("F2") + " m behind its middle, lowest " + (startZ - lowest).ToString("F2") + " m under its height");
+            Assert.That(onTheGroundEver, Is.False, "it was never on the ground");
+            Assert.That(Math.Abs(gap), Is.LessThan(0.5f), "two seconds on it is on the deck, within 0.5 m of its place (the middle)");
+            Assert.That(startZ - lowest, Is.LessThan(0.35f), "its dip");
+            Assert.That(rider.RideRootUuid, Is.EqualTo(deck.Uuid), "and it rides it");
+        }
+
+        /// <summary>A rider made on its ride is carried from its first move, and not from its second (ADR 0050 point 6, stage C4's requirement): the ride is given and the deck moves at about 8 m/s already.</summary>
+        [Test]
+        public void AnAvatarMadeOnAMovingDeckIsCarriedFromItsFirstStep()
+        {
+            JoltPrim deck = AddBox(new Vector3(DeckHomeX, DeckY, DeckZ), new Vector3(2f, 2f, 0.4f), JoltScene.AddPrimShapeFlags.Physical, Material.WOOD);
+            deck.Uuid = UUID.Random();
+            deck.Buoyancy = 1.0f;
+            deck.LockAngularMotion(new Vector3(1f, 1f, 1f));
+            JoltCharacter reference = AddAvatar(new Vector3(DeckHomeX, DeckY, DeckZ + 0.2f + StandingCentre + 0.05f), false, MiddleBody.mass, MiddleBody.hip);
+            for (int i = 0; i < 25; i++)
+            {
+                deck.SetMoveToTarget(new Vector3(DeckHomeX, DeckY, DeckZ), 0.3f);
+                Seconds(0.1f);
+            }
+            Vector3 resting = PositionOf(reference);
+            float placeX = resting.X - PositionOf(deck).X;
+            m_scene.RemoveAvatar(reference);
+            Seconds(0.1f);
+
+            float z = PositionOf(deck).Z;
+            float offset = 0f;
+            for (int i = 0; i < 12; i++)
+            {
+                offset += 1f;
+                deck.SetMoveToTarget(new Vector3(DeckHomeX + offset, DeckY, z), 0.3f);
+                Seconds(0.1f);
+            }
+            Assert.That(deck.BodyLinearVelocity.X, Is.GreaterThan(5f), "the setup: the deck moves");
+
+            Vector3 at = new Vector3(PositionOf(deck).X + placeX, resting.Y, PositionOf(deck).Z + (resting.Z - DeckZ));
+            JoltCharacter rider = AddArrivingAvatarOn(at, deck);
+            float lagBefore = PositionOf(deck).X - PositionOf(rider).X;
+            float deckSpeed = deck.BodyLinearVelocity.X;
+            Step(2);   // avatars move every second frame: this holds exactly one move, the first
+            float lagAfter = PositionOf(deck).X - PositionOf(rider).X;
+
+            // Where in the two frames the move falls depends on the frame the scene is at (the fixture's frame counter runs on from one test to the next), and a character that has made its move is a frame of the deck's travel behind it
+            // until its next one (the same as any rider between two moves); a rider that is not carried in its first move is two frames behind, whichever frame that is.
+            float oneFrame = deckSpeed * JoltScene.TIMESTEP_IN_SECONDS;
+            TestContext.Out.WriteLine("MEASURE first move on a deck at " + deckSpeed.ToString("F2") + " m/s: the rider fell behind by " + (lagAfter - lagBefore).ToString("F3") + " m (a frame of the deck's travel is " + oneFrame.ToString("F3") + " m)");
+            Assert.That(lagAfter - lagBefore, Is.LessThan(oneFrame * 1.25f), "it moved with the deck in its first move (a deck at 8 m/s goes 0.24 m in the two frames of one; not carried, the rider is behind by all of it)");
         }
     }
 }
