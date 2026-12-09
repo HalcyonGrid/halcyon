@@ -93,6 +93,12 @@ namespace Halcyon.GridPages
                 ? " Sign-up asks the account service; the page shows it open only when the account service says a mode is in force."
                 : " [GridPages] account_service_url and account_service_token are not both set: the sign-up page says sign-up is closed."));
 
+            if (!String.IsNullOrEmpty(settings.AccountServiceUrl) && !settings.PublicUrl.StartsWith("https://", StringComparison.OrdinalIgnoreCase))
+            {
+                // Review N6: the form's cookie is the __Host- one (and its token is bound to it) only when the pages know they are served over https. The keys are named, never what they are set to.
+                Log.Warn(LogTag + " [GridPages] account_service_url is set but public_url is not an https:// address: the sign-up form's cookie is then sent without the Secure attribute and without the __Host- prefix. Serve the pages over https and set public_url to that address.");
+            }
+
             builder.ConfigureServices(services => services.AddSingleton(status));
             builder.MapRoutes(app =>
             {

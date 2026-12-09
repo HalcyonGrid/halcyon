@@ -20,7 +20,7 @@ namespace Halcyon.Grid.UserServer.Modules
     /// else. The user server decides everything about an account (who may sign up, what a name may be, what a password must be); the grid pages only show it and carry it.
     /// <para>
     /// The channel has a secret of its own (<see cref="AccountServiceSettings"/>), checked from the headers <b>before the body is read</b>: a call with none, a wrong one, another scheme or the header twice
-    /// is the same <c>401</c> whatever its body is, so a stranger learns nothing, and an oversized body from a stranger is never read. With no token configured the paths are not registered: the server's own
+    /// gets the server's own <c>404</c>, the answer of any path that is not there, whatever its body is, so a stranger learns nothing (not even that the service is on), and an oversized body from a stranger is never read. With no token configured the paths are not registered: the server's own
     /// <c>404</c>. The body is bounded (<see cref="RequestBytes"/>), a malformed one is a <c>400</c> of a fixed class that quotes nothing, and <b>nothing of a token or a body is logged</b>. The answer carries an
     /// <c>outcome</c> word from a fixed list; the route's own words are the contract with the caller, so a later release adds routes and words and a caller treats an unknown one as a failure.
     /// </para>
@@ -29,13 +29,15 @@ namespace Halcyon.Grid.UserServer.Modules
     {
         private static readonly ILog m_log = LogManager.GetLogger(MethodBase.GetCurrentMethod().DeclaringType);
 
+        // The routes are: signup/options, signup/create (with a sign-up service), signup/apply and signup/status (with the approval queue). account/invites is the service's (AccountInviteService) and is wired by the
+        // signed-in browser stage, not by a token alone.
+
         /// <summary>Where the routes are: the one prefix, versioned.</summary>
         public const string Prefix = "/account-service/v1/";
 
         /// <summary>The most bytes of a call that is read: a call is a few short fields. <c>413</c> over it, unread when it declares so.</summary>
         public const int RequestBytes = 16 * 1024;
 
-        private const string UnauthorizedBody = "{\"error\":\"unauthorized\"}";
         private static readonly TimeSpan RefusalReportEvery = TimeSpan.FromMinutes(1);
 
         private readonly byte[][] m_tokenDigests;
@@ -45,7 +47,7 @@ namespace Halcyon.Grid.UserServer.Modules
         private long m_refused;
         private long m_lastReport = Environment.TickCount64;
 
-        public AccountServiceRoutes(AccountServiceSettings settings, SignUpModesSetting modes, SignUpService signUp = null, AccountInviteService invites = null, SignUpApplicationService applications = null, bool askNote = true)
+        public AccountServiceRoutes(AccountServiceSettings settings, SignUpModesSetting modes, SignUpService signUp = null, SignUpApplicationService applications = null, bool askNote = true)
         {
             if (settings == null)
                 throw new ArgumentNullException(nameof(settings));
@@ -66,8 +68,9 @@ namespace Halcyon.Grid.UserServer.Modules
             };
             if (signUp != null)
                 m_routes[Prefix + "signup/create"] = signUp.Create;
-            if (invites != null)
-                m_routes[Prefix + "account/invites"] = invites.Handle;
+            // account/invites is not registered here (review M2, brief 123 item C1): AccountInviteService takes the resident from a caller-supplied user_id, so a holder of this channel's token
+            // would act as any resident, and the design says every change to a resident's codes needs the resident's password. The signed-in browser stage (C4 stage 3) registers it with the resident's session and
+            // the password asked again; this constructor then takes the service back, and AccountServiceRoutesTests holds it to taking none until then.
             if (applications != null)
             {
                 m_routes[Prefix + "signup/apply"] = applications.Apply;
@@ -154,16 +157,16 @@ namespace Halcyon.Grid.UserServer.Modules
 
             public override byte[] Handle(string path, Stream request, OSHttpRequest httpRequest, OSHttpResponse httpResponse)
             {
-                httpResponse.ContentType = "application/json";
-
-                // The credential first, from the headers, whatever the body is and whichever route this is.
+                // The credential first, from the headers, whatever the body is and whichever route this is. A call that does not have it gets the server's own 404, the answer of a path that is not there: this
+                // port is the viewers' login port, and a stranger must not be able to tell by a status, a body or a header that the account service is on (review L5). Nothing is set on the response before it
+                // is known who asks, so no header of the service's own (a content type, a challenge) is in that answer.
                 if (!m_owner.Authorized(httpRequest.Headers))
                 {
                     m_owner.NoteRefusal(httpRequest);
-                    httpResponse.StatusCode = 401;
-                    httpResponse.AddHeader("WWW-Authenticate", "Bearer");
-                    return Encoding.ASCII.GetBytes(UnauthorizedBody);
+                    return BaseHttpServer.SendPlainNotFound(httpResponse);
                 }
+
+                httpResponse.ContentType = "application/json";
 
                 // The path is the whole request target, query included: the route is one exact path, so a longer one or one with a query is not there.
                 if (!m_owner.m_routes.TryGetValue(path ?? String.Empty, out Func<JsonElement?, AccountServiceAnswer> route))

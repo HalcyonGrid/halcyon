@@ -1,4 +1,5 @@
 using System;
+using System.Collections.Generic;
 using Halcyon.Data.MySQL;
 
 namespace Halcyon.Framework.Communications.Services
@@ -15,6 +16,9 @@ namespace Halcyon.Framework.Communications.Services
         /// <summary>No such application, or it lapsed.</summary>
         NotFound,
     }
+
+    /// <summary>How many applications a bulk rejection rejected, and how many invitations of those it revoked (one an approval that stopped half way had made).</summary>
+    public sealed record ApplicationRejectCount(int Rejected, int InvitationsRevoked);
 
     /// <summary>
     /// What an operator does with an application (ADR 0051 decision 6, brief 123 item C1 stage 4). <b>Approving turns the application's code into an invitation for that one name</b> through
@@ -82,16 +86,59 @@ namespace Halcyon.Framework.Communications.Services
             }
         }
 
-        public static ApplicationDecision Reject(SignUpApplicationStore applications, Guid id, Guid by)
+        /// <summary>How many applications one batch of a bulk rejection takes (and how many invitations one batch revokes).</summary>
+        private const int BulkBatch = 500;
+
+        /// <summary>
+        /// Rejects every waiting application the filter names, a batch at a time, and revokes whatever invitations those applications had (an approval that stopped half way makes one). Only
+        /// <see cref="ApplicationStateFilter.Waiting"/> can be rejected: the bulk action never turns an approved application into a rejected one. Safe to repeat and safe on several copies at once.
+        /// </summary>
+        /// <exception cref="ArgumentException">The filter's state is not waiting.</exception>
+        public static ApplicationRejectCount RejectMany(SignUpApplicationStore applications, SignUpInviteStore invites, ApplicationFilter filter, Guid by)
         {
             if (applications == null)
                 throw new ArgumentNullException(nameof(applications));
+            if (invites == null)
+                throw new ArgumentNullException(nameof(invites));
+            if (filter == null)
+                throw new ArgumentNullException(nameof(filter));
+            if (filter.State != ApplicationStateFilter.Waiting)
+                throw new ArgumentException("Only waiting applications can be rejected.", nameof(filter));
+
+            int rejected = 0;
+            int revoked = 0;
+            while (true)
+            {
+                IReadOnlyList<Guid> batch = applications.RejectWaiting(filter, by, RejectedKeepDays * 86400L, BulkBatch);
+                if (batch.Count == 0)
+                    break;
+                rejected += batch.Count;
+                revoked += invites.RevokeMany(batch);
+                if (batch.Count < BulkBatch)
+                    break;
+            }
+
+            return new ApplicationRejectCount(rejected, revoked);
+        }
+
+        /// <summary>
+        /// Rejects one application and revokes the invitation an approval of it may have made (an approval that stopped between its two steps leaves a code that works for that name; the rejection ends it). The
+        /// revoke is a conditional statement and safe to repeat, and it also follows an <see cref="ApplicationDecision.AlreadyDecided"/>, so that repeating the rejection mends a stop between its two steps.
+        /// </summary>
+        public static ApplicationDecision Reject(SignUpApplicationStore applications, SignUpInviteStore invites, Guid id, Guid by)
+        {
+            if (applications == null)
+                throw new ArgumentNullException(nameof(applications));
+            if (invites == null)
+                throw new ArgumentNullException(nameof(invites));
 
             switch (applications.Reject(id, by, RejectedKeepDays * 86400L))
             {
                 case ApplicationDecideResult.Decided:
+                    invites.Revoke(id, null);
                     return ApplicationDecision.Decided;
                 case ApplicationDecideResult.AlreadyDecided:
+                    invites.Revoke(id, null);
                     return ApplicationDecision.AlreadyDecided;
                 case ApplicationDecideResult.NotFound:
                     return ApplicationDecision.NotFound;

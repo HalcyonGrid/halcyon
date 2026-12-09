@@ -2,7 +2,9 @@ using System;
 using System.Collections.Generic;
 using System.Globalization;
 using System.Linq;
+using System.Threading;
 using Halcyon.Data.SimpleDB;
+using MySqlConnector;
 
 namespace Halcyon.Data.MySQL
 {
@@ -210,8 +212,9 @@ namespace Halcyon.Data.MySQL
 
         /// <summary>
         /// Takes one use of the code with this hash, or null for a code that cannot be used (not there, revoked, used up, expired, or for another name: all alike). One conditional <c>UPDATE</c>: the use is taken or it is
-        /// not, whatever else runs at the same time. A code bound to a name serves only that name (compared with the column's collation, so case does not matter); <paramref name="forFirst"/> and
-        /// <paramref name="forLast"/> are the name an account would be stored with.
+        /// not, whatever else runs at the same time. A code bound to a name serves only that exact spelling: compared ordinally (<c>utf8mb4_bin</c>, not the column's case and accent folding), because an account is stored with
+        /// the case and the letters it was made with (ADR 0044: the skeleton keys are for uniqueness, not for the name) and an approval is for the name an operator saw. <paramref name="forFirst"/> and
+        /// <paramref name="forLast"/> are the name an account would be stored with, composed to NFC as the name rules do (the caller does it).
         /// </summary>
         public virtual Guid? TryUse(string codeHash, string forFirst, string forLast)
         {
@@ -219,13 +222,71 @@ namespace Halcyon.Data.MySQL
             {
                 Dictionary<string, object> parms = new Dictionary<string, object> { ["?hash"] = codeHash ?? string.Empty, ["?first"] = forFirst ?? string.Empty, ["?last"] = forLast ?? string.Empty };
                 int taken = conn.QueryNoResults(
-                    "UPDATE signup_invites SET uses = uses + 1 WHERE code_hash = ?hash AND " + Usable + " AND (for_first = '' OR (for_first = ?first AND for_last = ?last))", parms);
+                    "UPDATE signup_invites SET uses = uses + 1 WHERE code_hash = ?hash AND " + Usable + " AND (for_first = '' OR (for_first = ?first COLLATE utf8mb4_bin AND for_last = ?last COLLATE utf8mb4_bin))", parms);
                 if (taken == 0)
                     return null;
 
                 List<Dictionary<string, string>> found = conn.QueryWithResults("SELECT id FROM signup_invites WHERE code_hash = ?hash", new Dictionary<string, object> { ["?hash"] = codeHash });
                 return found.Count == 0 ? null : Guid.Parse(found[0]["id"]);
             }
+        }
+
+        /// <summary>
+        /// Stores a code only if its maker holds fewer than <paramref name="limit"/> unused codes that can still be used, in <b>one conditional statement</b>: the count and the insert cannot be separated by another call, so
+        /// however many calls race, no more than the limit are made (review L7). False when the maker is at the limit. A deadlock between racing callers is run again a few times, then thrown.
+        /// </summary>
+        public virtual bool MakeWithinLimit(NewInvite invite, int limit)
+        {
+            for (int attempt = 1; ; attempt++)
+            {
+                try
+                {
+                    using (ISimpleDB conn = m_connections.GetConnection())
+                    {
+                        return conn.QueryNoResults(
+                            "INSERT INTO signup_invites (id, code_hash, created_by, created, expires, max_uses, uses, revoked, label, for_first, for_last) "
+                            + "SELECT ?id, ?hash, ?by, ?created, ?expires, ?max, 0, 0, ?label, ?first, ?last FROM DUAL "
+                            + "WHERE (SELECT COUNT(*) FROM signup_invites WHERE created_by = ?by AND uses = 0 AND " + Usable + ") < ?limit",
+                            new Dictionary<string, object>
+                            {
+                                ["?id"] = Text(invite.Id),
+                                ["?hash"] = invite.CodeHash,
+                                ["?by"] = Text(invite.CreatedBy),
+                                ["?created"] = invite.Created,
+                                ["?expires"] = invite.Expires,
+                                ["?max"] = (object)invite.MaxUses ?? DBNull.Value,
+                                ["?label"] = invite.Label ?? string.Empty,
+                                ["?first"] = invite.ForFirst ?? string.Empty,
+                                ["?last"] = invite.ForLast ?? string.Empty,
+                                ["?limit"] = limit,
+                            }) > 0;
+                    }
+                }
+                catch (MySqlException e) when (attempt < 8 && (e.ErrorCode == MySqlErrorCode.LockDeadlock || e.ErrorCode == MySqlErrorCode.LockWaitTimeout))
+                {
+                    Thread.Sleep(Random.Shared.Next(5, 40) * attempt);
+                }
+            }
+        }
+
+        /// <summary>Stops, by id, every one of these codes that can still be used (a partly used one too); returns how many. A code that has ended is left as it was. One conditional statement per batch.</summary>
+        public virtual int RevokeMany(IReadOnlyList<Guid> ids)
+        {
+            if (ids == null || ids.Count == 0)
+                return 0;
+
+            int revoked = 0;
+            using (ISimpleDB conn = m_connections.GetConnection())
+            {
+                for (int start = 0; start < ids.Count; start += Batch)
+                {
+                    Dictionary<string, object> parms = new Dictionary<string, object>();
+                    string markers = InList(ids.Skip(start).Take(Batch).Select(Text).ToList(), parms);
+                    revoked += conn.QueryNoResults("UPDATE signup_invites SET revoked = UNIX_TIMESTAMP() WHERE id IN (" + markers + ") AND " + Usable, parms);
+                }
+            }
+
+            return revoked;
         }
 
         /// <summary>Records who was made with a use already taken. Writing it twice for one account is one record.</summary>

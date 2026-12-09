@@ -31,23 +31,18 @@ namespace Halcyon.UserServer.Tests
     public class AccountInvitesTests
     {
         private const string Token = "account-service-token-0123456789-abcdefghij";
-        private const string Path = "/account-service/v1/account/invites";
         private const long Now = 1800000000;
 
-        private BaseHttpServer m_server;
-        private int m_port;
         private FakeAccountUsers m_users;
         private MemoryInviteStore m_invites;
+        private AccountInviteService m_service;
         private UUID m_alice;
         private UUID m_bob;
 
+        // The route is not registered in this release (review M2: it trusts a caller-supplied user_id; the signed-in browser stage wires it with the resident's session), so the service is called as that stage will
+        // call it: with the body the route would hand it. AccountServiceRoutesTests and the fixture at the end of this file hold the route to being absent.
         private void Start(int residentInvites = 2, int minDays = 30, long aliceCreated = Now - 40 * 86400)
         {
-            TcpListener listener = new TcpListener(IPAddress.Loopback, 0);
-            listener.Start();
-            m_port = ((IPEndPoint)listener.LocalEndpoint).Port;
-            listener.Stop();
-
             m_users = new FakeAccountUsers();
             m_alice = UUID.Random();
             m_bob = UUID.Random();
@@ -56,18 +51,7 @@ namespace Halcyon.UserServer.Tests
             m_invites = new MemoryInviteStore { Now = Now };
 
             SignUpSettings settings = new SignUpSettings { ResidentInvites = residentInvites, ResidentInviteMinAccountDays = minDays };
-            AccountInviteService service = new AccountInviteService(m_users, m_invites, settings, () => Now);
-            SignUpModesSetting modes = new SignUpModesSetting(new FakeGridSettings(), new[] { "invite" }, TimeSpan.Zero);
-            AccountServiceRoutes routes = new AccountServiceRoutes(new AccountServiceSettings { Token = Token }, modes, null, service);
-            m_server = new BaseHttpServer((uint)m_port, IPAddress.Loopback);
-            routes.Register(m_server);
-            m_server.Start();
-        }
-
-        [TearDown]
-        public void StopServer()
-        {
-            m_server?.Stop();
+            m_service = new AccountInviteService(m_users, m_invites, settings, () => Now);
         }
 
         private sealed class Answer
@@ -78,16 +62,20 @@ namespace Halcyon.UserServer.Tests
             public string Outcome => Json.GetProperty("outcome").GetString();
         }
 
-        private async Task<Answer> Call(object body)
+        private Task<Answer> Call(object body)
         {
-            using HttpClient http = new HttpClient();
-            HttpRequestMessage request = new HttpRequestMessage(HttpMethod.Post, "http://127.0.0.1:" + m_port + Path)
+            JsonElement element = JsonDocument.Parse(body as string ?? JsonSerializer.Serialize(body)).RootElement.Clone();
+            AccountServiceAnswer answer;
+            try
             {
-                Content = new StringContent(body as string ?? JsonSerializer.Serialize(body), Encoding.UTF8, "application/json"),
-            };
-            request.Headers.Authorization = new AuthenticationHeaderValue("Bearer", Token);
-            using HttpResponseMessage answer = await http.SendAsync(request);
-            return new Answer { Status = (int)answer.StatusCode, Body = await answer.Content.ReadAsStringAsync() };
+                answer = m_service.Handle(element);
+            }
+            catch (Exception)
+            {
+                // What the route table does with a call that throws.
+                answer = new AccountServiceAnswer(500, "error", null);
+            }
+            return Task.FromResult(new Answer { Status = answer.Status, Body = Encoding.UTF8.GetString(answer.ToUtf8()) });
         }
 
         private Task<Answer> Make(UUID user, Dictionary<string, object> more = null)
@@ -333,6 +321,111 @@ namespace Halcyon.UserServer.Tests
             Assert.That((failed.Status, failed.Outcome), Is.EqualTo((500, "error")));
             string all = String.Join("\n", log.Lines) + failed.Body;
             Assert.That(all, Does.Not.Contain(code).And.Not.Contain(code.Replace("-", String.Empty)).And.Not.Contain("typed-marker"));
+        }
+
+        // Making is one conditional statement (review L7)
+
+        [Test]
+        public async Task ACallThatFallsBetweenTheCountAndTheIssueCannotPassTheLimit()
+        {
+            Start(residentInvites: 1);
+            bool inner = false;
+            // The moment between "how many are held" and "make one": another call made in it (what two requests at once do) would be missed by a count taken before it.
+            m_invites.AfterHeldBy = () =>
+            {
+                if (inner)
+                    return;
+                inner = true;
+                m_service.Handle(JsonDocument.Parse(JsonSerializer.Serialize(new { action = "make", user_id = m_alice.ToString() })).RootElement.Clone());
+            };
+
+            Answer outer = await Make(m_alice);
+
+            Assert.That(m_invites.List(new InviteFilter(InviteStateFilter.All, m_alice.Guid), 10, null).Items.Count, Is.EqualTo(1), "never more than the limit, whatever fell between the count and the issue");
+            Assert.That(outer.Outcome, Is.AnyOf("ok", "limit"));
+        }
+
+        [Test]
+        public async Task ManyCallsAtOnceMakeExactlyTheLimit()
+        {
+            Start(residentInvites: 3);
+
+            Answer[] answers = await Task.WhenAll(Enumerable.Range(0, 20).Select(_ => Task.Run(() => Make(m_alice))));
+
+            Assert.That(answers.Count(a => a.Outcome == "ok"), Is.EqualTo(3));
+            Assert.That(answers.Count(a => a.Outcome == "limit"), Is.EqualTo(17));
+            Assert.That(m_invites.HeldBy(m_alice.Guid), Is.EqualTo(3));
+        }
+    }
+
+    /// <summary>
+    /// <c>account/invites</c> is not registered in this release (review M2, brief 123 item C1): it takes the resident from a caller-supplied <c>user_id</c>, so a holder of the channel's token would act as any resident, which
+    /// the design says never happens (every change needs the resident's password). The signed-in browser stage (C4 stage 3) wires it with the resident's session and asks for the password again for a change. Until then the
+    /// path is the server's own <c>404</c> even with the token and <c>resident_invites</c> above 0.
+    /// </summary>
+    [TestFixture]
+    public class AccountInvitesRouteIsNotRegisteredTests
+    {
+        private const string Token = "account-service-token-0123456789-abcdefghij";
+        private const string Path = "/account-service/v1/account/invites";
+
+        private BaseHttpServer m_server;
+        private int m_port;
+
+        [TearDown]
+        public void StopServer()
+        {
+            m_server?.Stop();
+        }
+
+        [Test]
+        public async Task WithTheTokenAndResidentInvitesAboveZeroTheRouteAnswersAsAnUnknownOne()
+        {
+            TcpListener listener = new TcpListener(IPAddress.Loopback, 0);
+            listener.Start();
+            m_port = ((IPEndPoint)listener.LocalEndpoint).Port;
+            listener.Stop();
+            FakeAccountUsers users = new FakeAccountUsers();
+            UUID alice = UUID.Random();
+            users.Profiles[alice] = new UserProfileData { ID = alice, FirstName = "Alice", SurName = "Jones", Created = 1 };
+            SignUpSettings settings = new SignUpSettings { ResidentInvites = 5, ResidentInviteMinAccountDays = 0 };
+            MemoryInviteStore invites = new MemoryInviteStore();
+            SignUpModesSetting modes = new SignUpModesSetting(new FakeGridSettings(), new[] { "invite" }, TimeSpan.Zero);
+            SignUpService signUp = new SignUpService(users, modes, settings, new MemoryThrottleCounters(), new LoginGate(8), invites);
+            AccountServiceRoutes routes = new AccountServiceRoutes(new AccountServiceSettings { Token = Token }, modes, signUp);
+            m_server = new BaseHttpServer((uint)m_port, IPAddress.Loopback);
+            routes.Register(m_server);
+            m_server.Start();
+
+            using HttpClient http = new HttpClient();
+            async Task<(int Status, string Body)> Post(string path)
+            {
+                HttpRequestMessage request = new HttpRequestMessage(HttpMethod.Post, "http://127.0.0.1:" + m_port + path)
+                {
+                    Content = new StringContent("{\"action\":\"make\",\"user_id\":\"" + alice + "\"}", Encoding.UTF8, "application/json"),
+                };
+                request.Headers.Authorization = new AuthenticationHeaderValue("Bearer", Token);
+                using HttpResponseMessage answer = await http.SendAsync(request);
+                return ((int)answer.StatusCode, await answer.Content.ReadAsStringAsync());
+            }
+
+            (int status, string body) = await Post(Path);
+            (int otherStatus, string otherBody) = await Post("/account-service/v1/account/nothing");
+
+            Assert.That(status, Is.EqualTo(404));
+            Assert.That(body, Is.EqualTo(otherBody), "the same answer as any path that is not there");
+            Assert.That(otherStatus, Is.EqualTo(404));
+            Assert.That(invites.Count, Is.EqualTo(0), "and nothing was made");
+        }
+
+        [Test]
+        public void TheRoutesTakeNoInvitesServiceSoNothingCanRegisterOneByMistake()
+        {
+            foreach (System.Reflection.ConstructorInfo constructor in typeof(AccountServiceRoutes).GetConstructors())
+            {
+                Assert.That(constructor.GetParameters().Select(p => p.ParameterType), Has.None.EqualTo(typeof(AccountInviteService)),
+                    "the signed-in browser stage (C4 stage 3) adds the parameter back with the session check; until then there is none");
+            }
         }
     }
 }

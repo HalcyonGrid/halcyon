@@ -35,6 +35,11 @@ namespace Halcyon.Grid.UserServer.Modules
 
         public const string ApplyKeyPrefix = "signup:apply:";
 
+        /// <summary>The counter of applications stored on the whole grid in an hour (review M1; <c>[SignUp] applications_per_hour</c>), the counterpart of <see cref="SignUpService.GridKey"/>.</summary>
+        public const string ApplyGridKey = "signup:apply-grid";
+
+        public static readonly TimeSpan ApplyGridWindow = TimeSpan.FromHours(1);
+
         /// <summary>The note's bound, in characters (ADR 0051 decision 6.1).</summary>
         public const int NoteLimit = 500;
 
@@ -92,6 +97,9 @@ namespace Halcyon.Grid.UserServer.Modules
                 if (count > m_settings.PostsPerAddressPerHour)
                     return Decided("busy");
                 if (await m_counters.GetAsync(ApplyKeyPrefix + part).ConfigureAwait(false) >= m_settings.ApplicationsPerAddressPerDay)
+                    return Decided("busy");
+                // The whole grid's hour, before the name is checked or anything is read or written: many addresses (an IPv6 /56 is 256 of the /64s the counters use) cannot fill the queue faster than this.
+                if (await m_counters.GetAsync(ApplyGridKey).ConfigureAwait(false) >= m_settings.ApplicationsPerHour)
                     return Decided("busy");
             }
             catch (Exception e) when (!(e is OutOfMemoryException))
@@ -221,6 +229,7 @@ namespace Halcyon.Grid.UserServer.Modules
             try
             {
                 await m_counters.IncrementAsync(ApplyKeyPrefix + part, ApplyAddressWindow).ConfigureAwait(false);
+                await m_counters.IncrementAsync(ApplyGridKey, ApplyGridWindow).ConfigureAwait(false);
             }
             catch (Exception e) when (!(e is OutOfMemoryException))
             {

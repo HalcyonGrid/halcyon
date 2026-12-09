@@ -111,9 +111,8 @@ namespace Halcyon.Grid.UserServer
         private Halcyon.Data.MySQL.SignUpModesSetting m_signUpModes;
         private SignUpService m_signUp;
 
-        /// <summary>The invitation codes (core upgrade 22), their service call for the account page and the hourly sweep of the ended ones (ADR 0051 decisions 5 and 16).</summary>
+        /// <summary>The invitation codes (core upgrade 22) and the hourly sweep of the ended ones (ADR 0051 decisions 5 and 16). The resident's calls (<see cref="AccountInviteService"/>) are not wired here: the signed-in browser stage does it with the resident's session.</summary>
         private Halcyon.Data.MySQL.SignUpInviteStore m_signUpInvites;
-        private AccountInviteService m_accountInvites;
         private InviteSweeper m_inviteSweeper;
 
         /// <summary>The approval queue (core upgrade 23): the applications and their account service calls (ADR 0051 decision 6).</summary>
@@ -509,13 +508,12 @@ namespace Halcyon.Grid.UserServer
             m_signUpApplications = new Halcyon.Data.MySQL.SignUpApplicationStore(Cfg.DatabaseConnect);
             m_signUp = new SignUpService(m_userDataBaseService, m_signUpModes, m_signUpSettings, signUpCounters, Halcyon.Security.LoginGate.Shared, m_signUpInvites, m_signUpApplications);
             m_applicationService = new SignUpApplicationService(m_userDataBaseService, m_signUpModes, m_signUpSettings, signUpCounters, m_signUpApplications, m_signUpInvites);
-            m_accountInvites = new AccountInviteService(m_userDataBaseService, m_signUpInvites, m_signUpSettings);
             m_inviteSweeper = new InviteSweeper(m_signUpInvites, m_signUpSettings.InviteHistoryDays, m_signUpApplications);
             m_inviteSweeper.Start();
-            m_log.InfoFormat("[STARTUP]: Invitation codes: wrong codes limited to {0} an hour from one address; residents may hold {1} unused code(s) ({2}); ended codes are swept after {3} days, by every copy of this server",
-                m_signUpSettings.WrongCodesPerAddressPerHour, m_signUpSettings.ResidentInvites, m_signUpSettings.ResidentInvites == 0 ? "off: residents make none" : "accounts at least " + m_signUpSettings.ResidentInviteMinAccountDays + " days old", m_signUpSettings.InviteHistoryDays);
-            m_log.InfoFormat("[STARTUP]: Applications (approval mode): at most {0} wait at once, {1} from one address a day; one waits {2} days and an approved one may be finished for as long; the note is {3}; lapsed ones are swept by every copy of this server",
-                m_signUpSettings.ApplicationsPendingMax, m_signUpSettings.ApplicationsPerAddressPerDay, m_signUpSettings.ApplicationDays, m_signUpSettings.AskNote ? "asked for" : "not asked for");
+            m_log.InfoFormat("[STARTUP]: Invitation codes: wrong codes limited to {0} an hour from one address; residents' own codes are not served in this release ([SignUp] resident_invites = {1} takes effect with the signed-in account page); ended codes are swept after {2} days, by every copy of this server",
+                m_signUpSettings.WrongCodesPerAddressPerHour, m_signUpSettings.ResidentInvites, m_signUpSettings.InviteHistoryDays);
+            m_log.InfoFormat("[STARTUP]: Applications (approval mode): at most {0} wait at once, {1} from one address a day and {4} an hour on the grid; one waits {2} days and an approved one may be finished for as long; the note is {3}; lapsed ones are swept by every copy of this server",
+                m_signUpSettings.ApplicationsPendingMax, m_signUpSettings.ApplicationsPerAddressPerDay, m_signUpSettings.ApplicationDays, m_signUpSettings.AskNote ? "asked for" : "not asked for", m_signUpSettings.ApplicationsPerHour);
             m_log.InfoFormat(m_sharedStore != null
                 ? "[STARTUP]: Sign-up throttles: counted in the shared store at {0} ({1} posts an hour and {2} accounts a day from one address, {3} accounts an hour on the grid)"
                 : "[STARTUP]: Sign-up throttles: counted in this process (no [SharedStore] is set; one copy of the user server only; {1} posts an hour and {2} accounts a day from one address, {3} accounts an hour on the grid)",
@@ -562,7 +560,7 @@ namespace Halcyon.Grid.UserServer
         protected virtual void RegisterHttpHandlers()
         {
             m_loginService.RegisterHandlers(m_httpServer);
-            new AccountServiceRoutes(m_accountServiceSettings, m_signUpModes, m_signUp, m_accountInvites, m_applicationService, m_signUpSettings.AskNote).Register(m_httpServer);
+            new AccountServiceRoutes(m_accountServiceSettings, m_signUpModes, m_signUp, m_applicationService, m_signUpSettings.AskNote).Register(m_httpServer);
 
             m_userManager.RegisterHandlers(m_httpServer);
             m_friendsModule.RegisterHandlers(m_httpServer);

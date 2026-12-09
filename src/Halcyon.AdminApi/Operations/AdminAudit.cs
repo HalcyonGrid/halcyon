@@ -21,7 +21,8 @@ namespace Halcyon.AdminApi.Operations
     /// password, a token, a hash or a capability path. The operation and the target are checked against a closed character set before they are written
     /// (a value outside it is written as <c>(invalid)</c>), so no request field can forge a second line. The one exception is a content route's file name
     /// (<c>file &lt;name&gt;</c>), which is safe because the file-name rules (decision 8) have refused every character outside their set already, and the id of the agent, owner
-    /// or user an operation acts on (<c>subject &lt;uuid&gt;</c>), which is a <see cref="Guid"/> and so cannot carry text.
+    /// or user an operation acts on (<c>subject &lt;uuid&gt;</c>), which is a <see cref="Guid"/> and so cannot carry text, and the <c>detail</c> of a bulk operation: <c>key=value</c> words (a state
+    /// word, whole numbers) that the route builds from its own constants and counts, never from a field an operator typed, checked against a closed set before they are written.
     /// </summary>
     public static class AdminAudit
     {
@@ -36,6 +37,9 @@ namespace Halcyon.AdminApi.Operations
         // Letters, digits and ".", "_", "-", ":" (a region id, a process name, "all"): no space, no control character, no quote.
         private static readonly Regex s_word = new Regex("^[A-Za-z0-9._:-]{1,64}\\z", RegexOptions.CultureInvariant);
 
+        // The detail of a bulk operation: words of letters, digits and ".", "_", ":", "-", "=" separated by single spaces, at most 200 characters.
+        private static readonly Regex s_detail = new Regex("^[A-Za-z0-9._:=-]+( [A-Za-z0-9._:=-]+)*\\z", RegexOptions.CultureInvariant);
+
         // The content file-name rule of ADR 0037 decision 8: one segment of letters, digits, "-", "_" and ".", at most 255 characters.
         private static readonly Regex s_file = new Regex("^[A-Za-z0-9_-][A-Za-z0-9._-]{0,254}\\z", RegexOptions.CultureInvariant);
 
@@ -44,7 +48,8 @@ namespace Halcyon.AdminApi.Operations
         /// <param name="jobId">The job the operation started, or null.</param>
         /// <param name="file">A content file's name, already validated by the file-name rules; null for every other operation.</param>
         /// <param name="subject">The id of the agent, owner or user acted on (never a name); written as <c>subject &lt;id&gt;</c>.</param>
-        public static void Write(PrincipalDocument principal, string op, string target, AuditOutcome outcome, string jobId = null, string file = null, Guid? subject = null)
+        /// <param name="detail">The filter and the counts of a bulk operation (<c>state=waiting rejected=3</c>), built by the route from constants and numbers; null for every other operation.</param>
+        public static void Write(PrincipalDocument principal, string op, string target, AuditOutcome outcome, string jobId = null, string file = null, Guid? subject = null, string detail = null)
         {
             try
             {
@@ -54,7 +59,8 @@ namespace Halcyon.AdminApi.Operations
                 string line = "[ADMIN-API] " + who + " op " + Word(op) + " target " + Word(target) + " outcome " + outcome.ToString().ToLowerInvariant()
                     + " job " + (jobId == null ? "-" : Word(jobId))
                     + (file == null ? String.Empty : " file " + (s_file.IsMatch(file) ? file : "(invalid)"))
-                    + (subject == null ? String.Empty : " subject " + subject.Value.ToString("D"));
+                    + (subject == null ? String.Empty : " subject " + subject.Value.ToString("D"))
+                    + (detail == null ? String.Empty : " detail " + (detail.Length <= 200 && s_detail.IsMatch(detail) ? detail : "(invalid)"));
                 m_log.Info(line);
             }
             catch (Exception)

@@ -52,6 +52,9 @@ namespace Halcyon.Grid.UserServer.Modules
         /// <summary><c>applications_per_address_day</c>: applications from one address in a day (ADR 0051 decision 7).</summary>
         public int ApplicationsPerAddressPerDay { get; init; } = 3;
 
+        /// <summary><c>applications_per_hour</c>: applications stored on the whole grid in an hour, a brake on a flood from many addresses (review M1; the counterpart of <see cref="AccountsPerHour"/>).</summary>
+        public int ApplicationsPerHour { get; init; } = 30;
+
         /// <summary><c>ask_note</c>: whether the form asks the applicant for a note for the operator.</summary>
         public bool AskNote { get; init; } = true;
 
@@ -80,6 +83,7 @@ namespace Halcyon.Grid.UserServer.Modules
                 ApplicationDays = Range(config, "application_days", 14, 1, 3650),
                 ApplicationsPendingMax = Limit(config, "applications_pending_max", 500),
                 ApplicationsPerAddressPerDay = Limit(config, "applications_per_address_day", 3),
+                ApplicationsPerHour = Limit(config, "applications_per_hour", 30),
                 AskNote = config?.GetBoolean("ask_note", true) ?? true,
             };
         }

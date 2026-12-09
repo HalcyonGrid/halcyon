@@ -35,6 +35,8 @@ namespace Halcyon.Framework.Communications.Services
         BadLifetime,
         BadLabel,
         BadName,
+        /// <summary>The maker already holds its limit of unused codes that can still be used (only with a limit given to <see cref="InviteIssuing.Issue"/>).</summary>
+        LimitReached,
     }
 
     /// <summary>The result of making a code: the code itself is here once, in its display form, and nowhere else.</summary>
@@ -51,7 +53,8 @@ namespace Halcyon.Framework.Communications.Services
         /// Makes a code: validates what was asked (nothing is stored for a request that is refused), generates the code, stores only its hash and returns the code once. <paramref name="now"/> is the clock the caller
         /// uses (seconds since the epoch). The lifetime has no upper limit; a lifetime so long that it passes the end of time is the longest there is, not an error.
         /// </summary>
-        public static IssuedInvite Issue(SignUpInviteStore store, Guid createdBy, InviteRequest request, long now)
+        /// <param name="heldLimit">When given, the code is stored only if the maker holds fewer than this many unused codes that can still be used, in one conditional statement of the store (a resident's limit); otherwise <see cref="InviteIssueOutcome.LimitReached"/> and nothing is stored.</param>
+        public static IssuedInvite Issue(SignUpInviteStore store, Guid createdBy, InviteRequest request, long now, int? heldLimit = null)
         {
             if (store == null)
                 throw new ArgumentNullException(nameof(store));
@@ -84,7 +87,11 @@ namespace Halcyon.Framework.Communications.Services
             string code = InviteCodes.Generate();
             InviteCodes.TryNormalise(code, out string normalised);
             Guid id = Guid.NewGuid();
-            store.Make(new NewInvite(id, InviteCodes.Hash(normalised), createdBy, now, expires, maxUses, label, forFirst, forLast));
+            NewInvite invite = new NewInvite(id, InviteCodes.Hash(normalised), createdBy, now, expires, maxUses, label, forFirst, forLast);
+            if (heldLimit == null)
+                store.Make(invite);
+            else if (!store.MakeWithinLimit(invite, heldLimit.Value))
+                return Refused(InviteIssueOutcome.LimitReached);
             return new IssuedInvite(InviteIssueOutcome.Issued, id, code, now, expires, maxUses, label, forFirst, forLast);
         }
 

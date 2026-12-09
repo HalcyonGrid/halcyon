@@ -385,7 +385,7 @@ The notice needs the login to know a machine it has seen. This design makes the 
 
 ## Consequences
 
-### Compatibility rows (C1 stage 1 wrote 212 to 217, stage 2 wrote 220 and 221 and stage 3 wrote 227 to 232, stage 4 wrote 237 to 242; the others are provisional numbers, 243 on, until their stage writes them; each item takes the next free ones)
+### Compatibility rows (C1 stage 1 wrote 212 to 217, stage 2 wrote 220 and 221 and stage 3 wrote 227 to 232, stage 4 wrote 237 to 242 and the security-review fixes 243 to 245; the others are provisional numbers, 246 on, until their stage writes them; each item takes the next free ones)
 
 The first draft numbered these 216 to 227. The table is written in the order work lands: the scripted land lists took 209 to 211, stage 1 of C1 took 212 to 217, an avatar's own velocity at a crossing took 218 and 219, stage 2 of C1 took 220 and 221, the access rules as data and their move between regions took 222 to 226, and stage 3 of C1 (invitation codes) took 227 to 232, the arrival stage of item A5 took 233 to 236 and stage 4 of C1 (the approval queue) took 237 to 242, so the rest moved. A stage that writes a row takes the next free number at that time and corrects this table.
 
@@ -401,7 +401,7 @@ The first draft numbered these 216 to 227. The table is written in the order wor
 | 221 | Configuration: `[SignUp] posts_per_address_hour`, `accounts_per_address_day` and `accounts_per_hour`, and three counters in the shared store's `throttle` namespace (additive; written by C1 stage 2) |
 | 227 | Stored: core upgrade 22, the tables `signup_invites` and `signup_invite_uses` (additive; a website toolkit does not know them; written by C1 stage 3) |
 | 228 | Admin API and `halcyon-admin`: the `sign-up` routes (`POST` and `GET /v1/sign-up/invites`, `DELETE /v1/sign-up/invites/{id}`, `POST .../{id}/clear`, `POST .../retire` and `.../clear`), the scopes `signup:read` and `signup:write` and the six `sign-up` commands (additive; written by C1 stage 3) |
-| 229 | User server: `signup/create` reads `code` and may answer `bad_code`, and the account service route `account/invites` (additive; written by C1 stage 3) |
+| 229 | User server: `signup/create` reads `code` and may answer `bad_code` (additive; written by C1 stage 3; the account service route `account/invites` is written but not registered until the signed-in browser stage wires it, review M2) |
 | 230 | Grid pages: the form's `code` field and the sentence for a bad code (additive; written by C1 stage 3) |
 | 231 | Configuration: `[SignUp] wrong_codes_per_address_hour`, `resident_invites`, `resident_invite_min_account_days` and `invite_history_days`, and the counter `signup:code:<address>` in the shared store's `throttle` namespace (additive; written by C1 stage 3) |
 | 232 | Diagnostics: the log stream redacts an invitation code (additive; written by C1 stage 3) |
@@ -411,18 +411,21 @@ The first draft numbered these 216 to 227. The table is written in the order wor
 | 240 | Grid pages: `/signup` holds the form that asks to join while `approval` is a mode, and the new public form `/signup/status` takes `POST` and sets a cookie (additive; written by C1 stage 4) |
 | 241 | Configuration: `[SignUp] application_days`, `applications_pending_max`, `applications_per_address_day` and `ask_note`, and the counter `signup:apply:<address>` in the shared store's `throttle` namespace (additive; written by C1 stage 4) |
 | 242 | Diagnostics: the metric `halcyon.signup.applications`, and the log stream redacts an application code (additive; written by C1 stage 4) |
-| 243 | Login: `login_to_simulator` may answer the reason `tos` and reads `agree_to_tos` (new behaviour, off unless `[Terms] require` holds `"login"`) |
-| 244 | Login: may answer `mfa_challenge`, `mfa_locked` and `mfa_unavailable`, reads `token`, `mfa_hash` and `mac`, and a success may carry `mfa_hash` (new behaviour, only for an account that turned two-factor login on) |
-| 245 | Login: a success may carry `openid_url` and `openid_token` (additive, off unless `[WebSession] enabled`) |
-| 246 | Login: the former session is ended after the second factor, not after the password (changed order, only for an account with two-factor login on) |
-| 247 | Login: a web login key is refused for an account with two-factor login on (changed behaviour, deliberately) |
-| 248 | Grid info: `password` is published when the feature is on and the key is not set (additive; the `register` half was written by C1 stage 2, row 220) |
-| 249 | Stored: the six new core tables the later stages add and the `terms_version` `gridsettings` row (additive; a website toolkit does not know them; the two tables of the invitation codes are row 227 and the table of the approval queue is row 233) |
-| 250 | Admin API: the routes the later stages add (the invitation code routes and the scopes `signup:read` and `signup:write` are row 228, and the approval queue routes are row 238), and `code` and `second_factor_required` at `POST /v1/auth/login` (additive) |
-| 251 | Grid pages: the later paths (`/password-reset`, `/session`, `/account/...`; `/signup/status` is row 240) that take `POST` and set cookies (additive) |
-| 252 | Configuration: `[Terms]`, `[PasswordReset]`, `[WebSession]` and `[TwoFactor]` (additive; all off) |
-| 253 | Shared store: new key namespaces for the user server (additive; an ACL must allow them) |
-| 254 | LSL: `llGetHTTPHeader(id, "cookie")` no longer holds the grid's session cookie (changed behaviour, deliberately; only if question 4 is answered yes) |
+| 243 | Configuration: `[SignUp] applications_per_hour` and the counter `signup:apply-grid` in the shared store's `throttle` namespace (additive; written by the C1 security-review fixes) |
+| 244 | Admin API and `halcyon-admin`: `POST /v1/sign-up/applications/reject` and `sign-up reject-applications`, and a `detail` field on the audit line of a bulk operation (additive; written by the C1 security-review fixes) |
+| 245 | Grid pages: each sign-up form field is bounded before it is forwarded, and a start-up warning for an account service without an `https` `public_url` (changed behaviour, only for a visitor who sends a field no real form holds; written by the C1 security-review fixes) |
+| 246 | Login: `login_to_simulator` may answer the reason `tos` and reads `agree_to_tos` (new behaviour, off unless `[Terms] require` holds `"login"`) |
+| 247 | Login: may answer `mfa_challenge`, `mfa_locked` and `mfa_unavailable`, reads `token`, `mfa_hash` and `mac`, and a success may carry `mfa_hash` (new behaviour, only for an account that turned two-factor login on) |
+| 248 | Login: a success may carry `openid_url` and `openid_token` (additive, off unless `[WebSession] enabled`) |
+| 249 | Login: the former session is ended after the second factor, not after the password (changed order, only for an account with two-factor login on) |
+| 250 | Login: a web login key is refused for an account with two-factor login on (changed behaviour, deliberately) |
+| 251 | Grid info: `password` is published when the feature is on and the key is not set (additive; the `register` half was written by C1 stage 2, row 220) |
+| 252 | Stored: the six new core tables the later stages add and the `terms_version` `gridsettings` row (additive; a website toolkit does not know them; the two tables of the invitation codes are row 227 and the table of the approval queue is row 237) |
+| 253 | Admin API: the routes the later stages add (the invitation code routes and the scopes `signup:read` and `signup:write` are row 228, and the approval queue routes are row 238), and `code` and `second_factor_required` at `POST /v1/auth/login` (additive) |
+| 254 | Grid pages: the later paths (`/password-reset`, `/session`, `/account/...`; `/signup/status` is row 240) that take `POST` and set cookies (additive) |
+| 255 | Configuration: `[Terms]`, `[PasswordReset]`, `[WebSession]` and `[TwoFactor]` (additive; all off) |
+| 256 | Shared store: new key namespaces for the user server (additive; an ACL must allow them) |
+| 257 | LSL: `llGetHTTPHeader(id, "cookie")` no longer holds the grid's session cookie (changed behaviour, deliberately; only if question 4 is answered yes) |
 
 ### What the upgrade guide gains
 

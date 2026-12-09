@@ -34,6 +34,9 @@ namespace Halcyon.Data.MySQL
     /// <summary>An application as a list shows it: never the code and never its hash.</summary>
     public sealed record ApplicationRow(Guid Id, string FirstName, string LastName, string Note, long Applied, long Expires, ApplicationState State, long Decided, Guid? DecidedBy);
 
+    /// <summary>Which applications a bulk action means: those in a state (only <see cref="ApplicationStateFilter.Waiting"/> can be rejected), applied after and before a time (seconds since the epoch, both exclusive).</summary>
+    public sealed record ApplicationFilter(ApplicationStateFilter State, long? AppliedBefore = null, long? AppliedAfter = null);
+
     public sealed record ApplicationPage(IReadOnlyList<ApplicationRow> Items, string Next);
 
     public enum ApplicationApplyResult
@@ -235,6 +238,69 @@ namespace Halcyon.Data.MySQL
                 if (now.Count == 0)
                     return ApplicationDecideResult.NotFound;
                 return int.Parse(now[0]["state"], CultureInfo.InvariantCulture) == (int)to ? ApplicationDecideResult.AlreadyDecided : ApplicationDecideResult.Conflict;
+            }
+        }
+
+        /// <summary>Rejects up to <paramref name="limit"/> waiting applications the filter names, each by the one conditional update of <see cref="Reject"/>; returns the ids it rejected.</summary>
+        public virtual IReadOnlyList<Guid> RejectWaiting(ApplicationFilter filter, Guid by, long keepSeconds, int limit)
+        {
+            if (filter == null)
+                throw new ArgumentNullException(nameof(filter));
+            if (filter.State != ApplicationStateFilter.Waiting)
+                throw new ArgumentException("Only waiting applications can be rejected.", nameof(filter));
+
+            for (int attempt = 1; ; attempt++)
+            {
+                try
+                {
+                    return TryRejectWaiting(filter, by, keepSeconds, Math.Max(1, limit));
+                }
+                catch (MySqlException e) when (attempt < 8 && (e.ErrorCode == MySqlErrorCode.LockDeadlock || e.ErrorCode == MySqlErrorCode.LockWaitTimeout))
+                {
+                    // Another copy rejected or approved some of the same rows at the same moment: nothing here was changed (the transaction rolled back); look again.
+                    Thread.Sleep(Random.Shared.Next(5, 40) * attempt);
+                }
+            }
+        }
+
+        private IReadOnlyList<Guid> TryRejectWaiting(ApplicationFilter filter, Guid by, long keepSeconds, int limit)
+        {
+            string where = "state = 1 AND " + Alive;
+            Dictionary<string, object> parms = new Dictionary<string, object>();
+            if (filter.AppliedBefore.HasValue)
+            {
+                where += " AND applied < ?before";
+                parms["?before"] = filter.AppliedBefore.Value;
+            }
+
+            if (filter.AppliedAfter.HasValue)
+            {
+                where += " AND applied > ?after";
+                parms["?after"] = filter.AppliedAfter.Value;
+            }
+
+            parms["?limit"] = limit;
+            using (ISimpleDB conn = m_connections.GetConnection())
+            using (ITransaction transaction = conn.BeginTransaction())
+            {
+                // The rows are locked as they are chosen, so the ones this returns are exactly the ones it changed.
+                List<string> ids = conn.QueryWithResults("SELECT id FROM signup_applications WHERE " + where + " ORDER BY applied, id LIMIT ?limit FOR UPDATE", parms).Select(r => r["id"]).ToList();
+                if (ids.Count == 0)
+                    return new List<Guid>();
+
+                Dictionary<string, object> update = new Dictionary<string, object> { ["?by"] = Text(by), ["?keep"] = keepSeconds };
+                List<string> marks = new List<string>();
+                for (int i = 0; i < ids.Count; i++)
+                {
+                    marks.Add("?id" + i.ToString(CultureInfo.InvariantCulture));
+                    update[marks[i]] = ids[i];
+                }
+
+                conn.QueryNoResults(
+                    "UPDATE signup_applications SET state = 3, decided = UNIX_TIMESTAMP(), decided_by = ?by, expires = UNIX_TIMESTAMP() + ?keep WHERE id IN (" + string.Join(", ", marks) + ") AND state = 1",
+                    update);
+                transaction.Commit();
+                return ids.Select(Guid.Parse).ToList();
             }
         }
 

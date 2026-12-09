@@ -39,6 +39,12 @@ namespace Halcyon.AdminApi.SignUp
 
     public sealed record ApplicationListModel(IReadOnlyList<ApplicationModel> Applications, string Next);
 
+    /// <summary>Which applications a bulk rejection means. A state is required and only <c>waiting</c> is accepted: forgetting the filter must never mean "all", and a decided application is not undone this way.</summary>
+    public sealed record ApplicationFilterRequest(string State, DateTimeOffset? AppliedBefore, DateTimeOffset? AppliedAfter);
+
+    /// <summary>The answer to a bulk rejection.</summary>
+    public sealed record ApplicationsRejectedModel(int Rejected, int InvitationsRevoked);
+
     /// <summary>The answer to approving or rejecting one application.</summary>
     public sealed record ApplicationDecidedModel(string Id, string State);
 
@@ -266,13 +272,36 @@ namespace Halcyon.AdminApi.SignUp
                         return Task.FromResult<IResult>(OperationErrors.BadRequest("The id of an application is the UUID the list shows."));
                     Guid by = context.Principal().UserId;
                     return ops.RunAsync(context, new OperationSpec("sign-up.application.reject", "application-" + applicationId.ToString("D"), RateClass.Write, Idempotent: false), null, () =>
-                        Task.FromResult(Decided(ApplicationDecisions.Reject(applications, applicationId, by), applicationId, "rejected")));
+                        Task.FromResult(Decided(ApplicationDecisions.Reject(applications, invites, applicationId, by), applicationId, "rejected")));
                 })
                 .RequireScope(Scopes.SignUpWrite)
                 .WithName("rejectSignUpApplication")
                 .WithSummary("Rejects an application. It is kept for seven days (its name is held that long) and then removed. Safe to do twice. 409 application_decided for one that was approved, 404 application_not_found.")
                 .Produces<ApplicationDecidedModel>(StatusCodes.Status200OK)
                 .ProducesApiErrors(StatusCodes.Status400BadRequest, StatusCodes.Status401Unauthorized, StatusCodes.Status403Forbidden, StatusCodes.Status404NotFound, StatusCodes.Status409Conflict, StatusCodes.Status429TooManyRequests, StatusCodes.Status503ServiceUnavailable);
+
+            group.MapPost("/applications/reject", (ApplicationFilterRequest body, HttpContext context, AdminOperations ops) =>
+                {
+                    if (body == null || body.State != "waiting")
+                        return Task.FromResult<IResult>(OperationErrors.BadRequest("state is required and is waiting (only a waiting application is rejected in bulk); appliedBefore and appliedAfter are ISO 8601 times that narrow it."));
+                    ApplicationFilter filter = new ApplicationFilter(ApplicationStateFilter.Waiting, body.AppliedBefore?.ToUnixTimeSeconds(), body.AppliedAfter?.ToUnixTimeSeconds());
+                    Guid by = context.Principal().UserId;
+                    return ops.RunAsync(context, new OperationSpec("sign-up.applications.reject", "applications", RateClass.Write, Idempotent: false), null, () =>
+                    {
+                        ApplicationRejectCount count = ApplicationDecisions.RejectMany(applications, invites, filter, by);
+                        // The filter and the counts, built from numbers and constants: never a name, a note or a code.
+                        string detail = "state=waiting"
+                            + (filter.AppliedBefore.HasValue ? " before=" + filter.AppliedBefore.Value.ToString(CultureInfo.InvariantCulture) : string.Empty)
+                            + (filter.AppliedAfter.HasValue ? " after=" + filter.AppliedAfter.Value.ToString(CultureInfo.InvariantCulture) : string.Empty)
+                            + " rejected=" + count.Rejected.ToString(CultureInfo.InvariantCulture) + " revoked=" + count.InvitationsRevoked.ToString(CultureInfo.InvariantCulture);
+                        return Task.FromResult(OperationOutcome.Ok(new ApplicationsRejectedModel(count.Rejected, count.InvitationsRevoked), auditDetail: detail));
+                    });
+                })
+                .RequireScope(Scopes.SignUpWrite)
+                .WithName("rejectSignUpApplications")
+                .WithSummary("Rejects every waiting application the filter names and revokes any invitation an approval of one had made, and answers how many (rejected, invitationsRevoked). A state is required and only waiting is accepted; appliedBefore and appliedAfter (both exclusive) narrow it. Each is kept for seven days like a single rejection. Safe to repeat. The audit line names the filter and the counts, never a name or a note.")
+                .Produces<ApplicationsRejectedModel>(StatusCodes.Status200OK)
+                .ProducesApiErrors(StatusCodes.Status400BadRequest, StatusCodes.Status401Unauthorized, StatusCodes.Status403Forbidden, StatusCodes.Status429TooManyRequests, StatusCodes.Status503ServiceUnavailable);
         }
 
         private static OperationOutcome Decided(ApplicationDecision decision, Guid id, string state)

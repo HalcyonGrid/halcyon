@@ -27,15 +27,29 @@ namespace Halcyon.Security
         Task ResetAsync(string key);
     }
 
-    /// <summary>Throttle counters in this process, under one lock, bounded: expired keys are swept when the table grows.</summary>
+    /// <summary>
+    /// Throttle counters in this process, under one lock, bounded: expired keys are swept when the table has grown to <see cref="SweepAbove"/> keys, <b>at most once per <see cref="SweepInterval"/></b> (review L3 of the sign-up
+    /// review: a sweep on every new key past the threshold scanned the whole table under the lock each time, and sign-up makes a key for every visitor address a stranger can vary).
+    /// </summary>
     public sealed class MemoryThrottleCounters : IThrottleCounters
     {
         /// <summary>When the table holds this many keys, expired ones are swept before a new one is added.</summary>
         public const int SweepAbove = 10000;
 
+        /// <summary>The least time between two sweeps: a sweep is one pass over the table under the lock, so it is not run for every new key.</summary>
+        public static readonly TimeSpan SweepInterval = TimeSpan.FromMinutes(1);
+
         private readonly object m_lock = new object();
         private readonly Dictionary<string, (long Count, DateTimeOffset Deadline)> m_counters = new Dictionary<string, (long, DateTimeOffset)>(StringComparer.Ordinal);
         private readonly TimeProvider m_clock;
+        private DateTimeOffset m_lastSweep;
+        private long m_scanned;
+
+        /// <summary>How many table entries the sweeps have looked at in all: a measure of the work they did, which a test bounds.</summary>
+        public long EntriesScannedBySweeps
+        {
+            get { lock (m_lock) return m_scanned; }
+        }
 
         public MemoryThrottleCounters()
             : this(TimeProvider.System)
@@ -45,6 +59,7 @@ namespace Halcyon.Security
         public MemoryThrottleCounters(TimeProvider clock)
         {
             m_clock = clock ?? throw new ArgumentNullException(nameof(clock));
+            m_lastSweep = m_clock.GetUtcNow();
         }
 
         public Task<(long Count, TimeSpan RetryAfter)> IncrementAsync(string key, TimeSpan window)
@@ -59,8 +74,10 @@ namespace Halcyon.Security
                 DateTimeOffset now = m_clock.GetUtcNow();
                 if (!m_counters.TryGetValue(key, out (long Count, DateTimeOffset Deadline) counter) || counter.Deadline <= now)
                 {
-                    if (m_counters.Count >= SweepAbove)
+                    if (m_counters.Count >= SweepAbove && now - m_lastSweep >= SweepInterval)
                     {
+                        m_lastSweep = now;
+                        m_scanned += m_counters.Count;
                         foreach (string stale in m_counters.Where(p => p.Value.Deadline <= now).Select(p => p.Key).ToList())
                             m_counters.Remove(stale);
                     }

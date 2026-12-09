@@ -171,6 +171,25 @@ namespace Halcyon.Testing
             return Decide(id, by, keepSeconds, ApplicationState.Rejected);
         }
 
+        public override IReadOnlyList<Guid> RejectWaiting(ApplicationFilter filter, Guid by, long keepSeconds, int limit)
+        {
+            Check();
+            lock (m_lock)
+            {
+                List<Entry> chosen = m_rows
+                    .Where(r => Live(r) && r.State == ApplicationState.Waiting && (filter.AppliedBefore == null || r.Applied < filter.AppliedBefore.Value) && (filter.AppliedAfter == null || r.Applied > filter.AppliedAfter.Value))
+                    .OrderBy(r => r.Applied).ThenBy(r => r.Id.ToString("D"), StringComparer.Ordinal).Take(limit).ToList();
+                foreach (Entry e in chosen)
+                {
+                    e.State = ApplicationState.Rejected;
+                    e.Decided = Now;
+                    e.DecidedBy = by;
+                    e.Expires = Now + keepSeconds;
+                }
+                return chosen.Select(e => e.Id).ToList();
+            }
+        }
+
         public override bool Delete(Guid id)
         {
             Check();

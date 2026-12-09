@@ -115,6 +115,30 @@ namespace Halcyon.Testing
             }
         }
 
+        public override bool MakeWithinLimit(NewInvite invite, int limit)
+        {
+            Check();
+            lock (m_lock)
+            {
+                if (m_rows.Count(r => r.CreatedBy == invite.CreatedBy && r.Uses == 0 && StateOf(r) == InviteState.Live) >= limit)
+                    return false;
+                Make(invite);
+                return true;
+            }
+        }
+
+        public override int RevokeMany(IReadOnlyList<Guid> ids)
+        {
+            Check();
+            lock (m_lock)
+            {
+                List<Entry> chosen = m_rows.Where(r => ids.Contains(r.Id) && InviteStates.CanBeUsed(StateOf(r))).ToList();
+                foreach (Entry e in chosen)
+                    e.Revoked = Now;
+                return chosen.Count;
+            }
+        }
+
         public override Guid? TryUse(string codeHash, string forFirst, string forLast)
         {
             Check();
@@ -124,7 +148,7 @@ namespace Halcyon.Testing
                 Entry e = m_rows.FirstOrDefault(r => r.Hash == codeHash);
                 if (e == null || !InviteStates.CanBeUsed(StateOf(e)))
                     return null;
-                if (e.ForFirst.Length > 0 && !(String.Equals(e.ForFirst, forFirst, StringComparison.OrdinalIgnoreCase) && String.Equals(e.ForLast, forLast, StringComparison.OrdinalIgnoreCase)))
+                if (e.ForFirst.Length > 0 && !(String.Equals(e.ForFirst, forFirst, StringComparison.Ordinal) && String.Equals(e.ForLast, forLast, StringComparison.Ordinal)))
                     return null;
                 e.Uses++;
                 return e.Id;
@@ -229,11 +253,17 @@ namespace Halcyon.Testing
             }
         }
 
+        /// <summary>Runs after <see cref="HeldBy"/> has counted and before it answers: the moment between a count and what is done with it, which a test fills with another call.</summary>
+        public Action AfterHeldBy { get; set; }
+
         public override int HeldBy(Guid creator)
         {
             Check();
+            int held;
             lock (m_lock)
-                return m_rows.Count(r => r.CreatedBy == creator && r.Uses == 0 && StateOf(r) == InviteState.Live);
+                held = m_rows.Count(r => r.CreatedBy == creator && r.Uses == 0 && StateOf(r) == InviteState.Live);
+            AfterHeldBy?.Invoke();
+            return held;
         }
 
         public override InviteClearCount Sweep(int historyDays, int limit)

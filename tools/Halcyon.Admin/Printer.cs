@@ -56,7 +56,7 @@ namespace Halcyon.Admin
 
             if (view.List == null)
             {
-                Record(output, view.Columns, subject as JsonObject);
+                Record(output, view.Columns, subject as JsonObject, view.Whole);
                 return;
             }
 
@@ -78,7 +78,10 @@ namespace Halcyon.Admin
             }
         }
 
-        private static void Record(TextWriter output, string[] fields, JsonObject record)
+        /// <summary>The most characters of a field a record shows whole (<see cref="ViewSpec.Whole"/>): above any field the server makes (an application's note is 500), so a text that is not what it says still cannot fill a screen.</summary>
+        public const int WholeTextLimit = 2000;
+
+        private static void Record(TextWriter output, string[] fields, JsonObject record, string[] whole)
         {
             if (record == null)
                 return;
@@ -86,7 +89,7 @@ namespace Halcyon.Admin
             string[] present = fields.Where(f => record.ContainsKey(f)).ToArray();
             int width = present.Length == 0 ? 0 : present.Max(f => f.Length);
             foreach (string field in present)
-                output.WriteLine(field.PadRight(width) + "  " + Cell(record[field]));
+                output.WriteLine(field.PadRight(width) + "  " + (whole.Contains(field) ? Cell(record[field], WholeTextLimit) : Cell(record[field])));
         }
 
         private static void Rows(TextWriter output, string[] columns, JsonArray rows)
@@ -118,19 +121,19 @@ namespace Halcyon.Admin
         }
 
         /// <summary>One value as one line of text: a string as it is, a list joined with commas, an object as compact JSON, nothing as a dash.</summary>
-        internal static string Cell(JsonNode value)
+        internal static string Cell(JsonNode value, int maxText = 200)
         {
             switch (value)
             {
                 case null:
                     return "-";
                 case JsonArray array:
-                    return array.Count == 0 ? "-" : string.Join(", ", array.Select(Cell));
+                    return array.Count == 0 ? "-" : string.Join(", ", array.Select(item => Cell(item, maxText)));
                 case JsonObject obj:
                     return Text.Clean(obj.ToJsonString(), 200);
                 case JsonValue scalar:
                     if (scalar.TryGetValue(out string text))
-                        return text.Length == 0 ? "-" : Text.Clean(text, 200);
+                        return text.Length == 0 ? "-" : Text.Clean(text, maxText);
                     return Text.Clean(scalar.ToJsonString(), 60);
                 default:
                     return "-";

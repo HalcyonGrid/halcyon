@@ -228,6 +228,33 @@ namespace Halcyon.UserServer.Tests
         }
 
         [Test]
+        public async Task ACodeBoundToANameServesExactlyThatNameAsAnAccountWouldBeStoredNotACaseOrAccentVariant()
+        {
+            // Review L6: the use compared the name with the column's collation, so an approval of "Jose Smith" served "JOSE Smith", "jose smith" and "Jos\u00e9 Smith". An account is stored with the case and the letters it was
+            // made with (ADR 0044: the skeleton keys are for uniqueness, not for the name), so the approval is for those letters: ordinal, after the same composition the account would get.
+            Start(settings: new SignUpSettings { WrongCodesPerAddressPerHour = 100 });
+            string code = Issue(new InviteRequest { ForFirst = "Jose", ForLast = "Smith" });
+
+            Assert.That((await SignUp("JOS\u00c9", "Smith", code)).Outcome, Is.EqualTo("bad_code"), "an accent");
+            Assert.That((await SignUp("jose", "smith", code)).Outcome, Is.EqualTo("bad_code"), "the case");
+            Assert.That((await SignUp("Jose", "SMITH", code)).Outcome, Is.EqualTo("bad_code"), "the case of the last name");
+            Assert.That(RowOf(code).Uses, Is.EqualTo(0), "none of them took the use");
+
+            Assert.That((await SignUp("Jose", "Smith", code, address: "203.0.113.9")).Outcome, Is.EqualTo("created"));
+            Assert.That((m_users.Calls.Single().FirstName, m_users.Calls.Single().LastName), Is.EqualTo(("Jose", "Smith")));
+        }
+
+        [Test]
+        public async Task ACodeBoundToAComposedNameServesItsDecomposedSpellingToo()
+        {
+            Start();
+            string code = Issue(new InviteRequest { ForFirst = "Jos\u00e9", ForLast = "Smith" });
+
+            Assert.That((await SignUp("Jose\u0301", "Smith", code)).Outcome, Is.EqualTo("created"), "typed decomposed: the same name once composed");
+            Assert.That(m_users.Calls.Single().FirstName, Is.EqualTo("Jos\u00e9"));
+        }
+
+        [Test]
         public async Task ACodeForASingleNameMakesThatSingleNameAccount()
         {
             Start();
@@ -374,6 +401,50 @@ namespace Halcyon.UserServer.Tests
             m_users.FailToStore = true;
 
             Assert.That((await SignUp("Alice", "Jones", code)).Outcome, Is.EqualTo("error"));
+            Assert.That(RowOf(code).Uses, Is.EqualTo(0));
+        }
+
+        [Test]
+        public async Task ACodeIsNotTakenForAPostThatTheNameRulesOrThePasswordRuleRefuseAndTheTableIsNotReadAtAll()
+        {
+            // Review L8: a use was taken before the cheap checks and given back after them, so for that moment a legitimate holder of the same single-use code got bad_code and a wrong-code count.
+            Start(settings: new SignUpSettings { WrongCodesPerAddressPerHour = 1 });
+            string code = Issue();
+
+            Assert.That((await SignUp("Alice", "Jones", code, password: "short")).Outcome, Is.EqualTo("bad_password"));
+            Assert.That((await SignUp("A B", "Jones", code)).Outcome, Is.EqualTo("bad_first_name"));
+            Assert.That((await SignUp("Alice", "J\u0000nes", code)).Outcome, Is.EqualTo("bad_last_name"));
+
+            Assert.That(m_invites.Reads, Is.EqualTo(0), "the code table was not read: no use was taken or given back");
+            Assert.That(await m_counters.GetAsync("signup:code:203.0.113.7"), Is.EqualTo(0), "and nothing counted as a wrong code");
+            Assert.That(m_users.Calls, Is.Empty);
+            Assert.That((await SignUp("Alice", "Jones", code)).Outcome, Is.EqualTo("created"));
+        }
+
+        [Test]
+        public async Task ACodeIsNotGivenBackWhenTheAccountRowWasStoredBeforeTheFailure()
+        {
+            Start();
+            string code = Issue();
+            m_users.ThrowAfterStoring = true;
+
+            Answer answer = await SignUp("Alice", "Jones", code);
+
+            Assert.That((answer.Status, answer.Outcome), Is.EqualTo((500, "error")));
+            Assert.That(m_users.Taken, Does.Contain(FakeAccountUsers.Key("Alice", "Jones")), "the account exists");
+            Assert.That(RowOf(code).Uses, Is.EqualTo(1), "so the single-use code is spent, not usable for a second account");
+        }
+
+        [Test]
+        public async Task ACodeIsGivenBackWhenTheCreationFailedBeforeAnyRowWasStored()
+        {
+            Start();
+            string code = Issue();
+            m_users.Throw = true;
+
+            Assert.That((await SignUp("Alice", "Jones", code)).Outcome, Is.EqualTo("error"));
+
+            Assert.That(m_users.Taken, Is.Empty);
             Assert.That(RowOf(code).Uses, Is.EqualTo(0));
         }
 

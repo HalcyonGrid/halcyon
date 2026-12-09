@@ -121,7 +121,16 @@ namespace Halcyon.Admin
         /// <summary>For a list: scalar properties of the answer printed after the rows as <c>name: value</c> when the answer has them (the whole-set count of a page of the conflict report). The test holds them to the answer's schema.</summary>
         public string[] Footer { get; init; } = Array.Empty<string>();
 
+        /// <summary>
+        /// For a record: fields of <see cref="Columns"/> whose text is shown whole (up to <see cref="Printer.WholeTextLimit"/> characters) instead of cut at the table's 200, still with every control, format and escape character replaced.
+        /// A command whose help promises the whole of a field (an applicant's note) names it here; a list never does, since many long texts would drown it.
+        /// </summary>
+        public string[] Whole { get; init; } = Array.Empty<string>();
+
         public static ViewSpec Record(params string[] fields) => new ViewSpec { Columns = fields };
+
+        /// <summary>A record in which the named fields are shown whole.</summary>
+        public static ViewSpec RecordShowingWhole(string[] whole, params string[] fields) => new ViewSpec { Columns = fields, Whole = whole };
 
         public static ViewSpec Rows(string list, params string[] columns) => new ViewSpec { List = list, Columns = columns };
 

@@ -206,6 +206,66 @@ namespace Halcyon.GridPages.Tests
         }
 
         [Test]
+        public async Task AnApplicationFieldPastItsBoundIsTheFormsOwnErrorAndNothingIsForwardedOrWarned()
+        {
+            using LogCapture log = new LogCapture();
+            m_service.ApplyStatus = 413;
+            Start();
+
+            (HttpResponseMessage first, string firstHtml) = await Apply(first: new string('a', 65));
+            (HttpResponseMessage last, string lastHtml) = await Apply(last: new string('b', 10000));
+            (HttpResponseMessage note, string noteHtml) = await Apply(note: new string('n', 2001));
+
+            foreach ((HttpResponseMessage answer, string html, string sentence) in new[]
+            {
+                (first, firstHtml, "The first name must be 1 to 32 letters, marks or digits, with no space or dot."),
+                (last, lastHtml, "The last name must be 1 to 32 letters, marks or digits with no space, or left empty."),
+                (note, noteHtml, "The note is too long: 2,000 characters at most."),
+            })
+            {
+                using (answer)
+                {
+                    Assert.That((int)answer.StatusCode, Is.EqualTo(200), sentence);
+                    Assert.That(html, Does.Contain(sentence));
+                    Assert.That(InputNames(html), Does.Contain("step").And.Contain("note"), "the form is there again");
+                }
+            }
+            Assert.That(m_service.ApplyCalls, Is.Empty);
+            Assert.That(log.Text(), Does.Not.Contain("could not be asked"));
+        }
+
+        [Test]
+        public async Task AnApplicationNoteAtTheBoundIsForwardedWholeForTheServiceToCut()
+        {
+            Start();
+            string note = new string('n', 2000);
+
+            (HttpResponseMessage answer, _) = await Apply(note: note);
+
+            using (answer)
+                Assert.That((int)answer.StatusCode, Is.EqualTo(200));
+            Assert.That(JsonDocument.Parse(m_service.ApplyCalls.Single().Body).RootElement.GetProperty("note").GetString().Length, Is.EqualTo(2000));
+        }
+
+        [Test]
+        public async Task AStatusCodePastItsBoundIsTheNotApprovedSentenceAndNothingIsForwarded()
+        {
+            using LogCapture log = new LogCapture();
+            m_service.StatusStatus = 413;
+            Start();
+
+            (HttpResponseMessage answer, string html) = await CheckStatus(new string('c', 257));
+
+            using (answer)
+            {
+                Assert.That((int)answer.StatusCode, Is.EqualTo(200));
+                Assert.That(html, Does.Contain("That application code cannot be used."));
+            }
+            Assert.That(m_service.StatusCalls, Is.Empty);
+            Assert.That(log.Text(), Does.Not.Contain("could not be asked"));
+        }
+
+        [Test]
         public async Task TheAppliedPageShowsTheCodeOnceSaysHowLongAndWhereToComeBackAndIsNeverStored()
         {
             Start();

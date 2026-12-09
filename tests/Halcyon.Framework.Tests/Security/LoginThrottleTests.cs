@@ -239,6 +239,38 @@ namespace Halcyon.Framework.Tests.Security
             Assert.That((await counters.IncrementAsync("k0", TimeSpan.FromMinutes(1))).Count, Is.EqualTo(1), "swept, so it starts again");
         }
 
+        [Test]
+        public async Task ManyLiveKeysAreNotSweptAgainForEveryNewKey()
+        {
+            // Review L3 (brief 123 item C1): past SweepAbove live keys a new key used to scan the whole table under the lock, every time; sign-up makes a key per visitor address, so a stranger could make the
+            // counter the slowest thing in the process. The work is counted, not timed: how many table entries the sweeps looked at.
+            ManualClock clock = new ManualClock();
+            MemoryThrottleCounters counters = new MemoryThrottleCounters(clock);
+            const int Keys = MemoryThrottleCounters.SweepAbove + 5000;
+            foreach (int i in Enumerable.Range(0, Keys))
+                await counters.IncrementAsync("k" + i, TimeSpan.FromHours(1));
+
+            Assert.That(counters.EntriesScannedBySweeps, Is.LessThanOrEqualTo(2L * Keys), "one pass over the table at most for fifteen thousand keys made in one instant, not one pass per key");
+        }
+
+        [Test]
+        public async Task TheSweepRunsAgainOnceItsIntervalHasPassedAndTheSweptKeysStartOver()
+        {
+            ManualClock clock = new ManualClock();
+            MemoryThrottleCounters counters = new MemoryThrottleCounters(clock);
+            foreach (int i in Enumerable.Range(0, MemoryThrottleCounters.SweepAbove + 100))
+                await counters.IncrementAsync("k" + i, TimeSpan.FromMinutes(1));
+            long before = counters.EntriesScannedBySweeps;
+
+            clock.Now += TimeSpan.FromMinutes(5);
+            foreach (int i in Enumerable.Range(0, 50))
+                await counters.IncrementAsync("n" + i, TimeSpan.FromMinutes(1));
+
+            Assert.That(counters.EntriesScannedBySweeps - before, Is.GreaterThan(0), "the interval passed, so the table was swept");
+            Assert.That(counters.EntriesScannedBySweeps - before, Is.LessThanOrEqualTo(2L * (MemoryThrottleCounters.SweepAbove + 150)), "once, not once per new key");
+            Assert.That((await counters.IncrementAsync("k0", TimeSpan.FromMinutes(1))).Count, Is.EqualTo(1), "an expired key starts again");
+        }
+
         private static IConfig Security(params (string Key, object Value)[] values)
         {
             IConfigSource source = new ConfigSource();

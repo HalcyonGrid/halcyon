@@ -119,7 +119,7 @@ namespace Halcyon.AdminApi.Tests
             (Guid a, _) = f.Apply("Alice", applied: now - 300);
             (Guid b, _) = f.Apply("Bob", applied: now - 200);
             (Guid c, _) = f.Apply("Carol", applied: now - 100);
-            ApplicationDecisions.Reject(f.Applications, b, Guid.NewGuid());
+            ApplicationDecisions.Reject(f.Applications, f.Invites, b, Guid.NewGuid());
 
             (_, JsonElement waiting, _) = await f.Call(HttpMethod.Get, "/v1/sign-up/applications?state=waiting", reader);
             (_, JsonElement rejected, _) = await f.Call(HttpMethod.Get, "/v1/sign-up/applications?state=rejected", reader);
@@ -295,6 +295,131 @@ namespace Halcyon.AdminApi.Tests
             Assert.That(f.Invites.TryUse(Hash(code), "Alice", "Jones"), Is.Null);
         }
 
+        [Test]
+        public async Task RejectingAnApplicationAlsoRevokesAnInvitationAHalfDoneApprovalLeft()
+        {
+            using Fixture f = new Fixture();
+            string writer = await f.Token("signup:write");
+            (Guid id, string code) = f.Apply();
+            InviteIssuing.IssueForApplication(f.Invites, Guid.NewGuid(), id, Hash(code), "Alice", "Jones", f.Invites.Now, 14 * 86400L);
+
+            Assert.That((await f.Call(HttpMethod.Post, "/v1/sign-up/applications/" + id.ToString("D") + ":reject", writer)).Status, Is.EqualTo(HttpStatusCode.OK));
+
+            Assert.That(f.Invites.TryUse(Hash(code), "Alice", "Jones"), Is.Null, "review L2: a rejected application leaves no usable invitation");
+        }
+
+        // Rejecting in bulk (review M1)
+
+        [Test]
+        public async Task ABulkRejectionRejectsTheWaitingOnesTheFilterNamesAndAnswersTheCounts()
+        {
+            using Fixture f = new Fixture();
+            string writer = await f.Token("signup:write");
+            long now = f.Applications.Now;
+            (Guid a, _) = f.Apply("Alice", applied: now - 300);
+            (Guid b, _) = f.Apply("Bob", applied: now - 200);
+            (Guid c, _) = f.Apply("Carol", applied: now - 100);
+            (Guid approved, _) = f.Apply("Dora", applied: now - 250);
+            await f.Call(HttpMethod.Post, "/v1/sign-up/applications/" + approved.ToString("D") + ":approve", writer);
+            string before = DateTimeOffset.FromUnixTimeSeconds(now - 150).ToString("O");
+
+            (HttpStatusCode status, JsonElement body, string text) = await f.Call(HttpMethod.Post, "/v1/sign-up/applications/reject", writer, new { state = "waiting", appliedBefore = before });
+
+            Assert.That(status, Is.EqualTo(HttpStatusCode.OK), text);
+            Assert.That((body.GetProperty("rejected").GetInt32(), body.GetProperty("invitationsRevoked").GetInt32()), Is.EqualTo((2, 0)));
+            Assert.That((f.Applications.Find(a).State, f.Applications.Find(b).State, f.Applications.Find(c).State, f.Applications.Find(approved).State),
+                Is.EqualTo((ApplicationState.Rejected, ApplicationState.Rejected, ApplicationState.Waiting, ApplicationState.Approved)));
+            Assert.That(f.Invites.Find(approved).State, Is.EqualTo(InviteState.Live));
+            (_, JsonElement again, _) = await f.Call(HttpMethod.Post, "/v1/sign-up/applications/reject", writer, new { state = "waiting", appliedBefore = before });
+            Assert.That(again.GetProperty("rejected").GetInt32(), Is.EqualTo(0), "safe to repeat");
+        }
+
+        [Test]
+        public async Task ABulkRejectionByAnAfterTimeAndTheStateWaitingAloneRejectsEveryWaitingOne()
+        {
+            using Fixture f = new Fixture();
+            string writer = await f.Token("signup:write");
+            long now = f.Applications.Now;
+            f.Apply("Alice", applied: now - 300);
+            f.Apply("Bob", applied: now - 200);
+            f.Apply("Carol", applied: now - 100);
+
+            (_, JsonElement after, _) = await f.Call(HttpMethod.Post, "/v1/sign-up/applications/reject", writer, new { state = "waiting", appliedAfter = DateTimeOffset.FromUnixTimeSeconds(now - 250).ToString("O") });
+            (_, JsonElement rest, _) = await f.Call(HttpMethod.Post, "/v1/sign-up/applications/reject", writer, new { state = "waiting" });
+
+            Assert.That((after.GetProperty("rejected").GetInt32(), rest.GetProperty("rejected").GetInt32()), Is.EqualTo((2, 1)));
+        }
+
+        [Test]
+        public async Task ABulkRejectionRevokesTheInvitationsOfWaitingApplicationsAnApprovalLeftHalfDone()
+        {
+            using Fixture f = new Fixture();
+            string writer = await f.Token("signup:write");
+            (Guid id, string code) = f.Apply("Alice");
+            InviteIssuing.IssueForApplication(f.Invites, Guid.NewGuid(), id, Hash(code), "Alice", "Jones", f.Invites.Now, 14 * 86400L);
+
+            (_, JsonElement body, _) = await f.Call(HttpMethod.Post, "/v1/sign-up/applications/reject", writer, new { state = "waiting" });
+
+            Assert.That((body.GetProperty("rejected").GetInt32(), body.GetProperty("invitationsRevoked").GetInt32()), Is.EqualTo((1, 1)));
+            Assert.That(f.Invites.TryUse(Hash(code), "Alice", "Jones"), Is.Null);
+        }
+
+        [TestCase("{}")]
+        [TestCase("{\"state\":null}")]
+        [TestCase("{\"state\":\"all\"}")]
+        [TestCase("{\"state\":\"approved\"}")]
+        [TestCase("{\"state\":\"rejected\"}")]
+        [TestCase("{\"state\":\"maybe\"}")]
+        [TestCase("{\"state\":\"waiting\",\"appliedBefore\":\"not a time\"}")]
+        [TestCase("{\"state\":\"waiting\",\"appliedAfter\":\"yesterday-ish\"}")]
+        public async Task ABulkRejectionWithNoStateOrAStateThatIsNotWaitingOrABadTimeIsRefusedAndRejectsNothing(string json)
+        {
+            using Fixture f = new Fixture();
+            string writer = await f.Token("signup:write");
+            f.Apply("Alice");
+            string before = f.Applications.Everything();
+
+            using HttpRequestMessage request = new HttpRequestMessage(HttpMethod.Post, "/v1/sign-up/applications/reject") { Content = new StringContent(json, System.Text.Encoding.UTF8, "application/json") };
+            request.Headers.Authorization = new System.Net.Http.Headers.AuthenticationHeaderValue("Bearer", writer);
+            using HttpResponseMessage response = await f.Auth.Http.SendAsync(request);
+
+            Assert.That(response.StatusCode, Is.EqualTo(HttpStatusCode.BadRequest), json);
+            Assert.That(f.Applications.Everything(), Is.EqualTo(before), "forgetting the filter must never mean every application");
+        }
+
+        [Test]
+        public async Task ABulkRejectionWithNoBodyAtAllIsRefused()
+        {
+            using Fixture f = new Fixture();
+            string writer = await f.Token("signup:write");
+            f.Apply("Alice");
+
+            Assert.That((await f.Call(HttpMethod.Post, "/v1/sign-up/applications/reject", writer)).Status, Is.EqualTo(HttpStatusCode.BadRequest));
+            Assert.That(f.Applications.PendingCount(), Is.EqualTo(1));
+        }
+
+        [Test]
+        public async Task TheBulkAuditLineNamesTheCountsAndTheFilterAndNeverANameANoteOrACode()
+        {
+            using Fixture f = new Fixture();
+            string writer = await f.Token("signup:write");
+            long now = f.Applications.Now;
+            (_, string codeA) = f.Apply("Markerfirst", "Markerlast", "secret-note-marker", applied: now - 300);
+            f.Apply("Other", "Person", "another-note-marker", applied: now - 200);
+            string before = DateTimeOffset.FromUnixTimeSeconds(now - 100).ToString("O");
+
+            using LogCapture log = new LogCapture();
+            await f.Call(HttpMethod.Post, "/v1/sign-up/applications/reject", writer, new { state = "waiting", appliedBefore = before });
+
+            string all = String.Join("\n", log.Lines);
+            string audit = String.Join("\n", log.Lines.Where(l => l.Contains("sign-up.applications.reject")));
+            Assert.That(audit, Does.Contain("outcome ok"));
+            Assert.That(audit, Does.Contain("state=waiting").And.Contain("rejected=2").And.Contain("revoked=0"), "the filter and the counts");
+            Assert.That(audit, Does.Contain("before=" + (now - 100)), "the time bound, as a number");
+            foreach (string never in new[] { "Markerfirst", "Markerlast", "secret-note-marker", "another-note-marker", codeA, codeA.Replace("-", ""), Hash(codeA), writer })
+                Assert.That(all, Does.Not.Contain(never));
+        }
+
         // The audit line
 
         [Test]
@@ -345,6 +470,7 @@ namespace Halcyon.AdminApi.Tests
                 "GET /v1/sign-up/applications/{id} signup:read",
                 "POST /v1/sign-up/applications/{id}:approve signup:write",
                 "POST /v1/sign-up/applications/{id}:reject signup:write",
+                "POST /v1/sign-up/applications/reject signup:write",
             }));
             (Guid id, _) = f.Apply();
             string before = f.Applications.Everything() + f.Invites.Everything();

@@ -80,6 +80,13 @@ namespace Halcyon.UserServer.Tests
         }
 
         [Test]
+        public void TheGridWideApplicationLimitIsAnHourlySettingWithADefaultOf30()
+        {
+            Assert.That(SignUpSettings.From(new ConfigSource()).ApplicationsPerHour, Is.EqualTo(30));
+            Assert.That(SignUpSettings.From(Toml("[SignUp]\napplications_per_hour = 7\n")).ApplicationsPerHour, Is.EqualTo(7));
+        }
+
+        [Test]
         public void TheApprovalSettingsAreSettings()
         {
             SignUpSettings settings = SignUpSettings.From(Toml("[SignUp]\napplication_days = 30\napplications_pending_max = 50\napplications_per_address_day = 1\nask_note = false\n"));
@@ -92,6 +99,8 @@ namespace Halcyon.UserServer.Tests
         [TestCase("applications_pending_max = 0")]
         [TestCase("applications_pending_max = 1000001")]
         [TestCase("applications_per_address_day = 0")]
+        [TestCase("applications_per_hour = 0")]
+        [TestCase("applications_per_hour = 1000001")]
         public void AnApprovalSettingOutOfRangeStopsTheStartAndNamesTheKey(string line)
         {
             InvalidOperationException e = Assert.Throws<InvalidOperationException>(() => SignUpSettings.From(Toml("[SignUp]\n" + line + "\n")));

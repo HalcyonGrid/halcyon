@@ -57,6 +57,18 @@ namespace Halcyon.UserServer.Tests
             public int Status;
             public string Body;
             public string ContentType;
+
+            /// <summary>Every header of the answer but the clock's, lower-cased by name, in a fixed order: what a stranger could compare.</summary>
+            public string Headers;
+        }
+
+        /// <summary>The answer's headers as one comparable text. The date is the one header that differs by the second.</summary>
+        private static string HeadersOf(HttpResponseMessage answer)
+        {
+            return String.Join("\n", answer.Headers.Concat(answer.Content.Headers)
+                .Where(h => !String.Equals(h.Key, "Date", StringComparison.OrdinalIgnoreCase))
+                .Select(h => h.Key.ToLowerInvariant() + ": " + String.Join(",", h.Value))
+                .OrderBy(h => h, StringComparer.Ordinal));
         }
 
         private async Task<Answer> Post(string path, string body, params string[] authorization)
@@ -69,7 +81,7 @@ namespace Halcyon.UserServer.Tests
             foreach (string value in authorization)
                 request.Headers.TryAddWithoutValidation("Authorization", value);
             using HttpResponseMessage answer = await http.SendAsync(request);
-            return new Answer { Status = (int)answer.StatusCode, Body = await answer.Content.ReadAsStringAsync(), ContentType = answer.Content.Headers.ContentType?.MediaType };
+            return new Answer { Status = (int)answer.StatusCode, Body = await answer.Content.ReadAsStringAsync(), ContentType = answer.Content.Headers.ContentType?.MediaType, Headers = HeadersOf(answer) };
         }
 
         private static string Bearer(string token)
@@ -107,7 +119,7 @@ namespace Halcyon.UserServer.Tests
         public async Task TheTokenIsCheckedBeforeTheBodyIsReadWhateverTheBodyIs()
         {
             Start();
-            // Far over the 16 KiB bound; no larger than the socket buffers absorb, because a server that answers 401 and closes without reading makes a client that is still writing see a broken pipe (the service host's contract is sized the same way).
+            // Far over the 16 KiB bound; no larger than the socket buffers absorb, because a server that answers and closes without reading makes a client that is still writing see a broken pipe (the service host's contract is sized the same way).
             string huge = new string('x', OperatingSystem.IsWindows() ? 20_000 : 200_000);
             string[][] ways =
             {
@@ -127,15 +139,39 @@ namespace Halcyon.UserServer.Tests
                 answers.Add((String.Join(" | ", way), await Post(OptionsPath, "", way), await Post(OptionsPath, "{not json", way), await Post(OptionsPath, huge, way)));
             }
 
+            Answer unknown = await Post("/no-such-path/at-all", "");
             foreach ((string way, Answer empty, Answer malformed, Answer big) in answers)
             {
-                Assert.That(empty.Status, Is.EqualTo(401), way);
-                Assert.That(malformed.Status, Is.EqualTo(401), way);
-                Assert.That(big.Status, Is.EqualTo(401), "an oversized body is not the answer to a stranger: " + way);
+                // Review L5: a refusal is the server's own 404, so a stranger cannot tell that the service is on.
+                Assert.That(empty.Status, Is.EqualTo(404), way);
+                Assert.That(malformed.Status, Is.EqualTo(404), way);
+                Assert.That(big.Status, Is.EqualTo(404), "an oversized body is not the answer to a stranger: " + way);
                 Assert.That((malformed.Body, malformed.ContentType), Is.EqualTo((empty.Body, empty.ContentType)), "a malformed body is not told from none: " + way);
                 Assert.That((big.Body, big.ContentType), Is.EqualTo((empty.Body, empty.ContentType)), "a huge body is not told from none: " + way);
             }
-            Assert.That(answers.Select(a => (a.Empty.Status, a.Empty.Body)).Distinct().Count(), Is.EqualTo(1), "every way of being refused gets the same answer");
+            Assert.That(answers.Select(a => (a.Empty.Status, a.Empty.Body, a.Empty.Headers)).Distinct().Count(), Is.EqualTo(1), "every way of being refused gets the same answer");
+            Assert.That((answers[0].Empty.Status, answers[0].Empty.Body, answers[0].Empty.ContentType), Is.EqualTo((unknown.Status, unknown.Body, unknown.ContentType)), "and it is the answer to any path that is not there");
+        }
+
+        [Test]
+        public async Task AStrangerCannotTellThatTheServiceIsOnNotByTheStatusNotByTheBodyNotByAHeader()
+        {
+            Start();
+            Answer unknownPath = await Post("/no-such-path/at-all", "{}");
+            Answer unknownUnderTheOtherPrefix = await Post("/not-account-service/v1/signup/options", "{}", Bearer("wrong"));
+
+            foreach (string[] way in new[] { new string[0], new[] { Bearer("wrong") }, new[] { Bearer(Token + "x") } })
+            {
+                Answer refused = await Post(OptionsPath, "{}", way);
+                Assert.That((refused.Status, refused.Body, refused.Headers), Is.EqualTo((unknownPath.Status, unknownPath.Body, unknownPath.Headers)), String.Join(" | ", way));
+                Assert.That(refused.Headers, Does.Not.Contain("www-authenticate"));
+            }
+            Assert.That(unknownUnderTheOtherPrefix.Headers, Is.EqualTo(unknownPath.Headers));
+
+            using HttpClient http = new HttpClient();
+            using HttpResponseMessage get = await http.GetAsync("http://127.0.0.1:" + m_port + OptionsPath);
+            using HttpResponseMessage getUnknown = await http.GetAsync("http://127.0.0.1:" + m_port + "/no-such-path/at-all");
+            Assert.That((int)get.StatusCode, Is.EqualTo((int)getUnknown.StatusCode));
         }
 
         [Test]
@@ -145,7 +181,7 @@ namespace Halcyon.UserServer.Tests
 
             Assert.That((await Post(OptionsPath, "{}", Bearer(Token))).Status, Is.EqualTo(200));
             Assert.That((await Post(OptionsPath, "{}", Bearer(Previous))).Status, Is.EqualTo(200));
-            Assert.That((await Post(OptionsPath, "{}", Bearer(Previous + "x"))).Status, Is.EqualTo(401));
+            Assert.That((await Post(OptionsPath, "{}", Bearer(Previous + "x"))).Status, Is.EqualTo(404), "a wrong token is the server's own 404");
         }
 
         [Test]

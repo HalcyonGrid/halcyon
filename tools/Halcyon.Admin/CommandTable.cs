@@ -1142,8 +1142,8 @@ namespace Halcyon.Admin
             new CommandSpec
             {
                 Group = "sign-up", Verb = "application", Method = "GET", Route = "/v1/sign-up/applications/{id}", Needs = "signup:read",
-                View = ViewSpec.Record("id", "firstName", "lastName", "state", "applied", "expires", "decided", "decidedBy", "note"),
-                Summary = "Shows one application by its id (applications lists them), with the whole note.",
+                View = ViewSpec.RecordShowingWhole(new[] { "note" }, "id", "firstName", "lastName", "state", "applied", "expires", "decided", "decidedBy", "note"),
+                Summary = "Shows one application by its id (applications lists them), with the whole note (up to 500 characters; cleaned of control characters, as it is a stranger's text).",
                 Params = new[] { new ParamSpec { Name = "id", In = ParamIn.Path, Type = ParamType.Guid, Required = true, Arg = "APPLICATION_ID", Help = "The application's id." } },
             },
             new CommandSpec
@@ -1160,6 +1160,19 @@ namespace Halcyon.Admin
                 View = ViewSpec.Record("id", "state"),
                 Summary = "Rejects an application. It is kept seven days, its name held, and then removed. Safe to do twice.",
                 Params = new[] { new ParamSpec { Name = "id", In = ParamIn.Path, Type = ParamType.Guid, Required = true, Arg = "APPLICATION_ID", Help = "The application's id." } },
+            },
+            new CommandSpec
+            {
+                Group = "sign-up", Verb = "reject-applications", Method = "POST", Route = "/v1/sign-up/applications/reject", Needs = "signup:write", Destructive = true,
+                View = ViewSpec.Record("rejected", "invitationsRevoked"),
+                Summary = "Rejects every waiting application a filter names, in bulk, and prints how many were rejected and how many invitations an approval that stopped half way had left (revoked). A state is required and is waiting; --applied-before and --applied-after narrow it. Each is kept seven days, its name held, as one rejected alone.",
+                Params = new[]
+                {
+                    new ParamSpec { Name = "state", In = ParamIn.Body, Type = ParamType.String, Required = true, Arg = "STATE", Help = "waiting (the only state that can be rejected)." },
+                    Body("appliedBefore", ParamType.DateTime, "Only the applications made before this time (ISO 8601).", flag: "applied-before"),
+                    Body("appliedAfter", ParamType.DateTime, "Only the applications made after this time (ISO 8601).", flag: "applied-after"),
+                },
+                Examples = new[] { "halcyon-admin sign-up reject-applications --state waiting --applied-before 2026-12-01T00:00:00Z" },
             },
         };
 

@@ -47,6 +47,9 @@ namespace Halcyon.AdminApi.Operations
 
         public string Location { get; private init; }
 
+        /// <summary>The filter and counts a bulk operation puts on its audit line (<c>key=value</c> words, see <see cref="AdminAudit"/>); null for every other.</summary>
+        public string AuditDetail { get; private init; }
+
         /// <summary>Runs after the answer has been sent and the idempotency record written: where a process stops itself (so the caller is answered, and a retry replays).</summary>
         public Action AfterResponse { get; private init; }
 
@@ -55,9 +58,9 @@ namespace Halcyon.AdminApi.Operations
             get { return Status >= 200 && Status < 300; }
         }
 
-        public static OperationOutcome Ok(object body, Action afterResponse = null)
+        public static OperationOutcome Ok(object body, Action afterResponse = null, string auditDetail = null)
         {
-            return new OperationOutcome { Status = StatusCodes.Status200OK, Body = body, AfterResponse = afterResponse };
+            return new OperationOutcome { Status = StatusCodes.Status200OK, Body = body, AfterResponse = afterResponse, AuditDetail = auditDetail };
         }
 
         /// <summary><c>202 Accepted</c> with <c>Location: /v1/jobs/{id}</c> and the job's summary.</summary>
@@ -232,7 +235,7 @@ namespace Halcyon.AdminApi.Operations
                     }
                 }
 
-                Audit(principal, spec, outcome.Succeeded ? AuditOutcome.Ok : AuditOutcome.Refused, outcome.JobId);
+                Audit(principal, spec, outcome.Succeeded ? AuditOutcome.Ok : AuditOutcome.Refused, outcome.JobId, outcome.AuditDetail);
                 if (!recorded && outcome.Succeeded)
                     context.Response.Headers[RecordHeader] = "not-stored";
                 return Answer(context, outcome.Status, json, outcome.Location, outcome.AfterResponse);
@@ -271,9 +274,9 @@ namespace Halcyon.AdminApi.Operations
             }
         }
 
-        private static void Audit(PrincipalDocument principal, OperationSpec spec, AuditOutcome outcome, string jobId = null)
+        private static void Audit(PrincipalDocument principal, OperationSpec spec, AuditOutcome outcome, string jobId = null, string detail = null)
         {
-            AdminAudit.Write(principal, spec.Op, spec.Target, outcome, jobId, file: spec.File, subject: spec.Subject);
+            AdminAudit.Write(principal, spec.Op, spec.Target, outcome, jobId, file: spec.File, subject: spec.Subject, detail: detail);
         }
 
         private static bool IsStoreFailure(Exception e)

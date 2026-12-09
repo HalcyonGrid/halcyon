@@ -54,9 +54,19 @@ namespace Halcyon.GridPages
         public const string CodeSentence = "That invitation code is not valid.";
         public const string FullSentence = "Applications are closed for now. Try again later.";
         public const string NotApprovedSentence = "That application code cannot be used. Check that you typed it as it was shown.";
+        public const string NoteSentence = "The note is too long: 2,000 characters at most.";
         public const string NameGoneSentence = "That name is no longer available, so the application is over. You can apply again with another name.";
 
         private static readonly string[] Methods = { "GET", "HEAD", "POST" };
+
+        /// <summary>
+        /// What a field may hold before the pages forward it (review N4), in characters: far more than any account rule takes (a name is 32, a password 128, a code about 30, a note is cut at 500 by the service), so a real
+        /// visitor never meets one, and little enough that the 16 KiB body of the account service's channel is never reached by a single field. A field past its bound gets the form's own sentence for it, not a call.
+        /// </summary>
+        public const int NameBound = 64;
+        public const int PasswordBound = 256;
+        public const int CodeBound = 256;
+        public const int NoteBound = 2000;
 
         private const string Policy = "default-src 'none'; style-src 'unsafe-inline'; img-src data:; form-action 'self'; frame-ancestors 'none'; base-uri 'none'";
 
@@ -140,6 +150,16 @@ namespace Halcyon.GridPages
             }
 
             bool finishing = String.Equals(step, "finish", StringComparison.Ordinal);
+            string tooLong = FirstFieldPastItsBound(form);
+            if (tooLong != null)
+            {
+                if (finishing && String.Equals(tooLong, CodeSentence, StringComparison.Ordinal))
+                    await WriteStatusForm(context, settings, client, tokens, cookieName, secure, StatusCodes.Status200OK, NotApprovedSentence);
+                else
+                    await Redisplay(context, settings, client, tokens, cookieName, secure, tooLong);
+                return;
+            }
+
             string password = form["password"].ToString();
             if (!String.Equals(password, form["password2"].ToString(), StringComparison.Ordinal))
             {
@@ -223,8 +243,33 @@ namespace Halcyon.GridPages
             }
         }
 
+        /// <summary>The sentence for the first sign-up field past its bound (in the order the form has them), or null when every one is within it. What was typed is not in the sentence.</summary>
+        private static string FirstFieldPastItsBound(IFormCollection form)
+        {
+            if (form["first"].ToString().Length > NameBound)
+                return FirstNameSentence;
+            if (form["last"].ToString().Length > NameBound)
+                return LastNameSentence;
+            if (form["password"].ToString().Length > PasswordBound || form["password2"].ToString().Length > PasswordBound)
+                return PasswordSentence;
+            if (form["code"].ToString().Length > CodeBound)
+                return CodeSentence;
+            return null;
+        }
+
         private static async Task Apply(HttpContext context, GridPagesSettings settings, AccountServiceClient client, FormTokens tokens, string cookieName, bool secure, IFormCollection form)
         {
+            string note = form["note"].ToString();
+            string tooLong = form["first"].ToString().Length > NameBound ? FirstNameSentence
+                : form["last"].ToString().Length > NameBound ? LastNameSentence
+                : note.Length > NoteBound ? NoteSentence
+                : null;
+            if (tooLong != null)
+            {
+                await Redisplay(context, settings, client, tokens, cookieName, secure, tooLong);
+                return;
+            }
+
             SignUpApplyAnswer answer = await client.ApplyAsync(Address(context, settings), form["first"].ToString(), form["last"].ToString(), form["note"].ToString(), context.RequestAborted);
             switch (answer.Outcome)
             {
@@ -270,6 +315,13 @@ namespace Halcyon.GridPages
             }
 
             string code = form["code"].ToString();
+            if (code.Length > CodeBound)
+            {
+                // Nothing that long was ever shown to anybody: the same answer as any other code that cannot be used, and nobody is asked.
+                await WriteStatusForm(context, settings, client, tokens, cookieName, secure, StatusCodes.Status200OK, NotApprovedSentence);
+                return;
+            }
+
             SignUpStatusAnswer answer = await client.StatusAsync(Address(context, settings), code, context.RequestAborted);
             switch (answer.Outcome)
             {

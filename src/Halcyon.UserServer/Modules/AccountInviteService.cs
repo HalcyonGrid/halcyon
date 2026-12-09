@@ -12,7 +12,8 @@ namespace Halcyon.Grid.UserServer.Modules
 {
     /// <summary>
     /// <c>account/invites</c> of the account service (ADR 0051 decisions 5.4, 5.5 and 11, handoff brief 123 item C1 stage 3): what the account page (item C4) calls so that a resident can make, list, revoke and clear the
-    /// codes it made. The call is <c>{"action": "make"|"list"|"revoke"|"clear", "user_id": "...", ...}</c> and the caller has already proved who the resident is (the session and the password asked again are the
+    /// codes it made. <b>Nothing registers this service as a route in this release</b> (review M2): it takes the resident from the call's <c>user_id</c> and proves nothing, which is only right behind a caller that has the
+    /// resident's session and the password asked again, and the signed-in browser stage (C4 stage 3) is that caller. The service and its tests stay; <see cref="AccountServiceRoutes"/> takes it back with the session check. The call is <c>{"action": "make"|"list"|"revoke"|"clear", "user_id": "...", ...}</c> and the caller has already proved who the resident is (the session and the password asked again are the
     /// caller's, never this route's: the account service trusts its caller as it trusts it for <c>signup/create</c>).
     /// <list type="bullet">
     /// <item>Off unless <see cref="SignUpSettings.ResidentInvites"/> says how many unused codes a resident may hold at once (the default, 0, is off): <c>disabled</c>. An account must be <see cref="SignUpSettings.ResidentInviteMinAccountDays"/>
@@ -123,11 +124,10 @@ namespace Halcyon.Grid.UserServer.Modules
             long now = m_now();
             if (now - profile.Created < m_settings.ResidentInviteMinAccountDays * 86400L)
                 return Decided("too_new");
-            if (m_invites.HeldBy(user) >= m_settings.ResidentInvites)
-                return Decided("limit");
 
-            // Single-use and for no name, whatever the call says: only the lifetime and the label are the resident's to choose.
-            IssuedInvite made = InviteIssuing.Issue(m_invites, user, new InviteRequest { LifetimeHours = hours, NoExpiry = noExpiry, Label = label }, now);
+            // Single-use and for no name, whatever the call says: only the lifetime and the label are the resident's to choose. The limit is checked by the store in the same statement that makes the code, so two calls at
+            // once cannot both pass it (review L7).
+            IssuedInvite made = InviteIssuing.Issue(m_invites, user, new InviteRequest { LifetimeHours = hours, NoExpiry = noExpiry, Label = label }, now, m_settings.ResidentInvites);
             switch (made.Outcome)
             {
                 case InviteIssueOutcome.Issued:
@@ -142,6 +142,8 @@ namespace Halcyon.Grid.UserServer.Modules
                     });
                 case InviteIssueOutcome.BadLifetime:
                     return Decided("bad_lifetime");
+                case InviteIssueOutcome.LimitReached:
+                    return Decided("limit");
                 default:
                     return Decided("bad_label");
             }

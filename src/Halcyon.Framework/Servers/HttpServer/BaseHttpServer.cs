@@ -910,12 +910,7 @@ namespace Halcyon.Framework.Servers.HttpServer
             if ((xmlRprcRequest == null) || (methodName == null))
             {
                 //HandleLLSDRequests(request, response);
-                response.ContentType = "text/plain";
-                response.StatusCode = 404;
-                response.StatusDescription = "Not Found";
-                response.ProtocolVersion = new System.Version("1.0");
-                responseString = "Not found";
-                response.KeepAlive = false;
+                responseString = SetNotFoundResponse(response);
 
                 if (DebugLevel >= 1)
                 {
@@ -1609,6 +1604,30 @@ namespace Halcyon.Framework.Servers.HttpServer
             response.ContentLength64 = buffer.LongLength;
             response.ContentEncoding = System.Text.Encoding.UTF8;
 
+            return buffer;
+        }
+
+        /// <summary>
+        /// Fills in the answer of a POST to a path nothing is registered for: <c>404</c>, <c>text/plain</c>, "Not found", HTTP/1.0 and the connection closed. A handler that must be indistinguishable from "no such path" (the account
+        /// service's refusal of a call without its token, review L5) answers with this, so the two cannot drift apart. Returns the body.
+        /// </summary>
+        public static string SetNotFoundResponse(OSHttpResponse response)
+        {
+            response.ContentType = "text/plain";
+            response.StatusCode = 404;
+            response.StatusDescription = "Not Found";
+            response.ProtocolVersion = new System.Version("1.0");
+            response.KeepAlive = false;
+            return "Not found";
+        }
+
+        /// <summary><see cref="SetNotFoundResponse"/> with its body as bytes, ready to return from a stream handler.</summary>
+        public static byte[] SendPlainNotFound(OSHttpResponse response)
+        {
+            byte[] buffer = Encoding.UTF8.GetBytes(SetNotFoundResponse(response));
+            response.ContentLength64 = buffer.LongLength;
+            response.ContentEncoding = Encoding.UTF8;
+            response.SendChunked = false;
             return buffer;
         }
 

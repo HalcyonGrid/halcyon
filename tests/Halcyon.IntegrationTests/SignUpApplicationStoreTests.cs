@@ -335,6 +335,54 @@ namespace Halcyon.IntegrationTests
         }
 
         [Test]
+        public void RejectingWaitingOnesByAFilterIsOneConditionalUpdateThatTouchesOnlyWaitingOnesInTheFilter()
+        {
+            // Review M1: the bulk rejection. Names are unique per test row so that this test's rows are the only ones it can touch (the table is shared).
+            long now = DbNow();
+            NewApplication old = New();
+            NewApplication recent = New();
+            NewApplication approved = New();
+            foreach (NewApplication a in new[] { old, recent, approved })
+                Assert.That(m_store.Apply(a, 100000), Is.EqualTo(ApplicationApplyResult.Stored));
+            Sql("UPDATE signup_applications SET applied = " + (now - 1000) + " WHERE id = '" + old.Id + "'");
+            Sql("UPDATE signup_applications SET applied = " + (now - 100) + " WHERE id IN ('" + recent.Id + "', '" + approved.Id + "')");
+            m_store.Approve(approved.Id, Guid.NewGuid(), 86400);
+            Guid by = Guid.NewGuid();
+
+            IReadOnlyList<Guid> rejected = m_store.RejectWaiting(new ApplicationFilter(ApplicationStateFilter.Waiting, AppliedBefore: now - 500, AppliedAfter: now - 5000), by, 7 * 86400, 100);
+
+            Assert.That(rejected, Is.EqualTo(new[] { old.Id }));
+            ApplicationRow row = m_store.Find(old.Id);
+            Assert.That((row.State, row.DecidedBy, row.Expires - row.Decided), Is.EqualTo((ApplicationState.Rejected, (Guid?)by, 7 * 86400L)));
+            Assert.That(m_store.Find(recent.Id).State, Is.EqualTo(ApplicationState.Waiting));
+            Assert.That(m_store.Find(approved.Id).State, Is.EqualTo(ApplicationState.Approved));
+            Assert.That(m_store.RejectWaiting(new ApplicationFilter(ApplicationStateFilter.Waiting, AppliedBefore: now - 500, AppliedAfter: now - 5000), by, 7 * 86400, 100), Is.Empty, "safe to repeat");
+        }
+
+        [Test]
+        public void ABulkRejectionTakesAtMostTheLimitAtATimeAndTheRestFollowOnTheNextCall()
+        {
+            NewApplication[] all = Enumerable.Range(0, 5).Select(_ => New()).ToArray();
+            foreach (NewApplication a in all)
+                m_store.Apply(a, 100000);
+            // A window of its own (the table is shared with other tests): these five are the only rows applied at that second.
+            long at = DbNow() - 777777;
+            foreach (NewApplication a in all)
+                Sql("UPDATE signup_applications SET applied = " + at + " WHERE id = '" + a.Id + "'");
+            ApplicationFilter mine = new ApplicationFilter(ApplicationStateFilter.Waiting, AppliedBefore: at + 1, AppliedAfter: at - 1);
+            Guid by = Guid.NewGuid();
+
+            IReadOnlyList<Guid> first = m_store.RejectWaiting(mine, by, 86400, 2);
+
+            Assert.That(first.Count, Is.EqualTo(2));
+            Assert.That(all.Count(a => m_store.Find(a.Id).State == ApplicationState.Rejected), Is.EqualTo(2));
+            Assert.That(m_store.RejectWaiting(mine, by, 86400, 2).Count, Is.EqualTo(2));
+            Assert.That(m_store.RejectWaiting(mine, by, 86400, 2).Count, Is.EqualTo(1));
+            Assert.That(m_store.RejectWaiting(mine, by, 86400, 2), Is.Empty);
+            Assert.That(all.All(a => m_store.Find(a.Id).State == ApplicationState.Rejected), Is.True);
+        }
+
+        [Test]
         public void ADecisionAboutNoOneIsNotFound()
         {
             Assert.That(m_store.Approve(Guid.NewGuid(), Guid.NewGuid(), 86400), Is.EqualTo(ApplicationDecideResult.NotFound));

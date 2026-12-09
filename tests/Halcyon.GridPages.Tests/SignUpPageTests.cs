@@ -491,6 +491,105 @@ namespace Halcyon.GridPages.Tests
             Assert.That(body.GetProperty("address").GetString(), Is.EqualTo("127.0.0.1"), "the browser's address, here the TCP peer: no proxy is trusted");
         }
 
+        // Every field is bounded before it is forwarded (review N4)
+
+        private const string FirstNameSentence = "The first name must be 1 to 32 letters, marks or digits, with no space or dot.";
+        private const string LastNameSentence = "The last name must be 1 to 32 letters, marks or digits with no space, or left empty.";
+        private const string PasswordSentence = "The password must be 8 to 128 characters, with no control character.";
+        private const string CodeSentence = "That invitation code is not valid.";
+
+        [Test]
+        public async Task AFieldPastItsBoundIsTheFormsOwnErrorNotA503AndTheAccountServiceIsNotAskedOrWarned()
+        {
+            // The service refuses a request body over 16 KiB with a 413, which the page used to turn into the generic "not available" 503 and a once-a-minute warning, so a stranger could trigger that line at will.
+            using Halcyon.ServiceHost.Tests.Contract.LogCapture log = new Halcyon.ServiceHost.Tests.Contract.LogCapture();
+            m_service.CreateStatus = 413;
+            Start();
+
+            foreach (string value in new[] { new string('a', 65), new string('b', 10000) })
+            {
+                (HttpResponseMessage first, string firstHtml) = await SubmitSignUp(first: value);
+                (HttpResponseMessage last, string lastHtml) = await SubmitSignUp(last: value);
+                foreach ((HttpResponseMessage answer, string html, string sentence) in new[] { (first, firstHtml, FirstNameSentence), (last, lastHtml, LastNameSentence) })
+                {
+                    using (answer)
+                    {
+                        Assert.That((int)answer.StatusCode, Is.EqualTo(200), sentence);
+                        Assert.That(html, Does.Contain(sentence));
+                        Assert.That(html, Does.Not.Contain(value), "what was typed is not echoed");
+                    }
+                }
+            }
+
+            (HttpResponseMessage password, string passwordHtml) = await SubmitSignUp(password: new string('p', 257), password2: new string('p', 257));
+            (HttpResponseMessage again, string againHtml) = await SubmitSignUp(password: "a-good-password", password2: new string('q', 257));
+            (HttpResponseMessage code, string codeHtml) = await SubmitSignUp(extra: "&code=" + new string('c', 257));
+            foreach ((HttpResponseMessage answer, string html, string sentence) in new[] { (password, passwordHtml, PasswordSentence), (again, againHtml, PasswordSentence), (code, codeHtml, CodeSentence) })
+            {
+                using (answer)
+                {
+                    Assert.That((int)answer.StatusCode, Is.EqualTo(200), sentence);
+                    Assert.That(html, Does.Contain(sentence));
+                    Assert.That(html, Does.Not.Contain("pppppppp").And.Not.Contain("qqqqqqqq").And.Not.Contain("cccccccc"), "what was typed is not echoed");
+                }
+            }
+
+            Assert.That(m_service.CreateCalls, Is.Empty, "nothing over a bound is forwarded");
+            Assert.That(log.Text(), Does.Not.Contain("could not be asked"));
+        }
+
+        [Test]
+        public async Task AFieldAtItsBoundIsForwardedAsTyped()
+        {
+            Start();
+            string name = new string('a', 64);
+            string password = new string('p', 256);
+
+            (HttpResponseMessage answer, _) = await SubmitSignUp(first: name, last: name, password: password, extra: "&code=" + new string('c', 256));
+
+            using (answer)
+                Assert.That((int)answer.StatusCode, Is.EqualTo(200));
+            System.Text.Json.JsonElement body = System.Text.Json.JsonDocument.Parse(m_service.CreateCalls.Single().Body).RootElement;
+            Assert.That((body.GetProperty("first").GetString().Length, body.GetProperty("last").GetString().Length, body.GetProperty("password").GetString().Length, body.GetProperty("code").GetString().Length), Is.EqualTo((64, 64, 256, 256)));
+        }
+
+        // The cookie and https (review N6)
+
+        [Test]
+        public void WithAnAccountServiceAndNoHttpsPublicUrlStartUpWarnsOnceAndNamesTheKeysNotTheirValues()
+        {
+            using Halcyon.ServiceHost.Tests.Contract.LogCapture log = new Halcyon.ServiceHost.Tests.Contract.LogCapture();
+
+            Start(settings => settings.PublicUrl = "http://grid.example.test");
+
+            string[] warnings = log.Lines(log4net.Core.Level.Warn).Where(l => l.Contains("public_url") && l.Contains("account_service_url")).ToArray();
+            Assert.That(warnings, Has.Length.EqualTo(1));
+            Assert.That(warnings[0], Does.Contain("https").And.Contain("[GridPages]"));
+            Assert.That(log.Text(), Does.Not.Contain(FakeAccountService.Token).And.Not.Contain("grid.example.test").And.Not.Contain(m_service.BaseUrl), "the keys are named, never their values");
+        }
+
+        [Test]
+        public void WithAnAccountServiceAndNoPublicUrlAtAllStartUpWarnsToo()
+        {
+            using Halcyon.ServiceHost.Tests.Contract.LogCapture log = new Halcyon.ServiceHost.Tests.Contract.LogCapture();
+
+            Start();
+
+            Assert.That(log.Lines(log4net.Core.Level.Warn).Count(l => l.Contains("public_url") && l.Contains("account_service_url")), Is.EqualTo(1));
+        }
+
+        [Test]
+        public void WithAnHttpsPublicUrlOrNoAccountServiceStartUpDoesNotWarnAboutIt()
+        {
+            using Halcyon.ServiceHost.Tests.Contract.LogCapture log = new Halcyon.ServiceHost.Tests.Contract.LogCapture();
+
+            Start(settings => settings.PublicUrl = "https://grid.example.test");
+            m_app.Dispose();
+            Start(settings => settings.PublicUrl = "http://grid.example.test", withService: false);
+
+            Assert.That(log.Lines(log4net.Core.Level.Warn).Count(l => l.Contains("public_url") && l.Contains("account_service_url")), Is.EqualTo(0));
+        }
+
         [Test]
         public async Task ABehindAProxyTheAddressIsTheClientTheProxyNamedAndOnlyThenFromATrustedProxy()
         {

@@ -68,7 +68,7 @@ namespace Halcyon.UserServer.Tests
             SignUpModesSetting modeSetting = m_modes = new SignUpModesSetting(new FakeGridSettings(), modes ?? new[] { "approval" }, TimeSpan.Zero);
             SignUpService create = new SignUpService(m_users, modeSetting, configured, m_counters, new LoginGate(8), m_invites, m_applications);
             SignUpApplicationService apply = new SignUpApplicationService(m_users, modeSetting, configured, m_counters, m_applications, m_invites);
-            AccountServiceRoutes routes = new AccountServiceRoutes(new AccountServiceSettings { Token = Token }, modeSetting, create, null, apply);
+            AccountServiceRoutes routes = new AccountServiceRoutes(new AccountServiceSettings { Token = Token }, modeSetting, create, applications: apply);
             m_server = new BaseHttpServer((uint)m_port, IPAddress.Loopback);
             routes.Register(m_server);
             m_server.Start();
@@ -267,7 +267,7 @@ namespace Halcyon.UserServer.Tests
             string code = (await Apply("Alice")).Field("code");
             Assert.That((await Apply("Bob")).Outcome, Is.EqualTo("full"));
 
-            ApplicationDecisions.Reject(m_applications, RowOf(code).Id, m_operator);
+            ApplicationDecisions.Reject(m_applications, m_invites, RowOf(code).Id, m_operator);
 
             Assert.That((await Apply("Bob")).Outcome, Is.EqualTo("applied"));
         }
@@ -286,6 +286,38 @@ namespace Halcyon.UserServer.Tests
             Assert.That(m_applications.Count, Is.EqualTo(2));
             Assert.That((await Apply("Carol", address: "203.0.113.99")).Outcome, Is.EqualTo("applied"), "another address is not touched");
             Assert.That(await m_counters.GetAsync("signup:apply:203.0.113.7"), Is.EqualTo(2), "a key in the throttle namespace, by address");
+        }
+
+        [Test]
+        public async Task ApplicationsFromAllAddressesTogetherAreLimitedPerHourAndTheLimitComesBeforeAnyReadOrWrite()
+        {
+            // Review M1: by address only, a botnet (or one IPv6 /56, which is 256 addresses of the /64 the counters use) fills the queue. A grid-wide hour limit, like the accounts', refuses before the name is checked or anything is stored.
+            Start(settings: new SignUpSettings { ApplicationsPerHour = 2, PostsPerAddressPerHour = 100, ApplicationsPerAddressPerDay = 100 });
+
+            Assert.That((await Apply("Alice", address: "203.0.113.1")).Outcome, Is.EqualTo("applied"));
+            Assert.That((await Apply("Al ice", address: "203.0.113.2")).Outcome, Is.EqualTo("bad_first_name"), "a refused name is not an application and does not count");
+            Assert.That((await Apply("Bob", address: "203.0.113.3")).Outcome, Is.EqualTo("applied"));
+            int stored = m_applications.Count;
+            int reads = m_applications.Reads;
+
+            Answer busy = await Apply("Carol", address: "203.0.113.4");
+
+            Assert.That((busy.Status, busy.Outcome), Is.EqualTo((200, "busy")));
+            Assert.That(m_applications.Count, Is.EqualTo(stored), "nothing was written");
+            Assert.That(m_applications.Reads, Is.EqualTo(reads), "nothing was read");
+            Assert.That(m_users.Calls, Is.Empty, "and no account was ever made");
+            Assert.That(await m_counters.GetAsync("signup:apply-grid"), Is.EqualTo(2), "a key in the throttle namespace, for the whole grid");
+        }
+
+        [Test]
+        public async Task TheGridWideApplicationHourEndsAnHourAfterTheFirstApplication()
+        {
+            Start(settings: new SignUpSettings { ApplicationsPerHour = 1, PostsPerAddressPerHour = 100, ApplicationsPerAddressPerDay = 100 });
+
+            Assert.That((await Apply("Alice", address: "203.0.113.1")).Outcome, Is.EqualTo("applied"));
+            Assert.That((await Apply("Bob", address: "203.0.113.2")).Outcome, Is.EqualTo("busy"));
+            m_clock.Advance(TimeSpan.FromMinutes(61));
+            Assert.That((await Apply("Bob", address: "203.0.113.2")).Outcome, Is.EqualTo("applied"));
         }
 
         [Test]
@@ -405,7 +437,7 @@ namespace Halcyon.UserServer.Tests
             Answer apply = await PostRaw("signup/apply", "{\"first\":\"Alice\"}", token: null);
             Answer status = await PostRaw("signup/status", "{\"code\":\"x\"}", token: "wrong-token-0123456789-0123456789-abcdef");
 
-            Assert.That((apply.Status, status.Status), Is.EqualTo((401, 401)));
+            Assert.That((apply.Status, status.Status), Is.EqualTo((404, 404)), "a stranger is told nothing: the server's own 404");
             Assert.That(m_applications.Count, Is.EqualTo(0));
         }
 
@@ -441,7 +473,7 @@ namespace Halcyon.UserServer.Tests
             Start(settings: new SignUpSettings { WrongCodesPerAddressPerHour = 100, PostsPerAddressPerHour = 100, ApplicationsPerAddressPerDay = 100 });
             string rejected = (await Apply("Alice", address: "203.0.113.1")).Field("code");
             string lapsed = (await Apply("Bob", address: "203.0.113.2")).Field("code");
-            ApplicationDecisions.Reject(m_applications, RowOf(rejected).Id, m_operator);
+            ApplicationDecisions.Reject(m_applications, m_invites, RowOf(rejected).Id, m_operator);
             m_applications.Lapse(RowOf(lapsed).Id);
 
             List<Answer> answers = new List<Answer>();

@@ -64,6 +64,9 @@ namespace Halcyon.Testing
         /// <summary>Makes the creation throw.</summary>
         public bool Throw { get; set; }
 
+        /// <summary>Makes the creation throw after the account row was stored, as a failure that comes after the insert does: the account exists and the caller is told it failed.</summary>
+        public bool ThrowAfterStoring { get; set; }
+
         /// <summary>Whether the account's inventory is reported as made.</summary>
         public bool InventoryCreated { get; set; } = true;
 
@@ -102,6 +105,9 @@ namespace Halcyon.Testing
             }
 
             Taken.Add(Key(firstName, lastName));
+            Profiles[uuid] = new UserProfileData { ID = uuid, FirstName = firstName, SurName = lastName };
+            if (ThrowAfterStoring)
+                throw new InvalidOperationException("the database went away after the row was stored");
             inventoryCreated = InventoryCreated;
             return uuid;
         }

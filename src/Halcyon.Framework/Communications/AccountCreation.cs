@@ -83,6 +83,12 @@ namespace Halcyon.Framework.Communications
         /// <summary>With <see cref="AccountCreationOutcome.Busy"/>: whether the whole gate was full or only the address's share.</summary>
         public GateRefusal GateRefusal { get; init; }
 
+        /// <summary>
+        /// With <see cref="AccountCreationOutcome.Failed"/>: whether the account's row may exist all the same (the failure came while it was being stored, or the store could not be asked afterwards). A caller that spent
+        /// something on the attempt (a single-use code) gives it back only when this is false. False for every other outcome: nothing was stored.
+        /// </summary>
+        public bool AccountMayExist { get; init; }
+
         public bool Created
         {
             get { return Outcome == AccountCreationOutcome.Created; }
@@ -156,7 +162,7 @@ namespace Halcyon.Framework.Communications
             {
                 // The type only: a message may quote a statement. The account row may exist without its inventory; the name is then taken until an operator deals with it.
                 m_log.ErrorFormat("[ACCOUNTS]: Creating an account failed ({0}); the log of the user data layer says more. The account may exist without its starting inventory.", e.GetType().Name);
-                return Refused(AccountCreationOutcome.Failed, firstName, lastName);
+                return new AccountCreationResult { Outcome = AccountCreationOutcome.Failed, FirstName = firstName, LastName = lastName, AccountMayExist = RowMayExist(users, id) };
             }
             finally
             {
@@ -222,6 +228,36 @@ namespace Halcyon.Framework.Communications
                 return badName;
             AccountCreationResult unavailable = CheckAvailability(users, first, last, false, out _);
             return unavailable ?? new AccountCreationResult { Outcome = AccountCreationOutcome.Created, FirstName = first, LastName = last };
+        }
+
+        /// <summary>
+        /// Whether the account with this id may exist now, after a creation that threw: true when it is found, and true when the store cannot be asked (not knowing is not "no": a single-use code spent on it is not given back).
+        /// </summary>
+        private static bool RowMayExist(UserProfileManager users, UUID id)
+        {
+            try
+            {
+                return users.GetUserProfile(id, true) != null;
+            }
+            catch (Exception)
+            {
+                return true;
+            }
+        }
+
+        /// <summary>
+        /// Whether the names and the password pass the rules that need no read and no hash (the same checks, in the same order, as the first steps of <see cref="CreateForSignUp"/>): <see cref="AccountCreationOutcome.Created"/>
+        /// when they do (nothing was made: it is a question), otherwise the refusal. Sign-up asks it before it takes the use of an invitation code, so that a post the rules refuse spends nothing (review L8). It says nothing of
+        /// whether the name is free: that is a read, and for a code-gated sign-up it is an answer only a valid code buys.
+        /// </summary>
+        public static AccountCreationResult CheckFormForSignUp(string firstName, string lastName, string password)
+        {
+            AccountCreationResult badName = NormaliseNames(firstName, lastName, out string first, out string last);
+            if (badName != null)
+                return badName;
+            if (!AccountRules.IsValidPassword(password))
+                return Refused(AccountCreationOutcome.BadPassword, first, last);
+            return new AccountCreationResult { Outcome = AccountCreationOutcome.Created, FirstName = first, LastName = last };
         }
 
         /// <summary>The names composed to NFC and held to the rules; null when they pass.</summary>

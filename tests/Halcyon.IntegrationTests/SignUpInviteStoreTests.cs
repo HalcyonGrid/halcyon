@@ -168,6 +168,85 @@ namespace Halcyon.IntegrationTests
         }
 
         [Test]
+        public void ACodeBoundToANameServesExactlyThatSpellingAndNotTheColumnsCaseAndAccentFolding()
+        {
+            // Review L6: the comparison used the column's collation (utf8mb4_unicode_520_ci), so "Jose" served "JOS\u00c9" and "jose".
+            (Guid id, string hash) = Make(maxUses: 1, forFirst: "Jose", forLast: "Smith");
+
+            Assert.That(m_store.TryUse(hash, "JOS\u00c9", "Smith"), Is.Null, "an accent and a capital");
+            Assert.That(m_store.TryUse(hash, "Jos\u00e9", "Smith"), Is.Null, "an accent");
+            Assert.That(m_store.TryUse(hash, "jose", "smith"), Is.Null, "the case");
+            Assert.That(m_store.TryUse(hash, "Jose", "SMITH"), Is.Null, "the case of the last name");
+            Assert.That(Scalar("SELECT uses FROM signup_invites WHERE id = '" + id + "'"), Is.EqualTo("0"));
+            Assert.That(m_store.TryUse(hash, "Jose", "Smith"), Is.EqualTo(id));
+        }
+
+        [Test]
+        public void ACodeBoundToAComposedNameServesThatComposedNameAndTheNameIsNeverFoldedToItsBase()
+        {
+            (Guid id, string hash) = Make(maxUses: 2, forFirst: "Jos\u00e9", forLast: "M\u00fcller");
+
+            Assert.That(m_store.TryUse(hash, "Jose", "Muller"), Is.Null);
+            Assert.That(m_store.TryUse(hash, "Jos\u00e9", "M\u00fcller"), Is.EqualTo(id));
+        }
+
+        [Test]
+        public async Task MakingWithinALimitIsOneConditionalStatementSoTwentyAtOnceMakeExactlyTheLimit()
+        {
+            // Review L7: counting the held codes and then making one let parallel calls exceed a resident's limit by the number of parallel calls.
+            using ManualResetEventSlim go = new ManualResetEventSlim();
+            Task<bool>[] contenders = Enumerable.Range(0, 20).Select(_ => Task.Run(() =>
+            {
+                go.Wait();
+                long now = DbNow();
+                return m_store.MakeWithinLimit(new NewInvite(Guid.NewGuid(), NewHash(), m_maker, now, now + 86400, 1, "", "", ""), 3);
+            })).ToArray();
+            go.Set();
+
+            bool[] made = await Task.WhenAll(contenders);
+
+            Assert.That(made.Count(m => m), Is.EqualTo(3));
+            Assert.That(m_store.HeldBy(m_maker), Is.EqualTo(3));
+            Assert.That(Scalar("SELECT COUNT(*) FROM signup_invites WHERE created_by = '" + m_maker + "'"), Is.EqualTo("3"));
+        }
+
+        [Test]
+        public void MakingWithinALimitCountsOnlyUnusedLiveCodesOfTheMakerAndFreesTheSlotOfAnEndedOne()
+        {
+            long now = DbNow();
+            (Guid first, string firstHash) = Make(maxUses: 1);
+            Make(maker: m_other, maxUses: 1);
+
+            Assert.That(m_store.MakeWithinLimit(new NewInvite(Guid.NewGuid(), NewHash(), m_maker, now, now + 86400, 1, "", "", ""), 2), Is.True);
+            Assert.That(m_store.MakeWithinLimit(new NewInvite(Guid.NewGuid(), NewHash(), m_maker, now, now + 86400, 1, "", "", ""), 2), Is.False, "two held now: another maker's code is not counted");
+            m_store.Revoke(first, null);
+            Assert.That(m_store.MakeWithinLimit(new NewInvite(Guid.NewGuid(), NewHash(), m_maker, now, now + 86400, 1, "", "", ""), 2), Is.True, "a revoked code frees its slot");
+            Assert.That(firstHash, Is.Not.Empty);
+        }
+
+        [Test]
+        public void RevokingManyByIdStopsTheOnesThatCanStillBeUsedAndLeavesEndedAndOtherCodesAlone()
+        {
+            (Guid live, string liveHash) = Make();
+            (Guid partly, string partlyHash) = Make(maxUses: 3);
+            m_store.TryUse(partlyHash, "", "");
+            (Guid usedUp, string usedUpHash) = Make(maxUses: 1);
+            m_store.TryUse(usedUpHash, "", "");
+            (Guid untouched, string untouchedHash) = Make();
+
+            int revoked = m_store.RevokeMany(new[] { live, partly, usedUp, Guid.NewGuid() });
+
+            Assert.That(revoked, Is.EqualTo(2));
+            Assert.That(m_store.Find(live).State, Is.EqualTo(InviteState.Revoked));
+            Assert.That(m_store.Find(partly).State, Is.EqualTo(InviteState.Revoked));
+            Assert.That(m_store.Find(usedUp).State, Is.EqualTo(InviteState.UsedUp), "an ended code stays as it ended");
+            Assert.That(m_store.Find(untouched).State, Is.EqualTo(InviteState.Live));
+            Assert.That(m_store.RevokeMany(new[] { live, partly, usedUp }), Is.EqualTo(0), "safe to repeat");
+            Assert.That(m_store.RevokeMany(Array.Empty<Guid>()), Is.EqualTo(0));
+            Assert.That((liveHash, untouchedHash), Is.Not.EqualTo((string.Empty, string.Empty)));
+        }
+
+        [Test]
         public async Task FiftyAtOnceTakeExactlyTheUsesThereAre()
         {
             (Guid id, string hash) = Make(maxUses: 7);
@@ -232,7 +311,7 @@ namespace Halcyon.IntegrationTests
         }
 
         [Test]
-        public void ACodeForANameServesOnlyThatNameWhateverTheCase()
+        public void ACodeForANameServesOnlyThatName()
         {
             (Guid id, string hash) = Make(forFirst: "Alice", forLast: "Jones");
 
@@ -240,7 +319,7 @@ namespace Halcyon.IntegrationTests
             Assert.That(m_store.TryUse(hash, "Alice", "Smith"), Is.Null);
             Assert.That(m_store.TryUse(hash, "", ""), Is.Null, "a name must be given");
             Assert.That(Scalar("SELECT uses FROM signup_invites WHERE id = '" + id + "'"), Is.EqualTo("0"), "a wrong name takes no use");
-            Assert.That(m_store.TryUse(hash, "alice", "JONES"), Is.EqualTo(id));
+            Assert.That(m_store.TryUse(hash, "Alice", "Jones"), Is.EqualTo(id));
         }
 
         [Test]

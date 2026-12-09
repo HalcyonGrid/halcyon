@@ -115,6 +115,12 @@ namespace Halcyon.Grid.UserServer.Modules
                 return Decided("busy");
             }
 
+            // The rules that cost nothing come before a use is taken (review L8): a post they refuse spends no use, reads no table, and counts no wrong code. They say nothing a stranger could not learn from the form's own
+            // rules; whether the name is free is asked later, because that answer is for a holder of a valid code.
+            AccountCreationResult form = AccountCreation.CheckFormForSignUp(first, last, password);
+            if (form.Outcome != AccountCreationOutcome.Created)
+                return FormRefusal(form.Outcome);
+
             Guid? invite = null;
             if (inviteMode && codeGiven)
             {
@@ -151,8 +157,13 @@ namespace Halcyon.Grid.UserServer.Modules
                 {
                     // The name was taken after an operator said yes to it: that yes is spent, and the code is not given back.
                 }
+                else if (made.Outcome == AccountCreationOutcome.Failed && made.AccountMayExist)
+                {
+                    // The account's row may be there: the use stays taken, so that a single-use code cannot make a second account (review L8). An operator can see the use and the account.
+                }
                 else
                 {
+                    // No account row was made: the use goes back.
                     GiveTheUseBack(invite.Value);
                 }
             }
@@ -286,6 +297,17 @@ namespace Halcyon.Grid.UserServer.Modules
         private static AccountServiceAnswer Decided(string outcome)
         {
             return new AccountServiceAnswer(200, outcome, null);
+        }
+
+        /// <summary>The class a refusal of the form's rules is answered with (the same words the creation answers with).</summary>
+        private static AccountServiceAnswer FormRefusal(AccountCreationOutcome outcome)
+        {
+            switch (outcome)
+            {
+                case AccountCreationOutcome.BadFirstName: return Decided("bad_first_name");
+                case AccountCreationOutcome.BadLastName: return Decided("bad_last_name");
+                default: return Decided("bad_password");
+            }
         }
 
         /// <summary>

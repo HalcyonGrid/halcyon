@@ -190,14 +190,150 @@ namespace Halcyon.Framework.Tests
         {
             (Guid id, string code) = Apply();
 
-            Assert.That(ApplicationDecisions.Reject(m_applications, id, m_operator), Is.EqualTo(ApplicationDecision.Decided));
+            Assert.That(ApplicationDecisions.Reject(m_applications, m_invites, id, m_operator), Is.EqualTo(ApplicationDecision.Decided));
 
             ApplicationRow row = m_applications.Find(id);
             Assert.That((row.State, row.DecidedBy), Is.EqualTo((ApplicationState.Rejected, (Guid?)m_operator)));
             Assert.That(row.Expires, Is.EqualTo(Now + ApplicationDecisions.RejectedKeepDays * 86400L), "a rejected one is kept 7 days");
             Assert.That(m_invites.Count, Is.EqualTo(0));
-            Assert.That(ApplicationDecisions.Reject(m_applications, id, m_operator), Is.EqualTo(ApplicationDecision.AlreadyDecided));
+            Assert.That(ApplicationDecisions.Reject(m_applications, m_invites, id, m_operator), Is.EqualTo(ApplicationDecision.AlreadyDecided));
             Assert.That(code, Is.Not.Empty);
+        }
+
+        [Test]
+        public void RejectingAlsoRevokesAnInvitationAnApprovalThatStoppedHalfWayLeft()
+        {
+            // Review L2: an approval makes the invitation first and marks the application second; if it stopped between, the rejection must not leave a usable invitation (an ordinary invite is accepted in the invite + approval modes).
+            (Guid id, string code) = Apply();
+            InviteIssuing.IssueForApplication(m_invites, m_operator, id, HashOf(code), "Alice", "Jones", Now, 14 * 86400L);
+
+            Assert.That(ApplicationDecisions.Reject(m_applications, m_invites, id, m_operator), Is.EqualTo(ApplicationDecision.Decided));
+
+            Assert.That(m_invites.Find(id).State, Is.EqualTo(InviteState.Revoked));
+            Assert.That(m_invites.TryUse(HashOf(code), "Alice", "Jones"), Is.Null, "its code buys nothing");
+        }
+
+        [Test]
+        public void RejectingTwiceRepairsAnInvitationThatSurvivedTheFirstRejection()
+        {
+            // The two statements are not one transaction, so a stop between them is mended by doing it again: a repeat revokes too.
+            (Guid id, string code) = Apply();
+            InviteIssuing.IssueForApplication(m_invites, m_operator, id, HashOf(code), "Alice", "Jones", Now, 14 * 86400L);
+            m_applications.Reject(id, m_operator, ApplicationDecisions.RejectedKeepDays * 86400L);   // the rejection reached the applications and stopped there
+
+            Assert.That(ApplicationDecisions.Reject(m_applications, m_invites, id, m_operator), Is.EqualTo(ApplicationDecision.AlreadyDecided));
+
+            Assert.That(m_invites.Find(id).State, Is.EqualTo(InviteState.Revoked));
+            Assert.That(ApplicationDecisions.Reject(m_applications, m_invites, id, m_operator), Is.EqualTo(ApplicationDecision.AlreadyDecided), "and again is harmless");
+        }
+
+        [Test]
+        public void RejectingAnApplicationWithNoInvitationTouchesNoInvitation()
+        {
+            (Guid id, _) = Apply("Alice", "Jones");
+            (Guid other, string otherCode) = Apply("Bob", "Jones");
+            ApplicationDecisions.Approve(m_applications, m_invites, other, m_operator, 14, Now);
+
+            ApplicationDecisions.Reject(m_applications, m_invites, id, m_operator);
+
+            Assert.That(m_invites.Count, Is.EqualTo(1));
+            Assert.That(m_invites.Find(other).State, Is.EqualTo(InviteState.Live), "another application's invitation is not touched");
+            Assert.That(otherCode, Is.Not.Empty);
+        }
+
+        [Test]
+        public void ARejectionThatLostToAnApprovalLeavesTheApprovedInvitationUsable()
+        {
+            (Guid id, string code) = Apply();
+            ApplicationDecisions.Approve(m_applications, m_invites, id, m_operator, 14, Now);
+
+            Assert.That(ApplicationDecisions.Reject(m_applications, m_invites, id, m_operator), Is.EqualTo(ApplicationDecision.Conflict));
+
+            Assert.That(m_invites.Find(id).State, Is.EqualTo(InviteState.Live), "the approval stands");
+            Assert.That(m_invites.TryUse(HashOf(code), "Alice", "Jones"), Is.EqualTo(id));
+        }
+
+        // Rejecting in bulk (review M1)
+
+        private (Guid Id, string Code) ApplyAt(string first, long applied)
+        {
+            long was = m_applications.Now;
+            m_applications.Now = applied;
+            try
+            {
+                return Apply(first, "Jones");
+            }
+            finally
+            {
+                m_applications.Now = was;
+            }
+        }
+
+        [Test]
+        public void ABulkRejectionRejectsTheWaitingOnesTheFilterNamesAndNoOthers()
+        {
+            (Guid a, _) = ApplyAt("Alice", Now - 300);
+            (Guid b, _) = ApplyAt("Bob", Now - 200);
+            (Guid c, _) = ApplyAt("Carol", Now - 100);
+            (Guid approved, _) = ApplyAt("Dora", Now - 250);
+            ApplicationDecisions.Approve(m_applications, m_invites, approved, m_operator, 14, Now);
+
+            ApplicationRejectCount count = ApplicationDecisions.RejectMany(m_applications, m_invites, new ApplicationFilter(ApplicationStateFilter.Waiting, AppliedBefore: Now - 150), m_operator);
+
+            Assert.That((count.Rejected, count.InvitationsRevoked), Is.EqualTo((2, 0)));
+            Assert.That((m_applications.Find(a).State, m_applications.Find(b).State, m_applications.Find(c).State, m_applications.Find(approved).State),
+                Is.EqualTo((ApplicationState.Rejected, ApplicationState.Rejected, ApplicationState.Waiting, ApplicationState.Approved)));
+            Assert.That(m_applications.Find(a).DecidedBy, Is.EqualTo((Guid?)m_operator));
+            Assert.That(m_applications.Find(a).Expires, Is.EqualTo(Now + ApplicationDecisions.RejectedKeepDays * 86400L), "kept seven days, as a single rejection");
+            Assert.That(m_invites.Find(approved).State, Is.EqualTo(InviteState.Live), "an approved application and its invitation are not touched");
+        }
+
+        [Test]
+        public void ABulkRejectionAfterATimeAndBetweenTwoTimes()
+        {
+            (Guid a, _) = ApplyAt("Alice", Now - 300);
+            (Guid b, _) = ApplyAt("Bob", Now - 200);
+            (Guid c, _) = ApplyAt("Carol", Now - 100);
+
+            ApplicationDecisions.RejectMany(m_applications, m_invites, new ApplicationFilter(ApplicationStateFilter.Waiting, AppliedBefore: Now - 150, AppliedAfter: Now - 250), m_operator);
+
+            Assert.That((m_applications.Find(a).State, m_applications.Find(b).State, m_applications.Find(c).State), Is.EqualTo((ApplicationState.Waiting, ApplicationState.Rejected, ApplicationState.Waiting)));
+        }
+
+        [Test]
+        public void ABulkRejectionAlsoRevokesTheInvitationsOfApplicationsAnApprovalLeftHalfDone()
+        {
+            (Guid half, string code) = Apply("Alice", "Jones");
+            (Guid plain, _) = Apply("Bob", "Jones");
+            InviteIssuing.IssueForApplication(m_invites, m_operator, half, HashOf(code), "Alice", "Jones", Now, 14 * 86400L);
+
+            ApplicationRejectCount count = ApplicationDecisions.RejectMany(m_applications, m_invites, new ApplicationFilter(ApplicationStateFilter.Waiting), m_operator);
+
+            Assert.That((count.Rejected, count.InvitationsRevoked), Is.EqualTo((2, 1)));
+            Assert.That(m_invites.Find(half).State, Is.EqualTo(InviteState.Revoked));
+            Assert.That(m_applications.Find(plain).State, Is.EqualTo(ApplicationState.Rejected));
+        }
+
+        [Test]
+        public void ABulkRejectionIsSafeToRepeatAndCountsNothingTheSecondTime()
+        {
+            Apply("Alice", "Jones");
+            Apply("Bob", "Jones");
+            ApplicationFilter filter = new ApplicationFilter(ApplicationStateFilter.Waiting);
+
+            Assert.That(ApplicationDecisions.RejectMany(m_applications, m_invites, filter, m_operator).Rejected, Is.EqualTo(2));
+            Assert.That(ApplicationDecisions.RejectMany(m_applications, m_invites, filter, m_operator).Rejected, Is.EqualTo(0));
+        }
+
+        [Test]
+        public void ABulkRejectionNeedsAWaitingState()
+        {
+            Apply("Alice", "Jones");
+
+            foreach (ApplicationStateFilter state in new[] { ApplicationStateFilter.All, ApplicationStateFilter.Approved, ApplicationStateFilter.Rejected })
+                Assert.Throws<ArgumentException>(() => ApplicationDecisions.RejectMany(m_applications, m_invites, new ApplicationFilter(state), m_operator), state.ToString());
+
+            Assert.That(m_applications.PendingCount(), Is.EqualTo(1), "nothing was rejected");
         }
 
         [Test]
@@ -206,9 +342,9 @@ namespace Halcyon.Framework.Tests
             (Guid approved, _) = Apply("Alice", "Jones");
             (Guid rejected, _) = Apply("Bob", "Jones");
             ApplicationDecisions.Approve(m_applications, m_invites, approved, m_operator, 14, Now);
-            ApplicationDecisions.Reject(m_applications, rejected, m_operator);
+            ApplicationDecisions.Reject(m_applications, m_invites, rejected, m_operator);
 
-            Assert.That(ApplicationDecisions.Reject(m_applications, approved, m_operator), Is.EqualTo(ApplicationDecision.Conflict));
+            Assert.That(ApplicationDecisions.Reject(m_applications, m_invites, approved, m_operator), Is.EqualTo(ApplicationDecision.Conflict));
             Assert.That(ApplicationDecisions.Approve(m_applications, m_invites, rejected, m_operator, 14, Now), Is.EqualTo(ApplicationDecision.Conflict));
 
             Assert.That((m_applications.Find(approved).State, m_applications.Find(rejected).State), Is.EqualTo((ApplicationState.Approved, ApplicationState.Rejected)));
@@ -223,7 +359,7 @@ namespace Halcyon.Framework.Tests
 
             Assert.That(ApplicationDecisions.Approve(m_applications, m_invites, Guid.NewGuid(), m_operator, 14, Now), Is.EqualTo(ApplicationDecision.NotFound));
             Assert.That(ApplicationDecisions.Approve(m_applications, m_invites, lapsed, m_operator, 14, Now), Is.EqualTo(ApplicationDecision.NotFound));
-            Assert.That(ApplicationDecisions.Reject(m_applications, lapsed, m_operator), Is.EqualTo(ApplicationDecision.NotFound));
+            Assert.That(ApplicationDecisions.Reject(m_applications, m_invites, lapsed, m_operator), Is.EqualTo(ApplicationDecision.NotFound));
             Assert.That(m_invites.Count, Is.EqualTo(0));
         }
 
