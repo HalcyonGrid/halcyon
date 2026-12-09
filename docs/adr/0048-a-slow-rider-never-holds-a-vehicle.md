@@ -193,6 +193,8 @@ The vehicle itself does what its scripts make it do with no input: a vehicle's m
 
 A standing rider is a body of its own (ADR physics/0008's riding), and what of a platform ride survives a crossing is A5's to decide. Nothing here assumes the held avatar is seated except where it says so: a held avatar is a presence whose viewer is late, and point 3 already gives it a character when it stands (kept in its region). A5 decides whether a standing held avatar may cross with its platform, and the held rider entry gains its place on the platform. The pointers and their redirect, the takeover, the user server's list and the drop, the end of a session at the 30 s and the commit rule are written for any rider kind.
 
+*2026-12-08: [ADR 0050](0050-a-standing-rider-crosses-with-its-ride.md) (proposed) decides it. A standing rider crosses with its ride; a standing rider whose viewer is late crosses on with its ride by point 12's own call, with its place on the ride in the avatar state that call already carries, and the held rider entry gains no field (ADR 0050 point 12).*
+
 ### 12. An avatar on foot whose viewer is late, through several regions (the owner's direction, 2026-12-07)
 
 **Today** (the provisional root, handoff brief 63c-3): an avatar on foot is kept inside the region it entered until its viewer arrives, and a standing held avatar (point 3) is kept inside in the same way. So an avatar thrown fast across a region (a push, a long fall, a launcher) whose viewer is late stops at the far border for up to 30 s. That is the on-foot form of the vehicle hold point 1 removes. The owner's direction: what this record does for a rider spreads to the other crossings. So:

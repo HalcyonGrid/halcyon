@@ -178,3 +178,10 @@ The review of the provisional root found that point 6 as written could not keep 
 
 - **Point 5:** from the acceptance of an acknowledged ride until its viewer arrives, the rider's avatar is held, present and seated, and crosses on with its vehicle; a vehicle is never held for a rider ([ADR 0048](0048-a-slow-rider-never-holds-a-vehicle.md)). An avatar on foot whose viewer is late crosses on held as well (ADR 0048 point 12).
 - **Point 6:** an acknowledged ride is never rolled back after the commit (ADR 0048 point 7).
+
+## Note on ADR 0050 (2026-12-08; proposed; the decisions above are refined for an avatar that stands on a moving object)
+
+- **Point 5:** an avatar that stands on a physical object crosses with it, right after the object, and keeps its place on it; one that may not enter is left behind and never refuses or holds the object ([ADR 0050](0050-a-standing-rider-crosses-with-its-ride.md)).
+- **Point 2:** a provisional root that rides is kept on its ride, up to 4 m outside the region, not inside the region (ADR 0050 points 5 and 6).
+- **Every avatar's crossing** carries its own velocity besides the velocity it carried before, so a push, a fall or a jump no longer ends at the line (ADR 0050 point 9).
+- **The context's point 4, a factual note:** in Firestorm the one second applies only with the preference "Stop when error gets too large"; the default is unlimited, and the clock restarts at every update of the object (ADR 0050, "What the viewer does with an avatar outside its region"). No decision above rests on the second.
