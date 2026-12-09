@@ -1,0 +1,291 @@
+# 0010. Damage and health: Second Life's damage system as documented; damage waits a moment for the target's own scripts, health belongs to the avatar and crosses with it, and damage is on where Second Life says it is
+
+- Status: Proposed (2026-12-08). The owner accepts or changes it; the build starts only after that.
+- Date: 2026-12-08
+- Decided by: the owner, on acceptance (the 10.1 release's damage item, handoff brief 123 item B6, batch S2-2 of the LSL parity work; the design is the worker's)
+- Builds on: [ADR 0047](../../adr/0047-rolling-upgrades-within-a-major.md) (a minor only adds: points 2, 3 and 4), [ADR 0045](../../adr/0045-region-crossings-move-authority-with-the-crossing.md) (one region holds an avatar's authority), [ADR 0048](../../adr/0048-a-slow-rider-never-holds-a-vehicle.md) (a held avatar cannot be hurt), [ADR 0049](../../adr/0049-a-closed-parcel-hides-its-avatars-and-the-avatar-sound-options-are-obeyed.md) (point 8: a hidden avatar is absent to scripts), ADR physics/0008 (the avatar is a body, and a hit already pushes it), scripting/0008 (point 5: `SIT_FLAG_NO_DAMAGE` waits for this record), scripting/0004 (the rezzer, and how a new prim value is stored)
+- Read with: [lsl-coverage.md](../../lsl-coverage.md) (batch S2-2, and the rez flags that wait for it), [ADR 0022](../../adr/0022-viewer-support-target.md) (the target viewers), [ADR 0019](../../adr/0019-one-admin-api-opaque-tokens.md) (the admin API)
+
+## Context
+
+Every Second Life claim below carries its level. **Documented** means the page or file named says so and nobody ran it. **Recalled** means someone believes it. Nothing here is Measured. A decision rests only on Documented claims. Where the documents are silent or disagree, the text says so and gives Halcyon's own choice with its reason.
+
+### The names (Documented: Linden Lab's `lsl_definitions.yaml`, read 2026-12-08)
+
+- **Five functions**: `llSetDamage(float damage)` (id 157, range -100 to 100), `float llGetHealth(key id)` (552), `list llDetectedDamage(integer number)` (554), `llAdjustDamage(integer number, float new_damage)` (555) and `llDamage(key target, float damage, integer damage_type)` (671). None has a delay.
+- **Three events**: `on_death()`, `on_damage(integer num_detected)` and `final_damage(integer num_detected)`.
+- **Twenty-six constants**:
+  - `COMBAT_CHANNEL` (2147483646, which is 0x7FFFFFFE) and `COMBAT_LOG_ID` (the key `45e0fcfa-2268-4490-a51c-3e51bdfe80d1`);
+  - `DAMAGEABLE` (0x20), a detected type and a sensor filter;
+  - sixteen damage types: `DAMAGE_TYPE_IMPACT` (-1), `DAMAGE_TYPE_GENERIC` (0), `DAMAGE_TYPE_ACID` (1), `DAMAGE_TYPE_BLUDGEONING` (2), `DAMAGE_TYPE_COLD` (3), `DAMAGE_TYPE_ELECTRIC` (4), `DAMAGE_TYPE_FIRE` (5), `DAMAGE_TYPE_FORCE` (6), `DAMAGE_TYPE_NECROTIC` (7), `DAMAGE_TYPE_PIERCING` (8), `DAMAGE_TYPE_POISON` (9), `DAMAGE_TYPE_PSYCHIC` (10), `DAMAGE_TYPE_RADIANT` (11), `DAMAGE_TYPE_SLASHING` (12), `DAMAGE_TYPE_SONIC` (13) and `DAMAGE_TYPE_EMOTIONAL` (14);
+  - `OBJECT_HEALTH` (50), `OBJECT_DAMAGE` (51) and `OBJECT_DAMAGE_TYPE` (52) for `llGetObjectDetails`;
+  - `PRIM_DAMAGE` (51, a float and an integer) and `PRIM_HEALTH` (52, a float) as prim parameters;
+  - `REZ_DAMAGE` (8, a float) and `REZ_DAMAGE_TYPE` (12, an integer) for `llRezObjectWithParams`.
+- Names Halcyon already has that this system gives a meaning: `PARCEL_FLAG_ALLOW_DAMAGE` (0x20), `REGION_FLAG_ALLOW_DAMAGE` (0x1, "the region is entirely damage-enabled"), `SIT_FLAG_NO_DAMAGE` (0x20), and the rez flags `REZ_FLAG_DIE_ON_COLLIDE` (0x8), `REZ_FLAG_NO_COLLIDE_OWNER` (0x20) and `REZ_FLAG_NO_COLLIDE_FAMILY` (0x40).
+
+### What Second Life does (Documented: the Second Life wiki, read 2026-12-08; the page is named with each claim)
+
+**Where damage is on.**
+
+- A parcel set to "Damage" or "Not Safe" lets residents be harmed there (`Damage`). `PARCEL_FLAG_ALLOW_DAMAGE` says a parcel allows damage (`llGetParcelFlags`). `REGION_FLAG_ALLOW_DAMAGE` says the region is **entirely** damage-enabled (`llGetRegionFlags`).
+- A sensor with `DAMAGEABLE` must not find avatars or objects on land without damage (the simulator release notes of 2024-11-12, a fix).
+
+**Health.**
+
+- An avatar has health shown as a percentage. At 0 it is teleported home. Nothing is lost and death is not permanent (`Death`, `Damage`).
+- A collision damage of 100 or more kills a fully healthy avatar, and a negative damage heals (`llSetDamage`). So an avatar's health runs from 0 to 100.
+- Health regenerates at a rate the region sets (`health_regen_rate`, "hitpoints per second", on `llGetEnv`). The page gives the default as "1/6s", which reads as one point every six seconds.
+- An object has a health value, `PRIM_HEALTH`, which starts at 0. Only `llSetPrimitiveParams` and `llSetLinkPrimitiveParams` change it. Damage to an object never changes it: the object's scripts keep it themselves. An object has no death event and gets no death line in the combat log (`PRIM_HEALTH`, the category page `LSL Combat2`, `Combat Log`).
+- `llGetHealth(id)` answers the health of an avatar or an object in the region. A resident's note on the page says it seems to answer for avatars in neighbouring regions too.
+
+**Sources of damage.**
+
+- **A collision.** `llSetDamage`, `PRIM_DAMAGE` and `REZ_DAMAGE` set the damage a prim delivers when it hits. It is a prim property and applies even with no running script. It is limited to 100 (`llSetDamage`, `PRIM_DAMAGE`).
+  - The prim must not be phantom or volume-detect. The avatar must be on land where damage is on. The object "does not need to be on or even partially over damage enabled land".
+  - When the damage is delivered, "the object will die without calling the collision events".
+  - If the object hits a physical object that avatars sit on, "damage will be distributed to all seated avatars".
+- **A script.** `llDamage` "delivers damage to tasks and agent in the same region", and may exceed 100 (`llDamage`).
+  - "The prim containing the script and the prim receiving the damage must both be in damage enable parcels."
+  - "Targeting a seated avatar will redirect damage to the object the avatar is sitting on."
+  - Calls are throttled to "≤10/30sec per recipient". Going over shouts an error on the debug channel and the script runs on. There is no throttle when the recipient wears the attachment, when the recipient sits on the object, when the damage is negative, and when "the source is an object owned by a parcel owner or land group". The page was last edited on 2024-08-05.
+- **The simulator.** `DAMAGE_TYPE_IMPACT` is "system damage generated by impact with land, terrain, or a prim" (the definitions file, `Damage Types`). No page gives its rule or its numbers.
+- **Damage types** are a number carried with the amount. The sixteen are "a convenience and a suggestion", and a script may use any other number (`Damage Types`).
+
+**Who may change incoming damage.**
+
+- `on_damage(num_detected)` runs in the target, "an object, vehicle, or attachment", after damage is inflicted and before it is applied. The `llDetected*` functions describe the source. `llDetectedDamage(n)` answers `[damage, type, original damage]`, and `llAdjustDamage(n, new_damage)` changes the amount (`on_damage`, `llDetectedDamage`, `llAdjustDamage`, the category page).
+- `on_damage` runs only if the region allows damage adjustment (`llAdjustDamage`, `on_damage`).
+- `on_damage` does not run when the source is an attachment on the avatar itself, or the object the avatar sits on. `final_damage` still does (`llDamage`).
+- `llAdjustDamage` outside `on_damage` shouts an error. A negative index is not supported, and an index out of range fails silently (`llAdjustDamage`).
+- `final_damage(num_detected)` runs "after all on_damage events in all scripts and attachments have processed", when the damage has been applied to the avatar or distributed to the seated avatars (`final_damage`).
+- `on_death()` runs in every attachment of an avatar whose health reaches 0 (`on_death`).
+
+**The combat log** (`Combat Log`, `COMBAT_CHANNEL`, `COMBAT_LOG_ID`).
+
+- The region says what happened on `COMBAT_CHANNEL`, region-wide, with `COMBAT_LOG_ID` as the speaker's key. A message is a JSON array of events, and the region may hold a message up to one second to batch it.
+- A `DAMAGE` event has `damage`, `initial`, `type`, `source`, `target`, `owner`, `rezzer` and `modifications`. A modification has `task_id` and `events`, each with `new_damage` and `script` (the script's name).
+- A `DEATH` event has `type`, `source`, `source_pos`, `target`, `target_pos`, `owner` and `rezzer`.
+- Scripts may write to the channel with `llRegionSay` unless the region restricts it. `OBJECT_DEATH` is a convention among scripters, not a system event.
+
+**Region settings** (`llGetEnv`, the category page). Region owners and estate managers set them in the viewer's region debug console, and a script reads them with `llGetEnv`:
+
+| Name | Meaning | Default |
+| --- | --- | --- |
+| `allow_damage_adjust` | scripts may adjust damage | allowed |
+| `restrict_combat_log` | scripts may not write to the combat log | not restricted |
+| `restore_health` | health goes back to 100 on death | on |
+| `invulnerability_time` | seconds after a death in which the avatar can neither deal nor receive damage | 0.0 |
+| `damage_throttle` | the most damage one source may do to one target in one second | 0.0 (none) |
+| `health_regen_rate` | points per second | "1/6s" |
+| `death_action` | 0 teleport home, 1 the parcel's landing point, 2 the region's telehub, 3 nothing | 0 |
+| `damage_limit` | the most damage one event may do; 0 is no limit | not given |
+
+**Where the documents are silent or disagree.**
+
+- **Silent**: whether health follows an avatar through a crossing, a teleport or a login; whether health regenerates off damage land; the order in which several scripts' adjustments count; what happens when an `on_damage` handler is slow; whether "distributed to all seated avatars" means each gets the whole amount or a share; whether a damage prim dies when it hits a damageable object; what `llGetHealth` answers for a key that is not there; whether a prim's damage and health survive a take and a rez; the speaker's name on the combat log; and the rule and numbers of impact damage.
+- **Disagree**:
+  - The `llDamage` page gives the throttle as 10 calls in 30 seconds. Linden Lab's release notes of 2024-11-12 and 2024-11-25 list "llDamage throttle is way too aggressive" as resolved, and do not give the new rule.
+  - The wiki and the definitions file limit collision damage to 100. The same release notes list a request to remove that limit from `REZ_DAMAGE` as resolved, and do not say how.
+  - The `llDetectedDamage` page says it works only in `on_damage`. The `final_damage` page, the definitions file and the wiki's own object-health example use it in `final_damage`.
+- **Recalled, and used for nothing**: that Second Life's old system hurt an avatar that fell far, and that every avatar on a hit vehicle took the whole damage.
+
+### What the target viewers show (Documented: the viewer's source, read 2026-12-08)
+
+- The viewer shows the damage icon and the health percentage when **the region's flag or the parcel's flag** is set (`LLViewerParcelMgr::allowAgentDamage` in `indra/newview/llviewerparcelmgr.cpp`).
+- Health arrives in `HealthMessage`, one float, shown as a whole percentage. A drop plays a sound (`process_health_message` in `indra/newview/llviewermessage.cpp`, `LLStatusBar::setHealth`).
+- The viewer counts a death when an alert has exactly the text "You died and have been teleported to your home location" (`process_special_alert_messages`).
+- The estate window's region tab has one checkbox, "Allow Damage", read from and written to the region's flag (`indra/newview/llfloaterregioninfo.cpp`).
+- A viewer shows nobody else's health. There is no message for it.
+
+### What Halcyon has today (read 2026-12-08, on this branch)
+
+- **A parcel flag and a region switch, combined with AND.** An avatar can be hurt only on a parcel with the damage flag **and** in a region whose `allow_damage` setting is on (`LandManagementModule.SendAvatarLandUpdate`, `LandObject`). The region setting is **on by default**. The result is kept on the avatar as `Invulnerable`, refreshed when the avatar changes parcel or the parcel is edited.
+- **The viewer is told the region is entirely damage-enabled** wherever the region switch is on, which is nearly everywhere. So the viewer shows the damage icon and "100%" on land where nothing can hurt, and `llGetRegionFlags` sets `REGION_FLAG_ALLOW_DAMAGE` there.
+- **One source of damage, and no script has a say in it.** A prim that touches a vulnerable avatar costs it its speed times its mass, as a share of 3000 (`ScenePresence.CalculateDamage`: 3000 kg·m/s is death; under one point is nothing). Nothing else hurts: there is no damage set by a script, no fall damage and no healing. Health never regenerates.
+- **Death** is the `CombatModule`: an alert ("You died!", "You got killed by ...", "You fragged ..." to the other avatar), health back to 100, and a teleport home. A bot that is teleported home is removed from the region.
+- `llSetDamage` is a stub that shouts "not implemented". The parity work's own note said Halcyon had "the damage flag and its `llSetDamage` push" to reuse: there is no such code. What exists is the collision rule above.
+- **Avatars that cannot be hurt**: one whose crossing is not finished (provisional) and one held for a late viewer (`ScenePresence.CanBeDamaged`, ADR 0045 point 2, ADR 0048).
+- **A seated avatar has no body.** A hit lands on what it sits on (scripting/0008, Context). `SIT_FLAG_NO_DAMAGE` is stored and does nothing yet.
+- **A hit already pushes an avatar** by the two-body impulse of ADR physics/0008. Damage is not part of it.
+- **Scripts.** A queued event carries its detected-object data (`DetectVariables`, protobuf members 1 to 27) in the script's saved state. A new event is a row added to Phlox's event table, and a script's current handlers reach its prim as an event mask (`SetScriptEventFlags`). A script's queue holds 64 events. Script events run on the script engine's own thread, never on the physics thread or the region's frame.
+- **The rez flags** `REZ_FLAG_DIE_ON_COLLIDE`, `REZ_FLAG_NO_COLLIDE_OWNER` and `REZ_FLAG_NO_COLLIDE_FAMILY` are accepted and do nothing, and `REZ_DAMAGE` and `REZ_DAMAGE_TYPE` refuse the call, all "until the damage batch" (`lsl-coverage.md`).
+- **The viewer's region console** answers `help` and nothing else, by decision: there is no remote console. An operator changes a running region through the admin API.
+- **Region settings** are one row of `regionsettings`. A region of 10.0.x writes that row whole, so it would reset a column it does not know. ADR 0047 says new state that two versions rewrite goes in a table of its own.
+
+## Decision
+
+1. **The set**: the five functions, three events and twenty-six constants above, each with Second Life's value. `llSetDamage` stops being a stub. **Halcyon adds no name of its own.** The eight region settings are read with `llGetEnv` under Second Life's names. `SIT_FLAG_NO_DAMAGE`, the three rez flags, `REZ_DAMAGE` and `REZ_DAMAGE_TYPE` start to act.
+
+2. **Where damage is on: Second Life's rule.** Damage is on at a place when **the region is entirely damage-enabled, or the parcel there allows damage** (question 1). One function answers it for a position, read at the moment of the hit. The cached `Invulnerable` flag goes.
+   - **The region's "entirely damage-enabled" switch is new, and starts off.** It is what the estate window's "Allow Damage" checkbox reads and sets, what the viewer is sent as the region's flag, and what `REGION_FLAG_ALLOW_DAMAGE` answers. So after the upgrade the viewer shows the damage icon only where damage is on.
+   - **Today's `allow_damage` setting keeps one job, so that no land becomes dangerous by upgrading.** A region where it is **off** stays without any damage, whatever its parcels say. That state ends the first time an estate manager ticks "Allow Damage" (which turns it on along with the new switch). Unticking afterwards clears the new switch only. A region where it is on, which is nearly all of them, follows the rule above. Damage there is on exactly where it is today: on parcels with the flag.
+   - A parcel's flag applies at every height.
+   - **There is no estate setting for damage**, in Second Life's documents or in Halcyon. The estate window's checkbox is the region's.
+   - **A no-damage parcel beside a damage parcel**: the target's position decides, as one point. An avatar on the safe side cannot be hurt by anything. An avatar on the damage side can be hit by a damage prim that came from the safe side (Second Life documents that the prim's own land does not matter), and not by `llDamage` from the safe side (point 8).
+
+3. **An avatar's health** is a number from 0 to 100 that belongs to the avatar's presence in the region that holds its authority.
+   - **It is kept in memory and never stored.** A login starts at 100.
+   - **It follows the avatar** through a crossing and a teleport, as two optional fields of the avatar's message (point 17). Without that, a step over a border or a teleport out and back would heal. The documents are silent, and question 4 asks.
+   - **It regenerates everywhere**, at the rate of the region the avatar is in (`health_regen_rate`, default one point every six seconds, 0 for never). The region computes it from the time passed when health is read or changed. No timer runs for a healthy avatar.
+   - **The viewer is told** with `HealthMessage` when the whole-number value changes, at most four times a second, and when the avatar arrives with less than 100. Only the avatar's own viewer is told.
+   - An avatar that is provisional, held or in a teleport takes no damage, as today.
+
+4. **A prim's damage and health are prim properties.**
+   - **Damage**: an amount from -100 to 100 and a type, both 0 on a new prim. `llSetDamage(d)` sets the amount on the script's prim and leaves the type. `[PRIM_DAMAGE, float, integer]` sets both on the prims named. `REZ_DAMAGE` and `REZ_DAMAGE_TYPE` set them on every prim of the rezzed object. An amount outside the range is clamped (Second Life documents the limit). A number that is not finite is taken as 0.
+   - **Health**: any finite float, 0 on a new prim, set by `[PRIM_HEALTH, float]`. **The region never changes it and never acts on it.** An object "dies" only when its own script says so. This is Second Life's documented design.
+   - **Reads**: `llGetHealth(id)` answers an avatar's health, or the health of the prim with that key. `OBJECT_HEALTH` answers the same. `OBJECT_DAMAGE` and `OBJECT_DAMAGE_TYPE` answer a prim's values, and 0 for an avatar. The gets of the two prim parameters answer what was set. **A key that is not in the region, and an avatar the script may not see (point 14), answer 0.0** (the documents are silent).
+   - **Stored wherever a prim is stored, and only when not 0** (point 17), so a damage prim works with no script, as Second Life documents, and an object keeps its health over a restart.
+
+5. **A damage event** is one record: the target, the amount, the type, the original amount, and the source as the `llDetected*` functions describe it (key, name, owner, group, position, rotation, velocity, type and rezzer). There are three sources:
+   - **A collision** with a prim whose damage is not 0 (point 9). The source is that prim.
+   - **`llDamage`** (point 8). The source is the calling script's prim.
+   - **Impact** (point 15): the region's own damage, type `DAMAGE_TYPE_IMPACT`. The source is the prim that hit.
+
+6. **Who can be a target, and where the damage goes.**
+   - **An avatar on its feet** (or flying, or sitting on the ground) where damage is on: the damage is the avatar's.
+   - **An avatar seated on an object** has no body. A collision reaches its object, and `llDamage` aimed at it is **redirected to the object** (Documented).
+   - **An object** takes a damage event when it has a running script whose current state handles `on_damage` or `final_damage`, or when avatars sit on it. Any other object takes none, and the hit is an ordinary collision. Whether damage is on is read at the object's root position, for the object and for everyone seated on it.
+   - **Damage that reaches an object with seated avatars is delivered to each of them, in full**, after the object's own scripts have had their say (point 7). An avatar on a sit target with `SIT_FLAG_NO_DAMAGE` is left out. The documents say "distributed" and no more. Each in full is the reading that does not make a full vehicle into armour, and the SL check asks.
+   - **An invulnerable avatar** (`invulnerability_time` after a death, 0 by default) receives nothing, and damage whose source it owns is dropped.
+
+7. **Damage waits one moment for the target's own scripts.** Second Life applies damage only after every `on_damage` handler has finished. Halcyon's scripts run on their own thread, so the region holds the damage until they are done, within a bound:
+   1. Damage events for one target are gathered for one region frame into a **batch** of at most 64 events. Later events wait for the next batch.
+   2. If the region allows adjustment, `on_damage(n)` is posted to every script **in the target** that handles it: the avatar's attachments, or the object's own prims. Nobody else's script ever has a say. An event whose source is the avatar's own attachment, or the object the avatar sits on, skips this step (Documented).
+   3. In the handler, `llDetectedDamage(i)` answers `[current amount, type, original amount]` and `llAdjustDamage(i, new)` replaces the current amount with any finite number. A later script sees an earlier script's change, and the last change stands. The order between scripts is not defined, as for every event. Each change is recorded for the combat log.
+   4. **The batch settles** when every script it was posted to has finished its handler, **or 0.25 seconds after the post, whichever comes first** (question 5). A script that is slow, asleep, or has a full queue loses its say. After the settling, `llAdjustDamage` for that batch does nothing.
+   5. The region's limits are applied to the settled amounts (point 13). Then the damage is **applied**: an avatar's health changes and its viewer is told. An object's riders each take it. An object's own health is not touched.
+   6. `final_damage(n)` is posted to the target's scripts that handle it, and to the attachments of each rider who took the damage. `llDetectedDamage` works there too. The combat log gets its lines (point 11). An avatar whose health reached 0 dies (point 10).
+   - A target with no handler, and a region that does not allow adjustment, skip steps 2 to 4. The damage is applied in the next frame.
+   - **Damage is applied on the region's frame only**, never on the physics thread or a script's.
+   - A target that leaves the region, dies or is removed drops its open batch. Nothing is applied by a region that no longer holds the target.
+   - `llAdjustDamage` outside `on_damage` shouts on the debug channel. A negative index or one out of range does nothing (Documented). `llDetectedDamage` outside the two events answers an empty list.
+
+8. **`llDamage(target, damage, type)`** delivers a damage event when all of these hold. Otherwise it does nothing and says nothing, except for the throttle:
+   - The target is a root avatar of this region that the script may see (point 14), or an object here. **A script can never damage anything in another region** (Documented: "in the same region").
+   - **Damage is on at the script's prim and at the target** (Documented). An attachment is where its wearer is.
+   - The amount is finite. It may exceed 100, and a negative amount heals. The type is any integer.
+   - **The throttle.** The two Linden documents disagree and the newer one withholds its number, so Halcyon chooses its own: for each calling object and each recipient, **20 calls at once, refilled at 10 a second**. That is a fast automatic weapon, and no load for a region. Over it, the call is dropped and the script is told on the debug channel, at most once a second, and runs on. The documented exemptions hold: the recipient wears the attachment, the recipient sits on the object, the damage is negative, or the object belongs to the parcel's owner or is owned by or set to the parcel's group.
+
+9. **Collisions.**
+   - A prim with a damage that is not 0, not phantom and not volume-detect, **delivers it when it touches** an avatar where damage is on, or an object that takes damage events (point 6). Where the prim itself stands does not matter (Documented). The touching prim's own value is used.
+   - **The object is then deleted at once, whole, and its scripts get no collision event for that touch** (Documented for an avatar; taken to hold for an object target too). It delivers once: a second touch in the same frame delivers nothing.
+   - A touch that delivers nothing is an ordinary collision, and the object lives: an avatar on safe land, an invulnerable avatar, an object that takes no damage events, terrain.
+   - A prim with damage, and an object with an `on_damage` or `final_damage` handler, are told of their collisions even when no script asked for collision events.
+   - **The rez flags start to act**, kept as three new bits of the root prim's server flags (point 17): `REZ_FLAG_DIE_ON_COLLIDE` deletes the object at its first collision of any kind. `REZ_FLAG_NO_COLLIDE_OWNER` and `REZ_FLAG_NO_COLLIDE_FAMILY` give no collision event and no damage with the object's owner, or with objects of the same rezzer. The bodies still collide (Documented).
+   - **A damage prim that crosses a border keeps its damage**, which travels with the prim (point 17), and delivers under the rules of the region it is in when it touches. An avatar is hurt only by the region that holds it. A prim still in the region behind cannot hurt an avatar that has crossed, and an avatar in the middle of a crossing takes nothing.
+   - An attachment never delivers collision damage: it has no body.
+
+10. **Death.** An avatar dies when its health goes from above 0 to 0. In this order:
+    1. The combat log gets a `DEATH` event, sent at once.
+    2. `on_death()` is posted to every script in the avatar's attachments that handles it. Nothing else happens to the attachments or their scripts: they stay worn and go where the avatar goes.
+    3. Health goes back to 100 if `restore_health` is on (the default).
+    4. `invulnerability_time` starts, if it is not 0.
+    5. **The region's `death_action`** (question 6):
+       - **0, the default: home**, as Second Life documents. The avatar is sent the alert "You died and have been teleported to your home location", the exact text the viewers count, and is teleported home as by the viewer's own "teleport home".
+       - **1**: the landing point of the parcel the avatar is on. **2**: the region's telehub. A parcel with no landing point, and a region with no telehub, fall back to home.
+       - **3**: nothing. The avatar stays, and a script may move or heal it (a scripted respawn).
+    - A home that cannot be found leaves the avatar where it is, with its health restored, as a failed teleport home does today.
+    - **Who is told**: the avatar (the alert and its health), its attachments (`on_death`), and whoever listens to the combat log. **Today's other alerts go**: "You fragged ...", "You got killed by ...", "You committed suicide!" and "You impaled yourself on ...". Second Life has one line, and the combat log now names the source for any script that wants to announce it.
+    - **A bot** dies as an avatar does. Under action 0 it is removed from the region, which is what sending a bot home does today.
+
+11. **The combat log.** The region says each settled damage event and each death on `COMBAT_CHANNEL`, to every listen in the region, with `COMBAT_LOG_ID` as the speaker's key and an empty name.
+    - A message is a JSON array of events with exactly the documented fields. Each message is at most 1023 bytes. A long batch is split.
+    - Messages are sent at most four times a second for a region. A `DEATH` is sent at once.
+    - **Nobody else can speak with that key.** Chat on `COMBAT_CHANNEL` whose speaker's key is `COMBAT_LOG_ID` is dropped unless the region's damage code made it, so an object loaded from an archive with that key cannot forge the log.
+    - **Scripts may write** to the channel with any chat function. When the region restricts the log, a script's chat on that channel is dropped silently.
+    - A `DAMAGE` event is logged for an object target too. `DEATH` is for avatars only (Documented).
+    - **A hidden avatar is not announced to those it is hidden from** (point 14).
+    - The region does no JSON work for a frame in which nothing listens on the channel.
+
+12. **`DAMAGEABLE`.** A thing is damageable when damage is on where it is, and it is an avatar that can be hurt or an object with a running script whose current state handles `on_damage` or `final_damage`. `llDetectedType` sets the bit for such a thing. In a sensor's type mask the bit **narrows** the search to damageable things among those the other bits match. Alone it finds nothing (Documented).
+
+13. **The region's eight settings** are Second Life's, with its defaults, kept per region in a new table (point 17). A region with no row has the defaults.
+    - `llGetEnv` answers each as text, as Second Life does.
+    - **Ranges**: the three switches are 0 or 1; `invulnerability_time` is 0 to 60 seconds; `damage_throttle` and `damage_limit` are 0 or more; `health_regen_rate` is 0 to 100 points a second; `death_action` is 0 to 3. A value outside its range is refused, and nothing is changed.
+    - `damage_limit` caps each event's amount before `on_damage` and again after it. `damage_throttle` caps what one source does to one target in any one second. Both are off at 0, the default. Healing is not capped.
+    - **They are set through the admin API**: `GET /v1/running-regions/{id}/combat` (scope `diagnostics:read`) and `PUT` (scope `regions:control`), with a `halcyon-admin` command. The same route shows and sets the region's two damage switches of point 2. The viewer's region console is not used (question 3).
+    - A change takes effect at once and is stored.
+
+14. **A hidden avatar is absent** (ADR 0049 point 8).
+    - `llDamage`, `llGetHealth`, `OBJECT_HEALTH` and a `DAMAGEABLE` sensor look an avatar up through the same filter as every other sensing read. For an avatar the script may not see, each answers as for a key that is not in the region, with the same timing. The guard test that lists every avatar lookup gains these.
+    - **A physical hit is not a lookup.** A damage prim that touches a hidden avatar on damage land delivers its damage.
+    - **The target learns its source.** `on_damage` and `final_damage` describe the source to the target's own scripts even when the source is the attachment of an avatar hidden from the target. Hitting someone is the avatar's own act, one of ADR 0049's exemptions.
+    - **The combat log is filtered for each listener.** An event that names an avatar the listening script may not see (the target, or the wearer of a source attachment) is not delivered to that listen. Such an event is sent as a message of its own.
+
+15. **Physics.** Damage moves nobody, and a push hurts nobody. The exception is impact damage.
+    - A hit still pushes an avatar by ADR physics/0008's impulse, whether or not the prim carries damage.
+    - **Impact damage: today's rule is kept unchanged in 10.1, and is the only unscripted damage** (question 2). A prim with no damage of its own that touches an avatar where damage is on costs it the prim's speed times its mass as a share of 3000 kg·m/s, and nothing under one point. It now goes through point 7 as a damage event of type `DAMAGE_TYPE_IMPACT`, so the avatar's own scripts may adjust it and the log records it.
+    - **There is no fall damage in 10.1.** Second Life documents that impact damage exists, for terrain and for prims, and gives no rule. A rule in real units (the impulse an avatar takes, a fall's landing speed) is the owner's physics principle. It belongs in a physics record of its own, with its own numbers and tests.
+
+16. **Abuse, and what bounds it.**
+    - **Nobody is hurt on land that did not turn damage on**: every source is gated on the target's position (points 2, 8 and 9). The upgrade turns damage on nowhere (point 2).
+    - **Nobody but the target changes the target's damage**: only scripts in its own attachments or its own object are asked (point 7).
+    - **No script makes its wearer immortal by stalling**: the batch settles at 0.25 seconds without it (point 7).
+    - **A flood costs the region a bounded amount**: one batch of at most 64 events per target per frame, at most one `on_damage` outstanding per target, at most 256 events waiting for one target (more are dropped and counted), and the `llDamage` throttle. A damage prim dies with its first hit.
+    - **The log cannot be forged or used to find a hidden avatar** (points 11 and 14).
+    - **No region acts on another region's avatar** (point 8). Health arrives with the avatar from a region the grid trusts.
+    - On damage land, anyone's script may hurt anyone. That is what the land's owner turned on. The owner's tools are the parcel flag, the ban list, the parcel's script options and the region's limits.
+
+17. **Storage and wire. Everything is an addition a 10.0.x reader skips.**
+    - **The avatar's message** (`AgentPutMessage`): field 49, the health **missing from 100** as a float, so absent means full health. Field 50, the milliseconds of invulnerability left. (Fields 45 to 48 are ADR 0050's.)
+    - **A prim**: three nullable columns added last to `prims` (`Damage`, `DamageType`, `Health`: region database upgrade 7), Thoosa part members 65 to 67, and three optional elements of the object XML. Each is written only when not 0.
+    - **The rez flags**: bits 0x10000 (`DieOnCollide`), 0x20000 (`NoCollideOwner`) and 0x40000 (`NoCollideFamily`) of the root prim's server flags, which already travel everywhere (scripting/0008 point 8).
+    - **The region's settings**: a new table `regioncombat` in the same upgrade, one row per region: the "entirely damage-enabled" switch and the eight settings. `regionsettings` is not touched.
+    - **A queued event's detected data** (`DetectVariables`): members 28 to 30, the amount, the type and the original amount. Phlox's event table gains rows 39 to 41 and the function table rows 641 to 644.
+    - **Provisional compatibility rows 216 to 225** (209 to 215 are ADR 0050's): the new names; where damage is on, and what the viewer and `REGION_FLAG_ALLOW_DAMAGE` now say; health regenerates and follows the avatar; death (the alert, the actions, the alerts removed); impact damage through the events; the rez flags and the two rez parameters; the prim storage; the `regioncombat` table; the two message fields and the three detected members; the admin API route and its command.
+    - **`docs/upgrading.md` and the release notes** gain: what the "Allow Damage" checkbox now means and why it shows unticked after the upgrade; that the damage icon leaves safe land; health regenerating; the death alert and the alerts removed; the new script names; the combat settings and their route; and the mixed-version notes of point 18.
+
+18. **Mixed versions (ADR 0047).**
+    - **Names**: on a region of 10.0.x a script that uses a new name does not compile.
+    - **An avatar that enters a 10.0.x region** has full health there, and that region's own rules: the AND of the two old settings, the old collision rule and the old alerts. Coming back, it has full health.
+    - **An object that a 10.0.x region saves or sends on** keeps its rez flag bits and loses its damage, damage type and health, which read as 0 back on 10.1. A scripted object that treats 0 health as dead should not be driven through an old region.
+    - **The new table** is not read by a 10.0.x region. A region rolled back behaves as it did.
+    - Nothing a 10.1 region does reaches into a neighbour: batches, health, the log and the settings are each region's own.
+
+19. **The viewer sees** only what it already knows: the damage icon and the percentage where damage is on, `HealthMessage`, the death alert, and the estate checkbox with Second Life's meaning. **No target viewer needs a message change.**
+
+## Consequences
+
+- Second Life's damage scripts run: weapons that set damage or call `llDamage`, armour and shields in `on_damage`, health meters, damageable objects that keep their own health, kill feeds on the combat log, and scripted respawn with `death_action` 3.
+- **A resident sees three changes without any script**: the damage icon and "100%" leave land where nothing could hurt; health comes back by itself after a hit; the kill alerts are one line. The estate window's "Allow Damage" shows unticked after the upgrade, and ticking it now makes the whole region dangerous, as in Second Life.
+- A hit on a target that wears an `on_damage` script lands up to a quarter of a second late. A target with none is hit in the next frame.
+- The region does new work only where damage is on: a batch for each target that is hit, and a log line when something listens.
+- **The build touches**: a new region module for damage (it replaces `CombatModule`), `ScenePresence` (health, the collision handler, the crossing fields), `SceneObjectPart` (the three values, the collision subscription, the server flag bits), the land and estate modules (the rule, the checkbox), the script engine (three events, a report when a handler finishes, the event mask), the LSL API, the three prim stores, the admin API and its client.
+- Metrics (AGENTS.md rule 14): damage events by source, deaths, and events dropped by reason, each per region.
+- The SL check `damage-health` measures what the documents leave open. Its results may change the throttle's numbers, the regeneration rate and what crosses. None of them changes the shape.
+
+## Alternatives considered and not taken
+
+- **Keep today's AND of the region switch and the parcel flag.** It needs no data handling. But the viewer ORs the two flags, so it either goes on showing the damage icon where nothing hurts or loses a working estate checkbox, and `REGION_FLAG_ALLOW_DAMAGE` goes on saying something untrue. Second Life documents its rule.
+- **Take the stored `allow_damage` as Second Life's "entire region" flag.** Nearly every region has it on, so the upgrade would make nearly every region dangerous.
+- **Run `on_damage` inside the hit** (the region's frame or the physics thread waits for the scripts). A script could then stall a region.
+- **Apply at once and let `on_damage` correct afterwards.** An avatar would die from damage its armour was about to remove, and the viewer would show health that jumps back.
+- **No deadline.** A sleeping `on_damage` handler would make its wearer immortal.
+- **Store health with the account**, so that a login keeps it. It would put a write on every fight for a value that regenerates in ten minutes.
+- **A health timer for each avatar.** The time-based reading costs nothing for a healthy avatar.
+- **The region keeps an object's health and deletes the object at 0.** Second Life documents that it does neither, and scripts written for it keep their own.
+- **New columns in `regionsettings`.** A 10.0.x region rewrites that row whole and would reset them (ADR 0047).
+- **Set the combat settings in the viewer's region console**, as Second Life does. The console was closed by decision, and the admin API has the scopes, the audit line and the rate limit.
+- **Second Life's documented throttle of 10 calls in 30 seconds.** Linden Lab's own release notes call it too aggressive and fixed.
+- **Remove the old collision rule now**, or **build fall damage now.** The first takes away something combat land has today. The second is a physics design with numbers nobody has chosen yet.
+- **Halcyon names of its own** (a damage mode, a health maximum). Nothing here needs one.
+
+## Found in passing (not changed by this record)
+
+- `src/Halcyon.Region/Framework/Scenes/ScriptEvents.cs` lines 71 and 72: `bot_update = 1 << 32` and `transaction_result = 1 << 33` in an `int` enum. C# masks the shift count, so they equal `attach` (1) and `state_exit` (2). A script with a `bot_update` handler reports the `attach` bit to its prim. Bits 25 to 27 are free.
+- `src/Halcyon.Region/CoreModules/World/Estate/EstateManagementModule.cs` lines 129 to 132: changing the region's damage setting does not refresh `Invulnerable` on the avatars present. They keep the old answer until they change parcel.
+- `src/Halcyon.Framework/RegionSettings.cs` line 86 with `EstateManagementModule.GetRegionFlags` (line 1568): the viewer and `llGetRegionFlags` are told "entirely damage-enabled" on every region with the default setting, while `LandManagementModule.cs` line 537 also needs the parcel's flag.
+- `src/Halcyon.Region/Framework/Scenes/ScenePresence.cs` lines 5740 to 5790: health is changed on the physics thread with no lock and is never clamped. `CalculateDamage` calls momentum a force and reads the prim's speed after the solver has changed it.
+- `src/Halcyon.Region/CoreModules/Avatar/Combat/CombatModule.cs` line 140: health is set to 100 at a death and the viewer is not told. The module also keeps a table of scenes that nothing reads.
+- The parity work's note that Halcyon has an "`llSetDamage` push" to reuse is wrong: `LSLSystemAPI.cs` line 6115 is a stub.
+
+## Questions for the owner
+
+1. **Where damage is on: Second Life's rule (the whole region, or the parcel), with the new region switch starting off and a region whose old setting is off staying safe until its manager uses the checkbox (point 2)?** Recommended: yes. It is what Second Life documents and what the viewers already draw, and no land changes by upgrading. The other choice keeps today's AND and leaves the viewer and `REGION_FLAG_ALLOW_DAMAGE` wrong.
+2. **Impact damage: keep today's prim-hit rule as it is in 10.1, with no fall damage, and write a physics record for a rule in real units afterwards (point 15)?** Recommended: yes. Second Life documents that such damage exists and gives no numbers, so the numbers are Halcyon's to choose, and they deserve their own design. The other choices: remove the old rule now, or hold this build for the physics design.
+3. **The combat settings are set through the admin API and its command only, not the viewer's region console (point 13)?** Recommended: yes for 10.1. If estate managers who are not operators should run combat regions, a later record can open the console for these eight settings alone.
+4. **Health follows the avatar through crossings and teleports, starts full at a login, and regenerates everywhere (point 3)?** Recommended: yes. The documents are silent, and the SL check measures it.
+5. **`on_damage` gets a quarter of a second (point 7)?** Recommended: yes. It is long for a script on a healthy region and short for a fight. The number is one constant.
+6. **Death sends the avatar home by default, as Second Life documents, with the three other actions as a region setting (point 10)?** Recommended: yes.
+7. **Halcyon's own `llDamage` throttle (20 at once, 10 a second, for each object and recipient) instead of the wiki's 10 in 30 seconds (point 8)?** Recommended: yes, until the SL check shows what Second Life does now.
+8. **Run the SL check `damage-health` on the beta grid**, on land where damage is on? Recommended: yes, one visit of about forty minutes while the build proceeds on this record's reading.
