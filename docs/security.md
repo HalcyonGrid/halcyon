@@ -233,6 +233,15 @@ everyone count together: someone guessing passwords through the proxy can make o
 (name, address) is then the same for everyone, *an attacker behind the same proxy can lock the owner out of that name*. That is the
 residual of the design behind an unlisted proxy; rate-limit at the proxy as well.
 
+## Open sign-up (handoff brief 123 item C1 stage 2)
+
+With `open` in force, a stranger can make accounts, so the limits sit before the one expensive step. `signup/create` counts the visitor's address (the TCP peer, or the client a trusted proxy named) and the whole grid in the
+`throttle` namespace of the shared store (per process with no store), and refuses before the password is hashed: 20 posts per address per hour, 3 accounts per address per day and 30 accounts per hour in all, each
+settable under `[SignUp]` ([getting-in.md](getting-in.md#the-limits-of-open-sign-up)). An account also takes one slot of the login gate's share for the address. If the counters cannot be read the answer is "busy":
+the failure is closed, unlike a viewer login, which never depends on the store. The answers are a fixed list that never carries a cause: a taken name, a reserved name and a look-alike of either are all "That name is
+not available." An account made this way never carries the reserved-name override, an email address or a chosen id. Nothing typed (a name, a password) is logged: the user server logs the id of the account made, and the
+class of a refusal as a counter, `halcyon.signup.attempts` ([metrics.md](metrics.md)).
+
 ## The caller's address and a load balancer
 
 Thirty-one handlers of the user server decide by the caller's address: `TrustManager.IsTrustedPeer` against `trustednetworks.txt` (the

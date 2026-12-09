@@ -28,6 +28,33 @@ namespace Halcyon.UserServer.Tests
             Assert.That(settings.Modes, Is.Empty);
         }
 
+        [Test]
+        public void TheThrottlesOfSignUpHaveTheDefaultsOfTheDecision()
+        {
+            SignUpSettings settings = SignUpSettings.From(new ConfigSource());
+
+            Assert.That((settings.PostsPerAddressPerHour, settings.AccountsPerAddressPerDay, settings.AccountsPerHour), Is.EqualTo((20, 3, 30)));
+        }
+
+        [Test]
+        public void TheThrottlesAreSettings()
+        {
+            SignUpSettings settings = SignUpSettings.From(Toml("[SignUp]\nposts_per_address_hour = 5\naccounts_per_address_day = 1\naccounts_per_hour = 100\n"));
+
+            Assert.That((settings.PostsPerAddressPerHour, settings.AccountsPerAddressPerDay, settings.AccountsPerHour), Is.EqualTo((5, 1, 100)));
+        }
+
+        [TestCase("posts_per_address_hour = 0")]
+        [TestCase("posts_per_address_hour = -1")]
+        [TestCase("accounts_per_address_day = 0")]
+        [TestCase("accounts_per_hour = 1000001")]
+        public void AThrottleOutOfRangeStopsTheStartAndNamesTheKey(string line)
+        {
+            InvalidOperationException e = Assert.Throws<InvalidOperationException>(() => SignUpSettings.From(Toml("[SignUp]\n" + line + "\n")));
+
+            Assert.That(e.Message, Does.Contain("[SignUp] " + line.Substring(0, line.IndexOf(' '))));
+        }
+
         [TestCase("modes = [\"invite\"]", new[] { "invite" })]
         [TestCase("modes = [\"approval\", \"invite\"]", new[] { "invite", "approval" })]
         [TestCase("modes = [\"open\", \"invite\", \"open\"]", new[] { "invite", "open" })]

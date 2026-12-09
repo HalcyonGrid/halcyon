@@ -25,7 +25,9 @@ namespace Halcyon.GridPages
     /// form cookie and holds the form token as a hidden field, and carries the headers of ADR 4.7 (no store, no sniffing, no referrer, no framing, a policy that allows nothing but its own form).</item>
     /// <item>A <c>POST</c> is refused with one <c>400</c> page, setting nothing and asking the account service nothing, unless it came from this site (the <c>Origin</c> is the pages' own, and a
     /// <c>Sec-Fetch-Site</c> that is there says <c>same-origin</c>) and carries the cookie and the one field that go together for this form and this hour. A missing <c>Origin</c> is refused: every browser sends it on a form post.</item>
-    /// <item>This stage's form takes no details yet, so a post that passes every check does nothing but say so.</item>
+    /// <item>The form (stage 2, ADR 4.3 and 4.4) takes the first name, the last name (which may be left empty: a single-name account), the password and the password again. A post that passes every check and whose two
+    /// passwords agree is sent to the account service's <c>signup/create</c> with the browser's address; the answer is one of a fixed list of words and each has one sentence. A refusal shows the form again with a fresh
+    /// token; a failure to get an answer is one <c>503</c> sentence that never says why. The names are not filled in again and the password never is.</item>
     /// </list>
     /// No script, no query string read, and nothing a visitor typed is ever echoed or logged.
     /// </summary>
@@ -35,6 +37,13 @@ namespace Halcyon.GridPages
         public const string FormName = "signup";
         public const string FieldName = "form_token";
         public const string ClosedSentence = "Sign-up is closed.";
+        public const string UnavailableSentence = "Sign-up is not available right now. Try again later.";
+        public const string BusySentence = "Sign-up is busy. Try again later.";
+        public const string NameUnavailableSentence = "That name is not available.";
+        public const string FirstNameSentence = "The first name must be 1 to 32 letters, marks or digits, with no space or dot.";
+        public const string LastNameSentence = "The last name must be 1 to 32 letters, marks or digits with no space, or left empty.";
+        public const string PasswordSentence = "The password must be 8 to 128 characters, with no control character.";
+        public const string MismatchSentence = "The two passwords are not the same.";
 
         private static readonly string[] Methods = { "GET", "HEAD", "POST" };
 
@@ -58,7 +67,7 @@ namespace Halcyon.GridPages
 
                 if (HttpMethods.IsPost(context.Request.Method))
                 {
-                    await Post(context, settings, client, tokens, cookieName);
+                    await Post(context, settings, client, tokens, cookieName, secure);
                     return;
                 }
 
@@ -69,48 +78,105 @@ namespace Halcyon.GridPages
                     return;
                 }
 
-                FormIssue issue = tokens.Issue(FormName);
-                context.Response.Headers.Append("Set-Cookie", cookieName + "=" + issue.Cookie + "; path=/; samesite=strict; httponly" + (secure ? "; secure" : String.Empty));
-                await WritePage(context, StatusCodes.Status200OK, settings,
-                    "<form method=\"post\" action=\"signup\">\n"
-                    + "<input type=\"hidden\" name=\"" + FieldName + "\" value=\"" + issue.Field + "\">\n"
-                    + "<p>This form takes no details yet.</p>\n"
-                    + "<p><button type=\"submit\">Continue</button></p>\n"
-                    + "</form>");
+                await WriteForm(context, settings, tokens, cookieName, secure, StatusCodes.Status200OK, null);
             });
         }
 
-        private static async Task Post(HttpContext context, GridPagesSettings settings, AccountServiceClient client, FormTokens tokens, string cookieName)
+        private static async Task Post(HttpContext context, GridPagesSettings settings, AccountServiceClient client, FormTokens tokens, string cookieName, bool secure)
         {
-            if (tokens == null || !FromThisSite(context, settings) || !(await CarriesTheFormToken(context, tokens, cookieName)))
+            IFormCollection form = null;
+            if (tokens == null || !FromThisSite(context, settings) || (form = await FormWithTheToken(context, tokens, cookieName)) == null)
             {
                 await WritePage(context, StatusCodes.Status400BadRequest, settings, "<p>" + FormRefusal.Sentence + "</p>");
                 return;
             }
 
-            SignUpOptions options = await client.GetSignUpOptionsAsync(Address(context, settings), context.RequestAborted);
-            await WritePage(context, StatusCodes.Status200OK, settings,
-                options.Modes.Count == 0 ? "<p>" + ClosedSentence + "</p>" : "<p>This form takes no details yet, so nothing was done.</p>");
+            // A field sent twice is not a form this page made: the same plain refusal, and nobody is asked.
+            if (Fields.Any(name => form[name].Count > 1))
+            {
+                await WritePage(context, StatusCodes.Status400BadRequest, settings, "<p>" + FormRefusal.Sentence + "</p>");
+                return;
+            }
+
+            string password = form["password"].ToString();
+            if (!String.Equals(password, form["password2"].ToString(), StringComparison.Ordinal))
+            {
+                await WriteForm(context, settings, tokens, cookieName, secure, StatusCodes.Status200OK, MismatchSentence);
+                return;
+            }
+
+            SignUpCreateAnswer answer = await client.CreateAccountAsync(Address(context, settings), form["first"].ToString(), form["last"].ToString(), password, context.RequestAborted);
+            switch (answer.Outcome)
+            {
+                case "created":
+                    await WritePage(context, StatusCodes.Status200OK, settings,
+                        "<p>The account <strong>" + PageLayout.Encode(answer.Name) + "</strong> is made. Open your viewer and log in with that name and the password you chose.</p>");
+                    return;
+                case "closed":
+                    await WritePage(context, StatusCodes.Status200OK, settings, "<p>" + ClosedSentence + "</p>");
+                    return;
+                case "busy":
+                    await WriteForm(context, settings, tokens, cookieName, secure, StatusCodes.Status200OK, BusySentence);
+                    return;
+                case "name_unavailable":
+                    await WriteForm(context, settings, tokens, cookieName, secure, StatusCodes.Status200OK, NameUnavailableSentence);
+                    return;
+                case "bad_first_name":
+                    await WriteForm(context, settings, tokens, cookieName, secure, StatusCodes.Status200OK, FirstNameSentence);
+                    return;
+                case "bad_last_name":
+                    await WriteForm(context, settings, tokens, cookieName, secure, StatusCodes.Status200OK, LastNameSentence);
+                    return;
+                case "bad_password":
+                    await WriteForm(context, settings, tokens, cookieName, secure, StatusCodes.Status200OK, PasswordSentence);
+                    return;
+                default:
+                    // Any failure to get an answer, whatever the cause: one sentence, and the cause is not said.
+                    await WritePage(context, StatusCodes.Status503ServiceUnavailable, settings, "<p>" + UnavailableSentence + "</p>");
+                    return;
+            }
         }
 
-        private static async Task<bool> CarriesTheFormToken(HttpContext context, FormTokens tokens, string cookieName)
+        private static readonly string[] Fields = { FieldName, "first", "last", "password", "password2" };
+
+        /// <summary>The form page: a fresh cookie and token, the one sentence (if any) above the fields. The names are not filled in again, and the password never is.</summary>
+        private static async Task WriteForm(HttpContext context, GridPagesSettings settings, FormTokens tokens, string cookieName, bool secure, int status, string sentence)
+        {
+            FormIssue issue = tokens.Issue(FormName);
+            context.Response.Headers.Append("Set-Cookie", cookieName + "=" + issue.Cookie + "; path=/; samesite=strict; httponly" + (secure ? "; secure" : String.Empty));
+            await WritePage(context, status, settings,
+                (sentence == null ? String.Empty : "<p role=\"alert\">" + sentence + "</p>\n")
+                + "<form method=\"post\" action=\"signup\">\n"
+                + "<input type=\"hidden\" name=\"" + FieldName + "\" value=\"" + issue.Field + "\">\n"
+                + "<p><label for=\"first\">First name</label><br><input id=\"first\" name=\"first\" type=\"text\" required autocomplete=\"off\" autocapitalize=\"off\" spellcheck=\"false\"></p>\n"
+                + "<p><label for=\"last\">Last name</label><br><input id=\"last\" name=\"last\" type=\"text\" autocomplete=\"off\" autocapitalize=\"off\" spellcheck=\"false\"><br>"
+                + "<span class=\"note\">Leave this empty for a single name.</span></p>\n"
+                + "<p><label for=\"password\">Password</label><br><input id=\"password\" name=\"password\" type=\"password\" required autocomplete=\"new-password\"><br>"
+                + "<span class=\"note\">8 to 128 characters.</span></p>\n"
+                + "<p><label for=\"password2\">Password again</label><br><input id=\"password2\" name=\"password2\" type=\"password\" required autocomplete=\"new-password\"></p>\n"
+                + "<p><button type=\"submit\">Make my account</button></p>\n"
+                + "</form>");
+        }
+
+        /// <summary>The posted form when the cookie and the token field go together for this form and this hour; otherwise null.</summary>
+        private static async Task<IFormCollection> FormWithTheToken(HttpContext context, FormTokens tokens, string cookieName)
         {
             string cookie = context.Request.Cookies[cookieName];
             if (String.IsNullOrEmpty(cookie))
-                return false;
+                return null;
 
-            Microsoft.AspNetCore.Http.IFormCollection form;
+            IFormCollection form;
             try
             {
                 form = await context.Request.ReadFormAsync(context.RequestAborted);
             }
             catch (InvalidDataException)
             {
-                return false;
+                return null;
             }
 
             StringValues field = form[FieldName];
-            return field.Count == 1 && tokens.Verify(FormName, cookie, field[0]);
+            return field.Count == 1 && tokens.Verify(FormName, cookie, field[0]) ? form : null;
         }
 
         /// <summary>

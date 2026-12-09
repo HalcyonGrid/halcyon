@@ -44,9 +44,10 @@ namespace Halcyon.GridPages.Tests
                     return;
                 }
 
-                context.Response.StatusCode = Status;
+                bool create = (context.Request.Path.Value ?? String.Empty).EndsWith("/signup/create", StringComparison.Ordinal);
+                context.Response.StatusCode = create ? CreateStatus : Status;
                 context.Response.ContentType = "application/json";
-                await context.Response.WriteAsync(Reply);
+                await context.Response.WriteAsync(create ? CreateReply : Reply);
             });
             m_app.StartAsync().GetAwaiter().GetResult();
             BaseUrl = m_app.Urls.First().TrimEnd('/');
@@ -59,6 +60,18 @@ namespace Halcyon.GridPages.Tests
 
         /// <summary>The body of the answer: by default one open mode, <c>invite</c>.</summary>
         public string Reply { get; set; } = "{\"outcome\":\"ok\",\"modes\":[\"invite\"]}";
+
+        /// <summary>The status of the answer to <c>signup/create</c>.</summary>
+        public int CreateStatus { get; set; } = 200;
+
+        /// <summary>The body of the answer to <c>signup/create</c>: by default a refusal of the first name, which every page that posts only the form token gets.</summary>
+        public string CreateReply { get; set; } = "{\"outcome\":\"bad_first_name\"}";
+
+        /// <summary>The calls to <c>signup/create</c> only.</summary>
+        public IReadOnlyList<AccountServiceCall> CreateCalls
+        {
+            get { return Calls.Where(c => c.Path.EndsWith("/signup/create", StringComparison.Ordinal)).ToArray(); }
+        }
 
         /// <summary>Accept the request and never answer.</summary>
         public bool Hang { get; set; }

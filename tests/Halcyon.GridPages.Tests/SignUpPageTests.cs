@@ -420,6 +420,244 @@ namespace Halcyon.GridPages.Tests
                 Assert.That((int)json.StatusCode, Is.EqualTo(415));
         }
 
+        // The form's fields and sentences (ADR 4.3, 4.4)
+
+        private static readonly string[] CollectedFields = { "form_token", "first", "last", "password", "password2" };
+
+        private static string[] InputNames(string html)
+        {
+            return Regex.Matches(html, "<input [^>]*name=\"([a-z0-9_]+)\"").Select(m => m.Groups[1].Value).ToArray();
+        }
+
+        private async Task<(HttpResponseMessage Answer, string Html)> SubmitSignUp(string first = "Alice", string last = "Jones", string password = "a-good-password", string password2 = null, string extra = "", string forwardedFor = null)
+        {
+            (string cookie, string field, _) = await OpenTheForm();
+            string body = "form_token=" + field + "&first=" + Uri.EscapeDataString(first) + "&last=" + Uri.EscapeDataString(last)
+                + "&password=" + Uri.EscapeDataString(password) + "&password2=" + Uri.EscapeDataString(password2 ?? password) + extra;
+            HttpResponseMessage answer = await Post(body, cookie);
+            return (answer, await answer.Content.ReadAsStringAsync());
+        }
+
+        [Test]
+        public async Task TheFormCollectsTheNameAndThePasswordTwiceAndNothingElse()
+        {
+            Start();
+
+            (_, _, string html) = await OpenTheForm();
+
+            Assert.That(InputNames(html), Is.EquivalentTo(CollectedFields), "no email address, no date of birth, no real name, no code when no mode asks for one");
+            Assert.That(Regex.IsMatch(html, "<input [^>]*name=\"password\"[^>]*type=\"password\"|<input [^>]*type=\"password\"[^>]*name=\"password\""), Is.True);
+            Assert.That(Regex.IsMatch(html, "<input [^>]*name=\"password2\"[^>]*type=\"password\"|<input [^>]*type=\"password\"[^>]*name=\"password2\""), Is.True);
+            foreach (string name in new[] { "first", "last", "password", "password2" })
+                Assert.That(html, Does.Contain("<label for=\"" + name + "\">"), name + " has a label");
+            Assert.That(html, Does.Contain("autocomplete=\"new-password\""), "a password manager is told it is a new password");
+            Assert.That(html, Does.Contain("<button type=\"submit\">"));
+        }
+
+        [Test]
+        public async Task TheLastNameMayBeLeftEmptyAndTheFormSaysSo()
+        {
+            Start();
+
+            (_, _, string html) = await OpenTheForm();
+
+            Assert.That(Regex.IsMatch(html, "<input [^>]*name=\"last\"[^>]*required"), Is.False, "the last name is not required: an account with a first name alone is a single-name account");
+            Assert.That(html, Does.Contain("single name").IgnoreCase);
+        }
+
+        [Test]
+        public async Task AGoodPostAsksTheAccountServiceOnceWithTheCallersAddressAndTheNameAndShowsTheNameAsStored()
+        {
+            m_service.CreateReply = "{\"outcome\":\"created\",\"first\":\"Alice\",\"last\":\"Jones\",\"name\":\"Alice Jones\"}";
+            Start();
+
+            (HttpResponseMessage answer, string html) = await SubmitSignUp();
+
+            using (answer)
+            {
+                Assert.That((int)answer.StatusCode, Is.EqualTo(200));
+                Assert.That(html, Does.Contain("Alice Jones"));
+                Assert.That(html, Does.Contain("log in").IgnoreCase);
+                Assert.That(html, Does.Not.Contain("a-good-password"));
+                Assert.That(Header(answer, "Cache-Control"), Is.EqualTo("no-store"));
+            }
+            AccountServiceCall call = m_service.CreateCalls.Single();
+            Assert.That(call.Authorization, Is.EqualTo("Bearer " + FakeAccountService.Token));
+            System.Text.Json.JsonElement body = System.Text.Json.JsonDocument.Parse(call.Body).RootElement;
+            Assert.That((body.GetProperty("first").GetString(), body.GetProperty("last").GetString(), body.GetProperty("password").GetString()), Is.EqualTo(("Alice", "Jones", "a-good-password")));
+            Assert.That(body.GetProperty("address").GetString(), Is.EqualTo("127.0.0.1"), "the browser's address, here the TCP peer: no proxy is trusted");
+        }
+
+        [Test]
+        public async Task ABehindAProxyTheAddressIsTheClientTheProxyNamedAndOnlyThenFromATrustedProxy()
+        {
+            m_service.CreateReply = "{\"outcome\":\"created\",\"first\":\"Alice\",\"last\":\"Jones\",\"name\":\"Alice Jones\"}";
+            Start(settings => settings.TrustedProxies = Halcyon.Framework.TrustedProxies.Parse("127.0.0.1"));
+            (string cookie, string field, _) = await OpenTheForm();
+
+            using (HttpClient client = Client())
+            {
+                HttpRequestMessage request = new HttpRequestMessage(HttpMethod.Post, m_url + "/signup")
+                {
+                    Content = new StringContent("form_token=" + field + "&first=Alice&last=Jones&password=a-good-password&password2=a-good-password", Encoding.UTF8, FormType),
+                };
+                request.Headers.TryAddWithoutValidation("Cookie", cookie);
+                request.Headers.TryAddWithoutValidation("Origin", m_url);
+                request.Headers.TryAddWithoutValidation("X-Forwarded-For", "203.0.113.9");
+                using (await client.SendAsync(request))
+                {
+                }
+            }
+
+            Assert.That(System.Text.Json.JsonDocument.Parse(m_service.CreateCalls.Single().Body).RootElement.GetProperty("address").GetString(), Is.EqualTo("203.0.113.9"));
+        }
+
+        [TestCase("name_unavailable", "That name is not available.")]
+        [TestCase("bad_first_name", "The first name must be 1 to 32 letters, marks or digits, with no space or dot.")]
+        [TestCase("bad_last_name", "The last name must be 1 to 32 letters, marks or digits with no space, or left empty.")]
+        [TestCase("bad_password", "The password must be 8 to 128 characters, with no control character.")]
+        [TestCase("busy", "Sign-up is busy. Try again later.")]
+        [TestCase("closed", "Sign-up is closed.")]
+        public async Task EachClassOfRefusalIsOneSentenceAndTheFormIsShownAgainWithAFreshToken(string outcome, string sentence)
+        {
+            m_service.CreateReply = "{\"outcome\":\"" + outcome + "\"}";
+            Start();
+
+            (HttpResponseMessage answer, string html) = await SubmitSignUp(password: "typed-password-1");
+
+            using (answer)
+            {
+                Assert.That((int)answer.StatusCode, Is.EqualTo(200));
+                Assert.That(html, Does.Contain(sentence));
+                Assert.That(html, Does.Not.Contain("typed-password-1"), "a password is never printed back");
+                Assert.That(Header(answer, "Cache-Control"), Is.EqualTo("no-store"));
+                if (outcome != "closed")
+                {
+                    Assert.That(InputNames(html), Is.EquivalentTo(CollectedFields), "the form again, to try once more");
+                    Assert.That(SetCookie(answer), Does.Contain("halcyon_form="), "with a fresh cookie and field");
+                }
+            }
+        }
+
+        [TestCase("{\"outcome\":\"error\"}", 500)]
+        [TestCase("{\"outcome\":\"bad_request\"}", 400)]
+        [TestCase("{\"outcome\":\"something_new\"}", 200)]
+        [TestCase("garbage", 200)]
+        [TestCase("", 404)]
+        public async Task AnAccountServiceThatFailsOrSaysSomethingUnknownIsOneSentenceAndNeverACause(string reply, int status)
+        {
+            m_service.CreateReply = reply;
+            m_service.CreateStatus = status;
+            Start();
+
+            (HttpResponseMessage answer, string html) = await SubmitSignUp();
+
+            using (answer)
+            {
+                Assert.That((int)answer.StatusCode, Is.EqualTo(503));
+                Assert.That(html, Does.Contain("Sign-up is not available right now. Try again later."));
+                Assert.That(html, Does.Not.Contain("something_new").And.Not.Contain("garbage"));
+            }
+            Assert.That(m_service.CreateCalls, Has.Count.EqualTo(1), "a post is never retried");
+        }
+
+        [Test]
+        public async Task AnAccountServiceThatNeverAnswersTheCreateIsTheSameSentenceAfterTheTimeout()
+        {
+            Start();
+            (string cookie, string field, _) = await OpenTheForm();
+            m_service.Hang = true;
+
+            using (HttpResponseMessage answer = await Post("form_token=" + field + "&first=Alice&last=Jones&password=a-good-password&password2=a-good-password", cookie))
+            {
+                Assert.That((int)answer.StatusCode, Is.EqualTo(503));
+                Assert.That(await answer.Content.ReadAsStringAsync(), Does.Contain("Sign-up is not available right now. Try again later."));
+            }
+        }
+
+        [Test]
+        public async Task TwoPasswordsThatDifferAreRefusedByThePageAndNobodyIsAsked()
+        {
+            Start();
+
+            (HttpResponseMessage answer, string html) = await SubmitSignUp(password: "typed-password-1", password2: "typed-password-2");
+
+            using (answer)
+            {
+                Assert.That((int)answer.StatusCode, Is.EqualTo(200));
+                Assert.That(html, Does.Contain("The two passwords are not the same."));
+                Assert.That(html, Does.Not.Contain("typed-password"));
+            }
+            Assert.That(m_service.CreateCalls, Is.Empty);
+        }
+
+        [Test]
+        public async Task AValueTypedIsNeverEchoedUnescapedAndAPasswordNeverAtAll()
+        {
+            m_service.CreateReply = "{\"outcome\":\"bad_first_name\"}";
+            Start();
+
+            (HttpResponseMessage answer, string html) = await SubmitSignUp(first: "<script>alert(1)</script>", last: "\"><img src=x onerror=alert(2)>", password: "p<script>alert(3)");
+
+            using (answer)
+            {
+                Assert.That(html, Does.Not.Contain("<script").IgnoreCase);
+                Assert.That(html, Does.Not.Contain("<img"));
+                Assert.That(html, Does.Not.Contain("alert(3)"));
+                Assert.That(html, Does.Not.Contain("onerror=alert(2)>"));
+            }
+        }
+
+        [Test]
+        public async Task ANameTheServiceAnswersIsEscapedOnTheSuccessPage()
+        {
+            m_service.CreateReply = "{\"outcome\":\"created\",\"first\":\"<script>alert(1)</script>\",\"last\":\"x\",\"name\":\"<script>alert(1)</script> x\"}";
+            Start();
+
+            (HttpResponseMessage answer, string html) = await SubmitSignUp();
+
+            using (answer)
+                Assert.That(html, Does.Not.Contain("<script").IgnoreCase);
+        }
+
+        [Test]
+        public async Task APostWithTheNameInTheQueryStringReadsNothingFromIt()
+        {
+            m_service.CreateReply = "{\"outcome\":\"bad_first_name\"}";
+            Start();
+            (string cookie, string field, _) = await OpenTheForm();
+
+            using (HttpClient client = Client())
+            {
+                HttpRequestMessage request = new HttpRequestMessage(HttpMethod.Post, m_url + "/signup?first=FromQuery&password=FromQuery1")
+                {
+                    Content = new StringContent("form_token=" + field, Encoding.UTF8, FormType),
+                };
+                request.Headers.TryAddWithoutValidation("Cookie", cookie);
+                request.Headers.TryAddWithoutValidation("Origin", m_url);
+                using (await client.SendAsync(request))
+                {
+                }
+            }
+
+            Assert.That(m_service.CreateCalls.Select(c => c.Body), Has.None.Contain("FromQuery"), "the first name and the password were not in the form, so they were not read from anywhere");
+        }
+
+        [Test]
+        public async Task AFieldSentTwiceIsRefusedWithThePlainPageAndNobodyIsAsked()
+        {
+            Start();
+
+            (HttpResponseMessage answer, string html) = await SubmitSignUp(extra: "&first=Mallory");
+
+            using (answer)
+            {
+                Assert.That((int)answer.StatusCode, Is.EqualTo(400));
+                Assert.That(html, Does.Contain(FormRefusal.Sentence));
+            }
+            Assert.That(m_service.CreateCalls, Is.Empty);
+        }
+
         // The routes the host lets through
 
         [Test]

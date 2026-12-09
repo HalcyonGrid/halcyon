@@ -36,6 +36,12 @@ namespace Halcyon.Framework.Communications.Services
 
         private const string DestinationsPath = "/destinations";
 
+        /// <summary>Where the grid pages process serves the sign-up form.</summary>
+        public const string SignUpPath = "/signup";
+
+        /// <summary>The <c>[GridInfo]</c> key the viewer's "create account" link is read from.</summary>
+        public const string RegisterKey = "register";
+
         private GridPagesUrls(Dictionary<string, string> added, List<string> notes, List<string> warnings)
         {
             Added = added;
@@ -86,6 +92,27 @@ namespace Halcyon.Framework.Communications.Services
             }
 
             return new GridPagesUrls(added, notes, warnings);
+        }
+
+        /// <summary>
+        /// The address of the sign-up form for the grid info's <c>register</c> key (ADR 0051 decision 4.2): <c>public_url</c> and <c>/signup</c>, or <c>null</c> when there is no usable <c>public_url</c> or the operator set
+        /// <c>[GridInfo] register</c> (an explicit key always wins, even when empty; <paramref name="note"/> then says so). Whether sign-up is open is not asked here: the caller publishes the address only while
+        /// the sign-up modes in force are not empty.
+        /// </summary>
+        public static string SignUpPage(IConfigSource source, out string note)
+        {
+            note = null;
+            string publicUrl = ReadPublicUrl(source, out string _);
+            if (publicUrl == null)
+                return null;
+
+            if (KeysOf(source.Configs["GridInfo"]).Contains(RegisterKey))
+            {
+                note = "[GridInfo] register is set, so the grid pages' sign-up form is not published.";
+                return null;
+            }
+
+            return publicUrl + SignUpPath;
         }
 
         /// <summary>

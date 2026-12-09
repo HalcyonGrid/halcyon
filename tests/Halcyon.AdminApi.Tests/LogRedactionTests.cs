@@ -64,6 +64,9 @@ namespace Halcyon.AdminApi.Tests
             ("account service call refused: Authorization: Bearer accountServiceTok0123456789abcdef from 10.0.0.9", new[] { "accountServiceTok0123456789abcdef" }),
             ("HALCYON__ACCOUNTSERVICE__TOKEN=acctSvcEnvTok0123456789 and account_service_token = \"acctSvcCfgTok987654\"", new[] { "acctSvcEnvTok0123456789", "acctSvcCfgTok987654" }),
             ("[AccountService] token_previous: oldAcctSvcTok55555", new[] { "oldAcctSvcTok55555" }),
+            // The sign-up call (brief 123 item C1 stage 2): the body of POST /account-service/v1/signup/create, as a careless line or an exception message would carry it, and a form's fields.
+            ("POST /account-service/v1/signup/create body {\"address\":\"203.0.113.7\",\"first\":\"Alice\",\"last\":\"Jones\",\"password\":\"signUpTypedPw99\"} 200", new[] { "signUpTypedPw99" }),
+            ("sign-up form first=Alice&last=Jones&password=formTypedPw1234&password2=formTypedPw1234 refused", new[] { "formTypedPw1234" }),
             ("standard base64 secret c3VwZXJzZWNyZXQr/dmFsdWUvd2l0aC9zbGFzaGVz+K2FuZCtwbHVzZXMrYWJjZGVmZ2g= end", new[] { "c3VwZXJzZWNyZXQr/dmFsdWUvd2l0aC9zbGFzaGVz+K2FuZCtwbHVzZXMrYWJjZGVmZ2g=" }),
         };
 

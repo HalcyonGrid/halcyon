@@ -19,6 +19,15 @@ namespace Halcyon.GridPages
     }
 
     /// <summary>
+    /// What <c>signup/create</c> answered: a word from the contract's fixed list (<c>created</c>, <c>closed</c>, <c>busy</c>, <c>name_unavailable</c>, <c>bad_first_name</c>, <c>bad_last_name</c>, <c>bad_password</c>) or
+    /// <c>unavailable</c> for any failure to get one. <see cref="Name"/> is the name as stored, for <c>created</c> only; it came from the service and is escaped wherever a page prints it.
+    /// </summary>
+    internal sealed record SignUpCreateAnswer(string Outcome, string Name)
+    {
+        public static readonly SignUpCreateAnswer Unavailable = new SignUpCreateAnswer("unavailable", String.Empty);
+    }
+
+    /// <summary>
     /// The grid pages' client of the account service (ADR 0051 decision 1.3): <c>POST &lt;url&gt;/account-service/v1/&lt;name&gt;</c> with a JSON body and the shared secret in <c>Authorization: Bearer</c>. One pooled
     /// <c>HttpClient</c> for the process, a 3 second limit on every call, an answer read to at most 16 KiB, and <b>no retry</b> of a <c>POST</c>. Every way of getting no usable answer (no address or secret, an
     /// address nothing listens on, a timeout, any status but 200, a body that is not what the route says) is the same to a page: sign-up is closed. The log says which class it was, once a minute, and never
@@ -29,6 +38,7 @@ namespace Halcyon.GridPages
         private static readonly ILog Log = LogManager.GetLogger(MethodBase.GetCurrentMethod().DeclaringType);
 
         public const string OptionsPath = "/account-service/v1/signup/options";
+        public const string CreatePath = "/account-service/v1/signup/create";
         public const int MaximumAnswerBytes = 16 * 1024;
         public static readonly TimeSpan CallTimeout = TimeSpan.FromSeconds(3);
 
@@ -68,38 +78,63 @@ namespace Halcyon.GridPages
             if (!Configured)
                 return SignUpOptions.Closed;
 
-            string failure = null;
+            (byte[] body, string failure) = await CallAsync(OptionsPath, JsonSerializer.Serialize(new { address = address ?? String.Empty }), cancel).ConfigureAwait(false);
+            if (body != null)
+            {
+                if (TryParse(body, out SignUpOptions options))
+                    return options;
+                failure = "answer not understood";
+            }
 
+            Report(failure);
+            return SignUpOptions.Closed;
+        }
+
+        /// <summary>
+        /// Asks the account service to make an account (<c>signup/create</c>). <paramref name="address"/> is the browser's, which the service counts for its throttles; it is sent and never logged, and neither is a name or the
+        /// password. Any way of getting no usable answer (not configured, not reachable, a timeout, a status but 200, a body that is not an object with a word from the contract's list) is <see cref="SignUpCreateAnswer.Unavailable"/>:
+        /// the form says so in one sentence, whatever the cause. A <c>POST</c> that made an account is never retried.
+        /// </summary>
+        public async Task<SignUpCreateAnswer> CreateAccountAsync(string address, string first, string last, string password, CancellationToken cancel)
+        {
+            if (!Configured)
+                return SignUpCreateAnswer.Unavailable;
+
+            string json = JsonSerializer.Serialize(new { address = address ?? String.Empty, first = first ?? String.Empty, last = last ?? String.Empty, password = password ?? String.Empty });
+            (byte[] body, string failure) = await CallAsync(CreatePath, json, cancel).ConfigureAwait(false);
+            if (body != null)
+            {
+                if (TryParseCreate(body, out SignUpCreateAnswer answer))
+                    return answer;
+                failure = "answer not understood";
+            }
+
+            Report(failure);
+            return SignUpCreateAnswer.Unavailable;
+        }
+
+        /// <summary>One call: the body of a <c>200</c> answer, or null and the class of what went wrong (never a value from the call).</summary>
+        private async Task<(byte[] Body, string Failure)> CallAsync(string path, string json, CancellationToken cancel)
+        {
             // The 3 seconds are for the whole call, the answer's body included, not only for its start.
             using CancellationTokenSource limit = CancellationTokenSource.CreateLinkedTokenSource(cancel);
             limit.CancelAfter(CallTimeout);
             try
             {
-                using (HttpRequestMessage request = new HttpRequestMessage(HttpMethod.Post, m_baseUrl + OptionsPath))
+                using (HttpRequestMessage request = new HttpRequestMessage(HttpMethod.Post, m_baseUrl + path))
                 {
                     request.Headers.Authorization = new AuthenticationHeaderValue("Bearer", m_token);
-                    request.Content = new StringContent(JsonSerializer.Serialize(new { address = address ?? String.Empty }), Encoding.UTF8, "application/json");
+                    request.Content = new StringContent(json, Encoding.UTF8, "application/json");
 
                     using (HttpResponseMessage response = await m_http.SendAsync(request, HttpCompletionOption.ResponseHeadersRead, limit.Token).ConfigureAwait(false))
                     {
                         if ((int)response.StatusCode != 200)
-                        {
-                            failure = "status " + (int)response.StatusCode;
-                        }
-                        else if (response.Content.Headers.ContentLength > MaximumAnswerBytes)
-                        {
-                            failure = "answer too long";
-                        }
-                        else
-                        {
-                            byte[] body = await ReadAtMostAsync(await response.Content.ReadAsStreamAsync(limit.Token).ConfigureAwait(false), limit.Token).ConfigureAwait(false);
-                            if (body == null)
-                                failure = "answer too long";
-                            else if (TryParse(body, out SignUpOptions options))
-                                return options;
-                            else
-                                failure = "answer not understood";
-                        }
+                            return (null, "status " + (int)response.StatusCode);
+                        if (response.Content.Headers.ContentLength > MaximumAnswerBytes)
+                            return (null, "answer too long");
+
+                        byte[] body = await ReadAtMostAsync(await response.Content.ReadAsStreamAsync(limit.Token).ConfigureAwait(false), limit.Token).ConfigureAwait(false);
+                        return body == null ? (null, "answer too long") : (body, null);
                     }
                 }
             }
@@ -109,15 +144,12 @@ namespace Halcyon.GridPages
             }
             catch (OperationCanceledException)
             {
-                failure = "timeout";
+                return (null, "timeout");
             }
             catch (HttpRequestException)
             {
-                failure = "not reachable";
+                return (null, "not reachable");
             }
-
-            Report(failure);
-            return SignUpOptions.Closed;
         }
 
         private static async Task<byte[]> ReadAtMostAsync(Stream stream, CancellationToken cancel)
@@ -134,6 +166,42 @@ namespace Halcyon.GridPages
                     copy.Write(buffer, 0, read);
                 }
                 return copy.ToArray();
+            }
+        }
+
+        private static readonly string[] CreateOutcomes = { "created", "closed", "busy", "name_unavailable", "bad_first_name", "bad_last_name", "bad_password" };
+
+        /// <summary>The outcome word of <c>signup/create</c> and, for <c>created</c>, the name as stored. A word that is not on the list (a later user server's, or a failure class) is no answer.</summary>
+        private static bool TryParseCreate(byte[] body, out SignUpCreateAnswer answer)
+        {
+            answer = null;
+            try
+            {
+                using (JsonDocument document = JsonDocument.Parse(body, new JsonDocumentOptions { MaxDepth = 8 }))
+                {
+                    JsonElement root = document.RootElement;
+                    if (root.ValueKind != JsonValueKind.Object || !root.TryGetProperty("outcome", out JsonElement outcome) || outcome.ValueKind != JsonValueKind.String)
+                        return false;
+
+                    string word = outcome.GetString();
+                    if (Array.IndexOf(CreateOutcomes, word) < 0)
+                        return false;
+
+                    string name = String.Empty;
+                    if (word == "created")
+                    {
+                        if (!root.TryGetProperty("name", out JsonElement nameElement) || nameElement.ValueKind != JsonValueKind.String || String.IsNullOrEmpty(nameElement.GetString()))
+                            return false;
+                        name = nameElement.GetString();
+                    }
+
+                    answer = new SignUpCreateAnswer(word, name);
+                    return true;
+                }
+            }
+            catch (JsonException)
+            {
+                return false;
             }
         }
 

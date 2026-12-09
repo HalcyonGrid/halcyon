@@ -136,6 +136,7 @@ namespace Halcyon.Framework.Communications.Services
                 _log.Debug("[GridInfoService] cannot get grid info from config source, using minimal defaults");
             }
             PublishGridPages(configSource);
+            PrepareRegister(configSource);
             _log.InfoFormat("[GridInfoService] Grid info service initialized with {0} keys", _info.Count);
 
         }
@@ -155,6 +156,28 @@ namespace Halcyon.Framework.Communications.Services
                 _log.Warn("[GridInfoService] " + warning);
         }
 
+        /// <summary>
+        /// The viewer's "create account" link (ADR 0051 decision 4.2): <c>register</c> is the sign-up form on <c>[GridPages] public_url</c> while <c>[SignUp] modes</c> (or the modes row of the admin API) is not empty, unless the
+        /// operator set <c>[GridInfo] register</c> themselves. With sign-up off nothing is published, as before.
+        /// </summary>
+        private void PrepareRegister(IConfigSource configSource)
+        {
+            m_signUpAddress = GridPagesUrls.SignUpPage(configSource, out string note);
+            if (note != null)
+                _log.Info("[GridInfoService] " + note);
+
+            string text = configSource.Configs["SignUp"]?.GetString("modes", String.Empty) ?? String.Empty;
+            try
+            {
+                m_configuredModes = Halcyon.Framework.Communications.Services.SignUpModes.Normalise(text.Split(new[] { ',', ' ' }, StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries));
+            }
+            catch (ArgumentException)
+            {
+                // The user server refuses to start with a setting like that; a process that only serves the grid info sees sign-up as off.
+                m_configuredModes = Array.Empty<string>();
+            }
+        }
+
         private void IssueWarning()
         {
             _log.Warn("[GridInfoService] found no [GridInfo] section in your Halcyon.ini");
@@ -163,6 +186,25 @@ namespace Halcyon.Framework.Communications.Services
             {
                 _log.WarnFormat("[GridInfoService] {0}: {1}", k, _info[k]);
             }
+        }
+
+        /// <summary>
+        /// Where the sign-up modes in force are read from at each request (the user server gives it the modes of <c>gridsettings</c> and the configuration, so that closing or opening sign-up through the admin API
+        /// adds or takes away <c>register</c> at once). Without it the modes of <c>[SignUp] modes</c> as the grid info read them are in force.
+        /// </summary>
+        public Func<IReadOnlyList<string>> SignUpModes { get; set; }
+
+        private string m_signUpAddress;
+        private IReadOnlyList<string> m_configuredModes = Array.Empty<string>();
+
+        /// <summary>The address published as <c>register</c> now: the sign-up form, while there is a way to sign up and nothing the operator wrote says otherwise; null when there is none.</summary>
+        private string RegisterAddress()
+        {
+            if (m_signUpAddress == null)
+                return null;
+
+            IReadOnlyList<string> modes = SignUpModes != null ? SignUpModes() : m_configuredModes;
+            return modes != null && modes.Count > 0 ? m_signUpAddress : null;
         }
 
         public XmlRpcResponse XmlRpcGridInfoMethod(XmlRpcRequest request,IPEndPoint remoteClient)
@@ -176,6 +218,9 @@ namespace Halcyon.Framework.Communications.Services
             {
                 responseData[k] = _info[k];
             }
+            string register = RegisterAddress();
+            if (register != null && !responseData.ContainsKey("register"))
+                responseData["register"] = register;
             response.Value = responseData;
 
             return response;
@@ -201,6 +246,9 @@ namespace Halcyon.Framework.Communications.Services
             {
                 sb.AppendFormat("<{0}>{1}</{0}>\n", k, EscapeText(_info[k]));
             }
+            string register = RegisterAddress();
+            if (register != null && !_info.ContainsKey("register"))
+                sb.AppendFormat("<{0}>{1}</{0}>\n", "register", EscapeText(register));
             sb.Append("</gridinfo>\n");
 
             return sb.ToString();

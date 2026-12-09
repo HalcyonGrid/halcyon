@@ -109,6 +109,7 @@ namespace Halcyon.Grid.UserServer
 
         /// <summary>The sign-up modes in force, shared by every copy of the user server (the row <c>signup_modes</c> of gridsettings, or <c>[SignUp] modes</c> while there is none).</summary>
         private Halcyon.Data.MySQL.SignUpModesSetting m_signUpModes;
+        private SignUpService m_signUp;
 
         /// <summary>[UserServer] message_server_cache_seconds: how long a copy keeps the list of messaging servers it read (0 to 60, default 5).</summary>
         private int m_messageServerCacheSeconds;
@@ -488,6 +489,18 @@ namespace Halcyon.Grid.UserServer
             m_signUpModes = new Halcyon.Data.MySQL.SignUpModesSetting(new MySQLGridSettings(Cfg.DatabaseConnect), m_signUpSettings.Modes, TimeSpan.FromSeconds(m_loginSettingsCacheSeconds));
             m_log.InfoFormat("[STARTUP]: Sign-up modes: {0} (from [SignUp] modes while the row signup_modes of gridsettings does not exist; every mode is off unless set)",
                 m_signUpSettings.Modes.Count == 0 ? "none (sign-up is closed)" : String.Join(", ", m_signUpSettings.Modes));
+            m_gridInfoService.UseSignUpModes(() => m_signUpModes.Current);
+
+            // The throttles of sign-up (ADR 0051 decision 7) are counted in the grid's shared store when it has one, so that every copy of the user server counts together; with none they are counted in this process,
+            // which is right for the one copy such a grid runs.
+            Halcyon.Security.IThrottleCounters signUpCounters = m_sharedStore != null
+                ? new Halcyon.AdminApi.Auth.TokenStoreThrottleCounters(new Halcyon.AdminApi.Tokens.RespTokenStore(m_sharedStore))
+                : new Halcyon.Security.MemoryThrottleCounters();
+            m_signUp = new SignUpService(m_userDataBaseService, m_signUpModes, m_signUpSettings, signUpCounters, Halcyon.Security.LoginGate.Shared);
+            m_log.InfoFormat(m_sharedStore != null
+                ? "[STARTUP]: Sign-up throttles: counted in the shared store at {0} ({1} posts an hour and {2} accounts a day from one address, {3} accounts an hour on the grid)"
+                : "[STARTUP]: Sign-up throttles: counted in this process (no [SharedStore] is set; one copy of the user server only; {1} posts an hour and {2} accounts a day from one address, {3} accounts an hour on the grid)",
+                m_sharedStore?.Server, m_signUpSettings.PostsPerAddressPerHour, m_signUpSettings.AccountsPerAddressPerDay, m_signUpSettings.AccountsPerHour);
             m_log.InfoFormat("[STARTUP]: Account service: {0}", m_accountServiceSettings.Enabled
                 ? "POST " + AccountServiceRoutes.Prefix + "* is served (the grid pages' channel; its token is set)"
                 : "off ([AccountService] token is not set, so the routes are not there)");
@@ -530,7 +543,7 @@ namespace Halcyon.Grid.UserServer
         protected virtual void RegisterHttpHandlers()
         {
             m_loginService.RegisterHandlers(m_httpServer);
-            new AccountServiceRoutes(m_accountServiceSettings, m_signUpModes).Register(m_httpServer);
+            new AccountServiceRoutes(m_accountServiceSettings, m_signUpModes, m_signUp).Register(m_httpServer);
 
             m_userManager.RegisterHandlers(m_httpServer);
             m_friendsModule.RegisterHandlers(m_httpServer);

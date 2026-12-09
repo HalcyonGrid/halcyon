@@ -22,6 +22,15 @@ namespace Halcyon.Grid.UserServer.Modules
         /// <summary>The modes, normalised (<see cref="SignUpModes.Normalise"/>): empty means sign-up is closed.</summary>
         public IReadOnlyList<string> Modes { get; private set; } = Array.Empty<string>();
 
+        /// <summary><c>posts_per_address_hour</c>: sign-up posts from one address, whatever their outcome, in an hour (ADR 0051 decision 7). Past it the answer is "busy".</summary>
+        public int PostsPerAddressPerHour { get; init; } = 20;
+
+        /// <summary><c>accounts_per_address_day</c>: accounts made by sign-up from one address in a day.</summary>
+        public int AccountsPerAddressPerDay { get; init; } = 3;
+
+        /// <summary><c>accounts_per_hour</c>: accounts made by sign-up on the whole grid in an hour, a brake on a flood from many addresses.</summary>
+        public int AccountsPerHour { get; init; } = 30;
+
         /// <exception cref="InvalidOperationException">A word is not a mode, or the modes contradict each other; the message names the key and quotes nothing.</exception>
         public static SignUpSettings From(IConfigSource source)
         {
@@ -34,7 +43,24 @@ namespace Halcyon.Grid.UserServer.Modules
             if (problem != null)
                 throw new InvalidOperationException("[SignUp] modes: " + problem + ". Fix it or remove it; sign-up is off while it is empty.");
 
-            return new SignUpSettings { Modes = SignUpModes.Normalise(words) };
+            return new SignUpSettings
+            {
+                Modes = SignUpModes.Normalise(words),
+                PostsPerAddressPerHour = Limit(config, "posts_per_address_hour", 20),
+                AccountsPerAddressPerDay = Limit(config, "accounts_per_address_day", 3),
+                AccountsPerHour = Limit(config, "accounts_per_hour", 30),
+            };
+        }
+
+        /// <summary>The most any of the throttles may be set to: a limit is a bound, and a number beyond this is a mistake.</summary>
+        public const int MaximumLimit = 1000000;
+
+        private static int Limit(IConfig config, string key, int fallback)
+        {
+            int value = config?.GetInt(key, fallback) ?? fallback;
+            if (value < 1 || value > MaximumLimit)
+                throw new InvalidOperationException("[SignUp] " + key + " must be 1 to " + MaximumLimit + " (default " + fallback + ").");
+            return value;
         }
     }
 

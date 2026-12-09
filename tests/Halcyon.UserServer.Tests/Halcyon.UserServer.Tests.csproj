@@ -14,6 +14,9 @@
   <ItemGroup>
     <!-- The golden-file comparison of the service contracts (the account service's answers are pinned the same way as the services'). -->
     <Compile Include="../Halcyon.ServiceHost.Tests/Contract/GoldenJson.cs" Link="Contract/GoldenJson.cs" />
+    <!-- The user data layer and the look-alike name tables as stand-ins, for the tests of the one function that makes an account. -->
+    <Compile Include="../Halcyon.Testing/MemoryNameStore.cs" Link="Shared/MemoryNameStore.cs" />
+    <Compile Include="../Halcyon.Testing/FakeAccountUsers.cs" Link="Shared/FakeAccountUsers.cs" />
   </ItemGroup>
 
   <ItemGroup>

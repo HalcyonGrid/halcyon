@@ -1,3 +1,4 @@
+using System;
 using System.Collections.Generic;
 using System.Linq;
 using System.Xml;
@@ -184,6 +185,80 @@ namespace Halcyon.Framework.Tests
 
             foreach (string key in AllFive)
                 Assert.That(document.SelectSingleNode("/gridinfo/" + key), Is.Null, key);
+        }
+
+        // The viewer's "create account" link: register (ADR 0051 decision 4.2, brief 123 item C1 stage 2)
+
+        private static XmlDocument GridInfoOf(string toml, Func<IReadOnlyList<string>> modes = null)
+        {
+            GridInfoService service = new GridInfoService(Config(toml));
+            if (modes != null)
+                service.SignUpModes = modes;
+            XmlDocument document = new XmlDocument();
+            document.LoadXml(service.RestGetGridInfoMethod(null, null, null, null, null));
+            return document;
+        }
+
+        [TestCase("modes = [\"open\"]")]
+        [TestCase("modes = [\"invite\"]")]
+        [TestCase("modes = [\"approval\", \"invite\"]")]
+        public void WithSignUpModesAndAPublicUrlRegisterIsTheSignUpPage(string modes)
+        {
+            XmlDocument document = GridInfoOf("[SignUp]\n" + modes + "\n[GridPages]\npublic_url = \"https://grid.example/pages/\"\n");
+
+            Assert.That(document.SelectSingleNode("/gridinfo/register").InnerText, Is.EqualTo("https://grid.example/pages/signup"));
+        }
+
+        [Test]
+        public void AnExplicitGridInfoRegisterWinsEvenWhenEmpty()
+        {
+            Assert.That(GridInfoOf("[GridInfo]\nregister = \"http://toolkit.example/register\"\n[SignUp]\nmodes = [\"open\"]\n[GridPages]\npublic_url = \"http://pages.example\"\n")
+                .SelectSingleNode("/gridinfo/register").InnerText, Is.EqualTo("http://toolkit.example/register"));
+            Assert.That(GridInfoOf("[GridInfo]\nregister = \"\"\n[SignUp]\nmodes = [\"open\"]\n[GridPages]\npublic_url = \"http://pages.example\"\n")
+                .SelectSingleNode("/gridinfo/register").InnerText, Is.EqualTo(""));
+
+            // A key spelled with a capital is published as written, and still counts as the operator's: no second, lower-case key is added beside it.
+            XmlDocument spelled = GridInfoOf("[GridInfo]\nRegister = \"http://toolkit.example/r\"\n[SignUp]\nmodes = [\"open\"]\n[GridPages]\npublic_url = \"http://pages.example\"\n");
+            Assert.That(spelled.SelectNodes("/gridinfo/*[translate(name(), 'REGISTER', 'register')='register']").Count, Is.EqualTo(1));
+        }
+
+        [Test]
+        public void WithNoModesTheKeyIsAbsentAsToday()
+        {
+            Assert.That(GridInfoOf("[GridPages]\npublic_url = \"http://pages.example\"\n").SelectSingleNode("/gridinfo/register"), Is.Null);
+            Assert.That(GridInfoOf("[SignUp]\nmodes = []\n[GridPages]\npublic_url = \"http://pages.example\"\n").SelectSingleNode("/gridinfo/register"), Is.Null);
+        }
+
+        [Test]
+        public void WithModesAndNoPublicUrlThereIsNoPageToPointAtSoNothingIsPublished()
+        {
+            Assert.That(GridInfoOf("[SignUp]\nmodes = [\"open\"]\n[GridInfo]\nlogin = \"http://login.example/\"\n").SelectSingleNode("/gridinfo/register"), Is.Null);
+        }
+
+        [Test]
+        public void TheModesInForceMayChangeWhileTheGridRunsAndRegisterFollowsThem()
+        {
+            IReadOnlyList<string> modes = new string[0];
+            GridInfoService service = new GridInfoService(Config("[GridPages]\npublic_url = \"http://pages.example\"\n")) { SignUpModes = () => modes };
+
+            Assert.That(service.RestGetGridInfoMethod(null, null, null, null, null), Does.Not.Contain("<register>"));
+
+            modes = new[] { "open" };
+            Assert.That(service.RestGetGridInfoMethod(null, null, null, null, null), Does.Contain("<register>http://pages.example/signup</register>"));
+            Assert.That(((System.Collections.Hashtable)service.XmlRpcGridInfoMethod(null, null).Value)["register"], Is.EqualTo("http://pages.example/signup"));
+
+            modes = new string[0];
+            Assert.That(service.RestGetGridInfoMethod(null, null, null, null, null), Does.Not.Contain("<register>"), "closing sign-up takes the link away");
+        }
+
+        [Test]
+        public void TheFiveOtherKeysAreUnchangedWhenSignUpIsOn()
+        {
+            XmlDocument document = GridInfoOf("[SignUp]\nmodes = [\"open\"]\n[GridPages]\npublic_url = \"http://pages.example:8009\"\n");
+
+            Assert.That(GridPagesUrls.ForGridInfo(Config("[SignUp]\nmodes = [\"open\"]\n[GridPages]\npublic_url = \"http://pages.example:8009\"\n")).Added.Keys, Is.EquivalentTo(AllFive));
+            Assert.That(document.SelectSingleNode("/gridinfo/welcome").InnerText, Is.EqualTo("http://pages.example:8009/splash"));
+            Assert.That(document.SelectSingleNode("/gridinfo/password"), Is.Null, "no password page yet");
         }
 
         [Test]

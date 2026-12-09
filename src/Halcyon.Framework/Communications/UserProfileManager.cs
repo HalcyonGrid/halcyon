@@ -1416,7 +1416,7 @@ namespace Halcyon.Framework.Communications
         /// reserved pattern unless <paramref name="allowReservedName"/>, which the caller may only pass when it holds the override). The skeleton is recorded in the same step as the check, so two look-alikes made at once cannot both
         /// be made; it is released again when the account could not be stored.
         /// </summary>
-        public UUID AddUser(string firstName, string lastName, string password, string email, uint regX, uint regY, UUID uuid, bool allowReservedName, out bool inventoryCreated, out NameVerdict refusal)
+        public virtual UUID AddUser(string firstName, string lastName, string password, string email, uint regX, uint regY, UUID uuid, bool allowReservedName, out bool inventoryCreated, out NameVerdict refusal)
         {
             inventoryCreated = false;
             refusal = NameVerdict.Allowed;

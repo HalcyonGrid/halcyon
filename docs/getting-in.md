@@ -13,12 +13,31 @@ By default an account is made by an operator (`halcyon-admin user create`). This
 
 | Piece | Where | State |
 | --- | --- | --- |
-| The channel: `POST /account-service/v1/signup/options` (which modes are in force) | user server | Off until `[AccountService] token` is set |
-| The sign-up page `/signup`, a public form | grid pages | Says "Sign-up is closed." until a mode is in force |
+| The channel: `POST /account-service/v1/signup/options` (which modes are in force) and `signup/create` (make an account, in `open` mode only) | user server | Off until `[AccountService] token` is set |
+| The sign-up page `/signup`, a public form: first name, last name, the password twice | grid pages | Says "Sign-up is closed." until a mode is in force |
+| The one function that makes an account (`AccountCreation`), called by the admin API's `POST /v1/users`, the console's `create user` and `signup/create` | user server | Always |
+| `register` in `get_grid_info` | user server | Published while `open` is in force, unless `[GridInfo]` sets it |
 | The modes: `[SignUp] modes`, and the row `signup_modes` | user server | Empty: closed |
 | `halcyon-admin grid sign-up` and `grid set-sign-up --mode M ...` | admin API of the user server | `GET` and `PUT /v1/grid/sign-up` |
 
-This release's form takes no details yet: it proves the channel, the bounds and the form token, and a post that passes every check does nothing.
+**Open sign-up.** With `open` in force, `/signup` asks for a first name, a last name (empty means a single-name account) and a password twice, and sends them to the account service, which makes the account. A name is
+checked as the admin API checks one (Unicode accepted, a look-alike of a reserved name or of an existing one refused), a password must be 8 to 128 characters, and an account made this way has no email address, no
+region of its own and never the reserved-name override, and gets the same inventory and outfit as one an operator makes. The page answers one sentence for each outcome and never says why a name is not available.
+The invitation code and approval arrive with the stages that follow; until then `invite` and `approval` alone leave the form closed.
+
+### The limits of open sign-up
+
+All of them are counted before the password is hashed, in the shared store when the user server has one (so every copy counts together) and in the process otherwise. If the counters cannot be read, sign-up answers
+"busy": it fails closed.
+
+| Limit | Key in the `throttle` namespace | Default | Setting |
+| --- | --- | --- | --- |
+| Posts per address per hour, whatever the outcome | `signup:post:<address>` | 20 | `[SignUp] posts_per_address_hour` |
+| Accounts made per address per day | `signup:acct:<address>` | 3 | `[SignUp] accounts_per_address_day` |
+| Accounts made by the whole grid per hour | `signup:grid` | 30 | `[SignUp] accounts_per_hour` |
+
+An account made through a form also takes one place of the login gate's share for that address, the same share a login attempt uses. Address-based limits count a whole proxy as one address unless
+`[GridPages] trusted_proxies` is set.
 
 ## Turning it on
 
@@ -29,6 +48,7 @@ This release's form takes no details yet: it proves the channel, the bounds and 
 2. **Choose the ways in** with `halcyon-admin grid set-sign-up --mode invite` (repeat `--mode`; `invite`, `open` and `approval`, never `open` with `approval`), or `[SignUp] modes` in `Halcyon.toml` while you want the setting
    to survive a restart with no row. Every copy follows the row within 5 seconds. `--mode ""` closes sign-up whatever the file says.
 3. **Look at it.** `halcyon-admin grid sign-up` shows the modes. `GET /signup` on the grid pages (the grid's `public_url`, `/signup`) shows the closed page, or the form page when a mode is in force.
+   The counter `halcyon.signup.attempts` ([metrics.md](metrics.md)) counts attempts by outcome.
 
 **Turning it off** is `grid set-sign-up --mode ""`, or removing the token (the account service is then not there at all and the page says closed).
 

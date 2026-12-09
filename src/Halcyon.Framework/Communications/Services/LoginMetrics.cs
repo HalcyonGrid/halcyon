@@ -67,8 +67,41 @@ namespace Halcyon.Framework.Communications.Services
             "halcyon.login.duration", "s", "How long a login attempt took, by outcome", null,
             new InstrumentAdvice<double> { HistogramBucketBoundaries = new double[] { 0.005, 0.01, 0.025, 0.05, 0.1, 0.25, 0.5, 1, 2.5, 5, 10 } });
 
+        /// <summary>
+        /// The outcomes of a sign-up attempt, a fixed list: <c>created</c> (an account was made), <c>closed</c> (the modes in force have no way to make an account), <c>busy</c> (a throttle, the hash gate or the counters),
+        /// <c>name_unavailable</c> (a name in use, a look-alike or a reserved name), <c>bad_name</c>, <c>bad_password</c>, <c>bad_request</c> and <c>error</c>.
+        /// </summary>
+        public static readonly string[] SignUpOutcomes = { "created", "closed", "busy", "name_unavailable", "bad_name", "bad_password", "bad_request", "error" };
+
+        private static readonly TagList[] SignUpTags = Array.ConvertAll(SignUpOutcomes, outcome => new TagList { { "halcyon.outcome", outcome } });
+
+        private static int s_complainedSignUps;
+
+        public static readonly Counter<long> SignUps = Meter.CreateCounter<long>(
+            "halcyon.signup.attempts", "{attempt}", "Sign-up attempts, by outcome");
+
         public static readonly Counter<long> Logouts = Meter.CreateCounter<long>(
             "halcyon.logouts", "{logout}", "Agents logged off");
+
+        /// <summary>
+        /// Counts one sign-up attempt (<c>signup/create</c> of the account service, ADR 0051 decision 18) under an outcome of <see cref="SignUpOutcomes"/>; a word that is not on the list is counted as <c>error</c>, so no name,
+        /// address or free text can become an attribute. Never throws (see <see cref="Record"/>).
+        /// </summary>
+        public static void RecordSignUp(string outcome)
+        {
+            try
+            {
+                int index = Array.IndexOf(SignUpOutcomes, outcome);
+                if (index < 0)
+                    index = Array.IndexOf(SignUpOutcomes, "error");
+                SignUps.Add(1, SignUpTags[index]);
+            }
+            catch (Exception e)
+            {
+                if (System.Threading.Interlocked.Exchange(ref s_complainedSignUps, 1) == 0)
+                    m_log.DebugFormat("[METRICS]: Counting a sign-up failed ({0}).", e.GetType().Name);
+            }
+        }
 
         /// <summary>Takes the time a login started.</summary>
         public static long Begin()

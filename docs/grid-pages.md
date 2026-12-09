@@ -64,8 +64,14 @@ before the page sees a byte (`413`, `415`). The six pages above stay exactly as 
 - **A post is refused unless it proves itself.** One `400` page ("That form could not be checked. Open the page again and try once more."), with no cookie, nothing echoed and no call to the account service, for every one of: a
   missing or foreign `Origin` (a form post always has one; with `public_url` set it must be that address, otherwise the host the request was addressed to), a `Sec-Fetch-Site` that is not `same-origin`, no cookie, no field or more
   than one, a field that is not the one this cookie and this form and this hour give. The cookie of one browser with the field of another is refused, and the field of one form is no good for another.
-- **This release's form takes no details yet.** A post that passes every check does nothing, and says so: the sign-up fields, the invitation code and the rest arrive with the stages that follow. What ships now is the
-  channel, the bounds, the form token and the closed page, all off unless the grid sets the secret and a mode.
+- **The form (open sign-up).** Four fields and the token: `first` (required), `last` (may be empty: a single-name account), `password` and `password2` (both `type=password`, `autocomplete="new-password"`). A field
+  sent twice is the same plain `400` page and nobody is asked. Two passwords that differ are answered by the page itself ("The two passwords are not the same.") with the form again; nothing else is checked
+  here. A good post goes to `signup/create` (`POST <account_service_url>/account-service/v1/signup/create`, JSON `address`, `first`, `last`, `password`, no retry, the same 3 seconds) and the answer is one of a fixed
+  list, each with one sentence: `created` (a page naming the account as stored, escaped, and saying to log in with the viewer), `closed` ("Sign-up is closed."), `busy` ("Sign-up is busy. Try again later."),
+  `name_unavailable` ("That name is not available."), `bad_first_name`, `bad_last_name` and `bad_password` (the rule, in one sentence each). A refusal is `200` with the sentence above the form and **a fresh cookie
+  and token**; the names are not filled in again and the password never is. Any other answer, a status but `200`, a timeout or an unreachable service is `503` with "Sign-up is not available right now. Try again
+  later.", whatever the cause. The password, a name or a code is never logged.
+  The invitation code and approval arrive with the stages that follow.
 
 The visitor's address, which the account service counts its limits under, is the TCP peer, or the client a proxy in `trusted_proxies` wrote into `X-Forwarded-For` (the same rule as the user server's; a header from anyone else is
 not believed, and a listed proxy that named no client counts under `255.255.255.255`).
