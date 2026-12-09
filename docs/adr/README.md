@@ -66,6 +66,7 @@ written rationale; those records say plainly what is evidence and what is infere
 | 0048 | [A slow rider never holds a vehicle: the rider's avatar stays present and seated without its viewer, travels on with the vehicle, the viewer takes it over wherever it is, and a new login ends the waiting session everywhere](0048-a-slow-rider-never-holds-a-vehicle.md) | Accepted | 2026-12-07 |
 | 0049 | [A closed parcel hides its avatars: each avatar and each object has one privacy zone, every message to a viewer and every script's view of an avatar passes one check of two zones, and the avatar sound options are obeyed for each listener](0049-a-closed-parcel-hides-its-avatars-and-the-avatar-sound-options-are-obeyed.md) | Accepted (2026-12-08; revised 2026-12-07: scripts follow the zone rule) | 2026-12-07 |
 | 0050 | [A standing rider crosses a border with its ride: entry is one question asked of the region that owns the ground, answered across a border from an in-memory copy of the neighbour's access data, and an avatar's own velocity crosses with it](0050-a-standing-rider-crosses-with-its-ride.md) | Accepted | 2026-12-08 |
+| 0051 | [Getting in: sign-up, terms, password reset, a signed-in built-in browser and two-factor login are each a switch that is off; the login service decides everything, and the grid pages are its web face](0051-getting-in-the-login-service-decides-and-the-grid-pages-are-its-web-face.md) | Accepted | 2026-12-08 |
 
 Records from 0008 onward document the 2026 modernization.
 

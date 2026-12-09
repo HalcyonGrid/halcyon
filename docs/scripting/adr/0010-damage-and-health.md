@@ -1,6 +1,6 @@
 # 0010. Damage and health: Second Life's damage system as documented; damage waits a moment for the target's own scripts, health belongs to the avatar and crosses with it, and damage is on where Second Life says it is
 
-- Status: Proposed (2026-12-08). The owner accepts or changes it; the build starts only after that.
+- Status: Accepted (2026-12-08, every recommended answer).
 - Date: 2026-12-08
 - Decided by: the owner, on acceptance (the 10.1 release's damage item, handoff brief 123 item B6, batch S2-2 of the LSL parity work; the design is the worker's)
 - Builds on: [ADR 0047](../../adr/0047-rolling-upgrades-within-a-major.md) (a minor only adds: points 2, 3 and 4), [ADR 0045](../../adr/0045-region-crossings-move-authority-with-the-crossing.md) (one region holds an avatar's authority), [ADR 0048](../../adr/0048-a-slow-rider-never-holds-a-vehicle.md) (a held avatar cannot be hurt), [ADR 0049](../../adr/0049-a-closed-parcel-hides-its-avatars-and-the-avatar-sound-options-are-obeyed.md) (point 8: a hidden avatar is absent to scripts), ADR physics/0008 (the avatar is a body, and a hit already pushes it), scripting/0008 (point 5: `SIT_FLAG_NO_DAMAGE` waits for this record), scripting/0004 (the rezzer, and how a new prim value is stored)
@@ -280,6 +280,8 @@ Every Second Life claim below carries its level. **Documented** means the page o
 - The parity work's note that Halcyon has an "`llSetDamage` push" to reuse is wrong: `LSLSystemAPI.cs` line 6115 is a stub.
 
 ## Questions for the owner
+
+**Answered by the owner (2026-12-08): every recommendation, and the record accepted.** The Second Life check of question 8 is kept for later and is not a gate for the build: damage is low on the owner's list.
 
 1. **Where damage is on: Second Life's rule (the whole region, or the parcel), with the new region switch starting off and a region whose old setting is off staying safe until its manager uses the checkbox (point 2)?** Recommended: yes. It is what Second Life documents and what the viewers already draw, and no land changes by upgrading. The other choice keeps today's AND and leaves the viewer and `REGION_FLAG_ALLOW_DAMAGE` wrong.
 2. **Impact damage: keep today's prim-hit rule as it is in 10.1, with no fall damage, and write a physics record for a rule in real units afterwards (point 15)?** Recommended: yes. Second Life documents that such damage exists and gives no numbers, so the numbers are Halcyon's to choose, and they deserve their own design. The other choices: remove the old rule now, or hold this build for the physics design.
