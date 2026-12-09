@@ -315,16 +315,17 @@ namespace Halcyon.IntegrationTests
         public void ABlockedAccountCannotUseAWebLoginKeyEither()
         {
             Account account = Register();
+            // The key is the stored one: the login checks the column, not the copy of the profile it was handed (brief 123 item C3 stage 0).
+            UUID key = UUID.Random();
+            Sql("UPDATE users SET webLoginKey = @key WHERE UUID = @id", account, ("@key", key.ToString()));
             UserProfileData profile = s_users.GetUserByUUID(account.Id);
-            profile.WebLoginKey = UUID.Random();
             TestLoginService login = Login();
 
-            Assert.That(login.AuthenticateUser(profile, profile.WebLoginKey), Is.True);
+            Assert.That(login.AuthenticateUser(profile, key), Is.True);
 
             Sql("UPDATE users SET passwordSalt = email WHERE UUID = @id", account);
             profile = s_users.GetUserByUUID(account.Id);
-            profile.WebLoginKey = UUID.Random();
-            Assert.That(login.AuthenticateUser(profile, profile.WebLoginKey), Is.False);
+            Assert.That(login.AuthenticateUser(profile, key), Is.False);
         }
 
         [Test]

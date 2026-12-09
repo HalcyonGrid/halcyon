@@ -131,7 +131,8 @@ namespace Halcyon.Grid.UserServer.Modules
 
             m_httpServer = httpServer;
 
-            m_httpServer.AddHTTPHandler("login", ProcessHTMLLogin); 
+            m_httpServer.AddHTTPHandler("login", ProcessHTMLLogin);
+            m_log.Warn("[LOGIN]: The web login page (/login) and the web login key are deprecated in 10.1 and are removed in 11.0; no current viewer uses them. Until then the page is throttled like a viewer login, and the key is cleared by every password change. See the upgrade guide.");
             
             m_httpServer.AddXmlRPCHandler("login_to_simulator", XmlRpcLoginMethod);
 

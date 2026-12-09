@@ -76,7 +76,7 @@ of it (ADR 0040). Every key has a default; `bin/Halcyon.sample.toml` has the sec
 | `argon2_iterations` | `2` | Passes over that memory, 1 to 64. |
 | `argon2_parallelism` | `1` | Lanes, 1 to 16. One is right unless you have measured otherwise. |
 | `argon2_max_concurrent` | the processor count | How many hashes may run at once. Each holds `argon2_memory_kib` while it does; the rest wait, so a flood of logins cannot use all the memory. |
-| `throttle_viewer_logins` | `true` | Throttle viewer logins by account name and by address (below). |
+| `throttle_viewer_logins` | `true` | Throttle viewer logins, and the old web login page, by account name and by address (below). |
 | `throttle_viewer_name_failures`, `throttle_viewer_address_failures` | `20`, `120` | Failed viewer logins as one name from one address, and from one address whatever the name, in the window (below). |
 | `throttle_admin_name_failures`, `throttle_admin_address_failures` | `10`, `30` | The same for the admin API's login. |
 | `throttle_window_minutes` | `15` | How long a failure counts, for all four limits (1 to 1440). |
@@ -171,7 +171,7 @@ repository, a log or a command line; the Compose grid's Caddy keeps its certific
 ## Throttled logins
 
 Viewer logins are throttled (`throttle_viewer_logins`, on by default), and so are logins to the admin API
-([admin-api.md](admin-api.md)). **Avatar names are public, so no limit may refuse a name: if one did, anyone could stop the
+([admin-api.md](admin-api.md)) and the user server's old web login page (below). **Avatar names are public, so no limit may refuse a name: if one did, anyone could stop the
 owner of "Grid Owner" logging in by failing a few logins for that name.** The design is:
 
 - **A name and an address, together, are refused after too many failures.** An attempt is counted against the pair (the
@@ -197,6 +197,8 @@ owner of "Grid Owner" logging in by failing a few logins for that name.** The de
 | --- | --- | --- | --- | --- |
 | Viewer | 20 | 120 | 15 minutes | after 5, plus 0.25 s each, up to 3 s |
 | Admin API | 10 | 30 | 15 minutes | after 5, plus 0.25 s each, up to 3 s |
+
+**The old web login page** (the user server's `/?method=login&show_login_form=...`, deprecated in 10.1 and removed in 11.0) is a viewer login for this purpose: its password check goes through the same throttle and the same counters (so a failure there counts against the same name and address as a failure in a viewer), and through the same gate of logins being checked at once, before the password is looked at. It counts the address the HTTP server resolved ([below](#the-callers-address-and-a-load-balancer)), never a header the visitor sends. **A try over a limit is answered as a wrong password is**, after the time of a check, and never "too many attempts": the page's answer must not let a guess be told right, and it has no viewer to show a message to. The key the page hands out, `users.webLoginKey`, is cleared by every password change (the admin API's and the console's), is compared in fixed time with the stored column at each login (never a cached profile's), and the nil id is never a key.
 
 These are the defaults; the four limits, the window and the longest slowing are [Security] settings (the table in
 "Settings" above; each is checked at start-up and a value out of range stops it with the key named).
@@ -857,5 +859,5 @@ The hold that `SIT_FLAG_ALLOW_UNSIT` off puts on an avatar a script seated is **
 
 ## What this does not do
 
-No server-side secret (pepper); no change to the viewer protocol; no change to the web-login key (`WebLoginKey`); no throttling of the
-HTML web-login form or of the (unused) LLSD login. There is no JWT login for a remote console or remote admin (ADR 0019); the admin API's login uses the same verifier.
+No server-side secret (pepper); no change to the viewer protocol; no throttling of the (unused) LLSD login. (The web login page is throttled and its key cleared by a password change since 10.1.0, [row 249](compatibility.md); both are removed in 11.0.) The JWT login of the old remote console and remote admin is
+removed with the rest of that code (ADR 0019); the admin API's login uses the same verifier.

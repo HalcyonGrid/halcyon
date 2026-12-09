@@ -733,6 +733,82 @@ namespace Halcyon.Framework.Communications.Services
             return GoodLogin;
         }
 
+        /// <summary>
+        /// The address the page counts a visitor by: the one the HTTP server resolved for the request (<c>headers["remote_addr"]</c>, the client behind a trusted proxy), never a header the visitor
+        /// sends. A request with none is counted under one address together, so that a missing address cannot be a way past the throttle.
+        /// </summary>
+        private static IPAddress PageClientAddress(Hashtable keysvals)
+        {
+            Hashtable headers = keysvals["headers"] as Hashtable;
+            if (headers != null && headers["remote_addr"] is string text && IPEndPoint.TryParse(text, out IPEndPoint endpoint))
+                return endpoint.Address;
+            return IPAddress.None;
+        }
+
+        /// <summary>
+        /// The web login page's password check (brief 123 item C3 stage 0, ADR 0051): the same gate and the same <see cref="Throttle"/> as the viewer's XML-RPC login, before any password is checked,
+        /// counted by the account and the address. A try the throttle or the gate refuses is answered as a wrong password is, after the time of a check, so the answer says nothing about the account
+        /// and a guess cannot be told right.
+        /// </summary>
+        private bool CheckWebLogin(string firstname, string lastname, string password, IPAddress address, out UserProfileData user)
+        {
+            user = null;
+
+            LoginGate gate = Gate;
+            IDisposable slot = gate.TryEnter(address, out GateRefusal refusal);
+            if (slot == null)
+            {
+                if (refusal == GateRefusal.AddressShare)
+                {
+                    if (gate.ShouldLogShareRefusal(out long skipped))
+                        m_log.WarnFormat("[LOGIN]: Refusing a web login from {0}: it already has {1} logins being checked, its share of the {2} the server checks at once ({3} more refused since the last of these lines).",
+                            address, gate.PerAddress, gate.Capacity, skipped);
+                }
+                else
+                {
+                    m_log.WarnFormat("[LOGIN]: Refusing a web login from {0}: {1} logins are already being checked.", address, gate.Capacity);
+                }
+
+                return false;
+            }
+
+            LoginThrottle throttle = Throttle;
+            Lazy<UserProfileData> account = new Lazy<UserProfileData>(() => GetTheUser(firstname, lastname));
+            ThrottleDecision throttled;
+            bool good;
+            try
+            {
+                throttled = ThrottleAttempt(throttle, () => LoginSubject.For(account.Value?.ID.Guid, firstname + " " + lastname), address);
+                if (!throttled.Allowed)
+                {
+                    m_log.WarnFormat("[LOGIN]: Refusing a web login from {0}: too many attempts for that name or from that address.", address);
+                    SpendTheTimeOfACheck();
+                    return false;
+                }
+
+                user = account.Value;
+                if (user != null)
+                {
+                    good = AuthenticateUser(user, password);
+                }
+                else
+                {
+                    SpendTheTimeOfACheck();
+                    good = false;
+                }
+            }
+            finally
+            {
+                slot.Dispose();
+            }
+
+            if (good)
+                ThrottleSucceeded(throttle, throttled.Subject, address);
+            else
+                ThrottleFailed(throttle, throttled.Subject, address);
+            return good;
+        }
+
         public Hashtable ProcessHTMLLogin(Hashtable keysvals)
         {
             // Matches all unspecified characters
@@ -794,18 +870,13 @@ namespace Halcyon.Framework.Communications.Services
 
             if (keysvals.ContainsKey("show_login_form"))
             {
-                UserProfileData user = GetTheUser(firstname, lastname);
-                bool goodweblogin = false;
-
-                if (user != null)
-                    goodweblogin = AuthenticateUser(user, password);
-                else
-                    SpendTheTimeOfACheck();
+                UserProfileData user;
+                bool goodweblogin = CheckWebLogin(firstname, lastname, password, PageClientAddress(keysvals), out user);
 
                 if (goodweblogin)
                 {
                     UUID webloginkey = UUID.Random();
-                    m_userManager.StoreWebLoginKey(user.ID, webloginkey);
+                    StoreWebLoginKey(user.ID, webloginkey);
                     //statuscode = 301;
 
                     //                    string redirectURL = "about:blank?redirect-http-hack=" +
@@ -971,7 +1042,7 @@ namespace Halcyon.Framework.Communications.Services
         }
 
         /// <summary>A login for a name that does not exist takes as long as one that does.</summary>
-        protected void SpendTheTimeOfACheck()
+        protected virtual void SpendTheTimeOfACheck()
         {
             if (m_userManager != null)
                 m_userManager.AuthenticateUnknownAccount();
@@ -979,19 +1050,26 @@ namespace Halcyon.Framework.Communications.Services
                 PasswordVerifier.Default.CheckUnknownAccount();
         }
 
+        /// <summary>Stores the key the web login page made for an account. A seam for the tests; the user store's call and nothing else.</summary>
+        protected virtual void StoreWebLoginKey(UUID account, UUID key)
+        {
+            m_userManager.StoreWebLoginKey(account, key);
+        }
+
         public virtual bool AuthenticateUser(UserProfileData profile, UUID webloginkey)
         {
-            bool passwordSuccess = false;
             m_log.InfoFormat("[LOGIN]: Authenticating {0} {1} ({2})", profile.FirstName, profile.SurName, profile.ID);
 
             // An account the website blocked stays blocked whatever key it holds.
             if (PasswordVerifier.IsBlocked(profile))
                 return false;
 
-            // Match web login key unless it's the default weblogin key UUID.Zero
-            passwordSuccess = ((profile.WebLoginKey == webloginkey) && profile.WebLoginKey != UUID.Zero);
+            // The stored key, not the profile's: the profile is a cached copy, and a password change clears the key (brief 123 item C3 stage 0). The nil id is no key.
+            UUID stored = m_userManager != null ? m_userManager.ReadWebLoginKey(profile.ID) : profile.WebLoginKey;
+            if (stored == UUID.Zero)
+                return false;
 
-            return passwordSuccess;
+            return System.Security.Cryptography.CryptographicOperations.FixedTimeEquals(stored.GetBytes(), webloginkey.GetBytes());
         }
 
         /// <summary>

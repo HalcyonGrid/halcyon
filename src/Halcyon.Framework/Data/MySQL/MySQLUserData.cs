@@ -1112,18 +1112,19 @@ namespace Halcyon.Data.MySQL
         /// <param name="firstText">Firstlife text</param>
         /// <param name="profileImage">UUID for profile image</param>
         /// <param name="firstImage">UUID for firstlife image</param>
-        /// <param name="webLoginKey">UUID for weblogin Key</param>
         /// <param name="profileURL">Profile  URL text</param>
         /// <returns>Success?</returns>
         private bool updateUserRow(UUID uuid, string username, string lastname, string email, UInt64 homeRegion, UUID homeRegionID, float homeLocX, float homeLocY, float homeLocZ,
                                   float homeLookAtX, float homeLookAtY, float homeLookAtZ, int created, int lastlogin,
                                   string inventoryURI, string assetURI, string profileURL, string aboutText, string firstText,
-                                  UUID profileImage, UUID firstImage, UUID webLoginKey, int userFlags, int godLevel, string customType, UUID partner)
+                                  UUID profileImage, UUID firstImage, int userFlags, int godLevel, string customType, UUID partner)
         {
             // A soft-deleted account (the admin API, handoff brief 11) has an email that is not its own: a profile saved from a copy read before the delete must not write the old one back.
             string sql = "UPDATE users SET `username` = ?username , `lastname` = ?lastname, `email` = IF(`email` = ?deletedEmail, `email`, ?email) ";
             // The password columns are not written here: a profile read before a login upgraded the account, or before a website
             // reset its password, would write the old values back. SetUserPassword and the two conditional writes below own them.
+            // The web login key is not written here either, for the same reason: a copy read before a password change holds the key the change cleared (brief 123 item C3 stage 0).
+            // StoreWebLoginKey, SetUserPassword and the admin API's password store own it.
             sql += ", ";
             sql += "`homeRegion` = ?homeRegion , `homeRegionID` = ?homeRegionID, `homeLocationX` = ?homeLocationX , ";
             sql += "`homeLocationY`  = ?homeLocationY , `homeLocationZ` = ?homeLocationZ , ";
@@ -1134,8 +1135,7 @@ namespace Halcyon.Data.MySQL
             sql += "`profileAboutText` = ?profileAboutText , `profileFirstText` = ?profileFirstText, ";
             sql += "`profileImage` = ?profileImage , `profileFirstImage` = ?profileFirstImage , ";
             sql += "`userFlags` = ?userFlags , `godLevel` = ?godLevel , ";
-            sql += "`customType` = ?customType , ";
-            sql += "`webLoginKey` = ?webLoginKey WHERE UUID = ?UUID";
+            sql += "`customType` = ?customType WHERE UUID = ?UUID";
 
             Dictionary<string, object> parameters = new Dictionary<string, object>();
             parameters["?UUID"] = uuid.ToString();
@@ -1160,7 +1160,6 @@ namespace Halcyon.Data.MySQL
             parameters["?profileFirstText"] = firstText;
             parameters["?profileImage"] = profileImage.ToString();
             parameters["?profileFirstImage"] = firstImage.ToString();
-            parameters["?webLoginKey"] = webLoginKey.ToString();
             parameters["?userFlags"] = userFlags;
             parameters["?godLevel"] = godLevel;
             parameters["?customType"] = customType == null ? String.Empty : customType;
@@ -1198,7 +1197,7 @@ namespace Halcyon.Data.MySQL
                               user.HomeLookAt.Y, user.HomeLookAt.Z, user.Created, user.LastLogin,
                               user.UserInventoryURI,
                               user.UserAssetURI, user.ProfileURL, user.AboutText,
-                              user.FirstLifeAboutText, user.Image, user.FirstLifeImage, user.WebLoginKey,
+                              user.FirstLifeAboutText, user.Image, user.FirstLifeImage,
                               user.UserFlags, user.GodLevel, user.CustomType, user.Partner);
 
 
@@ -1295,15 +1294,16 @@ namespace Halcyon.Data.MySQL
             parameters["?passwordHash2"] = passwordHash2;
             parameters["?passwordScheme"] = passwordScheme;
             parameters["?passwordMarker"] = passwordMarker;
+            parameters["?noWebLoginKey"] = UUID.Zero.ToString();
 
             try
             {
                 using (ISimpleDB conn = _connFactory.GetConnection())
                 {
-                    // Not logged with its values: they are credentials.
+                    // Not logged with its values: they are credentials. The web login key goes in the same statement: a key made with the old password must not open the account (brief 123 item C3 stage 0).
                     return conn.QueryNoResults(
                         "UPDATE users SET `passwordHash` = ?passwordHash, `passwordSalt` = ?passwordSalt, `passwordHash2` = ?passwordHash2, " +
-                        "`passwordScheme` = ?passwordScheme, `passwordMarker` = ?passwordMarker WHERE `UUID` = ?UUID", parameters) > 0;
+                        "`passwordScheme` = ?passwordScheme, `passwordMarker` = ?passwordMarker, `webLoginKey` = ?noWebLoginKey WHERE `UUID` = ?UUID", parameters) > 0;
                 }
             }
             catch (Exception e)

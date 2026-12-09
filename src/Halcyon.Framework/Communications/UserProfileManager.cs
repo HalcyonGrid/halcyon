@@ -898,6 +898,16 @@ namespace Halcyon.Framework.Communications
             m_storage.StoreWebLoginKey(agentID, webLoginKey);
         }
 
+        /// <summary>
+        /// The account's web login key as it is stored now (<see cref="UUID.Zero"/> for none or for no such account). Read from storage on every call, never from a cached profile: the cache lives for minutes
+        /// and a forced refresh renews only the session, so a key cleared by a password change, or made a moment ago, would be read as it was (brief 123 item C3 stage 0).
+        /// </summary>
+        public UUID ReadWebLoginKey(UUID agentID)
+        {
+            UserProfileData current = m_storage.GetUserProfileData(agentID);
+            return current == null ? UUID.Zero : current.WebLoginKey;
+        }
+
         public virtual void AddNewUserFriend(UUID friendlistowner, UUID friend, uint perms)
         {
             m_storage.AddNewUserFriend(friendlistowner, friend, perms);
@@ -1600,6 +1610,7 @@ namespace Halcyon.Framework.Communications
             profile.PasswordHash2 = phc;
             profile.PasswordScheme = 1;
             profile.PasswordMarker = placeholder;
+            profile.WebLoginKey = UUID.Zero;   // the storage call cleared the stored key with the password; the copy in the cache agrees
 
             // Whoever held the old password may hold a token from it: a reset ends those too.
             Halcyon.Security.PrincipalInvalidation.User(profile.ID, "password reset");

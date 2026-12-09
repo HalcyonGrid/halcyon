@@ -206,7 +206,7 @@ A region reads none of it (ADR 0040).
 | `argon2_iterations` | `2` | Passes over that memory. |
 | `argon2_parallelism` | `1` | Lanes. |
 | `argon2_max_concurrent` | the processor count | Hashes that may run at once. |
-| `throttle_viewer_logins` | `true` | Throttle viewer logins; see [security.md](security.md#throttled-logins). |
+| `throttle_viewer_logins` | `true` | Throttle viewer logins, and the user server's old web login page (deprecated in 10.1), by the same counters; see [security.md](security.md#throttled-logins). |
 | `throttle_viewer_name_failures` | `20` | Failed viewer logins as one name from one address in the window, before that address is refused that name. 1 to 1000000. |
 | `throttle_viewer_address_failures` | `120` | Failed viewer logins from one address, whatever the name, in the window, before that address is refused. |
 | `throttle_admin_name_failures` | `10` | The same two limits for logins to the admin API (read by every process that hosts the login: the user server). |

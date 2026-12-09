@@ -367,7 +367,7 @@ namespace Halcyon.Data.MySQL
 
         /// <summary>
         /// Stores a new password (the Argon2id hash and placeholder the caller made: <see cref="PasswordVerifier.HashNewPassword"/>) as the console's reset does, in all five
-        /// columns at once, so a website's older hash and salt are gone. <b>A blocked account stays blocked</b>: its marker is kept (the password is stored for when it is
+        /// columns at once, so a website's older hash and salt are gone, and clears the web login key in the same statement. <b>A blocked account stays blocked</b>: its marker is kept (the password is stored for when it is
         /// unblocked), so a password change can never be a way to unblock. The same takeover refusal as the other writes.
         /// </summary>
         public AccountChange SetPassword(Guid id, IEnumerable<string> callerHeld, string passwordHash2, string placeholder)
@@ -379,7 +379,7 @@ namespace Halcyon.Data.MySQL
                     return AccountChange.Of(AccountOutcome.GodAccount);
 
                 conn.QueryNoResults(
-                    "UPDATE users SET passwordHash = ?hash, passwordSalt = ?salt, passwordHash2 = ?hash2, passwordScheme = 1, passwordMarker = ?marker WHERE UUID = ?id",
+                    "UPDATE users SET passwordHash = ?hash, passwordSalt = ?salt, passwordHash2 = ?hash2, passwordScheme = 1, passwordMarker = ?marker, webLoginKey = ?noKey WHERE UUID = ?id",
                     new Dictionary<string, object>
                     {
                         ["?id"] = MySQLAdminAccess.Text(id),
@@ -387,6 +387,7 @@ namespace Halcyon.Data.MySQL
                         ["?salt"] = stored.SaltMarker ? stored.Salt : String.Empty,
                         ["?hash2"] = passwordHash2,
                         ["?marker"] = placeholder,
+                        ["?noKey"] = Guid.Empty.ToString(),   // a web login key made with the old password opens nothing now (brief 123 item C3 stage 0)
                     });
                 return Done(true);
             });
