@@ -1336,6 +1336,9 @@ namespace Halcyon.Region.CoreModules.World.Land
                     m_log.WarnFormat("[LAND]: handleParcelGodForceOwner for land parcel {0} [{1}] flags {2} by {3}",
                         land.landData.LocalID, land.landData.GlobalID, land.landData.Flags.ToString("X8"), remote_client.Name);
 
+                    // as every other edit of a parcel: stored, and the scene and the neighbours' copies told (the owner is one of the things a neighbour holds)
+                    UpdateLandObject(land.landData.LocalID, land.landData);
+
                     m_scene.Broadcast(SendParcelOverlay);
                     land.SendSelectedLandUpdate(remote_client);
                     land.InspectParcelForAutoReturn();

@@ -1,0 +1,93 @@
+Halcyon.Framework.Communications.Messages.AccessParcelMessage
+=== Null
+written byte[0]
+read back
+AccessParcelMessage
+  Owner = Guid 00000000-0000-0000-0000-000000000000
+  Group = Guid 00000000-0000-0000-0000-000000000000
+  IsGroupOwned = Boolean False
+  UseAccessList = Boolean False
+  UseAccessGroup = Boolean False
+  AccessAgents = null
+  AccessExpires = null
+  BanAgents = null
+  BanExpires = null
+written again byte[0]
+=== Empty
+written byte[8]
+0000: 32 00 3a 00 42 00 4a 00
+read back
+AccessParcelMessage
+  Owner = Guid 00000000-0000-0000-0000-000000000000
+  Group = Guid 00000000-0000-0000-0000-000000000000
+  IsGroupOwned = Boolean False
+  UseAccessList = Boolean False
+  UseAccessGroup = Boolean False
+  AccessAgents = byte[0] 
+  AccessExpires = Int64[][0]
+  BanAgents = byte[0] 
+  BanExpires = Int64[][0]
+written again byte[8]
+0000: 32 00 3a 00 42 00 4a 00
+=== Full
+written byte[110]
+0000: 0a 12 09 00 00 00 00 00 00 00 40 11 80 00 00 00 00 00 00 02 12 12 09 00 00 00 00 00 00 00 40 11
+0020: 80 00 00 00 00 00 00 03 18 01 20 01 28 01 32 08 07 26 45 64 83 a2 c1 e0 3a 14 d4 f6 d3 dc b0 fd
+0040: ff ff ff 01 c1 ae a4 bc 8b fd ff ff ff 01 42 08 0b 2a 49 68 87 a6 c5 e4 4a 14 88 d6 95 db 9b fc
+0060: ff ff ff 01 f5 8d e6 ba f6 fb ff ff ff 01
+read back
+AccessParcelMessage
+  Owner = Guid 00000000-0000-4000-8000-000000000002
+  Group = Guid 00000000-0000-4000-8000-000000000003
+  IsGroupOwned = Boolean True
+  UseAccessList = Boolean True
+  UseAccessGroup = Boolean True
+  AccessAgents = byte[8] 0726456483a2c1e0
+  AccessExpires = Int64[][2]
+    [0] = Int64 -90000000172
+    [1] = Int64 -100000000191
+  BanAgents = byte[8] 0b2a496887a6c5e4
+  BanExpires = Int64[][2]
+    [0] = Int64 -130000000248
+    [1] = Int64 -140000000267
+written again byte[110]
+0000: 0a 12 09 00 00 00 00 00 00 00 40 11 80 00 00 00 00 00 00 02 12 12 09 00 00 00 00 00 00 00 40 11
+0020: 80 00 00 00 00 00 00 03 18 01 20 01 28 01 32 08 07 26 45 64 83 a2 c1 e0 3a 14 d4 f6 d3 dc b0 fd
+0040: ff ff ff 01 c1 ae a4 bc 8b fd ff ff ff 01 42 08 0b 2a 49 68 87 a6 c5 e4 4a 14 88 d6 95 db 9b fc
+0060: ff ff ff 01 f5 8d e6 ba f6 fb ff ff ff 01
+=== an empty message
+read
+AccessParcelMessage
+  Owner = Guid 00000000-0000-0000-0000-000000000000
+  Group = Guid 00000000-0000-0000-0000-000000000000
+  IsGroupOwned = Boolean False
+  UseAccessList = Boolean False
+  UseAccessGroup = Boolean False
+  AccessAgents = null
+  AccessExpires = null
+  BanAgents = null
+  BanExpires = null
+written byte[0]
+=== a full message with fields 99999 of every wire type added
+read
+AccessParcelMessage
+  Owner = Guid 00000000-0000-4000-8000-000000000002
+  Group = Guid 00000000-0000-4000-8000-000000000003
+  IsGroupOwned = Boolean True
+  UseAccessList = Boolean True
+  UseAccessGroup = Boolean True
+  AccessAgents = byte[8] 0726456483a2c1e0
+  AccessExpires = Int64[][2]
+    [0] = Int64 -90000000172
+    [1] = Int64 -100000000191
+  BanAgents = byte[8] 0b2a496887a6c5e4
+  BanExpires = Int64[][2]
+    [0] = Int64 -130000000248
+    [1] = Int64 -140000000267
+written byte[110]
+0000: 0a 12 09 00 00 00 00 00 00 00 40 11 80 00 00 00 00 00 00 02 12 12 09 00 00 00 00 00 00 00 40 11
+0020: 80 00 00 00 00 00 00 03 18 01 20 01 28 01 32 08 07 26 45 64 83 a2 c1 e0 3a 14 d4 f6 d3 dc b0 fd
+0040: ff ff ff 01 c1 ae a4 bc 8b fd ff ff ff 01 42 08 0b 2a 49 68 87 a6 c5 e4 4a 14 88 d6 95 db 9b fc
+0060: ff ff ff 01 f5 8d e6 ba f6 fb ff ff ff 01
+=== a truncated full message
+EXCEPTION System.IO.EndOfStreamException

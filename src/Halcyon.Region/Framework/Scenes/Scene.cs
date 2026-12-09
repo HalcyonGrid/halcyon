@@ -724,6 +724,7 @@ namespace Halcyon.Region.Framework.Scenes
         /// <summary>Writes the blacklist to <see cref="BlacklistPath"/>. A file that cannot be written (a read-only disk) is logged by its exception's type and is not thrown: the entries stay in force in memory. Returns whether it was written.</summary>
         public bool SaveBlacklists()
         {
+            AccessDataChanged();   // the region's blacklist is one of the rules the neighbours hold a copy of; in force whether or not the file is written
             string path = BlacklistPath;
             lock (_blacklistLock)
             try

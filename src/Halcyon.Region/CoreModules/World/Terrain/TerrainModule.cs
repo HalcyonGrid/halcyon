@@ -501,6 +501,7 @@ namespace Halcyon.Region.CoreModules.World.Terrain
                 m_tainted = false;
                 m_scene.PhysicsScene.SetTerrain(m_channel.GetFloatsSerialized(), m_channel.IncrementRevisionNumber());
                 m_scene.SaveTerrain();
+                m_scene.AccessDataChanged();   // the highest ground of a band cell is part of what the neighbours hold a copy of
 
                 // Mark the worldmap as tainted so that the push to the map tile server can happen when the time comes.
                 m_scene.MarkMapTileTainted(WorldMapTaintReason.TerrainElevationChange);

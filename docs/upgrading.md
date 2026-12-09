@@ -108,6 +108,8 @@ What a mixed window loses or shows differently, listed for this release ([ADR 00
 
 **The gate checks an avatar that arrives outside the region (ADR 0050 point 3, handoff brief 63d-c stage C2).** A 10.1.0 region that takes a crossing from a 10.0.x region checks an avatar on foot against the parcel at the edge when it arrives at a position outside 0 to 256, which no release checked ([row 222](compatibility.md), [the item](#crossings-an-avatar-arriving-outside-the-region-is-checked-against-the-edge-parcel-adr-0050-point-3-handoff-brief-63d-c-stage-c2)). A 10.0.x region lets such an avatar in. Nothing to run.
 
+**The copy of a neighbour's access rules (ADR 0050 point 4, handoff brief 63d-c stage C3).** Each 10.1.0 region sends each neighbour a copy of the access rules along their shared edge and holds the copies it is sent, in memory, on a new route of the grid-key channel ([rows 223, 224, 225](compatibility.md), [the item](#crossings-a-region-sends-each-neighbour-a-copy-of-the-access-rules-at-their-shared-edge-adr-0050-point-4-handoff-brief-63d-c-stage-c3)). A 10.0.x neighbour has no such route and answers `404`: a 10.1.0 region sends it one push, then nothing, and holds no copy of it, as it did before the stage; a 10.0.x region never sends one. Nothing yet acts on a copy. A god forcing a parcel's owner is now stored, whichever the neighbour's version ([row 226](compatibility.md)). Nothing to run.
+
 ### 6. Verification
 
 1. Every service copy answers `/health/ready`, and the start-up log and `show version` of each process say `10.1.0` (a script reads it with `llGetEnv("sim_version")`).
@@ -201,6 +203,17 @@ Every change a script can see, grouped, one line each, with the item that holds 
 - **A script sees nothing new.**
 - **While regions of both minors run**, see [step 5](#5-while-regions-of-the-previous-minor-still-run): a 10.0.x region keeps letting such an avatar in.
 - **Rolling back** to 10.0.x: nothing is stored.
+
+### Crossings: a region sends each neighbour a copy of the access rules at their shared edge (ADR 0050 point 4, handoff brief 63d-c stage C3)
+
+**Nothing to run** (no setting, table, column or stored format; one route and one message on the grid-key channel, [rows 223, 224, 225](compatibility.md); a change of how a god forcing a parcel's owner is stored, [row 226](compatibility.md)). [crossings.md](crossings.md#the-copy-moves-adr-0050-point-4-handoff-brief-63d-c-stage-c3) has the design and [security.md](security.md#the-access-copy-between-regions-adr-0050-point-4) the checks.
+
+- **What changes for a resident.** Nothing yet: the copy is held and kept true, and nothing reads it but the tests. The stage after it lets a standing avatar ride along with the vehicle it stands on across a border, by this copy.
+- **What a region does.** It sends each of its eight neighbours the snapshot of the land cells along their shared edge (the estate's lists, the blacklist, the parcels that touch the edge with their owners, groups, flags and pass and ban lists, and the highest ground of each cell) when the neighbour comes up and when any of it changes, at most one push a second to a neighbour, and asks each neighbour every ten seconds whether its copy is current. It holds nothing on disk, in the database or in the shared store: a copy not confirmed for thirty seconds is dropped, and a region that restarts is sent it again. No log line carries an id from a list.
+- **The bound.** A snapshot over 1 MiB (the most a grid allows, 64 parcels with 300 timed pass entries and 300 bans each, is 0.8 MiB) is not sent and is logged once; that neighbour then has no copy.
+- **A god forcing a parcel's owner** (a viewer's God tools) is now stored and announced as every other edit of a parcel is: it was set in the region's memory only, and the database kept the old owner until something else edited the parcel ([row 226](compatibility.md)).
+- **While regions of both minors run**, see [step 5](#5-while-regions-of-the-previous-minor-still-run): a 10.0.x neighbour answers `404` to the route, is sent nothing more until it comes up again, and has no copy.
+- **Rolling back** to 10.0.x: nothing is stored; the route and the message go with the release.
 
 ### LSL: `llHTTPRequest` has three new options, `http_response` says where a body was cut, and a bad option fails the request (handoff brief 123 item B1)
 

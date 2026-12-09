@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using System.Threading;
 using Halcyon.Framework;
 using Halcyon.Framework.Communications.Cache;
 using Halcyon.Region.Framework.Interfaces;
@@ -15,6 +16,7 @@ namespace Halcyon.Region.Framework.Scenes
     {
         private readonly AccessCopies m_accessCopies = new AccessCopies();
         private readonly long m_accessStartedUtcTicks = DateTime.UtcNow.Ticks;
+        private AccessCopyService m_accessCopyService;
 
         /// <summary>The copies of the neighbours' access data this region holds (ADR 0050 point 4). In memory only.</summary>
         public AccessCopies AccessCopies
@@ -22,15 +24,41 @@ namespace Halcyon.Region.Framework.Scenes
             get { return m_accessCopies; }
         }
 
+        /// <summary>The moment this region started, in UTC ticks: the first half of the version of every snapshot it sends (a snapshot of a later start replaces any of an earlier one).</summary>
+        public long AccessStartedUtcTicks
+        {
+            get { return m_accessStartedUtcTicks; }
+        }
+
+        /// <summary>How the copy of this region's access data reaches its neighbours, and theirs reaches this region (ADR 0050 point 4, handoff brief 63d-c stage C3).</summary>
+        public AccessCopyService AccessCopyService
+        {
+            get
+            {
+                if (m_accessCopyService == null)
+                    Interlocked.CompareExchange(ref m_accessCopyService, new AccessCopyService(this), null);
+                return m_accessCopyService;
+            }
+        }
+
+        /// <summary>
+        /// Something an access snapshot holds may have changed (a parcel's lists or flags, its owner or group, the land, the ground of the band, an estate list, the blacklist, the entry flags). Costs a flag:
+        /// the next step of <see cref="AccessCopyService"/> builds the snapshots again and sends those that differ. Safe under any lock.
+        /// </summary>
+        public void AccessDataChanged()
+        {
+            m_accessCopyService?.Changed();
+        }
+
         /// <summary>
         /// The snapshot of this region for the neighbour in the direction (<paramref name="facingX"/>, <paramref name="facingY"/>) from it (each -1, 0 or 1, not both 0): the region's entry rules, the band of land cells that faces that
         /// neighbour, <paramref name="reach"/> metres deep (in whole cells), each cell's parcel and highest ground, and each parcel that owns a cell of the band with its owner, group, two flags and the entries of its
-        /// lists that have not expired. A parcel that touches no band cell is not in it. <paramref name="startedUtcTicks"/> is the moment this region started (0: when this scene was made).
+        /// lists that have not expired. A parcel that touches no band cell is not in it. <paramref name="startedUtcTicks"/> is the moment this region started (0: when this scene was made); <paramref name="nowUtc"/> the moment entries are counted at (default: now).
         /// </summary>
-        public AccessSnapshot BuildAccessSnapshot(int facingX, int facingY, long sequence = 1, float reach = RideAlong.Reach, long startedUtcTicks = 0)
+        public AccessSnapshot BuildAccessSnapshot(int facingX, int facingY, long sequence = 1, float reach = RideAlong.Reach, long startedUtcTicks = 0, DateTime nowUtc = default)
         {
             AccessSnapshot.BandFor(facingX, facingY, RideAlong.BandDepth(reach), out int bandX, out int bandY, out int width, out int height);
-            DateTime now = DateTime.UtcNow;
+            DateTime now = nowUtc == default ? DateTime.UtcNow : nowUtc;
 
             List<AccessParcel> parcels = new List<AccessParcel>();
             Dictionary<int, short> parcelIndex = new Dictionary<int, short>();

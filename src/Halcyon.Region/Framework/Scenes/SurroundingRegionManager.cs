@@ -191,6 +191,9 @@ namespace Halcyon.Region.Framework.Scenes
             _scene.CommsManager.HttpServer.AddStreamHandler(new BinaryStreamHandler("POST", HEARTBEAT_HANDLER_URL, OnHeartbeatReceived));
             _scene.CommsManager.HttpServer.AddStreamHandler(new BinaryStreamHandler("POST", UP_HANDLER_URL, OnNeighborRegionUp));
             _scene.CommsManager.HttpServer.AddStreamHandler(new BinaryStreamHandler("POST", DOWN_HANDLER_URL, OnNeighborRegionDown));
+
+            // the copy of the neighbours' access data moves on the same channel, and follows the neighbours' up and down
+            _scene.AccessCopyService.Open(this);
         }
 
         private string OnHeartbeatReceived(Stream request, string path, string param, OSHttpRequest httpRequest, OSHttpResponse httpResponse)
@@ -393,6 +396,7 @@ namespace Halcyon.Region.Framework.Scenes
             _scene.CommsManager.HttpServer.RemoveStreamHandler("POST", HEARTBEAT_HANDLER_URL);
             _scene.CommsManager.HttpServer.RemoveStreamHandler("POST", UP_HANDLER_URL);
             _scene.CommsManager.HttpServer.RemoveStreamHandler("POST", DOWN_HANDLER_URL);
+            _scene.AccessCopyService.Close();
         }
 
         /// <summary>

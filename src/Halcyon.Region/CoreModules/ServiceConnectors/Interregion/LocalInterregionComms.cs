@@ -322,6 +322,7 @@ namespace Halcyon.Region.CoreModules.ServiceConnectors.Interregion
 
                     // Don't replace the existing estate settings unless we were able to successfully fully load them.
                     s.RegionInfo.EstateSettings = es;
+                    s.AccessDataChanged();   // the estate's lists and flags are part of what the neighbours hold a copy of
                     return true;
                 }
             }

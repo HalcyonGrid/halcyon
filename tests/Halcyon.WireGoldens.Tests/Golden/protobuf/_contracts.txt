@@ -15,6 +15,43 @@ Halcyon.Framework.AgentGroupData
 Halcyon.Framework.AgentGroupDataList
   1 GroupList List`1
   2 ActiveGroup AgentGroupData
+Halcyon.Framework.Communications.Messages.AccessCopyMessage
+  1 RegionHandle UInt64
+  2 StartedUtcTicks Int64
+  3 Sequence Int64
+  4 FacingX Int32 ZigZag
+  5 FacingY Int32 ZigZag
+  6 BandX Int32
+  7 BandY Int32
+  8 BandWidth Int32
+  9 BandHeight Int32
+  10 Region AccessRegionRulesMessage
+  11 Parcels List`1
+  12 CellParcel Int32[] ZigZag
+  13 CellGround Single[]
+Halcyon.Framework.Communications.Messages.AccessParcelMessage
+  1 Owner Guid
+  2 Group Guid
+  3 IsGroupOwned Boolean
+  4 UseAccessList Boolean
+  5 UseAccessGroup Boolean
+  6 AccessAgents Byte[]
+  7 AccessExpires Int64[]
+  8 BanAgents Byte[]
+  9 BanExpires Int64[]
+Halcyon.Framework.Communications.Messages.AccessRegionRulesMessage
+  1 StrictAccessControlOff Boolean
+  2 BypassPermissions Boolean
+  3 ProductAccess Int32
+  4 PublicAccess Boolean
+  5 EstateOwner Guid
+  6 MasterAvatar Guid
+  7 EstateOwnerPartner Guid
+  8 EstateManagers Byte[]
+  9 EstateAccess Byte[]
+  10 EstateGroups Byte[]
+  11 EstateBans Byte[]
+  12 Blacklist Byte[]
 Halcyon.Framework.Communications.Messages.AgentPutMessage
   1 AgentId Guid
   2 RegionHandle UInt64

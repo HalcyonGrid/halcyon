@@ -41,6 +41,11 @@ namespace Halcyon.Region.Tests
         {
         }
 
+        /// <summary>A world whose region keeps what it stores in <paramref name="store"/> (a test that counts the calls to it).</summary>
+        public PrivacyWorld(uint x, uint y, IRegionDataStore store) : this(SceneHelper.CreateFullScene(0, x, y, UUID.Random(), "Privacy " + x + "," + y, null, store), true)
+        {
+        }
+
         /// <summary>The land, the flat ground and the scene views of this world, made on a scene a fixture already has (the script tests': a script engine is bound to its scene); the fixture tears the scene down.</summary>
         public PrivacyWorld(Scene scene) : this(scene, false)
         {

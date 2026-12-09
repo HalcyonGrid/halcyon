@@ -90,6 +90,14 @@ namespace Halcyon.Region.CoreModules.ServiceConnectors.Interregion
         public const long CrossingBytes = 256;
 
         /// <summary>
+        /// <c>PUT /region2/access</c> (handoff brief 63d-c stage C3, ADR 0050 point 4): one neighbour's snapshot of the access data of the strip of land that faces this region, protobuf, and the answer to the holder's
+        /// <c>GET /region2/access/&lt;holder&gt;/&lt;started&gt;/&lt;sequence&gt;</c> when its copy is not the current one. 1 MiB: the worst case the grid allows is 64 parcels of 300 timed pass entries and 300 bans
+        /// (<c>AccessCopyMessageTests</c> measures it at 0.8 MiB), and the estate's lists are on top. A sender whose snapshot is over it does not send it (that neighbour has no copy of it, and it is logged once); a body
+        /// over it is refused unread as <c>413</c>. The version check carries no body and is bounded by <see cref="CrossingBytes"/>.
+        /// </summary>
+        public const long AccessCopyBytes = 1024 * 1024;
+
+        /// <summary>
         /// Reads a stream handler's body, at most <paramref name="maxBytes"/>: false (and the handler answers <c>413</c>) when it declares more or turns out to have more.
         /// Called after the key is checked.
         /// </summary>

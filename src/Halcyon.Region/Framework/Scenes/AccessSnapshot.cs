@@ -91,6 +91,27 @@ namespace Halcyon.Region.Framework.Scenes
 
         public UUID[] Blacklist { get; init; } = Array.Empty<UUID>();
 
+        /// <summary>Whether another set of rules reads the same on every field.</summary>
+        internal bool SameAs(AccessRegionRules other)
+        {
+            return other != null && StrictAccessControl == other.StrictAccessControl && BypassPermissions == other.BypassPermissions && ProductAccess == other.ProductAccess
+                && PublicAccess == other.PublicAccess && EstateOwner == other.EstateOwner && MasterAvatar == other.MasterAvatar && EstateOwnerPartner == other.EstateOwnerPartner
+                && SameIds(EstateManagers, other.EstateManagers) && SameIds(EstateAccess, other.EstateAccess) && SameIds(EstateGroups, other.EstateGroups)
+                && SameIds(EstateBans, other.EstateBans) && SameIds(Blacklist, other.Blacklist);
+        }
+
+        private static bool SameIds(UUID[] a, UUID[] b)
+        {
+            if (a.Length != b.Length)
+                return false;
+            for (int i = 0; i < a.Length; i++)
+            {
+                if (a[i] != b[i])
+                    return false;
+            }
+            return true;
+        }
+
         internal static bool Contains(UUID[] list, UUID agent)
         {
             for (int i = 0; i < list.Length; i++)
@@ -106,7 +127,7 @@ namespace Halcyon.Region.Framework.Scenes
     /// The copy of a neighbour's access data (ADR 0050 point 4): what a region holds of the land it shares an edge or a corner with, to answer "may this avatar stand here" without asking. It is the band of land cells
     /// that faces one neighbour, as deep as the reach: each cell's parcel and highest ground, the parcels that own those cells, and the region's rules. Immutable once made; never stored, never logged.
     /// </summary>
-    public sealed class AccessSnapshot
+    public sealed partial class AccessSnapshot
     {
         /// <summary>The region this is a snapshot of: the one that made it.</summary>
         public ulong RegionHandle { get; init; }

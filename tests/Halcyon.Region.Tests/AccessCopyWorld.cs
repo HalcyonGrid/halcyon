@@ -33,9 +33,9 @@ namespace Halcyon.Region.Tests
         public readonly HashSet<UUID> Gods = new HashSet<UUID>();
         private readonly Dictionary<UUID, List<UUID>> m_memberships = new Dictionary<UUID, List<UUID>>();
 
-        public AccessCopyWorld(uint x = 1000, uint y = 1000)
+        public AccessCopyWorld(uint x = 1000, uint y = 1000, IRegionDataStore store = null)
         {
-            World = new PrivacyWorld(x, y);
+            World = store == null ? new PrivacyWorld(x, y) : new PrivacyWorld(x, y, store);
             // what the permissions module answers: under a bypass every account is a god, as PermissionsModule.IsGod says
             Scene.Permissions.OnBypassPermissions += () => Bypass;
             Scene.Permissions.OnIsGod += (user, scene) => Bypass || Gods.Contains(user);

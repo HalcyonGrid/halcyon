@@ -1309,6 +1309,53 @@ What the owner reads and the copy does not have: the count of avatars against th
 - `Scene.IsEstateOwnerPartner` compares the avatar with the partner of the estate owner without a guard: with an estate owner whose profile has no partner (the partner is the null key), the null key is the partner. No avatar has the null key; the copy does not allow on it.
 - `RegionInfo.IsPlusUser` lower-cases the account class of a profile with no test for null (`UserProfileData.CustomType` is null until something sets it): on a region for Plus accounts only, `AuthorizeUserInRegion` would throw for a profile that has none, where the copy refuses. Not changed.
 
+## The copy moves (ADR 0050 point 4, handoff brief 63d-c stage C3)
+
+The snapshot of the last stage ([above](#the-access-rules-as-data-adr-0050-points-3-and-4-handoff-brief-63d-c-stage-c2)) now travels. Each region sends each of its eight neighbours the snapshot of the band that faces it, holds in memory the snapshots its neighbours send it, and keeps them true. Nothing asks the copy yet but the tests: the stage that lets a rider ride along does.
+
+### The route and the message
+
+`PUT /region2/access` is a push, `GET /region2/access/<holder>/<started>/<sequence>` the holder's version check, both on the grid-key channel ([security.md](security.md#the-access-copy-between-regions-adr-0050-point-4) has the checks, their order and the limits; rows 223 to 225 of [compatibility.md](compatibility.md)). The body is the protobuf `AccessCopyMessage`. A version is the moment the region started (UTC ticks) and a sequence that rises within a start: a push of a later start replaces a copy, a push of the same start with a higher sequence replaces it, and anything older is answered `Older` and dropped. The sequence is the region's, not a neighbour's, so a neighbour that comes up again within one start is never sent a number lower than it holds.
+
+The ids are written as one block of 16 bytes each, not as nested messages: the most a grid allows (64 parcels of 300 timed pass entries and 300 bans) is **810,279 bytes**, where a nested message per id would pass the 1 MiB bound (the ADR's 0.6 MiB was for ids with no times). An edge of one parcel is 378 bytes and a corner 64.
+
+### When a push is made
+
+The owner sends a neighbour the whole snapshot when that neighbour comes up (a neighbour that comes back is sent it again even if nothing changed: it has nothing), and when something the snapshot holds changes. **A change only raises a flag** (`Scene.AccessDataChanged`, a field write, safe under any lock): the region's timer (every 250 ms) builds the snapshot of each neighbour again and compares its content with the one it last made; only a difference makes a new version and a push. So terraforming the whole region sets the flag a hundred times, builds eight snapshots a second at most, and sends a push only for a band cell whose highest ground changed. The first change after a quiet time goes at once; the next waits until a second has passed since the last push to that neighbour (`AccessCopy.GatherMilliseconds`), and a change in the meantime joins the one that is waiting. The inputs, and where each raises the flag:
+
+| Input | Raised from |
+| --- | --- |
+| A parcel's flags (`UseAccessList`, `UseAccessGroup`), owner or group; a parcel split, joined, added or removed; a pass or ban entry added or removed | the scene's land events (`OnLandObjectAdded`, `OnLandObjectRemoved`: every edit of a parcel goes through the land channel's update, which replaces the parcel's data whole), heard by `AccessCopyService` |
+| The estate's lists (managers, access, groups, bans) and flags (public access) | `EstateSettings.OnSave` (followed to a new object when the region's estate settings are replaced) and `LocalInterregionComms.SendUpdateEstateInfo`, which replaces them |
+| The region's blacklist of users | `Scene.SaveBlacklists`, the one place every add, remove and clear of the four lists ends in (the flag is raised whether or not the file could be written: the entries are in force either way) |
+| The ground of a band cell | `TerrainModule.EventManager_OnTerrainTick`, when the terrain was tainted |
+| A neighbour coming up or going down | `SurroundingRegionManager.OnNeighborStateChange`; a neighbour the region learns of from the grid at start-up (no event) is found by the timer |
+
+**An entry that merely expires is not a change.** The snapshot carries each entry's time and the holder compares it with its own clock, so nothing is pushed when a time passes. The comparison that decides whether a version is new reads an entry that has run out as absent on both sides, and the rescan every ten seconds (the safety net for a change nothing flagged) is therefore silent too.
+
+### The holder's check, and what a copy lasts
+
+The holder asks each neighbour every 10 seconds (`AccessCopy.CheckSeconds`) which version it holds, with the version it holds in the path (`0/0` for none). The owner builds the snapshot again at that moment and answers `204` for "the same" (the holder's copy is confirmed) or `200` with the snapshot, which the holder takes **whatever its number** (the owner's own state at that moment replaces a copy even of a higher number: one of an earlier run). A lost push is recovered at the next check, so a copy is at most 10 seconds stale. A copy not confirmed for 30 seconds (`AccessCopy.ExpirySeconds`: a push, a "same" or an answer confirms it) is gone and nobody rides along towards that neighbour; a `regiondown` drops it at once.
+
+Both directions of staleness are tested: a ban added in the owner with the push held back (the copy allows, the gate refuses), and a ban lifted with the push held back (the copy refuses, the avatar crosses on its own position and the gate lets it in).
+
+### A neighbour of the previous minor
+
+A 10.0.x neighbour has no `/region2/access` and answers `404`. The first call that gets it (a push, or a check) marks that neighbour: nothing more is sent to it, and nothing is asked of it, until it comes up again (its up message makes a fresh record), and the copy of it is dropped. One warning is logged for it, no error. A neighbour that loses the route after it has answered (a downgrade) is found by its next check.
+
+### A snapshot over the bound
+
+A snapshot over 1 MiB (`InterregionBounds.AccessCopyBytes`) is not sent and not answered with, and is logged once for that neighbour (`[ACCESS COPY] ... over the bound`); the holder of it has no copy and nobody rides along towards that neighbour, which is today's behaviour. It is sent again when a later snapshot fits.
+
+### Tests
+
+Two full scenes in one process, each with its own HTTP server on a free port (`AccessCopyPair`), a clock the test drives (`AccessCopies.Clock`, no sleeps) and the region's timer turned off (`AccessCopyService.TimerEnabled`; a test calls `PumpAsync` where the timer would). `AccessCopyMovesTests` (the pushes: 26 kinds of change, the gathering second, a hundred strokes, expiry giving none, lost pushes, the check's cadence, the 30 s expiry, `regiondown`, the 404 fallback, the bound, nothing stored, no id logged), `AccessCopyRouteTests` (every check of the route in its order on real sockets), `AccessCopyVersionTests`, `AccessCopyMessageTests` and the golden files of `Halcyon.WireGoldens.Tests`.
+
+### Found in passing
+
+- `LandManagementModule.handleParcelGodForceOwner` changed a parcel's owner in place and neither stored it nor told the scene (the abandon of a parcel, beside it, goes through the land channel's update). It now does, because a parcel's owner is something a neighbour holds a copy of ([compatibility row 226](compatibility.md)).
+- The 404 of a region of 10.0.x for `PUT /region2/access` is the default of its HTTP server for a path it has no handler for; no other status is read as "no route".
+
 ## A seat that holds an avatar crosses with it (ADR scripting/0008 point 9, handoff brief 123 item B7)
 
 An avatar that `llSitOnLink` seated is **marked** as seated by a script until it stands, and on a seat whose prim has `SIT_FLAG_ALLOW_UNSIT` clear the mark is what holds it against its own viewer's requests to leave ([lsl-coverage.md](lsl-coverage.md#brief-123-item-b7-sit-flags-and-scripted-sitting-batch-s2-3)). When the avatar crosses seated (a vehicle), the mark goes as **bit 2 (`SeatedByScript`, value 4) of the presence flags** of `AgentPutMessage` member 37, which already carries `DebugCrossings` (bit 0) and `LimitNeighbors` (bit 1). The region left sets it only for an avatar that has a seat in the message. The region entered keeps it aside while the update is read and applies it in the step that seats the arriving avatar again, so the seat there holds the avatar as the seat here did; a mark with no seat in the message is not taken. The flags of the prims travel with the object, in its server flags ([row 199](compatibility.md)).
