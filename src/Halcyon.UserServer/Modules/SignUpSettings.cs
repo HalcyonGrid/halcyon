@@ -43,6 +43,18 @@ namespace Halcyon.Grid.UserServer.Modules
         /// <summary><c>invite_history_days</c>: how long an ended code and its uses are kept (ADR 0051 decision 16).</summary>
         public int InviteHistoryDays { get; init; } = 90;
 
+        /// <summary><c>application_days</c>: how long an application waits for an operator, and how long an approved one may be finished (ADR 0051 decision 6.4).</summary>
+        public int ApplicationDays { get; init; } = 14;
+
+        /// <summary><c>applications_pending_max</c>: how many applications may wait at once; past it the form says applications are closed for now.</summary>
+        public int ApplicationsPendingMax { get; init; } = 500;
+
+        /// <summary><c>applications_per_address_day</c>: applications from one address in a day (ADR 0051 decision 7).</summary>
+        public int ApplicationsPerAddressPerDay { get; init; } = 3;
+
+        /// <summary><c>ask_note</c>: whether the form asks the applicant for a note for the operator.</summary>
+        public bool AskNote { get; init; } = true;
+
         /// <exception cref="InvalidOperationException">A word is not a mode, or the modes contradict each other; the message names the key and quotes nothing.</exception>
         public static SignUpSettings From(IConfigSource source)
         {
@@ -65,6 +77,10 @@ namespace Halcyon.Grid.UserServer.Modules
                 ResidentInvites = Range(config, "resident_invites", 0, 0, 1000),
                 ResidentInviteMinAccountDays = Range(config, "resident_invite_min_account_days", 30, 0, 3650),
                 InviteHistoryDays = Range(config, "invite_history_days", 90, 1, 3650),
+                ApplicationDays = Range(config, "application_days", 14, 1, 3650),
+                ApplicationsPendingMax = Limit(config, "applications_pending_max", 500),
+                ApplicationsPerAddressPerDay = Limit(config, "applications_per_address_day", 3),
+                AskNote = config?.GetBoolean("ask_note", true) ?? true,
             };
         }
 

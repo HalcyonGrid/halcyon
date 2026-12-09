@@ -109,19 +109,9 @@ namespace Halcyon.Framework.Communications
             if (request == null)
                 throw new ArgumentNullException(nameof(request));
 
-            // Names are stored composed (NFC): a client may send the decomposed spelling. A name is validated after this, never before.
-            string firstName = AccountRules.NormalizeName(request.FirstName);
-            if (!AccountRules.IsValidFirstName(firstName))
-                return Refused(AccountCreationOutcome.BadFirstName, null, null);
-
-            // A first name alone is a single-name account: the last name is the placeholder Resident, which the viewers hide (brief 62). A last name that looks like the placeholder (in other letters, or with letters from
-            // another script) is refused, so "first resident" cannot pose as the single-name "first". A last name that cannot be composed (an unpaired surrogate) is a bad name, never a single-name account.
-            string typedLast = AccountRules.NormalizeName(request.LastName);
-            if (typedLast == null && !string.IsNullOrEmpty(request.LastName))
-                return Refused(AccountCreationOutcome.BadLastName, firstName, null);
-            string lastName = AccountRules.StoredLastName(typedLast);
-            if (!AccountRules.IsValidName(lastName) || AccountRules.IsResidentLookalike(lastName))
-                return Refused(AccountCreationOutcome.BadLastName, firstName, null);
+            AccountCreationResult badName = NormaliseNames(request.FirstName, request.LastName, out string firstName, out string lastName);
+            if (badName != null)
+                return badName;
 
             uint regionX = request.RegionX ?? AccountRules.DefaultStartRegion;
             uint regionY = request.RegionY ?? AccountRules.DefaultStartRegion;
@@ -138,35 +128,12 @@ namespace Halcyon.Framework.Communications
             string password = request.Password ?? string.Empty;
             string email = request.Email ?? string.Empty;
             UUID id = request.Id == UUID.Zero ? UUID.Random() : request.Id;
-            bool overridden = false;
 
             // The look-alike policy (handoff brief 62, part B): an explicit check first, before the Argon2id hash is paid for. A name that matches a reserved pattern may be made by a caller that holds the override and asks for
             // it; a look-alike of another account's name never. One outcome for both refusals: nothing says which rule, which pattern or which account it was.
-            try
-            {
-                string canonical = AccountRules.CanonicalUserName(firstName, lastName);
-                if (users.Names != null)
-                {
-                    // The name in use (whatever its case, accents and width: the column's collation) is its own answer, whatever the policy says of it.
-                    if (users.GetUserProfile(firstName, lastName) != null)
-                        return Refused(AccountCreationOutcome.NameInUse, firstName, lastName);
-
-                    NameVerdict verdict = users.Names.Check(NameSet.Account, canonical);
-                    if (verdict == NameVerdict.Reserved && request.AllowReservedName)
-                    {
-                        overridden = true;
-                        verdict = users.Names.Check(NameSet.Account, canonical, null, true);
-                    }
-
-                    if (users.Names.Refuses(verdict))
-                        return Refused(AccountCreationOutcome.NameUnavailable, firstName, lastName);
-                }
-            }
-            catch (Exception e)
-            {
-                m_log.ErrorFormat("[ACCOUNTS]: Checking the name of a new account failed ({0}); the account was not created.", e.GetType().Name);
-                return Refused(AccountCreationOutcome.Failed, firstName, lastName);
-            }
+            AccountCreationResult unavailable = CheckAvailability(users, firstName, lastName, request.AllowReservedName, out bool overridden);
+            if (unavailable != null)
+                return unavailable;
 
             // The Argon2id hash is the cost: past the gate's bound the request is refused at once, as a login is.
             IDisposable slot = null;
@@ -238,6 +205,78 @@ namespace Halcyon.Framework.Communications
         public static AccountCreationResult CreateForSignUp(UserProfileManager users, string firstName, string lastName, string password, LoginGate gate, IPAddress address)
         {
             return Create(users, new AccountCreationRequest { FirstName = firstName, LastName = lastName, Password = password, Gate = gate, Address = address });
+        }
+
+        /// <summary>
+        /// Whether a name could be taken now, by the same rules as <see cref="Create"/> and without making anything (an application asks it, ADR 0051 decision 6.1): <see cref="AccountCreationOutcome.Created"/> means the name is
+        /// free and fine, with <see cref="AccountCreationResult.FirstName"/> and <see cref="AccountCreationResult.LastName"/> as they would be stored; any other outcome is the refusal. Never the override of a reserved name.
+        /// It records nothing (the claim of the name's skeleton keys is made by the creation), costs no hash, and so is no promise: the creation checks again.
+        /// </summary>
+        public static AccountCreationResult CheckNameForSignUp(UserProfileManager users, string firstName, string lastName)
+        {
+            if (users == null)
+                throw new ArgumentNullException(nameof(users));
+
+            AccountCreationResult badName = NormaliseNames(firstName, lastName, out string first, out string last);
+            if (badName != null)
+                return badName;
+            AccountCreationResult unavailable = CheckAvailability(users, first, last, false, out _);
+            return unavailable ?? new AccountCreationResult { Outcome = AccountCreationOutcome.Created, FirstName = first, LastName = last };
+        }
+
+        /// <summary>The names composed to NFC and held to the rules; null when they pass.</summary>
+        private static AccountCreationResult NormaliseNames(string typedFirst, string typedLastName, out string firstName, out string lastName)
+        {
+            lastName = null;
+
+            // Names are stored composed (NFC): a client may send the decomposed spelling. A name is validated after this, never before.
+            firstName = AccountRules.NormalizeName(typedFirst);
+            if (!AccountRules.IsValidFirstName(firstName))
+                return Refused(AccountCreationOutcome.BadFirstName, null, null);
+
+            // A first name alone is a single-name account: the last name is the placeholder Resident, which the viewers hide (brief 62). A last name that looks like the placeholder (in other letters, or with letters from
+            // another script) is refused, so "first resident" cannot pose as the single-name "first". A last name that cannot be composed (an unpaired surrogate) is a bad name, never a single-name account.
+            string typedLast = AccountRules.NormalizeName(typedLastName);
+            if (typedLast == null && !string.IsNullOrEmpty(typedLastName))
+                return Refused(AccountCreationOutcome.BadLastName, firstName, null);
+            lastName = AccountRules.StoredLastName(typedLast);
+            if (!AccountRules.IsValidName(lastName) || AccountRules.IsResidentLookalike(lastName))
+                return Refused(AccountCreationOutcome.BadLastName, firstName, null);
+
+            return null;
+        }
+
+        /// <summary>The name in use, and the look-alike and reserved-name policy; null when the name may be taken.</summary>
+        private static AccountCreationResult CheckAvailability(UserProfileManager users, string firstName, string lastName, bool allowReservedName, out bool overridden)
+        {
+            overridden = false;
+            try
+            {
+                string canonical = AccountRules.CanonicalUserName(firstName, lastName);
+                if (users.Names != null)
+                {
+                    // The name in use (whatever its case, accents and width: the column's collation) is its own answer, whatever the policy says of it.
+                    if (users.GetUserProfile(firstName, lastName) != null)
+                        return Refused(AccountCreationOutcome.NameInUse, firstName, lastName);
+
+                    NameVerdict verdict = users.Names.Check(NameSet.Account, canonical);
+                    if (verdict == NameVerdict.Reserved && allowReservedName)
+                    {
+                        overridden = true;
+                        verdict = users.Names.Check(NameSet.Account, canonical, null, true);
+                    }
+
+                    if (users.Names.Refuses(verdict))
+                        return Refused(AccountCreationOutcome.NameUnavailable, firstName, lastName);
+                }
+
+                return null;
+            }
+            catch (Exception e)
+            {
+                m_log.ErrorFormat("[ACCOUNTS]: Checking the name of a new account failed ({0}); the account was not created.", e.GetType().Name);
+                return Refused(AccountCreationOutcome.Failed, firstName, lastName);
+            }
         }
 
         private static AccountCreationResult Refused(AccountCreationOutcome outcome, string firstName, string lastName)

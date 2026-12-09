@@ -13,18 +13,18 @@ By default an account is made by an operator (`halcyon-admin user create`). This
 
 | Piece | Where | State |
 | --- | --- | --- |
-| The channel: `POST /account-service/v1/signup/options` (which modes are in force), `signup/create` (make an account: with `open` in force, or with a valid invitation code) and `account/invites` (a resident's own codes, for the account page) | user server | Off until `[AccountService] token` is set |
-| The sign-up page `/signup`, a public form: the invitation code (when `invite` is a mode), first name, last name, the password twice | grid pages | Says "Sign-up is closed." until a mode is in force |
+| The channel: `POST /account-service/v1/signup/options` (which modes are in force), `signup/create` (make an account: with `open` in force, or with a valid invitation code, or with the code of an approved application), `signup/apply` and `signup/status` (the approval queue) and `account/invites` (a resident's own codes, for the account page) | user server | Off until `[AccountService] token` is set |
+| The sign-up page `/signup`, a public form: the invitation code (when `invite` is a mode), first name, last name, the password twice; with `approval`, the form that asks to join (name and note); and `/signup/status`, the form that asks after an application | grid pages | Says "Sign-up is closed." until a mode is in force |
 | The one function that makes an account (`AccountCreation`), called by the admin API's `POST /v1/users`, the console's `create user` and `signup/create` | user server | Always |
 | `register` in `get_grid_info` | user server | Published while any sign-up mode is in force (`invite`, `open` or `approval`) and `[GridPages] public_url` is set, unless `[GridInfo]` sets it; the viewer shows it as the sign-up link |
 | The modes: `[SignUp] modes`, and the row `signup_modes` | user server | Empty: closed |
 | `halcyon-admin grid sign-up` and `grid set-sign-up --mode M ...` | admin API of the user server | `GET` and `PUT /v1/grid/sign-up` |
+| The approval queue: `halcyon-admin sign-up applications`, `application`, `approve`, `reject` | admin API of the user server | `signup:read` and `signup:write` (the scopes of the invitation codes); `GET /v1/sign-up/applications[/{id}]`, `POST .../{id}:approve` and `:reject` |
 | The invitation codes: `halcyon-admin sign-up invite`, `invites`, `revoke-invite`, `clear-invite`, `retire-invites`, `clear-invites` | admin API of the user server | `signup:read` and `signup:write`; tables `signup_invites` and `signup_invite_uses` (core upgrade 22) |
 
 **Open sign-up.** With `open` in force, `/signup` asks for a first name, a last name (empty means a single-name account) and a password twice, and sends them to the account service, which makes the account. A name is
 checked as the admin API checks one (Unicode accepted, a look-alike of a reserved name or of an existing one refused), a password must be 8 to 128 characters, and an account made this way has no email address, no
 region of its own and never the reserved-name override, and gets the same inventory and outfit as one an operator makes. The page answers one sentence for each outcome and never says why a name is not available.
-Approval arrives with a later stage; until then `approval` alone leaves the form closed.
 
 ### Invitation codes
 
@@ -54,6 +54,16 @@ A resident's account page (a later stage) reaches this through the account servi
 query. A use is taken by one conditional statement of the database, so however many sign-ups race for the last use of a code, exactly one has it; a use whose account could not be made (a name in use, a bad password) is
 given back. Codes that ended are swept away after `[SignUp] invite_history_days` (default 90) days, every hour, by every copy of the user server. A code that is **revoked or has run out never unmakes an account**.
 
+### Approval
+
+With `approval` in force, `/signup` holds a form that **asks to join**: a name and, unless `[SignUp] ask_note` is false, a note of up to 500 characters for the operator. It asks for no password, and **applying makes no account**: the user server checks the name at once by the rules of an account (a name in use, a look-alike and a reserved name are one answer), stores the name, the note and the SHA-256 of an **application code** in the table `signup_applications` (core upgrade 23), and the page shows the code **once**, how many days the application waits and where to come back. Nothing else of the applicant is kept: no password, no email address and no network address, and `users` is not touched. Two live applications cannot hold the same name or a look-alike of it, at most `[SignUp] applications_pending_max` (500) wait at once, and one address may apply `applications_per_address_day` (3) times a day.
+
+An operator sees the queue with `halcyon-admin sign-up applications` (oldest first, the note cleaned of control characters before it is printed), reads one with `sign-up application ID` and answers it with **`sign-up approve ID`** or **`sign-up reject ID`**. Approving turns the application's code into an **invitation for that one name** (one use, `[SignUp] application_days` to finish it), through the one function that makes an invitation, so an ordinary invitation code cannot be used in its place. Doing it twice is safe; a rejected application cannot be approved nor an approved one rejected (409 `application_decided`). A rejected application is kept seven days, its name held, and then removed.
+
+The applicant comes back to **`/signup/status`**, gives the code, and sees one of: *still waiting*; *approved*, with the name and the rest of the form (the password twice); or one sentence for everything else, so that a rejected, a lapsed, a withdrawn and an unknown code cannot be told apart. The account is then made by the one function that makes an account, so the name is checked again: **if it was taken in between, the application is over** and the page says the name is no longer available and offers the form to apply again. The application is deleted when the account is made and when it lapses (every user server copy sweeps the lapsed ones every hour, and every read ignores one that lapsed before the sweep reaches it). A wrong code at the status page counts in the same limit as a wrong invitation code (`wrong_codes_per_address_hour`), before the table is read.
+
+With `approval` **and** `invite`, a code lets you in at once and the form for those without one asks them to apply. With `approval` alone, an ordinary invitation code does not work: the operator said yes to one name. `open` and `approval` cannot both be in force.
+
 ### The limits of open sign-up
 
 All of them are counted before the password is hashed, in the shared store when the user server has one (so every copy counts together) and in the process otherwise. If the counters cannot be read, sign-up answers
@@ -75,10 +85,10 @@ An account made through a form also takes one place of the login gate's share fo
    `token_file` and `account_service_token_file`; **never a settings file**, which stops the start), and set `HALCYON__GRIDPAGES__ACCOUNT_SERVICE_URL` to the user server's **private** address, for example
    `http://userserver:8002`. Restart one copy at a time ([upgrading.md](upgrading.md)).
 2. **Choose the ways in** with `halcyon-admin grid set-sign-up --mode invite` (repeat `--mode`; `invite`, `open` and `approval`, never `open` with `approval`), or `[SignUp] modes` in `Halcyon.toml` while you want the setting
-   to survive a restart with no row. Every copy follows the row within 5 seconds. `--mode ""` closes sign-up whatever the file says. For `invite`, run the database upgrade (core upgrade 22) first and then make codes
-   with `halcyon-admin sign-up invite`.
+   to survive a restart with no row. Every copy follows the row within 5 seconds. `--mode ""` closes sign-up whatever the file says. For `invite` and `approval`, run the database upgrade (core upgrades 22 and 23) first; then make codes
+   with `halcyon-admin sign-up invite`, or read the queue with `halcyon-admin sign-up applications`.
 3. **Look at it.** `halcyon-admin grid sign-up` shows the modes. `GET /signup` on the grid pages (the grid's `public_url`, `/signup`) shows the closed page, or the form page when a mode is in force.
-   The counter `halcyon.signup.attempts` ([metrics.md](metrics.md)) counts attempts by outcome.
+   The counter `halcyon.signup.attempts` and `halcyon.signup.applications` ([metrics.md](metrics.md)) count attempts and the approval queue's calls by outcome.
 
 **Turning it off** is `grid set-sign-up --mode ""`, or removing the token (the account service is then not there at all and the page says closed).
 

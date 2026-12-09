@@ -210,6 +210,19 @@ namespace Halcyon.UserServer.Tests
         }
 
         [Test]
+        public async Task OptionsSayWhetherANoteIsAskedForOnlyWhenApprovalIsAMode()
+        {
+            Start(configured: new[] { "invite" });
+            JsonElement invite = JsonDocument.Parse((await Post(OptionsPath, "{}", Bearer(Token))).Body).RootElement;
+            m_server.Stop();
+            Start(configured: new[] { "approval" });
+            JsonElement approval = JsonDocument.Parse((await Post(OptionsPath, "{}", Bearer(Token))).Body).RootElement;
+
+            Assert.That(invite.TryGetProperty("ask_note", out _), Is.False, "the answer for the modes of stage 3 is what it was");
+            Assert.That(approval.GetProperty("ask_note").GetBoolean(), Is.True);
+        }
+
+        [Test]
         public async Task OnlyAPostToTheExactPathIsAnswered()
         {
             Start();

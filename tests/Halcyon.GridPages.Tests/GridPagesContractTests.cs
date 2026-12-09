@@ -56,6 +56,9 @@ namespace Halcyon.GridPages.Tests
             yield return new ExemptProbe("GET", "/signup");
             yield return new ExemptProbe("HEAD", "/signup");
             yield return new ExemptProbe("POST", "/signup", 400, "x=1") { ContentType = "application/x-www-form-urlencoded", NoTokenFormBody = "x=1", NoTokenFormStatus = 400 };
+            yield return new ExemptProbe("GET", "/signup/status");
+            yield return new ExemptProbe("HEAD", "/signup/status");
+            yield return new ExemptProbe("POST", "/signup/status", 400, "x=1") { ContentType = "application/x-www-form-urlencoded", NoTokenFormBody = "x=1", NoTokenFormStatus = 400 };
         }
 
         private static async Task<HttpResponseMessage> Get(string url, HttpMethod method = null)
@@ -221,11 +224,11 @@ namespace Halcyon.GridPages.Tests
         }
 
         [Test]
-        public void TheOnlyOtherExemptRouteIsTheSignUpFormOnAnExactPath()
+        public void TheOnlyOtherExemptRoutesAreTheTwoSignUpFormsOnExactPaths()
         {
             TokenExemptRoute[] others = App.TokenExemptions.Where(r => r.Mode != TokenExemptionMode.Public).ToArray();
 
-            Assert.That(others.Select(r => (r.Path, r.IsPrefix, r.Mode)), Is.EqualTo(new[] { ("/signup", false, TokenExemptionMode.PublicForm) }));
+            Assert.That(others.Select(r => (r.Path, r.IsPrefix, r.Mode)), Is.EquivalentTo(new[] { ("/signup", false, TokenExemptionMode.PublicForm), ("/signup/status", false, TokenExemptionMode.PublicForm) }));
         }
 
         private static string Header(HttpResponseMessage response, string name)

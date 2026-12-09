@@ -16,6 +16,7 @@
   <ItemGroup>
     <!-- The invitation code tables in memory, for the tests of the sign-up routes. -->
     <Compile Include="../Halcyon.Testing/MemoryInviteStore.cs" Link="Shared/MemoryInviteStore.cs" />
+    <Compile Include="../Halcyon.Testing/MemoryApplicationStore.cs" Link="Shared/MemoryApplicationStore.cs" />
   </ItemGroup>
 
   <ItemGroup>

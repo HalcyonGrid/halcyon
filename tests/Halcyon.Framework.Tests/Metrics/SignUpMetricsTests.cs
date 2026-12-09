@@ -47,6 +47,26 @@ namespace Halcyon.Framework.Tests.Metrics
             Assert.That((string)count.Tags["halcyon.outcome"], Is.EqualTo(outcome));
         }
 
+        [TestCase("applied")]
+        [TestCase("full")]
+        [TestCase("waiting")]
+        [TestCase("approved")]
+        [TestCase("not_approved")]
+        public void AnApplicationIsCountedUnderItsOutcomeAndNoOther(string outcome)
+        {
+            using MetricCollector<long> applications = new MetricCollector<long>(null, LoginMetrics.MeterName, "halcyon.signup.applications");
+
+            LoginMetrics.RecordApplication(outcome);
+            LoginMetrics.RecordApplication("Alice Jones typed this");
+
+            System.Collections.Generic.IReadOnlyList<CollectedMeasurement<long>> counted = applications.GetMeasurementSnapshot();
+            Assert.That(counted.Select(m => (string)m.Tags["halcyon.outcome"]), Is.EqualTo(new[] { outcome, "error" }), "a word not on the list is an error, never an attribute");
+            Assert.That(counted.SelectMany(m => m.Tags.Keys).Distinct(), Is.EquivalentTo(new[] { "halcyon.outcome" }));
+            System.Collections.Generic.List<CatalogRow> catalog = MetricsCatalog.ParseCatalog(MetricsCatalog.ReadDocument());
+            Assert.That(catalog.Select(r => r.Instrument), Does.Contain("halcyon.signup.applications"));
+            Assert.That(MetricsCatalog.UnlistedAttributeKeys(catalog, "halcyon.signup.applications", counted.SelectMany(m => m.Tags.Keys)), Is.Empty);
+        }
+
         [Test]
         public void AWordNotOnTheListIsCountedAsAnError()
         {

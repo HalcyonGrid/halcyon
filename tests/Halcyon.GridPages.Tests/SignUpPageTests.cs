@@ -668,7 +668,7 @@ namespace Halcyon.GridPages.Tests
         {
             Start();
 
-            TokenExemptRoute form = m_app.TokenExemptions.Single(r => r.Mode == TokenExemptionMode.PublicForm);
+            TokenExemptRoute form = m_app.TokenExemptions.Single(r => r.Mode == TokenExemptionMode.PublicForm && r.Path == "/signup");
             Assert.That((form.Path, form.IsPrefix, form.Methods), Is.EqualTo(("/signup", false, new[] { "GET", "HEAD", "POST" })));
             Assert.That(m_app.TokenExemptions.Where(r => r.Mode == TokenExemptionMode.Public).Select(r => r.Path).OrderBy(p => p),
                 Is.EqualTo(new[] { "/about", "/destinations", "/help", "/splash", "/status", "/terms" }));
@@ -679,9 +679,7 @@ namespace Halcyon.GridPages.Tests
 
         [TestCase("{\"outcome\":\"ok\",\"modes\":[\"invite\"]}", true, true)]
         [TestCase("{\"outcome\":\"ok\",\"modes\":[\"invite\",\"open\"]}", true, false)]
-        [TestCase("{\"outcome\":\"ok\",\"modes\":[\"invite\",\"approval\"]}", true, false)]
         [TestCase("{\"outcome\":\"ok\",\"modes\":[\"open\"]}", false, false)]
-        [TestCase("{\"outcome\":\"ok\",\"modes\":[\"approval\"]}", false, false)]
         public async Task TheFormAsksForACodeOnlyWhenInviteIsAModeAndRequiresItOnlyWhenInviteIsTheOnlyWay(string reply, bool shown, bool required)
         {
             m_service.Reply = reply;
@@ -843,10 +841,12 @@ namespace Halcyon.GridPages.Tests
 
         protected override IEnumerable<ExemptProbe> ExemptProbes()
         {
-            foreach (string route in new[] { "/splash", "/terms", "/about", "/help", "/destinations", "/status", "/signup" })
+            foreach (string route in new[] { "/splash", "/terms", "/about", "/help", "/destinations", "/status", "/signup", "/signup/status" })
                 yield return new ExemptProbe("GET", route);
             yield return new ExemptProbe("HEAD", "/signup");
             yield return new ExemptProbe("POST", "/signup", 400, "x=1") { ContentType = "application/x-www-form-urlencoded", NoTokenFormBody = "x=1", NoTokenFormStatus = 400 };
+            yield return new ExemptProbe("HEAD", "/signup/status");
+            yield return new ExemptProbe("POST", "/signup/status", 400, "x=1") { ContentType = "application/x-www-form-urlencoded", NoTokenFormBody = "x=1", NoTokenFormStatus = 400 };
         }
     }
 }

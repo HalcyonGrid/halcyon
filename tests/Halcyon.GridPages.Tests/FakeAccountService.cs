@@ -44,10 +44,13 @@ namespace Halcyon.GridPages.Tests
                     return;
                 }
 
-                bool create = (context.Request.Path.Value ?? String.Empty).EndsWith("/signup/create", StringComparison.Ordinal);
-                context.Response.StatusCode = create ? CreateStatus : Status;
+                string path = context.Request.Path.Value ?? String.Empty;
+                bool create = path.EndsWith("/signup/create", StringComparison.Ordinal);
+                bool apply = path.EndsWith("/signup/apply", StringComparison.Ordinal);
+                bool status = path.EndsWith("/signup/status", StringComparison.Ordinal);
+                context.Response.StatusCode = create ? CreateStatus : apply ? ApplyStatus : status ? StatusStatus : Status;
                 context.Response.ContentType = "application/json";
-                await context.Response.WriteAsync(create ? CreateReply : Reply);
+                await context.Response.WriteAsync(create ? CreateReply : apply ? ApplyReply : status ? StatusReply : Reply);
             });
             m_app.StartAsync().GetAwaiter().GetResult();
             BaseUrl = m_app.Urls.First().TrimEnd('/');
@@ -66,6 +69,30 @@ namespace Halcyon.GridPages.Tests
 
         /// <summary>The body of the answer to <c>signup/create</c>: by default a refusal of the first name, which every page that posts only the form token gets.</summary>
         public string CreateReply { get; set; } = "{\"outcome\":\"bad_first_name\"}";
+
+        /// <summary>The status of the answer to <c>signup/apply</c>.</summary>
+        public int ApplyStatus { get; set; } = 200;
+
+        /// <summary>The body of the answer to <c>signup/apply</c>: by default an application received.</summary>
+        public string ApplyReply { get; set; } = "{\"outcome\":\"applied\",\"code\":\"ABCDE-FGHJK-MNPQR-STVWX\",\"days\":14}";
+
+        /// <summary>The status of the answer to <c>signup/status</c>.</summary>
+        public int StatusStatus { get; set; } = 200;
+
+        /// <summary>The body of the answer to <c>signup/status</c>: by default an application still waiting.</summary>
+        public string StatusReply { get; set; } = "{\"outcome\":\"waiting\"}";
+
+        /// <summary>The calls to <c>signup/apply</c> only.</summary>
+        public IReadOnlyList<AccountServiceCall> ApplyCalls
+        {
+            get { return Calls.Where(c => c.Path.EndsWith("/signup/apply", StringComparison.Ordinal)).ToArray(); }
+        }
+
+        /// <summary>The calls to <c>signup/status</c> only.</summary>
+        public IReadOnlyList<AccountServiceCall> StatusCalls
+        {
+            get { return Calls.Where(c => c.Path.EndsWith("/signup/status", StringComparison.Ordinal)).ToArray(); }
+        }
 
         /// <summary>The calls to <c>signup/create</c> only.</summary>
         public IReadOnlyList<AccountServiceCall> CreateCalls

@@ -6,6 +6,7 @@ using System.Threading.Tasks;
 using Halcyon.AdminApi.Auth;
 using Halcyon.AdminApi.Operations;
 using Halcyon.Data.MySQL;
+using Halcyon.Framework.Communications;
 using Halcyon.Framework.Communications.Services;
 using Microsoft.AspNetCore.Builder;
 using Microsoft.AspNetCore.Http;
@@ -33,6 +34,14 @@ namespace Halcyon.AdminApi.SignUp
     /// <summary>The answer to clearing one ended code.</summary>
     public sealed record InviteClearedModel(string Id, bool Cleared);
 
+    /// <summary>An application as a list shows it (ADR 0051 decision 6): the name, the note, the times and the state, never the code the applicant holds nor its hash. A single name has no last name.</summary>
+    public sealed record ApplicationModel(string Id, string FirstName, string LastName, string Note, string State, DateTimeOffset Applied, DateTimeOffset Expires, DateTimeOffset? Decided, string DecidedBy);
+
+    public sealed record ApplicationListModel(IReadOnlyList<ApplicationModel> Applications, string Next);
+
+    /// <summary>The answer to approving or rejecting one application.</summary>
+    public sealed record ApplicationDecidedModel(string Id, string State);
+
     /// <summary>Which codes a bulk action means. A state is required: forgetting the filter must never mean "all".</summary>
     public sealed record InviteFilterRequest(string State, Guid? CreatedBy, DateTimeOffset? CreatedBefore);
 
@@ -45,6 +54,9 @@ namespace Halcyon.AdminApi.SignUp
     /// count, revoke one, clear one that has ended, and the two bulk actions by a filter (<c>retire</c> stops the codes that can still be used, <c>clear</c> deletes the ones that cannot). <b>A code is in an answer once, the
     /// answer to making it.</b> It is never in a list, an audit line, a log line or an idempotency record (making is not idempotent, so no answer is kept for a replay); an audit line names the operation and the id of
     /// a code, never its label or its name.
+    /// <para>With an application store (ADR 0051 decision 6, brief 123 item C1 stage 4) the group serves the approval queue too: list the applications by state, read one, approve (which turns the application's code into an
+    /// invitation for that one name, through <see cref="InviteIssuing.IssueForApplication"/>, the one way an invitation is made) and reject. An audit line names the operation and the application's id, never the name
+    /// or the note.</para>
     /// </summary>
     public static class SignUpRoutes
     {
@@ -52,7 +64,9 @@ namespace Halcyon.AdminApi.SignUp
 
         public const int PageLimit = 200;
 
-        public static AdminApiRouteGroup Group(SignUpInviteStore store)
+        /// <param name="applications">When given, the routes of the approval queue are served too.</param>
+        /// <param name="applicationDays">How long an approved application may be finished (<c>[SignUp] application_days</c>): the lifetime of the invitation an approval makes.</param>
+        public static AdminApiRouteGroup Group(SignUpInviteStore store, SignUpApplicationStore applications = null, int applicationDays = 14)
         {
             if (store == null)
                 throw new ArgumentNullException(nameof(store));
@@ -190,7 +204,109 @@ namespace Halcyon.AdminApi.SignUp
                     .WithSummary("Deletes every chosen code that can no longer be used (used up, expired or revoked) with its record of uses, and answers how many of each (cleared, usesRemoved). A code that can still be used is never cleared. A state is required.")
                     .Produces<InvitesClearedModel>(StatusCodes.Status200OK)
                     .ProducesApiErrors(StatusCodes.Status400BadRequest, StatusCodes.Status401Unauthorized, StatusCodes.Status403Forbidden, StatusCodes.Status429TooManyRequests, StatusCodes.Status503ServiceUnavailable);
+
+                if (applications != null)
+                    MapApplications(group, store, applications, applicationDays);
             });
+        }
+
+        private static void MapApplications(RouteGroupBuilder group, SignUpInviteStore invites, SignUpApplicationStore applications, int applicationDays)
+        {
+            group.MapGet("/applications", (string state, string cursor, int? limit, HttpContext context, AdminOperations ops) =>
+                {
+                    if (!TryApplicationState(state ?? "all", out ApplicationStateFilter filter) || !ValidCursor(cursor) || limit < 1 || limit > PageLimit)
+                        return Task.FromResult<IResult>(OperationErrors.BadRequest("state is waiting, approved, rejected or all; cursor is the one an earlier page gave; limit is 1 to " + PageLimit + "."));
+                    return ops.ReadAsync(context, () =>
+                    {
+                        ApplicationPage page = applications.List(filter, limit ?? 50, cursor);
+                        return Task.FromResult<IResult>(TypedResults.Ok(new ApplicationListModel(page.Items.Select(Model).ToList(), page.Next)));
+                    });
+                })
+                .RequireScope(Scopes.SignUpRead)
+                .WithName("listSignUpApplications")
+                .WithSummary("Lists the applications that have not lapsed, oldest first: id, name (a single name has no lastName), note, state (waiting, approved, rejected), applied, expires, and when and by whom it was decided. Never the code the applicant holds nor its hash. Filter by state; next is the cursor of the next page.")
+                .Produces<ApplicationListModel>(StatusCodes.Status200OK)
+                .ProducesApiErrors(StatusCodes.Status400BadRequest, StatusCodes.Status401Unauthorized, StatusCodes.Status403Forbidden, StatusCodes.Status429TooManyRequests, StatusCodes.Status503ServiceUnavailable);
+
+            group.MapGet("/applications/{id}", (string id, HttpContext context, AdminOperations ops) =>
+                {
+                    if (!Guid.TryParseExact(id, "D", out Guid applicationId))
+                        return Task.FromResult<IResult>(OperationErrors.BadRequest("The id of an application is the UUID the list shows."));
+                    return ops.ReadAsync(context, () =>
+                    {
+                        ApplicationRow row = applications.Find(applicationId);
+                        return Task.FromResult<IResult>(row == null
+                            ? OperationErrors.Error(StatusCodes.Status404NotFound, ApiErrors.ApplicationNotFound, "There is no application with that id (or it lapsed).")
+                            : TypedResults.Ok(Model(row)));
+                    });
+                })
+                .RequireScope(Scopes.SignUpRead)
+                .WithName("getSignUpApplication")
+                .WithSummary("Reads one application by its id. 404 application_not_found for an unknown one or one that lapsed.")
+                .Produces<ApplicationModel>(StatusCodes.Status200OK)
+                .ProducesApiErrors(StatusCodes.Status400BadRequest, StatusCodes.Status401Unauthorized, StatusCodes.Status403Forbidden, StatusCodes.Status404NotFound, StatusCodes.Status429TooManyRequests, StatusCodes.Status503ServiceUnavailable);
+
+            group.MapPost("/applications/{id}:approve", (string id, HttpContext context, AdminOperations ops) =>
+                {
+                    if (!Guid.TryParseExact(id, "D", out Guid applicationId))
+                        return Task.FromResult<IResult>(OperationErrors.BadRequest("The id of an application is the UUID the list shows."));
+                    Guid by = context.Principal().UserId;
+                    return ops.RunAsync(context, new OperationSpec("sign-up.application.approve", "application-" + applicationId.ToString("D"), RateClass.Write, Idempotent: false), null, () =>
+                        Task.FromResult(Decided(ApplicationDecisions.Approve(applications, invites, applicationId, by, applicationDays, DateTimeOffset.UtcNow.ToUnixTimeSeconds()), applicationId, "approved")));
+                })
+                .RequireScope(Scopes.SignUpWrite)
+                .WithName("approveSignUpApplication")
+                .WithSummary("Approves an application: its code becomes an invitation for that one name (one use, the application's days to finish it) and the applicant, who holds the code, may come back and set a password. Safe to do twice. 409 application_decided for one that was rejected, 404 application_not_found.")
+                .Produces<ApplicationDecidedModel>(StatusCodes.Status200OK)
+                .ProducesApiErrors(StatusCodes.Status400BadRequest, StatusCodes.Status401Unauthorized, StatusCodes.Status403Forbidden, StatusCodes.Status404NotFound, StatusCodes.Status409Conflict, StatusCodes.Status429TooManyRequests, StatusCodes.Status503ServiceUnavailable);
+
+            group.MapPost("/applications/{id}:reject", (string id, HttpContext context, AdminOperations ops) =>
+                {
+                    if (!Guid.TryParseExact(id, "D", out Guid applicationId))
+                        return Task.FromResult<IResult>(OperationErrors.BadRequest("The id of an application is the UUID the list shows."));
+                    Guid by = context.Principal().UserId;
+                    return ops.RunAsync(context, new OperationSpec("sign-up.application.reject", "application-" + applicationId.ToString("D"), RateClass.Write, Idempotent: false), null, () =>
+                        Task.FromResult(Decided(ApplicationDecisions.Reject(applications, applicationId, by), applicationId, "rejected")));
+                })
+                .RequireScope(Scopes.SignUpWrite)
+                .WithName("rejectSignUpApplication")
+                .WithSummary("Rejects an application. It is kept for seven days (its name is held that long) and then removed. Safe to do twice. 409 application_decided for one that was approved, 404 application_not_found.")
+                .Produces<ApplicationDecidedModel>(StatusCodes.Status200OK)
+                .ProducesApiErrors(StatusCodes.Status400BadRequest, StatusCodes.Status401Unauthorized, StatusCodes.Status403Forbidden, StatusCodes.Status404NotFound, StatusCodes.Status409Conflict, StatusCodes.Status429TooManyRequests, StatusCodes.Status503ServiceUnavailable);
+        }
+
+        private static OperationOutcome Decided(ApplicationDecision decision, Guid id, string state)
+        {
+            switch (decision)
+            {
+                case ApplicationDecision.Decided:
+                case ApplicationDecision.AlreadyDecided:
+                    return OperationOutcome.Ok(new ApplicationDecidedModel(id.ToString("D"), state));
+                case ApplicationDecision.Conflict:
+                    return OperationOutcome.Refused(StatusCodes.Status409Conflict, ApiErrors.ApplicationDecided, "That application was decided the other way already; nothing changed.");
+                default:
+                    return OperationOutcome.Refused(StatusCodes.Status404NotFound, ApiErrors.ApplicationNotFound, "There is no application with that id (or it lapsed).");
+            }
+        }
+
+        private static ApplicationModel Model(ApplicationRow r)
+        {
+            return new ApplicationModel(r.Id.ToString("D"), r.FirstName, r.LastName == AccountRules.SingleNameLastName ? null : r.LastName, r.Note,
+                r.State == ApplicationState.Approved ? "approved" : r.State == ApplicationState.Rejected ? "rejected" : "waiting",
+                DateTimeOffset.FromUnixTimeSeconds(r.Applied), DateTimeOffset.FromUnixTimeSeconds(r.Expires),
+                r.Decided == 0 ? null : DateTimeOffset.FromUnixTimeSeconds(r.Decided), r.DecidedBy?.ToString("D"));
+        }
+
+        private static bool TryApplicationState(string state, out ApplicationStateFilter filter)
+        {
+            switch (state)
+            {
+                case "all": filter = ApplicationStateFilter.All; return true;
+                case "waiting": filter = ApplicationStateFilter.Waiting; return true;
+                case "approved": filter = ApplicationStateFilter.Approved; return true;
+                case "rejected": filter = ApplicationStateFilter.Rejected; return true;
+                default: filter = ApplicationStateFilter.All; return false;
+            }
         }
 
         private static OperationOutcome Bad(string message)

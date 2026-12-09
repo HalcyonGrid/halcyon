@@ -120,6 +120,9 @@ namespace Halcyon.IntegrationTests
                 // Core upgrade 22 (brief 123 item C1 stage 3): the invitation codes, ids, the hash of a code, an operator's label and the names a code is bound to.
                 "core.signup_invites.id", "core.signup_invites.code_hash", "core.signup_invites.created_by", "core.signup_invites.label", "core.signup_invites.for_first", "core.signup_invites.for_last",
                 "core.signup_invite_uses.invite_id", "core.signup_invite_uses.user_id",
+                // Core upgrade 23 (brief 123 item C1 stage 4): the approval queue, an application's id, the hash of its code, the two names, the two skeleton keys, the note and who decided.
+                "core.signup_applications.id", "core.signup_applications.code_hash", "core.signup_applications.first_name", "core.signup_applications.last_name", "core.signup_applications.key_a", "core.signup_applications.key_b",
+                "core.signup_applications.note", "core.signup_applications.decided_by",
                 // Region upgrade 2 (brief 16): the extended environments, ids and a day cycle's name and LLSD.
                 "rdb.region_environment.region_id", "rdb.region_environment.day_asset_id", "rdb.region_environment.day_name", "rdb.region_environment.day_cycle",
                 "rdb.parcel_environment.parcel_id", "rdb.parcel_environment.region_id", "rdb.parcel_environment.day_asset_id", "rdb.parcel_environment.day_name", "rdb.parcel_environment.day_cycle",

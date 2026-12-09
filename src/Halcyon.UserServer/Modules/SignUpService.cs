@@ -53,9 +53,10 @@ namespace Halcyon.Grid.UserServer.Modules
         private readonly IThrottleCounters m_counters;
         private readonly LoginGate m_gate;
         private readonly SignUpInviteStore m_invites;
+        private readonly SignUpApplicationStore m_applications;
         private long m_lastCounterReport = Environment.TickCount64 - (long)CounterReportEvery.TotalMilliseconds;
 
-        public SignUpService(UserProfileManager users, SignUpModesSetting modes, SignUpSettings settings, IThrottleCounters counters, LoginGate gate, SignUpInviteStore invites = null)
+        public SignUpService(UserProfileManager users, SignUpModesSetting modes, SignUpSettings settings, IThrottleCounters counters, LoginGate gate, SignUpInviteStore invites = null, SignUpApplicationStore applications = null)
         {
             m_users = users ?? throw new ArgumentNullException(nameof(users));
             m_modes = modes ?? throw new ArgumentNullException(nameof(modes));
@@ -63,6 +64,7 @@ namespace Halcyon.Grid.UserServer.Modules
             m_counters = counters ?? throw new ArgumentNullException(nameof(counters));
             m_gate = gate ?? throw new ArgumentNullException(nameof(gate));
             m_invites = invites;
+            m_applications = applications;
         }
 
         /// <summary>The route <c>signup/create</c>: the call is synchronous, as the user server's handlers are; the counters are awaited here.</summary>
@@ -78,10 +80,13 @@ namespace Halcyon.Grid.UserServer.Modules
             if (!ReadFields(body, out string first, out string last, out string password, out string addressText, out string code))
                 return new AccountServiceAnswer(400, "bad_request", null);
 
-            // With open in force no one else's word is needed. Without it, a valid invitation code is the way in (ADR 0051 decision 4.1): with no code, or with no table of codes, the form is not an attempt. Approval
-            // is a mode of its own and has no path through this call yet.
-            bool open = m_modes.Current.Contains(SignUpModes.Open);
-            bool inviteMode = m_invites != null && m_modes.Current.Contains(SignUpModes.Invite);
+            // With open in force no one else's word is needed. Without it, a valid invitation code is the way in (ADR 0051 decision 4.1): with no code, or with no table of codes, the form is not an attempt. With
+            // approval alone the code must be an approved application's (decision 6.3): an operator said yes to that one name, and an ordinary invitation code says nothing of it. With invite as well, either works.
+            IReadOnlyList<string> modes = m_modes.Current;
+            bool open = modes.Contains(SignUpModes.Open);
+            bool approval = m_invites != null && m_applications != null && modes.Contains(SignUpModes.Approval);
+            bool ordinary = m_invites != null && modes.Contains(SignUpModes.Invite);
+            bool inviteMode = ordinary || approval;
             bool codeGiven = !String.IsNullOrWhiteSpace(code);
             if (!open && !(inviteMode && codeGiven))
                 return Decided("closed");
@@ -116,7 +121,7 @@ namespace Halcyon.Grid.UserServer.Modules
                 bool failed = false;
                 try
                 {
-                    invite = TakeTheUse(code, first, last);
+                    invite = TakeTheUse(code, first, last, !ordinary);
                 }
                 catch (Exception e) when (!(e is OutOfMemoryException))
                 {
@@ -138,9 +143,18 @@ namespace Halcyon.Grid.UserServer.Modules
             if (invite != null)
             {
                 if (made.Outcome == AccountCreationOutcome.Created)
+                {
                     RecordTheUse(invite.Value, made.Id.Guid);
+                    EndTheApplication(invite.Value);
+                }
+                else if ((made.Outcome == AccountCreationOutcome.NameInUse || made.Outcome == AccountCreationOutcome.NameUnavailable) && EndTheApplication(invite.Value))
+                {
+                    // The name was taken after an operator said yes to it: that yes is spent, and the code is not given back.
+                }
                 else
+                {
                     GiveTheUseBack(invite.Value);
+                }
             }
 
             switch (made.Outcome)
@@ -175,15 +189,40 @@ namespace Halcyon.Grid.UserServer.Modules
         /// Takes one use of the code, in one conditional statement of the store, or null for any code that cannot be used: one that cannot be a code, one nobody made, one used up, expired or revoked, and one for another name,
         /// all alike. The name is compared as an account would be stored (composed, a first name alone being the placeholder last name).
         /// </summary>
-        private Guid? TakeTheUse(string typed, string first, string last)
+        private Guid? TakeTheUse(string typed, string first, string last, bool applicationOnly)
         {
             if (!InviteCodes.TryNormalise(typed, out string normalised))
                 return null;
+
+            // With approval alone only an approved application's code is one (it has to be waiting no longer, and not to have lapsed: a read ignores a lapsed row).
+            if (applicationOnly)
+            {
+                ApplicationRow application = m_applications.FindByCodeHash(InviteCodes.Hash(normalised));
+                if (application == null || application.State != ApplicationState.Approved)
+                    return null;
+            }
 
             string forFirst = AccountRules.NormalizeName(first) ?? String.Empty;
             string typedLast = AccountRules.NormalizeName(last);
             string forLast = typedLast == null && !String.IsNullOrEmpty(last) ? String.Empty : AccountRules.StoredLastName(typedLast);
             return m_invites.TryUse(InviteCodes.Hash(normalised), forFirst, forLast);
+        }
+
+        /// <summary>Deletes the application whose code was used, if the code was one: an application is deleted when it is finished, or when its name is lost. True when there was one. Never throws: the account exists or is refused as it was.</summary>
+        private bool EndTheApplication(Guid invite)
+        {
+            if (m_applications == null)
+                return false;
+
+            try
+            {
+                return m_applications.Delete(invite);
+            }
+            catch (Exception e) when (!(e is OutOfMemoryException))
+            {
+                m_log.ErrorFormat("[SIGN-UP]: The application of code {0} could not be deleted ({1}); the sweep removes it when it lapses.", invite, e.GetType().Name);
+                return false;
+            }
         }
 
         private void RecordTheUse(Guid invite, Guid user)

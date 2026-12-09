@@ -2,12 +2,14 @@ using System;
 using System.Collections.Generic;
 using System.Collections.Specialized;
 using System.IO;
+using System.Linq;
 using System.Reflection;
 using System.Security.Cryptography;
 using System.Text;
 using System.Text.Json;
 using System.Threading;
 using Halcyon.Data.MySQL;
+using Halcyon.Framework.Communications.Services;
 using Halcyon.Framework.Servers.HttpServer;
 using log4net;
 
@@ -38,16 +40,18 @@ namespace Halcyon.Grid.UserServer.Modules
 
         private readonly byte[][] m_tokenDigests;
         private readonly SignUpModesSetting m_modes;
+        private readonly bool m_askNote;
         private readonly Dictionary<string, Func<JsonElement?, AccountServiceAnswer>> m_routes;
         private long m_refused;
         private long m_lastReport = Environment.TickCount64;
 
-        public AccountServiceRoutes(AccountServiceSettings settings, SignUpModesSetting modes, SignUpService signUp = null, AccountInviteService invites = null)
+        public AccountServiceRoutes(AccountServiceSettings settings, SignUpModesSetting modes, SignUpService signUp = null, AccountInviteService invites = null, SignUpApplicationService applications = null, bool askNote = true)
         {
             if (settings == null)
                 throw new ArgumentNullException(nameof(settings));
             m_modes = modes ?? throw new ArgumentNullException(nameof(modes));
             Enabled = settings.Enabled;
+            m_askNote = askNote;
 
             List<byte[]> digests = new List<byte[]>();
             if (settings.Enabled)
@@ -64,6 +68,11 @@ namespace Halcyon.Grid.UserServer.Modules
                 m_routes[Prefix + "signup/create"] = signUp.Create;
             if (invites != null)
                 m_routes[Prefix + "account/invites"] = invites.Handle;
+            if (applications != null)
+            {
+                m_routes[Prefix + "signup/apply"] = applications.Apply;
+                m_routes[Prefix + "signup/status"] = applications.Status;
+            }
         }
 
         /// <summary>True when there is a token, so the routes are served.</summary>
@@ -116,8 +125,13 @@ namespace Halcyon.Grid.UserServer.Modules
 
         private AccountServiceAnswer SignUpOptions(JsonElement? body)
         {
-            // The modes in force, in their own order. Closed is an answer, not a failure: an empty list.
-            return AccountServiceAnswer.Ok(new Dictionary<string, object> { ["modes"] = m_modes.Current });
+            // The modes in force, in their own order. Closed is an answer, not a failure: an empty list. With approval in force the page also needs to know whether to ask for a note (ADR 0051 decision 6.1);
+            // no other mode's answer carries the key, so what a page of the earlier stages reads has not changed.
+            IReadOnlyList<string> modes = m_modes.Current;
+            Dictionary<string, object> fields = new Dictionary<string, object> { ["modes"] = modes };
+            if (modes.Contains(SignUpModes.Approval))
+                fields["ask_note"] = m_askNote;
+            return AccountServiceAnswer.Ok(fields);
         }
 
         private sealed class Handler : BaseStreamHandler, IGuardedStreamHandler

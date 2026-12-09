@@ -88,6 +88,28 @@ namespace Halcyon.Framework.Communications.Services
             return new IssuedInvite(InviteIssueOutcome.Issued, id, code, now, expires, maxUses, label, forFirst, forLast);
         }
 
+        /// <summary>
+        /// Turns an approved application's code into an invitation for that one name (ADR 0051 decision 6.3): the invitation has the application's id (so that finishing the account finds the application), the hash of the
+        /// application's code (so that the applicant's code is the invitation: no code is made or told), one use, the name an account would be stored with, and <paramref name="lifetimeSeconds"/> from <paramref name="now"/>
+        /// to be used in. Nothing else makes an invitation row. The result has no code: the code is the applicant's.
+        /// </summary>
+        public static IssuedInvite IssueForApplication(SignUpInviteStore store, Guid createdBy, Guid applicationId, string codeHash, string first, string last, long now, long lifetimeSeconds)
+        {
+            if (store == null)
+                throw new ArgumentNullException(nameof(store));
+            if (String.IsNullOrEmpty(codeHash) || lifetimeSeconds < 1)
+                return Refused(InviteIssueOutcome.BadLifetime);
+            if (!BoundName(first, last == AccountRules.SingleNameLastName ? String.Empty : last, out string forFirst, out string forLast))
+                return Refused(InviteIssueOutcome.BadName);
+
+            long expires = now + lifetimeSeconds;
+            store.Make(new NewInvite(applicationId, codeHash, createdBy, now, expires, 1, ApplicationLabel, forFirst, forLast));
+            return new IssuedInvite(InviteIssueOutcome.Issued, applicationId, null, now, expires, 1, ApplicationLabel, forFirst, forLast);
+        }
+
+        /// <summary>The label an invitation made from an application has in an operator's list of codes.</summary>
+        public const string ApplicationLabel = "application";
+
         private static IssuedInvite Refused(InviteIssueOutcome outcome)
         {
             return new IssuedInvite(outcome, Guid.Empty, null, 0, 0, null, null);

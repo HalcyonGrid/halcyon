@@ -13,7 +13,7 @@ using log4net;
 namespace Halcyon.GridPages
 {
     /// <summary>What the account service says is open to sign up: the modes in force, from a fixed list of words. Empty means closed (or that the service could not be asked, which looks the same on purpose).</summary>
-    internal sealed record SignUpOptions(IReadOnlyList<string> Modes)
+    internal sealed record SignUpOptions(IReadOnlyList<string> Modes, bool AskNote = true)
     {
         public static readonly SignUpOptions Closed = new SignUpOptions(Array.Empty<string>());
     }
@@ -25,6 +25,18 @@ namespace Halcyon.GridPages
     internal sealed record SignUpCreateAnswer(string Outcome, string Name)
     {
         public static readonly SignUpCreateAnswer Unavailable = new SignUpCreateAnswer("unavailable", String.Empty);
+    }
+
+    /// <summary>What <c>signup/apply</c> answered: <c>applied</c> (with the application code and how many days it waits), <c>closed</c>, <c>busy</c>, <c>full</c>, <c>name_unavailable</c>, <c>bad_first_name</c>, <c>bad_last_name</c>, or <c>unavailable</c> for any failure to get an answer.</summary>
+    internal sealed record SignUpApplyAnswer(string Outcome, string Code, int Days)
+    {
+        public static readonly SignUpApplyAnswer Unavailable = new SignUpApplyAnswer("unavailable", String.Empty, 0);
+    }
+
+    /// <summary>What <c>signup/status</c> answered: <c>waiting</c>, <c>approved</c> (with the name the application was for), <c>not_approved</c>, <c>closed</c>, <c>busy</c>, or <c>unavailable</c>.</summary>
+    internal sealed record SignUpStatusAnswer(string Outcome, string First, string Last, string Name)
+    {
+        public static readonly SignUpStatusAnswer Unavailable = new SignUpStatusAnswer("unavailable", String.Empty, String.Empty, String.Empty);
     }
 
     /// <summary>
@@ -39,6 +51,8 @@ namespace Halcyon.GridPages
 
         public const string OptionsPath = "/account-service/v1/signup/options";
         public const string CreatePath = "/account-service/v1/signup/create";
+        public const string ApplyPath = "/account-service/v1/signup/apply";
+        public const string StatusPath = "/account-service/v1/signup/status";
         public const int MaximumAnswerBytes = 16 * 1024;
         public static readonly TimeSpan CallTimeout = TimeSpan.FromSeconds(3);
 
@@ -121,6 +135,53 @@ namespace Halcyon.GridPages
 
             Report(failure);
             return SignUpCreateAnswer.Unavailable;
+        }
+
+        /// <summary>
+        /// Asks the account service to store an application (<c>signup/apply</c>, ADR 0051 decision 6). The name and the note are the visitor's words and the address is the browser's; none is logged. Any way of getting no
+        /// usable answer is <see cref="SignUpApplyAnswer.Unavailable"/>. A <c>POST</c> that stored an application is never retried (the code in its answer is shown once and never kept).
+        /// </summary>
+        public async Task<SignUpApplyAnswer> ApplyAsync(string address, string first, string last, string note, CancellationToken cancel)
+        {
+            if (!Configured)
+                return SignUpApplyAnswer.Unavailable;
+
+            string json = JsonSerializer.Serialize(new Dictionary<string, string>
+            {
+                ["address"] = address ?? String.Empty,
+                ["first"] = first ?? String.Empty,
+                ["last"] = last ?? String.Empty,
+                ["note"] = note ?? String.Empty,
+            });
+            (byte[] body, string failure) = await CallAsync(ApplyPath, json, cancel).ConfigureAwait(false);
+            if (body != null)
+            {
+                if (TryParseApply(body, out SignUpApplyAnswer answer))
+                    return answer;
+                failure = "answer not understood";
+            }
+
+            Report(failure);
+            return SignUpApplyAnswer.Unavailable;
+        }
+
+        /// <summary>Asks after an application by its code, as the applicant typed it (<c>signup/status</c>). The code and the address are sent and never logged.</summary>
+        public async Task<SignUpStatusAnswer> StatusAsync(string address, string code, CancellationToken cancel)
+        {
+            if (!Configured)
+                return SignUpStatusAnswer.Unavailable;
+
+            string json = JsonSerializer.Serialize(new Dictionary<string, string> { ["address"] = address ?? String.Empty, ["code"] = code ?? String.Empty });
+            (byte[] body, string failure) = await CallAsync(StatusPath, json, cancel).ConfigureAwait(false);
+            if (body != null)
+            {
+                if (TryParseStatus(body, out SignUpStatusAnswer answer))
+                    return answer;
+                failure = "answer not understood";
+            }
+
+            Report(failure);
+            return SignUpStatusAnswer.Unavailable;
         }
 
         /// <summary>One call: the body of a <c>200</c> answer, or null and the class of what went wrong (never a value from the call).</summary>
@@ -215,6 +276,101 @@ namespace Halcyon.GridPages
             }
         }
 
+        private static readonly string[] ApplyOutcomes = { "applied", "closed", "busy", "full", "name_unavailable", "bad_first_name", "bad_last_name" };
+
+        private static readonly string[] StatusOutcomes = { "waiting", "approved", "not_approved", "closed", "busy" };
+
+        /// <summary>An application code: four groups of five letters and digits joined by dashes (the format of an invitation code).</summary>
+        private static bool LooksLikeCode(string text)
+        {
+            if (text == null || text.Length != 23)
+                return false;
+            for (int i = 0; i < text.Length; i++)
+            {
+                if (i % 6 == 5 ? text[i] != '-' : !((text[i] >= '0' && text[i] <= '9') || (text[i] >= 'A' && text[i] <= 'Z')))
+                    return false;
+            }
+            return true;
+        }
+
+        private static bool TryParseApply(byte[] body, out SignUpApplyAnswer answer)
+        {
+            answer = null;
+            try
+            {
+                using (JsonDocument document = JsonDocument.Parse(body, new JsonDocumentOptions { MaxDepth = 8 }))
+                {
+                    JsonElement root = document.RootElement;
+                    if (root.ValueKind != JsonValueKind.Object || !root.TryGetProperty("outcome", out JsonElement outcome) || outcome.ValueKind != JsonValueKind.String)
+                        return false;
+
+                    string word = outcome.GetString();
+                    if (Array.IndexOf(ApplyOutcomes, word) < 0)
+                        return false;
+
+                    string code = String.Empty;
+                    int days = 0;
+                    if (word == "applied")
+                    {
+                        if (!root.TryGetProperty("code", out JsonElement codeElement) || codeElement.ValueKind != JsonValueKind.String || !LooksLikeCode(codeElement.GetString())
+                            || !root.TryGetProperty("days", out JsonElement daysElement) || daysElement.ValueKind != JsonValueKind.Number || !daysElement.TryGetInt32(out days) || days < 1)
+                        {
+                            return false;
+                        }
+                        code = codeElement.GetString();
+                    }
+
+                    answer = new SignUpApplyAnswer(word, code, days);
+                    return true;
+                }
+            }
+            catch (JsonException)
+            {
+                return false;
+            }
+        }
+
+        private static bool TryParseStatus(byte[] body, out SignUpStatusAnswer answer)
+        {
+            answer = null;
+            try
+            {
+                using (JsonDocument document = JsonDocument.Parse(body, new JsonDocumentOptions { MaxDepth = 8 }))
+                {
+                    JsonElement root = document.RootElement;
+                    if (root.ValueKind != JsonValueKind.Object || !root.TryGetProperty("outcome", out JsonElement outcome) || outcome.ValueKind != JsonValueKind.String)
+                        return false;
+
+                    string word = outcome.GetString();
+                    if (Array.IndexOf(StatusOutcomes, word) < 0)
+                        return false;
+
+                    string first = String.Empty, last = String.Empty, name = String.Empty;
+                    if (word == "approved")
+                    {
+                        if (!TryText(root, "first", false, out first) || !TryText(root, "last", true, out last) || !TryText(root, "name", false, out name))
+                            return false;
+                    }
+
+                    answer = new SignUpStatusAnswer(word, first, last, name);
+                    return true;
+                }
+            }
+            catch (JsonException)
+            {
+                return false;
+            }
+        }
+
+        private static bool TryText(JsonElement root, string key, bool mayBeEmpty, out string text)
+        {
+            text = String.Empty;
+            if (!root.TryGetProperty(key, out JsonElement element) || element.ValueKind != JsonValueKind.String)
+                return false;
+            text = element.GetString() ?? String.Empty;
+            return mayBeEmpty || text.Length > 0;
+        }
+
         private static bool TryParse(byte[] body, out SignUpOptions options)
         {
             options = null;
@@ -238,7 +394,9 @@ namespace Halcyon.GridPages
                         if (word != null && Array.IndexOf(KnownModes, word) >= 0 && !words.Contains(word))
                             words.Add(word);
                     }
-                    options = new SignUpOptions(words);
+                    // The note is asked for unless the service says, in a boolean, that it is not: any other value is the default.
+                    bool askNote = !(root.TryGetProperty("ask_note", out JsonElement note) && note.ValueKind == JsonValueKind.False);
+                    options = new SignUpOptions(words, askNote);
                     return true;
                 }
             }

@@ -116,6 +116,10 @@ namespace Halcyon.Grid.UserServer
         private AccountInviteService m_accountInvites;
         private InviteSweeper m_inviteSweeper;
 
+        /// <summary>The approval queue (core upgrade 23): the applications and their account service calls (ADR 0051 decision 6).</summary>
+        private Halcyon.Data.MySQL.SignUpApplicationStore m_signUpApplications;
+        private SignUpApplicationService m_applicationService;
+
         /// <summary>[UserServer] message_server_cache_seconds: how long a copy keeps the list of messaging servers it read (0 to 60, default 5).</summary>
         private int m_messageServerCacheSeconds;
 
@@ -277,7 +281,7 @@ namespace Halcyon.Grid.UserServer
             };
             // The access routes (role templates, an account's scopes, who holds a scope) go where the accounts are, and the log-off of an account (this process knows where an account is).
             adminApiGroups.AddRange(Halcyon.AdminApi.Auth.AdminApiHosting.AccessGroups(accounts, Cfg.DatabaseConnect, m_userDataBaseService, (user, message) =>
-                m_loginService.LogOffAccount(m_userDataBaseService.GetUserProfile(new LibreMetaverse.UUID(user)), message)));
+                m_loginService.LogOffAccount(m_userDataBaseService.GetUserProfile(new LibreMetaverse.UUID(user)), message), m_signUpSettings?.ApplicationDays ?? 14));
             m_adminApi = Halcyon.AdminApi.AdminApiServer.FromConfig(adminApiConfig, adminApiGroups, () => !Health.IsShuttingDown, m_sharedStore);
             Halcyon.AdminApi.Auth.AdminApiHosting.Attach(m_adminApi, m_securityConfig, Cfg.DatabaseConnect);
             m_adminApi?.Start();
@@ -502,12 +506,16 @@ namespace Halcyon.Grid.UserServer
                 ? new Halcyon.AdminApi.Auth.TokenStoreThrottleCounters(new Halcyon.AdminApi.Tokens.RespTokenStore(m_sharedStore))
                 : new Halcyon.Security.MemoryThrottleCounters();
             m_signUpInvites = new Halcyon.Data.MySQL.SignUpInviteStore(Cfg.DatabaseConnect);
-            m_signUp = new SignUpService(m_userDataBaseService, m_signUpModes, m_signUpSettings, signUpCounters, Halcyon.Security.LoginGate.Shared, m_signUpInvites);
+            m_signUpApplications = new Halcyon.Data.MySQL.SignUpApplicationStore(Cfg.DatabaseConnect);
+            m_signUp = new SignUpService(m_userDataBaseService, m_signUpModes, m_signUpSettings, signUpCounters, Halcyon.Security.LoginGate.Shared, m_signUpInvites, m_signUpApplications);
+            m_applicationService = new SignUpApplicationService(m_userDataBaseService, m_signUpModes, m_signUpSettings, signUpCounters, m_signUpApplications, m_signUpInvites);
             m_accountInvites = new AccountInviteService(m_userDataBaseService, m_signUpInvites, m_signUpSettings);
-            m_inviteSweeper = new InviteSweeper(m_signUpInvites, m_signUpSettings.InviteHistoryDays);
+            m_inviteSweeper = new InviteSweeper(m_signUpInvites, m_signUpSettings.InviteHistoryDays, m_signUpApplications);
             m_inviteSweeper.Start();
             m_log.InfoFormat("[STARTUP]: Invitation codes: wrong codes limited to {0} an hour from one address; residents may hold {1} unused code(s) ({2}); ended codes are swept after {3} days, by every copy of this server",
                 m_signUpSettings.WrongCodesPerAddressPerHour, m_signUpSettings.ResidentInvites, m_signUpSettings.ResidentInvites == 0 ? "off: residents make none" : "accounts at least " + m_signUpSettings.ResidentInviteMinAccountDays + " days old", m_signUpSettings.InviteHistoryDays);
+            m_log.InfoFormat("[STARTUP]: Applications (approval mode): at most {0} wait at once, {1} from one address a day; one waits {2} days and an approved one may be finished for as long; the note is {3}; lapsed ones are swept by every copy of this server",
+                m_signUpSettings.ApplicationsPendingMax, m_signUpSettings.ApplicationsPerAddressPerDay, m_signUpSettings.ApplicationDays, m_signUpSettings.AskNote ? "asked for" : "not asked for");
             m_log.InfoFormat(m_sharedStore != null
                 ? "[STARTUP]: Sign-up throttles: counted in the shared store at {0} ({1} posts an hour and {2} accounts a day from one address, {3} accounts an hour on the grid)"
                 : "[STARTUP]: Sign-up throttles: counted in this process (no [SharedStore] is set; one copy of the user server only; {1} posts an hour and {2} accounts a day from one address, {3} accounts an hour on the grid)",
@@ -554,7 +562,7 @@ namespace Halcyon.Grid.UserServer
         protected virtual void RegisterHttpHandlers()
         {
             m_loginService.RegisterHandlers(m_httpServer);
-            new AccountServiceRoutes(m_accountServiceSettings, m_signUpModes, m_signUp, m_accountInvites).Register(m_httpServer);
+            new AccountServiceRoutes(m_accountServiceSettings, m_signUpModes, m_signUp, m_accountInvites, m_applicationService, m_signUpSettings.AskNote).Register(m_httpServer);
 
             m_userManager.RegisterHandlers(m_httpServer);
             m_friendsModule.RegisterHandlers(m_httpServer);

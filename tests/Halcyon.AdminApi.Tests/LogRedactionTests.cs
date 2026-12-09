@@ -75,6 +75,12 @@ namespace Halcyon.AdminApi.Tests
             ("the typed invite_code=7m3k9q2w4er5t6y8p1zx did not match", new[] { "7m3k9q2w4er5t6y8p1zx" }),
             ("made {\"id\":\"0a0a0a0a-1111-2222-3333-444444444444\",\"code\":\"7M3K9-Q2W4E-R5T6Y-8P1ZX\",\"maxUses\":1}", new[] { "7M3K9-Q2W4E-R5T6Y-8P1ZX" }),
             ("exception while using ZZZZZ-11111-aaaaa-99999 for the account", new[] { "ZZZZZ-11111-aaaaa-99999" }),
+            // The approval queue (brief 123 item C1 stage 4): an application code has the shape of an invitation code; it is in the status call's body, the apply answer and the form of the status page.
+            ("POST /account-service/v1/signup/status body {\"address\":\"203.0.113.7\",\"code\":\"7M3K9-Q2W4E-R5T6Y-8P1ZX\"} 200", new[] { "7M3K9-Q2W4E-R5T6Y-8P1ZX" }),
+            ("applied {\"outcome\":\"applied\",\"code\":\"7M3K9-Q2W4E-R5T6Y-8P1ZX\",\"days\":14}", new[] { "7M3K9-Q2W4E-R5T6Y-8P1ZX" }),
+            ("application code: 7M3K9-Q2W4E-R5T6Y-8P1ZX was not found", new[] { "7M3K9-Q2W4E-R5T6Y-8P1ZX" }),
+            ("the typed application_code=7m3k9q2w4er5t6y8p1zx did not match", new[] { "7m3k9q2w4er5t6y8p1zx" }),
+            ("application code=typed-marker-xyz was not found", new[] { "typed-marker-xyz" }),
             ("standard base64 secret c3VwZXJzZWNyZXQr/dmFsdWUvd2l0aC9zbGFzaGVz+K2FuZCtwbHVzZXMrYWJjZGVmZ2g= end", new[] { "c3VwZXJzZWNyZXQr/dmFsdWUvd2l0aC9zbGFzaGVz+K2FuZCtwbHVzZXMrYWJjZGVmZ2g=" }),
         };
 

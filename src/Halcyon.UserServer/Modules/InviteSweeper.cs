@@ -21,13 +21,15 @@ namespace Halcyon.Grid.UserServer.Modules
         public static readonly TimeSpan Every = TimeSpan.FromHours(1);
 
         private readonly SignUpInviteStore m_invites;
+        private readonly SignUpApplicationStore m_applications;
         private readonly int m_historyDays;
         private Timer m_timer;
 
-        public InviteSweeper(SignUpInviteStore invites, int historyDays)
+        public InviteSweeper(SignUpInviteStore invites, int historyDays, SignUpApplicationStore applications = null)
         {
             m_invites = invites ?? throw new ArgumentNullException(nameof(invites));
             m_historyDays = historyDays;
+            m_applications = applications;
         }
 
         /// <summary>Starts the hourly pass; the first is a few minutes after the start, at a time that differs between copies so that they do not all begin together.</summary>
@@ -37,8 +39,34 @@ namespace Halcyon.Grid.UserServer.Modules
             m_timer = new Timer(_ => RunOnce(), null, first, Every);
         }
 
-        /// <summary>One pass. Never throws: a database that is away is a warning, and the next hour's pass tries again.</summary>
+        /// <summary>
+        /// One pass over the codes and then over the applications that lapsed (a rejected one lapses seven days after its rejection, ADR 0051 decision 16; a read ignores a lapsed row before this runs, so the sweep is tidiness).
+        /// Never throws: a database that is away is a warning, and the next hour's pass tries again.
+        /// </summary>
         public void RunOnce()
+        {
+            SweepCodes();
+            SweepApplications();
+        }
+
+        private void SweepApplications()
+        {
+            if (m_applications == null)
+                return;
+
+            try
+            {
+                int swept = m_applications.Sweep(PassLimit);
+                if (swept > 0)
+                    m_log.InfoFormat("[SIGN-UP]: Swept {0} application(s) that lapsed.", swept);
+            }
+            catch (Exception e) when (!(e is OutOfMemoryException))
+            {
+                m_log.WarnFormat("[SIGN-UP]: The sweep of lapsed applications failed ({0}); it tries again in an hour.", e.GetType().Name);
+            }
+        }
+
+        private void SweepCodes()
         {
             try
             {

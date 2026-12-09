@@ -79,7 +79,7 @@ ever written to the log, and a refusal is the same whichever of the two was clos
 paths needs `Authorization: Bearer`, and every other request gets the one `401`. Three kinds of service need an exception, and only these three:
 
 - a **public page** that a viewer's embedded browser fetches with no token (the grid pages' splash, terms of service, about, help and status);
-- a **public form** that a stranger's browser posts to with no token (the grid pages' sign-up page, `/signup`);
+- a **public form** that a stranger's browser posts to with no token (the grid pages' sign-up page, `/signup`, and the status page of the approval queue, `/signup/status`);
 - a route that **authenticates itself** because its caller cannot send a header: the region's offline module appends `/SaveMessage/` to the
   configured `OfflineMessageURL` and sends nothing else, so a service that is that URL carries a shared secret in the path and checks it itself.
 

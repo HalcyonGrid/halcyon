@@ -71,6 +71,34 @@ namespace Halcyon.UserServer.Tests
             Assert.That((settings.WrongCodesPerAddressPerHour, settings.ResidentInvites, settings.ResidentInviteMinAccountDays, settings.InviteHistoryDays), Is.EqualTo((3, 5, 0, 365)));
         }
 
+        [Test]
+        public void TheApprovalSettingsHaveTheDefaultsOfTheDecision()
+        {
+            SignUpSettings settings = SignUpSettings.From(new ConfigSource());
+
+            Assert.That((settings.ApplicationDays, settings.ApplicationsPendingMax, settings.ApplicationsPerAddressPerDay, settings.AskNote), Is.EqualTo((14, 500, 3, true)));
+        }
+
+        [Test]
+        public void TheApprovalSettingsAreSettings()
+        {
+            SignUpSettings settings = SignUpSettings.From(Toml("[SignUp]\napplication_days = 30\napplications_pending_max = 50\napplications_per_address_day = 1\nask_note = false\n"));
+
+            Assert.That((settings.ApplicationDays, settings.ApplicationsPendingMax, settings.ApplicationsPerAddressPerDay, settings.AskNote), Is.EqualTo((30, 50, 1, false)));
+        }
+
+        [TestCase("application_days = 0")]
+        [TestCase("application_days = 3651")]
+        [TestCase("applications_pending_max = 0")]
+        [TestCase("applications_pending_max = 1000001")]
+        [TestCase("applications_per_address_day = 0")]
+        public void AnApprovalSettingOutOfRangeStopsTheStartAndNamesTheKey(string line)
+        {
+            InvalidOperationException e = Assert.Throws<InvalidOperationException>(() => SignUpSettings.From(Toml("[SignUp]\n" + line + "\n")));
+
+            Assert.That(e.Message, Does.Contain("[SignUp] " + line.Substring(0, line.IndexOf(' '))));
+        }
+
         [TestCase("wrong_codes_per_address_hour = 0")]
         [TestCase("wrong_codes_per_address_hour = 1000001")]
         [TestCase("resident_invites = -1")]

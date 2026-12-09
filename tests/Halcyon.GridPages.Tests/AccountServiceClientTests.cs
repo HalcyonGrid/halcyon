@@ -141,5 +141,130 @@ namespace Halcyon.GridPages.Tests
                 Assert.That(all, Does.Not.Contain("reply-body-marker"));
             }
         }
+
+        // The approval queue (ADR 0051 decision 6, brief 123 item C1 stage 4)
+
+        [Test]
+        public async Task OptionsSayWhetherANoteIsAskedForAndAskIfTheServiceSaysNothing()
+        {
+            m_service.Reply = "{\"outcome\":\"ok\",\"modes\":[\"approval\"],\"ask_note\":false}";
+            Assert.That((await Client().GetSignUpOptionsAsync("203.0.113.7", CancellationToken.None)).AskNote, Is.False);
+
+            m_service.Reply = "{\"outcome\":\"ok\",\"modes\":[\"approval\"]}";
+            Assert.That((await Client().GetSignUpOptionsAsync("203.0.113.7", CancellationToken.None)).AskNote, Is.True);
+
+            m_service.Reply = "{\"outcome\":\"ok\",\"modes\":[\"approval\"],\"ask_note\":\"no\"}";
+            Assert.That((await Client().GetSignUpOptionsAsync("203.0.113.7", CancellationToken.None)).AskNote, Is.True, "anything but a false is the default");
+        }
+
+        [Test]
+        public async Task ApplyIsAPostToSignupApplyWithTheNameTheNoteAndTheAddressAndReadsTheCodeAndTheDays()
+        {
+            m_service.ApplyReply = "{\"outcome\":\"applied\",\"code\":\"ABCDE-FGHJK-MNPQR-STVWX\",\"days\":21}";
+
+            SignUpApplyAnswer answer = await Client().ApplyAsync("203.0.113.7", "Alice", "Jones", "A note.", CancellationToken.None);
+
+            Assert.That((answer.Outcome, answer.Code, answer.Days), Is.EqualTo(("applied", "ABCDE-FGHJK-MNPQR-STVWX", 21)));
+            AccountServiceCall call = m_service.ApplyCalls.Single();
+            Assert.That(call.Path, Is.EqualTo("/account-service/v1/signup/apply"));
+            Assert.That(call.Authorization, Is.EqualTo("Bearer " + FakeAccountService.Token));
+            JsonElement body = JsonDocument.Parse(call.Body).RootElement;
+            Assert.That((body.GetProperty("first").GetString(), body.GetProperty("last").GetString(), body.GetProperty("note").GetString(), body.GetProperty("address").GetString()), Is.EqualTo(("Alice", "Jones", "A note.", "203.0.113.7")));
+        }
+
+        [TestCase("closed")]
+        [TestCase("busy")]
+        [TestCase("full")]
+        [TestCase("name_unavailable")]
+        [TestCase("bad_first_name")]
+        [TestCase("bad_last_name")]
+        public async Task ApplyKnowsTheRefusalsOfTheContract(string outcome)
+        {
+            m_service.ApplyReply = "{\"outcome\":\"" + outcome + "\"}";
+
+            Assert.That((await Client().ApplyAsync("203.0.113.7", "Alice", "Jones", "", CancellationToken.None)).Outcome, Is.EqualTo(outcome));
+        }
+
+        [TestCase("{\"outcome\":\"applied\"}", 200)]
+        [TestCase("{\"outcome\":\"applied\",\"code\":5,\"days\":14}", 200)]
+        [TestCase("{\"outcome\":\"applied\",\"code\":\"not a code\",\"days\":14}", 200)]
+        [TestCase("{\"outcome\":\"applied\",\"code\":\"ABCDE-FGHJK-MNPQR-STVWX\",\"days\":-1}", 200)]
+        [TestCase("{\"outcome\":\"something_new\"}", 200)]
+        [TestCase("{\"outcome\":\"error\"}", 500)]
+        [TestCase("garbage", 200)]
+        [TestCase("", 404)]
+        public async Task ApplyAnythingElseIsNoAnswer(string reply, int status)
+        {
+            m_service.ApplyReply = reply;
+            m_service.ApplyStatus = status;
+
+            Assert.That((await Client().ApplyAsync("203.0.113.7", "Alice", "Jones", "", CancellationToken.None)).Outcome, Is.EqualTo("unavailable"));
+        }
+
+        [Test]
+        public async Task StatusIsAPostToSignupStatusWithTheCodeAsTypedAndTheAddress()
+        {
+            m_service.StatusReply = "{\"outcome\":\"approved\",\"first\":\"Alice\",\"last\":\"Jones\",\"name\":\"Alice Jones\"}";
+
+            SignUpStatusAnswer answer = await Client().StatusAsync("203.0.113.7", "abcde fghjk", CancellationToken.None);
+
+            Assert.That((answer.Outcome, answer.First, answer.Last, answer.Name), Is.EqualTo(("approved", "Alice", "Jones", "Alice Jones")));
+            AccountServiceCall call = m_service.StatusCalls.Single();
+            Assert.That(call.Path, Is.EqualTo("/account-service/v1/signup/status"));
+            JsonElement body = JsonDocument.Parse(call.Body).RootElement;
+            Assert.That((body.GetProperty("code").GetString(), body.GetProperty("address").GetString()), Is.EqualTo(("abcde fghjk", "203.0.113.7")));
+        }
+
+        [TestCase("waiting")]
+        [TestCase("not_approved")]
+        [TestCase("busy")]
+        [TestCase("closed")]
+        public async Task StatusKnowsTheOtherWordsOfTheContract(string outcome)
+        {
+            m_service.StatusReply = "{\"outcome\":\"" + outcome + "\"}";
+
+            Assert.That((await Client().StatusAsync("203.0.113.7", "x", CancellationToken.None)).Outcome, Is.EqualTo(outcome));
+        }
+
+        [TestCase("{\"outcome\":\"approved\"}", 200)]
+        [TestCase("{\"outcome\":\"approved\",\"first\":\"Alice\",\"last\":5,\"name\":\"Alice\"}", 200)]
+        [TestCase("{\"outcome\":\"something_new\"}", 200)]
+        [TestCase("{\"outcome\":\"error\"}", 500)]
+        [TestCase("garbage", 200)]
+        public async Task StatusAnythingElseIsNoAnswer(string reply, int status)
+        {
+            m_service.StatusReply = reply;
+            m_service.StatusStatus = status;
+
+            Assert.That((await Client().StatusAsync("203.0.113.7", "x", CancellationToken.None)).Outcome, Is.EqualTo("unavailable"));
+        }
+
+        [Test]
+        public async Task NeitherTheCodeNorTheNoteNorTheNameIsLoggedWhateverGoesWrongWithTheNewCalls()
+        {
+            using (Halcyon.ServiceHost.Tests.Contract.LogCapture log = new Halcyon.ServiceHost.Tests.Contract.LogCapture())
+            {
+                m_service.ApplyStatus = 500;
+                m_service.StatusStatus = 500;
+                m_service.ApplyReply = m_service.StatusReply = "{\"outcome\":\"error\",\"detail\":\"reply-body-marker\"}";
+                await Client().ApplyAsync("203.0.113.7", "Typedfirst", "Typedlast", "typed-note-marker", CancellationToken.None);
+                await Client().StatusAsync("203.0.113.7", "TYPED-CODE-MARKER", CancellationToken.None);
+                await Client("http://127.0.0.1:" + Halcyon.IntegrationTests.ChildProcess.FreeTcpPort()).ApplyAsync("203.0.113.7", "Typedfirst", "Typedlast", "typed-note-marker", CancellationToken.None);
+
+                string all = log.Text();
+                foreach (string never in new[] { FakeAccountService.Token, "reply-body-marker", "Typedfirst", "Typedlast", "typed-note-marker", "TYPED-CODE-MARKER" })
+                    Assert.That(all, Does.Not.Contain(never));
+            }
+        }
+
+        [Test]
+        public async Task WithNoTokenTheNewCallsMakeNoCall()
+        {
+            AccountServiceClient unconfigured = new AccountServiceClient(m_service.BaseUrl, String.Empty);
+
+            Assert.That((await unconfigured.ApplyAsync("203.0.113.7", "Alice", "Jones", "", CancellationToken.None)).Outcome, Is.EqualTo("unavailable"));
+            Assert.That((await unconfigured.StatusAsync("203.0.113.7", "x", CancellationToken.None)).Outcome, Is.EqualTo("unavailable"));
+            Assert.That(m_service.Calls, Is.Empty);
+        }
     }
 }

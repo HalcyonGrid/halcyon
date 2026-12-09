@@ -120,8 +120,9 @@ namespace Halcyon.AdminApi.Auth
         /// (<see cref="GrantsFrom(string)"/> says so at start-up).
         /// </summary>
         /// <param name="users">The process's user data layer: when given, the account routes (<see cref="AccountRoutes"/>: create, read, search, password, block, unblock, delete) are served in the <c>users</c> group beside the access routes, which share its path segment.</param>
+        /// <param name="applicationDays">How long an approved application may be finished (<c>[SignUp] application_days</c>): the lifetime of the invitation that approving makes.</param>
         /// <param name="logoff">When given, <c>POST /v1/users/{id}/logoff</c> (<c>sessions:write</c>, <see cref="Grid.LogoffRoutes"/>) is served in the <c>users</c> group too: the user server knows where an account is.</param>
-        public static IEnumerable<AdminApiRouteGroup> AccessGroups(AdminAccounts accounts, string coreConnection, UserProfileManager users = null, Func<Guid, string, Grid.LogoffResult> logoff = null)
+        public static IEnumerable<AdminApiRouteGroup> AccessGroups(AdminAccounts accounts, string coreConnection, UserProfileManager users = null, Func<Guid, string, Grid.LogoffResult> logoff = null, int applicationDays = 14)
         {
             if (accounts == null || String.IsNullOrWhiteSpace(coreConnection))
                 return Array.Empty<AdminApiRouteGroup>();
@@ -143,7 +144,7 @@ namespace Halcyon.AdminApi.Auth
             {
                 groups.Add(Names.NameRoutes.Group(nameStore, guard));
                 // The invitation codes of sign-up (ADR 0051 decisions 5 and 14): served where the accounts are.
-                groups.Add(SignUp.SignUpRoutes.Group(new SignUpInviteStore(coreConnection)));
+                groups.Add(SignUp.SignUpRoutes.Group(new SignUpInviteStore(coreConnection), new SignUpApplicationStore(coreConnection), applicationDays));
             }
 
             // The estates (ADR 0037, brief 43 stage 3): where the accounts are, because an owner or a manager must be one.

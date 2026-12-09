@@ -80,6 +80,40 @@ namespace Halcyon.Framework.Communications.Services
         public static readonly Counter<long> SignUps = Meter.CreateCounter<long>(
             "halcyon.signup.attempts", "{attempt}", "Sign-up attempts, by outcome");
 
+        /// <summary>
+        /// The outcomes of <c>signup/apply</c> and <c>signup/status</c>, a fixed list (ADR 0051 decision 18): <c>applied</c>, <c>closed</c> (approval is not a mode in force), <c>busy</c> (a throttle or counters that could not answer),
+        /// <c>full</c> (the queue is at its cap), <c>name_unavailable</c>, <c>bad_name</c>, <c>bad_request</c>, <c>error</c>, and for a status call <c>waiting</c>, <c>approved</c> and <c>not_approved</c> (a rejected, a lapsed and an
+        /// unknown code alike).
+        /// </summary>
+        public static readonly string[] ApplicationOutcomes = { "applied", "closed", "busy", "full", "name_unavailable", "bad_name", "bad_request", "error", "waiting", "approved", "not_approved" };
+
+        private static readonly TagList[] ApplicationTags = Array.ConvertAll(ApplicationOutcomes, outcome => new TagList { { "halcyon.outcome", outcome } });
+
+        private static int s_complainedApplications;
+
+        public static readonly Counter<long> Applications = Meter.CreateCounter<long>(
+            "halcyon.signup.applications", "{call}", "Calls of the approval queue (signup/apply and signup/status), by outcome");
+
+        /// <summary>
+        /// Counts one call of the approval queue under an outcome of <see cref="ApplicationOutcomes"/>; a word that is not on the list is counted as <c>error</c>, so no name, note, code or address can become an attribute.
+        /// Never throws (see <see cref="Record"/>).
+        /// </summary>
+        public static void RecordApplication(string outcome)
+        {
+            try
+            {
+                int index = Array.IndexOf(ApplicationOutcomes, outcome);
+                if (index < 0)
+                    index = Array.IndexOf(ApplicationOutcomes, "error");
+                Applications.Add(1, ApplicationTags[index]);
+            }
+            catch (Exception e)
+            {
+                if (System.Threading.Interlocked.Exchange(ref s_complainedApplications, 1) == 0)
+                    m_log.DebugFormat("[METRICS]: Counting an application call failed ({0}).", e.GetType().Name);
+            }
+        }
+
         public static readonly Counter<long> Logouts = Meter.CreateCounter<long>(
             "halcyon.logouts", "{logout}", "Agents logged off");
 

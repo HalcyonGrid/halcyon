@@ -128,6 +128,8 @@ namespace Halcyon.AdminApi.Auth
         public const string InviteNotFound = "invite_not_found";
         public const string InviteEnded = "invite_ended";
         public const string InviteUsable = "invite_usable";
+        public const string ApplicationNotFound = "application_not_found";
+        public const string ApplicationDecided = "application_decided";
 
         // Region definition routes (handoff brief 11 stage 2). name_taken is shared with the account routes.
         public const string RegionNotFound = "region_not_found";

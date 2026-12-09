@@ -1124,6 +1124,43 @@ namespace Halcyon.Admin
                 Summary = "Deletes every chosen code that can no longer be used, with its record of uses, and prints how many of each. Codes that can still be used are never cleared. A state is required.",
                 Params = FilterParams(),
             },
+
+            // The approval queue (ADR 0051 decisions 6 and 14, brief 123 item C1 stage 4).
+            new CommandSpec
+            {
+                Group = "sign-up", Verb = "applications", Method = "GET", Route = "/v1/sign-up/applications", Needs = "signup:read",
+                View = ViewSpec.Rows("applications", "id", "firstName", "lastName", "state", "applied", "expires", "note"),
+                Summary = "Lists the applications that have not lapsed, oldest first: the name, the state (waiting, approved, rejected), the times and the note the applicant wrote (cleaned of control characters, as it is a stranger's text). Never a code.",
+                Params = new[]
+                {
+                    new ParamSpec { Name = "state", In = ParamIn.Query, Type = ParamType.String, Arg = "STATE", Help = "waiting, approved, rejected or all (default all)." },
+                    Query("cursor", ParamType.String, "Where the last page ended (its More line gives it)."),
+                    Limit(),
+                },
+                Examples = new[] { "halcyon-admin sign-up applications --state waiting" },
+            },
+            new CommandSpec
+            {
+                Group = "sign-up", Verb = "application", Method = "GET", Route = "/v1/sign-up/applications/{id}", Needs = "signup:read",
+                View = ViewSpec.Record("id", "firstName", "lastName", "state", "applied", "expires", "decided", "decidedBy", "note"),
+                Summary = "Shows one application by its id (applications lists them), with the whole note.",
+                Params = new[] { new ParamSpec { Name = "id", In = ParamIn.Path, Type = ParamType.Guid, Required = true, Arg = "APPLICATION_ID", Help = "The application's id." } },
+            },
+            new CommandSpec
+            {
+                Group = "sign-up", Verb = "approve", Method = "POST", Route = "/v1/sign-up/applications/{id}:approve", Needs = "signup:write",
+                View = ViewSpec.Record("id", "state"),
+                Summary = "Approves an application: the code its applicant holds becomes an invitation for that one name, and the applicant may come back to the status page and set a password. Safe to do twice.",
+                Params = new[] { new ParamSpec { Name = "id", In = ParamIn.Path, Type = ParamType.Guid, Required = true, Arg = "APPLICATION_ID", Help = "The application's id." } },
+                Examples = new[] { "halcyon-admin sign-up approve 123e4567-e89b-12d3-a456-426614174000" },
+            },
+            new CommandSpec
+            {
+                Group = "sign-up", Verb = "reject", Method = "POST", Route = "/v1/sign-up/applications/{id}:reject", Needs = "signup:write", Destructive = true,
+                View = ViewSpec.Record("id", "state"),
+                Summary = "Rejects an application. It is kept seven days, its name held, and then removed. Safe to do twice.",
+                Params = new[] { new ParamSpec { Name = "id", In = ParamIn.Path, Type = ParamType.Guid, Required = true, Arg = "APPLICATION_ID", Help = "The application's id." } },
+            },
         };
 
         private static ParamSpec[] FilterParams() => new[]
@@ -1152,7 +1189,7 @@ namespace Halcyon.Admin
             ("archive", "Archives in a region process's content folder: list, scan, load, save (a file name, never a path)"),
             ("terrain", "A running region's terrain: fill, elevate, lower, multiply, flip, rescale, bake, revert, load, save (a region process)"),
             ("estate", "Estates: list, show, put a region in an estate, set the owner and the managers (the user server)"),
-            ("sign-up", "Sign-up invitation codes: make, list, revoke, retire and clear (the user server)"),
+            ("sign-up", "Sign-up invitation codes (make, list, revoke, retire, clear) and the approval queue (applications, application, approve, reject) (the user server)"),
             ("names", "Look-alike names: the reserved name patterns, the report of names that conflict, the backfill of their skeletons, the display names that look like a name (the user server)"),
             ("grid", "The grid's settings, shared by every copy: login level and message, default regions and logins (user server), registration (grid server)"),
             ("job", "Jobs: what long operations run as: list, show, cancel"),
