@@ -303,4 +303,65 @@ namespace Halcyon.Data.MySQL
             _ = m_setting.Value;
         }
     }
+
+    /// <summary>
+    /// The version of the terms in force (ADR 0051 decision 8.1, brief 123 item C2): the row <c>terms_version</c> of <c>gridsettings</c> (set by <c>PUT /v1/grid/terms</c>), or the configuration (<c>[Terms] version</c>)
+    /// while there is no row. A row someone wrote by hand that is not a version is ignored (the configured one applies: an unreadable label is no label), with a warning repeated every minute that never quotes it.
+    /// While MySQL cannot answer the last value read stays in force, so the terms are not forgotten while the database is away (<see cref="SharedGridSetting"/>). Null when there is no version at all.
+    /// </summary>
+    public sealed class TermsVersionSetting
+    {
+        private static readonly ILog m_log = LogManager.GetLogger(MethodBase.GetCurrentMethod().DeclaringType);
+
+        private static readonly TimeSpan WarnEvery = TimeSpan.FromMinutes(1);
+
+        private readonly SharedGridSetting m_setting;
+        private readonly string m_configured;
+        private readonly TimeProvider m_time;
+        private long m_warnedAt;
+        private bool m_warned;
+
+        public TermsVersionSetting(MySQLGridSettings store, string configured, TimeSpan cacheFor, TimeProvider time = null)
+        {
+            m_time = time ?? TimeProvider.System;
+            m_setting = new SharedGridSetting(store, GridSettingNames.TermsVersion, cacheFor, m_time);
+            m_configured = Halcyon.Framework.Communications.Services.TermsRules.IsValidVersion(configured) ? configured : null;
+        }
+
+        /// <summary>The version in force now: the row's, or the configured one while there is no (usable) row; null when there is none.</summary>
+        public string Current
+        {
+            get
+            {
+                string value = m_setting.Value;
+                if (value == null)
+                    return m_configured;
+                if (Halcyon.Framework.Communications.Services.TermsRules.IsValidVersion(value))
+                    return value;
+
+                long now = m_time.GetTimestamp();
+                if (!m_warned || m_time.GetElapsedTime(m_warnedAt, now) >= WarnEvery)
+                {
+                    m_warned = true;
+                    m_warnedAt = now;
+                    m_log.WarnFormat("[GRID SETTINGS]: The row {0} of gridsettings is not a terms version, so the configured version applies. Set it with PUT /v1/grid/terms.", GridSettingNames.TermsVersion);
+                }
+                return m_configured;
+            }
+        }
+
+        /// <summary>Sets the version for every copy. Nothing is stored for text that is not a version.</summary>
+        /// <exception cref="ArgumentException">The text is not a version (<see cref="Halcyon.Framework.Communications.Services.TermsRules.VersionProblem"/>); the message quotes none of it.</exception>
+        public void Set(string version)
+        {
+            string problem = Halcyon.Framework.Communications.Services.TermsRules.VersionProblem(version);
+            if (problem != null)
+                throw new ArgumentException(problem, nameof(version));
+
+            m_setting.Set(version);
+
+            // Read it back at once, so that this copy's cache holds the new value and, should MySQL go away, the terms in force stay.
+            _ = m_setting.Value;
+        }
+    }
 }

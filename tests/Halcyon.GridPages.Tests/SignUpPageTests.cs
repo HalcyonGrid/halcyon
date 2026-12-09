@@ -457,6 +457,112 @@ namespace Halcyon.GridPages.Tests
             Assert.That(html, Does.Contain("<button type=\"submit\">"));
         }
 
+        // The terms box (ADR 0051 decision 8.3, brief 123 item C2)
+
+        private const string TermsOptions = "{\"outcome\":\"ok\",\"modes\":[\"open\"],\"terms\":true}";
+        private const string TermsSentence = "To make an account you need to agree to the terms.";
+
+        [Test]
+        public async Task WhenSignUpAsksForTheTermsTheFormHasABoxWithALinkToThePageAndNothingElseChanges()
+        {
+            m_service.Reply = TermsOptions;
+            Start();
+
+            (_, _, string html) = await OpenTheForm();
+
+            Assert.That(InputNames(html), Is.EquivalentTo(CollectedFields.Concat(new[] { "agree_to_terms" })));
+            Assert.That(Regex.IsMatch(html, "<input [^>]*name=\"agree_to_terms\"[^>]*type=\"checkbox\"|<input [^>]*type=\"checkbox\"[^>]*name=\"agree_to_terms\""), Is.True);
+            Assert.That(Regex.IsMatch(html, "<input [^>]*name=\"agree_to_terms\"[^>]*checked"), Is.False, "never ticked for the visitor: the tick is the agreement");
+            Assert.That(html, Does.Contain("<label for=\"agree_to_terms\">"));
+            Assert.That(html, Does.Contain("<a href=\"terms\">"), "a link to the terms page, which sits beside /signup");
+            Assert.That(html, Does.Not.Contain("<script").IgnoreCase);
+        }
+
+        [TestCase("{\"outcome\":\"ok\",\"modes\":[\"open\"]}")]
+        [TestCase("{\"outcome\":\"ok\",\"modes\":[\"open\"],\"terms\":false}")]
+        [TestCase("{\"outcome\":\"ok\",\"modes\":[\"open\"],\"terms\":\"yes\"}")]
+        public async Task WithNoTermsKeyOrANonTrueOneTheFormHasNoBox(string reply)
+        {
+            m_service.Reply = reply;
+            Start();
+
+            (_, _, string html) = await OpenTheForm();
+
+            Assert.That(InputNames(html), Is.EquivalentTo(CollectedFields));
+            Assert.That(html, Does.Not.Contain("agree_to_terms"));
+        }
+
+        [Test]
+        public async Task ATickedBoxIsForwardedAsTrueAndAnUntickedOneIsNotForwardedAtAll()
+        {
+            m_service.Reply = TermsOptions;
+            m_service.CreateReply = "{\"outcome\":\"created\",\"first\":\"Alice\",\"last\":\"Jones\",\"name\":\"Alice Jones\"}";
+            Start();
+
+            (HttpResponseMessage ticked, _) = await SubmitSignUp(extra: "&agree_to_terms=1");
+            ticked.Dispose();
+            (HttpResponseMessage unticked, _) = await SubmitSignUp(extra: "");
+            unticked.Dispose();
+
+            System.Text.Json.JsonElement first = System.Text.Json.JsonDocument.Parse(m_service.CreateCalls[0].Body).RootElement;
+            System.Text.Json.JsonElement second = System.Text.Json.JsonDocument.Parse(m_service.CreateCalls[1].Body).RootElement;
+            Assert.That(first.GetProperty("agree_to_terms").ValueKind, Is.EqualTo(System.Text.Json.JsonValueKind.True));
+            Assert.That(second.TryGetProperty("agree_to_terms", out _), Is.False, "the account service decides what a missing box means");
+        }
+
+        [TestCase("on")]
+        [TestCase("true")]
+        [TestCase("")]
+        [TestCase("0")]
+        public async Task OnlyTheBoxTheFormMakesIsAnAgreementSoAnyOtherValueIsNotOne(string value)
+        {
+            m_service.Reply = TermsOptions;
+            m_service.CreateReply = "{\"outcome\":\"terms_required\"}";
+            Start();
+
+            (HttpResponseMessage answer, string html) = await SubmitSignUp(extra: "&agree_to_terms=" + value);
+
+            using (answer)
+            {
+                Assert.That(html, Does.Contain(TermsSentence));
+                Assert.That(System.Text.Json.JsonDocument.Parse(m_service.CreateCalls.Single().Body).RootElement.TryGetProperty("agree_to_terms", out _), Is.False);
+            }
+        }
+
+        [Test]
+        public async Task TermsRequiredShowsTheFormAgainWithOneSentenceAndFillsNothingIn()
+        {
+            m_service.Reply = TermsOptions;
+            m_service.CreateReply = "{\"outcome\":\"terms_required\"}";
+            Start();
+
+            (HttpResponseMessage answer, string html) = await SubmitSignUp(first: "Alice", password: "typed-password-1");
+
+            using (answer)
+            {
+                Assert.That((int)answer.StatusCode, Is.EqualTo(200));
+                Assert.That(html, Does.Contain(TermsSentence));
+                Assert.That(InputNames(html), Is.EquivalentTo(CollectedFields.Concat(new[] { "agree_to_terms" })), "the form again, to try once more");
+                Assert.That(html, Does.Not.Contain("typed-password-1"));
+                Assert.That(html, Does.Not.Contain("value=\"Alice\""));
+            }
+        }
+
+        [Test]
+        public async Task TheBoxSentOnceIsTheOnlyWayItComesAndTwoOfThemIsNotAFormThisPageMade()
+        {
+            m_service.Reply = TermsOptions;
+            Start();
+
+            (HttpResponseMessage answer, _) = await SubmitSignUp(extra: "&agree_to_terms=1&agree_to_terms=1");
+
+            using (answer)
+            {
+                Assert.That((int)answer.StatusCode, Is.EqualTo(400));
+                Assert.That(m_service.CreateCalls, Is.Empty);
+            }
+        }
+
         [Test]
         public async Task TheLastNameMayBeLeftEmptyAndTheFormSaysSo()
         {

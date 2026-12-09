@@ -1382,6 +1382,21 @@ Say `/5 ban <Test Friend's key>` (the key is in the viewer's Develop menu or a p
 - [ ] **For good, and the reset.** Change the script to `0`, ban Test Friend, say `/5 clear`. *Good:* the list is empty and Test Friend can enter; nothing is reported as a script error.
 - [ ] **A restart keeps the time.** Ban Test Friend for an hour (`1.0`), restart the region (or take it offline and online), open the banned list. *Good:* the entry is still there with about the same time left.
 
+### Brief 123 item C2: the terms dialog (10.1)
+
+Automated: `TermsLoginTests` (`tests/Halcyon.ViewerTests`, against a real user server and database with `[Terms] require` holding `login`: a right password with `agree_to_tos` false is answered `login` false with the reason `tos` and the address of the terms page, and nothing is recorded; the same login with the field true succeeds and records one row with `via` 2; the next login is not asked; the shared user server of the world, which asks nobody, still lets a login with the field false in). **LibreMetaverse's login does not send `agree_to_tos` and cannot send it false**, so the harness makes two raw `login_to_simulator` calls the way a viewer's Agree button would, to a second copy of the user server with the setting on: it checks the protocol, not the dialog. What only a real Firestorm shows is whether the dialog draws the terms page, so these are the owner's checks.
+
+Set up: run **core upgrade 24** (`hc-database --upgrade --type core`), put a short `terms.html` in the grid pages content folder, set `[Terms] version = "2026-12-09"` and `[Terms] require = ["login"]` on the user server, and restart it. Make a new account with `halcyon-admin user create` (it has accepted nothing). Do it once on an `http` grid and once on an `https` one (the same checks; the address sent differs).
+
+- [ ] **The dialog shows the page.** Log in as the new account with the right password. *Good:* before any region loads, the viewer's terms dialog opens and shows the grid's terms page (not a blank panel, not a line of text with a link in it) with **Agree** and **Cancel**. **Record** what the dialog shows on the `https` grid: on an `https` grid the message carries `#http://` after the address, and if the dialog is blank, that is the failure to report, with the viewer's version.
+- [ ] **Cancel ends the attempt.** Press **Cancel**. *Good:* the login ends and the login screen is back; `halcyon-admin user terms ID` shows nothing accepted, and the account is not logged in anywhere (`halcyon-admin` shows no session).
+- [ ] **Agree logs in.** Log in again and press **Agree**. *Good:* the login goes on at once with the same password and the avatar arrives. `halcyon-admin user terms ID` shows the version `2026-12-09`, `via` `login`, and `acceptedCurrent` true.
+- [ ] **The second login is not asked.** Log out and in again. *Good:* no dialog.
+- [ ] **A stranger to the terms cannot take a session away.** Log in as the account (accepted), and from a second viewer log in as the same account with the **wrong** password, then with the right password and **Cancel** at a new version's dialog (set one with `halcyon-admin grid set-terms --terms-version 2026-12-10` first). *Good:* the first viewer stays in; a login that stops at the dialog changes nothing.
+- [ ] **A new version asks again.** With `grid set-terms --terms-version 2026-12-10`, wait 5 seconds and log in with the accepted account. *Good:* the dialog opens again; after **Agree** `user terms ID` lists both versions.
+- [ ] **The grid's own text.** Set `[Terms] login_message` to a sentence with no `http://` in it and restart. *Good:* the dialog shows the sentence as plain text instead of the page.
+- [ ] **The sign-up box.** With `[Terms] require = ["signup"]` and sign-up open, the form on `/signup` has an unticked box with a link to the terms page; leaving it unticked shows the form again with "To make an account you need to agree to the terms."; ticked, the account is made and `user terms ID` lists the version with `via` `sign-up`.
+
 ### Brief 31: TLS in front of the grid (ADR 0030)
 
 Automated: `TlsViewerTests` (the pinned Caddy in `tls internal` mode in the layout of ADR 0030 decision 9, two host names and a route per region process; a headless viewer logs in over

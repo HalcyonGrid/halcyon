@@ -116,6 +116,29 @@ namespace Halcyon.Framework.Communications.Services
         }
 
         /// <summary>
+        /// Where a viewer's terms dialog is pointed (ADR 0051 decision 8.5): the page <c>get_grid_info</c> calls <c>tos</c>. The operator's own <c>[GridInfo] tos</c> wins when it says something (a grid that keeps its own pages
+        /// by setting the key); otherwise <c>public_url</c> and <c>/terms</c>. Null when there is nothing to point at: no usable <c>public_url</c> and no <c>tos</c>, or an explicit empty <c>tos</c>.
+        /// </summary>
+        public static string TermsAddress(IConfigSource source)
+        {
+            IConfig info = source?.Configs["GridInfo"];
+            if (KeysOf(info).Contains("tos"))
+            {
+                foreach (string key in info.GetKeys())
+                {
+                    if (String.Equals(key, "tos", StringComparison.OrdinalIgnoreCase))
+                    {
+                        string own = info.GetString(key, String.Empty);
+                        return String.IsNullOrWhiteSpace(own) ? null : own.Trim();
+                    }
+                }
+            }
+
+            string publicUrl = ReadPublicUrl(source, out string _);
+            return publicUrl == null ? null : publicUrl + "/terms";
+        }
+
+        /// <summary>
         /// The destination guide address for <c>SimulatorFeatures</c>: <c>public_url</c> and <c>/destinations</c>, or <c>null</c> when there is no usable
         /// <c>public_url</c> or the operator set <c>[SimulatorFeatures] DestinationGuideURI</c> (which the module keeps; <paramref name="note"/> then says so).
         /// </summary>

@@ -165,6 +165,48 @@ namespace Halcyon.Admin.Tests
         }
 
         [Test]
+        public async Task TheTermsVersionIsShownAndSetByOneOptionAndAMissingOneIsAMistakeSentToNobody()
+        {
+            RecordingHandler handler = new RecordingHandler(200, "{\"version\":\"2027-01-01\",\"require\":[\"signup\",\"login\"]}");
+
+            CliResult shown = await Cli.Run(Shell(), new[] { "grid", "terms" }, handler: handler);
+            CliResult set = await Cli.Run(Shell(), new[] { "grid", "set-terms", "--terms-version", "2027-01-01" }, handler: handler);
+            CliResult none = await Cli.Run(Shell(), new[] { "grid", "set-terms" }, handler: handler);
+
+            Assert.That(shown.Exit, Is.EqualTo(0), shown.Error);
+            Assert.That(shown.Out, Does.Contain("2027-01-01").And.Contain("signup").And.Contain("login"));
+            Assert.That(set.Exit, Is.EqualTo(0), set.Error);
+            Assert.That(none.Exit, Is.EqualTo(2), "a version is always given");
+            Assert.That(handler.Sent.Select(s => s.Method + " " + s.Uri), Is.EqualTo(new[] { "GET http://127.0.0.1:9701/v1/grid/terms", "PUT http://127.0.0.1:9701/v1/grid/terms" }));
+            Assert.That(handler.Sent[1].Body, Is.EqualTo("{\"version\":\"2027-01-01\"}"));
+        }
+
+        [Test]
+        public async Task AnAccountsTermsAreShownAsRowsWithTheCurrentVersionAfterThem()
+        {
+            RecordingHandler handler = new RecordingHandler(200,
+                "{\"version\":\"2027-01-01\",\"acceptedCurrent\":false,\"accepted\":[{\"version\":\"2026-12-09\",\"accepted\":\"2026-12-09T10:00:00+00:00\",\"via\":\"sign-up\"}]}");
+            string id = "6f1c2b0a-3d4e-4f5a-8b6c-7d8e9f0a1b2c";
+
+            CliResult result = await Cli.Run(Shell(), new[] { "user", "terms", id }, handler: handler);
+
+            Assert.That(result.Exit, Is.EqualTo(0), result.Error);
+            Assert.That(handler.Sent.Single().Method + " " + handler.Sent.Single().Uri, Is.EqualTo("GET http://127.0.0.1:9701/v1/users/" + id + "/terms"));
+            Assert.That(result.Out, Does.Contain("2026-12-09").And.Contain("sign-up"));
+            Assert.That(result.Out, Does.Contain("version: 2027-01-01").And.Contain("acceptedCurrent: False").IgnoreCase);
+        }
+
+        [Test]
+        public async Task AnAccountsTermsNeedAnAccountIdAndANonIdIsAMistakeSentToNobody()
+        {
+            RecordingHandler handler = new RecordingHandler(200, "{}");
+
+            Assert.That((await Cli.Run(Shell(), new[] { "user", "terms", "not-an-id" }, handler: handler)).Exit, Is.EqualTo(2));
+            Assert.That((await Cli.Run(Shell(), new[] { "user", "terms" }, handler: handler)).Exit, Is.EqualTo(2));
+            Assert.That(handler.Sent, Is.Empty);
+        }
+
+        [Test]
         public async Task TheLoginSettingsNeedOneOptionAndTheLevelIsAWholeNumber()
         {
             RecordingHandler handler = new RecordingHandler(200, "{\"minLevel\":100,\"text\":\"Back soon\"}");

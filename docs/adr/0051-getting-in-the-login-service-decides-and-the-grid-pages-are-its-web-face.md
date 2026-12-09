@@ -385,7 +385,7 @@ The notice needs the login to know a machine it has seen. This design makes the 
 
 ## Consequences
 
-### Compatibility rows (C1 stage 1 wrote 212 to 217, stage 2 wrote 220 and 221 and stage 3 wrote 227 to 232, stage 4 wrote 237 to 242 and the security-review fixes 243 to 245, an avatar standing on a ride took 246 to 248 and C3 stage 0 wrote 249 to 251; the others are provisional numbers, 252 on, until their stage writes them; each item takes the next free ones)
+### Compatibility rows (C1 stage 1 wrote 212 to 217, stage 2 wrote 220 and 221 and stage 3 wrote 227 to 232, stage 4 wrote 237 to 242 and the security-review fixes 243 to 245, an avatar standing on a ride took 246 to 248, C3 stage 0 wrote 249 to 251 and C2 (terms) wrote 252 to 259; the others are provisional numbers, 260 on, until their stage writes them; each item takes the next free ones)
 
 The first draft numbered these 216 to 227. The table is written in the order work lands: the scripted land lists took 209 to 211, stage 1 of C1 took 212 to 217, an avatar's own velocity at a crossing took 218 and 219, stage 2 of C1 took 220 and 221, the access rules as data and their move between regions took 222 to 226, and stage 3 of C1 (invitation codes) took 227 to 232, the arrival stage of item A5 took 233 to 236 and stage 4 of C1 (the approval queue) took 237 to 242, so the rest moved. A stage that writes a row takes the next free number at that time and corrects this table.
 
@@ -417,18 +417,25 @@ The first draft numbered these 216 to 227. The table is written in the order wor
 | 249 | Login: the user server's old web login page is throttled like a viewer login, before its password is checked, counted by the account and the address, and a try over a limit is answered as a wrong password (changed behaviour; written by C3 stage 0) |
 | 250 | Stored: `users.webLoginKey` is set to the nil id by every password change, is read from the column at each `web_login_key` login and is no longer written by a whole-profile save (changed behaviour, deliberately; written by C3 stage 0) |
 | 251 | Deprecated in 10.1, removed in 11.0: the web login page and the web login key; a start-up warning where the page is served (written by C3 stage 0) |
-| 252 | Login: `login_to_simulator` may answer the reason `tos` and reads `agree_to_tos` (new behaviour, off unless `[Terms] require` holds `"login"`) |
-| 253 | Login: may answer `mfa_challenge`, `mfa_locked` and `mfa_unavailable`, reads `token`, `mfa_hash` and `mac`, and a success may carry `mfa_hash` (new behaviour, only for an account that turned two-factor login on) |
-| 254 | Login: a success may carry `openid_url` and `openid_token` (additive, off unless `[WebSession] enabled`) |
-| 255 | Login: the former session is ended after the second factor, not after the password (changed order, only for an account with two-factor login on) |
-| 256 | Login: a web login key is refused for an account with two-factor login on (changed behaviour, deliberately) |
-| 257 | Grid info: `password` is published when the feature is on and the key is not set (additive; the `register` half was written by C1 stage 2, row 220) |
-| 258 | Stored: the six new core tables the later stages add and the `terms_version` `gridsettings` row (additive; a website toolkit does not know them; the two tables of the invitation codes are row 227 and the table of the approval queue is row 237) |
-| 259 | Admin API: the routes the later stages add (the invitation code routes and the scopes `signup:read` and `signup:write` are row 228, and the approval queue routes are row 238), and `code` and `second_factor_required` at `POST /v1/auth/login` (additive) |
-| 260 | Grid pages: the later paths (`/password-reset`, `/session`, `/account/...`; `/signup/status` is row 240) that take `POST` and set cookies (additive) |
-| 261 | Configuration: `[Terms]`, `[PasswordReset]`, `[WebSession]` and `[TwoFactor]` (additive; all off) |
-| 262 | Shared store: new key namespaces for the user server (additive; an ACL must allow them) |
-| 263 | LSL: `llGetHTTPHeader(id, "cookie")` no longer holds the grid's session cookie (changed behaviour, deliberately; only if question 4 is answered yes) |
+| 252 | Login: `login_to_simulator` may answer the reason `tos` and reads `agree_to_tos` (new behaviour, off unless `[Terms] require` holds `"login"`; written by C2) |
+| 253 | Stored: core upgrade 24, the table `account_terms` (additive; a website toolkit does not know it; written by C2) |
+| 254 | Stored: the `gridsettings` row `terms_version` (additive; written by C2) |
+| 255 | Configuration: `[Terms] require`, `version` and `login_message` (additive; off while `require` is empty; written by C2) |
+| 256 | Diagnostics: the outcome `terms_required` of `halcyon.login.attempts` and of `halcyon.signup.attempts` (additive; written by C2) |
+| 257 | User server: the account service route `terms/current`; `signup/options` carries `terms` and `signup/create` takes `agree_to_terms` and may answer `terms_required`; the route `account/terms` is written but not registered until the signed-in browser stage wires it, like `account/invites` (additive; written by C2) |
+| 258 | Grid pages: the terms box on `/signup` and on the form that finishes an approved application (additive; written by C2) |
+| 259 | Admin API and `halcyon-admin`: `GET` and `PUT /v1/grid/terms`, `GET /v1/users/{id}/terms` and the commands `grid terms`, `grid set-terms` and `user terms` (additive; written by C2; `grid set-terms` takes `--terms-version`, since `--version` is the program's own) |
+| 260 | Login: may answer `mfa_challenge`, `mfa_locked` and `mfa_unavailable`, reads `token`, `mfa_hash` and `mac`, and a success may carry `mfa_hash` (new behaviour, only for an account that turned two-factor login on) |
+| 261 | Login: a success may carry `openid_url` and `openid_token` (additive, off unless `[WebSession] enabled`) |
+| 262 | Login: the former session is ended after the second factor, not after the password (changed order, only for an account with two-factor login on) |
+| 263 | Login: a web login key is refused for an account with two-factor login on (changed behaviour, deliberately) |
+| 264 | Grid info: `password` is published when the feature is on and the key is not set (additive; the `register` half was written by C1 stage 2, row 220) |
+| 265 | Stored: the five new core tables the later stages add (additive; a website toolkit does not know them; the two tables of the invitation codes are row 227, the table of the approval queue is row 237 and the table of terms is row 253) |
+| 266 | Admin API: the routes the later stages add (the invitation code routes and the scopes `signup:read` and `signup:write` are row 228, the approval queue routes are row 238 and the terms routes are row 259), and `code` and `second_factor_required` at `POST /v1/auth/login` (additive) |
+| 267 | Grid pages: the later paths (`/password-reset`, `/session`, `/account/...`; `/signup/status` is row 240) that take `POST` and set cookies (additive) |
+| 268 | Configuration: `[PasswordReset]`, `[WebSession]` and `[TwoFactor]` (additive; all off) |
+| 269 | Shared store: new key namespaces for the user server (additive; an ACL must allow them) |
+| 270 | LSL: `llGetHTTPHeader(id, "cookie")` no longer holds the grid's session cookie (changed behaviour, deliberately; only if question 4 is answered yes) |
 
 ### What the upgrade guide gains
 

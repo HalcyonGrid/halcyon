@@ -441,6 +441,12 @@ namespace Halcyon.Framework.Communications.Services
                 }
                 else
                 {
+                    // The terms (ADR 0051 decisions 8 and 13, brief 123 item C2): after the password and the login level, before the former session is ended and before any agent is made, so that a login
+                    // that stops here has changed nothing. Later stages put the second factor between this and the record.
+                    XmlRpcResponse termsAnswer = CheckTheTerms(userProfile, requestData, logResponse, ref outcome);
+                    if (termsAnswer != null)
+                        return termsAnswer;
+
                     // If we already have a session...
                     if (userProfile.CurrentAgent != null && userProfile.CurrentAgent.AgentOnline)
                     {
@@ -583,6 +589,70 @@ namespace Halcyon.Framework.Communications.Services
                 }
 
                 LoginMetrics.Record(outcome, metricsStart);
+            }
+        }
+
+        /// <summary>
+        /// The terms asked at login (<c>[Terms] require</c> holds <c>login</c>), or null for none: a login of an account that has not accepted the current version is answered <c>tos</c> unless the request says
+        /// <c>agree_to_tos</c> is true, in which case the acceptance is recorded (<see cref="TermsRules.ViaLogin"/>) and the login goes on.
+        /// </summary>
+        public AccountTerms Terms { get; set; }
+
+        /// <summary>
+        /// Asks the terms of an account whose password has passed and whose level lets it in. Null when the login goes on (the terms are not asked here, were accepted, or were accepted just now and recorded); otherwise the
+        /// answer to send, with <paramref name="outcome"/> set: <c>tos</c> for an account that has not accepted and did not agree, a refusal for a store that cannot answer (never a login let through unasked).
+        /// </summary>
+        private XmlRpcResponse CheckTheTerms(UserProfileData account, Hashtable requestData, LoginResponse logResponse, ref string outcome)
+        {
+            AccountTerms terms = Terms;
+            if (terms == null || !terms.AtLogin || terms.Version == null)
+                return null;
+
+            try
+            {
+                Guid user = account.ID.Guid;
+                if (terms.HasAccepted(user))
+                    return null;
+
+                if (!AgreedToTerms(requestData))
+                {
+                    m_log.InfoFormat("[LOGIN END]: XMLRPC Account {0} has not accepted the current terms; asking.", user);
+                    outcome = LoginMetrics.TermsRequired;
+                    return logResponse.CreateTermsRequiredResponse(terms.LoginMessage());
+                }
+
+                // The client's word is the acceptance, as a ticked box is (ADR 0051 decision 8.6). Recorded before the former session is ended.
+                terms.Record(user, TermsRules.ViaLogin);
+                return null;
+            }
+            catch (Exception e) when (!(e is OutOfMemoryException))
+            {
+                // The type only: a message may quote a statement.
+                m_log.ErrorFormat("[LOGIN END]: XMLRPC The terms could not be checked or recorded ({0}); the login is refused.", e.GetType().Name);
+                outcome = LoginMetrics.Error;
+                return logResponse.CreateTermsUnavailableResponse();
+            }
+        }
+
+        /// <summary>
+        /// <c>agree_to_tos</c> as the request has it: a viewer sends a boolean, a lenient client may send a string (<c>true</c>, <c>1</c> or <c>yes</c>, in any case) or a number (non-zero); anything else, or no field, is
+        /// false (forgiving input: the field is an agreement, and anything that does not clearly say yes is not one).
+        /// </summary>
+        internal static bool AgreedToTerms(Hashtable requestData)
+        {
+            switch (requestData["agree_to_tos"])
+            {
+                case bool flag:
+                    return flag;
+                case int number:
+                    return number != 0;
+                case long number:
+                    return number != 0;
+                case string text:
+                    string word = text.Trim();
+                    return String.Equals(word, "true", StringComparison.OrdinalIgnoreCase) || word == "1" || String.Equals(word, "yes", StringComparison.OrdinalIgnoreCase);
+                default:
+                    return false;
             }
         }
 

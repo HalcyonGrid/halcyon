@@ -20,7 +20,7 @@ namespace Halcyon.WireGoldens.Tests
     /// The viewer login (Golden/login/): the request a viewer sends, read as the login service reads it, and every answer the login service gives, as the bytes a viewer's parser sees
     /// (<c>XmlRpcWire.SerializeToUtf8</c>, which the HTTP servers send). The answer is built in Hashtables, whose member order differs from process to process, so the recorded
     /// bytes have the members in name order (<see cref="Golden.SortMembers"/>); every other byte is exactly as sent. A viewer reads the members by name.
-    /// The code has no terms-of-service and no multi-factor answer: a viewer's <c>agree_to_tos</c> and <c>mfa_hash</c> are read and ignored, and the failures it can get are the ones below.
+    /// The terms-of-service answer (<c>reason</c> <c>tos</c>, brief 123 item C2) is recorded here too, as the answer alone and as the login service gives it; the code has no multi-factor answer yet: a viewer's <c>mfa_hash</c> is read and ignored.
     /// </summary>
     [TestFixture]
     public class LoginGoldenTests
@@ -141,6 +141,8 @@ namespace Halcyon.WireGoldens.Tests
             Golden.CheckText("login/answer-logins-restricted.xml", Sent(new LoginResponse().CreateLoginBlockedResponse()));
             Golden.CheckText("login/answer-dead-region.xml", Sent(new LoginResponse().CreateDeadRegionResponse()));
             Golden.CheckText("login/answer-grid-error.xml", Sent(new LoginResponse().CreateGridErrorResponse()));
+            Golden.CheckText("login/answer-terms-required.xml", Sent(new LoginResponse().CreateTermsRequiredResponse("https://grid.example/terms#http://")));
+            Golden.CheckText("login/answer-terms-required-plain-http.xml", Sent(new LoginResponse().CreateTermsRequiredResponse("http://grid.example:8009/terms")));
             Golden.CheckText("login/answer-custom-failure.xml", Sent(new LoginResponse().GenerateFailureResponse("key", "caf\u00e9 \u2603 & <more>", "false")));
         }
 
@@ -168,9 +170,21 @@ namespace Halcyon.WireGoldens.Tests
             }
         }
 
-        private static XmlRpcRequest ViewerRequest(string first, string last, bool password)
+        /// <summary>A terms table with no row for anyone: every account has yet to accept.</summary>
+        private sealed class NoAcceptances : Halcyon.Data.MySQL.AccountTermsStore
+        {
+            public override bool Has(Guid user, string version) { return false; }
+            public override bool Record(Guid user, string version, int via) { return true; }
+            public override System.Collections.Generic.IReadOnlyList<Halcyon.Data.MySQL.TermsAcceptance> List(Guid user) { return Array.Empty<Halcyon.Data.MySQL.TermsAcceptance>(); }
+        }
+
+        private static XmlRpcRequest ViewerRequest(string first, string last, bool password, object agreeToTos = null)
         {
             Hashtable data = new Hashtable { { "first", first }, { "last", last }, { "start", "last" }, { "version", "Test Viewer 1.0" } };
+            if (agreeToTos != null)
+            {
+                data["agree_to_tos"] = agreeToTos;
+            }
             if (password)
             {
                 data["passwd"] = "$1$secret";
@@ -194,6 +208,45 @@ namespace Halcyon.WireGoldens.Tests
 
             TestLogin restricted = new TestLogin { Account = new UserProfileData { ID = UUID.Random(), FirstName = "Test", SurName = "User", GodLevel = 0 }, PasswordAccepted = true, PasswordResult = PasswordOutcome.Accepted, MinimumLevel = 200 };
             Golden.CheckText("login/service-logins-restricted.xml", Sent(restricted.XmlRpcLoginMethod(ViewerRequest("Test", "User", true), Home)));
+
+            // With the terms asked at login (brief 123 item C2): a right password, no acceptance, and the viewer's first attempt (agree_to_tos false).
+            TestLogin terms = new TestLogin { Account = new UserProfileData { ID = UUID.Random(), FirstName = "Test", SurName = "User", GodLevel = 0 }, PasswordAccepted = true, PasswordResult = PasswordOutcome.Accepted };
+            terms.Terms = new AccountTerms(new NoAcceptances(), new[] { "login" }, () => "2026-12-09", "https://grid.example/terms", null);
+            Golden.CheckText("login/service-terms-required.xml", Sent(terms.XmlRpcLoginMethod(ViewerRequest("Test", "User", true, agreeToTos: false), Home)));
+        }
+
+        /// <summary>
+        /// <c>agree_to_tos</c> as a viewer writes it is a boolean (<c>&lt;boolean&gt;1&lt;/boolean&gt;</c>); a lenient client may send a string or an integer (brief 123 item C2, forgiving input): each spelling of true is read
+        /// from the wire as true, each spelling of false as false, and the answer to a login that did not agree is the recorded one.
+        /// </summary>
+        [TestCase("<boolean>1</boolean>", true)]
+        [TestCase("<string>true</string>", true)]
+        [TestCase("<string>1</string>", true)]
+        [TestCase("<int>1</int>", true)]
+        [TestCase("<i4>1</i4>", true)]
+        [TestCase("<boolean>0</boolean>", false)]
+        [TestCase("<string>false</string>", false)]
+        [TestCase("<string></string>", false)]
+        [TestCase("<int>0</int>", false)]
+        public void AgreeToTosIsReadFromTheWireInEverySpellingAViewerMightWrite(string value, bool agreed)
+        {
+            string xml = Input("viewer-request.xml").Replace("<name>agree_to_tos</name><value><boolean>1</boolean></value>", "<name>agree_to_tos</name><value>" + value + "</value>");
+            Assert.That(xml, Does.Contain(value), "the request has the spelling under test");
+            // What the HTTP server hands the method: the struct as parsed, then the placeholders and the request's own address.
+            XmlRpcRequest request = new XmlRpcRequest("login_to_simulator", new ArrayList { LibraryShim.Params(XmlRpcWire.DeserializeRequest(xml))[0], "unused", new Uri("http://localhost:8002/") });
+            TestLogin login = new TestLogin { Account = new UserProfileData { ID = UUID.Random(), FirstName = "Test", SurName = "User", GodLevel = 0 }, PasswordAccepted = true, PasswordResult = PasswordOutcome.Accepted };
+            login.Terms = new AccountTerms(new NoAcceptances(), new[] { "login" }, () => "2026-12-09", "http://grid.example/terms", null);
+
+            if (agreed)
+            {
+                // The login goes on: this one has no user store, so it ends where it first needs one.
+                Assert.Throws<NullReferenceException>(() => login.XmlRpcLoginMethod(request, Home));
+            }
+            else
+            {
+                Hashtable answer = (Hashtable)login.XmlRpcLoginMethod(request, Home).Value;
+                Assert.That((string)answer["reason"], Is.EqualTo("tos"));
+            }
         }
 
         /// <summary>The login as a viewer meets it: the request bytes POSTed to an HTTP server, the answer bytes and headers read back (BaseHttpServer, and the stream handler).</summary>

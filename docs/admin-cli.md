@@ -109,6 +109,7 @@ it needs. Ids are the dashed UUIDs the API gives (`user list` shows them); a val
 | `user create --first F [--last L] [--email E] [--start-region-x X --start-region-y Y]` | `POST /v1/users` | `users:write` |
 | `user list [--name N] [--email E] [--limit N] [--offset N]` | `GET /v1/users` | `users:read` |
 | `user show ID` | `GET /v1/users/{id}` | `users:read` |
+| `user terms ID` | `GET /v1/users/{id}/terms`: the versions of the terms the account accepted, newest first, with when and how (`sign-up`, `login`, `account-page`), then the version in force and whether the account accepted it | `users:read` |
 | `user password-stats` | `GET /v1/users/password-stats` | `users:read` |
 | `user passwd ID` | `PUT /v1/users/{id}/password` | `users:write` |
 | `user block ID`, `user unblock ID`, `user delete ID` | `POST .../block`, `POST .../unblock`, `DELETE /v1/users/{id}` | `users:write` |
@@ -169,6 +170,7 @@ it needs. Ids are the dashed UUIDs the API gives (`user list` shows them); a val
 | `grid default-regions`, `grid set-default-regions --location L ...` | `GET`, `PUT /v1/grid/default-regions` (the user server) | `diagnostics:read`, `grid:write` |
 | `grid default-logins`, `grid set-default-logins --location L ...` | `GET`, `PUT /v1/grid/default-logins` (the user server) | `diagnostics:read`, `grid:write` |
 | `grid sign-up`, `grid set-sign-up --mode M ...` | `GET`, `PUT /v1/grid/sign-up` (the user server) | `diagnostics:read`, `grid:write` |
+| `grid terms`, `grid set-terms --terms-version VERSION` | `GET`, `PUT /v1/grid/terms` (the user server): the version of the terms in force and where they are asked (`[Terms] require`), and setting the version for every copy; a new version asks every account again where the terms are asked at login. The version is given with `--terms-version` (`--version` is the program's own); it is 1 to 32 letters, digits, dots, dashes and underscores | `diagnostics:read`, `grid:write` |
 | `grid registration`, `grid set-registration --enabled true\|false` | `GET`, `PUT /v1/grid/registration` (the grid server) | `diagnostics:read`, `grid:write` |
 | `job list`, `job show JOB_ID`, `job cancel JOB_ID` | `GET /v1/jobs`, `GET`, `DELETE /v1/jobs/{id}` | `jobs:read` (a cancel also needs the scope that started the job) |
 | `events tail [--max-events N] [--last-event-id ID]` | `GET /v1/events` | `jobs:read` |

@@ -211,6 +211,24 @@ namespace Halcyon.Framework.Tests
             Assert.That(document.SelectSingleNode("/gridinfo/register").InnerText, Is.EqualTo("https://grid.example/pages/signup"));
         }
 
+        // Where the terms dialog of a viewer is pointed (ADR 0051 decision 8.5): the page get_grid_info calls tos.
+
+        [Test]
+        public void TheTermsAddressIsThePublicUrlAndTermsAndTheOperatorsOwnTosKeyWins()
+        {
+            Assert.That(GridPagesUrls.TermsAddress(Config("[GridPages]\npublic_url = \"https://grid.example/pages/\"\n")), Is.EqualTo("https://grid.example/pages/terms"));
+            Assert.That(GridPagesUrls.TermsAddress(Config("[GridInfo]\ntos = \"http://toolkit.example/tos\"\n[GridPages]\npublic_url = \"http://pages.example\"\n")), Is.EqualTo("http://toolkit.example/tos"));
+            Assert.That(GridPagesUrls.TermsAddress(Config("[GridInfo]\nTOS = \"http://toolkit.example/tos\"\n")), Is.EqualTo("http://toolkit.example/tos"), "a key spelled with capitals is the operator's too");
+        }
+
+        [Test]
+        public void WithNothingToPointAtTheTermsAddressIsNull()
+        {
+            Assert.That(GridPagesUrls.TermsAddress(Config("[Startup]\nphysical_prim = true\n")), Is.Null);
+            Assert.That(GridPagesUrls.TermsAddress(Config("[GridInfo]\ntos = \"\"\n[GridPages]\npublic_url = \"http://pages.example\"\n")), Is.Null, "an explicit empty tos publishes no page: there is none to open");
+            Assert.That(GridPagesUrls.TermsAddress(Config("[GridPages]\npublic_url = \"not a url\"\n")), Is.Null);
+        }
+
         [Test]
         public void AnExplicitGridInfoRegisterWinsEvenWhenEmpty()
         {

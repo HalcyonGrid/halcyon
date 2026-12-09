@@ -104,6 +104,11 @@ namespace Halcyon.Grid.UserServer
         /// <summary>[SignUp] modes (ADR 0051 decision 2): the sign-up modes in force while no row <c>signup_modes</c> exists. Read at start-up; a bad word stops the start.</summary>
         private SignUpSettings m_signUpSettings;
 
+        /// <summary>[Terms] as configured, and the version and the record built from it (ADR 0051 decision 8): the terms are asked at login and at sign-up only where [Terms] require says so.</summary>
+        private TermsSettings m_termsSettings;
+        private Halcyon.Data.MySQL.TermsVersionSetting m_termsVersion;
+        private Halcyon.Framework.Communications.Services.AccountTerms m_terms;
+
         /// <summary>[AccountService]: the secret of the account service channel the grid pages call (ADR 0051 decision 1.3). No token, no routes.</summary>
         private AccountServiceSettings m_accountServiceSettings;
 
@@ -276,11 +281,18 @@ namespace Halcyon.Grid.UserServer
                     new Halcyon.AdminApi.Grid.LocationListControl { Read = () => m_loginService.DefaultRegions.Current, Set = list => m_loginService.DefaultRegions.Set(list) },
                     new Halcyon.AdminApi.Grid.LocationListControl { Read = () => m_loginService.DefaultLogins.Current, Set = list => m_loginService.DefaultLogins.Set(list) },
                     // The sign-up modes: the row signup_modes, shared by every copy (ADR 0051 decision 2).
-                    new Halcyon.AdminApi.Grid.SignUpControl { Read = () => m_signUpModes.Current, Set = modes => m_signUpModes.Set(modes) }),
+                    new Halcyon.AdminApi.Grid.SignUpControl { Read = () => m_signUpModes.Current, Set = modes => m_signUpModes.Set(modes) },
+                    // The terms version: the row terms_version, shared by every copy (ADR 0051 decision 8.1). Where the terms are asked is configuration only.
+                    new Halcyon.AdminApi.Grid.TermsControl
+                    {
+                        Read = () => new Halcyon.AdminApi.Grid.TermsModel(m_termsVersion.Current, m_termsSettings.Require),
+                        Set = version => m_termsVersion.Set(version),
+                    }),
             };
             // The access routes (role templates, an account's scopes, who holds a scope) go where the accounts are, and the log-off of an account (this process knows where an account is).
             adminApiGroups.AddRange(Halcyon.AdminApi.Auth.AdminApiHosting.AccessGroups(accounts, Cfg.DatabaseConnect, m_userDataBaseService, (user, message) =>
-                m_loginService.LogOffAccount(m_userDataBaseService.GetUserProfile(new LibreMetaverse.UUID(user)), message), m_signUpSettings?.ApplicationDays ?? 14));
+                m_loginService.LogOffAccount(m_userDataBaseService.GetUserProfile(new LibreMetaverse.UUID(user)), message), m_signUpSettings?.ApplicationDays ?? 14,
+                ReadAccountTerms));
             m_adminApi = Halcyon.AdminApi.AdminApiServer.FromConfig(adminApiConfig, adminApiGroups, () => !Health.IsShuttingDown, m_sharedStore);
             Halcyon.AdminApi.Auth.AdminApiHosting.Attach(m_adminApi, m_securityConfig, Cfg.DatabaseConnect);
             m_adminApi?.Start();
@@ -315,6 +327,7 @@ namespace Halcyon.Grid.UserServer
 
             // Sign-up and the account service channel (ADR 0051): every switch is off unless set, and a bad setting stops the start with a sentence that names the key, never a value.
             m_signUpSettings = SignUpSettings.From(defaultConfig);
+            m_termsSettings = TermsSettings.From(defaultConfig);
             m_accountServiceSettings = AccountServiceSettings.From(defaultConfig, Environment.GetEnvironmentVariables());
             IConfig startupConfig = defaultConfig.Configs["Startup"];
             IConfig inventoryConfig = defaultConfig.Configs["Inventory"];
@@ -499,6 +512,9 @@ namespace Halcyon.Grid.UserServer
                 m_signUpSettings.Modes.Count == 0 ? "none (sign-up is closed)" : String.Join(", ", m_signUpSettings.Modes));
             m_gridInfoService.UseSignUpModes(() => m_signUpModes.Current);
 
+            // The terms (ADR 0051 decision 8): the version is a row of the same table, [Terms] version is what there is while no row exists, and with [Terms] require not empty and no version there is no start.
+            StartTerms();
+
             // The throttles of sign-up (ADR 0051 decision 7) are counted in the grid's shared store when it has one, so that every copy of the user server counts together; with none they are counted in this process,
             // which is right for the one copy such a grid runs.
             Halcyon.Security.IThrottleCounters signUpCounters = m_sharedStore != null
@@ -506,7 +522,7 @@ namespace Halcyon.Grid.UserServer
                 : new Halcyon.Security.MemoryThrottleCounters();
             m_signUpInvites = new Halcyon.Data.MySQL.SignUpInviteStore(Cfg.DatabaseConnect);
             m_signUpApplications = new Halcyon.Data.MySQL.SignUpApplicationStore(Cfg.DatabaseConnect);
-            m_signUp = new SignUpService(m_userDataBaseService, m_signUpModes, m_signUpSettings, signUpCounters, Halcyon.Security.LoginGate.Shared, m_signUpInvites, m_signUpApplications);
+            m_signUp = new SignUpService(m_userDataBaseService, m_signUpModes, m_signUpSettings, signUpCounters, Halcyon.Security.LoginGate.Shared, m_signUpInvites, m_signUpApplications, m_terms);
             m_applicationService = new SignUpApplicationService(m_userDataBaseService, m_signUpModes, m_signUpSettings, signUpCounters, m_signUpApplications, m_signUpInvites);
             m_inviteSweeper = new InviteSweeper(m_signUpInvites, m_signUpSettings.InviteHistoryDays, m_signUpApplications);
             m_inviteSweeper.Start();
@@ -536,6 +552,32 @@ namespace Halcyon.Grid.UserServer
         }
 
         /// <summary>
+        /// Builds the terms (ADR 0051 decision 8) from [Terms], the row terms_version and the address of the terms page, and gives them to the login. With require not empty and no version in force the construction throws and the
+        /// server does not start, with a sentence that names the keys.
+        /// </summary>
+        private void StartTerms()
+        {
+            Halcyon.Data.MySQL.AccountTermsStore store = new Halcyon.Data.MySQL.AccountTermsStore(Cfg.DatabaseConnect);
+            m_termsVersion = new Halcyon.Data.MySQL.TermsVersionSetting(new MySQLGridSettings(Cfg.DatabaseConnect), m_termsSettings.Version, TimeSpan.FromSeconds(m_loginSettingsCacheSeconds));
+            m_terms = new Halcyon.Framework.Communications.Services.AccountTerms(store, m_termsSettings.Require, () => m_termsVersion.Current,
+                Halcyon.Framework.Communications.Services.GridPagesUrls.TermsAddress(m_configuration), m_termsSettings.LoginMessage);
+            m_loginService.Terms = m_terms;
+            m_log.InfoFormat("[STARTUP]: Terms: asked {0} (from [Terms] require); version {1} (from the row terms_version of gridsettings, or [Terms] version while there is no row)",
+                m_terms.Require.Count == 0 ? "nowhere" : "at " + String.Join(" and ", m_terms.Require), m_terms.Version == null ? "none set" : "in force");
+        }
+
+        /// <summary>What GET /v1/users/{id}/terms reads: null for an account that is not there.</summary>
+        private Halcyon.AdminApi.Grid.UserTermsModel ReadAccountTerms(Guid user)
+        {
+            if (m_userDataBaseService.GetUserProfile(new LibreMetaverse.UUID(user)) == null)
+                return null;
+
+            string version = m_terms.Version;
+            return new Halcyon.AdminApi.Grid.UserTermsModel(version, version != null && m_terms.HasAccepted(user),
+                System.Linq.Enumerable.ToArray(System.Linq.Enumerable.Select(m_terms.History(user), a => new Halcyon.AdminApi.Grid.TermsAcceptanceModel(a.Version, DateTimeOffset.FromUnixTimeSeconds(a.Accepted), Halcyon.Framework.Communications.Services.TermsRules.ViaWord(a.Via)))));
+        }
+
+        /// <summary>
         /// Start up the login service
         /// </summary>
         /// <param name="inventoryService"></param>
@@ -560,7 +602,7 @@ namespace Halcyon.Grid.UserServer
         protected virtual void RegisterHttpHandlers()
         {
             m_loginService.RegisterHandlers(m_httpServer);
-            new AccountServiceRoutes(m_accountServiceSettings, m_signUpModes, m_signUp, m_applicationService, m_signUpSettings.AskNote).Register(m_httpServer);
+            new AccountServiceRoutes(m_accountServiceSettings, m_signUpModes, m_signUp, m_applicationService, m_signUpSettings.AskNote, m_terms).Register(m_httpServer);
 
             m_userManager.RegisterHandlers(m_httpServer);
             m_friendsModule.RegisterHandlers(m_httpServer);

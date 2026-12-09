@@ -41,6 +41,8 @@ namespace Halcyon.Framework.Communications.Services
         public const string InventoryFailed = "inventory_failed";
         /// <summary>No region could take the agent.</summary>
         public const string RegionUnavailable = "region_unavailable";
+        /// <summary>The password was right, the terms are asked at login (<c>[Terms] require</c> holds <c>login</c>) and the account has not accepted the current version: answered with the reason <c>tos</c> (ADR 0051 decision 13).</summary>
+        public const string TermsRequired = "terms_required";
         /// <summary>Anything else: an exception while logging in.</summary>
         public const string Error = "error";
 
@@ -54,7 +56,7 @@ namespace Halcyon.Framework.Communications.Services
         private static readonly string[] Outcomes =
         {
             Success, BadRequest, IpBanned, ViewerBlocked, Busy, BusyAddress, Throttled, BadCredentials, PasswordResetRequired, Blocked, AlreadyLoggedIn,
-            InventoryFailed, RegionUnavailable, Error,
+            InventoryFailed, RegionUnavailable, TermsRequired, Error,
         };
 
         private static readonly TagList[] OutcomeTags = Array.ConvertAll(Outcomes, outcome => new TagList { { "halcyon.outcome", outcome } });
@@ -69,9 +71,9 @@ namespace Halcyon.Framework.Communications.Services
 
         /// <summary>
         /// The outcomes of a sign-up attempt, a fixed list: <c>created</c> (an account was made), <c>closed</c> (the modes in force have no way to make an account), <c>busy</c> (a throttle, the hash gate or the counters),
-        /// <c>name_unavailable</c> (a name in use, a look-alike or a reserved name), <c>bad_name</c>, <c>bad_password</c>, <c>bad_code</c> (an invitation code that cannot be used, whatever the reason), <c>bad_request</c> and <c>error</c>.
+        /// <c>name_unavailable</c> (a name in use, a look-alike or a reserved name), <c>bad_name</c>, <c>bad_password</c>, <c>bad_code</c> (an invitation code that cannot be used, whatever the reason), <c>terms_required</c> (the terms are asked at sign-up and the box was not ticked), <c>bad_request</c> and <c>error</c>.
         /// </summary>
-        public static readonly string[] SignUpOutcomes = { "created", "closed", "busy", "name_unavailable", "bad_name", "bad_password", "bad_code", "bad_request", "error" };
+        public static readonly string[] SignUpOutcomes = { "created", "closed", "busy", "name_unavailable", "bad_name", "bad_password", "bad_code", "terms_required", "bad_request", "error" };
 
         private static readonly TagList[] SignUpTags = Array.ConvertAll(SignUpOutcomes, outcome => new TagList { { "halcyon.outcome", outcome } });
 

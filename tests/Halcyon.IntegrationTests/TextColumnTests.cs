@@ -123,6 +123,8 @@ namespace Halcyon.IntegrationTests
                 // Core upgrade 23 (brief 123 item C1 stage 4): the approval queue, an application's id, the hash of its code, the two names, the two skeleton keys, the note and who decided.
                 "core.signup_applications.id", "core.signup_applications.code_hash", "core.signup_applications.first_name", "core.signup_applications.last_name", "core.signup_applications.key_a", "core.signup_applications.key_b",
                 "core.signup_applications.note", "core.signup_applications.decided_by",
+                // Core upgrade 24 (brief 123 item C2): the terms accepted, the account and the version (an operator's label).
+                "core.account_terms.user_id", "core.account_terms.version",
                 // Region upgrade 2 (brief 16): the extended environments, ids and a day cycle's name and LLSD.
                 "rdb.region_environment.region_id", "rdb.region_environment.day_asset_id", "rdb.region_environment.day_name", "rdb.region_environment.day_cycle",
                 "rdb.parcel_environment.parcel_id", "rdb.parcel_environment.region_id", "rdb.parcel_environment.day_asset_id", "rdb.parcel_environment.day_name", "rdb.parcel_environment.day_cycle",

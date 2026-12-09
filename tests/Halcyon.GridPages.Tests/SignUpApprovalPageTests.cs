@@ -571,6 +571,22 @@ namespace Halcyon.GridPages.Tests
         }
 
         [Test]
+        public async Task TheApprovedFormHasTheTermsBoxWhileSignUpAsksForThemAndLinksTheTermsPageFromItsOwnAddress()
+        {
+            m_service.Reply = "{\"outcome\":\"ok\",\"modes\":[\"approval\"],\"ask_note\":true,\"terms\":true}";
+            m_service.StatusReply = "{\"outcome\":\"approved\",\"first\":\"Alice\",\"last\":\"Jones\",\"name\":\"Alice Jones\"}";
+            Start();
+
+            (HttpResponseMessage answer, string html) = await CheckStatus();
+
+            using (answer)
+            {
+                Assert.That(InputNames(html), Is.EquivalentTo(new[] { "form_token", "step", "code", "first", "last", "password", "password2", "agree_to_terms" }));
+                Assert.That(html, Does.Contain("<a href=\"../terms\">"), "the form is at /signup/status, so the terms page is one level up");
+            }
+        }
+
+        [Test]
         public async Task ANameTheServiceAnswersIsEscapedOnTheApprovedPageAndInItsHiddenFields()
         {
             m_service.StatusReply = "{\"outcome\":\"approved\",\"first\":\"\\\"><script>alert(1)</script>\",\"last\":\"<img src=x onerror=alert(2)>\",\"name\":\"<script>alert(1)</script> x\"}";

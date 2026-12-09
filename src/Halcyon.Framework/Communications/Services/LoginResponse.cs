@@ -206,6 +206,21 @@ namespace Halcyon.Framework.Communications.Services
             return (xmlRpcResponse);
         }
 
+        /// <summary>
+        /// The password was right but the account has not accepted the terms (ADR 0051 decisions 8.5 and 13): the viewer's terms dialog opens with <paramref name="message"/> and, on Agree, logs in again with
+        /// <c>agree_to_tos</c> true. The message is the terms page's address (<see cref="AccountTerms.LoginMessage"/>).
+        /// </summary>
+        public XmlRpcResponse CreateTermsRequiredResponse(string message)
+        {
+            return GenerateFailureResponse("tos", message, "false");
+        }
+
+        /// <summary>The terms could not be checked or recorded (the database did not answer): the login is refused, never let through unasked.</summary>
+        public XmlRpcResponse CreateTermsUnavailableResponse()
+        {
+            return GenerateFailureResponse("key", "The grid could not check the terms of use just now. Please try again in a moment.", "false");
+        }
+
         public XmlRpcResponse CreateLoginFailedResponse()
         {
             return

@@ -54,6 +54,7 @@ namespace Halcyon.GridPages
         public const string CodeSentence = "That invitation code is not valid.";
         public const string FullSentence = "Applications are closed for now. Try again later.";
         public const string NotApprovedSentence = "That application code cannot be used. Check that you typed it as it was shown.";
+        public const string TermsSentence = "To make an account you need to agree to the terms.";
         public const string NoteSentence = "The note is too long: 2,000 characters at most.";
         public const string NameGoneSentence = "That name is no longer available, so the application is over. You can apply again with another name.";
 
@@ -164,13 +165,13 @@ namespace Halcyon.GridPages
             if (!String.Equals(password, form["password2"].ToString(), StringComparison.Ordinal))
             {
                 if (finishing)
-                    await WriteApprovedForm(context, settings, tokens, cookieName, secure, StatusCodes.Status200OK, MismatchSentence, form["code"].ToString(), form["first"].ToString(), form["last"].ToString());
+                    await WriteApprovedForm(context, settings, client, tokens, cookieName, secure, StatusCodes.Status200OK, MismatchSentence, form["code"].ToString(), form["first"].ToString(), form["last"].ToString());
                 else
                     await Redisplay(context, settings, client, tokens, cookieName, secure, MismatchSentence);
                 return;
             }
 
-            SignUpCreateAnswer answer = await client.CreateAccountAsync(Address(context, settings), form["first"].ToString(), form["last"].ToString(), password, form["code"].ToString(), context.RequestAborted);
+            SignUpCreateAnswer answer = await client.CreateAccountAsync(Address(context, settings), form["first"].ToString(), form["last"].ToString(), password, form["code"].ToString(), String.Equals(form["agree_to_terms"].ToString(), "1", StringComparison.Ordinal), context.RequestAborted);
             if (finishing && await Finishing(context, settings, client, tokens, cookieName, secure, form, answer))
                 return;
 
@@ -201,6 +202,9 @@ namespace Halcyon.GridPages
                 case "bad_code":
                     await Redisplay(context, settings, client, tokens, cookieName, secure, CodeSentence);
                     return;
+                case "terms_required":
+                    await Redisplay(context, settings, client, tokens, cookieName, secure, TermsSentence);
+                    return;
                 default:
                     // Any failure to get an answer, whatever the cause: one sentence, and the cause is not said.
                     await WritePage(context, StatusCodes.Status503ServiceUnavailable, settings, "<p>" + UnavailableSentence + "</p>");
@@ -208,7 +212,7 @@ namespace Halcyon.GridPages
             }
         }
 
-        private static readonly string[] Fields = { FieldName, "step", "code", "first", "last", "note", "password", "password2" };
+        private static readonly string[] Fields = { FieldName, "step", "code", "first", "last", "note", "password", "password2", "agree_to_terms" };
 
         private static readonly string[] StatusFields = { FieldName, "code" };
 
@@ -224,10 +228,13 @@ namespace Halcyon.GridPages
             switch (answer.Outcome)
             {
                 case "busy":
-                    await WriteApprovedForm(context, settings, tokens, cookieName, secure, StatusCodes.Status200OK, BusySentence, code, first, last);
+                    await WriteApprovedForm(context, settings, client, tokens, cookieName, secure, StatusCodes.Status200OK, BusySentence, code, first, last);
                     return true;
                 case "bad_password":
-                    await WriteApprovedForm(context, settings, tokens, cookieName, secure, StatusCodes.Status200OK, PasswordSentence, code, first, last);
+                    await WriteApprovedForm(context, settings, client, tokens, cookieName, secure, StatusCodes.Status200OK, PasswordSentence, code, first, last);
+                    return true;
+                case "terms_required":
+                    await WriteApprovedForm(context, settings, client, tokens, cookieName, secure, StatusCodes.Status200OK, TermsSentence, code, first, last);
                     return true;
                 case "bad_first_name":
                 case "bad_last_name":
@@ -338,7 +345,7 @@ namespace Halcyon.GridPages
                     await WritePage(context, StatusCodes.Status200OK, settings, "<p>" + ClosedSentence + "</p>");
                     return;
                 case "approved":
-                    await WriteApprovedForm(context, settings, tokens, cookieName, secure, StatusCodes.Status200OK, null, code, answer.First, answer.Last);
+                    await WriteApprovedForm(context, settings, client, tokens, cookieName, secure, StatusCodes.Status200OK, null, code, answer.First, answer.Last);
                     return;
                 default:
                     await WritePage(context, StatusCodes.Status503ServiceUnavailable, settings, "<p>" + UnavailableSentence + "</p>");
@@ -372,8 +379,9 @@ namespace Halcyon.GridPages
         /// The rest of the sign-up form for an approved application: the name it was for, the code, and the password twice, posted to the sign-up form's own address. The cookie and token are those of the sign-up form.
         /// The code and the names are in hidden fields, escaped; they are the visitor's own (or the service's), and the password is never written back.
         /// </summary>
-        private static async Task WriteApprovedForm(HttpContext context, GridPagesSettings settings, FormTokens tokens, string cookieName, bool secure, int status, string sentence, string code, string first, string last)
+        private static async Task WriteApprovedForm(HttpContext context, GridPagesSettings settings, AccountServiceClient client, FormTokens tokens, string cookieName, bool secure, int status, string sentence, string code, string first, string last)
         {
+            bool askTerms = (await client.GetSignUpOptionsAsync(Address(context, settings), context.RequestAborted)).AskTerms;
             FormIssue issue = tokens.Issue(FormName);
             context.Response.Headers.Append("Set-Cookie", CookieValue(cookieName, issue.Cookie, secure));
             string name = String.IsNullOrEmpty(last) ? first : first + " " + last;
@@ -389,8 +397,15 @@ namespace Halcyon.GridPages
                 + "<p><label for=\"password\">Password</label><br><input id=\"password\" name=\"password\" type=\"password\" required autocomplete=\"new-password\"><br>"
                 + "<span class=\"note\">8 to 128 characters.</span></p>\n"
                 + "<p><label for=\"password2\">Password again</label><br><input id=\"password2\" name=\"password2\" type=\"password\" required autocomplete=\"new-password\"></p>\n"
+                + (askTerms ? TermsBox("../terms") : String.Empty)
                 + "<p><button type=\"submit\">Make my account</button></p>\n"
                 + "</form>");
+        }
+
+        /// <summary>The box that says yes to the terms: never ticked for the visitor, since the tick is the agreement, and a link to the page it is about (<paramref name="address"/> is relative to the form's own address).</summary>
+        private static string TermsBox(string address)
+        {
+            return "<p><input id=\"agree_to_terms\" name=\"agree_to_terms\" type=\"checkbox\" value=\"1\"> <label for=\"agree_to_terms\">I agree to the <a href=\"" + address + "\">terms</a></label></p>\n";
         }
 
         private static string CookieValue(string cookieName, string cookie, bool secure)
@@ -453,6 +468,7 @@ namespace Halcyon.GridPages
                     .Append("<p><label for=\"password\">Password</label><br><input id=\"password\" name=\"password\" type=\"password\" required autocomplete=\"new-password\"><br>")
                     .Append("<span class=\"note\">8 to 128 characters.</span></p>\n")
                     .Append("<p><label for=\"password2\">Password again</label><br><input id=\"password2\" name=\"password2\" type=\"password\" required autocomplete=\"new-password\"></p>\n")
+                    .Append(options.AskTerms ? TermsBox("terms") : String.Empty)
                     .Append("<p><button type=\"submit\">Make my account</button></p>\n")
                     .Append("</form>");
             }

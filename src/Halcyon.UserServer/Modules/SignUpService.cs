@@ -54,9 +54,10 @@ namespace Halcyon.Grid.UserServer.Modules
         private readonly LoginGate m_gate;
         private readonly SignUpInviteStore m_invites;
         private readonly SignUpApplicationStore m_applications;
+        private readonly AccountTerms m_terms;
         private long m_lastCounterReport = Environment.TickCount64 - (long)CounterReportEvery.TotalMilliseconds;
 
-        public SignUpService(UserProfileManager users, SignUpModesSetting modes, SignUpSettings settings, IThrottleCounters counters, LoginGate gate, SignUpInviteStore invites = null, SignUpApplicationStore applications = null)
+        public SignUpService(UserProfileManager users, SignUpModesSetting modes, SignUpSettings settings, IThrottleCounters counters, LoginGate gate, SignUpInviteStore invites = null, SignUpApplicationStore applications = null, AccountTerms terms = null)
         {
             m_users = users ?? throw new ArgumentNullException(nameof(users));
             m_modes = modes ?? throw new ArgumentNullException(nameof(modes));
@@ -65,6 +66,7 @@ namespace Halcyon.Grid.UserServer.Modules
             m_gate = gate ?? throw new ArgumentNullException(nameof(gate));
             m_invites = invites;
             m_applications = applications;
+            m_terms = terms;
         }
 
         /// <summary>The route <c>signup/create</c>: the call is synchronous, as the user server's handlers are; the counters are awaited here.</summary>
@@ -77,7 +79,7 @@ namespace Halcyon.Grid.UserServer.Modules
 
         private async Task<AccountServiceAnswer> CreateAsync(JsonElement? body)
         {
-            if (!ReadFields(body, out string first, out string last, out string password, out string addressText, out string code))
+            if (!ReadFields(body, out string first, out string last, out string password, out string addressText, out string code) || !ReadAgreement(body, out bool agreed))
                 return new AccountServiceAnswer(400, "bad_request", null);
 
             // With open in force no one else's word is needed. Without it, a valid invitation code is the way in (ADR 0051 decision 4.1): with no code, or with no table of codes, the form is not an attempt. With
@@ -120,6 +122,11 @@ namespace Halcyon.Grid.UserServer.Modules
             AccountCreationResult form = AccountCreation.CheckFormForSignUp(first, last, password);
             if (form.Outcome != AccountCreationOutcome.Created)
                 return FormRefusal(form.Outcome);
+
+            // The terms box (ADR 0051 decision 8.3): with sign-up asking for the terms, no account is made without it, and nothing is paid for or taken before this is known: no hash, no use of a code.
+            bool askTerms = m_terms != null && m_terms.AtSignUp && m_terms.Version != null;
+            if (askTerms && !agreed)
+                return Decided("terms_required");
 
             Guid? invite = null;
             if (inviteMode && codeGiven)
@@ -173,7 +180,8 @@ namespace Halcyon.Grid.UserServer.Modules
                 case AccountCreationOutcome.Created:
                     await CountTheAccountAsync(part).ConfigureAwait(false);
                     m_log.InfoFormat("[SIGN-UP]: An account was made by sign-up ({0}{1}).", made.Id, made.InventoryCreated ? String.Empty : ", its inventory is pending");
-                    // C2 (terms): record the acceptance of the terms with the account here, once [Terms] require holds "signup".
+                    if (askTerms)
+                        RecordTheAcceptance(made.Id.Guid);
                     return new AccountServiceAnswer(200, "created", new Dictionary<string, object>
                     {
                         ["first"] = made.FirstName,
@@ -193,6 +201,22 @@ namespace Halcyon.Grid.UserServer.Modules
                     return Decided("busy");
                 default:
                     return new AccountServiceAnswer(500, "error", null);
+            }
+        }
+
+        /// <summary>
+        /// Records the acceptance that came with the account (<see cref="TermsRules.ViaSignUp"/>). The account exists, so a store that cannot take the row does not unmake it: the log has the id and the type of the failure,
+        /// and where the terms are also asked at login the account is asked once more at its first login.
+        /// </summary>
+        private void RecordTheAcceptance(Guid account)
+        {
+            try
+            {
+                m_terms.Record(account, TermsRules.ViaSignUp);
+            }
+            catch (Exception e) when (!(e is OutOfMemoryException))
+            {
+                m_log.ErrorFormat("[SIGN-UP]: The acceptance of the terms of the account {0} could not be recorded ({1}).", account, e.GetType().Name);
             }
         }
 
@@ -322,6 +346,18 @@ namespace Halcyon.Grid.UserServer.Modules
 
             JsonElement root = body.Value;
             return TryString(root, "first", out first) && TryString(root, "last", out last) && TryString(root, "password", out password) && TryString(root, "address", out address) && TryString(root, "code", out code);
+        }
+
+        /// <summary><c>agree_to_terms</c>: a JSON <c>true</c> or <c>false</c> or absent (false). Anything else is not a call this contract makes.</summary>
+        private static bool ReadAgreement(JsonElement? body, out bool agreed)
+        {
+            agreed = false;
+            if (body == null || !body.Value.TryGetProperty("agree_to_terms", out JsonElement element) || element.ValueKind == JsonValueKind.Null)
+                return true;
+            if (element.ValueKind != JsonValueKind.True && element.ValueKind != JsonValueKind.False)
+                return false;
+            agreed = element.GetBoolean();
+            return true;
         }
 
         private static bool TryString(JsonElement root, string name, out string value)

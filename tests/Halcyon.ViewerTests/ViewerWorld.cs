@@ -273,6 +273,16 @@ namespace Halcyon.IntegrationTests.Viewer
             return m_grid.Logs(Simulator) + "\n" + m_aperture.OutputTail() + "\n" + m_inventory.OutputTail() + "\n" + m_inventorySecond.OutputTail() + "\n" + m_offline[0].OutputTail() + "\n" + m_offline[1].OutputTail();
         }
 
+        /// <summary>
+        /// A second copy of the user server on a port of its own, over the same database and grid server, with the environment given (a setting the shared copy must not have, such as <c>[Terms] require</c>). It is owned by
+        /// the world and stopped with it; the returned address is the login URI to give it.
+        /// </summary>
+        public async Task<string> StartOtherUserServer(System.Collections.Generic.IDictionary<string, string> environment)
+        {
+            (ChildProcess _, int port) = await m_grid.StartSecondUserServer(environment: environment);
+            return "http://127.0.0.1:" + port + "/";
+        }
+
         /// <summary>Makes an account on the user server's console, with an inventory, ready to log in.</summary>
         public async Task<ViewerAccount> CreateAccount(string first = null, string last = "Tester", string password = "viewer-test-password")
         {

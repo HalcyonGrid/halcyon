@@ -121,8 +121,9 @@ namespace Halcyon.AdminApi.Auth
         /// </summary>
         /// <param name="users">The process's user data layer: when given, the account routes (<see cref="AccountRoutes"/>: create, read, search, password, block, unblock, delete) are served in the <c>users</c> group beside the access routes, which share its path segment.</param>
         /// <param name="applicationDays">How long an approved application may be finished (<c>[SignUp] application_days</c>): the lifetime of the invitation that approving makes.</param>
+        /// <param name="terms">When given, <c>GET /v1/users/{id}/terms</c> (<c>users:read</c>, <see cref="Grid.UserTermsRoutes"/>) is served in the <c>users</c> group too: the user server holds the record of what an account accepted.</param>
         /// <param name="logoff">When given, <c>POST /v1/users/{id}/logoff</c> (<c>sessions:write</c>, <see cref="Grid.LogoffRoutes"/>) is served in the <c>users</c> group too: the user server knows where an account is.</param>
-        public static IEnumerable<AdminApiRouteGroup> AccessGroups(AdminAccounts accounts, string coreConnection, UserProfileManager users = null, Func<Guid, string, Grid.LogoffResult> logoff = null, int applicationDays = 14)
+        public static IEnumerable<AdminApiRouteGroup> AccessGroups(AdminAccounts accounts, string coreConnection, UserProfileManager users = null, Func<Guid, string, Grid.LogoffResult> logoff = null, int applicationDays = 14, Func<Guid, Grid.UserTermsModel> terms = null)
         {
             if (accounts == null || String.IsNullOrWhiteSpace(coreConnection))
                 return Array.Empty<AdminApiRouteGroup>();
@@ -132,6 +133,8 @@ namespace Halcyon.AdminApi.Auth
                 AccountRoutes.Map(group, users, new MySQLAdminAccounts(coreConnection));
                 if (logoff != null)
                     Grid.LogoffRoutes.Map(group, logoff);
+                if (terms != null)
+                    Grid.UserTermsRoutes.Map(group, terms);
             };
             // The look-alike policy of the names (handoff brief 62, part B): the user layer's own guard when the process gave it one, the default (refuse) otherwise.
             MySQLNameStore nameStore = new MySQLNameStore(coreConnection);

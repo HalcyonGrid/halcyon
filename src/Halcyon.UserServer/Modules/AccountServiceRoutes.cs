@@ -29,8 +29,8 @@ namespace Halcyon.Grid.UserServer.Modules
     {
         private static readonly ILog m_log = LogManager.GetLogger(MethodBase.GetCurrentMethod().DeclaringType);
 
-        // The routes are: signup/options, signup/create (with a sign-up service), signup/apply and signup/status (with the approval queue). account/invites is the service's (AccountInviteService) and is wired by the
-        // signed-in browser stage, not by a token alone.
+        // The routes are: signup/options, signup/create (with a sign-up service), signup/apply and signup/status (with the approval queue), and terms/current. account/invites and account/terms are the services'
+        // (AccountInviteService, AccountTermsService) and are wired by the signed-in browser stage, not by a token alone.
 
         /// <summary>Where the routes are: the one prefix, versioned.</summary>
         public const string Prefix = "/account-service/v1/";
@@ -42,18 +42,20 @@ namespace Halcyon.Grid.UserServer.Modules
 
         private readonly byte[][] m_tokenDigests;
         private readonly SignUpModesSetting m_modes;
+        private readonly AccountTerms m_terms;
         private readonly bool m_askNote;
         private readonly Dictionary<string, Func<JsonElement?, AccountServiceAnswer>> m_routes;
         private long m_refused;
         private long m_lastReport = Environment.TickCount64;
 
-        public AccountServiceRoutes(AccountServiceSettings settings, SignUpModesSetting modes, SignUpService signUp = null, SignUpApplicationService applications = null, bool askNote = true)
+        public AccountServiceRoutes(AccountServiceSettings settings, SignUpModesSetting modes, SignUpService signUp = null, SignUpApplicationService applications = null, bool askNote = true, AccountTerms terms = null)
         {
             if (settings == null)
                 throw new ArgumentNullException(nameof(settings));
             m_modes = modes ?? throw new ArgumentNullException(nameof(modes));
             Enabled = settings.Enabled;
             m_askNote = askNote;
+            m_terms = terms;
 
             List<byte[]> digests = new List<byte[]>();
             if (settings.Enabled)
@@ -65,6 +67,7 @@ namespace Halcyon.Grid.UserServer.Modules
             m_routes = new Dictionary<string, Func<JsonElement?, AccountServiceAnswer>>(StringComparer.Ordinal)
             {
                 [Prefix + "signup/options"] = SignUpOptions,
+                [Prefix + "terms/current"] = TermsCurrent,
             };
             if (signUp != null)
                 m_routes[Prefix + "signup/create"] = signUp.Create;
@@ -134,6 +137,23 @@ namespace Halcyon.Grid.UserServer.Modules
             Dictionary<string, object> fields = new Dictionary<string, object> { ["modes"] = modes };
             if (modes.Contains(SignUpModes.Approval))
                 fields["ask_note"] = m_askNote;
+            // The same for the terms box (ADR 0051 decision 8.3): the key is there only while sign-up asks for the terms, so what a page of the earlier stages reads has not changed.
+            if (m_terms != null && m_terms.AtSignUp)
+                fields["terms"] = true;
+            return AccountServiceAnswer.Ok(fields);
+        }
+
+        private AccountServiceAnswer TermsCurrent(JsonElement? body)
+        {
+            // Where the terms are asked and which version is in force: what a page shows or hides on, the same for every caller (it names no account). A grid with no terms says no to both and has no version.
+            Dictionary<string, object> fields = new Dictionary<string, object>
+            {
+                ["signup"] = m_terms != null && m_terms.AtSignUp,
+                ["login"] = m_terms != null && m_terms.AtLogin,
+            };
+            string version = m_terms?.Version;
+            if (version != null)
+                fields["version"] = version;
             return AccountServiceAnswer.Ok(fields);
         }
 

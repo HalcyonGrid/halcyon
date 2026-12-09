@@ -21,6 +21,7 @@
     <Compile Include="../Halcyon.Testing/FakeAccountUsers.cs" Link="Shared/FakeAccountUsers.cs" />
     <Compile Include="../Halcyon.Testing/MemoryInviteStore.cs" Link="Shared/MemoryInviteStore.cs" />
     <Compile Include="../Halcyon.Testing/MemoryApplicationStore.cs" Link="Shared/MemoryApplicationStore.cs" />
+    <Compile Include="../Halcyon.Testing/MemoryTermsStore.cs" Link="Shared/MemoryTermsStore.cs" />
     <Compile Include="../Halcyon.InventoryServer.Tests/MemoryInventoryStorage.cs" Link="Shared/MemoryInventoryStorage.cs" />
   </ItemGroup>
 

@@ -253,6 +253,16 @@ Read by the user server (ADR 0051, brief 123 item C1, [getting-in.md](getting-in
 | `[AccountService] token` | none (the routes are not there) | The secret of the account service channel: `POST /account-service/v1/...` on the user server's own port, called by the grid pages. **From the environment only** (`HALCYON__ACCOUNTSERVICE__TOKEN`) **or a file** (`token_file`; a relative path is relative to the configuration directory; one trailing newline is not part of it): a `token` in `Halcyon.toml` stops the start and the message names the key, never the value. At least 32 characters (`halcyon-admin grid init` makes 43). Both `token` and `token_file`, or a `token_file` that cannot be read or is empty, stops the start. With no token no route is registered and every path under `/account-service/` is the server's own `404`. The grid pages' `[GridPages] account_service_token` must be the same value. |
 | `[AccountService] token_previous`, `token_previous_file` | none | The secret being rotated out, from the same two sources: both are accepted while a rotation is open (the procedure is the service host's, [service-host.md](service-host.md#rotating-the-token): set the new one on the user server with the old one as `token_previous`, then on the grid pages, then drop `token_previous`). Setting it without `token`, or equal to `token`, stops the start. |
 
+## [Terms]
+
+Whether and where the terms of use are asked, and which version is in force ([getting-in.md](getting-in.md#terms)). Read by the user server only, at start: a change needs a restart (the version can also be set while running, through the row `terms_version`).
+
+| Key | Default | What it does |
+| --- | --- | --- |
+| `[Terms] require` | none (off) | Where the terms are asked, as a TOML array of words (or one text with commas): `signup` (the form on `/signup` and `signup/create` ask for agreement) and `login` (an account that has not accepted the current version is answered `tos` at login). Empty is off: nothing is asked or recorded and the login answers as it did. **Any other word stops the start**; the message names `[Terms] require` and quotes nothing. Configuration only. |
+| `[Terms] version` | none | The version in force while there is no `terms_version` row in `gridsettings` (`halcyon-admin grid set-terms` writes it without a restart). 1 to 32 letters, digits, dots, dashes and underscores. **`require` not empty with no version from either place stops the start.** |
+| `[Terms] login_message` | none | The text of the viewer's terms dialog, replacing the terms page's address. Up to 2,000 characters, no control characters except newline and tab; anything else stops the start with a message that names the key. |
+
 ## [Health]
 
 The health endpoints (ADR 0028).

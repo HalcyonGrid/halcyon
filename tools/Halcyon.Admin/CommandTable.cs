@@ -246,6 +246,13 @@ namespace Halcyon.Admin
             },
             new CommandSpec
             {
+                Group = "user", Verb = "terms", Method = "GET", Route = "/v1/users/{id}/terms", Needs = "users:read",
+                View = ViewSpec.RowsWithFooter("accepted", new[] { "version", "acceptedCurrent" }, "version", "accepted", "via"),
+                Summary = "Shows the terms an account accepted, newest first, with when and how (sign-up, login or account-page), and after them the version in force now and whether the account accepted it.",
+                Params = new[] { Id("id", "USER_ID", "The account's id (from user list).") },
+            },
+            new CommandSpec
+            {
                 Group = "user", Verb = "passwd", Method = "PUT", Route = "/v1/users/{id}/password", Needs = "users:write", View = ViewSpec.Record("id", "changed", "state", "revoked", "revocation", "note"),
                 Summary = "Sets an account's password and revokes its tokens. A blocked account stays blocked.",
                 Params = new[]
@@ -1001,6 +1008,19 @@ namespace Halcyon.Admin
                 View = ViewSpec.Record("modes"),
                 Summary = "Sets the sign-up modes for every copy of the user server: any of invite, open and approval (open and approval cannot both be in force). --mode \"\" closes sign-up whatever the configuration says.",
                 Params = new[] { Body("modes", ParamType.StringList, "A mode: invite, open or approval; repeat the option for each.", required: true, arg: "MODE", flag: "mode") },
+            },
+            new CommandSpec
+            {
+                Group = "grid", Verb = "terms", Method = "GET", Route = "/v1/grid/terms", Needs = "diagnostics:read",
+                View = ViewSpec.Record("version", "require"),
+                Summary = "Shows the version of the terms in force (empty when none is set) and where they are asked, as configured: signup, login, both, or neither. Point --url at the user server.",
+            },
+            new CommandSpec
+            {
+                Group = "grid", Verb = "set-terms", Method = "PUT", Route = "/v1/grid/terms", Needs = "grid:write",
+                View = ViewSpec.Record("version", "require"),
+                Summary = "Sets the version of the terms for every copy of the user server: 1 to 32 letters, digits, dots, dashes and underscores (a date is a good one). Where the terms are asked at login, every account is asked again at its next login.",
+                Params = new[] { Body("version", ParamType.String, "The label of the terms: 1 to 32 letters, digits, dots, dashes and underscores.", required: true, arg: "VERSION", flag: "terms-version") },
             },
             new CommandSpec
             {

@@ -13,7 +13,7 @@ using log4net;
 namespace Halcyon.GridPages
 {
     /// <summary>What the account service says is open to sign up: the modes in force, from a fixed list of words. Empty means closed (or that the service could not be asked, which looks the same on purpose).</summary>
-    internal sealed record SignUpOptions(IReadOnlyList<string> Modes, bool AskNote = true)
+    internal sealed record SignUpOptions(IReadOnlyList<string> Modes, bool AskNote = true, bool AskTerms = false)
     {
         public static readonly SignUpOptions Closed = new SignUpOptions(Array.Empty<string>());
     }
@@ -109,13 +109,13 @@ namespace Halcyon.GridPages
         /// password. Any way of getting no usable answer (not configured, not reachable, a timeout, a status but 200, a body that is not an object with a word from the contract's list) is <see cref="SignUpCreateAnswer.Unavailable"/>:
         /// the form says so in one sentence, whatever the cause. A <c>POST</c> that made an account is never retried.
         /// </summary>
-        public async Task<SignUpCreateAnswer> CreateAccountAsync(string address, string first, string last, string password, string code, CancellationToken cancel)
+        public async Task<SignUpCreateAnswer> CreateAccountAsync(string address, string first, string last, string password, string code, bool agreeToTerms, CancellationToken cancel)
         {
             if (!Configured)
                 return SignUpCreateAnswer.Unavailable;
 
             // An invitation code is sent as typed (the service reads it in any case, with spaces and dashes) and only when there is one; like a password it is never logged.
-            Dictionary<string, string> fields = new Dictionary<string, string>
+            Dictionary<string, object> fields = new Dictionary<string, object>
             {
                 ["address"] = address ?? String.Empty,
                 ["first"] = first ?? String.Empty,
@@ -124,6 +124,9 @@ namespace Halcyon.GridPages
             };
             if (!String.IsNullOrWhiteSpace(code))
                 fields["code"] = code;
+            // The agreement goes as a JSON true and only when the box was ticked: what a missing one means is the account service's to say.
+            if (agreeToTerms)
+                fields["agree_to_terms"] = true;
             string json = JsonSerializer.Serialize(fields);
             (byte[] body, string failure) = await CallAsync(CreatePath, json, cancel).ConfigureAwait(false);
             if (body != null)
@@ -240,7 +243,7 @@ namespace Halcyon.GridPages
             }
         }
 
-        private static readonly string[] CreateOutcomes = { "created", "closed", "busy", "name_unavailable", "bad_first_name", "bad_last_name", "bad_password", "bad_code" };
+        private static readonly string[] CreateOutcomes = { "created", "closed", "busy", "name_unavailable", "bad_first_name", "bad_last_name", "bad_password", "bad_code", "terms_required" };
 
         /// <summary>The outcome word of <c>signup/create</c> and, for <c>created</c>, the name as stored. A word that is not on the list (a later user server's, or a failure class) is no answer.</summary>
         private static bool TryParseCreate(byte[] body, out SignUpCreateAnswer answer)
@@ -396,7 +399,9 @@ namespace Halcyon.GridPages
                     }
                     // The note is asked for unless the service says, in a boolean, that it is not: any other value is the default.
                     bool askNote = !(root.TryGetProperty("ask_note", out JsonElement note) && note.ValueKind == JsonValueKind.False);
-                    options = new SignUpOptions(words, askNote);
+                    // The terms are asked only when the service says so in a boolean true: anything else is the default, which is no box.
+                    bool askTerms = root.TryGetProperty("terms", out JsonElement terms) && terms.ValueKind == JsonValueKind.True;
+                    options = new SignUpOptions(words, askNote, askTerms);
                     return true;
                 }
             }

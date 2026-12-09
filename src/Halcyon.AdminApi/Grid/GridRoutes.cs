@@ -26,6 +26,15 @@ namespace Halcyon.AdminApi.Grid
     public sealed record SignUpModel(IReadOnlyList<string> Modes);
 
     /// <summary>
+    /// The terms version in force (ADR 0051 decision 8.1): <see cref="Version"/> is the label of the terms (null when there is none) and <see cref="Require"/> says where they are asked, as configured (<c>signup</c>, <c>login</c>;
+    /// empty when they are not asked). The version is the one setting here that changes while the grid runs.
+    /// </summary>
+    public sealed record TermsModel(string Version, IReadOnlyList<string> Require);
+
+    /// <summary>The body of <c>PUT /v1/grid/terms</c>.</summary>
+    public sealed record TermsRequest(string Version);
+
+    /// <summary>
     /// What the user server gives the <c>grid</c> routes for the login settings. Concrete with delegates (AGENTS.md rule 2): the library cannot see the user server's login service.
     /// <see cref="Update"/> throws <see cref="ArgumentException"/> (and so <see cref="ArgumentOutOfRangeException"/>) for a value that is not acceptable and any other exception when the database cannot take it; nothing is then changed.
     /// </summary>
@@ -59,6 +68,17 @@ namespace Halcyon.AdminApi.Grid
     }
 
     /// <summary>
+    /// What the user server gives the terms routes: the version in force with where the terms are asked, and a way to set the version. <see cref="Set"/> throws <see cref="ArgumentException"/> for text that is not a version and
+    /// any other exception when the database cannot take it; nothing is then changed.
+    /// </summary>
+    public sealed class TermsControl
+    {
+        public Func<TermsModel> Read { get; init; }
+
+        public Action<string> Set { get; init; }
+    }
+
+    /// <summary>
     /// The <c>grid</c> routes (ADR 0037, brief 43 stage 2; <c>grid:write</c>, the reads <c>diagnostics:read</c>): the grid's settings an operator changes while it runs. **Every value is shared**: it is a row of
     /// <c>gridsettings</c> (core upgrade 13), so every copy of the service behind a balancer agrees, within the settings' short cache, and a restart keeps it; no route sets one copy's memory (AGENTS.md rule 13).
     /// The user server serves the login settings and the two location lists, the grid server the registration switch; both serve a group named <c>grid</c>, with different routes.
@@ -67,12 +87,12 @@ namespace Halcyon.AdminApi.Grid
     {
         public const string Tag = "grid";
 
-        /// <summary>The <c>grid</c> group of the user server: the login settings, the two location lists and the sign-up modes.</summary>
-        public static AdminApiRouteGroup UserServerGroup(string processName, LoginSettingsControl login, LocationListControl defaultRegions, LocationListControl defaultLogins, SignUpControl signUp)
+        /// <summary>The <c>grid</c> group of the user server: the login settings, the two location lists, the sign-up modes and the terms version.</summary>
+        public static AdminApiRouteGroup UserServerGroup(string processName, LoginSettingsControl login, LocationListControl defaultRegions, LocationListControl defaultLogins, SignUpControl signUp, TermsControl terms)
         {
-            if (login == null || defaultRegions == null || defaultLogins == null || signUp == null)
-                throw new ArgumentException("The user server's grid routes need the four settings.");
-            return Group(processName, login, defaultRegions, defaultLogins, null, null, signUp);
+            if (login == null || defaultRegions == null || defaultLogins == null || signUp == null || terms == null)
+                throw new ArgumentException("The user server's grid routes need the five settings.");
+            return Group(processName, login, defaultRegions, defaultLogins, null, null, signUp, terms);
         }
 
         /// <summary>The <c>grid</c> group of the grid server: the registration switch.</summary>
@@ -80,14 +100,14 @@ namespace Halcyon.AdminApi.Grid
         {
             if (enabled == null || set == null)
                 throw new ArgumentException("The grid server's grid routes need the registration switch.");
-            return Group(processName, null, null, null, enabled, set, null);
+            return Group(processName, null, null, null, enabled, set, null, null);
         }
 
         /// <summary>
         /// The <c>grid</c> group with the routes of whichever settings are given (a group is one path segment, and the two processes each serve their own routes in it): the user server gives the login settings and
         /// the lists, the grid server the registration switch. A test that describes every route gives them all.
         /// </summary>
-        public static AdminApiRouteGroup Group(string processName, LoginSettingsControl login, LocationListControl defaultRegions, LocationListControl defaultLogins, Func<bool> registrationEnabled, Action<bool> setRegistration, SignUpControl signUp)
+        public static AdminApiRouteGroup Group(string processName, LoginSettingsControl login, LocationListControl defaultRegions, LocationListControl defaultLogins, Func<bool> registrationEnabled, Action<bool> setRegistration, SignUpControl signUp, TermsControl terms = null)
         {
             if (String.IsNullOrEmpty(processName))
                 throw new ArgumentException("A process has a name.", nameof(processName));
@@ -99,6 +119,8 @@ namespace Halcyon.AdminApi.Grid
                     MapLogin(group, processName, login, defaultRegions, defaultLogins);
                 if (signUp != null)
                     MapSignUp(group, processName, signUp);
+                if (terms != null)
+                    MapTerms(group, processName, terms);
                 if (registrationEnabled != null && setRegistration != null)
                     MapRegistration(group, processName, registrationEnabled, setRegistration);
             });
@@ -163,6 +185,32 @@ namespace Halcyon.AdminApi.Grid
                 .WithName("setGridSignUp")
                 .WithSummary("Sets the sign-up modes in the shared data, for every copy of the user server: any of invite, open and approval (open and approval cannot both be in force); an empty list closes sign-up whatever the configuration says. Idempotent.")
                 .Produces<SignUpModel>(StatusCodes.Status200OK)
+                .ProducesApiErrors(StatusCodes.Status400BadRequest, StatusCodes.Status401Unauthorized, StatusCodes.Status403Forbidden, StatusCodes.Status429TooManyRequests, StatusCodes.Status503ServiceUnavailable);
+        }
+
+        private static void MapTerms(RouteGroupBuilder group, string processName, TermsControl control)
+        {
+            group.MapGet("/terms", (HttpContext context, AdminOperations ops) => ops.ReadAsync(context, () => Task.FromResult<IResult>(TypedResults.Ok(control.Read()))))
+                .RequireScope(Scopes.DiagnosticsRead)
+                .WithName("getGridTerms")
+                .WithSummary("The version of the terms in force (null when none is set) and where they are asked, as configured: signup, login, both, or neither (an empty list). The version is from the shared data, or from the configuration while nothing was set. Shared by every copy of the user server.")
+                .Produces<TermsModel>(StatusCodes.Status200OK)
+                .ProducesApiErrors(StatusCodes.Status401Unauthorized, StatusCodes.Status403Forbidden, StatusCodes.Status429TooManyRequests, StatusCodes.Status503ServiceUnavailable);
+
+            group.MapPut("/terms", (TermsRequest body, HttpContext context, AdminOperations ops) =>
+                {
+                    if (body?.Version == null)
+                        return Task.FromResult<IResult>(OperationErrors.BadRequest("Give version: a label of 1 to 32 letters, digits, dots, dashes and underscores (a date is a good one)."));
+                    return Write(ops, context, "grid.terms", processName, body, () =>
+                    {
+                        control.Set(body.Version);
+                        return control.Read();
+                    });
+                })
+                .RequireScope(Scopes.GridWrite)
+                .WithName("setGridTerms")
+                .WithSummary("Sets the version of the terms, in the shared data, for every copy of the user server: 1 to 32 letters, digits, dots, dashes and underscores. A new version asks every account again at its next login (where the terms are asked at login). Idempotent.")
+                .Produces<TermsModel>(StatusCodes.Status200OK)
                 .ProducesApiErrors(StatusCodes.Status400BadRequest, StatusCodes.Status401Unauthorized, StatusCodes.Status403Forbidden, StatusCodes.Status429TooManyRequests, StatusCodes.Status503ServiceUnavailable);
         }
 
@@ -231,7 +279,7 @@ namespace Halcyon.AdminApi.Grid
                 }
                 catch (ArgumentException)
                 {
-                    return Task.FromResult(OperationOutcome.Refused(StatusCodes.Status400BadRequest, OperationErrors.InvalidRequest, "A value is not acceptable (a location is Region Name/x/y/z, a message is at most 2048 characters without control characters, the sign-up modes are invite, open and approval, never open with approval)."));
+                    return Task.FromResult(OperationOutcome.Refused(StatusCodes.Status400BadRequest, OperationErrors.InvalidRequest, "A value is not acceptable (a location is Region Name/x/y/z, a message is at most 2048 characters without control characters, the sign-up modes are invite, open and approval, never open with approval, a terms version is 1 to 32 letters, digits, dots, dashes and underscores)."));
                 }
                 catch (Exception e) when (!(e is OutOfMemoryException))
                 {

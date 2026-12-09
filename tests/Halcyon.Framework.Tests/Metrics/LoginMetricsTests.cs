@@ -396,7 +396,7 @@ namespace Halcyon.Framework.Tests.Metrics
             {
                 LoginMetrics.Success, LoginMetrics.BadRequest, LoginMetrics.IpBanned, LoginMetrics.ViewerBlocked, LoginMetrics.Busy, LoginMetrics.BusyAddress,
                 LoginMetrics.Throttled, LoginMetrics.BadCredentials, LoginMetrics.PasswordResetRequired, LoginMetrics.Blocked,
-                LoginMetrics.AlreadyLoggedIn, LoginMetrics.InventoryFailed, LoginMetrics.RegionUnavailable, LoginMetrics.Error,
+                LoginMetrics.AlreadyLoggedIn, LoginMetrics.InventoryFailed, LoginMetrics.RegionUnavailable, LoginMetrics.TermsRequired, LoginMetrics.Error,
             };
             foreach (string outcome in fixedList)
                 Assert.That(row, Does.Contain("`" + outcome + "`"), outcome);

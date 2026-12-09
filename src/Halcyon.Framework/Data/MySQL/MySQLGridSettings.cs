@@ -27,9 +27,12 @@ namespace Halcyon.Data.MySQL
         /// <summary>The sign-up modes in force, comma separated (<c>invite,approval</c>; an empty row is "off"): the user server's, shared by every copy (ADR 0051 decision 2, brief 123 item C1).</summary>
         public const string SignUpModes = "signup_modes";
 
+        /// <summary>The version of the terms in force, a label of up to 32 letters, digits, dots, dashes and underscores: the user server's, shared by every copy (ADR 0051 decision 8.1, brief 123 item C2).</summary>
+        public const string TermsVersion = "terms_version";
+
         public static bool IsKnown(string name)
         {
-            return name == LoginLevel || name == LoginMotd || name == RegistrationEnabled || name == DefaultRegions || name == DefaultLogins || name == SignUpModes;
+            return name == LoginLevel || name == LoginMotd || name == RegistrationEnabled || name == DefaultRegions || name == DefaultLogins || name == SignUpModes || name == TermsVersion;
         }
     }
 

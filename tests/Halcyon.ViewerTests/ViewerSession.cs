@@ -90,7 +90,8 @@ namespace Halcyon.IntegrationTests.Viewer
         /// connecting anything: for tests of the login response itself, and of refusals.
         /// </summary>
         /// <param name="extraFields">Fields to add to, or replace in, the request struct (<c>passwd</c> too, to send a wrong one).</param>
-        public static async Task<string> RawLogin(ViewerWorld world, ViewerAccount account, string start = "last", IDictionary<string, object> extraFields = null)
+        /// <param name="loginUri">The login URI to use instead of the world's (another copy of the user server); null for the world's own.</param>
+        public static async Task<string> RawLogin(ViewerWorld world, ViewerAccount account, string start = "last", IDictionary<string, object> extraFields = null, string loginUri = null)
         {
             Hashtable fields = new Hashtable
             {
@@ -118,7 +119,7 @@ namespace Halcyon.IntegrationTests.Viewer
             }
 
             XmlRpcRequest request = new XmlRpcRequest("login_to_simulator", new ArrayList { fields });
-            using (HttpResponseMessage response = await s_http.PostAsync(world.LoginUri, new StringContent(XmlRpcWire.Serialize(request), Encoding.UTF8, "text/xml")))
+            using (HttpResponseMessage response = await s_http.PostAsync(loginUri ?? world.LoginUri, new StringContent(XmlRpcWire.Serialize(request), Encoding.UTF8, "text/xml")))
             {
                 Assert.That(response.IsSuccessStatusCode, Is.True, "The login server answered " + (int)response.StatusCode + "\n" + world.Logs());
                 return await response.Content.ReadAsStringAsync();

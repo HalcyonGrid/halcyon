@@ -20,6 +20,8 @@ By default an account is made by an operator (`halcyon-admin user create`). This
 | The modes: `[SignUp] modes`, and the row `signup_modes` | user server | Empty: closed |
 | `halcyon-admin grid sign-up` and `grid set-sign-up --mode M ...` | admin API of the user server | `GET` and `PUT /v1/grid/sign-up` |
 | The approval queue: `halcyon-admin sign-up applications`, `application`, `approve`, `reject` | admin API of the user server | `signup:read` and `signup:write` (the scopes of the invitation codes); `GET /v1/sign-up/applications[/{id}]`, `POST .../{id}:approve` and `:reject` |
+| The terms: `POST /account-service/v1/terms/current` (where they are asked and the version), the check in the login (`reason` `tos`), the box on `/signup`, and `account/terms` (the account page's history and accept) | user server and grid pages | Off until `[Terms] require` is set; `account/terms` is written and not served yet (below) |
+| The terms version: `[Terms] version`, and the row `terms_version`; `halcyon-admin grid terms` and `grid set-terms --terms-version VERSION`; `halcyon-admin user terms ID` | admin API of the user server | `GET` and `PUT /v1/grid/terms`, `GET /v1/users/{id}/terms`; table `account_terms` (core upgrade 24) |
 | The invitation codes: `halcyon-admin sign-up invite`, `invites`, `revoke-invite`, `clear-invite`, `retire-invites`, `clear-invites` | admin API of the user server | `signup:read` and `signup:write`; tables `signup_invites` and `signup_invite_uses` (core upgrade 22) |
 
 **Open sign-up.** With `open` in force, `/signup` asks for a first name, a last name (empty means a single-name account) and a password twice, and sends them to the account service, which makes the account. A name is
@@ -66,6 +68,29 @@ The applicant comes back to **`/signup/status`**, gives the code, and sees one o
 
 With `approval` **and** `invite`, a code lets you in at once and the form for those without one asks them to apply. With `approval` alone, an ordinary invitation code does not work: the operator said yes to one name. `open` and `approval` cannot both be in force.
 
+### Terms
+
+The terms of use are a page (the grid pages' `/terms`, which `get_grid_info` calls `tos`) and, with `[Terms] require` set, a record of who accepted which version of it. **Off by default**: with `require` empty nothing is asked and nothing is recorded, and the login answers byte for byte as it did.
+
+| Setting | Meaning |
+| --- | --- |
+| `[Terms] require` | Where the terms are asked: `"signup"`, `"login"` or both. Empty (the default) is off. Configuration only: a restart changes it. |
+| `[Terms] version` | The version in force while there is no `terms_version` row. A label of 1 to 32 letters, digits, dots, dashes and underscores (a date such as `2026-12-09` is a good one). |
+| `halcyon-admin grid set-terms --terms-version VERSION` | Sets the row `terms_version` for every copy of the user server; each follows within 5 seconds. A new version asks every account again. |
+| `[Terms] login_message` | The grid's own text for the terms dialog, replacing the page's address (at most 2,000 characters). |
+
+**With `require` not empty and no version in force the user server does not start**: an acceptance must name what was accepted. Set `[Terms] version`, or the row before the first start with a version in the configuration.
+
+**At login** (`"login"`): once the password has passed and the login level lets the account in, an account that has not accepted the current version is answered `login` false with the reason `tos`; the viewer opens its terms dialog with the answer's `message` and, on **Agree**, logs in again with `agree_to_tos` true, which is recorded when that login goes on (`via` 2); **Cancel** ends the attempt. This is asked **before the former session is ended and before any agent is made**, so a login that stops at the dialog changes nothing, and a wrong password with `agree_to_tos` true records nothing. `agree_to_tos` is a boolean on the wire; a string (`true`, `1`, `yes`) or a whole number other than 0 is read as true too, and anything else, or no field, as false. A viewer that sends `agree_to_tos` true on its first attempt has accepted: the field is the client's word, as a ticked box is. The login metrics gain the outcome `terms_required` ([metrics.md](metrics.md)).
+
+**The message** is the terms page's address, so that the dialog shows the page itself: `[GridInfo] tos` when the operator set it, otherwise `[GridPages] public_url` and `/terms`. The viewer opens the message as an address **only when it contains `http://`**, so an `https` address is sent with the fragment `#http://` after it (`https://grid.example/terms#http://`): a fragment never reaches a server and changes nothing a browser loads. With no address at all the message is a plain sentence the viewer shows as text. A viewer built without support for other grids shows its own terms page whatever the grid sends.
+
+**At sign-up** (`"signup"`): `signup/options` carries `terms: true`, the form on `/signup` (and the form that finishes an approved application) has a box with a link to the terms page, and `signup/create` takes `agree_to_terms` (a JSON boolean). Without it the answer is `terms_required`, before any hash is paid for, any use of an invitation code is taken or any account is made; with it the account is made and the acceptance is recorded with it (`via` 1). If the record cannot be written the account stays (the log has its id) and, where the terms are asked at login too, it is asked once more at its first login.
+
+**What is recorded**: the table `account_terms` (core upgrade 24), one row per account and version with the time (the database's clock) and how it was accepted (`sign-up`, `login` or `account-page`). Accepting twice keeps the first time. An earlier version's row stays: it is the account's history. `halcyon-admin user terms ID` shows it. **An account a website toolkit made has no row**, so with `"login"` on it is asked at its next login. A row stays when its account is deleted, since an account is only marked deleted.
+
+**The account page** (the signed-in browser stage) will show the history and let a resident accept the current version, asking for the password. The account service call for it, `account/terms` (`list` and `accept`), is written and tested, but **no route is registered for it**: it takes the resident from a `user_id` the caller supplies, which only the signed-in stage may do, so it answers as any path that is not there, as `account/invites` does.
+
 ### The limits of open sign-up
 
 All of them are counted before the password is hashed, in the shared store when the user server has one (so every copy counts together) and in the process otherwise. If the counters cannot be read, sign-up answers
@@ -95,7 +120,9 @@ An account made through a form also takes one place of the login gate's share fo
 3. **Look at it.** `halcyon-admin grid sign-up` shows the modes. `GET /signup` on the grid pages (the grid's `public_url`, `/signup`) shows the closed page, or the form page when a mode is in force.
    The counter `halcyon.signup.attempts` and `halcyon.signup.applications` ([metrics.md](metrics.md)) count attempts and the approval queue's calls by outcome.
 
-**Turning it off** is `grid set-sign-up --mode ""`, or removing the token (the account service is then not there at all and the page says closed).
+4. **Terms, if you want them.** Run the database upgrade (core upgrade 24), set `[Terms] version` (or `halcyon-admin grid set-terms --terms-version 2026-12-09` after the first start with `require` empty), then `[Terms] require = ["login"]` (and `"signup"` for the form's box) and restart one copy at a time. Turn it on only when **every copy of the user server and of the grid pages runs 10.1**: a 10.0.x user server knows no terms, so a login it answers skips them. `halcyon-admin grid terms` shows the version and where they are asked. Test it with a viewer: the dialog shows the page on an `http` grid and, with the fragment, on an `https` one ([viewer-validation.md](viewer-validation.md)).
+
+**Turning it off** is `grid set-sign-up --mode ""`, or removing the token (the account service is then not there at all and the page says closed). The terms are turned off by emptying `[Terms] require` and restarting; the record stays.
 
 ## What to know
 
@@ -111,5 +138,5 @@ An account made through a form also takes one place of the login gate's share fo
 - **Closed is one answer.** The page says the same thing whether sign-up is off, the account service is not configured, not reachable, slow (3 seconds) or answers something unexpected, so a stranger learns nothing of
   which; the log says which.
 
-Settings: [configuration.md](configuration.md#signup-and-accountservice). The routes: [admin-api.md](admin-api.md), [admin-cli.md](admin-cli.md). The page: [grid-pages.md](grid-pages.md#sign-up-signup).
+Settings: [configuration.md](configuration.md#signup-and-accountservice), [configuration.md](configuration.md#terms). The routes: [admin-api.md](admin-api.md), [admin-cli.md](admin-cli.md). The page: [grid-pages.md](grid-pages.md#sign-up-signup).
 The host's rules for a public form: [service-host.md](service-host.md#routes-that-need-no-token).

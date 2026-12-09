@@ -87,7 +87,7 @@ namespace Halcyon.IntegrationTests
             Assert.That(process.ExitCode, Is.EqualTo(1), "exit code 1, the configuration code (a restart does not help), on the service host too: not 3.\n" + output);
             string[] lines = output.Split('\n').Where(l => l.Contains("database schema is at")).ToArray();
             Assert.That(lines, Has.Length.EqualTo(1), "one line.\n" + output);
-            Assert.That(lines[0], Does.Contain(series + " database schema is at " + expectedLevel).And.Contain("needs upgrade 23").And.Contain("hc-database --upgrade --type " + series));
+            Assert.That(lines[0], Does.Contain(series + " database schema is at " + expectedLevel).And.Contain("needs upgrade 24").And.Contain("hc-database --upgrade --type " + series));
             Assert.That(output, Does.Not.Contain(Schema(connection)), "the schema's name is never written");
             Assert.That(output, Does.Not.Contain("halcyon-test"), "the password is never written");
             Assert.That(output, Does.Not.Contain("Password=").And.Not.Contain("Data Source="), "nor the connection string");
@@ -161,7 +161,7 @@ namespace Halcyon.IntegrationTests
         [Test]
         public void TheOfflineServiceRefusesADatabaseOfANewerMajorEvenAtALevelAboveItsOwn()
         {
-            string connection = MakeCore("off_major", "INSERT INTO schema_version (series, version, name, applied) VALUES ('core', 24, 'next', UTC_TIMESTAMP()), ('major', 11, 'Halcyon 11.0.0', UTC_TIMESTAMP())");
+            string connection = MakeCore("off_major", "INSERT INTO schema_version (series, version, name, applied) VALUES ('core', 25, 'next', UTC_TIMESTAMP()), ('major', 11, 'Halcyon 11.0.0', UTC_TIMESTAMP())");
 
             ChildProcess process = StartOffline(connection, out int port);
 
@@ -186,7 +186,7 @@ namespace Halcyon.IntegrationTests
         public async Task TheOfflineServiceNeverRefusesANewerSchemaOfItsOwnMajor()
         {
             // The rollback: the databases were upgraded by the next minor of this major, and this process is the minor before it.
-            string connection = MakeCore("off_newer", "INSERT INTO schema_version (series, version, name, applied) VALUES ('core', 24, 'next', UTC_TIMESTAMP()), ('core', 25, 'next2', UTC_TIMESTAMP()), ('major', 10, 'Halcyon 10.1.0', UTC_TIMESTAMP())");
+            string connection = MakeCore("off_newer", "INSERT INTO schema_version (series, version, name, applied) VALUES ('core', 25, 'next', UTC_TIMESTAMP()), ('core', 26, 'next2', UTC_TIMESTAMP()), ('major', 10, 'Halcyon 10.1.0', UTC_TIMESTAMP())");
 
             ChildProcess process = StartOffline(connection, out int port);
 
