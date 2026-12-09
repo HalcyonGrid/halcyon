@@ -1295,6 +1295,7 @@ namespace Halcyon.Region.Framework.Scenes
         {
             StopControlsForwarding();   // a crossing that is taken back, or an avatar that arrives: nothing more of this avatar's is forwarded
             ClearKeptControls();        // what was kept belongs to the crossing it was kept in: an avatar that returns and crosses out again must not carry the earlier snapshot over what it holds now
+            GameControlModule?.ResumeAfterTransit(UUID);   // a controller state kept while the avatar was in transit that the scripts have not had is posted now (ADR scripting/0009 point 7.1)
             SceneObjectPart part = GetSitTargetPart();
 
             DumpDebug("MakeRootAgent", "n/a");
@@ -2715,6 +2716,53 @@ namespace Halcyon.Region.Framework.Scenes
         }
 
         /// <summary>
+        /// Takes from the scripts of <paramref name="group"/> what this avatar's seat or worn object granted them without a dialog (<see cref="TaskInventoryItem.AutomaticPermissionsEndedByLeaving"/>): the avatar stood
+        /// up from the object, or the object it wore was dropped to the ground. What the avatar granted in the viewer's dialog, and <c>PERMISSION_TRIGGER_ANIMATION</c>, stay. A script is not told (as for a viewer's revoke,
+        /// <see cref="Scene.RevokeAnimationPermissions"/>), and the controller module stops sending it events when it finds the item no longer holds the permission.
+        /// </summary>
+        internal void RevokeAutomaticPermissionsOf(SceneObjectGroup group)
+        {
+            RevokeAutomaticPermissionsOf(group, false);
+        }
+
+        /// <param name="letGoOfControls">The scripts that hold <c>PERMISSION_TAKE_CONTROLS</c> from the seat or the wearing let go of the avatar's controls first (a worn object dropped to the ground goes on running; a stand does this for every script already).</param>
+        internal void RevokeAutomaticPermissionsOf(SceneObjectGroup group, bool letGoOfControls)
+        {
+            if (letGoOfControls)
+            {
+                foreach (SceneObjectPart prim in group.GetParts())
+                {
+                    List<TaskInventoryItem> taking;
+                    lock (prim.TaskInventory)
+                    {
+                        taking = prim.TaskInventory.Values.Where(i => i.PermsGranter == UUID && (i.PermsMask & 0x4 & ~i.DialogGrantedMask) != 0).ToList();
+                    }
+                    foreach (TaskInventoryItem item in taking)
+                        TriggerOnReleaseControls(this, prim, item, false);
+                }
+            }
+
+            foreach (SceneObjectPart prim in group.GetParts())
+            {
+                bool taken = false;
+                lock (prim.TaskInventory)
+                {
+                    foreach (TaskInventoryItem item in prim.TaskInventory.Values)
+                    {
+                        if (item.RevokeAutomaticPermissions(UUID) != 0)
+                            taken = true;
+                    }
+                }
+
+                if (taken)
+                {
+                    prim.Inventory.ForceInventoryPersistence();
+                    group.HasGroupChanged = true;
+                }
+            }
+        }
+
+        /// <summary>
         /// Perform the logic necessary to stand the client up.  This method also executes
         /// the stand animation.
         /// </summary>
@@ -2784,6 +2832,11 @@ namespace Halcyon.Region.Framework.Scenes
 
                             }
                         }
+
+                        // What the seat granted the object's scripts without a dialog ends with the seat (the owner's decision of 2026-12-08); a stand for a crossing is not the end of the ride, and the
+                        // vehicle that left is not here to take anything from.
+                        if (!fromCrossing && departedSeat == null)
+                            RevokeAutomaticPermissionsOf(part.ParentGroup);
 
                         // This avatar is no longer seated.
                         part.RemoveSeatedAvatar(this, !fromCrossing && departedSeat == null);

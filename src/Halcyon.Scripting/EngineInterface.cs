@@ -660,11 +660,15 @@ namespace Halcyon.Scripting
             if (evt == null || evt.TransitionToState != Halcyon.Phlox.VM.PostedEvent.NO_TRANSITION || evt.Args == null)
                 return false;
 
-            // A timer and a control are not sent between regions as events (ExecutionScheduler.IsCarriedElsewhere): one that comes is refused, as the sender never sends it.
+            // A timer, a control and a game_control are not sent between regions as events (ExecutionScheduler.IsCarriedElsewhere): one that comes is refused, as the sender never sends it.
             if (ExecutionScheduler.IsCarriedElsewhere(evt.EventType))
                 return false;
 
             if (!_eventsByIndex.TryGetValue((int)evt.EventType, out FunctionSig sig) || sig.ParamTypes.Length != evt.Args.Length)
+                return false;
+
+            // the mode snapshot belongs to a queued game_control event, which crosses in the script's state and never as a forwarded event (above): nothing forwarded carries one
+            if (evt.GameControl != null)
                 return false;
 
             if (evt.DetectVars != null && (evt.DetectVars.Length > MaxForwardedDetectVars || evt.DetectVars.Any(d => d == null)))
@@ -950,6 +954,27 @@ namespace Halcyon.Scripting
         public bool PostScriptEvent(LibreMetaverse.UUID itemID, string name, object[] args)
         {
             return this.PostScriptEvent(itemID, new Halcyon.Scripting.Shared.EventParams(name, args, null));
+        }
+
+        /// <summary>The <c>game_control</c> event of a post (ADR scripting/0009 points 4 and 11): the avatar, the button levels and the six axes, with the mode's snapshot riding along for the three mode functions.</summary>
+        internal static Halcyon.Phlox.VM.PostedEvent GameControlEvent(Halcyon.Region.Framework.Interfaces.GameControlPost post)
+        {
+            return new Halcyon.Phlox.VM.PostedEvent
+            {
+                EventType = Halcyon.Phlox.Types.SupportedEventList.Events.GAME_CONTROL,
+                Args = new object[] { post.Avatar.ToString(), post.ButtonLevels, new Halcyon.Phlox.Types.LSLList(post.Axes.Select(a => (object)a).ToArray()) },
+                DetectVars = new Halcyon.Phlox.VM.DetectVariables[0],
+                GameControl = new Halcyon.Phlox.VM.GameControlSnapshot { Mode = post.Mode, ModeButtons = post.ModeButtons, ModeAxes = post.ModeAxes ?? new short[0] },
+            };
+        }
+
+        /// <summary>Posts a <c>game_control</c> event to one script. It is not kept for a script that is not loaded.</summary>
+        public bool PostGameControl(LibreMetaverse.UUID itemID, Halcyon.Region.Framework.Interfaces.GameControlPost post)
+        {
+            if (post == null)
+                return false;
+            _exeScheduler.PostEvent(itemID, GameControlEvent(post), noDefer: true);
+            return true;
         }
 
         public bool PostObjectEvent(uint localId, string name, object[] args)

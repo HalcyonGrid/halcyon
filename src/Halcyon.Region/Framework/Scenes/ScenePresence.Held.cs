@@ -1238,6 +1238,7 @@ namespace Halcyon.Region.Framework.Scenes
                     m_held = null;
                     m_heldSessionEnding = false;
                     m_passedOn = true;
+                    GameControlModule?.DropState(UUID);   // the avatar went on with its vehicle: what this region held of its controller is stale if it comes back (ADR scripting/0009 point 7.8)
                     kept = standIn != null ? standIn.Retire(viewer) : new List<GridInstantMessage>();
                 }
                 ReleaseHeldSlotOnce();

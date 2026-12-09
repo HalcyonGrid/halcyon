@@ -663,6 +663,8 @@ namespace Halcyon.Framework
         event GenericCall2 OnRequestWearables;
         event GenericCall2 OnCompleteMovementToRegion;
         event UpdateAgent OnAgentUpdate;
+        /// <summary>The viewer's game-controller state (ADR scripting/0009), raised for a message that names this client's agent and session.</summary>
+        event GameControlData OnGameControlData;
         /// <summary>The viewer's vertical field of view in radians, as it sent it (unchecked: the presence bounds it).</summary>
         event AgentFOV OnAgentFOV;
         /// <summary>The size of the viewer's window in pixels, as it sent it (unchecked: the presence bounds it).</summary>

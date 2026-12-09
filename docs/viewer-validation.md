@@ -1196,6 +1196,148 @@ default
 - [ ] **A crossing keeps the hold.** Have everyone stand. Link the cube to a vehicle that Test Friend drives from the vehicle's own seat, so that the cube's seat is the free one. Say `/5 hold`, then touch the cube as Test User and press **Allow** (the script seats whoever touched last, and Test Friend was the last to touch), and say `/5 sit`: Test User is seated on the cube. Have Test Friend drive across the border of the test world's regions. *Good:* Test User stays seated across the border and the stand key is refused in the region entered with the same alert, as before the border.
 - [ ] **A restart keeps the flags.** Bring the vehicle back, have everyone stand and unlink the cube (Edit > Unlink). Say `/5 only`, take a copy of the cube into your inventory and rez it again (or restart the region): `/5 flags` says `7` on the cube (the sit target bit, allow unsit and scripted only).
 
+### Brief 123 item B8: game controllers (10.1)
+
+Automated: `GameControlDecoderTests` (the message's bytes, with a hand-written golden datagram), `GameControlModuleTests` (when the event fires, to whom, late arrivals), `LslGameControlTests` (the names, the permission, the three functions, one pending event) and `GameControlSnapshotWireTests`; no real viewer. What only a real viewer shows, **with a Firestorm master build** (ADR scripting/0009 question 6: the proof is on a master build, not on the stock release): that the viewer sends to a 10.1 region at all, what its keyboard walk looks like to a script, and the viewer's own question for the new permission. **No controller is needed**: the viewer folds the keyboard movement into the same state it sends for a gamepad. The part that crosses a border is the last block of this section, below the list of the first session's steps.
+
+As Test User, make a cube, name it **Pad test**, put this script in it, and wear it as an attachment later:
+
+```lsl
+default
+{
+    state_entry()
+    {
+        llOwnerSay("touch to ask for the game controller, then walk with the keyboard");
+    }
+
+    touch_start(integer n)
+    {
+        llRequestPermissions(llDetectedKey(0), PERMISSION_GAME_CONTROL);
+    }
+
+    run_time_permissions(integer p)
+    {
+        llOwnerSay("run_time_permissions " + (string)p);
+    }
+
+    game_control(key id, integer levels, list axes)
+    {
+        llOwnerSay("mode " + (string)llGetGameControlMode(id) + " levels " + (string)levels + " axes " + llList2CSV(axes)
+            + " | modal buttons " + (string)llGetGameControlModeButtons(id) + " modal axes " + llList2CSV(llGetGameControlModeAxes(id)));
+    }
+}
+```
+
+- [ ] **The viewer sends.** Log in to the 10.1 test region and, with the cube rezzed on the ground, touch it as Test User. *Good:* the viewer shows its own permission question from **Pad test** (write down the words of the new line, as the viewer has no name for it that Halcyon knows), and after **Allow** the script says `run_time_permissions 1048576`.
+- [ ] **A keyboard walk is an event.** Walk forward with W, then stop. *Good:* chat from the cube begins with `mode 0` (avatar), the first event reports the state the viewer holds at that moment, an axis in `axes` moves to near 1 (or -1) while you walk and back to 0 when you stop, `modal axes` has five values and the advance axis (index 1) follows the key; **nothing is said while you stand still and press nothing**, though the viewer goes on resending. Press and hold the sit or jump key: `modal buttons` shows the bit (`GAME_CONTROL_BUTTON_JUMP` is 1).
+- [ ] **A mode change is an event.** Press Mouselook (M). *Good:* one line with `mode 1` even if you have not moved. Leave Mouselook: `mode 0`. Open the flycam (the viewer's flycam shortcut), `mode 2` and `modal axes` has seven values; leave it.
+- [ ] **A refused permission.** Touch the cube and press **Deny**. *Good:* `run_time_permissions 0` and no more `game_control` lines, whatever you press.
+- [ ] **A worn object is granted at once.** Add `attach(key id) { if (id != NULL_KEY) llRequestPermissions(id, PERMISSION_GAME_CONTROL); }` to the script, take the cube into your inventory and wear it on the right hand. *Good:* no question is asked and `run_time_permissions 1048576` is said at once; walk and the lines come.
+- [ ] **A seat grants it too.** Put the unworn cube down, add `llSitTarget(<0.0, 0.0, 0.5>, ZERO_ROTATION);` to `state_entry` and a `changed(integer c)` handler that calls `llRequestPermissions(llAvatarOnSitTarget(), PERMISSION_GAME_CONTROL);` when `c & CHANGED_LINK` and someone sits, then sit on it. *Good:* no question is asked and `run_time_permissions 1048576` is said; the lines come as you press movement keys.
+- [ ] **A friend by remote.** Have Test Friend touch the (unworn) cube and press **Allow**: *Good:* Test Friend's keyboard walk is said by the cube (the id in the event is theirs) and yours is not, because the script holds one granter at a time.
+- [ ] **The first event after a reset.** Reset the script and ask again: *Good:* the first line after the grant repeats the state the viewer holds (that is the accepted repeat, ADR scripting/0009 question 7), and then only changes.
+- [ ] **A crossing.** The border walks below.
+
+**The crossing of the controller (session 2; ADR scripting/0009 point 7).** Automated: `GameControlCrossingTests`, `GameControlForwardingWindowTests`, `GameControlForwardWireTests` and `HeldRideTests.GameControl` in the region's unit tests (kept in transit and not posted, forwarded in the window with the keys, field 14, the relay to eight regions and its endings, the takeover, the load-time post), `GameControlAtACrossingTests` and `ScriptsAtACrossingReviewTests` in the script tests; no real viewer, and **a headless one cannot send the message** (LibreMetaverse has no `GameControlData`). This is the owner's check, with a **Firestorm `master` build** (the stock release cannot log in to Halcyon and Firestorm 7.2.5 sends no controller data), on the test world's two regions (the step **Two borders in a row** needs **three regions in a row**; with two, skip it), with the grid as far from the viewer as it can be if you can (the longer the one-way time, the longer the blackout the forwarding covers). **No gamepad is needed**: the keyboard walk is the controller state. The steps use two scripts: a **vehicle script** and a **HUD script**.
+
+The vehicle script goes into a box named **Pad sled** (a physical sled: it sits the driver, asks `PERMISSION_GAME_CONTROL` from the seated avatar, drives from the advance and turn axes of the `game_control` mode, and says each event as the script above does). Rez it near the border with room to run, sit on it, and hold W.
+
+```lsl
+// A sled that the seated driver steers with the game controller (docs/viewer-validation.md, the crossing of the controller).
+float SPEED = 15.0;       // metres a second at full advance
+float TURN_RATE = 1.2;    // radians a second at full turn
+key driver = NULL_KEY;
+
+drive(key id)
+{
+    list axes = llGetGameControlModeAxes(id);
+    float advance = llList2Float(axes, GAME_CONTROL_AXIS_ADVANCE);
+    float turn = llList2Float(axes, GAME_CONTROL_AXIS_TURN);
+    llSetVehicleVectorParam(VEHICLE_LINEAR_MOTOR_DIRECTION, <SPEED * advance, 0.0, 0.0>);
+    llSetVehicleVectorParam(VEHICLE_ANGULAR_MOTOR_DIRECTION, <0.0, 0.0, TURN_RATE * turn>);
+}
+
+default
+{
+    state_entry()
+    {
+        llSitTarget(<0.0, 0.0, 0.6>, ZERO_ROTATION);
+        llOwnerSay("ready: sit on me, then hold W");
+    }
+
+    changed(integer change)
+    {
+        if (change & CHANGED_LINK)
+        {
+            key sitter = llAvatarOnSitTarget();
+            if (sitter != NULL_KEY && driver == NULL_KEY)
+            {
+                driver = sitter;
+                llOwnerSay("seated");
+                llRequestPermissions(driver, PERMISSION_GAME_CONTROL);
+            }
+            else if (sitter == NULL_KEY && driver != NULL_KEY)
+            {
+                driver = NULL_KEY;
+                llSetStatus(STATUS_PHYSICS, FALSE);
+                llOwnerSay("stopped");
+            }
+        }
+    }
+
+    run_time_permissions(integer perms)
+    {
+        if (perms & PERMISSION_GAME_CONTROL)
+        {
+            llSetStatus(STATUS_PHYSICS, TRUE);
+            llSetVehicleType(VEHICLE_TYPE_SLED);
+            llSetBuoyancy(1.0);
+            llSetStatus(STATUS_ROTATE_X | STATUS_ROTATE_Y, FALSE);
+            llSetStatus(STATUS_ROTATE_Z, TRUE);
+            llSetVehicleFlags(VEHICLE_FLAG_HOVER_GLOBAL_HEIGHT);
+            vector here = llGetPos();
+            llSetVehicleFloatParam(VEHICLE_HOVER_HEIGHT, here.z);
+            llSetVehicleFloatParam(VEHICLE_HOVER_EFFICIENCY, 1.0);
+            llSetVehicleFloatParam(VEHICLE_HOVER_TIMESCALE, 0.3);
+            llSetVehicleFloatParam(VEHICLE_LINEAR_MOTOR_TIMESCALE, 0.3);
+            llSetVehicleFloatParam(VEHICLE_LINEAR_MOTOR_DECAY_TIMESCALE, 1000.0);
+            llSetVehicleFloatParam(VEHICLE_ANGULAR_MOTOR_TIMESCALE, 0.2);
+            llSetVehicleFloatParam(VEHICLE_ANGULAR_MOTOR_DECAY_TIMESCALE, 1000.0);
+            llSetVehicleVectorParam(VEHICLE_ANGULAR_FRICTION_TIMESCALE, <1000.0, 1000.0, 1000.0>);
+            llOwnerSay("driving");
+        }
+    }
+
+    game_control(key id, integer levels, list axes)
+    {
+        drive(id);
+        llOwnerSay("mode " + (string)llGetGameControlMode(id) + " levels " + (string)levels + " axes " + llList2CSV(axes)
+            + " | modal axes " + llList2CSV(llGetGameControlModeAxes(id)));
+    }
+}
+```
+
+The HUD script is the script above with this handler added, worn on a HUD point (the permission is granted at once, with no dialog):
+
+```lsl
+    attach(key id)
+    {
+        if (id != NULL_KEY)
+            llRequestPermissions(id, PERMISSION_GAME_CONTROL);
+    }
+```
+
+> [!NOTE]
+> After a **teleport** the first line in the new region can take seconds: the viewer's controller state is not sent again until its next resend, and the resend backs off with no upper limit. A delay there is not a failure; press a key or change something to make the viewer send, and **Record** how long it took.
+
+- [ ] **A vehicle across a border.** Sit on the vehicle, hold W (or push the controller stick) and drive across the border between Region A and Region B at speed. *Good:* the vehicle goes on being driven across the line without a pause, with no step in its speed; the script says events from the region it is in all the way (the chat shows lines on both sides of the border, none stops for a second at the line); release the key in Region B and it stops, not a second later. **Record** a stall at the border, a vehicle that carries on after the release, and whether the first line in Region B repeats the values of the last line in Region A (that repeat is accepted, ADR scripting/0009 question 7: at most one).
+- [ ] **A turn at the border.** Steer left or right as the vehicle crosses. *Good:* it turns when you press, not a moment later, and the path after the border is the path of the same turn in the middle of a region. **Record** a late turn and the speed.
+- [ ] **A HUD across a border.** Wear the HUD script, walk across the border on foot with W held and then with A and D alternating. *Good:* the HUD's chat shows the walk's lines on both sides of the border with no gap longer than a second at the line, and the first line in Region B is one line, not a burst. **Record** a gap, a burst and any line that comes twice.
+- [ ] **Through a held ride (the slow viewer).** Drive across the border with a passenger or yourself as the driver and cut the viewer's network (or block it in the firewall) for 10 seconds just before the line, keeping W held when it comes back. *Good:* the vehicle goes on driven by what the region left was sent before the cut and stops being driven by it only when the viewer is back; the third avatar sees the rider on the seat all along; when the viewer is back and takes the avatar over, the next lines come from its own messages and nothing repeats more than once. **Record** a vehicle that stops being driven at the cut or keeps going after the viewer is back, and a rider that jumps. (A held rider takes no input of its own: what drives the vehicle during the hold is what the region the viewer is still attached to forwards.)
+- [ ] **Two borders in a row (three regions).** Drive across two borders without stopping and with a key held. *Good:* the vehicle is still driven in the third region, with the lines from the third region's script, and the first line there is one. **Record** where it stopped being driven, if it did.
+- [ ] **A teleport forwards nothing.** Teleport from Region A to Region B while holding a key, with the HUD worn. *Good:* the HUD says one line in Region B with the state at that moment (the first state of a region always counts as a change) and then only changes; no line comes twice. **The first line can take seconds** (the viewer's next resend), and that is not a failure. **Record** the time it took and a burst.
+- [ ] **Turned back at the border.** Run at the border with the HUD worn and press the opposite key several times at the line. *Good:* the avatar goes back and forth without freezing and the HUD says each change once; after the last turn it says the state the keys are in. **Record** a HUD that goes quiet.
+
 ### Brief 31: TLS in front of the grid (ADR 0030)
 
 Automated: `TlsViewerTests` (the pinned Caddy in `tls internal` mode in the layout of ADR 0030 decision 9, two host names and a route per region process; a headless viewer logs in over

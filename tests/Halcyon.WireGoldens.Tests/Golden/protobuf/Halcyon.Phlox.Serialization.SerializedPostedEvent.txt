@@ -8,21 +8,26 @@ SerializedPostedEvent
   Args = null
   DetectVars = null
   TransitionToState = Int32 0
+  GameControl = null
 written again byte[2]
 0000: 08 00
 === Empty
-written byte[2]
-0000: 08 00
+written byte[4]
+0000: 08 00 2a 00
 read back
 SerializedPostedEvent
   EventType = Events.0
   Args = null
   DetectVars = null
   TransitionToState = Int32 0
-written again byte[2]
-0000: 08 00
+  GameControl = SerializedGameControlSnapshot
+    Mode = Int32 0
+    ModeButtons = UInt32 0
+    ModeAxes = null
+written again byte[4]
+0000: 08 00 2a 00
 === Full
-written byte[723]
+written byte[747]
 0000: 08 03 12 16 4a 14 0d 00 00 00 3f 15 00 00 00 3f 1d 00 00 00 3f 25 00 00 00 3f 12 16 4a 14 0d 00
 0020: 00 00 3f 15 00 00 00 3f 1d 00 00 00 3f 25 00 00 00 3f 1a c8 02 12 13 76 61 6c 75 65 20 31 32 33
 0040: 20 c3 a9 e4 b8 ad f0 9f 98 80 1a 13 76 61 6c 75 65 20 31 32 34 20 c3 a9 e4 b8 ad f0 9f 98 80 20
@@ -45,7 +50,8 @@ written byte[723]
 0260: c3 1d 00 00 2b 42 ba 01 0f 0d 00 80 2c 43 15 00 00 ac c3 1d 00 00 2c 42 c2 01 0f 0d 00 80 2d 43
 0280: 15 00 00 ad c3 1d 00 00 2d 42 ca 01 0f 0d 00 80 2e 43 15 00 00 ae c3 1d 00 00 2e 42 d2 01 13 76
 02a0: 61 6c 75 65 20 31 37 35 20 c3 a9 e4 b8 ad f0 9f 98 80 da 01 13 76 61 6c 75 65 20 31 37 36 20 c3
-02c0: a9 e4 b8 ad f0 9f 98 80 20 9a 87 f5 ff ff ff ff ff ff 01
+02c0: a9 e4 b8 ad f0 9f 98 80 20 9a 87 f5 ff ff ff ff ff ff 01 2a 16 08 b0 f7 f4 ff ff ff ff ff ff 01
+02e0: 10 9d d5 ca 08 18 c5 08 18 cb 08
 read back
 SerializedPostedEvent
   EventType = Events.ATTACH
@@ -128,7 +134,13 @@ SerializedPostedEvent
         BotID = "value 175 é中😀"
         Rezzer = "value 176 é中😀"
   TransitionToState = Int32 -179302
-written again byte[723]
+  GameControl = SerializedGameControlSnapshot
+    Mode = Int32 -181328
+    ModeButtons = UInt32 18000541
+    ModeAxes = Int16[][2]
+      [0] = Int16 -547
+      [1] = Int16 -550
+written again byte[747]
 0000: 08 03 12 16 4a 14 0d 00 00 00 3f 15 00 00 00 3f 1d 00 00 00 3f 25 00 00 00 3f 12 16 4a 14 0d 00
 0020: 00 00 3f 15 00 00 00 3f 1d 00 00 00 3f 25 00 00 00 3f 1a c8 02 12 13 76 61 6c 75 65 20 31 32 33
 0040: 20 c3 a9 e4 b8 ad f0 9f 98 80 1a 13 76 61 6c 75 65 20 31 32 34 20 c3 a9 e4 b8 ad f0 9f 98 80 20
@@ -151,7 +163,8 @@ written again byte[723]
 0260: c3 1d 00 00 2b 42 ba 01 0f 0d 00 80 2c 43 15 00 00 ac c3 1d 00 00 2c 42 c2 01 0f 0d 00 80 2d 43
 0280: 15 00 00 ad c3 1d 00 00 2d 42 ca 01 0f 0d 00 80 2e 43 15 00 00 ae c3 1d 00 00 2e 42 d2 01 13 76
 02a0: 61 6c 75 65 20 31 37 35 20 c3 a9 e4 b8 ad f0 9f 98 80 da 01 13 76 61 6c 75 65 20 31 37 36 20 c3
-02c0: a9 e4 b8 ad f0 9f 98 80 20 9a 87 f5 ff ff ff ff ff ff 01
+02c0: a9 e4 b8 ad f0 9f 98 80 20 9a 87 f5 ff ff ff ff ff ff 01 2a 16 08 b0 f7 f4 ff ff ff ff ff ff 01
+02e0: 10 9d d5 ca 08 18 c5 08 18 cb 08
 === an empty message
 read
 SerializedPostedEvent
@@ -159,6 +172,7 @@ SerializedPostedEvent
   Args = null
   DetectVars = null
   TransitionToState = Int32 0
+  GameControl = null
 written byte[2]
 0000: 08 00
 === a full message with fields 99999 of every wire type added
@@ -244,7 +258,13 @@ SerializedPostedEvent
         BotID = "value 175 é中😀"
         Rezzer = "value 176 é中😀"
   TransitionToState = Int32 -179302
-written byte[723]
+  GameControl = SerializedGameControlSnapshot
+    Mode = Int32 -181328
+    ModeButtons = UInt32 18000541
+    ModeAxes = Int16[][2]
+      [0] = Int16 -547
+      [1] = Int16 -550
+written byte[747]
 0000: 08 03 12 16 4a 14 0d 00 00 00 3f 15 00 00 00 3f 1d 00 00 00 3f 25 00 00 00 3f 12 16 4a 14 0d 00
 0020: 00 00 3f 15 00 00 00 3f 1d 00 00 00 3f 25 00 00 00 3f 1a c8 02 12 13 76 61 6c 75 65 20 31 32 33
 0040: 20 c3 a9 e4 b8 ad f0 9f 98 80 1a 13 76 61 6c 75 65 20 31 32 34 20 c3 a9 e4 b8 ad f0 9f 98 80 20
@@ -267,6 +287,7 @@ written byte[723]
 0260: c3 1d 00 00 2b 42 ba 01 0f 0d 00 80 2c 43 15 00 00 ac c3 1d 00 00 2c 42 c2 01 0f 0d 00 80 2d 43
 0280: 15 00 00 ad c3 1d 00 00 2d 42 ca 01 0f 0d 00 80 2e 43 15 00 00 ae c3 1d 00 00 2e 42 d2 01 13 76
 02a0: 61 6c 75 65 20 31 37 35 20 c3 a9 e4 b8 ad f0 9f 98 80 da 01 13 76 61 6c 75 65 20 31 37 36 20 c3
-02c0: a9 e4 b8 ad f0 9f 98 80 20 9a 87 f5 ff ff ff ff ff ff 01
+02c0: a9 e4 b8 ad f0 9f 98 80 20 9a 87 f5 ff ff ff ff ff ff 01 2a 16 08 b0 f7 f4 ff ff ff ff ff ff 01
+02e0: 10 9d d5 ca 08 18 c5 08 18 cb 08
 === a truncated full message
-EXCEPTION System.OverflowException
+EXCEPTION System.IO.EndOfStreamException

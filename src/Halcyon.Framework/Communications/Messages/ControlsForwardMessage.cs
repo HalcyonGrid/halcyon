@@ -65,6 +65,13 @@ namespace Halcyon.Framework.Communications.Messages
         [ProtoMember(13)]
         public uint Hops;
 
+        /// <summary>
+        /// The viewer's game-controller state, optional (ADR scripting/0009 point 7.2, new in 10.1): the whole latest state as the viewer sent it, forwarded beside the keys. Absent when the region left holds none for the
+        /// avatar, and an absent field changes nothing at the receiver. A reader that does not know the field skips it.
+        /// </summary>
+        [ProtoMember(14)]
+        public ForwardedGameControl GameControl;
+
         static ControlsForwardMessage()
         {
             ProtoBuf.Serializer.PrepareSerializer<ControlsForwardMessage>();

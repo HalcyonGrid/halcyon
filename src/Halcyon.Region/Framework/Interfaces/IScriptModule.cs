@@ -64,6 +64,12 @@ namespace Halcyon.Region.Framework.Interfaces
         bool PostForwardedScriptEvent(UUID itemID, byte[] serializedEvent);
         bool PostObjectEvent(uint localId, string name, Object[] args);
 
+        /// <summary>
+        /// Posts a <c>game_control</c> event to one script (ADR scripting/0009): the engine builds the event from <paramref name="post"/>, keeps the mode's snapshot with it and holds at most one pending event for
+        /// each avatar and script. The default does nothing: an engine of another kind has no such event. False when the script is not there to take it.
+        /// </summary>
+        bool PostGameControl(UUID itemID, GameControlPost post) { return false; }
+
         void DisableScriptTraces();
 
         byte[] GetBinaryStateSnapshot(UUID uUID, StopScriptReason stopScriptReason);

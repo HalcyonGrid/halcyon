@@ -166,6 +166,10 @@ namespace Halcyon.Phlox.VM
             if (queued.TransitionToState != PostedEvent.NO_TRANSITION && (queued.TransitionToState < 0 || queued.TransitionToState >= script.StateEvents.Length))
                 return "a queued event moves the script to a state it does not have";
 
+            GameControlSnapshot snapshot = queued.GameControl;
+            if (snapshot != null && (snapshot.Mode < 0 || snapshot.Mode > 255 || snapshot.ModeAxes == null || snapshot.ModeAxes.Length > GameControlSnapshot.MaxModeAxes))
+                return "a queued event has a game control snapshot this VM did not write";
+
             for (int s = 0; s < script.StateEvents.Length; s++)
             {
                 EventInfo handler = script.FindEvent(s, (int)queued.EventType);

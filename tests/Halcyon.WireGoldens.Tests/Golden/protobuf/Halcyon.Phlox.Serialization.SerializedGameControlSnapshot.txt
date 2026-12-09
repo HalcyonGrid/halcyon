@@ -1,0 +1,53 @@
+Halcyon.Phlox.Serialization.SerializedGameControlSnapshot
+=== Null
+written byte[0]
+read back
+SerializedGameControlSnapshot
+  Mode = Int32 0
+  ModeButtons = UInt32 0
+  ModeAxes = null
+written again byte[0]
+=== Empty
+written byte[0]
+read back
+SerializedGameControlSnapshot
+  Mode = Int32 0
+  ModeButtons = UInt32 0
+  ModeAxes = null
+written again byte[0]
+=== Full
+written byte[19]
+0000: 08 95 f0 ff ff ff ff ff ff ff 01 10 ea a7 12 18 1f 18 25
+read back
+SerializedGameControlSnapshot
+  Mode = Int32 -2027
+  ModeButtons = UInt32 300010
+  ModeAxes = Int16[][2]
+    [0] = Int16 -16
+    [1] = Int16 -19
+written again byte[19]
+0000: 08 95 f0 ff ff ff ff ff ff ff 01 10 ea a7 12 18 1f 18 25
+=== an empty message
+read
+SerializedGameControlSnapshot
+  Mode = Int32 0
+  ModeButtons = UInt32 0
+  ModeAxes = null
+written byte[0]
+=== a full message with fields 99999 of every wire type added
+read
+SerializedGameControlSnapshot
+  Mode = Int32 -2027
+  ModeButtons = UInt32 300010
+  ModeAxes = Int16[][2]
+    [0] = Int16 -16
+    [1] = Int16 -19
+written byte[19]
+0000: 08 95 f0 ff ff ff ff ff ff ff 01 10 ea a7 12 18 1f 18 25
+=== a truncated full message
+read
+SerializedGameControlSnapshot
+  Mode = Int32 -2027
+  ModeButtons = UInt32 300010
+  ModeAxes = Int16[][1]
+    [0] = Int16 -16

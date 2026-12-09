@@ -4474,6 +4474,27 @@ namespace Halcyon.Phlox.Types
                 ParamNames = new string[] {"agent_id", "link"},
                 TableIndex = 637
             }},
+            {"llGetGameControlMode", new FunctionSig {
+                FunctionName =  "llGetGameControlMode",
+                ReturnType = VarType.Integer,
+                ParamTypes = new VarType[] {VarType.Key},
+                ParamNames = new string[] {"id"},
+                TableIndex = 638
+            }},
+            {"llGetGameControlModeAxes", new FunctionSig {
+                FunctionName =  "llGetGameControlModeAxes",
+                ReturnType = VarType.List,
+                ParamTypes = new VarType[] {VarType.Key},
+                ParamNames = new string[] {"id"},
+                TableIndex = 639
+            }},
+            {"llGetGameControlModeButtons", new FunctionSig {
+                FunctionName =  "llGetGameControlModeButtons",
+                ReturnType = VarType.Integer,
+                ParamTypes = new VarType[] {VarType.Key},
+                ParamNames = new string[] {"id"},
+                TableIndex = 640
+            }},
      };
 	}
 }

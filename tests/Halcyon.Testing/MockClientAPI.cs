@@ -235,6 +235,12 @@ namespace Halcyon.Testing
         public event GenericCall2 OnCompleteMovementToRegion;
 
         public event UpdateAgent OnAgentUpdate;
+
+        public event GameControlData OnGameControlData;
+
+        /// <summary>Raises what the viewer's GameControlData message would, as the client stack decodes it (a test of the game-control module).</summary>
+        public void RaiseGameControlData(GameControlState state) { OnGameControlData?.Invoke(this, state); }
+
         public event AgentFOV OnAgentFOV;
         public event AgentHeightWidth OnAgentHeightWidth;
 

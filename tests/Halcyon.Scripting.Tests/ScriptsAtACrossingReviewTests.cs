@@ -477,6 +477,34 @@ namespace Halcyon.Scripting.Tests
             }
         }
 
+        [Test]
+        public void AGameControlThatReachesTheScriptAfterTheSnapshotIsNotForwarded()
+        {
+            UUID item = UUID.Random(), asset = UUID.Random();
+            CrossingRegion entered = Region(1001, "Entered");
+            CrossingRegion left = Region(1000, "Left");
+            left.RezObject(item, asset, Messages);
+            left.StartScripts(ScriptStartFlags.None);
+            Assert.That(left.WaitFor("started"), Is.True);
+
+            byte[] state = Leave(left, item)[item];
+            Assert.That(left.Engine.PostGameControl(item, new Halcyon.Region.Framework.Interfaces.GameControlPost { Avatar = UUID.Random(), ButtonLevels = 1, Axes = new float[6], ModeAxes = new short[0] }), Is.True);   // the region entered raises it from the state the avatar's controls forward
+            Assert.That(left.Engine.PostScriptEvent(item, "link_message", new object[] { 0, 1, "after", UUID.Zero.ToString() }), Is.True);
+            entered.RezObject(item, asset, Messages);
+            entered.Part.SetSavedScriptStates(new Dictionary<UUID, byte[]> { [item] = state });
+            left.CrossedTo(entered, true);
+            Unload(left, item);
+
+            Assert.That(System.Threading.SpinWait.SpinUntil(() => Forwarded(left) >= 1, 10000), Is.True);
+            Assert.That(left.Scene.ScriptEventForwarder.WhenIdle(item).Wait(10000), Is.True);
+            Assert.That(Forwarded(left), Is.EqualTo(1), "only the link message: a game_control sent as well would run twice in the region entered");
+            lock (left.ForwardedMessages)
+            {
+                PostedEvent only = SerializedPostedEvent.FromBytes(left.ForwardedMessages.SelectMany(m => m.Message.Events).Single().Event);
+                Assert.That(only.EventType, Is.EqualTo(SupportedEventList.Events.LINK_MESSAGE));
+            }
+        }
+
         private const string ObjectRez = "default { state_entry() { llRegionSay(7, \"started\"); } object_rez(key id) { llRegionSay(7, \"rez:\" + (string)id); } touch_end(integer n) { llRegionSay(7, \"alive\"); } }";
 
         [Test]

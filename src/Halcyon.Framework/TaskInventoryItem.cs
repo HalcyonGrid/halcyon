@@ -381,6 +381,29 @@ namespace Halcyon.Framework
             return true;
         }
 
+        /// <summary>
+        /// The permissions an avatar's seat or worn object grants a script without a dialog, which end when the avatar stands up or the worn object is dropped (the owner's decision of 2026-12-08, ADR scripting/0009):
+        /// <c>PERMISSION_TAKE_CONTROLS</c> (0x4), <c>PERMISSION_TRACK_CAMERA</c> (0x400), <c>PERMISSION_CONTROL_CAMERA</c> (0x800) and <c>PERMISSION_GAME_CONTROL</c> (0x100000). <c>PERMISSION_TRIGGER_ANIMATION</c> is not
+        /// one of them: the usual unsit handlers stop an animation after the avatar is gone and still need it.
+        /// </summary>
+        public const int AutomaticPermissionsEndedByLeaving = 0x4 | 0x400 | 0x800 | 0x100000;
+
+        /// <summary>
+        /// The bits of the grant that the avatar gave in the viewer's dialog, which standing up does not take back. Set when a dialog's answer is taken and cleared when a seat or an attachment grants without one. Not
+        /// stored: an item that was loaded or crossed with its object has none, and what it holds from an avatar leaving its seat counts as the seat's.
+        /// </summary>
+        public int DialogGrantedMask { get; set; }
+
+        /// <summary>
+        /// Takes from the grant <paramref name="granter"/> gave the bits that the seat or the worn object granted automatically (<see cref="AutomaticPermissionsEndedByLeaving"/>, less what the dialog granted).
+        /// Returns the bits taken, 0 when the item holds nothing of the kind from that avatar. The caller marks the object's inventory for saving.
+        /// </summary>
+        public int RevokeAutomaticPermissions(UUID granter)
+        {
+            int bits = _permsMask & AutomaticPermissionsEndedByLeaving & ~DialogGrantedMask;
+            return bits != 0 && RevokePermissions(granter, bits) ? bits : 0;
+        }
+
         public int Type
         {
             get {

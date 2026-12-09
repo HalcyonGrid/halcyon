@@ -5418,6 +5418,7 @@ namespace Halcyon.Region.Framework.Scenes
                     Far = message.Far,
                     ReceivedAt = System.Diagnostics.Stopwatch.GetTimestamp() - (long)(Math.Max(0f, message.AgeMilliseconds) * System.Diagnostics.Stopwatch.Frequency / 1000f),
                     Hops = message.Hops + 1,
+                    GameControl = message.GameControl?.ToState(),   // the controller state travels along the pointers with the keys, as it came (ADR scripting/0009 point 7.6)
                 });
             });
         }

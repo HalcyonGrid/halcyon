@@ -698,6 +698,9 @@ namespace Halcyon.Phlox.Glue
 				Shim_llSetLinkSitFlags,  //635
 				Shim_llGetLinkSitFlags,  //636
 				Shim_llSitOnLink,  //637
+				Shim_llGetGameControlMode,  //638
+				Shim_llGetGameControlModeAxes,  //639
+				Shim_llGetGameControlModeButtons,  //640
         };
 
         public void SetScriptEventFlags()
@@ -6637,6 +6640,33 @@ namespace Halcyon.Phlox.Glue
             string p0 = ConvToString(self._interpreter.ScriptState.Operands.Pop());
 
             int ret = self._systemAPI.llSitOnLink(p0, p1);
+
+            self._interpreter.SafeOperandsPush(ConvToLSLType(ret));
+        }
+
+        static private void Shim_llGetGameControlMode(SyscallShim self)
+        {
+            string p0 = ConvToString(self._interpreter.ScriptState.Operands.Pop());
+
+            int ret = self._systemAPI.llGetGameControlMode(p0);
+
+            self._interpreter.SafeOperandsPush(ConvToLSLType(ret));
+        }
+
+        static private void Shim_llGetGameControlModeAxes(SyscallShim self)
+        {
+            string p0 = ConvToString(self._interpreter.ScriptState.Operands.Pop());
+
+            LSLList ret = self._systemAPI.llGetGameControlModeAxes(p0);
+
+            self._interpreter.SafeOperandsPush(ConvToLSLType(ret));
+        }
+
+        static private void Shim_llGetGameControlModeButtons(SyscallShim self)
+        {
+            string p0 = ConvToString(self._interpreter.ScriptState.Operands.Pop());
+
+            int ret = self._systemAPI.llGetGameControlModeButtons(p0);
 
             self._interpreter.SafeOperandsPush(ConvToLSLType(ret));
         }

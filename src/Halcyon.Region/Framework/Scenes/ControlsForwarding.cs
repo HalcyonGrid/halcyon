@@ -184,11 +184,23 @@ namespace Halcyon.Region.Framework.Scenes
         /// <summary>How many regions the message has been relayed through already (the forward pointers' relay, ADR 0048 point 4); 0 for a viewer's own update.</summary>
         public uint Hops;
 
+        /// <summary>
+        /// The viewer's latest game-controller state, raw (ADR scripting/0009 points 7.2 and 7.3): the snapshot holds the latest keys and the latest controller state together, so that an offer from either source carries
+        /// the other's latest and neither goes back in time. Null when the region holds none for the avatar: the message then leaves field 14 out.
+        /// </summary>
+        public GameControlState GameControl;
+
         /// <summary>When the region received the update (<see cref="Stopwatch.GetTimestamp"/>).</summary>
         public long ReceivedAt;
 
         /// <summary>Counts up with each update kept: what a sender has already put in a message is told from what came after by this.</summary>
         public long Revision;
+
+        /// <summary>A copy: the window keeps the snapshot it was offered, so one that is offered again with something changed is a new one.</summary>
+        public ControlsSnapshot Copy()
+        {
+            return (ControlsSnapshot)MemberwiseClone();
+        }
 
         public static ControlsSnapshot Of(AgentUpdateArgs update, long receivedAt)
         {
@@ -234,6 +246,8 @@ namespace Halcyon.Region.Framework.Scenes
         private readonly SemaphoreSlim _signal = new SemaphoreSlim(0);
         private readonly ChatRelayBucket _bucket;
         private readonly long _endsAt;
+        private readonly Action _ended;
+        private GameControlState _lastGame;
         private ControlsOutcome? _endedWith;
         private ControlsSnapshot _pending;
         private bool _pendingUrgent;
@@ -251,8 +265,10 @@ namespace Halcyon.Region.Framework.Scenes
         /// <param name="sender">The region that sends, by handle: the region entered checks it is the sender recorded for the epoch.</param>
         /// <param name="epoch">The epoch the crossing carried.</param>
         /// <param name="initialFlags">The control flags the update of the crossing carried: a first message that differs from them goes at once.</param>
-        public ControlsForwardingWindow(UUID agent, ulong sender, uint epoch, uint initialFlags, SendMessage send, RegionMeasurements measurements, Func<long> nowMilliseconds = null, TimeSpan? lasts = null)
+        /// <param name="ended">Run once when the window has ended, whatever ended it (its time, an answer that is not a taken message, a stop): the region left drops its per-avatar controller state then (ADR scripting/0009 point 7.8).</param>
+        public ControlsForwardingWindow(UUID agent, ulong sender, uint epoch, uint initialFlags, SendMessage send, RegionMeasurements measurements, Func<long> nowMilliseconds = null, TimeSpan? lasts = null, Action ended = null)
         {
+            _ended = ended;
             _agent = agent;
             _sender = sender;
             _epoch = epoch;
@@ -306,6 +322,14 @@ namespace Halcyon.Region.Framework.Scenes
                 bool changed = !_haveLastFlags || snapshot.ControlFlags != _lastFlags;
                 _lastFlags = snapshot.ControlFlags;
                 _haveLastFlags = true;
+
+                // A change of the controller's input is as urgent as a change of the keys (ADR scripting/0009 point 7.1); a resend of the same input, with a new Packet number, is coalesced like keys that did not change.
+                if (snapshot.GameControl != null)
+                {
+                    if (_lastGame == null || !_lastGame.SameInputAs(snapshot.GameControl))
+                        changed = true;
+                    _lastGame = snapshot.GameControl;
+                }
 
                 // An older one that never went out alone: the latest says everything it did. Replaced while the sender waits for a rate token it is a drop for the rate (counted dropped); replaced
                 // while the coalescing interval has not passed or a message is on its way it is only coalesced.
@@ -407,6 +431,7 @@ namespace Halcyon.Region.Framework.Scenes
                         Far = snapshot.Far,
                         AgeMilliseconds = (float)Stopwatch.GetElapsedTime(snapshot.ReceivedAt).TotalMilliseconds,
                         Hops = snapshot.Hops,
+                        GameControl = ForwardedGameControl.From(snapshot.GameControl),
                     };
 
                     (int status, string word) = await _send(message).ConfigureAwait(false);
@@ -437,6 +462,14 @@ namespace Halcyon.Region.Framework.Scenes
             finally
             {
                 _stopped = true;
+                try
+                {
+                    _ended?.Invoke();
+                }
+                catch (Exception e) when (!(e is OutOfMemoryException))
+                {
+                    m_log.WarnFormat("[CROSSING]: {0} controls forwarding end handler failed ({1})", _agent, e.GetType().Name);
+                }
             }
         }
     }

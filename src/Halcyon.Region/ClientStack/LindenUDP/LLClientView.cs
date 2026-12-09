@@ -1128,6 +1128,7 @@ namespace Halcyon.Region.ClientStack.LindenUDP
         public event ObjectDrop OnObjectDrop;
         public event GenericCall2 OnCompleteMovementToRegion;
         public event UpdateAgent OnAgentUpdate;
+        public event GameControlData OnGameControlData;
         public event AgentRequestSit OnAgentRequestSit;
         public event AgentSit OnAgentSit;
         public event AvatarPickerRequest OnAvatarPickerRequest;
@@ -5092,6 +5093,28 @@ namespace Halcyon.Region.ClientStack.LindenUDP
                 if (handlerAgentUpdate != null)
                     handlerAgentUpdate(this, agenUpdate.AgentData);
             }
+
+            return true;
+        }
+
+        /// <summary>
+        /// The viewer's game-controller state (<c>GameControlData</c>, ADR scripting/0009), decoded by <see cref="GameControlWire"/> because the packet library does not know the message. As for the AgentUpdate,
+        /// a message that names another agent or another session changes nothing. Returns false for such a message, true when it was handled (a frozen avatar's is ignored).
+        /// </summary>
+        public bool HandleGameControlData(GameControlPacket packet)
+        {
+            if (m_frozenUser) return true;
+
+            if (packet.SessionId != m_sessionId || packet.AgentId != m_agentId)
+            {
+                // The agent ids only: a session id is a credential and is never logged (docs/security.md, "What is never logged").
+                m_log.WarnFormat("GameControlData: Agent/Session mismatch - agent {0}, packet claims agent {1}", m_agentId, packet.AgentId);
+                return false;
+            }
+
+            GameControlData handler = OnGameControlData;
+            if (handler != null)
+                handler(this, packet.State);
 
             return true;
         }

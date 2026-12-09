@@ -4652,6 +4652,8 @@ namespace Halcyon.Scripting
                 m_host.Inventory.ForceInventoryPersistence();
                 m_host.ParentGroup.HasGroupChanged = true;
             }
+
+            NoteGameControlGrant(item, granter, mask);
         }
 
         private int GetImplicitPermissions(TaskInventoryItem item, UUID agentID)
@@ -4667,7 +4669,8 @@ namespace Halcyon.Scripting
                                 ScriptBaseClass.PERMISSION_CONTROL_CAMERA |
                                 ScriptBaseClass.PERMISSION_TRACK_CAMERA |
                                 ScriptBaseClass.PERMISSION_ATTACH |
-                                ScriptBaseClass.PERMISSION_OVERRIDE_ANIMATIONS;
+                                ScriptBaseClass.PERMISSION_OVERRIDE_ANIMATIONS |
+                                ScriptBaseClass.PERMISSION_GAME_CONTROL;   // the wearer's own controller (ADR scripting/0009 point 3)
             }
             else if (m_host.ParentGroup.IsSeatedAnywhere(agentID)) // Sitting avatar
             {
@@ -4675,7 +4678,8 @@ namespace Halcyon.Scripting
                 implicitPerms = ScriptBaseClass.PERMISSION_TRIGGER_ANIMATION |
                                 ScriptBaseClass.PERMISSION_CONTROL_CAMERA |
                                 ScriptBaseClass.PERMISSION_TRACK_CAMERA |
-                                ScriptBaseClass.PERMISSION_TAKE_CONTROLS;
+                                ScriptBaseClass.PERMISSION_TAKE_CONTROLS |
+                                ScriptBaseClass.PERMISSION_GAME_CONTROL;   // the seated avatar's own controller drives the vehicle it sits on (ADR scripting/0009 point 3)
             }
             else
             {
@@ -4721,6 +4725,7 @@ namespace Halcyon.Scripting
             {
                 item.PermsGranter = agentID;
                 item.PermsMask = perm;
+                item.DialogGrantedMask = 0;   // the seat or the wearing granted it: standing up or dropping the object takes it back
             }
             PermsChange(item, item.PermsGranter, item.PermsMask);
 
@@ -4996,6 +5001,8 @@ namespace Halcyon.Scripting
                 item = m_host.TaskInventory[invItemID];
             }
             PermsChange(item, client.AgentId, answer);
+            lock (m_host.TaskInventory)
+                item.DialogGrantedMask = answer;   // the avatar said yes in the viewer's dialog: standing up does not take it back
 
             m_ScriptEngine.PostScriptEvent(m_itemID, new EventParams(
                     "run_time_permissions", new Object[] {

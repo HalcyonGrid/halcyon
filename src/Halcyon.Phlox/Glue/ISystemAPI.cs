@@ -662,5 +662,8 @@ namespace Halcyon.Phlox.Glue
         void llSetLinkSitFlags(int link, int flags);
         int llGetLinkSitFlags(int link);
         int llSitOnLink(string agent_id, int link);
+        int llGetGameControlMode(string id);
+        LSLList llGetGameControlModeAxes(string id);
+        int llGetGameControlModeButtons(string id);
     }
 }

@@ -30,9 +30,9 @@ SerializedRuntimeState
 written again byte[24]
 0000: 08 00 10 00 48 00 5a 04 08 01 10 0f 62 04 08 01 10 0f 6a 04 08 01 10 0f
 === Empty
-written byte[39]
+written byte[41]
 0000: 08 00 10 00 32 04 0a 02 0a 00 3a 00 48 00 5a 04 08 01 10 0f 62 04 08 01 10 0f 6a 04 08 01 10 0f
-0020: 7a 02 08 00 82 01 00
+0020: 7a 04 08 00 2a 00 82 01 00
 read back
 SerializedRuntimeState
   IP = Int32 0
@@ -62,6 +62,10 @@ SerializedRuntimeState
     Args = null
     DetectVars = null
     TransitionToState = Int32 0
+    GameControl = SerializedGameControlSnapshot
+      Mode = Int32 0
+      ModeButtons = UInt32 0
+      ModeAxes = null
   PermsGranter = ""
   GrantedPermsMask = Int32 0
   ActiveListens = null
@@ -70,11 +74,11 @@ SerializedRuntimeState
   TotalRuntime = float 0
   CompilerOutputVersion = Int32 0
   StoppedAtCaptureMilliseconds = Int32 0
-written again byte[39]
+written again byte[41]
 0000: 08 00 10 00 32 04 0a 02 0a 00 3a 00 48 00 5a 04 08 01 10 0f 62 04 08 01 10 0f 6a 04 08 01 10 0f
-0020: 7a 02 08 00 82 01 00
+0020: 7a 04 08 00 2a 00 82 01 00
 === Full
-written byte[3126]
+written byte[3198]
 0000: 08 95 f0 ff ff ff ff ff ff ff 01 10 a0 e8 ff ff ff ff ff ff ff 01 1a 16 4a 14 0d 00 00 00 3f 15
 0020: 00 00 00 3f 1d 00 00 00 3f 25 00 00 00 3f 1a 16 4a 14 0d 00 00 00 3f 15 00 00 00 3f 1d 00 00 00
 0040: 3f 25 00 00 00 3f 22 16 4a 14 0d 00 00 00 3f 15 00 00 00 3f 1d 00 00 00 3f 25 00 00 00 3f 22 16
@@ -90,7 +94,7 @@ written byte[3126]
 0180: ff ff ff 01 18 98 d2 e1 ff ff ff ff ff ff 01 20 a3 ca e1 ff ff ff ff ff ff 01 10 ae c2 e1 ff ff
 01a0: ff ff ff ff 01 1a 16 4a 14 0d 00 00 00 3f 15 00 00 00 3f 1d 00 00 00 3f 25 00 00 00 3f 1a 16 4a
 01c0: 14 0d 00 00 00 3f 15 00 00 00 3f 1d 00 00 00 3f 25 00 00 00 3f 3a 0b 08 cb 94 da ff ff ff ff ff
-01e0: ff 01 42 d3 05 08 18 12 16 4a 14 0d 00 00 00 3f 15 00 00 00 3f 1d 00 00 00 3f 25 00 00 00 3f 12
+01e0: ff 01 42 eb 05 08 08 12 16 4a 14 0d 00 00 00 3f 15 00 00 00 3f 1d 00 00 00 3f 25 00 00 00 3f 12
 0200: 16 4a 14 0d 00 00 00 3f 15 00 00 00 3f 1d 00 00 00 3f 25 00 00 00 3f 1a c8 02 12 13 76 61 6c 75
 0220: 65 20 37 33 36 20 c3 a9 e4 b8 ad f0 9f 98 80 1a 13 76 61 6c 75 65 20 37 33 37 20 c3 a9 e4 b8 ad
 0240: f0 9f 98 80 20 b5 af d2 ff ff ff ff ff ff 01 2a 13 76 61 6c 75 65 20 37 33 39 20 c3 a9 e4 b8 ad
@@ -112,67 +116,69 @@ written byte[3126]
 0440: 44 15 00 00 c4 c4 1d 00 00 44 43 ba 01 0f 0d 00 60 44 44 15 00 40 c4 c4 1d 00 40 44 43 c2 01 0f
 0460: 0d 00 a0 44 44 15 00 80 c4 c4 1d 00 80 44 43 ca 01 0f 0d 00 e0 44 44 15 00 c0 c4 c4 1d 00 c0 44
 0480: 43 d2 01 13 76 61 6c 75 65 20 37 38 38 20 c3 a9 e4 b8 ad f0 9f 98 80 da 01 13 76 61 6c 75 65 20
-04a0: 37 38 39 20 c3 a9 e4 b8 ad f0 9f 98 80 20 f1 93 cf ff ff ff ff ff ff 01 42 d3 05 08 10 12 16 4a
-04c0: 14 0d 00 00 00 3f 15 00 00 00 3f 1d 00 00 00 3f 25 00 00 00 3f 12 16 4a 14 0d 00 00 00 3f 15 00
-04e0: 00 00 3f 1d 00 00 00 3f 25 00 00 00 3f 1a c8 02 12 13 76 61 6c 75 65 20 39 31 33 20 c3 a9 e4 b8
-0500: ad f0 9f 98 80 1a 13 76 61 6c 75 65 20 39 31 34 20 c3 a9 e4 b8 ad f0 9f 98 80 20 d0 b6 c7 ff ff
-0520: ff ff ff ff 01 2a 13 76 61 6c 75 65 20 39 31 36 20 c3 a9 e4 b8 ad f0 9f 98 80 32 13 76 61 6c 75
-0540: 65 20 39 31 37 20 c3 a9 e4 b8 ad f0 9f 98 80 48 87 8f c7 ff ff ff ff ff ff 01 60 a8 f7 c6 ff ff
-0560: ff ff ff ff 01 8a 01 0f 0d 00 20 68 44 15 00 00 e8 c4 1d 00 00 68 43 92 01 0f 0d 00 60 68 44 15
-0580: 00 40 e8 c4 1d 00 40 68 43 9a 01 14 0d 00 00 00 3f 15 00 00 00 3f 1d 00 00 00 3f 25 00 00 00 3f
-05a0: a2 01 0f 0d 00 e0 68 44 15 00 c0 e8 c4 1d 00 c0 68 43 aa 01 0f 0d 00 20 69 44 15 00 00 e9 c4 1d
-05c0: 00 00 69 43 b2 01 0f 0d 00 60 69 44 15 00 40 e9 c4 1d 00 40 69 43 ba 01 0f 0d 00 a0 69 44 15 00
-05e0: 80 e9 c4 1d 00 80 69 43 c2 01 0f 0d 00 e0 69 44 15 00 c0 e9 c4 1d 00 c0 69 43 ca 01 0f 0d 00 20
-0600: 6a 44 15 00 00 ea c4 1d 00 00 6a 43 d2 01 13 76 61 6c 75 65 20 39 33 37 20 c3 a9 e4 b8 ad f0 9f
-0620: 98 80 da 01 13 76 61 6c 75 65 20 39 33 38 20 c3 a9 e4 b8 ad f0 9f 98 80 1a c8 02 12 13 76 61 6c
-0640: 75 65 20 39 34 31 20 c3 a9 e4 b8 ad f0 9f 98 80 1a 13 76 61 6c 75 65 20 39 34 32 20 c3 a9 e4 b8
-0660: ad f0 9f 98 80 20 84 d9 c5 ff ff ff ff ff ff 01 2a 13 76 61 6c 75 65 20 39 34 34 20 c3 a9 e4 b8
-0680: ad f0 9f 98 80 32 13 76 61 6c 75 65 20 39 34 35 20 c3 a9 e4 b8 ad f0 9f 98 80 48 bb b1 c5 ff ff
-06a0: ff ff ff ff 01 60 dc 99 c5 ff ff ff ff ff ff 01 8a 01 0f 0d 00 20 6f 44 15 00 00 ef c4 1d 00 00
-06c0: 6f 43 92 01 0f 0d 00 60 6f 44 15 00 40 ef c4 1d 00 40 6f 43 9a 01 14 0d 00 00 00 3f 15 00 00 00
-06e0: 3f 1d 00 00 00 3f 25 00 00 00 3f a2 01 0f 0d 00 e0 6f 44 15 00 c0 ef c4 1d 00 c0 6f 43 aa 01 0f
-0700: 0d 00 20 70 44 15 00 00 f0 c4 1d 00 00 70 43 b2 01 0f 0d 00 60 70 44 15 00 40 f0 c4 1d 00 40 70
-0720: 43 ba 01 0f 0d 00 a0 70 44 15 00 80 f0 c4 1d 00 80 70 43 c2 01 0f 0d 00 e0 70 44 15 00 c0 f0 c4
-0740: 1d 00 c0 70 43 ca 01 0f 0d 00 20 71 44 15 00 00 f1 c4 1d 00 00 71 43 d2 01 13 76 61 6c 75 65 20
-0760: 39 36 35 20 c3 a9 e4 b8 ad f0 9f 98 80 da 01 13 76 61 6c 75 65 20 39 36 36 20 c3 a9 e4 b8 ad f0
-0780: 9f 98 80 20 8c 9b c4 ff ff ff ff ff ff 01 48 03 50 01 5a 08 08 9e 88 e4 98 0d 10 03 62 08 08 c0
-07a0: c0 e4 98 0d 10 03 6a 08 08 e2 f8 e4 98 0d 10 03 70 ce eb c3 ff ff ff ff ff ff 01 7a df 05 08 0e
-07c0: 12 16 4a 14 0d 00 00 00 3f 15 00 00 00 3f 1d 00 00 00 3f 25 00 00 00 3f 12 16 4a 14 0d 00 00 00
-07e0: 3f 15 00 00 00 3f 1d 00 00 00 3f 25 00 00 00 3f 1a ce 02 12 14 76 61 6c 75 65 20 31 30 39 36 20
-0800: c3 a9 e4 b8 ad f0 9f 98 80 1a 14 76 61 6c 75 65 20 31 30 39 37 20 c3 a9 e4 b8 ad f0 9f 98 80 20
-0820: ad 8e bc ff ff ff ff ff ff 01 2a 14 76 61 6c 75 65 20 31 30 39 39 20 c3 a9 e4 b8 ad f0 9f 98 80
-0840: 32 14 76 61 6c 75 65 20 31 31 30 30 20 c3 a9 e4 b8 ad f0 9f 98 80 48 e4 e6 bb ff ff ff ff ff ff
-0860: 01 60 85 cf bb ff ff ff ff ff ff 01 8a 01 0f 0d 00 f0 8a 44 15 00 e0 0a c5 1d 00 e0 8a 43 92 01
-0880: 0f 0d 00 10 8b 44 15 00 00 0b c5 1d 00 00 8b 43 9a 01 14 0d 00 00 00 3f 15 00 00 00 3f 1d 00 00
-08a0: 00 3f 25 00 00 00 3f a2 01 0f 0d 00 50 8b 44 15 00 40 0b c5 1d 00 40 8b 43 aa 01 0f 0d 00 70 8b
-08c0: 44 15 00 60 0b c5 1d 00 60 8b 43 b2 01 0f 0d 00 90 8b 44 15 00 80 0b c5 1d 00 80 8b 43 ba 01 0f
-08e0: 0d 00 b0 8b 44 15 00 a0 0b c5 1d 00 a0 8b 43 c2 01 0f 0d 00 d0 8b 44 15 00 c0 0b c5 1d 00 c0 8b
-0900: 43 ca 01 0f 0d 00 f0 8b 44 15 00 e0 0b c5 1d 00 e0 8b 43 d2 01 14 76 61 6c 75 65 20 31 31 32 30
-0920: 20 c3 a9 e4 b8 ad f0 9f 98 80 da 01 14 76 61 6c 75 65 20 31 31 32 31 20 c3 a9 e4 b8 ad f0 9f 98
-0940: 80 1a ce 02 12 14 76 61 6c 75 65 20 31 31 32 34 20 c3 a9 e4 b8 ad f0 9f 98 80 1a 14 76 61 6c 75
-0960: 65 20 31 31 32 35 20 c3 a9 e4 b8 ad f0 9f 98 80 20 e1 b0 ba ff ff ff ff ff ff 01 2a 14 76 61 6c
-0980: 75 65 20 31 31 32 37 20 c3 a9 e4 b8 ad f0 9f 98 80 32 14 76 61 6c 75 65 20 31 31 32 38 20 c3 a9
-09a0: e4 b8 ad f0 9f 98 80 48 98 89 ba ff ff ff ff ff ff 01 60 b9 f1 b9 ff ff ff ff ff ff 01 8a 01 0f
-09c0: 0d 00 70 8e 44 15 00 60 0e c5 1d 00 60 8e 43 92 01 0f 0d 00 90 8e 44 15 00 80 0e c5 1d 00 80 8e
-09e0: 43 9a 01 14 0d 00 00 00 3f 15 00 00 00 3f 1d 00 00 00 3f 25 00 00 00 3f a2 01 0f 0d 00 d0 8e 44
-0a00: 15 00 c0 0e c5 1d 00 c0 8e 43 aa 01 0f 0d 00 f0 8e 44 15 00 e0 0e c5 1d 00 e0 8e 43 b2 01 0f 0d
-0a20: 00 10 8f 44 15 00 00 0f c5 1d 00 00 8f 43 ba 01 0f 0d 00 30 8f 44 15 00 20 0f c5 1d 00 20 8f 43
-0a40: c2 01 0f 0d 00 50 8f 44 15 00 40 0f c5 1d 00 40 8f 43 ca 01 0f 0d 00 70 8f 44 15 00 60 0f c5 1d
-0a60: 00 60 8f 43 d2 01 14 76 61 6c 75 65 20 31 31 34 38 20 c3 a9 e4 b8 ad f0 9f 98 80 da 01 14 76 61
-0a80: 6c 75 65 20 31 31 34 39 20 c3 a9 e4 b8 ad f0 9f 98 80 20 e9 f2 b8 ff ff ff ff ff ff 01 82 01 14
-0aa0: 76 61 6c 75 65 20 31 31 35 31 20 c3 a9 e4 b8 ad f0 9f 98 80 88 01 ff e2 b8 ff ff ff ff ff ff 01
-0ac0: 92 01 65 08 95 d3 b8 ff ff ff ff ff ff 01 12 58 08 ab c3 b8 ff ff ff ff ff ff 01 10 b6 bb b8 ff
-0ae0: ff ff ff ff ff 01 1a 14 76 61 6c 75 65 20 31 31 35 38 20 c3 a9 e4 b8 ad f0 9f 98 80 22 14 76 61
-0b00: 6c 75 65 20 31 31 35 39 20 c3 a9 e4 b8 ad f0 9f 98 80 2a 14 76 61 6c 75 65 20 31 31 36 30 20 c3
-0b20: a9 e4 b8 ad f0 9f 98 80 92 01 65 08 e2 9b b8 ff ff ff ff ff ff 01 12 58 08 f8 8b b8 ff ff ff ff
-0b40: ff ff 01 10 83 84 b8 ff ff ff ff ff ff 01 1a 14 76 61 6c 75 65 20 31 31 36 35 20 c3 a9 e4 b8 ad
-0b60: f0 9f 98 80 22 14 76 61 6c 75 65 20 31 31 36 36 20 c3 a9 e4 b8 ad f0 9f 98 80 2a 14 76 61 6c 75
-0b80: 65 20 31 31 36 37 20 c3 a9 e4 b8 ad f0 9f 98 80 98 01 af e4 b7 ff ff ff ff ff ff 01 a2 01 3b 08
-0ba0: c5 d4 b7 ff ff ff ff ff ff 01 12 16 4a 14 0d 00 00 00 3f 15 00 00 00 3f 1d 00 00 00 3f 25 00 00
-0bc0: 00 3f 12 16 4a 14 0d 00 00 00 3f 15 00 00 00 3f 1d 00 00 00 3f 25 00 00 00 3f a2 01 3b 08 d7 ae
-0be0: b0 ff ff ff ff ff ff 01 12 16 4a 14 0d 00 00 00 3f 15 00 00 00 3f 1d 00 00 00 3f 25 00 00 00 3f
-0c00: 12 16 4a 14 0d 00 00 00 3f 15 00 00 00 3f 1d 00 00 00 3f 25 00 00 00 3f ad 01 00 c0 db 44 b0 01
-0c20: f4 80 a9 ff ff ff ff ff ff 01 b8 01 ff f8 a8 ff ff ff ff ff ff 01
+04a0: 37 38 39 20 c3 a9 e4 b8 ad f0 9f 98 80 20 f1 93 cf ff ff ff ff ff ff 01 2a 16 08 87 84 cf ff ff
+04c0: ff ff ff ff 01 10 ec 9d e8 25 18 a3 25 18 a9 25 42 eb 05 08 01 12 16 4a 14 0d 00 00 00 3f 15 00
+04e0: 00 00 3f 1d 00 00 00 3f 25 00 00 00 3f 12 16 4a 14 0d 00 00 00 3f 15 00 00 00 3f 1d 00 00 00 3f
+0500: 25 00 00 00 3f 1a c8 02 12 13 76 61 6c 75 65 20 39 31 39 20 c3 a9 e4 b8 ad f0 9f 98 80 1a 13 76
+0520: 61 6c 75 65 20 39 32 30 20 c3 a9 e4 b8 ad f0 9f 98 80 20 92 87 c7 ff ff ff ff ff ff 01 2a 13 76
+0540: 61 6c 75 65 20 39 32 32 20 c3 a9 e4 b8 ad f0 9f 98 80 32 13 76 61 6c 75 65 20 39 32 33 20 c3 a9
+0560: e4 b8 ad f0 9f 98 80 48 c9 df c6 ff ff ff ff ff ff 01 60 ea c7 c6 ff ff ff ff ff ff 01 8a 01 0f
+0580: 0d 00 a0 69 44 15 00 80 e9 c4 1d 00 80 69 43 92 01 0f 0d 00 e0 69 44 15 00 c0 e9 c4 1d 00 c0 69
+05a0: 43 9a 01 14 0d 00 00 00 3f 15 00 00 00 3f 1d 00 00 00 3f 25 00 00 00 3f a2 01 0f 0d 00 60 6a 44
+05c0: 15 00 40 ea c4 1d 00 40 6a 43 aa 01 0f 0d 00 a0 6a 44 15 00 80 ea c4 1d 00 80 6a 43 b2 01 0f 0d
+05e0: 00 e0 6a 44 15 00 c0 ea c4 1d 00 c0 6a 43 ba 01 0f 0d 00 20 6b 44 15 00 00 eb c4 1d 00 00 6b 43
+0600: c2 01 0f 0d 00 60 6b 44 15 00 40 eb c4 1d 00 40 6b 43 ca 01 0f 0d 00 a0 6b 44 15 00 80 eb c4 1d
+0620: 00 80 6b 43 d2 01 13 76 61 6c 75 65 20 39 34 33 20 c3 a9 e4 b8 ad f0 9f 98 80 da 01 13 76 61 6c
+0640: 75 65 20 39 34 34 20 c3 a9 e4 b8 ad f0 9f 98 80 1a c8 02 12 13 76 61 6c 75 65 20 39 34 37 20 c3
+0660: a9 e4 b8 ad f0 9f 98 80 1a 13 76 61 6c 75 65 20 39 34 38 20 c3 a9 e4 b8 ad f0 9f 98 80 20 c6 a9
+0680: c5 ff ff ff ff ff ff 01 2a 13 76 61 6c 75 65 20 39 35 30 20 c3 a9 e4 b8 ad f0 9f 98 80 32 13 76
+06a0: 61 6c 75 65 20 39 35 31 20 c3 a9 e4 b8 ad f0 9f 98 80 48 fd 81 c5 ff ff ff ff ff ff 01 60 9e ea
+06c0: c4 ff ff ff ff ff ff 01 8a 01 0f 0d 00 a0 70 44 15 00 80 f0 c4 1d 00 80 70 43 92 01 0f 0d 00 e0
+06e0: 70 44 15 00 c0 f0 c4 1d 00 c0 70 43 9a 01 14 0d 00 00 00 3f 15 00 00 00 3f 1d 00 00 00 3f 25 00
+0700: 00 00 3f a2 01 0f 0d 00 60 71 44 15 00 40 f1 c4 1d 00 40 71 43 aa 01 0f 0d 00 a0 71 44 15 00 80
+0720: f1 c4 1d 00 80 71 43 b2 01 0f 0d 00 e0 71 44 15 00 c0 f1 c4 1d 00 c0 71 43 ba 01 0f 0d 00 20 72
+0740: 44 15 00 00 f2 c4 1d 00 00 72 43 c2 01 0f 0d 00 60 72 44 15 00 40 f2 c4 1d 00 40 72 43 ca 01 0f
+0760: 0d 00 a0 72 44 15 00 80 f2 c4 1d 00 80 72 43 d2 01 13 76 61 6c 75 65 20 39 37 31 20 c3 a9 e4 b8
+0780: ad f0 9f 98 80 da 01 13 76 61 6c 75 65 20 39 37 32 20 c3 a9 e4 b8 ad f0 9f 98 80 20 ce eb c3 ff
+07a0: ff ff ff ff ff 01 2a 16 08 e4 db c3 ff ff ff ff ff ff 01 10 f1 9a c5 2e 18 ed 2d 18 f3 2d 48 00
+07c0: 50 01 5a 08 08 b6 ab e9 98 0d 10 03 62 08 08 d8 e3 e9 98 0d 10 03 6a 08 08 fa 9b ea 98 0d 10 03
+07e0: 70 d2 8c c3 ff ff ff ff ff ff 01 7a f7 05 08 26 12 16 4a 14 0d 00 00 00 3f 15 00 00 00 3f 1d 00
+0800: 00 00 3f 25 00 00 00 3f 12 16 4a 14 0d 00 00 00 3f 15 00 00 00 3f 1d 00 00 00 3f 25 00 00 00 3f
+0820: 1a ce 02 12 14 76 61 6c 75 65 20 31 31 30 38 20 c3 a9 e4 b8 ad f0 9f 98 80 1a 14 76 61 6c 75 65
+0840: 20 31 31 30 39 20 c3 a9 e4 b8 ad f0 9f 98 80 20 b1 af bb ff ff ff ff ff ff 01 2a 14 76 61 6c 75
+0860: 65 20 31 31 31 31 20 c3 a9 e4 b8 ad f0 9f 98 80 32 14 76 61 6c 75 65 20 31 31 31 32 20 c3 a9 e4
+0880: b8 ad f0 9f 98 80 48 e8 87 bb ff ff ff ff ff ff 01 60 89 f0 ba ff ff ff ff ff ff 01 8a 01 0f 0d
+08a0: 00 70 8c 44 15 00 60 0c c5 1d 00 60 8c 43 92 01 0f 0d 00 90 8c 44 15 00 80 0c c5 1d 00 80 8c 43
+08c0: 9a 01 14 0d 00 00 00 3f 15 00 00 00 3f 1d 00 00 00 3f 25 00 00 00 3f a2 01 0f 0d 00 d0 8c 44 15
+08e0: 00 c0 0c c5 1d 00 c0 8c 43 aa 01 0f 0d 00 f0 8c 44 15 00 e0 0c c5 1d 00 e0 8c 43 b2 01 0f 0d 00
+0900: 10 8d 44 15 00 00 0d c5 1d 00 00 8d 43 ba 01 0f 0d 00 30 8d 44 15 00 20 0d c5 1d 00 20 8d 43 c2
+0920: 01 0f 0d 00 50 8d 44 15 00 40 0d c5 1d 00 40 8d 43 ca 01 0f 0d 00 70 8d 44 15 00 60 0d c5 1d 00
+0940: 60 8d 43 d2 01 14 76 61 6c 75 65 20 31 31 33 32 20 c3 a9 e4 b8 ad f0 9f 98 80 da 01 14 76 61 6c
+0960: 75 65 20 31 31 33 33 20 c3 a9 e4 b8 ad f0 9f 98 80 1a ce 02 12 14 76 61 6c 75 65 20 31 31 33 36
+0980: 20 c3 a9 e4 b8 ad f0 9f 98 80 1a 14 76 61 6c 75 65 20 31 31 33 37 20 c3 a9 e4 b8 ad f0 9f 98 80
+09a0: 20 e5 d1 b9 ff ff ff ff ff ff 01 2a 14 76 61 6c 75 65 20 31 31 33 39 20 c3 a9 e4 b8 ad f0 9f 98
+09c0: 80 32 14 76 61 6c 75 65 20 31 31 34 30 20 c3 a9 e4 b8 ad f0 9f 98 80 48 9c aa b9 ff ff ff ff ff
+09e0: ff 01 60 bd 92 b9 ff ff ff ff ff ff 01 8a 01 0f 0d 00 f0 8f 44 15 00 e0 0f c5 1d 00 e0 8f 43 92
+0a00: 01 0f 0d 00 10 90 44 15 00 00 10 c5 1d 00 00 90 43 9a 01 14 0d 00 00 00 3f 15 00 00 00 3f 1d 00
+0a20: 00 00 3f 25 00 00 00 3f a2 01 0f 0d 00 50 90 44 15 00 40 10 c5 1d 00 40 90 43 aa 01 0f 0d 00 70
+0a40: 90 44 15 00 60 10 c5 1d 00 60 90 43 b2 01 0f 0d 00 90 90 44 15 00 80 10 c5 1d 00 80 90 43 ba 01
+0a60: 0f 0d 00 b0 90 44 15 00 a0 10 c5 1d 00 a0 90 43 c2 01 0f 0d 00 d0 90 44 15 00 c0 10 c5 1d 00 c0
+0a80: 90 43 ca 01 0f 0d 00 f0 90 44 15 00 e0 10 c5 1d 00 e0 90 43 d2 01 14 76 61 6c 75 65 20 31 31 36
+0aa0: 30 20 c3 a9 e4 b8 ad f0 9f 98 80 da 01 14 76 61 6c 75 65 20 31 31 36 31 20 c3 a9 e4 b8 ad f0 9f
+0ac0: 98 80 20 ed 93 b8 ff ff ff ff ff ff 01 2a 16 08 83 84 b8 ff ff ff ff ff ff 01 10 c8 e7 c6 37 18
+0ae0: db 36 18 e1 36 82 01 14 76 61 6c 75 65 20 31 31 36 39 20 c3 a9 e4 b8 ad f0 9f 98 80 88 01 c5 d4
+0b00: b7 ff ff ff ff ff ff 01 92 01 65 08 db c4 b7 ff ff ff ff ff ff 01 12 58 08 f1 b4 b7 ff ff ff ff
+0b20: ff ff 01 10 fc ac b7 ff ff ff ff ff ff 01 1a 14 76 61 6c 75 65 20 31 31 37 36 20 c3 a9 e4 b8 ad
+0b40: f0 9f 98 80 22 14 76 61 6c 75 65 20 31 31 37 37 20 c3 a9 e4 b8 ad f0 9f 98 80 2a 14 76 61 6c 75
+0b60: 65 20 31 31 37 38 20 c3 a9 e4 b8 ad f0 9f 98 80 92 01 65 08 a8 8d b7 ff ff ff ff ff ff 01 12 58
+0b80: 08 be fd b6 ff ff ff ff ff ff 01 10 c9 f5 b6 ff ff ff ff ff ff 01 1a 14 76 61 6c 75 65 20 31 31
+0ba0: 38 33 20 c3 a9 e4 b8 ad f0 9f 98 80 22 14 76 61 6c 75 65 20 31 31 38 34 20 c3 a9 e4 b8 ad f0 9f
+0bc0: 98 80 2a 14 76 61 6c 75 65 20 31 31 38 35 20 c3 a9 e4 b8 ad f0 9f 98 80 98 01 f5 d5 b6 ff ff ff
+0be0: ff ff ff 01 a2 01 3b 08 8b c6 b6 ff ff ff ff ff ff 01 12 16 4a 14 0d 00 00 00 3f 15 00 00 00 3f
+0c00: 1d 00 00 00 3f 25 00 00 00 3f 12 16 4a 14 0d 00 00 00 3f 15 00 00 00 3f 1d 00 00 00 3f 25 00 00
+0c20: 00 3f a2 01 3b 08 9d a0 af ff ff ff ff ff ff 01 12 16 4a 14 0d 00 00 00 3f 15 00 00 00 3f 1d 00
+0c40: 00 00 3f 25 00 00 00 3f 12 16 4a 14 0d 00 00 00 3f 15 00 00 00 3f 1d 00 00 00 3f 25 00 00 00 3f
+0c60: ad 01 00 90 de 44 b0 01 ba f2 a7 ff ff ff ff ff ff 01 b8 01 c5 ea a7 ff ff ff ff ff ff 01
 read back
 SerializedRuntimeState
   IP = Int32 -2027
@@ -308,7 +314,7 @@ SerializedRuntimeState
     MemoryUsed = Int32 -619957
   EventQueue = SerializedPostedEvent[][2]
     [0] = SerializedPostedEvent
-        EventType = Events.OBJECT_REZ
+        EventType = Events.CONTROL
         Args = SerializedLSLPrimitive[][2]
           [0] = SerializedLSLPrimitive
               ValueInt = null
@@ -388,8 +394,14 @@ SerializedRuntimeState
               BotID = "value 788 é中😀"
               Rezzer = "value 789 é中😀"
         TransitionToState = Int32 -800271
+        GameControl = SerializedGameControlSnapshot
+          Mode = Int32 -802297
+          ModeButtons = UInt32 79302380
+          ModeAxes = Int16[][2]
+            [0] = Int16 -2386
+            [1] = Int16 -2389
     [1] = SerializedPostedEvent
-        EventType = Events.LINK_MESSAGE
+        EventType = Events.AT_ROT_TARGET
         Args = SerializedLSLPrimitive[][2]
           [0] = SerializedLSLPrimitive
               ValueInt = null
@@ -414,69 +426,75 @@ SerializedRuntimeState
         DetectVars = DetectVariables[][2]
           [0] = DetectVariables
               GrabPbuf1Deprecated = null
-              Group = "value 913 é中😀"
-              Key = "value 914 é中😀"
-              LinkNumber = Int32 -926896
-              Name = "value 916 é中😀"
-              Owner = "value 917 é中😀"
+              Group = "value 919 é中😀"
+              Key = "value 920 é中😀"
+              LinkNumber = Int32 -932974
+              Name = "value 922 é中😀"
+              Owner = "value 923 é中😀"
               PosPbuf1Deprecated = null
               RotPbuf1Deprecated = null
-              Type = Int32 -931961
+              Type = Int32 -938039
               VelPbuf1Deprecated = null
               TouchBinormalPbuf1Deprecated = null
-              TouchFace = Int32 -935000
+              TouchFace = Int32 -941078
               TouchNormalPbuf1Deprecated = null
               TouchPosPbuf1Deprecated = null
               TouchSTPbuf1Deprecated = null
               TouchUVPbuf1Deprecated = null
-              Grab = Vector3 928.5 -1856 232
-              Pos = Vector3 929.5 -1858 232.25
+              Grab = Vector3 934.5 -1868 233.5
+              Pos = Vector3 935.5 -1870 233.75
               Rot = Quaternion 0.5 0.5 0.5 0.5
-              Vel = Vector3 931.5 -1862 232.75
-              TouchBinormal = Vector3 932.5 -1864 233
-              TouchNormal = Vector3 933.5 -1866 233.25
-              TouchPos = Vector3 934.5 -1868 233.5
-              TouchST = Vector3 935.5 -1870 233.75
-              TouchUV = Vector3 936.5 -1872 234
-              BotID = "value 937 é中😀"
-              Rezzer = "value 938 é中😀"
+              Vel = Vector3 937.5 -1874 234.25
+              TouchBinormal = Vector3 938.5 -1876 234.5
+              TouchNormal = Vector3 939.5 -1878 234.75
+              TouchPos = Vector3 940.5 -1880 235
+              TouchST = Vector3 941.5 -1882 235.25
+              TouchUV = Vector3 942.5 -1884 235.5
+              BotID = "value 943 é中😀"
+              Rezzer = "value 944 é中😀"
           [1] = DetectVariables
               GrabPbuf1Deprecated = null
-              Group = "value 941 é中😀"
-              Key = "value 942 é中😀"
-              LinkNumber = Int32 -955260
-              Name = "value 944 é中😀"
-              Owner = "value 945 é中😀"
+              Group = "value 947 é中😀"
+              Key = "value 948 é中😀"
+              LinkNumber = Int32 -961338
+              Name = "value 950 é中😀"
+              Owner = "value 951 é中😀"
               PosPbuf1Deprecated = null
               RotPbuf1Deprecated = null
-              Type = Int32 -960325
+              Type = Int32 -966403
               VelPbuf1Deprecated = null
               TouchBinormalPbuf1Deprecated = null
-              TouchFace = Int32 -963364
+              TouchFace = Int32 -969442
               TouchNormalPbuf1Deprecated = null
               TouchPosPbuf1Deprecated = null
               TouchSTPbuf1Deprecated = null
               TouchUVPbuf1Deprecated = null
-              Grab = Vector3 956.5 -1912 239
-              Pos = Vector3 957.5 -1914 239.25
+              Grab = Vector3 962.5 -1924 240.5
+              Pos = Vector3 963.5 -1926 240.75
               Rot = Quaternion 0.5 0.5 0.5 0.5
-              Vel = Vector3 959.5 -1918 239.75
-              TouchBinormal = Vector3 960.5 -1920 240
-              TouchNormal = Vector3 961.5 -1922 240.25
-              TouchPos = Vector3 962.5 -1924 240.5
-              TouchST = Vector3 963.5 -1926 240.75
-              TouchUV = Vector3 964.5 -1928 241
-              BotID = "value 965 é中😀"
-              Rezzer = "value 966 é中😀"
-        TransitionToState = Int32 -979572
-  RunState = Status.Syscall
+              Vel = Vector3 965.5 -1930 241.25
+              TouchBinormal = Vector3 966.5 -1932 241.5
+              TouchNormal = Vector3 967.5 -1934 241.75
+              TouchPos = Vector3 968.5 -1936 242
+              TouchST = Vector3 969.5 -1938 242.25
+              TouchUV = Vector3 970.5 -1940 242.5
+              BotID = "value 971 é中😀"
+              Rezzer = "value 972 é中😀"
+        TransitionToState = Int32 -985650
+        GameControl = SerializedGameControlSnapshot
+          Mode = Int32 -987676
+          ModeButtons = UInt32 97602929
+          ModeAxes = Int16[][2]
+            [0] = Int16 -2935
+            [1] = Int16 -2938
+  RunState = Status.Running
   Enabled = Boolean True
-  NextWakeup = DateTime 2026-02-11T21:20:15.0000000Z
-  StateCapturedOn = DateTime 2026-02-11T22:20:16.0000000Z
-  TimerLastScheduledOn = DateTime 2026-02-11T23:20:17.0000000Z
-  TimerInterval = Int32 -985650
+  NextWakeup = DateTime 2026-02-12T09:20:27.0000000Z
+  StateCapturedOn = DateTime 2026-02-12T10:20:28.0000000Z
+  TimerLastScheduledOn = DateTime 2026-02-12T11:20:29.0000000Z
+  TimerInterval = Int32 -997806
   RunningEvent = SerializedPostedEvent
-    EventType = Events.LAND_COLLISION_END
+    EventType = Events.GAME_CONTROL
     Args = SerializedLSLPrimitive[][2]
       [0] = SerializedLSLPrimitive
           ValueInt = null
@@ -501,79 +519,85 @@ SerializedRuntimeState
     DetectVars = DetectVariables[][2]
       [0] = DetectVariables
           GrabPbuf1Deprecated = null
-          Group = "value 1096 é中😀"
-          Key = "value 1097 é中😀"
-          LinkNumber = Int32 -1112275
-          Name = "value 1099 é中😀"
-          Owner = "value 1100 é中😀"
+          Group = "value 1108 é中😀"
+          Key = "value 1109 é中😀"
+          LinkNumber = Int32 -1124431
+          Name = "value 1111 é中😀"
+          Owner = "value 1112 é中😀"
           PosPbuf1Deprecated = null
           RotPbuf1Deprecated = null
-          Type = Int32 -1117340
+          Type = Int32 -1129496
           VelPbuf1Deprecated = null
           TouchBinormalPbuf1Deprecated = null
-          TouchFace = Int32 -1120379
+          TouchFace = Int32 -1132535
           TouchNormalPbuf1Deprecated = null
           TouchPosPbuf1Deprecated = null
           TouchSTPbuf1Deprecated = null
           TouchUVPbuf1Deprecated = null
-          Grab = Vector3 1111.5 -2222 277.75
-          Pos = Vector3 1112.5 -2224 278
+          Grab = Vector3 1123.5 -2246 280.75
+          Pos = Vector3 1124.5 -2248 281
           Rot = Quaternion 0.5 0.5 0.5 0.5
-          Vel = Vector3 1114.5 -2228 278.5
-          TouchBinormal = Vector3 1115.5 -2230 278.75
-          TouchNormal = Vector3 1116.5 -2232 279
-          TouchPos = Vector3 1117.5 -2234 279.25
-          TouchST = Vector3 1118.5 -2236 279.5
-          TouchUV = Vector3 1119.5 -2238 279.75
-          BotID = "value 1120 é中😀"
-          Rezzer = "value 1121 é中😀"
+          Vel = Vector3 1126.5 -2252 281.5
+          TouchBinormal = Vector3 1127.5 -2254 281.75
+          TouchNormal = Vector3 1128.5 -2256 282
+          TouchPos = Vector3 1129.5 -2258 282.25
+          TouchST = Vector3 1130.5 -2260 282.5
+          TouchUV = Vector3 1131.5 -2262 282.75
+          BotID = "value 1132 é中😀"
+          Rezzer = "value 1133 é中😀"
       [1] = DetectVariables
           GrabPbuf1Deprecated = null
-          Group = "value 1124 é中😀"
-          Key = "value 1125 é中😀"
-          LinkNumber = Int32 -1140639
-          Name = "value 1127 é中😀"
-          Owner = "value 1128 é中😀"
+          Group = "value 1136 é中😀"
+          Key = "value 1137 é中😀"
+          LinkNumber = Int32 -1152795
+          Name = "value 1139 é中😀"
+          Owner = "value 1140 é中😀"
           PosPbuf1Deprecated = null
           RotPbuf1Deprecated = null
-          Type = Int32 -1145704
+          Type = Int32 -1157860
           VelPbuf1Deprecated = null
           TouchBinormalPbuf1Deprecated = null
-          TouchFace = Int32 -1148743
+          TouchFace = Int32 -1160899
           TouchNormalPbuf1Deprecated = null
           TouchPosPbuf1Deprecated = null
           TouchSTPbuf1Deprecated = null
           TouchUVPbuf1Deprecated = null
-          Grab = Vector3 1139.5 -2278 284.75
-          Pos = Vector3 1140.5 -2280 285
+          Grab = Vector3 1151.5 -2302 287.75
+          Pos = Vector3 1152.5 -2304 288
           Rot = Quaternion 0.5 0.5 0.5 0.5
-          Vel = Vector3 1142.5 -2284 285.5
-          TouchBinormal = Vector3 1143.5 -2286 285.75
-          TouchNormal = Vector3 1144.5 -2288 286
-          TouchPos = Vector3 1145.5 -2290 286.25
-          TouchST = Vector3 1146.5 -2292 286.5
-          TouchUV = Vector3 1147.5 -2294 286.75
-          BotID = "value 1148 é中😀"
-          Rezzer = "value 1149 é中😀"
-    TransitionToState = Int32 -1164951
-  PermsGranter = "value 1151 é中😀"
-  GrantedPermsMask = Int32 -1166977
+          Vel = Vector3 1154.5 -2308 288.5
+          TouchBinormal = Vector3 1155.5 -2310 288.75
+          TouchNormal = Vector3 1156.5 -2312 289
+          TouchPos = Vector3 1157.5 -2314 289.25
+          TouchST = Vector3 1158.5 -2316 289.5
+          TouchUV = Vector3 1159.5 -2318 289.75
+          BotID = "value 1160 é中😀"
+          Rezzer = "value 1161 é中😀"
+    TransitionToState = Int32 -1177107
+    GameControl = SerializedGameControlSnapshot
+      Mode = Int32 -1179133
+      ModeButtons = UInt32 116503496
+      ModeAxes = Int16[][2]
+        [0] = Int16 -3502
+        [1] = Int16 -3505
+  PermsGranter = "value 1169 é中😀"
+  GrantedPermsMask = Int32 -1185211
   ActiveListens = Dictionary`2[2]
-    [-1169003] = ActiveListen
-        Handle = Int32 -1171029
-        Channel = Int32 -1172042
-        Name = "value 1158 é中😀"
-        Key = "value 1159 é中😀"
-        Message = "value 1160 é中😀"
-    [-1176094] = ActiveListen
-        Handle = Int32 -1178120
-        Channel = Int32 -1179133
-        Name = "value 1165 é中😀"
-        Key = "value 1166 é中😀"
-        Message = "value 1167 é中😀"
-  StartParameter = Int32 -1183185
+    [-1187237] = ActiveListen
+        Handle = Int32 -1189263
+        Channel = Int32 -1190276
+        Name = "value 1176 é中😀"
+        Key = "value 1177 é中😀"
+        Message = "value 1178 é中😀"
+    [-1194328] = ActiveListen
+        Handle = Int32 -1196354
+        Channel = Int32 -1197367
+        Name = "value 1183 é中😀"
+        Key = "value 1184 é中😀"
+        Message = "value 1185 é中😀"
+  StartParameter = Int32 -1201419
   MiscAttributes = Dictionary`2[2]
-    [-1185211] = SerializedLSLPrimitive[][2]
+    [-1203445] = SerializedLSLPrimitive[][2]
         [0] = SerializedLSLPrimitive
             ValueInt = null
             ValueFloat = null
@@ -594,7 +618,7 @@ SerializedRuntimeState
             ValueFunction = null
             ValueVector = null
             ValueRotation = Quaternion 0.5 0.5 0.5 0.5
-    [-1304745] = SerializedLSLPrimitive[][2]
+    [-1322979] = SerializedLSLPrimitive[][2]
         [0] = SerializedLSLPrimitive
             ValueInt = null
             ValueFloat = null
@@ -615,10 +639,10 @@ SerializedRuntimeState
             ValueFunction = null
             ValueVector = null
             ValueRotation = Quaternion 0.5 0.5 0.5 0.5
-  TotalRuntime = float 1758
-  CompilerOutputVersion = Int32 -1425292
-  StoppedAtCaptureMilliseconds = Int32 -1426305
-written again byte[3126]
+  TotalRuntime = float 1780.5
+  CompilerOutputVersion = Int32 -1443526
+  StoppedAtCaptureMilliseconds = Int32 -1444539
+written again byte[3198]
 0000: 08 95 f0 ff ff ff ff ff ff ff 01 10 a0 e8 ff ff ff ff ff ff ff 01 1a 16 4a 14 0d 00 00 00 3f 15
 0020: 00 00 00 3f 1d 00 00 00 3f 25 00 00 00 3f 1a 16 4a 14 0d 00 00 00 3f 15 00 00 00 3f 1d 00 00 00
 0040: 3f 25 00 00 00 3f 22 16 4a 14 0d 00 00 00 3f 15 00 00 00 3f 1d 00 00 00 3f 25 00 00 00 3f 22 16
@@ -634,7 +658,7 @@ written again byte[3126]
 0180: ff ff ff 01 18 98 d2 e1 ff ff ff ff ff ff 01 20 a3 ca e1 ff ff ff ff ff ff 01 10 ae c2 e1 ff ff
 01a0: ff ff ff ff 01 1a 16 4a 14 0d 00 00 00 3f 15 00 00 00 3f 1d 00 00 00 3f 25 00 00 00 3f 1a 16 4a
 01c0: 14 0d 00 00 00 3f 15 00 00 00 3f 1d 00 00 00 3f 25 00 00 00 3f 3a 0b 08 cb 94 da ff ff ff ff ff
-01e0: ff 01 42 d3 05 08 18 12 16 4a 14 0d 00 00 00 3f 15 00 00 00 3f 1d 00 00 00 3f 25 00 00 00 3f 12
+01e0: ff 01 42 eb 05 08 08 12 16 4a 14 0d 00 00 00 3f 15 00 00 00 3f 1d 00 00 00 3f 25 00 00 00 3f 12
 0200: 16 4a 14 0d 00 00 00 3f 15 00 00 00 3f 1d 00 00 00 3f 25 00 00 00 3f 1a c8 02 12 13 76 61 6c 75
 0220: 65 20 37 33 36 20 c3 a9 e4 b8 ad f0 9f 98 80 1a 13 76 61 6c 75 65 20 37 33 37 20 c3 a9 e4 b8 ad
 0240: f0 9f 98 80 20 b5 af d2 ff ff ff ff ff ff 01 2a 13 76 61 6c 75 65 20 37 33 39 20 c3 a9 e4 b8 ad
@@ -656,67 +680,69 @@ written again byte[3126]
 0440: 44 15 00 00 c4 c4 1d 00 00 44 43 ba 01 0f 0d 00 60 44 44 15 00 40 c4 c4 1d 00 40 44 43 c2 01 0f
 0460: 0d 00 a0 44 44 15 00 80 c4 c4 1d 00 80 44 43 ca 01 0f 0d 00 e0 44 44 15 00 c0 c4 c4 1d 00 c0 44
 0480: 43 d2 01 13 76 61 6c 75 65 20 37 38 38 20 c3 a9 e4 b8 ad f0 9f 98 80 da 01 13 76 61 6c 75 65 20
-04a0: 37 38 39 20 c3 a9 e4 b8 ad f0 9f 98 80 20 f1 93 cf ff ff ff ff ff ff 01 42 d3 05 08 10 12 16 4a
-04c0: 14 0d 00 00 00 3f 15 00 00 00 3f 1d 00 00 00 3f 25 00 00 00 3f 12 16 4a 14 0d 00 00 00 3f 15 00
-04e0: 00 00 3f 1d 00 00 00 3f 25 00 00 00 3f 1a c8 02 12 13 76 61 6c 75 65 20 39 31 33 20 c3 a9 e4 b8
-0500: ad f0 9f 98 80 1a 13 76 61 6c 75 65 20 39 31 34 20 c3 a9 e4 b8 ad f0 9f 98 80 20 d0 b6 c7 ff ff
-0520: ff ff ff ff 01 2a 13 76 61 6c 75 65 20 39 31 36 20 c3 a9 e4 b8 ad f0 9f 98 80 32 13 76 61 6c 75
-0540: 65 20 39 31 37 20 c3 a9 e4 b8 ad f0 9f 98 80 48 87 8f c7 ff ff ff ff ff ff 01 60 a8 f7 c6 ff ff
-0560: ff ff ff ff 01 8a 01 0f 0d 00 20 68 44 15 00 00 e8 c4 1d 00 00 68 43 92 01 0f 0d 00 60 68 44 15
-0580: 00 40 e8 c4 1d 00 40 68 43 9a 01 14 0d 00 00 00 3f 15 00 00 00 3f 1d 00 00 00 3f 25 00 00 00 3f
-05a0: a2 01 0f 0d 00 e0 68 44 15 00 c0 e8 c4 1d 00 c0 68 43 aa 01 0f 0d 00 20 69 44 15 00 00 e9 c4 1d
-05c0: 00 00 69 43 b2 01 0f 0d 00 60 69 44 15 00 40 e9 c4 1d 00 40 69 43 ba 01 0f 0d 00 a0 69 44 15 00
-05e0: 80 e9 c4 1d 00 80 69 43 c2 01 0f 0d 00 e0 69 44 15 00 c0 e9 c4 1d 00 c0 69 43 ca 01 0f 0d 00 20
-0600: 6a 44 15 00 00 ea c4 1d 00 00 6a 43 d2 01 13 76 61 6c 75 65 20 39 33 37 20 c3 a9 e4 b8 ad f0 9f
-0620: 98 80 da 01 13 76 61 6c 75 65 20 39 33 38 20 c3 a9 e4 b8 ad f0 9f 98 80 1a c8 02 12 13 76 61 6c
-0640: 75 65 20 39 34 31 20 c3 a9 e4 b8 ad f0 9f 98 80 1a 13 76 61 6c 75 65 20 39 34 32 20 c3 a9 e4 b8
-0660: ad f0 9f 98 80 20 84 d9 c5 ff ff ff ff ff ff 01 2a 13 76 61 6c 75 65 20 39 34 34 20 c3 a9 e4 b8
-0680: ad f0 9f 98 80 32 13 76 61 6c 75 65 20 39 34 35 20 c3 a9 e4 b8 ad f0 9f 98 80 48 bb b1 c5 ff ff
-06a0: ff ff ff ff 01 60 dc 99 c5 ff ff ff ff ff ff 01 8a 01 0f 0d 00 20 6f 44 15 00 00 ef c4 1d 00 00
-06c0: 6f 43 92 01 0f 0d 00 60 6f 44 15 00 40 ef c4 1d 00 40 6f 43 9a 01 14 0d 00 00 00 3f 15 00 00 00
-06e0: 3f 1d 00 00 00 3f 25 00 00 00 3f a2 01 0f 0d 00 e0 6f 44 15 00 c0 ef c4 1d 00 c0 6f 43 aa 01 0f
-0700: 0d 00 20 70 44 15 00 00 f0 c4 1d 00 00 70 43 b2 01 0f 0d 00 60 70 44 15 00 40 f0 c4 1d 00 40 70
-0720: 43 ba 01 0f 0d 00 a0 70 44 15 00 80 f0 c4 1d 00 80 70 43 c2 01 0f 0d 00 e0 70 44 15 00 c0 f0 c4
-0740: 1d 00 c0 70 43 ca 01 0f 0d 00 20 71 44 15 00 00 f1 c4 1d 00 00 71 43 d2 01 13 76 61 6c 75 65 20
-0760: 39 36 35 20 c3 a9 e4 b8 ad f0 9f 98 80 da 01 13 76 61 6c 75 65 20 39 36 36 20 c3 a9 e4 b8 ad f0
-0780: 9f 98 80 20 8c 9b c4 ff ff ff ff ff ff 01 48 03 50 01 5a 08 08 9e 88 e4 98 0d 10 03 62 08 08 c0
-07a0: c0 e4 98 0d 10 03 6a 08 08 e2 f8 e4 98 0d 10 03 70 ce eb c3 ff ff ff ff ff ff 01 7a df 05 08 0e
-07c0: 12 16 4a 14 0d 00 00 00 3f 15 00 00 00 3f 1d 00 00 00 3f 25 00 00 00 3f 12 16 4a 14 0d 00 00 00
-07e0: 3f 15 00 00 00 3f 1d 00 00 00 3f 25 00 00 00 3f 1a ce 02 12 14 76 61 6c 75 65 20 31 30 39 36 20
-0800: c3 a9 e4 b8 ad f0 9f 98 80 1a 14 76 61 6c 75 65 20 31 30 39 37 20 c3 a9 e4 b8 ad f0 9f 98 80 20
-0820: ad 8e bc ff ff ff ff ff ff 01 2a 14 76 61 6c 75 65 20 31 30 39 39 20 c3 a9 e4 b8 ad f0 9f 98 80
-0840: 32 14 76 61 6c 75 65 20 31 31 30 30 20 c3 a9 e4 b8 ad f0 9f 98 80 48 e4 e6 bb ff ff ff ff ff ff
-0860: 01 60 85 cf bb ff ff ff ff ff ff 01 8a 01 0f 0d 00 f0 8a 44 15 00 e0 0a c5 1d 00 e0 8a 43 92 01
-0880: 0f 0d 00 10 8b 44 15 00 00 0b c5 1d 00 00 8b 43 9a 01 14 0d 00 00 00 3f 15 00 00 00 3f 1d 00 00
-08a0: 00 3f 25 00 00 00 3f a2 01 0f 0d 00 50 8b 44 15 00 40 0b c5 1d 00 40 8b 43 aa 01 0f 0d 00 70 8b
-08c0: 44 15 00 60 0b c5 1d 00 60 8b 43 b2 01 0f 0d 00 90 8b 44 15 00 80 0b c5 1d 00 80 8b 43 ba 01 0f
-08e0: 0d 00 b0 8b 44 15 00 a0 0b c5 1d 00 a0 8b 43 c2 01 0f 0d 00 d0 8b 44 15 00 c0 0b c5 1d 00 c0 8b
-0900: 43 ca 01 0f 0d 00 f0 8b 44 15 00 e0 0b c5 1d 00 e0 8b 43 d2 01 14 76 61 6c 75 65 20 31 31 32 30
-0920: 20 c3 a9 e4 b8 ad f0 9f 98 80 da 01 14 76 61 6c 75 65 20 31 31 32 31 20 c3 a9 e4 b8 ad f0 9f 98
-0940: 80 1a ce 02 12 14 76 61 6c 75 65 20 31 31 32 34 20 c3 a9 e4 b8 ad f0 9f 98 80 1a 14 76 61 6c 75
-0960: 65 20 31 31 32 35 20 c3 a9 e4 b8 ad f0 9f 98 80 20 e1 b0 ba ff ff ff ff ff ff 01 2a 14 76 61 6c
-0980: 75 65 20 31 31 32 37 20 c3 a9 e4 b8 ad f0 9f 98 80 32 14 76 61 6c 75 65 20 31 31 32 38 20 c3 a9
-09a0: e4 b8 ad f0 9f 98 80 48 98 89 ba ff ff ff ff ff ff 01 60 b9 f1 b9 ff ff ff ff ff ff 01 8a 01 0f
-09c0: 0d 00 70 8e 44 15 00 60 0e c5 1d 00 60 8e 43 92 01 0f 0d 00 90 8e 44 15 00 80 0e c5 1d 00 80 8e
-09e0: 43 9a 01 14 0d 00 00 00 3f 15 00 00 00 3f 1d 00 00 00 3f 25 00 00 00 3f a2 01 0f 0d 00 d0 8e 44
-0a00: 15 00 c0 0e c5 1d 00 c0 8e 43 aa 01 0f 0d 00 f0 8e 44 15 00 e0 0e c5 1d 00 e0 8e 43 b2 01 0f 0d
-0a20: 00 10 8f 44 15 00 00 0f c5 1d 00 00 8f 43 ba 01 0f 0d 00 30 8f 44 15 00 20 0f c5 1d 00 20 8f 43
-0a40: c2 01 0f 0d 00 50 8f 44 15 00 40 0f c5 1d 00 40 8f 43 ca 01 0f 0d 00 70 8f 44 15 00 60 0f c5 1d
-0a60: 00 60 8f 43 d2 01 14 76 61 6c 75 65 20 31 31 34 38 20 c3 a9 e4 b8 ad f0 9f 98 80 da 01 14 76 61
-0a80: 6c 75 65 20 31 31 34 39 20 c3 a9 e4 b8 ad f0 9f 98 80 20 e9 f2 b8 ff ff ff ff ff ff 01 82 01 14
-0aa0: 76 61 6c 75 65 20 31 31 35 31 20 c3 a9 e4 b8 ad f0 9f 98 80 88 01 ff e2 b8 ff ff ff ff ff ff 01
-0ac0: 92 01 65 08 95 d3 b8 ff ff ff ff ff ff 01 12 58 08 ab c3 b8 ff ff ff ff ff ff 01 10 b6 bb b8 ff
-0ae0: ff ff ff ff ff 01 1a 14 76 61 6c 75 65 20 31 31 35 38 20 c3 a9 e4 b8 ad f0 9f 98 80 22 14 76 61
-0b00: 6c 75 65 20 31 31 35 39 20 c3 a9 e4 b8 ad f0 9f 98 80 2a 14 76 61 6c 75 65 20 31 31 36 30 20 c3
-0b20: a9 e4 b8 ad f0 9f 98 80 92 01 65 08 e2 9b b8 ff ff ff ff ff ff 01 12 58 08 f8 8b b8 ff ff ff ff
-0b40: ff ff 01 10 83 84 b8 ff ff ff ff ff ff 01 1a 14 76 61 6c 75 65 20 31 31 36 35 20 c3 a9 e4 b8 ad
-0b60: f0 9f 98 80 22 14 76 61 6c 75 65 20 31 31 36 36 20 c3 a9 e4 b8 ad f0 9f 98 80 2a 14 76 61 6c 75
-0b80: 65 20 31 31 36 37 20 c3 a9 e4 b8 ad f0 9f 98 80 98 01 af e4 b7 ff ff ff ff ff ff 01 a2 01 3b 08
-0ba0: c5 d4 b7 ff ff ff ff ff ff 01 12 16 4a 14 0d 00 00 00 3f 15 00 00 00 3f 1d 00 00 00 3f 25 00 00
-0bc0: 00 3f 12 16 4a 14 0d 00 00 00 3f 15 00 00 00 3f 1d 00 00 00 3f 25 00 00 00 3f a2 01 3b 08 d7 ae
-0be0: b0 ff ff ff ff ff ff 01 12 16 4a 14 0d 00 00 00 3f 15 00 00 00 3f 1d 00 00 00 3f 25 00 00 00 3f
-0c00: 12 16 4a 14 0d 00 00 00 3f 15 00 00 00 3f 1d 00 00 00 3f 25 00 00 00 3f ad 01 00 c0 db 44 b0 01
-0c20: f4 80 a9 ff ff ff ff ff ff 01 b8 01 ff f8 a8 ff ff ff ff ff ff 01
+04a0: 37 38 39 20 c3 a9 e4 b8 ad f0 9f 98 80 20 f1 93 cf ff ff ff ff ff ff 01 2a 16 08 87 84 cf ff ff
+04c0: ff ff ff ff 01 10 ec 9d e8 25 18 a3 25 18 a9 25 42 eb 05 08 01 12 16 4a 14 0d 00 00 00 3f 15 00
+04e0: 00 00 3f 1d 00 00 00 3f 25 00 00 00 3f 12 16 4a 14 0d 00 00 00 3f 15 00 00 00 3f 1d 00 00 00 3f
+0500: 25 00 00 00 3f 1a c8 02 12 13 76 61 6c 75 65 20 39 31 39 20 c3 a9 e4 b8 ad f0 9f 98 80 1a 13 76
+0520: 61 6c 75 65 20 39 32 30 20 c3 a9 e4 b8 ad f0 9f 98 80 20 92 87 c7 ff ff ff ff ff ff 01 2a 13 76
+0540: 61 6c 75 65 20 39 32 32 20 c3 a9 e4 b8 ad f0 9f 98 80 32 13 76 61 6c 75 65 20 39 32 33 20 c3 a9
+0560: e4 b8 ad f0 9f 98 80 48 c9 df c6 ff ff ff ff ff ff 01 60 ea c7 c6 ff ff ff ff ff ff 01 8a 01 0f
+0580: 0d 00 a0 69 44 15 00 80 e9 c4 1d 00 80 69 43 92 01 0f 0d 00 e0 69 44 15 00 c0 e9 c4 1d 00 c0 69
+05a0: 43 9a 01 14 0d 00 00 00 3f 15 00 00 00 3f 1d 00 00 00 3f 25 00 00 00 3f a2 01 0f 0d 00 60 6a 44
+05c0: 15 00 40 ea c4 1d 00 40 6a 43 aa 01 0f 0d 00 a0 6a 44 15 00 80 ea c4 1d 00 80 6a 43 b2 01 0f 0d
+05e0: 00 e0 6a 44 15 00 c0 ea c4 1d 00 c0 6a 43 ba 01 0f 0d 00 20 6b 44 15 00 00 eb c4 1d 00 00 6b 43
+0600: c2 01 0f 0d 00 60 6b 44 15 00 40 eb c4 1d 00 40 6b 43 ca 01 0f 0d 00 a0 6b 44 15 00 80 eb c4 1d
+0620: 00 80 6b 43 d2 01 13 76 61 6c 75 65 20 39 34 33 20 c3 a9 e4 b8 ad f0 9f 98 80 da 01 13 76 61 6c
+0640: 75 65 20 39 34 34 20 c3 a9 e4 b8 ad f0 9f 98 80 1a c8 02 12 13 76 61 6c 75 65 20 39 34 37 20 c3
+0660: a9 e4 b8 ad f0 9f 98 80 1a 13 76 61 6c 75 65 20 39 34 38 20 c3 a9 e4 b8 ad f0 9f 98 80 20 c6 a9
+0680: c5 ff ff ff ff ff ff 01 2a 13 76 61 6c 75 65 20 39 35 30 20 c3 a9 e4 b8 ad f0 9f 98 80 32 13 76
+06a0: 61 6c 75 65 20 39 35 31 20 c3 a9 e4 b8 ad f0 9f 98 80 48 fd 81 c5 ff ff ff ff ff ff 01 60 9e ea
+06c0: c4 ff ff ff ff ff ff 01 8a 01 0f 0d 00 a0 70 44 15 00 80 f0 c4 1d 00 80 70 43 92 01 0f 0d 00 e0
+06e0: 70 44 15 00 c0 f0 c4 1d 00 c0 70 43 9a 01 14 0d 00 00 00 3f 15 00 00 00 3f 1d 00 00 00 3f 25 00
+0700: 00 00 3f a2 01 0f 0d 00 60 71 44 15 00 40 f1 c4 1d 00 40 71 43 aa 01 0f 0d 00 a0 71 44 15 00 80
+0720: f1 c4 1d 00 80 71 43 b2 01 0f 0d 00 e0 71 44 15 00 c0 f1 c4 1d 00 c0 71 43 ba 01 0f 0d 00 20 72
+0740: 44 15 00 00 f2 c4 1d 00 00 72 43 c2 01 0f 0d 00 60 72 44 15 00 40 f2 c4 1d 00 40 72 43 ca 01 0f
+0760: 0d 00 a0 72 44 15 00 80 f2 c4 1d 00 80 72 43 d2 01 13 76 61 6c 75 65 20 39 37 31 20 c3 a9 e4 b8
+0780: ad f0 9f 98 80 da 01 13 76 61 6c 75 65 20 39 37 32 20 c3 a9 e4 b8 ad f0 9f 98 80 20 ce eb c3 ff
+07a0: ff ff ff ff ff 01 2a 16 08 e4 db c3 ff ff ff ff ff ff 01 10 f1 9a c5 2e 18 ed 2d 18 f3 2d 48 00
+07c0: 50 01 5a 08 08 b6 ab e9 98 0d 10 03 62 08 08 d8 e3 e9 98 0d 10 03 6a 08 08 fa 9b ea 98 0d 10 03
+07e0: 70 d2 8c c3 ff ff ff ff ff ff 01 7a f7 05 08 26 12 16 4a 14 0d 00 00 00 3f 15 00 00 00 3f 1d 00
+0800: 00 00 3f 25 00 00 00 3f 12 16 4a 14 0d 00 00 00 3f 15 00 00 00 3f 1d 00 00 00 3f 25 00 00 00 3f
+0820: 1a ce 02 12 14 76 61 6c 75 65 20 31 31 30 38 20 c3 a9 e4 b8 ad f0 9f 98 80 1a 14 76 61 6c 75 65
+0840: 20 31 31 30 39 20 c3 a9 e4 b8 ad f0 9f 98 80 20 b1 af bb ff ff ff ff ff ff 01 2a 14 76 61 6c 75
+0860: 65 20 31 31 31 31 20 c3 a9 e4 b8 ad f0 9f 98 80 32 14 76 61 6c 75 65 20 31 31 31 32 20 c3 a9 e4
+0880: b8 ad f0 9f 98 80 48 e8 87 bb ff ff ff ff ff ff 01 60 89 f0 ba ff ff ff ff ff ff 01 8a 01 0f 0d
+08a0: 00 70 8c 44 15 00 60 0c c5 1d 00 60 8c 43 92 01 0f 0d 00 90 8c 44 15 00 80 0c c5 1d 00 80 8c 43
+08c0: 9a 01 14 0d 00 00 00 3f 15 00 00 00 3f 1d 00 00 00 3f 25 00 00 00 3f a2 01 0f 0d 00 d0 8c 44 15
+08e0: 00 c0 0c c5 1d 00 c0 8c 43 aa 01 0f 0d 00 f0 8c 44 15 00 e0 0c c5 1d 00 e0 8c 43 b2 01 0f 0d 00
+0900: 10 8d 44 15 00 00 0d c5 1d 00 00 8d 43 ba 01 0f 0d 00 30 8d 44 15 00 20 0d c5 1d 00 20 8d 43 c2
+0920: 01 0f 0d 00 50 8d 44 15 00 40 0d c5 1d 00 40 8d 43 ca 01 0f 0d 00 70 8d 44 15 00 60 0d c5 1d 00
+0940: 60 8d 43 d2 01 14 76 61 6c 75 65 20 31 31 33 32 20 c3 a9 e4 b8 ad f0 9f 98 80 da 01 14 76 61 6c
+0960: 75 65 20 31 31 33 33 20 c3 a9 e4 b8 ad f0 9f 98 80 1a ce 02 12 14 76 61 6c 75 65 20 31 31 33 36
+0980: 20 c3 a9 e4 b8 ad f0 9f 98 80 1a 14 76 61 6c 75 65 20 31 31 33 37 20 c3 a9 e4 b8 ad f0 9f 98 80
+09a0: 20 e5 d1 b9 ff ff ff ff ff ff 01 2a 14 76 61 6c 75 65 20 31 31 33 39 20 c3 a9 e4 b8 ad f0 9f 98
+09c0: 80 32 14 76 61 6c 75 65 20 31 31 34 30 20 c3 a9 e4 b8 ad f0 9f 98 80 48 9c aa b9 ff ff ff ff ff
+09e0: ff 01 60 bd 92 b9 ff ff ff ff ff ff 01 8a 01 0f 0d 00 f0 8f 44 15 00 e0 0f c5 1d 00 e0 8f 43 92
+0a00: 01 0f 0d 00 10 90 44 15 00 00 10 c5 1d 00 00 90 43 9a 01 14 0d 00 00 00 3f 15 00 00 00 3f 1d 00
+0a20: 00 00 3f 25 00 00 00 3f a2 01 0f 0d 00 50 90 44 15 00 40 10 c5 1d 00 40 90 43 aa 01 0f 0d 00 70
+0a40: 90 44 15 00 60 10 c5 1d 00 60 90 43 b2 01 0f 0d 00 90 90 44 15 00 80 10 c5 1d 00 80 90 43 ba 01
+0a60: 0f 0d 00 b0 90 44 15 00 a0 10 c5 1d 00 a0 90 43 c2 01 0f 0d 00 d0 90 44 15 00 c0 10 c5 1d 00 c0
+0a80: 90 43 ca 01 0f 0d 00 f0 90 44 15 00 e0 10 c5 1d 00 e0 90 43 d2 01 14 76 61 6c 75 65 20 31 31 36
+0aa0: 30 20 c3 a9 e4 b8 ad f0 9f 98 80 da 01 14 76 61 6c 75 65 20 31 31 36 31 20 c3 a9 e4 b8 ad f0 9f
+0ac0: 98 80 20 ed 93 b8 ff ff ff ff ff ff 01 2a 16 08 83 84 b8 ff ff ff ff ff ff 01 10 c8 e7 c6 37 18
+0ae0: db 36 18 e1 36 82 01 14 76 61 6c 75 65 20 31 31 36 39 20 c3 a9 e4 b8 ad f0 9f 98 80 88 01 c5 d4
+0b00: b7 ff ff ff ff ff ff 01 92 01 65 08 db c4 b7 ff ff ff ff ff ff 01 12 58 08 f1 b4 b7 ff ff ff ff
+0b20: ff ff 01 10 fc ac b7 ff ff ff ff ff ff 01 1a 14 76 61 6c 75 65 20 31 31 37 36 20 c3 a9 e4 b8 ad
+0b40: f0 9f 98 80 22 14 76 61 6c 75 65 20 31 31 37 37 20 c3 a9 e4 b8 ad f0 9f 98 80 2a 14 76 61 6c 75
+0b60: 65 20 31 31 37 38 20 c3 a9 e4 b8 ad f0 9f 98 80 92 01 65 08 a8 8d b7 ff ff ff ff ff ff 01 12 58
+0b80: 08 be fd b6 ff ff ff ff ff ff 01 10 c9 f5 b6 ff ff ff ff ff ff 01 1a 14 76 61 6c 75 65 20 31 31
+0ba0: 38 33 20 c3 a9 e4 b8 ad f0 9f 98 80 22 14 76 61 6c 75 65 20 31 31 38 34 20 c3 a9 e4 b8 ad f0 9f
+0bc0: 98 80 2a 14 76 61 6c 75 65 20 31 31 38 35 20 c3 a9 e4 b8 ad f0 9f 98 80 98 01 f5 d5 b6 ff ff ff
+0be0: ff ff ff 01 a2 01 3b 08 8b c6 b6 ff ff ff ff ff ff 01 12 16 4a 14 0d 00 00 00 3f 15 00 00 00 3f
+0c00: 1d 00 00 00 3f 25 00 00 00 3f 12 16 4a 14 0d 00 00 00 3f 15 00 00 00 3f 1d 00 00 00 3f 25 00 00
+0c20: 00 3f a2 01 3b 08 9d a0 af ff ff ff ff ff ff 01 12 16 4a 14 0d 00 00 00 3f 15 00 00 00 3f 1d 00
+0c40: 00 00 3f 25 00 00 00 3f 12 16 4a 14 0d 00 00 00 3f 15 00 00 00 3f 1d 00 00 00 3f 25 00 00 00 3f
+0c60: ad 01 00 90 de 44 b0 01 ba f2 a7 ff ff ff ff ff ff 01 b8 01 c5 ea a7 ff ff ff ff ff ff 01
 === an empty message
 read
 SerializedRuntimeState
@@ -881,7 +907,7 @@ SerializedRuntimeState
     MemoryUsed = Int32 -619957
   EventQueue = SerializedPostedEvent[][2]
     [0] = SerializedPostedEvent
-        EventType = Events.OBJECT_REZ
+        EventType = Events.CONTROL
         Args = SerializedLSLPrimitive[][2]
           [0] = SerializedLSLPrimitive
               ValueInt = null
@@ -961,8 +987,14 @@ SerializedRuntimeState
               BotID = "value 788 é中😀"
               Rezzer = "value 789 é中😀"
         TransitionToState = Int32 -800271
+        GameControl = SerializedGameControlSnapshot
+          Mode = Int32 -802297
+          ModeButtons = UInt32 79302380
+          ModeAxes = Int16[][2]
+            [0] = Int16 -2386
+            [1] = Int16 -2389
     [1] = SerializedPostedEvent
-        EventType = Events.LINK_MESSAGE
+        EventType = Events.AT_ROT_TARGET
         Args = SerializedLSLPrimitive[][2]
           [0] = SerializedLSLPrimitive
               ValueInt = null
@@ -987,69 +1019,75 @@ SerializedRuntimeState
         DetectVars = DetectVariables[][2]
           [0] = DetectVariables
               GrabPbuf1Deprecated = null
-              Group = "value 913 é中😀"
-              Key = "value 914 é中😀"
-              LinkNumber = Int32 -926896
-              Name = "value 916 é中😀"
-              Owner = "value 917 é中😀"
+              Group = "value 919 é中😀"
+              Key = "value 920 é中😀"
+              LinkNumber = Int32 -932974
+              Name = "value 922 é中😀"
+              Owner = "value 923 é中😀"
               PosPbuf1Deprecated = null
               RotPbuf1Deprecated = null
-              Type = Int32 -931961
+              Type = Int32 -938039
               VelPbuf1Deprecated = null
               TouchBinormalPbuf1Deprecated = null
-              TouchFace = Int32 -935000
+              TouchFace = Int32 -941078
               TouchNormalPbuf1Deprecated = null
               TouchPosPbuf1Deprecated = null
               TouchSTPbuf1Deprecated = null
               TouchUVPbuf1Deprecated = null
-              Grab = Vector3 928.5 -1856 232
-              Pos = Vector3 929.5 -1858 232.25
+              Grab = Vector3 934.5 -1868 233.5
+              Pos = Vector3 935.5 -1870 233.75
               Rot = Quaternion 0.5 0.5 0.5 0.5
-              Vel = Vector3 931.5 -1862 232.75
-              TouchBinormal = Vector3 932.5 -1864 233
-              TouchNormal = Vector3 933.5 -1866 233.25
-              TouchPos = Vector3 934.5 -1868 233.5
-              TouchST = Vector3 935.5 -1870 233.75
-              TouchUV = Vector3 936.5 -1872 234
-              BotID = "value 937 é中😀"
-              Rezzer = "value 938 é中😀"
+              Vel = Vector3 937.5 -1874 234.25
+              TouchBinormal = Vector3 938.5 -1876 234.5
+              TouchNormal = Vector3 939.5 -1878 234.75
+              TouchPos = Vector3 940.5 -1880 235
+              TouchST = Vector3 941.5 -1882 235.25
+              TouchUV = Vector3 942.5 -1884 235.5
+              BotID = "value 943 é中😀"
+              Rezzer = "value 944 é中😀"
           [1] = DetectVariables
               GrabPbuf1Deprecated = null
-              Group = "value 941 é中😀"
-              Key = "value 942 é中😀"
-              LinkNumber = Int32 -955260
-              Name = "value 944 é中😀"
-              Owner = "value 945 é中😀"
+              Group = "value 947 é中😀"
+              Key = "value 948 é中😀"
+              LinkNumber = Int32 -961338
+              Name = "value 950 é中😀"
+              Owner = "value 951 é中😀"
               PosPbuf1Deprecated = null
               RotPbuf1Deprecated = null
-              Type = Int32 -960325
+              Type = Int32 -966403
               VelPbuf1Deprecated = null
               TouchBinormalPbuf1Deprecated = null
-              TouchFace = Int32 -963364
+              TouchFace = Int32 -969442
               TouchNormalPbuf1Deprecated = null
               TouchPosPbuf1Deprecated = null
               TouchSTPbuf1Deprecated = null
               TouchUVPbuf1Deprecated = null
-              Grab = Vector3 956.5 -1912 239
-              Pos = Vector3 957.5 -1914 239.25
+              Grab = Vector3 962.5 -1924 240.5
+              Pos = Vector3 963.5 -1926 240.75
               Rot = Quaternion 0.5 0.5 0.5 0.5
-              Vel = Vector3 959.5 -1918 239.75
-              TouchBinormal = Vector3 960.5 -1920 240
-              TouchNormal = Vector3 961.5 -1922 240.25
-              TouchPos = Vector3 962.5 -1924 240.5
-              TouchST = Vector3 963.5 -1926 240.75
-              TouchUV = Vector3 964.5 -1928 241
-              BotID = "value 965 é中😀"
-              Rezzer = "value 966 é中😀"
-        TransitionToState = Int32 -979572
-  RunState = Status.Syscall
+              Vel = Vector3 965.5 -1930 241.25
+              TouchBinormal = Vector3 966.5 -1932 241.5
+              TouchNormal = Vector3 967.5 -1934 241.75
+              TouchPos = Vector3 968.5 -1936 242
+              TouchST = Vector3 969.5 -1938 242.25
+              TouchUV = Vector3 970.5 -1940 242.5
+              BotID = "value 971 é中😀"
+              Rezzer = "value 972 é中😀"
+        TransitionToState = Int32 -985650
+        GameControl = SerializedGameControlSnapshot
+          Mode = Int32 -987676
+          ModeButtons = UInt32 97602929
+          ModeAxes = Int16[][2]
+            [0] = Int16 -2935
+            [1] = Int16 -2938
+  RunState = Status.Running
   Enabled = Boolean True
-  NextWakeup = DateTime 2026-02-11T21:20:15.0000000Z
-  StateCapturedOn = DateTime 2026-02-11T22:20:16.0000000Z
-  TimerLastScheduledOn = DateTime 2026-02-11T23:20:17.0000000Z
-  TimerInterval = Int32 -985650
+  NextWakeup = DateTime 2026-02-12T09:20:27.0000000Z
+  StateCapturedOn = DateTime 2026-02-12T10:20:28.0000000Z
+  TimerLastScheduledOn = DateTime 2026-02-12T11:20:29.0000000Z
+  TimerInterval = Int32 -997806
   RunningEvent = SerializedPostedEvent
-    EventType = Events.LAND_COLLISION_END
+    EventType = Events.GAME_CONTROL
     Args = SerializedLSLPrimitive[][2]
       [0] = SerializedLSLPrimitive
           ValueInt = null
@@ -1074,79 +1112,85 @@ SerializedRuntimeState
     DetectVars = DetectVariables[][2]
       [0] = DetectVariables
           GrabPbuf1Deprecated = null
-          Group = "value 1096 é中😀"
-          Key = "value 1097 é中😀"
-          LinkNumber = Int32 -1112275
-          Name = "value 1099 é中😀"
-          Owner = "value 1100 é中😀"
+          Group = "value 1108 é中😀"
+          Key = "value 1109 é中😀"
+          LinkNumber = Int32 -1124431
+          Name = "value 1111 é中😀"
+          Owner = "value 1112 é中😀"
           PosPbuf1Deprecated = null
           RotPbuf1Deprecated = null
-          Type = Int32 -1117340
+          Type = Int32 -1129496
           VelPbuf1Deprecated = null
           TouchBinormalPbuf1Deprecated = null
-          TouchFace = Int32 -1120379
+          TouchFace = Int32 -1132535
           TouchNormalPbuf1Deprecated = null
           TouchPosPbuf1Deprecated = null
           TouchSTPbuf1Deprecated = null
           TouchUVPbuf1Deprecated = null
-          Grab = Vector3 1111.5 -2222 277.75
-          Pos = Vector3 1112.5 -2224 278
+          Grab = Vector3 1123.5 -2246 280.75
+          Pos = Vector3 1124.5 -2248 281
           Rot = Quaternion 0.5 0.5 0.5 0.5
-          Vel = Vector3 1114.5 -2228 278.5
-          TouchBinormal = Vector3 1115.5 -2230 278.75
-          TouchNormal = Vector3 1116.5 -2232 279
-          TouchPos = Vector3 1117.5 -2234 279.25
-          TouchST = Vector3 1118.5 -2236 279.5
-          TouchUV = Vector3 1119.5 -2238 279.75
-          BotID = "value 1120 é中😀"
-          Rezzer = "value 1121 é中😀"
+          Vel = Vector3 1126.5 -2252 281.5
+          TouchBinormal = Vector3 1127.5 -2254 281.75
+          TouchNormal = Vector3 1128.5 -2256 282
+          TouchPos = Vector3 1129.5 -2258 282.25
+          TouchST = Vector3 1130.5 -2260 282.5
+          TouchUV = Vector3 1131.5 -2262 282.75
+          BotID = "value 1132 é中😀"
+          Rezzer = "value 1133 é中😀"
       [1] = DetectVariables
           GrabPbuf1Deprecated = null
-          Group = "value 1124 é中😀"
-          Key = "value 1125 é中😀"
-          LinkNumber = Int32 -1140639
-          Name = "value 1127 é中😀"
-          Owner = "value 1128 é中😀"
+          Group = "value 1136 é中😀"
+          Key = "value 1137 é中😀"
+          LinkNumber = Int32 -1152795
+          Name = "value 1139 é中😀"
+          Owner = "value 1140 é中😀"
           PosPbuf1Deprecated = null
           RotPbuf1Deprecated = null
-          Type = Int32 -1145704
+          Type = Int32 -1157860
           VelPbuf1Deprecated = null
           TouchBinormalPbuf1Deprecated = null
-          TouchFace = Int32 -1148743
+          TouchFace = Int32 -1160899
           TouchNormalPbuf1Deprecated = null
           TouchPosPbuf1Deprecated = null
           TouchSTPbuf1Deprecated = null
           TouchUVPbuf1Deprecated = null
-          Grab = Vector3 1139.5 -2278 284.75
-          Pos = Vector3 1140.5 -2280 285
+          Grab = Vector3 1151.5 -2302 287.75
+          Pos = Vector3 1152.5 -2304 288
           Rot = Quaternion 0.5 0.5 0.5 0.5
-          Vel = Vector3 1142.5 -2284 285.5
-          TouchBinormal = Vector3 1143.5 -2286 285.75
-          TouchNormal = Vector3 1144.5 -2288 286
-          TouchPos = Vector3 1145.5 -2290 286.25
-          TouchST = Vector3 1146.5 -2292 286.5
-          TouchUV = Vector3 1147.5 -2294 286.75
-          BotID = "value 1148 é中😀"
-          Rezzer = "value 1149 é中😀"
-    TransitionToState = Int32 -1164951
-  PermsGranter = "value 1151 é中😀"
-  GrantedPermsMask = Int32 -1166977
+          Vel = Vector3 1154.5 -2308 288.5
+          TouchBinormal = Vector3 1155.5 -2310 288.75
+          TouchNormal = Vector3 1156.5 -2312 289
+          TouchPos = Vector3 1157.5 -2314 289.25
+          TouchST = Vector3 1158.5 -2316 289.5
+          TouchUV = Vector3 1159.5 -2318 289.75
+          BotID = "value 1160 é中😀"
+          Rezzer = "value 1161 é中😀"
+    TransitionToState = Int32 -1177107
+    GameControl = SerializedGameControlSnapshot
+      Mode = Int32 -1179133
+      ModeButtons = UInt32 116503496
+      ModeAxes = Int16[][2]
+        [0] = Int16 -3502
+        [1] = Int16 -3505
+  PermsGranter = "value 1169 é中😀"
+  GrantedPermsMask = Int32 -1185211
   ActiveListens = Dictionary`2[2]
-    [-1169003] = ActiveListen
-        Handle = Int32 -1171029
-        Channel = Int32 -1172042
-        Name = "value 1158 é中😀"
-        Key = "value 1159 é中😀"
-        Message = "value 1160 é中😀"
-    [-1176094] = ActiveListen
-        Handle = Int32 -1178120
-        Channel = Int32 -1179133
-        Name = "value 1165 é中😀"
-        Key = "value 1166 é中😀"
-        Message = "value 1167 é中😀"
-  StartParameter = Int32 -1183185
+    [-1187237] = ActiveListen
+        Handle = Int32 -1189263
+        Channel = Int32 -1190276
+        Name = "value 1176 é中😀"
+        Key = "value 1177 é中😀"
+        Message = "value 1178 é中😀"
+    [-1194328] = ActiveListen
+        Handle = Int32 -1196354
+        Channel = Int32 -1197367
+        Name = "value 1183 é中😀"
+        Key = "value 1184 é中😀"
+        Message = "value 1185 é中😀"
+  StartParameter = Int32 -1201419
   MiscAttributes = Dictionary`2[2]
-    [-1185211] = SerializedLSLPrimitive[][2]
+    [-1203445] = SerializedLSLPrimitive[][2]
         [0] = SerializedLSLPrimitive
             ValueInt = null
             ValueFloat = null
@@ -1167,7 +1211,7 @@ SerializedRuntimeState
             ValueFunction = null
             ValueVector = null
             ValueRotation = Quaternion 0.5 0.5 0.5 0.5
-    [-1304745] = SerializedLSLPrimitive[][2]
+    [-1322979] = SerializedLSLPrimitive[][2]
         [0] = SerializedLSLPrimitive
             ValueInt = null
             ValueFloat = null
@@ -1188,10 +1232,10 @@ SerializedRuntimeState
             ValueFunction = null
             ValueVector = null
             ValueRotation = Quaternion 0.5 0.5 0.5 0.5
-  TotalRuntime = float 1758
-  CompilerOutputVersion = Int32 -1425292
-  StoppedAtCaptureMilliseconds = Int32 -1426305
-written byte[3126]
+  TotalRuntime = float 1780.5
+  CompilerOutputVersion = Int32 -1443526
+  StoppedAtCaptureMilliseconds = Int32 -1444539
+written byte[3198]
 0000: 08 95 f0 ff ff ff ff ff ff ff 01 10 a0 e8 ff ff ff ff ff ff ff 01 1a 16 4a 14 0d 00 00 00 3f 15
 0020: 00 00 00 3f 1d 00 00 00 3f 25 00 00 00 3f 1a 16 4a 14 0d 00 00 00 3f 15 00 00 00 3f 1d 00 00 00
 0040: 3f 25 00 00 00 3f 22 16 4a 14 0d 00 00 00 3f 15 00 00 00 3f 1d 00 00 00 3f 25 00 00 00 3f 22 16
@@ -1207,7 +1251,7 @@ written byte[3126]
 0180: ff ff ff 01 18 98 d2 e1 ff ff ff ff ff ff 01 20 a3 ca e1 ff ff ff ff ff ff 01 10 ae c2 e1 ff ff
 01a0: ff ff ff ff 01 1a 16 4a 14 0d 00 00 00 3f 15 00 00 00 3f 1d 00 00 00 3f 25 00 00 00 3f 1a 16 4a
 01c0: 14 0d 00 00 00 3f 15 00 00 00 3f 1d 00 00 00 3f 25 00 00 00 3f 3a 0b 08 cb 94 da ff ff ff ff ff
-01e0: ff 01 42 d3 05 08 18 12 16 4a 14 0d 00 00 00 3f 15 00 00 00 3f 1d 00 00 00 3f 25 00 00 00 3f 12
+01e0: ff 01 42 eb 05 08 08 12 16 4a 14 0d 00 00 00 3f 15 00 00 00 3f 1d 00 00 00 3f 25 00 00 00 3f 12
 0200: 16 4a 14 0d 00 00 00 3f 15 00 00 00 3f 1d 00 00 00 3f 25 00 00 00 3f 1a c8 02 12 13 76 61 6c 75
 0220: 65 20 37 33 36 20 c3 a9 e4 b8 ad f0 9f 98 80 1a 13 76 61 6c 75 65 20 37 33 37 20 c3 a9 e4 b8 ad
 0240: f0 9f 98 80 20 b5 af d2 ff ff ff ff ff ff 01 2a 13 76 61 6c 75 65 20 37 33 39 20 c3 a9 e4 b8 ad
@@ -1229,66 +1273,68 @@ written byte[3126]
 0440: 44 15 00 00 c4 c4 1d 00 00 44 43 ba 01 0f 0d 00 60 44 44 15 00 40 c4 c4 1d 00 40 44 43 c2 01 0f
 0460: 0d 00 a0 44 44 15 00 80 c4 c4 1d 00 80 44 43 ca 01 0f 0d 00 e0 44 44 15 00 c0 c4 c4 1d 00 c0 44
 0480: 43 d2 01 13 76 61 6c 75 65 20 37 38 38 20 c3 a9 e4 b8 ad f0 9f 98 80 da 01 13 76 61 6c 75 65 20
-04a0: 37 38 39 20 c3 a9 e4 b8 ad f0 9f 98 80 20 f1 93 cf ff ff ff ff ff ff 01 42 d3 05 08 10 12 16 4a
-04c0: 14 0d 00 00 00 3f 15 00 00 00 3f 1d 00 00 00 3f 25 00 00 00 3f 12 16 4a 14 0d 00 00 00 3f 15 00
-04e0: 00 00 3f 1d 00 00 00 3f 25 00 00 00 3f 1a c8 02 12 13 76 61 6c 75 65 20 39 31 33 20 c3 a9 e4 b8
-0500: ad f0 9f 98 80 1a 13 76 61 6c 75 65 20 39 31 34 20 c3 a9 e4 b8 ad f0 9f 98 80 20 d0 b6 c7 ff ff
-0520: ff ff ff ff 01 2a 13 76 61 6c 75 65 20 39 31 36 20 c3 a9 e4 b8 ad f0 9f 98 80 32 13 76 61 6c 75
-0540: 65 20 39 31 37 20 c3 a9 e4 b8 ad f0 9f 98 80 48 87 8f c7 ff ff ff ff ff ff 01 60 a8 f7 c6 ff ff
-0560: ff ff ff ff 01 8a 01 0f 0d 00 20 68 44 15 00 00 e8 c4 1d 00 00 68 43 92 01 0f 0d 00 60 68 44 15
-0580: 00 40 e8 c4 1d 00 40 68 43 9a 01 14 0d 00 00 00 3f 15 00 00 00 3f 1d 00 00 00 3f 25 00 00 00 3f
-05a0: a2 01 0f 0d 00 e0 68 44 15 00 c0 e8 c4 1d 00 c0 68 43 aa 01 0f 0d 00 20 69 44 15 00 00 e9 c4 1d
-05c0: 00 00 69 43 b2 01 0f 0d 00 60 69 44 15 00 40 e9 c4 1d 00 40 69 43 ba 01 0f 0d 00 a0 69 44 15 00
-05e0: 80 e9 c4 1d 00 80 69 43 c2 01 0f 0d 00 e0 69 44 15 00 c0 e9 c4 1d 00 c0 69 43 ca 01 0f 0d 00 20
-0600: 6a 44 15 00 00 ea c4 1d 00 00 6a 43 d2 01 13 76 61 6c 75 65 20 39 33 37 20 c3 a9 e4 b8 ad f0 9f
-0620: 98 80 da 01 13 76 61 6c 75 65 20 39 33 38 20 c3 a9 e4 b8 ad f0 9f 98 80 1a c8 02 12 13 76 61 6c
-0640: 75 65 20 39 34 31 20 c3 a9 e4 b8 ad f0 9f 98 80 1a 13 76 61 6c 75 65 20 39 34 32 20 c3 a9 e4 b8
-0660: ad f0 9f 98 80 20 84 d9 c5 ff ff ff ff ff ff 01 2a 13 76 61 6c 75 65 20 39 34 34 20 c3 a9 e4 b8
-0680: ad f0 9f 98 80 32 13 76 61 6c 75 65 20 39 34 35 20 c3 a9 e4 b8 ad f0 9f 98 80 48 bb b1 c5 ff ff
-06a0: ff ff ff ff 01 60 dc 99 c5 ff ff ff ff ff ff 01 8a 01 0f 0d 00 20 6f 44 15 00 00 ef c4 1d 00 00
-06c0: 6f 43 92 01 0f 0d 00 60 6f 44 15 00 40 ef c4 1d 00 40 6f 43 9a 01 14 0d 00 00 00 3f 15 00 00 00
-06e0: 3f 1d 00 00 00 3f 25 00 00 00 3f a2 01 0f 0d 00 e0 6f 44 15 00 c0 ef c4 1d 00 c0 6f 43 aa 01 0f
-0700: 0d 00 20 70 44 15 00 00 f0 c4 1d 00 00 70 43 b2 01 0f 0d 00 60 70 44 15 00 40 f0 c4 1d 00 40 70
-0720: 43 ba 01 0f 0d 00 a0 70 44 15 00 80 f0 c4 1d 00 80 70 43 c2 01 0f 0d 00 e0 70 44 15 00 c0 f0 c4
-0740: 1d 00 c0 70 43 ca 01 0f 0d 00 20 71 44 15 00 00 f1 c4 1d 00 00 71 43 d2 01 13 76 61 6c 75 65 20
-0760: 39 36 35 20 c3 a9 e4 b8 ad f0 9f 98 80 da 01 13 76 61 6c 75 65 20 39 36 36 20 c3 a9 e4 b8 ad f0
-0780: 9f 98 80 20 8c 9b c4 ff ff ff ff ff ff 01 48 03 50 01 5a 08 08 9e 88 e4 98 0d 10 03 62 08 08 c0
-07a0: c0 e4 98 0d 10 03 6a 08 08 e2 f8 e4 98 0d 10 03 70 ce eb c3 ff ff ff ff ff ff 01 7a df 05 08 0e
-07c0: 12 16 4a 14 0d 00 00 00 3f 15 00 00 00 3f 1d 00 00 00 3f 25 00 00 00 3f 12 16 4a 14 0d 00 00 00
-07e0: 3f 15 00 00 00 3f 1d 00 00 00 3f 25 00 00 00 3f 1a ce 02 12 14 76 61 6c 75 65 20 31 30 39 36 20
-0800: c3 a9 e4 b8 ad f0 9f 98 80 1a 14 76 61 6c 75 65 20 31 30 39 37 20 c3 a9 e4 b8 ad f0 9f 98 80 20
-0820: ad 8e bc ff ff ff ff ff ff 01 2a 14 76 61 6c 75 65 20 31 30 39 39 20 c3 a9 e4 b8 ad f0 9f 98 80
-0840: 32 14 76 61 6c 75 65 20 31 31 30 30 20 c3 a9 e4 b8 ad f0 9f 98 80 48 e4 e6 bb ff ff ff ff ff ff
-0860: 01 60 85 cf bb ff ff ff ff ff ff 01 8a 01 0f 0d 00 f0 8a 44 15 00 e0 0a c5 1d 00 e0 8a 43 92 01
-0880: 0f 0d 00 10 8b 44 15 00 00 0b c5 1d 00 00 8b 43 9a 01 14 0d 00 00 00 3f 15 00 00 00 3f 1d 00 00
-08a0: 00 3f 25 00 00 00 3f a2 01 0f 0d 00 50 8b 44 15 00 40 0b c5 1d 00 40 8b 43 aa 01 0f 0d 00 70 8b
-08c0: 44 15 00 60 0b c5 1d 00 60 8b 43 b2 01 0f 0d 00 90 8b 44 15 00 80 0b c5 1d 00 80 8b 43 ba 01 0f
-08e0: 0d 00 b0 8b 44 15 00 a0 0b c5 1d 00 a0 8b 43 c2 01 0f 0d 00 d0 8b 44 15 00 c0 0b c5 1d 00 c0 8b
-0900: 43 ca 01 0f 0d 00 f0 8b 44 15 00 e0 0b c5 1d 00 e0 8b 43 d2 01 14 76 61 6c 75 65 20 31 31 32 30
-0920: 20 c3 a9 e4 b8 ad f0 9f 98 80 da 01 14 76 61 6c 75 65 20 31 31 32 31 20 c3 a9 e4 b8 ad f0 9f 98
-0940: 80 1a ce 02 12 14 76 61 6c 75 65 20 31 31 32 34 20 c3 a9 e4 b8 ad f0 9f 98 80 1a 14 76 61 6c 75
-0960: 65 20 31 31 32 35 20 c3 a9 e4 b8 ad f0 9f 98 80 20 e1 b0 ba ff ff ff ff ff ff 01 2a 14 76 61 6c
-0980: 75 65 20 31 31 32 37 20 c3 a9 e4 b8 ad f0 9f 98 80 32 14 76 61 6c 75 65 20 31 31 32 38 20 c3 a9
-09a0: e4 b8 ad f0 9f 98 80 48 98 89 ba ff ff ff ff ff ff 01 60 b9 f1 b9 ff ff ff ff ff ff 01 8a 01 0f
-09c0: 0d 00 70 8e 44 15 00 60 0e c5 1d 00 60 8e 43 92 01 0f 0d 00 90 8e 44 15 00 80 0e c5 1d 00 80 8e
-09e0: 43 9a 01 14 0d 00 00 00 3f 15 00 00 00 3f 1d 00 00 00 3f 25 00 00 00 3f a2 01 0f 0d 00 d0 8e 44
-0a00: 15 00 c0 0e c5 1d 00 c0 8e 43 aa 01 0f 0d 00 f0 8e 44 15 00 e0 0e c5 1d 00 e0 8e 43 b2 01 0f 0d
-0a20: 00 10 8f 44 15 00 00 0f c5 1d 00 00 8f 43 ba 01 0f 0d 00 30 8f 44 15 00 20 0f c5 1d 00 20 8f 43
-0a40: c2 01 0f 0d 00 50 8f 44 15 00 40 0f c5 1d 00 40 8f 43 ca 01 0f 0d 00 70 8f 44 15 00 60 0f c5 1d
-0a60: 00 60 8f 43 d2 01 14 76 61 6c 75 65 20 31 31 34 38 20 c3 a9 e4 b8 ad f0 9f 98 80 da 01 14 76 61
-0a80: 6c 75 65 20 31 31 34 39 20 c3 a9 e4 b8 ad f0 9f 98 80 20 e9 f2 b8 ff ff ff ff ff ff 01 82 01 14
-0aa0: 76 61 6c 75 65 20 31 31 35 31 20 c3 a9 e4 b8 ad f0 9f 98 80 88 01 ff e2 b8 ff ff ff ff ff ff 01
-0ac0: 92 01 65 08 95 d3 b8 ff ff ff ff ff ff 01 12 58 08 ab c3 b8 ff ff ff ff ff ff 01 10 b6 bb b8 ff
-0ae0: ff ff ff ff ff 01 1a 14 76 61 6c 75 65 20 31 31 35 38 20 c3 a9 e4 b8 ad f0 9f 98 80 22 14 76 61
-0b00: 6c 75 65 20 31 31 35 39 20 c3 a9 e4 b8 ad f0 9f 98 80 2a 14 76 61 6c 75 65 20 31 31 36 30 20 c3
-0b20: a9 e4 b8 ad f0 9f 98 80 92 01 65 08 e2 9b b8 ff ff ff ff ff ff 01 12 58 08 f8 8b b8 ff ff ff ff
-0b40: ff ff 01 10 83 84 b8 ff ff ff ff ff ff 01 1a 14 76 61 6c 75 65 20 31 31 36 35 20 c3 a9 e4 b8 ad
-0b60: f0 9f 98 80 22 14 76 61 6c 75 65 20 31 31 36 36 20 c3 a9 e4 b8 ad f0 9f 98 80 2a 14 76 61 6c 75
-0b80: 65 20 31 31 36 37 20 c3 a9 e4 b8 ad f0 9f 98 80 98 01 af e4 b7 ff ff ff ff ff ff 01 a2 01 3b 08
-0ba0: c5 d4 b7 ff ff ff ff ff ff 01 12 16 4a 14 0d 00 00 00 3f 15 00 00 00 3f 1d 00 00 00 3f 25 00 00
-0bc0: 00 3f 12 16 4a 14 0d 00 00 00 3f 15 00 00 00 3f 1d 00 00 00 3f 25 00 00 00 3f a2 01 3b 08 d7 ae
-0be0: b0 ff ff ff ff ff ff 01 12 16 4a 14 0d 00 00 00 3f 15 00 00 00 3f 1d 00 00 00 3f 25 00 00 00 3f
-0c00: 12 16 4a 14 0d 00 00 00 3f 15 00 00 00 3f 1d 00 00 00 3f 25 00 00 00 3f ad 01 00 c0 db 44 b0 01
-0c20: f4 80 a9 ff ff ff ff ff ff 01 b8 01 ff f8 a8 ff ff ff ff ff ff 01
+04a0: 37 38 39 20 c3 a9 e4 b8 ad f0 9f 98 80 20 f1 93 cf ff ff ff ff ff ff 01 2a 16 08 87 84 cf ff ff
+04c0: ff ff ff ff 01 10 ec 9d e8 25 18 a3 25 18 a9 25 42 eb 05 08 01 12 16 4a 14 0d 00 00 00 3f 15 00
+04e0: 00 00 3f 1d 00 00 00 3f 25 00 00 00 3f 12 16 4a 14 0d 00 00 00 3f 15 00 00 00 3f 1d 00 00 00 3f
+0500: 25 00 00 00 3f 1a c8 02 12 13 76 61 6c 75 65 20 39 31 39 20 c3 a9 e4 b8 ad f0 9f 98 80 1a 13 76
+0520: 61 6c 75 65 20 39 32 30 20 c3 a9 e4 b8 ad f0 9f 98 80 20 92 87 c7 ff ff ff ff ff ff 01 2a 13 76
+0540: 61 6c 75 65 20 39 32 32 20 c3 a9 e4 b8 ad f0 9f 98 80 32 13 76 61 6c 75 65 20 39 32 33 20 c3 a9
+0560: e4 b8 ad f0 9f 98 80 48 c9 df c6 ff ff ff ff ff ff 01 60 ea c7 c6 ff ff ff ff ff ff 01 8a 01 0f
+0580: 0d 00 a0 69 44 15 00 80 e9 c4 1d 00 80 69 43 92 01 0f 0d 00 e0 69 44 15 00 c0 e9 c4 1d 00 c0 69
+05a0: 43 9a 01 14 0d 00 00 00 3f 15 00 00 00 3f 1d 00 00 00 3f 25 00 00 00 3f a2 01 0f 0d 00 60 6a 44
+05c0: 15 00 40 ea c4 1d 00 40 6a 43 aa 01 0f 0d 00 a0 6a 44 15 00 80 ea c4 1d 00 80 6a 43 b2 01 0f 0d
+05e0: 00 e0 6a 44 15 00 c0 ea c4 1d 00 c0 6a 43 ba 01 0f 0d 00 20 6b 44 15 00 00 eb c4 1d 00 00 6b 43
+0600: c2 01 0f 0d 00 60 6b 44 15 00 40 eb c4 1d 00 40 6b 43 ca 01 0f 0d 00 a0 6b 44 15 00 80 eb c4 1d
+0620: 00 80 6b 43 d2 01 13 76 61 6c 75 65 20 39 34 33 20 c3 a9 e4 b8 ad f0 9f 98 80 da 01 13 76 61 6c
+0640: 75 65 20 39 34 34 20 c3 a9 e4 b8 ad f0 9f 98 80 1a c8 02 12 13 76 61 6c 75 65 20 39 34 37 20 c3
+0660: a9 e4 b8 ad f0 9f 98 80 1a 13 76 61 6c 75 65 20 39 34 38 20 c3 a9 e4 b8 ad f0 9f 98 80 20 c6 a9
+0680: c5 ff ff ff ff ff ff 01 2a 13 76 61 6c 75 65 20 39 35 30 20 c3 a9 e4 b8 ad f0 9f 98 80 32 13 76
+06a0: 61 6c 75 65 20 39 35 31 20 c3 a9 e4 b8 ad f0 9f 98 80 48 fd 81 c5 ff ff ff ff ff ff 01 60 9e ea
+06c0: c4 ff ff ff ff ff ff 01 8a 01 0f 0d 00 a0 70 44 15 00 80 f0 c4 1d 00 80 70 43 92 01 0f 0d 00 e0
+06e0: 70 44 15 00 c0 f0 c4 1d 00 c0 70 43 9a 01 14 0d 00 00 00 3f 15 00 00 00 3f 1d 00 00 00 3f 25 00
+0700: 00 00 3f a2 01 0f 0d 00 60 71 44 15 00 40 f1 c4 1d 00 40 71 43 aa 01 0f 0d 00 a0 71 44 15 00 80
+0720: f1 c4 1d 00 80 71 43 b2 01 0f 0d 00 e0 71 44 15 00 c0 f1 c4 1d 00 c0 71 43 ba 01 0f 0d 00 20 72
+0740: 44 15 00 00 f2 c4 1d 00 00 72 43 c2 01 0f 0d 00 60 72 44 15 00 40 f2 c4 1d 00 40 72 43 ca 01 0f
+0760: 0d 00 a0 72 44 15 00 80 f2 c4 1d 00 80 72 43 d2 01 13 76 61 6c 75 65 20 39 37 31 20 c3 a9 e4 b8
+0780: ad f0 9f 98 80 da 01 13 76 61 6c 75 65 20 39 37 32 20 c3 a9 e4 b8 ad f0 9f 98 80 20 ce eb c3 ff
+07a0: ff ff ff ff ff 01 2a 16 08 e4 db c3 ff ff ff ff ff ff 01 10 f1 9a c5 2e 18 ed 2d 18 f3 2d 48 00
+07c0: 50 01 5a 08 08 b6 ab e9 98 0d 10 03 62 08 08 d8 e3 e9 98 0d 10 03 6a 08 08 fa 9b ea 98 0d 10 03
+07e0: 70 d2 8c c3 ff ff ff ff ff ff 01 7a f7 05 08 26 12 16 4a 14 0d 00 00 00 3f 15 00 00 00 3f 1d 00
+0800: 00 00 3f 25 00 00 00 3f 12 16 4a 14 0d 00 00 00 3f 15 00 00 00 3f 1d 00 00 00 3f 25 00 00 00 3f
+0820: 1a ce 02 12 14 76 61 6c 75 65 20 31 31 30 38 20 c3 a9 e4 b8 ad f0 9f 98 80 1a 14 76 61 6c 75 65
+0840: 20 31 31 30 39 20 c3 a9 e4 b8 ad f0 9f 98 80 20 b1 af bb ff ff ff ff ff ff 01 2a 14 76 61 6c 75
+0860: 65 20 31 31 31 31 20 c3 a9 e4 b8 ad f0 9f 98 80 32 14 76 61 6c 75 65 20 31 31 31 32 20 c3 a9 e4
+0880: b8 ad f0 9f 98 80 48 e8 87 bb ff ff ff ff ff ff 01 60 89 f0 ba ff ff ff ff ff ff 01 8a 01 0f 0d
+08a0: 00 70 8c 44 15 00 60 0c c5 1d 00 60 8c 43 92 01 0f 0d 00 90 8c 44 15 00 80 0c c5 1d 00 80 8c 43
+08c0: 9a 01 14 0d 00 00 00 3f 15 00 00 00 3f 1d 00 00 00 3f 25 00 00 00 3f a2 01 0f 0d 00 d0 8c 44 15
+08e0: 00 c0 0c c5 1d 00 c0 8c 43 aa 01 0f 0d 00 f0 8c 44 15 00 e0 0c c5 1d 00 e0 8c 43 b2 01 0f 0d 00
+0900: 10 8d 44 15 00 00 0d c5 1d 00 00 8d 43 ba 01 0f 0d 00 30 8d 44 15 00 20 0d c5 1d 00 20 8d 43 c2
+0920: 01 0f 0d 00 50 8d 44 15 00 40 0d c5 1d 00 40 8d 43 ca 01 0f 0d 00 70 8d 44 15 00 60 0d c5 1d 00
+0940: 60 8d 43 d2 01 14 76 61 6c 75 65 20 31 31 33 32 20 c3 a9 e4 b8 ad f0 9f 98 80 da 01 14 76 61 6c
+0960: 75 65 20 31 31 33 33 20 c3 a9 e4 b8 ad f0 9f 98 80 1a ce 02 12 14 76 61 6c 75 65 20 31 31 33 36
+0980: 20 c3 a9 e4 b8 ad f0 9f 98 80 1a 14 76 61 6c 75 65 20 31 31 33 37 20 c3 a9 e4 b8 ad f0 9f 98 80
+09a0: 20 e5 d1 b9 ff ff ff ff ff ff 01 2a 14 76 61 6c 75 65 20 31 31 33 39 20 c3 a9 e4 b8 ad f0 9f 98
+09c0: 80 32 14 76 61 6c 75 65 20 31 31 34 30 20 c3 a9 e4 b8 ad f0 9f 98 80 48 9c aa b9 ff ff ff ff ff
+09e0: ff 01 60 bd 92 b9 ff ff ff ff ff ff 01 8a 01 0f 0d 00 f0 8f 44 15 00 e0 0f c5 1d 00 e0 8f 43 92
+0a00: 01 0f 0d 00 10 90 44 15 00 00 10 c5 1d 00 00 90 43 9a 01 14 0d 00 00 00 3f 15 00 00 00 3f 1d 00
+0a20: 00 00 3f 25 00 00 00 3f a2 01 0f 0d 00 50 90 44 15 00 40 10 c5 1d 00 40 90 43 aa 01 0f 0d 00 70
+0a40: 90 44 15 00 60 10 c5 1d 00 60 90 43 b2 01 0f 0d 00 90 90 44 15 00 80 10 c5 1d 00 80 90 43 ba 01
+0a60: 0f 0d 00 b0 90 44 15 00 a0 10 c5 1d 00 a0 90 43 c2 01 0f 0d 00 d0 90 44 15 00 c0 10 c5 1d 00 c0
+0a80: 90 43 ca 01 0f 0d 00 f0 90 44 15 00 e0 10 c5 1d 00 e0 90 43 d2 01 14 76 61 6c 75 65 20 31 31 36
+0aa0: 30 20 c3 a9 e4 b8 ad f0 9f 98 80 da 01 14 76 61 6c 75 65 20 31 31 36 31 20 c3 a9 e4 b8 ad f0 9f
+0ac0: 98 80 20 ed 93 b8 ff ff ff ff ff ff 01 2a 16 08 83 84 b8 ff ff ff ff ff ff 01 10 c8 e7 c6 37 18
+0ae0: db 36 18 e1 36 82 01 14 76 61 6c 75 65 20 31 31 36 39 20 c3 a9 e4 b8 ad f0 9f 98 80 88 01 c5 d4
+0b00: b7 ff ff ff ff ff ff 01 92 01 65 08 db c4 b7 ff ff ff ff ff ff 01 12 58 08 f1 b4 b7 ff ff ff ff
+0b20: ff ff 01 10 fc ac b7 ff ff ff ff ff ff 01 1a 14 76 61 6c 75 65 20 31 31 37 36 20 c3 a9 e4 b8 ad
+0b40: f0 9f 98 80 22 14 76 61 6c 75 65 20 31 31 37 37 20 c3 a9 e4 b8 ad f0 9f 98 80 2a 14 76 61 6c 75
+0b60: 65 20 31 31 37 38 20 c3 a9 e4 b8 ad f0 9f 98 80 92 01 65 08 a8 8d b7 ff ff ff ff ff ff 01 12 58
+0b80: 08 be fd b6 ff ff ff ff ff ff 01 10 c9 f5 b6 ff ff ff ff ff ff 01 1a 14 76 61 6c 75 65 20 31 31
+0ba0: 38 33 20 c3 a9 e4 b8 ad f0 9f 98 80 22 14 76 61 6c 75 65 20 31 31 38 34 20 c3 a9 e4 b8 ad f0 9f
+0bc0: 98 80 2a 14 76 61 6c 75 65 20 31 31 38 35 20 c3 a9 e4 b8 ad f0 9f 98 80 98 01 f5 d5 b6 ff ff ff
+0be0: ff ff ff 01 a2 01 3b 08 8b c6 b6 ff ff ff ff ff ff 01 12 16 4a 14 0d 00 00 00 3f 15 00 00 00 3f
+0c00: 1d 00 00 00 3f 25 00 00 00 3f 12 16 4a 14 0d 00 00 00 3f 15 00 00 00 3f 1d 00 00 00 3f 25 00 00
+0c20: 00 3f a2 01 3b 08 9d a0 af ff ff ff ff ff ff 01 12 16 4a 14 0d 00 00 00 3f 15 00 00 00 3f 1d 00
+0c40: 00 00 3f 25 00 00 00 3f 12 16 4a 14 0d 00 00 00 3f 15 00 00 00 3f 1d 00 00 00 3f 25 00 00 00 3f
+0c60: ad 01 00 90 de 44 b0 01 ba f2 a7 ff ff ff ff ff ff 01 b8 01 c5 ea a7 ff ff ff ff ff ff 01
 === a truncated full message
 EXCEPTION System.OverflowException

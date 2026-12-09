@@ -1887,6 +1887,9 @@ namespace Halcyon.Region.Framework.Scenes
 
             avatar.RemoveAttachment(this);
 
+            // what wearing it granted the scripts without a dialog ends with the wearing: the object goes on running on the ground (the owner's decision of 2026-12-08)
+            avatar.RevokeAutomaticPermissionsOf(this, true);
+
             // an object an avatar puts on the ground is rezzed by that avatar from now on, whatever rezzed it before it was taken and worn (rez origin, handoff brief 105 batch S1-4)
             SetRezOrigin(avatar.UUID, null);
 

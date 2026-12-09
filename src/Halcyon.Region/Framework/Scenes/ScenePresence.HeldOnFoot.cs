@@ -358,6 +358,7 @@ namespace Halcyon.Region.Framework.Scenes
                     Incoming = null,
                 });
                 m_passedOn = true;
+                GameControlModule?.DropState(UUID);   // the avatar went on: what this region held of its controller is stale if it comes back (ADR scripting/0009 point 7.8)
                 m_rideCommittedUntil = ProvisionalClock() + (long)bag.PassOnLeft.TotalMilliseconds;
             }
 

@@ -120,6 +120,9 @@ F	llGetExperienceErrorMessage	-	kw	string llGetExperienceErrorMessage(integer er
 F	llGetForce	-	kw	vector llGetForce()
 F	llGetFreeMemory	-	kw	integer llGetFreeMemory()
 F	llGetFreeURLs	-	kw	integer llGetFreeURLs()
+F	llGetGameControlMode	-	kw	integer llGetGameControlMode(key id)
+F	llGetGameControlModeAxes	-	kw	list llGetGameControlModeAxes(key id)
+F	llGetGameControlModeButtons	-	kw	integer llGetGameControlModeButtons(key id)
 F	llGetGeometricCenter	-	kw	vector llGetGeometricCenter()
 F	llGetGMTclock	-	kw	float llGetGMTclock()
 F	llGetHealth	-	kw	float llGetHealth(key id)
@@ -753,16 +756,16 @@ C	GAME_CONTROL_AXIS_LEFTX	-	kw	integer = 0
 C	GAME_CONTROL_AXIS_LEFTY	-	kw	integer = 1
 C	GAME_CONTROL_AXIS_RIGHTX	-	kw	integer = 2
 C	GAME_CONTROL_AXIS_RIGHTY	-	kw	integer = 3
-C	GAME_CONTROL_AXIS_TRIGGERLEFT	-	kw	integer = 4
-C	GAME_CONTROL_AXIS_TRIGGERRIGHT	-	kw	integer = 5
-C	GAME_CONTROL_BUTTON_A	-	kw	integer = 0x1
-C	GAME_CONTROL_BUTTON_B	-	kw	integer = 0x2
-C	GAME_CONTROL_BUTTON_BACK	-	kw	integer = 0x10
+C	GAME_CONTROL_AXIS_TRIGGERLEFT	D	kw	integer = 4
+C	GAME_CONTROL_AXIS_TRIGGERRIGHT	D	kw	integer = 5
+C	GAME_CONTROL_BUTTON_A	D	kw	integer = 0x1
+C	GAME_CONTROL_BUTTON_B	D	kw	integer = 0x2
+C	GAME_CONTROL_BUTTON_BACK	D	kw	integer = 0x10
 C	GAME_CONTROL_BUTTON_DPAD_DOWN	-	kw	integer = 0x1000
 C	GAME_CONTROL_BUTTON_DPAD_LEFT	-	kw	integer = 0x2000
 C	GAME_CONTROL_BUTTON_DPAD_RIGHT	-	kw	integer = 0x4000
 C	GAME_CONTROL_BUTTON_DPAD_UP	-	kw	integer = 0x800
-C	GAME_CONTROL_BUTTON_GUIDE	-	kw	integer = 0x20
+C	GAME_CONTROL_BUTTON_GUIDE	D	kw	integer = 0x20
 C	GAME_CONTROL_BUTTON_LEFTSHOULDER	-	kw	integer = 0x200
 C	GAME_CONTROL_BUTTON_LEFTSTICK	-	kw	integer = 0x80
 C	GAME_CONTROL_BUTTON_MISC1	-	kw	integer = 0x8000
@@ -774,8 +777,55 @@ C	GAME_CONTROL_BUTTON_RIGHTSHOULDER	-	kw	integer = 0x400
 C	GAME_CONTROL_BUTTON_RIGHTSTICK	-	kw	integer = 0x100
 C	GAME_CONTROL_BUTTON_START	-	kw	integer = 0x40
 C	GAME_CONTROL_BUTTON_TOUCHPAD	-	kw	integer = 0x100000
-C	GAME_CONTROL_BUTTON_X	-	kw	integer = 0x4
-C	GAME_CONTROL_BUTTON_Y	-	kw	integer = 0x8
+C	GAME_CONTROL_BUTTON_X	D	kw	integer = 0x4
+C	GAME_CONTROL_BUTTON_Y	D	kw	integer = 0x8
+C	GAME_CONTROL_MODE_AVATAR	-	kw	integer = 0
+C	GAME_CONTROL_MODE_MOUSELOOK	-	kw	integer = 1
+C	GAME_CONTROL_MODE_FLYCAM	-	kw	integer = 2
+C	GAME_CONTROL_MODE_CAPTIVE	-	kw	integer = 3
+C	GAME_CONTROL_MODE_CURSOR	-	kw	integer = 4
+C	GAME_CONTROL_AXIS_STRAFE	-	kw	integer = 0
+C	GAME_CONTROL_AXIS_ADVANCE	-	kw	integer = 1
+C	GAME_CONTROL_AXIS_TURN	-	kw	integer = 2
+C	GAME_CONTROL_AXIS_LOOK	-	kw	integer = 3
+C	GAME_CONTROL_AXIS_RISE	-	kw	integer = 4
+C	GAME_CONTROL_AXIS_TRUCK	-	kw	integer = 0
+C	GAME_CONTROL_AXIS_DOLLY	-	kw	integer = 1
+C	GAME_CONTROL_AXIS_PAN	-	kw	integer = 2
+C	GAME_CONTROL_AXIS_TILT	-	kw	integer = 3
+C	GAME_CONTROL_AXIS_BOOM	-	kw	integer = 4
+C	GAME_CONTROL_AXIS_ROLL	-	kw	integer = 5
+C	GAME_CONTROL_AXIS_ZOOM	-	kw	integer = 6
+C	GAME_CONTROL_BUTTON_JUMP	-	kw	integer = 0x1
+C	GAME_CONTROL_BUTTON_CROUCH	-	kw	integer = 0x2
+C	GAME_CONTROL_BUTTON_SIT	-	kw	integer = 0x4
+C	GAME_CONTROL_BUTTON_TOGGLE_CURSOR	-	kw	integer = 0x10
+C	GAME_CONTROL_BUTTON_TOGGLE_SPEAK	-	kw	integer = 0x20
+C	GAME_CONTROL_BUTTON_TOGGLE_MOUSELOOK	-	kw	integer = 0x40
+C	GAME_CONTROL_BUTTON_TOGGLE_FLYCAM	-	kw	integer = 0x100
+C	GAME_CONTROL_BUTTON_ADVANCE_FORWARD	-	kw	integer = 0x800
+C	GAME_CONTROL_BUTTON_ADVANCE_BACK	-	kw	integer = 0x1000
+C	GAME_CONTROL_BUTTON_STRAFE_LEFT	-	kw	integer = 0x2000
+C	GAME_CONTROL_BUTTON_STRAFE_RIGHT	-	kw	integer = 0x4000
+C	GAME_CONTROL_BUTTON_CURSOR_BUTTON_LEFT	-	kw	integer = 0x200
+C	GAME_CONTROL_BUTTON_CURSOR_BUTTON_RIGHT	-	kw	integer = 0x400
+C	GAME_CONTROL_BUTTON_ZOOM_OUT	-	kw	integer = 0x1
+C	GAME_CONTROL_BUTTON_PAN_RIGHT	-	kw	integer = 0x2
+C	GAME_CONTROL_BUTTON_PAN_LEFT	-	kw	integer = 0x4
+C	GAME_CONTROL_BUTTON_ZOOM_IN	-	kw	integer = 0x8
+C	GAME_CONTROL_BUTTON_TOGGLE_ALT_ZOOM	-	kw	integer = 0x10
+C	GAME_CONTROL_BUTTON_TOGGLE_FOLLOW	-	kw	integer = 0x40
+C	GAME_CONTROL_BUTTON_RESET	-	kw	integer = 0x80
+C	GAME_CONTROL_BUTTON_ROLL_CCW	-	kw	integer = 0x200
+C	GAME_CONTROL_BUTTON_ROLL_CW	-	kw	integer = 0x400
+C	GAME_CONTROL_BUTTON_DOLLY_FORWARD	-	kw	integer = 0x800
+C	GAME_CONTROL_BUTTON_DOLLY_BACK	-	kw	integer = 0x1000
+C	GAME_CONTROL_BUTTON_TRUCK_LEFT	-	kw	integer = 0x2000
+C	GAME_CONTROL_BUTTON_TRUCK_RIGHT	-	kw	integer = 0x4000
+C	GAME_CONTROL_AXIS_LEFT_TRIGGER	-	kw	integer = 4
+C	GAME_CONTROL_AXIS_RIGHT_TRIGGER	-	kw	integer = 5
+C	GAME_CONTROL_BUTTON_SELECT	-	kw	integer = 0x10
+C	GAME_CONTROL_BUTTON_HOME	-	kw	integer = 0x20
 C	GCNP_RADIUS	-	kw	integer = 0
 C	GCNP_STATIC	-	kw	integer = 1
 C	GRAVITY_MULTIPLIER	-	kw	integer = 8
@@ -1535,10 +1585,10 @@ C	XP_ERROR_THROTTLED	-	kw	integer = 1
 C	XP_ERROR_UNKNOWN_ERROR	-	kw	integer = 10
 C	ZERO_ROTATION	-	kw	rotation = <0.0, 0.0, 0.0, 1.0>
 C	ZERO_VECTOR	-	kw	vector = <0.0, 0.0, 0.0>
-C	GAME_CONTROL_BUTTON_EAST	-	wiki	integer = 0x2
-C	GAME_CONTROL_BUTTON_NORTH	-	wiki	integer = 0x8
-C	GAME_CONTROL_BUTTON_SOUTH	-	wiki	integer = 0x1
-C	GAME_CONTROL_BUTTON_WEST	-	wiki	integer = 0x4
+C	GAME_CONTROL_BUTTON_EAST	-	kw	integer = 0x2
+C	GAME_CONTROL_BUTTON_NORTH	-	kw	integer = 0x8
+C	GAME_CONTROL_BUTTON_SOUTH	-	kw	integer = 0x1
+C	GAME_CONTROL_BUTTON_WEST	-	kw	integer = 0x4
 C	PERMISSION_GAME_CONTROL	-	wiki	integer = 0x100000
 E	at_rot_target	-	kw	at_rot_target(integer handle, rotation targetrot, rotation ourrot)
 E	at_target	-	kw	at_target(integer tnum, vector targetpos, vector ourpos)

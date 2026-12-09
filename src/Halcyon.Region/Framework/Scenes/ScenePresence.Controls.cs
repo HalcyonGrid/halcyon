@@ -3,6 +3,7 @@ using System.Diagnostics;
 using System.Linq;
 using Halcyon.Framework;
 using Halcyon.Framework.Communications.Messages;
+using Halcyon.Region.Framework.Interfaces;
 using LibreMetaverse;
 
 namespace Halcyon.Region.Framework.Scenes
@@ -11,8 +12,118 @@ namespace Halcyon.Region.Framework.Scenes
     /// The controls of an avatar that is crossing a region border follow it (ADR 0045 points 3, 4 and 7, handoff brief 63c-2). The region left keeps what its viewer says while the avatar is in transit and
     /// forwards it to the region entered for a few seconds after the hand-off (<see cref="ControlsForwardingWindow"/>); the region entered takes it only as ADR 0045 point 8 says (<see cref="AcceptForwardedControls"/>).
     /// </summary>
+    /// <summary>What a presence does with the viewer's game-controller state (ADR scripting/0009 point 7).</summary>
+    public enum GameControlRoute
+    {
+        /// <summary>The presence takes it: it is a root avatar of this region, not in transit and not held.</summary>
+        Take,
+
+        /// <summary>The avatar is in transit (root, not yet handed off): the region keeps the latest state without posting it, and offers it to the forwarding window when one opens (ADR scripting/0009 point 7.1).</summary>
+        Keep,
+
+        /// <summary>The presence is a child with a forwarding window open (the hand-off was acknowledged): the region keeps the state and offers it to the window, which sends it to the region entered. It posts nothing.</summary>
+        Forward,
+
+        /// <summary>The state is dropped: a held avatar takes no input of its own, and a child with no window open (a neighbour's child, a teleport, a region of 10.0.x) has no authority to forward from.</summary>
+        Drop,
+    }
+
     public partial class ScenePresence
     {
+        /// <summary>
+        /// Where the viewer's game-controller state goes for this presence (ADR scripting/0009 point 7.1), in the order <see cref="HandleAgentUpdate"/> uses for the keys: a held avatar takes no input of its own; a child
+        /// forwards it while its window is open and otherwise drops it; an avatar in transit keeps it; a root takes it.
+        /// </summary>
+        public GameControlRoute GameControlRoute
+        {
+            get
+            {
+                if (IsHeld)
+                    return GameControlRoute.Drop;
+                if (m_isChildAgent)
+                    return IsForwardingControls ? GameControlRoute.Forward : GameControlRoute.Drop;
+                return IsInTransit ? GameControlRoute.Keep : GameControlRoute.Take;
+            }
+        }
+
+        /// <summary>
+        /// Whether this region holds the avatar's authority for the game controller (ADR scripting/0009 point 7.5): the avatar is not in transit, this region is not forwarding the viewer's input to a region the avatar
+        /// went to, and no pointer stands where the avatar was. A region that is not this one's has the state in the module only as a copy to forward.
+        /// </summary>
+        internal bool HoldsGameControlAuthority
+        {
+            get { return !IsDeleted && !IsInTransit && !m_passedOn && !IsForwardingControls; }
+        }
+
+        /// <summary>The viewer's own <c>GameControlData</c> reached this region: whatever the region it left forwards from now on is older (ADR scripting/0009 point 7.7), as for an <c>AgentUpdate</c>.</summary>
+        internal void NoteDirectGameControl()
+        {
+            m_incomingControls?.CloseForDirectUpdate();
+        }
+
+        private IGameControlModule GameControlModule
+        {
+            get { return m_scene.RequestModuleInterface<IGameControlModule>(); }
+        }
+
+        /// <summary>The latest keys this region offered the window, so that a controller offer carries them (ADR scripting/0009 point 7.3).</summary>
+        private ControlsSnapshot m_latestKeys;
+
+        /// <summary>What the avatar holds of the viewer's update now: the keys, how the body and head face and where the camera is. What a crossing already carried, for a window that has nothing newer.</summary>
+        private ControlsSnapshot KeysOfThePresence()
+        {
+            lock (m_posInfo)
+            {
+                return new ControlsSnapshot
+                {
+                    ControlFlags = m_AgentControlFlags, BodyRotation = m_bodyRot, HeadRotation = m_headrotation, CameraCenter = m_CameraCenter, CameraAtAxis = m_CameraAtAxis, CameraLeftAxis = m_CameraLeftAxis,
+                    CameraUpAxis = m_CameraUpAxis, Far = m_DrawDistance, ReceivedAt = Stopwatch.GetTimestamp(),
+                };
+            }
+        }
+
+        /// <summary>
+        /// The viewer sent a game-controller state to a child whose window is open and the module kept it: it goes to the window as one snapshot with the latest keys (ADR scripting/0009 points 7.1 and 7.3). A change
+        /// goes at once, as a key change does.
+        /// </summary>
+        internal void OfferGameControlToRegionEntered(GameControlState state)
+        {
+            ControlsForwardingWindow window = m_outgoingControls;
+            if (window == null || !window.IsOpen)
+                return;
+
+            ControlsSnapshot keys;
+            lock (m_keptLock)
+            {
+                keys = m_latestKeys;
+            }
+            ControlsSnapshot snapshot = keys != null ? keys.Copy() : KeysOfThePresence();
+            snapshot.GameControl = state;
+            snapshot.ReceivedAt = Stopwatch.GetTimestamp();
+            lock (m_keptLock)
+            {
+                m_latestKeys = snapshot;
+            }
+            window.Offer(snapshot);
+        }
+
+        /// <summary>
+        /// The crossing opened no forwarding window (a teleport, a region of 10.0.x that sent no acknowledgement, a crossing with no epoch, no room for another window): the region left has no authority to forward from and
+        /// drops its per-avatar controller state at once (ADR scripting/0009 points 7.8 to 7.10).
+        /// </summary>
+        internal void NoteNoControlsForwarding()
+        {
+            GameControlModule?.DropState(UUID);
+        }
+
+        /// <summary>The window of this presence has ended by itself (its time, an answer that ends it): the state it was forwarding is dropped (ADR scripting/0009 point 7.8). A window that was stopped or replaced is not this.</summary>
+        private void ControlsWindowEnded(ControlsForwardingWindow window)
+        {
+            if (!ReferenceEquals(m_outgoingControls, window) || !m_isChildAgent)
+                return;
+            GameControlModule?.DropState(UUID);
+        }
+
         private readonly object m_keptLock = new object();
         private ControlsSnapshot m_keptControls;
         private long m_keptRevision;
@@ -78,19 +189,25 @@ namespace Halcyon.Region.Framework.Scenes
         {
             RegionMeasurements measurements = m_scene.StatsReporter?.Measurements;
             if (target == null || epoch == 0)
+            {
+                NoteNoControlsForwarding();
                 return false;
+            }
 
             if (m_scene.GetScenePresences().Count(p => p != this && p.m_outgoingControls != null && p.m_outgoingControls.IsOpen) >= ControlsForwardingRules.WindowsPerRegion)
             {
                 measurements?.ControlsCounted(ControlsDirection.Sent, ControlsOutcome.OverCap);
+                NoteNoControlsForwarding();
                 return false;
             }
 
             UUID agent = UUID;
-            ControlsForwardingWindow window = new ControlsForwardingWindow(agent, m_scene.RegionInfo.RegionHandle, epoch, initialFlags,
-                message => m_scene.SendForwardedControls(target, agent, message), measurements, null, lasts);
-            m_outgoingControls?.Stop();
-            m_outgoingControls = window;
+            ControlsForwardingWindow window = null;
+            window = new ControlsForwardingWindow(agent, m_scene.RegionInfo.RegionHandle, epoch, initialFlags,
+                message => m_scene.SendForwardedControls(target, agent, message), measurements, null, lasts, () => ControlsWindowEnded(window));
+            ControlsForwardingWindow replaced = m_outgoingControls;
+            m_outgoingControls = window;   // before the old one is stopped: its end is a replacement, not the end of this avatar's forwarding
+            replaced?.Stop();
             window.Start();
 
             ControlsSnapshot late;
@@ -98,8 +215,20 @@ namespace Halcyon.Region.Framework.Scenes
             {
                 late = m_keptControls != null && m_keptControls.Revision > m_sentRevision ? m_keptControls : null;
             }
-            if (late != null)
-                window.Offer(late);
+
+            // What the viewer said while the update was on its way goes first, with the controller state the region kept in transit (ADR scripting/0009 point 7.1): one snapshot holds both. With no keys newer than
+            // the update the keys the avatar holds go with it, which the region entered already has.
+            GameControlState game = GameControlModule?.LatestOf(agent);
+            if (late != null || game != null)
+            {
+                ControlsSnapshot first = late != null ? late.Copy() : KeysOfThePresence();
+                first.GameControl = game;
+                lock (m_keptLock)
+                {
+                    m_latestKeys = first;
+                }
+                window.Offer(first);
+            }
             return true;
         }
 
@@ -111,9 +240,19 @@ namespace Halcyon.Region.Framework.Scenes
             if (!window.IsOpen)
             {
                 m_outgoingControls = null;
+                if (m_isChildAgent)
+                    GameControlModule?.DropState(UUID);   // the window is over (its end handler may find the field already cleared): the region left keeps nothing of the avatar's controller
                 return;
             }
-            window.Offer(ControlsSnapshot.Of(update, Stopwatch.GetTimestamp()));
+
+            // One snapshot holds both sources: the keys of this update and the latest controller state (ADR scripting/0009 point 7.3).
+            ControlsSnapshot snapshot = ControlsSnapshot.Of(update, Stopwatch.GetTimestamp());
+            snapshot.GameControl = GameControlModule?.LatestOf(UUID);
+            lock (m_keptLock)
+            {
+                m_latestKeys = snapshot;
+            }
+            window.Offer(snapshot);
         }
 
         /// <summary>Ends the forwarding of this avatar's controls (it came back, or its crossing was taken back).</summary>
@@ -122,6 +261,10 @@ namespace Halcyon.Region.Framework.Scenes
             ControlsForwardingWindow window = m_outgoingControls;
             m_outgoingControls = null;
             window?.Stop();
+            lock (m_keptLock)
+            {
+                m_latestKeys = null;
+            }
         }
 
         /// <summary>Whether this presence forwards its viewer's updates to a region it crossed into (tests).</summary>
@@ -218,13 +361,23 @@ namespace Halcyon.Region.Framework.Scenes
             uint before = m_AgentControlFlags;
             return window.Admit(message.Sequence, Environment.TickCount64, () =>
             {
-                ApplyForwardedControls(message);
+                if (ApplyForwardedControls(message))
+                    ApplyForwardedGameControl(message);   // the controller's state, as the viewer's own (ADR scripting/0009 point 7.4): the same module call, whether the avatar is a child, a provisional root, a root or held
                 if (message.ControlFlags != before || message.Sequence <= 1)
                     m_scene.StatsReporter?.Measurements.RecordControlsDelay(TimeSpan.FromMilliseconds(Math.Max(0f, message.AgeMilliseconds)) + Stopwatch.GetElapsedTime(arrivedAt));
             });
         }
 
-        private void ApplyForwardedControls(ControlsForwardMessage message)
+        private void ApplyForwardedGameControl(ControlsForwardMessage message)
+        {
+            ForwardedGameControl forwarded = message.GameControl;
+            if (forwarded == null)
+                return;   // an absent field changes nothing
+            GameControlModule?.ApplyAsFromViewer(UUID, forwarded.ToState());
+        }
+
+        /// <summary>Applies the keys of a forwarded message; false when the message is not taken (a value that is not a number).</summary>
+        private bool ApplyForwardedControls(ControlsForwardMessage message)
         {
             AgentUpdateArgs update = new AgentUpdateArgs
             {
@@ -241,13 +394,13 @@ namespace Halcyon.Region.Framework.Scenes
             };
 
             if (!IsFinite(update))
-                return;
+                return false;
 
             if ((!m_isChildAgent && m_held == null) || m_provisional != null)
             {
                 // The avatar is already root here, or is run provisionally (ADR 0045 points 2 and 3), and the viewer's own updates have not come yet: what the avatar's own update would do.
                 ApplyAgentUpdate(update);
-                return;
+                return true;
             }
 
             // Not yet root, or held (ADR 0048 point 2: no input, no movement, only the keys to the scripts that took them): the values the root starts from, set as the child agent update of the crossing set them.
@@ -277,6 +430,7 @@ namespace Halcyon.Region.Framework.Scenes
                 if (message.Far > 0f)
                     m_DrawDistance = message.Far;
             }
+            return true;
         }
 
         private static bool IsFinite(AgentUpdateArgs u)

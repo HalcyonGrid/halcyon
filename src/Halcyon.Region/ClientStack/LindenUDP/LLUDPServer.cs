@@ -659,16 +659,30 @@ namespace Halcyon.Region.ClientStack.LindenUDP
             if (buffer.DataLength < headerLen)
                 return; // Malformed header
 
+            // The viewer's GameControlData is a message LibreMetaverse does not know: it is decoded here, ahead of Packet.BuildPacket, which would log it as malformed (ADR scripting/0009 point 2).
+            GameControlPacket gameControl = null;
+            if (GameControlWire.IsGameControlData(buffer.Data, buffer.DataLength))
+            {
+                gameControl = GameControlWire.TryDecode(buffer.Data, buffer.DataLength);
+                if (gameControl == null)
+                    return;   // drop what the template's layout cannot hold, and log nothing of its bytes
+            }
+
             byte[] zeroBuffer = null;
             try
             {
-                if ((buffer.Data[0] & Helpers.MSG_ZEROCODED) != 0)
+                if (gameControl != null)
+                {
+                    // already decoded
+                }
+                else if ((buffer.Data[0] & Helpers.MSG_ZEROCODED) != 0)
                 {
                     // Only allocate a buffer for zerodecoding if the packet is zerocoded
                     zeroBuffer = _zeroBufferPool.LeaseBytes(ZERO_BUFFER_SZ);
                 }
 
-                packet = Packet.BuildPacket(buffer.Data, ref packetEnd, zeroBuffer);
+                if (gameControl == null)
+                    packet = Packet.BuildPacket(buffer.Data, ref packetEnd, zeroBuffer);
             }
             catch (MalformedDataException)
             {
@@ -686,7 +700,7 @@ namespace Halcyon.Region.ClientStack.LindenUDP
             }
 
             // Fail-safe check
-            if (packet == null)
+            if (packet == null && gameControl == null)
             {
                 m_log.ErrorFormat("[LLUDPSERVER]: Malformed data, cannot parse {0} byte packet from {1}:",
                     buffer.DataLength, buffer.RemoteEndPoint);
@@ -702,7 +716,14 @@ namespace Halcyon.Region.ClientStack.LindenUDP
             this.PacketBuildingFinished(buffer);
 
             // UseCircuitCode handling
-            if (packet.Type == PacketType.UseCircuitCode)
+            // What the acknowledgement handling below reads of the header, whichever way the datagram was decoded.
+            bool reliable = gameControl != null ? gameControl.Reliable : packet.Header.Reliable;
+            bool resent = gameControl != null ? gameControl.Resent : packet.Header.Resent;
+            uint sequence = gameControl != null ? gameControl.Sequence : packet.Header.Sequence;
+            uint[] appendedAcks = gameControl != null ? (gameControl.AppendedAcks.Length > 0 ? gameControl.AppendedAcks : null) : (packet.Header.AppendedAcks ? packet.Header.AckList : null);
+            string typeName = gameControl != null ? "GameControlData" : packet.Type.ToString();
+
+            if (packet != null && packet.Type == PacketType.UseCircuitCode)
             {
                 //m_log.Info("[LLUDPSERVER]: Handling UseCircuitCode packet from " + buffer.RemoteEndPoint);
                 object[] array = new object[] { remoteEndPoint, packet };
@@ -734,7 +755,7 @@ namespace Halcyon.Region.ClientStack.LindenUDP
 
             if (!udpClient.IsConnected)
             {
-                m_log.Debug("[LLUDPSERVER]: Received a " + packet.Type.ToString() + " packet from an unconnected source: " + address.ToString() + " in " + m_scene.RegionInfo.RegionName);
+                m_log.Debug("[LLUDPSERVER]: Received a " + typeName + " packet from an unconnected source: " + address.ToString() + " in " + m_scene.RegionInfo.RegionName);
                 return;
             }
             
@@ -749,14 +770,14 @@ namespace Halcyon.Region.ClientStack.LindenUDP
             #region ACK Receiving
 
             // Handle appended ACKs
-            if (packet.Header.AppendedAcks && packet.Header.AckList != null)
+            if (appendedAcks != null)
             {
-                for (int i = 0; i < packet.Header.AckList.Length; i++)
-                    udpClient.NeedAcks.Remove(packet.Header.AckList[i], now, packet.Header.Resent);
+                for (int i = 0; i < appendedAcks.Length; i++)
+                    udpClient.NeedAcks.Remove(appendedAcks[i], now, resent);
             }
 
             // Handle PacketAck packets
-            if (packet.Type == PacketType.PacketAck)
+            if (packet != null && packet.Type == PacketType.PacketAck)
             {
                 PacketAckPacket ackPacket = (PacketAckPacket)packet;
 
@@ -771,9 +792,9 @@ namespace Halcyon.Region.ClientStack.LindenUDP
 
             #region ACK Sending
 
-            if (packet.Header.Reliable)
+            if (reliable)
             {
-                udpClient.PendingAcks.Enqueue(packet.Header.Sequence);
+                udpClient.PendingAcks.Enqueue(sequence);
 
 
                 // This is a somewhat odd sequence of steps to pull the client.BytesSinceLastACK value out,
@@ -795,12 +816,12 @@ namespace Halcyon.Region.ClientStack.LindenUDP
             #region Incoming Packet Accounting
 
             // Check the archive of received reliable packet IDs to see whether we already received this packet
-            if (packet.Header.Reliable && !udpClient.PacketArchive.TryEnqueue(packet.Header.Sequence))
+            if (reliable && !udpClient.PacketArchive.TryEnqueue(sequence))
             {
-                if (packet.Header.Resent)
-                    m_log.Debug("[LLUDPSERVER]: Received a resend of already processed packet #" + packet.Header.Sequence + ", type: " + packet.Type);
+                if (resent)
+                    m_log.Debug("[LLUDPSERVER]: Received a resend of already processed packet #" + sequence + ", type: " + typeName);
                 else
-                    m_log.Warn("[LLUDPSERVER]: Received a duplicate (not marked as resend) of packet #" + packet.Header.Sequence + ", type: " + packet.Type);
+                    m_log.Warn("[LLUDPSERVER]: Received a duplicate (not marked as resend) of packet #" + sequence + ", type: " + typeName);
 
                 // Avoid firing a callback twice for the same packet
                 return;
@@ -809,6 +830,12 @@ namespace Halcyon.Region.ClientStack.LindenUDP
             #endregion Incoming Packet Accounting
 
             #region Ping Check Handling
+
+            if (gameControl != null)
+            {
+                packetInbox.Add(new IncomingPacket(udpClient, gameControl));
+                return;
+            }
 
             if (packet.Type == PacketType.StartPingCheck)
             {
@@ -1078,6 +1105,12 @@ namespace Halcyon.Region.ClientStack.LindenUDP
             LLUDPClient udpClient = incomingPacket.Client;
             IClientAPI client;
 
+            if (incomingPacket.GameControl != null)
+            {
+                ProcessGameControl(incomingPacket);
+                return;
+            }
+
             // Sanity check
             if (packet == null || udpClient == null)
             {
@@ -1109,6 +1142,27 @@ namespace Halcyon.Region.ClientStack.LindenUDP
             else
             {
                 m_log.DebugFormat("[LLUDPSERVER]: Dropping incoming {0} packet for dead client {1}", packet.Type, udpClient.AgentID);
+            }
+        }
+
+        private void ProcessGameControl(IncomingPacket incoming)
+        {
+            LLUDPClient udpClient = incoming.Client;
+            if (udpClient == null)
+                return;
+
+            if (m_scene.TryGetClient(udpClient.AgentID, out IClientAPI client) && client is LLClientView view && view.IsActive)
+            {
+                try
+                {
+                    view.HandleGameControlData(incoming.GameControl);
+                }
+                catch (Exception e)
+                {
+                    // Don't let a failure in an individual client's handler crash the whole sim.
+                    m_log.ErrorFormat("[LLUDPSERVER]: Client packet handler for {0} for packet GameControlData threw an exception", udpClient.AgentID);
+                    m_log.Error(e.Message, e);
+                }
             }
         }
 

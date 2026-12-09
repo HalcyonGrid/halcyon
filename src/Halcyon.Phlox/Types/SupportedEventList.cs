@@ -51,7 +51,8 @@ namespace Halcyon.Phlox.Types
             TOUCH_END,
             BOT_UPDATE,
             TRANSACTION_RESULT,
-            LINKSET_DATA
+            LINKSET_DATA,
+            GAME_CONTROL
         }
 
         private Dictionary<string, FunctionSig> _supportedEvents = new Dictionary<string, FunctionSig>()
@@ -167,6 +168,13 @@ namespace Halcyon.Phlox.Types
                 ReturnType = VarType.Void,
                 ParamTypes = new VarType[] {VarType.Integer, VarType.Integer, VarType.String, VarType.Key},
                 TableIndex = (int) Events.LINK_MESSAGE
+            }},
+
+            {"game_control", new FunctionSig { 
+                FunctionName = "game_control",
+                ReturnType = VarType.Void,
+                ParamTypes = new VarType[] {VarType.Key, VarType.Integer, VarType.List},
+                TableIndex = (int) Events.GAME_CONTROL
             }},
 
             {"linkset_data", new FunctionSig { 

@@ -58,8 +58,8 @@ namespace Halcyon.Scripting.Tests
     {
         private const string FixturePath = "tests/Fixtures/lsl-second-life-names.tsv";
 
-        private const int FunctionsInTheInventory = 519;
-        private const int ConstantsInTheInventory = 1019;
+        private const int FunctionsInTheInventory = 522;
+        private const int ConstantsInTheInventory = 1066;
         private const int EventsInTheInventory = 43;
 
         /// <summary>The Planned names at the end of stage 0: the count stage 1 and 2 must take to zero. It may only go down.</summary>

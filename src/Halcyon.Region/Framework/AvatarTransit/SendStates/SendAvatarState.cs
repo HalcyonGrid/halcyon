@@ -168,6 +168,8 @@ namespace Halcyon.Region.Framework.AvatarTransit.SendStates
             if (_epochTaken && _avatar.TransitArgs.Type == TransitType.OutboundCrossing)
                 _avatar.ScenePresence.OpenControlsForwarding(_avatar.TransitArgs.DestinationRegion, _epoch, _flagsSent,
                     ControlsForwardingRules.WindowFor(_avatar.IsRide));   // a rider's window lasts as long as the region entered may hold it (ADR 0048 point 4)
+            else
+                _avatar.ScenePresence.NoteNoControlsForwarding();   // a teleport, or a region of 10.0.x that acknowledged no epoch: no window, nothing forwarded, and the controller state this region kept is dropped (ADR scripting/0009 points 7.8 to 7.10)
 
             //if there is a failure, we will need to restore the user as a root agent
             Vector3 restorePos = _avatar.ScenePresence.AbsolutePosition;

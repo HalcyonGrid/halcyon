@@ -8,6 +8,38 @@ using ProtoBuf;
 
 namespace Halcyon.Phlox.Serialization
 {
+    /// <summary>The wire form of <see cref="VM.GameControlSnapshot"/>.</summary>
+    [ProtoContract]
+    public class SerializedGameControlSnapshot
+    {
+        [ProtoMember(1)]
+        public int Mode;
+
+        [ProtoMember(2)]
+        public uint ModeButtons;
+
+        /// <summary>Zigzag, as the values are as often negative as not (a plain negative value takes ten bytes).</summary>
+        [ProtoMember(3, DataFormat = DataFormat.ZigZag)]
+        public short[] ModeAxes;
+
+        public SerializedGameControlSnapshot()
+        {
+        }
+
+        internal static SerializedGameControlSnapshot From(VM.GameControlSnapshot snapshot)
+        {
+            if (snapshot == null)
+                return null;
+            return new SerializedGameControlSnapshot { Mode = snapshot.Mode, ModeButtons = snapshot.ModeButtons, ModeAxes = snapshot.ModeAxes };
+        }
+
+        internal VM.GameControlSnapshot ToSnapshot()
+        {
+            // protobuf-net reads an empty list as none: the snapshot of a mode with no axes still has a list, so that "no snapshot" and "a snapshot with nothing in it" stay different.
+            return new VM.GameControlSnapshot { Mode = Mode, ModeButtons = ModeButtons, ModeAxes = ModeAxes ?? new short[0] };
+        }
+    }
+
     [ProtoContract]
     public class SerializedPostedEvent
     {
@@ -22,6 +54,12 @@ namespace Halcyon.Phlox.Serialization
 
         [ProtoMember(4)]
         public int TransitionToState;
+
+        /// <summary>
+        /// The mode snapshot of a <c>game_control</c> event (ADR scripting/0009 point 11), an optional field that 10.1 adds: a reader of 10.0.x skips it, and an event with none writes nothing.
+        /// </summary>
+        [ProtoMember(5)]
+        public SerializedGameControlSnapshot GameControl;
 
 
         public SerializedPostedEvent()
@@ -45,6 +83,8 @@ namespace Halcyon.Phlox.Serialization
             serEvent.DetectVars = evt.DetectVars;
 
             serEvent.TransitionToState = evt.TransitionToState;
+
+            serEvent.GameControl = SerializedGameControlSnapshot.From(evt.GameControl);
 
             return serEvent;
         }
@@ -91,6 +131,8 @@ namespace Halcyon.Phlox.Serialization
             evt.DetectVars = this.DetectVars;
 
             evt.TransitionToState = this.TransitionToState;
+
+            evt.GameControl = this.GameControl?.ToSnapshot();
 
             return evt;
         }

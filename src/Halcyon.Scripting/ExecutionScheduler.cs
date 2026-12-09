@@ -316,6 +316,76 @@ namespace Halcyon.Scripting
             _eventDelays.Set(itemId, seconds);
         }
 
+        /// <summary>
+        /// The newest <c>game_control</c> state the <c>llMinEventDelay</c> floor kept back, for each script and avatar (ADR scripting/0009 point 4, dated note of 2026-12-08). The event fires on change only and the viewer's resends of an unchanged
+        /// state post nothing, so a state the floor dropped would never be sent again and the script would drive on the one before. It is delivered when the floor allows, replaced by a newer state meanwhile, and dropped with the script.
+        /// Used on the scheduler's event thread; the lock is for the thread that unloads or resets a script.
+        /// </summary>
+        private readonly Dictionary<KeyValuePair<UUID, string>, PendingEvent> _heldGameControl = new Dictionary<KeyValuePair<UUID, string>, PendingEvent>();
+
+        private static KeyValuePair<UUID, string> HeldKey(UUID itemId, Halcyon.Phlox.VM.PostedEvent evt)
+        {
+            string avatar = evt.Args != null && evt.Args.Length > 0 ? evt.Args[0] as string : null;
+            return new KeyValuePair<UUID, string>(itemId, (avatar ?? string.Empty).ToLowerInvariant());
+        }
+
+        private void HoldGameControl(PendingEvent pending)
+        {
+            lock (_heldGameControl)
+                _heldGameControl[HeldKey(pending.ItemId, pending.EventInfo)] = pending;
+        }
+
+        private void DropHeldGameControl(UUID itemId, Halcyon.Phlox.VM.PostedEvent admitted)
+        {
+            lock (_heldGameControl)
+            {
+                if (_heldGameControl.Count > 0)
+                    _heldGameControl.Remove(HeldKey(itemId, admitted));
+            }
+        }
+
+        private void DropHeldGameControl(UUID itemId)
+        {
+            lock (_heldGameControl)
+            {
+                if (_heldGameControl.Count == 0)
+                    return;
+                foreach (KeyValuePair<UUID, string> key in _heldGameControl.Keys.Where(k => k.Key == itemId).ToList())
+                    _heldGameControl.Remove(key);
+            }
+        }
+
+        /// <summary>The held states whose script may take an event now (its floor has passed or was taken away), in no particular order; they leave the store.</summary>
+        private List<PendingEvent> TakeDueGameControl()
+        {
+            lock (_heldGameControl)
+            {
+                if (_heldGameControl.Count == 0)
+                    return null;
+                List<PendingEvent> due = null;
+                foreach (KeyValuePair<KeyValuePair<UUID, string>, PendingEvent> held in _heldGameControl.ToList())
+                {
+                    if (_eventDelays.RemainingMs(held.Key.Key) > 0)
+                        continue;
+                    (due ?? (due = new List<PendingEvent>())).Add(held.Value);
+                    _heldGameControl.Remove(held.Key);
+                }
+                return due;
+            }
+        }
+
+        /// <summary>When the next held state is due, on the tick clock the master scheduler sleeps by; the maximum when none is held.</summary>
+        private UInt64 NextHeldGameControlDue()
+        {
+            lock (_heldGameControl)
+            {
+                if (_heldGameControl.Count == 0)
+                    return UInt64.MaxValue;
+                long soonest = _heldGameControl.Keys.Select(k => _eventDelays.RemainingMs(k.Key)).Min();
+                return Halcyon.Framework.Util.GetLongTickCount() + (UInt64)Math.Max(1L, soonest);
+            }
+        }
+
         public void PostEvent(UUID itemId, Halcyon.Phlox.VM.PostedEvent eventInfo, bool noDefer = false, bool forwarded = false)
         {
             lock (_pendingEvents)
@@ -433,6 +503,9 @@ namespace Halcyon.Scripting
 
             _allScripts.Add(interp.ItemId, interp);
             NoteLoaded(loadRequest.Prim.LocalId, interp.ItemId);
+
+            // a grant of the game controller kept in the item's own record: the region's module learns of the script again (ADR scripting/0009 point 8)
+            sysApi.NoteGameControlHeldAtLoad();
 
             //the script is here: what reaches it is its own, not to be sent on to where it was
             Forwarder?.Remove(interp.ItemId);
@@ -1242,6 +1315,27 @@ namespace Halcyon.Scripting
             script.ScriptState.QueueEvent(evt);
         }
 
+        /// <summary>
+        /// Queues a <c>game_control</c> event for a script that is busy: one pending event for each avatar (ADR scripting/0009 point 4). A state that arrives while one of the same avatar is queued replaces its arguments
+        /// and its mode snapshot, in the place the older one held, so the queue never holds more than one for an avatar however fast the viewer sends, and the script always gets the newest state.
+        /// </summary>
+        private void QueueGameControl(Halcyon.Phlox.VM.Interpreter script, Halcyon.Phlox.VM.PostedEvent evt)
+        {
+            string avatar = evt.Args != null && evt.Args.Length > 0 ? evt.Args[0] as string : null;
+            for (LinkedListNode<Halcyon.Phlox.VM.PostedEvent> node = script.ScriptState.EventQueue.First; node != null; node = node.Next)
+            {
+                Halcyon.Phlox.VM.PostedEvent queued = node.Value;
+                if (queued.EventType == Halcyon.Phlox.Types.SupportedEventList.Events.GAME_CONTROL && queued.Args != null && queued.Args.Length > 0 && string.Equals(queued.Args[0] as string, avatar, StringComparison.OrdinalIgnoreCase))
+                {
+                    queued.Args = evt.Args;
+                    queued.GameControl = evt.GameControl;
+                    return;
+                }
+            }
+
+            this.AddToScriptQueue(script, evt);
+        }
+
         private void ProcessEventQueue()
         {
             List<PendingEvent> pendingEvents;
@@ -1253,6 +1347,10 @@ namespace Halcyon.Scripting
                 _pendingEvents.Clear();
             }
 
+            //the controller states the floor of llMinEventDelay kept back that it lets through now: older than anything that arrived since, so they go first
+            List<PendingEvent> due = this.TakeDueGameControl();
+            if (due != null)
+                pendingEvents.InsertRange(0, due);
 
             foreach (PendingEvent pendingEvt in pendingEvents)
             {
@@ -1274,8 +1372,11 @@ namespace Halcyon.Scripting
                         else if (script.ScriptState.GeneralEnable && script.ScriptState.LocalDisable == Halcyon.Phlox.VM.RuntimeState.LocalDisableFlag.CrossingWait)
                         {
                             //CrossingWait scripts should not drop events. They will be enabled after a few ms and everything
-                            //should be queued
-                            this.AddToScriptQueue(script, pendingEvt.EventInfo);
+                            //should be queued; the controller's state is the newest one, never a backlog
+                            if (pendingEvt.EventInfo.EventType == Halcyon.Phlox.Types.SupportedEventList.Events.GAME_CONTROL)
+                                this.QueueGameControl(script, pendingEvt.EventInfo);
+                            else
+                                this.AddToScriptQueue(script, pendingEvt.EventInfo);
                             continue;
                         }
                         else
@@ -1285,8 +1386,16 @@ namespace Halcyon.Scripting
                     }
 
                     //llMinEventDelay: an event sooner than the script's floor after the last handled one is lost
+                    //(a game_control state fires on change only and is never sent again, so the newest one the floor drops is kept and delivered when the floor allows)
+                    bool controllerState = pendingEvt.EventInfo.EventType == Halcyon.Phlox.Types.SupportedEventList.Events.GAME_CONTROL;
                     if (!_eventDelays.Admit(pendingEvt.ItemId, pendingEvt.EventInfo.EventType))
+                    {
+                        if (controllerState)
+                            this.HoldGameControl(pendingEvt);
                         continue;
+                    }
+                    if (controllerState)
+                        this.DropHeldGameControl(pendingEvt.ItemId, pendingEvt.EventInfo);   // what is handled now is newer than anything held for the avatar
 
                     //transitioning here seems wrong, but a state entry event means the script must already
                     //be in wait
@@ -1318,6 +1427,10 @@ namespace Halcyon.Scripting
                                     this.AddToScriptQueue(script, pendingEvt.EventInfo);
                                 }
                             }
+                            else if (pendingEvt.EventInfo.EventType == Halcyon.Phlox.Types.SupportedEventList.Events.GAME_CONTROL)
+                            {
+                                this.QueueGameControl(script, pendingEvt.EventInfo);
+                            }
                             else
                             {
                                 this.AddToScriptQueue(script, pendingEvt.EventInfo);
@@ -1336,6 +1449,10 @@ namespace Halcyon.Scripting
 
                     //a reply to a request of a script that is not here is for nobody: no script that is loaded later made the request (unless the script is coming)
                     if (pendingEvt.NoDefer && !arriving)
+                        continue;
+
+                    //the controller's state is the newest one, never a backlog: it is not kept for a script that is not loaded yet (the viewer resends it, and a script that loads asks for nothing it missed)
+                    if (pendingEvt.EventInfo.EventType == Halcyon.Phlox.Types.SupportedEventList.Events.GAME_CONTROL && !arriving)
                         continue;
 
                     //_log.DebugFormat("[Phlox]: Deferring {0} for script {1}", pendingEvt.EventInfo.EventType, pendingEvt.ItemId);
@@ -1471,12 +1588,13 @@ namespace Halcyon.Scripting
         }
 
         /// <summary>
-        /// The events that are not sent from one region to the other as events: a timer (the state holds the script's timer, which runs in the region entered) and a control (the avatar's keys are forwarded to the region
-        /// entered as controls, [crossings.md], and the region entered raises the event from them: sent as well, the script would see each key twice).
+        /// The events that are not sent from one region to the other as events: a timer (the state holds the script's timer, which runs in the region entered), a control (the avatar's keys are forwarded to the region
+        /// entered as controls, [crossings.md], and the region entered raises the event from them: sent as well, the script would see each key twice) and a game_control (the controller state is forwarded with the
+        /// keys in the same message, ADR scripting/0009 point 7.8, and the region entered raises the event from it; one that was queued when the state was captured crosses in the state itself).
         /// </summary>
         internal static bool IsCarriedElsewhere(Halcyon.Phlox.Types.SupportedEventList.Events type)
         {
-            return type == Halcyon.Phlox.Types.SupportedEventList.Events.TIMER || type == Halcyon.Phlox.Types.SupportedEventList.Events.CONTROL;
+            return type == Halcyon.Phlox.Types.SupportedEventList.Events.TIMER || type == Halcyon.Phlox.Types.SupportedEventList.Events.CONTROL || type == Halcyon.Phlox.Types.SupportedEventList.Events.GAME_CONTROL;
         }
 
         /// <summary>
@@ -1493,6 +1611,7 @@ namespace Halcyon.Scripting
                 EventType = evt.EventType,
                 DetectVars = evt.DetectVars,
                 TransitionToState = evt.TransitionToState,
+                GameControl = evt.GameControl,
                 Args = evt.Args.Select(a => a is UUID id ? id.ToString() : a is Halcyon.Phlox.Types.LSLKeyValue key ? key.Value : a).ToArray(),
             };
         }
@@ -1647,7 +1766,7 @@ namespace Halcyon.Scripting
             {
                 WorkWasDone = stateRequestDidWork || didWork || infoRequestDidWork || resetDidWork || sysReturnDidWork,
                 WorkIsPending = this.WorkIsPending(),
-                NextWakeUpTime = _sleepingScripts.Count > 0 ? _sleepingScripts.FindMin().ReadyOn : UInt64.MaxValue
+                NextWakeUpTime = Math.Min(_sleepingScripts.Count > 0 ? _sleepingScripts.FindMin().ReadyOn : UInt64.MaxValue, this.NextHeldGameControlDue())
             };
         }
 
@@ -1805,6 +1924,7 @@ namespace Halcyon.Scripting
 
                 //a reset script has asked for no floor on its events
                 _eventDelays.Remove(resetId);
+                this.DropHeldGameControl(resetId);
 
                 script.Reset();
                 script.SetScriptEventFlags();
@@ -2050,6 +2170,7 @@ namespace Halcyon.Scripting
                 _allScripts.Remove(itemId);
                 _derezStopped.Remove(itemId);
                 _eventDelays.Remove(itemId);
+                this.DropHeldGameControl(itemId);
                 _capturedEvents.Remove(itemId);
                 if (unloadReq != null)
                     NoteUnloaded(unloadReq.LocalId, itemId);

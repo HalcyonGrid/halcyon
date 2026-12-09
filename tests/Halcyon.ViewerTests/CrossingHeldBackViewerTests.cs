@@ -27,6 +27,19 @@ namespace Halcyon.IntegrationTests.Viewer
         private ChildProcess m_regionA, m_regionB, m_regionC;
         private string m_nameA, m_nameB, m_nameC, m_seedDirectory;
 
+        /// <summary>How much each region had printed when a test began. The regions run for the whole class (<see cref="StartThreeRegionsInARow"/>), so a test that read all of a log would find what an earlier test of the class made them print and pass or fail by the order the tests ran in.</summary>
+        private (int A, int B, int C) Marks()
+        {
+            return (m_regionA.Output().Length, m_regionB.Output().Length, m_regionC.Output().Length);
+        }
+
+        /// <summary>What <paramref name="region"/> printed after <paramref name="mark"/>.</summary>
+        private static string Since(ChildProcess region, int mark)
+        {
+            string all = region.Output();
+            return mark >= all.Length ? string.Empty : all.Substring(mark);
+        }
+
         [OneTimeSetUp]
         public async Task StartThreeRegionsInARow()
         {
@@ -84,6 +97,7 @@ namespace Halcyon.IntegrationTests.Viewer
         {
             const double speed = 20.0;
             TimeSpan hold = TimeSpan.FromSeconds(20);
+            var marks = Marks();
             ViewerAccount account = await World.CreateReturningAccount();
             string start = string.Format(CultureInfo.InvariantCulture, "{0:0}&{1:0}&{2:0}", 200, 128, 30);   // 56 m from the east border of the first region
             EventQueueTap tap = null;
@@ -124,15 +138,15 @@ namespace Halcyon.IntegrationTests.Viewer
                 bool teleportFinish = tap != null && tap.Messages.Any(m => m.Name == "TeleportFinish");
                 TestContext.Out.WriteLine("the viewer is in '" + where + "', sitting on " + client.Self.SittingOn + ", " + seconds.ToString("0.0", CultureInfo.InvariantCulture) + " s after the sit; a TeleportFinish was sent to it: " + teleportFinish
                     + "; the event queue's messages: " + string.Join(", ", tap?.Messages.Select(m => m.Name) ?? Array.Empty<string>()));
-                foreach (ChildProcess region in new[] { m_regionA, m_regionB, m_regionC })
+                foreach ((ChildProcess region, int mark) in new[] { (m_regionA, marks.A), (m_regionB, marks.B), (m_regionC, marks.C) })
                 {
-                    string[] lines = region.Output().Split('\n').Where(l => l.Contains("[CROSSING]") && l.Contains(account.Id.ToString())).Select(l => Regex.Replace(l, @"^\S+ \S+ ", "")).ToArray();
+                    string[] lines = Since(region, mark).Split('\n').Where(l => l.Contains("[CROSSING]") && l.Contains(account.Id.ToString())).Select(l => Regex.Replace(l, @"^\S+ \S+ ", "")).ToArray();
                     TestContext.Out.WriteLine("--- " + region.Name + ": " + lines.Length + " crossing lines of the avatar ---\n" + string.Join("\n", lines.Take(40)));
                 }
 
                 // What the regions did is the finding. The headless viewer's own crossing machine (LibreMetaverse's, which waits for the MovementComplete of the region it crossed into) does not follow a TeleportFinish that arrives
                 // inside a crossing: it sends its CompleteAgentMovement to the third region, receives the MovementComplete and drops it as "from unexpected simulator", so where it ends is not asserted.
-                string logB = m_regionB.Output(), logC = m_regionC.Output();
+                string logB = Since(m_regionB, marks.B), logC = Since(m_regionC, marks.C);
                 Assert.That(logB, Does.Contain("after its avatar went on: sent on to region"), "the second region sent the late viewer on to the third\n" + World.Logs(m_regionB));
                 Assert.That(logC, Does.Contain("taken over by its viewer in " + m_nameC), "the third region's held avatar was taken over by the redirected viewer\n" + World.Logs(m_regionC));
                 Assert.That(teleportFinish, Is.True, "the viewer was sent a TeleportFinish");
@@ -148,6 +162,7 @@ namespace Halcyon.IntegrationTests.Viewer
         public async Task AFlyingAvatarWhoseViewerArrivesAfterItHasReachedTheSecondBorder()
         {
             TimeSpan hold = TimeSpan.FromSeconds(20);
+            var marks = Marks();
             ViewerAccount account = await World.CreateReturningAccount();
             string start = string.Format(CultureInfo.InvariantCulture, "{0:0}&{1:0}&{2:0}", 200, 128, 80);   // 56 m from the east border of the first region, high above its ground
             EventQueueTap tap = null;
@@ -170,7 +185,7 @@ namespace Halcyon.IntegrationTests.Viewer
                 // The key is held down, as a viewer holds it: an update with the forward key and flight every 250 ms, to the region the viewer is in (the region left, once the avatar has crossed: it forwards them).
                 DateTime began = DateTime.UtcNow;
                 DateTime deadline = began.AddSeconds(75);
-                while (DateTime.UtcNow < deadline && !m_regionC.Output().Contains("taken over by its viewer in " + m_nameC))
+                while (DateTime.UtcNow < deadline && !Since(m_regionC, marks.C).Contains("taken over by its viewer in " + m_nameC))
                 {
                     movement.BodyRotation = Quaternion.Identity;   // east
                     movement.HeadRotation = Quaternion.Identity;
@@ -186,15 +201,15 @@ namespace Halcyon.IntegrationTests.Viewer
                 bool teleportFinish = tap != null && tap.Messages.Any(m => m.Name == "TeleportFinish");
                 TestContext.Out.WriteLine("the viewer is in '" + client.Network.CurrentSim?.Name + "', " + seconds.ToString("0.0", CultureInfo.InvariantCulture) + " s after the first key; a TeleportFinish was sent to it: " + teleportFinish
                     + "; the event queue's messages: " + string.Join(", ", tap?.Messages.Select(m => m.Name) ?? Array.Empty<string>()));
-                foreach (ChildProcess region in new[] { m_regionA, m_regionB, m_regionC })
+                foreach ((ChildProcess region, int mark) in new[] { (m_regionA, marks.A), (m_regionB, marks.B), (m_regionC, marks.C) })
                 {
-                    string[] lines = region.Output().Split('\n').Where(l => l.Contains("[CROSSING]") && l.Contains(account.Id.ToString())).Select(l => Regex.Replace(l, @"^\S+ \S+ ", "")).ToArray();
+                    string[] lines = Since(region, mark).Split('\n').Where(l => l.Contains("[CROSSING]") && l.Contains(account.Id.ToString())).Select(l => Regex.Replace(l, @"^\S+ \S+ ", "")).ToArray();
                     TestContext.Out.WriteLine("--- " + region.Name + ": " + lines.Length + " crossing lines of the avatar ---\n" + string.Join("\n", lines.Take(40)));
                 }
 
                 // What the regions did is the finding (as for the sled): the second region held the avatar's provisional root at its border until the first region's crossing was committed, then sent it on alone; the third made it
                 // held, standing; the viewer, late at the second, was sent on to the third, whose circuit for it took the avatar over.
-                string logB = m_regionB.Output(), logC = m_regionC.Output();
+                string logB = Since(m_regionB, marks.B), logC = Since(m_regionC, marks.C);
                 Assert.That(logB, Does.Contain("went on alone from " + m_nameB), "the second region passed the walker on alone\n" + World.Logs(m_regionB));
                 Assert.That(logC, Does.Contain("held standing, having crossed on foot"), "the third region held it, standing\n" + World.Logs(m_regionC));
                 Assert.That(logB, Does.Contain("after its avatar went on: sent on to region"), "the second region sent the late viewer on to the third\n" + World.Logs(m_regionB));

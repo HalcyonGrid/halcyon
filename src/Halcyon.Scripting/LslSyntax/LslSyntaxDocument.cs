@@ -62,6 +62,7 @@ namespace Halcyon.Scripting.LslSyntax
             ["control"] = new[] { "id", "level", "edge" },
             ["dataserver"] = new[] { "queryid", "data" },
             ["email"] = new[] { "time", "address", "subj", "message", "num_left" },
+            ["game_control"] = new[] { "id", "button_levels", "axes" },
             ["http_request"] = new[] { "request_id", "method", "body" },
             ["http_response"] = new[] { "request_id", "status", "metadata", "body" },
             ["land_collision"] = new[] { "pos" },

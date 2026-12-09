@@ -256,6 +256,7 @@ namespace Halcyon.Region.Framework.Scenes
         public event GenericCall2 OnCompleteMovementToRegion;
 
         public event UpdateAgent OnAgentUpdate;
+        public event GameControlData OnGameControlData;
         public event AgentFOV OnAgentFOV;
         public event AgentHeightWidth OnAgentHeightWidth;
 

@@ -24,7 +24,7 @@ namespace Halcyon.Scripting
 
     /// <summary>
     /// The floor <c>llMinEventDelay</c> sets (handoff brief 105 batch S1-11): for a script that asked for a delay, an event that arrives sooner than the delay after the last event the gate let through is dropped
-    /// (the wiki: events are lost, not queued). The lifecycle events <c>state_entry</c>, <c>state_exit</c> and <c>on_rez</c> always pass and do not start the delay, so a script that sets a long floor can still
+    /// (the wiki: events are lost, not queued; the scheduler holds the newest <c>game_control</c> state it would lose and delivers it when the delay ends, because that event fires on change only). The lifecycle events <c>state_entry</c>, <c>state_exit</c> and <c>on_rez</c> always pass and do not start the delay, so a script that sets a long floor can still
     /// change state and be rezzed. Only scripts that set a delay have an entry, and setting 0 removes it, so the gate's memory is bounded by the scripts that use it, and it removes work, never adds
     /// any: no delay a script can ask for starves another script or the region. Used on the scheduler's one event thread; the lock is for the thread that sets a delay.
     /// </summary>
@@ -75,6 +75,26 @@ namespace Halcyon.Scripting
         {
             lock (m_lock)
                 m_floors.Remove(script);
+        }
+
+        /// <summary>The gate's clock, in milliseconds.</summary>
+        public long NowMs()
+        {
+            return m_nowMs();
+        }
+
+        /// <summary>How long until an event of a kind the delay applies to is let through: 0 when the script has no delay, none started, or the delay has passed (the same test as <see cref="Admit"/>, without starting a delay).</summary>
+        public long RemainingMs(UUID script)
+        {
+            lock (m_lock)
+            {
+                if (!m_floors.TryGetValue(script, out Floor floor) || !floor.Started)
+                    return 0;
+                long now = m_nowMs();
+                if (now < floor.LastMs || now - floor.LastMs >= floor.DelayMs)
+                    return 0;
+                return floor.DelayMs - (now - floor.LastMs);
+            }
         }
 
         /// <summary>Whether an event of this kind is handled now: false when the script's delay has not passed since the last event handled.</summary>

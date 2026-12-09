@@ -74,6 +74,14 @@ Halcyon.Framework.Communications.Messages.ControlsForwardMessage
   11 Far Single
   12 AgeMilliseconds Single
   13 Hops UInt32
+  14 GameControl ForwardedGameControl
+Halcyon.Framework.Communications.Messages.ForwardedGameControl
+  1 Axes Int16[] ZigZag
+  2 Buttons UInt32
+  3 ActionMode UInt32
+  4 ModeAxes Int16[] ZigZag
+  5 ModeButtons UInt32
+  6 Packet UInt32
 Halcyon.Framework.Communications.Messages.ForwardedScriptEvent
   1 Sequence UInt32
   2 Event Byte[]
@@ -227,6 +235,10 @@ Halcyon.Framework.SimpleRegionInfoSnapshot
   10 RegionID Guid
   11 OutsideIP String
   12 PublicURI String
+Halcyon.Phlox.Serialization.SerializedGameControlSnapshot
+  1 Mode Int32
+  2 ModeButtons UInt32
+  3 ModeAxes Int16[] ZigZag
 Halcyon.Phlox.Serialization.SerializedLSLList
   1 ListContents List`1
   2 KeyPositions List`1
@@ -245,6 +257,7 @@ Halcyon.Phlox.Serialization.SerializedPostedEvent
   2 Args SerializedLSLPrimitive[]
   3 DetectVars DetectVariables[]
   4 TransitionToState Int32
+  5 GameControl SerializedGameControlSnapshot
 Halcyon.Phlox.Serialization.SerializedRuntimeState
   1 IP Int32 required
   2 LSLState Int32 required
