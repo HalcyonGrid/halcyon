@@ -41,6 +41,7 @@ namespace Halcyon.Region.Framework.Scenes
         private Vector3 m_arrivalPlace;
 
         private AccessAvatar m_accessAvatar;
+        private StandingRider m_rideAlong;
         private int m_crossingsStartedByPosition;
         private volatile bool m_rideAlongEnded;
 
@@ -110,6 +111,9 @@ namespace Halcyon.Region.Framework.Scenes
         /// </summary>
         internal void UpdateRide()
         {
+            if (RideAlongInProgress != null)
+                return;   // the ride is being crossed (ADR 0050 point 8): it is out of the scene, and what the avatar rides is what the record says until the crossing is over
+
             RideState ride = m_ride;
             JoltCharacter pa = PhysicsActor;
             if (pa == null || IsBot || pa.Flying || IsSeatedOrHeld())
@@ -181,6 +185,18 @@ namespace Halcyon.Region.Framework.Scenes
         /// </summary>
         private void FillRide(AgentData cAgent)
         {
+            StandingRider along = RideAlongInProgress;
+            if (along != null)
+            {
+                // The ride has gone with the object: the avatar names the ride and the place it stood at as they were recorded before anything was suspended (ADR 0050 point 6 item 3)
+                cAgent.Velocity = along.Velocity;
+                cAgent.OwnVelocity = along.OwnVelocity;
+                cAgent.FloorVelocity = along.FloorVelocity;
+                cAgent.StandingOnGroup = along.Group;
+                cAgent.StandingOffset = along.Place;
+                return;
+            }
+
             UpdateRide();
             RideState ride = m_ride;
             JoltCharacter pa = PhysicsActor;
@@ -190,6 +206,138 @@ namespace Halcyon.Region.Framework.Scenes
                 return;
             cAgent.StandingOnGroup = ride.Group;
             cAgent.StandingOffset = place;
+        }
+
+        // ---- the departure side (ADR 0050 points 6, 7 and 8)
+
+        /// <summary>The ride-along this avatar is in (from the ride's crossing beginning until the avatar's part of it is over), or null. While it exists the avatar's own border check returns, as for any transit.</summary>
+        internal StandingRider RideAlongInProgress
+        {
+            get { return Volatile.Read(ref m_rideAlong); }
+        }
+
+        /// <summary>The ride-along starts: the avatar's own border check returns from now.</summary>
+        internal void BeginRideAlong(StandingRider rider)
+        {
+            Volatile.Write(ref m_rideAlong, rider);
+        }
+
+        /// <summary>The avatar's part of the ride's crossing is over (it crossed, was left behind, or the ride was put back): its own position rule applies again. Only the record it was started with ends.</summary>
+        internal void EndRideAlong(StandingRider rider)
+        {
+            Interlocked.CompareExchange(ref m_rideAlong, null, rider);
+        }
+
+        /// <summary>
+        /// Whether this avatar goes along with the ride (<paramref name="grp"/>) into the neighbour (ADR 0050 point 6 item 2) and, if it does, its record: where it stands on the ride and its velocities, taken now, before anything
+        /// is suspended. It goes along when it rides this link set (<see cref="UpdateRide"/>), is not a bot, can leave now (not in a transit, established, its connections made), is within <see cref="RideAlong.Reach"/> of the
+        /// line the ride crosses, may be where it is (<see cref="MayStayOutside"/>), has not been refused by that neighbour's gate lately, and the copy of the neighbour allows it in over the edge cell it will come in at.
+        /// </summary>
+        /// <param name="dx">The direction of the neighbour in x: -1, 0 or 1.</param>
+        /// <param name="dy">The direction of the neighbour in y.</param>
+        internal bool TryRecordRide(SceneObjectGroup grp, SimpleRegionInfo destination, int dx, int dy, out StandingRider rider)
+        {
+            rider = null;
+            if (IsChildAgent || IsBot || RideAlongInProgress != null)
+                return false;
+            if (m_scene.AvatarIsInTransit(UUID) || IsInTransit)
+                return false;
+            JoltCharacter pa = PhysicsActor;
+            if (pa == null || Connection == null || Connection.State != Halcyon.Framework.AvatarConnectionState.Established)
+                return false;
+            if (!CanExitRegion || RemotePresences.HasConnectionsEstablishing())
+                return false;
+
+            UpdateRide();
+            UUID root = grp.RootPart.UUID;
+            if (m_ride == null || m_ride.Group != root)
+                return false;
+
+            Vector3 position = pa.Position;
+            if (!NearTheLine(position.X, dx) || !NearTheLine(position.Y, dy))
+                return false;
+            if (!MayStayOutside(position))
+                return false;
+            if (m_scene.RideRefusals.IsRefused(UUID, destination.RegionHandle))
+                return false;
+            if (!AllowedAtTheEdgeOf(destination, position, dx, dy))
+                return false;
+            if (!TryPlaceOn(root, position, out Vector3 place, out SceneObjectGroup _))
+                return false;
+
+            rider = new StandingRider
+            {
+                Presence = this,
+                Character = pa,
+                Group = root,
+                Place = place,
+                Position = position,
+                Velocity = Velocity,
+                OwnVelocity = pa.CrossingOwnVelocity,
+                FloorVelocity = pa.CrossingFloorVelocity,
+                Destination = destination.RegionHandle,
+            };
+            return true;
+        }
+
+        private static bool NearTheLine(float coordinate, int direction)
+        {
+            if (direction > 0)
+                return coordinate >= Constants.OUTSIDE_REGION - RideAlong.Reach;
+            if (direction < 0)
+                return coordinate < Constants.OUTSIDE_REGION_NEGATIVE_EDGE + RideAlong.Reach;
+            return true;
+        }
+
+        private bool AllowedAtTheEdgeOf(SimpleRegionInfo destination, Vector3 position, int dx, int dy)
+        {
+            AccessAvatar avatar = m_accessAvatar;
+            if (avatar == null)
+                m_accessAvatar = avatar = m_scene.AccessAvatarFor(UUID);
+            double size = Constants.RegionSize;
+            float x = Utils.Clamp(position.X - dx * Constants.RegionSize, 0f, Constants.OUTSIDE_REGION_POSITIVE_EDGE);
+            float y = Utils.Clamp(position.Y - dy * Constants.RegionSize, 0f, Constants.OUTSIDE_REGION_POSITIVE_EDGE);
+            Vector3d global = new Vector3d(destination.RegionLocX * size + x, destination.RegionLocY * size + y, position.Z);
+            return m_scene.DecideOccupy(avatar, global) == AccessDecision.Allowed;
+        }
+
+        /// <summary>
+        /// A rider the region entered refused, or that could not be sent, is put back in this region (ADR 0050 point 7): where it stood when it is inside (it keeps its own velocity, as a body does when the deck leaves from under
+        /// it); inside the edge, at the point nearest to where it stood, with its own velocity dropped, when it stood outside (a move back is not a motion).
+        /// </summary>
+        internal void LeaveBehind(StandingRider rider)
+        {
+            JoltCharacter pa = PhysicsActor;
+            if (pa == null)
+                return;
+            Vector3 at = rider.Position;
+            if (!Util.IsValidRegionXY(at))
+            {
+                // A metre inside the edge, as the emergency position of a crossing that fails is, so that the avatar does not start the same crossing again at once
+                at = new Vector3(Utils.Clamp(at.X, 1f, 255f), Utils.Clamp(at.Y, 1f, 255f), Utils.Clamp(at.Z, Constants.REGION_MINIMUM_Z, Constants.REGION_MAXIMUM_Z));
+                AbsolutePosition = at;
+                pa.ClearCarriedVelocity();
+            }
+        }
+
+        /// <summary>
+        /// The avatar's physics is resumed after its transit failed. Not for a rider whose ride was refused by the region entered: the ride's own end resumes the riders with it, in one command (ADR 0050 point 7).
+        /// </summary>
+        internal void ResumePhysicsAfterFailedTransit()
+        {
+            JoltCharacter pa = PhysicsActor;
+            if (pa == null)
+                return;
+            StandingRider along = RideAlongInProgress;
+            if (along != null && along.GroupResumes)
+                return;
+            pa.Resume(false, null);
+        }
+
+        /// <summary>Remembers that the region entered refused this avatar at its gate: no ride-along towards it for <see cref="AccessCopy.RefusalMemorySeconds"/>, or until the copy of it has a new version.</summary>
+        internal void RememberRefusal(ulong neighbour)
+        {
+            m_scene.RideRefusals.Remember(UUID, neighbour);
         }
 
         // ---- the receiving side

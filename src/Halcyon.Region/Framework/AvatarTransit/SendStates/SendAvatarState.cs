@@ -139,6 +139,9 @@ namespace Halcyon.Region.Framework.AvatarTransit.SendStates
                 case ChildAgentUpdate2Response.Ok:
                     break;  // continue normally
                 case ChildAgentUpdate2Response.AccessDenied:
+                    // The gate of the region entered refused a rider that the copy allowed: no ride-along towards it for ten seconds, or until the copy has a new version (ADR 0050 point 7)
+                    if (_avatar.TransitArgs.RideAlongGroup != null)
+                        _avatar.ScenePresence.RememberRefusal(destination.RegionHandle);
                     throw new SendAvatarException(
                         String.Format("Region entry denied for {0}", _avatar.ScenePresence.Name), CrossingReason.Denied);
                 case ChildAgentUpdate2Response.MethodNotAvailalble:

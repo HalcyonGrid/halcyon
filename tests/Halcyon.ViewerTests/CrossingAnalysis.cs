@@ -199,4 +199,95 @@ namespace Halcyon.IntegrationTests.Viewer
             return (sorted[0], median, sorted[^1]);
         }
     }
+    /// <summary>
+    /// Where a standing rider is on the deck it rode across a border (handoff brief 63d stage C5): its place on the deck in the second before the border, and 2 s after it, both as the viewer draws them (the last update in force,
+    /// moved on its velocity to the time asked), so that what is measured is what the owner sees. <see cref="PlaceError"/> is the distance between the two places on the deck: how far the rider is from where it stood.
+    /// </summary>
+    internal sealed class RiderOnDeck
+    {
+        /// <summary>The seconds after the border at which the rider's place is read.</summary>
+        public const double SettleSeconds = 2.0;
+
+        /// <summary>The rider's place on the deck before the border: the middle of its offsets from the deck from 1.5 s to 0.5 s before it, metres east and north. NaN when either was not told.</summary>
+        public (double X, double Y) OffsetBefore = (double.NaN, double.NaN);
+
+        /// <summary>The same 2 s after the border.</summary>
+        public (double X, double Y) OffsetAfter = (double.NaN, double.NaN);
+
+        /// <summary>The distance between the two places on the deck, in metres; NaN when one is not known.</summary>
+        public double PlaceError = double.NaN;
+
+        /// <summary>The distance between the rider and the deck at the end of the track, in metres (an upper bound of whether it is still with it).</summary>
+        public double Apart = double.NaN;
+
+        /// <summary>The rider is within <paramref name="limit"/> metres of its place on the deck 2 s after the border. False when that was never told.</summary>
+        public bool OnTheDeck(double limit)
+        {
+            return !double.IsNaN(PlaceError) && PlaceError <= limit;
+        }
+
+        private static (double X, double Y) At(IReadOnlyList<CrossingSample> series, double t)
+        {
+            CrossingSample s = InForce(series, t);
+            double dt = Math.Max(0.0, Math.Min(t - s.T, 1.0));
+            return (s.X + s.Vx * dt, s.Y + s.Vy * dt);
+        }
+
+        private static double Middle(List<double> values)
+        {
+            values.Sort();
+            return values.Count == 0 ? double.NaN : values[values.Count / 2];
+        }
+
+        /// <summary>
+        /// The rider's place on the deck, from the deck's and the rider's updates in order of arrival. <paramref name="borderTime"/> is when the deck passed the border (<see cref="CrossingAnalysis.BorderTime"/>; NaN when it did not).
+        /// A rider with no update at or before the time asked is not placed there.
+        /// </summary>
+        public static RiderOnDeck Analyse(IReadOnlyList<CrossingSample> deck, IReadOnlyList<CrossingSample> rider, double borderTime)
+        {
+            RiderOnDeck r = new RiderOnDeck();
+            if (deck.Count == 0 || rider.Count == 0 || double.IsNaN(borderTime))
+                return r;
+
+            List<double> xs = new List<double>(), ys = new List<double>();
+            for (double t = borderTime - 1.5; t <= borderTime - 0.5 + 1e-9; t += 0.1)
+            {
+                if (rider[0].T > t || deck[0].T > t)
+                    continue;
+                (double rx, double ry) = At(rider, t);
+                (double dx, double dy) = At(deck, t);
+                xs.Add(rx - dx);
+                ys.Add(ry - dy);
+            }
+            if (xs.Count > 0)
+                r.OffsetBefore = (Middle(xs), Middle(ys));
+
+            double after = borderTime + SettleSeconds;
+            if (rider[^1].T >= after && deck[^1].T >= after)
+            {
+                (double rx, double ry) = At(rider, after);
+                (double dx, double dy) = At(deck, after);
+                r.OffsetAfter = (rx - dx, ry - dy);
+            }
+
+            if (!double.IsNaN(r.OffsetBefore.X) && !double.IsNaN(r.OffsetAfter.X))
+                r.PlaceError = Math.Sqrt((r.OffsetAfter.X - r.OffsetBefore.X) * (r.OffsetAfter.X - r.OffsetBefore.X) + (r.OffsetAfter.Y - r.OffsetBefore.Y) * (r.OffsetAfter.Y - r.OffsetBefore.Y));
+
+            CrossingSample last = rider[^1], carrier = deck[^1];
+            r.Apart = Math.Sqrt((last.X - carrier.X) * (last.X - carrier.X) + (last.Y - carrier.Y) * (last.Y - carrier.Y));
+            return r;
+        }
+
+        private static CrossingSample InForce(IReadOnlyList<CrossingSample> series, double t)
+        {
+            CrossingSample found = series[0];
+            foreach (CrossingSample s in series)
+            {
+                if (s.T > t)
+                    break;
+                found = s;
+            }
+            return found;
+        }
+    }
 }

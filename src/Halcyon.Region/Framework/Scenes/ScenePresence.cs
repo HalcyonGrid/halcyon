@@ -4963,6 +4963,8 @@ namespace Halcyon.Region.Framework.Scenes
                     return;
                 if (IsInTransit)
                     return;
+                if (RideAlongInProgress != null)
+                    return;   // its ride's crossing carries it (ADR 0050 point 8): a ride-along holds the lock as any transit does
                 if (m_posInfo.Parent != null)
                     return;   // let the prim we're sitting on drag the presence across
 

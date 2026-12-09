@@ -14,6 +14,9 @@ namespace Halcyon.Region.Framework.Scenes
         /// <summary>A copy not confirmed for this long is dropped (a push, a check that says "the same", or an answer to a check confirms it).</summary>
         public const int ExpirySeconds = 30;
 
+        /// <summary>How long a region left remembers that the region entered refused a rider at its gate (ADR 0050 point 7): the avatar gets no ride-along towards that neighbour for this long, or until the copy of that neighbour has a new version.</summary>
+        public const int RefusalMemorySeconds = 10;
+
         /// <summary>Changes are gathered for this long, in milliseconds: the region pushes at most one snapshot to a neighbour in this time, so terraforming sends one push a second, not one a stroke.</summary>
         public const int GatherMilliseconds = 1000;
 

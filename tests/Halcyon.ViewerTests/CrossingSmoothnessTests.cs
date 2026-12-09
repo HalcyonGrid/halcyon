@@ -141,4 +141,36 @@ namespace Halcyon.IntegrationTests.Viewer
             AssertWithin(await Measure(VehicleAt(20, 30)), Guard.VehicleAngled);
         }
     }
+
+    /// <summary>
+    /// The guards of a standing rider on the ride platform across the border (handoff brief 63d stage C5, ADR 0050), one for each speed of the platform: 2, 10 and 20 m/s. A guard run is as long as the vehicle guards' (3 sessions,
+    /// <c>HALCYON_CROSSING_REPETITIONS</c>; each is an east crossing, asserted, and a west one a minute later, reported); the 16-crossing baseline is <c>CrossingPlatformTests.StandingOnThePlatform</c>. The limits are
+    /// <see cref="CrossingMeasurement.Guard.Standing"/> and the acceptance numbers of the stage; see docs/crossings.md "A standing rider crosses with its ride".
+    /// <para><c>[Explicit]</c> until the baseline has been taken and the three guards have passed three runs in a row on a quiet machine: they were written in a session that could not run the viewer tests.</para>
+    /// </summary>
+    [TestFixture]
+    [NonParallelizable]
+    public class CrossingSmoothnessStandingTests : CrossingMeasurement
+    {
+        [Test]
+        [Explicit("A guard, until its baseline is taken (brief 63d stage C5): a standing rider on the platform at 2 m/s.")]
+        public async Task AStandingRiderOnAPlatformAt2MetresASecond()
+        {
+            AssertStandingRidersRode(await MeasurePlatform(PlatformRide.Standing, Repetitions, 2.0));
+        }
+
+        [Test]
+        [Explicit("A guard, until its baseline is taken (brief 63d stage C5): a standing rider on the platform at 10 m/s.")]
+        public async Task AStandingRiderOnAPlatformAt10MetresASecond()
+        {
+            AssertStandingRidersRode(await MeasurePlatform(PlatformRide.Standing, Repetitions, 10.0));
+        }
+
+        [Test]
+        [Explicit("A guard, until its baseline is taken (brief 63d stage C5): a standing rider on the platform at 20 m/s.")]
+        public async Task AStandingRiderOnAPlatformAt20MetresASecond()
+        {
+            AssertStandingRidersRode(await MeasurePlatform(PlatformRide.Standing, Repetitions, 20.0));
+        }
+    }
 }

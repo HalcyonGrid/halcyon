@@ -39,11 +39,16 @@ namespace Halcyon.IntegrationTests.Viewer
 
         private readonly Dictionary<CrossingRun, PlatformStats> m_platformStats = new Dictionary<CrossingRun, PlatformStats>();
 
+        /// <summary>What a standing rider's own track says of a crossing (stage C5): where it is on the deck against where it stood (<see cref="RiderOnDeck"/>), and its own pop, dip and order of updates (<see cref="CrossingAnalysis"/> of its track; null when it was told nothing).</summary>
+        internal sealed record StandingStats(RiderOnDeck OnTheDeck, CrossingAnalysis Rider);
+
+        private readonly Dictionary<CrossingRun, StandingStats> m_standing = new Dictionary<CrossingRun, StandingStats>();
+
         /// <summary>
         /// The platform ride, <paramref name="repetitions"/> sessions of it (<c>HALCYON_CROSSING_LATENCY_REPETITIONS</c>, 3), each giving an east and a west crossing. Waits for a quiet machine before each session and retries one
         /// the harness could not make once, saying so.
         /// </summary>
-        internal async Task<List<CrossingRun>> MeasurePlatform(PlatformRide ride, int repetitions = 0)
+        internal async Task<List<CrossingRun>> MeasurePlatform(PlatformRide ride, int repetitions = 0, double speed = PlatformSpeed)
         {
             List<CrossingRun> all = new List<CrossingRun>();
             if (repetitions <= 0)
@@ -52,11 +57,11 @@ namespace Halcyon.IntegrationTests.Viewer
             for (int i = 1; i <= repetitions; i++)
             {
                 await WaitForQuietMachine();
-                CrossingRun[] pair = await RideOrFail(ride, i);
+                CrossingRun[] pair = await RideOrFail(ride, i, speed);
                 if (pair.Any(r => r.Outcome.StartsWith("harness failed", StringComparison.Ordinal)))
                 {
                     TestContext.Out.WriteLine(string.Join("\n", pair.Select(Line)));
-                    pair = await RideOrFail(ride, i);
+                    pair = await RideOrFail(ride, i, speed);
                     foreach (CrossingRun again in pair)
                         again.Notes = "retried after a session the harness could not make; " + again.Notes;
                 }
@@ -76,15 +81,15 @@ namespace Halcyon.IntegrationTests.Viewer
             return all;
         }
 
-        private async Task<CrossingRun[]> RideOrFail(PlatformRide ride, int repetition)
+        private async Task<CrossingRun[]> RideOrFail(PlatformRide ride, int repetition, double speed)
         {
             try
             {
-                return await RideOnce(ride, repetition);
+                return await RideOnce(ride, repetition, speed);
             }
             catch (Exception e)
             {
-                string name = "platform " + ride.ToString().ToLowerInvariant() + m_latency.Label;
+                string name = ScenarioName(ride, speed);
                 return new[] { true, false }.Select(east => new CrossingRun { Scenario = name, East = east, Repetition = repetition, Outcome = "harness failed: " + e.GetType().Name, Notes = e.Message, Load = LoadNow(), LatencyMilliseconds = m_latency.OneWayMilliseconds }).ToArray();
             }
         }
@@ -94,7 +99,7 @@ namespace Halcyon.IntegrationTests.Viewer
         /// here: its owner is the seed's test account, which the harness's grid does not have, and a region refuses an object whose owner it does not know when it crosses a border ("the object's owner is not an account the grid knows"):
         /// every crossing of it failed in 2 ms and rolled back. The lane is 24 m south of the seed platform's so that the two do not overlap.
         /// </summary>
-        private async Task<LibreMetaverse.Primitive> RezPlatform(GodRezObjectTests.Visitor visitor)
+        private async Task<LibreMetaverse.Primitive> RezPlatform(GodRezObjectTests.Visitor visitor, double speed)
         {
             GridClient client = visitor.Viewer.Client;
             string script = File.ReadAllText(Path.Combine(HalcyonDatabase.RepositoryRoot, "deploy", "compose", "seed", "scripts", "ride-platform.lsl"));
@@ -107,15 +112,24 @@ namespace Halcyon.IntegrationTests.Viewer
             Simulator sim = client.Network.CurrentSim;
             client.Objects.SetScale(sim, box.LocalID, new Vector3(2f, 2f, 0.4f), false, false);
             client.Objects.SetPosition(sim, box.LocalID, new Vector3((float)PlatformHomeX, (float)PlatformLane, 25.2f));
-            client.Objects.SetDescription(sim, box.LocalID, "<2.0, 60.0, 1.0>");
+            client.Objects.SetDescription(sim, box.LocalID, "<" + speed.ToString("0.0", CultureInfo.InvariantCulture) + ", 60.0, 1.0>");   // <speed, travel, trips>: 30 m into region B and back, once, at the speed
             await Task.Delay(1000);
             await GodRezObjectTests.InstallScriptInto(visitor, box, script);   // its home is where it is when it starts
             return box;
         }
 
-        private async Task<CrossingRun[]> RideOnce(PlatformRide ride, int repetition)
+        /// <summary>The platform's speed of the characterisations of the stages before C5, and of the seated and the lone platform: its description's <c>&lt;speed, travel, trips&gt;</c> (m/s).</summary>
+        internal const double PlatformSpeed = 2.0;
+
+        /// <summary>The scenario of a platform ride: a standing rider's names its speed (stage C5 measures 2, 10 and 20 m/s).</summary>
+        private string ScenarioName(PlatformRide ride, double speed)
         {
-            string name = "platform " + ride.ToString().ToLowerInvariant() + m_latency.Label;
+            return "platform " + ride.ToString().ToLowerInvariant() + (ride == PlatformRide.Standing ? " " + speed.ToString("0", CultureInfo.InvariantCulture) + " m/s" : "") + m_latency.Label;
+        }
+
+        private async Task<CrossingRun[]> RideOnce(PlatformRide ride, int repetition, double speed)
+        {
+            string name = ScenarioName(ride, speed);
             double originX = m_blockX * 256.0, originY = 1000 * 256.0;
             CrossingRun[] runs = new[] { true, false }.Select(east => new CrossingRun { Scenario = name, East = east, Repetition = repetition, Load = LoadNow(), LatencyMilliseconds = m_latency.OneWayMilliseconds, LogMarks = LogMarks() }).ToArray();
             CrossingRun eastRun = runs[0], westRun = runs[1];
@@ -140,7 +154,7 @@ namespace Halcyon.IntegrationTests.Viewer
                 Assert.That(await EventQueueTap.WaitForSimulator(client, m_nameB), Is.Not.Null, "the viewer did not connect to " + m_nameB + "\n" + World.Logs(m_regionB));
                 await Task.Delay(3000);   // the avatar has landed (on the platform, when standing)
 
-                LibreMetaverse.Primitive platform = await RezPlatform(visitor);
+                LibreMetaverse.Primitive platform = await RezPlatform(visitor, speed);
                 platformId = platform.ID;
                 using (Recorder recorder = new Recorder(client, originX, originY, m_latency) { KeepAvatarSamples = ride == PlatformRide.Standing })
                 using (CrossingWire wire = new CrossingWire(client, recorder.Arrival))
@@ -245,9 +259,12 @@ namespace Halcyon.IntegrationTests.Viewer
                 if (!east)
                     run.Notes += "the second crossing of the session (see the note in CrossingMeasurement.Platform.cs); ";
 
+                if (ride == PlatformRide.Standing)
+                    m_standing[run] = new StandingStats(RiderOnDeck.Analyse(platformLeg, avatarLeg, run.Avatar.BorderTime), avatarLeg.Length == 0 ? null : CrossingAnalysis.Analyse(avatarLeg, east, old, other));
+
                 PlatformStats stats = StatsOf(run, platformLeg, east, timeline, leg, old, other, rider);
                 m_platformStats[run] = stats;
-                run.Extra = DescribeStats(stats);
+                run.Extra = DescribeStats(stats) + (m_standing.TryGetValue(run, out StandingStats standing) ? "; " + DescribeStanding(standing) : "");
 
                 if (!double.IsNaN(run.Avatar.BorderTime))
                     WriteMessages(name, east, repetition, messages, run.Avatar.BorderTime);
@@ -345,6 +362,14 @@ namespace Halcyon.IntegrationTests.Viewer
             return new PlatformStats(cruise, min, below, lastOld, firstNew, running, timer, move, rider);
         }
 
+        private static string DescribeStanding(StandingStats s)
+        {
+            return string.Format(CultureInfo.InvariantCulture,
+                "standing rider: {0} m from its place on the deck 2 s after the border (place before {1}, {2}; after {3}, {4} m east, north), {5} m apart at the end, its own dip {6} m, {7} updates out of order, {8} updates in the window",
+                F(s.OnTheDeck.PlaceError), F(s.OnTheDeck.OffsetBefore.X), F(s.OnTheDeck.OffsetBefore.Y), F(s.OnTheDeck.OffsetAfter.X), F(s.OnTheDeck.OffsetAfter.Y), F(s.OnTheDeck.Apart),
+                s.Rider == null ? "n/a" : F(s.Rider.Dip), s.Rider == null ? "n/a" : s.Rider.OutOfOrder.ToString(CultureInfo.InvariantCulture), s.Rider == null ? "n/a" : s.Rider.UpdatesInWindow.ToString(CultureInfo.InvariantCulture));
+        }
+
         private static string DescribeStats(PlatformStats s)
         {
             return string.Format(CultureInfo.InvariantCulture,
@@ -396,6 +421,26 @@ namespace Halcyon.IntegrationTests.Viewer
             {
                 // The artifact is for reading; a run is not failed because it could not be written.
             }
+        }
+
+        /// <summary>A standing rider's numbers per scenario and direction (stage C5): its distance from its place on the deck 2 s after the border, its own dip, updates out of order and how many were in the window (min / median / max).</summary>
+        internal string StandingTable(IEnumerable<CrossingRun> runs)
+        {
+            StringBuilder text = new StringBuilder();
+            text.AppendLine("| scenario | direction | runs | outcomes | metres from its place 2 s after the border | its own dip m | its updates out of order | its updates in the window | load |");
+            text.AppendLine("| --- | --- | --- | --- | --- | --- | --- | --- | --- |");
+            foreach (IGrouping<(string, bool), CrossingRun> group in runs.Where(r => m_standing.ContainsKey(r)).GroupBy(r => (r.Scenario, r.East)))
+            {
+                StandingStats[] stats = group.Select(r => m_standing[r]).ToArray();
+                text.AppendFormat(CultureInfo.InvariantCulture, "| {0} | {1} | {2} | {3} | {4} | {5} | {6} | {7} | {8} |\n", group.Key.Item1, group.Key.Item2 ? "A to B" : "B to A", group.Count(),
+                    string.Join(", ", group.GroupBy(r => r.Outcome).Select(o => o.Count() + " " + o.Key)),
+                    Cell(CrossingAnalysis.Spread(stats.Select(s => s.OnTheDeck.PlaceError))),
+                    Cell(CrossingAnalysis.Spread(stats.Where(s => s.Rider != null).Select(s => s.Rider.Dip))),
+                    Cell(CrossingAnalysis.Spread(stats.Where(s => s.Rider != null).Select(s => (double)s.Rider.OutOfOrder)), "0"),
+                    Cell(CrossingAnalysis.Spread(stats.Where(s => s.Rider != null).Select(s => (double)s.Rider.UpdatesInWindow)), "0"),
+                    Cell(CrossingAnalysis.Spread(group.Select(r => r.Load)), "0.00"));
+            }
+            return text.ToString();
         }
 
         /// <summary>The platform's own numbers per scenario and direction: the lowest speed it reported around the border against its cruise, how long it was under three quarters of it, and the script's times.</summary>

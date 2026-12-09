@@ -114,7 +114,7 @@ namespace Halcyon.Region.Tests
         // ---- the world
 
         /// <summary>A physical deck that holds itself up (no gravity) and moves at the speed set with <see cref="Drive"/>; its group's id is the ride's id.</summary>
-        protected SceneObjectGroup MakeDeck(Vector3 position, Vector3 size, Quaternion? rotation = null, bool physical = true)
+        protected SceneObjectGroup MakeDeck(Vector3 position, Vector3 size, Quaternion? rotation = null, bool physical = true, Vector3? childOffset = null, Vector3? childSize = null)
         {
             PrimitiveBaseShape shape = PrimitiveBaseShape.CreateBox();
             shape.Scale = size;
@@ -122,6 +122,16 @@ namespace Halcyon.Region.Tests
             root.Name = "deck";
             root.OwnerID = UUID.Random();
             SceneObjectGroup group = new SceneObjectGroup(root);
+            if (childOffset.HasValue)
+            {
+                // a link set: the deck of the child is part of the root's body
+                PrimitiveBaseShape childShape = PrimitiveBaseShape.CreateBox();
+                childShape.Scale = childSize ?? size;
+                SceneObjectPart child = new SceneObjectPart(root.OwnerID, childShape, position, Quaternion.Identity, childOffset.Value, false);
+                child.Name = "plank";
+                child.OwnerID = root.OwnerID;
+                group.AddPart(child);
+            }
             if (physical)
                 root.AddFlag(PrimFlags.Physics);
             Scene.AddNewSceneObject(group, false);
@@ -195,15 +205,22 @@ namespace Halcyon.Region.Tests
         /// <summary>A root presence with a character at the place; it is the rider of the region it is in.</summary>
         protected ScenePresence Root(Vector3 position, bool settle = true)
         {
-            Presence = ControlsTestKit.Present(Scene, Client, child: false);
-            Presence.Appearance = new AvatarAppearance(UUID.Zero, null, null, AvatarAppearance.GetDefaultVisualParams());
-            Presence.AnimationClock = () => Interlocked.Read(ref m_animationClock);
-            Presence.RideClock = () => Interlocked.Read(ref m_rideClock);
-            Presence.AbsolutePosition = position;
-            Presence.AddToPhysicalScene(false);
+            Presence = MakeRoot(Client, position);
             if (settle)
                 Seconds(1.5f);
             return Presence;
+        }
+
+        /// <summary>A root presence of this client with a character at the place (not settled); the test's own <see cref="Presence"/> is not changed.</summary>
+        protected ScenePresence MakeRoot(MockClientAPI client, Vector3 position)
+        {
+            ScenePresence presence = ControlsTestKit.Present(Scene, client, child: false);
+            presence.Appearance = new AvatarAppearance(UUID.Zero, null, null, AvatarAppearance.GetDefaultVisualParams());
+            presence.AnimationClock = () => Interlocked.Read(ref m_animationClock);
+            presence.RideClock = () => Interlocked.Read(ref m_rideClock);
+            presence.AbsolutePosition = position;
+            presence.AddToPhysicalScene(false);
+            return presence;
         }
 
         /// <summary>What the avatar's message carries now.</summary>

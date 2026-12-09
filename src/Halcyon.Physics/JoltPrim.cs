@@ -985,6 +985,15 @@ namespace Halcyon.Physics
 
         public void CrossingFailure()
         {
+            CrossingFailure(null);
+        }
+
+        /// <summary>
+        /// A crossing that did not happen (ADR 0050 point 7): the object is put back inside the region, as <see cref="CrossingFailure()"/> does, and the characters that ride it are moved by the same displacement in the same command,
+        /// so that they stay on its deck.
+        /// </summary>
+        public void CrossingFailure(IReadOnlyList<JoltCharacter> riders)
+        {
            _scene.QueueCommand(
                new Commands.GenericSyncCmd(this,
                    (JoltScene scene) => 
@@ -1017,6 +1026,14 @@ namespace Halcyon.Physics
                            if (newPos.Z - extents.Z < groundHeight)
                            {
                                newPos = newPos.WithZ(groundHeight + extents.Z + 0.1f);
+                           }
+
+                           // The riders go by the same displacement, in this same command
+                           if (riders != null)
+                           {
+                               // From where the body is now, not from the cached position: a second call (the object put back twice for two reasons) moves the riders by nothing more
+                               LibreMetaverse.Vector3 displacement = newPos - (HasDynActor ? PhysUtil.JoltVectorToOmv(Bodies.GetPosition(_body)) : _position);
+                               foreach (JoltCharacter rider in riders) rider.DisplaceSync(displacement);
                            }
 
                            if (HasDynActor)
@@ -4007,6 +4024,39 @@ namespace Halcyon.Physics
         public void Suspend()
         {
             _scene.QueueCommand(new Commands.SuspendResumePhysicsCmd { Target = this, Type = Commands.SuspendResumePhysicsCmd.SRType.Suspend });
+        }
+
+        /// <summary>Suspends this object and the characters that ride it in one command, so that no step runs with one suspended and the other not (ADR 0050 point 6).</summary>
+        public void Suspend(IReadOnlyList<JoltCharacter> riders)
+        {
+            if (riders == null || riders.Count == 0)
+            {
+                Suspend();
+                return;
+            }
+
+            _scene.QueueCommand(new Commands.GenericSyncCmd(this, (JoltScene scene) =>
+                {
+                    if (Disposed) return;
+                    SuspendPhysicsSync();
+                    foreach (JoltCharacter rider in riders) rider.SuspendSync();
+                }));
+        }
+
+        /// <summary>Resumes this object (not interpolated) and the characters that ride it in one command.</summary>
+        public void Resume(IReadOnlyList<JoltCharacter> riders)
+        {
+            if (riders == null || riders.Count == 0)
+            {
+                Resume(false, null);
+                return;
+            }
+
+            _scene.QueueCommand(new Commands.GenericSyncCmd(this, (JoltScene scene) =>
+                {
+                    if (!Disposed) ResumePhysicsSync(false);
+                    foreach (JoltCharacter rider in riders) rider.ResumeSync();
+                }));
         }
 
         public void Resume(bool interpolate, AfterResumeCallback callback)

@@ -134,7 +134,7 @@ namespace Halcyon.Region.Framework.AvatarTransit
             }
 
             if (transit.Type == TransitType.OutboundCrossing &&
-                _transitArgs.RideOnPart != null)
+                (_transitArgs.RideOnPart != null || _transitArgs.RideAlongGroup != null))
             {
                 _objectCreationEvent = new ManualResetEventSlim();
             }
@@ -223,7 +223,7 @@ namespace Halcyon.Region.Framework.AvatarTransit
         internal void HandleRemoteObjectCreationResult(bool success)
         {
             _objectCreationSuccess = success;
-            _objectCreationEvent.Set();
+            _objectCreationEvent?.Set();   // a transit that is not waiting for an object (a rider whose seat the object has no part for) has none: the result is not for it, and the others must still be told
         }
     }
 }

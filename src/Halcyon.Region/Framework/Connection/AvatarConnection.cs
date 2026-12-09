@@ -216,12 +216,7 @@ namespace Halcyon.Region.Framework.Connection
 
                 if (stage == AvatarTransit.TransitStage.SendError)
                 {
-                    var pa = ScenePresence.PhysicsActor;
-
-                    if (pa != null)
-                    {
-                        pa.Resume(false, null);
-                    }
+                    ScenePresence.ResumePhysicsAfterFailedTransit();   // not for a rider that its ride resumes with it (ADR 0050 point 7)
                 }
             }
         }

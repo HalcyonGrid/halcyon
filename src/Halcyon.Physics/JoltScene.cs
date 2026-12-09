@@ -1099,8 +1099,17 @@ namespace Halcyon.Physics
             get { return false; }
         }
 
+        private long _queuedCommands;
+
+        /// <summary>How many commands have been queued in all (a test reads the difference to see that a group of changes is one command).</summary>
+        internal long QueuedCommandCount
+        {
+            get { return Interlocked.Read(ref _queuedCommands); }
+        }
+
         internal void QueueCommand(Commands.ICommand command)
         {
+            Interlocked.Increment(ref _queuedCommands);
             _currentCommandQueue.Enqueue(command);
             _timingSignal.Set();
         }

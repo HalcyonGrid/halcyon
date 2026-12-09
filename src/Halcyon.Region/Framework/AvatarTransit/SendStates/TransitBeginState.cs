@@ -72,6 +72,18 @@ namespace Halcyon.Region.Framework.AvatarTransit.SendStates
                 });
             }
 
+            // A rider that goes along with its ride (ADR 0050 point 7): if its crossing fails after the ride has gone, it is left behind where it stood, inside the edge; one whose ride the region entered refused is put back
+            // with the ride (the ride's own end did it) and left alone here.
+            StandingRider along = _avatar.TransitArgs.RideAlongGroup == null ? null : _avatar.ScenePresence.RideAlongInProgress;
+            if (along != null)
+            {
+                RollbackActions.Push(() =>
+                {
+                    if (!along.GroupResumes)
+                        _avatar.ScenePresence.LeaveBehind(along);
+                });
+            }
+
             //assert that this avatar is fully in this region before beginning a send
             if (_avatar.ScenePresence.Connection.State != Halcyon.Framework.AvatarConnectionState.Established)
             {
@@ -93,7 +105,7 @@ namespace Halcyon.Region.Framework.AvatarTransit.SendStates
             }
 
             //if we're riding on a prim, wait for the all clear before moving on
-            if (_avatar.TransitArgs.RideOnPart != null)
+            if (_avatar.TransitArgs.RideOnPart != null || _avatar.TransitArgs.RideAlongGroup != null)
             {
                 bool success = await _avatar.WaitForRemoteObjectCreation();
                 if (!success)
@@ -107,7 +119,8 @@ namespace Halcyon.Region.Framework.AvatarTransit.SendStates
             //there is nothing else we need to do in this state
             await _avatar.TriggerOnTransitStageChanged(TransitStage.SendBegin, _avatar.RideOnPrims, () =>
             {
-                _avatar.PhysicsSuspendedAt = System.Diagnostics.Stopwatch.GetTimestamp();
+                // a rider's physics was told to stop with its ride's: the time nobody simulated it counts from there, not from the wait for the object's result
+                _avatar.PhysicsSuspendedAt = _avatar.TransitArgs.RideAlongSuspendedAt != 0 ? _avatar.TransitArgs.RideAlongSuspendedAt : System.Diagnostics.Stopwatch.GetTimestamp();
                 _avatar.Timer?.EndPhase(CrossingPhase.Suspend);
             });
 

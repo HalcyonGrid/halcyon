@@ -3193,6 +3193,9 @@ namespace Halcyon.Region.Framework.Scenes
                 //marks the sitting avatars in transit, and waits for this group to be sent
                 //before sending the avatars over to the neighbor region
                 Task avSendTask = grp.BeginCrossSittingAvatars(newRegionHandle, avatarIDs);
+                // The standing riders that go with it (ADR 0050 point 6) were recorded and suspended with the object, when its crossing began: each has an avatar transit of its own that waits for the object's result
+                if (!isAttachment && grp.RidersAlong.Count > 0)
+                    avSendTask = Task.WhenAll(avSendTask, BeginCrossStandingRiders(grp, newRegionHandle));
 
                 if (!grp.IsAttachment)
                     m_log.InfoFormat("{0}: Sending create for prim group {1} {2} {3} with {4} users", RegionInfo.RegionName, grp.Name, grp.UUID, grp.LocalId, grp.AvatarsToExpect);
@@ -3207,6 +3210,7 @@ namespace Halcyon.Region.Framework.Scenes
                     // The held riders stay held where they are, with their attachments' scripts running again; the exception is the caller's.
                     foreach (ScenePresence sitter in passingOn)
                         sitter.AbandonPassOn();
+                    DeliverObjectResultToRiders(grp, false);
                     throw;
                 }
                 timer?.EndPhase(CrossingPhase.ChildUpdate);
@@ -3246,6 +3250,7 @@ namespace Halcyon.Region.Framework.Scenes
                         if (!avatar.IsHeld)
                             m_transitController?.HandleObjectSendResult(avatar.UUID, true);
                     });
+                    DeliverObjectResultToRiders(grp, true);
 
                     WaitReportCrossingErrors(avSendTask);
 
@@ -3289,7 +3294,7 @@ namespace Halcyon.Region.Framework.Scenes
                         if (!avatar.IsHeld)
                             m_transitController?.HandleObjectSendResult(avatar.UUID, false);
                     });
-
+                    DeliverObjectResultToRiders(grp, false);
                     WaitReportCrossingErrors(avSendTask);
                     timer?.Fail(CrossingReason.ObjectFailed, true);
                 }

@@ -42,6 +42,7 @@ using System.Diagnostics;
 using System.Linq;
 using System.Threading.Tasks;
 using JoltPrim = Halcyon.Physics.JoltPrim;
+using JoltCharacter = Halcyon.Physics.JoltCharacter;
 
 namespace Halcyon.Region.Framework.Scenes
 {
@@ -276,6 +277,48 @@ namespace Halcyon.Region.Framework.Scenes
             }
         }
 
+        private volatile IReadOnlyList<StandingRider> m_ridersAlong = System.Array.Empty<StandingRider>();
+
+        /// <summary>The standing riders that cross with this group (taken at <see cref="StartTransit(IReadOnlyList{StandingRider})"/>).</summary>
+        public IReadOnlyList<StandingRider> RidersAlong
+        {
+            get { return m_ridersAlong; }
+        }
+
+        /// <summary>
+        /// Starts the transit and suspends the standing riders in the same physics command as the group (ADR 0050 point 6 item 3): nobody stands for a moment on a deck that has gone, and nothing walks on a ride that is
+        /// suspended. The riders are recorded here, before anything is suspended; each avatar's own border check returns until its part of the crossing is over (<see cref="EndTransit"/>, or its transit ending).
+        /// </summary>
+        public bool StartTransit(IReadOnlyList<StandingRider> riders)
+        {
+            if (riders == null || riders.Count == 0)
+                return StartTransit();
+
+            if (Interlocked.CompareExchange(ref m_InTransition, 1, 0) != 0)
+                return false;
+
+            Interlocked.Exchange(ref m_transitStartedTimestamp, System.Diagnostics.Stopwatch.GetTimestamp());
+            m_ridersAlong = riders;
+            List<JoltCharacter> characters = new List<JoltCharacter>(riders.Count);
+            long suspendedAt = System.Diagnostics.Stopwatch.GetTimestamp();
+            foreach (StandingRider rider in riders)
+            {
+                rider.SuspendedAt = suspendedAt;
+                rider.Presence.BeginRideAlong(rider);
+                characters.Add(rider.Character);
+            }
+
+            JoltPrim physActor = this.RootPart.PhysActor;
+            if (physActor != null)
+                physActor.Suspend(characters);
+            else
+                foreach (JoltCharacter character in characters)
+                    character.Suspend();
+
+            m_scene.EventManager.TriggerOnGroupBeginInTransit(this);
+            return true;
+        }
+
         public bool StartTransit()
         {
             if (Interlocked.CompareExchange(ref m_InTransition, 1, 0) == 0)
@@ -299,14 +342,33 @@ namespace Halcyon.Region.Framework.Scenes
         {
             if (Interlocked.CompareExchange(ref m_InTransition, 0, 1) == 1)
             {
+                IReadOnlyList<StandingRider> riders = m_ridersAlong;
+                m_ridersAlong = System.Array.Empty<StandingRider>();
+
                 if (!transitSuccess)    //this object failed to cross. restore physics
                 {
                     JoltPrim physActor = this.RootPart.PhysActor;
                     if (physActor != null)
                     {
-                        physActor.Resume(false, null);
+                        // the riders that were suspended with it are resumed in the same command, and their own border rule applies again
+                        List<JoltCharacter> characters = new List<JoltCharacter>();
+                        foreach (StandingRider rider in riders)
+                            if (rider.Character != null)
+                                characters.Add(rider.Character);
+                        if (characters.Count > 0)
+                            physActor.Resume(characters);
+                        else
+                            physActor.Resume(false, null);
+                    }
+                    else
+                    {
+                        foreach (StandingRider rider in riders)
+                            rider.Character?.Resume(false, null);
                     }
                 }
+
+                foreach (StandingRider rider in riders)
+                    rider.Presence.EndRideAlong(rider);
 
                 m_scene.EventManager.TriggerOnGroupEndInTransit(this, transitSuccess);
 
@@ -926,7 +988,9 @@ namespace Halcyon.Region.Framework.Scenes
                 JoltPrim physActor = RootPart.PhysActor;
                 if (physActor != null)
                 {
-                    physActor.CrossingFailure();
+                    // the standing riders go back by the same displacement in the same command (ADR 0050 point 7)
+                    List<JoltCharacter> riders = m_scene.RidersToMoveWith(this);
+                    physActor.CrossingFailure(riders.Count == 0 ? null : riders);
                 }
                 else
                 {
@@ -994,7 +1058,9 @@ namespace Halcyon.Region.Framework.Scenes
             //have been triggered by a script which means we're inside the script engine
             //execution thread and will deadlock requesting the script state
             //further down the path
-            if (StartTransit())
+            // The standing riders that cross with it (ADR 0050 point 6): found and recorded now, and suspended in the same physics command as the ride
+            List<StandingRider> riders = IsAttachment ? null : Scene.CollectStandingRiders(this, destRegion);
+            if (StartTransit(riders))
             {
                 Util.FireAndForget(delegate(object obj)
                 {

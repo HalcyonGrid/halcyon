@@ -1152,13 +1152,13 @@ the session, which the harness's client does not always complete: [Known limits]
 ```sh
 # seated on it, at 0 and at 100 ms one way (about 10 minutes)
 mise exec -- dotnet test tests/Halcyon.ViewerTests --filter "FullyQualifiedName~SeatedOnThePlatform" --logger "console;verbosity=detailed"
-# standing still at its middle (about 5 minutes); alone, the reference (about 5 minutes)
+# standing still at its middle (about 5 minutes for each of 2, 10 and 20 m/s, the platform's speed; brief 63d stage C5); alone, the reference (about 5 minutes)
 mise exec -- dotnet test tests/Halcyon.ViewerTests --filter "FullyQualifiedName~StandingOnThePlatform" --logger "console;verbosity=detailed"
 mise exec -- dotnet test tests/Halcyon.ViewerTests --filter "FullyQualifiedName~AloneOnThePlatformTheReference" --logger "console;verbosity=detailed"
 ```
 
 Each crossing is a row of the table with the platform's series (pop, dip, speed, gap), the avatar's series when it stands, an outcome and, for a standing rider, which of **rode across**, **rider left behind** (and where), **rider fell** and **rider stopped at the line** it was. A second table gives the platform's lowest reported speed around the border against its
-cruise, how long it was under three quarters of it, and the script's times. Beside the tables, `artifacts/crossing/<time>/CrossingPlatformTests/messages/<scenario>-<east|west>-<n>.txt` has **every message the rider's viewer got about the platform and about itself** from a second before the platform passed the border to three after it, in order, with the region
+cruise, how long it was under three quarters of it, and the script's times. For a standing rider a third table (stage C5) gives, for each speed, how far the rider is from its place on the deck 2 s after the border, its own dip and updates out of order and how many were in the window. Beside the tables, `artifacts/crossing/<time>/CrossingPlatformTests/messages/<scenario>-<east|west>-<n>.txt` has **every message the rider's viewer got about the platform and about itself** from a second before the platform passed the border to three after it, in order, with the region
 that sent each: the full, compressed and terse object updates (local id, parent id, position, velocity), the kills, the avatar's animations, the sit response, `CrossedRegion` and `AgentMovementComplete`.
 
 The regions' debug lines (the object's or item's id and a time only) give the script's side of a crossing: `[CROSSING]: <object> object scripts stopped for the crossing at <Unix ms>` in the region left, `[CROSSING]: <item> script running <ms> after its start was requested (at <Unix ms>)`  and `[CROSSING]: <item> first timer event after the crossing at <Unix ms>` and
@@ -1227,9 +1227,9 @@ Not changed: the dip's size is the dead time's, which the owner's grid shows at 
 
 `SceneObjectGroup.TestForAndBeginCrossing` checks each sitter outside the `ForEachSittingAvatar` lambda, so that a `return` leaves the method: one sitter who cannot leave yet (`!CanExitRegion`, or its connections still being established) refuses the crossing once, no transit starts and the object is put back once (`JoltPrim.CrossingFailure`: to 255 minus its half-size; `SeatedCrossingRefusalTests`).
 
-### What is not built: a standing rider
+### What stage C5 built of what stage A left open
 
-The standing case (the carried speed lost on the first move in the region entered, the carry that starts from nothing, the avatar and its platform crossing separately) is not designed or built.
+Stage A changed no behaviour of a crossing but the refusal above, and stage A2 none at all. The standing case (the carried speed lost on the first move in the region entered, the carry that starts from nothing, the avatar and its platform crossing separately) is the design of ADR 0050, built in stages C1 to C5: the own velocity crosses (C1), the access rules are data (C2) and move (C3), a rider arrives on its ride (C4), and **a standing rider crosses with its ride** ([C5](#a-standing-rider-crosses-with-its-ride-adr-0050-points-6-7-and-8-handoff-brief-63d-c-stage-c5)). The numbers of the two anomalies above and of the standing rows of the A2 table are the "before" of the baseline in that section.
 
 ## An avatar's own velocity crosses (ADR 0050 point 9, handoff brief 63d-c stage C1)
 
@@ -1356,6 +1356,8 @@ Two full scenes in one process, each with its own HTTP server on a free port (`A
 - `LandManagementModule.handleParcelGodForceOwner` changed a parcel's owner in place and neither stored it nor told the scene (the abandon of a parcel, beside it, goes through the land channel's update). It now does, because a parcel's owner is something a neighbour holds a copy of ([compatibility row 226](compatibility.md)).
 - The 404 of a region of 10.0.x for `PUT /region2/access` is the default of its HTTP server for a path it has no handler for; no other status is read as "no route".
 
+**A standing rider on the platform has its own guards** (`CrossingSmoothnessStandingTests`, one for each platform speed, 2, 10 and 20 m/s; stage C5): every east crossing is clean (the rider within 2.5 m of the deck at the end, not fallen, not stopped at the line), the rider is within 0.5 m of its place on the deck 2 s after the border, its own dip is at most 0.35 m, no update of the rider's or the platform's is out of order. These four are the acceptance of the stage and not a baseline's 1.5-times rule; the limits the rule gives (pop, speed change, first update) are **not set yet** (`Guard.Standing` holds NaN for them, which is not guarded), because the 16-crossing baseline they come from had no crossing with the rider on the deck (see "A standing rider crosses with its ride", "Measured (2026-12-09)"). A guard run is 3 sessions (`HALCYON_CROSSING_REPETITIONS`), as long as the vehicle guards'. The west crossing of a session is reported and not asserted while the harness's known limit on a second crossing of a session stands.
+
 ## A standing rider arrives on its ride (ADR 0050 points 6 and 10, handoff brief 63d-c stage C4)
 
 An avatar that stands on a physical link set rides it, and a crossing that carries the avatar with its ride (stage C5) has to say which one. This stage is the half that is not the ride's own crossing: **what the message says, where a rider is put when it arrives, and what a rider that is up to 4 m outside its region may do and be**. Nothing in it moves a rider across a border by itself; the ride's crossing and its departure are stage C5, and the model of a rider (momentum, which prim carries an avatar) is [brief 79d's](physics-validation.md).
@@ -1405,13 +1407,90 @@ A rider whose ride has taken it outside the region may be up to `RideAlong.Reach
 
 - A new avatar whose character is made with a clock that has run on (the test rig's clock continued from an earlier test) floated for 17 steps before gravity took hold in one test, which made its ride start late; the rig now starts each test from the same clocks. The cause in the character's timers was not traced; it is worth a look by whoever owns the character's model.
 
+## A standing rider crosses with its ride (ADR 0050 points 6, 7 and 8, handoff brief 63d-c stage C5)
+
+An avatar that stands on a physical link set that crosses a border goes with it: the ride's own crossing carries the avatars standing on it, **the object first and each rider after it**, where before the ride went alone and its riders were left behind on the line or fell. A seated avatar is not part of this stage: it keeps today's rules (policing a seated rider past the line from the copy is a stage that is not built). Three rows of [compatibility.md](compatibility.md) say what changes: [246](compatibility.md) (the riders cross), [247](compatibility.md) (what a refusal does) and [248](compatibility.md) (the refusal memory).
+
+### Who is taken, and when
+
+The ride's crossing starts as ever, from the object's own position (`SceneObjectGroup.TestForAndBeginCrossing`). **At the moment it starts**, before anything is suspended, `Scene.CollectStandingRiders` takes the avatars that are standing on the link set (`ScenePresence.TryRecordRide`) and records each: the avatar, its character, its place on the ride and in the world, its velocities (its own, the floor's), and where it will be in the region entered. An avatar is taken when **all** of these hold:
+
+- it is not a child agent or a bot, has no record already and no transit of its own (the first transit wins: a rider that has begun its own crossing is not taken and the ride does not wait for it), and may leave the region (`CanExitRegion`, the connection `Established`, no connection still being established);
+- it rides this link set (`UpdateRide`: the id of the root the character stands on, or its air grace of 1.5 s after a jump) and is within the reach (4 m) of the line the ride crosses, on each crossed axis;
+- the neighbour's copy of its access rules ([stage C3](#the-copy-moves-adr-0050-point-4-handoff-brief-63d-c-stage-c3)) lets it stay outside (`MayStayOutside`: a copy exists, it is the neighbour's, nothing bans it and no restriction over the parcel at the edge keeps it out) and lets it **occupy the cell it will be in** (`DecideOccupy` at the edge cell of the region entered, clamped to 0 to 255.99), and the refusal memory (below) does not hold;
+- the avatar can be put on the ride at the place it has (`TryPlaceOn`).
+
+A region of the previous minor has no copy, so nobody is taken towards it: both cross as in 10.0.x (`TowardsARegionWithNoCopyNobodyRidesAlongAndTheRideCrossesAsIn10_0`).
+
+### The ride and its riders stop in the same physics step, and the lock
+
+`SceneObjectGroup.StartTransit(riders)` suspends the object's body **and the riders' characters in one physics command** (`JoltPrim.Suspend(riders)`): no step runs with the deck gone and a rider still walking, or the other way round. The same command resumes them (`Resume(riders)`) when the ride does not cross, and, when the ride is put back inside the region, displaces the riders by the object's own displacement (`CrossingFailure(riders)`). While an avatar has a record, **its own border check returns** (`ScenePresence.CheckForBorderCrossing`) and its ride update does nothing: the ride's crossing is the only thing that moves it. The record ends when the rider's part of the crossing is over, however it ended (its transit, or the ride's end).
+
+### The messages in order
+
+1. The ride's message (`CreateObject`) goes to the region entered, as for any ride.
+2. The region entered decides the object (its owner known, its access rules, its rez time). Its answer is the **object's result**.
+3. Each rider's own **avatar transit** (`TransitArguments.RideAlongGroup`, an ordinary outbound crossing: the same states as any avatar's, the same phases and metrics) **waits for that result** (`TransitBeginState`, as a sitter's does), then sends its crossing message with the ride's fields **45 `StandingOnGroup`** and **46 `StandingOffset`** from the record, the place the avatar had when the ride was suspended (not where the ride is now), no `SatOnGroup`, and its own velocity in the fields of stage C1. The region entered puts it on the ride ([stage C4](#a-standing-rider-arrives-on-its-ride-adr-0050-points-6-and-10-handoff-brief-63d-c-stage-c4)).
+4. The ride is deleted from the region left and each rider's transit finishes as an avatar's does.
+
+### What each refusal does (ADR 0050 point 7)
+
+| What refuses | What happens to the ride | What happens to the rider | Test (`RideAlongDepartureTests` unless named) |
+| --- | --- | --- | --- |
+| The ride is refused **before it is sent**: a sitter who cannot leave, no region there, the object is to be returned at the edge | It is put back inside, as ever | It is moved by the ride's own displacement in the same physics command, stays on the deck and is resumed with it; no rider transit starts | `ARideRefusedBeforeItIsSentBecauseASitterCannotLeave…`, `…BecauseNoRegionIsThere…`, `ARideThatIsToBeReturnedAtTheEdge…` |
+| The region entered **refuses the object** (a sitter it would refuse under `StrictAccessControl`, a banned owner, too late) | Put back and resumed | Resumed in the same command as the ride, put back with it; **no rider message is sent**, no rider is ever in the neighbour | `ARideTheRegionEnteredRefusesSendsNoRiderMessage…`, `ASitterTheRegionEnteredWouldRefuseRefusesTheObject…` |
+| The copy of the neighbour refuses the **rider** (a ban, a restriction) | Crosses with the others | Is not taken: it attempts the crossing as a walker by its own position and is bounced back (as before) | `TwoRidersGoAlongAndTheOneRefusedByTheCopy…`; `StandingRiderCollectionTests.ARiderTheCopyOfTheRegionEnteredRefusesIsNotTaken…` |
+| The **gate** of the region entered refuses the rider after the copy allowed it (the copy was up to 10 s stale: a held-back push) | Arrives with the other riders | **Left behind** where it stood: a rider outside the region is moved to the nearest cell inside (1 to 255) and its carried velocity dropped; a rider that stood inside is left where it is with its own velocity; it is resumed; **no ride-along is made towards that neighbour for 10 s** (below) | `ARiderTheGateRefusesAfterTheCopyAllowed…`, `ARiderTheGateRefusesWhoStoodInside…` |
+| A rider that **cannot leave** (not established, connections being made) | Crosses | Not taken | `StandingRiderCollectionTests.ABotIsNotTakenAndAnAvatarThatCannotLeaveYetIsNot` |
+| A rider **outside when its permission ends**: a ban is pushed, or the copy expires (a neighbour that is down stops pushing, and its copy expires) | (before the ride starts crossing) | Its ride-along ends in that step and it crosses by its own position, as any avatar does | `ABanPushedWhileTheRiderIsOutside…`, `ACopyThatExpiresWhileTheRiderIsOutside…` |
+| A rider already in a **transit of its own** | Crosses, does not wait | Not taken, and not suspended by the ride | `ARiderAlreadyInATransitOfItsOwnIsNotTaken…` |
+
+A banned rider is therefore refused twice over: by the copy (it never becomes a root in the neighbour), and, when the copy was stale and still allowed it, at the gate; in both the ride arrives with the other riders.
+
+### The refusal memory
+
+An avatar the gate refused is remembered for each neighbour: **no ride-along towards that neighbour for 10 seconds** (`AccessCopy.RefusalMemorySeconds`) **or until the neighbour's copy has a new version**, whichever comes first (`RideAlongRefusals`, in memory, keyed by the avatar and the neighbour, on the copies' own clock). It exists because the decision rests on a copy that can be stale: without it, the same rider would be taken, refused and put back on every attempt of the ride while the push that would correct the copy is held back. Tests: `AGateRefusalIsRememberedForTenSecondsAndThenForgotten`, `ARefusalIsForgottenWhenTheCopyOfThatNeighbourHasANewVersion`, `ARiderTheGateRefusedLatelyIsNotTakenAndIsAgainWhenTheMemoryEnds` (`StandingRiderCollectionTests`).
+
+### Tests
+
+`StandingRiderCollectionTests` (who is taken, the record, the refusal memory, the one-command suspend and resume, the lock, the message from the record), `RideAlongDepartureTests` (two scenes on the test harness's interregion channel, each row of the table above, the order of the messages by a recording decorator of the channel, fields 45 and 46 for a plain, a linked and a turned deck), `JoltPrimTests.AvatarRideAlong` (the one-command suspend, resume and displacement in the physics itself), `CrossingAnalysisTests` (the arithmetic of "where is the rider on the deck": `RiderOnDeck`). **Not covered:** a mixed ride of two standing and two seated riders in one test (each half is: a seated rider refusing the object, standing riders refused by the copy and the gate).
+
+### Measured (2026-12-09): the acceptance is not met, and the reason is before the border
+
+The baseline of the stage was taken on a quiet machine, one run at a time: 16 sessions (each an east crossing and a west one) at each of 2, 10 and 20 m/s, 0 ms, in one 47-minute run. The 1-minute load average sampled every minute was 0.31 to 2.88 (2.12 at the start, 1.71 at the end, all below the 3 that was waited for; the samples are in the handoff record of the stage).
+
+| Standing rider, east crossings (16 each) | clean (the rider on the deck at the end) | platform pop m (min / median / max) | platform dip m (max) | platform speed change m/s (min / median / max) | updates out of order (sessions with any) | platform thrown (above 100 m/s) |
+| --- | --- | --- | --- | --- | --- | --- |
+| 2 m/s | 0 of 16 | 0.02 / 0.16 / 17.23 | 0.15 | -4.12 / 0.06 / 126.58 | 15, 22 and 15 in 3 sessions (52 in all) | 3 sessions (and pops of 8.7 and 8.1 m in 2 more) |
+| 10 m/s | 0 of 16 | 0.09 / 0.30 / 12.47 | 0.08 | -6.71 / -0.24 / 118.35 | 0 | 1 session (12.47 m, 128 m/s) |
+| 20 m/s | 0 of 16 | 0.18 / 0.31 / 1.20 | 0.18 | -10.66 / -3.55 / 1.82 | 0 | 0 |
+
+**No rider was on the deck at the end of any of the 48 east crossings, so the stage's acceptance numbers are not met, at any speed** (the rider on the deck within 0.5 m of its place 2 s after the border, its dip at most 0.35 m, no update out of order, never left behind): "never left behind" fails in 48 of 48, and the other three cannot be read from a rider that is not on the deck. The west crossing of a session is reported and not asserted (the harness's known limit on a second crossing: of its 48 rows 29 have the rider with no updates, 2 are clean and the rest are left behind in the same way).
+
+**Where the rider is left is before the border, not at it.** In every east run the rider's last position is x 207 to 246 m, the cell where it stood when the platform was rezzed (226 m), while the platform is at 282 to 308 m: the rider does not move with the platform from the platform's own start, 30 m or more short of the border, and nothing in the stage's code has run yet at that point. The same harness run on the commit this stage was built on (6b30730e, which has none of this stage's code) left the rider behind in 7 of 10 sessions, one was clean and one stopped at the line, so the stage did not make it worse and could not make it better. What carries a standing avatar when the platform under it moves is the avatar's ride-on model (`CharacterRideOnBehavior`, with the first-touch rule of `MIN_RIDEON_HALF_EXTENTS`), which is brief 79d's to change and which this stage does not touch. One experiment that did not help: keeping the rider's viewer sending an idle agent update every 100 ms through the walk (the harness sends none for a second before it settles) left it behind in the same way. The 0.5 m is not relaxed.
+
+**The two anomalies of the A2 table still occur, in the platform and on its own.** The platform was thrown (a speed above 100 m/s, the 128 m/s clamp) in 4 of the 48 east crossings (3 at 2 m/s, one at 10 m/s) and popped 8 m in 2 more (2 m/s), and updates arrived out of order in 3 of the 48 (all at 2 m/s, 15 to 22 each). These are in the platform's own crossing with no rider on it, so they are stage A's findings and not this stage's. At 20 m/s the platform crossed cleanly in all 16.
+
+**Guards.** The four standing guards (`CrossingSmoothnessStandingTests`) stay `[Explicit]`, and the limits of `Guard.Standing` that the guard rule gives (pop, speed change, first update) are not set, because the rule needs a baseline of clean crossings and there is none: with the rider off the deck there is no number of the rider's own to read a 1.5-times limit from. The platform's own figures above are not a guard either (a pop of 17 m is in them). When the rider stays on the deck, the baseline is taken again and the limits set from it, with the baseline beside each constant, as the guard rule says; the three runs in a row come after that.
+
+**The seated fixture on this build** (`SeatedOnThePlatform`, 3 sessions each at 0 ms and 100 ms, the machine's load 0.4 to 1.1): all 12 crossings clean, pop 0.02 to 0.06 m, dip 0.00 m, no update out of order, no duplicate, first update 0.001 to 0.066 s after the border, longest gap 0.06 s (0 ms) and 0.23 to 0.26 s (100 ms), the viewer's arrival 2.2 ms at 0 ms and 202 ms at 100 ms. That is the A2 table's "12 of 12 clean": seated riders keep today's rules, and the stage did not change them.
+
+**The existing guards** (the ten `CrossingSmoothness` guards of the on-foot, flying and vehicle fixtures, unchanged limits) all passed once on this build, under load.
+
+```sh
+# the baseline: 16 sessions at each speed, 0 ms, a quiet machine (one run at a time); each session is an east crossing and a west one
+HALCYON_CROSSING_LATENCY_REPETITIONS=16 mise exec -- dotnet test tests/Halcyon.ViewerTests --filter "FullyQualifiedName~StandingOnThePlatform" --logger "console;verbosity=detailed"
+# the guards (3 sessions each), after the limits are set in the block Guard of CrossingMeasurement.cs
+mise exec -- dotnet test tests/Halcyon.ViewerTests --filter "FullyQualifiedName~CrossingSmoothnessStandingTests" --logger "console;verbosity=detailed"
+```
+
 ## A seat that holds an avatar crosses with it (ADR scripting/0008 point 9, handoff brief 123 item B7)
 
 An avatar that `llSitOnLink` seated is **marked** as seated by a script until it stands, and on a seat whose prim has `SIT_FLAG_ALLOW_UNSIT` clear the mark is what holds it against its own viewer's requests to leave ([lsl-coverage.md](lsl-coverage.md#brief-123-item-b7-sit-flags-and-scripted-sitting-batch-s2-3)). When the avatar crosses seated (a vehicle), the mark goes as **bit 2 (`SeatedByScript`, value 4) of the presence flags** of `AgentPutMessage` member 37, which already carries `DebugCrossings` (bit 0) and `LimitNeighbors` (bit 1). The region left sets it only for an avatar that has a seat in the message. The region entered keeps it aside while the update is read and applies it in the step that seats the arriving avatar again, so the seat there holds the avatar as the seat here did; a mark with no seat in the message is not taken. The flags of the prims travel with the object, in its server flags ([row 199](compatibility.md)).
 
 A region of 10.0.x tests bits 0 and 1 of the field and writes it again from zero, so it ignores the bit and **drops the mark when the avatar crosses on through it**; the avatar can then stand from that seat. That is the only thing lost, and nothing is stored ([row 200](compatibility.md)). A teleport ends the seat and carries nothing.
 
-## What a script loses at a crossing, and what it keeps (handoff brief 109)
+## What a script loses at a crossing, and what it keeps
 
 A crossing costs a script little in bytes or compile time (a crossed script ran 2 to 31 ms after its start was requested in a warm region process, 162 ms in the first crossing of a script into one: [What the platform fixtures measured](#what-the-platform-fixtures-measured)). The harm is in the time the script is stopped, between the snapshot of its state in the region left and its first slice in the region entered: what is addressed to the script in that time, and the time itself. `ScriptsAtACrossingTests` (`tests/Halcyon.Scripting.Tests`) lists them with **two real regions of one process, each with its own script engine, loader, scheduler and master thread**: an object with one script is started in the first, stopped as its transit begins (`StartTransit`), its state taken as the object's message takes it, the script unloaded there, and loaded in the second from the state the object carries, with the compiled program taken out of the shared disk cache so that the second region compiles it. A script reports by `llRegionSay` on channel 7; the tests read what it said and when. Nothing here needs Docker or a viewer.
 

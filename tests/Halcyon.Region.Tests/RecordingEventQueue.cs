@@ -52,7 +52,23 @@ namespace Halcyon.Region.Tests
         public void DisableSimulator(ulong handle, UUID avatarID) { }
         public bool EnableSimulator(ulong handle, IPEndPoint endPoint, UUID avatarID) { return true; }
         public bool EstablishAgentCommunication(UUID avatarID, IPEndPoint endPoint, string capsPath) { return true; }
-        public bool CrossRegion(ulong handle, Vector3 pos, Vector3 lookAt, IPEndPoint newRegionExternalEndPoint, string capsURL, UUID avatarID, UUID sessionID) { return true; }
+        /// <summary>The viewers told to cross, in order; <see cref="OnCrossRegion"/> runs after each (a test says the region entered released the avatar).</summary>
+        public List<(ulong Handle, UUID Agent)> Crossed
+        {
+            get { lock (_lock) return new List<(ulong, UUID)>(_crossed); }
+        }
+
+        private readonly List<(ulong Handle, UUID Agent)> _crossed = new List<(ulong, UUID)>();
+
+        public System.Action<UUID> OnCrossRegion;
+
+        public bool CrossRegion(ulong handle, Vector3 pos, Vector3 lookAt, IPEndPoint newRegionExternalEndPoint, string capsURL, UUID avatarID, UUID sessionID)
+        {
+            lock (_lock)
+                _crossed.Add((handle, avatarID));
+            OnCrossRegion?.Invoke(avatarID);
+            return true;
+        }
         public void ChatterboxInvitation(UUID sessionID, string sessionName, UUID fromAgent, string message, UUID toAgent, string fromName, byte dialog, uint timeStamp, bool offline, int parentEstateID, Vector3 position, uint ttl, UUID transactionID, bool fromGroup, byte[] binaryBucket) { }
         public void ChatterBoxSessionAgentListUpdates(UUID sessionID, UUID fromAgent, UUID toAgent, bool canVoiceChat, bool isModerator, bool textMute, byte dialog) { }
         public void ParcelProperties(ParcelPropertiesMessage parcelPropertiesMessage, UUID avatarID, int environmentVersion, bool allowEnvironmentOverride) { }

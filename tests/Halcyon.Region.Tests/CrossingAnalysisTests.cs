@@ -1,3 +1,4 @@
+using System;
 using System.Collections.Generic;
 using System.Linq;
 using Halcyon.IntegrationTests.Viewer;
@@ -147,6 +148,83 @@ namespace Halcyon.Region.Tests
 
             Assert.That((min, median, max), Is.EqualTo((1.0, 2.5, 10.0)));
             Assert.That(CrossingAnalysis.Spread(Enumerable.Empty<double>()).Median, Is.NaN);
+        }
+
+        // ---- a standing rider on a deck (handoff brief 63d stage C5): where it is on the deck before the border and 2 s after it
+
+        /// <summary>A deck at <paramref name="speed"/> m/s eastwards from x = 236 and the rider on it at <paramref name="offsetX"/>, <paramref name="offsetY"/>, each reported every 0.25 s (the rider's own updates come from the region it is in, as the deck's do). The rider is where the deck's velocity puts it plus its offset, <paramref name="slipAfter"/> metres further behind from <paramref name="slipFrom"/> seconds on.</summary>
+        private static (List<CrossingSample> Deck, List<CrossingSample> Rider) OnDeck(double speed, double offsetX, double offsetY, double slipAfter = 0.0, double slipFrom = 99.0, bool riderStopsAtTheLine = false)
+        {
+            List<CrossingSample> deck = new List<CrossingSample>(), rider = new List<CrossingSample>();
+            double borderT = 20.0 / speed;
+            for (double t = 0; t < borderT + 4.0; t += 0.25)
+            {
+                string region = t >= borderT ? B : A;
+                deck.Add(new CrossingSample(t, region, false, 236 + speed * t, 122, 25, speed, 0, 0));
+                double x = 236 + speed * t + offsetX - (t >= slipFrom ? slipAfter : 0.0);
+                if (riderStopsAtTheLine && t >= borderT)
+                    x = 256.0 - 0.2;
+                rider.Add(new CrossingSample(t, region, false, x, 122 + offsetY, 25.4, riderStopsAtTheLine && t >= borderT ? 0.0 : speed, 0, 0));
+            }
+            return (deck, rider);
+        }
+
+        [Test]
+        public void ARiderThatKeepsItsPlaceOnTheDeckIsZeroMetresFromItAndOnTheDeck()
+        {
+            (List<CrossingSample> deck, List<CrossingSample> rider) = OnDeck(10.0, 0.5, -0.3);
+
+            RiderOnDeck r = RiderOnDeck.Analyse(deck, rider, 2.0);
+
+            Assert.That(r.PlaceError, Is.EqualTo(0.0).Within(0.05));
+            Assert.That(r.OffsetBefore.X, Is.EqualTo(0.5).Within(0.05));
+            Assert.That(r.OffsetBefore.Y, Is.EqualTo(-0.3).Within(0.05));
+            Assert.That(r.Apart, Is.EqualTo(Math.Sqrt(0.5 * 0.5 + 0.3 * 0.3)).Within(0.05));
+            Assert.That(r.OnTheDeck(0.5), Is.True);
+        }
+
+        [Test]
+        public void ARiderThatSettlesBehindItsPlaceIsThatFarFromItAndOnTheDeckOnlyWithinTheLimit()
+        {
+            (List<CrossingSample> deck, List<CrossingSample> rider) = OnDeck(10.0, 0.0, 0.0, slipAfter: 0.3, slipFrom: 2.0 + 1.0);   // the border is passed at 2.0 s: 2 s after it is 4.0 s, the slip has begun
+
+            RiderOnDeck r = RiderOnDeck.Analyse(deck, rider, 2.0);
+
+            Assert.That(r.PlaceError, Is.EqualTo(0.3).Within(0.05));
+            Assert.That(r.OnTheDeck(0.5), Is.True);
+            Assert.That(r.OnTheDeck(0.2), Is.False);
+        }
+
+        [Test]
+        public void ARiderLeftAtTheLineIsFarFromItsPlaceAndNotOnTheDeck()
+        {
+            (List<CrossingSample> deck, List<CrossingSample> rider) = OnDeck(10.0, 0.0, 0.0, riderStopsAtTheLine: true);
+
+            RiderOnDeck r = RiderOnDeck.Analyse(deck, rider, 2.0);
+
+            Assert.That(r.PlaceError, Is.GreaterThan(10.0));
+            Assert.That(r.OnTheDeck(0.5), Is.False);
+        }
+
+        [Test]
+        public void ARiderWithNoUpdateAfterTheBorderIsNotOnTheDeck()
+        {
+            (List<CrossingSample> deck, List<CrossingSample> rider) = OnDeck(10.0, 0.0, 0.0);
+            rider = rider.Where(s => s.T < 2.0).ToList();
+
+            RiderOnDeck r = RiderOnDeck.Analyse(deck, rider, 2.0);
+
+            Assert.That(r.OnTheDeck(0.5), Is.False, "the rider was never told it was anywhere 2 s after the border");
+            Assert.That(r.PlaceError, Is.NaN);
+        }
+
+        [Test]
+        public void NoRiderAtAllIsNotOnTheDeck()
+        {
+            (List<CrossingSample> deck, _) = OnDeck(10.0, 0.0, 0.0);
+
+            Assert.That(RiderOnDeck.Analyse(deck, new List<CrossingSample>(), 2.0).OnTheDeck(0.5), Is.False);
+            Assert.That(RiderOnDeck.Analyse(deck, new List<CrossingSample>(), double.NaN).OnTheDeck(0.5), Is.False);
         }
     }
 }

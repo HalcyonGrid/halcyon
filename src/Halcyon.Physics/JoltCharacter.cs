@@ -2861,17 +2861,30 @@ namespace Halcyon.Physics
             }
         }
 
+        /// <summary>Whether the character is frozen for a crossing (suspended and not yet resumed).</summary>
+        public bool IsSuspended
+        {
+            get { return _suspended; }
+        }
+
         public void Suspend()
         {
             _scene.QueueCommand(new Commands.GenericSyncCmd(
                 (JoltScene scene) =>
                 {
-                    // A crossing begins: the climb is gone before anything is sent, and the avatar crosses as a falling one with the floor's velocity
-                    _jumpPending = false;
-                    LetGoOfTheClimb("suspended", true);
-                    _suspended = true;
+                    SuspendSync();
                 }
             ));
+        }
+
+        /// <summary>The freeze of <see cref="Suspend"/>, run on the physics thread (a ride's command calls it for each rider, so that ride and riders freeze in one command).</summary>
+        internal void SuspendSync()
+        {
+            if (_disposed) return;
+            // A crossing begins: the climb is gone before anything is sent, and the avatar crosses as a falling one with the floor's velocity
+            _jumpPending = false;
+            LetGoOfTheClimb("suspended", true);
+            _suspended = true;
         }
 
         public void Resume(bool interpolate, AfterResumeCallback callback)
@@ -2879,10 +2892,29 @@ namespace Halcyon.Physics
             _scene.QueueCommand(new Commands.GenericSyncCmd(
                 (JoltScene scene) =>
                 {
-                    _suspended = false;
+                    ResumeSync();
                     if (callback != null) callback();
                 }
             ));
+        }
+
+        /// <summary>The thaw of <see cref="Resume"/>, run on the physics thread.</summary>
+        internal void ResumeSync()
+        {
+            _suspended = false;
+        }
+
+        /// <summary>Moves the character by a displacement and drops what it carried, run on the physics thread: a ride put back inside the region takes its riders with it (ADR 0050 point 7).</summary>
+        internal void DisplaceSync(LibreMetaverse.Vector3 displacement)
+        {
+            if (_disposed) return;
+            LibreMetaverse.Vector3 value = PhysUtil.JoltVectorToOmv(_character.Position) + displacement;
+            LetGoOfTheClimb("a displacement", false);
+            DropCarriedVelocity();
+            _position = value;
+            _character.Position = PhysUtil.OmvVectorToJolt(value);
+            DoZDepenetration();
+            RequestPhysicsTerseUpdate();
         }
     }
 

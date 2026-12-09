@@ -71,6 +71,15 @@ namespace Halcyon.IntegrationTests.Viewer
             public static readonly Limits VehicleAngled = new Limits(0.95, 0.35, 0.85, 0.18, 1.80);
             // walk: 16 crossings; largest pop 0.23 m, dip 0.00 m, speed change 0.00 m/s, border to first update 0.077 s, gap 4.923 s
             public static readonly Limits Walk = new Limits(0.65, 0.35, 0.30, 0.22, double.NaN, 1.1, 1.95);
+
+            /// <summary>
+            /// A standing rider on the ride platform (handoff brief 63d stage C5; ADR 0050): the numbers the stage's acceptance sets, and not a baseline's: the rider is on the deck within <see cref="StandingPlaceMetres"/> of where it stood 2 s after the border,
+            /// its own dip is at most <see cref="StandingDip"/> (the 0.35 m of every guard here), none of its updates arrives out of order, and it is never left behind (the crossing's outcome is "clean": within 2.5 m of the deck at the end, not fallen, not stopped at the line).
+            /// The limits that come from a baseline by the rule above (pop, speed change, first update) are not set: the 16-crossing baseline at each speed (<c>StandingOnThePlatform</c> with <c>HALCYON_CROSSING_LATENCY_REPETITIONS=16</c>) was not taken when
+            /// this was written (no integration tests could be run), and a limit made up is not a guard; docs/crossings.md "A standing rider crosses with its ride" says how to fill them in. NaN is not guarded.
+            /// </summary>
+            public const double StandingPlaceMetres = 0.5, StandingDip = 0.35;
+            public static readonly Limits Standing = new Limits(double.NaN, StandingDip, double.NaN, double.NaN, double.NaN);
         }
 
         /// <summary>Every crossing of the scenario came out clean and within the limits.</summary>
@@ -97,6 +106,42 @@ namespace Halcyon.IntegrationTests.Viewer
             Assert.That(broken, Is.Empty, string.Join("\n", broken));
         }
 
+        /// <summary>
+        /// Every east crossing of a standing rider on the platform came out clean, and the rider is within <see cref="Guard.StandingPlaceMetres"/> of its place on the deck 2 s after the border, has no dip over <see cref="Guard.StandingDip"/>
+        /// and no update out of order (its own or the platform's). The west crossing is reported and not asserted while the harness's known limit on a second crossing of a session stands (see <see cref="Recorder"/>).
+        /// </summary>
+        internal void AssertStandingRidersRode(IReadOnlyList<CrossingRun> runs)
+        {
+            List<string> broken = new List<string>();
+            CrossingRun[] east = runs.Where(r => r.East).ToArray();
+            if (east.Length == 0)
+                broken.Add("no east crossing was made");
+            foreach (CrossingRun r in east)
+            {
+                string who = r.Scenario + " #" + r.Repetition;
+                if (!r.Clean)
+                {
+                    broken.Add(who + ": " + r.Outcome + " " + r.Notes);
+                    continue;
+                }
+                if (!m_standing.TryGetValue(r, out StandingStats s))
+                {
+                    broken.Add(who + ": the rider's track was not analysed");
+                    continue;
+                }
+                if (!s.OnTheDeck.OnTheDeck(Guard.StandingPlaceMetres)) broken.Add(who + ": the rider was " + F(s.OnTheDeck.PlaceError) + " m from its place on the deck 2 s after the border (limit " + F(Guard.StandingPlaceMetres) + ")");
+                if (s.Rider == null) broken.Add(who + ": the rider was told nothing");
+                else
+                {
+                    if (s.Rider.Dip > Guard.StandingDip) broken.Add(who + ": the rider's dip " + F(s.Rider.Dip) + " m is over " + F(Guard.StandingDip));
+                    if (s.Rider.OutOfOrder > 0) broken.Add(who + ": " + s.Rider.OutOfOrder + " of the rider's updates out of order");
+                }
+                if (r.Avatar.OutOfOrder > 0) broken.Add(who + ": " + r.Avatar.OutOfOrder + " of the platform's updates out of order");
+                if (r.Avatar.Dip > Guard.Standing.Dip) broken.Add(who + ": the platform's dip " + F(r.Avatar.Dip) + " m is over " + F(Guard.Standing.Dip));
+            }
+            Assert.That(broken, Is.Empty, string.Join("\n", broken));
+        }
+
         private ChildProcess m_regionA, m_regionB;
         private string m_nameA, m_nameB, m_seedDirectory;
         private int m_blockX;
@@ -110,7 +155,7 @@ namespace Halcyon.IntegrationTests.Viewer
         /// Crossings per scenario and direction. The default (3) keeps the fixture to a few minutes in the whole viewer run: at 10 it took over an hour, because every crossing is a real walk,
         /// flight or drive over the border. A baseline measurement (and any new threshold) uses <c>HALCYON_CROSSING_REPETITIONS=10</c> (docs/crossings.md).
         /// </summary>
-        private static int Repetitions
+        protected static int Repetitions
         {
             get
             {
