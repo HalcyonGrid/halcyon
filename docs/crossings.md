@@ -1356,6 +1356,55 @@ Two full scenes in one process, each with its own HTTP server on a free port (`A
 - `LandManagementModule.handleParcelGodForceOwner` changed a parcel's owner in place and neither stored it nor told the scene (the abandon of a parcel, beside it, goes through the land channel's update). It now does, because a parcel's owner is something a neighbour holds a copy of ([compatibility row 226](compatibility.md)).
 - The 404 of a region of 10.0.x for `PUT /region2/access` is the default of its HTTP server for a path it has no handler for; no other status is read as "no route".
 
+## A standing rider arrives on its ride (ADR 0050 points 6 and 10, handoff brief 63d-c stage C4)
+
+An avatar that stands on a physical link set rides it, and a crossing that carries the avatar with its ride (stage C5) has to say which one. This stage is the half that is not the ride's own crossing: **what the message says, where a rider is put when it arrives, and what a rider that is up to 4 m outside its region may do and be**. Nothing in it moves a rider across a border by itself; the ride's crossing and its departure are stage C5, and the model of a rider (momentum, which prim carries an avatar) is [brief 79d's](physics-validation.md).
+
+### What the message says
+
+`AgentPutMessage` has two more optional fields at the end, **45 `StandingOnGroup`** (the id of the link set's root) and **46 `StandingOffset`** (where the avatar stands, in the frame of that root, metres) ([rows 233](compatibility.md) and [234](compatibility.md)). Both are written only for an avatar that rides something (the offset only with a ride: the centre of a root is a real place, so a zero offset is written with one), so a message of an avatar that rides nothing is the bytes of 10.0.x; a 10.0.x region skips them, and a 10.0.x sender sends none.
+
+- **Who rides.** `JoltCharacter.RideRootUuid` reports the id of the link set's root whose physical prim carries the character now (the model's own rule, `CharacterRideOnBehavior`: a prim big enough to ride; a child prim reports its root), and zero in the air, on the ground and on anything that does not carry it. The presence (`ScenePresence.UpdateRide`, `ScenePresence.Ride.cs`) keeps the ride from that and from the **air grace**: an avatar that jumps from its ride keeps it for 1.5 s (`RideAlong.AirGrace`, on a clock the test drives: `ScenePresence.RideClock`) while it is over the ride's bounding box (x and y, in the root's frame) and has touched nothing else; landing on anything else, flying, sitting, being a bot, a deleted ride or a body that is not physical ends it at once.
+- **Where on it.** The offset is the avatar's position less the root's, turned by the inverse of the root's rotation, both read from the physics: a deck that turns or moves has the avatar at the same place on it.
+
+### Where a rider is put
+
+An arrival whose message names a ride (`ScenePresence.TryPlaceOnRide`) is put at **the root's pose now times the place**, as a provisional root (ADR 0045), when the link set is in the scene, is physical, and the place is within the link set's bounding box grown by `RideAlong.PlaceMargin` (2 m). Otherwise the ride is not there: the arrival is a walker's, at the position the message carried moved on by the time since, clamped inside, with the whole of its own velocity (stage C1). The gate checks the position the avatar is put at, not the one the message carried (`Scene.IncomingChildAgentDataUpdate2`: the parcel at that position, clamped into the region as stage C2 does, answers for it). The floor's share of the own velocity is not seeded: the ride gives its speed to the avatar each step, and the seed has it in already.
+
+The physics' ride rule takes hold at the first touch, so a rider is carried from its second move (measured: a rider put on a deck that moves at 8 m/s is 0.12 to 0.24 m behind its place on it, the move or two before the rule takes hold, and steady from then on); a priming call from the presence to the character would make it the first, and is brief 79d's to decide.
+
+### Outside 0 to 256
+
+A rider whose ride has taken it outside the region may be up to `RideAlong.Reach` (4 m) outside, on each axis, where `Scene.DecideOccupy` at its real position, on the copy of the neighbour's access data ([stage C3](#the-copy-moves-adr-0050-point-4-handoff-brief-63d-c-stage-c3)), allows it (`ScenePresence.MayStayOutside`: no copy, a copy of another side, a ban or a restriction over the parcel there, a position beyond the reach, a position that is not a number, a bot, an avatar that rides nothing: each refuses; the avatar's own facts are kept on the presence, since the question is asked every move). While it may, none of these brings it back:
+
+- **`BeginProvisionalRoot`** keeps a rider that is put outside where its ride puts it, and brings any other position in as before (beyond the reach it also ends the ride);
+- **`UpdateProvisional`** (the heartbeat's keep-inside of a provisional avatar), **`TakeProvisionalCharacter`** and **`MakeRootAgent`** (the viewer's arrival, with its emergency position `(128, 128, 128)` for a position that is not a place: a rider that may be where it is is a place);
+- **`ForceAgentPositionInRegion`**, which `SetAgentPositionInfo` calls, per axis.
+
+`ScenePresence.CheckForBorderCrossing` starts no crossing of its own for a rider that rides, is within the reach and is allowed, and **starts it, in that heartbeat,** when any of the three ends (`CrossingsStartedByPosition` counts them: the ride's crossing of stage C5 is not one). `RideAlongEnded` is true for a rider that is outside and was refused, until it is allowed, inside or riding something else; the per-move check (`_GetPosition`, with the parcel check of a position inside) and `SetAgentPositionInfo` ask at the real position, so a ban set over the neighbour's parcel ends the ride-along within the neighbour's next push (stage C3: one second, and a copy is up to 10 s old when a push is lost).
+
+### What each lookup of point 10 did before, and does now
+
+| Lookup | Before | Now |
+| --- | --- | --- |
+| The per-move parcel and ban check (`_GetPosition`) | A position outside has no parcel: no check | A rider outside asks `MayOccupy` at the real position (a ban ends the ride-along: `RideAlongEnded`) |
+| `SetAgentPositionInfo`, `ForceAgentPositionInRegion` | A position outside was set 2 m inside | A rider within the reach, allowed, is kept; beyond, or refused, as before |
+| Parcel properties and the ban line sent to the viewer (`LandManagementModule.RefreshParcelInfo`, `SendOutNearestBanLine`) | No parcel at a position outside: nothing sent, no entering-parcel event; the ban line looked at the cells 4 m about the position and found none from 256 on | The parcel at the edge of the region answers (a rider outside is in it, as far as the viewer is told); the ban line looks about the nearest point inside |
+| The coarse location (`LLClientView.CoarseCoordinate`) | `(byte)` of the metres: 258 wrapped to 2 | Clamped to 0 to 255 (not a number: 0) |
+| `llGetPos` in an attachment, `llDetectedPos`, `OBJECT_POS` | The true position (they read the avatar's `AbsolutePosition`) | Unchanged, now tested outside |
+| `llGround` | The edge cell's ground (`ValidLocation` clamps) | Unchanged, now tested |
+| `llGetParcelDetails` | A list of one `0` for any place outside | The parcel at the clamped edge cell for a place at any distance, as the Second Life wiki page for `llGetParcelDetails` says ("Both x and y components of pos are clamped to the range [0.0, 256.0], the z component is ignored"); always this region's parcel, never a neighbour's; not a number reads as 0 ([row 236](compatibility.md)) |
+| `llOverMyLand` of an avatar | Zero outside | The parcel at the edge, within 4 m ([row 236](compatibility.md)) |
+| The position stored at a logout (`Scene.RemoveClient`, `ScenePresence.LogoutPosition`) | Stored as it was | Clamped into the region |
+
+### Tests
+
+`AgentPutMessageRideTests` (the fields, the bytes, a 10.0.x reader), `JoltPrimTests.AvatarRide` (what is reported: a deck, the ground, the air, a child prim, a prim too small), `RiderSendsItsRideTests` (the message, the grace on a driven clock, each end), `RiderArrivesOnItsRideTests` (the pose, from the first moves, the box and its margin, no ride, not physical, the gate), `RiderOutsideTheRegionTests` (each clamp, within and beyond the reach, not a number, the border check, a bot), `RiderOutsideLookupsTests` and `LslRiderOutsideTests` (the table above, each with a banned rider where it is about entry). The crossing harness has no scenario for this stage: nothing here is a crossing; stage C5 measures the ride's.
+
+### Found in passing
+
+- A new avatar whose character is made with a clock that has run on (the test rig's clock continued from an earlier test) floated for 17 steps before gravity took hold in one test, which made its ride start late; the rig now starts each test from the same clocks. The cause in the character's timers was not traced; it is worth a look by whoever owns the character's model.
+
 ## A seat that holds an avatar crosses with it (ADR scripting/0008 point 9, handoff brief 123 item B7)
 
 An avatar that `llSitOnLink` seated is **marked** as seated by a script until it stands, and on a seat whose prim has `SIT_FLAG_ALLOW_UNSIT` clear the mark is what holds it against its own viewer's requests to leave ([lsl-coverage.md](lsl-coverage.md#brief-123-item-b7-sit-flags-and-scripted-sitting-batch-s2-3)). When the avatar crosses seated (a vehicle), the mark goes as **bit 2 (`SeatedByScript`, value 4) of the presence flags** of `AgentPutMessage` member 37, which already carries `DebugCrossings` (bit 0) and `LimitNeighbors` (bit 1). The region left sets it only for an avatar that has a seat in the message. The region entered keeps it aside while the update is read and applies it in the step that seats the arriving avatar again, so the seat there holds the avatar as the seat here did; a mark with no seat in the message is not taken. The flags of the prims travel with the object, in its server flags ([row 199](compatibility.md)).

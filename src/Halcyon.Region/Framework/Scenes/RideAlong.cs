@@ -14,6 +14,12 @@ namespace Halcyon.Region.Framework.Scenes
         /// </summary>
         public const float Reach = 4f;
 
+        /// <summary>How long a jump on deck keeps the ride: an avatar in the air that last stood on its ride still rides it for this long, while it is over the ride's bounding box and has touched nothing else (ADR 0050 point 2).</summary>
+        public static readonly TimeSpan AirGrace = TimeSpan.FromSeconds(1.5);
+
+        /// <summary>How far outside the ride's bounding box a place on it may be and still be a place on it, in metres (ADR 0050 point 6): a place further out is ignored and the avatar arrives as a walker.</summary>
+        public const float PlaceMargin = 2f;
+
         /// <summary>The side of a land cell, in metres: the grain parcels have.</summary>
         public const float CellSize = 4f;
 

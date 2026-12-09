@@ -349,6 +349,10 @@ namespace Halcyon.Framework
         public Vector3 OwnVelocity;
         /// <summary>The floor's share of <see cref="OwnVelocity"/>, world frame, horizontal: what a riding floor gave it, standing on it or taken into the air from it.</summary>
         public Vector3 FloorVelocity;
+        /// <summary>The link set the avatar stands on, by its id: the ride it crosses with (ADR 0050 points 2 and 6, handoff brief 63d-c stage C4). Zero when it rides nothing; a sender that does not know it (the previous minor) writes none.</summary>
+        public UUID StandingOnGroup;
+        /// <summary>The avatar's place in the frame of the root of <see cref="StandingOnGroup"/>, metres: where on the deck it stands. Meaningful only with a ride.</summary>
+        public Vector3 StandingOffset;
         public Vector3 Center;
         public Vector3 Size;
         public Vector3 AtAxis;

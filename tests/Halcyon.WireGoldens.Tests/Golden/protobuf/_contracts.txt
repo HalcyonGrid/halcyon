@@ -97,6 +97,8 @@ Halcyon.Framework.Communications.Messages.AgentPutMessage
   42 AuthorityChain UInt64
   43 SuspendedMilliseconds Single
   44 AnimationOverrides PackedAnimationOverride[]
+  45 StandingOnGroup Nullable`1
+  46 StandingOffset Nullable`1
   47 OwnVelocity Nullable`1
   48 FloorVelocity Nullable`1
 Halcyon.Framework.Communications.Messages.ControlsForwardMessage

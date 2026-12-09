@@ -494,7 +494,10 @@ namespace Halcyon.Region.CoreModules.World.Land
             if (presence == null)
                 return;
 
-            List<ILandObject> ParcelList = ParcelsNearPoint(presence.AbsolutePosition);
+            // A rider outside the region (ADR 0050 point 10) is next to the edge parcel: the cells around the nearest point of the region are looked at, so that a rider 4 m out still finds the parcel at the edge.
+            Vector3 where = presence.AbsolutePosition;
+            Util.ForceValidRegionXY(ref where);
+            List<ILandObject> ParcelList = ParcelsNearPoint(where);
             foreach (ILandObject parcel in ParcelList)
             {
                 if (parcel.DenyParcelAccess(avatar.AgentId, out reason))
@@ -568,6 +571,12 @@ namespace Halcyon.Region.CoreModules.World.Land
             {
                 Vector3 pos = avatar.AbsolutePosition;
                 ILandObject parcel = GetLandObject(pos.X, pos.Y);   // use the real values, ignore parcel not found
+                if (parcel == null && avatar.RidingGroupId != UUID.Zero && !Util.IsValidRegionXY(pos))
+                {
+                    // A rider that its ride has carried outside the region (ADR 0050 point 10) is in the parcel at the edge, as far as the viewer is told
+                    Util.ForceValidRegionXY(ref pos);
+                    parcel = GetLandObject(pos.X, pos.Y);
+                }
                 if (parcel != null)
                 {
                     SendOutNearestBanLine(remote_client);

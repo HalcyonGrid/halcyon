@@ -1308,6 +1308,7 @@ namespace Halcyon.Physics
             // moved things since the last move.
             _character.UpdateGroundVelocity();
             _rideBody = default(BodyID);
+            _ridePrim = null;
             _rideSpin = System.Numerics.Vector3.Zero;
             _rideVelocity = LibreMetaverse.Vector3.Zero;
             if (_character.GroundState == GroundState.OnGround)
@@ -1317,6 +1318,7 @@ namespace Halcyon.Physics
                     velocity += _character.GroundVelocity;
                     _rideVelocity = PhysUtil.JoltVectorToOmv(_character.GroundVelocity);
                     _rideBody = new BodyID(_character.GroundBodyId);
+                    _ridePrim = _scene.ActorForBody(_rideBody) as JoltPrim;
                     // what the floor's own spin adds at the avatar's feet to the body's linear velocity (the hit rule reads the body's velocity as it is during the step, not as the move left it)
                     _rideSpin = _character.GroundVelocity - _scene.World.Bodies.GetLinearVelocity(_rideBody);
                 }
@@ -2414,6 +2416,9 @@ namespace Halcyon.Physics
 
         private BodyID _rideBody;
 
+        /// <summary>The prim whose body the last move rode (the link set's root, whose body a child's shape is part of), or null. Read by <see cref="RideRootUuid"/> from other threads.</summary>
+        private volatile JoltPrim _ridePrim;
+
         /// <summary>The ground velocity the last move added to the avatar's own: what a jump or a step off a moving platform takes with it.</summary>
         private LibreMetaverse.Vector3 _rideVelocity;
         private System.Numerics.Vector3 _rideSpin;
@@ -2426,6 +2431,20 @@ namespace Halcyon.Physics
         public LibreMetaverse.Vector3 CrossingOwnVelocity
         {
             get { return _vGravity + _vForces - KeysWalkInTheAir() + FloorUnderFootVelocity; }
+        }
+
+        /// <summary>
+        /// What the avatar rides, for a crossing (ADR 0050 point 2): the id of the root of the link set whose physical prim carries it now, or <see cref="LibreMetaverse.UUID.Zero"/> when it rides nothing: in the air, on the
+        /// ground, or on something too light or too small for the ride rule (<see cref="CharacterRideOnBehavior"/>) to carry it. Report only: the rule is brief 79d's and is not changed here. A jump or a fall reports nothing at
+        /// once; the crossing's own grace for a short hop is not the character's.
+        /// </summary>
+        public LibreMetaverse.UUID RideRootUuid
+        {
+            get
+            {
+                JoltPrim prim = _ridePrim;
+                return prim != null && _collidingGround ? prim.Uuid : LibreMetaverse.UUID.Zero;
+            }
         }
 
         /// <summary>

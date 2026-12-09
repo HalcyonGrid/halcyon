@@ -205,7 +205,7 @@ namespace Halcyon.Framework.Communications.Messages
         /// <summary>
         /// Optional (ADR 0050 point 9, handoff brief 63d-c stage C1; AGENTS.md rule 5: an optional field, added at the end): the avatar's own velocity in the world frame, everything its controls do not give it (a push, a fall, a jump's rise,
         /// a carried run, the speed of the floor it rides). Not written when zero: a zero and an absent field mean the same, and a message without it is the bytes of 10.0.x. A region of the previous minor ignores it (the avatar's own velocity ends
-        /// at the line, as it did). Fields 45 and 46 are kept for the ride the avatar stands on and its place on it (a later stage).
+        /// at the line, as it did). Fields 45 and 46 are the ride the avatar stands on and its place on it.
         /// </summary>
         [ProtoMember(47)]
         public Vector3? OwnVelocity;
@@ -213,6 +213,17 @@ namespace Halcyon.Framework.Communications.Messages
         /// <summary>Optional, with <see cref="OwnVelocity"/>: the share of it that a riding floor gave, world frame, horizontal (on the floor, or taken from it into the air). Not written when zero.</summary>
         [ProtoMember(48)]
         public Vector3? FloorVelocity;
+
+        /// <summary>
+        /// Optional (ADR 0050 points 2 and 6, handoff brief 63d-c stage C4): the link set the avatar stands on, by the id of its root, the ride it crosses with. Not written when the avatar rides nothing: an absent field and a zero
+        /// mean the same, and a message without it is the bytes of 10.0.x. A region of the previous minor ignores it (the avatar arrives as a walker there).
+        /// </summary>
+        [ProtoMember(45)]
+        public Guid? StandingOnGroup;
+
+        /// <summary>Optional, with <see cref="StandingOnGroup"/>: where on the ride the avatar stands, in the frame of the ride's root, metres. Written with a ride and only with one (the centre of the root is a real offset, so a zero is written).</summary>
+        [ProtoMember(46)]
+        public Vector3? StandingOffset;
 
         static AgentPutMessage()
         {
@@ -268,7 +279,9 @@ namespace Halcyon.Framework.Communications.Messages
                 SuspendedMilliseconds = data.SuspendedMilliseconds,
                 AnimationOverrides = PackedAnimationOverride.FromEntries(data.AnimationOverrides),
                 OwnVelocity = data.OwnVelocity == Vector3.Zero ? (Vector3?)null : data.OwnVelocity,
-                FloorVelocity = data.FloorVelocity == Vector3.Zero ? (Vector3?)null : data.FloorVelocity
+                FloorVelocity = data.FloorVelocity == Vector3.Zero ? (Vector3?)null : data.FloorVelocity,
+                StandingOnGroup = data.StandingOnGroup == UUID.Zero ? (Guid?)null : data.StandingOnGroup.Guid,
+                StandingOffset = data.StandingOnGroup == UUID.Zero ? (Vector3?)null : data.StandingOffset
             };
 
             return message;
@@ -338,7 +351,9 @@ namespace Halcyon.Framework.Communications.Messages
                 SuspendedMilliseconds = this.SuspendedMilliseconds,
                 AnimationOverrides = PackedAnimationOverride.ToEntries(this.AnimationOverrides),
                 OwnVelocity = this.OwnVelocity ?? Vector3.Zero,
-                FloorVelocity = this.FloorVelocity ?? Vector3.Zero
+                FloorVelocity = this.FloorVelocity ?? Vector3.Zero,
+                StandingOnGroup = this.StandingOnGroup.HasValue ? new UUID(this.StandingOnGroup.Value) : UUID.Zero,
+                StandingOffset = this.StandingOnGroup.HasValue ? this.StandingOffset ?? Vector3.Zero : Vector3.Zero
             };
 
             return agentData;

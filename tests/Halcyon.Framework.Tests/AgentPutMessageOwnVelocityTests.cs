@@ -102,11 +102,11 @@ namespace Halcyon.Framework.Tests
         }
 
         [Test]
-        public void FieldsFortyFiveAndFortySixAreNotTakenByThisStage()
+        public void AnAvatarThatRidesNothingWritesNeitherOfTheRideFields()
         {
             byte[] bytes = Write(AgentPutMessage.FromAgentData(Agent(new Vector3(1f, 2f, 3f), new Vector3(4f, 5f, 6f))));
 
-            // the ride's id and the place on it are written by a later stage: neither number is in this stage's message
+            // the ride's id and the place on it are written only for an avatar that rides (AgentPutMessageRideTests): the bytes of a message without them are those of 10.0.x
             Assert.That(ContainsTag(bytes, 45), Is.False);
             Assert.That(ContainsTag(bytes, 46), Is.False);
         }

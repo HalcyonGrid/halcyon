@@ -8189,6 +8189,23 @@ namespace Halcyon.Scripting
             return new LSL_List(ret);
         }
 
+        /// <summary>
+        /// The parcel at a place, and for a place just outside the region (within <see cref="RideAlong.Reach"/> of it, where a rider that its ride carried over the line can be: ADR 0050 point 10) the parcel at the
+        /// edge, as <c>llGround</c> answers with the edge cell. Further out, or not a number, there is no parcel, as ever.
+        /// </summary>
+        private ILandObject ParcelAtOrAtTheEdge(float x, float y)
+        {
+            ILandObject parcel = World.LandChannel.GetLandObject(x, y);
+            if (parcel != null || float.IsNaN(x) || float.IsNaN(y))
+                return parcel;
+            float low = -RideAlong.Reach, high = (float)Constants.RegionSize + RideAlong.Reach;
+            if (x < low || x >= high || y < low || y >= high)
+                return null;
+            Vector3 edge = new Vector3(x, y, 0f);
+            Util.ForceValidRegionXY(ref edge);
+            return World.LandChannel.GetLandObject(edge.X, edge.Y);
+        }
+
         public int llOverMyLand(string id)
         {
             ILandObject parcel = null;
@@ -8200,7 +8217,7 @@ namespace Halcyon.Scripting
                 if (presence != null) // object is an avatar
                 {
                     pos = presence.AbsolutePosition;
-                    parcel = World.LandChannel.GetLandObject(pos.X, pos.Y);
+                    parcel = ParcelAtOrAtTheEdge(pos.X, pos.Y);
                 }
                 else // object is not an avatar
                 {
@@ -14984,7 +15001,14 @@ namespace Halcyon.Scripting
 
         public LSL_List llGetParcelDetails(LSL_Vector pos, LSL_List args)
         {
-            ILandObject parcel = World.LandChannel.GetLandObject((float)pos.X, (float)pos.Y);
+            // The Second Life wiki (llGetParcelDetails): "Both x and y components of pos are clamped to the range [0.0, 256.0], the z component is ignored." So at any distance this region's edge parcel answers, never a
+            // neighbour's. A coordinate that is not a number reads as 0.
+            float x = (float)pos.X, y = (float)pos.Y;
+            if (float.IsNaN(x)) x = 0f;
+            if (float.IsNaN(y)) y = 0f;
+            Vector3 clamped = new Vector3(x, y, 0f);
+            Util.ForceValidRegionXY(ref clamped);
+            ILandObject parcel = World.LandChannel.GetLandObject(clamped.X, clamped.Y);
             LandData land = parcel == null ? null : parcel.landData;
             if (land == null)
             {

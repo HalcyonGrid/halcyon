@@ -1269,9 +1269,13 @@ namespace Halcyon.Testing
             
         }
 
+        /// <summary>The parcel properties the viewer was sent: the request result (a parcel's entry refusal for a ban line, 0 for the parcel the avatar is on) and the parcel.</summary>
+        public readonly List<(int RequestResult, LandData Parcel)> LandPropertiesSent = new List<(int, LandData)>();
+
         public void SendLandProperties(int sequence_id, bool snap_selection, int request_result, LandData landData, float simObjectBonusFactor, int parcelObjectCapacity, int simObjectCapacity, uint regionFlags)
         {
-            
+            lock (LandPropertiesSent)
+                LandPropertiesSent.Add((request_result, landData));
         }
 
         /// <summary>What the viewer was sent of a parcel's pass and ban lists: the kind (1 pass, 2 ban) and the entries, one call each.</summary>

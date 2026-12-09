@@ -54,6 +54,12 @@ namespace Halcyon.Region.Tests
             return controller;
         }
 
+        /// <summary>The scene's transit controller, made if the scene has none: what a crossing started by an avatar's own position asks for.</summary>
+        public static void EnsureTransitController(Scene scene)
+        {
+            Controller(scene);
+        }
+
         /// <summary>Marks the avatar as being in transit to another region, as the transit controller does while a crossing is sent (nothing is sent).</summary>
         public static void PutInTransit(Scene scene, UUID agent)
         {

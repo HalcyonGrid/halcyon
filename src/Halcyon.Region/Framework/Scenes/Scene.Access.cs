@@ -225,6 +225,19 @@ namespace Halcyon.Region.Framework.Scenes
         /// </summary>
         public AccessDecision DecideOccupy(UUID avatarId, Vector3d globalPosition, bool entering = false)
         {
+            return DecideOccupy(avatarId, null, globalPosition, entering);
+        }
+
+        /// <summary>
+        /// <see cref="DecideOccupy(UUID, Vector3d, bool)"/> for an asker that keeps the avatar's facts (a rider's presence, which asks on every move: <see cref="AccessAvatarFor"/> makes closures each time it is called).
+        /// </summary>
+        public AccessDecision DecideOccupy(AccessAvatar avatar, Vector3d globalPosition, bool entering = false)
+        {
+            return DecideOccupy(avatar.Id, avatar, globalPosition, entering);
+        }
+
+        private AccessDecision DecideOccupy(UUID avatarId, AccessAvatar known, Vector3d globalPosition, bool entering)
+        {
             double size = Constants.RegionSize;
             if (!IsUsableCoordinate(globalPosition.X) || !IsUsableCoordinate(globalPosition.Y) || double.IsNaN(globalPosition.Z) || double.IsInfinity(globalPosition.Z))
                 return AccessDecision.NoRegion;
@@ -243,7 +256,7 @@ namespace Halcyon.Region.Framework.Scenes
             if (!m_accessCopies.TryGet(handle, out AccessSnapshot copy) || copy.RegionHandle != handle || copy.FacingX != -dx || copy.FacingY != -dy)
                 return AccessDecision.NoCopy;
 
-            return AccessRules.Evaluate(copy, AccessAvatarFor(avatarId), localX, localY, z, DateTime.UtcNow);
+            return AccessRules.Evaluate(copy, known ?? AccessAvatarFor(avatarId), localX, localY, z, DateTime.UtcNow);
         }
 
         private static bool IsUsableCoordinate(double value)

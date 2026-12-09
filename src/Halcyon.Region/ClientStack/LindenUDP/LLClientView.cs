@@ -3271,6 +3271,17 @@ namespace Halcyon.Region.ClientStack.LindenUDP
             }
         }
 
+        /// <summary>
+        /// The byte of a coarse location's X or Y: the whole metres, kept in 0 to 255. A rider that its ride has carried outside the region (ADR 0050 point 10) is at the nearest edge of the map, not at the far side of it
+        /// (a cast of 258 wraps to 2); a number that is not one is at 0.
+        /// </summary>
+        public static byte CoarseCoordinate(float metres)
+        {
+            if (!(metres > 0f))
+                return 0;
+            return metres >= 255f ? (byte)255 : (byte)metres;
+        }
+
         public void SendCoarseLocationUpdate(List<UUID> users, List<Vector3> CoarseLocations)
         {
             if (!IsActive) return; // We don't need to update inactive clients.
@@ -3288,8 +3299,8 @@ namespace Halcyon.Region.ClientStack.LindenUDP
             {
                 CoarseLocationUpdatePacket.LocationBlock lb =
                     new CoarseLocationUpdatePacket.LocationBlock();
-                lb.X = (byte)CoarseLocations[i].X;
-                lb.Y = (byte)CoarseLocations[i].Y;
+                lb.X = CoarseCoordinate(CoarseLocations[i].X);
+                lb.Y = CoarseCoordinate(CoarseLocations[i].Y);
 
                 lb.Z = CoarseLocations[i].Z > 1024 ? (byte)0 : (byte)(CoarseLocations[i].Z * 0.25);
                 loc.Location[i] = lb;

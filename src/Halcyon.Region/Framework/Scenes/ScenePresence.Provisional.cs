@@ -81,19 +81,43 @@ namespace Halcyon.Region.Framework.Scenes
             if (!m_isChildAgent || IsBot || m_requestedSitTargetID != 0 || m_scene.PhysicsScene == null)
                 return false;
 
+            // An arrival that names a ride that is here is put on it (ADR 0050 point 6): at the ride's pose now times the place it stood at, and not moved on by the time since (the ride is where it is). A ride that is not here,
+            // not physical, or a place that is not on it makes the arrival a walker's.
+            UUID rideGroup = m_arrivalRide;
+            m_arrivalRide = UUID.Zero;
+            Vector3 placed = Vector3.Zero;
+            bool onRide = rideGroup != UUID.Zero && TryPlaceOnRide(m_scene, rideGroup, m_arrivalPlace, out placed, out UUID _);
+            EndRide();   // the ride of an earlier arrival is not this one's
+            if (onRide)
+                StartRiding(rideGroup);
+
             Vector3 pos;
             float suspended, sinceReceipt;
             lock (m_posInfo)
             {
                 if (m_posInfo.Parent != null)
+                {
+                    EndRide();
                     return false;
+                }
 
                 ulong now = CrossingClock();
                 sinceReceipt = _childAgentUpdateTime != 0 && now > _childAgentUpdateTime ? (float)(now - _childAgentUpdateTime) : 0f;
                 suspended = m_crossingSuspendedMilliseconds;
-                pos = CrossingMotion.MovedOn(m_posInfo.Position, m_velocity, suspended, sinceReceipt);
-                Util.ForceValidRegionXYZ(ref pos);   // kept inside the region: it starts no second crossing
-                pos = LiftedAboveTerrain(pos);       // and not under the ground, as the root's arrival is not
+                if (onRide)
+                {
+                    pos = placed;
+                    bool outside = !Util.IsValidRegionXY(pos);
+                    KeepInside(ref pos);   // up to the reach outside, where the neighbour's copy allows, a rider is kept where its ride took it; any other position is brought in, and no longer rides
+                    if (outside && Util.IsValidRegionXY(pos))
+                        EndRide();
+                }
+                else
+                {
+                    pos = CrossingMotion.MovedOn(m_posInfo.Position, m_velocity, suspended, sinceReceipt);
+                    Util.ForceValidRegionXYZ(ref pos);   // kept inside the region: it starts no second crossing
+                    pos = LiftedAboveTerrain(pos);       // and not under the ground, as the root's arrival is not
+                }
                 m_posInfo.SetPosition(pos.X, pos.Y, pos.Z);
                 _childAgentUpdateTime = 0;
                 m_crossingSuspendedMilliseconds = 0f;
@@ -408,10 +432,12 @@ namespace Halcyon.Region.Framework.Scenes
             // At a border with a region beyond it, and the crossing committed, the avatar crosses on alone as a held avatar (ADR 0048 point 12); it is kept inside until that region has taken it.
             ConsiderPassingOnFoot(pa);
 
+            UpdateRide();
+
             Vector3 pos = pa.Position;
-            if (!Util.IsValidRegionXY(pos))
+            if (!Util.IsValidRegionXY(pos) && !MayStayOutside(pos))
             {
-                // the character is kept inside the region until it is a root, which crosses by the rule of any root
+                // the character is kept inside the region until it is a root, which crosses by the rule of any root (a rider within the reach, that the neighbour's copy lets be there, is kept where its ride took it: ADR 0050 point 5)
                 Util.ForceValidRegionXY(ref pos);
                 pa.Position = pos;
                 pa.ClearCarriedVelocity();
@@ -450,9 +476,8 @@ namespace Halcyon.Region.Framework.Scenes
             }
 
             pos = pa.Position;
-            if (!Util.IsValidRegionXYZ(pos))
+            if (KeepInside(ref pos))
             {
-                Util.ForceValidRegionXYZ(ref pos);
                 pa.Position = pos;
                 pa.ClearCarriedVelocity();
             }

@@ -630,6 +630,27 @@ namespace Halcyon.Region.Framework.Scenes
 
         public void ForceAgentPositionInRegion()
         {
+            ForceAgentPositionInRegion(RiderMayBeAt(AbsolutePositionOfThePosInfo()));
+        }
+
+        /// <summary>The position as the presence has stored it, read once under the lock: what a rider is asked about before the lock is held for a correction.</summary>
+        private Vector3 AbsolutePositionOfThePosInfo()
+        {
+            lock (m_posInfo)
+                return m_posInfo.Position;
+        }
+
+        /// <summary>
+        /// Whether the avatar is a rider that may be at this position outside the region (ADR 0050 points 5 and 10): the question is asked outside the lock that the correction runs under (the neighbour's copy and the
+        /// avatar's facts are read for it, which may reach a service), and only for a position that is outside.
+        /// </summary>
+        private bool RiderMayBeAt(Vector3 position)
+        {
+            return m_ride != null && !Util.IsValidRegionXY(position) && MayStayOutside(position);
+        }
+
+        private void ForceAgentPositionInRegion(bool riderMayStayOutside)
+        {
             const float BORDER_DISTANCE = 2.0f;
             Vector3 previous;
             Vector3 pos;
@@ -643,6 +664,10 @@ namespace Halcyon.Region.Framework.Scenes
 
                 pos = m_posInfo.Position;
                 previous = pos;
+
+                // A rider that the neighbour's copy lets be where its ride took it, up to the reach, is not brought back (the reach is checked here too: the position may have moved since it was asked about)
+                if (riderMayStayOutside && WithinReach(pos))
+                    return;
 
                 // Bring it nearby on a correction, but not 
                 if (pos.X < Constants.OUTSIDE_REGION_NEGATIVE_EDGE)
@@ -666,6 +691,9 @@ namespace Halcyon.Region.Framework.Scenes
         {
             Vector3 pos;
             Vector3 oldVelocity;
+
+            // A rider's position outside the region is asked of the neighbour's copy at the real position (ADR 0050 point 10), before the lock is taken.
+            bool riderMayStayOutside = parent == null && RiderMayBeAt(agentPos);
 
             lock (m_posInfo)
             {
@@ -694,7 +722,7 @@ namespace Halcyon.Region.Framework.Scenes
                 m_posInfo.Set(agentPos, parent, parentPos);
                 oldVelocity = m_velocity;
                 m_velocity = velocity;
-                ForceAgentPositionInRegion();
+                ForceAgentPositionInRegion(riderMayStayOutside);
                 pos = m_posInfo.Position;
             }
 
@@ -759,6 +787,8 @@ namespace Halcyon.Region.Framework.Scenes
                 if (checkParcelChange && mayHaveChangedParcels)    // needs re-check
                 {
                     ILandObject parcel = Scene.LandChannel.GetLandObject(ppos.X, ppos.Y);
+                    if (parcel == null && m_ride != null && parent == null && !Util.IsValidRegionXY(ppos))
+                        MayStayOutside(ppos);   // a rider outside: no parcel of this region is there, and the neighbour's copy is asked at the real position (a ban over its parcel ends the ride-along: RideAlongEnded)
                     if (parcel != null)
                     {
                         ParcelPropertiesStatus reason;
@@ -1342,7 +1372,7 @@ namespace Halcyon.Region.Framework.Scenes
                     Util.ForceValidRegionXYZ(ref pos);  // don't let interpolation initiate a second crossing
                 }
 
-                if (!Util.IsValidRegionXYZ(pos))
+                if (!IsPlaceableAt(pos))   // a rider kept outside by its ride, within the reach, is where its ride took it (ADR 0050 point 5)
                 {
                     Vector3 emergencyPos = new Vector3(128, 128, 128);
 
@@ -4967,6 +4997,12 @@ namespace Halcyon.Region.Framework.Scenes
             ulong neighborHandle = 0;
             SimpleRegionInfo neighborInfo = null;
 
+            // A rider that its ride carries over the line, within the reach and where the neighbour's copy lets it be, starts no crossing of its own: the ride's crossing takes it (ADR 0050 points 5 and 8). Any of the
+            // three ending (the ride, the reach, the permission) starts it, in this heartbeat, as for any avatar: the region entered answers it as a walker.
+            UpdateRide();
+            if (m_ride != null && !Util.IsValidRegionXY(pos2) && MayStayOutside(pos2) && MayStayOutside(pos))
+                return;
+
             // Checks if where it's headed exists a region
             neighbor = FindNeighbourAcrossBorder(pos2, ref fix, ref neighborHandle, ref neighborInfo);
 
@@ -4991,6 +5027,7 @@ namespace Halcyon.Region.Framework.Scenes
                     pos2 = pos2.WithX(pos2.X + fix[0]);
                     pos2 = pos2.WithY(pos2.Y + fix[1]);
 
+                    Interlocked.Increment(ref m_crossingsStartedByPosition);
                     CrossToNewRegion(neighborHandle, neighborInfo, pos2);
                 }
             }
@@ -5365,6 +5402,7 @@ namespace Halcyon.Region.Framework.Scenes
                 {
                     cAgent.OwnVelocity = pa.CrossingOwnVelocity;
                     cAgent.FloorVelocity = pa.CrossingFloorVelocity;
+                    FillRide(cAgent);   // the link set it stands on and where on it (ADR 0050 point 2): nothing when it rides nothing
                 }
             }
 
@@ -5433,6 +5471,7 @@ namespace Halcyon.Region.Framework.Scenes
                 // Now handle position info first, and other quick fields inside the lock
                 if (satOnPart != null)
                 {
+                    m_arrivalRide = UUID.Zero;   // a seated avatar rides what it sits on: seated riders keep today's rules
                     m_requestedSitTargetID = satOnPart.LocalId;
                     m_requestedSitTargetUUID = cAgent.SatOnPrim;
                     m_requestedSitTargetOffset = cAgent.SatOnPrimOffset;
@@ -5452,6 +5491,8 @@ namespace Halcyon.Region.Framework.Scenes
                     m_requestedSitTargetUUID = UUID.Zero;
                     m_arrivingSeatedByScript = false;
                     m_posInfo.Set(cAgent.Position, null, Vector3.Zero);
+                    m_arrivalRide = cAgent.StandingOnGroup;   // put on at the provisional root (BeginProvisionalRoot), if it is there
+                    m_arrivalPlace = cAgent.StandingOffset;
                 }
 
                 // Velocity = Vector3.Zero;
@@ -5666,6 +5707,14 @@ namespace Halcyon.Region.Framework.Scenes
             }
 
             command = whole - own;
+
+            if (m_ride != null)
+            {
+                // An avatar put on its ride (ADR 0050 point 6): the deck gives its speed each step, and the own velocity the sender reported has that speed in it (the floor's share); seeded as it is the floor would be counted twice.
+                // What is left is the avatar's own on the deck, and nothing is taken from a floor.
+                own = own - floor.WithZ(0f);
+                floor = Vector3.Zero;
+            }
 
             // What is left of a component that is the controls' is what the controls gave; a few centimetres a second is the reported velocity's own noise (the character does not report less than 0.05 m/s of shortfall).
             const float Noise = 0.05f;
