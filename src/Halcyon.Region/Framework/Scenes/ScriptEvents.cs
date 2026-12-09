@@ -64,11 +64,14 @@ namespace Halcyon.Region.Framework.Scenes
         object_rez =            1 << 22,
         remote_data =           1 << 23,
         changed =               1 << 24,
+        // Bits 25 to 27 were free. bot_update and transaction_result were written as 1 << 32 and 1 << 33, which an int shift
+        // masks to 1 << 0 and 1 << 1: they were attach and state_exit. The mask is held in memory only (SceneObjectPart.m_scriptEvents),
+        // so no stored or wire form carries these numbers.
+        bot_update =            1 << 25,
+        transaction_result =    1 << 26,
         run_time_permissions =  1 << 28,
         touch_end =             1 << 29,
         state_entry =           1 << 30,
         at_rot_target =         1 << 31,
-        bot_update =            1 << 32,
-        transaction_result =    1 << 33,
     }
 }

@@ -71,7 +71,8 @@ DROP TABLE IF EXISTS `landaccesslist`;
 CREATE TABLE `landaccesslist` (
   `LandUUID` varchar(255) DEFAULT NULL,
   `AccessUUID` varchar(255) DEFAULT NULL,
-  `Flags` int(11) DEFAULT NULL
+  `Flags` int(11) DEFAULT NULL,
+  `Expires` bigint(20) DEFAULT NULL
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8;
 /*!40101 SET character_set_client = @saved_cs_client */;
 
@@ -449,6 +450,7 @@ INSERT IGNORE INTO `schema_version` (`series`, `version`, `name`, `applied`) VAL
 INSERT IGNORE INTO `schema_version` (`series`, `version`, `name`, `applied`) VALUES ('rdb', 4, 'terrain-pbr-materials', UTC_TIMESTAMP());
 INSERT IGNORE INTO `schema_version` (`series`, `version`, `name`, `applied`) VALUES ('rdb', 5, 'primitem-acquired', UTC_TIMESTAMP());
 INSERT IGNORE INTO `schema_version` (`series`, `version`, `name`, `applied`) VALUES ('rdb', 6, 'parcel-privacy', UTC_TIMESTAMP());
+INSERT IGNORE INTO `schema_version` (`series`, `version`, `name`, `applied`) VALUES ('rdb', 7, 'landaccesslist-expires', UTC_TIMESTAMP());
 
 /*!40103 SET TIME_ZONE=@OLD_TIME_ZONE */;
 

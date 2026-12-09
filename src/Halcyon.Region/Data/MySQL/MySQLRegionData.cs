@@ -1203,13 +1203,18 @@ namespace Halcyon.Data.MySQL
                     ExecuteNonQuery(cmd);
 
                     cmd.Parameters.Clear();
+                    // Expires (region upgrade 7) is the time the entry stops counting, in seconds since 1970 UTC; NULL is for good. A region of 10.0.x names the three old columns and leaves it NULL (ADR 0047).
                     cmd.CommandText = "insert into landaccesslist (LandUUID, " +
-                            "AccessUUID, Flags) values (?LandUUID, ?AccessUUID, " +
-                            "?Flags)";
+                            "AccessUUID, Flags, Expires) values (?LandUUID, ?AccessUUID, " +
+                            "?Flags, ?Expires)";
 
+                    DateTime now = DateTime.UtcNow;
                     foreach (ParcelAccessEntry entry in
                             parcel.landData.ParcelAccessList)
                     {
+                        if (LandData.IsExpired(entry, now))
+                            continue;   // it stopped counting: it is not kept
+
                         FillLandAccessCommand(cmd, entry, parcel.landData.GlobalID);
                         ExecuteNonQuery(cmd);
                         cmd.Parameters.Clear();
@@ -1714,9 +1719,12 @@ namespace Halcyon.Data.MySQL
                         {
                             try
                             {
+                                DateTime now = DateTime.UtcNow;
                                 while (reader.Read())
                                 {
-                                    land.ParcelAccessList.Add(BuildLandAccessData(reader));
+                                    ParcelAccessEntry entry = BuildLandAccessData(reader);
+                                    if (!LandData.IsExpired(entry, now))
+                                        land.ParcelAccessList.Add(entry);   // one that ran out while the region was down is not loaded, and the next write of the parcel leaves it out
                                 }
                             }
                             finally
@@ -2105,12 +2113,16 @@ namespace Halcyon.Data.MySQL
         /// </summary>
         /// <param name="row"></param>
         /// <returns></returns>
-        private static ParcelAccessEntry BuildLandAccessData(IDataReader row)
+        internal static ParcelAccessEntry BuildLandAccessData(IDataReader row)
         {
             ParcelAccessEntry entry = new ParcelAccessEntry();
             entry.AgentID = new UUID(Convert.ToString(row["AccessUUID"]));
             entry.Flags = (AccessList) Convert.ToInt32(row["Flags"]);
-            entry.Time = new DateTime();
+            // NULL (an entry stored before 10.1, or by a region of 10.0.x, or one that never expires) is no time: for good.
+            object expires = row["Expires"];
+            entry.Time = expires is DBNull || expires == null
+                ? new DateTime()
+                : DateTime.UnixEpoch.AddSeconds(Convert.ToInt64(expires));
             return entry;
         }
 
@@ -2236,11 +2248,14 @@ namespace Halcyon.Data.MySQL
         /// <param name="row"></param>
         /// <param name="entry"></param>
         /// <param name="parcelID"></param>
-        private static void FillLandAccessCommand(MySqlCommand cmd, ParcelAccessEntry entry, UUID parcelID)
+        internal static void FillLandAccessCommand(MySqlCommand cmd, ParcelAccessEntry entry, UUID parcelID)
         {
             cmd.Parameters.AddValue("LandUUID", parcelID.ToString());
             cmd.Parameters.AddValue("AccessUUID", entry.AgentID.ToString());
             cmd.Parameters.AddValue("Flags", entry.Flags);
+            cmd.Parameters.AddValue("Expires", entry.Time.Ticks == 0
+                ? null
+                : (object)(long)(LandData.AccessExpiryUtc(entry) - DateTime.UnixEpoch).TotalSeconds);
         }
 
         /// <summary>

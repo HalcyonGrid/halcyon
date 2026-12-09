@@ -1338,6 +1338,47 @@ The HUD script is the script above with this handler added, worn on a HUD point 
 - [ ] **A teleport forwards nothing.** Teleport from Region A to Region B while holding a key, with the HUD worn. *Good:* the HUD says one line in Region B with the state at that moment (the first state of a region always counts as a change) and then only changes; no line comes twice. **The first line can take seconds** (the viewer's next resend), and that is not a failure. **Record** the time it took and a burst.
 - [ ] **Turned back at the border.** Run at the border with the HUD worn and press the opposite key several times at the line. *Good:* the avatar goes back and forth without freezing and the HUD says each change once; after the last turn it says the state the keys are in. **Record** a HUD that goes quiet.
 
+### Brief 123 item L1: scripted pass and ban lists (10.1)
+
+Automated: `LslLandListsTests` (the six functions, `hours`, a repeat call, the group power each list asks, the land update, a viewer's edit), `ParcelAccessListTests`, `ParcelAccessListGuardTests` and `LandAccessListStoreTests` (MySQL). What no test can see is what the viewer's About Land shows for a timed entry: the region sends the moment the entry expires in seconds since 1970, the wiki does not say what the field holds; the reading (read from the viewer's source: the list shows the field minus the viewer's clock, and the ban-duration dialog sends an absolute time) is checked by the steps below.
+
+Run **region upgrade 7** first (`hc-database --upgrade --type rdb`). As Test User, on a parcel you own, make a cube, name it **Lister**, put this script in it and say `/5 ban` and `/5 pass` as the owner, with Test Friend (a second account) in the region:
+
+```lsl
+default
+{
+    state_entry()
+    {
+        llListen(5, "", llGetOwner(), "");
+        llOwnerSay("say /5 ban, /5 pass, /5 clear");
+    }
+
+    listen(integer channel, string name, key id, string message)
+    {
+        list names = llParseString2List(llGetSubString(message, 4, -1), [" "], []);
+        if (llGetSubString(message, 0, 2) == "ban")
+            llAddToLandBanList(llList2Key(names, 0), 0.05);   // three minutes
+        else if (llGetSubString(message, 0, 3) == "pass")
+            llAddToLandPassList(llList2Key(names, 0), 0.05);
+        else if (message == "clear")
+        {
+            llResetLandBanList();
+            llResetLandPassList();
+        }
+    }
+}
+```
+
+Say `/5 ban <Test Friend's key>` (the key is in the viewer's Develop menu or a profile's copy-key). To use a different time, change `0.05`; 0 is for good.
+
+- [ ] **A scripted ban, with a time.** Say the ban for Test Friend, then open About Land > Access on the parcel. *Good:* Test Friend is in the **banned** list with the time left shown beside the name ("(2 minutes remaining)" or similar, counting down when the list is opened again); Test Friend, standing outside, cannot walk onto the parcel (the red ban line) and a teleport onto it is refused. *Bad:* the name is listed with a very large number of years, or with no time at all (the field is read differently by the viewer: report what it shows), or Test Friend walks in.
+- [ ] **The ban runs out.** Wait the time out (three minutes) and open the banned list again. *Good:* the entry is gone, and Test Friend can walk onto the parcel without a relog.
+- [ ] **A scripted pass, with a time.** In About Land > Access set the parcel to "Only Allow Residents and Groups" (no one on the list), say the pass for Test Friend, and reopen the **allowed** list. *Good:* Test Friend is listed with the time left and can walk on; after the time passes the entry is gone and Test Friend is turned back at the boundary.
+- [ ] **The viewer's own edit keeps the time.** Say the ban again, open the banned list and add another resident by hand, then press OK. *Good:* the scripted entry still shows its time left (it did not become permanent).
+- [ ] **A timed ban set in the viewer's own dialog.** In About Land > Access, press the add button under the banned list, choose a resident, and in the ban-duration dialog choose a short time (for instance 0.1 hours, or the smallest the dialog offers), then OK. *Good:* the resident is listed with the remaining time ("6 minutes remaining" or similar, counting down when the list is reopened), cannot walk onto the parcel, and after the time the entry is gone and the resident can enter without a relog. Choosing no limit gives an entry with no time. *Bad:* the entry shows no time and stays after the time passes (the update's time is ignored), or it is listed already expired.
+- [ ] **For good, and the reset.** Change the script to `0`, ban Test Friend, say `/5 clear`. *Good:* the list is empty and Test Friend can enter; nothing is reported as a script error.
+- [ ] **A restart keeps the time.** Ban Test Friend for an hour (`1.0`), restart the region (or take it offline and online), open the banned list. *Good:* the entry is still there with about the same time left.
+
 ### Brief 31: TLS in front of the grid (ADR 0030)
 
 Automated: `TlsViewerTests` (the pinned Caddy in `tls internal` mode in the layout of ADR 0030 decision 9, two host names and a route per region process; a headless viewer logs in over

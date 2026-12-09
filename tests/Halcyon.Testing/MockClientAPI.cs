@@ -1274,9 +1274,12 @@ namespace Halcyon.Testing
             
         }
 
-        public void SendLandAccessListData(List<LibreMetaverse.UUID> avatars, uint accessFlag, int localLandID)
+        /// <summary>What the viewer was sent of a parcel's pass and ban lists: the kind (1 pass, 2 ban) and the entries, one call each.</summary>
+        public readonly List<KeyValuePair<uint, List<LibreMetaverse.ParcelAccessEntry>>> SentLandAccessLists = new List<KeyValuePair<uint, List<LibreMetaverse.ParcelAccessEntry>>>();
+
+        public void SendLandAccessListData(List<LibreMetaverse.ParcelAccessEntry> entries, uint accessFlag, int localLandID)
         {
-            
+            SentLandAccessLists.Add(new KeyValuePair<uint, List<LibreMetaverse.ParcelAccessEntry>>(accessFlag, new List<LibreMetaverse.ParcelAccessEntry>(entries)));
         }
 
         public void SendForceClientSelectObjects(List<uint> objectIDs)

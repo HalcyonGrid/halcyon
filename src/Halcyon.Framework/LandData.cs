@@ -598,6 +598,188 @@ namespace Halcyon.Framework
             }
         }
 
+        #region The pass list and the ban list (handoff brief 123 item L1)
+
+        // ParcelAccessEntry (LibreMetaverse) is a struct with no Equals of its own, so List.Contains, Remove and IndexOf compare the agent, the time and the kind together: a probe with the default time never
+        // finds an entry that has a time. An entry is found by its agent and its kind, here and only here (ParcelAccessListGuardTests holds the source to it), and its time says only when it stops counting.
+        // The time is the moment the entry expires, UTC, or the default (no time) for an entry that does not: what a viewer sets, and what a script sets with hours of zero. The mutators change this object in place:
+        // a parcel's list is changed through LandObject.ChangeAccessList, on a copy handed to the land channel's update, so that it is stored, sent and pushed as a viewer's edit is.
+
+        /// <summary>The most hours a pass is given for: the wiki, llAddToLandPassList, "Any value greater than 144 will be silently reduced to 144".</summary>
+        public const float MaxPassHours = 144f;
+
+        /// <summary>
+        /// The most hours a ban is given for, 8760 (a year). The wiki (llAddToLandBanList) names no limit: this is a decision of brief 123 item L1. A script's hours above it, and a viewer's time further off than it, are held to it
+        /// (the ban is not made for good); hours of zero are for good.
+        /// </summary>
+        public const float MaxBanHours = 8760f;
+
+        /// <summary>
+        /// How many seconds behind this clock a time that a viewer sends may be and still count as a timed entry: a viewer's clock may run a little behind, so a "ban for N hours" it sets for a very short N arrives already
+        /// at, or a moment past, now. Such a time is the shortest timed entry (<see cref="MinTimedHours"/>) and not a refusal; one further back than this has already expired and the entry is not added. A decision of brief 123 item L1.
+        /// </summary>
+        public const int AccessClockSkewSeconds = 10;
+
+        /// <summary>The smallest number of hours that is a time: the wiki, llAddToLandBanList, "The smallest value that hours will accept is 0.01; anything smaller will be seen as 0". Zero is for good.</summary>
+        public const float MinTimedHours = 0.01f;
+
+        /// <summary>Whether the entry has a time and it has passed. An entry with no time (the default) never expires.</summary>
+        public static bool IsExpired(ParcelAccessEntry entry, DateTime nowUtc)
+        {
+            return entry.Time.Ticks != 0 && AccessExpiryUtc(entry) <= nowUtc;
+        }
+
+        /// <summary>The moment the entry expires, UTC, or the default when it has no time. A time of unspecified kind is UTC (what a stored one is).</summary>
+        public static DateTime AccessExpiryUtc(ParcelAccessEntry entry)
+        {
+            DateTime time = entry.Time;
+            if (time.Ticks == 0)
+                return default(DateTime);
+            return time.Kind == DateTimeKind.Local ? time.ToUniversalTime() : DateTime.SpecifyKind(time, DateTimeKind.Utc);
+        }
+
+        /// <summary>
+        /// When an entry that a script adds for <paramref name="hours"/> expires, or the default (for good). Zero, a number smaller than <see cref="MinTimedHours"/> (a negative one, and not-a-number) is for good; a pass is
+        /// held to <see cref="MaxPassHours"/> and a ban to <see cref="MaxBanHours"/>.
+        /// </summary>
+        public static DateTime AccessExpiryFor(AccessList list, float hours, DateTime nowUtc)
+        {
+            if (float.IsNaN(hours) || hours < MinTimedHours)
+                return default(DateTime);
+
+            double capped = Math.Min(hours, list == AccessList.Access ? MaxPassHours : MaxBanHours);
+            return DateTime.SpecifyKind(nowUtc.AddTicks((long)(capped * TimeSpan.TicksPerHour)), DateTimeKind.Utc);
+        }
+
+        /// <summary>Whether the agent is on the list (pass or ban) now: an entry for the agent and the list that has not expired.</summary>
+        public bool IsOnAccessList(UUID agent, AccessList list)
+        {
+            return IsOnAccessList(agent, list, DateTime.UtcNow);
+        }
+
+        public bool IsOnAccessList(UUID agent, AccessList list, DateTime nowUtc)
+        {
+            List<ParcelAccessEntry> entries = _parcelAccessList;
+            for (int i = 0; i < entries.Count; i++)
+            {
+                ParcelAccessEntry entry = entries[i];
+                if (entry.AgentID == agent && entry.Flags == list && !IsExpired(entry, nowUtc))
+                    return true;
+            }
+            return false;
+        }
+
+        /// <summary>The entries of the list that have not expired, in the order they are held.</summary>
+        public List<ParcelAccessEntry> LiveAccessEntries(AccessList list, DateTime nowUtc)
+        {
+            List<ParcelAccessEntry> live = new List<ParcelAccessEntry>();
+            foreach (ParcelAccessEntry entry in _parcelAccessList)
+            {
+                if (entry.Flags == list && !IsExpired(entry, nowUtc))
+                    live.Add(entry);
+            }
+            return live;
+        }
+
+        /// <summary>Puts the agent on the list until <paramref name="expiresUtc"/> (the default: for good), in place of any entry the agent has on it: one entry for an agent and a list.</summary>
+        public void SetAccessEntry(UUID agent, AccessList list, DateTime expiresUtc)
+        {
+            _parcelAccessList.RemoveAll(e => e.AgentID == agent && e.Flags == list);
+            _parcelAccessList.Add(new ParcelAccessEntry { AgentID = agent, Flags = list, Time = expiresUtc });
+        }
+
+        /// <summary>Takes the agent off the list, whatever the entry's time. True if there was an entry.</summary>
+        public bool RemoveAccessEntry(UUID agent, AccessList list)
+        {
+            return _parcelAccessList.RemoveAll(e => e.AgentID == agent && e.Flags == list) > 0;
+        }
+
+        /// <summary>Empties the list. The number of entries removed.</summary>
+        public int RemoveAccessEntries(AccessList list)
+        {
+            return _parcelAccessList.RemoveAll(e => e.Flags == list);
+        }
+
+        /// <summary>Takes off the entries that have expired, of both lists. The number removed.</summary>
+        public int RemoveExpiredAccessEntries(DateTime nowUtc)
+        {
+            return _parcelAccessList.RemoveAll(e => IsExpired(e, nowUtc));
+        }
+
+        /// <summary>The moment a viewer's time names (an entry's Time on the wire: seconds since 1970, UTC), or the default for 0, which is no time. A negative number is no time.</summary>
+        public static DateTime AccessTimeFromWire(int seconds)
+        {
+            return seconds <= 0 ? default(DateTime) : DateTime.UnixEpoch.AddSeconds(seconds);
+        }
+
+        /// <summary>The time of an entry as it is sent to a viewer: seconds since 1970 of the moment it expires, 0 for an entry that does not (never 0 for one that does, and held to what 32 bits hold).</summary>
+        public static int AccessTimeToWire(ParcelAccessEntry entry)
+        {
+            if (entry.Time.Ticks == 0)
+                return 0;
+
+            long seconds = (long)(AccessExpiryUtc(entry) - DateTime.UnixEpoch).TotalSeconds;
+            return (int)Math.Max(1L, Math.Min(seconds, int.MaxValue));
+        }
+
+        /// <summary>
+        /// What a viewer's update of one list does: the list is the agents it sent, each with the time it sent for it (the entry's Time, 0 or the default for none). Only the pass list and the ban list can be set.
+        /// <list type="bullet">
+        /// <item>An agent that is on the list now (an entry that has not expired) keeps its entry, and so its time, unless the viewer sends a different time that is still ahead: that is the owner editing it, and it wins.
+        /// A time of none, or one that has passed, keeps the stored entry.</item>
+        /// <item>An agent that is not on it is added: with the time the viewer sent as the moment it expires (held to <see cref="MaxBanHours"/> or <see cref="MaxPassHours"/> from now), or for good when the viewer sent none.
+        /// A time that has passed by more than <see cref="AccessClockSkewSeconds"/> is an entry that has already expired and is not added; one that has passed by no more is the shortest timed entry (<see cref="MinTimedHours"/>).</item>
+        /// <item>The agents the viewer left out are off the list.</item>
+        /// </list>
+        /// </summary>
+        public void ReplaceAccessList(AccessList list, IEnumerable<ParcelAccessEntry> sent, DateTime nowUtc)
+        {
+            if (list != AccessList.Access && list != AccessList.Ban)
+                return;
+
+            DateTime latest = nowUtc.AddHours(list == AccessList.Access ? MaxPassHours : MaxBanHours);
+            List<ParcelAccessEntry> kept = new List<ParcelAccessEntry>();
+            foreach (ParcelAccessEntry given in sent)
+            {
+                UUID agent = given.AgentID;
+                if (kept.Exists(e => e.AgentID == agent))
+                    continue;
+
+                DateTime time = AccessExpiryUtc(given);
+                bool timed = time.Ticks != 0;
+                int at = _parcelAccessList.FindIndex(e => e.AgentID == agent && e.Flags == list && !IsExpired(e, nowUtc));
+
+                if (at >= 0)
+                {
+                    ParcelAccessEntry stored = _parcelAccessList[at];
+                    // the viewer echoes a stored time in whole seconds: the same second is the same time
+                    if (timed && time > nowUtc && AccessTimeToWire(given) != AccessTimeToWire(stored))
+                        stored.Time = time < latest ? time : latest;
+                    kept.Add(stored);
+                    continue;
+                }
+
+                if (!timed)
+                {
+                    kept.Add(new ParcelAccessEntry { AgentID = agent, Flags = list });
+                    continue;
+                }
+
+                if (time <= nowUtc)
+                {
+                    if (nowUtc - time > TimeSpan.FromSeconds(AccessClockSkewSeconds))
+                        continue;
+                    time = nowUtc.AddHours(MinTimedHours);
+                }
+                kept.Add(new ParcelAccessEntry { AgentID = agent, Flags = list, Time = time < latest ? time : latest });
+            }
+
+            _parcelAccessList.RemoveAll(e => e.Flags == list);
+            _parcelAccessList.AddRange(kept);
+        }
+
+        #endregion
+
         /// <summary>
         /// How long in hours a Pass to the parcel is given
         /// </summary>

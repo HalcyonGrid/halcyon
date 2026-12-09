@@ -1,6 +1,6 @@
 # 0010. Damage and health: Second Life's damage system as documented; damage waits a moment for the target's own scripts, health belongs to the avatar and crosses with it, and damage is on where Second Life says it is
 
-- Status: Accepted (2026-12-08, every recommended answer).
+- Status: Accepted (2026-12-08, every recommended answer); amended 2026-12-08 (A1 to A9: see "Amendments").
 - Date: 2026-12-08
 - Decided by: the owner, on acceptance (the 10.1 release's damage item, handoff brief 123 item B6, batch S2-2 of the LSL parity work; the design is the worker's)
 - Builds on: [ADR 0047](../../adr/0047-rolling-upgrades-within-a-major.md) (a minor only adds: points 2, 3 and 4), [ADR 0045](../../adr/0045-region-crossings-move-authority-with-the-crossing.md) (one region holds an avatar's authority), [ADR 0048](../../adr/0048-a-slow-rider-never-holds-a-vehicle.md) (a held avatar cannot be hurt), [ADR 0049](../../adr/0049-a-closed-parcel-hides-its-avatars-and-the-avatar-sound-options-are-obeyed.md) (point 8: a hidden avatar is absent to scripts), ADR physics/0008 (the avatar is a body, and a hit already pushes it), scripting/0008 (point 5: `SIT_FLAG_NO_DAMAGE` waits for this record), scripting/0004 (the rezzer, and how a new prim value is stored)
@@ -243,6 +243,26 @@ Every Second Life claim below carries its level. **Documented** means the page o
     - Nothing a 10.1 region does reaches into a neighbour: batches, health, the log and the settings are each region's own.
 
 19. **The viewer sees** only what it already knows: the damage icon and the percentage where damage is on, `HealthMessage`, the death alert, and the estate checkbox with Second Life's meaning. **No target viewer needs a message change.**
+
+## Amendments (owner, 2026-12-08, after a review of residents' complaints about Second Life's damage systems)
+
+These change the decisions above. Where a point above says otherwise, this section wins. The build applies them in the stage that owns the point.
+
+- **A4. A ban stops damage, both ways** (points 2, 8, 9, 16). An avatar banned from a parcel can neither take damage there nor deal it to anyone there. This covers a collision, `llDamage`, and a damage prim it owns. **This differs from Second Life on purpose.** In Second Life a banned avatar can still hurt people on the parcel from next door. Residents have asked for this to change, and no additive form closes the abuse.
+- **A3. A damage prim rezzed on land without damage carries no damage** (points 2, 9). A weapon fired from a safe zone into damage land does not hurt.
+- **A2. `llDamage` from a rider's own seat, or from the rider's own attachment, goes to that rider** and is not redirected to the seat (points 6, 8). This is how a vehicle passes damage on to the people in it.
+- **A9. Sitting ends the invulnerability after a death** (points 6, 10).
+- **A5. Two region settings bound what scripts may do to incoming damage:** `hal_damage_adjust_floor` and `hal_damage_adjust_ceiling` (points 7, 13). Both are unset by default, which is Second Life's behaviour. When set, a script's `llAdjustDamage` is clamped to the range.
+- **A6. A region setting bounds healing:** `hal_heal_throttle` (point 13). Unset by default.
+- **A7. A region setting turns impact damage off:** `hal_impact_damage`, on by default (points 15, 13). Impact damage never comes from a seat, and never in the first second after a crossing, so a vehicle crossing into damage land does not kill its riders.
+- **A8. A damage prim that touches several things in one frame** delivers its damage to one that can take damage, not to the first contact (point 9).
+- **A1. Damage lands where the hit lands** (owner, 2026-12-08; replaces point 6's "delivered to each of them, in full"). A hit on an avatar counts against that avatar. A hit on a vehicle counts against the vehicle, so armour plating does not hurt the people inside.
+  - **A collision with an object that avatars sit on is a hit on that object only.** Its scripts' `on_damage` and `final_damage` run as for any object, and the riders take none of it. A vehicle passes damage on to its riders with `llDamage` from its seat, which A2 delivers to them.
+  - **`llDamage` aimed at a seated avatar reaches that avatar**, and is not redirected to the seat. On a sit target with `SIT_FLAG_NO_DAMAGE`, the seated avatar takes none: the flag protects the person on that seat.
+  - **No hit test against a seated avatar's body in 10.1.** In Second Life a seated avatar keeps its capsule in the physics, so a shot can strike the rider rather than the seat. Halcyon's seated avatar has no body (point 6). The owner put collision boundaries for seated avatars into the physics-based avatar work, so a collision can then land on a rider too. Until that work lands, 10.1 has no stand-in such as a bounding-box test.
+  - **This differs from Second Life on purpose.** Second Life redirects damage aimed at a seated avatar to its seat, and gives every rider the damage done to what they sit on. A vehicle script written for Second Life therefore sees no damage events for hits aimed at its riders, and its riders take nothing from hits on the hull unless the script passes the damage on.
+
+The full findings and sources are in the review the owner read. The new region settings join the combat settings table and its admin route.
 
 ## Consequences
 

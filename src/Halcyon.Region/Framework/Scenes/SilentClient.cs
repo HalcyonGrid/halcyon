@@ -955,7 +955,7 @@ namespace Halcyon.Region.Framework.Scenes
         {
         }
 
-        public void SendLandAccessListData(List<LibreMetaverse.UUID> avatars, uint accessFlag, int localLandID)
+        public void SendLandAccessListData(List<LibreMetaverse.ParcelAccessEntry> entries, uint accessFlag, int localLandID)
         {
         }
 

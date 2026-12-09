@@ -9068,22 +9068,55 @@ namespace Halcyon.Scripting
 
         public void llAddToLandPassList(string avatar, float hours)
         {
-            UUID key;
+            AddToLandList(AccessList.Access, GroupPowers.LandManageAllowed, avatar, hours);
+            ScriptSleep(100);
+        }
+
+        /// <summary>
+        /// The parcel the script's prim is over, if the script's owner may change one of its two lists: the owner of the parcel, an estate manager or a god, or a member of the owning group who has <paramref name="power"/>
+        /// (<c>LandManageAllowed</c> for the pass list, <c>LandManageBanned</c> for the ban list: the powers of the group role's list, as the viewer's About Land asks them). Null when there is no parcel or no permission.
+        /// </summary>
+        private ILandObject LandListParcel(GroupPowers power)
+        {
             Vector3 landpos = m_host.AbsolutePosition;
             ILandObject landObject = World.LandChannel.GetLandObject(landpos.X, landpos.Y);
-            if (World.Permissions.CanEditParcel(m_host.OwnerID, landObject, GroupPowers.LandManageAllowed))
+            if (landObject == null || !World.Permissions.CanEditParcel(m_host.OwnerID, landObject, power))
+                return null;
+            return landObject;
+        }
+
+        /// <summary>
+        /// Puts an avatar on the parcel's pass or ban list for <paramref name="hours"/> (<see cref="LandData.AccessExpiryFor"/>: zero or a number smaller than 0.01 is for good), in place of any entry it has on that list,
+        /// through the land channel's update as a viewer's edit goes.
+        /// </summary>
+        private void AddToLandList(AccessList list, GroupPowers power, string avatar, float hours)
+        {
+            UUID key;
+            ILandObject landObject = LandListParcel(power);
+            if (landObject != null && UUID.TryParse(avatar, out key))
             {
-                ParcelAccessEntry entry = new ParcelAccessEntry();
-                if (UUID.TryParse(avatar, out key))
+                DateTime expires = LandData.AccessExpiryFor(list, hours, DateTime.UtcNow);
+                landObject.ChangeAccessList(data =>
                 {
-                    entry.AgentID = key;
-                    entry.Flags = AccessList.Access;
-                    entry.Time = DateTime.Now.AddHours(hours);
-                    landObject.landData.ParcelAccessList.Add(entry);
-                }
+                    data.SetAccessEntry(key, list, expires);
+                    return true;
+                });
             }
-            
-            ScriptSleep(100);
+        }
+
+        private void RemoveFromLandList(AccessList list, GroupPowers power, string avatar)
+        {
+            UUID key;
+            ILandObject landObject = LandListParcel(power);
+            if (landObject != null && UUID.TryParse(avatar, out key))
+                landObject.ChangeAccessList(data => data.RemoveAccessEntry(key, list));
+        }
+
+        private void ResetLandList(AccessList list, GroupPowers power)
+        {
+            ILandObject landObject = LandListParcel(power);
+            if (landObject != null)
+                landObject.ChangeAccessList(data => data.RemoveAccessEntries(list) > 0);
         }
 
         public void llSetTouchText(string text)
@@ -14449,70 +14482,19 @@ namespace Halcyon.Scripting
 
         public void llAddToLandBanList(string avatar, float hours)
         {
-            
-            UUID key;
-            Vector3 landpos = m_host.AbsolutePosition;
-            ILandObject landObject = World.LandChannel.GetLandObject(landpos.X, landpos.Y);
-            if (World.Permissions.CanEditParcel(m_host.OwnerID, landObject, GroupPowers.LandManageAllowed))
-            {
-                ParcelAccessEntry entry = new ParcelAccessEntry();
-                if (UUID.TryParse(avatar, out key))
-                {
-                    entry.AgentID = key;
-                    entry.Flags = AccessList.Ban;
-                    entry.Time = DateTime.Now.AddHours(hours);
-                    landObject.landData.ParcelAccessList.Add(entry);
-                }
-            }
-            
+            AddToLandList(AccessList.Ban, GroupPowers.LandManageBanned, avatar, hours);
             ScriptSleep(100);
         }
 
         public void llRemoveFromLandPassList(string avatar)
         {
-            
-            UUID key;
-            Vector3 landpos = m_host.AbsolutePosition;
-            ILandObject landObject = World.LandChannel.GetLandObject(landpos.X, landpos.Y);
-            if (World.Permissions.CanEditParcel(m_host.OwnerID, landObject, GroupPowers.LandManageAllowed))
-            {
-                if (UUID.TryParse(avatar, out key))
-                {
-                    foreach (ParcelAccessEntry entry in landObject.landData.ParcelAccessList)
-                    {
-                        if (entry.AgentID == key && entry.Flags == AccessList.Access)
-                        {
-                            landObject.landData.ParcelAccessList.Remove(entry);
-                            break;
-                        }
-                    }
-                }
-            }
-            
+            RemoveFromLandList(AccessList.Access, GroupPowers.LandManageAllowed, avatar);
             ScriptSleep(100);
         }
 
         public void llRemoveFromLandBanList(string avatar)
         {
-            
-            UUID key;
-            Vector3 landpos = m_host.AbsolutePosition;
-            ILandObject landObject = World.LandChannel.GetLandObject(landpos.X, landpos.Y);
-            if (World.Permissions.CanEditParcel(m_host.OwnerID, landObject, GroupPowers.LandManageAllowed))
-            {
-                if (UUID.TryParse(avatar, out key))
-                {
-                    foreach (ParcelAccessEntry entry in landObject.landData.ParcelAccessList)
-                    {
-                        if (entry.AgentID == key && entry.Flags == AccessList.Ban)
-                        {
-                            landObject.landData.ParcelAccessList.Remove(entry);
-                            break;
-                        }
-                    }
-                }
-            }
-            
+            RemoveFromLandList(AccessList.Ban, GroupPowers.LandManageBanned, avatar);
             ScriptSleep(100);
         }
 
@@ -14887,37 +14869,13 @@ namespace Halcyon.Scripting
 
         public void llResetLandBanList()
         {
-            Vector3 landpos = m_host.AbsolutePosition;
-            ILandObject landObject = World.LandChannel.GetLandObject(landpos.X, landpos.Y);
-            if (World.Permissions.CanEditParcel(m_host.OwnerID, landObject, GroupPowers.LandManageAllowed))
-            {
-                foreach (ParcelAccessEntry entry in landObject.landData.ParcelAccessList)
-                {
-                    if (entry.Flags == AccessList.Ban)
-                    {
-                        landObject.landData.ParcelAccessList.Remove(entry);
-                    }
-                }
-            }
-            
+            ResetLandList(AccessList.Ban, GroupPowers.LandManageBanned);
             ScriptSleep(100);
         }
 
         public void llResetLandPassList()
         {
-            Vector3 landpos = m_host.AbsolutePosition;
-            ILandObject landObject = World.LandChannel.GetLandObject(landpos.X, landpos.Y);
-            if (World.Permissions.CanEditParcel(m_host.OwnerID, landObject, GroupPowers.LandManageAllowed))
-            {
-                foreach (ParcelAccessEntry entry in landObject.landData.ParcelAccessList)
-                {
-                    if (entry.Flags == AccessList.Access)
-                    {
-                        landObject.landData.ParcelAccessList.Remove(entry);
-                    }
-                }
-            }
-            
+            ResetLandList(AccessList.Access, GroupPowers.LandManageAllowed);
             ScriptSleep(100);
         }
 

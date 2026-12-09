@@ -27,6 +27,7 @@
 
 using System;
 using System.Collections.Generic;
+using System.Linq;
 using System.Reflection;
 using log4net;
 using LibreMetaverse;
@@ -514,11 +515,8 @@ namespace Halcyon.Region.CoreModules.World.Land
             if (landData.OwnerID == avatar)
                 return false;
 
-            ParcelAccessEntry entry = new ParcelAccessEntry();
-            entry.AgentID = avatar;
-            entry.Flags = AccessList.Ban;
-            entry.Time = new DateTime();
-            if (landData.ParcelAccessList.Contains(entry))
+            // On the ban list by its agent and its list, and not expired (LandData.IsOnAccessList): the entry's time says when it stops counting and is no part of the question.
+            if (landData.IsOnAccessList(avatar, AccessList.Ban))
             {
                 // Banned, but ignore if EO etc?  Delay this call to here because
                 // this call is potentially slightly expensive due to partner check profile lookup.
@@ -544,16 +542,9 @@ namespace Halcyon.Region.CoreModules.World.Land
 
             // Not public access, not the owner. Check other overrides.
 
-            // Check if this user is listed with access.
-            if (landData.ParcelAccessList.Count != 0)
-            {
-                ParcelAccessEntry entry = new ParcelAccessEntry();
-                entry.AgentID = avatar;
-                entry.Flags = AccessList.Access;
-                entry.Time = new DateTime();
-                if (landData.ParcelAccessList.Contains(entry))
-                    return false;   // explicitly permitted to enter
-            }
+            // Check if this user is listed with access (by agent and list, not expired: LandData.IsOnAccessList).
+            if (landData.IsOnAccessList(avatar, AccessList.Access))
+                return false;   // explicitly permitted to enter
 
             // Note: AllowAccessEstatewide is potentially slightly expensive due to partner check profile lookup.
             if (AllowAccessEstatewide(avatar))
@@ -701,19 +692,13 @@ namespace Halcyon.Region.CoreModules.World.Land
 
         #region AccessList Functions
 
-        public List<UUID>  createAccessListArrayByFlag(AccessList flag)
+        /// <summary>The entries of one list that have not expired. An empty list is one entry for the null key: what a viewer is sent for a list with nobody on it.</summary>
+        public List<ParcelAccessEntry> createAccessListArrayByFlag(AccessList flag)
         {
-            List<UUID> list = new List<UUID>();
-            foreach (ParcelAccessEntry entry in landData.ParcelAccessList)
-            {
-                if (entry.Flags == flag)
-                {
-                   list.Add(entry.AgentID);
-                }
-            }
+            List<ParcelAccessEntry> list = landData.LiveAccessEntries(flag, DateTime.UtcNow);
             if (list.Count == 0)
             {
-                list.Add(UUID.Zero);
+                list.Add(new ParcelAccessEntry { AgentID = UUID.Zero, Flags = flag });
             }
 
             return list;
@@ -724,55 +709,53 @@ namespace Halcyon.Region.CoreModules.World.Land
 
             if ((flags & (uint) AccessList.Access) == (uint)AccessList.Access)
             {
-                List<UUID> avatars = createAccessListArrayByFlag(AccessList.Access);
-                remote_client.SendLandAccessListData(avatars,(uint) AccessList.Access,landData.LocalID);
+                remote_client.SendLandAccessListData(createAccessListArrayByFlag(AccessList.Access), (uint) AccessList.Access, landData.LocalID);
             }
 
             if ((flags & (uint)AccessList.Ban) == (uint)AccessList.Ban)
             {
-                List<UUID> avatars = createAccessListArrayByFlag(AccessList.Ban);
-                remote_client.SendLandAccessListData(avatars, (uint)AccessList.Ban, landData.LocalID);
+                remote_client.SendLandAccessListData(createAccessListArrayByFlag(AccessList.Ban), (uint)AccessList.Ban, landData.LocalID);
+            }
+        }
+
+        private readonly object m_accessListLock = new object();
+
+        /// <summary>
+        /// Changes the parcel's pass and ban lists the way a viewer's edit does: on a copy of the parcel's data (the entries that have expired taken off it), handed to the land channel's update, which stores the parcel, tells
+        /// the scene and every listener and replaces the data. One change at a time, so that two scripts' calls in the same moment lose neither. <paramref name="change"/> says whether it changed anything; with no change
+        /// and nothing expired to take off, nothing is stored. True when the change was made.
+        /// </summary>
+        public bool ChangeAccessList(Func<LandData, bool> change)
+        {
+            lock (m_accessListLock)
+            {
+                LandData newData = landData.Copy();
+                bool purged = newData.RemoveExpiredAccessEntries(DateTime.UtcNow) > 0;
+                bool changed = change(newData);
+                if (!changed && !purged)
+                    return false;
+
+                m_scene.LandChannel.UpdateLandObject(landData.LocalID, newData);
+                return changed;
             }
         }
 
         public void updateAccessList(uint flags, List<ParcelAccessEntry> entries, IClientAPI remote_client)
         {
-            LandData newData = landData.Copy();
-
             if (entries.Count == 1 && entries[0].AgentID == UUID.Zero)
             {
-                entries.Clear();
+                entries = new List<ParcelAccessEntry>();
             }
 
-            List<ParcelAccessEntry> toRemove = new List<ParcelAccessEntry>();
-            foreach (ParcelAccessEntry entry in newData.ParcelAccessList)
+            // The list the viewer sent (LandData.ReplaceAccessList): an agent already on it keeps its entry, a new one is on it until the time the viewer sent for it (for good if none), and the rest are off it.
+            ChangeAccessList(newData =>
             {
-                if (entry.Flags == (AccessList)flags)
-                {
-                    toRemove.Add(entry);
-                }
-            }
+                newData.ReplaceAccessList((AccessList)flags, entries, DateTime.UtcNow);
+                return true;
+            });
 
-            foreach (ParcelAccessEntry entry in toRemove)
-            {
-                newData.ParcelAccessList.Remove(entry);
-            }
-            foreach (ParcelAccessEntry entry in entries)
-            {
-                ParcelAccessEntry temp = new ParcelAccessEntry();
-                temp.AgentID = entry.AgentID;
-                temp.Time = new DateTime(); //Pointless? Yes.
-                temp.Flags = (AccessList)flags;
-
-                if (!newData.ParcelAccessList.Contains(temp))
-                {
-                    newData.ParcelAccessList.Add(temp);
-                }
-            }
-
-            m_log.InfoFormat("[LAND]: updateAccessList for land parcel {0} [{1}] flags {2} -> {3} by {4}",
-                newData.LocalID, newData.GlobalID, landData.Flags.ToString("X8"), newData.Flags.ToString("X8"), remote_client.Name);
-            m_scene.LandChannel.UpdateLandObject(landData.LocalID, newData);
+            m_log.InfoFormat("[LAND]: updateAccessList for land parcel {0} [{1}] flags {2} by {3}",
+                landData.LocalID, landData.GlobalID, flags, remote_client.Name);
         }
 
         #endregion

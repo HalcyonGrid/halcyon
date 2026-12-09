@@ -4401,7 +4401,7 @@ namespace Halcyon.Region.ClientStack.LindenUDP
             }
         }
 
-        public void SendLandAccessListData(List<UUID> avatars, uint accessFlag, int localLandID)
+        public void SendLandAccessListData(List<ParcelAccessEntry> entries, uint accessFlag, int localLandID)
         {
             ParcelAccessListReplyPacket replyPacket = (ParcelAccessListReplyPacket)PacketPool.Instance.GetPacket(PacketType.ParcelAccessListReply);
             replyPacket.Data.AgentID = AgentId;
@@ -4410,18 +4410,27 @@ namespace Halcyon.Region.ClientStack.LindenUDP
             replyPacket.Data.SequenceID = 0;
 
             List<ParcelAccessListReplyPacket.ListBlock> list = new List<ParcelAccessListReplyPacket.ListBlock>();
-            foreach (UUID avatar in avatars)
+            foreach (ParcelAccessEntry entry in entries)
             {
                 ParcelAccessListReplyPacket.ListBlock block = new ParcelAccessListReplyPacket.ListBlock();
                 block.Flags = accessFlag;
-                block.ID = avatar;
-                block.Time = 0;
+                block.ID = entry.AgentID;
+                block.Time = ParcelAccessWireTime(entry);
                 list.Add(block);
             }
 
             replyPacket.List = list.ToArray();
             replyPacket.Header.Zerocoded = true;
             OutPacket(replyPacket, ThrottleOutPacketType.Task);
+        }
+
+        /// <summary>
+        /// The time of an access list entry as the viewer's list shows it: the moment the entry expires, in seconds since 1970 (a viewer counts what is left from its own clock and shows "(N minutes remaining)"), or 0 for an
+        /// entry that does not expire. The wiki does not say what the field is; this is the reading of the viewer's list (the viewer's list shows "N remaining" as this minus its own clock, and its ban-duration dialog sends the same kind of absolute time: brief 123 item L1).
+        /// </summary>
+        internal static int ParcelAccessWireTime(ParcelAccessEntry entry)
+        {
+            return LandData.AccessTimeToWire(entry);
         }
 
         public void SendForceClientSelectObjects(List<uint> ObjectIDs)
@@ -10217,7 +10226,7 @@ namespace Halcyon.Region.ClientStack.LindenUDP
                 ParcelAccessEntry entry = new ParcelAccessEntry();
                 entry.AgentID = block.ID;
                 entry.Flags = (AccessList)block.Flags;
-                entry.Time = new DateTime();
+                entry.Time = LandData.AccessTimeFromWire(block.Time);   // the moment a new entry expires (the viewer's "ban for N hours"), or none
                 entries.Add(entry);
             }
 

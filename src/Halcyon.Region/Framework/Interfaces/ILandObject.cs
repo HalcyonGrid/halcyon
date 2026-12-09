@@ -25,6 +25,7 @@
  * SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
  */
 
+using System;
 using System.Collections.Generic;
 using LibreMetaverse;
 using Halcyon.Framework;
@@ -59,7 +60,8 @@ namespace Halcyon.Region.Framework.Interfaces
         void sendLandUpdateToClient(IClientAPI remote_client, bool snap_selection);
         void sendLandUpdateToClient(IClientAPI remote_client);
         void SendSelectedLandUpdate(IClientAPI client);
-        List<UUID> createAccessListArrayByFlag(AccessList flag);
+        List<ParcelAccessEntry> createAccessListArrayByFlag(AccessList flag);
+        bool ChangeAccessList(Func<LandData, bool> change);
         void sendAccessList(uint flags, IClientAPI remote_client);
         void updateAccessList(uint flags, List<ParcelAccessEntry> entries, IClientAPI remote_client);
         void setLandBitmapFromByteArray();

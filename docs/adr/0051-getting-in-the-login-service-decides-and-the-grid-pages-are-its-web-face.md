@@ -136,10 +136,10 @@ All are read by the user server, from `Halcyon.toml` or the environment (`HALCYO
 ### 5. Invite codes
 
 1. **A code** is 20 characters of Crockford's base 32 (100 random bits from `RandomNumberGenerator`), shown in four groups of five. **It is shown once, when it is made, and stored only as its SHA-256.** Nobody can list codes, only their labels and counts.
-2. A code has a number of uses (1 by default, at most 1000), a lifetime, an optional label for the operator, and who made it. **The lifetime** (owner, 2026-12-08) is one week by default and may be chosen when the code is made, from one hour up to no end at all; this holds for every code, an operator's or a resident's. A use is one conditional update (`uses < max_uses`, not revoked, not ended), so two sign-ups cannot share the last use. Each use is recorded (the invite, the account, the time).
+2. A code has a number of uses (1 by default; any count, or **unlimited**, owner 2026-12-08: a group invite in the manner of a chat server's), a lifetime, an optional label for the operator, and who made it. **The lifetime** (owner, 2026-12-08) is one week by default and may be chosen when the code is made, from one hour up to no end at all; this holds for every code, an operator's or a resident's. A use is one conditional update (`max_uses` NULL for unlimited, or `uses < max_uses`; not revoked, not ended), so two sign-ups cannot share the last use. Each use is recorded (the invite, the account, the time).
 3. **Operators** make, list and revoke codes through the admin API (decision 14).
 4. **Residents** may hand out codes only if the grid says so: `[SignUp] resident_invites` is how many unused codes a resident may hold at once (0 by default: none), and `resident_invite_min_account_days` (30) how old the account must be. A resident's codes are single-use, take a lifetime as in 5.2, and are made on the account page (decision 11), after the password is asked again.
-5. **Clearing codes** (owner, 2026-12-08): the one who made a code may revoke it, one code at a time (a resident on the account page, after the password is asked again; an operator through the admin API). A grid's administrators may revoke codes in bulk: every unused code, or every unused code made by one account, through the admin API and `halcyon-admin` (decision 14). A revoked code answers as every other refusal does (5.1).
+5. **Clearing codes** (owner, 2026-12-08): the one who made a code may revoke it, one code at a time (a resident on the account page, after the password is asked again; an operator through the admin API). A grid's administrators act in bulk, through the admin API and `halcyon-admin` (decision 14), on any codes whatever their state, chosen by a filter (made by one account, made before a time, state: live, partly used, used up, expired, revoked, or all): **retire** stops every chosen code that can still be used, partly used ones included; **clear** deletes the chosen codes that can no longer be used, with their use records (who invited whom), at once rather than after `invite_history_days` (owner, 2026-12-08: used codes too, not only unused ones). The maker of a code, and an administrator for any code, may also clear one ended code by its id. A revoked code answers as every other refusal does (5.1).
 
 ### 6. The approval queue: an application is not an account
 
@@ -263,7 +263,7 @@ Served by the user server. Each route has a `halcyon-admin` command (the drift t
 | `GET`, `PUT /v1/grid/sign-up` `{ modes }` | `diagnostics:read`, `grid:write` | `grid sign-up`, `grid set-sign-up` |
 | `GET`, `PUT /v1/grid/terms` `{ version }` | `diagnostics:read`, `grid:write` | `grid terms`, `grid set-terms` |
 | `POST /v1/sign-up/invites`; `GET /v1/sign-up/invites`; `DELETE /v1/sign-up/invites/{id}` | `signup:write`; `signup:read`; `signup:write` | `sign-up invite`, `sign-up invites`, `sign-up revoke-invite` |
-| `POST /v1/sign-up/invites/revoke` (bulk: all unused, or all unused made by one account; the answer counts them) | `signup:write` | `sign-up revoke-invites` |
+| `POST /v1/sign-up/invites/retire` and `POST /v1/sign-up/invites/clear` (bulk, by the filter of 5.5; the answer counts them; `clear` touches only codes that can no longer be used) | `signup:write` | `sign-up retire-invites`, `sign-up clear-invites` |
 | `GET /v1/sign-up/applications[/{id}]`; `POST /v1/sign-up/applications/{id}:approve`, `:reject` | `signup:read`; `signup:write` | `sign-up applications`, `sign-up application`, `sign-up approve`, `sign-up reject` |
 | `POST`, `DELETE /v1/users/{id}/password-reset-code` | `users:write`, and every scope the account holds | `user reset-code`, `user cancel-reset-code` |
 | `GET /v1/users/{id}/terms` | `users:read` | `user terms` |
@@ -280,7 +280,7 @@ All new, in the core database, by numbered upgrade scripts (the next free number
 
 | Table | Columns | Key |
 | --- | --- | --- |
-| `signup_invites` | `id`, `code_hash`, `created_by` (an account, or the nil id for a service token), `created`, `expires`, `max_uses`, `uses`, `revoked` (0 or a time), `label` (64), `for_first`, `for_last` (empty, or the one name an approved application's code may make) | `id`; unique `code_hash` |
+| `signup_invites` | `id`, `code_hash`, `created_by` (an account, or the nil id for a service token), `created`, `expires`, `max_uses` (NULL: unlimited), `uses`, `revoked` (0 or a time), `label` (64), `for_first`, `for_last` (empty, or the one name an approved application's code may make) | `id`; unique `code_hash` |
 | `signup_invite_uses` | `invite_id`, `user_id`, `used` | (`invite_id`, `user_id`) |
 | `signup_applications` | `id`, `code_hash`, `first_name`, `last_name`, `key_a`, `key_b` (the name's two skeleton hashes), `note` (text), `applied`, `expires`, `state` (1 waiting, 2 approved, 3 rejected), `decided`, `decided_by` | `id`; unique `code_hash`, `key_a`, `key_b` |
 | `account_terms` | `user_id`, `version` (32), `accepted`, `via` (1 sign-up, 2 login, 3 account page) | (`user_id`, `version`) |
@@ -429,7 +429,7 @@ Five items, C1 to C5 of handoff brief 123, each test first, with a fresh-context
 **Answered by the owner (2026-12-08):** the recommendations, except as follows.
 
 - **Question 3, the old web login page:** the throttle, and clearing the web login key on every password change, land **in 10.1** (not as a 10.0.x patch), together with refusing the key for accounts with two-factor login. The page is **deprecated in 10.1** (the upgrade guide and the release notes say so) and is removed in 11.0.
-- **Invite codes** (not one of the questions): a lifetime of one week by default, chosen per code from one hour to none (5.2); a code's maker revokes it one at a time; administrators revoke in bulk (5.5, decision 14).
+- **Invite codes** (not one of the questions): a lifetime of one week by default, chosen per code from one hour to none (5.2); a code's maker revokes it one at a time; administrators retire live codes and clear ended ones (used ones included) in bulk (5.5, decision 14); a code may have unlimited uses (5.2).
 
 The questions as put:
 

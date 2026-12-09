@@ -72,11 +72,11 @@ namespace Halcyon.Database.Tests
         }
 
         [Test]
-        public void TheNewestRegionStepIsSixAndTheLineOfTenStaysAtFour()
+        public void TheNewestRegionStepIsSevenAndTheLineOfTenStaysAtFour()
         {
-            Assert.That(SchemaUpgrader.Scripts(SchemaKind.Region).Max(s => s.Version), Is.EqualTo(6));
+            Assert.That(SchemaUpgrader.Scripts(SchemaKind.Region).Max(s => s.Version), Is.EqualTo(7));
             Assert.That(UpgradeCatalog.Newest().Rdb, Is.EqualTo(4));
-            Assert.That(SchemaRequirements.Rdb, Is.EqualTo(6), "a 10.1 process needs the minor's scripts");
+            Assert.That(SchemaRequirements.Rdb, Is.EqualTo(7), "a 10.1 process needs the minor's scripts");
         }
     }
 }

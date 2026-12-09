@@ -2048,11 +2048,13 @@ namespace Halcyon.Region.CoreModules.World.Land
             if (!m_scene.Permissions.CanEditParcel(client.AgentId, land, GroupPowers.LandManageBanned))
                 return false;
 
-            ParcelAccessEntry entry = new ParcelAccessEntry();
-            entry.AgentID = target_presence.UUID;
-            entry.Flags = AccessList.Ban;
-            entry.Time = new DateTime();
-            land.landData.ParcelAccessList.Add(entry);
+            // For good (no time), and through the land channel's update as any change of the list is: stored, sent and pushed. One entry for the avatar: a ban it already has (a script's, with a time) is replaced.
+            UUID banned = target_presence.UUID;
+            land.ChangeAccessList(data =>
+            {
+                data.SetAccessEntry(banned, AccessList.Ban, default(DateTime));
+                return true;
+            });
             return true;
         }
 

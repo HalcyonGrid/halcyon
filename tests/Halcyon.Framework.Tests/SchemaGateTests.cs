@@ -151,7 +151,7 @@ namespace Halcyon.Framework.Tests
         public void ADatabaseIsReadOnceHoweverManySeriesAndSpellingsPointAtIt()
         {
             int reads = 0;
-            SchemaState state = Rows(Series("core", 1, 21).Concat(Series("rdb", 1, 6)).ToArray());
+            SchemaState state = Rows(Series("core", 1, 21).Concat(Series("rdb", 1, 7)).ToArray());
 
             string refusal = SchemaGate.Refusal(new[]
             {
@@ -171,7 +171,7 @@ namespace Halcyon.Framework.Tests
             List<string> reads = new List<string>();
 
             SchemaGate.Refusal(new[] { SchemaTarget.Core("Server=a;Database=core"), SchemaTarget.Rdb("Server=a;Database=rdb"), SchemaTarget.Core("Server=a;Database=core") }, 10,
-                connection => { reads.Add(connection); return Rows(Series("core", 1, 21).Concat(Series("rdb", 1, 6)).ToArray()); }, _ => { });
+                connection => { reads.Add(connection); return Rows(Series("core", 1, 21).Concat(Series("rdb", 1, 7)).ToArray()); }, _ => { });
 
             Assert.That(reads, Is.EqualTo(new[] { "Server=a;Database=core", "Server=a;Database=rdb" }));
         }
@@ -184,7 +184,7 @@ namespace Halcyon.Framework.Tests
 
             string refusal = SchemaGate.Refusal(new[] { SchemaTarget.Core(Connection), SchemaTarget.Rdb(Connection) }, 10, _ => state, _ => { });
 
-            Assert.That(refusal, Does.Contain("rdb").And.Contain("upgrade 3").And.Contain("needs upgrade 6"));
+            Assert.That(refusal, Does.Contain("rdb").And.Contain("upgrade 3").And.Contain("needs upgrade 7"));
         }
 
         [Test]
