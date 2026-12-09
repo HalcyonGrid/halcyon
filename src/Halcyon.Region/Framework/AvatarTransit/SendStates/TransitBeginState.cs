@@ -67,6 +67,8 @@ namespace Halcyon.Region.Framework.AvatarTransit.SendStates
                         newpos = pos;    // just limit current pos to valid.
                     Util.ForceValidRegionXYZ(ref newpos);
                     _avatar.ScenePresence.AbsolutePosition = newpos;
+                    // A relocation, not a move: a kept velocity would run it into the same refusal each second, as the bounce at the edge of the world drops it (ADR 0050 point 9).
+                    _avatar.ScenePresence.PhysicsActor?.ClearCarriedVelocity();
                 });
             }
 

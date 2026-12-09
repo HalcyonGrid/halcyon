@@ -345,6 +345,10 @@ namespace Halcyon.Framework
 
         public Vector3 Position;
         public Vector3 Velocity;
+        /// <summary>The avatar's own velocity, world frame (ADR 0050 point 9, handoff brief 63d-c stage C1): what its controls do not give it (a push, a fall, a jump's rise, a carried run, the speed of the floor it rides). Zero is none: a sender that does not know it (the previous minor) writes none.</summary>
+        public Vector3 OwnVelocity;
+        /// <summary>The floor's share of <see cref="OwnVelocity"/>, world frame, horizontal: what a riding floor gave it, standing on it or taken into the air from it.</summary>
+        public Vector3 FloorVelocity;
         public Vector3 Center;
         public Vector3 Size;
         public Vector3 AtAxis;

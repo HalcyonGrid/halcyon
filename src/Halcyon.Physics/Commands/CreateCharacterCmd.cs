@@ -46,13 +46,16 @@ namespace Halcyon.Physics.Commands
         private LibreMetaverse.Vector3 _initialVelocity;
         private float _massKg;
         private float _hipHeight;
+        private LibreMetaverse.Vector3 _ownVelocity;
+        private LibreMetaverse.Vector3 _floorVelocity;
 
         public readonly ManualResetEventSlim FinshedEvent = new ManualResetEventSlim(false);
 
         public JoltCharacter FinalActor;
 
         public CreateCharacterCmd(float height, float radius, LibreMetaverse.Vector3 pos,
-            LibreMetaverse.Quaternion rot, bool flying, LibreMetaverse.Vector3 initialVelocity, float massKg = 0f, float hipHeight = 0f)
+            LibreMetaverse.Quaternion rot, bool flying, LibreMetaverse.Vector3 initialVelocity, float massKg = 0f, float hipHeight = 0f,
+            LibreMetaverse.Vector3 ownVelocity = default, LibreMetaverse.Vector3 floorVelocity = default)
         {
             _height = height;
             _radius = radius;
@@ -62,11 +65,13 @@ namespace Halcyon.Physics.Commands
             _initialVelocity = initialVelocity;
             _massKg = massKg;
             _hipHeight = hipHeight;
+            _ownVelocity = ownVelocity;
+            _floorVelocity = floorVelocity;
         }
 
         public override void Execute(JoltScene scene)
         {
-            FinalActor = new JoltCharacter(scene, _height, _radius, _position, _rotation, _flying, _initialVelocity, _massKg, _hipHeight);
+            FinalActor = new JoltCharacter(scene, _height, _radius, _position, _rotation, _flying, _initialVelocity, _massKg, _hipHeight, _ownVelocity, _floorVelocity);
             scene.AddCharacterSync(FinalActor);
             FinshedEvent.Set();
         }

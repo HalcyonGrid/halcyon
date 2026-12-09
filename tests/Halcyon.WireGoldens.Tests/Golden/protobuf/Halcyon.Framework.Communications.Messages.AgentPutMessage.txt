@@ -48,12 +48,14 @@ AgentPutMessage
   AuthorityChain = UInt64 0
   SuspendedMilliseconds = float 0
   AnimationOverrides = null
+  OwnVelocity = null
+  FloorVelocity = null
 written again byte[26]
 0000: 2a 00 32 00 3a 00 42 00 4a 00 52 00 5a 00 82 01 00 8a 01 00 f2 01 00 9a 02 00
 === Empty
-written byte[55]
+written byte[61]
 0000: 2a 00 32 00 3a 00 42 00 4a 00 52 00 5a 00 72 00 82 01 05 25 00 00 80 3f 8a 01 05 25 00 00 80 3f
-0020: da 01 00 f2 01 00 fa 01 04 0a 00 12 00 9a 02 00 ba 02 04 1a 00 22 00
+0020: da 01 00 f2 01 00 fa 01 04 0a 00 12 00 9a 02 00 ba 02 04 1a 00 22 00 fa 02 00 82 03 00
 read back
 AgentPutMessage
   AgentId = Guid 00000000-0000-0000-0000-000000000000
@@ -111,11 +113,13 @@ AgentPutMessage
   AuthorityChain = UInt64 0
   SuspendedMilliseconds = float 0
   AnimationOverrides = null
-written again byte[55]
+  OwnVelocity = Vector3 0 0 0
+  FloorVelocity = Vector3 0 0 0
+written again byte[61]
 0000: 2a 00 32 00 3a 00 42 00 4a 00 52 00 5a 00 72 00 82 01 05 25 00 00 80 3f 8a 01 05 25 00 00 80 3f
-0020: da 01 00 f2 01 00 fa 01 04 0a 00 12 00 9a 02 00 ba 02 04 1a 00 22 00
+0020: da 01 00 f2 01 00 fa 01 04 0a 00 12 00 9a 02 00 ba 02 04 1a 00 22 00 fa 02 00 82 03 00
 === Full
-written byte[1079]
+written byte[1115]
 0000: 0a 12 09 00 00 00 00 00 00 00 40 11 80 00 00 00 00 00 00 02 10 ba d8 8e e1 6f 18 8d b5 18 22 12
 0020: 09 00 00 00 00 00 00 00 40 11 80 00 00 00 00 00 00 05 2a 0f 0d 00 00 d0 40 15 00 00 40 c1 1d 00
 0040: 00 c0 3f 32 0f 0d 00 00 f0 40 15 00 00 60 c1 1d 00 00 e0 3f 3a 0f 0d 00 00 08 41 15 00 00 80 c1
@@ -149,7 +153,8 @@ written byte[1079]
 03c0: 20 31 31 36 20 c3 a9 e4 b8 ad f0 9f 98 80 22 12 09 00 00 00 00 00 00 00 40 11 80 00 00 00 00 00
 03e0: 00 75 e2 02 52 0a 13 76 61 6c 75 65 20 31 31 39 20 c3 a9 e4 b8 ad f0 9f 98 80 12 12 09 00 00 00
 0400: 00 00 00 00 40 11 80 00 00 00 00 00 00 78 1a 13 76 61 6c 75 65 20 31 32 31 20 c3 a9 e4 b8 ad f0
-0420: 9f 98 80 22 12 09 00 00 00 00 00 00 00 40 11 80 00 00 00 00 00 00 7a
+0420: 9f 98 80 22 12 09 00 00 00 00 00 00 00 40 11 80 00 00 00 00 00 00 7a fa 02 0f 0d 00 00 f7 42 15
+0440: 00 00 76 c3 1d 00 00 f6 41 82 03 0f 0d 00 00 f9 42 15 00 00 78 c3 1d 00 00 f8 41
 read back
 AgentPutMessage
   AgentId = Guid 00000000-0000-4000-8000-000000000002
@@ -273,7 +278,9 @@ AgentPutMessage
         AnimID = Guid 00000000-0000-4000-8000-000000000078
         Name = "value 121 é中😀"
         ObjectID = Guid 00000000-0000-4000-8000-00000000007a
-written again byte[1079]
+  OwnVelocity = Vector3 123.5 -246 30.75
+  FloorVelocity = Vector3 124.5 -248 31
+written again byte[1115]
 0000: 0a 12 09 00 00 00 00 00 00 00 40 11 80 00 00 00 00 00 00 02 10 ba d8 8e e1 6f 18 8d b5 18 22 12
 0020: 09 00 00 00 00 00 00 00 40 11 80 00 00 00 00 00 00 05 2a 0f 0d 00 00 d0 40 15 00 00 40 c1 1d 00
 0040: 00 c0 3f 32 0f 0d 00 00 f0 40 15 00 00 60 c1 1d 00 00 e0 3f 3a 0f 0d 00 00 08 41 15 00 00 80 c1
@@ -307,7 +314,8 @@ written again byte[1079]
 03c0: 20 31 31 36 20 c3 a9 e4 b8 ad f0 9f 98 80 22 12 09 00 00 00 00 00 00 00 40 11 80 00 00 00 00 00
 03e0: 00 75 e2 02 52 0a 13 76 61 6c 75 65 20 31 31 39 20 c3 a9 e4 b8 ad f0 9f 98 80 12 12 09 00 00 00
 0400: 00 00 00 00 40 11 80 00 00 00 00 00 00 78 1a 13 76 61 6c 75 65 20 31 32 31 20 c3 a9 e4 b8 ad f0
-0420: 9f 98 80 22 12 09 00 00 00 00 00 00 00 40 11 80 00 00 00 00 00 00 7a
+0420: 9f 98 80 22 12 09 00 00 00 00 00 00 00 40 11 80 00 00 00 00 00 00 7a fa 02 0f 0d 00 00 f7 42 15
+0440: 00 00 76 c3 1d 00 00 f6 41 82 03 0f 0d 00 00 f9 42 15 00 00 78 c3 1d 00 00 f8 41
 === an empty message
 read
 AgentPutMessage
@@ -355,6 +363,8 @@ AgentPutMessage
   AuthorityChain = UInt64 0
   SuspendedMilliseconds = float 0
   AnimationOverrides = null
+  OwnVelocity = null
+  FloorVelocity = null
 written byte[26]
 0000: 2a 00 32 00 3a 00 42 00 4a 00 52 00 5a 00 82 01 00 8a 01 00 f2 01 00 9a 02 00
 === a full message with fields 99999 of every wire type added
@@ -481,7 +491,9 @@ AgentPutMessage
         AnimID = Guid 00000000-0000-4000-8000-000000000078
         Name = "value 121 é中😀"
         ObjectID = Guid 00000000-0000-4000-8000-00000000007a
-written byte[1079]
+  OwnVelocity = Vector3 123.5 -246 30.75
+  FloorVelocity = Vector3 124.5 -248 31
+written byte[1115]
 0000: 0a 12 09 00 00 00 00 00 00 00 40 11 80 00 00 00 00 00 00 02 10 ba d8 8e e1 6f 18 8d b5 18 22 12
 0020: 09 00 00 00 00 00 00 00 40 11 80 00 00 00 00 00 00 05 2a 0f 0d 00 00 d0 40 15 00 00 40 c1 1d 00
 0040: 00 c0 3f 32 0f 0d 00 00 f0 40 15 00 00 60 c1 1d 00 00 e0 3f 3a 0f 0d 00 00 08 41 15 00 00 80 c1
@@ -515,6 +527,7 @@ written byte[1079]
 03c0: 20 31 31 36 20 c3 a9 e4 b8 ad f0 9f 98 80 22 12 09 00 00 00 00 00 00 00 40 11 80 00 00 00 00 00
 03e0: 00 75 e2 02 52 0a 13 76 61 6c 75 65 20 31 31 39 20 c3 a9 e4 b8 ad f0 9f 98 80 12 12 09 00 00 00
 0400: 00 00 00 00 40 11 80 00 00 00 00 00 00 78 1a 13 76 61 6c 75 65 20 31 32 31 20 c3 a9 e4 b8 ad f0
-0420: 9f 98 80 22 12 09 00 00 00 00 00 00 00 40 11 80 00 00 00 00 00 00 7a
+0420: 9f 98 80 22 12 09 00 00 00 00 00 00 00 40 11 80 00 00 00 00 00 00 7a fa 02 0f 0d 00 00 f7 42 15
+0440: 00 00 76 c3 1d 00 00 f6 41 82 03 0f 0d 00 00 f9 42 15 00 00 78 c3 1d 00 00 f8 41
 === a truncated full message
 EXCEPTION System.IO.EndOfStreamException

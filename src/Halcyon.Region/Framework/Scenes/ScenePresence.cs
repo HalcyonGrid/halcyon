@@ -381,6 +381,13 @@ namespace Halcyon.Region.Framework.Scenes
 
         private bool m_restoredConstantForceIsLocal;
 
+        /// <summary>
+        /// The own velocity a crossing carried and its floor's share of it (ADR 0050 point 9, handoff brief 63d-c stage C1), set by the update that brings the avatar and taken by the
+        /// character made for it (<see cref="AddToPhysicalScene"/>), as the constant force is.
+        /// </summary>
+        private Vector3 m_restoredOwnVelocity;
+        private Vector3 m_restoredFloorVelocity;
+
         #region Properties
 
         public bool Closed
@@ -5352,6 +5359,13 @@ namespace Halcyon.Region.Framework.Scenes
             {
                 cAgent.ConstantForces = pa.ConstantForce;
                 cAgent.ConstantForcesAreLocal = pa.ConstantForceIsLocal;
+
+                // What its controls do not give it crosses too (ADR 0050 point 9). Zero is not written, and a region of the previous minor ignores it.
+                if (cAgent.SatOnPrim == UUID.Zero)
+                {
+                    cAgent.OwnVelocity = pa.CrossingOwnVelocity;
+                    cAgent.FloorVelocity = pa.CrossingFloorVelocity;
+                }
             }
 
             //group data
@@ -5460,6 +5474,8 @@ namespace Halcyon.Region.Framework.Scenes
 
                 m_restoredConstantForce = cAgent.ConstantForces;
                 m_restoredConstantForceIsLocal = cAgent.ConstantForcesAreLocal;
+                m_restoredOwnVelocity = cAgent.OwnVelocity;
+                m_restoredFloorVelocity = cAgent.FloorVelocity;
             }
             if ((cAgent.Throttles != null) && cAgent.Throttles.Length > 0)
                 ControllingClient.SetChildAgentThrottle(cAgent.Throttles);
@@ -5600,9 +5616,10 @@ namespace Halcyon.Region.Framework.Scenes
                 new LibreMetaverse.Vector3(AbsolutePosition.X, AbsolutePosition.Y,
                                     AbsolutePosition.Z);
             LibreMetaverse.Quaternion pRot = Rotation;
+            TakeArrivalVelocity(Velocity, out Vector3 command, out Vector3 ownVelocity, out Vector3 floorVelocity);
             JoltCharacter pa = scene.AddAvatar(Firstname + "." + Lastname, pVec, pRot,
                                                 new Vector3(0, 0, m_avHeight), isFlying,
-                                                Velocity, AvatarMass, AvatarHipHeight);
+                                                command, AvatarMass, AvatarHipHeight, ownVelocity, floorVelocity);
 
             PhysicsActor = pa;
 
@@ -5627,6 +5644,34 @@ namespace Halcyon.Region.Framework.Scenes
 
         void m_physicsActor_OnPositionUpdate()
         {
+        }
+
+        /// <summary>
+        /// What the character of an avatar that arrives from another region is made with (ADR 0050 point 9): the command of its controls, its own velocity and the floor's share of it. The command is the whole velocity less
+        /// what is its own: field 6 of the message holds the avatar's velocity as the sender's character reported it, which has all of its own velocity in it (the speed of a floor under its feet too: the report adds what the
+        /// floor's carry moved it by). An update with no own velocity (the previous minor, an avatar with none) gives today's seed: the whole velocity is the command. What the update carried is taken once.
+        /// </summary>
+        private void TakeArrivalVelocity(Vector3 whole, out Vector3 command, out Vector3 own, out Vector3 floor)
+        {
+            own = m_restoredOwnVelocity;
+            floor = m_restoredFloorVelocity;
+            m_restoredOwnVelocity = Vector3.Zero;
+            m_restoredFloorVelocity = Vector3.Zero;
+
+            command = whole;
+            if (own == Vector3.Zero)
+            {
+                floor = Vector3.Zero;
+                return;
+            }
+
+            command = whole - own;
+
+            // What is left of a component that is the controls' is what the controls gave; a few centimetres a second is the reported velocity's own noise (the character does not report less than 0.05 m/s of shortfall).
+            const float Noise = 0.05f;
+            if (Math.Abs(command.X) < Noise) command = command.WithX(0f);
+            if (Math.Abs(command.Y) < Noise) command = command.WithY(0f);
+            if (Math.Abs(command.Z) < Noise) command = command.WithZ(0f);
         }
 
         /// <summary>

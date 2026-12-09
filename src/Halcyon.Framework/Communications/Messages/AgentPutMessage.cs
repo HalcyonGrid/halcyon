@@ -202,6 +202,18 @@ namespace Halcyon.Framework.Communications.Messages
         [ProtoMember(44)]
         public PackedAnimationOverride[] AnimationOverrides;
 
+        /// <summary>
+        /// Optional (ADR 0050 point 9, handoff brief 63d-c stage C1; AGENTS.md rule 5: an optional field, added at the end): the avatar's own velocity in the world frame, everything its controls do not give it (a push, a fall, a jump's rise,
+        /// a carried run, the speed of the floor it rides). Not written when zero: a zero and an absent field mean the same, and a message without it is the bytes of 10.0.x. A region of the previous minor ignores it (the avatar's own velocity ends
+        /// at the line, as it did). Fields 45 and 46 are kept for the ride the avatar stands on and its place on it (a later stage).
+        /// </summary>
+        [ProtoMember(47)]
+        public Vector3? OwnVelocity;
+
+        /// <summary>Optional, with <see cref="OwnVelocity"/>: the share of it that a riding floor gave, world frame, horizontal (on the floor, or taken from it into the air). Not written when zero.</summary>
+        [ProtoMember(48)]
+        public Vector3? FloorVelocity;
+
         static AgentPutMessage()
         {
             ProtoBuf.Serializer.PrepareSerializer<AgentPutMessage>();
@@ -254,7 +266,9 @@ namespace Halcyon.Framework.Communications.Messages
                 AuthorityEpoch = data.AuthorityEpoch,
                 AuthorityChain = data.AuthorityChain,
                 SuspendedMilliseconds = data.SuspendedMilliseconds,
-                AnimationOverrides = PackedAnimationOverride.FromEntries(data.AnimationOverrides)
+                AnimationOverrides = PackedAnimationOverride.FromEntries(data.AnimationOverrides),
+                OwnVelocity = data.OwnVelocity == Vector3.Zero ? (Vector3?)null : data.OwnVelocity,
+                FloorVelocity = data.FloorVelocity == Vector3.Zero ? (Vector3?)null : data.FloorVelocity
             };
 
             return message;
@@ -322,7 +336,9 @@ namespace Halcyon.Framework.Communications.Messages
                 AuthorityEpoch = this.AuthorityEpoch,
                 AuthorityChain = this.AuthorityChain,
                 SuspendedMilliseconds = this.SuspendedMilliseconds,
-                AnimationOverrides = PackedAnimationOverride.ToEntries(this.AnimationOverrides)
+                AnimationOverrides = PackedAnimationOverride.ToEntries(this.AnimationOverrides),
+                OwnVelocity = this.OwnVelocity ?? Vector3.Zero,
+                FloorVelocity = this.FloorVelocity ?? Vector3.Zero
             };
 
             return agentData;

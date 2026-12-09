@@ -373,6 +373,10 @@ namespace Halcyon.IntegrationTests.Viewer
             public bool Stop;
             /// <summary>The avatar wears scripted attachments (an account made by <c>AccountWithAttachments</c>): the run reads when its scripts started in the region entered.</summary>
             public bool Attachments;
+            /// <summary>An avatar's own velocity (handoff brief 63d-c stage C1, <c>CrossingMeasurement.Velocity.cs</c>): the speed, in m/s along the direction of travel, of a push a scripted object gives the standing avatar (<c>crossing-pusher.lsl</c>) before the border; 0 is none.</summary>
+            public double Push;
+            /// <summary>With <see cref="Push"/>: the avatar flies up first and the push is given in the air, with the flight turned off, so that it crosses the border falling.</summary>
+            public bool Fall;
         }
 
         internal static readonly Scenario Walk = new Scenario { Name = "walk", Approach = 20, Height = 27, Beyond = 14 };
@@ -612,6 +616,8 @@ namespace Halcyon.IntegrationTests.Viewer
                 {
                     if (scenario.Vehicle)
                         subjects = await DriveVehicle(scenario, east, visitor, recorder, run, during);
+                    else if (scenario.Push != 0)
+                        subjects = await PushOnFoot(scenario, east, yaw, visitor, recorder);
                     else
                         subjects = await MoveOnFoot(scenario, east, yaw, recorder);
                     if (!double.IsNaN(recorder.ReleaseT))

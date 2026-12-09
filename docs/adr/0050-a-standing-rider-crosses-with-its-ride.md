@@ -285,6 +285,8 @@ The second changes what an LSL function does and is question 3. It is kept only 
 
 Nothing here depends on it. With it, the own velocity would be the body's own state and fields 47 and 48 would carry it without the split into command and momentum; the ride would be friction on a deck, not a rule, so "what the avatar rides" would be read from the contact. The place on the deck, the reach, `MayOccupy`, the copy and the refusals would stay as they are.
 
+**Note, 2026-12-08 (stage C1 built; rows 218 and 219).** Own velocity is carried in optional fields 47 and 48, omitted when zero. No presence bit is needed: the reported velocity (field 6) already includes a riding floor's speed (measured on a 5 m/s deck), so the receiver's command is field 6 less own. In the air with a key held, what the key gave is sent as the key's. Not yet changed: `SendAvatarState.ArmRollback` and `MakeRootAgent` after a rollback still seed the whole velocity as the command.
+
 ## Alternatives considered and not taken
 
 - **Each body crosses on its own, with the ride's state carried.** It needs no access design. But whichever crosses first is without the other for the length of a crossing: the avatar falls through where the deck will be, or the deck is gone from under it. Stage A measured exactly this in 4 of 6 runs. No state carried in a message repairs it.

@@ -626,7 +626,15 @@ The seed world's ride platform ([crossings.md](crossings.md#riding-a-platform-ac
     back at the border. *Known:* standing, an avatar crosses by its own position and the platform by its own, and the avatar loses its carried speed on its first move in the region entered, so it is left standing on the boundary; seated, a short jerk was seen once. **Record** what you see, which
     of the two, and in which direction (east or west). **Compare** with the same ride in Second Life if you can. *Tune:* nothing: a standing rider's crossing is not built. *Speed and travel:* the platform's description, `<speed m/s, travel m, round trips>`, in the Edit floater.
 
-## Realistic physics: the avatar is a body in the world (ADR physics/0008)
+## An avatar's own velocity crosses a border (brief 63d-c stage C1, ADR 0050 point 9)
+
+What an avatar carries that its keys do not give it (a push, a fall, a jump's rise, a run it is let go of, the speed of a floor it stands on) goes with it over a region border, and the region entered goes on from it by the same rules as inside one region ([crossings.md](crossings.md#an-avatars-own-velocity-crosses-adr-0050-point-9-handoff-brief-63d-c-stage-c1)).
+
+### Checks
+
+73. **A push, a fall and a jump across the border.** In the test world, region A, stand at A 252, 128 on the ground with no key down, and have a script `llPushObject` you east at 16 m/s (an impulse of 16 times your mass; or use any pusher you have); you slide east, over the line at x = 256 into region B, and stop about 11 m from where you stood. Then fly up 40 m at A 242, 128, turn flight off, and be pushed east at 8 m/s on the way down: you fall in an arc over the line and land in region B. Then stand 3 m west of the line and run at it, jump in front of it and let the key go in the air. *Expect:* **pushed**, no stop and no restart at the line: you slow by the foot's friction as you would a few metres from the border (about 12 to 13 m/s^2: 7 m beyond the line) and stand still in region B, `llGetVel(llGetOwner())` reads the same just before and just after the line (within the sampling of the viewer's updates); **falling**, the fall goes on from the speed it had (gravity and the air, no jump at the line, no pause) and the landing is the landing of a fall at that speed; **jumping**, the jump goes up and over the line as it does inside one region. A region of 10.0.x would have held a pushed avatar at its speed for one step and then let it stop dead at the line. **Compare** with the same in Second Life if you can. *Tune:* `JoltCharacter` (the seed of a character made with an own velocity, `CarryMomentumIntoTheAir`), `ScenePresence.TakeArrivalVelocity`. The measurement: `mise exec -- dotnet test tests/Halcyon.ViewerTests --filter "FullyQualifiedName~CrossingOwnVelocityTests"`.
+
+## Realistic physics: the avatar is a body in the world (brief 79d, ADR physics/0008)
 
 An avatar is a body that physical things push, that keeps its momentum in the air and that friction holds. The design is [physics/adr/0008](physics/adr/0008-the-avatar-is-a-body-in-the-world.md) (its numbers are from the spikes
 of its part 1). Where checks 18 to 20 above disagree with this section, this section is right.

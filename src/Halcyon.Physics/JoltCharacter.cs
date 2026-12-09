@@ -342,7 +342,8 @@ namespace Halcyon.Physics
 
         public JoltCharacter(JoltScene scene, float height, float radius,
             LibreMetaverse.Vector3 position, LibreMetaverse.Quaternion rotation,
-            bool flying, LibreMetaverse.Vector3 initialVelocity, float massKg = 0f, float hipHeight = 0f)
+            bool flying, LibreMetaverse.Vector3 initialVelocity, float massKg = 0f, float hipHeight = 0f,
+            LibreMetaverse.Vector3 ownVelocity = default, LibreMetaverse.Vector3 floorVelocity = default)
         {
             _scene = scene;
             _hipHeight = hipHeight > 0f ? hipHeight : Halcyon.Framework.AvatarBody.HipHeight(null);
@@ -388,7 +389,25 @@ namespace Halcyon.Physics
                 _lastVelocityNonZero = _scene.CharacterTicks() - VELOCITY_RAMPUP_TIME;
                 _command = initialVelocity;
             }
+
+            // An avatar that arrives with its own velocity (ADR 0050 point 9): the horizontal and upward part is its carried velocity, the downward part its fall, and the model goes on from there as it does for any push, jump or
+            // fall. The floor's share is remembered as taken from a floor, so that landing on a floor that rides (the deck adds its speed each step) does not count it twice: the first move is made in the air (no ground has
+            // been found yet) and records it (CarryMomentumIntoTheAir). With neither given the seed is what it always was: the whole velocity is the command.
+            if (ownVelocity != LibreMetaverse.Vector3.Zero)
+            {
+                _vForces = new LibreMetaverse.Vector3(ownVelocity.X, ownVelocity.Y, Math.Max(ownVelocity.Z, 0f));
+                _vGravity = new LibreMetaverse.Vector3(0f, 0f, Math.Min(ownVelocity.Z, 0f));
+                _velocity = initialVelocity + ownVelocity;
+                _seededFloor = floorVelocity.WithZ(0f);
+                _arrivedWithOwnVelocity = true;
+            }
         }
+
+        /// <summary>The floor's share of the own velocity an arriving avatar was made with (ADR 0050 point 9), until the first move has recorded it as <see cref="_foldedFloor"/>.</summary>
+        private LibreMetaverse.Vector3 _seededFloor;
+
+        /// <summary>The character was made with an own velocity and has not made its first move yet.</summary>
+        private bool _arrivedWithOwnVelocity;
 
         /// <summary>
         /// Half the length of the capsule's cylinder. Jolt needs a capsule with a cylinder; an
@@ -2017,25 +2036,40 @@ namespace Halcyon.Physics
             {
                 // Off a ledge or into a jump: what the key gave on the ground is the avatar's own from here.
                 // The floor's own velocity goes with the avatar too (a jump from a moving platform keeps the platform's speed).
-                LibreMetaverse.Vector3 walk = this.VTargetWithRunAndRamp + _rideVelocity;
-                _vForces = _vForces.WithX(_vForces.X + walk.X).WithY(_vForces.Y + walk.Y);
-                _foldedFloor = _rideVelocity.WithZ(0f);
+                if (_arrivedWithOwnVelocity)
+                {
+                    // An avatar that arrived with its own velocity (ADR 0050 point 9) was made with what its keys gave in the region it left already in it: a key it holds now is the key held in the air, not a take-off.
+                    HoldAKeyInTheAir();
+                }
+                else
+                {
+                    LibreMetaverse.Vector3 walk = this.VTargetWithRunAndRamp + _rideVelocity;
+                    _vForces = _vForces.WithX(_vForces.X + walk.X).WithY(_vForces.Y + walk.Y);
+                }
+                _foldedFloor = _rideVelocity.WithZ(0f) + _seededFloor;
+                _seededFloor = LibreMetaverse.Vector3.Zero;
             }
             else if (inTheAir)
             {
-                // A key held: the larger of the avatar's own speed and the walk along the key's direction.
-                LibreMetaverse.Vector3 walk = this.VTargetWithRunAndRamp;
-                float speed = (float)Math.Sqrt(walk.X * walk.X + walk.Y * walk.Y);
-                if (speed > 1e-4f)
-                {
-                    float dx = walk.X / speed, dy = walk.Y / speed;
-                    float along = _vForces.X * dx + _vForces.Y * dy;
-                    if (along < speed) _vForces = _vForces.WithX(_vForces.X + dx * (speed - along)).WithY(_vForces.Y + dy * (speed - along));
-                }
+                HoldAKeyInTheAir();
             }
 
+            _arrivedWithOwnVelocity = false;
             _wasFlying = _flying;
             _wasAirborne = inTheAir || (flightEnded && !_collidingGround);
+        }
+
+        /// <summary>A key held in the air: the larger of the avatar's own speed and the walk along the key's direction (it never adds to what the avatar carries).</summary>
+        private void HoldAKeyInTheAir()
+        {
+            LibreMetaverse.Vector3 walk = this.VTargetWithRunAndRamp;
+            float speed = (float)Math.Sqrt(walk.X * walk.X + walk.Y * walk.Y);
+            if (speed > 1e-4f)
+            {
+                float dx = walk.X / speed, dy = walk.Y / speed;
+                float along = _vForces.X * dx + _vForces.Y * dy;
+                if (along < speed) _vForces = _vForces.WithX(_vForces.X + dx * (speed - along)).WithY(_vForces.Y + dy * (speed - along));
+            }
         }
 
         private bool FloorRides()
@@ -2383,6 +2417,49 @@ namespace Halcyon.Physics
         /// <summary>The ground velocity the last move added to the avatar's own: what a jump or a step off a moving platform takes with it.</summary>
         private LibreMetaverse.Vector3 _rideVelocity;
         private System.Numerics.Vector3 _rideSpin;
+
+        /// <summary>
+        /// The avatar's own velocity as a crossing carries it (ADR 0050 point 9): everything its controls do not give it, in the world frame: the push, the fall, the jump's rise, the carried run or flight, and the speed of
+        /// the floor it stands on, which that floor gives it each step and which the avatar would keep if the floor were not there. The velocity the avatar reports (<see cref="Velocity"/>) is this plus the command: it has
+        /// the floor's speed in it too (the move the floor carries it by is not the move the controls asked for, and the report adds the difference).
+        /// </summary>
+        public LibreMetaverse.Vector3 CrossingOwnVelocity
+        {
+            get { return _vGravity + _vForces - KeysWalkInTheAir() + FloorUnderFootVelocity; }
+        }
+
+        /// <summary>
+        /// The floor's share of <see cref="CrossingOwnVelocity"/>, horizontal, in the world frame: the speed of the floor that rides under the avatar's feet, or, in the air, what it took from such a floor at its take-off
+        /// (<c>_foldedFloor</c>, which is part of its carried velocity).
+        /// </summary>
+        public LibreMetaverse.Vector3 CrossingFloorVelocity
+        {
+            get { return _collidingGround ? _rideVelocity.WithZ(0f) : _foldedFloor; }
+        }
+
+        /// <summary>
+        /// In the air with a key held and no more carried along the key than its walk: the carried velocity along the key is the walk the key gave at the take-off, which goes back to the key at a landing, so it is the key's,
+        /// not the avatar's own (a crossing sends it as the whole velocity the region entered starts the key with, and a landing there with the key's controls not yet arrived does not give the walk twice). A push that is
+        /// more than the walk is all its own, and so is anything carried with no key held.
+        /// </summary>
+        private LibreMetaverse.Vector3 KeysWalkInTheAir()
+        {
+            if (!IsInTheAir) return LibreMetaverse.Vector3.Zero;
+            LibreMetaverse.Vector3 walk = this.VTargetWithRunAndRamp;
+            float speed = (float)Math.Sqrt(walk.X * walk.X + walk.Y * walk.Y);
+            if (speed <= 1e-4f) return LibreMetaverse.Vector3.Zero;
+
+            float dx = walk.X / speed, dy = walk.Y / speed;
+            float along = _vForces.X * dx + _vForces.Y * dy;
+            if (along <= 0f || along > speed + 0.05f) return LibreMetaverse.Vector3.Zero;
+            return new LibreMetaverse.Vector3(dx * along, dy * along, 0f);
+        }
+
+        /// <summary>The horizontal speed of the floor that rides under the avatar's feet: zero in the air and on a floor that does not ride (the last move found none).</summary>
+        private LibreMetaverse.Vector3 FloorUnderFootVelocity
+        {
+            get { return _collidingGround ? _rideVelocity.WithZ(0f) : LibreMetaverse.Vector3.Zero; }
+        }
 
         /// <summary>The own velocity apart from the fall and the command: a push, a jump's rise, a carried run or flight, a slide (<c>_vForces</c>).</summary>
         internal LibreMetaverse.Vector3 CarriedVelocity

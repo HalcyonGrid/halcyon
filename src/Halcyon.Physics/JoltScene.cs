@@ -738,9 +738,14 @@ namespace Halcyon.Physics
             _kinematicManager.CheckForExipiredKinematics();
         }
 
-        public JoltCharacter AddAvatar(string avName, LibreMetaverse.Vector3 position, LibreMetaverse.Quaternion rotation, LibreMetaverse.Vector3 size, bool isFlying, LibreMetaverse.Vector3 initialVelocity, float massKg = 0f, float hipHeight = 0f)
+        /// <summary>
+        /// Adds an avatar. <paramref name="initialVelocity"/> is the command of its controls; <paramref name="ownVelocity"/> is its own velocity (everything the controls do not give it: a push, a fall, a jump's rise, a carried run, the
+        /// speed of a floor it rode) and <paramref name="floorVelocity"/> the share of that which a riding floor gave (ADR 0050 point 9). With both zero the whole velocity is the command, as it always was.
+        /// </summary>
+        public JoltCharacter AddAvatar(string avName, LibreMetaverse.Vector3 position, LibreMetaverse.Quaternion rotation, LibreMetaverse.Vector3 size, bool isFlying, LibreMetaverse.Vector3 initialVelocity, float massKg = 0f, float hipHeight = 0f,
+            LibreMetaverse.Vector3 ownVelocity = default, LibreMetaverse.Vector3 floorVelocity = default)
         {
-            Commands.CreateCharacterCmd cmd = new Commands.CreateCharacterCmd(size.Z, size.X, position, rotation, isFlying, initialVelocity, massKg, hipHeight);
+            Commands.CreateCharacterCmd cmd = new Commands.CreateCharacterCmd(size.Z, size.X, position, rotation, isFlying, initialVelocity, massKg, hipHeight, ownVelocity, floorVelocity);
             this.QueueCommand(cmd);
 
             cmd.FinshedEvent.Wait();
