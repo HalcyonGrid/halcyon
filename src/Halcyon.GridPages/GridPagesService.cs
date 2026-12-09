@@ -17,7 +17,7 @@ namespace Halcyon.GridPages
     /// <c>public_url</c> or is relative; SIGTERM turns readiness to 503 first (the host). Any number of copies behind a balancer give the answers one copy would,
     /// within those two bounds (ADR 0032, AGENTS.md rule 13).
     /// <para>
-    /// The routes are public: the host's token guard exempts exactly the paths declared below, by exact path, for <c>GET</c> and <c>HEAD</c>, and answers its one
+    /// The routes are public: the host's token guard exempts exactly the paths declared below, by exact path, for <c>GET</c> and <c>HEAD</c> (and <c>/signup</c>, the public form, for <c>POST</c> too), and answers its one
     /// <c>401</c> to every other request. <see cref="LogTag"/> is the one string that holds the name in a log line.
     /// </para>
     /// </summary>
@@ -44,7 +44,7 @@ namespace Halcyon.GridPages
                 GridPagesSettings.SectionName, "GRID PAGES", "gridpages.toml", GridPagesSettings.FromConfig, (builder, settings) => Configure(builder, settings, core))
             {
                 // The connection string holds the database password: accepted from the environment or a _file key, refused in the settings file like the token.
-                SecretKeys = new[] { "core_connection_string" },
+                SecretKeys = new[] { "core_connection_string", "account_service_token" },
                 // The core series, when the pages read the core database at all (no connection string means no database); before the service listens (ADR 0047 point 8).
                 SchemaTargets = settings => new[] { Halcyon.Data.SchemaTarget.Core(settings.CoreConnectionString) },
             };
@@ -83,8 +83,21 @@ namespace Halcyon.GridPages
                     .Select(path => TokenExemptRoute.Exact(path, TokenExemptionMode.Public, "GET", "HEAD"))
                     .ToArray());
 
+            // Sign-up (ADR 0051): a form a stranger posts to, by exact path. The host bounds its POST (16 KiB, one content type); the page checks the form token. Both need the account service token:
+            // without it the page says "closed" and every post is refused.
+            builder.ExemptFromToken(TokenExemptRoute.Exact(SignUpEndpoints.Path, TokenExemptionMode.PublicForm, "GET", "HEAD", "POST"));
+            AccountServiceClient accountService = new AccountServiceClient(settings.AccountServiceUrl, settings.AccountServiceToken);
+            FormTokens formTokens = String.IsNullOrEmpty(settings.AccountServiceToken) ? null : new FormTokens(settings.AccountServiceToken, TimeProvider.System);
+            Log.Info(LogTag + (accountService.Configured
+                ? " Sign-up asks the account service; the page shows it open only when the account service says a mode is in force."
+                : " [GridPages] account_service_url and account_service_token are not both set: the sign-up page says sign-up is closed."));
+
             builder.ConfigureServices(services => services.AddSingleton(status));
-            builder.MapRoutes(app => GridPagesEndpoints.Map(app, settings, pages, status));
+            builder.MapRoutes(app =>
+            {
+                GridPagesEndpoints.Map(app, settings, pages, status);
+                SignUpEndpoints.Map(app, settings, accountService, formTokens);
+            });
         }
     }
 }

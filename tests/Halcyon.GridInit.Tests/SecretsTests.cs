@@ -46,7 +46,7 @@ namespace Halcyon.GridInit.Tests
             SecretSet set = SecretSet.Resolve(a, new Dictionary<string, string>(), new SecretGenerator(), problems);
 
             Assert.That(problems, Is.Empty);
-            Assert.That(set.Generated, Is.EquivalentTo(new[] { SecretNames.GridKey, SecretNames.DatabasePassword, SecretNames.ApertureToken, SecretNames.InventoryToken, SecretNames.OfflineToken, SecretNames.PagesToken }));
+            Assert.That(set.Generated, Is.EquivalentTo(new[] { SecretNames.GridKey, SecretNames.DatabasePassword, SecretNames.ApertureToken, SecretNames.InventoryToken, SecretNames.OfflineToken, SecretNames.PagesToken, SecretNames.AccountServiceToken }));
             Assert.That(set.Supplied, Is.EquivalentTo(new[] { SecretNames.WhipPassword }));
             Assert.That(set.All.Values.Distinct().Count(), Is.EqualTo(set.All.Count), "no two secrets are alike");
         }

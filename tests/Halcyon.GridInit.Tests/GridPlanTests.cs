@@ -265,6 +265,37 @@ namespace Halcyon.GridInit.Tests
         }
 
         [Test]
+        public void TheAccountServiceSecretIsOneValueInTheUserServersFileAndTheGridPagesAndInNoOtherProcessAndTheRegionsDoNotHoldIt()
+        {
+            GridPlan plan = PlanOf(WithEverything());
+            string secret = plan.Secrets[SecretNames.AccountServiceToken];
+
+            Assert.That(secret, Is.Not.EqualTo(plan.Secrets[SecretNames.PagesToken]), "its own secret: not the pages' region token, not the grid key");
+            Assert.That(secret, Is.Not.EqualTo(plan.Secrets[SecretNames.GridKey]));
+            Assert.That(plan.Services.Single(s => s.Name == "userserver").Secrets.Single(p => p.Key == "HALCYON__ACCOUNTSERVICE__TOKEN").Value, Is.EqualTo(secret));
+            Assert.That(plan.Services.Single(s => s.Name == "gridpages").Secrets.Single(p => p.Key == "HALCYON__GRIDPAGES__ACCOUNT_SERVICE_TOKEN").Value, Is.EqualTo(secret));
+            Assert.That(plan.Services.Where(s => s.Name != "userserver" && s.Name != "gridpages").SelectMany(s => s.Secrets.Concat(s.Env)).Select(p => p.Value), Does.Not.Contain(secret));
+            Assert.That(EnvFile.Parse(Text(plan, "secrets/secrets.env"))[SecretNames.AccountServiceToken], Is.EqualTo(secret));
+            foreach (PlannedFile file in plan.Files.Where(f => !f.Path.StartsWith("secrets/", StringComparison.Ordinal)))
+                Assert.That(file.Content, Does.Not.Contain(secret), file.Path + " is not a secrets file");
+        }
+
+        [Test]
+        public void TheGridPagesAreToldWhereTheUserServerIsAndWhichProxiesAreBelieved()
+        {
+            GridPlan plain = PlanOf(Answers.Make(("emit", "compose")));
+            GridPlan caddy = PlanOf(WithEverything(("emit", "compose"), ("tls", "caddy"), ("region-address", "regions.example.org"), ("region-ip", "203.0.113.5"), ("public-address", "grid.example.org")));
+
+            Assert.That(plain.Services.Single(s => s.Name == "gridpages").Env.Single(p => p.Key == "HALCYON__GRIDPAGES__ACCOUNT_SERVICE_URL").Value,
+                Is.EqualTo("http://" + plain.Answers.ServicesAddress + ":" + GridPorts.UserServer), "the user server's own port on the private network");
+            string[] userProxies = caddy.Services.Single(s => s.Name == "userserver").ComposeEnv.Where(p => p.Key == "HALCYON__USERSERVER__TRUSTED_PROXIES").Select(p => p.Value).ToArray();
+            string[] pagesProxies = caddy.Services.Single(s => s.Name == "gridpages").ComposeEnv.Where(p => p.Key == "HALCYON__GRIDPAGES__TRUSTED_PROXIES").Select(p => p.Value).ToArray();
+            Assert.That(pagesProxies, Is.EqualTo(userProxies), "the pages believe the proxy the user server does");
+            Assert.That(pagesProxies, Is.Not.Empty);
+            Assert.That(plain.Services.Single(s => s.Name == "gridpages").ComposeEnv.Select(p => p.Key), Does.Not.Contain("HALCYON__GRIDPAGES__TRUSTED_PROXIES"), "no proxy, none believed");
+        }
+
+        [Test]
         public void ThePasswordOfTheLimitedAccountIsTheOnlyAccountTheProcessesConnectAs()
         {
             GridPlan plan = PlanOf(WithEverything());

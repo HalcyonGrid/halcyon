@@ -266,6 +266,9 @@ services:
       # get_grid_info carries welcome, about, help, tos and gridstatus from this (the grid pages service below).
       HALCYON__GRIDPAGES__PUBLIC_URL: http://${HALCYON_PUBLIC_HOST:-127.0.0.1}:8009
       HALCYON__STARTUP__CORE_CONNECTION_STRING: Server=mysql;Port=3306;Database=halcyon;User ID=halcyon;Password=${HALCYON_DB_PASSWORD:-halcyon-test-db};Pooling=True;Min Pool Size=0;
+      # The account service channel the grid pages call (ADR 0051): the secret of POST /account-service/v1/*, the same value as the grid pages' below. The default is a published throwaway like the others;
+      # sign-up itself stays off until a mode is set ([SignUp] modes, or halcyon-admin grid set-sign-up).
+      HALCYON__ACCOUNTSERVICE__TOKEN: ${HALCYON_ACCOUNT_SERVICE_TOKEN:-halcyon-test-account-service-token-0123456789}
     volumes:
       - ./config/grid/UserServer_Config.xml:/config/UserServer_Config.xml:ro
       - ./config/simulator/Halcyon.toml:/config/Halcyon.toml:ro
@@ -408,6 +411,9 @@ services:
       HALCYON__GRIDPAGES__BEHIND_TLS_PROXY: "true"
       HALCYON__GRIDPAGES__PUBLIC_URL: http://${HALCYON_PUBLIC_HOST:-127.0.0.1}:8009
       HALCYON__GRIDPAGES__LOGIN_URL: http://${HALCYON_PUBLIC_HOST:-127.0.0.1}:8002
+      # Where the user server's account service is (its own port on the Compose network, never the public address) and the secret that opens it (ADR 0051).
+      HALCYON__GRIDPAGES__ACCOUNT_SERVICE_URL: http://userserver:8002
+      HALCYON__GRIDPAGES__ACCOUNT_SERVICE_TOKEN: ${HALCYON_ACCOUNT_SERVICE_TOKEN:-halcyon-test-account-service-token-0123456789}
       HALCYON__GRIDPAGES__CORE_CONNECTION_STRING: Server=mysql;Port=3306;Database=halcyon;User ID=halcyon;Password=${HALCYON_DB_PASSWORD:-halcyon-test-db};Pooling=True;Min Pool Size=0;
     volumes:
       - ./config/gridpages/gridpages.toml:/config/gridpages.toml:ro

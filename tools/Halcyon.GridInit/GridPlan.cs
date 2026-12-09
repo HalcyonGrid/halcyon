@@ -226,6 +226,8 @@ namespace Halcyon.GridInit
             Add(user.Secrets, "HALCYON__STARTUP__CORE_CONNECTION_STRING", Connection(a, s, a.CoreSchema, 0));
             if (store != null)
                 Add(user.Secrets, "HALCYON__SHAREDSTORE__CONNECTION", store);
+            // The account service channel the grid pages call (ADR 0051 decision 1.3): one secret, in the user server's file and the grid pages', and in no other process.
+            Add(user.Secrets, "HALCYON__ACCOUNTSERVICE__TOKEN", s[SecretNames.AccountServiceToken]);
             Add(user.Env, "HALCYON__ADMINAPI__ENABLED", "true");
             Add(user.ComposeEnv, "HALCYON__ADMINAPI__LISTEN", "*:" + GridPorts.AdminApi.ToString(CultureInfo.InvariantCulture));
             Add(user.SystemdEnv, "HALCYON__ADMINAPI__LISTEN", "127.0.0.1:" + GridPorts.AdminApi.ToString(CultureInfo.InvariantCulture));
@@ -297,6 +299,13 @@ namespace Halcyon.GridInit
             Add(pages.Secrets, "HALCYON__GRIDPAGES__CORE_CONNECTION_STRING", Connection(a, s, a.CoreSchema, 0));
             Add(pages.Env, "HALCYON__GRIDPAGES__PUBLIC_URL", PagesUrl(a));
             Add(pages.Env, "HALCYON__GRIDPAGES__LOGIN_URL", LoginUrl(a));
+            // The grid pages show what the user server decides (ADR 0051): the channel's address on the private network and its secret, and the proxies the pages believe for a visitor's address (the ones the user server believes).
+            Add(pages.Secrets, "HALCYON__GRIDPAGES__ACCOUNT_SERVICE_TOKEN", s[SecretNames.AccountServiceToken]);
+            Add(pages.Env, "HALCYON__GRIDPAGES__ACCOUNT_SERVICE_URL", Url(svc, GridPorts.UserServer));
+            if (a.Tls == TlsKind.Caddy)
+                Add(pages.ComposeEnv, "HALCYON__GRIDPAGES__TRUSTED_PROXIES", ComposeRenderer.EdgeProxyAddress);
+            else if (a.TrustedProxies.Count > 0)
+                Add(pages.Env, "HALCYON__GRIDPAGES__TRUSTED_PROXIES", string.Join(",", a.TrustedProxies));
             // The pages port is published to viewers' browsers: the plain-HTTP warning stays unless the operator says a TLS-terminating proxy is in front.
             if (a.BehindTlsProxy)
                 Add(pages.ComposeEnv, "HALCYON__GRIDPAGES__BEHIND_TLS_PROXY", "true");

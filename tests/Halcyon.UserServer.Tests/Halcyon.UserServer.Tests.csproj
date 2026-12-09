@@ -12,6 +12,11 @@
   </PropertyGroup>
 
   <ItemGroup>
+    <!-- The golden-file comparison of the service contracts (the account service's answers are pinned the same way as the services'). -->
+    <Compile Include="../Halcyon.ServiceHost.Tests/Contract/GoldenJson.cs" Link="Contract/GoldenJson.cs" />
+  </ItemGroup>
+
+  <ItemGroup>
     <ProjectReference Include="../../src/Halcyon.UserServer/Halcyon.UserServer.csproj" />
   </ItemGroup>
 

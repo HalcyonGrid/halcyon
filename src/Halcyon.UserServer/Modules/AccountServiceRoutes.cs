@@ -1,0 +1,236 @@
+using System;
+using System.Collections.Generic;
+using System.Collections.Specialized;
+using System.IO;
+using System.Reflection;
+using System.Security.Cryptography;
+using System.Text;
+using System.Text.Json;
+using System.Threading;
+using Halcyon.Data.MySQL;
+using Halcyon.Framework.Servers.HttpServer;
+using log4net;
+
+namespace Halcyon.Grid.UserServer.Modules
+{
+    /// <summary>
+    /// The account service (ADR 0051 decision 1.3, brief 123 item C1): <c>POST /account-service/v1/&lt;name&gt;</c> on the user server's own port, JSON in and out, called by the grid pages and by nothing
+    /// else. The user server decides everything about an account (who may sign up, what a name may be, what a password must be); the grid pages only show it and carry it.
+    /// <para>
+    /// The channel has a secret of its own (<see cref="AccountServiceSettings"/>), checked from the headers <b>before the body is read</b>: a call with none, a wrong one, another scheme or the header twice
+    /// is the same <c>401</c> whatever its body is, so a stranger learns nothing, and an oversized body from a stranger is never read. With no token configured the paths are not registered: the server's own
+    /// <c>404</c>. The body is bounded (<see cref="RequestBytes"/>), a malformed one is a <c>400</c> of a fixed class that quotes nothing, and <b>nothing of a token or a body is logged</b>. The answer carries an
+    /// <c>outcome</c> word from a fixed list; the route's own words are the contract with the caller, so a later release adds routes and words and a caller treats an unknown one as a failure.
+    /// </para>
+    /// </summary>
+    public sealed class AccountServiceRoutes
+    {
+        private static readonly ILog m_log = LogManager.GetLogger(MethodBase.GetCurrentMethod().DeclaringType);
+
+        /// <summary>Where the routes are: the one prefix, versioned.</summary>
+        public const string Prefix = "/account-service/v1/";
+
+        /// <summary>The most bytes of a call that is read: a call is a few short fields. <c>413</c> over it, unread when it declares so.</summary>
+        public const int RequestBytes = 16 * 1024;
+
+        private const string UnauthorizedBody = "{\"error\":\"unauthorized\"}";
+        private static readonly TimeSpan RefusalReportEvery = TimeSpan.FromMinutes(1);
+
+        private readonly byte[][] m_tokenDigests;
+        private readonly SignUpModesSetting m_modes;
+        private readonly Dictionary<string, Func<JsonElement?, AccountServiceAnswer>> m_routes;
+        private long m_refused;
+        private long m_lastReport = Environment.TickCount64;
+
+        public AccountServiceRoutes(AccountServiceSettings settings, SignUpModesSetting modes)
+        {
+            if (settings == null)
+                throw new ArgumentNullException(nameof(settings));
+            m_modes = modes ?? throw new ArgumentNullException(nameof(modes));
+            Enabled = settings.Enabled;
+
+            List<byte[]> digests = new List<byte[]>();
+            if (settings.Enabled)
+                digests.Add(Digest(settings.Token));
+            if (settings.Enabled && !String.IsNullOrEmpty(settings.PreviousToken))
+                digests.Add(Digest(settings.PreviousToken));
+            m_tokenDigests = digests.ToArray();
+
+            m_routes = new Dictionary<string, Func<JsonElement?, AccountServiceAnswer>>(StringComparer.Ordinal)
+            {
+                [Prefix + "signup/options"] = SignUpOptions,
+            };
+        }
+
+        /// <summary>True when there is a token, so the routes are served.</summary>
+        public bool Enabled { get; }
+
+        /// <summary>Adds the routes to the server. False, and nothing registered, when no token is configured.</summary>
+        public bool Register(BaseHttpServer server)
+        {
+            if (!Enabled)
+                return false;
+
+            server.AddStreamHandler(new Handler(this, server));
+            return true;
+        }
+
+        private static byte[] Digest(string value)
+        {
+            return SHA256.HashData(Encoding.UTF8.GetBytes(value ?? String.Empty));
+        }
+
+        /// <summary>True when the request carries exactly one <c>Authorization: Bearer</c> header with the token or the previous one. Compared by digest in fixed time, whatever the header was.</summary>
+        private bool Authorized(NameValueCollection headers)
+        {
+            string[] values = headers?.GetValues("Authorization");
+            string header = values != null && values.Length == 1 ? values[0] : null;
+            const string Scheme = "Bearer ";
+            bool wellFormed = header != null && header.StartsWith(Scheme, StringComparison.OrdinalIgnoreCase);
+            string presented = wellFormed ? header.Substring(Scheme.Length) : String.Empty;
+            byte[] presentedDigest = Digest(presented);
+
+            bool equal = false;
+            foreach (byte[] expected in m_tokenDigests)
+                equal |= CryptographicOperations.FixedTimeEquals(expected, presentedDigest);
+            return wellFormed && presented.Length > 0 && equal;
+        }
+
+        private void NoteRefusal(OSHttpRequest request)
+        {
+            Interlocked.Increment(ref m_refused);
+            long now = Environment.TickCount64;
+            long last = Interlocked.Read(ref m_lastReport);
+            if (now - last >= RefusalReportEvery.TotalMilliseconds && Interlocked.CompareExchange(ref m_lastReport, now, last) == last)
+            {
+                long count = Interlocked.Exchange(ref m_refused, 0);
+                m_log.WarnFormat("[ACCOUNT SERVICE]: {0} call(s) refused because the token was missing or wrong; the latest was from {1}. The grid pages' [AccountService] token must match this server's.", count, request.RemoteIPEndPoint);
+            }
+        }
+
+        // The routes
+
+        private AccountServiceAnswer SignUpOptions(JsonElement? body)
+        {
+            // The modes in force, in their own order. Closed is an answer, not a failure: an empty list.
+            return AccountServiceAnswer.Ok(new Dictionary<string, object> { ["modes"] = m_modes.Current });
+        }
+
+        private sealed class Handler : BaseStreamHandler, IGuardedStreamHandler
+        {
+            private readonly AccountServiceRoutes m_owner;
+            private readonly BaseHttpServer m_server;
+
+            public Handler(AccountServiceRoutes owner, BaseHttpServer server)
+                : base("POST", Prefix, "account-service", "The account service routes")
+            {
+                m_owner = owner;
+                m_server = server;
+                MetricsRoute = "account-service";
+            }
+
+            public override string ContentType
+            {
+                get { return "application/json"; }
+            }
+
+            public override byte[] Handle(string path, Stream request, OSHttpRequest httpRequest, OSHttpResponse httpResponse)
+            {
+                httpResponse.ContentType = "application/json";
+
+                // The credential first, from the headers, whatever the body is and whichever route this is.
+                if (!m_owner.Authorized(httpRequest.Headers))
+                {
+                    m_owner.NoteRefusal(httpRequest);
+                    httpResponse.StatusCode = 401;
+                    httpResponse.AddHeader("WWW-Authenticate", "Bearer");
+                    return Encoding.ASCII.GetBytes(UnauthorizedBody);
+                }
+
+                // The path is the whole request target, query included: the route is one exact path, so a longer one or one with a query is not there.
+                if (!m_owner.m_routes.TryGetValue(path ?? String.Empty, out Func<JsonElement?, AccountServiceAnswer> route))
+                    return m_server.SendHTML404(httpResponse);
+
+                if (!RestStreamHandler.TryReadBounded(request, httpRequest.ContentLength, RequestBytes, out string text))
+                    return Answer(httpResponse, new AccountServiceAnswer(413, "too_large", null));
+
+                JsonElement? body = null;
+                if (!String.IsNullOrWhiteSpace(text))
+                {
+                    try
+                    {
+                        using JsonDocument document = JsonDocument.Parse(text, new JsonDocumentOptions { MaxDepth = 8 });
+                        if (document.RootElement.ValueKind != JsonValueKind.Object)
+                            return Answer(httpResponse, new AccountServiceAnswer(400, "bad_request", null));
+                        body = document.RootElement.Clone();
+                    }
+                    catch (JsonException)
+                    {
+                        // The text of the failure carries the input: say only that it was not JSON.
+                        return Answer(httpResponse, new AccountServiceAnswer(400, "bad_request", null));
+                    }
+                }
+
+                try
+                {
+                    return Answer(httpResponse, route(body));
+                }
+                catch (Exception e) when (!(e is OutOfMemoryException))
+                {
+                    m_log.ErrorFormat("[ACCOUNT SERVICE]: A call failed with {0}", e.GetType().Name);
+                    return Answer(httpResponse, new AccountServiceAnswer(500, "error", null));
+                }
+            }
+
+            private static byte[] Answer(OSHttpResponse response, AccountServiceAnswer answer)
+            {
+                response.StatusCode = answer.Status;
+                byte[] bytes = answer.ToUtf8();
+                response.ContentLength64 = bytes.Length;
+                return bytes;
+            }
+        }
+    }
+
+    /// <summary>What a route of the account service answers: a status, an <c>outcome</c> word from the route's fixed list, and the route's own fields.</summary>
+    public sealed class AccountServiceAnswer
+    {
+        public AccountServiceAnswer(int status, string outcome, IReadOnlyDictionary<string, object> fields)
+        {
+            Status = status;
+            Outcome = outcome;
+            Fields = fields;
+        }
+
+        public int Status { get; }
+
+        public string Outcome { get; }
+
+        public IReadOnlyDictionary<string, object> Fields { get; }
+
+        public static AccountServiceAnswer Ok(IReadOnlyDictionary<string, object> fields)
+        {
+            return new AccountServiceAnswer(200, "ok", fields);
+        }
+
+        public byte[] ToUtf8()
+        {
+            using MemoryStream stream = new MemoryStream();
+            using (Utf8JsonWriter writer = new Utf8JsonWriter(stream))
+            {
+                writer.WriteStartObject();
+                writer.WriteString("outcome", Outcome);
+                if (Fields != null)
+                {
+                    foreach (KeyValuePair<string, object> field in Fields)
+                    {
+                        writer.WritePropertyName(field.Key);
+                        JsonSerializer.Serialize(writer, field.Value);
+                    }
+                }
+                writer.WriteEndObject();
+            }
+            return stream.ToArray();
+        }
+    }
+}

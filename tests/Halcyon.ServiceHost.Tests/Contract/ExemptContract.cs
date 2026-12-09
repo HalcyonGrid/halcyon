@@ -41,6 +41,16 @@ namespace Halcyon.ServiceHost.Tests.Contract
         public string ContentType { get; init; } = "application/json";
 
         public string Path { get { int query = Target.IndexOf('?'); return query < 0 ? Target : Target.Substring(0, query); } }
+
+        /// <summary>
+        /// For a <see cref="TokenExemptionMode.PublicForm"/> route that takes a <c>POST</c>: a form body that carries no form token (and the request has no form cookie). The contract sends it with the
+        /// form content type and requires <see cref="NoTokenFormStatus"/>, no <c>Set-Cookie</c> header and no echo of the body: a <c>POST</c> that carries no proof that its page was fetched from here changes nothing.
+        /// What it does not change is the service's own test to show (it counts what the route did).
+        /// </summary>
+        public string NoTokenFormBody { get; init; }
+
+        /// <summary>The status the route answers a <c>POST</c> with no form token: a refusal that is not the host's <c>401</c>.</summary>
+        public int NoTokenFormStatus { get; init; } = 400;
     }
 
     /// <summary>
@@ -130,6 +140,33 @@ namespace Halcyon.ServiceHost.Tests.Contract
                             RawAnswer wrong = await RawHttp.Send(uri, "POST", probe.WrongCredentialTarget, body, "Content-Type: " + probe.ContentType);
                             AssertRefused(baseline, baselineHead, wrong, "POST", probe.WrongCredentialTarget + " (a wrong credential, a body of " + body.Length + " characters)");
                         }
+                    }
+                }
+
+                // A public form takes a POST from a stranger, so the host bounds it and the route must refuse one that carries no proof of its form.
+                if (route.Mode == TokenExemptionMode.PublicForm && route.Methods.Contains("POST"))
+                {
+                    List<ExemptProbe> forms = mine.Where(p => p.Method == "POST" && p.NoTokenFormBody != null).ToList();
+                    NUnitAssert.That(forms, Is.Not.Empty, "the public form " + route.Template
+                        + " needs a POST probe with a NoTokenFormBody: the contract proves that a POST with no form token is refused and changes nothing");
+                    foreach (ExemptProbe probe in forms)
+                    {
+                        const string FormType = "application/x-www-form-urlencoded";
+                        RawAnswer noToken = await RawHttp.Send(uri, "POST", probe.Target, probe.NoTokenFormBody, "Content-Type: " + FormType);
+                        NUnitAssert.That(noToken.Status, Is.EqualTo(probe.NoTokenFormStatus), "POST " + probe.Target + " with no form token (" + noToken.Body + ")");
+                        NUnitAssert.That(noToken.Headers, Does.Not.Contain("set-cookie"), "a refused form post sets no cookie");
+                        NUnitAssert.That(noToken.Text, Does.Not.Contain(probe.NoTokenFormBody), "a refused form post does not echo what was posted");
+
+                        // The host's bound (16 KiB) and the one content type, before the route sees the body.
+                        RawAnswer tooBig = await RawHttp.Send(uri, "POST", probe.Target, "a=" + new string('x', TokenExemptRoute.MaximumFormBytes), "Content-Type: " + FormType);
+                        NUnitAssert.That(tooBig.Status, Is.EqualTo(413), "a form body over " + TokenExemptRoute.MaximumFormBytes + " bytes");
+                        foreach (string wrongType in new[] { "application/json", "text/plain", "multipart/form-data; boundary=x", "application/x-www-form-urlencodedx", "text/xml" })
+                        {
+                            RawAnswer wrong = await RawHttp.Send(uri, "POST", probe.Target, probe.NoTokenFormBody, "Content-Type: " + wrongType);
+                            NUnitAssert.That(wrong.Status, Is.EqualTo(415), "a form post with the content type " + wrongType);
+                        }
+                        RawAnswer noType = await RawHttp.Send(uri, "POST", probe.Target, probe.NoTokenFormBody);
+                        NUnitAssert.That(noType.Status, Is.EqualTo(415), "a form post with no content type");
                     }
                 }
 

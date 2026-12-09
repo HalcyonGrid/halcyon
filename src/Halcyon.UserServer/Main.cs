@@ -101,6 +101,15 @@ namespace Halcyon.Grid.UserServer
         /// <summary>[UserServer] login_settings_cache_seconds: how long a copy keeps the login level and message of the day it read (0 to 60, default 5).</summary>
         private int m_loginSettingsCacheSeconds;
 
+        /// <summary>[SignUp] modes (ADR 0051 decision 2): the sign-up modes in force while no row <c>signup_modes</c> exists. Read at start-up; a bad word stops the start.</summary>
+        private SignUpSettings m_signUpSettings;
+
+        /// <summary>[AccountService]: the secret of the account service channel the grid pages call (ADR 0051 decision 1.3). No token, no routes.</summary>
+        private AccountServiceSettings m_accountServiceSettings;
+
+        /// <summary>The sign-up modes in force, shared by every copy of the user server (the row <c>signup_modes</c> of gridsettings, or <c>[SignUp] modes</c> while there is none).</summary>
+        private Halcyon.Data.MySQL.SignUpModesSetting m_signUpModes;
+
         /// <summary>[UserServer] message_server_cache_seconds: how long a copy keeps the list of messaging servers it read (0 to 60, default 5).</summary>
         private int m_messageServerCacheSeconds;
 
@@ -256,7 +265,9 @@ namespace Halcyon.Grid.UserServer
                         Update = (level, text) => m_loginService.Settings.Update(level, text),
                     },
                     new Halcyon.AdminApi.Grid.LocationListControl { Read = () => m_loginService.DefaultRegions.Current, Set = list => m_loginService.DefaultRegions.Set(list) },
-                    new Halcyon.AdminApi.Grid.LocationListControl { Read = () => m_loginService.DefaultLogins.Current, Set = list => m_loginService.DefaultLogins.Set(list) }),
+                    new Halcyon.AdminApi.Grid.LocationListControl { Read = () => m_loginService.DefaultLogins.Current, Set = list => m_loginService.DefaultLogins.Set(list) },
+                    // The sign-up modes: the row signup_modes, shared by every copy (ADR 0051 decision 2).
+                    new Halcyon.AdminApi.Grid.SignUpControl { Read = () => m_signUpModes.Current, Set = modes => m_signUpModes.Set(modes) }),
             };
             // The access routes (role templates, an account's scopes, who holds a scope) go where the accounts are, and the log-off of an account (this process knows where an account is).
             adminApiGroups.AddRange(Halcyon.AdminApi.Auth.AdminApiHosting.AccessGroups(accounts, Cfg.DatabaseConnect, m_userDataBaseService, (user, message) =>
@@ -292,6 +303,10 @@ namespace Halcyon.Grid.UserServer
             // the connection string need not be in a file.
             defaultConfig.Merge(new EnvironmentConfigSource());
             m_configuration = defaultConfig;
+
+            // Sign-up and the account service channel (ADR 0051): every switch is off unless set, and a bad setting stops the start with a sentence that names the key, never a value.
+            m_signUpSettings = SignUpSettings.From(defaultConfig);
+            m_accountServiceSettings = AccountServiceSettings.From(defaultConfig, Environment.GetEnvironmentVariables());
             IConfig startupConfig = defaultConfig.Configs["Startup"];
             IConfig inventoryConfig = defaultConfig.Configs["Inventory"];
             m_startupCommandsFile = defaultConfig.Configs["UserServer"]?.GetString("startup_console_commands_file", String.Empty);
@@ -469,6 +484,13 @@ namespace Halcyon.Grid.UserServer
             m_loginService.UseGridSettings(new MySQLGridSettings(Cfg.DatabaseConnect), (int)Cfg.DefaultUserLevel, TimeSpan.FromSeconds(m_loginSettingsCacheSeconds));
             // The default region and login lists are rows of the same table, so every copy of the user server uses one list (ADR 0037, brief 43 stage 2); the files are what there is while no row exists.
             m_loginService.UseSharedDefaultLocations(new MySQLGridSettings(Cfg.DatabaseConnect), TimeSpan.FromSeconds(m_loginSettingsCacheSeconds));
+            // The sign-up modes are a row of the same table (ADR 0051 decision 2): [SignUp] modes is what there is while no row exists.
+            m_signUpModes = new Halcyon.Data.MySQL.SignUpModesSetting(new MySQLGridSettings(Cfg.DatabaseConnect), m_signUpSettings.Modes, TimeSpan.FromSeconds(m_loginSettingsCacheSeconds));
+            m_log.InfoFormat("[STARTUP]: Sign-up modes: {0} (from [SignUp] modes while the row signup_modes of gridsettings does not exist; every mode is off unless set)",
+                m_signUpSettings.Modes.Count == 0 ? "none (sign-up is closed)" : String.Join(", ", m_signUpSettings.Modes));
+            m_log.InfoFormat("[STARTUP]: Account service: {0}", m_accountServiceSettings.Enabled
+                ? "POST " + AccountServiceRoutes.Prefix + "* is served (the grid pages' channel; its token is set)"
+                : "off ([AccountService] token is not set, so the routes are not there)");
             m_log.InfoFormat("[STARTUP]: Login level and message of the day: from gridsettings, cached {0} s (while there is no row: level {1} and the start-up message)", m_loginSettingsCacheSeconds, Cfg.DefaultUserLevel);
 
             // The regions that hold something of a session whose viewer is late (ADR 0048 point 5) are in the grid's shared store when it has one, so a login at any copy reaches them all; with none they are in this process.
@@ -508,6 +530,7 @@ namespace Halcyon.Grid.UserServer
         protected virtual void RegisterHttpHandlers()
         {
             m_loginService.RegisterHandlers(m_httpServer);
+            new AccountServiceRoutes(m_accountServiceSettings, m_signUpModes).Register(m_httpServer);
 
             m_userManager.RegisterHandlers(m_httpServer);
             m_friendsModule.RegisterHandlers(m_httpServer);

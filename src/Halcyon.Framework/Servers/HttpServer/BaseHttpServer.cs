@@ -696,7 +696,7 @@ namespace Halcyon.Framework.Servers.HttpServer
                 request.RemoteIPEndPoint);
 
             if (DebugLevel >= 5)
-                LogIncomingInDetail(request, requestHandler is XmlRpcStreamHandler xmlRpcHandler && xmlRpcHandler.Authorize != null);
+                LogIncomingInDetail(request, requestHandler is IGuardedStreamHandler || (requestHandler is XmlRpcStreamHandler xmlRpcHandler && xmlRpcHandler.Authorize != null));
         }
 
         private void LogIncomingToContentTypeHandler(OSHttpRequest request)

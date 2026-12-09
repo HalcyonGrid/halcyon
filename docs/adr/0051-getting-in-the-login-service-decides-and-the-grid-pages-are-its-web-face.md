@@ -385,22 +385,30 @@ The notice needs the login to know a machine it has seen. This design makes the 
 
 ## Consequences
 
-### Compatibility rows (provisional numbers; 209 to 215 are spoken for by ADR 0050, and each item takes the next free ones)
+### Compatibility rows (C1 stage 1 wrote 212 to 217; the others are provisional numbers, 218 on, until their stage writes them; each item takes the next free ones)
+
+The first draft numbered these 216 to 227. The table is written in the order work lands: the scripted land lists took 209 to 211 and stage 1 of C1 took 212 to 217, so the rest moved. A stage that writes a row takes the next free number at that time and corrects this table.
 
 | # | Row |
 | --- | --- |
-| 216 | Login: `login_to_simulator` may answer the reason `tos` and reads `agree_to_tos` (new behaviour, off unless `[Terms] require` holds `"login"`) |
-| 217 | Login: may answer `mfa_challenge`, `mfa_locked` and `mfa_unavailable`, reads `token`, `mfa_hash` and `mac`, and a success may carry `mfa_hash` (new behaviour, only for an account that turned two-factor login on) |
-| 218 | Login: a success may carry `openid_url` and `openid_token` (additive, off unless `[WebSession] enabled`) |
-| 219 | Login: the former session is ended after the second factor, not after the password (changed order, only for an account with two-factor login on) |
-| 220 | Login: a web login key is refused for an account with two-factor login on (changed behaviour, deliberately) |
-| 221 | Grid info: `register` and `password` are published when the feature is on and the key is not set (additive) |
-| 222 | Stored: the eight new core tables and two `gridsettings` rows (additive; a website toolkit does not know them) |
-| 223 | Admin API: the new routes, the scopes `signup:read` and `signup:write`, and `code` and `second_factor_required` at `POST /v1/auth/login` (additive) |
-| 224 | Grid pages: new paths (`/signup`, `/signup/status`, `/password-reset`, `/session`, `/account/...`) that take `POST` and set cookies; the six existing paths are unchanged (additive) |
-| 225 | Configuration: `[SignUp]`, `[Terms]`, `[PasswordReset]`, `[WebSession]`, `[TwoFactor]`, `[AccountService]`, and three keys of `[GridPages]` (additive; all off) |
-| 226 | Shared store: new key namespaces for the user server (additive; an ACL must allow them) |
-| 227 | LSL: `llGetHTTPHeader(id, "cookie")` no longer holds the grid's session cookie (changed behaviour, deliberately; only if question 4 is answered yes) |
+| 212 | Stored: the `gridsettings` row `signup_modes` (additive; written by C1 stage 1) |
+| 213 | Admin API and `halcyon-admin`: `GET` and `PUT /v1/grid/sign-up` and the commands `grid sign-up` and `grid set-sign-up` (additive; written by C1 stage 1) |
+| 214 | User server: `POST /account-service/v1/<name>` on its own port, registered only when `[AccountService] token` is set (additive; written by C1 stage 1; later stages add routes under the same prefix and the same row) |
+| 215 | Grid pages: `/signup`, a public form that takes `POST` and sets a cookie; the six existing paths are unchanged (additive; written by C1 stage 1) |
+| 216 | Configuration: `[SignUp] modes`, `[AccountService] token` and `token_previous`, and `[GridPages] account_service_url`, `account_service_token` and `trusted_proxies` (additive; all off; written by C1 stage 1) |
+| 217 | Tooling: `halcyon-admin grid init` writes `ACCOUNT_SERVICE_TOKEN` and sets it on the user server and the grid pages (additive; written by C1 stage 1) |
+| 218 | Login: `login_to_simulator` may answer the reason `tos` and reads `agree_to_tos` (new behaviour, off unless `[Terms] require` holds `"login"`) |
+| 219 | Login: may answer `mfa_challenge`, `mfa_locked` and `mfa_unavailable`, reads `token`, `mfa_hash` and `mac`, and a success may carry `mfa_hash` (new behaviour, only for an account that turned two-factor login on) |
+| 220 | Login: a success may carry `openid_url` and `openid_token` (additive, off unless `[WebSession] enabled`) |
+| 221 | Login: the former session is ended after the second factor, not after the password (changed order, only for an account with two-factor login on) |
+| 222 | Login: a web login key is refused for an account with two-factor login on (changed behaviour, deliberately) |
+| 223 | Grid info: `register` and `password` are published when the feature is on and the key is not set (additive) |
+| 224 | Stored: the eight new core tables and the `terms_version` `gridsettings` row (additive; a website toolkit does not know them) |
+| 225 | Admin API: the routes the later stages add, the scopes `signup:read` and `signup:write`, and `code` and `second_factor_required` at `POST /v1/auth/login` (additive) |
+| 226 | Grid pages: the later paths (`/signup/status`, `/password-reset`, `/session`, `/account/...`) that take `POST` and set cookies (additive) |
+| 227 | Configuration: `[Terms]`, `[PasswordReset]`, `[WebSession]` and `[TwoFactor]` (additive; all off) |
+| 228 | Shared store: new key namespaces for the user server (additive; an ACL must allow them) |
+| 229 | LSL: `llGetHTTPHeader(id, "cookie")` no longer holds the grid's session cookie (changed behaviour, deliberately; only if question 4 is answered yes) |
 
 ### What the upgrade guide gains
 

@@ -749,6 +749,15 @@
 #    MaximumNumberOfBotOutfitAttachments = 38              # most attachments one saved bot outfit may hold
 #    MaximumNumberOfBotOutfits = 40                        # most saved bot outfits one owner may have
 
+# Sign-up and the account service channel, read by the user server (ADR 0051, docs/getting-in.md): off unless set. Shown commented out.
+# modes: any of "invite", "open", "approval" ("open" with "approval" is refused); empty is closed. The row signup_modes of gridsettings
+# (halcyon-admin grid set-sign-up) replaces it while the grid runs. The account service's token is a SECRET: only
+# HALCYON__ACCOUNTSERVICE__TOKEN or a file (token_file); never this file. The grid pages' account_service_token must be the same.
+#[SignUp]
+#    modes = ["invite"]
+#[AccountService]
+#    token_file = "/run/secrets/halcyon_account_service_token"
+
 [Jolt]
     # Jolt Physics, the only physics engine. The PhysX engine's old section is
     #  not read any more: move its keys here (the simulator warns about it).

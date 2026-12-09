@@ -1,7 +1,9 @@
 using System;
 using System.Collections.Generic;
 using System.Globalization;
+using System.Linq;
 using System.Reflection;
+using Halcyon.Framework.Communications.Services;
 using log4net;
 
 namespace Halcyon.Data.MySQL
@@ -239,6 +241,66 @@ namespace Halcyon.Data.MySQL
             }
 
             m_setting.Set(String.Join("\n", locations));
+        }
+    }
+
+    /// <summary>
+    /// The sign-up modes in force, shared by every copy of the user server: the row <c>signup_modes</c> of <c>gridsettings</c> (comma separated words, in the order of <see cref="SignUpModes.All"/>), or
+    /// the configuration (<c>[SignUp] modes</c>) while there is no row. **A row replaces the configuration, an empty row is "off"**, and a row someone wrote by hand that is not a set of modes means off too (the safe
+    /// side of a mistake is closed), with the warning repeated every minute and never quoting the row. While MySQL cannot answer the last value read stays in force (<see cref="SharedGridSetting"/>).
+    /// </summary>
+    public sealed class SignUpModesSetting
+    {
+        private static readonly ILog m_log = LogManager.GetLogger(MethodBase.GetCurrentMethod().DeclaringType);
+
+        private static readonly TimeSpan WarnEvery = TimeSpan.FromMinutes(1);
+
+        private readonly SharedGridSetting m_setting;
+        private readonly IReadOnlyList<string> m_configured;
+        private readonly TimeProvider m_time;
+        private long m_warnedAt;
+        private bool m_warned;
+
+        public SignUpModesSetting(MySQLGridSettings store, IReadOnlyList<string> configured, TimeSpan cacheFor, TimeProvider time = null)
+        {
+            m_time = time ?? TimeProvider.System;
+            m_setting = new SharedGridSetting(store, GridSettingNames.SignUpModes, cacheFor, m_time);
+            m_configured = SignUpModes.Normalise(configured ?? Array.Empty<string>());
+        }
+
+        /// <summary>The modes in force now: the row's, or the configured ones while there is no row. Empty means sign-up is closed.</summary>
+        public IReadOnlyList<string> Current
+        {
+            get
+            {
+                string value = m_setting.Value;
+                if (value == null)
+                    return m_configured;
+
+                string[] words = value.Split(',', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries);
+                if (SignUpModes.Problem(words) == null)
+                    return SignUpModes.Normalise(words);
+
+                long now = m_time.GetTimestamp();
+                if (!m_warned || m_time.GetElapsedTime(m_warnedAt, now) >= WarnEvery)
+                {
+                    m_warned = true;
+                    m_warnedAt = now;
+                    m_log.WarnFormat("[GRID SETTINGS]: The row {0} of gridsettings is not a set of sign-up modes, so sign-up is closed. Set it with PUT /v1/grid/sign-up.", GridSettingNames.SignUpModes);
+                }
+                return Array.Empty<string>();
+            }
+        }
+
+        /// <summary>Sets the modes for every copy; an empty list closes sign-up whatever the configuration says. Nothing is stored for a list that is not a set of modes.</summary>
+        /// <exception cref="ArgumentException">The words are not a set of modes (<see cref="SignUpModes.Problem"/>).</exception>
+        public void Set(IReadOnlyList<string> modes)
+        {
+            IReadOnlyList<string> normal = SignUpModes.Normalise(modes);
+            m_setting.Set(String.Join(",", normal));
+
+            // Read it back at once, so that this copy's cache holds the new value and, should MySQL go away, a closed sign-up stays closed.
+            _ = m_setting.Value;
         }
     }
 }

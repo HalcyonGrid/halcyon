@@ -1,4 +1,4 @@
-# The grid's pages: splash, terms, about, help, destinations and status
+# The grid's pages: splash, terms, about, help, destinations, status and sign-up
 
 A grid with no website toolkit still has a login-screen splash, terms of service, an about and a help page, a destination list and a grid status. They are
 served by one small process, `Halcyon.GridPages` (`src/Halcyon.GridPages/`, ADR 0033 point 4; its configuration section is `[GridPages]`, its image
@@ -9,7 +9,8 @@ served by one small process, `Halcyon.GridPages` (`src/Halcyon.GridPages/`, ADR 
 a per-copy cache whose bound is `cache_seconds` (10): an edit is seen by every copy within that time. The status is worked out on request from the
 services' own health endpoints and held per copy for at most `status_cache_seconds` (10). There is no timer and no job, so nothing has to run once. Every
 address it hands anyone is relative or comes from a configured `public_url`. SIGTERM turns readiness to `503` first. Any number of copies behind a balancer
-give the answers one copy would, within those two bounds.
+give the answers one copy would, within those two bounds. **Sign-up is stateless too** (below): the form token is worked out from a cookie and a key every copy shares, so any copy
+verifies what any other issued.
 
 ## What a viewer is told, and by whom
 
@@ -28,7 +29,7 @@ setting. **What a viewer does with each address has not been checked in a viewer
 
 ## The routes
 
-Six paths are public: no token, no cookie, no CORS header, no redirect, no use of the query string. Only `GET` and `HEAD`. A request never names a file: the names are a
+Six paths are public pages: no token, no cookie, no CORS header, no redirect, no use of the query string. Only `GET` and `HEAD`. (A seventh, `/signup`, is a form, below.) A request never names a file: the names are a
 fixed list. Every other path, near these or not, and every other method, is the service host's one `401` (the host exempts exactly these six paths from its region
 token, by exact path; "Routes that need no token" in [service-host.md](service-host.md)). The one other route, `/gridpages/v1/service`, needs the token.
 
@@ -44,6 +45,30 @@ a full document the operator wrote is served as written, with no policy. The ser
 and refuses to exempt it. No other path of this process speaks JSON.
 
 There is no `GET /` index: the host's contract proves that `/` needs a token, so the process exempts the named pages only.
+
+## Sign-up: `/signup`
+
+The seventh public path is a **form**, the first one a stranger posts to (ADR 0051, brief 123 item C1; the whole route is described in [getting-in.md](getting-in.md)). The host exempts it as a
+`PublicForm` ("Routes that need no token" in [service-host.md](service-host.md)): `GET`, `HEAD` and `POST`, by exact path, and a `POST` is bounded at 16 KiB and must be `application/x-www-form-urlencoded`
+before the page sees a byte (`413`, `415`). The six pages above stay exactly as they were. The process **decides nothing about accounts**: it asks the user server's account service
+(`POST <account_service_url>/account-service/v1/signup/options`, with `Authorization: Bearer <account_service_token>`) which sign-up modes are in force, and shows what it is told.
+
+- **Closed is one page.** With no `account_service_url` or `account_service_token`, an account service that does not answer within 3 seconds, answers anything but a well-formed `ok` with a list of modes, or says no mode is in force,
+  `GET /signup` is `200` with the page "Sign-up is closed." and no cookie. The page is the same whatever the reason, so it does not say which. A call is never retried, and the log says which class of failure it was (a
+  timeout, not reachable, a status, an answer it could not read) once a minute, never the secret, the visitor's address or a byte of the answer.
+- **The form page** (a mode is in force) sets the form cookie and holds the form token as a hidden field. The cookie is random (32 bytes), for the pages' host only, `HttpOnly` and `SameSite=Strict`; it is named
+  `__Host-halcyon_form` and is `Secure` when `public_url` is `https`, and `halcyon_form` with neither on a plain-HTTP grid. The field is an HMAC of the cookie, the form's name and the hour, under a key derived from
+  `account_service_token`: good in the hour it was made and the next, for that form only. The pages keep nothing (AGENTS.md rule 13). Every form page carries `Cache-Control: no-store`, `X-Content-Type-Options: nosniff`,
+  `Referrer-Policy: no-referrer`, `X-Frame-Options: DENY` and `Content-Security-Policy: default-src 'none'; style-src 'unsafe-inline'; img-src data:; form-action 'self'; frame-ancestors 'none'; base-uri 'none'`, and has no script.
+  The form's `action` is relative, so it works wherever a proxy serves the process. The query string is never read.
+- **A post is refused unless it proves itself.** One `400` page ("That form could not be checked. Open the page again and try once more."), with no cookie, nothing echoed and no call to the account service, for every one of: a
+  missing or foreign `Origin` (a form post always has one; with `public_url` set it must be that address, otherwise the host the request was addressed to), a `Sec-Fetch-Site` that is not `same-origin`, no cookie, no field or more
+  than one, a field that is not the one this cookie and this form and this hour give. The cookie of one browser with the field of another is refused, and the field of one form is no good for another.
+- **This release's form takes no details yet.** A post that passes every check does nothing, and says so: the sign-up fields, the invitation code and the rest arrive with the stages that follow. What ships now is the
+  channel, the bounds, the form token and the closed page, all off unless the grid sets the secret and a mode.
+
+The visitor's address, which the account service counts its limits under, is the TCP peer, or the client a proxy in `trusted_proxies` wrote into `X-Forwarded-For` (the same rule as the user server's; a header from anyone else is
+not believed, and a listed proxy that named no client counts under `255.255.255.255`).
 
 ## Where a page's content comes from
 
@@ -113,7 +138,7 @@ Set the `[GridInfo]` key (`welcome`, `about`, `help`, `tos`, `gridstatus`) in th
 
 ## What is not recorded
 
-Nothing: the process stores nothing, sets no cookie and logs no visitor of a page (the host writes no access log; a proxy in front writes its own). The one thing it logs about a stranger is the host's own: a request it refuses with a `401`, counted, once a minute, with the route template and the remote address. **Terms
+Nothing: the process stores nothing, sets no cookie except the sign-up form's own (which holds nothing but random bytes) and logs no visitor of a page (the host writes no access log; a proxy in front writes its own). The one thing it logs about a stranger is the host's own: a request it refuses with a `401`, counted, once a minute, with the route template and the remote address. **Terms
 acceptance is not recorded and no login waits for one.**
 
 ## Running it
@@ -125,6 +150,6 @@ rate limiting a public page needs: the host's own connection cap closes the olde
 ## Tests
 
 `tests/Halcyon.GridPages.Tests/` (settings, the page store and its sources, the status against fake services that answer, answer `503`, hang and are not listening, the wire contract (the six public paths, the golden file of the service route, and the host's `401` for every other path), and
-the host's health, token, path, exempt-route, start-up and process contracts, inherited); `GridPagesCoreTests` in the integration tests (the counts and the region list over MySQL); `GridInfoServiceTests`-style
+the sign-up page, the form token, the client of the account service against a fake one, and the host's health, token, path, exempt-route, start-up and process contracts, inherited); `GridPagesCoreTests` in the integration tests (the counts and the region list over MySQL); `GridInfoServiceTests`-style
 tests in `tests/Halcyon.Framework.Tests/GridPagesUrlsTests.cs` and `SimulatorFeaturesModuleTests` (the published addresses); the grid end to end in `tests/Halcyon.ContainerTests` and the harness grid in
 `tests/Halcyon.ViewerTests`.

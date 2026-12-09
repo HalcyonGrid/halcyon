@@ -15,6 +15,7 @@ namespace Halcyon.GridInit
         public const string InventoryToken = "INVENTORY_TOKEN";
         public const string OfflineToken = "OFFLINE_TOKEN";
         public const string PagesToken = "PAGES_TOKEN";
+        public const string AccountServiceToken = "ACCOUNT_SERVICE_TOKEN";
         public const string SharedStorePassword = "SHARED_STORE_PASSWORD";
         public const string ImBridgeToken = "IMBRIDGE_TOKEN";
         public const string ImBridgeValkeyPassword = "IMBRIDGE_SHARED_STORE_PASSWORD";
@@ -81,7 +82,7 @@ namespace Halcyon.GridInit
         {
             List<string> names = new List<string>
             {
-                SecretNames.GridKey, SecretNames.DatabasePassword, SecretNames.ApertureToken, SecretNames.InventoryToken, SecretNames.PagesToken, SecretNames.WhipPassword,
+                SecretNames.GridKey, SecretNames.DatabasePassword, SecretNames.ApertureToken, SecretNames.InventoryToken, SecretNames.PagesToken, SecretNames.AccountServiceToken, SecretNames.WhipPassword,
             };
             // The built-in offline message service and the bridge are exclusive (ADR messaging/0001 amendment 5): the service's token exists only with the service.
             if (!a.ImBridge)

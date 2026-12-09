@@ -168,6 +168,40 @@ namespace Halcyon.ServiceHost.Tests
             });
         }
 
+        /// <summary>How many posts to the public form carried the token <see cref="FormToken"/>: the route's one "change". A post without it must leave this as it was.</summary>
+        public static int FormChanges;
+
+        /// <summary>What a post to the form must carry for the route to do anything. A stand-in for the grid pages' form token.</summary>
+        public const string FormToken = "token=good";
+
+        /// <summary>A form a stranger posts to (ADR 0051 decision 1.4): public, <c>GET</c>, <c>HEAD</c> and <c>POST</c>.</summary>
+        public static TokenExemptRoute[] FormExemptions()
+        {
+            return new[] { TokenExemptRoute.Exact("/form", TokenExemptionMode.PublicForm, "GET", "HEAD", "POST") };
+        }
+
+        /// <summary>Declares <see cref="FormExemptions"/>: a page, and a post that does something only when its body carries <see cref="FormToken"/> (and says <c>400</c>, changing nothing, otherwise).</summary>
+        public static void DeclareForm(ServiceAppBuilder builder)
+        {
+            builder.ExemptFromToken(FormExemptions());
+            builder.MapRoutes(app =>
+            {
+                app.MapMethods("/form", new[] { "GET", "HEAD" }, () => Results.Text("<form></form>", "text/html"));
+                app.MapPost("/form", async (HttpContext context) =>
+                {
+                    string body;
+                    using (System.IO.StreamReader reader = new System.IO.StreamReader(context.Request.Body))
+                        body = await reader.ReadToEndAsync();
+                    if (body.Split('&').Contains(FormToken))
+                    {
+                        System.Threading.Interlocked.Increment(ref FormChanges);
+                        return Results.Text("done");
+                    }
+                    return Results.Json(new { error = "refused" }, statusCode: 400);
+                });
+            });
+        }
+
         public static ServiceDefinition<TestSettings> Definition(Action<ServiceAppBuilder> extra = null)
         {
             return new ServiceDefinition<TestSettings>(TestSettings.SectionName, "TEST SERVICE", "testservice.toml",

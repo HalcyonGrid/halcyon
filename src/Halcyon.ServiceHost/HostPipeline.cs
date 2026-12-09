@@ -120,6 +120,10 @@ namespace Halcyon.ServiceHost
                 // A self-authenticated route that has checked its credential can say so (MarkConnectionAuthenticated); a public one cannot, and nothing else proves the connection.
                 if (exempt.Mode == TokenExemptionMode.SelfAuthenticated)
                     context.Features.Set(new ConnectionProof(m_limiter, context.Connection.Id, NoteRefusal));
+
+                // A public form's POST is bounded before the route reads a byte: one content type, and a body of at most 16 KiB (ADR 0051 decision 1.4).
+                if (exempt.Mode == TokenExemptionMode.PublicForm && HttpMethods.IsPost(context.Request.Method) && !await BoundFormPost(context))
+                    return;
                 await next(context);
                 return;
             }
@@ -136,6 +140,38 @@ namespace Halcyon.ServiceHost
 
             NoteRefusal(context);
             await ServiceResponses.WriteUnauthorizedAsync(context);
+        }
+
+        /// <summary>
+        /// The bounds of a <see cref="TokenExemptionMode.PublicForm"/> <c>POST</c>. False when the answer (<c>415</c> for another content type or none, <c>413</c> for a declared length over
+        /// <see cref="TokenExemptRoute.MaximumFormBytes"/>) has been written. Otherwise the web server's own limit for this request is lowered to the bound, so that a chunked body that runs past it
+        /// is cut off with its <c>413</c> (the catch-all) when the route reads it.
+        /// </summary>
+        private static async Task<bool> BoundFormPost(HttpContext context)
+        {
+            if (!IsFormContentType(context.Request.ContentType))
+            {
+                await Write(context, StatusCodes.Status415UnsupportedMediaType, ServiceResponses.ForStatus(415));
+                return false;
+            }
+
+            if (context.Request.ContentLength > TokenExemptRoute.MaximumFormBytes)
+            {
+                await Write(context, StatusCodes.Status413PayloadTooLarge, ServiceResponses.ForStatus(413));
+                return false;
+            }
+
+            Microsoft.AspNetCore.Http.Features.IHttpMaxRequestBodySizeFeature limit = context.Features.Get<Microsoft.AspNetCore.Http.Features.IHttpMaxRequestBodySizeFeature>();
+            if (limit != null && !limit.IsReadOnly)
+                limit.MaxRequestBodySize = TokenExemptRoute.MaximumFormBytes;
+            return true;
+        }
+
+        private static bool IsFormContentType(string contentType)
+        {
+            return !String.IsNullOrEmpty(contentType)
+                && System.Net.Http.Headers.MediaTypeHeaderValue.TryParse(contentType, out System.Net.Http.Headers.MediaTypeHeaderValue parsed)
+                && String.Equals(parsed.MediaType, TokenExemptRoute.FormContentType, StringComparison.OrdinalIgnoreCase);
         }
 
         /// <summary>

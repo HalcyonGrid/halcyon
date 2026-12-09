@@ -76,9 +76,10 @@ ever written to the log, and a refusal is the same whichever of the two was clos
 ## Routes that need no token
 
 **By default nothing is exempt**, and a service that declares nothing behaves exactly as the "Region token" row says: every path but the three health
-paths needs `Authorization: Bearer`, and every other request gets the one `401`. Two kinds of service need an exception, and only these two:
+paths needs `Authorization: Bearer`, and every other request gets the one `401`. Three kinds of service need an exception, and only these three:
 
 - a **public page** that a viewer's embedded browser fetches with no token (the grid pages' splash, terms of service, about, help and status);
+- a **public form** that a stranger's browser posts to with no token (the grid pages' sign-up page, `/signup`);
 - a route that **authenticates itself** because its caller cannot send a header: the region's offline module appends `/SaveMessage/` to the
   configured `OfflineMessageURL` and sends nothing else, so a service that is that URL carries a shared secret in the path and checks it itself.
 
@@ -109,10 +110,11 @@ builder.MapRoutes(app =>
 | | |
 | --- | --- |
 | A route is | an **exact path** or a **fixed prefix** (ends in `/`, at least one segment; `/` alone is refused), the **methods** it takes, and a **mode**. |
-| Methods | `Public` takes `GET` and `HEAD` only; `SelfAuthenticated` takes `GET`, `HEAD` and `POST`. Upper case, each once; nothing else can be named. |
+| Methods | `Public` takes `GET` and `HEAD` only; `SelfAuthenticated` and `PublicForm` take `GET`, `HEAD` and `POST`. Upper case, each once; nothing else can be named. |
 | `Public` | Nothing to check: the page is the same for everyone. |
+| `PublicForm` | A form a stranger posts to (ADR 0051 decision 1.4). The page is public like a `Public` one; the `POST` is **bounded by the host before the route reads a byte**: one content type, `application/x-www-form-urlencoded` (any case, any parameters such as a charset; any other, or none, is `415` with `{"error":"unsupported_media_type"}`), and a body of at most `TokenExemptRoute.MaximumFormBytes` (16 KiB; a declared length over it is `413` at once with `{"error":"too_large"}`, and a chunked body that runs over it is cut off at the bound and answered `413` when the route reads it). What the host cannot know is whether the post proves that its form was fetched from here: that is the route's own **form token** (the grid pages derive it from a cookie and a key), and a route that takes a `POST` must refuse one with no proof with a status that is not the host's `401`, **setting no cookie, echoing nothing it was sent, and changing nothing**. The contract proves it: a `PublicForm` route that takes `POST` must have an `ExemptProbe` with a `NoTokenFormBody` (and a `NoTokenFormStatus`, `400` by default), and `ExemptContract` posts that body with the form content type and requires the status, no `Set-Cookie`, no echo, the `413` for a body over the bound and the `415` for each other content type. A connection is not proven by it (as for `Public`): a stranger's form post never earns a connection a place against the connection cap. |
 | `SelfAuthenticated` | The service's own endpoint checks a credential (a secret in the path, compared with `TokenGuard.SecretMatches`, which is constant time over SHA-256 of both values as the token is, at least 32 URL-safe random characters, from the environment or a `_file` key, never logged) and refuses a missing or wrong one with `ServiceResponses.WriteUnauthorizedAsync`, so a stranger cannot tell its refusal from the host's. The secret sits in the path, so it appears in the request line of any proxy's access log in front of the service: terminate it where logs are yours, or rotate it as the token is rotated. The host logs the route **template**, never the path, so the host's log never holds it. |
-| Declared in code | The list is part of the service; the start-up log says what is public, by template (`GET,HEAD /pages/* (public)`), once, and the declaration is in the pull request that adds it. At most 32. |
+| Declared in code | The list is part of the service; the start-up log says what is public, by template (`GET,HEAD /pages/* (public)`, `GET,HEAD,POST /signup (public form)`), once, and the declaration is in the pull request that adds it. At most 32. |
 | Start-up validation | A declaration that **overlaps a reserved name** stops the service (`Fatal`, the templates, exit code 3): the health namespace (`/health`, `/health/...`), the admin API's `/v1`, and `/admin`, compared without regard to case because routing is case-insensitive. Two exempt routes that could match one path (the same path, a path under a prefix, a prefix inside another) are refused too. A path that is not plain (below) is refused when the route is declared. |
 
 **How a request is matched.** All of these must hold, or the request goes on to the token check and gets the one `401`:

@@ -149,6 +149,8 @@ services:
   gridpages:
     environment:
       HALCYON__GRIDPAGES__PUBLIC_URL: *grid-url
+      # The pages believe the one proxy the user server does, so the visitor's address (which the account service counts its limits under) is the browser's.
+      HALCYON__GRIDPAGES__TRUSTED_PROXIES: ${HALCYON_EDGE_PROXY_IP:-172.30.91.3}
       HALCYON__GRIDPAGES__LOGIN_URL: https://${HALCYON_PUBLIC_HOST:?}${HALCYON_TLS_PORT:+:}${HALCYON_TLS_PORT:-}/login
 
   region-a:

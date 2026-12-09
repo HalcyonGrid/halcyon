@@ -22,6 +22,9 @@ namespace Halcyon.AdminApi.Grid
     /// <summary>Whether regions may register with the grid server.</summary>
     public sealed record RegistrationModel(bool Enabled);
 
+    /// <summary>The sign-up modes in force (ADR 0051 decision 2): any of <c>invite</c>, <c>open</c> and <c>approval</c> (never <c>open</c> with <c>approval</c>); an empty list means sign-up is closed.</summary>
+    public sealed record SignUpModel(IReadOnlyList<string> Modes);
+
     /// <summary>
     /// What the user server gives the <c>grid</c> routes for the login settings. Concrete with delegates (AGENTS.md rule 2): the library cannot see the user server's login service.
     /// <see cref="Update"/> throws <see cref="ArgumentException"/> (and so <see cref="ArgumentOutOfRangeException"/>) for a value that is not acceptable and any other exception when the database cannot take it; nothing is then changed.
@@ -45,6 +48,17 @@ namespace Halcyon.AdminApi.Grid
     }
 
     /// <summary>
+    /// What the user server gives the sign-up routes: the modes in force and a way to set them. <see cref="Set"/> throws <see cref="ArgumentException"/> for words that are not a set of modes and any other
+    /// exception when the database cannot take them; nothing is then changed.
+    /// </summary>
+    public sealed class SignUpControl
+    {
+        public Func<IReadOnlyList<string>> Read { get; init; }
+
+        public Action<IReadOnlyList<string>> Set { get; init; }
+    }
+
+    /// <summary>
     /// The <c>grid</c> routes (ADR 0037, brief 43 stage 2; <c>grid:write</c>, the reads <c>diagnostics:read</c>): the grid's settings an operator changes while it runs. **Every value is shared**: it is a row of
     /// <c>gridsettings</c> (core upgrade 13), so every copy of the service behind a balancer agrees, within the settings' short cache, and a restart keeps it; no route sets one copy's memory (AGENTS.md rule 13).
     /// The user server serves the login settings and the two location lists, the grid server the registration switch; both serve a group named <c>grid</c>, with different routes.
@@ -53,12 +67,12 @@ namespace Halcyon.AdminApi.Grid
     {
         public const string Tag = "grid";
 
-        /// <summary>The <c>grid</c> group of the user server: the login settings and the two location lists.</summary>
-        public static AdminApiRouteGroup UserServerGroup(string processName, LoginSettingsControl login, LocationListControl defaultRegions, LocationListControl defaultLogins)
+        /// <summary>The <c>grid</c> group of the user server: the login settings, the two location lists and the sign-up modes.</summary>
+        public static AdminApiRouteGroup UserServerGroup(string processName, LoginSettingsControl login, LocationListControl defaultRegions, LocationListControl defaultLogins, SignUpControl signUp)
         {
-            if (login == null || defaultRegions == null || defaultLogins == null)
-                throw new ArgumentException("The user server's grid routes need the three settings.");
-            return Group(processName, login, defaultRegions, defaultLogins, null, null);
+            if (login == null || defaultRegions == null || defaultLogins == null || signUp == null)
+                throw new ArgumentException("The user server's grid routes need the four settings.");
+            return Group(processName, login, defaultRegions, defaultLogins, null, null, signUp);
         }
 
         /// <summary>The <c>grid</c> group of the grid server: the registration switch.</summary>
@@ -66,14 +80,14 @@ namespace Halcyon.AdminApi.Grid
         {
             if (enabled == null || set == null)
                 throw new ArgumentException("The grid server's grid routes need the registration switch.");
-            return Group(processName, null, null, null, enabled, set);
+            return Group(processName, null, null, null, enabled, set, null);
         }
 
         /// <summary>
         /// The <c>grid</c> group with the routes of whichever settings are given (a group is one path segment, and the two processes each serve their own routes in it): the user server gives the login settings and
         /// the lists, the grid server the registration switch. A test that describes every route gives them all.
         /// </summary>
-        public static AdminApiRouteGroup Group(string processName, LoginSettingsControl login, LocationListControl defaultRegions, LocationListControl defaultLogins, Func<bool> registrationEnabled, Action<bool> setRegistration)
+        public static AdminApiRouteGroup Group(string processName, LoginSettingsControl login, LocationListControl defaultRegions, LocationListControl defaultLogins, Func<bool> registrationEnabled, Action<bool> setRegistration, SignUpControl signUp)
         {
             if (String.IsNullOrEmpty(processName))
                 throw new ArgumentException("A process has a name.", nameof(processName));
@@ -83,6 +97,8 @@ namespace Halcyon.AdminApi.Grid
                 group.WithTags(Tag);
                 if (login != null)
                     MapLogin(group, processName, login, defaultRegions, defaultLogins);
+                if (signUp != null)
+                    MapSignUp(group, processName, signUp);
                 if (registrationEnabled != null && setRegistration != null)
                     MapRegistration(group, processName, registrationEnabled, setRegistration);
             });
@@ -122,6 +138,32 @@ namespace Halcyon.AdminApi.Grid
                 MapList(group, processName, "default-logins", "grid.default-logins", "DefaultLogins", defaultLogins,
                     "Where a new account first logs in");
             }
+        }
+
+        private static void MapSignUp(RouteGroupBuilder group, string processName, SignUpControl control)
+        {
+            group.MapGet("/sign-up", (HttpContext context, AdminOperations ops) => ops.ReadAsync(context, () => Task.FromResult<IResult>(TypedResults.Ok(new SignUpModel(control.Read())))))
+                .RequireScope(Scopes.DiagnosticsRead)
+                .WithName("getGridSignUp")
+                .WithSummary("The sign-up modes in force: invite, open, approval, or none (an empty list: sign-up is closed). From the shared data, or from the configuration while nothing was set. Shared by every copy of the user server.")
+                .Produces<SignUpModel>(StatusCodes.Status200OK)
+                .ProducesApiErrors(StatusCodes.Status401Unauthorized, StatusCodes.Status403Forbidden, StatusCodes.Status429TooManyRequests, StatusCodes.Status503ServiceUnavailable);
+
+            group.MapPut("/sign-up", (SignUpModel body, HttpContext context, AdminOperations ops) =>
+                {
+                    if (body?.Modes == null)
+                        return Task.FromResult<IResult>(OperationErrors.BadRequest("Give modes: a list of invite, open and approval (it may be empty, which closes sign-up)."));
+                    return Write(ops, context, "grid.sign-up", processName, body, () =>
+                    {
+                        control.Set(body.Modes.ToList());
+                        return new SignUpModel(control.Read());
+                    });
+                })
+                .RequireScope(Scopes.GridWrite)
+                .WithName("setGridSignUp")
+                .WithSummary("Sets the sign-up modes in the shared data, for every copy of the user server: any of invite, open and approval (open and approval cannot both be in force); an empty list closes sign-up whatever the configuration says. Idempotent.")
+                .Produces<SignUpModel>(StatusCodes.Status200OK)
+                .ProducesApiErrors(StatusCodes.Status400BadRequest, StatusCodes.Status401Unauthorized, StatusCodes.Status403Forbidden, StatusCodes.Status429TooManyRequests, StatusCodes.Status503ServiceUnavailable);
         }
 
         private static void MapList(RouteGroupBuilder group, string processName, string path, string op, string name, LocationListControl control, string what)
@@ -189,7 +231,7 @@ namespace Halcyon.AdminApi.Grid
                 }
                 catch (ArgumentException)
                 {
-                    return Task.FromResult(OperationOutcome.Refused(StatusCodes.Status400BadRequest, OperationErrors.InvalidRequest, "A value is not acceptable (a location is Region Name/x/y/z, a message is at most 2048 characters without control characters)."));
+                    return Task.FromResult(OperationOutcome.Refused(StatusCodes.Status400BadRequest, OperationErrors.InvalidRequest, "A value is not acceptable (a location is Region Name/x/y/z, a message is at most 2048 characters without control characters, the sign-up modes are invite, open and approval, never open with approval)."));
                 }
                 catch (Exception e) when (!(e is OutOfMemoryException))
                 {

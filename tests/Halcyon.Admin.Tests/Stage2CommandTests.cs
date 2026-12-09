@@ -139,6 +139,32 @@ namespace Halcyon.Admin.Tests
         }
 
         [Test]
+        public async Task TheSignUpModesAreRepeatedOptionsAnEmptyOneIsTheEmptyListAndNoneIsAMistakeSentToNobody()
+        {
+            RecordingHandler handler = new RecordingHandler(200, "{\"modes\":[\"invite\"]}");
+
+            Assert.That((await Cli.Run(Shell(), new[] { "grid", "set-sign-up", "--mode", "invite", "--mode", "approval" }, handler: handler)).Exit, Is.EqualTo(0));
+            Assert.That((await Cli.Run(Shell(), new[] { "grid", "set-sign-up", "--mode", "" }, handler: handler)).Exit, Is.EqualTo(0));
+            Assert.That((await Cli.Run(Shell(), new[] { "grid", "set-sign-up" }, handler: handler)).Exit, Is.EqualTo(2), "off is said with an empty --mode, never by saying nothing");
+
+            Assert.That(handler.Sent.Select(s => s.Method + " " + s.Uri), Is.EqualTo(new[] { "PUT http://127.0.0.1:9701/v1/grid/sign-up", "PUT http://127.0.0.1:9701/v1/grid/sign-up" }));
+            Assert.That(handler.Sent[0].Body, Is.EqualTo("{\"modes\":[\"invite\",\"approval\"]}"));
+            Assert.That(handler.Sent[1].Body, Is.EqualTo("{\"modes\":[]}"));
+        }
+
+        [Test]
+        public async Task TheSignUpModesInForceAreShownAsAList()
+        {
+            RecordingHandler handler = new RecordingHandler(200, "{\"modes\":[\"invite\",\"approval\"]}");
+
+            CliResult result = await Cli.Run(Shell(), new[] { "grid", "sign-up" }, handler: handler);
+
+            Assert.That(result.Exit, Is.EqualTo(0), result.Error);
+            Assert.That(handler.Sent.Single().Method + " " + handler.Sent.Single().Uri, Is.EqualTo("GET http://127.0.0.1:9701/v1/grid/sign-up"));
+            Assert.That(result.Out, Does.Contain("invite").And.Contain("approval"));
+        }
+
+        [Test]
         public async Task TheLoginSettingsNeedOneOptionAndTheLevelIsAWholeNumber()
         {
             RecordingHandler handler = new RecordingHandler(200, "{\"minLevel\":100,\"text\":\"Back soon\"}");

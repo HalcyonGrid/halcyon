@@ -991,6 +991,19 @@ namespace Halcyon.Admin
             },
             new CommandSpec
             {
+                Group = "grid", Verb = "sign-up", Method = "GET", Route = "/v1/grid/sign-up", Needs = "diagnostics:read",
+                View = ViewSpec.Record("modes"),
+                Summary = "Shows the sign-up modes in force: invite, open, approval, or none (an empty list: sign-up is closed). Point --url at the user server.",
+            },
+            new CommandSpec
+            {
+                Group = "grid", Verb = "set-sign-up", Method = "PUT", Route = "/v1/grid/sign-up", Needs = "grid:write",
+                View = ViewSpec.Record("modes"),
+                Summary = "Sets the sign-up modes for every copy of the user server: any of invite, open and approval (open and approval cannot both be in force). --mode \"\" closes sign-up whatever the configuration says.",
+                Params = new[] { Body("modes", ParamType.StringList, "A mode: invite, open or approval; repeat the option for each.", required: true, arg: "MODE", flag: "mode") },
+            },
+            new CommandSpec
+            {
                 Group = "grid", Verb = "registration", Method = "GET", Route = "/v1/grid/registration", Needs = "diagnostics:read",
                 View = ViewSpec.Record("enabled"),
                 Summary = "Shows whether regions may register with the grid server (point --url at the grid server).",

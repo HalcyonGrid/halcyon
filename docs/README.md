@@ -20,7 +20,8 @@ An index of the documents in this folder, by who is reading. The [README](../REA
 | [admin-api.md](admin-api.md), [admin-cli.md](admin-cli.md), [admin-operations.md](admin-operations.md) | The `/v1` admin API, its command-line client, and every operator task |
 | [metrics.md](metrics.md) | The metrics every process exports |
 | [security.md](security.md) | Password storage, the login and TLS |
-| [grid-pages.md](grid-pages.md) | The splash, terms, about, help, destinations and status pages |
+| [grid-pages.md](grid-pages.md) | The splash, terms, about, help, destinations, status and sign-up pages |
+| [getting-in.md](getting-in.md) | How residents get an account: sign-up, the account service channel, and the switches that turn each on |
 | [map-change-notices.md](map-change-notices.md) | What a region tells a map tile service when it changes |
 | [compatibility.md](compatibility.md) | What a website toolkit and other operator tooling depend on |
 | [asset-provenance.md](asset-provenance.md) | Where every binary asset Halcyon ships comes from |

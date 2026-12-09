@@ -161,6 +161,7 @@ it needs. Ids are the dashed UUIDs the API gives (`user list` shows them); a val
 | `grid login`, `grid set-login [--min-level N] [--text T]` | `GET`, `PUT /v1/grid/login` (the user server) | `diagnostics:read`, `grid:write` |
 | `grid default-regions`, `grid set-default-regions --location L ...` | `GET`, `PUT /v1/grid/default-regions` (the user server) | `diagnostics:read`, `grid:write` |
 | `grid default-logins`, `grid set-default-logins --location L ...` | `GET`, `PUT /v1/grid/default-logins` (the user server) | `diagnostics:read`, `grid:write` |
+| `grid sign-up`, `grid set-sign-up --mode M ...` | `GET`, `PUT /v1/grid/sign-up` (the user server) | `diagnostics:read`, `grid:write` |
 | `grid registration`, `grid set-registration --enabled true\|false` | `GET`, `PUT /v1/grid/registration` (the grid server) | `diagnostics:read`, `grid:write` |
 | `job list`, `job show JOB_ID`, `job cancel JOB_ID` | `GET /v1/jobs`, `GET`, `DELETE /v1/jobs/{id}` | `jobs:read` (a cancel also needs the scope that started the job) |
 | `events tail [--max-events N] [--last-event-id ID]` | `GET /v1/events` | `jobs:read` |

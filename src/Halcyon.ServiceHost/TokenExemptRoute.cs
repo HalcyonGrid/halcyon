@@ -16,6 +16,14 @@ namespace Halcyon.ServiceHost
         /// would have. <c>GET</c>, <c>HEAD</c> and <c>POST</c>.
         /// </summary>
         SelfAuthenticated,
+
+        /// <summary>
+        /// A form a stranger posts to (ADR 0051 decision 1.4): a page with no token, and a <c>POST</c> with none. <c>GET</c>, <c>HEAD</c> and <c>POST</c>. The host bounds a <c>POST</c> before the
+        /// route reads a byte: one content type (<c>application/x-www-form-urlencoded</c>, any case, with parameters), else <c>415</c>; a body of at most <see cref="TokenExemptRoute.MaximumFormBytes"/>,
+        /// else <c>413</c> (a declared length at once, a chunked body when it passes the bound). What the host cannot know is whether the post carries proof that its form was fetched from here (the
+        /// service's own form token): the route must refuse one that does not, setting no cookie and echoing nothing, and the shared contract proves that it does.
+        /// </summary>
+        PublicForm,
     }
 
     /// <summary>
@@ -39,6 +47,12 @@ namespace Halcyon.ServiceHost
         /// <summary>The longest path the guard will match; a longer one is not a path of a page or a hook and gets the <c>401</c>.</summary>
         public const int MaximumPathLength = 1024;
 
+        /// <summary>The largest body of a <c>POST</c> to a <see cref="TokenExemptionMode.PublicForm"/> route: 16 KiB. A sign-up form is a few short fields.</summary>
+        public const int MaximumFormBytes = 16 * 1024;
+
+        /// <summary>The one content type a <see cref="TokenExemptionMode.PublicForm"/> <c>POST</c> may have (compared without case, parameters such as the charset ignored).</summary>
+        public const string FormContentType = "application/x-www-form-urlencoded";
+
         private static readonly string[] PublicMethods = { "GET", "HEAD" };
         private static readonly string[] SelfAuthenticatedMethods = { "GET", "HEAD", "POST" };
 
@@ -55,6 +69,8 @@ namespace Halcyon.ServiceHost
 
             if (methods == null || methods.Length == 0)
                 throw new ArgumentException("An exempt route names the methods it takes.", nameof(methods));
+            if (!Enum.IsDefined(mode))
+                throw new ArgumentOutOfRangeException(nameof(mode));
             string[] offered = mode == TokenExemptionMode.Public ? PublicMethods : SelfAuthenticatedMethods;
             foreach (string method in methods)
             {
@@ -65,8 +81,6 @@ namespace Halcyon.ServiceHost
             }
             if (methods.Distinct(StringComparer.Ordinal).Count() != methods.Length)
                 throw new ArgumentException("An exempt route names each method once.", nameof(methods));
-            if (!Enum.IsDefined(mode))
-                throw new ArgumentOutOfRangeException(nameof(mode));
 
             Path = path;
             IsPrefix = isPrefix;
@@ -230,10 +244,20 @@ namespace Halcyon.ServiceHost
             }
         }
 
+        private static string ModeName(TokenExemptionMode mode)
+        {
+            switch (mode)
+            {
+                case TokenExemptionMode.Public: return "public";
+                case TokenExemptionMode.PublicForm: return "public form";
+                default: return "self-authenticated";
+            }
+        }
+
         /// <summary>The routes as the start-up log lists them.</summary>
         public static string Describe(IReadOnlyList<TokenExemptRoute> routes)
         {
-            return String.Join("; ", routes.Select(route => route.Template + " (" + (route.Mode == TokenExemptionMode.Public ? "public" : "self-authenticated") + ")"));
+            return String.Join("; ", routes.Select(route => route.Template + " (" + ModeName(route.Mode) + ")"));
         }
     }
 }

@@ -67,5 +67,17 @@
     # the file core_connection_string_file names; never from this file. Give it an account that can only read.
     #core_connection_string_file = "/run/secrets/halcyon_pages_db"
 
+    # Sign-up (ADR 0051, docs/getting-in.md). Where the user server's account service is: its own address on the private network, never the
+    # public one. http or https, no credentials, query or fragment. Unset, the sign-up page says "Sign-up is closed." and nothing is called.
+    #account_service_url = "http://userserver:8002"
+
+    # The account service's secret: the same value as the user server's [AccountService] token (at least 32 characters). A SECRET: not accepted in this
+    # file; give it as HALCYON__GRIDPAGES__ACCOUNT_SERVICE_TOKEN or as a file: account_service_token_file = "/run/secrets/halcyon_account_service_token".
+    # The form tokens of the sign-up page are derived from it, so every copy of this process must have the same one.
+
+    # The proxies whose X-Forwarded-For is believed about who a visitor is: addresses and CIDR ranges, as the user server's [UserServer] trusted_proxies.
+    # The account service counts its limits per visitor address; with no proxy listed every visitor is the TCP peer.
+    #trusted_proxies = ["10.0.0.5"]
+
     # How long the stop keeps serving after SIGTERM with readiness already 503 (0 to 300): a few seconds more than the balancer's poll.
     #shutdown_drain_seconds = 0

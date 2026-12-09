@@ -475,6 +475,8 @@ Neither needs a token, nor does `GET /v1/health`.
 | `PUT /v1/grid/default-regions` `{"locations": ["Plaza/128/128/25"]}` | `grid:write` | Replaces the whole list (at most 100 locations of 128 characters, each `Region Name/x/y/z`; an empty list is an empty list) in the shared data. Idempotent |
 | `GET /v1/grid/default-logins` | `diagnostics:read` | Where a new account first logs in (`defaultlogins.txt` while nothing was set) |
 | `PUT /v1/grid/default-logins` `{"locations": [...]}` | `grid:write` | Replaces that list, as the default regions |
+| `GET /v1/grid/sign-up` | `diagnostics:read` | The sign-up modes in force (the **user server**): `{"modes": ["invite"]}`; an empty list means sign-up is closed. From the row `signup_modes` of `gridsettings`, or `[SignUp] modes` while there is no row. Shared by every copy |
+| `PUT /v1/grid/sign-up` `{"modes": ["invite", "approval"]}` | `grid:write` | Sets the modes for every copy (ADR 0051 decision 2): any of `invite`, `open` and `approval`, never `open` with `approval` (`400`, nothing stored, the message quotes no word); `[]` closes sign-up whatever the configuration says; no `modes` at all is a `400`, not an empty list. The words are stored in their own order, `invite`, `open`, `approval`. The audit line is `grid.sign-up` and names no mode |
 | `GET /v1/grid/registration` | `diagnostics:read` | Whether regions may register with the grid server (the **grid server**): `{"enabled"}`. Shared by every copy of it |
 | `PUT /v1/grid/registration` `{"enabled": false}` | `grid:write` | Turns registration on or off for every copy: the row is read at each registration. **Off, the grid server refuses every simulator login request**, so a registered region that restarts cannot register again either, not only new ones. Idempotent |
 | `GET /v1/jobs` | `jobs:read` | This process's jobs, newest first, at most 200: `{jobs: [...]}`. Finished jobs are kept `job_retention_minutes` |
@@ -574,12 +576,15 @@ agent is the shadow of one elsewhere, a bot is the bot manager's). The audit lin
 
 ### The grid's settings
 
-The `grid` routes (`grid:write`; the reads `diagnostics:read`) change what an operator changes while the grid runs. **Every value is shared**: it is a row of the `gridsettings` table (core upgrade 13), so every copy of the service behind a balancer agrees and a restart keeps it; **no route sets one copy's memory** (AGENTS.md rule 13).
+The `grid` routes (`grid:write`; the reads `diagnostics:read`) change what an operator changes while the grid runs. **Every value is shared**: it is a row of the `gridsettings` table (core upgrade 13, the table the login
+level and the message of the day were already in), so every copy of the service behind a balancer agrees and a restart keeps it; **no route sets one copy's memory** (AGENTS.md rule 13). Nothing new was needed: no new table,
+no new core upgrade (the `signup_modes` row of 10.1 is one more name in the same table).
 
 | Setting | Row | Read by | Staleness bound |
 | --- | --- | --- | --- |
 | Login level and message of the day | `login_level`, `login_motd` | every login on the user server | 5 seconds (`[UserServer] login_settings_cache_seconds`, 0 to 60) |
 | Default regions and default logins | `default_regions`, `default_logins` (one `Region/x/y/z` per line) | the user server, when it picks where a login goes | the same cache |
+| Sign-up modes | `signup_modes` (`invite`, `open`, `approval`, comma separated; an empty row is "off") | the user server's account service, at each `signup/options` call | the same cache |
 | Region registration | `registration_enabled` (`true` or `false`) | the grid server, **at each simulator login request** (no cache) | none |
 
 **No row means the configuration** (`default_loginLevel` and the start-up message, `defaultregions.txt` and `defaultlogins.txt` as read at start-up, `allow_region_registration`); a row of 0, an empty list or `false` is a

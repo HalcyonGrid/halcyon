@@ -38,12 +38,13 @@ namespace Halcyon.ServiceHost
         /// <summary>500: the service failed. Its cause is in the log (the exception's type, never its text).</summary>
         public static readonly byte[] InternalError = Encoding.ASCII.GetBytes("{\"error\":\"internal_error\"}");
 
-        /// <summary>The body for a status the host answers itself with (400 and 413 from the web server, for a request it refused to read).</summary>
+        /// <summary>The body for a status the host answers itself with (400, 413 and 415 from the web server, for a request it refused to read).</summary>
         public static byte[] ForStatus(int status)
         {
             switch (status)
             {
                 case 400: return Encoding.ASCII.GetBytes("{\"error\":\"bad_request\"}");
+                case 415: return Encoding.ASCII.GetBytes("{\"error\":\"unsupported_media_type\"}");
                 case 413: return Encoding.ASCII.GetBytes("{\"error\":\"too_large\"}");
                 default: return Encoding.ASCII.GetBytes("{\"error\":\"error\"}");
             }

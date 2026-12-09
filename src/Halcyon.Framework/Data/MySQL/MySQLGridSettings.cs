@@ -24,9 +24,12 @@ namespace Halcyon.Data.MySQL
         /// <summary>Where a new account first logs in: one <c>Region/x/y/z</c> per line (the user server's, shared by every copy; brief 43 stage 2).</summary>
         public const string DefaultLogins = "default_logins";
 
+        /// <summary>The sign-up modes in force, comma separated (<c>invite,approval</c>; an empty row is "off"): the user server's, shared by every copy (ADR 0051 decision 2, brief 123 item C1).</summary>
+        public const string SignUpModes = "signup_modes";
+
         public static bool IsKnown(string name)
         {
-            return name == LoginLevel || name == LoginMotd || name == RegistrationEnabled || name == DefaultRegions || name == DefaultLogins;
+            return name == LoginLevel || name == LoginMotd || name == RegistrationEnabled || name == DefaultRegions || name == DefaultLogins || name == SignUpModes;
         }
     }
 

@@ -51,6 +51,11 @@ namespace Halcyon.GridPages.Tests
         {
             foreach (string route in HtmlRoutes)
                 yield return new ExemptProbe("GET", route);
+
+            // The form (brief 123 item C1 stage 1): a public form on one exact path, and a post with no form token that changes nothing.
+            yield return new ExemptProbe("GET", "/signup");
+            yield return new ExemptProbe("HEAD", "/signup");
+            yield return new ExemptProbe("POST", "/signup", 400, "x=1") { ContentType = "application/x-www-form-urlencoded", NoTokenFormBody = "x=1", NoTokenFormStatus = 400 };
         }
 
         private static async Task<HttpResponseMessage> Get(string url, HttpMethod method = null)
@@ -208,10 +213,19 @@ namespace Halcyon.GridPages.Tests
         public void TheHtmlPathsAreAContractAndAreDeclaredExemptExactlyOnceEach()
         {
             string[] expected = HtmlRoutes.OrderBy(p => p).ToArray();
+            TokenExemptRoute[] pages = App.TokenExemptions.Where(r => r.Mode == TokenExemptionMode.Public).ToArray();
 
-            Assert.That(App.TokenExemptions.Select(r => r.Path).OrderBy(p => p), Is.EqualTo(expected));
-            Assert.That(App.TokenExemptions.All(r => !r.IsPrefix && r.Mode == TokenExemptionMode.Public), Is.True, "exact paths, public, and no prefix");
-            Assert.That(App.TokenExemptions.All(r => r.Methods.SequenceEqual(new[] { "GET", "HEAD" })), Is.True);
+            Assert.That(pages.Select(r => r.Path).OrderBy(p => p), Is.EqualTo(expected));
+            Assert.That(pages.All(r => !r.IsPrefix), Is.True, "exact paths, public, and no prefix");
+            Assert.That(pages.All(r => r.Methods.SequenceEqual(new[] { "GET", "HEAD" })), Is.True);
+        }
+
+        [Test]
+        public void TheOnlyOtherExemptRouteIsTheSignUpFormOnAnExactPath()
+        {
+            TokenExemptRoute[] others = App.TokenExemptions.Where(r => r.Mode != TokenExemptionMode.Public).ToArray();
+
+            Assert.That(others.Select(r => (r.Path, r.IsPrefix, r.Mode)), Is.EqualTo(new[] { ("/signup", false, TokenExemptionMode.PublicForm) }));
         }
 
         private static string Header(HttpResponseMessage response, string name)

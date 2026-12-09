@@ -60,6 +60,10 @@ namespace Halcyon.AdminApi.Tests
             ("GET /cap/capSecret2/ HTTP/1.1", new[] { "capSecret2" }),
             ("POST /offline_hook/hookSecret3/SaveMessage/ 200", new[] { "hookSecret3" }),
             ("seed %2Fcap%2FcapSecret4%2Fseed", new[] { "capSecret4" }),
+            // The account service's token (brief 123 item C1 stage 1): a bearer on the channel, an environment variable, a settings key and a blob of its own shape.
+            ("account service call refused: Authorization: Bearer accountServiceTok0123456789abcdef from 10.0.0.9", new[] { "accountServiceTok0123456789abcdef" }),
+            ("HALCYON__ACCOUNTSERVICE__TOKEN=acctSvcEnvTok0123456789 and account_service_token = \"acctSvcCfgTok987654\"", new[] { "acctSvcEnvTok0123456789", "acctSvcCfgTok987654" }),
+            ("[AccountService] token_previous: oldAcctSvcTok55555", new[] { "oldAcctSvcTok55555" }),
             ("standard base64 secret c3VwZXJzZWNyZXQr/dmFsdWUvd2l0aC9zbGFzaGVz+K2FuZCtwbHVzZXMrYWJjZGVmZ2g= end", new[] { "c3VwZXJzZWNyZXQr/dmFsdWUvd2l0aC9zbGFzaGVz+K2FuZCtwbHVzZXMrYWJjZGVmZ2g=" }),
         };
 
