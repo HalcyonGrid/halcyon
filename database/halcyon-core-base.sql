@@ -1346,6 +1346,44 @@ INSERT INTO `reserved_name_patterns` (`pattern`, `created`) VALUES
   ('support.*', UNIX_TIMESTAMP());
 
 --
+-- Table structure for table `signup_invites` (core upgrade 22, handoff brief 123 item C1 stage 3)
+--
+-- The invitation codes of sign-up: only the SHA-256 of a code is stored. See database/upgrades/core/0022.
+--
+
+CREATE TABLE `signup_invites` (
+  `id` char(36) CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_520_ci NOT NULL,
+  `code_hash` char(64) CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_520_ci NOT NULL,
+  `created_by` char(36) CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_520_ci NOT NULL,
+  `created` bigint NOT NULL,
+  `expires` bigint NOT NULL DEFAULT 0,
+  `max_uses` int unsigned DEFAULT NULL,
+  `uses` int unsigned NOT NULL DEFAULT 0,
+  `revoked` bigint NOT NULL DEFAULT 0,
+  `label` varchar(64) CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_520_ci NOT NULL DEFAULT '',
+  `for_first` varchar(64) CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_520_ci NOT NULL DEFAULT '',
+  `for_last` varchar(64) CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_520_ci NOT NULL DEFAULT '',
+  PRIMARY KEY (`id`),
+  UNIQUE KEY `code_hash` (`code_hash`),
+  KEY `created_by` (`created_by`, `created`),
+  KEY `created` (`created`)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_520_ci;
+
+--
+-- Table structure for table `signup_invite_uses` (core upgrade 22, handoff brief 123 item C1 stage 3)
+--
+-- The accounts an invitation code made: the code, the account and when.
+--
+
+CREATE TABLE `signup_invite_uses` (
+  `invite_id` char(36) CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_520_ci NOT NULL,
+  `user_id` char(36) CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_520_ci NOT NULL,
+  `used` bigint NOT NULL,
+  PRIMARY KEY (`invite_id`, `user_id`),
+  KEY `user_id` (`user_id`)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_520_ci;
+
+--
 -- Table structure for table `schema_version`
 --
 -- The upgrade scripts in database/upgrades/<series>/ that this database has had, one row each, in the order
@@ -1381,6 +1419,7 @@ INSERT INTO `schema_version` (`series`, `version`, `name`, `applied`) VALUES ('c
 INSERT INTO `schema_version` (`series`, `version`, `name`, `applied`) VALUES ('core', 19, 'utf8mb4-names', UTC_TIMESTAMP());
 INSERT INTO `schema_version` (`series`, `version`, `name`, `applied`) VALUES ('core', 20, 'name-skeletons', UTC_TIMESTAMP());
 INSERT INTO `schema_version` (`series`, `version`, `name`, `applied`) VALUES ('core', 21, 'reserved-first-name-patterns', UTC_TIMESTAMP());
+INSERT INTO `schema_version` (`series`, `version`, `name`, `applied`) VALUES ('core', 22, 'signup-invites', UTC_TIMESTAMP());
 
 /*!40101 SET SQL_MODE=@OLD_SQL_MODE */;
 /*!40014 SET FOREIGN_KEY_CHECKS=@OLD_FOREIGN_KEY_CHECKS */;

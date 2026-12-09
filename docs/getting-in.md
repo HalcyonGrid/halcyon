@@ -13,17 +13,46 @@ By default an account is made by an operator (`halcyon-admin user create`). This
 
 | Piece | Where | State |
 | --- | --- | --- |
-| The channel: `POST /account-service/v1/signup/options` (which modes are in force) and `signup/create` (make an account, in `open` mode only) | user server | Off until `[AccountService] token` is set |
-| The sign-up page `/signup`, a public form: first name, last name, the password twice | grid pages | Says "Sign-up is closed." until a mode is in force |
+| The channel: `POST /account-service/v1/signup/options` (which modes are in force), `signup/create` (make an account: with `open` in force, or with a valid invitation code) and `account/invites` (a resident's own codes, for the account page) | user server | Off until `[AccountService] token` is set |
+| The sign-up page `/signup`, a public form: the invitation code (when `invite` is a mode), first name, last name, the password twice | grid pages | Says "Sign-up is closed." until a mode is in force |
 | The one function that makes an account (`AccountCreation`), called by the admin API's `POST /v1/users`, the console's `create user` and `signup/create` | user server | Always |
-| `register` in `get_grid_info` | user server | Published while `open` is in force, unless `[GridInfo]` sets it |
+| `register` in `get_grid_info` | user server | Published while any sign-up mode is in force (`invite`, `open` or `approval`) and `[GridPages] public_url` is set, unless `[GridInfo]` sets it; the viewer shows it as the sign-up link |
 | The modes: `[SignUp] modes`, and the row `signup_modes` | user server | Empty: closed |
 | `halcyon-admin grid sign-up` and `grid set-sign-up --mode M ...` | admin API of the user server | `GET` and `PUT /v1/grid/sign-up` |
+| The invitation codes: `halcyon-admin sign-up invite`, `invites`, `revoke-invite`, `clear-invite`, `retire-invites`, `clear-invites` | admin API of the user server | `signup:read` and `signup:write`; tables `signup_invites` and `signup_invite_uses` (core upgrade 22) |
 
 **Open sign-up.** With `open` in force, `/signup` asks for a first name, a last name (empty means a single-name account) and a password twice, and sends them to the account service, which makes the account. A name is
 checked as the admin API checks one (Unicode accepted, a look-alike of a reserved name or of an existing one refused), a password must be 8 to 128 characters, and an account made this way has no email address, no
 region of its own and never the reserved-name override, and gets the same inventory and outfit as one an operator makes. The page answers one sentence for each outcome and never says why a name is not available.
-The invitation code and approval arrive with the stages that follow; until then `invite` and `approval` alone leave the form closed.
+Approval arrives with a later stage; until then `approval` alone leaves the form closed.
+
+### Invitation codes
+
+With `invite` in force, `/signup` also asks for a **code**, and an account is made only with one that works (with `open` in force as well the code is optional, and one that is given is used and recorded when it works).
+A code is **20 characters of Crockford's base 32** in four groups of five, for example `7M3K9-Q2W4E-R5T6Y-8P1ZX`: 100 random bits, so there is nothing to guess. The form takes it in any letter case, with spaces or dashes
+anywhere, and reads `O` as `0` and `I` and `L` as `1`. **A code is shown once, when it is made, and only its SHA-256 is stored**: no list, log line, audit line or answer but the one that makes it holds a code,
+and a copy of the database cannot be used to sign up. Lose the code and make another.
+
+| Choice | Default | Range |
+| --- | --- | --- |
+| Uses (how many accounts the code may make) | 1 | any count from 1 to 1,000,000, or unlimited (a group invite) |
+| Lifetime | one week | from one hour with no upper limit, or no end |
+| For a name | any name | one account name (`--for-first`, `--for-last`; a first name alone is a single-name account) |
+| Label | none | up to 64 characters, shown in lists, never part of the code |
+
+An operator makes a code with `halcyon-admin sign-up invite --uses 5 --hours 48 --label friends`, which prints it once. `sign-up invites` lists codes by label and count (never the code), and can filter by state
+(`live`, `partly_used`, `used_up`, `expired`, `revoked`), by who made them and by when. `sign-up revoke-invite ID` stops one code (accounts it made stay), and `sign-up clear-invite ID` deletes one that has ended.
+Two bulk commands act on a filter and say what they did: **`sign-up retire-invites --state S`** stops every chosen code that can still be used, a partly used one too, and **`sign-up clear-invites --state S`** deletes every
+chosen code that can no longer be used, with its record of who was invited. A state is required (`all` is a state), so a forgotten filter is never "everything".
+
+**A resident may make codes too, where the operator allows it.** `[SignUp] resident_invites` is how many unused codes one resident may hold at once; the default, 0, means residents make none.
+`resident_invite_min_account_days` (default 30) is how old an account must be. A resident's code is always single-use and for no name, with a lifetime the resident chooses from one hour to none, and a resident reaches only the codes it made.
+A resident's account page (a later stage) reaches this through the account service call `account/invites` (`make`, `list`, `revoke`, `clear`).
+
+**The limits.** A **wrong code** is one answer ("That invitation code is not valid.") whatever was wrong with it: not a code, nobody made it, used up, expired, revoked or for another name. At most
+`[SignUp] wrong_codes_per_address_hour` (default 10) wrong codes an hour from one address are tried; past it the answer is "busy" and **the table of codes is not read**, so guessing is stopped before it costs a
+query. A use is taken by one conditional statement of the database, so however many sign-ups race for the last use of a code, exactly one has it; a use whose account could not be made (a name in use, a bad password) is
+given back. Codes that ended are swept away after `[SignUp] invite_history_days` (default 90) days, every hour, by every copy of the user server. A code that is **revoked or has run out never unmakes an account**.
 
 ### The limits of open sign-up
 
@@ -46,7 +75,8 @@ An account made through a form also takes one place of the login gate's share fo
    `token_file` and `account_service_token_file`; **never a settings file**, which stops the start), and set `HALCYON__GRIDPAGES__ACCOUNT_SERVICE_URL` to the user server's **private** address, for example
    `http://userserver:8002`. Restart one copy at a time ([upgrading.md](upgrading.md)).
 2. **Choose the ways in** with `halcyon-admin grid set-sign-up --mode invite` (repeat `--mode`; `invite`, `open` and `approval`, never `open` with `approval`), or `[SignUp] modes` in `Halcyon.toml` while you want the setting
-   to survive a restart with no row. Every copy follows the row within 5 seconds. `--mode ""` closes sign-up whatever the file says.
+   to survive a restart with no row. Every copy follows the row within 5 seconds. `--mode ""` closes sign-up whatever the file says. For `invite`, run the database upgrade (core upgrade 22) first and then make codes
+   with `halcyon-admin sign-up invite`.
 3. **Look at it.** `halcyon-admin grid sign-up` shows the modes. `GET /signup` on the grid pages (the grid's `public_url`, `/signup`) shows the closed page, or the form page when a mode is in force.
    The counter `halcyon.signup.attempts` ([metrics.md](metrics.md)) counts attempts by outcome.
 

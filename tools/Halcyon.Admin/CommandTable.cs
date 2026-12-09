@@ -1063,6 +1063,74 @@ namespace Halcyon.Admin
                 Summary = "Prints every job's changes as they happen, one line each, until --max-events, Ctrl-C or the server ends the stream (a revoked token ends it).",
                 Examples = new[] { "halcyon-admin events tail --max-events 20", "halcyon-admin events tail --json" },
             },
+
+            // Sign-up invitation codes (ADR 0051 decisions 5 and 14, brief 123 item C1 stage 3): the user server serves them.
+            new CommandSpec
+            {
+                Group = "sign-up", Verb = "invite", Method = "POST", Route = "/v1/sign-up/invites", Needs = "signup:write",
+                View = ViewSpec.Record("id", "code", "created", "expires", "maxUses", "label", "forFirst", "forLast"),
+                Summary = "Makes an invitation code and prints it: the one time it is shown (only a hash is kept, and no list, log or audit line holds it). One use and one week unless chosen. Treat the output as a secret.",
+                Params = new[]
+                {
+                    Body("maxUses", ParamType.Integer, "How many accounts the code may make (default 1).", flag: "uses", arg: "COUNT", min: 1, max: 1000000),
+                    Body("unlimited", ParamType.Switch, "Any number of uses. Not with --uses."),
+                    Body("lifetimeHours", ParamType.Integer, "How long the code lasts, in hours, from one up with no limit (default 168, a week).", flag: "hours", arg: "HOURS", min: 1, max: int.MaxValue),
+                    Body("noExpiry", ParamType.Switch, "The code never expires (it can still be revoked). Not with --hours.", flag: "no-expiry"),
+                    Body("label", ParamType.String, "A note for you, up to 64 characters, shown in the list (never in the code).", arg: "LABEL"),
+                    Body("forFirst", ParamType.String, "Bind the code to this first name: only an account of that name can use it.", flag: "for-first", arg: "FIRST"),
+                    Body("forLast", ParamType.String, "Bind the code to this last name (with --for-first).", flag: "for-last", arg: "LAST"),
+                },
+                Examples = new[] { "halcyon-admin sign-up invite --uses 5 --hours 48 --label friends" },
+            },
+            new CommandSpec
+            {
+                Group = "sign-up", Verb = "invites", Method = "GET", Route = "/v1/sign-up/invites", Needs = "signup:read",
+                View = ViewSpec.Rows("invites", "id", "label", "state", "uses", "maxUses", "created", "expires", "createdBy"),
+                Summary = "Lists invitation codes by label and count, never the codes themselves. Filter by state, maker and time.",
+                Params = new[]
+                {
+                    new ParamSpec { Name = "state", In = ParamIn.Query, Type = ParamType.String, Arg = "STATE", Help = "live, partly_used, used_up, expired, revoked or all (default all)." },
+                    Query("createdBy", ParamType.Guid, "Only the codes this account made.", flag: "created-by", arg: "USER_ID"),
+                    Query("createdBefore", ParamType.DateTime, "Only the codes made before this time (ISO 8601).", flag: "created-before"),
+                    Query("cursor", ParamType.String, "Where the last page ended (its More line gives it)."),
+                    Limit(),
+                },
+            },
+            new CommandSpec
+            {
+                Group = "sign-up", Verb = "revoke-invite", Method = "DELETE", Route = "/v1/sign-up/invites/{id}", Needs = "signup:write", Destructive = true,
+                View = ViewSpec.Record("id", "state"),
+                Summary = "Revokes one invitation code by its id (invites shows them): it can no longer be used. Accounts it already made stay.",
+                Params = new[] { new ParamSpec { Name = "id", In = ParamIn.Path, Type = ParamType.Guid, Required = true, Arg = "INVITE_ID", Help = "The code's id." } },
+            },
+            new CommandSpec
+            {
+                Group = "sign-up", Verb = "clear-invite", Method = "POST", Route = "/v1/sign-up/invites/{id}/clear", Needs = "signup:write", Destructive = true,
+                View = ViewSpec.Record("id", "cleared"),
+                Summary = "Deletes one invitation code that can no longer be used (used up, expired or revoked), with its record of uses.",
+                Params = new[] { new ParamSpec { Name = "id", In = ParamIn.Path, Type = ParamType.Guid, Required = true, Arg = "INVITE_ID", Help = "The code's id." } },
+            },
+            new CommandSpec
+            {
+                Group = "sign-up", Verb = "retire-invites", Method = "POST", Route = "/v1/sign-up/invites/retire", Needs = "signup:write", Destructive = true,
+                View = ViewSpec.Record("retired"),
+                Summary = "Stops every chosen code that can still be used, a partly used one too, and prints how many. A state is required (use all for every code).",
+                Params = FilterParams(),
+            },
+            new CommandSpec
+            {
+                Group = "sign-up", Verb = "clear-invites", Method = "POST", Route = "/v1/sign-up/invites/clear", Needs = "signup:write", Destructive = true,
+                View = ViewSpec.Record("cleared", "usesRemoved"),
+                Summary = "Deletes every chosen code that can no longer be used, with its record of uses, and prints how many of each. Codes that can still be used are never cleared. A state is required.",
+                Params = FilterParams(),
+            },
+        };
+
+        private static ParamSpec[] FilterParams() => new[]
+        {
+            new ParamSpec { Name = "state", In = ParamIn.Body, Type = ParamType.String, Required = true, Arg = "STATE", Help = "live, partly_used, used_up, expired, revoked or all." },
+            Body("createdBy", ParamType.Guid, "Only the codes this account made.", flag: "created-by", arg: "USER_ID"),
+            Body("createdBefore", ParamType.DateTime, "Only the codes made before this time (ISO 8601).", flag: "created-before"),
         };
 
         private static ParamSpec ScopeArg() => new ParamSpec { Name = "scope", In = ParamIn.Path, Type = ParamType.Scope, Required = true, Arg = "SCOPE", Help = "A scope name, for example users:read." };
@@ -1084,6 +1152,7 @@ namespace Halcyon.Admin
             ("archive", "Archives in a region process's content folder: list, scan, load, save (a file name, never a path)"),
             ("terrain", "A running region's terrain: fill, elevate, lower, multiply, flip, rescale, bake, revert, load, save (a region process)"),
             ("estate", "Estates: list, show, put a region in an estate, set the owner and the managers (the user server)"),
+            ("sign-up", "Sign-up invitation codes: make, list, revoke, retire and clear (the user server)"),
             ("names", "Look-alike names: the reserved name patterns, the report of names that conflict, the backfill of their skeletons, the display names that look like a name (the user server)"),
             ("grid", "The grid's settings, shared by every copy: login level and message, default regions and logins (user server), registration (grid server)"),
             ("job", "Jobs: what long operations run as: list, show, cancel"),

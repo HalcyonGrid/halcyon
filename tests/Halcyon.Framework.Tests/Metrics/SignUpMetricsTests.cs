@@ -34,6 +34,7 @@ namespace Halcyon.Framework.Tests.Metrics
         [TestCase("name_unavailable")]
         [TestCase("bad_name")]
         [TestCase("bad_password")]
+        [TestCase("bad_code")]
         [TestCase("bad_request")]
         [TestCase("error")]
         public void AnAttemptIsCountedUnderItsOutcomeAndNoOther(string outcome)

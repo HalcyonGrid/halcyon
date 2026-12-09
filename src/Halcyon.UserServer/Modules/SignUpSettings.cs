@@ -31,6 +31,18 @@ namespace Halcyon.Grid.UserServer.Modules
         /// <summary><c>accounts_per_hour</c>: accounts made by sign-up on the whole grid in an hour, a brake on a flood from many addresses.</summary>
         public int AccountsPerHour { get; init; } = 30;
 
+        /// <summary><c>wrong_codes_per_address_hour</c>: wrong invitation codes from one address in an hour (ADR 0051 decision 7); past it the answer is "busy", before the table of codes is read.</summary>
+        public int WrongCodesPerAddressPerHour { get; init; } = 10;
+
+        /// <summary><c>resident_invites</c>: how many unused codes a resident may hold at once; 0 (the default) means residents make none (ADR 0051 decision 5.4).</summary>
+        public int ResidentInvites { get; init; }
+
+        /// <summary><c>resident_invite_min_account_days</c>: how old an account must be before it may make a code.</summary>
+        public int ResidentInviteMinAccountDays { get; init; } = 30;
+
+        /// <summary><c>invite_history_days</c>: how long an ended code and its uses are kept (ADR 0051 decision 16).</summary>
+        public int InviteHistoryDays { get; init; } = 90;
+
         /// <exception cref="InvalidOperationException">A word is not a mode, or the modes contradict each other; the message names the key and quotes nothing.</exception>
         public static SignUpSettings From(IConfigSource source)
         {
@@ -49,11 +61,23 @@ namespace Halcyon.Grid.UserServer.Modules
                 PostsPerAddressPerHour = Limit(config, "posts_per_address_hour", 20),
                 AccountsPerAddressPerDay = Limit(config, "accounts_per_address_day", 3),
                 AccountsPerHour = Limit(config, "accounts_per_hour", 30),
+                WrongCodesPerAddressPerHour = Limit(config, "wrong_codes_per_address_hour", 10),
+                ResidentInvites = Range(config, "resident_invites", 0, 0, 1000),
+                ResidentInviteMinAccountDays = Range(config, "resident_invite_min_account_days", 30, 0, 3650),
+                InviteHistoryDays = Range(config, "invite_history_days", 90, 1, 3650),
             };
         }
 
         /// <summary>The most any of the throttles may be set to: a limit is a bound, and a number beyond this is a mistake.</summary>
         public const int MaximumLimit = 1000000;
+
+        private static int Range(IConfig config, string key, int fallback, int minimum, int maximum)
+        {
+            int value = config?.GetInt(key, fallback) ?? fallback;
+            if (value < minimum || value > maximum)
+                throw new InvalidOperationException("[SignUp] " + key + " must be " + minimum + " to " + maximum + " (default " + fallback + ").");
+            return value;
+        }
 
         private static int Limit(IConfig config, string key, int fallback)
         {

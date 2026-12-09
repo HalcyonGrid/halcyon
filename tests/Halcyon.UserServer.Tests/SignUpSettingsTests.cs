@@ -55,6 +55,37 @@ namespace Halcyon.UserServer.Tests
             Assert.That(e.Message, Does.Contain("[SignUp] " + line.Substring(0, line.IndexOf(' '))));
         }
 
+        [Test]
+        public void TheInviteSettingsHaveTheDefaultsOfTheDecision()
+        {
+            SignUpSettings settings = SignUpSettings.From(new ConfigSource());
+
+            Assert.That((settings.WrongCodesPerAddressPerHour, settings.ResidentInvites, settings.ResidentInviteMinAccountDays, settings.InviteHistoryDays), Is.EqualTo((10, 0, 30, 90)));
+        }
+
+        [Test]
+        public void TheInviteSettingsAreSettings()
+        {
+            SignUpSettings settings = SignUpSettings.From(Toml("[SignUp]\nwrong_codes_per_address_hour = 3\nresident_invites = 5\nresident_invite_min_account_days = 0\ninvite_history_days = 365\n"));
+
+            Assert.That((settings.WrongCodesPerAddressPerHour, settings.ResidentInvites, settings.ResidentInviteMinAccountDays, settings.InviteHistoryDays), Is.EqualTo((3, 5, 0, 365)));
+        }
+
+        [TestCase("wrong_codes_per_address_hour = 0")]
+        [TestCase("wrong_codes_per_address_hour = 1000001")]
+        [TestCase("resident_invites = -1")]
+        [TestCase("resident_invites = 1001")]
+        [TestCase("resident_invite_min_account_days = -1")]
+        [TestCase("resident_invite_min_account_days = 3651")]
+        [TestCase("invite_history_days = 0")]
+        [TestCase("invite_history_days = 3651")]
+        public void AnInviteSettingOutOfRangeStopsTheStartAndNamesTheKey(string line)
+        {
+            InvalidOperationException e = Assert.Throws<InvalidOperationException>(() => SignUpSettings.From(Toml("[SignUp]\n" + line + "\n")));
+
+            Assert.That(e.Message, Does.Contain("[SignUp] " + line.Substring(0, line.IndexOf(' '))));
+        }
+
         [TestCase("modes = [\"invite\"]", new[] { "invite" })]
         [TestCase("modes = [\"approval\", \"invite\"]", new[] { "invite", "approval" })]
         [TestCase("modes = [\"open\", \"invite\", \"open\"]", new[] { "invite", "open" })]

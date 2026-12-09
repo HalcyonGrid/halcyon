@@ -36,6 +36,7 @@ namespace Halcyon.Framework.Tests
             ("Halcyon.Framework/Data/MySQL/Inventory/MysqlStorageImpl.cs", @"Thread\.Sleep\(Random\.Shared", "retry back-off jitter"),
             ("Halcyon.ImBridge/ImBridgeService.cs", @"Task\.Delay\(TimeSpan\.FromSeconds\(Random\.Shared", "sweep start jitter"),
             ("Halcyon.ImBridge/Xmpp/ComponentStream.cs", @"jittered = .*Random\.Shared", "reconnect back-off jitter"),
+            ("Halcyon.UserServer/Modules/InviteSweeper.cs", @"TimeSpan\.FromSeconds\(120 \+ Random\.Shared", "sweep start jitter"),
             ("Halcyon.OfflineMessages/OfflinePurgeService.cs", @"Random\.Shared\.NextDouble", "purge interval jitter"),
             ("Halcyon.OfflineMessages/OfflineStore.cs", @"Task\.Delay\(Random\.Shared", "retry back-off jitter"),
             ("Halcyon.Physics/JoltPrim.cs", @"DepenetrationRandom = Random\.Shared", "the size of a nudge that separates overlapping prims (a test seam: seeded in the physics tests)"),

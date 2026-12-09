@@ -42,7 +42,7 @@ namespace Halcyon.Grid.UserServer.Modules
         private long m_refused;
         private long m_lastReport = Environment.TickCount64;
 
-        public AccountServiceRoutes(AccountServiceSettings settings, SignUpModesSetting modes, SignUpService signUp = null)
+        public AccountServiceRoutes(AccountServiceSettings settings, SignUpModesSetting modes, SignUpService signUp = null, AccountInviteService invites = null)
         {
             if (settings == null)
                 throw new ArgumentNullException(nameof(settings));
@@ -62,6 +62,8 @@ namespace Halcyon.Grid.UserServer.Modules
             };
             if (signUp != null)
                 m_routes[Prefix + "signup/create"] = signUp.Create;
+            if (invites != null)
+                m_routes[Prefix + "account/invites"] = invites.Handle;
         }
 
         /// <summary>True when there is a token, so the routes are served.</summary>

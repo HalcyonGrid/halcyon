@@ -38,10 +38,12 @@ namespace Halcyon.Grid.UserServer.Modules
         public const string PostKeyPrefix = "signup:post:";
         public const string AccountKeyPrefix = "signup:acct:";
         public const string GridKey = "signup:grid";
+        public const string WrongCodeKeyPrefix = "signup:code:";
 
         public static readonly TimeSpan PostWindow = TimeSpan.FromHours(1);
         public static readonly TimeSpan AccountAddressWindow = TimeSpan.FromHours(24);
         public static readonly TimeSpan AccountGridWindow = TimeSpan.FromHours(1);
+        public static readonly TimeSpan WrongCodeWindow = TimeSpan.FromHours(1);
 
         private static readonly TimeSpan CounterReportEvery = TimeSpan.FromMinutes(1);
 
@@ -50,15 +52,17 @@ namespace Halcyon.Grid.UserServer.Modules
         private readonly SignUpSettings m_settings;
         private readonly IThrottleCounters m_counters;
         private readonly LoginGate m_gate;
+        private readonly SignUpInviteStore m_invites;
         private long m_lastCounterReport = Environment.TickCount64 - (long)CounterReportEvery.TotalMilliseconds;
 
-        public SignUpService(UserProfileManager users, SignUpModesSetting modes, SignUpSettings settings, IThrottleCounters counters, LoginGate gate)
+        public SignUpService(UserProfileManager users, SignUpModesSetting modes, SignUpSettings settings, IThrottleCounters counters, LoginGate gate, SignUpInviteStore invites = null)
         {
             m_users = users ?? throw new ArgumentNullException(nameof(users));
             m_modes = modes ?? throw new ArgumentNullException(nameof(modes));
             m_settings = settings ?? throw new ArgumentNullException(nameof(settings));
             m_counters = counters ?? throw new ArgumentNullException(nameof(counters));
             m_gate = gate ?? throw new ArgumentNullException(nameof(gate));
+            m_invites = invites;
         }
 
         /// <summary>The route <c>signup/create</c>: the call is synchronous, as the user server's handlers are; the counters are awaited here.</summary>
@@ -71,12 +75,17 @@ namespace Halcyon.Grid.UserServer.Modules
 
         private async Task<AccountServiceAnswer> CreateAsync(JsonElement? body)
         {
-            if (!ReadFields(body, out string first, out string last, out string password, out string addressText))
+            if (!ReadFields(body, out string first, out string last, out string password, out string addressText, out string code))
                 return new AccountServiceAnswer(400, "bad_request", null);
 
-            // Open is the one mode that makes an account at once with no word from anyone else; with any other set of modes a stranger's form is not an attempt.
-            if (!m_modes.Current.Contains(SignUpModes.Open))
+            // With open in force no one else's word is needed. Without it, a valid invitation code is the way in (ADR 0051 decision 4.1): with no code, or with no table of codes, the form is not an attempt. Approval
+            // is a mode of its own and has no path through this call yet.
+            bool open = m_modes.Current.Contains(SignUpModes.Open);
+            bool inviteMode = m_invites != null && m_modes.Current.Contains(SignUpModes.Invite);
+            bool codeGiven = !String.IsNullOrWhiteSpace(code);
+            if (!open && !(inviteMode && codeGiven))
                 return Decided("closed");
+            bool codeIsTheGate = !open;
 
             IPAddress address = IPAddress.TryParse(addressText, out IPAddress parsed) ? parsed : null;
             string part = LoginThrottle.AddressPart(address);
@@ -90,6 +99,10 @@ namespace Halcyon.Grid.UserServer.Modules
                     return Decided("busy");
                 if (await m_counters.GetAsync(GridKey).ConfigureAwait(false) >= m_settings.AccountsPerHour)
                     return Decided("busy");
+
+                // The wrong-code limit is read before the table is: a guesser is refused without a query (ADR 0051 decision 7).
+                if (codeIsTheGate && await m_counters.GetAsync(WrongCodeKeyPrefix + part).ConfigureAwait(false) >= m_settings.WrongCodesPerAddressPerHour)
+                    return Decided("busy");
             }
             catch (Exception e) when (!(e is OutOfMemoryException))
             {
@@ -97,7 +110,39 @@ namespace Halcyon.Grid.UserServer.Modules
                 return Decided("busy");
             }
 
+            Guid? invite = null;
+            if (inviteMode && codeGiven)
+            {
+                bool failed = false;
+                try
+                {
+                    invite = TakeTheUse(code, first, last);
+                }
+                catch (Exception e) when (!(e is OutOfMemoryException))
+                {
+                    // The type only: a message may quote a statement.
+                    m_log.ErrorFormat("[SIGN-UP]: The table of invitation codes could not be used ({0}); sign-up by code is unavailable until it can.", e.GetType().Name);
+                    failed = true;
+                }
+
+                if (failed)
+                    return new AccountServiceAnswer(500, "error", null);
+                if (invite == null && codeIsTheGate)
+                {
+                    await CountTheWrongCodeAsync(part).ConfigureAwait(false);
+                    return Decided("bad_code");
+                }
+            }
+
             AccountCreationResult made = AccountCreation.CreateForSignUp(m_users, first, last, password, m_gate, address);
+            if (invite != null)
+            {
+                if (made.Outcome == AccountCreationOutcome.Created)
+                    RecordTheUse(invite.Value, made.Id.Guid);
+                else
+                    GiveTheUseBack(invite.Value);
+            }
+
             switch (made.Outcome)
             {
                 case AccountCreationOutcome.Created:
@@ -123,6 +168,57 @@ namespace Halcyon.Grid.UserServer.Modules
                     return Decided("busy");
                 default:
                     return new AccountServiceAnswer(500, "error", null);
+            }
+        }
+
+        /// <summary>
+        /// Takes one use of the code, in one conditional statement of the store, or null for any code that cannot be used: one that cannot be a code, one nobody made, one used up, expired or revoked, and one for another name,
+        /// all alike. The name is compared as an account would be stored (composed, a first name alone being the placeholder last name).
+        /// </summary>
+        private Guid? TakeTheUse(string typed, string first, string last)
+        {
+            if (!InviteCodes.TryNormalise(typed, out string normalised))
+                return null;
+
+            string forFirst = AccountRules.NormalizeName(first) ?? String.Empty;
+            string typedLast = AccountRules.NormalizeName(last);
+            string forLast = typedLast == null && !String.IsNullOrEmpty(last) ? String.Empty : AccountRules.StoredLastName(typedLast);
+            return m_invites.TryUse(InviteCodes.Hash(normalised), forFirst, forLast);
+        }
+
+        private void RecordTheUse(Guid invite, Guid user)
+        {
+            try
+            {
+                m_invites.RecordUse(invite, user);
+            }
+            catch (Exception e) when (!(e is OutOfMemoryException))
+            {
+                m_log.ErrorFormat("[SIGN-UP]: The use of invitation code {0} by account {1} could not be recorded ({2}); the account exists.", invite, user, e.GetType().Name);
+            }
+        }
+
+        private void GiveTheUseBack(Guid invite)
+        {
+            try
+            {
+                m_invites.GiveBack(invite);
+            }
+            catch (Exception e) when (!(e is OutOfMemoryException))
+            {
+                m_log.ErrorFormat("[SIGN-UP]: A use of invitation code {0} could not be given back ({1}); the code shows one use more than it made.", invite, e.GetType().Name);
+            }
+        }
+
+        private async Task CountTheWrongCodeAsync(string part)
+        {
+            try
+            {
+                await m_counters.IncrementAsync(WrongCodeKeyPrefix + part, WrongCodeWindow).ConfigureAwait(false);
+            }
+            catch (Exception e) when (!(e is OutOfMemoryException))
+            {
+                ReportCounters(e);
             }
         }
 
@@ -157,14 +253,14 @@ namespace Halcyon.Grid.UserServer.Modules
         /// The body's fields: each a string or absent (null counts as absent). Anything else is not a call this contract makes. A name or a password that is absent is the empty one, which the account function refuses by
         /// its class; nothing here repeats a value.
         /// </summary>
-        private static bool ReadFields(JsonElement? body, out string first, out string last, out string password, out string address)
+        private static bool ReadFields(JsonElement? body, out string first, out string last, out string password, out string address, out string code)
         {
-            first = last = password = address = String.Empty;
+            first = last = password = address = code = String.Empty;
             if (body == null)
                 return true;
 
             JsonElement root = body.Value;
-            return TryString(root, "first", out first) && TryString(root, "last", out last) && TryString(root, "password", out password) && TryString(root, "address", out address);
+            return TryString(root, "first", out first) && TryString(root, "last", out last) && TryString(root, "password", out password) && TryString(root, "address", out address) && TryString(root, "code", out code);
         }
 
         private static bool TryString(JsonElement root, string name, out string value)

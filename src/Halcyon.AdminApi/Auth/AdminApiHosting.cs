@@ -140,7 +140,11 @@ namespace Halcyon.AdminApi.Auth
                 .Concat(new[] { Regions.RegionRoutes.Group(new MySQLRegionDefinitions(coreConnection), guard) })
                 .ToList();
             if (users != null)
+            {
                 groups.Add(Names.NameRoutes.Group(nameStore, guard));
+                // The invitation codes of sign-up (ADR 0051 decisions 5 and 14): served where the accounts are.
+                groups.Add(SignUp.SignUpRoutes.Group(new SignUpInviteStore(coreConnection)));
+            }
 
             // The estates (ADR 0037, brief 43 stage 3): where the accounts are, because an owner or a manager must be one.
             if (users != null)

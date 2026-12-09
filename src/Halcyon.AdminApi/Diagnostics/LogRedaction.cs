@@ -18,6 +18,7 @@ namespace Halcyon.AdminApi.Diagnostics
     /// <item><description>the user and password of a URL (<c>scheme://user:password@host</c>);</description></item>
     /// <item><description>a connection string: two or more <c>key=value;</c> pairs whose keys are connection keys (<c>Server</c>, <c>Database</c>, <c>Uid</c>, <c>Pwd</c> ...), the whole run, host included;</description></item>
     /// <item><description>the value of a secret-named key (<c>key=value</c>, <c>key: value</c>, <c>"key":"value"</c>) where the name contains password, passwd, pwd, secret, token, key, credential, connection, authorization, hash, salt, signature, session or circuit anywhere in it and in any case, or is exactly <c>ses</c> or <c>sid</c>;</description></item>
+    /// <item><description>an invitation code: the value of a key named <c>invite code</c>, the value of a key named <c>code</c> that has the code's shape (20 letters and digits), or four groups of five joined by dashes;</description></item>
     /// <item><description>a password hash in its encoded form (<c>$argon2id$...</c>, <c>$2b$...</c>, <c>$6$...</c>);</description></item>
     /// <item><description>a secret-sized blob: 40 or more characters of base64 or base64url that mix letters and digits (an admin API token is 64), or 40 or more hexadecimal digits (a SHA-1, SHA-256 or longer digest);</description></item>
     /// <item><description>an email address.</description></item>
@@ -75,6 +76,14 @@ namespace Halcyon.AdminApi.Diagnostics
         private static readonly Regex s_keyValue = Make(
             @"(?<![\w.\-])(?<key>[""']?(?:[\w.\-]{0,40}(?:password|passwd|pwd|secret|token|key|credential|connection|authorization|hash|salt|signature|session|sessid|circuit)[\w.\-]{0,40}|ses|sid)[""']?)(?<sep>[ \t]*[:=][ \t]*)(?!\[redacted)(?<value>""(?:[^""\\\r\n]|\\.)*""|'(?:[^'\\\r\n]|\\.)*'|[^\s;,&""')\]}]+)");
 
+        // An invitation code (ADR 0051 decision 5, brief 123 item C1 stage 3): 20 characters of letters and digits, typed in any case with spaces or dashes between. A key that says "invite code" takes any value after it (a typed
+        // wrong code is whatever the resident typed); a key that is only "code" takes one that has the code's shape, so that "exit code=1" is left alone. The shape on its own, four groups of five joined by dashes, is the third.
+        private static readonly Regex s_inviteCodeKey = Make(@"(?<![\w.\-])(?<key>[""']?invite[ _\-]?code[""']?)(?<sep>[ \t]*[:=][ \t]*[""']?)(?!\[redacted)(?:[0-9A-Za-z](?:[ \t\-]{0,2}[0-9A-Za-z]){19}|[^\s""',;}\]]+)");
+
+        private static readonly Regex s_codeKey = Make(@"(?<![\w.\-])(?<key>[""']?code[""']?)(?<sep>[ \t]*[:=][ \t]*[""']?)[0-9A-Za-z](?:[ \t\-]{0,2}[0-9A-Za-z]){19}(?![0-9A-Za-z])");
+
+        private static readonly Regex s_codeShape = Make(@"(?<![0-9A-Za-z\-])[0-9A-Za-z]{5}(?:-[0-9A-Za-z]{5}){3}(?![0-9A-Za-z\-])");
+
         private static readonly Regex s_hash = Make(@"\$argon2(?:id|i|d)\$[^\s""']+|\$(?:1|2[abxy]?|5|6|y|7)\$[./A-Za-z0-9$,=]{6,}");
 
         private static readonly Regex s_blob = Make(@"(?<![A-Za-z0-9_\-])[A-Za-z0-9_\-]{40,}(?![A-Za-z0-9_\-])");
@@ -103,6 +112,9 @@ namespace Halcyon.AdminApi.Diagnostics
                 text = s_userInfo.Replace(text, "${scheme}" + Mark("credential") + "@");
                 text = s_connectionString.Replace(text, Mark("connection string"));
                 text = s_keyValue.Replace(text, "${key}${sep}" + Mark("secret"));
+                text = s_inviteCodeKey.Replace(text, "${key}${sep}" + Mark("invitation code"));
+                text = s_codeKey.Replace(text, "${key}${sep}" + Mark("invitation code"));
+                text = s_codeShape.Replace(text, Mark("invitation code"));
                 text = s_hash.Replace(text, Mark("password hash"));
                 text = s_blob.Replace(text, MixedLettersAndDigits);
                 text = s_base64.Replace(text, Base64);

@@ -202,6 +202,8 @@ namespace Halcyon.Framework.Tests
         [TestCase("modes = [\"open\"]")]
         [TestCase("modes = [\"invite\"]")]
         [TestCase("modes = [\"approval\", \"invite\"]")]
+        [TestCase("modes = [\"approval\"]")]
+        [TestCase("modes = [\"invite\", \"open\"]")]
         public void WithSignUpModesAndAPublicUrlRegisterIsTheSignUpPage(string modes)
         {
             XmlDocument document = GridInfoOf("[SignUp]\n" + modes + "\n[GridPages]\npublic_url = \"https://grid.example/pages/\"\n");
@@ -246,6 +248,9 @@ namespace Halcyon.Framework.Tests
             modes = new[] { "open" };
             Assert.That(service.RestGetGridInfoMethod(null, null, null, null, null), Does.Contain("<register>http://pages.example/signup</register>"));
             Assert.That(((System.Collections.Hashtable)service.XmlRpcGridInfoMethod(null, null).Value)["register"], Is.EqualTo("http://pages.example/signup"));
+
+            modes = new[] { "invite" };
+            Assert.That(service.RestGetGridInfoMethod(null, null, null, null, null), Does.Contain("<register>http://pages.example/signup</register>"), "a grid that lets people in by invitation publishes the link too: the form is where the code is typed");
 
             modes = new string[0];
             Assert.That(service.RestGetGridInfoMethod(null, null, null, null, null), Does.Not.Contain("<register>"), "closing sign-up takes the link away");

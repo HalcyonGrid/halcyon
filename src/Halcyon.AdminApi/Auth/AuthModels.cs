@@ -124,6 +124,11 @@ namespace Halcyon.AdminApi.Auth
         public const string KeyNotFound = "key_not_found";
         public const string PasswordRequired = "password_required";
 
+        // The sign-up invitation codes (handoff brief 123 item C1 stage 3).
+        public const string InviteNotFound = "invite_not_found";
+        public const string InviteEnded = "invite_ended";
+        public const string InviteUsable = "invite_usable";
+
         // Region definition routes (handoff brief 11 stage 2). name_taken is shared with the account routes.
         public const string RegionNotFound = "region_not_found";
         public const string RegionExists = "region_exists";

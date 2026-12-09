@@ -44,6 +44,14 @@ namespace Halcyon.Testing
 
         public List<Call> Calls { get; } = new List<Call>();
 
+        /// <summary>The accounts <see cref="GetUserProfile(UUID, bool)"/> finds by id, for a caller that reads an account's age.</summary>
+        public Dictionary<UUID, UserProfileData> Profiles { get; } = new Dictionary<UUID, UserProfileData>();
+
+        public override UserProfileData GetUserProfile(UUID uuid, bool forceRefresh)
+        {
+            return Profiles.TryGetValue(uuid, out UserProfileData profile) ? profile : null;
+        }
+
         /// <summary>What the next creation answers: a lost race (the claim of the name's skeleton failed) when set to a verdict, otherwise it makes the account.</summary>
         public NameVerdict LoseTheRaceWith { get; set; } = NameVerdict.Allowed;
 

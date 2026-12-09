@@ -67,6 +67,14 @@ namespace Halcyon.AdminApi.Tests
             // The sign-up call (brief 123 item C1 stage 2): the body of POST /account-service/v1/signup/create, as a careless line or an exception message would carry it, and a form's fields.
             ("POST /account-service/v1/signup/create body {\"address\":\"203.0.113.7\",\"first\":\"Alice\",\"last\":\"Jones\",\"password\":\"signUpTypedPw99\"} 200", new[] { "signUpTypedPw99" }),
             ("sign-up form first=Alice&last=Jones&password=formTypedPw1234&password2=formTypedPw1234 refused", new[] { "formTypedPw1234" }),
+            // The invitation codes (brief 123 item C1 stage 3): a code is 20 characters in four groups of five, typed in any case, with or without the dashes; it is in the sign-up body and the form, and in the answer of making one.
+            ("POST /account-service/v1/signup/create body {\"address\":\"203.0.113.7\",\"first\":\"Alice\",\"last\":\"Jones\",\"password\":\"signUpTypedPw99\",\"code\":\"ABCDE-FGHJK-MNPQR-STVWX\"} 200", new[] { "ABCDE-FGHJK-MNPQR-STVWX", "signUpTypedPw99" }),
+            ("sign-up form first=Alice&last=Jones&code=abcdefghjkmnpqrstvwx&password=formTypedPw1234 refused", new[] { "abcdefghjkmnpqrstvwx", "formTypedPw1234" }),
+            ("sign-up form code=abcde fghjk mnpqr stvwx refused", new[] { "abcde fghjk mnpqr stvwx" }),
+            ("invite code: 7M3K9-Q2W4E-R5T6Y-8P1ZX was refused", new[] { "7M3K9-Q2W4E-R5T6Y-8P1ZX" }),
+            ("the typed invite_code=7m3k9q2w4er5t6y8p1zx did not match", new[] { "7m3k9q2w4er5t6y8p1zx" }),
+            ("made {\"id\":\"0a0a0a0a-1111-2222-3333-444444444444\",\"code\":\"7M3K9-Q2W4E-R5T6Y-8P1ZX\",\"maxUses\":1}", new[] { "7M3K9-Q2W4E-R5T6Y-8P1ZX" }),
+            ("exception while using ZZZZZ-11111-aaaaa-99999 for the account", new[] { "ZZZZZ-11111-aaaaa-99999" }),
             ("standard base64 secret c3VwZXJzZWNyZXQr/dmFsdWUvd2l0aC9zbGFzaGVz+K2FuZCtwbHVzZXMrYWJjZGVmZ2g= end", new[] { "c3VwZXJzZWNyZXQr/dmFsdWUvd2l0aC9zbGFzaGVz+K2FuZCtwbHVzZXMrYWJjZGVmZ2g=" }),
         };
 
@@ -123,6 +131,9 @@ namespace Halcyon.AdminApi.Tests
         [TestCase("[CAPS]: Recreating caps for agent 0a0a0a0a-1111-2222-3333-444444444444.  The new caps path is the old one.")]
         [TestCase("Region 'Hash Brown Plaza' has 12 objects, 40 prims; owner Test User")]
         [TestCase("the URL is http://sim.example.org:9000/simstatus/ and the caps are served from /CAPS/ only")]
+        [TestCase("exit code=1 after 3 retries; status code: 404; zip code 90210; the code is clean")]
+        [TestCase("admin-api sign-up invite.make id 0a0a0a0a-1111-2222-3333-444444444444 outcome ok")]
+        [TestCase("Halcyon-Region-Plaza-Terrain-Backup finished: three-word-names are not codes")]
         [TestCase("")]
         public void OrdinaryLinesAreLeftAlone(string line)
         {

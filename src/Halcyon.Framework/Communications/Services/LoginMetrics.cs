@@ -69,9 +69,9 @@ namespace Halcyon.Framework.Communications.Services
 
         /// <summary>
         /// The outcomes of a sign-up attempt, a fixed list: <c>created</c> (an account was made), <c>closed</c> (the modes in force have no way to make an account), <c>busy</c> (a throttle, the hash gate or the counters),
-        /// <c>name_unavailable</c> (a name in use, a look-alike or a reserved name), <c>bad_name</c>, <c>bad_password</c>, <c>bad_request</c> and <c>error</c>.
+        /// <c>name_unavailable</c> (a name in use, a look-alike or a reserved name), <c>bad_name</c>, <c>bad_password</c>, <c>bad_code</c> (an invitation code that cannot be used, whatever the reason), <c>bad_request</c> and <c>error</c>.
         /// </summary>
-        public static readonly string[] SignUpOutcomes = { "created", "closed", "busy", "name_unavailable", "bad_name", "bad_password", "bad_request", "error" };
+        public static readonly string[] SignUpOutcomes = { "created", "closed", "busy", "name_unavailable", "bad_name", "bad_password", "bad_code", "bad_request", "error" };
 
         private static readonly TagList[] SignUpTags = Array.ConvertAll(SignUpOutcomes, outcome => new TagList { { "halcyon.outcome", outcome } });
 

@@ -86,6 +86,12 @@ namespace Halcyon.Security
         /// <summary>Making an account or a region whose name matches a reserved pattern, by asking for it explicitly: a scope of its own, and its own audit line (handoff brief 62, part B). It never lets a look-alike of an existing name through.</summary>
         public const string NamesOverride = "names:override";
 
+        /// <summary>Looking at the invitation codes of sign-up by label and count (never a code) (ADR 0051 decision 5, brief 123 item C1 stage 3). In the <c>observer</c> template.</summary>
+        public const string SignUpRead = "signup:read";
+
+        /// <summary>Making, revoking, retiring and clearing invitation codes (ADR 0051 decisions 5 and 14, brief 123 item C1 stage 3). Making one shows its code once, so this scope is a way in to the grid.</summary>
+        public const string SignUpWrite = "signup:write";
+
         /// <summary>What a region process uses to read its own definition (ADR 0020). Never from a login, never granted to an account, never in a service token made here.</summary>
         public const string RegionSelf = "region:self";
 
@@ -123,14 +129,14 @@ namespace Halcyon.Security
         public static readonly IReadOnlyList<string> All = new[]
         {
             AuthLogin, RegionsRead, RegionsWrite, UsersRead, UsersWrite, TokensAdmin, AccessRead, AccessWrite, ImRead, ImWrite,
-            AnnounceWrite, ProcessControl, DiagnosticsRead, DiagnosticsWrite, JobsRead, RegionsControl, SessionsWrite, ModerationWrite, GridWrite, ContentRead, ContentWrite, EstatesRead, EstatesWrite, NamesRead, NamesWrite, NamesOverride, RegionSelf,
+            AnnounceWrite, ProcessControl, DiagnosticsRead, DiagnosticsWrite, JobsRead, RegionsControl, SessionsWrite, ModerationWrite, GridWrite, ContentRead, ContentWrite, EstatesRead, EstatesWrite, NamesRead, NamesWrite, NamesOverride, SignUpRead, SignUpWrite, RegionSelf,
         };
 
         /// <summary>The scopes a service token may be given (by someone who holds each of them): <c>auth:login</c> and <c>region:self</c> are not among them.</summary>
         public static readonly IReadOnlyList<string> Grantable = new[]
         {
             RegionsRead, RegionsWrite, UsersRead, UsersWrite, TokensAdmin, AccessRead, AccessWrite, ImRead, ImWrite,
-            AnnounceWrite, ProcessControl, DiagnosticsRead, DiagnosticsWrite, JobsRead, RegionsControl, SessionsWrite, ModerationWrite, GridWrite, ContentRead, ContentWrite, EstatesRead, EstatesWrite, NamesRead, NamesWrite, NamesOverride,
+            AnnounceWrite, ProcessControl, DiagnosticsRead, DiagnosticsWrite, JobsRead, RegionsControl, SessionsWrite, ModerationWrite, GridWrite, ContentRead, ContentWrite, EstatesRead, EstatesWrite, NamesRead, NamesWrite, NamesOverride, SignUpRead, SignUpWrite,
         };
 
         /// <summary>The scopes an account may hold: the service-token scopes and <c>auth:login</c>. Never <c>region:self</c>.</summary>
@@ -142,13 +148,13 @@ namespace Halcyon.Security
         public static readonly IReadOnlyList<string> Administrator = AccountGrantable;
 
         /// <summary><c>observer</c>: logging in, and looking, not changing.</summary>
-        public static readonly IReadOnlyList<string> Observer = new[] { AuthLogin, RegionsRead, UsersRead, AccessRead, DiagnosticsRead, JobsRead, ContentRead, EstatesRead };
+        public static readonly IReadOnlyList<string> Observer = new[] { AuthLogin, RegionsRead, UsersRead, AccessRead, DiagnosticsRead, JobsRead, ContentRead, EstatesRead, SignUpRead };
 
         /// <summary>The built-in templates, in code: they cannot be edited or deleted.</summary>
         public static readonly IReadOnlyList<RoleTemplate> BuiltInTemplates = new[]
         {
             new RoleTemplate(AdministratorName, "Every scope an account may hold, as defined when it is applied.", Administrator, true),
-            new RoleTemplate(ObserverName, "Logging in and looking: regions, users, access, diagnostics, jobs, content and estates, changing nothing.", Observer, true),
+            new RoleTemplate(ObserverName, "Logging in and looking: regions, users, access, diagnostics, jobs, content, estates and sign-up invitation codes (labels and counts), changing nothing.", Observer, true),
         };
 
         private static readonly Regex s_templateName = new Regex("^[a-z0-9-]{" + MinTemplateNameLength + "," + MaxTemplateNameLength + "}\\z", RegexOptions.CultureInvariant);

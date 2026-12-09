@@ -117,6 +117,9 @@ namespace Halcyon.IntegrationTests
                 "core.group_bans.group_id", "core.group_bans.agent_id", "core.group_bans.banned_by",
                 // Core upgrade 20 (brief 62 part B): the look-alike name tables.
                 "core.name_skeletons.skeleton_hash", "core.name_skeletons.owner_id", "core.reserved_name_patterns.pattern", "core.reserved_name_patterns.created_by",
+                // Core upgrade 22 (brief 123 item C1 stage 3): the invitation codes, ids, the hash of a code, an operator's label and the names a code is bound to.
+                "core.signup_invites.id", "core.signup_invites.code_hash", "core.signup_invites.created_by", "core.signup_invites.label", "core.signup_invites.for_first", "core.signup_invites.for_last",
+                "core.signup_invite_uses.invite_id", "core.signup_invite_uses.user_id",
                 // Region upgrade 2 (brief 16): the extended environments, ids and a day cycle's name and LLSD.
                 "rdb.region_environment.region_id", "rdb.region_environment.day_asset_id", "rdb.region_environment.day_name", "rdb.region_environment.day_cycle",
                 "rdb.parcel_environment.parcel_id", "rdb.parcel_environment.region_id", "rdb.parcel_environment.day_asset_id", "rdb.parcel_environment.day_name", "rdb.parcel_environment.day_cycle",

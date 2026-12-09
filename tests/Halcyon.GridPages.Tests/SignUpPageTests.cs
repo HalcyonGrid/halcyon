@@ -21,6 +21,8 @@ namespace Halcyon.GridPages.Tests
     {
         private const string FormType = "application/x-www-form-urlencoded";
         private const string ClosedSentence = "Sign-up is closed.";
+        private const string OpenOnly = "{\"outcome\":\"ok\",\"modes\":[\"open\"]}";
+        private const string TypedCode = "ABCDE-FGHJK-MNPQR-STVWX";
 
         private FakeAccountService m_service;
         private TempFolder m_folder;
@@ -31,6 +33,7 @@ namespace Halcyon.GridPages.Tests
         public void Make()
         {
             m_service = new FakeAccountService();
+            m_service.Reply = OpenOnly;
             m_folder = new TempFolder();
         }
 
@@ -670,6 +673,139 @@ namespace Halcyon.GridPages.Tests
             Assert.That(m_app.TokenExemptions.Where(r => r.Mode == TokenExemptionMode.Public).Select(r => r.Path).OrderBy(p => p),
                 Is.EqualTo(new[] { "/about", "/destinations", "/help", "/splash", "/status", "/terms" }));
         }
+        // The invitation code (ADR 0051 decision 5, brief 123 item C1 stage 3)
+
+        private static string[] CodeFields { get { return new[] { "form_token", "code", "first", "last", "password", "password2" }; } }
+
+        [TestCase("{\"outcome\":\"ok\",\"modes\":[\"invite\"]}", true, true)]
+        [TestCase("{\"outcome\":\"ok\",\"modes\":[\"invite\",\"open\"]}", true, false)]
+        [TestCase("{\"outcome\":\"ok\",\"modes\":[\"invite\",\"approval\"]}", true, false)]
+        [TestCase("{\"outcome\":\"ok\",\"modes\":[\"open\"]}", false, false)]
+        [TestCase("{\"outcome\":\"ok\",\"modes\":[\"approval\"]}", false, false)]
+        public async Task TheFormAsksForACodeOnlyWhenInviteIsAModeAndRequiresItOnlyWhenInviteIsTheOnlyWay(string reply, bool shown, bool required)
+        {
+            m_service.Reply = reply;
+            Start();
+
+            (_, _, string html) = await OpenTheForm();
+
+            Assert.That(InputNames(html), Is.EquivalentTo(shown ? CodeFields : CollectedFields));
+            if (shown)
+            {
+                Match input = Regex.Match(html, "<input [^>]*name=\"code\"[^>]*>");
+                Assert.That(input.Value, Does.Contain("type=\"text\"").And.Contain("autocomplete=\"off\"").And.Contain("spellcheck=\"false\""));
+                Assert.That(input.Value.Contains(" required"), Is.EqualTo(required));
+                Assert.That(html, Does.Contain("<label for=\"code\">"));
+                Assert.That(Regex.IsMatch(input.Value, "value="), Is.False, "the code field is never filled in");
+            }
+        }
+
+        [Test]
+        public async Task ACodeIsPostedAsTypedToTheAccountServiceAndNothingElseIsDoneWithIt()
+        {
+            m_service.Reply = "{\"outcome\":\"ok\",\"modes\":[\"invite\"]}";
+            m_service.CreateReply = "{\"outcome\":\"created\",\"first\":\"Alice\",\"last\":\"Jones\",\"name\":\"Alice Jones\"}";
+            Start();
+
+            (HttpResponseMessage answer, string html) = await SubmitSignUp(extra: "&code=" + Uri.EscapeDataString(" " + TypedCode.ToLowerInvariant() + " "));
+
+            using (answer)
+            {
+                Assert.That(html, Does.Not.Contain("ABCDE").IgnoreCase, "a code is not printed back");
+                Assert.That(answer.Headers.Location, Is.Null, "no redirect: a code is never in a URL");
+            }
+            AccountServiceCall call = m_service.CreateCalls.Single();
+            Assert.That(call.Path, Does.Not.Contain("ABCDE").IgnoreCase);
+            System.Text.Json.JsonElement body = System.Text.Json.JsonDocument.Parse(call.Body).RootElement;
+            Assert.That(body.GetProperty("code").GetString(), Is.EqualTo(" " + TypedCode.ToLowerInvariant() + " "), "sent as typed: the service normalises");
+        }
+
+        [Test]
+        public async Task APostWithNoCodeSendsNoCodeProperty()
+        {
+            m_service.CreateReply = "{\"outcome\":\"created\",\"first\":\"Alice\",\"last\":\"Jones\",\"name\":\"Alice Jones\"}";
+            Start();
+
+            (HttpResponseMessage answer, _) = await SubmitSignUp();
+            answer.Dispose();
+
+            Assert.That(System.Text.Json.JsonDocument.Parse(m_service.CreateCalls.Single().Body).RootElement.TryGetProperty("code", out _), Is.False);
+        }
+
+        [Test]
+        public async Task ABadCodeIsOneSentenceAndTheFormIsShownAgainEmptyWithAFreshToken()
+        {
+            m_service.Reply = "{\"outcome\":\"ok\",\"modes\":[\"invite\"]}";
+            m_service.CreateReply = "{\"outcome\":\"bad_code\"}";
+            Start();
+
+            (HttpResponseMessage answer, string html) = await SubmitSignUp(extra: "&code=" + TypedCode, password: "typed-password-1");
+
+            using (answer)
+            {
+                Assert.That((int)answer.StatusCode, Is.EqualTo(200));
+                Assert.That(html, Does.Contain("That invitation code is not valid."));
+                Assert.That(html, Does.Not.Contain("ABCDE").And.Not.Contain("typed-password-1").And.Not.Contain("Alice"), "nothing typed is printed back");
+                Assert.That(InputNames(html), Is.EquivalentTo(CodeFields), "the form again, with the code field");
+                Assert.That(SetCookie(answer), Does.Contain("halcyon_form="));
+                Assert.That(Header(answer, "Cache-Control"), Is.EqualTo("no-store"));
+            }
+        }
+
+        [Test]
+        public async Task ACodeIsNeverEchoedWhateverElseTheServiceRefuses()
+        {
+            m_service.Reply = "{\"outcome\":\"ok\",\"modes\":[\"invite\"]}";
+            m_service.CreateReply = "{\"outcome\":\"bad_first_name\"}";
+            Start();
+
+            (HttpResponseMessage answer, string html) = await SubmitSignUp(extra: "&code=%22%3E%3Cscript%3Ealert(9)%3C%2Fscript%3E" + TypedCode);
+
+            using (answer)
+            {
+                Assert.That(html, Does.Not.Contain("alert(9)").And.Not.Contain("ABCDE"));
+            }
+        }
+
+        [Test]
+        public async Task ACodeFieldSentTwiceIsRefusedWithThePlainPageAndNobodyIsAsked()
+        {
+            m_service.Reply = "{\"outcome\":\"ok\",\"modes\":[\"invite\"]}";
+            Start();
+
+            (HttpResponseMessage answer, string html) = await SubmitSignUp(extra: "&code=" + TypedCode + "&code=" + TypedCode);
+
+            using (answer)
+            {
+                Assert.That((int)answer.StatusCode, Is.EqualTo(400));
+                Assert.That(html, Does.Not.Contain("ABCDE"));
+            }
+            Assert.That(m_service.CreateCalls, Is.Empty);
+        }
+
+        [Test]
+        public async Task ACodeInTheQueryStringIsNotRead()
+        {
+            m_service.Reply = "{\"outcome\":\"ok\",\"modes\":[\"invite\"]}";
+            Start();
+            (string cookie, string field, _) = await OpenTheForm();
+
+            using (HttpClient client = Client())
+            {
+                HttpRequestMessage request = new HttpRequestMessage(HttpMethod.Post, m_url + "/signup?code=" + TypedCode)
+                {
+                    Content = new StringContent("form_token=" + field + "&first=Alice&last=Jones&password=a-good-password&password2=a-good-password", Encoding.UTF8, FormType),
+                };
+                request.Headers.TryAddWithoutValidation("Cookie", cookie);
+                request.Headers.TryAddWithoutValidation("Origin", m_url);
+                using (await client.SendAsync(request))
+                {
+                }
+            }
+
+            Assert.That(System.Text.Json.JsonDocument.Parse(m_service.CreateCalls.Single().Body).RootElement.TryGetProperty("code", out _), Is.False);
+        }
+
     }
 
     /// <summary>The grid pages' wire contract for the new path: the host's near-miss and method tests, and a post with no form token changes nothing.</summary>

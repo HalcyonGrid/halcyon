@@ -44,6 +44,7 @@ namespace Halcyon.GridPages
         public const string LastNameSentence = "The last name must be 1 to 32 letters, marks or digits with no space, or left empty.";
         public const string PasswordSentence = "The password must be 8 to 128 characters, with no control character.";
         public const string MismatchSentence = "The two passwords are not the same.";
+        public const string CodeSentence = "That invitation code is not valid.";
 
         private static readonly string[] Methods = { "GET", "HEAD", "POST" };
 
@@ -78,7 +79,7 @@ namespace Halcyon.GridPages
                     return;
                 }
 
-                await WriteForm(context, settings, tokens, cookieName, secure, StatusCodes.Status200OK, null);
+                await WriteForm(context, settings, tokens, cookieName, secure, StatusCodes.Status200OK, null, options);
             });
         }
 
@@ -101,11 +102,11 @@ namespace Halcyon.GridPages
             string password = form["password"].ToString();
             if (!String.Equals(password, form["password2"].ToString(), StringComparison.Ordinal))
             {
-                await WriteForm(context, settings, tokens, cookieName, secure, StatusCodes.Status200OK, MismatchSentence);
+                await Redisplay(context, settings, client, tokens, cookieName, secure, MismatchSentence);
                 return;
             }
 
-            SignUpCreateAnswer answer = await client.CreateAccountAsync(Address(context, settings), form["first"].ToString(), form["last"].ToString(), password, context.RequestAborted);
+            SignUpCreateAnswer answer = await client.CreateAccountAsync(Address(context, settings), form["first"].ToString(), form["last"].ToString(), password, form["code"].ToString(), context.RequestAborted);
             switch (answer.Outcome)
             {
                 case "created":
@@ -116,19 +117,22 @@ namespace Halcyon.GridPages
                     await WritePage(context, StatusCodes.Status200OK, settings, "<p>" + ClosedSentence + "</p>");
                     return;
                 case "busy":
-                    await WriteForm(context, settings, tokens, cookieName, secure, StatusCodes.Status200OK, BusySentence);
+                    await Redisplay(context, settings, client, tokens, cookieName, secure, BusySentence);
                     return;
                 case "name_unavailable":
-                    await WriteForm(context, settings, tokens, cookieName, secure, StatusCodes.Status200OK, NameUnavailableSentence);
+                    await Redisplay(context, settings, client, tokens, cookieName, secure, NameUnavailableSentence);
                     return;
                 case "bad_first_name":
-                    await WriteForm(context, settings, tokens, cookieName, secure, StatusCodes.Status200OK, FirstNameSentence);
+                    await Redisplay(context, settings, client, tokens, cookieName, secure, FirstNameSentence);
                     return;
                 case "bad_last_name":
-                    await WriteForm(context, settings, tokens, cookieName, secure, StatusCodes.Status200OK, LastNameSentence);
+                    await Redisplay(context, settings, client, tokens, cookieName, secure, LastNameSentence);
                     return;
                 case "bad_password":
-                    await WriteForm(context, settings, tokens, cookieName, secure, StatusCodes.Status200OK, PasswordSentence);
+                    await Redisplay(context, settings, client, tokens, cookieName, secure, PasswordSentence);
+                    return;
+                case "bad_code":
+                    await Redisplay(context, settings, client, tokens, cookieName, secure, CodeSentence);
                     return;
                 default:
                     // Any failure to get an answer, whatever the cause: one sentence, and the cause is not said.
@@ -137,17 +141,41 @@ namespace Halcyon.GridPages
             }
         }
 
-        private static readonly string[] Fields = { FieldName, "first", "last", "password", "password2" };
+        private static readonly string[] Fields = { FieldName, "code", "first", "last", "password", "password2" };
+
+        /// <summary>
+        /// The form again after a refusal that was decided: what the service says is in force now decides whether it asks for a code (the form does not remember it: a mode may have changed since the page was made), and
+        /// when nothing is in force any more, the closed page. Nothing that was typed is filled in again.
+        /// </summary>
+        private static async Task Redisplay(HttpContext context, GridPagesSettings settings, AccountServiceClient client, FormTokens tokens, string cookieName, bool secure, string sentence)
+        {
+            SignUpOptions options = await client.GetSignUpOptionsAsync(Address(context, settings), context.RequestAborted);
+            if (options.Modes.Count == 0)
+            {
+                await WritePage(context, StatusCodes.Status200OK, settings, "<p>" + ClosedSentence + "</p>");
+                return;
+            }
+
+            await WriteForm(context, settings, tokens, cookieName, secure, StatusCodes.Status200OK, sentence, options);
+        }
 
         /// <summary>The form page: a fresh cookie and token, the one sentence (if any) above the fields. The names are not filled in again, and the password never is.</summary>
-        private static async Task WriteForm(HttpContext context, GridPagesSettings settings, FormTokens tokens, string cookieName, bool secure, int status, string sentence)
+        private static async Task WriteForm(HttpContext context, GridPagesSettings settings, FormTokens tokens, string cookieName, bool secure, int status, string sentence, SignUpOptions options)
         {
+            // A code is asked for when invite is a mode, and required when it is the only way in: with open (or approval, which a code is not needed for) in force the field is there for those who have one.
+            bool asksForCode = options.Modes.Contains("invite");
+            bool codeRequired = asksForCode && options.Modes.Count == 1;
+            string codeField = asksForCode
+                ? "<p><label for=\"code\">Invitation code</label><br><input id=\"code\" name=\"code\" type=\"text\"" + (codeRequired ? " required" : String.Empty) + " autocomplete=\"off\" autocapitalize=\"characters\" spellcheck=\"false\"><br>"
+                    + "<span class=\"note\">" + (codeRequired ? "You need a code to make an account here." : "If you have a code, enter it.") + " Upper or lower case, with or without dashes.</span></p>\n"
+                : String.Empty;
             FormIssue issue = tokens.Issue(FormName);
             context.Response.Headers.Append("Set-Cookie", cookieName + "=" + issue.Cookie + "; path=/; samesite=strict; httponly" + (secure ? "; secure" : String.Empty));
             await WritePage(context, status, settings,
                 (sentence == null ? String.Empty : "<p role=\"alert\">" + sentence + "</p>\n")
                 + "<form method=\"post\" action=\"signup\">\n"
                 + "<input type=\"hidden\" name=\"" + FieldName + "\" value=\"" + issue.Field + "\">\n"
+                + codeField
                 + "<p><label for=\"first\">First name</label><br><input id=\"first\" name=\"first\" type=\"text\" required autocomplete=\"off\" autocapitalize=\"off\" spellcheck=\"false\"></p>\n"
                 + "<p><label for=\"last\">Last name</label><br><input id=\"last\" name=\"last\" type=\"text\" autocomplete=\"off\" autocapitalize=\"off\" spellcheck=\"false\"><br>"
                 + "<span class=\"note\">Leave this empty for a single name.</span></p>\n"

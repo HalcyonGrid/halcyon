@@ -1,0 +1,60 @@
+using System;
+using System.Reflection;
+using System.Threading;
+using Halcyon.Data.MySQL;
+using log4net;
+
+namespace Halcyon.Grid.UserServer.Modules
+{
+    /// <summary>
+    /// The hourly sweep of the invitation codes (ADR 0051 decision 16, handoff brief 123 item C1 stage 3): deletes the codes that ended more than <see cref="SignUpSettings.InviteHistoryDays"/> days ago with their records
+    /// of uses, so that the two tables do not grow for ever. <b>Every copy of the user server runs it</b>: the deletes lock the rows they take, so two copies sweeping together delete each row once and neither waits long;
+    /// there is no leader to elect and none to lose. A code that can still be used is never swept, however old. The log has the counts and nothing else.
+    /// </summary>
+    public sealed class InviteSweeper : IDisposable
+    {
+        private static readonly ILog m_log = LogManager.GetLogger(MethodBase.GetCurrentMethod().DeclaringType);
+
+        /// <summary>The most one pass deletes in one go; a backlog is cleared over the next passes.</summary>
+        public const int PassLimit = 5000;
+
+        public static readonly TimeSpan Every = TimeSpan.FromHours(1);
+
+        private readonly SignUpInviteStore m_invites;
+        private readonly int m_historyDays;
+        private Timer m_timer;
+
+        public InviteSweeper(SignUpInviteStore invites, int historyDays)
+        {
+            m_invites = invites ?? throw new ArgumentNullException(nameof(invites));
+            m_historyDays = historyDays;
+        }
+
+        /// <summary>Starts the hourly pass; the first is a few minutes after the start, at a time that differs between copies so that they do not all begin together.</summary>
+        public void Start()
+        {
+            TimeSpan first = TimeSpan.FromSeconds(120 + Random.Shared.Next(0, 300));
+            m_timer = new Timer(_ => RunOnce(), null, first, Every);
+        }
+
+        /// <summary>One pass. Never throws: a database that is away is a warning, and the next hour's pass tries again.</summary>
+        public void RunOnce()
+        {
+            try
+            {
+                InviteClearCount swept = m_invites.Sweep(m_historyDays, PassLimit);
+                if (swept.Codes > 0)
+                    m_log.InfoFormat("[SIGN-UP]: Swept {0} invitation code(s) that ended over {1} days ago, with {2} record(s) of uses.", swept.Codes, m_historyDays, swept.Uses);
+            }
+            catch (Exception e) when (!(e is OutOfMemoryException))
+            {
+                m_log.WarnFormat("[SIGN-UP]: The sweep of old invitation codes failed ({0}); it tries again in an hour.", e.GetType().Name);
+            }
+        }
+
+        public void Dispose()
+        {
+            m_timer?.Dispose();
+        }
+    }
+}

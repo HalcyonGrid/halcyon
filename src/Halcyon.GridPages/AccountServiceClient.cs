@@ -19,7 +19,7 @@ namespace Halcyon.GridPages
     }
 
     /// <summary>
-    /// What <c>signup/create</c> answered: a word from the contract's fixed list (<c>created</c>, <c>closed</c>, <c>busy</c>, <c>name_unavailable</c>, <c>bad_first_name</c>, <c>bad_last_name</c>, <c>bad_password</c>) or
+    /// What <c>signup/create</c> answered: a word from the contract's fixed list (<c>created</c>, <c>closed</c>, <c>busy</c>, <c>name_unavailable</c>, <c>bad_first_name</c>, <c>bad_last_name</c>, <c>bad_password</c>, <c>bad_code</c>) or
     /// <c>unavailable</c> for any failure to get one. <see cref="Name"/> is the name as stored, for <c>created</c> only; it came from the service and is escaped wherever a page prints it.
     /// </summary>
     internal sealed record SignUpCreateAnswer(string Outcome, string Name)
@@ -95,12 +95,22 @@ namespace Halcyon.GridPages
         /// password. Any way of getting no usable answer (not configured, not reachable, a timeout, a status but 200, a body that is not an object with a word from the contract's list) is <see cref="SignUpCreateAnswer.Unavailable"/>:
         /// the form says so in one sentence, whatever the cause. A <c>POST</c> that made an account is never retried.
         /// </summary>
-        public async Task<SignUpCreateAnswer> CreateAccountAsync(string address, string first, string last, string password, CancellationToken cancel)
+        public async Task<SignUpCreateAnswer> CreateAccountAsync(string address, string first, string last, string password, string code, CancellationToken cancel)
         {
             if (!Configured)
                 return SignUpCreateAnswer.Unavailable;
 
-            string json = JsonSerializer.Serialize(new { address = address ?? String.Empty, first = first ?? String.Empty, last = last ?? String.Empty, password = password ?? String.Empty });
+            // An invitation code is sent as typed (the service reads it in any case, with spaces and dashes) and only when there is one; like a password it is never logged.
+            Dictionary<string, string> fields = new Dictionary<string, string>
+            {
+                ["address"] = address ?? String.Empty,
+                ["first"] = first ?? String.Empty,
+                ["last"] = last ?? String.Empty,
+                ["password"] = password ?? String.Empty,
+            };
+            if (!String.IsNullOrWhiteSpace(code))
+                fields["code"] = code;
+            string json = JsonSerializer.Serialize(fields);
             (byte[] body, string failure) = await CallAsync(CreatePath, json, cancel).ConfigureAwait(false);
             if (body != null)
             {
@@ -169,7 +179,7 @@ namespace Halcyon.GridPages
             }
         }
 
-        private static readonly string[] CreateOutcomes = { "created", "closed", "busy", "name_unavailable", "bad_first_name", "bad_last_name", "bad_password" };
+        private static readonly string[] CreateOutcomes = { "created", "closed", "busy", "name_unavailable", "bad_first_name", "bad_last_name", "bad_password", "bad_code" };
 
         /// <summary>The outcome word of <c>signup/create</c> and, for <c>created</c>, the name as stored. A word that is not on the list (a later user server's, or a failure class) is no answer.</summary>
         private static bool TryParseCreate(byte[] body, out SignUpCreateAnswer answer)

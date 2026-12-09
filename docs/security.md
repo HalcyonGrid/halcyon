@@ -242,6 +242,10 @@ the failure is closed, unlike a viewer login, which never depends on the store. 
 not available." An account made this way never carries the reserved-name override, an email address or a chosen id. Nothing typed (a name, a password) is logged: the user server logs the id of the account made, and the
 class of a refusal as a counter, `halcyon.signup.attempts` ([metrics.md](metrics.md)).
 
+
+### Invitation codes (handoff brief 123 item C1 stage 3)
+
+A code has 100 random bits (20 characters of Crockford's base 32), so there is nothing to guess; it is shown **once**, when it is made, and only its SHA-256 is stored, so a copy of the database cannot sign anyone up and no list, audit line or log can show one. A typed code is forgiven (any case, spaces and dashes anywhere, `O` read as `0`, `I` and `L` as `1`) and anything that does not normalise to 20 characters is refused without reading the table. With `invite` in force and `open` not, a code that cannot be used is answered `bad_code`, one sentence for a wrong, ended, used-up, revoked or other-name code, and counts against the visitor's address in the key `signup:code:<address>` of the shared store (`[SignUp] wrong_codes_per_address_hour`, default 10 an hour), which is read **before** the table is, so a guesser is stopped without the database being asked. A use is one conditional `UPDATE`, so a code of one use cannot make two accounts, however many race for it. The log stream redacts an invitation code wherever one appears, in the three forms a code takes (grouped, ungrouped, in a URL or a JSON body), and the user server's own log line for a failure names only the type of the exception. The routes that make, list and stop codes are in the `signup:read` and `signup:write` scopes ([admin-api.md](admin-api.md#sign-up-invitation-codes)); a resident reaches only the codes it made, through the account service, and only where `[SignUp] resident_invites` is above 0.
 ## The caller's address and a load balancer
 
 Thirty-one handlers of the user server decide by the caller's address: `TrustManager.IsTrustedPeer` against `trustednetworks.txt` (the
