@@ -26,6 +26,12 @@ namespace Halcyon.IntegrationTests.Viewer
         internal enum PlatformRide { Seated, Standing, Alone }
 
         private const int PlatformChannel = 7062;
+
+        /// <summary>The height of the middle of a standing avatar over what it stands on, m (its centre: 0.88 m for the default shape).</summary>
+        private const double StandingHeight = 0.88;
+
+        /// <summary>The height of the middle of a rider standing on the deck: the deck's centre at 25.2 m (<see cref="RezPlatform"/>), half its 0.4 m thickness, and <see cref="StandingHeight"/>.</summary>
+        private const double OnTheDeckZ = 25.2 + 0.2 + StandingHeight;
         private const double PlatformHomeX = 226.0, PlatformLane = 80.0;   // the harness's own platform: 24 m south of the seed world's (see RezPlatform)
 
         private static readonly Regex StoppedLine = new Regex(@"\[CROSSING\]: [0-9a-f-]{36} object scripts stopped for the crossing at (?<at>[0-9]+)", RegexOptions.Compiled);
@@ -108,6 +114,11 @@ namespace Halcyon.IntegrationTests.Viewer
             Assert.That(script, Does.Contain(entry), "the platform script's state_entry is not the one this fixture adds its ready line to");
             script = script.Replace(entry, "        Idle();\n        llSay(0, \"ready\");\n    }\n\n    on_rez");
 
+            // "bye" on its channel removes the platform at the end of a session (RemovePlatform): a platform left at its home overlaps the next session's, and the rider stands on the old one.
+            const string go = "        if (message == \"go\")\n        {";
+            Assert.That(script, Does.Contain(go), "the platform script's listen is not the one this fixture adds its bye command to");
+            script = script.Replace(go, "        if (message == \"bye\")\n        {\n            llDie();\n        }\n        else if (message == \"go\")\n        {");
+
             LibreMetaverse.Primitive box = await GodRezObjectTests.RezBox(visitor.Viewer, visitor.Account);
             Simulator sim = client.Network.CurrentSim;
             client.Objects.SetScale(sim, box.LocalID, new Vector3(2f, 2f, 0.4f), false, false);
@@ -156,6 +167,7 @@ namespace Halcyon.IntegrationTests.Viewer
 
                 LibreMetaverse.Primitive platform = await RezPlatform(visitor, speed);
                 platformId = platform.ID;
+                Assert.That(PrimsNearHome(client).Where(p => p.ID != platform.ID), Is.Empty, "a platform of an earlier session is still at the home of this one, and the rider would stand on it:\n" + PrimsNearHomeText(client));
                 using (Recorder recorder = new Recorder(client, originX, originY, m_latency) { KeepAvatarSamples = ride == PlatformRide.Standing })
                 using (CrossingWire wire = new CrossingWire(client, recorder.Arrival))
                 {
@@ -174,17 +186,23 @@ namespace Halcyon.IntegrationTests.Viewer
                     {
                         if (ride == PlatformRide.Standing)
                         {
-                            // The platform was rezzed after the avatar landed, 5 m east of it: walk onto its middle (a 0.4 m step) and stand still there.
-                            double walking = recorder.Now;
-                            while (recorder.Now - walking < 12)
+                            // A viewer's avatar that is teleported to a place over the deck falls the 1.5 m onto it and stands in the middle (a landmark, a map click). This fixture used to walk the avatar onto the deck from 5 m
+                            // west, over the 0.4 m step; a bot that walks into a step with its key held did not always get onto it (it stood at the face of the deck, or short of it, in 2 of the 5 sessions that were watched),
+                            // and a rider that never boarded was counted as a rider that was left behind (docs/crossings.md, "Why the standing rider was left behind").
+                            Simulator sim = client.Network.CurrentSim;
+                            Assert.That(await client.Self.TeleportAsync(sim.Handle, new Vector3((float)PlatformHomeX, (float)PlatformLane, 27.5f)), Is.True, "the teleport onto the deck: " + client.Self.TeleportMessage);
+                            double landing = recorder.Now;
+                            CrossingSample at = default;
+                            while (recorder.Now - landing < 8)
                             {
-                                CrossingSample at = recorder.LastAvatar;
-                                if (at.Region != null && at.X + at.Vx * (recorder.Now - at.T) >= PlatformHomeX - 0.1)
+                                at = recorder.LastAvatar;
+                                if (at.Region != null && Math.Abs(at.X - PlatformHomeX) < 0.4 && Math.Abs(at.Z - OnTheDeckZ) < 0.15 && Math.Abs(at.Vz) < 0.2)
                                     break;
-                                recorder.Send(true, false, false, 0.0, false);
                                 await Task.Delay(100);
                             }
-                            recorder.Send(false, false, false, 0.0, false);
+
+                            Assert.That(at.Region != null && Math.Abs(at.X - PlatformHomeX) < 0.4 && Math.Abs(at.Z - OnTheDeckZ) < 0.15,
+                                Is.True, "the rider is not standing on the middle of the deck after the teleport: the rider at " + F(at.X) + ", " + F(at.Y) + ", " + F(at.Z) + " (on the deck: " + F(OnTheDeckZ) + "); prims within 4 m of the home:\n" + PrimsNearHomeText(client));
                             await Task.Delay(2500);
                         }
                         await visitor.Say("go", PlatformChannel);
@@ -215,6 +233,8 @@ namespace Halcyon.IntegrationTests.Viewer
 
                     platformSeries = recorder.Vehicle;
                     avatarSeries = recorder.Avatar;
+                    if (ride == PlatformRide.Standing)
+                        TestContext.Out.WriteLine(RiderTrack(name + " #" + repetition, platformSeries, avatarSeries));
                     avatarTimes = recorder.AvatarTimes;
                     messages = wire.Messages;
                     disconnected = recorder.DisconnectedBecause;
@@ -228,6 +248,7 @@ namespace Halcyon.IntegrationTests.Viewer
             }
             finally
             {
+                await RemovePlatform(visitor);
                 await visitor.DisposeAsync();
             }
 
@@ -271,6 +292,81 @@ namespace Halcyon.IntegrationTests.Viewer
             }
 
             return runs;
+        }
+
+        /// <summary>The prims the viewer knows in the region it is in within 4 m of the platform's home (it forgets the ones that were removed).</summary>
+        private static List<LibreMetaverse.Primitive> PrimsNearHome(GridClient client)
+        {
+            Simulator sim = client.Network.CurrentSim;
+            return sim.ObjectsPrimitives.Values.Where(p => p != null && Math.Abs(p.Position.X - PlatformHomeX) < 4 && Math.Abs(p.Position.Y - PlatformLane) < 4).ToList();
+        }
+
+        private static string PrimsNearHomeText(GridClient client)
+        {
+            return string.Join("\n", PrimsNearHome(client).Select(p => "  " + p.ID + " local " + p.LocalID + " owner " + p.OwnerID + " at " + p.Position + " scale " + p.Scale + " flags " + p.Flags));
+        }
+
+        /// <summary>
+        /// The platform is removed when its session ends, by the script's "bye" (shouted: the platform may be 100 m away, in the other region, when a session that went wrong ends). The next session's account is another one and
+        /// cannot take it, and a platform left at the home is where the next rider is put: the two overlap, and the rider that "stays where it stood" is standing on the old one.
+        /// </summary>
+        private static async Task RemovePlatform(GodRezObjectTests.Visitor visitor)
+        {
+            try
+            {
+                visitor.Viewer.Client.Self.Chat("bye", PlatformChannel, ChatType.Shout);
+                await Task.Delay(2000);
+            }
+            catch (Exception e)
+            {
+                TestContext.Out.WriteLine("the platform could not be told to go: " + e.Message);
+            }
+        }
+
+        /// <summary>The standing rider's track and the platform's, each second until the platform is 30 m past its home (the landing on the deck, the start and the first metres): where the rider is, where the deck is, and the rider's last reported velocity.</summary>
+        private static string RiderTrack(string name, CrossingSample[] platform, CrossingSample[] avatar)
+        {
+            StringBuilder text = new StringBuilder("RIDER TRACK " + name + " (t s | rider x z vx | deck x z | rider minus deck x)\n");
+            if (avatar.Length == 0 || platform.Length == 0)
+                return text.Append("  no samples\n").ToString();
+
+            double t0 = avatar[0].T, next = t0;
+            foreach (CrossingSample a in avatar)
+            {
+                if (a.T < next)
+                    continue;
+                next = a.T + 1.0;
+                CrossingSample p = platform.OrderBy(q => Math.Abs(q.T - a.T)).First();
+                text.Append("  " + F(a.T - t0) + " | " + F(a.X) + " " + F(a.Z) + " " + F(a.Vx) + " | " + F(p.X) + " " + F(p.Z) + " | " + F(a.X - p.X) + "\n");
+                if (p.X > PlatformHomeX + 30)
+                    break;
+            }
+
+            // the first seconds of the platform's move, every update: the moment the platform leaves its home and what the rider is told
+            CrossingSample leaving = platform.FirstOrDefault(q => Math.Abs(q.X - PlatformHomeX) > 0.05 && q.T > t0 + 1.0);
+            if (leaving.Region != null)
+            {
+                text.Append("  every update from 0.5 s before the platform moves (t " + F(leaving.T - t0) + " s) to 2 s after:\n");
+                foreach (CrossingSample a in avatar.Where(a => a.T >= leaving.T - 0.5 && a.T <= leaving.T + 2.0))
+                {
+                    CrossingSample p = platform.OrderBy(q => Math.Abs(q.T - a.T)).First();
+                    text.Append("    " + F(a.T - t0) + " | rider " + F(a.X) + " " + F(a.Z) + " v " + F(a.Vx) + " " + F(a.Vz) + " | deck " + F(p.X) + " " + F(p.Z) + " v " + F(p.Vx) + "\n");
+                }
+            }
+
+            // and around the border: every update of the rider from 0.3 s before the platform passes it to 1.5 s after
+            CrossingSample passing = platform.FirstOrDefault(q => q.X >= Border && q.T > t0 + 1.0);
+            if (passing.Region != null)
+            {
+                text.Append("  every update from 0.3 s before the platform passes the border (t " + F(passing.T - t0) + " s) to 1.5 s after:\n");
+                foreach (CrossingSample a in avatar.Where(a => a.T >= passing.T - 0.3 && a.T <= passing.T + 1.5))
+                {
+                    CrossingSample p = platform.OrderBy(q => Math.Abs(q.T - a.T)).First();
+                    text.Append("    " + F(a.T - t0) + " | rider " + a.Region + " " + F(a.X) + " " + F(a.Z) + " v " + F(a.Vx) + " " + F(a.Vz) + " | deck " + p.Region + " " + F(p.X) + " " + F(p.Z) + " v " + F(p.Vx) + "\n");
+                }
+            }
+
+            return text.ToString();
         }
 
         /// <summary>How the rider came out of one crossing, from the platform's and the avatar's tracks in the crossing's leg of the session.</summary>
