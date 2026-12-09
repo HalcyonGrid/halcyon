@@ -106,6 +106,8 @@ What a mixed window loses or shows differently, listed for this release ([ADR 00
 
 **An avatar's own velocity across a border (ADR 0050 point 9, handoff brief 63d-c stage C1).** An avatar that crosses from a 10.1.0 region to a 10.0.x one loses its push, fall or jump at the line: the 10.0.x region reads the avatar's whole velocity as the command of its keys, as it always did, and the two new fields (47 and 48) are skipped ([rows 218, 219](compatibility.md), [the item](#crossings-an-avatars-own-velocity-crosses-a-border-adr-0050-point-9-handoff-brief-63d-c-stage-c1)). An avatar that crosses from a 10.0.x region to a 10.1.0 one arrives with no own velocity and is seeded as before. Between two 10.1.0 regions the avatar keeps what it was carrying.
 
+**The gate checks an avatar that arrives outside the region (ADR 0050 point 3, handoff brief 63d-c stage C2).** A 10.1.0 region that takes a crossing from a 10.0.x region checks an avatar on foot against the parcel at the edge when it arrives at a position outside 0 to 256, which no release checked ([row 222](compatibility.md), [the item](#crossings-an-avatar-arriving-outside-the-region-is-checked-against-the-edge-parcel-adr-0050-point-3-handoff-brief-63d-c-stage-c2)). A 10.0.x region lets such an avatar in. Nothing to run.
+
 ### 6. Verification
 
 1. Every service copy answers `/health/ready`, and the start-up log and `show version` of each process say `10.1.0` (a script reads it with `llGetEnv("sim_version")`).
@@ -176,6 +178,7 @@ Every change a script can see, grouped, one line each, with the item that holds 
 - **A vehicle's script has its driver's controls from the acceptance of the crossing**, and the rider is there for every script from then, seated: the region entered holds a rider's avatar (present, seated, shown to everyone, its own viewer told nothing yet) and tells the vehicle's scripts when it accepts the rider's crossing, not when the rider's viewer arrives, so a key the driver holds at the border reaches the script's `control` event about four one-way delays sooner, and `changed(CHANGED_REGION)` comes when the last rider is held ([item](#crossings-a-rider-is-held-seated-and-shown-to-everyone-from-the-acceptance-of-the-crossing-handoff-brief-63c-4-adr-0048), [rows 156, 174, 175, 176](compatibility.md)). A held avatar hears no chat and is asked nothing (a `llRequestPermissions` to it gets no answer), cannot be damaged and cannot be teleported by a script until its viewer arrives.
 - **Calls between regions are cheaper**: they share connections instead of opening one each ([item](#crossings-calls-between-halcyon-processes-reuse-their-connections-handoff-brief-123-item-g5), [row 164](compatibility.md)). Nothing for a script to see.
 - **An avatar that is pushed, falling or jumping keeps its speed across a region border** ([item](#crossings-an-avatars-own-velocity-crosses-a-border-adr-0050-point-9-handoff-brief-63d-c-stage-c1), [rows 218, 219](compatibility.md)): it used to be held at the speed it had by the border and then stop or restart as its viewer's first controls arrived; it now goes on as it would inside one region (a push slows by the foot's friction, a fall goes on under gravity and the air, a jump goes up and over). `llGetVel` and `llGetAgentInfo` read it as ever. A crossing on foot that is refused moves the avatar back from the line and it stands still there.
+- **A parcel at a region's edge now keeps out an avatar that arrives just past the line** ([item](#crossings-an-avatar-arriving-outside-the-region-is-checked-against-the-edge-parcel-adr-0050-point-3-handoff-brief-63d-c-stage-c2), [row 222](compatibility.md)): an avatar a neighbour sends across at a position outside 0 to 256 (a few centimetres past the line) was let in with no parcel check; it is now checked against the parcel at the edge, as one arriving inside is.
 
 ## 10.1.0: the items
 
@@ -188,6 +191,16 @@ Every change a script can see, grouped, one line each, with the item that holds 
 - **A script sees no new event, call or constant.** `llGetVel` and `llGetAgentInfo` of an avatar are what they were: the velocity of the avatar's character.
 - **While regions of both minors run**, see [step 5](#5-while-regions-of-the-previous-minor-still-run): towards a 10.0.x region the own velocity ends at the line, as it did; from a 10.0.x region an avatar arrives as it did.
 - **Rolling back** to 10.0.x: nothing is stored, and the two fields are skipped by the older region.
+
+### Crossings: an avatar arriving outside the region is checked against the edge parcel (ADR 0050 point 3, handoff brief 63d-c stage C2)
+
+**Nothing to run** (no setting, table, column, route, wire field or stored format; [row 222](compatibility.md)). [crossings.md](crossings.md#the-access-rules-as-data-adr-0050-points-3-and-4-handoff-brief-63d-c-stage-c2) has the rules this repairs and what the stage adds beside it.
+
+- **What changes for a resident.** An avatar on foot that arrives from a border at a position outside 0 to 256 (a crossing can bring one a few centimetres past the line) is now checked against the parcel at the edge: a parcel that bans it, or restricts its entry to an access list or group the avatar is not in, below the parcel's height rule, refuses it at the gate, and the region it came from puts it back. Before, no parcel was found outside the region and the avatar was let in, to be removed by its next move. An avatar that is allowed arrives as before.
+- **Seated arrivals are unchanged.** The object's own check tested every sitter before the crossing.
+- **A script sees nothing new.**
+- **While regions of both minors run**, see [step 5](#5-while-regions-of-the-previous-minor-still-run): a 10.0.x region keeps letting such an avatar in.
+- **Rolling back** to 10.0.x: nothing is stored.
 
 ### LSL: `llHTTPRequest` has three new options, `http_response` says where a body was cut, and a bad option fails the request (handoff brief 123 item B1)
 

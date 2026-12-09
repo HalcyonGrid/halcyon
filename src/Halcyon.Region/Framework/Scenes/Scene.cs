@@ -5230,9 +5230,12 @@ namespace Halcyon.Region.Framework.Scenes
 
                 if (data.SatOnGroup == UUID.Zero)
                 {
-                    // In this case, data.Position is good.
-                    ILandObject land = LandChannel.GetLandObject(data.Position.X, data.Position.Y);
-                    if (!AuthorizeUserInParcel(data.AgentID, SP.Firstname, SP.Lastname, land, data.Position, out reason))
+                    // In this case, data.Position is good. It may be outside 0 to 256 (a standing rider's, up to the reach past the line: ADR 0050), where no parcel is found and the check would read "no parcel" as "allowed":
+                    // the check is made at the position clamped into the region, so the parcel at the edge answers for it.
+                    Vector3 parcelCheckPosition = data.Position;
+                    Util.ForceValidRegionXY(ref parcelCheckPosition);
+                    ILandObject land = LandChannel.GetLandObject(parcelCheckPosition.X, parcelCheckPosition.Y);
+                    if (!AuthorizeUserInParcel(data.AgentID, SP.Firstname, SP.Lastname, land, parcelCheckPosition, out reason))
                     {
                         SP.ControllingClient.SendAlertMessage("Could not enter region '" + RegionInfo.RegionName + "': " + reason);
                         return ChildAgentUpdate2Response.AccessDenied;

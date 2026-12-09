@@ -1274,6 +1274,41 @@ mise exec -- dotnet test tests/Halcyon.ViewerTests --filter "FullyQualifiedName~
 
 Tests: `AgentPutMessageOwnVelocityTests` (the fields, the bytes), `JoltPrimTests.AvatarOwnVelocity` (the seed: a push decays like a push, a fall and a rise follow the ballistic path, a floor's share is not counted twice), `AvatarOwnVelocityCrossingTests` (the message of a pushed, falling, walking, riding, jumping and resting avatar, the arrival, the rollback). Check 73 of [physics-validation.md](physics-validation.md).
 
+## The access rules as data (ADR 0050 points 3 and 4, handoff brief 63d-c stage C2)
+
+One question decides whether an avatar may be somewhere: may avatar X occupy global position P? A region answers it for its own land with the checks it has always had, and for the land of a neighbour from a copy of that neighbour's entry rules, held in memory. This stage builds the copy as data, the evaluation as a pure function, the question on the scene and the repair of the gate; it sends nothing between regions (the route, the pushes and the version checks are the next stage), and nothing yet asks the question but the tests.
+
+### What a snapshot holds
+
+A snapshot is what one region knows to tell one neighbour: **the band** of land cells that faces that neighbour (a strip one cell deep along the whole shared edge for a side neighbour, the one corner cell for a diagonal one, as many cells deep as the reach asks, `RideAlong.BandDepth(RideAlong.Reach)`), and in it:
+
+| Part | Holds | The owner's own input it stands for |
+| --- | --- | --- |
+| The region's rules | `StrictAccessControl`, the permission module's bypass, the product access, the estate's public access, owner, managers, access list, groups and ban list, the master avatar, the estate owner's partner (one id, read from the owner's profile when the snapshot is made), the region's blacklist of users | `Scene.AuthorizeUserInRegion`, `LandObject.AllowAccessEstatewide` |
+| Each band cell | The index of the parcel that owns it, or none, and the highest ground of the cell: the highest vertex of the heightmap from the cell's own to the one past its far edge | `LandManagementModule.GetLandObject`, `Scene.TestBelowHeightLimit` |
+| Each parcel that owns a band cell | Its owner, its group, whether it is group-owned, the flags `UseAccessList` and `UseAccessGroup`, and the pass and ban entries that have not expired, each with the moment it stops counting (UTC) | `LandObject.isBannedFromLand`, `LandObject.isRestrictedFromLand` |
+
+A parcel that touches no band cell is not in the snapshot. The four flags nothing reads (`UseBanList`, `UsePassList`, `DenyAnonymous`, `DenyAgeUnverified`) are not copied, and the ban heights (5000 m over the ground for a ban, 50 m for an access list) are the constants of the build. A snapshot also names the region that made it, the direction it faces, the moment the region started and a sequence number (the version of the next stage). It is never stored and never logged.
+
+What the owner reads and the copy does not have: the count of avatars against the region's limits (it changes every second: the gate decides), a god level, the login check of the modules. The copy **never allows on them**: a god-level account that the owner lets in whatever the lists say is let in by the copy only if a list does, so the copy is never more permissive than the owner. The avatar's own facts (whether it is a bot and whose, whether its account is a Plus one, the groups it is in) are the holder's: it reads them from its own user and groups services, and only when the answer needs them.
+
+### The evaluation
+
+`AccessRules.Evaluate(snapshot, avatar, localX, localY, z, nowUtc)` is a pure function that mirrors the owner's checks in the owner's order, as they are: the region's rules (the blacklist, the estate's ban list, the product access, the public access, the estate's lists and groups), then the parcel at the cell (banned, then restricted, for the avatar and for a bot's owner), then the height rule over the cell's highest ground. An entry that has expired is absent, exactly as `LandData.IsOnAccessList` reads it: the snapshot carries each entry's time and the evaluation compares it with the clock, so nothing is pushed when an entry runs out. Over a slope the copy's ground is the highest of the cell and the owner's is interpolated at the position, so the copy refuses a little more than the owner and never less.
+
+### The question on the scene
+
+`Scene.MayOccupy(avatar, global position)` (and `DecideOccupy`, which gives the reason): in this region, the parcel's rules and the height rule at the position (what `AuthorizeUserInParcel` asks, without its log line), and the region's rules too for an avatar that is entering; in one of the eight neighbours, the copy this region holds of it (`Scene.AccessCopies`), when it is a copy of that side and the position is inside its band; anything else (no region there, no copy, a copy of another side, deeper than the band, not a number) is refused. The answer is advisory: the region entered stays the gate.
+
+### The gate
+
+`Scene.IncomingChildAgentDataUpdate2` made the parcel check of an arriving avatar on foot at its arriving position, and a position outside 0 to 256 finds no parcel, which the check reads as "allowed". It now makes the check at the position clamped into the region, so the parcel at the edge answers for an avatar that arrives at x = -0.5 ([compatibility row 222](compatibility.md)). The region check and a seated arrival are unchanged. An arriving rider that stands behind the line it just crossed (over the region it left) is asked of the copy of that region in the stage that sends riders along.
+
+### Found in passing
+
+- `Scene.IsEstateOwnerPartner` compares the avatar with the partner of the estate owner without a guard: with an estate owner whose profile has no partner (the partner is the null key), the null key is the partner. No avatar has the null key; the copy does not allow on it.
+- `RegionInfo.IsPlusUser` lower-cases the account class of a profile with no test for null (`UserProfileData.CustomType` is null until something sets it): on a region for Plus accounts only, `AuthorizeUserInRegion` would throw for a profile that has none, where the copy refuses. Not changed.
+
 ## A seat that holds an avatar crosses with it (ADR scripting/0008 point 9, handoff brief 123 item B7)
 
 An avatar that `llSitOnLink` seated is **marked** as seated by a script until it stands, and on a seat whose prim has `SIT_FLAG_ALLOW_UNSIT` clear the mark is what holds it against its own viewer's requests to leave ([lsl-coverage.md](lsl-coverage.md#brief-123-item-b7-sit-flags-and-scripted-sitting-batch-s2-3)). When the avatar crosses seated (a vehicle), the mark goes as **bit 2 (`SeatedByScript`, value 4) of the presence flags** of `AgentPutMessage` member 37, which already carries `DebugCrossings` (bit 0) and `LimitNeighbors` (bit 1). The region left sets it only for an avatar that has a seat in the message. The region entered keeps it aside while the update is read and applies it in the step that seats the arriving avatar again, so the seat there holds the avatar as the seat here did; a mark with no seat in the message is not taken. The flags of the prims travel with the object, in its server flags ([row 199](compatibility.md)).
