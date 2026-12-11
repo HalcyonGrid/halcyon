@@ -434,7 +434,7 @@ namespace Halcyon.Physics
         private LibreMetaverse.Vector3 _shiftOfThisMove;
 
         /// <summary>The ride an avatar that arrived on it was made on, until its first move has used it (<see cref="PrimeTheRide"/>).</summary>
-        private JoltPrim _primedRide;
+        private volatile JoltPrim _primedRide;
 
         /// <summary>The deck body whose point is followed, or invalid when none is.</summary>
         private BodyID _deckBody;
@@ -584,13 +584,19 @@ namespace Halcyon.Physics
         /// <summary>
         /// The first move of an avatar made on its ride: the controller has found no ground yet, so it cannot say what it rides, but the ride is known. What the ride gives the rider is reported as a ground
         /// velocity would be (the ride's velocity at its feet: the linear velocity and the spin's share there), and the move is carried by the deck's displacement since the avatar was made.
-        /// Used once; a character with no primed ride is not touched.
+        /// Used by each move until a move starts on the ground (the branch of <see cref="Move"/> that knows the ground drops the seed), and no longer than the ground-contact grace the first move's ground flag holds: the
+        /// first move of an avatar put on its ride may well find no ground yet (the controller has had no step with the deck under it), and the move after it starts with that, so it would carry nothing and report no ride
+        /// while the ground flag is held (the rider was then seen to ride nothing, and a rider put outside the region edge was brought inside by that). A character with no primed ride is not touched.
         /// </summary>
         private void CarryThePrimedRide(ref System.Numerics.Vector3 velocity, float seconds)
         {
             JoltPrim ride = _primedRide;
-            _primedRide = null;
-            if (ride == null || ride.Disposed) return;
+            if (ride == null) return;
+            if (ride.Disposed || !_collidingGround)
+            {
+                _primedRide = null;   // the ground flag's grace is over and no move found the ground: the ride was not there after all
+                return;
+            }
 
             System.Numerics.Vector3 linear = _scene.World.Bodies.GetLinearVelocity(ride.Body);
             System.Numerics.Vector3 spin = _scene.World.Bodies.GetAngularVelocity(ride.Body);
@@ -2690,7 +2696,8 @@ namespace Halcyon.Physics
         {
             get
             {
-                JoltPrim prim = _ridePrim;
+                // An avatar put on its ride (PrimeTheRide) rides it from the start, before its first move has found the ground: the seed is what it rides until a move reports the ground.
+                JoltPrim prim = _ridePrim ?? _primedRide;
                 return prim != null && _collidingGround ? prim.Uuid : LibreMetaverse.UUID.Zero;
             }
         }

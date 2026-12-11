@@ -252,5 +252,45 @@ namespace Halcyon.Physics.Tests
             TestContext.Out.WriteLine("MEASURE first move on a deck at " + deckSpeed.ToString("F2") + " m/s: the rider fell behind by " + (lagAfter - lagBefore).ToString("F3") + " m (a frame of the deck's travel is " + oneFrame.ToString("F3") + " m)");
             Assert.That(lagAfter - lagBefore, Is.LessThan(oneFrame * 1.25f), "it moved with the deck in its first move (a deck at 8 m/s goes 0.24 m in the two frames of one; not carried, the rider is behind by all of it)");
         }
+
+        /// <summary>
+        /// An avatar made on its ride rides it from the start (ADR 0050 point 5, brief 123 item A5): the character reports the ride before its first move has found the ground, and through the first moves that start where
+        /// the move before found none, until the controller reports the ground. A rider put up to the reach outside the region edge was brought inside by the region when, for a move, it rode nothing with its ground flag held.
+        /// </summary>
+        [TestCase(0f)]
+        [TestCase(10f)]
+        [TestCase(20f)]
+        public void AnAvatarMadeOnItsDeckReportsItsRideAtEveryStepFromTheStart(float speed)
+        {
+            JoltPrim deck = AddBox(new Vector3(DeckHomeX, DeckY, DeckZ), new Vector3(2f, 2f, 0.4f), JoltScene.AddPrimShapeFlags.Physical, Material.WOOD);
+            deck.Uuid = UUID.Random();
+            deck.Buoyancy = 1.0f;
+            deck.LockAngularMotion(new Vector3(1f, 1f, 1f));
+            JoltCharacter reference = AddAvatar(new Vector3(DeckHomeX, DeckY, DeckZ + 0.2f + StandingCentre + 0.05f), false, MiddleBody.mass, MiddleBody.hip);
+            for (int i = 0; i < 25; i++)
+            {
+                deck.SetMoveToTarget(new Vector3(DeckHomeX, DeckY, DeckZ), 0.3f);
+                Seconds(0.1f);
+            }
+            Vector3 resting = PositionOf(reference);
+            float placeX = resting.X - PositionOf(deck).X;
+            m_scene.RemoveAvatar(reference);
+            Seconds(0.1f);
+
+            float z = PositionOf(deck).Z, startX = PositionOf(deck).X;
+            deck.SetVelocity(new Vector3(speed, 0f, 0f), false);
+            Seconds(0.1f);
+
+            Vector3 at = new Vector3(PositionOf(deck).X + placeX, resting.Y, PositionOf(deck).Z + (resting.Z - DeckZ));
+            JoltCharacter rider = AddArrivingAvatarOn(at, deck);
+            Assert.That(rider.RideRootUuid, Is.EqualTo(deck.Uuid), "it rides it before its first move");
+            for (int i = 0; i < 16; i++)
+            {
+                deck.SetVelocity(new Vector3(speed, 0f, 0f), false);
+                rider.Velocity = new Vector3(-3f, 0f, 0f);   // walking away from the line on the deck: against its way
+                Step(1);
+                Assert.That(rider.RideRootUuid, Is.EqualTo(deck.Uuid), "it rides it after step " + i + " (on the ground: " + rider.CollidingGround + ")");
+            }
+        }
     }
 }

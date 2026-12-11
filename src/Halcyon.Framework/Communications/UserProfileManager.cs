@@ -439,6 +439,55 @@ namespace Halcyon.Framework.Communications
             return GetUserProfile(uuid, false);
         }
 
+        public virtual UserProfileData LookUpUserProfile(UUID uuid, out bool answered)
+        {
+            answered = true;
+            if (uuid == UUID.Zero)
+                return null;    // no user specified: there is no such account
+
+            UserProfileData profile;
+            lock (m_userDataLock)
+            {
+                if (m_tempDataByUUID.TryGetValue(uuid, out profile))
+                    return profile;
+
+                profile = TryGetUserProfile(uuid, false);
+                if (profile != null)
+                {
+                    profile.CurrentAgent = GetUserAgent(uuid, false);
+                    return profile;
+                }
+            }
+
+            try
+            {
+                profile = m_storage.ReadUserProfileData(uuid);
+            }
+            catch (Exception e) when (!(e is OutOfMemoryException))
+            {
+                // The storage (or the user server) could not be asked, or did not answer: that is not "no such account".
+                m_log.WarnFormat("[USER PROFILES]: the lookup of account {0} was not answered ({1}: {2})", uuid, e.GetType().Name, e.Message);
+                answered = false;
+                return null;
+            }
+
+            lock (m_userDataLock)
+            {
+                if (profile != null)
+                {
+                    profile.CurrentAgent = GetUserAgent(uuid, false);
+                    ReplaceUserData(profile);
+                    return profile;
+                }
+
+                // not found in storage: a temporary profile made meanwhile is the answer, and otherwise whatever was cached of it goes
+                if (!m_tempDataByUUID.TryGetValue(uuid, out profile))
+                    RemoveUserData(uuid);
+            }
+
+            return profile;
+        }
+
         public UserProfileData GetUserProfile(string firstName, string lastName, bool forceRefresh)
         {
             // A name is stored composed (NFC); a viewer or a client may send it decomposed. The database's collation treats the two as one, but the caches below are keyed by the text, so ask with the composed

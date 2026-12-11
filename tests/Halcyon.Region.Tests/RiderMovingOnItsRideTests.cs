@@ -212,5 +212,82 @@ namespace Halcyon.Region.Tests
             // the air grace of a rider that has stepped off is a second and a half
             Assert.That(rider.RidingGroupId, Is.EqualTo(UUID.Zero), "it rides nothing now: a walker");
         }
+
+        /// <summary>
+        /// A rider that arrives up to the reach outside the edge of the region it enters, on its deck, and walks away from the line on the deck (ADR 0050 point 5). It is put on its ride, and the character has not found the ground
+        /// under it in its first move or two: until it has, it is its ride's rider (the ride is not ended by a move that has not yet reported the ride, with the ground flag held), so that it is not brought inside the region
+        /// as a walker the ride no longer carries (the provisional root's clamp, the takeover's emergency position, a crossing of its own back that fails and bounces it).
+        /// </summary>
+        [TestCase(2f, 0)]
+        [TestCase(2f, 1)]
+        [TestCase(2f, 2)]
+        [TestCase(10f, 0)]
+        [TestCase(10f, 1)]
+        [TestCase(10f, 2)]
+        [TestCase(20f, 0)]
+        [TestCase(20f, 1)]
+        public void AnArrivalOutsideTheEdgeOnItsDeckThatWalksAwayFromTheLineKeepsItsRideFromItsFirstStep(float speed, int lead)
+        {
+            WithNeighbourToTheWest();
+            SceneObjectGroup deck = MakeDeck(new Vector3(3f, 100f, GroundAt(3, 100) + 3f), new Vector3(12f, 8f, 0.5f));
+            Vector3 along = new Vector3(speed, 0f, 0f);
+            Drive(deck, Vector3.Zero);
+            Seconds(0.3f);
+            Vector3 centre = StandingPlace(deck, Vector3.Zero);
+            Drive(deck, along);
+            Step(3 + lead);
+            Vector3 place = new Vector3(-1f - PoseOf(deck).Position.X, centre.Y, centre.Z);   // 1 m outside the west edge of the region, where the deck is now
+
+            ScenePresence rider = ArriveOn(deck, place, along);
+            MockClientAPI client = Client;
+            Assert.That(rider.PhysicsActor.Position.X, Is.LessThan(-0.5f), "the setup: it is put outside the edge, where its ride took it");
+
+            for (int i = 0; i < 24; i++)
+            {
+                if (i % 3 == 0)
+                    Walk(rider, client, 180f, false);   // away from the line on the deck: west, against the deck's way
+                Step(1);
+                AdvanceRideClock(15);
+                rider.Update();
+
+                Assert.That(rider.RidingGroupId, Is.EqualTo(deck.UUID), "it rides its deck at frame " + i + " (x " + rider.PhysicsActor.Position.X + ")");
+                Vector3 onTheDeck = PlaceOn(deck, rider.PhysicsActor.Position);
+                Assert.That(onTheDeck.X, Is.EqualTo(place.X).Within(1f), "and it stands where its walk took it on the deck, not brought inside the region at frame " + i + ": " + onTheDeck);
+            }
+        }
+
+        /// <summary>The same arrival after its viewer has come (the provisional root is a root): its own border check finds its ride, and starts no crossing of its own back; it is not bounced to where it came from.</summary>
+        [TestCase(2f)]
+        [TestCase(10f)]
+        public void ARiderOutsideTheEdgeOnItsDeckThatHasBecomeARootStartsNoCrossingOfItsOwn(float speed)
+        {
+            WithNeighbourToTheWest();
+            SceneObjectGroup deck = MakeDeck(new Vector3(3f, 100f, GroundAt(3, 100) + 3f), new Vector3(12f, 8f, 0.5f));
+            Vector3 along = new Vector3(speed, 0f, 0f);
+            Drive(deck, Vector3.Zero);
+            Seconds(0.3f);
+            Vector3 centre = StandingPlace(deck, Vector3.Zero);
+            Drive(deck, along);
+            Step(3);
+            Vector3 place = new Vector3(-1f - PoseOf(deck).Position.X, centre.Y, centre.Z);
+
+            ScenePresence rider = ArriveOn(deck, place, along);
+            MockClientAPI client = Client;
+            SceneObjectPart parent = rider.MakeRootAgent(rider.PhysicsActor.Position);
+            rider.PostProcessMakeRootAgent(parent, false);
+            Assert.That(rider.IsChildAgent, Is.False, "the setup: its viewer has come");
+
+            for (int i = 0; i < 24; i++)
+            {
+                if (i % 3 == 0)
+                    Walk(rider, client, 180f, false);
+                Step(1);
+                AdvanceRideClock(15);
+                rider.Update();
+
+                Assert.That(rider.CrossingsStartedByPosition, Is.EqualTo(0), "its own position started no crossing at frame " + i);
+                Assert.That(rider.RidingGroupId, Is.EqualTo(deck.UUID), "it rides its deck at frame " + i);
+            }
+        }
     }
 }

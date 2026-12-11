@@ -449,7 +449,17 @@ namespace Halcyon.Grid.UserServer.Modules
                 {
                     UUID guess = new UUID((string)requestData["avatar_uuid"]);
 
-                    userProfile = m_userDataBaseService.GetUserProfile(guess);
+                    userProfile = m_userDataBaseService.LookUpUserProfile(guess, out bool answered);
+                    if (userProfile == null && !answered)
+                    {
+                        // The store could not be read: that is not "no such account", and the caller must not take it for one (a region remembers an unknown owner for a minute)
+                        XmlRpcResponse failed = new XmlRpcResponse();
+                        Hashtable failure = new Hashtable();
+                        failure["error_type"] = "lookup_failed";
+                        failure["error_desc"] = "The user could not be looked up just now";
+                        failed.Value = failure;
+                        return failed;
+                    }
                 }
                 catch (FormatException)
                 {

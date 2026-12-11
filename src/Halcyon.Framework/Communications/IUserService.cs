@@ -67,6 +67,13 @@ namespace Halcyon.Framework.Communications
         UserProfileData GetUserProfile(UUID uuid, bool forceRefresh);
         UserProfileData GetUserProfile(UUID uuid);
 
+        /// <summary>
+        /// Loads a user profile by UUID and says whether a null is an answer. <paramref name="answered"/> is true when the service gave one: the profile, or, with null returned, that there is no such account.
+        /// It is false when the lookup could not be made or was not answered (the user server could not be reached, timed out, or answered with something that is not a profile or a "no such account"):
+        /// null is then no answer, and a caller must not remember it as one. <see cref="GetUserProfile(UUID)"/> returns null for both.
+        /// </summary>
+        UserProfileData LookUpUserProfile(UUID uuid, out bool answered);
+
         // Just call these if all you need is the name from cache.
         UUID Name2Key(string firstName, string lastName);
         UUID Name2Key(string name);

@@ -253,6 +253,43 @@ namespace Halcyon.Region.Communications.OGS1
             return null;
         }
 
+        /// <summary>
+        /// A user profile from the user server by id, with a "no such account" told from a lookup that failed (<see cref="IUserDataPlugin.ReadUserByUUID"/>): null only when the user server answers
+        /// <c>unknown_user</c>; the call failing (the server not reached, a timeout, a fault) or any other answer than a profile is thrown, and the caller does not take it for a missing account.
+        /// </summary>
+        public virtual UserProfileData ReadUserByUUID(UUID avatarID)
+        {
+            Hashtable respData = AskForUserByUuid(avatarID);
+            if (respData == null)
+                throw new InvalidOperationException("the user server gave no answer to get_user_by_uuid");
+            if (respData.Contains("error_type"))
+            {
+                string kind = Convert.ToString(respData["error_type"]);
+                if (kind == "unknown_user")
+                    return null;
+                throw new InvalidOperationException("the user server answered get_user_by_uuid with " + kind + ": " + respData["error_desc"]);
+            }
+
+            return ConvertXMLRPCDataToUserProfile(respData);
+        }
+
+        /// <summary>The user server's answer to <c>get_user_by_uuid</c>; a call that fails throws. A test supplies its own.</summary>
+        protected virtual Hashtable AskForUserByUuid(UUID avatarID)
+        {
+            Hashtable param = new Hashtable();
+            param["avatar_uuid"] = avatarID.ToString();
+            List<object> parameters = new List<object>();
+            parameters.Add(param);
+
+            string methodName = "get_user_by_uuid";
+            XmlRpcRequest req = new XmlRpcRequest(methodName, parameters);
+            XmlRpcResponse resp = req.Send(Util.XmlRpcRequestURI(m_commsManager.NetworkServersInfo.UserURL, methodName), 45000);
+            if (resp.IsFault)
+                throw new InvalidOperationException("the user server answered get_user_by_uuid with a fault: " + resp.FaultString);
+
+            return resp.Value as Hashtable;
+        }
+
         // Passwords are stored and checked on the user server (ADR 0021); a region asks it for nothing of the kind.
         public bool SetUserPassword(UUID user, string passwordHash, string passwordSalt, string passwordHash2, int passwordScheme, string passwordMarker)
         {

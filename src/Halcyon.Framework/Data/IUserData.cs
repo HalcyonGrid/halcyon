@@ -44,6 +44,16 @@ namespace Halcyon.Data
         /// <returns>The user data profile.  Returns null if no user is found</returns>
         UserProfileData GetUserByUUID(UUID user);
 
+        /// <summary>
+        /// Returns a user profile via the user's UUID, and tells "there is no such account" from "the store could not be asked": null when the store (or the user server) says there is no such account, and an
+        /// exception when the lookup could not be made or was not answered. <see cref="GetUserByUUID"/> says null to both. A plugin that cannot tell the two apart does not support this (the default), and no
+        /// caller then takes a null for a no.
+        /// </summary>
+        UserProfileData ReadUserByUUID(UUID user)
+        {
+            throw new NotSupportedException(GetType().Name + " cannot tell a missing account from a lookup that failed");
+        }
+
         //UserInterestsData GetUserInterests(UUID user);
         /// <summary>
         /// Returns a users profile by searching their username parts

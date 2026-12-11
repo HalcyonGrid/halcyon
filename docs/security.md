@@ -620,11 +620,12 @@ Each bound below is confirmed by a test (red first where a test could fail witho
 7. **A child agent update naming an active group the avatar is not in re-read the groups database every time, and a failed read failed the whole update.** **Rule:** at most one re-read per avatar per 10 s, and a failure
    keeps the table the client has and does not fail the update. The re-read reads before it clears and readers take the same lock, so a failed read leaves the old table and no
    reader sees an empty one.
-8. **An unknown owner was looked up (up to three tries) every time one of their objects arrived.** **Rule:** an owner the user service did not produce is remembered 60 s (1,024 at most); a lookup that throws, or an owner who
-   is found, is never remembered. **The outage case:** with the user server down and the owner not in the region's profile cache, a crossing of that owner's object is refused (the object goes back) and, once the answer was
-   "not found", for up to 60 s after the user server is back. **Objects of a bot's owner (a profile that exists only in the region the bot lives in) and of an owner loaded from an archive who is not an account of this
-   grid cannot cross** (the rule of item 5 above).
-9. **A flood of creates or cancels with invented nonces could push an honest crossing's record out of the 256**, so its later cancel was refused and the object duplicated at the destination. **Rule:** a full store drops
+8. **An unknown owner was looked up (up to three tries) every time one of their objects arrived.** **Now** an owner the user service says is not an account (the user server's answer `unknown_user`, or no row in a database the region reads itself) is remembered 60 s (1,024 at most); a
+   lookup that fails, times out, is answered with an error or could not be made, or an owner who is found, is never remembered. **The outage case:** with the user server down and the owner not in the region's profile
+   cache, a crossing of that owner's object is refused (the object goes back, "The object's owner could not be checked just now.") for as long as the lookup fails, and the next crossing after the user server is back is
+   checked again at once. Until 10.1.0 a lookup that failed was taken for "not found" and remembered, so the refusal outlasted the outage by up to 60 s (handoff brief 123 item A5; [row 284](compatibility.md)). **Objects of a bot's owner (a profile that exists only in the region the bot lives in) and of an owner loaded from an archive who is not an account of this
+   grid cannot cross** (the rule of item 5 above, which the review only made explicit).
+9. **A flood of creates or cancels with invented nonces could push an honest crossing's record out of the 256**, so its later cancel was refused and the object duplicated at the destination. **Now** a full store drops
    recorded cancels first (a cancel record never drops a rezzed one) and, for a new create only, the oldest rezzed create; **a create being handled is never dropped**, and when nothing can be dropped the new record is
    refused (a create gets `503`, a cancel `403`: a bounded failure of that request, not of a crossing under way). What remains: a flood of *successful* creates of real objects (an owner the grid knows) can age out the
    rezzed records of honest crossings once every recorded cancel is gone.

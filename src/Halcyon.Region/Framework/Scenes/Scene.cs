@@ -4718,10 +4718,10 @@ namespace Halcyon.Region.Framework.Scenes
 
             // Whatever the access-control setting: an object that comes in from another region has an owner the grid knows, or is deeded to a group (handoff brief 64 stage b, item 5).
             // The region and parcel rules below are the operator's choice (StrictAccessControl); this is not.
-            if (!OwnerOfIncomingObjectIsKnown(sog, out reason))
+            if (!OwnerOfIncomingObjectIsKnown(sog, out reason, out bool lookupFailed))
             {
                 m_log.WarnFormat("[SCENE]: Object denied entry at {0}: {1}", RegionInfo.RegionName, reason);
-                reason = "The object's owner is not known to the grid.";
+                reason = lookupFailed ? "The object's owner could not be checked just now." : "The object's owner is not known to the grid.";
                 return false;
             }
 
@@ -4773,11 +4773,13 @@ namespace Halcyon.Region.Framework.Scenes
 
         /// <summary>
         /// Whether the owner of an object that arrived from another region is an account the user service knows (its profile, cached by the user service for a few minutes), or the group the object
-        /// is deeded to (its owner is its group). An object with no owner is not known to anyone.
+        /// is deeded to (its owner is its group). An object with no owner is not known to anyone. "Unknown" is remembered (<see cref="UnknownOwnerLifetime"/>) only when the user service said there is no such account;
+        /// a lookup that failed, timed out or could not be made is refused this time and asked again the next.
         /// </summary>
-        private bool OwnerOfIncomingObjectIsKnown(SceneObjectGroup sog, out string reason)
+        private bool OwnerOfIncomingObjectIsKnown(SceneObjectGroup sog, out string reason, out bool lookupFailed)
         {
             reason = String.Empty;
+            lookupFailed = false;
             UUID owner = sog.OwnerID;
             if (owner == UUID.Zero)
             {
@@ -4796,13 +4798,24 @@ namespace Halcyon.Region.Framework.Scenes
 
             try
             {
-                if (CommsManager.UserService.GetUserProfile(owner) != null)
+                UserProfileData profile = CommsManager.UserService.LookUpUserProfile(owner, out bool answered);
+                if (profile != null)
                     return true;
+
+                if (!answered)
+                {
+                    // The user service gave no answer (it could not be reached, or timed out): the owner is not known yet, and the object goes back to where it came from, but "unknown" is not remembered:
+                    // the next crossing of this owner's objects asks again.
+                    reason = "the owner could not be looked up";
+                    lookupFailed = true;
+                    return false;
+                }
             }
             catch (Exception e) when (!(e is OutOfMemoryException))
             {
-                // The user server could not be asked: not known, and the object goes back to where it came from.
+                // The user server could not be asked: not known, and the object goes back to where it came from (and the failure is not remembered either).
                 reason = "the owner could not be looked up (" + e.GetType().Name + ")";
+                lookupFailed = true;
                 return false;
             }
 

@@ -35,6 +35,12 @@ namespace Halcyon.Data
     public abstract class UserDataBase : IUserDataPlugin
     {
         public abstract UserProfileData GetUserByUUID(UUID user);
+
+        /// <summary>See <see cref="IUserDataPlugin.ReadUserByUUID"/>: a store that can tell a missing account from a failed read overrides it.</summary>
+        public virtual UserProfileData ReadUserByUUID(UUID user)
+        {
+            throw new NotSupportedException(GetType().Name + " cannot tell a missing account from a lookup that failed");
+        }
         public abstract UserProfileData GetUserByName(string fname, string lname);
         public abstract UserAgentData GetAgentByUUID(UUID user);
         public abstract UserAgentData ReadAgentByUUID(UUID user);

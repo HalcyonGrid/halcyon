@@ -584,6 +584,23 @@ namespace Halcyon.Data.MySQL
         }
 
         /// <summary>
+        /// See IUserDataPlugin: the row of the account, null when there is none, and a failed read thrown (<see cref="GetUserByUUID"/> logs it and says null, which is "no such account" to its callers).
+        /// </summary>
+        public override UserProfileData ReadUserByUUID(UUID uuid)
+        {
+            Dictionary<string, object> param = new Dictionary<string, object>();
+            param["?uuid"] = uuid.ToString();
+
+            using (ISimpleDB conn = _connFactory.GetConnection())
+            {
+                using (IDataReader reader = conn.QueryAndUseReader("SELECT * FROM " + m_usersTableName + " WHERE UUID = ?uuid", param))
+                {
+                    return readUserRow(reader);
+                }
+            }
+        }
+
+        /// <summary>
         /// Returns a user session searching by name
         /// </summary>
         /// <param name="name">The account name : "Username Lastname"</param>

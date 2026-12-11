@@ -256,6 +256,35 @@ namespace Halcyon.Region.Tests
         }
 
         [Test]
+        public void AnOwnerWhoseLookupFailedIsNotRememberedAsUnknownAndTheNextCrossingAsksAgain()
+        {
+            UUID owner = UUID.Random();
+            _comm.Profiles.LookupsFail = true;   // the user service could not be asked (a timeout, a refused call): it answers nothing
+
+            Assert.That(_scene.AuthorizeUserObject(NewObject(owner), null, out string reason), Is.False, "this crossing is refused: the owner could not be checked");
+            Assert.That(reason, Does.Not.Contain("not an account"), "and it does not say the owner is no account: that was not the answer");
+            Assert.That(_scene.UnknownOwnerCount, Is.EqualTo(0), "a lookup that failed is not an answer, and is not remembered");
+
+            _comm.Profiles.LookupsFail = false;
+            _comm.Profiles.Set(owner, 0);   // the user server is back, or the account was there all along
+            Assert.That(_scene.AuthorizeUserObject(NewObject(owner), null, out _), Is.True, "the next crossing asks again, at once, and is let in (no wait of 60 s)");
+        }
+
+        [Test]
+        public void AnOwnerWhoseLookupThrewIsNotRememberedAsUnknownEither()
+        {
+            UUID owner = UUID.Random();
+            _comm.Profiles.LookupsThrow = true;
+
+            Assert.That(_scene.AuthorizeUserObject(NewObject(owner), null, out _), Is.False);
+            Assert.That(_scene.UnknownOwnerCount, Is.EqualTo(0));
+
+            _comm.Profiles.LookupsThrow = false;
+            _comm.Profiles.Set(owner, 0);
+            Assert.That(_scene.AuthorizeUserObject(NewObject(owner), null, out _), Is.True);
+        }
+
+        [Test]
         public void TheRememberedUnknownOwnersAreBounded()
         {
             for (int i = 0; i < Scene.UnknownOwnerCapacity * 2; i++)

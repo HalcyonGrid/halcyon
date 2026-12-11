@@ -105,6 +105,19 @@ namespace Halcyon.Framework.Communications
             return null;
         }
 
+        /// <summary>The account's row, a failed read thrown; null when no plugin has the account (<see cref="IUserDataPlugin.ReadUserByUUID"/>).</summary>
+        public UserProfileData ReadUserProfileData(UUID uuid)
+        {
+            foreach (IUserDataPlugin plugin in m_plugins)
+            {
+                UserProfileData profile = plugin.ReadUserByUUID(uuid);
+                if (profile != null)
+                    return profile;
+            }
+
+            return null;
+        }
+
         public virtual UserAgentData GetAgentData(UUID uuid)
         {
             // m_log.DebugFormat("[USERSTORAGE]: GetAgentData plugin request for {0}", uuid);

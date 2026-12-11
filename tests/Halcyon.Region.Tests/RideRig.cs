@@ -157,6 +157,12 @@ namespace Halcyon.Region.Tests
             m_driven[deck] = velocity;
         }
 
+        /// <summary>The deck is no longer driven at a speed by the test: its own motion (a move target, as a script gives it) is all that moves it.</summary>
+        protected void Release(SceneObjectGroup deck)
+        {
+            m_driven.Remove(deck);
+        }
+
         /// <summary>Where the physics has the deck's root and how it is turned: what a rider rides.</summary>
         protected static (Vector3 Position, Quaternion Rotation) PoseOf(SceneObjectGroup deck)
         {
@@ -191,6 +197,22 @@ namespace Halcyon.Region.Tests
             Dictionary<ulong, KnownNeighborRegion> known = (Dictionary<ulong, KnownNeighborRegion>)field.GetValue(Scene.SurroundingRegions);
             lock (known)
                 known[east.RegionHandle] = new KnownNeighborRegion { RegionInfo = east, LastPingReceivedOn = Util.GetLongTickCount() };
+            ControlsTestKit.EnsureTransitController(Scene);
+        }
+
+        /// <summary>The region to the west, with the copy of its east edge this region holds (the mirror of <see cref="WithNeighbourToTheEast"/>): the arrival of a rider up to the reach outside the west edge is answered from it.</summary>
+        protected void WithNeighbourToTheWest(Action<AccessCopyWorld> beforeTheCopyIsTaken = null)
+        {
+            Neighbour = new AccessCopyWorld(999, 1000);
+            beforeTheCopyIsTaken?.Invoke(Neighbour);
+            Scene.AccessCopies.Set(Neighbour.Handle, Neighbour.Scene.BuildAccessSnapshot(1, 0));
+            SimpleRegionInfo west = new SimpleRegionInfo(999, 1000, new IPEndPoint(IPAddress.Loopback, 9001), "127.0.0.1");
+            Scene.SurroundingRegions.Registered = new RegisteredRegions(() => new List<SimpleRegionInfo> { west });
+            FieldInfo field = typeof(SurroundingRegionManager).GetField("_knownNeighbors", BindingFlags.Instance | BindingFlags.NonPublic);
+            Assert.That(field, Is.Not.Null, "the neighbour table");
+            Dictionary<ulong, KnownNeighborRegion> known = (Dictionary<ulong, KnownNeighborRegion>)field.GetValue(Scene.SurroundingRegions);
+            lock (known)
+                known[west.RegionHandle] = new KnownNeighborRegion { RegionInfo = west, LastPingReceivedOn = Util.GetLongTickCount() };
             ControlsTestKit.EnsureTransitController(Scene);
         }
 

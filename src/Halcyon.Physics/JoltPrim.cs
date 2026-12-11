@@ -1578,6 +1578,7 @@ namespace Halcyon.Physics
                 {
                     posDiff = CheckSyncPosition();
                     CheckSyncRotation();
+                    RecordPace(timeStep);
 
                     if (isSleeping)
                     {
@@ -3891,6 +3892,7 @@ namespace Halcyon.Physics
 
                 if (_isPhysical)
                 {
+                    ReportThePaceWhileSuspended();   // before the body's own velocity is taken away
                     SetKinematicFlag(true);
                     if (_vehicleDynamics != null)
                     {
@@ -3952,6 +3954,7 @@ namespace Halcyon.Physics
             if (_suspended)
             {
                 _suspended = false;
+                _paceCount = 0;   // the record of positions is of before the suspend: the body may have been put back somewhere else
 
                 if (_isPhysical)
                 {

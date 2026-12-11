@@ -176,6 +176,7 @@ Every change a script can see, grouped, one line each, with the item that holds 
 ### Physics
 
 - **A moving vehicle is sent to viewers as its motion needs, not by the measured acceleration**: a viewer sees a fast gentle turn within 0.1 m where it was up to 1.8 m off, and a vehicle that goes on steadily is no longer sent dozens of times a second. `llGetAccel` and `llGetOmega` answer as before ([item](#physics-a-moving-vehicle-is-sent-to-viewers-as-often-as-its-motion-needs-handoff-brief-123-item-a7), [row 170](compatibility.md)).
+- **A platform that a script holds with `llMoveToTarget` is sent to viewers at the pace it was going at when it crosses a border**, and an avatar that arrives outside the edge on its ride keeps the ride ([item](#crossings-a-platform-held-by-llmovetotarget-is-reported-at-the-pace-it-was-going-at-and-an-arrival-outside-the-edge-keeps-its-ride-handoff-brief-123-item-a5-adr-0050-point-13), [row 285](compatibility.md)): the last update of the region left no longer carries one step's reading, which could be a sideways or upward jerk. The region entered resumes the object with that velocity.
 - **A scene with many contacts moves a little differently**: a vehicle's turn, a stack, a pile, a rolling object (a car's circle is 0.01 m wider in 19 m, a pile of cubes settles in another arrangement). An avatar's walking, running and climbing are identical. A script that applies a fixed number of force to such a scene is not supported, as in 10.0 ([item](#physics-joltphysicssharp-230-jolt-570-contact-rich-scenes-move-a-little-and-each-region-owns-its-job-pool-handoff-brief-123-item-d1-part-2-adr-physics0010), [row 141](compatibility.md)).
 
 ### Crossings
@@ -188,6 +189,7 @@ Every change a script can see, grouped, one line each, with the item that holds 
 - **A parcel at a region's edge now keeps out an avatar that arrives just past the line** ([item](#crossings-an-avatar-arriving-outside-the-region-is-checked-against-the-edge-parcel-adr-0050-point-3-handoff-brief-63d-c-stage-c2), [row 222](compatibility.md)): an avatar a neighbour sends across at a position outside 0 to 256 (a few centimetres past the line) was let in with no parcel check; it is now checked against the parcel at the edge, as one arriving inside is.
 - **An avatar that stands on a physical object that crosses a border crosses with it** ([item](#crossings-a-standing-rider-crosses-with-its-ride-and-a-refused-one-is-left-behind-adr-0050-points-6-7-and-8-handoff-brief-63d-c-stage-c5), [row 246](compatibility.md)): the scripts of its attachments, and the ones that watch it, see a crossing of the avatar (`changed` for the region, the sensor of the region entered) where the avatar used to stay in the region left or fall; the object's own script sees nothing new.
 - **An avatar that stands on a physical object arrives on it, and may be up to 4 m outside the region that holds it** ([item](#crossings-a-standing-rider-is-sent-with-its-ride-put-on-it-and-kept-outside-the-region-up-to-the-reach-adr-0050-points-6-and-10-handoff-brief-63d-c-stage-c4), [rows 233, 234, 235](compatibility.md)): it was put at the position the sender last had, which a moving deck has left behind, and any position outside the region was set back inside.
+- **A crossing whose owner lookup failed is no longer refused for a minute after the failure** ([item](#crossings-a-lookup-of-an-objects-owner-that-fails-is-no-longer-remembered-as-no-such-account-handoff-brief-123-item-a5), [row 284](compatibility.md)): an object that crosses in is refused while the user service cannot say who its owner is, and the next one is checked at once.
 
 ## 10.1.0: the items
 
@@ -241,6 +243,22 @@ Every change a script can see, grouped, one line each, with the item that holds 
 - **Seated riders** are unchanged: they cross as they did, and a seated rider the region entered would refuse still refuses the ride.
 - **While regions of both minors run**, see [step 5](#5-while-regions-of-the-previous-minor-still-run): towards a 10.0.x region nobody rides along (it has no copy), so the ride crosses alone as in 10.0.x.
 - **Rolling back** to 10.0.x: nothing is stored; the riders are left as they were in 10.0.x.
+
+### Crossings: a lookup of an object's owner that fails is no longer remembered as no such account (handoff brief 123 item A5)
+
+**Nothing to run** (no setting, table, column, route or stored format; the user server's `get_user_by_uuid` may answer one more `error_type`; [row 284](compatibility.md)). [security.md](security.md) has the rule (item 8 of "Found in review of stage b").
+
+- **What changes for an operator.** A region refuses an object that crosses in when its owner is not an account of the grid or a group, and remembered that for 60 s. A lookup that *failed* (the user server down or slow, its database unreachable) was taken for "no such account" and remembered too, so the owner's objects were refused for up to 60 s after the outage was over. Now only a definite answer is remembered (the user server's `unknown_user`); a failure refuses the object this time ("The object's owner could not be checked just now.") and the next object of that owner is checked again at once. An owner who is not an account is refused as before.
+- **The user server** answers `error_type` `lookup_failed` where its database could not be read (it answered `unknown_user`, which is what a region remembers). A region of 10.0.x reads both as no such account, as before.
+- **Rolling back** to 10.0.x: nothing is stored.
+
+### Crossings: a platform held by `llMoveToTarget` is reported at the pace it was going at, and an arrival outside the edge keeps its ride (handoff brief 123 item A5, ADR 0050 point 13)
+
+**Nothing to run** (no setting, table, column, route, wire field or stored format; [row 285](compatibility.md), and the text of [rows 234 and 235](compatibility.md) is corrected, which were not released). [crossings.md](crossings.md#the-seated-jerk-the-move-target-and-a-rider-that-arrives-outside-the-edge-2026-12-11-handoff-brief-123-item-a5-stage-c6) has the measurements.
+
+- **A physical object that a script holds with `llMoveToTarget`** (a platform, a lift, a boat on a course) is sent to viewers, in the last update of the region it leaves, at the pace it was going at (what it covered over the tenth of a second before its last step) and not at the reading of that one step, which a contact at the region line, or a rider's step, could make a sideways or upward jerk. An object with no move target is reported as it was.
+- **A standing avatar that arrives outside the edge on its ride** (behind the deck's middle, as a rider walking away from the border does) is a rider from its first step, as an avatar put on its ride is: it used to be found without its ride at its first border check, to start a crossing of its own back, and to be bounced.
+- **While regions of both minors run**, nothing here is on the wire: the two regions differ only in what each reports and keeps.
 
 ### LSL: `llHTTPRequest` has three new options, `http_response` says where a body was cut, and a bad option fails the request (handoff brief 123 item B1)
 

@@ -45,6 +45,12 @@ namespace Halcyon.Testing
             /// <summary>Calls of <c>GetUserProfile(id, true)</c>, which read past the cache.</summary>
             public int Refreshes { get; private set; }
 
+            /// <summary>The user service cannot be asked: a lookup finds nothing, as the real one's does when its call to the user server fails (it logs the failure and answers null), whatever the accounts are.</summary>
+            public bool LookupsFail { get; set; }
+
+            /// <summary>The user service cannot be asked and says so: a lookup throws.</summary>
+            public bool LookupsThrow { get; set; }
+
             /// <summary>The account is known to the user server and to the region's cache with this god level.</summary>
             public void Set(UUID id, int godLevel)
             {
@@ -119,8 +125,32 @@ namespace Halcyon.Testing
             public override UserProfileData GetUserProfile(UUID uuid, bool forceRefresh)
             {
                 System.Threading.Interlocked.Increment(ref Calls);
+                if (Profiles.LookupsThrow)
+                    throw new System.IO.IOException("the user service could not be asked");
+                if (Profiles.LookupsFail)
+                    return null;
                 // everything else (the temporary profiles of bots, unknown accounts) is the manager's own answer
                 return Profiles.Knows(uuid) ? Profiles.Get(uuid, forceRefresh) : base.GetUserProfile(uuid, forceRefresh);
+            }
+
+            public override UserProfileData LookUpUserProfile(UUID uuid, out bool answered)
+            {
+                System.Threading.Interlocked.Increment(ref Calls);
+                if (Profiles.LookupsThrow)
+                    throw new System.IO.IOException("the user service could not be asked");
+                if (Profiles.LookupsFail)
+                {
+                    answered = false;
+                    return null;
+                }
+
+                if (Profiles.Knows(uuid))
+                {
+                    answered = true;
+                    return Profiles.Get(uuid, false);
+                }
+
+                return base.LookUpUserProfile(uuid, out answered);   // nothing is stored: a definite "no such account" (a temporary profile is still found)
             }
 
             public override UserProfileData SetupMasterUser(string firstName, string lastName) { return null; }
