@@ -23,7 +23,25 @@ namespace Halcyon.IntegrationTests.Viewer
     public abstract partial class CrossingMeasurement
     {
         /// <summary>How the rider is on the platform.</summary>
-        internal enum PlatformRide { Seated, Standing, Alone }
+        internal enum PlatformRide { Seated, Standing, Alone, Moving }
+
+        /// <summary>
+        /// How a rider moves on the deck during the crossing (<see cref="PlatformRide.Moving"/>): its keys held from 0.6 s before the platform reaches the border for <see cref="HeldSeconds"/> (a walk or a run, no jump), facing
+        /// <paramref name="Yaw"/> radians (0 is east, towards the line on the east crossing, and the platform's way), or <paramref name="WalkOff"/>: on the default 2 m deck, walking north off its edge.
+        /// </summary>
+        internal sealed record RiderMotion(string Name, double Yaw, bool Run, bool WalkOff)
+        {
+            public double HeldSeconds { get { return WalkOff ? 2.5 : Run ? 0.6 : 0.8; } }   // the walk-off keeps walking: 1 m of deck, then the far side
+
+            public static readonly RiderMotion[] All =
+            {
+                new RiderMotion("walk-towards", 0.0, false, false), new RiderMotion("walk-away", Math.PI, false, false), new RiderMotion("walk-along", Math.PI / 2, false, false),
+                new RiderMotion("run-towards", 0.0, true, false), new RiderMotion("run-away", Math.PI, true, false), new RiderMotion("run-along", Math.PI / 2, true, false),
+                new RiderMotion("walk-off", Math.PI / 2, false, true),
+            };
+
+            public static RiderMotion Named(string name) { return All.Single(m => m.Name == name); }
+        }
 
         private const int PlatformChannel = 7062;
 
@@ -46,7 +64,7 @@ namespace Halcyon.IntegrationTests.Viewer
         private readonly Dictionary<CrossingRun, PlatformStats> m_platformStats = new Dictionary<CrossingRun, PlatformStats>();
 
         /// <summary>What a standing rider's own track says of a crossing (stage C5): where it is on the deck against where it stood (<see cref="RiderOnDeck"/>), and its own pop, dip and order of updates (<see cref="CrossingAnalysis"/> of its track; null when it was told nothing).</summary>
-        internal sealed record StandingStats(RiderOnDeck OnTheDeck, CrossingAnalysis Rider);
+        internal sealed record StandingStats(RiderOnDeck OnTheDeck, CrossingAnalysis Rider, (double X, double Y) Control = default, double WalkError = double.NaN);
 
         private readonly Dictionary<CrossingRun, StandingStats> m_standing = new Dictionary<CrossingRun, StandingStats>();
 
@@ -54,7 +72,7 @@ namespace Halcyon.IntegrationTests.Viewer
         /// The platform ride, <paramref name="repetitions"/> sessions of it (<c>HALCYON_CROSSING_LATENCY_REPETITIONS</c>, 3), each giving an east and a west crossing. Waits for a quiet machine before each session and retries one
         /// the harness could not make once, saying so.
         /// </summary>
-        internal async Task<List<CrossingRun>> MeasurePlatform(PlatformRide ride, int repetitions = 0, double speed = PlatformSpeed)
+        internal async Task<List<CrossingRun>> MeasurePlatform(PlatformRide ride, int repetitions = 0, double speed = PlatformSpeed, RiderMotion motion = null)
         {
             List<CrossingRun> all = new List<CrossingRun>();
             if (repetitions <= 0)
@@ -63,11 +81,11 @@ namespace Halcyon.IntegrationTests.Viewer
             for (int i = 1; i <= repetitions; i++)
             {
                 await WaitForQuietMachine();
-                CrossingRun[] pair = await RideOrFail(ride, i, speed);
+                CrossingRun[] pair = await RideOrFail(ride, i, speed, motion);
                 if (pair.Any(r => r.Outcome.StartsWith("harness failed", StringComparison.Ordinal)))
                 {
                     TestContext.Out.WriteLine(string.Join("\n", pair.Select(Line)));
-                    pair = await RideOrFail(ride, i, speed);
+                    pair = await RideOrFail(ride, i, speed, motion);
                     foreach (CrossingRun again in pair)
                         again.Notes = "retried after a session the harness could not make; " + again.Notes;
                 }
@@ -87,15 +105,15 @@ namespace Halcyon.IntegrationTests.Viewer
             return all;
         }
 
-        private async Task<CrossingRun[]> RideOrFail(PlatformRide ride, int repetition, double speed)
+        private async Task<CrossingRun[]> RideOrFail(PlatformRide ride, int repetition, double speed, RiderMotion motion)
         {
             try
             {
-                return await RideOnce(ride, repetition, speed);
+                return await RideOnce(ride, repetition, speed, motion);
             }
             catch (Exception e)
             {
-                string name = ScenarioName(ride, speed);
+                string name = ScenarioName(ride, speed, motion);
                 return new[] { true, false }.Select(east => new CrossingRun { Scenario = name, East = east, Repetition = repetition, Outcome = "harness failed: " + e.GetType().Name, Notes = e.Message, Load = LoadNow(), LatencyMilliseconds = m_latency.OneWayMilliseconds }).ToArray();
             }
         }
@@ -105,7 +123,7 @@ namespace Halcyon.IntegrationTests.Viewer
         /// here: its owner is the seed's test account, which the harness's grid does not have, and a region refuses an object whose owner it does not know when it crosses a border ("the object's owner is not an account the grid knows"):
         /// every crossing of it failed in 2 ms and rolled back. The lane is 24 m south of the seed platform's so that the two do not overlap.
         /// </summary>
-        private async Task<LibreMetaverse.Primitive> RezPlatform(GodRezObjectTests.Visitor visitor, double speed)
+        private async Task<LibreMetaverse.Primitive> RezPlatform(GodRezObjectTests.Visitor visitor, double speed, Vector3? scale = null)
         {
             GridClient client = visitor.Viewer.Client;
             string script = File.ReadAllText(Path.Combine(HalcyonDatabase.RepositoryRoot, "deploy", "compose", "seed", "scripts", "ride-platform.lsl"));
@@ -121,7 +139,7 @@ namespace Halcyon.IntegrationTests.Viewer
 
             LibreMetaverse.Primitive box = await GodRezObjectTests.RezBox(visitor.Viewer, visitor.Account);
             Simulator sim = client.Network.CurrentSim;
-            client.Objects.SetScale(sim, box.LocalID, new Vector3(2f, 2f, 0.4f), false, false);
+            client.Objects.SetScale(sim, box.LocalID, scale ?? new Vector3(2f, 2f, 0.4f), false, false);
             client.Objects.SetPosition(sim, box.LocalID, new Vector3((float)PlatformHomeX, (float)PlatformLane, 25.2f));
             // <speed, travel, trips>: 30 m into region B and back, once, at the speed; far enough that the rider's place 2 s after the border (RiderOnDeck.SettleSeconds) is read while the platform still runs: 2.5 s past the border and 5 m more
             double travel = Math.Max(60.0, 30.0 + 2.5 * speed + 5.0);
@@ -135,20 +153,23 @@ namespace Halcyon.IntegrationTests.Viewer
         internal const double PlatformSpeed = 2.0;
 
         /// <summary>The scenario of a platform ride: a standing rider's names its speed (stage C5 measures 2, 10 and 20 m/s).</summary>
-        private string ScenarioName(PlatformRide ride, double speed)
+        private string ScenarioName(PlatformRide ride, double speed, RiderMotion motion = null)
         {
-            return "platform " + ride.ToString().ToLowerInvariant() + (ride == PlatformRide.Standing ? " " + speed.ToString("0", CultureInfo.InvariantCulture) + " m/s" : "") + m_latency.Label;
+            bool onDeck = ride == PlatformRide.Standing || ride == PlatformRide.Moving;
+            return "platform " + ride.ToString().ToLowerInvariant() + (onDeck ? " " + speed.ToString("0", CultureInfo.InvariantCulture) + " m/s" : "") + (ride == PlatformRide.Moving ? " " + motion.Name : "") + m_latency.Label;
         }
 
-        private async Task<CrossingRun[]> RideOnce(PlatformRide ride, int repetition, double speed)
+        private async Task<CrossingRun[]> RideOnce(PlatformRide ride, int repetition, double speed, RiderMotion motion)
         {
-            string name = ScenarioName(ride, speed);
+            string name = ScenarioName(ride, speed, motion);
+            bool onDeck = ride == PlatformRide.Standing || ride == PlatformRide.Moving;
+            bool bigDeck = ride == PlatformRide.Moving && !motion.WalkOff;   // a deck 10 m by 8 m: a rider that walks and runs on it for a second stays on it
             double originX = m_blockX * 256.0, originY = 1000 * 256.0;
             CrossingRun[] runs = new[] { true, false }.Select(east => new CrossingRun { Scenario = name, East = east, Repetition = repetition, Load = LoadNow(), LatencyMilliseconds = m_latency.OneWayMilliseconds, LogMarks = LogMarks() }).ToArray();
             CrossingRun eastRun = runs[0], westRun = runs[1];
 
             // Seated: 4 m west of the platform's middle, where a rider arrives. Standing: over its middle (it falls the 1.5 m onto it). Alone: well clear of it, 6 m south.
-            string start = ride == PlatformRide.Seated ? "222&80&27" : ride == PlatformRide.Standing ? "221&80&27" : "232&74&27";
+            string start = ride == PlatformRide.Seated ? "222&80&27" : onDeck ? "221&80&27" : "232&74&27";
             ViewerAccount account = await World.CreateReturningAccount();
             GodRezObjectTests.Visitor visitor = await GodRezObjectTests.Visitor.Enter(account, m_nameA, start, client =>
             {
@@ -157,6 +178,7 @@ namespace Halcyon.IntegrationTests.Viewer
             });
 
             CrossingSample[] platformSeries, avatarSeries;
+            (double X, double Y) control = (double.NaN, double.NaN);
             (double T, string Region)[] avatarTimes;
             CrossingWire.Message[] messages;
             string disconnected;
@@ -167,10 +189,10 @@ namespace Halcyon.IntegrationTests.Viewer
                 Assert.That(await EventQueueTap.WaitForSimulator(client, m_nameB), Is.Not.Null, "the viewer did not connect to " + m_nameB + "\n" + World.Logs(m_regionB));
                 await Task.Delay(3000);   // the avatar has landed (on the platform, when standing)
 
-                LibreMetaverse.Primitive platform = await RezPlatform(visitor, speed);
+                LibreMetaverse.Primitive platform = await RezPlatform(visitor, speed, bigDeck ? new Vector3(10f, 8f, 0.4f) : (Vector3?)null);
                 platformId = platform.ID;
                 Assert.That(PrimsNearHome(client).Where(p => p.ID != platform.ID), Is.Empty, "a platform of an earlier session is still at the home of this one, and the rider would stand on it:\n" + PrimsNearHomeText(client));
-                using (Recorder recorder = new Recorder(client, originX, originY, m_latency) { KeepAvatarSamples = ride == PlatformRide.Standing })
+                using (Recorder recorder = new Recorder(client, originX, originY, m_latency) { KeepAvatarSamples = onDeck })
                 using (CrossingWire wire = new CrossingWire(client, recorder.Arrival))
                 {
                     wire.TrackPlatform(platform.ID);
@@ -186,7 +208,7 @@ namespace Halcyon.IntegrationTests.Viewer
                     }
                     else
                     {
-                        if (ride == PlatformRide.Standing)
+                        if (onDeck)
                         {
                             // A viewer's avatar that is teleported to a place over the deck falls the 1.5 m onto it and stands in the middle (a landmark, a map click). This fixture used to walk the avatar onto the deck from 5 m
                             // west, over the 0.4 m step; a bot that walks into a step with its key held did not always get onto it (it stood at the face of the deck, or short of it, in 2 of the 5 sessions that were watched),
@@ -206,14 +228,16 @@ namespace Halcyon.IntegrationTests.Viewer
                             Assert.That(at.Region != null && Math.Abs(at.X - PlatformHomeX) < 0.4 && Math.Abs(at.Z - OnTheDeckZ) < 0.15,
                                 Is.True, "the rider is not standing on the middle of the deck after the teleport: the rider at " + F(at.X) + ", " + F(at.Y) + ", " + F(at.Z) + " (on the deck: " + F(OnTheDeckZ) + "); prims within 4 m of the home:\n" + PrimsNearHomeText(client));
                             await Task.Delay(2500);
+                            if (bigDeck)
+                                control = await ControlWalk(recorder, motion);
                         }
                         await visitor.Say("go", PlatformChannel);
                     }
                     await LoginTests.WaitFor(() => visitor.HeardStartingWith("Ride platform: off at") != null, "the platform to start");
 
                     // Until the platform has been out to the far end (25 m into region B) and back west of 20 m before the border (a trip of 60 m each way at 2 m/s is 60 s), or two and a half minutes.
-                    double began = recorder.Now, lastIdle = recorder.Now;
-                    bool far = false;
+                    double began = recorder.Now, lastIdle = recorder.Now, keysOn = -1.0;
+                    bool far = false, keysOver = false;
                     while (recorder.Now - began < 150)
                     {
                         CrossingSample p = recorder.LastVehicle;
@@ -223,7 +247,24 @@ namespace Halcyon.IntegrationTests.Viewer
                             if (far && p.X < Border - 20)
                                 break;
                         }
-                        if (ride == PlatformRide.Standing && recorder.Now - lastIdle >= 1.0)
+                        if (ride == PlatformRide.Moving && !keysOver && p.Region != null && !far && (keysOn >= 0.0 || p.X >= Border - speed * KeyLeadSeconds))
+                        {
+                            // the rider's keys, from 0.6 s before the platform reaches the border (the first, east crossing) for the motion's time, resent every 0.1 s as a viewer's are
+                            if (keysOn < 0.0)
+                                keysOn = recorder.Now;
+                            if (recorder.Now - keysOn < motion.HeldSeconds)
+                            {
+                                recorder.Send(true, false, false, motion.Yaw, motion.Run);
+                                lastIdle = recorder.Now;
+                            }
+                            else
+                            {
+                                recorder.Send(false, false, false, 0.0, false);
+                                keysOver = true;
+                                lastIdle = recorder.Now;
+                            }
+                        }
+                        else if (onDeck && (ride != PlatformRide.Moving || keysOver || keysOn < 0.0) && recorder.Now - lastIdle >= 1.0)
                         {
                             recorder.Send(false, false, false, 0.0, false);   // a viewer's idle AgentUpdate, standing still
                             lastIdle = recorder.Now;
@@ -235,7 +276,7 @@ namespace Halcyon.IntegrationTests.Viewer
 
                     platformSeries = recorder.Vehicle;
                     avatarSeries = recorder.Avatar;
-                    if (ride == PlatformRide.Standing)
+                    if (onDeck)
                         TestContext.Out.WriteLine(RiderTrack(name + " #" + repetition, platformSeries, avatarSeries));
                     avatarTimes = recorder.AvatarTimes;
                     messages = wire.Messages;
@@ -275,15 +316,21 @@ namespace Halcyon.IntegrationTests.Viewer
                 run.Avatar = CrossingAnalysis.Analyse(platformLeg, east, old, other);
 
                 (double T, string Region)[] times = avatarTimes.Where(t => east ? t.T <= turnT : t.T > turnT).ToArray();
-                string rider = RiderOutcome(ride, east, run.Avatar, platformLeg, avatarLeg, times, other);
+                string rider = RiderOutcome(ride, east, run.Avatar, platformLeg, avatarLeg, times, other, motion);
                 run.Outcome = disconnected != null ? "disconnected" : rider == "clean" ? "clean" : rider;
                 if (disconnected != null)
                     run.Notes += "disconnected: " + disconnected + "; ";
                 if (!east)
                     run.Notes += "the second crossing of the session (see the note in CrossingMeasurement.Platform.cs); ";
 
-                if (ride == PlatformRide.Standing)
-                    m_standing[run] = new StandingStats(RiderOnDeck.Analyse(platformLeg, avatarLeg, run.Avatar.BorderTime), avatarLeg.Length == 0 ? null : CrossingAnalysis.Analyse(avatarLeg, east, old, other));
+                if (onDeck)
+                {
+                    RiderOnDeck onTheDeck = RiderOnDeck.Analyse(platformLeg, avatarLeg, run.Avatar.BorderTime);
+                    double error = double.NaN;
+                    if (ride == PlatformRide.Moving && east && !double.IsNaN(control.X) && !double.IsNaN(onTheDeck.PlaceError))
+                        error = Math.Sqrt(Math.Pow(onTheDeck.OffsetAfter.X - onTheDeck.OffsetBefore.X - control.X, 2) + Math.Pow(onTheDeck.OffsetAfter.Y - onTheDeck.OffsetBefore.Y - control.Y, 2));
+                    m_standing[run] = new StandingStats(onTheDeck, avatarLeg.Length == 0 ? null : CrossingAnalysis.Analyse(avatarLeg, east, old, other), control, error);
+                }
 
                 PlatformStats stats = StatsOf(run, platformLeg, east, timeline, leg, old, other, rider);
                 m_platformStats[run] = stats;
@@ -371,8 +418,36 @@ namespace Halcyon.IntegrationTests.Viewer
             return text.ToString();
         }
 
+        /// <summary>Seconds before the platform reaches the border at which a moving rider's keys go down.</summary>
+        private const double KeyLeadSeconds = 0.6;
+
+        /// <summary>
+        /// What the walk is on a deck that stands still: the keys held for the motion's time, the rider let come to rest, its place read; then the same walk back, so that the rider starts the crossing in the middle of the deck.
+        /// The east and north metres it walked, which the walk during the crossing is compared with (the same keys, and the deck's frame the same).
+        /// </summary>
+        private static async Task<(double X, double Y)> ControlWalk(Recorder recorder, RiderMotion motion)
+        {
+            async Task Hold(double yaw)
+            {
+                double from = recorder.Now;
+                while (recorder.Now - from < motion.HeldSeconds)
+                {
+                    recorder.Send(true, false, false, yaw, motion.Run);
+                    await Task.Delay(100);
+                }
+                recorder.Send(false, false, false, 0.0, false);
+                await Task.Delay(2000);
+            }
+
+            CrossingSample before = recorder.LastAvatar;
+            await Hold(motion.Yaw);
+            CrossingSample after = recorder.LastAvatar;
+            await Hold(motion.Yaw + Math.PI);
+            return (after.X - before.X, after.Y - before.Y);
+        }
+
         /// <summary>How the rider came out of one crossing, from the platform's and the avatar's tracks in the crossing's leg of the session.</summary>
-        private string RiderOutcome(PlatformRide ride, bool east, CrossingAnalysis platform, CrossingSample[] platformLeg, CrossingSample[] avatarLeg, (double T, string Region)[] avatarTimes, string other)
+        private string RiderOutcome(PlatformRide ride, bool east, CrossingAnalysis platform, CrossingSample[] platformLeg, CrossingSample[] avatarLeg, (double T, string Region)[] avatarTimes, string other, RiderMotion motion = null)
         {
             if (platform.Updates == 0)
                 return "no updates";
@@ -395,10 +470,12 @@ namespace Halcyon.IntegrationTests.Viewer
                     if (avatarLeg.Length == 0)
                         return "rider: no updates";
                     CrossingSample rider = avatarLeg[^1], carrier = platformLeg[^1];
+                    double apart = Math.Sqrt((rider.X - carrier.X) * (rider.X - carrier.X) + (rider.Y - carrier.Y) * (rider.Y - carrier.Y));
+                    if (motion != null && motion.WalkOff)
+                        return Math.Abs(rider.Y - carrier.Y) > 1.3 && apart > 2.5 ? "clean" : "rider did not walk off the deck (" + F(apart) + " m apart)";   // a walker on the far side that the deck did not carry: its own walk took it off
                     if (avatarLeg.Min(s => s.Z) < 23.5)
                         return "rider fell (lowest z " + F(avatarLeg.Min(s => s.Z)) + " m)";
-                    double apart = Math.Sqrt((rider.X - carrier.X) * (rider.X - carrier.X) + (rider.Y - carrier.Y) * (rider.Y - carrier.Y));
-                    if (apart <= 2.5)
+                    if (apart <= (ride == PlatformRide.Moving ? 6.0 : 2.5))
                         return "clean";
                     if (Math.Abs(rider.X - Border) <= 3.0)
                         return "rider stopped at the line (x " + F(rider.X) + " m; platform at " + F(carrier.X) + " m)";
@@ -543,6 +620,34 @@ namespace Halcyon.IntegrationTests.Viewer
                     Cell(CrossingAnalysis.Spread(stats.Where(s => s.Rider != null).Select(s => s.Rider.LongestGapInWindow)), "0.000"),
                     Cell(CrossingAnalysis.Spread(group.Where(r => r.Avatar != null).Select(r => r.Avatar.MaxPop))),
                     Cell(CrossingAnalysis.Spread(group.Where(r => r.Avatar != null).Select(r => r.Avatar.BorderToFirstUpdate)), "0.000"),
+                    Cell(CrossingAnalysis.Spread(group.Select(r => r.Load)), "0.00"));
+            }
+            return text.ToString();
+        }
+
+        /// <summary>
+        /// A moving rider's numbers per scenario and direction (brief 123 item A5): where its walk took it on the stopped deck (the control), where it went during the crossing (its place on the deck 2 s after the border less the place before it),
+        /// how far apart the two are (<c>walk error</c>: the one the acceptance reads, east crossing only), its own dip, updates out of order, and how far it is from the deck at the end of the track (min / median / max).
+        /// </summary>
+        internal string MovingTable(IEnumerable<CrossingRun> runs)
+        {
+            StringBuilder text = new StringBuilder();
+            text.AppendLine("| scenario | direction | runs | outcomes | control walk east m | control walk north m | walked during the crossing east m | walked north m | walk error m (from its control) | its own dip m | its updates out of order | metres apart at the end | its border to first update s | load |");
+            text.AppendLine("| --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |");
+            foreach (IGrouping<(string, bool), CrossingRun> group in runs.Where(r => m_standing.ContainsKey(r)).GroupBy(r => (r.Scenario, r.East)))
+            {
+                StandingStats[] stats = group.Select(r => m_standing[r]).ToArray();
+                text.AppendFormat(CultureInfo.InvariantCulture, "| {0} | {1} | {2} | {3} | {4} | {5} | {6} | {7} | {8} | {9} | {10} | {11} | {12} | {13} |\n", group.Key.Item1, group.Key.Item2 ? "A to B" : "B to A", group.Count(),
+                    string.Join(", ", group.GroupBy(r => r.Outcome).Select(o => o.Count() + " " + o.Key)),
+                    Cell(CrossingAnalysis.Spread(stats.Select(s => s.Control.X))),
+                    Cell(CrossingAnalysis.Spread(stats.Select(s => s.Control.Y))),
+                    Cell(CrossingAnalysis.Spread(stats.Select(s => s.OnTheDeck.OffsetAfter.X - s.OnTheDeck.OffsetBefore.X))),
+                    Cell(CrossingAnalysis.Spread(stats.Select(s => s.OnTheDeck.OffsetAfter.Y - s.OnTheDeck.OffsetBefore.Y))),
+                    Cell(CrossingAnalysis.Spread(stats.Select(s => s.WalkError))),
+                    Cell(CrossingAnalysis.Spread(stats.Where(s => s.Rider != null).Select(s => s.Rider.Dip))),
+                    Cell(CrossingAnalysis.Spread(stats.Where(s => s.Rider != null).Select(s => (double)s.Rider.OutOfOrder)), "0"),
+                    Cell(CrossingAnalysis.Spread(stats.Select(s => s.OnTheDeck.Apart))),
+                    Cell(CrossingAnalysis.Spread(stats.Where(s => s.Rider != null).Select(s => s.Rider.BorderToFirstUpdate)), "0.000"),
                     Cell(CrossingAnalysis.Spread(group.Select(r => r.Load)), "0.00"));
             }
             return text.ToString();

@@ -15,7 +15,7 @@ namespace Halcyon.IntegrationTests.Viewer
     [NonParallelizable]
     public class CrossingPlatformTests : CrossingMeasurement
     {
-        private async Task RunAt(PlatformRide ride, string delays, double speed = PlatformSpeed)
+        private async Task RunAt(PlatformRide ride, string delays, double speed = PlatformSpeed, RiderMotion motion = null)
         {
             List<CrossingRun> all = new List<CrossingRun>();
             try
@@ -23,7 +23,7 @@ namespace Halcyon.IntegrationTests.Viewer
                 foreach (double delay in LatenciesFromEnvironment(delays))
                 {
                     m_latency = new CrossingLatency(delay, 0);
-                    all.AddRange(await MeasurePlatform(ride, speed: speed));
+                    all.AddRange(await MeasurePlatform(ride, speed: speed, motion: motion));
                 }
             }
             finally
@@ -36,6 +36,8 @@ namespace Halcyon.IntegrationTests.Viewer
             TestContext.Out.WriteLine(PlatformTable(all));
             if (ride == PlatformRide.Standing)
                 TestContext.Out.WriteLine(StandingTable(all));
+            if (ride == PlatformRide.Moving)
+                TestContext.Out.WriteLine(MovingTable(all));
         }
 
         /// <summary>Seated on the platform ("Ride", the click action), at 0 and 100 ms one way (the owner's seated jerk, hypotheses h1 to h4 of brief 63d).</summary>
@@ -57,6 +59,18 @@ namespace Halcyon.IntegrationTests.Viewer
         public async Task StandingOnThePlatform(double speed)
         {
             await RunAt(PlatformRide.Standing, "0", speed);
+        }
+
+        /// <summary>
+        /// A rider walking or running on the deck during the crossing (brief 123 item A5), at 2, 10 and 20 m/s: the keys go down 0.6 s before the platform reaches the border and are held for 0.8 s (a walk) or 0.6 s (a run), no jump; on a deck 10 m
+        /// by 8 m, towards the line (the platform's way), away from it and along it, and, on the default 2 m deck, walking north off its edge. The rider's walk on the deck while it stood still is the control: its place on the deck 2 s after the
+        /// border is to be where its walk took it (<c>walk error</c> in the table, 0.5 m), never left behind (clean), its dip at most 0.35 m, no update out of order; the rider that walks off is a walker on the far side, not carried. East crossing only.
+        /// </summary>
+        [Test]
+        [Explicit("Characterisation: a rider walking and running on the ride platform during the east crossing, at 2, 10 and 20 m/s and in seven motions (towards, away, along; walk and run; walking off the edge), 3 sessions each; prints the tables. About 4 minutes a case.")]
+        public async Task MovingOnThePlatform([Values(2.0, 10.0, 20.0)] double speed, [Values("walk-towards", "walk-away", "walk-along", "run-towards", "run-away", "run-along", "walk-off")] string motion)
+        {
+            await RunAt(PlatformRide.Moving, "0", speed, RiderMotion.Named(motion));
         }
 
         /// <summary>No rider: the reference for the move target of the platform's own script (h1).</summary>

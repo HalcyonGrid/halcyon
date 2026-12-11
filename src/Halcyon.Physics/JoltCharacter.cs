@@ -413,14 +413,149 @@ namespace Halcyon.Physics
             }
         }
 
-        // ---- The arrival seed of a kinematic avatar (brief 123 item A5, ADR 0050 point 6): ONE PLACE, to be removed whole.
-        // The avatar is a kinematic character today: it has no contact with what it stands on that could carry it, so an arrival on a moving ride is given the ride's velocity at once (the first move adds it,
-        // as the ground velocity of every later move does). That sudden match of the avatar's velocity to the ride's is a measure for the kinematic avatar. When the avatar becomes a dynamic body (brief 108,
-        // held), the contact with the deck carries it and this block is to be replaced by that contact: delete PrimeTheRide, AddPrimedRideVelocity, _primedRide, the call in the
-        // constructor and the call in Move. The placing in contact (CalculateContactZOffset) is not part of the seed: it stays.
+        // ---- WORKAROUND, ONE PLACE, TO BE REMOVED WHOLE: carry a rider by the deck's displacement (brief 123 item A5; owner, 2026-12-10: "Violating 79d for this situation is a workaround. But one that might be needed for it.").
+        // It DEPARTS FROM ADR physics/0008's riding rule, which carries a rider by the ground's velocity as of its move ("The floor's velocity stays the controller's ground velocity, added to the move"). At a region
+        // border the ride's script is held about 0.1 s and the deck stops and sets off again at full speed; a character moves every second step, so the deck's velocity at the move is the velocity of one step in
+        // the two the move covers, and the rider ended 0.5 to 0.7 m off its place at 10 m/s and fell off at 20. Here the point of the deck under the rider's feet, fixed in the deck's frame, is followed from one
+        // move to the next, and the move ends where that point has gone (the deck's turn included): the displacement of the deck, not its velocity at the move.
+        // Narrow on purpose: a character on a ride, only the deck's motion, and only along the ground (x and y: the deck's rise and fall stay the ground velocity's and the controller's, because a floating deck's
+        // displacement has the load it carries in it and an avatar that followed that down would press it further: measured on the raft test). The move itself is made as it was (the ground's velocity added, so that what moves with the deck is met as brief 79d's contact
+        // rules have it, and the controller's own rules decide what a wall or a ledge does); what is added is a shift before it by the difference between the deck's displacement and the ground's velocity times the
+        // time. Unchanged: what counts as riding (the ride-on behaviour), the ground velocity the avatar's own momentum reads (_rideVelocity: what a step off the deck, or a deck stopped under it, leaves it with), the
+        // reports and the 1.5 s of air grace (the crossing's). An avatar made on its ride has the point recorded when it is made, so that its first move is carried by the displacement since: that replaces the
+        // velocity match the arrival used to be given (a measure for the kinematic avatar); with no record the match is still the fallback.
+        // Between its moves (a character moves every second step, the deck every step) the rider is carried by the deck's step too (CarryBetweenMoves, called by JoltScene.Simulate on the steps without a move), so that it is
+        // at its place at any step a viewer's update reads it at: it was a step of the deck behind between moves, 0.3 m at 20 m/s, which is as much as the acceptance's 0.5 m allows.
+        // To revisit when the avatar becomes a dynamic body (brief 108, held): there the contact with the deck carries it, and this block goes. To remove it: delete this block (the fields, RecordTheDeckPoint,
+        // ForgetTheDeckPoint, PutWhereTheDeckHasCarriedIt, CarryBetweenMoves), its calls (two in Move, one in PrimeTheRide, the else branch of JoltScene.Simulate's avatar step, the lastPosition adjustment in SyncWithPhysics) and the tests of JoltPrimTests.AvatarCarriedByTheDeck; the ground's velocity then carries the rider as
+        // ADR physics/0008 says, and the fallback in CarryThePrimedRide is the arrival's velocity match.
+
+        /// <summary>What <see cref="PutWhereTheDeckHasCarriedIt"/> shifted the character by in the move being made: the move's velocity read leaves it out.</summary>
+        private LibreMetaverse.Vector3 _shiftOfThisMove;
 
         /// <summary>The ride an avatar that arrived on it was made on, until its first move has used it (<see cref="PrimeTheRide"/>).</summary>
         private JoltPrim _primedRide;
+
+        /// <summary>The deck body whose point is followed, or invalid when none is.</summary>
+        private BodyID _deckBody;
+
+        /// <summary>The followed point in the deck body's frame, the body's pose when it was recorded, and when (character clock, ms).</summary>
+        private System.Numerics.Vector3 _deckPointLocal;
+        private System.Numerics.Vector3 _deckPositionThen;
+        private System.Numerics.Quaternion _deckRotationThen;
+        private ulong _deckPointTicks;
+
+        /// <summary>A record older than this (ms) is not used: the character was not moved by the ride's move in between (a climb, a hold), and the deck may have gone anywhere.</summary>
+        private const ulong DECK_POINT_MAX_AGE_MS = 500;
+
+        /// <summary>
+        /// What the deck's displacement may exceed the ground velocity's share of it by (m, along the ground). A deck that stops dead or sets off at 20 m/s differs by the speed change times the time between two moves, about
+        /// 0.6 m (60 m/s: 1.8 m); more than this is a deck that was placed (set to a position, put somewhere), not driven, and the rider is carried by the ground velocity as before.
+        /// </summary>
+        private const float DECK_CARRY_MAX_SHIFT = 2f;
+
+        /// <summary>Follows the point of the deck at the character's feet: called at the end of a move that rode the deck, and when an avatar is made on its ride.</summary>
+        private void RecordTheDeckPoint(BodyID deck)
+        {
+            if (deck.IsInvalid)
+            {
+                ForgetTheDeckPoint();
+                return;
+            }
+
+            BodyInterface bodies = _scene.World.Bodies;
+            System.Numerics.Vector3 position = bodies.GetPosition(deck);
+            System.Numerics.Quaternion rotation = bodies.GetRotation(deck);
+            _deckBody = deck;
+            _deckPositionThen = position;
+            _deckRotationThen = rotation;
+            _deckPointLocal = System.Numerics.Vector3.Transform(UnderFoot() - position, System.Numerics.Quaternion.Inverse(rotation));
+            _deckPointTicks = _scene.CharacterTicks();
+        }
+
+        /// <summary>The point under the character's feet: the bottom of its capsule, upright whatever the deck does, where the deck's surface carries it (the capsule's centre would swing with a deck that tilts).</summary>
+        private System.Numerics.Vector3 UnderFoot()
+        {
+            return _character.Position - new System.Numerics.Vector3(0f, 0f, CylinderHalfHeight + _radius);
+        }
+
+        private void ForgetTheDeckPoint()
+        {
+            _deckBody = default(BodyID);
+        }
+
+        /// <summary>
+        /// Puts the character where the deck's point has gone since it was last recorded (along the ground), less what the ground's velocity carries it by in the move that follows (<paramref name="groundVelocity"/> for <paramref name="seconds"/>),
+        /// and returns true; or false, and nothing moves, when it has no record of this deck that it can trust (a first touch of the deck, or a record too old): the ground's velocity carries it then, as it always did.
+        /// The move itself is made as it was made before, with the ground's velocity: what moves with the deck (a wall, a rail, cargo) is met at the relative speed of the controller's own contact rules, which are brief 79d's,
+        /// and the move ends where the deck's displacement puts it. The shift is not tested against what is in the way: it is the deck's own displacement, and what rides the deck has moved by it too.
+        /// </summary>
+        private bool PutWhereTheDeckHasCarriedIt(BodyID deck, float seconds, System.Numerics.Vector3 groundVelocity)
+        {
+            if (_deckBody.IsInvalid || deck.IsInvalid || !_deckBody.Equals(deck) || seconds <= 0f) return false;
+            if (_scene.CharacterTicks() - _deckPointTicks > DECK_POINT_MAX_AGE_MS) return false;
+
+            BodyInterface bodies = _scene.World.Bodies;
+            System.Numerics.Vector3 position = bodies.GetPosition(deck);
+            System.Numerics.Quaternion rotation = bodies.GetRotation(deck);
+            System.Numerics.Vector3 then = System.Numerics.Vector3.Transform(_deckPointLocal, _deckRotationThen) + _deckPositionThen;
+            System.Numerics.Vector3 now = System.Numerics.Vector3.Transform(_deckPointLocal, rotation) + position;
+            System.Numerics.Vector3 displacement = now - then;
+            if (!DeckPointWentOnlyAsFarAsADeckDrives(deck, displacement)) return false;
+
+            // Only along the ground: the deck's rise and fall are the ground velocity's and the controller's own, as before (a floating raft's displacement has the weight it is carrying in it, and an avatar that followed that
+            // down would press it further).
+            System.Numerics.Vector3 shift = displacement - groundVelocity * seconds;
+            shift.Z = 0f;
+            if (!(shift.Length() <= DECK_CARRY_MAX_SHIFT)) return false;
+            _character.Position += shift;
+            _shiftOfThisMove += PhysUtil.JoltVectorToOmv(shift);
+            return true;
+        }
+
+        /// <summary>
+        /// Whether the deck's point has gone no further than a deck driven could take it in the time: the speed of the deck there (its velocity and its turn's share) for the window, and a metre over (a deck that stops
+        /// dead or sets off, in the two steps of a move, has gone by the one that it had at the other end). A deck whose pose was set, or that a physics fault threw, has gone further and is not followed.
+        /// </summary>
+        private bool DeckPointWentOnlyAsFarAsADeckDrives(BodyID deck, System.Numerics.Vector3 displacement)
+        {
+            BodyInterface bodies = _scene.World.Bodies;
+            float speed = bodies.GetLinearVelocity(deck).Length() + bodies.GetAngularVelocity(deck).Length() * _deckPointLocal.Length();
+            float window = Math.Max(_scene.CharacterTicks() - _deckPointTicks, 1UL) * 0.001f;
+            return displacement.Length() <= speed * window + DECK_CARRY_SLACK;
+        }
+
+        /// <summary>The distance over what a driven deck's speed gives, within which its displacement is a driven deck's (m).</summary>
+        private const float DECK_CARRY_SLACK = 1f;
+
+        /// <summary>
+        /// The steps between a character's moves (it moves every second step, the deck every step): the character is carried by the deck's displacement of the step, along the ground, so that it is at its place on the
+        /// deck at any step a viewer's update reads it at and not a step of the deck behind it, which is 0.3 m at 20 m/s. A character that does not follow a deck's point (no record, or one too old) is not touched.
+        /// The move that follows takes the displacement since this one, and the shift of <see cref="PutWhereTheDeckHasCarriedIt"/> makes the two add to the deck's displacement over both steps.
+        /// </summary>
+        internal void CarryBetweenMoves()
+        {
+            if (_deckBody.IsInvalid || _scene.CharacterTicks() - _deckPointTicks > DECK_POINT_MAX_AGE_MS) return;
+
+            BodyInterface bodies = _scene.World.Bodies;
+            System.Numerics.Vector3 position = bodies.GetPosition(_deckBody);
+            System.Numerics.Quaternion rotation = bodies.GetRotation(_deckBody);
+            System.Numerics.Vector3 then = System.Numerics.Vector3.Transform(_deckPointLocal, _deckRotationThen) + _deckPositionThen;
+            System.Numerics.Vector3 now = System.Numerics.Vector3.Transform(_deckPointLocal, rotation) + position;
+            System.Numerics.Vector3 shift = now - then;
+            if (!DeckPointWentOnlyAsFarAsADeckDrives(_deckBody, shift)) return;
+            shift.Z = 0f;
+            if (!(shift.Length() <= DECK_CARRY_MAX_SHIFT)) return;
+
+            _character.Position += shift;
+            _position = PhysUtil.JoltVectorToOmv(_character.Position);   // what is read of the character is this, and was set by the move
+            _deckPositionThen = position;
+            _deckRotationThen = rotation;
+            _deckPointLocal = System.Numerics.Vector3.Transform(UnderFoot() - position, System.Numerics.Quaternion.Inverse(rotation));
+            // the record's time is left as the move's: a record is as old as the last time the character's own move used it
+        }
+
+        // ---- end of the workaround
 
         /// <summary>Whether a prim carries an avatar that stands on it: the size rule of the ride-on behaviour (<see cref="MIN_RIDEON_HALF_EXTENTS"/>), the same one the first downward touch applies.</summary>
         private static bool CarriesAnAvatar(JoltPrim prim)
@@ -431,9 +566,9 @@ namespace Halcyon.Physics
 
         /// <summary>
         /// An avatar made on its ride (ADR 0050 point 6, brief 123 item A5) stands on it from the start: the ride-on behaviour knows the prim (as a first downward touch would tell it, under the same size rule: a prim that
-        /// cannot carry an avatar is not given), the character is on the ground as one that has made its first move on it is, and its first move adds the ride's velocity at its feet (<see cref="AddPrimedRideVelocity"/>).
-        /// It changes nothing in the rules of what counts as riding: the first move that finds no ground under it (the ride was not there after all) ends the ride and the ground flag as any move does, within the
-        /// same ground-contact grace.
+        /// cannot carry an avatar is not given), the character is on the ground as one that has made its first move on it is, and its first move is carried by the ride (the deck's point is followed from now: see the
+        /// workaround above). It changes nothing in the rules of what counts as riding: the first move that finds no ground under it (the ride was not there after all) ends the ride and the ground flag as any move
+        /// does, within the same ground-contact grace.
         /// </summary>
         private void PrimeTheRide(JoltPrim ride)
         {
@@ -443,13 +578,15 @@ namespace Halcyon.Physics
             _colliding = true;
             _collidingGround = true;
             _lastGroundContactTicks = _scene.CharacterTicks();
+            RecordTheDeckPoint(ride.Body);
         }
 
         /// <summary>
-        /// The first move of an avatar made on its ride: the controller has found no ground yet, so it cannot say what it rides, but the ride is known. The ride's velocity at the avatar's feet (its linear velocity and
-        /// the spin's share there) is added as the ground velocity would be, so that the avatar is carried from its first move and not from its second. Used once; a character with no primed ride is not touched.
+        /// The first move of an avatar made on its ride: the controller has found no ground yet, so it cannot say what it rides, but the ride is known. What the ride gives the rider is reported as a ground
+        /// velocity would be (the ride's velocity at its feet: the linear velocity and the spin's share there), and the move is carried by the deck's displacement since the avatar was made.
+        /// Used once; a character with no primed ride is not touched.
         /// </summary>
-        private void AddPrimedRideVelocity(ref System.Numerics.Vector3 velocity)
+        private void CarryThePrimedRide(ref System.Numerics.Vector3 velocity, float seconds)
         {
             JoltPrim ride = _primedRide;
             _primedRide = null;
@@ -461,14 +598,13 @@ namespace Halcyon.Physics
             if (spin != System.Numerics.Vector3.Zero)
                 floor += System.Numerics.Vector3.Cross(spin, PhysUtil.OmvVectorToJolt(_position) - _scene.World.Bodies.GetCenterOfMassPosition(ride.Body));
 
-            velocity += floor;
+            // carried by the deck's displacement since it was made (the whole of it: no velocity is matched); with no record to go by, the old seed: the ride's velocity at its feet, added to the move
+            if (!PutWhereTheDeckHasCarriedIt(ride.Body, seconds, System.Numerics.Vector3.Zero)) velocity += floor;
             _rideVelocity = PhysUtil.JoltVectorToOmv(floor);
             _rideBody = ride.Body;
             _ridePrim = ride;
             _rideSpin = floor - linear;
         }
-
-        // ---- end of the arrival seed
 
         /// <summary>The floor's share of the own velocity an arriving avatar was made with (ADR 0050 point 9), until the first move has recorded it as <see cref="_foldedFloor"/>.</summary>
         private LibreMetaverse.Vector3 _seededFloor;
@@ -1287,13 +1423,16 @@ namespace Halcyon.Physics
             }
 
             LibreMetaverse.Vector3 lastPosition = _position;
+            _shiftOfThisMove = LibreMetaverse.Vector3.Zero;
             Move(vCombined, secondsSinceLastSync);
             _position = PhysUtil.JoltVectorToOmv(_character.Position);
             _lastSync = _scene.CharacterTicks();
 
             //take into account any movement not accounted for by the other calculations
             //this is due to collision
-            LibreMetaverse.Vector3 vColl = (_position - lastPosition) - vCombined;
+            // What the ride's displacement shifted the character by (the workaround) is not what the controller failed to do of what was asked: the velocity reported is what the ground's velocity says, as it was, and not the shift over the time
+            // (a deck that was moved by 2 m would have been reported as the avatar's own 60 m/s).
+            LibreMetaverse.Vector3 vColl = (_position - lastPosition) - vCombined - _shiftOfThisMove;
             //m_log.InfoFormat("vColl {0} {1} PosDiff: {2} Expected: {3}", vColl, flags, _position - lastPosition, vCombined);
             //m_log.DebugFormat("[CHAR]: vColl: {0}", vColl);
 
@@ -1419,6 +1558,7 @@ namespace Halcyon.Physics
                 if (_rideOnBehavior.IsRideOnBody(new BodyID(_character.GroundBodyId)))
                 {
                     velocity += _character.GroundVelocity;
+                    PutWhereTheDeckHasCarriedIt(new BodyID(_character.GroundBodyId), seconds, _character.GroundVelocity);   // the workaround above: the move ends where the deck's displacement puts it
                     _rideVelocity = PhysUtil.JoltVectorToOmv(_character.GroundVelocity);
                     _rideBody = new BodyID(_character.GroundBodyId);
                     _ridePrim = _scene.ActorForBody(_rideBody) as JoltPrim;
@@ -1430,12 +1570,13 @@ namespace Halcyon.Physics
             }
             else
             {
-                AddPrimedRideVelocity(ref velocity);   // the arrival seed of a kinematic avatar (see PrimeTheRide)
+                CarryThePrimedRide(ref velocity, seconds);   // an avatar made on its ride (see PrimeTheRide)
             }
 
             _hits.Clear();
             _character.LinearVelocity = velocity;
             _character.ExtendedUpdate(seconds, UpdateSettings, JoltWorld.MovingLayer, _scene.World.System, _scene.World.TempAllocator);
+            RecordTheDeckPoint(_rideBody);   // follow the deck's point from this move to the next (the workaround above); nothing when it rides nothing
 
             AddAvatarsTouched(PhysUtil.OmvVectorToJolt(displacement));
             PlaceInnerBody(false);

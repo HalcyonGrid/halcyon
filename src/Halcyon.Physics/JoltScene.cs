@@ -567,6 +567,12 @@ namespace Halcyon.Physics
             {
                 ProcessAvatarDynamics(timeStep, ticksSinceLastSimulate, frameNum);
             }
+            else
+            {
+                // WORKAROUND (JoltCharacter, "carry a rider by the deck's displacement"): between its moves a rider is carried by the deck's step
+                foreach (JoltCharacter character in _charActors)
+                    character.CarryBetweenMoves();
+            }
 
             // What the avatars met in the step moves them and corrects the prims (ADR physics/0008 item 1), after their own moves: the impulse is in the next one.
             ApplyAvatarHits();

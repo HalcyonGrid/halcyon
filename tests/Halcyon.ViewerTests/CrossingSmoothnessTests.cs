@@ -146,7 +146,7 @@ namespace Halcyon.IntegrationTests.Viewer
     /// The guards of a standing rider on the ride platform across the border (handoff brief 63d stage C5, ADR 0050), one for each speed of the platform: 2, 10 and 20 m/s. A guard run is as long as the vehicle guards' (3 sessions,
     /// <c>HALCYON_CROSSING_REPETITIONS</c>; each is an east crossing, asserted, and a west one a minute later, reported); the 16-crossing baseline is <c>CrossingPlatformTests.StandingOnThePlatform</c>. The limits are
     /// <see cref="CrossingMeasurement.Guard.Standing2"/>, <see cref="CrossingMeasurement.Guard.Standing10"/> and <see cref="CrossingMeasurement.Guard.Standing20"/> and the acceptance numbers of the stage; see docs/crossings.md "A standing rider crosses with its ride".
-    /// <para>The 2 m/s guard passed three runs in a row on a quiet machine (brief 123 item A5). The 10 and 20 m/s guards stay <c>[Explicit]</c>: the acceptance (the rider within 0.5 m of its place, every crossing clean) is not met at those speeds, and is not relaxed.</para>
+    /// <para>The 2 m/s and 10 m/s guards passed three runs in a row (brief 123 item A5, the displacement carry); the limits are 1.5 times the largest value of the 16-crossing baseline, with the floors of docs/crossings.md. The 20 m/s guard stays <c>[Explicit]</c>: the acceptance (the rider within 0.5 m of its place, no update out of order, every crossing clean) is not met at that speed, and is not relaxed.</para>
     /// </summary>
     [TestFixture]
     [NonParallelizable]
@@ -159,14 +159,13 @@ namespace Halcyon.IntegrationTests.Viewer
         }
 
         [Test]
-        [Explicit("Not met (brief 123 item A5): in the 16-crossing baseline 3 east crossings put the rider over 0.5 m from its place; the guard is on until a ride that carries it closer (docs/crossings.md).")]
         public async Task AStandingRiderOnAPlatformAt10MetresASecond()
         {
             AssertStandingRidersRode(await MeasurePlatform(PlatformRide.Standing, Repetitions, 10.0), CrossingMeasurement.Guard.Standing10);
         }
 
         [Test]
-        [Explicit("Not met (brief 123 item A5): in the 16-crossing baseline 10 east crossings of 16 left the rider at the line or behind; the guard is on until a ride that carries it through the deck's stop and restart (docs/crossings.md).")]
+        [Explicit("Not met (brief 123 item A5): in the 16-crossing baseline of the displacement carry 5 east crossings put the rider over 0.5 m from its place and 4 had one of the rider's updates out of order, and a 3-session run of this guard left one rider behind; the guard stays explicit until the deck's hold at the border is carried through (docs/crossings.md).")]
         public async Task AStandingRiderOnAPlatformAt20MetresASecond()
         {
             AssertStandingRidersRode(await MeasurePlatform(PlatformRide.Standing, Repetitions, 20.0), CrossingMeasurement.Guard.Standing20);

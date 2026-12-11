@@ -80,12 +80,12 @@ namespace Halcyon.IntegrationTests.Viewer
             /// </summary>
             public const double StandingPlaceMetres = 0.5, StandingDip = 0.35;
 
-            // standing rider, platform 2 m/s: 15 clean east crossings of 16 (the 16th is the analysis's artefact, since fixed); the rider's largest pop 0.12 m, dip 0.00 m, speed change 0.21 m/s, border to first update 0.010 s, longest gap 0.224 s; its place error at most 0.14 m
+            // standing rider, platform 2 m/s: 16 clean east crossings of 16 (2026-12-10, after the displacement carry; 16 clean of 16 on 2026-12-09 less the analysis's artefact); the rider's largest pop 0.11 m, dip 0.00 m, speed change 0.32 m/s, border to first update 0.069 s, longest gap 0.069 s; its place error at most 0.06 m. The limits are those of the baseline of 2026-12-09 (largest pop 0.12 m, speed change 0.21 m/s, first update 0.010 s, gap 0.224 s), unchanged: this baseline is inside them
             public static readonly Limits Standing2 = new Limits(0.50, StandingDip, 0.65, 0.12, 0.65);
-            // standing rider, platform 10 m/s: 15 clean east crossings of 16; the rider's largest pop 0.37 m, dip 0.00 m, speed change 1.20 m/s, border to first update 0.009 s, longest gap 0.066 s; its place error 0.03 to 0.69 m (three crossings over the 0.5 m of the acceptance, which is not relaxed: this guard stays [Explicit])
-            public static readonly Limits Standing10 = new Limits(0.90, StandingDip, 2.10, 0.12, 0.40);
-            // standing rider, platform 20 m/s: 6 clean east crossings of 16 (8 stopped at the line, 2 left behind): no clean baseline, so only the acceptance numbers are guarded and this guard stays [Explicit]
-            public static readonly Limits Standing20 = new Limits(double.NaN, StandingDip, double.NaN, double.NaN, double.NaN);
+            // standing rider, platform 10 m/s: 16 clean east crossings of 16 (2026-12-10, with the displacement carry, 1-minute load 0.22 to 2.95); the rider's largest pop 0.46 m, dip 0.00 m, speed change 2.99 m/s, border to first update 0.062 s, longest gap 0.062 s; its place error 0.01 to 0.44 m (the acceptance's 0.5 m is met)
+            public static readonly Limits Standing10 = new Limits(0.99, StandingDip, 4.79, 0.19, 0.40);
+            // standing rider, platform 20 m/s: 16 clean east crossings of 16 (2026-12-10, with the displacement carry, 1-minute load 0.61 to 3.96); the rider's largest pop 1.21 m, dip 0.08 m, speed change 5.20 m/s, border to first update 0.086 s, longest gap 0.086 s; its place error 0.19 to 0.67 m (5 crossings over the 0.5 m of the acceptance, which is not relaxed) and an update out of order in 4 of the 16: this guard stays [Explicit]
+            public static readonly Limits Standing20 = new Limits(2.12, StandingDip, 8.10, 0.23, 0.43);
         }
 
         /// <summary>Every crossing of the scenario came out clean and within the limits.</summary>
