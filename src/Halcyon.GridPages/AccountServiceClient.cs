@@ -39,6 +39,22 @@ namespace Halcyon.GridPages
         public static readonly SignUpStatusAnswer Unavailable = new SignUpStatusAnswer("unavailable", String.Empty, String.Empty, String.Empty);
     }
 
+    /// <summary>What <c>session/exchange</c> answered: <c>ok</c> (with the session value for the cookie and the anti-forgery value), <c>refused</c> (the token is not one that can be used: unknown, used, old, or its login session is over), or <c>unavailable</c> for any failure to get an answer.</summary>
+    internal sealed record SessionExchangeAnswer(string Outcome, string Session, string AntiForgery)
+    {
+        public static readonly SessionExchangeAnswer Unavailable = new SessionExchangeAnswer("unavailable", String.Empty, String.Empty);
+
+        public static readonly SessionExchangeAnswer Refused = new SessionExchangeAnswer("refused", String.Empty, String.Empty);
+    }
+
+    /// <summary>What <c>session/check</c> answered: <c>ok</c> (with the resident's name and the session's anti-forgery value), <c>no_session</c>, or <c>unavailable</c> for any failure to get an answer (which a page shows as no session, and does not remember).</summary>
+    internal sealed record SessionCheckAnswer(string Outcome, string Name, string AntiForgery)
+    {
+        public static readonly SessionCheckAnswer Unavailable = new SessionCheckAnswer("unavailable", String.Empty, String.Empty);
+
+        public static readonly SessionCheckAnswer NoSession = new SessionCheckAnswer("no_session", String.Empty, String.Empty);
+    }
+
     /// <summary>
     /// The grid pages' client of the account service (ADR 0051 decision 1.3): <c>POST &lt;url&gt;/account-service/v1/&lt;name&gt;</c> with a JSON body and the shared secret in <c>Authorization: Bearer</c>. One pooled
     /// <c>HttpClient</c> for the process, a 3 second limit on every call, an answer read to at most 16 KiB, and <b>no retry</b> of a <c>POST</c>. Every way of getting no usable answer (no address or secret, an
@@ -53,6 +69,9 @@ namespace Halcyon.GridPages
         public const string CreatePath = "/account-service/v1/signup/create";
         public const string ApplyPath = "/account-service/v1/signup/apply";
         public const string StatusPath = "/account-service/v1/signup/status";
+        public const string ExchangePath = "/account-service/v1/session/exchange";
+        public const string CheckPath = "/account-service/v1/session/check";
+        public const string EndPath = "/account-service/v1/session/end";
         public const int MaximumAnswerBytes = 16 * 1024;
         public static readonly TimeSpan CallTimeout = TimeSpan.FromSeconds(3);
 
@@ -185,6 +204,148 @@ namespace Halcyon.GridPages
 
             Report(failure);
             return SignUpStatusAnswer.Unavailable;
+        }
+
+        /// <summary>
+        /// Takes a sign-in token to the account service (<c>session/exchange</c>, ADR 0051 decision 10.3): <paramref name="token"/> is the 43 characters after <c>token=</c>. The token and the session that comes back are never
+        /// logged, and a <c>POST</c> that made a session is never retried (a second use of a token ends the session the first made).
+        /// </summary>
+        public async Task<SessionExchangeAnswer> ExchangeSessionAsync(string token, CancellationToken cancel)
+        {
+            if (!Configured)
+                return SessionExchangeAnswer.Unavailable;
+
+            (byte[] body, string failure) = await CallAsync(ExchangePath, JsonSerializer.Serialize(new Dictionary<string, string> { ["token"] = token ?? String.Empty }), cancel).ConfigureAwait(false);
+            if (body != null)
+            {
+                if (TryParseExchange(body, out SessionExchangeAnswer answer))
+                    return answer;
+                failure = "answer not understood";
+            }
+
+            Report(failure, "the viewer's browser is not signed in");
+            return SessionExchangeAnswer.Unavailable;
+        }
+
+        /// <summary>Asks who a session is (<c>session/check</c>). The session value is sent and never logged. Any way of getting no usable answer is <see cref="SessionCheckAnswer.Unavailable"/>.</summary>
+        public async Task<SessionCheckAnswer> CheckSessionAsync(string session, CancellationToken cancel)
+        {
+            if (!Configured)
+                return SessionCheckAnswer.Unavailable;
+
+            (byte[] body, string failure) = await CallAsync(CheckPath, JsonSerializer.Serialize(new Dictionary<string, string> { ["session"] = session ?? String.Empty }), cancel).ConfigureAwait(false);
+            if (body != null)
+            {
+                if (TryParseCheck(body, out SessionCheckAnswer answer))
+                    return answer;
+                failure = "answer not understood";
+            }
+
+            Report(failure, "account pages show as not signed in");
+            return SessionCheckAnswer.Unavailable;
+        }
+
+        /// <summary>Ends a session (<c>session/end</c>). True only when the account service said it did; a failure is false and the page says nothing more than that it could not be done.</summary>
+        public async Task<bool> EndSessionAsync(string session, CancellationToken cancel)
+        {
+            if (!Configured)
+                return false;
+
+            (byte[] body, string failure) = await CallAsync(EndPath, JsonSerializer.Serialize(new Dictionary<string, string> { ["session"] = session ?? String.Empty }), cancel).ConfigureAwait(false);
+            if (body != null)
+            {
+                if (OutcomeIs(body, "ok"))
+                    return true;
+                failure = "answer not understood";
+            }
+
+            Report(failure, "a session could not be ended");
+            return false;
+        }
+
+        private static bool OutcomeIs(byte[] body, string word)
+        {
+            try
+            {
+                using (JsonDocument document = JsonDocument.Parse(body, new JsonDocumentOptions { MaxDepth = 8 }))
+                {
+                    return document.RootElement.ValueKind == JsonValueKind.Object && document.RootElement.TryGetProperty("outcome", out JsonElement outcome)
+                        && outcome.ValueKind == JsonValueKind.String && outcome.GetString() == word;
+                }
+            }
+            catch (JsonException)
+            {
+                return false;
+            }
+        }
+
+        private static bool TryParseExchange(byte[] body, out SessionExchangeAnswer answer)
+        {
+            answer = null;
+            try
+            {
+                using (JsonDocument document = JsonDocument.Parse(body, new JsonDocumentOptions { MaxDepth = 8 }))
+                {
+                    JsonElement root = document.RootElement;
+                    if (root.ValueKind != JsonValueKind.Object || !root.TryGetProperty("outcome", out JsonElement outcome) || outcome.ValueKind != JsonValueKind.String)
+                        return false;
+
+                    string word = outcome.GetString();
+                    if (word == "ok")
+                    {
+                        // What goes in a cookie and a form field is checked for its shape: a value that is not what the service makes is no answer.
+                        if (!TryText(root, "session", false, out string session) || !SessionCookie.LooksLikeValue(session) || !TryText(root, "anti_forgery", false, out string antiForgery) || !SessionCookie.LooksLikeValue(antiForgery))
+                            return false;
+                        answer = new SessionExchangeAnswer("ok", session, antiForgery);
+                        return true;
+                    }
+
+                    // The service had a store problem: that is not the token's fault. Every other word is a token that cannot be used.
+                    answer = word == "error" ? SessionExchangeAnswer.Unavailable : SessionExchangeAnswer.Refused;
+                    return true;
+                }
+            }
+            catch (JsonException)
+            {
+                return false;
+            }
+        }
+
+        private static bool TryParseCheck(byte[] body, out SessionCheckAnswer answer)
+        {
+            answer = null;
+            try
+            {
+                using (JsonDocument document = JsonDocument.Parse(body, new JsonDocumentOptions { MaxDepth = 8 }))
+                {
+                    JsonElement root = document.RootElement;
+                    if (root.ValueKind != JsonValueKind.Object || !root.TryGetProperty("outcome", out JsonElement outcome) || outcome.ValueKind != JsonValueKind.String)
+                        return false;
+
+                    string word = outcome.GetString();
+                    if (word == "no_session")
+                    {
+                        answer = SessionCheckAnswer.NoSession;
+                        return true;
+                    }
+
+                    if (word != "ok")
+                    {
+                        // "error", or a word a later service adds: not an answer about this cookie, so not remembered.
+                        answer = SessionCheckAnswer.Unavailable;
+                        return true;
+                    }
+
+                    if (!TryText(root, "name", false, out string name) || !TryText(root, "anti_forgery", false, out string antiForgery) || !SessionCookie.LooksLikeValue(antiForgery))
+                        return false;
+                    answer = new SessionCheckAnswer("ok", name, antiForgery);
+                    return true;
+                }
+            }
+            catch (JsonException)
+            {
+                return false;
+            }
         }
 
         /// <summary>One call: the body of a <c>200</c> answer, or null and the class of what went wrong (never a value from the call).</summary>
@@ -411,12 +572,12 @@ namespace Halcyon.GridPages
             }
         }
 
-        private void Report(string failure)
+        private void Report(string failure, string consequence = "sign-up shows as closed")
         {
             long now = Environment.TickCount64;
             long last = Interlocked.Read(ref m_lastReport);
             if (now - last >= ReportEvery.TotalMilliseconds && Interlocked.CompareExchange(ref m_lastReport, now, last) == last)
-                Log.WarnFormat("{0} The account service could not be asked ({1}); sign-up shows as closed. Check [GridPages] account_service_url and account_service_token, and that the user server's [AccountService] token is the same.", GridPagesService.LogTag, failure);
+                Log.WarnFormat("{0} The account service could not be asked ({1}); {2}. Check [GridPages] account_service_url and account_service_token, and that the user server's [AccountService] token is the same.", GridPagesService.LogTag, failure, consequence);
         }
     }
 }

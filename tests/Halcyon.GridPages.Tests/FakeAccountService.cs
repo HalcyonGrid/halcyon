@@ -45,6 +45,14 @@ namespace Halcyon.GridPages.Tests
                 }
 
                 string path = context.Request.Path.Value ?? String.Empty;
+                if (path.Contains("/session/", StringComparison.Ordinal))
+                {
+                    context.Response.StatusCode = SessionStatus;
+                    context.Response.ContentType = "application/json";
+                    await context.Response.WriteAsync(SessionReply(path, body));
+                    return;
+                }
+
                 bool create = path.EndsWith("/signup/create", StringComparison.Ordinal);
                 bool apply = path.EndsWith("/signup/apply", StringComparison.Ordinal);
                 bool status = path.EndsWith("/signup/status", StringComparison.Ordinal);
@@ -57,6 +65,100 @@ namespace Halcyon.GridPages.Tests
         }
 
         public string BaseUrl { get; }
+
+        // The browser session routes (ADR 0051 decision 10), as the user server answers them: one stateful stand-in, so a page test can sign in, check, sign out and check again.
+
+        private readonly object m_sessionLock = new object();
+        private readonly HashSet<string> m_tokens = new HashSet<string>();
+        private readonly Dictionary<string, string> m_alive = new Dictionary<string, string>();
+
+        /// <summary>The status of the answers to <c>session/exchange</c>, <c>session/check</c> and <c>session/end</c>.</summary>
+        public int SessionStatus { get; set; } = 200;
+
+        /// <summary>The name <c>session/check</c> gives for a live session (the first name alone, or both).</summary>
+        public string SessionName { get; set; } = "Alice Jones";
+
+        /// <summary>The account id <c>session/check</c> gives; no page may show it.</summary>
+        public string SessionAccount { get; set; } = "11111111-2222-3333-4444-555555555555";
+
+        /// <summary>A new sign-in token as the login answer carries it (<c>token=</c> and 43 characters), which <c>session/exchange</c> takes once.</summary>
+        public string NewSignIn()
+        {
+            string token = Random43();
+            lock (m_sessionLock)
+                m_tokens.Add(token);
+            return "token=" + token;
+        }
+
+        /// <summary>Makes a live session directly (as an exchange would) and returns its value and its anti-forgery value.</summary>
+        public (string Session, string AntiForgery) NewSession()
+        {
+            string session = Random43();
+            string anti = Random43();
+            lock (m_sessionLock)
+                m_alive[session] = anti;
+            return (session, anti);
+        }
+
+        public bool IsAlive(string session)
+        {
+            lock (m_sessionLock)
+                return m_alive.ContainsKey(session);
+        }
+
+        /// <summary>The calls to one session route (<c>exchange</c>, <c>check</c>, <c>end</c>).</summary>
+        public IReadOnlyList<AccountServiceCall> SessionCalls(string route)
+        {
+            return Calls.Where(c => c.Path.EndsWith("/session/" + route, StringComparison.Ordinal)).ToArray();
+        }
+
+        private static string Random43()
+        {
+            return Convert.ToBase64String(System.Security.Cryptography.RandomNumberGenerator.GetBytes(32)).TrimEnd('=').Replace('+', '-').Replace('/', '_');
+        }
+
+        private string SessionReply(string path, string body)
+        {
+            string field = null;
+            try
+            {
+                using (System.Text.Json.JsonDocument document = System.Text.Json.JsonDocument.Parse(body))
+                {
+                    foreach (string name in new[] { "token", "session" })
+                    {
+                        if (document.RootElement.TryGetProperty(name, out System.Text.Json.JsonElement element))
+                            field = element.GetString();
+                    }
+                }
+            }
+            catch (System.Text.Json.JsonException)
+            {
+            }
+
+            lock (m_sessionLock)
+            {
+                if (path.EndsWith("/session/exchange", StringComparison.Ordinal))
+                {
+                    if (field == null || !m_tokens.Remove(field))
+                        return "{\"outcome\":\"no_session\"}";
+                    string session = Random43();
+                    string anti = Random43();
+                    m_alive[session] = anti;
+                    return System.Text.Json.JsonSerializer.Serialize(new Dictionary<string, string> { ["outcome"] = "ok", ["session"] = session, ["anti_forgery"] = anti });
+                }
+
+                if (path.EndsWith("/session/check", StringComparison.Ordinal))
+                {
+                    if (field == null || !m_alive.TryGetValue(field, out string anti))
+                        return "{\"outcome\":\"no_session\"}";
+                    return System.Text.Json.JsonSerializer.Serialize(new Dictionary<string, string> { ["outcome"] = "ok", ["account"] = SessionAccount, ["name"] = SessionName, ["anti_forgery"] = anti });
+                }
+
+                if (field != null)
+                    m_alive.Remove(field);
+                return "{\"outcome\":\"ok\"}";
+            }
+        }
 
         /// <summary>The status of the answer.</summary>
         public int Status { get; set; } = 200;

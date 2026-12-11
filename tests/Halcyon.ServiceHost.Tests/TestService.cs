@@ -202,6 +202,46 @@ namespace Halcyon.ServiceHost.Tests
             });
         }
 
+        /// <summary>How many posts to the session page carried the good cookie and the good anti-forgery value: the route's one "change".</summary>
+        public static int SessionChanges;
+
+        /// <summary>The one cookie value the session page knows, and the anti-forgery field a post must carry with it. Stand-ins for the grid pages' session and its anti-forgery value.</summary>
+        public const string GoodSession = "good-session-value-0123456789-abcdefghijkl";
+
+        public const string GoodAntiForgery = "anti_forgery=good";
+
+        /// <summary>A page for a visitor who holds a cookie (ADR 0051 decision 10.7): <c>GET</c>, <c>HEAD</c> and <c>POST</c>.</summary>
+        public static TokenExemptRoute[] SessionExemptions()
+        {
+            return new[] { TokenExemptRoute.Exact("/session-page", TokenExemptionMode.Session, "GET", "HEAD", "POST") };
+        }
+
+        /// <summary>
+        /// Declares <see cref="SessionExemptions"/>: a page that says "signed in" for the good cookie and "open this in your viewer" (<c>200</c>) for any other visitor, and a post that does something only with the good cookie
+        /// and the good anti-forgery field (and says <c>400</c>, changing nothing, setting nothing and echoing nothing, otherwise).
+        /// </summary>
+        public static void DeclareSession(ServiceAppBuilder builder)
+        {
+            builder.ExemptFromToken(SessionExemptions());
+            builder.MapRoutes(app =>
+            {
+                app.MapMethods("/session-page", new[] { "GET", "HEAD" }, (HttpContext context) =>
+                    Results.Text(context.Request.Cookies["halcyon_session"] == GoodSession ? "<p>signed in</p>" : "<p>open this in your viewer</p>", "text/html"));
+                app.MapPost("/session-page", async (HttpContext context) =>
+                {
+                    string body;
+                    using (System.IO.StreamReader reader = new System.IO.StreamReader(context.Request.Body))
+                        body = await reader.ReadToEndAsync();
+                    if (context.Request.Cookies["halcyon_session"] == GoodSession && body.Split('&').Contains(GoodAntiForgery))
+                    {
+                        System.Threading.Interlocked.Increment(ref SessionChanges);
+                        return Results.Text("done");
+                    }
+                    return Results.Json(new { error = "refused" }, statusCode: 400);
+                });
+            });
+        }
+
         public static ServiceDefinition<TestSettings> Definition(Action<ServiceAppBuilder> extra = null)
         {
             return new ServiceDefinition<TestSettings>(TestSettings.SectionName, "TEST SERVICE", "testservice.toml",

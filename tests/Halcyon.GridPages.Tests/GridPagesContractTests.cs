@@ -59,6 +59,17 @@ namespace Halcyon.GridPages.Tests
             yield return new ExemptProbe("GET", "/signup/status");
             yield return new ExemptProbe("HEAD", "/signup/status");
             yield return new ExemptProbe("POST", "/signup/status", 400, "x=1") { ContentType = "application/x-www-form-urlencoded", NoTokenFormBody = "x=1", NoTokenFormStatus = 400 };
+
+            // The browser session (brief 123 item C4 stage 2): pages for a visitor who holds a cookie. A visitor with none is the plain page (200), the viewer's post with no good token is a 400 that sets nothing,
+            // and a sign-out with no proof changes nothing.
+            yield return new ExemptProbe("GET", "/session");
+            yield return new ExemptProbe("HEAD", "/session");
+            yield return new ExemptProbe("POST", "/session", 400, "x=1") { ContentType = "application/x-www-form-urlencoded", NoTokenFormBody = "x=1", NoTokenFormStatus = 400 };
+            yield return new ExemptProbe("GET", "/account");
+            yield return new ExemptProbe("HEAD", "/account");
+            yield return new ExemptProbe("GET", "/account/sign-out", 303);
+            yield return new ExemptProbe("HEAD", "/account/sign-out", 303);
+            yield return new ExemptProbe("POST", "/account/sign-out", 400, "x=1") { ContentType = "application/x-www-form-urlencoded", NoTokenFormBody = "x=1", NoTokenFormStatus = 400 };
         }
 
         private static async Task<HttpResponseMessage> Get(string url, HttpMethod method = null)
@@ -224,11 +235,15 @@ namespace Halcyon.GridPages.Tests
         }
 
         [Test]
-        public void TheOnlyOtherExemptRoutesAreTheTwoSignUpFormsOnExactPaths()
+        public void TheOnlyOtherExemptRoutesAreTheTwoSignUpFormsAndTheThreeSessionPagesOnExactPaths()
         {
             TokenExemptRoute[] others = App.TokenExemptions.Where(r => r.Mode != TokenExemptionMode.Public).ToArray();
 
-            Assert.That(others.Select(r => (r.Path, r.IsPrefix, r.Mode)), Is.EquivalentTo(new[] { ("/signup", false, TokenExemptionMode.PublicForm), ("/signup/status", false, TokenExemptionMode.PublicForm) }));
+            Assert.That(others.Select(r => (r.Path, r.IsPrefix, r.Mode)), Is.EquivalentTo(new[]
+            {
+                ("/signup", false, TokenExemptionMode.PublicForm), ("/signup/status", false, TokenExemptionMode.PublicForm),
+                ("/session", false, TokenExemptionMode.Session), ("/account", false, TokenExemptionMode.Session), ("/account/sign-out", false, TokenExemptionMode.Session),
+            }));
         }
 
         private static string Header(HttpResponseMessage response, string name)

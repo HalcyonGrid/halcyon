@@ -283,6 +283,27 @@ namespace Halcyon.IntegrationTests.Viewer
             return "http://127.0.0.1:" + port + "/";
         }
 
+        /// <summary>
+        /// A copy of the grid pages process on <paramref name="port"/>, owned by the world and stopped with it, asking the account service at <paramref name="accountServiceUrl"/>. <paramref name="publicUrl"/> is the address
+        /// viewers are given for it. Returns once it answers its health check.
+        /// </summary>
+        public async Task StartGridPages(int port, string publicUrl, string accountServiceUrl, string accountServiceToken)
+        {
+            string directory = m_grid.NewDirectory("gridpages-viewer-");
+            string content = Path.Combine(directory, "content");
+            Directory.CreateDirectory(content);
+            string config = Path.Combine(directory, "gridpages.toml");
+            File.WriteAllText(config, "[GridPages]\nlisten_address = \"127.0.0.1\"\nport = " + port + "\ngrid_name = \"Viewer Test Grid\"\npublic_url = \"" + publicUrl + "\"\ncontent_dir = \"" + content.Replace("\\", "/")
+                + "\"\naccount_service_url = \"" + accountServiceUrl + "\"\n");
+            ChildProcess pages = m_grid.Own(new ChildProcess("Halcyon.GridPages", "Halcyon.GridPages", directory, new[] { "-config=" + config },
+                new Dictionary<string, string>
+                {
+                    { "HALCYON__GRIDPAGES__TOKEN", "viewer-tests-grid-pages-token-0123456789" },
+                    { "HALCYON__GRIDPAGES__ACCOUNT_SERVICE_TOKEN", accountServiceToken },
+                }));
+            await pages.WaitForReady(port, TimeSpan.FromSeconds(60));
+        }
+
         /// <summary>Makes an account on the user server's console, with an inventory, ready to log in.</summary>
         public async Task<ViewerAccount> CreateAccount(string first = null, string last = "Tester", string password = "viewer-test-password")
         {

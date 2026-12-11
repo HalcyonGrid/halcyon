@@ -87,6 +87,11 @@ namespace Halcyon.GridPages
             // without it the page says "closed" and every post is refused.
             builder.ExemptFromToken(TokenExemptRoute.Exact(SignUpEndpoints.Path, TokenExemptionMode.PublicForm, "GET", "HEAD", "POST"));
             builder.ExemptFromToken(TokenExemptRoute.Exact(SignUpEndpoints.StatusPath, TokenExemptionMode.PublicForm, "GET", "HEAD", "POST"));
+            // The browser session (ADR 0051 decisions 10 and 11): pages for a visitor who holds a cookie. The viewer posts its sign-in token to /session; /account and /account/sign-out answer a visitor with no usable cookie with the
+            // plain page, never the host's 401. The host bounds a POST (one content type, 16 KiB) and the routes check the rest.
+            builder.ExemptFromToken(TokenExemptRoute.Exact(SessionEndpoints.SessionPath, TokenExemptionMode.Session, "GET", "HEAD", "POST"));
+            builder.ExemptFromToken(TokenExemptRoute.Exact(SessionEndpoints.AccountPath, TokenExemptionMode.Session, "GET", "HEAD"));
+            builder.ExemptFromToken(TokenExemptRoute.Exact(SessionEndpoints.SignOutPath, TokenExemptionMode.Session, "GET", "HEAD", "POST"));
             AccountServiceClient accountService = new AccountServiceClient(settings.AccountServiceUrl, settings.AccountServiceToken);
             FormTokens formTokens = String.IsNullOrEmpty(settings.AccountServiceToken) ? null : new FormTokens(settings.AccountServiceToken, TimeProvider.System);
             Log.Info(LogTag + (accountService.Configured
@@ -96,14 +101,18 @@ namespace Halcyon.GridPages
             if (!String.IsNullOrEmpty(settings.AccountServiceUrl) && !settings.PublicUrl.StartsWith("https://", StringComparison.OrdinalIgnoreCase))
             {
                 // Review N6: the form's cookie is the __Host- one (and its token is bound to it) only when the pages know they are served over https. The keys are named, never what they are set to.
-                Log.Warn(LogTag + " [GridPages] account_service_url is set but public_url is not an https:// address: the sign-up form's cookie is then sent without the Secure attribute and without the __Host- prefix. Serve the pages over https and set public_url to that address.");
+                Log.Warn(LogTag + " [GridPages] account_service_url is set but public_url is not an https:// address: the sign-up form's cookie is then sent without the Secure attribute and without the __Host- prefix (and, when public_url is an http:// address, the browser session's cookie is sent without Secure too). Serve the pages over https and set public_url to that address.");
             }
+
+            // The one small memory of the pages (decision 17): a cost brake for made-up cookies, not state any request depends on.
+            UnknownSessions unknownSessions = new UnknownSessions(TimeProvider.System);
 
             builder.ConfigureServices(services => services.AddSingleton(status));
             builder.MapRoutes(app =>
             {
                 GridPagesEndpoints.Map(app, settings, pages, status);
                 SignUpEndpoints.Map(app, settings, accountService, formTokens);
+                SessionEndpoints.Map(app, settings, accountService, unknownSessions);
             });
         }
     }

@@ -24,6 +24,14 @@ namespace Halcyon.ServiceHost
         /// service's own form token): the route must refuse one that does not, setting no cookie and echoing nothing, and the shared contract proves that it does.
         /// </summary>
         PublicForm,
+
+        /// <summary>
+        /// A page for a visitor who holds a session cookie (ADR 0051 decision 10.7): the cookie is the route's to check, and the host takes and checks no credential. <c>GET</c>, <c>HEAD</c> and <c>POST</c>. What the host
+        /// promises is that a visitor with no cookie, an unknown one or a malformed one is <b>never</b> refused with the host's <c>401</c> and never gets an error from the host: the route answers its own plain page
+        /// (<c>200</c>), the same bytes whichever of the three it was, and the contract proves it. A <c>POST</c> is bounded exactly as a <see cref="PublicForm"/>'s is (one content type, at most
+        /// <see cref="TokenExemptRoute.MaximumFormBytes"/>), and a route that takes one must refuse a post that carries no proof, setting no cookie, echoing nothing and changing nothing.
+        /// </summary>
+        Session,
     }
 
     /// <summary>
@@ -250,6 +258,7 @@ namespace Halcyon.ServiceHost
             {
                 case TokenExemptionMode.Public: return "public";
                 case TokenExemptionMode.PublicForm: return "public form";
+                case TokenExemptionMode.Session: return "session";
                 default: return "self-authenticated";
             }
         }

@@ -1052,6 +1052,16 @@ namespace Halcyon.GridPages.Tests
             yield return new ExemptProbe("POST", "/signup", 400, "x=1") { ContentType = "application/x-www-form-urlencoded", NoTokenFormBody = "x=1", NoTokenFormStatus = 400 };
             yield return new ExemptProbe("HEAD", "/signup/status");
             yield return new ExemptProbe("POST", "/signup/status", 400, "x=1") { ContentType = "application/x-www-form-urlencoded", NoTokenFormBody = "x=1", NoTokenFormStatus = 400 };
+
+            // The browser session's pages, with an account service nothing listens on: every visitor is the plain page, the viewer's post is refused and a sign-out with no proof changes nothing.
+            yield return new ExemptProbe("GET", "/session");
+            yield return new ExemptProbe("HEAD", "/session");
+            yield return new ExemptProbe("POST", "/session", 400, "x=1") { ContentType = "application/x-www-form-urlencoded", NoTokenFormBody = "x=1", NoTokenFormStatus = 400 };
+            yield return new ExemptProbe("GET", "/account");
+            yield return new ExemptProbe("HEAD", "/account");
+            yield return new ExemptProbe("GET", "/account/sign-out", 303);
+            yield return new ExemptProbe("HEAD", "/account/sign-out", 303);
+            yield return new ExemptProbe("POST", "/account/sign-out", 400, "x=1") { ContentType = "application/x-www-form-urlencoded", NoTokenFormBody = "x=1", NoTokenFormStatus = 400 };
         }
     }
 }

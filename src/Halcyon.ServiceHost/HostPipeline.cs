@@ -121,8 +121,9 @@ namespace Halcyon.ServiceHost
                 if (exempt.Mode == TokenExemptionMode.SelfAuthenticated)
                     context.Features.Set(new ConnectionProof(m_limiter, context.Connection.Id, NoteRefusal));
 
-                // A public form's POST is bounded before the route reads a byte: one content type, and a body of at most 16 KiB (ADR 0051 decision 1.4).
-                if (exempt.Mode == TokenExemptionMode.PublicForm && HttpMethods.IsPost(context.Request.Method) && !await BoundFormPost(context))
+                // A public form's POST (and a session page's, which carries a cookie in place of a form token) is bounded before the route reads a byte: one content type, and a body of at most 16 KiB
+                // (ADR 0051 decisions 1.4 and 10.7). A session page's GET needs nothing from the host: the cookie is the route's, and a visitor with none is the route's to answer, never refused here.
+                if ((exempt.Mode == TokenExemptionMode.PublicForm || exempt.Mode == TokenExemptionMode.Session) && HttpMethods.IsPost(context.Request.Method) && !await BoundFormPost(context))
                     return;
                 await next(context);
                 return;
@@ -143,7 +144,7 @@ namespace Halcyon.ServiceHost
         }
 
         /// <summary>
-        /// The bounds of a <see cref="TokenExemptionMode.PublicForm"/> <c>POST</c>. False when the answer (<c>415</c> for another content type or none, <c>413</c> for a declared length over
+        /// The bounds of a <see cref="TokenExemptionMode.PublicForm"/> or <see cref="TokenExemptionMode.Session"/> <c>POST</c>. False when the answer (<c>415</c> for another content type or none, <c>413</c> for a declared length over
         /// <see cref="TokenExemptRoute.MaximumFormBytes"/>) has been written. Otherwise the web server's own limit for this request is lowered to the bound, so that a chunked body that runs past it
         /// is cut off with its <c>413</c> (the catch-all) when the route reads it.
         /// </summary>

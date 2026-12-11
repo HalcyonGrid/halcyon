@@ -1,4 +1,4 @@
-# The grid's pages: splash, terms, about, help, destinations, status and sign-up
+# The grid's pages: splash, terms, about, help, destinations, status, sign-up and the signed-in browser
 
 A grid with no website toolkit still has a login-screen splash, terms of service, an about and a help page, a destination list and a grid status. They are
 served by one small process, `Halcyon.GridPages` (`src/Halcyon.GridPages/`, ADR 0033 point 4; its configuration section is `[GridPages]`, its image
@@ -10,7 +10,7 @@ a per-copy cache whose bound is `cache_seconds` (10): an edit is seen by every c
 services' own health endpoints and held per copy for at most `status_cache_seconds` (10). There is no timer and no job, so nothing has to run once. Every
 address it hands anyone is relative or comes from a configured `public_url`. SIGTERM turns readiness to `503` first. Any number of copies behind a balancer
 give the answers one copy would, within those two bounds. **Sign-up is stateless too** (below): the form token is worked out from a cookie and a key every copy shares, so any copy
-verifies what any other issued.
+verifies what any other issued. **So is the signed-in browser** (below): each page asks the login service about the session, and the one thing a copy remembers, for one second, is the hash of a cookie the service has just not known, which is a cost brake and not state a request depends on.
 
 ## What a viewer is told, and by whom
 
@@ -78,6 +78,24 @@ before the page sees a byte (`413`, `415`). The six pages above stay exactly as 
 
 The visitor's address, which the account service counts its limits under, is the TCP peer, or the client a proxy in `trusted_proxies` wrote into `X-Forwarded-For` (the same rule as the user server's; a header from anyone else is
 not believed, and a listed proxy that named no client counts under `255.255.255.255`).
+
+## The signed-in built-in browser: `/session`, `/account` and `/account/sign-out`
+
+Three more paths are `Session` routes of the host ("Routes that need no token" in [service-host.md](service-host.md)), by exact path (ADR 0051 decisions 10 and 11, brief 123 item C4 stage 2; [getting-in.md](getting-in.md) says how an operator turns the switch on). They are only ever signed in for a viewer whose login answer carried `openid_url` and `openid_token`, which needs `[WebSession] enabled` on the user server; with the switch off nothing posts to `/session` and every visitor of `/account` is the plain page. A visitor with **no usable cookie is never refused**: the host lets a `GET` through whatever it carries, and the page answers it.
+
+| Path | What |
+| --- | --- |
+| `POST /session` | What a viewer posts after it logs in (`GET` and `HEAD` are a short page that says to use the viewer). The body is the `openid_token` string as the login answer gave it (`token=` and 43 characters) with the form content type, from the viewer's own HTTP stack: **no `Origin`, no cookie, no form token** (a viewer sends none), so this is the one form with no origin check. The body must be exactly that, one field `token` of the right shape, or the account service is not asked. The pages send the 43 characters to `session/exchange`, which reads and deletes the token in one step. A session is `200` with **exactly one `Set-Cookie`**; a token that cannot be used (unknown, used, old, its login session over, a body of the wrong shape, no account service configured) is `400`, and an account service that cannot be asked (or says its store is away) is `503`; both with no cookie and **an empty body**, so the answer says nothing to a guesser. |
+| `GET /account` (and `HEAD`) | With a session: "You are signed in as" the resident's name (the first name alone for a single-name account), the sign-out button and a line that says what it does. With none, whatever the reason: no cookie, a cookie of the wrong shape or named twice, one the account service does not know, an account service that cannot be asked, one page, **`200`**, the same bytes every time: "This page is for residents who are signed in. Log in to the grid with your viewer and open this page in the viewer's built-in browser." It has no form and never asks for a password: there is no web login. A `HEAD` asks nobody. The query string is never read. |
+| `POST /account/sign-out` | "Sign out of this browser": the one change that asks for **no password**. It does nothing unless the post came from this site (`Origin` the pages' own, as for sign-up; a `Sec-Fetch-Site` that is there says `same-origin`) **and** carries the session's anti-forgery value. A post that fails either check is one `400` page ("That form could not be checked. Open the page again and try once more."), sets nothing and asks the account service nothing (the origin is checked first); a post from a visitor with no session is the plain page. A good one calls `session/end`, sends the cookie again empty with `Max-Age=0`, and answers `303` to `../account`, which is now the plain page. If the account service cannot be asked, it is `503` with a sentence and the session is not reported ended. A `GET` to the address changes nothing and is a `303` to `../account`. |
+
+**The cookie.** `Set-Cookie: halcyon_session=<43 characters>; Path=/; Secure; HttpOnly; SameSite=Strict`, as the only `Set-Cookie` header of the answer, and without `Secure` only when `[GridPages] public_url` is an `http://` address. The value is 32 random bytes the login service made; the pages never choose or store it. It is read from the request's `Cookie` header only when it is named exactly once and has the shape the login service makes, so a visitor who sends anything else costs no call. A viewer reads one `Set-Cookie`, takes the name up to the first `=` and the value up to the first `;` (a cookie with no `;` after its value is dropped, which is why the value is followed by one), uses the path `/`, marks the cookie `Secure` and `HttpOnly` itself and carries **no other attribute**: not `SameSite`. So nothing here relies on `SameSite`; the anti-forgery value, the origin check and, from the next stage, the password do the protecting.
+
+**The anti-forgery value** is the one `session/check` returns with the name: 32 random bytes the login service made for this session, put in the sign-out form as a hidden field `anti_forgery` and compared in fixed time. A page that is not the session's own cannot read it.
+
+**What the page holds.** The resident's name and nothing else the resident did not need to see: no account id, no hash, no address, no email, no session value, no script (`Content-Security-Policy` allows none) and no link that carries a value. Every page of these paths carries `Cache-Control: no-store`, `X-Content-Type-Options: nosniff`, `Referrer-Policy: no-referrer`, `X-Frame-Options: DENY` and the policy of the sign-up forms (decision 4.7); the cookie is for the pages' host only.
+
+**The memory of unknown cookies.** Each page asks the account service, every time, so an ended session is the plain page at once and the pages keep no list of sessions. The one memory is a cost brake: a cookie of the right shape that `session/check` has just answered "no session" for is remembered, as its SHA-256, for **one second**, in a table of at most 1,024 entries (a full table remembers nothing more until its entries' second is over, and the next cookies simply cost a call), so a hundred requests with one made-up cookie cost one call a second. A session that is good is never in it; "could not ask" is never in it; and a copy that has not got an entry just asks.
 
 ## Where a page's content comes from
 
@@ -147,7 +165,7 @@ Set the `[GridInfo]` key (`welcome`, `about`, `help`, `tos`, `gridstatus`) in th
 
 ## What is not recorded
 
-Nothing: the process stores nothing, sets no cookie except the sign-up form's own (which holds nothing but random bytes) and logs no visitor of a page (the host writes no access log; a proxy in front writes its own). The one thing it logs about a stranger is the host's own: a request it refuses with a `401`, counted, once a minute, with the route template and the remote address. **Terms
+Nothing: the process stores nothing, sets no cookie except the sign-up form's own (which holds nothing but random bytes) and the browser session's (`halcyon_session`, which the login service made, set only by `POST /session`), and logs no visitor of a page (the host writes no access log; a proxy in front writes its own). The one thing it logs about a stranger is the host's own: a request it refuses with a `401`, counted, once a minute, with the route template and the remote address. **Terms
 acceptance is not recorded by this process:** the user server records it (`[Terms] require`, [getting-in.md](getting-in.md#terms)), and the page `/terms` is only the text.
 
 ## Running it
@@ -159,6 +177,6 @@ rate limiting a public page needs: the host's own connection cap closes the olde
 ## Tests
 
 `tests/Halcyon.GridPages.Tests/` (settings, the page store and its sources, the status against fake services that answer, answer `503`, hang and are not listening, the wire contract (the six public paths, the golden file of the service route, and the host's `401` for every other path), and
-the sign-up page, the form token, the client of the account service against a fake one, and the host's health, token, path, exempt-route, start-up and process contracts, inherited); `GridPagesCoreTests` in the integration tests (the counts and the region list over MySQL); `GridInfoServiceTests`-style
+the sign-up page, the form token, the browser session's pages and the memory of unknown cookies, the client of the account service against a fake one, and the host's health, token, path, exempt-route, start-up and process contracts, inherited); `GridPagesCoreTests` in the integration tests (the counts and the region list over MySQL); `GridInfoServiceTests`-style
 tests in `tests/Halcyon.Framework.Tests/GridPagesUrlsTests.cs` and `SimulatorFeaturesModuleTests` (the published addresses); the grid end to end in `tests/Halcyon.ContainerTests` and the harness grid in
 `tests/Halcyon.ViewerTests`.

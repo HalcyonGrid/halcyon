@@ -83,7 +83,25 @@ namespace Halcyon.ServiceHost.Tests.Contract
             "/offline/secret/SaveMessage/", "/hook/secret/save/", "/robots.txt", "/favicon.ico", "/.well-known/x",
         };
 
-        private static readonly string[] AllMethods = { "GET", "HEAD", "POST", "PUT", "PATCH", "DELETE", "OPTIONS", "TRACE" };
+        /// <summary>What a visitor with no usable session may send: an unknown value, a malformed one, an empty one, junk, another cookie only, and one far too long.</summary>
+        private static readonly string[] SessionCookieVariants =
+        {
+            "halcyon_session=" + new string('Q', 43),
+            "halcyon_session=",
+            "halcyon_session",
+            "halcyon_session=;",
+            "halcyon_session==",
+            "halcyon_session=a=b;halcyon_session=c",
+            ";;;",
+            "=",
+            "=;=;=",
+            "other=1",
+            "halcyon_session=" + new string('Z', 4000),
+            "halcyon_session=%00%ff%zz",
+            "\"halcyon_session\"=\"x\"",
+        };
+
+        private static readonly string[] AllMethods ={ "GET", "HEAD", "POST", "PUT", "PATCH", "DELETE", "OPTIONS", "TRACE" };
 
         /// <param name="baseUrl">The service's address.</param>
         /// <param name="token">The service's token.</param>
@@ -144,7 +162,7 @@ namespace Halcyon.ServiceHost.Tests.Contract
                 }
 
                 // A public form takes a POST from a stranger, so the host bounds it and the route must refuse one that carries no proof of its form.
-                if (route.Mode == TokenExemptionMode.PublicForm && route.Methods.Contains("POST"))
+                if ((route.Mode == TokenExemptionMode.PublicForm || route.Mode == TokenExemptionMode.Session) && route.Methods.Contains("POST"))
                 {
                     List<ExemptProbe> forms = mine.Where(p => p.Method == "POST" && p.NoTokenFormBody != null).ToList();
                     NUnitAssert.That(forms, Is.Not.Empty, "the public form " + route.Template
@@ -167,6 +185,29 @@ namespace Halcyon.ServiceHost.Tests.Contract
                         }
                         RawAnswer noType = await RawHttp.Send(uri, "POST", probe.Target, probe.NoTokenFormBody);
                         NUnitAssert.That(noType.Status, Is.EqualTo(415), "a form post with no content type");
+                    }
+                }
+
+                // A session route is a page for a visitor who holds a cookie. A visitor who holds none, an unknown one or a malformed one is not refused and is not told which of the three it was:
+                // the route's own page, the same status and the same bytes, never the host's 401 and never an error (ADR 0051 decision 10.7).
+                if (route.Mode == TokenExemptionMode.Session)
+                {
+                    foreach (ExemptProbe probe in mine.Where(p => p.Method == "GET" || p.Method == "HEAD"))
+                    {
+                        RawAnswer none = await RawHttp.Send(uri, probe.Method, probe.Target);
+                        NUnitAssert.That(none.Status, Is.EqualTo(probe.ExpectedStatus), probe.Method + " " + probe.Target + " with no cookie");
+                        foreach (string cookie in SessionCookieVariants)
+                        {
+                            RawAnswer other = await RawHttp.Send(uri, probe.Method, probe.Target, "Cookie: " + cookie);
+                            string what = probe.Method + " " + probe.Target + " with the cookie header '" + (cookie.Length > 40 ? cookie.Substring(0, 40) + "..." : cookie) + "'";
+                            NUnitAssert.That(other.Status, Is.EqualTo(probe.ExpectedStatus), what);
+                            NUnitAssert.That(other.Body, Is.EqualTo(none.Body), what + " must be answered as no cookie is: the page does not say which it was");
+                        }
+
+                        // Two Cookie headers, one of them a made-up session.
+                        RawAnswer two = await RawHttp.Send(uri, probe.Method, probe.Target, "Cookie: a=b", "Cookie: halcyon_session=" + new string('Q', 43));
+                        NUnitAssert.That(two.Status, Is.EqualTo(probe.ExpectedStatus), probe.Method + " " + probe.Target + " with two cookie headers");
+                        NUnitAssert.That(two.Body, Is.EqualTo(none.Body));
                     }
                 }
 
