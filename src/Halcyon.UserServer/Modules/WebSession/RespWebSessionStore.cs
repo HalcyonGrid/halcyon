@@ -18,7 +18,7 @@ namespace Halcyon.Grid.UserServer.Modules
     /// </summary>
     /// <remarks>
     /// The exchange is a take and an open, in that order, and it is safe against two posts of one token at the same time without a script: the first to set the used mark (<c>SET NX</c>) is the exchange; any other post,
-    /// whether it arrives before or after, is the replay, which deletes the mark and ends the session it names. The first exchange checks the mark is still its own after it has written its session: if a replay took the mark
+    /// whether it arrives before or after, is the replay, which deletes the token if it is still there (first) and then the mark, and ends the session the mark names. The first exchange checks the mark is still its own after it has written its session: if a replay took the mark
     /// in between, it ends its own session, so that no session survives two posts of one token. A made-up token reads nothing and writes nothing.
     /// </remarks>
     public sealed class RespWebSessionStore : IWebSessionStore
@@ -31,6 +31,39 @@ namespace Halcyon.Grid.UserServer.Modules
         public RespWebSessionStore(SharedStoreConnection store)
         {
             m_store = store ?? throw new ArgumentNullException(nameof(store));
+        }
+
+        /// <summary>The key of the generation: one key, never scanned for (ADR 0034).</summary>
+        private static RedisKey GenerationKey
+        {
+            get { return SharedKeys.WebSessionGeneration.Key("0"); }
+        }
+
+        /// <summary>
+        /// The generation the sessions are made under: the number in <c>halcyon:websessiongen:0</c>, or 0 when the key is not there. A value that is not a number is an error and not 0: reading it as 0 would bring back the
+        /// sessions an earlier bump ended.
+        /// </summary>
+        /// <exception cref="SharedStoreUnavailableException">The store cannot be reached.</exception>
+        public long ReadGeneration()
+        {
+            RedisValue value = m_store.Guard(() => m_store.Database.StringGetAsync(GenerationKey)).GetAwaiter().GetResult();
+            if (value.IsNull)
+                return 0;
+            if (!long.TryParse(value.ToString(), NumberStyles.None, CultureInfo.InvariantCulture, out long generation))
+                throw new InvalidOperationException("The generation of the browser sessions in the shared store is not a number.");
+            return generation;
+        }
+
+        /// <summary>
+        /// Raises the generation by one (one <c>INCR</c>, which makes the key at 1 when it is not there) and says what it is now: what a user server that starts with the browser session off does, so that a session made
+        /// before is of an earlier generation and is no session when the switch comes on again (review L3 of item C4). The key has no lifetime.
+        /// </summary>
+        /// <exception cref="SharedStoreUnavailableException">The store cannot be reached.</exception>
+        public static long BumpGeneration(SharedStoreConnection store)
+        {
+            if (store == null)
+                throw new ArgumentNullException(nameof(store));
+            return store.Guard(() => store.Database.StringIncrementAsync(GenerationKey)).GetAwaiter().GetResult();
         }
 
         public void PutSignIn(string tokenHash, Guid account, Guid loginSession, TimeSpan life)
@@ -68,6 +101,10 @@ namespace Halcyon.Grid.UserServer.Modules
                         await db.KeyDeleteAsync(used);
                     return new SignInTake(SignInTakeOutcome.Unknown, Guid.Empty, Guid.Empty);
                 }
+
+                // Someone else's mark is there and the token has not been taken yet: this post is a replay. The token goes first, before the mark: once it is gone no post can be handed it, so a third post that
+                // arrives after the mark is deleted cannot make a fresh mark and win the take (review L1 of item C4: with the mark deleted first, that third post got a session the replay had meant to prevent).
+                await db.KeyDeleteAsync(token);
             }
 
             // Not there, or taken already: the mark, if there is one, names the session the first exchange made. Deleting it makes a third post Unknown, and ending that session is the point.
@@ -186,12 +223,9 @@ namespace Halcyon.Grid.UserServer.Modules
         public int EndAccount(Guid account)
         {
             RedisKey index = SharedKeys.WebSessionOf.Key(account);
-            return m_store.Guard(async () =>
-            {
-                int ended = await EndWhereAsync(index, login => true);
-                await m_store.Database.KeyDeleteAsync(index);
-                return ended;
-            }).GetAwaiter().GetResult();
+            // The index key is not deleted after the loop: a session opened since the loop read it would lose its entry and could not be ended by account (review L2 of item C4). The fields the loop saw are deleted one
+            // by one, a hash with no field is no key, and a key that is left expires with the longest session.
+            return m_store.Guard(() => EndWhereAsync(index, login => true)).GetAwaiter().GetResult();
         }
 
         private async Task<int> EndWhereAsync(RedisKey index, Func<Guid, bool> match)

@@ -92,6 +92,9 @@ namespace Halcyon.GridPages
         /// </summary>
         public TrustedProxies TrustedProxies { get; set; } = TrustedProxies.None;
 
+        /// <summary>Set to 1 when the advice about <c>trusted_proxies</c> has been given (once per settings object, so once per process).</summary>
+        internal int ProxyAdviceGiven;
+
         /// <summary>The services the status polls (<c>status_services</c>), in the order given.</summary>
         public IReadOnlyList<StatusServiceEntry> StatusServices
         {

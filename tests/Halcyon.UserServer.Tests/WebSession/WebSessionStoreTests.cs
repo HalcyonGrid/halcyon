@@ -35,9 +35,9 @@ namespace Halcyon.UserServer.Tests.WebSession
             return Convert.ToHexString(RandomNumberGenerator.GetBytes(32)).ToLowerInvariant();
         }
 
-        protected static WebSessionRecord Record(Guid account, Guid loginSession)
+        protected static WebSessionRecord Record(Guid account, Guid loginSession, long generation = 0)
         {
-            return new WebSessionRecord(account, loginSession, "anti-forgery-value-0123456789-abcdefghijklmnop", 1_800_000_000);
+            return new WebSessionRecord(account, loginSession, "anti-forgery-value-0123456789-abcdefghijklmnop", 1_800_000_000, "0123456789abcdef", generation);
         }
 
         /// <summary>The exchange as the service does it: take the token, then open the session.</summary>
@@ -65,6 +65,24 @@ namespace Halcyon.UserServer.Tests.WebSession
             Assert.That(found, Is.Not.Null);
             Assert.That((found.Account, found.LoginSession), Is.EqualTo((account, login)));
             Assert.That(found.AntiForgery, Is.EqualTo(Record(account, login).AntiForgery));
+        }
+
+        [Test]
+        public void ASessionKeepsTheGenerationItWasMadeUnder()
+        {
+            Guid account = Guid.NewGuid(), login = Guid.NewGuid();
+            string token = Hash(), session = Hash();
+            Store.PutSignIn(token, account, login, TokenLife);
+            Store.TakeSignIn(token, session, TokenLife);
+            Assert.That(Store.OpenSession(token, session, Record(account, login, 7), SessionLife), Is.True);
+
+            Assert.That(Store.FindSession(session).Generation, Is.EqualTo(7));
+        }
+
+        [Test]
+        public void TheGenerationStartsAtZero()
+        {
+            Assert.That(Store.ReadGeneration(), Is.EqualTo(0));
         }
 
         [Test]
@@ -297,7 +315,7 @@ namespace Halcyon.UserServer.Tests.WebSession
         [Test]
         public void AValueOverItsBoundIsRefused()
         {
-            WebSessionRecord big = new WebSessionRecord(Guid.NewGuid(), Guid.NewGuid(), new string('x', 1000), 1);
+            WebSessionRecord big = new WebSessionRecord(Guid.NewGuid(), Guid.NewGuid(), new string('x', 1000), 1, "0123456789abcdef");
 
             Assert.Catch<ArgumentException>(() => Store.OpenSession(Hash(), Hash(), big, SessionLife));
         }
@@ -384,6 +402,13 @@ namespace Halcyon.UserServer.Tests.WebSession
             m_inspector = await ConnectionMultiplexer.ConnectAsync(m_connection);
         }
 
+        [SetUp]
+        public async Task NoGenerationYet()
+        {
+            // The one key is shared by every test of the server's life; each starts from none.
+            await Inspect.KeyDeleteAsync("halcyon:websessiongen:0");
+        }
+
         [OneTimeTearDown]
         public async Task StopServer()
         {
@@ -447,6 +472,101 @@ namespace Halcyon.UserServer.Tests.WebSession
                 string value = (await Inspect.KeyTypeAsync(key)) == RedisType.String ? (string)await Inspect.StringGetAsync(key) : String.Join(" ", (await Inspect.HashGetAllAsync(key)).Select(e => e.Name + " " + e.Value));
                 Assert.That(value ?? String.Empty, Does.Not.Contain(tokenText).And.Not.Contain(sessionText), name + " holds a value it must not");
             }
+        }
+
+        [Test]
+        public async Task ThreePostsOfOneTokenLeaveNoSessionEvenWhenTheFirstIsSlowBetweenItsMarkAndItsTake()
+        {
+            // The three-post corner (review L1 of item C4), driven step by step. A (the viewer) has set the used mark and has not yet taken the token; B (a replay) arrives; C arrives. Whatever B and C do, neither may
+            // be given the token: a token posted three times is a token that was not the viewer's alone, and no session survives it.
+            Guid account = Guid.NewGuid(), login = Guid.NewGuid();
+            string token = Hash();
+            m_store.PutSignIn(token, account, login, TokenLife);
+            string a = Hash();
+            Assert.That(await Inspect.StringSetAsync("halcyon:websigninused:" + token, a, TokenLife, When.NotExists), Is.True);
+
+            string bSession = Hash(), cSession = Hash();
+            SignInTake b = m_store.TakeSignIn(token, bSession, TokenLife);
+            SignInTake c = m_store.TakeSignIn(token, cSession, TokenLife);
+            RedisValue aTakes = await Inspect.StringGetDeleteAsync("halcyon:websignin:" + token);
+
+            Assert.That(b.Outcome, Is.EqualTo(SignInTakeOutcome.Replayed), "B is a second post");
+            Assert.That(c.Outcome, Is.Not.EqualTo(SignInTakeOutcome.Taken), "C is a third post: the token is no longer anyone's");
+            Assert.That(aTakes.IsNull, Is.True, "and A, when it goes on, finds nothing to take, so it makes no session either");
+            Assert.That(m_store.FindSession(cSession), Is.Null);
+        }
+
+        [Test]
+        public void ThreePostsAtOnceNeverLeaveAnySessionBehind()
+        {
+            for (int round = 0; round < 60; round++)
+            {
+                Guid account = Guid.NewGuid(), login = Guid.NewGuid();
+                string token = Hash();
+                Store.PutSignIn(token, account, login, TokenLife);
+
+                Task<(SignInTakeOutcome Outcome, string SessionHash, bool Opened)>[] posts =
+                {
+                    Task.Run(() => Exchange(token, account, login)),
+                    Task.Run(() => Exchange(token, account, login)),
+                    Task.Run(() => Exchange(token, account, login)),
+                };
+                Task.WaitAll(posts);
+
+                foreach (Task<(SignInTakeOutcome Outcome, string SessionHash, bool Opened)> post in posts)
+                    Assert.That(Store.FindSession(post.Result.SessionHash), Is.Null, "three posts of one token: no session survives (round " + round + ")");
+            }
+        }
+
+        [Test]
+        public void ASessionOpenedWhileTheAccountsSessionsAreEndedIsEitherEndedOrStillEndableLater()
+        {
+            // The index is read, its sessions deleted and (before review L2 of item C4) its key deleted: a session opened between the read and the key delete lost its index entry and could not be ended by account.
+            for (int round = 0; round < 60; round++)
+            {
+                Guid account = Guid.NewGuid(), login = Guid.NewGuid();
+                string first = Hash(), firstSession = Hash();
+                m_store.PutSignIn(first, account, login, TokenLife);
+                Assert.That(Exchange(first, account, login).Opened, Is.True);
+
+                string second = Hash();
+                m_store.PutSignIn(second, account, login, TokenLife);
+                Task<(SignInTakeOutcome Outcome, string SessionHash, bool Opened)> opening = Task.Run(() => Exchange(second, account, login));
+                Task<int> ending = Task.Run(() => m_store.EndAccount(account));
+                Task.WaitAll(opening, ending);
+
+                m_store.EndAccount(account);
+                Assert.That(m_store.FindSession(opening.Result.SessionHash), Is.Null, "a session that survived the first ending is found in the index by the second (round " + round + ")");
+            }
+        }
+
+        [Test]
+        public async Task StartingWithTheSwitchOffRaisesTheGenerationByOneKeyAndTouchesNothingElse()
+        {
+            // Review L3 of item C4, as the coordinator decided it: no scan. A user server that starts with the browser session off does one INCR of the one key; a session made before is of an earlier generation.
+            Guid account = Guid.NewGuid(), login = Guid.NewGuid();
+            string token = Hash();
+            m_store.PutSignIn(token, account, login, TokenLife);
+            (_, string session, bool opened) = Exchange(token, account, login);
+            Assert.That(opened, Is.True);
+            Assert.That(m_store.ReadGeneration(), Is.EqualTo(0), "no key yet: generation 0");
+
+            Assert.That(RespWebSessionStore.BumpGeneration(m_shared), Is.EqualTo(1));
+            Assert.That(RespWebSessionStore.BumpGeneration(m_shared), Is.EqualTo(2), "every start with the switch off raises it again");
+
+            Assert.That(m_store.ReadGeneration(), Is.EqualTo(2));
+            Assert.That(await Inspect.StringGetAsync("halcyon:websessiongen:0"), Is.EqualTo((RedisValue)"2"));
+            Assert.That(await Inspect.KeyTimeToLiveAsync("halcyon:websessiongen:0"), Is.Null, "one small key that only grows, with no lifetime");
+            Assert.That(m_store.FindSession(session), Is.Not.Null, "the bump touches no other key: the old record lapses with its own lifetime and the service refuses it");
+            Assert.That(await Inspect.KeyExistsAsync("halcyon:websessionof:" + account.ToString("D")), Is.True);
+        }
+
+        [Test]
+        public async Task AGenerationThatIsNotANumberCannotBeReadAndIsNeverTakenForZero()
+        {
+            await Inspect.StringSetAsync("halcyon:websessiongen:0", "not a number");
+
+            Assert.Catch<Exception>(() => m_store.ReadGeneration(), "a planted value must not read as generation 0, which would bring old sessions back");
         }
 
         [Test]

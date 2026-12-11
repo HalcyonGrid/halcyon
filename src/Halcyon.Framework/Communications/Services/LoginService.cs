@@ -720,6 +720,16 @@ namespace Halcyon.Framework.Communications.Services
         /// </summary>
         private ThrottleDecision ThrottleAttempt(LoginThrottle throttle, Func<LoginSubject> subject, IPAddress address)
         {
+            return ThrottleAttempt(throttle, subject, address, null, out _);
+        }
+
+        /// <summary>
+        /// As above; with <paramref name="failClosedFor"/> (the account page's password check) a counter that cannot be read refuses the attempt instead of letting it through, because a page reached with a stolen session
+        /// is a place to guess a password, and a viewer login is not the same case (review L4 of item C4). <paramref name="unreadable"/> says that is why it was refused. The line is said at most once a minute.
+        /// </summary>
+        private ThrottleDecision ThrottleAttempt(LoginThrottle throttle, Func<LoginSubject> subject, IPAddress address, string failClosedFor, out bool unreadable)
+        {
+            unreadable = false;
             if (throttle == null)
                 return ThrottleDecision.Allow;
             try
@@ -728,10 +738,25 @@ namespace Halcyon.Framework.Communications.Services
             }
             catch (Exception e)
             {
-                m_log.WarnFormat("[LOGIN]: The login throttle cannot count ({0}); the attempt goes ahead unthrottled.", e.GetType().Name);
-                return ThrottleDecision.Allow;
+                if (failClosedFor == null)
+                {
+                    m_log.WarnFormat("[LOGIN]: The login throttle cannot count ({0}); the attempt goes ahead unthrottled.", e.GetType().Name);
+                    return ThrottleDecision.Allow;
+                }
+
+                unreadable = true;
+                long now = Environment.TickCount64;
+                long last = System.Threading.Interlocked.Read(ref m_lastFailClosedLogMs);
+                if (now - last >= 60000 || now < last)
+                {
+                    System.Threading.Interlocked.Exchange(ref m_lastFailClosedLogMs, now);
+                    m_log.WarnFormat("[LOGIN]: The login throttle cannot count ({0}); every {1} is refused until it can.", e.GetType().Name, failClosedFor);
+                }
+                return new ThrottleDecision(false, TimeSpan.Zero);
             }
         }
+
+        private long m_lastFailClosedLogMs = Environment.TickCount64 - 120000;
 
         /// <summary>Counts a failed login, and holds the answer back as long as the throttle says (the name's failures from everywhere slow it; a correct password is never held).</summary>
         private void ThrottleFailed(LoginThrottle throttle, LoginSubject subject, IPAddress address)
@@ -863,10 +888,10 @@ namespace Halcyon.Framework.Communications.Services
         {
             if (account == null)
                 throw new ArgumentNullException(nameof(account));
-            return CheckPassword(new Lazy<UserProfileData>(() => account), account.FirstName + " " + account.SurName, password, address ?? IPAddress.None, "password check");
+            return CheckPassword(new Lazy<UserProfileData>(() => account), account.FirstName + " " + account.SurName, password, address ?? IPAddress.None, "password check", page: true);
         }
 
-        private bool CheckPassword(Lazy<UserProfileData> account, string spelling, string password, IPAddress address, string what)
+        private bool CheckPassword(Lazy<UserProfileData> account, string spelling, string password, IPAddress address, string what, bool page = false)
         {
             LoginGate gate = Gate;
             IDisposable slot = gate.TryEnter(address, out GateRefusal refusal);
@@ -891,10 +916,19 @@ namespace Halcyon.Framework.Communications.Services
             bool good;
             try
             {
-                throttled = ThrottleAttempt(throttle, () => LoginSubject.For(account.Value?.ID.Guid, spelling), address);
+                bool unreadable;
+                throttled = ThrottleAttempt(throttle, () => LoginSubject.For(account.Value?.ID.Guid, spelling), address, page ? what : null, out unreadable);
                 if (!throttled.Allowed)
                 {
-                    m_log.WarnFormat("[LOGIN]: Refusing a {1} from {0}: too many attempts for that name or from that address.", address, what);
+                    if (!unreadable)
+                        m_log.WarnFormat("[LOGIN]: Refusing a {1} from {0}: too many attempts for that name or from that address.", address, what);
+                    SpendTheTimeOfACheck();
+                    return false;
+                }
+
+                // The account page only: the account's own page failures from every address (review L5 of item C4). Counted by the account and nothing else, so no address can be rotated to get past it.
+                if (page && throttle != null && PageCapReached(throttle, throttled.Subject, what))
+                {
                     SpendTheTimeOfACheck();
                     return false;
                 }
@@ -916,10 +950,47 @@ namespace Halcyon.Framework.Communications.Services
             }
 
             if (good)
+            {
                 ThrottleSucceeded(throttle, throttled.Subject, address);
+                if (page)
+                    PageThrottle(throttle, () => throttle.PageSucceededAsync(throttled.Subject));
+            }
             else
+            {
                 ThrottleFailed(throttle, throttled.Subject, address);
+                if (page)
+                    PageThrottle(throttle, () => throttle.PageFailedAsync(throttled.Subject));
+            }
             return good;
+        }
+
+        /// <summary>Whether the account's page failures are at the cap. A counter that cannot be read counts as the cap (the page fails closed), with the one line of <see cref="ThrottleAttempt(LoginThrottle, Func{LoginSubject}, IPAddress, string, out bool)"/>.</summary>
+        private bool PageCapReached(LoginThrottle throttle, LoginSubject subject, string what)
+        {
+            try
+            {
+                if (!BoundedWait.Run(throttle.PageFailuresAtCapAsync(subject), ThrottleTimeout))
+                    return false;
+                m_log.WarnFormat("[LOGIN]: Refusing a {0}: too many wrong passwords on the account page for that account.", what);
+                return true;
+            }
+            catch (Exception e)
+            {
+                m_log.WarnFormat("[LOGIN]: The login throttle cannot count ({0}); every {1} is refused until it can.", e.GetType().Name, what);
+                return true;
+            }
+        }
+
+        private void PageThrottle(LoginThrottle throttle, Func<Task> work)
+        {
+            try
+            {
+                BoundedWait.Run(work(), ThrottleTimeout);
+            }
+            catch (Exception e)
+            {
+                m_log.WarnFormat("[LOGIN]: The login throttle cannot count a password on the account page ({0}).", e.GetType().Name);
+            }
         }
 
         public Hashtable ProcessHTMLLogin(Hashtable keysvals)

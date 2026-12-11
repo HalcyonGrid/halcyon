@@ -42,6 +42,9 @@ namespace Halcyon.GridPages
         /// <summary>How much of a field the pages will forward at all (in characters): far more than any rule takes (a password is 128, a label 64), so nothing a visitor posts is carried to the account service at any size.</summary>
         private const int FieldLimit = 1000;
 
+        /// <summary>The longest a terms version is, as the page reads it back from its own form.</summary>
+        private const int VersionLimit = 128;
+
         private const string PasswordNeeded = "Type your password to confirm the change.";
         private const string NotRight = "That password is not right, or there have been too many tries. Wait a little and try again.";
 
@@ -138,8 +141,18 @@ namespace Halcyon.GridPages
                     break;
                 }
                 case TermsPath:
-                    answer = await client.AcceptTermsAsync(session, address, password, context.RequestAborted);
+                {
+                    // The version the form showed: a post that names none, or a version too long to be one, is a form out of date.
+                    string seen = Value(form, "terms_version");
+                    if (seen.Length == 0 || seen.Length > VersionLimit)
+                    {
+                        await Show(context, settings, client, session, who, up, Sentence("stale"));
+                        return;
+                    }
+
+                    answer = await client.AcceptTermsAsync(session, address, password, seen, context.RequestAborted);
                     break;
+                }
                 case InvitesPath:
                 {
                     if (!TryLifetime(Value(form, "lifetime"), out int? hours))
@@ -223,7 +236,7 @@ namespace Halcyon.GridPages
         /// <summary>No field of the changing forms is posted twice: a form that does it is not one of ours.</summary>
         private static bool SingleValued(IFormCollection form)
         {
-            foreach (string name in new[] { "password", "new_password", "new_password2", "lifetime", "label", "id" })
+            foreach (string name in new[] { "password", "new_password", "new_password2", "lifetime", "label", "id", "terms_version" })
             {
                 if (form[name].Count > 1)
                     return false;
@@ -269,6 +282,7 @@ namespace Halcyon.GridPages
                 case "still_usable": return "That code is still usable, so it cannot be cleared. Revoke it first.";
                 case "ended": return "That code has already ended.";
                 case "no_terms": return "There are no terms to accept right now.";
+                case "stale": return "The terms changed while this page was open. Read the version below, and accept it if you agree.";
                 default: return "That could not be done right now. Please try again in a moment.";
             }
         }
@@ -348,7 +362,8 @@ namespace Halcyon.GridPages
 
             if (!terms.AcceptedCurrent)
             {
-                html.Append("<form method=\"post\" action=\"").Append(up).Append("account/terms\">\n").Append(AntiForgery(who)).Append(PasswordField())
+                html.Append("<form method=\"post\" action=\"").Append(up).Append("account/terms\">\n").Append(AntiForgery(who))
+                    .Append("<input type=\"hidden\" name=\"terms_version\" value=\"").Append(PageLayout.Encode(terms.Version)).Append("\">\n").Append(PasswordField())
                     .Append("<p><button type=\"submit\">Accept the terms</button></p>\n</form>\n");
             }
         }

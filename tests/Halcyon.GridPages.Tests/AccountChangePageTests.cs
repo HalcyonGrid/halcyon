@@ -38,7 +38,7 @@ namespace Halcyon.GridPages.Tests
         private static readonly Form[] Forms =
         {
             new Form("password", "/account/password", "account/password", () => new Dictionary<string, string> { ["password"] = FakeAccountService.RightPassword, ["new_password"] = NewPassword, ["new_password2"] = NewPassword }),
-            new Form("terms", "/account/terms", "account/terms", () => new Dictionary<string, string> { ["password"] = FakeAccountService.RightPassword }),
+            new Form("terms", "/account/terms", "account/terms", () => new Dictionary<string, string> { ["password"] = FakeAccountService.RightPassword, ["terms_version"] = "2026-12-09" }),
             new Form("make", "/account/invites", "account/invites", () => new Dictionary<string, string> { ["password"] = FakeAccountService.RightPassword, ["lifetime"] = "168", ["label"] = "a friend" }),
             new Form("revoke", "/account/invites/revoke", "account/invites", () => new Dictionary<string, string> { ["password"] = FakeAccountService.RightPassword, ["id"] = "11111111-1111-1111-1111-111111111111" }),
             new Form("clear", "/account/invites/clear", "account/invites", () => new Dictionary<string, string> { ["password"] = FakeAccountService.RightPassword, ["id"] = "22222222-2222-2222-2222-222222222222" }),
@@ -318,6 +318,49 @@ namespace Halcyon.GridPages.Tests
             Assert.That(body.GetProperty("action").GetString(), Is.EqualTo("accept"));
             Assert.That(body.GetProperty("session").GetString(), Is.EqualTo(m_session));
             Assert.That(body.TryGetProperty("user_id", out _), Is.False);
+            Assert.That(body.GetProperty("version").GetString(), Is.EqualTo("2026-12-09"), "the account service is told which version the resident saw");
+        }
+
+        [Test]
+        public async Task TheTermsFormCarriesTheVersionItShowsAndNothingAcceptsAnotherOne()
+        {
+            Start();
+
+            string page = await (await Get("/account", Cookie)).Content.ReadAsStringAsync();
+            Assert.That(page, Does.Match("<input type=\"hidden\" name=\"terms_version\" value=\"2026-12-09\">"));
+
+            // The operator raised the version while the form was open: the service says stale, the page says so, nothing is accepted, and the page shows the new version.
+            Form form = Forms[1];
+            m_service.TermsVersion = "2027-01-01";
+            using (HttpResponseMessage answer = await Post(form.Path, Fields(form), Cookie))
+            {
+                string html = await answer.Content.ReadAsStringAsync();
+                Assert.That((int)answer.StatusCode, Is.EqualTo(200));
+                Assert.That(html.ToLowerInvariant(), Does.Contain("terms changed"));
+                Assert.That(html, Does.Contain("2027-01-01"));
+                Assert.That(html, Does.Not.Contain("stale"));
+            }
+            Assert.That(m_service.Changes, Is.Empty);
+        }
+
+        [TestCase("long")]
+        [TestCase("none")]
+        public async Task ATermsPostWithNoVersionOrALongOneIsStaleAndAsksNobody(string how)
+        {
+            Start();
+            Form form = Forms[1];
+            List<KeyValuePair<string, string>> fields = Fields(form, good =>
+            {
+                if (how == "none")
+                    good.Remove("terms_version");
+                else
+                    good["terms_version"] = new string('9', 300);
+            });
+
+            using (HttpResponseMessage answer = await Post(form.Path, fields, Cookie))
+                Assert.That((await answer.Content.ReadAsStringAsync()).ToLowerInvariant(), Does.Contain("terms changed"));
+
+            Assert.That(m_service.ChangeTries, Is.Empty, "a post that does not say which version it saw is not sent on");
         }
 
         [Test]

@@ -24,6 +24,12 @@ namespace Halcyon.Grid.UserServer.Modules
         private readonly Dictionary<string, (WebSessionRecord Record, long EndMs)> m_sessions = new Dictionary<string, (WebSessionRecord, long)>(StringComparer.Ordinal);
         private long m_nextSweepMs;
 
+        /// <summary>A process's memory starts empty at every start, so there is only one generation.</summary>
+        public long ReadGeneration()
+        {
+            return 0;
+        }
+
         public MemoryWebSessionStore(TimeProvider time = null)
         {
             m_time = time ?? TimeProvider.System;

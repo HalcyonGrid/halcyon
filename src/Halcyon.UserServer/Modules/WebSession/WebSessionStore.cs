@@ -3,6 +3,10 @@ using System.Collections.Generic;
 using System.Security.Cryptography;
 using System.Text;
 using System.Text.Json;
+using Halcyon.Data;
+using Halcyon.Framework;
+using Halcyon.Framework.Communications;
+using Halcyon.Security;
 
 namespace Halcyon.Grid.UserServer.Modules
 {
@@ -31,6 +35,25 @@ namespace Halcyon.Grid.UserServer.Modules
         public static string Hash(string value)
         {
             return Convert.ToHexString(SHA256.HashData(Encoding.UTF8.GetBytes(value))).ToLowerInvariant();
+        }
+
+        /// <summary>
+        /// A short fingerprint of the account's password as stored: the first 16 hex digits of the SHA-256 of the three columns a password change always rewrites (<c>passwordHash</c>, <c>passwordSalt</c> and
+        /// <c>passwordMarker</c>; the toolkit writes the first two, <c>ResetUserPassword</c>, the admin API and the account page all three, and a block or a delete rewrites them too). The Argon2id text is left out on
+        /// purpose: the login improves it (a new cost) without any change of password, and a session must survive that. A session record keeps this and not the hash, and the check compares it with the stored row (review M2 of item C4).
+        /// </summary>
+        public static string AccountFingerprint(UserProfileData profile)
+        {
+            if (profile == null)
+                throw new ArgumentNullException(nameof(profile));
+            string text = (profile.PasswordHash ?? String.Empty) + "\0" + (profile.PasswordSalt ?? String.Empty) + "\0" + (profile.PasswordMarker ?? String.Empty);
+            return Hash(text).Substring(0, 16);
+        }
+
+        /// <summary>Whether the account cannot log in: blocked by either marker, or soft-deleted. A session is never made for it and one it had is over.</summary>
+        public static bool IsBlockedOrDeleted(UserProfileData profile)
+        {
+            return PasswordVerifier.IsBlocked(profile) || AccountRules.IsDeletedEmail(profile.ID.Guid, profile.Email);
         }
 
         /// <summary>Whether a text has the shape of a value this service makes. A text that has not is never looked up.</summary>
@@ -93,16 +116,18 @@ namespace Halcyon.Grid.UserServer.Modules
     }
 
     /// <summary>
-    /// What a store keeps of a browser session: the account, the login session it was signed in from, the anti-forgery value the pages put in their forms, and when it was made (Unix seconds). Nothing of the session's own value.
+    /// What a store keeps of a browser session: the account, the login session it was signed in from, the anti-forgery value the pages put in their forms, when it was made (Unix seconds), a fingerprint of the account's password at that time and the generation the sessions were at (see <see cref="IWebSessionStore.ReadGeneration"/>). Nothing of the session's own value.
     /// </summary>
     public sealed class WebSessionRecord
     {
-        public WebSessionRecord(Guid account, Guid loginSession, string antiForgery, long created)
+        public WebSessionRecord(Guid account, Guid loginSession, string antiForgery, long created, string fingerprint, long generation = 0)
         {
+            Generation = generation;
             Account = account;
             LoginSession = loginSession;
             AntiForgery = antiForgery ?? throw new ArgumentNullException(nameof(antiForgery));
             Created = created;
+            Fingerprint = fingerprint ?? throw new ArgumentNullException(nameof(fingerprint));
         }
 
         public Guid Account { get; }
@@ -113,9 +138,15 @@ namespace Halcyon.Grid.UserServer.Modules
 
         public long Created { get; }
 
+        /// <summary>What the account's password was when the session was made (<see cref="WebSessionRules.AccountFingerprint"/>): the session is over when the stored row no longer gives this.</summary>
+        public string Fingerprint { get; }
+
+        /// <summary>The generation of the sessions the store was at when this one was made (<see cref="IWebSessionStore.ReadGeneration"/>): a session of an earlier generation is no session.</summary>
+        public long Generation { get; }
+
         internal string ToJson()
         {
-            return JsonSerializer.Serialize(new { a = Account.ToString("D"), l = LoginSession.ToString("D"), f = AntiForgery, c = Created });
+            return JsonSerializer.Serialize(new { a = Account.ToString("D"), l = LoginSession.ToString("D"), f = AntiForgery, c = Created, p = Fingerprint, g = Generation });
         }
 
         /// <summary>The record in a text, or null when the text is not one this service wrote. Never throws and never quotes the text.</summary>
@@ -129,9 +160,11 @@ namespace Halcyon.Grid.UserServer.Modules
                     || !Guid.TryParseExact(root.GetProperty("a").GetString(), "D", out Guid account)
                     || !Guid.TryParseExact(root.GetProperty("l").GetString(), "D", out Guid login)
                     || root.GetProperty("f").GetString() is not string forgery
-                    || !root.GetProperty("c").TryGetInt64(out long created))
+                    || !root.GetProperty("c").TryGetInt64(out long created)
+                    || root.GetProperty("p").GetString() is not string fingerprint
+                    || !root.GetProperty("g").TryGetInt64(out long generation))
                     return null;
-                return new WebSessionRecord(account, login, forgery, created);
+                return new WebSessionRecord(account, login, forgery, created, fingerprint, generation);
             }
             catch (Exception e) when (e is JsonException || e is KeyNotFoundException || e is InvalidOperationException || e is FormatException || e is ArgumentException)
             {
@@ -174,5 +207,8 @@ namespace Halcyon.Grid.UserServer.Modules
 
         /// <summary>Ends every session of the account and says how many ended.</summary>
         int EndAccount(Guid account);
+
+        /// <summary>The generation the sessions are made under (0 until a user server that starts with the browser session off has raised it); a shared store throws <see cref="Halcyon.SharedStore.SharedStoreUnavailableException"/> when it cannot be read.</summary>
+        long ReadGeneration();
     }
 }

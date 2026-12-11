@@ -59,6 +59,11 @@ namespace Halcyon.UserServer.Tests
             return Profiles.TryGetValue(uuid, out UserProfileData profile) ? profile : null;
         }
 
+        public override UserProfileData GetUserProfileFromStorage(UUID uuid)
+        {
+            return GetUserProfile(uuid, true);
+        }
+
         public override UserAgentData ReadAgentSession(UUID agent)
         {
             return Agents.TryGetValue(agent, out UserAgentData data) ? data : null;

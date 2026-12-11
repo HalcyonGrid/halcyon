@@ -46,7 +46,7 @@ namespace Halcyon.GridPages
         /// <summary>The words a change may be answered with; any other word, <c>error</c> and <c>bad_request</c> included, is no answer.</summary>
         public static readonly string[] ChangeOutcomes =
         {
-            "ok", "no_session", "bad_password", "busy", "bad_new_password", "limit", "too_new", "disabled", "bad_lifetime", "bad_label", "not_found", "still_usable", "ended", "no_terms",
+            "ok", "no_session", "bad_password", "busy", "bad_new_password", "limit", "too_new", "disabled", "bad_lifetime", "bad_label", "not_found", "still_usable", "ended", "no_terms", "stale",
         };
 
         private static readonly string[] InviteStateWords = { "live", "partly_used", "used_up", "expired", "revoked" };
@@ -87,10 +87,10 @@ namespace Halcyon.GridPages
             return InviteListAnswer.Unavailable;
         }
 
-        /// <summary>Accepts the terms in force (<c>account/terms</c>, <c>accept</c>).</summary>
-        public Task<ChangeAnswer> AcceptTermsAsync(string session, string address, string password, CancellationToken cancel)
+        /// <summary>Accepts the terms in force (<c>account/terms</c>, <c>accept</c>): <paramref name="version"/> is the version the page showed, and the service answers <c>stale</c> when another one is in force now.</summary>
+        public Task<ChangeAnswer> AcceptTermsAsync(string session, string address, string password, string version, CancellationToken cancel)
         {
-            return ChangeAsync(TermsPath, new Dictionary<string, object> { ["action"] = "accept" }, session, address, password, cancel);
+            return ChangeAsync(TermsPath, new Dictionary<string, object> { ["action"] = "accept", ["version"] = version }, session, address, password, cancel);
         }
 
         /// <summary>Makes a code (<c>account/invites</c>, <c>make</c>): the lifetime in whole hours, or none for a code with no end; the label as the resident typed it.</summary>

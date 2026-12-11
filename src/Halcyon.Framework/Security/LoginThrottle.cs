@@ -165,6 +165,15 @@ namespace Halcyon.Security
             return value;
         }
 
+        /// <summary>
+        /// The wrong passwords the account page takes for one account in the window, from every address together: twice <see cref="PerNameAndAddress"/> (40 by default). The pair and address limits count by an address the
+        /// caller claims, so one who rotates it is never stopped by them (review L5 of item C4); this one is by the account alone. Only the page counts here, never a viewer login.
+        /// </summary>
+        public int PageFailuresPerAccount
+        {
+            get { return PerNameAndAddress * 2; }
+        }
+
         /// <summary>Failures against a name, from anywhere, before the answer to a failed login is delayed.</summary>
         public int DelayAfterNameFailures { get; init; } = 5;
 
@@ -297,6 +306,31 @@ namespace Halcyon.Security
             await m_counters.IncrementAsync(AddressKey(address), Limits.Window);
             (long Count, TimeSpan RetryAfter) failures = await m_counters.IncrementAsync(NameKey(subject), Limits.Window);
             return Limits.DelayFor(failures.Count);
+        }
+
+        // ---- the account page's password asked again: a cap per account, whatever the address (review L5 of item C4) ----
+
+        /// <summary>Whether the account's failures on the account page (<see cref="PageFailedAsync"/>) have reached <see cref="ThrottleLimits.PageFailuresPerAccount"/> in the window, from any addresses.</summary>
+        public async Task<bool> PageFailuresAtCapAsync(LoginSubject subject)
+        {
+            return await m_counters.GetAsync(PageKey(subject)) >= Limits.PageFailuresPerAccount;
+        }
+
+        /// <summary>Counts a wrong password on the account page against the account alone. A viewer login never counts here, so a stranger's guesses at the login cannot shut the resident out of the page.</summary>
+        public Task PageFailedAsync(LoginSubject subject)
+        {
+            return m_counters.IncrementAsync(PageKey(subject), Limits.Window);
+        }
+
+        /// <summary>The right password was given on the account page: forget the account's page failures.</summary>
+        public Task PageSucceededAsync(LoginSubject subject)
+        {
+            return m_counters.ResetAsync(PageKey(subject));
+        }
+
+        internal string PageKey(LoginSubject subject)
+        {
+            return m_purpose + ":page:" + SubjectHash(subject);
         }
 
         /// <summary>The account logged in from <paramref name="address"/>: forget that pair's count (not the address's failures, and not the name's, which others made).</summary>

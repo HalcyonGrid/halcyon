@@ -14,7 +14,7 @@ namespace Halcyon.GridPages
     /// The viewer's browser session, from the pages' side (ADR 0051 decisions 10 and 11, brief 123 item C4 stage 2). Three paths, each a <see cref="Halcyon.ServiceHost.TokenExemptionMode.Session"/> route of the host:
     /// <list type="bullet">
     /// <item><c>POST /session</c>: what the viewer posts after a login. The body is the <c>openid_token</c> as the login answer gave it (<c>token=</c> and 43 characters), with the form content type, from the viewer's
-    /// own HTTP stack: no <c>Origin</c>, no cookie, no form token. The pages take the token to the account service, which reads and deletes it in one step, and answer with <b>exactly one</b>
+    /// own HTTP stack: no <c>Origin</c> and no <c>Sec-Fetch-*</c> header (a post that has either is a browser's and is refused, <see cref="FromABrowser"/>), no form token. The pages take the token to the account service, which reads and deletes it in one step, and answer with <b>exactly one</b>
     /// <c>Set-Cookie</c> (<see cref="SessionCookie.Header"/>). A token that cannot be used is a <c>400</c> with no cookie and no body; an account service that cannot be asked is a <c>503</c> the same way. A browser that opens the address
     /// is told to use the viewer.</item>
     /// <item><c>GET /account</c>: the first page. With a session the resident's name and the way to sign out of this browser; with none, whatever the reason (no cookie, a cookie of the wrong shape, one the account service does
@@ -51,7 +51,7 @@ namespace Halcyon.GridPages
 
                 if (HttpMethods.IsPost(context.Request.Method))
                 {
-                    await Exchange(context, client, secure);
+                    await Exchange(context, settings, client, secure);
                     return;
                 }
 
@@ -121,8 +121,16 @@ namespace Halcyon.GridPages
             return answer;
         }
 
-        private static async Task Exchange(HttpContext context, AccountServiceClient client, bool secure)
+        private static async Task Exchange(HttpContext context, GridPagesSettings settings, AccountServiceClient client, bool secure)
         {
+            // The viewer's own post carries none of these; a browser's always carries Origin and, in any current one, Sec-Fetch-*. A page of another site that posts a token it holds would sign the visitor in as its
+            // owner (review M1 of item C4), so such a post is refused before the body is read and costs the account service nothing. Cookie and Referer are not asked: the viewer's HTTP library may send either.
+            if (FromABrowser(context))
+            {
+                await Empty(context, StatusCodes.Status400BadRequest);
+                return;
+            }
+
             string token = await TokenOf(context);
             if (token == null || !client.Configured)
             {
@@ -130,7 +138,7 @@ namespace Halcyon.GridPages
                 return;
             }
 
-            SessionExchangeAnswer answer = await client.ExchangeSessionAsync(token, context.RequestAborted);
+            SessionExchangeAnswer answer = await client.ExchangeSessionAsync(token, PageSecurity.Address(context, settings), context.RequestAborted);
             switch (answer.Outcome)
             {
                 case "ok":
@@ -147,6 +155,20 @@ namespace Halcyon.GridPages
                     await Empty(context, StatusCodes.Status503ServiceUnavailable);
                     return;
             }
+        }
+
+        /// <summary>Whether the request carries <c>Origin</c> or any <c>Sec-Fetch-*</c> header: the marks of a browser, which the viewer's token post never has.</summary>
+        internal static bool FromABrowser(HttpContext context)
+        {
+            IHeaderDictionary headers = context.Request.Headers;
+            if (headers.ContainsKey("Origin"))
+                return true;
+            foreach (string name in headers.Keys)
+            {
+                if (name.StartsWith("Sec-Fetch-", StringComparison.OrdinalIgnoreCase))
+                    return true;
+            }
+            return false;
         }
 
         /// <summary>The 43 characters after <c>token=</c>, when the body is exactly that and nothing else; otherwise null.</summary>

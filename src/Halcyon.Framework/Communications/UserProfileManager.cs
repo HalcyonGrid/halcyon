@@ -1360,7 +1360,7 @@ namespace Halcyon.Framework.Communications
         /// lives for minutes even when forced): for a decision that must see a change at once, such as the god level the admin
         /// API's login copies into a token. Null when there is no such account.
         /// </summary>
-        public UserProfileData GetUserProfileFromStorage(UUID uuid)
+        public virtual UserProfileData GetUserProfileFromStorage(UUID uuid)
         {
             return uuid == UUID.Zero ? null : m_storage.GetUserProfileData(uuid);
         }

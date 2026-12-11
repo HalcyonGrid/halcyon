@@ -210,12 +210,12 @@ namespace Halcyon.GridPages
         /// Takes a sign-in token to the account service (<c>session/exchange</c>, ADR 0051 decision 10.3): <paramref name="token"/> is the 43 characters after <c>token=</c>. The token and the session that comes back are never
         /// logged, and a <c>POST</c> that made a session is never retried (a second use of a token ends the session the first made).
         /// </summary>
-        public async Task<SessionExchangeAnswer> ExchangeSessionAsync(string token, CancellationToken cancel)
+        public async Task<SessionExchangeAnswer> ExchangeSessionAsync(string token, string address, CancellationToken cancel)
         {
             if (!Configured)
                 return SessionExchangeAnswer.Unavailable;
 
-            (byte[] body, string failure) = await CallAsync(ExchangePath, JsonSerializer.Serialize(new Dictionary<string, string> { ["token"] = token ?? String.Empty }), cancel).ConfigureAwait(false);
+            (byte[] body, string failure) = await CallAsync(ExchangePath, JsonSerializer.Serialize(new Dictionary<string, string> { ["token"] = token ?? String.Empty, ["address"] = address ?? String.Empty }), cancel).ConfigureAwait(false);
             if (body != null)
             {
                 if (TryParseExchange(body, out SessionExchangeAnswer answer))

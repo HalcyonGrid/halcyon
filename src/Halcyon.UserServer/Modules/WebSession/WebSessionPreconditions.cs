@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using System.Net;
 using System.Reflection;
 using Halcyon.Data.SimpleDB;
 using log4net;
@@ -96,7 +97,16 @@ namespace Halcyon.Grid.UserServer.Modules
         /// </summary>
         public string Problem()
         {
-            string problem = Find();
+            return Problem(out _);
+        }
+
+        /// <summary>
+        /// As <see cref="Problem()"/>, and says whether the problem is that a region <b>was found</b> on the pages' host name or under it (and not that the regions could not be read, or another condition is not met):
+        /// a session checked while that holds is ended, not only hidden (review L3 of item C4).
+        /// </summary>
+        public string Problem(out bool regionOnPagesHost)
+        {
+            string problem = Find(out regionOnPagesHost);
             lock (m_lock)
             {
                 if (problem == null)
@@ -113,8 +123,9 @@ namespace Halcyon.Grid.UserServer.Modules
             return problem;
         }
 
-        private string Find()
+        private string Find(out bool regionOnPagesHost)
         {
+            regionOnPagesHost = false;
             if (!m_accountService)
                 return "[AccountService] token is not set, so the grid pages cannot call the account service.";
             if (m_pages == null)
@@ -127,14 +138,35 @@ namespace Halcyon.Grid.UserServer.Modules
             IReadOnlyList<string> hosts = RegionHosts(out bool failed);
             if (failed)
                 return "the regions' host names could not be read from the regions table, so it is not known that no region shares the pages' name; the sign-in is held back until it can be read.";
-            string pages = m_pages.Host.ToLowerInvariant();
+            string pages = NormalHost(m_pages.Host, out bool pagesIsAddress);
             foreach (string host in hosts)
             {
-                string h = (host ?? String.Empty).Trim().TrimEnd('.').ToLowerInvariant();
-                if (h.Length > 0 && (h == pages || h.EndsWith("." + pages, StringComparison.Ordinal)))
+                string h = NormalHost(host, out _);
+                if (h.Length > 0 && (h == pages || (!pagesIsAddress && h.EndsWith("." + pages, StringComparison.Ordinal))))
+                {
+                    regionOnPagesHost = true;
                     return "a region is registered on the pages' host name or under it, so the region's content would be in the pages' origin. Give the regions an address on another host ([Network] public_url of the region), or the pages another [GridPages] public_url.";
+                }
             }
             return null;
+        }
+
+        /// <summary>
+        /// A host in one form: an IP address as the address itself (no brackets, an IPv6 address in its shortest form, an IPv4-mapped one as IPv4); a name in lower case with no trailing dot. The pages' host (<c>[::1]</c>
+        /// in a <see cref="Uri"/>) and a region's <c>serverIP</c> (<c>::1</c>) are then the same host, and so are <c>example.org.</c> and <c>example.org</c> (review N3 of item C4).
+        /// </summary>
+        internal static string NormalHost(string host, out bool isAddress)
+        {
+            string text = (host ?? String.Empty).Trim();
+            if (text.StartsWith("[", StringComparison.Ordinal) && text.EndsWith("]", StringComparison.Ordinal))
+                text = text.Substring(1, text.Length - 2);
+            if (IPAddress.TryParse(text, out IPAddress address))
+            {
+                isAddress = true;
+                return (address.IsIPv4MappedToIPv6 ? address.MapToIPv4() : address).ToString().ToLowerInvariant();
+            }
+            isAddress = false;
+            return text.TrimEnd('.').ToLowerInvariant();
         }
 
         private IReadOnlyList<string> RegionHosts(out bool failed)

@@ -87,8 +87,8 @@ namespace Halcyon.UserServer.Tests
 
         private Answer List(UUID user, string named = null) => Call(new { action = "list", session = m_rig.SessionOf(user), user_id = named ?? user.ToString() });
 
-        private Answer Accept(UUID user, string password = ResidentRig.RightPassword, string named = null)
-            => Call(new { action = "accept", session = m_rig.SessionOf(user), password, address = "203.0.113.9", user_id = named ?? user.ToString() });
+        private Answer Accept(UUID user, string password = ResidentRig.RightPassword, string named = null, string version = "current")
+            => Call(new { action = "accept", session = m_rig.SessionOf(user), password, address = "203.0.113.9", user_id = named ?? user.ToString(), version = version == "current" ? m_version : version });
 
         // The account page's calls
 
@@ -196,13 +196,38 @@ namespace Halcyon.UserServer.Tests
         }
 
         [Test]
+        public void AcceptingNamesTheVersionTheResidentSawAndAnotherOneIsStaleAndRecordsNothingAndSpendsNoPasswordTry()
+        {
+            string shown = m_version;
+            m_version = "2027-01-01";   // the operator raised the version while the page was open
+
+            Answer answer = Accept(m_alice, version: shown);
+
+            Assert.That((answer.Status, answer.Outcome), Is.EqualTo((200, "stale")));
+            Assert.That(m_store.Recorded, Is.Empty, "the resident did not see the version in force, so did not accept it");
+            Assert.That(m_rig.PasswordChecks, Is.Empty, "a stale form asks for no password check");
+            Assert.That(Accept(m_alice, version: m_version).Outcome, Is.EqualTo("ok"), "the version in force is accepted when it is the one named");
+        }
+
+        [Test]
+        public void AnAcceptThatNamesNoVersionOrOneThatIsNotAStringIs400()
+        {
+            Answer none = Call(new { action = "accept", session = m_rig.SessionOf(m_alice), password = ResidentRig.RightPassword, address = "203.0.113.9" });
+            Answer number = Call("{\"action\":\"accept\",\"session\":\"{ALICE}\",\"password\":\"" + ResidentRig.RightPassword + "\",\"address\":\"203.0.113.9\",\"version\":5}");
+
+            Assert.That((none.Status, none.Outcome), Is.EqualTo((400, "bad_request")));
+            Assert.That((number.Status, number.Outcome), Is.EqualTo((400, "bad_request")));
+            Assert.That(m_store.Recorded, Is.Empty);
+        }
+
+        [Test]
         public void WithNoVersionThereIsNothingToAccept()
         {
             m_version = null;
             m_terms = new AccountTerms(m_store, Array.Empty<string>(), () => m_version, null, null);
             m_service = new AccountTermsService(m_rig.Caller, m_terms);
 
-            Answer answer = Accept(m_alice);
+            Answer answer = Accept(m_alice, version: "2026-12-09");
 
             Assert.That((answer.Status, answer.Outcome), Is.EqualTo((200, "no_terms")));
             Assert.That(m_store.Recorded, Is.Empty);

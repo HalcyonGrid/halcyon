@@ -521,13 +521,13 @@ namespace Halcyon.Grid.UserServer
 
             // The terms (ADR 0051 decision 8): the version is a row of the same table, [Terms] version is what there is while no row exists, and with [Terms] require not empty and no version there is no start.
             StartTerms();
-            StartWebSession();
 
             // The throttles of sign-up (ADR 0051 decision 7) are counted in the grid's shared store when it has one, so that every copy of the user server counts together; with none they are counted in this process,
-            // which is right for the one copy such a grid runs.
+            // which is right for the one copy such a grid runs. The browser session counts its refused exchanges there too (review L6 of item C4).
             Halcyon.Security.IThrottleCounters signUpCounters = m_sharedStore != null
                 ? new Halcyon.AdminApi.Auth.TokenStoreThrottleCounters(new Halcyon.AdminApi.Tokens.RespTokenStore(m_sharedStore))
                 : new Halcyon.Security.MemoryThrottleCounters();
+            StartWebSession(signUpCounters);
             m_signUpInvites = new Halcyon.Data.MySQL.SignUpInviteStore(Cfg.DatabaseConnect);
             m_signUpApplications = new Halcyon.Data.MySQL.SignUpApplicationStore(Cfg.DatabaseConnect);
             m_signUp = new SignUpService(m_userDataBaseService, m_signUpModes, m_signUpSettings, signUpCounters, Halcyon.Security.LoginGate.Shared, m_signUpInvites, m_signUpApplications, m_terms);
@@ -580,18 +580,19 @@ namespace Halcyon.Grid.UserServer
         /// Builds the browser session (ADR 0051 decision 10) when <c>[WebSession] enabled</c> is set: its store (the shared store, or this process's memory when there is none), the conditions for a login to carry a sign-in token,
         /// and the service, which the login asks for the token and the code that ends an agent's session asks to end the browsers. Off, nothing is built and nothing changes.
         /// </summary>
-        private void StartWebSession()
+        private void StartWebSession(Halcyon.Security.IThrottleCounters counters)
         {
             if (!m_webSessionSettings.Enabled)
             {
                 m_log.Info("[STARTUP]: Browser session: off ([WebSession] enabled is not set)");
+                EndBrowserSessionsLeftInTheSharedStore();
                 return;
             }
 
             IWebSessionStore store = m_sharedStore != null ? (IWebSessionStore)new RespWebSessionStore(m_sharedStore) : new MemoryWebSessionStore();
             WebSessionPreconditions conditions = new WebSessionPreconditions(m_webSessionSettings, m_accountServiceSettings.Enabled,
                 Halcyon.Framework.Communications.Services.GridPagesUrls.PublicUrl(m_configuration), WebProfileSetting(), new MySqlRegionHostSource(Cfg.DatabaseConnect), TimeProvider.System);
-            m_webSession = new WebSessionService(m_webSessionSettings, store, m_userDataBaseService, conditions);
+            m_webSession = new WebSessionService(m_webSessionSettings, store, m_userDataBaseService, conditions, TimeProvider.System, counters);
             m_loginService.WebSignIn = m_webSession;
             Halcyon.Security.WebSessionEnding.Current = m_webSession;
             m_log.InfoFormat(m_sharedStore != null
@@ -599,8 +600,32 @@ namespace Halcyon.Grid.UserServer
                 : "[STARTUP]: Browser session: on; sign-in tokens live {0} s and sessions {1} h, kept in this process (no [SharedStore] is set; one copy of the user server only)",
                 m_webSessionSettings.SignInTokenSeconds, m_webSessionSettings.MaxHours, m_sharedStore?.Server);
 
+            // The generation is read once now (and kept): a store that cannot be asked is said at start-up, and no session is made or served until a later call can read it.
+            m_webSession.LoadGeneration();
+
             // The conditions are checked once now so that an operator sees what is missing at start-up, not at the first login.
             conditions.Problem();
+        }
+
+        /// <summary>
+        /// With the browser session off and a shared store, raises the sessions' generation by one (a single <c>INCR</c> of <c>halcyon:websessiongen:0</c>, no scan): every session made before is of an earlier generation,
+        /// so a switch turned off and on again does not bring back the sessions that were good before (review L3 of item C4). It says only that it did so, and a store that cannot be reached is one warning that names no key.
+        /// </summary>
+        private void EndBrowserSessionsLeftInTheSharedStore()
+        {
+            Halcyon.SharedStore.SharedStoreConnection store = m_sharedStore;
+            if (store == null)
+                return;
+
+            try
+            {
+                RespWebSessionStore.BumpGeneration(store);
+                m_log.Info("[STARTUP]: Browser session: off, so the generation of the browser sessions in the shared store was raised: no session made before this start is good again if it is switched on.");
+            }
+            catch (Exception e) when (!(e is OutOfMemoryException))
+            {
+                m_log.WarnFormat("[STARTUP]: Browser session: off, but the generation of the browser sessions in the shared store could not be raised ({0}); a session made before may be good again if it is switched on within its hours (at most max_hours). Start this copy again once the store can be reached, or switch the session on only after those hours.", e.GetType().Name);
+            }
         }
 
         /// <summary>The web profile address the grid sends viewers to, as a setting's name, or null when there is none: a viewer would send the sign-in cookie to it with certificate checking off (ADR 0051 decision 10.8).</summary>

@@ -172,6 +172,12 @@ namespace Halcyon.SharedStore
         /// </summary>
         public static readonly SharedKeyNamespace WebSessionOf = new SharedKeyNamespace("websessionof", SharedKeyRule.Hex);
 
+        /// <summary>
+        /// The browser sessions' generation: the one key <c>halcyon:websessiongen:0</c>, a number a user server that starts with the browser session off raises by one, so that every session made before is no longer one
+        /// when the switch comes on again (review L3 of item C4). It has no lifetime: it is one small key that only ever grows.
+        /// </summary>
+        public static readonly SharedKeyNamespace WebSessionGeneration = new SharedKeyNamespace("websessiongen", SharedKeyRule.Hex);
+
         /// <summary>The largest value of a sign-in token's record or its used mark: two ids and a hash.</summary>
         public const int WebSignInMaxValueBytes = 256;
 
@@ -181,7 +187,7 @@ namespace Halcyon.SharedStore
         /// <summary>The start-up probe's own keys.</summary>
         public static readonly SharedKeyNamespace Probe = new SharedKeyNamespace("probe", SharedKeyRule.Hex);
 
-        private static readonly SharedKeyNamespace[] s_all = { Token, TokenId, Tokens, NotBefore, Throttle, Registration, ImRate, MessageServer, MessageServerIndex, AdminIdempotency, Held, WebSignIn, WebSignInUsed, WebSession, WebSessionOf, Probe };
+        private static readonly SharedKeyNamespace[] s_all = { Token, TokenId, Tokens, NotBefore, Throttle, Registration, ImRate, MessageServer, MessageServerIndex, AdminIdempotency, Held, WebSignIn, WebSignInUsed, WebSession, WebSessionOf, WebSessionGeneration, Probe };
 
         /// <summary>Every namespace.</summary>
         public static IReadOnlyList<SharedKeyNamespace> All

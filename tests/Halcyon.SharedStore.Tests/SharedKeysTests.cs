@@ -34,7 +34,18 @@ namespace Halcyon.SharedStore.Tests
                 .OrderBy(n => n).ToArray();
 
             Assert.That(SharedKeys.All.Select(n => n.Name).OrderBy(n => n), Is.EqualTo(declared));
-            Assert.That(declared, Is.EqualTo(new[] { "adminidem", "held", "imrate", "invreg", "msgsrv", "msgsrvidx", "notbefore", "probe", "throttle", "token", "tokenid", "tokens", "websession", "websessionof", "websignin", "websigninused" }));
+            Assert.That(declared, Is.EqualTo(new[] { "adminidem", "held", "imrate", "invreg", "msgsrv", "msgsrvidx", "notbefore", "probe", "throttle", "token", "tokenid", "tokens", "websession", "websessiongen", "websessionof", "websignin", "websigninused" }));
+        }
+
+        [Test]
+        public void TheBrowserSessionsGenerationIsOneKeyOfItsOwnNamespaceWithNoHyphen()
+        {
+            // Review L3 of item C4: the generation replaces a scan of the keyspace. One key, named as the messaging servers' index is (an index-style single key).
+            Assert.That(SharedKeys.WebSessionGeneration.Key("0").ToString(), Is.EqualTo("halcyon:websessiongen:0"));
+            Assert.That(SharedKeys.WebSessionGeneration.Name, Does.Not.Contain("-"));
+            Assert.That(SharedKeys.WebSessionGeneration.Rule, Is.EqualTo(SharedKeyRule.Hex));
+            Assert.That(SharedKeys.All, Does.Contain(SharedKeys.WebSessionGeneration));
+            Assert.That(SharedKeys.WebSession.Prefix, Is.Not.EqualTo(SharedKeys.WebSessionGeneration.Prefix));
         }
 
         [Test]

@@ -3,6 +3,7 @@ using System.Collections.Generic;
 using System.Linq;
 using System.Net;
 using System.Text.Json;
+using System.Threading.Tasks;
 using Halcyon.Data;
 using Halcyon.Framework;
 using Halcyon.Framework.Communications;
@@ -271,6 +272,87 @@ namespace Halcyon.UserServer.Tests
             login.PasswordAccepted = true;
             Assert.That(login.CheckAccountPassword(Profile(), "right", IPAddress.None), Is.False, "every caller with no address shares one count, so the limit of one is spent");
             Assert.That(login.PasswordChecks, Is.EqualTo(1), "and the second try was refused before its password was looked at");
+        }
+
+        private sealed class AwayCounters : IThrottleCounters
+        {
+            public Task<(long Count, TimeSpan RetryAfter)> IncrementAsync(string key, TimeSpan window) { throw new InvalidOperationException("the counter store is away"); }
+            public Task<long> GetAsync(string key) { throw new InvalidOperationException("the counter store is away"); }
+            public Task ResetAsync(string key) { throw new InvalidOperationException("the counter store is away"); }
+        }
+
+        [Test]
+        public void WithTheCounterStoreAwayThePasswordAskedAgainIsRefusedUnlookedAtAndSaidOnce()
+        {
+            PageLogin login = new PageLogin { Throttle = new LoginThrottle(new AwayCounters(), new ThrottleLimits(20, 120, TimeSpan.FromMinutes(15)) { DelayMax = TimeSpan.Zero }, "viewer") };
+            login.PasswordAccepted = true;
+            using LogCapture log = new LogCapture();
+
+            Assert.That(login.CheckAccountPassword(Profile(), "right", IPAddress.Parse("203.0.113.5")), Is.False, "a counter that cannot be read is no licence to guess: review L4 of item C4");
+            Assert.That(login.CheckAccountPassword(Profile(), "right", IPAddress.Parse("203.0.113.5")), Is.False);
+
+            Assert.That(login.PasswordChecks, Is.EqualTo(0), "the password was never looked at");
+            Assert.That(log.Lines.Count(l => l.Contains("[LOGIN]") && l.Contains("password check")), Is.EqualTo(1), "said once, not for every try");
+        }
+
+        [Test]
+        public void WithTheViewerThrottleOffThePasswordAskedAgainHasNoLimitAtAll()
+        {
+            PageLogin login = new PageLogin { Throttle = null };
+            UserProfileData account = Profile();
+
+            for (int i = 0; i < 50; i++)
+                Assert.That(login.CheckAccountPassword(account, "guess " + i, IPAddress.Parse("203.0.113.5")), Is.False);
+
+            Assert.That(login.PasswordChecks, Is.EqualTo(50), "[Security] throttle_viewer_logins = false removes this limit too (docs/security.md says so)");
+        }
+
+        [Test]
+        public void TheFailuresOnThePageAreCappedPerAccountWhateverTheAddressesAreAndARightPasswordIsRefusedPastTheCap()
+        {
+            PageLogin login = new PageLogin { Throttle = Limit(5) };
+            UserProfileData account = Profile();
+
+            int cap = login.Throttle.Limits.PageFailuresPerAccount;
+            Assert.That(cap, Is.EqualTo(10), "twice the pair limit");
+            for (int i = 0; i < cap; i++)
+                Assert.That(login.CheckAccountPassword(account, "guess", IPAddress.Parse("203.0.113." + (10 + i))), Is.False, "ten addresses, one failure each: no pair is over its limit");
+            login.PasswordAccepted = true;
+
+            Assert.That(login.CheckAccountPassword(account, "right", IPAddress.Parse("203.0.113.99")), Is.False, "the eleventh address is refused: the account's own page failures are at the cap");
+            Assert.That(login.PasswordChecks, Is.EqualTo(cap), "and its password was never looked at");
+            Assert.That(login.CheckAccountPassword(Profile(), "right", IPAddress.Parse("203.0.113.99")), Is.True, "another account is not affected");
+        }
+
+        [Test]
+        public void ARightPasswordOnThePageForgetsTheAccountsPageFailures()
+        {
+            PageLogin login = new PageLogin { Throttle = Limit(5) };
+            UserProfileData account = Profile();
+            for (int i = 0; i < 9; i++)
+                login.CheckAccountPassword(account, "guess", IPAddress.Parse("203.0.113." + (10 + i)));
+            login.PasswordAccepted = true;
+            Assert.That(login.CheckAccountPassword(account, "right", IPAddress.Parse("203.0.113.50")), Is.True);
+            login.PasswordAccepted = false;
+
+            for (int i = 0; i < 9; i++)
+                login.CheckAccountPassword(account, "guess", IPAddress.Parse("203.0.113." + (60 + i)));
+            login.PasswordAccepted = true;
+
+            Assert.That(login.CheckAccountPassword(account, "right", IPAddress.Parse("203.0.113.70")), Is.True, "the count began again after the right password");
+        }
+
+        [Test]
+        public void FailuresOfTheViewerLoginDoNotCountAgainstThePageCap()
+        {
+            LoginThrottle throttle = Limit(5);
+            PageLogin login = new PageLogin { Throttle = throttle };
+            UserProfileData account = Profile();
+            for (int i = 0; i < 20; i++)
+                throttle.FailedAsync(LoginSubject.ForAccount(account.ID.Guid), IPAddress.Parse("203.0.113." + (10 + i))).GetAwaiter().GetResult();
+            login.PasswordAccepted = true;
+
+            Assert.That(login.CheckAccountPassword(account, "right", IPAddress.Parse("198.51.100.4")), Is.True, "a stranger guessing at the viewer login cannot lock the resident out of the page");
         }
     }
 }

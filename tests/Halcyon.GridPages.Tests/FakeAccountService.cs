@@ -215,10 +215,13 @@ namespace Halcyon.GridPages.Tests
             string session = null;
             string action = null;
             string password = null;
+            string postedVersion = null;
             try
             {
                 using (System.Text.Json.JsonDocument document = System.Text.Json.JsonDocument.Parse(body))
                 {
+                    if (document.RootElement.TryGetProperty("version", out System.Text.Json.JsonElement v) && v.ValueKind == System.Text.Json.JsonValueKind.String)
+                        postedVersion = v.GetString();
                     if (document.RootElement.TryGetProperty("session", out System.Text.Json.JsonElement s))
                         session = s.GetString();
                     if (document.RootElement.TryGetProperty("action", out System.Text.Json.JsonElement a))
@@ -251,6 +254,8 @@ namespace Halcyon.GridPages.Tests
                         + "{\"id\":\"22222222-2222-2222-2222-222222222222\",\"label\":\"old one\",\"state\":\"revoked\",\"created\":1790000000,\"expires\":0,\"uses\":0,\"max_uses\":1}]}";
                 }
 
+                if (route == "terms" && action == "accept" && TermsVersion != null && postedVersion != TermsVersion)
+                    return "{\"outcome\":\"stale\"}";
                 if (password == null || password != RightPassword)
                     return "{\"outcome\":\"bad_password\"}";
                 if (ChangeOutcome != null && ChangeOutcome != "ok")

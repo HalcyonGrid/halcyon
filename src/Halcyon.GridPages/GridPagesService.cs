@@ -107,6 +107,12 @@ namespace Halcyon.GridPages
                 Log.Warn(LogTag + " [GridPages] account_service_url is set but public_url is not an https:// address: the sign-up form's cookie is then sent without the Secure attribute and without the __Host- prefix (and, when public_url is an http:// address, the browser session's cookie is sent without Secure too). Serve the pages over https and set public_url to that address.");
             }
 
+            if (ChannelAdvice.IsPlainHttpToAPublicLookingHost(settings.AccountServiceUrl))
+            {
+                // Review N4: the channel carries the bearer token, the sessions' values, passwords and new passwords. It belongs on a private network; the key is named, never its value.
+                Log.Warn(LogTag + " [GridPages] account_service_url is a plain http:// address at a host that does not look private. The channel carries the account service token, the browser sessions' values and the residents' passwords, so use https:// or keep it on a private network.");
+            }
+
             // The one small memory of the pages (decision 17): a cost brake for made-up cookies, not state any request depends on.
             UnknownSessions unknownSessions = new UnknownSessions(TimeProvider.System);
 

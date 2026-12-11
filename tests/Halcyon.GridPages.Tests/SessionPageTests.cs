@@ -93,6 +93,19 @@ namespace Halcyon.GridPages.Tests
             }
         }
 
+        /// <summary>A post to <c>/session</c> as the viewer makes it, plus the headers given.</summary>
+        private async Task<HttpResponseMessage> PostWithHeaders(string rawBody, params (string Name, string Value)[] headers)
+        {
+            using (HttpClient client = Client())
+            using (HttpRequestMessage request = new HttpRequestMessage(HttpMethod.Post, m_url + "/session") { Content = new StringContent(rawBody, Encoding.UTF8, FormType) })
+            {
+                request.Content.Headers.ContentType = new System.Net.Http.Headers.MediaTypeHeaderValue(FormType);
+                foreach ((string name, string value) in headers)
+                    request.Headers.TryAddWithoutValidation(name, value);
+                return await client.SendAsync(request);
+            }
+        }
+
         private async Task<HttpResponseMessage> SignOut(string body, string cookie, string origin = "same", string fetchSite = null, string contentType = FormType, string path = "/account/sign-out")
         {
             using (HttpClient client = Client())
@@ -178,6 +191,52 @@ namespace Halcyon.GridPages.Tests
         }
 
         [Test]
+        public async Task ABrowsersPostToSessionIsRefusedWithNoCookieAndNobodyIsAsked()
+        {
+            Start();
+
+            // A browser always sends Origin on a cross-site form post, and any modern one sends Sec-Fetch-*; the viewer's own post sends neither (review M1 of item C4).
+            foreach ((string Name, string Value)[] headers in new[]
+            {
+                new[] { ("Origin", "https://evil.example") },
+                new[] { ("Origin", "null") },
+                new[] { ("Origin", Https) },
+                new[] { ("Sec-Fetch-Site", "cross-site") },
+                new[] { ("Sec-Fetch-Mode", "navigate") },
+                new[] { ("Sec-Fetch-Dest", "document") },
+                new[] { ("Sec-Fetch-User", "?1") },
+                new[] { ("Origin", "https://evil.example"), ("Sec-Fetch-Site", "cross-site"), ("Referer", "https://evil.example/page") },
+            })
+            {
+                string signIn = m_service.NewSignIn();
+                using (HttpResponseMessage answer = await PostWithHeaders(signIn, headers))
+                {
+                    Assert.That((int)answer.StatusCode, Is.EqualTo(400), String.Join(",", headers.Select(h => h.Name)));
+                    Assert.That(SetCookies(answer), Is.Empty);
+                    Assert.That(await answer.Content.ReadAsStringAsync(), Is.Empty);
+                }
+            }
+
+            Assert.That(m_service.SessionCalls("exchange"), Is.Empty, "a browser's post costs the account service nothing and spends no token");
+        }
+
+        [Test]
+        public async Task TheViewersOwnPostWithTheHeadersItsHttpLayerAddsIsStillSignedIn()
+        {
+            Start();
+
+            // What libcurl in the viewer sends on the token post (indra/llcorehttp, llmessage): Accept, Content-Type, Range, X-SecondLife-UDP-Listen-Port and a user agent; a cookie the handle kept from an earlier
+            // sign-in, and a Referer after a 307 or 308 redirect, are possible too, so neither is a reason to refuse.
+            using (HttpResponseMessage answer = await PostWithHeaders(m_service.NewSignIn(),
+                ("Accept", "*/*"), ("Range", "bytes=0-"), ("X-SecondLife-UDP-Listen-Port", "13001"), ("User-Agent", "Firestorm"),
+                ("Cookie", "halcyon_session=" + new string('Q', 43)), ("Referer", Https + "/session")))
+            {
+                Assert.That((int)answer.StatusCode, Is.EqualTo(200));
+                Assert.That(SetCookies(answer), Has.Length.EqualTo(1));
+            }
+        }
+
+        [Test]
         public async Task TheViewersParsingOfTheCookieFindsTheNameTheValueAndTheSemicolonAfterIt()
         {
             Start();
@@ -202,7 +261,18 @@ namespace Halcyon.GridPages.Tests
 
             AccountServiceCall call = m_service.SessionCalls("exchange").Single();
             Assert.That(call.Authorization, Is.EqualTo("Bearer " + FakeAccountService.Token));
-            Assert.That(call.Body, Is.EqualTo("{\"token\":\"" + signIn.Substring("token=".Length) + "\"}"));
+            Assert.That(call.Body, Is.EqualTo("{\"token\":\"" + signIn.Substring("token=".Length) + "\",\"address\":\"127.0.0.1\"}"), "the token, and the visitor's address for the count of refused exchanges");
+        }
+
+        [Test]
+        public async Task TheAddressSentWithTheTokenIsTheOneTheForwardedHeaderGivesOnlyFromATrustedProxy()
+        {
+            Start(adjust: settings => settings.TrustedProxies = Halcyon.Framework.TrustedProxies.Parse("127.0.0.1"));
+            string signIn = m_service.NewSignIn();
+
+            (await PostWithHeaders(signIn, (Halcyon.Framework.ForwardedAddress.HeaderName, "203.0.113.77"))).Dispose();
+
+            Assert.That(m_service.SessionCalls("exchange").Single().Body, Does.Contain("\"address\":\"203.0.113.77\""));
         }
 
         [Test]

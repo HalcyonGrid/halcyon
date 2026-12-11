@@ -30,6 +30,11 @@ namespace Halcyon.UserServer.Tests.WebSession
             return Profile != null && Profile.ID == uuid ? Profile : null;
         }
 
+        public override UserProfileData GetUserProfileFromStorage(UUID uuid)
+        {
+            return GetUserProfile(uuid, true);
+        }
+
         public override UserAgentData ReadAgentSession(UUID agent)
         {
             AgentReads++;
@@ -82,6 +87,19 @@ namespace Halcyon.UserServer.Tests.WebSession
         public bool EndSession(string sessionHash) { Enter(); return m_inner.EndSession(sessionHash); }
         public int EndLoginSession(Guid account, Guid loginSession) { Enter(); return m_inner.EndLoginSession(account, loginSession); }
         public int EndAccount(Guid account) { Enter(); return m_inner.EndAccount(account); }
+
+        /// <summary>The generation the store says (not counted in <see cref="Calls"/>: it is read once per service and kept); <see cref="GenerationAway"/> makes only that read fail.</summary>
+        public long Generation;
+        public bool GenerationAway;
+        public int GenerationReads;
+
+        public long ReadGeneration()
+        {
+            GenerationReads++;
+            if (Away || GenerationAway)
+                throw new SharedStoreUnavailableException();
+            return Generation;
+        }
     }
 
     /// <summary>
@@ -123,12 +141,15 @@ namespace Halcyon.UserServer.Tests.WebSession
             m_accountService = true;
             m_publicUrl = "https://grid.example.org";
             m_profileSetting = null;
+            m_counters = null;
         }
+
+        private Halcyon.Security.IThrottleCounters m_counters;
 
         private WebSessionService Service()
         {
             WebSessionPreconditions conditions = new WebSessionPreconditions(m_settings, m_accountService, m_publicUrl, m_profileSetting, m_hosts, m_time);
-            return new WebSessionService(m_settings, m_store, m_users, conditions, m_time);
+            return new WebSessionService(m_settings, m_store, m_users, conditions, m_time, m_counters);
         }
 
         private static JsonElement Body(object body)
@@ -153,6 +174,96 @@ namespace Halcyon.UserServer.Tests.WebSession
             AccountServiceAnswer exchange = service.Exchange(Body(new { token = RawOf(signIn) }));
             Assert.That(exchange.Outcome, Is.EqualTo("ok"));
             return (service, Field(exchange, "session"), Field(exchange, "anti_forgery"));
+        }
+
+        // The generation (review L3 of item C4)
+
+        [Test]
+        public void ASessionRecordsTheGenerationTheServiceKept()
+        {
+            m_store.Generation = 3;
+
+            (WebSessionService _, string session, string _) = SignedIn();
+
+            Assert.That(m_memory.FindSession(WebSessionRules.Hash(session)).Generation, Is.EqualTo(3));
+        }
+
+        [Test]
+        public void ASessionOfAnEarlierGenerationIsNoSessionAndIsEnded()
+        {
+            m_store.Generation = 0;
+            (WebSessionService _, string session, string _) = SignedIn();
+            Assert.That(m_memory.FindSession(WebSessionRules.Hash(session)), Is.Not.Null);
+
+            // A user server started with the switch off, and then with it on: it reads the raised generation.
+            m_store.Generation = 1;
+            WebSessionService later = Service();
+
+            Assert.That(later.Identify(session), Is.Null);
+            Assert.That(later.Check(Body(new { session })).Outcome, Is.EqualTo("no_session"));
+            Assert.That(m_memory.FindSession(WebSessionRules.Hash(session)), Is.Null, "an old session is ended, so it does not come back whatever the generation does later");
+        }
+
+        [Test]
+        public void TheGenerationIsReadOnceAndKept()
+        {
+            m_store.Generation = 2;
+            (WebSessionService service, string session, string _) = SignedIn();
+
+            m_store.Generation = 9;
+            service.Identify(session);
+            service.Identify(session);
+
+            Assert.That(m_store.GenerationReads, Is.EqualTo(1), "one read for the life of the service");
+            Assert.That(service.Identify(session), Is.Not.Null, "a generation raised meanwhile by another start does not end this service's own sessions");
+        }
+
+        [Test]
+        public void AGenerationThatCannotBeReadMakesNoSessionLeavesTheTokenAndIsTriedAgain()
+        {
+            m_store.GenerationAway = true;
+            WebSessionService service = Service();
+            WebSignIn signIn = service.Issue(m_account, m_login);
+            using LogCapture log = new LogCapture();
+
+            AccountServiceAnswer first = service.Exchange(Body(new { token = RawOf(signIn) }));
+
+            Assert.That(first.Outcome, Is.EqualTo("no_session"));
+            Assert.That(log.Lines.Count(l => l.Contains("[WEBSESSION]")), Is.EqualTo(1), "said once");
+
+            m_store.GenerationAway = false;
+            AccountServiceAnswer second = service.Exchange(Body(new { token = RawOf(signIn) }));
+            Assert.That(second.Outcome, Is.EqualTo("ok"), "the token was not used up by the refused try, and the read is tried again at the next call");
+            Assert.That(m_store.GenerationReads, Is.EqualTo(2));
+        }
+
+        [Test]
+        public void ASessionIsNotServedWhileTheGenerationCannotBeRead()
+        {
+            // The first read fails: the record found cannot be compared, so it is no session this time and it is not ended (nothing says it is old).
+            m_store.Generation = 0;
+            (WebSessionService _, string session, string _) = SignedIn();
+            WebSessionService fresh = Service();
+            m_store.GenerationAway = true;
+
+            Assert.That(fresh.Check(Body(new { session })).Outcome, Is.EqualTo("no_session"));
+            Assert.That(m_memory.FindSession(WebSessionRules.Hash(session)), Is.Not.Null);
+
+            m_store.GenerationAway = false;
+            Assert.That(fresh.Identify(session), Is.Not.Null);
+        }
+
+        [Test]
+        public void LoadingTheGenerationAtStartSaysWhetherItWasRead()
+        {
+            WebSessionService service = Service();
+            m_store.GenerationAway = true;
+            Assert.That(service.LoadGeneration(), Is.False);
+
+            m_store.GenerationAway = false;
+            Assert.That(service.LoadGeneration(), Is.True);
+            Assert.That(service.LoadGeneration(), Is.True);
+            Assert.That(m_store.GenerationReads, Is.EqualTo(2), "read again only while it was not read");
         }
 
         // The sign-in token
@@ -621,6 +732,270 @@ namespace Halcyon.UserServer.Tests.WebSession
             Assert.DoesNotThrow(() => service.EndLoginSession(m_account, m_login));
 
             Assert.That(log.Lines.Any(l => l.Contains("[WEBSESSION]")), Is.True, "the operator is told that sessions may still stand");
+        }
+
+        // What the account was when the session was made (review M2 of item C4)
+
+        private void MakeAccountPasswordsLookLikeAnUpgradedAccount()
+        {
+            string placeholder = new string('a', 32);
+            m_users.Profile.PasswordHash = placeholder;
+            m_users.Profile.PasswordMarker = placeholder;
+            m_users.Profile.PasswordSalt = String.Empty;
+            m_users.Profile.PasswordHash2 = "$argon2id$v=19$m=65536,t=3,p=1$c29tZXNhbHQ$aGFzaA";
+            m_users.Profile.PasswordScheme = 1;
+            m_users.Profile.Email = "alice@example.org";
+        }
+
+        [Test]
+        public void ASessionEndsWhenThePasswordIsChangedByAnyoneEvenWhenNobodyWasToldAndTheStoreWasAway()
+        {
+            MakeAccountPasswordsLookLikeAnUpgradedAccount();
+            (WebSessionService service, string session, _) = SignedIn();
+
+            // A password set while the store is unreachable: the ending hook cannot end the session, and the check must notice by itself.
+            m_store.Away = true;
+            Assert.That(service.EndAccount(m_account), Is.EqualTo(0));
+            m_store.Away = false;
+            string placeholder = new string('b', 32);
+            m_users.Profile.PasswordHash = placeholder;
+            m_users.Profile.PasswordMarker = placeholder;
+            m_users.Profile.PasswordHash2 = "$argon2id$v=19$m=65536,t=3,p=1$b3RoZXJzYWx0$b3RoZXI";
+
+            Assert.That(service.Check(Body(new { session })).Outcome, Is.EqualTo("no_session"));
+            m_users.Profile.PasswordHash = new string('a', 32);
+            m_users.Profile.PasswordMarker = new string('a', 32);
+            Assert.That(service.Check(Body(new { session })).Outcome, Is.EqualTo("no_session"), "the session was ended, not just hidden, so the old password does not bring it back");
+        }
+
+        [Test]
+        public void ASessionEndsWhenAWebsiteWritesANewLegacyHashOrSalt()
+        {
+            MakeAccountPasswordsLookLikeAnUpgradedAccount();
+            (WebSessionService service, string session, _) = SignedIn();
+
+            m_users.Profile.PasswordHash = "0123456789abcdef0123456789abcdef";   // the toolkit's own write: the hash now differs from the marker
+            m_users.Profile.PasswordSalt = "toolkitsalt";
+
+            Assert.That(service.Check(Body(new { session })).Outcome, Is.EqualTo("no_session"));
+        }
+
+        [Test]
+        public void ASessionEndsWhenTheAccountIsBlockedByEitherMarker()
+        {
+            foreach (string how in new[] { "nopass", "salt" })
+            {
+                SetUp();
+                MakeAccountPasswordsLookLikeAnUpgradedAccount();
+                (WebSessionService service, string session, _) = SignedIn();
+
+                if (how == "nopass")
+                    m_users.Profile.PasswordHash = "NoPass";
+                else
+                    m_users.Profile.PasswordSalt = m_users.Profile.Email;
+
+                Assert.That(service.Check(Body(new { session })).Outcome, Is.EqualTo("no_session"), how);
+            }
+        }
+
+        [Test]
+        public void ASessionEndsWhenTheAccountIsDeleted()
+        {
+            MakeAccountPasswordsLookLikeAnUpgradedAccount();
+            (WebSessionService service, string session, _) = SignedIn();
+
+            m_users.Profile.PasswordHash = "NoPass";
+            m_users.Profile.PasswordSalt = String.Empty;
+            m_users.Profile.PasswordHash2 = null;
+            m_users.Profile.PasswordMarker = null;
+            m_users.Profile.Email = AccountRules.DeletedEmail(m_account.Guid);
+
+            Assert.That(service.Check(Body(new { session })).Outcome, Is.EqualTo("no_session"));
+        }
+
+        [Test]
+        public void AStrongerArgon2idHashOfTheSamePasswordKeepsTheSession()
+        {
+            MakeAccountPasswordsLookLikeAnUpgradedAccount();
+            (WebSessionService service, string session, _) = SignedIn();
+
+            // The login's own improvement of a stored hash (a new cost) rewrites only the Argon2id text: the password is the same.
+            m_users.Profile.PasswordHash2 = "$argon2id$v=19$m=131072,t=4,p=1$c3Ryb25nZXI$aGFzaDI";
+
+            Assert.That(service.Check(Body(new { session })).Outcome, Is.EqualTo("ok"));
+        }
+
+        [Test]
+        public void ATokenOfABlockedAccountMakesNoSession()
+        {
+            MakeAccountPasswordsLookLikeAnUpgradedAccount();
+            WebSessionService service = Service();
+            WebSignIn signIn = service.Issue(m_account, m_login);
+            m_users.Profile.PasswordHash = "NoPass";
+
+            Assert.That(service.Exchange(Body(new { token = RawOf(signIn) })).Outcome, Is.EqualTo("no_session"));
+        }
+
+        [Test]
+        public void TheRecordKeepsAFingerprintNotThePasswordHashItIsMadeFrom()
+        {
+            MakeAccountPasswordsLookLikeAnUpgradedAccount();
+            m_users.Profile.PasswordHash = "0123456789abcdef0123456789abcdef";
+            m_users.Profile.PasswordMarker = "fedcba9876543210fedcba9876543210";
+            (_, string session, _) = SignedIn();
+
+            string json = m_memory.FindSession(WebSessionRules.Hash(session)).ToJson();
+
+            Assert.That(json, Does.Not.Contain("0123456789abcdef0123456789abcdef").And.Not.Contain("fedcba9876543210").And.Not.Contain("argon2id"));
+            Assert.That(m_memory.FindSession(WebSessionRules.Hash(session)).Fingerprint, Does.Match("^[0-9a-f]{16}$"));
+        }
+
+        // A replay is logged (review L8 of item C4)
+
+        [Test]
+        public void AReplayIsLoggedOnceWithNoTokenNoSessionAndNoAccount()
+        {
+            WebSessionService service = Service();
+            string raw = RawOf(service.Issue(m_account, m_login));
+            AccountServiceAnswer first = service.Exchange(Body(new { token = raw }));
+            using LogCapture log = new LogCapture();
+
+            service.Exchange(Body(new { token = raw }));
+            service.Exchange(Body(new { token = raw }));
+
+            string[] lines = log.Lines.Where(l => l.Contains("[WEBSESSION]")).ToArray();
+            Assert.That(lines, Has.Length.EqualTo(1), "the replay is logged; the third post is an unknown token and says nothing");
+            Assert.That(lines[0], Does.Contain("twice"));
+            string all = String.Join("\n", lines);
+            Assert.That(all, Does.Not.Contain(raw).And.Not.Contain(Field(first, "session")).And.Not.Contain(m_account.ToString()).And.Not.Contain(m_login.ToString()));
+            Assert.That(all, Does.Not.Match("[A-Za-z0-9_-]{40,}"));
+        }
+
+        // A switch turned off, or a region on the pages' host, never leaves a session to come back (review L3 of item C4)
+
+        [Test]
+        public void ARegionFoundOnThePagesHostEndsTheSessionsThatAreCheckedAndTheyDoNotComeBackWhenItLeaves()
+        {
+            (WebSessionService service, string session, _) = SignedIn();
+            m_hosts.Names.Add("grid.example.org");
+            m_time.Advance(TimeSpan.FromSeconds(61));
+
+            Assert.That(service.Check(Body(new { session })).Outcome, Is.EqualTo("no_session"));
+
+            m_hosts.Names.Remove("grid.example.org");
+            m_time.Advance(TimeSpan.FromSeconds(61));
+            Assert.That(service.Check(Body(new { session })).Outcome, Is.EqualTo("no_session"), "the session ended when the region was found: the guard clearing does not revive it");
+            Assert.That(m_memory.FindSession(WebSessionRules.Hash(session)), Is.Null);
+        }
+
+        [Test]
+        public void ARegionsTableThatCannotBeReadHidesTheSessionsButEndsNone()
+        {
+            (WebSessionService service, string session, _) = SignedIn();
+            m_hosts.Fails = true;
+            m_time.Advance(TimeSpan.FromSeconds(61));
+
+            Assert.That(service.Check(Body(new { session })).Outcome, Is.EqualTo("no_session"));
+
+            m_hosts.Fails = false;
+            m_time.Advance(TimeSpan.FromSeconds(11));
+            Assert.That(service.Check(Body(new { session })).Outcome, Is.EqualTo("ok"), "a read that merely failed is not a region on the host: the session is good again once it can be read");
+        }
+
+        // The host guard compares normalised forms (review N3 of item C4)
+
+        [TestCase("https://[::1]", "::1")]
+        [TestCase("https://[::1]", "[::1]")]
+        [TestCase("https://[2001:db8::1]", "2001:0db8:0:0:0:0:0:1")]
+        [TestCase("https://[::ffff:192.0.2.7]", "192.0.2.7")]
+        [TestCase("https://grid.example.org.", "grid.example.org")]
+        [TestCase("https://grid.example.org", "GRID.example.org.")]
+        [TestCase("https://grid.example.org.", "sim.grid.example.org.")]
+        public void AHostIsTheSameHostInEveryWayOfWritingIt(string pages, string region)
+        {
+            m_publicUrl = pages;
+            m_hosts.Names.Clear();
+            m_hosts.Names.Add(region);
+
+            Assert.That(Service().Issue(m_account, m_login), Is.Null, "pages " + pages + " and region " + region);
+        }
+
+        [TestCase("https://[::1]", "::2")]
+        [TestCase("https://[2001:db8::1]", "2001:db8::10")]
+        [TestCase("https://grid.example.org.", "notgrid.example.org.")]
+        public void AnotherHostIsAnotherHostInEveryWayOfWritingIt(string pages, string region)
+        {
+            m_publicUrl = pages;
+            m_hosts.Names.Clear();
+            m_hosts.Names.Add(region);
+
+            Assert.That(Service().Issue(m_account, m_login), Is.Not.Null);
+        }
+
+        // Refused exchanges are counted by address (review L6 of item C4)
+
+        [Test]
+        public void AnAddressThatHasHadTooManyExchangesRefusedGetsNoMoreAnswersFromTheStoreAndAnotherAddressIsUntouched()
+        {
+            m_counters = new Halcyon.Security.MemoryThrottleCounters(m_time);
+            WebSessionService service = Service();
+            for (int i = 0; i < WebSessionService.RefusedExchangesPerAddress; i++)
+                Assert.That(service.Exchange(Body(new { token = WebSessionRules.NewValue(), address = "203.0.113.9" })).Outcome, Is.EqualTo("no_session"));
+
+            string good = RawOf(service.Issue(m_account, m_login));
+            int calls = m_store.Calls;
+            Assert.That(service.Exchange(Body(new { token = good, address = "203.0.113.9" })).Outcome, Is.EqualTo("no_session"), "over the limit even a token that would be good is refused");
+            Assert.That(m_store.Calls, Is.EqualTo(calls), "and the store is not asked");
+
+            Assert.That(service.Exchange(Body(new { token = good, address = "203.0.113.10" })).Outcome, Is.EqualTo("ok"), "another address is not limited by this one's refusals");
+        }
+
+        [Test]
+        public void TheCountOfRefusedExchangesLapsesAndGoodExchangesCostNothing()
+        {
+            m_counters = new Halcyon.Security.MemoryThrottleCounters(m_time);
+            WebSessionService service = Service();
+            for (int i = 0; i < WebSessionService.RefusedExchangesPerAddress; i++)
+                service.Exchange(Body(new { token = WebSessionRules.NewValue(), address = "203.0.113.9" }));
+
+            m_time.Advance(WebSessionService.RefusedExchangeWindow + TimeSpan.FromSeconds(1));
+            // good exchanges are never counted: more than the limit's worth would be refused only by the store's own bound of sessions per login
+            for (int i = 0; i < WebSessionRules.MaxSessionsPerAccount - 1; i++)
+                Assert.That(service.Exchange(Body(new { token = RawOf(service.Issue(m_account, m_login)), address = "203.0.113.9" })).Outcome, Is.EqualTo("ok"), "round " + i);
+        }
+
+        [Test]
+        public void AnExchangeWithNoAddressOrOneThatIsNoAddressIsCountedUnderOneNamelessAddress()
+        {
+            m_counters = new Halcyon.Security.MemoryThrottleCounters(m_time);
+            WebSessionService service = Service();
+            for (int i = 0; i < WebSessionService.RefusedExchangesPerAddress / 2; i++)
+            {
+                service.Exchange(Body(new { token = WebSessionRules.NewValue() }));
+                service.Exchange(Body(new { token = WebSessionRules.NewValue(), address = "not an address " + i }));
+            }
+
+            Assert.That(service.Exchange(Body(new { token = RawOf(service.Issue(m_account, m_login)) })).Outcome, Is.EqualTo("no_session"), "no way to name another address and be counted apart");
+        }
+
+        [Test]
+        public void CountersThatCannotAnswerLetAnExchangeGoAheadAndSayOnceThatTheyCannot()
+        {
+            m_counters = new FailingCounters();
+            WebSessionService service = Service();
+            using LogCapture log = new LogCapture();
+
+            Assert.That(service.Exchange(Body(new { token = RawOf(service.Issue(m_account, m_login)), address = "203.0.113.9" })).Outcome, Is.EqualTo("ok"), "the token is the credential: a counter store that is away does not stop a viewer signing in");
+            service.Exchange(Body(new { token = WebSessionRules.NewValue(), address = "203.0.113.9" }));
+
+            Assert.That(log.Lines.Count(l => l.Contains("[WEBSESSION]") && l.Contains("counter")), Is.EqualTo(1));
+        }
+
+        private sealed class FailingCounters : Halcyon.Security.IThrottleCounters
+        {
+            public System.Threading.Tasks.Task<(long Count, TimeSpan RetryAfter)> IncrementAsync(string key, TimeSpan window) { throw new InvalidOperationException("away"); }
+            public System.Threading.Tasks.Task<long> GetAsync(string key) { throw new InvalidOperationException("away"); }
+            public System.Threading.Tasks.Task ResetAsync(string key) { throw new InvalidOperationException("away"); }
         }
     }
 }

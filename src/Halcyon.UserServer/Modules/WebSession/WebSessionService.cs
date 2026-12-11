@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using System.Net;
 using System.Reflection;
 using System.Text.Json;
 using Halcyon.Data;
@@ -15,9 +16,9 @@ namespace Halcyon.Grid.UserServer.Modules
 {
     /// <summary>
     /// The sign-in token and the browser session (ADR 0051 decision 10, brief 123 item C4 stage 1), in the login service. A successful login may carry <c>openid_url</c> and a one-use <c>openid_token</c>
-    /// (<see cref="Issue"/>, as <see cref="IWebSignInIssuer"/>); the grid pages post the token to <c>session/exchange</c> and get a session value and an anti-forgery value, send the session value in a
-    /// <c>__Host-</c> cookie and ask <c>session/check</c> on every page, and <c>session/end</c> on sign-out. The store keeps only the SHA-256 of the token and of the session value. A session is good only while its record
-    /// exists, is younger than <c>max_hours</c>, and its login session is still the account's current, online one (one read of the agents row per check): a new login, a log-off or a block ends it without anyone being told.
+    /// (<see cref="Issue"/>, as <see cref="IWebSignInIssuer"/>); the grid pages post the token to <c>session/exchange</c> and get a session value and an anti-forgery value, send the session value in the
+    /// <c>halcyon_session</c> cookie (not a <c>__Host-</c> one: the viewer sets the cookie itself, from the name and value alone) and ask <c>session/check</c> on every page, and <c>session/end</c> on sign-out. The store keeps only the SHA-256 of the token and of the session value. A session is good only while its record
+    /// exists, is younger than <c>max_hours</c>, its login session is still the account's current, online one (one read of the agents row per check) and the account's stored password is still the one it was made under and the account is not blocked or deleted (one read of the account's row per check): a new login, a log-off, a password change by anyone or a block ends it without anyone being told, and it is of the generation of sessions this process read from its store (a start with the switch off raises the stored one: <see cref="LoadGeneration"/>).
     /// <para>
     /// Nothing here ever logs, returns or throws a token, a session value or a hash of either, or anything a stranger typed. A shared store that cannot be reached is a refusal (<c>no_session</c>), never a session.
     /// </para>
@@ -33,16 +34,26 @@ namespace Halcyon.Grid.UserServer.Modules
         private readonly UserProfileManager m_users;
         private readonly WebSessionPreconditions m_preconditions;
         private readonly TimeProvider m_time;
+        private readonly IThrottleCounters m_counters;
         private long m_lastAwayLogMs = Int64.MinValue;
 
-        public WebSessionService(WebSessionSettings settings, IWebSessionStore store, UserProfileManager users, WebSessionPreconditions preconditions, TimeProvider time = null)
+        public WebSessionService(WebSessionSettings settings, IWebSessionStore store, UserProfileManager users, WebSessionPreconditions preconditions, TimeProvider time = null, IThrottleCounters counters = null)
         {
             m_settings = settings ?? throw new ArgumentNullException(nameof(settings));
             m_store = store ?? throw new ArgumentNullException(nameof(store));
             m_users = users ?? throw new ArgumentNullException(nameof(users));
             m_preconditions = preconditions ?? throw new ArgumentNullException(nameof(preconditions));
             m_time = time ?? TimeProvider.System;
+            m_counters = counters;
         }
+
+        /// <summary>The refused exchanges one address may make in <see cref="RefusedExchangeWindow"/>: a viewer makes one good post a login, so a few refusals are a login that was superseded, and many are someone trying values.</summary>
+        public const int RefusedExchangesPerAddress = 30;
+
+        /// <summary>How long a refused exchange counts against its address.</summary>
+        public static readonly TimeSpan RefusedExchangeWindow = TimeSpan.FromMinutes(10);
+
+        private const string RefusedKeyPrefix = "websession:refused:";
 
         // The sign-in token
 
@@ -80,6 +91,47 @@ namespace Halcyon.Grid.UserServer.Modules
             return new WebSignIn(m_preconditions.SessionUrl, "token=" + value);
         }
 
+        // The generation
+
+        private long m_generation = -1;
+
+        /// <summary>
+        /// The generation the sessions of this process are made and judged under: read from the store the first time it is needed, and kept (a start of another user server with the switch off raises the stored one; this
+        /// process goes on with the one it read, and a restart reads the new one). Throws when it cannot be read, and the next call tries again: while it cannot be read no session is made and none is served (review L3 of item C4).
+        /// </summary>
+        private long Generation()
+        {
+            long kept = System.Threading.Interlocked.Read(ref m_generation);
+            if (kept >= 0)
+                return kept;
+            long read = m_store.ReadGeneration();
+            System.Threading.Interlocked.CompareExchange(ref m_generation, read, -1);
+            return System.Threading.Interlocked.Read(ref m_generation);
+        }
+
+        /// <summary>
+        /// Reads the generation now, at start-up, so that a store that cannot be asked is said in the log at once and not at the first login. False when it could not be read; the next call that needs it tries again, so there is no
+        /// separate retry: no session is made or served until a read works.
+        /// </summary>
+        public bool LoadGeneration()
+        {
+            try
+            {
+                Generation();
+                return true;
+            }
+            catch (SharedStoreUnavailableException)
+            {
+                SayStoreAway("the generation of the sessions could not be read, so no session is made or served until it can be");
+                return false;
+            }
+            catch (Exception e) when (!(e is OutOfMemoryException))
+            {
+                m_log.WarnFormat("[WEBSESSION]: The generation of the sessions could not be read ({0}), so no session is made or served until it can be.", e.GetType().Name);
+                return false;
+            }
+        }
+
         // The routes
 
         /// <summary><c>session/exchange</c>: <c>{"token": "..."}</c> for <c>{"session": "...", "anti_forgery": "..."}</c>, once; anything else is <c>no_session</c>.</summary>
@@ -88,17 +140,66 @@ namespace Halcyon.Grid.UserServer.Modules
             if (!Text(body, "token", out string token))
                 return BadRequest();
 
+            // The visitor's address, as the pages work it out: refused exchanges are counted by it, so that made-up values cost the store nothing once an address has tried enough of them (review L6 of item C4).
+            // A body with none, or one that is no address, is counted under the one nameless address, which is no way past the limit.
+            string address = "unknown";
+            if (body.Value.TryGetProperty("address", out JsonElement addressText) && addressText.ValueKind == JsonValueKind.String && IPAddress.TryParse(addressText.GetString(), out IPAddress parsed))
+                address = LoginThrottle.AddressPart(parsed);
+            string key = RefusedKeyPrefix + address;
+
+            if (m_counters != null && m_settings.Enabled && RefusalsOf(key) >= RefusedExchangesPerAddress)
+                return Refused("refused");
+
+            AccountServiceAnswer answer = ExchangeCore(token);
+            if (m_counters != null && answer.Outcome == "no_session")
+                CountRefusal(key);
+            return answer;
+        }
+
+        private long RefusalsOf(string key)
+        {
+            try
+            {
+                return m_counters.GetAsync(key).GetAwaiter().GetResult();
+            }
+            catch (Exception e) when (!(e is OutOfMemoryException))
+            {
+                SayStoreAway("the counters of refused exchanges could not be read, so exchanges are not limited by address (" + e.GetType().Name + ")");
+                return 0;
+            }
+        }
+
+        private void CountRefusal(string key)
+        {
+            try
+            {
+                m_counters.IncrementAsync(key, RefusedExchangeWindow).GetAwaiter().GetResult();
+            }
+            catch (Exception e) when (!(e is OutOfMemoryException))
+            {
+                SayStoreAway("the counters of refused exchanges could not be written, so exchanges are not limited by address (" + e.GetType().Name + ")");
+            }
+        }
+
+        private AccountServiceAnswer ExchangeCore(string token)
+        {
             if (!m_settings.Enabled || !WebSessionRules.LooksLikeValue(token) || m_preconditions.Problem() != null)
                 return Refused("refused");
 
             try
             {
+                // Before the token is taken: a store that cannot say what generation the sessions are in must not use a token up.
+                long generation = Generation();
                 string session = WebSessionRules.NewValue();
                 string sessionHash = WebSessionRules.Hash(session);
                 string tokenHash = WebSessionRules.Hash(token);
                 SignInTake take = m_store.TakeSignIn(tokenHash, sessionHash, TimeSpan.FromSeconds(m_settings.SignInTokenSeconds));
                 if (take.Outcome == SignInTakeOutcome.Replayed)
+                {
+                    // One line, so that an operator sees when a token was used twice: no token, no session, no account (review L8 of item C4).
+                    m_log.Warn("[WEBSESSION]: A sign-in token was posted twice; the session the first post made is ended.");
                     return Refused("replayed");
+                }
                 if (take.Outcome != SignInTakeOutcome.Taken)
                     return Refused("refused");
 
@@ -106,8 +207,13 @@ namespace Halcyon.Grid.UserServer.Modules
                 if (!IsCurrent(take.Account, take.LoginSession))
                     return Refused("refused");
 
+                // The account as the storage has it now, past the profile cache: a blocked or deleted account gets no session, and the fingerprint of its password is what the session is checked against (review M2 of item C4).
+                UserProfileData profile = m_users.GetUserProfileFromStorage(new UUID(take.Account));
+                if (profile == null || WebSessionRules.IsBlockedOrDeleted(profile))
+                    return Refused("refused");
+
                 string antiForgery = WebSessionRules.NewValue();
-                WebSessionRecord record = new WebSessionRecord(take.Account, take.LoginSession, antiForgery, m_time.GetUtcNow().ToUnixTimeSeconds());
+                WebSessionRecord record = new WebSessionRecord(take.Account, take.LoginSession, antiForgery, m_time.GetUtcNow().ToUnixTimeSeconds(), WebSessionRules.AccountFingerprint(profile), generation);
                 if (!m_store.OpenSession(tokenHash, sessionHash, record, TimeSpan.FromHours(m_settings.MaxHours)))
                     return Refused("refused");
 
@@ -159,15 +265,31 @@ namespace Halcyon.Grid.UserServer.Modules
         private ResidentSession Identify(string session, out bool failed)
         {
             failed = false;
-            if (!m_settings.Enabled || !WebSessionRules.LooksLikeValue(session) || m_preconditions.Problem() != null)
+            if (!m_settings.Enabled || !WebSessionRules.LooksLikeValue(session))
                 return null;
 
             try
             {
                 string hash = WebSessionRules.Hash(session);
+                if (m_preconditions.Problem(out bool regionOnPagesHost) != null)
+                {
+                    // A condition that is not met hides every session. A region that was found on the pages' host ends them (a guard that clears again must not bring them back); a regions table that merely could
+                    // not be read, or another condition, does not: the session is good again when the condition is (review L3 of item C4).
+                    if (regionOnPagesHost)
+                        m_store.EndSession(hash);
+                    return null;
+                }
+
                 WebSessionRecord record = m_store.FindSession(hash);
                 if (record == null)
                     return null;
+
+                // A session of another generation was made before a start with the switch off: it is no session, and it is ended so that nothing brings it back.
+                if (record.Generation != Generation())
+                {
+                    m_store.EndSession(hash);
+                    return null;
+                }
 
                 // A session older than max_hours is over, whatever the store still holds (the setting may have been lowered).
                 if (m_time.GetUtcNow().ToUnixTimeSeconds() >= record.Created + m_settings.MaxHours * 3600L)
@@ -182,8 +304,16 @@ namespace Halcyon.Grid.UserServer.Modules
                     return null;
                 }
 
-                UserProfileData profile = m_users.GetUserProfile(new UUID(record.Account), false);
-                return profile == null ? null : new ResidentSession(record.Account, profile, record.AntiForgery);
+                // The account's row as the storage has it now: the profile cache lives for minutes and would not show a password changed by the toolkit, a block or a delete. A session ends when the password is not
+                // the one it was made under, or the account is blocked or gone: this does not depend on any ending hook having reached the store (review M2 of item C4).
+                UserProfileData profile = m_users.GetUserProfileFromStorage(new UUID(record.Account));
+                if (profile == null || WebSessionRules.IsBlockedOrDeleted(profile) || !String.Equals(WebSessionRules.AccountFingerprint(profile), record.Fingerprint, StringComparison.Ordinal))
+                {
+                    m_store.EndSession(hash);
+                    return null;
+                }
+
+                return new ResidentSession(record.Account, profile, record.AntiForgery);
             }
             catch (SharedStoreUnavailableException)
             {
