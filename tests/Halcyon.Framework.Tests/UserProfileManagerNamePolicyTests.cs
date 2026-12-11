@@ -32,6 +32,7 @@ namespace Halcyon.Framework.Tests
                             Stored = (UserProfileData)args[0];
                         return null;
                     case "GetUserByUUID":
+                    case "ReadUserByUUID":
                         return Stored != null && Stored.ID == (UUID)args[0] ? Stored : null;
                     default:
                         return method.ReturnType.IsValueType && method.ReturnType != typeof(void) ? Activator.CreateInstance(method.ReturnType) : null;

@@ -25,7 +25,10 @@ namespace Halcyon.Testing
 
             protected override object Invoke(MethodInfo method, object[] args)
             {
-                if (method.Name == "GetUserByName" && Owner != null && Owner.Taken.Contains(Key((string)args[0], (string)args[1])))
+                // a database that is away: the strict read throws, and the nullable one says null (what MySQLUserData does)
+                if (Owner != null && Owner.LookupsFail && method.Name == "ReadUserByName")
+                    throw new System.IO.IOException("the database could not be reached");
+                if ((method.Name == "GetUserByName" || method.Name == "ReadUserByName") && Owner != null && !Owner.LookupsFail && Owner.Taken.Contains(Key((string)args[0], (string)args[1])))
                     return new UserProfileData { ID = UUID.Random(), FirstName = (string)args[0], SurName = (string)args[1] };
                 return method.ReturnType.IsValueType && method.ReturnType != typeof(void) ? Activator.CreateInstance(method.ReturnType) : null;
             }
@@ -44,12 +47,24 @@ namespace Halcyon.Testing
 
         public List<Call> Calls { get; } = new List<Call>();
 
+        /// <summary>Every lookup fails, as a database that is away makes it (an account lookup answers no answer, never "there is none").</summary>
+        public bool LookupsFail { get; set; }
+
+        /// <summary>Makes the lookups fail from the moment a creation is asked for (the database went away during it).</summary>
+        public bool LookupsFailAfterTheCreationIsAsked { get; set; }
+
         /// <summary>The accounts <see cref="GetUserProfile(UUID, bool)"/> finds by id, for a caller that reads an account's age.</summary>
         public Dictionary<UUID, UserProfileData> Profiles { get; } = new Dictionary<UUID, UserProfileData>();
 
         public override UserProfileData GetUserProfile(UUID uuid, bool forceRefresh)
         {
-            return Profiles.TryGetValue(uuid, out UserProfileData profile) ? profile : null;
+            return !LookupsFail && Profiles.TryGetValue(uuid, out UserProfileData profile) ? profile : null;
+        }
+
+        public override UserProfileData LookUpUserProfile(UUID uuid, bool forceRefresh, out bool answered)
+        {
+            answered = !LookupsFail;
+            return !LookupsFail && Profiles.TryGetValue(uuid, out UserProfileData profile) ? profile : null;
         }
 
         /// <summary>What the next creation answers: a lost race (the claim of the name's skeleton failed) when set to a verdict, otherwise it makes the account.</summary>
@@ -84,6 +99,8 @@ namespace Halcyon.Testing
         public override UUID AddUser(string firstName, string lastName, string password, string email, uint regX, uint regY, UUID uuid, bool allowReservedName, out bool inventoryCreated, out NameVerdict refusal)
         {
             Calls.Add(new Call(firstName, lastName, email, regX, regY, uuid, allowReservedName));
+            if (LookupsFailAfterTheCreationIsAsked)
+                LookupsFail = true;
             inventoryCreated = false;
             refusal = NameVerdict.Allowed;
 

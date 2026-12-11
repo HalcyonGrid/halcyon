@@ -95,7 +95,14 @@ namespace Halcyon.Grid.UserServer.Modules
                 return "Malformed Param [" + param + "]";
             }
 
-            userProfile = m_userDataBaseService.GetUserProfile(id);
+            userProfile = m_userDataBaseService.LookUpUserProfile(id, false, out bool answered);
+
+            if (userProfile == null && !answered)
+            {
+                // The database did not answer: that is not a missing account.
+                httpResponse.StatusCode = 503;
+                return "The user could not be looked up just now.";
+            }
 
             if (userProfile == null)
             {
@@ -345,7 +352,9 @@ namespace Halcyon.Grid.UserServer.Modules
             if (requestData.Contains("avquery") && requestData.Contains("queryid"))
             {
                 queryID = new UUID((string)requestData["queryid"]);
-                returnAvatar = m_userDataBaseService.GenerateAgentPickerRequestResponse(queryID, (string)requestData["avquery"]);
+                returnAvatar = m_userDataBaseService.LookUpAgentPicker(queryID, (string)requestData["avquery"], out bool answered);
+                if (!answered)
+                    return LookupFailedResponse();   // a search that could not be made is not one that found no one
             }
 
             m_log.InfoFormat("[AVATARINFO]: Servicing Avatar Query: " + (string)requestData["avquery"]);
@@ -413,7 +422,9 @@ namespace Halcyon.Grid.UserServer.Modules
 
                 if (querysplit.Length == 2)
                 {
-                    userProfile = m_userDataBaseService.GetUserProfile(querysplit[0], querysplit[1]);
+                    userProfile = m_userDataBaseService.LookUpUserProfile(querysplit[0], querysplit[1], false, out bool answered);
+                    if (userProfile == null && !answered)
+                        return LookupFailedResponse();
                     if (userProfile == null)
                     {
                         return Util.CreateUnknownUserErrorResponse();
@@ -430,6 +441,17 @@ namespace Halcyon.Grid.UserServer.Modules
             }
 
             return ProfileToXmlRPCResponse(userProfile);
+        }
+
+        /// <summary>The answer to a lookup the database did not answer (<c>lookup_failed</c>): not <c>unknown_user</c>, which a caller takes for "there is no such account" and may act on or remember.</summary>
+        private static XmlRpcResponse LookupFailedResponse()
+        {
+            XmlRpcResponse failed = new XmlRpcResponse();
+            Hashtable failure = new Hashtable();
+            failure["error_type"] = "lookup_failed";
+            failure["error_desc"] = "The user could not be looked up just now";
+            failed.Value = failure;
+            return failed;
         }
 
         public XmlRpcResponse XmlRPCGetUserMethodUUID(XmlRpcRequest request, IPEndPoint remoteClient)
@@ -453,12 +475,7 @@ namespace Halcyon.Grid.UserServer.Modules
                     if (userProfile == null && !answered)
                     {
                         // The store could not be read: that is not "no such account", and the caller must not take it for one (a region remembers an unknown owner for a minute)
-                        XmlRpcResponse failed = new XmlRpcResponse();
-                        Hashtable failure = new Hashtable();
-                        failure["error_type"] = "lookup_failed";
-                        failure["error_desc"] = "The user could not be looked up just now";
-                        failed.Value = failure;
-                        return failed;
+                        return LookupFailedResponse();
                     }
                 }
                 catch (FormatException)
@@ -499,7 +516,10 @@ namespace Halcyon.Grid.UserServer.Modules
                     return Util.CreateUnknownUserErrorResponse();
                 }
 
-                UserAgentData agentData = m_userDataBaseService.GetUserAgent(guess);
+                UserAgentData agentData = m_userDataBaseService.LookUpUserAgent(guess, false, out bool answered);
+
+                if (agentData == null && !answered)
+                    return LookupFailedResponse();
 
                 if (agentData == null)
                 {
@@ -555,7 +575,9 @@ namespace Halcyon.Grid.UserServer.Modules
             }
 
             UUID UserUUID = new UUID((string)requestData["avatar_uuid"]);
-            UserProfileData userProfile = m_userDataBaseService.GetUserProfile(UserUUID);
+            UserProfileData userProfile = m_userDataBaseService.LookUpUserProfile(UserUUID, false, out bool answered);
+            if (null == userProfile && !answered)
+                return LookupFailedResponse();
             if (null == userProfile)
             {
                 return Util.CreateUnknownUserErrorResponse();

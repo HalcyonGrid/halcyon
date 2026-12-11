@@ -153,6 +153,20 @@ namespace Halcyon.Testing
                 return base.LookUpUserProfile(uuid, out answered);   // nothing is stored: a definite "no such account" (a temporary profile is still found)
             }
 
+            public override UserProfileData LookUpUserProfile(string firstName, string lastName, bool forceRefresh, out bool answered)
+            {
+                System.Threading.Interlocked.Increment(ref Calls);
+                if (Profiles.LookupsThrow)
+                    throw new System.IO.IOException("the user service could not be asked");
+                if (Profiles.LookupsFail)
+                {
+                    answered = false;
+                    return null;
+                }
+
+                return base.LookUpUserProfile(firstName, lastName, forceRefresh, out answered);
+            }
+
             public override UserProfileData SetupMasterUser(string firstName, string lastName) { return null; }
             public override UserProfileData SetupMasterUser(string firstName, string lastName, string password) { return null; }
             public override UserProfileData SetupMasterUser(UUID uuid) { return null; }

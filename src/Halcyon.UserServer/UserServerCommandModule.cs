@@ -267,7 +267,15 @@ namespace Halcyon.Grid.UserServer
                 return;
             }
 
-            if (null == m_userDataBaseService.GetUserProfile(firstName, lastName))
+            UserProfileData existing = m_userDataBaseService.LookUpUserProfile(firstName, lastName, false, out bool existingAnswered);
+            if (existing == null && !existingAnswered)
+            {
+                // A name that could not be looked up is not a free one.
+                m_log.Error("[USERS]: The database did not say whether that name is taken; nothing was created. Try again.");
+                return;
+            }
+
+            if (null == existing)
             {
                 // A new account is held to the account name rule (handoff brief 62, part B): NFC, Unicode letters, marks and digits, no whitespace, no dot in a first name. A name that already exists is left alone
                 // (the branches below), as is any account that was made before the rule. The one function that makes an account (ADR 0051 decision 3.1) does the checking and the making, as for the admin API and sign-up;
@@ -471,6 +479,7 @@ namespace Halcyon.Grid.UserServer
                         catch (Exception)
                         {
                             m_log.Error("[LOGOFF]: Error getting user data from the database.");
+                            break;   // not "the user doesn't exist"
                         }
 
                         // The method the admin API's POST /v1/users/{id}/logoff calls too.

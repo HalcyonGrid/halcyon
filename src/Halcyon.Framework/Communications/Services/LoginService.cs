@@ -406,6 +406,12 @@ namespace Halcyon.Framework.Communications.Services
 
                         authenticated = TryAuthenticateXmlRpcLogin(request, firstname, lastname, account, out userProfile, out passwordOutcome);
                     }
+                    catch (AccountLookupFailedException)
+                    {
+                        // The account could not be looked up: not a wrong name or password, so nothing is counted against the name or the address.
+                        m_log.Warn("[LOGIN END]: XMLRPC The account of a login could not be looked up; the viewer is asked to try again.");
+                        return logResponse.CreateAccountLookupUnavailableResponse();
+                    }
                     finally
                     {
                         slot.Dispose();
@@ -866,6 +872,11 @@ namespace Halcyon.Framework.Communications.Services
             {
                 return BoundedWait.Run(throttle.AttemptAsync(() => Task.FromResult(subject()), address), ThrottleTimeout);
             }
+            catch (AccountLookupFailedException)
+            {
+                // The account the attempt is counted against could not be looked up: that is the caller's to answer, and nothing was counted.
+                throw;
+            }
             catch (Exception e)
             {
                 if (failClosedFor == null)
@@ -971,6 +982,10 @@ namespace Halcyon.Framework.Communications.Services
                     {
                         UUID webloginkey = new UUID((string)requestData["web_login_key"]);
                         GoodLogin = AuthenticateUser(userProfile, webloginkey);
+                    }
+                    catch (AccountLookupFailedException)
+                    {
+                        throw;   // the key could not be read: that is no wrong key, and the login answers it
                     }
                     catch (Exception e)
                     {
@@ -1184,10 +1199,29 @@ namespace Halcyon.Framework.Communications.Services
 
             if (keysvals.ContainsKey("show_login_form"))
             {
-                UserProfileData user;
-                bool goodweblogin = CheckWebLogin(firstname, lastname, password, PageClientAddress(keysvals), out user);
+                UserProfileData user = null;
+                bool goodweblogin = false;
+                bool lookupFailed = false;
+                try
+                {
+                    goodweblogin = CheckWebLogin(firstname, lastname, password, PageClientAddress(keysvals), out user);
+                }
+                catch (AccountLookupFailedException)
+                {
+                    // Not "the name and password did not match": the account could not be looked up, and nothing was counted.
+                    lookupFailed = true;
+                    m_log.Warn("[WEB LOGIN]: The account of a login could not be looked up; the page asks to try again.");
+                }
 
-                if (goodweblogin)
+                if (lookupFailed)
+                {
+                    errormessages = "The grid could not check your account just now. Please try again in a moment.";
+
+                    loginform = GetLoginForm(firstname, lastname, location, region, grid, channel, version, lang, password, errormessages);
+                    returnactions["int_response_code"] = statuscode;
+                    returnactions["str_response_string"] = loginform;
+                }
+                else if (goodweblogin)
                 {
                     UUID webloginkey = UUID.Random();
                     StoreWebLoginKey(user.ID, webloginkey);
@@ -1431,7 +1465,8 @@ namespace Halcyon.Framework.Communications.Services
         public virtual UserProfileData GetTheUser(string firstname, string lastname)
         {
             // Login service must always force a refresh here, since local/VM User server may have updated data on logout.
-            return m_userManager.GetUserProfile(firstname, lastname, true);
+            // A lookup that could not be made throws AccountLookupFailedException: it is no unknown name, which is a wrong login (handoff brief 123 item L3).
+            return m_userManager.ReadUserProfile(firstname, lastname, true);
         }
 
         /// <summary>

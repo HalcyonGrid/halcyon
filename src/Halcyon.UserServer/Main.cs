@@ -299,7 +299,7 @@ namespace Halcyon.Grid.UserServer
             };
             // The access routes (role templates, an account's scopes, who holds a scope) go where the accounts are, and the log-off of an account (this process knows where an account is).
             adminApiGroups.AddRange(Halcyon.AdminApi.Auth.AdminApiHosting.AccessGroups(accounts, Cfg.DatabaseConnect, m_userDataBaseService, (user, message) =>
-                m_loginService.LogOffAccount(m_userDataBaseService.GetUserProfile(new LibreMetaverse.UUID(user)), message), m_signUpSettings?.ApplicationDays ?? 14,
+                m_loginService.LogOffAccount(m_userDataBaseService.ReadUserProfile(new LibreMetaverse.UUID(user), false), message), m_signUpSettings?.ApplicationDays ?? 14,
                 ReadAccountTerms, m_webSession == null ? null : (Func<Guid, int>)(user => m_webSession.EndAccountStrict(new LibreMetaverse.UUID(user))), m_twoFactor));
             m_adminApi = Halcyon.AdminApi.AdminApiServer.FromConfig(adminApiConfig, adminApiGroups, () => !Health.IsShuttingDown, m_sharedStore);
             Halcyon.AdminApi.Auth.AdminApiHosting.Attach(m_adminApi, m_securityConfig, Cfg.DatabaseConnect);
@@ -680,7 +680,8 @@ namespace Halcyon.Grid.UserServer
         /// <summary>What GET /v1/users/{id}/terms reads: null for an account that is not there.</summary>
         private Halcyon.AdminApi.Grid.UserTermsModel ReadAccountTerms(Guid user)
         {
-            if (m_userDataBaseService.GetUserProfile(new LibreMetaverse.UUID(user)) == null)
+            // A lookup that could not be made throws (the route answers 503), and only an account that is not there is null.
+            if (m_userDataBaseService.ReadUserProfile(new LibreMetaverse.UUID(user), false) == null)
                 return null;
 
             string version = m_terms.Version;

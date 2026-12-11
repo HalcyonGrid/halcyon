@@ -181,7 +181,7 @@ namespace Halcyon.Framework.Communications
                 bool taken;
                 try
                 {
-                    taken = users.GetUserProfile(firstName, lastName) != null;
+                    taken = users.ReadUserProfile(firstName, lastName, false) != null;
                 }
                 catch (Exception e)
                 {
@@ -237,7 +237,8 @@ namespace Halcyon.Framework.Communications
         {
             try
             {
-                return users.GetUserProfile(id, true) != null;
+                UserProfileData found = users.LookUpUserProfile(id, true, out bool answered);
+                return found != null || !answered;
             }
             catch (Exception)
             {
@@ -292,7 +293,8 @@ namespace Halcyon.Framework.Communications
                 if (users.Names != null)
                 {
                     // The name in use (whatever its case, accents and width: the column's collation) is its own answer, whatever the policy says of it.
-                    if (users.GetUserProfile(firstName, lastName) != null)
+                    // A lookup that could not be made throws (AccountLookupFailedException) and is refused below as a failure: a name that could not be looked up is never free.
+                    if (users.ReadUserProfile(firstName, lastName, false) != null)
                         return Refused(AccountCreationOutcome.NameInUse, firstName, lastName);
 
                     NameVerdict verdict = users.Names.Check(NameSet.Account, canonical);

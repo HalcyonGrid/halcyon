@@ -246,6 +246,12 @@ namespace Halcyon.Framework.Communications.Services
             return GenerateFailureResponse("mfa_unavailable", "The grid could not check your second factor just now. Please contact the grid's operator if this goes on.", "false");
         }
 
+        /// <summary>The account could not be looked up (the database did not answer): the viewer is asked to try again, and it is not said that the name or the password is wrong.</summary>
+        public XmlRpcResponse CreateAccountLookupUnavailableResponse()
+        {
+            return GenerateFailureResponse("key", "The grid could not look up your account just now. Please try again in a moment.", "false");
+        }
+
         public XmlRpcResponse CreateLoginFailedResponse()
         {
             return

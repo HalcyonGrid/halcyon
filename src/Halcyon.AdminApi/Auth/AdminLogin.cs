@@ -51,7 +51,7 @@ namespace Halcyon.AdminApi.Auth
                 throw new ArgumentNullException(nameof(users));
 
             return new AdminAccounts(
-                (first, last) => users.GetUserProfile(first, last, true),
+                (first, last) => users.ReadUserProfile(first, last, true),   // a lookup that could not be made throws: the API answers 503, never "wrong password" or 404
                 users.GetUserProfileFromStorage,
                 (profile, password) =>
                 {

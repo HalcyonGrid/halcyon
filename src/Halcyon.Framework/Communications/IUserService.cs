@@ -74,6 +74,15 @@ namespace Halcyon.Framework.Communications
         /// </summary>
         UserProfileData LookUpUserProfile(UUID uuid, out bool answered);
 
+        /// <summary><see cref="LookUpUserProfile(UUID, out bool)"/> that can ask storage past the caches (<paramref name="forceRefresh"/>, which never skips a temporary profile).</summary>
+        UserProfileData LookUpUserProfile(UUID uuid, bool forceRefresh, out bool answered);
+
+        /// <summary>
+        /// <see cref="LookUpUserProfile(UUID, bool, out bool)"/> by the account's first and last name (the user table's idea of a name: names are compared composed, and accents and case do not matter). Null with
+        /// <paramref name="answered"/> true is "there is no such account"; with it false the lookup could not be made, and a caller about to refuse, create, forget or count a failure must not take it for that.
+        /// </summary>
+        UserProfileData LookUpUserProfile(string firstName, string lastName, bool forceRefresh, out bool answered);
+
         // Just call these if all you need is the name from cache.
         UUID Name2Key(string firstName, string lastName);
         UUID Name2Key(string name);

@@ -54,6 +54,23 @@ namespace Halcyon.Data
             throw new NotSupportedException(GetType().Name + " cannot tell a missing account from a lookup that failed");
         }
 
+        /// <summary>
+        /// Returns a user profile by the account's first and last name, telling "there is no such account" from "the store could not be asked" as <see cref="ReadUserByUUID"/> does: null when the store (or the user server)
+        /// says there is no such account, an exception when the lookup could not be made or was not answered. <see cref="GetUserByName"/> says null to both.
+        /// </summary>
+        UserProfileData ReadUserByName(string fname, string lname)
+        {
+            throw new NotSupportedException(GetType().Name + " cannot tell a missing account from a lookup that failed");
+        }
+
+        /// <summary>
+        /// <see cref="GeneratePickerResults"/>, but a search that could not be made throws: an empty list is only ever a search that found nothing. A plugin that cannot tell the two apart does not support this (the default).
+        /// </summary>
+        List<AvatarPickerAvatar> ReadPickerResults(UUID queryID, string query)
+        {
+            throw new NotSupportedException(GetType().Name + " cannot tell a search that found nothing from one that failed");
+        }
+
         //UserInterestsData GetUserInterests(UUID user);
         /// <summary>
         /// Returns a users profile by searching their username parts

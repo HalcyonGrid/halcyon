@@ -118,6 +118,19 @@ namespace Halcyon.Framework.Communications
             return null;
         }
 
+        /// <summary>The account's row by name, a failed read thrown; null when no plugin has the account (<see cref="IUserDataPlugin.ReadUserByName"/>).</summary>
+        public UserProfileData ReadUserProfileData(string fname, string lname)
+        {
+            foreach (IUserDataPlugin plugin in m_plugins)
+            {
+                UserProfileData profile = plugin.ReadUserByName(fname, lname);
+                if (profile != null)
+                    return profile;
+            }
+
+            return null;
+        }
+
         public virtual UserAgentData GetAgentData(UUID uuid)
         {
             // m_log.DebugFormat("[USERSTORAGE]: GetAgentData plugin request for {0}", uuid);
@@ -272,6 +285,20 @@ namespace Halcyon.Framework.Communications
             return allPickerList;
         }
         
+        /// <summary>The accounts a search finds, a search that could not be made thrown (an empty list is a search that found nothing: <see cref="IUserDataPlugin.ReadPickerResults"/>).</summary>
+        public List<AvatarPickerAvatar> ReadAgentPickerResults(UUID queryID, string query)
+        {
+            List<AvatarPickerAvatar> all = new List<AvatarPickerAvatar>();
+            foreach (IUserDataPlugin plugin in m_plugins)
+            {
+                List<AvatarPickerAvatar> found = plugin.ReadPickerResults(queryID, query);
+                if (found != null)
+                    all.AddRange(found);
+            }
+
+            return all;
+        }
+
         /// <summary>Sets a password in the first plugin that can (the user database; the region-side plugin cannot).</summary>
         public virtual bool SetUserPassword(UUID user, string passwordHash, string passwordSalt, string passwordHash2, int passwordScheme, string passwordMarker)
         {

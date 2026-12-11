@@ -18,10 +18,13 @@ namespace Halcyon.Region.Tests
         private sealed class Plugin : OGS1UserDataPlugin
         {
             public Func<Hashtable> Answer;
+            public Func<Hashtable> NameAnswer;
 
             public Plugin() : base(null, null) { }
 
             protected override Hashtable AskForUserByUuid(UUID avatarID) { return Answer(); }
+
+            protected override Hashtable AskForUserByName(string name) { return NameAnswer(); }
         }
 
         private static Hashtable Error(string kind) { return new Hashtable { ["error_type"] = kind, ["error_desc"] = "x" }; }
@@ -79,6 +82,28 @@ namespace Halcyon.Region.Tests
             UserProfileData read = plugin.ReadUserByUUID(id);
 
             Assert.That(read, Is.Not.Null);
+            Assert.That(read.ID, Is.EqualTo(id));
+        }
+
+        [Test]
+        public void ALookupByNameTellsAMissingAccountFromAFailureAsALookupByIdDoes()
+        {
+            Assert.That(new Plugin { NameAnswer = () => Error("unknown_user") }.ReadUserByName("Ada", "Resident"), Is.Null, "only unknown_user is a no");
+
+            foreach (string kind in new[] { "lookup_failed", "access_denied", "something_else" })
+                Assert.That(() => new Plugin { NameAnswer = () => Error(kind) }.ReadUserByName("Ada", "Resident"), Throws.InvalidOperationException, kind);
+
+            Assert.That(() => new Plugin { NameAnswer = () => throw new System.Net.WebException("timed out") }.ReadUserByName("Ada", "Resident"), Throws.TypeOf<System.Net.WebException>());
+            Assert.That(() => new Plugin { NameAnswer = () => null }.ReadUserByName("Ada", "Resident"), Throws.InvalidOperationException, "no answer at all is a failure");
+        }
+
+        [Test]
+        public void AProfileIsReadByName()
+        {
+            UUID id = UUID.Random();
+
+            UserProfileData read = new Plugin { NameAnswer = () => Profile(id) }.ReadUserByName("Ada", "Resident");
+
             Assert.That(read.ID, Is.EqualTo(id));
         }
     }

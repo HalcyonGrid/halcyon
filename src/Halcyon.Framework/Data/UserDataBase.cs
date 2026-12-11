@@ -42,6 +42,17 @@ namespace Halcyon.Data
             throw new NotSupportedException(GetType().Name + " cannot tell a missing account from a lookup that failed");
         }
         public abstract UserProfileData GetUserByName(string fname, string lname);
+        /// <summary>See <see cref="IUserDataPlugin.ReadUserByName"/>: a store that can tell a missing account from a failed read overrides it.</summary>
+        public virtual UserProfileData ReadUserByName(string fname, string lname)
+        {
+            throw new NotSupportedException(GetType().Name + " cannot tell a missing account from a lookup that failed");
+        }
+
+        /// <summary>See <see cref="IUserDataPlugin.ReadPickerResults"/>: a store that can tell a search that found nothing from a failed one overrides it.</summary>
+        public virtual List<AvatarPickerAvatar> ReadPickerResults(UUID queryID, string query)
+        {
+            throw new NotSupportedException(GetType().Name + " cannot tell a search that found nothing from one that failed");
+        }
         public abstract UserAgentData GetAgentByUUID(UUID user);
         public abstract UserAgentData ReadAgentByUUID(UUID user);
         public abstract bool EndAgentSession(UUID user, UUID session, int logoutTime);

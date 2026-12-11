@@ -441,6 +441,11 @@ namespace Halcyon.Framework.Communications
 
         public virtual UserProfileData LookUpUserProfile(UUID uuid, out bool answered)
         {
+            return LookUpUserProfile(uuid, false, out answered);
+        }
+
+        public virtual UserProfileData LookUpUserProfile(UUID uuid, bool forceRefresh, out bool answered)
+        {
             answered = true;
             if (uuid == UUID.Zero)
                 return null;    // no user specified: there is no such account
@@ -451,11 +456,14 @@ namespace Halcyon.Framework.Communications
                 if (m_tempDataByUUID.TryGetValue(uuid, out profile))
                     return profile;
 
-                profile = TryGetUserProfile(uuid, false);
-                if (profile != null)
+                if (!forceRefresh)
                 {
-                    profile.CurrentAgent = GetUserAgent(uuid, false);
-                    return profile;
+                    profile = TryGetUserProfile(uuid, false);
+                    if (profile != null)
+                    {
+                        profile.CurrentAgent = GetUserAgent(uuid, false);
+                        return profile;
+                    }
                 }
             }
 
@@ -465,22 +473,73 @@ namespace Halcyon.Framework.Communications
             }
             catch (Exception e) when (!(e is OutOfMemoryException))
             {
-                // The storage (or the user server) could not be asked, or did not answer: that is not "no such account".
+                // The storage (or the user server) could not be asked, or did not answer: that is not "no such account". What the cache holds of the account is left as it is.
                 m_log.WarnFormat("[USER PROFILES]: the lookup of account {0} was not answered ({1}: {2})", uuid, e.GetType().Name, e.Message);
                 answered = false;
                 return null;
             }
 
-            lock (m_userDataLock)
+            return KeepWhatWasRead(profile, uuid, forceRefresh, out answered);
+        }
+
+        public virtual UserProfileData LookUpUserProfile(string firstName, string lastName, bool forceRefresh, out bool answered)
+        {
+            // A name is stored composed (NFC); a viewer or a client may send it decomposed. The database's collation treats the two as one, but the caches below are keyed by the text, so ask with the composed
+            // spelling. Only that: a look-alike is never mapped to an account (the login lookup is by collation, never by skeleton).
+            firstName = AccountRules.NormalizeName(firstName) ?? firstName;
+            lastName = AccountRules.NormalizeName(lastName) ?? lastName;
+            string name = firstName.Trim() + " " + lastName.Trim();
+            answered = true;
+
+            if (name == " ")
+                return null;    // no user specified: there is no such account
+
+            UUID uuid = TryGetUUIDByName(name, false);
+            if (uuid != UUID.Zero)
+                return LookUpUserProfile(uuid, forceRefresh, out answered);    // in case it has expired
+
+            UserProfileData profile;
+            try
             {
-                if (profile != null)
+                profile = m_storage.ReadUserProfileData(firstName, lastName);
+            }
+            catch (Exception e) when (!(e is OutOfMemoryException))
+            {
+                m_log.WarnFormat("[USER PROFILES]: the lookup of an account by name was not answered ({0}: {1})", e.GetType().Name, e.Message);
+                answered = false;
+                return null;
+            }
+
+            if (profile == null)
+                return null;    // storage says there is no such account (a name that is not cached is not removed from anything)
+
+            return KeepWhatWasRead(profile, profile.ID, forceRefresh, out answered);
+        }
+
+        /// <summary>An account's row that was read from storage (null: storage has no such account), with its agent, kept in the cache. <paramref name="answered"/> is false when the agent could not be read: the profile is not complete.</summary>
+        private UserProfileData KeepWhatWasRead(UserProfileData profile, UUID uuid, bool forceRefresh, out bool answered)
+        {
+            answered = true;
+            if (profile != null)
+            {
+                UserAgentData agent = LookUpUserAgent(uuid, forceRefresh, out bool agentAnswered);
+                if (!agentAnswered)
                 {
-                    profile.CurrentAgent = GetUserAgent(uuid, false);
-                    ReplaceUserData(profile);
-                    return profile;
+                    answered = false;
+                    return null;
                 }
 
-                // not found in storage: a temporary profile made meanwhile is the answer, and otherwise whatever was cached of it goes
+                lock (m_userDataLock)
+                {
+                    profile.CurrentAgent = agent;
+                    ReplaceUserData(profile);
+                }
+                return profile;
+            }
+
+            // not found in storage: a temporary profile made meanwhile is the answer, and otherwise whatever was cached of it goes
+            lock (m_userDataLock)
+            {
                 if (!m_tempDataByUUID.TryGetValue(uuid, out profile))
                     RemoveUserData(uuid);
             }
@@ -711,6 +770,83 @@ namespace Halcyon.Framework.Communications
         public UserAgentData GetUserAgent(UUID uuid)
         {
             return GetUserAgent(uuid, false);
+        }
+
+        /// <summary>
+        /// The agent's row as <see cref="GetUserAgent(UUID, bool)"/> reads it, and whether a null is an answer: <paramref name="answered"/> is false when the user server's database could not be read, which is not "the agent
+        /// has no session row" (the nullable call says null to both, and removes what it had cached). Only the user server's own storage can tell them apart; a region's asks the user server for the row, as it always has.
+        /// </summary>
+        public UserAgentData LookUpUserAgent(UUID uuid, bool forceRefresh, out bool answered)
+        {
+            answered = true;
+            if (!m_caching.IsUserServer)
+                return GetUserAgent(uuid, forceRefresh);
+
+            if (m_caching.CacheAgents && !forceRefresh)
+            {
+                lock (m_agentDataByUUID)
+                {
+                    TimestampedItem<UserAgentData> item;
+                    if (m_agentDataByUUID.TryGetValue(uuid, out item) && item.ElapsedSeconds < CACHE_ITEM_EXPIRY && item.Item.ProfileID != UUID.Zero)
+                        return item.Item;
+                }
+            }
+
+            UserAgentData agent;
+            try
+            {
+                agent = m_storage.ReadAgentData(uuid);
+            }
+            catch (Exception e) when (!(e is OutOfMemoryException))
+            {
+                m_log.WarnFormat("[USER PROFILES]: the lookup of the agent of account {0} was not answered ({1}: {2})", uuid, e.GetType().Name, e.Message);
+                answered = false;
+                return null;
+            }
+
+            if (agent != null)
+                ReplaceAgentData(agent);
+            else
+                RemoveAgentData(uuid);
+
+            return agent;
+        }
+
+        /// <summary>The accounts a search finds, and whether an empty list is an answer: <paramref name="answered"/> is false when the search could not be made (<see cref="GenerateAgentPickerRequestResponse"/> says an empty list to both).</summary>
+        public virtual List<AvatarPickerAvatar> LookUpAgentPicker(UUID queryID, string query, out bool answered)
+        {
+            answered = true;
+            try
+            {
+                return m_storage.ReadAgentPickerResults(queryID, query);
+            }
+            catch (Exception e) when (!(e is OutOfMemoryException))
+            {
+                m_log.WarnFormat("[USER PROFILES]: an avatar search was not answered ({0}: {1})", e.GetType().Name, e.Message);
+                answered = false;
+                return new List<AvatarPickerAvatar>();
+            }
+        }
+
+        /// <summary>
+        /// The account by name, or null when there is no such account, and a lookup that could not be made thrown as <see cref="AccountLookupFailedException"/>: for a caller that must never take a failure for "no such
+        /// account" (a name is free, a login's account is unknown) and has no use for the difference otherwise.
+        /// </summary>
+        public UserProfileData ReadUserProfile(string firstName, string lastName, bool forceRefresh)
+        {
+            UserProfileData profile = LookUpUserProfile(firstName, lastName, forceRefresh, out bool answered);
+            if (profile == null && !answered)
+                throw new AccountLookupFailedException();
+            return profile;
+        }
+
+        /// <summary><see cref="ReadUserProfile(string, string, bool)"/> by id.</summary>
+        public UserProfileData ReadUserProfile(UUID uuid, bool forceRefresh)
+        {
+            UserProfileData profile = LookUpUserProfile(uuid, forceRefresh, out bool answered);
+            if (profile == null && !answered)
+                throw new AccountLookupFailedException();
+            return profile;
         }
 
         #endregion
@@ -953,7 +1089,7 @@ namespace Halcyon.Framework.Communications
         /// </summary>
         public UUID ReadWebLoginKey(UUID agentID)
         {
-            UserProfileData current = m_storage.GetUserProfileData(agentID);
+            UserProfileData current = ReadFromStorage(agentID);   // a read that could not be made throws: it is no "account without a key"
             return current == null ? UUID.Zero : current.WebLoginKey;
         }
 
@@ -1217,6 +1353,17 @@ namespace Halcyon.Framework.Communications
             UserProfileData userProfile = GetUserProfile(uuid, true);
             if (userProfile == null)
             {
+                // A null may be a read that could not be made: ask again where the difference shows, and do not call that "no such account" (the session is not known to be over, and nothing here says it is).
+                userProfile = LookUpUserProfile(uuid, true, out bool answered);
+                if (userProfile == null && !answered)
+                {
+                    m_log.Warn("[LOGOUT]: The account of a log-off could not be read; its session was not ended");
+                    return LogoffOutcome.Failed;
+                }
+            }
+
+            if (userProfile == null)
+            {
                 m_log.Warn("[LOGOUT]: Unknown User logged out");
                 return LogoffOutcome.NoAgent;
             }
@@ -1330,7 +1477,8 @@ namespace Halcyon.Framework.Communications
                 // The password columns are always read from storage, never taken from the profile the caller has: that one comes from a
                 // cache that lives for minutes (GetUserProfile's forceRefresh does not bypass it), and a website's password reset or
                 // block must take effect at the next login, not at the next expiry.
-                UserProfileData current = m_storage.GetUserProfileData(profile.ID);
+                // A read that fails throws (AccountLookupFailedException): it is no wrong password, and the login says so and counts nothing.
+                UserProfileData current = ReadFromStorage(profile.ID);
                 if (current == null)
                 {
                     outcome = Halcyon.Security.PasswordOutcome.Rejected;
@@ -1407,11 +1555,25 @@ namespace Halcyon.Framework.Communications
         /// <summary>
         /// The account as storage has it now, past every cache (<see cref="GetUserProfile(UUID, bool)"/> answers from a cache that
         /// lives for minutes even when forced): for a decision that must see a change at once, such as the god level the admin
-        /// API's login copies into a token. Null when there is no such account.
+        /// API's login copies into a token. Null when there is no such account; a read that could not be made throws <see cref="AccountLookupFailedException"/>, never the null of a missing account.
         /// </summary>
         public virtual UserProfileData GetUserProfileFromStorage(UUID uuid)
         {
-            return uuid == UUID.Zero ? null : m_storage.GetUserProfileData(uuid);
+            return uuid == UUID.Zero ? null : ReadFromStorage(uuid);
+        }
+
+        /// <summary>The account's row from storage, a read that could not be made thrown as <see cref="AccountLookupFailedException"/> (logged once, with the type of the failure and never a statement's text).</summary>
+        private UserProfileData ReadFromStorage(UUID uuid)
+        {
+            try
+            {
+                return m_storage.ReadUserProfileData(uuid);
+            }
+            catch (Exception e) when (!(e is OutOfMemoryException))
+            {
+                m_log.WarnFormat("[USER PROFILES]: the lookup of account {0} was not answered ({1}: {2})", uuid, e.GetType().Name, e.Message);
+                throw new AccountLookupFailedException(e);
+            }
         }
 
         /// <summary>A login for a name that does not exist: spends the time a real check would (ADR 0021 point 8).</summary>
@@ -1482,7 +1644,8 @@ namespace Halcyon.Framework.Communications
         {
             inventoryCreated = false;
             refusal = NameVerdict.Allowed;
-            UserProfileData userProf = GetUserProfile(firstName, lastName);
+            // A name that could not be looked up is never free: the lookup throws AccountLookupFailedException and nothing is made.
+            UserProfileData userProf = ReadUserProfile(firstName, lastName, false);
             if (userProf != null)
             {
                 m_log.Error("[USERSTORAGE]: Not creating user. User already exists ");
@@ -1519,9 +1682,10 @@ namespace Halcyon.Framework.Communications
             {
                 return CreateAccount(firstName, lastName, password, email, regX, regY, uuid, out inventoryCreated, names, claimed);
             }
-            catch
+            catch (Exception e) when (!(e is AccountLookupFailedException))
             {
                 // The release may fail too (the database is away): that must not replace the exception that made it necessary.
+                // Not for a row that could not be read back: it may exist, and then its claim is its own.
                 if (claimed)
                     ReleaseClaim(names, uuid);
                 throw;
@@ -1569,7 +1733,9 @@ namespace Halcyon.Framework.Communications
 
             m_storage.AddUser(user);
 
-            userProf = GetUserProfile(uuid);
+            // Whether the row was stored is read back. A read that could not be made says nothing of it: the row may exist, so its name stays claimed (halcyon-admin names orphans lists a claim
+            // that turns out to have no account) and the caller is told the creation failed, never that nothing was stored.
+            userProf = ReadUserProfile(uuid, false);
             if (userProf == null)
             {
                 // The row was not stored: the name is not taken, so its skeleton is not either.

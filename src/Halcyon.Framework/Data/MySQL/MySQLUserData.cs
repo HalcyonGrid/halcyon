@@ -296,30 +296,37 @@ namespace Halcyon.Data.MySQL
 
         public override UserProfileData GetUserByName(string user, string last)
         {
-            // Account names are utf8mb4 (core upgrade 19): any character may match. Half of a surrogate pair is not a character, and no name holds it.
-            if (IdentifierText.HasUnpairedSurrogate(user) || IdentifierText.HasUnpairedSurrogate(last))
-                return null;
-
             try
             {
-                Dictionary<string, object> param = new Dictionary<string, object>();
-                param["?first"] = user;
-                param["?second"] = last;
-
-                using (ISimpleDB conn = _connFactory.GetConnection())
-                {
-                    string query = "SELECT * FROM " + m_usersTableName + " WHERE username = ?first AND lastname = ?second";
-                    using (IDataReader reader = conn.QueryAndUseReader(query, param))
-                    {
-                        UserProfileData row = readUserRow(reader);
-                        return row;
-                    }
-                }
+                return ReadUserByName(user, last);
             }
             catch (Exception e)
             {
                 m_log.Error(e.ToString());
                 return null;
+            }
+        }
+
+        /// <summary>
+        /// See IUserDataPlugin: the row of the account with this name, null when there is none, and a failed read thrown (<see cref="GetUserByName"/> logs it and says null, which is "no such account" to its callers).
+        /// </summary>
+        public override UserProfileData ReadUserByName(string user, string last)
+        {
+            // Account names are utf8mb4 (core upgrade 19): any character may match. Half of a surrogate pair is not a character, and no name holds it.
+            if (IdentifierText.HasUnpairedSurrogate(user) || IdentifierText.HasUnpairedSurrogate(last))
+                return null;
+
+            Dictionary<string, object> param = new Dictionary<string, object>();
+            param["?first"] = user;
+            param["?second"] = last;
+
+            using (ISimpleDB conn = _connFactory.GetConnection())
+            {
+                string query = "SELECT * FROM " + m_usersTableName + " WHERE username = ?first AND lastname = ?second";
+                using (IDataReader reader = conn.QueryAndUseReader(query, param))
+                {
+                    return readUserRow(reader);
+                }
             }
         }
 
@@ -524,32 +531,39 @@ namespace Halcyon.Data.MySQL
 
         public override List<AvatarPickerAvatar> GeneratePickerResults(UUID queryID, string query)
         {
+            try
+            {
+                return ReadPickerResults(queryID, query);
+            }
+            catch (Exception e)
+            {
+                m_log.Error(e.ToString());
+                return new List<AvatarPickerAvatar>();
+            }
+        }
+
+        /// <summary>See IUserDataPlugin: the accounts the search finds (an empty list is a search that found nothing), and a search that could not be made thrown (<see cref="GeneratePickerResults"/> logs it and says an empty list).</summary>
+        public override List<AvatarPickerAvatar> ReadPickerResults(UUID queryID, string query)
+        {
             List<AvatarPickerAvatar> returnlist = new List<AvatarPickerAvatar>();
 
             string statement = BuildPickerStatement(m_usersTableName, query, out Dictionary<string, object> param);
             if (statement == null)
                 return returnlist;   // nothing to search for is nothing found
 
-            try
+            using (ISimpleDB conn = _connFactory.GetConnection())
             {
-                using (ISimpleDB conn = _connFactory.GetConnection())
+                using (IDataReader reader = conn.QueryAndUseReader(statement, param))
                 {
-                    using (IDataReader reader = conn.QueryAndUseReader(statement, param))
+                    while (reader.Read())
                     {
-                        while (reader.Read())
-                        {
-                            AvatarPickerAvatar user = new AvatarPickerAvatar();
-                            user.AvatarID = new UUID(Convert.ToString(reader["UUID"]));
-                            user.firstName = (string)reader["username"];
-                            user.lastName = (string)reader["lastname"];
-                            returnlist.Add(user);
-                        }
+                        AvatarPickerAvatar user = new AvatarPickerAvatar();
+                        user.AvatarID = new UUID(Convert.ToString(reader["UUID"]));
+                        user.firstName = (string)reader["username"];
+                        user.lastName = (string)reader["lastname"];
+                        returnlist.Add(user);
                     }
                 }
-            }
-            catch (Exception e)
-            {
-                m_log.Error(e.ToString());
             }
             return returnlist;
         }
@@ -563,18 +577,7 @@ namespace Halcyon.Data.MySQL
         {
             try
             {
-                Dictionary<string, object> param = new Dictionary<string, object>();
-                param["?uuid"] = uuid.ToString();
-
-                using (ISimpleDB conn = _connFactory.GetConnection())
-                {
-                    using (IDataReader reader = conn.QueryAndUseReader("SELECT * FROM " + m_usersTableName + " WHERE UUID = ?uuid", param))
-                    {
-                        UserProfileData row = readUserRow(reader);
-
-                        return row;
-                    }
-                }
+                return ReadUserByUUID(uuid);
             }
             catch (Exception e)
             {
@@ -618,8 +621,16 @@ namespace Halcyon.Data.MySQL
         /// <returns>The users session</returns>
         public override UserAgentData GetAgentByName(string user, string last)
         {
-            UserProfileData profile = GetUserByName(user, last);
-            return GetAgentByUUID(profile.ID);
+            try
+            {
+                UserProfileData profile = ReadUserByName(user, last);
+                return profile == null ? null : ReadAgentByUUID(profile.ID);   // no such account has no agent
+            }
+            catch (Exception e)
+            {
+                m_log.Error(e.ToString());
+                return null;
+            }
         }
 
         /// <summary>

@@ -17,6 +17,7 @@
     <!-- The user data layer and the look-alike name tables as stand-ins, for the tests of the one function that makes an account. -->
     <Compile Include="../Halcyon.Testing/MemoryNameStore.cs" Link="Shared/MemoryNameStore.cs" />
     <Compile Include="../Halcyon.Testing/FakeAccountUsers.cs" Link="Shared/FakeAccountUsers.cs" />
+    <Compile Include="../Halcyon.Testing/FailableUserStore.cs" Link="Shared/FailableUserStore.cs" />
     <Compile Include="../Halcyon.Testing/MemoryInviteStore.cs" Link="Shared/MemoryInviteStore.cs" />
     <Compile Include="../Halcyon.Testing/MemoryApplicationStore.cs" Link="Shared/MemoryApplicationStore.cs" />
     <Compile Include="../Halcyon.Testing/MemoryTermsStore.cs" Link="Shared/MemoryTermsStore.cs" />

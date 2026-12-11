@@ -130,7 +130,13 @@ namespace Halcyon.Region.CoreModules.Agent.BotManager
                     }
                 }
 
-                UserProfileData userCheckData = m_scene.CommsManager.UserService.GetUserProfile(firstName, lastName);
+                UserProfileData userCheckData = m_scene.CommsManager.UserService.LookUpUserProfile(firstName, lastName, false, out bool nameAnswered);
+                if (userCheckData == null && !nameAnswered)
+                {
+                    // A name that could not be looked up is not a free one: no bot takes the name of an account the user service could not tell of.
+                    reason = "The bot's name could not be checked just now. Please try again.";
+                    return UUID.Zero;
+                }
                 if (userCheckData != null)
                 {
                     reason = "Invalid name: This name has already been taken.";

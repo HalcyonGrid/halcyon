@@ -261,6 +261,13 @@ namespace Halcyon.AdminApi
                     if (!context.Response.HasStarted)
                         await WriteError(context, e.StatusCode);
                 }
+                catch (Halcyon.Framework.Communications.AccountLookupFailedException)
+                {
+                    // An account could not be looked up (the database did not answer): the service is not available, which is not "no such account" (404) and not an error of the API's own (handoff brief 123 item L3).
+                    m_log.WarnFormat("[ADMIN API]: An account lookup was not answered on {0} {1}.", context.Request.Method, context.Request.Path);
+                    if (!context.Response.HasStarted)
+                        await WriteError(context, StatusCodes.Status503ServiceUnavailable);
+                }
                 catch (Exception e)
                 {
                     // The path only: never the query string, a header or the body, which may hold a credential.

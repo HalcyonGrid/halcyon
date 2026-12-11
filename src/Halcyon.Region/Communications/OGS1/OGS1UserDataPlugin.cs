@@ -259,18 +259,47 @@ namespace Halcyon.Region.Communications.OGS1
         /// </summary>
         public virtual UserProfileData ReadUserByUUID(UUID avatarID)
         {
-            Hashtable respData = AskForUserByUuid(avatarID);
+            return ReadProfileFrom(AskForUserByUuid(avatarID), "get_user_by_uuid");
+        }
+
+        /// <summary>
+        /// A user profile from the user server by name, told as <see cref="ReadUserByUUID"/> tells it: null only when the user server answers <c>unknown_user</c>; the call failing or any other answer than a profile is thrown.
+        /// </summary>
+        public virtual UserProfileData ReadUserByName(string firstName, string lastName)
+        {
+            return ReadProfileFrom(AskForUserByName(firstName + " " + lastName), "get_user_by_name");
+        }
+
+        private UserProfileData ReadProfileFrom(Hashtable respData, string method)
+        {
             if (respData == null)
-                throw new InvalidOperationException("the user server gave no answer to get_user_by_uuid");
+                throw new InvalidOperationException("the user server gave no answer to " + method);
             if (respData.Contains("error_type"))
             {
                 string kind = Convert.ToString(respData["error_type"]);
                 if (kind == "unknown_user")
                     return null;
-                throw new InvalidOperationException("the user server answered get_user_by_uuid with " + kind + ": " + respData["error_desc"]);
+                throw new InvalidOperationException("the user server answered " + method + " with " + kind + ": " + respData["error_desc"]);
             }
 
             return ConvertXMLRPCDataToUserProfile(respData);
+        }
+
+        /// <summary>The user server's answer to <c>get_user_by_name</c>; a call that fails throws. A test supplies its own.</summary>
+        protected virtual Hashtable AskForUserByName(string name)
+        {
+            Hashtable param = new Hashtable();
+            param["avatar_name"] = name;
+            List<object> parameters = new List<object>();
+            parameters.Add(param);
+
+            string methodName = "get_user_by_name";
+            XmlRpcRequest req = new XmlRpcRequest(methodName, parameters);
+            XmlRpcResponse resp = req.Send(Util.XmlRpcRequestURI(m_commsManager.NetworkServersInfo.UserURL, methodName), 45000);
+            if (resp.IsFault)
+                throw new InvalidOperationException("the user server answered get_user_by_name with a fault: " + resp.FaultString);
+
+            return resp.Value as Hashtable;
         }
 
         /// <summary>The user server's answer to <c>get_user_by_uuid</c>; a call that fails throws. A test supplies its own.</summary>
